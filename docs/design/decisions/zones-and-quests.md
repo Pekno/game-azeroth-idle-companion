@@ -1,0 +1,140 @@
+# Zones, quests and the outing
+
+Part of the design docs (docs/design.md).
+
+## Decided
+
+- Zones come before dungeons in the import: the first deliverable of the CMaNGOS import is playable zones.
+  21 Oct 2026.
+- The starting zone depends on the race; a world map (bottom button and M) picks the next zone, with each zone's level, its difficulty colour (grey = 0 XP) and the progress in it.
+  21 Oct 2026.
+- The map places the zones from the CMaNGOS spawn points, not by hand; the zone maps serve three places: the zoom from the world map, the minimap and the travel screen.
+  21 Oct 2026.
+- An outing is N fights (10 at first), then a night at the inn (life and mana full); on death the hero runs back to the corpse as a ghost, and the run is longer the deeper into the outing the death happened.
+  The meal pauses between fights stay.
+  21 Oct 2026 (v8).
+  « à la mort, on retourne à son corps pour ressusciter ».
+- An elite quest only appears when an elite of the zone is within level range, and is abandoned after 2 wipes.
+  21 Oct 2026.
+- Monster frequency: a spawn point counts 1, damped by its respawn time (x min(1, 5 min / respawn)), so a rare stays rare.
+  21 Oct 2026 (reversed for rares on 24 Oct 2026: a rare counts a whole spawn point while it is up, then is absent during its respawn after being killed, v25).
+- An outing has steps: quest givers followed by their objective, chests and adventurers (the old invitations become steps), and fights.
+  Every objective type of the genre exists (pack, elite, rare, waves, escort, collection, gathering).
+  21 Oct 2026 (v10).
+  « tous les types de quêtes du genre ».
+- Elites are done solo but are risky: eat well first, a tank makes the fight safe.
+  The old rule "a tank is required" is gone.
+  A death during an objective means retrying after the resurrection, and the quest is abandoned at the second death.
+  21 Oct 2026 (v10).
+- The hero starts at level 1 in the race's real starting zone (Elwynn, Dun Morogh, Teldrassil, Durotar, Tirisfal, Mulgore).
+  22 Oct 2026 (v11).
+  Settles the open question "start at 18 or at 1".
+- The minimap keeps the hero's dot fixed at the centre and the map scrolls under it, as in WoW.
+  21 Oct 2026.
+  « seul son point, fixe au centre, et la carte qui défile dessous, comme dans WoW ».
+- Going back to the inn is by hearthstone (cast by the whole group), and the return to the hunting ground is on foot; death does not change: the ghost starts again from the inn.
+  22 Oct 2026.
+  « la pierre de foyer pour aller à l'auberge, puis le retour à pied ».
+- Each zone has its own scene: colours from the zone's client thumbnail (`achievement_zone_*`), shapes from a biome table keyed by zone id.
+  22 Oct 2026.
+- The outing's length is the player's choice (5 to 30 steps, 10 by default); monsters hit harder the farther the hero goes, and a hearthstone in the bag forces the return.
+  Why: the owner wanted "plus d'XP plus on va loin" with a risk.
+  22 Oct 2026 (v13).
+  (The distance XP bonus `farXp` was later removed: see `xp-and-pace.md`, 11 Nov.)
+  The danger of distance: +4 % damage per step at first, then +2 % per step and only beyond the 10th (22 Oct 2026, v13: counted from the first step it doubled the mage's deaths on elites and dropped him to 18.5 % of a level per minute while every class must climb at the druid's pace).
+  Reversed by the audit's phase B (23 Oct 2026, v17): +1.5 % per step from the first step (`zone.far.damage` 0.015, step 10 about +15 %), with a rare step far from the inn (`zone.far.rare`).
+- The hero eats and drinks anywhere, every pause consuming the bought provisions; there is no dedicated resting place.
+  22 Oct 2026.
+  « on n'a pas besoin de lieux de repos dédiés ».
+- The outing bar is a road drawn to scale from inn to inn, with the hero's face and one pin per quest, all icons taken from the client (never drawn extras): crossed swords for a pack, orange skull for an elite, silver skull for a rare, shield for waves, cart for escort, loot bags for collection, herb leaf for gathering, the minimap chest for chests, the group-quest marker for adventurers.
+  22 Oct 2026.
+  « la route ».
+- Quests give real Classic texts (description, objectives, thanks; in English) on the parchment and in the log; the importer also reads quest givers; the six starting valleys' quests are imported (a new hero had missed his first dozen).
+  24 Oct 2026 (v31).
+- Every quest of a zone is done only once, as in Classic: a zone whose quests are all done has no giver left and its steps are fights; a quest abandoned after 2 deaths comes back once the others are done; the quest log lists the zone's finished quests « (Terminée) » and failed ones « (Échec) ».
+  25 Oct 2026.
+  Consequence at 60: a finished zone only gives reputation through its monsters.
+  The measured cost: the simulated climb jumped from 63.7 h to over 139 h, because the 51-60 world lacks quests.
+- Travel is a flight from the town: « Voyager ici » closes the map, the hearthstone takes the group to town, the flight master at his perch, the gryphon (or wyvern) flies over the target zone's map, landing in its town where the town window opens each time for the errands.
+  No fee, no errands at departure, flight duration unchanged (6 s / mount), no flight master tab.
+  25 Oct 2026 (v33).
+  About 26 s in all: « les rituels de WoW ont droit à leur vraie pause ».
+  The starting zone of a travel in flight is refused ("attends d'atterrir"); a travel requested during the night leaves at dawn from the inn door.
+- A quest waits for the hero's level: its `MinLevel` and not while it is red (5 levels above); the zone list is ordered as its quests open and stops at the first one too high; its rewards need no level, as in Classic.
+  Why: 8 hours of catch-up walked the list down to quests 15 levels above the hero and wore their rewards at once.
+  26 Oct 2026 (v38).
+- Quests that need a reputation wait for it (end of list); the import leaves out quests the hero could never take (a faction no zone holds, an exclusive group already taken, a repeatable gear exchange).
+  27 Oct 2026 (v44).
+- A zone that is grey for the hero (its top level at or under the hero's grey level) is for farming: its whole population up to the top of the window, each by spawn weight, chests at the zone's level at most; not "facing enemies of your level".
+  2 Nov 2026 (v63).
+  « if you go back to a lower zone you're here to farm ressources, or loot, not to face ennemy from your level ».
+- PvP encounters join the outing: in the opposite faction's zone they are far more frequent than in contested zones; instead of an NPC, one or several fake players with names, faction icon and the like attack the hero and his group; an active player can still skip it with the hearthstone as only a part of the outing is visible.
+  3 Nov 2026 (v78).
+  The owner's answers: victory follows Classic (honor only, no XP or loot, honorable victories counted in achievements); enemies around the hero's level with rare gankers far stronger in enemy territory (above 50 the ganker is a better-equipped 60); a PvP death does not wear gear and the step passes; offline plays PvP steps like the others (no automatic avoidance); enemies target the healer, then the top damage dealer.
+- Quests are Classic's, with their real objectives (v120-v121): each quest carries its side, its chains and its real objectives (`goals`, read from `quest_template`); the sim plays those objectives with the quest items in the bag; XP and money are Classic's, with no share or multiplier; chain parts keep Classic's titles, never numbered, the journal and frames saying « étape 3 sur 13 »; the finished quests have their own greyed section in the log.
+  11-12 Nov 2026.
+  Tickets #22 to #26 and #30: « I don't mind having the leveling take more time… quests should be re-processed and more accurate to what their real objectives are »; « properly implement chained quests… keep the timer »; « NO… as close as Classic as possible, so don't add an offset »; « WoW's own XP numbers »; « stackable bleeds… are really important ».
+- Quest items go into the bag as in Classic: without room the quest cannot be taken and waits; a present player may throw an item away to make room.
+  Group quests (`Type 1`: 183 in the dump, 151 kept by the import) are done alone with the 2-deaths rule; a ticket (#41) asks the UI to suggest forming a group.
+  (Settled on 13 Nov 2026, issue #41, see below.)
+  Quests that cannot be finished in their zone (loot from another zone, summoned monsters, instances only, events the dump does not finish) are left out at import, listed in the report, with a ticket.
+  11 Nov 2026.
+- Only the copies of an item that its quests still ask are kept: a copy past the count is an ordinary item, sold at the inn, thrown from a full bag and rolled for by the group like any (Classic: a player sells it); a stack that straddles the count is kept whole.
+  15 Nov 2026 (issue #164, the owner: « OK with the recommendations »).
+  The dump's loot conditions and unique items (a quest starter dropping on every kill) are a separate importer fix (#168); the quests the dump doesn't pay (#43) are measured with #27's sinks, not here.
+- An abandoned quest only returns after a level is gained, and a quest whose targets are all skulls for the lone hero waits until he can do it; the hero pulls the weakest monster when all are skulls and no longer goes home for provisions he cannot pay.
+  12 Nov 2026 (v121, after the first measure: 83 % of 2,798 abandoned quests were the same ones taken 5 times or more).
+- PvP pays, in a richer form: world PvP, and battlegrounds matched like dungeons and raids (with strangers or the hero's guildmates), shown as a top view of the map with each side's dots moving to objectives.
+  The player picks an objective, the hero walks to it and fights the other faction's players on the way, and the player chooses when to attack or defend from the numbers.
+  It is planned in depth first.
+  10 Nov 2026 (issue #2, to plan).
+  « This would need in-depth planning to do it ».
+- The zone title banner shows on the walk into the zone at the first arrival, not after the flight, where the Town window cut it.
+  11 Nov 2026 (issue #34, built).
+  « move it to the walk into the zone when you arrive first ».
+- A group quest is tagged « (Groupe) » in the quest frame and the tracker, as in Classic, and a « Chercher un groupe » button invites partners (those met on the road, the guild members online): the hero does that quest with them and the group breaks up once it is done.
+  The pilot does not form these groups on its own (a manual action for now, the absence stays predictable); until grouped, the quest is still done solo with the 2-death rule, or waits while its targets are too strong (`skullBlock`).
+  13 Nov 2026 (issue #41, to build).
+  On the plan (15 Nov 2026, « OK with the recommendations »): « Chercher un groupe » fills the zone group (`CONFIG.zone.party.max`, 3) with the guild members available first (they always say yes, as in the finder), then contacts, who answer at the guild invitation's `contactChance`; the partners carry the quest (`forQuest`) and leave when it is done or given up; the quest is no longer blocked by `skullBlock` while they are there and its giver comes on the next step.
+  Only `Type 1` quests get the button (a quest too strong for another reason waits for a level, as in Classic).
+  The button sits in the quest log's middle well (the client's « Partager », a departure: Classic's Share Quest) and in the giver frame's « Accepter » well on a group quest blocked for strength (the group forms on the spot and the quest is taken).
+  A quest group is not kept across a reload or an absence (temporary, like a road partner).
+  The quest log lists every quest waiting under « En attente », with its reason, the button only on group quests.
+- The walk home goes at the way out's pace, including what a step costs besides its fight (the walk between pulls as the road shows it), i.e. the steps' real distance; the mount shortens it as before.
+  Later, movement faithful to the quests' real spots on the map, ending in a walk to the flight master or the inn (#119).
+  13 Nov 2026 (issue #42, built).
+  Built (15 Nov 2026, with #105): the group walks back the road it walked out (`ZoneState.walked`: every walk between two pulls, on foot's scale, the loot window's share counted), at the hero's pace now (a mount bought on the way shortens it); the flight's walk home is the same.
+  « a is the way to go for the moment, and also in the future I'd like the player's movement to be more faithful to where you go to do quests ».
+- PvP on the road: no damage lever for the ganker (a better level and better gear only, as said on 6 Nov); 40-58 % of PvP steps won and the class gaps are kept (re-read after #1's talents); `CONFIG.pvp.gs` stays 1.2; an enemy caster stays back and casts, as the hero's partners do (same rules for everyone); the world map's zone tooltip shows Classic's territory, « (Contesté) », « (Alliance) », « (Horde) ».
+  13 Nov 2026 (issue #60, to build).
+  Whether PvP pays is #2.
+- The quest frames keep their 3.5 s: WoW's rituals get a real pause (the rule of 24 Oct: looting and the like are played for real, even at an idle-pace cost), and the player can click through a frame (its button, its × or Escape).
+  The cost measured: 9 to 14 % of XP per minute in the early zones.
+  13 Nov 2026 (issue #70, closed).
+
+## Rejected
+
+- Waking up at the inn after a death in the zone.
+  Why: the owner prefers the ghost run to the corpse. 21 Oct 2026.
+- The inn instead of the meal pauses (life and mana kept from fight to fight), and a quest round (take 3 quests at the inn, hand them in on return).
+  Considered and not kept on 21 Oct 2026.
+- A minimap that is fixed while the hero's dot wanders on it.
+  Why: the owner wants the dot at the centre and the map scrolling. 21 Oct 2026 (he first chose the fixed map, then reversed it before the end).
+- Taking the scene colours from the zone maps.
+  Why: their parchment skews the hues; the zone thumbnails are kept. 22 Oct 2026.
+- A "resting place" step where the hero would eat.
+  Why: eating happens anywhere and each pause consumes provisions. 22 Oct 2026.
+- Other outing-bar designs (a gauge with "next: quest in 2 steps"; the old squares cleaned up).
+  Why: the owner picked the road. 22 Oct 2026.
+- An « Éviter les joueurs ennemis » option (an automatic hearthstone), and a PvP step that returns after each death.
+  Rejected 3 Nov 2026.
+- Numbering the parts of a chain in their title (« The Legend of Stalvan (3) »).
+  Why: Classic's titles; the step is said beside. 11 Nov 2026.
+- A replacement objective for quests that cannot be finished in their zone.
+  Why: left aside, with a ticket. 11 Nov 2026.
+- Quest items kept outside the bag, counted on the quest.
+  Why: they go into the bag, as in Classic. 11 Nov 2026.
+- Shortening the 3.5 s quest frames, or compensating their cost elsewhere.
+  Why: WoW's rituals get a real pause; a compensation would be an invented boost. 13 Nov 2026 (issue #70).
+- Making PvP harder through `CONFIG.pvp.gs`.
+  Why: a weak lever, and the even 1v1 is already won 70-85 %. 13 Nov 2026 (issue #60).

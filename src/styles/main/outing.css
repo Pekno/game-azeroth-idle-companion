@@ -1,0 +1,65 @@
+/* outing bar (ui/outing.ts), over the XP bar's right half (ui/menubar.ts sets --xp-right and --xp-w), in the tooltip's
+   border: the road from inn to inn, gold as far as the group went, a dot per fight, a pin per quest, chest and
+   stranger, the world map's arrow above the road; the caption above it, with the +/- and the gear at its right */
+.trip{right:var(--xp-right,84px);bottom:calc(var(--hud-bottom,66px) + 2px);width:calc(var(--xp-w,792px) / 2);padding:0 5px 2px;border:var(--tip-in) solid transparent;border-radius:0;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.8) padding-box;image-rendering:pixelated}
+/* while it shows, what sits over the bar's right end (the bag, the purse, the durability figure) rises above it: its
+   bottom offset (2) + the road (38) + the header row (16) + its padding (2) + its border, 6 px apart as over the XP bar
+   (the header row took the caption's 13 px and the top padding: the bar's footprint is what it was) */
+.screen:has(#trip:not([hidden])){--trip-up:calc(58px + 2 * var(--tip-in))}
+.thead{display:flex;align-items:center;gap:4px;height:16px}
+.tctl{display:flex;flex:none;align-items:center;gap:2px}
+.tgear{padding:0;border:0;background:none;line-height:0;cursor:pointer}
+.tgear:hover{filter:brightness(1.35) drop-shadow(0 0 3px rgba(255,211,107,.9))}
+.tgear:active{filter:brightness(.9)}
+.tgear img{display:block}
+.troad{position:relative;display:flex;gap:5px;height:38px}
+.trl,.trf{position:absolute;top:29px;height:2px;font-style:normal}
+.trl{background:#3a3328}
+.trf{background:linear-gradient(90deg,#9a7428,var(--gold));transition:width .3s ease-out}
+.tinn{position:relative;z-index:1;display:flex;flex:none;align-self:flex-end;margin-bottom:1px;filter:drop-shadow(0 0 1px #000)}
+.tinn.lit{filter:drop-shadow(0 0 3px #ffb14a)}
+.trail{position:relative;flex:1}
+/* the fog over the steps past the horizon (render/road-fog.ts): over the dots and pins, under the arrow and the red tick */
+.tfog{position:absolute;top:0;height:38px;image-rendering:pixelated;pointer-events:none;z-index:2}
+.td{position:absolute;top:28px;width:4px;height:4px;margin-left:-2px;background:#5e5442;font-style:normal}
+.td.done{background:var(--gold)}
+/* a wider hit area for the tooltips (a pseudo-element: the ring of .td.cur.fight is a box-shadow, a padding would grow the dot) */
+.td::after{content:'';position:absolute;inset:-5px -4px}
+.td.fog{background:#3a3328}
+.td.cur{background:#fff3cf}
+.td.cur.fight{background:#ff5a4a;animation:tkp 1.1s ease-in-out infinite}
+@keyframes tkp{50%{box-shadow:0 0 0 2px rgba(255,90,74,.45)}}
+/* pins sit centred on the road whatever their size: a quest (« ! », then its objective, then its ✓ or ✗), smaller for a chest or a stranger; a meal's mark too */
+.tk,.tmeal{position:absolute;top:30px;transform:translate(-50%,-50%);display:flex;font-style:normal;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
+.tk>img,.tmeal>img{display:block}
+/* the quest in hand's count, under its pin */
+.tkp{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:1px;font-size:11px;font-weight:400;line-height:1;color:#ffd36b;white-space:nowrap;text-shadow:0 1px 0 #000}
+/* a chest or a stranger behind the group: a step passed, like a fight */
+.tk.gone{width:4px;height:4px;background:var(--gold);filter:none}
+.tk.cur{z-index:1;animation:tke 1.1s ease-in-out infinite;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px var(--gold))}
+.tk.cur.fight{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px #ff5a4a)}
+@keyframes tke{50%{translate:0 -1px}}
+/* a PvP step's pin pulses in its faction's color while it lies ahead (ui/outing.ts): --pv the glow, --pd the beat's phase (the clock's, so the bar's
+   rebuilds don't restart it), --rd how far into the one-shot « out of the fog » burst a rebuild finds it; quicker when the step is the next one or the group is on it */
+.tk.pvp.horde{--pv:#ff2a1a}
+.tk.pvp.alliance{--pv:#2a8cff}
+.tk.pvp.pulse{z-index:1;animation:pvpbeat 1.1s ease-in-out var(--pd,0ms) infinite}
+.tk.pvp.pulse.soon{animation-duration:.6s}
+.tk.pvp.pulse.reveal{animation:pvpburst .9s ease-out calc(var(--rd,0ms) * -1) 1,pvpbeat 1.1s ease-in-out calc(.9s - var(--rd,0ms)) infinite}
+.tk.pvp.pulse.reveal.soon{animation:pvpburst .9s ease-out calc(var(--rd,0ms) * -1) 1,pvpbeat .6s ease-in-out calc(.9s - var(--rd,0ms)) infinite}
+.tk.pvp.failed{opacity:.8}
+.pvpic{display:inline-flex;vertical-align:-2px;--pv:#ff2a1a}
+.pvpic.alliance{--pv:#2a8cff}
+.pvpic.pulse{animation:pvpbeat 1.1s ease-in-out infinite}
+.target .pvpic{position:absolute;z-index:3;pointer-events:none}
+.target .pvpic.pulse{animation-duration:1.4s}
+@keyframes pvpbeat{
+  0%,100%{scale:1;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px var(--pv))}
+  50%{scale:1.25;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 6px var(--pv)) drop-shadow(0 0 2px var(--pv))}
+}
+@keyframes pvpburst{
+  0%{scale:.4;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px var(--pv))}
+  35%{scale:2.1;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 10px var(--pv)) drop-shadow(0 0 5px var(--pv)) drop-shadow(0 0 3px #fff)}
+  100%{scale:1;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px var(--pv))}
+}
+.trip.dead :is(.trail,.trf,.tfog){filter:grayscale(1);opacity:.55}

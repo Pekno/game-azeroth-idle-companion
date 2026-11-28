@@ -1,0 +1,24 @@
+/* the bag as the game's backpack: its frame, the items in its slots, the picked item's box above in the dialog's border */
+.bframe{position:relative;isolation:isolate;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+.bframe>*{position:absolute}
+.bframe>.ufr{z-index:-1}
+/* a bag's icon in its frame's ring, behind the frame (the ring is a hole in it), clipped round */
+.bframe>.bring{z-index:-2;display:flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden}
+.bring img{flex:none;image-rendering:pixelated}
+.btitle span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a bag slot of the main menu bar's strip (.bagbar .bsl): a worn bag's icon over the well the strip's picture draws, the game's glows */
+.bsl{position:relative;flex:none;line-height:0}
+.bsl img{image-rendering:pixelated}
+.bsl .bic,.bsl .bhl,.bsl .bck{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.bsl .bhl,.bsl .bck{mix-blend-mode:plus-lighter;opacity:0}
+.bsl:hover .bhl{opacity:1}
+/* the picked item's, stone's or supply's box, above the backpack: it scrolls rather than run off the screen (its
+   max-height, less the frame's height, is set by ui/windows.ts bagFramed) */
+.win.bag .bdet{overflow-y:auto}
+.bdet{padding:2px 8px 8px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated}
+.btitle{display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--gold);text-shadow:0 1px 0 #000;pointer-events:none}
+.bmoney{display:flex;align-items:center;padding-right:4px;color:#fff;text-shadow:0 1px 0 #000}
+.bslot.q .bic{outline:2px solid var(--q);outline-offset:-2px}
+/* the game's glows, added over the slot: blue under the mouse, gold on the picked item (`picked`, not `sel`: that is the dropdown's class) */
+.bslot .bhl,.bslot .bck{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;mix-blend-mode:plus-lighter;opacity:0;pointer-events:none}
+.bslot:hover .bhl,.bslot.picked .bck{opacity:1}

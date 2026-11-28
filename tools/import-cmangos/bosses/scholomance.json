@@ -1,0 +1,111 @@
+{
+  "instance": "Scholomance",
+  "bosses": [
+    {
+      "entry": 10503,
+      "name": "Jandice Barov",
+      "source": "mangos-classic scripts/eastern_kingdoms/scholomance/boss_jandice_barov.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 16098,
+          "name": "Curse of Blood",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            30000,
+            35000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 8994,
+          "name": "Banish",
+          "initial": [
+            9000,
+            13000
+          ],
+          "repeat": [
+            17000,
+            21000
+          ],
+          "target": "other"
+        }
+      ],
+      "left": [
+        {
+          "what": "Every 25 s (first at 15 s) casts Summon Illusions and Spread Jandice: she becomes invisible for about 8 s among her illusions; each illusion casts Spread Illusions on itself when summoned",
+          "spell": 17773,
+          "why": "a summon and a vanish the cast list cannot express (also spells 17774, 17772)"
+        },
+        {
+          "what": "The dump spell bar names Curse of Blood 24673 and Dark Plague 18270; the script casts Curse of Blood 16098",
+          "why": "ids differ, the script id is used; Dark Plague is not cast by the script"
+        }
+      ]
+    },
+    {
+      "entry": 1853,
+      "name": "Darkmaster Gandling",
+      "source": "mangos-classic scripts/eastern_kingdoms/scholomance/boss_darkmaster_gandling.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 15790,
+          "name": "Arcane Missiles",
+          "initial": [
+            4500,
+            4500
+          ],
+          "repeat": [
+            8000,
+            8000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 12040,
+          "name": "Shadow Shield",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            14000,
+            28000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 18702,
+          "name": "Curse of the Darkmaster",
+          "initial": [
+            2000,
+            2000
+          ],
+          "repeat": [
+            15000,
+            27000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "The teleported player lands in one of six pre-boss rooms; the comment says 3-4 skeletons appear near it",
+          "spell": 17950,
+          "why": "teleport and summons"
+        },
+        {
+          "what": "The dump spell bar names Arcane Missiles 10212; the script casts 15790",
+          "why": "ids differ, the script id is used"
+        },
+        {
+          "what": "Shadow Portal (17950): first at 16-16 s, then every 20-35 s, on random, life 3-100 %",
+          "spell": 17950,
+          "why": "models nothing the fight plays (the importer refused it); players only; the script removes the target's threat; it is teleported to a pre-boss room"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,256 @@
+{
+  "instance": "Onyxia's Lair",
+  "bosses": [
+    {
+      "entry": 10184,
+      "name": "Onyxia",
+      "source": "mangos-classic scripts/kalimdor/onyxias_lair/boss_onyxia.cpp",
+      "casts": [
+        {
+          "spell": 18435,
+          "name": "Flame Breath",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            10000,
+            20000
+          ],
+          "target": "victim",
+          "hp": [
+            65,
+            100
+          ],
+          "note": "phase 1 (above 65 %); the initial counts from the pull"
+        },
+        {
+          "spell": 19983,
+          "name": "Cleave",
+          "initial": [
+            2000,
+            5000
+          ],
+          "repeat": [
+            5000,
+            10000
+          ],
+          "target": "victim",
+          "hp": [
+            65,
+            100
+          ],
+          "note": "phase 1 (above 65 %); the initial counts from the pull"
+        },
+        {
+          "spell": 15847,
+          "name": "Tail Sweep",
+          "initial": [
+            15000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self",
+          "hp": [
+            65,
+            100
+          ],
+          "note": "phase 1 (above 65 %); the initial counts from the pull"
+        },
+        {
+          "spell": 18500,
+          "name": "Wing Buffet",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            30000
+          ],
+          "target": "self",
+          "hp": [
+            65,
+            100
+          ],
+          "note": "phase 1 (above 65 %); the initial counts from the pull"
+        },
+        {
+          "spell": 19633,
+          "name": "Knock Away",
+          "initial": [
+            20000,
+            30000
+          ],
+          "repeat": [
+            25000,
+            40000
+          ],
+          "target": "victim",
+          "hp": [
+            65,
+            100
+          ],
+          "note": "phase 1 (above 65 %); the initial counts from the pull"
+        },
+        {
+          "spell": 18392,
+          "name": "Fireball",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            3000,
+            5000
+          ],
+          "target": "random",
+          "hp": [
+            40,
+            65
+          ],
+          "note": "air phase: players only; the script clears the target's threat after each Fireball"
+        },
+        {
+          "spell": 18431,
+          "name": "Bellowing Roar",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            15000,
+            45000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "cast only in phase 3 (disabled until the landing), first at landing"
+        },
+        {
+          "spell": 18435,
+          "name": "Flame Breath",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            10000,
+            20000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "phase 3 (40 % or under); the initial counts from landing, the script restarts the timers"
+        },
+        {
+          "spell": 19983,
+          "name": "Cleave",
+          "initial": [
+            2000,
+            5000
+          ],
+          "repeat": [
+            5000,
+            10000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "phase 3 (40 % or under); the initial counts from landing, the script restarts the timers"
+        },
+        {
+          "spell": 15847,
+          "name": "Tail Sweep",
+          "initial": [
+            15000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "phase 3 (40 % or under); the initial counts from landing, the script restarts the timers"
+        },
+        {
+          "spell": 18500,
+          "name": "Wing Buffet",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            30000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "phase 3 (40 % or under); the initial counts from landing, the script restarts the timers"
+        },
+        {
+          "spell": 19633,
+          "name": "Knock Away",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            25000,
+            40000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "phase 3 (40 % or under); the initial counts from landing, the script restarts the timers"
+        }
+      ],
+      "left": [
+        {
+          "what": "Phase 2 at 65 % life: flies to the south side and lifts off (pacified, hovering, melee off), then flies to the north",
+          "why": "script-driven movement and phase change"
+        },
+        {
+          "what": "Air phase movement and breath: every 25 s (first 25 s after arriving) a random draw of 3: one third a breath along the current line (8 breath spells chain by direction, among them 17086 North to South, 18351 South to North, 18564 SE to NW), then 25 s; two thirds fly to the next point left or right, then 15-25 s. Heated Ground (22191) is cast on himself after each breath",
+          "spell": 18351,
+          "why": "the breath is tied to the point he flies to and the breath spells are positioned by spell_target_position; not a plain timed cast"
+        },
+        {
+          "what": "Summons Onyxian Whelps in the air phase: a first wave of 20 (two at a time, every 1-2.5 s), then waves of 4-10 about every 90 s less 3 s per whelp",
+          "why": "summons placed by hand"
+        },
+        {
+          "what": "Phase 3 at 40 % life: lands at the room center, then resumes ground spells",
+          "why": "script-driven movement and phase change"
+        },
+        {
+          "what": "Every 3 s in phases 1 and 3, if he is more than 90 yd from the lair trigger (pulled out of the room): casts Breath (entrance) and yells",
+          "spell": 21131,
+          "why": "a position check done by code"
+        },
+        {
+          "what": "Yells at the pull, the phase changes, kills and lure",
+          "why": "yells"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "724": {"name":"Lightwell","none":"other","why":"the Lightwell is a world object the party clicks for charges of a heal; the fight has no usable objects"},
+  "14524": {"name":"Wand Specialization","fx":[{"k":"script","id":"priest.wandSpecialization","v":"e0"}]},
+  "14892": {"name":"Inspiration","fx":[{"k":"script","id":"priest.inspiration","v":"e0.trigger","spell":"e0.trigger"}]},
+  "//": "The hand table of this class's talents (docs/content/importer-spells.md): what the importer's classification gate cannot place by itself. A key is the first-rank spell id of a talent (the whole talent, replacing the gate) or \"<id>:<effect index>\" (one effect of it, 0-based, the gate reads the others). An entry carries the English `name` of that spell (checked against the dump) and exactly one of: `fx` (a list of effects, typically { \"k\": \"script\", \"id\": \"<class>.<talent>\", \"v\": \"e0\" }: a number list per rank, or \"e<j>\", \"e<j>.misc\", \"e<j>.trigger\" read from effect j of each rank's spell), `none` (a no-mechanic code of src/content/types/talents.ts with its `why`), or `pending` (TRANSITIONAL: not written yet, what the dump says; the importer lands it as none \"other\" and tests/unit/talents-import.test.ts counts it per class, a count that can only go down). A `none` of `noSpell` stays valid while no spell line of the class meets the modifier, and fails the import once one does. `npm run import:cmangos -- build --write-pending` adds a `pending` entry for every talent or effect the gate cannot place and that has none.",
+  "14531:0": {"name":"Martyrdom","none":"pushback","why":"Focused Casting (the proc) is a pushback and an interrupt resistance, which the fight does not play"},
+  "14901:0": {"name":"Spiritual Guidance","fx":[{"k":"script","id":"priest.spiritualGuidanceDamage","v":"e0"}]},
+  "14901:1": {"name":"Spiritual Guidance","fx":[{"k":"script","id":"priest.spiritualGuidanceHealing","v":"e1"}]},
+  "15259:2": {"name":"Darkness","none":"noSpell","why":"the modifier of op 0 (damage) over family 6 mask 524288 meets no spell line of Prêtre"},
+  "18551:0": {"name":"Mental Strength","fx":[{"k":"script","id":"priest.mentalStrength","v":"e0"}]},
+  "20711:0": {"name":"Spirit of Redemption","none":"other","why":"a dying priest keeps healing for 15 s as a spirit: the fight has no ghost state, a unit that falls is out"},
+  "27811:0": {"name":"Blessed Recovery","fx":[{"k":"script","id":"priest.blessedRecovery","v":"e0","spell":[27813,27817,27818]}]}
+}

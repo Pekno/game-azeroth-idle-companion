@@ -1,0 +1,92 @@
+/**
+ * Every balance number of the game, in one place (the Poke'Catch `CONFIG` idea).
+ * Times are game milliseconds; chances are 0..1; XP is the genre's points; gold is copper.
+ * The reasons for the numbers are in docs/design/balance.md and the topic pages of docs/.
+ */
+
+import { bag } from './config/bag.ts';
+import { bags } from './config/bags.ts';
+import { buffs } from './config/buffs.ts';
+import { combat } from './config/combat.ts';
+import { crafting } from './config/crafting.ts';
+import { dummy } from './config/dummy.ts';
+import { dungeon } from './config/dungeon.ts';
+import { explore } from './config/explore.ts';
+import { gear } from './config/gear.ts';
+import { guild } from './config/guild.ts';
+import { heroName } from './config/heroName.ts';
+import { levels } from './config/levels.ts';
+import { loot } from './config/loot.ts';
+import { mastery } from './config/mastery.ts';
+import { mount } from './config/mount.ts';
+import { offSpec } from './config/offSpec.ts';
+import { offline } from './config/offline.ts';
+import { perks } from './config/perks.ts';
+import { pet } from './config/pet.ts';
+import { player } from './config/player.ts';
+import { potion } from './config/potion.ts';
+import { professions } from './config/professions.ts';
+import { pvp } from './config/pvp.ts';
+import { queue } from './config/queue.ts';
+import { raid } from './config/raid.ts';
+import { rare } from './config/rare.ts';
+import { rep } from './config/rep.ts';
+import { repair } from './config/repair.ts';
+import { reputation } from './config/reputation.ts';
+import { respec } from './config/respec.ts';
+import { roster } from './config/roster.ts';
+import { scale } from './config/scale.ts';
+import { supplies } from './config/supplies.ts';
+import { tags } from './config/tags.ts';
+import { tickMs } from './config/tickMs.ts';
+import { traits } from './config/traits.ts';
+import { wear } from './config/wear.ts';
+import { weights } from './config/weights.ts';
+import { wishlist } from './config/wishlist.ts';
+import { zone } from './config/zone.ts';
+
+export const CONFIG = {
+  bag,
+  bags,
+  buffs,
+  combat,
+  crafting,
+  dummy,
+  dungeon,
+  explore,
+  gear,
+  guild,
+  heroName,
+  levels,
+  loot,
+  mastery,
+  mount,
+  offSpec,
+  offline,
+  perks,
+  pet,
+  player,
+  potion,
+  professions,
+  pvp,
+  queue,
+  raid,
+  rare,
+  rep,
+  repair,
+  reputation,
+  respec,
+  roster,
+  scale,
+  supplies,
+  tags,
+  tickMs,
+  traits,
+  wear,
+  weights,
+  wishlist,
+  zone,
+} as const;
+
+export type { TagRule } from './config/tags.ts';
+export type Config = typeof CONFIG;

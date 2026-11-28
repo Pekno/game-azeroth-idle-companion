@@ -1,0 +1,1026 @@
+{
+  "elfe-de-la-nuit.Chasseur.f": {
+    "race_id": 4,
+    "model_id": 8,
+    "choices": [],
+    "equipment": {
+      "4": 148,
+      "7": 147,
+      "8": 129,
+      "16": 2504
+    }
+  },
+  "elfe-de-la-nuit.Chasseur.m": {
+    "race_id": 4,
+    "model_id": 7,
+    "choices": [],
+    "equipment": {
+      "4": 148,
+      "7": 147,
+      "8": 129,
+      "16": 2504
+    }
+  },
+  "elfe-de-la-nuit.Druide.f": {
+    "race_id": 4,
+    "model_id": 8,
+    "choices": [],
+    "equipment": {
+      "5": 6123,
+      "7": 6124,
+      "16": 3661
+    }
+  },
+  "elfe-de-la-nuit.Druide.m": {
+    "race_id": 4,
+    "model_id": 7,
+    "choices": [],
+    "equipment": {
+      "5": 6123,
+      "7": 6124,
+      "16": 3661
+    }
+  },
+  "elfe-de-la-nuit.Guerrier.f": {
+    "race_id": 4,
+    "model_id": 8,
+    "choices": [],
+    "equipment": {
+      "4": 6120,
+      "7": 6121,
+      "8": 6122,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "elfe-de-la-nuit.Guerrier.m": {
+    "race_id": 4,
+    "model_id": 7,
+    "choices": [],
+    "equipment": {
+      "4": 6120,
+      "7": 6121,
+      "8": 6122,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "elfe-de-la-nuit.Prêtre.f": {
+    "race_id": 4,
+    "model_id": 8,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6119,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "elfe-de-la-nuit.Prêtre.m": {
+    "race_id": 4,
+    "model_id": 7,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6119,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "elfe-de-la-nuit.Voleur.f": {
+    "race_id": 4,
+    "model_id": 8,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "elfe-de-la-nuit.Voleur.m": {
+    "race_id": 4,
+    "model_id": 7,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "gnome.Démoniste.f": {
+    "race_id": 7,
+    "model_id": 14,
+    "choices": [],
+    "equipment": {
+      "4": 6097,
+      "5": 57,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "gnome.Démoniste.m": {
+    "race_id": 7,
+    "model_id": 13,
+    "choices": [],
+    "equipment": {
+      "4": 6097,
+      "5": 57,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "gnome.Guerrier.f": {
+    "race_id": 7,
+    "model_id": 14,
+    "choices": [],
+    "equipment": {
+      "4": 38,
+      "7": 39,
+      "8": 40,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "gnome.Guerrier.m": {
+    "race_id": 7,
+    "model_id": 13,
+    "choices": [],
+    "equipment": {
+      "4": 38,
+      "7": 39,
+      "8": 40,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "gnome.Mage.f": {
+    "race_id": 7,
+    "model_id": 14,
+    "choices": [],
+    "equipment": {
+      "4": 6096,
+      "5": 56,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "gnome.Mage.m": {
+    "race_id": 7,
+    "model_id": 13,
+    "choices": [],
+    "equipment": {
+      "4": 6096,
+      "5": 56,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "gnome.Voleur.f": {
+    "race_id": 7,
+    "model_id": 14,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "gnome.Voleur.m": {
+    "race_id": 7,
+    "model_id": 13,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "humain.Démoniste.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "4": 6097,
+      "5": 57,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "humain.Démoniste.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "4": 6097,
+      "5": 57,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "humain.Guerrier.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "4": 38,
+      "7": 39,
+      "8": 40,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "humain.Guerrier.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "4": 38,
+      "7": 39,
+      "8": 40,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "humain.Mage.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "4": 6096,
+      "5": 56,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "humain.Mage.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "4": 6096,
+      "5": 56,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "humain.Paladin.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "4": 45,
+      "7": 44,
+      "8": 43,
+      "16": 2361
+    }
+  },
+  "humain.Paladin.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "4": 45,
+      "7": 44,
+      "8": 43,
+      "16": 2361
+    }
+  },
+  "humain.Prêtre.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6098,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "humain.Prêtre.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6098,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "humain.Voleur.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "humain.Voleur.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "mort-vivant.Démoniste.f": {
+    "race_id": 5,
+    "model_id": 10,
+    "choices": [],
+    "equipment": {
+      "5": 6129,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "mort-vivant.Démoniste.m": {
+    "race_id": 5,
+    "model_id": 9,
+    "choices": [],
+    "equipment": {
+      "5": 6129,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "mort-vivant.Guerrier.f": {
+    "race_id": 5,
+    "model_id": 10,
+    "choices": [],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "8": 140,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "mort-vivant.Guerrier.m": {
+    "race_id": 5,
+    "model_id": 9,
+    "choices": [],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "8": 140,
+      "16": 25,
+      "17": 2362
+    }
+  },
+  "mort-vivant.Mage.f": {
+    "race_id": 5,
+    "model_id": 10,
+    "choices": [],
+    "equipment": {
+      "4": 6096,
+      "5": 6140,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "mort-vivant.Mage.m": {
+    "race_id": 5,
+    "model_id": 9,
+    "choices": [],
+    "equipment": {
+      "4": 6096,
+      "5": 6140,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "mort-vivant.Prêtre.f": {
+    "race_id": 5,
+    "model_id": 10,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6144,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "mort-vivant.Prêtre.m": {
+    "race_id": 5,
+    "model_id": 9,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6144,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "mort-vivant.Voleur.f": {
+    "race_id": 5,
+    "model_id": 10,
+    "choices": [],
+    "equipment": {
+      "4": 2105,
+      "7": 120,
+      "8": 121,
+      "16": 2092
+    }
+  },
+  "mort-vivant.Voleur.m": {
+    "race_id": 5,
+    "model_id": 9,
+    "choices": [],
+    "equipment": {
+      "4": 2105,
+      "7": 120,
+      "8": 121,
+      "16": 2092
+    }
+  },
+  "nain.Chasseur.f": {
+    "race_id": 3,
+    "model_id": 6,
+    "choices": [],
+    "equipment": {
+      "4": 148,
+      "7": 147,
+      "8": 129,
+      "16": 2508
+    }
+  },
+  "nain.Chasseur.m": {
+    "race_id": 3,
+    "model_id": 5,
+    "choices": [],
+    "equipment": {
+      "4": 148,
+      "7": 147,
+      "8": 129,
+      "16": 2508
+    }
+  },
+  "nain.Guerrier.f": {
+    "race_id": 3,
+    "model_id": 6,
+    "choices": [],
+    "equipment": {
+      "4": 38,
+      "7": 39,
+      "8": 40,
+      "16": 12282
+    }
+  },
+  "nain.Guerrier.m": {
+    "race_id": 3,
+    "model_id": 5,
+    "choices": [],
+    "equipment": {
+      "4": 38,
+      "7": 39,
+      "8": 40,
+      "16": 12282
+    }
+  },
+  "nain.Paladin.f": {
+    "race_id": 3,
+    "model_id": 6,
+    "choices": [],
+    "equipment": {
+      "4": 6117,
+      "7": 6118,
+      "8": 43,
+      "16": 2361
+    }
+  },
+  "nain.Paladin.m": {
+    "race_id": 3,
+    "model_id": 5,
+    "choices": [],
+    "equipment": {
+      "4": 6117,
+      "7": 6118,
+      "8": 43,
+      "16": 2361
+    }
+  },
+  "nain.Prêtre.f": {
+    "race_id": 3,
+    "model_id": 6,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6098,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "nain.Prêtre.m": {
+    "race_id": 3,
+    "model_id": 5,
+    "choices": [],
+    "equipment": {
+      "4": 53,
+      "5": 6098,
+      "7": 52,
+      "8": 51,
+      "16": 36
+    }
+  },
+  "nain.Voleur.f": {
+    "race_id": 3,
+    "model_id": 6,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "nain.Voleur.m": {
+    "race_id": 3,
+    "model_id": 5,
+    "choices": [],
+    "equipment": {
+      "4": 49,
+      "7": 48,
+      "8": 47,
+      "16": 2092
+    }
+  },
+  "orc.Chaman.f": {
+    "race_id": 2,
+    "model_id": 4,
+    "choices": [],
+    "equipment": {
+      "4": 154,
+      "7": 153,
+      "16": 36
+    }
+  },
+  "orc.Chaman.m": {
+    "race_id": 2,
+    "model_id": 3,
+    "choices": [],
+    "equipment": {
+      "4": 154,
+      "7": 153,
+      "16": 36
+    }
+  },
+  "orc.Chasseur.f": {
+    "race_id": 2,
+    "model_id": 4,
+    "choices": [],
+    "equipment": {
+      "4": 127,
+      "7": 6126,
+      "8": 6127,
+      "16": 2504
+    }
+  },
+  "orc.Chasseur.m": {
+    "race_id": 2,
+    "model_id": 3,
+    "choices": [],
+    "equipment": {
+      "4": 127,
+      "7": 6126,
+      "8": 6127,
+      "16": 2504
+    }
+  },
+  "orc.Démoniste.f": {
+    "race_id": 2,
+    "model_id": 4,
+    "choices": [],
+    "equipment": {
+      "5": 6129,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "orc.Démoniste.m": {
+    "race_id": 2,
+    "model_id": 3,
+    "choices": [],
+    "equipment": {
+      "5": 6129,
+      "7": 1396,
+      "8": 59,
+      "16": 2092
+    }
+  },
+  "orc.Guerrier.f": {
+    "race_id": 2,
+    "model_id": 4,
+    "choices": [],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "8": 140,
+      "16": 12282
+    }
+  },
+  "orc.Guerrier.m": {
+    "race_id": 2,
+    "model_id": 3,
+    "choices": [],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "8": 140,
+      "16": 12282
+    }
+  },
+  "orc.Voleur.f": {
+    "race_id": 2,
+    "model_id": 4,
+    "choices": [],
+    "equipment": {
+      "4": 2105,
+      "7": 120,
+      "8": 121,
+      "16": 2092
+    }
+  },
+  "orc.Voleur.m": {
+    "race_id": 2,
+    "model_id": 3,
+    "choices": [],
+    "equipment": {
+      "4": 2105,
+      "7": 120,
+      "8": 121,
+      "16": 2092
+    }
+  },
+  "tauren.Chaman.f": {
+    "race_id": 6,
+    "model_id": 12,
+    "choices": [],
+    "equipment": {
+      "4": 154,
+      "7": 153,
+      "16": 36
+    }
+  },
+  "tauren.Chaman.m": {
+    "race_id": 6,
+    "model_id": 11,
+    "choices": [],
+    "equipment": {
+      "4": 154,
+      "7": 153,
+      "16": 36
+    }
+  },
+  "tauren.Chasseur.f": {
+    "race_id": 6,
+    "model_id": 12,
+    "choices": [],
+    "equipment": {
+      "4": 127,
+      "7": 6126,
+      "16": 2508
+    }
+  },
+  "tauren.Chasseur.m": {
+    "race_id": 6,
+    "model_id": 11,
+    "choices": [],
+    "equipment": {
+      "4": 127,
+      "7": 6126,
+      "16": 2508
+    }
+  },
+  "tauren.Druide.f": {
+    "race_id": 6,
+    "model_id": 12,
+    "choices": [],
+    "equipment": {
+      "5": 6139,
+      "7": 6124,
+      "16": 35
+    }
+  },
+  "tauren.Druide.m": {
+    "race_id": 6,
+    "model_id": 11,
+    "choices": [],
+    "equipment": {
+      "5": 6139,
+      "7": 6124,
+      "16": 35
+    }
+  },
+  "tauren.Guerrier.f": {
+    "race_id": 6,
+    "model_id": 12,
+    "choices": [],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "16": 2361
+    }
+  },
+  "tauren.Guerrier.m": {
+    "race_id": 6,
+    "model_id": 11,
+    "choices": [],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "16": 2361
+    }
+  },
+  "troll.Chaman.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17878
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17895
+      }
+    ],
+    "equipment": {
+      "4": 6134,
+      "7": 6135,
+      "16": 36
+    }
+  },
+  "troll.Chaman.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 92,
+        "choiceID": 17834
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17850
+      }
+    ],
+    "equipment": {
+      "4": 6134,
+      "7": 6135,
+      "16": 36
+    }
+  },
+  "troll.Chasseur.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17880
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17896
+      }
+    ],
+    "equipment": {
+      "4": 127,
+      "7": 6126,
+      "16": 2504
+    }
+  },
+  "troll.Chasseur.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 90,
+        "choiceID": 17809
+      },
+      {
+        "optionID": 91,
+        "choiceID": 17828
+      },
+      {
+        "optionID": 92,
+        "choiceID": 17831
+      },
+      {
+        "optionID": 93,
+        "choiceID": 17836
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17855
+      }
+    ],
+    "equipment": {
+      "4": 127,
+      "7": 6126,
+      "16": 2504
+    }
+  },
+  "troll.Guerrier.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17879
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17896
+      }
+    ],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "16": 37,
+      "17": 2362
+    }
+  },
+  "troll.Guerrier.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 92,
+        "choiceID": 17832
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17851
+      }
+    ],
+    "equipment": {
+      "4": 6125,
+      "7": 139,
+      "16": 37,
+      "17": 2362
+    }
+  },
+  "troll.Mage.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17878
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17895
+      }
+    ],
+    "equipment": {
+      "4": 6096,
+      "5": 6140,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "troll.Mage.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 90,
+        "choiceID": 17809
+      },
+      {
+        "optionID": 91,
+        "choiceID": 17824
+      },
+      {
+        "optionID": 92,
+        "choiceID": 17832
+      },
+      {
+        "optionID": 93,
+        "choiceID": 17835
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17845
+      }
+    ],
+    "equipment": {
+      "4": 6096,
+      "5": 6140,
+      "7": 1395,
+      "8": 55,
+      "16": 35
+    }
+  },
+  "troll.Prêtre.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17879
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17894
+      }
+    ],
+    "equipment": {
+      "4": 53,
+      "5": 6144,
+      "7": 52,
+      "16": 36
+    }
+  },
+  "troll.Prêtre.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 92,
+        "choiceID": 17831
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17851
+      }
+    ],
+    "equipment": {
+      "4": 53,
+      "5": 6144,
+      "7": 52,
+      "16": 36
+    }
+  },
+  "troll.Voleur.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17881
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17897
+      }
+    ],
+    "equipment": {
+      "4": 6136,
+      "7": 6137,
+      "8": 6138,
+      "16": 2092
+    }
+  },
+  "troll.Voleur.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 92,
+        "choiceID": 17831
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17851
+      }
+    ],
+    "equipment": {
+      "4": 6136,
+      "7": 6137,
+      "8": 6138,
+      "16": 2092
+    }
+  }
+}

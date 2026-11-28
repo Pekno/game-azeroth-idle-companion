@@ -1,0 +1,18 @@
+{
+  "instance": "Blackfathom Deeps",
+  "bosses": [
+    {
+      "entry": 4830,
+      "name": "Old Serra'kis",
+      "source": "mangos-classic scripts/kalimdor/blackfathom_deeps/ (no boss script); classic-db/ACID/acid_classic.sql row 483001",
+      "silent": "no timer in CMaNGOS's sources: the only rule is a one-time Leech Pulse on spawn, not a combat cast",
+      "left": [
+        {
+          "what": "Casts Leech Pulse on himself when he spawns (event type 11, out of combat)",
+          "spell": 8434,
+          "why": "a spawn-time aura, not a combat cast"
+        }
+      ]
+    }
+  ]
+}

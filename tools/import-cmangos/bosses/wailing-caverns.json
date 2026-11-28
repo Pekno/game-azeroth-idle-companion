@@ -1,0 +1,12 @@
+{
+  "instance": "Wailing Caverns",
+  "bosses": [
+    {
+      "entry": 3653,
+      "name": "Kresh",
+      "source": "mangos-classic scripts/kalimdor/wailing_caverns/ (no boss script); classic-db/ACID/acid_classic.sql \"Kresh (3653) - NSR\"",
+      "silent": "no script and no spell list in CMaNGOS (ACID marks him NSR, no special rule): he only melees",
+      "left": []
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "//": "Purity guard: the simulation, content and save migrations must compile without DOM or Node globals.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src/sim", "src/content", "src/save/schema.ts", "src/save/migrate.ts", "src/save/sanitize"]
+}

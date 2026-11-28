@@ -1,0 +1,107 @@
+import { expect } from '@playwright/test';
+import { CONFIG } from '../../../../src/sim/config.ts';
+import { lit, SHOTS, setSpeed, onStage, closeOpen, type Ctx, need } from '../fixture.ts';
+
+export async function travelAndFlight(ctx: Ctx): Promise<void> {
+  const { page, map, chat, shop } = need(ctx, 'map', 'chat', 'shop');
+  // Its rares: the count is known, a name once killed (« ? » before), and the collection complete once all have fallen.
+  const rares = await page.evaluate(() => {
+    const z = (window as any).__ga.game.content.zones.find((x: { id: string }) => x.id === 'zone:17');
+    return z.mobs.filter((m: { rank: string }) => m.rank === 'rare' || m.rank === 'rareElite').length as number;
+  });
+  expect(rares).toBeGreaterThan(1);
+  await expect(map.locator('.mzrare')).toContainText(`Rares : 0/${rares}`);
+  await expect(map.locator('.mzrare')).toHaveAttribute('title', /\n\?\n/);
+  const away = await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const z = g.content.zones.find((x: { id: string }) => x.id === 'zone:17');
+    const all = z.mobs.filter((m: { rank: string }) => m.rank === 'rare' || m.rank === 'rareElite');
+    for (const m of all) g.player.rares[m.id] = 1;
+    g.player.rareBack[all[0].id] = g.time + 90 * 60_000;
+    g.touch('tracker', 'inventory');
+    return all[0].name as string;
+  });
+  await expect(map.locator('.mzrare')).toContainText(`Rares : ${rares}/${rares}, collection complète`);
+  await expect(map.locator('.mzrare')).toHaveAttribute('title', new RegExp(`${lit(away)} \\(absent, de retour dans ≈ 1 h 30\\)`));
+  // « Voyager quand la zone devient trop facile »: off by default, a saved option.
+  const autoTravel = map.locator('[data-act="autoTravel"]');
+  await expect(autoTravel.locator('.cbx')).not.toHaveClass(/\bon\b/);
+  // The window is not rebuilt by a flag that changes nothing it shows (a kill or a loot touch the tracker flag all the time): the box stays
+  // the same node under the pointer, or a click landing between a mousedown and a mouseup would be lost (issue #48).
+  // The sim is frozen from here to the second click: a quest done at ×8 really redraws the map (its count), and the
+  // click must not land in that frame either.
+  const speed = await page.evaluate(() => (window as any).__ga.UI.speed as number);
+  await setSpeed(page, 0);
+  await page.evaluate(() => ((window as any).__mapBox = document.querySelector('#wMap [data-act="autoTravel"]')));
+  await page.evaluate(() => { for (let i = 0; i < 20; i++) (window as any).__ga.game.touch('tracker', 'inventory', 'hud'); });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.querySelector('#wMap [data-act="autoTravel"]') === (window as any).__mapBox)).toBe(true);
+  await autoTravel.click();
+  await expect(map.locator('[data-act="autoTravel"] .cbx')).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(true);
+  await page.screenshot({ path: `${SHOTS}/02-world-map.png` });
+  await map.locator('[data-act="autoTravel"]').click();
+  await expect(map.locator('[data-act="autoTravel"] .cbx')).not.toHaveClass(/\bon\b/);
+  await setSpeed(page, speed);
+  // « Voyager ici » is a flight from the Town (sim zone.ts travelLeg): the map closes, the hearthstone takes the group
+  // home, the hero walks to the flight master's perch, flies out on the zone's flyer for the side (a troll in Durotar: the wind rider, « coursiers du vent ») over the
+  // destination's map, and lands at its Town, whose window opens every time (the errands there).
+  // (The stone is ready: on its cooldown the group would walk home along the road instead of casting it, and the legs below start at the Town.)
+  await page.evaluate(() => ((window as any).__ga.game.player.hearthCd = 0));
+  await map.locator('[data-travel="zone:17"]').click();
+  await expect(map).toBeHidden();
+  // The flight sets off after the current fight (or meal, or night): the sim frozen the frame it does (the loop still
+  // draws, the wings beat on real time), its clock put on each leg by hand for the screenshots, from the sim's marks.
+  await page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    if (ga.game.zone.phase !== 'travel') return false;
+    ga.setSpeed(0);
+    return true;
+  }, undefined, { timeout: 60_000 });
+  expect(await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    return [g.zone.travel?.to, g.player.zone];
+  })).toEqual(['zone:17', 'zone:14']);
+  await expect(chat).toContainText(/maître de vol[ ,:]+direction The Barrens/);
+  const FLIGHT = CONFIG.zone.flight;
+  const flightAt = (t: number) => page.evaluate((v) => ((window as any).__ga.game.zone.t = v), t);
+  // The departure: the street's east end, the hero before the flight master (their title in gold), the wyvern perched.
+  await flightAt(CONFIG.zone.inn.hearthMs + 0.55 * FLIGHT.townMs);
+  await page.waitForTimeout(150);
+  await expect(page.locator('#plates')).toContainText(/Maîtr(e|esse) des coursiers du vent/);
+  await expect(page.locator('#plates')).toContainText('Zéphyrin');
+  await expect(page.locator('#tracker')).toContainText('Au maître de vol, direction The Barrens');
+  await page.screenshot({ path: `${SHOTS}/02-flight-town.png` });
+  // Halfway through the flight (travelMs on foot): the wyvern over the destination's map, on the trail.
+  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + CONFIG.zone.travelMs / 2);
+  await page.waitForTimeout(150);
+  await expect(page.locator('#tracker')).toContainText('En vol vers The Barrens');
+  await page.screenshot({ path: `${SHOTS}/02-flight-map.png` });
+  // The landing: the hero's zone switches; the arrival's Town window opens a moment later. Frozen again as it opens:
+  // at ×8 its 8 s would be one, and the hero walks up to the picked one on real time.
+  const opened = page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    if (!ga.game.zone.shop) return false;
+    ga.setSpeed(0);
+    return true;
+  }, undefined, { timeout: 30_000 });
+  await setSpeed(page, 8);
+  await expect(page.locator('#loc')).toHaveText('The Barrens', { timeout: 20_000 });
+  await expect(page.locator('#tracker')).toContainText('The Barrens');
+  await expect(chat).toContainText('Tu arrives : The Barrens.');
+  await opened;
+  await expect(shop).toBeVisible({ timeout: 10_000 });
+  await expect(shop.locator('.ftitle')).toHaveText('L’auberge');
+  expect(await page.evaluate(() => (window as any).__ga.game.zone.phase)).toBe('travel');
+  await onStage(page);
+  await page.screenshot({ path: `${SHOTS}/02-flight-arrival.png` });
+  // Escape leaves the Town: the walk into the zone, and the road.
+  await closeOpen(page);
+  await expect(shop).toBeHidden();
+  await setSpeed(page, 8);
+  await expect.poll(() => page.evaluate(() => {
+    const z = (window as any).__ga.game.zone;
+    return z.phase !== 'travel' && !z.travel;
+  }), { timeout: 15_000 }).toBe(true);
+  ctx.rares = rares;
+}

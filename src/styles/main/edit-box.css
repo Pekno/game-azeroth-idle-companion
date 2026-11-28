@@ -1,0 +1,2 @@
+/* the edit box: the game's */
+.inp{font:inherit;font-size:14px;color:var(--gold);width:180px;padding:0 2px;border:solid transparent;border-width:var(--ib-cap);border-image:var(--ib) var(--ib-sl) fill / var(--ib-cap) stretch;background:none;user-select:text;image-rendering:pixelated}

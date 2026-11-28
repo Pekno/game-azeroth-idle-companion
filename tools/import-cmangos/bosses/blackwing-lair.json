@@ -1,0 +1,818 @@
+{
+  "instance": "Blackwing Lair",
+  "bosses": [
+    {
+      "entry": 12435,
+      "name": "Razorgore the Untamed",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_razorgore.cpp",
+      "casts": [
+        {
+          "spell": 23023,
+          "name": "Conflagration",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            25000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 22425,
+          "name": "Fireball Volley",
+          "initial": [
+            15000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 24375,
+          "name": "War Stomp",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            30000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19632,
+          "name": "Cleave",
+          "initial": [
+            4000,
+            8000
+          ],
+          "repeat": [
+            4000,
+            8000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "First phase: the egg room. Players mind-control Razorgore with the Orb of Domination; he is held by death prevention with melee disabled, and destroys eggs with Destroy Egg until the eggs are broken, then the script releases him (AI event A: death prevention off, melee on, Warming Flames cast)",
+          "spell": 19873,
+          "why": "phase driven by code and instance events, not a timed cast"
+        },
+        {
+          "what": "Possess / Mind Exhaustion / Dragon Orb auras on the controlling player and Razorgore (Possess 23014, Mind Exhaustion 23958, Dragon Orb 23021)",
+          "why": "aura scripts, cast by other creatures and spell scripts"
+        },
+        {
+          "what": "Casts Double Attack on reset (a passive, cast triggered when the aura is absent)",
+          "spell": 18943,
+          "why": "a passive buff, not a timed cast"
+        },
+        {
+          "what": "Warming Flames cast on himself when released from mind control",
+          "why": "one-off on the phase change; SPELL_WARMING_FLAMES id is not defined in this script file"
+        },
+        {
+          "what": "Adds of the egg room: Blackwing Legionnaires, Mages, Guardsmen, Dragonspawn; Grethok the Controller",
+          "why": "summons and spawns by the instance script"
+        }
+      ]
+    },
+    {
+      "entry": 13020,
+      "name": "Vaelastrasz the Corrupt",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_vaelastrasz.cpp",
+      "startHp": 30,
+      "casts": [
+        {
+          "spell": 23513,
+          "name": "Essence of the Red",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "note": "cast at Aggro (pull)"
+        },
+        {
+          "spell": 18173,
+          "name": "Burning Adrenaline",
+          "initial": [
+            45000,
+            45000
+          ],
+          "repeat": [
+            45000,
+            45000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 23620,
+          "name": "Burning Adrenaline",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "random",
+          "note": "random player with mana (SELECT_FLAG_PLAYER | SELECT_FLAG_POWER_MANA), skipped if the target already has the aura"
+        },
+        {
+          "spell": 23461,
+          "name": "Flame Breath",
+          "initial": [
+            11000,
+            11000
+          ],
+          "repeat": [
+            4000,
+            8000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 23462,
+          "name": "Fire Nova",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            5000,
+            5000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19983,
+          "name": "Cleave",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 15847,
+          "name": "Tail Sweep",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": [
+        {
+          "what": "Intro: starts at 30% health, Lord Victor Nefarius corrupts him (Nefarius Corruption 23642, Red Lightning 19484), a speech by gossip, then he turns hostile",
+          "why": "a scripted event before the fight"
+        },
+        {
+          "what": "Yell at under 15% health",
+          "why": "text only"
+        }
+      ]
+    },
+    {
+      "entry": 12017,
+      "name": "Broodlord Lashlayer",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_broodlord_lashlayer.cpp",
+      "casts": [
+        {
+          "spell": 15284,
+          "name": "Cleave",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            7000,
+            7000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 18670,
+          "name": "Knock Away",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            15000,
+            30000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 23331,
+          "name": "Blast Wave",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            8000,
+            16000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 24573,
+          "name": "Mortal Strike",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            25000,
+            35000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "Leashes (evades) when the boss goes under z 448.60 with a yell",
+          "why": "a leash check in code"
+        }
+      ]
+    },
+    {
+      "entry": 11983,
+      "name": "Firemaw",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_firemaw.cpp",
+      "casts": [
+        {
+          "spell": 22539,
+          "name": "Shadow Flame",
+          "initial": [
+            18000,
+            18000
+          ],
+          "repeat": [
+            15000,
+            18000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 23339,
+          "name": "Wing Buffet",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            35000
+          ],
+          "target": "self",
+          "note": "each target hit loses 50% of its threat on this boss (SpellHitTarget)"
+        },
+        {
+          "spell": 23341,
+          "name": "Flame Buffet",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            5000,
+            5000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 3391,
+          "name": "Thrash",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            2000,
+            6000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": []
+    },
+    {
+      "entry": 14601,
+      "name": "Ebonroc",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_ebonroc.cpp",
+      "casts": [
+        {
+          "spell": 23340,
+          "name": "Shadow of Ebonroc",
+          "initial": [
+            45000,
+            45000
+          ],
+          "repeat": [
+            25000,
+            35000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 22539,
+          "name": "Shadow Flame",
+          "initial": [
+            18000,
+            18000
+          ],
+          "repeat": [
+            15000,
+            18000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 23339,
+          "name": "Wing Buffet",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            35000
+          ],
+          "target": "self",
+          "note": "each target hit loses 50% of its threat on this boss (SpellHitTarget)"
+        },
+        {
+          "spell": 3391,
+          "name": "Thrash",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            2000,
+            6000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": []
+    },
+    {
+      "entry": 11981,
+      "name": "Flamegor",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_flamegor.cpp",
+      "casts": [
+        {
+          "spell": 23342,
+          "name": "Frenzy",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            10000,
+            15000
+          ],
+          "target": "self",
+          "note": "periodically triggers a fire nova; emote on cast"
+        },
+        {
+          "spell": 22539,
+          "name": "Shadow Flame",
+          "initial": [
+            18000,
+            18000
+          ],
+          "repeat": [
+            15000,
+            18000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 23339,
+          "name": "Wing Buffet",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            35000
+          ],
+          "target": "self",
+          "note": "each target hit loses 50% of its threat on this boss (SpellHitTarget)"
+        },
+        {
+          "spell": 3391,
+          "name": "Thrash",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            2000,
+            6000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": []
+    },
+    {
+      "entry": 14020,
+      "name": "Chromaggus",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_chromaggus.cpp, blackwing_lair.cpp (InitiateBreath)",
+      "casts": [
+        {
+          "spell": 23128,
+          "name": "Frenzy",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 23537,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            20
+          ],
+          "once": true
+        },
+        {
+          "spell": 23187,
+          "name": "Frost Burn",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "LEFT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "left"
+        },
+        {
+          "spell": 23308,
+          "name": "Incinerate",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "LEFT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "left"
+        },
+        {
+          "spell": 23310,
+          "name": "Time Lapse",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "LEFT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "left"
+        },
+        {
+          "spell": 23313,
+          "name": "Corrosive Acid",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "LEFT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "left"
+        },
+        {
+          "spell": 23315,
+          "name": "Ignite Flesh",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "LEFT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "left"
+        },
+        {
+          "spell": 23189,
+          "name": "Frost Burn",
+          "initial": [
+            60000,
+            60000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "RIGHT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "right"
+        },
+        {
+          "spell": 23309,
+          "name": "Incinerate",
+          "initial": [
+            60000,
+            60000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "RIGHT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "right"
+        },
+        {
+          "spell": 23312,
+          "name": "Time Lapse",
+          "initial": [
+            60000,
+            60000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "RIGHT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "right"
+        },
+        {
+          "spell": 23314,
+          "name": "Corrosive Acid",
+          "initial": [
+            60000,
+            60000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "RIGHT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "right"
+        },
+        {
+          "spell": 23316,
+          "name": "Ignite Flesh",
+          "initial": [
+            60000,
+            60000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "RIGHT breath: the instance holds exactly one of these five per instance lifetime; the script runs only that one",
+          "pick": "right"
+        }
+      ],
+      "left": [
+        {
+          "what": "Breath choice: the boss casts Breath Selection at construction (spell 23195, Dragondog Breath Selection); its effects fire world events 8446-8450 (left: Frost Burn, Incinerate, Time Lapse, Corrosive Acid, Ignite Flesh) and 8451-8455 (right, same order), which the instance script stores (InitiateBreath, first event wins). The two chosen breaths are kept for the instance lifetime. The script does not say how the spell picks its events, so the choice rule (random, two different breaths) is not in the source read",
+          "spell": 23195,
+          "why": "the choice is made by spell effects outside the files read"
+        },
+        {
+          "what": "Left breath is cast at 30 s then every 60 s, right breath at 60 s then every 60 s; all ten spell ids above are the candidates, only one per side applies",
+          "why": "the cast list cannot express the pick"
+        },
+        {
+          "what": "Elemental Shield (22276): first at 0-0 s, then every 45-45 s, on self",
+          "spell": 22276,
+          "why": "models nothing the fight plays (the importer refused it); emote Shimmer on cast; ready at the pull"
+        },
+        {
+          "what": "Brood Affliction (23173): first at 7-7 s, then every 7-7 s, on self",
+          "spell": 23173,
+          "why": "models nothing the fight plays (the importer refused it)"
+        }
+      ]
+    },
+    {
+      "entry": 11583,
+      "name": "Nefarian",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackwing_lair/boss_nefarian.cpp",
+      "casts": [
+        {
+          "spell": 22539,
+          "name": "Shadow Flame",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            12000,
+            12000
+          ],
+          "target": "self",
+          "note": "timers start when he lands and attacks (4 s after landing)"
+        },
+        {
+          "spell": 22686,
+          "name": "Bellowing Roar",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            30000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 22687,
+          "name": "Veil of Shadow",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 19983,
+          "name": "Cleave",
+          "initial": [
+            7000,
+            7000
+          ],
+          "repeat": [
+            7000,
+            7000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 23364,
+          "name": "Tail Lash",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "self"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 23397,
+          "name": "Berserk",
+          "why": "Warrior class call (boss_nefarian.cpp NEFARIAN_CLASS_CALL): damage taken +30 % on every warrior for 30 s, cast onto them when a warrior is the picked player; the encounter script (nefarian.ts). Its forced Berserker Stance is not played"
+        },
+        {
+          "spell": 23418,
+          "name": "Siphon Blessing",
+          "why": "Paladin class call: every 5 s for 30 s Blessing of Protection (23415, physical immunity) is on Nefarian while a paladin stands; the encounter script lays it on him (the engine's periodic trigger would cast it on the paladin)"
+        },
+        {
+          "spell": 22663,
+          "name": "Nefarian's Barrier",
+          "why": "Lord Victor Nefarius's immunity in phase 1 (boss_victor_nefarius.cpp SPELL_NEFARIUS_BARRIER, cast on himself when the fight starts): every school refused until he leaves; the encounter script lays it on him"
+        },
+        {
+          "spell": 22677,
+          "name": "Shadow Bolt",
+          "why": "Lord Victor Nefarius's Shadow Bolt (NEFARIUS_SHADOW_BOLT: 3 s, then every 2-4 s, a random player); the encounter script casts it for him (a creature with no cast list of its own)"
+        },
+        {
+          "spell": 22678,
+          "name": "Fear",
+          "why": "Lord Victor Nefarius's Fear (NEFARIUS_FEAR: 8 s, then every 10-20 s, a random player that is not his top threat); the encounter script casts it"
+        },
+        {
+          "spell": 22665,
+          "name": "Shadow Bolt Volley",
+          "why": "Lord Victor Nefarius's Shadow Bolt Volley (NEFARIUS_SHADOWBOLT_VOLLEY: 13 s, then every 19-28 s, the raid around him); the encounter script casts it"
+        },
+        {
+          "spell": 22666,
+          "name": "Silence",
+          "why": "Lord Victor Nefarius's Silence (NEFARIUS_SILENCE: 23 s, then every 14-23 s, a random player); the encounter script casts it"
+        },
+        {
+          "spell": 22654,
+          "name": "Spawn Black Drakonid",
+          "why": "The black drakonid spawner's Spawn Drakonid (22659 every 5 s from each tunnel's spawner, SpellEffects.cpp 842): the creature the encounter script brings in for its tunnel"
+        },
+        {
+          "spell": 22655,
+          "name": "Spawn Red Drakonid",
+          "why": "The red tunnel's Spawn Drakonid: the creature the encounter script brings in"
+        },
+        {
+          "spell": 22656,
+          "name": "Spawn Green Drakonid",
+          "why": "The green tunnel's Spawn Drakonid: the creature the encounter script brings in"
+        },
+        {
+          "spell": 22657,
+          "name": "Spawn Bronze Drakonid",
+          "why": "The bronze tunnel's Spawn Drakonid: the creature the encounter script brings in"
+        },
+        {
+          "spell": 22658,
+          "name": "Spawn Blue Drakonid",
+          "why": "The blue tunnel's Spawn Drakonid: the creature the encounter script brings in"
+        },
+        {
+          "spell": 22680,
+          "name": "Spawn Chromatic Drakonid",
+          "why": "Each tunnel's spawner casts it 1 s in then every 60 s (creature_ai_scripts 14307-14312): a Chromatic Drakonid, which the encounter script brings in"
+        },
+        {
+          "spell": 23361,
+          "name": "Raise Undead Drakonid",
+          "why": "Phase 3 (Raise Drakonids 23362 below 20 % life): each drakonid's bones raise a Bone Construct (creature 14605); the encounter script summons one for each drakonid that fell"
+        }
+      ],
+      "left": [
+        {
+          "what": "Class call every 35 s then 35-40 s: a random player is picked and the spell depends on its class. Played by the encounter script: Warrior Berserk 23397 (damage taken only) and Paladin Siphon Blessing 23418. Left: Druid Involuntary Transformation 23398 (forced cat form), Priest Corrupted Healing 23401, Hunter Corrupt Weapon 23436, Rogue Paralyze 23414, Shaman Corrupted Totems 23425, Mage Wild Magic 23410, Warlock Summon Infernals 23427; cast on self (nullptr) with a yell",
+          "why": "the call of the other classes models nothing the fight plays: forced forms and action-bar overrides, a root on a melee unit, a durability loss, a periodic dummy with no trigger, and summons of creatures the world lacks (their rolls are still made, so the calls keep their cadence)"
+        },
+        {
+          "what": "Passives cast at respawn: Speed Burst 25184, Double Attack 19818, Shadow Flame passive 22992",
+          "why": "auras, not timed casts"
+        },
+        {
+          "what": "Phase 1: Lord Victor Nefarius fights from the balcony (boss_victor_nefarius.cpp: Shadow Bolt, Fear, Shadow Bolt Volley, Silence, Shadow Command, Shadowblink), the drakonid spawners of two tunnels (two colors for the week, a Chromatic Drakonid each minute) bring in drakonids until 42 have fallen, and Nefarian flies in 5 s later and attacks 4 s after he lands",
+          "why": "played by the encounter script (nefarian.ts) from the creatures and spells above (Nefarius is the config's summonedAdds of Nefarian); Shadow Command (22667) is a charm, which the game does not play, and Shadowblink (22664) a teleport of the balcony, which a fight with no places has no use for"
+        },
+        {
+          "what": "Yells at under 5% health and at the pull",
+          "why": "text"
+        },
+        {
+          "what": "Raise Drakonids (23362): first at 0-0 s, once, on self, life 0-20 %",
+          "spell": 23362,
+          "why": "an activation of the drakonids' bones (effect 86), which models nothing the fight plays: the encounter script plays it below 20 % by summoning a Bone Construct (23361) for each drakonid that fell"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+/* the bags grow up from the bottom right, as the client's containers do: a column (`.bcol`) of frames stacked upward from the floor, the bag bar under the
+   backpack, the picked item's box above a stack; the columns follow one another to the left (ui/bag-layout.ts decides which frame goes in which) */
+.win.bag{right:8px;bottom:calc(var(--hud-bottom) + 6px + var(--trip-up, 0px));display:flex;flex-direction:row-reverse;align-items:flex-end;gap:4px}
+.bcol{display:flex;flex-direction:column-reverse;align-items:flex-end;gap:4px}
+.dslot{display:flex;align-items:center;justify-content:center}
+.dslot img{image-rendering:pixelated}

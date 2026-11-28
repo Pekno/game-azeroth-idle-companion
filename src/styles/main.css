@@ -1,0 +1,108 @@
+/*
+ * The game's stylesheet, cut into slices (src/styles/main/<name>.css), one per window or
+ * component. Loaded only by src/main.ts.
+ *
+ * THE ORDER BELOW IS THE CASCADE, not the alphabet: the slices are the old single file cut at
+ * line boundaries, in its order, and a later rule wins a tie with an earlier one. Some windows
+ * have rules in distant places (finder, finder-frame, finder-gear; town, town-merchant) on
+ * purpose: do not bring them together or reorder the list. red-buttons-last was written
+ * "last, so they win over the rows' own sizes", and ui-resolution overrides literals above it.
+ *
+ * A NEW window gets its own file, imported in alphabetical order in the "new windows
+ * (alphabetical)" group at the very end of the list. The old "last" slices (red-buttons-last,
+ * ui-resolution) are not at the end of the list today (the Aventure window, the achievements and the
+ * toast come after the first one), so there is no safe spot before them: a new file placed
+ * before ui-resolution is overridden by it, and one placed after red-buttons-last is in the same
+ * position the Aventure and achievements windows already are. The end of the list is the one
+ * place where a new window can only add rules, never reorder existing ones; if a new rule must
+ * beat an old one, raise its specificity rather than moving a line.
+ */
+@import './main/base.css';
+@import './main/plates.css';
+@import './main/fight-numbers.css';
+@import './main/buttons-drawn.css';
+@import './main/unit-frames.css';
+@import './main/pet.css';
+@import './main/party-badges.css';
+@import './main/buffs.css';
+@import './main/target-frame.css';
+@import './main/outing.css';
+@import './main/group-arrow.css';
+@import './main/minimap.css';
+@import './main/trade-buttons.css';
+@import './main/dps-meter.css';
+@import './main/mannequin.css';
+@import './main/chat.css';
+@import './main/menubar.css';
+@import './main/cast-bar.css';
+@import './main/stance-bar.css';
+@import './main/micro-buttons.css';
+@import './main/bag-strip.css';
+@import './main/map-frame.css';
+@import './main/loot-rolls.css';
+@import './main/popups.css';
+@import './main/windows.css';
+@import './main/bag-columns.css';
+@import './main/world-map.css';
+@import './main/quest-log.css';
+@import './main/framed-windows.css';
+@import './main/scroll-bar.css';
+@import './main/red-buttons-wells.css';
+@import './main/loot-history-title.css';
+@import './main/bag-road.css';
+@import './main/town.css';
+@import './main/emissary-stables.css';
+@import './main/supplies.css';
+@import './main/money.css';
+@import './main/edit-box.css';
+@import './main/finder.css';
+@import './main/dropdowns.css';
+@import './main/checkboxes.css';
+@import './main/overlays.css';
+@import './main/ready-check.css';
+@import './main/level-up.css';
+@import './main/summary-table.css';
+@import './main/offline.css';
+@import './main/summary.css';
+@import './main/item-tooltip.css';
+@import './main/phone-hint.css';
+@import './main/creation.css';
+@import './main/glue.css';
+@import './main/client-buttons.css';
+@import './main/login.css';
+@import './main/char-select.css';
+@import './main/game-menu.css';
+@import './main/release-notes.css';
+@import './main/backpack.css';
+@import './main/bag-drag.css';
+@import './main/tabs.css';
+@import './main/character-sheet.css';
+@import './main/guild.css';
+@import './main/finder-frame.css';
+@import './main/town-merchant.css';
+@import './main/dungeon-ready.css';
+@import './main/scoreboard.css';
+@import './main/world-map-frame.css';
+@import './main/spellbook.css';
+@import './main/hud-cover.css';
+@import './main/zone-list.css';
+@import './main/outing-gear.css';
+@import './main/finder-gear.css';
+@import './main/paper-doll-side.css';
+@import './main/raid.css';
+@import './main/trade-skill.css';
+@import './main/raid-frames.css';
+@import './main/loot-window.css';
+@import './main/quest-giver.css';
+@import './main/red-buttons-last.css';
+@import './main/adventure.css';
+@import './main/achievements.css';
+@import './main/achievement-toast.css';
+@import './main/stray-rule.css';
+@import './main/ui-resolution.css';
+
+/* new windows (alphabetical) */
+@import './main/help.css';
+@import './main/stranger-profile.css';
+@import './main/talents.css';
+@import './main/unit-menu.css';

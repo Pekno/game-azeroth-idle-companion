@@ -1,0 +1,22 @@
+/* The buff frame (ui/buffs.ts): the hero's auras left of the minimap and its zone name (.zb, 4 px apart), as the client's
+   BuffFrame; the target's under its frame. A debuff wears the client's border, tinted. */
+.buffs{position:absolute;right:192px;top:8px;width:216px;display:flex;flex-direction:column;align-items:flex-end;gap:2px;pointer-events:none}
+.buffs[hidden]{display:none}
+.bfrow{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 4px}
+/* z-index 3: .target has no stacking context, so its .ufr (1) and .tlv (2) stack in .screen's: the points must beat them over the dragon. */
+.combo{position:absolute;left:0;top:0;width:0;height:0;z-index:3}
+.combo>.cps{position:absolute;display:block}
+.combo img{position:absolute;left:0;top:0;image-rendering:pixelated}
+.combo .cpf{pointer-events:none}
+.tbuffs{right:auto;align-items:flex-start}
+.tbuffs .bfrow{justify-content:flex-start}
+.bf{position:relative;display:block;width:24px;height:36px;pointer-events:auto;cursor:default}
+.bf>img{display:block;width:24px;height:24px;image-rendering:pixelated}
+.bf .bb{position:absolute;left:0;top:0;width:24px;height:24px;background-size:100% 100%;image-rendering:pixelated;pointer-events:none}
+.bf .bt{position:absolute;left:-6px;right:-6px;top:25px;text-align:center;font:400 10px/11px var(--f-num);color:#fff;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000;white-space:nowrap}
+.bf .bs{position:absolute;right:1px;top:13px;font:400 10px/11px var(--f-num);color:#fff;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+/* A partner's auras (ui/buffs.ts renderPartyAuras), under their bars, or under their pet's: smaller, with no timer. Over the pet frame's empty lower part. */
+.pa{display:flex;gap:1px;height:16px;z-index:4;pointer-events:none}
+.pa .bf{width:16px;height:16px;flex:none}
+.pa .bf>img,.pa .bf .bb{width:16px;height:16px}
+.pa .bf .bs{right:0;top:auto;bottom:0;font-size:9px;line-height:9px}

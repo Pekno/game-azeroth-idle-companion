@@ -1,0 +1,54 @@
+{
+ "1": {
+  "print": "1b5b8be99f023fc63ede343c17296914f388d454",
+  "summary": "done",
+  "wipes": 2,
+  "rng": 923492806,
+  "mates": [
+   "Toi",
+   "Nymrovear",
+   "Liovikigorn",
+   "Eldrokioth",
+   "Naedazoael"
+  ]
+ },
+ "3": {
+  "print": "3b26f8bfb6583914a55e640dcdc7ea7a42d91591",
+  "summary": "done",
+  "wipes": 2,
+  "rng": 1619269675,
+  "mates": [
+   "Toi",
+   "Jornoroin",
+   "Fyrdologorn",
+   "Naedazoael",
+   "Nymrovear"
+  ]
+ },
+ "2q": {
+  "print": "57b09e92e5afd3831dfc2c0bbaf5f4b5daf0a9a1",
+  "summary": "done",
+  "wipes": 2,
+  "rng": -2107803151,
+  "mates": [
+   "Toi",
+   "Jornoroin",
+   "Liovikigorn",
+   "Naedazoael",
+   "Rentomiline"
+  ]
+ },
+ "4q": {
+  "print": "40d0b4607564d4880fb99e6b310ed8c8004bfc26",
+  "summary": "done",
+  "wipes": 2,
+  "rng": -1141108894,
+  "mates": [
+   "Toi",
+   "Rentomiline",
+   "Naedazoael",
+   "Liovikigorn",
+   "Nymrovear"
+  ]
+ }
+}

@@ -1,0 +1,8 @@
+/* bottom bars: the client's main menu bar (ui/menubar.ts lays its pictures out): the XP bar's fill under its frame, the
+   spells on the action bar's slots, the micro menu on its panel, a creature at each end. What sits above it reads its
+   height (--hud-bottom). */
+@property --cd{syntax:'<percentage>';inherits:false;initial-value:0%}
+.bbar,.xpbar,.abar,.micro,.bagbar{position:absolute}
+.bpic{position:absolute;image-rendering:pixelated;pointer-events:none}
+.tsec{margin:8px 0 2px;color:var(--gold);font-size:13px;text-shadow:0 1px 0 #000}
+.ric .sic{width:36px;height:36px;image-rendering:pixelated}

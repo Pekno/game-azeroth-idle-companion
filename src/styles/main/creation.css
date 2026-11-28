@@ -1,0 +1,79 @@
+/* The loading screen (ui/boot.ts, #boot) is styled inline in index.html: it is up before this file (dev injects it from JS). */
+/* character creation (first visit) */
+/* The title on the dialog's plate, over the race's glue scene (.glue, as the character select: ui/create.ts). */
+.ctitle{left:50%;top:6px;transform:translateX(-50%);height:var(--hdr-h);display:flex;align-items:center;padding:0 4px;border:solid transparent;border-width:0 var(--hdr-cap);border-image:var(--hdr) 0 var(--hdr-sl) fill / 0 var(--hdr-cap) stretch;color:#ffd100;font-size:15px;white-space:nowrap;image-rendering:pixelated;pointer-events:none}
+/* the races, the genders and the classes, in the glue tooltip's border, the scene showing through. The picture's line is 13 px in from the box's edge (its cells are 24 px): the 14-px border keeps the fill and the content inside it, the box's outer 13 px are empty. */
+.cleft{left:2px;top:10px;width:332px;box-sizing:border-box;padding:4px;border:14px solid transparent;border-image:var(--gtip) var(--gtip-sl) / var(--gtip-w) round;background:rgba(0,0,0,.72) padding-box;image-rendering:pixelated}
+.cleft .mdiv{margin:3px 0}
+/* one column of races per faction, its medallion on top */
+.cfacs{display:flex;gap:6px}
+.cfac{flex:1;min-width:0}
+.cfh{display:flex;align-items:center;justify-content:center;gap:6px;height:30px;font-size:15px;color:#ffd100;white-space:nowrap;overflow:hidden}
+.cfh img{width:28px;height:28px;flex:none;image-rendering:pixelated}
+/* the race faces sit in the slots of the side's banner, their names beside it (create.ts sets the positions) */
+.craces{position:relative;margin-top:2px}
+.crace{position:absolute;right:0;display:flex;align-items:center;padding:0;background:none;border:0;color:#fff;font:inherit;font-size:13px;text-align:left;text-shadow:0 1px 0 #000;cursor:pointer;white-space:nowrap}
+.cface{position:relative;display:block;flex:none;width:var(--face);height:var(--face)}
+.cface img{display:block;width:100%;height:100%;image-rendering:pixelated}
+.cface::after{content:'';position:absolute;inset:0;background:var(--slh) 0 0/100% 100% no-repeat;mix-blend-mode:plus-lighter;opacity:0;image-rendering:pixelated;pointer-events:none}
+.crace:hover .cface::after{opacity:1}
+.crace.on .cface::after{background-image:var(--slc);opacity:1}
+.crace.on{color:#ffd100}
+.crace span{margin-left:var(--gap)}
+.cbanner{position:absolute;left:0;top:0;image-rendering:pixelated}
+.cgenders{display:flex;justify-content:center;gap:32px}
+.cfacline{display:flex;align-items:center;gap:5px;font-size:13px;color:#a8a8a8;margin-top:1px}
+.cfacline img{width:16px;height:16px;image-rendering:pixelated}
+/* the hero's faction in the character window */
+.crest{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11px;color:var(--muted);white-space:nowrap}
+.crest img{width:30px;height:30px;image-rendering:pixelated}
+/* the hero's side's crest, and the tabard worn beside it (its faction's) */
+.crests{flex:none;display:flex;gap:6px;align-items:flex-start}
+.xtitle{font-size:12px;font-weight:700}
+.cmodel .xtitle{position:absolute;left:4px;top:4px;max-width:60%;text-shadow:0 1px 0 #000}
+/* the sheet, on the client's info panel (.cspanel) */
+.ccinfo{padding:6px 12px 6px 14px;font-size:13px;line-height:1.25}
+.cin{color:#ffd100;font-size:20px;line-height:1.15}
+.cdesc{color:#fff;margin:2px 0 4px}
+.cperk{color:#fff}
+.cperk b{color:#ffd100}
+.ccinfo .mdiv{margin:4px -6px}
+.crow{display:flex;align-items:center;gap:5px;margin-top:3px}
+.crow .ck{flex:none;width:58px;color:#ffd100}
+/* the role buttons: the client's role icons, the picked one in color, the others on their grey picture */
+.crole{display:inline-flex;width:32px;height:32px}
+.crole .px{width:100%;height:100%}
+.crole.off{opacity:.45}
+.croles{display:inline-flex;gap:4px}
+button.crole{padding:0;border:0;background:none;cursor:pointer}
+button.crole:hover{filter:brightness(1.25)}
+button.crole:focus-visible{outline:2px solid #ffd100;outline-offset:1px}
+.cab{display:inline-flex;width:24px;height:24px}
+.cab .px{width:100%;height:100%}
+/* the name, under the info panel, in the same border: the glue edit box and the client's dice, the refusal under them */
+.cnamef{right:17px;top:464px;width:304px;box-sizing:border-box;padding:2px 4px;border:14px solid transparent;border-image:var(--gtip) var(--gtip-sl) / var(--gtip-w) round;background:rgba(0,0,0,.72) padding-box;image-rendering:pixelated}
+.cnamer{display:flex;align-items:center;gap:8px}
+.cnamer .llabel{flex:none}
+.cnamef .geb{flex:1;min-width:0;height:36px}
+.cnamef .geb::placeholder{color:#808080}
+.cdice{flex:none;width:32px;height:32px;padding:0;border:0;background:none;cursor:pointer}
+.cdice .px{width:100%;height:100%}
+.cdice:hover{filter:brightness(1.25)}
+.cdice:active{transform:translate(1px,1px)}
+.cdice:focus-visible{outline:2px solid #ffd100;outline-offset:1px}
+.cerr{margin:2px 0 5px;font-size:13px;line-height:1.2;color:#ff4040}
+.cerr:empty{display:none}
+/* the classes, three by three (as the client's), and the genders: the client's square icons, its button glows added over them */
+.cclasses{display:grid;grid-template-columns:repeat(3,1fr);row-gap:6px}
+.ccls{--cc:#ffd100;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:0;padding:0;color:#fff;font:inherit;font-size:13px;line-height:14px;cursor:pointer;text-shadow:0 1px 0 #000}
+.cmed{position:relative;display:block;flex:none;width:32px;height:32px}
+.cmed .cico{display:block;width:100%;height:100%;image-rendering:pixelated}
+.cmed::after{content:'';position:absolute;inset:0;background:var(--slh) 0 0/100% 100% no-repeat;mix-blend-mode:plus-lighter;opacity:0;image-rendering:pixelated;pointer-events:none}
+.ccls:hover .cmed::after{opacity:1}
+.ccls.on .cmed::after{background-image:var(--slc);opacity:1}
+.ccls.on{color:var(--cc)}
+/* a class the picked race can't play (the genre's pairs) */
+.ccls.no{cursor:not-allowed;color:#808080}
+.ccls.no .cmed{filter:grayscale(1) brightness(.5)}
+.ccls.no .cmed::after{opacity:0}
+.ccls:focus-visible,.crace:focus-visible{outline:2px solid #ffd100;outline-offset:1px}

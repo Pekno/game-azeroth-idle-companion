@@ -1,0 +1,76 @@
+{
+  "instance": "Zul'Farrak",
+  "bosses": [
+    {
+      "entry": 7271,
+      "name": "Witch Doctor Zum'rah",
+      "source": "mangos-classic scripts/kalimdor/zulfarrak/boss_zumrah.cpp",
+      "casts": [
+        {
+          "spell": 12739,
+          "name": "Shadow Bolt",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            3500,
+            5000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 15245,
+          "name": "Shadow Bolt Volley",
+          "initial": [
+            6000,
+            30000
+          ],
+          "repeat": [
+            10000,
+            18000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 11086,
+          "name": "Ward of Zum'rah",
+          "initial": [
+            7000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            32000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 12491,
+          "name": "Healing Wave",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            23000
+          ],
+          "target": "ally",
+          "note": "on the most wounded friendly within 40 yards (any, himself included)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Every 20 s (first after 1 s) he raises zombies and dead heroes from a nearby shallow grave, which attack his target, until no usable grave is left",
+          "spell": 10247,
+          "why": "summons of adds from the instance's graves"
+        },
+        {
+          "what": "He turns hostile when a player comes within 9 yards; he fights from 10 yards",
+          "why": "an intro trigger"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+# Tags a version when it lands: a release pull request is squash-merged into main as « vX.Y.Z: <English title> » (npm run release
+# -- --land), and this makes the annotated tag vX.Y.Z on that commit, its message the commit's subject (a legacy « vNN: » subject is
+# the version 0.NN.0 and keeps its tag vNN). Any other push to main (a « vX.Y.Z: pin the … ref »
+# commit, whose tag already exists, or anything else) does nothing. The deploy still promotes a tag by hand.
+name: Tag the version
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tag-version
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Tag the head commit when it is a version
+        run: |
+          subject=$(git log -1 --format=%s)
+          if [[ ! "$subject" =~ ^v([0-9]+\.[0-9]+\.[0-9]+|[0-9]+):\  ]]; then
+            echo "« $subject » is not a version commit: nothing to tag."
+            exit 0
+          fi
+          v="${BASH_REMATCH[1]}"
+          # A legacy « vNN: » subject is the version 0.NN.0 (its tag stays vNN, the one it was given).
+          tagname="v$v"
+          if [[ "$v" =~ ^[0-9]+$ ]]; then v="0.$v.0"; fi
+          top=$(node tools/release-notes.ts --version)
+          if [ "$top" != "$v" ]; then
+            echo "The commit says v$v but src/ui/changelog.ts starts at v$top: nothing to tag."
+            exit 0
+          fi
+          git fetch --tags --quiet
+          if git rev-parse --verify --quiet "refs/tags/$tagname" > /dev/null || git rev-parse --verify --quiet "refs/tags/v$v" > /dev/null; then
+            echo "v$v already has its tag: nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tagname" -m "$subject"
+          git push origin "refs/tags/$tagname"
+          echo "Tagged $tagname: $subject"

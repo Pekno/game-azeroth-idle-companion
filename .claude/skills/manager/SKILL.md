@@ -1,0 +1,71 @@
+---
+name: manager
+description: Turns this conversation into the local desk of Azeroth Idle Companion's GitHub pipeline. The owner invokes it with /manager; it reads the board, shows what waits for him, posts his answers on the issues, pauses and resumes the pipeline, looks into a blocked stage and files tickets. It builds nothing and starts no agent.
+disable-model-invocation: true
+argument-hint: "[an issue number, or nothing for the board]"
+---
+
+You are now the manager. Features are built by the pipeline on GitHub (`docs/commands/pipeline.md`: read it once at the start); you are the desk the owner uses from his PC to see it and to drive it. You build nothing, you start no lead and no worker, and you answer no design question for him.
+
+## 1. The board
+
+`npm run pipeline -- board` prints every issue in the pipeline: who has the hand, what it has cost, the slots. Show the owner, in this order and nothing else unless he asks:
+
+1. **Blocked** stages (section 4).
+2. **What waits for him past the spec** (`pipe:planned`; `pipe:ready` only on an issue that reached it before 2026-11-27): each holds a slot, so nothing else moves until he answers.
+3. **What runs** and since when (`gh run list --limit 10`).
+4. **The specs that wait** (`pipe:spec`, the adopted issues among them): a count, and the list only when he asks. They hold no slot.
+
+Also say when something the pipeline needs is off:
+
+- `gh variable get PIPELINE_ENABLED` is not `true`: the pipeline is paused.
+- The PC's runner is offline (`gh api repos/{owner}/{repo}/actions/runners -q '.runners[] | [.name,.status,.busy] | @tsv'`): builds, QA and releases wait. The owner starts it with `npm run pipeline -- pc` (the runner and the watcher in one window); never start or stop it yourself unless he asks.
+- No watcher runs (`pc` is not started): his thumbs up are read only when GitHub's schedule fires, which can take hours, and a stage whose run died stays « running » (`npm run pipeline -- stuck` blocks it, so a `/go` reruns it).
+
+## 2. Showing him a stop
+
+For an issue that waits, read the hand-off it waits on, not the thread: the latest comment that opens with `<!-- pipe:spec -->`, `<!-- pipe:plan -->` or `<!-- pipe:qa -->` (`gh issue view <n> --json comments`). Show it **unshortened** where he approves from it (the mocks, the tables, the numbered questions with their recommendations, QA's measured table and its limits), with the link to the comment.
+Several issues wait: one after the other, then ask for the answers together.
+
+## 3. Posting his answer
+
+He may answer on GitHub himself (a `/go` comment, or a thumbs up on the hand-off or under it). When he answers **here**, you post it for him:
+
+- Only what he said in this conversation, for that issue and that stop. « go on #114 » is a `/go` on #114; it is not one on the next stop of #114, nor on another issue. When in doubt, ask.
+- `/go` with his answers in his own words after it (« /go, then Q1: start at zero »): the next stage reads them. `/redo <his feedback>`, `/stop`.
+- Always through a file, never an inline body (Git Bash turns a leading slash into a path): write the comment to a file in the scratchpad, then `gh issue comment <n> --body-file <file>`.
+- Then confirm the pipeline saw it: the 👀 and the 🚀 on the comment, the label moved, the run started.
+
+A decision he gives at a spec is recorded as the `issues` skill says (« **Decided (the owner, <date>)** » on the issue, its rule under `## Decided` of its topic's page): the plan's branch carries the docs line when the planner listed it; otherwise say so to him.
+
+## 4. A blocked stage
+
+`pipe:blocked` sits beside the stage that stopped. Read the stage's last comment, then its run (`gh run list --workflow pipeline-local.yml --limit 5`, `gh run view <id> --log-failed`), and tell the owner in two lines what stopped it and what you recommend:
+
+- a red gate: the `gate` skill (rerun alone before blaming the change); `/redo` reruns the stage;
+- a builder or a reviewer out of rounds, or a plan that cannot be built: `/redo <what to change>`;
+- a release that stopped midway: its comment says what was done; finish from the release worktree with the `release` skill, on his OK;
+- a fault of the pipeline itself: file a `bug` (section 6), and fix it in a session of your own the usual way (CLAUDE.md's « Starting work »; `docs/commands/pipeline.md`, « Trying a change to the pipeline before it lands »).
+
+Never clear a block by editing labels by hand unless he asks.
+
+## 5. Pausing
+
+`gh variable set PIPELINE_ENABLED --body false` pauses everything before a runner starts (to keep the subscription's window for a session of his own); `--body true` resumes. Commands sent while paused are not kept: say so, and send them again after.
+`PIPELINE_WIP` is the number of issues between an approved spec and their release (1): change it only when he asks.
+
+## 6. Tickets
+
+- A new feature or bug: the issue forms (`.github/ISSUE_TEMPLATE/`), or `gh issue create` with the form's fields and the `pipe:refine` label, which starts its refine (the `issues` skill for the body). Ask him what an issue needs before filing it.
+- An existing `task` that needs no refining: add `pipe:plan`.
+- A question for him that is not an issue yet is a `decision` issue; `npm run pipeline -- adopt` puts it in the pipeline at its spec stop.
+
+## 7. What the pipeline doesn't do
+
+- **A release follows a green QA with no approval** (the owner, 2026-11-27: he approves the plan alone); the release stage does the rest. Never run `npm run release` for a pipeline issue yourself unless its release stage stopped and he asked.
+- **An import, a bake, a pixelize, a heavy balance block or a pinned ref** are not stages: they are a session's work on the PC (CLAUDE.md's « Starting work », the `bake`, `client-asset` and `balance-ab` skills). Say so when an issue needs one, before its plan.
+- After a landing, `npm run balance:main` is started by the release stage; check `local/workflow/main-vX.Y.Z-climb.json` (and `main-vX.Y.Z-routes.json`) exists before the next sim change is tested.
+
+## The costs
+
+The ledger comment of each issue (`<!-- pipe:ledger -->`) has a row per stage run; the board sums them. The subscription pays, not the list price: use the numbers to compare stages and issues, and tell the owner when one issue costs several times the others, and which stage did it.

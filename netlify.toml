@@ -1,0 +1,18 @@
+# Netlify serves what .github/workflows/deploy.yml builds and uploads; it builds nothing itself.
+[build]
+  publish = "dist"
+  # A git-triggered build on Netlify's side stops here, before any deploy.
+  ignore = "exit 0"
+
+# Everything under assets/ is content-hashed by Vite (the scripts, the CSS, world.json and client.json):
+# cache it for good, so a returning player doesn't fetch the ≈ 14 MB of world and pictures again.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# The pages name the hashed files: always revalidate them, so a deploy is picked up at once.
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"

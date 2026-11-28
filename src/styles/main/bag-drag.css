@@ -1,0 +1,12 @@
+/* an item dragged between the bag's cells and the doll's slots (ui/bag-drag.ts): its icon dimmed where it was, the cell or slot
+   under the pointer lit, the icon carried above everything; a finger drags too (no panning on a cell or a slot), and no tooltip
+   opens while an item is carried */
+.win.bag .bslot,#wChar .dslot{touch-action:none}
+.bslot.dragging .bic,.bslot.dragging .cnt,.dslot.dragging .dic{opacity:.3}
+.bslot.drop .bhl,.dslot.drop .bhl{opacity:1}
+.bdrag{position:absolute;z-index:300;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
+.screen.dragging-item{cursor:grabbing}
+.screen.dragging-item .bslot{cursor:grabbing}
+.screen.dragging-item #tip{display:none!important}
+.fold{padding:0;border:0;background:none;line-height:0;cursor:pointer}
+.fold img{display:block;image-rendering:pixelated}

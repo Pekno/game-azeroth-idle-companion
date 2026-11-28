@@ -1,0 +1,2921 @@
+{
+  "buildingScale": 0.6,
+  "buildings": [
+    "professions",
+    "trainer",
+    "stables",
+    "forge",
+    "inn",
+    "registrar",
+    "merchant",
+    "emissary",
+    "flight"
+  ],
+  "styles": {
+    "human": {
+      "inn": {
+        "wmo": "world/wmo/azeroth/buildings/goldshireinn/goldshireinn.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            62,
+            136,
+            32,
+            24
+          ],
+          "windows": [
+            [
+              143,
+              85,
+              35,
+              27
+            ],
+            [
+              161,
+              62,
+              11,
+              13
+            ],
+            [
+              131,
+              129,
+              63,
+              28
+            ]
+          ],
+          "chimney": [
+            18,
+            43
+          ],
+          "sign": [
+            28,
+            134
+          ]
+        },
+        "cut": -1
+      },
+      "forge": {
+        "wmo": "world/wmo/azeroth/buildings/goldshireblacksmith/goldshireblacksmith.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            85,
+            150,
+            34,
+            42
+          ],
+          "furnace": [
+            231,
+            145,
+            21,
+            21
+          ],
+          "chimney": [
+            222,
+            74
+          ],
+          "sign": [
+            122,
+            148
+          ]
+        },
+        "cut": -1
+      },
+      "stables": {
+        "wmo": "world/wmo/azeroth/buildings/stable/stable.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            58,
+            46,
+            42,
+            29
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/azeroth/buildings/human_barracks/human_barracks.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            201,
+            252,
+            75,
+            68
+          ],
+          "banner": [
+            157,
+            239
+          ],
+          "sign": [
+            279,
+            250
+          ]
+        }
+      },
+      "professions": {
+        "wmo": "world/wmo/azeroth/buildings/humantwostory/humantwostory.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            123,
+            80,
+            30,
+            22
+          ],
+          "windows": [
+            [
+              88,
+              85,
+              13,
+              9
+            ],
+            [
+              164,
+              85,
+              14,
+              9
+            ],
+            [
+              84,
+              50,
+              17,
+              10
+            ],
+            [
+              169,
+              50,
+              15,
+              10
+            ]
+          ],
+          "chimney": [
+            145,
+            1
+          ],
+          "sign": [
+            156,
+            78
+          ]
+        },
+        "cut": -2
+      },
+      "registrar": {
+        "wmo": "world/wmo/azeroth/buildings/guildhouses/guildhouseb.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            60,
+            241,
+            47,
+            38
+          ],
+          "banner": [
+            83,
+            223
+          ],
+          "sign": [
+            110,
+            239
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/human/passive doodads/gryphonroost/gryphonroost01.m2",
+        "hide": [
+          "gryphon_skin"
+        ],
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "perch": [
+            16,
+            17
+          ],
+          "door": [
+            1,
+            18,
+            6,
+            10
+          ],
+          "sign": [
+            10,
+            4
+          ]
+        }
+      },
+      "merchant": {
+        "m2": "world/generic/human/passive doodads/vendortents/stormwindvendortent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            4,
+            11,
+            24,
+            20
+          ],
+          "sign": [
+            0,
+            4
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/buildings/humantentmedium/humantentmedium.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            23,
+            12,
+            19,
+            20
+          ],
+          "banner": [
+            29,
+            7
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/human/passive doodads/lamps/stormwindstreetlamp01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            8,
+            7
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/azeroth/westfall/passivedoodads/westfall wagon/westfallwagon01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/azeroth/elwynn/passivedoodads/signs/genericposts/genericsmallsignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/azeroth/elwynn/passivedoodads/elwynnfences/elwynnwoodfence01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/azeroth/elwynn/passivedoodads/signs/shop/humaninnsignpost.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/human/passive doodads/signs/tavern01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signForge": {
+        "m2": "world/generic/human/passive doodads/signs/armorershop01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signMerchant": {
+        "m2": "world/generic/human/passive doodads/signs/generalstore01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signRegistrar": {
+        "m2": "world/generic/human/passive doodads/signs/noblehouse01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signProfessions": {
+        "m2": "world/generic/human/passive doodads/signs/alchemistsshop01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signFlight": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_gryphon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signGuerrier": {
+        "m2": "world/generic/human/passive doodads/signs/weaponsmithshop01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signPaladin": {
+        "m2": "world/generic/human/passive doodads/signs/armorershop01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signChasseur": {
+        "m2": "world/generic/human/passive doodads/signs/fletchershop01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signVoleur": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_daggers.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signPretre": {
+        "m2": "world/generic/human/passive doodads/signs/tailor01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signChaman": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_staves.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signMage": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_magicshop.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signDemoniste": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_enchanting.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      },
+      "signDruide": {
+        "m2": "world/generic/human/passive doodads/signs/florist01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.45
+      }
+    },
+    "dwarf": {
+      "professions": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_2story_hovel/snow_2story/snow_2story.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            68,
+            62,
+            21,
+            25
+          ],
+          "chimney": [
+            90,
+            12
+          ],
+          "sign": [
+            92,
+            55
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_barracks/snow_barracks/snow_dwarfbarracks.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            312,
+            184,
+            102,
+            54
+          ],
+          "banner": [
+            360,
+            163
+          ],
+          "sign": [
+            417,
+            182
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_snowstable/dwarven_snowstable.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            73,
+            30,
+            29,
+            37
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_blacksmith/snow_blacksmith/snow_blacksmith.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            133,
+            253,
+            45,
+            37
+          ],
+          "furnace": [
+            53,
+            245,
+            44,
+            23
+          ],
+          "chimney": [
+            150,
+            223
+          ],
+          "sign": [
+            181,
+            251
+          ]
+        },
+        "cut": -6
+      },
+      "inn": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_inn/snow_inn/snow_inn.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            169,
+            118,
+            33,
+            43
+          ],
+          "windows": [
+            [
+              119,
+              137,
+              33,
+              19
+            ],
+            [
+              293,
+              47,
+              22,
+              18
+            ]
+          ],
+          "chimney": [
+            324,
+            101
+          ],
+          "sign": [
+            135,
+            116
+          ]
+        },
+        "cut": -8
+      },
+      "registrar": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_1story_hovel/snow_hovel/snow_hovel.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            62,
+            69,
+            17,
+            30
+          ],
+          "banner": [
+            67,
+            55
+          ],
+          "sign": [
+            82,
+            66
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/human/passive doodads/gryphonroost/gryphonroost01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "hide": [
+          "gryphon_skin"
+        ],
+        "marks": {
+          "perch": [
+            16,
+            17
+          ],
+          "door": [
+            1,
+            18,
+            6,
+            10
+          ],
+          "sign": [
+            0,
+            1
+          ]
+        }
+      },
+      "merchant": {
+        "m2": "world/generic/dwarf/passive doodads/excavationtents/excavationtent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            5,
+            12,
+            26,
+            21
+          ],
+          "sign": [
+            0,
+            1
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/dwarf/passive doodads/excavationtentpavillion/excavationtentpavillion.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            18,
+            13,
+            30,
+            24
+          ],
+          "banner": [
+            33,
+            10
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/dwarf/passive doodads/lampposts/lochlamppost.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            10,
+            6
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/generic/dwarf/passive doodads/excavationwaterwagon/excavationwaterwagon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/generic/dwarf/passive doodads/signposts/dwarvensignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/generic/human/passive doodads/stonefence/genericwroughtfence01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_tavern.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signForge": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_blacksmith.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signMerchant": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_generalgoods.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signRegistrar": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_tabard.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signProfessions": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_miner.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signFlight": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_gryphon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signGuerrier": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_swords.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signPaladin": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_maces.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signChasseur": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_gunsmith.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signVoleur": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_daggers.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signPretre": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_clotharmor.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signChaman": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_staves.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signMage": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_magicshop.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signDemoniste": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_enchanting.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signDruide": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_herbalist.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      }
+    },
+    "dwarfWet": {
+      "professions": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_2story_hovel/mud_2story/mud_2story.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            68,
+            62,
+            21,
+            25
+          ],
+          "chimney": [
+            90,
+            12
+          ],
+          "sign": [
+            92,
+            55
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_barracks/wetlands_barracks/wet_dwarfbarracks.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            312,
+            184,
+            102,
+            54
+          ],
+          "banner": [
+            360,
+            163
+          ],
+          "sign": [
+            417,
+            182
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_stable/dwarven_stable.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            73,
+            30,
+            29,
+            37
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_blacksmith/wetland_blacksmith/wetland_blacksmith.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            133,
+            253,
+            45,
+            37
+          ],
+          "furnace": [
+            53,
+            245,
+            44,
+            21
+          ],
+          "chimney": [
+            150,
+            223
+          ],
+          "sign": [
+            181,
+            251
+          ]
+        },
+        "cut": -6
+      },
+      "inn": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_inn/wetlands_inn/wet_inn.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            169,
+            118,
+            33,
+            43
+          ],
+          "windows": [
+            [
+              111,
+              132,
+              41,
+              24
+            ],
+            [
+              293,
+              47,
+              22,
+              18
+            ]
+          ],
+          "chimney": [
+            324,
+            101
+          ],
+          "sign": [
+            135,
+            116
+          ]
+        },
+        "cut": -8
+      },
+      "registrar": {
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_1story_hovel/mud_hovel/mud_hovel.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            62,
+            69,
+            17,
+            30
+          ],
+          "banner": [
+            67,
+            55
+          ],
+          "sign": [
+            82,
+            66
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/human/passive doodads/gryphonroost/gryphonroost01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "hide": [
+          "gryphon_skin"
+        ],
+        "marks": {
+          "perch": [
+            16,
+            17
+          ],
+          "door": [
+            1,
+            18,
+            6,
+            10
+          ],
+          "sign": [
+            0,
+            1
+          ]
+        }
+      },
+      "merchant": {
+        "m2": "world/generic/dwarf/passive doodads/excavationtents/excavationtent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            5,
+            12,
+            26,
+            21
+          ],
+          "sign": [
+            0,
+            1
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/dwarf/passive doodads/excavationtentpavillion/excavationtentpavillion.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            18,
+            13,
+            30,
+            24
+          ],
+          "banner": [
+            33,
+            10
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/dwarf/passive doodads/lampposts/lochlamppost.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            10,
+            6
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/generic/dwarf/passive doodads/excavationwaterwagon/excavationwaterwagon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/generic/dwarf/passive doodads/signposts/dwarvensignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/generic/human/passive doodads/stonefence/genericwroughtfence01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_tavern.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signForge": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_blacksmith.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signMerchant": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_generalgoods.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signRegistrar": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_tabard.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signProfessions": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_miner.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signFlight": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_gryphon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signGuerrier": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_swords.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signPaladin": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_maces.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signChasseur": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_gunsmith.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signVoleur": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_daggers.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signPretre": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_clotharmor.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signChaman": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_staves.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signMage": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_magicshop.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signDemoniste": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_enchanting.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signDruide": {
+        "m2": "world/generic/dwarf/passive doodads/signs/dwarfsign_herbalist.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      }
+    },
+    "nightelf": {
+      "professions": {
+        "wmo": "world/wmo/kalimdor/buildings/nightelfsmallhouse/nightelfsmallhouse.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            71,
+            141,
+            30,
+            29
+          ],
+          "windows": [
+            [
+              139,
+              143,
+              13,
+              12
+            ]
+          ],
+          "chimney": [
+            97,
+            90
+          ],
+          "sign": [
+            104,
+            139
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/kalimdor/buildings/nightelfguardtower/nightelfguardtower.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            90,
+            465,
+            72,
+            55
+          ],
+          "banner": [
+            117,
+            447
+          ],
+          "sign": [
+            165,
+            463
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/kalimdor/buildings/nightelfhunterslodge/nightelfhunterslodge.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            315,
+            223,
+            96,
+            62
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/kalimdor/buildings/nightelfoutpost/nightelfoutpost.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            222,
+            214,
+            48,
+            30
+          ],
+          "furnace": [
+            145,
+            188,
+            206,
+            17
+          ],
+          "chimney": [
+            245,
+            132
+          ],
+          "sign": [
+            273,
+            212
+          ]
+        }
+      },
+      "inn": {
+        "wmo": "world/wmo/kalimdor/buildings/nightelfinn/nightelfinn.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            156,
+            257,
+            54,
+            24
+          ],
+          "windows": [
+            [
+              151,
+              218,
+              63,
+              42
+            ],
+            [
+              387,
+              217,
+              60,
+              43
+            ]
+          ],
+          "chimney": [
+            300,
+            203
+          ],
+          "sign": [
+            134,
+            255
+          ]
+        }
+      },
+      "registrar": {
+        "wmo": "world/wmo/kalimdor/buildings/nightelf2story/nightelf2story.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            186,
+            174,
+            60,
+            60
+          ],
+          "banner": [
+            213,
+            157
+          ],
+          "sign": [
+            249,
+            172
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/nightelf/passive doodads/hippogryphroost/hippogryphroost.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "perch": [
+            15,
+            20
+          ],
+          "door": [
+            1,
+            22,
+            6,
+            8
+          ],
+          "sign": [
+            10,
+            9
+          ]
+        },
+        "hide": [
+          "hippogryphskin01",
+          "hippogryphskin02"
+        ]
+      },
+      "merchant": {
+        "m2": "world/generic/human/passive doodads/vendortents/stormwindvendortent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            4,
+            11,
+            24,
+            20
+          ],
+          "sign": [
+            31,
+            9
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/buildings/humantentmedium/humantentmedium.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            23,
+            12,
+            19,
+            20
+          ],
+          "banner": [
+            29,
+            7
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/nightelf/passive doodads/lamps/darnassusstreetlamp01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            13,
+            22
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/generic/nightelf/passive doodads/wagons/nightelfcart.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/generic/nightelf/passive doodads/signposts/nightelfsignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/azeroth/elwynn/passivedoodads/elwynnfences/elwynnwoodfence01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signForge": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_blacksmith.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signMerchant": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_general.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signRegistrar": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_tabard.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signProfessions": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signFlight": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_hippogryph.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signGuerrier": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_swords.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signPaladin": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_maces.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signChasseur": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_bows.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signVoleur": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_daggers.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signPretre": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_clotharmor.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signChaman": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_staves.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signMage": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_magicshop.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signDemoniste": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_poisons.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signDruide": {
+        "m2": "world/generic/nightelf/passive doodads/signs/nightelfsign_florist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      }
+    },
+    "orc": {
+      "professions": {
+        "wmo": "world/wmo/kalimdor/buildings/orcmedium/orcmedium.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            201,
+            147,
+            54,
+            36
+          ],
+          "chimney": [
+            234,
+            102
+          ],
+          "sign": [
+            258,
+            145
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/kalimdor/buildings/orcbarracks/orcbarracks.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            282,
+            366,
+            60,
+            102
+          ],
+          "banner": [
+            258,
+            414
+          ],
+          "sign": [
+            345,
+            364
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/kalimdor/buildings/orckennel/orckennel.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            81,
+            90,
+            63,
+            57
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/kalimdor/buildings/orcblacksmith/orcblacksmith.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            81,
+            60,
+            51,
+            54
+          ],
+          "furnace": [
+            78,
+            62,
+            57,
+            42
+          ],
+          "chimney": [
+            100,
+            5
+          ],
+          "sign": [
+            135,
+            58
+          ]
+        }
+      },
+      "inn": {
+        "wmo": "world/wmo/kalimdor/buildings/orcinn/orcinn.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            183,
+            497,
+            51,
+            42
+          ],
+          "windows": [
+            [
+              187,
+              502,
+              45,
+              35
+            ]
+          ],
+          "chimney": [
+            72,
+            474
+          ],
+          "sign": [
+            160,
+            495
+          ]
+        }
+      },
+      "registrar": {
+        "wmo": "world/wmo/kalimdor/buildings/orctwostory/orctwostory.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            81,
+            207,
+            57,
+            51
+          ],
+          "banner": [
+            102,
+            187
+          ],
+          "sign": [
+            141,
+            205
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/orc/passive doodads/wyvernroost/wyvernroost01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "perch": [
+            38,
+            14
+          ],
+          "door": [
+            30,
+            23,
+            8,
+            16
+          ],
+          "sign": [
+            7,
+            16
+          ]
+        },
+        "hide": [
+          "wyvernskin01",
+          "wyvernskin02"
+        ]
+      },
+      "merchant": {
+        "m2": "world/generic/orc/passive doodads/tents/orctent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            47,
+            36,
+            34,
+            36
+          ],
+          "sign": [
+            84,
+            34
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/orc/passive doodads/tents/durotarorctent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            11,
+            30,
+            29,
+            29
+          ],
+          "banner": [
+            26,
+            18
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/orc/passive doodads/lampposts/orcbrazierstreetlamp.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            18,
+            8
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/generic/orc/passive doodads/kodowagon/kodowagon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/generic/orc/passive doodads/signposts/orcsignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/azeroth/burningsteppes/passivedoodads/fences/burningsteppesfence.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signForge": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_blacksmith.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signMerchant": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_general.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signRegistrar": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_tabard.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signProfessions": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signFlight": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_wyvern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signGuerrier": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_swords.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signPaladin": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_maces.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signChasseur": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_bows.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signVoleur": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_daggers.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signPretre": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_clotharmor.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signChaman": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_staves.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signMage": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_magicshop.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signDemoniste": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_poisons.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signDruide": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      }
+    },
+    "tauren": {
+      "professions": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurenhuta.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            39,
+            69,
+            29,
+            34
+          ],
+          "chimney": [
+            57,
+            21
+          ],
+          "sign": [
+            71,
+            67
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenshamantent/taurenshamantent.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            264,
+            384,
+            42,
+            57
+          ],
+          "banner": [
+            228,
+            375
+          ],
+          "sign": [
+            309,
+            382
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurenhutc.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            63,
+            54,
+            29,
+            27
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurenhutbig.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            219,
+            234,
+            36,
+            45
+          ],
+          "furnace": [
+            216,
+            245,
+            31,
+            37
+          ],
+          "chimney": [
+            210,
+            201
+          ],
+          "sign": [
+            258,
+            232
+          ]
+        }
+      },
+      "inn": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenlonghouse/taurenlonghouse.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            123,
+            210,
+            45,
+            57
+          ],
+          "windows": [
+            [
+              129,
+              219,
+              30,
+              36
+            ]
+          ],
+          "chimney": [
+            60,
+            198
+          ],
+          "sign": [
+            101,
+            208
+          ]
+        }
+      },
+      "registrar": {
+        "wmo": "world/wmo/kalimdor/buildings/taurendruidtent/taurendruidtent.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            294,
+            186,
+            72,
+            57
+          ],
+          "banner": [
+            327,
+            171
+          ],
+          "sign": [
+            369,
+            184
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/orc/passive doodads/wyvernroost/wyvernroost01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "perch": [
+            38,
+            14
+          ],
+          "door": [
+            30,
+            23,
+            8,
+            16
+          ],
+          "sign": [
+            8,
+            17
+          ]
+        },
+        "hide": [
+          "wyvernskin01",
+          "wyvernskin02"
+        ]
+      },
+      "merchant": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurentepee.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            60,
+            114,
+            34,
+            33
+          ],
+          "sign": [
+            97,
+            112
+          ]
+        }
+      },
+      "emissary": {
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurenhutd.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            99,
+            129,
+            45,
+            33
+          ],
+          "banner": [
+            117,
+            111
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/tauren/passive doodads/lampposts/taurenlamppost.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            16,
+            8
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/kalimdor/barrens/passivedoodads/wagon/barrenswagon01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/generic/tauren/passive doodads/signposts/taurensignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/generic/tauren/passive doodads/hitchingposts/taurenhitchingpost.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signForge": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_blacksmith.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signMerchant": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_general.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signRegistrar": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_tabard.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signProfessions": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signFlight": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_wyvern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signGuerrier": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_swords.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signPaladin": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_armory.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signChasseur": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_bows.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signVoleur": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_lockpicking.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signPretre": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_clotharmor.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signChaman": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_maces.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signMage": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_magicshop.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signDemoniste": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_poisons.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signDruide": {
+        "m2": "world/generic/tauren/passive doodads/signs/taurensign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      }
+    },
+    "abandoned": {
+      "professions": {
+        "wmo": "world/wmo/azeroth/buildings/duskwoodabandoned_human_farm/duskwoodabandoned_human_farm.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            57,
+            72,
+            27,
+            48
+          ],
+          "chimney": [
+            77,
+            38
+          ],
+          "sign": [
+            87,
+            70
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/azeroth/buildings/duskwoodabandoned_humantwostory/duskwoodabandoned_humantwostory.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            117,
+            69,
+            36,
+            39
+          ],
+          "banner": [
+            129,
+            60
+          ],
+          "sign": [
+            156,
+            67
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/azeroth/buildings/duskwood_stable/duskwood_stable.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            57,
+            42,
+            42,
+            36
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/azeroth/buildings/duskwoodabandoned_blacksmith/duskwoodabandoned_blacksmith.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            84,
+            150,
+            36,
+            42
+          ],
+          "furnace": [
+            231,
+            143,
+            24,
+            24
+          ],
+          "chimney": [
+            222,
+            70
+          ],
+          "sign": [
+            123,
+            148
+          ]
+        }
+      },
+      "inn": {
+        "wmo": "world/wmo/azeroth/buildings/duskwoodabandoned_inn/duskwoodabandoned_inn.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            243,
+            129,
+            54,
+            40
+          ],
+          "windows": [
+            [
+              192,
+              83,
+              39,
+              30
+            ],
+            [
+              312,
+              83,
+              39,
+              30
+            ]
+          ],
+          "chimney": [
+            273,
+            87
+          ],
+          "sign": [
+            202,
+            127
+          ]
+        }
+      },
+      "registrar": {
+        "wmo": "world/wmo/azeroth/buildings/duskwoodabandoned_townhall_nowall/duskwoodabandoned_townhall_nowall.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            223,
+            367,
+            49,
+            55
+          ],
+          "banner": [
+            243,
+            354
+          ],
+          "sign": [
+            275,
+            365
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/undead/passive doodads/batroost/batroost.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "perch": [
+            18,
+            9
+          ],
+          "door": [
+            11,
+            65,
+            10,
+            14
+          ],
+          "sign": [
+            0,
+            39
+          ]
+        }
+      },
+      "merchant": {
+        "m2": "world/generic/human/passive doodads/vendortents/stormwindvendortent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            4,
+            11,
+            24,
+            20
+          ],
+          "sign": [
+            0,
+            1
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/buildings/humantentmedium/humantentmedium.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            23,
+            12,
+            19,
+            20
+          ],
+          "banner": [
+            29,
+            7
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/human/passive doodads/lamps/tirisfallstreetlamp01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            9,
+            8
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/azeroth/duskwood/buildings/gypsywagon/gypsywagon.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/azeroth/elwynn/passivedoodads/signs/genericposts/genericsmallsignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/generic/undead/passive doodads/stonefence/undeadstonewroughtironfence.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/azeroth/elwynn/passivedoodads/signs/shop/humaninnsignpost.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_tavern.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signForge": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_blacksmith.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signMerchant": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_general.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signRegistrar": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_tabard.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signProfessions": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_herbalist.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signFlight": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_batrider.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signGuerrier": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_weapons.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signPaladin": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_maces.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signChasseur": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_bows.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signVoleur": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_daggers.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signPretre": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_clotharmor.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signChaman": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_staves.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signMage": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_magic.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signDemoniste": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_poison.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      },
+      "signDruide": {
+        "m2": "world/generic/undead/passive doodads/signs/undeadsign_herbalist.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.7
+      }
+    },
+    "goblin": {
+      "professions": {
+        "wmo": "world/wmo/azeroth/buildings/stranglethorn_bootybay/bootybay_house1.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            93,
+            51,
+            19,
+            30
+          ],
+          "chimney": [
+            84,
+            5
+          ],
+          "sign": [
+            115,
+            49
+          ]
+        }
+      },
+      "trainer": {
+        "wmo": "world/wmo/azeroth/buildings/stranglethorn_bootybay/bootybay_house2.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            87,
+            42,
+            23,
+            24
+          ],
+          "banner": [
+            60,
+            36
+          ],
+          "sign": [
+            113,
+            40
+          ]
+        }
+      },
+      "stables": {
+        "wmo": "world/wmo/azeroth/buildings/stranglethorn_bootybay/bootybay_warehouse.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            189,
+            115,
+            69,
+            45
+          ]
+        }
+      },
+      "forge": {
+        "wmo": "world/wmo/kalimdor/buildings/goblinhut/goblinhut.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            89,
+            111,
+            27,
+            37
+          ],
+          "furnace": [
+            86,
+            114,
+            32,
+            37
+          ],
+          "chimney": [
+            105,
+            69
+          ],
+          "sign": [
+            119,
+            109
+          ]
+        }
+      },
+      "inn": {
+        "wmo": "world/wmo/kalimdor/buildings/goblinhut/kl_tanaris_goblinbld_a.wmo",
+        "yaw": 0,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            107,
+            53,
+            22,
+            30
+          ],
+          "windows": [
+            [
+              103,
+              51,
+              29,
+              34
+            ]
+          ],
+          "chimney": [
+            118,
+            8
+          ],
+          "sign": [
+            84,
+            51
+          ]
+        }
+      },
+      "registrar": {
+        "wmo": "world/wmo/kalimdor/buildings/goblinhut/kl_tanaris_goblinbld_b.wmo",
+        "yaw": 90,
+        "pitch": 0,
+        "doodadSet": 0,
+        "marks": {
+          "door": [
+            42,
+            42,
+            24,
+            39
+          ],
+          "banner": [
+            102,
+            42
+          ],
+          "sign": [
+            69,
+            40
+          ]
+        }
+      },
+      "flight": {
+        "m2": "world/generic/orc/passive doodads/wyvernroost/wyvernroost01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "perch": [
+            38,
+            14
+          ],
+          "door": [
+            30,
+            23,
+            8,
+            16
+          ],
+          "sign": [
+            7,
+            16
+          ]
+        },
+        "hide": [
+          "wyvernskin01",
+          "wyvernskin02"
+        ]
+      },
+      "merchant": {
+        "m2": "world/generic/goblin/passivedoodads/goblintents/goblintent01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            5,
+            7,
+            22,
+            23
+          ],
+          "sign": [
+            0,
+            5
+          ]
+        }
+      },
+      "emissary": {
+        "m2": "world/generic/goblin/passivedoodads/goblintents/goblintent02.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "door": [
+            4,
+            6,
+            24,
+            21
+          ],
+          "banner": [
+            18,
+            4
+          ]
+        }
+      },
+      "lamp": {
+        "m2": "world/generic/orc/passive doodads/lampposts/orcbrazierstreetlamp.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "light": [
+            18,
+            8
+          ]
+        }
+      },
+      "well": {
+        "m2": "world/generic/passivedoodads/well/well.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "cart": {
+        "m2": "world/generic/goblin/passivedoodads/goblintntwagon/goblinwagontnt_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {}
+      },
+      "signpost": {
+        "m2": "world/generic/orc/passive doodads/signposts/orcsignpost01.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "fence": {
+        "m2": "world/azeroth/burningsteppes/passivedoodads/fences/burningsteppesfence.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "innsign": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {}
+      },
+      "anvil": {
+        "m2": "world/skillactivated/tradeskillenablers/tradeskill_anvil_01.m2",
+        "yaw": 0,
+        "pitch": 0,
+        "marks": {
+          "strike": [
+            15,
+            1
+          ]
+        }
+      },
+      "signInn": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_tavern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signForge": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_blacksmith.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signMerchant": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_general.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signRegistrar": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_tabard.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signProfessions": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signFlight": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_wyvern.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signGuerrier": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_swords.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signPaladin": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_maces.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signChasseur": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_bows.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signVoleur": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_daggers.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signPretre": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_clotharmor.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signChaman": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_staves.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signMage": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_magicshop.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signDemoniste": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_poisons.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      },
+      "signDruide": {
+        "m2": "world/generic/orc/passive doodads/signs/orcsign_herbalist.m2",
+        "yaw": 90,
+        "pitch": 0,
+        "marks": {},
+        "scale": 0.65
+      }
+    }
+  }
+}

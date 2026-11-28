@@ -1,0 +1,49 @@
+# The pipeline's router (docs/commands/pipeline.md): moves an issue through its `pipe:*` labels and dispatches the stage workflows.
+# It calls no model. It runs only when a human sets an entry label (`pipe:refine`, which the issue forms set, or `pipe:plan`) or when
+# the repository's owner comments a command (`/go`, `/redo <feedback>`, `/stop`); every other event is filtered out before a runner
+# starts, so it costs no minute. `vars.PIPELINE_ENABLED` must be `true`: unset, or anything else, pauses the whole pipeline.
+name: Pipeline router
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: pipeline-router-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  route:
+    if: >-
+      vars.PIPELINE_ENABLED == 'true' && (
+        (github.event_name == 'issues' &&
+          (github.event.label.name == 'pipe:refine' || github.event.label.name == 'pipe:plan')) ||
+        (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+          github.event.comment.user.login == github.repository_owner &&
+          startsWith(github.event.comment.body, '/'))
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/pipeline
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Route the event
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PIPELINE_WIP: ${{ vars.PIPELINE_WIP }}
+        run: node tools/pipeline/stage.ts route

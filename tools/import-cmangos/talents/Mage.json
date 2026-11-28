@@ -1,0 +1,19 @@
+{
+  "//": "The hand table of this class's talents (docs/content/importer-spells.md): what the importer's classification gate cannot place by itself. A key is the first-rank spell id of a talent (the whole talent, replacing the gate) or \"<id>:<effect index>\" (one effect of it, 0-based, the gate reads the others). An entry carries the English `name` of that spell (checked against the dump) and exactly one of: `fx` (a list of effects, typically { \"k\": \"script\", \"id\": \"<class>.<talent>\", \"v\": \"e0\" }: a number list per rank, or \"e<j>\", \"e<j>.misc\", \"e<j>.trigger\" read from effect j of each rank's spell), `none` (a no-mechanic code of src/content/types/talents.ts with its `why`), or `pending` (TRANSITIONAL: not written yet, what the dump says; the importer lands it as none \"other\" and tests/unit/talents-import.test.ts counts it per class, a count that can only go down). A `none` of `noSpell` stays valid while no spell line of the class meets the modifier, and fails the import once one does. `npm run import:cmangos -- build --write-pending` adds a `pending` entry for every talent or effect the gate cannot place and that has none. Entries of the mage lane (issue #1): see docs/sim/class-mechanics.md. \"parse\" in an fx lists spells the effect plays that nothing else brings into the world (parsed strict, removed from the output).",
+  "6057": {"name": "Wand Specialization", "fx": [{"k": "script", "id": "mage.wandSpecialization", "v": "e0"}]},
+  "11071": {"name": "Frostbite", "fx": [{"k": "proc", "on": "spellHit", "chance": "e0", "spell": "e0.trigger", "fam": 3, "mask": "544"}]},
+  "11094:0": {"name": "Improved Fire Ward", "fx": [{"k": "script", "id": "mage.wardReflect", "v": "e0", "v2": [4, 4]}]},
+  "11095": {"name": "Improved Scorch", "fx": [{"k": "proc", "on": "spellHit", "chance": [33, 66, 100], "spell": "e0.trigger", "fam": 3, "mask": "16"}]},
+  "11103:0": {"name": "Impact", "fx": [{"k": "proc", "on": "spellHit", "chance": [2, 4, 6, 8, 10], "spell": [12355, 12355, 12355, 12355, 12355], "fam": 3, "mask": "146931735"}]},
+  "11119:0": {"name": "Ignite", "fx": [{"k": "script", "id": "mage.ignite", "v": [4, 8, 12, 16, 20], "parse": [12654]}]},
+  "11129": {"name": "Combustion", "fx": [{"k": "script", "id": "mage.combustion", "v": [3], "v2": [10], "parse": [28682]}]},
+  "11170:0": {"name": "Shatter", "fx": [{"k": "script", "id": "mage.shatter", "v": [10, 20, 30, 40, 50], "fam": 3, "mask": "1090394871"}]},
+  "11180:0": {"name": "Winter's Chill", "fx": [{"k": "proc", "on": "spellHit", "chance": [20, 40, 60, 80, 100], "spell": [12579, 12579, 12579, 12579, 12579], "fam": 3, "mask": "736"}]},
+  "11185:0": {"name": "Improved Blizzard", "fx": [{"k": "proc", "on": "periodic", "chance": [100, 100, 100], "spell": [12484, 12485, 12486], "fam": 3, "mask": "128"}]},
+  "11189:1": {"name": "Frost Warding", "fx": [{"k": "script", "id": "mage.wardReflect", "v": "e1", "v2": [16, 16]}]},
+  "11213": {"name": "Arcane Concentration", "fx": [{"k": "proc", "on": "spellHit", "chance": [2, 4, 6, 8, 10], "spell": [12536, 12536, 12536, 12536, 12536]}]},
+  "11255": {"name": "Improved Counterspell", "fx": [{"k": "proc", "on": "interrupt", "chance": [50, 100], "spell": [18469, 18469], "fam": 3, "mask": "16384"}]},
+  "28574:0": {"name": "Arcane Resilience", "fx": [{"k": "script", "id": "mage.arcaneResilience", "v": [50]}]},
+  "29074:0": {"name": "Master of Elements", "fx": [{"k": "script", "id": "mage.masterOfElements", "v": "e0"}]},
+  "29441:0": {"name": "Magic Absorption", "fx": [{"k": "script", "id": "mage.magicAbsorption", "v": "e0"}]}
+}

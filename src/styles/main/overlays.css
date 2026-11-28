@@ -1,0 +1,6 @@
+/* overlays: the queue's popover in the tooltip's border, the proposal and the summaries in the gold dialog's */
+.qp{position:absolute;z-index:22;width:236px;padding:3px 5px;border:var(--tip-in) solid transparent;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.94) padding-box;image-rendering:pixelated}
+.veil{position:absolute;inset:0;z-index:25;background:rgba(6,8,12,.6);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px 12px}
+.prop{padding:14px 16px;width:400px;max-height:calc(var(--sh,648px) - 60px);overflow:auto;border:var(--gdlg-in) solid transparent;border-image:var(--gdlg) var(--gdlg-sl) / var(--gdlg-w) round;background:rgba(34,22,4,.95) padding-box;image-rendering:pixelated}
+.big{width:60px;height:60px;border-radius:50%;background:#1a1f2e;border:3px solid;display:flex;align-items:center;justify-content:center}
+.sm{width:28px;height:28px;border-radius:50%;background:#1a1f2e;border:2px solid var(--bronze);display:flex;align-items:center;justify-content:center}

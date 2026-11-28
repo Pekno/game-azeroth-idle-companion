@@ -1,0 +1,13 @@
+/* the toast (ui/ach-toast.ts): the client's alert frame, bottom centre above the main menu bar, over the windows (20), under the popups (22) */
+.achtoasts{position:absolute;left:0;right:0;bottom:calc(var(--hud-bottom,58px) + 10px + var(--trip-up,0px));z-index:21;display:flex;flex-direction:column-reverse;align-items:center;gap:6px;pointer-events:none}
+.achtoast{position:relative;width:309px;height:87px;cursor:pointer;pointer-events:auto;image-rendering:pixelated;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+.achtoast img{position:absolute;image-rendering:pixelated;display:block}
+.achtoast .glow{mix-blend-mode:plus-lighter;opacity:0;pointer-events:none}
+.achtoast .tclip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.achtoast .shine{mix-blend-mode:plus-lighter;opacity:0;left:-80px;top:20px}
+.achtoast .tic{position:absolute;left:0;top:6px;width:72px;height:72px}
+.achtoast .tt{position:absolute;left:96px;right:88px;top:21px;display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.achtoast .tt small{font-size:11px;color:#f0e0a8;text-shadow:0 1px 0 #000}
+.achtoast .tt b{font-weight:400;font-size:16px;color:#ffd100;text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.achtoast .tp{position:absolute;right:16px;top:16px}
+.achtoast .tp b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 16px/1 var(--f-num);color:#fff;text-shadow:0 1px 0 #000}

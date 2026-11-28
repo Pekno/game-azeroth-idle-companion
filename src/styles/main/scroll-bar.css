@@ -1,0 +1,12 @@
+/* the game's scroll bar: an arrow at each end (greyed when there is nothing more that way), the knob between */
+.qsb{position:absolute;display:block;padding:0;border:0;background:none;line-height:0;cursor:pointer}
+.qsb.up{top:0}.qsb.down{bottom:0}
+.qsb img,.qknob{display:block;image-rendering:pixelated}
+.qsb .off,.qbar.top .up .on,.qbar.end .down .on{display:none}
+.qbar.top .up .off,.qbar.end .down .off{display:block}
+.qbar.top .up,.qbar.end .down{cursor:default}
+.qsb:hover .on{filter:brightness(1.25)}
+.qsb:active .on{transform:translateY(1px)}
+.qtrack{position:absolute;left:0;right:0}
+.qknob{position:absolute;top:0;cursor:grab;touch-action:none}
+.qbar.full .qknob{display:none}

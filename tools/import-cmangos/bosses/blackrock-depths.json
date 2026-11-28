@@ -1,0 +1,480 @@
+{
+  "instance": "Blackrock Depths",
+  "bosses": [
+    {
+      "entry": 9018,
+      "name": "High Interrogator Gerstahn",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/boss_high_interrogator_gerstahn.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 14032,
+          "name": "Shadow Word: Pain",
+          "initial": [
+            4000,
+            4000
+          ],
+          "repeat": [
+            7000,
+            7000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 13704,
+          "name": "Psychic Scream",
+          "initial": [
+            32000,
+            32000
+          ],
+          "repeat": [
+            30000,
+            30000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 12040,
+          "name": "Shadow Shield",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 14033,
+          "name": "Mana Burn",
+          "initial": [
+            14000,
+            14000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "random",
+          "note": "only a target that uses mana (the burn takes nothing from another power)"
+        }
+      ],
+      "left": []
+    },
+    {
+      "entry": 9033,
+      "name": "General Angerforge",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/boss_general_angerforge.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 15572,
+          "name": "Sunder Armor",
+          "initial": [
+            5000,
+            10000
+          ],
+          "repeat": [
+            5000,
+            15000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 15088,
+          "name": "Flurry",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "ifMissing": true,
+          "note": "cast on aggro"
+        },
+        {
+          "spell": 15097,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "ifMissing": true,
+          "note": "cast on aggro"
+        }
+      ],
+      "left": [
+        {
+          "what": "Under 30 % life, calls for help: summons 8 Anvilrage Reservists (8901) and 2 Anvilrage Medics (8894), then again every 3 minutes while under 30 %",
+          "why": "a summon the script places by hand"
+        }
+      ]
+    },
+    {
+      "entry": 9156,
+      "name": "Ambassador Flamelash",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/boss_ambassador_flamelash.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 15573,
+          "name": "Fire Blast",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "note": "cast on aggro only, never repeated"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summons 4 Fireguard Destroyers at aggro",
+          "why": "a summon the script places by hand"
+        },
+        {
+          "what": "Each dwarf rune summons a Burning Spirit (9178) every 15-30 s (first after 0-1 s); a spirit that reaches the boss casts Burning Spirit on it",
+          "spell": 13489,
+          "why": "summons and a spell cast by the adds, through code"
+        }
+      ]
+    },
+    {
+      "entry": 8929,
+      "name": "Princess Moira Bronzebeard",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/boss_emperor_dagran_thaurissan.cpp (class boss_moira_bronzebeard, in the Emperor's file); CMaNGOS comments its timers as probably wrong; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 15587,
+          "name": "Mind Blast",
+          "initial": [
+            16000,
+            16000
+          ],
+          "repeat": [
+            14000,
+            14000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 15654,
+          "name": "Shadow Word: Pain",
+          "initial": [
+            2000,
+            2000
+          ],
+          "repeat": [
+            18000,
+            18000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 10934,
+          "name": "Smite",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 15586,
+          "name": "Heal",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "ally",
+          "note": "heals the Emperor, only while he is alive and below 100 % life"
+        }
+      ],
+      "left": [
+        {
+          "what": "Ranged caster: stays at 25 yards, no melee",
+          "why": "movement mode, not a cast"
+        },
+        {
+          "what": "On returning home with the Emperor dead, opens a portal",
+          "spell": 13912,
+          "why": "out of combat"
+        },
+        {
+          "what": "Renew, Power Word: Shield and Shadow Bolt are declared in the script but never cast",
+          "spell": 10929,
+          "why": "no cast in the script (ids 10929, 10901, 15537); the dump spell bar lists Renew as 8362"
+        }
+      ]
+    },
+    {
+      "entry": 9019,
+      "name": "Emperor Dagran Thaurissan",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/boss_emperor_dagran_thaurissan.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 17492,
+          "name": "Hand of Thaurissan",
+          "initial": [
+            4000,
+            4000
+          ],
+          "repeat": [
+            5000,
+            10000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 15636,
+          "name": "Avatar of Flame",
+          "initial": [
+            25000,
+            25000
+          ],
+          "repeat": [
+            18000,
+            18000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "Calls for help in visible range at aggro (CallForHelp)",
+          "why": "done through code"
+        },
+        {
+          "what": "When he dies, Princess Moira turns neutral and evades",
+          "why": "a fight rule, not a cast"
+        }
+      ]
+    },
+    {
+      "entry": 9319,
+      "name": "Houndmaster Grebmar",
+      "source": "classic-db/ACID/acid_classic.sql rows 931901-931904 (no script in scripts/eastern_kingdoms/blackrock_depths/)",
+      "casts": [
+        {
+          "spell": 13730,
+          "name": "Demoralizing Shout",
+          "initial": [
+            7000,
+            12000
+          ],
+          "repeat": [
+            15000,
+            30000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": [
+        {
+          "what": "Pummel on a target that is casting (7-21 s)",
+          "spell": 15615,
+          "why": "an interrupt on a cast, not a timed cast"
+        },
+        {
+          "what": "Bloodlust on a friendly missing it (3-15 s)",
+          "spell": 21049,
+          "why": "a buff on a friend missing it, not a timed cast"
+        },
+        {
+          "what": "Flees at 15 % life",
+          "why": "a movement, not a cast"
+        }
+      ]
+    },
+    {
+      "entry": 9537,
+      "name": "Hurley Blackbreath",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp (npc_hurley_blackbreath)",
+      "casts": [
+        {
+          "spell": 9573,
+          "name": "Flame Breath",
+          "initial": [
+            7000,
+            7000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 14872,
+          "name": "Drunken Rage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            31
+          ],
+          "note": "once, below 31 %"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summoned with his patrons when the Dark Iron Ale kegs are stolen in the Grim Guzzler",
+          "why": "the event that brings him, not a cast"
+        }
+      ]
+    },
+    {
+      "entry": 9502,
+      "name": "Phalanx",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp (npc_phalanx)",
+      "casts": [
+        {
+          "spell": 15588,
+          "name": "Thunderclap",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 14099,
+          "name": "Mighty Blow",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 15285,
+          "name": "Fireball Volley",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            51
+          ],
+          "note": "below 51 % only"
+        }
+      ],
+      "left": [
+        {
+          "what": "Walks to the Grim Guzzler door when Rocknot's event or Plugger's death wakes him",
+          "why": "the event that wakes him, not a cast"
+        }
+      ]
+    },
+    {
+      "entry": 9499,
+      "name": "Plugger Spazzring",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp (boss_plugger_spazzring)",
+      "casts": [
+        {
+          "spell": 12739,
+          "name": "Shadow Bolt",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            3600,
+            6300
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 8994,
+          "name": "Banish",
+          "initial": [
+            8000,
+            12000
+          ],
+          "repeat": [
+            26000,
+            28000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 13338,
+          "name": "Curse of Tongues",
+          "initial": [
+            17000,
+            17000
+          ],
+          "repeat": [
+            19000,
+            31000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 12742,
+          "name": "Immolate",
+          "initial": [
+            18000,
+            20000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "Demon Armor on himself out of combat (every 30 min)",
+          "spell": 13787,
+          "why": "a buff kept up out of combat"
+        },
+        {
+          "what": "Curse of Tongues goes on a mana user only",
+          "spell": 13338,
+          "why": "the format's random target has no power filter"
+        },
+        {
+          "what": "Turns hostile when the bar's ale is stolen or he is pickpocketed",
+          "why": "the event that wakes him, not a cast"
+        }
+      ]
+    },
+    {
+      "entry": 9030,
+      "name": "Ok'thor the Breaker",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_depths/blackrock_depths.cpp (aRingBoss, no fight script); no row in classic-db's ACID",
+      "silent": "no script, no EventAI and no spell list in CMaNGOS: he only melees",
+      "left": []
+    }
+  ]
+}

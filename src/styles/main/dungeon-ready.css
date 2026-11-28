@@ -1,0 +1,25 @@
+/* the dungeon ready dialog (Wrath's LFGDungeonReadyDialog, ui/queue-indicator.ts): the client's dialog border round the dungeon's
+   picture (384×156) with the title and the role row on it, the countdown along its bottom edge, the buttons (or the ready status)
+   on the dark under it */
+.prop.lfgd{position:relative;width:auto;padding:0;overflow:visible;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(0,0,0,.8) padding-box;margin-top:36px;filter:drop-shadow(0 8px 16px rgba(0,0,0,.6))}
+.lfgdart{position:relative;width:384px;height:156px}
+.lfgdart img{display:block;image-rendering:pixelated}
+.lfgdbg{position:absolute;inset:0}
+.lfgdt{position:absolute;left:24px;right:24px;top:8px;text-align:center;font-size:19px;line-height:1.2;color:#fff;text-shadow:0 1px 0 #000,0 0 4px #000,0 0 8px rgba(0,0,0,.8)}
+.lfgdn{color:#ffd100}
+.lfgdrow{position:absolute;left:0;right:0;top:64px;display:grid;grid-template-columns:1fr 78px 1fr;align-items:center;column-gap:12px;text-shadow:0 1px 0 #000,0 0 4px #000,0 0 8px rgba(0,0,0,.8)}
+.lfgdrole{justify-self:end;display:flex;flex-direction:column;align-items:flex-start;line-height:1.05}
+.lfgdrole span{font-size:14px;color:#fff;padding-left:2px}
+.lfgdrole b{font-weight:400;font-size:24px;color:#ffd100}
+.lfgdrew{justify-self:start;display:flex;flex-direction:column;align-items:center;gap:2px}
+.lfgdrew b{font-weight:400;font-size:14px;color:#ffd100}
+.lfgdring{position:relative;width:39px;height:39px}
+.lfgdring img{position:absolute;left:0;top:0}
+.lfgdring .lfgdcoin{left:5px;top:5px;width:29px;height:29px;border-radius:50%}
+.lfgdtime{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#ffd100;box-shadow:0 0 3px rgba(255,209,0,.7);transition:width .1s linear}
+.lfgdfoot{display:flex;align-items:center;justify-content:center;gap:28px;height:46px}
+.lfgdfoot .btn{width:150px;font-size:15px}
+.lfgdfoot:has(.lfgdmate){gap:10px}
+.lfgdmate{position:relative;width:39px;height:39px}
+.lfgdmate img{position:absolute;image-rendering:pixelated}
+.lfgdmate .lfgdok{right:-6px;bottom:-6px;width:22px;height:22px}

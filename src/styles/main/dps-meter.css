@@ -1,0 +1,17 @@
+/* the DPS meter: under the run's tracker, on the dialog's border, one bar a member in the class's colour */
+.meter{position:absolute;right:8px;top:300px;width:196px;padding:0 4px 2px;font-size:11px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.9) padding-box;image-rendering:pixelated;text-shadow:0 1px 0 #000}
+.meter .mh{display:flex;align-items:flex-end;gap:2px;margin-bottom:2px}
+.meter .mh .cat.ftab{font-size:11px;padding-bottom:3px}
+.meter .mx{margin-left:auto;width:18px;height:16px;border:0;background:none;color:#ffd100;font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.meter .mx:hover{color:#fff}
+.meter .mb{max-height:var(--mbh,none);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#6f7590 transparent}
+.meter .mr{position:relative;display:flex;justify-content:space-between;gap:6px;height:13px;line-height:13px;margin-top:1px;overflow:hidden;background:rgba(255,255,255,.06)}
+.meter .mr>i{position:absolute;left:0;top:0;bottom:0;opacity:.55}
+.meter .mr span{position:relative;white-space:nowrap}
+.meter .mr .mn{padding-left:3px;color:#fff}
+.meter .mr .mv{padding-right:3px;color:#d9dce8;font-family:var(--f-num)}
+.meter .mr.me .mn{color:var(--gold)}
+.meter.dm{left:8px;right:auto;top:176px}
+.meter .mreset{margin-left:auto;height:16px;padding:0 4px;border:0;background:none;color:#ffd100;font:inherit;font-size:10px;cursor:pointer}
+.meter .mreset:hover{color:#fff}
+.meter .mxd{margin-left:0}

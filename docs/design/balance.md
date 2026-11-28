@@ -1,0 +1,169 @@
+# Balance
+
+Part of the design docs (docs/design.md).
+
+How to read the game's numbers: what the balance aims at, what it is judged against, the reference measurements as of v124, how each is produced and what counts as a change.
+The numbers themselves live in `src/sim/config/*.ts` (the code is the truth for what is implemented); the intent and the decisions come from the owner's MVP note, and where they differ this page says so.
+Hours are game time at ×1, unless a line says « real ».
+
+## The rule: Classic's numbers, no invented gates
+
+The cardinal rule (the owner, 2026-11-07, « as the cardinal rule we try to align with WOW CLASSIC as much as possible, so tune to 1 »):
+- The sim uses Classic's own formulas and the dump's own values: the XP of `MaNGOS::XP::Gain`, the stacking rules of the CMaNGOS core, the monsters' own spell lists, Classic's durability, Classic's reputation scale.
+- A multiplier or a gate that Classic does not have is removed, not tuned: `spellK` went back to 1 (v108), then `xp.share`, `coins.share`, `loot.gearShare`, the rare's ×1.5, the per-objective factor, the random dungeon's bonus and the dungeon XP fractions were removed (v121, 2026-11-12).
+- **There is no target pace.** `scale.climb` no longer sets a target; it only paces guild members' climbs. The balance report reads the climb against Classic's `/played` to 60 (`CLASSIC_REF` in `tools/balance/lib.ts`):
+  - 100–120 h for the most efficient players, 145–190 h on average, 240–336 h for a new player;
+  - the level reached at half the hours: 42–44.
+  - No source gives the pace band by band, so only the total and the halfway level are compared.
+- The earlier targets (« 53–60 h, front-loaded », the 21 % XP share, ×2 speed at most) belong to the 23 Oct. audit and v16; v121 replaced them. The note's older sections still quote them; read them as history.
+- Soft gates only where Classic has them: the recommended gear on the world map, the `safeSteps` shown on the hearthstone, social refusals in the finder; hard gates only for access quests and the lockouts.
+
+## Reference measurements (newest ref: v124, 2026-11-12)
+
+The numbers below are pulled from `balance/refs/124-5656447-full.json` (the full report at commit `5656447`, 12 seeds, climbs 8 seeds, world hash `22035917…`) unless marked « from the note ».
+It was taken after v122, so it includes Classic's XP and the stacking rules; v123 and v124 changed no game number.
+
+### The climb to 60
+
+| Measure | Ref v124 | The note (v121, 2026-11-12) |
+|---|---|---|
+| A new hero's climb, solo, simulated (`climb.simH`) | 117.1 h (sd 8.4, 8 seeds, 107.3–136.0), all reach 60 | 120.0 h (107.3–137.7) |
+| The same hero queuing for random dungeons (`climb.simDungeonsH`) | 110.9 h (sd 2.8, 107.9–115.8) | 115.5 h (111.7–118.9) |
+| At the zones' rates (`climb.zonesH`) | 139.6 h | 139.6 h |
+| Level reached at half the hours (`climb.halfwayLevel.sim`) | 44.5 | 45.3 (Classic: 42–44) |
+| With the first mount bought at the stables (`climb.mount.hours`) | 118.6 h, bought at level 42.9, gain 1.3 % | from the note's v110 era only |
+
+- Read against Classic: the solo climb sits at the top of the « most efficient » band (100–120 h), well under the average player (145–190 h).
+  The difference between the two refs (117 vs 120 h) is the v122 stacking (+13–15 % warrior DPS) and the seeds' noise; the climb's sd is ≈ 7 % of its mean.
+- Minutes per level by ten levels, solo (`climb.bracket.<a>-<b>.sim`): 14.0 / 43.4 / 78.8 / 150.0 / 185.2 / 257.2 (1–10 … 51–60). The note's v121 line: 14.0 / 41.3 / 73.5 / 147.9 / 190.3 / 281.5.
+- Where the XP comes from: the quests' share of the XP by bracket is 45 / 46 / 39 / 23 / 38 / 31 %, with 16.3 / 11.2 / 8.2 / 3.5 / 4.8 / 3.3 quests an hour (`questXpShare`, `questsH`).
+- The dungeon climb does no quest from 11 on: its pilot chains 6–10 runs an hour, which give 99.8–100 % of its XP (`dungeonXpShare`, `runsH`).
+- The climb is capped at `CLIMB_CAP_H` = 300 h; before v121 three seeds in eight stayed at level 50 up to the old cap, ruined by repairs, because one elite quest was retaken and abandoned 120–164 times a seed (fixed in v121 by the « too strong for you alone » wait and the level-gated retake).
+- **The walk between two pulls (#105, 15 Nov 2026)** is Classic's: 40 yards (the dump's median spacing between spawns of the same creature, over the 39 zones) at 7 yards a second, 5.7 s on foot instead of 0.7 s, and the way home on foot walks back the road walked out (#42).
+  Measured on the climb block against v138's code (8 climb seeds): the solo climb 174.6 → 217.8 h (+24.7 %), with dungeons 135.3 → 159.7 h (+18.0 %), at the zones' rates 159.9 → 183.6 h; the first mount's gain 0.6 → 4.1 % of the climb, bought at level 44.3 in both. Nothing was shortened to make up for it. v138's 174.6 h is already above this ref's 117 h (the real talent trees, #1 and #129): the next full ref holds both.
+- Those climbs are one pilot, never a player: it waits out every loot window, never plays the finder in the plain climb, and recruits everyone. They bracket the real pace, they do not predict it.
+
+### Fights
+
+- v16 set fights to lengthen ×4 by level 60 (≈ 25 s, as in Classic); since v56 the length comes from the real engine, and the ref reads: the single-target time to kill of a green-geared Warrior is 10.4 s at level 1, 25.4 s at 29 and 36.0 s at 58 (`combat.<level>.Guerrier.ttk`); the Mage 4.4 / 19.5 / 14.9 s.
+- A dungeon boss fight at 60 lasts 24–25 s in greens and blues (`dj.60.green.fightS` 25.4, `.blue.fightS` 24.4), which is the « ≈ 25 s like in WoW » of v16; the hero's share of the group's damage is 22–25 %.
+- Deaths an hour of zone play at 29 in greens: Warrior 2, Mage 4; at 1 none (`combat.<level>.<class>.deathsH`). The shares of fights won are 1.0 everywhere.
+- **Talents (13 Nov 2026, issue #1).** The numbers above are the v124 ref's, measured when every hero and teammate had a flat share of talents by level (+45 % damage, +25 % life, −10 % damage taken at 60). The share is gone and the real trees stand in its place, with no multiplier to make up the difference: a class's numbers are now read **with a build** (the report's heroes follow variant 0 of their class and role, `--build` picks another; the hunter and the warlock fight with their pet in the `combat` block, as in the zone), and a build is read against no talent at all in the `builds` block (`builds.<level>.<class>.<role>.<variant|none>.*`).
+  A ref pinned before that date cannot be compared with a run after it on the class blocks (`combat`, `class-gear`, `zone-class`, `pvp`, the dungeons' hero share, the climb's hours): the next full ref is the first of the talents.
+
+### The economy: the margin by level band
+
+Supplies + repairs as a share of the gold earned (`climb.bracket.<a>-<b>.sinks`, solo simulated climb): 59.7 / 70.2 / 60.3 / 58.5 / 67.1 / 59.1 % at 1–10 … 51–60, with gold earned an hour (copper): 4,578 / 14,475 / 30,804 / 56,567 / 98,593 / 136,859.
+- The note says 57–68 % per bracket at v121 (« from the note »); the ref agrees within a few points.
+- **History of the margin, because three numbers circulate:**
+  - ≈ 90 % of the 51–60 gold went to food and repairs before v68 (memory of 2 Nov.): Classic's per-hit durability (v68) ended that; the 8 Nov. audit measured 38.5 %.
+  - 37 % at 31–40 and 24.5 % at 51–60 in v120, because `coins.share` multiplied the monsters' coin by 3–4.7.
+  - 57–70 % from v121 (Classic's coin, no multiplier) and still today: this is the thin margin, now spread over every band rather than concentrated in the 50s. No seed ran out of gold in the v121 and v124 climbs.
+  - The 8 Nov. audit also found the *thinnest* margin at levels 11–30 (80–85 % of the gross once spells are bought). The « food + repairs ≈ 90 % at 51–60 » constraint is dropped (issue #3: the economy follows Classic's numbers, it is read, not tuned to a margin); the `climb` block now shows what levels 11–30 spend on food, repairs and the class trainer as shares of their gold (`climb.sinks11-30.*`, and `climb.bracket.<a>-<b>.sinks.food|repairs|trainer` per bracket). There is no target.
+- Provisions ate 62–83 % of the gold of zones 1–30 at v56 (real mana, real life lost); the cost of meals (`mealK`) was the owner's open question until 16 Nov 2026 (issue #66: `mealK` 1, Classic's eating time; the potions are the Town merchant's since issue #27 and are counted in the supplies' share of the climb, the bags the night buys in its `sinks.bags`: the climb is measured with both, `docs/design/decisions/economy.md`).
+- Dungeon gold: level 18, 30,215 copper an hour at 6.25 runs an hour; level 60 in a green doll, 433,637 copper an hour at 5.7 runs an hour with 2,145 copper of repairs a run (`dj.<level>.goldH`, `.runsH`, `.repairsPerRun`).
+
+### Dungeons
+
+- Level 18: 6.25 runs an hour, 0.96 wipes a run, 0.26 runs given up, 339 XP a minute (`dj.18.*`); level 60 in greens: 5.7 runs an hour, 0.64 wipes a run, 0.17 given up.
+- A run's XP per member since v121 (everyone gains the XP of the monsters the group really killed, a node counting up to 36): Ragefire Chasm at 14, 11,014 → 1,996; Deadmines at 20, 11,730 → 3,047; Blackrock Depths at 52, 100,019 → 8,399 (from the note).
+- The Dungeon Set: 8 of 8 pieces in 4.3 h with the wishlist on (`set.wish.hours`), 30.5 h without (`set.nowish.hours`), a 7.1 × slowdown. The 23 Oct. audit's « 16.3 h » is superseded.
+- The dungeon blocks carry a skill band (strangers at mastery 30 and 75) beside the usual 50, and the fair and aggressive roll policies; see `docs/commands/balance.md`.
+
+### Raids: which are easy, which are walls
+
+**A skilled guild beside the average one (2026-11-25).** The `bosses` and `routes` blocks play each raid twice in the same tier gear: the average guild (Maîtrise 50, the keys as before) and a skilled one (every member at Maîtrise 80, `SKILLED_GUILD`, new `…Skilled` keys). Naxxramas is judged by whether the skilled guild passes in Ahn'Qiraj's gear while the average one stays walled, as Classic's did; the hero stays as it was. The `raid` block keeps its own noob (30) and skilled (75) guilds.
+
+**Gear of the raid measures (2026-11-25).** The report dresses each raid's guild at the gear of a guild progressing through them, not in blues everywhere (Blackwing Lair, Ahn'Qiraj and Naxxramas were walls by construction in blues: a warrior ≈ 1,300 attack power, a mage ≈ 140 spell power): `tools/balance/tier-gear.ts`, rule and share in `docs/commands/balance.md`; the numbers below were measured in blues. `--raidGear blues` gives the old measure. **Share per stage and enchants (2026-11-28, #260):** a tier raid's share of slots in tier loot rises from 70 % entering it to 100 % at its last boss, and members at 60 wear the best plain enchant of the world's Enchanting recipes per slot (Classic raiders enchanted); `--raidGear flat` gives the measure before (70 % at every stage, no enchant).
+
+**Naxxramas wing by wing (2026-11-25).** Naxxramas's bosses are measured as Classic's guilds geared through it, not all in Ahn'Qiraj's gear (seven bosses won nothing even skilled): each in Ahn'Qiraj's gear plus the loot of its wing's earlier bosses and of the wings cleared before (Arachnid and Plague, Military, Construct, Frostwyrm Lair); the route runs in the last stage's. The tier 3 pieces are the world's exchanges (#259: each Desecrated token drops from the wing's bosses and is turned into its class's piece at the Argent Dawn), worn at each stage from the tokens of the bosses killed before it. Rule and table: `docs/commands/balance.md`, decision in `docs/design/decisions/raids-and-endgame.md`.
+
+Bosses down a week by a full guild (40 members at 0.9–1.1 × the recommended gear, always online, DKP), 6 weeks of 2 h, the other raids below were measured after the raid walls' fixes (2026-11-15, issue #14; the per-boss table and the v138 numbers are in that version's pull request), Molten Core and Onyxia again on 2026-11-27:
+- **Molten Core and Onyxia's Lair, measured on 2026-11-27 (issue #149, commit `07e50342` of `feat/raids`)** in the tier gear (dungeon blues, `--raidGear tier`), after the creatures' immunities and the raid walls' rounds of 24-25 Nov (`npm run balance -- --blocks raid,bosses`, 12 seeds, 6 weeks of 2 h; Molten Core has 10 bosses now, not 9):
+  - **Full guild:** 10.0 of 10 bosses a week, first clear in week 1.0 (12 of 12 seeds), 0.1 wipes a week (Garr 0.04, Majordomo Executus 0.03).
+  - **Skilled guild (mastery 75):** 10.0 of 10, first clear in week 1.0 (12 of 12), no wipe.
+  - **Half guild** (20 members, strangers for the rest): 7.3 of 10 a week, first clear at 3.1 weeks on 10 seeds of 12, 1.7 wipes a week (Garr 1.10, Majordomo 0.61).
+  - **Noob guild (mastery 30):** 6.1 of 10 a week, first clear at 4.8 weeks on 9 seeds of 12, 2.3 wipes a week; it stops at **Garr** (1.58 wipes) and **Majordomo Executus** (0.72), every other boss under 0.02.
+  - **Onyxia's Lair**, full guild: 1.0 boss a week, killed in week 1 on 12 of 12 seeds, no wipe.
+  - **`bosses` block** (5 fights each, mastery 50, then skilled 80): Ragnaros won 5/5 (168 s, 2.7 casts a minute; skilled 5/5, 127 s), Onyxia 5/5 (176 s, 19.7 casts a minute; skilled 5/5, 130 s), Baron Geddon 5/5 (83 s, 2.9), Magmadar 5/5 (123 s, 4.8), Garr 4/5 (193 s, 5.6; skilled 5/5), Majordomo Executus **0/5** (113 s, 4.3; skilled 5/5).
+  - The immunities (v137) had made Molten Core 7.1 of 9 and never cleared (#149): the walls at Onyxia, Magmadar and Ragnaros were the creatures' melee counting their attack power twice and Magma Blast cast at a raid in melee reach, both fixed in v141 (8.9 of 9, first clear at 1.1 weeks; noob guild 5.5 and 4.8 weeks on 10 seeds of 12; skilled 9.0 and 1.0). After the rounds of 24-25 Nov a full guild of average skill clears Molten Core and Onyxia in the first week: the wall the issue measured (7 of 9, Onyxia and Ragnaros out of reach) is gone, and what is left of it is the weak guild's (Garr, Majordomo Executus).
+  - Kept as Classic's wall (#149, 2026-11-27): a guild of average skill clears it, a weak one stops early; the noob guild's number is recorded, not a target.
+- **Zul'Gurub** 5.6 bosses a week, cleared on half the seeds.
+- **Temple of Ahn'Qiraj** 5 bosses of 12 a week; fought one by one, Princess Huhuran, the Twin Emperors, Viscidus and Ouro are never won.
+- **Walls**: Blackwing Lair 1 boss a week (fought one by one, Vaelastrasz is won, Broodlord, Chromaggus and Nefarian are not), Ruins of Ahn'Qiraj 1.25 (General Rajaxx, fought alone, is no longer won: his Thundercrash takes half of each life, as scripted), Naxxramas 0.
+  What still stops the guild is listed on issue #14: whole-encounter mechanics the fight does not play (#158), the missing Four Horsemen (#157), and Naxxramas's own gear walls (Thaddius asks ≈ 18.5k raid damage a second, Patchwerk ≈ 9.5k, against a ≈ 7.3k ceiling; frost resistance for Sapphiron and Kel'Thuzad), kept as Classic had them.
+- No number was tuned to get there (#73): every move is a rule the fight played differently from CMaNGOS (`docs/design/decisions/combat.md`).
+- Stacking (v122) moved Molten Core 8.8 → 9.0 (full guild) and 7.1 → 8.2 (noob guild) and left BWL, AQ and Naxxramas at 1 / 1 / 0, because the bosses' stacking spells (Mortal Wound ×10, Flame Buffet ×50…) were already read from the import (from the note).
+- Blackwing Lair and Onyxia sit behind Drakkisath (v114): unknown players in greens never killed him in ≈ 944 runs, 4 heroes in 6 in blues did in under 6 h (from the note, 10 Nov.); issue #12.
+- The level-60 plateau (gear score 705 → ≈ 1,200 in ≈ 10 h, then +3 % in 45 h) was measured on 8 Nov. at v108 and **not re-measured** after v110–v114, nor after v130's talents (the re-measure is part of issue #129). Treat it as old.
+
+### The offline catch-up
+
+- An 8 h absence at level 29 in greens gives 4.3 levels, 215,379 XP, 12.7 deaths and 27 quests, identical to playing the same save and seed live (`offline.away.*` = `offline.live.*`, 12 seeds of 12 equal: it is the same sim).
+- Throughput: 3.2 hours of game time a real second, an 8 h catch-up in 2.5 s, a new hero's 8 h at 2.4 h/s (`offline.throughput`, `.catchUpMs`, `.fresh8h`); the note's v121 line says 1.5–2 s, a faster machine's.
+- The random dungeons of an absence (v113, `offline.dungeons.share` 0.25, never a raid, the player's roll rules; `offline.capMs` 8 h): at 29, 5.1 levels against 4.5 with the zone alone and 21 runs; at 45, 2.0 against 1.4 and 16 runs; at 58, 1.9 against 1.7 and 15 runs (`offline.run.<level>.0.25.fair` against `.zone`).
+- Net gold of the absence goes up with them: at 45, 464,746 against 7,776 copper; at 58, 2.37 million against 588,311. This is the « × 3–6 gold with no new sink » of issue #11.
+  Checked on 3 seeds of a level-45 hero (gold sources and sinks of an 8 h absence): offline is the live sim (same seed and save, same figures), so there is no offline-only gold. The zone alone earns ≈ 685,000 copper (≈ 570,000 of it from selling the loot, ≈ 93,000 in coins) and spends ≈ 676,000 on supplies: it nets ≈ 0, so any extra income multiplies the net.
+  With a quarter of the time in dungeons the hero earns ≈ 960,000 (coins ≈ 206,000, sales ≈ 850,000) against ≈ 708,000 of supplies, and nets ≈ 238,000: a dungeon hour pays ≈ 2.8 zone hours of gold, and costs ≈ 1/8 of a zone hour in food and drink (a full 8 h in dungeons spends ≈ 87,000), because the run has no eating between packs yet (the dungeon-runs work).
+  Nothing was scaled down; the share of dungeons now follows the player's own online habit (`sim/habit.ts`), so the absence earns what that player's online play earns.
+- Measured at v113 from level 41: the 60 in 19.9–21.4 h instead of 28.3 h, the median gap between real rewards unchanged (≈ 13 min) (from the note).
+
+### Provisions: which tier
+
+The inn sells six tiers of food and drink (`docs/sim/outing.md`); the default is « Toujours la meilleure », so the absent player is never stuck on stale bread.
+The `meals` block runs a Druid in a full doll of greens of its level, solo, 30 min, 12 seeds, each tier carried in turn (ref v124):
+- Level 15, Darkshore: the Tough Hunk of Bread gives 80 % of the best tier's XP for 3.4 % of the gold earned (a meal 9.6 s), Freshly Baked Bread 89 % for 16.9 %, Moist Cornbread (the best) 100 % for 58.2 % (meals 4.4 s).
+- Level 45, Stranglethorn Vale: the cheap bread 92 % of the XP for 2.3 % of the gold, up to Homemade Cherry Pie 100 % for 69.1 % of the gold; Soft Banana Bread matches the Pie (101 %) for 37.5 %.
+- So a cheap tier trades pace for gold, and the best tier of the level is not always the best buy: at 45 the tier one step under (Soft Banana Bread) costs nothing in XP and saves about 30 points of the gold earned.
+  This is why the tier is a player's choice (the first plan's reading, v26: « the economical pick pays when gold matters: the 90 po of the level-40 mount, the guild »).
+- The v26 measurement already had the shape (from the note, level 15: the stale bread saved ≈ 16 % of the gold for ≈ 11 % of the pace); the meal's price share has grown since, with the real life lost (`mealK`, the 62–83 % of the 1–30 gold at v56, at `mealK` 3; 1 since 16 Nov 2026).
+
+### Reputation, the epic mount, rares and bags (the `rep`, `reputation`, `rares` and `bags` blocks, ref v124)
+
+- Argent Dawn in Eastern Plaguelands, a Druid in greens, solo, 10-step outings: 921 points an hour (48 % from quests, 9.2 quests an hour), Amical 3.3 h, Honoré 9.8 h, Révéré 22.8 h, Exalté 45.6 h (`rep.hoursTo.*`).
+  Classic's reference ranks are 3,000 / 9,000 / 21,000 / 42,000 points; the v23 target was Honoré 3–4 h, Révéré 8–12 h, Exalté 15–25 h (from the note, 24 Oct., met then at 16.9 h with the old quest values and the XP share), so Exalté is now about twice the old target on a quest-only farm, which Classic's own pace (weeks) makes ordinary.
+- The 48 h `reputation` block (a blue doll, turn-ins of materials on, ranks reached in the span or extrapolated *): Argent Dawn in Scholomance and Stratholme 17.4 h to Exalté (7.2 runs an hour, 2,413 points an hour), Eastern Plaguelands 70.1 h*, Cenarion Circle in Silithus 49.0 h, Timbermaw Hold in Felwood 57.9 h, Thorium Brotherhood with mining and turn-ins 169 h* (Amical 7.4 h, Honoré 32.6 h, Révéré 82.1 h*).
+  The Searing Gorge's fights alone never reach Amical (1 point an hour): at 60 the zone is gray, and the Thorium is farmed by turning in Dark Iron Ore (40.6 an hour); a Molten Core clear is worth 4,568 points (`reputation.thorium.moltenPtsClear`).
+  The v110 note quoted 630 h for the Thorium: the ref's 169 h replaces it.
+- The epic mount: 1,000 po at 60 (800 po with an Exalté discount in that faction's towns), bought after 38.4 h of the gold kept at 60 (30.7 h with the discount, −7.7 h); the level-40 mount (90 po) after 3.5 h of that gold (`rep.hoursToEpicMount`).
+  The v23 reading (from the note): the target was 15–20 h with a 3–4 h discount; the measure then sat between 14.8 h (gold earned) and 23.1 h (gold kept).
+- Rares at 60 in Eastern Plaguelands (9 rares, respawn 6 h 30 to 1 d 16 h, 18 h median): 0.89 rares an hour (0.46 on rare steps, 0.32 on quests, 0.11 in ordinary fights); the collection is complete in ≈ 11.6 h (0 of 12 seeds within 6 h), and a quarter of the rare steps find their rare fallen before their turn (`rares.*`).
+  The v25 reading (from the note) was a complete collection in 1.5 h; the rare rule changed since (a rare drops its table once, no guaranteed blue), so use the ref.
+  A rare is met in 0.1–0.4 % of the ordinary fights at its level, below the 0.3–2 % the plan hoped for: an imported zone has hundreds of spawn points in a hero's window and a rare has one (4 rares in 318 have two).
+- Bags (Druid at 29 in greens, 30-step outings, 12 seeds): with four bags of 10, nothing is left on the ground (0.4 per 10 min without), XP +4 % and gold +6 %; « Rentrer quand le sac est plein » changes nothing here (994 XP/min with no bags, 992 with them): in this block a full bag never cut an outing short (0.0 home-full), supplies did; at level 1 the bag never filled in 10 min (v67, from the note).
+  Reading: without the box the gold moves only in the noise, with it the bags remove the return trips (v67 reading, from the note: +3 % XP, +2 % gold).
+
+## How each is produced
+
+| What | How | Where |
+|---|---|---|
+| The whole report | `npm run balance` (`node tools/balance.ts`), ≈ 25 min with 15 threads on 2026-11-12 (2,637 units) | `docs/commands/balance.md` lists the blocks and flags |
+| The ref's blocks | 28 blocks: `zone`, `zone-class`, `zone-race`, `zone-grouped`, `outing-length`, `gear`, `class-gear`, `combat`, `meals`, `dungeons`, `rolls`, `guild`, `guild-run`, `traits`, `dungeons-high`, `set`, `rep`, `rares`, `raid`, `bosses`, `offline`, `zones`, `climb`, `offspec`, `professions`, `reputation`, `bags`, `pvp` | `docs/dashboard/report-blocks.md` |
+| One block | `npm run balance -- --blocks climb,offline` (same seeds, so the numbers equal a full run's), `--json <file>` for a snapshot | |
+| A light check | `npm run integrate` runs the light blocks a change touches and compares them with the newest committed ref that holds each | `tools/workflow/scope.ts`; the climb runs too for any sim change that can move the pace, against the base's own run (`npm run balance:main`, issue #178); the heavy blocks (`set`, `raid`, `offline`, `professions`, `reputation`, `pvp`) are left to `--blocks` and to the release |
+| A pinned reference | the dashboard pins a run to `balance/refs/` | `docs/dashboard.md` |
+
+The committed refs:
+- `124-5656447-full.json`: the full report at v124, the one to compare a change with.
+- `122-aef4645-stacking.json`: `combat`, `raid` and `bosses` after the stacking.
+- `121-8ad781f-classic-xp.json`: the climb after Classic's XP (v121).
+- `120-8472e84-sides.json`: the climb at v120 (37.4 h, with the `coins.share` multiplier: do not compare with it).
+- `0.6.0-*.json` (doll, gear, rotations, startgear, engine, baseline, bosses, pvp): the older snapshots from before the version scheme, kept as history.
+
+## What « noise » means
+
+- A metric given as a per-seed array keeps its mean, sd, n, min and max. The climb has 8 seeds by default (`--climb N`), every other block 12 (`--seeds`), the combat block 16 (`--combatSeeds`).
+- The dashboard's rule (`significant`): with a spread on both sides, a move is a change only beyond twice the standard error of the difference of the means; with no spread, beyond 5 % (`REL_THRESHOLD`); a `noisy` metric (throughput, timings) never.
+- In practice the solo climb (sd 8.4 h on 117 h, 8 seeds) cannot show a change under ≈ 6 h; the dungeon climb (sd 2.8 h) shows one of ≈ 3 h. The 8 Nov. audit used the same rule: differences under 5 % in the climb are inside the noise.
+- Different seeds in different runs of the same code do not match to the decimal: 117.1 h against 120.0 h above is two runs of nearly the same game.
+
+## Traps
+
+- **A new gold sink spirals some climb seeds.** Food and repairs take most of the 51–60 gold; a poor hero stops buying food, dies, cannot repair and never recovers (v65: « un héros des 50 à 0 or ne s'en relève pas »). So A/B the climb **per seed** (`--blocks climb --climb 24`, the same seed with and without the change), never by the mean alone. The materials' keep-for-faction option was off by default because keeping them for everyone cost 47 % of a 60's dungeon gold.
+- **The climb's pilot is not a player**: it does not play the finder in the plain climb, recruits everyone, buys by a fixed rule, and it plays one fixed rule per choice. Its hero pays the class trainer like a player (the night's errands: `autoTrain`, issue #95), and the climb counts that bill in its gold earned.
+- **A fixed pilot hides a stuck rule**: the v121 loop of retaking an elite quest 120–164 times a seed was found by measuring bracket by bracket, not by the totals.
+- **A doll's items wear in place**: a block that plays several seeds in one doll must give each seed a fresh deep copy (`zoneSeed` does since issue #33; `zoneChain` once handed one doll's items to every seed of a row, so later seeds fought in worn gear and the « per gear », « per class in greens » and « meals » rows read low).
+- **A change to the items or the world needs a re-import and a ref**: a ref records the world hash (`contentHash.world`); a new world makes every older ref an approximate comparison.
+- **The note's older sections quote old numbers** (51 h climb, 21 % XP share, wipes per run of v19–v21). Prefer a ref.
+- **Reputation hours are extrapolated**: the old `rep` block read 3 h of quests and extrapolated; the 48 h `reputation` block reads Exalted with Argent Dawn in 17.4 h in dungeons and 70.1 h (extrapolated) in Eastern Plaguelands, the Thorium 169 h (extrapolated) with mining and turn-ins, in ref v124 (the v110 note said 18.5, 64.6 and 630 h; see « Reputation, the epic mount, rares and bags »).
+- **A climb that reaches the 300 h cap is a stuck rule, not a result**: look for a loop (as in v121) before reading the hours.

@@ -1,0 +1,481 @@
+{
+  "instance": "Ruins of Ahn'Qiraj",
+  "bosses": [
+    {
+      "entry": 15348,
+      "name": "Kurinnaxx",
+      "source": "mangos-classic scripts/kalimdor/ruins_of_ahnqiraj/boss_kurinnaxx.cpp",
+      "casts": [
+        {
+          "spell": 25646,
+          "name": "Mortal Wound",
+          "initial": [
+            8000,
+            10000
+          ],
+          "repeat": [
+            8000,
+            10000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 3391,
+          "name": "Thrash",
+          "initial": [
+            1000,
+            5000
+          ],
+          "repeat": [
+            12000,
+            17000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 25814,
+          "name": "Wide Slash",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            12000,
+            15000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 26527,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            30
+          ],
+          "note": "enrage at 30 % life, with a yell"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summon Player (teleports a player to the boss)",
+          "spell": 26446,
+          "why": "declared in the script but never cast: the script header says it is not implemented"
+        },
+        {
+          "what": "The sand trap gameobject 180647 is used by the script 4 s after the Sand Trap cast",
+          "spell": 26524,
+          "why": "scripted gameobject use, not a cast"
+        },
+        {
+          "what": "Sand Trap (26524): first at 5-10 s, then every 10-15 s, on victim",
+          "spell": 26524,
+          "why": "models nothing the fight plays (the importer refused it); summons a sand trap gameobject; the script triggers it 4 s later"
+        }
+      ]
+    },
+    {
+      "entry": 15340,
+      "name": "Moam",
+      "source": "mangos-classic scripts/kalimdor/ruins_of_ahnqiraj/boss_moam.cpp",
+      "casts": [
+        {
+          "spell": 15550,
+          "name": "Trample",
+          "initial": [
+            9000,
+            9000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 18941,
+          "name": "Double Attack",
+          "initial": [
+            8000,
+            12000
+          ],
+          "repeat": [
+            8000,
+            12000
+          ],
+          "target": "self",
+          "note": "Double Attack"
+        },
+        {
+          "spell": 25685,
+          "name": "Energize",
+          "initial": [
+            90000,
+            90000
+          ],
+          "repeat": [
+            180000,
+            180000
+          ],
+          "target": "self",
+          "note": "Energize: the script removes the aura after 90 s, or when the last mana fiend dies"
+        },
+        {
+          "spell": 25676,
+          "name": "Drain Mana",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            6000,
+            6000
+          ],
+          "target": "self",
+          "note": "Drain Mana: the script spell drains 500 mana (×2 to Moam) from up to 6 mana users around him (SpellEffects.cpp 3943-3958, Spell.cpp 8043-8049); played as the drain on its area"
+        }
+      ],
+      "left": [
+        {
+          "what": "Arcane Eruption when the boss reaches full mana: the action is ready at the pull and retried every 5 s, and the spell only succeeds with full mana",
+          "spell": 25672,
+          "why": "a mana condition, not a timer: no initial or repeat can be read"
+        },
+        {
+          "what": "Summons 3 Mana Fiends (25681, 25682, 25683), each attacks a random player, and Energize ends when the last one dies",
+          "spell": 25684,
+          "why": "summons of adds"
+        },
+        {
+          "what": "Starts with 0 mana (SetPower 0 at reset)",
+          "why": "script state, drives the Arcane Eruption"
+        },
+        {
+          "what": "Summon Mana Fiends (25684): first at 90-90 s, then every 90-90 s, on self",
+          "spell": 25684,
+          "why": "models nothing the fight plays (the importer refused it); Summon Mana Fiends: the spell script then casts 25681, 25682 and 25683 (one fiend each)"
+        }
+      ]
+    },
+    {
+      "entry": 15370,
+      "name": "Buru the Gorger",
+      "source": "mangos-classic scripts/kalimdor/ruins_of_ahnqiraj/boss_buru.cpp",
+      "casts": [
+        {
+          "spell": 25640,
+          "name": "Thorns",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            20,
+            100
+          ],
+          "note": "Thorns, cast at the pull; the script removes it at the transformation under 20 %"
+        },
+        {
+          "spell": 96,
+          "name": "Dismember",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            5000,
+            5000
+          ],
+          "target": "victim",
+          "hp": [
+            20,
+            100
+          ],
+          "note": "Dismember, phase 1 only"
+        },
+        {
+          "spell": 20512,
+          "name": "Creeping Plague",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            6000,
+            6000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            20
+          ],
+          "note": "Creeping Plague, only in the second phase under 20 % life (boss_buru.cpp 80: the action starts disabled, the transition at 171-187 starts it at once), then every 6 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Picks a random player as target at the pull and again each time he kills his target or an egg explodes under him, with huge threat on that player",
+          "why": "scripted threat and target changes"
+        },
+        {
+          "what": "Phase 2 under 20 % life: casts Buru Transform (24721) on himself, loses Thorns, stops melee and movement for about 7 s, then casts Full Speed and fights normally",
+          "spell": 24721,
+          "why": "phase change the fields cannot express"
+        },
+        {
+          "what": "Buru Eggs: when an egg dies it explodes (19593 then 5255, 100 to 500 damage by distance, 15 % of Buru max life if Buru is next to it) and hatches a Hatchling (1881); all eggs hatch at the transformation",
+          "spell": 19593,
+          "why": "adds and scripted damage"
+        },
+        {
+          "what": "Gathering Speed (1834): first at 9-9 s, then every 9-9 s, on self, life 20-100 %",
+          "spell": 1834,
+          "why": "models nothing the fight plays (the importer refused it); Gathering Speed, phase 1; the script resets it (and Full Speed) each time Buru picks a new target"
+        },
+        {
+          "what": "Full Speed (1557): first at 60-60 s, once, on self, life 20-100 %",
+          "spell": 1557,
+          "why": "models nothing the fight plays (the importer refused it); Full Speed: replaces Gathering Speed; timer reset to 60 s at each new target"
+        }
+      ]
+    },
+    {
+      "entry": 15369,
+      "name": "Ayamiss the Hunter",
+      "source": "mangos-classic scripts/kalimdor/ruins_of_ahnqiraj/boss_ayamiss.cpp",
+      "casts": [
+        {
+          "spell": 25748,
+          "name": "Poison Stinger",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            2000,
+            3000
+          ],
+          "target": "victim",
+          "hp": [
+            70,
+            100
+          ],
+          "note": "Poison Stinger, air phase only, on the top threat player; the script uses 6-12 s as repeat on the ground, where it is disabled"
+        },
+        {
+          "spell": 25749,
+          "name": "Stinger Spray",
+          "initial": [
+            20000,
+            30000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self",
+          "note": "Stinger Spray"
+        },
+        {
+          "spell": 25725,
+          "name": "Paralyze",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "other",
+          "note": "Paralyze: random player, the tank skipped when another is available; the script then summons a Larva (26538 or 26539) that fixates the target"
+        },
+        {
+          "spell": 25852,
+          "name": "Lash",
+          "initial": [
+            5000,
+            8000
+          ],
+          "repeat": [
+            8000,
+            15000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            70
+          ],
+          "note": "Lash, ground phase only (timer starts when the phase begins)"
+        },
+        {
+          "spell": 3391,
+          "name": "Thrash",
+          "initial": [
+            3000,
+            6000
+          ],
+          "repeat": [
+            5000,
+            7000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            70
+          ],
+          "note": "Thrash, ground phase only (timer starts when the phase begins)"
+        },
+        {
+          "spell": 8269,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            20
+          ],
+          "note": "Frenzy"
+        }
+      ],
+      "left": [
+        {
+          "what": "Starts the fight flying and immobile (no melee); at 70 % life he lands, resets threat, and switches to melee with Lash and Thrash",
+          "why": "phase change by life with movement; hp windows only approximate it"
+        },
+        {
+          "what": "Swarmers: each summoned Swarmer teleports itself to a random point (25709, 25825, 25826, 25827 or 25828); every 60 s the script sends all of them at random players",
+          "spell": 25709,
+          "why": "adds and a scripted attack order"
+        },
+        {
+          "what": "Larva: the Paralyze target is fed to a Larva (Feed 25721, cast by the Larva)",
+          "spell": 25721,
+          "why": "spell cast by another creature"
+        },
+        {
+          "what": "Hornets (add) attack a random player",
+          "why": "adds"
+        },
+        {
+          "what": "Summon Hive'Zara Swarmer (25708): first at 5-5 s, then every 5-5 s, on self",
+          "spell": 25708,
+          "why": "models nothing the fight plays (the importer refused it); Summon Swarmer, every 5 s"
+        }
+      ]
+    },
+    {
+      "entry": 15339,
+      "name": "Ossirian the Unscarred",
+      "source": "mangos-classic scripts/kalimdor/ruins_of_ahnqiraj/boss_ossirian.cpp",
+      "casts": [
+        {
+          "spell": 25189,
+          "name": "Enveloping Winds",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "victim",
+          "note": "Cyclone"
+        },
+        {
+          "spell": 25188,
+          "name": "War Stomp",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            30000
+          ],
+          "target": "self",
+          "note": "War Stomp"
+        },
+        {
+          "spell": 25195,
+          "name": "Curse of Tongues",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            20000,
+            30000
+          ],
+          "target": "self",
+          "note": "Curse of Tongues"
+        }
+      ],
+      "left": [
+        {
+          "what": "Passive Double Attack (19818) as an aura at reset",
+          "spell": 19818,
+          "why": "an aura cast outside combat"
+        },
+        {
+          "what": "Speeds up (run speed 2.2) 10 s after the pull",
+          "why": "movement speed change"
+        },
+        {
+          "what": "Two Sand Vortices (15428) at the pull, casting Sand Storm (25160), and a storm weather",
+          "spell": 25160,
+          "why": "adds cast by another creature"
+        },
+        {
+          "what": "Summon (20477), not implemented",
+          "spell": 20477,
+          "why": "declared and never cast (script TODO)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 25176,
+          "name": "Strength of Ossirian",
+          "why": "laid at the pull (boss_ossirian.cpp 116-117, cast at Reset) and taken off by each crystal (220-241); the encounter script, issue #158"
+        },
+        {
+          "spell": 25177,
+          "name": "Fire Weakness",
+          "why": "a crystal's weakness (boss_ossirian.cpp 312-319: one of the five at random), 45 s; the encounter script, issue #158"
+        },
+        {
+          "spell": 25178,
+          "name": "Frost Weakness",
+          "why": "a crystal's weakness (boss_ossirian.cpp 312-319: one of the five at random), 45 s; the encounter script, issue #158"
+        },
+        {
+          "spell": 25180,
+          "name": "Nature Weakness",
+          "why": "a crystal's weakness (boss_ossirian.cpp 312-319: one of the five at random), 45 s; the encounter script, issue #158"
+        },
+        {
+          "spell": 25181,
+          "name": "Arcane Weakness",
+          "why": "a crystal's weakness (boss_ossirian.cpp 312-319: one of the five at random), 45 s; the encounter script, issue #158"
+        },
+        {
+          "spell": 25183,
+          "name": "Shadow Weakness",
+          "why": "a crystal's weakness (boss_ossirian.cpp 312-319: one of the five at random), 45 s; the encounter script, issue #158"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+# The raw exports (the client's textures and icons, the CMaNGOS dump) and the importer's diagnostics: never committed.
+local/
+# Empty husk of the old folder, held open by running dev servers: delete it once they restart.
+packs-local/
+.DS_Store
+Thumbs.db
+# A worktree's own ports and base (npm run worktree:new).
+.worktree.json
+.pipeline/
+# The client's pictures: kept in a private store, fetched here by `npm run assets:fetch` (assets.lock.json names them).
+src/assets/client.json
+src/assets/ui-atlas.png
+src/assets/sheets/
+src/assets/zone-maps/
+src/assets/dungeon-maps/
+tools/dungeon-maps/overrides/
+.assets-stamp.json
+# An agent's own notes: working memory, never published (a lesson worth keeping goes in a skill or docs/commands/agents.md).
+.claude/agent-memory/

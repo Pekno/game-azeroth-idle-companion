@@ -1,0 +1,27 @@
+/* The raid's frames (ui/raid-frames.ts), the client's raid frames in the party column's place: small enough to end above the chat. */
+.party.raid{width:auto}
+.rfgrid{display:grid;grid-auto-flow:column;grid-auto-columns:56px;gap:3px;align-items:start}
+.rfg{background:rgba(10,10,14,.82);border:1px solid #4d4a42;padding:0 1px 1px}
+.rft{font-size:9px;line-height:10px;color:#ffd100;text-align:center;text-shadow:0 1px 0 #000;white-space:nowrap}
+.rfc{position:relative;height:19px;background:#15161b;border:1px solid #000;overflow:hidden;margin-top:1px}
+.rfc.me{border-color:#ffd36b}
+.rfc.hl{border-color:#ffd36b;box-shadow:0 0 5px rgba(255,211,107,.55)}
+.rfc.gone{opacity:.45}
+.rfc>*{position:absolute}
+.rfh{left:0;top:0;height:17px;background-image:linear-gradient(rgba(255,255,255,.2),rgba(0,0,0,.28));transition:width .15s}
+.rfn{left:1px;right:0;top:0;display:flex;align-items:center;gap:1px;height:10px;font-size:10px;line-height:10px;color:#fff;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000;white-space:nowrap;overflow:hidden}
+.rfn b{font-weight:400;overflow:hidden;text-overflow:clip}
+.rfn>:first-child{flex:none}
+.rfp{left:0;right:0;top:8px;text-align:center;font:9px/9px var(--f-num);color:#fff;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000}
+.rfm{left:0;bottom:0;height:2px;background:#4a7fe0}
+.rfc.dead{background:#101012}
+.rfc.dead .rfn b,.rfc.dead .rfp{color:#8a8a8a}
+.roll.raid .acts{flex-direction:column;gap:2px;align-items:stretch}
+.btn.rtx{padding:1px 6px;font-size:11px;line-height:15px;white-space:nowrap;max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.roll .rwho{font-size:11px;line-height:1.15;color:#a8b0c8}
+.stats small{display:block;font-size:11px;color:var(--muted)}
+.rlock{text-align:center;font-size:13px;margin:-2px 0 8px}
+.rlock.off{color:#ffd36b}.rlock.mid{color:#4cc75a}
+.repics{margin:4px 0 10px;font-size:13px;columns:2;column-gap:12px}
+.repics div{break-inside:avoid}
+.repics span{color:var(--muted)}

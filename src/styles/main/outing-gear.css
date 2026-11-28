@@ -1,0 +1,3 @@
+/* Where the hero's gear stops holding on the outing bar (road.ts safeSteps). */
+.tsafe{position:absolute;z-index:3;top:23px;width:2px;height:14px;margin-left:-1px;background:#ff5a4a;box-shadow:0 0 2px #000;font-style:normal}
+.tsafe::after{content:'';position:absolute;inset:0 -4px}

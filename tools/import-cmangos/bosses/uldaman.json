@@ -1,0 +1,59 @@
+{
+  "instance": "Uldaman",
+  "bosses": [
+    {
+      "entry": 2748,
+      "name": "Archaedas",
+      "source": "mangos-classic scripts/eastern_kingdoms/uldaman/boss_archaedas.cpp",
+      "casts": [
+        {
+          "spell": 6524,
+          "name": "Ground Tremor",
+          "initial": [
+            7000,
+            14000
+          ],
+          "repeat": [
+            8000,
+            17000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": [
+        {
+          "what": "Below 66 % life he awakens all Earthen Guardians (yell)",
+          "spell": 10252,
+          "why": "awakens adds"
+        },
+        {
+          "what": "Below 33 % life he awakens the Vault Warders (2 of them, yell)",
+          "spell": 10258,
+          "why": "awakens adds"
+        },
+        {
+          "what": "Awakens a nearby Earthen dwarf not in combat every 9-12 s (first after 10 s) while life is 33 % or more, until none is left",
+          "spell": 10259,
+          "why": "awakens adds"
+        },
+        {
+          "what": "Starts frozen and untargetable until a player activates the altar; he awakens in a 6 s sequence then attacks",
+          "why": "an intro event"
+        }
+      ]
+    },
+    {
+      "entry": 7206,
+      "name": "Ancient Stone Keeper",
+      "source": "the dump, creature_ai_scripts 720601",
+      "silent": "his one timed cast, Sand Storms 10132 (first at 4.3-7.8 s, then every 30.1-45.4 s), models nothing the fight plays",
+      "left": [
+        {
+          "what": "Sand Storms: first at 4.3-7.8 s, then every 30.1-45.4 s, around him",
+          "spell": 10132,
+          "why": "models nothing the fight plays (the importer refused it)"
+        }
+      ]
+    }
+  ]
+}

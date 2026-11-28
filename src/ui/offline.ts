@@ -1,0 +1,268 @@
+import { zoneById } from '../content/index.ts';
+import type { Content, ProfessionId } from '../content/types.ts';
+import { toSave } from '../save/migrate.ts';
+import type { SaveV4 } from '../save/schema.ts';
+import { CONFIG } from '../sim/config.ts';
+import { Game } from '../sim/game.ts';
+import { beginCatchUp, endCatchUp, offlineSeed, playCatchUp, type CatchUpRun, type OfflineReport } from '../sim/offline.ts';
+import { nextGoals, type Goal } from '../sim/goals.ts';
+import { ofName } from '../sim/reputation.ts';
+import { outingSave } from '../sim/resume.ts';
+import { durationText, money, thousands, type Seg } from '../sim/text.ts';
+import type { Quality } from '../sim/types.ts';
+import { hideBoot } from './boot.ts';
+import { $, coins, esc, link, QC, segsHtml } from './kit.ts';
+import { thisWeek } from './raid.ts';
+import { bindTip, hideTip } from './tooltip.ts';
+import { renderTown } from './town.ts';
+import type { App, WinId } from './types.ts';
+import { renderWin, toggleWin } from './windows.ts';
+
+/*
+ * The offline catch-up on screen (sim/offline.ts plays it): at boot, from the save's `savedAt`, on a game of its own made
+ * from the save (its seed derived from the session's), whose save the live game then starts from; and when a hidden tab
+ * comes back (the hide time kept by ui/app.ts), on the live game itself. Either way in slices of a few milliseconds
+ * between two tasks, with a progress bar (« Rattrapage : 3 h 12 / 8 h »): the zone plays ≈ 25-40 h of game time a
+ * second, so an 8 h absence is a fraction of a second and needs no worker. Then the summary (« Pendant ton absence »).
+ */
+
+/** Wall-clock ms of compute per slice before the page gets a turn (a paint, an input). */
+const BUDGET_MS = 24;
+/** Game ms a call to playCatchUp plays (one of its slices). */
+const STEP_MS = 60_000;
+
+/** The absence a save's timestamp measures (0: unknown, or a clock that went back). */
+export const absence = (savedAt: number, now: number): number => (savedAt > 0 && now > savedAt ? now - savedAt : 0);
+
+/** « 3 h 12 », « 45 min », « 8 h »: the progress bar's clock (to the minute, unlike durationText's five). */
+export function hm(ms: number): string {
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
+
+const progressText = (run: CatchUpRun): string => `Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
+const progressPct = (run: CatchUpRun): string => `${((run.played / Math.max(1, run.total)) * 100).toFixed(1)}%`;
+
+/** Plays the catch-up to its end, a budget of compute at a time, with its progress bar in the veil (left on screen). */
+export async function playWithProgress(run: CatchUpRun): Promise<void> {
+  const v = $('veil');
+  v.innerHTML = `<div class="prop offl oprog"><div class="h" style="text-align:center;font-size:18px">Pendant ton absence…</div><div class="otxt" id="oftxt">${progressText(run)}</div><div class="bar" style="height:8px;margin:8px 0 2px"><i id="ofbar" style="width:${progressPct(run)};background:#e8b84a"></i></div></div>`;
+  v.hidden = false;
+  for (;;) {
+    const t0 = performance.now();
+    let done = false;
+    while (!done && performance.now() - t0 < BUDGET_MS) done = playCatchUp(run, STEP_MS);
+    const txt = document.getElementById('oftxt');
+    const bar = document.getElementById('ofbar');
+    if (txt) txt.textContent = progressText(run);
+    if (bar) bar.style.width = progressPct(run);
+    if (done) return;
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
+/**
+ * The catch-up at boot: a game of its own from the save (the session's seed made into its own, sim/offline.ts
+ * offlineSeed), played with its progress bar, and the save it ends with. Null when the absence is too short.
+ */
+export async function bootCatchUp(save: SaveV4, content: Content, seed: number, away: number): Promise<{ save: SaveV4; report: OfflineReport } | null> {
+  if (away < CONFIG.offline.minMs) return null;
+  const g = new Game({ seed: offlineSeed(seed), save, content });
+  const run = beginCatchUp(g, away, { since: save.savedAt });
+  if (!run) return null;
+  hideBoot();
+  await playWithProgress(run);
+  const report = endCatchUp(run);
+  return { save: toSave(g.player, outingSave(g), save.savedAt), report };
+}
+
+/* ---------- the summary ---------- */
+
+const QUALITY_WORDS: Record<Quality, [string, string]> = {
+  gray: ['gris', 'gris'],
+  white: ['blanc', 'blancs'],
+  green: ['vert', 'verts'],
+  blue: ['bleu', 'bleus'],
+  purple: ['épique', 'épiques'],
+};
+const QUALITY_ORDER: readonly Quality[] = ['purple', 'blue', 'green', 'white', 'gray'];
+
+const plural = (n: number, one: string, many: string): string => `${thousands(n)} ${n > 1 ? many : one}`;
+
+/** « 1 bleu, 3 verts »: the items kept, the best qualities first. */
+function itemsText(r: OfflineReport): string {
+  return QUALITY_ORDER.filter((q) => r.items[q] > 0)
+    .map((q) => `<span style="color:${QC[q]}">${r.items[q]} ${QUALITY_WORDS[q][r.items[q] > 1 ? 1 : 0]}</span>`)
+    .join(', ');
+}
+
+/** What each gathering profession counts, one and many: the veins mined, the herbs picked, the corpses skinned. */
+const GATHER_WORDS: Record<ProfessionId, [string, string]> = {
+  mining: ['filon', 'filons'],
+  herbalism: ['plante', 'plantes'],
+  skinning: ['dépouille', 'dépouilles'],
+};
+
+/** « Minage 37 → 52 (14 filons), Dépeçage 41 (3 dépouilles) »: the professions used or risen in, as the window's line. */
+function professionsText(r: OfflineReport): string {
+  return r.professions
+    .map((x) => {
+      const skill = x.to > x.from ? `${x.from} → <b style="color:var(--gold)">${x.to}</b>` : `${x.to}`;
+      return `${esc(x.name)} ${skill}${x.gathers ? ` (${plural(x.gathers, ...GATHER_WORDS[x.id])})` : ''}`;
+    })
+    .join(', ');
+}
+
+const zoneName = (app: App, id: string): string => zoneById(app.game.content, id)?.name ?? id;
+
+/** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
+export function pvpText(r: OfflineReport): string {
+  const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, 'victoire honorable', 'victoires honorables') : 'aucune victoire honorable'];
+  if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, 'mort', 'morts'));
+  return `JcJ : ${parts.join(' · ')}`;
+}
+
+/** « 14 terminés, 1 abandonné · 3 wipes » then the dungeons by name: the runs of the absence. */
+export function dungeonsText(r: OfflineReport): { head: string; names: string } {
+  const d = r.dungeons;
+  const runs = [d.done ? `${d.done} ${d.done > 1 ? 'terminés' : 'terminé'}` : '', d.gaveUp ? plural(d.gaveUp, 'abandonné', 'abandonnés') : '', d.kicked ? plural(d.kicked, 'exclusion', 'exclusions') : ''].filter(Boolean);
+  const names = [...d.names].sort((a, b) => b.n - a.n).map((x) => `${esc(x.name)} ×${x.n}`).join(', ');
+  return { head: `${runs.join(', ')}${d.wipes ? ` · ${plural(d.wipes, 'wipe', 'wipes')}` : ''}`, names };
+}
+
+/** The chat's one gold line about the absence. */
+export function offlineChat(r: OfflineReport): Seg[] {
+  const kills = r.rares.reduce((s, x) => s + x.kills, 0);
+  const parts = [
+    r.xp > 0 ? `+${thousands(r.xp)} XP` : '',
+    r.level.to > r.level.from ? `niveau ${r.level.to}` : '',
+    r.gold.net ? `${r.gold.net > 0 ? '+' : '−'}${money(Math.abs(r.gold.net))}` : '',
+    r.quests ? plural(r.quests, 'quête', 'quêtes') : '',
+    kills ? plural(kills, 'rare', 'rares') : '',
+    r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
+  ].filter(Boolean);
+  const capped = r.capped ? ` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
+  return [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
+}
+
+/** The summary in the veil, in the dialog's skin like the proposal's; « Continuer » calls `close`. */
+export function showOfflineSummary(app: App, r: OfflineReport, close: () => void): void {
+  const g = app.game;
+  hideTip();
+  const cap = CONFIG.levels.max;
+  const capText = durationText(CONFIG.offline.capMs);
+  const xpCell =
+    r.level.from >= cap
+      ? `<div>Niveau<b>${cap}</b><small>niveau maximum</small></div>`
+      : `<div>Expérience<b>+${thousands(r.xp)} XP</b><small>${r.level.to > r.level.from ? `niveau ${r.level.from} → ${r.level.to}` : `niveau ${r.level.to}`}</small></div>`;
+  const spent = [`gagné ${coins(r.gold.earned)}`, r.gold.supplies ? `provisions −${coins(r.gold.supplies)}` : '', r.gold.repairs ? `réparations −${coins(r.gold.repairs)}` : ''].filter(Boolean);
+  const goldCell = `<div>Or<b>${r.gold.net >= 0 ? '+' : '−'}${coins(Math.abs(r.gold.net))}</b>${spent.map((s) => `<small class="onw">${s}</small>`).join('')}</div>`;
+  const questCell = `<div>Quêtes<b>${thousands(r.quests)}</b><small>${plural(r.outings, 'sortie', 'sorties')} · ${r.deaths ? plural(r.deaths, 'mort', 'morts') : 'aucune mort'}</small></div>`;
+  const lines: string[] = [];
+  const items = itemsText(r);
+  lines.push(items ? `<div>Objets gardés : ${items}${r.best ? ` · le meilleur : <span class="obest" tabindex="0">${link(r.best)}</span>` : ''}</div>` : '<div class="omut">Aucun objet à garder.</div>');
+  if (r.dungeons.runs > 0) {
+    const t = dungeonsText(r);
+    lines.push(`<div>Donjons : ${t.head}<br><span class="omut">${t.names}</span></div>`);
+  }
+  if (r.dungeons.rollsLapsed > 0) {
+    lines.push(`<div class="orolls">${plural(r.dungeons.rollsLapsed, 'jet sans réponse, passé', 'jets sans réponse, passés')}. <button class="btn" data-rolls="1">Régler les jets</button></div>`);
+  }
+  if (r.rares.length) lines.push(`<div>Rares abattus : ${r.rares.map((x) => `${esc(x.name)}${x.kills > 1 ? ` ×${x.kills}` : ''}`).join(', ')}</div>`);
+  for (const f of r.reputation) lines.push(`<div>Réputation : +${thousands(f.gained)} auprès ${esc(ofName(f.name))} (<b style="color:${f.up ? 'var(--gold)' : 'inherit'}">${esc(f.rank)}</b>)</div>`);
+  if (r.professions.length) lines.push(`<div>Métiers : ${professionsText(r)}</div>`);
+  if (r.pvp.fights > 0) lines.push(`<div>${pvpText(r)}</div>`);
+  if (r.members.length) {
+    const who = g.player.guild.founded ? 'Ta guilde' : 'Ta future guilde';
+    const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
+    lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
+  }
+  if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
+  const grey = greyLine(app, r);
+  if (grey) lines.push(grey);
+  if (r.leftQueue && r.dungeons.runs === 0) lines.push('<div class="omut">Tu as quitté la file d’attente : pas de donjon en ton absence.</div>');
+  const hl = r.highlights.length ? `<div class="h">Moments forts</div><div class="ohl">${r.highlights.map((s) => `<div>${segsHtml(s)}</div>`).join('')}</div>` : '';
+  const capLine = r.capped ? `<div class="ocap">Rattrapage plafonné à ${capText} : ton aventure n’a continué que ${capText} sur les ${durationText(r.absent)} de ton absence.</div>` : '';
+  const goals = nextGoals(g, thisWeek());
+  const todo = goals.length
+    ? `<div class="h ogh">À faire maintenant</div><div class="ogoals">${goals.map((x, i) => `<div class="ogoal" data-gid="${x.id}"><span>${esc(x.text)}</span><button class="btn" data-goal="${i}">${esc(x.label)}</button></div>`).join('')}</div>`
+    : '';
+  const v = $('veil');
+  // The goals and « Continuer » stay in view however long the report runs: only the report scrolls.
+  v.innerHTML = `<div class="prop offl" id="offsum"><div class="obody"><div class="h" style="text-align:center;font-size:22px">Pendant ton absence (${durationText(r.absent)})</div>
+<div class="osub">Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? ` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.dungeons.runs > 0 ? 'Pas de raid en ton absence.' : 'Pas de donjon ni de raid en ton absence.'}</div>${capLine}
+<div class="stats">${xpCell}${goldCell}${questCell}</div><div class="olines">${lines.join('')}</div>${hl}</div>
+<div class="ofoot">${todo}<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="offgo">Continuer</button></div></div></div>`;
+  v.hidden = false;
+  const best = v.querySelector<HTMLElement>('.obest');
+  if (best && r.best) bindTip(g, best, r.best);
+  const done = (): void => {
+    hideTip();
+    close();
+  };
+  $('offgo').onclick = done;
+  const rolls = v.querySelector<HTMLElement>('[data-rolls]');
+  if (rolls) {
+    rolls.onclick = () => {
+      done();
+      app.ui.advTab = 'rules';
+      showWin(app, 'wAdv');
+    };
+  }
+  v.querySelectorAll<HTMLElement>('[data-goal]').forEach((b) => {
+    b.onclick = () => {
+      done();
+      goToGoal(app, goals[Number(b.dataset.goal)]);
+    };
+  });
+  // The grey zone's line switches auto-travel on where it stands: the summary stays open, the button says it is done.
+  const travel = v.querySelector<HTMLButtonElement>('[data-autotravel]');
+  if (travel) {
+    travel.onclick = () => {
+      app.send({ type: 'setAutoTravel', on: true });
+      travel.disabled = true;
+      travel.textContent = 'Voyage automatique activé';
+    };
+  }
+}
+
+/** The shortest grey time the summary names (#97): under it, the hero only just outgrew the zone. */
+const GREY_MIN_MS = 60_000;
+
+/**
+ * The line of a zone that was grey to the hero for part of the absence (#97, the owner 2026-11-13): its name, the time, almost no XP; with
+ * auto-travel off, that it would have moved them on, and a button that switches it on (« Voyager quand la zone devient trop facile »).
+ */
+function greyLine(app: App, r: OfflineReport): string {
+  if (r.grey.ms < GREY_MIN_MS || !r.grey.zone) return '';
+  const head = `${esc(zoneName(app, r.grey.zone))} était grise pour toi pendant ${durationText(r.grey.ms)} : presque pas d’expérience.`;
+  if (app.game.settings.autoTravel) return `<div class="ogrey">${head}</div>`;
+  const taken = app.game.player.gender === 'f' ? 'emmenée' : 'emmené';
+  return `<div class="ogrey">${head} Le voyage automatique t’aurait ${taken} plus loin. <button class="btn" data-autotravel="1">Activer le voyage automatique</button></div>`;
+}
+
+/** Opens a window on a tab, and only re-renders it when it is already open (toggleWin would close it). */
+function showWin(app: App, id: WinId): void {
+  if (app.ui.win === id) renderWin(app, id);
+  else toggleWin(app, id);
+}
+
+/** A goal's button: the Town's tab (the group goes home for it, or the window that is already open changes page), or a window. */
+function goToGoal(app: App, goal: Goal): void {
+  const to = goal.to;
+  if (to.kind === 'town') {
+    if (app.game.zone.shop) {
+      app.ui.townTab = to.tab;
+      renderTown(app);
+    } else app.send({ type: 'goTown', tab: to.tab });
+  } else if (to.kind === 'guild') {
+    app.ui.guildTab = to.tab;
+    showWin(app, 'wGuild');
+  } else if (to.kind === 'finder') {
+    app.ui.cat = 'dj';
+    showWin(app, 'wLfg');
+  } else showWin(app, 'wChar');
+}

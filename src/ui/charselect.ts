@@ -1,0 +1,200 @@
+import { glueSceneOf } from '../assets/sheets.ts';
+import { zoneById } from '../content/index.ts';
+import type { Content } from '../content/types.ts';
+import { heroSpec } from '../render/actor.ts';
+import { GlueScene } from '../render/glue-scene.ts';
+import { H, W } from '../render/pixel.ts';
+import { readRoster, deleteStoredHero, setNotesSeen } from '../save/storage.ts';
+import type { CharSave, RosterV5 } from '../save/schema.ts';
+import { CONFIG } from '../sim/config.ts';
+import { className } from '../sim/hero.ts';
+import { bindBars, frameArt, scrollPart, setFramed, syncBars } from './frame.ts';
+import { $, esc, frameImg } from './kit.ts';
+import { unseenReleases } from './changelog.ts';
+import { showNotes } from './notes.ts';
+import { absence, hm } from './offline.ts';
+import { GAME } from './version.ts';
+
+/*
+ * The character select (1.12's GlueXML CharacterSelect), after the login and after a logout: the race's glue scene behind the
+ * hero standing in their saved gear, the client's info panel on the right listing the heroes (name, « Niveau N Classe », zone,
+ * the picked row on the client's highlight), « Créer » and « Supprimer » under it, « Entrer dans le monde » at the bottom
+ * and « Retour » (the login) at its left, the arrows turning the hero. Everything is the client's glue pictures (ui/skin.ts):
+ * no panel, button or border is drawn in CSS. The hero who was in the world when the page was left (`roster.last`) is picked
+ * and shows the time away; only they get the offline catch-up (main.ts enterWorld). The notes of the versions the player hasn't
+ * read (roster.notesSeen) open over it by themselves; « Nouveautés », above « Retour », opens the latest ones (ui/notes.ts).
+ */
+
+export type SelectResult = { kind: 'enter'; id: string } | { kind: 'create' } | { kind: 'back' };
+
+/** The time `roster.last` was away, capped like the catch-up (0: too short for one). */
+function away(roster: RosterV5): number {
+  const a = absence(roster.savedAt, Date.now());
+  return a < CONFIG.offline.minMs ? 0 : Math.min(a, CONFIG.offline.capMs);
+}
+
+/** One hero's row on the panel. */
+function row(content: Content, c: CharSave, on: boolean, gone: number): string {
+  const zone = zoneById(content, c.zone)?.name ?? '';
+  return `<button class="csrow${on ? ' on' : ''}" data-id="${esc(c.id)}" role="option" aria-selected="${on}"><i class="rhl"></i><span class="rname">${esc(c.name)}</span><span class="rinfo">Niveau ${c.level} ${esc(className(content, c.cls, c.gender))}</span><span class="rzone">${esc(zone)}</span>${gone ? `<span class="rabs">Absence : ${hm(gone)}</span>` : ''}</button>`;
+}
+
+/** Shows the select and resolves with what was asked; the screen is gone by then. The roster must not be empty. */
+export function showCharSelect(content: Content, first: RosterV5): Promise<SelectResult> {
+  let roster = first;
+  let sel = roster.chars.find((c) => c.id === roster.last)?.id ?? roster.chars[0].id;
+  const info = frameArt('infoPanel');
+  const root = document.createElement('div');
+  root.className = 'glue charselect';
+  root.id = 'charselect';
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-label', 'Sélection du personnage');
+  root.innerHTML = `<canvas id="csScene" class="world" width="${W}" height="${H}"></canvas>
+<div class="wlogo" aria-hidden="true"></div>
+<div class="cspanel" id="csPanel"></div>
+<button class="gbtn" id="csCreate">Créer un personnage</button>
+<button class="gbtn" id="csDelete">Supprimer le personnage</button>
+<button class="gbtn" id="csNotes">Nouveautés</button>
+<button class="gbtn" id="csBack">Retour</button>
+<button class="gbig" id="csEnter">Entrer dans le monde</button>
+<button class="csrot l" id="csRotL" aria-label="Tourner le personnage vers la gauche"></button>
+<button class="csrot" id="csRotR" aria-label="Tourner le personnage vers la droite"></button>`;
+  $('screen').appendChild(root);
+  const panel = $('csPanel');
+  setFramed(panel, info, 'cspanel');
+  const scene = new GlueScene($<HTMLCanvasElement>('csScene'));
+
+  const listHTML = (): string => scrollPart('cslist', info.areas.inner, info.areas.bar, roster.chars.map((c) => row(content, c, c.id === sel, c.id === roster.last ? away(roster) : 0)).join(''));
+  /** The panel's picture, the rows and their scroll bar, rebuilt (the roster changed). */
+  function build(): void {
+    panel.innerHTML = frameImg(info) + listHTML();
+    bindBars(panel);
+    syncBars(panel);
+    pick(sel);
+    const full = roster.chars.length >= CONFIG.roster.max;
+    const create = $<HTMLButtonElement>('csCreate');
+    create.disabled = full;
+    create.title = full ? `Un royaume garde ${CONFIG.roster.max} personnages au plus.` : '';
+  }
+
+  /** The hero picked: their row lit, their scene and their gear on it. */
+  function pick(id: string): void {
+    sel = id;
+    const c = roster.chars.find((x) => x.id === id);
+    if (!c) return;
+    panel.querySelectorAll<HTMLElement>('.csrow').forEach((r) => {
+      const on = r.dataset.id === id;
+      r.classList.toggle('on', on);
+      r.setAttribute('aria-selected', String(on));
+      // The list scrolls itself (scrollIntoView would move the page's frame).
+      const list = panel.querySelector<HTMLElement>('.qscroll.cslist');
+      if (on && list) {
+        if (r.offsetTop < list.scrollTop) list.scrollTop = r.offsetTop;
+        else if (r.offsetTop + r.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = r.offsetTop + r.offsetHeight - list.clientHeight;
+        syncBars(panel);
+      }
+    });
+    scene.show(glueSceneOf(c.race));
+    scene.setHero(heroSpec(content, c));
+  }
+
+  return new Promise<SelectResult>((resolve) => {
+    let closed = false;
+    const done = (r: SelectResult) => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey);
+      scene.stop();
+      root.remove();
+      resolve(r);
+    };
+
+    /** « Supprimer le personnage »: the client's dialog, a glue edit box in which SUPPRIMER is typed, as Classic asks for DELETE. */
+    function askDelete(): void {
+      const c = roster.chars.find((x) => x.id === sel);
+      if (!c || root.querySelector('#csDelVeil')) return;
+      const veil = document.createElement('div');
+      veil.className = 'csveil';
+      veil.id = 'csDelVeil';
+      veil.innerHTML = `<div class="pop csdlg" id="csDelDialog" role="alertdialog" aria-label="Supprimer le personnage"><div class="wt"><span class="wtt">Supprimer le personnage</span></div><p>Tapez <b>SUPPRIMER</b> pour confirmer la suppression de <b class="csname">${esc(c.name)}</b>.</p><input class="geb" id="csDelInput" autocomplete="off" spellcheck="false" aria-label="Confirmation"><div class="csdbtn"><button class="btn" id="csDelGo" disabled>Supprimer</button><button class="btn" id="csDelCancel">Annuler</button></div></div>`;
+      root.appendChild(veil);
+      const input = $<HTMLInputElement>('csDelInput');
+      const go = $<HTMLButtonElement>('csDelGo');
+      const close = () => {
+        veil.remove();
+        $('csDelete').focus();
+      };
+      const ok = () => input.value.trim().toLowerCase() === 'supprimer';
+      input.addEventListener('input', () => (go.disabled = !ok()));
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') close();
+        else if (e.key === 'Enter' && ok()) go.click();
+      });
+      $('csDelCancel').onclick = close;
+      go.onclick = () => {
+        if (!ok()) return;
+        deleteStoredHero(c.id, content);
+        roster = readRoster(content).roster;
+        veil.remove();
+        // The last hero gone: the creation screen, as on a first visit.
+        if (!roster.chars.length) return done({ kind: 'create' });
+        sel = roster.chars.find((x) => x.id === roster.last)?.id ?? roster.chars[0].id;
+        build();
+        $('csEnter').focus();
+      };
+      input.focus();
+    }
+
+    function onKey(e: KeyboardEvent): void {
+      if (root.querySelector('#csDelVeil')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          $('csDelCancel').click();
+        }
+        return;
+      }
+      const at = roster.chars.findIndex((c) => c.id === sel);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const next = roster.chars[Math.max(0, Math.min(roster.chars.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))];
+        pick(next.id);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        done({ kind: 'enter', id: sel });
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        done({ kind: 'back' });
+      }
+    }
+    document.addEventListener('keydown', onKey);
+
+    panel.addEventListener('click', (e) => {
+      const r = (e.target as Element).closest<HTMLElement>('.csrow');
+      if (r) pick(r.dataset.id!);
+    });
+    panel.addEventListener('dblclick', (e) => {
+      const r = (e.target as Element).closest<HTMLElement>('.csrow');
+      if (r) done({ kind: 'enter', id: r.dataset.id! });
+    });
+    $('csEnter').onclick = () => done({ kind: 'enter', id: sel });
+    $('csCreate').onclick = () => done({ kind: 'create' });
+    $('csBack').onclick = () => done({ kind: 'back' });
+    $('csDelete').onclick = askDelete;
+    $('csRotL').onclick = () => scene.turn(-1);
+    $('csRotR').onclick = () => scene.turn(1);
+    $('csNotes').onclick = () => showNotes(root, undefined, () => $('csEnter').focus());
+    build();
+    scene.start();
+    $('csEnter').focus();
+    // The versions out since the player last read the notes: shown once, then marked read.
+    const unseen = unseenReleases(roster.notesSeen, GAME.version);
+    if (unseen.length) {
+      showNotes(root, unseen, () => {
+        setNotesSeen(GAME.version, content);
+        roster = readRoster(content).roster;
+        $('csEnter').focus();
+      });
+    }
+  });
+}

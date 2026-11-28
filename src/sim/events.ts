@@ -1,0 +1,88 @@
+import type { InnSale } from './player.ts';
+import type { SupplyBought } from './road.ts';
+import type { ChatCat, Seg, Tone } from './text.ts';
+import type { ProfessionId, StatKey } from '../content/types.ts';
+import type { ClassId, Item } from './types.ts';
+
+export type InnLeg = 'hearth' | 'walk' | 'stay' | 'back';
+
+/** What a level brought the hero (player.ts gainXP): life and mana (null for a class without) on the sheet, and each base stat that went up. */
+export interface LevelGains {
+  life: number;
+  mana: number | null;
+  stats: Array<[StatKey, number]>;
+}
+
+/**
+ * A chat line worth recalling later (the offline catch-up's highlights, sim/offline.ts): a level reached, a new rank
+ * with a zone's faction, a rares collection or a zone's quests completed, a wished item got, an achievement earned. The chat event's `of` says
+ * what it is about (a faction's id for a rank): a later line of the same mark about the same thing
+ * replaces it there, as a later level does.
+ */
+export type ChatMark = 'level' | 'rank' | 'collection' | 'zone' | 'wish' | 'ach';
+
+/**
+ * What the simulation tells the outside world. The UI drains these each frame;
+ * a headless run can count them (the "timeline" of the target architecture).
+ */
+export type SimEvent =
+  | { type: 'chat'; segs: Seg[]; tone?: Tone; cat: ChatCat; mark?: ChatMark; of?: string }
+  | { type: 'levelUp'; level: number; gains: LevelGains }
+  /** The hero died in the zone (the group may go on without them: a rez or a ghost run follows). */
+  | { type: 'death' }
+  /** The hero got an item to keep or to wear (player.ts addBag): loot, a roll won, a purchase. */
+  | { type: 'item'; item: Item }
+  /** A bag was put on in a bag slot (sim/bags.ts wearBag: looted, rewarded, bought, or « Équiper »): the bag worn. */
+  | { type: 'bagWorn'; item: Item }
+  /** A fight started (zone or dungeon). */
+  | { type: 'fight' }
+  | { type: 'rest' }
+  /** The hero starts a cast out of a fight (zone.ts beginCast: a posture, a utility; instant ones too): the spell's id and how long it takes. */
+  | { type: 'cast'; spell: number; ms: number }
+  /** A gatherer finished a node or the corpses (sim/professions.ts, zone.ts finishCast): `uses` gathered, the hero's own or a partner's. */
+  | { type: 'gather'; prof: ProfessionId; who: 'me' | 'mate'; uses: number }
+  /** The posture in effect changed (posture.ts applyPosture; null: none): the render's shift flash. */
+  | { type: 'posture'; line: string | null }
+  /** A quest item was collected or gathered. */
+  /** A quest line moved (a kill counted, an item in the bag, a use, a place found): `by` what did it, for the pop over the fight. */
+  | { type: 'questItem'; by?: 'kill' | 'object' }
+  /** The giver walked up: their frame opens (it waits for « Accepter », or its time: zone.ts acceptQuest). */
+  | { type: 'questOffer' }
+  /** The objective is met: the reward frame opens (it waits for « Terminer la quête », or its time: zone.ts completeQuest). */
+  | { type: 'questTurnIn' }
+  /** The outing is over: the hearthstone cast to the inn starts (`hearth`), or, with the stone on its cooldown, the walk home along the road (`walk`), the night (`stay`), the walk back out (`back`). */
+  | { type: 'inn'; leg: InnLeg }
+  /** In at the inn: the innkeeper's window opens (it waits for the player, or its timer). */
+  | { type: 'shop' }
+  /**
+   * In at the Town, every night (window or not; not on the way to a dungeon, zone.ts townErrands): what the innkeeper
+   * bought back (`sold`), what the restock bought per kind and paid (`bought`, `spent`), what the Forge's night cost
+   * (`repaired`), the spell ranks the trainer taught (`trained`, for `trainSpent` copper), and whether the restock, the repair or the training fell short for lack of gold.
+   */
+  | { type: 'errands'; sold: InnSale; bought: SupplyBought; spent: number; repaired: number; short: boolean; repairShort: boolean; trained: number; trainSpent: number; trainShort: boolean }
+  | { type: 'queueFilled' }
+  /** Everyone accepted: play the teleport, then dispatch `enterDungeon`. */
+  | { type: 'teleport'; classes: ClassId[] }
+  | { type: 'enterDungeon' }
+  | { type: 'arrived'; index: number }
+  /** A run's summary: how it ended, the dungeon's name and the wipes the group suffered. */
+  | { type: 'summary'; kind: 'done' | 'kick' | 'gaveUp'; dungeon: string; wipes: number }
+  /** One of the hero's rolls ran out its time unanswered and passed (loot.ts: the « Jets automatiques » is « Je décide »). */
+  | { type: 'rollLapsed' }
+  | { type: 'backToZone' }
+  /** The charter is bought: the guild exists (the UI asks for its name). */
+  | { type: 'guildFounded' }
+  /** The flight to another zone (world map) sets off: the hearthstone home, the Town, the flight (zone.ts travelLeg). */
+  | { type: 'travel'; to: string }
+  /** The flight got there: at the landing, the destination's Town (or at once, back from a dungeon). */
+  | { type: 'arrivedZone'; zone: string }
+  /** An achievement was earned (sim/achievements.ts earn; never for the silent retro grant at load). */
+  | { type: 'achievement'; id: string }
+  /** A subzone of the zone was discovered (sim/explore.ts). */
+  | { type: 'discover'; zone: string; area: string };
+
+/**
+ * Coarse "this part of the state changed" flags, so views re-render only what moved. `talents`: the hero's talent ranks (or the spec
+ * label they give) changed: the talent window redraws on it.
+ */
+export type Change = 'party' | 'pops' | 'inventory' | 'guild' | 'lootLog' | 'queue' | 'hud' | 'tracker' | 'save' | 'zone' | 'shop' | 'loot' | 'achievements' | 'talents';

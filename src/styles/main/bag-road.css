@@ -1,0 +1,22 @@
+/* the bag's road block: the hearthstone and the supplies as bag cells (a count like a stack), how far an outing goes, the restock */
+.rcell{cursor:default}
+.rcell[data-road]{cursor:pointer}
+.rcell.hearth.lit{box-shadow:0 0 8px #4a95ff}
+.rcell.hearth.lit img{filter:drop-shadow(0 0 3px #8fd0ff)}
+.rcell.off img{filter:grayscale(1) brightness(.65)}
+.rcell.empty img{opacity:.35}
+.rdet{margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.rdet .row{margin-top:2px}
+.bdet .rdet{margin-top:4px;font-size:12px;gap:3px}
+.cnt{position:absolute;right:3px;bottom:1px;font:13px/1 var(--f-num);color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000;pointer-events:none}
+.cnt.none{color:#ff7a6e}
+.rline{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.rk{display:inline-flex;align-items:center;gap:2px;margin-left:4px}
+.stpr{display:inline-flex;align-items:center;gap:2px}
+.stpr b{min-width:18px;text-align:center;color:var(--text);font-variant-numeric:tabular-nums}
+.stp{display:inline-flex;align-items:center;justify-content:center;padding:0;background:none;border:0;cursor:pointer;line-height:0}
+.stp:disabled{opacity:.35;cursor:default}
+.stp:hover:not(:disabled){filter:brightness(1.3)}
+.rline{white-space:nowrap;flex-wrap:nowrap}
+.rks{gap:8px}
+.rks .rk{margin-left:0}

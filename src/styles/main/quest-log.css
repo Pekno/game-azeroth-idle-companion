@@ -1,0 +1,47 @@
+/* quest log: this outing's quests under their zone, the picked one's text on the parchment */
+.qcount{display:flex;align-items:center;justify-content:flex-end;font-size:12px;color:#d8d8d8;white-space:nowrap;text-shadow:0 1px 0 #000}
+/* the list and the text clip to their part of the picture; the game's scroll bars sit in the wells beside */
+.qscroll{overflow-y:auto;scrollbar-width:none}
+.qscroll::-webkit-scrollbar{display:none}
+.qh,.qr,.qtab{display:flex;align-items:center;gap:5px;width:100%;height:16px;padding:0 6px;background:none;border:0;font:inherit;font-size:12px;line-height:16px;text-align:left;white-space:nowrap;cursor:pointer}
+.qh{color:#c8ccd8}
+.qr{position:relative;padding-left:24px;color:var(--c)}
+.qr>span{position:relative}
+.qn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.qtag{flex:none}
+.qh:hover,.qr:hover{color:#fff}
+.qr.on{color:#fff}
+.qnone{padding:0 6px 0 24px;font-size:12px;line-height:16px;color:var(--muted)}
+.qtab{width:auto;justify-content:center;padding:4px 0 0;color:var(--gold);font-weight:700;text-shadow:0 1px 0 #000}
+.qh:focus-visible,.qr:focus-visible,.qtab:focus-visible,.qx:focus-visible,.qsb:focus-visible,.qpb:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+/* a header's − / +: the game's button */
+.qpmi{flex:none;image-rendering:pixelated}
+/* the text on the parchment, dark as the game's (the quest log's and the giver's frames) */
+.qdet{padding:2px 6px 6px 4px;color:#1c1208;font-size:13px;line-height:1.4}
+.qdet p{margin:0 0 6px}
+.qt{font-family:var(--f-quest);font-size:18px;line-height:1.15;color:#000;margin-bottom:5px}
+.qhd{font-family:var(--f-quest);font-size:18px;color:#000;margin:10px 0 3px}
+.qobj{margin:0 0 6px}
+.qobj .full{color:#62574a}
+.qst{font-style:italic;color:#3a2a14}
+.qst.done{color:#1f5e14}.qst.failed{color:#8a1a10}
+/* an objective's lines on the parchment (the quest log, the giver's frames): a lozenge each, where to find it dimmed, a met one greyed */
+.qline{padding-left:4px}
+.qwhere{color:#62574a}
+.qline.full .qwhere{color:#8a7f70}
+.qwarn{color:#8a1a10}
+.gvto,.gvchain,.qchain{color:#3a2a14}
+/* the log's finished quests, apart and greyed under those in progress */
+.qh.qdonehead{color:#8a8f9a}
+.qr.qdone{color:#8a8f9a}
+.qr.qdone .qhl{filter:grayscale(1)}
+/* the quests waiting (put off: the bag, the gold, too strong) under their own header; a group quest's mark and who « Chercher un groupe » calls */
+.qst.waiting{color:#8a4a10}
+.qgrp{color:#7a1f0e;margin:-3px 0 4px!important}
+.qseek{color:#3a2a14}
+/* a reward: its icon, and its name frame tucked under it, as the game's */
+.qitem{display:flex;align-items:center;margin:2px 0 6px}
+.qic{position:relative;z-index:1;flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:#000;border:1px solid #000;border-radius:3px}
+.qic img{image-rendering:pixelated}
+.qin{flex:none;width:156px;min-height:34px;margin-left:-8px;display:flex;align-items:center;padding:2px 8px 2px 16px;background:rgba(0,0,0,.33);border-radius:7px;color:#2fe04a;font-size:12px;line-height:1.2}
+:is(.qdet,.gvtext) .money{color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}

@@ -1,0 +1,9 @@
+/* A teammate's level, in a round badge over the portrait's lower left, as the genre's party frames draw it. */
+.pfl{z-index:3;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font:10px/1 var(--f-num);background:#0b0d14;border:1px solid var(--gold);border-radius:50%;text-shadow:0 1px 0 #000}
+.pf .bar{border-radius:0;overflow:visible;background:#05070b}
+/* A class medallion (kit.ts classMedal): beside a party frame, in a guild row. */
+.cmd{display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2b3349,#10131c 70%);overflow:hidden}
+.cmd>img:not(.px){width:100%;height:100%;border-radius:50%;image-rendering:pixelated}
+.pf>.cmd{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%)}
+/* The hero and the party members are cut from their own sprites, which face right, toward the target frame: no mirroring. */
+.ufr{left:0;top:0;z-index:1;image-rendering:pixelated;pointer-events:none}

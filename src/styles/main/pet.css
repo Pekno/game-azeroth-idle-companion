@@ -1,0 +1,12 @@
+/* The hunter's pet, Classic's PetFrame, right under the hero's frame (ui/hud.ts renderPet); the party moves down when it shows.
+   A partner's pet (.ppet) sits the same way under their party frame, smaller. */
+#petf{position:absolute;left:8px}
+/* A pet's name (« Familier de Chasseur ») may be long: it runs on past the frame's edge, as Classic's does, instead of an ellipsis. */
+.pf.pet .nm{font-size:11px;overflow:visible;text-overflow:clip}
+.pf.pet .pfn{padding:0 2px;justify-content:flex-start;overflow:visible}
+.ppet .nm{font-size:9px}
+.pf.gone{opacity:.45}
+.pf.dead .por{filter:grayscale(1) brightness(.55)}
+.pf.dead .nm{color:#8a8a8a!important}
+.pf .nm{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfn{display:flex;align-items:center;justify-content:space-between;gap:4px;z-index:2;padding:0 4px;text-shadow:0 1px 0 #000}

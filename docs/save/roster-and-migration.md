@@ -1,0 +1,22 @@
+# The roster, the migration and the first fields
+
+Part of the save's docs (docs/save.md).
+
+- **The roster (v5, 2026-11-03).** `localStorage` key `azeroth-idle-v5` (`SAVE_KEY`, the one key: there is one world; `groupe-aleatoire-v5` until issue #89), shape `RosterV5` in `schema.ts`: `{ v: 5, chars: CharSave[], sides, last, savedAt }`.
+  `chars` are the heroes in the order they were made (at most `CONFIG.roster.max`, 10), each a `SaveV4` without `v`, `guild` and `rep`, plus a stable `id` (`h1`, `h2`…: `freeId`, the first not in use).
+  `sides` holds what a faction shares, `SideSave = { guild, rep }`, keyed by the content's faction id of the hero's race (`sideKey`: `'alliance'` or `'horde'`; a race the content lacks takes the default race's side): the guild and the finder reputation (`rep`) are shared by the heroes of a side, while the zone factions (`reputations`) and everything else stay per hero.
+  A side outlives its heroes: `deleteHero` keeps its guild, and the next hero of that faction finds it again.
+  `last` is the hero who was in the world when the page was left (null: none), `savedAt` when the roster was last written: the absence of `last` is measured from it (the other heroes catch nothing up).
+  Names are unique in the roster, case-insensitively (`nameTaken`).
+- **The sim still reads a `SaveV4`.** `save/roster.ts` (pure) joins and splits: `joinSave(roster, id, content)` merges a hero with the fields of their side (the defaults when the side has none yet;
+  the `companion` stays only if it names a member of that guild, else null), `splitSave(roster, id, save, content)` writes the hero back into `chars` and the shared fields under their side (a new roster;
+  the hero is appended if the roster lacks them), `addHero` (a side that already has a guild keeps it: the new hero's own default guild is ignored), `deleteHero`, `emptyRoster`.
+  `storage.ts`: `readRoster(content)`, `writeRoster(roster)`, `writeSave(game, id, savedAt = Date.now())` (`toSave`, then `splitSave` into the roster this tab last read or wrote, stamping the hero's and the roster's `savedAt`; nothing once another tab owns the save), `addStoredHero`, `deleteStoredHero`, `setLastHero`.
+- **Migration.** `loadRoster(read, nowMs, content)` (`migrate.ts`) tries the v5 key, then the working name's v5 key (`LEGACY_KEYS.v5`, `groupe-aleatoire-v5`, sanitized the same way, `from: 'v5'`, written under `SAVE_KEY` by the next write and left in place; issue #89), then the older single-hero keys through `loadSave` (v4 `groupe-aleatoire-v4`, now `LEGACY_KEYS.v4`, then v3, v2, v1): that `SaveV4` becomes a roster of one (`h1`, `last: 'h1'`, `savedAt` the save's), its guild and `rep` going to the hero's side (a legacy `friends` list is dropped, #77).
+  `sanitizeRoster(raw, content)` reuses `sanitizeV4`: each side goes through it as the guild and `rep` of a hero with the defaults (only the content's faction ids are kept), and each hero goes through it joined with their sanitized side, then is split back, so every field rule below holds for a hero of the roster;
+  ids and names are unique (a later duplicate name is dropped, a missing or taken id gets the next free one), the roster is cut at `CONFIG.roster.max`, `last` must name a kept hero, `savedAt` is a whole number ≥ 0.
+  A v5 key that does not parse falls through to the older ones.
+- The single-hero shape `SaveV4` (below; v4 added `name`, `race`, `cls`) is what the sim, `toSave` and `sanitizeV4` still use; the fields listed below are a hero's.
+  Items have structured stats (`dmg`, `armor`, `stats[]`), plus optional `id`, `hand`, `type`, `req` and `only` (the class lock, kept when non-empty by `itemV3`), and `effects` (the tooltip's green spell lines, a string list kept by `itemV3`; a rolled suffix's name and stats are already in the item, so nothing else is saved for it), not preformatted strings.
+  Durability is Classic's, in points (2026-11-02, added to v4 without a bump, `itemV3` sanitizes field by field): `maxDur` (a positive whole number, the template's `MaxDurability`), `dcost` (a whole number 0..28: the client's repair-cost column) and `dur` (the points left, a whole number 0..`maxDur` - 1; anything else, or whole, is dropped, meaning as new; a fraction from before the change is dropped the same way).
+  A world item takes `maxDur` and `dcost` from its template when the save is read (`worldItem`: the world is the truth), keeping its `dur` within the new maximum.

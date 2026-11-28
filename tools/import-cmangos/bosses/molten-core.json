@@ -1,0 +1,636 @@
+{
+  "instance": "Molten Core",
+  "bosses": [
+    {
+      "entry": 12118,
+      "name": "Lucifron",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_lucifron.cpp",
+      "casts": [
+        {
+          "spell": 19702,
+          "name": "Impending Doom",
+          "initial": [
+            5000,
+            10000
+          ],
+          "repeat": [
+            20000,
+            25000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19703,
+          "name": "Lucifron's Curse",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            20000,
+            25000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19460,
+          "name": "Shadow Shock",
+          "initial": [
+            3000,
+            6000
+          ],
+          "repeat": [
+            3000,
+            6000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "His two Flamewaker Protectors fight beside him and cast their own spells",
+          "why": "spells cast by other creatures of the fight"
+        }
+      ]
+    },
+    {
+      "entry": 11982,
+      "name": "Magmadar",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_magmadar.cpp",
+      "casts": [
+        {
+          "spell": 19451,
+          "name": "Frenzy",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19408,
+          "name": "Panic",
+          "initial": [
+            6000,
+            10000
+          ],
+          "repeat": [
+            30000,
+            35000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": [
+        {
+          "what": "Casts Magma Spit on himself at reset, a permanent self buff, not in combat timers",
+          "spell": 19449,
+          "why": "an aura applied at reset by code"
+        },
+        {
+          "what": "Lava Bomb (19411): first at 12-12 s, then every 12-15 s, on random",
+          "spell": 19411,
+          "why": "models nothing the fight plays (the importer refused it); random target that uses a power other than mana (the script selects with SELECT_FLAG_POWER_NOT_MANA)"
+        },
+        {
+          "what": "Lava Bomb (20474): first at 18-18 s, then every 12-15 s, on random",
+          "spell": 20474,
+          "why": "models nothing the fight plays (the importer refused it); random target that uses mana (SELECT_FLAG_POWER_MANA)"
+        }
+      ]
+    },
+    {
+      "entry": 12259,
+      "name": "Gehennas",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_gehennas.cpp",
+      "casts": [
+        {
+          "spell": 19716,
+          "name": "Gehennas' Curse",
+          "initial": [
+            5000,
+            10000
+          ],
+          "repeat": [
+            25000,
+            30000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19717,
+          "name": "Rain of Fire",
+          "initial": [
+            6000,
+            12000
+          ],
+          "repeat": [
+            6000,
+            12000
+          ],
+          "target": "random",
+          "note": "players only"
+        },
+        {
+          "spell": 19729,
+          "name": "Shadow Bolt",
+          "initial": [
+            3000,
+            6000
+          ],
+          "repeat": [
+            3000,
+            6000
+          ],
+          "target": "random",
+          "note": "players only; the random-target Shadow Bolt"
+        },
+        {
+          "spell": 19728,
+          "name": "Shadow Bolt",
+          "initial": [
+            3000,
+            6000
+          ],
+          "repeat": [
+            3000,
+            6000
+          ],
+          "target": "victim",
+          "note": "the tank-target Shadow Bolt"
+        }
+      ],
+      "left": [
+        {
+          "what": "His two Flamewaker adds fight beside him and cast their own spells",
+          "why": "spells cast by other creatures of the fight"
+        }
+      ]
+    },
+    {
+      "entry": 12057,
+      "name": "Garr",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_garr.cpp",
+      "casts": [
+        {
+          "spell": 19496,
+          "name": "Magma Shackles",
+          "initial": [
+            5000,
+            10000
+          ],
+          "repeat": [
+            10000,
+            15000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19492,
+          "name": "Antimagic Pulse",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self",
+          "note": "a dispel of one magic effect on each of the raid around him (GARR_ANTI_MAGIC_PULSE)"
+        },
+        {
+          "spell": 20482,
+          "name": "Firesworn Eruption Trigger",
+          "initial": [
+            360000,
+            360000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self",
+          "note": "a Massive Eruption trigger at 6 minutes, then retried every 20 s: each Firesworn that hears it casts Massive Eruption (20483)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summon Player is missing from the script",
+          "spell": 20477,
+          "why": "not implemented by CMaNGOS (SDComment)"
+        },
+        {
+          "what": "Separation Anxiety (23487) on himself at the pull: a Firesworn led out of his 100 yd aura casts a damage buff on itself",
+          "spell": 23487,
+          "why": "the fight has no distances to stray over: no add is ever led out of range"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 19497,
+          "name": "Eruption",
+          "why": "cast by each Firesworn at its death on those around it, unless it killed itself (boss_garr.cpp mob_fireswornAI JustDied); the encounter script"
+        },
+        {
+          "spell": 19516,
+          "name": "Enrage",
+          "why": "cast by Garr on himself whenever a Firesworn dies (Enrage Trigger 19515 hit him, boss_garr.cpp SpellHit): stacking; the encounter script"
+        }
+      ]
+    },
+    {
+      "entry": 12056,
+      "name": "Baron Geddon",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_baron_geddon.cpp",
+      "casts": [
+        {
+          "spell": 20478,
+          "name": "Armageddon",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            2
+          ],
+          "once": true,
+          "note": "cast when his life is at 2 % or under"
+        },
+        {
+          "spell": 19695,
+          "name": "Inferno",
+          "initial": [
+            45000,
+            45000
+          ],
+          "repeat": [
+            45000,
+            45000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 20475,
+          "name": "Living Bomb",
+          "initial": [
+            35000,
+            35000
+          ],
+          "repeat": [
+            35000,
+            35000
+          ],
+          "target": "random",
+          "note": "players only"
+        }
+      ],
+      "left": [
+        {
+          "what": "Ignite Mana (19659): first at 30-30 s, then every 30-30 s, on self",
+          "spell": 19659,
+          "why": "models nothing the fight plays (the importer refused it)"
+        }
+      ]
+    },
+    {
+      "entry": 12264,
+      "name": "Shazzrah",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_shazzrah.cpp",
+      "casts": [
+        {
+          "spell": 19712,
+          "name": "Arcane Explosion",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            5000,
+            9000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19713,
+          "name": "Shazzrah's Curse",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19715,
+          "name": "Counterspell",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            16000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19714,
+          "name": "Deaden Magic",
+          "initial": [
+            24000,
+            24000
+          ],
+          "repeat": [
+            35000,
+            35000
+          ],
+          "target": "self"
+        }
+      ],
+      "left": [
+        {
+          "what": "After a successful Gate of Shazzrah teleport: resets his threat table and casts Arcane Explosion immediately",
+          "spell": 19712,
+          "why": "done by code on an AI event"
+        },
+        {
+          "what": "Gate of Shazzrah (23138): first at 30-30 s, then every 45-45 s, on self",
+          "spell": 23138,
+          "why": "models nothing the fight plays (the importer refused it); Gate of Shazzrah: teleports to a random player (effect spell 23139); the script then clears threat and casts Arcane Explosion at once"
+        }
+      ]
+    },
+    {
+      "entry": 12098,
+      "name": "Sulfuron Harbinger",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_sulfuron_harbinger.cpp",
+      "casts": [
+        {
+          "spell": 19778,
+          "name": "Demoralizing Shout",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19779,
+          "name": "Inspire",
+          "initial": [
+            3000,
+            3000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "ally",
+          "note": "a random friendly creature within 45 yd missing the buff, otherwise himself"
+        },
+        {
+          "spell": 19780,
+          "name": "Hand of Ragnaros",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            12000,
+            15000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 19781,
+          "name": "Flame Spear",
+          "initial": [
+            2000,
+            2000
+          ],
+          "repeat": [
+            12000,
+            16000
+          ],
+          "target": "random",
+          "note": "players only"
+        }
+      ],
+      "left": [
+        {
+          "what": "Four Flamewaker Priests fight beside him (Dark Strike 19777, Dark Mending 19775, Shadow Word: Pain 19776, Immolate 20294)",
+          "why": "spells cast by other creatures of the fight"
+        }
+      ]
+    },
+    {
+      "entry": 11988,
+      "name": "Golemagg the Incinerator",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_golemagg.cpp",
+      "casts": [
+        {
+          "spell": 20228,
+          "name": "Pyroblast",
+          "initial": [
+            7000,
+            7000
+          ],
+          "repeat": [
+            7000,
+            7000
+          ],
+          "target": "random",
+          "note": "players only"
+        },
+        {
+          "spell": 19798,
+          "name": "Earthquake",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            3000,
+            3000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            10
+          ],
+          "note": "disabled until his life is at 10 % or under, then cast every 3 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Magma Splash, Double Attack and Golemagg's Trust are self auras applied at reset",
+          "spell": 13879,
+          "why": "auras applied at reset by code"
+        },
+        {
+          "what": "Two Core Ragers fight beside him (Mangle 19820, Thrash 12787, Full Heal 17683 under 50 % life) and are killed when he dies",
+          "why": "spells cast by other creatures of the fight"
+        }
+      ]
+    },
+    {
+      "entry": 11502,
+      "name": "Ragnaros",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_ragnaros.cpp",
+      "casts": [
+        {
+          "spell": 20566,
+          "name": "Wrath of Ragnaros",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "self",
+          "note": "knocks back everyone in melee; the script then clears each victim's threat (SpellHitTarget, boss_ragnaros.cpp 184-187: the spell carries it as a -100 % threat change, `threatPct`). After each emerge the first cast is 20 s"
+        },
+        {
+          "spell": 20565,
+          "name": "Magma Blast",
+          "initial": [
+            2000,
+            2000
+          ],
+          "repeat": [
+            2500,
+            2500
+          ],
+          "target": "random",
+          "outOfReach": true,
+          "note": "only while his victim is out of melee range (`outOfReach`, boss_ragnaros.cpp 308-330): the script checks every 0.5 s and casts after three failed checks (so about 1.5 s of nobody in range). The 2 s initial and 2.5 s repeat are the timers read; the gate is the cast's `outOfReach`"
+        }
+      ],
+      "left": [
+        {
+          "what": "Submerges every 3 minutes: casts Submerge visual/effect, becomes untargetable, summons 8 Sons of Flame (Summon Sons of Flame), stops all spells and melee; after about 90 s he emerges (or 1 s after the last Son dies) and his timers restart (Wrath 20 s, Might 11-30 s, Magma Blast 3 s, Lava Burst 5-25 s)",
+          "spell": 21108,
+          "why": "a phase by time with summons and an untargetable state, done through code"
+        },
+        {
+          "what": "Elemental Fire aura (procs on melee damage) and Melt Weapon aura applied at reset",
+          "spell": 20563,
+          "why": "auras applied at reset by code"
+        },
+        {
+          "what": "Sons of Flame cast Double Attack and Lava Shield; Flames of Ragnaros cast Intense Heat",
+          "spell": 21155,
+          "why": "spells cast by other creatures of the fight"
+        },
+        {
+          "what": "Yells at wrath, hammer, kill, reinforcements",
+          "why": "yells"
+        },
+        {
+          "what": "Might of Ragnaros (21154): first at 11-11 s, then every 11-30 s, on random",
+          "spell": 21154,
+          "why": "models nothing the fight plays (the importer refused it); random target that uses mana (SELECT_FLAG_POWER_MANA). After each emerge the first cast is 11-30 s"
+        },
+        {
+          "what": "Lava Burst Randomizer (21908): first at 20-20 s, then every 5-25 s, on self",
+          "spell": 21908,
+          "why": "models nothing the fight plays (the importer refused it); upper bound is a guess by the script author. After each emerge the first cast is 5-25 s"
+        }
+      ]
+    },
+    {
+      "entry": 12018,
+      "name": "Majordomo Executus",
+      "source": "mangos-classic scripts/eastern_kingdoms/molten_core/boss_majordomo_executus.cpp",
+      "casts": [
+        {
+          "spell": 20620,
+          "name": "Aegis of Ragnaros",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            25000,
+            30000
+          ],
+          "target": "self",
+          "note": "cast when the aura is gone"
+        },
+        {
+          "spell": 21075,
+          "name": "Damage Shield",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "the script draws Damage Shield or Magic Reflection every 30 s: Damage Shield every other time; it lands on the Flamewakers (spell_script_target)"
+        },
+        {
+          "spell": 20619,
+          "name": "Magic Reflection",
+          "initial": [
+            45000,
+            45000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "the other half of the 30 s shields: it lands on the Flamewakers (spell_script_target) and turns the magic spells at them back on their casters"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 21086,
+          "name": "Encouragement",
+          "why": "cast onto every add still alive each time one falls, except the last (boss_majordomo_executus.cpp SummonedCreatureJustDied: +8 % damage, stacking); the encounter script"
+        },
+        {
+          "spell": 21090,
+          "name": "Champion",
+          "why": "cast onto the last add left, when seven of the eight have fallen (haste and a full heal); the encounter script"
+        },
+        {
+          "spell": 21087,
+          "name": "Immunity",
+          "why": "cast onto the Flamewaker Healers still alive once four of the eight have fallen: immune to polymorph; the encounter script"
+        }
+      ],
+      "left": [
+        {
+          "what": "Teleports his victim (30 s, then every 25-30 s) and a random member (15 s, then every 25-30 s) into the fire, then resets his threat",
+          "spell": 20534,
+          "why": "a movement and a threat reset, not a damage the fight plays"
+        },
+        {
+          "what": "Separation Anxiety: an add that strays out of his 100 yd aura casts a damage buff on itself",
+          "spell": 21094,
+          "why": "the fight has no distances to stray over"
+        }
+      ]
+    }
+  ]
+}

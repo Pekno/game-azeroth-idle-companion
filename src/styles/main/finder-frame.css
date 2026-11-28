@@ -1,0 +1,9 @@
+/* the finder on the game's frame: the roles and the type on its band, the panel on its black, its tabs under it */
+.lband{display:flex;align-items:center;justify-content:center}
+.lhead{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+.lhead.raid{font-size:13px;line-height:1.4;color:#fff;text-align:center;text-shadow:0 1px 0 #000}
+.ltype{gap:6px;color:#ffd100;font-size:13px;text-shadow:0 1px 0 #000}
+#fpanel{padding:6px 8px 2px}
+.lguild{padding:2px 8px 6px;font-size:12px;color:#a8a8a8}
+.lstrip{display:flex;align-items:center;padding:0 6px}
+.lstrip .dr{font-size:12px}

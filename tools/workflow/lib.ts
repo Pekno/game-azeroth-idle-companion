@@ -1,0 +1,738 @@
+/*
+ * The workflow tools' shared parts (worktree.ts, integrate.ts, release.ts): running git and node without a shell,
+ * the worktrees, the free ports, the next version number, the release fragments and the changelog draft.
+ * The pure functions are unit-tested in tests/unit/workflow.test.ts; nothing under src/ imports this module.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { basename, dirname, join, resolve } from 'node:path';
+import { bumpVersion, compareSemver, formatVersion, highestVersion, normalizeVersion, parseVersion, type Bump } from '../../src/version.ts';
+
+export type { Bump };
+
+/* ---------- running things ---------- */
+
+/** `git <args>` in `cwd`; its trimmed stdout. Throws with git's own message when it fails. */
+export function git(args: readonly string[], cwd?: string): string {
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 }).trim();
+  } catch (e) {
+    const err = e as { stderr?: string; stdout?: string; message: string };
+    throw new Error(`git ${args.join(' ')}: ${(err.stderr || err.stdout || err.message).toString().trim()}`);
+  }
+}
+
+/** Whether `git <args>` exits 0. */
+export function gitOk(args: readonly string[], cwd?: string): boolean {
+  return spawnSync('git', args, { cwd, stdio: 'ignore' }).status === 0;
+}
+
+export interface RunOptions {
+  cwd?: string;
+  env?: Record<string, string | undefined>;
+}
+
+/** Runs `cmd` (no shell: a node script goes through `process.execPath`) with its output shown; its exit code. */
+export function run(cmd: string, args: readonly string[], opts: RunOptions = {}): number {
+  const r = spawnSync(cmd, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, stdio: 'inherit' });
+  if (r.error) throw r.error;
+  return r.status ?? 1;
+}
+
+/** Same, with the output returned instead of shown. */
+export function capture(cmd: string, args: readonly string[], opts: RunOptions = {}): { code: number; out: string } {
+  const r = spawnSync(cmd, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (r.error) throw r.error;
+  return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+}
+
+/** `npm <args>`: npm is a .cmd on Windows, so it goes through the shell (fixed arguments only). */
+export function npm(args: readonly string[], cwd: string): number {
+  const r = spawnSync(`npm ${args.join(' ')}`, { cwd, stdio: 'inherit', shell: true });
+  return r.status ?? 1;
+}
+
+/** The three checks as node scripts of the repo at `cwd` (what tools/dashboard/jobs.ts runs), without npm. */
+export const NODE_STEPS = {
+  checkApp: ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'],
+  checkSim: ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.sim.json'],
+  test: (files: readonly string[] = []) => ['node_modules/vitest/vitest.mjs', 'run', ...files],
+  e2e: ['node_modules/@playwright/test/cli.js', 'test'],
+} as const;
+
+/** What `npm run integrate` runs: its modules (tools/workflow/) and the report model the comparison reads. */
+export const INTEGRATE_CODE = ['tools/workflow/', 'tools/balance/report.ts'] as const;
+
+/** The paths among `paths` (repo-relative, `/`) that are integrate's own code, INTEGRATE_CODE. */
+export function ownCodeChanged(paths: readonly string[]): string[] {
+  return paths.filter((p) => INTEGRATE_CODE.some((c) => (c.endsWith('/') ? p.startsWith(c) : p === c)));
+}
+
+/** The drive letter in upper case (Vitest and the bakes fail from a lower-case `c:\…`; tools/dashboard/store.ts does the same). */
+export function upperDrive(path: string): string {
+  return path.replace(/^[a-z]:/, (m) => m.toUpperCase());
+}
+
+/** Seconds, one decimal, for the step timings. */
+export function secs(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/* ---------- worktrees ---------- */
+
+export interface Worktree {
+  path: string;
+  head: string;
+  /** `work/foo`, without refs/heads/; null when detached. */
+  branch: string | null;
+}
+
+/** The output of `git worktree list --porcelain`. Paths are normalised to the platform's separators and an upper-case drive. */
+export function parseWorktrees(porcelain: string): Worktree[] {
+  const out: Worktree[] = [];
+  for (const block of porcelain.split(/\r?\n\r?\n/)) {
+    const lines = block.split(/\r?\n/).filter(Boolean);
+    const wt = lines.find((l) => l.startsWith('worktree '));
+    if (!wt) continue;
+    const head = lines.find((l) => l.startsWith('HEAD '))?.slice(5) ?? '';
+    const br = lines.find((l) => l.startsWith('branch '))?.slice(7);
+    out.push({ path: upperDrive(resolve(wt.slice(9))), head, branch: br ? br.replace(/^refs\/heads\//, '') : null });
+  }
+  return out;
+}
+
+export function worktrees(cwd?: string): Worktree[] {
+  return parseWorktrees(git(['worktree', 'list', '--porcelain'], cwd));
+}
+
+/** The main checkout: `git worktree list`'s first entry, whichever worktree the command runs from. */
+export function mainCheckout(cwd?: string): string {
+  return worktrees(cwd)[0].path;
+}
+
+/** The branch a rebase stopped in `cwd` is rewriting (git leaves the worktree on a detached HEAD meanwhile), or null. */
+export function rebasingBranch(cwd: string): string | null {
+  for (const d of ['rebase-merge', 'rebase-apply']) {
+    try {
+      const f = resolve(cwd, git(['rev-parse', '--git-path', `${d}/head-name`], cwd));
+      if (existsSync(f)) return readFileSync(f, 'utf8').trim().replace(/^refs\/heads\//, '') || null;
+    } catch {
+      /* no such state */
+    }
+  }
+  return null;
+}
+
+/** The worktree that has `branch` checked out, or that is in the middle of rebasing it (a conflict not yet resolved). */
+export function worktreeOf(branch: string, cwd?: string): Worktree | undefined {
+  const all = worktrees(cwd);
+  return all.find((w) => w.branch === branch) ?? all.find((w) => w.branch === null && rebasingBranch(w.path) === branch);
+}
+
+/** The files a stopped rebase or merge in `cwd` left in conflict, one per line, indented. */
+export function conflicted(cwd: string): string {
+  const files = git(['diff', '--name-only', '--diff-filter=U'], cwd).split(/\r?\n/).filter(Boolean);
+  return files.length ? files.map((f) => `  ${f}`).join('\n') : '  (none left: `git rebase --continue`)';
+}
+
+export function currentBranch(cwd?: string): string {
+  return git(['rev-parse', '--abbrev-ref', 'HEAD'], cwd);
+}
+
+export function isClean(cwd: string): boolean {
+  return git(['status', '--porcelain'], cwd) === '';
+}
+
+/** Whether a rebase is stopped in `cwd` (a conflict waiting for its resolution): its state folder is in the worktree's git dir. */
+export function rebaseInProgress(cwd: string): boolean {
+  return ['rebase-merge', 'rebase-apply'].some((d) => existsSync(resolve(cwd, git(['rev-parse', '--git-path', d], cwd))));
+}
+
+/** A worktree's `.worktree.json`. */
+export interface WorktreeInfo {
+  name: string;
+  e2ePort: number;
+  dashboardPort: number;
+  main: string;
+  /** The branch the worktree's was cut from (worktree:remove deletes `work/<name>` once merged into it). */
+  base?: string;
+}
+
+export function readWorktreeInfo(dir: string): WorktreeInfo | null {
+  try {
+    return JSON.parse(readFileSync(join(dir, '.worktree.json'), 'utf8')) as WorktreeInfo;
+  } catch {
+    return null;
+  }
+}
+
+/** The first port from `from` that is not in `taken` and can be bound right now. */
+export async function freePort(from: number, taken: Iterable<number> = []): Promise<number> {
+  const skip = new Set(taken);
+  for (let port = from; port < from + 500; port++) {
+    if (skip.has(port)) continue;
+    const free = await new Promise<boolean>((done) => {
+      const srv = createServer();
+      srv.once('error', () => done(false));
+      srv.listen(port, () => srv.close(() => done(true)));
+    });
+    if (free) return port;
+  }
+  throw new Error(`No free port from ${from}.`);
+}
+
+/** Whether the file is a symlink or a junction, without following it. */
+export function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The client's pictures of a fresh worktree, from the private store (tools/assets): git checks none of them out, so a
+ * worktree has none until this runs. Needs the worktree's `local/` junction (the store's clone is shared through it).
+ * A checkout that predates the store (no assets.lock.json: the pictures are its tracked files) is left alone.
+ */
+export function fetchAssets(path: string): boolean {
+  if (!existsSync(join(path, 'assets.lock.json'))) return true;
+  return spawnSync(process.execPath, ['tools/assets/cli.ts', 'fetch'], { cwd: path, stdio: 'inherit' }).status === 0;
+}
+
+/** A junction at `path` to the directory `target` (local/ and node_modules/ of a worktree). */
+export function junction(target: string, path: string): void {
+  symlinkSync(target, path, 'junction');
+}
+
+/** Removes a junction itself, never what it points to. Refuses when `path` is not a link. */
+export function unlinkJunction(path: string): void {
+  if (!isLink(path)) throw new Error(`${path} is not a junction: refusing to delete it.`);
+  try {
+    rmdirSync(path);
+  } catch {
+    unlinkSync(path);
+  }
+  if (existsSync(path) || isLink(path)) throw new Error(`${path} is still there after unlinking it.`);
+}
+
+/** Whether two files have the same text, CRLF and LF alike (line endings are the checkout's, autocrlf, not the content's). */
+export function sameText(a: string, b: string): boolean {
+  try {
+    const text = (p: string) => readFileSync(p, 'utf8').split('\r\n').join('\n');
+    return text(a) === text(b);
+  } catch {
+    return false;
+  }
+}
+
+/* ---------- the next version ---------- */
+
+/**
+ * The bump a release takes (src/version.ts): `major` only when the owner asked for it (`--major`, never inferred); else `fix`
+ * when every player line sits under « Corrections » (bug fixes only), `minor` for anything else (« Changements », or no heading,
+ * which parseFragment files under « Changements »).
+ */
+export function bumpOf(sections: readonly Section[], major = false): Bump {
+  if (major) return 'major';
+  const lines = sections.filter((s) => s.items.length > 0);
+  return lines.length > 0 && lines.every((s) => s.head === 'Corrections') ? 'fix' : 'minor';
+}
+
+/** The tags that are versions: `vX.Y.Z` and the legacy `vNN` (read as 0.NN.0), as canonical `X.Y.Z`. */
+export function versionTags(tags: readonly string[]): string[] {
+  return tags.map((t) => (/^v\d+(\.\d+\.\d+)?$/.test(t.trim()) ? normalizeVersion(t.trim()) : null)).filter((v): v is string => v !== null);
+}
+
+/**
+ * The version a release takes: `bump` applied to the highest of the version tags (`vX.Y.Z`, or the legacy `vNN`) and the
+ * changelog's top entry. All versions are canonical `X.Y.Z`.
+ */
+export function nextVersion(src: { tags: readonly string[]; changelogTop: string | number; bump: Bump }): { next: string; highest: string; tags: string; changelog: string; bump: Bump } {
+  const tags = highestVersion(versionTags(src.tags)) ?? { major: 0, minor: 0, patch: 0 };
+  const changelog = parseVersion(src.changelogTop) ?? { major: 0, minor: 0, patch: 0 };
+  const highest = compareSemver(tags, changelog) >= 0 ? tags : changelog;
+  return { next: formatVersion(bumpVersion(highest, src.bump)), highest: formatVersion(highest), tags: formatVersion(tags), changelog: formatVersion(changelog), bump: src.bump };
+}
+
+/**
+ * A version commit's subject (or a pull request's title): `vX.Y.Z: <English title>`, or the legacy `vNN: <English title>` of the
+ * versions up to v176. `version` is the canonical `X.Y.Z`, `tag` the tag the commit takes (as written: vNN stays vNN).
+ */
+export function parseVersionSubject(subject: string): { version: string; tag: string; title: string } | null {
+  const m = /^v(\d+\.\d+\.\d+|\d+): (.+)$/.exec(subject);
+  return m ? { version: normalizeVersion(m[1])!, tag: `v${m[1]}`, title: m[2] } : null;
+}
+
+/* ---------- the lanes ---------- */
+
+export type Lane = 'world' | 'sim' | 'ui' | 'tooling';
+export const LANES: readonly Lane[] = ['world', 'sim', 'ui', 'tooling'];
+
+/** The lane a changed path belongs to; null for the release text (the changelog and the fragments), which belongs to no lane. */
+export function laneOf(path: string): Lane | null {
+  const p = path.replace(/\\/g, '/');
+  if (p === 'src/ui/changelog.ts' || p.startsWith('release/next/')) return null;
+  if (p.startsWith('tools/import-cmangos/') || p === 'src/content/world.json' || p === 'src/assets/client.json' || p.startsWith('src/assets/sheets/')) return 'world';
+  if (p.startsWith('src/sim/') || p.startsWith('src/save/') || p.startsWith('tools/balance') || p.startsWith('balance/') || (p.startsWith('src/content/') && p !== 'src/content/world.json')) return 'sim';
+  if (p.startsWith('src/ui/') || p.startsWith('src/render/') || p.startsWith('src/styles/') || p.startsWith('src/fx/') || p.startsWith('src/assets/') || p.startsWith('src/main.ts') || p.startsWith('src/workshop')) return 'ui';
+  return 'tooling';
+}
+
+export function lanesOf(paths: readonly string[]): Lane[] {
+  const set = new Set(paths.filter(Boolean).map(laneOf));
+  return LANES.filter((l) => set.has(l));
+}
+
+/* ---------- the release fragments ---------- */
+
+export const FRAGMENT_ROOT = 'release/next';
+
+/**
+ * Removes each folder of `dirs` (deepest first) that is empty, and stops at the first that is not or is gone: git does not
+ * track an empty folder, so `release/next/` taken out of the tree would otherwise leave an empty `release/` behind (seen at v123).
+ */
+export function pruneEmptyDirs(dirs: readonly string[]): string[] {
+  const removed: string[] = [];
+  for (const d of dirs) {
+    try {
+      if (readdirSync(d).length !== 0) break;
+      rmdirSync(d);
+      removed.push(d);
+    } catch {
+      break;
+    }
+  }
+  return removed;
+}
+export const FRAGMENT_HEADS = ['Changements', 'Corrections'] as const;
+/** The headings of a fragment's notes.md, in the order the pull request prints them. */
+export const NOTE_HEADS = ['Summary', 'Decisions', 'Rejected', 'Open', 'Measured'] as const;
+
+export interface Section {
+  head: string;
+  items: string[];
+}
+
+export interface ParsedFragment {
+  sections: Section[];
+  errors: string[];
+}
+
+/**
+ * A changelog fragment: French lines for the players, `- ` items, optionally under `## Changements` / `## Corrections`
+ * (items before any heading are « Changements »). An indented line continues the previous item. Empty: players see nothing.
+ */
+export function parseFragment(text: string): ParsedFragment {
+  const errors: string[] = [];
+  const by = new Map<string, string[]>();
+  let head: string = 'Changements';
+  let last: string[] | null = null;
+  let lastIdx = -1;
+  for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
+    const line = raw.trimEnd();
+    if (line.trim() === '') continue;
+    const h = /^##\s+(.*)$/.exec(line);
+    if (h) {
+      const name = h[1].trim();
+      if (!(FRAGMENT_HEADS as readonly string[]).includes(name)) errors.push(`line ${i + 1}: the heading « ${name} » is not one of ${FRAGMENT_HEADS.join(', ')}`);
+      head = name;
+      last = null;
+      continue;
+    }
+    const item = /^-\s+(.*)$/.exec(line);
+    if (item) {
+      if (item[1].trim() === '') {
+        errors.push(`line ${i + 1}: an empty item`);
+        continue;
+      }
+      const list = by.get(head) ?? [];
+      by.set(head, list);
+      list.push(item[1].trim());
+      last = list;
+      lastIdx = list.length - 1;
+      continue;
+    }
+    if (/^\s/.test(line) && last) {
+      last[lastIdx] += ` ${line.trim()}`;
+      continue;
+    }
+    errors.push(`line ${i + 1}: expected a « - » item or a « ## » heading, got « ${line.trim()} »`);
+  }
+  const sections: Section[] = [];
+  for (const h of FRAGMENT_HEADS) if (by.get(h)?.length) sections.push({ head: h, items: by.get(h)! });
+  return { sections, errors };
+}
+
+export interface Fragment {
+  name: string;
+  /** The changelog fragment's text. */
+  changelog: string;
+  /** The version's design notes for the pull request (notes.md), '' when absent. */
+  notes: string;
+  /** Whether a `vault/` folder is there (the vault notes are gone: the notes go to notes.md). */
+  hasVault: boolean;
+}
+
+/** Every folder of `release/next/` under `root` (the repo's top), in folder-name order. */
+export function readFragments(root: string): Fragment[] {
+  const dir = join(root, FRAGMENT_ROOT);
+  if (!existsSync(dir)) return [];
+  const out: Fragment[] = [];
+  for (const name of readdirSync(dir).sort()) {
+    const p = join(dir, name);
+    if (!statSync(p).isDirectory()) continue;
+    const cl = join(p, 'changelog.md');
+    const nt = join(p, 'notes.md');
+    out.push({ name, changelog: existsSync(cl) ? readFileSync(cl, 'utf8') : '', notes: existsSync(nt) ? readFileSync(nt, 'utf8') : '', hasVault: existsSync(join(p, 'vault')) });
+  }
+  return out;
+}
+
+export interface NoteSection {
+  head: string;
+  body: string;
+}
+
+/**
+ * A notes.md: free English Markdown under the headings `## Summary`, `## Decisions`, `## Rejected`, `## Open`, `## Measured` only (all optional).
+ * Text before the first heading, an unknown heading or a repeated one is an error. A fenced block is left alone.
+ */
+export function parseNotes(text: string): { sections: NoteSection[]; errors: string[] } {
+  const errors: string[] = [];
+  const by = new Map<string, string[]>();
+  let head: string | null = null;
+  let fence = false;
+  let stray = false;
+  for (const [i, raw] of text.replace(/^\uFEFF/, '').split(/\r?\n/).entries()) {
+    const line = raw.trimEnd();
+    const fenced = fence;
+    if (/^(```|~~~)/.test(line.trim())) fence = !fence;
+    const h = fenced || fence ? null : /^##\s+(.*)$/.exec(line);
+    if (h) {
+      const name = h[1].trim();
+      stray = false;
+      if (!(NOTE_HEADS as readonly string[]).includes(name)) {
+        errors.push(`line ${i + 1}: the heading « ${name} » is not one of ${NOTE_HEADS.join(', ')}`);
+        head = null;
+        stray = true;
+      } else if (by.has(name)) {
+        errors.push(`line ${i + 1}: the heading « ${name} » appears twice`);
+        head = null;
+        stray = true;
+      } else {
+        head = name;
+        by.set(name, []);
+      }
+      continue;
+    }
+    if (head === null) {
+      if (line.trim() !== '' && !stray) errors.push(`line ${i + 1}: text outside a « ## » heading (${NOTE_HEADS.join(', ')}): « ${line.trim().slice(0, 40)} »`);
+      if (line.trim() !== '') stray = true;
+      continue;
+    }
+    by.get(head)!.push(line);
+  }
+  const sections: NoteSection[] = [];
+  for (const h of NOTE_HEADS) {
+    const body = (by.get(h) ?? []).join('\n').trim();
+    if (body) sections.push({ head: h, body });
+  }
+  return { sections, errors };
+}
+
+/** Every fragment's notes in one list of sections (headings in NOTE_HEADS order, bodies in folder-name order), a heading with nothing left out. */
+export function foldNotes(fragments: readonly { name: string; notes: string }[]): NoteSection[] {
+  const by = new Map<string, string[]>(NOTE_HEADS.map((h) => [h, []]));
+  for (const f of [...fragments].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    for (const s of parseNotes(f.notes).sections) by.get(s.head)!.push(s.body);
+  }
+  return NOTE_HEADS.filter((h) => by.get(h)!.length > 0).map((h) => ({ head: h, body: by.get(h)!.join('\n\n') }));
+}
+
+/** All the fragments' lines in one list of sections (« Changements » then « Corrections »), in folder-name order. */
+export function foldFragments(fragments: readonly { name: string; changelog: string }[]): Section[] {
+  const by = new Map<string, string[]>(FRAGMENT_HEADS.map((h) => [h, []]));
+  for (const f of [...fragments].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    for (const s of parseFragment(f.changelog).sections) by.get(s.head)!.push(...s.items);
+  }
+  return FRAGMENT_HEADS.filter((h) => by.get(h)!.length > 0).map((h) => ({ head: h, items: by.get(h)! }));
+}
+
+/** Why a fragment may not hold a `vault/` folder any more. */
+export const VAULT_REFUSAL =
+  "the Obsidian vault notes were ported into docs/ and deleted on 2026-11-13, there is no vault to write to: the version's design notes go in notes.md (## Summary, ## Decisions, ## Rejected, ## Open, ## Measured), and the topic's page in docs/ (decisions in docs/design/decisions/<topic>.md)";
+
+/** What is wrong with the fragments (empty when well-formed): the changelog's lines, the notes' headings, a `vault/` folder. */
+export function fragmentProblems(fragments: readonly Fragment[]): string[] {
+  return fragments.flatMap((f) => [
+    ...parseFragment(f.changelog).errors.map((e) => `${FRAGMENT_ROOT}/${f.name}/changelog.md: ${e}`),
+    ...parseNotes(f.notes).errors.map((e) => `${FRAGMENT_ROOT}/${f.name}/notes.md: ${e}`),
+    ...(f.hasVault ? [`${FRAGMENT_ROOT}/${f.name}/vault/: ${VAULT_REFUSAL}`] : []),
+  ]);
+}
+
+/** The `Closes #n` / `Fixes #n` / `Resolves #n` of some texts, once each, ascending. */
+export function closedIssues(texts: readonly string[]): number[] {
+  const set = new Set<number>();
+  for (const t of texts) for (const m of t.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)) set.add(Number(m[1]));
+  return [...set].sort((a, b) => a - b);
+}
+
+/* ---------- the gate lock (lock.ts) ---------- */
+
+/** Who holds the machine's gate lock: the process, what it runs, from which folder, since when (ms). */
+export interface GateLock {
+  pid: number;
+  cmd: string;
+  dir: string;
+  since: number;
+}
+
+/** A lock file's text as a lock, or null when it is not one (torn, empty, foreign). */
+export function parseLock(text: string): GateLock | null {
+  try {
+    const o = JSON.parse(text) as Partial<GateLock> | null;
+    if (!o || !Number.isInteger(o.pid) || (o.pid as number) <= 0 || typeof o.cmd !== 'string' || typeof o.dir !== 'string' || typeof o.since !== 'number') return null;
+    return { pid: o.pid as number, cmd: o.cmd, dir: o.dir, since: o.since };
+  } catch {
+    return null;
+  }
+}
+
+/** What a waiter does with the lock it read: `held` (wait its turn) or `stale` (its process is dead: drop it). */
+export function lockVerdict(lock: GateLock, alive: (pid: number) => boolean): 'held' | 'stale' {
+  return alive(lock.pid) ? 'held' : 'stale';
+}
+
+/** The line a waiting job prints: who holds the lock and for how long. */
+export function lockWaitLine(lock: GateLock, now: number): string {
+  const min = Math.max(0, Math.round((now - lock.since) / 60_000));
+  return `gate lock: waiting for « ${lock.cmd} » (pid ${lock.pid}, in ${lock.dir}, running for ${min} min). One heavy job at a time; --no-lock runs anyway.`;
+}
+
+/** A note section's body without the lines that only close issues (`Closes #12`, `- Closes #12, closes #13`): the pull request lists them once, at its end. */
+export function stripCloses(body: string): string {
+  return body
+    .split(/\r?\n/)
+    .filter((l) => !/^\s*(?:[-*]\s+)?(?:(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d+\s*(?:,|;|and)?\s*)+\.?\s*$/i.test(l))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/* ---------- the decided issues (decisions.ts) ---------- */
+
+/** An open issue as the audit reads it: its labels' names and its comments' bodies. */
+export interface IssueInfo {
+  number: number;
+  title: string;
+  labels: readonly string[];
+  comments: readonly string[];
+}
+
+/** How an answer of the owner's is written on an issue: « **Decided (the owner, 2026-11-13)…** ». */
+/** Whoever is named: the answers written before the owner's name left the repository still count. */
+export const DECIDED_MARK = /\*\*Decided \([^,)]+,/;
+
+/** The issues a decisions page records: an entry's dated line, « 13 Nov 2026 (issue #70, closed). ». */
+export function recordedIssues(pages: readonly string[]): Set<number> {
+  const set = new Set<number>();
+  for (const p of pages) for (const m of p.matchAll(/\b\d{4} \(issue #(\d+),/g)) set.add(Number(m[1]));
+  return set;
+}
+
+export type DecisionProblemKind = 'unlabelled' | 'still-decision' | 'still-decided' | 'unrecorded';
+
+export interface DecisionProblem {
+  number: number;
+  title: string;
+  kind: DecisionProblemKind;
+}
+
+/** What a problem asks for, in one line. */
+export const DECISION_FIX: Record<DecisionProblemKind, string> = {
+  unlabelled: 'answered on the issue but labelled neither `decided` nor `task`',
+  'still-decision': 'answered but still labelled `decision` (waiting for the owner)',
+  'still-decided': 'a `task` still labelled `decided` (an issue carries one of decision, decided, task)',
+  unrecorded: 'decided but recorded on no page of docs/design/decisions/ (« <date> (issue #n, <status>). »)',
+};
+
+/**
+ * The open issues whose bookkeeping lags behind the owner's answer (CLAUDE.md, « Starting work »):
+ * an answer (`DECIDED_MARK`) labelled neither `decided` nor `task`, or still labelled `decision`;
+ * a `task` still labelled `decided` (the flow is decision → decided → task, one label at a time);
+ * an answered or `decided` issue that no decisions page records. By issue, then in that order.
+ */
+export function decisionProblems(issues: readonly IssueInfo[], recorded: ReadonlySet<number>): DecisionProblem[] {
+  const out: DecisionProblem[] = [];
+  for (const i of [...issues].sort((a, b) => a.number - b.number)) {
+    const answered = i.comments.some((c) => DECIDED_MARK.test(c));
+    const decided = i.labels.includes('decided');
+    const task = i.labels.includes('task');
+    const add = (kind: DecisionProblemKind) => out.push({ number: i.number, title: i.title, kind });
+    if (answered && !decided && !task) add('unlabelled');
+    if (answered && i.labels.includes('decision')) add('still-decision');
+    if (decided && task) add('still-decided');
+    if ((answered || decided) && !recorded.has(i.number)) add('unrecorded');
+  }
+  return out;
+}
+
+/* ---------- the changelog draft ---------- */
+
+export const TITLE_MARKER = '<<TITLE>>';
+
+const q = (s: string): string => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+const unq = (s: string): string => s.replace(/\\(['\\])/g, '$1');
+
+/** One entry of `CHANGELOG`, formatted like the existing ones. */
+export function changelogEntry(e: { version: string; date: string; title: string; sections: readonly Section[] }): string {
+  const lines = ['  {', `    version: ${q(e.version)},`, `    date: ${q(e.date)},`, `    title: ${q(e.title)},`];
+  if (e.sections.length === 0) lines.push('    sections: [],');
+  else {
+    lines.push('    sections: [');
+    for (const s of e.sections) {
+      lines.push('      {', `        head: ${q(s.head)},`, '        items: [');
+      for (const it of s.items) lines.push(`          ${q(it)},`);
+      lines.push('        ],', '      },');
+    }
+    lines.push('    ],');
+  }
+  lines.push('  },');
+  return lines.join('\n');
+}
+
+const CHANGELOG_OPEN = /export const CHANGELOG: readonly Release\[\] = \[\r?\n/;
+
+/** `src/ui/changelog.ts` with `entry` on top of `CHANGELOG`. */
+export function insertChangelogDraft(source: string, entry: string): string {
+  const m = CHANGELOG_OPEN.exec(source);
+  if (!m) throw new Error('src/ui/changelog.ts: `export const CHANGELOG: readonly Release[] = [` not found.');
+  const eol = m[0].endsWith('\r\n') ? '\r\n' : '\n';
+  const at = m.index + m[0].length;
+  return `${source.slice(0, at)}${entry.replace(/\n/g, eol)}${eol}${source.slice(at)}`;
+}
+
+/** The top entry of `CHANGELOG` read from the file's text (version as `X.Y.Z`, date, title, sections); an old file's `version: 176` is read as 0.176.0. */
+export function changelogTop(source: string): { version: string; date: string; title: string; sections: Section[] } {
+  const m = CHANGELOG_OPEN.exec(source);
+  if (!m) throw new Error('src/ui/changelog.ts: `export const CHANGELOG` not found.');
+  const rest = source.slice(m.index + m[0].length);
+  const end = rest.search(/\r?\n {2}\},/);
+  const block = end < 0 ? rest : rest.slice(0, end);
+  const version = /version:\s*'?(\d+\.\d+\.\d+|\d+)'?\s*,/.exec(block);
+  const date = /date:\s*'([^']*)'/.exec(block);
+  const title = /title:\s*'((?:[^'\\]|\\.)*)'/.exec(block);
+  if (!version || !date || !title) throw new Error('src/ui/changelog.ts: the top entry is not in the usual shape.');
+  const sections: Section[] = [];
+  for (const part of block.split(/\bhead:\s*/).slice(1)) {
+    const head = /^'((?:[^'\\]|\\.)*)'/.exec(part);
+    if (!head) continue;
+    const items = [...part.matchAll(/^\s+'((?:[^'\\]|\\.)*)',?\s*$/gm)].map((x) => unq(x[1]));
+    sections.push({ head: unq(head[1]), items });
+  }
+  return { version: normalizeVersion(version[1])!, date: date[1], title: unq(title[1]), sections };
+}
+
+/** What the generated Summary line says when no fragment wrote a `## Summary`. */
+export function generatedSummary(sections: readonly Section[]): string {
+  return sections.flatMap((s) => s.items).length === 0
+    ? 'No player-visible change.'
+    : 'Player-visible changes: see the in-game changelog entry in `src/ui/changelog.ts` (French, shown to players).';
+}
+
+/**
+ * The pull request's body, all English: `## Summary` (the fragments', else one generated line), then the design notes
+ * (Decisions, Rejected, Open, Measured), then the issues it closes. The player's French lines are in the diff, not here.
+ */
+export function prBody(o: { sections: readonly Section[]; notes: readonly NoteSection[]; closes: readonly number[] }): string {
+  const parts: string[] = [];
+  // A fragment may write its `Closes #n` in its notes: they are read from there (closedIssues) and printed once, below.
+  const notes = o.notes.map((n) => ({ head: n.head, body: stripCloses(n.body) })).filter((n) => n.body);
+  const summary = notes.find((n) => n.head === 'Summary');
+  parts.push(`## Summary\n\n${summary ? summary.body : generatedSummary(o.sections)}`);
+  for (const n of notes) if (n.head !== 'Summary') parts.push(`## ${n.head}\n\n${n.body}`);
+  if (o.closes.length) parts.push(o.closes.map((n) => `Closes #${n}`).join('\n'));
+  return `${parts.join('\n\n')}\n`;
+}
+
+/** The sibling path of a worktree: `..\<main's folder>-<name>`. */
+export function worktreePath(main: string, name: string): string {
+  return resolve(dirname(main), `${basename(main)}-${name}`);
+}
+
+/* ---------- the base's « before », one per version (#170) ---------- */
+
+/**
+ * The blocks `npm run balance:main` runs by default, each into its own file: the climb, the long block nearly every sim
+ * change maps to (scope.ts), and the routes, every dungeon's and raid's route played (the workshop's « Simulate » compares
+ * with it).
+ */
+export const MAIN_BEFORE_BLOCKS: readonly string[] = ['climb', 'routes'];
+
+/** `main-v0.177.0-climb.json`: the snapshot of `blocks` run once on `main` at version `version` (`X.Y.Z`), in the shared `local/workflow/`. */
+export function mainBeforeName(version: string, blocks: readonly string[]): string {
+  return `main-v${version}-${blocks.join('+')}.json`;
+}
+
+/**
+ * The version (as `X.Y.Z`) and the blocks a `main-v<X.Y.Z>-<blocks>.json` holds; null for any other file. The legacy
+ * `main-vNN-<blocks>.json` (up to v176) is the version 0.NN.0.
+ */
+export function parseMainBefore(file: string): { version: string; blocks: string[] } | null {
+  const m = /^main-v(\d+\.\d+\.\d+|\d+)-([a-z0-9+-]+)\.json$/i.exec(file);
+  return m ? { version: normalizeVersion(m[1])!, blocks: m[2].split('+').filter(Boolean) } : null;
+}
+
+/** Among `files` (names in `local/workflow/`), the base's snapshots of `version`, the one with the fewest blocks first. */
+export function mainBeforesOf(files: readonly string[], version: string): string[] {
+  return files
+    .map((f) => ({ f, p: parseMainBefore(f) }))
+    .filter((x) => x.p?.version === version)
+    .sort((a, b) => a.p!.blocks.length - b.p!.blocks.length || (a.f < b.f ? -1 : 1))
+    .map((x) => x.f);
+}
+
+/** The file among `files` that holds exactly `blocks` of `version`, under its semver name or the legacy `main-vNN-…` one; null when none. */
+export function mainBeforeFile(files: readonly string[], version: string, blocks: readonly string[]): string | null {
+  const want = blocks.join('+');
+  return mainBeforesOf(files, version).find((f) => parseMainBefore(f)!.blocks.join('+') === want) ?? null;
+}
+
+/**
+ * The blocks of `blocks` that `npm run balance:main` makes by default (MAIN_BEFORE_BLOCKS) and that no base run of
+ * `version` among `files` holds: integrate then has no true « before » for them (issue #178).
+ */
+export function missingMainBefores(files: readonly string[], version: string, blocks: readonly string[]): string[] {
+  const held = new Set(mainBeforesOf(files, version).flatMap((f) => parseMainBefore(f)!.blocks));
+  return blocks.filter((b) => MAIN_BEFORE_BLOCKS.includes(b) && !held.has(b));
+}
+
+/**
+ * What integrate prints when the base's run of `missing` is not there for `version`: which files (a default block is one
+ * file each), and the command that makes them (a bare `balance:main` makes every default block's file that is missing).
+ */
+export function mainBeforeMissingLines(version: string, missing: readonly string[]): string[] {
+  if (!missing.length) return [];
+  const files = missing.map((b) => `local/workflow/${mainBeforeName(version, [b])}`).join(', ');
+  const cmd = `npm run balance:main${missing.every((b) => MAIN_BEFORE_BLOCKS.includes(b)) ? '' : ` -- --blocks ${missing.join(',')}`}`;
+  return [
+    `  !! no base run of v${version} for ${missing.join(', ')}: ${files} ${missing.length === 1 ? 'is' : 'are'} missing, so ${missing.length === 1 ? 'it is' : 'they are'} compared with the committed refs only (several versions old: read it as noise).`,
+    `  !! \`${cmd}\` makes ${missing.length === 1 ? 'it' : 'them'} once for every branch on v${version} (about 7 min; it runs on origin/main, so catch up first if main is past v${version}).`,
+  ];
+}
+
+/**
+ * A worktree's `release/next/<name>/changelog.md`: written empty only when it doesn't exist. A worktree recreated off a
+ * branch that already holds the fragment (resuming a feature after `worktree:remove`) keeps its lines (#173).
+ */
+export function ensureFragment(worktree: string, name: string): 'created' | 'kept' {
+  const frag = join(worktree, 'release', 'next', name);
+  const file = join(frag, 'changelog.md');
+  if (existsSync(file)) return 'kept';
+  mkdirSync(frag, { recursive: true });
+  writeFileSync(file, '');
+  return 'created';
+}

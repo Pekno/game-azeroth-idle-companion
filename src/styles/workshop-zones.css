@@ -1,0 +1,35 @@
+/* The Zones tab (src/workshop/zones.ts): a scrolling list on the left, the stage on the right. */
+.zn { display: flex; gap: 16px; align-items: flex-start; }
+.zn:not([hidden]) { display: flex; }
+.zn-list { flex: none; width: 300px; position: sticky; top: 64px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 90px); }
+.zn-list input { width: 100%; box-sizing: border-box; }
+.zn-rows { overflow-y: auto; border: 1px solid #2a3046; border-radius: 6px; background: #141826; padding: 0 4px 6px; }
+.zn-rows h3 { position: sticky; top: 0; margin: 0; padding: 6px 4px 3px; background: #141826; z-index: 1; }
+.zn-row { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; padding: 3px 6px; border-radius: 4px; color: #c8cde0; text-decoration: none; font-size: 13px; }
+.zn-row:hover { background: #1e2436; }
+.zn-row.on { background: #3a3220; color: #ffd36b; }
+.zn-id { grid-column: 1; font-size: 11px; color: #7f879f; }
+.zn-lv { grid-row: 1; grid-column: 2; color: #9aa2b8; font-size: 12px; align-self: center; }
+.zn-row.on .zn-id { color: #c9a44e; }
+
+.zn-stage { flex: 1; min-width: 0; }
+.zn-title { margin-top: 0; }
+.zn-pills { display: flex; gap: 6px; margin: 0 0 8px; }
+.zn-pills button { border-radius: 12px; padding: 3px 14px; color: #9aa2b8; }
+.zn-pills button.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+.zn-controls { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 0 0 8px; }
+.zn-group { display: flex; gap: 4px; align-items: center; }
+.zn-glabel { color: #9aa2b8; font-size: 12px; margin-right: 4px; }
+.zn-group button { padding: 2px 10px; }
+.zn-group input[type=range] { width: 200px; padding: 0; }
+.zn-status { margin: 0 0 6px; min-height: 0; color: #ff8a7a; font-size: 12px; }
+.zn-status:empty { display: none; }
+.zn-canvas { display: block; image-rendering: pixelated; border: 1px solid #2a3046; border-radius: 4px; background: #05060a; }
+.zn-caption { margin: 6px 0 0; color: #c8cde0; font-size: 13px; min-height: 18px; }
+
+.zn-facts { margin-top: 10px; max-width: 980px; }
+.zn-fact { font-size: 13px; color: #c8cde0; margin: 2px 0; }
+.zn-flabel { display: inline-block; width: 100px; color: #9aa2b8; }
+.zn-fact a { color: #8ab4ff; }
+.zn-thumbs { margin-top: 8px; max-height: 330px; overflow-y: auto; padding: 0 8px 8px; border: 1px solid #2a3046; border-radius: 6px; background: #141826; }
+.zn-thumbs .cell { cursor: default; }

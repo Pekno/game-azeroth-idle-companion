@@ -1,0 +1,15 @@
+/* the release notes (ui/notes.ts), over the character select or the game */
+.nveil{position:absolute;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)}
+.ndlg{width:560px;max-height:calc(var(--sh,648px) - 100px);gap:8px;padding:24px 20px 14px;font-size:14px;text-shadow:0 1px 0 #000}
+.ndlg .nsub{text-align:center;color:var(--muted);font-size:13px}
+.ndlg .nbody{flex:1 1 auto;min-height:0;overflow:auto;padding-right:6px}
+.nrel+.nrel{margin-top:12px;padding-top:10px;border-top:1px solid #4a3a1a}
+.nhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.nhead b{font-size:17px;color:var(--gold)}
+.nhead span{color:var(--muted);font-size:13px}
+.ntitle{margin:2px 0 6px;color:#fff}
+.nsh{margin-top:6px;color:#ffd100;font-size:14px}
+.nrel ul{margin:3px 0 0;padding-left:18px;display:grid;gap:4px;line-height:1.35;color:#e8e8e8}
+.nfoot{flex:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:8px;border-top:1px solid #4a3a1a}
+.nver{font-size:11px;color:var(--muted)}
+.nfoot .btn{min-width:110px}

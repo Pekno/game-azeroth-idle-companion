@@ -1,0 +1,73 @@
+/* the guild on the game's social frame: offline members in grey, as the game shows them */
+.ghead{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#ffd100;text-shadow:0 1px 0 #000}
+.ghead .inp{width:130px;flex:none;font-size:13px}
+.ghead .gcount{flex:1;min-width:0;padding-left:4px;font-size:11px;color:#e8d9a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ghead .grenown{display:flex;align-items:center;flex:none;font-size:11px}
+.ghead .grn{white-space:nowrap}
+.ghead .grn b{color:#fff}
+.grow{position:relative;display:grid;grid-template-columns:29% 27% 7% 10% 15% 12%;align-items:center;width:100%;height:20px;padding:0;border:0;background:none;color:#fff;font:inherit;font-size:11px;text-align:left;cursor:pointer}
+.grow .gtr{display:inline-flex;flex:none}
+/* the « Recrutement » tab's rows: name, class, level, gear, mastery */
+.grow.rrow{grid-template-columns:31% 24% 10% 13% 22%}
+.grow .gx{flex:none;color:#e0564a;font-weight:700}
+.grow.no .gc,.grow.no .gl{color:#b0a0a0}
+.gsec{height:18px;line-height:18px;padding:0 6px;font-size:11px;color:#ffd100;text-shadow:0 1px 0 #000;border-bottom:1px solid #3a3224;white-space:nowrap;overflow:hidden}
+.ghead .rbar{flex:none;width:64px;height:8px;margin:0 6px}
+.ctags{margin-top:3px;font-size:10px;line-height:12px;color:#a8a8a8}
+.ghead .gtitle{flex:none;color:#ffd100;font-size:13px}
+.grow>span{position:relative;display:flex;align-items:center;gap:3px;min-width:0;padding:0 2px;white-space:nowrap;overflow:hidden}
+/* a name or a class too long for its cell ends in an ellipsis; the icons beside it (the face, the ★, the companion's) stay */
+.grow .gn>b,.grow .gc{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.grow .gn>b{flex:0 1 auto}
+.grow .gn>*:not(b){flex:none}
+.grow .por{width:16px;height:16px;border-width:1px}
+.grow .gl{justify-content:center}
+.grow .gy .bar{width:100%;height:5px}
+.grow.off b,.grow.off .gc,.grow.off .gl{color:#8a8a8a!important}
+.grow.off .por,.grow.off .cmd{filter:grayscale(1) brightness(.75)}
+/* In a dungeon of their own (guild.ts): online but not free, in blue. */
+.grow.busy .gc,.grow.busy .gl{color:#8fb4ff!important}
+.grow.busy .gn::after{content:'';flex:none;width:5px;height:5px;border-radius:50%;background:#4a7fe0;box-shadow:0 0 0 1px #000}
+.grow.train .gn::after{content:'';flex:none;width:5px;height:5px;border-radius:50%;border:1px solid #000;background:linear-gradient(90deg,#c58bff 50%,#2a2236 50%)}
+.grow.train .gc,.grow.train .gl{color:#d3b4ff!important}
+.grow:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.gpanei{padding:4px 6px 6px;font-size:11px;line-height:13px;color:#fff;text-shadow:0 1px 0 #000}
+.gpanei a{color:#ffd100;text-decoration:underline;cursor:pointer}
+.pblock{padding:1px 0}
+.pblock>div{margin:1px 0}
+.prule{height:1px;margin:2px 0;background:#4a3f28}
+.ph{color:#ffd100}
+.pdim{color:#a8a8a8}
+.pgrey{color:#7f8590}
+.pbad{color:#ff7a6e}
+.pid{display:flex;gap:6px;align-items:flex-start}
+.pid .por{flex:none}
+.pidt{min-width:0}
+.pname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pname .gtr{margin-left:3px}
+.pdot{display:inline-block;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px #000;vertical-align:0}
+.pstat{display:flex;align-items:center;gap:5px}
+.pstat .plab{flex:none;width:60px;color:#ffd100}
+.pstat .pafter{flex:none;min-width:34px;color:#a8a8a8}
+.pstat b{flex:none;min-width:28px;font-weight:400;font-variant-numeric:tabular-nums}
+.gbar{display:block;flex:1;min-width:20px;height:6px;background:#05070b;box-shadow:0 0 0 1px #1c1a14;overflow:hidden}
+.gbar>i{display:block;height:100%}
+.pblock>.gbar{margin:2px 0}
+.ptag{margin:2px 0}
+.pgot{display:flex;align-items:center;gap:3px}
+.pgot .pitem{width:16px;height:16px;border:1px solid #888;image-rendering:pixelated}
+.pmove{color:#cfd6e6}
+.pword{font-weight:400;color:#8fb4ff}
+.pbtn{margin:3px 0 1px}
+.qpb.inl{position:relative;height:21px;padding:0 3px}
+.grow .gtri{flex:none;width:5px;height:5px;border:1px solid #e6c36a;transform:rotate(45deg);margin:0 2px}
+.grow.trial>.gn>b{opacity:.75}
+.pdkp{display:flex;justify-content:space-between;gap:6px;padding:1px 0;white-space:nowrap;overflow:hidden}
+.pdkp i{font-style:normal;color:#ffd36b;font-variant-numeric:tabular-nums}
+.pdkp.me b{color:#ffd100}
+.gnone{padding:6px;color:#a8a8a8;font-size:12px}
+.ginfo{padding:3px 6px;font-size:11px;line-height:1.25;color:#fff;text-shadow:0 1px 0 #000;overflow:hidden}
+.ginfo .gsub{margin-top:3px;color:#a8a8a8;font-size:11px}
+/* « Masquer hors ligne » at the start of the info box's second line, and the note's field in the pane */
+.ginfo .ghide{display:inline-flex;vertical-align:middle;padding:0;font-size:11px;color:#fff}
+.gpanei .gnote{flex:1;min-width:0;height:auto;font-size:11px;line-height:14px;padding:0 4px}

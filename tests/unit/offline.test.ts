@@ -1,0 +1,498 @@
+import { describe, expect, it } from 'vitest';
+import { CONTENT } from './helpers/content.ts';
+import { dollOf } from './helpers/gear.ts';
+import { toSave } from '../../src/save/migrate.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import type { SimEvent } from '../../src/sim/events.ts';
+import { Game } from '../../src/sim/game.ts';
+import { offlineMembers } from '../../src/sim/guild.ts';
+import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
+import { questOpensAt, fullGreenGs } from '../../src/sim/levels.ts';
+import { gearScoreOf, memberStanding } from '../../src/sim/mate-gear.ts';
+import { beginCatchUp, catchUp, catchUpBlock, endCatchUp, greyZone, OFFLINE_PILOT, offlineSeed, playCatchUp, xpTotal } from '../../src/sim/offline.ts';
+import { defaultSave } from '../../src/sim/player.ts';
+import { ofName } from '../../src/sim/reputation.ts';
+import { outingSave } from '../../src/sim/resume.ts';
+import { xpToLevel } from '../../src/sim/scale.ts';
+import { statOf } from '../../src/sim/stats.ts';
+import type { ClassId, GuildMember, Item, Quality, Role } from '../../src/sim/types.ts';
+import { questEntry, questOfEntry } from '../../src/sim/quests.ts';
+
+/*
+ * The offline catch-up (sim/offline.ts): the absence played as the zone would have played it, capped at 8 h, no dungeon
+ * in it, the guild's members progressing meanwhile, and the report the summary shows on return.
+ */
+
+const H = 3_600_000;
+const O = CONFIG.offline;
+/**
+ * A level-25 night elf hunter in Ashenvale (18-30, Darnassus's) in a doll of blues (the engine's fights are the monsters' own:
+ * a bare hero of 25 never levels there, and a druid in greens dies thirty times in two hours), on 20-step outings: deaths,
+ * quests, items, a faction.
+ */
+const zoneOnly = <T extends { settings: object }>(save: T): T => ({ ...save, settings: { ...save.settings, awayDungeons: false } });
+const HARD = { ...zoneOnly(defaultSave(CONTENT)), cls: 'Chasseur', level: 25, zone: 'zone:331', equipment: dollOf(CONTENT, 'Chasseur', 25, 'blue'), autoEquip: false, outingSteps: 20 };
+
+const member = (name: string, role: Role, cls: ClassId, over: Partial<GuildMember> = {}): GuildMember => ({
+  name, cls, race: 'humain', gender: 'm', role, level: 20, loyalty: 60, gs: 100, xp: 0, traits: [], online: true, nextToggle: 1e12, dkp: 0, pace: 1, ...over,
+});
+
+describe('how much is caught up', () => {
+  it('under a minute is a plain resume; from it, the absence plays in game time', () => {
+    const g = new Game({ content: CONTENT, seed: 1 });
+    expect(catchUpBlock(g, O.minMs - 1)).toBe('short');
+    expect(catchUp(g, O.minMs - 1)).toBeNull();
+    expect(g.time).toBe(0);
+    const r = catchUp(g, O.minMs)!;
+    expect(r).toMatchObject({ absent: O.minMs, played: O.minMs, capped: false });
+    expect(g.time).toBe(O.minMs);
+  });
+
+  it('capped at 8 h like Poke’Catch: 30 h away play 8 h', () => {
+    expect(O.capMs).toBe(8 * H);
+    const g = new Game({ content: CONTENT, seed: 2 });
+    const r = catchUp(g, 30 * H)!;
+    // (A run crossing the end plays on, up to the overrun: a dungeon run is Classic's length, 30 to 60 min.)
+    expect(r).toMatchObject({ absent: 30 * H, capped: true });
+    expect(r.played).toBeGreaterThanOrEqual(8 * H);
+    expect(r.played).toBeLessThanOrEqual(8 * H + O.dungeons.overrunMs);
+    expect(g.time).toBe(r.played);
+    // Exactly the cap is not capped.
+    expect(catchUp(new Game({ content: CONTENT, seed: 2 }), 8 * H)!.capped).toBe(false);
+  }, 60_000);
+
+  it('in slices: the same game as all at once', () => {
+    const a = new Game({ content: CONTENT, seed: 3, save: HARD });
+    const b = new Game({ content: CONTENT, seed: 3, save: HARD });
+    const run = beginCatchUp(a, 2 * H)!;
+    let slices = 0;
+    while (!playCatchUp(run, 7 * 60_000 + 20)) slices++;
+    expect(slices).toBeGreaterThan(10);
+    expect(JSON.stringify(endCatchUp(run))).toBe(JSON.stringify(catchUp(b, 2 * H)));
+    expect(fingerprint(a)).toBe(fingerprint(b));
+  });
+});
+
+describe('what runs in absence', () => {
+  it('with « Donjons en mon absence » off: no dungeon and no raid, a queue is left, nothing is queued, a run under way is not caught up', () => {
+    const g = new Game({ content: CONTENT, seed: 4, save: { ...zoneOnly(defaultSave(CONTENT)), level: 18, zone: 'zone:40' } });
+    g.dispatch({ type: 'startQueue', roles: ['heal'], dungeons: [], random: true });
+    expect(g.queue).not.toBeNull();
+    const from = g.journal.length;
+    const run = beginCatchUp(g, 3 * H)!;
+    expect(run.leftQueue).toBe(true);
+    expect(g.queue).toBeNull();
+    while (!playCatchUp(run, 60_000)) {
+      expect(g.mode).toBe('zone');
+      expect(g.queue).toBeNull();
+      expect(g.run).toBeNull();
+    }
+    const r = endCatchUp(run);
+    expect(r.leftQueue).toBe(true);
+    // The pilot's commands: never a queue, a raid, a purchase or a recruit.
+    const sent = new Set(g.journal.slice(from).map((j) => j.cmd.type));
+    expect(sent.has('leaveQueue')).toBe(true);
+    for (const t of ['startQueue', 'acceptProposal', 'enterDungeon', 'startRaid', 'charter', 'buyPlace', 'buyTier', 'buyTabard', 'turnIn', 'buyAttunement', 'buyMount', 'buyBag', 'setRole', 'resetTalents', 'recruitMate', 'recruitOffer', 'acceptInvite']) {
+      expect(sent.has(t as never), t).toBe(false);
+    }
+    // « Recrutement » is the player's own rule: by default (« Je décide ») nobody joins in absence.
+    expect(g.settings.recruitPolicy).toBe('manual');
+    expect(g.members).toHaveLength(0);
+    // In a dungeon, the run waits for the player.
+    const d = new Game({ content: CONTENT, seed: 4 });
+    d.mode = 'dungeon';
+    expect(catchUpBlock(d, 3 * H)).toBe('dungeon');
+    expect(catchUp(d, 3 * H)).toBeNull();
+    expect(d.time).toBe(0);
+  });
+
+  it('dates what is earned meanwhile from the start of the absence (the clock command, per slice); without it, stamp 0', () => {
+    const since = 1_900_000_000_000;
+    const dated = new Game({ content: CONTENT, seed: 5, save: HARD });
+    dated.takeEvents();
+    const run = beginCatchUp(dated, 2 * H, { since })!;
+    playCatchUp(run);
+    const stamps = Object.values(dated.player.achievements);
+    expect(dated.journal.filter((j) => j.cmd.type === 'clock')).toHaveLength(120);
+    expect(dated.clock).toBe(since + 2 * H - 60_000);
+    expect(Object.keys(dated.player.achievements).length).toBeGreaterThan(0);
+    expect(stamps.every((at) => at === 0 || (at >= since && at <= since + 2 * H))).toBe(true);
+    expect(stamps.some((at) => at >= since)).toBe(true);
+    // Not told, nothing is dated.
+    const plain = new Game({ content: CONTENT, seed: 5, save: HARD });
+    catchUp(plain, 2 * H);
+    expect(plain.journal.some((j) => j.cmd.type === 'clock')).toBe(false);
+    expect(Object.values(plain.player.achievements).every((at) => at === 0)).toBe(true);
+  });
+
+  it('the zone at full yield: the same numbers as live play from the same seed', () => {
+    // (A doll of greens that wears what is better: with the monsters' own drops alone, and no gear share, a hero in blues keeps nothing in two hours.)
+    const save = { ...HARD, equipment: dollOf(CONTENT, 'Chasseur', 25, 'green'), autoEquip: true };
+    const live = new Game({ content: CONTENT, seed: 6, save });
+    const away = new Game({ content: CONTENT, seed: 6, save });
+    const counted = { deaths: 0, outings: 0, items: [] as Item[] };
+    const tally = (es: SimEvent[]) => {
+      for (const e of es) {
+        if (e.type === 'death') counted.deaths++;
+        if (e.type === 'inn' && e.leg === 'stay') counted.outings++;
+        if (e.type === 'item') counted.items.push(e.item);
+      }
+    };
+    const b = { level: live.player.level, xp: live.player.xp, gold: live.player.gold, rep: { ...live.player.reputations } };
+    for (let t = 0; t < 2 * H; t += 60_000) {
+      simulate(live, 60_000, OFFLINE_PILOT);
+      tally(live.takeEvents());
+    }
+    const r = catchUp(away, 2 * H)!;
+    expect(fingerprint(away)).toBe(fingerprint(live));
+    const p = live.player;
+    // The report against the before/after of the player, and the events counted live.
+    expect(r.level).toEqual({ from: b.level, to: p.level });
+    expect(p.level).toBeGreaterThan(b.level);
+    let pts = 0;
+    for (let l = b.level; l < p.level; l++) pts += xpToLevel(l);
+    expect(r.xp).toBe(Math.round(pts + p.xp * xpToLevel(p.level) - b.xp * xpToLevel(b.level)));
+    expect(r.xp).toBe(Math.round(xpTotal(p.level, p.xp) - xpTotal(b.level, b.xp)));
+    expect(r.gold).toEqual({ net: p.gold - b.gold, supplies: live.zone.spent, repairs: live.zone.repaired, earned: p.gold - b.gold + live.zone.spent + live.zone.repaired });
+    expect(r.gold.supplies).toBeGreaterThan(0);
+    expect(r.quests).toBe(live.zone.quests);
+    expect(r.quests).toBeGreaterThan(10);
+    expect(r.deaths).toBe(counted.deaths);
+    // (The hero rests under what a fight costs and takes what it can kill: a two-hour absence may go by with no death.)
+    expect(r.deaths).toBeGreaterThanOrEqual(0);
+    expect(r.outings).toBe(counted.outings);
+    expect(r.outings).toBeGreaterThan(10);
+    // The items kept: got, and still worn or in the bag for the hero (not the innkeeper's).
+    const kept = Object.values(r.items).reduce((s, n) => s + n, 0);
+    expect(kept).toBeGreaterThan(0);
+    expect(kept).toBeLessThanOrEqual(counted.items.length);
+    const order: Quality[] = ['gray', 'white', 'green', 'blue', 'purple'];
+    const top = order.filter((q) => r.items[q] > 0).pop()!;
+    expect(r.best?.quality).toBe(top);
+    expect(r.rares).toEqual(Object.entries(p.rares).map(([id, kills]) => ({ id, name: expect.any(String), kills })));
+    const f = 'faction:69';
+    // Every faction gained with (a quest pays all those it rewards), the zone's among them, with a new rank.
+    const gained = Object.keys(p.reputations).filter((id) => p.reputations[id] > (b.rep[id] ?? 0));
+    expect(r.reputation).toEqual(gained.map((id) => ({ id, name: CONTENT.reputations![id].name, gained: p.reputations[id] - (b.rep[id] ?? 0), points: p.reputations[id], rank: expect.any(String), up: expect.any(Boolean) })));
+    expect(r.reputation.find((x) => x.id === f)?.up).toBe(true);
+    expect(r.zone).toEqual({ from: 'zone:331', to: 'zone:331' });
+    // The highlights: the last level reached first and once, then the gold lines marked (ranks, the rares' prizes…),
+    // a faction's last rank once (the idle player waits out each loot window, sim/loot-window.ts).
+    const text = r.highlights.map((s) => s.map((x) => (typeof x === 'string' ? x : x.item.name)).join(''));
+    expect(text[0]).toBe(`Tu as atteint le niveau ${p.level} !`);
+    expect(text.filter((t) => t.startsWith('Tu as atteint le niveau'))).toHaveLength(1);
+    // (The rank reached is the dump's quests' reputation alone since v121, no distance bonus on it: Amical in two hours, Honoré before.)
+    expect(r.reputation[0]).toMatchObject({ id: f, rank: 'Amical' });
+    expect(text.filter((t) => t.startsWith('Tu es maintenant'))).toEqual([`Tu es maintenant ${r.reputation[0].rank} auprès ${ofName(CONTENT.reputations![f].name)} !`]);
+    expect(text.length).toBeLessThanOrEqual(6);
+  });
+
+  it('deterministic: the same save and seed catch up the same, and seed + save + journal replay it', () => {
+    const save = { ...HARD, guild: { ...HARD.guild, founded: true, members: [member('Bouclidur', 'tank', 'Guerrier')] } };
+    const a = new Game({ content: CONTENT, seed: offlineSeed(77), save });
+    const b = new Game({ content: CONTENT, seed: offlineSeed(77), save });
+    const ra = catchUp(a, 3 * H);
+    const rb = catchUp(b, 3 * H);
+    expect(JSON.stringify(ra)).toBe(JSON.stringify(rb));
+    expect(fingerprint(a)).toBe(fingerprint(b));
+    expect(offlineSeed(77)).not.toBe(77);
+    // The members' gains are a journaled command too: the replay has them.
+    expect(a.journal.at(-1)?.cmd).toEqual({ type: 'guildAway', hours: 3 });
+    const again = replay({ seed: offlineSeed(77), content: CONTENT, save }, a.journal, a.tick);
+    again.dispatch(a.journal.at(-1)!.cmd);
+    expect(fingerprint(again)).toBe(fingerprint(a));
+  }, 20_000);
+
+  it('its save is the live game’s start: the outing under way and the progress carry over', () => {
+    const g = new Game({ content: CONTENT, seed: 6, save: HARD });
+    catchUp(g, 1 * H);
+    const s = toSave(g.player, outingSave(g), 123);
+    expect(s.savedAt).toBe(123);
+    const live = new Game({ content: CONTENT, seed: 99, save: s });
+    expect(live.player.level).toBe(g.player.level);
+    expect(live.player.gold).toBe(g.player.gold);
+    expect(live.zone.outing).toBe(g.zone.outing);
+  });
+
+  it('no quest above the hero: the list waits for their level, so no reward of a higher quest is worn early', () => {
+    // A level-42 hero in Stranglethorn Vale (30-45), its quests done up to the first one that asks more than 42: a quest
+    // reward asks no level (Classic's quests were their gate), so a list that didn't wait handed them out at once.
+    const STV = 'zone:33';
+    const zd = CONTENT.zones.find((z) => z.id === STV)!;
+    const mine = CONTENT.zones.find((z) => z.id === STV)!.quests.filter((q) => !q.side || q.side === 'alliance');
+    const k = mine.findIndex((q) => questOpensAt(q) > 42);
+    expect(k).toBeGreaterThan(0);
+    const inZone = new Set(mine.map(questEntry));
+    const before = new Set(mine.slice(0, k).map(questEntry));
+    for (const q of mine) for (const id of [...(q.prev ?? []), ...(q.prevOne ?? [])]) if (!inZone.has(Number(id.slice(6)))) before.add(Number(id.slice(6)));
+    const g = new Game({ content: CONTENT, seed: 4, save: { ...zoneOnly(defaultSave(CONTENT)), level: 42, zone: STV, equipment: {}, outingSteps: 20, questsDone: [...before].sort((a, b) => a - b) } });
+    const run = beginCatchUp(g, 2 * H)!;
+    let done = false;
+    while (!done) {
+      done = playCatchUp(run, 60_000);
+      const L = g.player.level;
+      for (const n of g.zone.track) if (n.plan) expect(questOpensAt(questOfEntry(zd, n.plan.quest)!), n.plan.name).toBeLessThanOrEqual(L);
+      for (const it of Object.values(g.player.equipment)) if (it) expect(it.req ?? 0, it.name).toBeLessThanOrEqual(L);
+    }
+    endCatchUp(run);
+    // The list moved on only as far as the hero's level opened it (the quests done since are all open at their level).
+    expect(zd.quests.filter((q) => g.player.questsDone.includes(questEntry(q)) && !before.has(questEntry(q))).every((q) => questOpensAt(q) <= g.player.level)).toBe(true);
+  });
+
+  it('the professions: each one used or risen in, with what it gathered (the nodes, the corpses skinned), the totals beside', () => {
+    const save = { ...HARD, professions: { mining: { skill: 60, max: 150 }, skinning: { skill: 130, max: 225 } } };
+    const g = new Game({ content: CONTENT, seed: 5, save });
+    const r = catchUp(g, 2 * H)!;
+    const by = (id: string) => r.professions.find((x) => x.id === id);
+    // Ashenvale has veins and beasts (skinning 130: the level-25 beasts' 125), both used; herbalism (not known) is not in the report.
+    expect(by('mining')?.gathers).toBeGreaterThan(0);
+    expect(by('skinning')?.gathers).toBeGreaterThan(0);
+    expect(by('herbalism')).toBeUndefined();
+    expect(by('mining')!.gathers).toBe(r.nodes);
+    expect(by('skinning')!.gathers).toBe(r.skins);
+    expect(by('mining')!.from).toBe(60);
+    expect(by('skinning')!.from).toBe(130);
+    for (const x of r.professions) expect(x.to).toBe(g.player.professions[x.id]!.skill);
+  });
+});
+
+/** A level-45 hunter in Stranglethorn Vale in greens: the dungeons are open to them. */
+const MID = { ...defaultSave(CONTENT), cls: 'Chasseur', level: 45, zone: 'zone:33', equipment: dollOf(CONTENT, 'Chasseur', 45, 'green'), autoEquip: false, outingSteps: 20 };
+const withSettings = <T extends { settings: object }>(save: T, settings: object): T => ({ ...save, settings: { ...save.settings, ...settings } });
+const sent = (g: Game): Set<string> => new Set(g.journal.map((j) => j.cmd.type));
+
+describe('random dungeons in absence (R4)', () => {
+  it('the setting is on by default and the share is a quarter', () => {
+    expect(defaultSave(CONTENT).settings.awayDungeons).toBe(true);
+    expect(O.dungeons.share).toBe(0.25);
+  });
+
+  it('a level-45 hero plays runs in about the share of the time; never a raid; the hero ends in the zone', () => {
+    const g = new Game({ content: CONTENT, seed: 11, save: MID });
+    const run = beginCatchUp(g, 2 * H)!;
+    expect(run.share).toBe(O.dungeons.share);
+    playCatchUp(run);
+    const r = endCatchUp(run);
+    // (A run is Classic's length, 30 to 60 min: a quarter of 2 h is about one.)
+    expect(r.dungeons.runs).toBeGreaterThan(0);
+    // (The pilot stops queueing once the runs' time reaches the share; the run under way then plays on to its end, up to the overrun.)
+    expect(run.dungeonMs).toBeGreaterThanOrEqual(O.dungeons.share * 2 * H);
+    expect(run.dungeonMs).toBeLessThanOrEqual(O.dungeons.share * 2 * H + O.dungeons.overrunMs + 2 * 60 * 60_000);
+    expect(r.dungeons.done + r.dungeons.gaveUp + r.dungeons.kicked).toBe(r.dungeons.runs);
+    expect(r.dungeons.names.reduce((s, x) => s + x.n, 0)).toBe(r.dungeons.runs);
+    expect(sent(g).has('startRaid')).toBe(false);
+    expect(g.mode).toBe('zone');
+    expect(g.run).toBeNull();
+    expect(g.queue).toBeNull();
+    expect(r.played).toBeGreaterThanOrEqual(2 * H);
+  }, 30_000);
+
+  it('share 0 is the zone-only catch-up, whether it is the option or the setting', () => {
+    const a = new Game({ content: CONTENT, seed: 12, save: MID });
+    const b = new Game({ content: CONTENT, seed: 12, save: withSettings(MID, { awayDungeons: false }) });
+    const c = new Game({ content: CONTENT, seed: 12, save: MID });
+    const ra = catchUp(a, 90 * 60_000, { dungeonShare: 0 })!;
+    const rb = catchUp(b, 90 * 60_000)!;
+    expect(ra.dungeons.runs).toBe(0);
+    expect(sent(a).has('startQueue')).toBe(false);
+    expect(JSON.stringify(ra)).toBe(JSON.stringify(rb));
+    a.settings.awayDungeons = false;
+    expect(fingerprint(a)).toBe(fingerprint(b));
+    expect(catchUp(c, 90 * 60_000)!.dungeons.runs).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('under 15 min of absence, a locked level, or the setting off: no run, no queue, no red line', () => {
+    const short = new Game({ content: CONTENT, seed: 13, save: MID });
+    expect(catchUp(short, 14 * 60_000)!.dungeons.runs).toBe(0);
+    expect(sent(short).has('startQueue')).toBe(false);
+    const low = new Game({ content: CONTENT, seed: 13, save: { ...defaultSave(CONTENT), level: 3 } });
+    const reds: string[] = [];
+    const run = beginCatchUp(low, 20 * 60_000)!;
+    while (!playCatchUp(run, 60_000)) for (const e of low.takeEvents()) if (e.type === 'chat' && /Aucun donjon|file/.test(JSON.stringify(e.segs))) reds.push('x');
+    expect(endCatchUp(run).dungeons.runs).toBe(0);
+    expect(sent(low).has('startQueue')).toBe(false);
+    expect(reds).toEqual([]);
+    const off = new Game({ content: CONTENT, seed: 13, save: withSettings(MID, { awayDungeons: false }) });
+    expect(catchUp(off, 2 * H)!.dungeons.runs).toBe(0);
+    expect(sent(off).has('startQueue')).toBe(false);
+  }, 30_000);
+
+  it('in slices: the same game as all at once, runs in them; seed + save + journal replay it', () => {
+    const a = new Game({ content: CONTENT, seed: 14, save: MID });
+    const b = new Game({ content: CONTENT, seed: 14, save: MID });
+    const run = beginCatchUp(a, 90 * 60_000)!;
+    while (!playCatchUp(run, 7 * 60_000 + 20));
+    const ra = endCatchUp(run);
+    expect(ra.dungeons.runs).toBeGreaterThan(0);
+    expect(JSON.stringify(ra)).toBe(JSON.stringify(catchUp(b, 90 * 60_000)));
+    expect(fingerprint(a)).toBe(fingerprint(b));
+    const again = replay({ seed: 14, content: CONTENT, save: MID }, b.journal.slice(0, -1), b.tick);
+    again.dispatch(b.journal.at(-1)!.cmd);
+    expect(fingerprint(again)).toBe(fingerprint(b));
+  }, 60_000);
+
+  it('a run crossing the end plays on and ends in the zone; past the overrun the group gives up (giveUpRun)', () => {
+    // A share of 1, no time kept free at the end and 5 min of absence: the queue opens at once and the run (30-60 min) crosses the end.
+    const D = O.dungeons as { minLeftMs: number; overrunMs: number };
+    const [left, over] = [D.minLeftMs, D.overrunMs];
+    D.minLeftMs = 0;
+    D.overrunMs = 3 * 3_600_000;
+    try {
+      let crossed = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const g = new Game({ content: CONTENT, seed, save: MID });
+        const run = beginCatchUp(g, 5 * 60_000, { dungeonShare: 1 })!;
+        playCatchUp(run);
+        expect(g.mode).toBe('zone');
+        expect(g.run).toBeNull();
+        expect(g.queue).toBeNull();
+        expect(run.played).toBe(run.total);
+        if (run.over > 0) {
+          crossed++;
+          expect(endCatchUp(run).dungeons.runs).toBeGreaterThan(0);
+          expect(sent(g).has('giveUpRun')).toBe(false);
+        }
+      }
+      expect(crossed).toBeGreaterThan(0);
+      D.overrunMs = 0;
+      let gave = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const g = new Game({ content: CONTENT, seed, save: MID });
+        const run = beginCatchUp(g, 5 * 60_000, { dungeonShare: 1 })!;
+        playCatchUp(run);
+        expect(g.mode).toBe('zone');
+        expect(g.run).toBeNull();
+        if (sent(g).has('giveUpRun')) {
+          gave++;
+          expect(endCatchUp(run).dungeons.gaveUp).toBeGreaterThan(0);
+        }
+      }
+      expect(gave).toBeGreaterThan(0);
+    } finally {
+      D.minLeftMs = left;
+      D.overrunMs = over;
+    }
+  }, 120_000);
+
+  it('the rolls the hero left unanswered lapse with « Je décide » and never with the fair roll', () => {
+    const manual = new Game({ content: CONTENT, seed: 15, save: withSettings(MID, { rollPolicy: 'manual' }) });
+    const fair = new Game({ content: CONTENT, seed: 15, save: withSettings(MID, { rollPolicy: 'fair' }) });
+    expect(catchUp(manual, 2 * H)!.dungeons.rollsLapsed).toBeGreaterThan(0);
+    expect(catchUp(fair, 2 * H)!.dungeons.rollsLapsed).toBe(0);
+  }, 60_000);
+
+  it('the commands: setAwayDungeons sets the option; giveUpRun does nothing outside a run', () => {
+    const g = new Game({ content: CONTENT, seed: 16, save: MID });
+    g.dispatch({ type: 'setAwayDungeons', on: false });
+    expect(g.settings.awayDungeons).toBe(false);
+    g.dispatch({ type: 'giveUpRun' });
+    expect(g.run).toBeNull();
+  });
+});
+
+describe('a zone grey to the hero (#97)', () => {
+  // A level-30 human warrior in Elwynn Forest (1-10): grey to him (its top at his gray level, 22, or under), on his own settings.
+  const GREY = { ...zoneOnly(defaultSave(CONTENT)), cls: 'Guerrier', level: 30, zone: 'zone:12', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green') };
+
+  it('auto-travel off: the whole absence in the grey zone, its time and its id in the report', () => {
+    const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: false } } });
+    expect(greyZone(g)).toBe(true);
+    const r = catchUp(g, H)!;
+    expect(r.zone).toEqual({ from: 'zone:12', to: 'zone:12' });
+    expect(r.grey.zone).toBe('zone:12');
+    expect(r.grey.ms).toBe(r.played);
+  }, 60_000);
+
+  it('auto-travel on: the hero flies off at once, so the grey time is the minutes before the trip', () => {
+    const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: true } } });
+    const r = catchUp(g, H)!;
+    expect(r.zone.to).not.toBe('zone:12');
+    expect(r.grey.ms).toBeLessThan(10 * 60_000);
+  }, 60_000);
+
+  it('a zone of the hero’s level is not grey: nothing in the report', () => {
+    const g = new Game({ content: CONTENT, seed: 22, save: HARD });
+    expect(greyZone(g)).toBe(false);
+    const r = catchUp(g, 30 * 60_000)!;
+    expect(r.grey).toEqual({ ms: 0, zone: '' });
+  }, 60_000);
+});
+
+describe('PvP in absence', () => {
+  it('the road’s PvP steps are played like any other, and the report counts them (fights, deaths, honorable kills)', () => {
+    // A level-20 orc in Westfall (the Alliance's: frequent PvP steps), in a doll of blues.
+    const save = { ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:40', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false, outingSteps: 20 };
+    const g = new Game({ content: CONTENT, seed: 4, save });
+    const r = catchUp(g, 3 * H)!;
+    expect(r.pvp.fights).toBe(statOf(g, 'pvpFights'));
+    expect(r.pvp.fights).toBeGreaterThan(0);
+    expect(r.pvp.deaths).toBe(statOf(g, 'pvpDeaths'));
+    expect(r.pvp.hks).toBe(statOf(g, 'honorKills'));
+    expect(r.pvp.deaths).toBeLessThanOrEqual(r.deaths);
+    // Nobody hearths by themselves for them: the outings still end at the inn.
+    expect(r.outings).toBeGreaterThan(0);
+  });
+
+  it('none in the hero’s own territory: the report counts zero', () => {
+    const save = { ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:130', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false };
+    const g = new Game({ content: CONTENT, seed: 4, save });
+    expect(catchUp(g, 2 * H)!.pvp).toEqual({ fights: 0, deaths: 0, hks: 0 });
+  });
+});
+
+describe('the guild meanwhile', () => {
+  it('each member but the companion gains half a level an hour, past the hero (the level cap only), and finds gear toward the curve', () => {
+    const G = CONFIG.guild;
+    const save = {
+      ...defaultSave(CONTENT),
+      level: 30,
+      zone: 'zone:45',
+      companion: 'Bouclidur',
+      guild: {
+        ...defaultSave(CONTENT).guild,
+        founded: true,
+        members: [
+          member('Bouclidur', 'tank', 'Guerrier', { level: 20 }),
+          member('Lumifoi', 'heal', 'Prêtre', { level: 20, gs: Math.round(fullGreenGs(20) * 0.7) }),
+          member('Flèchevive', 'dps', 'Chasseur', { level: 28, xp: 0.5 }),
+          member('Ombrelame', 'dps', 'Voleur', { level: 30, gs: Math.round(fullGreenGs(34) * 1.58) }),
+        ],
+      },
+    };
+    const g = new Game({ content: CONTENT, seed: 7, save });
+    g.takeEvents();
+    const by = (n: string) => g.members.find((m) => m.name === n)!;
+    const gearBefore = new Map(g.members.map((m) => [m.name, JSON.stringify(m.gear)]));
+    const behind = (n: string) => { const st = memberStanding(CONTENT, by(n)); return st.avg / st.target; };
+    const [lumiBefore, ombreBefore] = [behind('Lumifoi'), behind('Ombrelame')];
+    const levels = offlineMembers(g, 8);
+    expect(G.offline.levelPerHour * 8).toBe(4);
+    // The companion walked with the hero (their quests): nothing more.
+    expect(by('Bouclidur')).toMatchObject({ level: 20 });
+    expect(by('Lumifoi')).toMatchObject({ level: 24, xp: 0 });
+    // Their gear: the hours' road finds took Lumifoi (behind the curve at their new level) up toward it, and their score follows.
+    expect(JSON.stringify(by('Lumifoi').gear)).not.toBe(gearBefore.get('Lumifoi'));
+    expect(behind('Lumifoi')).toBeGreaterThan(lumiBefore);
+    expect(behind('Lumifoi')).toBeGreaterThan(0.8);
+    expect(by('Lumifoi').gs).toBe(gearScoreOf(CONTENT, by('Lumifoi'), by('Lumifoi').gear!));
+    // Past the hero's level (30: they climb on their own); Ombrelame was ahead of the curve and stays as they are.
+    expect(by('Flèchevive')).toMatchObject({ level: 32, xp: 0.5 });
+    expect(by('Ombrelame').level).toBe(34);
+    expect(ombreBefore).toBeGreaterThan(1);
+    expect(JSON.stringify(by('Ombrelame').gear)).toBe(gearBefore.get('Ombrelame'));
+    expect(levels).toBe(4 + 4 + 4);
+    // Quietly: no chat line.
+    expect(g.takeEvents().filter((e) => e.type === 'chat')).toEqual([]);
+  });
+
+  it('recruits too, and the report counts the levels (their own climb while the catch-up plays them, and the absence’s share)', () => {
+    const save = { ...HARD, guild: { ...HARD.guild, members: [member('Racinelle', 'heal', 'Druide', { level: 18 })] } };
+    const g = new Game({ content: CONTENT, seed: 8, save });
+    const r = catchUp(g, 4 * H)!;
+    const to = g.members[0].level;
+    // Two levels from the absence's share (CONFIG.guild.offline.levelPerHour), more from their own sessions.
+    expect(to).toBeGreaterThan(20);
+    expect(r.members).toContainEqual({ name: 'Racinelle', from: 18, to });
+    expect(r.memberLevels).toBe(to - 18);
+  });
+});

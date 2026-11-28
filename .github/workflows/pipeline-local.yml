@@ -1,0 +1,73 @@
+# The pipeline's stages that need the PC (docs/commands/pipeline.md): refining a bug (QA), the build (the builder), the gates and QA,
+# the release, and a feature's refine or plan labelled `needs: local`. They run on the self-hosted runner, from the main checkout
+# (`vars.PIPELINE_HOME`), so the worktrees, the junctions to `local/` and the gate lock are the ones every local session uses.
+# No Actions minute is billed. The personas run on the PC's own Claude login and have no way to GitHub: scripts do every write.
+name: Pipeline stage (PC)
+run-name: '${{ inputs.stage }} #${{ inputs.issue }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: refine, plan, build, qa or release
+        required: true
+        type: string
+      issue:
+        description: The issue's number
+        required: true
+        type: string
+      round:
+        description: The review's fix round
+        default: '0'
+        type: string
+      qa_round:
+        description: QA's fix round
+        default: '0'
+        type: string
+      feedback:
+        description: review, qa, or the id of the /redo comment
+        default: ''
+        type: string
+
+permissions:
+  # contents: QA's screenshots are written to the `qa-screens` branch.
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  stage:
+    if: vars.PIPELINE_ENABLED == 'true'
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: ${{ vars.PIPELINE_HOME }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PIPELINE_WIP: ${{ vars.PIPELINE_WIP }}
+      PIPELINE_REF: ${{ github.ref_name }}
+      # The stage's inputs go through the environment, not arguments: PowerShell drops an empty one (the feedback on a plain step).
+      PIPE_STAGE: ${{ inputs.stage }}
+      PIPE_ISSUE: ${{ inputs.issue }}
+      PIPE_ROUND: ${{ inputs.round }}
+      PIPE_QA_ROUND: ${{ inputs.qa_round }}
+      PIPE_FEEDBACK: ${{ inputs.feedback }}
+    steps:
+      # One step of the plan, or one round of fixes: the worktree, the builder, the checks, the report.
+      - name: Build
+        if: inputs.stage == 'build'
+        run: node tools/pipeline/build.ts
+
+      # The gates with no model, then QA on their output and the screenshots; or a hand-off written on the PC (a bug's refine,
+      # a refine or a plan that needs local/).
+      - name: QA, or a hand-off written on the PC
+        if: inputs.stage == 'qa' || inputs.stage == 'refine' || inputs.stage == 'plan'
+        run: node tools/pipeline/qa.ts
+
+      # `npm run release`'s three stages, after the owner's /go on QA's report: the version, its gate, its pull request, the merge.
+      - name: Release
+        if: inputs.stage == 'release'
+        run: node tools/pipeline/release.ts

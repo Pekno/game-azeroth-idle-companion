@@ -1,0 +1,4 @@
+/* map frame */
+.mapf{position:absolute;left:calc(50% - 248px);top:72px;width:544px;height:364px;background:#0b0d14;border:2px solid var(--bronze);border-radius:6px;overflow:hidden}
+#mapc{display:block;width:540px;height:360px;image-rendering:auto}
+.mapfl{position:absolute;left:0;right:0;top:6px;text-align:center;font-family:var(--f-body);font-size:15px;color:#f8e4a0;text-shadow:0 1px 2px #000,0 0 4px #000;pointer-events:none}

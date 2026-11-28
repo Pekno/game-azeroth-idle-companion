@@ -1,0 +1,13 @@
+/* The drawn buttons (the creation screen's); in popups and windows, the client's red buttons (the end of this file). */
+.btn{font:inherit;font-size:13px;background:#232a3d;border:1px solid var(--bronze);color:var(--gold);border-radius:4px;padding:4px 10px;cursor:pointer;line-height:1.3}
+.btn:hover{background:#2b3349}
+.btn.red{background:var(--redbg);border-color:#b8423a;color:#ffd9b0}
+.btn.red:hover{background:#6e2222}
+/* a button that can't be used here (« Vendre » away from the innkeeper, « Utiliser » the stone where it doesn't work) */
+.btn:disabled{opacity:.5;cursor:default}
+.btn:disabled:hover{background:#232a3d}
+.btn:focus-visible,.mbtn:focus-visible,.role:focus-visible,.cat:focus-visible,.slot:focus-visible,.seg button:focus-visible,.ctab:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.h{color:var(--gold);font-size:16px;line-height:1.15}
+.px{image-rendering:pixelated;display:inline-block;vertical-align:middle}
+.bar{height:6px;background:#05070b;border-radius:2px;overflow:hidden}
+.bar>i{display:block;height:100%;transition:width .3s}

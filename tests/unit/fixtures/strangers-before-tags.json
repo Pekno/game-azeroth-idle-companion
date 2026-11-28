@@ -1,0 +1,1191 @@
+{
+ "source": "newMember(g, g.rng.queue, role, false, zone) x50 per seed, recorded before the tags by hash (phase 2); old traits only",
+ "roles": "tank heal dps dps dps repeating; zone when i % 7 === 0",
+ "seeds": {
+  "1": [
+   {
+    "name": "Jornoroin",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Rogakaun",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Eldrokioth",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [
+     "steady"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rentomiline",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Liovikigorn",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Nymrovear",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Naedazoael",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Fyrdologorn",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Odavatodur",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Gorbozolis",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Galmizaar",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Galkiviwen",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Lionetadin",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Odabamibek",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Quabanoros",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Quadeleren",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Maitakidal",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Kornasios",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Naevekogorn",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Qualabamus",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Tharedeion",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Fallimoane",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Dradobilis",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "gear",
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Corromarik",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Rentalieth",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Kamabeka",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Xanvarooth",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Jorneraane",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Xanlosenus",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Ulabasivel",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Drabibadan",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [
+     "gear"
+    ],
+    "level": null
+   },
+   {
+    "name": "Varbamaael",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Fyrriboeth",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Halbozoos",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rosimiin",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Xannemaoth",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Elyzoteline",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Pelmonomus",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Ithrakoiel",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Torrilikor",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Dranenadan",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Iranikaith",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   }
+  ],
+  "7": [
+   {
+    "name": "Jornoroin",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Rogakaun",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Eldrokioth",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rentomiline",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Liovikigorn",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [
+     "generous"
+    ],
+    "level": null
+   },
+   {
+    "name": "Nymrovear",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Naedazoael",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Fyrdologorn",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Odavatodur",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Gorbozolis",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Galmizaar",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Galkiviwen",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Lionetadin",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Odabamibek",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Quabanoros",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Quadeleren",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   },
+   {
+    "name": "Maitakidal",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Kornasios",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Naevekogorn",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Qualabamus",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   },
+   {
+    "name": "Tharedeion",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Fallimoane",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Dradobilis",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Corromarik",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Rentalieth",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Kamabeka",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Xanvarooth",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Jorneraane",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Xanlosenus",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Ulabasivel",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Drabibadan",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Varbamaael",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Fyrriboeth",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Halbozoos",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rosimiin",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   },
+   {
+    "name": "Xannemaoth",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Elyzoteline",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Pelmonomus",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   },
+   {
+    "name": "Ithrakoiel",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Torrilikor",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Dranenadan",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Iranikaith",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Dordedodel",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   }
+  ],
+  "123": [
+   {
+    "name": "Jornoroin",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Rogakaun",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Eldrokioth",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rentomiline",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "generous"
+    ],
+    "level": null
+   },
+   {
+    "name": "Liovikigorn",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Nymrovear",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Naedazoael",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [
+     "ninja"
+    ],
+    "level": null
+   },
+   {
+    "name": "Fyrdologorn",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Odavatodur",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Gorbozolis",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Galmizaar",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Galkiviwen",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Lionetadin",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Odabamibek",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Quabanoros",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Quadeleren",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Maitakidal",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Kornasios",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Naevekogorn",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "gear",
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Qualabamus",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [
+     "carry"
+    ],
+    "level": 6
+   },
+   {
+    "name": "Tharedeion",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [
+     "pro"
+    ],
+    "level": null
+   },
+   {
+    "name": "Fallimoane",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Dradobilis",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [
+     "gear"
+    ],
+    "level": null
+   },
+   {
+    "name": "Corromarik",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rentalieth",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Kamabeka",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Xanvarooth",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Jorneraane",
+    "cls": "Druide",
+    "role": "tank",
+    "traits": [
+     "gear",
+     "quitter"
+    ],
+    "level": null
+   },
+   {
+    "name": "Xanlosenus",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [
+     "afk"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Ulabasivel",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Drabibadan",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [
+     "pro"
+    ],
+    "level": null
+   },
+   {
+    "name": "Varbamaael",
+    "cls": "Paladin",
+    "role": "heal",
+    "traits": [
+     "generous"
+    ],
+    "level": null
+   },
+   {
+    "name": "Fyrriboeth",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "pro"
+    ],
+    "level": null
+   },
+   {
+    "name": "Halbozoos",
+    "cls": "Chasseur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Rosimiin",
+    "cls": "Guerrier",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Xannemaoth",
+    "cls": "Druide",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Elyzoteline",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Pelmonomus",
+    "cls": "Druide",
+    "role": "dps",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Démoniste",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Ithrakoiel",
+    "cls": "Paladin",
+    "role": "tank",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Torrilikor",
+    "cls": "Prêtre",
+    "role": "heal",
+    "traits": [],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Guerrier",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   },
+   {
+    "name": "Dranenadan",
+    "cls": "Voleur",
+    "role": "dps",
+    "traits": [
+     "steady"
+    ],
+    "level": null
+   },
+   {
+    "name": "Leroï",
+    "cls": "Mage",
+    "role": "dps",
+    "traits": [
+     "leeroy"
+    ],
+    "level": null
+   }
+  ]
+ }
+}

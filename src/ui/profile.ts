@@ -1,0 +1,394 @@
+import { im, itemIcon } from '../assets/index.ts';
+import { heroFace } from '../render/monsters.ts';
+import { classColor } from '../content/index.ts';
+import { CONFIG } from '../sim/config.ts';
+import type { Game } from '../sim/game.ts';
+import { charterPrice, contactChance, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
+import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
+import { recommendedGs } from '../sim/levels.ts';
+import { masteryKnown, masteryOf } from '../sim/mastery.ts';
+import { averageItemLevel, gearScoreOf, peekGear } from '../sim/mate-gear.ts';
+import { heroRank } from '../sim/rep.ts';
+import { clamp } from '../sim/text.ts';
+import type { ContactSave, FormerSave, Gender, GuildMember, Mate, Trait } from '../sim/types.ts';
+import { isBadTrait, isGoodTrait } from '../sim/types.ts';
+import { contentItem } from './wishlist.ts';
+import { dateText } from './achievements.ts';
+import { ceilingWord, claimLine, classMedal, coins, esc, imPx, gsColor, MASTERY_TIP, masteryShown, masteryWord, plural, QC, RL } from './kit.ts';
+import { nextRaid } from '../sim/raid.ts';
+import { thisWeek } from './raid.ts';
+
+/*
+ * The guild window's profiles (the pane beside the list): a member's, a contact's or an applicant's, the guild's card when
+ * nobody is picked, the renown's card of the recruit tab, and the helpers they share with the rows. Block by block, a rule
+ * between them (.prule); numbers with a bar (.pbar); every fact comes from the sim, the clock's stamps through `g.clock`.
+ */
+
+export const GS_TIP = 'Score d’équipement : il monte avec les donjons, faits ensemble ou de leur côté, et les objets gagnés au Besoin. Un membre sous l’équipement conseillé du donjon aide moins le groupe.';
+export const LOYALTY = `La loyauté monte avec les donjons faits ensemble et avec ta réputation quand elle est bonne ; elle baisse si tu leur prends un objet dont ils avaient besoin, s’ils te voient te faire exclure d’un groupe, et avec une mauvaise réputation. Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.`;
+
+/** The tags of a member the hero has seen, as the content names them: never an unseen one. */
+export const seen = (m: Pick<GuildMember, 'traits' | 'known'>): Trait[] => m.traits.filter((t) => (m.known ?? m.traits).includes(t));
+
+export const loyaltyColor = (m: Pick<GuildMember, 'loyalty'>): string => (m.loyalty > 50 ? '#4cc75a' : m.loyalty > 25 ? '#e6a23c' : '#e0564a');
+
+/** Minutes left of a training, rounded up (at least 1). */
+export const trainMin = (m: GuildMember): number => Math.max(1, Math.ceil((m.train?.left ?? 0) / 60000));
+
+/** Where they are: in training (away), online, in a dungeon of their own (guild.ts), or offline, and its dot's color. */
+export const stateOf = (m: GuildMember): { text: string; color: string; cls: string } =>
+  m.train ? { text: `En entraînement : ${trainMin(m)} min`, color: '#c58bff', cls: ' train' } : m.busy ? { text: `En donjon : ${m.busy.what}`, color: '#4a7fe0', cls: ' busy' } : m.online ? { text: 'En ligne', color: '#4cc75a', cls: '' } : { text: 'Hors ligne', color: '#4a5068', cls: ' off' };
+
+/** Their level against the hero's, for the level's tooltip (« 3 niveaux au-dessus de toi »). */
+export function levelTip(g: Game, m: { level: number }): string {
+  const d = m.level - g.player.level;
+  return d === 0 ? 'Ton niveau' : `${plural(Math.abs(d), 'niveau')} ${d > 0 ? 'au-dessus' : 'en dessous'} de toi`;
+}
+
+/** How much they play, from their pace (« joue beaucoup »): they are online more, and climb faster on their own. */
+export const assiduity = (m: GuildMember): string => {
+  const p = paceOf(m);
+  return p > 1.13 ? 'joue beaucoup' : p < 0.87 ? 'joue peu' : 'joue régulièrement';
+};
+
+/** The loyalty's drift at the hero's rank (CONFIG.rep.ranks[].loyalty): « Ta réputation (Douteux) : −3 de loyauté par heure. » */
+export function driftLine(g: Game): string {
+  const r = heroRank(g);
+  if (!r.loyalty) return `Ta réputation (${r.name}) : leur loyauté ne bouge pas avec le temps.`;
+  return `Ta réputation (${r.name}) : ${r.loyalty > 0 ? '+' : '−'}${Math.abs(r.loyalty)} de loyauté par heure.`;
+}
+
+/** The same, short: « −3/h », « stable ». */
+export function driftShort(g: Game): string {
+  const v = heroRank(g).loyalty;
+  return v ? `${v > 0 ? '+' : '−'}${Math.abs(v)}/h` : 'stable';
+}
+
+const comma = (n: number): string => String(n).replace('.', ',');
+
+/* ---------- the small pieces ---------- */
+
+/** A bar of the pane (6 px), `pct` full in `color`. */
+const pbar = (pct: number, color: string): string => `<span class="gbar"><i style="width:${clamp(pct, 0, 100)}%;background:${color}"></i></span>`;
+
+/** A label, its value and a bar: « Équipement 698 ▓▓▓ ». */
+export const stat = (label: string, value: string | number, pct: number, color: string, tip = '', after = ''): string =>
+  `<div class="pstat"${tip ? ` title="${esc(tip)}"` : ''}><span class="plab">${label}</span><b style="color:${color}">${value}</b>${pbar(pct, color)}${after ? `<span class="pafter">${after}</span>` : ''}</div>`;
+
+export const dim = (html: string, tip = ''): string => `<div class="pdim"${tip ? ` title="${esc(tip)}"` : ''}>${html}</div>`;
+export const block = (title: string, html: string): string => `<div class="prule"></div><div class="pblock">${title ? `<div class="ph">${title}</div>` : ''}${html}</div>`;
+
+/** The tag's colour by tone: good gold, bad red, mixed white. */
+const toneColor = (t: Trait): string => (isGoodTrait(t) ? '#ffd36b' : isBadTrait(t) ? '#ff9a7a' : '#fff');
+
+/** One line a tag seen, « • noob — joue moins bien (−20 de maîtrise) », in its tone's colour; the rest to discover in grey. */
+export function tagList(g: Game, traits: readonly Trait[], known: readonly Trait[], none: string): string {
+  const shown = traits.filter((t) => known.includes(t));
+  const lines = shown.map((t) => `<div class="ptag">• <b style="color:${toneColor(t)}">${esc(g.content.traits[t])}</b><span class="pdim"> — ${esc(g.content.tagLines[t])}</span></div>`);
+  const hidden = traits.length - shown.length;
+  if (hidden > 0) lines.push(`<div class="pgrey">${hidden} étiquette${hidden > 1 ? 's' : ''} à découvrir</div>`);
+  return lines.length ? lines.join('') : `<div class="pgrey">${none}</div>`;
+}
+
+/** The face, the name (with the ★ when a seen tag is good), the gendered class and race, the level and the role. */
+export function identity(g: Game, o: { name: string; cls: ContactSave['cls']; race: string; gender: Gender; level: number; role: ContactSave['role']; star: string }): string {
+  const race = raceById(g.content, o.race);
+  const col = classColor(g.content, o.cls);
+  return (
+    `<div class="pid"><img class="por" src="${heroFace(g.content, o)}" alt="" style="width:24px;height:24px">` +
+    `<div class="pidt"><div class="pname"><b style="color:${col}">${esc(o.name)}</b>${o.star}</div>` +
+    `<div class="pdim">${classMedal(g.content, o.cls, o.gender, 11)} ${esc(className(g.content, o.cls, o.gender))}${race ? ` ${esc(raceName(race, o.gender).toLowerCase())}` : ''}</div>` +
+    `<div><span title="${esc(levelTip(g, o))}">Niveau ${o.level}</span> · ${im(RL[o.role].ic, 11)} ${RL[o.role].n === 'Soins' ? 'Soigneur' : RL[o.role].n}</div></div></div>`
+  );
+}
+
+export const star = (g: Game, known: readonly Trait[], traits: readonly Trait[]): string => {
+  const good = traits.filter((t) => known.includes(t) && isGoodTrait(t));
+  return good.length ? `<span class="gtr" title="${esc(good.map((t) => g.content.traits[t]).join(', '))}">${imPx('raidStar')}</span>` : '';
+};
+
+/* ---------- a member ---------- */
+
+/** The « Note » row of a member's or a former member's pane: one line of the hero's own words (≤ CONFIG.guild.noteMax), saved on Enter and on blur (ui/windows.ts `.gnote`). */
+export const noteBlock = (name: string, note: string | undefined): string =>
+  block('', `<div class="pstat"><span class="plab">Note</span><input class="inp gnote" data-note="${esc(name)}" value="${esc(note ?? '')}" maxlength="${CONFIG.guild.noteMax}" placeholder="Une note sur ce membre…" aria-label="Note sur ${esc(name)}"></div>`);
+
+/** « depuis 2 h »: the time since a stamp, from `ago` (« il y a 2 h »); '' while unknown. */
+function sinceText(g: Game, at: number): string {
+  const a = ago(g, at);
+  return a ? (a.startsWith('il y a ') ? `depuis ${a.slice(7)}` : a) : '';
+}
+
+/** « À l’essai · depuis 2 h » and its « Titulariser » button: what the trial is and what the full membership changes. */
+function trialBlock(g: Game, m: GuildMember): string {
+  const since = sinceText(g, m.since ?? 0);
+  const [le, il] = m.gender === 'f' ? ['la', 'elle'] : ['le', 'il'];
+  return (
+    `<div class="ph">À l’essai${since ? ` · ${since}` : ''}</div>` +
+    `<div class="pdim">Titularise-${le} pour qu’${il} compte dans la renommée de guilde ; ${le} rejeter ne coûte rien.</div>` +
+    `<div class="pbtn"><button class="qpb inl" data-titularise="${esc(m.name)}">Titulariser</button></div>`
+  );
+}
+
+/**
+ * The Maîtrise row by the evaluation's stage (the number and its bar only once known), the claim while under the word's
+ * threshold, and the « Évaluation » bar with the rates of what moves it.
+ */
+function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof masteryShown>): string {
+  const insight = Math.floor(m.insight ?? 0);
+  const A = CONFIG.guild.audit;
+  const row =
+    ms.value !== null
+      ? stat('Maîtrise', Math.round(ms.value), ms.value, '#8fb4ff', MASTERY_TIP, esc(masteryWord(ms.value)))
+      : `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">${esc(ms.text)}</b></div>`;
+  const claim = ms.stage === 'unknown' ? dim(esc(claimLine(g, m))) : '';
+  const known = masteryKnown(m);
+  const evalTip = 'L’évaluation : tu apprends la maîtrise de quelqu’un en jouant avec lui, sur la route, en donjon et en raid.';
+  const evalRow = stat('Évaluation', `${insight} %`, insight, known ? '#4cc75a' : '#c58bff', evalTip, known ? 'connue' : m.audit ? 'en cours' : 'à l’arrêt');
+  const rates = m.audit ? dim(`route ${comma(A.roadPerMin)} %/min · boss de donjon +${A.dungeonBoss} % · boss de raid +${A.raidBoss} %`) : '';
+  return row + claim + evalRow + rates;
+}
+
+/** The picked member's profile (a recruit's before the charter). */
+export function memberProfile(g: Game, m: GuildMember): string {
+  const founded = g.player.guild.founded;
+  const st = stateOf(m);
+  const known = m.known ?? m.traits;
+  const rec = recommendedGs(m.level);
+  const ilvl = m.gear ? averageItemLevel(g.content, m.gear) : 0;
+  const insight = m.insight ?? 0;
+  const ms = masteryShown(m, insight);
+  const train = m.train ? Math.round(100 * (1 - m.train.left / Math.max(1, trainMs(m)))) : 0;
+
+  const state =
+    `<div title="${esc(st.text)}"><span class="pdot" style="background:${st.color}"></span> ${esc(st.text)}${g.player.companion === m.name ? ' · avec toi' : ''} · <span class="pdim">${esc(assiduity(m))}</span></div>` +
+    (m.train ? pbar(train, '#c58bff') : '');
+
+  const numbers =
+    stat('Équipement', m.gs, (m.gs / rec) * 100, gsColor(m.gs, rec), GS_TIP) +
+    dim(`conseillé ${rec}${ilvl ? ` · niv. d’objet ${Math.round(ilvl)}` : ''}`) +
+    masteryRows(g, m, ms) +
+    stat('Loyauté', Math.round(m.loyalty), m.loyalty, loyaltyColor(m), `${driftLine(g)} Sous ${CONFIG.guild.leaveBelowLoyalty}, ils s’en vont.`, esc(driftShort(g)));
+
+  const items = (m.got ?? [])
+    .slice(-3)
+    .map((id) => contentItem(g, id))
+    .filter((it): it is NonNullable<typeof it> => !!it)
+    .map((it) => `<img class="pitem" src="${itemIcon(it)}" alt="" data-tip="1" data-pid="${esc(it.id ?? "")}" style="border-color:${QC[it.quality]}">`)
+    .join('');
+  const nGot = m.got?.length ?? 0;
+  const withYou =
+    `<div>${plural(m.runs ?? 0, 'donjon')} · ${plural(m.raids ?? 0, 'raid')} · ${m.bosses ?? 0} boss</div>` +
+    `<div class="pgot">${nGot} objet${nGot > 1 ? 's' : ''} gagné${nGot > 1 ? 's' : ''}${items}</div>` +
+    `<div>${founded ? 'Membre' : 'Recrue'} depuis le ${dateText(m.since)}</div>`;
+
+  let training = '';
+  if (founded) {
+    if (m.train) training = `<div>En entraînement : ${trainMin(m)} min · +${comma(m.train.gain)} de maîtrise</div>`;
+    else {
+      const why = trainBlock(g, m.name);
+      // From the range on the price and the gain are read off the range's middle: « environ ».
+      const about = masteryKnown(m) ? '' : 'environ ';
+      training = why ? `<div class="pbad">${esc(why)}</div>` : `<div>${about}${coins(trainPrice(g, m))} · ${Math.round(trainMs(m) / 60000)} min · ${about}+${comma(trainGain(m))} de maîtrise</div>`;
+    }
+  }
+
+  return (
+    `<div class="pblock">${identity(g, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, level: m.level, role: m.role, star: star(g, known, m.traits) })}</div>` +
+    block('', state) +
+    noteBlock(m.name, m.note) +
+    (founded && m.trial ? block('', trialBlock(g, m)) : '') +
+    block('', numbers) +
+    // « Avec toi » (three short lines) comes before the tags, whose number varies: it never falls below the pane's fold.
+    block(founded ? 'Avec toi' : 'Recrue · signera la charte', withYou) +
+    block('Étiquettes', tagList(g, m.traits, known, 'Aucune')) +
+    (founded ? block('Entraînement', training) : '')
+  );
+}
+
+/* ---------- the guild ---------- */
+
+/** What the renown moves with, from CONFIG.guild.renown. */
+function renownMoves(): string {
+  const R = CONFIG.guild.renown;
+  const sg = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+  return [
+    `${sg(R.dungeon)} par donjon fini à ${R.dungeonSeats} guildés`,
+    `${sg(R.raidBoss)} par boss de raid`,
+    `${sg(R.raidClear)} par raid vidé`,
+    `${sg(R.gaveUp)} donjon abandonné`,
+    `${sg(R.raidLost)} nuit de raid perdue`,
+    `${sg(R.memberLeft)} départ en colère`,
+  ].map((s) => `<div class="pmove">${s}</div>`).join('');
+}
+
+/** The renown's card: the rank, the bar, what the next rank admits and how it moves. */
+export function renownCard(g: Game): string {
+  const pts = g.player.guild.renown;
+  const r = renownRank(g);
+  const n = nextRank(g);
+  const pct = n ? ((pts - r.at) / (n.at - r.at)) * 100 : 100;
+  return (
+    `<div class="pblock"><div>Renommée : <b style="color:#ffd100">${esc(r.name)}</b> ${n ? `${Math.round(pts)} / ${n.at}` : Math.round(pts)}</div>${pbar(pct, '#e6a23c')}` +
+    dim(n ? `${esc(n.name)} à ${n.at} : attire des joueurs jusqu’à « ${ceilingWord(n.mastery)} »` : 'Rang le plus haut.') + '</div>' +
+    block('Comment elle bouge', renownMoves())
+  );
+}
+
+/** The guild's card, when nobody is picked: the name and renown, the roster in figures, the next raid; before the charter, the recruits'. */
+export function guildCard(g: Game, M: readonly GuildMember[]): string {
+  const gd = g.player.guild;
+  const rc = (r: string): number => M.filter((m) => m.role === r).length;
+  const roles = `${plural(rc('tank'), 'tank')} · ${plural(rc('heal'), 'soigneur')} · ${rc('dps')} DPS`;
+  if (!gd.founded) {
+    const S = CONFIG.guild.charter.signatures;
+    const n = g.members.length;
+    return (
+      `<div class="pblock"><b style="color:#ffd100">Guilde en projet</b></div>` +
+      renownCard(g) +
+      block('Tes recrues', `<div>Fonder : ${coins(charterPrice(g))} et ${S} signatures (<span style="color:${n >= S ? '#4cc75a' : '#ff9a7a'}">${Math.min(n, S)}/${S}</span>), au registre de la ville, la nuit à l’auberge.</div>${dim(roles)}${dim('Tes recrues t’accompagnent en zone, pas en donjon.')}`) +
+      `<div class="prule"></div><div class="pgrey">Choisis une recrue pour la voir en détail.</div>`
+    );
+  }
+  const on = M.filter((m) => m.online).length;
+  // Only the members whose mastery the hero knows: an average of the rest would betray it.
+  const evaluated = M.filter(masteryKnown);
+  const avgM = evaluated.length ? Math.round(evaluated.reduce((s, m) => s + (m.mastery ?? masteryOf(m.name, m.traits)), 0) / evaluated.length) : 0;
+  const avgG = M.length ? Math.round(M.reduce((s, m) => s + m.gs, 0) / M.length) : 0;
+  const raid = nextRaid(g, thisWeek());
+  return (
+    `<div class="pblock"><b style="color:#ffd100">${esc(gd.name)}</b></div>` +
+    renownCard(g) +
+    block(
+      'Ta guilde',
+      `<div>${M.length}/${rosterSize(g)} membres · ${on} en ligne</div><div>${roles}</div>` +
+        `<div>${evaluated.length ? `Maîtrise moyenne ${avgM} (${plural(evaluated.length, 'évalué')}) · ` : ''}${evaluated.length ? 'é' : 'É'}quipement moyen ${avgG}</div><div>En entraînement : ${inTraining(g).length}/${trainSlots(g)}</div>` +
+        (raid ? `<div>Prochain raid : <a data-gtab="raid">${esc(raid.name)}</a></div>` : ''),
+    ) +
+    `<div class="prule"></div><div class="pgrey">Choisis un membre pour le voir en détail.</div>`
+  );
+}
+
+/* ---------- a contact or an applicant ---------- */
+
+/** A person of the recruit tab: their save, and whether they applied. */
+export interface Entry {
+  c: ContactSave;
+  applicant: boolean;
+  /** A former member (`c` is a FormerSave): the list's third section, the pane's « Ancien membre » line and note. */
+  former?: boolean;
+}
+
+/** A contact as a Mate to read their gear from (the look from the name, as the sim joins them). */
+export function contactMate(g: Game, c: ContactSave): Mate {
+  return {
+    name: c.name, cls: c.cls, ...mateLook(g.content, g.player.race, c.name, c.cls), role: c.role, traits: [...c.traits], known: [...c.known],
+    hp: 100, mana: 100, mastery: masteryOf(c.name, c.traits), level: c.level,
+  };
+}
+
+/** Their gear score, memoized by what it depends on (the gear is generated, so a row costs once). */
+const scores = new Map<string, number>();
+export function gsOf(g: Game, c: ContactSave): number {
+  const key = `${c.name}|${c.cls}|${c.role}|${c.level}|${c.traits.join(',')}`;
+  const hit = scores.get(key);
+  if (hit !== undefined) return hit;
+  const m = contactMate(g, c);
+  const gs = gearScoreOf(g.content, { name: c.name, cls: c.cls, role: c.role, level: c.level, mastery: m.mastery, traits: c.traits }, peekGear(g, m));
+  if (scores.size > 400) scores.clear();
+  scores.set(key, gs);
+  return gs;
+}
+
+/** Why they would decline now (null: they would not, or an applicant), in the words of the pane's verdict: the renown first, then the roster's size. */
+export function declineReason(g: Game, e: Entry): string | null {
+  const c = e.c;
+  // In words only: a rank's name or a point count would give away how well they play.
+  if (renownRefusal(g, c)) return 'Vise une guilde plus renommée.';
+  const full = recruitBlock(g);
+  if (full) return full;
+  if (!e.applicant && c.why === 'declined') return 'A décliné la dernière fois.';
+  return null;
+}
+
+/** « il y a 2 h »: the time since a stamp, by the clock the UI sends; '' while either is unknown. */
+export function ago(g: Game, at: number): string {
+  if (!at || !g.clock) return '';
+  const min = Math.floor((g.clock - at) / 60000);
+  if (min < 1) return 'à l’instant';
+  if (min < 60) return `il y a ${min} min`;
+  if (min < 48 * 60) return `il y a ${Math.round(min / 60)} h`;
+  return `il y a ${Math.floor(min / 1440)} j`;
+}
+
+/** Where and when you met: « Croisé en donjon : The Deadmines, il y a 2 h · 3 fois ». */
+function metLine(g: Game, c: ContactSave): string {
+  const met = c.met;
+  const parts: string[] = [];
+  if (met) {
+    const how = met.how === 'dungeon' ? 'en donjon' : met.how === 'raid' ? 'en raid' : 'sur la route';
+    const when = ago(g, met.at);
+    parts.push(`Croisé ${how} : ${esc(met.where)}${when ? `, ${when}` : ''}`);
+  }
+  if ((c.times ?? 0) > 1) parts.push(`${c.times} fois`);
+  return parts.join(' · ');
+}
+
+/** « Candidat : dit oui. », « Peut-être : 51 % de chances. » or the refusal in red. */
+const verdictLine = (g: Game, e: Entry, refusal: string | null): string =>
+  refusal ? `<div class="pbad">✗ ${esc(refusal)}</div>` : `<div style="color:#4cc75a">${e.applicant ? 'Candidat : dit oui.' : `Peut-être : ${Math.round(contactChance(g, e.c) * 100)} % de chances.`}</div>`;
+
+/** The picked contact's (or applicant's) profile, ending with the verdict. */
+export function contactProfile(g: Game, e: Entry): string {
+  const c = e.c;
+  const look = mateLook(g.content, g.player.race, c.name, c.cls);
+  const gs = gsOf(g, c);
+  const rec = recommendedGs(c.level);
+  const refusal = declineReason(g, e);
+  const met = metLine(g, c);
+
+  const where = (e.applicant ? '<div>Candidat : cherche une guilde</div>' : '') + (met ? `<div>${met}</div>` : '') + (!e.applicant && !met ? '<div class="pgrey">Contact</div>' : '');
+  const numbers =
+    stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) +
+    dim(`conseillé ${rec} (vu)`) +
+    // Nobody outside the guild is read: only what they say of themselves.
+    `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">${masteryShown(c, 0).text}</b></div>` +
+    dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender })));
+  const verdict = verdictLine(g, e, refusal);
+
+  return (
+    `<div class="pblock">${identity(g, { name: c.name, cls: c.cls, race: look.race, gender: look.gender, level: c.level, role: c.role, star: star(g, c.known, c.traits) })}</div>` +
+    block('', where) +
+    block('Verdict', verdict) +
+    block('', numbers) +
+    // Their tags are all saved: the unseen ones count as « à découvrir », as a member's do.
+    block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
+  );
+}
+
+/* ---------- a former member ---------- */
+
+/** A former member's profile: who they were and when they left, the hero's note, the verdict, the gear and the mastery as far as the evaluation they had goes, the tags seen. */
+export function formerProfile(g: Game, c: FormerSave): string {
+  const look = mateLook(g.content, g.player.race, c.name, c.cls);
+  const e: Entry = { c, applicant: false, former: true };
+  const gs = gsOf(g, c);
+  const rec = recommendedGs(c.level);
+  const when = ago(g, c.left);
+  const was = `Ancien membre : ${c.was === 'trial' ? 'rejeté à l’essai' : 'retiré avant la charte'}${when ? ` ${when}` : ''}`;
+  const ms = masteryShown(c, c.insight ?? 0);
+  const mastery =
+    ms.value !== null
+      ? stat('Maîtrise', Math.round(ms.value), ms.value, '#8fb4ff', MASTERY_TIP, esc(masteryWord(ms.value)))
+      : `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">${esc(ms.text)}</b></div>`;
+  const claim = ms.stage === 'unknown' ? dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender }))) : '';
+  const numbers = stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec} (vu)`) + mastery + claim;
+  return (
+    `<div class="pblock">${identity(g, { name: c.name, cls: c.cls, race: look.race, gender: look.gender, level: c.level, role: c.role, star: star(g, c.known, c.traits) })}</div>` +
+    block('', `<div>${esc(was)}</div>`) +
+    noteBlock(c.name, c.note) +
+    block('Verdict', verdictLine(g, e, declineReason(g, e))) +
+    block('', numbers) +
+    block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
+  );
+}

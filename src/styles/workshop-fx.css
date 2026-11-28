@@ -1,0 +1,40 @@
+/* The spell effects zone (src/workshop/spellfx.ts) */
+.fxz { display: flex; gap: 16px; align-items: flex-start; }
+.fxlist { flex: none; width: 340px; height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: #141826; border: 1px solid #2a3046; border-radius: 6px; }
+.fxrow { display: flex; align-items: center; gap: 6px; text-align: left; padding: 3px 6px; background: #1a2030; border-color: transparent; }
+.fxrow:hover:not(:disabled) { background: #232b42; }
+.fxrow.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+.fxrow.dead { opacity: 0.4; cursor: default; }
+.fxrow.all { margin-top: 6px; border-color: #39415c; }
+.fxico { flex: none; width: 24px; height: 24px; image-rendering: pixelated; display: inline-block; text-align: center; line-height: 24px; }
+.fxico.loop { font-size: 18px; color: #9aa2b8; }
+.fxname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fxid { flex: none; font: 11px ui-monospace, Consolas, monospace; color: #7f88a3; min-width: 38px; text-align: right; }
+.chip { display: inline-block; flex: none; font-size: 11px; padding: 0 6px; border-radius: 8px; background: #26304a; color: #b8c0d8; border: 1px solid #39415c; }
+.chip.cls { color: #ffd36b; border-color: #6a5a2c; }
+.chip.fxn { background: #1f3a33; border-color: #2f6a58; color: #a8e8d0; }
+.chip.fxn i { font-style: normal; color: #7fc8b0; }
+.fxnone { font-size: 11px; color: #7f88a3; }
+.fxmain { flex: none; width: 640px; }
+.fxcap { color: #ffd36b; margin: 0 0 4px; }
+.fxcv { display: block; width: 640px; height: 400px; image-rendering: pixelated; border-radius: 4px; border: 1px solid #2a3046; }
+.fxbar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 8px 0; }
+.t-speeds { display: flex; gap: 2px; margin-left: 6px; }
+.t-scrub { flex: 1 1 160px; min-width: 120px; padding: 0; background: none; border: 0; accent-color: #ffd36b; }
+.t-time { font: 12px ui-monospace, Consolas, monospace; color: #9aa2b8; min-width: 110px; text-align: right; }
+.fxref { padding: 8px 10px; background: #141826; border: 1px solid #2a3046; border-radius: 6px; }
+.fxrefhead { display: flex; justify-content: space-between; align-items: center; color: #ffd36b; margin-bottom: 4px; }
+.fxrefline { font: 12px ui-monospace, Consolas, monospace; color: #e8ecf6; background: #0b0d14; padding: 6px 8px; border-radius: 4px; word-break: break-word; user-select: all; }
+.fxrefchips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.fxrefopts { font-size: 12px; color: #9aa2b8; }
+.fxtarget { margin-top: 10px; font-size: 13px; color: #9aa2b8; }
+.fxtarget label { display: inline-flex; gap: 6px; align-items: center; }
+.fxtarget .t-q { width: 200px; }
+.fxdist { margin-top: 8px; font-size: 13px; color: #9aa2b8; display: flex; gap: 8px; align-items: center; }
+.fxdist label { display: inline-flex; gap: 6px; align-items: center; }
+.fxdist .t-dist { width: 220px; }
+.t-cur { margin-left: 10px; color: #c8cde0; }
+.t-results { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.t-results button { font-size: 12px; padding: 1px 8px; }
+.fxnote { margin-top: 6px; font-size: 12px; color: #9aa2b8; }
+.fxgroup { margin: 8px 2px 2px; padding: 2px 4px; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #8a93b0; border-bottom: 1px solid #2a3046; }

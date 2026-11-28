@@ -1,0 +1,71 @@
+/* The sprite workshop (workshop.html, src/workshop/). The client's fonts are registered by assets/index.ts loadFonts. */
+:root { color-scheme: dark; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: 0 20px 40px; background: #0b0d14; color: #d8dce8; font: 14px/1.4 'Friz Quadrata', system-ui, sans-serif; }
+h1, h2, h3 { font-family: 'Friz Quadrata', sans-serif; font-weight: 400; color: #ffd36b; margin: 0 0 8px; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 18px; margin-top: 18px; }
+h3 { font-size: 14px; margin: 14px 0 4px; color: #c8cde0; }
+code { color: #c8cde0; }
+p.lead { margin: 8px 0; color: #9aa2b8; max-width: 900px; }
+
+/* header: title, tab bar, toolbar */
+#head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; padding: 8px 0; margin: 0 0 12px; background: #0b0d14; border-bottom: 1px solid #2a3046; position: sticky; top: 0; z-index: 5; }
+#tabs { display: flex; gap: 4px; }
+#tabs a { color: #9aa2b8; text-decoration: none; padding: 4px 12px; border: 1px solid transparent; border-radius: 4px; }
+#tabs a:hover { color: #e8ecf6; background: #141826; }
+#tabs a.on { color: #ffd36b; background: #1e2436; border-color: #39415c; }
+#toolbar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-left: auto; }
+#toolbar label { display: flex; gap: 6px; align-items: center; color: #9aa2b8; }
+#bake-job { font-size: 12px; padding: 2px 8px; border-radius: 4px; background: #141826; border: 1px solid #2a3046; }
+.ok { color: #8fd18f; }
+.err { color: #ff8a7a; }
+
+select, button, input { font: inherit; color: #e8ecf6; background: #1e2436; border: 1px solid #39415c; border-radius: 4px; padding: 3px 8px; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+
+/* Characters: controls, the grid, the hero view */
+.controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 0 0 12px; padding: 8px 10px; background: #141826; border: 1px solid #2a3046; border-radius: 6px; }
+.controls label { display: flex; gap: 6px; align-items: center; color: #9aa2b8; }
+.faction { margin: 0 0 8px; }
+.race-row { display: flex; gap: 4px; align-items: flex-start; margin: 4px 0; }
+/* A row's cells wrap among themselves, never under the race's name. */
+.race-cells { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-end; min-width: 0; }
+.race-label { width: 70px; flex: none; align-self: center; text-align: right; color: #c8cde0; padding-right: 6px; }
+.hero { margin-top: 0; }
+/* The hero view's head: back to the grid, and another race or class without going back. */
+.hhead { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 0 0 10px; }
+.hhead label { display: flex; gap: 6px; align-items: center; color: #9aa2b8; }
+.hhead .back { color: #ffd36b; text-decoration: none; padding: 3px 12px; border: 1px solid #39415c; border-radius: 12px; background: #1e2436; }
+.htitle { margin-top: 0; }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.pills a { color: #9aa2b8; text-decoration: none; padding: 3px 12px; border: 1px solid #39415c; border-radius: 12px; background: #1e2436; }
+.pills a.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+
+/* the one cell: a canvas with a label */
+.strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.cell { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; color: #9aa2b8; }
+.cell canvas { display: block; image-rendering: pixelated; border-radius: 3px; }
+.cell.click canvas { cursor: pointer; }
+.cell.sel canvas { outline: 2px solid #ffd36b; }
+.cell .lab { text-align: center; max-width: 160px; }
+
+/* Bake */
+.panel { margin: 0 0 12px; padding: 4px 12px 12px; background: #141826; border: 1px solid #2a3046; border-radius: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 8px 0; }
+.panel label { display: flex; flex-direction: column; gap: 2px; color: #9aa2b8; font-size: 12px; }
+.panel input { width: 90px; padding: 3px 6px; }
+.panel input.wide { width: 220px; }
+.sw { display: inline-block; width: 16px; height: 16px; border: 1px solid #39415c; border-radius: 3px; padding: 0; margin-right: 2px; }
+.sw.on { outline: 2px solid #ffd36b; }
+.panel .name { font-size: 11px; color: #c8cde0; max-width: 90px; min-height: 14px; }
+.tools { display: flex; gap: 6px; margin: 2px 0 6px; }
+.tools button { font-size: 12px; padding: 1px 6px; }
+
+/* Spell effects */
+.fxbtns { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.fxblock canvas { display: block; width: 640px; height: 400px; image-rendering: pixelated; border-radius: 4px; border: 1px solid #2a3046; }
+.fxcap { color: #ffd36b; margin: 0 0 4px; }
+.fxnote { margin-top: 6px; font-size: 12px; color: #9aa2b8; }

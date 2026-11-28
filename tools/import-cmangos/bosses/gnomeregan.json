@@ -1,0 +1,88 @@
+{
+  "instance": "Gnomeregan",
+  "bosses": [
+    {
+      "entry": 7079,
+      "name": "Viscous Fallout",
+      "source": "classic-db/ACID/acid_classic.sql \"Viscous Fallout (7079) - NSR\"; no script in scripts/eastern_kingdoms/gnomeregan/",
+      "silent": "no script and no spell list in CMaNGOS (ACID marks him NSR): he only melees",
+      "left": []
+    },
+    {
+      "entry": 7361,
+      "name": "Grubbis",
+      "source": "classic-db/ACID/acid_classic.sql \"Grubbis (7361) - NSR\"; scripts/eastern_kingdoms/gnomeregan/gnomeregan.cpp only places him in the A Fine Mess quest event",
+      "silent": "no script and no spell list in CMaNGOS (ACID marks him NSR): he only melees",
+      "left": [
+        {
+          "what": "Spawns with an add during the quest \"A Fine Mess\" event (script of the quest, not the dungeon boss fight)",
+          "why": "an event of the quest"
+        }
+      ]
+    },
+    {
+      "entry": 7800,
+      "name": "Mekgineer Thermaplugg",
+      "source": "mangos-classic scripts/eastern_kingdoms/gnomeregan/boss_thermaplugg.cpp",
+      "casts": [
+        {
+          "spell": 10101,
+          "name": "Knock Away",
+          "initial": [
+            12000,
+            20000
+          ],
+          "repeat": [
+            17000,
+            20000
+          ],
+          "target": "victim",
+          "hp": [
+            50,
+            100
+          ],
+          "note": "phase 1"
+        },
+        {
+          "spell": 11130,
+          "name": "Knock Away",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            12000,
+            12000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            50
+          ],
+          "note": "phase 2 (below 50 %): the area Knock Away replaces the single-target one; the timer carries over from phase 1, hence initial 0"
+        }
+      ],
+      "left": [
+        {
+          "what": "Each activated bomb face spawns a Walking Bomb (a gnome bomb that follows him) every 10-25 s; players deactivate faces with the buttons",
+          "spell": 11504,
+          "why": "summons of adds placed by the script and the gnome faces of the instance"
+        },
+        {
+          "what": "Phase change at 50 % life (yell); the timers carry over across the phase, approximated by the hp windows above",
+          "why": "phase change"
+        },
+        {
+          "what": "Activate Bomb A (11511): first at 10-15 s, then every 12-17 s, on self, life 50-100 %",
+          "spell": 11511,
+          "why": "models nothing the fight plays (the importer refused it); phase 1: activates a random bomb face"
+        },
+        {
+          "what": "Activate Bomb B (11795): first at 0-0 s, then every 6-12 s, on self, life 0-50 %",
+          "spell": 11795,
+          "why": "models nothing the fight plays (the importer refused it); phase 2: activates a random bomb face, faster"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+import { test, expect } from '@playwright/test';
+import { watchErrors, boot, bagSave, inZone, SHOTS, setSpeed } from './playthrough/fixture.ts';
+
+test('the party frames: a partner’s auras under their bars, their tags in the tooltip of their portrait or name', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': bagSave() });
+  await inZone(page);
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    g.settings.invitePolicy = 'none';
+    const mate = (name: string, cls: string, role: string, extra: object) => ({ name, cls, race: 'humain', gender: 'f', role, traits: [], known: [], hp: 100, mana: 100, level: 20, ...extra });
+    g.group.push(
+      mate('Soigne', 'Prêtre', 'heal', { traits: ['pro', 'ninja'], known: ['pro', 'ninja'], temp: true, questsLeft: 2 }),
+      mate('Bouclidur', 'Guerrier', 'tank', { guild: true }),
+      mate('Archere', 'Chasseur', 'dps', { race: 'nain' }),
+    );
+    g.touch('party');
+  });
+  const frame = page.locator('#party .pf:not(.ppet)').first();
+  await expect(frame.locator('.pa .bf').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('#party .tg')).toHaveCount(0);
+
+  // Every name sits on the friendly blue bar; a partner's small pet frame has no name, so no bar.
+  await expect(page.locator('#unit > .tnb')).toHaveCount(1);
+  expect(await page.locator('#unit > .tnb').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(20, 28, 156)');
+  await expect(page.locator('#party .pf:not(.ppet) > .tnb')).toHaveCount(3);
+  await expect(page.locator('#party .ppet > .tnb')).toHaveCount(0);
+
+  // An aura's own tooltip, on the partner's row.
+  await frame.locator('.pa .bf').first().hover();
+  await expect(page.locator('#tip')).toContainText('Permanent');
+  await page.mouse.move(5, 5);
+  await expect(page.locator('#tip')).toBeHidden();
+
+  // A hunter's row goes under their pet's bar, clear of it, and answers over the pet frame's box.
+  const hunter = page.locator('#party .pf:not(.ppet)').nth(2);
+  const row = hunter.locator('.pa .bf').first();
+  await expect(row).toBeVisible();
+  const petBar = await page.locator('#party .ppet .bar').boundingBox();
+  const rowBox = await row.boundingBox();
+  expect(rowBox!.y).toBeGreaterThanOrEqual(petBar!.y + petBar!.height);
+  await row.hover();
+  await expect(page.locator('#tip')).toContainText('Permanent');
+  await page.mouse.move(5, 5);
+  await expect(page.locator('#tip')).toBeHidden();
+
+  // The portrait and the name say who they are, and what the tags used to.
+  for (const spot of ['.por', '.pfn']) {
+    await frame.locator(spot).hover({ force: true });
+    await expect(page.locator('#tip')).toContainText('Soigne');
+    await expect(page.locator('#tip')).toContainText('de niveau');
+    await expect(page.locator('#tip')).toContainText('pro');
+    await expect(page.locator('#tip')).toContainText('ninja');
+    await expect(page.locator('#tip')).toContainText('Encore 2 quêtes');
+    await page.mouse.move(5, 5);
+    await expect(page.locator('#tip')).toBeHidden();
+  }
+  await page.locator('#party .pf:not(.ppet)').nth(1).locator('.pfn').hover();
+  await expect(page.locator('#tip')).toContainText('Recrue de ta future guilde');
+  await page.screenshot({ path: `${SHOTS}/party-auras-tip.png` });
+  await page.mouse.move(5, 5);
+
+  // The unit menu: « Exclure du groupe » puts a zone partner out at once (the hunter's frame goes).
+  await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(3);
+  await page.locator('#party .pf:not(.ppet)').nth(2).locator('.pfn').click({ button: 'right' });
+  await expect(page.locator('#unitMenu .umi')).toHaveText(['Inspecter', 'Profil', 'Exclure du groupe', 'Annuler']);
+  await page.locator('#unitMenu .umi', { hasText: 'Exclure du groupe' }).click();
+  await expect(page.locator('#unitMenu')).toBeHidden();
+  await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(2, { timeout: 15_000 });
+
+  // « Profil »: a partner who is nobody's member opens the small window (« ? » for the mastery, the quests left, the verdict);
+  // a member of the guild opens the guild window on their row.
+  await page.locator('#party .pf:not(.ppet)').first().locator('.pfn').click({ button: 'right' });
+  await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
+  const profile = page.locator('#wProfile');
+  await expect(profile).toBeVisible();
+  await expect(profile.locator('.strh')).toContainText('Soigne');
+  await expect(profile).toContainText(/Encore \d quêtes? avec toi/);
+  await expect(profile.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(profile).toContainText('« ninja » vu');
+  await expect(profile).toContainText('✗');
+  await page.mouse.move(5, 5);
+  await page.screenshot({ path: `${SHOTS}/party-profile.png` });
+  await profile.locator('.strx').click();
+  await expect(profile).toBeHidden();
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    g.player.guild.members.push({ name: 'Bouclidur', cls: 'Guerrier', role: 'tank', race: 'humain', gender: 'f', level: 20, loyalty: 60, gs: 120, xp: 0, traits: [], dkp: 0, online: true, nextToggle: 1e12 });
+    g.touch('guild', 'party');
+  });
+  await page.locator('#party .pf:not(.ppet)').nth(1).locator('.pfn').click({ button: 'right' });
+  await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
+  await expect(page.locator('#wGuild')).toBeVisible();
+  await expect(page.locator('#wGuild .ftitle')).toHaveText('Guilde');
+  await expect(page.locator('#wGuild .grow.on')).toHaveAttribute('data-gsel', 'Bouclidur');
+  await expect(page.locator('#wGuild .gpane')).toContainText('Bouclidur');
+  await expect(profile).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.mouse.move(5, 5);
+
+  // A debuff in a fight wears the client's border in its dispel's color.
+  await setSpeed(page, 8);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.zone.phase), { timeout: 90_000 }).toBe('fight');
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    ga.setSpeed(0);
+    const f = ga.game.zone.fight;
+    const foe = f.combat.units.get(f.foeIds[0]);
+    const poison = ga.game.content.spells[744];
+    const u = f.combat.units.get('m:Soigne');
+    for (let k = 0; k < 30 && !u.auras.some((a: any) => a.spell === poison); k++) f.combat.castNow(foe, poison, u);
+  });
+  await expect(frame.locator('.pa .bf.bd')).toHaveCount(1, { timeout: 5_000 });
+  await expect(frame.locator('.pa .bf.bd .bb')).toHaveCount(1);
+  await page.screenshot({ path: `${SHOTS}/party-auras-debuff.png` });
+  await frame.locator('.pa .bf.bd').hover();
+  await expect(page.locator('#tip')).toContainText('Reste');
+  expect(errors).toEqual([]);
+});

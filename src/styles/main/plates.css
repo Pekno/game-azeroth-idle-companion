@@ -1,0 +1,13 @@
+/* Names over heads (ui/plates.ts): placed each frame over the scene. */
+.plates{position:absolute;left:0;top:0;width:var(--sw,1152px);height:var(--sh,648px);pointer-events:none;overflow:hidden}
+.plate{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:0 3px 2px;font:12px/1.05 var(--f-body);white-space:nowrap;text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,0 1px 3px #000;pointer-events:auto;cursor:default}
+.plate small{font-size:10px;font-weight:500;color:#c8ccd8}
+.plate small.gown{color:#40fb40}
+.plate.me::after{content:'';margin-top:1px;border:4px solid transparent;border-top:5px solid #ffd36b;border-bottom:0;filter:drop-shadow(0 1px 0 #000)}
+.plate .php{display:block;width:46px;height:5px;margin-top:2px;background:#240a08;border:1px solid #000;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.plate.bare .php{width:30px;height:4px}
+.plate .php>i{display:block;height:100%;background:linear-gradient(#e85a48,#b8362a)}
+/* Classic's nameplate: the skull in the level's place right of the bar, the elite dragon over the bar's right end. */
+.plate .prow{position:relative;display:flex;align-items:center;gap:2px}
+.plate .pskull{display:block}
+.plate .pdragon{position:absolute;right:-12px;top:50%;transform:translateY(-50%);pointer-events:none}

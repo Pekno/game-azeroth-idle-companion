@@ -1,0 +1,13 @@
+/*
+ * The UI's resolution (src/assets/native.ts): the client's frames, bars, controls and icons are cut from the atlas at source
+ * resolution and smoothed like the client's own; what is drawn in pixels stays pixelated: every canvas (the scenes),
+ * the sprite sheets and the portraits cut from them (the zone maps and the minimap are native, smoothed). This is the last slice, so its !important rules win over the
+ * `image-rendering:pixelated` literals of the slices above it.
+ * The border-image slices written as literals above count image pixels: the skin's variables carry them times the picture's scale.
+ */
+.screen *,.screen *::before,.screen *::after{image-rendering:auto!important}
+.screen canvas,.screen .world,.screen .csprite,.screen #target .por,.screen #petf .por,.screen .pf.pet .por,.screen .gvframed .fring,.screen .fring,.screen .por,.screen #upor,.screen .mpor{image-rendering:pixelated!important}
+.screen canvas.wnat{image-rendering:auto!important}
+.screen :is(.qpb,.bact){border-image-slice:0 var(--pb-sl) fill}
+.screen .mplate{border-image-slice:0 var(--ml-sl,3) fill}
+.screen .achrow.achsm{border-image-slice:0 var(--achrow-sl) fill}

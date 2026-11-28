@@ -1,0 +1,46 @@
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
+import { rareUp, zoneRares } from '../../src/sim/rares.ts';
+import { CONTENT, game, saveWith } from './helpers/content.ts';
+
+/*
+ * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 2 game hours of the autopilot,
+ * crosses a zone change and sees a down rare come back. The hash was recorded on the code BEFORE the climb's speed-up (the
+ * rares' return stored as a game time, the travel question remembered): no step of that work may re-record it, a difference is a
+ * bug of the optimisation, never a balance move.
+ */
+
+const SEED = 7;
+const START = 'zone:14';
+const HOURS = 2;
+const RARE_LEFT_MS = 5 * 60_000;
+const hash = (g: ReturnType<typeof game>): string => createHash('sha1').update(fingerprint(g)).digest('hex');
+
+const zone = CONTENT.zones.find((z) => z.id === START)!;
+const rare = zoneRares(zone)[0];
+const save = (): ReturnType<typeof saveWith> =>
+  saveWith({ zone: START, level: zone.maxLevel, xp: 0, settings: { ...saveWith().settings, autoTravel: true }, rareDown: { [rare.id]: RARE_LEFT_MS } });
+
+describe('a replayed climb session', () => {
+  const g = game(SEED, save());
+  const startZone = g.player.zone;
+  const downAtStart = !rareUp(g.player, rare);
+  simulate(g, HOURS * 3_600_000, {});
+
+  it('starts with the rare down, leaves the zone and sees the rare come back', () => {
+    expect(downAtStart).toBe(true);
+    expect(g.player.zone).not.toBe(startZone);
+    expect(rareUp(g.player, rare)).toBe(true);
+  });
+
+  it('ends on the pinned fingerprint', () => {
+    // Recorded on 2026-11-28 on the code before issue #307 (rares counted down per tick, travel asked every tick).
+    expect(hash(g)).toBe('fc478656890c766f07afba8eccf4646e1edea3b8');
+  });
+
+  it('replays from its seed and journal to the same fingerprint', () => {
+    const r = replay({ content: CONTENT, seed: SEED, save: saveWith(save()) }, g.journal, g.tick);
+    expect(fingerprint(r)).toBe(fingerprint(g));
+  });
+});

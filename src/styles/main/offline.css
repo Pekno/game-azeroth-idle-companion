@@ -1,0 +1,14 @@
+/* the offline catch-up (ui/offline.ts): its progress bar, then « Pendant ton absence » */
+.prop.offl{width:480px}
+.prop.oprog{width:340px;margin-top:170px}
+.offl .otxt{text-align:center;font-size:15px;margin-top:8px;font-variant-numeric:tabular-nums}
+.offl .osub{text-align:center;color:var(--muted);font-size:14px;margin-top:2px}
+.offl .ocap{text-align:center;color:#ff9a7a;font-size:13px;margin-top:6px}
+.offl .olines{display:grid;gap:4px;font-size:14px;margin:0 0 8px}
+.offl .omut{color:var(--muted)}
+.offl .orolls .btn{margin-left:8px}
+.offl .ogrey{color:#ff9a7a}
+.offl .ogrey .btn{display:block;margin:4px auto 0}
+.offl .ohl{display:grid;gap:3px;font-size:13px;color:var(--gold);margin-top:4px}
+.offl .obest{cursor:help}
+.offl .stats .onw{white-space:nowrap}

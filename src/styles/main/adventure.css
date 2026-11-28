@@ -1,0 +1,39 @@
+/* the Aventure window (A, ui/adventure.ts), in the dialog's border: its « Règles » tab, the hero's standing rules, and its « Butin » tab (the loot history), the two tabs hanging under it, tucked behind its bottom edge;
+   two columns of sections, each under its gold header, the dialog's divider between two. The left column is as wide as
+   the meals' dropdowns need to name their tier (« Toujours la meilleure (Refreshing Spring Water) »), the right one takes
+   the rest. The window ends where the backpack starts (164 + 596 = 760) and above the main menu bar; its tallest state (a
+   druid, who drinks, with the longest notes picked) holds without scrolling. The bag's « Aventure » link */
+#wAdv{left:calc(50% - 316px);top:14px;width:596px}
+#wAdv .wb{max-height:calc(var(--sh,648px) - 14px - 28px - 2 * var(--dlg-in, 8px) - var(--hud-bottom, 66px) - 6px - 10px)}
+#wAdv .ftabs{position:absolute;left:14px;top:calc(100% + var(--dlg-in, 8px) - 10px)}
+#wAdv .cat.ftab{position:relative}
+/* the loot history (« Butin » tab): a header per outing or run, its rows in two columns */
+.lh{display:flex;flex-direction:column;gap:6px}
+.lhg{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.lhg .eqs{padding:2px 0;min-width:0}
+.lhg .eqi{width:28px;height:28px}
+.lhi{flex:1;min-width:0}
+.lhn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.lhs,.lhw{font-size:11px;color:var(--muted)}
+.advg{display:grid;grid-template-columns:282px minmax(0,1fr);gap:0 14px;align-items:start}
+.advc{display:flex;flex-direction:column;min-width:0}
+.advs{display:flex;flex-direction:column;gap:2px;font-size:12px}
+.advh{display:flex;align-items:baseline;gap:8px;font-size:14px;color:#ffd100;text-shadow:0 1px 0 #000}
+.advhn{font-size:11px;color:var(--muted);text-shadow:none}
+.advan{font-size:11px;color:var(--muted)}
+.advd{margin:4px 0 2px}
+.advs .dr{font-size:12px;padding:0}
+.advs .rline.advr{font-size:12px;color:var(--text)}
+.advs .rline.rhold{white-space:normal}
+.advk{display:flex;align-items:center;gap:6px}
+.advki{flex:none;display:flex}
+.advs .sel{width:100%;max-width:100%;height:26px;line-height:14px;font-size:12px}
+.advl{display:flex;flex-direction:column;gap:2px}
+.advl.in{flex-direction:row;align-items:center;gap:6px;white-space:nowrap}
+.advl.in .sel{flex:1;min-width:0}
+.advs .sel.advpick{font-size:11px}
+.advn{margin-top:0;line-height:1.2}
+.advn.advbad{color:#ff9a7a}
+.alink{padding:0;background:none;border:0;font:inherit;color:var(--gold);text-decoration:underline;text-underline-offset:2px}
+.alink:hover{color:#fff}
+.radv{margin-top:2px}

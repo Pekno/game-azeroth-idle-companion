@@ -1,0 +1,418 @@
+import { PROFESSIONS, QUALITIES, type ProfessionId } from '../content/types.ts';
+import { CONFIG } from './config.ts';
+import type { SimEvent } from './events.ts';
+import type { Game } from './game.ts';
+import { stopDummy } from './dummy.ts';
+import { autopilot, type PilotOptions } from './headless.ts';
+import { habitShare } from './habit.ts';
+import { itemScore } from './items.ts';
+import { grayLevel } from './levels.ts';
+import { isJunk } from './player.ts';
+import { firstDungeonLevel } from './queue.ts';
+import { profName } from './professions.ts';
+import { factionById, reputationRank } from './reputation.ts';
+import { fnv1a } from './rng.ts';
+import { statOf } from './stats.ts';
+import { xpToLevel } from './scale.ts';
+import type { Seg } from './text.ts';
+import type { DungeonHabit, Item, Quality } from './types.ts';
+
+/*
+ * The offline catch-up (the roadmap's step 4, Poke'Catch's): the time the player was away, measured by the UI (the save's
+ * `savedAt`, or the moment the tab was hidden: the sim never reads the clock), is played at once as the zone would have
+ * played it, up to CONFIG.offline.capMs, then summed up in an OfflineReport for the summary on return. The same sim and
+ * the same rules as live play, piloted by the player's own settings: outings, quests, meals, the nights at the Town with
+ * the innkeeper and the Forge as they are set, deaths and ghost runs, the hearthstone, auto-travel when it is on, the
+ * rares and their respawns. Never a raid, and a hero in a run when they left is not caught up (the run waits). Random dungeons
+ * take a share of the time (the player's own habit, CONFIG.offline.dungeons.share with no history, R4): the pilot queues on the ticks where the runs' time is under the
+ * share of the time played, with the player's own roll policy, recruitment and wishlist; the runs are real, at Classic's full
+ * XP and loot. A run is not in the save, so one still going at the end plays on (up to `overrunMs`, then the group gives up).
+ * The guild's members live meanwhile as they do live (guild.ts guildStep: their sessions, their own climb and dungeons),
+ * and the absence's share comes on top at the end (guild.ts offlineMembers). Every command the pilot sends is journaled, so the
+ * game's seed, its save and its journal still replay it.
+ *
+ * It plays in slices (beginCatchUp, playCatchUp, endCatchUp), so the UI can spread it over frames with a progress bar;
+ * catchUp plays it all at once (tests, the balance script).
+ */
+
+const O = CONFIG.offline;
+
+/** Game ms played between two drains of the events (the game keeps 2000 at most: a minute of the zone is a few dozen). */
+const SLICE_MS = 60_000;
+
+/** The highlights a report keeps: the chat's marked lines (events.ts ChatMark), the last level reached first, a faction's last rank once. */
+const MAX_HIGHLIGHTS = 6;
+
+/**
+ * The pilot of an absence: the player's own settings play (the roll policy, auto-travel, the invitations their policy
+ * accepts by itself, the inn's window running out its timer); nobody answers the rest (an invitation waiting for an
+ * answer is declined, a partner leaving is let go), and nothing is bought: those are the player's calls.
+ */
+export const OFFLINE_PILOT: Readonly<PilotOptions> = { shop: 'wait', acceptInvites: false, recruit: false, kickNinjas: false, away: true, talents: false };
+
+/** The catch-up's seed for a session's (main.ts): its own streams, so the live session after it doesn't redraw them. */
+export const offlineSeed = (sessionSeed: number): number => fnv1a(`offline:${sessionSeed}`) >>> 1;
+
+/** What an absence gave, before and after the player (and the events of the catch-up), for the summary on return. */
+export interface OfflineReport {
+  /** The absence measured by the UI, the game time played (at most CONFIG.offline.capMs), and whether the cap cut it. */
+  absent: number;
+  played: number;
+  capped: boolean;
+  /** The hero's level before and after, and the XP points gained (the genre's). */
+  level: { from: number; to: number };
+  xp: number;
+  /** Copper: earned (coins, quests, chests, the innkeeper's buy-back), spent on food and drink and at the Forge, and the difference. */
+  gold: { earned: number; supplies: number; repairs: number; net: number };
+  quests: number;
+  /** Outings ended at the Town's inn (a night each). */
+  outings: number;
+  deaths: number;
+  /** The road's PvP steps (CONFIG.pvp): the fights played, the deaths in them (counted in `deaths` too) and the honorable kills. */
+  pvp: { fights: number; deaths: number; hks: number };
+  /** The items the hero got and kept, by quality: worn at the end, or in the bag and not for the innkeeper. */
+  items: Record<Quality, number>;
+  /** The best of them (quality, then score). */
+  best: Item | null;
+  /** The rares killed, by monster id. */
+  rares: Array<{ id: string; name: string; kills: number }>;
+  /** The zones' factions the hero gained with: the points gained, the standing reached, and whether it is a new rank. */
+  reputation: Array<{ id: string; name: string; gained: number; points: number; rank: string; up: boolean }>;
+  /** The members who gained levels (the companion on the road with the hero, the others on their own). */
+  members: Array<{ name: string; from: number; to: number }>;
+  memberLevels: number;
+  /**
+   * The gathering professions the hero used or rose in (« Minage 37 → 52 »), each with what it gathered (`gathers`: the
+   * nodes mined or picked, the corpses skinned); then the resource nodes the hero gathered and the corpses they skinned, in all.
+   */
+  professions: Array<{ id: ProfessionId; name: string; from: number; to: number; gathers: number }>;
+  nodes: number;
+  skins: number;
+  /** The zone the absence started in and the one it ended in (auto-travel). */
+  zone: { from: string; to: string };
+  /**
+   * The game ms the hero spent in a zone grey to them (its top at their gray level or under: almost no XP, zone.ts zoneMobs' farming ground),
+   * and the last such zone's id ('' when none): the summary says it, with the auto-travel setting that would have moved them on (#97).
+   */
+  grey: { ms: number; zone: string };
+  /** The hero was in the queue: it was left. */
+  leftQueue: boolean;
+  /** The random dungeons played meanwhile (R4): the runs that ended, how, the group's wipes, the hero's rolls that ran out unanswered, and the dungeons by name. */
+  dungeons: { runs: number; done: number; gaveUp: number; kicked: number; wipes: number; rollsLapsed: number; names: Array<{ name: string; n: number }> };
+  /** A few of the chat's gold lines (level reached, new ranks, collections, zones completed, wishes got). */
+  highlights: Seg[][];
+}
+
+/** The player as the report compares it. */
+interface Snapshot {
+  level: number;
+  xp: number;
+  gold: number;
+  spent: number;
+  repaired: number;
+  quests: number;
+  pvp: { fights: number; deaths: number; hks: number };
+  rares: Record<string, number>;
+  reputations: Record<string, number>;
+  levels: Map<string, number>;
+  skills: Partial<Record<ProfessionId, number>>;
+  zone: string;
+}
+
+/** A catch-up under way: its game, how much it plays, and what it has counted so far. */
+export interface CatchUpRun {
+  readonly game: Game;
+  readonly absent: number;
+  /** The cap it was given, and the game ms to play (the absence, capped, in whole ticks). */
+  readonly cap: number;
+  readonly total: number;
+  /** The wall-clock ms the absence began (the save's `savedAt`, the hide time), 0 unknown: the achievements earned meanwhile are dated from it. */
+  readonly since: number;
+  played: number;
+  /** The share of the absence the runs may take (the player's own habit, habit.ts; CONFIG.offline.dungeons.share with no history; 0: zone only). */
+  readonly share: number;
+  /** The player's habit as the absence found it: the catch-up is not online play, endCatchUp puts it back. */
+  readonly habit: DungeonHabit;
+  /** The game ms the hero spent in a run, and the ms played past the end to finish a run (the overrun). */
+  dungeonMs: number;
+  over: number;
+  /** The game ms spent in a zone grey to the hero, and the last one (OfflineReport.grey). */
+  readonly grey: { ms: number; zone: string };
+  /** The level the first dungeon unlocks at (queue.ts firstDungeonLevel): under it the pilot never queues, so no red line in the chat. */
+  readonly firstDungeon: number;
+  readonly leftQueue: boolean;
+  readonly before: Snapshot;
+  readonly got: Item[];
+  deaths: number;
+  outings: number;
+  /** The hero's own gatherings (the `gather` events): nodes, and corpses skinned. */
+  nodes: number;
+  skins: number;
+  /** The same, by profession (a node is one, a skinning counts its corpses). */
+  readonly gathers: Partial<Record<ProfessionId, number>>;
+  /** The runs counted so far (the `summary` events) and the hero's rolls that lapsed. */
+  readonly dungeons: OfflineReport['dungeons'];
+  /** The marked chat lines by what they are about (a later one replaces an earlier one there: the last level, a faction's last rank). */
+  readonly highlights: Map<string, Seg[]>;
+}
+
+/** XP points from level 1 to where the hero stands (player.xp is the fraction of the level). */
+export function xpTotal(level: number, xp: number): number {
+  let s = 0;
+  for (let l = 1; l < level; l++) s += xpToLevel(l);
+  return s + (level < CONFIG.levels.max ? xp * xpToLevel(level) : 0);
+}
+
+function snapshot(g: Game): Snapshot {
+  const p = g.player;
+  return {
+    level: p.level,
+    xp: p.xp,
+    gold: p.gold,
+    spent: g.zone.spent,
+    repaired: g.zone.repaired,
+    quests: g.zone.quests,
+    pvp: { fights: statOf(g, 'pvpFights'), deaths: statOf(g, 'pvpDeaths'), hks: statOf(g, 'honorKills') },
+    rares: { ...p.rares },
+    reputations: { ...p.reputations },
+    levels: new Map(g.members.map((m) => [m.name, m.level])),
+    skills: Object.fromEntries(Object.entries(p.professions).map(([id, v]) => [id, v.skill])),
+    zone: p.zone,
+  };
+}
+
+/**
+ * Why an absence is not caught up: under CONFIG.offline.minMs (a plain resume), or the hero in a dungeon or a raid (the
+ * run waits for the player). Null when it is.
+ */
+export function catchUpBlock(g: Game, absentMs: number, minMs: number = O.minMs): 'short' | 'dungeon' | null {
+  if (!(absentMs >= minMs)) return 'short';
+  if (g.mode !== 'zone' || g.run) return 'dungeon';
+  return null;
+}
+
+/**
+ * Starts the catch-up of `absentMs` of absence (capped at `capMs`): null when catchUpBlock says no. A queue is left (the
+ * chat says it); the events not drained yet are dropped (the UI flushes them first).
+ */
+export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {}): CatchUpRun | null {
+  if (catchUpBlock(g, absentMs, opts.minMs)) return null;
+  // An absence never plays the training dummy: its fight ends here, its meters are kept (dummy.ts).
+  stopDummy(g);
+  const cap = opts.capMs ?? O.capMs;
+  const total = Math.floor(Math.min(absentMs, cap) / CONFIG.tickMs) * CONFIG.tickMs;
+  g.takeEvents();
+  const leftQueue = !!g.queue;
+  if (leftQueue) g.dispatch({ type: 'leaveQueue' });
+  // The level's highlight first, whenever it comes.
+  const highlights = new Map<string, Seg[]>([['level', []]]);
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, before: snapshot(g), got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+}
+
+function count(run: CatchUpRun, e: SimEvent): void {
+  switch (e.type) {
+    case 'death':
+      run.deaths++;
+      break;
+    case 'item':
+    case 'bagWorn':
+      run.got.push(e.item);
+      break;
+    case 'inn':
+      if (e.leg === 'stay') run.outings++;
+      break;
+    case 'gather':
+      if (e.who === 'me') {
+        if (e.prof === 'skinning') run.skins += e.uses;
+        else run.nodes++;
+        run.gathers[e.prof] = (run.gathers[e.prof] ?? 0) + (e.prof === 'skinning' ? e.uses : 1);
+      }
+      break;
+    case 'summary': {
+      const d = run.dungeons;
+      d.runs++;
+      if (e.kind === 'done') d.done++;
+      else if (e.kind === 'gaveUp') d.gaveUp++;
+      else d.kicked++;
+      d.wipes += e.wipes;
+      const row = d.names.find((x) => x.name === e.dungeon);
+      if (row) row.n++;
+      else d.names.push({ name: e.dungeon, n: 1 });
+      break;
+    }
+    case 'rollLapsed':
+      run.dungeons.rollsLapsed++;
+      break;
+    case 'chat':
+      if (e.mark) run.highlights.set(e.mark === 'level' ? 'level' : e.of ? `${e.mark}:${e.of}` : `${e.mark}#${run.highlights.size}`, e.segs);
+      break;
+  }
+}
+
+/**
+ * Plays `ms` of game time tick by tick (what `simulate` does), the pilot queueing for a random dungeon on the ticks where it
+ * is time for one: the share is on, the runs' time is under the share of the time played (`offset` ms into the slice
+ * included), and at least CONFIG.offline.dungeons.minLeftMs of the absence is left. With `queueing` off (the overrun) it
+ * never does. Counts the ticks spent in a run. In the overrun it stops the tick the hero is back in the zone with no queue.
+ */
+function playSlice(run: CatchUpRun, ms: number, queueing: boolean): void {
+  const g = run.game;
+  const ticks = Math.round(ms / CONFIG.tickMs);
+  const D = O.dungeons;
+  const open = queueing && run.share > 0;
+  const queuePilot: PilotOptions = open ? { ...OFFLINE_PILOT, queue: { roles: [g.hero.role], random: true, dungeons: [] } } : OFFLINE_PILOT;
+  for (let i = 0; i < ticks; i++) {
+    if (!queueing && settled(g)) return;
+    const now = run.played + i * CONFIG.tickMs;
+    autopilot(g, open && g.player.level >= run.firstDungeon && run.dungeonMs < run.share * now && run.total - now >= D.minLeftMs ? queuePilot : OFFLINE_PILOT);
+    g.step(CONFIG.tickMs);
+    if (g.mode === 'dungeon') run.dungeonMs += CONFIG.tickMs;
+    else if (greyZone(g)) {
+      run.grey.ms += CONFIG.tickMs;
+      run.grey.zone = g.player.zone;
+    }
+  }
+}
+
+/** The hero's zone is grey to them: its top at their gray level or under (levels.ts grayLevel; zone.ts zoneMobs farms it). */
+export const greyZone = (g: Game): boolean => g.mode === 'zone' && g.zoneDef().maxLevel <= grayLevel(g.player.level);
+
+/** The hero is back in the zone with nothing under way in the finder: the catch-up can end. */
+const settled = (g: Game): boolean => g.mode === 'zone' && !g.run && !g.queue;
+
+/**
+ * The end of the absence reached: a run still going plays on, a slice per call, `played` staying at the total. A queue not
+ * yet on its way is left; past CONFIG.offline.dungeons.overrunMs the group gives up (a journaled command), so the loop ends.
+ */
+function playOverrun(run: CatchUpRun): void {
+  const g = run.game;
+  if (g.queue && g.mode === 'zone' && (g.queue.phase !== 'go' || run.over >= O.dungeons.overrunMs)) g.dispatch({ type: 'leaveQueue' });
+  if (g.run && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'giveUpRun' });
+  if (settled(g)) return;
+  if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.played });
+  playSlice(run, SLICE_MS, false);
+  for (const e of g.takeEvents()) count(run, e);
+  run.over += SLICE_MS;
+}
+
+/**
+ * Plays up to `ms` more of the catch-up, a slice at a time, counting the events. True once it has played it all and no run
+ * is left going (a run crossing the end plays on, one slice per call, up to the overrun).
+ */
+export function playCatchUp(run: CatchUpRun, ms: number = Infinity): boolean {
+  const g = run.game;
+  let left = Math.min(ms, run.total - run.played);
+  while (left > 0) {
+    const slice = Math.min(SLICE_MS, left);
+    // The clock of the slice about to be played (sim never reads the wall clock), when the absence's start is known.
+    if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.played });
+    playSlice(run, slice, true);
+    for (const e of g.takeEvents()) count(run, e);
+    run.played += slice;
+    left -= slice;
+  }
+  if (run.played < run.total) return false;
+  while (!settled(g)) {
+    playOverrun(run);
+    if (ms !== Infinity) break;
+  }
+  return settled(g);
+}
+
+/** Ends the catch-up: the guild's members progress for the time played (a journaled command), and the report. */
+export function endCatchUp(run: CatchUpRun): OfflineReport {
+  const g = run.game;
+  const p = g.player;
+  const b = run.before;
+  g.dispatch({ type: 'guildAway', hours: run.played / 3_600_000 });
+  p.awayHabit = { ...run.habit };
+  g.takeEvents();
+  // What the hero got and still has: worn (a bag too), or in the bag and not for the innkeeper. The bag holds copies (player.ts
+  // bagPut) and worn items wear: each item got is matched with one owned that reads the same but for those.
+  const worn = new Set([...Object.values(p.equipment), ...p.bags]);
+  const owned = new Map<string, Item[]>();
+  for (const it of [...worn, ...p.bag]) if (it) owned.set(sameness(it), [...(owned.get(sameness(it)) ?? []), it]);
+  const kept = run.got.filter((it) => {
+    const list = owned.get(sameness(it)) ?? [];
+    const k = list.findIndex((o) => worn.has(o) || !isJunk(g, o));
+    if (k < 0) return false;
+    list.splice(k, 1);
+    return true;
+  });
+  const items = Object.fromEntries(QUALITIES.map((q) => [q, 0])) as Record<Quality, number>;
+  for (const it of kept) items[it.quality]++;
+  const rank = (q: Quality) => QUALITIES.indexOf(q);
+  const best = kept.reduce<Item | null>((a, it) => (!a || rank(it.quality) > rank(a.quality) || (it.quality === a.quality && itemScore(it) > itemScore(a)) ? it : a), null);
+  const mobName = (id: string) => g.content.zones.flatMap((z) => z.mobs).find((m) => m.id === id)?.name ?? id;
+  const rares = Object.entries(p.rares)
+    .map(([id, n]) => ({ id, name: mobName(id), kills: n - (b.rares[id] ?? 0) }))
+    .filter((r) => r.kills > 0);
+  const reputation = Object.entries(p.reputations).flatMap(([id, points]) => {
+    const was = b.reputations[id] ?? 0;
+    if (points <= was) return [];
+    const now = reputationRank(points);
+    return [{ id, name: factionById(g, id)?.name ?? id, gained: points - was, points, rank: now.name, up: now.id !== reputationRank(was).id }];
+  });
+  const members = g.members.flatMap((m) => {
+    const from = b.levels.get(m.name);
+    return from !== undefined && m.level > from ? [{ name: m.name, from, to: m.level }] : [];
+  });
+  // A profession learned during the absence has no before: it is not counted, and one forgotten has no after.
+  const professions = PROFESSIONS.flatMap((id) => {
+    const from = b.skills[id];
+    const to = p.professions[id]?.skill;
+    const gathers = run.gathers[id] ?? 0;
+    return from !== undefined && to !== undefined && (to > from || gathers > 0) ? [{ id, name: profName(g.content, id), from, to, gathers }] : [];
+  });
+  const supplies = g.zone.spent - b.spent;
+  const repairs = g.zone.repaired - b.repaired;
+  const net = p.gold - b.gold;
+  const highlights = [...run.highlights.values()].filter((s) => s.length).slice(0, MAX_HIGHLIGHTS);
+  return {
+    absent: run.absent,
+    played: run.played,
+    capped: run.absent > run.cap,
+    level: { from: b.level, to: p.level },
+    xp: Math.round(xpTotal(p.level, p.xp) - xpTotal(b.level, b.xp)),
+    gold: { earned: net + supplies + repairs, supplies, repairs, net },
+    quests: g.zone.quests - b.quests,
+    outings: run.outings,
+    deaths: run.deaths,
+    pvp: { fights: statOf(g, 'pvpFights') - b.pvp.fights, deaths: statOf(g, 'pvpDeaths') - b.pvp.deaths, hks: statOf(g, 'honorKills') - b.pvp.hks },
+    items,
+    best,
+    rares,
+    reputation,
+    members,
+    memberLevels: members.reduce((s, m) => s + m.to - m.from, 0),
+    professions,
+    nodes: run.nodes,
+    skins: run.skins,
+    zone: { from: b.zone, to: p.zone },
+    grey: { ...run.grey },
+    leftQueue: run.leftQueue,
+    dungeons: { ...run.dungeons, names: run.dungeons.names.map((x) => ({ ...x })) },
+    highlights,
+  };
+}
+
+/** An item as it reads but for its stack count, its durability and its cell in the bag (a bag copy, a worn piece, are the same item). */
+const sameness = (it: Item): string => JSON.stringify({ ...it, count: undefined, dur: undefined, cell: undefined });
+
+/** Overrides for tests and tools: the cap and the minimum (CONFIG.offline's by default). */
+export interface CatchUpOptions {
+  capMs?: number;
+  minMs?: number;
+  /** The wall-clock ms the absence began: the achievements earned meanwhile are dated from it (a `clock` command per slice). */
+  since?: number;
+  /** The share of the absence played in random dungeons (default: the player's habit, habit.ts, when the hero's « Donjons en mon absence » is on, else 0). */
+  dungeonShare?: number;
+}
+
+/** The whole catch-up at once: null when catchUpBlock says no (too short, or in a dungeon). */
+export function catchUp(g: Game, ms: number, opts: CatchUpOptions = {}): OfflineReport | null {
+  const run = beginCatchUp(g, ms, opts);
+  if (!run) return null;
+  playCatchUp(run);
+  return endCatchUp(run);
+}

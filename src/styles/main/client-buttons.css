@@ -1,0 +1,17 @@
+/* the client's buttons: the panel button and the big button, 3-sliced, their hover glow added over them */
+.gbtn,.gbig{position:absolute;display:block;padding:0 4px;border:solid transparent;border-width:0 var(--gpb-cap);border-image:var(--gpb) 0 var(--gpb-sl) fill / 0 var(--gpb-cap) stretch;background:none;color:#ffd100;font:inherit;font-size:15px;line-height:1;text-shadow:0 1px 0 #000;white-space:nowrap;cursor:pointer;image-rendering:pixelated}
+/* the panel button's face sits a half texture row above its picture's middle (two clear rows under it, one over): the label is
+   centred on the face, not on the box, at 13 px (the face is 15 px tall: at 15 px the capitals filled it) */
+.gbtn{height:var(--gpb-h);box-sizing:border-box;padding-bottom:3px;font-size:13px}
+.gbtn::after,.gbig::after{content:'';position:absolute;top:0;bottom:0;left:calc(var(--gpb-cap) * -1);right:calc(var(--gpb-cap) * -1);border:solid transparent;border-width:0 var(--gpb-cap);border-image:var(--gpbh) 0 var(--gpb-sl) fill / 0 var(--gpb-cap) stretch;mix-blend-mode:screen;opacity:0;pointer-events:none}
+.gbtn:not(:disabled):hover::after{opacity:1}
+.gbtn:not(:disabled):active,.gbtn.down{border-image-source:var(--gpbd);padding-top:3px}
+.gbtn:disabled{border-image-source:var(--gpbo);color:#808080;cursor:default}
+.gbig{height:var(--gbb-h);box-sizing:border-box;border-width:0 var(--gbb-cap);border-image:var(--gbb) 0 var(--gbb-sl) fill / 0 var(--gbb-cap) stretch;font-size:18px}
+.gbig::after{left:calc(var(--gbb-cap) * -1);right:calc(var(--gbb-cap) * -1);border-width:0 var(--gbb-cap);border-image:var(--gbbg) 0 var(--gbb-sl) fill / 0 var(--gbb-cap) stretch;opacity:.65;animation:gglow 1.8s ease-in-out infinite alternate}
+.gbig:hover::after{border-image-source:var(--gbbh);opacity:1;animation:none}
+.gbig:active{border-image-source:var(--gbbd);padding-top:3px}
+@keyframes gglow{from{opacity:.25}to{opacity:.8}}
+@media (prefers-reduced-motion:reduce){.gbig::after{animation:none}}
+.gbtn:focus-visible{outline:2px solid #ffd100;outline-offset:2px}
+.gbig:focus{outline:0}

@@ -1,0 +1,322 @@
+# The GitHub pipeline
+
+Feature work moves onto GitHub (issue #201, the owner, 2026-11-20): an issue is refined, planned, built, reviewed, tested and released by personas that hand work to each other through the issue and its pull request, and the owner drives with comments.
+This page holds what is built; the reasons are in `docs/design/decisions/tooling-and-workflow.md`.
+
+**All six stages run.** The skeleton, a feature's `refine` and the `plan` came first (v158 to v160, on hosted runners); the build, the review, QA, a bug's refine and the release came together in one version, after #114 had gone through them from the branch (plan to release, 20-21 Nov 2026, about $2.20 at list price in eleven model runs).
+The manager conversation (`/manager`, `docs/commands/agents.md`) is the pipeline's desk on the PC: it reads the board and posts the owner's answers, and builds nothing.
+
+## The stages
+
+| # | Stage | Persona, model | Runs on | Hands off | Then |
+|---|---|---|---|---|---|
+| 1a | `refine` a feature | Game Designer, Sonnet | hosted | the spec: the rule, an ASCII mock of every window changed, the questions each with a recommendation | the plan, or the queue; only questions: waits for the owner (`pipe:spec`) |
+| 1b | `refine` a bug | QA, Sonnet | PC | the repro, a failing test, the proposed fix (the bug's plan) | waits for the owner (`pipe:spec`) |
+| 2 | `plan` | Planner, Opus | hosted (PC with `needs: local`) | numbered steps as a checklist, files, tests, e2e specs, balance blocks, the spec's recommendations it took; or its questions alone | waits for the owner (`pipe:planned`); questions: blocked at `pipe:plan` for his answers |
+| 3 | `build` | Builder, Sonnet | PC | commits, one plan step per run; the draft pull request after the last | the review |
+| 4 | `review` | Reviewer, Haiku | hosted | inline comments and a verdict | QA, or a fix run of the build |
+| 5 | `qa` | the gates with no model, then QA, Sonnet | PC | the gates' result, screenshots against the spec | the release (a batch's member: `pipe:approved`) |
+| 6 | `release` | `npm run release`'s three stages; the Release editor, Sonnet, for the changelog entry and the title | PC | the version | the issue leaves the pipeline |
+
+**The owner approves the plan alone** (2026-11-27: « I only need to approve the plan and once the QA is done it automaticaly get merged/release/batched »): from the plan's `/go`, the build, the review, QA and the release run with no stop.
+- **A feature's spec goes on to its plan** (`onDone`, refine), or to the queue when no slot is free. The spec's questions each carry the designer's recommendation: the planner is told that nobody approved the spec (`SPEC_QUESTIONS_RULE`), takes each recommendation his words do not override, and lists them in the plan's « ## Choices taken from the spec », where he reads them before his `/go`. A `/redo` on the plan reworks it with his answers.
+- **A spec that is only questions** (`specOutcome`: every heading is « Questions for the owner », the designer's file when the issue is too thin) stops at `pipe:spec`; `/go <your answers>` starts the plan with them.
+- **A green QA starts the release**; a batch's member is approved for its batch instead (`pipe:approved`), and the batch's green gate starts its release.
+- What still stops for him: a bug's spec, a blocked stage, a review's question, the planner's questions, a merge's clash of intent, a batch gate's finding. An issue already at `pipe:ready` before the change still takes his `/go` there.
+- **In a batch on autopilot, none of these stops waits for him:** the Game Designer decides each one in his place (« The autopilot » below).
+
+A bug has no plan stage: QA's refine is its plan, so the bug stops after it, and its `/go` starts the build.
+**A plan with no checklist is the planner's questions** (its definition: « the file is `## Questions for the owner` alone »), never a plan to approve (`planOutcome`, #83, 2026-11-22: two questions with no step counted as a plan, the owner's `/go` with his answers started a builder with nothing to build, and the answers reached nobody). It ends the plan stage as ❓ `question`: the issue stays at `pipe:plan`, blocked, holding its slot, and `/go <your answers>` or `/redo <your answers>` reruns the planner with the questions and the answers.
+The build refuses a plan with no step too, before any worktree is made.
+The build keeps no step counter: the plan's checklist is the state, a build run does the first unticked step and reports how many are left.
+
+## The state: one `pipe:*` label
+
+- Active (a stage is running): `pipe:refine`, `pipe:plan`, `pipe:build`, `pipe:review`, `pipe:qa`, `pipe:release`.
+- `pipe:deciding`, beside a stop: the Game Designer is deciding it for the owner (a batch on autopilot, « The autopilot »). The label `autopilot` on a batch's tracking issue is its switch, not a state.
+- Waiting for the owner: `pipe:planned`; `pipe:spec` for a bug's fix or a spec that is only questions; `pipe:ready` no more (an issue that reached it before 2026-11-27 keeps it until his `/go`).
+- A batch's (« Batches » below): `pipe:approved` on a member whose QA passed, waiting for the rest; `pipe:batch` on the batch's tracking issue while its members are on their way. Neither is a stage.
+- `pipe:queued`: the spec is approved and no slot is free.
+- `pipe:blocked`, beside the active label it stopped in: a stage ended early, or a fix loop ran out.
+- `needs: local` is not a state: it sends a feature's refine or plan to the PC (a question the dump or the client's export answers).
+
+An issue enters when a human sets `pipe:refine` (the two issue forms do: `.github/ISSUE_TEMPLATE/bug.yml` also sets `bug`, `feature.yml` sets nothing else) or `pipe:plan` (an existing `task` that needs no refining; on a `bug` it starts the build).
+A label set by a bot starts nothing.
+
+**The issues written before the pipeline are adopted at `pipe:spec`** (`npm run pipeline -- adopt`, the owner, 2026-11-20: « "port" current issue to be supported by this new workflow »): every open `decision`, `task` or `bug` not yet in the pipeline gets the label, and nothing is dispatched, so adopting costs no token and no slot.
+Such an issue is its own spec. Its `/go` works as any spec's: a `task` gets its plan, a `bug` its build, and a `decision` becomes a `task` and gets its plan, so answer the question in the same comment (« /go option 2, and keep the cap »).
+The planner is then briefed with the issue and its whole thread instead of a spec comment (the sessions wrote there from the owner's account). `/redo <what to rework>` sends it to the game designer for a spec first, and a thumbs up on the issue itself is its `/go`.
+A `decided` issue is left out (answered, but not ready by his own word), and so is one with no flow label.
+
+## The owner's commands
+
+A comment of the repository's owner whose first word is one of these, on an issue in the pipeline:
+
+| Command | At `pipe:spec` | At `pipe:planned` | At `pipe:ready` | At `pipe:blocked` |
+|---|---|---|---|---|
+| `/go` | the plan (a bug: the build), or the queue | the build | the release | reruns the stage; with words after it on a blocked refine or plan (the questions it stopped on), reruns it with them, as `/redo` |
+| `/redo <feedback>` | reruns the refine with it | reruns the plan with it | a build run with it | reruns the stage with it; a blocked review: a build run with it and that review |
+| `/stop` | leaves the pipeline (every `pipe:*` label removed) | same | same | same |
+
+`/batch <topic>` and `/batch off` put an issue in a batch or take it out, before its build (« Batches »), and `/batch <topic> auto` switches the batch's autopilot on with it; `/auto` and `/auto off`, on a batch's tracking issue or a member, switch it on or off (« The autopilot »); on a batched issue, `/go` at `pipe:ready` approves it for its batch instead of releasing it; `/go` on a batch's tracking issue is every waiting member's `/go`.
+The feedback is not copied anywhere: the rerun stage is handed the comment's id and reads it.
+While a stage runs or the issue is queued, `/go` and `/redo` are answered and change nothing; `/stop` works from any state, and a stage that ends after it has its report dropped.
+Anything the owner writes after a `/go`, in the same comment or in others before it, reaches the next stage as his answers (`ownerSince`): « /go, then Q1: start at zero ». The planner gets his words since the spec, and every build run his words since the plan (before #83 the builder got neither).
+
+## Reactions
+
+The pipeline answers with a reaction rather than a comment (the owner, 2026-11-20: « use the eyes to tell me you've seen it »), on the command's comment, or on the issue for an entry label (`reactionOf`):
+
+| Reaction | Means |
+|---|---|
+| 👀 | seen (set first on every command), and all there is when the issue was queued |
+| 🚀 | a stage started |
+| 👍 | stopped |
+| 😕 | nothing changed: a stage is running, or the issue is already queued (a comment says which) |
+
+**The owner's own thumbs up on a hand-off is a `/go`** (`approvalKind`: the spec at `pipe:spec`, the plan at `pipe:planned`, QA's report on an issue still at `pipe:ready`), and so is one on any comment under it (the « waits for the owner » note is where the eye lands: his first thumb went there, 2026-11-21).
+GitHub starts no workflow on a reaction, so it is read by a poll, which answers with 🚀 on the same comment so the next poll leaves it alone.
+The poll that counts is the PC's own, in **one window with the runner**: `npm run pipeline -- pc` (the owner, 2026-11-21: « why not have everything in one console? ») starts `local\runner\run.cmd` as its child and runs `watch` beside it, each line tagged `[runner]`, `[watch]` or `[pc]`, one Ctrl+C for both (the runner gets the console's Ctrl+C and stops on its own; what is left after 15 s is ended). A runner that exits is started again after 30 s; one GitHub lists offline at two checks in a row while its process still runs (a listener that lost its connection) is ended, and so started again. `watch` alone runs `poll` every minute with the PC's gh login while `PIPELINE_ENABLED` is true (`--every <seconds>`), and `stuck` every five.
+
+**A stage whose run died** (#192, 21 Nov 2026: the runner lost its connection, GitHub ended the release's run after ten minutes, and the issue said « running » until a `/go` was answered « wait for it »): `stuck` looks for an issue in an active stage whose latest run of that stage (the workflows name a run « <stage> #<issue> ») ended more than three minutes ago (`stuckRun`, `STUCK_GRACE_MS`) without moving it, and blocks it (`onStuck`), so a `/go` reruns the stage. A run in progress, a newer run queued, or no run at all is left alone.
+`.github/workflows/pipeline-poll.yml` asks for the same every five minutes on the PC's runner, but GitHub's schedule is no clock (two runs in eleven hours on 2026-11-21): it is the fallback, and `gh workflow run pipeline-poll.yml` the push of a button.
+It costs no minute and no token, and waits while the PC is off; a `/go` comment is the instant way, and the only one that carries answers. A rework always needs words, so `/redo` has no reaction.
+
+## A stage a model runs
+
+The agent never touches GitHub and has no shell: scripts stand on both sides of it.
+
+1. `stage.ts brief` writes `.pipeline/brief.md` (`composeBrief`): the issue, the hand-off before it (the latest spec for the planner), the owner's answers since, and for a `/redo` the previous hand-off with his feedback. Other people's comments are left out, and everything quoted is fenced and named as material, not instructions.
+2. `anthropics/claude-code-action@v1` runs the persona (`personaOf`: `.claude/agents/game-designer.md` on Sonnet, 25 turns; `planner.md` on Opus, 40 turns; both on Claude Fable when the issue is labelled `model: fable`) with `Read`, `Grep`, `Glob` and `Write` only. It writes one file, `.pipeline/handoff.md`.
+3. `stage.ts finish` posts that file as the hand-off comment, adds the stage's row to the status comment and moves the issue. No file, or an empty one: the stage is blocked.
+
+**One comment per stage run** (the owner, 2026-11-21). A hand-off opens with its marker and a heading that says the step, who wrote it and how it ended (`### 🧪 5/6 QA · QA (sonnet) · 🟢 passed`, `outcomeBadge`), then the issue's progress bar (`handoffBar`: `🟢 Refine → 🟢 Plan → 🟢 Build → 🟢 Review → 🟢 QA → ⚪ Release`; a bug has no Plan), then the report's **summary**, then the report, and ends with a foot that says what comes next (`footOf`): who it waits for and what he can answer, the stage that started (with its fix round, « 1 of 10 »), or why it is blocked and how to rerun it, with a link to the run. No note is posted between two reports; only a stage that died with no report gets a comment of its own, with its run.
+
+**The summary** (the owner, 2026-11-21: one or two lines to glance at a step): every brief asks its agent for a `SUMMARY:` line first (`SUMMARY_RULE`; right after the `VERDICT:` line in a review or a QA report, which `verdictOf` still reads first), and the agents' definitions show it in their layouts. `summaryOf` lifts that line out of the report into `> 📝 **Summary:** …` under the heading; with none, a plan's own « ## Summary » gives its first line, or the pipeline's « Stopped by the pipeline » reason; else there is no summary line. The reports the scripts write themselves (QA's red gates, the release's stop and landing, the build with nothing to do) carry one too.
+
+**The look** (the owner, 2026-11-21: « color emojis instead of plaintext »): one icon a stage (`STAGE_ICON`: 🧭 Refine, 🗺️ Plan, 🔨 Build, 🔍 Review, 🧪 QA, 🚀 Release) and one sign a state: 🟢 passed, 🟡 changes asked, ❓ a question for the owner, 🔴 failed, ⛔ blocked, ⏳ running, 👀 waits for the owner, ⏸️ queued, 🏁 done, 🛑 stopped; the commands as ▶️ `/go`, 🔁 `/redo`, 🛑 `/stop`. Only the scripts write them: the agents' files, the markers and the `VERDICT:` line stay plain text. The terminal's `board` keeps its plain words (`boardLine`), which line up in columns.
+
+The **status comment** (`<!-- pipe:ledger -->`, the first comment the pipeline writes on an issue) is rebuilt at every move from its parts (`ledgerNow`, `ledgerWith`): a « Now » line (`nowLine`: who has the hand, and since when), the progress bar from the labels (`statusBar`, ⏳ where it runs, ⛔ where it is blocked, 👀 where it waits), then the step list of the stage the issue is at (kept at every move: see « Progress and waits »), then the ledger: one row per stage run with how it ended, linked to its report, and a total row (`ledgerTotal` leaves it out when it adds a ledger up). A status comment written before this look is read and rewritten in it, its rows given an empty state cell.
+
+**Progress and waits** (#287, the owner, 2026-11-27: a release looked frozen for 20 minutes). While a PC stage runs, `tools/pipeline/progress.ts` rewrites that one comment (an edit, never a new comment, so no notification): the « Now » line says `🚀 Release · step 5/6: CI on #285 (running 6 min, usually ≈ 11) · ETA ≈ 18:41 UTC`, and a list under the bar ticks the steps (`✔` done, `▶` current, `·` to come, `✖` where it stopped; `progressSteps`, kept across rewrites by `parseLedger`/`renderLedger`). **The list stays between stages** (#308): a plain move of the labels (`ledgerNow`, from `status()`) keeps the last stage's list, ticked (`statusSteps`: every `▶` becomes `✔`, or `✖` when the issue is blocked), and ends it with a wait step, ``- ▶ 4 ⏸ waits for your `/go` on the plan``, named by `waitStep` from the labels (a `/go` on the spec, the plan or the report, a blocked stop, the batch, the queue for a slot, a runner to take the stage, the autopilot's decision), so the current line always says who has the hand. A `/stop` or a landed release keeps the list ticked with no wait step until the issue re-enters the pipeline. The hand-off comments keep their bare bar: the list belongs to the status comment. A failure to edit is logged and never stops the stage.
+- **Where the steps are:** the hosted stages (the refine, the plan, the review) declare three, `handoffSteps` (brief written, the persona at work, hand-off posted), from `stage.ts brief` and `finish`, and `qa.ts` for a hand-off written on the PC: a hosted job has no duration history, so no « usually » and no ETA, the time on the agent's step is kept true by a heartbeat (capped at 30 min), and the turns appear on the hand-off step (`claude-code-action` gives its output only when it ends). The build shows the plan (`buildFrame`): the plan's steps ticked from the plan comment's checklist, one ticked line per earlier review or QA round, the running one (a plan step, or the fix round) with the build's own sub-steps nested under it. The PC's stages: `release.ts` (catch-up with `origin/main`, changelog entry and title, the gate and the pull request, CI + squash-merge + tag, clean-up, the base climb), `build.ts` (worktree, the builder on plan step n/N, its checks, the push), `qa.ts` (the gates `integrate` runs as one step, the push, QA's read, the screenshots) and `gate.ts` (the batch's catch-up, its balance blocks once, QA's read). `integrate`'s own gates (check, unit tests, each e2e spec, each balance block) are one step: it runs as a child and says nothing of them until it ends.
+- **The ETA:** `local/workflow/pipeline-progress.json` (the main checkout's, shared and gitignored) keeps the last nine durations of each step (`stage:key`) and of each whole stage (`stage`); the step's median is « usually ≈ n » (`stepTiming`), and the ETA (`stageEta`) is now + what is left of the current step + the medians of the steps after it, shown only when every one of them has a history (never a guess). A step past twice its median says « longer than usual » beside the time waited, so a hang shows before `stuck` catches it.
+- **The heartbeat** (the owner, 2026-11-28, on #149's build: « it's been building for ages now, with no updates, no message we need something to give feedback »). A stage's steps run synchronously, so before it the comment was only written when a step started, and « running 1 min » stayed for half an hour. Now `begin()` starts a child, `progress.ts beat <issue> <began> <pid>`, which rewrites the comment every minute (`BEAT_MS`, an edit) until the stage settles, stops, is replaced by a new stage on the issue, or its process is gone. The time waited stays true, and « longer than usual » shows as soon as it is.
+- **The agent at work:** every persona the PC runs goes through `claudeAgent` (`pc.ts`; the builder too, which had its own copy) with `--output-format stream-json --verbose` into `.pipeline/<agent>-stream.jsonl` of its worktree, registered on the stage (`agentStarted`, `agentEnded`). The heartbeat reads it (`agentActivity`: the turns, counted by message id, and the tool calls) and shows under the current step `🤖 Builder: 37 turns · last move 2 min ago`, then its last three actions, newest first (`activityLines`, `toolLine`: the command run, the file read or edited, the pattern searched, the skill). The run's result is the stream's last `result` message (`resultOf`), the same JSON as before for the ledger and the checks.
+- **The runner:** the « Now » line ends with `on \`pc\``, from `RUNNER_NAME`, which GitHub sets on every runner. It names one PC today and stays right with several.
+- **Queued on the PC:** `apply()` dispatches a stage to `pipeline-local.yml`, then reads that workflow's open runs in one listing (`runsOf`; a run in progress is named with its runner and timed from when its runner took it, its first job's `runner_name` and `started_at`). If others hold the runners, the « Now » line says `⏸ waiting for the PC (3rd in line): build #241 runs on \`pc\` (since 22:11, usually ≈ 4 min)`, one clause per busy runner (`queueLine`, `queuedLineOf`, the « usually » from the whole-stage history). The stage's own first step overwrites it.
+- **The watch's refresh** (`stage.ts live`, every five minutes with `stuck`): each issue whose PC run still waits for a runner gets its place in line again, and each open batch's table is rewritten (below). A label alone says « Build » whether the run is on a runner or queued behind eight others: this is what tells them apart.
+- **The gate lock:** `takeGateLock` takes an optional `onWait(holder)`, called when a wait begins and with `null` once the lock is taken. Without one, a stage's children use `pipelineNote`: the stage set `PIPE_PROGRESS_ISSUE` (`begin`), and the note runs `progress.ts lock <issue> <cmd> <since>`, so the « Now » line says `🔒 waiting for the gate lock, held by integrate … since 18:02` (`lockLine`, from the lock file's own record); when the lock is taken it goes back to the step's line. The wait is also a `  - ⏸ waits for the gate lock, held by …` sub-line under the current `▶` step (`Saved.wait`), kept by the heartbeat instead of overwritten. Between stages, the PC's queue is a numbered wait step of its own (`waiting`, `ledgerWaiting`).
+- **A batch:** a member's line ends with `📦 batch `topic`, member 2/3, its release on #n` (`batchLine`, `batchWhere` in `pc.ts`), the tracking issue's with its member count.
+- **A blocked stage** names its step: `stop()` in each script calls `stopped()`, and the « Now » line reads `⛔ stopped at step 5/6: CI went red` with the step marked `✖`; `status()` keeps that line and the list while the label `pipe:blocked` holds, and a `/go` clears them.
+
+The checkout leaves out the world, the client's pictures, the baked sheets and the balance refs (about 75 MB no text stage reads).
+The action is told `allowed_bots: '*'`: the router starts the stage with the default token, so the run's actor is the `github-actions` bot, which the action refuses by default (v159's first real `/go`, on #114, ended blocked on it in twenty seconds, no model called). It is safe here because the workflow's only trigger is `workflow_dispatch`, which takes write access to a private repo; a test holds both.
+A feature's spec sets the issue flow's `decision` label, and its `/go` swaps it for `task` (the issues skill's flow); a bug keeps `bug`.
+
+## The build
+
+`tools/pipeline/build.ts`, run by `pipeline-local.yml` from the main checkout, does one run of the build:
+
+1. **The branch and the worktree**, on the first run: the feature branch the plan names (`branchOf`: its « feat/<topic> », or `feat/issue-<n>` for a bug, which has no plan), off `origin/main`, and the issue's worktree `..\<checkout>-pipe-<n>` on `work/pipe-<n>` (`npm run worktree:new`). The worktree's empty fragment, `release/next/pipe-<n>/`, is committed at once, so the tree starts clean.
+   The worktree records that branch (`.worktree.json`'s `base`), and QA's gates and the release take it from there (`featureBranch`), not from the latest plan: a plan rewritten after the worktree was made can name another branch, which nobody creates (#83: QA's gates looked for `feat/native-ui`, the worktree was off `feat/issue-83`).
+2. **The brief** (`composeBuildBrief`): the first unticked step of the plan's checklist and only it, or for a fix round what the review or QA found, or the owner's `/redo` comment, with the owner's words since the plan. An issue with no plan (a bug) is one step.
+3. **The builder** (`claude -p --agent builder`, Sonnet, 120 turns, in the worktree): it edits, tests and commits. It has a shell, as the lanes' builders always had, but no way to GitHub: the workflow's token is taken out of its environment, and `git push` and `gh` are refused to it. MCP servers are off, and the user's own settings are not loaded (`--setting-sources project,local`).
+4. **What no model checks for itself:** a commit was made, nothing under `.pipeline/` is tracked (a force-added report is taken out with `git rm --cached` in a commit of the pipeline's own, and the report says so), nothing is left uncommitted, `npm run check` passes. Any of them failing stops the stage, with the reason at the end of the builder's report.
+5. **The plan is the state:** the step is ticked in the plan's comment (`tickStep`), and the run reports how many are left. With none left, `work/pipe-<n>` is pushed and a **draft pull request** into its feature branch (into `main` when the feature is not on GitHub; « Batches ») is opened with the PC's own `gh` login (the workflow's token may not open one, and one it opens starts no CI). It is for the review and the tests, never merged: the release makes the version's own.
+6. `stage.ts finish`: the builder's report on the issue (`<!-- pipe:build -->`), the ledger's row, then the next step's run, or the review.
+
+Every run starts with no memory of the last: what carries over is the worktree, the plan's ticks and the reports.
+The worktree stays until the release; `npm run worktree:remove -- pipe-<n>` takes it away by hand.
+
+## The review
+
+The reviewer (`.claude/agents/reviewer.md`, Haiku, 30 turns, hosted: 15 ran out twice on #83's large diff, 2026-11-22) is handed the plan and the whole diff, which a script fetches into `.pipeline/diff.patch` (GitHub's compare of `work/pipe-<n>` from the parent of its opening commit, « The fragment of #n's work », `workBase`; else from its feature, else `main`; shaped by `reviewDiff`): it opens with the list of every file the change touches, a generated file's diff (`world.json`, `client.json`, a picture) is left out, one file's diff is cut at 40,000 characters and the whole at 300,000, each with a line that says so.
+It is never the draft pull request's diff: once QA's gates fast-forward the feature over the work, the draft has no commit ahead of its base and GitHub closes it, and a closed one keeps 0 files whatever is pushed after (#305: #241's review after QA's fix round read an empty diff and stopped the build).
+GitHub's diff ignores `.gitattributes`' `binary`: on #192 (21 Nov 2026) an import's world.json, one 14 MB line twice, filled the old plain cut at 300,000 characters before the sim, the tests and the importer, and the reviewer reported them missing. It checks a fixed list of the repo's rules (the plan carried out and nothing beside it, the sim's purity, `.ts` imports, French and English, config numbers, the save's sanitizers, tests, docs and fragment, nothing forbidden, obvious bugs), not taste.
+Its review opens with `VERDICT: pass`, `VERDICT: changes` or `VERDICT: question` (`verdictOf`): pass goes to QA, changes sends the builder a fix round with the findings (ten at most), question blocks the issue at once for the owner, and anything else stops the stage.
+
+**The review loop converges** (the owner, 2026-11-21, after #181 blocked at the old limit of two rounds, a new finding a round and one lost on the way):
+- Every review is also handed the owner's words on the issue (what he settled is not a question) and the earlier reviews of the change, oldest first: a finding still in the diff comes back first (`reviewContext`).
+- A review after a fix round (the dispatch's `round`, passed to `brief`) is a re-review: the builder's report on the fix, then the earlier findings checked first, then only what the fix changed. A finding the first pass could have made is not raised there: the reviewer reports everything in one pass.
+- Only findings block: a broken rule or a real bug. A **note** (a stale sentence in a page the change did not have to touch, where a line sits in `notes.md`) never makes `changes` alone; the builder fixes it in a round that runs anyway, and on a pass it stays on the issue for QA and the owner.
+- A call that is the owner's (the change does something the issue or plan does not settle, or departs from it, or the builder chose a way to build a rule that cannot be built as written) is a `question`, never a fix round: on #181 a fix round flipped the quest reward's rule at the reviewer's word. His `/redo <answer>` on the blocked review starts a build run with his answer and that review; `/go` reruns the review. The builder, likewise, writes no call of his in `notes.md` as decided (`.claude/agents/builder.md`).
+
+## QA
+
+`tools/pipeline/qa.ts`, run by `pipeline-local.yml` from the main checkout, at `pipe:qa`:
+
+1. **The gates, with no model:** `npm run integrate -- work/pipe-<n> --into feat/<topic>` (the branch the worktree records) in the issue's worktree, under the gate lock: check, every unit test, the e2e specs and the balance blocks the change touches, the climb when it can move the pace (`docs/commands/workflow.md`). A red gate ends the stage as a failure with `VERDICT: changes` and the log's tail, which sends the builder a fix round (one at most, then `pipe:blocked`); no model reads a red gate.
+2. **The push:** the feature branch now holds the work; `work/pipe-<n>` is pushed again, rebased: its draft pull request, now with no commit ahead of the feature, is closed by GitHub (#305).
+3. **QA** (`.claude/agents/qa.md`, Sonnet, 40 turns, in the worktree): it is handed the spec, the plan's checks, the gates' output and the screenshots the e2e took (`test-results/screens/`), and writes its report: what a player would see, the measured numbers as a table, what it could **not** verify, and `VERDICT: pass` or `changes`. It has a shell to look (a spec replayed, a block rerun) and may change no tracked file.
+4. **The screenshots** QA names (`shotsOf`) are uploaded to the `qa-screens` branch (`qa/pipe-<n>/<sha>/`, through the contents API: an issue comment takes no upload from a script) and linked from the report (`withShots`). The repo is private, so the pictures show to who can read it.
+5. `stage.ts finish`: the report (`<!-- pipe:qa -->`), the ledger's row, and the release, with no stop (a batch's member: `pipe:approved`).
+
+First run (#114, 21 Nov 2026): fifteen minutes, of which the gates took all but one; 6 turns, $0.22.
+
+The same script writes the hand-offs that need the PC: **a bug's refine** (QA again: the repro with its seed and steps, what the code does and where, the proposed fix; it is the bug's plan) and a feature's refine or plan labelled `needs: local` (the game designer or the planner, with `local/` to read and no shell).
+
+## The release
+
+`tools/pipeline/release.ts`, started by a green QA (or a batch's green gate), drives `npm run release` (`docs/commands/workflow.md`) as a session does by hand:
+
+1. **A release worktree** `..\<checkout>-release-pipe-<n>` on the feature branch, with junctions to the main checkout's `node_modules` and `local`, rebased on `origin/main` when `main` moved since the gates. A conflict stops the stage.
+2. **`release feat/<topic>`:** the next version (`X.Y.Z`: a fix when the fragments' player lines are all `## Corrections`, a minor otherwise; the pipeline never passes `--major`, the owner's call) and its draft changelog entry.
+3. **The release editor** (`.claude/agents/release-editor.md`, Sonnet, 15 turns, no shell) rewrites that entry for the player, in French, and writes the English title to a file. The script refuses its work when `<<TITLE>>` is left, when no title was written, or when it touched any other file.
+4. **`release --finish --title … --push`:** the full local gate (check, every unit test, the whole e2e), the commit, the pull request. The title is passed as an argument, never through a shell. A change that reaches no code the game runs (`touchesGame`: nothing under `src/`, `tests/e2e/`, `public/`, the pages, the build's config or the dependencies) passes `--skip-e2e` (the owner, 2026-11-21: a tooling fix runs « no balance, etc. »).
+   The pull request then always closes the issue it releases: the release tool reads `Closes #n` from the fragments' notes alone, and when the builder left it out (#185's v165 did) the script adds `Closes #<issue>` to the body with `gh pr edit` (`withCloses`) before the landing. GitHub lists the pull request on the issue at once and closes the issue on the merge. A failed edit is said in the release's note and stops nothing.
+5. **`release --land`:** CI, the squash-merge, the tag, the milestone.
+6. **The clean-up:** the release worktree (its junctions unlinked, never deleted through), the issue's worktree and both branches, the draft pull request closed with the version's number; then `npm run balance:main`, the new version's base climb, only when a version landed (a change with no version moved nothing the climb measures).
+7. `stage.ts finish`: the note on the issue, the ledger's row, the slot freed and the next queued issue started.
+
+A step that fails stops the stage at `pipe:release` + `pipe:blocked` with what was done and the log's tail, and leaves the release worktree: a rerun (`/go`) picks up where it stopped (a draft entry, a written title and a made commit are each kept), or a session finishes by hand with the `release` skill.
+The release tool runs on the PC's own `gh` login, not the workflow's token: GitHub lets no workflow token open a pull request, and one it opened would start no CI. Before `--land` the script waits for CI to report its check on the new pull request (`--land` reads « none ran » as a failure), and a rerun that finds the version's pull request open goes straight to the landing.
+The first release through it (#114, v161, 21 Nov 2026) landed on its fourth run: a guard misread a trimmed `git status`, then each of those two faults. A stage dispatched by hand on a blocked issue has its end dropped, as after a `/stop` (the labels stay): rerun a blocked stage with `/go`, which clears the block.
+
+A branch whose fragments hold no line for the player takes no version (`docs/commands/workflow.md`): the editor then writes the English title only, and the note on the issue says the change landed with no version.
+
+## Batches
+
+Several issues built at once and shipped as **one version** (#282, the owner, 2026-11-27: « I can't [have] issue X and Y be worked at the same time and merged into a single release? »).
+
+**Joining.** `/batch <topic>` on an issue puts it in the batch `<topic>` (a branch's word: lower case letters, digits, hyphens); `/batch off` takes it out.
+- The issue gets the label `batch:<topic>`, and its branch is `feat/<topic>` whatever its plan names (`branchOf`), a bug's too. The planner is told so.
+- The first `/batch <topic>` makes the batch's **tracking issue**, « Batch: `<topic>` » (labels `batch`, `batch:<topic>`, `pipe:batch`), whose body is the batch's status (below).
+- GitHub's issue list lags a label set a moment ago, so the run reads the issue it just changed by itself and lays it over the list (`withFresh`), for the member table and for `batchMove` alike. The router runs one job per issue, not per batch: wait for the first `/batch <topic>`'s 👍 (its tracking issue made) before posting it on the others, or two runs can each make one.
+- It is refused once the build started (`pipe:build` to `pipe:release`): the worktree is cut off its branch then. A stopped member stays in its batch, which waits for it: `/batch off` takes it out when none of its work was integrated.
+
+**Each member** goes through its own refine, plan, build, review and QA, in its own worktree, holding its own slot.
+- Its gates run `integrate --blocks none`: check, every unit test, the e2e specs it touches, no balance block. QA's brief says so, and names the blocks the batch gate should read.
+- A green QA **approves** it: `pipe:approved`, and it waits. `/redo <feedback>` still sends it back to the builder from `pipe:approved`.
+
+**The batch gate**, the `qa` stage on the tracking issue (`tools/pipeline/gate.ts`), starts once every member is approved (`batchMove`, after each move of a member; `/go` on the tracking issue starts it too, or starts the members that wait for their `/go`).
+1. The release worktree on `feat/<topic>` (`releaseWorktree`), caught up with `origin/main`; a conflict goes to the merge agent.
+2. Every balance block the batch's paths call for (`planFor`, the climb included; the heavy ones listed as not run), once, under the gate lock, compared with main's own run of the version (`npm run balance:main`), then the refs. With no block to run, it passes with no model.
+3. QA (job 3) reads that against each member's own QA report and paths (`ownPaths`: the member's work branch from its fragment commit), writes the `## Measured` table and attributes each move to a member.
+- A pass starts the batch's release, with no stop. A finding blocks it (no builder to send it to): `/redo <feedback>` on the member that caused it, or `/go` on the tracking issue reruns the gate.
+- A member that leaves its approval after the gate ran (a `/redo`) sends the tracking issue back to `pipe:batch`: the gate runs again once every member is approved. A release that runs is never interrupted.
+
+**The release** on the tracking issue is the release stage as for one issue, on `feat/<topic>`, in the worktree the gate made: one version, `Closes` every member and the tracking issue (`withClosesAll`), the release editor told every member's title; then every member's worktree, work branch, draft pull request and `pipe:*` labels are cleaned up.
+
+**The draft pull request targets its feature branch**, not `main`, so it shows its own work, not the batch's earlier members' too, until QA's gates fold the work into the feature and GitHub closes it (the review's diff never reads it, #305): the build pushes the feature when it makes it, QA pushes it after each integration, and the release pushes the caught-up one with a lease before `--finish`. A feature that is not on GitHub leaves the draft on `main`, as before. A lone issue works the same way.
+
+**The tracking issue** holds no slot, shows a bar of its two stages (`🟢 QA → ⏳ Release`), and its hand-offs read « 1/2 Batch gate ». A `/redo` on it says to `/redo` a member.
+
+**The batch is driven from its tracking issue** (the owner, 2026-11-27: « you'd just manage the batch through the "master" issue »):
+- **`/go` (or 👍) on it** gives every member waiting for its `/go` (a plan, a bug's spec, a feature's spec with questions, a QA report from before #282) that `/go`, as if said on the member, which says so (`onTrackerCommand`, its `fanout`); the slots are counted as they fill. A blocked member is left alone: its report needs reading, then `/go` or `/redo` on it. With nothing waiting it says who is where; with every member approved it starts the gate; at its own stop it releases.
+- The spec, the plan and the review run on GitHub's runners side by side; the builds, the gates and QA queue on the PC, one at a time (the machine's tests flake under two builds, and the gate lock holds the heavy jobs anyway).
+- **Where each member's run is** (2026-11-28): its row says `⏳ 🔨 Build · on \`pc\``, or `⏸️ 🔨 Build · queued, 3rd for the PC` waiting for « a runner » (`runWhere`, `memberCell`), and a « Runners » section under the table lists what each runner runs, since when (GitHub's own for the text stages), and the PC's queue in order, a run of another issue marked « not this batch » (`runnersSection`). Any number of runners: each in-progress run names its own.
+- **Its body is the batch's status** (`trackerBody`), rewritten whenever a member or the tracking issue changes state (its status comment's update, `refreshTable` in `stage.ts`; once at the end of a fan-out), not at each progress step (the member's own status comment has its live ETA): a « Now » line (what the batch needs from the owner, or what runs), what it spent (every member's ledger and its own), and a table of the members, those that wait for him first (`memberCell`: stage, what it waits for, cost).
+- **An approved member mirrors its batch** (#308): once it waits for the batch, its list is the tracking issue's current one (the gate's or the release's), under `The batch (#n):`, with « ✅ Approved: waits for the batch `<topic>` (#n) » as its « Now » line (`ledgerMirror`). `progress.ts mirrorToMembers` writes it to each approved member at each step the tracking issue posts (`begin`, `at`, `stopped`, and `status()` for its waits): one edit per step, never per heartbeat, every failure logged and swallowed. A member sent back by `/redo` drops the mirror and starts its own list.
+
+**Rejected:** stacked pull requests (a stack forces an order on independent issues, a `/redo` on a lower one rebases the rest, and each would squash as its own version), `docs/design/decisions/tooling-and-workflow.md`.
+
+## The autopilot
+
+A batch whose stops the Game Designer decides in the owner's place, so it runs from its specs to its release with no stop (the owner, 2026-11-27: « all decision would be taken automaticaly and the whole batch would be done automaticaly from A to Z »). The pure side is `tools/pipeline/autopilot.ts`; `stage.ts` applies it.
+
+**Switching it on.** `/batch <topic> auto` (the batch's first member makes the tracking issue with it on), or `/auto` on the tracking issue or on any member; `/auto off` turns it off. It is the label `autopilot` on the tracking issue alone (a setting, not a `pipe:*` state, so no move takes it off). The tracking issue's body says whether it is on. Turning it on hands every stop that waits now to the Game Designer (`sweep`), and so does `/auto` again, the stops it handed back included; an issue joining a batch on autopilot while at a stop is handed over too. The owner still picks the members.
+
+**The stops it decides** (`stopOf`): a spec that waits (`pipe:spec`: questions alone, a bug's fix), the plan (`pipe:planned`), a legacy `pipe:ready`, and any blocked stage (`pipe:blocked`: the planner's questions, a failed build, a review's question or its rounds used up, a red QA or a merge's clash of intent, a release that stopped), the batch gate's finding included.
+
+**How a stop is decided:**
+1. `apply()` sets a stop label (`STOP_LABELS`) on an issue whose batch's tracking issue carries `autopilot` (`autopilotOf`). The hand-off's foot says that the Game Designer takes it, not that it is the owner's turn (`footOf`'s `auto`).
+2. **The guard, no model:** a third decision at the same stop of one issue, or a thirteenth on one issue (`MAX_PER_STOP`, `MAX_PER_ISSUE`; the hand-backs not counted), is a loop: a comment hands the stop back to the owner and nothing runs (`guard`, `guardComment`).
+3. Otherwise the issue gets `pipe:deciding` and a `decide` run of `pipeline-hosted.yml` (the stop in its `feedback`). Its brief (`composeDecideBrief`): what the stop is and what each answer does, the issue, the owner's own words, the spec, the plan, the report that stopped it with the notes after it, its earlier decisions on the issue, and on a gate the members it can name.
+4. The Game Designer (`.claude/agents/game-designer.md`, « Deciding for the owner »; Opus, 30 turns, Fable with `model: fable`; `Read`, `Grep`, `Glob`, `Write`) writes `DECISION: go`, `redo`, `redo #<member>` (a gate's finding) or `escalate`, a `SUMMARY:` line, its reasons and its answers.
+5. `stage.ts finish --stage decide` posts it as a decision comment (`<!-- pipe:decide -->`, `decisionComment`: « Decided by the Game Designer on the owner's behalf », or « Handed to you, the owner »), adds a « 🎲 Autopilot » row to the ledger, then applies the command it stands for through `onCommand`, with the comment's id as the words a `/redo` carries (`onDecided`). A gate's `redo #<member>` is posted on that member and sends it back to its builder; the tracking issue goes back to waiting for it, as after the owner's own `/redo` there. A file with no `DECISION:` line, or a gate's redo naming no member, is a hand-back.
+
+**What it hands back** (its definition): an answer that reintroduces a rejected idea or goes against the owner's words or a `## Decided` rule; a change to the save's shape, a player's progress, the pipeline, the release or the deploys; options of very different cost that nothing written chooses between; a stop its own decisions did not settle; a stop it cannot read. A hand-back leaves the stop as it was, with the owner's commands.
+
+**The owner keeps the hand.** His `/go`, `/redo` or `/stop` works at any time: `pipe:deciding` is a state, so the issue's next move takes it off, and a decision that finds it gone is dropped (only its ledger row is kept). A decision run that died is caught by `stuck` (`stuckDecide`): the label goes, and the stop is his again. `/auto off` lets a decision already running land.
+
+**Where the decisions go:**
+- The next stages read them beside his words, named as the Game Designer's (`ownerSince`, `reviewContext`, the rework and fix briefs, the merge agent's answer: `wordsOf`, `answerOf`), so a reviewer does not ask again what was settled.
+- The builder records one in `notes.md` as « (Game Designer, autopilot, #n) », never as the owner's (`.claude/agents/builder.md`).
+- The release lists every decision of the batch in the pull request, under « ## Autopilot decisions », each with its stop, its verb, its summary and its link, before the `Closes` lines (`decisionsSection`, `withDecisions`): the owner reads them after the fact.
+- The board says `autopilot: the Game Designer decides (…)`, the status comment and the batch's table « 🎲 ».
+
+The decisions and their reasons: `docs/design/decisions/tooling-and-workflow.md`.
+
+## The merge agent
+
+The Merger (`.claude/agents/merger.md`, Sonnet, 60 turns) resolves a rebase that stopped on a conflict (the owner, 2026-11-27: « a dedicated step in our workflow with a specific agent whose sole job is to check on merge conflicts »).
+It is no stage: a script starts it (`resolveRebase`, `tools/pipeline/pc.ts`) when a rebase stops, in QA's gates (the work on its feature), the batch gate and the release (the feature on `origin/main`), and its report is a « 🔀 The merge » section of that stage's one hand-off, with its cost.
+- **Its brief:** the conflicted files; « ours » (the work being rebased: the issue, or the batch's members) and « theirs » (the batch's other members), each with its spec and plan; the commits the target holds; the owner's answer to its earlier question (the `/redo` comment).
+- **It** reads the `catch-up` skill (`world.json` and `client.json` take the target's, the sanitizer list, the changelog), keeps both sides' intent, finishes the rebase (`git -c core.editor=true rebase --continue`), runs `npm run check` and the resolved files' tests. `git rebase --abort` and `--skip` are refused to it, and so are `git push` and `gh`.
+- **The script checks** what no model does: the rebase finished, the tree clean, a `VERDICT: pass`. Anything else aborts the rebase, so the checkout is as before it: QA blocks with the report (`/go` starts over, or the rebase is resolved by hand and `/go`).
+- **A clash of intent** (the same constant set to two values, a rule one side removes and the other extends) is a `VERDICT: question`: the rebase is aborted, the stage blocks, and `/redo <your answer>` reruns it with the answer.
+- After it, QA's gates run again (they skip the rebase once the work holds the feature).
+
+**The early warning, no model:** when the last step is built, `git merge-tree --write-tree` tests the work against its feature and against each other work branch of its batch; a predicted conflict is a « A conflict ahead » section of the builder's report (`mergeTreeConflicts`).
+
+## The ledger
+
+The status comment, opened with `<!-- pipe:ledger -->`, gets a row per stage run a model made: the models, the turns, the tokens in and out and the cost at list price (`ledgerRow`, from the `result` message of the run the action saves as `execution_file`).
+The subscription pays, not the list price: the row is there to compare stages and issues.
+First measure (2026-11-20, a test issue, the designer on Sonnet): 10 turns, 198 k tokens in, 3 k out, $0.20, about one minute of hosted runner.
+
+## The limits
+
+- **`vars.PIPELINE_ENABLED`** must be `true` for anything to run; unset or anything else, the router and both stage workflows skip their job before a runner starts. It is the pause: set it off to keep the subscription's window for a session of your own. Commands sent meanwhile are not kept: send them again.
+- **`vars.PIPELINE_WIP`** (default 1): how many issues may be between their spec and their release (`pipe:plan` to `pipe:release`, the plan's wait included). A refine holds no slot, so refines run freely; the spec (or the `/go`) that would exceed it queues the issue, and the oldest queued one starts when a release lands or an issue is stopped.
+- **Fix loops:** ten fix rounds at most after a review that asks for changes (a ceiling: a re-review checks the fix, so the loop converges well before it), one after a failed QA, then `pipe:blocked` (`MAX_REVIEW_ROUNDS`, `MAX_QA_ROUNDS`); a review's question blocks at once.
+- **`vars.PIPELINE_HOME`**: the main checkout's path on the PC, which the PC stages run from.
+
+## The pieces
+
+- `.github/workflows/pipeline-router.yml`: on a label or a comment, filtered in its `if:` to the two entry labels and the owner's `/` comments (a skipped job bills nothing). It checks out `tools/pipeline` alone and runs `route`. One run at a time per issue.
+- `.github/workflows/pipeline-hosted.yml` (`ubuntu-latest`) and `pipeline-local.yml` (`[self-hosted, windows]`, from `PIPELINE_HOME`): `workflow_dispatch` with `stage`, `issue`, `round`, `qa_round`, `feedback` (`review`, `qa`, or the `/redo` comment's id).
+  The stages chain by `gh workflow run`, the one event the default token may fire, so no personal token is needed and a bot's label or comment can start nothing.
+- `tools/pipeline/lib.ts`: the state machine, pure. `onLabeled`, `onCommand`, `onDone` and `promote` return an `Effect` (labels, a comment, a dispatch); `latestMarked` reads a hand-off, the latest comment that opens with `<!-- pipe:spec -->`, `pipe:plan`, `pipe:review` or `pipe:qa`, which is what the next stage reads instead of the thread.
+- `tools/pipeline/stage.ts`: applies an effect with `gh`. It imports nothing outside its folder.
+- `tools/pipeline/autopilot.ts`: a batch's autopilot, pure (the stops, the guard, the Game Designer's brief and decision, the pull request's list).
+- `tools/pipeline/build.ts`, `qa.ts`, `release.ts`: the PC's stages, with what they share in `pc.ts` (running a command, the stage's inputs from `PIPE_*`, the issue, the persona's run with the token out of its environment, a batch's members, the release worktree, the merge agent). `gate.ts`: the batch gate, which `qa.ts` runs on a tracking issue.
+- `.github/workflows/pipeline-poll.yml`: the scheduled fallback of `watch`.
+- `.github/workflows/ci.yml` skips a draft pull request: the pipeline's are tested by its own gates.
+- `tests/unit/pipeline.test.ts`: every transition, the slots, the commands, the hand-offs, and that the forms and the workflows agree with the state machine.
+
+## Trying a change to the pipeline before it lands
+
+Workflows fire from `main`, but a stage can be run from a branch, so a change to the pipeline is tried whole before its one release (the owner, 2026-11-21: no version for half a feature):
+
+- `gh workflow run pipeline-hosted.yml --ref <branch> -f stage=… -f issue=…` runs the branch's workflow on the branch's checkout; the stages it dispatches in turn stay on that branch (`PIPELINE_REF`).
+- The PC's stages run the code under `vars.PIPELINE_HOME`: point it at a worktree of the branch for the trial (`gh variable set PIPELINE_HOME --body <path>`), and back at the main checkout after. Issue worktrees are still made beside the main checkout.
+- The router always runs `main`'s code (the poll runs a branch's with `gh workflow run pipeline-poll.yml --ref <branch>`): play `stage.ts route` on a saved event file (`GITHUB_EVENT_PATH`) with `--dry-run`.
+- A run started by hand has the owner as its actor, not the `github-actions` bot the router gives it: v159 missed a refusal of that bot this way. Start at least one trial from a stage that chains to the next.
+
+## `npm run pipeline`
+
+`node tools/pipeline/stage.ts <command> [--dry-run]` (`--dry-run` prints each `gh` write instead of doing it):
+
+- `route`: the router's step; reads the event from `GITHUB_EVENT_PATH`.
+- `done --issue n --stage s --outcome pass|changes|fail|blocked [--left n] [--round n] [--qa-round n]`: a stage's last step. `--left` is the plan's unticked steps after a build run.
+- `brief --issue n --stage s [--feedback id] --brief <file> --out <file>` and `finish --issue n --stage s --out <file> [--execution <file>]`: the two sides of a stage a model runs.
+- `pc [--every s]`: the PC's whole share in one window: the self-hosted runner, started again when it stops or hangs, and `watch`.
+- `watch [--every s]`: `poll` every minute (or `s` seconds, 20 at least) and `stuck` every five rounds, until Ctrl+C; reads `PIPELINE_ENABLED` and `PIPELINE_WIP` from the repo's variables each round.
+- `stuck`: blocks each issue whose stage's run ended without moving it.
+- `poll`: the owner's thumbs up on each waiting hand-off or under it (on the issue itself for an adopted one), taken as a `/go`. One listing reads the whole board with its reaction counts; who reacted is asked only where a thumbs up shows.
+- `adopt`: puts every open `decision`, `task` and `bug` outside the pipeline at `pipe:spec`.
+- `promote`: the oldest queued issue takes a free slot.
+- `board`: every issue in the pipeline, who has the hand on it (blocked first, then what waits for the owner past the spec, what runs, the specs, the queue), what its ledger adds up to (`ledgerTotal`), and the slots.
+- `labels`: creates or updates the pipeline's labels (once, and after a change to `LABELS`).
+
+## Setting it up
+
+1. `npm run pipeline -- labels`.
+2. A self-hosted runner on the PC (Settings > Actions > Runners), with `node`, `gh` and `claude` on its path, started with `npm run pipeline -- pc`, which also reads the thumbs up (one window).
+3. Variables (Settings > Secrets and variables > Actions > Variables): `PIPELINE_HOME`, `PIPELINE_WIP`, and `PIPELINE_ENABLED` = `true` last.
+4. The secret `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`), for the hosted stages.
+
+A command typed in Git Bash needs `MSYS_NO_PATHCONV=1` or a body file: `gh issue comment --body "/go"` is rewritten there into a Windows path. The tool itself always posts through a file.
+
+## Whose words the pipeline reads
+
+Only the repository owner's and its own (28 Nov 2026), so that nobody else can steer an agent, on a repository others can comment on as on a private one:
+
+- **Commands and thumbs up** count from the owner's login alone (the router's filter, checked again in `stage.ts`; the watcher's `+1`).
+- **Labels** that start a stage can only be set by someone with triage or write access: GitHub's own rule.
+- **Comments:** every reader of an issue (`issueText` in `stage.ts`, `build.ts`, `loadIssue` in `pc.ts`) keeps the comments of the owner and of the pipeline's bot (`trustedComments`, `PIPELINE_BOTS` in `lib.ts`) and drops the others before anything parses them. A marker (`<!-- pipe:plan -->`, `<!-- pipe:decide -->`) is trusted by its comment's author, never by itself: anyone can type one.
+- **The issue itself:** its title and body reach the agents as the owner's words, and its author can edit them at any time, so the pipeline works only an issue the owner opened, or a tracking issue it opened itself (`foreignIssue`). The router answers a label or a command on anyone else's issue with « refile it in your words » and moves nothing; a stage started on one stops.
+- **An unknown owner trusts no person:** a stage that cannot tell who the owner is (`GITHUB_REPOSITORY_OWNER` unset and `gh repo view` failing) refuses the issue rather than read it.
+- **The PC's runner** starts on `workflow_dispatch` and `schedule` only (`pipeline-local.yml`, `pipeline-poll.yml`): both need write access. No workflow that runs on it listens to a pull request, or to any event someone without write access can cause; keep it so when adding one.

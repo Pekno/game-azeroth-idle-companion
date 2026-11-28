@@ -1,0 +1,143 @@
+import type { Quality } from './gear.ts';
+
+export const zone = {
+  /**
+   * An outing: the hero's `outingSteps` steps between two nights at the inn (`nodes` by default,
+   * min..max by step), rolled when the group sets off. A quest giver, followed by its objective,
+   * every `questEvery` steps; a chest and an adventurer at those chances every `per` steps (a share
+   * of it for the rest); fights fill the rest.
+   */
+  outing: { nodes: 10, min: 5, max: 30, step: 5, questEvery: 5, per: 10, chest: 0.6, adventurer: 0.8,
+    /**
+     * Resource nodes (Mining, Herbalism: sim/professions.ts) come from the zone's own numbers. For everyone, as scenery, a free
+     * fight is a node at the zone's real share of nodes among what stands there (zone.ts nodeShare: no constant). A gatherer
+     * also rolls, per profession and per `per` steps, one node for every `perRoll` of the zone's standing nodes they can
+     * gather, at most `max` (`perRoll` turns the dump's count into road steps; the balance block `professions` measures it).
+     */
+    gatherer: { perRoll: 15, max: 2 },
+    /** How many steps past the current one the bar, the quest tracker and the quest log reveal; the road beyond stays unknown. */
+    seen: 3 },
+  /**
+   * How far from the inn: from the first step past `damageFrom` the damage monsters deal grows by `damage` per step (step 10 ≈ +15 %,
+   * step 30 ≈ +45 %). Distance pays no XP (v121): the cost of going back on foot, with the hearthstone on its cooldown, is the price of a
+   * short outing (zone.ts innLeg).
+   * `safe`: the hero's gear « holds » as long as an ordinary same-level fight costs at most `share` of the meal's
+   * top (rest.eatBelow, what a meal brings back) on average, so that a bad one (the jitter's top, ×1.2) from where the hero sits down to eat
+   * still leaves them standing; a hero who heals themselves counts `selfHeal` of it (road.ts safeSteps, measured).
+   * `rare`: past step `from`, each fight has `perStep` per step beyond it (at most `max`) of being the zone's rare,
+   * met alone, after the group got ready; it drops its table once, like any monster.
+   */
+  far: { damage: 0.015, damageFrom: 0, safe: { share: 0.65, selfHeal: 0.83 }, rare: { from: 10, perStep: 0.02, max: 0.15 } },
+  /**
+   * Events on the track (things come to the group): quest giver, chest, stranger, gathering. `offer` and `turnin`: the
+   * giver's frame and the reward frame wait for the player (« Accepter », « Terminer la quête »), or this long.
+   * `deliver`: the ender of a quest with nothing to do but be seen walks onto the road (the same length as the giver's `quest`: the same
+   * walk up to the group); `explore`: the walk into the place a quest asks to be discovered (a little longer than a gathering, which is
+   * one cast per thing: the group crosses the area and the chat names it).
+   */
+  eventMs: { quest: 1500, offer: 3500, turnin: 3500, chest: 1300, adventurer: 1500, gather: 1800, deliver: 1500, explore: 2000 },
+  /** An objective is given up after `maxTries` deaths (or turns at a line whose targets are all away: a rare killed, not back yet). A quest's XP and money are the dump's (no per-objective factor since v121). */
+  quest: {
+    maxTries: 2,
+    /** Pulls and events one quest may spend on its objective: a line that drags past it (a drop that never comes) is given up. */
+    maxTurns: 400,
+  },
+  /** How the quests' goals play (sim/zone.ts, `QuestGoal`). */
+  objectives: {
+    /**
+     * A group pulls what it can kill: the most monsters (down to one) whose fight the estimate prices at this share of the
+     * hero's life or less (combat/estimate.ts fightCost), and a quest to kill an elite is not taken when one costs more than
+     * this (the genre: nobody pulls three at once on a mage, nobody takes an elite quest alone in greens).
+     */
+    maxCost: 0.8,
+    /** A single monster is left alone from `maxCost × skull` (a fight the hero loses more often than not). */
+    skull: 1.2,
+    escort: { ambushes: 2 },
+    /** A gathering (a `gather` goal's object) is ambushed by the owners of the place at this chance. */
+    gather: { ambush: 0.35 },
+  },
+  /** A chest on the road: CONFIG.scale.chest coins at the hero's level (the zone's top at most), ± spread/2, and an item at `item`. */
+  chest: { spread: 0.8, item: 0.3 },
+  /** The flight to another zone (world map): the flight itself, between the two Towns (zone.ts travelLeg, mount.ts travelMsOf). */
+  travelMs: 6000,
+  /**
+   * Classic's group XP (CMaNGOS Group::RewardGroupAtKill, XP::xp_in_group_rate): each member standing at the kill earns
+   * the kill's XP × `xpGroupRate[members standing]` × their level / the sum of the standing members' levels (two of a
+   * level: half each; three: 39 %). Quest XP isn't shared.
+   */
+  xpGroupRate: [1, 1, 1, 1.166, 1.3, 1.4],
+  /**
+   * The rate of a group of more than five (a ten-player dungeon: Upper Blackrock Spire): CMaNGOS's XP::xp_in_group_rate(count,
+   * isRaid) ignores `isRaid` and, past five, returns max(1 - count × 0.05, 0.01) (src/game/Tools/Formulas.h of cmangos/mangos-classic,
+   * master, read 2026-11-24; its own comment calls the formula guesswork), 0.5 for ten; Group::RewardGroupAtKill then splits the
+   * kill by level over every member in range. (Formulas.h and Group.cpp are not in the source copy of `local/cmangos/`.)
+   */
+  xpBigGroup: { perMember: 0.05, min: 0.01 },
+  /**
+   * Classic's Group Loot (the default of a group of strangers): the coins are split evenly among the group (the
+   * remainder lost), an item of `rollFrom` or better is rolled for (Need by those who can use it, else Greed by all),
+   * and the rest of each corpse goes to one member in turn (round robin, zone.ts corpseLoot).
+   */
+  groupLoot: { rollFrom: 'green' as Quality },
+  /**
+   * A meal when a life falls under `hpBelow` or a mana under `manaBelow`. The hero eats one food under `eatBelow` life
+   * and drinks one drink under `eatBelow` mana (a second one when the first won't take them back over `eatBelow`, at
+   * most `unitsPerMeal`), and recovers `natural` a second always, plus what the units eaten restore (their tier's
+   * points, SupplyTier.heal) at the genre's rate × `mealK` (1 since issue #66, 2026-11-16: Classic's own eating time, the
+   * tier's 18-30 s; it was 3 while the pauses were thought too long): heal / seconds / the hero's life (or mana, both as
+   * the player frame reads them, talents in) × 100 % a second (road.ts supplyRate). Partners bring
+   * their own, at `perSecond` (and the road rests everyone at it). Before an objective, the group eats if anyone is
+   * under `prepBelow`.
+   */
+  rest: { hpBelow: 38, manaBelow: 22, margin: 1.3, perSecond: 16, natural: 4, eatBelow: 80, prepBelow: 100, mealK: 1, unitsPerMeal: 2 },
+  /**
+   * After the last step of an outing (or the hearthstone) the group casts its hearthstones to the
+   * inn, walks in, meets the innkeeper (the shop waits `shopMs` without an action, at `shopAt` of
+   * the stay), sleeps (full life and mana), and walks out again.
+   */
+  inn: { hearthMs: 2500, stayMs: 2500, walkMs: 2500, shopAt: 0.42, shopMs: 8000 },
+  /**
+   * The flight to another zone (zone.ts travelLeg): the hearthstone home (inn.hearthMs), the Town's street to the
+   * flight master's perch (townMs), the flight itself (travelMs / mountK), the landing Town (landMs; the Town window
+   * opens at shopAt of it, every time, and the sim waits while it is open), then the walk into the zone (inn.walkMs /
+   * mountK). A trip pending at dawn skips the hearthstone: the Town leg starts at fromTownAt of it (the group is at
+   * the inn's door, past the landing flash).
+   */
+  flight: { townMs: 3500, landMs: 3500, shopAt: 0.6, fromTownAt: 0.2 },
+  /**
+   * The ghost runs from the inn back to the body: ghostMs + ghostPerFightMs × steps already done in the outing. A member
+   * who falls in a fight the group wins is resurrected by a healer (a partner of role heal, or a heal-style hero) at
+   * rezAt % life and mana, after rezCastMs of game time; without one, the group waits for the ghost run.
+   */
+  death: { ghostMs: 2000, ghostPerFightMs: 700, rezAt: 50, rezCastMs: 1500 },
+  /**
+   * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
+   * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a
+   * spawn of a zone's monster to the nearest spawn of the same creature (the next pull of a kill line; 53 yards on average, 26.5 to any of the
+   * zone's monsters). `waitMs` (≈ 5.7 s on foot) follows from them; it was 0.7 s until v141.
+   * mobStartX and mobStopX are x on the fight's 384-px stage (render/stage.ts): the start just past its right edge, 92 px of approach.
+   */
+  pace: { walkYards: 40, runYps: 7, waitMs: Math.round((40 / 7) * 1000), mobStartX: 396, mobStopX: 304, mobSpeed: 0.07, dieMs: 400 },
+  /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
+  incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },
+  /**
+   * The adventurer met on the track: role, time to answer, how many of their own quests they stay for. One is done
+   * with each quest the hero turns in (alongside), else on its own after `questSteps` steps together: a zone whose
+   * quests are all done keeps no one. 2 × outing.questEvery: the hero's turn-ins come every ≈ 8 steps at most, so
+   * where quests are left they always come first.
+   */
+  encounter: {
+    answerMs: 15000,
+    roles: ['dps', 'dps', 'heal', 'tank'],
+    quests: { min: 2, spread: 2 },
+    questSteps: 10,
+  },
+  affinity: { start: 40, perQuest: 10, perItem: 5, ninja: -10, leeroy: -5 },
+  /** The zone group: the hero and two partners at most (road invitations, the companion, a quest group). */
+  party: { max: 3 },
+  /**
+   * « Chercher un groupe » on a group quest (Classic's Type 1, sim/quest-group.ts): the guild members available, then the contacts (at the
+   * guild invitation's contactChance), fill the group for that quest; those more than `levelBelow` levels under the hero aren't asked.
+   */
+  questGroup: { levelBelow: 3 },
+} as const;

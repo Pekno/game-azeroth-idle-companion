@@ -1,0 +1,14 @@
+/* The Scenes tab (src/workshop/scenes.ts) */
+.sc-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.sc-pick a { color: #9aa2b8; text-decoration: none; padding: 3px 12px; border: 1px solid #39415c; border-radius: 12px; background: #1e2436; }
+.sc-pick a.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+.sc-body { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.sc-cv { display: block; width: 960px; height: 600px; image-rendering: pixelated; border: 1px solid #2a3046; border-radius: 4px; background: #000; }
+.sc-btns { display: flex; gap: 6px; margin-top: 8px; }
+.sc-facts { min-width: 260px; max-width: 360px; font-size: 13px; color: #9aa2b8; }
+.sc-facts dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; }
+.sc-facts dt { color: #7f88a3; }
+.sc-facts dd { margin: 0; color: #d8dce8; }
+.sc-facts table { border-collapse: collapse; font: 12px ui-monospace, Consolas, monospace; }
+.sc-facts td { padding: 1px 12px 1px 0; color: #c8cde0; }
+.sc-facts td:first-child { color: #9aa2b8; }

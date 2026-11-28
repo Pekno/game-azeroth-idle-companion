@@ -1,0 +1,11 @@
+/* the loot history's title bar: its title on the dialog's plate, astride the top border */
+.wt{position:relative;height:28px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px;color:var(--gold)}
+.wtt{position:absolute;left:50%;top:calc(6px - var(--dlg-in,8px) - var(--hdr-h) / 2);transform:translateX(-50%);height:var(--hdr-h);display:flex;align-items:center;padding:0 4px;border:solid transparent;border-width:0 var(--hdr-cap);border-image:var(--hdr) 0 var(--hdr-sl) fill / 0 var(--hdr-cap) stretch;white-space:nowrap;font-size:15px;text-shadow:0 1px 0 #000;image-rendering:pixelated}
+.wx{position:absolute;right:4px;top:3px;width:22px;height:20px}
+.wb{padding:8px 10px;max-height:calc(var(--sh,648px) - 130px);overflow:auto}
+.row{display:flex;align-items:center;gap:8px}
+.sep{border-top:1px solid #232a3a;margin:6px 0}
+.eqs{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #1f2533}
+.eqi{width:34px;height:34px;border:2px solid #3a4256;border-radius:4px;background:#05070b;image-rendering:pixelated;flex:none}
+.bslot{display:flex;align-items:center;justify-content:center;padding:0;background:none;border:0;outline:0;cursor:pointer}
+.bslot img{image-rendering:pixelated}

@@ -1,0 +1,22 @@
+/* Layout: a 1152x648 game screen scaled to fit, MMO HUD on top of a pixel world. Single dark look on purpose. The game's
+   parts wear the client's pictures: its frames (ui/frame.ts), and its backdrops and controls as CSS variables on the
+   screen (ui/skin.ts: --tip, --dlg, --gdlg, --pb, --db, --cbx, --dd, --ib, --ct, --colt, --ftab, --bb, --bf, --div…). */
+/* The client's fonts (client.json's `fonts`, registered at boot by assets/index.ts loadFonts), as the game's font styles
+   use them: Friz Quadrata for every label, title, button, tooltip and name, and the quests' text (STANDARD_TEXT_FONT:
+   GameFontNormal 12 px, QuestFont 13 px); Morpheus for the quests' titles and headings (QuestTitleFont, 18 px); Arial
+   Narrow for the chat and the numbers (ChatFontNormal, NumberFontNormal, the bars' text, the money); Skurri for the
+   fights' numbers (DAMAGE_TEXT_FONT). Each has one weight and no italics, and the game never fakes them: no
+   font-synthesis. */
+:root{--bg:#0c0e15;--panel:#141925;--panel2:#1a2030;--inset:#0a0d14;--line:#2a3245;--bronze:#8a6a3a;--gold:#ffd36b;--text:#dfe3ee;--muted:#8d94aa;--redbg:#5a1c1c;--xp:#7a4ad0;
+--f-body:'Friz Quadrata','Trebuchet MS',system-ui,sans-serif;--f-quest:'Morpheus',var(--f-body);--f-num:'Arial Narrow',Arial,sans-serif;--f-dmg:'Skurri',var(--f-num);color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#000}
+/* The page is only the game: the largest box the window allows with the window's own ratio taken between 16:9 and 21:9 (bars above and below a narrower window, left and right of a wider one), 960-1920 px wide, centred both ways (below 960 px of window the game stops shrinking and the page scrolls). ui/screen.ts derives the screen's width from the box (boxFor mirrors this rule). index.html repeats it for the loading screen. */
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;background:#000;color:var(--text);font-family:var(--f-body);font-synthesis:none;font-size:15px;line-height:1.4;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.wrap{--bw:clamp(960px,min(100vw,100dvh * 21 / 9),1920px);position:relative;flex:none;width:var(--bw);height:clamp(calc(var(--bw) * 9 / 21),100dvh,calc(var(--bw) * 9 / 16));margin:0 auto;overflow:hidden;background:#000}
+.screen{position:absolute;left:0;top:0;width:var(--sw,1152px);height:var(--sh,648px);transform-origin:0 0;font-size:12px;line-height:1.35;color:var(--text);user-select:none}
+/* The client's gauntlet (ui/cursor.ts) over the whole game, buttons and links too, as in WoW; the text fields keep their caret. */
+.wrap.cur,.wrap.cur *{cursor:var(--cur)!important}
+.wrap.cur input,.wrap.cur textarea{cursor:text!important}
+.world{position:absolute;left:0;top:0;width:var(--sw,1152px);height:var(--sh,648px);image-rendering:pixelated}

@@ -1,0 +1,15 @@
+/* the profession buttons on the minimap's rim (ui/trade-buttons.ts): the craft's icon on a dark disc under the client's tracking ring */
+.tbtns{position:absolute;left:0;top:0}
+.tbtn{position:absolute;padding:0;border:0;background:none;cursor:pointer}
+.tbtn>*{position:absolute;image-rendering:pixelated;pointer-events:none}
+.tbtn .tbd{border-radius:50%;background:#0b0d14}
+.tbtn .tbr{left:0;top:0}
+.tbtn:hover .tbr{filter:brightness(1.35)}
+.tbtn.on .tbi{filter:brightness(.7)}
+.tbtn:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:50%}
+.eye{position:absolute;left:-14px;top:92px;width:30px;height:30px;padding:0;border-radius:50%;background:#0b0d14;border:2px solid #e8b84a;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.qpill{position:absolute;right:136px;top:100px;display:flex;gap:6px;font-size:12px;padding:0 2px;border:var(--tip-in) solid transparent;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.8) padding-box;white-space:nowrap;image-rendering:pixelated}
+.tracker{position:absolute;right:8px;top:168px;width:196px;padding:2px 4px;text-shadow:none;border:var(--tip-in) solid transparent;border-radius:0;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.8) padding-box;image-rendering:pixelated}
+.tracker .ti{font-size:12px;color:#d9dce8}
+.tracker .ob{font-size:12px;color:var(--muted);padding-left:8px}
+.tracker [data-stip]{cursor:help}

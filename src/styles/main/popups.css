@@ -1,0 +1,4 @@
+/* popups in the dialog's border */
+/* The client's confirmation (ui/confirm.ts: « Détruire [objet] ? »), at the top of the screen like its StaticPopup, over the windows. */
+.pop.confirm{position:absolute;left:calc(50% - 170px);top:74px;width:340px;z-index:41;gap:8px;padding:10px 12px;text-align:center;font-size:14px}
+.pop{display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(0,0,0,.86) padding-box;image-rendering:pixelated}

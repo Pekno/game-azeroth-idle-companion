@@ -1,0 +1,5280 @@
+{
+ "schema": 1,
+ "kind": "balance",
+ "id": "20261111-193241-8472e84",
+ "meta": {
+  "date": "2026-11-11T18:32:41.298Z",
+  "git": {
+   "sha": "8472e845e3d4ffbabf83193334758540ac26f620",
+   "branch": "main",
+   "dirty": false,
+   "changed": [],
+   "subject": "v120: each side's own quests, and whole chains"
+  },
+  "version": "120",
+  "node": "v24.20.0",
+  "jobs": 15,
+  "wallMs": 81296.2126,
+  "label": "v120 sides and chains",
+  "unitMs": {
+   "climb:plain 7": 38382.619000000006,
+   "climb:mount 3": 47781.4456,
+   "zoneAt:zone:17 9": 68.30259999999544,
+   "zoneAt:zone:405 2": 46.42540000000008,
+   "zoneAt:zone:141 9": 67.4565999999977,
+   "zoneAt:zone:17 4": 62.63270000000193,
+   "zoneAt:zone:28 9": 50.113100000002305,
+   "zoneAt:zone:148 9": 47.043799999999464,
+   "zoneAt:zone:11 1": 43.70130000000063,
+   "zoneAt:zone:405 4": 41.062599999997474,
+   "zoneAt:zone:139 9": 56.69560000000638,
+   "zoneAt:zone:148 7": 38.985899999999674,
+   "climb:mount 5": 48234.621,
+   "zoneAt:zone:361 7": 45.9458999999988,
+   "zoneAt:zone:85 8": 49.856699999996636,
+   "zoneAt:zone:17 6": 88.62610000000132,
+   "zoneAt:zone:141 2": 59.02769999999873,
+   "zoneAt:zone:130 10": 47.11760000000504,
+   "zoneAt:zone:141 12": 84.61709999999584,
+   "zoneAt:zone:440 5": 45.851199999997334,
+   "zoneAt:zone:46 2": 62.29819999999745,
+   "zoneAt:zone:141 1": 53.13119999999617,
+   "zoneAt:zone:141 4": 45.61490000000049,
+   "zoneAt:zone:40 9": 44.729999999995925,
+   "zoneAt:zone:405 1": 53.88379999999597,
+   "zoneAt:zone:46 9": 48.64270000000397,
+   "zoneAt:zone:28 5": 58.49409999999625,
+   "zoneAt:zone:1 12": 45.119299999998475,
+   "zoneAt:zone:130 6": 43.30979999999545,
+   "zoneAt:zone:16 6": 38.9036999999953,
+   "zoneAt:zone:361 11": 43.123899999998685,
+   "zoneAt:zone:139 2": 49.6275999999998,
+   "zoneAt:zone:14 8": 45.74760000000242,
+   "zoneAt:zone:141 5": 47.13799999999901,
+   "zoneAt:zone:331 5": 44.055599999999686,
+   "zoneAt:zone:405 5": 42.80139999999665,
+   "zoneAt:zone:361 3": 55.771700000004785,
+   "zoneAt:zone:12 8": 51.17190000000119,
+   "zoneAt:zone:85 12": 38.60410000000411,
+   "zoneAt:zone:85 9": 42.4832000000024,
+   "zoneAt:zone:130 8": 35.52079999999842,
+   "zoneAt:zone:357 5": 45.53240000000369,
+   "zoneAt:zone:16 3": 47.130199999999604,
+   "zoneAt:zone:139 4": 53.40999999999622,
+   "zoneAt:zone:139 5": 52.81739999999991,
+   "zoneAt:zone:12 1": 41.56790000000183,
+   "zoneAt:zone:12 5": 45.14140000000043,
+   "zoneAt:zone:1 2": 57.82829999999376,
+   "zoneAt:zone:1 11": 48.716999999996915,
+   "zoneAt:zone:85 4": 40.541000000004715,
+   "zoneAt:zone:148 4": 42.68879999999626,
+   "zoneAt:zone:11 9": 51.30750000000262,
+   "zoneAt:zone:15 9": 40.97600000000239,
+   "zoneAt:zone:12 2": 49.483100000004924,
+   "zoneAt:zone:1 5": 43.71360000000277,
+   "zoneAt:zone:85 7": 31.445599999999104,
+   "zoneAt:zone:141 8": 42.70869999999559,
+   "zoneAt:zone:40 8": 44.32920000000013,
+   "zoneAt:zone:33 9": 42.52560000000085,
+   "zoneAt:zone:46 3": 49.59130000000005,
+   "zoneAt:zone:28 3": 43.70560000000114,
+   "zoneAt:zone:139 3": 41.663800000002084,
+   "zoneAt:zone:139 10": 40.69560000000638,
+   "zoneAt:zone:41 8": 27.003300000003946,
+   "zoneAt:zone:139 12": 44.14150000000518,
+   "zoneAt:zone:40 10": 48.189199999993434,
+   "zoneAt:zone:40 6": 52.680200000002515,
+   "zoneAt:zone:38 9": 42.35559999999532,
+   "zoneAt:zone:148 2": 41.0196999999971,
+   "zoneAt:zone:406 11": 35.661999999996624,
+   "zoneAt:zone:17 12": 45.129399999997986,
+   "zoneAt:zone:267 7": 32.554599999995844,
+   "zoneAt:zone:331 8": 51.25600000000122,
+   "zoneAt:zone:405 3": 39.39429999999993,
+   "zoneAt:zone:33 1": 34.21179999999731,
+   "climb:plain 3": 49779.6462,
+   "zoneAt:zone:8 2": 44.098799999999756,
+   "zoneAt:zone:440 12": 37.06140000000596,
+   "zoneAt:zone:361 12": 41.652099999999336,
+   "zoneAt:zone:46 5": 44.111400000001595,
+   "zoneAt:zone:16 1": 51.43659999999363,
+   "zoneAt:zone:41 11": 37.645400000001246,
+   "zoneAt:zone:1377 8": 40.972200000003795,
+   "zoneAt:zone:46 6": 51.6252999999997,
+   "zoneAt:zone:1 1": 41.42699999999604,
+   "zoneAt:zone:130 4": 45.64999999999418,
+   "zoneAt:zone:148 3": 43.404999999998836,
+   "zoneAt:zone:17 8": 40.359599999996135,
+   "zoneAt:zone:331 9": 45.01480000000447,
+   "zoneAt:zone:405 8": 41.84750000000349,
+   "zoneAt:zone:33 12": 41.31439999999566,
+   "zoneAt:zone:15 10": 39.54630000000179,
+   "zoneAt:zone:15 3": 42.063600000001315,
+   "zoneAt:zone:8 8": 34.44499999999971,
+   "zoneAt:zone:357 4": 43.774899999996705,
+   "zoneAt:zone:357 6": 48.242099999995844,
+   "zoneAt:zone:47 9": 46.215299999996205,
+   "zoneAt:zone:490 9": 33.21770000000106,
+   "zoneAt:zone:4 5": 50.11409999999887,
+   "zoneAt:zone:361 2": 48.1449999999968,
+   "zoneAt:zone:361 5": 46.14259999999922,
+   "zoneAt:zone:46 1": 43.10879999999452,
+   "zoneAt:zone:139 6": 50.45090000000346,
+   "zoneAt:zone:618 6": 45.61099999999715,
+   "zoneAt:zone:1 9": 46.10319999999774,
+   "zoneAt:zone:14 3": 36.41790000000037,
+   "zoneAt:zone:215 10": 39.406199999997625,
+   "zoneAt:zone:40 1": 46.92120000000432,
+   "zoneAt:zone:40 4": 44.650399999998626,
+   "zoneAt:zone:40 5": 44.77419999999984,
+   "zoneAt:zone:148 5": 49.44210000000021,
+   "zoneAt:zone:148 11": 37.43500000000495,
+   "zoneAt:zone:148 12": 47.776200000000244,
+   "zoneAt:zone:11 3": 30.364500000003318,
+   "zoneAt:zone:44 2": 54.72359999999753,
+   "zoneAt:zone:45 7": 34.447299999999814,
+   "zoneAt:zone:33 2": 37.93119999999908,
+   "zoneAt:zone:33 6": 38.034099999997125,
+   "zoneAt:zone:15 6": 39.416299999997136,
+   "zoneAt:zone:15 12": 42.71620000000257,
+   "zoneAt:zone:47 7": 43.30789999999979,
+   "zoneAt:zone:3 4": 49.27299999999377,
+   "zoneAt:zone:51 11": 34.5028999999995,
+   "zoneAt:zone:28 4": 43.684000000001106,
+   "zoneAt:zone:16 2": 43.931700000001,
+   "zoneAt:zone:1377 3": 41.39899999999761,
+   "zoneAt:zone:1 6": 38.671500000004016,
+   "zoneAt:zone:141 11": 44.117200000000594,
+   "zoneAt:zone:17 3": 40.37600000000384,
+   "zoneAt:zone:406 4": 39.09189999999944,
+   "zoneAt:zone:406 5": 39.76959999999963,
+   "zoneAt:zone:17 5": 48.29490000000078,
+   "zoneAt:zone:10 1": 29.89549999999872,
+   "zoneAt:zone:406 9": 32.019899999999325,
+   "zoneAt:zone:11 4": 35.95850000000064,
+   "zoneAt:zone:400 3": 35.411400000004505,
+   "zoneAt:zone:45 4": 35.14570000000094,
+   "zoneAt:zone:15 1": 40.040399999998044,
+   "zoneAt:zone:440 4": 39.83220000000438,
+   "zoneAt:zone:357 11": 43.62010000000009,
+   "zoneAt:zone:51 12": 40.57540000000154,
+   "zoneAt:zone:16 10": 31.314800000000105,
+   "zoneAt:zone:4 12": 36.95980000000418,
+   "zoneAt:zone:490 4": 36.797200000000885,
+   "zoneAt:zone:361 8": 35.336999999999534,
+   "zoneAt:zone:361 10": 44.77019999999902,
+   "zoneAt:zone:46 10": 37.311900000000605,
+   "zoneAt:zone:28 1": 50.090400000000955,
+   "zoneAt:zone:139 1": 50.106900000006135,
+   "zoneAt:zone:139 7": 47.1704000000027,
+   "zoneAt:zone:618 1": 36.42729999999574,
+   "zoneAt:zone:12 3": 41.71729999999661,
+   "zoneAt:zone:618 9": 44.76430000000255,
+   "zoneAt:zone:1 4": 54.932199999995646,
+   "zoneAt:zone:1 7": 40.732499999998254,
+   "zoneAt:zone:85 1": 45.19959999999992,
+   "zoneAt:zone:14 12": 41.41219999999885,
+   "zoneAt:zone:38 2": 40.95339999999851,
+   "zoneAt:zone:38 4": 48.06869999999617,
+   "zoneAt:zone:38 5": 43.85100000000239,
+   "climb:mount 6": 51190.58730000001,
+   "zoneAt:zone:38 6": 38.20709999999963,
+   "zoneAt:zone:38 10": 37.105799999997544,
+   "zoneAt:zone:130 1": 39.803899999998976,
+   "zoneAt:zone:44 7": 47.4713999999949,
+   "zoneAt:zone:44 8": 40.366399999998976,
+   "zoneAt:zone:17 7": 73.2577999999994,
+   "zoneAt:zone:130 7": 90.07239999999729,
+   "zoneAt:zone:406 3": 34.84919999999693,
+   "zoneAt:zone:331 1": 45.87820000000647,
+   "zoneAt:zone:331 4": 53.63779999999679,
+   "zoneAt:zone:331 6": 59.68879999999626,
+   "zoneAt:zone:405 7": 64.69260000000213,
+   "zoneAt:zone:405 12": 50.41609999999491,
+   "zoneAt:zone:15 7": 47.03070000000298,
+   "zoneAt:zone:8 5": 38.994699999995646,
+   "zoneAt:zone:3 10": 54.170600000004924,
+   "zoneAt:zone:357 9": 44.37299999999959,
+   "zoneAt:zone:47 12": 37.58589999999822,
+   "zoneAt:zone:16 5": 43.39329999999609,
+   "zoneAt:zone:16 12": 47.38640000000305,
+   "zoneAt:zone:4 9": 40.12879999999859,
+   "zoneAt:zone:4 4": 41.90869999999995,
+   "zoneAt:zone:490 5": 41.65230000000156,
+   "zoneAt:zone:361 4": 49.936500000003434,
+   "zoneAt:zone:46 11": 42.60809999999765,
+   "zoneAt:zone:46 4": 47.072000000000116,
+   "zoneAt:zone:46 12": 40.788800000002084,
+   "zoneAt:zone:28 8": 41.16399999999703,
+   "zoneAt:zone:1377 9": 39.39549999999872,
+   "zoneAt:zone:1377 1": 40.60049999999319,
+   "zoneAt:zone:12 4": 38.535799999997835,
+   "zoneAt:zone:12 6": 44.241399999998976,
+   "zoneAt:zone:12 9": 50.744699999995646,
+   "zoneAt:zone:85 2": 61.58520000000135,
+   "zoneAt:zone:14 6": 38.621399999996356,
+   "zoneAt:zone:40 3": 45.30770000000484,
+   "zoneAt:zone:40 7": 52.40869999999995,
+   "zoneAt:zone:38 7": 40.59070000000065,
+   "zoneAt:zone:38 1": 45.66219999999885,
+   "zoneAt:zone:17 11": 53.845500000003085,
+   "zoneAt:zone:11 7": 38.422599999998056,
+   "zoneAt:zone:10 12": 43.0196999999971,
+   "zoneAt:zone:331 3": 54.62390000000596,
+   "zoneAt:zone:45 3": 38.656699999999546,
+   "zoneAt:zone:11 11": 43.499299999995856,
+   "zoneAt:zone:11 10": 49.72239999999874,
+   "zoneAt:zone:405 6": 48.74749999999767,
+   "zoneAt:zone:15 2": 39.591400000004796,
+   "zoneAt:zone:3 6": 39.594199999999546,
+   "zoneAt:zone:15 5": 44.3891999999978,
+   "zoneAt:zone:3 8": 46.232899999995425,
+   "zoneAt:zone:3 9": 44.82739999999467,
+   "zoneAt:zone:8 12": 36.56300000000192,
+   "zoneAt:zone:8 3": 40.12349999999424,
+   "zoneAt:zone:357 10": 39.61800000000221,
+   "zoneAt:zone:357 12": 29.881099999998696,
+   "zoneAt:zone:47 3": 39.97239999999874,
+   "zoneAt:zone:47 5": 43.46179999999731,
+   "zoneAt:zone:51 1": 35.50760000000446,
+   "zoneAt:zone:440 7": 44.74959999999555,
+   "zoneAt:zone:51 7": 35.76120000000083,
+   "zoneAt:zone:16 4": 48.215400000000955,
+   "zoneAt:zone:490 12": 34.206899999997404,
+   "zoneAt:zone:16 9": 42.25040000000445,
+   "zoneAt:zone:361 6": 46.26120000000083,
+   "zoneAt:zone:361 9": 41.12249999999767,
+   "zoneAt:zone:618 2": 36.97780000000057,
+   "zoneAt:zone:28 2": 41.97200000000157,
+   "zoneAt:zone:618 12": 41.498899999998685,
+   "zoneAt:zone:1377 5": 35.313099999999395,
+   "zoneAt:zone:1377 10": 37.943099999996775,
+   "zoneAt:zone:12 10": 38.15060000000085,
+   "zoneAt:zone:1 8": 43.623399999996764,
+   "zoneAt:zone:85 11": 42.13940000000002,
+   "zoneAt:zone:38 3": 34.468300000000454,
+   "zoneAt:zone:40 11": 39.08780000000115,
+   "zoneAt:zone:148 6": 46.15419999999722,
+   "zoneAt:zone:17 10": 38.867700000002515,
+   "zoneAt:zone:17 1": 46.27870000000257,
+   "zoneAt:zone:17 2": 48.54690000000119,
+   "zoneAt:zone:44 3": 35.1872000000003,
+   "zoneAt:zone:331 11": 37.61170000000129,
+   "zoneAt:zone:331 12": 39.78580000000511,
+   "zoneAt:zone:400 12": 39.96950000000652,
+   "zoneAt:zone:36 3": 28.35630000000674,
+   "zoneAt:zone:405 9": 43.7468000000008,
+   "zoneAt:zone:405 10": 44.48440000000119,
+   "zoneAt:zone:33 5": 41.4626999999964,
+   "zoneAt:zone:33 10": 49.750599999999395,
+   "zoneAt:zone:15 11": 35.98389999999927,
+   "zoneAt:zone:8 6": 40.560700000001816,
+   "zoneAt:zone:3 2": 47.487600000000384,
+   "zoneAt:zone:8 7": 44.41240000000107,
+   "zoneAt:zone:440 1": 38.46850000000268,
+   "zoneAt:zone:440 3": 47.574099999998,
+   "zoneAt:zone:440 9": 48.19190000000526,
+   "zoneAt:zone:51 5": 52.41240000000107,
+   "zoneAt:zone:51 9": 54.974999999998545,
+   "zoneAt:zone:4 1": 37.47570000000269,
+   "zoneAt:zone:4 6": 51.18620000000374,
+   "zoneAt:zone:490 3": 49.66569999999774,
+   "zoneAt:zone:490 8": 41.97250000000349,
+   "zoneAt:zone:28 6": 41.69250000000466,
+   "zoneAt:zone:28 12": 43.34229999999661,
+   "zoneAt:zone:139 8": 40.79979999999341,
+   "zoneAt:zone:618 4": 47.95599999999831,
+   "zoneAt:zone:1377 4": 42.71600000000035,
+   "zoneAt:zone:618 5": 59.82890000000043,
+   "zoneAt:zone:1377 6": 46.90129999999772,
+   "zoneAt:zone:1377 7": 42.64849999999569,
+   "zoneAt:zone:85 5": 34.980200000005425,
+   "zoneAt:zone:1 10": 49.81420000000071,
+   "zoneAt:zone:14 7": 39.2277000000031,
+   "zoneAt:zone:141 6": 43.12159999999858,
+   "zoneAt:zone:141 7": 40.05709999999817,
+   "zoneAt:zone:38 12": 37.470900000000256,
+   "zoneAt:zone:130 9": 37.43079999999463,
+   "zoneAt:zone:406 6": 41.279899999994086,
+   "zoneAt:zone:10 3": 39.65769999999611,
+   "zoneAt:zone:331 10": 49.58330000000569,
+   "zoneAt:zone:267 2": 36.60870000000432,
+   "zoneAt:zone:11 5": 42.21959999999672,
+   "zoneAt:zone:400 8": 40.52189999999973,
+   "zoneAt:zone:45 9": 39.62129999999888,
+   "zoneAt:zone:45 2": 50.15299999999843,
+   "zoneAt:zone:45 11": 38.947800000001735,
+   "zoneAt:zone:45 12": 32.11710000000312,
+   "zoneAt:zone:405 11": 40.38470000000234,
+   "zoneAt:zone:15 8": 41.52169999999751,
+   "zoneAt:zone:8 1": 39.431900000003225,
+   "zoneAt:zone:8 4": 38.043100000002596,
+   "zoneAt:zone:51 8": 44.10000000000582,
+   "zoneAt:zone:16 7": 46.29349999999977,
+   "zoneAt:zone:4 3": 36.86490000000049,
+   "zoneAt:zone:490 2": 38.6788000000015,
+   "zoneAt:zone:139 11": 38.410299999995914,
+   "zoneAt:zone:361 1": 48.94419999999809,
+   "zoneAt:zone:28 10": 42.69060000000172,
+   "zoneAt:zone:618 3": 47.23070000000007,
+   "zoneAt:zone:41 3": 28.265400000003865,
+   "zoneAt:zone:41 2": 33.72239999999874,
+   "zoneAt:zone:618 8": 36.88620000000083,
+   "zoneAt:zone:1377 12": 43.515199999994365,
+   "zoneAt:zone:12 7": 43.58050000000367,
+   "zoneAt:zone:12 12": 39.26720000000205,
+   "zoneAt:zone:14 9": 40.369200000001,
+   "zoneAt:zone:215 3": 31.533199999998033,
+   "zoneAt:zone:141 10": 37.90540000000328,
+   "zoneAt:zone:141 3": 39.943299999999,
+   "zoneAt:zone:40 2": 42.840299999996205,
+   "zoneAt:zone:40 12": 36.03689999999915,
+   "zoneAt:zone:38 8": 34.26860000000306,
+   "zoneAt:zone:130 3": 37.51539999999659,
+   "zoneAt:zone:130 12": 32.53399999999965,
+   "zoneAt:zone:148 1": 38.21889999999985,
+   "zoneAt:zone:148 8": 40.06949999999779,
+   "zoneAt:zone:148 10": 35.15140000000247,
+   "zoneAt:zone:44 5": 32.711999999999534,
+   "zoneAt:zone:44 11": 36.038000000000466,
+   "zoneAt:zone:331 2": 39.69220000000496,
+   "zoneAt:zone:10 4": 38.855100000000675,
+   "zoneAt:zone:331 7": 44.70890000000509,
+   "zoneAt:zone:10 5": 39.19369999999617,
+   "zoneAt:zone:10 6": 29.465900000002875,
+   "zoneAt:zone:10 9": 31.967899999996007,
+   "zoneAt:zone:267 5": 36.69689999999537,
+   "zoneAt:zone:267 8": 36.29959999999846,
+   "zoneAt:zone:11 2": 35.10129999999481,
+   "zoneAt:zone:400 1": 30.05909999999858,
+   "zoneAt:zone:400 2": 35.2019999999975,
+   "zoneAt:zone:400 4": 38.1024000000034,
+   "zoneAt:zone:400 5": 35.304700000000594,
+   "zoneAt:zone:400 9": 41.28949999999895,
+   "zoneAt:zone:36 2": 31.223500000000058,
+   "zoneAt:zone:45 1": 31.487699999997858,
+   "zoneAt:zone:45 5": 33.68539999999484,
+   "zoneAt:zone:45 8": 39.549499999993714,
+   "zoneAt:zone:33 4": 40.56489999999758,
+   "zoneAt:zone:15 4": 39.943099999996775,
+   "zoneAt:zone:3 3": 35.68880000000354,
+   "zoneAt:zone:3 5": 32.42349999999715,
+   "zoneAt:zone:8 9": 31.446300000003248,
+   "zoneAt:zone:8 10": 32.348900000004505,
+   "zoneAt:zone:357 2": 33.49009999999544,
+   "zoneAt:zone:357 3": 32.28570000000036,
+   "zoneAt:zone:357 7": 38.04200000000128,
+   "zoneAt:zone:357 8": 37.688099999999395,
+   "zoneAt:zone:47 2": 41.4484999999986,
+   "zoneAt:zone:47 11": 32.30529999999999,
+   "zoneAt:zone:47 4": 40.10990000000311,
+   "zoneAt:zone:440 10": 32.19140000000334,
+   "zoneAt:zone:440 2": 36.989300000001094,
+   "zoneAt:zone:51 2": 34.22179999999935,
+   "zoneAt:zone:51 3": 38.26949999999488,
+   "zoneAt:zone:16 8": 37.233000000000175,
+   "zoneAt:zone:51 4": 41.38259999999718,
+   "zoneAt:zone:4 8": 37.37410000000091,
+   "zoneAt:zone:46 7": 35.43890000000101,
+   "zoneAt:zone:46 8": 37.88390000000072,
+   "zoneAt:zone:28 11": 40.32970000000205,
+   "zoneAt:zone:618 7": 38.406699999999546,
+   "zoneAt:zone:618 11": 38.901700000002165,
+   "zoneAt:zone:41 5": 32.30919999999605,
+   "zoneAt:zone:1377 2": 32.84820000000036,
+   "zoneAt:zone:1377 11": 35.71650000000227,
+   "zoneAt:zone:1 3": 43.40230000000156,
+   "zoneAt:zone:85 10": 36.404600000001665,
+   "zoneAt:zone:85 3": 39.51510000000417,
+   "zoneAt:zone:14 2": 40.07100000000355,
+   "zoneAt:zone:215 1": 32.4635000000053,
+   "zoneAt:zone:215 2": 32.28600000000006,
+   "zoneAt:zone:130 5": 38.29119999999966,
+   "zoneAt:zone:44 1": 34.075000000004366,
+   "zoneAt:zone:44 4": 33.324399999997695,
+   "zoneAt:zone:36 10": 31.109199999998964,
+   "zoneAt:zone:406 1": 37.81949999999779,
+   "zoneAt:zone:44 9": 44.66670000000158,
+   "zoneAt:zone:406 2": 41.66649999999936,
+   "zoneAt:zone:45 6": 28.779099999999744,
+   "zoneAt:zone:33 8": 32.21860000000015,
+   "zoneAt:zone:33 7": 35.521700000004785,
+   "zoneAt:zone:33 11": 33.90250000000378,
+   "zoneAt:zone:3 1": 34.06110000000626,
+   "zoneAt:zone:3 7": 37.47980000000098,
+   "zoneAt:zone:3 12": 38.15899999999965,
+   "zoneAt:zone:357 1": 37.60620000000199,
+   "zoneAt:zone:47 8": 31.044199999996636,
+   "zoneAt:zone:440 11": 34.96530000000348,
+   "zoneAt:zone:440 8": 38.30769999999757,
+   "zoneAt:zone:51 6": 33.828300000001036,
+   "zoneAt:zone:16 11": 37.363399999994726,
+   "zoneAt:zone:4 11": 32.47219999999652,
+   "zoneAt:zone:490 6": 35.72580000000016,
+   "zoneAt:zone:490 11": 41.50330000000395,
+   "zoneAt:zone:28 7": 31.916900000003807,
+   "zoneAt:zone:41 7": 28.423399999999674,
+   "zoneAt:zone:41 4": 35.89299999999639,
+   "zoneAt:zone:14 1": 38.69810000000143,
+   "zoneAt:zone:38 11": 32.5708999999988,
+   "zoneAt:zone:130 11": 33.312999999994645,
+   "zoneAt:zone:44 10": 37.8975999999966,
+   "zoneAt:zone:44 12": 37.03620000000228,
+   "zoneAt:zone:406 7": 42.00020000000222,
+   "zoneAt:zone:406 10": 40.77979999999661,
+   "zoneAt:zone:406 12": 39.779999999998836,
+   "zoneAt:zone:10 10": 34.432300000000396,
+   "zoneAt:zone:10 11": 32.877300000000105,
+   "zoneAt:zone:11 12": 38.89259999999922,
+   "zoneAt:zone:400 6": 32.89379999999801,
+   "zoneAt:zone:36 4": 31.75250000000233,
+   "zoneAt:zone:400 10": 49.090299999996205,
+   "zoneAt:zone:33 3": 38.656199999997625,
+   "zoneAt:zone:3 11": 38.93760000000475,
+   "zoneAt:zone:47 1": 35.531300000002375,
+   "zoneAt:zone:8 11": 42.188200000004144,
+   "zoneAt:zone:47 6": 38.369800000000396,
+   "zoneAt:zone:440 6": 67.91159999999945,
+   "zoneAt:zone:85 6": 44.44170000000304,
+   "zoneAt:zone:14 5": 37.081700000002456,
+   "zoneAt:zone:618 10": 51.931500000006054,
+   "zoneAt:zone:406 8": 32.68920000000071,
+   "zoneAt:zone:215 5": 36.99489999999787,
+   "zoneAt:zone:10 7": 32.850500000000466,
+   "zoneAt:zone:10 2": 40.485099999998056,
+   "zoneAt:zone:267 1": 25.89999999999418,
+   "zoneAt:zone:10 8": 37.32340000000113,
+   "zoneAt:zone:11 8": 32.50170000000071,
+   "zoneAt:zone:400 11": 35.99199999999837,
+   "zoneAt:zone:36 5": 33.45679999999993,
+   "zoneAt:zone:36 6": 31.063299999994342,
+   "zoneAt:zone:36 7": 31.034000000006927,
+   "zoneAt:zone:36 12": 32.76120000000083,
+   "zoneAt:zone:47 10": 34.192699999999604,
+   "zoneAt:zone:51 10": 31.010000000002037,
+   "zoneAt:zone:4 7": 36.67790000000241,
+   "zoneAt:zone:490 7": 37.85889999999927,
+   "zoneAt:zone:490 10": 32.81850000000122,
+   "zoneAt:zone:41 12": 35.36499999999796,
+   "zoneAt:zone:14 11": 33.428500000001804,
+   "zoneAt:zone:12 11": 41.24910000000091,
+   "zoneAt:zone:215 7": 32.4375,
+   "zoneAt:zone:215 8": 32.69060000000172,
+   "zoneAt:zone:130 2": 27.033699999999953,
+   "zoneAt:zone:215 12": 41.978900000001886,
+   "zoneAt:zone:267 6": 29.517600000006496,
+   "zoneAt:zone:267 12": 29.708999999995285,
+   "zoneAt:zone:11 6": 36.38040000000183,
+   "zoneAt:zone:36 11": 29.610399999997753,
+   "zoneAt:zone:41 9": 27.14999999999418,
+   "zoneAt:zone:4 2": 37.117700000002515,
+   "zoneAt:zone:41 10": 27.788100000005215,
+   "zoneAt:zone:215 6": 29.456099999995786,
+   "zoneAt:zone:215 9": 30.26180000000022,
+   "zoneAt:zone:215 11": 27.54080000000249,
+   "zoneAt:zone:267 10": 33.26900000000023,
+   "zoneAt:zone:267 11": 35.32310000000143,
+   "zoneAt:zone:400 7": 32.45530000000144,
+   "zoneAt:zone:36 9": 33.06339999999909,
+   "zoneAt:zone:45 10": 30.67670000000362,
+   "zoneAt:zone:490 1": 36.60759999999573,
+   "zoneAt:zone:4 10": 37.10599999999977,
+   "zoneAt:zone:14 10": 39.76260000000184,
+   "zoneAt:zone:267 3": 31.350399999995716,
+   "climb:mount 8": 54290.798599999995,
+   "zoneAt:zone:36 8": 32.79019999999582,
+   "zoneAt:zone:267 4": 40.78790000000299,
+   "zoneAt:zone:41 1": 39.48599999999715,
+   "zoneAt:zone:14 4": 40.75640000000567,
+   "zoneAt:zone:44 6": 45.7612999999983,
+   "zoneAt:zone:36 1": 32.98909999999887,
+   "zoneAt:zone:267 9": 44.61570000000211,
+   "zoneAt:zone:215 4": 57.39930000000459,
+   "zoneAt:zone:41 6": 32.13779999999679,
+   "climb:plain 5": 55481.864,
+   "climb:plain 6": 59286.8324,
+   "climb:plain 8": 62729.5804,
+   "climb:mount 2": 62943.6676,
+   "climb:mount 7": 27756.482300000003,
+   "climb:plain 2": 71618.3158,
+   "climb:mount 4": 75401.7256,
+   "climb:mount 1": 77467.8261,
+   "climb:plain 1": 78556.8079,
+   "climb:plain 4": 80081.16549999999
+  }
+ },
+ "args": {
+  "seeds": "12",
+  "zone": "10",
+  "dungeon": "60",
+  "only": "",
+  "level": "",
+  "climb": "8",
+  "combat": "1,10,20,29,45,58",
+  "combatSeeds": "16",
+  "gear": "29,45",
+  "dungeonLevel": "60",
+  "classLevel": "29",
+  "guildHours": "3",
+  "set": "1",
+  "setHours": "3",
+  "setCap": "120",
+  "rep": "3",
+  "raid": "1",
+  "raidWeeks": "6",
+  "raidWeekH": "2",
+  "raidId": "",
+  "rares": "1",
+  "raresHours": "6",
+  "meals": "15,45",
+  "mealsMin": "30",
+  "offline": "1",
+  "offSpec": "1",
+  "professions": "1",
+  "profMin": "30",
+  "bags": "1",
+  "bagsMin": "60",
+  "pvp": "1",
+  "pvpSeeds": "8",
+  "bosses": "1",
+  "bossSeeds": "5",
+  "tagMin": "30",
+  "reputation": "1",
+  "repFarmHours": "48",
+  "craftSeeds": "6",
+  "craftWeeks": "3",
+  "blocks": "climb"
+ },
+ "config": {
+  "tickMs": 20,
+  "player": {
+   "startLevel": 1,
+   "startXp": 0,
+   "startGold": 0,
+   "startRep": 60,
+   "bagSize": 16
+  },
+  "bag": {
+   "maxCount": 999
+  },
+  "bags": {
+   "slots": 4
+  },
+  "heroName": {
+   "min": 2,
+   "max": 12
+  },
+  "pet": {
+   "level": 10,
+   "reviveHp": 30,
+   "life": 1,
+   "demonTanks": [
+    "npc:1860"
+   ]
+  },
+  "perks": {
+   "rep": 1.25,
+   "damage": 0.9,
+   "rest": 1.25,
+   "gold": 1.2,
+   "fight": 0.92,
+   "wipe": 0.85,
+   "dungeon": 0.9,
+   "ghost": 0.6
+  },
+  "gear": {
+   "quality": {
+    "gray": 0,
+    "white": 0.7,
+    "green": 1,
+    "blue": 1.6,
+    "purple": 2.4
+   },
+   "slotWeight": {
+    "head": 1,
+    "chest": 1,
+    "legs": 1,
+    "shoulders": 0.75,
+    "hands": 0.75,
+    "waist": 0.75,
+    "feet": 0.75,
+    "neck": 0.55,
+    "back": 0.55,
+    "wrist": 0.55,
+    "ring": 0.55,
+    "ring2": 0.55,
+    "trinket": 0.7,
+    "trinket2": 0.7,
+    "weapon": 0.9,
+    "offhand": 0.55,
+    "ranged": 0.4
+   },
+   "twoHand": 1.6,
+   "perLevel": 36,
+   "fullGreen": 12.149999999999999,
+   "recommendedK": [
+    [
+     1,
+     0.25
+    ],
+    [
+     13,
+     0.28
+    ],
+    [
+     16,
+     0.33
+    ],
+    [
+     20,
+     0.4
+    ],
+    [
+     25,
+     0.55
+    ],
+    [
+     30,
+     0.6
+    ],
+    [
+     35,
+     0.66
+    ],
+    [
+     40,
+     0.78
+    ],
+    [
+     45,
+     0.87
+    ],
+    [
+     50,
+     1
+    ],
+    [
+     60,
+     1
+    ]
+   ],
+   "short": 0.7,
+   "fit": {
+    "min": 0.35,
+    "full": 0.5,
+    "armorStep": 0.15,
+    "need": 0.75,
+    "bare": 0.5,
+    "laterGap": 5
+   },
+   "mate": {
+    "par": [
+     [
+      1,
+      1
+     ],
+     [
+      30,
+      1
+     ],
+     [
+      60,
+      1.5
+     ]
+    ],
+    "kMin": 0.3,
+    "kMax": 2,
+    "mix": {
+     "tank": [
+      [
+       1,
+       1.7
+      ],
+      [
+       20,
+       1.7
+      ],
+      [
+       30,
+       1.1
+      ],
+      [
+       60,
+       1
+      ]
+     ],
+     "heal": [
+      [
+       1,
+       1.7
+      ],
+      [
+       20,
+       1.7
+      ],
+      [
+       30,
+       1.1
+      ],
+      [
+       60,
+       1
+      ]
+     ],
+     "dps": [
+      [
+       1,
+       1.3
+      ],
+      [
+       15,
+       1.3
+      ],
+      [
+       30,
+       1
+      ],
+      [
+       45,
+       0.93
+      ],
+      [
+       60,
+       0.93
+      ]
+     ]
+    },
+    "spread": 0.2,
+    "sigma": 0.15,
+    "fitPower": 3,
+    "statless": 0.4,
+    "band": 0.2,
+    "bandMin": 4,
+    "setups": {
+     "Guerrier": {
+      "tank": [
+       [
+        "shield",
+        1
+       ]
+      ],
+      "dps": [
+       [
+        "two",
+        3
+       ],
+       [
+        "dual",
+        2
+       ]
+      ]
+     },
+     "Paladin": {
+      "tank": [
+       [
+        "shield",
+        1
+       ]
+      ],
+      "heal": [
+       [
+        "shield",
+        3
+       ],
+       [
+        "held",
+        1
+       ]
+      ],
+      "dps": [
+       [
+        "two",
+        1
+       ]
+      ]
+     },
+     "Chasseur": {
+      "dps": [
+       [
+        "two",
+        3
+       ],
+       [
+        "dual",
+        2
+       ]
+      ]
+     },
+     "Voleur": {
+      "dps": [
+       [
+        "dual",
+        1
+       ]
+      ]
+     },
+     "Prêtre": {
+      "heal": [
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ],
+      "dps": [
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ]
+     },
+     "Chaman": {
+      "heal": [
+       [
+        "shield",
+        2
+       ],
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ],
+      "dps": [
+       [
+        "shield",
+        2
+       ],
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ]
+     },
+     "Mage": {
+      "dps": [
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ]
+     },
+     "Démoniste": {
+      "dps": [
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ]
+     },
+     "Druide": {
+      "tank": [
+       [
+        "two",
+        2
+       ],
+       [
+        "held",
+        1
+       ]
+      ],
+      "heal": [
+       [
+        "held",
+        1
+       ],
+       [
+        "two",
+        1
+       ]
+      ],
+      "dps": [
+       [
+        "two",
+        1
+       ]
+      ]
+     }
+    }
+   }
+  },
+  "traits": {
+   "ninja": {
+    "base": 0.85,
+    "min": 0.08,
+    "max": 0.9,
+    "nonHunter": 0.45
+   },
+   "leeroy": 0.3,
+   "gear": 0.25,
+   "quitter": 0.4,
+   "afk": 0.2,
+   "carry": {
+    "levels": 5,
+    "quests": 1
+   }
+  },
+  "rep": {
+   "restAt": 60,
+   "decayPerHour": 3,
+   "ranks": [
+    {
+     "id": "ninja",
+     "min": 0,
+     "name": "Ninja notoire",
+     "roll": 0,
+     "price": 1.4,
+     "needIfUsable": 1,
+     "needK": 1,
+     "incidents": 1,
+     "patience": 80,
+     "goodTraits": 0.02,
+     "loyalty": -6
+    },
+    {
+     "id": "douteux",
+     "min": 20,
+     "name": "Douteux",
+     "roll": 0,
+     "price": 1.2,
+     "needIfUsable": 0.9,
+     "needK": 1,
+     "incidents": 1,
+     "patience": 90,
+     "goodTraits": 0.05,
+     "loyalty": -3
+    },
+    {
+     "id": "correct",
+     "min": 40,
+     "name": "Correct",
+     "roll": 0,
+     "price": 1,
+     "needIfUsable": null,
+     "needK": 1,
+     "incidents": 0,
+     "patience": null,
+     "goodTraits": 0.1,
+     "loyalty": 0
+    },
+    {
+     "id": "fiable",
+     "min": 70,
+     "name": "Fiable",
+     "roll": 10,
+     "price": 0.9,
+     "needIfUsable": null,
+     "needK": 0.85,
+     "incidents": 0,
+     "patience": null,
+     "goodTraits": 0.18,
+     "loyalty": 1
+    },
+    {
+     "id": "exemplaire",
+     "min": 90,
+     "name": "Exemplaire",
+     "roll": 20,
+     "price": 0.8,
+     "needIfUsable": null,
+     "needK": 0.7,
+     "incidents": 0,
+     "patience": null,
+     "goodTraits": 0.25,
+     "loyalty": 2
+    }
+   ]
+  },
+  "levels": {
+   "max": 60,
+   "gearFrom": 20,
+   "zeroDiff": [
+    [
+     7,
+     5
+    ],
+    [
+     9,
+     6
+    ],
+    [
+     11,
+     7
+    ],
+    [
+     15,
+     8
+    ],
+    [
+     19,
+     9
+    ],
+    [
+     29,
+     11
+    ],
+    [
+     39,
+     12
+    ],
+    [
+     44,
+     13
+    ],
+    [
+     49,
+     14
+    ],
+    [
+     54,
+     15
+    ],
+    [
+     59,
+     16
+    ],
+    [
+     60,
+     17
+    ]
+   ],
+   "xpPerLevelAbove": 0.05,
+   "xpAboveMax": 4,
+   "grayGroup": 0.5,
+   "window": [
+    -3,
+    3
+   ],
+   "near": 0.75
+  },
+  "zone": {
+   "outing": {
+    "nodes": 10,
+    "min": 5,
+    "max": 30,
+    "step": 5,
+    "questEvery": 5,
+    "per": 10,
+    "chest": 0.6,
+    "adventurer": 0.8,
+    "gatherer": {
+     "perRoll": 15,
+     "max": 2
+    },
+    "seen": 3
+   },
+   "far": {
+    "xp": 0.025,
+    "damage": 0.015,
+    "damageFrom": 0,
+    "safe": {
+     "share": 0.65,
+     "selfHeal": 0.83
+    },
+    "rare": {
+     "from": 10,
+     "perStep": 0.02,
+     "max": 0.15
+    }
+   },
+   "eventMs": {
+    "quest": 1500,
+    "offer": 3500,
+    "turnin": 3500,
+    "chest": 1300,
+    "adventurer": 1500,
+    "gather": 1800
+   },
+   "quest": {
+    "maxTries": 2,
+    "kind": {
+     "pack": 1,
+     "elite": 2.6,
+     "rare": 1.3,
+     "waves": 1.2,
+     "escort": 1.2,
+     "collect": 1,
+     "gather": 0.8
+    }
+   },
+   "objectives": {
+    "pack": {
+     "mobs": 3
+    },
+    "maxCost": 0.8,
+    "skull": 1.2,
+    "waves": {
+     "count": 3
+    },
+    "escort": {
+     "ambushes": 2
+    },
+    "collect": {
+     "need": 3,
+     "drop": 0.6
+    },
+    "gather": {
+     "need": 3,
+     "ambush": 0.35
+    },
+    "weights": {
+     "pack": 3,
+     "collect": 3,
+     "waves": 1.5,
+     "escort": 1,
+     "gather": 1.5,
+     "rare": 1,
+     "elite": 1
+    }
+   },
+   "chest": {
+    "spread": 0.8,
+    "item": 0.3
+   },
+   "rare": {
+    "xp": 1.5
+   },
+   "travelMs": 6000,
+   "xpGroupRate": [
+    1,
+    1,
+    1,
+    1.166
+   ],
+   "groupLoot": {
+    "rollFrom": "green"
+   },
+   "rest": {
+    "hpBelow": 38,
+    "manaBelow": 22,
+    "margin": 1.3,
+    "perSecond": 16,
+    "natural": 4,
+    "eatBelow": 80,
+    "prepBelow": 100,
+    "mealK": 3,
+    "unitsPerMeal": 2
+   },
+   "inn": {
+    "hearthMs": 2500,
+    "stayMs": 2500,
+    "walkMs": 2500,
+    "shopAt": 0.42,
+    "shopMs": 8000
+   },
+   "flight": {
+    "townMs": 3500,
+    "landMs": 3500,
+    "shopAt": 0.6,
+    "fromTownAt": 0.2
+   },
+   "death": {
+    "ghostMs": 2000,
+    "ghostPerFightMs": 700,
+    "rezAt": 50,
+    "rezCastMs": 1500
+   },
+   "pace": {
+    "waitMs": 700,
+    "mobStartX": 396,
+    "mobStopX": 304,
+    "mobSpeed": 0.07,
+    "dieMs": 400
+   },
+   "incidents": {
+    "leeroy": 0.25,
+    "afk": 0.3
+   },
+   "encounter": {
+    "answerMs": 15000,
+    "roles": [
+     "dps",
+     "dps",
+     "heal",
+     "tank"
+    ],
+    "quests": {
+     "min": 2,
+     "spread": 2
+    },
+    "questSteps": 10
+   },
+   "affinity": {
+    "start": 40,
+    "perQuest": 10,
+    "perItem": 5,
+    "ninja": -10,
+    "leeroy": -5
+   }
+  },
+  "supplies": {
+   "restock": {
+    "food": 5,
+    "drink": 5,
+    "potion": 3
+   },
+   "max": 40,
+   "sellBack": 0.2
+  },
+  "potion": {
+   "below": 20
+  },
+  "buffs": {
+   "groups": {
+    "wellFed": [
+     18125,
+     18141
+    ],
+    "flask": [
+     17626,
+     17627,
+     17628,
+     17629
+    ]
+   },
+   "family": 13,
+   "foodTickMs": 5000,
+   "autoMinMs": 600000,
+   "autoKinds": [
+    "stat",
+    "statPct",
+    "hp",
+    "powMax",
+    "spellPower",
+    "healing",
+    "armor",
+    "crit",
+    "spellCrit",
+    "ap",
+    "resist",
+    "absorb"
+   ],
+   "raidKinds": [
+    "resist",
+    "absorb"
+   ],
+   "keepStacks": 4
+  },
+  "wear": {
+   "hitChance": 0.005,
+   "death": 0.1,
+   "slots": 19
+  },
+  "repair": {
+   "warnBelow": 0.2,
+   "homeBelow": 0.4
+  },
+  "roster": {
+   "max": 10
+  },
+  "queue": {
+   "arrivalMs": {
+    "tank": [
+     3500,
+     9000
+    ],
+    "heal": [
+     1800,
+     6000
+    ],
+    "dps": [
+     700,
+     4500
+    ]
+   },
+   "myRoleMult": {
+    "tank": 0.45,
+    "heal": 0.7,
+    "dps": 1
+   },
+   "multiRoleMult": 0.85,
+   "repFactor": {
+    "pivot": 60,
+    "div": 80,
+    "min": 0.75,
+    "max": 1.6
+   },
+   "fillPauseMs": 500,
+   "proposalMs": 12000,
+   "declineChance": 0.22,
+   "gsRefusal": {
+    "max": 0.6,
+    "at": 0.5
+   },
+   "acceptMs": {
+    "guild": [
+     300,
+     900
+    ],
+    "stranger": [
+     400,
+     4200
+    ]
+   },
+   "requeueMs": [
+    1500,
+    3500
+   ],
+   "randomBonus": {
+    "elites": 25,
+    "xp": 0.06
+   },
+   "deserterMs": 45000,
+   "lockMargin": 3,
+   "randomMaxMargin": 2
+  },
+  "dungeon": {
+   "tries": 3,
+   "rezAt": 50,
+   "restTo": 90,
+   "restHeal": 5,
+   "pull": {
+    "max": 3,
+    "cost": 1.5
+   },
+   "maxFightMs": 300000,
+   "incidentPerRun": 0.45,
+   "incidents": {
+    "leeroy": {
+     "runMs": 6000
+    },
+    "gear": {
+     "armorK": 0.6,
+     "hpK": 0.8
+    },
+    "patrol": {
+     "n": 2,
+     "afterMs": 6000
+    }
+   },
+   "xp": {
+    "pack": 0.21,
+    "boss": 0.51
+   },
+   "chest": 12,
+   "clearRep": 0.8,
+   "clearLoyalty": 6,
+   "speed": {
+    "move": 20,
+    "ghost": 34
+   },
+   "timing": {
+    "firstArrival": 600,
+    "betweenArrivals": 300,
+    "afterArrivals": 900,
+    "deadMs": 1200,
+    "rezMs": 900,
+    "summaryMs": 1500
+   },
+   "quitter": {
+    "replaceMs": 5000,
+    "waitMs": 5400
+   }
+  },
+  "loot": {
+   "pack": {
+    "rollFrom": "blue"
+   },
+   "window": {
+    "ms": 3000
+   },
+   "logMax": 50,
+   "gotMax": 100,
+   "rollMs": 15000,
+   "autoRollMs": 1800,
+   "fadeMs": 450,
+   "npc": {
+    "ninjaMs": [
+     300,
+     800
+    ],
+    "needIfUsable": 0.75,
+    "needMs": [
+     1200,
+     5700
+    ],
+    "greed": 0.7,
+    "otherMs": [
+     1500,
+     6500
+    ]
+   },
+   "patience": {
+    "start": 100,
+    "needUnusable": -40,
+    "needNotUpgrade": -10,
+    "needTooMany": -10,
+    "tooManyAt": 2,
+    "leaveToGreed": 5,
+    "leaveToPass": 8,
+    "voteBelow": 30,
+    "voteFailBonus": 6,
+    "kickNinjaBonus": 10
+   },
+   "rep": {
+    "needUnusable": -8,
+    "needNotUpgrade": -0.5,
+    "fairPlay": 0,
+    "kicked": -15
+   },
+   "prime": {
+    "patience": 80,
+    "chance": 0.5,
+    "tries": 3,
+    "blue": 0.35,
+    "rep": 0.5
+   },
+   "cohesion": {
+    "at": 80
+   },
+   "vote": {
+    "base": 0.5,
+    "div": 60,
+    "startMs": 900,
+    "resolveMs": 1800
+   },
+   "kickNinja": {
+    "voteMs": 1200,
+    "replaceMs": 3000
+   },
+   "loyalty": {
+    "tookNeeded": -12,
+    "leftNeeded": 3,
+    "kicked": -10
+   },
+   "reactMs": {
+    "patience": 500,
+    "ninja": 700
+   }
+  },
+  "offSpec": {
+   "gearK": 0.75,
+   "statK": 0.85,
+   "inspect": 0.3,
+   "patience": -25,
+   "wipePatience": -15
+  },
+  "professions": {
+   "max": 2,
+   "ranks": [
+    {
+     "id": "apprentice",
+     "name": "Apprenti",
+     "max": 75
+    },
+    {
+     "id": "journeyman",
+     "name": "Compagnon",
+     "max": 150
+    },
+    {
+     "id": "expert",
+     "name": "Expert",
+     "max": 225
+    },
+    {
+     "id": "artisan",
+     "name": "Artisan",
+     "max": 300
+    }
+   ],
+   "skillUp": {
+    "orange": 100,
+    "yellow": 75,
+    "green": 25,
+    "bands": [
+     25,
+     50,
+     100
+    ],
+    "steps": {
+     "mining": 75,
+     "herbalism": 0,
+     "skinning": 75
+    }
+   },
+   "mate": {
+    "perLevel": 5,
+    "rankLevels": [
+     5,
+     10,
+     20,
+     35
+    ]
+   }
+  },
+  "crafting": {
+   "enabled": [
+    "blacksmithing",
+    "leatherworking",
+    "tailoring",
+    "smelting",
+    "alchemy",
+    "enchanting"
+   ],
+   "disenchant": {
+    "castMs": 3000,
+    "skill": 1,
+    "yellow": 20,
+    "green": 40,
+    "gray": 60
+   },
+   "skillUp": {
+    "orange": 100,
+    "yellow": 75,
+    "green": 25
+   },
+   "queue": {
+    "entries": 10,
+    "copies": 200
+   },
+   "specs": {
+    "9787": {
+     "skill": 200,
+     "level": 40,
+     "cost": 0
+    },
+    "9788": {
+     "skill": 200,
+     "level": 40,
+     "cost": 0
+    },
+    "10656": {
+     "skill": 225,
+     "level": 40,
+     "cost": 0
+    },
+    "10658": {
+     "skill": 225,
+     "level": 40,
+     "cost": 0
+    },
+    "10660": {
+     "skill": 225,
+     "level": 40,
+     "cost": 0
+    },
+    "17039": {
+     "skill": 250,
+     "level": 40,
+     "cost": 0,
+     "needs": 9787
+    },
+    "17040": {
+     "skill": 250,
+     "level": 40,
+     "cost": 0,
+     "needs": 9787
+    },
+    "17041": {
+     "skill": 250,
+     "level": 40,
+     "cost": 0,
+     "needs": 9787
+    }
+   },
+   "keep": {
+    "recipes": 3,
+    "recipeAhead": 75,
+    "stacks": 2
+   }
+  },
+  "respec": {
+   "costs": [
+    10000,
+    50000,
+    100000,
+    150000,
+    200000,
+    250000,
+    300000,
+    350000,
+    400000,
+    450000,
+    500000
+   ]
+  },
+  "wishlist": {
+   "max": 10
+  },
+  "guild": {
+   "friends": 10,
+   "nameMax": 24,
+   "rivals": {
+    "share": [
+     [
+      1,
+      0.15
+     ],
+     [
+      20,
+      0.3
+     ],
+     [
+      40,
+      0.45
+     ],
+     [
+      60,
+      0.65
+     ]
+    ]
+   },
+   "charter": {
+    "price": 1000,
+    "signatures": 5
+   },
+   "tiers": [
+    {
+     "size": 10,
+     "price": 0
+    },
+    {
+     "size": 20,
+     "price": 10000
+    },
+    {
+     "size": 30,
+     "price": 200000
+    },
+    {
+     "size": 40,
+     "price": 2000000
+    }
+   ],
+   "places": [
+    5000,
+    100000,
+    1000000
+   ],
+   "gear": {
+    "ahead": 1,
+    "find": {
+     "rate": 0.12,
+     "full": 0.12,
+     "boost": 3
+    },
+    "say": {
+     "minQuality": "blue",
+     "gapMs": 90000
+    }
+   },
+   "onlineChance": 0.6,
+   "toggleMs": [
+    120000,
+    360000
+   ],
+   "onlineShare": {
+    "min": 0.3,
+    "max": 0.9
+   },
+   "companionShare": 0.8,
+   "pace": {
+    "min": 0.6,
+    "max": 1.4
+   },
+   "levelBehind": 5,
+   "own": {
+    "everyMs": [
+     7200000,
+     12000000
+    ],
+    "runMs": [
+     720000,
+     1200000
+    ],
+    "mates": 2,
+    "seats": 5,
+    "xpTickMs": 60000
+   },
+   "newMemberToggleMs": 90000,
+   "chatMs": [
+    40000,
+    90000
+   ],
+   "firstChatMs": 45000,
+   "leaveBelowLoyalty": 10,
+   "warnBelowLoyalty": 25,
+   "joinLoyalty": {
+    "bonus": 15,
+    "min": 30,
+    "max": 90,
+    "fallback": 55
+   },
+   "defaultLoyalty": 55,
+   "recruit": {
+    "repPivot": 30,
+    "repDiv": 60,
+    "min": 0.05,
+    "max": 0.95,
+    "dungeon": {
+     "pivot": 50,
+     "div": 200
+    },
+    "zone": {
+     "pivot": 40,
+     "div": 100
+    }
+   },
+   "offline": {
+    "levelPerHour": 0.5
+   },
+   "renown": {
+    "max": 5000,
+    "dungeon": 10,
+    "dungeonSeats": 4,
+    "raidBoss": 8,
+    "raidClear": 40,
+    "gaveUp": -3,
+    "raidLost": -10,
+    "memberLeft": -2,
+    "ranks": [
+     {
+      "name": "Inconnue",
+      "at": 0,
+      "mastery": 58
+     },
+     {
+      "name": "Connue",
+      "at": 100,
+      "mastery": 66
+     },
+     {
+      "name": "Respectée",
+      "at": 400,
+      "mastery": 75
+     },
+     {
+      "name": "Réputée",
+      "at": 1200,
+      "mastery": 88
+     },
+     {
+      "name": "Illustre",
+      "at": 3000,
+      "mastery": 100
+     }
+    ]
+   },
+   "contacts": {
+    "max": 30
+   },
+   "applicants": {
+    "max": 3,
+    "everyMs": 5400000,
+    "window": 15
+   },
+   "training": {
+    "ms": 2700000,
+    "gain": 4,
+    "price": {
+     "base": 10000,
+     "at": 30,
+     "per": 20,
+     "k": 5
+    },
+    "slots": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "leaveRunLoyalty": -5,
+   "trial": {
+    "promoteLoyalty": 10
+   },
+   "audit": {
+    "slots": 4,
+    "roadPerMin": 1.5,
+    "dungeonBoss": 10,
+    "raidBoss": 20,
+    "wipe": 0.5,
+    "word": 25,
+    "range": 60,
+    "rangeWidth": 15
+   },
+   "kick": {
+    "base": 5,
+    "max": 40,
+    "decayMs": 43200000,
+    "freeTags": [
+     "ninja",
+     "greedy",
+     "toxic",
+     "ragequit",
+     "quitter",
+     "afk",
+     "leeroy"
+    ]
+   }
+  },
+  "mastery": {
+   "base": {
+    "mean": 50,
+    "sd": 12,
+    "min": 5,
+    "max": 95
+   },
+   "play": {
+    "damage": 0.8,
+    "heal": 0.8,
+    "tankTaken": 0.2,
+    "tankThreat": 0.4
+   },
+   "gear": {
+    "weight": 0.6,
+    "span": 35
+   },
+   "find": {
+    "rate": 0.3,
+    "target": 0.08
+   },
+   "growth": {
+    "dungeonBoss": 0.15,
+    "raidBoss": 0.4,
+    "firstKill": 3,
+    "wipe": 0.5
+   },
+   "start": 50,
+   "bands": [
+    35,
+    50,
+    65,
+    80
+   ],
+   "claim": {
+    "honest": 0.7,
+    "tags": {
+     "boosted": 2,
+     "noob": 1,
+     "toxic": 1,
+     "tryhard": 1,
+     "careful": -1,
+     "casual": -1
+    }
+   }
+  },
+  "tags": {
+   "max": 3,
+   "memberLeaveK": 0.5,
+   "callersMax": 2,
+   "lines": {
+    "level": [
+     "noob",
+     "pro"
+    ],
+    "style": [
+     "tunnel",
+     "careful"
+    ],
+    "background": [
+     "boosted",
+     "reroll"
+    ],
+    "temper": [
+     "tryhard",
+     "slacker",
+     "ragequit",
+     "toxic"
+    ],
+    "presence": [
+     "casual",
+     "nolife"
+    ],
+    "bond": [
+     "loyal",
+     "hopper"
+    ],
+    "group": [
+     "caller",
+     "mentor"
+    ],
+    "connection": [
+     "steady",
+     "laggy"
+    ],
+    "loot": [
+     "generous",
+     "greedy",
+     "ninja"
+    ]
+   },
+   "rules": {
+    "noob": {
+     "tone": "bad",
+     "share": 0.1,
+     "mastery": -20
+    },
+    "pro": {
+     "tone": "good",
+     "mastery": 20
+    },
+    "tryhard": {
+     "tone": "mixed",
+     "share": 0.06,
+     "growth": 1.5,
+     "trainTime": 0.7,
+     "trainGain": 1.3,
+     "leaveOnWipe": 0.35
+    },
+    "slacker": {
+     "tone": "bad",
+     "share": 0.08,
+     "growth": 0.6,
+     "trainTime": 1.5
+    },
+    "ragequit": {
+     "tone": "bad",
+     "share": 0.06,
+     "leaveOnLostNeed": 0.4
+    },
+    "toxic": {
+     "tone": "bad",
+     "share": 0.04,
+     "wipePatience": -5,
+     "wipeLoyalty": -2
+    },
+    "tunnel": {
+     "tone": "mixed",
+     "share": 0.06,
+     "play": 8,
+     "avoidK": 0.5
+    },
+    "careful": {
+     "tone": "mixed",
+     "share": 0.06,
+     "play": -6,
+     "avoid": 15
+    },
+    "boosted": {
+     "tone": "bad",
+     "share": 0.04,
+     "mastery": -15,
+     "gear": 1.2
+    },
+    "reroll": {
+     "tone": "good",
+     "share": 0.04,
+     "mastery": 15,
+     "gear": 0.8,
+     "find": 1.5
+    },
+    "caller": {
+     "tone": "good",
+     "share": 0.03,
+     "groupAvoid": 8
+    },
+    "mentor": {
+     "tone": "good",
+     "share": 0.03,
+     "groupGrowth": 1.5
+    },
+    "loyal": {
+     "tone": "good",
+     "share": 0.05,
+     "noDrift": true,
+     "neverLeaves": true
+    },
+    "hopper": {
+     "tone": "mixed",
+     "share": 0.05,
+     "joinK": 1.5,
+     "failLoyalty": -8,
+     "leaveBelow": 25
+    },
+    "casual": {
+     "tone": "mixed",
+     "share": 0.08,
+     "online": 0.5,
+     "find": 0.6,
+     "staysOnWipe": true
+    },
+    "nolife": {
+     "tone": "mixed",
+     "share": 0.04,
+     "online": 1.6,
+     "find": 1.4,
+     "growth": 1.3
+    },
+    "laggy": {
+     "tone": "bad",
+     "share": 0.05,
+     "dcFirst": true,
+     "instantAvoidK": 0.5
+    },
+    "greedy": {
+     "tone": "bad",
+     "share": 0.06,
+     "needAll": true
+    },
+    "quitter": {
+     "tone": "bad",
+     "leaveOnWipe": 0.55
+    },
+    "leeroy": {
+     "tone": "bad"
+    },
+    "afk": {
+     "tone": "bad"
+    },
+    "gear": {
+     "tone": "bad"
+    },
+    "ninja": {
+     "tone": "bad"
+    },
+    "generous": {
+     "tone": "good"
+    },
+    "steady": {
+     "tone": "good"
+    },
+    "carry": {
+     "tone": "good"
+    }
+   }
+  },
+  "raid": {
+   "roles": {
+    "20": {
+     "tank": 2,
+     "heal": 5,
+     "dps": 13
+    },
+    "40": {
+     "tank": 4,
+     "heal": 10,
+     "dps": 26
+    }
+   },
+   "roleWeight": {
+    "tank": 3,
+    "heal": 2,
+    "dps": 1
+   },
+   "gearK": 1.45,
+   "minGuild": 0.5,
+   "strangerGs": 0.8,
+   "tries": 3,
+   "overMax": 0.6,
+   "dkp": {
+    "perBoss": 5,
+    "share": 0.5,
+    "min": 10
+   },
+   "master": {
+    "keepPatience": -6,
+    "giveLoyalty": 3
+   },
+   "incidentsPer": 10,
+   "pull": {
+    "max": {
+     "20": 3,
+     "40": 5
+    },
+    "life": 8000,
+    "wipeK": 0.6,
+    "gapMs": 4000
+   },
+   "bossRestTo": 100,
+   "weekMs": 604800000
+  },
+  "reputation": {
+   "kill": 5,
+   "special": 3,
+   "max": 42999,
+   "ranks": [
+    {
+     "id": "neutre",
+     "min": 0,
+     "name": "Neutre"
+    },
+    {
+     "id": "amical",
+     "min": 3000,
+     "name": "Amical"
+    },
+    {
+     "id": "honore",
+     "min": 9000,
+     "name": "Honoré"
+    },
+    {
+     "id": "revere",
+     "min": 21000,
+     "name": "Révéré"
+    },
+    {
+     "id": "exalte",
+     "min": 42000,
+     "name": "Exalté"
+    }
+   ],
+   "goods": {
+    "tabard": "amical",
+    "discount": "exalte"
+   },
+   "prices": {
+    "tabard": 10000
+   },
+   "lots": {
+    "item:13810": 5,
+    "item:13813": 5,
+    "item:13724": 5
+   },
+   "turnIn": {
+    "keepStacks": 3
+   },
+   "attune": {
+    "raid:533": {
+     "faction": "faction:529",
+     "rank": "honore",
+     "price": {
+      "honore": 600000,
+      "revere": 300000,
+      "exalte": 0
+     }
+    }
+   },
+   "questDoors": {
+    "raid:409": {
+     "alliance": {
+      "quest": "Attunement to the Core",
+      "steps": [
+       {
+        "inst": "dungeon:230",
+        "boss": "npc:9156"
+       }
+      ]
+     },
+     "horde": {
+      "quest": "Attunement to the Core",
+      "steps": [
+       {
+        "inst": "dungeon:230",
+        "boss": "npc:9156"
+       }
+      ]
+     }
+    },
+    "raid:469": {
+     "alliance": {
+      "quest": "Blackhand’s Command",
+      "steps": [
+       {
+        "inst": "dungeon:229:2",
+        "boss": "npc:10363"
+       }
+      ]
+     },
+     "horde": {
+      "quest": "Blackhand’s Command",
+      "steps": [
+       {
+        "inst": "dungeon:229:2",
+        "boss": "npc:10363"
+       }
+      ]
+     }
+    },
+    "raid:249": {
+     "alliance": {
+      "quest": "Drakefire Amulet",
+      "steps": [
+       {
+        "inst": "dungeon:230",
+        "boss": "npc:9033"
+       },
+       {
+        "inst": "dungeon:230",
+        "boss": "npc:8983"
+       },
+       {
+        "inst": "dungeon:229:2",
+        "boss": "npc:10363"
+       }
+      ]
+     },
+     "horde": {
+      "quest": "Blood of the Black Dragon Champion",
+      "steps": [
+       {
+        "inst": "dungeon:229:1",
+        "boss": "npc:9196"
+       },
+       {
+        "inst": "dungeon:229:1",
+        "boss": "npc:9237"
+       },
+       {
+        "inst": "dungeon:229:1",
+        "boss": "npc:9568"
+       },
+       {
+        "inst": "dungeon:229:2",
+        "boss": "npc:10429"
+       },
+       {
+        "inst": "dungeon:229:2",
+        "boss": "npc:10363"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "mount": {
+   "level": [
+    40,
+    60
+   ],
+   "price": [
+    900000,
+    10000000
+   ],
+   "speed": [
+    1.6,
+    2
+   ],
+   "discount": 0.2,
+   "roadSpells": {
+    "Travel Form": 1.4,
+    "Aspect of the Cheetah": 1.3
+   }
+  },
+  "rare": {
+   "capAll": true,
+   "collection": {
+    "gold": 10,
+    "rep": 1000
+   }
+  },
+  "pvp": {
+   "minLevel": 10,
+   "chance": {
+    "enemy": 0.2,
+    "contested": 0.025
+   },
+   "size": {
+    "max": 3,
+    "offsets": [
+     [
+      -1,
+      25
+     ],
+     [
+      0,
+      60
+     ],
+     [
+      1,
+      15
+     ]
+    ]
+   },
+   "spread": [
+    -2,
+    2
+   ],
+   "healer": 0.35,
+   "gs": 1.2,
+   "ganker": {
+    "share": {
+     "enemy": 0.15,
+     "contested": 0
+    },
+    "levels": [
+     10,
+     14
+    ],
+    "gs": 1.4,
+    "gsPerMissing": 0.1
+   },
+   "skullGap": 10,
+   "fleeMs": 90000
+  },
+  "explore": {
+   "every": 3
+  },
+  "offline": {
+   "capMs": 28800000,
+   "minMs": 60000,
+   "dungeons": {
+    "share": 0.25,
+    "minLeftMs": 900000,
+    "overrunMs": 3600000
+   }
+  },
+  "scale": {
+   "climb": [
+    [
+     1,
+     10,
+     4
+    ],
+    [
+     11,
+     20,
+     12
+    ],
+    [
+     21,
+     30,
+     20
+    ],
+    [
+     31,
+     40,
+     45
+    ],
+    [
+     41,
+     50,
+     80
+    ],
+    [
+     51,
+     60,
+     180
+    ]
+   ],
+   "xp": {
+    "base": 45,
+    "perLevel": 5,
+    "elite": 2,
+    "share": [
+     [
+      1,
+      2.6
+     ],
+     [
+      15,
+      2.6
+     ],
+     [
+      20,
+      2.8
+     ],
+     [
+      25,
+      3.1
+     ],
+     [
+      35,
+      2
+     ],
+     [
+      45,
+      1.48
+     ],
+     [
+      55,
+      1.22
+     ],
+     [
+      60,
+      0.7
+     ]
+    ],
+    "quest": [
+     [
+      1,
+      80
+     ],
+     [
+      5,
+      360
+     ],
+     [
+      10,
+      550
+     ],
+     [
+      15,
+      870
+     ],
+     [
+      20,
+      1130
+     ],
+     [
+      25,
+      1450
+     ],
+     [
+      30,
+      1780
+     ],
+     [
+      35,
+      2070
+     ],
+     [
+      40,
+      2650
+     ],
+     [
+      45,
+      3120
+     ],
+     [
+      50,
+      3970
+     ],
+     [
+      55,
+      4200
+     ],
+     [
+      60,
+      4500
+     ]
+    ],
+    "questFull": 5,
+    "questSteps": [
+     0.8,
+     0.6,
+     0.4,
+     0.2
+    ],
+    "questMin": 0.1
+   },
+   "loot": {
+    "gearShare": [
+     [
+      1,
+      2.6
+     ],
+     [
+      15,
+      2.6
+     ],
+     [
+      20,
+      2.8
+     ],
+     [
+      30,
+      1
+     ]
+    ]
+   },
+   "stamina": {
+    "low": 20,
+    "per": 10
+   },
+   "intellect": {
+    "low": 20,
+    "per": 15
+   },
+   "armorPerAgi": 2,
+   "coins": {
+    "share": [
+     [
+      1,
+      2.6
+     ],
+     [
+      15,
+      2.6
+     ],
+     [
+      20,
+      2.8
+     ],
+     [
+      25,
+      3.1
+     ],
+     [
+      30,
+      4.67
+     ],
+     [
+      40,
+      4.4
+     ],
+     [
+      60,
+      3
+     ]
+    ],
+    "mob": [
+     [
+      1,
+      2
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      10,
+      13
+     ],
+     [
+      15,
+      20
+     ],
+     [
+      20,
+      29
+     ],
+     [
+      25,
+      40
+     ],
+     [
+      30,
+      53
+     ],
+     [
+      35,
+      68
+     ],
+     [
+      40,
+      82
+     ],
+     [
+      45,
+      100
+     ],
+     [
+      50,
+      125
+     ],
+     [
+      55,
+      180
+     ],
+     [
+      60,
+      215
+     ]
+    ],
+    "elite": 4
+   },
+   "questMoney": [
+    [
+     1,
+     20
+    ],
+    [
+     5,
+     130
+    ],
+    [
+     10,
+     330
+    ],
+    [
+     15,
+     700
+    ],
+    [
+     20,
+     1150
+    ],
+    [
+     25,
+     1800
+    ],
+    [
+     30,
+     2600
+    ],
+    [
+     35,
+     4000
+    ],
+    [
+     40,
+     5500
+    ],
+    [
+     45,
+     8000
+    ],
+    [
+     50,
+     10000
+    ],
+    [
+     55,
+     12500
+    ],
+    [
+     60,
+     17000
+    ]
+   ],
+   "chest": [
+    [
+     1,
+     10
+    ],
+    [
+     5,
+     15
+    ],
+    [
+     10,
+     50
+    ],
+    [
+     15,
+     90
+    ],
+    [
+     20,
+     165
+    ],
+    [
+     30,
+     300
+    ],
+    [
+     40,
+     600
+    ],
+    [
+     50,
+     800
+    ],
+    [
+     60,
+     1000
+    ]
+   ],
+   "supplyPrice": [
+    [
+     1,
+     5
+    ],
+    [
+     5,
+     25
+    ],
+    [
+     15,
+     100
+    ],
+    [
+     25,
+     200
+    ],
+    [
+     35,
+     400
+    ],
+    [
+     45,
+     800
+    ]
+   ],
+   "supplyHeal": {
+    "food": [
+     [
+      1,
+      61
+     ],
+     [
+      5,
+      243
+     ],
+     [
+      15,
+      552
+     ],
+     [
+      25,
+      874
+     ],
+     [
+      35,
+      1392
+     ],
+     [
+      45,
+      2148
+     ]
+    ],
+    "drink": [
+     [
+      1,
+      151
+     ],
+     [
+      5,
+      436
+     ],
+     [
+      15,
+      835
+     ],
+     [
+      25,
+      1344
+     ],
+     [
+      35,
+      1992
+     ],
+     [
+      45,
+      2934
+     ]
+    ]
+   },
+   "supplySeconds": [
+    [
+     1,
+     18
+    ],
+    [
+     5,
+     21
+    ],
+    [
+     15,
+     24
+    ],
+    [
+     25,
+     27
+    ],
+    [
+     35,
+     30
+    ]
+   ],
+   "item": {
+    "armor": {
+     "Tissu": [
+      10,
+      1.1
+     ],
+     "Cuir": [
+      40,
+      1.9
+     ],
+     "Mailles": [
+      80,
+      4
+     ]
+    },
+    "shield": [
+     [
+      1,
+      40
+     ],
+     [
+      10,
+      265
+     ],
+     [
+      20,
+      400
+     ],
+     [
+      30,
+      570
+     ],
+     [
+      40,
+      910
+     ],
+     [
+      50,
+      1530
+     ],
+     [
+      60,
+      1800
+     ]
+    ],
+    "armorQ": {
+     "gray": 0.8,
+     "white": 0.95,
+     "green": 1,
+     "blue": 1.12,
+     "purple": 1.25
+    },
+    "priceQ": {
+     "gray": 0.2,
+     "white": 0.6,
+     "green": 1,
+     "blue": 1.35,
+     "purple": 2
+    },
+    "statsPerLevel": 0.28,
+    "price": [
+     [
+      1,
+      10
+     ],
+     [
+      5,
+      90
+     ],
+     [
+      10,
+      330
+     ],
+     [
+      15,
+      700
+     ],
+     [
+      20,
+      1400
+     ],
+     [
+      25,
+      2700
+     ],
+     [
+      30,
+      4600
+     ],
+     [
+      35,
+      7500
+     ],
+     [
+      40,
+      11000
+     ],
+     [
+      45,
+      16000
+     ],
+     [
+      50,
+      23000
+     ],
+     [
+      55,
+      30000
+     ],
+     [
+      60,
+      42000
+     ]
+    ],
+    "slotPrice": 0.55,
+    "twoHandPrice": 1.15
+   }
+  },
+  "combat": {
+   "polymorphMechanic": 17,
+   "area": {
+    "meleeYd": 15,
+    "farYd": 30,
+    "spacingYd": 5,
+    "neighboursMax": 6,
+    "rangedAvoid": 10
+   },
+   "avoid": {
+    "instant": 0.45,
+    "cast": 0.65,
+    "castMs": 1500,
+    "tick": 0.6,
+    "perPoint": 0.012,
+    "min": 0.02,
+    "max": 0.95,
+    "maxYd": 20,
+    "moveMs": 1500
+   },
+   "react": {
+    "ms": 600,
+    "perPoint": 0.012,
+    "min": 250,
+    "max": 1200
+   },
+   "prebuff": true,
+   "gcdMs": 1500,
+   "firstSwingMs": [
+    0,
+    500
+   ],
+   "critMult": {
+    "melee": 2,
+    "spell": 1.5,
+    "heal": 1.5
+   },
+   "armor": {
+    "base": 400,
+    "perLevel": 85,
+    "cap": 0.75
+   },
+   "resist": {
+    "perLevel": 5,
+    "cap": 0.75
+   },
+   "spellHit": {
+    "base": 0.96,
+    "perLevel": 0.01,
+    "farGap": 0.83,
+    "cap": 0.99
+   },
+   "melee": {
+    "missBase": 0.05,
+    "skillMiss": 0.002,
+    "skillDodge": 0.1,
+    "dualWieldMiss": 0.19,
+    "glanceBase": 0.1,
+    "glancePerSkill": 0.02,
+    "glanceCap": 0.4,
+    "glanceDamage": 0.7,
+    "crushAt": 3,
+    "crushChance": 0.15,
+    "crushMult": 1.5,
+    "critSuppress": 0.04
+   },
+   "normalized": {
+    "oneHand": 2.4,
+    "twoHand": 3.3,
+    "dagger": 1.7,
+    "ranged": 2.8
+   },
+   "unarmed": {
+    "min": 1,
+    "max": 3,
+    "speed": 2
+   },
+   "offHandDamage": 0.5,
+   "rage": {
+    "dealt": 7.5,
+    "taken": 2.5,
+    "max": 100
+   },
+   "energy": {
+    "tick": 20,
+    "max": 100
+   },
+   "regenMs": 2000,
+   "fiveSecondMs": 5000,
+   "closeMs": 2000,
+   "rezCooldownMs": 1800000,
+   "soulstoneMs": 3000,
+   "threat": {
+    "tankMult": 1.3,
+    "healMult": 0.5,
+    "switchAt": 1.1,
+    "switchAtRange": 1.3
+   },
+   "coef": {
+    "directMs": [
+     1500,
+     7000
+    ],
+    "per": 3500,
+    "dotMs": 15000,
+    "aoe": 0.3333333333333333,
+    "lowLevel": 0.0375,
+    "lowLevelAt": 20,
+    "split": 0.5
+   },
+   "chain": {
+    "damage": 0.7,
+    "heal": 0.5
+   },
+   "sealK": 1,
+   "cleaveLines": [
+    "Cleave"
+   ],
+   "behindLines": [
+    "Shred",
+    "Backstab"
+   ],
+   "conditions": {
+    "dotRefreshMs": 1000,
+    "buffRefreshMs": 10000,
+    "buffMinMs": 60000,
+    "dotMainMs": 10000,
+    "healBelow": 0.6,
+    "tankHealBelow": 0.75,
+    "bigHealBelow": 0.35,
+    "healerFillerMana": 0.6,
+    "shieldBelow": 0.8,
+    "defensiveBelow": 0.3,
+    "executeBelow": 0.2,
+    "finisherAt": 4,
+    "bossFinisherAt": 5,
+    "finishBelow": 0.3,
+    "shedAt": 0.8,
+    "aoeAt": 3,
+    "chainAt": 2,
+    "lifeTapBelow": 0.3,
+    "lifeTapHpAbove": 0.5,
+    "drainBelow": 0.5,
+    "evocationBelow": 0.2,
+    "energizeBelow": 0.5,
+    "weakenedSoulMs": 15000,
+    "reactiveMs": 5000
+   },
+   "creature": {
+    "gcdMs": 1000,
+    "spellK": 1,
+    "defense": 5,
+    "skill": 5,
+    "dodge": 5,
+    "crit": 5,
+    "manaRegen": 0.05,
+    "regenTickMs": 5000,
+    "listTickMs": 1200,
+    "fleeMs": 10000,
+    "distanceK": 2
+   },
+   "pet": {
+    "growlMs": 5000,
+    "swingMs": 2000,
+    "fallback": "npc:2958",
+    "apPerStr": 2,
+    "focus": {
+     "max": 100,
+     "perTick": 12
+    },
+    "regen": {
+     "base": 17,
+     "perSpirit": 0.2
+    }
+   },
+   "stances": {
+    "defensive": {
+     "damageDone": -10,
+     "damageTaken": -10,
+     "threat": 1.3
+    },
+    "berserker": {
+     "crit": 3,
+     "damageTaken": 10
+    },
+    "bear": {
+     "threat": 1.3
+    }
+   },
+   "utility": {
+    "lifeTapHpFloor": 0.5,
+    "maxPerRest": 12
+   },
+   "talents": {
+    "damage": [
+     [
+      10,
+      0
+     ],
+     [
+      60,
+      45
+     ]
+    ],
+    "heal": [
+     [
+      10,
+      0
+     ],
+     [
+      60,
+      40
+     ]
+    ],
+    "life": [
+     [
+      10,
+      0
+     ],
+     [
+      60,
+      25
+     ]
+    ],
+    "taken": [
+     [
+      10,
+      0
+     ],
+     [
+      60,
+      10
+     ]
+    ],
+    "crit": [
+     [
+      10,
+      0
+     ],
+     [
+      60,
+      5
+     ]
+    ]
+   },
+   "mods": {
+    "carry": {
+     "damageDone": 25
+    },
+    "cohesion": {
+     "damageDone": 5
+    }
+   },
+   "estimate": {
+    "judgement": 1.2,
+    "regenShare": 0.1,
+    "evocation": 0.6,
+    "evocationS": 8
+   },
+   "pull": {
+    "tank": 1,
+    "tankWithHealer": 2
+   },
+   "critLevelK": [
+    [
+     1,
+     0.4
+    ],
+    [
+     10,
+     0.5
+    ],
+    [
+     20,
+     0.65
+    ],
+    [
+     30,
+     0.78
+    ],
+    [
+     40,
+     0.88
+    ],
+    [
+     50,
+     0.95
+    ],
+    [
+     60,
+     1
+    ]
+   ],
+   "regen": {
+    "walkS": 15,
+    "life": {
+     "Guerrier": [
+      0.8,
+      6
+     ],
+     "Paladin": [
+      0.25,
+      6
+     ],
+     "Chasseur": [
+      0.25,
+      6
+     ],
+     "Voleur": [
+      0.5,
+      2
+     ],
+     "Prêtre": [
+      0.1,
+      1
+     ],
+     "Chaman": [
+      0.11,
+      7
+     ],
+     "Mage": [
+      0.1,
+      1
+     ],
+     "Démoniste": [
+      0.11,
+      1
+     ],
+     "Druide": [
+      0.09,
+      6.5
+     ]
+    }
+   },
+   "logMax": 500,
+   "maxMs": 600000,
+   "classes": {
+    "Guerrier": {
+     "apPerLevel": 3,
+     "apPerStr": 2,
+     "apPerAgi": 0,
+     "apBase": -20,
+     "rapPerLevel": 1,
+     "rapPerAgi": 1,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 0,
+     "spellCritBase": 0,
+     "dodgeBase": 0,
+     "agiPerDodge": 20,
+     "parry": 5,
+     "regen": {
+      "base": 0,
+      "perSpirit": 0
+     }
+    },
+    "Paladin": {
+     "apPerLevel": 3,
+     "apPerStr": 2,
+     "apPerAgi": 0,
+     "apBase": -20,
+     "rapPerLevel": 0,
+     "rapPerAgi": 0,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 54,
+     "spellCritBase": 3.3,
+     "dodgeBase": 0.7,
+     "agiPerDodge": 20,
+     "parry": 5,
+     "regen": {
+      "base": 15,
+      "perSpirit": 0.2
+     }
+    },
+    "Chasseur": {
+     "apPerLevel": 2,
+     "apPerStr": 1,
+     "apPerAgi": 1,
+     "apBase": -20,
+     "rapPerLevel": 2,
+     "rapPerAgi": 1,
+     "agiPerCrit": 53,
+     "intPerSpellCrit": 0,
+     "spellCritBase": 0,
+     "dodgeBase": -5.45,
+     "agiPerDodge": 26.5,
+     "parry": 5,
+     "regen": {
+      "base": 15,
+      "perSpirit": 0.2
+     }
+    },
+    "Voleur": {
+     "apPerLevel": 2,
+     "apPerStr": 1,
+     "apPerAgi": 1,
+     "apBase": -20,
+     "rapPerLevel": 1,
+     "rapPerAgi": 1,
+     "agiPerCrit": 29,
+     "intPerSpellCrit": 0,
+     "spellCritBase": 0,
+     "dodgeBase": 0,
+     "agiPerDodge": 14.5,
+     "parry": 5,
+     "regen": {
+      "base": 0,
+      "perSpirit": 0
+     }
+    },
+    "Prêtre": {
+     "apPerLevel": 0,
+     "apPerStr": 1,
+     "apPerAgi": 0,
+     "apBase": -10,
+     "rapPerLevel": 0,
+     "rapPerAgi": 0,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 59.2,
+     "spellCritBase": 0.8,
+     "dodgeBase": 3,
+     "agiPerDodge": 20,
+     "parry": 0,
+     "regen": {
+      "base": 13,
+      "perSpirit": 0.25
+     }
+    },
+    "Chaman": {
+     "apPerLevel": 2,
+     "apPerStr": 2,
+     "apPerAgi": 0,
+     "apBase": -20,
+     "rapPerLevel": 0,
+     "rapPerAgi": 0,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 59.2,
+     "spellCritBase": 2.3,
+     "dodgeBase": 1.75,
+     "agiPerDodge": 20,
+     "parry": 0,
+     "regen": {
+      "base": 15,
+      "perSpirit": 0.2
+     }
+    },
+    "Mage": {
+     "apPerLevel": 0,
+     "apPerStr": 1,
+     "apPerAgi": 0,
+     "apBase": -10,
+     "rapPerLevel": 0,
+     "rapPerAgi": 0,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 59.5,
+     "spellCritBase": 0.2,
+     "dodgeBase": 3.2,
+     "agiPerDodge": 20,
+     "parry": 0,
+     "regen": {
+      "base": 13,
+      "perSpirit": 0.25
+     }
+    },
+    "Démoniste": {
+     "apPerLevel": 0,
+     "apPerStr": 1,
+     "apPerAgi": 0,
+     "apBase": -10,
+     "rapPerLevel": 0,
+     "rapPerAgi": 0,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 60.6,
+     "spellCritBase": 1.7,
+     "dodgeBase": 2,
+     "agiPerDodge": 20,
+     "parry": 0,
+     "regen": {
+      "base": 8,
+      "perSpirit": 0.25
+     }
+    },
+    "Druide": {
+     "apPerLevel": 0,
+     "apPerStr": 2,
+     "apPerAgi": 0,
+     "apBase": -20,
+     "rapPerLevel": 0,
+     "rapPerAgi": 0,
+     "agiPerCrit": 20,
+     "intPerSpellCrit": 60,
+     "spellCritBase": 1.85,
+     "dodgeBase": -1.87,
+     "agiPerDodge": 20,
+     "parry": 0,
+     "regen": {
+      "base": 15,
+      "perSpirit": 0.2
+     }
+    }
+   }
+  },
+  "dummy": {
+   "bossLevels": 3,
+   "hp": 1000000000,
+   "tries": 5,
+   "syncMs": 1000
+  }
+ },
+ "contentHash": {
+  "base": "7ee12b09f5558c9d8c23eadccb6ef8b0d6d5d58e4c70c2e3e4c904337b49c54a",
+  "world": "22035917bd3e4541518556fb6ce4086e5062eb3b612cf0d205c713abeba7baa3"
+ },
+ "blocks": [
+  {
+   "id": "climb",
+   "title": "Climbing from 1 to 60",
+   "lines": [
+    "\nClimbing from level 1 to 60, solo, at the zones' rates: ≈ 36.8 h of game time at ×1 (18.4 h at ×2)",
+    "A new hero's climb, simulated (8 seeds, a race each, solo, auto-travel): level 60.0  (60.0 – 60.0) in 37.4  (26.4 – 47.6) h of game time at ×1",
+    "  the guild's prices against its savings (buying nothing else): charter (10 pa, 10 pa in all): level 10.0 (8/8 seeds) · place 2 (50 pa, 60 pa in all): level 17.4 (8/8 seeds) · tier 20 (1 po, 1 po 60 pa in all): level 21.8 (8/8 seeds) · place 3 (10 po, 11 po 60 pa in all): level 36.3 (8/8 seeds) · tier 30 (20 po, 31 po 60 pa in all): level 40.0 (8/8 seeds) · place 4 (100 po, 131 po 60 pa in all): level 49.6 (8/8 seeds) · tier 40 (200 po, 331 po 60 pa in all): level 57.6 (8/8 seeds)",
+    "  the mounts: the first (90 po, level 40) bought at level 45.4 (44.0 – 47.0, 8/8 seeds), keeping 60 pa back for the charter and the second place; the climb 37.7 h with it, 37.4 h without (0.9 %); the epic one (1000 po, level 60) waits for the cap",
+    "By bracket: minutes per level, target · zones' rates (ratio) · simulated climb (ratio) · its gold on supplies + repairs",
+    "  1-10       4 ·    5.0 (1.24) ·    4.6 (1.15) · 61.5 % (60.6 + 0.8)",
+    "  11-20     12 ·   14.0 (1.17) ·   10.9 (0.91) · 62.9 % (59.8 + 3.1)",
+    "  21-30     20 ·   19.5 (0.97) ·   14.8 (0.74) · 72.3 % (71.1 + 1.2)",
+    "  31-40     45 ·   41.8 (0.93) ·   40.1 (0.89) · 37.0 % (36.2 + 0.8)",
+    "  41-50     80 ·   50.7 (0.63) ·   66.8 (0.83) · 37.9 % (36.7 + 1.2)",
+    "  51-60    180 ·   99.8 (0.55) ·   96.7 (0.54) · 24.5 % (23.3 + 1.2)",
+    "  1-60   53.8 h ·  36.8 h ·  37.4 h",
+    "  worn at level 10: 6.6 slots, 0.0 greens or better, score 0.17 of a full green doll, 0.61 of the recommended",
+    "  worn at level 13: 7.9 slots, 1.5 greens or better, score 0.27 of a full green doll, 0.97 of the recommended",
+    "  worn at level 16: 8.6 slots, 2.6 greens or better, score 0.30 of a full green doll, 0.92 of the recommended",
+    "  worn at level 20: 9.8 slots, 5.9 greens or better, score 0.42 of a full green doll, 1.06 of the recommended",
+    "  worn at level 30: 11.4 slots, 9.3 greens or better, score 0.47 of a full green doll, 0.78 of the recommended",
+    "  worn at level 40: 13.4 slots, 12.5 greens or better, score 0.64 of a full green doll, 0.82 of the recommended",
+    "  worn at level 50: 14.5 slots, 13.6 greens or better, score 0.79 of a full green doll, 0.79 of the recommended"
+   ],
+   "metrics": [
+    {
+     "key": "climb.zonesH",
+     "label": "The climb at the zones' rates, hours of game time at ×1",
+     "unit": "h",
+     "value": 36.77712171499312,
+     "group": [
+      "The whole climb"
+     ],
+     "col": "hours at the zones' rates",
+     "headline": true
+    },
+    {
+     "key": "climb.simH",
+     "label": "A new hero's climb, simulated: hours of game time at ×1",
+     "unit": "h",
+     "value": 37.35104166666666,
+     "sd": 8.205019466091047,
+     "n": 8,
+     "min": 26.438888888888886,
+     "max": 47.5625,
+     "group": [
+      "The whole climb"
+     ],
+     "col": "simulated hours",
+     "headline": true
+    },
+    {
+     "key": "climb.simReached",
+     "label": "The simulated climb: level reached",
+     "unit": "level",
+     "value": 60,
+     "sd": 0,
+     "n": 8,
+     "min": 60,
+     "max": 60,
+     "group": [
+      "The whole climb"
+     ],
+     "col": "level reached"
+    },
+    {
+     "key": "climb.mount.boughtAt",
+     "label": "The first mount: level it was bought at (seeds that did)",
+     "unit": "level",
+     "value": 45.375,
+     "sd": 1.0606601717798212,
+     "n": 8,
+     "min": 44,
+     "max": 47,
+     "group": [
+      "The first mount"
+     ],
+     "col": "bought at level"
+    },
+    {
+     "key": "climb.mount.hours",
+     "label": "The simulated climb with the first mount: hours",
+     "unit": "h",
+     "value": 37.68038194444445,
+     "sd": 9.479383709867658,
+     "n": 8,
+     "min": 26.416666666666668,
+     "max": 50.733333333333334,
+     "group": [
+      "The first mount"
+     ],
+     "col": "climb hours with it"
+    },
+    {
+     "key": "climb.mount.gain",
+     "label": "The climb with the first mount against without",
+     "unit": "share",
+     "value": 0.00881743220756559,
+     "group": [
+      "The first mount"
+     ],
+     "col": "climb time against without"
+    },
+    {
+     "key": "climb.guild.charter.price",
+     "label": "charter: price",
+     "unit": "copper",
+     "value": 1000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "charter",
+      "label": "charter"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.charter.total",
+     "label": "charter: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 1000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "charter",
+      "label": "charter"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.charter.level",
+     "label": "charter: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 10,
+     "sd": 1.0690449676496976,
+     "n": 8,
+     "min": 9,
+     "max": 12,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "charter",
+      "label": "charter"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.charter.seeds",
+     "label": "charter: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "charter",
+      "label": "charter"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.guild.place-2.price",
+     "label": "place 2: price",
+     "unit": "copper",
+     "value": 5000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-2",
+      "label": "place 2"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.place-2.total",
+     "label": "place 2: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 6000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-2",
+      "label": "place 2"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.place-2.level",
+     "label": "place 2: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 17.375,
+     "sd": 1.5979898086569353,
+     "n": 8,
+     "min": 15,
+     "max": 20,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-2",
+      "label": "place 2"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.place-2.seeds",
+     "label": "place 2: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-2",
+      "label": "place 2"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.guild.tier-20.price",
+     "label": "tier 20: price",
+     "unit": "copper",
+     "value": 10000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-20",
+      "label": "tier 20"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.tier-20.total",
+     "label": "tier 20: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 16000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-20",
+      "label": "tier 20"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.tier-20.level",
+     "label": "tier 20: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 21.75,
+     "sd": 2.187627547301936,
+     "n": 8,
+     "min": 18,
+     "max": 24,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-20",
+      "label": "tier 20"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.tier-20.seeds",
+     "label": "tier 20: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-20",
+      "label": "tier 20"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.guild.place-3.price",
+     "label": "place 3: price",
+     "unit": "copper",
+     "value": 100000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-3",
+      "label": "place 3"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.place-3.total",
+     "label": "place 3: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 116000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-3",
+      "label": "place 3"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.place-3.level",
+     "label": "place 3: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 36.25,
+     "sd": 1.0350983390135313,
+     "n": 8,
+     "min": 34,
+     "max": 37,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-3",
+      "label": "place 3"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.place-3.seeds",
+     "label": "place 3: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-3",
+      "label": "place 3"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.guild.tier-30.price",
+     "label": "tier 30: price",
+     "unit": "copper",
+     "value": 200000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-30",
+      "label": "tier 30"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.tier-30.total",
+     "label": "tier 30: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 316000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-30",
+      "label": "tier 30"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.tier-30.level",
+     "label": "tier 30: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 40,
+     "sd": 0,
+     "n": 8,
+     "min": 40,
+     "max": 40,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-30",
+      "label": "tier 30"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.tier-30.seeds",
+     "label": "tier 30: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-30",
+      "label": "tier 30"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.guild.place-4.price",
+     "label": "place 4: price",
+     "unit": "copper",
+     "value": 1000000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-4",
+      "label": "place 4"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.place-4.total",
+     "label": "place 4: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 1316000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-4",
+      "label": "place 4"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.place-4.level",
+     "label": "place 4: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 49.625,
+     "sd": 0.7440238091428449,
+     "n": 8,
+     "min": 49,
+     "max": 51,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-4",
+      "label": "place 4"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.place-4.seeds",
+     "label": "place 4: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "place-4",
+      "label": "place 4"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.guild.tier-40.price",
+     "label": "tier 40: price",
+     "unit": "copper",
+     "value": 2000000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-40",
+      "label": "tier 40"
+     },
+     "col": "price (copper)"
+    },
+    {
+     "key": "climb.guild.tier-40.total",
+     "label": "tier 40: price with the cheaper ones before it",
+     "unit": "copper",
+     "value": 3316000,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-40",
+      "label": "tier 40"
+     },
+     "col": "in all (copper)"
+    },
+    {
+     "key": "climb.guild.tier-40.level",
+     "label": "tier 40: level the savings reach it (seeds that did)",
+     "unit": "level",
+     "value": 57.625,
+     "sd": 0.7440238091428449,
+     "n": 8,
+     "min": 57,
+     "max": 59,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-40",
+      "label": "tier 40"
+     },
+     "col": "reached at level"
+    },
+    {
+     "key": "climb.guild.tier-40.seeds",
+     "label": "tier 40: seeds that got there",
+     "unit": "share",
+     "value": 1,
+     "group": [
+      "Guild prices"
+     ],
+     "row": {
+      "kind": "other",
+      "id": "tier-40",
+      "label": "tier 40"
+     },
+     "col": "seeds that got there"
+    },
+    {
+     "key": "climb.bracket.1-10.zones",
+     "label": "Levels 1-10: minutes per level at the zones' rates",
+     "unit": "min/level",
+     "value": 4.970590358059936,
+     "target": 4,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "1-10",
+      "label": "Levels 1-10"
+     },
+     "col": "zones' rate (min/level)"
+    },
+    {
+     "key": "climb.bracket.1-10.sim",
+     "label": "Levels 1-10: minutes per level, simulated climb",
+     "unit": "min/level",
+     "value": 4.598958333333333,
+     "target": 4,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "1-10",
+      "label": "Levels 1-10"
+     },
+     "col": "simulated (min/level)"
+    },
+    {
+     "key": "climb.bracket.1-10.goldH",
+     "label": "Levels 1-10: gold earned per hour of game time, simulated climb",
+     "unit": "copper/h",
+     "value": 4284.553751580307,
+     "sd": 1145.3390551459293,
+     "n": 8,
+     "min": 2572.230889235549,
+     "max": 6023.81679389316,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "1-10",
+      "label": "Levels 1-10"
+     },
+     "col": "gold/h (simulated)"
+    },
+    {
+     "key": "climb.bracket.1-10.sinks",
+     "label": "Levels 1-10: supplies + repairs, share of the gold earned (simulated climb)",
+     "unit": "share",
+     "value": 0.6146977479257211,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "1-10",
+      "label": "Levels 1-10"
+     },
+     "col": "sinks share"
+    },
+    {
+     "key": "climb.bracket.11-20.zones",
+     "label": "Levels 11-20: minutes per level at the zones' rates",
+     "unit": "min/level",
+     "value": 13.986274283092026,
+     "target": 12,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "11-20",
+      "label": "Levels 11-20"
+     },
+     "col": "zones' rate (min/level)"
+    },
+    {
+     "key": "climb.bracket.11-20.sim",
+     "label": "Levels 11-20: minutes per level, simulated climb",
+     "unit": "min/level",
+     "value": 10.877083333333335,
+     "target": 12,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "11-20",
+      "label": "Levels 11-20"
+     },
+     "col": "simulated (min/level)"
+    },
+    {
+     "key": "climb.bracket.11-20.goldH",
+     "label": "Levels 11-20: gold earned per hour of game time, simulated climb",
+     "unit": "copper/h",
+     "value": 15524.174453657028,
+     "sd": 3723.2209940253133,
+     "n": 8,
+     "min": 10168.205128205202,
+     "max": 20727.73770491832,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "11-20",
+      "label": "Levels 11-20"
+     },
+     "col": "gold/h (simulated)"
+    },
+    {
+     "key": "climb.bracket.11-20.sinks",
+     "label": "Levels 11-20: supplies + repairs, share of the gold earned (simulated climb)",
+     "unit": "share",
+     "value": 0.6294067183185438,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "11-20",
+      "label": "Levels 11-20"
+     },
+     "col": "sinks share"
+    },
+    {
+     "key": "climb.bracket.21-30.zones",
+     "label": "Levels 21-30: minutes per level at the zones' rates",
+     "unit": "min/level",
+     "value": 19.48472080808409,
+     "target": 20,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "21-30",
+      "label": "Levels 21-30"
+     },
+     "col": "zones' rate (min/level)"
+    },
+    {
+     "key": "climb.bracket.21-30.sim",
+     "label": "Levels 21-30: minutes per level, simulated climb",
+     "unit": "min/level",
+     "value": 14.797916666666666,
+     "target": 20,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "21-30",
+      "label": "Levels 21-30"
+     },
+     "col": "simulated (min/level)"
+    },
+    {
+     "key": "climb.bracket.21-30.goldH",
+     "label": "Levels 21-30: gold earned per hour of game time, simulated climb",
+     "unit": "copper/h",
+     "value": 25711.371976529786,
+     "sd": 5426.211099093274,
+     "n": 8,
+     "min": 20163.67346938762,
+     "max": 34367.55760368688,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "21-30",
+      "label": "Levels 21-30"
+     },
+     "col": "gold/h (simulated)"
+    },
+    {
+     "key": "climb.bracket.21-30.sinks",
+     "label": "Levels 21-30: supplies + repairs, share of the gold earned (simulated climb)",
+     "unit": "share",
+     "value": 0.7230401273452279,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "21-30",
+      "label": "Levels 21-30"
+     },
+     "col": "sinks share"
+    },
+    {
+     "key": "climb.bracket.31-40.zones",
+     "label": "Levels 31-40: minutes per level at the zones' rates",
+     "unit": "min/level",
+     "value": 41.75639944424423,
+     "target": 45,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "31-40",
+      "label": "Levels 31-40"
+     },
+     "col": "zones' rate (min/level)"
+    },
+    {
+     "key": "climb.bracket.31-40.sim",
+     "label": "Levels 31-40: minutes per level, simulated climb",
+     "unit": "min/level",
+     "value": 40.06458333333334,
+     "target": 45,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "31-40",
+      "label": "Levels 31-40"
+     },
+     "col": "simulated (min/level)"
+    },
+    {
+     "key": "climb.bracket.31-40.goldH",
+     "label": "Levels 31-40: gold earned per hour of game time, simulated climb",
+     "unit": "copper/h",
+     "value": 89410.78931723913,
+     "sd": 15052.664889168665,
+     "n": 8,
+     "min": 68670.9816050852,
+     "max": 109916.73705524857,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "31-40",
+      "label": "Levels 31-40"
+     },
+     "col": "gold/h (simulated)"
+    },
+    {
+     "key": "climb.bracket.31-40.sinks",
+     "label": "Levels 31-40: supplies + repairs, share of the gold earned (simulated climb)",
+     "unit": "share",
+     "value": 0.3702056858304863,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "31-40",
+      "label": "Levels 31-40"
+     },
+     "col": "sinks share"
+    },
+    {
+     "key": "climb.bracket.41-50.zones",
+     "label": "Levels 41-50: minutes per level at the zones' rates",
+     "unit": "min/level",
+     "value": 50.659692080393725,
+     "target": 80,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "41-50",
+      "label": "Levels 41-50"
+     },
+     "col": "zones' rate (min/level)"
+    },
+    {
+     "key": "climb.bracket.41-50.sim",
+     "label": "Levels 41-50: minutes per level, simulated climb",
+     "unit": "min/level",
+     "value": 66.765625,
+     "target": 80,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "41-50",
+      "label": "Levels 41-50"
+     },
+     "col": "simulated (min/level)"
+    },
+    {
+     "key": "climb.bracket.41-50.goldH",
+     "label": "Levels 41-50: gold earned per hour of game time, simulated climb",
+     "unit": "copper/h",
+     "value": 197113.39604431536,
+     "sd": 63248.35662268247,
+     "n": 8,
+     "min": 115142.6724266246,
+     "max": 291763.9206950442,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "41-50",
+      "label": "Levels 41-50"
+     },
+     "col": "gold/h (simulated)"
+    },
+    {
+     "key": "climb.bracket.41-50.sinks",
+     "label": "Levels 41-50: supplies + repairs, share of the gold earned (simulated climb)",
+     "unit": "share",
+     "value": 0.3785446889796968,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "41-50",
+      "label": "Levels 41-50"
+     },
+     "col": "sinks share"
+    },
+    {
+     "key": "climb.bracket.51-60.zones",
+     "label": "Levels 51-60: minutes per level at the zones' rates",
+     "unit": "min/level",
+     "value": 99.78339257342749,
+     "target": 180,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "51-60",
+      "label": "Levels 51-60"
+     },
+     "col": "zones' rate (min/level)"
+    },
+    {
+     "key": "climb.bracket.51-60.sim",
+     "label": "Levels 51-60: minutes per level, simulated climb",
+     "unit": "min/level",
+     "value": 96.66898148148147,
+     "target": 180,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "51-60",
+      "label": "Levels 51-60"
+     },
+     "col": "simulated (min/level)"
+    },
+    {
+     "key": "climb.bracket.51-60.goldH",
+     "label": "Levels 51-60: gold earned per hour of game time, simulated climb",
+     "unit": "copper/h",
+     "value": 328841.45025457424,
+     "sd": 60234.20724245242,
+     "n": 8,
+     "min": 260249.10881723376,
+     "max": 418773.8709677231,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "51-60",
+      "label": "Levels 51-60"
+     },
+     "col": "gold/h (simulated)"
+    },
+    {
+     "key": "climb.bracket.51-60.sinks",
+     "label": "Levels 51-60: supplies + repairs, share of the gold earned (simulated climb)",
+     "unit": "share",
+     "value": 0.24484069013862098,
+     "group": [
+      "By bracket"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "51-60",
+      "label": "Levels 51-60"
+     },
+     "col": "sinks share"
+    },
+    {
+     "key": "climb.targetH",
+     "label": "The pace the game aims at, hours from 1 to 60",
+     "unit": "h",
+     "value": 53.833333333333336,
+     "group": [
+      "The whole climb"
+     ],
+     "col": "target hours",
+     "headline": true
+    },
+    {
+     "key": "climb.doll.10.slots",
+     "label": "Level 10: slots filled",
+     "unit": "slots",
+     "value": 6.625,
+     "sd": 1.0606601717798212,
+     "n": 8,
+     "min": 5,
+     "max": 8,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "10",
+      "label": "Level 10"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.10.greens",
+     "label": "Level 10: greens or better worn",
+     "unit": "items",
+     "value": 0,
+     "sd": 0,
+     "n": 8,
+     "min": 0,
+     "max": 0,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "10",
+      "label": "Level 10"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.10.vsGreen",
+     "label": "Level 10: score against a full green doll",
+     "unit": "share",
+     "value": 0.16528925619834714,
+     "sd": 0.023375430783026365,
+     "n": 8,
+     "min": 0.12396694214876033,
+     "max": 0.19834710743801653,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "10",
+      "label": "Level 10"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.10.vsRec",
+     "label": "Level 10: score against the recommended",
+     "unit": "share",
+     "value": 0.606060606060606,
+     "sd": 0.08570991287109668,
+     "n": 8,
+     "min": 0.45454545454545453,
+     "max": 0.7272727272727273,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "10",
+      "label": "Level 10"
+     },
+     "col": "vs recommended"
+    },
+    {
+     "key": "climb.doll.13.slots",
+     "label": "Level 13: slots filled",
+     "unit": "slots",
+     "value": 7.875,
+     "sd": 1.3562026818605375,
+     "n": 8,
+     "min": 5,
+     "max": 9,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "13",
+      "label": "Level 13"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.13.greens",
+     "label": "Level 13: greens or better worn",
+     "unit": "items",
+     "value": 1.5,
+     "sd": 1.4142135623730951,
+     "n": 8,
+     "min": 0,
+     "max": 4,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "13",
+      "label": "Level 13"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.13.vsGreen",
+     "label": "Level 13: score against a full green doll",
+     "unit": "share",
+     "value": 0.2689873417721519,
+     "sd": 0.08293658079904974,
+     "n": 8,
+     "min": 0.16455696202531644,
+     "max": 0.3924050632911392,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "13",
+      "label": "Level 13"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.13.vsRec",
+     "label": "Level 13: score against the recommended",
+     "unit": "share",
+     "value": 0.9659090909090908,
+     "sd": 0.29781772196022405,
+     "n": 8,
+     "min": 0.5909090909090909,
+     "max": 1.4090909090909092,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "13",
+      "label": "Level 13"
+     },
+     "col": "vs recommended"
+    },
+    {
+     "key": "climb.doll.16.slots",
+     "label": "Level 16: slots filled",
+     "unit": "slots",
+     "value": 8.625,
+     "sd": 0.9161253813129043,
+     "n": 8,
+     "min": 7,
+     "max": 10,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "16",
+      "label": "Level 16"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.16.greens",
+     "label": "Level 16: greens or better worn",
+     "unit": "items",
+     "value": 2.625,
+     "sd": 1.5059406173077154,
+     "n": 8,
+     "min": 0,
+     "max": 5,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "16",
+      "label": "Level 16"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.16.vsGreen",
+     "label": "Level 16: score against a full green doll",
+     "unit": "share",
+     "value": 0.3047680412371133,
+     "sd": 0.07882373467901758,
+     "n": 8,
+     "min": 0.18556701030927836,
+     "max": 0.4639175257731959,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "16",
+      "label": "Level 16"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.16.vsRec",
+     "label": "Level 16: score against the recommended",
+     "unit": "share",
+     "value": 0.923828125,
+     "sd": 0.23893444574577205,
+     "n": 8,
+     "min": 0.5625,
+     "max": 1.40625,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "16",
+      "label": "Level 16"
+     },
+     "col": "vs recommended"
+    },
+    {
+     "key": "climb.doll.20.slots",
+     "label": "Level 20: slots filled",
+     "unit": "slots",
+     "value": 9.75,
+     "sd": 1.0350983390135313,
+     "n": 8,
+     "min": 8,
+     "max": 11,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "20",
+      "label": "Level 20"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.20.greens",
+     "label": "Level 20: greens or better worn",
+     "unit": "items",
+     "value": 5.875,
+     "sd": 1.1259916264596033,
+     "n": 8,
+     "min": 4,
+     "max": 7,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "20",
+      "label": "Level 20"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.20.vsGreen",
+     "label": "Level 20: score against a full green doll",
+     "unit": "share",
+     "value": 0.42232510288065833,
+     "sd": 0.06386418754897817,
+     "n": 8,
+     "min": 0.34156378600823045,
+     "max": 0.5185185185185185,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "20",
+      "label": "Level 20"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.20.vsRec",
+     "label": "Level 20: score against the recommended",
+     "unit": "share",
+     "value": 1.0579896907216495,
+     "sd": 0.15998966571548143,
+     "n": 8,
+     "min": 0.8556701030927835,
+     "max": 1.2989690721649485,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "20",
+      "label": "Level 20"
+     },
+     "col": "vs recommended"
+    },
+    {
+     "key": "climb.doll.30.slots",
+     "label": "Level 30: slots filled",
+     "unit": "slots",
+     "value": 11.375,
+     "sd": 0.9161253813129043,
+     "n": 8,
+     "min": 10,
+     "max": 12,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "30",
+      "label": "Level 30"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.30.greens",
+     "label": "Level 30: greens or better worn",
+     "unit": "items",
+     "value": 9.25,
+     "sd": 1.0350983390135313,
+     "n": 8,
+     "min": 7,
+     "max": 10,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "30",
+      "label": "Level 30"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.30.vsGreen",
+     "label": "Level 30: score against a full green doll",
+     "unit": "share",
+     "value": 0.4714972527472528,
+     "sd": 0.03030662204700959,
+     "n": 8,
+     "min": 0.40384615384615385,
+     "max": 0.510989010989011,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "30",
+      "label": "Level 30"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.30.vsRec",
+     "label": "Level 30: score against the recommended",
+     "unit": "share",
+     "value": 0.7836757990867579,
+     "sd": 0.050372650342974834,
+     "n": 8,
+     "min": 0.6712328767123288,
+     "max": 0.8493150684931506,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "30",
+      "label": "Level 30"
+     },
+     "col": "vs recommended"
+    },
+    {
+     "key": "climb.doll.40.slots",
+     "label": "Level 40: slots filled",
+     "unit": "slots",
+     "value": 13.375,
+     "sd": 1.0606601717798212,
+     "n": 8,
+     "min": 12,
+     "max": 15,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "40",
+      "label": "Level 40"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.40.greens",
+     "label": "Level 40: greens or better worn",
+     "unit": "items",
+     "value": 12.5,
+     "sd": 1.0690449676496976,
+     "n": 8,
+     "min": 11,
+     "max": 14,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "40",
+      "label": "Level 40"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.40.vsGreen",
+     "label": "Level 40: score against a full green doll",
+     "unit": "share",
+     "value": 0.6386316872427984,
+     "sd": 0.07088587221383766,
+     "n": 8,
+     "min": 0.551440329218107,
+     "max": 0.7551440329218106,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "40",
+      "label": "Level 40"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.40.vsRec",
+     "label": "Level 40: score against the recommended",
+     "unit": "share",
+     "value": 0.8189313984168867,
+     "sd": 0.09089850632170217,
+     "n": 8,
+     "min": 0.7071240105540897,
+     "max": 0.9683377308707124,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "40",
+      "label": "Level 40"
+     },
+     "col": "vs recommended"
+    },
+    {
+     "key": "climb.doll.50.slots",
+     "label": "Level 50: slots filled",
+     "unit": "slots",
+     "value": 14.5,
+     "sd": 1.1952286093343936,
+     "n": 8,
+     "min": 13,
+     "max": 17,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "50",
+      "label": "Level 50"
+     },
+     "col": "slots"
+    },
+    {
+     "key": "climb.doll.50.greens",
+     "label": "Level 50: greens or better worn",
+     "unit": "items",
+     "value": 13.625,
+     "sd": 1.3024701806293193,
+     "n": 8,
+     "min": 12,
+     "max": 16,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "50",
+      "label": "Level 50"
+     },
+     "col": "greens+"
+    },
+    {
+     "key": "climb.doll.50.vsGreen",
+     "label": "Level 50: score against a full green doll",
+     "unit": "share",
+     "value": 0.7946869851729819,
+     "sd": 0.12091768817944823,
+     "n": 8,
+     "min": 0.6144975288303131,
+     "max": 0.9242174629324547,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "50",
+      "label": "Level 50"
+     },
+     "col": "vs green"
+    },
+    {
+     "key": "climb.doll.50.vsRec",
+     "label": "Level 50: score against the recommended",
+     "unit": "share",
+     "value": 0.7946869851729819,
+     "sd": 0.12091768817944823,
+     "n": 8,
+     "min": 0.6144975288303131,
+     "max": 0.9242174629324547,
+     "group": [
+      "Worn on the way"
+     ],
+     "row": {
+      "kind": "level",
+      "id": "50",
+      "label": "Level 50"
+     },
+     "col": "vs recommended"
+    }
+   ],
+   "series": [
+    {
+     "key": "climb.perLevel.zones",
+     "label": "Minutes per level at the zones' rates",
+     "unit": "min",
+     "xLabel": "level",
+     "x": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59
+     ],
+     "y": [
+      0.677272566933578,
+      1.5238632756005503,
+      2.370453984267523,
+      3.5556809764012844,
+      4.740907968535046,
+      6.095453102402201,
+      6.780188317637872,
+      7.329063910643732,
+      8.025812935106671,
+      8.6072065430709,
+      9.204296597417343,
+      9.813738694362497,
+      10.342353141546468,
+      10.975380626783096,
+      11.534283287470984,
+      13.516700517084194,
+      15.817841616785978,
+      18.401561919516883,
+      19.57630623592666,
+      20.680280194026192,
+      13.953295220165831,
+      15.816650452507801,
+      17.86112067394342,
+      20.242171723218632,
+      26.975117437628306,
+      23.496579332692843,
+      21.16543178977122,
+      19.46729823054485,
+      18.340767738465345,
+      17.52877548190265,
+      20.34246712480228,
+      23.79546091274149,
+      28.126199923204915,
+      33.46512347369403,
+      40.18699362824203,
+      48.13124802767572,
+      58.29167683255506,
+      71.92398133655766,
+      51.79977871091553,
+      41.501064472053635,
+      45.33767815033631,
+      49.49574508112211,
+      54.01076658649075,
+      58.97642320477836,
+      64.44643861057743,
+      49.50356359358459,
+      40.92955424513348,
+      44.261059804667454,
+      47.85647576296207,
+      51.77921576428462,
+      61.38581774215663,
+      74.06880071113439,
+      56.75906904596956,
+      46.71602130293554,
+      105.50476560980357,
+      119.52625238709268,
+      136.32431204285479,
+      146.17316064235266,
+      151.59233367654764
+     ],
+     "target": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180
+     ]
+    },
+    {
+     "key": "climb.perLevel.sim",
+     "label": "Minutes per level, simulated climb",
+     "unit": "min",
+     "xLabel": "level",
+     "x": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59
+     ],
+     "y": [
+      0.9791666666666667,
+      1.6041666666666667,
+      2.625,
+      3.458333333333334,
+      5.010416666666667,
+      4.34375,
+      6.364583333333333,
+      6.656249999999999,
+      6.552083333333334,
+      8.395833333333332,
+      11.5625,
+      9.302083333333332,
+      9.354166666666666,
+      11.1875,
+      11.281249999999998,
+      8.854166666666666,
+      9.145833333333332,
+      11.510416666666666,
+      13.947916666666666,
+      12.625000000000002,
+      14.833333333333334,
+      14.052083333333334,
+      11.958333333333332,
+      12.28125,
+      9.916666666666666,
+      17.666666666666664,
+      14.468750000000002,
+      23.28125,
+      14.916666666666664,
+      14.604166666666666,
+      22.8125,
+      29.010416666666668,
+      44.65625,
+      54.13541666666667,
+      84.125,
+      31.895833333333332,
+      32.927083333333336,
+      30.854166666666668,
+      29.35416666666666,
+      40.875,
+      57.65625000000001,
+      44.416666666666664,
+      42.18750000000001,
+      97.34375,
+      94.50000000000001,
+      59.270833333333336,
+      59.33333333333333,
+      54.85416666666667,
+      65.07291666666667,
+      93.02083333333334,
+      77.97916666666666,
+      104.21875,
+      84.07291666666666,
+      86.69791666666667,
+      73.47916666666667,
+      67.05208333333334,
+      63.697916666666664,
+      73.5,
+      239.32291666666666
+     ],
+     "target": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      20,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      45,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      80,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180,
+      180
+     ]
+    }
+   ],
+   "ms": 960280.3167
+  }
+ ]
+}

@@ -1,0 +1,324 @@
+{
+  "instance": "Stratholme",
+  "bosses": [
+    {
+      "entry": 10997,
+      "name": "Cannon Master Willey",
+      "source": "mangos-classic scripts/eastern_kingdoms/stratholme/boss_cannon_master_willey.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 15615,
+          "name": "Pummel",
+          "initial": [
+            7000,
+            7000
+          ],
+          "repeat": [
+            12000,
+            12000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 10101,
+          "name": "Knock Away",
+          "initial": [
+            11000,
+            11000
+          ],
+          "repeat": [
+            14000,
+            14000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 16496,
+          "name": "Shoot",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            3000,
+            4000
+          ],
+          "target": "ranged"
+        }
+      ],
+      "left": [
+        {
+          "what": "Every 30 s (first at 15 s) casts Summon Rifleman; the summoned rifleman attacks the victim",
+          "spell": 17279,
+          "why": "a summon (needs a script target)"
+        },
+        {
+          "what": "The dump spell bar also lists Add Lightning Dam - Weap 03 (16615)",
+          "why": "not cast by the script"
+        }
+      ]
+    },
+    {
+      "entry": 10813,
+      "name": "Balnazzar",
+      "source": "mangos-classic scripts/eastern_kingdoms/stratholme/boss_dathrohan_balnazzar.cpp (one script for Dathrohan 10812 and Balnazzar 10813); no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 17287,
+          "name": "Mind Blast",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "victim",
+          "note": "both forms"
+        },
+        {
+          "spell": 17286,
+          "name": "Crusader's Hammer",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            12000,
+            12000
+          ],
+          "target": "victim",
+          "hp": [
+            40,
+            100
+          ],
+          "note": "Dathrohan form, AOE stun"
+        },
+        {
+          "spell": 17281,
+          "name": "Crusader Strike",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "victim",
+          "hp": [
+            40,
+            100
+          ],
+          "note": "Dathrohan form"
+        },
+        {
+          "spell": 17284,
+          "name": "Holy Strike",
+          "initial": [
+            18000,
+            18000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "victim",
+          "hp": [
+            40,
+            100
+          ],
+          "note": "Dathrohan form"
+        },
+        {
+          "spell": 17399,
+          "name": "Shadow Shock",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            11000,
+            11000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "Balnazzar form; the script timer starts at 4000 from the pull and has run out by the transform, so initial is 0"
+        },
+        {
+          "spell": 13704,
+          "name": "Psychic Scream",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "random",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "Balnazzar form; the script timer starts at 16000 from the pull"
+        },
+        {
+          "spell": 12098,
+          "name": "Sleep",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "random",
+          "hp": [
+            0,
+            40
+          ],
+          "note": "Balnazzar form; the script timer starts at 20000 from the pull; the script calls it Deep Sleep"
+        }
+      ],
+      "left": [
+        {
+          "what": "At 40 % life transforms from Dathrohan to Balnazzar: restores full life and mana, stuns briefly, changes entry and model, once. The hp windows above assume the form changes at 40 %, but the full-life restore means Balnazzar form is a fresh life bar",
+          "spell": 17288,
+          "why": "a phase change that restores life"
+        },
+        {
+          "what": "The dump spell bar names Shadow Shock 20603, Deep Sleep 9256, Shadow Bolt Volley 20741, Psychic Scream 15398; the script casts 17399, 12098 and 13704",
+          "why": "ids differ, the script ids are used; Shadow Bolt Volley is not cast by the script"
+        },
+        {
+          "what": "Mind Control (15690): first at 0-0 s, then every 15-15 s, on victim, life 0-40 %",
+          "spell": 15690,
+          "why": "models nothing the fight plays (the importer refused it); Balnazzar form; the script timer starts at 10000 from the pull"
+        }
+      ]
+    },
+    {
+      "entry": 10436,
+      "name": "Baroness Anastari",
+      "source": "mangos-classic scripts/eastern_kingdoms/stratholme/boss_baroness_anastari.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 16565,
+          "name": "Banshee Wail",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            2000,
+            3000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 16867,
+          "name": "Banshee Curse",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 18327,
+          "name": "Silence",
+          "initial": [
+            25000,
+            25000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "random"
+        }
+      ],
+      "left": [
+        {
+          "what": "Possess (17244): first at 15 s, then every 30 s, on a random player other than the tank; mind control, ends when the target is under 50 % life",
+          "spell": 17244,
+          "why": "a charm the game does not play: the whole spell is left out, as its other auras (Possess's life and mechanic immunities) are the charmed player's, never a buff on the target"
+        },
+        {
+          "what": "While possessing a player she is invisible (Possess Invisible) and the player is controlled; it breaks under 50 % life of the player, when the player dies, or when no one else is on the threat list",
+          "spell": 17250,
+          "why": "mind control by script and aura code"
+        }
+      ]
+    },
+    {
+      "entry": 10438,
+      "name": "Maleki the Pallid",
+      "source": "mangos-classic scripts/eastern_kingdoms/stratholme/boss_maleki_the_pallid.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 17503,
+          "name": "Frostbolt",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            3000,
+            4000
+          ],
+          "target": "random"
+        },
+        {
+          "spell": 16869,
+          "name": "Ice Tomb",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "other",
+          "note": "the script also clears the target's threat"
+        },
+        {
+          "spell": 17238,
+          "name": "Drain Life",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "random"
+        }
+      ],
+      "left": [
+        {
+          "what": "Frost Armor kept up on himself",
+          "spell": 12556,
+          "why": "a buff at reset, not a timed cast"
+        },
+        {
+          "what": "Drain Mana (17243): first at 30-30 s, then every 20-30 s, on random",
+          "spell": 17243,
+          "why": "models nothing the fight plays (the importer refused it); only a target that uses mana"
+        }
+      ]
+    }
+  ]
+}

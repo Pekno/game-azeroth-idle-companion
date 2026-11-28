@@ -1,0 +1,359 @@
+import { CONFIG } from '../sim/config.ts';
+import type { Game } from '../sim/game.ts';
+import type { Mate } from '../sim/types.ts';
+import { roadK, stepWaitMs } from '../sim/mount.ts';
+import { approachK, objectiveEvent, walkHome, walkSkipped, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { POSE_FRAMES, type Pose } from './body.ts';
+import type { FoeAct } from './combat.ts';
+import { lyingFrame, type ActorSpec } from './actor.ts';
+import { CORPSE_FADE_MS, CORPSE_MS, type FoeSpec } from './monsters.ts';
+import { frameByDistance, frameByTime } from './clock.ts';
+import { MONSTER_FRAMES, sheetClip, type SheetRef } from './sheet.ts';
+import { W } from './stage.ts';
+import type { Sighted } from './road-ahead.ts';
+import type { RoadPack } from './road-pack.ts';
+
+/*
+ * The group's walk along the road, for the zone scene and the outing bar: how far it has walked
+ * (px on the path, which the scene's layers scroll by), how fast it goes, the step it has reached,
+ * and what it left behind. View state only: it follows game time, touches no sim stream and is
+ * never saved.
+ *
+ * The road goes by at the incoming monster's own speed, so a monster walking in (the sim's mobX)
+ * stands still on the ground while the group walks up to it; the group stops at HALT_X, and the
+ * monster covers the rest: its charge.
+ */
+
+const Z = CONFIG.zone;
+const P = Z.pace;
+/** The road's speed while the group walks (px per game ms): the monster's, see above. */
+export const ROAD_SPEED = P.mobSpeed;
+/** A stranger's stroll over the ground (px per game ms): half the road's pace. */
+export const STROLL_SPEED = ROAD_SPEED / 2;
+/** The monster's x on screen where the group stops walking and the monster charges. */
+export const HALT_X = P.mobStopX + 50;
+/** Of an event, the share during which a quest giver or a stranger walks up and the group goes to meet them. */
+export const MEET = 0.3;
+/**
+ * Px walked per walk frame of the painted characters (the NPCs, a pair Classic lacks). A baked sheet has its own, the
+ * clip's: `strideOf` for a character, `monsterClip(display, 'walk').px` for a creature (assets/sheets/timing.json).
+ */
+export const STRIDE_PX = 5;
+/** Half the widest sprite left behind on the ground (a giver, the chest, a node, a stranger): it is dropped once this far past the left edge. A body fades by time (monsters.ts corpseAlpha). */
+export const BEHIND_HALF_PX = 32;
+/** A body this far off the left edge (px) is out of sight for good, whatever its clock. */
+const OFF_LEFT = -100;
+/** The speed's easing (game ms), and the longest game time a frame may walk (×8 at 50 ms frames); longer is a jump. */
+export const EASE_MS = 100;
+export const MAX_DT = 500;
+
+/**
+ * Something left lying or standing by the road, drawn at a fixed spot on the ground. A body keeps the game time it fell
+ * at (its fall plays on, then it fades out: monsters.ts) and the fight it fell in (its loot sparkles while that pile is open).
+ */
+export type BehindWhat =
+  | { kind: 'corpse'; spec: FoeSpec; fell: number; of: ZoneFight }
+  /** An enemy player killed (lying, fading: no loot) or fled (`fled`: off to the right, fading, on their mount, as their beast or on foot; a pet in its own shape): `fell` is when. */
+  | { kind: 'body'; spec: ActorSpec; form?: FoeSpec; steed?: number; fell: number; fled?: boolean }
+  | { kind: 'giver'; spec: ActorSpec } | { kind: 'chest' } | { kind: 'node'; display: number }
+  /** A stranger nobody followed, strolling off to the right on the ground from `from` (game ms), at `STROLL_SPEED`, until they are out of view. */
+  | { kind: 'stranger'; spec: ActorSpec; from: number };
+
+/**
+ * A resource node on the road ahead, or the one being gathered, on its spot on the ground (render/road-nodes.ts): it
+ * comes into view with the road, as a monster standing there does, and the group stops by it.
+ */
+export interface RoadNode extends Sighted {
+  step: OutingNode;
+  track: OutingNode[];
+  display: number;
+  /** Someone gathered it (or is gathering it): it vanishes once done, else it stays on the road. */
+  gathered: boolean;
+}
+
+export interface Behind {
+  what: BehindWhat;
+  /** Its x on screen when it was left, and the road walked then. */
+  x: number;
+  at: number;
+  feet: number;
+}
+
+export interface WalkView {
+  /** Px walked on the path since the page opened. */
+  x: number;
+  /** Px walked by the last frame (≥ 0 on the way out; render/road-ahead.ts `sight`). */
+  moved: number;
+  /** The game ms of the last frame (0 on a jump). */
+  dt: number;
+  /** Current speed (px per game ms). */
+  v: number;
+  /** The game time of the last frame (-1: none yet). */
+  at: number;
+  /** The last step the group arrived at (its fight began, its visitor came, it died there). */
+  reached: { track: OutingNode[]; k: number } | null;
+  /**
+   * The road walked when the current step began (the step before was done), and the walk to it skipped for the time
+   * the group stood at a loot window (`skip`, px: sim zone.ts lootDone).
+   */
+  from: { track: OutingNode[]; k: number; x: number; skip: number } | null;
+  /** The fight being walked into, and whether the group walked into it (a pull) or it came at them (an ambush). */
+  fight: ZoneFight | null;
+  pull: boolean;
+  /** The group just stood at a loot window (and has not set off yet): its next fight is a pull all the same. */
+  looted: boolean;
+  /** Px the incoming monster has walked on the ground: its legs. */
+  foe: number;
+  behind: Behind[];
+  /** The fight whose bodies are left behind already, and the event seen last frame. */
+  left: ZoneFight | null;
+  event: ZoneEvent | null;
+  /** Where the quest giver stood last frame (render/events.ts giverX): they stay there once their frame closes. */
+  giver: number;
+  /** Who the quest giver was last frame (render/events.ts giverSpec): the one they leave behind. */
+  giverSpec: ActorSpec | null;
+  /** The resource nodes on the road ahead (and the one being gathered), and the one just emptied, vanishing on its spot since `at`. */
+  nodes: RoadNode[];
+  vanish: { display: number; gx: number; at: number } | null;
+  /** The pack the walk leads to, on the road ahead (render/road-pack.ts). */
+  pack: RoadPack | null;
+  /** The road walked at which the group stands by the node it will gather (render/road-nodes.ts) or by the visitor it meets; null: the sim's pace alone. */
+  stop: number | null;
+  /** The visitor of the event under way, or the one the walk leads to (a quest giver, the ender, a stranger): where they stand on the ground (`gx`, their middle in the road's coordinates), placed on the road ahead (render/events.ts trackVisit). */
+  visit: Visit | null;
+}
+
+/** Who comes to the group: a quest giver (their offer too), a quest's ender (who walks onto the road, or comes up to the turn-in), a stranger. */
+export type VisitKind = 'quest' | 'deliver' | 'turnin' | 'adventurer';
+export type Visit = Sighted & {
+  /** Their event: null while the walk to it is under way. */
+  ev: ZoneEvent | null;
+  step: OutingNode;
+  kind: VisitKind;
+  /** A stranger: who they are (the forecast, then the event's), and the ground spot where they stand once strolled up with the game time they arrive there (fixed once seen). */
+  mate: Mate | null;
+  arrive: { gx: number; at: number } | null;
+  /** The forecast's memo: what it was made for, and when. */
+  key: string;
+  keyAt: number;
+  /** An ender walking in from the edge to the group's stop: where they started on the ground, when, and for how long (game ms). */
+  stroll: { gx0: number; t0: number; tm: number } | null;
+  /** Road px added to the guess so that it never starts in sight (the sim's walk to them is shorter than the view is wide): the group walks the rest (`stop`). Null: not set yet. */
+  pad: number | null;
+};
+
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null });
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/**
+ * A visitor who walks up to the group (the group goes to meet them). The giver's frame and the reward frame (`offer`,
+ * `turnin`) aren't: the group stands, the step reached.
+ */
+const visitor = (ev: ZoneEvent | null) => !!ev && (ev.kind === 'quest' || ev.kind === 'adventurer' || ev.kind === 'deliver');
+
+/** How fast the road should go by now. */
+export function targetSpeed(g: Game, w: WalkView): number {
+  if (g.mode !== 'zone') return 0;
+  const z = g.zone;
+  switch (z.phase) {
+    // On a mount or with a road spell (Travel Form, the Cheetah), the road between two steps goes by faster (and the walk is shorter: mount.ts roadK, stepWaitMs).
+    // A cast out of a fight (phase 'cast') stands still, like the other phases. The
+    // flight to another zone stands still: the hearthstone is cast on the spot, and the walk into the new zone is
+    // drawn from game time (render/zone-scene.ts), like the walk back from the inn.
+    case 'wait':
+      return ROAD_SPEED * roadK(g);
+    case 'come':
+      // (A stealthed rogue walks up slower: posture.ts approachK.)
+      return w.pull && z.mobX > HALT_X ? ROAD_SPEED * approachK(g) : 0;
+    case 'event':
+      // The ender of a turn-in walks up to the group, which walks on to meet them.
+      return (visitor(z.event) && z.t < z.event!.dur * MEET) || (z.event?.kind === 'turnin' && w.stop !== null && w.stop - w.x > STOP_PX) ? ROAD_SPEED : 0;
+    // The hearthstone on its cooldown: the group walks the road back, the same pace as between two steps (negative: the road goes by the other way).
+    case 'inn':
+      return walkHome(g) ? -ROAD_SPEED * roadK(g) : 0;
+    default:
+      return 0;
+  }
+}
+
+/** Has the group arrived at the current step: fighting there, met its visitor, died there? */
+function arrived(z: ZoneState, w: WalkView): boolean {
+  switch (z.phase) {
+    case 'fight':
+    case 'die':
+    case 'dead':
+      return true;
+    case 'come':
+      return !w.pull || z.mobX <= HALT_X;
+    case 'event':
+      return !visitor(z.event) || z.t >= z.event!.dur * MEET;
+    default:
+      return false;
+  }
+}
+
+/** One frame: the road walked since the last one, the step reached. */
+export function stepWalk(w: WalkView, g: Game): void {
+  const raw = w.at < 0 ? 0 : g.time - w.at;
+  const dt = raw > 0 && raw <= MAX_DT ? raw : 0;
+  w.at = g.time;
+  w.dt = dt;
+  const z = g.zone;
+  // A jump (a dungeon, the page hidden a while): what was left on the road is far behind.
+  if (raw > MAX_DT || raw < 0) {
+    w.behind.length = 0;
+    w.left = z.fight;
+    w.event = z.event;
+    w.nodes.length = 0;
+    w.vanish = null;
+    w.pack = null;
+    w.stop = null;
+  }
+  if (z.phase === 'come' && z.fight !== w.fight) {
+    w.fight = z.fight;
+    w.pull = w.v > ROAD_SPEED / 2 || w.looted;
+  }
+  let target = targetSpeed(g, w);
+  // Up to a node to gather, the group stops by it: the walk slows down to stand there, or goes on into the cast while
+  // the road there is longer than the sim's walk.
+  const stop = g.mode === 'zone' ? w.stop : null;
+  if (stop !== null) {
+    const left = stop - w.x;
+    target = left > STOP_PX ? Math.min(Math.max(target, ROAD_SPEED * roadK(g)), left / EASE_MS) : 0;
+  }
+  // Just done looting, the group sets off at once toward the next step (the walk before it was skipped): no easing in.
+  if (w.looted && (z.phase === 'come' || z.phase === 'event') && target > w.v) w.v = target;
+  const v0 = w.v;
+  w.v += (target - w.v) * (1 - Math.exp(-dt / EASE_MS));
+  if (Math.abs(w.v - target) < 1e-4) w.v = target;
+  const x0 = w.x;
+  w.x += ((v0 + w.v) / 2) * dt;
+  // Standing by it: exactly on the stop (a visitor or a node is where the group stops, to the pixel).
+  if (stop !== null && ((x0 <= stop && w.x > stop) || (target === 0 && stop - w.x >= 0 && stop - w.x <= STOP_PX))) {
+    w.x = stop;
+    w.v = 0;
+  }
+  w.moved = Math.max(0, w.x - x0);
+  if (z.phase === 'come') w.foe += Math.max(0, ROAD_SPEED - w.v) * dt;
+  if (g.mode === 'zone') {
+    if (w.from?.track !== z.track || w.from.k !== z.outing) w.from = { track: z.track, k: z.outing, x: w.x, skip: 0 };
+    // Standing at a loot window, the group stays on the step it just did (the face too: approach 0), and the walk to the
+    // next one is shorter by the time it stands there (the sim skips that much of it: zone.ts walkSkipped). Skipped
+    // whole, it sets off at once toward the next step (above): the whole walk is off the road.
+    if (z.phase === 'loot') {
+      const k = walkSkipped(g, z.t) / stepWaitMs(g);
+      w.from.x = w.x;
+      w.from.skip = k < 1 ? k * P.waitMs * ROAD_SPEED : waitPx(g);
+    }
+    if (arrived(z, w)) w.reached = { track: z.track, k: z.outing };
+  }
+  // Just done looting, the group walks up to the next monster (a pull), though it stood still.
+  w.looted = z.phase === 'loot' || (w.looted && z.phase === 'wait');
+  w.behind = w.behind.filter((b) => {
+    const it = b.what;
+    if (it.kind === 'body' && it.fled) return g.time - it.fell < FLED_MS;
+    if (it.kind === 'stranger') {
+      const x = behindX(w, b);
+      return x > -STRANGER_HALF_PX && x < W + STRANGER_HALF_PX;
+    }
+    return it.kind === 'corpse' || it.kind === 'body' ? g.time - it.fell < CORPSE_MS + CORPSE_FADE_MS && behindX(w, b) > OFF_LEFT : behindX(w, b) > -BEHIND_HALF_PX;
+  });
+}
+
+/** How long enemy players who fled stay in sight, riding off (game ms), and how fast they go (px per ms). */
+export const FLED_MS = 1800;
+export const FLED_SPEED = 0.05;
+
+/**
+ * An enemy player's pose and frame from what the choreography says: a fall on the sheet's lying row, a blow by their class's
+ * kind (strike, shot or cast: a healer's heal is a cast too), the walk by the ground covered, a flinch when struck, else ready.
+ * `charging`: the group is walking up and they come on (`walked`: the ground they covered).
+ */
+export function pvpPose(spec: ActorSpec, fa: FoeAct | undefined, charging: boolean, walked: number, k = 0, now = 0): [Pose, number] {
+  const attack = spec.look.attack;
+  const pose: Pose = attack === 'melee' ? 'strike' : attack;
+  if (fa && !fa.alive) return ['lying', lyingFrame(spec, fa.since)];
+  // A spell under way (render/combat.ts): a timed cast holds the cast pose to its landing, a shot draws and looses; a melee class's special is its swing.
+  if (fa && (fa.casting >= 0 || fa.shooting >= 0)) {
+    if (attack === 'melee') return ['strike', 0];
+    if (fa.shooting >= 0) return ['shoot', fa.shooting < 0.5 ? 0 : 1];
+    return ['cast', (Math.floor(now / 160) + k) % POSE_FRAMES.cast];
+  }
+  if (fa?.attacking) return [pose, Math.max(0, Math.min(POSE_FRAMES[pose] - 1, (fa.swing * POSE_FRAMES[pose]) | 0))];
+  if (fa?.walking) return ['walk', frameByDistance(fa.trod, strideOf(spec.sheet), k, POSE_FRAMES.walk)];
+  if (fa?.hit) return ['hit', 0];
+  if (charging) return ['walk', frameByDistance(walked, strideOf(spec.sheet), k, POSE_FRAMES.walk)];
+  return ['ready', 0];
+}
+
+/** Walking, as the poses see it: fast enough for the legs to move. */
+export const walking = (w: WalkView): boolean => Math.abs(w.v) > ROAD_SPEED / 4;
+
+/** Px of ground a walk frame covers for a character: their sheet's walk row, else the painted `painted`. */
+export const strideOf = (sheet: SheetRef | undefined, painted = STRIDE_PX): number => (sheet ? sheetClip(sheet, 'walk').px : painted);
+
+/** The walk frame of someone in the group (`seed`: their slot), from the road walked, `px` a frame (`strideOf`): the feet never slide. */
+export const walkFrame = (w: WalkView, seed = 0, px = STRIDE_PX): number => frameByDistance(w.x, px, seed, POSE_FRAMES.walk);
+
+/** How fast the incoming monster goes on the ground: nothing while the group walks up to it, then its charge. */
+export const foeGround = (w: WalkView): number => Math.max(0, ROAD_SPEED - w.v);
+
+/**
+ * Its walk (the sheet's 4 frames), from the ground it covered, a frame per its walk row's `px` (`monsterClip(display,
+ * 'walk')`). A creature whose clip has no ground speed in the client (a few stationary models: `px` 0) plays the row
+ * by the time its charge has lasted, at the row's `ms`.
+ */
+export const foeFrame = (w: WalkView, clip: { ms: number; px: number }, seed = 0): number =>
+  clip.px > 0 ? frameByDistance(w.foe, clip.px, seed, MONSTER_FRAMES) : frameByTime(w.foe / ROAD_SPEED, clip.ms, seed, MONSTER_FRAMES);
+
+/** Where something left behind is now on screen: snapped with the ground, so it never shivers against it. */
+export const behindX = (w: WalkView, b: Behind): number => Math.round(b.x + b.at + (b.what.kind === 'stranger' ? STROLL_SPEED * Math.max(0, w.at - b.what.from) : 0)) - Math.round(w.x);
+
+/** Half a stranger's frame (px): a stranger strolling off is dropped once this far past either edge. */
+const STRANGER_HALF_PX = 32;
+
+export function leaveBehind(w: WalkView, what: BehindWhat, x: number, feet: number): void {
+  w.behind.push({ what, x, at: w.x, feet });
+}
+
+/**
+ * The road walked before a monster comes (the speed's easing in takes a little of it: about the same road on a mount,
+ * faster and shorter), and while it comes, before the halt.
+ */
+const waitPx = (g: Game): number => (P.waitMs - EASE_MS * roadK(g)) * ROAD_SPEED;
+/** The road a monster's approach takes, from where it comes into view to the halt. */
+export const COME_PX = P.mobStartX - HALT_X;
+/** Closer than this (px) to where it stops, the group stands. */
+const STOP_PX = 0.5;
+
+/** The road of a step after the walk before it: the monster's approach, or the visitor's. */
+export function approachPx(g: Game, n: OutingNode | undefined): number {
+  // A step given up or put off (its quest not taken) is passed at once: nothing walks up, the group walks on.
+  if (!n || n.failed) return 0;
+  // A chest, a resource node or a gathering has no approach: the group stops for it.
+  if (n.kind === 'chest' || n.kind === 'node') return 0;
+  // An objective that plays as an event: a gathering or a place to discover has none; the ender walks up as a quest giver does.
+  const ev = objectiveEvent(g, n);
+  if (ev) return ev.kind === 'deliver' ? MEET * Z.eventMs.deliver * ROAD_SPEED : 0;
+  if (n.kind === 'quest' || n.kind === 'adventurer') return MEET * Z.eventMs[n.kind] * ROAD_SPEED;
+  return COME_PX;
+}
+
+/** How much road there is to the current step: the walk before it, then the monster's approach or the visitor's. */
+const stepRoad = (g: Game): number => waitPx(g) + approachPx(g, g.zone.track[g.zone.outing]);
+
+/**
+ * How far the group is on its way to the current step (0..1), for the outing bar: the road walked
+ * since the step before was done, out of the road there is. 1 once the step is reached (so waves,
+ * ambushes and a retry after a death stay on their step), and a meal on the way doesn't move it.
+ */
+export function approach(g: Game, w: WalkView): number {
+  const z = g.zone;
+  if (w.reached?.track === z.track && w.reached.k === z.outing) return 1;
+  if (w.from?.track !== z.track || w.from.k !== z.outing) return 0;
+  return clamp01((w.x - w.from.x) / Math.max(1, stepRoad(g) - w.from.skip));
+}
+
+/** A layer `k` times as far as the path scrolls by this much, in whole px within [0, width). */
+export const layerOffset = (road: number, k: number, width: number): number => ((Math.round(road * k) % width) + width) % width;

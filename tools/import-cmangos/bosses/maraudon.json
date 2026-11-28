@@ -1,0 +1,45 @@
+{
+  "instance": "Maraudon",
+  "bosses": [
+    {
+      "entry": 13282,
+      "name": "Noxxion",
+      "source": "mangos-classic scripts/kalimdor/maraudon/boss_noxxion.cpp",
+      "casts": [
+        {
+          "spell": 21687,
+          "name": "Toxic Volley",
+          "initial": [
+            7000,
+            7000
+          ],
+          "repeat": [
+            9000,
+            9000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 22916,
+          "name": "Uppercut",
+          "initial": [
+            16000,
+            16000
+          ],
+          "repeat": [
+            12000,
+            12000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "Every 40 s (first after 19 s) he casts an aura that summons Noxxion's Spawns and makes him untargetable while it lasts; the spawns attack a random player",
+          "spell": 21708,
+          "why": "a summon of adds (aura script)"
+        }
+      ]
+    }
+  ]
+}

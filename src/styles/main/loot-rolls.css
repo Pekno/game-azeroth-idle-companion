@@ -1,0 +1,23 @@
+/* loot rolls & popups. A roll is Classic's group loot frame, in the gold dialog's border: the item in the game's slot,
+   its name on a dark plate, the gold corner. */
+.rolls{position:absolute;left:calc(50% - 48px);bottom:calc(var(--hud-bottom) + 8px);width:316px;display:flex;flex-direction:column;gap:5px}
+.roll{position:relative;display:flex;gap:8px;align-items:center;padding:0 4px 0 2px;border:var(--gdlg-in) solid transparent;border-image:var(--gdlg) var(--gdlg-sl) / var(--gdlg-w) round;background:rgba(0,0,0,.8) padding-box;transition:opacity .4s;image-rendering:pixelated}
+.roll .rslot{position:relative;flex:none;width:45px;height:45px;display:flex;align-items:center;justify-content:center}
+.roll .rwell{position:absolute;left:0;top:0;image-rendering:pixelated}
+.roll .ic{position:relative;width:32px;height:32px;image-rendering:pixelated;flex:none;cursor:help}
+.roll .rmid{flex:1;min-width:0}
+.roll .nm{padding:0 6px;background:rgba(0,0,0,.33);border-radius:7px;line-height:1.2;text-shadow:0 1px 0 #000;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* the gold corner on the rim's light lines (6 px down, 9 px in from the outer edge), outside the padding box */
+.roll .rcorner{position:absolute;right:calc(9px - var(--gdlg-in,9px));top:calc(6px - var(--gdlg-in,9px));pointer-events:none;image-rendering:pixelated}
+.acts{flex:none;display:flex;gap:2px;align-items:center;justify-content:flex-end}
+/* Need, greed, pass: bare icons as in WoW, lit under the mouse, sunk when pressed. */
+.rb{width:32px;height:32px;padding:0;background:none;border:0;border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.rb>img{transition:filter .1s}
+.rb:hover>img{filter:brightness(1.25) drop-shadow(0 0 2px rgba(255,211,107,.8))}
+.rb:active>img{transform:translate(1px,1px);filter:brightness(.85)}
+.rb:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.acts .pick{display:flex;align-items:center;gap:4px;font-size:13px;color:#a8b0c8}
+.acts .pick.need{color:#ffe08a}
+/* What a Need would cost on the item (patience, reputation), under its fit. */
+.roll .ncost{font-size:11px;line-height:1.15;color:#ff9a7a}
+.pops{position:absolute;left:calc(50% - 170px);top:74px;width:340px;display:flex;flex-direction:column;gap:6px;z-index:15}

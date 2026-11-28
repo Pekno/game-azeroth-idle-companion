@@ -1,0 +1,6 @@
+/* the item tooltip, in the tooltip's border */
+/* An item's name is a link (kit.ts linkAttr), and its card (ui/item-card.ts) reads as its tooltip, in the bag box's border: under the tooltip, over the veil. */
+[data-il]:hover{text-decoration:underline;filter:brightness(1.25)}
+.icard{position:absolute;z-index:39;width:240px;gap:0;padding:6px 8px;font-size:12px;line-height:1.45;max-height:calc(var(--sh,648px) - 12px);overflow-y:auto}
+.icard>div:nth-child(2){padding-right:20px}
+.tip{position:absolute;z-index:40;width:240px;padding:3px 5px;border:var(--tip-in) solid transparent;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.94) padding-box;font-size:12px;line-height:1.45;pointer-events:none;image-rendering:pixelated}

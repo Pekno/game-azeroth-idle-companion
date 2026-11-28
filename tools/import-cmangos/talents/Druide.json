@@ -1,0 +1,32 @@
+{
+  "//": "The hand table of this class's talents (docs/content/importer-spells.md): what the importer's classification gate cannot place by itself. A key is the first-rank spell id of a talent (the whole talent, replacing the gate) or \"<id>:<effect index>\" (one effect of it, 0-based, the gate reads the others). An entry carries the English `name` of that spell (checked against the dump) and exactly one of: `fx` (a list of effects, typically { \"k\": \"script\", \"id\": \"<class>.<talent>\", \"v\": \"e0\" }: a number list per rank, or \"e<j>\", \"e<j>.misc\", \"e<j>.trigger\" read from effect j of each rank's spell; a proc's `spell` and a script's `spells` are brought into the world's spells), `none` (a no-mechanic code of src/content/types/talents.ts with its `why`), or `pending` (TRANSITIONAL: not written yet, what the dump says; the importer lands it as none \"other\" and tests/unit/talents-import.test.ts counts it per class, a count that can only go down). A `none` of `noSpell` stays valid while no spell line of the class meets the modifier, and fails the import once one does. `npm run import:cmangos -- build --write-pending` adds a `pending` entry for every talent or effect the gate cannot place and that has none.",
+  "//16880": "Nature's Grace (16880 -> 16886): every spell crit, harmful or healing (proc flags 87376, procEx crit; no mask says which, so the two events), 100 %, grants the aura of 16886: the next Wrath, Moonfire, Starfire, Healing Touch or Regrowth casts 0.5 s faster (a charged spellMod, 1 charge, 15 s).",
+  "16880:0": {"name": "Nature's Grace", "fx": [
+    {"k": "proc", "on": "spellCrit", "chance": [100], "spell": [16886]},
+    {"k": "proc", "on": "healCrit", "chance": [100], "spell": [16886]}
+  ]},
+  "//16947": "Feral Instinct: e0 is the stealth level (none); e1 is a flat modifier of op 8 over family 7 mask 0x2000000, the spell Bear Form (Passive2) 21178, which holds the bear's 30 % threat: the talent adds 3/6/9/12/15 points to it (script: the bear's threat multiplier goes from 1.3 to 1.33...1.45).",
+  "16947:1": {"name": "Feral Instinct", "fx": [{"k": "script", "id": "druid.feralInstinct", "v": "e1"}]},
+  "//16958": "Primal Fury (16958 / 16961 -> 16959): in Bear and Dire Bear Form (Stances 144) a crit of any melee blow gives 5 rage (energize, misc rage, 49 + 1 tenths) at 50 % / 100 % (the rank spells' ProcChance). The cat's extra combo point is Blood Frenzy (16952).",
+  "16958:0": {"name": "Primal Fury", "fx": [{"k": "proc", "on": "meleeCrit", "chance": [50, 100], "spell": [16959, 16959], "forms": 144}]},
+  "//16972": "Predatory Strikes: the dummy aura's points (50 / 100 / 150) are a percent of the druid's level added to the attack power the beast forms' own auras give (CMaNGOS spell_druid_form_scaling_ap_auras: value += level * amount / 100).",
+  "16972:0": {"name": "Predatory Strikes", "fx": [{"k": "script", "id": "druid.predatoryStrikes", "v": "e0"}]},
+  "//17007": "Leader of the Pack: on entering Cat, Bear or Dire Bear Form the druid casts 24932 (CMaNGOS SpellAuras.cpp, HandleAuraModShapeshift): +3 % crit (aura 52, 2 + 1 points) to the party. The 3 is that spell's, written here as the value.",
+  "17007:0": {"name": "Leader of the Pack", "fx": [{"k": "script", "id": "druid.leaderOfThePack", "v": [3], "spells": [24932]}]},
+  "//17056": "Furor: 20 / 40 / 60 / 80 / 100 % on shifting into Bear or Dire Bear Form to gain 10 rage (17057), into Cat Form 40 energy (17099) (CMaNGOS HandleAuraModShapeshift: irand(1, 100) <= the dummy aura's amount).",
+  "17056:0": {"name": "Furor", "fx": [{"k": "script", "id": "druid.furor", "v": "e0"}]},
+  "//17003": "Heart of the Wild: the rank spell is only the intellect (effect 0, MOD_TOTAL_STAT_PERCENTAGE misc 3). On entering a form the core casts, with the same amount, 24899 (Bear and Dire Bear, Stances 144: stamina, misc 2) or 24900 (Cat, Stances 1: strength, misc 0).",
+  "17003": {"name": "Heart of the Wild", "fx": [
+    {"k": "stat", "aura": "statPct", "misc": 3, "v": "e0"},
+    {"k": "stat", "aura": "statPct", "misc": 2, "v": "e0", "forms": 144},
+    {"k": "stat", "aura": "statPct", "misc": 0, "v": "e0", "forms": 1}
+  ]},
+  "//17106": "Reflection: 5 / 10 / 15 % of the spirit regeneration continues while casting (MOD_MANA_REGEN_INTERRUPT, 5 + the points): the share the engine's `castRegen` aura (all or nothing) cannot say, so a script sets `castRegenK`.",
+  "17106": {"name": "Reflection", "fx": [{"k": "script", "id": "druid.reflection", "v": "e0"}]},
+  "//16864": "Omen of Clarity (the line, 16864): while its buff is up, a melee blow has 2.5 procs per minute of the weapon's speed (spell_proc_event 16864, ppmRate 2.5, 3 s between two) to grant Clearcasting (16870: the next spell costs nothing).",
+  "16864": {"name": "Omen of Clarity", "fx": [{"k": "script", "id": "druid.omenOfClarity", "v": [2.5], "v2": [3000], "spells": [16870]}]},
+  "//16689": "Nature's Grasp (the line, 16689): while its aura is up, 35 % (+ Improved Nature's Grasp's procChance) of the melee blows taken root the attacker (Entangling Roots 19975 and its higher ranks, the aura's own trigger); one charge.",
+  "16689": {"name": "Nature's Grasp", "fx": [{"k": "script", "id": "druid.naturesGrasp", "v": [1]}]},
+  "//18562": "Swiftmend (the line, 18562): consumes the target's Rejuvenation or Regrowth (the one with the least time left) and heals at once the whole of what it had left to heal: tick amount x remaining ticks (CMaNGOS SpellEffects.cpp, EffectHeal).",
+  "18562": {"name": "Swiftmend", "fx": [{"k": "script", "id": "druid.swiftmend", "v": [1]}]}
+}

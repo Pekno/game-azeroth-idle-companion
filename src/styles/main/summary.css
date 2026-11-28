@@ -1,0 +1,11 @@
+/* the summary: only the report scrolls, the goals and « Continuer » stay in view */
+#offsum{width:560px;display:flex;flex-direction:column;overflow:hidden}
+#offsum .obody{flex:1 1 auto;min-height:0;overflow:auto}
+#offsum .ofoot{flex:none}
+.offl .ogh{margin-top:8px;padding-top:6px;border-top:1px solid #4a3a1a}
+.offl .ogoals{display:grid;gap:5px;font-size:14px;margin-top:4px}
+.offl .ogoal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+.offl .ogoal .btn{white-space:nowrap}
+.rec{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #1f2533;font-size:14px}
+.rec .por{width:24px;height:24px;border-width:1px}
+.sp{flex:1}

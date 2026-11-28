@@ -1,0 +1,1365 @@
+{
+  "instance": "Naxxramas",
+  "bosses": [
+    {
+      "entry": 15956,
+      "name": "Anub'Rekhan",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_anubrekhan.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1595601), which wins over the script",
+      "casts": [
+        {
+          "spell": 28783,
+          "name": "Impale",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            12000,
+            18000
+          ],
+          "target": "random",
+          "weight": 2
+        },
+        {
+          "spell": 28785,
+          "name": "Locust Swarm",
+          "initial": [
+            80000,
+            120000
+          ],
+          "repeat": [
+            90000,
+            90000
+          ],
+          "target": "self",
+          "weight": 100
+        }
+      ],
+      "left": [
+        {
+          "what": "Summons a Crypt Guard 3 s after each Locust Swarm cast (spell 29508 via a script timer)",
+          "spell": 29508,
+          "why": "a summon the script places by hand"
+        },
+        {
+          "what": "Row \"Summon Corpse Scarabs\" (initial/repeat 5000) has Availability 0, so it never fires from the list; the scarabs come from dead Crypt Guards",
+          "spell": 28961,
+          "why": "a list row with availability 0"
+        },
+        {
+          "what": "Passive auras at the pull: Double Attack (18943) and the Anub aura (29103, corpse scarabs on dead players)",
+          "spell": 29103,
+          "why": "self auras cast by the script, not timed casts"
+        },
+        {
+          "what": "Intro dialogue, despawn of guards on evade",
+          "why": "script code"
+        }
+      ]
+    },
+    {
+      "entry": 15953,
+      "name": "Grand Widow Faerlina",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_faerlina.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1595301), which wins over the script",
+      "casts": [
+        {
+          "spell": 28796,
+          "name": "Poison Bolt Volley",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            11000,
+            11000
+          ],
+          "target": "victim",
+          "weight": 1
+        },
+        {
+          "spell": 28794,
+          "name": "Rain of Fire",
+          "initial": [
+            16000,
+            16000
+          ],
+          "repeat": [
+            16000,
+            16000
+          ],
+          "target": "random",
+          "weight": 2
+        },
+        {
+          "spell": 28798,
+          "name": "Enrage",
+          "initial": [
+            60000,
+            60000
+          ],
+          "repeat": [
+            60000,
+            60000
+          ],
+          "target": "self",
+          "note": "row has ScriptId 23010 (a cast condition, not read) and Probability 0 (weight omitted); Widow's Embrace from a mind-controlled Worshipper removes it and starts a cooldown"
+        }
+      ],
+      "left": [
+        {
+          "what": "Widow's Embrace (28732) cast by mind-controlled Naxxramas Worshippers (the adds, spell list 1650605) removes Faerlina's Enrage and blocks it for a while (28797)",
+          "spell": 28732,
+          "why": "played by the encounter script (boss-scripts/faerlina.ts): when she enrages a priest of the raid sacrifices a Worshipper, who casts it on her (mind control is not in the engine); its Enrage-removing and 30 s lockout (28797, a category cooldown of the client, no spell of the world) are the script's"
+        },
+        {
+          "what": "Naxxramas Worshippers and Followers around her (adds)",
+          "why": "the world has them as the adds of her room (authored adds); the encounter script uses them as the Embrace's sacrifices"
+        }
+      ]
+    },
+    {
+      "entry": 15952,
+      "name": "Maexxna",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_maexxna.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1595201), which wins over the script",
+      "casts": [
+        {
+          "spell": 29484,
+          "name": "Web Spray",
+          "initial": [
+            40000,
+            40000
+          ],
+          "repeat": [
+            40000,
+            40000
+          ],
+          "target": "self",
+          "weight": 1
+        },
+        {
+          "spell": 28741,
+          "name": "Poison Shock",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            10000,
+            20000
+          ],
+          "target": "self",
+          "weight": 1
+        },
+        {
+          "spell": 28776,
+          "name": "Necrotic Poison",
+          "initial": [
+            20000,
+            30000
+          ],
+          "repeat": [
+            10000,
+            30000
+          ],
+          "target": "victim",
+          "weight": 1
+        },
+        {
+          "spell": 28747,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            600000,
+            600000
+          ],
+          "target": "self",
+          "weight": 100,
+          "hp": [
+            0,
+            30
+          ],
+          "note": "Frenzy below 30% (list condition 1128, read from the row comment \"Enrage below 30%\")"
+        }
+      ],
+      "left": [
+        {
+          "what": "Spiderlings (npc 17055) summoned by Summon Spiderlings fight the raid",
+          "why": "adds"
+        },
+        {
+          "what": "Web Wrap victims are cocooned by Web Wrap NPCs until freed",
+          "why": "scripted mechanic"
+        },
+        {
+          "what": "Web Wrap (28673): first at 20-20 s, then every 40-40 s, on self",
+          "spell": 28673,
+          "why": "models nothing the fight plays (the importer refused it); Web Wrap: 3 random players are pulled to the walls and stunned in a web"
+        },
+        {
+          "what": "Summon Maexxna Spiderling (29434): first at 30-30 s, then every 40-40 s, on self",
+          "spell": 29434,
+          "why": "models nothing the fight plays (the importer refused it); summons spiderlings (10)"
+        }
+      ]
+    },
+    {
+      "entry": 15954,
+      "name": "Noth the Plaguebringer",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_noth.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1595401), which wins over the script",
+      "casts": [
+        {
+          "spell": 29213,
+          "name": "Curse of the Plaguebringer",
+          "initial": [
+            4000,
+            4000
+          ],
+          "repeat": [
+            28000,
+            28000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 29208,
+          "name": "Blink",
+          "initial": [
+            25000,
+            25000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "self",
+          "note": "the list holds four Blink rows (29208, 29209, 29210, 29211) with the same 25 s timers and a shared category cooldown (Flags 4): one blink every 25 s; only the first is written; resets threat"
+        }
+      ],
+      "left": [
+        {
+          "what": "Other three Blink rows 29209, 29210, 29211 (same category cooldown as 29208, one blink per 25 s)",
+          "spell": 29209,
+          "why": "folded into the single Blink cast above"
+        },
+        {
+          "what": "Cripple (29212) cast on the raid after each blink leap",
+          "spell": 29212,
+          "why": "cast by script on a spell hit, not on a timer"
+        },
+        {
+          "what": "Skeleton waves on the ground: Summon Skeletons (29252) every 30 s from 12 s, 3 Plagued Warriors per wave",
+          "spell": 29252,
+          "why": "summons"
+        },
+        {
+          "what": "Balcony phases: at 90 s Teleport (29216) to the balcony, immune and no list spells, waves of Plagued Champions, Guardians and Constructs; returns (29231) after 70 s, 97 s then 120 s; ground phases last 110 s then 180 s then the rest of the fight; the list restarts its initial timers on each return",
+          "spell": 29216,
+          "why": "phases the fields cannot express"
+        }
+      ]
+    },
+    {
+      "entry": 15936,
+      "name": "Heigan the Unclean",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_heigan.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1593601), which wins over the script",
+      "casts": [
+        {
+          "spell": 29998,
+          "name": "Decrepit Fever",
+          "initial": [
+            4000,
+            4000
+          ],
+          "repeat": [
+            21000,
+            21000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 29310,
+          "name": "Mana Burn",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "self",
+          "note": "Mana Burn on the mana users around him (an area around the caster); row probability 0 (weight omitted)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Teleport Trigger row (35 to 45 s) teleports players to the platform region",
+          "spell": 29499,
+          "why": "teleport"
+        },
+        {
+          "what": "Dance: the fight alternates 90 s ground phase and 45 s platform phase; on the platform Heigan teleports himself (30211), stops casting list spells and channels Plague Cloud (29350); the list restarts its initial timers on each return to the ground",
+          "spell": 30211,
+          "why": "phases the fields cannot express"
+        },
+        {
+          "what": "Eruptions: Plague Wave (29351 slow, 30114 fast) cast by a trigger NPC on the floor tiles",
+          "spell": 29351,
+          "why": "cast by another creature, from game objects/triggers"
+        },
+        {
+          "what": "Taunt yells every 25 to 90 s",
+          "why": "yells"
+        }
+      ]
+    },
+    {
+      "entry": 16011,
+      "name": "Loatheb",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_loatheb.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1601101 and 1601102), which win over the script",
+      "casts": [
+        {
+          "spell": 29865,
+          "name": "Poison Aura",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            12000,
+            12000
+          ],
+          "target": "self",
+          "weight": 10
+        }
+      ],
+      "left": [
+        {
+          "what": "Remove Curse (30281): first at 30-30 s, then every 30-30 s, on self",
+          "spell": 30281,
+          "why": "models nothing the fight plays (the importer refused it)"
+        },
+        {
+          "what": "Inevitable Doom (29204): first at 120 s, then every 30 s, on self; from 300 s the second list 1601102 casts it every 15 s from the switch (the C++ LOATHEB_SOFT_ENRAGE swaps the spell list)",
+          "spell": 29204,
+          "why": "played by the encounter script (loatheb.ts): a list swap at 300 s that changes a repeat is the script's own timer"
+        },
+        {
+          "what": "Summon Spore (29234): first at 12 s, then every 12 s, on self: a Spore (16286, 763 life) that attacks Loatheb; when it dies it casts Fungal Bloom (29232, EventAI 1628601): +50 % critical strike and +60 % spell critical for 90 s, and no threat, on the five players nearest it",
+          "spell": 29234,
+          "why": "played by the encounter script: the spore is an add (the importer's summon), and the five players of Fungal Bloom are the next group of five of the raid's order (the fight has no positions)"
+        },
+        {
+          "what": "Corrupted Mind (29201): first at 4 s, then every 60 s, on self: it casts 29185 / 29194 / 29196 / 29198 on every priest, druid, paladin and shaman (the class's spell), a proc aura that on the player's next spell casts 29184 (aura 112, OVERRIDE_SPELLS 4327: the action bar is replaced by nothing)",
+          "spell": 29201,
+          "why": "a dummy on an area and a proc on a cast, which the fight does not model: the encounter script silences each such player for 60 s after the first healing spell they cast while corrupted (one heal a minute for each healer)"
+        },
+        {
+          "what": "Decurse (30281): first at 30 s, then every 30 s, on self: removes a curse from Loatheb",
+          "spell": 30281,
+          "why": "a dispel of the boss's own curse (effect 38, mechanic curse), which the fight does not play: the raid's curses on him stay"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 29204,
+          "name": "Inevitable Doom",
+          "why": "Inevitable Doom on the raid: first at 120 s then every 30 s, every 15 s from 300 s (SPELLSET_LOATHEB_P2); the encounter script casts it for him on those timers (the list's repeat changes at 300 s)"
+        },
+        {
+          "spell": 29234,
+          "name": "Summon Spore",
+          "why": "Summon Spore (12 s, then every 12 s): the creature this spell names, which the encounter script summons"
+        },
+        {
+          "spell": 29232,
+          "name": "Fungal Bloom",
+          "why": "a Spore's death cast (EventAI 1628601): the encounter script lays it on the next five of the raid's order"
+        }
+      ]
+    },
+    {
+      "entry": 16061,
+      "name": "Instructor Razuvious",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_razuvious.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1606101), which wins over the script",
+      "casts": [
+        {
+          "spell": 26613,
+          "name": "Unbalancing Strike",
+          "initial": [
+            30000,
+            30000
+          ],
+          "repeat": [
+            30000,
+            30000
+          ],
+          "target": "victim",
+          "note": "Unbalancing Strike, row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 29107,
+          "name": "Disrupting Shout",
+          "initial": [
+            25000,
+            25000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "self",
+          "note": "Disrupting Shout: burns the mana of everyone around him and hits for twice what burned"
+        }
+      ],
+      "left": [
+        {
+          "what": "Deathknight Understudies (adds) are mind-controlled by priests; they cast Taunt (29060) and Shield Wall (29061) from list 1680305 (charmed list)",
+          "spell": 29060,
+          "why": "spells cast by other creatures of the fight"
+        },
+        {
+          "what": "On death Razuvious casts Hopeless (29125) on the raid",
+          "spell": 29125,
+          "why": "cast on death by script"
+        },
+        {
+          "what": "Yells on aggro, kill and understudy taunts",
+          "why": "yells"
+        }
+      ]
+    },
+    {
+      "entry": 16060,
+      "name": "Gothik the Harvester",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_gothik.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1606001), which wins over the script",
+      "awayMs": 274000,
+      "casts": [
+        {
+          "spell": 28679,
+          "name": "Harvest Soul",
+          "initial": [
+            276500,
+            276500
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "self",
+          "weight": 10,
+          "note": "Harvest Soul; initial = 274 s (balcony phase) + 2.5 s (row initial), the list starts when Gothik comes down"
+        },
+        {
+          "spell": 29317,
+          "name": "Shadow Bolt",
+          "initial": [
+            276500,
+            276500
+          ],
+          "repeat": [
+            1000,
+            1000
+          ],
+          "target": "victim",
+          "weight": 1,
+          "note": "Shadow Bolt; same offset as Harvest Soul"
+        }
+      ],
+      "left": [
+        {
+          "what": "Balcony phase for the first 4 min 34 s (`awayMs` 274,000: GOTHIK_GROUND_PHASE, boss_gothik.cpp 179; the casts' initial timers already count it): Gothik is immune (29230) and casts nothing; waves of Unrelenting Trainees (from 4 s), Death Knights (from 49 s) and Riders (from 104 s) on the living side, and the spectral adds that rise where they fall",
+          "spell": 29230,
+          "why": "played by the encounter script (gothik.ts) from the creatures and the summon spells above; the time phase is `awayMs`"
+        },
+        {
+          "what": "At 274 s Gothik teleports to the ground (28025/28026) and keeps teleporting between the two sides every 20 s until 4 teleports or 30 % life",
+          "spell": 28026,
+          "why": "teleports between two sides of a room: the fight has no positions, so the raid fights both sides' adds and Gothik wherever he stands (gothik.ts)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 27884,
+          "name": "Summon Trainee",
+          "why": "The trainee waves: Summon Trainee (28007) laid at 4 s lasts 230 s and triggers this every 20 s, so the first wave is at 24 s; the creature is an Unrelenting Trainee; the encounter script (gothik.ts) summons it. Count: 3 Trainees a wave (aura 28007 has 3 trigger rows) (classic-db Updates/Instances/533_naxxramas.sql 3377-3384: spell_script_target rows of type 3, one Gothik Trigger 16137 a summon; boss_gothik.cpp has no literal count); the base dump the importer reads lacks these rows (#257)",
+          "n": 3
+        },
+        {
+          "spell": 28008,
+          "name": "Summon Knight",
+          "why": "The death knight waves: Summon Knight (28009) laid at 49 s lasts 180 s and triggers this every 25 s, the first at 74 s; the creature is an Unrelenting Death Knight; the encounter script summons it. Count: 2 Death Knights a wave (aura 28009 has 2 trigger rows) (classic-db Updates/Instances/533_naxxramas.sql 3377-3384: spell_script_target rows of type 3, one Gothik Trigger 16137 a summon; boss_gothik.cpp has no literal count); the base dump the importer reads lacks these rows (#257)",
+          "n": 2
+        },
+        {
+          "spell": 28010,
+          "name": "Summon Mounted Knight",
+          "why": "The rider waves: Summon Mounted Knight (28011) laid at 104 s lasts 120 s and triggers this every 30 s, the first at 134 s; the creature is an Unrelenting Rider; the encounter script summons it. Count: 1 Rider a wave (aura 28011 has 1 trigger row) (classic-db Updates/Instances/533_naxxramas.sql 3377-3384: spell_script_target rows of type 3, one Gothik Trigger 16137 a summon; boss_gothik.cpp has no literal count); the base dump the importer reads lacks these rows (#257)",
+          "n": 1
+        },
+        {
+          "spell": 27921,
+          "name": "Summon Spectral Trainee",
+          "why": "The dead side: where an Unrelenting Trainee falls a Spectral Trainee rises (the To Anchor / Skull spells 27892-27915 end in this summon); the encounter script summons it"
+        },
+        {
+          "spell": 27932,
+          "name": "Summon Spectral Knight",
+          "why": "The dead side: where an Unrelenting Death Knight falls a Spectral Death Knight rises (27928-27931); the encounter script summons it"
+        },
+        {
+          "spell": 27939,
+          "name": "Summon Spectral Rivendare",
+          "why": "The dead side: where an Unrelenting Rider falls a Spectral Horse and its Spectral Rider rise (27935-27938, two summon effects); the encounter script summons them"
+        }
+      ]
+    },
+    {
+      "entry": 16028,
+      "name": "Patchwerk",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_patchwerk.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1602801 and 1602802), which win over the script",
+      "casts": [
+        {
+          "spell": 28308,
+          "name": "Hateful Strike",
+          "initial": [
+            1200,
+            1200
+          ],
+          "repeat": [
+            1200,
+            1200
+          ],
+          "target": "hateful",
+          "top": 4,
+          "note": "the script casts Hateful Strike Primer 28307 on these timers, which triggers this strike on the player with the most life among the first four of its threat list that stand in its melee reach (boss_patchwerk.cpp 109-131: SCHEME_HIGHEST_HP, OnCheckTarget): `hateful`, `top` 4; the primer models nothing, so the strike is the cast"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            420000,
+            420000
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Berserk after 7 min; from then on list 1602802 replaces the first"
+        },
+        {
+          "spell": 32309,
+          "name": "Slime Bolt",
+          "initial": [
+            421000,
+            421000
+          ],
+          "repeat": [
+            1000,
+            1000
+          ],
+          "target": "victim",
+          "weight": 1,
+          "note": "Slime Bolt, only in the berserk list (1 s after the switch at 420 s)"
+        },
+        {
+          "spell": 28131,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            5
+          ],
+          "note": "Enrage (soft) when life is under 5 %"
+        }
+      ],
+      "left": [
+        {
+          "what": "Hateful Strike (28308) is cast by the script through the Primer spell script",
+          "spell": 28308,
+          "why": "a triggered spell"
+        },
+        {
+          "what": "In the berserk list the Primer repeats every 1000 ms (initial 0) instead of 1200 ms; not expressed",
+          "spell": 28307,
+          "why": "a repeat change at a time"
+        },
+        {
+          "what": "Hateful Strike Primer (28307) is what the script casts; it triggers Hateful Strike 28308, listed in its place",
+          "spell": 28307,
+          "why": "the primer models nothing the fight plays (the importer); its strike is the cast"
+        }
+      ]
+    },
+    {
+      "entry": 15931,
+      "name": "Grobbulus",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_grobbulus.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1593101), which wins over the script",
+      "casts": [
+        {
+          "spell": 28157,
+          "name": "Slime Spray",
+          "initial": [
+            20000,
+            30000
+          ],
+          "repeat": [
+            20000,
+            30000
+          ],
+          "target": "self",
+          "weight": 1,
+          "note": "Slime Spray; the script summons a Fallout Slime on each player hit"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            720000,
+            720000
+          ],
+          "target": "self",
+          "once": true,
+          "weight": 1,
+          "note": "Berserk at 12 min (row repeat 720000)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Slime Stream (28137) cast by the script on the raid when the tank is out of melee range",
+          "spell": 28137,
+          "why": "script condition on melee reach"
+        },
+        {
+          "what": "Mutating Injection expiry or dispel triggers Embalming Cloud (28322), Mutagen Explosion (28206) and Poison Cloud (28240) at the victim; Fallout Slimes (28218) from Slime Spray",
+          "spell": 28206,
+          "why": "aura scripts and adds"
+        },
+        {
+          "what": "Poison Cloud (28240): first at 20-25 s, then every 15-15 s, on self",
+          "spell": 28240,
+          "why": "models nothing the fight plays (the importer refused it)"
+        },
+        {
+          "what": "Mutating Injection (28169): first at 13-13 s, then every 13-13 s, on other, life 30-100 %",
+          "spell": 28169,
+          "why": "models nothing the fight plays (the importer refused it); Mutating Injection above 30 % (list condition 1105, read from the row comment)"
+        },
+        {
+          "what": "Mutating Injection (28169): first at 0-0 s, then every 7-7 s, on other, life 0-30 %",
+          "spell": 28169,
+          "why": "models nothing the fight plays (the importer refused it); Mutating Injection below 30 % (condition 1128, read from the row comment)"
+        }
+      ]
+    },
+    {
+      "entry": 15932,
+      "name": "Gluth",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_gluth.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1593201), which wins over the script",
+      "casts": [
+        {
+          "spell": 25646,
+          "name": "Mortal Wound",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "victim",
+          "weight": 30
+        },
+        {
+          "spell": 28371,
+          "name": "Frenzy",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            10000,
+            12000
+          ],
+          "target": "self",
+          "weight": 50
+        },
+        {
+          "spell": 28374,
+          "name": "Decimate",
+          "initial": [
+            105000,
+            105000
+          ],
+          "repeat": [
+            100000,
+            110000
+          ],
+          "target": "self",
+          "note": "Decimate: players and Zombie Chow drop to 5 % life; row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 29685,
+          "name": "Terrifying Roar",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            390000,
+            390000
+          ],
+          "repeat": [
+            300000,
+            300000
+          ],
+          "target": "self",
+          "note": "Berserk, ~15 s after the third Decimate"
+        }
+      ],
+      "left": [
+        {
+          "what": "Zombie Chow adds spawned by the three world triggers (28216) and called to Gluth (29681); he devours them to heal (28238/28239)",
+          "spell": 28216,
+          "why": "adds"
+        },
+        {
+          "what": "Passive auras at the pull: Double Attack (19818)",
+          "why": "self aura at the pull"
+        }
+      ]
+    },
+    {
+      "entry": 15928,
+      "name": "Thaddius",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_thaddius.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1592801), which wins over the script",
+      "casts": [
+        {
+          "spell": 27680,
+          "name": "Berserk",
+          "initial": [
+            360000,
+            360000
+          ],
+          "repeat": [
+            600000,
+            600000
+          ],
+          "target": "self",
+          "note": "Berserk at 6 min; row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 28167,
+          "name": "Chain Lightning",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "random"
+        }
+      ],
+      "left": [
+        {
+          "what": "Ball Lightning (28299) every 3 s at a random player when nobody is in melee range",
+          "spell": 28299,
+          "why": "the row carries combat condition 321 (no one in melee), not a life threshold"
+        },
+        {
+          "what": "Stalagg's and Feugen's lists (1592901: Power Surge 28134 every 10-15 s, War Stomp 28125 every 8-10 s, Magnetic Pull 28338 every 20 s; 1593001: Static Field 28135 every 10-15 s, War Stomp 28125 every 8-10 s), the two adds that stand before Thaddius",
+          "spell": 28134,
+          "why": "the adds are creatures of the world (the config's summonedAdds of Thaddius) with no cast list of the dump (the lists 1592901 and 1593001 are the 4772 update's); the encounter script (boss-scripts/thaddius.ts) casts their spells on their timers"
+        },
+        {
+          "what": "Magnetic Pull (28338, 28339): each add's pull is cast by the other add on its own victim (spell_script_target 28338 to Feugen, 28339 to Stalagg), which pulls each tank to the other add (28337, a pull to the caster)",
+          "spell": 28338,
+          "why": "a script effect (77) and a pull to a place, which a fight with no positions has none of: the encounter script plays it as the two adds losing their victim for a moment, every 20 s"
+        },
+        {
+          "what": "Polarity Shift (28089): first at 15 s, then every 30 s, on self: every player gets a Positive (28059) or a Negative (28084) Charge, the first at random, the second the other one, the rest at random (spell_scripts PolarityShift)",
+          "spell": 28089,
+          "why": "played by the encounter script (thaddius.ts): the charges, the +10 % damage for each neighbour of the same charge (29659, 29660) and the 2000 nature damage a neighbour of the other charge deals every 5 s (28062, 28085); the fight has no positions, so a share of the raid, by Maitrise, stands on the wrong side"
+        },
+        {
+          "what": "Tesla coils: Stalagg and Feugen are chained to their coil (28096, 28111) while within 60 yards, and the coil casts Shock (28099) on a random player when a tank pulls the add out of range; when both adds are down the coil casts Trigger Teslas (28359) and Shock Overload (28159) wakes Thaddius 14 s later",
+          "spell": 28159,
+          "why": "played by the encounter script: the adds stay on their coils (the tanks keep them in range, no Shock), and Thaddius joins the fight 14 s after the second add falls (THADDIUS_ADD_SHOCK_OVERLOAD)"
+        },
+        {
+          "what": "Stalagg's and Feugen's death prevention: a killed add is left at 1 life, faking death, and stands up after 10 s unless the other has fallen as well (JustPreventedDeath, THADDIUS_ADD_REVIVE)",
+          "why": "played by the encounter script: the two must die within 10 s of each other or the first stands up again at full life"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28134,
+          "name": "Power Surge",
+          "why": "Stalagg's Power Surge (first at 10-15 s, then every 10-15 s, on self): +200 % melee haste for 10 s; the encounter script casts it for him"
+        },
+        {
+          "spell": 28135,
+          "name": "Static Field",
+          "why": "Feugen's Static Field (first at 10-15 s, then every 10-15 s, on self): burns 500 mana of each player around him; the encounter script casts it for him"
+        },
+        {
+          "spell": 28125,
+          "name": "War Stomp",
+          "why": "Stalagg's and Feugen's War Stomp (first at 8-10 s, then every 8-10 s, on self): 1313-1688 physical damage around them; the encounter script casts it for each"
+        },
+        {
+          "spell": 28062,
+          "name": "Positive Charge",
+          "why": "what a Positive Charge deals (the periodic trigger of 28059 every 5 s): 2000 nature damage to each player near it who does not carry the charge; the encounter script deals it to the neighbours of the other charge"
+        },
+        {
+          "spell": 28085,
+          "name": "Negative Charge",
+          "why": "what a Negative Charge deals (the periodic trigger of 28084 every 5 s): 2000 nature damage to each player near it who does not carry the charge; the encounter script deals it to the neighbours of the other charge"
+        },
+        {
+          "spell": 29659,
+          "name": "Positive Charge",
+          "why": "the Positive Charge's buff (OnPeriodicTrigger of 28059): +10 % damage done for each other player of the same charge within 13 yards; the encounter script lays it for the count of neighbours of the same charge"
+        },
+        {
+          "spell": 29660,
+          "name": "Negative Charge",
+          "why": "the Negative Charge's buff (OnPeriodicTrigger of 28084): +10 % damage done for each other player of the same charge within 13 yards; the encounter script lays it for the count of neighbours of the same charge"
+        }
+      ]
+    },
+    {
+      "entry": 16062,
+      "name": "Highlord Mograine",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_four_horsemen.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1606201), which wins over the script",
+      "casts": [
+        {
+          "spell": 28882,
+          "name": "Righteous Fire",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "victim",
+          "note": "row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "50% shield wall: the script's X_SHIELD_WALL_50 timerless action, cast once when its life falls to 50 %"
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            20
+          ],
+          "note": "20% shield wall: the script's X_SHIELD_WALL_20 timerless action, cast once when its life falls to 20 %"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            2000000,
+            2000000
+          ],
+          "repeat": [
+            300000,
+            300000
+          ],
+          "target": "self",
+          "note": "Berserk, 2000 s into the fight (row Berserk, initial 2000000 ms), then every 300 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summon Spirit of Mograine (28928) cast on death: the Spirit of Mograine (a summoned creature) fights the raid",
+          "spell": 28928,
+          "why": "left out: its Mark reaches nobody, as nobody stands in a dead horseman's corner (the owner, 2026-11-16, issue #158)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28836,
+          "name": "Mark",
+          "why": "the Marks' damage by stack (HorsemenMark, boss_four_horsemen.cpp 379-406: 250, 1000, 3000, then 1000 × stacks); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 16063,
+      "name": "Sir Zeliek",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_four_horsemen.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1606301), which wins over the script",
+      "casts": [
+        {
+          "spell": 28883,
+          "name": "Holy Wrath",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "random",
+          "weight": 1
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "50% shield wall: the script's X_SHIELD_WALL_50 timerless action, cast once when its life falls to 50 %"
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            20
+          ],
+          "note": "20% shield wall: the script's X_SHIELD_WALL_20 timerless action, cast once when its life falls to 20 %"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            2000000,
+            2000000
+          ],
+          "repeat": [
+            300000,
+            300000
+          ],
+          "target": "self",
+          "note": "Berserk, 2000 s into the fight (row Berserk, initial 2000000 ms), then every 300 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summon Spirit of Zeliek (28934) cast on death: the Spirit of Zeliek (a summoned creature) fights the raid",
+          "spell": 28934,
+          "why": "left out: its Mark reaches nobody, as nobody stands in a dead horseman's corner (the owner, 2026-11-16, issue #158)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28836,
+          "name": "Mark",
+          "why": "the Marks' damage by stack (HorsemenMark, boss_four_horsemen.cpp 379-406: 250, 1000, 3000, then 1000 × stacks); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 16064,
+      "name": "Thane Korth'azz",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_four_horsemen.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1606401), which wins over the script",
+      "casts": [
+        {
+          "spell": 28884,
+          "name": "Meteor",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "victim",
+          "note": "row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "50% shield wall: the script's X_SHIELD_WALL_50 timerless action, cast once when its life falls to 50 %"
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            20
+          ],
+          "note": "20% shield wall: the script's X_SHIELD_WALL_20 timerless action, cast once when its life falls to 20 %"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            2000000,
+            2000000
+          ],
+          "repeat": [
+            300000,
+            300000
+          ],
+          "target": "self",
+          "note": "Berserk, 2000 s into the fight (row Berserk, initial 2000000 ms), then every 300 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summon Spirit of Korth'azz (28932) cast on death: the Spirit of Korthazz (a summoned creature) fights the raid",
+          "spell": 28932,
+          "why": "left out: its Mark reaches nobody, as nobody stands in a dead horseman's corner (the owner, 2026-11-16, issue #158)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28836,
+          "name": "Mark",
+          "why": "the Marks' damage by stack (HorsemenMark, boss_four_horsemen.cpp 379-406: 250, 1000, 3000, then 1000 × stacks); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 16065,
+      "name": "Lady Blaumeux",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_four_horsemen.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1606501), which wins over the script",
+      "casts": [
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "50% shield wall: the script's X_SHIELD_WALL_50 timerless action, cast once when its life falls to 50 %"
+        },
+        {
+          "spell": 29061,
+          "name": "Shield Wall",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            20
+          ],
+          "note": "20% shield wall: the script's X_SHIELD_WALL_20 timerless action, cast once when its life falls to 20 %"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            2000000,
+            2000000
+          ],
+          "repeat": [
+            300000,
+            300000
+          ],
+          "target": "self",
+          "note": "Berserk, 2000 s into the fight (row Berserk, initial 2000000 ms), then every 300 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Void Zone (28863): first at 12 s, then every 12 s, on a random player; it summons a Void Zone (creature 16697) that damages whoever stands in it",
+          "spell": 28863,
+          "why": "models nothing the fight plays (the importer refused it): a summon"
+        },
+        {
+          "what": "Summon Spirit of Blaumeux (28931) cast on death: the Spirit of Blaumeux (a summoned creature) fights the raid",
+          "spell": 28931,
+          "why": "left out: its Mark reaches nobody, as nobody stands in a dead horseman's corner (the owner, 2026-11-16, issue #158)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28836,
+          "name": "Mark",
+          "why": "the Marks' damage by stack (HorsemenMark, boss_four_horsemen.cpp 379-406: 250, 1000, 3000, then 1000 × stacks); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 15989,
+      "name": "Sapphiron",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_sapphiron.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1598901 and 1598902), which win over the script",
+      "casts": [
+        {
+          "spell": 19983,
+          "name": "Cleave",
+          "initial": [
+            5000,
+            5000
+          ],
+          "repeat": [
+            5000,
+            10000
+          ],
+          "target": "victim",
+          "note": "Cleave, ground list; row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 15847,
+          "name": "Tail Sweep",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            7000,
+            10000
+          ],
+          "target": "self",
+          "note": "Tail Sweep, ground list"
+        },
+        {
+          "spell": 28542,
+          "name": "Life Drain",
+          "initial": [
+            11000,
+            11000
+          ],
+          "repeat": [
+            24000,
+            24000
+          ],
+          "target": "self",
+          "note": "Life Drain, ground list"
+        },
+        {
+          "spell": 26662,
+          "name": "Berserk",
+          "initial": [
+            900000,
+            900000
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Berserk after 15 min (script action)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Air phase (first at 46 s, then 46 s after each landing, never under 10 % life): Sapphiron lifts off, list 1598902 casts Icebolt (28526, 2 s in, then every 3 s) on random players that have none, the fifth Icebolt ends in Frost Breath (28524) and he lands 10 s later (+2 s); the ground list is suspended meanwhile and restarts on landing",
+          "spell": 28526,
+          "why": "played by the encounter script (sapphiron.ts): five random players are encased in ice (Icebolt 28522, the immunity 31800), Frost Breath (28524, 29318: 75000 to 125000 frost) kills each player who is not behind an ice block, a share of the raid failing to hide by Maitrise"
+        },
+        {
+          "what": "Frost Aura (28529, from the pull; triggers 28531 every 2 s): frost damage on the whole raid",
+          "spell": 28529,
+          "why": "played by the encounter script: the trigger spell 28531 is laid on every player every 2 s"
+        },
+        {
+          "what": "Summon Blizzard (28560): first at 15 s, then every 10-30 s, on self: a Blizzard (16474) is summoned at a random player and casts Chill (28547) on whoever stands in it",
+          "spell": 28560,
+          "why": "a creature that moves toward the raid, whose Chill the encounter script casts on one random player on the same timers (the person's own move out of an area applies to it)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28531,
+          "name": "Frost Aura",
+          "why": "Sapphiron's aura (28529 triggers it every 2 s on every player within 100 yards): a frost damage over time; the encounter script lays it on each player every 2 s"
+        },
+        {
+          "spell": 28522,
+          "name": "Icebolt",
+          "why": "Icebolt on a random player (28526 triggers it, five times in the air phase): 2624-3375 frost damage and a stun until Frost Breath; the encounter script lays it on five players"
+        },
+        {
+          "spell": 31800,
+          "name": "Icebolt",
+          "why": "the ice block's protection (PeriodicIceBolt casts it on each encased player): immune to every school until Frost Breath despawns the block; the encounter script lays it with the Icebolt"
+        },
+        {
+          "spell": 28524,
+          "name": "Frost Breath",
+          "why": "Frost Breath after the fifth Icebolt: 75000 to 125000 frost damage on every player in range, and it despawns the ice blocks (30132); the encounter script deals it to the players not behind a block"
+        },
+        {
+          "spell": 28547,
+          "name": "Chill",
+          "why": "Blizzard's Chill (the creature of Summon Blizzard casts it): frost damage over time and a slow on whoever stands in it; the encounter script casts it on a random player every 10-30 s"
+        }
+      ]
+    },
+    {
+      "entry": 15990,
+      "name": "Kel'Thuzad",
+      "source": "mangos-classic scripts/eastern_kingdoms/naxxramas/boss_kelthuzad.cpp; spells from classic-db Updates/4772_TDB-0614_vanilla_naxx.sql (creature_spell_list 1599001), which wins over the script",
+      "awayMs": 325000,
+      "casts": [
+        {
+          "spell": 28478,
+          "name": "Frostbolt",
+          "initial": [
+            330000,
+            333000
+          ],
+          "repeat": [
+            5000,
+            25000
+          ],
+          "target": "random",
+          "note": "Frost Bolt; initial = 325 s (phase 1 channel 5 min 25 s) + the row initial 5000-8000; the list starts at phase 2; row probability 0 (weight omitted)"
+        },
+        {
+          "spell": 28479,
+          "name": "Frostbolt",
+          "initial": [
+            345000,
+            345000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self",
+          "note": "Frost Bolt Nova; initial = 325 s + 20 s"
+        },
+        {
+          "spell": 27819,
+          "name": "Detonate Mana",
+          "initial": [
+            352000,
+            365000
+          ],
+          "repeat": [
+            27000,
+            40000
+          ],
+          "target": "other",
+          "note": "Detonate Mana on a random non-tank mana user (list target 106); initial = 325 s + 27-40 s"
+        },
+        {
+          "spell": 27808,
+          "name": "Frost Blast",
+          "initial": [
+            365000,
+            385000
+          ],
+          "repeat": [
+            40000,
+            60000
+          ],
+          "target": "victim",
+          "note": "Frost Blast; initial = 325 s + 40-60 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "Phase 1 (first 5 min 25 s, `awayMs` 325,000: MAX_CHANNEL_TICKS, boss_kelthuzad.cpp 80; the casts' initial timers already count it): Kel'Thuzad is immune and channels (29422) summons of Soldiers of the Frozen Waste, Unstoppable Abominations and Soul Weavers at increasing rates (periodic summon auras 29410...29412); intro groups in the seven alcoves at 4, 9 and 12 s; adds despawn at 5 min 10 s",
+          "spell": 29422,
+          "why": "played by the encounter script (kelthuzad.ts) from the creatures and the three summon spells above (28421-28423); the time phase is `awayMs`"
+        },
+        {
+          "what": "Phase 3 below 40 % life: Guardians of Icecrown summoned every 10 s for 55 s (28453/28454, init 29898) and the Lich King answer",
+          "spell": 28453,
+          "why": "summons and a life-triggered phase"
+        },
+        {
+          "what": "Shadow Fissure (27810): first at 340-350 s, then every 15-25 s, on random",
+          "spell": 27810,
+          "why": "models nothing the fight plays (the importer refused it); Shadow Fissure; initial = 325 s + 15-25 s"
+        },
+        {
+          "what": "Chains of Kel'Thuzad (28408): first at 385-445 s, then every 60-220 s, on self",
+          "spell": 28408,
+          "why": "models nothing the fight plays (the importer refused it); Chains of Kel'Thuzad (mind control); initial = 325 s + 60-120 s"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 28421,
+          "name": "Summon Type A",
+          "why": "Phase 1: the creature a Summon Type A Trigger (28415, one of the seven alcoves' world triggers 15384, picked at random) brings in each tick of Kel'Thuzad's periodic auras 29410, 29391, 28425, 29392, 29409: a Soldier of the Frozen Wastes; the encounter script (kelthuzad.ts) summons it"
+        },
+        {
+          "spell": 28422,
+          "name": "Summon Type B",
+          "why": "Phase 1: the creature a Summon Type B Trigger (28416) brings in each tick of the periodic auras 28426, 29393, 29394, 29398, 29411: an Unstoppable Abomination; the encounter script summons it"
+        },
+        {
+          "spell": 28423,
+          "name": "Summon Type C",
+          "why": "Phase 1: the creature a Summon Type C Trigger (28417) brings in each tick of the periodic auras 29399, 29400, 28427, 29401, 29412: a Soul Weaver; the encounter script summons it"
+        }
+      ]
+    }
+  ]
+}

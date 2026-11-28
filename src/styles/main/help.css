@@ -1,0 +1,8 @@
+/* The Aide window (ui/help.ts) on the quest log's frame: its sections as the list's rows (the quest log's .qr and its highlight), the picked one's page on
+   the parchment in the quest log's lettering (.qt, .qhd), the examples' label in the parchment's red, « Rubriques » on the sort tab. */
+#wHelp.fwin{left:calc(50% - 176px);top:36px}
+.htab{display:flex;align-items:center;justify-content:center;padding-top:4px;font-size:12px;color:var(--gold);font-weight:700;text-shadow:0 1px 0 #000;pointer-events:none}
+.hdet{padding:2px 6px 6px 4px;color:#1c1208;font-size:13px;line-height:1.4}
+.hdet p{margin:0 0 6px}
+.hexb{font-weight:400;color:#7a1f0e}
+.hr:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}

@@ -1,0 +1,19 @@
+/* the level-up banner (ui/ding.ts), above the zone's title card: gold, between two gold rules, the gains under it */
+.ding{position:absolute;left:0;right:0;top:52px;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none;opacity:0;z-index:12;text-shadow:0 2px 0 #000,0 0 6px #000}
+.ding small{font-size:17px;color:#ffd100}
+.ding b{font-weight:600;font-size:46px;line-height:1;color:var(--gold);text-shadow:0 2px 0 #000,0 0 12px rgba(255,170,0,.45)}
+.ding .dr{display:block;width:380px;height:2px;background:linear-gradient(90deg,transparent,#ffd100 30%,#fff2b0 50%,#ffd100 70%,transparent)}
+.ding .dg{font-size:14px;color:#fff}
+.ding .dg i{font-style:normal;color:#1eff00}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.stats div{background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font-size:12px;color:var(--muted)}
+.stats b{display:block;color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
+.stats .srep{display:block;font-size:11px;color:#ff9a7a}
+/* the trainer's new spells under the gains: the client's icon, the name and rank, a green « nouveau »; hoverable (the spell's tooltip) */
+.ding .dt{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:6px}
+.ding .dt small{font-size:13px;color:#ffd100}
+.ding .dsp{display:flex;align-items:center;gap:6px;min-width:230px;padding:2px 8px 2px 2px;background:rgba(0,0,0,.55);border:1px solid rgba(255,209,0,.35);pointer-events:auto;cursor:default}
+.ding .dsp:hover,.ding .dsp:focus-visible{border-color:#ffd100;background:rgba(40,28,6,.8);outline:none}
+.ding .dsp img{width:28px;height:28px;border:1px solid #000;image-rendering:pixelated}
+.ding .dsn{flex:1;font-size:14px;color:#fff}
+.ding .dsp em{font-style:normal;font-size:12px;color:#1eff00;letter-spacing:.04em}

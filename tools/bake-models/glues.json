@@ -1,0 +1,395 @@
+{
+  "races": {
+    "humain": "ui_human",
+    "nain": "ui_dwarf",
+    "gnome": "ui_dwarf",
+    "elfe-de-la-nuit": "ui_nightelf",
+    "orc": "ui_orc",
+    "troll": "ui_orc",
+    "mort-vivant": "ui_scourge",
+    "tauren": "ui_tauren"
+  },
+  "scenes": {
+    "mainmenu": {
+      "m2": "interface/glues/models/ui_mainmenu/ui_mainmenu.m2",
+      "camera": {
+        "position": [
+          7.2,
+          -0.7,
+          -1.7
+        ],
+        "target": [
+          -1,
+          1.4,
+          -0.3
+        ],
+        "fov": 44
+      },
+      "marks": {
+        "portal": [
+          262,
+          181
+        ],
+        "gate": [
+          [
+            233,
+            106
+          ],
+          [
+            237,
+            104
+          ],
+          [
+            241,
+            100
+          ],
+          [
+            246,
+            99
+          ],
+          [
+            293,
+            99
+          ],
+          [
+            293,
+            167
+          ],
+          [
+            285,
+            167
+          ],
+          [
+            285,
+            181
+          ],
+          [
+            240,
+            181
+          ],
+          [
+            240,
+            167
+          ],
+          [
+            233,
+            167
+          ]
+        ],
+        "braziers": [
+          [
+            140,
+            192
+          ],
+          [
+            366,
+            192
+          ]
+        ],
+        "sky": [
+          0,
+          0,
+          504,
+          65
+        ],
+        "ground": [
+          0,
+          186,
+          504,
+          30
+        ],
+        "rocks": [
+          [
+            103,
+            108
+          ],
+          [
+            392,
+            108
+          ]
+        ]
+      },
+      "background": "#160a0c",
+      "hide": [
+        "darkportal_nick_01",
+        "rockshadow",
+        "swordgradient",
+        "gradient"
+      ],
+      "back": [
+        "mm_sky",
+        "mm_clouds_01",
+        "mm_clouds_02"
+      ]
+    },
+    "ui_human": {
+      "m2": "interface/glues/models/ui_human/ui_human.m2",
+      "camera": {
+        "position": [
+          -212,
+          2.6,
+          100
+        ],
+        "target": [
+          -300,
+          14,
+          40
+        ],
+        "fov": 48
+      },
+      "marks": {
+        "sky": [
+          0,
+          0,
+          504,
+          76
+        ],
+        "street": [
+          0,
+          162,
+          504,
+          54
+        ],
+        "trees": [
+          [
+            263,
+            127
+          ],
+          [
+            298,
+            127
+          ]
+        ]
+      },
+      "hero": [
+        252,
+        168
+      ],
+      "background": "#bd9696,#77747c"
+    },
+    "ui_dwarf": {
+      "m2": "interface/glues/models/ui_dwarf/ui_dwarf.m2",
+      "camera": {
+        "position": [
+          8,
+          2.2,
+          -50
+        ],
+        "target": [
+          -250,
+          25,
+          -85
+        ],
+        "fov": 45
+      },
+      "marks": {
+        "sky": [
+          0,
+          0,
+          504,
+          43
+        ],
+        "snow": [
+          0,
+          22,
+          504,
+          194
+        ],
+        "gate": [
+          230,
+          103
+        ]
+      },
+      "hero": [
+        252,
+        168
+      ],
+      "background": "#cdf5ff"
+    },
+    "ui_nightelf": {
+      "m2": "interface/glues/models/ui_nightelf/ui_nightelf.m2",
+      "camera": {
+        "position": [
+          8,
+          1.8,
+          6
+        ],
+        "target": [
+          -25,
+          4,
+          6
+        ],
+        "fov": 50
+      },
+      "marks": {
+        "moonwell": [
+          237,
+          129
+        ],
+        "canopy": [
+          0,
+          0,
+          504,
+          65
+        ],
+        "air": [
+          122,
+          76,
+          259,
+          75
+        ],
+        "ground": [
+          0,
+          151,
+          504,
+          65
+        ]
+      },
+      "hero": [
+        252,
+        168
+      ],
+      "background": "#0e1a44"
+    },
+    "ui_orc": {
+      "m2": "interface/glues/models/ui_orc/ui_orc.m2",
+      "camera": {
+        "position": [
+          6,
+          1.2,
+          0
+        ],
+        "target": [
+          -8,
+          1.5,
+          0
+        ],
+        "fov": 36
+      },
+      "marks": {
+        "sky": [
+          0,
+          0,
+          504,
+          119
+        ],
+        "embers": [
+          0,
+          130,
+          504,
+          86
+        ],
+        "spears": [
+          [
+            144,
+            184
+          ],
+          [
+            322,
+            124
+          ]
+        ]
+      },
+      "hero": [
+        252,
+        168
+      ],
+      "background": "#3a1410"
+    },
+    "ui_scourge": {
+      "m2": "interface/glues/models/ui_scourge/ui_scourge.m2",
+      "camera": {
+        "position": [
+          2,
+          1.8,
+          0
+        ],
+        "target": [
+          -15,
+          4,
+          0
+        ],
+        "fov": 46
+      },
+      "marks": {
+        "sky": [
+          0,
+          0,
+          504,
+          49
+        ],
+        "fog": [
+          0,
+          130,
+          504,
+          86
+        ],
+        "tombs": [
+          [
+            122,
+            162
+          ],
+          [
+            338,
+            146
+          ]
+        ]
+      },
+      "hero": [
+        252,
+        168
+      ],
+      "background": "#0b2b2b"
+    },
+    "ui_tauren": {
+      "m2": "interface/glues/models/ui_tauren/ui_tauren.m2",
+      "camera": {
+        "position": [
+          4,
+          1.8,
+          0
+        ],
+        "target": [
+          -40,
+          6,
+          0
+        ],
+        "fov": 38
+      },
+      "marks": {
+        "sky": [
+          0,
+          0,
+          504,
+          65
+        ],
+        "fires": [
+          [
+            352,
+            140
+          ],
+          [
+            187,
+            106
+          ]
+        ],
+        "dust": [
+          0,
+          108,
+          504,
+          108
+        ]
+      },
+      "hero": [
+        252,
+        168
+      ],
+      "hide": [
+        "gradientcircle",
+        "groundshadow",
+        "lensalpha"
+      ],
+      "background": "#2d3f98,#9a7424"
+    }
+  }
+}

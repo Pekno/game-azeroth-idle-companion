@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import { beastId } from '../../src/sim/pet.ts';
+import { creatureUnit, fightCost, holdingPet, petRotation, petUnit, type Unit } from '../../src/sim/combat/index.ts';
+import { heroUnitOf } from '../../src/sim/combat-party.ts';
+import { RACE_OF, creatureNamed, fightOf } from './helpers/combat.ts';
+import { dollOf } from './helpers/gear.ts';
+import { CONTENT, game } from './helpers/content.ts';
+
+/*
+ * The estimate gives the blows a tank pet holds to the pet (docs/sim.md « The estimate and the hero's pet »): the hunter's beast and the
+ * Voidwalker take the monster's blows, the Imp does not hold anything. The hero's cost against the engine's mean on the real casters.
+ */
+
+const heroAt = (cls: string, level: number): Unit => heroUnitOf(game(1, { cls, race: RACE_OF[cls], level, equipment: dollOf(CONTENT, cls, level, 'blue') }));
+
+const SETUPS = {
+  beast: { cls: 'Chasseur', creature: (): string => beastId(CONTENT, RACE_OF.Chasseur)!, role: 'tank' as const },
+  voidwalker: { cls: 'Démoniste', creature: (): string => 'npc:1860', role: 'tank' as const },
+  imp: { cls: 'Démoniste', creature: (): string => 'npc:416', role: 'dps' as const },
+};
+type Setup = keyof typeof SETUPS;
+
+const partyOf = (kind: Setup, level: number, role?: 'tank' | 'dps'): Unit[] => {
+  const s = SETUPS[kind];
+  const h = heroAt(s.cls, level);
+  const c = s.creature();
+  const pet = petUnit(CONTENT, h, c, h.level, undefined, petRotation(CONTENT, c, h.level));
+  pet.role = role ?? s.role;
+  return [h, pet];
+};
+
+const foeOf = (id: string, level: number): Unit => {
+  const def = CONTENT.creatures[id] ?? creatureNamed(id);
+  return creatureUnit(CONTENT, def, Math.min(def.level[1], Math.max(def.level[0], level)), { id: 'foe0' });
+};
+
+describe('who holds the monsters', () => {
+  it('a tank pet holds them when no member does; an Imp, a member tank or a tank hero do not leave them to it', () => {
+    const [h, beast] = partyOf('beast', 18);
+    expect(holdingPet([h, beast], h)).toBe(beast);
+    const [w, imp] = partyOf('imp', 18);
+    expect(holdingPet([w, imp], w)).toBeNull();
+    const tank = heroAt('Guerrier', 18);
+    tank.role = 'tank';
+    tank.id = 'tank';
+    expect(holdingPet([h, beast, tank], h)).toBeNull();
+    expect(holdingPet([h], h)).toBeNull();
+  });
+});
+
+describe('the estimate with a pet that holds the monsters', () => {
+  it('a lone hunter with his beast is not priced as the tank: the Brainwashed Noble (an elite) costs him a small share of his life', () => {
+    const [h, beast] = partyOf('beast', 18);
+    const alone = fightCost([h], [foeOf('npc:596', 18)], h.id);
+    const withPet = fightCost([h, beast], [foeOf('npc:596', 18)], h.id);
+    expect(alone).toBeGreaterThan(0.5);
+    expect(withPet).toBeLessThan(0.3);
+    expect(withPet).toBeLessThan(alone / 2);
+  });
+
+  it('the same pet as a damage dealer (no Growl, no hold) leaves the whole fight to the hero', () => {
+    for (const kind of ['beast', 'voidwalker'] as const) {
+      const [h, tank] = partyOf(kind, 14);
+      const [h2, dps] = partyOf(kind, 14, 'dps');
+      const f = (): Unit => foeOf('Defias Pillager', 14);
+      expect(fightCost([h2, dps], [f()], h2.id), kind).toBeGreaterThan(fightCost([h, tank], [f()], h.id) + 0.1);
+    }
+  });
+
+  it('a pet that dies in the fight leaves the hero the rest: a weaker pet costs the hero more', () => {
+    const [h, beast] = partyOf('beast', 7);
+    const weak = fightCost([h, beast], [foeOf('npc:476', 7)], h.id);
+    beast.hp = 20;
+    expect(fightCost([h, beast], [foeOf('npc:476', 7)], h.id)).toBeGreaterThan(weak);
+  });
+
+  /** [setup, creature, level, hero level]: the engine's mean of the hero's damage taken (pet with its real life) against the estimate's. */
+  const CASES: Array<[Setup, string, number]> = [
+    ['beast', 'npc:1522', 7],
+    ['beast', 'npc:589', 14],
+    ['beast', 'Riverpaw Taskmaster', 18],
+    // (The Brainwashed Noble stands back and casts Fireball, issue #185. At 14 against the Noble, who is 18 whatever the level asked, the beast's fall
+    // is a knife's edge the estimate misses: est 0, engine 113, a known gap, docs/sim/combat-estimate.md.)
+    // (Nor does it know a root: since #246 the Noble's Chains of Ice holds the pet or the hero in place, and the engine's blows move with it: a known gap.)
+    ['voidwalker', 'npc:589', 14],
+    ['voidwalker', 'Riverpaw Taskmaster', 18],
+    ['voidwalker', 'npc:95', 12],
+    ['imp', 'npc:1522', 8],
+    ['imp', 'Riverpaw Taskmaster', 17],
+  ];
+  /** The engine's mean of the hero's damage taken over 12 seeds (the hero given a life he cannot lose) and the estimate's. */
+  const measure = (kind: Setup, id: string, level: number): { est: number; taken: number; hpMax: number } => {
+    const SEEDS = 12;
+    let taken = 0;
+    for (let s = 1; s <= SEEDS; s++) {
+      const [h, pet] = partyOf(kind, level);
+      h.hp = h.stats.hpMax = h.base.hpMax = 1e6;
+      const f = fightOf([h, pet], [foeOf(id, level)], s, false);
+      f.run(300_000);
+      taken += h.meter.taken / SEEDS;
+    }
+    const [h, pet] = partyOf(kind, level);
+    return { est: fightCost([h, pet], [foeOf(id, level)], h.id) * h.stats.hpMax, taken, hpMax: h.stats.hpMax };
+  };
+  it('the hero’s damage taken is within 35 % of the mean of the simulated fights (or 10 % of his life): a lone hunter and a warlock with a Voidwalker or an Imp', () => {
+    for (const [kind, id, level] of CASES) {
+      const { est, taken, hpMax } = measure(kind, id, level);
+      const msg = `${kind} vs ${id} L${level}: est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`;
+      expect(Math.abs(est - taken) <= Math.max(0.35 * taken, 0.1 * hpMax), msg).toBe(true);
+    }
+  });
+
+  it('a warlock under 8 with his Imp: the estimate charges him at least what the engine does (the known gap, docs/sim.md)', () => {
+    // The Imp's Firebolt lands before the warlock's first threat (≈ 4 s, against well under a second from 8), so the engine turns
+    // the monster on the Imp until the warlock has 130 % of its threat: 66 / 60 on the warlock / the Imp at 7. The estimate never
+    // gives an Imp the blows, so it charges him them all (104): too much, the safe side (more meals, smaller pulls), never less.
+    const { est, taken, hpMax } = measure('imp', 'npc:1522', 7);
+    expect(est, `est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`).toBeGreaterThanOrEqual(taken);
+  });
+});

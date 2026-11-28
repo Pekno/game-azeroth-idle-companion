@@ -1,0 +1,5 @@
+/* the Game Menu (ui/game-menu.ts) */
+.gmveil{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+.gmdlg{width:260px;align-items:stretch;gap:12px;padding:26px 20px 18px}
+.gmdlg .btn{width:100%}
+.gmver{text-align:center;font-size:11px;color:var(--muted)}

@@ -1,0 +1,83 @@
+# The checks every release pull request goes through (npm run release -- --finish --push opens it): the types and the
+# unit tests, ≈ 8 min of runner. The e2e playthrough is NOT run on pull requests: it takes ≈ 22 min on a runner (2 cores),
+# and the repo lives on the free tier's minutes. Its gate is the local run of `npm run integrate` (≈ 10 min, free); it can
+# still be run here by hand (Actions > CI > Run workflow, « e2e » ticked), its screenshots kept as an artifact.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      e2e:
+        description: Also run the e2e playthrough (≈ 22 min of runner)
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Not on a draft: the pipeline's draft pull requests (docs/commands/pipeline.md) are tested by its own gates on the PC, and
+    # every push to one would cost these ≈ 8 minutes. A release pull request is never a draft.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: The client's pictures, from the private store
+        if: hashFiles('assets.lock.json') != ''
+        uses: ./.github/actions/assets
+        with:
+          key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+
+      - run: npm ci
+
+      - run: npm run check
+
+      - run: npm test
+
+  e2e:
+    if: github.event_name == 'workflow_dispatch' && inputs.e2e
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: The client's pictures, from the private store
+        if: hashFiles('assets.lock.json') != ''
+        uses: ./.github/actions/assets
+        with:
+          key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - run: npm run e2e
+
+      - name: Keep the screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-test-results
+          path: test-results/
+          if-no-files-found: ignore

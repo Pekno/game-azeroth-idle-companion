@@ -1,0 +1,308 @@
+{
+  "instance": "Scarlet Monastery",
+  "bosses": [
+    {
+      "entry": 6487,
+      "name": "Arcanist Doan",
+      "source": "mangos-classic scripts/eastern_kingdoms/scarlet_monastery/boss_arcanist_doan.cpp",
+      "casts": [
+        {
+          "spell": 13323,
+          "name": "Polymorph",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "other",
+          "note": "the script picks a random target skipping the tank"
+        },
+        {
+          "spell": 8988,
+          "name": "Silence",
+          "initial": [
+            7500,
+            7500
+          ],
+          "repeat": [
+            15000,
+            22000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 9433,
+          "name": "Arcane Explosion",
+          "initial": [
+            1000,
+            3000
+          ],
+          "repeat": [
+            2500,
+            8500
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 9438,
+          "name": "Arcane Bubble",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "Arcane Bubble: while it is up he casts and attacks nothing else"
+        },
+        {
+          "spell": 9435,
+          "name": "Detonation",
+          "initial": [
+            1000,
+            1000
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "Detonation, 1 s after the bubble is cast (needs the bubble to go first)"
+        }
+      ],
+      "left": [
+        {
+          "what": "While Arcane Bubble is active he casts nothing but Detonation",
+          "spell": 9438,
+          "why": "the bubble suspends all other casts and the melee"
+        }
+      ]
+    },
+    {
+      "entry": 3975,
+      "name": "Herod",
+      "source": "mangos-classic scripts/eastern_kingdoms/scarlet_monastery/boss_herod.cpp",
+      "casts": [
+        {
+          "spell": 8260,
+          "name": "Rushing Charge",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "victim",
+          "once": true,
+          "note": "Rushing Charge at the pull"
+        },
+        {
+          "spell": 15496,
+          "name": "Cleave",
+          "initial": [
+            7500,
+            7500
+          ],
+          "repeat": [
+            7500,
+            17500
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 8989,
+          "name": "Whirlwind",
+          "initial": [
+            14500,
+            14500
+          ],
+          "repeat": [
+            15000,
+            25000
+          ],
+          "target": "victim",
+          "note": "cast on the victim in the script; the spell is an area attack around him"
+        },
+        {
+          "spell": 8269,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            30
+          ],
+          "note": "Enrage"
+        }
+      ],
+      "left": [
+        {
+          "what": "Summons 20 Scarlet Trainees in the hallway when he dies",
+          "why": "a summon on death"
+        }
+      ]
+    },
+    {
+      "entry": 3976,
+      "name": "Scarlet Commander Mograine",
+      "source": "mangos-classic scripts/eastern_kingdoms/scarlet_monastery/boss_mograine_and_whitemane.cpp",
+      "casts": [
+        {
+          "spell": 8990,
+          "name": "Retribution Aura",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Retribution Aura at the pull, again after his resurrection"
+        },
+        {
+          "spell": 14518,
+          "name": "Crusader Strike",
+          "initial": [
+            8400,
+            8400
+          ],
+          "repeat": [
+            6000,
+            15000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 5589,
+          "name": "Hammer of Justice",
+          "initial": [
+            9600,
+            9600
+          ],
+          "repeat": [
+            7000,
+            18500
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 642,
+          "name": "Divine Shield",
+          "initial": [
+            40000,
+            40000
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "Divine Shield: ready 40 s into the fight, cast once life is 50 % or less"
+        }
+      ],
+      "left": [
+        {
+          "what": "At lethal damage he does not die: he feigns death (dead pose, immune, out of the fight) and Whitemane, who runs in from her room, joins the fight",
+          "why": "a death prevention and a second boss joining"
+        },
+        {
+          "what": "Whitemane later casts Scarlet Resurrection on him; 3 s after it he casts Lay on Hands (healing Whitemane) and returns to the fight with Divine Shield ready again and fresh Crusader Strike / Hammer of Justice timers (6-15 s and 7-18.5 s)",
+          "spell": 9257,
+          "why": "a scripted resurrection phase"
+        },
+        {
+          "what": "Calls every Scarlet trash within 80 yards into the fight at the pull",
+          "why": "a call for help"
+        }
+      ]
+    },
+    {
+      "entry": 3977,
+      "name": "High Inquisitor Whitemane",
+      "source": "mangos-classic scripts/eastern_kingdoms/scarlet_monastery/boss_mograine_and_whitemane.cpp",
+      "casts": [
+        {
+          "spell": 9481,
+          "name": "Holy Smite",
+          "initial": [
+            100,
+            100
+          ],
+          "repeat": [
+            2000,
+            3000
+          ],
+          "target": "victim",
+          "note": "3.5-8 s between casts when she is not in ranged mode"
+        },
+        {
+          "spell": 12039,
+          "name": "Heal",
+          "initial": [
+            10000,
+            10000
+          ],
+          "repeat": [
+            13000,
+            13000
+          ],
+          "target": "ally",
+          "note": "on the most wounded friendly within 50 yards"
+        },
+        {
+          "spell": 22187,
+          "name": "Power Word: Shield",
+          "initial": [
+            15000,
+            15000
+          ],
+          "repeat": [
+            22000,
+            45000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 9256,
+          "name": "Deep Sleep",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            50
+          ],
+          "note": "Deep Sleep at 50 % life: she stops fighting and runs to Mograine"
+        }
+      ],
+      "left": [
+        {
+          "what": "Joins the fight only after Mograine feigns death; she starts at range (25 yards) with melee off",
+          "why": "a scripted entry"
+        },
+        {
+          "what": "At 50 % life: Deep Sleep, then she walks to Mograine and casts Scarlet Resurrection on him (about 3 s after arriving), then fights on with fresh timers (Heal 13 s, Power Word: Shield 22-45 s, Holy Smite 2-3 s, Dominate Mind 5-10 s) and can die normally",
+          "spell": 9232,
+          "why": "a resurrection phase that suspends her casts"
+        },
+        {
+          "what": "Dominate Mind (14515): first at 0-0 s, then every 20-30 s, on random",
+          "spell": 14515,
+          "why": "models nothing the fight plays (the importer refused it); each ready check only succeeds one time in 51 (urand(0,50)==0), then waits 20-30 s"
+        }
+      ]
+    }
+  ]
+}

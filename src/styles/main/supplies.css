@@ -1,0 +1,6 @@
+/* « Toujours la meilleure », what a supply restores, the night's pick */
+.tbest{font-size:12px;padding:0 0 2px}
+.theal{margin-top:0;font-size:11px;line-height:1.25}
+.tpick{flex:none;display:inline-flex;align-items:center;padding:0;background:none;border:0;cursor:pointer}
+.tpick:disabled{opacity:.35;cursor:not-allowed}
+.tkit img{vertical-align:-1px}

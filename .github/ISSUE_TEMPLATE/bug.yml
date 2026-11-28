@@ -1,0 +1,21 @@
+name: Bug
+description: Something the game does wrong. QA reproduces it, writes the failing test and proposes the fix.
+labels: [bug, 'pipe:refine']
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should
+      description: One or two sentences. Paste a screenshot, the numbers, or the chat lines if you have them.
+    validations:
+      required: true
+  - type: input
+    id: seed
+    attributes:
+      label: Seed and hero
+      description: The `?seed=` of the session if any, the hero's class and level, the zone or dungeon.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: When it started, what you were doing, the version shown in the Game Menu.

@@ -1,0 +1,119 @@
+/* The Dungeons tab (src/workshop/dungeons.ts): a list on the left, the picked instance's floors, large, and its stops. */
+.dg { display: flex; gap: 16px; align-items: flex-start; }
+.dg:not([hidden]) { display: flex; }
+.dg-list { flex: none; width: 280px; position: sticky; top: 64px; display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 90px); }
+.dg-list input { width: 100%; box-sizing: border-box; }
+.dg-rows { overflow-y: auto; border: 1px solid #2a3046; border-radius: 6px; background: #141826; padding: 0 4px 6px; }
+.dg-rows h3 { position: sticky; top: 0; margin: 0; padding: 6px 4px 3px; background: #141826; z-index: 1; }
+.dg-row { display: grid; grid-template-columns: 1fr auto auto; column-gap: 8px; align-items: center; padding: 3px 6px; border-radius: 4px; color: #c8cde0; text-decoration: none; font-size: 13px; }
+.dg-row:hover { background: #1e2436; }
+.dg-row.on { background: #3a3220; color: #ffd36b; }
+.dg-meta { grid-column: 1 / -1; font-size: 11px; color: #7f879f; }
+.dg-row.on .dg-meta { color: #c9a44e; }
+.dg-lv { color: #9aa2b8; font-size: 12px; }
+/* The completion score (the share of runs cleared, history.ts scoresOf): green good, yellow to watch, orange to tweak, red a wall. */
+.dg-score { min-width: 38px; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 700; text-align: center; color: #10131c; }
+.dg-score.good { background: #5fcf6a; }
+.dg-score.fair { background: #e6c84a; }
+.dg-score.poor { background: #ec8a3a; }
+.dg-score.wall { background: #e0524a; color: #fff; }
+.dg-score.none { background: #3a4058; color: #9aa2b8; }
+.dg-runs { grid-column: 1 / -1; font-size: 11px; color: #9aa2b8; }
+.dg-stage { flex: 1; min-width: 0; }
+.dg-title { margin: 0 0 2px; }
+.dg-sub { margin: 0 0 8px; color: #9aa2b8; font-size: 12px; }
+.dg-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 0 10px; }
+.dg-group { display: flex; gap: 4px; align-items: center; }
+.dg-glabel { color: #9aa2b8; font-size: 12px; margin-right: 4px; }
+.dg-controls button { padding: 2px 12px; }
+.dg-controls button.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+.dg-gv { font-size: 12px; color: #c8cde0; }
+.dg-scrub { width: 220px; padding: 0; }
+.dg-readout { font-size: 12px; color: #c8cde0; min-width: 260px; }
+.dg-body { display: flex; gap: 16px; align-items: flex-start; }
+.dg-floors { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 12px; }
+.dg-floor { margin: 0; border: 2px solid #2a3046; border-radius: 6px; padding: 4px; background: #0b0d14; }
+.dg-floor.now { border-color: #ffd36b; box-shadow: 0 0 10px rgba(255, 211, 107, .45); }
+.dg-cv { display: block; width: 100%; height: auto; border-radius: 3px; }
+.dg-floor figcaption { padding: 4px 2px 0; font-size: 13px; color: #c8cde0; }
+.dg-side { flex: none; width: 270px; position: sticky; top: 64px; max-height: calc(100vh - 90px); overflow-y: auto; }
+.dg-side h3 { margin: 0 0 4px; font-size: 13px; color: #9aa2b8; }
+.dg-stops { list-style: none; margin: 0 0 10px; padding: 0; }
+.dg-stops li { display: grid; grid-template-columns: 24px 44px 1fr; column-gap: 6px; padding: 2px 4px; font-size: 12px; color: #c8cde0; border-radius: 3px; cursor: pointer; }
+.dg-stops li:hover, .dg-stops li.hl { background: #3a3220; color: #ffd36b; }
+.dg-stops li.at { outline: 1px solid #5ad0ff; }
+.dg-kind { color: #7f879f; }
+.dg-sfloor { grid-column: 3; font-size: 11px; color: #7f879f; }
+.dg-stairs { margin: 0; padding-left: 16px; font-size: 12px; color: #a8d0ff; }
+.dg-stairs li.dg-pick { cursor: pointer; }
+.dg-stairs li.dg-pick:hover { color: #fff; }
+.dg-stairs li.dg-pick.on { color: #f5d36b; }
+.dg-side h3.dg-gaps { color: #ff7a6b; }
+.dg-gapl { color: #ffb4a8; }
+/* Edit route (issue #227): the toggle, the bar under the controls, the pack rows' up and down buttons. */
+.dg-editbtn { margin-left: auto; }
+.dg-edit { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 10px; padding: 6px 8px; border: 1px solid #5a4a22; border-radius: 6px; background: #1b1810; font-size: 12px; color: #c8cde0; }
+.dg-edit[hidden] { display: none; }
+.dg-edit button { padding: 2px 12px; }
+.dg-edit button:disabled { opacity: .45; }
+.dg-mark.unsaved { color: #ffb347; font-weight: 600; }
+.dg-walk { color: #ffd36b; }
+.dg-status { color: #a8d0ff; }
+.dg-edit .dg-hint { flex-basis: 100%; color: #7f879f; }
+.dg-side .dg-hint { margin: 0 0 4px; font-size: 11px; color: #7f879f; }
+.dg-mv { display: none; grid-column: 4; grid-row: 1; gap: 2px; }
+.dg.editing .dg-mv { display: inline-flex; }
+.dg-mv button { padding: 0 6px; line-height: 16px; font-size: 12px; }
+.dg-mv button:disabled { opacity: .35; }
+.dg.editing .dg-stops li { grid-template-columns: 24px 44px 1fr auto; }
+.dg.editing .dg-stops li.dg-dragboss { cursor: grab; }
+.dg-stops li.dragging { opacity: .45; }
+.dg-stops li.drop-above { box-shadow: inset 0 2px 0 #ffd36b; }
+.dg-stops li.drop-below { box-shadow: inset 0 -2px 0 #ffd36b; }
+.dg.editing .dg-cv { cursor: crosshair; touch-action: none; }
+/* Edit mode gives the map the room: no dungeon list or summary line, one floor (its buttons in the bar), sized to the window by fitEdit. */
+.dg.editing .dg-list, .dg.editing .dg-sub { display: none; }
+.dg.editing .dg-floors { grid-template-columns: 1fr; }
+.dg.editing .dg-floor { justify-self: start; }
+.dg-floorpick { flex-basis: 100%; flex-wrap: wrap; }
+.dg-floorpick button.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
+/* Monsters (the dev server's spawns of the dump): the status line and the tooltip beside the pointer. */
+.dg-mobs { font-size: 12px; color: #9aa2b8; }
+.dg-tip { position: fixed; z-index: 50; max-width: 460px; pointer-events: none; padding: 6px 8px; border: 1px solid #5a4a22; border-radius: 4px; background: rgba(14, 12, 8, .96); color: #e8e0c8; font-size: 12px; line-height: 1.35; }
+.dg-tip[hidden] { display: none; }
+.dg-tip div + div { margin-top: 3px; padding-top: 3px; border-top: 1px solid #2a3046; }
+.dg-tip .dg-tipstop { color: #ffd36b; font-weight: 600; }
+/* Authoring (issue #231): which instances are authored, the selected step's panel, the trash left out. */
+.dg-authored { font-size: 12px; color: #ffd36b; }
+.dg-auth { grid-column: 1 / -1; font-size: 11px; }
+.dg-auth.yes { color: #7fe07f; }
+.dg-auth.no { color: #c9a44e; }
+.dg-step { margin: 0 0 10px; padding: 6px 8px; border: 1px solid #5a4a22; border-radius: 6px; background: #1b1810; }
+.dg-step h3 { margin: 0 0 4px; }
+.dg-steprow { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 12px; }
+.dg-steprow input[type=number], .dg-group input[type=number] { width: 56px; }
+.dg-left { list-style: none; margin: 0 0 10px; padding: 0; font-size: 12px; color: #ff9a8a; }
+.dg-left li { padding: 1px 4px; border-radius: 3px; cursor: default; }
+.dg-left li:hover { background: #3a2220; color: #fff; }
+.dg-leftcount { color: #ff9a8a; }
+/* « Simulate » (tools/dungeon-routes/simulate.ts): the controls and the result under them, the stops where the groups wipe. */
+.dg-simbar select { font-size: 12px; }
+.dg-sim { position: relative; margin: 6px 0; padding: 6px 8px; border: 1px solid #5a4a22; border-radius: 6px; background: #15130d; font-size: 12px; color: #e8e0c8; }
+.dg-sim[hidden] { display: none; }
+.dg-simhead { padding-right: 24px; color: #ffd36b; }
+.dg-simclose { position: absolute; top: 4px; right: 6px; padding: 0 6px; }
+.dg-simnote { margin: 3px 0 4px; color: #9aa2b8; }
+.dg-simok { margin-top: 3px; color: #7fe07f; }
+.dg-simerr { color: #ff9a8a; }
+.dg-simtable { border-collapse: collapse; }
+.dg-simtable th, .dg-simtable td { padding: 1px 8px; text-align: left; }
+.dg-simtable th { color: #9aa2b8; font-weight: normal; }
+.dg-simtable tr.lock td { color: #ff9a8a; }
+.dg.editing .dg-simtable tr:not(:first-child) { cursor: pointer; }
+.dg-simtable tr:not(:first-child):hover td { background: #2a2418; }
+.dg-simmain { margin-top: 2px; color: #c8bfa4; }
+.dg-simtable td.main { color: #9aa2b8; }
+.dg-simtable tr.lock td.main { color: #9aa2b8; }
+.dg-simruns { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+.dg-simruns button { font-size: 11px; padding: 1px 6px; }
+.dg-simruns button.on { border-color: #ffd36b; color: #ffd36b; }

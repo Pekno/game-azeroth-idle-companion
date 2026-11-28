@@ -1,0 +1,13 @@
+/* a list's column headers (the game's tab, 3-sliced), its picked row, the tabs under a frame */
+/* six headers in 306 px: 8-px text, and the tab's rounded ends at half their size (3 px a side instead of 6) so « Niv » fits a 21-px column */
+.gframed .fcol{font-size:8px;border-width:0 3px;border-image-width:0 3px}
+.fcol[data-gsort]{cursor:pointer}
+.fcol[data-gsort]:hover{filter:brightness(1.25)}
+.fcol.sort{color:#fff}
+.fcol{position:absolute;top:0;height:100%;display:flex;align-items:center;padding:0;border:solid transparent;border-width:0 var(--colt-cap);border-image:var(--colt) 0 var(--colt-sl) fill / 0 var(--colt-cap) stretch;cursor:default;font-size:10px;color:#ffd100;text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden;image-rendering:pixelated}
+.fhl{position:absolute;left:0;top:0;width:100%;height:100%;image-rendering:pixelated;mix-blend-mode:plus-lighter;opacity:0;pointer-events:none}
+.grow:hover .fhl{opacity:.45}
+.grow.on .fhl{opacity:1}
+.ftabs{display:flex;gap:2px;left:14px}
+.cat.ftab{width:auto;height:var(--ftab-h);justify-content:center;padding:0 6px 4px;border:solid transparent;border-width:0 var(--ftab-cap);border-radius:0;border-image:var(--ftab) 0 var(--ftab-sl) fill / 0 var(--ftab-cap) stretch;background:none;color:#ffd100;font-size:13px;text-shadow:0 1px 0 #000;image-rendering:pixelated}
+.cat.ftab.on{border-image-source:var(--ftabon);color:#fff}

@@ -1,0 +1,154 @@
+import { foughtBosses } from './draws.ts';
+import { attuneNeed, attunePrice, doorOf, doorSteps } from './attunement.ts';
+import { bagsNews, merchantBags } from './bags.ts';
+import { craftDef, craftLearnNeed, craftName, craftNextRank, learnableCrafts } from './crafting.ts';
+import { CONFIG } from './config.ts';
+import type { Game } from './game.ts';
+import { charterPrice, nextTier, placePrice, registrarNews } from './guild.ts';
+import { recipeNews } from './goods.ts';
+import { mountName, mountPrice, stablesNews } from './mount.ts';
+import { learnNeed, nextRank, professionOf, profName } from './professions.ts';
+import { lockFor, nextRaid, raidBlock } from './raid.ts';
+import { emissaryNews, factionOfZone, ofName } from './reputation.ts';
+import { gameSet, setCount, showsSet } from './sets.ts';
+import { money } from './text.ts';
+import { learnable } from './trainer.ts';
+import { turnInAsk, turnInNeed, turnInsOf } from './turnin.ts';
+import type { TownPage } from './zone.ts';
+import type { ProfessionId } from '../content/types.ts';
+
+/*
+ * What the hero can do now that they are back (the absence summary's « À faire maintenant », ui/offline.ts): the facts the game's
+ * own checks already know, each with where to act on it. Read-only: the Town's « news » are read here without being marked as shown,
+ * so the night's window still opens for them.
+ */
+
+/** Where a goal's button leads: a tab of the Town (the group goes home for it: zone.ts goTown), of the guild window, or the character window. */
+export type GoalTarget = { kind: 'town'; tab: TownPage } | { kind: 'guild'; tab: 'roster' | 'raid' } | { kind: 'character' } | { kind: 'finder' };
+
+export interface Goal {
+  id: 'raid' | 'door' | 'mount' | 'spells' | 'registrar' | 'trial' | 'rank' | 'emissary' | 'bag' | 'set';
+  /** The fact, in full: nothing is left to a tooltip. */
+  text: string;
+  /** The button's words. */
+  label: string;
+  to: GoalTarget;
+}
+
+/** The lines a summary shows at most. */
+const MAX_GOALS = 4;
+
+const town = (id: Goal['id'], text: string, label: string, tab: TownPage): Goal => ({ id, text, label, to: { kind: 'town', tab } });
+
+/** A raid the guild can start now: this week's lock is free, or a started attempt can go on. */
+function raidGoal(g: Game, weekId: string): Goal | null {
+  const raid = nextRaid(g, weekId);
+  if (!raid || raidBlock(g, raid, weekId)) return null;
+  const down = lockFor(g, raid, weekId)?.down.length ?? 0;
+  const text = down ? `Raid : ${raid.name}, ${down}/${foughtBosses(raid)} boss vaincus cette semaine, la suite t’attend.` : `Raid : ${raid.name} est libre cette semaine.`;
+  return { id: 'raid', text, label: 'Ouvrir le raid', to: { kind: 'guild', tab: 'raid' } };
+}
+
+/** The raid door closest to open (at 60, the guild founded): the bosses still to kill, and the finder to go and kill them. */
+function doorGoal(g: Game): Goal | null {
+  if (g.player.level < CONFIG.levels.max || !g.player.guild.founded) return null;
+  let best: { name: string; left: Array<{ name: string; dungeon: string }> } | null = null;
+  for (const raid of g.content.raids) {
+    const left = doorSteps(g, raid.id).filter((x) => !x.done);
+    if (left.length && (!best || left.length < best.left.length)) best = { name: raid.name, left };
+  }
+  if (!best) return null;
+  const what = best.left.map((x) => `${x.name} à ${x.dungeon}`).join(', ');
+  return { id: 'door', text: `Harmonisation : ${best.name}, il te reste ${what}.`, label: 'Ouvrir la recherche', to: { kind: 'finder' } };
+}
+
+function mountGoal(g: Game): Goal | null {
+  const news = stablesNews(g);
+  if (!news) return null;
+  const tier = news === 'mount:2' ? 2 : 1;
+  return town('mount', `Monture : ${mountName(g, tier)} coûte ${money(mountPrice(g, tier))}, tu as ${money(g.player.gold)}.`, 'Aller aux écuries', 'stables');
+}
+
+/** Ranks the night won't buy by itself: with « apprendre automatiquement » on, the next inn teaches them. */
+function spellsGoal(g: Game): Goal | null {
+  if (g.settings.autoTrain) return null;
+  const all = learnable(g);
+  if (!all.length || all[0].price > g.player.gold) return null;
+  const n = all.length;
+  return town('spells', `Sorts : ${n} ${n > 1 ? 'rangs' : 'rang'} à apprendre, le prochain coûte ${money(all[0].price)}.`, 'Aller au maître', 'trainer');
+}
+
+function registrarGoal(g: Game): Goal | null {
+  const news = registrarNews(g);
+  if (!news) return null;
+  let text = `Guilde : la charte est signée par tes recrues, elle coûte ${money(charterPrice(g))}.`;
+  if (news.startsWith('place:')) text = `Guilde : une place de groupe de plus coûte ${money(placePrice(g) ?? 0)}.`;
+  if (news.startsWith('tier:')) {
+    const t = nextTier(g);
+    if (t) text = `Guilde : ton effectif est plein, passer à ${t.size} membres coûte ${money(t.price)}.`;
+  }
+  return town('registrar', text, 'Aller au registre', 'guild');
+}
+
+function trialGoal(g: Game): Goal | null {
+  const n = g.members.filter((m) => m.trial).length;
+  if (!n) return null;
+  return { id: 'trial', text: `Recrues : ${n} à l’essai, à titulariser ou rejeter.`, label: 'Ouvrir la guilde', to: { kind: 'guild', tab: 'roster' } };
+}
+
+/** The first profession, then craft, the hero practices whose next rank is within reach. Learning a new one is no goal of the game's to push. */
+function rankGoal(g: Game): Goal | null {
+  const p = g.player;
+  const label = 'Aller à l’entraîneur';
+  const text = (name: string, cost: number) => `Métier : ${name} peut passer au rang suivant (${money(cost)}).`;
+  for (const prof of Object.keys(p.professions) as ProfessionId[]) {
+    if (learnNeed(g, prof)) continue;
+    return town('rank', text(profName(g.content, prof), professionOf(g.content, prof).ranks[nextRank(g, prof)!].cost), label, 'professions');
+  }
+  for (const craft of learnableCrafts(g)) {
+    if (!p.crafts[craft] || craftLearnNeed(g, craft)) continue;
+    return town('rank', text(craftName(craft), craftDef(g.content, craft).ranks[craftNextRank(g, craft)!].cost), label, 'professions');
+  }
+  return null;
+}
+
+/** One line for the zone faction's emissary: an attunement first, then a turn-in the bags can pay, then its goods. */
+function emissaryGoal(g: Game): Goal | null {
+  const f = factionOfZone(g);
+  if (!f) return null;
+  const line = (text: string): Goal => town('emissary', text, 'Aller à l’émissaire', 'emissary');
+  for (const raid of g.content.raids) {
+    if (doorOf(raid.id)?.faction !== f.id || attuneNeed(g, raid.id)) continue;
+    const price = attunePrice(g, raid.id) ?? 0;
+    return line(`Émissaire : l’harmonisation de ${raid.name} est à ta portée (${price > 0 ? money(price) : 'gratuite'}).`);
+  }
+  // Materials only: a turn-in of food or drink (Refreshing Spring Water, Thunder Ale) is met by what the hero carries to eat, and is no goal.
+  const turnIn = turnInsOf(g, f.id).find((t) => !turnInNeed(g, t) && t.items.every((i) => g.content.items[i.item]?.kind !== 'potion'));
+  if (turnIn) return line(`Faveur : tu as de quoi remettre ${turnInAsk(g, turnIn)} à ${f.name}.`);
+  if (emissaryNews(g)) return line(`Émissaire : le tabard ${ofName(f.name)} est à ta portée.`);
+  if (recipeNews(g)) return line(`Émissaire : de nouvelles recettes ${ofName(f.name)} sont à ta portée.`);
+  return null;
+}
+
+function bagGoal(g: Game): Goal | null {
+  const news = bagsNews(g);
+  if (!news) return null;
+  const bag = merchantBags(g).find((b) => `bag:${b.id}` === news);
+  if (!bag) return null;
+  return town('bag', `Sac : ${bag.item.name} (${bag.item.slots} cases) coûte ${money(bag.price)}.`, 'Aller au marchand', 'merchant');
+}
+
+function setGoal(g: Game): Goal | null {
+  const s = gameSet(g);
+  if (!s || !showsSet(g)) return null;
+  const [have, all] = setCount(g.player, s);
+  if (have >= all) return null;
+  return { id: 'set', text: `Tenue de donjon : ${have} sur ${all}, ${all - have} à viser.`, label: 'Voir la Tenue', to: { kind: 'character' } };
+}
+
+/** What the hero can do now, most pressing first, at most MAX_GOALS. `weekId` is the UI's this week (the raids' lockouts: the sim has no clock). */
+export function nextGoals(g: Game, weekId: string): Goal[] {
+  return [raidGoal(g, weekId), doorGoal(g), mountGoal(g), spellsGoal(g), registrarGoal(g), trialGoal(g), rankGoal(g), emissaryGoal(g), bagGoal(g), setGoal(g)]
+    .filter((x): x is Goal => !!x)
+    .slice(0, MAX_GOALS);
+}

@@ -1,0 +1,22 @@
+/* The quest giver's frames (ui/giver.ts), on the client's quest details frame: the offer and the reward at the turn-in,
+   where the quest log opens, under the popups like the Town window: the face in its ring, the text on its parchment with
+   the game's scroll bar, the buttons over its wells, the bar in the middle one. */
+.win.giver{z-index:14}
+.gvtext{padding:2px 6px 6px 4px;color:#1c1208;font-size:13px;line-height:1.4}
+.gvtext p{margin:0 0 6px}
+.giver .gvbar>i{transition:width .1s linear}
+.gvbrk{display:block;width:72%;margin:6px auto 2px;opacity:.6;image-rendering:pixelated}
+/* The rewards (ui/quests.ts rewardsHTML, the quest log and the giver's frames): « Choisis ta récompense : », the hero's
+   pick lit (the client's highlight added over it) with its tag, the food and drink, how it plays. */
+.qch{margin-top:8px}
+.qitem.pick{position:relative}
+.qpk{position:absolute;z-index:2;background-repeat:no-repeat;mix-blend-mode:plus-lighter;image-rendering:pixelated;pointer-events:none}
+/* The highlight's icon box (texture x 1-36, y 3-38 of its 147×40) on the 38-px icon, its name box (x 41-144, y 1-39) on the name frame. */
+.qpki{left:-2px;top:-2px;width:42px;height:42px;background-size:176px 48px;background-position:-1px -4px}
+.qpkn{left:30px;top:2px;width:156px;height:34px;background-size:223px 36px;background-position:-62px -1px}
+.qitem.pick .qin{flex-direction:column;align-items:flex-start;justify-content:center}
+.qpt{font-size:11px;font-weight:700;color:#ffd36b;text-shadow:0 1px 0 #000}
+.qin.qsup{color:#f0e6d0}
+.qhow{font-size:12px;color:#5a4a34}
+/* The game held while the player reads the giver's frame. */
+.speedbar .reading{padding:1px 6px;border:1px solid var(--bronze);border-radius:4px;background:#0b0d14;color:var(--gold);font-size:12px}

@@ -1,0 +1,20 @@
+/* the summary's damage table: a bar a member in the class's colour behind their line */
+.sdms{margin:4px 0 10px;font-size:13px}
+.sdm{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 72px 64px;gap:6px;height:18px;line-height:18px;margin-top:1px;overflow:hidden;background:rgba(255,255,255,.05)}
+/* a raid's forty lines scroll with the summary's body (one scroll bar, the game's): its header and the hero's row stick to that body's edges */
+.sdms.many .sdh{position:sticky;top:0;z-index:1;background:#101018}
+.sdms.h4 .sdm{grid-template-columns:minmax(0,1fr) 72px 64px 112px}
+.sdm>i{position:absolute;left:0;top:0;bottom:0;opacity:.45}
+.sdm span{position:relative;white-space:nowrap}
+.sdm .mn{padding-left:4px;color:#fff;font-weight:700}
+.sdm .mv{text-align:right;padding-right:4px;color:#d9dce8;font-variant-numeric:tabular-nums}
+.sdm.me .mn{color:var(--gold)}
+.sdh{background:none;color:var(--muted);height:16px;line-height:16px}
+.sdh .mn,.sdh .mv{color:var(--muted);font-weight:400}
+/* a raid's table: a rank column, and the hero's row kept in view (pinned under the header or at the bottom) */
+.sdms.ranked .sdm{grid-template-columns:24px minmax(0,1fr) 72px 64px}
+.sdms.ranked.h4 .sdm{grid-template-columns:24px minmax(0,1fr) 72px 64px 112px}
+.sdm .rk{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.sdms.many .sdm.me{position:sticky;top:17px;bottom:0;z-index:1;background:#1c1c28}
+/* (sticky to .sbody, the scoreboard's .qscroll: wherever the body is scrolled, the hero's row stays in its view; down to the body's edge, over its 10-px foot padding) */
+.sbody .sdms.many .sdm.me{bottom:-10px}

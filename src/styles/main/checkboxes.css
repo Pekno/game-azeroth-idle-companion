@@ -1,0 +1,9 @@
+/* checkboxes: the game's box (lightened: its thin grey rim pixelizes dark), its tick when on, its glow under the mouse */
+.cbx{position:relative;flex:none;width:var(--cbx-w);height:var(--cbx-h);display:flex;align-items:center;justify-content:center}
+.cbx::before,.cbx.on::after{content:'';position:absolute;inset:0;background:var(--cbx) 0 0/100% 100% no-repeat;image-rendering:pixelated}
+.cbx::before{filter:brightness(1.9)}
+.cbx.on::after{background-image:var(--cbxc)}
+.dr:hover .cbx:not(.lk)::before{background-image:var(--cbxh),var(--cbx);background-blend-mode:screen,normal}
+.cbx.lk>img{position:relative;z-index:1}
+.rw{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:3px 8px 3px 3px;font-size:13px}
+.ri{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background:#05070b;border:1px solid var(--bronze);border-radius:4px}

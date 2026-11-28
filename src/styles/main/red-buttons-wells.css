@@ -1,0 +1,5 @@
+/* the red buttons over the bottom wells: the game's panel button, 3-sliced; greyed when they can't be used */
+.qpb{position:absolute;padding:0 3px;border:0 solid transparent;border-image:var(--pb) 0 4 fill / 0 12px stretch;background:none;color:#ffd100;font:inherit;font-size:11px;font-weight:700;line-height:1;text-shadow:0 1px 0 #000;white-space:nowrap;cursor:pointer;image-rendering:pixelated}
+.qpb:not(.off):hover{filter:brightness(1.2)}
+.qpb:not(.off):active{border-image-source:var(--pbd);padding-top:2px}
+.qpb.off{border-image-source:var(--pbo);color:#808080;cursor:default}

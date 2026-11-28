@@ -1,0 +1,547 @@
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  bumpOf,
+  mainBeforeFile,
+  parseVersionSubject,
+  versionTags,
+  changelogEntry,
+  changelogTop,
+  closedIssues,
+  decisionProblems,
+  ensureFragment,
+  foldFragments,
+  foldNotes,
+  fragmentProblems,
+  freePort,
+  insertChangelogDraft,
+  laneOf,
+  lanesOf,
+  lockVerdict,
+  lockWaitLine,
+  mainBeforeMissingLines,
+  mainBeforeName,
+  mainBeforesOf,
+  missingMainBefores,
+  nextVersion,
+  parseMainBefore,
+  parseFragment,
+  parseLock,
+  parseNotes,
+  parseWorktrees,
+  prBody,
+  recordedIssues,
+  stripCloses,
+  TITLE_MARKER,
+  upperDrive,
+  worktreePath,
+} from '../../tools/workflow/lib.ts';
+
+describe('workflow: the next version', () => {
+  it('is the bump of the highest of the tags (vX.Y.Z, or the legacy vNN as 0.NN.0) and the changelog', () => {
+    const r = nextVersion({ tags: ['v100', 'v122', 'v99', 'nope', 'v122-rc'], changelogTop: '0.121.0', bump: 'minor' });
+    expect(r).toEqual({ next: '0.123.0', highest: '0.122.0', tags: '0.122.0', changelog: '0.121.0', bump: 'minor' });
+    expect(nextVersion({ tags: ['v10'], changelogTop: '0.124.0', bump: 'minor' }).next).toBe('0.125.0');
+    expect(nextVersion({ tags: [], changelogTop: '0.3.0', bump: 'minor' }).next).toBe('0.4.0');
+    expect(nextVersion({ tags: [], changelogTop: '0.0.0', bump: 'fix' }).next).toBe('0.0.1');
+  });
+
+  it('walks from today’s top, 0.176.0: a fix, a minor and a major', () => {
+    const base = { tags: ['v175', 'v176'], changelogTop: '0.176.0' };
+    expect(nextVersion({ ...base, bump: 'minor' }).next).toBe('0.177.0');
+    expect(nextVersion({ ...base, bump: 'fix' }).next).toBe('0.176.1');
+    expect(nextVersion({ ...base, bump: 'major' }).next).toBe('1.0.0');
+  });
+
+  it('orders semantically, with both kinds of tag side by side', () => {
+    // 0.177.0 is past v176 (0.176.0) and past v9; 0.177.10 is past 0.177.9 (not the text order).
+    expect(nextVersion({ tags: ['v176', 'v0.177.0', 'v9'], changelogTop: '0.176.0', bump: 'minor' }).next).toBe('0.178.0');
+    expect(nextVersion({ tags: ['v0.177.9', 'v0.177.10'], changelogTop: '0.177.0', bump: 'fix' }).next).toBe('0.177.11');
+    // A changelog ahead of the tags (the branch is not tagged yet) wins.
+    expect(nextVersion({ tags: ['v176'], changelogTop: '0.177.2', bump: 'fix' }).next).toBe('0.177.3');
+    // After a major, a minor starts over its fix count.
+    expect(nextVersion({ tags: ['v1.4.7'], changelogTop: '0.177.0', bump: 'minor' }).next).toBe('1.5.0');
+    // The old state of a changelog read as a bare number is the legacy form too.
+    expect(nextVersion({ tags: [], changelogTop: 176, bump: 'minor' }).next).toBe('0.177.0');
+  });
+
+  it('chooses the bump from the fragments’ lines: all corrections is a fix, anything else a minor, a major only on request', () => {
+    const fixes = [{ head: 'Corrections', items: ['Un bug.'] }];
+    const changes = [{ head: 'Changements', items: ['Une chose.'] }];
+    expect(bumpOf(fixes)).toBe('fix');
+    expect(bumpOf(changes)).toBe('minor');
+    expect(bumpOf([...changes, ...fixes])).toBe('minor');
+    expect(bumpOf([{ head: 'Nouveautés', items: ['Neuf.'] }])).toBe('minor');
+    // An unheaded line is « Changements » (parseFragment): a minor.
+    expect(bumpOf(foldFragments([{ name: 'a', changelog: '- Une ligne.\n' }]))).toBe('minor');
+    expect(bumpOf(foldFragments([{ name: 'a', changelog: '## Corrections\n- Un bug.\n- Un autre.\n' }]))).toBe('fix');
+    expect(bumpOf(foldFragments([{ name: 'a', changelog: '## Corrections\n- Un bug.\n' }, { name: 'b', changelog: '## Changements\n- Neuf.\n' }]))).toBe('minor');
+    // --major is the owner's call, whatever the lines say.
+    expect(bumpOf(fixes, true)).toBe('major');
+    expect(bumpOf(changes, true)).toBe('major');
+    // No line at all takes no version (the release decides that before it bumps): not a fix.
+    expect(bumpOf([])).toBe('minor');
+  });
+
+  it('reads a version commit’s subject and a pull request’s title, legacy or not', () => {
+    expect(parseVersionSubject('v0.177.0: Semantic versions')).toEqual({ version: '0.177.0', tag: 'v0.177.0', title: 'Semantic versions' });
+    expect(parseVersionSubject('v176: Faster climb')).toEqual({ version: '0.176.0', tag: 'v176', title: 'Faster climb' });
+    expect(parseVersionSubject('v1.2.3: x: y')).toMatchObject({ version: '1.2.3', title: 'x: y' });
+    expect(parseVersionSubject('Pipeline: the review')).toBeNull();
+    expect(parseVersionSubject('v1.2: nope')).toBeNull();
+    expect(parseVersionSubject('v0.177.0 no colon')).toBeNull();
+  });
+
+  it('keeps the version tags and drops the other ones', () => {
+    expect(versionTags(['v176', 'v0.177.0', 'v1.0.0-rc', 'nope', ' v5 ', 'v1.2'])).toEqual(['0.176.0', '0.177.0', '0.5.0']);
+  });
+});
+
+describe('workflow: paths, worktrees and ports', () => {
+  it('upper-cases the drive letter', () => {
+    expect(upperDrive('c:\\Users\\x')).toBe('C:\\Users\\x');
+    expect(upperDrive('C:\\Users\\x')).toBe('C:\\Users\\x');
+    expect(upperDrive('/home/x')).toBe('/home/x');
+  });
+
+  it('parses git worktree list --porcelain', () => {
+    const wts = parseWorktrees(
+      'worktree C:/dev/repo\nHEAD abc123\nbranch refs/heads/feat/a\n\nworktree C:/dev/repo-b\nHEAD def456\nbranch refs/heads/work/b\n\nworktree C:/tmp/head\nHEAD 789\ndetached\n',
+    );
+    expect(wts.map((w) => w.branch)).toEqual(['feat/a', 'work/b', null]);
+    expect(wts.map((w) => w.head)).toEqual(['abc123', 'def456', '789']);
+  });
+
+  it('puts a worktree beside the main checkout', () => {
+    // Whatever the platform's separators: the sibling folder <main>-<name>.
+    expect(worktreePath(resolve('dev', 'repo'), 'x')).toBe(resolve('dev', 'repo-x'));
+  });
+
+  it('skips the ports other worktrees hold', async () => {
+    const p = await freePort(45123, [45123, 45124]);
+    expect(p).toBeGreaterThanOrEqual(45125);
+  });
+
+  it("names the base's balance run by version and blocks, and finds a version's, the fewest blocks first (#170)", () => {
+    expect(mainBeforeName('0.147.0', ['climb'])).toBe('main-v0.147.0-climb.json');
+    expect(mainBeforeName('0.147.0', ['climb', 'pvp'])).toBe('main-v0.147.0-climb+pvp.json');
+    expect(parseMainBefore('main-v0.147.0-climb+pvp.json')).toEqual({ version: '0.147.0', blocks: ['climb', 'pvp'] });
+    expect(parseMainBefore('main-v0.147.0-climb.json.part')).toBeNull();
+    expect(parseMainBefore('talent-catchup-before.json')).toBeNull();
+    const files = ['main-v0.146.0-climb.json', 'main-v0.147.0-climb+pvp.json', 'main-v0.147.0-climb.json', 'aide-hint-7427a23.json', 'main-v0.147.0-climb.json.part'];
+    expect(mainBeforesOf(files, '0.147.0')).toEqual(['main-v0.147.0-climb.json', 'main-v0.147.0-climb+pvp.json']);
+    expect(mainBeforesOf(files, '0.148.0')).toEqual([]);
+    // 0.147.1 is a version of its own: a base run of 0.147.0 is not its.
+    expect(mainBeforesOf(files, '0.147.1')).toEqual([]);
+  });
+
+  it('still reads a base run named the legacy way, main-vNN-<blocks>.json, as the version 0.NN.0', () => {
+    expect(parseMainBefore('main-v176-climb.json')).toEqual({ version: '0.176.0', blocks: ['climb'] });
+    expect(parseMainBefore('main-v176-routes.json')).toEqual({ version: '0.176.0', blocks: ['routes'] });
+    expect(parseMainBefore('main-v147-climb+pvp.json')).toEqual({ version: '0.147.0', blocks: ['climb', 'pvp'] });
+    const files = ['main-v176-climb.json', 'main-v176-routes.json', 'main-v0.177.0-climb.json'];
+    expect(mainBeforesOf(files, '0.176.0')).toEqual(['main-v176-climb.json', 'main-v176-routes.json']);
+    expect(mainBeforesOf(files, '0.177.0')).toEqual(['main-v0.177.0-climb.json']);
+    expect(mainBeforeFile(files, '0.176.0', ['climb'])).toBe('main-v176-climb.json');
+    expect(mainBeforeFile(files, '0.177.0', ['climb'])).toBe('main-v0.177.0-climb.json');
+    expect(mainBeforeFile(files, '0.177.0', ['routes'])).toBeNull();
+    // The current base (v176, legacy-named) is complete: nothing is reported missing for it.
+    expect(missingMainBefores(['main-v176-climb.json', 'main-v176-routes.json'], '0.176.0', ['climb', 'routes'])).toEqual([]);
+    // New files are written with the semver name.
+    expect(mainBeforeName('0.176.0', ['climb'])).toBe('main-v0.176.0-climb.json');
+  });
+
+  it("says when the base's run of the climb is missing for the version, and names the command (#178)", () => {
+    const files = ['main-v0.147.0-climb.json', 'main-v0.148.0-pvp.json', 'aide-hint-7427a23.json'];
+    expect(missingMainBefores(files, '0.147.0', ['zone', 'climb'])).toEqual([]);
+    expect(missingMainBefores(files, '0.148.0', ['zone', 'climb'])).toEqual(['climb']);
+    // Only what balance:main makes by default: a light block never asks for a base run.
+    expect(missingMainBefores(files, '0.148.0', ['zone', 'combat'])).toEqual([]);
+    expect(mainBeforeMissingLines('0.147.0', [])).toEqual([]);
+    const text = mainBeforeMissingLines('0.148.0', ['climb']).join('\n');
+    expect(text).toContain('local/workflow/main-v0.148.0-climb.json is missing');
+    expect(text).toContain('`npm run balance:main`');
+    expect(text).not.toContain('--blocks');
+    // The routes are a default block too, in a file of their own: a bare balance:main makes each one missing.
+    expect(missingMainBefores(files, '0.147.0', ['routes', 'climb'])).toEqual(['routes']);
+    const both = mainBeforeMissingLines('0.148.0', ['climb', 'routes']).join('\n');
+    expect(both).toContain('local/workflow/main-v0.148.0-climb.json, local/workflow/main-v0.148.0-routes.json are missing');
+    expect(both).toContain('`npm run balance:main` makes them');
+  });
+
+  it('writes an empty fragment for a new worktree, and keeps the one its base branch already holds (#173)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ga-fragment-'));
+    try {
+      const file = join(dir, 'release', 'next', 'topic', 'changelog.md');
+      expect(ensureFragment(dir, 'topic')).toBe('created');
+      expect(readFileSync(file, 'utf8')).toBe('');
+      // A worktree recreated off a branch that holds the fragment: its lines stay.
+      writeFileSync(file, '- Une ligne du joueur.\n');
+      expect(ensureFragment(dir, 'topic')).toBe('kept');
+      expect(readFileSync(file, 'utf8')).toBe('- Une ligne du joueur.\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('workflow: the lanes', () => {
+  it('guesses a lane from a path', () => {
+    expect(laneOf('src/content/world.json')).toBe('world');
+    expect(laneOf('tools/import-cmangos/config.json')).toBe('world');
+    expect(laneOf('src/assets/client.json')).toBe('world');
+    expect(laneOf('src/sim/zone.ts')).toBe('sim');
+    expect(laneOf('tools/balance/report.ts')).toBe('sim');
+    expect(laneOf('balance/refs/x.json')).toBe('sim');
+    expect(laneOf('src/ui/outing.ts')).toBe('ui');
+    expect(laneOf('src/render/stage.ts')).toBe('ui');
+    expect(laneOf('src/styles/main.css')).toBe('ui');
+    expect(laneOf('tools/workflow/lib.ts')).toBe('tooling');
+    expect(laneOf('tests/unit/save/roster.test.ts')).toBe('tooling');
+    expect(laneOf('docs/sim.md')).toBe('tooling');
+    expect(lanesOf(['src/ui/a.ts', 'docs/x.md', 'src/ui/b.ts', ''])).toEqual(['ui', 'tooling']);
+  });
+
+  it('gives the changelog and the fragments no lane', () => {
+    expect(laneOf('src/ui/changelog.ts')).toBeNull();
+    expect(laneOf('release/next/flow/changelog.md')).toBeNull();
+    expect(laneOf('release/next/flow/notes.md')).toBeNull();
+    expect(laneOf('src/ui/changelog-view.ts')).toBe('ui');
+    expect(lanesOf(['src/ui/changelog.ts', 'release/next/x/notes.md'])).toEqual([]);
+    expect(lanesOf(['src/ui/changelog.ts', 'src/sim/zone.ts'])).toEqual(['sim']);
+  });
+});
+
+describe('workflow: the fragments', () => {
+  it('puts items before any heading under Changements', () => {
+    expect(parseFragment('- Un.\n- Deux.\n')).toEqual({ sections: [{ head: 'Changements', items: ['Un.', 'Deux.'] }], errors: [] });
+  });
+
+  it('reads the two headings, an indented continuation, and an empty file', () => {
+    const r = parseFragment('## Corrections\n- Un bug\n  sur deux lignes.\n\n## Changements\n- Autre.\n');
+    expect(r.errors).toEqual([]);
+    expect(r.sections).toEqual([
+      { head: 'Changements', items: ['Autre.'] },
+      { head: 'Corrections', items: ['Un bug sur deux lignes.'] },
+    ]);
+    expect(parseFragment('')).toEqual({ sections: [], errors: [] });
+    expect(parseFragment('\n  \n').sections).toEqual([]);
+  });
+
+  it('reports a bad heading, an empty item and stray text', () => {
+    const r = parseFragment('## Nouveautés\n- ok\n-  \nplain text\n');
+    expect(r.errors).toHaveLength(3);
+  });
+
+  it('folds all the fragments into one list of sections, in folder-name order', () => {
+    const sections = foldFragments([
+      { name: 'b', changelog: '- B1.\n## Corrections\n- B2.\n' },
+      { name: 'a', changelog: '- A1.\n' },
+      { name: 'c', changelog: '' },
+    ]);
+    expect(sections).toEqual([
+      { head: 'Changements', items: ['A1.', 'B1.'] },
+      { head: 'Corrections', items: ['B2.'] },
+    ]);
+    expect(foldFragments([{ name: 'a', changelog: '' }])).toEqual([]);
+  });
+
+  it('finds the issues a text closes', () => {
+    expect(closedIssues(['Closes #12', 'fixes #3 and resolved #12', 'see #99'])).toEqual([3, 12]);
+  });
+});
+
+describe('workflow: the design notes', () => {
+  const NOTES = '## Decisions\n\n- Move the design into docs/design/.\n  the owner: « the vault is frozen ».\n\n## Open\n\n- Which block to pin? See #12.\n';
+
+  it('reads the five headings, in any order, free Markdown under them', () => {
+    const r = parseNotes('## Measured\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n## Rejected\n\n- An idea, because.\n');
+    expect(r.errors).toEqual([]);
+    expect(r.sections.map((x) => x.head)).toEqual(['Rejected', 'Measured']);
+    expect(r.sections[1].body).toContain('| 1 | 2 |');
+    expect(parseNotes('').sections).toEqual([]);
+    expect(parseNotes(NOTES).sections).toEqual([
+      { head: 'Decisions', body: '- Move the design into docs/design/.\n  the owner: « the vault is frozen ».' },
+      { head: 'Open', body: '- Which block to pin? See #12.' },
+    ]);
+  });
+
+  it('refuses an unknown or repeated heading and text before any heading, but not a heading inside a fence', () => {
+    expect(parseNotes('## Ideas\n- x\n').errors).toHaveLength(1);
+    expect(parseNotes('## Open\n- a\n## Open\n- b\n').errors).toHaveLength(1);
+    expect(parseNotes('Some intro.\n## Open\n- a\n').errors).toHaveLength(1);
+    expect(parseNotes('## Decisions\n```md\n## not a heading\n```\n').errors).toEqual([]);
+  });
+
+  it('folds every fragment under the same headings, in folder-name order, a heading with nothing left out', () => {
+    const folded = foldNotes([
+      { name: 'b', notes: '## Decisions\n- B.\n## Measured\n- 3 s.\n' },
+      { name: 'a', notes: '## Decisions\n- A.\n' },
+      { name: 'c', notes: '' },
+    ]);
+    expect(folded).toEqual([
+      { head: 'Decisions', body: '- A.\n\n- B.' },
+      { head: 'Measured', body: '- 3 s.' },
+    ]);
+    expect(foldNotes([{ name: 'a', notes: '' }])).toEqual([]);
+  });
+
+  it('refuses a vault folder, naming where the notes go now', () => {
+    const base = { name: 'x', changelog: '', notes: '' };
+    expect(fragmentProblems([{ ...base, hasVault: false }])).toEqual([]);
+    const p = fragmentProblems([{ ...base, hasVault: true }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('notes.md');
+    expect(p[0]).toContain('docs/design/decisions');
+    expect(fragmentProblems([{ ...base, changelog: '## Bad\n', notes: '## Bad\n', hasVault: false }])).toHaveLength(2);
+  });
+});
+
+describe('workflow: the changelog draft', () => {
+  const FILE = [
+    '/* header */',
+    'export interface Release { version: string }',
+    '',
+    'export const CHANGELOG: readonly Release[] = [',
+    '  {',
+    "    version: '0.122.0',",
+    "    date: '2026-11-12',",
+    "    title: 'L’effet d\\'un titre',",
+    '    sections: [',
+    '      {',
+    "        head: 'Changements',",
+    '        items: [',
+    "          'Une ligne.',",
+    "          'Une autre, avec l\\'apostrophe.',",
+    '        ],',
+    '      },',
+    '    ],',
+    '  },',
+    '  {',
+    "    version: '0.121.0',",
+    "    date: '2026-11-11',",
+    "    title: 'Avant',",
+    '    sections: [],',
+    '  },',
+    '];',
+    '',
+  ].join('\n');
+
+  it('formats an entry like the existing ones, and a version with no lines as sections: []', () => {
+    expect(changelogEntry({ version: '0.123.0', date: '2026-11-13', title: TITLE_MARKER, sections: [] })).toBe(
+      ['  {', "    version: '0.123.0',", "    date: '2026-11-13',", "    title: '<<TITLE>>',", '    sections: [],', '  },'].join('\n'),
+    );
+    const e = changelogEntry({ version: '0.123.0', date: '2026-11-13', title: 'T', sections: [{ head: 'Corrections', items: ["Elle n'oublie plus."] }] });
+    expect(e).toContain("          'Elle n\\'oublie plus.',");
+    expect(e).toContain("        head: 'Corrections',");
+  });
+
+  it('inserts the draft on top, and the result reads back', () => {
+    const entry = changelogEntry({ version: '0.123.0', date: '2026-11-13', title: TITLE_MARKER, sections: [{ head: 'Changements', items: ['Neuf.'] }] });
+    const out = insertChangelogDraft(FILE, entry);
+    expect(out.indexOf("version: '0.123.0'")).toBeLessThan(out.indexOf("version: '0.122.0'"));
+    expect(out.startsWith('/* header */')).toBe(true);
+    expect(changelogTop(out)).toEqual({ version: '0.123.0', date: '2026-11-13', title: TITLE_MARKER, sections: [{ head: 'Changements', items: ['Neuf.'] }] });
+    expect(() => insertChangelogDraft('nothing here', entry)).toThrow(/CHANGELOG/);
+  });
+
+  it('reads the top entry of a changelog, escapes included', () => {
+    expect(changelogTop(FILE)).toEqual({
+      version: '0.122.0',
+      date: '2026-11-12',
+      title: "L’effet d'un titre",
+      sections: [{ head: 'Changements', items: ['Une ligne.', "Une autre, avec l'apostrophe."] }],
+    });
+  });
+
+  it('reads a top entry written the old way, `version: 122`, as 0.122.0', () => {
+    expect(changelogTop(FILE.replace("version: '0.122.0',", 'version: 122,')).version).toBe('0.122.0');
+    expect(changelogTop(FILE.replace("version: '0.122.0',", "version: '1.2.3',")).version).toBe('1.2.3');
+  });
+
+  it('keeps the file’s CRLF line endings', () => {
+    const crlf = FILE.replace(/\n/g, '\r\n');
+    const out = insertChangelogDraft(crlf, changelogEntry({ version: '0.123.0', date: 'd', title: 't', sections: [] }));
+    expect(out.replace(/\r\n/g, '')).not.toContain('\n');
+  });
+});
+
+describe('workflow: the pull request body', () => {
+  it('says so when players see nothing, then the notes by heading, then the issues', () => {
+    const notes = foldNotes([{ name: 'a', notes: '## Open\n- Pin it? #7\n\n## Decisions\n- Docs, not the vault.\n' }]);
+    const b = prBody({ sections: [], notes, closes: [4, 9] });
+    expect(b).toContain('## Summary\n\nNo player-visible change.');
+    expect(b).not.toContain('<details>');
+    expect(b.indexOf('## Decisions')).toBeLessThan(b.indexOf('## Open'));
+    expect(b.indexOf('## Summary')).toBeLessThan(b.indexOf('## Decisions'));
+    expect(b).not.toContain('## Rejected');
+    expect(b).not.toContain('## Measured');
+    expect(b.trimEnd().endsWith('Closes #4\nCloses #9')).toBe(true);
+  });
+
+  it("keeps the fragments' summaries (merged, first) and never copies the player's French lines", () => {
+    const notes = foldNotes([
+      { name: 'b', notes: '## Decisions\n- B.\n\n## Summary\n- Second.\n' },
+      { name: 'a', notes: '## Summary\n- First.\n' },
+    ]);
+    const b = prBody({ sections: [{ head: 'Corrections', items: ['Un bug.'] }], notes, closes: [] });
+    expect(b.startsWith('## Summary\n\n- First.\n\n- Second.\n\n## Decisions')).toBe(true);
+    expect(b).not.toContain('Un bug.');
+    expect(b).not.toContain('Rien de visible');
+  });
+
+  it('prints each closed issue once, even when a fragment wrote its Closes lines in its notes', () => {
+    const text = '## Summary\n- The lock.\n\nCloses #4\n- Closes #9, closes #12\n\n## Open\nCloses #13.\n';
+    const notes = foldNotes([{ name: 'a', notes: text }]);
+    const b = prBody({ sections: [], notes, closes: closedIssues([text]) });
+    expect(b.match(/#4\b/g)).toHaveLength(1);
+    expect(b.match(/#9\b/g)).toHaveLength(1);
+    expect(b).not.toContain('## Open'); // a section holding only Closes lines is left out
+    expect(b.trimEnd().endsWith('Closes #4\nCloses #9\nCloses #12\nCloses #13')).toBe(true);
+    // A sentence that mentions closing an issue is prose, and stays.
+    expect(stripCloses('- This closes #4 for good, see below.\nCloses #5')).toBe('- This closes #4 for good, see below.');
+  });
+
+  it('generates one Summary line when no fragment has one and players see changes', () => {
+    const b = prBody({ sections: [{ head: 'Corrections', items: ['Un bug.'] }], notes: [], closes: [] });
+    expect(b).toContain('Player-visible changes: see the in-game changelog entry in `src/ui/changelog.ts` (French, shown to players).');
+    expect(b).not.toContain('Un bug.');
+    expect(b).not.toContain('Rien de visible');
+  });
+});
+
+describe('workflow: the decided issues', () => {
+  const answer = '**Decided (the owner, 2026-11-13): option 1, keep it.**\n\nWhy.';
+  const issue = (number: number, labels: string[], comments: string[] = []) => ({ number, title: `#${number}`, labels, comments });
+
+  it('reads an entry dated line as recorded, not a mere mention', () => {
+    const page = [
+      '- The quest frames keep their 3.5 s.',
+      '  13 Nov 2026 (issue #70, closed).',
+      '  10-11 Nov 2026 (issue #5, to build).',
+      '  (Reversed on 13 Nov 2026 by issues #27 and #67, see below.)',
+      '  It ties in with #1 once it lands.',
+    ].join('\n');
+    expect([...recordedIssues([page])].sort((a, b) => a - b)).toEqual([5, 70]);
+  });
+
+  it('flags an answer without the label, still labelled decision, or recorded nowhere', () => {
+    const issues = [
+      issue(9, ['task'], [answer]), // all done: answered, made a task
+      issue(3, ['area: ui'], ['a question', answer]), // answered, no label, not recorded
+      issue(4, ['decision', 'decided'], [answer]), // the old label left
+      issue(5, ['decided']), // labelled by hand, not recorded
+      issue(6, ['task'], ['Decided by someone else']), // no answer of the owner's
+      issue(7, ['decision']), // waiting
+      issue(8, ['task', 'decided'], [answer]), // a task that kept `decided`
+    ];
+    expect(decisionProblems(issues, new Set([9, 4, 8])).map((p) => `${p.number} ${p.kind}`)).toEqual([
+      '3 unlabelled',
+      '3 unrecorded',
+      '4 still-decision',
+      '5 unrecorded',
+      '8 still-decided',
+    ]);
+  });
+
+  it('finds nothing when the bookkeeping is up to date', () => {
+    expect(decisionProblems([issue(1, ['decided'], [answer]), issue(2, ['bug'])], new Set([1]))).toEqual([]);
+  });
+});
+
+describe('workflow: the gate lock', () => {
+  const lock = { pid: 4242, cmd: 'integrate walk --into feat/the-walk', dir: 'C:\\repo-walk', since: 1_000_000 };
+
+  it('reads a lock file, and nothing from a torn or foreign one', () => {
+    expect(parseLock(JSON.stringify(lock))).toEqual(lock);
+    expect(parseLock('')).toBeNull();
+    expect(parseLock('{"pid":42')).toBeNull();
+    expect(parseLock('null')).toBeNull();
+    expect(parseLock(JSON.stringify({ ...lock, pid: 0 }))).toBeNull();
+    expect(parseLock(JSON.stringify({ pid: 3 }))).toBeNull();
+  });
+
+  it('waits for a live holder and drops a dead one', () => {
+    expect(lockVerdict(lock, () => true)).toBe('held');
+    expect(lockVerdict(lock, () => false)).toBe('stale');
+  });
+
+  it('says who holds the lock and for how long', () => {
+    const line = lockWaitLine(lock, 1_000_000 + 7 * 60_000);
+    expect(line).toContain('integrate walk --into feat/the-walk');
+    expect(line).toContain('pid 4242');
+    expect(line).toContain('7 min');
+    expect(line).toContain('--no-lock');
+  });
+});
+
+describe('workflow: the agents and the skills', () => {
+  const root = resolve(import.meta.dirname, '..', '..', '.claude');
+  /** A file's frontmatter as key → raw value (one level: what these files use). */
+  function front(path: string): Record<string, string> {
+    const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(readFileSync(path, 'utf8'));
+    if (!m) throw new Error(path + ': no frontmatter');
+    return Object.fromEntries(
+      m[1]
+        .split(/\r?\n/)
+        .filter((l) => /^[A-Za-z-]+:/.test(l))
+        .map((l) => [l.slice(0, l.indexOf(':')), l.slice(l.indexOf(':') + 1).trim()]),
+    );
+  }
+  const agents = readdirSync(join(root, 'agents')).filter((f) => f.endsWith('.md'));
+  const skills = readdirSync(join(root, 'skills'));
+
+  it('every agent names itself as its file, says when to use it and pins its model', () => {
+    expect(agents.length).toBeGreaterThan(0);
+    for (const f of agents) {
+      const fm = front(join(root, 'agents', f));
+      expect(fm.name, f).toBe(f.replace(/\.md$/, ''));
+      expect(fm.description?.length ?? 0, f).toBeGreaterThan(40);
+      expect(['opus', 'sonnet', 'haiku'], f).toContain(fm.model);
+    }
+  });
+
+  it('the pipeline plans on Opus and reviews on Haiku, everyone else is Sonnet, nobody spawns, and the retired lead is gone', () => {
+    // The feature lead, its lane builder and the lanes skill were retired with the pipeline (docs/commands/agents.md).
+    for (const gone of ['feature-lead.md', 'lane-builder.md']) expect(agents, gone).not.toContain(gone);
+    expect(skills).not.toContain('lanes');
+    // The manager is a desk: it starts no agent.
+    const manager = readFileSync(join(root, 'skills', 'manager', 'SKILL.md'), 'utf8');
+    expect(manager).not.toMatch(/subagent_type|feature-lead/);
+    expect(manager).toContain('npm run pipeline -- board');
+    // The pipeline's planner (docs/commands/pipeline.md): Opus writes a feature's plan and nothing else.
+    const planner = front(join(root, 'agents', 'planner.md'));
+    expect(planner.model).toBe('opus');
+    expect(planner.disallowedTools).toContain('Agent');
+    // Its reviewer reads a diff against a checklist: Haiku, with no shell and nothing to edit.
+    const reviewer = front(join(root, 'agents', 'reviewer.md'));
+    expect(reviewer.model).toBe('haiku');
+    expect(reviewer.disallowedTools).toContain('Bash');
+    expect(reviewer.disallowedTools).toContain('Agent');
+    for (const f of agents.filter((a) => a !== 'planner.md' && a !== 'reviewer.md')) {
+      const fm = front(join(root, 'agents', f));
+      expect(fm.model, f).toBe('sonnet');
+      expect(fm.disallowedTools, f).toContain('Agent');
+    }
+  });
+
+  it('every skill has its SKILL.md named as its folder, and every skill an agent preloads exists', () => {
+    expect(skills.length).toBeGreaterThan(0);
+    for (const s of skills) {
+      const path = join(root, 'skills', s, 'SKILL.md');
+      expect(existsSync(path), s).toBe(true);
+      const fm = front(path);
+      expect(fm.name, s).toBe(s);
+      expect(fm.description?.length ?? 0, s).toBeGreaterThan(40);
+    }
+    for (const f of agents) {
+      const fm = front(join(root, 'agents', f));
+      const wanted = (fm.skills ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+      for (const w of wanted) expect(skills, f + ' preloads ' + w).toContain(w);
+      // A skill that the model may not invoke cannot be preloaded.
+      for (const w of wanted) expect(front(join(root, 'skills', w, 'SKILL.md'))['disable-model-invocation'], w).not.toBe('true');
+    }
+  });
+});

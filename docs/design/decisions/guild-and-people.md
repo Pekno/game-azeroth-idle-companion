@@ -1,0 +1,137 @@
+# Guild and people
+
+Part of the design docs (docs/design.md).
+
+## Decided
+
+- The guild is built from encounters, in dungeons and in the zone, through group invitations for XP.
+  Zone XP is reduced but the pace rises: a DPS is faster, a healer lasts longer without going back to the inn, a tank pulls two monsters and opens the elite quests.
+  Monster XP is shared, quest XP is not; a partner stays 3 to 5 quests and can then be invited.
+  Guild management stays at very few actions, to avoid the spreadsheet effect.
+  21 Oct 2026 (the sharing rules were reworked on 26 Oct, see `xp-and-pace.md`).
+  The journal's « Décisions actées » put it as « rôles utiles en zone grâce à la ressource vie/mana et au repos ».
+  That wording is superseded: it described the fake combat, and since the real combat of 31 Oct (v56) a role matters through real threat, resources and healing.
+- The guild starts empty and costs a start: recruits go first into a friends list (10 at most, `guild.friends`), which never queues for dungeons; the charter (10 silver, 5 signatures, that is 5 friends) opens the guild, whose members then take the group places.
+  23 Oct 2026 (v21).
+  (Superseded on 13 Nov 2026 by issue #77: no friends list, the recruits are the guild-to-be's future members, see below.)
+- In groups, rolls and the loot log the hero is called « Toi », whatever his name.
+  21 Oct 2026 (v6).
+  Claude's choice at the creation screen (the name has 2 to 12 letters, with a die), never reversed (`ME`).
+- Teammates have a race of the hero's faction ("one does not group with the other faction in Classic") and a sex, both drawn from their name's hash, so a name always has the same face, and nothing is saved.
+  22 Oct 2026.
+  Their party frame shows the race's face and the class medallion, names in the WoW class colours.
+- Race / class pairs are Classic's (1.12), at creation and for teammates: classes a race cannot play are greyed with a bubble naming the races that can.
+  23 Oct 2026 (v14).
+- The shaman is a class (Horde's hybrid, as the paladin is the Alliance's); teammates only draw classes of the hero's faction.
+  23 Oct 2026.
+  Claude had proposed keeping the shaman for later.
+- The default hero is a night elf druid.
+  23 Oct 2026.
+- Guild life (v30): members earn XP continuously while online, at a personal pace (0.6 to 1.4, drawn at recruitment and saved) on the game's climb curve, with no cap at the hero's level (only 60); shared runs and quests are a bonus.
+  The companion has sessions too and leaves the zone group between two steps (« je dois y aller, à plus ! »).
+  Reputation acts through loyalty: an hourly drift by rank (Ninja notoire -6, Douteux -3, Correct 0, Fiable +1, Exemplaire +2), a warning under 25, departure under 10 at a natural moment; a kick vote costs the present members' loyalty.
+  Members do dungeons among themselves (about 25 % of online members busy once the guild is big); they are then unavailable for group places but count for the raid.
+  24 Oct 2026.
+  (Members above the dungeon's level still come: the owner reminded that in WoW a high level cancels the XP, so the rule of WoW dissuades: dungeon XP shared by level, and the queue first takes the members nearest the hero's level.)
+- A passing partner does his own quests: one is done at each quest the hero hands in, otherwise one finishes by itself every 10 steps together; at the last he leaves with « Merci pour le coup de main ! » and can be invited to the guild.
+  Why: since quests are done once, a zone with no quests left kept the partner stuck in the group for good.
+  25 Oct 2026.
+  « qu'ils finissent leurs propres quêtes ».
+- Partial deaths in the zone: monsters hit the tank first, then damage dealers, then the healer, each with their own life; the one who falls is replaced by the next and the fight lengthens by the lost share.
+  A fight won with someone down opens a resurrection phase: a living healer revives at 50 % in 1.5 s, otherwise the group waits for the ghost run.
+  The dead hero gets no XP for that fight but keeps the quest, and the loot waits on the body; the group is defeated only when nobody stands.
+  25 Oct 2026 (v35).
+  « Tank => DPS => Heal as priority with their own life […] if no Heal and you die, the group wait for the dead to come back to their corps as normal ».
+- With the hero, a friend or member earns what the hero earns at his own level: XP of each monster killed (nothing for a monster grey to him), of each quest handed in, of each dungeon pack and boss (shared by level), and no solo climb in the meantime.
+  Far from the hero, members still climb alone at their pace (and half a level per hour of absence).
+  26 Oct 2026 (v37).
+  « he shouldn't go faster than me or even continue gaining xp since he is over level of the mobs ».
+  Replaces the "shared runs and quests stay a bonus" of 24 Oct.
+- A monster grey to the highest member still standing gives half XP to the others, as in Classic (CMaNGOS `Group::RewardGroupAtKill`), in the zone as in a dungeon.
+  26 Oct 2026.
+  The owner: « yes ».
+- Specialization (role) is chosen at creation and shown on the Character sheet; the finder still lets the player tick roles, but a role outside the specialization plays worse (gear counts x0.75 for the slot's role, no role bonus, +3 % wipe per fight, one inspection per run at most with a reproach, kick vote under 30 patience « mauvais rôle »).
+  Changing specialization costs gold at the class trainer in town (1 gold, then 5, then +5 each time up to 50), like Classic's respec.
+  27 Oct 2026 (v40).
+  In a raid the hero always takes his specialization's place.
+  (The inspection's chance follows the strangers' mastery and the level since 13 Nov 2026, issue #114, `dungeons-and-finder.md`.)
+- Rerolls return: a real roster of heroes, each with his own progression; one guild per faction with its friends, shared by the faction's heroes (a recruit of the Alliance does not follow a Horde reroll); the finder reputation (`rep`) is shared per faction; zone-faction reputations stay per hero as in Classic.
+  3 Nov 2026 (reverses the rejection of alts on 23 Oct 2026).
+  The save moves to v5 (`groupe-aleatoire-v5`, a roster, `azeroth-idle-v5` since issue #89); a v4 save becomes a roster of one.
+- Only the selected hero, the one who was in the world when leaving, catches up the absence; two heroes never idle in parallel and the shared guild is not caught up twice.
+  3 Nov 2026.
+- The dungeon set is the specialization's, not the class's: among the class's sets, the specialization aims first at those it takes in Need (rule of rolls, fit >= 0.75), inventing no set.
+  3 Nov 2026.
+  « a healer won't need what a dps needs (for druid, they would need intel vs strength) ».
+  Consequence: the feral druid's set (5 pieces, all at Scholomance) is done in about 6 h against about 143 h for Wildheart: faithful to Classic but a shorter endgame.
+- Strangers are real players: a unique name serving as identifier, generated equipment at the encounter with the same calculation as the hero, saved guild members find items in the background « like they were playing the game on their end »; names are 3 or 4 fantasy syllables end to end (about 5.9 million names).
+  4 Nov 2026 (v93).
+  Why: at equal level and different item level DPS barely differed in dungeons (a single multiplier; weapons ignored it); 144,000 names « would be past in a matter of days ».
+  Purples come only from raids with the hero; members alone stop at what dungeons and the road give.
+  The average strength of a stranger stays the mannequin's, with real differences around it.
+  A real inspection window (right click), which reads and puts nothing on; Leroï stays one person who can be met again; a recruit keeps his level instead of being brought near the hero's.
+  « when you encounter a player he is unique ».
+- Competing guilds: not every encountered player can be recruited; the share in a guild depends on the hero's level (15 % at 1, 65 % at 60), the guild is deduced from the name (no draw, no save), « <{guildname}> » shows on the floating name and profile (green for the hero's own members), a player in a guild groups like the others but cannot be recruited, even as a friend before the charter.
+  5 Nov 2026 (v96).
+  « every player you encounter is able to be recruited, it's not the case in real life ».
+- Every person has a Mastery (`mastery`, « Maîtrise » on screen; `skill` is the professions), derived from the name's hash, never from a stream; 50 plays as before, and it weighs on damage and healing as a percentage, zero at 50; the hero has one like everybody and it rises with the bosses fought, for him as for present members and friends.
+  The pro's group bonus (+11 % damage for all) is gone: a pro is simply a better player.
+  6 Nov 2026 (v104).
+  « Yes, same rule ».
+- Each person carries behaviour tags (26 in all: the old 9, the 4 requested (Noob, Pro, Tryharder, Slacker, Ragequiter…), 13 proposed), with no real-world archetypes; a member keeps all his tags, good and bad, and plays them in guild dungeons; each tag has a one-line rule (`tagLines`) shown in a tooltip wherever it appears.
+  6-7 Nov 2026.
+- The guild has a Renown (« Renommée », apart from the finder reputation), earned in a dungeon with 4 of 5 from the guild and in raids, which decides who accepts to join; it falls a little after a failed guild dungeon or raid and when a member leaves angry; a recruit waits for a renown rank (« Respectée » for a pro), even a friend before the charter.
+  6-7 Nov 2026.
+- Mastery is hidden for everyone but the hero: contacts, candidates, strangers and members (« adding them, revealing, then kicking is bad and kind of a trick »).
+  Every recruit enters « À l'essai » (Classic's Initiate) and is then made titular or rejected, one single recruitment path; a trial is a member in everything (roster place, loyalty, gear, companion, guild places, raid night).
+  A common « Évaluer » button on any member reveals his mastery by playing with him (4 at a time, the group of five less the hero; knowledge 0-100 rises only with the hero: 1.5 per minute on the road, +10 per dungeon boss, +20 per raid boss, half on a wipe; shown by tiers: `?`, the word (25), a 15-wide range not centred (60), the number (100)).
+  7 Nov 2026 (v105-v106).
+  « all "Maitrise" should be hidden, even for candidates »; « wouldn't it make it easier to have one common button to reveal the mastery ? »
+  Contacts and candidates announce their level by a phrase, never a number (some over- or under-state it: a booster by two tiers, a noob, toxic or tryhard by one, a prudent or casual under by one; the others are frank 70 % of the time).
+  Kicking too often costs renown (5, 10, 20 then 40 by recent kicks, -1 per 12 h of play; free once a behaviour tag (ninja, greedy, toxic, ragequit, quitter, AFK, Leeroy) has been seen, never for a noob): « I'd rather have people invest in low Maîtrise than just kick and recruit ».
+  Training waits for the evaluation, costs gold and absence time « for the moment, but maybe move to ingame $$ that could be gained and spent to "buys" addons, training ect... ».
+  (Training is allowed from the range, insight 60, since 13 Nov 2026, issue #76, see below; it stays in gold, issue #18, `economy.md`.)
+  A trial that is rejected costs nothing and is forgotten; a titular gains 10 loyalty.
+  (Since 15 Nov 2026 a rejected trial is kept in « Anciens membres » and can be invited again, issue #76, see below.)
+- In a dungeon, as in Classic, one enters with the group one is in: nobody joins if he was not in the group before the registration, so a trial comes as a member, by the companion and the guild places.
+  7 Nov 2026.
+  A conscious exception to the idea rejected as « Groupes constitués dans le finder », which guild places had already bent.
+- Racial traits become Classic's real racials.
+  10 Nov 2026 (issue #19, to build).
+  « Let's change them to Classic's real racials since we use real Classic sumulation ».
+- The trial and the evaluation: the evaluation speeds and the kick scale (`guild.audit`, `guild.kick`) are kept, changed only if they feel wrong in play; a rejected trial can be re-invited when met again (the person stays in the world); training is allowed from the range (insight 60), no longer only at full knowledge; road partners' tags act wherever they make sense, not only in dungeons (an « afk » partner idles on the road, a « leeroy » pulls early, a « ninja » rolls need on loot they don't need).
+  13 Nov 2026 (issue #76, to build).
+  As built, 15 Nov 2026 (the owner: « OK with the recommendations »): a stranger who isn't recruited is never met again, so a rejected trial goes to a « former members » list of the guild (« Anciens membres », 10 at most, their note and evaluation kept), from which « Réinviter à l'essai » asks them again by a contact's path (the renown gate, then a yes at the recruit chance); a recruit removed before the charter goes there too.
+  Training from the range: while only the range is known, the price and the gain are reckoned at the range's middle (« environ »), and the return line says the mastery rose without its number, so neither gives the hidden value away.
+  Road partners' tags: afk, leeroy and ninja already acted on the road (the road's incidents and Group Loot); the others join where the road has the moment: greedy and generous in the road's roll, ragequit after a lost Need, tryhard, quitter (at its own chance) and toxic when the group falls, the under-geared tank as a road incident.
+- No friends list any more: the game focuses on guildmates. A good teammate is recruited straight into the guild-to-be: before the charter the recruits are its future members (they sign it, as friends do today), shown in the guild window, and the founding titularises them; a player of another guild stays unrecruitable.
+  What « friend » carries moves to the recruits or goes: the evaluation (#76) applies to members and recruits; the roster sides' shared `friends` (`RosterV5`) goes, with its sanitizer.
+  The share of players in a guild (15 % at 1 → 65 % at 60) is kept; the other guilds' own life (poaching, ranking) waits in #120.
+  13 Nov 2026 (issue #77, to build).
+  « All advice. But I think we should remove the notion of friend list, and rather just focus on Guild mates ».
+  Supersedes the friends list (23 Oct 2026) and « even as a friend before the charter » (5 and 7 Nov 2026).
+  As built, 15 Nov 2026: one list, the guild's members, before and after the charter (the cap before it is the first tier's 10); recruits never queue nor raid before the founding; the save's `friends` is dropped without a version bump (dev saves are disposable).
+- The guild window, 13 Nov 2026 (issue #75, every point as advised): a « Masquer hors ligne » filter, remembered (per hero, in the settings); one free-text note per member (Classic's public and officer notes in one, 31 characters), saved with the guild and shown in their pane; a stranger's profile (the member's pane: class, mastery as the hero may read it, tags, gear score) from the party frame's unit menu, « Profil » beside « Inspecter »; the guild window no longer covers the party frames; a stranger's mastery (what the hero can read: « ? » and what they say of themselves) in their frame's tooltip and in that pane.
+
+## Rejected
+
+- Two characters levelling in the zone from the start.
+  Why: in the zone the hero is alone; the companion only arrives as the reward of a recruitment. 20 Oct 2026.
+- Starting with 5 characters.
+  Why: see the cardinal rule of a single hero. 20 Oct 2026.
+- Fixing, on load, saves whose race/class pair is impossible (keep the class, change the race).
+  Why: nothing is online, losing them does not matter. 23 Oct 2026.
+- Refusing guild members too high for a dungeon.
+  Why: the owner prefers WoW's rule, XP shared by level. 24 Oct 2026.
+- A direct chance to leave at bad reputation ranks.
+  Why: loyalty drifts with the rank and makes them leave under 10. 24 Oct 2026.
+- Classic's monthly decrease of the respec price.
+  Why: it would need a real date, like the raid week. 27 Oct 2026.
+- Granting purples to guild members outside the raids with the hero (a small share of real raid loot each week at 60).
+  Rejected 4 Nov 2026: the owner reserves them to raids with him.
+- Showing members' mastery (or a candidate's) as a number.
+  Why: hidden, revealed by playing together; kicking and recruiting must not be a trick. 7 Nov 2026.
+- A pro's group bonus of +11 % damage.
+  Why: a pro is a better player. 6 Nov 2026.
+- No more invitations in a zone with no quests left, to free a stuck partner.
+  Why: a partner who arrived when one quest was left, or who saw an abandoned one, stayed stuck anyway; he finishes his own quests instead. 25 Oct 2026.

@@ -1,0 +1,4 @@
+/* Money as WoW's money frame: each amount, then its coin. */
+.money{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.money>span{display:inline-flex;align-items:center;gap:2px}
+#bagMoney{margin-left:auto}

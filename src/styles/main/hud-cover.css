@@ -1,0 +1,5 @@
+/* the game's world map covers the HUD: the minimap, the outing bar, the tracker would peek around the frame and its panel */
+.screen:has(#wMap.mframed:not([hidden])) :is(.mini,#trip,#tracker,#meter,#qpill){visibility:hidden}
+/* the Town window's tabs would cover the outing bar's left end (the outing waits meanwhile); hidden, not [hidden], so
+   what --trip-up lifts stays put */
+.screen:has(#wTown:not([hidden])) #trip{visibility:hidden}

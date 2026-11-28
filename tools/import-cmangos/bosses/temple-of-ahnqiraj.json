@@ -1,0 +1,894 @@
+{
+  "instance": "Temple of Ahn'Qiraj",
+  "bosses": [
+    {
+      "entry": 15263,
+      "name": "The Prophet Skeram",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_skeram.cpp",
+      "casts": [
+        {
+          "spell": 26192,
+          "name": "Arcane Explosion",
+          "initial": [
+            6000,
+            12000
+          ],
+          "repeat": [
+            8000,
+            18000
+          ],
+          "target": "self",
+          "note": "Arcane Explosion: only cast when at least (raid size / 10 + 1) players are within melee reach, otherwise rechecked every 1 s"
+        },
+        {
+          "spell": 26194,
+          "name": "Earth Shock",
+          "initial": [
+            1200,
+            1200
+          ],
+          "repeat": [
+            2500,
+            2500
+          ],
+          "target": "victim",
+          "note": "Earth Shock: only when the victim is out of melee reach (after about 1 s of checks); the action rechecks every 0.5 s"
+        }
+      ],
+      "left": [
+        {
+          "what": "True Fulfillment (785): first at 15 s, then every 20-30 s, on the nearest player after the tank",
+          "spell": 785,
+          "why": "a charm the game does not play: the whole spell is left out, as its other auras (+300 % damage, +300 % attack speed) are the charmed player's, never a buff on the target"
+        },
+        {
+          "what": "Blink: every 30-45 s then 10-30 s, he and his images teleport to one of the three platforms (4801, 8195, 20449), resetting threat and stopping melee for 2 s",
+          "spell": 4801,
+          "why": "teleport"
+        },
+        {
+          "what": "Splits into images at 75 %, 50 % and 25 % life: Summon Images (747) and Initialize Images (794) make images that take the life percent; images teleport with the boss",
+          "spell": 747,
+          "why": "summons of copies of the boss"
+        },
+        {
+          "what": "Images use the same AI (Arcane Explosion, True Fulfillment, Earth Shock)",
+          "why": "cast by other creatures"
+        },
+        {
+          "what": "The mind control is the True Fulfillment aura (785), which also gives the target the additional buff 2313",
+          "spell": 2313,
+          "why": "effect of the aura"
+        }
+      ]
+    },
+    {
+      "entry": 15516,
+      "name": "Battleguard Sartura",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_sartura.cpp",
+      "casts": [
+        {
+          "spell": 26083,
+          "name": "Whirlwind",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            25000
+          ],
+          "target": "self",
+          "note": "Whirlwind (the dump spell bar lists 26084 instead)"
+        },
+        {
+          "spell": 25174,
+          "name": "Sundering Cleave",
+          "initial": [
+            2000,
+            5000
+          ],
+          "repeat": [
+            2000,
+            5000
+          ],
+          "target": "victim",
+          "note": "Sundering Cleave"
+        },
+        {
+          "spell": 8269,
+          "name": "Enrage",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            25
+          ],
+          "note": "Enrage at 25 % life"
+        },
+        {
+          "spell": 27680,
+          "name": "Berserk",
+          "initial": [
+            600000,
+            600000
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Berserk after 10 minutes"
+        }
+      ],
+      "left": [
+        {
+          "what": "Whirlwind threat: at each whirlwind tick the spell script wipes the threat and puts a random player on top",
+          "spell": 26083,
+          "why": "threat handling by a spell script"
+        },
+        {
+          "what": "Three Sartura's Royal Guards (add) fight with her",
+          "why": "adds, cast by other creatures"
+        }
+      ]
+    },
+    {
+      "entry": 15510,
+      "name": "Fankriss the Unyielding",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_fankriss.cpp",
+      "casts": [
+        {
+          "spell": 25646,
+          "name": "Mortal Wound",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            7000,
+            14000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 720,
+          "name": "Entangle",
+          "initial": [
+            15000,
+            20000
+          ],
+          "repeat": [
+            25000,
+            55000
+          ],
+          "target": "other",
+          "note": "Entangle: the script picks one of 720, 731 and 1121 at random each time; only 720 is kept here"
+        }
+      ],
+      "left": [
+        {
+          "what": "Entangle variants 731 and 1121, used at random with 720",
+          "spell": 731,
+          "why": "the script rolls which of the three, the field holds one spell per entry"
+        },
+        {
+          "what": "Summon Worm: every 30-50 s, then 22-70 s, a wave of 1 to 3 Spawn of Fankriss, one spell each (518, 25831, 25832) shuffled",
+          "spell": 518,
+          "why": "summon of adds with a random spell choice"
+        },
+        {
+          "what": "Each Entangle also casts a Spawn Veknis Hatchling spell (26630, 26631 or 26632); the first Entangle casts the two others as well",
+          "spell": 26630,
+          "why": "summons of adds"
+        }
+      ]
+    },
+    {
+      "entry": 15543,
+      "name": "Princess Yauj",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_bug_trio.cpp",
+      "casts": [
+        {
+          "spell": 25807,
+          "name": "Great Heal",
+          "initial": [
+            20000,
+            30000
+          ],
+          "repeat": [
+            10000,
+            30000
+          ],
+          "target": "self",
+          "hp": [
+            0,
+            99
+          ],
+          "note": "Great Heal: only when her life is below 100 %"
+        },
+        {
+          "spell": 26580,
+          "name": "Fear",
+          "initial": [
+            12000,
+            24000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self",
+          "note": "Fear: also resets threat"
+        },
+        {
+          "spell": 3242,
+          "name": "Ravage",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            10000,
+            15000
+          ],
+          "target": "victim",
+          "note": "Ravage"
+        }
+      ],
+      "left": [
+        {
+          "what": "Dies with Bloody Death (25770) when consumed",
+          "spell": 25770,
+          "why": "scripted"
+        },
+        {
+          "what": "Dispel (25808): first at 10-30 s, then every 10-15 s, on ally",
+          "spell": 25808,
+          "why": "models nothing the fight plays (the importer refused it); Dispel on a friendly creature (the Bug Trio) with a dispellable effect"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 25789,
+          "name": "Summon Yauj Brood",
+          "why": "Yauj's death ability (boss_bug_trio.cpp 207, 319-330): ten of Yauj's Brood; the encounter script, issue #158"
+        },
+        {
+          "spell": 17683,
+          "name": "Full Heal",
+          "why": "Consume: when one of the trio falls, the survivors reach its body and heal to full (boss_bug_trio.cpp 149-160); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 15511,
+      "name": "Lord Kri",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_bug_trio.cpp",
+      "casts": [
+        {
+          "spell": 26350,
+          "name": "Cleave",
+          "initial": [
+            4000,
+            8000
+          ],
+          "repeat": [
+            5000,
+            12000
+          ],
+          "target": "victim",
+          "note": "Cleave"
+        },
+        {
+          "spell": 25812,
+          "name": "Toxic Volley",
+          "initial": [
+            6000,
+            30000
+          ],
+          "repeat": [
+            15000,
+            25000
+          ],
+          "target": "self",
+          "note": "Toxic Volley"
+        },
+        {
+          "spell": 3391,
+          "name": "Thrash",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            2000,
+            6000
+          ],
+          "target": "self",
+          "note": "Thrash"
+        }
+      ],
+      "left": [
+        {
+          "what": "Death: Summon Cloud (26590) summons a poison cloud (15933) on death or when consumed",
+          "spell": 26590,
+          "why": "a creature with a persistent area aura (Toxic Vapors 25786) the fight cannot place; left out of the encounter script (the owner, 2026-11-16, issue #158)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 17683,
+          "name": "Full Heal",
+          "why": "Consume: when one of the trio falls, the survivors reach its body and heal to full (boss_bug_trio.cpp 149-160); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 15544,
+      "name": "Vem",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_bug_trio.cpp",
+      "casts": [
+        {
+          "spell": 26561,
+          "name": "Berserker Charge",
+          "initial": [
+            15000,
+            27000
+          ],
+          "repeat": [
+            8000,
+            16000
+          ],
+          "target": "ranged",
+          "note": "Berserker Charge: a random player outside melee reach; the first timer is rolled once when the creature is built"
+        },
+        {
+          "spell": 18670,
+          "name": "Knock Away",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            10000,
+            20000
+          ],
+          "target": "victim",
+          "note": "Knock Away"
+        },
+        {
+          "spell": 19128,
+          "name": "Knockdown",
+          "initial": [
+            5000,
+            8000
+          ],
+          "repeat": [
+            15000,
+            20000
+          ],
+          "target": "victim",
+          "note": "Knockdown"
+        }
+      ],
+      "left": [
+        {
+          "what": "The dump spell bar lists Berserk (26662) for Vem; the script never casts it",
+          "spell": 26662,
+          "why": "not in the script, no timer to read"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 25790,
+          "name": "Vengeance",
+          "why": "Vem's death ability (boss_bug_trio.cpp 258): the survivors' haste and damage; the encounter script, issue #158"
+        },
+        {
+          "spell": 17683,
+          "name": "Full Heal",
+          "why": "Consume: when one of the trio falls, the survivors reach its body and heal to full (boss_bug_trio.cpp 149-160); the encounter script, issue #158"
+        }
+      ]
+    },
+    {
+      "entry": 15509,
+      "name": "Princess Huhuran",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_huhuran.cpp",
+      "casts": [
+        {
+          "spell": 26051,
+          "name": "Frenzy",
+          "initial": [
+            25000,
+            35000
+          ],
+          "repeat": [
+            10000,
+            20000
+          ],
+          "target": "self",
+          "note": "Frenzy; disabled once Berserk is cast"
+        },
+        {
+          "spell": 26050,
+          "name": "Acid Spit",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            5000,
+            10000
+          ],
+          "target": "victim",
+          "note": "Acid Spit"
+        },
+        {
+          "spell": 26053,
+          "name": "Noxious Poison",
+          "initial": [
+            10000,
+            20000
+          ],
+          "repeat": [
+            12000,
+            24000
+          ],
+          "target": "random",
+          "note": "Noxious Poison"
+        },
+        {
+          "spell": 26180,
+          "name": "Wyvern Sting",
+          "initial": [
+            35000,
+            45000
+          ],
+          "repeat": [
+            25000,
+            35000
+          ],
+          "target": "self",
+          "note": "Wyvern Sting: the spell finds its targets"
+        },
+        {
+          "spell": 26068,
+          "name": "Berserk",
+          "initial": [
+            300000,
+            300000
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Berserk after 5 minutes; the script also casts it under 30 % life (next entry): one Berserk a fight in all"
+        },
+        {
+          "spell": 26068,
+          "name": "Berserk",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            30
+          ],
+          "note": "Berserk under 30 % life; same spell as the entry above, cast once a fight in total"
+        }
+      ],
+      "left": [
+        {
+          "what": "Wyvern Sting damage (26233) on expiry or dispel (500 or 3000 Nature)",
+          "spell": 26233,
+          "why": "effect of the aura, scripted in the aura"
+        },
+        {
+          "what": "Frenzy and Berserk trigger Poison Bolt Volley (26052) on the 15 closest players",
+          "spell": 26052,
+          "why": "triggered by the aura"
+        }
+      ]
+    },
+    {
+      "entry": 15276,
+      "name": "Emperor Vek'lor",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_twinemperors.cpp",
+      "casts": [
+        {
+          "spell": 26006,
+          "name": "Shadow Bolt",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            2000,
+            2000
+          ],
+          "target": "victim",
+          "note": "Shadow Bolt"
+        },
+        {
+          "spell": 26607,
+          "name": "Blizzard",
+          "initial": [
+            15000,
+            20000
+          ],
+          "repeat": [
+            15000,
+            30000
+          ],
+          "target": "random",
+          "note": "Blizzard"
+        },
+        {
+          "spell": 568,
+          "name": "Arcane Burst",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            5000,
+            5000
+          ],
+          "target": "self",
+          "note": "Arcane Burst: only when a player is in its radius"
+        },
+        {
+          "spell": 27897,
+          "name": "Enrage",
+          "initial": [
+            900000,
+            900000
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Frenzy after 15 minutes"
+        }
+      ],
+      "left": [
+        {
+          "what": "Explode Bug (804) on the Qiraji Scarabs and Scorpions (15316, 15317) every 10-17 s",
+          "spell": 804,
+          "why": "the room's bugs are left out (the owner, 2026-11-16, issue #158)"
+        },
+        {
+          "what": "Heal Brother (7393) on Vek'nilash when he is near",
+          "spell": 7393,
+          "why": "never cast: the raid keeps the two apart, as Classic's tanks did (the owner, 2026-11-16, issue #158)"
+        },
+        {
+          "what": "Fights at range (40 yards) and does not melee",
+          "why": "movement"
+        }
+      ]
+    },
+    {
+      "entry": 15275,
+      "name": "Emperor Vek'nilash",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_twinemperors.cpp",
+      "casts": [
+        {
+          "spell": 26007,
+          "name": "Uppercut",
+          "initial": [
+            14000,
+            29000
+          ],
+          "repeat": [
+            15000,
+            30000
+          ],
+          "target": "melee",
+          "note": "Uppercut"
+        },
+        {
+          "spell": 26613,
+          "name": "Unbalancing Strike",
+          "initial": [
+            8000,
+            18000
+          ],
+          "repeat": [
+            8000,
+            20000
+          ],
+          "target": "victim",
+          "note": "Unbalancing Strike"
+        },
+        {
+          "spell": 27680,
+          "name": "Berserk",
+          "initial": [
+            900000,
+            900000
+          ],
+          "target": "self",
+          "once": true,
+          "note": "Berserk after 15 minutes"
+        }
+      ],
+      "left": [
+        {
+          "what": "Mutate Bug (802) on the Qiraji Scarabs and Scorpions (15316, 15317) every 7-14 s then 10-17 s; the bug turns hostile and gets Virulent Poison (22413)",
+          "spell": 802,
+          "why": "the room's bugs are left out (the owner, 2026-11-16, issue #158)"
+        },
+        {
+          "what": "Double Attack (18943) as an aura at reset",
+          "spell": 18943,
+          "why": "aura cast outside combat"
+        },
+        {
+          "what": "Heal Brother (7393) on Vek'lor when he is near; shared life as for Vek'lor",
+          "spell": 7393,
+          "why": "never cast: the raid keeps the two apart, as Classic's tanks did (the owner, 2026-11-16, issue #158); the shared life is the encounter script (boss-scripts/twins.ts)"
+        }
+      ]
+    },
+    {
+      "entry": 15299,
+      "name": "Viscidus",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_viscidus.cpp",
+      "casts": [
+        {
+          "spell": 25993,
+          "name": "Poison Shock",
+          "initial": [
+            7000,
+            12000
+          ],
+          "repeat": [
+            7000,
+            12000
+          ],
+          "target": "self",
+          "note": "Poison Shock"
+        },
+        {
+          "spell": 25991,
+          "name": "Poison Bolt Volley",
+          "initial": [
+            10000,
+            15000
+          ],
+          "repeat": [
+            10000,
+            15000
+          ],
+          "target": "self",
+          "note": "Poison Bolt Volley"
+        }
+      ],
+      "left": [
+        {
+          "what": "Freeze counters: each frost spell that hits counts (100 slows him with 26034, 150 slows more with 26036, 200 freezes him with 25937); then 50 melee hits cracks, 100 shatters, 150 explodes him",
+          "spell": 25937,
+          "why": "played by the encounter script (boss-scripts/viscidus.ts): the hit counters, the freeze, the shatter and the globs; the frost hits and the melee blows are counted from the blows the raid deals"
+        },
+        {
+          "what": "Explosion: Viscidus Explode (25938) summons up to 20 Globs (15667, 5 % life each; Summon Globs 25885) and goes invisible and stunned; globs walking back rejoin and heal him (Viscidus Grows 25897)",
+          "spell": 25938,
+          "why": "played by the encounter script: the shatter summons the globs (the creature of 25865) and Viscidus stands out of the fight until they rejoin or fall"
+        },
+        {
+          "what": "Under 10 % life when shattered, Viscidus Suicide (26002 via 26003) kills him",
+          "spell": 26003,
+          "why": "played by the encounter script: the shatter under 10 % life, or every glob down, kills him (death prevention keeps him at 1 life otherwise)"
+        },
+        {
+          "what": "Aggro: Membrane (25994), a damage reduction, and Weakness (25926), the frost-proc aura",
+          "spell": 25994,
+          "why": "auras cast at the pull"
+        },
+        {
+          "what": "Toxin (26575) and the toxic slime cloud (25989)",
+          "spell": 26575,
+          "why": "declared in the script, cast by the slime"
+        },
+        {
+          "what": "Summon Toxic Slime (26584): first at 30-30 s, then every 30-30 s, on random",
+          "spell": 26584,
+          "why": "models nothing the fight plays (the importer refused it); Summon Toxic Slime: the cast makes the target spawn a slime (26577)"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 25994,
+          "name": "Membrane of Viscidus",
+          "why": "laid on himself at the pull and again each time he is back to normal (boss_viscidus.cpp Aggro and SetPhase NORMAL): -51 % damage taken; the encounter script takes it off while he is shattered (HandleExplode)"
+        },
+        {
+          "spell": 26034,
+          "name": "Viscidus Slowed",
+          "why": "100 frost hits slow him (SetPhase SLOWED: melee haste -19 %); the encounter script (viscidus.ts)"
+        },
+        {
+          "spell": 26036,
+          "name": "Viscidus Slowed More",
+          "why": "150 frost hits slow him more (SetPhase SLOWED_MORE: melee haste -44 %); the encounter script"
+        },
+        {
+          "spell": 25937,
+          "name": "Viscidus Freeze",
+          "why": "200 frost hits freeze him (SetPhase FROZEN: a stun of 15 s); the encounter script"
+        },
+        {
+          "spell": 25865,
+          "name": "Summon Glob of Viscidus",
+          "why": "the shatter brings out one Glob of Viscidus (creature 15667) for each 5 % of his life left (ViscidusSummonGlobs: spells 25865-25884, one each); the encounter script summons the creature this spell names"
+        }
+      ]
+    },
+    {
+      "entry": 15517,
+      "name": "Ouro",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_ouro.cpp",
+      "casts": [
+        {
+          "spell": 26103,
+          "name": "Sweep",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self",
+          "note": "Sweep"
+        },
+        {
+          "spell": 26102,
+          "name": "Sand Blast",
+          "initial": [
+            25000,
+            25000
+          ],
+          "repeat": [
+            25000,
+            25000
+          ],
+          "target": "self",
+          "note": "Sand Blast: the script then wipes the threat of the hit targets"
+        },
+        {
+          "spell": 18941,
+          "name": "Double Attack",
+          "initial": [
+            1000,
+            10000
+          ],
+          "repeat": [
+            7000,
+            13000
+          ],
+          "target": "self",
+          "note": "Double Attack"
+        },
+        {
+          "spell": 26616,
+          "name": "Boulder",
+          "initial": [
+            0,
+            0
+          ],
+          "repeat": [
+            2500,
+            2500
+          ],
+          "target": "random",
+          "hp": [
+            0,
+            20
+          ],
+          "outOfReach": true,
+          "note": "Boulder: only in his berserk, under 20 % life (boss_ouro.cpp 114: the action starts disabled, the berserk at 249-252 starts it 0.5 s later), and only when the victim is out of melee reach (`outOfReach`, 284-290: after about 1 s of checks); the action rechecks every 0.5 s"
+        },
+        {
+          "spell": 26615,
+          "name": "Berserk",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            20
+          ],
+          "note": "Berserk under 20 % life; the script then stops submerging and starts Boulder at once"
+        }
+      ],
+      "left": [
+        {
+          "what": "Submerge every 90 s, or after 10 s without anyone in melee: Submerge Visual (26063), 5 dirt mounds (26058) and a trigger (26284); Ouro despawns and returns later with his life percent; the mounds summon Scarabs (26060)",
+          "spell": 26063,
+          "why": "submerge and adds"
+        },
+        {
+          "what": "Emerge: Birth (26586), then 4 s later Ground Rupture (26100) on the victim",
+          "spell": 26100,
+          "why": "scripted spawn sequence"
+        },
+        {
+          "what": "Summon Base (26133) at respawn, a gameobject",
+          "spell": 26133,
+          "why": "gameobject"
+        },
+        {
+          "what": "Dirt Mounds cast Quake (26093) every 1 s through the passive 26092",
+          "spell": 26092,
+          "why": "spells cast by other creatures"
+        }
+      ]
+    },
+    {
+      "entry": 15727,
+      "name": "C'Thun",
+      "source": "mangos-classic scripts/kalimdor/temple_of_ahnqiraj/boss_cthun.cpp and classic-db Updates/4713_TDB-0541_cthun.sql (no list for entry 15727 itself)",
+      "casts": [
+        {
+          "spell": 26134,
+          "name": "Eye Beam",
+          "initial": [
+            22000,
+            22000
+          ],
+          "repeat": [
+            2000,
+            3000
+          ],
+          "weight": 2,
+          "target": "random"
+        }
+      ],
+      "left": [
+        {
+          "what": "The body (15727) has no spell list in the database and no cast in the script: its work is periodic summon auras, the transformation and the vulnerability window, so it was silent. The fight is one boss here, and the one damage that reaches the raid in both phases is the Eye Beam, which the Eye of C'Thun (15589, list 1558900: 22 s then every 2-3 s, weight 2, a random player) casts in the first phase and the Giant Eye Tentacles (15334, list 1533400: 3 s then every 2-3 s, a random player) in the second: it is played here with the Eye's own timers (the owner, issue #74: « C'Thun's body is silent »)",
+          "spell": 26134,
+          "why": "kept in casts: borrowed from the creatures that cast it, since this fight has no separate entry for them"
+        },
+        {
+          "what": "Not this creature: Eye of C'Thun (15589): Rotate Trigger 26137 (45 s then every 85 s, weight 2, on itself), the Dark Glare's rotation",
+          "spell": 26137,
+          "why": "cast by another creature (the first-phase eye, a separate entry); a script effect that models nothing the fight plays"
+        },
+        {
+          "what": "Not this creature: Eye Tentacle (15726, list 1572600): Mind Flay 26143 (2 s then every 10-12 s, a random player); Claw Tentacle shares that list id and has Hamstring 26141 (2-3 s then every 5-6 s, the tank)",
+          "spell": 26143,
+          "why": "cast by other creatures"
+        },
+        {
+          "what": "Not this creature: Giant Eye Tentacle (15334, list 1533400): Eye Beam 26134 (3 s then every 2-3 s, random player); Giant Claw Tentacle (15728, list 1572800): Hamstring 26211 and Thrash 3391",
+          "spell": 26134,
+          "why": "cast by other creatures"
+        },
+        {
+          "what": "Phase 2: Transform (26232) and Carapace of C'Thun (26156), a damage immunity aura, then periodic auras that summon Eye Tentacles (26769), Giant Eye Tentacles (26766), Giant Claw Tentacles (26213) and Mouth Tentacles (26236), the latter teleporting the target into the stomach (Digestive Acid 26476)",
+          "spell": 26232,
+          "why": "periodic summon auras and a transformation"
+        },
+        {
+          "what": "Stomach: two Flesh Tentacles must die inside; then C'Thun is vulnerable (26235) for 45 s and the carapace and tentacles return",
+          "spell": 26235,
+          "why": "scripted mechanic"
+        },
+        {
+          "what": "The first phase belongs to the Eye of C'Thun: Dark Glare (26029) through the rotate spells, Eye Beam initial volley 32950 on the victim",
+          "spell": 26029,
+          "why": "cast by the other creature"
+        }
+      ]
+    }
+  ]
+}

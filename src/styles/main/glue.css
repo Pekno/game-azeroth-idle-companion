@@ -1,0 +1,15 @@
+/* the glue screens (ui/login.ts, ui/charselect.ts): the client's glue pictures as CSS variables on the screen (ui/skin.ts) */
+.glue{position:absolute;inset:0;z-index:70;background:#000;isolation:isolate;color:#fff;text-shadow:0 1px 0 #000}
+.glue .world{z-index:-1}
+.glue>*{position:absolute}
+.glue>.world{position:absolute}
+.wlogo{left:18px;top:10px;width:calc(var(--wlogo-w) * 2 / 3);height:calc(var(--wlogo-h) * 2 / 3);background:var(--wlogo) 0 0/100% 100% no-repeat;image-rendering:pixelated;pointer-events:none}
+.glue .fwin{filter:none}
+.llabel{font-size:14px;color:#ffd100;white-space:nowrap}
+.geb{display:flex;align-items:center;height:auto;padding:0 6px;border:solid transparent;border-width:0 var(--geb-cap);border-image:var(--geb) 0 var(--geb-sl) fill / 0 var(--geb-cap) stretch;background:none;color:#fff;font:inherit;font-size:16px;text-align:left;image-rendering:pixelated;user-select:text;outline:0}
+.glue .fwin>.geb{box-sizing:border-box}
+.geb.cur::after{content:'';width:9px;height:2px;margin-left:1px;margin-top:10px;background:#fff;animation:gcaret 1s steps(1) infinite}
+@keyframes gcaret{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.geb.cur::after{animation:none}}
+.lpbar{overflow:hidden}
+.lpbar>i{display:block;height:100%;width:0;background:#e8b84a;image-rendering:pixelated}

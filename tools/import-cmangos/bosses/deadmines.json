@@ -1,0 +1,84 @@
+{
+  "instance": "The Deadmines",
+  "bosses": [
+    {
+      "entry": 646,
+      "name": "Mr. Smite",
+      "source": "mangos-classic scripts/eastern_kingdoms/deadmines/boss_mr_smite.cpp",
+      "casts": [
+        {
+          "spell": 6432,
+          "name": "Smite Stomp",
+          "initial": [
+            0,
+            0
+          ],
+          "target": "self",
+          "once": true,
+          "hp": [
+            0,
+            66
+          ],
+          "note": "Smite Stomp at the phase 1 to 2 change (below 66 %); it is cast again below 33 %, see left"
+        },
+        {
+          "spell": 6435,
+          "name": "Smite Slam",
+          "initial": [
+            9000,
+            9000
+          ],
+          "repeat": [
+            11000,
+            11000
+          ],
+          "target": "victim",
+          "hp": [
+            0,
+            33
+          ],
+          "note": "phase 3 only; its timer only counts down in phase 3"
+        }
+      ],
+      "left": [
+        {
+          "what": "Smite Stomp is cast a second time when life drops below 33 % (phase 2 to 3)",
+          "spell": 6432,
+          "why": "a second one-shot at another threshold, the format has one window per cast"
+        },
+        {
+          "what": "Nimble Reflexes aura on himself from the reset, removed at the first stomp (phase 1 only)",
+          "spell": 6433,
+          "why": "a passive aura, not a timed cast"
+        },
+        {
+          "what": "Thrash aura cast on himself at the start of phase 2 (66 % to 33 %), removed at the second stomp",
+          "spell": 12787,
+          "why": "a passive aura applied by the phase change"
+        },
+        {
+          "what": "At each stomp he stops attacking, walks to a chest, changes weapons (axe, then hammer) and resumes (equipment phase, a few seconds without attacks)",
+          "why": "a scripted pause the fields cannot express"
+        },
+        {
+          "what": "If he reaches phase 3 straight from phase 1 with life below 33 %, he casts Smite's Hammer after equipping",
+          "spell": 6436,
+          "why": "an edge case of the equip phase"
+        }
+      ]
+    },
+    {
+      "entry": 643,
+      "name": "Sneed",
+      "source": "classic-db/ACID/acid_classic.sql row 64301 (no script in scripts/eastern_kingdoms/deadmines/)",
+      "silent": "his one cast in ACID, Disarm, is no effect the fight plays: he only melees",
+      "left": [
+        {
+          "what": "Disarm on his target (6-18 s, then every 62-86 s)",
+          "spell": 6713,
+          "why": "the fight plays no disarm"
+        }
+      ]
+    }
+  ]
+}

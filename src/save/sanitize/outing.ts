@@ -1,0 +1,107 @@
+import { CONFIG } from '../../sim/config.ts';
+import type { PvpEnemy } from '../../sim/pvp.ts';
+import type { Gender } from '../../sim/types.ts';
+import { GENDERS } from '../../sim/types.ts';
+import { NODE_KINDS, type NodeKind } from '../../sim/zone.ts';
+import type { OutingNodeSave, OutingSave, QuestPlanSave, SaveV4 } from '../schema.ts';
+import { OUTING_STATES } from '../schema.ts';
+import type { Ctx } from './context.ts';
+import { lootV4 } from './loot.ts';
+import { QUEST_ENTRY_MAX } from './quests.ts';
+import { type Obj, isObj, list, num, oneOf } from './shared.ts';
+
+/* The outing under way, and when the save was written. */
+
+/**
+ * The outing under way: its shape only (at most CONFIG.zone.outing.max steps, quests by index, life 0..100); its zone
+ * and monsters are checked against the content on load (sim/resume.ts). A broken one is no outing: a new one from the inn.
+ */
+export function outingV4(raw: unknown): OutingSave | null {
+  if (!isObj(raw) || typeof raw.zone !== 'string' || !raw.zone) return null;
+  const max = CONFIG.zone.outing.max;
+  const whole = (v: unknown, hi = 999) => Math.round(num(v, 0, 0, hi));
+  const index = (v: unknown, n: number): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < n ? (v as number) : null);
+  const plans: QuestPlanSave[] = [];
+  for (const q of list(raw.plans).slice(0, max)) {
+    // (A plan of before v121 kept a rolled objective, `obj` and `target`: it is no outing now. The plan is its def's entry and name: the resume rebuilds the rest.)
+    if (!isObj(q) || typeof q.name !== 'string' || typeof q.obj === 'string') return null;
+    const quest = Number.isInteger(q.quest) && (q.quest as number) >= 1 && (q.quest as number) <= QUEST_ENTRY_MAX ? (q.quest as number) : -1;
+    plans.push({ name: q.name, quest });
+  }
+  const pvpEnemies = (v: unknown): PvpEnemy[] | null => {
+    const l = list(v);
+    if (l.length < 1 || l.length > CONFIG.pvp.size.max) return null;
+    const out: PvpEnemy[] = [];
+    for (const e of l) {
+      if (!isObj(e) || typeof e.name !== 'string' || !e.name || typeof e.race !== 'string' || typeof e.cls !== 'string' || !GENDERS.includes(e.gender as Gender)) return null;
+      if (e.role !== 'dps' && e.role !== 'heal') return null;
+      if (!Number.isInteger(e.level) || (e.level as number) < 1) return null;
+      if (e.gs !== undefined && !(typeof e.gs === 'number' && Number.isFinite(e.gs))) return null;
+      const foe: PvpEnemy = { name: e.name.slice(0, 40), race: e.race, cls: e.cls, gender: e.gender as Gender, role: e.role, level: Math.min(e.level as number, CONFIG.levels.max) };
+      if (typeof e.gs === 'number') foe.gs = Math.max(0, Math.min(e.gs, 10));
+      if (e.ganker === true) foe.ganker = true;
+      out.push(foe);
+    }
+    return out;
+  };
+  const track: OutingNodeSave[] = [];
+  for (const n of list(raw.track).slice(0, max)) {
+    if (!isObj(n) || !NODE_KINDS.includes(n.kind as NodeKind)) return null;
+    const node: OutingNodeSave = { kind: n.kind as NodeKind };
+    if (node.kind === 'quest' || node.kind === 'objective') {
+      const i = index(n.plan, plans.length);
+      if (i === null) return null;
+      node.plan = i;
+    }
+    if (node.kind === 'rare' && typeof n.mob === 'string') node.mob = n.mob;
+    // A node step is its node: without it there is nothing to gather, and no outing.
+    if (node.kind === 'node') {
+      if (typeof n.node !== 'string' || !n.node) return null;
+      node.node = n.node;
+    }
+    // A PvP step is its enemies: 1 to 3 of them, each whole, else there is nothing to fight and no outing.
+    if (node.kind === 'pvp') {
+      const foes = pvpEnemies(n.pvp);
+      if (!foes) return null;
+      node.pvp = foes;
+    }
+    for (const f of ['ready', 'done', 'failed', 'revealed'] as const) if (n[f] === true) node[f] = true;
+    const meals = whole(n.meals, 99);
+    if (meals > 0) node.meals = meals;
+    track.push(node);
+  }
+  if (!track.length) return null;
+  const t = isObj(raw.task) ? raw.task : null;
+  const tp = t ? index(t.plan, plans.length) : null;
+  // The meal under way: its pairs (an old save's booleans `fed` read as no meal).
+  const meal: Obj = isObj(raw.meal) ? raw.meal : {};
+  const part = (v: unknown) => (isObj(v) ? { left: num(v.left, 0, 0, 1000), rate: num(v.rate, 0, 0, 1000) } : { left: 0, rate: 0 });
+  const trip = isObj(raw.travel) && typeof raw.travel.to === 'string' && raw.travel.to ? raw.travel : null;
+  const life = list(raw.life).filter(isObj).filter((l) => typeof l.name === 'string' && l.name);
+  return {
+    zone: raw.zone,
+    plans,
+    track,
+    at: whole(raw.at, track.length),
+    task: t && tp !== null ? { plan: tp, got: list(t.got).slice(0, 8).map((n) => whole(n, 999)), tries: whole(t.tries), turns: whole(t.turns, 9999), ready: t.ready === true, ...(t.done === true ? { done: true as const } : {}) } : null,
+    state: oneOf(raw.state, OUTING_STATES, 'road'),
+    t: num(raw.t, 0, 0, 3_600_000),
+    meal: { food: part(meal.food), drink: part(meal.drink) },
+    hearth: raw.hearth === true,
+    // The posture in effect: a line's name (the resume checks it against the hero's class and spells) or none; missing, the wanted one at load.
+    ...(raw.posture === null ? { posture: null } : typeof raw.posture === 'string' && raw.posture.length > 0 && raw.posture.length <= 60 ? { posture: raw.posture } : {}),
+    ...(raw.demonGone === true ? { demonGone: true as const } : {}),
+    // (Ten hours at most: the way home walks back the road walked out, every walk between two pulls, #42.)
+    ...(num(raw.walk, 0, 0, 36_000_000) > 0 ? { walk: Math.round(num(raw.walk, 0, 0, 36_000_000)) } : {}),
+    ...(num(raw.walked, 0, 0, 36_000_000) > 0 ? { walked: Math.round(num(raw.walked, 0, 0, 36_000_000)) } : {}),
+    shopDone: raw.shopDone === true,
+    travel: trip ? { to: trip.to as string, ...(trip.auto === true ? { auto: true } : {}) } : null,
+    life: life.slice(0, 10).map((l) => ({ name: l.name as string, hp: num(l.hp, 100, 0, 100), mana: num(l.mana, 100, 0, 100) })),
+    loot: lootV4(raw.loot),
+  };
+}
+
+export const sanitizeOuting = ({ o }: Ctx): Pick<SaveV4, 'outing' | 'savedAt'> => ({
+  outing: outingV4(o.outing),
+  savedAt: Math.round(num(o.savedAt, 0, 0)),
+});

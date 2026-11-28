@@ -1,0 +1,17 @@
+{
+  "//": "The hand table of this class's talents (docs/content/importer-spells.md): what the importer's classification gate cannot place by itself. A key is the first-rank spell id of a talent (the whole talent, replacing the gate) or \"<id>:<effect index>\" (one effect of it, 0-based, the gate reads the others). An entry carries the English `name` of that spell (checked against the dump) and exactly one of: `fx` (a list of effects, typically { \"k\": \"script\", \"id\": \"<class>.<talent>\", \"v\": \"e0\" }: a number list per rank, or \"e<j>\", \"e<j>.misc\", \"e<j>.trigger\" read from effect j of each rank's spell), `none` (a no-mechanic code of src/content/types/talents.ts with its `why`), or `pending` (TRANSITIONAL: not written yet, what the dump says; the importer lands it as none \"other\" and tests/unit/talents-import.test.ts counts it per class, a count that can only go down). A `none` of `noSpell` stays valid while no spell line of the class meets the modifier, and fails the import once one does. `npm run import:cmangos -- build --write-pending` adds a `pending` entry for every talent or effect the gate cannot place and that has none.",
+  "16086:0": {"name": "Improved Fire Totems", "fx": [{"k": "script", "id": "shaman.fireNovaDelay", "v": "e0"}]},
+  "16164:0": {"name": "Elemental Focus", "fx": [{"k": "proc", "on": "spellHit", "chance": [10], "spell": "e0.trigger", "fam": 11, "mask": "2416967683"}]},
+  "16184:0": {"name": "Improved Reincarnation", "none": "noSpell", "why": "the modifier of op 11 (cooldown) over family 11 mask 512 meets no spell line of Chaman"},
+  "16184:1": {"name": "Improved Reincarnation", "none": "noSpell", "why": "the modifier of op 8 (allEffects) over family 11 mask 512 meets no spell line of Chaman"},
+  "16253:0": {"name": "Shield Specialization", "fx": [{"k": "stat", "aura": "block", "v": "e0", "weapon": ["shield"]}]},
+  "16253:1": {"name": "Shield Specialization", "fx": [{"k": "script", "id": "shaman.shieldSpecialization", "v": "e1", "weapon": ["shield"]}]},
+  "16262:0": {"name": "Improved Ghost Wolf", "none": "noSpell", "why": "the modifier of op 10 (castTime) over family 11 mask 2048 meets no spell line of Chaman"},
+  "16268:0": {"name": "Parry", "fx": [{"k": "script", "id": "shaman.parry", "v": [1]}]},
+  "16269": {"name": "Two-Handed Axes and Maces", "fx": [{"k": "wear", "kinds": ["axe", "mace"], "hand": "two"}]},
+  "17485:0": {"name": "Ancestral Knowledge", "fx": [{"k": "script", "id": "shaman.ancestralKnowledge", "v": "e0"}]},
+  "29062:0": {"name": "Eye of the Storm", "none": "pushback", "why": "The proc gives Focused Casting, 100 % resistance to spell pushback, which the game does not model (a hit never delays a cast)."},
+  "29192:0": {"name": "Improved Weapon Totems", "fx": [{"k": "mod", "op": "auraValue", "pct": true, "fam": 11, "mask": "8589934592", "v": "e0"}]},
+  "29192:1": {"name": "Improved Weapon Totems", "fx": [{"k": "mod", "op": "allEffects", "pct": true, "fam": 11, "mask": "17179869184", "v": "e1"}]},
+  "29206:0": {"name": "Healing Way", "fx": [{"k": "proc", "on": "cast", "chance": "e0", "spell": "e0.trigger", "fam": 11, "mask": "64"}]}
+}

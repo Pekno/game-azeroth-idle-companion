@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Azeroth Idle Companion</title>
+<style>
+/* The loading screen (ui/boot.ts), styled here so it is up from the first paint, before main.css (which dev injects from JS)
+   and the client's pictures: CSS alone, sized to the frame's height (cqh units: the screen is not scaled yet and the frame's width follows the window, 16:9 to 21:9), laid out as the
+   client's, its bar low and wide. The frame's rules repeat main.css's .wrap. The sheen is a transform, so it moves on
+   while the world's checks hold the page. */
+html{background:#000}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;background:#000;color:#dfe3ee;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.wrap{--bw:clamp(960px,min(100vw,100dvh * 21 / 9),1920px);position:relative;flex:none;width:var(--bw);height:clamp(calc(var(--bw) * 9 / 21),100dvh,calc(var(--bw) * 9 / 16));margin:0 auto;overflow:hidden;background:#000}
+.boot{position:absolute;inset:0;z-index:100;container-type:size;display:flex;flex-direction:column;align-items:center;padding-bottom:9cqh;background:radial-gradient(ellipse 70% 60% at 50% 42%,#1d2333 0%,#0c0e15 62%,#05070b 100%);font-family:'Friz Quadrata','Trebuchet MS',system-ui,sans-serif;font-synthesis:none;user-select:none}
+.boot[hidden]{display:none}
+.boot-t{margin:30cqh 0 auto;font-size:11.38cqh;line-height:1;color:#ffd36b;letter-spacing:.04em;text-shadow:0 .53cqh 0 #000,0 0 5.33cqh rgba(255,180,60,.25)}
+.boot-bar{position:relative;width:110.22cqh;height:4.27cqh;min-height:10px;padding:2px;background:#07080c;border:2px solid #8a6a3a;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 1px 3px #000;overflow:hidden}
+.boot-bar>i{position:relative;display:block;height:100%;width:0;background:linear-gradient(#e0603a,#a8281a 55%,#7a1a10);box-shadow:inset 0 1px 0 rgba(255,220,180,.35);transition:width .25s ease-out;overflow:hidden}
+.boot-bar>i::after{content:'';position:absolute;inset:0;width:30%;background:linear-gradient(90deg,transparent,rgba(255,230,190,.35),transparent);animation:boot-sheen 1.6s linear infinite}
+@keyframes boot-sheen{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+.boot-s{margin-top:2.13cqh;min-height:1.4em;font-size:max(12px,3.02cqh);color:#8d94aa;text-align:center;max-width:80cqw}
+.boot.failed .boot-bar>i{background:#5a1c1c;transition:none}
+.boot.failed .boot-bar>i::after{animation:none;opacity:0}
+.boot.failed .boot-s{color:#ff7a66}
+@media (prefers-reduced-motion:reduce){.boot-bar>i::after{animation:none;opacity:0}.boot-bar>i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap"><div class="screen" id="screen">
+<canvas id="sc" class="world" width="384" height="216"></canvas>
+<div class="mapf" id="mapf" hidden><canvas id="mapc" width="1002" height="668"></canvas><div class="mapfl" id="mapfl"></div></div>
+<div class="plates" id="plates"></div>
+<div class="nums" id="nums"></div>
+<div class="unit" id="unit"></div>
+<div class="pf pet" id="petf" hidden></div>
+<div class="party" id="party"></div>
+<div class="target" id="target" hidden></div>
+<div class="buffs" id="buffs"></div>
+<div class="buffs tbuffs" id="tbuffs" hidden></div>
+<div class="combo" id="combo" hidden></div>
+<div class="box trip" id="trip" role="progressbar" aria-valuemin="0" hidden></div>
+<div class="mini"><div class="zb" id="loc"></div><canvas id="mm" width="56" height="56" title="Carte du monde (M)"></canvas><img class="mmb" id="mmb" alt=""><img class="tod px" id="tod" alt=""><div class="clock" id="clock"></div><button class="eye" id="qbtn" hidden aria-label="File d’attente"></button><div class="tbtns" id="tbtns"></div></div>
+<div class="qpill" id="qpill" hidden></div>
+<div class="box tracker" id="tracker"></div>
+<div class="meter" id="meter" hidden></div>
+<div class="chatbox" id="chatbox"><div class="ctabs" role="tablist"><button class="ctab on" data-t="all">Général</button><button class="ctab" data-t="party">Groupe</button><button class="ctab" data-t="loot">Butin</button><button class="ctab" data-t="combat">Combat</button></div><div class="cl" id="chat" data-tab="all" aria-live="polite"></div><div class="cl" id="chatc" data-tab="combat" aria-live="off" hidden></div></div>
+<div class="rolls" id="rolls"></div>
+<div class="lootw" id="lootw" hidden></div>
+<div class="pops" id="pops"></div>
+<div class="bbar" id="bbar"><div class="xpbar" id="xpbar"></div><div class="abar" id="abar"></div><div class="micro" id="micro"></div><div class="bagbar" id="bagbar"></div></div>
+<div class="stancebar" id="stancebar" hidden></div>
+<div class="castbar" id="castbar" hidden></div>
+<button class="dura" id="dura" hidden aria-label="Équipement abîmé"></button>
+<button class="purse" id="purse" hidden aria-label="Butin"></button>
+<div class="speedbar"><span class="reading" id="reading" hidden title="Le jeu attend pendant que tu lis une fenêtre qui se referme seule (sans bouger la souris 30 s, il repart)">lecture</span><span class="seg" id="speed" role="group" aria-label="Vitesse du jeu"><button data-s="1" class="on">×1</button><button data-s="2">×2</button></span></div>
+<canvas id="tp" class="world" width="384" height="216" hidden style="z-index:30"></canvas>
+<div class="zone" id="zone"><b id="zt"></b><span id="zs"></span></div>
+<div class="ding" id="ding" role="status"></div>
+<div class="win left" id="wChar" hidden></div>
+<div class="win left" id="wQuest" hidden></div>
+<div class="win left" id="wGuild" hidden></div>
+<div class="win left" id="wInspect" hidden role="dialog" aria-label="Inspecter"></div>
+<div class="win left" id="wProfile" hidden role="dialog" aria-label="Profil"></div>
+<div class="win left" id="wAdv" hidden></div>
+<div class="win left" id="wSpell" hidden></div>
+<div class="win left" id="wTalent" hidden></div>
+<div class="win left" id="wTrade" hidden></div>
+<div class="win ach" id="wAch" hidden></div>
+<div class="win lfg" id="wLfg" hidden></div>
+<div class="win" id="wHelp" hidden></div>
+<div class="win bag" id="wBag" hidden></div>
+<div class="win town" id="wTown" hidden></div>
+<div class="win giver" id="wGiver" hidden></div>
+<div class="win map" id="wMap" hidden></div>
+<div class="achtoasts" id="achToast"></div>
+<div class="qp" id="qp" hidden></div>
+<div class="veil" id="veil" hidden></div>
+<div class="pop icard" id="itemCard" role="dialog" hidden></div>
+<div class="pop confirm" id="confirmPop" role="alertdialog" hidden></div>
+<div id="unitMenu" role="menu" hidden></div>
+<div class="tip" id="tip" hidden></div>
+</div><div class="boot" id="boot" role="progressbar" aria-label="Chargement du jeu" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="boot-t">Azeroth Idle Companion</div><div class="boot-bar"><i id="bootfill"></i></div><div class="boot-s" id="bootline">Chargement…</div></div></div>
+<p class="phone">Sur téléphone, tourne l’écran en paysage : l’interface est pensée comme un écran de jeu.</p>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

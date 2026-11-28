@@ -1,0 +1,6 @@
+/* the ready check's marks */
+.badge{width:28px;height:28px;display:flex;align-items:center;justify-content:center}
+.badge img{width:24px;height:24px;image-rendering:pixelated}
+.zone{position:absolute;left:0;right:0;top:150px;text-align:center;pointer-events:none;opacity:0;z-index:12}
+.zone b{display:block;font-weight:600;font-size:46px;color:var(--gold);line-height:1}
+.zone span{font-size:15px}

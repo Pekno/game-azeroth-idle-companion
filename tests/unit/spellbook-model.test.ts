@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { barCells, bookRows, highestRank, linesFor, PAGE_ROWS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
+import { CONTENT, trainedSave } from './helpers/content.ts';
+import { Game } from '../../src/sim/game.ts';
+import { NO_TOTEM, setTotem } from '../../src/sim/totems.ts';
+
+/*
+ * The action bar's cells and the spellbook's pages as data (ui/spellbook-model.ts): a line at the highest rank known, a
+ * greyed one with its level, the rows in level order, eleven to a page, and where each sits on the bar.
+ */
+
+const lines = linesFor(CONTENT, 'Mage');
+
+/** Every rank id of the named lines of a class: the hero knows them all. */
+const allOf = (cls: string, names: string[]) => new Set(linesFor(CONTENT, cls).filter((l) => names.includes(l.line)).flatMap((l) => l.ranks.map((r) => r.id)));
+
+describe('the bar’s cells', () => {
+  it('shows only the learned lines, compacted to the left, each at its highest rank, with its real slot', () => {
+    const fireball = lines.find((l) => l.line === 'Fireball')!;
+    const known = new Set([fireball.ranks[0].id, fireball.ranks[1].id]);
+    const { cells, free } = barCells(CONTENT, 'Mage', known, ['Fireball', 'Frostbolt', null, 'Fireball']);
+    // Frostbolt is not learned: hidden. The second Fireball name stays a separate cell of the same line.
+    expect(cells.map((c) => c.slot)).toEqual([0, 3]);
+    expect(cells[0].spell.id).toBe(fireball.ranks[1].id);
+    expect(cells[0].line).toBe(fireball);
+    // The free slots: after the last shown cell first, then the earlier holes.
+    expect(free).toEqual([4, 5, 6, 7, 8, 9, 1, 2]);
+    // A name the class doesn't have is a hole too.
+    expect(barCells(CONTENT, 'Mage', known, ['Heroic Strike']).cells).toHaveLength(0);
+  });
+
+  it('never shows a posture line or a road line, learned or not', () => {
+    const known = allOf('Druide', ['Bear Form', 'Cat Form', 'Travel Form', 'Wrath']);
+    const { cells, free } = barCells(CONTENT, 'Druide', known, ['Bear Form', 'Travel Form', 'Wrath'], 'none');
+    expect(cells.map((c) => c.line.line)).toEqual(['Wrath']);
+    expect(free[0]).toBe(3);
+    expect(free).toContain(0);
+    const mage = allOf('Mage', ['Frost Armor', 'Fireball']);
+    expect(barCells(CONTENT, 'Mage', mage, ['Frost Armor', 'Fireball']).cells.map((c) => c.line.line)).toEqual(['Fireball']);
+  });
+
+  it('hides a stance-gated line in another stance', () => {
+    const known = allOf('Guerrier', ['Charge', 'Heroic Strike', 'Whirlwind']);
+    const bar = ['Charge', 'Heroic Strike', 'Whirlwind'];
+    const names = (form: 'battle' | 'defensive' | 'berserker') => barCells(CONTENT, 'Guerrier', known, bar, form).cells.map((c) => c.line.line);
+    expect(names('battle')).toEqual(['Charge', 'Heroic Strike']);
+    expect(names('defensive')).toEqual(['Heroic Strike']);
+    expect(names('berserker')).toEqual(['Heroic Strike', 'Whirlwind']);
+  });
+
+  it('shows a stealth opener only with the Stealth posture', () => {
+    const known = allOf('Voleur', ['Garrote', 'Sinister Strike']);
+    const bar = ['Garrote', 'Sinister Strike'];
+    expect(barCells(CONTENT, 'Voleur', known, bar, 'none').cells.map((c) => c.line.line)).toEqual(['Sinister Strike']);
+    expect(barCells(CONTENT, 'Voleur', known, bar, 'stealth').cells.map((c) => c.line.line)).toEqual(['Garrote', 'Sinister Strike']);
+  });
+
+  it('knows the highest rank of a line', () => {
+    const l = lines.find((x) => x.line === 'Fireball')!;
+    expect(highestRank(l, new Set())).toBeNull();
+    expect(highestRank(l, new Set([l.ranks[0].id, l.ranks[2].id]))).toBe(l.ranks[2]);
+  });
+});
+
+describe('the spellbook’s rows and pages', () => {
+  it('lists every line of the class in level order, with the rank known, the next to learn and the bar slot', () => {
+    const fireball = lines.find((l) => l.line === 'Fireball')!;
+    const rows = bookRows(CONTENT, 'Mage', new Set([fireball.ranks[0].id]), [null, 'Fireball']);
+    expect(rows).toHaveLength(lines.length);
+    for (let i = 1; i < rows.length; i++) expect(rows[i].first.level).toBeGreaterThanOrEqual(rows[i - 1].first.level);
+    const row = rows.find((r) => r.line === fireball)!;
+    expect(row.known?.id).toBe(fireball.ranks[0].id);
+    expect(row.next).toBe(fireball.ranks[1]);
+    expect(row.slot).toBe(1);
+    const other = rows.find((r) => r.line.line === 'Frostbolt')!;
+    // Nothing known: the first rank is the next to learn.
+    expect(other).toMatchObject({ known: null, slot: null });
+    expect(other.next).toBe(other.line.ranks[0]);
+    expect(other.first).toBe(other.line.ranks[0]);
+  });
+
+  it('puts eleven rows on a page (the twelfth slot is the arrows), and an empty class still has one page', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => i);
+    const p = pages(rows);
+    expect(p.map((x) => x.length)).toEqual([PAGE_ROWS, PAGE_ROWS, 8]);
+    expect(pages([])).toEqual([[]]);
+    expect(pages(rows, 10)).toHaveLength(3);
+  });
+});
+
+describe('the totems tab', () => {
+  const shaman = (level: number) => new Game({ content: CONTENT, seed: 5, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Chaman' }), level, role: 'dps' } });
+
+  it('lists per element « Par défaut », the lines and « Aucun », with the automatic pick as the chosen row', () => {
+    const rows = totemRows(shaman(40));
+    const els = rows.filter((r) => r.kind === 'auto');
+    // One « Par défaut » per element the class has lines of, in the order earth, fire, water, air.
+    expect(els.map((r) => r.element)).toEqual(['earth', 'fire', 'water', 'air'].filter((e) => rows.some((r) => r.element === e)));
+    expect(els.length).toBeGreaterThanOrEqual(3);
+    expect(rows.filter((r) => r.chosen).map((r) => r.kind)).toEqual(els.map(() => 'auto'));
+    expect(rows.find((r) => r.kind === 'auto' && r.element === 'fire')!.rank).toBe(rows.find((r) => r.line === 'Searing Totem')!.name);
+  });
+
+  it('cuts the tab into one page per element, each « Par défaut », its lines and « Aucun », at most a page long', () => {
+    const g = shaman(40);
+    const rows = totemRows(g);
+    const all = totemPages(g);
+    const elements = [...new Set(rows.map((r) => r.element))];
+    // An element with no lines is skipped; each other one has a page of its own (more than a page of lines would run on to another).
+    expect(all.length).toBeGreaterThanOrEqual(elements.length);
+    expect(all.flat()).toEqual(rows);
+    for (const page of all) {
+      expect(page.length).toBeLessThanOrEqual(PAGE_ROWS);
+      expect(new Set(page.map((r) => r.element)).size).toBe(1);
+    }
+    // Every element's first page opens on « Par défaut » and its last closes on « Aucun ».
+    for (const el of elements) {
+      const mine = all.filter((p) => p[0].element === el);
+      expect(mine[0][0].kind).toBe('auto');
+      expect(mine[mine.length - 1].at(-1)!.kind).toBe('none');
+    }
+    // The pages follow the elements' order.
+    expect(all.map((p) => p[0].element)).toEqual(elements.flatMap((el) => all.filter((p) => p[0].element === el).map(() => el)));
+  });
+
+  it('moves « Choisi » to the pinned line or to « Aucun », and greys the lines not learned', () => {
+    const g = shaman(40);
+    expect(setTotem(g, 'earth', 'Stoneskin Totem')).toBe(true);
+    expect(setTotem(g, 'fire', NO_TOTEM)).toBe(true);
+    const rows = totemRows(g);
+    const chosen = rows.filter((r) => r.chosen).map((r) => r.line ?? r.kind);
+    expect(chosen.slice(0, 2)).toEqual(['Stoneskin Totem', 'none']);
+    expect(chosen.slice(2).every((c) => c === 'auto')).toBe(true);
+    const low = totemRows(shaman(1));
+    expect(low.filter((r) => r.kind === 'line').every((r) => r.locked === (r.rank.startsWith('Niveau')))).toBe(true);
+    expect(low.find((r) => r.kind === 'auto' && r.element === 'fire')!.rank).toBe('aucun');
+  });
+});

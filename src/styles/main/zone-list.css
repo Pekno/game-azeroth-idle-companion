@@ -1,0 +1,19 @@
+/* the zones under the game's column headers, its scroll bar beside both, the picked one lit by the game's gold bar;
+   the dialog's divider, then the picked zone in the game's text colors */
+.qwell{display:flex;gap:2px;min-height:0}
+.qwcol{flex:1;min-width:0;display:flex;flex-direction:column}
+.qwcol>.qscroll{flex:1;min-height:0}
+.qwell>.qbar{position:relative;flex:none}
+.mside .qwell{flex:1}
+.mcols{position:relative;flex:none;height:var(--colt-h,20px);margin-bottom:2px}
+.mz>span{position:relative}
+.mzm{display:flex;justify-content:center}
+/* Six columns on a narrow list: the numbers and the rank one size down, closer together. */
+.mzl,.mzgs,.mzq,.mzr{padding-left:4px;text-align:left;white-space:nowrap;font-size:11px}
+.mzgs{font-variant-numeric:tabular-nums}
+.mz:hover .fhl{opacity:.45}
+.mz.on .fhl{opacity:1}
+.mz:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.mdiv{flex:none;height:var(--div-h);border:solid transparent;border-width:0 var(--div-cap);border-image:var(--div) 0 var(--div-sl) fill / 0 var(--div-cap) stretch;image-rendering:pixelated}
+.mzt{margin-bottom:3px;color:#ffd100;text-shadow:0 1px 0 #000}
+@media (prefers-reduced-motion:reduce){.tk.cur,.tk.ev.cur,.tk.pvp.pulse,.tk.pvp.pulse.reveal,.tk.pvp.pulse.reveal.soon,.pvpic.pulse{animation:none}}

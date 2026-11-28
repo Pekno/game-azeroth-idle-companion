@@ -1,0 +1,214 @@
+{
+  "instance": "Blackrock Spire",
+  "bosses": [
+    {
+      "entry": 9568,
+      "name": "Overlord Wyrmthalak",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_spire/boss_overlord_wyrmthalak.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 11130,
+          "name": "Knock Away",
+          "initial": [
+            20000,
+            20000
+          ],
+          "repeat": [
+            20000,
+            20000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 23511,
+          "name": "Demoralizing Shout",
+          "initial": [
+            2000,
+            2000
+          ],
+          "repeat": [
+            10000,
+            10000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 20691,
+          "name": "Cleave",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            7000,
+            7000
+          ],
+          "target": "victim"
+        },
+        {
+          "spell": 20686,
+          "name": "Knock Away",
+          "initial": [
+            12000,
+            12000
+          ],
+          "repeat": [
+            14000,
+            14000
+          ],
+          "target": "self",
+          "note": "the script casts it on itself (area knockback)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Under 51 % life, summons 2 guards (each one random among Bloodaxe Veteran 9583, Smolderthorn Berserker 9268, Spirestone Warlord 9216), once",
+          "why": "a summon the script places by hand"
+        }
+      ]
+    },
+    {
+      "entry": 9816,
+      "name": "Pyroguard Emberseer",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_spire/boss_pyroguard_emberseer.cpp; no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates; the Pyroblast id is the script author's guesswork",
+      "casts": [
+        {
+          "spell": 23462,
+          "name": "Fire Nova",
+          "initial": [
+            6000,
+            6000
+          ],
+          "repeat": [
+            6000,
+            6000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 23341,
+          "name": "Flame Buffet",
+          "initial": [
+            3000,
+            3000
+          ],
+          "repeat": [
+            14000,
+            14000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 20228,
+          "name": "Pyroblast",
+          "initial": [
+            14000,
+            14000
+          ],
+          "repeat": [
+            15000,
+            15000
+          ],
+          "target": "random",
+          "note": "CMaNGOS comments this id as guesswork (best fitting spell)"
+        }
+      ],
+      "left": [
+        {
+          "what": "Pre-fight event: Blackhand Incarcerators cast Encage Emberseer (10 s after reset); the Emberseer is uninteractible and immune until his Growing aura reaches 20 stacks (altar and runes), then Full Strength, Bonus Damage and Transform fire and the fight starts",
+          "spell": 16049,
+          "why": "a scripted event by other creatures and game objects"
+        },
+        {
+          "what": "Fire Shield aura kept up out of combat",
+          "spell": 13377,
+          "why": "a buff at reset"
+        },
+        {
+          "what": "The dump spell bar names Fire Nova 16079 and Flame Buffet 16536; the script casts 23462 and 23341",
+          "why": "ids differ, the script ids are used"
+        }
+      ]
+    },
+    {
+      "entry": 10339,
+      "name": "Gyth",
+      "source": "mangos-classic scripts/eastern_kingdoms/blackrock_spire/boss_gyth.cpp (Rend Blackhand's own part is not in this script); no creature_spell_list or creature_ai_scripts row for this entry in classic-db Updates",
+      "casts": [
+        {
+          "spell": 16359,
+          "name": "Corrosive Acid Breath",
+          "initial": [
+            8000,
+            8000
+          ],
+          "repeat": [
+            7000,
+            7000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 16350,
+          "name": "Freeze",
+          "initial": [
+            11000,
+            11000
+          ],
+          "repeat": [
+            16000,
+            16000
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 16390,
+          "name": "Flame Breath",
+          "initial": [
+            4000,
+            4000
+          ],
+          "repeat": [
+            10500,
+            10500
+          ],
+          "target": "self"
+        },
+        {
+          "spell": 10101,
+          "name": "Knock Away",
+          "initial": [
+            23000,
+            23000
+          ],
+          "repeat": [
+            23000,
+            23000
+          ],
+          "target": "victim"
+        }
+      ],
+      "left": [
+        {
+          "what": "Reset: mounted on Rend (Rend Mounts aura) and death is prevented while mounted",
+          "spell": 16167,
+          "why": "a state, not a timed cast"
+        },
+        {
+          "what": "At 50 % life Lord Victor Nefarius casts Chromatic Chaos on Gyth",
+          "spell": 16337,
+          "why": "cast by another creature"
+        },
+        {
+          "what": "Under 11 % life, casts Summon Rend (Rend dismounts, death prevention and mount aura removed), once",
+          "spell": 16328,
+          "why": "a summon and a phase change"
+        },
+        {
+          "what": "The dump spell bar names Corrosive Acid Breath 20667, Flame Breath 20712, Freeze 18763; the script casts 16359, 16390, 16350",
+          "why": "ids differ, the script ids are used"
+        }
+      ]
+    }
+  ]
+}

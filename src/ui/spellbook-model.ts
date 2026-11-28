@@ -1,0 +1,231 @@
+import { lineOf, spellById } from '../content/index.ts';
+import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
+import { ROTATION_SLOTS } from '../sim/bar.ts';
+import type { Game } from '../sim/game.ts';
+import { knownSet, knownSpell } from '../sim/known.ts';
+import { HAND_FR, NO_POISON, poisonHands, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
+import { CONFIG } from '../sim/config.ts';
+import { ELEMENT_FR, elementOf, NO_TOTEM, resolveTotem, totemElements, totemIsAuto, totemOptions, totemsDef } from '../sim/totems.ts';
+import { money, ROLE_LABEL } from '../sim/text.ts';
+import { usesOf, type SpellUse } from '../sim/uses.ts';
+import type { ClassId } from '../sim/types.ts';
+
+/*
+ * The action bar and the spellbook as plain data (no DOM): the bar's cells (the lines the hero can cast, at the highest rank
+ * they know) and the spellbook's rows, in pages of eleven. The UI draws them; the tests read them.
+ */
+
+/** The bar's shown cells (sim/bar-cells.ts: only what the hero can cast now, left to right). */
+export { barCells, type BarCell, type BarView } from '../sim/bar-cells.ts';
+
+/** The class's lines (the world's `classSpells`), or none for a class without. */
+export const linesFor = (content: Content, cls: string): readonly ClassSpellLine[] => content.classSpells[cls]?.lines ?? [];
+
+/** The highest rank of a line the hero knows (null: none). */
+export function highestRank(line: ClassSpellLine, known: ReadonlySet<number>): ClassSpellRank | null {
+  let best: ClassSpellRank | null = null;
+  for (const r of line.ranks) if (known.has(r.id)) best = r;
+  return best;
+}
+
+/** A row of the spellbook: a line, what the hero knows of it, what waits at the trainer, and its place on the bar. */
+export interface BookRow {
+  line: ClassSpellLine;
+  /** The highest known rank's spell (null: the line is not learned yet). */
+  known: SpellDef | null;
+  /** The rank shown when none is known: the first. */
+  first: ClassSpellRank;
+  /** The next rank to learn (null: the line is complete). Its level may be above the hero's. */
+  next: ClassSpellRank | null;
+  /** The bar slot (0-based) the line sits on, or null. */
+  slot: number | null;
+  /** What the line is for (sim/uses.ts): the rotation, a posture, the road, a utility out of fights. */
+  uses: ReadonlySet<SpellUse>;
+}
+
+/** Every line of the class as a row (the posture tab lists the posture lines, the « Sorts » tab the others: `bookRows(…).filter(…)`), the first ranks' levels in order (then the lines' names). */
+export function bookRows(content: Content, cls: ClassId, known: ReadonlySet<number>, bar: ReadonlyArray<string | null>): BookRow[] {
+  return linesFor(content, cls)
+    .map((line): BookRow => {
+      const best = highestRank(line, known);
+      const at = best ? line.ranks.indexOf(best) : -1;
+      const slot = bar.findIndex((n, i) => n === line.line && i < ROTATION_SLOTS);
+      return {
+        line,
+        known: best ? spellById(content, best.id) : null,
+        first: line.ranks[0],
+        next: line.ranks[at + 1] ?? null,
+        slot: slot >= 0 ? slot : null,
+        uses: usesOf(content, cls, line.line),
+      };
+    })
+    .sort((a, b) => a.first.level - b.first.level || (a.line.line < b.line.line ? -1 : 1));
+}
+
+/** A spellbook page holds this many rows. */
+export const PAGE_ROWS = 11;
+
+/** The rows in pages of eleven, the page's twelfth slot holding the foot strip (an empty class still has one page). */
+export function pages<T>(rows: readonly T[], per = PAGE_ROWS): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += per) out.push(rows.slice(i, i + per));
+  return out.length ? out : [[]];
+}
+
+/** A row of the totems tab: an element's « Par défaut », one of its lines (learned or not) or « Aucun ». */
+export interface TotemRow {
+  element: TotemElement;
+  /** What « Choisir » sends: '' for « Par défaut », the line, or NO_TOTEM for « Aucun ». */
+  val: string;
+  kind: 'auto' | 'line' | 'none' | 'reserve';
+  /** The line, for the tooltip; absent on « Par défaut » and « Aucun ». */
+  line?: string;
+  name: string;
+  /** The element's French name, on « Par défaut » only. */
+  tag: string;
+  /** The small print: the rank, the automatic pick's name, or the level and price while the line is not learned. */
+  rank: string;
+  locked: boolean;
+  /** The spell the icon comes from (the known rank, or the first while locked); null on « Aucun ». */
+  spell: SpellDef | null;
+  /** The pick now in force for the element. */
+  chosen: boolean;
+  /** The tooltip of a row that is not a spell. */
+  stip?: string;
+}
+
+/**
+ * The row of a reserve totem (Mana Tide Totem: `TotemsDef.reserve`) for a hero who holds it: no pick, so no button, a line of small print saying
+ * when it comes down by itself. Null while the hero does not hold the talent that grants it.
+ */
+function reserveRow(g: Game, element: TotemElement, line: string): TotemRow | null {
+  const cls = g.player.cls;
+  const l = lineOf(g.content, cls, line);
+  const held = l.talent === undefined ? !!knownSpell(g, line) : (g.player.talents[l.talent] ?? 0) > 0;
+  if (!held) return null;
+  const below = Math.round(CONFIG.combat.conditions.evocationBelow * 100);
+  return {
+    element, val: '', kind: 'reserve', line, name: l.fr, tag: '', rank: `Posé tout seul sous ${below} % de mana`, locked: false,
+    spell: knownSpell(g, line) ?? spellById(g.content, l.ranks[0].id), chosen: false,
+  };
+}
+
+/**
+ * The totems tab as data: per element the class has lines of (earth, fire, water, air), « Par défaut » (the automatic pick, by name),
+ * each line and « Aucun », the elements one after the other (`totemPages` cuts them into the tab's pages).
+ */
+export function totemRows(g: Game): TotemRow[] {
+  const cls = g.player.cls;
+  const rows: TotemRow[] = [];
+  for (const element of totemElements(g.content, cls)) {
+    const auto = resolveTotem(g.content, cls, g.hero.role, element, knownSet(g.player), g.player.level, g.mode !== 'zone' || g.group.length > 1);
+    const autoName = auto ? lineOf(g.content, cls, auto).fr : 'aucun';
+    const pick = g.player.totems[element];
+    const isAuto = totemIsAuto(g, element);
+    // (A reserve line is no pick of its element: its row sits after the lines, with no button.)
+    const reserve = (totemsDef(g.content, cls)?.reserve ?? []).filter((x) => elementOf(g.content, cls, x) === element);
+    for (const o of totemOptions(g, element)) {
+      if (o.kind === 'line' && reserve.includes(o.value!)) continue;
+      if (o.kind === 'none') for (const line of reserve) {
+        const row = reserveRow(g, element, line);
+        if (row) rows.push(row);
+      }
+      const base = { element, name: o.label, tag: '', rank: '', locked: false, spell: null, val: o.value ?? '' };
+      if (o.kind === 'auto') {
+        rows.push({
+          ...base, kind: 'auto', tag: ELEMENT_FR[element], rank: autoName, spell: auto ? knownSpell(g, auto) : null, chosen: isAuto,
+          stip: `Le totem de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${autoName}. Il suit l’entraînement.`,
+        });
+      } else if (o.kind === 'none') {
+        rows.push({ ...base, kind: 'none', chosen: pick === NO_TOTEM, stip: 'Aucun totem de cet élément.' });
+      } else {
+        const l = lineOf(g.content, cls, o.value!);
+        const first = l.ranks[0];
+        rows.push({
+          ...base, kind: 'line', line: o.value!, locked: !o.spell, spell: o.spell ?? spellById(g.content, first.id),
+          rank: o.spell ? (l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '') : `Niveau ${first.level} · ${money(first.price)}`,
+          chosen: !isAuto && pick === o.value,
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+/** A row of the poisons tab: a hand's heading, then its « Par défaut », one of its lines (learned or not) and « Aucun ». */
+export interface PoisonRow {
+  hand: PoisonHand;
+  kind: 'head' | 'auto' | 'line' | 'none';
+  /** What « Choisir » sends: '' for « Par défaut », the line, or NO_POISON for « Aucun ». */
+  val: string;
+  /** The line, for the tooltip; absent on a heading, « Par défaut » and « Aucun ». */
+  line?: string;
+  name: string;
+  /** The small print: the rank, the automatic pick's name, or the level and price while the line is not learned. */
+  rank: string;
+  locked: boolean;
+  /** The spell the icon comes from (the known rank, or the first while locked); null on a heading and « Aucun ». */
+  spell: SpellDef | null;
+  /** The pick now in force for the hand. */
+  chosen: boolean;
+  /** The chosen row's cast: queued behind the fight (waiting) or running (casting); none otherwise. */
+  cast: 'none' | 'waiting' | 'casting';
+  /** The tooltip of a row that is not a spell. */
+  stip?: string;
+}
+
+/**
+ * The poisons tab as data: per hand that holds a weapon (« Main droite », « Main gauche »), its heading, « Par défaut » (the
+ * automatic pick, by name), each line and « Aucun ». One row per line, so the tab grows with the class's list.
+ */
+export function poisonRows(g: Game): PoisonRow[] {
+  const cls = g.player.cls;
+  const rows: PoisonRow[] = [];
+  const z = g.zone;
+  for (const hand of poisonHands(g)) {
+    // (Each hand has its own automatic pick: Deadly Poison on the off hand, Instant Poison on the main hand.)
+    const auto = resolvePoison(g.content, cls, g.hero.role, knownSet(g.player), g.player.level, undefined, hand);
+    const autoName = auto ? lineOf(g.content, cls, auto).fr : 'aucun';
+    const pick = g.player.poisons[hand];
+    const isAuto = poisonIsAuto(g, hand);
+    const casting = z.cast?.why === 'poison' && z.cast.hand === hand ? (z.phase === 'cast' ? 'casting' : 'waiting') : 'none';
+    rows.push({ hand, kind: 'head', val: '', name: HAND_FR[hand], rank: '', locked: false, spell: null, chosen: false, cast: 'none' });
+    for (const o of poisonOptions(g, hand)) {
+      const base = { hand, name: o.label, rank: '', locked: false, spell: null, val: o.value ?? '', cast: 'none' as const };
+      if (o.kind === 'auto') {
+        rows.push({
+          ...base, kind: 'auto', rank: autoName, spell: auto ? knownSpell(g, auto) : null, chosen: isAuto, cast: isAuto ? casting : 'none',
+          stip: `Le poison de ta spécialité (${ROLE_LABEL[g.hero.role]}) parmi ce que tu as appris : ${autoName}. Il suit l’entraînement.`,
+        });
+      } else if (o.kind === 'none') {
+        rows.push({ ...base, kind: 'none', chosen: pick === NO_POISON, stip: 'Aucun poison sur cette arme.' });
+      } else {
+        const l = lineOf(g.content, cls, o.value!);
+        const first = l.ranks[0];
+        const chosen = !isAuto && pick === o.value;
+        rows.push({
+          ...base, kind: 'line', line: o.value!, locked: !o.spell, spell: o.spell ?? spellById(g.content, first.id),
+          rank: o.spell ? (l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '') : `Niveau ${first.level} · ${money(first.price)}`,
+          chosen, cast: chosen ? casting : 'none',
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+/** The poisons tab's pages: both hands on one page when they fit, else one page per hand (a hand with more lines than a page holds runs on). */
+export function poisonPages(g: Game): PoisonRow[][] {
+  const rows = poisonRows(g);
+  if (rows.length <= PAGE_ROWS) return [rows];
+  return poisonHands(g).flatMap((h) => pages(rows.filter((r) => r.hand === h)));
+}
+
+/**
+ * The totems tab's pages: one per element (earth, fire, water, air; an element with no line is skipped), each « Par défaut », the
+ * element's lines and « Aucun », at most PAGE_ROWS rows (an element with more lines than a page holds runs on to a second page).
+ */
+export function totemPages(g: Game): TotemRow[][] {
+  const rows = totemRows(g);
+  return totemElements(g.content, g.player.cls).flatMap((el) => pages(rows.filter((r) => r.element === el)));
+}

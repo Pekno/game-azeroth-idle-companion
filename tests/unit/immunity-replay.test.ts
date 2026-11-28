@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import type { CreatureDef, SpellDef } from '../../src/content/types.ts';
+import { creatureUnit, newFight, type Unit } from '../../src/sim/combat/index.ts';
+import { fnv1a, Rng } from '../../src/sim/rng.ts';
+import { CONTENT } from './helpers/content.ts';
+import { creatureNamed, hero, mate } from './helpers/combat.ts';
+
+/*
+ * A fight without any immunity replays record for record (issues #134, #139): the creatures' own masks (`mechImmune`, `schoolImmune`) and the
+ * rotation's rule against casting into an immunity change only the fights that hold one. Real fights of the world are played against copies of
+ * their creatures with both masks taken off, and each fight is checked to have met no immunity at all (no `immune` record, no spell that lays an
+ * immunity aura). The hashes were pinned on the branch after #138 (the hit roll and the immunity checks of Unit.cpp) and before #134 and #139.
+ */
+
+/** The creature without its innate immunities. */
+const bare = (name: string): CreatureDef => {
+  const { mechImmune: _m, schoolImmune: _s, ...rest } = creatureNamed(name);
+  return rest as CreatureDef;
+};
+const foe = (name: string, level: number, id: string): Unit => creatureUnit(CONTENT, bare(name), level, { id });
+const group = (level: number, n: number): Unit[] => {
+  const kinds: Array<[string, 'tank' | 'heal' | 'dps']> = [['Guerrier', 'tank'], ['Prêtre', 'heal'], ['Mage', 'dps'], ['Voleur', 'dps'], ['Chasseur', 'dps'], ['Démoniste', 'dps'], ['Paladin', 'heal'], ['Chaman', 'heal']];
+  return Array.from({ length: n }, (_, i) => mate(kinds[i % kinds.length][0], level, kinds[i % kinds.length][1], `p${i}`));
+};
+
+/** The group with a priest healer in the paladin's seat. */
+const noPaladin = (units: Unit[]): Unit[] => units.map((u) => (u.cls === 'Paladin' ? mate('Prêtre', 60, 'heal', u.id) : u));
+
+const laysImmunity = (s: SpellDef | undefined): boolean => !!s?.effects.some((e) => e.kind === 'aura' && e.aura.startsWith('immune'));
+
+interface Setup { name: string; seed: number; ms: number; build(): { party: Unit[]; foes: Unit[] } }
+
+const SETUPS: Setup[] = [
+  { name: 'zone: a Guerrier and a Mage against two Defias Pillagers', seed: 11, ms: 120_000, build: () => ({ party: [hero('Guerrier', 14), mate('Mage', 14, 'dps', 'Zed')], foes: [foe('Defias Pillager', 14, 'f0'), foe('Defias Pillager', 14, 'f1')] }) },
+  { name: "Deadmines: five against Rhahk'Zor and Cookie", seed: 12, ms: 180_000, build: () => ({ party: group(20, 5), foes: [foe("Rhahk'Zor", 19, 'f0'), foe('Cookie', 20, 'f1')] }) },
+  // (In the two raid fights a priest heals in the paladin's seat: the paladin's Blessing of Protection, a real immunity since the talent data, would land on a
+  // hurt friend, and a druid's Faerie Fire lays the core's dispel immunities on its target.)
+  { name: 'Molten Core: twelve against Baron Geddon', seed: 13, ms: 120_000, build: () => ({ party: noPaladin(group(60, 12)), foes: [foe('Baron Geddon', 63, 'f0')] }) },
+  { name: "Zul'Gurub: ten against Bloodlord Mandokir", seed: 14, ms: 120_000, build: () => ({ party: noPaladin(group(60, 10)), foes: [foe('Bloodlord Mandokir', 63, 'f0')] }) },
+  ...['Guerrier', 'Mage', 'Prêtre', 'Voleur', 'Chasseur', 'Démoniste', 'Paladin', 'Chaman', 'Druide'].map((cls, i): Setup => ({
+    name: `${cls} at 30 against a Defias Pillager`, seed: 20 + i, ms: 90_000,
+    build: () => ({ party: [hero(cls, 30, 'dps'), mate('Prêtre', 30, 'heal', 'Hel')], foes: [foe('Defias Pillager', 30, 'f0')] }),
+  })),
+];
+
+// [records, the log's hash, the stream's last state], per fight.
+// (Baron Geddon's Inferno pacifies him now: his melee waits for its end, which moved his fight. The two raid groups seat a priest healer for the paladin since the talent data, new setups.)
+// (Moved on 2026-11-16, the loot conditions, issue #168: four level-59 pieces dropped only behind a quest the world doesn't keep (Swiftwalker Boots, Hands of the Exalted Herald, High Priestess Boots, Ebonsteel Spaulders: conditions 950), so the rows are left out and mate-gear.ts `reachable` no longer offers them to a raid party, and the Timbermaw Hold quests now in Winterspring add their reward gear to it: the two raid fights moved, the zone and dungeon ones did not.)
+// (Moved on 2026-11-23, the authored instance routes, issue #231: the Molten Core and Zul'Gurub fights moved with the world's creatures and the gear the raid parties are offered; the zone, Deadmines and Pillager fights did not.)
+// (PIN_IMMUNITY_REPLAY=1 prints them: a pin moves only for a change that is not about immunities, and that change says why.)
+// (Moved on 2026-11-15, the raid walls, issues #14 and #156: a creature's melee counts its attack power once, so the Pillager fights deal other blows on the same stream; the druid's cat plays its form's passive; the three boss fights also follow the forms' passives, the areas' reach and the cones' angles.)
+const PINNED: Record<string, [number, number, number]> = {
+  'zone: a Guerrier and a Mage against two Defias Pillagers': [87, 21257243, -703353156],
+  "Deadmines: five against Rhahk'Zor and Cookie": [413, 3862235609, -237281379],
+  'Molten Core: twelve against Baron Geddon': [1417, 3900719067, -1870362006],
+  "Zul'Gurub: ten against Bloodlord Mandokir": [1208, 1343577509, 6661608],
+  'Guerrier at 30 against a Defias Pillager': [33, 3063778354, 376070902],
+  'Mage at 30 against a Defias Pillager': [25, 3558936484, 440012100],
+  'Prêtre at 30 against a Defias Pillager': [21, 2824800972, 440012101],
+  'Voleur at 30 against a Defias Pillager': [24, 751328079, -2087330578],
+  'Chasseur at 30 against a Defias Pillager': [30, 4009434184, -1455494907],
+  'Démoniste at 30 against a Defias Pillager': [27, 1548051702, 440012104],
+  'Paladin at 30 against a Defias Pillager': [33, 38385745, -2087330575],
+  'Chaman at 30 against a Defias Pillager': [18, 2067609585, -1391553707],
+  'Druide at 30 against a Defias Pillager': [44, 3106112704, -951541627],
+};
+
+describe('a fight without any immunity replays record for record', () => {
+  for (const s of SETUPS) {
+    it(s.name, () => {
+      const { party, foes } = s.build();
+      const f = newFight({ content: CONTENT, rng: new Rng(s.seed), party, foes, log: true, logMax: 5_000_000 });
+      f.run(s.ms);
+      expect(f.log.filter((r) => r.kind === 'immune').length, 'an immune record').toBe(0);
+      expect(f.log.filter((r) => laysImmunity(CONTENT.spells[r.spell])).map((r) => r.spell), 'a spell that lays an immunity').toEqual([]);
+      const got: [number, number, number] = [f.log.length, fnv1a(JSON.stringify(f.log)), f.rng.state];
+      if (process.env.PIN_IMMUNITY_REPLAY) console.log(`PIN ${JSON.stringify(s.name)}: ${JSON.stringify(got)},`);
+      expect(got).toEqual(PINNED[s.name]);
+    });
+  }
+});

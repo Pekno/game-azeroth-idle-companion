@@ -1,0 +1,41 @@
+---
+name: gate
+description: How the gates of Azeroth Idle Companion run on a shared machine - the gate lock that keeps integrate, release --finish and balance runs one at a time, what to do when a gate goes red (rerun alone, compare with main, fewer e2e workers), and what is never skipped without asking. Use before running integrate, release --finish or a balance block, and whenever one fails.
+---
+
+# Gates on a shared machine
+
+Several sessions share this machine, and the owner's own apps run on it. A timing test or an e2e spec that fails while another heavy job runs says nothing about your change.
+
+## The gate lock
+
+`npm run integrate`, `npm run release -- --finish` and `npm run balance` take one machine-wide lock (`tools/workflow/lock.ts`, a file in the shared `local/workflow/gate.lock`) and **wait their turn**, printing who holds it:
+
+```
+gate lock: waiting for « integrate guild-people --into feat/guild-people » (pid 4242, in C:\…, running for 7 min). One heavy job at a time; --no-lock runs anyway.
+```
+
+- Waiting is normal: start the command in the background and do something else. Don't write a poller, and don't kill the holder.
+- A lock whose process died is dropped on its own.
+- `--no-lock` is for a deliberate, light run (one small block, a docs-only integrate) when you know what holds the lock. Not a way to jump the queue.
+- An `integrate` of a sim change runs the climb since issue #178: about 6 min more under the lock, on top of check, the unit tests, its e2e specs and its light blocks. Count on about 10 min for one alone on the machine (564 s measured for a zone.ts change, 372 s of it the balance step), more under load, and start it in the background.
+- The lock covers those three commands only. `npm test`, `npx vitest run <file>`, `npx playwright test <spec>` and the bakes don't take it: keep those short and targeted while another job holds the lock, and run the full suite when it is free.
+
+## A red gate
+
+1. **Rerun the failing test or spec alone**, in your worktree: `npx vitest run <file>` (PowerShell, upper-case `C:\…` cwd), `npx playwright test <spec>`.
+2. If it passes alone, it was load or a flake. Check it on `main` too when in doubt (a scratch worktree): some specs flake there as well.
+3. If it fails alone, it is yours until proven otherwise. A timeout is **not** proof of load: two long simulations sit at their limits in the parallel suite; time the test alone on both branches before blaming the machine.
+4. Rerun the gate. For the e2e on a busy machine: `npm run integrate -- … --workers 4` (and `release --finish --workers 4`).
+
+The balance step fails only when the report crashes. A climb (or any block) that moved against the base's run is information for the `balance-ab` skill, never a red gate; and `!! no base run of vX.Y.Z for climb` asks for `npm run balance:main`, it fails nothing.
+
+Known load-sensitive tests: `sheets.test.ts` (20 s limit), `combat-perf` (2 s budget), the sim determinism runs, `workflow-rebase`, and the e2e's boot and `story-dungeon` (360 s).
+
+## Never without asking the owner
+
+- `integrate --e2e none` or `release --finish --skip-e2e` on a change that touches `src/` or `tests/e2e/` (it is for docs and tooling only; the tool prints a loud line).
+- Raising a timeout, skipping or deleting a test, or marking one flaky.
+- Stopping any of the owner's processes (the WoW client, his own `wow.export.exe`, his dev server). Other sessions' processes are not yours to stop either.
+
+Say in `notes.md` when a gate ran in an unusual way (fewer workers, a rerun), and why.

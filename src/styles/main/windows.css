@@ -1,0 +1,5 @@
+/* windows: the framed ones on the client's frames (.fwin, ui/frame.ts); the loot history (K), the one without a client
+   frame, in the dialog's border, its title on the dialog's plate astride its top */
+.win{position:absolute;z-index:20}
+.win:not(.fwin):not(.bag){border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;box-shadow:0 12px 40px rgba(0,0,0,.6);image-rendering:pixelated}
+.win.left{left:calc(50% - 294px);top:60px;width:420px}

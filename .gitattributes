@@ -1,0 +1,3 @@
+# The generated files (npm run import:cmangos, client:pixelize): never text-merged, diffed or converted.
+# On a conflict take the target's file and regenerate it at the end.
+src/content/world.json binary

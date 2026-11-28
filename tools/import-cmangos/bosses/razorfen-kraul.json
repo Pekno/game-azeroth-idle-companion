@@ -1,0 +1,18 @@
+{
+  "instance": "Razorfen Kraul",
+  "bosses": [
+    {
+      "entry": 3886,
+      "name": "Razorclaw the Butcher",
+      "source": "the dump, creature_ai_scripts 388601",
+      "silent": "his one timed cast, Butcher Drain 7485 (in melee range, every 2.8-9.7 s), models nothing the fight plays",
+      "left": [
+        {
+          "what": "Butcher Drain: every 2.8-9.7 s on his target, while it is within 5 yd",
+          "spell": 7485,
+          "why": "models nothing the fight plays (the importer refused it)"
+        }
+      ]
+    }
+  ]
+}

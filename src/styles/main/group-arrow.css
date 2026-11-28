@@ -1,0 +1,10 @@
+/* the group: the world map's arrow (24 px), turned to point down, its tip just above its step's pin, a faint gold glow
+   (its silver is dim on the bar's dark blue); a ghost after a death */
+.tok{position:absolute;z-index:3;top:0;width:24px;height:24px;margin-left:-12px;pointer-events:none;transition:left .3s ease-out}
+.tarrow{display:block;width:24px;height:24px;transform:rotate(180deg);image-rendering:pixelated;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(255,211,107,.6))}
+.tok.ghost{opacity:.8}
+.tok.ghost .tarrow{filter:grayscale(1) sepia(1) hue-rotate(175deg) saturate(1.6) brightness(1.15) drop-shadow(0 0 1px #000)}
+/* the trip to the inn and the ghost run move the arrow frame by frame (it jumps to the inn) */
+.trip.live :is(.tok,.trf){transition:none}
+.tcap{flex:1;min-width:0;height:13px;line-height:13px;font-size:12px;text-align:center;color:#c8b48a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn{font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:400}

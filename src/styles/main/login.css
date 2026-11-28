@@ -1,0 +1,15 @@
+/* the login: two compact fields on the client's tooltip backdrop, low over the portal's steps, then the button and the checkbox */
+.lform{left:calc(50% - 150px);top:calc(var(--sh,648px) - 92px);width:300px;display:grid;grid-template-columns:128px 1fr;align-items:center;column-gap:10px;row-gap:6px}
+.lform .llabel{text-align:right;font-size:14px}
+.lfld{box-sizing:border-box;display:flex;align-items:center;height:26px;padding:0 5px;border:var(--gtip-in) solid transparent;border-image:var(--gtip) var(--gtip-sl) / var(--gtip-w) round;background:linear-gradient(rgba(0,0,0,.6),rgba(0,0,0,.6)) padding-box,var(--gtipbg) padding-box;color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;image-rendering:pixelated}
+.lfld.cur::after{content:'';width:8px;height:2px;margin-left:1px;margin-top:9px;background:#fff;animation:gcaret 1s steps(1) infinite}
+.lprog{left:50%;top:calc(var(--sh,648px) - 104px);width:360px;margin:0 0 0 -180px;box-sizing:border-box;padding:14px 18px 16px;border:var(--gtip-in) solid transparent;border-image:var(--gtip) var(--gtip-sl) / var(--gtip-w) round;background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,.7)) padding-box,var(--gtipbg) padding-box;text-align:center;font-size:15px;color:#ffd100;image-rendering:pixelated}
+.lprog p{margin:0 0 6px}
+.lprog p:empty{display:none}
+.lprog .lpbar{height:10px;margin-top:10px;border:1px solid #6b6b6b;background:rgba(0,0,0,.7)}
+.lgo{left:calc(50% - 100px);top:calc(var(--sh,648px) - 40px);width:140px}
+.lremember{display:flex;align-items:center;gap:8px;left:calc(50% + 54px);top:calc(var(--sh,648px) - 37px);font-size:13px;color:#ffd100;white-space:nowrap}
+.gcb{position:relative;display:block;width:var(--gcbx-w);height:var(--gcbx-h);background:var(--gcbx) 0 0/100% 100%;image-rendering:pixelated;cursor:pointer}
+.gcb.on::after{content:'';position:absolute;inset:0;background:var(--gcbxc) 0 0/100% 100%;image-rendering:pixelated}
+.gcb:hover{filter:brightness(1.3)}
+.lversion{left:18px;bottom:10px;font-size:13px;line-height:1.35;color:#cfcfcf}

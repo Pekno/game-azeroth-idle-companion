@@ -1,0 +1,7 @@
+/* The client's unit popup (ui/unit-menu.ts): the tooltip's border, its tinted background tile, the hover line's added glow. */
+#unitMenu{position:absolute;z-index:45;box-sizing:border-box;width:150px;padding:3px 5px;border:var(--tip-in) solid transparent;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:var(--menubg) padding-box;font-size:13px;line-height:1.5;image-rendering:pixelated}
+#unitMenu .umh{font-size:14px;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#unitMenu .umi{position:relative;color:#fff;cursor:pointer;white-space:nowrap}
+#unitMenu .umi:not(.off):hover::after{content:"";position:absolute;inset:0 calc(-1 * var(--menuhl-cap));border:solid transparent;border-width:0 var(--menuhl-cap);border-image:var(--menuhl) 0 var(--menuhl-sl) fill / 0 var(--menuhl-cap) stretch;mix-blend-mode:plus-lighter;pointer-events:none}
+#unitMenu .umi.off{color:#808080;cursor:default}
+#unitMenu .umw{margin:-3px 0 2px 8px;color:#808080;font-size:11px;line-height:1.2;cursor:default}

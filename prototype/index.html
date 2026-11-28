@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Groupe aléatoire</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>
+/* Layout: a 960x600 game screen scaled to fit, MMO HUD on top of a pixel world. Single dark look on purpose. */
+:root{--bg:#0c0e15;--panel:#141925;--panel2:#1a2030;--inset:#0a0d14;--line:#2a3245;--bronze:#8a6a3a;--gold:#ffd36b;--text:#dfe3ee;--muted:#8d94aa;--redbg:#5a1c1c;--xp:#7a4ad0;
+--f-display:'Pixelify Sans','Courier New',monospace;--f-body:'Alegreya Sans','Trebuchet MS',system-ui,sans-serif;--f-mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--text)}
+body{font-family:var(--f-body);font-size:15px;line-height:1.4;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:18px 32px}
+.hd{max-width:1040px;margin:0 auto 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.hd h1{font-family:var(--f-display);font-weight:600;font-size:clamp(26px,4vw,36px);color:var(--gold);margin:0;letter-spacing:.5px}
+.hd p{margin:0;color:var(--muted);max-width:66ch}
+.wrap{position:relative;width:100%;max-width:1040px;margin:0 auto;aspect-ratio:960/600;border:2px solid var(--bronze);border-radius:10px;overflow:hidden;background:#000}
+.screen{position:absolute;left:0;top:0;width:960px;height:600px;transform-origin:0 0;font-size:13px;line-height:1.35;color:var(--text);user-select:none}
+.world{position:absolute;left:0;top:0;width:960px;height:600px;image-rendering:pixelated}
+.box{position:absolute;background:rgba(13,16,25,.86);border:1px solid #3a4256;border-radius:6px}
+.btn{font:inherit;font-size:13px;background:#232a3d;border:1px solid var(--bronze);color:var(--gold);border-radius:4px;padding:4px 10px;cursor:pointer;line-height:1.3}
+.btn:hover{background:#2b3349}
+.btn.red{background:var(--redbg);border-color:#b8423a;color:#ffd9b0}
+.btn.red:hover{background:#6e2222}
+.btn:focus-visible,.mbtn:focus-visible,.role:focus-visible,.cat:focus-visible,.slot:focus-visible,.seg button:focus-visible,.ctab:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.h{font-family:var(--f-display);color:var(--gold);font-size:16px;line-height:1.15}
+.px{image-rendering:pixelated;display:inline-block;vertical-align:middle}
+.bar{height:6px;background:#05070b;border-radius:2px;overflow:hidden}
+.bar>i{display:block;height:100%;transition:width .3s}
+.spin{animation:spin 2.4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+/* unit frames */
+.unit{left:8px;top:8px;width:238px;height:60px;display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px}
+.por{width:46px;height:46px;border-radius:50%;border:2px solid var(--bronze);image-rendering:pixelated;background:#0b0d14;flex:none}
+.uinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.urow{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700}
+.lvb{font-family:var(--f-display);font-size:13px;color:var(--gold);background:#0b0d14;border:1px solid var(--bronze);border-radius:9px;padding:0 6px}
+.hpb{position:relative;height:12px;background:#05070b;border-radius:2px;overflow:hidden}
+.hpb>i{position:absolute;left:0;top:0;bottom:0;background:#3fbf4f;transition:width .25s}
+.hpb>span{position:relative;display:block;text-align:center;font-size:11px;line-height:12px}
+.mpb{height:5px;background:#05070b;border-radius:2px;overflow:hidden}
+.mpb>i{display:block;height:100%;background:#4a7fe0;transition:width .25s}
+.party{position:absolute;left:8px;top:74px;width:170px;display:flex;flex-direction:column;gap:4px}
+.pf{position:relative;display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(13,16,25,.86);border:1px solid #3a4256;border-radius:6px}
+.pf.gone{opacity:.45}
+.pf .por{width:30px;height:30px;border-width:1px}
+.pf .nm{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf .tg{font-size:11px;color:#ff9a7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.target{left:254px;top:8px;width:210px;height:56px;display:flex;align-items:center;gap:8px;padding:6px}
+.elite{font-size:11px;color:var(--gold);font-family:var(--f-display)}
+/* minimap & tracker */
+.mini{position:absolute;right:8px;top:4px;width:124px;text-align:center}
+.zb{width:180px;margin-left:-56px;font-family:var(--f-display);font-size:13px;color:var(--gold);background:rgba(13,16,25,.86);border:1px solid var(--bronze);border-radius:4px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mm{width:112px;height:112px;border-radius:50%;border:3px solid var(--bronze);image-rendering:pixelated;margin:4px auto 0;display:block;background:#0b0d14}
+.clock{font-size:11px;color:var(--muted);margin-top:1px;font-variant-numeric:tabular-nums}
+.eye{position:absolute;left:-14px;top:92px;width:30px;height:30px;padding:0;border-radius:50%;background:#0b0d14;border:2px solid #e8b84a;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.qpill{position:absolute;right:136px;top:100px;display:flex;gap:6px;font-size:12px;padding:2px 6px;background:rgba(13,16,25,.9);border:1px solid #3a4256;border-radius:4px;white-space:nowrap}
+.tracker{position:absolute;right:8px;top:168px;width:196px;padding:6px 8px;text-shadow:none}
+.tracker .ti{font-size:12px;color:#d9dce8}
+.tracker .ob{font-size:12px;color:var(--muted);padding-left:8px}
+/* chat */
+.chatbox{position:absolute;left:8px;width:400px;display:flex;flex-direction:column;background:rgba(8,10,16,.8);border:1px solid #2a3245;border-radius:6px;overflow:hidden}
+.ctabs{display:flex;gap:2px;padding:2px 4px 0;background:rgba(13,16,25,.9);border-bottom:1px solid #2a3245}
+.ctab{font:inherit;font-size:12px;background:transparent;border:0;color:var(--muted);padding:2px 8px;border-radius:4px 4px 0 0;cursor:pointer}
+.ctab.on{color:var(--gold);background:#1f2738}
+.cl{flex:1;padding:3px 8px;font-family:var(--f-mono);font-size:11.5px;line-height:1.45;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.cl[data-tab="party"]>div:not([data-cat="party"]):not([data-cat="guild"]){display:none}
+.cl[data-tab="loot"]>div:not([data-cat="loot"]){display:none}
+/* bottom bars */
+.xpbar{position:absolute;left:230px;top:546px;width:500px;height:15px;background:#05070b;border:1px solid #3a4256;border-radius:3px;overflow:hidden}
+.xpbar>i{position:absolute;left:0;top:0;bottom:0;background:var(--xp);transition:width .5s}
+.xpbar>span{position:relative;display:block;text-align:center;font-size:11px;line-height:13px}
+.abar{position:absolute;left:264px;top:565px;display:flex;gap:4px}
+.slot{position:relative;width:38px;height:32px;background:#10131c;border:1px solid #4a5370;border-radius:4px;display:flex;align-items:center;justify-content:center;padding:0;cursor:default;overflow:hidden}
+.slot .cd{position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(0,0,0,.6);transition:height linear}
+.slot .k{position:absolute;right:2px;top:0;font-size:10px;color:var(--muted)}
+.goldbar{position:absolute;right:8px;top:538px;display:flex;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;border:1px solid #3a4256;border-radius:4px;overflow:hidden}
+.seg button{font:inherit;font-size:12px;background:#0b0d14;color:var(--muted);border:0;padding:2px 7px;cursor:pointer}
+.seg button.on{background:#2b3349;color:var(--gold)}
+.micro{position:absolute;right:8px;top:565px;display:flex;gap:4px}
+.mbtn{position:relative;width:30px;height:32px;background:#1a1f2e;border:1px solid var(--bronze);border-radius:4px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.mbtn.on{background:#3a3424}
+.mbtn .k{position:absolute;right:1px;bottom:0;font-size:10px;color:var(--muted);line-height:1}
+.mbtn .dot{position:absolute;left:-3px;top:-3px;width:9px;height:9px;border-radius:50%;background:#e0564a;border:1px solid #0b0d14}
+/* map frame */
+.mapf{position:absolute;left:214px;top:72px;width:580px;height:364px;background:#0b0d14;border:2px solid var(--bronze);border-radius:6px;overflow:hidden}
+#mapc{display:block;width:576px;height:360px;image-rendering:pixelated}
+/* loot rolls & popups */
+.rolls{position:absolute;left:432px;bottom:56px;width:316px;display:flex;flex-direction:column;gap:5px}
+.roll{display:flex;gap:8px;align-items:center;background:rgba(13,16,25,.95);border:1px solid #5a6488;border-radius:6px;padding:5px 6px;transition:opacity .4s}
+.ic{width:36px;height:36px;border:2px solid;border-radius:4px;image-rendering:pixelated;background:#05070b;flex:none;cursor:help}
+.acts{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end}
+.acts .btn{padding:2px 6px;font-size:12px}
+.pops{position:absolute;left:310px;top:74px;width:340px;display:flex;flex-direction:column;gap:6px;z-index:15}
+.pop{background:rgba(16,20,32,.97);border:2px solid var(--bronze);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:5px}
+/* windows */
+.win{position:absolute;z-index:20;background:var(--panel);border:2px solid var(--bronze);border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.win.left{left:186px;top:60px;width:420px}
+.win.lfg{left:186px;top:40px;width:560px}
+.win.bag{right:8px;bottom:42px;width:250px}
+#wGuild{width:470px}
+.wt{position:relative;height:28px;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--panel2);border-bottom:1px solid var(--bronze);border-radius:6px 6px 0 0;font-family:var(--f-display);font-size:16px;color:var(--gold)}
+.wx{position:absolute;right:4px;top:3px;width:22px;height:20px;padding:0;font-size:15px;line-height:16px}
+.wb{padding:8px 10px;max-height:470px;overflow:auto}
+.row{display:flex;align-items:center;gap:8px}
+.sep{border-top:1px solid #232a3a;margin:6px 0}
+.eqs{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #1f2533}
+.eqi{width:34px;height:34px;border:2px solid #3a4256;border-radius:4px;background:#05070b;image-rendering:pixelated;flex:none}
+.bagg{display:grid;grid-template-columns:repeat(4,48px);gap:6px;justify-content:center}
+.bslot{width:48px;height:48px;border:2px solid #2a3245;border-radius:4px;background:#05070b;padding:2px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.bslot img{width:38px;height:38px;image-rendering:pixelated}
+.bslot.sel{outline:2px solid var(--gold)}
+.gm{display:grid;grid-template-columns:10px minmax(0,1fr) 44px 64px 76px 26px;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid #1f2533;font-size:13px}
+.on-dot{width:8px;height:8px;border-radius:50%}
+.inp{font:inherit;font-size:14px;background:#0b0d14;color:var(--gold);border:1px solid var(--bronze);border-radius:4px;padding:2px 6px;width:180px;user-select:text}
+/* finder */
+.fbody{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px}
+.fside{display:flex;flex-direction:column;gap:6px;background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:6px;align-self:start}
+.cat{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:6px;padding:5px;color:var(--gold);font:inherit;font-size:14px;font-weight:700;cursor:pointer;line-height:1.15}
+.cat.on{background:#1f2738;border-color:var(--bronze)}
+.med{flex:none;width:34px;height:34px;border-radius:50%;background:#232a3d;border:2px solid var(--bronze);display:flex;align-items:center;justify-content:center}
+.roles{display:flex;justify-content:center;gap:22px;background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:9px 6px}
+.role{position:relative;width:44px;height:44px;border-radius:50%;background:#1a1f2e;border:2px solid #4a5370;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.role.on{border-color:var(--gold);background:#202636}
+.role .ck{position:absolute;left:-5px;bottom:-5px;width:16px;height:16px;border-radius:3px;background:var(--inset);border:1px solid var(--bronze);display:flex;align-items:center;justify-content:center}
+.sel{font:inherit;font-size:13px;background:#1a1f2e;color:var(--text);border:1px solid var(--bronze);border-radius:4px;padding:2px 6px}
+.fpanel{background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:180px}
+.dr{display:flex;align-items:center;gap:6px;padding:1px 0;font-size:14px;cursor:pointer}
+.dr.lk{cursor:not-allowed}
+.cbx{flex:none;width:14px;height:14px;border:1px solid var(--bronze);border-radius:2px;background:#05070b;display:flex;align-items:center;justify-content:center}
+.rw{display:flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:3px 8px 3px 3px;font-size:13px}
+.ri{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;background:#05070b;border:1px solid var(--bronze);border-radius:4px}
+/* overlays */
+.qp{position:absolute;z-index:22;width:236px;background:var(--panel);border:1px solid var(--bronze);border-radius:6px;padding:8px 10px}
+.veil{position:absolute;inset:0;z-index:25;background:rgba(6,8,12,.6);display:flex;align-items:flex-start;justify-content:center;padding:40px 12px 12px}
+.prop{background:var(--panel);border:2px solid var(--bronze);border-radius:8px;padding:14px 16px;width:400px;max-height:540px;overflow:auto}
+.big{width:60px;height:60px;border-radius:50%;background:#1a1f2e;border:3px solid;display:flex;align-items:center;justify-content:center}
+.sm{width:28px;height:28px;border-radius:50%;background:#1a1f2e;border:2px solid var(--bronze);display:flex;align-items:center;justify-content:center}
+.badge{width:28px;height:28px;border-radius:4px;background:#1a1f2e;border:1px solid #3a4256;display:flex;align-items:center;justify-content:center}
+.zone{position:absolute;left:0;right:0;top:150px;text-align:center;pointer-events:none;opacity:0;z-index:12}
+.zone b{display:block;font-family:var(--f-display);font-weight:600;font-size:46px;color:var(--gold);line-height:1}
+.zone span{font-size:15px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.stats div{background:var(--inset);border:1px solid var(--line);border-radius:4px;padding:5px 8px;font-size:12px;color:var(--muted)}
+.stats b{display:block;color:var(--text);font-size:14px;font-variant-numeric:tabular-nums}
+.rec{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #1f2533;font-size:14px}
+.sp{flex:1}
+.tip{position:absolute;z-index:40;width:240px;background:#0d1020;border:1px solid #5a6488;border-radius:6px;padding:8px 10px;font-size:13px;line-height:1.45;pointer-events:none}
+.phone{display:none;max-width:1040px;margin:8px auto 0;color:var(--muted);font-size:14px}
+@media (max-width:700px) and (orientation:portrait){.phone{display:block}}
+.how{max-width:1040px;margin:16px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 22px;color:var(--muted);font-size:14px}
+.how p{margin:0}.how b{color:var(--text)}
+.note{max-width:1040px;margin:12px auto 0;color:#5d6580;font-size:13px}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header class="hd">
+<h1>Groupe aléatoire</h1>
+<p>Prototype d’idle MMO : ton druide fait ses quêtes, monte une guilde et part en donjon avec des inconnus qui font ce qu’ils peuvent.</p>
+</header>
+
+<div class="wrap" id="wrap"><div class="screen" id="screen">
+<canvas id="sc" class="world" width="320" height="200"></canvas>
+<div class="mapf" id="mapf" hidden><canvas id="mapc" width="320" height="200"></canvas></div>
+<div class="box unit" id="unit"><img class="por" id="upor" alt=""><div class="uinfo"><div class="urow"><span style="color:#4fc3a1">Toi · Druide</span><span class="lvb" id="ulvl"></span></div><div class="hpb"><i id="uhp"></i><span id="uhpt"></span></div><div class="mpb"><i id="ump"></i></div></div></div>
+<div class="party" id="party"></div>
+<div class="box target" id="target" hidden></div>
+<div class="mini"><div class="zb" id="loc">Bois des Murmures</div><canvas id="mm" width="56" height="56"></canvas><div class="clock" id="clock"></div><button class="eye" id="qbtn" hidden aria-label="File d’attente"></button></div>
+<div class="qpill" id="qpill" hidden></div>
+<div class="box tracker" id="tracker"></div>
+<div class="chatbox" id="chatbox"><div class="ctabs" role="tablist"><button class="ctab on" data-t="all">Général</button><button class="ctab" data-t="party">Groupe</button><button class="ctab" data-t="loot">Butin</button></div><div class="cl" id="chat" data-tab="all" aria-live="polite"></div></div>
+<div class="rolls" id="rolls"></div>
+<div class="pops" id="pops"></div>
+<div class="xpbar"><i id="xpb"></i><span id="xpt"></span></div>
+<div class="abar" id="abar"></div>
+<div class="goldbar"><span id="gold"></span><span class="seg" id="speed" role="group" aria-label="Vitesse du jeu"><button data-s="1" class="on">×1</button><button data-s="2">×2</button><button data-s="4">×4</button></span></div>
+<div class="micro" id="micro"></div>
+<canvas id="tp" class="world" width="320" height="200" hidden style="z-index:30"></canvas>
+<div class="zone" id="zone"><b id="zt"></b><span id="zs"></span></div>
+<div class="win left" id="wChar" hidden></div>
+<div class="win left" id="wQuest" hidden></div>
+<div class="win left" id="wGuild" hidden></div>
+<div class="win left" id="wLoot" hidden></div>
+<div class="win lfg" id="wLfg" hidden></div>
+<div class="win bag" id="wBag" hidden></div>
+<div class="qp" id="qp" hidden></div>
+<div class="veil" id="veil" hidden></div>
+<div class="tip" id="tip" hidden></div>
+</div></div>
+<p class="phone">Sur téléphone, tourne l’écran en paysage : l’interface est pensée comme un écran de jeu.</p>
+
+<section class="how">
+<p><b>Quêtes en zone.</b> Ton druide gagne de l’XP et se repose quand sa vie ou sa mana baisse. D’autres aventuriers l’invitent parfois : un tank, un soigneur ou un DPS changent le rythme.</p>
+<p><b>Les fenêtres.</b> En bas à droite : Personnage (C), Sac (B), Quêtes (L), Guilde (O), Recherche de groupe (I) et Butin (K). Échap ferme tout.</p>
+<p><b>Donjon en direct.</b> Le groupe avance sur la carte. Les inconnus ont leurs travers ; les membres de ta guilde en ligne rejoignent ta file en priorité.</p>
+<p><b>Butin et réputation.</b> Abuser du Besoin vide la patience du groupe et fâche ta guilde. Les bons coéquipiers peuvent rejoindre ta guilde.</p>
+</section>
+<p class="note">Prototype : donjons, personnages, sorts et objets inventés. Ta progression est gardée dans ce navigateur.</p>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),rnd=Math.random,pick=a=>a[rnd()*a.length|0],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmtT=ms=>{const s=Math.max(0,ms)/1000|0;return `${s/60|0}:${String(s%60).padStart(2,'0')}`};
+const money=c=>{c=Math.max(0,Math.round(c));const po=c/10000|0,pa=(c%10000)/100|0,pc=c%100,o=[];if(po)o.push(po+' po');if(pa)o.push(pa+' pa');if(pc||!o.length)o.push(pc+' pc');return o.join(' ')};
+const C={gold:'#ffd36b',red:'#ff7a6e',dim:'#a8b0c8',party:'#8fb4ff',guild:'#5fd97a',green:'#4cc75a',orange:'#e6a23c',faint:'#858ca3'};
+const QC={white:'#e8e8e8',gray:'#9d9d9d',green:'#2fe04a',blue:'#4a95ff',purple:'#b45cff'};
+
+/* ---------- screen scaling ---------- */
+const SW=960,wrap=$('wrap'),screen=$('screen');let K=1;
+function resize(){K=wrap.clientWidth/SW;screen.style.transform=`scale(${K})`}
+new ResizeObserver(resize).observe(wrap);resize();
+function rel(el){const s=screen.getBoundingClientRect(),r=el.getBoundingClientRect();return{x:(r.left-s.left)/K,y:(r.top-s.top)/K,r:(r.right-s.left)/K,b:(r.bottom-s.top)/K}}
+
+/* ---------- pixel icons ---------- */
+function mkIcon(bm,pal){const c=document.createElement('canvas');c.width=bm[0].length;c.height=bm.length;const x=c.getContext('2d');bm.forEach((r,j)=>{for(let i=0;i<r.length;i++){const ch=r[i];if(ch!=='.'&&pal[ch]){x.fillStyle=pal[ch];x.fillRect(i,j,1,1)}}});return c.toDataURL()}
+const PALI={B:'#4a95ff',W:'#ffffff',G:'#4cc75a',M:'#d8dde6',g:'#e8b84a',h:'#7a4f2a',Y:'#ffd36b',y:'#c99a2e',R:'#e0564a',o:'#5a3a1e',b:'#b8864a',s:'#e8c39e',c:'#4fc3a1',P:'#b48cff',L:'#7ad06a'};
+const ICB={
+shield:['BBBBBBB','BWBBBBB','BBBBBBB','BBBBBBB','.BBBBB.','..BBB..','...B...'],
+cross:['..GGG..','..GGG..','GGGGGGG','GGGGGGG','GGGGGGG','..GGG..','..GGG..'],
+sword:['.....MM','....MMM','...MMM.','g.MMM..','.gMM...','.hg.g..','h......'],
+compass:['..YYY..','.Y...Y.','Y..R..Y','Y.RWR.Y','Y..W..Y','.Y...Y.','..YYY..'],
+lock:['..YYY..','.Y...Y.','.Y...Y.','YYYYYYY','YYY.YYY','YYYYYYY','YYYYYYY'],
+star:['...Y...','...Y...','YYYYYYY','.YYYYY.','..YYY..','.YY.YY.','.Y...Y.'],
+check:['......G','.....GG','G...GG.','GG.GG..','.GGG...','..G....','.......'],
+coin:['..YYY..','.YyyyY.','YyYYYyY','YyYyYyY','YyYYYyY','.YyyyY.','..YYY..'],
+crown:['Y..Y..Y','YY.Y.YY','YYYYYYY','YRYYYRY','YYYYYYY','.......','.......'],
+spark:['...P...','...P...','.P.P.P.','PPPPPPP','.P.P.P.','...P...','...P...'],
+gift:['.R...R.','..RRR..','YYYRYYY','YYYRYYY','YYYRYYY','YYYRYYY','YYYRYYY'],
+bag:['..ooo..','.o...o.','ooooooo','obbbbbo','obbybbo','obbbbbo','ooooooo'],
+scroll:['.yyyyy.','yYYYYYy','.YoooY.','.YYYYY.','.YoooY.','yYYYYYy','.yyyyy.'],
+banner:['RRRRRRR','RYRRRYR','RRYRYRR','RRRYRRR','RRRRRRR','RR.R.RR','R.....R'],
+person:['..sss..','..sss..','.ccccc.','c.ccc.c','..ccc..','..c.c..','..c.c..'],
+moon:['..WWW..','.WW....','WW.....','WW.....','WW.....','.WW....','..WWW..'],
+leaf:['....LL.','...LLL.','..LLLL.','.LLLL..','LLLL...','.h.....','h......'],
+paw:['.b.b.b.','.......','..bbb..','.bbbbb.','.bbbbb.','..bbb..','.......'],
+drop:['...G...','..GGG..','.GGGGG.','GGGGGGG','GGWGGGG','.GGGGG.','..GGG..'],
+bark:['.hbhbh.','hbhbhbh','bhbhbhb','hbhbhbh','bhbhbhb','hbhbhbh','.hbhbh.']};
+const IC={};for(const k in ICB)IC[k]=mkIcon(ICB[k],PALI);
+IC.shieldOff=mkIcon(ICB.shield,{B:'#4a5370',W:'#6b7188'});IC.crossOff=mkIcon(ICB.cross,{G:'#4a5370'});IC.swordOff=mkIcon(ICB.sword,{M:'#6b7188',g:'#4a5370',h:'#4a5370'});
+const im=(k,s=14,cls='')=>`<img class="px ${cls}" src="${IC[k]}" width="${s}" height="${s}" alt="">`;
+const RL={tank:{n:'Tank',ic:'shield',off:'shieldOff',c:'#4a95ff'},heal:{n:'Soins',ic:'cross',off:'crossOff',c:'#4cc75a'},dps:{n:'DPS',ic:'sword',off:'swordOff',c:'#ff8a5a'}};
+const RNAME={tank:'tank',heal:'soigneur',dps:'DPS'},ROLES=['tank','heal','dps'];
+/* item icons */
+const PALT={o:'#1a1410',m:'#d8dde6',d:'#8a93a3',g:'#e8b84a',b:'#7a4f2a',c:'#8a5a32',r:'#c84cff'};
+const IBM={sword:['..........om','.........omo','........omo.','.......omo..','......omo...','..o..omo....','..ogomo.....','...ggo......','..obgg......','.obo..o.....','obo.........','oo..........'],
+mace:['......ooo...','.....ommmo..','....omdmdmo.','....ommmmmo.','....omdmdmo.','.....ommmo..','....obo.....','...obo......','..obo.......','.obo........','obo.........','oo..........'],
+boots:['............','...oooo.....','...occo.....','...occo.....','...occo.....','...occo.....','...occo.....','..occco.....','..occccooo..','..occccccco.','..oddddddddo','...oooooooo.'],
+helm:['............','....oooo....','...ommmmo...','..ommmmmmo..','..ommgmmmo..','..ommmmmmo..','..oddddddo..','..odoooodo..','..odo..odo..','..oo....oo..','............','............'],
+staff:['.........oo.','........orro','........orro','.........oo.','........obo.','.......obo..','......obo...','.....obo....','....obo.....','...obo......','..obo.......','..oo........'],
+ring:['............','....oooo....','...ogrrgo...','...oggggo...','..ogo..ogo..','..og....go..','..og....go..','..og....go..','...ogoogo...','....oooo....','............','............']};
+const IIC={};for(const k in IBM)IIC[k]=mkIcon(IBM[k],PALT);
+/* portraits */
+const PCACHE={};
+function portrait(col,kind){const key=col+kind;if(PCACHE[key])return PCACHE[key];const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');
+for(let j=0;j<16;j++)for(let i=0;i<16;i++){const d=Math.hypot(i-7.5,j-7.5);if(d<8){x.fillStyle=kind==='boss'?'#3a1010':'#232a3d';x.fillRect(i,j,1,1)}}
+if(kind==='mob'){x.fillStyle=col;x.fillRect(3,6,9,5);x.fillRect(4,4,3,3);x.fillRect(9,4,3,3);x.fillRect(5,11,6,2);x.fillStyle='#ff4a3a';x.fillRect(5,7,1,1);x.fillRect(10,7,1,1);x.fillStyle='#1a1410';x.fillRect(7,10,2,1)}
+else if(kind==='boss'){x.fillStyle='#f0e6d2';['.#####.','#######','#..#..#','#######','.##.##.','.#.#.#.'].forEach((r,j)=>{for(let i=0;i<7;i++)if(r[i]==='#')x.fillRect(4+i,4+j,1,1)});x.fillStyle='#e0564a';x.fillRect(5,6,2,1);x.fillRect(8,6,2,1)}
+else{x.fillStyle='#5a3a2a';x.fillRect(4,3,8,3);x.fillStyle='#e8c39e';x.fillRect(5,5,6,6);x.fillStyle='#1a1410';x.fillRect(6,7,1,1);x.fillRect(9,7,1,1);x.fillStyle='#b8806a';x.fillRect(7,9,2,1);x.fillStyle=col;x.fillRect(3,11,10,4);x.fillStyle='#ffd36b';x.fillRect(7,12,2,1)}
+return PCACHE[key]=c.toDataURL()}
+
+/* ---------- world data ---------- */
+const CL={Guerrier:'#d0743c',Paladin:'#e6c35c',Chasseur:'#6fbf73',Voleur:'#b0b6c8',Prêtre:'#cfe3ff',Mage:'#5aa0ff',Démoniste:'#b06ad9',Druide:'#4fc3a1'};
+const ROLE_CL={tank:['Guerrier','Paladin','Druide'],heal:['Prêtre','Paladin','Druide'],dps:['Mage','Voleur','Chasseur','Démoniste','Guerrier']};
+const NAMES=['Bouclidur','Murdacier','Ourspaisible','Soinsoin','Lumifoi','Racinelle','Pyrofou','Flèchedor','Givrelune','Lamenoire','Crocsombre','Tirelire','Arcbrisé','Ferblanc','Brisecaillou','Plumevive','Vifargent','Ombrecorne','Tisseflamme','Grimval','Sombrelys','Pattefeu','Mirabelle','Rouillard','Cendrine','Trancheciel','Boisfendu','Clairelune'];
+const DJ=[
+{n:'Les Fosses de Braise',mn:13,mx:18,th:'braise',suf:['des Braises','de la fournaise','du brasier'],boss:['Grumm le Tisonneur','Mère-Cendre']},
+{n:'Le Repaire des Ronces',mn:15,mx:25,wish:1,th:'ronces',suf:['des Ronces','de l’épine','du roncier'],boss:['Vieux Noueux','Dame Épinière']},
+{n:'Les Galeries Oubliées',mn:18,mx:23,wish:1,th:'galeries',suf:['du contremaître','des galeries','du mineur'],boss:['Contremaître Grokk','Gorgoth l’Ingénieur']},
+{n:'Les Abysses Noyées',mn:20,mx:30,th:'abysses',suf:['des abysses','de la marée','du noyé'],boss:['Glougloth','La Veuve des Flots']},
+{n:'Le Bastion Gris',mn:22,mx:30,th:'bastion',suf:['du bastion','de la garde grise','du geôlier'],boss:['Capitaine Morne','Le Geôlier Sans-Clé']},
+{n:'L’Usine des Rouages',mn:24,mx:34,th:'usine',suf:['à rouages','de l’ingénieur','de la chaudière'],boss:['Boulonneur 3000','Maître Engrenage']},
+{n:'Les Terriers d’Épines',mn:30,mx:40,th:'terriers',suf:['des terriers','du fouisseur','de la racine'],boss:['Grand-Groin','Reine des Taupes']},
+{n:'Les Profondeurs Ardentes',mn:52,mx:60,th:'braise',suf:['des profondeurs','du magma','de la forge noire'],boss:['Seigneur Basalte','Le Forgeron Écarlate']}];
+const RAIDS=['Le Cœur Ardent','Le Nid de la Reine'];
+const TH={braise:{rock:['#140c0a','#1c110d','#0d0807'],wall:'#6a3a24',floor:['#3a2a22','#45322a','#2f221b'],acc:'#ff7a2a'},ronces:{rock:['#0d120b','#141b10','#090d08'],wall:'#4d5a34',floor:['#2f3a26','#38452d','#28321f'],acc:'#8ab04a'},galeries:{rock:['#120f0d','#18140f','#0c0a08'],wall:'#5c4c3c',floor:['#3a3027','#463a2e','#30271f'],acc:'#ffd36b'},abysses:{rock:['#0a1114','#0e181c','#070c0e'],wall:'#2f5560',floor:['#22343a','#2a4048','#1c2b30'],acc:'#4bb0d0'},bastion:{rock:['#0f1013','#15161a','#0a0b0d'],wall:'#5a5e68',floor:['#34363c','#3e4048','#2c2e33'],acc:'#c8d0e0'},usine:{rock:['#100e0c','#171410','#0b0a08'],wall:'#6a5a40',floor:['#3a3530','#454038','#2f2b27'],acc:'#e8b84a'},terriers:{rock:['#100c08','#16110b','#0b0806'],wall:'#5a4a30',floor:['#3a2f22','#45382a','#30261b'],acc:'#9b7b4a'}};
+const PACKS=['Gardes','Sentinelles','Pillards','Rôdeurs','Fouisseurs','Gardiens','Maraudeurs','Acolytes'],PACK2=['enragés','des profondeurs','en patrouille','assoupis','affamés'];
+const SLOTK={sword:'weapon',mace:'weapon',staff:'weapon',boots:'feet',helm:'head',ring:'ring'},SLOTN={head:'Tête',weapon:'Arme',feet:'Pieds',ring:'Doigt'},SLOTS=['head','weapon','feet','ring'];
+const BASES=[{k:'sword',n:'Lame',slot:'Une main|Épée',use:['Guerrier','Paladin','Chasseur','Voleur','Mage','Démoniste'],w:1,st:['Agilité','Force','Endurance']},
+{k:'mace',n:'Masse',slot:'Deux mains|Masse',use:['Guerrier','Paladin','Druide'],w:1.6,st:['Force','Endurance','Esprit']},
+{k:'boots',n:'Bottes',slot:'Pieds|Cuir',use:['Voleur','Druide','Chasseur'],a:1,st:['Agilité','Endurance','Intelligence']},
+{k:'helm',n:'Heaume',slot:'Tête|Mailles',use:['Guerrier','Paladin'],a:2.6,st:['Force','Endurance']},
+{k:'staff',n:'Bâton',slot:'Deux mains|Bâton',use:['Druide','Prêtre','Mage','Démoniste'],w:1.6,st:['Intelligence','Esprit','Endurance']},
+{k:'ring',n:'Anneau',slot:'Doigt|',use:Object.keys(CL),st:['Endurance','Esprit','Agilité','Intelligence']}];
+const EQ=['Équipé : augmente les soins prodigués de 22 au maximum.','Équipé : augmente tes chances de coup critique de 1 %.','Équipé : rend 3 points de mana toutes les 5 s.','Équipé : augmente la puissance d’attaque de 24.'];
+const GRAYS=['Lanière usée','Croc ébréché','Lampe brisée','Fragment rouillé','Tissu déchiré'];
+const ME_CLS='Druide';
+const ABIL=[['leaf','Éclat sylvestre','Inflige des dégâts de nature.'],['moon','Rayon lunaire','Inflige des dégâts arcaniques sur la durée.'],['drop','Sève apaisante','Rend des points de vie.'],['cross','Pousse vivace','Soigne sur la durée.'],['bark','Écorce','Réduit les dégâts subis.'],['paw','Griffure','Attaque en forme animale.'],['shield','Forme d’ours','Encaisse mieux les coups.'],['leaf','Racines','Immobilise un ennemi.'],['star','Esprit sauvage','Augmente les caractéristiques du groupe.'],['coin','Manger et boire','Récupère vie et mana hors combat.']];
+
+/* ---------- player & save ---------- */
+const P={lvl:18,xp:.35,gold:24350,rep:60,bag:[],eq:{},guild:{name:'Les Égarés',members:[]},compName:null,desUntil:0,runs:0,autoEq:true};
+const SKEY='groupe-aleatoire-v2';
+try{const s=JSON.parse(localStorage.getItem(SKEY));if(s&&typeof s==='object')Object.assign(P,s);else{const o=JSON.parse(localStorage.getItem('groupe-aleatoire-v1'));if(o&&typeof o==='object'){['lvl','xp','gold','rep','runs'].forEach(k=>{if(o[k]!=null)P[k]=o[k]});P.guild.members=(o.recruits||[]).map(m=>({n:m.n,cls:m.cls,col:m.col,r:m.r,lv:o.lvl||18,loy:55}));if(o.comp)P.compName=o.comp.n}}}catch(e){}
+const save=()=>{try{localStorage.setItem(SKEY,JSON.stringify(P))}catch(e){}};
+let speed=1,mode='zone',S=null,RUN=null,TP=null,rolls=[],qpOpen=false,voting=false,gameT=0;const XPL=[],LOOTLOG=[];
+const UI={cat:'dj',type:'random',roles:new Set(['dps']),sel:new Set(['Le Repaire des Ronces','Les Galeries Oubliées']),collapsed:false,auto:false,autoRoll:false,zinv:'manual',win:null,bag:false,bagSel:-1};
+const TIERS=[[20,'Ninja notoire','#e0564a'],[40,'Douteux','#e6a23c'],[70,'Correct','#a8b0c8'],[90,'Fiable','#4cc75a'],[101,'Exemplaire','#4a95ff']];
+const tier=()=>TIERS.find(t=>P.rep<t[0]);
+const members=()=>P.guild.members,comp=()=>members().find(m=>m.n===P.compName)||null;
+members().forEach(m=>{m.on=m.n===P.compName||rnd()<.6;m.nx=60000+rnd()*120000;if(m.loy==null)m.loy=55;if(m.lv==null)m.lv=P.lvl});
+
+/* ---------- items ---------- */
+function score(it){if(!it||it.q==='gray')return 0;const m={white:.7,green:1,blue:1.35,purple:1.8}[it.q]||1;return Math.round(it.lv*m*(it.sk==='weapon'?1.6:1))}
+function makeItem(q,dj){const lv=dj.mx;if(q==='gray')return{n:pick(GRAYS),q,k:pick(['ring','boots','sword']),pr:Math.round(lv*12),use:[],slot:'|',st:[],lv:0};
+const b=pick(BASES),m={white:.7,green:1,blue:1.35,purple:1.8}[q],st=[];
+if(b.w){const mn=Math.round(lv*1.05*m*b.w),mx=Math.round(mn*1.6),sp=b.w>1?3.2:2.4;st.push(`${mn} - ${mx} Dégâts|Vitesse ${sp.toFixed(2).replace('.',',')}`);st.push(`(${((mn+mx)/2/sp).toFixed(1).replace('.',',')} dégâts par seconde)`)}
+if(b.a)st.push(`${Math.round(lv*b.a*3.2*m)} Armure`);
+const ns=q==='green'||q==='white'?1+(rnd()<.4?1:0):2,pool=[...b.st].sort(()=>rnd()-.5);for(let i=0;i<ns&&i<pool.length;i++)st.push(`+${Math.max(1,Math.round(lv/5*m+rnd()*2))} ${pool[i]}`);
+const it={n:`${b.n} ${pick(dj.suf)}`,q,k:b.k,sk:SLOTK[b.k],slot:b.slot,use:b.use,st,eq:q==='purple'?pick(EQ):null,lv:Math.min(dj.mx,dj.mn+2),pr:Math.round(lv*lv*m*7)};it.sc=score(it);return it}
+const usable=it=>it.use&&it.use.includes(ME_CLS);
+const isUp=it=>usable(it)&&it.sk&&score(it)>score(P.eq[it.sk]);
+function itemFit(it){return !usable(it)?['Ta classe ne peut pas l’utiliser','#ff7a6e','Inutilisable']:isUp(it)?[`Amélioration (+${score(it)-score(P.eq[it.sk])} de score)`,'#4cc75a','Amélioration']:['Moins bien que ton objet équipé','#e6a23c','Pas une amélioration']}
+if(!P.eq.weapon){P.eq.weapon={n:'Bâton du novice',q:'white',k:'staff',sk:'weapon',slot:'Deux mains|Bâton',use:['Druide','Prêtre','Mage','Démoniste'],st:['14 - 22 Dégâts|Vitesse 3,20','+2 Intelligence'],lv:14,pr:180};P.eq.feet={n:'Bottes usées',q:'white',k:'boots',sk:'feet',slot:'Pieds|Cuir',use:['Voleur','Druide','Chasseur'],st:['28 Armure'],lv:12,pr:90}}
+const gs=()=>SLOTS.reduce((s,k)=>s+score(P.eq[k]),0);
+const link=it=>`<span style="color:${QC[it.q]}">[${it.n}]</span>`;
+function equip(it,silent){if(!usable(it)||!it.sk){log('Ta classe ne peut pas utiliser cet objet.',C.red);return false}const old=P.eq[it.sk];P.eq[it.sk]=it;const i=P.bag.indexOf(it);if(i>=0)P.bag.splice(i,1);if(old)bagPut(old,true);
+if(!silent)log(`Tu équipes ${link(it)}. Score d’équipement : ${gs()}.`,C.dim);save();refreshWins();return true}
+function bagPut(it,quiet){if(P.bag.length>=16){P.gold+=it.pr;log(`Sac plein : ${link(it)} vendu ${money(it.pr)}.`,C.faint);return}P.bag.push(it)}
+function addBag(it){if(P.autoEq&&isUp(it)){P.bag.push(it);equip(it,true);log(`Tu équipes automatiquement ${link(it)} (score ${gs()}).`,C.dim,'loot')}else bagPut(it);save();refreshWins();microDots()}
+function gainXP(a,msg,c,cat){XPL.push([gameT,a]);P.xp+=a;if(msg)log(msg,c||C.faint,cat);while(P.xp>=1){P.xp-=1;P.lvl++;members().forEach(m=>m.lv++);log(`Tu as atteint le niveau ${P.lvl} !`,C.gold);Z.flash=800}renderHUD();save()}
+function lootLog(it,who,how){LOOTLOG.unshift({it,who,how,t:clockStr()});if(LOOTLOG.length>25)LOOTLOG.pop();if(UI.win==='wLoot')renderWin('wLoot')}
+
+/* ---------- chat ---------- */
+function log(h,c,cat){const L=$('chat'),d=document.createElement('div');d.innerHTML=h;if(c)d.style.color=c;d.dataset.cat=cat||(h.startsWith('[Groupe]')?'party':h.startsWith('[Guilde]')?'guild':'sys');L.appendChild(d);while(L.children.length>80)L.firstChild.remove()}
+document.querySelectorAll('.ctab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.ctab').forEach(x=>x.classList.toggle('on',x===b));$('chat').dataset.tab=b.dataset.t}));
+
+/* ---------- zone scene ---------- */
+const W=320,H=200,sc=$('sc'),g=sc.getContext('2d'),tpc=$('tp'),t2=tpc.getContext('2d'),mc=$('mapc'),mg=mc.getContext('2d');
+const GZ=124,FIG=['.hhh.','.hhh.','ccccc','.ccc.','.ccc.','.c.c.','.d.d.'],WOLF=['oo.......','.oooooooo','..ooooooo','.o.o..o.o','.o.o..o.o'];
+const zoneBase=(()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const b=c.getContext('2d');b.fillStyle='#0f1a12';b.fillRect(0,0,W,H);
+for(let i=0;i<500;i++){b.fillStyle=pick(['#122016','#0c140e']);b.fillRect(rnd()*W|0,rnd()*GZ|0,2,1)}
+for(let x=-10;x<W+20;x+=22){const tx=x+(rnd()*8|0),th=GZ-30-(rnd()*36|0);b.fillStyle='#2a1d12';b.fillRect(tx,th,5,GZ-th);for(let k=0;k<200;k++){const a=rnd()*6.283,r=rnd()*17;b.fillStyle=pick(['#1d3a1f','#24472a','#16301a','#2e5a33']);b.fillRect(tx+2+Math.cos(a)*r|0,th-6+Math.sin(a)*r*.8|0,2,2)}}
+b.fillStyle='#2f4a2a';b.fillRect(0,GZ,W,H-GZ);for(let y=GZ;y<H;y++)for(let x=0;x<W;x++){const r=rnd();if(r<.1){b.fillStyle='#3a5a33';b.fillRect(x,y,1,1)}else if(r<.16){b.fillStyle='#253d22';b.fillRect(x,y,1,1)}}
+for(let y=GZ+8;y<GZ+22;y++)for(let x=0;x<W;x++)if(rnd()<.7){b.fillStyle=rnd()<.5?'#4a3e2c':'#54472f';b.fillRect(x,y,1,1)}
+for(let i=0;i<50;i++){b.fillStyle=pick(['#ffd36b','#f0a8d0','#ffffff']);b.fillRect(rnd()*W|0,GZ+24+rnd()*(H-GZ-26)|0,1,1)}return c})();
+const djBack=(()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const b=c.getContext('2d');b.fillStyle='#0b0a10';b.fillRect(0,0,W,H);
+for(let y=0;y<H;y+=6)for(let x=0;x<W;x+=10){b.fillStyle=pick(['#15131c','#18151f','#121018']);b.fillRect(x+((y/6)%2?5:0),y,9,5)}
+for(let i=0;i<300;i++){b.fillStyle='#0b0a10';b.fillRect(rnd()*W|0,rnd()*H|0,2,1)}return c})();
+function fig(ctx,x,y,col,s,white){FIG.forEach((row,j)=>{for(let k=0;k<5;k++){const ch=row[k];if(ch==='.')continue;ctx.fillStyle=white?'#ffffff':ch==='h'?'#e8c39e':ch==='d'?'#2a2030':col;ctx.fillRect(x+k*s,y+j*s,s,s)}})}
+const MOBS=[['Loup affamé','#7a6a5a'],['Sanglier des taillis','#8a5a3a'],['Araignée des bois','#5a4a6a']];
+const ELITES=[['Le Sanglier géant','#5a3a2a'],['Le Chef de meute','#4a4a52'],['La Matriarche des araignées','#3a2a4a']];
+const QUESTS=['Les loups du bois','Nettoyage des taillis','La toile maudite','Peaux de sanglier','Le campement des braconniers','Herbes de la clairière'];
+const TRAIT_N={leeroy:'fonceur',afk:'souvent AFK',ninja:'ninja',quitter:'part sans prévenir',gear:'mal équipé'};
+const ZONEDJ={mn:16,mx:20,suf:['du bois','des taillis','du braconnier','de la clairière']};
+const Z={ph:'wait',t:0,mx:W+12,flash:0,mob:0,fight:null,qk:0,quests:0,elitePend:false,enc:25000+rnd()*15000,invite:null,offer:null,curQ:pick(QUESTS)};
+let ZG=[];
+const ME0=()=>({n:'Toi',cls:ME_CLS,col:CL[ME_CLS],r:'dps',me:1,traits:[],known:[],hp:100,mana:100});
+function zoneGroupInit(){const me=ZG.find(m=>m.me)||ME0();ZG=[me];const c=comp();if(c)ZG.push({...c,traits:[],known:[],comp:1,guild:1,hp:100,mana:100})}
+const zm=k=>ZG.find(m=>!m.me&&m.r===k),gearK=()=>1+gs()/500;
+function know(m,t){if(!m.known)m.known=[];const n=TRAIT_N[t];if(n&&!m.known.includes(n)){m.known.push(n);renderParty()}}
+function zoneFightStart(){const tank=zm('tank'),heal=zm('heal'),dps=ZG.filter(m=>!m.me&&m.r==='dps').length,elite=Z.elitePend&&!!tank;
+let mobs=elite?1:tank?2:1,inc=null,who=null;const lee=ZG.find(m=>m.traits.includes('leeroy')),afk=heal&&heal.traits.includes('afk')?heal:null;
+if(!elite&&lee&&rnd()<.25){inc='leeroy';who=lee;mobs++;know(lee,'leeroy');log(`[Groupe] ${lee.n} : je m’occupe de celui-là aussi !`,C.party)}
+else if(afk&&rnd()<.3){inc='afk';who=afk;know(afk,'afk');log(`[Groupe] ${afk.n} : brb 2 min`,C.party)}
+Z.mob=elite?-1:rnd()*MOBS.length|0;
+const dur=1500*mobs*(elite?2.4:1)/(1+.55*dps+(tank?.25:0)+(heal?.12:0))/Math.sqrt(gearK()),D=21*mobs*(elite?2.6:1)*(.8+rnd()*.4)/gearK();
+Z.fight={dur,t:0,D,mobs,elite,inc,who,tank,heal:inc==='afk'?null:heal,name:elite?Z.eliteName:MOBS[Z.mob][0]};if(elite)log(`Quête élite : ${Z.eliteName} t’attend.`,C.gold);abilityTick(true)}
+function applyDamage(f,frac){let d=f.D*frac;const me=ZG[0],tgt=f.tank&&f.tank.hp>0?f.tank:me;
+if(f.heal&&f.heal.mana>2){const h=d*.7;f.heal.mana=Math.max(0,f.heal.mana-h*.85);d-=h}
+else if(tgt===me&&me.hp<60&&me.mana>2){const h=d*.5;me.mana=Math.max(0,me.mana-h*.9);d-=h}
+tgt.hp-=d;if(tgt.hp<=0){tgt.hp=0;zoneDeath()}}
+function zoneDeath(){Z.ph='dead';Z.t=0;ZG.forEach(m=>{m.hp=0});log(ZG.length>1?'Le groupe a été vaincu.':'Tu es mort.',C.red);log('Course de fantôme jusqu’à ton corps…',C.faint)}
+function zoneLoot(elite){const q=elite?(rnd()<.35?'blue':'green'):(rnd()<.72?'gray':'green'),it=makeItem(q,{...ZONEDJ,mx:P.lvl+1,mn:P.lvl-1});
+if(q==='gray'){P.gold+=it.pr;log(`Tu ramasses ${link(it)}, vendu au marchand ${money(it.pr)}.`,C.faint,'loot');return}
+const nin=ZG.find(m=>m.traits.includes('ninja'));
+if(nin&&ZG.length>1){know(nin,'ninja');log(`${nin.n} a fait Besoin sur ${link(it)} et le remporte.`,C.gold,'loot');lootLog(it,nin.n,'Besoin (ninja)');const o=ZG.filter(m=>!m.me&&m!==nin);log(`[Groupe] ${o.length?pick(o).n+' : il fait Besoin sur tout, lui…':nin.n+' : besoin pour revendre lol'}`,C.party);nin.loy=(nin.loy||40)-10;return}
+const cand=ZG.filter(m=>it.use.includes(m.cls)),w=cand.length?pick(cand):pick(ZG);
+if(w.me){addBag(it);lootLog(it,'Toi','Ramassé');log(`Tu reçois ${link(it)}.`,C.dim,'loot')}else{lootLog(it,w.n,'Ramassé');log(`${w.n} reçoit ${link(it)}.`,C.faint,'loot');if(w.temp)w.loy=(w.loy||40)+5}}
+function zoneLeave(m,msg){ZG=ZG.filter(x=>x!==m);renderParty();log(`${m.n} ${msg}`,C.dim);if(!m.comp&&!(m.known||[]).includes('ninja'))Z.offer={m};renderPops()}
+function questDone(elite){const name=elite?Z.eliteName:Z.curQ;if(elite)Z.elitePend=false;gainXP(elite?.09:.035,`Quête terminée : ${name}`,C.gold);P.gold+=elite?2500:600;Z.quests++;if(!elite)Z.curQ=pick(QUESTS.filter(q=>q!==Z.curQ));
+ZG.filter(m=>m.temp).forEach(m=>{m.quests--;m.loy=(m.loy||40)+10});renderParty();
+ZG.filter(m=>m.temp&&m.quests<=0).forEach(m=>zoneLeave(m,'doit partir. « Merci pour le coup de main ! »'));
+if(!elite&&!Z.elitePend&&Z.quests%3===0){const e=pick(ELITES);Z.eliteName=e[0];Z.eliteCol=e[1];Z.elitePend=true;log(zm('tank')?`Quête élite disponible : ${e[0]}.`:`Quête élite repérée (${e[0]}) : il te faut un tank dans le groupe.`,zm('tank')?C.gold:C.faint)}}
+function zoneFightEnd(){const f=Z.fight,split=[1,1,.62,.46][ZG.length]||.46,xp=.012*f.mobs*split*(f.elite?3:1);
+gainXP(xp,f.elite?`${Z.eliteName} tombe ! +${Math.round(xp*9000)} XP`:`${f.mobs>1?`${f.mobs} × ${MOBS[Z.mob][0]} vaincus`:`${MOBS[Z.mob][0]} meurt`}. +${Math.round(xp*9000)} XP`);
+P.gold+=(40+(rnd()*80|0))*f.mobs;for(let k=0;k<f.mobs;k++)if(rnd()<.13)zoneLoot(false);if(f.elite)zoneLoot(true);
+if(f.elite)questDone(true);else{Z.qk+=f.mobs;while(Z.qk>=4){Z.qk-=4;questDone(false)}}
+if(f.inc==='leeroy'&&f.who)f.who.loy=(f.who.loy||40)-5;
+const tired=ZG.some(m=>m.hp<38)||ZG.some(m=>(m.me||m.r==='heal')&&m.mana<22);
+if(tired){Z.ph='rest';Z.t=0;log(ZG.length>1?'Le groupe fait une pause pour manger et boire.':'Tu fais une pause pour manger et boire.',C.faint);abilityPress(9,4000)}else{Z.ph='wait';Z.t=0}}
+function zoneEncounter(dt){if(mode!=='zone'||TP||ZG.length>=3||Z.invite||Z.offer)return;Z.enc-=dt;if(Z.enc>0)return;Z.enc=35000+rnd()*30000;
+const role=pick(['dps','dps','heal','tank']),m=newMember(role);Object.assign(m,{hp:100,mana:100,quests:3+(rnd()*3|0),loy:40,temp:1,known:[]});
+const inv={m,q:pick(QUESTS),t:0,dur:15000};
+if(UI.zinv==='none'||(UI.zinv==='support'&&role==='dps'))return;
+Z.invite=inv;if(UI.zinv!=='manual'){acceptInvite();return}renderPops();log(`${m.n} t’invite dans son groupe pour « ${inv.q} ».`,C.gold)}
+function acceptInvite(){const v=Z.invite;if(!v)return;Z.invite=null;ZG.push(v.m);renderParty();log(`Tu rejoins le groupe de ${v.m.n} (${v.m.cls}, ${RNAME[v.m.r]}) pour « ${v.q} ».`,C.gold);renderPops()}
+function declineInvite(auto){const v=Z.invite;if(!v)return;Z.invite=null;log(auto?`L’invitation de ${v.m.n} a expiré.`:`Tu as décliné l’invitation de ${v.m.n}.`,C.faint);renderPops()}
+function zoneReset(){zoneGroupInit();ZG[0].hp=100;ZG[0].mana=100;Object.assign(Z,{ph:'wait',t:0,fight:null,invite:null,offer:null,enc:20000+rnd()*15000});renderParty();renderPops()}
+function zoneStep(dt){Z.t+=dt;if(Z.flash>0)Z.flash-=dt;zoneEncounter(dt);
+if(Z.invite){Z.invite.t+=dt;const b=$('zinvbar');if(b)b.style.width=Math.max(0,100-Z.invite.t/Z.invite.dur*100)+'%';if(Z.invite.t>=Z.invite.dur)declineInvite(true)}
+switch(Z.ph){
+case'wait':if(Z.t>900){Z.ph='come';Z.t=0;Z.mx=W+12;zoneFightStart()}break;
+case'come':Z.mx-=dt*.06;if(Z.mx<=212){Z.mx=212;Z.ph='fight';Z.t=0}break;
+case'fight':{const f=Z.fight,fr=Math.min(dt,Math.max(0,f.dur-f.t))/f.dur;f.t+=dt;applyDamage(f,fr);abilityTick();if(Z.ph==='fight'&&f.t>=f.dur){Z.ph='die';Z.t=0}break}
+case'die':if(Z.t>400)zoneFightEnd();break;
+case'rest':{const k=dt/1000*16;ZG.forEach(m=>{m.hp=Math.min(100,m.hp+k);m.mana=Math.min(100,m.mana+k)});if(ZG.every(m=>m.hp>=99.5&&m.mana>=99.5)){Z.ph='wait';Z.t=0}break}
+case'dead':if(Z.t>6000){ZG.forEach(m=>{m.hp=50;m.mana=50});log('Tu ressuscites et te reposes.',C.faint);ZG.filter(m=>m.temp&&m.traits.includes('quitter')).forEach(m=>{know(m,'quitter');zoneLeave(m,'a quitté le groupe. « Bon, j’arrête là. »')});Z.ph='rest';Z.t=0}break}}
+function zoneDraw(now){g.drawImage(zoneBase,0,0);const f=Z.ph==='fight'?Z.fight:null,rest=Z.ph==='rest',dead=Z.ph==='dead',bob=(now/400|0)%2,j=()=>f?(rnd()*3|0)-1:0;
+const order=[...ZG].sort((a,b)=>((b.r==='tank'&&!b.me)-(a.r==='tank'&&!a.me))||((b.me?1:0)-(a.me?1:0))),X=[190,168,146];
+if(dead)g.globalAlpha=.55;
+order.forEach((m,k)=>{let x=X[k]+j(),y=GZ+6+(rest?3:0)-((f||rest||dead)?0:(k%2?bob:1-bob));if(f&&f.inc==='leeroy'&&f.who===m&&f.t<f.dur*.4)x=226;
+const grey=f&&f.inc==='afk'&&f.who===m;fig(g,x,y,dead?'#c8d0ea':grey?'#5a5f6e':m.col,2,m.me&&Z.flash>0&&(Z.flash/100|0)%2);
+if(m.me&&!dead){g.fillStyle='#ffd36b';const ay=y-5-(Math.sin(now*.006)*1.5|0);g.fillRect(x+2,ay,5,1);g.fillRect(x+3,ay+1,3,1);g.fillRect(x+4,ay+2,1,1)}
+if(rest){g.fillStyle=k%2?'#3a7bd5':'#c8955a';g.fillRect(x+11,y+7,2,2);if(((now/450|0)+k)%3===0){g.fillStyle='#cfe3ff';g.fillRect(x+9,y-2-((now/120|0)%5),1,1)}}});
+g.globalAlpha=1;const F=Z.fight;
+if(F&&['come','fight','die'].includes(Z.ph)&&!(Z.ph==='die'&&(Z.t/90|0)%2)){
+if(F.elite){const col=Z.eliteCol||'#5a3a2a';WOLF.forEach((row,y)=>{for(let x=0;x<9;x++)if(row[x]==='o'){g.fillStyle=col;g.fillRect(Z.mx-6+x*3+(f?j():0),GZ+3+y*3,3,3)}});g.fillStyle='#ff4a3a';g.fillRect(Z.mx-3,GZ+3,2,2);skull(g,Z.mx+6,GZ-5,'#f0e6d2')}
+else{const col=MOBS[Math.max(0,Z.mob)][1];for(let i=0;i<F.mobs;i++){const ox=i*14,oy=-i*3;WOLF.forEach((row,y)=>{for(let x=0;x<9;x++)if(row[x]==='o'){g.fillStyle=col;g.fillRect(Z.mx+ox+x*2+(f?j():0),GZ+10+oy+y*2,2,2)}});g.fillStyle='#ff4a3a';g.fillRect(Z.mx+ox+2,GZ+10+oy,1,1)}}}
+if(f)for(let k=0;k<5;k++){g.fillStyle=pick(['#ffffff','#ffe066','#ff6a4a']);g.fillRect(204+(rnd()*16|0),GZ+6+(rnd()*14|0),1,1)}}
+
+/* ---------- HUD ---------- */
+$('upor').src=portrait(CL[ME_CLS],'pc');
+function renderHUD(){$('ulvl').textContent=P.lvl;$('gold').innerHTML=`${im('coin',12)} ${money(P.gold)}`;
+$('xpb').style.width=(P.xp*100)+'%';$('xpt').textContent=`Niveau ${P.lvl} · ${Math.round(P.xp*100)} % du niveau`;microDots()}
+function meStats(){if(mode==='dungeon'&&RUN){const me=RUN.m.find(m=>m.me);return{hp:RUN.hp!=null?RUN.hp:100,mana:100,dead:RUN.mode==='ghost'||RUN.mode==='dead'}}const me=ZG[0];return{hp:me.hp,mana:me.mana,dead:Z.ph==='dead'}}
+function unitBars(){const s=meStats();$('uhp').style.width=Math.max(0,s.hp)+'%';$('uhpt').textContent=s.dead?'Fantôme':`${Math.round(s.hp)} %`;$('ump').style.width=Math.max(0,s.mana)+'%';
+if(mode==='zone')ZG.forEach((m,i)=>{if(m.me)return;const h=$('ph'+i),k=$('pm'+i);if(h)h.style.width=Math.max(0,m.hp)+'%';if(k)k.style.width=Math.max(0,m.mana)+'%'})}
+function pfHTML(m,i,tags){return `<div class="pf${m.gone?' gone':''}" id="pf${i}"><img class="por" src="${portrait(m.col,'pc')}" alt=""><div style="flex:1;min-width:0"><div class="row" style="justify-content:space-between;gap:4px"><span class="nm" style="color:${m.col}">${m.n}</span>${im(RL[m.r].ic,10)}</div>${tags?`<div class="tg">${tags}</div>`:''}<div class="bar" style="height:5px;margin-top:2px"><i id="ph${i}" style="width:${m.hp!=null?m.hp:100}%;background:#3fbf4f"></i></div>${m.r==='heal'?`<div class="bar" style="height:3px;margin-top:1px"><i id="pm${i}" style="width:${m.mana!=null?m.mana:100}%;background:#4a7fe0"></i></div>`:''}</div></div>`}
+function renderParty(){const P_=$('party');if(mode==='zone'){P_.innerHTML=ZG.map((m,i)=>m.me?'':pfHTML(m,i,[m.guild?'guilde':'',...(m.known||[]),m.temp?`encore ${m.quests} quête${m.quests>1?'s':''}`:''].filter(Boolean).join(' · '))).join('');return}
+if(RUN)P_.innerHTML=RUN.m.map((m,i)=>m.me||i>=RUN.arrived?'':pfHTML(m,i,[m.guild?'guilde':'',m.gone?'parti':''].filter(Boolean).join(' · '))).join('')}
+function setPartyHP(v){document.querySelectorAll('#party .bar>i[id^="ph"]').forEach(i=>i.style.width=(v==null?(58+rnd()*42):v)+'%');if(RUN)RUN.hp=v==null?(55+rnd()*45):v}
+function renderTarget(){const T=$('target');let t=null;
+if(mode==='zone'&&Z.fight&&['come','fight','die'].includes(Z.ph)){const f=Z.fight;t={n:f.name+(f.mobs>1&&!f.elite?` (×${f.mobs})`:''),lv:f.elite?'Élite':P.lvl,hp:Z.ph==='die'?0:Z.ph==='come'?100:100*(1-f.t/f.dur),kind:f.elite?'boss':'mob',col:f.elite?Z.eliteCol:MOBS[Math.max(0,Z.mob)][1]}}
+else if(mode==='dungeon'&&RUN&&RUN.mode==='fight'){const f=RUN.fight;t={n:f.n.n,lv:f.n.t==='boss'?'Boss':'Élite',hp:100*(1-f.t/f.dur),kind:f.n.t==='boss'?'boss':'mob',col:'#7a6a5a'}}
+if(!t){T.hidden=true;return}T.hidden=false;
+T.innerHTML=`<img class="por" src="${portrait(t.col,t.kind)}" alt="" style="width:40px;height:40px"><div class="uinfo"><div class="urow"><span style="color:#ff8a7a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${t.n}</span><span class="elite">${typeof t.lv==='number'?t.lv:t.lv}</span></div><div class="hpb"><i style="width:${Math.max(0,t.hp)}%;background:#d9483b;transition:none"></i><span>${Math.round(Math.max(0,t.hp))} %</span></div></div>`}
+function clockStr(){const m=(540+gameT/1000|0)%1440;return `${String(m/60|0).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`}
+function drawMini(now){const c=$('mm').getContext('2d');c.clearRect(0,0,56,56);
+if(mode==='dungeon'&&RUN){c.fillStyle='#07060b';c.fillRect(0,0,56,56);const ox=RUN.x-28,oy=RUN.y-28;c.drawImage(RUN.map.base,ox,oy,56,56,0,0,56,56);const s=RUN.seen;c.fillStyle='#07060b';
+for(let y=0;y<56;y+=2)for(let x=0;x<56;x+=2){const wx=ox+x,wy=oy+y;if(wx<0||wy<0||wx>=W||wy>=H){c.fillRect(x,y,2,2);continue}if(!s[((wy/CW)|0)*FW+((wx/CW)|0)])c.fillRect(x,y,2,2)}
+c.fillStyle='#ffd36b';c.fillRect(27,26,2,3)}
+else{c.fillStyle='#22381f';c.fillRect(0,0,56,56);for(let i=0;i<120;i++){const x=(i*37)%56,y=(i*53)%56;c.fillStyle=i%3?'#2c4a28':'#1a2c18';c.fillRect(x,y,3,3)}
+c.fillStyle='#5a4a32';for(let x=0;x<56;x++)c.fillRect(x,30+(Math.sin((x+gameT/2000)/6)*2|0),1,2);
+c.fillStyle='#ffd36b';c.fillRect(27,27,2,2);if(Z.fight&&Z.ph!=='wait'){c.fillStyle='#e0564a';c.fillRect(35,27,2,2)}
+ZG.forEach((m,i)=>{if(m.me)return;c.fillStyle='#8fb4ff';c.fillRect(23-i*3,28,2,2)})}}
+function renderTracker(){const T=$('tracker');
+if(mode==='dungeon'&&RUN){const r=RUN,tot=r.R.filter(n=>n.t==='pack'||n.t==='boss'),done=tot.filter(n=>n.cleared).length,pc=r.pat>60?C.green:r.pat>30?C.orange:'#e0564a',boss=r.R.filter(n=>n.t==='boss');
+T.style.width='124px';T.innerHTML=`<div class="h" style="font-size:14px">Donjon</div><div class="ti">Combats ${done}/${tot.length}</div>${boss.map(b=>`<div class="ob" style="${b.cleared?'text-decoration:line-through;color:#5d6580':''}">${b.n}</div>`).join('')}<div class="ti" style="margin-top:4px">Temps ${fmtT(r.el)}</div><div class="ti">Wipes ${r.wipes}</div><div class="ti" style="margin-top:4px">Patience <b style="color:${pc}">${Math.round(r.pat)}</b></div><div class="bar"><i style="width:${r.pat}%;background:${pc}"></i></div>`;return}
+T.style.width='196px';T.innerHTML=`<div class="h" style="font-size:14px">Quêtes</div><div class="ti">[${P.lvl}] ${Z.curQ}</div><div class="ob">${Z.qk}/4 monstres</div>${Z.elitePend?`<div class="ti" style="margin-top:3px;color:${zm('tank')?'#ffd36b':'#8d94aa'}">[${P.lvl+1}] ${Z.eliteName} (élite)</div><div class="ob">${zm('tank')?'Prête : ton tank ouvre la voie':'Groupe avec tank requis'}</div>`:''}<div class="ob" style="margin-top:3px;padding-left:0">${rateTxt()}</div>`}
+function rateTxt(){const a=XPL.filter(x=>gameT-x[0]<60000).reduce((s,x)=>s+x[1],0),span=Math.min(60000,Math.max(15000,gameT));return `${(a*100*60000/span).toFixed(1).replace('.',',')} % niv/min · ${ZG.length>1?`groupe de ${ZG.length}`:'solo'}`}
+/* action bar */
+$('abar').innerHTML=ABIL.map((a,i)=>`<div class="slot" title="${a[1]} : ${a[2]}"><img class="px" src="${IC[a[0]]}" width="18" height="18" alt=""><i class="cd" id="cd${i}"></i><span class="k">${i<9?i+1:0}</span></div>`).join('');
+let abT=0;function abilityPress(i,ms){const e=$('cd'+i);if(!e)return;e.style.transition='none';e.style.height='100%';void e.offsetHeight;e.style.transition=`height ${ms}ms linear`;e.style.height='0%'}
+function abilityTick(force){abT-=16*speed;if(abT>0&&!force)return;abT=380;const f=mode==='zone'?Z.fight:RUN&&RUN.fight;if(!f)return;const pool=ZG.length>1||mode==='dungeon'?[0,1,2,3,5]:[0,1,2,3,4,5];abilityPress(pick(pool),900+rnd()*1600)}
+/* micro menu */
+const MICRO=[['wChar','person','Personnage','C'],['wBag','bag','Sac','B'],['wQuest','scroll','Quêtes','L'],['wGuild','banner','Guilde','O'],['wLfg','compass','Recherche de groupe','I'],['wLoot','gift','Butin','K']];
+$('micro').innerHTML=MICRO.map(m=>`<button class="mbtn" data-w="${m[0]}" title="${m[2]} (${m[3]})" aria-label="${m[2]}">${im(m[1],18)}<span class="k">${m[3]}</span></button>`).join('');
+function microDots(){const b=document.querySelector('[data-w="wBag"]');if(!b)return;const up=P.bag.some(isUp);let d=b.querySelector('.dot');if(up&&!d){d=document.createElement('span');d.className='dot';b.appendChild(d)}if(!up&&d)d.remove()}
+
+/* ---------- windows ---------- */
+const WT={wChar:'Personnage',wQuest:'Journal de quêtes',wGuild:'Guilde',wLoot:'Butin',wLfg:'Donjons et raids',wBag:'Sac'};
+function shell(id,body){return `<div class="wt">${WT[id]}<button class="btn red wx" data-close="${id}" aria-label="Fermer">×</button></div><div class="wb">${body}</div>`}
+function toggleWin(id){if(id==='wBag'){UI.bag=!UI.bag;$('wBag').hidden=!UI.bag;if(UI.bag)renderWin('wBag');markMicro();return}
+if(id==='wLfg'&&mode!=='zone'){log('Tu es déjà dans un donjon.',C.red);return}
+const was=UI.win;if(was)$(was).hidden=true;UI.win=was===id?null:id;if(UI.win){$(UI.win).hidden=false;renderWin(UI.win)}markMicro()}
+function closeAll(){if(UI.win)$(UI.win).hidden=true;UI.win=null;UI.bag=false;$('wBag').hidden=true;qpOpen=false;qui();hideTip();markMicro()}
+function markMicro(){document.querySelectorAll('.mbtn').forEach(b=>b.classList.toggle('on',b.dataset.w===UI.win||(b.dataset.w==='wBag'&&UI.bag)))}
+function refreshWins(){if(UI.win&&UI.win!=='wLfg')renderWin(UI.win);if(UI.bag)renderWin('wBag');microDots()}
+const cbx=on=>`<span class="cbx">${on?im('check',10):''}</span>`;
+function itemIcon(it,cls='eqi'){return it?`<img class="${cls}" src="${IIC[it.k]}" style="border-color:${QC[it.q]}" alt="${it.n}" data-tip="1">`:`<span class="${cls}" style="display:inline-block"></span>`}
+function renderWin(id){const el=$(id);let b='';
+if(id==='wChar'){const t=tier(),stats={};SLOTS.forEach(k=>{const it=P.eq[k];if(it)it.st.forEach(s=>{const m=/^\+(\d+) (.+)$/.exec(s);if(m)stats[m[2]]=(stats[m[2]]||0)+ +m[1]})});
+b=`<div class="row" style="gap:10px;margin-bottom:6px"><img class="por" src="${portrait(CL[ME_CLS],'pc')}" alt="" style="width:56px;height:56px"><div><div class="h" style="font-size:18px">Toi</div><div>Druide de niveau ${P.lvl}</div><div style="font-size:13px;color:var(--muted)">Réputation : <b style="color:${t[2]}">${t[1]}</b> · Score d’équipement : <b style="color:var(--text)">${gs()}</b></div></div></div>`+
+SLOTS.map(k=>{const it=P.eq[k];return `<div class="eqs">${itemIcon(it)}<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--muted)">${SLOTN[k]}</div><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${it?link(it):'<span style="color:#5d6580">Vide</span>'}</div></div><span style="font-size:12px;color:var(--muted)">${it?`score ${score(it)}`:''}</span></div>`}).join('')+
+`<div class="sep"></div><div style="font-size:13px;color:var(--muted)">${Object.keys(stats).length?Object.entries(stats).map(([k,v])=>`+${v} ${k}`).join(' · '):'Aucun bonus de caractéristiques.'}</div><div style="font-size:13px;color:var(--muted);margin-top:4px">Plus ton score est haut, plus les combats sont courts et moins tu prends de dégâts, en zone comme en donjon.</div>
+<div class="dr" data-act="autoEq" style="margin-top:8px">${cbx(P.autoEq)}<span>Équiper automatiquement les améliorations</span></div>`}
+else if(id==='wBag'){const sel=P.bag[UI.bagSel];b=`<div class="bagg">${Array.from({length:16},(_,i)=>{const it=P.bag[i];return `<button class="bslot${i===UI.bagSel?' sel':''}" data-bi="${i}" style="${it?`border-color:${QC[it.q]}`:''}" aria-label="${it?it.n:'Emplacement vide'}">${it?`<img src="${IIC[it.k]}" alt="" data-tip="1">`:''}</button>`}).join('')}</div>`+
+(sel?`<div style="margin-top:8px;font-size:14px">${link(sel)}</div><div style="font-size:12px;color:${itemFit(sel)[1]}">${itemFit(sel)[0]}</div><div class="row" style="margin-top:6px;flex-wrap:wrap">${usable(sel)&&sel.sk?'<button class="btn" data-act="equip">Équiper</button>':''}<button class="btn" data-act="sell">Vendre ${money(sel.pr)}</button></div>`:`<div style="margin-top:8px;font-size:13px;color:var(--muted)">${P.bag.length}/16 emplacements. Clique sur un objet pour l’équiper ou le vendre.</div>`)+
+`<div class="sep"></div><div class="row" style="justify-content:space-between;flex-wrap:wrap"><span>${im('coin',12)} ${money(P.gold)}</span><button class="btn" data-act="sellJunk">Vendre l’inutilisable</button></div>`}
+else if(id==='wQuest'){b=`<div class="h">Bois des Murmures</div><div style="font-size:13px;color:var(--muted);margin-bottom:6px">Zone de niveau 16 à 22 · ${Z.quests} quête${Z.quests>1?'s':''} terminée${Z.quests>1?'s':''} cette session</div>
+<div class="eqs" style="align-items:flex-start"><span class="ri">${im('scroll',14)}</span><div><div style="color:var(--gold)">[${P.lvl}] ${Z.curQ}</div><div style="font-size:13px">Tuer 4 monstres de la forêt : ${Z.qk}/4</div><div style="font-size:12px;color:var(--muted)">Récompense : 3,5 % de niveau et 6 pa. L’XP de quête n’est pas partagée en groupe.</div></div></div>
+<div class="eqs" style="align-items:flex-start"><span class="ri">${im('star',14)}</span><div><div style="color:${Z.elitePend&&zm('tank')?'#ffd36b':'#8d94aa'}">${Z.elitePend?`[${P.lvl+1}] ${Z.eliteName} (élite)`:'Quête élite'}</div><div style="font-size:13px">${!Z.elitePend?'Une quête élite apparaît toutes les 3 quêtes.':zm('tank')?'Disponible : ton groupe a un tank.':'Repérée, mais il te faut un tank dans le groupe.'}</div><div style="font-size:12px;color:var(--muted)">Récompense : 9 % de niveau, 25 pa et un objet de qualité.</div></div></div>`}
+else if(id==='wGuild'){const M=members(),on=M.filter(m=>m.on).length,rc=r=>M.filter(m=>m.r===r).length;
+b=`<div class="row" style="justify-content:space-between;flex-wrap:wrap"><label class="row" style="gap:6px"><span class="h" style="font-size:14px">Nom</span><input class="inp" id="gname" value="${P.guild.name.replace(/"/g,'&quot;')}" maxlength="24"></label><span style="font-size:13px;color:var(--muted)">${M.length} membre${M.length>1?'s':''} · ${on} en ligne</span></div>
+<div style="font-size:13px;color:var(--muted);margin:4px 0 6px">${im('shield',11)} ${rc('tank')} tank${rc('tank')>1?'s':''} · ${im('cross',11)} ${rc('heal')} soigneur${rc('heal')>1?'s':''} · ${im('sword',11)} ${rc('dps')} DPS. Les membres en ligne rejoignent ta file de donjon en priorité.</div>`+
+(M.length?M.map((m,i)=>`<div class="gm"><span class="on-dot" style="background:${m.on?'#4cc75a':'#4a5068'}" title="${m.on?'En ligne':'Hors ligne'}"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b style="color:${m.col}">${m.n}</b> <span style="color:var(--muted);font-size:12px">${m.cls}${P.compName===m.n?' · avec toi':''}</span></span><span style="font-size:12px;color:var(--muted)">niv ${m.lv}</span><span title="Loyauté ${Math.round(m.loy)}"><span style="font-size:11px;color:var(--muted)">loyauté</span><span class="bar" style="display:block"><i style="width:${clamp(m.loy,0,100)}%;background:${m.loy>50?'#4cc75a':m.loy>25?'#e6a23c':'#e0564a'}"></i></span></span><button class="btn" data-comp="${i}" style="padding:2px 6px;font-size:12px">${P.compName===m.n?'Laisser':'Emmener'}</button><button class="btn red" data-kick="${i}" style="padding:2px 6px;font-size:12px" aria-label="Exclure ${m.n}">×</button></div>`).join(''):
+`<div style="color:var(--muted);font-size:14px;padding:8px 0">Ta guilde n’a encore aucun membre. Invite les bons coéquipiers croisés en zone ou en donjon.</div>`)+`<div style="font-size:12px;color:var(--muted);margin-top:6px">La loyauté monte avec les quêtes et les donjons faits ensemble, et baisse si tu leur prends un objet dont ils avaient besoin.</div>`}
+else if(id==='wLoot'){b=`<div class="dr" data-act="autoRoll">${cbx(UI.autoRoll)}<span>Jets automatiques : Besoin si amélioration, sinon Cupidité</span></div><div style="font-size:12px;color:var(--muted);margin:2px 0 6px">Les objets gris sont vendus automatiquement.</div><div class="h" style="font-size:14px">Historique</div>`+
+(LOOTLOG.length?LOOTLOG.map(e=>`<div class="eqs">${itemIcon(e.it)}<div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${link(e.it)}</div><div style="font-size:12px;color:var(--muted)">${e.who==='Toi'?'<b style="color:var(--gold)">Toi</b>':e.who} · ${e.how}</div></div><span style="font-size:12px;color:var(--muted)">${e.t}</span></div>`).join(''):'<div style="color:var(--muted);font-size:14px">Aucun objet pour l’instant.</div>')}
+else if(id==='wLfg'){el.innerHTML=shell(id,lfgBody());bindLfg();hookTips(el);return}
+el.innerHTML=shell(id,b);hookTips(el);
+if(id==='wGuild'){const gn=$('gname');gn.addEventListener('change',()=>{P.guild.name=gn.value.trim()||'Les Égarés';save();log(`Ta guilde s’appelle désormais « ${P.guild.name} ».`,C.guild,'guild')});gn.addEventListener('keydown',e=>e.stopPropagation())}}
+function hookTips(root){root.querySelectorAll('[data-tip]').forEach(x=>{const it=tipItem(x);if(!it)return;x.addEventListener('pointerenter',()=>showTip(it,x));x.addEventListener('pointerleave',hideTip)})}
+function tipItem(x){const bs=x.closest('[data-bi]');if(bs)return P.bag[+bs.dataset.bi];const eq=x.closest('.eqs');if(!eq)return null;const w=x.closest('.win');if(w&&w.id==='wChar'){const i=[...w.querySelectorAll('.eqs')].indexOf(eq);return P.eq[SLOTS[i]]}if(w&&w.id==='wLoot'){const i=[...w.querySelectorAll('.eqs')].indexOf(eq);return LOOTLOG[i]&&LOOTLOG[i].it}return null}
+screen.addEventListener('click',e=>{const c=e.target.closest('[data-close]');if(c){const id=c.dataset.close;if(id==='wBag')toggleWin('wBag');else{$(id).hidden=true;UI.win=null;markMicro()}hideTip();return}
+const mb=e.target.closest('.mbtn');if(mb){toggleWin(mb.dataset.w);return}
+const bi=e.target.closest('[data-bi]');if(bi){const i=+bi.dataset.bi;UI.bagSel=P.bag[i]?(UI.bagSel===i?-1:i):-1;renderWin('wBag');return}
+const a=e.target.closest('[data-act]');if(a){const act=a.dataset.act;
+if(act==='autoEq'){P.autoEq=!P.autoEq;save();renderWin('wChar')}
+else if(act==='autoRoll'){UI.autoRoll=!UI.autoRoll;renderWin('wLoot')}
+else if(act==='equip'){const it=P.bag[UI.bagSel];UI.bagSel=-1;if(it)equip(it)}
+else if(act==='sell'){const it=P.bag[UI.bagSel];if(it){P.bag.splice(UI.bagSel,1);P.gold+=it.pr;log(`Tu vends ${link(it)} pour ${money(it.pr)}.`,C.faint,'loot');UI.bagSel=-1;save();refreshWins();renderHUD()}}
+else if(act==='sellJunk'){const junk=P.bag.filter(it=>!usable(it)||!isUp(it)&&score(it)<=score(P.eq[it.sk]));let s=0;junk.forEach(it=>{s+=it.pr;P.bag.splice(P.bag.indexOf(it),1)});UI.bagSel=-1;P.gold+=s;log(junk.length?`Tu vends ${junk.length} objet${junk.length>1?'s':''} pour ${money(s)}.`:'Rien à vendre.',C.faint,'loot');save();refreshWins();renderHUD()}return}
+const cp=e.target.closest('[data-comp]');if(cp){const m=members()[+cp.dataset.comp];P.compName=P.compName===m.n?null:m.n;if(P.compName)m.on=true;save();log(P.compName?`${m.n} t’accompagnera en zone et en donjon.`:`${m.n} ne t’accompagne plus.`,C.guild,'guild');if(mode==='zone'){const keep=ZG.filter(x=>x.me||x.temp);ZG=keep;const c=comp();if(c&&ZG.length<3)ZG.push({...c,traits:[],known:[],comp:1,guild:1,hp:100,mana:100});renderParty()}renderWin('wGuild');return}
+const kk=e.target.closest('[data-kick]');if(kk){const m=members()[+kk.dataset.kick];P.guild.members.splice(+kk.dataset.kick,1);if(P.compName===m.n){P.compName=null;if(mode==='zone'){ZG=ZG.filter(x=>x.n!==m.n);renderParty()}}save();log(`Tu as exclu ${m.n} de la guilde.`,C.red,'guild');renderWin('wGuild')}});
+document.addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;const k=e.key.toLowerCase();if(e.key==='Escape'){closeAll();return}const m=MICRO.find(x=>x[3].toLowerCase()===k);if(m&&!e.ctrlKey&&!e.metaKey&&!e.altKey){toggleWin(m[0])}});
+document.querySelectorAll('#speed button').forEach(b=>b.addEventListener('click',()=>{speed=+b.dataset.s;document.querySelectorAll('#speed button').forEach(x=>x.classList.toggle('on',x===b))}));
+/* tooltips */
+const tip=$('tip');
+function tipHTML(it){const[l,r]=(it.slot||'|').split('|'),f=itemFit(it);return `<div style="color:${QC[it.q]};font-weight:700;font-size:14px">${it.n}</div>${it.q==='gray'?'':`<div>Lié quand ramassé</div><div style="display:flex;justify-content:space-between"><span>${l}</span><span>${r}</span></div>`}`+
+(it.st||[]).map(s=>{const[a,b]=s.split('|');return b?`<div style="display:flex;justify-content:space-between"><span>${a}</span><span>${b}</span></div>`:`<div>${a}</div>`}).join('')+(it.eq?`<div style="color:#2fe04a">${it.eq}</div>`:'')+(it.lv?`<div>Niveau ${it.lv} requis</div>`:'')+(it.q==='gray'?'':`<div style="color:${f[1]}">${f[0]}</div>`)+`<div style="color:${C.gold}">Prix de vente : ${money(it.pr)}</div>`}
+function showTip(it,el){tip.innerHTML=tipHTML(it);tip.hidden=false;const e=rel(el);let x=e.r+8,y=e.y-4;if(x+244>956)x=e.x-248;const h=tip.offsetHeight;if(y+h>596)y=596-h;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px'}
+function hideTip(){tip.hidden=true}
+
+/* ---------- finder ---------- */
+const locked=d=>P.lvl<d.mn-3;
+function lvCol(d){if(locked(d))return'#c84a3a';const x=(d.mn+d.mx)/2-P.lvl;return x>=5?'#ff6a3a':x>=3?'#ff9a3c':x>=-2?'#ffd24a':x>=-8?'#4ad94a':'#8a8f99'}
+const RW=(ic,t)=>`<div class="rw"><span class="ri">${im(ic,14)}</span><span>${t}</span></div>`;
+const inQ=()=>!!S&&['queue','wait','prop'].includes(S.phase);
+function lfgPanel(){if(UI.cat==='raid')return `<div class="h" style="font-size:19px">Recherche de raid</div><p style="margin:6px 0 10px;line-height:1.45">Les raids se jouent à 40, au niveau 60. Ils arriveront après les donjons.</p>`+RAIDS.map(n=>`<div class="dr lk">${im('lock',12)}<span style="color:#c84a3a;flex:1">${n}</span><span style="color:#c84a3a">(60)</span></div>`).join('');
+if(UI.type==='random')return `<div class="h" style="font-size:19px">Donjon aléatoire</div><p style="margin:5px 0 10px;line-height:1.45">Un donjon adapté à ton niveau, avec une récompense en plus.</p><div class="h" style="font-size:19px">Récompenses</div><p style="margin:4px 0 6px;font-size:13px">Pour chaque donjon aléatoire terminé :</p><div style="display:flex;gap:6px;flex-wrap:wrap">${RW('coin','1 po 20 pa')}${RW('spark','6 % de niveau')}${RW('gift','Butin des boss')}</div>`;
+const av=DJ.filter(d=>!locked(d)),all=av.length&&av.every(d=>UI.sel.has(d.n));
+return `<div class="dr" id="wfall" style="margin-bottom:3px"><button class="btn" id="wfcol" style="padding:0 6px;line-height:14px" aria-label="Replier la liste">${UI.collapsed?'+':'−'}</button>${cbx(all)}<span style="color:var(--gold);font-weight:700">Donjons</span></div>`+
+(UI.collapsed?'':DJ.map((d,i)=>{const lk=locked(d),c=lvCol(d);return `<div class="dr${lk?' lk':''}" data-i="${i}" role="checkbox" aria-checked="${UI.sel.has(d.n)}" style="padding-left:24px">${lk?`<span class="cbx" style="border-color:#5a2a2a">${im('lock',10)}</span>`:cbx(UI.sel.has(d.n))}<span style="width:12px">${d.wish?im('star',11):''}</span><span style="color:${c};flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.n}</span><span style="color:${c};font-variant-numeric:tabular-nums">(${d.mn} - ${d.mx})</span></div>`}).join(''))+
+`<div style="font-size:12px;color:var(--muted);margin-top:6px">${im('star',10)} objet de ta liste de souhaits · couleur selon ton niveau (${P.lvl})</div>`}
+function lfgBody(){const on=members().filter(m=>m.on&&m.n!==P.compName).length,d=P.desUntil-Date.now();
+return `<div class="fbody"><div class="fside"><button class="cat${UI.cat==='dj'?' on':''}" data-c="dj"><span class="med">${im('sword',18)}</span>Recherche de donjon</button><button class="cat${UI.cat==='raid'?' on':''}" data-c="raid"><span class="med">${im('crown',18)}</span>Recherche de raid</button></div><div>
+${UI.cat==='raid'?'':`<div class="roles" id="roles">${ROLES.map(r=>{const o=UI.roles.has(r);return `<button class="role${o?' on':''}" data-r="${r}" aria-label="${RL[r].n}" aria-pressed="${o}">${im(o?RL[r].ic:RL[r].off,22)}<span class="ck">${o?im('check',10):''}</span></button>`}).join('')}</div>
+<div class="row" style="justify-content:flex-end;margin:6px 0;color:var(--gold);font-size:14px"><label for="ftype">Type :</label><select id="ftype" class="sel"><option value="random"${UI.type==='random'?' selected':''}>Donjon aléatoire</option><option value="specific"${UI.type==='specific'?' selected':''}>Donjons spécifiques</option></select></div>`}
+<div class="fpanel" id="fpanel">${lfgPanel()}</div>
+${UI.cat==='raid'?'':`<div style="font-size:13px;color:var(--muted);margin-top:6px">${P.compName?`${P.compName} vient avec toi. `:''}${on?`${on} membre${on>1?'s':''} de « ${P.guild.name} » en ligne rejoindront ta file en priorité.`:'Aucun autre membre de ta guilde en ligne.'}</div>
+<div class="dr" data-opt="auto" style="margin-top:6px">${cbx(UI.auto)}<span>Accepter automatiquement les propositions</span></div>
+<div style="text-align:center;margin-top:8px"><button class="btn red" id="find" style="padding:6px 22px">${inQ()?'Quitter la file':d>0?`Déserteur : ${fmtT(d)}`:'Rechercher un groupe'}</button></div>`}</div></div>`}
+function bindLfg(){const el=$('wLfg');el.querySelectorAll('.cat').forEach(b=>b.onclick=()=>{UI.cat=b.dataset.c;renderWin('wLfg')});
+const ro=$('roles');if(ro)ro.onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;if(inQ()){log('Quitte la file pour changer de rôle.',C.red);return}const r=b.dataset.r;UI.roles.has(r)?UI.roles.delete(r):UI.roles.add(r);renderWin('wLfg')};
+const ft=$('ftype');if(ft)ft.onchange=e=>{if(inQ()){log('Quitte la file pour changer de type.',C.red);renderWin('wLfg');return}UI.type=e.target.value;renderWin('wLfg')};
+const fd=$('find');if(fd)fd.onclick=()=>{if(inQ())leaveQ();else startQueue()};
+el.querySelectorAll('[data-opt]').forEach(o=>o.onclick=()=>{UI[o.dataset.opt]=!UI[o.dataset.opt];renderWin('wLfg')});
+const fp=$('fpanel');if(fp)fp.onclick=e=>{if(e.target.closest('#wfcol')){UI.collapsed=!UI.collapsed;renderWin('wLfg');return}
+if(e.target.closest('#wfall')){const av=DJ.filter(d=>!locked(d)),all=av.every(d=>UI.sel.has(d.n));av.forEach(d=>all?UI.sel.delete(d.n):UI.sel.add(d.n));renderWin('wLfg');return}
+const r=e.target.closest('.dr[data-i]');if(r){const d=DJ[+r.dataset.i];if(locked(d)){log(`Niveau ${d.mn-3} requis pour ${d.n}.`,C.red);return}UI.sel.has(d.n)?UI.sel.delete(d.n):UI.sel.add(d.n);renderWin('wLfg')}}}
+
+/* ---------- queue ---------- */
+function newMember(role,clean){const used=new Set(['Toi']);if(RUN)RUN.m.forEach(m=>used.add(m.n));if(S)S.slots.forEach(s=>s.who&&used.add(s.who.n));ZG.forEach(m=>used.add(m.n));members().forEach(m=>used.add(m.n));
+const tr=[],cls=pick(ROLE_CL[role]);
+if(!clean){const nc=clamp(.85-P.rep/100,.08,.9);if(role==='dps'&&rnd()<nc*(cls==='Chasseur'?1:.45))tr.push('ninja');if(role==='dps'&&rnd()<.3)tr.push('leeroy');if(role==='tank'&&rnd()<.25)tr.push('gear');if(role==='tank'&&rnd()<.4)tr.push('quitter');if(role==='heal'&&rnd()<.2)tr.push('afk')}
+let n=pick(NAMES.filter(x=>!used.has(x)))||'Anonyme';if(tr.includes('leeroy')&&!used.has('Leroï'))n='Leroï';
+return{n,cls,col:CL[cls],r:role,traits:tr}}
+function arrival(r){return r==='tank'?3500+rnd()*5500:r==='heal'?1800+rnd()*4200:700+rnd()*3800}
+function startQueue(){if(mode!=='zone'){log('Tu es déjà dans un donjon.',C.red);return}const d=P.desUntil-Date.now();if(d>0){log(`Malus de déserteur : encore ${fmtT(d)} avant de relancer la recherche.`,C.red);return}
+if(!UI.roles.size){log('Coche au moins un rôle.',C.red);return}let label,dest;
+if(UI.type==='random'){label='Donjon aléatoire';dest={bonus:1}}else{const L=DJ.filter(x=>UI.sel.has(x.n)&&!locked(x));if(!L.length){log('Sélectionne au moins un donjon.',C.red);return}label=L.length===1?L[0].n:`${L.length} donjons`;dest={list:L}}
+const slots=['tank','heal','dps','dps','dps'].map(r=>({r}));const c=comp();let pref=ROLES.filter(r=>UI.roles.has(r));
+if(c&&pref.length>1&&pref[0]===c.r)pref=pref.slice(1);const mr=pref[0];
+slots[slots.findIndex(s=>s.r===mr)].who={n:'Toi',cls:ME_CLS,col:CL[ME_CLS],r:mr,me:true,traits:[]};
+const gd=[];const place=m=>{const k=slots.findIndex(s=>!s.who&&s.r===m.r);if(k<0)return false;slots[k].who={n:m.n,cls:m.cls,col:m.col,r:m.r,traits:[],guild:true,comp:m.n===P.compName};return true};
+if(c)place(c);members().filter(m=>m.on&&m.n!==P.compName).sort(()=>rnd()-.5).forEach(m=>{if(place(m))gd.push(m.n)});
+const rf=clamp(1+(60-P.rep)/80,.75,1.6),k=(mr==='tank'?.45:mr==='heal'?.7:1)*(UI.roles.size>1?.85:1)*rf;slots.forEach(s=>{if(!s.who)s.at=k*arrival(s.r)});
+S={phase:'queue',t:0,slots,dest,label,mr};if(UI.win==='wLfg'){$('wLfg').hidden=true;UI.win=null;markMicro()}
+log(`Inscrit en ${[...UI.roles].map(r=>RL[r].n).join(', ')} : ${label}${c?` (avec ${c.n})`:''}. Tu continues tes quêtes en attendant.`,C.gold);if(gd.length)log(`[Guilde] ${gd.join(', ')} rejoint ta file.`,C.guild,'guild');qui()}
+function leaveQ(msg){$('veil').hidden=true;$('veil').innerHTML='';S=null;log(msg||'Tu as quitté la file.',C.red);qui();if(UI.win==='wLfg')renderWin('wLfg')}
+function pips(){const sl=S.slots;return ROLES.map(r=>{const a=sl.filter(s=>s.r===r&&s.who).length,b=sl.filter(s=>s.r===r).length;return `<span style="color:${a===b?RL[r].c:'#7a8099'};white-space:nowrap">${im(a===b?RL[r].ic:RL[r].off,11)} ${a}/${b}</span>`}).join(' ')}
+function qui(){const on=inQ(),b=$('qbtn'),pl=$('qpill');b.hidden=!on;pl.hidden=!on;if(!on){$('qp').hidden=true;qpOpen=false;return}
+if(!b.innerHTML)b.innerHTML=im('compass',16,'spin');pl.innerHTML=pips();
+if(qpOpen){const est={tank:'~0:03',heal:'~0:08',dps:'~0:14'}[S.mr],p=$('qp');p.hidden=false;p.style.right='140px';p.style.top='128px';
+p.innerHTML=`<div class="h">${S.label}</div><div style="font-size:13px;color:var(--muted);margin:2px 0 6px">${S.phase==='queue'?`En file depuis ${fmtT(S.t)} · attente moyenne ${est}`:'Proposition en cours…'}</div><div style="display:flex;gap:10px;margin-bottom:8px;font-size:13px">${pips()}</div><button class="btn red" id="qleave">Quitter la file</button>`;$('qleave').onclick=()=>leaveQ()}else $('qp').hidden=true}
+function fill(s){s.who=newMember(s.r);log(`File : ${RNAME[s.r]} trouvé.`,C.faint)}
+function badges(){const el=$('ready');if(!el)return;el.innerHTML=S.slots.map(s=>{const p=S.plan.find(x=>x.s===s),ok=s.who.me?S.meReady:p&&p.ok,R=RL[s.r];return `<div class="badge" style="border-color:${ok?'#4cc75a':'#3a4256'}">${im(ok?'check':R.off,14)}</div>`}).join('')}
+function propose(){let d;if(S.dest.bonus){const ok=DJ.filter(x=>!locked(x)&&P.lvl<=x.mx+2),p=pick(ok.length?ok:DJ.slice(0,3));d={n:p.n,lv:`Donjon · niveau ${p.mn}–${p.mx}`,src:'Donjon aléatoire'}}else{const p=pick(S.dest.list);d={n:p.n,lv:`Donjon · niveau ${p.mn}–${p.mx}`,src:p.n}}
+S.final=d;S.phase='prop';S.pt=0;S.meReady=UI.auto;const others=S.slots.filter(s=>!s.who.me&&!s.who.guild),dec=!S.declined&&others.length&&rnd()<.22?pick(others):null;
+S.plan=S.slots.filter(s=>!s.who.me).map(s=>({s,at:s.who.guild?300+rnd()*600:400+rnd()*3800,dec:s===dec,ok:false}));qui();
+if(UI.auto){log(`Proposition acceptée automatiquement : ${d.src}.`,C.gold);return}const R=RL[S.mr],v=$('veil');
+v.innerHTML=`<div class="prop"><div class="h" style="text-align:center;font-size:20px">Ton groupe pour « ${d.src} » est prêt !</div>
+<div style="display:flex;align-items:center;justify-content:space-around;gap:8px;margin:12px 0 10px"><div style="text-align:center"><div style="font-size:13px">Ton rôle</div><div class="h" style="font-size:20px">${R.n}</div></div><div class="big" style="border-color:${R.c}">${im(R.ic,30)}</div><div style="text-align:center"><div style="display:flex;gap:4px;justify-content:center"><span class="sm">${im('coin',14)}</span><span class="sm">${im('spark',14)}</span><span class="sm">${im('gift',14)}</span></div><div style="font-size:13px;color:var(--gold);margin-top:4px">Récompenses</div></div></div>
+<div style="text-align:center;font-size:13px;color:var(--muted);margin-bottom:6px">${d.n} · ${d.lv}</div><div id="ready" style="display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-bottom:8px"></div><div class="bar" style="height:6px;margin-bottom:12px"><i id="ptbar" style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div>
+<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn red" id="pin">Entrer dans le donjon</button><button class="btn red" id="pout">Quitter la file</button></div></div>`;
+v.hidden=false;badges();$('pin').onclick=()=>{if(S.meReady)return;S.meReady=true;$('pin').textContent='En attente des autres…';badges()};$('pout').onclick=()=>leaveQ()}
+function decline(p){log(`Un ${RNAME[p.s.r]} a refusé la proposition. Retour en file, ta priorité est conservée.`,C.red);$('veil').hidden=true;S.declined=true;p.s.who=null;p.s.at=S.t+1500+rnd()*2000;S.phase='queue';qui()}
+function queueStep(dt){if(!S)return;
+if(S.phase==='queue'){S.t+=dt;let ch=false;S.slots.forEach(s=>{if(!s.who&&S.t>=s.at){fill(s);ch=true}});if(ch)$('qpill').animate([{transform:'scale(1.1)'},{transform:'none'}],{duration:220});if(S.slots.every(s=>s.who)){S.phase='wait';S.wt=0}}
+else if(S.phase==='wait'){S.wt+=dt;if(S.wt>500)propose()}
+else if(S.phase==='prop'){S.pt+=dt;const b=$('ptbar');if(b)b.style.width=Math.max(0,100-S.pt/120)+'%';for(const p of S.plan){if(!p.ok&&S.pt>=p.at){if(p.dec){decline(p);return}p.ok=true;badges()}}
+if(S.meReady&&S.plan.every(p=>p.ok)){S.phase='go';$('veil').hidden=true;$('veil').innerHTML='';teleport()}else if(S.pt>=12000&&!S.meReady)leaveQ("Tu n'as pas répondu à temps : inscription annulée.")}}
+
+/* ---------- teleport ---------- */
+const PORT=['#ffffff','#e3d4ff','#b48cff','#8a5cff','#5b34c9','#2e1a6e'],BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function teleport(){const tmp=ZG.filter(m=>m.temp);if(tmp.length)log(`Tu quittes le groupe de ${tmp.map(m=>m.n).join(' et ')} pour le donjon.`,C.faint);Z.invite=null;Z.offer=null;renderPops();closeAll();qui();tpc.hidden=false;
+TP={t:0,sp:Array.from({length:130},()=>({a:rnd()*6.283,r:30+rnd()*110,d:rnd()*.3,c:rnd()<.5?pick(S.slots).who.col:pick(PORT)}))};$('zt').textContent=S.final.n;$('zs').textContent=S.final.lv}
+function tpStep(rdt){TP.t+=rdt;const t=TP.t;if(t>=2050&&mode!=='dungeon')enterDungeon();t2.clearRect(0,0,W,H);
+if(t<700){const k=t/700;t2.fillStyle='#07060b';const cw=W/4,ch=H/4;for(let j=0;j<ch;j++)for(let i=0;i<cw;i++){if(BAY[(i%4)+(j%4)*4]/16*.5+(i+j)/(cw+ch)*.5<k)t2.fillRect(i*4,j*4,4,4)}}
+else if(t<2050){t2.fillStyle='#07060b';t2.fillRect(0,0,W,H);const p=(t-700)/1350,cx=W/2,cy=H/2,M=Math.min(W,H)*.45;
+for(let n=0;n<5;n++){const rr=((p*3+n/5)%1)*M,c=PORT[Math.min(5,1+(rr/M*5|0))],m=Math.max(12,rr*7|0);t2.fillStyle=c;for(let k=0;k<m;k++){const a=k/m*6.283;t2.fillRect(cx+Math.cos(a)*rr|0,cy+Math.sin(a)*rr|0,2,2)}}
+TP.sp.forEach(s=>{const q=Math.min(1,p*1.2+s.d),rr=s.r*(1-q),a=s.a+q*7;t2.fillStyle=s.c;t2.fillRect(cx+Math.cos(a)*rr|0,cy+Math.sin(a)*rr|0,2,2)});
+for(const[r,c]of[[2+p*12,PORT[2]],[1+p*7,'#ffffff']]){t2.fillStyle=c;const R=Math.ceil(r);for(let y=-R;y<=R;y++)for(let x=-R;x<=R;x++)if(x*x+y*y<=r*r)t2.fillRect((cx|0)+x,(cy|0)+y,1,1)}}
+else if(t<2350){t2.globalAlpha=1-(t-2050)/300;t2.fillStyle='#ffffff';t2.fillRect(0,0,W,H);t2.globalAlpha=1}
+else{tpc.hidden=true;$('zone').animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none',offset:.15},{opacity:1,offset:.8},{opacity:0}],{duration:3400,fill:'forwards'});TP=null}}
+
+/* ---------- dungeon map ---------- */
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function genMap(dj,seed){const rr=mulberry(seed),pk=a=>a[rr()*a.length|0],th=TH[dj.th];
+const cols=[44,118,196,272],rows=[42,100,158],step=p=>clamp(p+((rr()*3|0)-1),0,2),other=p=>p===1?(rr()<.5?0:2):1;
+const r0=rr()*3|0,r1=step(r0),r1b=other(r1),r2=step(r1b),r3=step(r2),r3b=other(r3);
+const rooms=[[0,r0],[1,r1],[1,r1b],[2,r2],[3,r3],[3,r3b]].map(([c,w])=>{const rw=46+(rr()*14|0),rh=34+(rr()*10|0),cx=cols[c]+((rr()*10|0)-5),cy=rows[w]+((rr()*8|0)-4);return{x:cx-(rw>>1),y:cy-(rh>>1),w:rw,h:rh,cx,cy}});
+const R=[{x:rooms[0].cx,y:rooms[0].cy,t:'start'}],pn=()=>`${pk(PACKS)} ${pk(PACK2)}`;
+const go=to=>{const cur=R[R.length-1];if(cur.x!==to.x&&cur.y!==to.y)R.push(rr()<.5?{x:to.x,y:cur.y}:{x:cur.x,y:to.y});R.push(to)};
+go({x:rooms[1].cx,y:rooms[1].cy,t:'pack',n:pn()});go({x:rooms[2].cx,y:rooms[2].cy,t:'pack',n:pn()});
+const s2=rr()<.5?-1:1;go({x:rooms[2].cx+s2*((rooms[2].w>>1)-9),y:rooms[2].cy,t:'boss',n:dj.boss[0]});
+go({x:rooms[3].cx,y:rooms[3].cy,t:'pack',n:pn()});go({x:rooms[4].cx,y:rooms[4].cy,t:'pack',n:pn()});go({x:rooms[5].cx,y:rooms[5].cy,t:'pack',n:pn()});
+const s5=rr()<.5?-1:1;go({x:rooms[5].cx+s5*((rooms[5].w>>1)-9),y:rooms[5].cy,t:'boss',n:dj.boss[1],last:1});
+const bx=R[R.length-1].x,s6=rooms[5].cy>100?-1:1;go({x:bx,y:rooms[5].cy+s6*((rooms[5].h>>1)-7),t:'chest'});
+const ro=rooms[0],gy={x:ro.cx,y:r0===2?ro.y-16:ro.y+ro.h+16};
+const c=document.createElement('canvas');c.width=W;c.height=H;const b=c.getContext('2d');
+b.fillStyle=th.rock[0];b.fillRect(0,0,W,H);for(let i=0;i<1000;i++){b.fillStyle=pk(th.rock);b.fillRect(rr()*W|0,rr()*H|0,2,1)}
+b.fillStyle='#1c2a1a';b.fillRect(gy.x-16,gy.y-9,32,18);for(let i=0;i<60;i++){b.fillStyle=rr()<.5?'#26381f':'#152013';b.fillRect(gy.x-16+(rr()*32|0),gy.y-9+(rr()*18|0),1,1)}
+const seg=(a,z)=>[Math.min(a.x,z.x)-4,Math.min(a.y,z.y)-4,Math.abs(a.x-z.x)+8,Math.abs(a.y-z.y)+8];
+const rects=rooms.map(r=>[r.x,r.y,r.w,r.h]);for(let i=0;i<R.length-1;i++)rects.push(seg(R[i],R[i+1]));rects.push(seg(gy,R[0]));
+b.fillStyle=th.wall;rects.forEach(([x,y,w,h])=>b.fillRect(x-1,y-1,w+2,h+2));b.fillStyle=th.floor[0];rects.forEach(([x,y,w,h])=>b.fillRect(x,y,w,h));
+rects.forEach(([x,y,w,h])=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){const q=rr();if(q<.1){b.fillStyle=th.floor[1];b.fillRect(i,j,1,1)}else if(q<.16){b.fillStyle=th.floor[2];b.fillRect(i,j,1,1)}}});
+[[gy.x-10,gy.y-4],[gy.x+6,gy.y-5],[gy.x-3,gy.y+3]].forEach(([x,y])=>{b.fillStyle='#8a8f99';b.fillRect(x,y,3,4);b.fillStyle='#5d626b';b.fillRect(x,y+3,3,1)});
+rooms.forEach((r,k)=>{if(!k)return;for(let n=0;n<4;n++){const x=r.x+2+(rr()*(r.w-4)|0),y=r.y+(rr()<.5?1:r.h-2);b.fillStyle=th.acc;b.fillRect(x,y,1,1)}});
+if(dj.th==='abysses'){const r=rooms[3];for(let j=r.y+r.h-9;j<r.y+r.h-1;j++)for(let i=r.x+1;i<r.x+r.w-1;i++){b.fillStyle=(i+j)%2?'#1d3a5c':(rr()<.15?'#4b7fb0':'#28507a');b.fillRect(i,j,1,1)}}
+if(dj.th==='braise')rooms.slice(1).forEach(r=>{for(let n=0;n<10;n++){b.fillStyle=pk(['#ff7a2a','#ffb43a','#c8401a']);b.fillRect(r.x+2+(rr()*(r.w-4)|0),r.y+2+(rr()*(r.h-4)|0),1,1)}});
+if(dj.th==='galeries'||dj.th==='usine')rooms.forEach(r=>{const x=r.x+2,y=r.y+2;for(let k=0;k<8;k++){b.fillStyle='#4e3d22';b.fillRect(x+(rr()*5|0)-2,y+(rr()*5|0)-2,1,1)}b.fillStyle='#ffd36b';b.fillRect(x,y,1,1)});
+const r4=rooms[4];return{base:c,R,gy,patrol:{x:r4.x+5,y:r4.y+5,w:r4.w-10,h:r4.h-10}}}
+const CW=4,FW=80,FH=50;
+function reveal(x,y,r){const s=RUN.seen,r2=r*r;for(let j=Math.max(0,(y-r)/CW|0);j<=Math.min(FH-1,(y+r)/CW|0);j++)for(let i=Math.max(0,(x-r)/CW|0);i<=Math.min(FW-1,(x+r)/CW|0);i++){const a=i*CW+2-x,c=j*CW+2-y;if(a*a+c*c<=r2)s[j*FW+i]=1}}
+const SK=['.###.','#.#.#','#####','.###.','.#.#.'];
+function skull(ctx,x,y,c){ctx.fillStyle=c;SK.forEach((row,j)=>{for(let i=0;i<5;i++)if(row[i]==='#')ctx.fillRect(x+i-2,y+j-2,1,1)})}
+function mob(x,y){mg.fillStyle='#2a0a0a';mg.fillRect(x-1,y-1,4,4);mg.fillStyle='#e05040';mg.fillRect(x,y,2,2)}
+function xmark(x,y){mg.fillStyle='#6b625a';[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]].forEach(([a,b])=>mg.fillRect(x+a,y+b,1,1))}
+const OFF=[[3,0],[-4,0],[0,-3],[0,3],[-1,0]];
+function enterDungeon(){const d=S.final,dj=DJ.find(x=>x.n===d.n),map=genMap(dj,(rnd()*1e9)|0);
+RUN={dj,map,R:map.R,seen:new Uint8Array(FW*FH),i:0,x:map.R[0].x,y:map.R[0].y,dir:[1,0],mode:'arrive',t:0,att:0,el:0,wipes:0,skulls:[],fight:null,m:S.slots.map(s=>s.who),arrived:0,nextArr:600,pat:100,won:[],gold:0,xp:0,rep0:P.rep,repl:[],fx:[],pt:0,random:!!S.dest.bonus,lastWon:0,hp:100};
+mode='dungeon';S=null;qui();$('party').innerHTML='';$('loc').textContent=dj.n;$('mapf').hidden=false;$('chatbox').style.top='442px';$('chatbox').style.height='100px';
+reveal(RUN.x,RUN.y,26);reveal(map.gy.x,map.gy.y,14);renderTracker()}
+function arriveMember(k){const r=RUN,m=r.m[k];r.fx.push({x:r.R[0].x,y:r.R[0].y,t:0});renderParty();const el=$('pf'+k);if(el)el.animate([{transform:'translateX(-24px)',opacity:0},{transform:'translateX(3px)',opacity:1,offset:.7},{transform:'none'}],{duration:380,easing:'ease-out'});
+log(m.me?'Tu entres dans le donjon.':`${m.n} (${m.cls}${m.guild?', de ta guilde':''}) a rejoint le groupe.`,m.me?C.gold:m.guild?C.guild:C.dim,m.guild?'guild':'sys')}
+function leaveMember(m,msg,delay,search){const r=RUN;m.gone=true;const k=r.m.indexOf(m);renderParty();log(`${m.n} ${msg}`,C.red);if(search)log(search,C.faint);r.repl.push({k,at:r.el+delay,role:m.r})}
+function moveTo(p,v){const r=RUN,dx=p.x-r.x,dy=p.y-r.y,d=Math.hypot(dx,dy);if(d<=v){r.x=p.x;r.y=p.y;return true}r.x+=dx/d*v;r.y+=dy/d*v;r.dir=[dx/d,dy/d];return false}
+const act=()=>RUN.m.filter(m=>!m.gone);
+function startFight(n){const r=RUN,A=act(),has=t=>A.find(m=>m.traits.includes(t)),mid=(r.dj.mn+r.dj.mx)/2,gd=A.filter(m=>m.guild).length;
+let p=(n.t==='boss'?.16:.08)+clamp((mid-P.lvl)*.025,-.06,.25)+(5-A.length)*.06-gd*.015-clamp(gs()/2500,0,.08),dur=(n.t==='boss'?5200:2500)/Math.sqrt(gearK()),inc=null,who=null;
+if(r.att===0&&rnd()<.33){const o=['patrol'],nx=r.R[r.i+1];if(n.t==='pack'&&nx&&nx.t==='pack'&&!nx.cleared&&has('leeroy'))o.push('leeroy','leeroy','leeroy');if(has('gear'))o.push('gear','gear');if(has('afk'))o.push('afk','afk');if(n.t==='boss')o.push('dc');inc=pick(o)}
+if(inc==='leeroy'){who=has('leeroy');p+=.25;dur*=1.8;log(`[Groupe] ${who.n} : ALLEZ ON Y VAAAAA !`,C.party);log(`${who.n} a attiré ${r.R[r.i+1].n} en plus.`,C.gold)}
+else if(inc==='gear'){who=has('gear');p+=.15;log(`${who.n} porte encore son équipement du niveau 12…`,C.gold)}
+else if(inc==='afk'){who=has('afk');p+=.2;log(`[Groupe] ${who.n} : brb 2 min`,C.party)}
+else if(inc==='dc'){who=pick(A.filter(m=>!m.me));p+=.2;log(`${who.n} s’est déconnecté.`,C.gold)}
+else if(inc==='patrol'){p+=.1;log('Une patrouille rejoint le combat !',C.gold)}
+if(r.att===1)p*=.5;if(r.att>=2)p=0;p=clamp(p,0,.85);r.fight={n,dur,t:0,wipe:rnd()<p,inc,who};r.mode='fight';r.t=0;log(`Combat : ${n.n}${r.att?' (nouvel essai)':''}`,C.faint);abilityTick(true)}
+const bossQ=()=>{const x=rnd();return x<.08?'purple':x<.6?'blue':'green'};
+function win(){const r=RUN,f=r.fight,n=f.n;n.cleared=true;r.att=0;setPartyHP(100);
+if(f.inc==='leeroy'){r.R[r.i+1].cleared=true;log(`[Groupe] ${f.who.n} : vous voyez, ça passe !`,C.party)}
+const xa=n.t==='boss'?.03:.012;r.xp+=xa;gainXP(xa);
+if(n.t==='pack'){if(rnd()<.4){const q=rnd()<.65?'gray':'green',it=makeItem(q,r.dj),w=pick(act());if(w.me){if(q==='gray'){P.gold+=it.pr;r.gold+=it.pr;log(`Tu ramasses ${link(it)}, vendu ${money(it.pr)}.`,C.dim,'loot')}else{addBag(it);r.won.push(it);lootLog(it,'Toi','Ramassé');log(`Tu reçois ${link(it)}`,C.dim,'loot')}}else{log(`${w.n} reçoit ${link(it)}`,C.faint,'loot');if(q!=='gray')lootLog(it,w.n,'Ramassé')}}r.mode='move';return}
+log(`${n.n} est vaincu !`,C.gold);r.mode='loot';[makeItem(bossQ(),r.dj),makeItem(bossQ(),r.dj)].forEach(spawnRoll)}
+function wipe(){const r=RUN;r.wipes++;r.att++;r.skulls.push({x:r.x,y:r.y});setPartyHP(0);const cost=Math.round(r.dj.mx*45);P.gold=Math.max(0,P.gold-cost);r.gold-=cost;
+log('Le groupe a été anéanti.',C.red);const a=act().filter(m=>!m.me);if(a.length)log(`[Groupe] ${pick(a).n} : ${pick(['pas ma faute, j’étais à sec de mana','bon… au moins j’ai du poulet','mais qui a pull ??','on peut kick le tank ?'])}`,C.party);log(`Réparations : −${money(cost)}`,C.faint);r.mode='dead';r.t=0}
+function finishRun(){const r=RUN,gold=Math.round(r.dj.mx*90*(1+rnd()));P.gold+=gold;r.gold+=gold;log(`Coffre : ${money(gold)}`,C.gold,'loot');
+if(r.random){gainXP(.06);r.xp+=.06;P.gold+=12000;r.gold+=12000;log(`Récompense du donjon aléatoire : ${money(12000)} et 6 % de niveau.`,C.gold)}
+r.m.filter(m=>m.guild&&!m.gone).forEach(m=>{const g=members().find(x=>x.n===m.n);if(g)g.loy=clamp(g.loy+6,0,100)});
+P.rep=clamp(P.rep+3,0,100);P.runs++;r.mode='done';r.t=0;save()}
+function runStep(dt){const r=RUN;r.t+=dt;r.pt+=dt;if(!['arrive','done','over'].includes(r.mode))r.el+=dt;r.fx=r.fx.filter(f=>(f.t+=dt)<420);
+for(const q of r.repl.slice()){if(r.el>=q.at){r.repl.splice(r.repl.indexOf(q),1);r.m[q.k]=newMember(q.role,true);renderParty();log(`${r.m[q.k].n} (${r.m[q.k].cls}) a rejoint le groupe.`,C.dim)}}
+switch(r.mode){
+case'arrive':if(r.t>r.nextArr){if(r.arrived<r.m.length){arriveMember(r.arrived++);r.nextArr=r.t+300}else if(r.t>r.nextArr+900){r.mode='move';log('Le groupe s’enfonce dans le donjon.',C.faint)}}break;
+case'move':{const n=r.R[r.i+1];if(n&&moveTo(n,20*dt/1000)){r.i++;if((n.t==='pack'||n.t==='boss')&&!n.cleared)startFight(n);else if(n.t==='chest')finishRun()}break}
+case'fight':{const f=r.fight;f.t+=dt;abilityTick();if(rnd()<.05)setPartyHP();if(f.wipe&&f.t>=f.dur*.7)wipe();else if(f.t>=f.dur)win();break}
+case'dead':if(r.t>1200){r.ghost={pts:[r.map.gy,r.R[0],...r.R.slice(1,r.i+1)],k:1};r.x=r.map.gy.x;r.y=r.map.gy.y;r.mode='ghost';log('Course de fantôme depuis le cimetière…',C.faint)}break;
+case'ghost':{const G=r.ghost;if(moveTo(G.pts[G.k],34*dt/1000)){G.k++;if(G.k>=G.pts.length){r.mode='rez';r.t=0;setPartyHP(100);log('Le groupe ressuscite.',C.faint)}}break}
+case'rez':if(r.t>900){const tk=act().find(m=>m.r==='tank'&&m.traits.includes('quitter'));if(tk&&rnd()<.55){leaveMember(tk,'a quitté le groupe.',5000,'Recherche d’un tank… (les tanks sont rares)');r.mode='wait';r.t=0;r.waitDur=5400}else startFight(r.R[r.i])}break;
+case'wait':if(r.t>r.waitDur)startFight(r.R[r.i]);break;
+case'loot':if(!rolls.length){r.mode='move'}break;
+case'done':if(r.t>1500&&!r.sum){r.sum=1;showSummary('done')}break}
+reveal(r.x,r.y,26)}
+function runDraw(now){const r=RUN,M=r.map,g2=mg;g2.drawImage(M.base,0,0);r.skulls.forEach(s=>skull(g2,s.x|0,(s.y|0)-7,'#ff5a5a'));
+r.R.forEach(n=>{if(n.t==='pack'){if(n.cleared)xmark(n.x,n.y);else{mob(n.x-3,n.y-1);mob(n.x+1,n.y-3);mob(n.x+1,n.y+2)}}
+else if(n.t==='boss'){if(n.cleared)skull(g2,n.x,n.y,'#6b625a');else{g2.fillStyle='#4a1010';g2.fillRect(n.x-3,n.y-3,7,7);skull(g2,n.x,n.y,'#f0e6d2')}}
+else if(n.t==='chest'){g2.fillStyle='#8a6220';g2.fillRect(n.x-2,n.y-1,5,3);g2.fillStyle=r.mode==='done'?'#3a2a10':'#f5d36b';g2.fillRect(n.x-2,n.y-2,5,1);g2.fillStyle='#fff3b0';g2.fillRect(n.x,n.y,1,1)}});
+const pr=M.patrol,per=2*(pr.w+pr.h),p=(r.pt*9/1000)%per,PP=p<pr.w?[pr.x+p,pr.y]:p<pr.w+pr.h?[pr.x+pr.w,pr.y+p-pr.w]:p<2*pr.w+pr.h?[pr.x+pr.w-(p-pr.w-pr.h),pr.y+pr.h]:[pr.x,pr.y+pr.h-(p-2*pr.w-pr.h)];mob(PP[0]|0,PP[1]|0);
+r.fx.forEach(f=>{const rad=2+f.t/420*10,n=Math.max(10,rad*7|0);g2.fillStyle=PORT[1+(f.t/420*4|0)];for(let k=0;k<n;k++){const a=k/n*6.283;g2.fillRect(f.x+Math.cos(a)*rad|0,f.y+Math.sin(a)*rad|0,1,1)}});
+const f=r.mode==='fight'?r.fight:null;
+if(f){if(f.inc==='patrol')mob(f.n.x+6,f.n.y-5);for(let k=0;k<5;k++){g2.fillStyle=['#ffffff','#ffe066','#ff6a4a'][k%3];g2.fillRect(f.n.x+(rnd()*14-7|0),f.n.y+(rnd()*12-6|0),1,1)}}
+const ghost=r.mode==='ghost'||r.mode==='dead';if(r.mode==='ghost')g2.globalAlpha=.7;const[dx,dy]=r.dir;
+r.m.forEach((m,k)=>{if(k>=r.arrived||m.gone)return;const[a,b]=OFF[k];let x=r.x+a*dx-b*dy,y=r.y+a*dy+b*dx;
+if(f&&f.inc==='leeroy'&&f.who===m&&f.t<f.dur*.45){const nx=r.R[r.i+1];x=nx.x;y=nx.y}
+if(f){x+=(rnd()*3|0)-1;y+=(rnd()*3|0)-1}
+let c=m.col;if(ghost)c='#c8d0ea';else if(f&&(f.inc==='afk'||f.inc==='dc')&&f.who===m)c='#5a5f6e';
+g2.fillStyle='#07060b';g2.fillRect((x|0)-1,(y|0)-1,4,4);g2.fillStyle=c;g2.fillRect(x|0,y|0,2,2);
+if(m.me&&!ghost){g2.fillStyle='#ffd36b';const ay=(y|0)-5-((now/300|0)%2);g2.fillRect((x|0)-1,ay,4,1);g2.fillRect(x|0,ay+1,2,1)}});g2.globalAlpha=1;
+const s=r.seen;g2.fillStyle='#07060b';for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){if(s[j*FW+i])continue;const e=(i>0&&s[j*FW+i-1])||(i<FW-1&&s[j*FW+i+1])||(j>0&&s[(j-1)*FW+i])||(j<FH-1&&s[(j+1)*FW+i]);if(!e){g2.fillRect(i*CW,j*CW,CW,CW);continue}for(let y=0;y<CW;y++)for(let x=0;x<CW;x++)if((x+y)%2===0)g2.fillRect(i*CW+x,j*CW+y,1,1)}
+r.R.forEach(n=>{if(n.t==='boss'&&!n.cleared&&!s[((n.y/CW)|0)*FW+((n.x/CW)|0)])skull(g2,n.x,n.y,'#7a2a2a')})}
+
+/* ---------- loot rolls ---------- */
+function plan(it){return act().filter(m=>!m.me).map(m=>{const u=it.use.includes(m.cls);let c,t;if(m.traits.includes('ninja')){c='need';t=300+rnd()*500}else if(u&&rnd()<.75){c='need';t=1200+rnd()*4500}else{c=rnd()<.7?'greed':'pass';t=1500+rnd()*5000}return{n:m.n,c,t}})}
+const said=(n,c,it)=>c==='pass'?`${n} a passé pour : ${link(it)}`:`${n} a choisi ${c==='need'?'Besoin':'Cupidité'} pour : ${link(it)}`;
+function spawnRoll(it){const f=itemFit(it),el=document.createElement('div');el.className='roll';
+el.innerHTML=`<img class="ic" src="${IIC[it.k]}" style="border-color:${QC[it.q]}" alt="${it.n}" tabindex="0"><div style="flex:1;min-width:0"><div class="nm" style="color:${QC[it.q]};font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help">${it.n}</div><div style="font-size:12px;color:var(--muted)"><span style="color:${f[1]}">${f[2]}</span></div><div class="bar" style="height:4px;margin-top:2px"><i style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div></div><div class="acts"><button class="btn" data-c="need" style="color:#ffe08a">Besoin</button><button class="btn" data-c="greed">Cupidité</button><button class="btn" data-c="pass">Passer</button></div>`;
+$('rolls').appendChild(el);const r={it,el,t:0,dur:15000,ch:{},plan:plan(it),done:false};rolls.push(r);
+[el.querySelector('.ic'),el.querySelector('.nm')].forEach(x=>{x.addEventListener('pointerenter',()=>showTip(it,x));x.addEventListener('pointerleave',hideTip);x.addEventListener('focus',()=>showTip(it,x));x.addEventListener('blur',hideTip)});
+el.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>choose(r,b.dataset.c)))}
+function changePat(d,msg,reason){const r=RUN;if(!r)return;r.pat=clamp(r.pat+d,0,100);renderTracker();if(msg)setTimeout(()=>RUN===r&&log('[Groupe] '+msg,C.party),500);if(r.pat<30&&!voting)startVote(reason)}
+function choose(r,c,auto){if(r.done||r.ch.Toi)return;const it=r.it,u=usable(it),up=isUp(it);r.ch.Toi=c;
+log(auto==='time'?`Temps écoulé : tu as passé pour : ${link(it)}`:c==='pass'?`Tu as passé pour : ${link(it)}`:`Tu as choisi ${c==='need'?'Besoin':'Cupidité'} pour : ${link(it)}${auto?' (automatique)':''}`,C.dim,'loot');
+r.el.querySelector('.acts').innerHTML=`<span style="font-size:13px;color:${c==='need'?'#ffe08a':'#a8b0c8'}">${c==='need'?'Besoin':c==='greed'?'Cupidité':'Passé'}</span>`;
+if(c==='need'){let d=0,msg=null,reason='abus de Besoin';const R=RUN,nm=pick(act().filter(m=>!m.me)).n;
+if(!u){d-=40;P.rep=clamp(P.rep-8,0,100);reason='ninja';msg=pick([`${nm} : t’es druide, tu fais quoi avec ${it.n} ??`,`${nm} : sérieux, Besoin sur ${it.n} ?`,`${nm} : ninja détecté…`])}
+else if(!up){d-=15;P.rep=clamp(P.rep-3,0,100);msg=pick([`${nm} : t’as déjà mieux que ça, non ?`,`${nm} : Besoin sur un objet moins bien que le tien ?`])}
+if(R.lastWon>=2){d-=10;msg=msg||`${nm} : t’as déjà eu ${R.lastWon} objets, laisse les autres`}
+if(d)changePat(d,msg,reason)}}
+function resolve(r){r.done=true;const it=r.it,e=Object.entries(r.ch),need=e.filter(x=>x[1]==='need'),greed=e.filter(x=>x[1]==='greed'),pool=need.length?need:greed,type=need.length?'Besoin':'Cupidité',R=RUN;
+if(!pool.length)log(`Tout le monde a passé pour : ${link(it)}`,C.faint,'loot');
+else{const rs=pool.map(([n])=>({n,v:1+(rnd()*100|0)}));rs.forEach(x=>log(`Jet de ${type} : ${x.v} pour ${link(it)} par ${x.n==='Toi'?'toi':x.n}`,'#cfd6e6','loot'));const w=rs.reduce((a,b)=>b.v>a.v?b:a);
+lootLog(it,w.n,`${type} ${w.v}`);
+if(w.n==='Toi'){log(`Tu remportes : ${link(it)}`,C.gold,'loot');addBag(it);R.won.push(it);R.lastWon++;
+need.filter(([n])=>n!=='Toi').forEach(([n])=>{const m=R.m.find(x=>x.n===n);if(m&&m.guild&&it.use.includes(m.cls)){const g=members().find(x=>x.n===n);if(g){g.loy=clamp(g.loy-12,0,100);log(`[Guilde] ${n} : sympa… j’en avais besoin aussi.`,C.guild,'guild')}}})}
+else{log(`${w.n} remporte : ${link(it)}`,C.gold,'loot');const wm=R.m.find(m=>m.n===w.n);if(wm&&!it.use.includes(wm.cls)){const o=act().filter(m=>!m.me&&m!==wm);setTimeout(()=>{if(RUN!==R)return;if(o.length)log(`[Groupe] ${pick(o).n} : ${pick([`sérieux, un ${wm.cls.toLowerCase()} qui fait Besoin sur ${it.n} ?`,`/ignore ${wm.n}`,'ninja…'])}`,C.party);log(`[Groupe] ${wm.n} : besoin pour revendre lol`,C.party);offerKick(wm,it)},700)}}
+const mine=r.ch.Toi,legit=need.some(([n])=>{const m=R.m.find(x=>x.n===n);return n!=='Toi'&&m&&it.use.includes(m.cls)});
+if((mine==='greed'||mine==='pass')&&legit){P.rep=clamp(P.rep+2,0,100);need.forEach(([n])=>{const g=members().find(x=>x.n===n);if(g)g.loy=clamp(g.loy+3,0,100)});changePat(mine==='pass'?8:5,rnd()<.6?`${pick(act().filter(m=>!m.me)).n} : ${pick(['merci, sympa !','merci pour le partage','gg, fair play'])}`:null)}}
+renderHUD();r.el.style.opacity=0;setTimeout(()=>{r.el.remove();rolls=rolls.filter(x=>x!==r)},450)}
+function rollsStep(dt){if(!RUN)return;const active=act();rolls.forEach(r=>{if(r.done)return;r.t+=dt;const b=r.el.querySelector('.bar>i');if(b)b.style.width=Math.max(0,100-r.t/r.dur*100)+'%';
+r.plan.forEach(p=>{const m=active.find(x=>x.n===p.n);if(m&&!r.ch[p.n]&&r.t>=p.t){r.ch[p.n]=p.c;log(said(p.n,p.c,r.it),C.faint,'loot')}});
+if(UI.autoRoll&&!r.ch.Toi&&r.t>1800)choose(r,isUp(r.it)?'need':'greed',true);
+if(r.t>=r.dur&&!r.ch.Toi)choose(r,'pass','time');
+if(active.every(m=>r.ch[m.me?'Toi':m.n]))resolve(r)})}
+function offerKick(m,it){if(!RUN||m.gone)return;Z.kick={m,it,t:0};renderPops()}
+function doKick(){const k=Z.kick;Z.kick=null;renderPops();if(!k||!RUN||k.m.gone)return;const m=k.m;log(`Tu as lancé un vote pour exclure ${m.n}. Raison : ninja.`,C.gold);setTimeout(()=>{if(!RUN||m.gone)return;leaveMember(m,'est exclu du groupe (4 voix sur 4).',3000,'Recherche d’un remplaçant…');changePat(10,'bien joué, bon débarras')},1200)}
+function startVote(reason){voting=true;const R=RUN,who=pick(act().filter(m=>!m.me&&!m.guild).concat(act().filter(m=>!m.me)));
+setTimeout(()=>{if(RUN!==R||R.mode==='over'){voting=false;return}log(`${who.n} a lancé un vote pour t’exclure. Raison : ${reason}.`,C.red);
+setTimeout(()=>{voting=false;if(RUN!==R||R.mode==='over')return;if(rnd()<.5+(30-R.pat)/60)kicked();else{log('Le vote a échoué (2 voix contre 2). Dernier avertissement.',C.orange);R.pat=clamp(R.pat+6,0,100);renderTracker()}},1800)},900)}
+function kicked(){const r=RUN;r.mode='over';P.rep=clamp(P.rep-15,0,100);P.desUntil=Date.now()+45000;save();rolls.forEach(x=>{x.done=true;x.el.remove()});rolls=[];Z.kick=null;renderPops();log('Tu as été exclu du groupe.',C.red);showSummary('kick')}
+
+/* ---------- popups ---------- */
+function renderPops(){const P_=$('pops');let h='';const v=Z.invite;
+if(v&&mode==='zone')h+=`<div class="pop"><div class="h" style="font-size:15px">Invitation de groupe</div><div><b style="color:${v.m.col}">${v.m.n}</b> (${v.m.cls}, ${RNAME[v.m.r]}) t’invite à faire « ${v.q} ».</div><div style="font-size:12px;color:var(--muted)">Un ${RNAME[v.m.r]} ${RB[v.m.r]}. L’XP des monstres est partagée, celle des quêtes non.</div><div class="bar" style="height:4px"><i id="zinvbar" style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div><div class="row" style="justify-content:center"><button class="btn red" id="zacc">Accepter</button><button class="btn" id="zdec">Refuser</button></div><label class="row" style="justify-content:center;font-size:12px;color:var(--muted)" for="zinv">Ensuite : <select class="sel" id="zinv"><option value="manual">Je décide</option><option value="all">Tout accepter</option><option value="support">Tanks et soigneurs seulement</option><option value="none">Tout refuser</option></select></label></div>`;
+const o=Z.offer;if(o&&mode==='zone')h+=`<div class="pop"><div><b style="color:${o.m.col}">${o.m.n}</b> a quitté le groupe${(o.m.known||[]).length?` (<span style="color:#ff9a7a">${o.m.known.join(', ')}</span>)`:''}. L’inviter dans « ${P.guild.name} » ?</div><div class="row" style="justify-content:center"><button class="btn red" id="zrec">Inviter dans la guilde</button><button class="btn" id="znope">Non merci</button></div></div>`;
+const k=Z.kick;if(k&&RUN)h+=`<div class="pop" style="border-color:#b8423a"><div>${k.m.n} a fait Besoin sur ${link(k.it)} sans pouvoir l’utiliser.</div><div class="row" style="justify-content:center"><button class="btn red" id="kn">Voter son exclusion</button><button class="btn" id="kno">Laisser passer</button></div></div>`;
+P_.innerHTML=h;
+if(v&&mode==='zone'){$('zacc').onclick=acceptInvite;$('zdec').onclick=()=>declineInvite(false);$('zinv').value=UI.zinv;$('zinv').onchange=e=>{UI.zinv=e.target.value}}
+if(o&&mode==='zone'){$('zrec').onclick=()=>{const m=o.m,ch=clamp((P.rep-30)/60+((m.loy||40)-40)/100,.05,.95);Z.offer=null;if(rnd()<ch)joinGuild(m,true);else log(`${m.n} décline : « Peut-être une autre fois. »`,C.red);renderPops()};$('znope').onclick=()=>{Z.offer=null;renderPops()}}
+if(k&&RUN){$('kn').onclick=doKick;$('kno').onclick=()=>{Z.kick=null;renderPops()}}}
+const RB={tank:'encaisse les coups, permet de pull 2 monstres et débloque les quêtes élites',heal:'soigne : beaucoup moins de pauses pour manger et boire',dps:'tue plus vite : les combats s’enchaînent'};
+function joinGuild(m,fromZone){if(members().some(x=>x.n===m.n))return;const g={n:m.n,cls:m.cls,col:m.col,r:m.r,lv:P.lvl+((rnd()*3|0)-1),loy:clamp(m.loy!=null?m.loy+15:55,30,90),on:true,nx:gameT+90000};P.guild.members.push(g);
+let extra='';if(!P.compName){P.compName=g.n;extra=' et t’accompagnera';if(fromZone&&mode==='zone'&&ZG.length<3){ZG.push({...g,traits:[],known:[],comp:1,guild:1,hp:100,mana:100});renderParty()}}
+log(`${g.n} rejoint « ${P.guild.name} »${extra}.`,C.guild,'guild');save();if(UI.win==='wGuild')renderWin('wGuild')}
+
+/* ---------- summary ---------- */
+function showSummary(kind){const r=RUN,v=$('veil'),t=tier(),rd=Math.round(P.rep-r.rep0);hideTip();
+const items=r.won.length?r.won.map(link).join('<br>'):'<span style="color:var(--muted)">Aucun objet cette fois.</span>';
+const mates=r.m.filter(m=>!m.me&&!m.gone&&!m.guild);
+v.innerHTML=`<div class="prop" style="width:470px"><div class="h" style="font-size:24px;text-align:center">${kind==='kick'?'Tu as été exclu du groupe':'Donjon terminé !'}</div><div style="text-align:center;color:var(--muted);font-size:14px">${r.dj.n} · ${fmtT(r.el)} · ${r.wipes} wipe${r.wipes>1?'s':''}</div>
+<div class="stats"><div>Or<b>${r.gold>=0?'+':'−'}${money(Math.abs(r.gold))}</b></div><div>Expérience<b>+${Math.round(r.xp*100)} %</b></div><div>Réputation<b style="color:${t[2]}">${t[1]} (${rd>=0?'+':''}${rd})</b></div></div>
+<div class="h">Butin gagné</div><div style="margin:4px 0 10px;font-size:14px">${items}</div>
+${kind==='kick'?`<p style="color:#ff8a7a;margin:0 0 10px">Malus de déserteur : 45 s avant de pouvoir relancer la recherche.</p>`:`<div class="h">Ton groupe</div><div style="font-size:13px;color:var(--muted);margin-bottom:4px">Invite les bons coéquipiers dans « ${P.guild.name} ». Leur réponse dépend de ta réputation et de la patience du groupe.</div>`+(mates.length?mates.map((m,i)=>`<div class="rec"><span style="color:${m.col};font-weight:700">${m.n}</span><span style="color:var(--muted);font-size:13px">${m.cls} · ${RL[m.r].n}</span><span class="sp"></span>${m.traits.includes('ninja')?'<span style="color:#ff8a7a;font-size:13px">ninja</span>':members().some(x=>x.n===m.n)?'<span style="color:var(--muted);font-size:13px">déjà membre</span>':`<button class="btn" data-rec="${i}">Inviter</button>`}</div>`).join(''):'<div style="color:var(--muted);font-size:14px">Personne à inviter cette fois.</div>')}
+<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">${kind==='kick'?'':'<button class="btn red" id="again">Relancer la recherche</button>'}<button class="btn" id="home">Retour en zone</button></div></div>`;
+v.hidden=false;
+v.querySelectorAll('[data-rec]').forEach(b=>b.onclick=()=>{const m=mates[+b.dataset.rec],ch=clamp((P.rep-30)/60+(r.pat-50)/200,.05,.95);
+if(rnd()<ch){joinGuild(m,false);b.outerHTML=`<span style="color:#4cc75a;font-size:13px">a rejoint la guilde</span>`}else{b.outerHTML='<span style="color:#ff8a7a;font-size:13px">a décliné</span>';log(`${m.n} a décliné ta demande.`,C.red)}});
+const ag=$('again');if(ag)ag.onclick=()=>{backToZone();startQueue()};$('home').onclick=backToZone}
+function backToZone(){$('veil').hidden=true;$('veil').innerHTML='';
+if(RUN)members().forEach(g=>{if(g.loy<10&&RUN.m.some(m=>m.n===g.n)){P.guild.members.splice(P.guild.members.indexOf(g),1);if(P.compName===g.n)P.compName=null;log(`${g.n} a quitté la guilde.`,C.red,'guild')}});
+RUN=null;rolls=[];$('rolls').innerHTML='';voting=false;Z.kick=null;mode='zone';$('mapf').hidden=true;$('loc').textContent='Bois des Murmures';$('zone').getAnimations().forEach(a=>a.cancel());$('chatbox').style.top='384px';$('chatbox').style.height='160px';
+zoneReset();renderHUD();renderTracker();save();log(comp()?`Retour au Bois des Murmures avec ${comp().n}.`:'Retour au Bois des Murmures.',C.faint)}
+
+/* ---------- guild life ---------- */
+const GCHAT=['quelqu’un pour un donjon ?','gg pour le bleu !','je farm les Galeries ce soir','qui a des tissus à vendre ?','lol','bonne soirée la guilde','je viens de passer un niveau !','besoin d’un tank pour le Repaire'];
+let gchatT=45000;
+function guildStep(dt){members().forEach(m=>{if(m.n===P.compName){m.on=true;return}m.nx-=dt;if(m.nx<=0){m.nx=60000+rnd()*120000;const was=m.on;m.on=rnd()<.6;if(m.on&&!was)log(`[Guilde] ${m.n} s’est connecté.`,C.guild,'guild');if(UI.win==='wGuild')renderWin('wGuild')}});
+gchatT-=dt;if(gchatT<=0){gchatT=40000+rnd()*50000;const on=members().filter(m=>m.on&&m.n!==P.compName);if(on.length)log(`[Guilde] ${pick(on).n} : ${pick(GCHAT)}`,C.guild,'guild')}}
+
+/* ---------- loop ---------- */
+let last=performance.now(),acc=0;
+function loop(now){const rdt=Math.min(50,now-last);last=now;const dt=rdt*speed;gameT+=dt;
+if(mode==='zone'){zoneStep(dt);zoneDraw(now)}else{g.drawImage(djBack,0,0)}
+queueStep(dt);guildStep(dt);
+if(mode==='dungeon'&&RUN){if(RUN.mode!=='over')runStep(dt);runDraw(now);rollsStep(dt)}
+if(TP)tpStep(rdt);
+unitBars();renderTarget();
+acc+=rdt;if(acc>250){acc=0;while(XPL.length&&gameT-XPL[0][0]>120000)XPL.shift();renderHUD();renderTracker();drawMini(now);$('clock').textContent=clockStr();if(S)qui();if(UI.win==='wLfg'&&P.desUntil>Date.now())renderWin('wLfg')}
+requestAnimationFrame(loop)}
+zoneGroupInit();renderParty();renderHUD();renderTracker();drawMini(0);$('clock').textContent=clockStr();$('chatbox').style.top='384px';$('chatbox').style.height='160px';
+log(P.runs?'Bon retour dans le Bois des Murmures.':'Ton druide fait ses quêtes dans le Bois des Murmures.',C.faint);log('Les boutons en bas à droite ouvrent tes fenêtres : Personnage (C), Sac (B), Quêtes (L), Guilde (O), Recherche de groupe (I), Butin (K).',C.faint);
+window.__ga={P,UI,get S(){return S},get RUN(){return RUN},setSpeed:v=>{speed=v},toggleWin};
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

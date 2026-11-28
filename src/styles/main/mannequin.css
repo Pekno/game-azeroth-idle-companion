@@ -1,0 +1,21 @@
+/* the Town's Mannequin tab: the buttons, the try under way, its meter spell by spell, the earlier tries */
+.dmbtns{display:flex;gap:8px;margin:8px 0 4px}
+.dmgo i{display:inline-block;margin-right:6px;vertical-align:-1px}
+.dmplay{width:0;height:0;border-style:solid;border-width:5px 0 5px 8px;border-color:transparent transparent transparent #4cc75a}
+.dmstop{width:8px;height:8px;background:#ff6a5a}
+.dmcur{margin-top:8px;padding:5px 6px;background:rgba(255,255,255,.05);border:1px solid #2e2e2e}
+.dmset{font-size:12px;color:var(--muted)}
+.dmnum{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin-top:2px;font-size:12px;color:#d9dce8}
+.dmdps{font-size:20px;color:#fff;font-weight:400}
+.dmtab{margin-top:6px}
+.dmr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 34px 40px 54px 38px 46px;gap:4px;height:18px;line-height:18px;margin-top:1px;overflow:hidden;background:rgba(255,255,255,.05);font-size:12px}
+.dmr>i{position:absolute;left:0;top:0;bottom:0;opacity:.32}
+.dmr span{position:relative;white-space:nowrap}
+.dmr .dmn{display:flex;align-items:center;gap:5px;padding-left:3px;min-width:0;overflow:hidden}
+.dmr .dmn .sic{flex:none;width:14px;height:14px;image-rendering:pixelated}
+.dmr .dmc{text-align:right;font-family:var(--f-num);padding-right:2px}
+.dmr.dmh{background:none;color:var(--gold);font-size:11px;height:16px;line-height:16px}
+.dmt{display:flex;flex-wrap:wrap;gap:0 8px;padding:3px 0;border-bottom:1px solid #2e2e2e;font-size:12px;color:#d9dce8}
+.dmt .dmtv{color:#fff}
+.dmt.best .dmtv{color:#4cc75a}
+.dmt .dmtg{color:var(--muted)}

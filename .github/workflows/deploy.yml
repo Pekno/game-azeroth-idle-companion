@@ -1,0 +1,121 @@
+# Promotes a version of the game to Netlify: builds it on GitHub's runners and uploads dist/ (Netlify runs no build).
+# Started by hand (Actions tab > Deploy to Netlify > Run workflow): every successful production
+# deploy costs 15 Netlify credits wherever it was built, so a push doesn't deploy by itself.
+# Needs the repo secrets NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID.
+#
+# Every version of the game is a git tag (vX.Y.Z, or the legacy vNN up to v176, which is 0.NN.0; with its entry in src/ui/changelog.ts).
+# Production deploys one of them: the tag is checked out and built, and once it is live the GitHub Release of that tag
+# lists every version since the previous promotion (tools/release-notes.ts). Promoting a version that already has
+# its release (a redeploy, a rollback) makes no new one. A preview deploys a version, or the selected branch's head.
+name: Deploy to Netlify
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to promote, as its tag (v0.177.0, or a legacy v176). Empty deploys the selected branch's head, to the preview only.
+        type: string
+        required: false
+      production:
+        description: Publish to the live site (15 credits) and make the release. Unticked, deploys to the preview-- URL instead.
+        type: boolean
+        default: true
+
+concurrency:
+  group: netlify-deploy
+  cancel-in-progress: true
+
+permissions:
+  # The GitHub Release of a promotion.
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Pick what to deploy
+        id: pick
+        env:
+          VERSION: ${{ inputs.version }}
+          PRODUCTION: ${{ inputs.production }}
+        run: |
+          v="${VERSION#v}"
+          if [ -z "$v" ]; then
+            if [ "$PRODUCTION" = "true" ]; then echo "::error::Production promotes a version: give its tag (v0.177.0)."; exit 1; fi
+            echo "ref=$GITHUB_REF" >> "$GITHUB_OUTPUT"
+          elif [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ref=refs/tags/v$v" >> "$GITHUB_OUTPUT"
+            echo "tag=v$v" >> "$GITHUB_OUTPUT"
+            echo "version=$v" >> "$GITHUB_OUTPUT"
+          elif [[ "$v" =~ ^[0-9]+$ ]]; then
+            # A legacy tag vNN (up to v176) is the version 0.NN.0 and keeps its tag name.
+            echo "ref=refs/tags/v$v" >> "$GITHUB_OUTPUT"
+            echo "tag=v$v" >> "$GITHUB_OUTPUT"
+            echo "version=0.$v.0" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::$VERSION is not a version tag (v0.177.0, or a legacy v176)."; exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.pick.outputs.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: The client's pictures, from the private store
+        if: hashFiles('assets.lock.json') != ''
+        uses: ./.github/actions/assets
+        with:
+          key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+
+      - name: Check the tag is its version
+        if: steps.pick.outputs.version != ''
+        env:
+          VERSION: ${{ steps.pick.outputs.version }}
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          top=$(node tools/release-notes.ts --version)
+          if [ "$top" != "$VERSION" ]; then
+            echo "::error::The tag $TAG is on a commit whose src/ui/changelog.ts starts at v$top: the tag belongs on the commit that adds v$VERSION's entry."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Upload dist/ to Netlify
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          PRODUCTION: ${{ inputs.production }}
+        run: |
+          target="--alias=preview"
+          if [ "$PRODUCTION" = "true" ]; then target="--prod"; fi
+          npx --yes netlify-cli@27.16.2 deploy --no-build --dir=dist \
+            --site="$NETLIFY_SITE_ID" --auth="$NETLIFY_AUTH_TOKEN" "$target"
+
+      - name: Make the release on GitHub
+        if: inputs.production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.pick.outputs.version }}
+          TAG: ${{ steps.pick.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG already has its release (a redeploy or a rollback): no new one."
+            exit 0
+          fi
+          # The previous promotion: the latest release, if any (its tag may be a legacy vNN: release-notes.ts reads both).
+          prev=$(gh release view --json tagName -q .tagName 2> /dev/null || true)
+          since="${prev#v}"
+          latest=""
+          if [ -z "$since" ]; then since=none; elif [ "$(node tools/release-notes.ts --compare "$VERSION" "$since")" -lt 0 ]; then latest="--latest=false"; fi
+          node tools/release-notes.ts --since "$since" --repo "$GH_REPO" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" --verify-tag $latest \
+            --title "$(node tools/release-notes.ts --title)" --notes-file "$RUNNER_TEMP/release-notes.md"

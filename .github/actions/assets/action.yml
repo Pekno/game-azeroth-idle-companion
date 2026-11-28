@@ -1,0 +1,31 @@
+# The client's pictures are not in this repository: assets.lock.json names a commit of a private store and the git tree
+# of the pictures (tools/assets/lib.ts). This checks that commit out with the store's read-only deploy key and copies
+# the pictures into their paths, checked against the lock's tree. Use it after actions/setup-node (the tool is TypeScript
+# run by node) and only where assets.lock.json exists (a tag older than the store holds the pictures as tracked files).
+name: The client's pictures
+description: Fetches the pictures assets.lock.json names from the private store.
+inputs:
+  key:
+    description: The store's read-only deploy key (the secret ASSETS_DEPLOY_KEY).
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: lock
+      shell: bash
+      run: |
+        echo "repo=${GITHUB_REPOSITORY_OWNER}/$(node -p "require('./assets.lock.json').repo")" >> "$GITHUB_OUTPUT"
+        echo "commit=$(node -p "require('./assets.lock.json').commit")" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/checkout@v7
+      with:
+        repository: ${{ steps.lock.outputs.repo }}
+        ref: ${{ steps.lock.outputs.commit }}
+        ssh-key: ${{ inputs.key }}
+        path: .assets-store
+        persist-credentials: false
+
+    - shell: bash
+      run: |
+        node tools/assets/cli.ts fetch --from .assets-store
+        rm -rf .assets-store

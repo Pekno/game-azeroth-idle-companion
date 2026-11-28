@@ -1,0 +1,7 @@
+/* finder */
+.cat{display:flex;align-items:center;gap:8px;text-align:left;font:inherit;font-weight:700;cursor:pointer;line-height:1.15}
+.roles{display:flex;justify-content:center;gap:30px}
+.role{position:relative;width:44px;height:44px;border-radius:50%;background:#1a1f2e;border:2px solid #4a5370;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.role.on{border-color:var(--gold);background:#202636}
+.role.no{opacity:.4;cursor:not-allowed;border-color:#2a3245}
+.role .ck{position:absolute;left:-5px;bottom:-5px;width:16px;height:16px;border-radius:3px;background:var(--inset);border:1px solid var(--bronze);display:flex;align-items:center;justify-content:center}

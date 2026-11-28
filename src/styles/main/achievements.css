@@ -1,0 +1,107 @@
+/* the achievements window (Y, ui/achievements.ts), in the client's wood: its header plaque, the categories on their
+   buttons, the metal strips between the panels, the parchment, the rows, the statistics on the dragon. Every piece at ×3
+   (the shield and the summary's rows at ×2). It ends above the main menu bar, its tabs hanging under it. */
+#wAch{left:calc(50% - 384px);top:64px;width:768px;height:calc(var(--sh,648px) - 64px - var(--hud-bottom,66px) - 30px);border:var(--achw-in) solid transparent;border-image:var(--achw) var(--achw-sl) / var(--achw-w) round;background:#1b1109 padding-box;image-rendering:pixelated}
+#wAch img{image-rendering:pixelated;display:block}
+.ach{position:absolute;inset:0;font-family:var(--f-body)}
+.achco{position:absolute;z-index:6;pointer-events:none}
+.achco.tl{left:-20px;top:-20px}
+.achco.tr{right:-20px;top:-20px;transform:scaleX(-1)}
+.achco.bl{left:-20px;bottom:-20px;transform:scaleY(-1)}
+.achco.br{right:-20px;bottom:-20px;transform:scale(-1)}
+.achhd{position:absolute;left:calc(50% - 361px);top:-62px;width:723px;height:90px;z-index:3}
+.achpq{position:absolute;left:0;top:0}
+.achpr{position:absolute;left:510px;top:0}
+/* the arch's dark window (texture rows 27..47 of the plaque, its centre at 379) holds the title, the marble band under it the points box */
+.achpt{position:absolute;left:228px;top:27px;width:302px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:14px;line-height:1;text-shadow:0 1px 0 #000;white-space:nowrap}
+.achbox{position:absolute;left:316px;top:43px;width:126px;height:33px}
+.achbox>img{position:absolute;left:0;top:0}
+.achbox>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 17px/1 var(--f-num);color:#fff;text-shadow:0 1px 0 #000}
+.achx{position:absolute;right:-6px;top:-6px;width:22px;height:20px;z-index:7}
+.achmt{position:absolute;z-index:2;pointer-events:none}
+.achmt.h{left:0;right:0;top:12px;height:var(--achmt-h);border:solid transparent;border-width:0 var(--achmt-cap);border-image:var(--achmt) 0 var(--achmt-sl) fill / 0 var(--achmt-cap) stretch}
+.achmt.v{left:176px;top:30px;bottom:0;width:var(--achml-w);border:solid transparent;border-width:var(--achml-cap) 0;border-image:var(--achml) var(--achml-sl) 0 fill / var(--achml-cap) 0 stretch}
+.achl{position:absolute;left:0;top:30px;bottom:0;width:176px;padding:6px 4px 0;background:rgba(12,8,4,.72);overflow:hidden}
+.achcat{display:flex;align-items:center;justify-content:flex-start;width:var(--achcat-w);height:var(--achcat-h);margin:0 0 3px;padding:0 6px 3px 12px;position:relative;font:inherit;font-size:13px;color:#ffd100;text-align:left;text-shadow:0 1px 0 #000;cursor:pointer;border:solid transparent;border-width:0 var(--achcat-cap);border-image:var(--achcat) 0 var(--achcat-sl) fill / 0 var(--achcat-cap) stretch;background:none;image-rendering:pixelated;white-space:nowrap}
+.achcat.sub{padding-left:24px;font-size:12px;color:#eadfb8}
+.achcat:hover{filter:brightness(1.25)}
+.achcat.on{color:#fff}
+.achcat.on::after{content:"";position:absolute;inset:0 calc(-1 * var(--achcat-cap));border:solid transparent;border-width:0 var(--achcat-cap);border-image:var(--achcathi) 0 var(--achcat-sl) fill / 0 var(--achcat-cap) stretch;mix-blend-mode:plus-lighter;pointer-events:none}
+.achwm{position:absolute;left:3px;bottom:0;opacity:.35;mix-blend-mode:plus-lighter;pointer-events:none}
+.achr{position:absolute;left:194px;right:0;top:30px;bottom:0;padding:6px;background:var(--achpar) 0 0/96px 96px repeat;overflow:hidden}
+.achr.st{background:var(--achdrag) top center/cover no-repeat}
+.achr.st .achh{color:#ffd100;text-shadow:0 1px 0 #000}
+.achr .qwell{height:100%}
+.achs{position:relative;padding-right:3px}
+.achh{font-size:16px;color:#2a1604;margin:4px 2px 5px}
+.achnone{padding:10px 4px;font-size:13px;color:#4a3513}
+/* a row: ×3, the shield at ×2; opened, its criteria hang under it */
+.achit{margin-bottom:3px}
+.achrow{position:relative;display:flex;align-items:center;gap:6px;height:var(--achrow-h);padding:0 4px 0 2px;border:solid transparent;border-width:0 var(--achrow-cap);border-image:var(--achrow) 0 var(--achrow-sl) fill / 0 var(--achrow-cap) stretch;cursor:pointer;image-rendering:pixelated}
+.achrow.off{border-image-source:var(--achrowoff)}
+/* the card's outline: the tooltip's border tinted gold (earned) or grey, as Wrath's AchievementButton */
+.achrow::before{content:"";position:absolute;inset:0 calc(-1 * var(--achrow-cap));border:var(--achbd-in) solid transparent;border-image:var(--achbd) var(--achbd-sl) / var(--achbd-w) round;pointer-events:none;z-index:2}
+.achrow.off::before{border-image-source:var(--achbdoff)}
+.achrow:hover::after{content:"";position:absolute;inset:0 calc(-1 * var(--achrow-cap));border:solid transparent;border-width:0 var(--achrow-cap);border-image:var(--achrowhi) 0 var(--achrowhi-sl) fill / 0 var(--achrow-cap) stretch;mix-blend-mode:plus-lighter;pointer-events:none}
+.achic{position:relative;flex:none;display:block}
+.achic.k3{width:72px;height:72px;margin-left:-4px}
+.achic.k2{width:48px;height:48px;margin-left:-2px}
+.achic>img{position:absolute}
+.achic .achi16{image-rendering:pixelated;z-index:0}
+.achic.k3 .achi16{left:12px;top:12px;width:48px;height:48px}
+.achic.k2 .achi16{left:8px;top:8px;width:32px;height:32px}
+.achic .achif{left:0;top:0;z-index:1}
+.acht{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:6px 0 4px;line-height:1.2;text-align:center}
+/* the title strip across the top (the client's, 3-sliced), the day at its right end */
+.achtb{position:relative;align-self:stretch;flex:none;display:flex;align-items:center;justify-content:center;height:var(--achtitle-h);border:solid transparent;border-width:0 var(--achtitle-cap);border-image:var(--achtitle) 0 var(--achtitle-sl) fill / 0 var(--achtitle-cap) stretch;image-rendering:pixelated}
+.achrow.off .achtb{border-image-source:var(--achtitleoff)}
+.achtb>b{font-weight:400;font-size:14px;line-height:1;color:#fff;text-shadow:0 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 150px)}
+.achrow.off .achtb>b{color:#c9c9c9}
+.achtb>em{position:absolute;right:calc(-1 * var(--achtitle-cap) + 8px);top:50%;transform:translateY(-50%);font:normal 11px/1 var(--f-num);color:#ffad2a;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}
+.acht>span{font-size:12px;color:#fbeec4;text-shadow:0 1px 0 #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.achrow.off .acht>span{color:#a8a39a}
+.achn{font-size:11px;color:#9fd88f;font-family:var(--f-num)}
+.achp{flex:none;width:68px;display:flex;flex-direction:column;align-items:center;gap:0}
+.achsh{position:relative;display:block}
+.achsh.k2{width:64px;height:54px}
+.achsh.k1{width:32px;height:27px}
+.achsh>b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 15px/1 var(--f-num);color:#fff;text-shadow:0 1px 0 #000}
+.achsh.k1>b{font-size:12px}
+.achrow.achsm{height:50px;gap:4px;border-width:0 16px;border-image:var(--achrow) 0 8 fill / 0 16px stretch}
+.achrow.achsm::before{inset:0 -16px;border-width:4px;border-image-width:16px}
+.achrow.achsm .acht{padding:4px 0 2px;gap:2px}
+.achrow.achsm .achtb{height:14px;border-width:0 16px;border-image-width:0 16px}
+.achrow.achsm .achtb>b{font-size:12px}
+.achrow.achsm .achtb>em{right:-8px;font-size:10px}
+.achrow.achsm .acht>span{-webkit-line-clamp:1;font-size:11px}
+.achrow.achsm .achp{width:44px}
+.achrow.achsm+.achrow.achsm{margin-top:3px}
+/* the opened row: its criteria on a dark slip under the row */
+.achdt{margin:-3px 10px 0;padding:6px 8px;background:rgba(20,12,5,.82);border:1px solid #5b4320;border-top:0}
+.achcrs{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.achcr{display:flex;align-items:center;gap:6px;font-size:12px;color:#8f8a7e;line-height:1.25}
+.achcr.ok{color:#f0e4c0}
+.achck{flex:none;width:21px;height:18px;display:block}
+/* progress bars: the client's border over a green fill */
+.achpl{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#3a2307;margin-bottom:2px}
+.achpl>b{font-weight:400;font-family:var(--f-num);font-size:13px}
+.achdt .achpl{color:#e8dcc0}
+.achbar{position:relative;height:var(--achbar-h);image-rendering:pixelated}
+/* the client's status bar (achf:fill) tinted green on a dark track, inside the border's rims (6 px in), under its 3-sliced border */
+.achbar::before{content:"";position:absolute;inset:6px;background:rgba(0,0,0,.55)}
+.achbar>i{position:absolute;left:6px;top:6px;bottom:6px;width:calc((100% - 12px) * var(--p));background:var(--achfill) 0 0/100% 100%;image-rendering:pixelated}
+.achbar::after{content:"";position:absolute;inset:0;border:solid transparent;border-width:0 var(--achbar-cap);border-image:var(--achbar) 0 var(--achbar-sl) fill / 0 var(--achbar-cap) stretch;pointer-events:none}
+.achbl{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px;font-size:12px;line-height:1;text-shadow:0 1px 0 #000;white-space:nowrap}
+.achbl>span{color:#ffd100}
+.achbl>b{font-weight:400;font-family:var(--f-num);font-size:12px;color:#fff;margin-left:auto}
+.achbl .money{gap:4px}
+.achpb.tot{margin:0 2px 8px}
+.achpb{margin-bottom:2px}
+.achgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:0 2px}
+/* the statistics: label left, value right on the client's stripes */
+.achst{display:flex;justify-content:space-between;align-items:center;gap:8px;height:var(--achstat-h);padding:0 14px;font-size:13px;color:#f4e8c4;text-shadow:0 1px 0 #000;background:rgba(30,18,5,.5)}
+.achst.alt{border:solid transparent;border-width:0 var(--achstat-cap);border-image:var(--achstat) 0 var(--achstat-sl) fill / 0 var(--achstat-cap) stretch;background:none;padding:0 5px}
+.achst>b{font-weight:400;font-family:var(--f-num);font-size:14px}
+.achtabs{position:absolute;left:14px;top:calc(100% + var(--achw-in) - 10px)}
+.achtabs .cat.ftab{position:relative}
+.achtabs .cat.ftab.off{filter:grayscale(1) brightness(.65);cursor:default}

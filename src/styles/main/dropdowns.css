@@ -1,0 +1,4 @@
+/* dropdowns: the game's (the arrow is the scroll bar's) */
+.sel{appearance:none;height:28px;padding:0 calc(var(--dda-w) + 2px) 0 2px;border:solid transparent;border-width:var(--dd-cap);border-image:var(--dd) var(--dd-sl) / var(--dd-cap) stretch;background:var(--dda) right center/var(--dda-w) var(--dda-h) no-repeat,#0b0b0d padding-box;color:#fff;font:inherit;font-size:13px;image-rendering:pixelated;cursor:pointer}
+.dr{display:flex;align-items:center;gap:6px;padding:1px 0;font-size:14px;cursor:pointer}
+.dr.lk{cursor:not-allowed}

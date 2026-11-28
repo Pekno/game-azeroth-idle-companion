@@ -1,0 +1,33 @@
+/* the talent window (N): the client's talent frame, a tree on its background, the talents on a grid, the points and the buttons (ui/talents.ts) */
+#wTalent.fwin{left:calc(50% - 175px);top:10px}
+.tlframed .ttree{overflow:hidden;background:#000}
+/* the client's 320×384 background at its own size: its art ends at ≈ 300×336, the well (350 tall) crops the black rest */
+/* (centred: 10 px of the well's black on its left, the black of the art's right edge on the other side) */
+.tbg{position:absolute;left:10px;top:0;width:321px;height:384px;max-width:none;image-rendering:pixelated;pointer-events:none}
+.tpic{position:absolute;image-rendering:pixelated;pointer-events:none}
+/* a talent: its icon in a dark well, a ring round it coloured by what a point can do (green: one can go in, gold: it holds points or is full) */
+.tnode{position:absolute;width:36px;height:36px;padding:0;border:0;background:#000;cursor:pointer;box-shadow:0 0 0 1px #000,0 0 0 3px #4a4030;z-index:1}
+.tnode .ticon{display:block;width:36px;height:36px;image-rendering:pixelated}
+.tnode.go{box-shadow:0 0 0 1px #000,0 0 0 3px #4cc75a}
+.tnode.hold,.tnode.max{box-shadow:0 0 0 1px #000,0 0 0 3px #ffd100}
+.tnode.locked .ticon{filter:grayscale(1) brightness(.55)}
+.tnode:hover,.tnode:focus-visible{outline:2px solid #fff;outline-offset:3px}
+/* the client's rank plate at the lower right, its count on it */
+.tnode .trk{position:absolute;left:10px;top:11px;width:48px;height:48px;pointer-events:none;z-index:3}
+.tnode .tplate{position:absolute;left:0;top:0;width:48px;height:48px;image-rendering:pixelated}
+.tnode .trk b{position:absolute;left:0;top:0;width:48px;height:46px;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:400;letter-spacing:-.3px;color:#ffd100;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+.tnode.go .trk b{color:#4cff4c}
+.tnode.pend .trk b{color:#4cff4c}
+.tnode.hold .trk b,.tnode.max .trk b{color:#ffd100}
+/* the points line on the frame's gold-rimmed band, the buttons over the dark field above it */
+.tpts{display:flex;align-items:center;padding:0 6px;font-size:13px;color:#ffd100;text-shadow:0 1px 0 #000;white-space:nowrap}
+.tpts b{font-weight:400;color:#fff;margin-left:4px}
+.tpts .tpend{margin-left:6px;color:#4cff4c}
+.tlframed .ftabs{left:14px}
+.tlframed .ftabs .cat.ftab{position:relative}
+/* the inspect window's Talents tab (ui/inspect.ts): the three trees' tabs on top of the tree, the client's top tabs, 3-sliced */
+.ttabs{display:flex;gap:2px;z-index:2}
+.ttab{height:var(--ttab-h);flex:1 1 0;min-width:0;padding:0 2px 2px;border:solid transparent;border-width:0 var(--ttab-cap);border-radius:0;border-image:var(--ttab) 0 var(--ttab-sl) fill / 0 var(--ttab-cap) stretch;background:none;color:#ffd100;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 0 #000;image-rendering:pixelated;cursor:pointer}
+.ttab.on{border-image-source:var(--ttabon);color:#fff}
+.inspframed .ftabs .cat.ftab{position:relative}
+#wInspect .tnode{cursor:default}

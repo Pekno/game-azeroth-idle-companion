@@ -1,0 +1,17 @@
+# gear:weights: what a stat is worth, by simulation
+
+`npm run gear:weights [-- --seeds 100 --jobs 15 --levels 20,30,40,50,60 --only Mage:dps,Prêtre:heal --print]` measures, for every class in every role the game plays and a few level brackets, what one more of each stat is worth, and writes `src/sim/config/weights.ts` (the CONFIG section `weights`; `--print`, or `--only`, prints it instead). Pawn's recommended way (Pawn ships no Classic Era scale; its docs prefer a simulator's): the game's own engine is the simulator. The owner, 24 Nov 2026.
+
+How a cell (class, role, level) is measured (`tools/gear-weights/`):
+
+- **The doll** (`doll.ts`): the world's own blues and under, one a slot, chosen by the old rule (item level × the share of stat points the spec weighs × the armor-type cost), the class's most common hands (`CONFIG.gear.mate.setups`). It is the old rule on purpose: measuring in a doll the new table picked would make the answer move with its own last answer. Deterministic.
+- **The fight** (`measure.ts`), on the engine, the hero built as the game builds them (`buildParty`, the first build of their class at the level):
+  - damage dealers: damage a second on the training dummy (`sim/dummy.ts`: the level's, a level-63 raid boss's hit, glancing and crit suppression at 60), 120 s so a caster's mana runs low;
+  - healers: effective healing (overheal not counted) a second on an ally held at 55 % life, 150 s: every cast is a needed one, so Intellect, Spirit and mp5 count as the casts they pay for;
+  - tanks: the square root of threat a second times the seconds the tank's life lasts, against a boss-level foe that swings every 2 s for 4 % of the tank's own life (armor, dodge, parry, block, defense and Stamina count in the second, crit, hit, weapon damage and attack power in the first: the two weigh the same).
+- **The step**: a piece merged into the back slot carries 1× and 2× a small step of ONE stat (`deltaOf`: Intellect 50 at 60, attack power 100, 1 % of hit, …); the slope of the log of the measure per point, over the same for the spec's **main stat** (the highest of base.json `specs`; when the measure hardly sees it, a warlock's Intellect, the strongest of the stats a piece is made of), is the weight. Each spec shares one unit across its brackets (`unify`), so weights can be interpolated.
+- **Hit and spell hit**: fitted as a line that stops at a cap (a + b·x up to c, flat after) over 0 to 14 %: the table holds the **cap** (percent of gear hit past which nothing is gained) and the weight is the slope below it. `itemValue` counts a piece's hit up to the cap, given the hit the rest of the worn gear gives.
+- Spell power by school (`spfire`…) is measured for the schools the class casts; weapon damage a second by `wdps` (the melee weapons) and `rdps` (the ranged slot).
+- Seeds are 1..n of the engine's own `Rng` and the work is split by cell and put back in order: the same code, world and options give the same table. Time: 80 cells (16 specs × 5 brackets) at 100 seeds took ≈ 2 min on 15 workers (≈ 1 s per cell per 12 seeds on one core).
+
+Not measured, said in the table's header and in `sim/item-value.ts`: Stamina's floor for the roles whose meter cannot die (`staFloor` 0.1), the resistances, the effects that are text on the item (chances on hit, uses, set bonuses). Run it again when the combat engine, a class's kit or the world's items change a lot; the unit test `item-value.test.ts` checks the table's shape (every class and role, every bracket, the main stat at 1).

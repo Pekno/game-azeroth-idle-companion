@@ -1,0 +1,37 @@
+# The pipeline's reaction poll (docs/commands/pipeline.md): GitHub starts no workflow on a reaction, so every few minutes the PC's
+# runner reads the owner's thumbs up on each hand-off that waits for him and takes it as a `/go`. No model, no Actions minute
+# (self-hosted). While the PC is off the runs wait, one at a time (the group keeps a single pending run), and a `/go` comment
+# still works at once through the router.
+name: Pipeline poll
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+concurrency:
+  group: pipeline-poll
+  cancel-in-progress: false
+
+jobs:
+  poll:
+    if: vars.PIPELINE_ENABLED == 'true'
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ${{ vars.PIPELINE_HOME }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PIPELINE_WIP: ${{ vars.PIPELINE_WIP }}
+      # A poll run from a branch under test chains on that branch, as the stages do.
+      PIPELINE_REF: ${{ github.ref_name }}
+    steps:
+      - name: Read the thumbs up on the waiting hand-offs
+        run: node tools/pipeline/stage.ts poll

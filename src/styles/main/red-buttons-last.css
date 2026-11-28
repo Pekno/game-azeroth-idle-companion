@@ -1,0 +1,14 @@
+/* The client's red buttons (ui/skin.ts): the dialog's in popups, the panel's in windows (3-sliced, sunk when pressed),
+   greyed for one that can't be used. Last, so they win over the rows' own sizes. The dialog button's last row is clear, so its
+   face is a half row above the box's middle: 3 px under the label centre it on the face (the panel button's face is centred). */
+:is(.pop,.prop,.qp) .btn,.win .btn{height:var(--db-h);padding-top:0!important;padding-bottom:3px!important;border:solid transparent;border-width:0 var(--db-cap);border-radius:0;background:none;border-image:var(--db) 0 var(--db-sl) fill / 0 var(--db-cap) stretch;color:#ffd100;font-weight:700;line-height:1;text-shadow:0 1px 0 #000;image-rendering:pixelated}
+.win .btn{height:var(--pb-h);padding-bottom:0!important;border-width:0 var(--pb-cap);border-image:var(--pb) 0 var(--pb-sl) fill / 0 var(--pb-cap) stretch}
+:is(.pop,.prop,.qp) .btn:hover,.win .btn:hover{background:none;filter:brightness(1.2)}
+:is(.pop,.prop,.qp) .btn:active{border-image-source:var(--dbd,var(--db));padding-top:2px!important}
+.win .btn:active{border-image-source:var(--pbd,var(--pb));padding-top:2px!important}
+:is(.pop,.prop,.qp) .btn:disabled{border-image-source:var(--dbo,var(--db));color:#9d9d9d;opacity:1;filter:none;padding-top:0!important}
+.win .btn:disabled{border-image-source:var(--pbo,var(--pb));color:#9d9d9d;opacity:1;filter:none;padding-top:0!important}
+/* timer and progress bars: the skills bar, tinted in the bar's color, in its border (popups, rolls, proposal, tracker,
+   the Town, the loot window, the giver) */
+:is(.pop,.roll,.prop,.tracker,.town,.lootw,.giver) .bar:not(.fbar){height:var(--bb-h)!important;border:3px solid transparent;border-radius:0;border-image:var(--bb) var(--bb-sl) / var(--bb-cap) stretch;background:rgba(0,0,0,.6) padding-box;image-rendering:pixelated}
+:is(.pop,.roll,.prop,.tracker,.town,.lootw,.giver) .bar:not(.fbar)>i{background-image:var(--bf)!important;background-size:100% 100%!important;background-blend-mode:multiply;image-rendering:pixelated}

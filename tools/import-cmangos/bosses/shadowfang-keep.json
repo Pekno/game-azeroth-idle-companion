@@ -1,0 +1,88 @@
+{
+  "instance": "Shadowfang Keep",
+  "bosses": [
+    {
+      "entry": 4275,
+      "name": "Archmage Arugal",
+      "source": "mangos-classic scripts/eastern_kingdoms/shadowfang_keep/shadowfang_keep.cpp (boss_arugalAI); no database spell list",
+      "casts": [
+        {
+          "spell": 7588,
+          "name": "Void Bolt",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            2900,
+            4800
+          ],
+          "target": "victim",
+          "note": "also cast once on the first target at the pull"
+        },
+        {
+          "spell": 7803,
+          "name": "Thundershock",
+          "initial": [
+            1000,
+            1000
+          ],
+          "repeat": [
+            30000,
+            38000
+          ],
+          "target": "self",
+          "note": "only when a target is in melee range (top aggro in melee), else the timer waits"
+        }
+      ],
+      "left": [
+        {
+          "what": "Teleports between three spots with Shadow Port (spawn ledge, upper ledge, stairs), first after 22-26 s; 48-55 s between teleports, only 2 s on the upper ledge (where he stops meleeing); a roll on the same spot is skipped and retried after 10-15 s",
+          "spell": 7136,
+          "why": "position-dependent teleports (also 7586, 7587)"
+        },
+        {
+          "what": "Fights as a full caster at range (50 yards), no melee while on the upper ledge",
+          "why": "ranged mode, not a cast"
+        },
+        {
+          "what": "Summons 4 Voidwalkers at the Fenrus event (the invisible Arugal in Fenrus' room, not this fight)",
+          "why": "a summon placed by hand"
+        },
+        {
+          "what": "The database spellBar lists Void Bolt as 22709; the script casts 7588 (Void Bolt), which is used here",
+          "spell": 22709,
+          "why": "two ids of the same name; the script wins"
+        },
+        {
+          "what": "Arugal's Curse (7621): first at 20-30 s, then every 20-35 s, on other",
+          "spell": 7621,
+          "why": "models nothing the fight plays (the importer refused it); yells the worgen curse line"
+        }
+      ]
+    },
+    {
+      "entry": 3927,
+      "name": "Wolf Master Nandos",
+      "source": "the dump, creature_ai_scripts 392701-392706",
+      "silent": "his three timed casts call worgs (Call Bleak Worg 7487, Call Slavering Worg 7488, Call Lupine Horror 7489): summons the fight does not play",
+      "left": [
+        {
+          "what": "Call Bleak Worg: first at 30-45 s, then every 33.7-48.8 s",
+          "spell": 7487,
+          "why": "a summon"
+        },
+        {
+          "what": "Call Slavering Worg: first at 45-50 s, then every 45.4-51.7 s",
+          "spell": 7488,
+          "why": "a summon"
+        },
+        {
+          "what": "Call Lupine Horror: first at 60-70 s, then every 69.5 s",
+          "spell": 7489,
+          "why": "a summon"
+        }
+      ]
+    }
+  ]
+}

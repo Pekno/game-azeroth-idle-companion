@@ -1,0 +1,358 @@
+import { art, artCanvas, type Art } from '../assets/index.ts';
+import { zoneMapNative } from '../assets/zone-maps.ts';
+import { isEliteRank, type ZoneDef } from '../content/types.ts';
+import { zoneById } from '../content/index.ts';
+import { zoomFrom } from '../fx/anim.ts';
+import { drawWorldMap, drawZoneMap, zoneAt, zoneCenters } from '../render/world-map.ts';
+import { gearDamageVs } from '../sim/items.ts';
+import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
+import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
+import { factionOfZone, factionPoints, ofName, reputationRank } from '../sim/reputation.ts';
+import { durationText } from '../sim/text.ts';
+import { travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './frame.ts';
+import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
+import type { App } from './types.ts';
+import { onLifeEnd } from './life.ts';
+
+/*
+ * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
+ * difficulty color, and beside it the zones with their level band and the quests done there. Pick one on the map or in
+ * the list: the map zooms in on its own picture (right click or « ◂ Monde » zooms back out), and « Voyager ici » sends
+ * the travel command and closes the window (the flight leaves from the Town: sim zone.ts).
+ */
+
+/** The box the map canvas is scaled into: the world map picture, its pixels doubled. */
+const ART_BOX = { w: 600, h: 400 };
+
+const DIFFICULTY: Record<Con, string> = {
+  gray: 'Trop facile pour toi : plus aucune XP ici.',
+  green: 'Facile : l’XP y baisse déjà.',
+  yellow: 'À ton niveau.',
+  orange: 'Difficile : des monstres plus forts que toi.',
+  red: 'Très dangereux à ton niveau.',
+};
+
+/**
+ * A zone's difficulty for the hero (levels.ts zoneCon): the con of the level it counts at for them (gray once its top
+ * is gray), a step harder when their gear score is under 70 % of what the zone recommends.
+ */
+const zoneCon = (app: App, z: ZoneDef): Con => gearCon(app.game.player.level, z, app.game.gearScore());
+
+const GEAR_TIP = 'Un équipement vert complet du niveau moyen de la zone. Ton équipement réduit les coups que tu prends ; passé le niveau 20, loin en dessous, la zone compte comme plus difficile.';
+
+/** How much harder than with the recommended gear the zone's monsters will hit the hero (gearK), « » when no different. */
+function hitText(app: App, z: ZoneDef): string {
+  const g = app.game;
+  const d = Math.round(gearDamageVs(g.player, z, g.content) * 100);
+  return d > 0 ? ` : les monstres frapperont +${d} %` : d < 0 ? ` : les monstres frapperont ${d} %` : '';
+}
+
+/** The hero's score against a zone's, in red only where it weighs (levels.ts underGeared: past level 20), gold once reached. */
+const zoneGsColor = (app: App, z: ZoneDef): string => {
+  const gs = app.game.gearScore();
+  return gsColor(gs, zoneGs(z), underGeared(gs, z));
+};
+
+/**
+ * The zone's « Équipement conseillé » (a full green doll of its middle level) beside the hero's score, and what it
+ * means: how much harder the monsters hit than with it (gearK), in red when that makes the zone harder (zoneGsColor).
+ */
+function gearLine(app: App, z: ZoneDef): string {
+  const gs = app.game.gearScore();
+  return `<div class="mzi mzg" title="${esc(GEAR_TIP)}">Équipement conseillé : ${zoneGs(z)} · le tien : <b style="color:${zoneGsColor(app, z)}">${gs}</b>${esc(hitText(app, z))}</div>`;
+}
+
+/** The list's « Équip. » cell: the zone's recommended score in the hero's color for it (muted once the zone is gray). */
+function gsCell(app: App, z: ZoneDef): string {
+  const gs = app.game.gearScore();
+  const rec = zoneGs(z);
+  const col = zoneCon(app, z) === 'gray' ? 'var(--muted)' : zoneGsColor(app, z);
+  return `<span class="mzgs" style="color:${col}" title="${esc(`Équipement conseillé : ${rec} · le tien : ${gs}${hitText(app, z)}`)}">${rec}</span>`;
+}
+
+const selected = (app: App): ZoneDef => zoneById(app.game.content, app.ui.mapSel ?? '') ?? app.game.zoneDef();
+
+/** The zone a trip is headed for (asked, or under way), until the flight lands there: then the hero is there. */
+const roadOf = (app: App): string | undefined => {
+  const z = app.game.zone;
+  return z.travel && z.travel.to !== app.game.player.zone ? z.travel.to : undefined;
+};
+
+/** The trip's state on the picked destination: asked (« En route… »), else the flight's leg (sim zone.ts travelLegOf). */
+function roadState(app: App): string {
+  const g = app.game;
+  if (g.zone.phase !== 'travel') return 'En route…';
+  const leg = travelLegOf(g).leg;
+  return leg === 'hearth' ? 'Pierre de foyer…' : leg === 'walk' ? 'Retour à pied…' : leg === 'town' ? 'Au maître de vol…' : leg === 'fly' ? 'En vol…' : 'En route…';
+}
+
+/** A zone's faction rank for the hero, in its color (« Honoré »), or « — » for a zone without a faction: the list's column. */
+function repCell(app: App, z: ZoneDef): string {
+  const f = factionOfZone(app.game, z);
+  if (!f) return '<span class="mzr" title="Pas de faction dans cette zone">—</span>';
+  const r = reputationRank(factionPoints(app.game, f.id));
+  return `<span class="mzr" style="color:${FACTION_COLOR[r.id]}" title="${esc(cap(f.name))}">${r.name}</span>`;
+}
+
+/** The picked zone's faction and the hero's standing with it (« Honoré 12 340 / 21 000 »), or that it has none. */
+function factionLine(app: App, z: ZoneDef): string {
+  const f = factionOfZone(app.game, z);
+  if (!f) return `<div class="mzi">Faction : aucune</div>`;
+  const pts = factionPoints(app.game, f.id);
+  const tip = `Ses quêtes et ses monstres font ta réputation auprès ${ofName(f.name)} ; son émissaire, en ville, vend selon ton rang.`;
+  return `<div class="mzi mzf" title="${esc(tip)}">Faction : ${esc(cap(f.name))} · <b style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</b>${repBar(pts, 'mzbar')}</div>`;
+}
+
+/**
+ * The picked zone's rares, after its quests (« · Rares : 3/7 », gold once the collection is complete): the count is known,
+ * a rare's name once the hero has killed it (« ? » for the others), in the tooltip with the ones away and when they are
+ * back. Nothing for a zone without rares.
+ */
+function raresLine(app: App, z: ZoneDef): string {
+  const g = app.game;
+  const rares = zoneRares(z);
+  if (!rares.length) return '';
+  const c = collectionOf(g, z);
+  const f = factionOfZone(g, z);
+  const names = rares
+    .map((m) => (rareKnown(g, m) ? m : null))
+    .sort((a, b) => (a ? 0 : 1) - (b ? 0 : 1))
+    .map((m) => {
+      if (!m) return '?';
+      const left = rareLeft(g.player, m);
+      return `${m.name}${left ? ` (absent, de retour dans ≈ ${durationText(left)})` : ''}`;
+    });
+  const tip = [
+    `Les rares de ${z.name} : un rare abattu ne revient qu’après un long moment ; son nom n’est connu qu’une fois abattu.`,
+    ...names,
+    c.done ? 'Collection complète.' : `Abats-les tous : une bourse${f ? ` et un présent ${ofName(f.name)}` : ''}.`,
+  ].join('\n');
+  return ` · <span class="mzrare" title="${esc(tip)}">Rares : <b style="color:${c.done ? 'var(--gold)' : 'inherit'}">${c.got}/${c.total}</b>${c.done ? ', collection complète' : ''}</span>`;
+}
+
+/** The picture under the world map grid (every world has one: the asset tests check it). */
+const worldArt = (app: App): HTMLCanvasElement => artCanvas(app.game.content.worldMap.art!);
+
+/** Where the next zoom-in grows from (fractions of the canvas), consumed by the next draw. */
+let zoomOrigin: [number, number] | null = null;
+
+/** Selects a zone (map or list) and zooms in on its own map. */
+export function pickZone(app: App, id: string): void {
+  app.ui.mapSel = id;
+  const m = app.game.content.worldMap;
+  if (!app.ui.mapZoom) {
+    const at = zoneCenters(m).get(id);
+    zoomOrigin = at ? [(at[0] + 0.5) / m.rows[0].length, (at[1] + 0.5) / m.rows.length] : [0.5, 0.5];
+  }
+  app.ui.mapZoom = true;
+}
+
+const caption = (app: App, z: ZoneDef): string => {
+  const [done, all] = zoneProgress(app.game, z);
+  const L = app.game.player.level;
+  return `<b>${esc(z.name)}</b> · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
+};
+
+/**
+ * Every zone by level, its band in difficulty colors, its quests done; the hero's marked, the trip's target arrowed;
+ * the picked row and the one under the mouse lit by the game's gold bar.
+ */
+function zoneList(app: App): string {
+  const g = app.game;
+  const L = g.player.level;
+  const sel = selected(app);
+  const road = roadOf(app);
+  const bar = rowGlow();
+  const zones = [...g.content.zones].sort((a, b) => a.minLevel - b.minLevel || a.maxLevel - b.maxLevel || a.name.localeCompare(b.name));
+  return zones
+    .map((z) => {
+      const [done, all] = zoneProgress(g, z);
+      const mark = z.id === g.player.zone ? imPx('mapPlayer') : z.id === road ? '→' : '';
+      return `<button class="mz${z.id === sel.id ? ' on' : ''}" data-zone="${esc(z.id)}">${bar}<span class="mzm">${mark}</span><span class="mzn" title="${esc(z.name)}">${esc(z.name)}</span><span class="mzl">${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)}</span>${gsCell(app, z)}<span class="mzq" title="Quêtes faites">${done}/${all}</span>${repCell(app, z)}</button>`;
+    })
+    .join('');
+}
+
+/** A few names of a zone's monsters, an ellipsis when there are more. */
+const mobNames = (mobs: readonly { name: string }[], n: number): string => esc(mobs.slice(0, n).map((m) => m.name).join(', ')) + (mobs.length > n ? '…' : '');
+
+/** What « Voyager quand la zone devient trop facile » does (here and in the Aventure window, ui/adventure.ts). */
+export const AUTO_TRAVEL_TIP = 'Quand ton niveau dépasse celui de ta zone, tu pars de toi-même entre deux étapes pour la zone qui te convient le mieux';
+
+/** « Voyager quand la zone devient trop facile »: the sim's own trip, once the hero is over their zone's band. */
+const autoTravelBox = (app: App): string =>
+  `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>Voyager quand la zone devient trop facile</span></div>`;
+
+/** The picked zone: its level and difficulty, quests, monsters, the travel button, and the auto-travel option. */
+function zoneDetail(app: App): string {
+  const g = app.game;
+  const L = g.player.level;
+  const sel = selected(app);
+  const road = roadOf(app);
+  const [done, all] = zoneProgress(g, sel);
+  const con = zoneCon(app, sel);
+  const normal = sel.mobs.filter((m) => !isEliteRank(m.rank) && m.rank !== 'rare');
+  // The rares are counted on their own line (raresLine): their names are learnt by killing them.
+  const special = sel.mobs.filter((m) => m.rank === 'elite');
+  // A flight that has landed is here (the arrival's Town, the walk in): « Voyager ici » flies again from that Town.
+  const here = sel.id === g.player.zone && !road;
+  // The zone a flight under way leaves: no going back before the landing (the sim refuses it); a trip asked and not
+  // started still has « Rester ici », which cancels it.
+  const leaving = sel.id === g.player.zone && !!road && g.zone.phase === 'travel';
+  const action = here
+    ? '<span class="mzhere">Tu es ici.</span>'
+    : leaving
+      ? '<span class="mzhere">Tu en pars…</span>'
+      : sel.id === road
+        ? `<span class="mzhere">${roadState(app)}</span>`
+        : g.mode !== 'zone'
+          ? '<span class="mzhere">Termine d’abord ton donjon.</span>'
+          : `<button class="btn" data-travel="${esc(sel.id)}">${sel.id === g.player.zone ? 'Rester ici' : `${imWhole('townFlight', 12)} Voyager ici`}</button>`;
+  return (
+    `<div class="wmd"><div class="mzb"><div class="h mzt">${esc(sel.name)}</div>` +
+    `<div class="mzi">Niveau ${conLevel(L, sel.minLevel)} à ${conLevel(L, sel.maxLevel)} · <span style="color:${CON_COLOR[con]}">${DIFFICULTY[con]}</span></div>` +
+    gearLine(app, sel) +
+    `<div class="mzi">Quêtes faites : ${done}/${all}${raresLine(app, sel)}</div>` +
+    factionLine(app, sel) +
+    `<div class="mzs">Monstres : ${mobNames(normal, 6)}${special.length ? ` · Élites : ${mobNames(special, 4)}` : ''}</div>${autoTravelBox(app)}</div>` +
+    `<div class="row mza">${action}</div></div>`
+  );
+}
+
+const HOVER_HINT = 'Survole une zone, clique pour voir sa carte.';
+
+/** Under the map (on the frame's band): the hovered zone, or the zoomed zone and the way back to the world. */
+function captionHTML(app: App): string {
+  return app.ui.mapZoom
+    ? `<div class="wmcap wmzbar"><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span>${caption(app, selected(app))}</span></div>`
+    : `<div class="wmcap" id="wmcap">${HOVER_HINT}</div>`;
+}
+
+/* ---------- the game's world map frame ---------- */
+
+/** Screen pixels per pixel of the world map's frame: the map pictures', which show 2 times bigger. */
+export const MAP_K = 2;
+
+/** The zone list's columns, as its rows share their width (main.css .mz): each header's word whole in its column tab. */
+const ZONE_COLS: Columns = [
+  ['Zone', 0.41],
+  ['Niv.', 0.15, 'Niveau des monstres de la zone'],
+  ['Éq.', 0.11, 'Équipement conseillé : un équipement vert complet du niveau moyen de la zone'],
+  ['Qu.', 0.14, 'Quêtes faites'],
+  ['Rép.', 0.19, 'Réputation : ton rang auprès de la faction de la zone'],
+];
+
+/**
+ * The world map on the game's frame: its title bar and close button, the hovered or zoomed zone on its ornate band,
+ * the map on its parchment. Beside it, a panel in the dialog's border: the zones under the game's column headers,
+ * with its scroll bar and the gold bar on the picked one, the dialog's divider, then the picked zone.
+ */
+export function mapFramed(app: App, f: Art): string {
+  const A = f.areas;
+  const k = MAP_K;
+  const x = art('closeButton');
+  const [cx, cy, cw, ch] = A.close;
+  // The × at the controls' own scale (FRAME_K), centred on the close area of a frame shown at MAP_K.
+  const close = `left:${Math.round((cx + cw / 2) * k - (x.width * FRAME_K) / 2)}px;top:${Math.round((cy + ch / 2) * k - (x.height * FRAME_K) / 2)}px`;
+  return (
+    `<img class="ufr" src="${f.url}" alt="" style="width:${f.width * k}px;height:${f.height * k}px">` +
+    `<div class="ftitle" style="${at(A.title, k)}">Carte du monde</div>` +
+    closeButton('wMap', '', close) +
+    `<div class="mband" style="${at(A.band, k)}">${captionHTML(app)}</div>` +
+    `<canvas id="wmapc" style="${at(A.map, k)}"></canvas>` +
+    `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k}px">` +
+    scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
+    `<div class="mdiv"></div>${zoneDetail(app)}</div>`
+  );
+}
+
+/** Sizes the canvas and scales it up as pixels to fill the box. */
+function fit(cv: HTMLCanvasElement, w: number, h: number, box: { w: number; h: number }): void {
+  cv.width = w;
+  cv.height = h;
+  const k = Math.min(box.w / w, box.h / h);
+  cv.style.width = `${Math.round(w * k)}px`;
+  cv.style.height = `${Math.round(h * k)}px`;
+}
+
+/**
+ * Draws the canvas and wires hover and click on it (the list and buttons use the delegated window clicks).
+ * `onSelect` re-renders the window after a click picked a zone or zoomed out.
+ */
+export function bindMap(app: App, onSelect: () => void): void {
+  const g = app.game;
+  const m = g.content.worldMap;
+  const cv = document.getElementById('wmapc') as HTMLCanvasElement | null;
+  if (!cv) return;
+  const ctx = cv.getContext('2d')!;
+  const under = worldArt(app);
+  if (app.ui.mapZoom) {
+    // The zone's map at the client's resolution, shown as big as the pixel picture doubled; it loads on demand (it is drawn once in).
+    const id = selected(app).map!;
+    const zoomed = art(id);
+    fit(cv, zoomed.width * 2, zoomed.height * 2, ART_BOX);
+    cv.classList.add('wnat');
+    const paint = (img: HTMLImageElement) => {
+      cv.width = img.naturalWidth;
+      cv.height = img.naturalHeight;
+      drawZoneMap(ctx, img, cv.width, cv.height);
+    };
+    const img = zoneMapNative(id, () => {
+      const loaded = zoneMapNative(id);
+      if (loaded && cv.isConnected && app.ui.mapZoom) paint(loaded);
+    });
+    if (img) paint(img);
+    cv.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      app.ui.mapZoom = false;
+      onSelect();
+    });
+    if (zoomOrigin) zoomFrom(cv, ...zoomOrigin);
+    zoomOrigin = null;
+    return;
+  }
+  zoomOrigin = null;
+  const cols = m.rows[0].length;
+  const rows = m.rows.length;
+  // One cell per twin pixel of a picture pixel: the picture is drawn at the client's resolution, then scaled into the box.
+  const cell = art(m.art!).scale;
+  fit(cv, cols * cell, rows * cell, ART_BOX);
+  cv.classList.add('wnat');
+  // The difficulty colors, translucent over the picture, with the map arrow (render/world-map.ts).
+  const fills = new Map(g.content.zones.map((z) => [z.id, CON_COLOR[zoneCon(app, z)]]));
+  const pin = artCanvas('mapArrow');
+  let hover: string | null = null;
+  const draw = () =>
+    drawWorldMap(ctx, m, cell, { fill: (id) => fills.get(id) ?? '#2a3224', current: g.player.zone, selected: selected(app).id, hover, under, pin });
+  const cellOf = (e: PointerEvent | MouseEvent): string | null => {
+    const r = cv.getBoundingClientRect();
+    return zoneAt(m, Math.floor(((e.clientX - r.left) / r.width) * cols), Math.floor(((e.clientY - r.top) / r.height) * rows));
+  };
+  draw();
+  cv.addEventListener('pointermove', (e) => {
+    const id = cellOf(e);
+    if (id === hover) return;
+    hover = id;
+    const z = id ? zoneById(g.content, id) : undefined;
+    $('wmcap').innerHTML = z ? caption(app, z) : HOVER_HINT;
+    cv.style.cursor = z ? 'zoom-in' : 'default';
+    draw();
+  });
+  cv.addEventListener('pointerleave', () => {
+    hover = null;
+    draw();
+  });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('click', (e) => {
+    const id = cellOf(e);
+    if (!id) return;
+    pickZone(app, id);
+    onSelect();
+  });
+}
+
+/** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */
+onLifeEnd(() => {
+  zoomOrigin = null;
+});

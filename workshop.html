@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprite Workshop</title>
+</head>
+<body>
+<header id="head">
+  <h1>Sprite Workshop</h1>
+  <nav id="tabs"></nav>
+  <div id="toolbar">
+    <label>Zoom <select id="zoom"></select></label>
+    <label>Ground <select id="ground"></select></label>
+    <span id="bake-job" hidden></span>
+  </div>
+</header>
+<main id="panels">
+  <section id="tab-characters" hidden></section>
+  <section id="tab-assets" hidden></section>
+  <section id="tab-zones" hidden></section>
+  <section id="tab-dungeons" hidden></section>
+  <section id="tab-scenes" hidden></section>
+  <section id="tab-bake" hidden></section>
+</main>
+<script type="module" src="/src/workshop.ts"></script>
+</body>
+</html>

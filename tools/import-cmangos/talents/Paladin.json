@@ -1,0 +1,13 @@
+{
+  "//": "The hand table of this class's talents (docs/content/importer-spells.md): what the importer's classification gate cannot place by itself. A key is the first-rank spell id of a talent (the whole talent, replacing the gate) or \"<id>:<effect index>\" (one effect of it, 0-based, the gate reads the others). An entry carries the English `name` of that spell (checked against the dump) and exactly one of: `fx` (a list of effects, typically { \"k\": \"script\", \"id\": \"<class>.<talent>\", \"v\": \"e0\" }: a number list per rank, or \"e<j>\", \"e<j>.misc\", \"e<j>.trigger\" read from effect j of each rank's spell), `none` (a no-mechanic code of src/content/types/talents.ts with its `why`), or `pending` (TRANSITIONAL: not written yet, what the dump says; the importer lands it as none \"other\" and tests/unit/talents-import.test.ts counts it per class, a count that can only go down). A `none` of `noSpell` stays valid while no spell line of the class meets the modifier, and fails the import once one does. `npm run import:cmangos -- build --write-pending` adds a `pending` entry for every talent or effect the gate cannot place and that has none.",
+  "9799:0": {"name": "Eye for an Eye", "fx": [{"k": "script", "id": "paladin.eyeForAnEye", "v": "e0"}]},
+  "20049:0": {"name": "Vengeance", "fx": [{"k": "proc", "on": "meleeCrit", "chance": [100, 100, 100, 100, 100], "spell": "e0.trigger"}, {"k": "proc", "on": "rangedCrit", "chance": [100, 100, 100, 100, 100], "spell": "e0.trigger"}, {"k": "proc", "on": "spellCrit", "chance": [100, 100, 100, 100, 100], "spell": "e0.trigger"}]},
+  "20096:0": {"name": "Anticipation", "fx": [{"k": "script", "id": "paladin.anticipation", "v": "e0"}]},
+  "20148:0": {"name": "Shield Specialization", "fx": [{"k": "script", "id": "paladin.shieldSpecialization", "v": "e0"}]},
+  "20174:1": {"name": "Guardian's Favor", "none": "noSpell", "why": "the modifier of op 1 (duration) over family 10 mask 16 meets no spell line of Paladin"},
+  "20210": {"name": "Illumination", "fx": [{"k": "script", "id": "paladin.illumination", "v": [20, 40, 60, 80, 100]}]},
+  "20254:0": {"name": "Improved Concentration Aura", "none": "noSpell", "why": "the modifier of op 8 (allEffects) over family 10 mask 131072 meets no spell line of Paladin"},
+  "20359:0": {"name": "Lasting Judgement", "none": "noSpell", "why": "the modifier of op 1 (duration) over family 10 mask 524288 meets no spell line of Paladin"},
+  "20375": {"name": "Seal of Command", "fx": [{"k": "script", "id": "paladin.sealOfCommand", "v": [7]}]},
+  "26022:1": {"name": "Pursuit of Justice", "none": "moveSpeed", "why": "the mounted speed bonus (aura 172) is a run speed, and a fight has no positions"}
+}

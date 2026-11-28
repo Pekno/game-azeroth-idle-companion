@@ -1,0 +1,8 @@
+/* the finder: each dungeon's recommended gear score, and the random dungeon's against the hero's */
+.dgs{flex:none;min-width:30px;margin-left:6px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.dgs.dgsh{margin-left:auto;color:var(--muted);font-weight:400}
+/* A dungeon's name in the finder, and under it its wing and entrance zone, dimmed. */
+.dnm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+.dzn{display:block;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.fgs{margin:0 0 10px;font-size:13px;color:#cfd6e6}
+.foff{margin:0 0 8px;font-size:12px;line-height:1.35;color:#ff9a3a}

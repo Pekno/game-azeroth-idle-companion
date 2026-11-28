@@ -1,0 +1,821 @@
+import { art, artTinted, im, uiIcon, uiIconSide, type Art } from '../assets/index.ts';
+import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
+import { shownEnemy } from '../render/zone-scene.ts';
+import { frameForm, mateSpec } from '../render/actor.ts';
+import { walking } from '../render/walk.ts';
+import { foePortrait, heroFace, npcPortrait, type FoeSpec } from '../render/monsters.ts';
+import { POWER_MAX } from '../render/power.ts';
+import { classColor, zoneById } from '../content/index.ts';
+import type { MobRank, PowerKind } from '../content/types.ts';
+import { frameMates } from '../sim/auras.ts';
+import { CONFIG } from '../sim/config.ts';
+import { className, raceById, raceName } from '../sim/hero.ts';
+import { deSide, isSkull } from '../sim/pvp.ts';
+import { conOf, zoneLevel } from '../sim/levels.ts';
+import { supplyKinds } from '../sim/road.ts';
+import { creatureOf, petOf, petsOf } from '../sim/pet.ts';
+import { othersOf } from '../sim/raid.ts';
+import { nodeLevel } from '../sim/run.ts';
+import { repairBill } from '../sim/forge.ts';
+import { factionOfZone, factionPoints, reputationRank } from '../sim/reputation.ts';
+import { heroShown, lifeOf } from '../sim/mate-gear.ts';
+import { fightForm } from '../sim/trainer.ts';
+import { averageDur, broken, heroSheet, wornOut } from '../sim/scale.ts';
+import { claimPhrase, mateMastery } from '../sim/mastery.ts';
+import { clockStr, isNight, thousands } from '../sim/text.ts';
+import { SLOTS, type Mate } from '../sim/types.ts';
+import { heroGhost, hearthLeftMs, landed, objectiveText, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { questsWaiting } from '../sim/quest-group.ts';
+import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, objOf, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
+import { frameArt } from './frame.ts';
+import { chainOf, planLines } from './quest-lines.ts';
+import { enemySideOf, enemyWho } from './pvp.ts';
+import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
+import { placeCombo } from './combo.ts';
+import { raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
+import { runTracker } from './run-tracker.ts';
+import { heroMate, microDots, renderBar, renderXp } from './menubar.ts';
+import { traitTags } from './overlays.ts';
+import { hideTip, placeTip } from './tooltip.ts';
+import { distanceText, supplyImg } from './town.ts';
+import type { App } from './types.ts';
+import { onLifeEnd } from './life.ts';
+
+/* ---------- player frame ---------- */
+
+/**
+ * The hero's frame, the client's player frame: the portrait in its ring, name and level in its top bar, life and their
+ * power (mana, rage or energy) in the two bars below; the party under it.
+ */
+export function initUnitFrame(): void {
+  const f = frameArt('playerFrame');
+  const A = f.areas;
+  const unit = $('unit');
+  unit.style.cssText = `width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px`;
+  unit.innerHTML =
+    nameBar('friendly', A.name) +
+    `<img class="por" id="upor" alt="" style="${at(A.portrait)}">` +
+    `<div class="urow" style="${at(A.name)}"><span id="uname"></span><span class="lvb" id="ulvl"></span></div>` +
+    `<div class="hpb" style="${at(A.hp)}"><i id="uhp"></i><span id="uhpt"></span></div>` +
+    `<div class="mpb" style="${at(A.mana)}"><i id="ump"></i><span id="umpt"></span></div>` +
+    frameImg(f);
+  PARTY_TOP = 8 + f.height * FRAME_K + 4;
+  // Classic's PetFrame: right under the hero's frame, its ring starting under the hero's bars (to the right of the portrait).
+  const pf = frameArt('petFrame');
+  $('petf').style.top = `${8 + f.height * FRAME_K - PET_TUCK}px`;
+  $('petf').style.left = `${8 + A.name[0] * FRAME_K - pf.areas.portrait[0] * FRAME_K}px`;
+  layoutParty(false);
+}
+
+/** How far a pet frame tucks up into the transparent edge of the frame above it, so the two touch (screen px). */
+const PET_TUCK = 24;
+
+/** The target frame's left edge, screen px: left-anchored, beside the hero frame. */
+const TARGET_X = 261;
+
+/** Where the party's column starts when no pet frame is under the hero's (screen px). */
+let PARTY_TOP = 0;
+
+/** The party's column starts under the hero's frame, and under the pet's when it shows. */
+function layoutParty(pet: boolean): void {
+  $('party').style.top = `${PARTY_TOP + (pet ? frameArt('petFrame').height * FRAME_K - PET_TUCK : 0)}px`;
+}
+
+/** The hero frame's tooltip: the name, the level, how rage or energy comes and goes, and the reputation's rank with what it brings (kit.ts rankTip). */
+export function initUnitTip(app: App): void {
+  const el = $('unit');
+  el.addEventListener('pointerenter', () => {
+    const g = app.game;
+    const p = g.player;
+    const kind = app.view.power.of(g, heroMate(g)).kind;
+    const power = kind === 'mana' ? '' : `<div style="color:${POWER_COLOR[kind]}">${POWER_NAME[kind]}</div><div>${POWER_HOW[kind]}</div>`;
+    placeTip(`<div style="color:#fff;font-weight:700;font-size:14px">${esc(p.name)}</div><div>${esc(g.hero.clsName)} de niveau ${p.level}</div>${power}${rankTip(p.rep)}`, el);
+  });
+  el.addEventListener('pointerleave', hideTip);
+}
+
+export function renderHUD(app: App): void {
+  const p = app.game.player;
+  $('ulvl').textContent = String(p.level);
+  // As in WoW, the money only shows in the bag.
+  const bm = document.getElementById('bagMoney');
+  if (bm && bm.dataset.c !== String(p.gold)) bm.outerHTML = bagMoney(p.gold);
+  renderXp(app);
+  renderBar(app);
+  microDots(app);
+  renderDurability(app);
+}
+
+/* ---------- the clock ---------- */
+
+/** The minimap's screen pixels a pixel (its 56 minimap pixels shown at 112, main.css #mm; the canvas itself is 168 px, smoothed): the sun, the moon and the clock's plate share it. */
+const MINIMAP_K = 2;
+
+let todShown: boolean | null = null;
+
+/** The client's clock plate under the minimap, over its ring's foot, and the sun or the moon's size, at the minimap's density. */
+export function initClock(): void {
+  const plate = art('minimapClock');
+  $('clock').style.cssText = `width:${plate.width * MINIMAP_K}px;height:${plate.height * MINIMAP_K}px;background-image:url("${plate.url}")`;
+  const tod = $<HTMLImageElement>('tod');
+  tod.width = tod.height = uiIconSide('todDay') * MINIMAP_K;
+}
+
+/**
+ * The client's border texture, in its own texels: the hole's centre in the picture (ui-spec.ts minimapBorder: (76, 75) in the
+ * 152-texel rect) and its diameter.
+ */
+const RING_HOLE = { cx: 76, cy: 75, d: 125, rect: 152 };
+
+/** The client's ring round the minimap: its hole as wide as the 112-px canvas and centred on it, clicks passing through. */
+export function initMinimapRing(): void {
+  const ring = art('minimapBorder');
+  const img = $<HTMLImageElement>('mmb');
+  const mm = $('mm');
+  const k = mm.clientHeight / RING_HOLE.d; // screen pixels a texel
+  const side = RING_HOLE.rect * k;
+  img.src = ring.url;
+  const place = (): void => {
+    const cx = mm.offsetLeft + mm.offsetWidth / 2;
+    const cy = mm.offsetTop + mm.offsetHeight / 2;
+    img.style.cssText = `width:${side}px;height:${side}px;left:${cx - RING_HOLE.cx * k}px;top:${cy - RING_HOLE.cy * k}px`;
+  };
+  place();
+  // the zone's name above the canvas changes height as its text comes in: the canvas moves, the ring follows
+  new ResizeObserver(place).observe($('loc'));
+}
+
+/** The time on the clock's plate, and the client's sun or moon on the minimap's ring (sim/text.ts isNight), swapped at dawn and dusk. */
+export function renderClock(app: App): void {
+  const t = app.game.time;
+  $('clock').textContent = clockStr(t);
+  const night = isNight(t);
+  if (night === todShown) return;
+  todShown = night;
+  const el = $<HTMLImageElement>('tod');
+  el.src = night ? uiIcon('todNight') : uiIcon('todDay');
+  el.title = night ? 'Nuit' : 'Jour';
+}
+
+/* ---------- the durability figure ---------- */
+
+let duraShown = false;
+
+/** What the figure's tooltip says: the warning, the average, what is broken, the bill, and what a click does. */
+function duraTip(app: App): string {
+  const p = app.game.player;
+  const out = SLOTS.map((k) => p.equipment[k]).filter((it) => broken(it));
+  return (
+    `<div style="color:${TONE.red};font-weight:700">Ton équipement est abîmé : répare-le à la forge.</div>` +
+    `<div>Durabilité moyenne : ${Math.round(averageDur(p.equipment) * 100)} %</div>` +
+    (out.length ? `<div>Cassé${out.length > 1 ? 's' : ''} (ne compte${out.length > 1 ? 'nt' : ''} plus) : ${out.map((it) => link(it!)).join(', ')}</div>` : '') +
+    `<div style="color:${TONE.gold}">Réparations : ${coins(repairBill(app.game))}</div>` +
+    `<div style="color:var(--muted)">${p.autoRepair ? 'Le forgeron répare chaque nuit en ville ; tu y rentres dès que tu as de quoi payer.' : 'Coche « Réparer automatiquement » chez le forgeron, en ville.'} Clic : ta fiche de personnage.</div>`
+  );
+}
+
+/**
+ * The figure the genre shows when the gear wants the Forge (scale.ts wornOut: under 20 % on average, or an item
+ * broken), near the micro menu: the client's, tinted red. A click opens the character sheet, where the worn slots are red.
+ */
+export function initDurability(app: App, open: () => void): void {
+  const el = $('dura');
+  el.addEventListener('click', open);
+  el.addEventListener('pointerenter', () => placeTip(duraTip(app), el));
+  el.addEventListener('pointerleave', hideTip);
+  renderDurability(app);
+}
+
+export function renderDurability(app: App): void {
+  const el = $('dura');
+  const show = wornOut(app.game.player.equipment);
+  if (show === duraShown) return;
+  duraShown = show;
+  el.hidden = !show;
+  if (!show) {
+    hideTip();
+    return;
+  }
+  const fig = art('durabilityFigure');
+  el.innerHTML = `<img src="${artTinted('durabilityFigure', '#ff5a40')}" alt="" width="${fig.width * FRAME_K}" height="${fig.height * FRAME_K}">`;
+}
+
+/**
+ * A power bar's fill (0..100): rage and energy as drawn (render/power.ts), mana as the fight shows it (`mana`); its
+ * color by kind (kit.ts POWER_COLOR), set when it changes, as a druid's does with their form.
+ */
+function fillPower(el: HTMLElement, p: { kind: PowerKind; pct: number | null }, mana: number, dead = false): number {
+  const v = dead ? 0 : Math.max(0, p.pct ?? mana);
+  el.style.width = `${v}%`;
+  if (el.dataset.k !== p.kind) {
+    el.dataset.k = p.kind;
+    el.style.background = POWER_COLOR[p.kind];
+  }
+  return v;
+}
+
+/** Who follows the fight on screen: the records player (the zone's and the dungeon arena's). */
+export const choreoOf = (app: App) => app.view.choreo;
+
+/**
+ * The portrait a member's frame shows (render/actor.ts `frameForm`): the head of the form the scene draws them in, keyed
+ * `form|<display>` (`url` null while the creature's sheet loads), otherwise their face.
+ */
+function faceOf(app: App, m: Mate): { key: string; url: string | null } {
+  const g = app.game;
+  const form = frameForm(g, m, g.mode === 'zone' && walking(app.view.walk));
+  if (form) return { key: `form|${form.display}`, url: foePortrait(form) };
+  return { key: 'face', url: heroFace(g.content, m.me ? g.player : m) };
+}
+
+/** Writes a portrait only when its key changes; a form whose sheet still loads leaves the old one and is tried again next frame. */
+function syncPortrait(img: HTMLImageElement | null, f: { key: string; url: string | null }): void {
+  if (!img || f.key === img.dataset.face || !f.url) return;
+  img.src = f.url;
+  img.dataset.face = f.key;
+}
+
+export function unitBars(app: App): void {
+  const g = app.game;
+  let hp: number;
+  let mana: number;
+  let dead: boolean;
+  let down = false;
+  const C = choreoOf(app);
+  const P = app.view.power;
+  const me = heroMate(g);
+  if (g.mode === 'dungeon' && g.run) {
+    // The fight's life steps with the blows (render/combat.ts); between fights the Mates' own (the engine's, written every tick; empty after a wipe).
+    const r = g.run;
+    dead = r.mode === 'ghost' || r.mode === 'dead';
+    hp = dead ? 0 : (C.shownHp(me) ?? me.hp);
+    mana = dead ? 0 : (C.shownMana(me) ?? me.mana);
+    if (othersOf(r).length) raidFrameBars(app, r, fillPower);
+    else r.mates.forEach((m, i) => {
+      if (m.me) return;
+      const h = document.getElementById(`ph${i}`);
+      const k = document.getElementById(`pm${i}`);
+      syncPortrait(document.querySelector<HTMLImageElement>(`#pf${i} > img.por`), faceOf(app, m));
+      if (h) h.style.width = `${dead || m.hp <= 0 ? 0 : (C.shownHp(m) ?? m.hp)}%`;
+      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, dead);
+    });
+    partnerPetBars(app, r.mates, (m) => (dead ? 0 : C.shownHp(m)));
+  } else {
+    // In a fight, the bars move when the blows and heals land (render/combat.ts), not between them.
+    hp = me.hp <= 0 ? 0 : (C.shownHp(me) ?? me.hp);
+    mana = C.shownMana(me) ?? me.mana;
+    // A ghost only when the hero runs back from the inn; a hero down in a fight that goes on (or awaits a rez) is « Mort ».
+    dead = heroGhost(g);
+    down = !dead && g.mode === 'zone' && me.hp <= 0;
+  }
+  // Life and the power in points, as the genre's player frame writes them (« 450 / 450 », a warrior's « 35 / 100 »).
+  // (The hero as the fight builds them: a talent's life and mana are in the frame's points.)
+  const shown = heroShown(g.content, g.player, true, fightForm(g));
+  const sheet = { life: shown.stats.hpMax, mana: heroSheet(g.content, g.player).mana === null ? null : shown.manaMax };
+  syncPortrait($<HTMLImageElement>('upor'), faceOf(app, me));
+  $('uhp').style.width = `${Math.max(0, hp)}%`;
+  $('uhpt').textContent = dead ? 'Fantôme' : down ? 'Mort' : `${thousands((Math.max(0, hp) * sheet.life) / 100)} / ${thousands(sheet.life)}`;
+  const power = P.of(g, me);
+  const v = fillPower($('ump'), power, mana, dead);
+  $('umpt').textContent =
+    dead ? '' : power.kind !== 'mana' ? `${Math.floor(v)} / ${POWER_MAX}` : sheet.mana === null ? '' : `${thousands((v * sheet.mana) / 100)} / ${thousands(sheet.mana)}`;
+  if (g.mode === 'zone') {
+    g.group.forEach((m, i) => {
+      if (m.me) return;
+      const h = document.getElementById(`ph${i}`);
+      const k = document.getElementById(`pm${i}`);
+      syncPortrait(document.querySelector<HTMLImageElement>(`#pf${i} > img.por`), faceOf(app, m));
+      if (h) h.style.width = `${m.hp <= 0 ? 0 : Math.max(0, C.shownHp(m) ?? m.hp)}%`;
+      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana);
+    });
+    partnerPetBars(app, g.group, (m) => C.shownHp(m));
+  }
+}
+
+/* ---------- the pet's frame ---------- */
+
+/** A pet frame's parts on the client's small targeting frame at `k` screen px per frame px: the beast's face, its name, a life bar `barId`. */
+function petInner(g: App['game'], pet: Mate, face: string | null, k: number, barId: string, named = true): string {
+  const f = frameArt('petFrame');
+  const A = f.areas;
+  return (
+    (named ? nameBar('friendly', A.name, k) : '') +
+    `<img class="por" src="${face ?? ''}" alt="" style="${at(A.portrait, k)}"><img class="ufr" src="${f.url}" alt="" style="width:${f.width * k}px;height:${f.height * k}px">` +
+    (named ? `<div class="pfn" style="${at(A.name, k)}"><span class="nm" style="color:${classColor(g.content, pet.cls)}">${esc(pet.name)}</span></div>` : '') +
+    `<div class="bar" style="${at(A.hp, k)}"><i id="${barId}" style="background:#3fbf4f"></i></div>`
+  );
+}
+
+/**
+ * The hunter's pet, under the hero's frame as Classic's PetFrame is (the small targeting frame, one life bar): its beast's
+ * face (cut from its sheet like a target's), its name « Familier de <hunter> » in the hunter's color, its life as the fight
+ * shows it (the blows land on the bar like a member's), greyed when it is down. Shown while the hero has one (sim/pet.ts);
+ * rebuilt only when the pet or its face changes, the bar and the dead look move every frame.
+ */
+export function renderPet(app: App): void {
+  const g = app.game;
+  const el = $('petf');
+  const pet = petOf(g);
+  const def = pet ? creatureOf(g, pet) : undefined;
+  if (!pet || !def) {
+    if (!el.hidden) {
+      el.hidden = true;
+      el.innerHTML = '';
+      el.dataset.sig = '';
+      layoutParty(false);
+    }
+    return;
+  }
+  const face = foePortrait({ display: def.display });
+  const sig = `${pet.name}|${face ? 1 : 0}`;
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig;
+    const f = frameArt('petFrame');
+    el.style.width = `${f.width * FRAME_K}px`;
+    el.style.height = `${f.height * FRAME_K}px`;
+    el.innerHTML = petInner(g, pet, face, FRAME_K, 'peth');
+    el.hidden = false;
+    layoutParty(true);
+  }
+  const hp = pet.hp <= 0 ? 0 : Math.max(0, choreoOf(app).shownHp(pet) ?? pet.hp);
+  $('peth').style.width = `${hp}%`;
+  el.classList.toggle('dead', pet.hp <= 0);
+}
+
+/** The size of a partner's pet frame: the hero's pet frame, smaller (screen px per frame px). */
+const PARTNER_PET_K = 2;
+
+/**
+ * Where a partner's pet frame sits on their party frame (screen px from its top-left), as Classic's party pet frame: its
+ * ring against the bottom of the owner's portrait, from its middle on; `bar`: the bottom of its life bar.
+ */
+function partnerPetSpot(): { left: number; top: number; bar: number } {
+  const f = frameArt('petFrame');
+  const [ox, oy, ow, oh] = frameArt('partyFrame').areas.portrait;
+  const k = PARTNER_PET_K;
+  const top = Math.round((oy + oh - 1) * FRAME_K - f.areas.portrait[1] * k);
+  return { left: Math.round((ox + ow / 2) * FRAME_K - f.areas.portrait[0] * k) + 4, top, bar: top + Math.round((f.areas.hp[1] + f.areas.hp[3]) * k) };
+}
+
+/**
+ * A partner's pet frame under their party frame `i` (partnerPetSpot), with no name (the tooltip and the scene's plate
+ * give it). The owner's auras go under its bar (pfHTML's `auraTop`), and the next frame after them.
+ */
+function partnerPetHTML(app: App, owner: Mate, i: number): string {
+  const g = app.game;
+  const pet = petsOf(g).find((p) => p.owner === owner.name);
+  const def = pet ? creatureOf(g, pet) : undefined;
+  if (!pet || !def) return '';
+  const f = frameArt('petFrame');
+  const k = PARTNER_PET_K;
+  const s = partnerPetSpot();
+  const top = s.top - frameArt('partyFrame').height * FRAME_K;
+  return `<div class="pf pet ppet" id="pp${i}" style="width:${f.width * k}px;height:${f.height * k}px;margin:${top}px 0 6px ${s.left}px">${petInner(g, pet, foePortrait({ display: def.display }), k, `pph${i}`, false)}</div>`;
+}
+
+/** A teammate's frame and, a hunter's, their pet's under it (their auras then under the pet's bar). */
+function memberHTML(app: App, m: Mate, i: number, hp: number, mana: number, pets = true): string {
+  const pet = pets ? partnerPetHTML(app, m, i) : '';
+  return pfHTML(app, m, i, hp, mana, pet ? partnerPetSpot().bar + 6 : undefined) + pet;
+}
+
+/** The partners' pet frames follow their pets: the life as the fight shows it, grey when down, the face once its sheet is there. */
+function partnerPetBars(app: App, owners: readonly Mate[], shown: (m: Mate) => number | null): void {
+  const g = app.game;
+  for (const pet of petsOf(g)) {
+    const i = owners.findIndex((m) => m.name === pet.owner && !m.me);
+    if (i < 0) continue;
+    const el = document.getElementById(`pp${i}`);
+    if (!el) continue;
+    const bar = document.getElementById(`pph${i}`);
+    if (bar) bar.style.width = `${pet.hp <= 0 ? 0 : Math.max(0, shown(pet) ?? pet.hp)}%`;
+    el.classList.toggle('dead', pet.hp <= 0);
+    const por = el.querySelector('img.por');
+    const def = creatureOf(g, pet);
+    if (por && !por.getAttribute('src') && def) {
+      const face = foePortrait({ display: def.display });
+      if (face) por.setAttribute('src', face);
+    }
+  }
+}
+
+/** A pet frame's tooltip: « Familier de X », what it is (« Bloodtalon Scythemaw (Raptor) ») and its life in points. */
+function petTip(app: App, pet: Mate): void {
+  const g = app.game;
+  const def = creatureOf(g, pet);
+  const mine = pet.owner === g.group[0].name;
+  const el = mine ? $('petf') : document.getElementById(`pp${(g.mode === 'dungeon' ? (g.run?.mates ?? []) : g.group).findIndex((m) => m.name === pet.owner)}`);
+  if (!def || !el) return;
+  const max = lifeOf(g.content, g.player, pet);
+  const hp = pet.hp <= 0 ? 0 : Math.max(0, choreoOf(app).shownHp(pet) ?? pet.hp);
+  app.view.hover = pet.name;
+  const note = pet.hp <= 0
+    ? mine ? 'Il est à terre : tu le ranimes après le combat.' : 'Il est à terre : il est ranimé après le combat.'
+    : mine ? 'Il tient les monstres à ta place : le chasseur tire de loin.' : 'Il tient les monstres à la place de son maître, qui tire de loin.';
+  placeTip(
+    `<div style="color:${classColor(g.content, pet.cls)};font-weight:700;font-size:14px">${esc(pet.name)}</div><div>${esc(def.name)} (${esc(def.family)})</div>` +
+      `<div style="color:${TONE.gold}">Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}</div>` +
+      `<div style="color:var(--muted)">${note}</div>`,
+    el,
+  );
+}
+
+/** The pet frames' tooltip (the hero's, and the partners' in the party column); hovering one lights the beast in the scene. */
+export function initPetTip(app: App): void {
+  const el = $('petf');
+  el.addEventListener('pointerenter', () => {
+    const pet = petOf(app.game);
+    if (pet) petTip(app, pet);
+  });
+  el.addEventListener('pointerleave', () => {
+    app.view.hover = null;
+    hideTip();
+  });
+  const party = $('party');
+  party.addEventListener('pointerover', (e) => {
+    // A seat of the raid's frames: who they are, and they light in the scene.
+    const seat = (e.target as Element).closest<HTMLElement>('.rfc');
+    if (seat) {
+      const m = app.game.run ? raidSeat(app.game.run, Number(seat.dataset.seat)) : undefined;
+      app.view.hover = m?.name ?? null;
+      // The hero's own seat has one too, without the right click's line (the menu is for the others).
+      if (m) placeTip(m.me ? memberTip(app, m).replace(/<div[^>]*>Clic droit[^<]*<\/div>$/, '') : memberTip(app, m), seat);
+      else hideTip();
+      return;
+    }
+    const pf = (e.target as Element).closest<HTMLElement>('.ppet');
+    if (!pf) {
+      // A teammate's portrait or name (its level's badge sits on the portrait): who they are (memberTip).
+      const frame = (e.target as Element).closest(MEMBER_SPOT)?.closest('.pf');
+      if (frame) showMemberTip(app, Number(frame.id.slice(2)));
+      return;
+    }
+    const g = app.game;
+    const owner = (g.mode === 'dungeon' ? g.run?.mates : g.group)?.[Number(pf.id.slice(2))];
+    const pet = petsOf(g).find((p) => p.owner === owner?.name);
+    if (pet) petTip(app, pet);
+  });
+  party.addEventListener('pointerout', (e) => {
+    const t = e.target as Element;
+    if (t.closest('.ppet,.rfc')) app.view.hover = null;
+    else if (!t.closest(MEMBER_SPOT)) return;
+    tipMember = null;
+    hideTip();
+  });
+}
+
+/* ---------- party frames ---------- */
+
+/** What of a teammate's frame shows their tooltip. */
+const MEMBER_SPOT = '.por,.pfn,.pfl';
+/** The frame whose tooltip shows, to place it again when the frames are rebuilt under the pointer. */
+let tipMember: number | null = null;
+
+/**
+ * A teammate's tooltip: their name, class, race and level, their role and life, then what the frame's tags used to say:
+ * guild, the traits the hero knows of them (the good in gold, the bad in red), the quests a zone partner has left.
+ */
+function memberTip(app: App, m: Mate): string {
+  const g = app.game;
+  const c = g.content;
+  const race = raceById(c, m.race);
+  const line = (s: string, color?: string): string => `<div${color ? ` style="color:${color}"` : ''}>${s}</div>`;
+  // (The hero's own seat is « Toi » in the sim: the tooltip gives their name.)
+  let h = `<div style="color:${classColor(c, m.cls)};font-weight:700;font-size:14px">${esc(m.me ? g.player.name : m.name)}</div>`;
+  h += line(`${esc(className(c, m.cls, m.gender))}${race ? ` ${esc(raceName(race, m.gender).toLowerCase())}` : ''} de niveau ${shownLevel(app, m)}`);
+  h += line(esc(RL[m.role].n));
+  if (!m.gone) {
+    const max = lifeOf(c, g.player, m, fightForm(g));
+    const hp = m.hp <= 0 ? 0 : Math.max(0, choreoOf(app).shownHp(m) ?? m.hp);
+    h += line(`Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}`, TONE.gold);
+  }
+  if (m.guild) h += line(g.player.guild.founded ? 'Membre de ta guilde' : 'Recrue de ta future guilde', TONE.gold);
+  // Their mastery as far as the hero's evaluation goes (a member of the guild: the word, the range, the number), « ? » and their own words for anyone else.
+  if (!m.me && !m.pet) {
+    const saved = m.guild || m.comp ? g.member(m.name) : undefined;
+    h += line(saved ? `Maîtrise : ${esc(masteryShown(saved, saved.insight ?? 0).text)}` : `Maîtrise : ? · « ${esc(claimPhrase(c, m.name, m.traits, mateMastery(g, m)))} »`, 'var(--muted)');
+  }
+  const traits = traitTags(g, m.known);
+  if (traits) h += line(traits);
+  if (m.temp && g.mode === 'zone') {
+    const left = m.questsLeft ?? 0;
+    h += line(`Encore ${left} quête${left > 1 ? 's' : ''} avec toi`, 'var(--muted)');
+  }
+  if (m.gone) h += line('A quitté le groupe', TONE.red);
+  else h += line('Clic droit : menu', 'var(--muted)');
+  return h;
+}
+
+/** Shows the tooltip of the party frame `i`, beside the frame; a frame gone from the column closes it. */
+function showMemberTip(app: App, i: number): void {
+  const m = frameMates(app.game)[i];
+  const el = document.getElementById(`pf${i}`);
+  if (!m || m.me || !el) {
+    tipMember = null;
+    hideTip();
+    return;
+  }
+  tipMember = i;
+  placeTip(memberTip(app, m), el);
+}
+
+/**
+ * A teammate's frame, the client's party frame: their race's face, their name in their class color, their life and
+ * their power (mana, a warrior's rage, a rogue's energy, a druid's form's in a fight), the row of their auras under it
+ * (`#pa<i>`, ui/buffs.ts fills it), and their class medallion beside the frame. `auraTop`: where the row goes when not
+ * right under the bars (under a pet's frame).
+ */
+function pfHTML(app: App, m: Mate, i: number, hp: number, mana: number, auraTop?: number): string {
+  const content = app.game.content;
+  const col = classColor(content, m.cls);
+  const shown = faceOf(app, m);
+  const face = shown.url ?? heroFace(content, m);
+  const faceKey = shown.url ? ` data-face="${shown.key}"` : '';
+  const medal = classMedal(content, m.cls, m.gender, 20);
+  const f = frameArt('partyFrame');
+  const A = f.areas;
+  const power = app.view.power.of(app.game, m);
+  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px">${nameBar('friendly', A.name)}<img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}">${frameImg(f)}<div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}</div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
+}
+
+/**
+ * The level a party frame's badge shows, in its con color against the hero's: a guild member's own
+ * (they climb on their own: over the hero the fights go faster and the dungeon's XP is split, under it slower), a
+ * carry's once known (until then they pass for the hero's level), a dungeon stranger's within the dungeon's range
+ * (members.ts strangerLevel), a zone stranger's the hero's.
+ */
+function shownLevel(app: App, m: Mate): number {
+  const hero = app.game.player.level;
+  if (m.level == null) return hero;
+  if (m.traits.includes('carry')) return m.known.includes('carry') ? m.level : hero;
+  return m.level;
+}
+
+export function renderParty(app: App): void {
+  const g = app.game;
+  const el = $('party');
+  if (g.mode === 'zone') {
+    el.classList.remove('raid');
+    el.innerHTML = g.group.map((m, i) => (m.me ? '' : memberHTML(app, m, i, m.hp, m.mana))).join('');
+    partyDrawn(app);
+    return;
+  }
+  const r = g.run;
+  if (!r) return;
+  // A raid: the raid's frames, every seat, in the party column's place.
+  // (A ten-player dungeon's too: its two groups of five.)
+  const crowd = othersOf(r).length > 0;
+  el.classList.toggle('raid', crowd);
+  if (crowd) {
+    el.innerHTML = raidFramesHTML(app, r);
+    return;
+  }
+  el.innerHTML = r.mates.map((m, i) => (m.me || i >= r.arrived ? '' : memberHTML(app, m, i, 100, 100, !m.gone))).join('');
+  partyDrawn(app);
+}
+
+/** The frames were just drawn: their auras go in at once, and the tooltip under the pointer follows its member. */
+function partyDrawn(app: App): void {
+  renderPartyAuras(app.game);
+  if (tipMember !== null) showMemberTip(app, tipMember);
+}
+
+/* ---------- target frame ---------- */
+
+type TargetRank = MobRank | 'boss';
+
+/** The client's target frame for a rank: the plain one, the gold dragon (elite, boss) or the silver one (rare, rare elite). */
+const targetArt = (rank: TargetRank): Art =>
+  frameArt(rank === 'elite' || rank === 'boss' ? 'targetFrameElite' : rank === 'rare' || rank === 'rareElite' ? 'targetFrameRareElite' : 'targetFrame');
+
+let targetKey = '';
+
+export function renderTarget(app: App): void {
+  const g = app.game;
+  const T = $('target');
+  let t: { n: string; level: number | null; rank: TargetRank; lvCol: string; hp: number; kind: 'mob' | 'boss'; spec: FoeSpec; label: string; pvp?: { side: string; face: string | null } } | null = null;
+  const z = g.zone;
+  if (g.mode === 'zone' && z.fight && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die')) {
+    const f = z.fight;
+    // The monster in front: its own name and life, dropping with the party's blows (the scene draws each of a pack).
+    const front = app.view.choreo.front;
+    if (f.pvp) {
+      // An enemy player: the one in front (the foes are in `pvp` order), his portrait cut from his baked sheet, the other faction's emblem.
+      // One nobody sees yet (hidden until their opener) is not shown; during `come` the choreography still holds the last fight's set.
+      const k = shownEnemy(f, front?.i, z.phase === 'come' ? undefined : app.view.choreo.foesSeen);
+      if (k === null) {
+        T.hidden = true;
+        targetKey = '';
+        return;
+      }
+      const e = f.pvp[k];
+      const fu = f.combat.units.get(f.foeIds[k]);
+      const own = fu && fu.alive ? (100 * fu.hp) / fu.stats.hpMax : 0;
+      const skull = isSkull(g.player.level, e.level);
+      const sp = mateSpec(g.content, e);
+      let face: string | null = null;
+      try {
+        face = sp.sheet ? npcPortrait(sp) : null;
+      } catch {
+        face = null;
+      }
+      t = {
+        n: e.name,
+        level: skull ? null : e.level,
+        rank: 'normal',
+        lvCol: skull ? '' : CON_COLOR[conOf(g.player.level, e.level)],
+        hp: z.phase === 'come' ? 100 : front && k === front.i ? 100 * front.hp : front ? own : z.phase === 'die' ? 0 : 100,
+        kind: 'mob',
+        spec: { display: 0 },
+        label: enemyWho(g.content, e).replace(', ', ' · '),
+        pvp: { side: enemySideOf(g.content, e), face },
+      };
+    } else
+    t = {
+      n: f.name,
+      level: f.level,
+      rank: f.rank,
+      lvCol: CON_COLOR[conOf(g.player.level, f.level)],
+      // The killing blow still on its way when the engine has won: the bar drops when it lands.
+      hp: z.phase === 'come' ? 100 : front ? 100 * front.hp : z.phase === 'die' ? 0 : 100,
+      kind: f.elite ? 'boss' : 'mob',
+      // The monster as the scene draws it (render/zone-scene.ts).
+      spec: { display: f.mob!.display },
+      label: f.label || RANK_LABEL[f.rank],
+    };
+  } else if (g.mode === 'dungeon' && g.run?.mode === 'fight' && g.run.fight) {
+    const r = g.run;
+    const f = r.fight!;
+    const boss = f.node.t === 'boss';
+    // Trash shows its own level (its def's); a boss, a skull.
+    const level = boss ? null : nodeLevel(f.node);
+    // The monster in front as the side view draws it (render/arena.ts): a boss, or the pack's member by its place, in its own look and name.
+    const front = app.view.choreo.front;
+    const i = front && front.i < f.foeIds.length ? front.i : 0;
+    t = {
+      n: foeNameAt(r, i),
+      level,
+      rank: boss ? 'boss' : 'elite',
+      lvCol: level === null ? '' : CON_COLOR[conOf(g.player.level, level)],
+      hp: 100 * (front && front.i < f.foeIds.length ? front.hp : f.combat.over ? 0 : 1),
+      kind: boss ? 'boss' : 'mob',
+      spec: foeSpecAt(r, i),
+      label: boss ? 'Boss' : 'Élite',
+    };
+  }
+  if (!t) {
+    T.hidden = true;
+    targetKey = '';
+    return;
+  }
+  // Polymorphed, the target wears the sheep's face; its name stays the monster's.
+  const sheep = app.view.choreo.front?.morph ?? null;
+  if (sheep !== null && !t.pvp) t.spec = { display: sheep };
+  T.hidden = false;
+  // Its face is cut from the creature's sheet: none while that loads, and the frame is written again once it is there.
+  const por = t.pvp ? t.pvp.face : foePortrait(t.spec, t.kind === 'boss');
+  const key = `${t.pvp?.side ?? ''}|${t.n}|${t.level}|${t.rank}|${t.lvCol}|${t.kind}|${t.spec.display}|${por ? 1 : 0}|${t.label}`;
+  if (key !== targetKey) {
+    targetKey = key;
+    // The client's frame: the name on the red bar of a hostile unit, the level in the small ring (a skull for a boss).
+    const f = targetArt(t.rank);
+    const A = f.areas;
+    const [nx, ny] = A.name;
+    // Its name bar lines up with the hero frame's.
+    const top = 8 + frameArt('playerFrame').areas.name[1] * FRAME_K - ny * FRAME_K;
+    T.style.cssText = `left:${Math.round(TARGET_X - nx * FRAME_K)}px;top:${Math.round(top)}px;width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px`;
+    placeTargetBuffs(TARGET_X, top + f.height * FRAME_K);
+    placeCombo(Math.round(TARGET_X - nx * FRAME_K), top, A.portrait);
+    T.title = [t.level === null ? (t.pvp ? 'Niveau ??' : '') : `Niveau ${t.level}`, t.label].filter(Boolean).join(' · ');
+    T.innerHTML =
+      `${nameBar('hostile', A.name)}<img class="por"${por ? ` src="${por}"` : ''} alt="" style="${at(A.portrait)}">${frameImg(f)}` +
+      `<div class="urow" style="${at(A.name)}"><span>${esc(t.n)}</span></div>` +
+      `<div class="hpb" style="${at(A.hp)}"><i id="thp" style="width:100%;transition:width .15s"></i><span id="thpt"></span></div>` +
+      (A.mana ? `<div class="mpb" style="${at(A.mana)}"></div>` : '') +
+      // The faction's emblem on the frame's edge, where the client puts a player's (the pulse is the road pin's).
+      (t.pvp ? `<span class="pvpic pulse ${t.pvp.side}" style="left:${(A.portrait[0] + A.portrait[2]) * FRAME_K - 20}px;top:${(A.portrait[1] - 6) * FRAME_K}px">${pvpIcon(t.pvp.side, 24)}</span>` : '') +
+      `<div class="tlv" style="${at(A.level)}${t.lvCol ? `;color:${t.lvCol}` : ''}">${t.level === null ? im('skull', 16) : t.level}</div>`;
+  }
+  const hp = Math.max(0, t.hp);
+  $('thp').style.width = `${hp}%`;
+  $('thpt').textContent = `${Math.round(hp)} %`;
+}
+
+/* ---------- objective tracker ---------- */
+
+function rateText(app: App): string {
+  const g = app.game;
+  const a = g.xpLog.filter((x) => g.time - x[0] < 60000).reduce((s, x) => s + x[1], 0);
+  const span = Math.min(60000, Math.max(15000, g.time));
+  const rate = ((a * 100 * 60000) / span).toFixed(1).replace('.', ',');
+  return `${rate} % niv/min · ${g.group.length > 1 ? `groupe de ${g.group.length}` : 'solo'}`;
+}
+
+export function renderTracker(app: App): void {
+  const g = app.game;
+  const T = $('tracker');
+  const r = g.run;
+  if (g.mode === 'dungeon' && r) {
+    const { width, html } = runTracker(g, r);
+    T.style.width = `${width}px`;
+    T.innerHTML = html;
+    return;
+  }
+  const z = g.zone;
+  const p = g.player;
+  const zd = g.zoneDef();
+  const [done, all] = zoneProgress(g, zd);
+  // The zone the hero is headed for, until the flight lands there (then the new zone's own block shows).
+  const road = z.travel && !landed(g) ? zoneById(g.content, z.travel.to)?.name : undefined;
+  const t = z.task;
+  let quest: string;
+  if (t) {
+    const pr = planLines(g, t.plan, t);
+    const chain = chainOf(g, t.plan.def);
+    quest =
+      `<div class="ti">${imWhole(objOf(t.plan).ic, 12)} [${conLevel(p.level, t.plan.level ?? zoneLevel(p.level, zd))}] ${esc(t.plan.name)}${t.plan.def.group ? ' (Groupe)' : ''}</div>` +
+      `<div class="ob">${esc(cap(objectiveText(t.plan)))}</div>` +
+      pr.map((l) => `<div class="ob" style="color:${l.met ? '#4cc75a' : '#ffd36b'}">${esc(l.text)}${l.met ? '&nbsp;✓' : ''}</div>`).join('') +
+      (chain ? `<div class="ob" style="color:#9aa4b0">Chaîne : étape ${chain.step}/${chain.of}</div>` : '') +
+      // The objective met: the giver's reward frame (sim zone.ts, the `turnin` event).
+      (t.done ? `<div class="ob" style="color:#4cc75a">Objectif atteint : à rendre</div>` : '') +
+      (t.tries ? `<div class="ob" style="color:#ff9a7a">Échecs : ${t.tries}/${CONFIG.zone.quest.maxTries}</div>` : '');
+  } else {
+    // No quest in hand: the next giver on the track, within the outing bar's horizon (the rest is fog).
+    const i = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'quest' && stepSeen(z, j));
+    const n = i - z.outing;
+    // None open to the hero yet (sim zone.ts questsOpen): the level the zone's next ones ask, or the standing.
+    const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
+    const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
+    quest =
+      i < 0 ? `<div class="ob" style="padding-left:0">${wait ? `Prochaines quêtes de la zone au niveau ${wait}.` : rep ? `Les prochaines quêtes de la zone demandent ${esc(rep)}.` : questsLeft(g, zd).length ? 'Pas de donneur de quête en vue.' : 'Toutes les quêtes de la zone sont faites.'}</div>`
+      : `<div class="ti">${imWhole('roadQuest', 12)} ${esc(z.track[i].plan!.name)}${z.track[i].plan!.def.group ? ' (Groupe)' : ''}</div><div class="ob">${n ? `Donneur de quête dans ${n} étape${n > 1 ? 's' : ''}` : 'Un donneur de quête t’attend'}</div>`;
+  }
+  // The quests put off that still wait (the quest log's « En attente »): how many, and how many of them could be done with a group.
+  const waiting = questsWaiting(g);
+  if (waiting.length && z.phase !== 'travel') {
+    const grp = waiting.filter((w) => w.def.group).length;
+    quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">En attente : ${waiting.length} quête${waiting.length > 1 ? 's' : ''}${grp ? ` (dont ${grp} de groupe)` : ''} · Quêtes (L)</div>`;
+  }
+  // The next PvP step in view, as a red line: the « see it coming » hook (the pin on the outing bar pulses the same way).
+  const pj = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'pvp' && !n.done && !n.failed && stepSeen(z, j));
+  const pn = pj < 0 ? null : z.track[pj];
+  if (pn?.pvp?.[0] && z.phase !== 'travel') {
+    const side = enemySideOf(g.content, pn.pvp[0]);
+    const d = pj - z.outing;
+    const who = `${pn.pvp.length > 1 ? 'Joueurs' : 'Un joueur'} ${deSide(side)}`;
+    quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(`${pn.pvp.length > 1 ? 'Des joueurs' : 'Un joueur'} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? 'à la prochaine étape' : `dans ${d} étapes`}`)}</div>`;
+  }
+  // How far from the inn, and the food and drink left (in red when there is none).
+  const far = distanceText(g);
+  const kit = supplyKinds(g).map((k) => `<span${p.supplies[k] ? '' : ' style="color:#ff7a6e"'}>${supplyImg(g, k, 10)} ${p.supplies[k]}</span>`).join(' · ');
+  T.style.width = '196px';
+  T.innerHTML =
+    `<div class="h" style="font-size:14px">Quêtes</div>` +
+    (z.phase === 'travel' && road
+      ? flightTrack(app, road)
+      : quest +
+        (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : '') +
+        (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
+    `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
+    factionTrack(app) +
+    (far ? `<div class="ob" style="padding-left:0">Éloignement : ${esc(far)}</div>` : '') +
+    // The stone is on its hour's cooldown (Classic's): the way home will be on foot.
+    (hearthLeftMs(g) > 0 ? `<div class="ob" style="padding-left:0;color:#8fd0ff">Pierre de foyer : ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min (retour à pied)</div>` : '') +
+    `<div class="ob tkit" style="padding-left:0">Provisions : ${kit}</div>` +
+    `<div class="ob" style="padding-left:0">${rateText(app)}</div>`;
+}
+
+/**
+ * The flight's leg on the tracker, until it lands (sim zone.ts travelLegOf): the hearthstone home, the Town's flight
+ * master, the flight itself; the landing's Town and the walk in show the new zone's own block.
+ */
+function flightTrack(app: App, to: string): string {
+  const leg = travelLegOf(app.game).leg;
+  const name = esc(to);
+  if (leg === 'hearth')
+    return `<div class="ti" style="color:#8fd0ff">Pierre de foyer : retour en ville…</div><div class="ob" style="color:#ffd36b">Ensuite : vol pour ${name}</div>`;
+  if (leg === 'walk')
+    return `<div class="ti" style="color:#8fd0ff">La pierre de foyer n’est pas prête : retour en ville à pied…</div><div class="ob" style="color:#ffd36b">Ensuite : vol pour ${name}</div>`;
+  if (leg === 'town') return `<div class="ti" style="color:#ffd36b">Au maître de vol, direction ${name}…</div>`;
+  return `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} En vol vers ${name}…</div>`;
+}
+
+/** At the level cap, the zone's faction and the hero's standing with it (« Argent Dawn · Honoré 12 340 / 21 000 »), on the tracker. */
+function factionTrack(app: App): string {
+  const g = app.game;
+  const f = factionOfZone(g);
+  if (!f || g.player.level < CONFIG.levels.max) return '';
+  const pts = factionPoints(g, f.id);
+  return `<div class="ob trep" style="padding-left:0">${esc(cap(f.name))} · <b style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</b>${repBar(pts)}</div>`;
+}
+
+const RANK_LABEL: Record<MobRank, string> = { normal: '', rare: 'Rare', elite: 'Élite', rareElite: 'Rare élite' };
+
+/** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */
+onLifeEnd(() => {
+  todShown = null;
+  duraShown = false;
+  tipMember = null;
+  targetKey = '';
+});

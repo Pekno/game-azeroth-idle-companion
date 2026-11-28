@@ -1,0 +1,16 @@
+/* the Town window, over the inn while the group is in, on the client's merchant frame (ui/town.ts townFramed): at the screen's
+   left at every width (issue #67), just right of the player frame (issue #183: the frame's 8 px left, its 80 art px at 3 screen px, an
+   8 px gap), the scene's street right of it (render/stage.ts TOWN_WIN_LEFT), the bag frames right of it */
+.win.town{left:256px;top:24px;z-index:14}
+.tnb{white-space:nowrap}
+.win.town .tred{color:#ff9a7a}
+/* what a row wants (« Dès Amical », « Niveau 40 »), green once met */
+.tpill{display:inline-block;margin-left:4px;padding:0 5px;font-size:10px;font-weight:700;line-height:14px;letter-spacing:.2px;text-transform:uppercase;vertical-align:1px;white-space:nowrap;color:var(--muted);border:1px solid #3a4256;border-radius:7px}
+.tpill.ok{color:#4cc75a;border-color:#2f6b3a}
+.rrow{padding:4px 0 6px;border-bottom:1px solid #1f2533}
+.rrow .srow{margin:2px 0}
+.rrow .ric{flex:none;display:flex}
+.rrow .sname{flex:1;min-width:0;font-weight:700}
+.rrow .sprice,.rrow .btn{white-space:nowrap}
+.rrow .snote{margin-top:2px;line-height:1.35}
+.rrow .rwhy{color:#ff9a7a}

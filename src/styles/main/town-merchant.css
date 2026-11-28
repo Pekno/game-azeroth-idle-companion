@@ -1,0 +1,68 @@
+/* the Town window on the client's merchant frame (ui/town.ts townFramed): the innkeeper's goods as the client's merchant
+   items on the body, the night's restock on the foot beside the anvil, the countdown and the money on the bottom row,
+   the tabs under the frame; the other tabs' pages on the body with the game's scroll bar. Its band under the title and
+   the world map's caption band share .mband. */
+.mband{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 12px;font-size:11px;line-height:13px;color:#fff;text-shadow:0 1px 0 #000;overflow:hidden}
+/* each line no wider than the band, so a long one ends on its ellipsis (its tooltip has it whole) */
+.mband>*{max-width:100%}
+.mnote{text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgreet{font-style:italic;color:#d8c9a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mgreet .money{gap:3px}
+/* a tab hovered: its status previewed in the band, upright */
+.mgreet .mprev{font-style:normal}
+.mline{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}
+.mline .dr{font-size:11px;padding:0;gap:4px}
+.mtag{flex:none}
+.mgoods{overflow-y:auto;scrollbar-width:none}
+.mgoods::-webkit-scrollbar{display:none}
+.mgrid{position:relative}
+.mgood{position:absolute}
+.mbuy{position:absolute;inset:0;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+.mbuy[aria-disabled]{cursor:default}
+.mbuy:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.mbuy>span{position:absolute}
+.mplate{border:solid transparent;border-width:0 9px;border-image:var(--ml) 0 3 fill / 0 9px stretch;image-rendering:pixelated}
+.mslot{left:0;top:0;display:grid;place-items:center}
+.mslot>img{grid-area:1/1;image-rendering:pixelated}
+.mslot>.cnt{right:5px;bottom:4px;z-index:1}
+/* the game's glows over a good's slot and the anvil: blue under the mouse, gold while pressed */
+.mslot>.bhl,.mslot>.bck{mix-blend-mode:plus-lighter;opacity:0;pointer-events:none}
+.mgood:hover .bhl{opacity:1}
+.mbuy:not([aria-disabled]):active .bck{opacity:1}
+.mtext{display:flex;flex-direction:column;justify-content:center;gap:1px;pointer-events:none}
+.mname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:11px;line-height:12px;color:#fff;text-shadow:0 1px 0 #000}
+.mprice{font-size:11px;line-height:12px;color:#fff;text-shadow:0 1px 0 #000}
+.mprice .money{gap:4px}
+.mprice.poor{color:#ff2a1a}
+/* above the hero's level: the name in the client's grey red, the icon tinted red as the client tints what can't be used */
+.mgood.off .mname{color:#a8635b}
+.mgood.off .mic{filter:sepia(1) saturate(5) hue-rotate(-45deg) brightness(.75)}
+.mpick{position:absolute}
+/* a potion the goods vendor sells (ui/town.ts potionRow): the client's item slot with the tier's icon and the count carried, in the row of the other tabs */
+.pslot{position:relative;flex:none;display:grid;place-items:center}
+.pslot>img{grid-area:1/1;image-rendering:pixelated}
+.pslot>.cnt{right:5px;bottom:4px;z-index:1}
+.pslot>.bhl,.pslot>.bck{mix-blend-mode:plus-lighter;opacity:0;pointer-events:none}
+.pslot:hover>.bhl{opacity:1}
+.pkeep{margin-top:3px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
+.mkeep{display:flex;flex-direction:column;justify-content:center;gap:5px;font-size:11px;color:#fff;text-shadow:0 1px 0 #000}
+.mkrow{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.mkrow>img{flex:none;image-rendering:pixelated}
+.mkrow .dr{font-size:11px;padding:0;gap:3px}
+.mkrow .tkeep{margin-left:auto;display:inline-flex;align-items:center;gap:2px}
+/* the countdown: the skills bar's fill, tinted, on the grey plate, its seconds over it (.mbarp is already placed: .fwin>*) */
+.mbarp{padding:4px 5px}
+.mbarp>i{display:block;width:100%;height:100%;background:#e8b84a;background-image:var(--bf);background-size:100% 100%;background-blend-mode:multiply;transition:width .1s linear;image-rendering:pixelated}
+.mbarp>.scount{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:#fff;text-shadow:0 1px 0 #000,0 0 3px #000;white-space:nowrap;pointer-events:none}
+.mmoney{display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
+.tframed .mpanel{padding:4px 6px 8px 8px;font-size:13px;color:#fff;text-shadow:0 1px 0 #000}
+.tframed .mpanel .rrow{border-bottom-color:#2e2e2e}
+/* the eight tabs under the widened frame (tools/lib/ui-spec.ts MERCHANT_WIDEN): a smaller font, the tab picture's ends for a
+   margin, each over the faded end of the one before, as the client lays its tabs; a dot on its right end (in its border) */
+/* The row is bound to the frame's right edge and a tab may give up a few px of its text's room: the nine end ≈ 4 px inside the
+   edge in Windows' text rendering, and Linux's wider one overflowed the frame (issue #47). Where they fit, nothing moves. */
+.tframed .ftabs{left:8px;right:0;gap:0}
+.tframed .ftabs .cat.ftab{position:relative;padding-left:1px;padding-right:1px;font-size:11px;min-width:0;white-space:nowrap}
+.tframed .ftabs .cat.ftab+.cat.ftab{margin-left:-11px}
+.tframed .ftab .tdot{position:absolute;right:-8px;top:4px;width:7px;height:7px;border-radius:50%;background:#e0564a;border:1px solid #000}
+.tframed .ftab .tdot.gold{background:#ffd36b}
