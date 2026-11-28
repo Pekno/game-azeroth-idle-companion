@@ -25,7 +25,6 @@ export interface ItemBase {
 }
 
 export interface AbilityDef {
-  icon: string;
   name: string;
   desc: string;
 }

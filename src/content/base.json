@@ -83,7 +83,7 @@
     "Guerrier": {
       "color": "#c69b6d", "dualWield": true,
       "hero": {
-        "nameF": "Guerrière", "desc": "Un combattant en armure, à l’aise en première ligne comme pour frapper fort.", "icon": "sword", "armor": "Mailles", "armorUp": { "armor": "Plaques", "level": 40 }, "power": "rage", "roles": ["tank", "dps"],
+        "nameF": "Guerrière", "desc": "Un combattant en armure, à l’aise en première ligne comme pour frapper fort.", "armor": "Mailles", "armorUp": { "armor": "Plaques", "level": 40 }, "power": "rage", "roles": ["tank", "dps"],
         "specs": { "tank": { "name": "Protection", "stats": { "sta": 1, "str": 0.6, "agi": 0.5 }, "armor": 1 }, "dps": { "name": "Fureur", "stats": { "str": 1, "agi": 0.8, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "stance", "bar": true, "label": "Posture", "lines": ["Battle Stance", "Defensive Stance", "Berserker Stance"], "required": true, "defaults": { "tank": ["Battle Stance"], "dps": ["Battle Stance"] }, "grouped": { "tank": ["Defensive Stance", "Battle Stance"], "dps": ["Berserker Stance", "Battle Stance"] } },
         "rotations": {
@@ -105,7 +105,7 @@
     "Paladin": {
       "color": "#f48cba",
       "hero": {
-        "desc": "Un chevalier de la lumière : il protège ses alliés, les soigne ou châtie l’ennemi.", "icon": "hammer", "armor": "Mailles", "armorUp": { "armor": "Plaques", "level": 40 }, "roles": ["tank", "heal", "dps"],
+        "desc": "Un chevalier de la lumière : il protège ses alliés, les soigne ou châtie l’ennemi.", "armor": "Mailles", "armorUp": { "armor": "Plaques", "level": 40 }, "roles": ["tank", "heal", "dps"],
         "specs": { "tank": { "name": "Protection", "stats": { "sta": 1, "str": 0.6, "int": 0.4, "agi": 0.3 }, "armor": 1 }, "heal": { "name": "Sacré", "stats": { "int": 1, "spi": 0.6, "sta": 0.3 }, "armor": 0 }, "dps": { "name": "Vindicte", "stats": { "str": 1, "agi": 0.6, "int": 0.4, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "aura", "bar": true, "label": "Aura", "lines": ["Devotion Aura", "Retribution Aura"], "defaults": { "tank": ["Retribution Aura"], "dps": ["Retribution Aura"], "heal": ["Devotion Aura"] } },
         "rotations": {
@@ -123,7 +123,7 @@
     "Chasseur": {
       "color": "#aad372", "dualWield": true,
       "hero": {
-        "nameF": "Chasseresse", "desc": "Un tireur des grands espaces, qui chasse avec son compagnon animal.", "icon": "arrow", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["dps"],
+        "nameF": "Chasseresse", "desc": "Un tireur des grands espaces, qui chasse avec son compagnon animal.", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["dps"],
         "specs": { "dps": { "name": "Précision", "stats": { "agi": 1, "int": 0.5, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "aspect", "label": "Aspect", "lines": ["Aspect of the Hawk", "Aspect of the Monkey"], "defaults": { "dps": ["Aspect of the Hawk"] } },
         "rotations": {
@@ -141,7 +141,7 @@
     "Voleur": {
       "color": "#fff468", "dualWield": true,
       "hero": {
-        "nameF": "Voleuse", "desc": "Rapide et sournois, il frappe là où ça fait mal et disparaît dans l’ombre.", "icon": "dagger", "armor": "Cuir", "power": "energy", "roles": ["dps"],
+        "nameF": "Voleuse", "desc": "Rapide et sournois, il frappe là où ça fait mal et disparaît dans l’ombre.", "armor": "Cuir", "power": "energy", "roles": ["dps"],
         "specs": { "dps": { "name": "Combat", "stats": { "agi": 1, "str": 0.6, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "stealth", "bar": true, "label": "Camouflage", "lines": ["Stealth"], "defaults": { "dps": ["Stealth"] } },
         "poisons": { "label": "Poisons", "lines": ["Instant Poison", "Deadly Poison"], "defaults": { "dps": ["Instant Poison"] }, "offDefaults": { "dps": ["Deadly Poison", "Instant Poison"] } },
@@ -159,7 +159,7 @@
     "Prêtre": {
       "color": "#ffffff",
       "hero": {
-        "nameF": "Prêtresse", "desc": "Un guérisseur dévoué, qui peut aussi se tourner vers l’Ombre : sans lui, le groupe ne tient pas longtemps.", "icon": "sun", "armor": "Tissu", "roles": ["heal", "dps"],
+        "nameF": "Prêtresse", "desc": "Un guérisseur dévoué, qui peut aussi se tourner vers l’Ombre : sans lui, le groupe ne tient pas longtemps.", "armor": "Tissu", "roles": ["heal", "dps"],
         "specs": { "heal": { "name": "Sacré", "stats": { "int": 1, "spi": 0.8, "sta": 0.3 }, "armor": 0 }, "dps": { "name": "Ombre", "stats": { "int": 1, "sta": 0.5, "spi": 0.5 }, "armor": 0 } },
         "rotations": {
           "heal": ["Power Word: Fortitude", "Divine Spirit", "Power Infusion", "Shackle Undead", "Power Word: Shield", "Renew", "Inner Focus", "Greater Heal", "Flash Heal", "Heal", "Lesser Heal", "Prayer of Healing", "Smite"],
@@ -180,7 +180,7 @@
     "Chaman": {
       "color": "#0070dd",
       "hero": {
-        "nameF": "Chamane", "desc": "Un mystique qui parle aux éléments : il soigne le groupe ou foudroie l’ennemi, entouré de ses totems.", "icon": "bolt", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["heal", "dps"],
+        "nameF": "Chamane", "desc": "Un mystique qui parle aux éléments : il soigne le groupe ou foudroie l’ennemi, entouré de ses totems.", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["heal", "dps"],
         "specs": { "heal": { "name": "Restauration", "stats": { "int": 1, "spi": 0.6, "sta": 0.3 }, "armor": 0 }, "dps": { "name": "Élémentaire", "stats": { "int": 1, "sta": 0.4, "spi": 0.4 }, "armor": 0 } },
         "posture": { "kind": "imbue", "label": "Arme", "lines": ["Rockbiter Weapon", "Windfury Weapon", "Flametongue Weapon", "Frostbrand Weapon"], "defaults": { "dps": ["Rockbiter Weapon"], "heal": [] } },
         "totems": { "label": "Totems", "elements": {
@@ -208,7 +208,7 @@
     "Mage": {
       "color": "#3fc7eb",
       "hero": {
-        "desc": "Le feu, la glace et les arcanes à portée de main. Fragile, mais redoutable.", "icon": "flame", "armor": "Tissu", "roles": ["dps"],
+        "desc": "Le feu, la glace et les arcanes à portée de main. Fragile, mais redoutable.", "armor": "Tissu", "roles": ["dps"],
         "specs": { "dps": { "name": "Givre", "stats": { "int": 1, "sta": 0.5, "spi": 0.4 }, "armor": 0 } },
         "posture": { "kind": "armor", "label": "Armure", "lines": ["Frost Armor", "Mage Armor"], "defaults": { "dps": ["Frost Armor"] } },
         "rotations": {
@@ -226,7 +226,7 @@
     "Démoniste": {
       "color": "#8788ee",
       "hero": {
-        "desc": "Il pactise avec des forces obscures et ronge ses ennemis à petit feu.", "icon": "skull", "armor": "Tissu", "roles": ["dps"],
+        "desc": "Il pactise avec des forces obscures et ronge ses ennemis à petit feu.", "armor": "Tissu", "roles": ["dps"],
         "specs": { "dps": { "name": "Affliction", "stats": { "int": 1, "sta": 0.8, "spi": 0.3 }, "armor": 0 } },
         "posture": { "kind": "demon", "label": "Démon", "lines": ["Summon Imp", "Summon Voidwalker", "Summon Succubus", "Summon Felhunter"], "defaults": { "dps": ["Summon Voidwalker", "Summon Imp"] } },
         "rotations": {
@@ -244,7 +244,7 @@
     "Druide": {
       "color": "#ff7c0a",
       "hero": {
-        "nameF": "Druidesse", "desc": "Un gardien de la nature qui change de forme : il protège, soigne ou frappe.", "icon": "leaf", "armor": "Cuir", "roles": ["tank", "heal", "dps"],
+        "nameF": "Druidesse", "desc": "Un gardien de la nature qui change de forme : il protège, soigne ou frappe.", "armor": "Cuir", "roles": ["tank", "heal", "dps"],
         "specs": { "tank": { "name": "Combat farouche", "stats": { "sta": 1, "agi": 0.6, "str": 0.5 }, "armor": 1 }, "heal": { "name": "Restauration", "stats": { "int": 1, "spi": 0.8, "sta": 0.3 }, "armor": 0 }, "dps": { "name": "Combat farouche", "stats": { "agi": 1, "str": 0.7, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "form", "bar": true, "label": "Forme", "lines": ["Bear Form", "Cat Form", "Prowl", "Moonkin Form"], "defaults": { "tank": ["Bear Form"], "dps": ["Moonkin Form", "Prowl", "Cat Form"], "heal": [] }, "waits": { "Prowl": "Ravage" } },
         "formRotations": { "cat": ["Rebirth", "Mark of the Wild", "Thorns", "Omen of Clarity", "Tiger's Fury", "Rake", "Rip", "Ferocious Bite", "Shred", "Claw", "Faerie Fire (Feral)"], "prowl": ["Rebirth", "Ravage", "Pounce", "Rake", "Rip", "Ferocious Bite", "Shred", "Claw"] },
@@ -393,7 +393,7 @@
     "Équipé : rend 3 points de mana toutes les 5 s.",
     "Équipé : augmente la puissance d’attaque de 24."
   ],
-  "restAbility": { "icon": "coin", "name": "Manger et boire", "desc": "Récupère vie et mana hors combat." },
+  "restAbility": { "name": "Manger et boire", "desc": "Récupère vie et mana hors combat." },
   "objectDisplays": { "chest": 259 },
   "dummy": { "name": "Combat Dummy", "display": 3019, "ctype": 9 },
   "professionNames": {

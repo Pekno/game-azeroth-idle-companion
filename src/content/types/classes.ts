@@ -32,8 +32,6 @@ export interface HeroClassDef {
    * `roles`. It values the items (sim/items.ts roleFit).
    */
   specs: Partial<Record<Role, SpecDef>>;
-  /** UI icon id for the class button. */
-  icon: string;
   /**
    * The heaviest armor it wears from level 1 (ARMOR_TYPES: Tissu < Cuir < Mailles < Plaques), and every lighter one:
    * a druid wears leather and cloth, never mail. Shown at creation.

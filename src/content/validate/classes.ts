@@ -25,7 +25,7 @@ export const classDefs: Validator = (ctx) => {
       continue;
     }
     playable.add(id);
-    for (const k of ['desc', 'icon', 'armor']) if (!isStr(h[k])) err(`${at}.${k}`, 'expected a string');
+    for (const k of ['desc', 'armor']) if (!isStr(h[k])) err(`${at}.${k}`, 'expected a string');
     const armorRank = (a: unknown) => (ARMOR_TYPES as readonly unknown[]).indexOf(a);
     if (isStr(h.armor) && armorRank(h.armor) < 0) err(`${at}.armor`, `expected one of ${ARMOR_TYPES.join(', ')}`);
     if (h.armorUp != null) {

@@ -99,7 +99,7 @@ export function createContext(p: Obj): Ctx {
       for (const c of list) if (!ctx.classIds.has(c)) ctx.err(path, `unknown class "${c}"`);
     },
     ability: (path, a) => {
-      if (!isObj(a) || !isStr(a.icon) || !isStr(a.name) || !isStr(a.desc)) ctx.err(path, 'expected { icon, name, desc }');
+      if (!isObj(a) || !isStr(a.name) || !isStr(a.desc)) ctx.err(path, 'expected { name, desc }');
     },
     playsOf: (r) => (isStrList(r.classes) ? r.classes : [...ctx.playable]),
     spellAt: (c, line) => {

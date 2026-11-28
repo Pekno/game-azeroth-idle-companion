@@ -128,11 +128,6 @@ describe('the assets', () => {
     const known = (id: string) => !!client.ui[id] || !!DRAWN.ui.bitmaps[id] || !!DRAWN.uiOff[id];
     for (const [id, base] of Object.entries(DRAWN.uiOff)) expect(!!client.ui[base] || !!DRAWN.ui.bitmaps[base], `${id} → ${base}`).toBe(true);
     const named: Array<[string, string]> = [];
-    for (const c of Object.values(BASE.classes)) {
-      if (!c.hero) continue;
-      named.push([c.hero.icon, `class ${c.hero.icon}`]);
-    }
-    named.push([BASE.restAbility.icon, BASE.restAbility.name]);
     named.push(...literalArgs(['im', 'imPx', 'imTall', 'uiIcon', 'uiCanvas', 'uiIconSide', 'imWhole', 'wholeSide']));
     // The roles' and the objectives' icons (ui/kit.ts RL and OBJ), named by variable.
     const kit = sources('ui').find(([f]) => f === 'ui/kit.ts')![1];
