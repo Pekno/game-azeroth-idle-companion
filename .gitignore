@@ -1,10 +1,13 @@
 node_modules/
+# The same name as a link (a worktree off Windows links to the main checkout's: a symlink is not a directory).
+/node_modules
 dist/
 test-results/
 playwright-report/
 *.log
 # The raw exports (the client's textures and icons, the CMaNGOS dump) and the importer's diagnostics: never committed.
 local/
+/local
 # Empty husk of the old folder, held open by running dev servers: delete it once they restart.
 packs-local/
 .DS_Store
