@@ -600,8 +600,8 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(fanOut({ GATE_FANOUT: '1' })).toBe(true);
   });
 
-  it('cuts the unit tests and the full e2e in three, and a few specs in fewer', () => {
-    expect(unitParts('all').map((p) => [p.id, p.shard])).toEqual([['unit-1of3', '1/3'], ['unit-2of3', '2/3'], ['unit-3of3', '3/3']]);
+  it('cuts the unit tests in four and the full e2e in three, and a few specs in fewer', () => {
+    expect(unitParts('all').map((p) => [p.id, p.shard])).toEqual([['unit-1of4', '1/4'], ['unit-2of4', '2/4'], ['unit-3of4', '3/4'], ['unit-4of4', '4/4']]);
     // A docs-only change's guard files run where the gate runs.
     expect(unitParts(['tests/unit/docs.test.ts'])).toEqual([]);
     expect(e2eParts('none')).toEqual([]);
@@ -625,8 +625,8 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
   });
 
   it('turns a part into its node command, and reads back only a real part', () => {
-    const unit: Part = { id: 'unit-2of3', kind: 'unit', shard: '2/3', args: [] };
-    expect(partCommand(unit)).toEqual(['node_modules/vitest/vitest.mjs', 'run', '--shard=2/3']);
+    const unit: Part = { id: 'unit-2of4', kind: 'unit', shard: '2/4', args: [] };
+    expect(partCommand(unit)).toEqual(['node_modules/vitest/vitest.mjs', 'run', '--shard=2/4']);
     expect(partCommand({ id: 'e2e', kind: 'e2e', args: ['tests/e2e/bag\\.spec\\.ts$'] })).toEqual(['node_modules/@playwright/test/cli.js', 'test', 'tests/e2e/bag\\.spec\\.ts$']);
     expect(partCommand({ id: 'balance-climb', kind: 'balance', args: ['climb'], label: 'integrate x' })).toEqual(['tools/balance.ts', '--blocks', 'climb', '--json', 'gate-out/snapshot.json', '--label', 'integrate x', '--no-lock']);
     expect(parsePart(JSON.stringify(unit))).toEqual(unit);
@@ -635,30 +635,30 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(parsePart('{')).toBeNull();
     expect(parsePart(JSON.stringify({ ...unit, kind: 'shell' }))).toBeNull();
     expect(parsePart(JSON.stringify({ ...unit, id: 'a b; rm' }))).toBeNull();
-    expect(parsePart(JSON.stringify({ ...unit, shard: '1/3 --reporter=x' }))).toBeNull();
+    expect(parsePart(JSON.stringify({ ...unit, shard: '1/4 --reporter=x' }))).toBeNull();
     expect(parsePart(JSON.stringify({ id: 'e2e', kind: 'e2e', args: ['--config=evil.ts'] }))).toBeNull();
   });
 
   it("reads each part's result, and a job that died before reporting is red with what GitHub says of it", () => {
     const parts = [...unitParts('all').slice(0, 2), ...balanceParts(['climb'], 'x')];
     const jobs = [
-      { name: 'unit-1of3', status: 'completed', conclusion: 'success' },
-      { name: 'unit-2of3', status: 'completed', conclusion: 'failure' },
+      { name: 'unit-1of4', status: 'completed', conclusion: 'success' },
+      { name: 'unit-2of4', status: 'completed', conclusion: 'failure' },
       { name: 'balance-climb', status: 'completed', conclusion: 'cancelled', url: 'https://github.com/o/r/actions/runs/1/job/2' },
     ];
     const got: Record<string, { dir: string; result: string | null; log: string | null }> = {
-      'unit-1of3': { dir: 'd1', result: '{"id":"unit-1of3","code":0,"seconds":201}', log: 'Tests 1650 passed' },
-      'unit-2of3': { dir: 'd2', result: '{"id":"unit-2of3","code":1,"seconds":190}', log: 'FAIL tests/unit/x.test.ts' },
+      'unit-1of4': { dir: 'd1', result: '{"id":"unit-1of4","code":0,"seconds":201}', log: 'Tests 1650 passed' },
+      'unit-2of4': { dir: 'd2', result: '{"id":"unit-2of4","code":1,"seconds":190}', log: 'FAIL tests/unit/x.test.ts' },
     };
     const results = readResults(parts, jobs, (id) => got[id] ?? null);
-    expect(results.map((r) => [r.part.id, r.ok, r.seconds])).toEqual([['unit-1of3', true, 201], ['unit-2of3', false, 190], ['balance-climb', false, 0]]);
+    expect(results.map((r) => [r.part.id, r.ok, r.seconds])).toEqual([['unit-1of4', true, 201], ['unit-2of4', false, 190], ['balance-climb', false, 0]]);
     expect(results[2].log).toContain('its job ended « cancelled » before the part reported: https://github.com/o/r/actions/runs/1/job/2');
     // A green result under a job GitHub does not call a success is not green (the upload step failed, the job was cancelled after).
-    expect(readResults(parts.slice(0, 1), [{ name: 'unit-1of3', status: 'completed', conclusion: 'cancelled' }], (id) => got[id] ?? null)[0].ok).toBe(false);
+    expect(readResults(parts.slice(0, 1), [{ name: 'unit-1of4', status: 'completed', conclusion: 'cancelled' }], (id) => got[id] ?? null)[0].ok).toBe(false);
     expect(readResults(parts.slice(0, 1), [], () => null)[0].log).toContain('no job of the gate run carries its name');
     const lines = resultLines(results);
-    expect(lines[0]).toMatch(/^ {2}green {2}unit-1of3 +201\.0 s$/);
-    expect(lines.join('\n')).toContain('--- unit-2of3: the end of its output ---\nFAIL tests/unit/x.test.ts');
+    expect(lines[0]).toMatch(/^ {2}green {2}unit-1of4 +201\.0 s$/);
+    expect(lines.join('\n')).toContain('--- unit-2of4: the end of its output ---\nFAIL tests/unit/x.test.ts');
   });
 
   it("merges the parts' snapshots into the one a single run would have written", () => {

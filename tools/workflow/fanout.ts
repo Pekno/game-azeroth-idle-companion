@@ -24,7 +24,7 @@ export const GATE_WORKFLOW = 'pipeline-gate.yml';
 export const PART_OUT = 'gate-out';
 
 export interface Part {
-  /** `unit-1of3`, `e2e-2of3`, `balance-climb`: the job's name and its artifact's (`gate-<id>`). */
+  /** `unit-1of4`, `e2e-2of3`, `balance-climb`: the job's name and its artifact's (`gate-<id>`). */
   id: string;
   kind: 'unit' | 'e2e' | 'balance';
   /** `1/3`: the shard of the unit tests or of the e2e. */
@@ -51,9 +51,12 @@ export const fanOut = (env: NodeJS.ProcessEnv = process.env): boolean => (env.GA
 
 const shards = (kind: 'unit' | 'e2e', n: number, args: string[]): Part[] => Array.from({ length: n }, (_, i) => ({ id: n === 1 ? kind : `${kind}-${i + 1}of${n}`, kind, ...(n === 1 ? {} : { shard: `${i + 1}/${n}` }), args }));
 
-/** Every unit test, in three shards (≈ 9 min on one runner). A docs-only change's few guard files are not worth a runner: none, the caller runs them. */
+/**
+ * Every unit test, in four shards (≈ 9 min on one runner; of three, one took 233 s against 150 s for the others, 2026-11-29). A
+ * docs-only change's few guard files are not worth a runner: none, the caller runs them.
+ */
 export function unitParts(unit: 'all' | readonly string[]): Part[] {
-  return unit === 'all' ? shards('unit', 3, []) : [];
+  return unit === 'all' ? shards('unit', 4, []) : [];
 }
 
 /** The e2e: the full playthrough in three shards (≈ 10 min on one runner), a list of specs on one runner up to two, two up to five, then three. */
