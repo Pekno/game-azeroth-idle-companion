@@ -16,14 +16,15 @@ import { changelogTop, mainBeforeMissingLines, missingMainBefores } from '../wor
 import { planFor } from '../workflow/scope.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { answerOf, batchLine, batchOf, composeBatchGateBrief, type IssueText, latestMarked, type MemberText, type Persona, tail, verdictOf } from './lib.ts';
-import { batchMembers, claudeAgent, loadIssue, type MergeResult, mergeSection, mergeSide, must, rebaseStopped, releaseWorktree, resolveRebase, run, stageFinish } from './pc.ts';
+import { batchMembers, claudeAgent, loadIssue, type MergeResult, mergeSection, mergeSide, must, readableRef, rebaseStopped, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish } from './pc.ts';
 
 /**
  * The paths a member's own work changed: its work branch from the commit that opens it (« The fragment of #n's work », which
  * `build.ts` makes first) to its head. The feature's earlier commits sit below that one once the work is rebased on it.
  */
 export function ownPaths(home: string, issue: number): string[] {
-  const work = `work/pipe-${issue}`;
+  // A member's work is on a runner only as origin's copy (QA pushed it).
+  const work = readableRef(home, `work/pipe-${issue}`);
   const first = run('git', ['log', '--format=%H', '--fixed-strings', '--grep', `The fragment of #${issue}'s work`, `origin/main..${work}`], home).out.trim().split(/\r?\n/).filter(Boolean).at(-1);
   const from = first ? `${first}^` : `origin/main...${work}`;
   const r = run('git', first ? ['diff', '--name-only', from, work] : ['diff', '--name-only', from], home);
@@ -62,7 +63,8 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
 
   // 1. The release worktree on the feature, holding origin/main.
   must('git fetch', run('git', ['fetch', 'origin'], home));
-  if (run('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], home).code !== 0) stop(`the batch's branch \`${branch}\` does not exist: no member was integrated yet.`);
+  // The feature is origin's copy on a runner (every member's QA pushed its integration there).
+  if (restoreBranch(home, branch) === 'none') stop(`the batch's branch \`${branch}\` does not exist (not local, not on origin): no member was integrated yet.`);
   const wt = releaseWorktree(home, branch, issue);
   if (wt.error) stop(wt.error, wt.detail ? `${wt.detail.out}\n${wt.detail.err}` : '');
   const rel = wt.path;
@@ -79,6 +81,10 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
         finish('blocked');
       }
     }
+    // The caught-up feature goes up, a conflict's resolution with it: the release is another job on another machine, and would
+    // otherwise rebase again (and ask the merge agent again). A lease on what origin holds, which this branch was cut from.
+    const up = run('git', ['push', '--force-with-lease', 'origin', `${branch}:${branch}`], rel);
+    if (up.code !== 0) stop(`the batch's branch \`${branch}\`, caught up with \`origin/main\`, could not be pushed.`, `${up.out}\n${up.err}`);
   }
 
   // 2. The blocks the whole batch calls for, once.

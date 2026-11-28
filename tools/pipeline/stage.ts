@@ -7,21 +7,19 @@
  *                              a stage that a model runs, before it: writes the agent's brief, and the agent, model and turns to GITHUB_OUTPUT
  *   finish --issue n --stage s --out <file> [--execution <file>] [--round n] [--qa-round n]
  *                              the same stage, after it: posts the hand-off the agent wrote, adds the ledger's row, then `done`
- *   poll                       reads the owner's thumbs up on each waiting hand-off as a `/go` (a reaction starts no workflow)
- *   watch [--every s]          the PC's own poll: `poll` every minute and `stuck` every five, with the PC's gh login, while `PIPELINE_ENABLED` is true
- *   pc [--every s]             the PC's whole share in one window: the self-hosted runner (started again when it stops) and `watch`
+ *   poll                       reads the owner's thumbs up on each waiting hand-off as a `/go` (a reaction starts no workflow); run every
+ *                              five minutes by `pipeline-poll.yml`, with `stuck` and `live`
  *   stuck                      blocks an issue whose stage's run ended without moving it, so a `/go` reruns the stage
- *   live                       each queued PC run's place in line, and each batch's table with its runners and its queue
+ *   live                       each open batch's table, rewritten with the runs on its members
  *   promote                    the oldest queued issue takes a free slot
  *   board                      prints every issue in the pipeline with its state
  *   labels                     creates or updates the pipeline's labels
  * `--dry-run` prints every write instead of doing it. Self-contained (the router checks out `tools/pipeline` alone).
  */
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
 import {
   activeStage,
@@ -87,7 +85,7 @@ import {
   verdictOf,
   WAIT,
   workName,
-  LOCAL,
+  RUNNER,
   HOSTED,
   AUTOPILOT,
   DECIDING,
@@ -96,7 +94,6 @@ import {
   type LiveRun,
   runnersSection,
   runWhere,
-  runOfTitle,
   foreignIssue,
   trustedComments,
 } from './lib.ts';
@@ -117,7 +114,7 @@ import {
   stopsOf,
   stuckDecide,
 } from './autopilot.ts';
-import { at as stepAt, begin, type ListedRun, mirrorToMembers, queuedLineOf, queuedOnPc, runsOf, settle as settleSteps, waiting } from './progress.ts';
+import { at as stepAt, begin, type ListedRun, mirrorToMembers, runsOf, settle as settleSteps } from './progress.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -132,7 +129,6 @@ const { values, positionals } = parseArgs({
     brief: { type: 'string' },
     out: { type: 'string' },
     execution: { type: 'string' },
-    every: { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
   },
 });
@@ -180,8 +176,6 @@ function apply(issue: number, e: Effect | null): void {
     write(['workflow', 'run', d.workflow, ...ref, '-f', `stage=${d.stage}`, '-f', `issue=${d.issue}`, '-f', `round=${d.round}`, '-f', `qa_round=${d.qaRound}`, '-f', `feedback=${d.feedback}`]);
   }
   status(issue);
-  // The PC runs one job at a time: a stage dispatched behind another says so on its issue, until its own first step overwrites it.
-  if (e.dispatch?.workflow === LOCAL && !dry) queuedOnPc(e.dispatch.issue, LOCAL);
   if (e.fanout && e.fanout.length > 0) {
     // A tracking issue's /go: each member's own move, and the batch's table once at the end rather than after each of them.
     holdTables = true;
@@ -238,7 +232,7 @@ function decide(issue: number, labels: readonly string[], auto: { topic: string;
   }
   console.log(`#${issue}: the Game Designer decides ${stop}.`);
   write(['issue', 'edit', String(issue), '--add-label', DECIDING]);
-  // A hosted run: it reads the issue and the docs, and needs no PC. The stop rides in `feedback`, for the brief.
+  // The light hosted workflow: it reads the issue and the docs, and runs no script. The stop rides in `feedback`, for the brief.
   const ref = process.env.PIPELINE_REF ? ['--ref', process.env.PIPELINE_REF] : [];
   write(['workflow', 'run', HOSTED, ...ref, '-f', 'stage=decide', '-f', `issue=${issue}`, '-f', 'round=0', '-f', 'qa_round=0', '-f', `feedback=${stop}`]);
   status(issue);
@@ -281,7 +275,7 @@ function refreshTable(topic: string, touched: number): void {
     const tracker = all.find((i) => isTracker(i.labels));
     if (!tracker) return console.log(`The batch ${topic} has no open tracking issue.`);
     const ledger = (t: IssueText) => ledgerTotal(t.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK))?.body ?? null);
-    // Where each member's run is: on which runner, or how far down the PC's queue (its label alone says « running » either way).
+    // Where each member's run is: on a runner (its label alone says « running » either way).
     const runs = liveRuns();
     const members = all.filter((i) => !isTracker(i.labels));
     const rows = members.map((m) => {
@@ -297,13 +291,11 @@ function refreshTable(topic: string, touched: number): void {
   }
 }
 
-/** The pipeline's runs not finished, on the PC's runners (each with its runner) and on GitHub's; [] when they cannot be read. */
-function liveRuns(pcRuns?: readonly ListedRun[]): LiveRun[] {
+/** The pipeline's runs not finished, in both stage workflows (every one on a GitHub-hosted runner); [] when they cannot be read. */
+function liveRuns(): LiveRun[] {
   try {
-    const pc = pcRuns ?? runsOf(LOCAL);
-    const hosted = runsOf(HOSTED, false);
-    const row = (r: ListedRun, onPc: boolean): LiveRun => ({ title: r.displayTitle, status: r.status, createdAt: r.createdAt, pc: onPc, ...(r.runner ? { runner: r.runner } : {}) });
-    return [...pc.map((r) => row(r, true)), ...hosted.map((r) => row(r, false))];
+    const row = (r: ListedRun): LiveRun => ({ title: r.displayTitle, status: r.status, createdAt: r.createdAt, pc: false });
+    return [...runsOf(RUNNER, false), ...runsOf(HOSTED, false)].map(row);
   } catch (e) {
     console.log(`The runs were not read: ${String(e)}`);
     return [];
@@ -311,25 +303,16 @@ function liveRuns(pcRuns?: readonly ListedRun[]): LiveRun[] {
 }
 
 /**
- * The watch's refresh (every five minutes on the PC): each issue whose PC run waits for a runner says where it is in line and what
- * every runner runs, and each open batch's table is rewritten with its runners and its queue. Running stages keep their own
- * heartbeat (progress.ts). Edits only: no notification.
+ * The poll workflow's refresh (every five minutes): each open batch's table is rewritten with the runs on its members. Running stages
+ * keep their own heartbeat (progress.ts). Edits only: no notification.
  */
 function live(): void {
-  const runs = runsOf(LOCAL);
-  for (const r of runs.filter((x) => x.status !== 'in_progress')) {
-    const o = runOfTitle(r.displayTitle);
-    if (!o) continue;
-    const line = queuedLineOf(o.issue, runs);
-    if (line && !dry) waiting(o.issue, line);
-    else if (line) console.log(`$ (#${o.issue}: ${line})`);
-  }
   const trackers = board().filter((i) => isTracker(i.labels));
   for (const t of trackers) {
     const topic = batchOf(t.labels);
     if (topic) refreshTable(topic, t.number);
   }
-  console.log(`Live: ${runs.length} PC run${runs.length === 1 ? '' : 's'} open, ${trackers.length} batch table${trackers.length === 1 ? '' : 's'} rewritten.`);
+  console.log(`Live: ${trackers.length} batch table${trackers.length === 1 ? '' : 's'} rewritten.`);
 }
 
 /** Every open issue of a batch, its tracking issue included, each with its labels and title; the issues this run just edited
@@ -720,120 +703,6 @@ function stuck(): void {
   console.log(`Checked ${running.length} running issue${running.length === 1 ? '' : 's'}.`);
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-const clock = (): string => new Date().toTimeString().slice(0, 8);
-const variable = (name: string): string => spawnSync('gh', ['variable', 'get', name], { encoding: 'utf8' }).stdout.trim();
-
-/** One of this script's own commands in a child, and what it said: a round of the watch never blocks the window it shares with the runner. */
-function self(args: readonly string[], env: NodeJS.ProcessEnv): Promise<string[]> {
-  return new Promise((resolve) => {
-    const c = spawn(process.execPath, [import.meta.filename, ...args, ...(dry ? ['--dry-run'] : [])], { env });
-    let out = '';
-    c.stdout.on('data', (d: Buffer) => (out += d.toString()));
-    c.stderr.on('data', (d: Buffer) => (out += d.toString()));
-    c.on('error', (e) => resolve([`${args[0]} did not start: ${e.message}`]));
-    c.on('close', () => resolve(out.split(/\r?\n/).filter((l) => l.trim() !== '')));
-  });
-}
-
-/** The stuck stages are looked for every this many rounds of the watch (five minutes at its pace). */
-const STUCK_ROUNDS = 5;
-
-/**
- * The PC's own poll: the owner's thumbs up every `--every` seconds, the stuck stages every `STUCK_ROUNDS` rounds, while
- * `PIPELINE_ENABLED` is true. Each is a fresh child, so one that fails stops nothing. `extra` runs with the stuck check (`pc`'s runner check).
- */
-async function watch(say: (line: string) => void, extra?: () => Promise<void>): Promise<void> {
-  const every = Math.max(20, Number(values.every ?? 60) || 60);
-  say(`Watching the thumbs up every ${every} s and the stuck stages every ${Math.round((STUCK_ROUNDS * every) / 60)} min (Ctrl+C stops it).`);
-  for (let round = 0; ; round++) {
-    if (variable('PIPELINE_ENABLED') === 'true') {
-      const env = { ...process.env, PIPELINE_WIP: variable('PIPELINE_WIP') };
-      const said = (await self(['poll'], env)).filter((l) => !l.startsWith('Polled '));
-      if (round % STUCK_ROUNDS === 0) said.push(...(await self(['stuck'], env)).filter((l) => !l.startsWith('Checked ')));
-      if (round % STUCK_ROUNDS === 0) said.push(...(await self(['live'], env)).filter((l) => !l.startsWith('Live: ')));
-      if (said.length > 0) say(`${clock()}  ${said.join(' | ')}`);
-    }
-    if (round % STUCK_ROUNDS === 0 && extra) await extra();
-    await sleep(every * 1000);
-  }
-}
-
-/** How long `pc` waits before it starts the runner again after it stopped. */
-const RESTART_S = 30;
-
-/**
- * The PC's whole share of the pipeline in one window (the owner, 2026-11-21): the self-hosted runner (`local\runner\run.cmd`) and the watch,
- * each line tagged, one Ctrl+C for both. A runner that exits is started again; one GitHub sees offline at two checks in a row while it
- * still runs (a listener that lost its connection, as on #192) is ended, and so started again.
- */
-function pc(): void {
-  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim();
-  const runnerDir = join(dirname(common), 'local', 'runner');
-  if (!existsSync(join(runnerDir, 'run.cmd'))) fail(`No runner in ${runnerDir}: set one up first (docs/commands/pipeline.md, « Setting it up »).`);
-  const tag =
-    (who: string) =>
-    (line: string): void =>
-      console.log(`[${who}] ${line}`);
-  let runner: ChildProcess | null = null;
-  let stopping = false;
-  const start = (): void => {
-    // By its whole path: cmd may be told not to look in the current folder (NoDefaultCurrentDirectoryInExePath).
-    const c = spawn('cmd.exe', ['/d', '/s', '/c', `"${join(runnerDir, 'run.cmd')}"`], { cwd: runnerDir, stdio: ['ignore', 'pipe', 'pipe'], windowsVerbatimArguments: true });
-    runner = c;
-    for (const s of [c.stdout, c.stderr]) createInterface({ input: s }).on('line', (l) => l.trim() && tag('runner')(l.trimEnd()));
-    c.on('exit', (code) => {
-      if (runner === c) runner = null;
-      if (stopping) return;
-      tag('pc')(`${clock()}  the runner stopped (exit ${code ?? '?'}): starting it again in ${RESTART_S} s.`);
-      setTimeout(start, RESTART_S * 1000);
-    });
-  };
-  const end = (c: ChildProcess): void => {
-    if (c.pid) spawnSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { encoding: 'utf8' });
-  };
-  // The runner's name, as GitHub lists it: `.runner` holds it (with a BOM).
-  const name = (() => {
-    try {
-      return (JSON.parse(readFileSync(join(runnerDir, '.runner'), 'utf8').replace(/^﻿/, '')) as { agentName?: string }).agentName ?? '';
-    } catch {
-      return '';
-    }
-  })();
-  let offline = 0;
-  const check = async (): Promise<void> => {
-    const r = spawnSync('gh', ['api', 'repos/{owner}/{repo}/actions/runners'], { encoding: 'utf8' });
-    if (r.status !== 0 || !runner) return;
-    const list = (JSON.parse(r.stdout) as { runners: { name: string; status: string }[] }).runners;
-    const me = list.find((x) => x.name === name);
-    offline = me && me.status !== 'online' ? offline + 1 : 0;
-    if (offline >= 2) {
-      offline = 0;
-      tag('pc')(`${clock()}  GitHub has seen the runner offline for two checks while it runs: ending it, to start it again.`);
-      end(runner);
-    }
-  };
-  process.on('SIGINT', () => {
-    if (stopping) return;
-    stopping = true;
-    tag('pc')('Stopping the runner and the watch…');
-    const c = runner;
-    if (!c) process.exit(0);
-    // The console's Ctrl+C reaches the runner too, which shuts down on its own; what is left after 15 s is ended.
-    const hard = setTimeout(() => {
-      end(c);
-      process.exit(0);
-    }, 15_000);
-    c.on('exit', () => {
-      clearTimeout(hard);
-      process.exit(0);
-    });
-  });
-  tag('pc')(`The runner (${name || 'unnamed'}, ${runnerDir}) and the watch, in one window.`);
-  start();
-  void watch(tag('watch'), check);
-}
-
 /** The hand-off step's label: « hand-off posted (Planner, 23 turns) » when the execution file holds the turns, else the bare one. */
 function turnsLabel(who: string): string {
   try {
@@ -951,13 +820,6 @@ switch (positionals[0]) {
   case 'live':
     live();
     break;
-  case 'watch':
-    // GitHub's schedule is no clock (two runs in eleven hours, 2026-11-21): the PC that runs the stages also reads the reactions.
-    void watch((line) => console.log(line));
-    break;
-  case 'pc':
-    pc();
-    break;
   case 'board': {
     // Who has the hand on each issue, the oldest wait first, and what each has cost so far (the ledger, at list price).
     const raw = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,labels,comments'])) as {
@@ -995,5 +857,5 @@ switch (positionals[0]) {
     for (const l of LABELS) write(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force']);
     break;
   default:
-    fail('Usage: npm run pipeline -- route | brief … | finish … | done --issue n --stage s --outcome o | poll | watch | promote | board | adopt | labels [--dry-run]');
+    fail('Usage: npm run pipeline -- route | brief … | finish … | done --issue n --stage s --outcome o | poll | stuck | live | promote | board | adopt | labels [--dry-run]');
 }

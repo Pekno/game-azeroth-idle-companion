@@ -1,12 +1,14 @@
 /*
  * `node tools/pipeline/build.ts --issue n [--round n] [--qa-round n] [--feedback review|qa|<comment id>]`: the pipeline's build stage,
- * (each also read from PIPE_ISSUE, PIPE_ROUND, PIPE_QA_ROUND, PIPE_FEEDBACK: the workflow passes them so, as PowerShell drops an empty argument)
- * one run of it (docs/commands/pipeline.md). Run by the PC's runner from the main checkout.
- *   1. the feature branch the plan names and the issue's worktree (`npm run worktree:new`), made on the first run;
+ * (each also read from PIPE_ISSUE, PIPE_ROUND, PIPE_QA_ROUND, PIPE_FEEDBACK: the workflow passes them so)
+ * one run of it (docs/commands/pipeline.md). Run by a GitHub-hosted runner from its checkout of the repository, which starts from
+ * nothing each run: what the runs before pushed (the feature, the work branch) is the only memory.
+ *   1. the feature branch the plan names and the issue's worktree (`openWork`): made on the first run, restored from origin after;
  *   2. the brief: the first unticked step of the plan, or the fixes a review, QA or the owner asked for;
  *   3. the builder (`claude -p --agent builder`), which may edit and commit in that worktree, and has no way to GitHub;
  *   4. the checks no model makes: a commit was made, nothing is left uncommitted, `npm run check` passes;
- *   5. the step ticked in the plan's comment and, once none is left, the branch pushed and a draft pull request opened;
+ *   5. the work branch pushed after every run (the next run is another machine), then the step ticked in the plan's comment and,
+ *      once none is left, a draft pull request opened;
  *   6. `stage.ts finish`: the builder's report on the issue, the ledger's row, and the next step or the review dispatched.
  */
 import { spawnSync } from 'node:child_process';
@@ -14,9 +16,9 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { batchWhere, claudeAgent } from './pc.ts';
+import { batchWhere, claudeAgent, homeDir, hosted, openWork, ownEnv, readableRef, SHELL_TOOLS } from './pc.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, trustedComments, composeBuildBrief, featureBranch, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, tickStep, TRACKER, workName } from './lib.ts';
+import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, tickStep, TRACKER, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -31,7 +33,7 @@ if (!Number.isInteger(issue) || issue <= 0) {
   console.error('build: --issue <n> is required.');
   process.exit(2);
 }
-const home = process.cwd();
+const home = homeDir();
 const feedback = values.feedback;
 
 interface Ran {
@@ -149,28 +151,20 @@ begin(
 // 1. The branch and the worktree.
 must('git fetch', git(['fetch', 'origin']));
 if (!existsSync(worktree)) {
-  // A batched issue's branch is its batch's, whatever its plan names (#282).
+  // A batched issue's branch is its batch's, whatever its plan names (#282). The first run of the issue makes the feature and the
+  // work branch; every later run is another machine, which restores both from origin (what the runs before pushed).
   const branch = branchOf(planComment?.body ?? null, issue, labels);
-  const remote = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]).code === 0;
-  if (git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]).code !== 0) {
-    must('git branch', git(['branch', '--no-track', branch, remote ? `origin/${branch}` : 'origin/main']));
-  }
-  // The feature goes up, so the draft pull request can target it (its diff is then this issue's work alone). Said, never fatal.
-  if (!remote) {
-    const up = git(['push', 'origin', `${branch}:${branch}`]);
-    if (up.code !== 0) console.log(`The feature ${branch} was not pushed: ${up.err.trim().slice(0, 300)}`);
-  }
-  const made = npm(['run', 'worktree:new', '--', work, '--base', branch], home, 10);
-  if (made.code !== 0 || !existsSync(worktree)) {
-    console.error(`worktree:new failed:\n${made.out}\n${made.err}`);
+  const opened = openWork(home, issue, branch, true);
+  if (opened.error) {
+    console.error(opened.error);
     process.exit(1);
   }
   // worktree:new leaves the work's empty fragment untracked; committed now, the tree starts clean and stays the builder's alone.
   if (existsSync(join(worktree, 'release', 'next', work))) {
     must('git add', git(['add', `release/next/${work}`], worktree));
-    if (git(['diff', '--cached', '--quiet'], worktree).code !== 0) must('git commit', git(['commit', '-m', `The fragment of #${issue}'s work`], worktree));
+    if (git(['diff', '--cached', '--quiet'], worktree).code !== 0) must('git commit', git(['commit', '-m', fragmentMessage(issue, branch)], worktree));
   }
-  console.log(`Worktree ${worktree} on work/${work}, off ${branch}.`);
+  console.log(`Worktree ${worktree} on work/${work}, ${opened.state === 'resumed' ? `restored from origin, on ${branch}` : `off ${branch}`}.`);
 }
 if (git(['rev-parse', '--abbrev-ref', 'HEAD'], worktree).out.trim() !== `work/${work}`) {
   console.error(`${worktree} is not on work/${work}: look at it by hand.`);
@@ -198,11 +192,9 @@ at(issue, 1);
 // 3. The builder. It edits and commits in the worktree; the pipeline's token is kept from it, and pushing and `gh` are refused.
 // The builder's definition is the pipeline's own (this checkout's), handed over as a file: the issue's worktree may be cut
 // from a main that has an older one, or none (`claudeAgent`, which also streams its actions to the status comment).
-// The PC's own gh login, not the workflow's token, for the draft pull request below.
-const own = { ...process.env };
-delete own.GH_TOKEN;
-delete own.GITHUB_TOKEN;
-const claude = claudeAgent(home, worktree, persona, 'Read,Grep,Glob,Edit,Write,Bash,PowerShell,Skill', [], true, 85);
+// The draft pull request below is opened as the job's token on a hosted runner (the PC's own gh login on a PC).
+const own = ownEnv();
+const claude = claudeAgent(home, worktree, persona, SHELL_TOOLS, [], true, 85);
 writeFileSync(execution, claude.out);
 let result: { is_error?: boolean; subtype?: string; result?: string } = {};
 try {
@@ -233,7 +225,9 @@ if (!existsSync(handoff)) writeFileSync(handoff, 'SUMMARY: The builder committed
 if (notes.length > 0) appendFileSync(handoff, `\n## Pipeline\n\n${notes.map((n) => `- ${n}`).join('\n')}\n`);
 
 at(issue, 3);
-// 5. The plan's step ticked; with none left, the branch on GitHub and its draft pull request.
+// 5. The work on GitHub after every run (the next run, a QA, a review are other machines: what is not pushed is lost), then the plan's
+// step ticked (after the push, so a push that fails leaves the step to do again, not ticked and lost); with none left, the draft pull request.
+must('git push', git(['push', '--force-with-lease', '-u', 'origin', `work/${work}`], worktree));
 if (step && planComment) {
   const body = join(mkdtempSync(join(tmpdir(), 'ga-pipe-')), 'plan.md');
   writeFileSync(body, tickStep(planComment.body, step.n));
@@ -241,7 +235,6 @@ if (step && planComment) {
 }
 const left = step ? steps.filter((s) => !s.done && s.n !== step.n).length : 0;
 if (left === 0) {
-  must('git push', git(['push', '--force-with-lease', '-u', 'origin', `work/${work}`], worktree));
   const recorded = join(worktree, '.worktree.json');
   const feature = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, planComment?.body ?? null, issue, labels);
   if (gh(['pr', 'view', `work/${work}`, '--json', 'number']).code !== 0) {
@@ -251,9 +244,15 @@ if (left === 0) {
     // other issues too (#282); else main, as before.
     git(['fetch', 'origin', feature]);
     const base = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${feature}`]).code === 0 ? feature : 'main';
-    // Opened with the PC's own `gh` login, not the workflow's token: a repository may refuse pull requests from that token,
-    // and one it opens starts no CI.
-    must('gh pr create', run('gh', ['pr', 'create', '--draft', '--base', base, '--head', `work/${work}`, '--title', `${text.title} (#${issue})`, '--body-file', body], home, own));
+    // The job's token on a hosted runner: a repository may refuse pull requests from it (Settings > Actions > « Allow GitHub Actions
+    // to create and approve pull requests »), and one it opens starts no CI, which a draft needs none of. The review reads GitHub's
+    // compare of the branches, never this pull request, so a refusal is said in the report and stops nothing there.
+    const opened = run('gh', ['pr', 'create', '--draft', '--base', base, '--head', `work/${work}`, '--title', `${text.title} (#${issue})`, '--body-file', body], home, own);
+    if (opened.code !== 0) {
+      if (!hosted()) must('gh pr create', opened);
+      console.log(`The draft pull request was not opened: ${opened.err.trim().slice(0, 300)}`);
+      appendFileSync(handoff, `\n## Pipeline\n\n- The draft pull request of \`work/${work}\` was not opened (\`gh pr create\`: ${opened.err.trim().slice(0, 200)}). The branch is pushed; the review reads it from there.\n`);
+    }
   }
   // The early warning (#282), no model: would this work merge with the feature, and with each other work of its batch? A conflict
   // predicted here is resolved by the merge agent at QA's gates; it is said now so the owner sees it coming.
@@ -263,8 +262,9 @@ if (left === 0) {
     const others = gh(['issue', 'list', '--state', 'open', '--label', batchLabel(topic), '--limit', '200', '--json', 'number,labels']);
     const list = others.code === 0 ? (JSON.parse(others.out) as { number: number; labels: { name: string }[] }[]) : [];
     for (const o of list) {
-      const w = `work/${workName(o.number)}`;
-      if (o.number !== issue && !o.labels.some((l) => l.name === TRACKER) && git(['rev-parse', '--verify', '--quiet', `refs/heads/${w}`]).code === 0) against.push(w);
+      // Another issue's work is on this runner only as origin's copy.
+      const w = readableRef(home, `work/${workName(o.number)}`);
+      if (o.number !== issue && !o.labels.some((l) => l.name === TRACKER) && git(['rev-parse', '--verify', '--quiet', w]).code === 0) against.push(w);
     }
   }
   const predicted: string[] = [];

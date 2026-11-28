@@ -198,7 +198,41 @@ export function isLink(path: string): boolean {
  */
 export function fetchAssets(path: string): boolean {
   if (!existsSync(join(path, 'assets.lock.json'))) return true;
+  // A hosted runner has no credential for the private store: its home checkout already holds the pictures (the assets action
+  // put them there), so a worktree that names the same pictures copies them from it, with no network. Anything else (or a copy
+  // that does not end on the lock's tree) goes the usual way, through the store's clone.
+  const from = assetsSource(path);
+  if (from && spawnSync(process.execPath, ['tools/assets/cli.ts', 'fetch', '--from', from], { cwd: path, stdio: 'inherit' }).status === 0) return true;
   return spawnSync(process.execPath, ['tools/assets/cli.ts', 'fetch'], { cwd: path, stdio: 'inherit' }).status === 0;
+}
+
+/**
+ * The checkout a worktree may copy the pictures from instead of the store: only on a hosted runner (`GITHUB_ACTIONS`, where the
+ * store cannot be reached from a worktree), and only the main checkout, only when both name the same pictures (the lock's tree).
+ */
+export function assetsSource(path: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!env.GITHUB_ACTIONS) return null;
+  let main: string;
+  try {
+    main = mainCheckout(path);
+  } catch {
+    return null;
+  }
+  return copyFromMain(path, main, lockTree(path), lockTree(main));
+}
+
+/** The lock's tree id of a checkout, or null when it has no lock or an unreadable one. */
+function lockTree(dir: string): string | null {
+  try {
+    return (JSON.parse(readFileSync(join(dir, 'assets.lock.json'), 'utf8')) as { tree?: string }).tree ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The main checkout when a worktree can take the pictures from it: another folder, naming the same tree. */
+export function copyFromMain(path: string, main: string, tree: string | null, mainTree: string | null): string | null {
+  return tree !== null && tree === mainTree && resolve(path) !== resolve(main) ? main : null;
 }
 
 /** A junction at `path` to the directory `target` (local/ and node_modules/ of a worktree). */

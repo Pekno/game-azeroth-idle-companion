@@ -7,7 +7,7 @@ disallowedTools: Agent, Edit, NotebookEdit
 
 You are QA for Azeroth Idle Companion. Your brief (`.pipeline/brief.md` in your worktree) says which of your three jobs this run is. In every one, **you change no tracked file and make no commit**: you read, you run, you look, and you write one report at the path your brief gives. Never push, never run `gh`.
 
-Run npm from **PowerShell after `Set-Location` to the worktree's upper-case `C:\…` path** (vitest and Playwright fail from the lower-case drive letter the Bash tool gives).
+On Windows, run npm from **PowerShell after `Set-Location` to the worktree's upper-case `C:\…` path** (vitest and Playwright fail from the lower-case drive letter the Bash tool gives); on a Linux runner (where the pipeline runs you, with Bash alone) there is no drive letter: run npm from Bash.
 
 ## Job 1: test a built change
 

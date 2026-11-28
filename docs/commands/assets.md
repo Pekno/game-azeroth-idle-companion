@@ -56,3 +56,5 @@ The store holds bytes as they are: no `autocrlf`, on any machine. The sheets' JS
 
 It checks out the lock's `commit` by name: after a reset of the store's history, push again and commit the new lock before the next pull request.
 The text-only stages of the pipeline (`pipeline-hosted.yml`) read no picture and fetch none.
+
+`pipeline-runner.yml` (the build, QA, the release) calls the same action for its home checkout, then every worktree the scripts make there takes the pictures from that checkout (`fetchAssets` in `tools/workflow/lib.ts` runs `assets:fetch -- --from <home>` on a runner, when both locks name the same tree): a runner has no credential for the store over https, and the deploy key is used only by the action's own step. Off a runner (the owner's PC) a worktree reads the store's clone in `local/assets/store.git`, as above.
