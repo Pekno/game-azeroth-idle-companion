@@ -638,7 +638,7 @@ export const assetsTab: Tab = (() => {
       content = w.content;
       root = r;
       const a = assets();
-      const icons = [...new Set([...Object.keys(a.uiOverrides), ...Object.keys(a.ui.bitmaps), ...Object.keys(a.uiOff)])];
+      const icons = [...new Set([...Object.keys(a.uiOverrides), ...Object.keys(a.uiOff)])];
       const fl = [...floraSetsInfo().values()];
       steeds = steedNames(content);
       uses = displayUses(content);

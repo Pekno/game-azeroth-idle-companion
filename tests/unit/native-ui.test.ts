@@ -5,7 +5,6 @@ import { geometry, nativeScale, nativeTwin, pixelize, type Rgba } from '../../to
 import type { Client, ClientAtlas } from '../../src/assets/client.ts';
 import { CLIENT as RAW } from './helpers/content.ts';
 import { pictureSize } from '../../src/assets/types.ts';
-import { DRAWN } from '../../src/assets/drawn.ts';
 
 const CLIENT = RAW as Client;
 
@@ -214,15 +213,6 @@ describe('the asset layer', () => {
     expect(assets.artCanvas('tooltipBorder').width).toBe(w * 3);
   });
 
-  it('bakes a drawn glyph up by a whole factor', async () => {
-    const { assets } = await boot(atlasOfIds(['tooltipBorder']));
-    const id = Object.keys(DRAWN.ui.bitmaps).find((k) => !CLIENT.ui[k] && k !== 'tankOff')!;
-    const bm = DRAWN.ui.bitmaps[id];
-    const k = Math.max(1, Math.min(6, Math.floor(192 / Math.max(bm[0].length, bm.length))));
-    expect(k).toBeGreaterThan(1);
-    expect(assets.uiIcon(id)).toBe(`data:${bm[0].length * k}x${bm.length * k}`);
-  });
-
   it("draws the dungeon map's skulls from their twins, the dimmed one greyed", async () => {
     const { assets } = await boot(uiAtlasOf(['mapSkull', 'mapSkullRed']));
     for (const id of ['mapSkull', 'mapSkullRed']) {
@@ -233,8 +223,7 @@ describe('the asset layer', () => {
     const [w, h] = pictureSize(CLIENT.ui.mapSkull);
     const off = assets.uiTwinCanvas('mapSkullOff');
     expect([off.width, off.height]).toEqual([w * 3, h * 3]);
-    const glyph = Object.keys(DRAWN.ui.bitmaps).find((k) => !CLIENT.ui[k] && k !== 'tankOff')!;
-    expect(() => assets.uiTwinCanvas(glyph)).toThrow(/No twin for "ui:/);
+    expect(() => assets.uiTwinCanvas('noSuchIcon')).toThrow(/No twin for "ui:noSuchIcon"/);
     // The bitmap path is unchanged: the size the map scales from.
     expect(assets.uiCanvas('mapSkull').width).toBe(w);
     expect(assets.uiIconSide('mapSkull')).toBe(w);
