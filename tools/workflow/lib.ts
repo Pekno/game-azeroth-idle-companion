@@ -238,6 +238,30 @@ export function copyFromMain(path: string, main: string, tree: string | null, ma
 /** A junction at `path` to the directory `target` (local/ and node_modules/ of a worktree). */
 export function junction(target: string, path: string): void {
   symlinkSync(target, path, 'junction');
+  if (process.platform !== 'win32') excludeLink(path);
+}
+
+/** The lines `.git/info/exclude` needs so that the links `names` at a checkout's root are ignored; none when it has them all. */
+export function excludeLines(current: string, names: readonly string[]): string[] {
+  const have = new Set(current.split(/\r?\n/).map((l) => l.trim()));
+  return names.map((n) => `/${n}`).filter((l) => !have.has(l));
+}
+
+/**
+ * Off Windows a junction is a symlink, which the repository's « local/ » and « node_modules/ » ignore rules (directories
+ * only) do not match: git would list the link as untracked and a clean worktree would read as dirty. The link's name goes
+ * in the repository's own exclude file, shared by every worktree and tracked by none, so it holds on a branch cut before
+ * the rules were widened too.
+ */
+function excludeLink(path: string): void {
+  const dir = dirname(path);
+  const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: dir, encoding: 'utf8' }).trim();
+  const file = join(common, 'info', 'exclude');
+  const current = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const add = excludeLines(current, [basename(path)]);
+  if (!add.length) return;
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${current.replace(/\s*$/, '')}\n${add.join('\n')}\n`.replace(/^\n/, ''));
 }
 
 /** Removes a junction itself, never what it points to. Refuses when `path` is not a link. */

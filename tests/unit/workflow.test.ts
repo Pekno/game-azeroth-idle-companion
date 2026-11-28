@@ -38,6 +38,7 @@ import {
   upperDrive,
   worktreePath,
 } from '../../tools/workflow/lib.ts';
+import { excludeLines } from '../../tools/workflow/lib.ts';
 
 describe('workflow: the next version', () => {
   it('is the bump of the highest of the tags (vX.Y.Z, or the legacy vNN as 0.NN.0) and the changelog', () => {
@@ -543,5 +544,18 @@ describe('workflow: the agents and the skills', () => {
       // A skill that the model may not invoke cannot be preloaded.
       for (const w of wanted) expect(front(join(root, 'skills', w, 'SKILL.md'))['disable-model-invocation'], w).not.toBe('true');
     }
+  });
+});
+
+describe("a worktree's links off Windows", () => {
+  it('adds each link, anchored at the root, to the exclude file once', () => {
+    expect(excludeLines('', ['local', 'node_modules'])).toEqual(['/local', '/node_modules']);
+    expect(excludeLines('# git ls-files --others --exclude-from=.git/info/exclude\n/local\n', ['local', 'node_modules'])).toEqual(['/node_modules']);
+    expect(excludeLines('/local\r\n/node_modules\r\n', ['local', 'node_modules'])).toEqual([]);
+  });
+
+  it('the repository ignores the two names as links too, not only as folders', () => {
+    const ignore = readFileSync('.gitignore', 'utf8').split(/\r?\n/);
+    for (const l of ['local/', '/local', 'node_modules/', '/node_modules']) expect(ignore, l).toContain(l);
   });
 });

@@ -6,9 +6,9 @@
  * `origin` here, and nothing is assumed to survive but what was pushed.
  */
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { fetchAssets } from '../workflow/lib.ts';
+import { fetchAssets, junction } from '../workflow/lib.ts';
 import { agentEnded, agentStarted } from './progress.ts';
 import { batchLabel, batchLine, composeMergeBrief, featureOfMessage, foreignIssue, fragmentSubject, trustedComments, type IssueText, latestMarked, MERGER, type MergeSide, type Persona, TRACKER, verdictOf, workName } from './lib.ts';
 
@@ -223,8 +223,8 @@ export function releaseWorktree(home: string, branch: string, issue: number): { 
     restoreBranch(home, branch);
     const added = run('git', ['worktree', 'add', rel, branch], home);
     if (added.code !== 0) return { path: rel, error: `\`git worktree add\` of \`${branch}\` failed.`, detail: added };
-    symlinkSync(join(main, 'node_modules'), join(rel, 'node_modules'), 'junction');
-    symlinkSync(join(main, 'local'), join(rel, 'local'), 'junction');
+    junction(join(main, 'node_modules'), join(rel, 'node_modules'));
+    junction(join(main, 'local'), join(rel, 'local'));
     // Git checks out none of the client's pictures: they come from the private store (tools/assets).
     if (!fetchAssets(rel)) return { path: rel, error: 'The client\'s pictures could not be fetched into the release worktree (`npm run assets:fetch`).' };
   }
