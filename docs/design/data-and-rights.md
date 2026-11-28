@@ -39,7 +39,7 @@ Do not reintroduce a second content or a pack mechanism.
 - **The dungeon maps** (`src/assets/dungeon-maps/<uiMap>.webp`): the instances' floor pictures from the same client, not pixelized, committed as lossy WebP (about 10 MB). One exception: Wailing Caverns' floor (279) is the full map the owner supplied (2026-11-23), committed as `tools/dungeon-maps/overrides/279.png`, because the Classic client's picture lacks its eastern caves; and Scholomance's four floors (306 to 309) are the Classic maps the owner took from Wowpedia (2026-11-23), because the client's own Scholomance pictures are another drawing that retail's boxes don't place the spawns on.
   Classic Era's tables don't place them, so `npm run dungeon-maps -- export` reads **retail's** UiMap tables (UiMapAssignment, UiMap, UiMapXMapArt, UiMapArtTile, UiMapGroupMember) from Blizzard's CDN through wow.export's remote mode: Blizzard's own client data, the rows of the 26 instances only, kept in the gitignored `local/client/dungeon-maps/` (the owner, 2026-11-22, issue #226).
   It is the one input not read from the owner's install, and only coordinates and floor names come from it.
-- **What the code draws itself** (`src/assets/drawn.ts`): what the client has no picture for, such as the dungeon themes and a few glyphs.
+- **What the code draws itself** (`src/assets/drawn.ts`): what the client has no picture for, such as the dungeon themes and the dimmed icons' bases.
 - **The client's tables** (the Classic Era DB2 tables exported as CSV, about 330 files) are read before guessing or using Wowhead.
 
 ## What is committed and what is not
