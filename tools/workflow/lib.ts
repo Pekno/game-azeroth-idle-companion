@@ -7,7 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
-import { bumpVersion, compareSemver, formatVersion, highestVersion, normalizeVersion, parseVersion, type Bump } from '../../src/version.ts';
+import { bumpVersion, compareSemver, compareVersions, formatVersion, highestVersion, normalizeVersion, parseVersion, type Bump } from '../../src/version.ts';
 
 export type { Bump };
 
@@ -45,6 +45,26 @@ export function capture(cmd: string, args: readonly string[], opts: RunOptions =
   const r = spawnSync(cmd, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (r.error) throw r.error;
   return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() };
+}
+
+/** A check of a pull request, as `gh pr checks --json name,bucket,link` gives it: the bucket is pass, fail, pending, skipping or cancel. */
+export interface PrCheck {
+  name: string;
+  bucket: string;
+  link?: string;
+}
+
+/**
+ * Whether a pull request may be merged on its checks (#44): every one passed or was skipped, and at least one ran. A failed, a
+ * cancelled (a job past its time limit) or a still pending check refuses, each named with its link; so does a pull request
+ * with no check at all (CI did not start).
+ */
+export function checksVerdict(checks: readonly PrCheck[]): { ok: boolean; lines: string[] } {
+  if (checks.length === 0) return { ok: false, lines: ['No check ran on the PR (CI did not start).'] };
+  const bad = checks.filter((c) => c.bucket !== 'pass' && c.bucket !== 'skipping');
+  if (bad.length) return { ok: false, lines: bad.map((c) => `The check « ${c.name} » is ${c.bucket === 'cancel' ? 'cancelled' : c.bucket === 'fail' ? 'red' : c.bucket || 'unknown'}${c.link ? `: ${c.link}` : ''}`) };
+  if (!checks.some((c) => c.bucket === 'pass')) return { ok: false, lines: ['Every check of the PR was skipped: none ran.'] };
+  return { ok: true, lines: [`Checks: ${checks.map((c) => `${c.name} ${c.bucket === 'pass' ? 'passed' : 'skipped'}`).join(', ')}.`] };
 }
 
 /** `npm <args>`: npm is a .cmd on Windows, so it goes through the shell (fixed arguments only). */
@@ -757,6 +777,17 @@ export function mainBeforesOf(files: readonly string[], version: string): string
 export function mainBeforeFile(files: readonly string[], version: string, blocks: readonly string[]): string | null {
   const want = blocks.join('+');
   return mainBeforesOf(files, version).find((f) => parseMainBefore(f)!.blocks.join('+') === want) ?? null;
+}
+
+/**
+ * The base's snapshots among `files` of every version but the `keep` newest: what `balance:main --prune` deletes. A job's
+ * `local/workflow/` comes from a cache that would otherwise carry every version's base for ever (#46); the one before the
+ * newest stays for a feature not yet caught up with `main`.
+ */
+export function staleMainBefores(files: readonly string[], keep = 2): string[] {
+  const held = files.map((f) => ({ f, p: parseMainBefore(f) })).filter((x) => x.p !== null);
+  const versions = [...new Set(held.map((x) => x.p!.version))].sort((a, b) => compareVersions(b, a)).slice(0, keep);
+  return held.filter((x) => !versions.includes(x.p!.version)).map((x) => x.f);
 }
 
 /**

@@ -143,6 +143,11 @@ jobs:
           PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
         run: node tools/pipeline/release.ts
 
+      # The cache would carry every version's base climb for ever: only the two newest versions' stay (#46).
+      - name: Only the newest versions' base climb
+        if: always()
+        run: node tools/workflow/main-before.ts --prune || true
+
       # Saved even when the stage failed: the durations and, after a release, the new base climb are what later jobs read.
       - name: local/workflow to the cache
         if: always()

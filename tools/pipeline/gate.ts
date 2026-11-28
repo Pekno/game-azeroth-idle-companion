@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareToRefs, loadMainBefores, loadRefs, readSnapshot } from '../workflow/compare.ts';
+import { balanceParts, fanOut, resultLines, runParts, takeSnapshot } from '../workflow/fanout.ts';
 import { changelogTop, mainBeforeMissingLines, missingMainBefores } from '../workflow/lib.ts';
 import { planFor } from '../workflow/scope.ts';
 import { at, begin, settle, stopped } from './progress.ts';
@@ -102,7 +103,19 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
   mkdirSync(join(rel, 'local', 'workflow'), { recursive: true });
   console.log(`The batch gate: ${plan.blocks.join(', ')} on ${branch} (${changed.length} paths).`);
   at(issue, 1, `balance blocks: ${plan.blocks.join(', ')}`);
-  const balance = run(process.execPath, ['tools/balance.ts', '--blocks', plan.blocks.join(','), '--json', snapshot, '--label', `batch ${topic}`], rel, process.env, 120);
+  // In a GitHub job the blocks go to runners of their own (the climb on one, the light ones on others: fanout.ts, #46); on a PC, here.
+  let balance: { code: number; out: string; err: string };
+  if (fanOut()) {
+    try {
+      const results = runParts(balanceParts(plan.blocks, `batch ${topic}`), { cwd: rel, keep: join(rel, '.pipeline', 'gate-parts'), timeoutMin: 120 });
+      const lines = resultLines(results).join('\n');
+      console.log(lines);
+      const ok = results.every((r) => r.ok) && takeSnapshot(results, plan.blocks, snapshot);
+      balance = { code: ok ? 0 : 1, out: `${lines}\n\n${results.map((r) => `--- ${r.part.id} ---\n${r.log}`).join('\n\n')}`, err: '' };
+    } catch (e) {
+      balance = { code: 1, out: '', err: (e as Error).message };
+    }
+  } else balance = run(process.execPath, ['tools/balance.ts', '--blocks', plan.blocks.join(','), '--json', snapshot, '--label', `batch ${topic}`], rel, process.env, 120);
   if (balance.code !== 0) stop(`the balance run (${plan.blocks.join(', ')}) failed.`, `${balance.out}\n${balance.err}`);
   let comparison: string;
   try {

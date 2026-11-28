@@ -29,7 +29,7 @@ import {
   ledgerProgress,
   ledgerWaiting,
   lockLine,
-  type PcRun,
+  type RunRow,
   type ProgressState,
   type ProgressStep,
   progressNow,
@@ -284,7 +284,7 @@ export function runnerOf(runId: number | string): { runner?: string; startedAt?:
   }
 }
 
-export type ListedRun = PcRun & { status: string; databaseId: number };
+export type ListedRun = RunRow & { status: string; databaseId: number };
 
 /** A workflow's runs in progress and waiting for a runner, oldest first, each in progress with its runner when `runners` is set. */
 export function runsOf(workflow: string, runners = true): ListedRun[] {

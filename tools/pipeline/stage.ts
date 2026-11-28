@@ -294,7 +294,7 @@ function refreshTable(topic: string, touched: number): void {
 /** The pipeline's runs not finished, in both stage workflows (every one on a GitHub-hosted runner); [] when they cannot be read. */
 function liveRuns(): LiveRun[] {
   try {
-    const row = (r: ListedRun): LiveRun => ({ title: r.displayTitle, status: r.status, createdAt: r.createdAt, pc: false });
+    const row = (r: ListedRun): LiveRun => ({ title: r.displayTitle, status: r.status, createdAt: r.createdAt });
     return [...runsOf(RUNNER, false), ...runsOf(HOSTED, false)].map(row);
   } catch (e) {
     console.log(`The runs were not read: ${String(e)}`);

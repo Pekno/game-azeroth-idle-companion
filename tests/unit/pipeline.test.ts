@@ -108,7 +108,6 @@ import {
   type ProgressState,
   progressNow,
   progressSteps,
-  queueLine,
   recordDuration,
   stageEta,
   stepTiming,
@@ -1514,18 +1513,6 @@ describe('the pipeline: progress in the status comment (#287)', () => {
     expect(ledgerWaiting(ledgerProgress(null, 'x', ['- ✔ 1 a']), 'y', 'w')).toContain('- ▶ 2 ⏸ w');
   });
 
-  it("says the PC's runner is busy, with its run's start and how long that stage usually takes", () => {
-    expect(queueLine([])).toBeNull();
-    const run190 = { displayTitle: 'release #190', createdAt: '2026-11-27T18:16:00Z' };
-    expect(queueLine([run190], { release: [25 * MIN, 24 * MIN, 26 * MIN] })).toBe('⏸ waiting for the PC: release #190 runs (since 18:16, usually ≈ 25 min)');
-    expect(queueLine([run190])).toBe('⏸ waiting for the PC: release #190 runs (since 18:16)');
-    // Every busy runner says what it runs (one PC today, more tomorrow), and the run its place in GitHub's queue.
-    expect(queueLine([{ displayTitle: 'qa #5', createdAt: '2026-11-27T18:30:00Z', runner: 'pc-2' }, { ...run190, runner: 'pc' }], {}, 3)).toBe(
-      '⏸ waiting for the PC (3rd in line): release #190 runs on `pc` (since 18:16); qa #5 runs on `pc-2` (since 18:30)',
-    );
-    expect(queueLine([], {}, 1)).toBe('⏸ waiting for the PC (1st in line): no runner holds a run this minute, the next free one takes it');
-  });
-
   it('shows the agent at work under its step, from its stream: turns, last move, last actions', () => {
     const stream = [
       JSON.stringify({ type: 'system', subtype: 'init' }),
@@ -1560,23 +1547,22 @@ describe('the pipeline: progress in the status comment (#287)', () => {
 
   it("says where each member's run is, and what every runner runs", () => {
     const runs: LiveRun[] = [
-      { title: 'build #241', status: 'in_progress', createdAt: '2026-11-28T09:00:00Z', pc: true, runner: 'pc' },
-      { title: 'build #247', status: 'queued', createdAt: '2026-11-28T08:10:00Z', pc: true },
-      { title: 'build #257', status: 'queued', createdAt: '2026-11-28T08:20:00Z', pc: true },
-      { title: 'review #190', status: 'in_progress', createdAt: '2026-11-28T09:30:00Z', pc: false },
+      { title: 'build #241', status: 'in_progress', createdAt: '2026-11-28T09:00:00Z', runner: 'GitHub Actions 7' },
+      { title: 'build #247', status: 'queued', createdAt: '2026-11-28T08:10:00Z' },
+      { title: 'build #257', status: 'queued', createdAt: '2026-11-28T08:20:00Z' },
+      { title: 'review #190', status: 'in_progress', createdAt: '2026-11-28T09:30:00Z' },
     ];
     expect(runOfTitle('build #241')).toEqual({ stage: 'build', issue: 241 });
-    expect(runWhere(241, runs)).toBe('on `pc`');
-    expect(runWhere(257, runs)).toBe('queued, 2nd for the PC');
-    expect(runWhere(190, runs)).toBe("on GitHub's runner");
+    expect(runWhere(241, runs)).toBe("on GitHub's runner");
+    expect(runWhere(257, runs)).toBe('queued for a runner');
     expect(runWhere(999, runs)).toBeNull();
     const lines = runnersSection(runs, [241, 247, 257], Date.parse('2026-11-28T10:00:00Z'));
-    expect(lines).toContain('- `pc`: build #241, since 09:00 UTC (60 min)');
+    expect(lines).toContain("- GitHub's runner: build #241, since 09:00 UTC (60 min)");
     expect(lines).toContain("- GitHub's runner: review #190 (not this batch), since 09:30 UTC (30 min)");
-    expect(lines).toContain('- Queued for the PC, in order: build #247, build #257');
+    expect(lines).toContain('- Queued for a runner, in order: build #247, build #257');
     // The member's row: queued is not « running ».
-    expect(memberCell(['task', 'pipe:build'], 'queued, 2nd for the PC')).toEqual({ stage: '⏸️ 🔨 Build · queued, 2nd for the PC', waits: 'a runner', you: false });
-    expect(memberCell(['task', 'pipe:build'], 'on `pc`').stage).toBe('⏳ 🔨 Build · on `pc`');
+    expect(memberCell(['task', 'pipe:build'], 'queued for a runner')).toEqual({ stage: '⏸️ 🔨 Build · queued for a runner', waits: 'a runner', you: false });
+    expect(memberCell(['task', 'pipe:build'], "on GitHub's runner").stage).toBe("⏳ 🔨 Build · on GitHub's runner");
     expect(trackerBody('raids', [], { runners: lines })).toContain('## Runners');
   });
 
@@ -1872,7 +1858,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
   const workflows = readdirSync(join(root, '.github', 'workflows')).filter((f) => f.startsWith('pipeline-') && f.endsWith('.yml'));
 
   it('has no pipeline workflow on a self-hosted runner or on an event anyone can cause', () => {
-    expect(workflows.sort()).toEqual(['pipeline-hosted.yml', 'pipeline-poll.yml', 'pipeline-router.yml', 'pipeline-runner.yml']);
+    expect(workflows.sort()).toEqual(['pipeline-gate.yml', 'pipeline-hosted.yml', 'pipeline-poll.yml', 'pipeline-router.yml', 'pipeline-runner.yml']);
     for (const f of workflows) {
       const text = read(`.github/workflows/${f}`);
       // Comments aside: a runner label that is not GitHub's, and the pull request events (a stranger's pull request would run the

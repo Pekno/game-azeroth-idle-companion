@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync
 import { isAbsolute, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareToRefs, loadMainBefores, loadRefs, readSnapshot } from './compare.ts';
+import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, runParts, takeScreens, takeSnapshot, unitParts } from './fanout.ts';
 import { capture, changelogTop, conflicted, fetchAssets, freePort, git, gitOk, isClean, isLink, mainBeforeMissingLines, mainCheckout, missingMainBefores, NODE_STEPS, npm, ownCodeChanged, readWorktreeInfo, rebaseInProgress, run, sameText, secs, upperDrive, worktreeOf } from './lib.ts';
 import { takeGateLock } from './lock.ts';
 import { planFor, planLines } from './scope.ts';
@@ -184,55 +185,87 @@ if (!sameText(join(main, 'package-lock.json'), join(dir, 'package-lock.json'))) 
   });
 }
 
-// 4. The gates: check and every unit test, then the scope. One heavy job at a time on the machine (lock.ts).
-takeGateLock(`integrate ${name} --into ${feature}`, { cwd: dir, skip: values['no-lock'] === true });
+// 4. The gates: check and every unit test, then the scope. On a PC, one heavy job at a time on the machine (lock.ts); in a GitHub
+// job, the long parts each on a runner of their own (fanout.ts, issue #46), which no lock of this machine has to order.
+const remote = fanOut();
+if (!remote) takeGateLock(`integrate ${name} --into ${feature}`, { cwd: dir, skip: values['no-lock'] === true });
 step('check (tsc, both configs)', () => node(NODE_STEPS.checkApp) || node(NODE_STEPS.checkSim));
-step(plan.unit === 'all' ? 'unit tests (vitest, all)' : `unit tests (vitest, ${plan.unit.length} files: docs-only change)`, () => {
-  const code = node(NODE_STEPS.test(plan.unit === 'all' ? [] : plan.unit));
-  if (code !== 0) console.error('Hint: a timeout while another worktree runs the e2e or a balance is a known cause (the machine is loaded): rerun on a quieter machine before looking for a bug.');
-  return code;
-});
+const unitHere = (): void =>
+  step(plan.unit === 'all' ? 'unit tests (vitest, all)' : `unit tests (vitest, ${plan.unit.length} files: docs-only change)`, () => {
+    const code = node(NODE_STEPS.test(plan.unit === 'all' ? [] : plan.unit));
+    if (code !== 0) console.error('Hint: a timeout while another worktree runs the e2e or a balance is a known cause (the machine is loaded): rerun on a quieter machine before looking for a bug.');
+    return code;
+  });
+// A docs-only change's few guard files take seconds: never worth a runner.
+if (!remote || plan.unit !== 'all') unitHere();
 
 if (plan.e2e === 'none') {
   console.log(`\ne2e: none (${e2eFlag === 'none' ? 'asked for' : 'the change touches no spec'}).`);
   if (e2eFlag === 'none' && changed.some((p) => /^(src|tests\/e2e)\//.test(p))) {
     console.log('!!! e2e SKIPPED by flag: only for a branch that cannot change what the game does (docs, notes). !!!');
   }
-} else {
-  const info = readWorktreeInfo(dir);
-  const port = info?.e2ePort ?? (await freePort(4174));
-  const files = plan.e2e === 'all' ? [] : plan.e2e.map((s) => `tests/e2e/${s}\\.spec\\.ts$`);
-  step(plan.e2e === 'all' ? `e2e, full (port ${port})` : `e2e: ${plan.e2e.join(', ')} (port ${port})`, () => node([...NODE_STEPS.e2e, ...(values.workers ? [`--workers=${values.workers}`] : []), ...files], { E2E_PORT: String(port) }));
 }
+if (!plan.blocks.length) console.log('\nbalance: no block to run.');
 
-if (plan.blocks.length) {
-  const sha = git(['rev-parse', '--short=7', 'HEAD'], dir);
-  const out = join(dir, 'local', 'workflow', `${name}-${sha}.json`);
-  mkdirSync(join(dir, 'local', 'workflow'), { recursive: true });
-  step(`balance: ${plan.blocks.join(', ')}`, () => {
-    // The report's own text and its progress lines stay out of the way: the comparison below is what a session reads.
-    const r = capture(process.execPath, ['tools/balance.ts', '--blocks', plan.blocks.join(','), '--json', out, '--label', `integrate ${name}`], { cwd: dir });
-    if (r.code !== 0) {
-      console.error(r.out.split(/\r?\n/).filter((l) => !l.startsWith('::')).join('\n'));
-      return r.code;
+const snapshot = join(dir, 'local', 'workflow', `${name}-${git(['rev-parse', '--short=7', 'HEAD'], dir)}.json`);
+/** The balance run against the base's and the refs. Information: nothing here can fail the integration. */
+function compare(): void {
+  try {
+    // The base's own run first (npm run balance:main, once per version, issue #170), then the committed refs.
+    const version = changelogTop(readFileSync(join(dir, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
+    const befores = loadMainBefores(join(dir, 'local', 'workflow'), version);
+    const text = compareToRefs(readSnapshot(snapshot), [...befores, ...loadRefs(join(dir, 'balance', 'refs'))]);
+    console.log(`\nAgainst ${befores.length ? `the base's run (${befores.map((b) => b.name).join(', ')}), then ` : ''}the committed refs (snapshot: ${snapshot}):\n${text.join('\n')}`);
+    // The climb with no base run of this version: the warning the plan printed, again under the comparison it weakens.
+    const missing = missingMainBefores(befores.map((b) => `${b.name}.json`), version, plan.blocks);
+    if (missing.length) console.log(`\n${mainBeforeMissingLines(version, missing).join('\n')}`);
+  } catch (e) {
+    console.log(`\n(the comparison with the refs could not be made: ${(e as Error).message})`);
+  }
+}
+if (plan.blocks.length) mkdirSync(join(dir, 'local', 'workflow'), { recursive: true });
+
+if (remote) {
+  const parts = [...unitParts(plan.unit), ...e2eParts(plan.e2e), ...balanceParts(plan.blocks, `integrate ${name}`)];
+  if (parts.length) {
+    let results: PartResult[] = [];
+    step(`the gates on ${parts.length} of GitHub's runners`, () => {
+      try {
+        results = runParts(parts, { cwd: dir, keep: join(dir, '.pipeline', 'gate-parts') });
+      } catch (e) {
+        console.error((e as Error).message);
+        return 1;
+      }
+      console.log(`\n${resultLines(results).join('\n')}`);
+      const shots = takeScreens(results, dir);
+      if (shots) console.log(`\n${shots} screenshots of the e2e are in test-results/screens/.`);
+      return results.every((r) => r.ok) ? 0 : 1;
+    });
+    for (const r of results) timings.push([`  ${r.part.id}`, r.seconds * 1000]);
+    if (plan.blocks.length) {
+      if (takeSnapshot(results, plan.blocks, snapshot)) compare();
+      else console.log('\n(a balance part left no snapshot: nothing to compare)');
     }
-    // The comparison is information: nothing below can fail the integration.
-    try {
-      // The base's own run first (npm run balance:main, once per version, issue #170), then the committed refs.
-      const version = changelogTop(readFileSync(join(dir, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
-      const befores = loadMainBefores(join(dir, 'local', 'workflow'), version);
-      const text = compareToRefs(readSnapshot(out), [...befores, ...loadRefs(join(dir, 'balance', 'refs'))]);
-      console.log(`\nAgainst ${befores.length ? `the base's run (${befores.map((b) => b.name).join(', ')}), then ` : ''}the committed refs (snapshot: ${out}):\n${text.join('\n')}`);
-      // The climb with no base run of this version: the warning the plan printed, again under the comparison it weakens.
-      const missing = missingMainBefores(befores.map((b) => `${b.name}.json`), version, plan.blocks);
-      if (missing.length) console.log(`\n${mainBeforeMissingLines(version, missing).join('\n')}`);
-    } catch (e) {
-      console.log(`\n(the comparison with the refs could not be made: ${(e as Error).message})`);
-    }
-    return 0;
-  });
+  }
 } else {
-  console.log('\nbalance: no block to run.');
+  if (plan.e2e !== 'none') {
+    const info = readWorktreeInfo(dir);
+    const port = info?.e2ePort ?? (await freePort(4174));
+    const files = plan.e2e === 'all' ? [] : plan.e2e.map((s) => `tests/e2e/${s}\\.spec\\.ts$`);
+    step(plan.e2e === 'all' ? `e2e, full (port ${port})` : `e2e: ${plan.e2e.join(', ')} (port ${port})`, () => node([...NODE_STEPS.e2e, ...(values.workers ? [`--workers=${values.workers}`] : []), ...files], { E2E_PORT: String(port) }));
+  }
+  if (plan.blocks.length) {
+    step(`balance: ${plan.blocks.join(', ')}`, () => {
+      // The report's own text and its progress lines stay out of the way: the comparison below is what a session reads.
+      const r = capture(process.execPath, ['tools/balance.ts', '--blocks', plan.blocks.join(','), '--json', snapshot, '--label', `integrate ${name}`], { cwd: dir });
+      if (r.code !== 0) {
+        console.error(r.out.split(/\r?\n/).filter((l) => !l.startsWith('::')).join('\n'));
+        return r.code;
+      }
+      compare();
+      return 0;
+    });
+  }
 }
 if (plan.heavySkipped.length) console.log(`\nnot run (heavy): ${plan.heavySkipped.join(', ')} — at release, or \`--blocks ${plan.heavySkipped.join(',')}\``);
 

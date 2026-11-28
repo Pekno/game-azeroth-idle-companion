@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -35,7 +36,10 @@ import {
   TITLE_MARKER,
   upperDrive,
   fetchAssets,
+  checksVerdict,
+  type PrCheck,
 } from './lib.ts';
+import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
 import { takeGateLock } from './lock.ts';
 import { scopeOf } from './scope.ts';
 
@@ -245,19 +249,35 @@ async function stage2(): Promise<void> {
   const skipE2e = values['skip-e2e'] === true;
   if (values.workers !== undefined && !/^[1-9]\d*$/.test(values.workers)) fail('--workers takes a whole number, 1 or more.');
   const workers = values.workers ? [`--workers=${values.workers}`] : [];
-  // One heavy job at a time on the machine (lock.ts).
-  if (!dry) takeGateLock(`release --finish (${subject})`, { cwd: top, skip: values['no-lock'] === true });
+  // On a PC, one heavy job at a time on the machine (lock.ts); in a GitHub job the long parts each take a runner of their own (fanout.ts, #46).
+  const remote = fanOut();
+  if (!dry && !remote) takeGateLock(`release --finish (${subject})`, { cwd: top, skip: values['no-lock'] === true });
   const port = await freePort(readWorktreeInfo(top)?.e2ePort ?? 4174);
   const node = (args: readonly string[], env?: Record<string, string>) => run(process.execPath, args, { cwd: top, env });
   // The pictures this tree names: the gate starts node itself, past npm's pre-scripts.
   if (!dry && !fetchAssets(top)) fail('The client\'s pictures could not be fetched (npm run assets:fetch).');
-  const gate: (readonly [string, () => number])[] = [
-    ['check (tsc)', () => node(NODE_STEPS.checkApp) || node(NODE_STEPS.checkSim)],
-    ['unit tests (vitest, all)', () => node(NODE_STEPS.test())],
-  ];
-  if (skipE2e) {
-    console.log('\n!!! e2e SKIPPED (--skip-e2e): only for a version that touches no code the e2e plays (docs, tooling). !!!');
-  } else gate.push([`e2e, full (port ${port})`, () => node([...NODE_STEPS.e2e, ...workers], { E2E_PORT: String(port) })]);
+  const gate: (readonly [string, () => number])[] = [['check (tsc)', () => node(NODE_STEPS.checkApp) || node(NODE_STEPS.checkSim)]];
+  if (skipE2e) console.log('\n!!! e2e SKIPPED (--skip-e2e): only for a version that touches no code the e2e plays (docs, tooling). !!!');
+  if (remote) {
+    // The tree as it is now, the changelog's pending entry included (fanout.ts commits it aside, nothing moves here).
+    const parts = [...unitParts('all'), ...(skipE2e ? [] : e2eParts('all'))];
+    gate.push([
+      `unit tests${skipE2e ? '' : ' and the full e2e'} on ${parts.length} of GitHub's runners`,
+      () => {
+        try {
+          const results = runParts(parts, { cwd: top });
+          console.log(`\n${resultLines(results).join('\n')}`);
+          return results.every((r) => r.ok) ? 0 : 1;
+        } catch (e) {
+          console.error((e as Error).message);
+          return 1;
+        }
+      },
+    ]);
+  } else {
+    gate.push(['unit tests (vitest, all)', () => node(NODE_STEPS.test())]);
+    if (!skipE2e) gate.push([`e2e, full (port ${port})`, () => node([...NODE_STEPS.e2e, ...workers], { E2E_PORT: String(port) })]);
+  }
   for (const [label, fn] of gate) {
     console.log(`\n=== ${label} ===`);
     if (dry) {
@@ -367,8 +387,19 @@ async function stage3(branchArg: string | undefined): Promise<void> {
 
   if (dry) console.log(`[dry-run] gh pr checks ${pr.number} --watch`);
   else {
-    const c = run('gh', ['pr', 'checks', String(pr.number), '--watch'], { cwd: top });
-    if (c !== 0) fail('A check of the PR failed (or none ran): fix it on the branch, push, and rerun --land.');
+    // The watch only waits: its exit code said « fine » of a cancelled job once (#44), so the checks themselves are read after it.
+    run('gh', ['pr', 'checks', String(pr.number), '--watch'], { cwd: top });
+    const read = spawnSync('gh', ['pr', 'checks', String(pr.number), '--json', 'name,bucket,link'], { cwd: top, encoding: 'utf8' });
+    let checks: PrCheck[] | null = null;
+    try {
+      checks = JSON.parse(read.stdout || '') as PrCheck[];
+    } catch {
+      checks = null;
+    }
+    if (!checks) fail(`The PR's checks could not be read (gh pr checks ${pr.number} --json): ${(read.stderr ?? '').trim().slice(0, 300) || 'no answer'}. Nothing is merged; rerun --land.`);
+    const verdict = checksVerdict(checks);
+    if (!verdict.ok) fail(`${verdict.lines.join('\n')}\nNothing is merged: fix it on the branch (or rerun the check), push, and rerun --land.`);
+    console.log(verdict.lines.join('\n'));
   }
 
   git(['fetch', 'origin', '--tags'], top);

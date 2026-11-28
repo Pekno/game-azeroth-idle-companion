@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { normalizeVersion } from '../../src/version.ts';
 import { compareToRefs, loadMainBefores, readSnapshot } from './compare.ts';
-import { changelogTop, fetchAssets, git, isLink, junction, mainCheckout, MAIN_BEFORE_BLOCKS, mainBeforeFile, mainBeforeName, npm, run, sameText, unlinkJunction, upperDrive, worktreePath } from './lib.ts';
+import { fanOut, type Part, resultLines, runParts } from './fanout.ts';
+import { changelogTop, fetchAssets, git, isLink, junction, mainCheckout, MAIN_BEFORE_BLOCKS, mainBeforeFile, mainBeforeName, npm, run, sameText, staleMainBefores, unlinkJunction, upperDrive, worktreePath } from './lib.ts';
 
 /*
  * npm run balance:main [-- --blocks climb] [--force] [--no-lock]
@@ -16,9 +17,11 @@ import { changelogTop, fetchAssets, git, isLink, junction, mainCheckout, MAIN_BE
  *   route played, which the workshop's « Simulate » shows beside its own runs); `--blocks a,b` makes one file of those.
  *   It runs in a detached scratch worktree ..\<repo>-main-v<X.Y.Z> (local/ and node_modules/ as junctions), removed at the end;
  *   the run takes the machine's gate lock like any balance run. Nothing is done for a file already there for that version.
+ *   In a GitHub job each file's blocks run on a runner of their own (fanout.ts, #46).
+ * npm run balance:main -- --prune   (delete the bases of every version but the two newest, and stop: a job's cache of local/workflow/)
  */
 
-const { values } = parseArgs({ options: { blocks: { type: 'string' }, force: { type: 'boolean' }, 'no-lock': { type: 'boolean' }, compare: { type: 'string' } } });
+const { values } = parseArgs({ options: { blocks: { type: 'string' }, force: { type: 'boolean' }, 'no-lock': { type: 'boolean' }, compare: { type: 'string' }, prune: { type: 'boolean' } } });
 
 function fail(msg: string): never {
   console.error(msg);
@@ -36,6 +39,14 @@ if (values.compare) {
   const befores = loadMainBefores(join(main, 'local', 'workflow'), v);
   if (!befores.length) fail(`No main-v${v}-*.json in local/workflow: npm run balance:main makes it (on origin/main, which must be v${v}).`);
   console.log(compareToRefs(after, befores).join('\n'));
+  process.exit(0);
+}
+// --prune: only the two newest versions' bases stay.
+if (values.prune) {
+  const held = join(main, 'local', 'workflow');
+  const stale = existsSync(held) ? staleMainBefores(readdirSync(held)) : [];
+  for (const f of stale) rmSync(join(held, f));
+  console.log(stale.length ? `balance:main --prune: removed ${stale.join(', ')}.` : 'balance:main --prune: nothing to remove.');
   process.exit(0);
 }
 // --blocks a,b: one file of those blocks; by default, one file per default block (MAIN_BEFORE_BLOCKS), each made only when missing.
@@ -69,7 +80,20 @@ try {
   if (!fetchAssets(path)) throw new Error('The client\'s pictures could not be fetched into the scratch worktree.');
   if (sameText(join(main, 'package-lock.json'), join(path, 'package-lock.json'))) junction(join(main, 'node_modules'), join(path, 'node_modules'));
   else if (npm(['ci'], path) !== 0) throw new Error('npm ci failed in the scratch worktree.');
-  for (const blocks of todo) {
+  if (fanOut()) {
+    // Each file's blocks on a runner of their own, the scratch worktree's HEAD as the tree.
+    const parts = todo.map((blocks): Part => ({ id: `balance-${blocks.join('-')}`, kind: 'balance', args: blocks, label: `main v${version}` }));
+    const results = runParts(parts, { cwd: path, timeoutMin: 120 });
+    console.log(resultLines(results).join('\n'));
+    for (const [i, r] of results.entries()) {
+      const snap = r.dir ? join(r.dir, 'snapshot.json') : '';
+      if (!r.ok || !existsSync(snap)) continue;
+      const out = join(dir, mainBeforeName(version, todo[i]));
+      copyFileSync(snap, out);
+      kept.push(upperDrive(out));
+    }
+    code = kept.length === todo.length ? 0 : 1;
+  } else for (const blocks of todo) {
     const out = join(dir, mainBeforeName(version, blocks));
     const tmp = `${out}.part`;
     try {
