@@ -53,7 +53,7 @@ describe('the assets', () => {
 
   it('every section is there, every item kind with its pool', () => {
     const sections: Array<keyof Assets> = [
-      'heroes', 'outfits', 'schools', 'ui', 'uiOff', 'itemIcons', 'itemIconOf', 'itemPools', 'classIcons', 'raceIcons', 'raceIconsF', 'crests',
+      'heroes', 'outfits', 'schools', 'uiOff', 'itemIcons', 'itemIconOf', 'itemPools', 'classIcons', 'raceIcons', 'raceIconsF', 'crests',
       'factionIcons', 'uiOverrides', 'spellIcons', 'art', 'themes', 'scenes', 'fonts',
     ];
     for (const s of sections) expect(Object.keys(ASSETS[s] ?? {}).length, s).toBeGreaterThan(0);
@@ -124,15 +124,10 @@ describe('the assets', () => {
     for (const d of [...CONTENT.dungeons, ...CONTENT.raids]) expect(DRAWN.themes[d.theme], `${d.id}: ${d.theme}`).toBeDefined();
   });
 
-  it('every UI icon the game names is the client’s, drawn, or a dimmed one', () => {
-    const known = (id: string) => !!client.ui[id] || !!DRAWN.ui.bitmaps[id] || !!DRAWN.uiOff[id];
-    for (const [id, base] of Object.entries(DRAWN.uiOff)) expect(!!client.ui[base] || !!DRAWN.ui.bitmaps[base], `${id} → ${base}`).toBe(true);
+  it('every UI icon the game names is the client’s or a dimmed one', () => {
+    const known = (id: string) => !!client.ui[id] || !!DRAWN.uiOff[id];
+    for (const [id, base] of Object.entries(DRAWN.uiOff)) expect(!!client.ui[base], `${id} → ${base}`).toBe(true);
     const named: Array<[string, string]> = [];
-    for (const c of Object.values(BASE.classes)) {
-      if (!c.hero) continue;
-      named.push([c.hero.icon, `class ${c.hero.icon}`]);
-    }
-    named.push([BASE.restAbility.icon, BASE.restAbility.name]);
     named.push(...literalArgs(['im', 'imPx', 'imTall', 'uiIcon', 'uiCanvas', 'uiIconSide', 'imWhole', 'wholeSide']));
     // The roles' and the objectives' icons (ui/kit.ts RL and OBJ), named by variable.
     const kit = sources('ui').find(([f]) => f === 'ui/kit.ts')![1];
@@ -238,7 +233,7 @@ describe('the assets', () => {
       ...Object.values(client.icons), ...Object.values(client.classes), ...Object.values(client.races), ...Object.values(client.racesF),
       ...Object.values(client.factions), ...Object.values(client.crests), ...Object.values(client.ui), ...Object.values(client.spells), ...Object.values(client.art),
     ];
-    const all: Bitmap[] = [...Object.values(DRAWN.ui.bitmaps), ...icons.filter(hasPixels).map((c) => c.bitmap)];
+    const all: Bitmap[] = icons.filter(hasPixels).map((c) => c.bitmap);
     for (const bm of all) expect(new Set(bm.map((r) => r.length)).size).toBe(1);
   });
 });

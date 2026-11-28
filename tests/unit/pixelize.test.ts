@@ -186,7 +186,6 @@ describe('the client’s pictures', () => {
     expect(assets.itemIconOf).toBe(client.items);
     expect(assets.achievementIconOf).toBe(client.achievements);
     expect(assets.heroes).toBe(DRAWN.heroes);
-    expect(assets.ui).toBe(DRAWN.ui);
     expect(assets.uiOverrides).toBe(client.ui);
   });
 
@@ -290,9 +289,7 @@ describe('interface textures', () => {
     expect(spec.frames).toEqual(DEFAULT_UI.frames);
     // Heroines' faces sit two rows below the same race's face.
     expect(DEFAULT_UI.racesF.nain.rect).toEqual([64, 128, 64, 64]);
-    // Every UI icon of the spec is the client's own (the game draws none of them) and is in client.json; the drawn
-    // glyphs are the others. The roles are cells of the finder's strip.
-    for (const id of Object.keys(DEFAULT_UI.ui)) expect(DRAWN.ui.bitmaps[id], id).toBeUndefined();
+    // Every UI icon of the spec is the client's own and is in client.json. The roles are cells of the finder's strip.
     expect(Object.keys(CLIENT_OK.ui).sort()).toEqual(Object.keys(DEFAULT_UI.ui).sort());
     expect(DEFAULT_UI.ui.tank).toMatchObject({ file: 'lfgframe/lfgrole.png', rect: [32, 0, 16, 16] });
     const more = mergeUiSpec({ racesF: { troll: { cell: [3, 3] } }, banners: { horde: null, alliance: { size: 12 } }, frames: { partyFrame: { size: 40 } } }).spec;

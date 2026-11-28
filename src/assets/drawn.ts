@@ -3,7 +3,7 @@ import type { Drawn, ZoneScene } from './types.ts';
 /*
  * The game's own drawn art: what the client's pictures (client.ts) don't cover. The characters' looks (the sprites'
  * only source: render/body.ts paints them from these), the class outfits, the schools' tones, the NPCs, the dungeon
- * themes, and the glyphs base.json's class and rest icons still name (shown nowhere: issue #153). Every mark a window or
+ * themes, the dimmed icons' ids. Every mark a window or
  * a scene shows is the client's (client.json's `ui`). Everything is ASCII bitmaps drawn in code ('.' is transparent).
  */
 
@@ -52,25 +52,6 @@ export const DRAWN: Drawn = {
     arcane: ['#3a0a4a', '#7a1a8a', '#c84cff', '#e08aff', '#f4c8ff', '#ffffff'],
     // Lightning (the shaman's bolts): the genre files it under Nature, but it flashes blue and white.
     storm: ['#0a1640', '#1a3a8a', '#2f6ad8', '#6aa8ff', '#bcdcff', '#ffffff'],
-  },
-  /*
-   * The glyphs base.json's class `hero.icon` and `restAbility.icon` name, which nothing shows any more (the classes
-   * show the client's class icons, the rest its spell icon): kept while base.json names them (issue #153). Every mark a
-   * window shows is the client's, client.json's `ui` (the roles, the coins, the finder's lock and eye, the stars…).
-   */
-  ui: {
-    palette: { W: '#ffffff', M: '#d8dde6', g: '#e8b84a', h: '#7a4f2a', Y: '#ffd36b', y: '#c99a2e', R: '#e0564a', L: '#7ad06a' },
-    bitmaps: {
-      sword: ['.....MM', '....MMM', '...MMM.', 'g.MMM..', '.gMM...', '.hg.g..', 'h......'],
-      hammer: ['.MMMMM.', '.MWMMM.', '.MMMMM.', '...h...', '...h...', '...h...', '..hhh..'],
-      arrow: ['....MMM', '.....MM', '....h.M', '...h...', '..h....', 'gh.....', 'gg.....'],
-      dagger: ['.......', '.....M.', '....MM.', '.g.MM..', '..gM...', '.hg.g..', 'h......'],
-      sun: ['Y..Y..Y', '.Y.Y.Y.', '..YYY..', 'YYYWYYY', '..YYY..', '.Y.Y.Y.', 'Y..Y..Y'],
-      bolt: ['....Y..', '...Y...', '..YY...', '.YYYYY.', '...YY..', '...Y...', '..Y....'],
-      flame: ['...R...', '..RR...', '..RYR..', '.RYYR..', '.RYYYR.', 'RYYWYYR', '.RRRRR.'],
-      leaf: ['....LL.', '...LLL.', '..LLLL.', '.LLLL..', 'LLLL...', '.h.....', 'h......'],
-      coin: ['..YYY..', '.YyyyY.', 'YyYYYyY', 'YyYyYyY', 'YyYYYyY', '.YyyyY.', '..YYY..'],
-    },
   },
   // The roles' dimmed variants (an unchecked or impossible role): the client's role picture, greyed (assets/index.ts).
   // The dungeon map's cleared boss: its skull, greyed.

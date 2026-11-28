@@ -39,7 +39,6 @@ import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
 import { NATIVE_KEY } from '../src/assets/native-index.ts';
 import { clientErrors } from '../src/assets/client.ts';
-import { DRAWN } from '../src/assets/drawn.ts';
 import { keepsPixels } from '../src/assets/scene-pictures.ts';
 import { pictureSize, type ArtPicture, type ClientPicture, type PixelIcon, type ZoneScene } from '../src/assets/types.ts';
 import { BASE } from '../src/content/index.ts';
@@ -259,7 +258,7 @@ const sections = {
   factions: { out: {} as Record<string, ClientPicture>, known: factionIds, what: 'faction' },
   crests: { out: {} as Record<string, ClientPicture>, known: factionIds, what: 'faction' },
   // The client's UI icons, and replacements for the game's drawn glyphs a ui.json may add.
-  ui: { out: {} as Record<string, ClientPicture>, known: [...new Set([...Object.keys(DEFAULT_UI.ui), ...Object.keys(DRAWN.ui.bitmaps)])], what: 'UI icon' },
+  ui: { out: {} as Record<string, ClientPicture>, known: Object.keys(DEFAULT_UI.ui), what: 'UI icon' },
 };
 const uiReport: string[] = [];
 for (const [section, { out, known, what }] of Object.entries(sections)) {
