@@ -1,0 +1,77 @@
+# A gate's long parts, each on its own GitHub-hosted runner (issue #46, tools/workflow/fanout.ts): the shards of the unit tests,
+# the shards of the e2e, the balance blocks. The job that runs a gate (QA's `integrate`, the batch gate, `release --finish`) pushes
+# the tree under test to a throwaway branch `gate/<id>`, dispatches this workflow with the parts as its matrix, waits for it and
+# reads each part's artifact: its log, how it ended, a balance snapshot, the e2e's screenshots.
+#
+# The parts run the code under test and nothing else: this workflow can read the repository and the pictures' store, and write
+# nowhere. Its only trigger is workflow_dispatch, which takes write access to this repository; never add pull_request,
+# pull_request_target or another event anyone else can cause.
+name: Pipeline gate (parts)
+run-name: 'gate ${{ inputs.id }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: The gate's id (its run is found by this title)
+        required: true
+        type: string
+      branch:
+        description: The branch that holds the tree under test (gate/<id>)
+        required: true
+        type: string
+      parts:
+        description: The parts, a JSON array (tools/workflow/fanout.ts)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  part:
+    name: ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    # The longest part is the climb, about a quarter of an hour.
+    timeout-minutes: 90
+    strategy:
+      # Every part reports: a red shard does not hide what the others found.
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.branch }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: The client's pictures, from the private store
+        if: hashFiles('assets.lock.json') != ''
+        uses: ./.github/actions/assets
+        with:
+          key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+
+      - run: npm ci
+
+      - if: matrix.part.kind == 'e2e'
+        run: npx playwright install --with-deps chromium
+
+      # The part comes in as data (an environment variable the script validates), never as a line of shell.
+      - name: The part
+        env:
+          GATE_PART: ${{ toJSON(matrix.part) }}
+        run: node tools/workflow/gate-part.ts
+
+      - name: What the part hands back
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-${{ matrix.part.id }}
+          path: gate-out/
+          if-no-files-found: ignore
+          retention-days: 3

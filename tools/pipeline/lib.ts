@@ -1293,25 +1293,11 @@ export function recordDuration(history: DurationHistory, key: string, ms: number
   return { ...history, [key]: [...(history[key] ?? []), Math.round(ms)].slice(-HISTORY_KEEP) };
 }
 
-/** A PC run that holds the runner, as `gh run list --status in_progress` gives it (its title is « <stage> #<issue> »). */
-export interface PcRun {
+/** A pipeline run as `gh run list` gives it (its title is « <stage> #<issue> »), with the runner that took it when known. */
+export interface RunRow {
   displayTitle: string;
   createdAt: string;
-  /** The runner that took it, when known. */
   runner?: string;
-}
-
-/** « ⏸ waiting for the PC: release #190 runs (since 18:16, usually ≈ 25 min) », or null when the runner is free; `history['release']` holds past runs of the stage. */
-export function queueLine(running: readonly PcRun[], history: DurationHistory = {}, place?: number): string | null {
-  if (running.length === 0) return place ? `⏸ waiting for the PC (${ordinal(place)} in line): no runner holds a run this minute, the next free one takes it` : null;
-  const sorted = [...running].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  const what = (r: PcRun): string => {
-    const m = median(history[r.displayTitle.split(' ')[0]] ?? []);
-    const usual = m === null ? '' : `, usually ≈ ${Math.max(1, Math.round(m / 60_000))} min`;
-    return `${r.displayTitle} runs${r.runner ? ` on \`${r.runner}\`` : ''} (since ${clock(Date.parse(r.createdAt))}${usual})`;
-  };
-  // Every runner busy: each says what it runs (one PC today, any number tomorrow); the place is this run's in GitHub's queue.
-  return `⏸ waiting for the PC${place ? ` (${ordinal(place)} in line)` : ''}: ${sorted.map(what).join('; ')}`;
 }
 
 /** « 🔒 waiting for the gate lock, held by integrate `work/x` since 18:02 », from the lock's holder record. */
@@ -1386,8 +1372,6 @@ export interface LiveRun {
   title: string;
   status: string;
   createdAt: string;
-  /** The PC's workflow (a self-hosted runner) or the hosted one (GitHub's, one per run). */
-  pc: boolean;
   runner?: string;
 }
 
@@ -1397,34 +1381,25 @@ export function runOfTitle(title: string): { stage: string; issue: number } | nu
   return m ? { stage: m[1], issue: Number(m[2]) } : null;
 }
 
-const ordinal = (n: number): string => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
-
-/** The PC's queue, oldest first: what GitHub hands the next free self-hosted runner. */
-const pcQueue = (runs: readonly LiveRun[]): LiveRun[] => runs.filter((r) => r.pc && r.status !== 'in_progress').sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-
-/** Where an issue's run is: « on `pc` », « on GitHub's runner », « queued, 3rd for the PC »; null when it has none listed. */
+/** Where an issue's run is: « on GitHub's runner », or « queued for a runner » while GitHub has not handed it one; null when it has none listed. */
 export function runWhere(issue: number, runs: readonly LiveRun[]): string | null {
   const mine = runs.filter((r) => runOfTitle(r.title)?.issue === issue);
-  const running = mine.find((r) => r.status === 'in_progress');
-  if (running) return running.pc ? `on \`${running.runner ?? 'a PC runner'}\`` : "on GitHub's runner";
-  const queued = mine.find((r) => r.pc);
-  if (!queued) return null;
-  const place = pcQueue(runs).findIndex((r) => r.title === queued.title) + 1;
-  return `queued, ${ordinal(Math.max(1, place))} for the PC`;
+  if (mine.some((r) => r.status === 'in_progress')) return "on GitHub's runner";
+  return mine.length > 0 ? 'queued for a runner' : null;
 }
 
-/** The tracking issue's « Runners » section: what each runner runs (any number of them), then the PC's queue in order. */
+/** The tracking issue's « Runners » section: what GitHub's runners run (one per run), then the runs that wait for one, oldest first. */
 export function runnersSection(runs: readonly LiveRun[], members: readonly number[], now: number): string[] {
   const running = runs.filter((r) => r.status === 'in_progress').sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  const queue = pcQueue(runs);
+  const queue = runs.filter((r) => r.status !== 'in_progress').sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const ours = (r: LiveRun): string => {
     const o = runOfTitle(r.title);
     return o && members.includes(o.issue) ? '' : ' (not this batch)';
   };
   const lines = ['## Runners', ''];
   if (running.length === 0) lines.push('- Nothing runs.');
-  for (const r of running) lines.push(`- ${r.pc ? `\`${r.runner ?? 'a PC runner'}\`` : "GitHub's runner"}: ${r.title}${ours(r)}, since ${clock(Date.parse(r.createdAt))} UTC (${minutes(now - Date.parse(r.createdAt))})`);
-  if (queue.length > 0) lines.push(`- Queued for the PC, in order: ${queue.map((r) => `${r.title}${ours(r)}`).join(', ')}`);
+  for (const r of running) lines.push(`- GitHub's runner: ${r.title}${ours(r)}, since ${clock(Date.parse(r.createdAt))} UTC (${minutes(now - Date.parse(r.createdAt))})`);
+  if (queue.length > 0) lines.push(`- Queued for a runner, in order: ${queue.map((r) => `${r.title}${ours(r)}`).join(', ')}`);
   return [...lines, ''];
 }
 

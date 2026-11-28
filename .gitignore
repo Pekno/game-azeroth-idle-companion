@@ -25,3 +25,4 @@ tools/dungeon-maps/overrides/
 .assets-stamp.json
 # An agent's own notes: working memory, never published (a lesson worth keeping goes in a skill or docs/commands/agents.md).
 .claude/agent-memory/
+gate-out/

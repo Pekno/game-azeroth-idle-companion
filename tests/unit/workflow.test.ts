@@ -38,7 +38,9 @@ import {
   upperDrive,
   worktreePath,
 } from '../../tools/workflow/lib.ts';
-import { excludeLines } from '../../tools/workflow/lib.ts';
+import { checksVerdict, excludeLines, staleMainBefores } from '../../tools/workflow/lib.ts';
+import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import type { Snapshot } from '../../tools/balance/report.ts';
 
 describe('workflow: the next version', () => {
   it('is the bump of the highest of the tags (vX.Y.Z, or the legacy vNN as 0.NN.0) and the changelog', () => {
@@ -557,5 +559,146 @@ describe("a worktree's links off Windows", () => {
   it('the repository ignores the two names as links too, not only as folders', () => {
     const ignore = readFileSync('.gitignore', 'utf8').split(/\r?\n/);
     for (const l of ['local/', '/local', 'node_modules/', '/node_modules']) expect(ignore, l).toContain(l);
+  });
+});
+
+describe('workflow: a pull request merges on its checks, not on the watch (#44)', () => {
+  it('passes only when every check passed or was skipped, and one ran', () => {
+    expect(checksVerdict([{ name: 'test', bucket: 'pass' }])).toEqual({ ok: true, lines: ['Checks: test passed.'] });
+    expect(checksVerdict([{ name: 'test', bucket: 'pass' }, { name: 'e2e', bucket: 'skipping' }])).toEqual({ ok: true, lines: ['Checks: test passed, e2e skipped.'] });
+  });
+
+  it('refuses a red, a cancelled or a pending check, naming it with its link', () => {
+    // The case of #44: the job passed its time limit as vitest printed its summary, and gh's watch exited 0.
+    const cancelled = checksVerdict([{ name: 'test', bucket: 'cancel', link: 'https://github.com/o/r/actions/runs/1' }]);
+    expect(cancelled.ok).toBe(false);
+    expect(cancelled.lines).toEqual(['The check « test » is cancelled: https://github.com/o/r/actions/runs/1']);
+    expect(checksVerdict([{ name: 'test', bucket: 'fail' }]).lines).toEqual(['The check « test » is red']);
+    expect(checksVerdict([{ name: 'a', bucket: 'pass' }, { name: 'b', bucket: 'pending' }])).toEqual({ ok: false, lines: ['The check « b » is pending'] });
+    expect(checksVerdict([{ name: 'a', bucket: '' }]).ok).toBe(false);
+  });
+
+  it('refuses a pull request no check ran on', () => {
+    expect(checksVerdict([]).ok).toBe(false);
+    expect(checksVerdict([{ name: 'e2e', bucket: 'skipping' }]).ok).toBe(false);
+  });
+
+  it('is what --land reads after the watch, whatever the watch said', () => {
+    const code = readFileSync('tools/workflow/release.ts', 'utf8');
+    const land = code.slice(code.indexOf("'checks', String(pr.number), '--watch'"));
+    expect(land).toContain("'--json', 'name,bucket,link'");
+    expect(land.indexOf('checksVerdict(checks)')).toBeLessThan(land.indexOf("'pr', 'merge'"));
+    expect(code).not.toContain('if (c !== 0) fail(');
+  });
+});
+
+describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
+  it('fans out in a GitHub job, and GATE_FANOUT says otherwise either way', () => {
+    expect(fanOut({})).toBe(false);
+    expect(fanOut({ GITHUB_ACTIONS: 'true' })).toBe(true);
+    expect(fanOut({ GITHUB_ACTIONS: 'true', GATE_FANOUT: '0' })).toBe(false);
+    expect(fanOut({ GATE_FANOUT: '1' })).toBe(true);
+  });
+
+  it('cuts the unit tests in four and the full e2e in three, and a few specs in fewer', () => {
+    expect(unitParts('all').map((p) => [p.id, p.shard])).toEqual([['unit-1of4', '1/4'], ['unit-2of4', '2/4'], ['unit-3of4', '3/4'], ['unit-4of4', '4/4']]);
+    // A docs-only change's guard files run where the gate runs.
+    expect(unitParts(['tests/unit/docs.test.ts'])).toEqual([]);
+    expect(e2eParts('none')).toEqual([]);
+    expect(e2eParts('all').map((p) => p.id)).toEqual(['e2e-1of3', 'e2e-2of3', 'e2e-3of3']);
+    expect(e2eParts(['bag', 'guild'])).toEqual([{ id: 'e2e', kind: 'e2e', args: ['tests/e2e/bag\\.spec\\.ts$', 'tests/e2e/guild\\.spec\\.ts$'] }]);
+    expect(e2eParts(['a', 'b', 'c']).map((p) => p.shard)).toEqual(['1/2', '2/2']);
+    expect(e2eParts(['a', 'b', 'c', 'd', 'e', 'f'])).toHaveLength(3);
+  });
+
+  it('gives the climb and the routes a runner each, and halves the light blocks from four up', () => {
+    expect(balanceParts([], 'x')).toEqual([]);
+    expect(balanceParts(['zone', 'combat'], 'integrate x')).toEqual([{ id: 'balance', kind: 'balance', args: ['zone', 'combat'], label: 'integrate x' }]);
+    const parts = balanceParts(['zone', 'zone-class', 'zones', 'combat', 'climb', 'dungeons'], 'x');
+    expect(parts.map((p) => [p.id, p.args])).toEqual([
+      ['balance-climb', ['climb']],
+      ['balance-1of2', ['zone', 'zones', 'dungeons']],
+      ['balance-2of2', ['zone-class', 'combat']],
+    ]);
+    // Every block is run once.
+    expect(parts.flatMap((p) => p.args).sort()).toEqual(['climb', 'combat', 'dungeons', 'zone', 'zone-class', 'zones']);
+  });
+
+  it('turns a part into its node command, and reads back only a real part', () => {
+    const unit: Part = { id: 'unit-2of4', kind: 'unit', shard: '2/4', args: [] };
+    expect(partCommand(unit)).toEqual(['node_modules/vitest/vitest.mjs', 'run', '--shard=2/4']);
+    expect(partCommand({ id: 'e2e', kind: 'e2e', args: ['tests/e2e/bag\\.spec\\.ts$'] })).toEqual(['node_modules/@playwright/test/cli.js', 'test', 'tests/e2e/bag\\.spec\\.ts$']);
+    expect(partCommand({ id: 'balance-climb', kind: 'balance', args: ['climb'], label: 'integrate x' })).toEqual(['tools/balance.ts', '--blocks', 'climb', '--json', 'gate-out/snapshot.json', '--label', 'integrate x', '--no-lock']);
+    expect(parsePart(JSON.stringify(unit))).toEqual(unit);
+    // The matrix entry is data from a dispatch: nothing that would be an option or another program gets through.
+    expect(parsePart(undefined)).toBeNull();
+    expect(parsePart('{')).toBeNull();
+    expect(parsePart(JSON.stringify({ ...unit, kind: 'shell' }))).toBeNull();
+    expect(parsePart(JSON.stringify({ ...unit, id: 'a b; rm' }))).toBeNull();
+    expect(parsePart(JSON.stringify({ ...unit, shard: '1/4 --reporter=x' }))).toBeNull();
+    expect(parsePart(JSON.stringify({ id: 'e2e', kind: 'e2e', args: ['--config=evil.ts'] }))).toBeNull();
+  });
+
+  it("reads each part's result, and a job that died before reporting is red with what GitHub says of it", () => {
+    const parts = [...unitParts('all').slice(0, 2), ...balanceParts(['climb'], 'x')];
+    const jobs = [
+      { name: 'unit-1of4', status: 'completed', conclusion: 'success' },
+      { name: 'unit-2of4', status: 'completed', conclusion: 'failure' },
+      { name: 'balance-climb', status: 'completed', conclusion: 'cancelled', url: 'https://github.com/o/r/actions/runs/1/job/2' },
+    ];
+    const got: Record<string, { dir: string; result: string | null; log: string | null }> = {
+      'unit-1of4': { dir: 'd1', result: '{"id":"unit-1of4","code":0,"seconds":201}', log: 'Tests 1650 passed' },
+      'unit-2of4': { dir: 'd2', result: '{"id":"unit-2of4","code":1,"seconds":190}', log: 'FAIL tests/unit/x.test.ts' },
+    };
+    const results = readResults(parts, jobs, (id) => got[id] ?? null);
+    expect(results.map((r) => [r.part.id, r.ok, r.seconds])).toEqual([['unit-1of4', true, 201], ['unit-2of4', false, 190], ['balance-climb', false, 0]]);
+    expect(results[2].log).toContain('its job ended « cancelled » before the part reported: https://github.com/o/r/actions/runs/1/job/2');
+    // A green result under a job GitHub does not call a success is not green (the upload step failed, the job was cancelled after).
+    expect(readResults(parts.slice(0, 1), [{ name: 'unit-1of4', status: 'completed', conclusion: 'cancelled' }], (id) => got[id] ?? null)[0].ok).toBe(false);
+    expect(readResults(parts.slice(0, 1), [], () => null)[0].log).toContain('no job of the gate run carries its name');
+    const lines = resultLines(results);
+    expect(lines[0]).toMatch(/^ {2}green {2}unit-1of4 +201\.0 s$/);
+    expect(lines.join('\n')).toContain('--- unit-2of4: the end of its output ---\nFAIL tests/unit/x.test.ts');
+  });
+
+  it("merges the parts' snapshots into the one a single run would have written", () => {
+    const snap = (blocks: string[], wallMs: number, unitMs: Record<string, number>): Snapshot => ({ schema: 1, kind: 'balance', id: `id-${blocks[0]}`, meta: { date: 'd', git: { sha: 'abc' } as Snapshot['meta']['git'], version: '0.177.0', node: 'v24', jobs: 3, wallMs, unitMs }, args: { blocks: blocks.join(',') }, config: {}, contentHash: { base: 'b', world: 'w' }, blocks: blocks.map((id) => ({ id }) as Snapshot['blocks'][number]) });
+    const merged = mergeSnapshots([snap(['climb'], 700_000, { 'climb:plain 1': 5 }), snap(['zone', 'dungeons'], 90_000, { 'zone 1': 2 }), snap(['combat'], 60_000, {})], ['zone', 'combat', 'climb', 'dungeons']);
+    expect(merged.blocks.map((b) => b.id)).toEqual(['zone', 'combat', 'climb', 'dungeons']);
+    expect(merged.meta.wallMs).toBe(700_000);
+    expect(merged.meta.unitMs).toEqual({ 'climb:plain 1': 5, 'zone 1': 2 });
+    expect(merged.args.blocks).toBe('zone,combat,climb,dungeons');
+    expect(() => mergeSnapshots([], [])).toThrow();
+  });
+
+  it('has its workflow: one job a part, read-only, the part passed as data', () => {
+    const text = readFileSync(`.github/workflows/${GATE_WORKFLOW}`, 'utf8');
+    expect(text).toContain("run-name: 'gate ${{ inputs.id }}'");
+    expect(text).toContain('part: ${{ fromJSON(inputs.parts) }}');
+    expect(text).toContain('fail-fast: false');
+    expect(text).toMatch(/permissions:\r?\n {2}contents: read\r?\n\r?\njobs:/);
+    expect(text).toContain('GATE_PART: ${{ toJSON(matrix.part) }}');
+    // No input is written into a line of shell.
+    for (const line of text.split(/\r?\n/).filter((l) => /^\s+(- )?run:/.test(l))) expect(line).not.toContain('${{');
+    expect(text).not.toContain('secrets.CLAUDE_CODE_OAUTH_TOKEN');
+    expect(text).not.toContain('PIPELINE_TOKEN');
+  });
+
+  it('is what integrate, the batch gate, release --finish and balance:main use in a GitHub job', () => {
+    for (const f of ['tools/workflow/integrate.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts', 'tools/pipeline/gate.ts']) {
+      const code = readFileSync(f, 'utf8');
+      expect(code, f).toContain('fanOut()');
+      expect(code, f).toContain('runParts(');
+    }
+  });
+});
+
+describe("workflow: the cache keeps the newest versions' base climb (#46)", () => {
+  it('names the bases of every version but the two newest, legacy names included', () => {
+    const files = ['main-v0.177.0-climb.json', 'main-v0.177.0-routes.json', 'main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json', 'pipeline-progress.json', 'fanout-abc1234.json'];
+    expect(staleMainBefores(files)).toEqual(['main-v175-climb.json', 'main-v0.174.0-routes.json']);
+    expect(staleMainBefores(files, 1)).toEqual(['main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json']);
+    expect(staleMainBefores(['main-v0.177.0-climb.json', 'pipeline-progress.json'])).toEqual([]);
+    expect(readFileSync('.github/workflows/pipeline-runner.yml', 'utf8')).toContain('main-before.ts --prune');
   });
 });
