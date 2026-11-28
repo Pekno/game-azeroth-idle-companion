@@ -182,13 +182,13 @@ function greyed(pal: Palette): Palette {
   );
 }
 
-/** A UI icon's picture: the client's, else the drawn glyph, else a dimmed variant (its base, greyed). */
+/** A UI icon's picture: the client's, else a dimmed variant (its base, greyed). */
 function uiPicture(id: string): ClientPicture {
   const a = assets();
-  const own = a.uiOverrides[id] ?? (a.ui.bitmaps[id] && { bitmap: a.ui.bitmaps[id], palette: a.ui.palette });
+  const own = a.uiOverrides[id];
   if (own) return own;
   const base = a.uiOff[id];
-  const b = base ? (a.uiOverrides[base] ?? (a.ui.bitmaps[base] && { bitmap: a.ui.bitmaps[base], palette: a.ui.palette })) : undefined;
+  const b = base ? a.uiOverrides[base] : undefined;
   if (b) return hasPixels(b) ? { bitmap: b.bitmap, palette: greyed(b.palette) } : b;
   throw new Error(`Unknown UI icon "${id}"`);
 }
@@ -203,12 +203,11 @@ export function uiIcon(id: string): string {
   });
 }
 
-/** A UI icon's twin: the client's own, or the greyed twin of its base's; null for a drawn glyph (and its dimmed variant). */
+/** A UI icon's twin: the client's own, or the greyed twin of its base's; null when there is no twin. */
 function nativeUi(id: string): HTMLCanvasElement | null {
   const a = assets();
   const own = a.uiOverrides[id];
   if (own) return twinOf(NATIVE_KEY.ui(id), pictureSize(own))?.c ?? null;
-  if (a.ui.bitmaps[id]) return null;
   const base = a.uiOff[id];
   const b = base ? a.uiOverrides[base] : undefined;
   const t = b && twinOf(NATIVE_KEY.ui(base), pictureSize(b));
@@ -243,7 +242,7 @@ export function uiTwinCanvas(id: string): HTMLCanvasElement {
   return c;
 }
 
-/** A UI icon's side, in pixels (the client's are bigger than the drawn 7×7). */
+/** A UI icon's side, in pixels. */
 export const uiIconSide = (id: string): number => pictureSize(uiPicture(id))[0];
 
 /** A UI icon's height, in pixels (the PvP emblems are not square: the Alliance's is 16×24). */

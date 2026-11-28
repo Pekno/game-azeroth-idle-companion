@@ -257,7 +257,6 @@ export function buildAssets(drawn: Drawn, client: Client): Assets {
     heroes: drawn.heroes,
     outfits: drawn.outfits,
     schools: drawn.schools,
-    ui: drawn.ui,
     uiOff: drawn.uiOff,
     themes: drawn.themes,
     itemIcons: client.icons,

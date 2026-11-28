@@ -136,8 +136,6 @@ export interface Drawn {
   /** Class looks by class id (base.json); a class without one is drawn in cloth with a staff. */
   outfits: Readonly<Record<string, ClassLook>>;
   schools: Readonly<Record<School, SchoolPalette>>;
-  /** 7×7 glyphs base.json's class and rest icons still name (shown nowhere: issue #153). */
-  ui: { palette: Palette; bitmaps: Readonly<Record<string, Bitmap>> };
   /** Dimmed UI icons by id, each the id of the icon it greys (`tankOff` → `tank`, the client's role picture). */
   uiOff: Readonly<Record<string, string>>;
   /** Dungeon themes by id (world.json's dungeons' and raids' `theme`). */
