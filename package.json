@@ -1,6 +1,7 @@
 {
   "name": "azeroth-idle-companion",
   "private": true,
+  "license": "MIT",
   "description": "Idle MMO prototype: solo questing, random dungeon groups, Need/Greed loot and a guild built from the good teammates.",
   "type": "module",
   "scripts": {

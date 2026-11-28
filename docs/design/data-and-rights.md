@@ -62,7 +62,7 @@ The build embeds data derived from a GPL v3 database and pictures and fonts from
 Before 2026-10-24 the published build contained only the invented original pack; since v32 it carries the real thing.
 Consequences to keep in mind:
 
-- **GPL v3** applies to the derived data; any publication must respect it.
+- **GPL v3** applies to the derived data; any publication must respect it. Since 28 Nov 2026 the repository says so: `world.json` and the boss lists are under the GPL v3 (`LICENSE-GPL-3.0.txt`), everything else of the repository's own under the MIT licence (`LICENSE`), and `NOTICE.md` lists which applies where.
 - **Blizzard's pictures and fonts** are redistributed by the build, and no longer by the repo: since 28 Nov 2026 they are files of a private store, fetched at build time (`docs/commands/assets.md`); this repository's history starts after that and never held them.
   Who plays it: the game is public on Netlify, its link shared with friends only (the owner, 10 Nov 2026; issue #16, closed).
 - The Poke'Catch lesson: a fan game survives by staying discreet, a donation button makes it worse, and popular fan games got takedown requests.
