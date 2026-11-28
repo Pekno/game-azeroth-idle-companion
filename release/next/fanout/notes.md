@@ -30,3 +30,5 @@ A live run from the PC on 2026-11-29 (`GATE_FANOUT`'s code path, the gate workfl
 | balance: combat, zones | 24 s | 49 s |
 
 283 s of wall from the push to the artifacts read, all green, 17 screenshots and one merged snapshot of four blocks back in place. The same unit tests took about 9 minutes in one job (#30's QA: 36 minutes of gates in all); the third shard's 233 s is why there are four now.
+
+The branch's own integration then went through it (`GATE_FANOUT=1 npm run integrate`): every unit test in four shards of 97 to 136 s, the gate done 176 s after it started, against about 9 minutes in one job.
