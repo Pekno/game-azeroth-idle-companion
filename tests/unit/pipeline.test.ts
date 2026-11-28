@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { branchPlan, homeDir, hosted, ownEnv, releaseEnv, takeReleaseToken, toolsFor } from '../../tools/pipeline/pc.ts';
+import { assetsSource, copyFromMain } from '../../tools/workflow/lib.ts';
 import {
   adoptable,
   branchOf,
@@ -40,7 +42,12 @@ import {
   ledgerRow,
   ledgerTotal,
   ledgerWith,
-  LOCAL,
+  RUNNER,
+  needsLocal,
+  NEEDS_LOCAL_NOTE,
+  fragmentMessage,
+  featureOfMessage,
+  fragmentSubject,
   mark,
   MAX_REVIEW_ROUNDS,
   NEEDS_LOCAL,
@@ -438,17 +445,36 @@ function after(labels: readonly string[], e: { add: string[]; remove: string[] }
 }
 
 describe('the pipeline: where a stage runs', () => {
-  it('runs the text-only stages on a hosted runner and the rest on the PC', () => {
+  it('runs the text-only stages in the light hosted workflow and the script stages in the runner one, both on GitHub runners', () => {
     expect(workflowOf('refine', [])).toBe(HOSTED);
     expect(workflowOf('plan', [])).toBe(HOSTED);
     expect(workflowOf('review', ['bug'])).toBe(HOSTED);
-    for (const s of ['build', 'qa', 'release'] as const) expect(workflowOf(s, []), s).toBe(LOCAL);
+    for (const s of ['build', 'qa', 'release'] as const) expect(workflowOf(s, []), s).toBe(RUNNER);
+    expect(RUNNER).toBe('pipeline-runner.yml');
   });
 
-  it('sends a bug to QA on the PC, and a plan that needs local/ too', () => {
-    expect(workflowOf('refine', ['bug'])).toBe(LOCAL);
-    expect(workflowOf('plan', [NEEDS_LOCAL])).toBe(LOCAL);
-    expect(workflowOf('refine', [NEEDS_LOCAL])).toBe(LOCAL);
+  it('sends a bug to QA in the runner workflow, and never dispatches a stage that needs local/ (no runner has it)', () => {
+    expect(workflowOf('refine', ['bug'])).toBe(RUNNER);
+    // The label no longer picks a workflow: the stage stops instead (below).
+    expect(workflowOf('plan', [NEEDS_LOCAL])).toBe(HOSTED);
+    expect(workflowOf('refine', [NEEDS_LOCAL])).toBe(HOSTED);
+    expect(needsLocal('plan', [NEEDS_LOCAL])).toBe(true);
+    expect(needsLocal('refine', [NEEDS_LOCAL, 'bug'])).toBe(true);
+    expect(needsLocal('build', [NEEDS_LOCAL])).toBe(false);
+    expect(needsLocal('plan', [])).toBe(false);
+  });
+
+  it('stops a refine or a plan that needs local/ at once, blocked, with the note and no dispatch', () => {
+    const entered = onLabeled('pipe:refine', 7, ['feature', 'pipe:refine', NEEDS_LOCAL], [], 1);
+    expect(entered?.dispatch).toBeUndefined();
+    expect(entered?.comment).toBe(NEEDS_LOCAL_NOTE);
+    expect(entered?.add).toContain(BLOCKED);
+    expect(NEEDS_LOCAL_NOTE).toContain('owner');
+    // Its /go while the label is on stops it again; with the label gone it runs.
+    const again = onCommand({ verb: '/go', commentId: '' }, 7, ['pipe:plan', BLOCKED, NEEDS_LOCAL], [], 1);
+    expect(again?.dispatch).toBeUndefined();
+    expect(again?.comment).toBe(NEEDS_LOCAL_NOTE);
+    expect(onCommand({ verb: '/go', commentId: '' }, 7, ['pipe:plan', BLOCKED], [], 1)?.dispatch).toMatchObject({ workflow: HOSTED, stage: 'plan' });
   });
 });
 
@@ -457,7 +483,7 @@ describe('the pipeline: entering', () => {
     const e = onLabeled('pipe:refine', 7, ['pipe:refine'], [], 1);
     expect(e?.dispatch).toEqual({ workflow: HOSTED, stage: 'refine', issue: 7, round: 0, qaRound: 0, feedback: '' });
     expect(e?.add).toEqual([]);
-    expect(onLabeled('pipe:refine', 7, ['bug', 'pipe:refine'], [], 1)?.dispatch?.workflow).toBe(LOCAL);
+    expect(onLabeled('pipe:refine', 7, ['bug', 'pipe:refine'], [], 1)?.dispatch?.workflow).toBe(RUNNER);
   });
 
   it('takes an issue that needs no refining at pipe:plan, a bug straight to the build', () => {
@@ -541,7 +567,7 @@ describe("the pipeline: the owner's commands", () => {
     expect(onCommand(redo, 7, [WAIT.spec], [], 1)?.dispatch).toMatchObject({ stage: 'refine', feedback: '12' });
     expect(onCommand(redo, 7, [WAIT.planned], [], 1)?.dispatch).toMatchObject({ stage: 'plan', feedback: '12' });
     const e = onCommand(redo, 7, [WAIT.ready], [], 1);
-    expect(e?.dispatch).toMatchObject({ stage: 'build', feedback: '12', workflow: LOCAL });
+    expect(e?.dispatch).toMatchObject({ stage: 'build', feedback: '12', workflow: RUNNER });
     expect(after([WAIT.ready], e)).toEqual(['pipe:build']);
   });
 
@@ -743,7 +769,7 @@ describe('the pipeline: the files agree with the state machine', () => {
     expect(router).not.toContain('claude');
   });
 
-  it('gives each stage workflow the inputs the dispatch sends, the PC one on the self-hosted runner', () => {
+  it('gives each stage workflow the inputs the dispatch sends, every one on a GitHub-hosted runner', () => {
     // The hosted stage's agent has no shell and no GitHub tool, and the scripts around it do the posting.
     const hosted = read(`.github/workflows/${HOSTED}`);
     expect(hosted).toContain('--allowedTools "Read,Grep,Glob,Write"');
@@ -755,19 +781,23 @@ describe('the pipeline: the files agree with the state machine', () => {
     expect(hosted).toContain('stage.ts finish');
     expect(hosted).toMatch(/^run-name: '/m);
     const poll = read('.github/workflows/pipeline-poll.yml');
-    expect(poll).toContain('runs-on: [self-hosted, windows]');
+    expect(poll).toContain('runs-on: ubuntu-latest');
     expect(poll).toContain("vars.PIPELINE_ENABLED == 'true'");
     expect(poll).toContain('stage.ts poll');
-    // GitHub's schedule is no clock: the PC's own watcher is the poll that counts, and a thumb under the hand-off is read too.
+    expect(poll).toContain('stage.ts stuck');
+    expect(poll).toContain("cron: '*/5 * * * *'");
+    expect(poll).toContain('group: pipeline-poll');
+    // The poll on a schedule replaces the PC's watcher (gone): a thumb under the hand-off is still read too.
     const stage = read('tools/pipeline/stage.ts');
-    expect(stage).toContain("case 'watch':");
+    expect(stage).not.toContain("case 'watch':");
+    expect(stage).not.toContain("case 'pc':");
     expect(stage).toContain('i.comments.slice(at)');
-    for (const f of [HOSTED, LOCAL]) {
+    for (const f of [HOSTED, RUNNER]) {
       const text = read(`.github/workflows/${f}`);
       for (const input of ['stage:', 'issue:', 'round:', 'qa_round:', 'feedback:']) expect(text, `${f} ${input}`).toContain(input);
       expect(text, f).toContain("vars.PIPELINE_ENABLED == 'true'");
     }
-    expect(read(`.github/workflows/${LOCAL}`)).toContain('runs-on: [self-hosted, windows]');
+    expect(read(`.github/workflows/${RUNNER}`)).toContain('runs-on: ubuntu-latest');
     expect(read(`.github/workflows/${HOSTED}`)).toContain('runs-on: ubuntu-latest');
   });
 });
@@ -934,8 +964,8 @@ describe('the pipeline: the build and the review', () => {
     expect(verdictOf('')).toBe('blocked');
   });
 
-  it('runs the build, QA and the release on the PC workflow, their inputs through the environment', () => {
-    const local = readFileSync(join(import.meta.dirname, '..', '..', '.github', 'workflows', LOCAL), 'utf8');
+  it('runs the build, QA and the release in the runner workflow, their inputs through the environment', () => {
+    const local = readFileSync(join(import.meta.dirname, '..', '..', '.github', 'workflows', RUNNER), 'utf8');
     expect(local).toContain("if: inputs.stage == 'build'");
     expect(local).toContain('node tools/pipeline/build.ts');
     expect(local).toContain("if: inputs.stage == 'qa' || inputs.stage == 'refine' || inputs.stage == 'plan'");
@@ -947,18 +977,21 @@ describe('the pipeline: the build and the review', () => {
     const release = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
     expect(release).toContain("run(process.execPath, ['tools/workflow/release.ts', ...args]");
     for (const step of ["tool([branch]", "'--finish', '--title', title, '--push'", "tool(['--land']"]) expect(release, step).toContain(step);
-    expect(local).toContain('timeout-minutes: 150');
-    // PowerShell drops an empty argument: the inputs reach the scripts through the environment.
+    expect(local).toContain('timeout-minutes: 330');
+    // The inputs reach the scripts through the environment, whatever the shell does with an empty argument.
     for (const v of ['PIPE_STAGE', 'PIPE_ISSUE', 'PIPE_ROUND', 'PIPE_QA_ROUND', 'PIPE_FEEDBACK']) expect(local, v).toContain(`${v}: \${{ inputs.`);
     const pc = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'pc.ts'), 'utf8');
     expect(pc).toContain('delete env.GH_TOKEN');
     for (const no of ['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh:*)', 'PowerShell(gh:*)']) expect(pc, no).toContain(`'${no}'`);
     const build = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'build.ts'), 'utf8');
     // The builder never holds the pipeline's token, and pushing and gh are refused to it: it runs through `claudeAgent` (above).
-    expect(build).toContain("claudeAgent(home, worktree, persona, 'Read,Grep,Glob,Edit,Write,Bash,PowerShell,Skill', [], true, 85)");
+    expect(build).toContain('claudeAgent(home, worktree, persona, SHELL_TOOLS, [], true, 85)');
+    expect(pc).toContain("export const SHELL_TOOLS = 'Read,Grep,Glob,Edit,Write,Bash,PowerShell,Skill'");
     expect(build).not.toMatch(/run\(\s*'claude'/);
-    // Its draft pull request is opened with the PC's own gh login.
-    expect(build).toContain('delete own.GH_TOKEN');
+    // Its draft pull request is opened as the job's token (the PC's own gh login on a PC), and the work is pushed before the step is ticked.
+    expect(build).toContain('const own = ownEnv()');
+    expect(build.indexOf("'push', '--force-with-lease', '-u', 'origin'")).toBeGreaterThan(0);
+    expect(build.indexOf("'push', '--force-with-lease', '-u', 'origin'")).toBeLessThan(build.indexOf('tickStep(planComment.body'));
     // Every agent streams its messages to a file the stage's heartbeat reads (2026-11-28).
     expect(pc).toContain("'stream-json'");
     expect(pc).toContain('agentStarted(issue, p.title, stream)');
@@ -1112,7 +1145,7 @@ describe('the pipeline: batches (#282)', () => {
     expect(batchApproved([])).toBe(false);
     expect(batchMove(90, trackerLabels(BATCHING), [member(1, APPROVED), member(2, WAIT.ready)])).toBeNull();
     const e = batchMove(90, trackerLabels(BATCHING), [member(1, APPROVED), member(2, APPROVED)]);
-    expect(e?.dispatch).toMatchObject({ stage: 'qa', issue: 90, workflow: LOCAL });
+    expect(e?.dispatch).toMatchObject({ stage: 'qa', issue: 90, workflow: RUNNER });
     expect(after(trackerLabels(BATCHING), e)).toEqual([TRACKER, batchLabel('ui-pass'), 'pipe:qa']);
     // A blocked member is not approved.
     expect(batchMove(90, trackerLabels(BATCHING), [member(1, APPROVED, BLOCKED)])).toBeNull();
@@ -1547,14 +1580,14 @@ describe('the pipeline: progress in the status comment (#287)', () => {
     expect(trackerBody('raids', [], { runners: lines })).toContain('## Runners');
   });
 
-  it('starts a heartbeat with each stage, and the watch refreshes the queue and the batch tables', () => {
+  it('starts a heartbeat with each stage, and the poll workflow refreshes the batch tables', () => {
     const read = (p: string): string => readFileSync(join(import.meta.dirname, '..', '..', p), 'utf8');
     const progress = read('tools/pipeline/progress.ts');
     expect(progress).toContain('startBeat(issue, now, opts.hosted);');
     expect(progress).toContain("process.argv[2] === 'beat'");
     expect(progress).toContain('process.env.RUNNER_NAME');
     const stage = read('tools/pipeline/stage.ts');
-    expect(stage).toContain("await self(['live'], env)");
+    expect(read('.github/workflows/pipeline-poll.yml')).toContain('stage.ts live');
     expect(stage).toContain("case 'live':");
   });
 
@@ -1830,5 +1863,169 @@ describe("the pipeline: only the owner's text and its own", () => {
     expect(foreignIssue('stranger', 'Pekno')).toMatch(/not by the repository's owner.*Refile it/);
     expect(foreignIssue(undefined, 'Pekno')).toMatch(/someone unknown/);
     expect(foreignIssue('Pekno', '')).not.toBeNull();
+  });
+});
+
+describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
+  const root = join(import.meta.dirname, '..', '..');
+  const read = (p: string): string => readFileSync(join(root, p), 'utf8');
+  const workflows = readdirSync(join(root, '.github', 'workflows')).filter((f) => f.startsWith('pipeline-') && f.endsWith('.yml'));
+
+  it('has no pipeline workflow on a self-hosted runner or on an event anyone can cause', () => {
+    expect(workflows.sort()).toEqual(['pipeline-hosted.yml', 'pipeline-poll.yml', 'pipeline-router.yml', 'pipeline-runner.yml']);
+    for (const f of workflows) {
+      const text = read(`.github/workflows/${f}`);
+      // Comments aside: a runner label that is not GitHub's, and the pull request events (a stranger's pull request would run the
+      // pipeline's scripts with its secrets).
+      const code = text.split(/\r?\n/).filter((l) => !l.trimStart().startsWith('#')).join('\n');
+      expect(code, f).not.toMatch(/self-hosted/);
+      expect(code, f).toMatch(/runs-on: ubuntu-latest/);
+      const on = code.slice(code.search(/^on:/m), code.search(/^permissions:/m));
+      expect(on, f).not.toMatch(/pull_request/);
+      const triggers = on.match(/^  [a-z_]+:/gm)?.map((k) => k.trim());
+      expect(triggers, f).toBeDefined();
+      for (const k of triggers ?? []) expect(['workflow_dispatch:', 'schedule:', 'issues:', 'issue_comment:'], `${f} ${k}`).toContain(k);
+    }
+    // Only the router listens to issues and comments (it filters to the owner's commands before a runner starts); the rest are
+    // dispatched by it or by the clock.
+    for (const f of workflows.filter((w) => w !== 'pipeline-router.yml')) {
+      const text = read(`.github/workflows/${f}`);
+      expect(text.slice(text.search(/^on:/m), text.search(/^permissions:/m)), f).not.toMatch(/^  (issues|issue_comment):/m);
+    }
+    expect(read('.github/workflows/pipeline-poll.yml')).toMatch(/^  schedule:/m);
+  });
+
+  it('names the runner workflow where the router dispatches it, and no longer reads a PIPELINE_HOME variable', () => {
+    expect(RUNNER).toBe('pipeline-runner.yml');
+    expect(workflows).toContain(RUNNER);
+    expect(existsSync(join(root, '.github', 'workflows', 'pipeline-local.yml'))).toBe(false);
+    for (const f of ['tools/pipeline/lib.ts', 'tools/pipeline/stage.ts', 'tools/pipeline/pc.ts', 'tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/release.ts', 'tools/pipeline/gate.ts']) {
+      expect(read(f), f).not.toContain('pipeline-local');
+    }
+    for (const f of workflows) expect(read(`.github/workflows/${f}`), f).not.toContain('vars.PIPELINE_HOME');
+    expect(read('.github/workflows/pipeline-runner.yml')).toContain('PIPELINE_HOME: ${{ github.workspace }}');
+  });
+
+  it('gives the release step alone the release token, and the model steps alone the subscription login', () => {
+    const text = read('.github/workflows/pipeline-runner.yml');
+    // Every use of each secret, and the step it sits in.
+    const steps = text.split(/^      - /m).slice(1);
+    const withSecret = (s: string): string[] => steps.filter((x) => x.includes(`secrets.${s}`)).map((x) => (/name: (.*)/.exec(x)?.[1] ?? x.split('\n')[0]).trim());
+    expect(withSecret('PIPELINE_TOKEN')).toEqual(['Release']);
+    expect(withSecret('CLAUDE_CODE_OAUTH_TOKEN').sort()).toEqual(["QA, or a bug's refine", 'Build', 'Release'].sort());
+    expect(withSecret('ASSETS_DEPLOY_KEY')).toEqual(["The client's pictures, from the private store"]);
+    // The job's own token is the default everywhere, and nothing else is checked out with a token.
+    expect(text).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(text).toContain('persist-credentials: false');
+    expect(text).toContain('fetch-depth: 0');
+    expect(text).toContain('timeout-minutes: 330');
+    expect(text).toContain('node-version: 24');
+    expect(text).toContain('npm install -g @anthropic-ai/claude-code');
+    expect(text).toContain('npx playwright install --with-deps chromium');
+    expect(text).toContain("'41898282+github-actions[bot]@users.noreply.github.com'");
+    // local/workflow: restored by prefix, saved under a key of this run, even after a failure; never the lock file.
+    expect(text).toContain('restore-keys: pipeline-workflow-');
+    expect(text).toContain('key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}');
+    expect(text).toMatch(/if: always\(\)\s+uses: actions\/cache\/save@v4/);
+    expect(text).not.toMatch(/path: \|\s+local\/workflow\/\*/);
+    expect(text).toContain('rm -f local/workflow/gate.lock');
+    // The release script takes the token out of its environment before anything else runs.
+    const release = read('tools/pipeline/release.ts');
+    expect(release.indexOf('takeReleaseToken()')).toBeLessThan(release.indexOf('inputs()'));
+    expect(release).toContain("tool(['--land'], 45, pushEnv)");
+    expect(release).toContain("'--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv)");
+    // Build, QA and the gate never see it.
+    for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/gate.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
+  });
+
+  it('hands the release token to nothing but the two calls that must start workflows', () => {
+    const env: NodeJS.ProcessEnv = { GITHUB_ACTIONS: 'true', GH_TOKEN: 'job', GITHUB_TOKEN: 'job', PIPELINE_TOKEN: ' owner ', PATH: 'x' };
+    const token = takeReleaseToken(env);
+    expect(token).toBe('owner');
+    expect('PIPELINE_TOKEN' in env).toBe(false);
+    expect(releaseEnv(token, env)).toMatchObject({ GH_TOKEN: 'owner', GITHUB_TOKEN: 'owner', PATH: 'x' });
+    expect(env.GH_TOKEN).toBe('job');
+    // No token on a hosted runner: no environment, the stage stops before it does anything.
+    expect(releaseEnv(undefined, env)).toBeNull();
+    expect(takeReleaseToken({ GITHUB_ACTIONS: 'true', PIPELINE_TOKEN: '  ' })).toBeUndefined();
+    // The job's token stays for the rest, the release token never appears in it.
+    expect(ownEnv({ ...env, PIPELINE_TOKEN: 'owner' })).toMatchObject({ GH_TOKEN: 'job' });
+    expect(ownEnv({ ...env, PIPELINE_TOKEN: 'owner' }).PIPELINE_TOKEN).toBeUndefined();
+    // On a PC (no GITHUB_ACTIONS) the gh login does it: the tokens are taken out.
+    const pc: NodeJS.ProcessEnv = { GH_TOKEN: 'job', GITHUB_TOKEN: 'job' };
+    expect(ownEnv(pc).GH_TOKEN).toBeUndefined();
+    expect(releaseEnv(undefined, pc)).not.toBeNull();
+    expect(hosted(env)).toBe(true);
+    expect(hosted(pc)).toBe(false);
+  });
+
+  it('takes the pipeline home from PIPELINE_HOME, else the folder it runs in', () => {
+    expect(homeDir({ PIPELINE_HOME: '/work/repo' }, '/elsewhere')).toBe('/work/repo');
+    expect(homeDir({}, '/elsewhere')).toBe('/elsewhere');
+    expect(homeDir({ PIPELINE_HOME: '' }, '/elsewhere')).toBe('/elsewhere');
+  });
+
+  it('hands a persona PowerShell only on Windows', () => {
+    const list = ['Read', 'Grep', 'Bash', 'PowerShell', 'Skill'];
+    expect(toolsFor(list, 'win32')).toEqual(list);
+    expect(toolsFor(list, 'linux')).toEqual(['Read', 'Grep', 'Bash', 'Skill']);
+    expect(toolsFor(['Bash(git push:*)', 'PowerShell(git push:*)', 'Agent'], 'linux')).toEqual(['Bash(git push:*)', 'Agent']);
+    expect(toolsFor(['Bash', 'PowerShell', 'Edit'], 'darwin')).toEqual(['Bash', 'Edit']);
+  });
+
+  it('restores a branch from origin when only that exists, and a worktree is made again around it', () => {
+    expect(branchPlan(true, true)).toBe('have');
+    expect(branchPlan(true, false)).toBe('have');
+    expect(branchPlan(false, true)).toBe('track');
+    expect(branchPlan(false, false)).toBe('none');
+    // Every stage that reads the work or the feature restores it first; none assumes a worktree of the stage before.
+    const pc = read('tools/pipeline/pc.ts');
+    expect(pc).toContain("'branch', '--no-track', branch, `origin/${branch}`");
+    expect(pc).toContain("...(resumed ? ['--resume'] : [])");
+    expect(read('tools/workflow/worktree.ts')).toContain("resume: { type: 'boolean' }");
+    expect(read('tools/pipeline/build.ts')).toContain('openWork(home, issue, branch, true)');
+    expect(read('tools/pipeline/qa.ts')).toContain('openWork(home, issue, branch, false)');
+    expect(read('tools/pipeline/gate.ts')).toContain("restoreBranch(home, branch) === 'none'");
+    expect(read('tools/pipeline/release.ts')).toContain("restoreBranch(home, branch) === 'none'");
+  });
+
+  it('records the feature an issue\'s work was cut from in its opening commit, for a stage with no worktree file', () => {
+    const msg = fragmentMessage(46, 'feat/pipeline-hosted');
+    expect(msg.split('\n')[0]).toBe(fragmentSubject(46));
+    expect(featureOfMessage(msg)).toBe('feat/pipeline-hosted');
+    expect(featureOfMessage(fragmentSubject(46))).toBeNull();
+    expect(featureOfMessage('Feature: not-a-feature')).toBeNull();
+    // QA's gates find the opening commit by its subject (gate.ts ownPaths).
+    expect(msg).toContain("The fragment of #46's work");
+    expect(featureBranch('{"base":"feat/x"}', null, 46)).toBe('feat/x');
+    expect(featureBranch(JSON.stringify({ base: featureOfMessage(msg) }), 'plan names feat/other', 46)).toBe('feat/pipeline-hosted');
+  });
+
+  it('pushes the work before it ticks the step, and the feature before QA says it passed', () => {
+    const build = read('tools/pipeline/build.ts');
+    expect(build).not.toMatch(/if \(left === 0\) \{\s+must\('git push'/);
+    const qa = read('tools/pipeline/qa.ts');
+    expect(qa.indexOf("'push', 'origin', `${branch}:${branch}`")).toBeLessThan(qa.indexOf("'--force-with-lease', 'origin', `work/${work}`"));
+    expect(qa).toContain('if (hosted())');
+    // The batch gate puts its catch-up with main on origin, the merge agent's resolution with it, for the release job.
+    expect(read('tools/pipeline/gate.ts')).toContain("'push', '--force-with-lease', 'origin', `${branch}:${branch}`");
+  });
+
+  it('takes the pictures of a worktree from the home checkout on a runner, when both name the same ones', () => {
+    expect(copyFromMain('/w/repo-pipe-1', '/w/repo', 'abc', 'abc')).toBe('/w/repo');
+    expect(copyFromMain('/w/repo-pipe-1', '/w/repo', 'abc', 'def')).toBeNull();
+    expect(copyFromMain('/w/repo-pipe-1', '/w/repo', null, null)).toBeNull();
+    // The home itself fetches through the store as before.
+    expect(copyFromMain('/w/repo', '/w/repo', 'abc', 'abc')).toBeNull();
+    // Off a runner (the owner's PC) the store's clone is the way, as it always was.
+    expect(assetsSource(root, {})).toBeNull();
+  });
+
+  it('leaves no PC runner behind', () => {
+    const stage = read('tools/pipeline/stage.ts');
+    expect(stage).not.toContain('run.cmd');
+    expect(stage).not.toContain('taskkill');
+    expect(stage).toContain('poll | stuck | live | promote | board | adopt | labels');
+    expect(read('package.json')).not.toContain('pipeline -- pc');
   });
 });

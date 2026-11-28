@@ -4,6 +4,12 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- Every stage of the pipeline runs on GitHub's hosted runners, and no runner is left on the owner's PC: the build, the gates, QA, the release and the thumbs-up poll move from the self-hosted runner to `ubuntu-latest` (`pipeline-runner.yml`, `pipeline-poll.yml`), each job starting from a fresh clone and restoring from `origin` what the stage before pushed. The release's pull request and merge run as the owner's `PIPELINE_TOKEN` secret, the one place that token is used, because an event caused by the job's own token starts no workflow (not CI on the pull request, not the tag after the merge). A refine or plan that needs `local/`'s raw exports (`needs: local`) stops with a note: it is session work, since those files are never uploaded.
+  28 Nov 2026 (issue #46). First cut: it works the way the PC did, rebuilding what the PC had (the pictures, the `claude` CLI, Chromium, the cache of `local/workflow/`); fanning the gates out over matrix jobs is a later issue.
+  The owner: « There won't be any runner on PC now, everything will be on github ».
+  It replaces the 20 Nov 2026 rule below that put the build, the gates, QA and the release on a self-hosted runner on his PC (« which bills no minute and has `local/` »): the repository went public on 28 Nov, where hosted minutes are free, and the three reasons for staying private had each been answered (the pictures in a private store, the pipeline reads the owner's words alone, no pipeline workflow listens to a pull request); the PC's watcher and runner window (`npm run pipeline -- pc`, `watch`) go with the runner.
+  Why a token of his own for the release alone: GitHub starts no workflow from a push, a pull request or a merge made with the workflow's token, so CI would never run on the release's pull request and `tag.yml` never on its merge. The script takes the secret out of its environment before anything else runs and gives it to two calls only, so the tests and the agents never hold it.
+
 - The pipeline reads only the owner's words and its own: an issue he opened (or a tracking issue it opened), and on it his comments and its bot's; every other author's comment is dropped before anything parses it, and a marker is trusted by its author, never by itself.
   28 Nov 2026 (`docs/commands/pipeline.md`, « Whose words the pipeline reads »).
   The owner: « This needs to be secured and only works on MY command, not everyone can manipulate the Agents ».

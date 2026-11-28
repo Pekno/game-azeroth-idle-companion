@@ -7,6 +7,8 @@ description: How the gates of Azeroth Idle Companion run on a shared machine - t
 
 Several sessions share this machine, and the owner's own apps run on it. A timing test or an e2e spec that fails while another heavy job runs says nothing about your change.
 
+The pipeline's own gates (build, QA's `integrate`, the release's `--finish`) run on GitHub-hosted runners since #46 (28 Nov 2026), one job per machine with 4 cores: the lock is taken there too and never waits, and nothing else loads the CPU, but a timing test that sat at its limit on the owner's 16 threads can time out on 4 (the unit tests take 15 to 20 minutes there, the full e2e about 25). Rerun the stage (`/go`) before blaming the change, then time the test alone, as below; never raise a timeout to get through.
+
 ## The gate lock
 
 `npm run integrate`, `npm run release -- --finish` and `npm run balance` take one machine-wide lock (`tools/workflow/lock.ts`, a file in the shared `local/workflow/gate.lock`) and **wait their turn**, printing who holds it:

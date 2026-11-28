@@ -4,7 +4,8 @@
  * this is the side effect: read the issue's one status comment, rewrite it, PATCH it. A failure is logged and never stops the stage.
  *
  * The durations and each issue's current state live in `local/workflow/pipeline-progress.json` of the main checkout (shared by every
- * worktree, gitignored), so the gate lock's own process (`lock` below) can restore the line when the wait ends.
+ * worktree, gitignored), so the gate lock's own process (`lock` below) can restore the line when the wait ends. A hosted job restores
+ * that file from the Actions cache at its start and saves it at its end (`pipeline-runner.yml`); losing it costs only the ETA.
  * Self-contained (no import outside tools/pipeline): the router checks out this folder alone.
  *
  * As a command: `node tools/pipeline/progress.ts lock <issue> <cmd> <sinceMs>` says the stage waits for the gate lock held by <cmd>;
@@ -33,7 +34,6 @@ import {
   type ProgressStep,
   progressNow,
   progressSteps,
-  queueLine,
   recordDuration,
   type Stage,
 } from './lib.ts';
@@ -212,7 +212,7 @@ export function begin(issue: number, stage: Stage, steps: ProgressStep[], batch?
   track(issue);
   const store = load();
   const now = Date.now();
-  // RUNNER_NAME is set by GitHub on every runner: the « Now » line says which one runs the stage (one PC today, more tomorrow).
+  // RUNNER_NAME is set by GitHub on every runner: the « Now » line says which one runs the stage (« GitHub Actions 7 »).
   const runner = process.env.RUNNER_NAME;
   const s: Saved = { stage, steps, at: 0, since: now, began: now, ...(batch ? { batch } : {}), ...(runner ? { runner } : {}), ...(opts.frame ? { frame: opts.frame } : {}), ...(opts.mirror ? { mirror: true } : {}), ...(opts.hosted ? { hosted: true } : {}) };
   store.current[issue] = s;
@@ -296,24 +296,6 @@ export function runsOf(workflow: string, runners = true): ListedRun[] {
     return { ...r, ...(j.runner ? { runner: j.runner } : {}), ...(j.startedAt ? { createdAt: j.startedAt } : {}) };
   };
   return open.map((r) => (runners && r.status === 'in_progress' ? took(r) : r)).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-}
-
-/** A queued PC run's « Now » line: what every busy runner runs, and its place in the queue; null when nothing holds the PC. */
-export function queuedLineOf(issue: number, runs: readonly ListedRun[]): string | null {
-  const running = runs.filter((r) => r.status === 'in_progress' && !r.displayTitle.endsWith(` #${issue}`));
-  const queue = runs.filter((r) => r.status !== 'in_progress');
-  const place = queue.findIndex((r) => r.displayTitle.endsWith(` #${issue}`)) + 1;
-  return queueLine(running, history(), place > 0 ? place : undefined);
-}
-
-/** A PC stage is dispatched: when the runner already has a run in progress, the issue says it waits behind it, and where in line. */
-export function queuedOnPc(issue: number, workflow: string): void {
-  try {
-    const line = queuedLineOf(issue, runsOf(workflow));
-    if (line) waiting(issue, line);
-  } catch (e) {
-    console.log(`The PC's queue was not read: ${String(e)}`);
-  }
 }
 
 export { batchLine };

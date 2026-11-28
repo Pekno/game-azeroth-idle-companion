@@ -1,0 +1,154 @@
+# The pipeline's stages that run scripts (docs/commands/pipeline.md): the build (the builder), QA and its gates, the batch gate, the release,
+# and a bug's refine (QA). They run on a GitHub-hosted runner (the repository is public, so its minutes are free; issue #46, the owner,
+# 2026-11-28: « There won't be any runner on PC now, everything will be on github »). A job starts from a fresh clone: the scripts restore
+# what the stage before pushed (the feature branch, the work branch) from origin, and `local/workflow/` (the base climb of each version,
+# the stages' durations) comes back from the Actions cache. The personas run on the subscription (CLAUDE_CODE_OAUTH_TOKEN) with the
+# `claude` CLI and have no way to GitHub: scripts do every write.
+#
+# Tokens: every step uses the job's own token (GH_TOKEN), except the release's pull request push and merge, which run as the owner's
+# PIPELINE_TOKEN (a fine-grained token: contents, pull requests and issues, read and write), because an event caused by the job's token
+# starts no workflow (not CI on the pull request, not the tag after the merge). Only the release step gets that secret, and the script
+# takes it out of its environment at once and hands it to those two calls alone. Git pushes go through a credential helper that reads
+# GH_TOKEN from the environment: no token is written into the checkout, and a persona (whose environment has no GH_TOKEN) cannot push.
+#
+# The router dispatches this workflow by name (`RUNNER` in tools/pipeline/lib.ts). Its only trigger is workflow_dispatch, which takes
+# write access to this repository; never add pull_request, pull_request_target or another event anyone else can cause.
+name: Pipeline stage (runner)
+run-name: '${{ inputs.stage }} #${{ inputs.issue }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: refine, plan, build, qa or release
+        required: true
+        type: string
+      issue:
+        description: The issue's number
+        required: true
+        type: string
+      round:
+        description: The review's fix round
+        default: '0'
+        type: string
+      qa_round:
+        description: QA's fix round
+        default: '0'
+        type: string
+      feedback:
+        description: review, qa, or the id of the /redo comment
+        default: ''
+        type: string
+
+permissions:
+  # contents: the build pushes the work branch, QA the feature and the `qa-screens` branch.
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  stage:
+    if: vars.PIPELINE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # The unit tests take 15 to 20 minutes on 4 cores, the full e2e about 25, the base climb about an hour: the release is the longest.
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PIPELINE_WIP: ${{ vars.PIPELINE_WIP }}
+      PIPELINE_REF: ${{ github.ref_name }}
+      # The pipeline's own checkout: the workspace (the scripts also fall back to the folder they run in).
+      PIPELINE_HOME: ${{ github.workspace }}
+      PIPE_STAGE: ${{ inputs.stage }}
+      PIPE_ISSUE: ${{ inputs.issue }}
+      PIPE_ROUND: ${{ inputs.round }}
+      PIPE_QA_ROUND: ${{ inputs.qa_round }}
+      PIPE_FEEDBACK: ${{ inputs.feedback }}
+      # Git asks GitHub for a password through this helper, which reads GH_TOKEN of the process that runs git.
+      GIT_TERMINAL_PROMPT: '0'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: credential.https://github.com.helper
+      GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f'
+    steps:
+      # The whole history and every branch: the stages work on `origin/work/pipe-<n>`, `origin/feat/<topic>` and `origin/main`.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # `local/` is the owner's gitignored folder of raw exports: on a runner it holds only `workflow/`, which comes back from the cache of
+      # the last jobs (the base climb of each version, the durations) under the newest key; this job saves its own, unique to the run.
+      - name: local/workflow from the cache
+        run: mkdir -p local/workflow
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            local/workflow/main-v*.json
+            local/workflow/pipeline-progress.json
+          key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pipeline-workflow-
+      # A lock file a killed job left behind names a process of another machine: never taken from the cache (it is not in its paths).
+      - name: No gate lock from an earlier job
+        run: rm -f local/workflow/gate.lock
+
+      # The client's pictures, from the private store with its read-only deploy key. A worktree the scripts make later copies them from
+      # this checkout (`fetchAssets`), with no network.
+      - name: The client's pictures, from the private store
+        if: hashFiles('assets.lock.json') != ''
+        uses: ./.github/actions/assets
+        with:
+          key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+
+      - run: npm ci
+
+      # QA's gates and the release play the e2e.
+      - run: npx playwright install --with-deps chromium
+
+      - name: The claude CLI
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+
+      - name: Git identity of the commits the scripts make
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      # One step of the plan, or one round of fixes: the worktree, the builder, the checks, the push, the report.
+      - name: Build
+        if: inputs.stage == 'build'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node tools/pipeline/build.ts
+
+      # The gates with no model, then QA on their output and the screenshots; or a bug's refine (QA reads the code).
+      - name: QA, or a bug's refine
+        if: inputs.stage == 'qa' || inputs.stage == 'refine' || inputs.stage == 'plan'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node tools/pipeline/qa.ts
+
+      # `npm run release`'s three stages, after the owner's `/go` on QA's report: the version, its gate, its pull request, the merge.
+      # PIPELINE_TOKEN is the only place that secret is used: the script takes it out of its environment at once.
+      - name: Release
+        if: inputs.stage == 'release'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+        run: node tools/pipeline/release.ts
+
+      # Saved even when the stage failed: the durations and, after a release, the new base climb are what later jobs read.
+      - name: local/workflow to the cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            local/workflow/main-v*.json
+            local/workflow/pipeline-progress.json
+          key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}

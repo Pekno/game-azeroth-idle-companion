@@ -12,8 +12,10 @@ export const STAGES: readonly Stage[] = ['refine', 'plan', 'build', 'review', 'q
 export type Outcome = 'pass' | 'changes' | 'question' | 'fail' | 'blocked';
 export const OUTCOMES: readonly Outcome[] = ['pass', 'changes', 'question', 'fail', 'blocked'];
 
+/** The text-only stages' workflow (a sparse checkout, one agent that reads and writes one file) and the full-checkout stages' one: the
+ * build, QA and its gates, the release and a bug's refine, which run scripts, the tests and a shell-using agent. Both on GitHub-hosted runners. */
 export const HOSTED = 'pipeline-hosted.yml';
-export const LOCAL = 'pipeline-local.yml';
+export const RUNNER = 'pipeline-runner.yml';
 
 /**
  * The labels where the issue waits for the owner. He approves the plan alone (the owner, 2026-11-27): a feature's spec goes on to its
@@ -25,8 +27,30 @@ export const QUEUED = 'pipe:queued';
 export const BLOCKED = 'pipe:blocked';
 /** The labels a move sets when the issue stops for the owner: a hand-off to approve, or a stage that stopped. */
 export const STOP_LABELS: readonly string[] = [WAIT.spec, WAIT.planned, WAIT.ready, BLOCKED];
-/** The label that sends a stage to the PC although it is a hosted one (a question the dump or the client's export answers). */
+/**
+ * The label of a refine or plan that needs `local/`'s raw exports (the CMaNGOS dump, the client's export), which exist only on the
+ * owner's PC and are never uploaded: no runner can serve it, so its stage stops at once with a message saying it is session work
+ * (issue #46, the owner, 2026-11-28: « There won't be any runner on PC now, everything will be on github »).
+ */
 export const NEEDS_LOCAL = 'needs: local';
+
+/** The comment of a stage that `needs: local` stops at: the owner's own session answers it. */
+export const NEEDS_LOCAL_NOTE =
+  '⛔ **This needs the owner\'s own session.** The issue is labelled `needs: local`: its refine or plan reads `local/` (the CMaNGOS dump, the client\'s export), which exists only on the owner\'s PC and is never uploaded, and no pipeline runner is on the PC any more. Answer it in a session (the `researcher` agent reads `local/`), post the answer on the issue, then remove the label and `/go`; or `/stop`.';
+
+/** The subject of the commit that opens an issue's work (the build makes it first). */
+export const fragmentSubject = (issue: number): string => `The fragment of #${issue}'s work`;
+
+/** The opening commit's message: its subject, and the feature branch the work was cut from (the worktree's `.worktree.json` is not
+ * there on a hosted runner, which starts every job from a clone, so the branch itself says it). */
+export function fragmentMessage(issue: number, feature: string): string {
+  return `${fragmentSubject(issue)}\n\nFeature: ${feature}`;
+}
+
+/** The feature branch an opening commit's message records, or null (a work begun before it was recorded). */
+export function featureOfMessage(message: string): string | null {
+  return /^Feature: (feat\/[a-z0-9][a-z0-9-]*)\s*$/m.exec(message)?.[1] ?? null;
+}
 
 /* ---------- batches: several issues, one branch, one balance run, one version (#282) ---------- */
 
@@ -163,7 +187,7 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: 'pipe:release', color: 'c5def5', description: 'Pipeline: the version is being released' },
   { name: QUEUED, color: 'ededed', description: 'Pipeline: approved, waits for a free slot' },
   { name: BLOCKED, color: 'd93f0b', description: 'Pipeline: a stage stopped and needs the owner (/redo, /stop)' },
-  { name: NEEDS_LOCAL, color: 'bfd4f2', description: "Pipeline: the plan needs the PC's local/ (the dump, the client's export)" },
+  { name: NEEDS_LOCAL, color: 'bfd4f2', description: "Pipeline: needs the owner's PC (local/): session work, the pipeline stops at it" },
   { name: APPROVED, color: '0e8a16', description: 'Pipeline: approved after QA, waits for the rest of its batch (/redo sends it back)' },
   { name: BATCHING, color: 'ededed', description: "Pipeline: a batch's tracking issue, waiting for every member to be approved" },
   { name: TRACKER, color: '5319e7', description: "Pipeline: a batch's tracking issue (the batch gate and the one release run on it)" },
@@ -172,7 +196,7 @@ export const LABELS: readonly { name: string; color: string; description: string
 ];
 
 export interface Dispatch {
-  workflow: typeof HOSTED | typeof LOCAL;
+  workflow: typeof HOSTED | typeof RUNNER;
   stage: Stage;
   issue: number;
   /** The fix round after a review that asked for changes (0: the first build). */
@@ -219,12 +243,17 @@ function setState(labels: readonly string[], next: readonly string[]): Pick<Effe
   return { add: next.filter((l) => !labels.includes(l)), remove: pipeLabels(labels).filter((l) => !next.includes(l)) };
 }
 
-/** Where a stage runs: the text-only ones on a hosted runner, the rest on the PC. */
-export function workflowOf(stage: Stage, labels: readonly string[]): typeof HOSTED | typeof LOCAL {
-  if (stage === 'review') return HOSTED;
-  if (stage === 'plan') return labels.includes(NEEDS_LOCAL) ? LOCAL : HOSTED;
-  if (stage === 'refine') return labels.includes('bug') || labels.includes(NEEDS_LOCAL) ? LOCAL : HOSTED;
-  return LOCAL;
+/** Which workflow a stage runs in, both on GitHub-hosted runners: the text-only ones (a feature's refine, the plan, the review) in the
+ * light one, the rest (the build, QA and its gates, the release, a bug's refine) in the one that checks out everything and runs scripts. */
+export function workflowOf(stage: Stage, labels: readonly string[]): typeof HOSTED | typeof RUNNER {
+  if (stage === 'review' || stage === 'plan') return HOSTED;
+  if (stage === 'refine') return labels.includes('bug') ? RUNNER : HOSTED;
+  return RUNNER;
+}
+
+/** Whether the stage reads `local/`, which no runner has: a feature's refine or plan labelled `needs: local`. */
+export function needsLocal(stage: Stage, labels: readonly string[]): boolean {
+  return (stage === 'refine' || stage === 'plan') && labels.includes(NEEDS_LOCAL);
 }
 
 interface Rounds {
@@ -234,6 +263,8 @@ interface Rounds {
 }
 
 function start(stage: Stage, issue: number, labels: readonly string[], r: Rounds = {}): Effect {
+  // No runner has `local/`: the stage stops where it is, blocked, with the note, and nothing is dispatched.
+  if (needsLocal(stage, labels)) return { ...setState(labels, [stageLabel(stage), BLOCKED]), comment: NEEDS_LOCAL_NOTE };
   return {
     ...setState(labels, [stageLabel(stage)]),
     dispatch: { workflow: workflowOf(stage, labels), stage, issue, round: r.round ?? 0, qaRound: r.qaRound ?? 0, feedback: r.feedback ?? '' },
@@ -382,7 +413,7 @@ function onTrackerCommand(cmd: Command, issue: number, labels: readonly string[]
     add: [],
     remove: [],
     comment: [
-      `▶️ **Started:** ${fanout.map((f) => `#${f.issue} (${what(f.effect)})`).join(', ')}. The PC builds one at a time; the rest run beside it.`,
+      `▶️ **Started:** ${fanout.map((f) => `#${f.issue} (${what(f.effect)})`).join(', ')}. Each runs on a runner of its own, side by side.`,
       ...(rest.length > 0 ? ['', 'Not started here (on their way, or blocked: their own report says what they need):', memberList(rest)] : []),
       '',
       'Once every member is approved, the batch gate starts on its own.',
@@ -521,7 +552,7 @@ export function trackerBody(topic: string, members: readonly BatchRow[], o: { la
     '',
     ...(o.runners ?? []),
     '## How it runs',
-    "- Each member goes through its own spec, plan, build, review and QA (its gates run no balance block). The spec, the plan and the review run on GitHub's runners side by side; the builds, the gates and QA run on the PC, one at a time.",
+    "- Each member goes through its own spec, plan, build, review and QA (its gates run no balance block). Every stage runs on a GitHub-hosted runner of its own, side by side with the others.",
     "- `/go` here gives every member waiting for its `/go` (its plan, or a bug's spec) its approval at once; `/redo <feedback>` goes on the member it is about. A green QA approves a member for the batch (`pipe:approved`).",
     "- With the autopilot on, the Game Designer takes each of those `/go` and `/redo` in your place, as each stop comes (`/auto` again hands it every stop that waits, the ones it handed back included).",
     '- Once every member is approved, this issue runs the **batch gate**: every balance block the batch calls for, the climb included, once, compared with `main`, read by QA. A green gate releases them all as one version.',

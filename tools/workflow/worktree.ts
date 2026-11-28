@@ -9,13 +9,14 @@ import { currentBranch, ensureFragment, fetchAssets, freePort, git, gitOk, isLin
  *   with `local/` (and `node_modules/` while the lockfiles are byte-equal; otherwise `npm ci`) as junctions to the main
  *   checkout's, a .worktree.json holding its own e2e and dashboard ports, a copy of the main checkout's
  *   .claude/settings.local.json (git-ignored, per folder) and an empty release/next/<name>/changelog.md.
+ *   --resume checks out an existing work/<name> as it is (the pipeline's hosted runners restore it from origin each run).
  * npm run worktree:remove -- <name>
  *   Unlinks the junctions (never a recursive delete through them), removes the worktree, and deletes work/<name> when it
  *   is merged into the branch it was cut from (or into the current branch).
  */
 
 const USAGE = `Usage:
-  npm run worktree:new -- <name> [--base <branch>]
+  npm run worktree:new -- <name> [--base <branch>] [--resume]
   npm run worktree:remove -- <name>`;
 
 function fail(msg: string): never {
@@ -28,14 +29,17 @@ function validName(name: string | undefined): string {
   return name;
 }
 
-async function newWorktree(name: string, baseArg: string | undefined): Promise<void> {
+async function newWorktree(name: string, baseArg: string | undefined, resume = false): Promise<void> {
   const cwd = process.cwd();
   const main = mainCheckout(cwd);
   const base = baseArg ?? currentBranch(cwd);
   if (base === 'main' || base === 'master' || base === 'HEAD') fail(`Refusing to cut a worktree off ${base}: work happens on a feat/<topic> branch (--base feat/<topic>).`);
   if (!gitOk(['rev-parse', '--verify', '--quiet', `refs/heads/${base}`], main)) fail(`The base branch ${base} does not exist.`);
   const branch = `work/${name}`;
-  if (gitOk(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], main)) fail(`The branch ${branch} already exists.`);
+  // --resume: the branch exists already (a hosted runner restored it from origin) and is checked out again as it is, not cut anew.
+  const exists = gitOk(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], main);
+  if (exists && !resume) fail(`The branch ${branch} already exists.`);
+  if (resume && !exists) fail(`--resume: the branch ${branch} does not exist.`);
   const path = worktreePath(main, name);
   if (existsSync(path)) fail(`${path} already exists.`);
   const mainLocal = join(main, 'local');
@@ -46,8 +50,8 @@ async function newWorktree(name: string, baseArg: string | undefined): Promise<v
   const e2ePort = await freePort(4174, others.map((i) => i.e2ePort));
   const dashboardPort = await freePort(5181, others.map((i) => i.dashboardPort));
 
-  git(['worktree', 'add', '-b', branch, path, base], main);
-  console.log(`worktree ${path} on ${branch} (off ${base})`);
+  git(['worktree', 'add', ...(exists ? [path, branch] : ['-b', branch, path, base])], main);
+  console.log(`worktree ${path} on ${branch} (${exists ? 'resumed' : `off ${base}`})`);
 
   junction(mainLocal, join(path, 'local'));
   console.log('local/ -> the main checkout\'s local/ (junction)');
@@ -143,8 +147,8 @@ function removeWorktree(name: string): void {
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
-const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { base: { type: 'string' }, help: { type: 'boolean', short: 'h' } } });
-if (cmd === 'new' && !values.help) await newWorktree(validName(positionals[0]), values.base);
+const { values, positionals } = parseArgs({ args: rest, allowPositionals: true, options: { base: { type: 'string' }, resume: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
+if (cmd === 'new' && !values.help) await newWorktree(validName(positionals[0]), values.base, values.resume === true);
 else if (cmd === 'remove' && !values.help) removeWorktree(validName(positionals[0]));
 else {
   console.log(USAGE);

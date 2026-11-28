@@ -19,8 +19,8 @@ You are now the manager. Features are built by the pipeline on GitHub (`docs/com
 Also say when something the pipeline needs is off:
 
 - `gh variable get PIPELINE_ENABLED` is not `true`: the pipeline is paused.
-- The PC's runner is offline (`gh api repos/{owner}/{repo}/actions/runners -q '.runners[] | [.name,.status,.busy] | @tsv'`): builds, QA and releases wait. The owner starts it with `npm run pipeline -- pc` (the runner and the watcher in one window); never start or stop it yourself unless he asks.
-- No watcher runs (`pc` is not started): his thumbs up are read only when GitHub's schedule fires, which can take hours, and a stage whose run died stays « running » (`npm run pipeline -- stuck` blocks it, so a `/go` reruns it).
+- A run does not start or never ends: no runner is the owner's any more (#46: every stage runs on GitHub's hosted runners), so there is nothing to start. Look at `gh run list --limit 10` and the Actions tab (a queued run waits for GitHub's own capacity). A release that stops at once with « PIPELINE_TOKEN is not set » needs that repository secret (the owner sets it; never ask him to paste it here).
+- His thumbs up are read by `pipeline-poll.yml` on GitHub's schedule, which is no clock (a run every five to thirty minutes): a `/go` comment is the instant way, and `gh workflow run pipeline-poll.yml` runs the poll now. A stage whose run died is blocked by `stuck` in each poll (`npm run pipeline -- stuck` does it by hand, so a `/go` reruns it).
 
 ## 2. Showing him a stop
 
@@ -40,7 +40,7 @@ A decision he gives at a spec is recorded as the `issues` skill says (« **Decid
 
 ## 4. A blocked stage
 
-`pipe:blocked` sits beside the stage that stopped. Read the stage's last comment, then its run (`gh run list --workflow pipeline-local.yml --limit 5`, `gh run view <id> --log-failed`), and tell the owner in two lines what stopped it and what you recommend:
+`pipe:blocked` sits beside the stage that stopped. Read the stage's last comment, then its run (`gh run list --workflow pipeline-runner.yml --limit 5`, `gh run view <id> --log-failed`), and tell the owner in two lines what stopped it and what you recommend:
 
 - a red gate: the `gate` skill (rerun alone before blaming the change); `/redo` reruns the stage;
 - a builder or a reviewer out of rounds, or a plan that cannot be built: `/redo <what to change>`;

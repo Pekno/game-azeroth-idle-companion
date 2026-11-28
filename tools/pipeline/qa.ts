@@ -1,6 +1,7 @@
 /*
- * `node tools/pipeline/qa.ts`: QA's two stages on the PC (docs/commands/pipeline.md), its inputs in PIPE_STAGE (`qa` or `refine`),
- * PIPE_ISSUE, PIPE_ROUND, PIPE_QA_ROUND and PIPE_FEEDBACK. Run by the PC's runner from the main checkout.
+ * `node tools/pipeline/qa.ts`: QA's two stages on a hosted runner (docs/commands/pipeline.md), its inputs in PIPE_STAGE (`qa` or `refine`),
+ * PIPE_ISSUE, PIPE_ROUND, PIPE_QA_ROUND and PIPE_FEEDBACK. Run from the runner's checkout of the repository, which starts from nothing:
+ * the issue's worktree and its branches are restored from origin (what the build pushed) before the gates.
  *
  * `qa`, a built change:
  *   1. the gates, with no model: `npm run integrate -- work/pipe-<n> --into feat/<topic>` in the issue's worktree (the rebase on the
@@ -20,26 +21,27 @@ import { basename, join } from 'node:path';
 import { runBatchGate } from './gate.ts';
 import { answerOf, batchOf, handoffSteps, composeBrief, composeQaBrief, featureBranch, isTracker, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { batchMembers, batchWhere, claudeAgent, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, rebaseStopped, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
+import { batchMembers, batchWhere, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
 
-const home = process.cwd();
+const home = homeDir();
 const stage = process.env.PIPE_STAGE === 'refine' ? 'refine' : process.env.PIPE_STAGE === 'plan' ? 'plan' : 'qa';
 const { issue, round, qaRound, feedback } = inputs();
 const { text, labels } = loadIssue(issue, home);
 const persona = personaOf(stage, labels);
 if (!persona) {
-  console.error(`No persona runs \`${stage}\` on this issue on the PC.`);
+  console.error(`No persona runs \`${stage}\` on this issue on the runner.`);
   process.exit(1);
 }
 const rounds = ['--round', round, '--qa-round', qaRound];
+// PowerShell goes with the shell on the owner's Windows PC only (`claudeAgent` drops it elsewhere).
 const READ_AND_RUN = 'Read,Grep,Glob,Write,Bash,PowerShell,Skill';
 
 /** What git sees changed in a checkout, the pipeline's own folder aside. */
 const dirt = (cwd: string): string => must('git status', run('git', ['status', '--porcelain'], cwd));
 
 if (stage !== 'qa') {
-  // A hand-off written on the PC from the pipeline's own checkout, read-only: a bug's refine (QA), or a feature's refine or plan
-  // that needs `local/` (the designer and the planner, who get no shell here either).
+  // A hand-off written on the runner from the pipeline's own checkout, read-only: a bug's refine (QA, who reads the code and runs
+  // what reproduces it). A feature's refine and plan are the hosted workflow's, text only (a `needs: local` one stops at the router's effect).
   const isQa = persona.agent === 'qa';
   const dir = join(home, '.pipeline');
   const handoff = join(dir, `handoff-${issue}.md`);
@@ -48,7 +50,7 @@ if (stage !== 'qa') {
   rmSync(handoff, { force: true });
   rmSync(execution, { force: true });
   const owner = process.env.GITHUB_REPOSITORY_OWNER ?? '';
-  const lead = isQa ? 'This run is your job 2: refine a bug. Change no tracked file.\n\n' : 'You are on the PC for this run: `local/` (the CMaNGOS dump, the client\'s export) is there to read.\n\n';
+  const lead = isQa ? 'This run is your job 2: refine a bug. Change no tracked file.\n\n' : '';
   writeFileSync(join(dir, 'brief.md'), lead + composeBrief(stage, persona, text, owner, feedback, handoff));
   const where = batchOf(labels);
   begin(issue, stage, handoffSteps(persona.title), where ? batchWhere(where, issue, home) : undefined);
@@ -74,8 +76,14 @@ if (isTracker(labels)) runBatchGate(home, issue, text, labels, persona, rounds, 
 // A built change.
 const work = workName(issue);
 const worktree = worktreeOf(issue, home);
-if (!existsSync(worktree)) {
-  console.error(`${worktree} does not exist: nothing was built for #${issue}.`);
+// The branch the work was cut from (its worktree records it), else the plan's: the runner starts with no worktree, so the work branch
+// and the feature come back from origin (`openWork`); nothing pushed by the build means nothing was built.
+const recorded = join(worktree, '.worktree.json');
+const branch = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : recordedWorktree(home, issue), latestMarked(text.comments.map((c) => c.body), 'plan'), issue, labels);
+must('git fetch', run('git', ['fetch', 'origin'], home));
+const opened = openWork(home, issue, branch, false);
+if (opened.error) {
+  console.error(opened.error);
   process.exit(1);
 }
 const dir = join(worktree, '.pipeline');
@@ -102,8 +110,6 @@ begin(
 );
 
 // 1. The gates.
-const recorded = join(worktree, '.worktree.json');
-const branch = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, latestMarked(text.comments.map((c) => c.body), 'plan'), issue, labels);
 const topic = batchOf(labels);
 // A batched issue's balance is measured once for the whole batch, at its gate.
 const integrate = ['run', 'integrate', '--', `work/${work}`, '--into', branch, ...(topic ? ['--blocks', 'none'] : [])];
@@ -138,7 +144,17 @@ at(issue, 1);
 // ahead of the feature and GitHub closes it: a later review reads its diff from the work's opening commit (`workBase`, #305), not
 // from it. A feature that does not push is said and stops nothing.
 const pushed = run('git', ['push', 'origin', `${branch}:${branch}`], worktree);
-if (pushed.code !== 0) console.log(`The feature ${branch} was not pushed: ${pushed.err.trim().slice(0, 300)}`);
+if (pushed.code !== 0) {
+  console.log(`The feature ${branch} was not pushed: ${pushed.err.trim().slice(0, 300)}`);
+  // On a runner the local feature dies with the job: an integration that is not on origin is lost (the usual cause is another issue of
+  // the batch whose QA pushed the feature first). Stopped, so a `/go` runs the gates again on the feature as it is now.
+  if (hosted()) {
+    const why = `the feature \`${branch}\` could not be pushed (another issue's QA moved it first, or the push was refused): \`/go\` runs the gates again on it as it is now.`;
+    stopped(issue, why);
+    writeFileSync(handoff, `SUMMARY: The gates passed but the feature could not be pushed.\n\n**Stopped by the pipeline:** ${why}\n\n~~~~~\n${pushed.err.trim().slice(0, 1500)}\n~~~~~\n`);
+    finish('blocked');
+  }
+}
 must('git push', run('git', ['push', '--force-with-lease', 'origin', `work/${work}`], worktree));
 
 // 2. QA.

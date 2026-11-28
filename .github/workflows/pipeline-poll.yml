@@ -1,7 +1,8 @@
-# The pipeline's reaction poll (docs/commands/pipeline.md): GitHub starts no workflow on a reaction, so every few minutes the PC's
-# runner reads the owner's thumbs up on each hand-off that waits for him and takes it as a `/go`. No model, no Actions minute
-# (self-hosted). While the PC is off the runs wait, one at a time (the group keeps a single pending run), and a `/go` comment
-# still works at once through the router.
+# The pipeline's reaction poll (docs/commands/pipeline.md): GitHub starts no workflow on a reaction, so every few minutes a hosted runner
+# reads the owner's thumbs up on each hand-off that waits for him and takes it as a `/go`, then looks for stages whose run died
+# (`stuck`) and rewrites the batches' tables (`live`). No model; the repository is public, so the minutes are free (issue #46). GitHub's
+# schedule is no clock (a run every five to thirty minutes in practice): a `/go` comment is the instant way, through the router.
+# The only triggers are the schedule and workflow_dispatch (write access): never a pull request or another event anyone can cause.
 name: Pipeline poll
 
 on:
@@ -21,11 +22,8 @@ concurrency:
 jobs:
   poll:
     if: vars.PIPELINE_ENABLED == 'true'
-    runs-on: [self-hosted, windows]
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: ${{ vars.PIPELINE_HOME }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -33,5 +31,23 @@ jobs:
       # A poll run from a branch under test chains on that branch, as the stages do.
       PIPELINE_REF: ${{ github.ref_name }}
     steps:
+      # The pipeline's own folder alone: the stage script is self-contained, as for the router.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/pipeline
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
       - name: Read the thumbs up on the waiting hand-offs
         run: node tools/pipeline/stage.ts poll
+
+      - name: Block the stages whose run died
+        if: always()
+        run: node tools/pipeline/stage.ts stuck
+
+      - name: Rewrite the batches' tables
+        if: always()
+        run: node tools/pipeline/stage.ts live
