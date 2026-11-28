@@ -12,6 +12,10 @@ A fan project, made for the pleasure of it: no money is asked or made, and it is
 - **Not here:** any picture, font or model of the game client. The game draws the client's own pictures; they are kept in a private store, and `assets.lock.json` only names them by a hash (`docs/commands/assets.md`). `npm run dev`, `check`, `test` and `e2e` fetch them, which needs access to that store.
 - **Without that access** the game does not build as it is: the pictures have to be made from your own copy of the client, with the tools here (`npm run client:pixelize`, `npm run bake:export`, `npm run bake:models`, `npm run dungeon-maps`; « Data and pictures » below and `docs/content/`), then run with `ASSETS_SKIP=1`. The unit test that compares the pictures with the lock will fail; the others say what is missing.
 
+## Licence
+
+The code, the tools, the tests and the docs are under the MIT licence (`LICENSE`): reuse them freely, keep the copyright notice. The world (`src/content/world.json`) and the boss lists (`tools/import-cmangos/bosses/`) derive from CMaNGOS's work and are under the GPL v3 (`LICENSE-GPL-3.0.txt`). `NOTICE.md` says which applies where.
+
 ## Run it
 
 ```sh
