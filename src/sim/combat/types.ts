@@ -75,6 +75,8 @@ export interface UnitStats {
   rangedHaste: number;
   /** Cast time bonus. */
   castSpeed: number;
+  /** Cast time factor of the slows (Mind-numbing Poison): each negative cast speed multiplies it by 1 + |n|/100, as the core does. */
+  castSlow: number;
   /** Percent damage done / taken by school (and `all`). */
   damageDone: SchoolPct;
   damageTaken: SchoolPct;

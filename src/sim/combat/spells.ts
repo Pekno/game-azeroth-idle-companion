@@ -163,7 +163,7 @@ export function castMsOf(unit: ModHolder | null | undefined, spell: SpellDef): n
 /** Cast time in ms, after the unit's cast time modifiers and its haste to casting. */
 export const castTime = (unit: Unit, spell: SpellDef): number => {
   const ms = castMsOf(unit, spell);
-  return ms > 0 ? ms / Math.max(0.2, 1 + unit.stats.castSpeed) : 0;
+  return ms > 0 ? (ms * unit.stats.castSlow) / Math.max(0.2, 1 + unit.stats.castSpeed) : 0;
 };
 
 /** An instant spell: no cast time and no channel (Life Tap, a stance): the global cooldown is all it holds the caster for, with no cast bar. */
