@@ -747,15 +747,6 @@ export function heroShares(party: readonly Unit[], foes: readonly Unit[], hero: 
 }
 
 /**
- * FIRST_THREAT: a crumb of threat does not take the monster off the hero, so a first threat counts only from 5 threat.
- * LEAD_MIN_SEC: a lead under one second is noise and gives the pet no window (seconds).
- * The plan's plain rule (`threatBy > 0`, no floor) was measured at 64 / 108 at level 8 and 0.91 at level 17: both of the plan's tests fail.
- * Kept: the owner's own answer, option a (the owner, issue #15 comment, 2026-11-29 08:22 UTC, « okey do (a) », https://github.com/Pekno/game-azeroth-idle-companion/issues/15#issuecomment-7253059398).
- */
-const FIRST_THREAT = 5;
-const LEAD_MIN_SEC = 1;
-
-/**
  * The rough share of a damage-role pet (the warlock's Imp or Succubus), where no tank pet runs the threat race: the monster goes for the hero first (holderOf) and
  * turns to the pet once the pet has threat and the hero none, so the pet takes the victim-aimed blows from its first threat (`tP`) until the hero's (`tH`).
  * The hero's share is `1 - (tH - tP) / t`, the same for every foe (the window falls on the first one). The slower race with the switch thresholds is not run:
@@ -779,13 +770,13 @@ export function petLeadShares(party: readonly Unit[], foes: readonly Unit[], her
     unmended--;
   }
   const firstThreat = (u: Unit, p: Profile): number => {
-    for (let x = 0; x < t; x += 0.1) if (threatBy(u, p, x) >= FIRST_THREAT) return x;
+    for (let x = 0; x < t; x += 0.1) if (threatBy(u, p, x) >= CONFIG.combat.petLead.firstThreat) return x;
     return t;
   };
   const tH = firstThreat(hero, ph);
   const tP = firstThreat(pet, pp);
   // (A lead of a second or less is the casts' own timing, not a window: the profile's threat is an expectation that dips and blips around zero.)
-  const share = tH - tP > LEAD_MIN_SEC ? 1 - Math.min(1, (tH - tP) / t) : 1;
+  const share = tH - tP > CONFIG.combat.petLead.leadMinSec ? 1 - Math.min(1, (tH - tP) / t) : 1;
   return foes.map(() => share);
 }
 
@@ -1049,7 +1040,7 @@ function offShare(party: readonly Unit[], foes: readonly Unit[], hero: Unit, kin
  * land on the pet, priced against its own armor and defense with the walk of a pet (no mastery: the 600 ms reaction), and the hero
  * takes the spells that pick someone else (offShare) and, once the pet has fallen to the damage it takes (its life against the
  * monsters' pace over the fight), everything that is left of the fight: the rest of the monsters' damage over the time after its death.
- * A damage-role pet (petLeadShares) takes the blows only over the window before the hero's first threat.
+ * A damage-role pet (petLeadShares) takes the blows only over the window from its own first threat to the hero's.
  */
 export function fightCost(party: readonly Unit[], foes: readonly Unit[], heroId?: string): number {
   const hero = (heroId ? party.find((p) => p.id === heroId) : undefined) ?? party[0];

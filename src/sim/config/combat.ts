@@ -31,6 +31,12 @@ export const combat = {
    */
   react: { ms: 600, perPoint: 0.012, min: 250, max: 1200 },
   /**
+   * The Imp's rough share in the estimate (estimate.ts `petLeadShares`): `firstThreat`, a crumb of threat does not take the monster off the hero, so a
+   * first threat counts only from that much threat; `leadMinSec`, a lead of this many seconds or less is noise and gives the pet no window.
+   * The plain rule (`threatBy > 0`, no floor) measured 64 / 108 at level 8 and 0.91 at level 17: both of the plan's tests fail. Kept by the owner (issue #15, « okey do (a) », 2026-11-29).
+   */
+  petLead: { firstThreat: 5, leadMinSec: 1 },
+  /**
    * How a healer reads the frames (rotation.ts `healView`, `healRank`), by its Maitrise (lerped over 0..100, 50 for a unit with none):
    * `seenAt` is the share of the heals on the way to a patient (the direct heals being cast at it and the ticks its heals over time have left)
    * the healer counts before it heals; `rankSlack` is how many times the missing life the rank it casts must cover (the lowest rank that does:
