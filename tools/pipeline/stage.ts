@@ -128,7 +128,7 @@ import {
 } from './autopilot.ts';
 import { at as stepAt, begin, type ListedRun, mirrorToMembers, runsOf, settle as settleSteps } from './progress.ts';
 import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, composeAdviceBrief, composeRebuttalBrief, disagrees, type Opinion, panelText } from './advisors.ts';
-import { askComment, MAX_SPIKES, parseAsk, parseSpikeCommand, reportComment, type SpikeBy, spikeAsked, spikeIssue, spikeSection, spikesAsked, spikeSettled } from './spikes.ts';
+import { askComment, MAX_SPIKES, mockAsked, mockQuestion, mockWanted, nextSpike, parseAsk, parseSpikeCommand, reportComment, type SpikeBy, spikeAsked, spikeIssue, spikeSection, spikesAsked, spikeSettled } from './spikes.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -264,8 +264,9 @@ function decide(issue: number, labels: readonly string[], auto: { topic: string;
  */
 function requestSpike(issue: number, by: SpikeBy, question: string): boolean {
   const text = issueText(issue);
-  const k = spikesAsked(text.comments) + 1;
-  if (k > MAX_SPIKES) return false;
+  // A mock (`refine`) is the pipeline's own, one an issue, outside the spikes' budget; every ask numbers the next branch.
+  if (by === 'refine' ? mockAsked(text.comments) : spikesAsked(text.comments) >= MAX_SPIKES) return false;
+  const k = nextSpike(text.comments);
   const l = LABELS.find((x) => x.name === SPIKING);
   if (l) write(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force']);
   console.log(`$ gh issue comment ${issue} (spike ${k} asked by ${by})`);
@@ -307,8 +308,8 @@ function spiked(): void {
 /** Who asked goes on: the plan written again with the report, or the stop decided again; the owner's own spike ends with its report. */
 function afterSpike(issue: number, by: SpikeBy, labels: readonly string[]): void {
   const ref = process.env.PIPELINE_REF ? ['--ref', process.env.PIPELINE_REF] : [];
-  if (by === 'plan' && labels.includes('pipe:plan')) {
-    console.log(`#${issue}: the planner again, with the spike's report.`);
+  if ((by === 'plan' || by === 'refine') && labels.includes('pipe:plan')) {
+    console.log(by === 'refine' ? `#${issue}: the plan starts, with the mock's pictures.` : `#${issue}: the planner again, with the spike's report.`);
     write(['workflow', 'run', HOSTED, ...ref, '-f', 'stage=plan', '-f', `issue=${issue}`, '-f', 'round=0', '-f', 'qa_round=0', '-f', 'feedback=spike']);
   } else if (by === 'decide') {
     const auto = autopilotOf(issue, labels);
@@ -952,7 +953,7 @@ function stuck(): void {
     const latest = runsOf(RUNNER).filter((r) => r.displayTitle === `spike #${i.number}`).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
     if (!latest || latest.status !== 'completed' || Date.now() - Date.parse(latest.updatedAt) < STUCK_GRACE_MS) continue;
     const ask = [...issueText(i.number).comments].reverse().map((c) => parseAsk(c.body)).find((a) => a !== null);
-    console.log(`#${i.number}: its spike's run died; ${ask ? `${ask.by === 'owner' ? 'the owner' : `the ${ask.by === 'plan' ? 'planner' : 'Game Designer'}`} goes on without it` : 'the label goes'}.`);
+    console.log(`#${i.number}: its spike's run died; ${ask ? `who asked (${ask.by}) goes on without it` : 'the label goes'}.`);
     write(['issue', 'comment', String(i.number), '--body-file', bodyFile(`🔬 **The spike's run ended (${latest.conclusion || 'no result'}) without a report.** It is taken as inconclusive.`)]);
     write(['issue', 'edit', String(i.number), '--remove-label', SPIKING]);
     if (ask) afterSpike(i.number, ask.by, i.labels.filter((l) => l !== SPIKING));
@@ -995,7 +996,11 @@ function finish(): void {
     return;
   }
   // The board: a feature's spec goes on to its plan, or the queue when no slot is free.
-  const e = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  const moved = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
+  // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
+  const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);
+  const e = mockFirst && moved ? { ...moved, dispatch: undefined } : moved;
   // One comment per stage run: the report, and at its foot what comes next (who has the hand, or why it is blocked) and the run.
   let link = '';
   if (p && content) {
@@ -1013,6 +1018,8 @@ function finish(): void {
   const settleToo = topic ? { batch: topic } : {};
   if (!dry) settleSteps(issue);
   apply(issue, e && { ...(p && content ? { ...e, comment: undefined } : e.comment ? { ...e, comment: withRun(e.comment, runUrl(), 'the run') } : e), ...settleToo });
+  // The mock, once the issue is at `pipe:plan`; should it not start, the plan does, as it would have.
+  if (mockFirst && !requestSpike(issue, 'refine', mockQuestion(content)) && moved?.dispatch) apply(issue, { add: [], remove: [], dispatch: moved.dispatch });
 }
 
 switch (positionals[0]) {
