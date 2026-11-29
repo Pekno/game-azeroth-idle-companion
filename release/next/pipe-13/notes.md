@@ -32,6 +32,7 @@ Closes #13
 
 - Firemaw flips from a kill to a wipe: Flame Buffet (his cast, 23341) now stacks its flat fire vulnerability on the group. Ebonroc and Flamegor still win 5/5. Left as is for the owner, not tuned here (the plan's risk).
 - The dungeons' moves are within the seeds' noise (one run, 1 to 4 seeds a row).
+
 ### Raid A/B (the pipeline's measure, `raid` block, 12 seeds, same runner)
 
 The base is `measure-base`: the merge-base with `feat/combat-rules` plus the `patrolKind` guard alone (the `raid` block crashes on the unguarded base). Everything else on the base is without the vulnerabilities.
