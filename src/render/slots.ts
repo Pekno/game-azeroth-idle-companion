@@ -81,15 +81,15 @@ export function petHand(content: Content, creature: string): readonly [number, n
 /**
  * The loose ring a shaman's totems are planted on, as (dx, dy) from their feet (the monsters come from the right): the first
  * a little in front and nearer the eye, the next behind them, then two further back, a shade higher on the screen (their
- * feet draw behind the shaman's: a back one stands at least 8 px to one side, so its body is never fully hidden). One list per count, so a pair
+ * feet draw behind the shaman's: a back one stands at least 12 px to one side, so its body never hides it). One list per count, so a pair
  * is not a half row and four are not a line.
  */
 const TOTEM_RING: ReadonlyArray<ReadonlyArray<readonly [number, number]>> = [
   [],
   [[16, 5]],
   [[16, 5], [-15, 3]],
-  [[17, 5], [-17, 3], [8, -8]],
-  [[17, 5], [-17, 3], [9, -8], [-9, -8]],
+  [[17, 5], [-17, 3], [13, -8]],
+  [[17, 5], [-17, 3], [13, -8], [-13, -8]],
 ];
 
 /**
