@@ -341,7 +341,7 @@ function morphersOf(content: Content): { classes: ReadonlySet<string>; creatures
 }
 
 /**
- * The sheep (and the other looks a transform gives) a scene can need: when a member of the group or the run, or an enemy player of the encounter, is of a class that casts one
+ * The sheep (and the other looks a transform gives) a scene can need: when a member of the group or the run, or an enemy player (the encounter's or a PvP node ahead), is of a class that casts one
  * (the mage's Polymorph) or a creature of the zone or the dungeon does (a Hex), before the cast lands, so that a foe never goes missing for want of its sheet.
  */
 function morphShown(game: Game): number[] {
