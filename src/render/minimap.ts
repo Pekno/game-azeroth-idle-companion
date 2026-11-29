@@ -1,4 +1,4 @@
-import { art, uiCanvas, uiIconSide } from '../assets/index.ts';
+import { art, uiCanvas } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import type { Game } from '../sim/game.ts';
 import { fallenMs, ghostRunMs, HEARTH_JUMP, heroGhost, legOf } from '../sim/zone.ts';
@@ -34,11 +34,15 @@ function turn(key: string, x: number, y: number): void {
   last = { key, x, y };
 }
 
-/**
- * The client shows its 32×32 arrow texture at 32 px on a ≈ 140-px minimap; ours is 112 px, so the texture is 25.6 screen px and the
- * 17-texture-pixel visible part 13.6. The slice is spec'd 16 units wide (`ui-spec.ts`), so it is shrunk to 6.8 / 16 of that.
- */
-const ARROW_SCALE = 6.8 / 16;
+/** The client's minimap is ≈ 140 px, ours 112: the client's texture pixels shrink by this much. */
+const MINIMAP_RATIO = 112 / 140;
+/** The arrow's visible width in the client's 32×32 texture, which the client shows at 32 px. */
+export const ARROW_TEXTURE_PX = 17;
+
+/** The arrow's width in canvas px for an image `imgWidth` client-texture px wide: half the client's proportion (a minimap px is 2 screen px), times `k`. */
+export function arrowWidth(imgWidth: number, k: number): number {
+  return ((imgWidth * MINIMAP_RATIO) / 2) * k;
+}
 
 const tinted = new Map<string, HTMLCanvasElement>();
 /** The client's minimap arrow (smoothed, from its native twin) at the middle, turned the way the map moves; pale for the ghost, with a blue glow while the hearthstone is cast. */
@@ -61,16 +65,16 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
     img = t;
   }
   const mid = 28 * k;
+  const w = arrowWidth(ARROW_TEXTURE_PX, k);
+  const h = (w * img.height) / img.width;
   if (casting) {
     c.fillStyle = '#5aa8ff';
     c.globalAlpha = 0.5;
     c.beginPath();
-    c.arc(mid, mid, 5 * k, 0, Math.PI * 2);
+    c.arc(mid, mid, Math.hypot(w, h) / 2 + k, 0, Math.PI * 2);
     c.fill();
     c.globalAlpha = 1;
   }
-  const w = uiIconSide('minimapArrow') * ARROW_SCALE * k;
-  const h = (w * img.height) / img.width;
   c.save();
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
