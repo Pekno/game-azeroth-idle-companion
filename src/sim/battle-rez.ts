@@ -70,9 +70,10 @@ export function rezOptions(g: Game, units: ReadonlyMap<string, Mate>): Pick<Figh
   settle(g);
   const { ready, stones } = g.battleRez;
   const spells = new Map<string, { cds: Map<number, number>; cats: Map<number, number> }>();
-  for (const id of units.keys()) {
-    const e = g.battleRez.spells.get(id);
-    if (!e) continue;
+  // (A pet's cooldowns are kept by its owner: its id is `<owner>:pet`.)
+  for (const id of g.battleRez.spells.keys()) {
+    if (!units.has(id) && !(id.endsWith(':pet') && units.has(id.slice(0, -4)))) continue;
+    const e = g.battleRez.spells.get(id)!;
     const left = (m: Map<number, number>): Map<number, number> => new Map([...m].filter(([, t]) => t > g.time).map(([k, t]) => [k, t - g.time]));
     spells.set(id, { cds: left(e.cds), cats: left(e.cats) });
   }
@@ -89,7 +90,7 @@ export function rezOptions(g: Game, units: ReadonlyMap<string, Mate>): Pick<Figh
   }
   return {
     carried: { cooldowns, stones: held, spells },
-    onStart: (all) => void (g.battleRez.live = { units: new Map([...all].filter(([id]) => units.has(id))), from: g.time }),
+    onStart: (all) => void (g.battleRez.live = { units: new Map([...all].filter(([id, u]) => units.has(id) || (u.kind === 'pet' && !!u.owner && units.has(u.owner)))), from: g.time }),
     onStone: (holder, by, spell) => {
       ready.set(by.id, g.time + CONFIG.combat.rezCooldownMs);
       stones.set(holder.id, { spell: spell.id, by: by.id, until: g.time + spell.durationMs });

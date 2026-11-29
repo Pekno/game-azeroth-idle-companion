@@ -12,10 +12,10 @@ import { dollOf } from './helpers/gear.ts';
 
 /* Every spell's cooldown outlives the fight (sim/battle-rez.ts): by unit id, on the game's clock. */
 
-function run() {
-  const save = { ...defaultSave(CONTENT), level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
+function run(cls = 'Guerrier', role: 'tank' | 'dps' = 'tank') {
+  const save = { ...defaultSave(CONTENT), level: 30, zone: 'zone:40', cls, role, equipment: dollOf(CONTENT, cls, 30, 'green', role) };
   const g = new Game({ content: CONTENT, seed: 1, save: save as never });
-  const mates: Mate[] = [meMate(g, 'tank'), newMember(g, g.rng.queue, 'heal', true), newMember(g, g.rng.queue, 'dps', true), newMember(g, g.rng.queue, 'dps', true), newMember(g, g.rng.queue, 'dps', true)];
+  const mates: Mate[] = [meMate(g, role), newMember(g, g.rng.queue, 'heal', true), newMember(g, g.rng.queue, 'dps', true), newMember(g, g.rng.queue, 'dps', true), newMember(g, g.rng.queue, 'dps', true)];
   for (const m of mates) {
     m.traits = [];
     m.level = 30;
@@ -72,5 +72,21 @@ describe('cooldowns carried from a fight to the next', () => {
     expect(cooldownLeft(g, 'hero', spell)).toBe(100_000);
     g.time += CONFIG.tickMs * 10;
     expect(cooldownLeft(g, 'hero', spell)).toBe(100_000 - CONFIG.tickMs * 10);
+  });
+
+  it('a pet’s cooldown follows its owner, and a fight left unfinished writes its cooldowns back too', () => {
+    const { g } = run('Chasseur', 'dps');
+    const first = pull(g);
+    const pet = [...first.units.values()].find((u) => u.kind === 'pet' && u.owner === 'hero');
+    expect(pet).toBeDefined();
+    const spell = Object.values(CONTENT.spells).find((s) => s.cooldownMs >= 120_000)!;
+    pet!.cds.set(spell.id, 100_000);
+    const began = g.time;
+    // The fight is dropped (the run is abandoned): nothing tells the ledger, the next pull's build settles it.
+    g.run!.fight = null;
+    g.time = began + 30_000;
+    const next = pull(g);
+    const again = [...next.units.values()].find((u) => u.kind === 'pet' && u.owner === 'hero')!;
+    expect(again.cds.get(spell.id)).toBe(70_000);
   });
 });

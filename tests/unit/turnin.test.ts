@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CONTENT, dj, trainedSave } from './helpers/content.ts';
+import { dollOf } from './helpers/gear.ts';
 import { easyDungeon } from './helpers/fight.ts';
 import { assertContent } from '../../src/content/index.ts';
 import { attuneBlock, attunePrice } from '../../src/sim/attunement.ts';
@@ -273,7 +274,7 @@ describe('the dump’s kill reputation in the dungeons and the raids', () => {
   /** A hero at 60 clears a dungeon whose creatures fall in a blow (the kills are the dump's): the points it paid, by faction. */
   function clear(dungeonId: string, start: Record<string, number> = {}): Record<string, number> {
     const content = assertContent(easyDungeon(CONTENT, dungeonId));
-    const g = new Game({ content, seed: 11, save: { ...trainedSave(content, { name: 'Testeur', race: 'nain', gender: 'm', cls: 'Guerrier' }), level: 60, zone: WPL, reputations: { ...start } } });
+    const g = new Game({ content, seed: 11, save: { ...trainedSave(content, { name: 'Testeur', race: 'nain', gender: 'm', cls: 'Guerrier' }), level: 60, equipment: dollOf(CONTENT, 'Guerrier', 60, 'green', 'tank'), zone: WPL, reputations: { ...start } } });
     const mates = [meMate(g, 'dps'), ...(['tank', 'heal', 'dps', 'dps'] as const).map((role) => newMember(g, g.rng.queue, role, true))];
     const d = dj(dungeonId);
     g.run = createRun(g, d, 700, mates, false);
@@ -377,7 +378,7 @@ describe('determinism', () => {
     const bag = [{ ...instantiate(CONTENT, SCOURGE)!, count: 60 }, { ...instantiate(CONTENT, 'item:12841')!, count: 20 }];
     const save = {
       ...trainedSave(CONTENT, { name: 'Testeur', race: 'nain', gender: 'm', cls: 'Guerrier' }),
-      level: 60, zone: WPL, gold: 1_000_000, reputations: { [DAWN]: 9_000 }, bag,
+      level: 60, equipment: dollOf(CONTENT, 'Guerrier', 60, 'green', 'tank'), zone: WPL, gold: 1_000_000, reputations: { [DAWN]: 9_000 }, bag,
       settings: { ...defaultSave(CONTENT).settings, innShop: true },
     };
     const live = new Game({ content: CONTENT, seed: 5, save });
@@ -395,8 +396,8 @@ describe('determinism', () => {
     expect(done).toBe(true);
     simulate(live, 2 * MIN);
     expect(live.player.attuned).toEqual([NAXX]);
-    // (The naked level-60 warrior kills slowly since a pull carries its cooldowns, #67: no Bloodrage at each one; no rep is asked of the two minutes, the replay is the point.)
-    expect(live.tick).toBeGreaterThan(2 * MIN / CONFIG.tickMs);
+    // (Seed 5: its kills in these two minutes add rep on top of the 9,000; the hero is dressed since a pull carries its cooldowns, #67: the naked warrior no longer killed in them.)
+    expect(live.player.reputations[DAWN]).toBeGreaterThan(9_000);
     expect(live.journal.map((j) => j.cmd.type)).toEqual(expect.arrayContaining(['turnIn', 'buyAttunement']));
     const again = replay({ seed: 5, content: CONTENT, save }, live.journal, live.tick);
     expect(fingerprint(again)).toBe(fingerprint(live));

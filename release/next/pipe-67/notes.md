@@ -1,5 +1,5 @@
 ## Summary
-- Every spell's and category's cooldown now carries from one fight to the next, by unit id on the game's clock (`sim/battle-rez.ts` ledger, written back when the next fight is built); the global cooldown does not. Evocation's break utility shares the ledger.
+- Every spell's and category's cooldown now carries from one fight to the next, by unit id on the game's clock (`sim/battle-rez.ts` ledger, written back when the next fight is built); the global cooldown does not. The break utilities (Evocation, Life Tap, the conjurings) read the ledger; only a spell with a cooldown writes it (Life Tap and the conjurings have none in Classic). A pet's cooldowns are kept under its owner.
 
 ## Measured
 Climb, raid and bosses, this branch against its base (a86044e), same seeds, on the pipeline's runners:

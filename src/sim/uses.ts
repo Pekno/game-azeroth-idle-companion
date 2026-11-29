@@ -152,7 +152,7 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       if (!supplyKinds(g).includes(k) || p.restock[k] <= 0 || p.supplies[k] >= p.restock[k]) return false;
       // Bought or older units are eaten first: one tier is carried at a time.
       if (p.supplies[k] > 0 && carriedConjure(g, k)?.level !== e.tier.level) return false;
-      return payable(g, spell);
+      return cooldownLeft(g, HERO_ID, spell) <= 0 && payable(g, spell);
     },
     holdMs: (g, spell) => castMsOf(heroHolder(g), spell),
     apply(g, spell) {
@@ -160,6 +160,7 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       const p = g.player;
       p.supplyLevel[e.supply] = e.tier.level;
       p.supplies[e.supply] = Math.min(CONFIG.supplies.max, p.supplies[e.supply] + e.n);
+      if (spell.cooldownMs > 0) startCooldown(g, HERO_ID, spell, spell.cooldownMs);
       g.say(msg`Tu invoques ${e.n} × ${tierRef(g.content, e.tier)}.`, 'faint', 'loot');
       g.touch('inventory', 'save', 'tracker');
     },
@@ -169,20 +170,21 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
     // A stone is made when the hero holds none of it (the core's maxcount 1: Spell.cpp:5319) and has the mana; the Firestone and the Spellstone wait for the gear rules to wear them.
     holds(g, spell) {
       const id = conjuredItemOf(spell);
-      return !!id && !holdsItem(g, id) && payable(g, spell);
+      return !!id && !holdsItem(g, id) && cooldownLeft(g, HERO_ID, spell) <= 0 && payable(g, spell);
     },
     holdMs: (g, spell) => castMsOf(heroHolder(g), spell),
     apply(g, spell) {
       const it = conjureStone(g, spell);
+      if (spell.cooldownMs > 0) startCooldown(g, HERO_ID, spell, spell.cooldownMs);
       if (it) g.say(msg`Tu invoques ${it}.`, 'faint', 'loot');
       g.touch('inventory', 'save', 'hud');
     },
     text: 'quand tu n’as pas déjà la pierre, si tu as la mana pour l’invoquer',
   },
   lifeTap: {
-    holds(g) {
+    holds(g, spell) {
       const me = heroMate(g);
-      return me.mana < manaFloor(g) && me.hp > U.lifeTapHpFloor * 100;
+      return cooldownLeft(g, HERO_ID, spell) <= 0 && me.mana < manaFloor(g) && me.hp > U.lifeTapHpFloor * 100;
     },
     holdMs: (_g, spell) => spell.gcdMs || CONFIG.combat.gcdMs,
     apply(g, spell) {
@@ -197,6 +199,7 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
       const mods = modsOf(u, spell);
       const got = mods === NO_MODS ? pts : modded(pts, mods.ptsPct, mods.ptsFlat);
       me.mana = Math.min(100, me.mana + (got / Math.max(1, u.manaMax)) * 100);
+      if (spell.cooldownMs > 0) startCooldown(g, HERO_ID, spell, spell.cooldownMs);
       g.say(`${frOf(g, spell)} : ${Math.round(pts)} points de vie en mana.`, 'faint');
       g.touch('party', 'hud');
     },
