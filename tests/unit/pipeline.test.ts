@@ -2381,3 +2381,56 @@ describe('spikes: a question of fact answered by building, on a branch of its ow
     expect(read('.claude/agents/game-designer.md')).toContain('DECISION: go | redo | escalate | spike');
   });
 });
+
+describe('mocks: the window drawn by the game after a spec that changes it', () => {
+  const c = (id: string, author: string, body: string): lib.IssueComment => ({ id, author, body });
+
+  it('mocks a feature spec that draws a window and touches the interface, never a bug', () => {
+    const spec = '## The rule\nThe plate in `src/ui/kit.ts`.\n\n## Windows\n```\nbefore: [▓▓▓]\nafter:  [░░░]\n```\n\n## Questions for the owner\n1. Opacity.';
+    expect(spikes.mockWanted(spec, ['task'])).toBe(true);
+    expect(spikes.mockWanted(spec.replace('src/ui/kit.ts', 'the kit'), ['task'])).toBe(false);
+    expect(spikes.mockWanted(spec.replace('src/ui/kit.ts', 'the kit'), ['task', 'area: ui'])).toBe(true);
+    expect(spikes.mockWanted(spec, ['bug'])).toBe(false);
+    expect(spikes.mockWanted('## The rule\nsrc/ui/hud.ts', ['area: ui'])).toBe(false);
+    const q = spikes.mockQuestion(spec);
+    expect(q).toContain('before and after, at 1152 and 1512 wide');
+    expect(q).toContain('after:  [░░░]');
+    expect(q).not.toContain('Opacity');
+  });
+
+  it("is the pipeline's own: one an issue, outside the spikes' budget, numbering the branches with them", () => {
+    const mock = spikes.askComment(53, 'refine', 1, 'What will it look like?');
+    expect(mock).toContain('### 🖼️ Mock asked');
+    expect(spikes.parseAsk(mock)).toEqual({ by: 'refine', k: 1, question: 'What will it look like?' });
+    const comments = [c('1', 'github-actions', mock)];
+    expect(spikes.mockAsked(comments)).toBe(true);
+    expect(spikes.spikesAsked(comments)).toBe(0);
+    expect(spikes.nextSpike(comments)).toBe(2);
+    expect(spikes.spikeSection({ number: 53, title: 'T', body: 'B', comments }, 'plan').join('\n')).toContain(`${spikes.MAX_SPIKES} spikes left`);
+  });
+
+  it('lays its pictures side by side, before and after, one row a width, above its words', () => {
+    const shots = ['spike-evidence/before-1152.png', 'spike-evidence/after-1152.png', 'spike-evidence/after-1512.png', 'spike-evidence/extra.png'];
+    const table = spikes.mockTable(shots, (p) => `U/${p}`);
+    expect(table.slice(0, 2)).toEqual(['| Width | Before | After |', '|---|---|---|']);
+    expect(table[2]).toBe('| 1152 | ![before 1152](U/spike-evidence/before-1152.png) | ![after 1152](U/spike-evidence/after-1152.png) |');
+    expect(table[3]).toBe('| 1512 | — | ![after 1512](U/spike-evidence/after-1512.png) |');
+    expect(table).toContain('![extra.png](U/spike-evidence/extra.png)');
+    const r = spikes.reportComment('ANSWER: yes\nCONFIDENCE: high\nSUMMARY: The name reads on the dark plate.\n\nChanged NAME_BAR.', { by: 'refine', k: 1, question: 'q' }, { issue: 53, repo: 'o/r', shots });
+    expect(r).toContain('### 🖼️ Mock · 4 pictures');
+    expect(r.indexOf('| Width | Before | After |')).toBeLessThan(r.indexOf('Changed NAME_BAR.'));
+    expect(r).toContain('The plan starts with these pictures.');
+    expect(r).not.toContain('**The question:**');
+  });
+
+  it("briefs the spiker for pictures only: before, the hack, after, named for the table", () => {
+    const brief = spikes.composeSpikeBrief({ number: 53, title: 'T', body: 'B', comments: [c('1', 'github-actions', `${lib.mark('spec')}\nthe spec`)] }, { by: 'refine', k: 1, question: 'q' }, { worktree: 'w', base: 'origin/main', outFile: 'r.md', shots: 's' });
+    expect(brief).toContain('You are making a mock');
+    expect(brief).toContain('`before-1152.png`, `after-1152.png`, `before-1512.png`, `after-1512.png`');
+    expect(brief).toContain(`${spikes.MOCK_MINUTES} minutes and no measure`);
+    expect(brief).not.toContain('.pipeline/measure.json');
+    expect(brief).toContain('the spec');
+    const def = readFileSync(join(import.meta.dirname, '..', '..', '.claude', 'agents', 'spiker.md'), 'utf8');
+    expect(def).toContain('## A mock');
+  });
+});

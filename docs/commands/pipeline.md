@@ -290,6 +290,13 @@ A question of fact that reading the code cannot settle (how a window reads on th
 
 **The screenshots are public while the spike lives.** They show the client's own art, which this repository otherwise never holds: the owner's call (`docs/design/data-and-rights.md`), with the branch deleted once settled. GitHub keeps a deleted branch's commits reachable by their hash until its own collection, and its image proxy may cache a picture: the exposure is short, not zero. The report says its answer in words, so the decision does not rest on pictures that will be gone.
 
+### Mocks
+
+A spec's windows drawn by the game itself, not only in ASCII (the owner, 2026-11-29: « Usualy we have a UI done in ASCII, would it be hard to have instead real UI drawn from the game files similar to a spyke but maybe lighter ? », then « Perfect add it »). A mock is a spike with one fixed question, asked by the pipeline (`refine` in the ask), one an issue, outside the spikes' budget.
+- **When:** a feature's spec passes and goes on to its plan, and it draws a window (`## Windows`) and changes the interface (`area: ui`, or `src/ui/` or `src/styles/` named): `mockWanted`. The issue takes `pipe:plan` at once, the mock runs, and the plan starts with its pictures (`afterSpike`), so the planner and the advisors read them. A queued spec is not mocked, and a mock that cannot start, or dies, lets the plan start as it would have.
+- **What:** the spiker's « A mock » (`.claude/agents/spiker.md`), about 15 minutes (`MOCK_MINUTES`), no measure: the window screenshotted on the code as it is, the least throwaway change that gives it the spec's look, the same window again, at 1152 and 1512 wide, named `before-<w>.png` and `after-<w>.png`. It starts from the feature or `main`, never a work branch an earlier build left.
+- **Where:** a « 🖼️ Mock » report under the spec, its pictures first, side by side (`mockTable`: one row a width, before and after), then what it shows and anything the spec did not foresee. Shown from its branch and deleted as a spike's. The ASCII stays in the spec as the contract: the picture shows it; a brand-new window comes out as a rough hack, not pixel-exact, and the report says how close it is.
+
 ## The merge agent
 
 The Merger (`.claude/agents/merger.md`, Sonnet, 60 turns) resolves a rebase that stopped on a conflict (the owner, 2026-11-27: « a dedicated step in our workflow with a specific agent whose sole job is to check on merge conflicts »).

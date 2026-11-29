@@ -18,7 +18,7 @@ import { knownBlocks, MEASURE_FILE, MEASURED_FILE, parseMeasure, runMeasure } fr
 import { claudeAgent, homeDir, loadIssue, readableRef, run, SHELL_TOOLS } from './pc.ts';
 import { activeStage, branchOf, mark, workName } from './lib.ts';
 import { at, begin, settle } from './progress.ts';
-import { composeSpikeBrief, MAX_SHOT_BYTES, MAX_SHOTS, parseAsk, SHOTS_DIR, SPIKE_AGAIN_MINUTES, SPIKE_MINUTES, SPIKE_WORK, spikeBranch, SPIKER } from './spikes.ts';
+import { composeSpikeBrief, MAX_SHOT_BYTES, MAX_SHOTS, MOCK_MINUTES, parseAsk, SHOTS_DIR, SPIKE_AGAIN_MINUTES, SPIKE_MINUTES, SPIKE_WORK, spikeBranch, SPIKER } from './spikes.ts';
 
 const issue = Number(process.env.PIPE_ISSUE ?? '');
 const askId = process.env.PIPE_FEEDBACK ?? '';
@@ -52,17 +52,21 @@ const askComment = text.comments.find((c) => c.id === askId);
 const ask = askComment ? parseAsk(askComment.body) : null;
 if (!ask) failed(`the comment ${askId} is no spike's question`);
 const stage = activeStage(labels) ?? 'plan';
+const mock = ask.by === 'refine';
 begin(issue, stage, [
-  { key: 'worktree', label: `spike ${ask.k}: branch and worktree` },
-  { key: 'spiker', label: 'spiker at work' },
-  { key: 'push', label: 'evidence pushed to the spike\'s branch' },
+  { key: 'worktree', label: `${mock ? 'mock' : `spike ${ask.k}`}: branch and worktree` },
+  { key: 'spiker', label: mock ? 'the window drawn, before and after' : 'spiker at work' },
+  { key: 'push', label: `${mock ? 'pictures' : 'evidence'} pushed to the spike's branch` },
 ]);
 const branch = spikeBranch(issue, ask.k);
 if (git(['fetch', 'origin']).code !== 0) failed('`git fetch` failed');
 const planComment = text.comments.findLast((c) => c.body.trimStart().startsWith(mark('plan')));
 const work = readableRef(home, `work/${workName(issue)}`);
 const feature = branchOf(planComment?.body ?? null, issue, labels);
-const base = git(['rev-parse', '--verify', '--quiet', work]).code === 0 ? work : git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${feature}`]).code === 0 ? `origin/${feature}` : 'origin/main';
+// A mock comes before any build: a work branch left by an earlier, stopped one is not the window as it is (#53's was), so a mock
+// starts from the feature or main.
+const onWork = !mock && git(['rev-parse', '--verify', '--quiet', work]).code === 0;
+const base = onWork ? work : git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${feature}`]).code === 0 ? `origin/${feature}` : 'origin/main';
 const mainCheckout = dirname(git(['rev-parse', '--path-format=absolute', '--git-common-dir']).out.trim());
 const worktree = resolve(mainCheckout, '..', `${basename(mainCheckout)}-${branch.replace('/', '-')}`);
 const added = git(['worktree', 'add', '-B', branch, worktree, base]);
@@ -82,10 +86,10 @@ const brief = join(worktree, '.pipeline', 'brief.md');
 const job = { worktree, base, outFile: `${SPIKE_WORK}/report.md`, shots: `${SPIKE_WORK}/shots` };
 writeFileSync(brief, composeSpikeBrief(text, ask, job));
 const runs: string[] = [];
-let ran = claudeAgent(home, worktree, SPIKER, SHELL_TOOLS, [], true, SPIKE_MINUTES);
+let ran = claudeAgent(home, worktree, SPIKER, SHELL_TOOLS, [], true, mock ? MOCK_MINUTES : SPIKE_MINUTES);
 runs.push(ran.out);
 const request = join(worktree, '.pipeline', MEASURE_FILE);
-if (!ran.error && existsSync(request)) {
+if (!mock && !ran.error && existsSync(request)) {
   const known = knownBlocks(worktree);
   const parsed = known ? parseMeasure(readFileSync(request, 'utf8'), known) : { request: null, error: 'the balance script could not list its blocks' };
   const measured = !parsed.request ? `# Not measured\n\n${parsed.error}\n` : !fanOut() ? '# Not measured\n\nMeasures run on GitHub\'s runners only.\n' : runMeasure(worktree, parsed.request, base, 1, false).report;

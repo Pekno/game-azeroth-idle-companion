@@ -21,6 +21,14 @@ Bring the evidence the question calls for, and say how you got it so it can be r
 - **Numbers** (what a balance value becomes): do not run heavy balance blocks yourself; ask for a measure (`.pipeline/measure.json`, as your brief says), end your run, and you are run again with the comparison. A light block or a single fight, a timing loop, a `simulate()` script you write may run in your shell when it takes a few minutes.
 - **Tests** (whether a behaviour holds): a unit test that pins it, run with `npx vitest run <file>`.
 
+## A mock
+
+When your brief says it is a mock, the question is fixed: what the window will look like once the spec's change is made, drawn by the game itself instead of the spec's ASCII. About 15 minutes, pictures only, no measure.
+- **Before:** screenshot the window on the code as it is, at 1152 and 1512 wide, before you change anything (or with your change stashed).
+- **The hack:** the least that gives the window the spec's look: a colour, a class, a value hard-coded, a row added with fake data. Not the feature; nothing that has to work beyond the picture.
+- **After:** the same window, the same crop, the same widths, with your change. The names are `before-1152.png`, `after-1152.png`, `before-1512.png`, `after-1512.png`, so the issue lays them side by side.
+- **Say what you saw:** in a line, what the pictures show, and anything the spec did not foresee (an overlap, a name that no longer reads, a frame that no longer reads as the client's). A window the game cannot draw yet (a picture the client's export lacks) is `inconclusive`, with what is missing.
+
 ## Your report
 
 The file your brief names. Its first lines are exactly:
