@@ -538,6 +538,8 @@ interface AreaRec {
   ref?: Ref;
   key: string;
   held: boolean;
+  /** A ground area's spot, taken the first frame it draws and kept: the storm stays where it was cast, the party can walk out of it. */
+  pin?: Pick<Area, 'x' | 'feet' | 'w'>;
 }
 
 /** The last blow of a spell, for a chain: the next one at the same time hops from where this one landed. */
@@ -1243,7 +1245,11 @@ export class Choreo {
     /* The areas. */
     for (const a of this.areas) {
       if (t < a.from || t > a.to) continue;
-      const ar = this.areaOf(a, f, byUnit, out);
+      let ar = this.areaOf(a, f, byUnit, out);
+      if (ar && a.where !== 'self') {
+        a.pin ??= { x: ar.x, feet: ar.feet, w: ar.w };
+        ar = { ...ar, ...a.pin };
+      }
       if (ar) out.areas.push({ ...ar, p: clamp01((t - a.from) / Math.max(1, a.to - a.from)), fx: a.fx, id: this.tag(a), held: a.held });
     }
     this.areas = this.areas.filter((a) => a.to + 60 > t);
@@ -1629,7 +1635,7 @@ export class Choreo {
       // A monster's spell flies, or strikes its victim; its white swings stay the lunge.
       if (rec.spell && f.units.get(rec.to) && (BLOWS.has(rec.kind) || rec.kind in WORD)) {
         if (fx.family === 'bolt' || fx.family === 'shot') this.flights.push({ fx, from: due - fx.flightMs, land: due, by: rec.by, toFoe: 0, toUnit: rec.to });
-        else if (fx.family === 'rain' && BLOWS.has(rec.kind)) this.area(fx, due - 60, due + 700, 'party', `${rec.by}:${rec.spell}:${rec.t}`, to);
+        else if (fx.family === 'rain' && BLOWS.has(rec.kind) && !(spell?.channelMs && spell.channelMs > 0)) this.area(fx, due - 60, due + 700, 'party', `${rec.by}:${rec.spell}:${rec.t}`, to);
         else if (BLOWS.has(rec.kind) && fx.family !== 'slash' && fx.family !== 'none') this.flash(fx, 'impact', due, 200, to, 'chest');
       }
       // A monster's weapon blow, its white swing or a spell's: the smear in front of it, the hit on the body it strikes.

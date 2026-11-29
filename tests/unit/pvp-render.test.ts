@@ -362,3 +362,36 @@ describe('an enemy mage’s sheep', () => {
     expect(() => list[0].draw()).toThrow(new RegExp(`creature display ${display}\\b`));
   });
 });
+
+describe('a foe’s Blizzard is one storm, left where it was cast', () => {
+  const BLIZZARD = 10;
+  it('makes one held area for the channel and its ticks, and keeps its spot while the party moves', () => {
+    const g = new Game({ content: CONTENT, seed: 7, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 20 } });
+    const me = g.group[0];
+    const spell = CONTENT.spells[BLIZZARD];
+    expect(spell.channelMs).toBeGreaterThan(0);
+    const records: CombatRecord[] = [
+      { t: 100, kind: 'cast', by: 'foe0', to: 'hero', spell: BLIZZARD, school: 'frost', amount: 0 },
+      ...[1100, 2100, 3100, 4100].map((t): CombatRecord => ({ t, kind: 'hit', by: 'foe0', to: 'hero', spell: BLIZZARD, school: 'frost', amount: 10 })),
+    ];
+    const c = new Choreo();
+    const seen: Array<{ id: unknown; x: number; feet: number; w: number; held: boolean }> = [];
+    const stable = {};
+    let cursor = 0;
+    for (let t = 0; t <= 5000; t += 16) {
+      const fresh = records.filter((r) => r.t <= t).slice(cursor);
+      cursor += fresh.length;
+      const home = 167 + Math.min(100, t / 20);
+      const fr = c.step({
+        id: stable, t, after: 0, party: [{ mate: me, spec: fightSpec(g, me, true), home, feet: 146, spells: [] }], foes: [[300, 150]],
+        records: fresh, seq: cursor, units: new Map([['hero', me]]), foeUnits: new Map([['foe0', 0]]), hp: () => ({ hp: 100, max: 100 }),
+        spell: (n) => CONTENT.spells[n], slotOf: () => null, leeroy: null, afk: null, big: false,
+      });
+      for (const a of fr.areas) seen.push({ id: a.id, x: a.x, feet: a.feet, w: a.w, held: a.held });
+    }
+    expect(seen.length).toBeGreaterThan(10);
+    expect(new Set(seen.map((a) => a.id)).size).toBe(1);
+    expect(seen.every((a) => a.held)).toBe(true);
+    expect(new Set(seen.map((a) => a.x)).size).toBe(1);
+  });
+});

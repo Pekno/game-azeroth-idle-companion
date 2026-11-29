@@ -1,0 +1,1 @@
+- Le Blizzard d'un mage ennemi (ou d'un monstre) n'est plus dessiné plusieurs fois et reste à l'endroit où il a été lancé.
