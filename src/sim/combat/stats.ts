@@ -21,7 +21,7 @@ type ClassConst = (typeof C.classes)[keyof typeof C.classes];
 export const blankStats = (): UnitStats => ({
   str: 0, agi: 0, sta: 0, int: 0, spi: 0, hpMax: 1, manaMax: 0, ap: 0, rap: 0, sp: 0, spBySchool: {}, healing: 0, mp5: 0,
   crit: 0, spellCrit: 0, hit: 0, spellHit: 0, dodge: 0, parry: 0, block: 0, blockValue: 0, defense: 0, weaponSkill: 0, armor: 0, itemArmor: 0,
-  resist: {}, spellPen: 0, mainHand: null, offHand: null, ranged: null, haste: 0, rangedHaste: 0, castSpeed: 0, damageDone: {}, damageTaken: {}, damageTakenFlat: {}, rangedTakenFlat: 0, healDone: 0,
+  resist: {}, spellPen: 0, mainHand: null, offHand: null, ranged: null, haste: 0, rangedHaste: 0, castSpeed: 0, castSlow: 1, damageDone: {}, damageTaken: {}, damageTakenFlat: {}, rangedTakenFlat: 0, healDone: 0,
   threatMult: 1, regenMult: 1, castRegen: 0, offHandPct: 0,
 });
 

@@ -14,6 +14,9 @@ import { placeSpell } from '../../src/sim/trainer.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import type { Item, Role } from '../../src/sim/types.ts';
 import type { Unit } from '../../src/sim/combat/types.ts';
+import { recompute } from '../../src/sim/combat/auras.ts';
+import { castTime } from '../../src/sim/combat/spells.ts';
+import type { SpellDef } from '../../src/content/types.ts';
 
 /*
  * The rogue's poisons (sim/poisons.ts): the picks per hand (automatic by role, pinned, none), the hands that hold a weapon for
@@ -410,5 +413,32 @@ describe('the estimate', () => {
     const poi = unitDps(poisoned(30), foe);
     expect(poi).toBeGreaterThan(bare * 1.02);
     expect(poi).toBeLessThan(bare * 1.33);
+  });
+});
+
+describe('Mind-numbing Poison', () => {
+  const slowed = (...pcts: number[]): Unit => {
+    const u = dummy(30);
+    pcts.forEach((n, i) => {
+      u.auras.push({ id: 900 + i, kind: 'castSpeed', key: `cs${i}`, by: 'x', target: u.id, until: 1e9, amount: n, school: 'physical', stacks: 1, spell: CONTENT.spells[11398], effect: 0 });
+    });
+    recompute(u);
+    return u;
+  };
+  const cast25 = { ...CONTENT.spells[11398], castMs: 2500, mods: undefined } as unknown as SpellDef;
+
+  it('the rank 3 proc (−60) makes a 2.5 s cast last 4 s, not 6.25', () => {
+    const e = CONTENT.spells[11398].effects[0] as { aura?: string; min?: number };
+    expect([e.aura, e.min]).toEqual(['castSpeed', -60]);
+    expect(castTime(slowed(-60), cast25)).toBeCloseTo(4000, 5);
+  });
+
+  it('two negative auras multiply', () => {
+    expect(castTime(slowed(-60, -40), cast25)).toBeCloseTo(2500 * 1.6 * 1.4, 5);
+  });
+
+  it('a positive haste is unchanged', () => {
+    expect(castTime(slowed(25), cast25)).toBeCloseTo(2000, 5);
+    expect(castTime(slowed(), cast25)).toBe(2500);
   });
 });

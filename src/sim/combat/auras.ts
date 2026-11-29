@@ -332,7 +332,7 @@ function applyStatKind(s: UnitStats, u: Pick<Unit, 'cls' | 'level'>, acc: StatAc
     }
     case 'haste': s.haste += n / 100; break;
     case 'rangedHaste': s.rangedHaste += n / 100; break;
-    case 'castSpeed': s.castSpeed += n / 100; break;
+    case 'castSpeed': if (n < 0) s.castSlow *= 1 - n / 100; else s.castSpeed += n / 100; break;
     case 'threatPct': {
       // A mask of some schools (Arcane Subtlety: arcane; Silent Resolve: holy, shadow, arcane) scopes the percent to them, as the core's MOD_THREAT does; all seven, or none, is every blow.
       const schools = misc != null && (misc & 127) !== 127 ? maskSchools(misc) : [];
