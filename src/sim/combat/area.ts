@@ -11,7 +11,8 @@ import type { Fight, Unit } from './types.ts';
  * Areas: who a creature's area effect reaches and whether a person moves out of it. The engine has no positions, but it knows who
  * fights in melee and who stands at range (range.ts atRange), and the effects carry their shape from the client's tables
  * (`SpellArea`: a radius in yards, and whether it is centred on the caster, in a cone in front of it, or on a target). The reach is the
- * same rule for a creature and a person, the sides swapped (a person's own area spares even its focus when that stands back) (an enemy standing back, `standsBack`, is out of a short area as a party unit at range is);
+ * same rule for a creature and a person, the sides swapped (an enemy standing back, `standsBack`, is out of a short area as a party unit at range is).
+ * A person's own area spares even its focus when that stands back;
  * an effect without `area` plays as it always has.
  * No random number is drawn here: the reach is a rule, and the avoid roll is made by the fight on its own stream.
  */

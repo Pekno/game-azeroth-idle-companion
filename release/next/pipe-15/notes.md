@@ -9,7 +9,8 @@ Closes #15
 The owner's answer of 2026-11-13: « 1a, 2b, 3 drop, 4 drop, 5 drop, 6b ».
 - 1a: the reaction-time values of the Maîtrise stay as they are (confirmed).
 - 2b: a party area around its caster spares a caster that stands back.
-- 3, 4, 5 dropped: no code (spellK re-measure, more miner rows, the Warlock's estimate as a separate point).
+- 3, 4, 5 dropped: no code (the EventAI of other creatures only as a check, the `spellK` re-measure, more miner and crafting rows). 6b is the Imp's rough share (step 2).
+- Deviation from the plan, for the owner to confirm: `petLeadShares` counts a first threat only from 5 threat (`FIRST_THREAT`) and ignores a lead of 1 s or less (`LEAD_MIN_SEC`). With the plan's plain `threatBy > 0` and no floor the estimate / engine at 8 is 64 / 108 (outside the 35 % test) and the share at 17 is 0.91 (test wants within 0.05 of 1); narrowing to the warlock's demons would not change either, so the test was not loosened and the threshold kept.
 - 6b: the Imp gets a rough share (a window between the pet's first threat and the hero's), not the cast-by-cast replay rejected on 2026-11-08.
 - (Game Designer, autopilot, #15) Built on the batch's branch; step 3 is recorded as not done when the report is missing.
 
