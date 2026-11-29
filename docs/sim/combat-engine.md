@@ -170,8 +170,8 @@ Part of the simulation's docs (docs/sim.md).
     | `silence` | 21 | 47 | Silence, Putrid Stench, Deafening Screech, the Polymorphs |
     | `hpRegen` | 4 | 21 | Demon Armor, Rabies, Demon Skin, Health Funnel |
     | `immune` | 0 | 0 | none is cast by a creature |
-    | `rapTaken` | 0 | 0 | the world has 4 such spells, no creature casts one |
-    | `rangedTakenFlat` (positive) | 0 | 0 | the world's 3 are reductions (Windwall Totem's rank), played |
+    | `rapTaken` | 0 | 0 | the world has 4 such spells, all Hunter's Mark (ranks 1-4: 20, 45, 75, 110), no creature casts one |
+    | `rangedTakenFlat` (positive) | 0 | 0 | the world's 3 are reductions, Windwall (-32, -50, -64: Windwall Totem's ranks), played |
 
     The damage-taken family (`rapTaken`, a positive `rangedTakenFlat`) has no creature cast, so no fight shows it today. The negative `damageTakenFlat` reductions (Blessing of Sanctuary, Shadow Barrier) stay on the melee blows only: a known gap, Classic also takes them off spells.
   - **The `resist` event** (`ProcEvent`): a spell the holder fully resists (`roll` in the cast's resolution) fires `resist` on the holder, `to` the caster: Magic Absorption's mana and Setup's combo point (the dump's proc event 24: resist and dodge).
