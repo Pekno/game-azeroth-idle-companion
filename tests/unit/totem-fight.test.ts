@@ -283,6 +283,34 @@ describe('two shamans, one totem line', () => {
     expect(after[0].by).toBe(idOf(low, 'earth'));
     expect(after[0].amount).toBeLessThan(stat);
   });
+
+  it('the weaker aura comes back on the living only, and on nobody once the fight is over', () => {
+    const high = plant(60, 'hero');
+    const low = plant(40, 'Ami');
+    const war = mate('Guerrier', 60, 'tank', 'Rempart');
+    const fallen = mate('Guerrier', 60, 'dps', 'Tombe');
+    const f = fightOf([high, low, war, fallen], [dummy(60)]);
+    const totemAuras = (u: Unit) => u.auras.filter((a) => a.by.startsWith('totem:'));
+    expect(totemAuras(fallen).length).toBe(1);
+    fallen.alive = false;
+    fallen.hp = 0;
+    fallen.auras.length = 0;
+    high.base.regenMult = 0;
+    high.base.mp5 = 0;
+    high.dirty = true;
+    high.mana = 0;
+    f.advance(high.totemDrops![0].spell.durationMs + 100);
+    expect(f.totems.some((t) => t.id === idOf(high, 'earth'))).toBe(false);
+    expect(totemAuras(war).map((a) => a.by)).toEqual([idOf(low, 'earth')]);
+    expect(totemAuras(fallen).length).toBe(0);
+    // Over: the stronger totem's end re-applies nothing.
+    const g = fightOf([plant(60, 'hero'), plant(40, 'Ami'), mate('Guerrier', 60, 'tank', 'Rempart')], [dummy(60)]);
+    const w2 = g.party.find((u) => u.id === 'Rempart')!;
+    const stronger = g.totems.find((t) => t.owner === 'hero')!;
+    (g as unknown as { over: boolean }).over = true;
+    (g as unknown as { retire(t: Unit): void }).retire(stronger);
+    expect(w2.auras.filter((a) => a.by.startsWith('totem:')).length).toBe(0);
+  });
 });
 
 describe('untouchable', () => {

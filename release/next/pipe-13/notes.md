@@ -15,7 +15,8 @@ Closes #13
 ## Open
 
 - Firemaw (BWL) goes from 5/5 kills to 0/5 with Flame Buffet played: for the owner to rule on.
-- The `raid` block crashes on a Blackwing Lair pack with no mobs (`patrolKind` in `sim/run.ts`): to be filed as a bug.
+- The `raid` block crashes, before and after this change, on a Blackwing Lair pack with no mobs (`patrolKind` in `sim/run.ts`), so the owner's raid A/B could not be run; the builder has no way to GitHub, so the pipeline or the reviewer must file it as a `bug` issue and cite it here (no number yet).
+- The dungeon e2e shoots at `setSpeed(1)`, not 0 as planned: the scene canvas goes blank at speed 0.
 
 ## Measured
 

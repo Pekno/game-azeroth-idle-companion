@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SpellDef } from '../../src/content/types.ts';
 import { applyAura, auraKey } from '../../src/sim/combat/auras.ts';
-import { takenFlat } from '../../src/sim/combat/damage.ts';
+import { coefficient, takenFlat } from '../../src/sim/combat/damage.ts';
 import { refresh, type Aura, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { CONTENT } from './helpers/content.ts';
 import { dummy, fightOf, hero } from './helpers/combat.ts';
@@ -48,8 +48,9 @@ describe('flat vulnerabilities', () => {
     add(f, p, t, named('Judgement of the Crusader', 6));
     refresh(t);
     const extra = takenFlat(t, p, spell, eff, 'holy', false);
-    expect(extra).toBeGreaterThan(0);
-    expect(extra).toBeLessThanOrEqual(140);
+    const coef = coefficient(spell, eff, false);
+    expect(coef).toBeGreaterThan(0);
+    expect(extra).toBeCloseTo(140 * coef, 6);
     expect(takenFlat(clean, p, spell, eff, 'holy', false)).toBe(0);
     // A school the aura does not name is untouched.
     expect(takenFlat(t, p, spell, eff, 'fire', false)).toBe(0);
