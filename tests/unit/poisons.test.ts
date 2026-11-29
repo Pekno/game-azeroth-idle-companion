@@ -36,8 +36,12 @@ function until(g: Game, ok: () => boolean, max = 10 * MIN): number {
 }
 
 describe('the lines', () => {
-  it('Instant Poison and Deadly Poison are the rogue’s poison lines, on no bar and playable', () => {
-    expect(poisonLines(CONTENT, 'Voleur')).toEqual(['Instant Poison', 'Deadly Poison']);
+  it('Instant, Deadly, Crippling, Mind-numbing and Wound Poison are the rogue’s poison lines, on no bar and playable', () => {
+    expect(poisonLines(CONTENT, 'Voleur')).toEqual(['Instant Poison', 'Deadly Poison', 'Crippling Poison', 'Mind-numbing Poison', 'Wound Poison']);
+    for (const line of poisonLines(CONTENT, 'Voleur')) {
+      expect(usesOf(CONTENT, 'Voleur', line).has('poison')).toBe(true);
+      expect(onBar(CONTENT, 'Voleur', line)).toBe(false);
+    }
     expect(poisonLines(CONTENT, 'Guerrier')).toEqual([]);
     expect(poisonsDef(CONTENT, 'Voleur')!.label).toBe('Poisons');
     expect(usesOf(CONTENT, 'Voleur', 'Instant Poison').has('poison')).toBe(true);
@@ -55,6 +59,26 @@ describe('the lines', () => {
       expect(e.proc.school).toBe('nature');
       expect(CONTENT.spells[r.id].castMs).toBe(3000);
     }
+    // The trainer's other three (#11): each rank's proc is the spell the dump's enchantment names, with Classic's chance and aura.
+    const others: Array<[string, number, string, number[]]> = [
+      ['Crippling Poison', 30, 'slow', [20, 50]],
+      ['Mind-numbing Poison', 20, 'castSpeed', [24, 38, 52]],
+      ['Wound Poison', 30, 'healingTakenFlat', [32, 40, 48, 56]],
+    ];
+    for (const [name, chance, aura, levels] of others) {
+      const l = CONTENT.classSpells.Voleur.lines.find((x) => x.line === name)!;
+      expect(l.ranks.map((r) => r.level)).toEqual(levels);
+      for (const r of l.ranks) {
+        const e = poisonEnchantOf(CONTENT, CONTENT.spells[r.id])!;
+        expect(e.chance).toBe(chance);
+        const a = e.proc.effects.find((x) => x.kind === 'aura');
+        expect(a?.kind === 'aura' && a.aura).toBe(aura);
+        expect(a?.kind === 'aura' && (a.min ?? 0) < 0).toBe(true);
+      }
+    }
+    // Wound Poison stacks to 5, as the dump's StackAmount says.
+    const wound = poisonEnchantOf(CONTENT, CONTENT.spells[CONTENT.classSpells.Voleur.lines.find((x) => x.line === 'Wound Poison')!.ranks[0].id])!;
+    expect(wound.proc.effects.some((x) => x.kind === 'aura' && x.stacks === 5)).toBe(true);
     // A spell that is not a poison puts nothing on a weapon.
     expect(poisonEnchantOf(CONTENT, CONTENT.spells[CONTENT.classSpells.Voleur.lines.find((l) => l.line === 'Stealth')!.ranks[0].id])).toBeNull();
   });
@@ -130,9 +154,18 @@ describe('the pick', () => {
 
   it('the options: « Par défaut », every line (with its spell once learned), « Aucun »', () => {
     const young = rogue(12);
-    expect(poisonOptions(young, 'main').map((o) => [o.kind, o.label, !!o.spell])).toEqual([['auto', 'Par défaut', false], ['line', 'Poison instantané', false], ['line', 'Poison mortel', false], ['none', 'Aucun', false]]);
+    expect(poisonOptions(young, 'main').map((o) => [o.kind, o.label, !!o.spell])).toEqual([
+      ['auto', 'Par défaut', false], ['line', 'Poison instantané', false], ['line', 'Poison mortel', false], ['line', 'Poison affaiblissant', false],
+      ['line', 'Poison de distraction mentale', false], ['line', 'Poison douloureux', false], ['none', 'Aucun', false],
+    ]);
     const g = rogue(30);
-    expect(poisonOptions(g, 'off').map((o) => [o.value, !!o.spell])).toEqual([[null, false], ['Instant Poison', true], ['Deadly Poison', true], [NO_POISON, false]]);
+    expect(poisonOptions(g, 'off').map((o) => [o.value, !!o.spell])).toEqual([[null, false], ['Instant Poison', true], ['Deadly Poison', true], ['Crippling Poison', true], ['Mind-numbing Poison', true], ['Wound Poison', false], [NO_POISON, false]]);
+  });
+
+  it('at 24 Instant, Crippling and Mind-numbing Poison are learned; at 60 all five', () => {
+    const learned = (g: Game): string[] => poisonOptions(g, 'main').filter((o) => o.kind === 'line' && o.spell).map((o) => o.value as string);
+    expect(learned(rogue(24))).toEqual(['Instant Poison', 'Crippling Poison', 'Mind-numbing Poison']);
+    expect(learned(rogue(60))).toEqual(['Instant Poison', 'Deadly Poison', 'Crippling Poison', 'Mind-numbing Poison', 'Wound Poison']);
   });
 });
 
