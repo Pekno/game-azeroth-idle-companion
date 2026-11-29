@@ -122,7 +122,7 @@ screenshots `24-bar-*.png`.;
 the game is let run in short steps and the sheep is found elsewhere (it moves, within the wander);
 screenshots `24-polymorph-a.png`, `-b.png`, `-pack.png`;
 a second test freezes a lone monster, lays the engine's Polymorph on it by hand (the party's blows held) and checks the target frame's portrait changes while the name stays, `24-polymorph-target.png`;
-`poisons.spec.ts` (2026-11-08): a level-24 rogue opens the grimoire on « Poisons » (two sections, the line with its chance, no overflow), takes the main hand's poison off and picks it again: the hero stops for the cast and the row reads « Choisi »;
+`poisons.spec.ts` (2026-11-08; issue #11: five lines over a page per hand, the new lines at level 24 with Wound locked, Mind-numbing picked on the main hand reads « Choisi »; the PvP spec also lays a Polymorph on an enemy player and screenshots `pvp-polymorph.png`): a level-24 rogue opens the grimoire on « Poisons » (two sections, the line with its chance, no overflow), takes the main hand's poison off and picks it again: the hero stops for the cast and the row reads « Choisi »;
 the tooltip names the chances;
 a warrior has no tab;
 screenshots `26-poisons-*.png`;
