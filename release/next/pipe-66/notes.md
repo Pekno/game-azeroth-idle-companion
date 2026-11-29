@@ -1,5 +1,2 @@
 ## Summary
-- Spell effects started by a flash or an area that last over 400 ms (or loop) now move with the body they were started on (`FxDirector.follow`); shorter ones keep their spot. Closes #66.
-
-## Open
-- An effect outlasting its flash stays where the body was last seen (no unit identity in the flash); a dot's aura loop keeps following.
+- Spell effects started by a flash that last over 600 ms (`ANCHOR_MS`, or loop) are anchored to the body they are on (`FxDirector.follow`, `FightFrame.bodies`): they move with it until they end and end with it when it leaves; shorter ones keep their spot, and ground areas stay where dropped. Closes #66.

@@ -229,7 +229,13 @@ export interface Flash {
   crit?: boolean;
   /** How tall the body it is on (a `release`: bound for) stands, when it is a monster (see `FightIn.height`). */
   th?: number;
+  /** The keys (`FightFrame.bodies`) of the body it is on, and of the one it is bound for: what an effect it starts follows. */
+  body?: string;
+  tbody?: string;
 }
+
+/** The key of a body in `FightFrame.bodies`: a monster by its place in the pack, a party unit by its id. */
+export const bodyKey = (ref: { foe: number } | { unit: string }): string => ('foe' in ref ? `f${ref.foe}` : `u${ref.unit}`);
 
 /** The width of Consecration's ground, centred on the caster (a holy `ground: 'glow'` area; a nova is 56). */
 const CONSECRATION_W = 120;
@@ -302,6 +308,8 @@ export interface FightFrame {
   areas: Area[];
   /** The marks that last on the bodies now (`Aura`): those of a debuff, a damage or heal over time, from their gain to their fade. */
   auras?: Aura[];
+  /** Where each body stands this frame (middle x, feet), by `bodyKey`: a body gone from it has left the scene. */
+  bodies?: Map<string, [number, number]>;
   /** What landed since the last frame. */
   impacts: Impact[];
   /** The hero's action bar slots whose spell was cast or struck since the last frame (the bar flashes them). */
@@ -1218,6 +1226,11 @@ export class Choreo {
     }
     this.links = this.links.filter((l) => l.to + 60 > t);
 
+    /* Where every body stands now: what lasts on one follows it, and ends with it. */
+    out.bodies = new Map();
+    for (const [id] of byUnit) out.bodies.set(bodyKey({ unit: id }), this.feetOf(f, byUnit, out, { unit: id })!);
+    for (let i = 0; i < f.foes.length; i++) out.bodies.set(bodyKey({ foe: i }), this.foeAt(f, i));
+
     /* The one-shots, on the bodies as they stand now. */
     for (const s of this.flashes) {
       if (t < s.at || t >= s.at + s.life) continue;
@@ -1236,6 +1249,7 @@ export class Choreo {
         const at = s.target ? this.feetOf(f, byUnit, out, s.target) : null;
         out.flashes.push({
           kind: s.kind, x: on[0], y: on[1], ...(at ? { tx: at[0], tfeet: at[1] } : {}), p, fx: s.fx, id: this.tag(s),
+          body: bodyKey(s.on), ...(s.target ? { tbody: bodyKey(s.target) } : {}),
           ...(s.foe ? { foe: true } : {}), ...(faces ? { left: true } : {}), ...(s.crit ? { crit: true } : {}), ...this.heightOf(f, s.target ?? s.on),
         });
       }

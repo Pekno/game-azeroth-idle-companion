@@ -1055,11 +1055,16 @@ describe('every family × school of the choreography has its effect: nothing is 
     expect(d.size).toBe(1);
   });
 
-  it('an effect that lasts moves with the body it started on, a short one keeps its spot', () => {
+  it('an effect that lasts is anchored to its body until it ends, a short one keeps its spot', () => {
     const d = new FxDirector();
-    const xs = (): Record<string, number> => Object.fromEntries((d as unknown as { live: Array<{ fx: { meta: { name: string }; options: { x?: number } } }> }).live.map((l) => [l.fx.meta.name, l.fx.options.x ?? 0]));
+    const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number; y?: number } } }> => (d as unknown as { live: never[] }).live;
+    const xs = (): Record<string, number> => Object.fromEntries(live().map((l) => [l.fx.meta.name, l.fx.options.x ?? 0]));
     const bleedFx = fxOf('afflict', 'physical', { bleed: true });
-    const frame = (x: number): FightFrame => ({ ...empty(), flashes: [flash('landing', bleedFx, 0.1, { x }), flash('star', fxOf('strike', 'physical'), 0.1, { id: 11, x })] });
+    const frame = (x: number, flashes = true, bodies = true): FightFrame => ({
+      ...empty(),
+      flashes: flashes ? [flash('landing', bleedFx, 0.1, { x, body: 'f0' }), flash('star', fxOf('strike', 'physical'), 0.1, { id: 11, x, body: 'f0' })] : [],
+      ...(bodies ? { bodies: new Map([['f0', [x, 144] as [number, number]]]) } : {}),
+    });
     d.step(frame(200), [], 10, 1);
     const before = xs();
     expect(before['Bleed']).toBe(200);
@@ -1067,9 +1072,27 @@ describe('every family × school of the choreography has its effect: nothing is 
     const after = xs();
     expect(after['Bleed']).toBe(230);
     expect(after['Interrupt']).toBe(before['Interrupt']);
-    // The flash gone, it stays where the body was last seen.
-    d.step(empty(), [], 10, 1);
-    expect(xs()['Bleed']).toBe(230);
+    // The flash gone from the frame, the effect still follows the body.
+    d.step(frame(260, false), [], 10, 1);
+    expect(xs()['Bleed']).toBe(260);
+    // The body gone: the effect ends with it.
+    d.step(frame(260, false, false), [], 10, 1);
+    expect(xs()['Bleed']).toBe(260);
+    d.step({ ...empty(), bodies: new Map() }, [], 10, 1);
+    expect(xs()['Bleed']).toBeUndefined();
+  });
+
+  it('an effect on the target follows the target, left-facing too', () => {
+    const d = new FxDirector();
+    const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;
+    const fl = (x: number): Flash => flash('release', fxOf('afflict', 'shadow'), 0.1, { x: 100, tx: x, tfeet: 144, body: 'u1', tbody: 'f0', left: true });
+    const frame = (x: number): FightFrame => ({ ...empty(), flashes: [fl(x)], bodies: new Map([['u1', [100, 144]], ['f0', [x, 144]]]) });
+    d.step(frame(216), [], 10, 1);
+    const start = live().map((l) => l.fx.options.x ?? 0);
+    d.step(frame(246), [], 10, 1);
+    const moved = live().map((l) => l.fx.options.x ?? 0);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.some((x, i) => x - start[i] === 30)).toBe(true);
   });
 
   it('the plain swing’s smear is dropped at 0.3 s, an ability’s runs its course', () => {
