@@ -26,6 +26,7 @@ import {
   STUCK_GRACE_MS,
   type Stage,
   stageName,
+  SPIKING,
   summaryOf,
   WAIT,
   withRun,
@@ -35,9 +36,9 @@ import {
 /** A stop the autopilot decides: the hand-off that waits for approval, or the stage that stopped. */
 export type Stop = 'spec' | 'plan' | 'ready' | `blocked:${Stage}`;
 
-/** The stop the issue is at, or null: none, or the Game Designer is already on it. */
+/** The stop the issue is at, or null: none, or the Game Designer is already on it, or a spike it asked for is still running. */
 export function stopOf(labels: readonly string[]): Stop | null {
-  if (labels.includes(DECIDING)) return null;
+  if (labels.includes(DECIDING) || labels.includes(SPIKING)) return null;
   if (labels.includes(BLOCKED)) {
     const a = activeStage(labels);
     return a ? `blocked:${a}` : null;
@@ -71,10 +72,11 @@ export const MAX_PER_STOP = 2;
 /** The decisions the Game Designer takes on one issue, whatever the stops: past it, every stop is the owner's again. */
 export const MAX_PER_ISSUE = 12;
 
-export type Verb = 'go' | 'redo' | 'escalate';
+/** `spike`: a question of fact answered by building first (`spikes.ts`); the Game Designer decides the stop again with its report. */
+export type Verb = 'go' | 'redo' | 'escalate' | 'spike';
 
 /** The hidden line under a decision's marker: its stop and its verb, which the guard and the pull request's list read. */
-const STOP_LINE = /^<!-- stop: ([a-z:]+) · (go|redo|escalate) -->$/m;
+const STOP_LINE = /^<!-- stop: ([a-z:]+) · (go|redo|escalate|spike) -->$/m;
 
 export interface PastDecision {
   id: string;
@@ -122,12 +124,12 @@ export interface Decision {
 
 /** The decision a Game Designer's file opens with (« DECISION: go », « DECISION: redo #258 », « DECISION: escalate »); null for none. */
 export function decisionOf(content: string): Decision | null {
-  const m = /^\s*DECISION:\s*(go|redo|escalate)\b[ \t]*(?:#(\d+))?/im.exec(content);
+  const m = /^\s*DECISION:\s*(go|redo|escalate|spike)\b[ \t]*(?:#(\d+))?/im.exec(content);
   if (!m) return null;
   return { verb: m[1].toLowerCase() as Verb, ...(m[2] ? { target: Number(m[2]) } : {}) };
 }
 
-const VERB_BADGE: Record<Verb, string> = { go: '▶️ `/go`', redo: '🔁 `/redo`', escalate: '👀 handed to the owner' };
+const VERB_BADGE: Record<Verb, string> = { go: '▶️ `/go`', redo: '🔁 `/redo`', escalate: '👀 handed to the owner', spike: '🔬 a spike first' };
 
 /**
  * The decision's comment, on the issue it moves (a gate's finding: on the member sent back). It opens with its marker and the
@@ -172,7 +174,8 @@ const offDeciding = (e: Effect | null): Effect => {
  */
 export function onDecided(d: Decision, issue: number, labels: readonly string[], commentId: string, board: readonly BoardIssue[], wip: number, members: readonly BoardIssue[] = []): Effect | null {
   if (!labels.includes(DECIDING)) return null;
-  if (d.verb === 'escalate' || (isTracker(labels) && d.verb === 'redo')) return offDeciding(null);
+  // A spike is started by the caller (`stage.ts`, `requestSpike`), which also takes `pipe:deciding` off.
+  if (d.verb === 'escalate' || d.verb === 'spike' || (isTracker(labels) && d.verb === 'redo')) return offDeciding(null);
   return offDeciding(onCommand({ verb: d.verb === 'go' ? '/go' : '/redo', commentId, said: true }, issue, labels, board, wip, members));
 }
 

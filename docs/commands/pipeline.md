@@ -271,6 +271,25 @@ Before a plan, and before every decision the autopilot takes, a few specialists 
 
 Any advisor's job failing, timing out or finding nothing to say leaves the chair to decide alone: the chair's job runs whatever the panel did (`!cancelled()`). Not used in the build, the review or QA's loops, where it would add minutes to every round.
 
+## Spikes
+
+A question of fact that reading the code cannot settle (how a window reads on the scene, what a balance number becomes, whether a cost fits a runner's limit) is answered by building before it decides a plan or a stop (the owner, 2026-11-29: « support "spike" or "proof of concept" where an agent would build and report, either by performances, screenshot or other on things that he is unsure of »). The pure side is `tools/pipeline/spikes.ts`; `tools/pipeline/spike.ts` runs one on a runner.
+
+**Who asks** (at most `MAX_SPIKES`, two, an issue, whoever asks; each brief says how many are left):
+- **The planner**, whose file is a `## Spike` section alone (no steps): `finish` sees it (`spikeAsked`), the issue stays at `pipe:plan`, and the planner is run again with the report (`afterSpike`, `feedback=spike`). With none left, the file reads as its questions, as before.
+- **The Game Designer on autopilot**, with `DECISION: spike` and a `## Spike` section: its decision is posted (`<!-- stop: … · spike -->`, which settles nothing downstream), and it decides the stop again with the report.
+- **The owner**, with `/spike <question>` on any issue in the pipeline: the report lands, and the issue stays where it is.
+
+**How it runs:** an ask comment (`<!-- pipe:spike-ask -->`, the question, `spike: <by> · <k>`), `pipe:spiking` on the issue (a state beside the one it was asked from: no stop is decided and no plan counted stuck meanwhile, and the owner's own command takes it off), and the runner's `spike` job (`feedback` is the ask's id):
+1. The branch `spike/<issue>-<k>`, cut from the issue's work when it has one, else its feature, else `main`, in a worktree with the pictures.
+2. The spiker (`.claude/agents/spiker.md`, Sonnet, a shell, 45 minutes): the least that answers, committed in its worktree; screenshots from a throwaway Playwright spec into `.pipeline/spike/shots/` (at most six, 3 MB each, cropped); numbers by a measure it asks for (`.pipeline/measure.json`, the build's own), then 25 minutes more with them; a report that opens `ANSWER: yes | no | numbers | inconclusive`, `CONFIDENCE:`, `SUMMARY:`.
+3. Its commits and the screenshots (`spike-evidence/`) pushed to the spike's branch, never anywhere else.
+4. `stage.ts spiked`: the report (`<!-- pipe:spike -->`, the answer as a badge, the screenshots shown from the branch by its name), a « 🔬 Spike » ledger row, the label off, and who asked goes on. A spike's job that fails reports itself inconclusive (the runner's last step); one whose run died is caught by `stuck`, and who asked goes on without it.
+
+**Settled:** the poll's `spikes` job (no model, the only one with `contents: write` there) runs `stage.ts unspike` after every stage run and on the schedule, and deletes a spike's branch once its issue is closed or moved past its report (a hand-off, a decision, or the owner's `/go`, `/redo`, `/stop` after it: `spikeSettled`), validated or not; a branch with no report on an issue no spike runs on is dead and goes too.
+
+**The screenshots are public while the spike lives.** They show the client's own art, which this repository otherwise never holds: the owner's call (`docs/design/data-and-rights.md`), with the branch deleted once settled. GitHub keeps a deleted branch's commits reachable by their hash until its own collection, and its image proxy may cache a picture: the exposure is short, not zero. The report says its answer in words, so the decision does not rest on pictures that will be gone.
+
 ## The merge agent
 
 The Merger (`.claude/agents/merger.md`, Sonnet, 60 turns) resolves a rebase that stopped on a conflict (the owner, 2026-11-27: « a dedicated step in our workflow with a specific agent whose sole job is to check on merge conflicts »).

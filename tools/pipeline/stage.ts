@@ -11,6 +11,9 @@
  *                              the advisors a plan or a decision hears (advisors.ts), as `advisors` (a JSON list) in GITHUB_OUTPUT
  *   brief … --advisor id [--rebut]   an advisor's brief instead of the chair's (its opinion, or its answer to the others)
  *   tally --stage plan|decide  whether the panel's opinions disagree: the advisors that answer the others, as `rebut`
+ *   spiked --issue n --feedback <ask id> [--out <report>] [--branch b] [--shots a,b] [--execution f]
+ *                              a spike's end (spike.ts, or its job that died): the report, the ledger's row, and who asked goes on
+ *   unspike                    deletes every spike branch whose issue moved past its report (the poll, after each stage)
  *   poll                       reads the owner's thumbs up on each waiting hand-off as a `/go` (a reaction starts no workflow); run every
  *                              five minutes by `pipeline-poll.yml`, with `stuck` and `live`
  *   stuck                      blocks an issue whose stage's run ended without moving it, so a `/go` reruns the stage
@@ -96,6 +99,8 @@ import {
   HOSTED,
   AUTOPILOT,
   DECIDING,
+  SPIKING,
+  STUCK_GRACE_MS,
   STOP_LABELS,
   parseAuto,
   type LiveRun,
@@ -123,6 +128,7 @@ import {
 } from './autopilot.ts';
 import { at as stepAt, begin, type ListedRun, mirrorToMembers, runsOf, settle as settleSteps } from './progress.ts';
 import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, composeAdviceBrief, composeRebuttalBrief, disagrees, type Opinion, panelText } from './advisors.ts';
+import { askComment, MAX_SPIKES, parseAsk, parseSpikeCommand, reportComment, type SpikeBy, spikeAsked, spikeIssue, spikeSection, spikesAsked, spikeSettled } from './spikes.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -139,6 +145,8 @@ const { values, positionals } = parseArgs({
     execution: { type: 'string' },
     advisor: { type: 'string' },
     rebut: { type: 'boolean', default: false },
+    branch: { type: 'string' },
+    shots: { type: 'string' },
     'dry-run': { type: 'boolean', default: false },
   },
 });
@@ -246,6 +254,95 @@ function decide(issue: number, labels: readonly string[], auto: { topic: string;
   const ref = process.env.PIPELINE_REF ? ['--ref', process.env.PIPELINE_REF] : [];
   write(['workflow', 'run', HOSTED, ...ref, '-f', 'stage=decide', '-f', `issue=${issue}`, '-f', 'round=0', '-f', 'qa_round=0', '-f', `feedback=${stop}`]);
   status(issue);
+}
+
+/* ---------- spikes (spikes.ts): asked, run on a runner (spike.ts), reported, settled ---------- */
+
+/**
+ * Asks a spike on the issue: the ask comment (its id is the spike's `feedback`), `pipe:spiking`, and the runner's `spike` job. False,
+ * with nothing done, when the issue already had its MAX_SPIKES.
+ */
+function requestSpike(issue: number, by: SpikeBy, question: string): boolean {
+  const text = issueText(issue);
+  const k = spikesAsked(text.comments) + 1;
+  if (k > MAX_SPIKES) return false;
+  const l = LABELS.find((x) => x.name === SPIKING);
+  if (l) write(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force']);
+  console.log(`$ gh issue comment ${issue} (spike ${k} asked by ${by})`);
+  const link = dry ? '' : gh(['issue', 'comment', String(issue), '--body-file', bodyFile(askComment(issue, by, k, question))]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '';
+  const id = /issuecomment-(\d+)/.exec(link)?.[1] ?? '0';
+  write(['issue', 'edit', String(issue), '--add-label', SPIKING, ...(text.labels.includes(DECIDING) ? ['--remove-label', DECIDING] : [])]);
+  const ref = process.env.PIPELINE_REF ? ['--ref', process.env.PIPELINE_REF] : [];
+  write(['workflow', 'run', RUNNER, ...ref, '-f', 'stage=spike', '-f', `issue=${issue}`, '-f', 'round=0', '-f', 'qa_round=0', '-f', `feedback=${id}`]);
+  status(issue);
+  return true;
+}
+
+/**
+ * `spiked --issue n --feedback <ask id> --out <report> [--branch b] [--shots a,b] [--execution f]`: the spike's report on the issue,
+ * its ledger row, `pipe:spiking` off, and the one who asked goes on (the planner run again, the Game Designer deciding again).
+ * Nothing goes on when the issue left the spike meanwhile (the owner's own command took the label off): the report still lands.
+ */
+function spiked(): void {
+  const issue = issueArg('spiked');
+  const text = issueText(issue);
+  const ask = parseAsk(text.comments.find((c) => c.id === values.feedback)?.body ?? '');
+  const out = values.out;
+  const content = out && existsSync(out) ? readFileSync(out, 'utf8') : 'ANSWER: inconclusive\nCONFIDENCE: low\nSUMMARY: The spike\'s job ended before its report (its run says why).\n';
+  if (!ask) return console.log(`#${issue}: the comment ${values.feedback ?? '?'} is no spike's question: nothing to report.`);
+  const repo = process.env.GITHUB_REPOSITORY ?? gh(['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner']).trim();
+  const shots = (values.shots ?? '').split(',').filter(Boolean);
+  const body = reportComment(content, ask, { issue, repo, shots });
+  console.log(`$ gh issue comment ${issue} (spike ${ask.k}'s report)`);
+  const link = dry ? '' : gh(['issue', 'comment', String(issue), '--body-file', bodyFile(body)]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '';
+  ledger(issue, activeStage(text.labels) ?? 'plan', text, link, 'pass', `🔬 Spike ${ask.k}`);
+  if (!text.labels.includes(SPIKING)) {
+    console.log(`#${issue} left the spike meanwhile: its report is posted, nothing goes on from it.`);
+    return status(issue);
+  }
+  write(['issue', 'edit', String(issue), '--remove-label', SPIKING]);
+  afterSpike(issue, ask.by, text.labels.filter((l) => l !== SPIKING));
+}
+
+/** Who asked goes on: the plan written again with the report, or the stop decided again; the owner's own spike ends with its report. */
+function afterSpike(issue: number, by: SpikeBy, labels: readonly string[]): void {
+  const ref = process.env.PIPELINE_REF ? ['--ref', process.env.PIPELINE_REF] : [];
+  if (by === 'plan' && labels.includes('pipe:plan')) {
+    console.log(`#${issue}: the planner again, with the spike's report.`);
+    write(['workflow', 'run', HOSTED, ...ref, '-f', 'stage=plan', '-f', `issue=${issue}`, '-f', 'round=0', '-f', 'qa_round=0', '-f', 'feedback=spike']);
+  } else if (by === 'decide') {
+    const auto = autopilotOf(issue, labels);
+    if (auto) decide(issue, labels, auto);
+    else console.log(`#${issue}: its batch is no longer on autopilot: the stop is the owner's, with the spike's report.`);
+  }
+  status(issue);
+}
+
+/** `unspike`: every spike branch whose issue moved past its report (or closed) is deleted (`spikeSettled`). Never fails the poll. */
+function unspike(): void {
+  const listed = spawnSync('gh', ['api', 'repos/{owner}/{repo}/git/matching-refs/heads/spike/', '--jq', '.[].ref'], { encoding: 'utf8' });
+  if (listed.status !== 0) return console.log(`The spike branches could not be listed: ${listed.stderr.trim()}`);
+  const branches = listed.stdout.split('\n').map((r) => r.trim().replace(/^refs\/heads\//, '')).filter(Boolean);
+  let gone = 0;
+  for (const branch of branches) {
+    const n = spikeIssue(branch);
+    if (!n) continue;
+    // `gh()` ends the process on a failure: one issue that cannot be read must not keep the other branches.
+    const viewed = spawnSync('gh', ['issue', 'view', String(n), '--json', 'state,labels,comments'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (viewed.status !== 0) {
+      console.log(`${branch}: #${n} could not be read (${viewed.stderr.trim().slice(0, 200)}): kept.`);
+      continue;
+    }
+    const raw = JSON.parse(viewed.stdout) as { state: string; labels: { name: string }[]; comments: GhComment[] };
+    const comments = trustedComments(raw.comments.map((c) => ({ id: /(\d+)$/.exec(c.url)?.[1] ?? '', author: c.author.login, body: c.body })), owner());
+    if (!spikeSettled(branch, comments, { closed: raw.state !== 'OPEN', spiking: raw.labels.some((l) => l.name === SPIKING), owner: owner() })) continue;
+    console.log(`$ gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/${branch}`);
+    if (dry) continue;
+    const deleted = spawnSync('gh', ['api', '-X', 'DELETE', `repos/{owner}/{repo}/git/refs/heads/${branch}`, '--silent'], { encoding: 'utf8' });
+    if (deleted.status === 0) gone++;
+    else console.log(`${branch}: not deleted (${deleted.stderr.trim().slice(0, 200)}).`);
+  }
+  console.log(`Spikes: ${branches.length} branch${branches.length === 1 ? '' : 'es'}, ${gone} settled and deleted.`);
 }
 
 /** Every stop of the batch that waits now, handed to the Game Designer (`/auto`, an issue joining a batch on autopilot). */
@@ -467,6 +564,20 @@ function route(): void {
       else if (joined) autopilot(issue.number);
       return react(on, e.add.length + e.remove.length > 0 ? '+1' : 'confused');
     }
+    // `/spike <question>`: the owner's own spike, on an issue in the pipeline; its report lands here and the issue stays where it is.
+    const asked = parseSpikeCommand(body);
+    if (asked) {
+      react(on, 'eyes');
+      const refuse = (why: string): void => {
+        apply(issue.number, { add: [], remove: [], comment: `🔬 ${why}` });
+        react(on, 'confused');
+      };
+      if ('invalid' in asked) return refuse('`/spike <question>` takes the question after it: one question of fact, to be answered yes, no or with numbers.');
+      if (!labels.some((l) => l.startsWith('pipe:'))) return refuse('A spike runs on an issue in the pipeline: this one is in none of its states.');
+      if (labels.includes(SPIKING)) return refuse('A spike is already running on this issue: its report comes first.');
+      if (!requestSpike(issue.number, 'owner', asked.question)) return refuse(`This issue already had its ${MAX_SPIKES} spikes.`);
+      return react(on, 'rocket');
+    }
     const cmd = parseCommand(body, ev.comment.id);
     if (!cmd) {
       // An answer with no command, at a stop of a batch on autopilot, goes to the Game Designer with the owner's words, who takes
@@ -571,7 +682,8 @@ function decideBrief(): void {
   const all = batchIssues(topic, [issue]);
   const members = all.filter((i) => !isTracker(i.labels)).map((i) => ({ number: i.number, title: i.title }));
   mkdirSync(dirname(file), { recursive: true });
-  const content = composeDecideBrief(text, stop, { owner: owner(), outFile: out, topic, tracker: all.find((i) => isTracker(i.labels))?.number ?? null, members });
+  // The spikes run on the issue, and how to ask one (`DECISION: spike`), reach the advisors too: they weigh the same evidence.
+  const content = `${composeDecideBrief(text, stop, { owner: owner(), outFile: out, topic, tracker: all.find((i) => isTracker(i.labels))?.number ?? null, members }).trimEnd()}\n${spikeSection(text, 'decide').join('\n')}\n`;
   if (values.advisor) return adviseBrief('decide', issue, content, p.title, file);
   writeFileSync(file, withAdvice(content, 'decide'));
   console.log(`${p.title} (${p.model}, ${p.turns} turns) decides ${stop}: brief in ${file}.`);
@@ -690,6 +802,20 @@ function decideFinish(): void {
         : `\n\n(The decision names no member of the batch to send back${d.target ? ` (#${d.target} is not one)` : ''}: the pipeline hands the stop to the owner.)`;
     d = { verb: 'escalate' };
   }
+  // A spike first: the decision is posted as such, the spike asked, and the stop decided again with its report (`afterSpike`).
+  const question = d.verb === 'spike' ? spikeAsked(content) : null;
+  if (d.verb === 'spike' && (!question || spikesAsked(text.comments) >= MAX_SPIKES)) {
+    body += question ? `\n\n(This issue already had its ${MAX_SPIKES} spikes: the pipeline hands the stop to the owner.)` : '\n\n(The decision asks a spike with no `## Spike` question: the pipeline hands the stop to the owner.)';
+    d = { verb: 'escalate' };
+  }
+  if (d.verb === 'spike' && question) {
+    const asked = decisionComment(p, body, d, stop, { topic, tracker });
+    console.log(`$ gh issue comment ${issue} (the decision: a spike first)`);
+    const at = dry ? '' : (gh(['issue', 'comment', String(issue), '--body-file', bodyFile(asked)]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '');
+    ledger(issue, 'refine', text, at, 'question', DECIDE_TITLE);
+    requestSpike(issue, 'decide', question);
+    return;
+  }
   const on = d.target && isTracker(text.labels) ? d.target : issue;
   const comment = decisionComment(p, body, d, stop, { topic, tracker, ...(on !== issue ? { from: issue } : {}) });
   console.log(`$ gh issue comment ${on} (the decision: ${d.verb}${d.target ? ` #${d.target}` : ''})`);
@@ -739,7 +865,7 @@ function brief(): void {
   if (values.advisor) {
     if (stage !== 'plan') fail('brief: --advisor is for the plan and for a decision (--stage decide).');
     mkdirSync(dirname(file), { recursive: true });
-    return adviseBrief('plan', issue, composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0), p.title, file);
+    return adviseBrief('plan', issue, withSpikes(composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0), text), p.title, file);
   }
   // The status comment shows the hand-off's steps (#308); a hosted job has no history, so no ETA. A failure there stops nothing.
   if (!dry) {
@@ -762,11 +888,14 @@ function brief(): void {
     console.log(r.status === 0 ? `Diff of ${work} from ${base}: ${raw.length} characters from gh, ${diff.length} in ${DIFF_FILE}.` : `No diff: ${r.error?.message ?? r.stderr.trim()}`);
   }
   const content = composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0);
-  writeFileSync(file, stage === 'plan' ? withAdvice(content, 'plan') : content);
+  writeFileSync(file, stage === 'plan' ? withAdvice(withSpikes(content, text), 'plan') : content);
   if (!dry) stepAt(issue, 1);
   console.log(`${p.title} (${p.model}, ${p.turns} turns): brief in ${file}.`);
   output({ agent: p.agent, model: p.model, turns: p.turns });
 }
+
+/** The planner's brief with the spikes run on the issue and how to ask one (`## Spike` alone). */
+const withSpikes = (content: string, text: IssueText): string => `${content.trimEnd()}\n${spikeSection(text, 'plan').join('\n')}\n`;
 
 /**
  * Adds the stage's row to the issue's ledger comment, after the rows of the advisors it heard (one edit for all). Never fails the
@@ -817,6 +946,17 @@ function stuck(): void {
     console.log(`#${i.number}: its decision run died, the stop is the owner's again.`);
     apply(i.number, onStuckDecide(why));
   }
+  // A spike whose run died (a runner lost, before its job could say so): the one who asked goes on without it, as with an
+  // inconclusive report, so the plan or the stop never waits on it.
+  for (const i of board().filter((x) => x.labels.includes(SPIKING))) {
+    const latest = runsOf(RUNNER).filter((r) => r.displayTitle === `spike #${i.number}`).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+    if (!latest || latest.status !== 'completed' || Date.now() - Date.parse(latest.updatedAt) < STUCK_GRACE_MS) continue;
+    const ask = [...issueText(i.number).comments].reverse().map((c) => parseAsk(c.body)).find((a) => a !== null);
+    console.log(`#${i.number}: its spike's run died; ${ask ? `${ask.by === 'owner' ? 'the owner' : `the ${ask.by === 'plan' ? 'planner' : 'Game Designer'}`} goes on without it` : 'the label goes'}.`);
+    write(['issue', 'comment', String(i.number), '--body-file', bodyFile(`🔬 **The spike's run ended (${latest.conclusion || 'no result'}) without a report.** It is taken as inconclusive.`)]);
+    write(['issue', 'edit', String(i.number), '--remove-label', SPIKING]);
+    if (ask) afterSpike(i.number, ask.by, i.labels.filter((l) => l !== SPIKING));
+  }
   console.log(`Checked ${running.length} running issue${running.length === 1 ? '' : 's'}.`);
 }
 
@@ -845,6 +985,15 @@ function finish(): void {
   const given = values.outcome as Outcome | undefined;
   if (given !== undefined && !OUTCOMES.includes(given)) fail(`finish: --outcome is one of ${OUTCOMES.join(', ')}.`);
   const outcome: Outcome = given ?? (!content ? 'blocked' : p?.kind === 'review' ? verdictOf(content) : p?.kind === 'plan' ? planOutcome(content) : p?.kind === 'spec' ? specOutcome(content) : 'pass');
+  // A planner that asks a spike instead of guessing (its file is `## Spike` alone): the spike runs, and the planner again with its
+  // report (`afterSpike`). The issue stays at `pipe:plan`. With no spike left, its file is read as its questions, as before.
+  const question = p?.kind === 'plan' && outcome === 'question' && !given ? spikeAsked(content) : null;
+  if (question && spikesAsked(text.comments) < MAX_SPIKES) {
+    ledger(issue, stage, text, '', 'question');
+    if (!dry) settleSteps(issue);
+    requestSpike(issue, 'plan', question);
+    return;
+  }
   // The board: a feature's spec goes on to its plan, or the queue when no slot is free.
   const e = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // One comment per stage run: the report, and at its foot what comes next (who has the hand, or why it is blocked) and the run.
@@ -878,6 +1027,12 @@ switch (positionals[0]) {
     break;
   case 'tally':
     tally();
+    break;
+  case 'spiked':
+    spiked();
+    break;
+  case 'unspike':
+    unspike();
     break;
   case 'finish':
     finish();

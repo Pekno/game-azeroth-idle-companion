@@ -3,6 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { branchPlan, homeDir, hosted, ownEnv, releaseEnv, takeReleaseToken, toolsFor } from '../../tools/pipeline/pc.ts';
 import { STAGE_ICON } from '../../tools/pipeline/lib.ts';
+import * as lib from '../../tools/pipeline/lib.ts';
+import * as auto from '../../tools/pipeline/autopilot.ts';
+import * as spikes from '../../tools/pipeline/spikes.ts';
 import { ADVICE_DIR, ADVICE_ICON, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, CALL_SCORE, composeAdviceBrief, composeRebuttalBrief, disagrees, MAX_ADVISORS, type Opinion, panelText, scoreOf, STANCES, stanceOf } from '../../tools/pipeline/advisors.ts';
 import { assetsSource, copyFromMain } from '../../tools/workflow/lib.ts';
 import {
@@ -1958,7 +1961,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     const steps = text.split(/^      - /m).slice(1);
     const withSecret = (s: string): string[] => steps.filter((x) => x.includes(`secrets.${s}`)).map((x) => (/name: (.*)/.exec(x)?.[1] ?? x.split('\n')[0]).trim());
     expect(withSecret('PIPELINE_TOKEN')).toEqual(['Release']);
-    expect(withSecret('CLAUDE_CODE_OAUTH_TOKEN').sort()).toEqual(["QA, or a bug's refine", 'Build', 'Release'].sort());
+    expect(withSecret('CLAUDE_CODE_OAUTH_TOKEN').sort()).toEqual(["QA, or a bug's refine", 'Build', 'Release', 'Spike'].sort());
     // The deploy key: the action that fetches the checkout's pictures, and the step that seeds the store's clone with the work's (#54), which deletes it.
     expect(withSecret('ASSETS_DEPLOY_KEY')).toEqual(["The client's pictures, from the private store", 'The pictures the branches under work name']);
     // The job's own token is the default everywhere, and nothing else is checked out with a token.
@@ -2279,5 +2282,102 @@ describe('the advisors: who weighs in before a plan or a decision', () => {
     // An advisor, like every hosted persona, gets no shell.
     expect((wf.match(/--allowedTools "Read,Grep,Glob,Write"/g) ?? []).length).toBe(3);
     expect(ADVICE_DIR).toBe('.pipeline/advice');
+  });
+});
+
+describe('spikes: a question of fact answered by building, on a branch of its own', () => {
+  const root = join(import.meta.dirname, '..', '..');
+  const read = (p: string): string => readFileSync(join(root, p), 'utf8');
+  const c = (id: string, author: string, body: string): lib.IssueComment => ({ id, author, body });
+
+  it('reads the question from a planner, a decision or the owner, and writes it back', () => {
+    expect(spikes.spikeAsked('## Spike\nDoes the frame read on a dark floor?\nA screenshot at 1152 settles it.')).toBe('Does the frame read on a dark floor?\nA screenshot at 1152 settles it.');
+    expect(spikes.spikeAsked('DECISION: spike\nSUMMARY: x\n\n## Spike\nFiremaw with the vulnerability?\n\n## Answers\nnone')).toBe('Firemaw with the vulnerability?');
+    expect(spikes.spikeAsked('## Steps\n- [ ] 1. a')).toBeNull();
+    expect(spikes.parseSpikeCommand('/spike how slow is the catch-up?')).toEqual({ question: 'how slow is the catch-up?' });
+    expect(spikes.parseSpikeCommand('/spike')).toEqual({ invalid: true });
+    expect(spikes.parseSpikeCommand('/spiked')).toBeNull();
+    expect(lib.commandText('C:/Program Files/Git/spike why?')).toBe('/spike why?');
+    const ask = spikes.askComment(53, 'plan', 1, 'Does it read?\nOn MC.');
+    expect(spikes.parseAsk(ask)).toEqual({ by: 'plan', k: 1, question: 'Does it read?\nOn MC.' });
+    expect(ask).toContain('`spike/53-1`');
+    expect(spikes.parseAsk('a comment')).toBeNull();
+    expect(spikes.spikesAsked([c('1', 'github-actions', ask), c('2', 'Pekno', 'hi')])).toBe(1);
+  });
+
+  it('reports with its answer, its screenshots from its branch, and who goes on', () => {
+    const ask: spikes.Ask = { by: 'decide', k: 2, question: 'Firemaw?' };
+    const r = spikes.reportComment('ANSWER: no\nCONFIDENCE: high\nSUMMARY: Firemaw stays a wall.\n\n| won | 0/5 |', ask, { issue: 13, repo: 'Pekno/game', shots: ['spike-evidence/a.png'] });
+    expect(r.startsWith(lib.mark('spike'))).toBe(true);
+    expect(r).toContain('<!-- spike-branch: spike/13-2 -->');
+    expect(r).toContain('🔴 no · high confidence');
+    expect(r).toContain('> 📝 **Summary:** Firemaw stays a wall.');
+    // Linked by the branch's name, so a screenshot goes with the branch.
+    expect(r).toContain('![a.png](https://raw.githubusercontent.com/Pekno/game/spike/13-2/spike-evidence/a.png)');
+    expect(r).toContain('The Game Designer decides the stop again with it.');
+    expect(r).not.toMatch(/^ANSWER:/m);
+    expect(spikes.answerOf('nothing')).toBe('inconclusive');
+    expect(spikes.reportBranch(r)).toBe('spike/13-2');
+    expect(spikes.spikeReports([c('1', 'github-actions', r)])).toHaveLength(1);
+  });
+
+  it('settles a branch once its issue moved past its report, validated or not', () => {
+    const report = spikes.reportComment('ANSWER: yes', { by: 'owner', k: 1, question: 'q' }, { issue: 9, repo: 'o/r', shots: [] });
+    const base = [c('1', 'github-actions', report)];
+    const o = { closed: false, spiking: false, owner: 'Pekno' };
+    expect(spikes.spikeSettled('spike/9-1', base, o)).toBe(false);
+    expect(spikes.spikeSettled('spike/9-1', [...base, c('2', 'Pekno', 'nice')], o)).toBe(false);
+    expect(spikes.spikeSettled('spike/9-1', [...base, c('2', 'Pekno', '/go')], o)).toBe(true);
+    expect(spikes.spikeSettled('spike/9-1', [...base, c('2', 'github-actions', `${lib.mark('plan')}\nthe plan`)], o)).toBe(true);
+    expect(spikes.spikeSettled('spike/9-1', base, { ...o, closed: true })).toBe(true);
+    // No report yet: kept while the spike runs, gone when nothing runs it (a dead one).
+    expect(spikes.spikeSettled('spike/9-2', base, { ...o, spiking: true })).toBe(false);
+    expect(spikes.spikeSettled('spike/9-2', base, o)).toBe(true);
+    expect(spikes.spikeIssue('spike/9-2')).toBe(9);
+    expect(spikes.spikeIssue('feat/x')).toBeNull();
+  });
+
+  it("tells the planner and the Game Designer how to ask one, how many are left, and the reports so far", () => {
+    const issue: lib.IssueText = { number: 5, title: 'T', body: 'B', comments: [] };
+    const fresh = spikes.spikeSection(issue, 'plan').join('\n');
+    expect(fresh).toContain('a `## Spike` section alone');
+    expect(fresh).toContain(`${spikes.MAX_SPIKES} spikes left`);
+    const done = { ...issue, comments: [1, 2].map((k) => c(String(k), 'github-actions', spikes.askComment(5, 'decide', k, 'q'))) };
+    expect(spikes.spikeSection(done, 'decide').join('\n')).toContain('No spike is left');
+    expect(spikes.spikeSection(issue, 'decide').join('\n')).toContain('`DECISION: spike`');
+    const brief = spikes.composeSpikeBrief(issue, { by: 'owner', k: 1, question: 'How slow?' }, { worktree: 'w', base: 'origin/main', outFile: '.pipeline/spike/report.md', shots: '.pipeline/spike/shots' });
+    expect(brief).toContain('How slow?');
+    expect(brief).toContain('ANSWER: yes | no | numbers | inconclusive');
+    expect(brief).toContain('.pipeline/measure.json');
+    expect(spikes.SPIKER).toMatchObject({ agent: 'spiker', model: 'sonnet' });
+  });
+
+  it('holds the issue while a spike runs: no stop to decide, no stuck plan, a decision verb of its own', () => {
+    expect(auto.stopOf([lib.WAIT.planned, lib.SPIKING])).toBeNull();
+    expect(auto.stopOf([lib.WAIT.planned])).toBe('plan');
+    const done = { status: 'completed', conclusion: 'success', createdAt: '2026-11-29T10:00:00Z', updatedAt: '2026-11-29T10:01:00Z' };
+    expect(lib.stuckRun(['pipe:plan', lib.SPIKING], [done], Date.parse('2026-11-29T12:00:00Z'))).toBeNull();
+    expect(lib.stuckRun(['pipe:plan'], [done], Date.parse('2026-11-29T12:00:00Z'))).not.toBeNull();
+    expect(auto.decisionOf('DECISION: spike\nSUMMARY: first the facts')).toEqual({ verb: 'spike' });
+    // A spike decision settles nothing for the next stages: it is a question, not an answer.
+    expect(lib.isSettlingDecision(`${lib.mark('decide')}\n<!-- stop: plan · spike -->\n### x`)).toBe(false);
+    expect(lib.LABELS.map((l) => l.name)).toContain(lib.SPIKING);
+  });
+
+  it('runs on the runner, reports even when it dies, and its branches go from the poll', () => {
+    const runner = read('.github/workflows/pipeline-runner.yml');
+    expect(runner).toContain("if: inputs.stage == 'spike'");
+    expect(runner).toContain('node tools/pipeline/spike.ts');
+    expect(runner).toContain('stage.ts spiked --issue "$PIPE_ISSUE" --feedback "$PIPE_FEEDBACK"');
+    const poll = read('.github/workflows/pipeline-poll.yml');
+    expect(poll).toMatch(/^  spikes:\r?$/m);
+    expect(poll).toContain('node tools/pipeline/stage.ts unspike');
+    expect(poll).toMatch(/permissions:\r?\n\s+contents: write/);
+    const def = read('.claude/agents/spiker.md');
+    expect(def).toMatch(/^name: spiker\r?$/m);
+    expect(def).toContain('ANSWER: yes | no | numbers | inconclusive');
+    expect(def).toContain('never push');
+    expect(read('.claude/agents/planner.md')).toContain('`## Spike` section alone');
+    expect(read('.claude/agents/game-designer.md')).toContain('DECISION: go | redo | escalate | spike');
   });
 });
