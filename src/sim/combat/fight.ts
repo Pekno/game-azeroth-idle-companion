@@ -1082,7 +1082,10 @@ class FightImpl implements Fight {
       // (A cast whose target died is aimed again: the party at its focus, an enemy player at its own pick; a monster keeps the old rule.)
       if (target && !target.alive && c.spell.effects.some(enemyKinds)) target = u.kind === 'mob' ? focusFoe(this) : this.pickEnemy(u, null);
       // (A Polymorph whose target became the party's focus, or the last foe, on the way is lost: no one is sheeped for want of another to fight.)
-      if (target && crowdSpell(c.spell) && u.side === 'party' && (target === focusFoe(this) || !this.foes.some((f) => f.alive && f !== target))) target = null;
+      if (target && crowdSpell(c.spell) && (u.side === 'party' || isPlayerFoe(u))) {
+        const mine = u.side === 'party' ? this.foes : this.party;
+        if (target === (u.side === 'party' ? focusFoe(this) : u.target ? this.units.get(u.target) : null) || !mine.some((f) => f.alive && f !== target)) target = null;
+      }
       if (target && (target.alive || isRez(c.spell) || c.spell.effects.every((x) => x.kind === 'summon'))) this.resolve(u, c.spell, target, 0);
     }
     if (c.back) this.shift(u, c.back);

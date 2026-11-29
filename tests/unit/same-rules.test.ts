@@ -603,12 +603,12 @@ describe('Polymorph: the hero and a partner mage sheep the same foe by the same 
     expect(Math.abs(runs[0].at - runs[1].at)).toBeLessThan(400);
   });
 
-  it('an enemy mage never casts it: PvP is out of v1 (no diminishing returns to take a duration from)', () => {
+  it('an enemy mage casts it too, on a member who is not its target (PvP, with the diminishing returns)', () => {
     const who = mateOf('Mage', 30, 'dps', 'Gank', null, ['Polymorph'], { side: 'foe', id: 'em' });
     const party = [heroOf('Guerrier', 30, 'tank', undefined, 'h1'), mateOf('Guerrier', 30, 'dps', 'Autre', null, undefined, { id: 'h2' })];
     const f = fightOf(party, [who], 5);
     f.advance(20_000);
-    expect(f.log.some((r) => r.kind === 'cast' && r.by === who.id)).toBe(false);
+    expect(f.log.some((r) => r.kind === 'cast' && r.by === who.id && r.spell === 12824 && r.to === 'h2')).toBe(true);
   });
 
   it('the scene loads the sheep when a mage is in the group, and not for a group with no caster of a transform', () => {

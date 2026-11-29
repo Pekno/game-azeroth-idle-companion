@@ -1,5 +1,6 @@
 import type { School, SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
+import { crowdOf } from './auras.ts';
 import { modsOf, NO_MODS } from './mods.ts';
 import { atRange } from './range.ts';
 import { isHidden } from './spells.ts';
@@ -28,8 +29,10 @@ export function playerTarget(foe: Unit, fight: Fight): Unit | null {
   let hero: Unit | null = null;
   let best: Unit | null = null;
   let bv = 0;
+  // (A member held as a sheep is left alone while another stands, as the party does for a foe: `focusFoe`.)
+  const free = fight.party.some((u) => u.alive && !isHidden(u.form) && u.kind !== 'totem' && !crowdOf(u));
   for (const u of fight.party) {
-    if (!u.alive || isHidden(u.form) || u.kind === 'totem') continue;
+    if (!u.alive || isHidden(u.form) || u.kind === 'totem' || (free && crowdOf(u))) continue;
     if (u.role === 'heal' && u.kind !== 'pet') return u;
     first ??= u.kind === 'pet' ? null : u;
     if (u.id === 'hero') hero = u;

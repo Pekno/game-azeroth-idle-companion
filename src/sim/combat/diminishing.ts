@@ -45,3 +45,10 @@ export function noteDrEnd(target: Unit, cat: DrCategory, now: number): void {
   const e = target.dr?.[cat];
   if (e) e.endAt = now;
 }
+
+/** Whether the category's next landing on `target` at `now` would find it immune (nothing is counted). */
+export function drImmune(target: Unit, cat: DrCategory, now: number): boolean {
+  const e = target.dr?.[cat];
+  if (!e || now - e.endAt >= CONFIG.combat.diminishing.resetMs) return false;
+  return CONFIG.combat.diminishing.steps[e.n] === undefined;
+}
