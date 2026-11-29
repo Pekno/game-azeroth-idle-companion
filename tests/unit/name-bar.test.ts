@@ -11,6 +11,11 @@ describe('name bar', () => {
     expect(b).toBeGreaterThan(r);
     expect(b).toBeGreaterThan(g);
   });
+  it('is dark and translucent for the hero', () => {
+    expect(NAME_BAR.self).toBe('rgba(0,0,0,.55)');
+    expect(nameBar('self', [10, 2, 60, 9])).toContain('background:rgba(0,0,0,.55)');
+    expect(NAME_BAR.self).not.toBe(NAME_BAR.friendly);
+  });
   it('places and fills the bar', () => {
     const h = nameBar('friendly', [10, 2, 60, 9]);
     expect(h).toContain('class="tnb"');

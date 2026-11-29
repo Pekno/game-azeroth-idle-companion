@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.179.0',
+    date: '2026-11-29',
+    title: 'Un bandeau de nom sombre pour ton héros',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Sur ton cadre de héros, le bandeau du nom est désormais sombre et translucide, au lieu d’être bleu.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.178.0',
     date: '2026-11-29',
     title: 'Des règles de combat plus proches de Classic',

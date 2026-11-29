@@ -53,7 +53,7 @@ export function initUnitFrame(): void {
   const unit = $('unit');
   unit.style.cssText = `width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px`;
   unit.innerHTML =
-    nameBar('friendly', A.name) +
+    nameBar('self', A.name) +
     `<img class="por" id="upor" alt="" style="${at(A.portrait)}">` +
     `<div class="urow" style="${at(A.name)}"><span id="uname"></span><span class="lvb" id="ulvl"></span></div>` +
     `<div class="hpb" style="${at(A.hp)}"><i id="uhp"></i><span id="uhpt"></span></div>` +
