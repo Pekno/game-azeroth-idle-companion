@@ -864,6 +864,28 @@ export function looseFoe(fight: Fight): Unit | null {
 }
 
 /**
+ * Whether a living fire totem of the caster's side pulses on `f` (Magma, Fire Nova: a pulse is an area damage the totem's spell triggers,
+ * reached as area.ts says for a totem standing at its owner's side). A player cannot hold a totem's pulse, so a sheep is not made where
+ * it would break it at the next tick.
+ */
+export function pulseReaches(fight: Fight, unit: Unit, f: Unit): boolean {
+  for (const t of fight.totems) {
+    if (!t.alive || t.side !== unit.side || !t.totemSpell) continue;
+    for (const te of t.totemSpell.effects) {
+      if (te.kind !== 'aura' || te.aura !== 'periodicTrigger' || te.spell == null) continue;
+      const pulse = fight.content.spells[te.spell];
+      if (!pulse) continue;
+      for (const e of pulse.effects) {
+        if (e.kind !== 'damage') continue;
+        const shape = areaOf(t, e);
+        if (shape && reach(fight, t, shape, pulse, null).includes(f)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
  * Whom a Polymorph goes to: with two foes or more, the strongest one that is not the party's focus, has taken no blow yet (nor
  * carries a dot of the party's: the spell would end at once), is of a type the spell takes (beasts, humanoids and critters) and not
  * immune by the data, and only when this caster has none up (one at a time). Both sides cast it: a party caster picks among the foes,
@@ -892,6 +914,7 @@ function sheepTarget(unit: Unit, s: SpellDef, fight: Fight): Unit | null {
     if (s.creatureTypes && !s.creatureTypes.includes(player ? 7 : f.creature?.ctype ?? 0)) continue;
     if (refusal(unit, s, 'cc', f, fight) !== 0) continue;
     if (cat && isPvp(unit, f) && drImmune(f, cat, fight.now)) continue;
+    if (breaks && pulseReaches(fight, unit, f)) continue;
     if (breaks && f.auras.some((a) => a.kind === 'dot' && fight.units.get(a.by)?.side === unit.side)) continue;
     if (!best || f.stats.hpMax > best.stats.hpMax) best = f;
   }

@@ -2837,6 +2837,11 @@ class FightImpl implements Fight {
     if (!t.alive || !t.auras.includes(a) || a.nextTick !== e.at) return;
     const caster = this.units.get(a.by) ?? t;
     const n = a.amount * a.stacks;
+    // A person's channel that is running (Blizzard, Volley, Rain of Fire…) stops before a tick that would reach a sheep, as a player's would.
+    if (caster.kind !== 'mob' && caster.alive && caster.casting?.channel && caster.casting.spell === a.spell && this.tickHitsSheep(caster, t, a)) {
+      this.cancelCast(caster);
+      return;
+    }
     // A periodic area (a creature's ground fire): the unit rolls again at each tick; when it moves out, the aura on it ends.
     if (a.kind === 'dot' && this.tickMoves(caster, t, a)) return;
     if (a.kind === 'dot') {
@@ -2896,6 +2901,24 @@ class FightImpl implements Fight {
     a.nextTick = e.at + period;
     if (a.nextTick <= a.until) this.sched(a.nextTick, 'auraTick', t, { aura: a });
     else this.endAura(t, a);
+  }
+
+  /**
+   * Whether this tick of a person's channel would reach a unit under a crowd spell on the other side: a ground dot lands on the unit holding it, a
+   * triggered spell's area on whom area.ts `reach` gives from the channel's target.
+   */
+  private tickHitsSheep(caster: Unit, t: Unit, a: Aura): boolean {
+    if (a.kind === 'dot') return t.side !== caster.side && !!crowdOf(t);
+    if (a.kind !== 'periodicTrigger') return false;
+    const eff = a.spell.effects[a.effect] as { spell?: number };
+    const s = eff.spell ? this.content.spells[eff.spell] : undefined;
+    if (!s) return false;
+    const aim = this.units.get(caster.casting?.target ?? '') ?? null;
+    for (const e of s.effects) {
+      const shape = areaOf(caster, e);
+      if (shape && reach(this, caster, shape, s, aim).some((u) => crowdOf(u))) return true;
+    }
+    return false;
   }
 
   /** A tick of a creature's periodic area on a person: they may move out of it (at the tick's base), and the aura on them ends. */
