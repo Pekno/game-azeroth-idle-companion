@@ -97,3 +97,7 @@ The importer's new kinds (`docs/content/importer-spells.md` « The talent data �
 - **Improved Drain Mana** (`warlock.improvedDrainMana`): each tick of Drain Mana hurts the foe for `v` percent of the mana it drained, as shadow damage, through the foe's absorbs (the talent's description; the dump's script has no number): the tick's `periodic` event carries the mana drained as its `dealt`.
 
 New `RecordKind`: `reflect`. New `ConditionKind`s: `manaFoe`, `ward`, `magicBuff`, `protect`, `breakFree` (`docs/sim/spells-and-rotation.md`).
+
+## Cooldowns between fights (#67)
+
+A pull is a new engine, but a spell's cooldown (`Unit.cds`) and its category's (`catCds`) outlive it, for the hero, every mate and stranger and their pets, on the game's clock (`sim/battle-rez.ts`, the rez's ledger generalised; session state, not saved): Evocation, Innervate, Icy Veins, Shield Wall, Lay on Hands, Rapid Fire… are not ready again at the next pull until their time has passed in game time, the walk, the rest and the loot included. The global cooldown (`gcdUntil`) does not carry. A break's Evocation reads and writes the same ledger.

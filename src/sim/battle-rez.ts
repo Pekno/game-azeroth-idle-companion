@@ -1,5 +1,6 @@
 import { CONFIG } from './config.ts';
 import type { FightOptions, Unit } from './combat/types.ts';
+import type { SpellDef } from '../content/types.ts';
 import { isRez } from './combat/spells.ts';
 import type { Game } from './game.ts';
 import type { Mate } from './types.ts';
@@ -18,13 +19,63 @@ export interface BattleRez {
   ready: Map<string, number>;
   /** The stones laid and not used yet, by holder: the spell, its warlock, and the game time it ends at. */
   stones: Map<string, { spell: number; by: string; until: number }>;
+  /** Every other spell's cooldown, by unit id, as the game time each is ready at (spell ids and categories apart). */
+  spells: Map<string, { cds: Map<number, number>; cats: Map<number, number> }>;
+  /** The last fight built, whose own cooldowns are not yet written in `spells`: its units and the game time it began at. */
+  live: { units: ReadonlyMap<string, Unit>; from: number } | null;
 }
 
-export const newBattleRez = (): BattleRez => ({ ready: new Map(), stones: new Map() });
+export const newBattleRez = (): BattleRez => ({ ready: new Map(), stones: new Map(), spells: new Map(), live: null });
+
+/**
+ * The cooldowns of the last fight, written into the ledger (a fight's clock begins at 0 at its pull: its game time is `from` + its own).
+ * Done when the next fight is built or a break reads the ledger, so every way a fight ends (won, wiped, abandoned) is covered.
+ * A unit's entry is replaced whole: a cooldown the fight reset (Cold Snap) is gone. The rez's and stone's categories are the
+ * ledger's `ready` instead.
+ */
+function settle(g: Game): void {
+  const live = g.battleRez.live;
+  if (!live) return;
+  g.battleRez.live = null;
+  for (const [id, u] of live.units) {
+    const own = new Set<number>();
+    for (const r of u.rotation) if ((r.cond === 'rez' || r.cond === 'stone') && r.spell.category) own.add(r.spell.category);
+    const cds = new Map<number, number>();
+    const cats = new Map<number, number>();
+    for (const [k, until] of u.cds) if (live.from + until > g.time) cds.set(k, live.from + until);
+    for (const [k, until] of u.catCds) if (!own.has(k) && live.from + until > g.time) cats.set(k, live.from + until);
+    if (cds.size || cats.size) g.battleRez.spells.set(id, { cds, cats });
+    else g.battleRez.spells.delete(id);
+  }
+}
+
+/** Game ms left on a unit's cooldown of a spell, its own and its category's (0: ready). */
+export function cooldownLeft(g: Game, id: string, spell: SpellDef): number {
+  settle(g);
+  const e = g.battleRez.spells.get(id);
+  if (!e) return 0;
+  return Math.max(0, (e.cds.get(spell.id) ?? 0) - g.time, spell.category ? (e.cats.get(spell.category) ?? 0) - g.time : 0);
+}
+
+/** A spell cast outside a fight (a break's Evocation) is on cooldown for `ms` from now, for the next pull too. */
+export function startCooldown(g: Game, id: string, spell: SpellDef, ms: number): void {
+  settle(g);
+  const e = g.battleRez.spells.get(id) ?? { cds: new Map(), cats: new Map() };
+  e.cds.set(spell.id, g.time + ms);
+  g.battleRez.spells.set(id, e);
+}
 
 /** What a fight is to carry on, and its hooks: the options every fight of the game passes to the engine. */
-export function rezOptions(g: Game, units: ReadonlyMap<string, Mate>): Pick<FightOptions, 'carried' | 'onRez' | 'onStone'> {
+export function rezOptions(g: Game, units: ReadonlyMap<string, Mate>): Pick<FightOptions, 'carried' | 'onRez' | 'onStone' | 'onStart'> {
+  settle(g);
   const { ready, stones } = g.battleRez;
+  const spells = new Map<string, { cds: Map<number, number>; cats: Map<number, number> }>();
+  for (const id of units.keys()) {
+    const e = g.battleRez.spells.get(id);
+    if (!e) continue;
+    const left = (m: Map<number, number>): Map<number, number> => new Map([...m].filter(([, t]) => t > g.time).map(([k, t]) => [k, t - g.time]));
+    spells.set(id, { cds: left(e.cds), cats: left(e.cats) });
+  }
   const cooldowns = new Map<string, number>();
   const held = new Map<string, { spell: number; by: string; left: number }>();
   // A warlock's stone still out, wherever it is, holds their next one back: one at a time.
@@ -37,7 +88,8 @@ export function rezOptions(g: Game, units: ReadonlyMap<string, Mate>): Pick<Figh
     if (s && s.until > g.time) held.set(id, { spell: s.spell, by: s.by, left: s.until - g.time });
   }
   return {
-    carried: { cooldowns, stones: held },
+    carried: { cooldowns, stones: held, spells },
+    onStart: (all) => void (g.battleRez.live = { units: new Map([...all].filter(([id]) => units.has(id))), from: g.time }),
     onStone: (holder, by, spell) => {
       ready.set(by.id, g.time + CONFIG.combat.rezCooldownMs);
       stones.set(holder.id, { spell: spell.id, by: by.id, until: g.time + spell.durationMs });

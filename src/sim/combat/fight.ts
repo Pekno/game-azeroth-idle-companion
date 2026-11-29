@@ -263,6 +263,7 @@ class FightImpl implements Fight {
     for (const u of this.foes) this.modeCheck(u);
     if (o.tanks) this.shareTanks(o.tanks.units, o.tanks.hold);
     this.carry(o.carried);
+    o.onStart?.(this.units);
     this.buffsOn(o.buffs);
     this.prebuff(!o.prebuffOnly);
     if (o.encounter) {
@@ -297,6 +298,12 @@ class FightImpl implements Fight {
   private carry(carried: FightOptions['carried']): void {
     if (!carried) return;
     for (const u of this.party) {
+      // (Every spell's own cooldown and category first; the battle rez's and the stone's below are the ones it keeps itself.)
+      const sp = carried.spells?.get(u.id);
+      if (sp) {
+        for (const [id, left] of sp.cds) u.cds.set(id, left);
+        for (const [cat, left] of sp.cats) u.catCds.set(cat, left);
+      }
       const left = carried.cooldowns.get(u.id);
       if (left) for (const r of u.rotation) if ((r.cond === 'rez' || r.cond === 'stone') && r.spell.category) u.catCds.set(r.spell.category, left);
       const held = carried.stones.get(u.id);

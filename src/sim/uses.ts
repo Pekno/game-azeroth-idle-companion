@@ -1,7 +1,8 @@
 import type { Content, SpellDef, SpellEffectDef, SupplyTier } from '../content/types.ts';
 import { holderOf, modded, modsOf, NO_MODS, talentSetOf } from './combat/mods.ts';
 import { castMsOf, cost } from './combat/spells.ts';
-import { heroUnitOf } from './combat-party.ts';
+import { HERO_ID, heroUnitOf } from './combat-party.ts';
+import { cooldownLeft, startCooldown } from './battle-rez.ts';
 import { heroShown } from './mate-gear.ts';
 import { conjuredItemOf, conjureStone, holdsItem } from './stones.ts';
 import { CONFIG } from './config.ts';
@@ -204,13 +205,14 @@ export const UTILITIES: Record<UtilityKind, Utility> = {
   evocation: {
     holds(g, spell) {
       const me = heroMate(g);
-      return (g.player.spellCds[spell.id] ?? 0) <= 0 && me.mana < manaFloor(g);
+      return (g.player.spellCds[spell.id] ?? 0) <= 0 && cooldownLeft(g, HERO_ID, spell) <= 0 && me.mana < manaFloor(g);
     },
     holdMs: (_g, spell) => spell.durationMs,
     apply(g, spell) {
       const me = heroMate(g);
       me.mana = Math.min(100, me.mana + CONFIG.combat.estimate.evocation * 100);
       g.player.spellCds[spell.id] = spell.cooldownMs;
+      startCooldown(g, HERO_ID, spell, spell.cooldownMs);
       g.say(`${frOf(g, spell)}.`, 'faint');
       g.touch('party', 'hud', 'save');
     },
