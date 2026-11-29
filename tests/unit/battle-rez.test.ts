@@ -38,7 +38,7 @@ const carrying = (cooldowns: Array<[string, number]>, stones: Array<[string, { s
 /** A unit dies now, as a blow would have it. */
 const kill = (f: Fight, u: Unit): void => (f as unknown as { fall(x: Unit, by: Unit | null): void }).fall(u, null);
 
-/** The monsters turn to one unit (a druid holding a monster does not cast Rebirth, so the one who falls is not the druid's to carry). */
+/** The monsters turn to one unit (a druid holding a monster does not cast Rebirth, so the one who falls is not the druid's to carry). The druid roots them, and a rooted monster whose victim is out of reach strikes the highest-threat unit at it, so the unit also gets the top threat. */
 const turnTo = (f: Fight, u: Unit): void => f.foes.forEach((x) => { x.target = u.id; x.threat.set(u.id, 1e9); });
 
 const rezzes = (f: Fight) => f.log.filter((r) => r.kind === 'rez');
