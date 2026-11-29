@@ -505,7 +505,8 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
   // (An area spell is held only when nobody it would reach takes it, and then turned nowhere.)
   if (c === 'aoe' || c === 'strike') {
     const list = reachedFoes(unit, s, t, fight);
-    if (!list.length) return t;
+    // (A shaped area that would reach nobody is held, not cast on nothing: the bar waits for a foe to come near.)
+    if (!list.length) return s.effects.some((e) => areaOf(unit, e)) ? null : t;
     let aura = false;
     for (const f of list) {
       const v = refusal(unit, s, c, f, fight);
