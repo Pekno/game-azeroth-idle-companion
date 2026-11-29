@@ -35,3 +35,6 @@ Steps 5-7 (diminishing returns, Polymorph in PvP, areas holding), measured by th
 - pvp: 238 metrics compared, 0 moved beyond the noise.
 - combat: 378 metrics compared, 0 moved.
 - climb: 243 metrics compared, 0 moved.
+
+Not measured here, and why: `zone-class`, `zone-race`, `class-gear`, `gear`, `zone`, `zones` and `rares` (the plan's Checks) were not run in this branch. Two notes on them. The only `base.json` change is the rogue's poison lines, which only change what a rogue's poison applies in PvP and on a sheep; they add no stat to the climb, which the pipeline's climb run above compared with no move (0 of 243). `zone`, `zones` and `rares` have no change of their own beyond the new spells in `world.json`, which no zone fight casts. If the owner wants them anyway, they are left to a measure request, not guessed.
+The step 2 group (bosses, dungeons, routes) was compared with this branch's own parent before step 2 (the commit just before it), same seeds; the pipeline's group above used `c9ee6f2`.
