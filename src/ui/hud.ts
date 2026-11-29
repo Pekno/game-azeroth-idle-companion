@@ -296,13 +296,12 @@ export function unitBars(app: App): void {
 
 /* ---------- the pet's frame ---------- */
 
-/** A pet frame's parts on the client's small targeting frame at `k` screen px per frame px: the beast's face, its name, a life bar `barId`. */
+/** A pet frame's parts on the areas of the client's small targeting frame at `k` screen px per frame px, drawn bare (no texture, no plate): the beast's face, its name, a life bar `barId`. */
 function petInner(g: App['game'], pet: Mate, face: string | null, k: number, barId: string, named = true): string {
   const f = frameArt('petFrame');
   const A = f.areas;
   return (
-    (named ? nameBar('friendly', A.name, k) : '') +
-    `<img class="por" src="${face ?? ''}" alt="" style="${at(A.portrait, k)}"><img class="ufr" src="${f.url}" alt="" style="width:${f.width * k}px;height:${f.height * k}px">` +
+    `<img class="por" src="${face ?? ''}" alt="" style="${at(A.portrait, k)}">` +
     (named ? `<div class="pfn" style="${at(A.name, k)}"><span class="nm" style="color:${classColor(g.content, pet.cls)}">${esc(pet.name)}</span></div>` : '') +
     `<div class="bar" style="${at(A.hp, k)}"><i id="${barId}" style="background:#3fbf4f"></i></div>`
   );
@@ -537,7 +536,7 @@ function pfHTML(app: App, m: Mate, i: number, hp: number, mana: number, auraTop?
   const f = frameArt('partyFrame');
   const A = f.areas;
   const power = app.view.power.of(app.game, m);
-  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px">${nameBar('friendly', A.name)}<img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}">${frameImg(f)}<div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}</div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
+  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px"><img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}"><div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}</div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
 }
 
 /**

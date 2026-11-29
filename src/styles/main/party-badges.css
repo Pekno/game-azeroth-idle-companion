@@ -1,6 +1,6 @@
 /* A teammate's level, in a round badge over the portrait's lower left, as the genre's party frames draw it. */
 .pfl{z-index:3;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font:10px/1 var(--f-num);background:#0b0d14;border:1px solid var(--gold);border-radius:50%;text-shadow:0 1px 0 #000}
-.pf .bar{border-radius:0;overflow:visible;background:#05070b}
+.pf .bar{border-radius:0;overflow:visible;background:#05070b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 0 0 1px #000}
 /* A class medallion (kit.ts classMedal): beside a party frame, in a guild row. */
 .cmd{display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid;border-radius:50%;background:radial-gradient(circle at 40% 35%,#2b3349,#10131c 70%);overflow:hidden}
 .cmd>img:not(.px){width:100%;height:100%;border-radius:50%;image-rendering:pixelated}
