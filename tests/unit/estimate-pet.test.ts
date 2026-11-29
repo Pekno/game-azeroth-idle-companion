@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { beastId } from '../../src/sim/pet.ts';
-import { creatureUnit, fightCost, holdingPet, petRotation, petUnit, type Unit } from '../../src/sim/combat/index.ts';
+import { creatureUnit, fightCost, holdingPet, petLeadShares, petRotation, petUnit, type Unit } from '../../src/sim/combat/index.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { RACE_OF, creatureNamed, fightOf } from './helpers/combat.ts';
 import { dollOf } from './helpers/gear.ts';
@@ -85,6 +85,7 @@ describe('the estimate with a pet that holds the monsters', () => {
     ['voidwalker', 'npc:589', 14],
     ['voidwalker', 'Riverpaw Taskmaster', 18],
     ['voidwalker', 'npc:95', 12],
+    ['imp', 'npc:1522', 7],
     ['imp', 'npc:1522', 8],
     ['imp', 'Riverpaw Taskmaster', 17],
   ];
@@ -110,11 +111,18 @@ describe('the estimate with a pet that holds the monsters', () => {
     }
   });
 
-  it('a warlock under 8 with his Imp: the estimate charges him at least what the engine does (the known gap, docs/sim.md)', () => {
-    // The Imp's Firebolt lands before the warlock's first threat (≈ 4 s, against well under a second from 8), so the engine turns
-    // the monster on the Imp until the warlock has 130 % of its threat: 66 / 60 on the warlock / the Imp at 7. The estimate never
-    // gives an Imp the blows, so it charges him them all (104): too much, the safe side (more meals, smaller pulls), never less.
-    const { est, taken, hpMax } = measure('imp', 'npc:1522', 7);
-    expect(est, `est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`).toBeGreaterThanOrEqual(taken);
+  it('a warlock under 8 with his Imp: the Imp takes a share of the blows', () => {
+    // The Imp's Firebolt lands before the warlock's first threat, so the monster turns on the Imp until the warlock has threat (petLeadShares).
+    const [h, imp] = partyOf('imp', 7);
+    const f = (): Unit => foeOf('npc:1522', 7);
+    expect(petLeadShares([h, imp], [f()], h, 10)![0]).toBeLessThan(1);
+    const withLead = fightCost([h, imp], [f()], h.id);
+    imp.role = 'heal';
+    expect(withLead).toBeLessThan(fightCost([h, imp], [f()], h.id));
+  });
+
+  it('a warlock at 17 against a Riverpaw Taskmaster leads from the start: no share for the Imp', () => {
+    const [h, imp] = partyOf('imp', 17);
+    expect(Math.abs(petLeadShares([h, imp], [foeOf('Riverpaw Taskmaster', 17)], h, 10)![0] - 1)).toBeLessThan(0.05);
   });
 });
