@@ -123,8 +123,9 @@ describe('Fire Nova is one explosion', () => {
       const dealt = (blast[0] as { amount?: number }).amount ?? 0;
       expect(dealt).toBeGreaterThan(0);
       // (One pulse's threat: the damage times the owner's threat factor, plus the spell's flat threat, once.)
-      expect(foe.threat.get(s.id) ?? 0).toBeLessThan(2 * threatOf(s, nova, dealt) - 1);
-      expect(foe.threat.get(s.id) ?? 0).toBeGreaterThanOrEqual(threatOf(s, nova, dealt) - 1);
+      // (The shaman's own staff swings at this foe count too; the rest is the blast's, once.)
+      const own = f.log.filter((r) => r.by === s.id && r.to === foe.id && LANDS.has(r.kind)).reduce((n, r) => n + threatOf(s, undefined, (r as { amount?: number }).amount ?? 0), 0);
+      expect(Math.abs((foe.threat.get(s.id) ?? 0) - own - threatOf(s, nova, dealt))).toBeLessThanOrEqual(0.5);
     }
   });
 });
