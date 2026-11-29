@@ -4,6 +4,7 @@ import type { Aura } from '../../src/sim/combat/index.ts';
 import { creatureUnit } from '../../src/sim/combat/index.ts';
 import { applyAura, refresh } from '../../src/sim/combat/index.ts';
 import { avoidChance, reach } from '../../src/sim/combat/area.ts';
+import { pickTarget } from '../../src/sim/combat/rotation.ts';
 import { applyCallers, applySkill } from '../../src/sim/combat-party.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -456,12 +457,43 @@ describe('a party unit’s area', () => {
     expect(reach(f, f.party[0], { r: 8, at: 'caster' }, s, fs[0]).map((u) => u.id)).toEqual(ids(fs));
   });
 
-  it('its explicit target is hit though it stands back', () => {
-    const s = spell([strike({ r: 8, at: 'caster' })]);
+  it('a range-0 area around the caster spares its focus when it stands back', () => {
+    const s = spell([strike({ r: 8, at: 'caster' })], { range: 0 });
+    const fs = foes(3);
+    fs[1].mode = 'ranged';
+    const f = fightIn(contentWith(s), [warrior()], fs);
+    expect(reach(f, f.party[0], { r: 8, at: 'caster' }, s, fs[1]).map((u) => u.id)).toEqual([fs[0].id, fs[2].id]);
+  });
+
+  it('an aimed area (range 5) keeps its target though it stands back', () => {
+    const s = spell([strike({ r: 8, at: 'caster' })], { range: 5 });
     const fs = foes(3);
     fs[1].mode = 'ranged';
     const f = fightIn(contentWith(s), [warrior()], fs);
     expect(reach(f, f.party[0], { r: 8, at: 'caster' }, s, fs[1]).map((u) => u.id)).toEqual(ids(fs));
+  });
+
+  it('the party’s self-centred areas of the world are range 0 and short', () => {
+    const list: Array<[string, string]> = [['Mage', 'Arcane Explosion'], ['Guerrier', 'Thunder Clap'], ['Paladin', 'Consecration'], ['Mage', 'Frost Nova'], ['Mage', 'Blast Wave'], ['Mage', 'Cone of Cold'], ['Guerrier', 'Whirlwind']];
+    for (const [cls, line] of list) {
+      const sp = rankOf(cls, line);
+      const shape = sp.effects.map((e) => ('area' in e ? e.area : undefined)).find((a) => a) as SpellArea;
+      expect(sp.range, line).toBe(0);
+      expect(['caster', 'cone'], line).toContain(shape.at);
+      expect(shape.r, line).toBeLessThan(CONFIG.combat.area.rangedYd);
+    }
+  });
+
+  it('the bar holds Arcane Explosion while its only foe stands back, and casts it once the foe is in melee', () => {
+    const ae = rankOf('Mage', 'Arcane Explosion');
+    const m = inert(mate('Mage', 60, 'dps', 'Exploder', null, ['Arcane Explosion']));
+    const fs = foes(3);
+    fs.forEach((u) => { u.mode = 'ranged'; });
+    const f = fightIn(contentWith(), [m], fs);
+    const r = { line: 'Arcane Explosion', spell: ae, cond: 'aoe' as const };
+    expect(pickTarget(m, r, f)).toBeNull();
+    fs.forEach((u) => { u.mode = 'melee'; });
+    expect(pickTarget(m, r, f)).not.toBeNull();
   });
 
   it('a foe running away is spared by a short area, not by a far one', () => {
