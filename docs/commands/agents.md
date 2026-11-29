@@ -19,6 +19,7 @@ Before it (15 to 20 Nov 2026) features were run from one conversation: a manager
 | Merger | A rebase stopped on a conflict, in QA's gates, a batch's gate or the release: resolves it keeping both sides' intent, or asks the owner. Started by a script, no stage of its own (`docs/commands/pipeline.md`, « The merge agent »). | Sonnet | `.claude/agents/merger.md` |
 | Release editor | The version's French changelog entry and its English title. | Sonnet | `.claude/agents/release-editor.md` |
 | Researcher | One question about the code, the dump or the client's export, read-only: a session's or the manager's helper, no stage of the pipeline. | Sonnet | `.claude/agents/researcher.md` |
+| The advisors | Before a plan and before an autopilot decision, an opinion each through one lens (stance, pros, cons, risks), and one answer to the others when they disagree; the planner or the Game Designer weighs them and decides. The UX/UI designer, Classic & balance, GitHub & runners, efficiency & performance, the game loop; a script picks up to three by the question (`docs/commands/pipeline.md`, « The advisors »). | Sonnet | `.claude/agents/advisor-<id>.md` |
 
 An issue labelled `model: fable` gets its spec and its plan from Claude Fable. No persona starts another agent, and none touches GitHub: scripts stand on both sides of each (`docs/commands/pipeline.md`).
 
