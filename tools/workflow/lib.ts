@@ -800,6 +800,18 @@ export function missingMainBefores(files: readonly string[], version: string, bl
 }
 
 /**
+ * The base's files a gate makes itself for `blocks` (the batch gate in a GitHub job, #54), as lists of blocks, one a file: only the
+ * blocks no base run of `version` among `files` holds, each default block (MAIN_BEFORE_BLOCKS) in the file of its own that
+ * `balance:main` and the workshop look for, the others together.
+ */
+export function mainBeforeSets(files: readonly string[], version: string, blocks: readonly string[]): string[][] {
+  const held = new Set(mainBeforesOf(files, version).flatMap((f) => parseMainBefore(f)!.blocks));
+  const want = blocks.filter((b) => !held.has(b));
+  const rest = want.filter((b) => !MAIN_BEFORE_BLOCKS.includes(b));
+  return [...want.filter((b) => MAIN_BEFORE_BLOCKS.includes(b)).map((b) => [b]), ...(rest.length ? [rest] : [])];
+}
+
+/**
  * What integrate prints when the base's run of `missing` is not there for `version`: which files (a default block is one
  * file each), and the command that makes them (a bare `balance:main` makes every default block's file that is missing).
  */
