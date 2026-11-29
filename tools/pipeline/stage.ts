@@ -226,7 +226,7 @@ function autopilot(issue: number): void {
 function decide(issue: number, labels: readonly string[], auto: { topic: string; tracker: number }): void {
   const stop = stopOf(labels);
   if (!stop) return;
-  const why = guard(issueText(issue).comments, stop);
+  const why = guard(issueText(issue).comments, stop, owner());
   if (why) {
     console.log(`#${issue}: the autopilot hands ${stop} back to the owner (${why})`);
     write(['issue', 'comment', String(issue), '--body-file', bodyFile(guardComment(stop, why, auto))]);

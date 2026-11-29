@@ -97,11 +97,17 @@ export function decisionsOf(comments: readonly IssueComment[]): PastDecision[] {
 /**
  * Why the Game Designer should not decide this stop (it is handed back to the owner with no model run), or null. Only the
  * decisions it took count: a stop it handed back, which `/auto` hands it again, is not a loop.
+ *
+ * Neither is a stop the owner has written on since: his words are new, and the Game Designer's brief carries them. Only the
+ * decisions taken after his last comment count towards the same stop (#71, 2026-11-29: on #15 he answered the question a review
+ * had stopped on, « /auto okey do (a) », and the guard, two decisions in, handed the stop back without anyone reading it). The
+ * issue's total stays whole: it is the ceiling whatever he writes.
  */
-export function guard(comments: readonly IssueComment[], stop: Stop): string | null {
+export function guard(comments: readonly IssueComment[], stop: Stop, owner = ''): string | null {
   const taken = decisionsOf(comments).filter((d) => d.verb !== 'escalate');
   if (taken.length >= MAX_PER_ISSUE) return `it already took ${taken.length} decisions on this issue, the most it takes on one (${MAX_PER_ISSUE}).`;
-  const same = taken.filter((d) => d.stop === stop).length;
+  const spoke = owner ? comments.findLastIndex((c) => c.author === owner && !isDecision(c.body)) : -1;
+  const same = decisionsOf(comments.slice(spoke + 1)).filter((d) => d.verb !== 'escalate' && d.stop === stop).length;
   if (same >= MAX_PER_STOP) return `it already decided ${stopName(stop)} ${same} times on this issue, and the issue is back at it: a third time would be a loop.`;
   return null;
 }
