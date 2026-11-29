@@ -5,6 +5,8 @@ import { conditionOf, creatureUnit, focusFoe, highestKnown, pickTarget, playerTa
 import { morphOf } from '../../src/sim/combat/auras.ts';
 import { creatureNamed, dummy, fightOf, hero, mate, rankOf } from './helpers/combat.ts';
 import { CONTENT } from './helpers/content.ts';
+import { totemDrops } from '../../src/sim/totems.ts';
+import type { TotemElement } from '../../src/content/types.ts';
 
 /*
  * Polymorph (phase 5d): a stun that turns the foe into a sheep. It breaks on damage, the party leaves a sheep alone while another
@@ -308,6 +310,53 @@ describe('Polymorph: the areas wait, in PvP', () => {
     expect(morphOf(h2)).toBeTruthy();
     expect(before).toBeTruthy();
     expect(pickTarget(em, r, f)).toBeNull();
+  });
+});
+
+describe('Polymorph: the areas wait, running channels and totems', () => {
+  it('a Blizzard already running is cancelled before the tick that would reach a sheep', () => {
+    const caster = mage(['Blizzard'], 'bz');
+    const foes = [foe('a'), foe('b'), foe('c')];
+    const f = fightOf([caster], foes, 1);
+    f.advance(1500);
+    expect(caster.casting?.channel).toBe(true);
+    const holder = foes.find((x) => x.auras.some((a) => a.by === 'bz' && a.kind === 'dot'))!;
+    expect(holder).toBeTruthy();
+    // A second mage's Polymorph lands on a foe the channel holds (laid by hand).
+    const poly = mage(['Polymorph'], 'p');
+    f.units.set('p', poly);
+    f.layAuras(poly, POLY, holder);
+    expect(morphOf(holder)).toBeTruthy();
+    f.advance(3000);
+    // The channel stopped, its dots came off, and the sheep still stands.
+    expect(caster.casting?.channel).toBeFalsy();
+    expect(foes.some((x) => x.auras.some((a) => a.by === 'bz' && a.kind === 'dot'))).toBe(false);
+    expect(morphOf(holder)).toBeTruthy();
+  });
+
+  it('a mage beside a Magma Totem sheeps a foe standing back, or none', () => {
+    const NONE: Record<TotemElement, string> = { earth: 'none', fire: 'none', water: 'none', air: 'none' };
+    const build = (totem: boolean): { f: Fight; near: Unit; far: Unit } => {
+      const m = mage(['Polymorph'], 'm');
+      const sh = mate('Chaman', 60, 'dps', 'Totemiste', null, []);
+      sh.rotation = [];
+      if (totem) sh.totemDrops = totemDrops(CONTENT, 'Chaman', 'dps', null, 60, false, { ...NONE, fire: 'Magma Totem' });
+      const a = foe('a');
+      const near = foe('b', PANTHER, L + 3);
+      const far = foe('c', TIGER);
+      far.mode = 'ranged';
+      return { f: fightOf([m, sh], [a, near, far], 1), near, far };
+    };
+    // Without the totem, the strongest foe that is not the focus is the one.
+    const free = build(false);
+    expect(pickTarget(free.f.party[0], free.f.party[0].rotation[0], free.f)).toBe(free.near);
+    // With it, the foe in the pulse's reach is left alone and the one standing back is picked.
+    const held = build(true);
+    expect(held.f.totems.some((t) => t.alive)).toBe(true);
+    expect(pickTarget(held.f.party[0], held.f.party[0].rotation[0], held.f)).toBe(held.far);
+    // With nobody standing back, none.
+    held.far.mode = 'melee';
+    expect(pickTarget(held.f.party[0], held.f.party[0].rotation[0], held.f)).toBeNull();
   });
 });
 
