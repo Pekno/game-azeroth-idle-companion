@@ -15,10 +15,10 @@ Part of the design docs (docs/design.md).
   22 Oct 2026.
 - The target frame follows the monster's rank as in the client: plain for a normal monster, gold dragon for elites and bosses, silver dragon for rares.
   22 Oct 2026 (v11).
-- A unit frame's name sits on a filled bar coloured by the unit's reaction to the player, the target frame's rule applied to every frame: hostile is red (`#9c1c14`); a friendly player not flagged for PvP is the client's blue (`UnitSelectionColor` 0, 0, 1, at the target frame's darkness, `#141c9c`); the hero's, the party's and the pet's frames are coloured the same way, from one function (`nameBar` in `ui/kit.ts`).
+- A unit frame's name sits on a filled bar coloured by the unit's reaction to the player, the target frame's rule (hostile is red, `#9c1c14`; a friendly player not flagged for PvP is the client's blue, `#141c9c`, from `nameBar` in `ui/kit.ts`); since issue #53 only the target's frame keeps its plate: the hero's, the party's and the pets' frames have none.
   25 Nov 2026 (issue #235, the owner).
-- A unit frame's name sits on a filled bar coloured by the unit's reaction to the player, the target frame's rule applied to every frame: hostile is red (`#9c1c14`); a friendly player not flagged for PvP is the client's blue (`UnitSelectionColor` 0, 0, 1, at the target frame's darkness, `#141c9c`); the hero's, the party's and the pet's frames are coloured the same way, from one function (`nameBar` in `ui/kit.ts`).
-  25 Nov 2026 (issue #235, the owner).
+- The hero's, the party's and the pets' frames drop the client's texture, ring and reaction plate; the hero's frame alone sits on a dark translucent panel (`.ubg`, alpha .6, the glance's anchor); the target keeps its frame and red plate. Both removals (the textureless frame and the plateless name) are **departures from Classic**, which has neither; the reason is the owner's words: « removing the background for groups and player frame, just have a darker opacity background for the player ». The pet follows the party's rule (no backdrop).
+  29 Nov 2026 (issue #53, the owner).
 - Money is shown only in the bag, in coins as in WoW's money frame; other amounts in the UI are coins too, the chat keeps « po / pa / pc ».
   22 Oct 2026.
   « l'argent ne s'affiche que dans le sac ».
