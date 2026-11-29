@@ -27,7 +27,7 @@ export interface Part {
   /** `unit-1of4`, `e2e-2of3`, `balance-climb`: the job's name and its artifact's (`gate-<id>`). */
   id: string;
   kind: 'unit' | 'e2e' | 'balance';
-  /** `1/3`: the shard of the unit tests or of the e2e. */
+  /** `1/3`: the shard of the unit tests or of the e2e, or of a balance block cut across runners (it then leaves its units' raws, not a snapshot). */
   shard?: string;
   /** e2e: the specs' patterns (none: every spec). balance: the blocks. unit: none (every file). */
   args: string[];
@@ -79,13 +79,31 @@ export function e2eParts(e2e: 'none' | 'all' | readonly string[]): Part[] {
 /** The blocks that take a runner of their own: the climb is 35 CPU-minutes, more than every light block together. */
 const OWN_RUNNER: readonly string[] = ['climb', 'routes'];
 
-/** The balance blocks: the climb and the routes each on their own runner, the others together (in two halves from four up). */
-export function balanceParts(blocks: readonly string[], label: string): Part[] {
-  const own = blocks.filter((b) => OWN_RUNNER.includes(b));
-  const rest = blocks.filter((b) => !OWN_RUNNER.includes(b));
+/**
+ * The blocks cut across several runners, and in how many shards (`balance.ts --shard i/n`, then `--fromRaws`: the same numbers as
+ * one run). #13's first measure (2026-11-29) ran the `raid` block whole on one runner: 38 minutes for the branch, 65 for its base,
+ * against a limit of 75.
+ */
+export const SHARDED: Readonly<Record<string, number>> = { raid: 4 };
+
+/**
+ * The balance blocks: the climb and the routes each on their own runner, a sharded block on several, the others together (in two
+ * halves from four up). `cut`: whether the tree the parts run knows `--shard` (a measure's base may be a commit from before it);
+ * without it a sharded block runs whole, on a runner of its own.
+ */
+export function balanceParts(blocks: readonly string[], label: string, cut = false): Part[] {
+  const whole = blocks.filter((b) => (SHARDED[b] ?? 1) > 1 && !cut);
+  return [...parts(blocks.filter((b) => !whole.includes(b)), label), ...whole.map((b): Part => ({ id: `balance-${b}`, kind: 'balance', args: [b], label }))];
+}
+
+function parts(blocks: readonly string[], label: string): Part[] {
+  const cut = blocks.filter((b) => (SHARDED[b] ?? 1) > 1);
+  const own = blocks.filter((b) => OWN_RUNNER.includes(b) && !cut.includes(b));
+  const rest = blocks.filter((b) => !OWN_RUNNER.includes(b) && !cut.includes(b));
   const groups = rest.length >= 4 ? [rest.filter((_, i) => i % 2 === 0), rest.filter((_, i) => i % 2 === 1)] : rest.length ? [rest] : [];
   return [
     ...own.map((b): Part => ({ id: `balance-${b}`, kind: 'balance', args: [b], label })),
+    ...cut.flatMap((b) => Array.from({ length: SHARDED[b] }, (_, i): Part => ({ id: `balance-${b}-${i + 1}of${SHARDED[b]}`, kind: 'balance', shard: `${i + 1}/${SHARDED[b]}`, args: [b], label }))),
     ...groups.map((g, i): Part => ({ id: groups.length === 1 ? 'balance' : `balance-${i + 1}of${groups.length}`, kind: 'balance', args: g, label })),
   ];
 }
@@ -110,6 +128,7 @@ export function partCommand(part: Part): string[] {
   const shard = part.shard ? [`--shard=${part.shard}`] : [];
   if (part.kind === 'unit') return [...NODE_STEPS.test(), ...shard];
   if (part.kind === 'e2e') return [...NODE_STEPS.e2e, ...part.args, ...shard];
+  if (part.shard) return ['tools/balance.ts', '--blocks', part.args.join(','), '--shard', part.shard, '--raws', `${PART_OUT}/raws.bin`, '--no-lock'];
   return ['tools/balance.ts', '--blocks', part.args.join(','), '--json', `${PART_OUT}/snapshot.json`, '--label', part.label ?? 'gate', '--no-lock'];
 }
 
@@ -322,9 +341,36 @@ export function takeScreens(results: readonly PartResult[], cwd: string): number
   return n;
 }
 
-/** The balance parts' snapshots as the one file a single run would have written at `out`; false when a part left none. */
-export function takeSnapshot(results: readonly PartResult[], order: readonly string[], out: string): boolean {
-  const files = results.filter((r) => r.part.kind === 'balance').map((r) => (r.dir ? join(r.dir, 'snapshot.json') : ''));
+/** The shards of a cut block, grouped: the blocks they ran → their parts' results. */
+export function shardGroups(results: readonly PartResult[]): Map<string, PartResult[]> {
+  const groups = new Map<string, PartResult[]>();
+  for (const r of results) {
+    if (r.part.kind !== 'balance' || !r.part.shard) continue;
+    const key = r.part.args.join(',');
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  return groups;
+}
+
+/**
+ * The balance parts' snapshots as the one file a single run would have written at `out`; false when a part left none. A block that
+ * was cut across runners left raws, not a snapshot: they are rendered here, by the balance script of `tree` (a checkout of the
+ * commit the parts ran: the blocks' code and the world are that tree's), which plays nothing and takes seconds.
+ */
+export function takeSnapshot(results: readonly PartResult[], order: readonly string[], out: string, tree?: string): boolean {
+  const balance = results.filter((r) => r.part.kind === 'balance');
+  const files = balance.filter((r) => !r.part.shard).map((r) => (r.dir ? join(r.dir, 'snapshot.json') : ''));
+  for (const [blocks, shards] of shardGroups(balance)) {
+    const raws = shards.map((r) => (r.dir ? join(r.dir, 'raws.bin') : ''));
+    if (!tree || raws.some((f) => f === '' || !existsSync(f))) return false;
+    const merged = join(shards[0].dir!, `merged-${blocks.replace(/[^a-z0-9-]/gi, '_')}.json`);
+    const r = sh(process.execPath, ['tools/balance.ts', '--fromRaws', raws.join(','), '--json', merged, ...(shards[0].part.label ? ['--label', shards[0].part.label] : [])], tree);
+    if (r.code !== 0 || !existsSync(merged)) {
+      console.log(`The shards of ${blocks} could not be rendered as one run: ${r.err.slice(-600)}`);
+      return false;
+    }
+    files.push(merged);
+  }
   if (files.length === 0 || files.some((f) => f === '' || !existsSync(f))) return false;
   writeFileSync(out, `${JSON.stringify(mergeSnapshots(files.map((f) => JSON.parse(readFileSync(f, 'utf8')) as Snapshot), order))}\n`);
   return true;

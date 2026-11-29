@@ -12,7 +12,7 @@
  * work left its feature branch. The branch's own head is always measured. Pure but for `runMeasure`.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareToRefs, readSnapshot } from '../workflow/compare.ts';
 import { balanceParts, resultsOf, runSides, takeSnapshot, type PartResult, type Side } from '../workflow/fanout.ts';
@@ -123,6 +123,12 @@ export function knownBlocks(worktree: string): string[] | null {
   }
 }
 
+/** Whether a commit's balance script can run as shards (`--shard`, from 2026-11-29): a base from before it runs its blocks whole. */
+export function shardable(worktree: string, sha: string): boolean {
+  const r = spawnSync('git', ['show', `${sha}:tools/balance/options.ts`], { cwd: worktree, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+  return r.status === 0 && r.stdout.includes("name: 'shard'");
+}
+
 /** A ref of the worktree as a commit, or null. */
 export function commitOf(worktree: string, ref: string): string | null {
   const r = spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: worktree, encoding: 'utf8' });
@@ -153,14 +159,27 @@ export function runMeasure(worktree: string, request: MeasureRequest, defaultBas
   const sides = sidesOf(request, { base, head, variants: variants as string[] });
   let results: PartResult[];
   try {
-    results = runSides(sides.map((s): Side => ({ name: s.name, sha: s.sha, parts: balanceParts(request.blocks, `measure ${s.name}`) })), { cwd: worktree, keep: join(out, 'parts'), timeoutMin: 75, log });
+    results = runSides(sides.map((s): Side => ({ name: s.name, sha: s.sha, parts: balanceParts(request.blocks, `measure ${s.name}`, shardable(worktree, s.sha)) })), { cwd: worktree, keep: join(out, 'parts'), timeoutMin: 90, log });
   } catch (e) {
     return refused((e as Error).message);
   }
   const snapshot = (name: string): string => join(out, `${name}.json`);
+  // A block cut across runners is rendered by the balance script of the commit it ran: the worktree for its head, a detached
+  // checkout made for the time of the render for another side (no install: the script needs only the tree).
+  const inTree = (s: MeasuredSide, fn: (tree: string) => boolean): boolean => {
+    if (s.sha === head) return fn(worktree);
+    const tree = join(out, `tree-${s.name}`);
+    rmSync(tree, { recursive: true, force: true });
+    if (spawnSync('git', ['worktree', 'add', '--detach', '--force', tree, s.sha], { cwd: worktree, encoding: 'utf8' }).status !== 0) return false;
+    try {
+      return fn(tree);
+    } finally {
+      spawnSync('git', ['worktree', 'remove', '--force', tree], { cwd: worktree, encoding: 'utf8' });
+    }
+  };
   const ran = new Map(sides.map((s) => {
     const mine = resultsOf(results, s.name);
-    return [s.name, mine.length > 0 && mine.every((r) => r.ok) && takeSnapshot(mine, request.blocks, snapshot(s.name))] as const;
+    return [s.name, mine.length > 0 && mine.every((r) => r.ok) && inTree(s, (tree) => takeSnapshot(mine, request.blocks, snapshot(s.name), tree))] as const;
   }));
   const outcomes = sides.map((s): SideOutcome => {
     if (!ran.get(s.name)) {

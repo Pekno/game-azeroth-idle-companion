@@ -1,5 +1,7 @@
 # npm run balance
 
+**A run cut across machines** (#54, 2026-11-29). A run is a list of units (a seed of a measure, usually), played on worker threads, then rendered block by block from their raws. `--shard i/n --raws <file>` plays only every n-th unit of that list, from the i-th, prints no block and writes the raws it played (`node:v8`'s serialization, as the worker threads pass them: a Map, NaN and undefined survive). `--fromRaws a,b,c [--json out.json]` takes the n shards' files, plays nothing and renders the blocks: the text, the metrics and the series are those of a single run (checked on `zone,combat,bosses`, 273 units in three shards, 1,467 metrics identical). The list and its order depend only on the blocks and the report's options, so the shards of one tree agree on the cut; shards of different options, a shard missing or twice are refused. The pipeline's gates use it for the `raid` block (`docs/commands/pipeline.md`, « The gates on several runners »).
+
 Part of the commands' docs (docs/commands.md).
 
 ## `npm run balance`

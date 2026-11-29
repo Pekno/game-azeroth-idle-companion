@@ -62,6 +62,9 @@ export const OPTIONS: readonly OptionDef[] = [
   { name: 'blocks', help: 'Block ids to run, comma separated (all by default; --list names them).', group: 'run' },
   { name: 'json', help: "A file to write the run's snapshot (blocks with their metrics and series, the args, CONFIG, the commit) to.", group: 'run' },
   { name: 'label', help: "A name for the run, kept in the snapshot's meta.", group: 'run' },
+  { name: 'shard', help: 'i/n: play only every n-th unit, from the i-th, render nothing and write the raws to --raws (a run cut across machines).', group: 'run' },
+  { name: 'raws', help: "The file a --shard run writes its units' raws to.", group: 'run' },
+  { name: 'fromRaws', help: 'The n shards\' raws files, comma separated: plays nothing and renders their blocks (with --json for the snapshot).', group: 'run' },
 ];
 
 /** The defaults of the report's options, as strings. */

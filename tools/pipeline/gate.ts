@@ -110,7 +110,7 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
       const results = runParts(balanceParts(plan.blocks, `batch ${topic}`), { cwd: rel, keep: join(rel, '.pipeline', 'gate-parts'), timeoutMin: 120 });
       const lines = resultLines(results).join('\n');
       console.log(lines);
-      const ok = results.every((r) => r.ok) && takeSnapshot(results, plan.blocks, snapshot);
+      const ok = results.every((r) => r.ok) && takeSnapshot(results, plan.blocks, snapshot, rel);
       balance = { code: ok ? 0 : 1, out: `${lines}\n\n${results.map((r) => `--- ${r.part.id} ---\n${r.log}`).join('\n\n')}`, err: '' };
     } catch (e) {
       balance = { code: 1, out: '', err: (e as Error).message };

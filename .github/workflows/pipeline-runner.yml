@@ -52,7 +52,8 @@ jobs:
     if: vars.PIPELINE_ENABLED == 'true'
     runs-on: ubuntu-latest
     # The unit tests take 15 to 20 minutes on 4 cores, the full e2e about 25, the base climb about an hour: the release is the longest.
-    timeout-minutes: 330
+    # A build whose builder asks for two measures is three builder runs and two measures (85 + 90 + 45 + 90 + 45 minutes at the worst).
+    timeout-minutes: 360
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}

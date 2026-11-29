@@ -37,13 +37,16 @@
  *   npm run balance -- --label "my patch"  (a name for the snapshot)
  *   npm run balance -- --list              (prints the blocks and the options as JSON, and stops)
  *   npm run balance -- --no-lock           (run without waiting for the machine's gate lock: tools/workflow/lock.ts)
+ *   npm run balance -- --blocks raid --shard 1/3 --raws a.bin    (a run cut across machines: this one plays every third unit and
+ *                                           writes their raws; no block is printed)
+ *   npm run balance -- --fromRaws a.bin,b.bin,c.bin --json out.json   (plays nothing: renders the shards' blocks as one run)
  */
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { BLOCKS } from './balance/blocks.ts';
 import { OPTIONS } from './balance/options.ts';
-import { buildSnapshot, runBlocks } from './balance/run.ts';
+import { buildSnapshot, parseShard, readRaws, runBlocks, writeRaws } from './balance/run.ts';
 import { takeGateLock } from './workflow/lock.ts';
 
 const defaultJobs = Math.max(1, availableParallelism() - 1);
@@ -65,26 +68,43 @@ if (values.list) {
 }
 
 const jobs = Math.max(1, Math.floor(arg('jobs') ? Number(arg('jobs')) : defaultJobs));
-const chosen = arg('blocks') ? arg('blocks')!.split(',').map((x) => x.trim()).filter(Boolean) : null;
+const stop = (msg: string): never => {
+  console.error(`balance: ${msg}`);
+  process.exit(1);
+};
+const shard = arg('shard') ? parseShard(arg('shard')) : null;
+if (arg('shard') && !shard) stop(`--shard is i/n, from 1/n to n/n (${arg('shard')})`);
+if (shard && !arg('raws')) stop('--shard needs --raws <file> for what it played');
+if (shard && arg('fromRaws')) stop('--shard plays units, --fromRaws renders them: one or the other');
+let given: ReturnType<typeof readRaws> | null = null;
+try {
+  given = arg('fromRaws') ? readRaws(arg('fromRaws')!.split(',').map((x) => x.trim()).filter(Boolean)) : null;
+} catch (e) {
+  stop((e as Error).message);
+}
+// The shards' blocks are the run's: the files say what they hold.
+const chosen = given ? given.blocks : arg('blocks') ? arg('blocks')!.split(',').map((x) => x.trim()).filter(Boolean) : null;
 const unknown = chosen?.filter((id) => !BLOCKS.some((b) => b.id === id));
 if (unknown?.length) {
   console.error(`balance: unknown block ${unknown.join(', ')} (${BLOCKS.map((b) => b.id).join(', ')})`);
   process.exit(1);
 }
 const blocks = BLOCKS.filter((b) => !chosen || chosen.includes(b.id));
-const reportArgs = Object.fromEntries(OPTIONS.filter((o) => o.group === 'report').map((o) => [o.name, arg(o.name)]));
+const reportArgs = given ? given.args : Object.fromEntries(OPTIONS.filter((o) => o.group === 'report').map((o) => [o.name, arg(o.name)]));
 const json = arg('json');
 const err = (line: string) => process.stderr.write(`${line}\n`);
 
 // One heavy job at a time on the machine: a run waits for the gate lock (integrate's own run inherits its holder's).
-takeGateLock(`balance${chosen ? ` --blocks ${chosen.join(',')}` : ' (every block)'}`, { skip: values['no-lock'] === true });
+takeGateLock(`balance${chosen ? ` --blocks ${chosen.join(',')}` : ' (every block)'}`, { skip: values['no-lock'] === true || given !== null });
 
 const start = new Date();
-console.log(`\nAzeroth Idle Companion — balance report (${Number(arg('seeds'))} seeds)\n`);
+console.log(`\nAzeroth Idle Companion — balance report (${Number(reportArgs.seeds ?? arg('seeds'))} seeds${shard ? `, shard ${shard.index}/${shard.of}: no block is printed` : ''})\n`);
 try {
   const result = await runBlocks(blocks, {
     args: reportArgs,
     jobs,
+    ...(shard ? { shard } : {}),
+    ...(given ? { given } : {}),
     onLine: (text) => console.log(text),
     progress: json
       ? {
@@ -95,8 +115,12 @@ try {
       : undefined,
   });
   console.log(`\n(${(result.wallMs / 1000).toFixed(1)} s of compute)\n`);
-  if (json) {
-    const args = Object.fromEntries(OPTIONS.filter((o) => o.group === 'report').map((o) => [o.name, String(arg(o.name) ?? '')]));
+  if (shard) {
+    const args = Object.fromEntries(Object.entries(reportArgs).flatMap(([k, v]) => (v === undefined ? [] : [[k, String(v)]])));
+    writeRaws(arg('raws')!, { schema: 1, shard: `${shard.index}/${shard.of}`, blocks: blocks.map((b) => b.id), args, raws: result.raws ?? new Map(), unitMs: result.unitMs });
+    console.log(`${result.raws?.size ?? 0} units' raws written to ${arg('raws')}.`);
+  } else if (json) {
+    const args = Object.fromEntries(OPTIONS.filter((o) => o.group === 'report').map((o) => [o.name, String(reportArgs[o.name] ?? '')]));
     if (chosen) args.blocks = chosen.join(',');
     writeFileSync(json, JSON.stringify(buildSnapshot('balance', start, args, jobs, arg('label'), result)));
   }

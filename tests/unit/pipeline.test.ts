@@ -978,7 +978,7 @@ describe('the pipeline: the build and the review', () => {
     const release = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
     expect(release).toContain("run(process.execPath, ['tools/workflow/release.ts', ...args]");
     for (const step of ["tool([branch]", "'--finish', '--title', title, '--push'", "tool(['--land']"]) expect(release, step).toContain(step);
-    expect(local).toContain('timeout-minutes: 330');
+    expect(local).toContain('timeout-minutes: 360');
     // The inputs reach the scripts through the environment, whatever the shell does with an empty argument.
     for (const v of ['PIPE_STAGE', 'PIPE_ISSUE', 'PIPE_ROUND', 'PIPE_QA_ROUND', 'PIPE_FEEDBACK']) expect(local, v).toContain(`${v}: \${{ inputs.`);
     const pc = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'pc.ts'), 'utf8');
@@ -1911,7 +1911,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     expect(text).toContain('GH_TOKEN: ${{ github.token }}');
     expect(text).toContain('persist-credentials: false');
     expect(text).toContain('fetch-depth: 0');
-    expect(text).toContain('timeout-minutes: 330');
+    expect(text).toContain('timeout-minutes: 360');
     expect(text).toContain('node-version: 24');
     expect(text).toContain('npm install -g @anthropic-ai/claude-code');
     expect(text).toContain('npx playwright install --with-deps chromium');
