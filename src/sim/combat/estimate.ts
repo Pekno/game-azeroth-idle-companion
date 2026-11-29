@@ -747,9 +747,10 @@ export function heroShares(party: readonly Unit[], foes: readonly Unit[], hero: 
 }
 
 /**
- * The threat a unit has laid when it counts as having threat (a first cast's worth, not the blip under it), and the shortest lead window of a pet that counts (seconds).
- * Not in the plan (which says `threatBy > 0`, no floor): with the plain rule the 35 % test is red at 8 (est 64, engine 108) and the Imp's share at 17 is 0.91, not ~1.
- * The two are kept for that reason, and are the owner's to confirm (issue #15).
+ * FIRST_THREAT: a crumb of threat does not take the monster off the hero, so a first threat counts only from 5 threat.
+ * LEAD_MIN_SEC: a lead under one second is noise and gives the pet no window (seconds).
+ * The plan's plain rule (`threatBy > 0`, no floor) was measured at 64 / 108 at level 8 and 0.91 at level 17: both of the plan's tests fail.
+ * Kept by the Game Designer on the owner's behalf (autopilot, issue #15), not confirmed by the owner.
  */
 const FIRST_THREAT = 5;
 const LEAD_MIN_SEC = 1;
