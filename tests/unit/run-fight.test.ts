@@ -471,6 +471,7 @@ describe('the incidents are events of the fight', () => {
     // An empty pack just before the node is skipped, the earlier pack's kind is kept.
     const empty = { ...(route[at - 1].def as object), mobs: [] };
     const saved = route.slice();
+    const defs = route.map((n) => n.def);
     route.splice(at, 0, { ...route[at - 1], t: 'pack', def: empty as never });
     expect(patrolKind(r, route[at + 1])).toEqual(own);
     // No pack with mobs anywhere: no patrol kind.
@@ -480,6 +481,7 @@ describe('the incidents are events of the fight', () => {
     expect(patrolKind(r, route[route.length - 1])).toBeUndefined();
     (r.dungeon as { packs: unknown[] }).packs = dj0;
     route.splice(0, route.length, ...saved);
+    route.forEach((n, i) => (n.def = defs[i]));
   });
 
   it('a leeroy’s pull brings the next pack in at once, and the node is cleared with it', () => {
