@@ -1755,7 +1755,20 @@ export interface MemberText {
 }
 
 /** QA's brief for a batch gate: every member, what the balance measured on the whole batch against main, and the report to write. */
-export function composeBatchGateBrief(tracker: IssueText, topic: string, members: readonly MemberText[], worktree: string, gatesLog: string, outFile: string): string {
+/**
+ * The owner's own words on a batch's tracking issue, oldest first, the last ten: what he answered to an earlier gate's finding
+ * (#54, 2026-11-29: he accepted Firemaw's flip there, and the gate's QA, which read none of the thread, would have asked again).
+ */
+export function ownerWords(tracker: IssueText, owner: string): string[] {
+  if (!owner) return [];
+  return tracker.comments
+    .filter((c) => c.author === owner && !isDecision(c.body))
+    .map((c) => wordsOf(c.body))
+    .filter((b) => b !== '')
+    .slice(-10);
+}
+
+export function composeBatchGateBrief(tracker: IssueText, topic: string, members: readonly MemberText[], worktree: string, gatesLog: string, outFile: string, answers: readonly string[] = []): string {
   const lines = [
     `You are running the \`qa\` stage of the pipeline on issue #${tracker.number}: your job 3, the batch gate of the batch \`${topic}\`.`,
     `Your worktree is \`${worktree}\` (the branch \`feat/${topic}\`, caught up with main). Change no tracked file and make no commit.`,
@@ -1770,6 +1783,14 @@ export function composeBatchGateBrief(tracker: IssueText, topic: string, members
   for (const m of members) {
     lines.push('', `### #${m.number} ${m.title}`, `Its paths: ${m.paths.length > 0 ? m.paths.slice(0, 40).map((p) => `\`${p}\``).join(', ') : '(none found)'}${m.paths.length > 40 ? `, and ${m.paths.length - 40} more` : ''}.`);
     if (m.qa) lines.push(fence(tail(m.qa, 4000)));
+  }
+  if (answers.length > 0) {
+    lines.push(
+      '',
+      "## The owner's words on this batch, oldest first",
+      'An earlier run of this gate may have stopped on a question for him: these are his answers. A move he accepted here is a move that is meant: do not ask it again, list it in your report under `## Accepted by the owner` with his words, and give `VERDICT: pass` when nothing else stands. A move he did not speak of is judged as before.',
+      ...answers.map((a) => fence(tail(a, 2000))),
+    );
   }
   return lines.join('\n') + '\n';
 }

@@ -17,7 +17,7 @@ import { balanceParts, fanOut, resultLines, resultsOf, runSides, takeSnapshot, t
 import { changelogTop, mainBeforeMissingLines, mainBeforeName, mainBeforeSets, missingMainBefores } from '../workflow/lib.ts';
 import { planFor } from '../workflow/scope.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchLine, batchOf, composeBatchGateBrief, type IssueText, latestMarked, type MemberText, type Persona, tail, verdictOf } from './lib.ts';
+import { answerOf, batchLine, batchOf, composeBatchGateBrief, type IssueText, latestMarked, type MemberText, ownerWords, type Persona, tail, verdictOf } from './lib.ts';
 import { batchMembers, claudeAgent, loadIssue, type MergeResult, mergeSection, mergeSide, must, readableRef, rebaseStopped, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish } from './pc.ts';
 
 /**
@@ -171,7 +171,7 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
     return { number: m.number, title: m.title, qa: latestMarked(t.comments.map((c) => c.body), 'qa'), paths };
   });
   const brief = join(rel, '.pipeline', 'brief.md');
-  writeFileSync(brief, composeBatchGateBrief(text, topic, texts, rel, gatesLog, handoff));
+  writeFileSync(brief, composeBatchGateBrief(text, topic, texts, rel, gatesLog, handoff, ownerWords(text, process.env.GITHUB_REPOSITORY_OWNER ?? '')));
   const head = must('git rev-parse', run('git', ['rev-parse', 'HEAD'], rel));
   const ran = claudeAgent(home, rel, persona, 'Read,Grep,Glob,Write,Bash,PowerShell,Skill', [], false, 40);
   writeFileSync(execution, ran.out);

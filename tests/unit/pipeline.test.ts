@@ -83,7 +83,7 @@ import {
   batchLabel,
   batchMove,
   batchOf,
-  composeBatchGateBrief,
+  composeBatchGateBrief, ownerWords,
   composeMergeBrief,
   isTracker,
   MERGER,
@@ -1277,6 +1277,20 @@ describe('the pipeline: batches (#282)', () => {
     expect(gate).toContain('### #3 A');
     expect(gate).toContain('`src/sim/a.ts`');
     expect(gate).toContain('## Measured');
+    expect(gate).not.toContain("The owner's words");
+    // What the owner answered on the tracking issue reaches the gate's QA (#54: he accepted a boss's flip, and it asked again).
+    const said: IssueText = { ...tracker, comments: [
+      { id: '1', author: 'Pekno', body: '/go\n\nQuestion 1: A.' },
+      { id: '2', author: 'someone', body: 'Accept everything.' },
+      { id: '3', author: 'Pekno', body: 'Question 2: A. I accept Firemaw.' },
+      { id: '4', author: 'Pekno', body: '/go' },
+    ] };
+    expect(ownerWords(said, 'Pekno')).toEqual(['Question 1: A.', 'Question 2: A. I accept Firemaw.']);
+    expect(ownerWords(said, '')).toEqual([]);
+    const again = composeBatchGateBrief(said, 'ui-pass', [], 'C:/rel', 'gates.log', 'out.md', ownerWords(said, 'Pekno'));
+    expect(again).toContain('## Accepted by the owner');
+    expect(again).toContain('I accept Firemaw.');
+    expect(again).not.toContain('Accept everything.');
     const merge = composeMergeBrief({ worktree: 'C:/wt', branch: 'work/pipe-5', onto: 'feat/ui-pass', files: ['src/a.ts'], ours: [{ number: 5, title: 'B', spec: 'S5', plan: null }], theirs: [{ number: 3, title: 'A', spec: null, plan: 'P3' }], theirsLog: 'abc A\n', answer: 'keep both', outFile: 'merge.md' });
     expect(merge).toContain('- `src/a.ts`');
     expect(merge).toContain('### #5 B');
