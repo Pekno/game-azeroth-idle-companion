@@ -28,6 +28,10 @@ Step 2 (negative cast speed ×(1+|n|/100) instead of ÷(1−|n|)), `bosses`, `du
 
 - bosses: 1078 metrics, none moved beyond the noise.
 - dungeons: 65 metrics, 6 moved, all on dungeon 18: repairsPerRun 36.6 → 48.3 copper (+32 %), wipeCost 32.9 → 39.5 (+20 %), green.repairsPerRun 229 → 191 (−16.6 %), green.blueH 0.67 → 0.58 (−12.5 %), incidents 0.36 → 0.33, green.incidents 0.50 → 0.47 (−6.7 %).
-- routes: 412 metrics, 1 moved: raid 509, Ossirian the Unscarred fightS 248 → 229 s (−7.8 %), a curse's slow now lengthens fewer casts.
+- routes: 412 metrics, 1 moved: raid 509, Ossirian the Unscarred fightS 248 → 229 s (−7.8 %), Ossirian's curse now lengthens casts less.
 
-- The heavy `pvp` block before and after steps 5–7 was not run in this build (heavy blocks are not run by the builder): it is for the measure stage or after the release.
+Steps 5-7 (diminishing returns, Polymorph in PvP, areas holding), measured by the pipeline on its runners against the base `c9ee6f2`, same seeds (only `combat.diminishing` differs in CONFIG):
+
+- pvp: 238 metrics compared, 0 moved beyond the noise.
+- combat: 378 metrics compared, 0 moved.
+- climb: 243 metrics compared, 0 moved.
