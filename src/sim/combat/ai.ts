@@ -2,7 +2,7 @@ import type { Content, CreatureCast, SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { fnv1a, type Rng } from '../rng.ts';
 import { spellLocked } from './lock.ts';
-import { atRange, inReach, outOfReach } from './range.ts';
+import { atRange, inReach, meleeReach, outOfReach, reachTarget, rooted } from './range.ts';
 import { cost } from './spells.ts';
 import type { CastEntry, CreatureAi, Fight, Unit } from './types.ts';
 
@@ -226,7 +226,13 @@ export function castsChoose(unit: Unit, fight: Fight): { entry: CastEntry; targe
       if (unit.ranged && unit.mode === 'ranged' && unit.creature?.ranged?.main.includes(entry.spell.id)) unit.ranged.oom = true;
       continue;
     }
-    const pool = castPool(unit, fight, entry);
+    let pool = castPool(unit, fight, entry);
+    // A rooted creature's melee spell lands only on a unit at it: its victim if in reach, else the highest-threat unit at it (range.ts reachTarget).
+    if (entry.spell.dmgClass === 'melee' && rooted(fight, unit)) {
+      const k = entry.cast.target;
+      if (k === 'victim' || k === 'hateful') { const t = reachTarget(fight, unit); pool = t ? [t] : []; }
+      else if (k !== 'self' && k !== 'ally') pool = pool.filter((t) => meleeReach(fight, unit, t));
+    }
     if (pool.length) ok.push({ entry, pool });
   }
   if (!anyReady) return null;
