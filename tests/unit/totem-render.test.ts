@@ -13,9 +13,9 @@ describe('totemSpot', () => {
   it('rings the shaman loosely: some in front, some behind, at different depths, none on top of them', () => {
     for (const n of [1, 2, 3, 4]) {
       const spots = Array.from({ length: n }, (_, i) => totemSpot(150, 100, i, n));
-      // Every one stands clear of the shaman's body (12 px to one side, or 8 and farther back) and near their feet.
+      // Every one stands clear of the shaman's body (12 px to one side) and near their feet.
       for (const [x, feet] of spots) {
-        expect(Math.abs(x - 150) >= 12 || (Math.abs(x - 150) >= 8 && feet <= 94)).toBe(true);
+        expect(Math.abs(x - 150)).toBeGreaterThanOrEqual(12);
         expect(Math.abs(x - 150)).toBeLessThanOrEqual(24);
         expect(Math.abs(feet - 100)).toBeLessThanOrEqual(8);
       }
@@ -59,7 +59,7 @@ describe('totemSpots', () => {
     expect(standing.length).toBe(3);
     expect([...spots.keys()]).toEqual(['totem:hero:earth', 'totem:hero:fire', 'totem:hero:water']);
     for (const [x, feet] of spots.values()) {
-      expect(Math.abs(x - 193)).toBeGreaterThanOrEqual(8);
+      expect(Math.abs(x - 193)).toBeGreaterThanOrEqual(12);
       expect(Math.abs(feet - 120)).toBeLessThanOrEqual(8);
     }
   });
