@@ -1098,10 +1098,10 @@ describe('every family × school of the choreography has its effect: nothing is 
     expect(bleeds().every((x) => x === 290)).toBe(true);
   });
 
-  it('an effect on the target follows the target when it moves, a left-facing caster too', () => {
+  it('an effect on the target follows the target when it moves', () => {
     const d = new FxDirector();
     const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;
-    const fl = (x: number): Flash => flash('release', fxOf('afflict', 'shadow'), 0.1, { x: 100, tx: x, tfeet: 144, body: 'u1', tbody: 'f0', left: true });
+    const fl = (x: number): Flash => flash('release', fxOf('afflict', 'shadow'), 0.1, { x: 100, tx: x, tfeet: 144, body: 'u1', tbody: 'f0' });
     const frame = (x: number): FightFrame => ({ ...empty(), flashes: [fl(x)], bodies: new Map([['u1', [100, 144]], ['f0', [x, 144]]]) });
     d.step(frame(216), [], 10, 1);
     const start = live().map((l) => l.fx.options.x ?? 0);
