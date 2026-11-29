@@ -789,7 +789,7 @@ export const DEFAULT_UI: UiSpec = {
     todNight: glyph('minimap/ui-tod-indicator.png', [64, 0, 50, 50], 16, 12),
     // The minimap's player arrow (render/minimap.ts drawArrow): the client's own arrow, its 17×20 visible part of the
     // 32×32 texture, drawn smoothed from the native atlas, turned the way the party moves. Its size is only the slice's
-    // unit: drawArrow shrinks it (ARROW_SCALE) to the client's own scale, the texture at 25.6 screen pixels on the 112-px minimap.
+    // unit: drawArrow shrinks it (`arrowWidth` and `MINIMAP_RATIO` in render/minimap.ts) to the client's own scale, the texture at 25.6 screen pixels on the 112-px minimap.
     minimapArrow: glyph('minimap/minimaparrow.png', [7, 6, 17, 20], 16, 10),
   },
   // The blue banner and the red one, its torn tail a little longer.
