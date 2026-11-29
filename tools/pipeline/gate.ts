@@ -5,15 +5,16 @@
  *      a conflict goes to the merge agent;
  *   2. every balance block the batch's paths call for (`planFor`, the climb included, the heavy ones listed as not run), under the
  *      gate lock that `tools/balance.ts` takes, compared with main's own run of the version (`npm run balance:main`), then the refs;
+ *      in a GitHub job, the blocks main has no run of are measured on `origin/main` in the same run, side by side, and kept as its base;
  *   3. QA reads that against each member's own report, and writes the Measured table and a verdict; with no block to run, the
  *      pipeline writes a pass itself and no model runs;
  *   4. `stage.ts finish` on the tracking issue: the owner's turn (`/go` releases the batch), or blocked for him.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compareToRefs, loadMainBefores, loadRefs, readSnapshot } from '../workflow/compare.ts';
-import { balanceParts, fanOut, resultLines, runParts, takeSnapshot } from '../workflow/fanout.ts';
-import { changelogTop, mainBeforeMissingLines, missingMainBefores } from '../workflow/lib.ts';
+import { balanceParts, fanOut, resultLines, resultsOf, runSides, takeSnapshot, type Side } from '../workflow/fanout.ts';
+import { changelogTop, mainBeforeMissingLines, mainBeforeName, mainBeforeSets, missingMainBefores } from '../workflow/lib.ts';
 import { planFor } from '../workflow/scope.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { answerOf, batchLine, batchOf, composeBatchGateBrief, type IssueText, latestMarked, type MemberText, type Persona, tail, verdictOf } from './lib.ts';
@@ -102,20 +103,52 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
   const snapshot = join(rel, 'local', 'workflow', `batch-${topic}-${sha}.json`);
   mkdirSync(join(rel, 'local', 'workflow'), { recursive: true });
   console.log(`The batch gate: ${plan.blocks.join(', ')} on ${branch} (${changed.length} paths).`);
-  at(issue, 1, `balance blocks: ${plan.blocks.join(', ')}`);
   // In a GitHub job the blocks go to runners of their own (the climb on one, the light ones on others: fanout.ts, #46); on a PC, here.
   let balance: { code: number; out: string; err: string };
+  let baseNote = '';
   if (fanOut()) {
     try {
-      const results = runParts(balanceParts(plan.blocks, `batch ${topic}`), { cwd: rel, keep: join(rel, '.pipeline', 'gate-parts'), timeoutMin: 120 });
+      // The base: the caught-up batch is on origin/main's version, so main's own run of these blocks is its « before ». A job's
+      // local/workflow/ comes from a cache that loses it (#54, 2026-11-29: the first batch gate had no run of main at all, and
+      // compared the climb with a ref six versions old and the light blocks with one fifty versions old). Whatever is missing is
+      // measured here, on origin/main, beside the batch's own blocks: it costs runners, not time. A base that fails is only missing.
+      const version = changelogTop(readFileSync(join(rel, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
+      const baseDir = join(rel, 'local', 'workflow');
+      const sets = mainBeforeSets(existsSync(baseDir) ? readdirSync(baseDir) : [], version, plan.blocks);
+      const mainSha = run('git', ['rev-parse', 'origin/main'], rel).out.trim();
+      const head = must('git rev-parse', run('git', ['rev-parse', 'HEAD'], rel));
+      const sides: Side[] = [{ name: 'batch', sha: head, parts: balanceParts(plan.blocks, `batch ${topic}`) }];
+      if (sets.length > 0 && mainSha !== '') sides.push({ name: 'main', sha: mainSha, parts: balanceParts(sets.flat(), `main v${version}`) });
+      at(issue, 1, `balance blocks: ${plan.blocks.join(', ')}${sides.length > 1 ? `; and on \`main\`, which had no run of them: ${sets.flat().join(', ')}` : ''}`);
+      const results = runSides(sides, { cwd: rel, keep: join(rel, '.pipeline', 'gate-parts'), timeoutMin: 120 });
       const lines = resultLines(results).join('\n');
       console.log(lines);
-      const ok = results.every((r) => r.ok) && takeSnapshot(results, plan.blocks, snapshot, rel);
-      balance = { code: ok ? 0 : 1, out: `${lines}\n\n${results.map((r) => `--- ${r.part.id} ---\n${r.log}`).join('\n\n')}`, err: '' };
+      const mine = resultsOf(results, 'batch');
+      const ok = mine.length > 0 && mine.every((r) => r.ok) && takeSnapshot(mine, plan.blocks, snapshot, rel);
+      if (sides.length > 1) {
+        const theirs = resultsOf(results, 'main');
+        const kept: string[] = [];
+        const lost: string[] = [];
+        for (const set of sets) {
+          const of = theirs.filter((r) => r.part.args.every((b) => set.includes(b)));
+          const name = mainBeforeName(version, set);
+          if (of.length > 0 && of.every((r) => r.ok) && takeSnapshot(of, set, join(baseDir, name))) kept.push(name);
+          else lost.push(set.join(', '));
+        }
+        baseNote = [
+          kept.length > 0 ? `Main had no run of ${sets.flat().join(', ')} for v${version}: measured in this run on origin/main (${mainSha.slice(0, 7)}), same seeds, and kept as ${kept.join(', ')}.` : '',
+          lost.length > 0 ? `Main's run of ${lost.join('; ')} failed: no base for ${lost.length === 1 ? 'it' : 'them'}.` : '',
+        ].filter(Boolean).join('\n');
+        console.log(baseNote);
+      }
+      balance = { code: ok ? 0 : 1, out: `${lines}\n\n${mine.map((r) => `--- ${r.part.id} ---\n${r.log}`).join('\n\n')}`, err: '' };
     } catch (e) {
       balance = { code: 1, out: '', err: (e as Error).message };
     }
-  } else balance = run(process.execPath, ['tools/balance.ts', '--blocks', plan.blocks.join(','), '--json', snapshot, '--label', `batch ${topic}`], rel, process.env, 120);
+  } else {
+    at(issue, 1, `balance blocks: ${plan.blocks.join(', ')}`);
+    balance = run(process.execPath, ['tools/balance.ts', '--blocks', plan.blocks.join(','), '--json', snapshot, '--label', `batch ${topic}`], rel, process.env, 120);
+  }
   if (balance.code !== 0) stop(`the balance run (${plan.blocks.join(', ')}) failed.`, `${balance.out}\n${balance.err}`);
   let comparison: string;
   try {
@@ -123,7 +156,7 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
     const befores = loadMainBefores(join(rel, 'local', 'workflow'), version);
     const lines = compareToRefs(readSnapshot(snapshot), [...befores, ...loadRefs(join(rel, 'balance', 'refs'))]);
     const missing = mainBeforeMissingLines(version, missingMainBefores(befores.map((b) => `${b.name}.json`), version, plan.blocks));
-    comparison = [`Against ${befores.length ? `main's own run of v${version} (${befores.map((b) => b.name).join(', ')}), then ` : ''}the committed refs (snapshot: ${snapshot}):`, ...lines, ...(missing.length ? ['', ...missing] : [])].join('\n');
+    comparison = [`Against ${befores.length ? `main's own run of v${version} (${befores.map((b) => b.name).join(', ')}), then ` : ''}the committed refs (snapshot: ${snapshot}):`, ...lines, ...(missing.length ? ['', ...missing] : []), ...(baseNote ? ['', baseNote] : [])].join('\n');
   } catch (e) {
     comparison = `(the comparison could not be made: ${(e as Error).message})`;
   }

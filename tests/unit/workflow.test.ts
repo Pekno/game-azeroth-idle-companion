@@ -22,7 +22,7 @@ import {
   lockVerdict,
   lockWaitLine,
   mainBeforeMissingLines,
-  mainBeforeName,
+  mainBeforeName, mainBeforeSets,
   mainBeforesOf,
   missingMainBefores,
   nextVersion,
@@ -173,6 +173,19 @@ describe('workflow: paths, worktrees and ports', () => {
     const both = mainBeforeMissingLines('0.148.0', ['climb', 'routes']).join('\n');
     expect(both).toContain('local/workflow/main-v0.148.0-climb.json, local/workflow/main-v0.148.0-routes.json are missing');
     expect(both).toContain('`npm run balance:main` makes them');
+  });
+
+  it("names the base's files the batch gate makes itself: what no run holds, the default blocks each in its own file (#54)", () => {
+    const blocks = ['zone', 'combat', 'climb', 'bosses', 'routes'];
+    expect(mainBeforeSets([], '0.177.0', blocks)).toEqual([['climb'], ['routes'], ['zone', 'combat', 'bosses']]);
+    expect(mainBeforeSets(['pipeline-progress.json', 'main-v0.176.0-climb.json'], '0.177.0', ['climb'])).toEqual([['climb']]);
+    // A base that is there is not made again, whichever file holds the block.
+    const held = ['main-v0.177.0-climb.json', 'main-v0.177.0-zone+combat.json'];
+    expect(mainBeforeSets(held, '0.177.0', blocks)).toEqual([['routes'], ['bosses']]);
+    expect(mainBeforeSets([...held, 'main-v0.177.0-routes.json', 'main-v0.177.0-bosses.json'], '0.177.0', blocks)).toEqual([]);
+    // The file it writes is read back as the base of its blocks.
+    const name = mainBeforeName('0.177.0', ['zone', 'combat', 'bosses']);
+    expect(mainBeforeSets([name], '0.177.0', ['zone', 'combat', 'bosses'])).toEqual([]);
   });
 
   it('writes an empty fragment for a new worktree, and keeps the one its base branch already holds (#173)', () => {
@@ -749,7 +762,8 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     for (const f of ['tools/workflow/integrate.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts', 'tools/pipeline/gate.ts']) {
       const code = readFileSync(f, 'utf8');
       expect(code, f).toContain('fanOut()');
-      expect(code, f).toContain('runParts(');
+      // The batch gate runs two trees in one run when main has no base (the batch, and origin/main).
+      expect(code, f).toContain(f.endsWith('gate.ts') ? 'runSides(' : 'runParts(');
     }
   });
 });
