@@ -189,3 +189,32 @@ describe('a rooted monster turns on a unit at it', () => {
     expect(whites(f, 'boss', 0, ROOT_END)).toEqual([]);
   });
 });
+
+describe('a rooted monster’s melee spells follow the same target', () => {
+  const melee = (): SpellDef => spell([strike(undefined, [1, 1])], { dmgClass: 'melee', school: 'physical' });
+  const setup = (withRogue: boolean) => {
+    const s = melee();
+    const mage = mate('Mage', 60, 'dps', 'Mage');
+    const rogue = mate('Voleur', 60, 'dps', 'Rogue');
+    const b = boss([cast(s, { initial: [1000, 1000], repeat: [1000, 1000] })], { dmg: [5, 5] });
+    const f = fightIn(contentWith(s), withRogue ? [inert(mage), rogue] : [inert(mage)], [b], 3);
+    b.threat.set(mage.id, 1e6);
+    b.target = mage.id;
+    rootOn(b);
+    return { s, f, rogue };
+  };
+
+  it('lands on the unit at it during the root', () => {
+    const { s, f, rogue } = setup(true);
+    f.advance(ROOT_END - 500);
+    const hits = f.log.filter((r) => r.spell === s.id && r.t < ROOT_END);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((r) => r.to === rogue.id)).toBe(true);
+  });
+
+  it('is not cast at all with only the caster at range', () => {
+    const { s, f } = setup(false);
+    f.advance(ROOT_END - 500);
+    expect(castTimes(f, 'boss', s.id).filter((t) => t < ROOT_END)).toEqual([]);
+  });
+});
