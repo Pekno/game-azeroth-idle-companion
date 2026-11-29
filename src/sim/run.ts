@@ -592,10 +592,14 @@ function bossAddUnits(g: Game, node: RouteNode, from: number): Unit[] {
 }
 
 /** The creature a patrol is made of: the pack's first kind, a boss's neighbouring pack's (the route's last pack before it, else the dungeon's first). */
-export function patrolKind(r: Run, node: RouteNode): { id: string; level: number; look: MobLook } {
-  let pack = node.t === 'pack' ? (node.def as PackDef) : undefined;
-  for (let i = r.map.route.indexOf(node) - 1; !pack && i >= 0; i--) if (r.map.route[i].t === 'pack') pack = r.map.route[i].def as PackDef;
-  pack ??= r.dungeon.packs[0];
+export function patrolKind(r: Run, node: RouteNode): { id: string; level: number; look: MobLook } | undefined {
+  let pack = node.t === 'pack' && (node.def as PackDef).mobs.length ? (node.def as PackDef) : undefined;
+  for (let i = r.map.route.indexOf(node) - 1; !pack && i >= 0; i--) {
+    const p = r.map.route[i].t === 'pack' ? (r.map.route[i].def as PackDef) : undefined;
+    if (p?.mobs.length) pack = p;
+  }
+  pack ??= r.dungeon.packs.find((p) => p.mobs.length);
+  if (!pack) return undefined;
   return { id: pack.mobs[0].id, level: pack.level, look: pack.look };
 }
 
@@ -816,7 +820,9 @@ function fall(g: Game, m: Mate): void {
 function joinPatrol(g: Game, f: RunFight): void {
   const r = g.run!;
   f.patrolAt = null;
-  const { id, level } = patrolKind(r, f.node);
+  const kind = patrolKind(r, f.node);
+  if (!kind) return;
+  const { id, level } = kind;
   for (let k = 0; k < D.incidents.patrol.n; k++) {
     const u = creatureUnit(g.content, creatureOf(g.content, id), level, { id: foeId(f.foeIds.length) });
     f.combat.addFoe(u);

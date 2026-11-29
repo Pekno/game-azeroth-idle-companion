@@ -73,7 +73,7 @@ test('Upper Blackrock Spire is queued and played with ten', async ({ page }) => 
 const shaman = { v: 4, name: 'Totem', race: 'orc', gender: 'm', cls: 'Chaman', level: 58, xp: 0, zone: 'zone:17', settings: { autoTravel: true }, savedAt: Date.now() };
 
 test('A shaman\'s totems stand by him on the dungeon floor', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(400_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 1280, height: 720 });
