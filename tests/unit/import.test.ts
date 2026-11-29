@@ -1254,7 +1254,11 @@ describe('the class-dedicated lines of the committed config, and the weapon pois
     expect(lineOf('Mage', 'Polymorph')).toEqual(['Polymorph', 'Métamorphose']);
     expect(lineOf('Druide', 'Innervate')).toEqual(['Innervate', 'Innervation']);
     const all = Object.values(REAL.classSpells!).flat().map((l) => l[0]);
-    for (const deferred of ['Fear', 'Crippling Poison', 'Wound Poison', 'Mind-numbing Poison']) expect(all, deferred).not.toContain(deferred);
+    expect(all).not.toContain('Fear');
+    // The rogue's other three trainer poisons (#11): from the trainer through the chain, no pin.
+    expect(lineOf('Voleur', 'Crippling Poison')).toEqual(['Crippling Poison', 'Poison affaiblissant']);
+    expect(lineOf('Voleur', 'Mind-numbing Poison')).toEqual(['Mind-numbing Poison', 'Poison de distraction mentale']);
+    expect(lineOf('Voleur', 'Wound Poison')).toEqual(['Wound Poison', 'Poison douloureux']);
   });
 
   it('follows an item’s spell to its enchantment’s proc spell and chance, and refuses an item that is no poison', () => {

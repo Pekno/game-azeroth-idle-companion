@@ -82,6 +82,12 @@ Part of the world and the client's pictures docs (docs/content.md).
     `SpellClient.poison(itemId)` (`build.ts poisonResolver`, pure and exported) follows the item's `spellid_1` (an ENCHANT_ITEM_TEMPORARY, effect 54, misc = the enchantment) to the client's `SpellItemEnchantment` row (type 1, a combat proc: `EffectArg` the spell, `EffectPointsMin` the chance in percent), and the line's spell becomes `{ kind: 'weaponEnchant', proc: { spell, chance } }`, the proc spell listed in `triggers` so `expandSpells` brings it into the world (lenient).
     Instant Poison ranks 8681 / 8687 / 8691 / 11341 / 11342 / 11343 → items 6947 / 6949 / 6950 / 8926 / 8927 / 8928 → enchantments 323 / 324 / 325 / 623 / 624 / 625 → proc spells 8680 / 8685 / 8689 / 11335 / 11336 / 11337, each at 20 % (the enchantments' charges, 40 to 115, are not read).
     The line's own spell is the item's creation spell: its `castMs` (3 s) and `reagents` flag are the crafting's, not a combat cost.
+    The trainer's other three (#11), all from the trainer through the chain, no pin:
+    - Crippling Poison 3420 / 3421 (levels 20 / 50) → proc spells 3409 / 11201 at 30 %: aura 33, `slow` −50 / −70 %.
+    - Mind-numbing Poison 5763 / 8694 / 11400 (24 / 38 / 52) → 5760 / 8692 / 11398 at 20 %: aura 65, `castSpeed` −40 / −50 / −60 %.
+    - Wound Poison 13220 / 13228 / 13229 / 13230 (32 / 40 / 48 / 56) → 13218 / 13222 / 13223 / 13224 at 30 %: aura 115, `healingTakenFlat` −55 / −75 / −105 / −135, `stacks` 5.
+
+    A poison's proc spell is a class spell's own: the parser records it (`SpellParser.poisonProcs`, from the CREATE_ITEM above), and its lenient parse keeps a class-only aura (`CLASS_ONLY_AURAS`), which a creature's spell drops. Wound Poison's aura 115 is one of those auras, and without this record the world would not validate.
   - **`SpellLineOpts.level`**: the level a `pin`ned rank the tables don't list is learned at (a pinned rank takes the trainer's row when it has one, its `BaseLevel` otherwise): Instant Poison rank 1 (8681, `BaseLevel` 0, a quest reward in Classic) is `{ "pin": [8681], "level": 20 }`, the other five ranks come from the trainer through the chain.
   - **Innervate** (29166, a Druide trainer spell at 40): aura 134 (`castRegen`, 100 %) and aura 110 (`manaRegenPct`, +400 %), both `target: 'ally'`, `durationMs` 20000, instant; Evocation's are `self` and channelled.
     A later phase tells them apart by the target (`sim/uses.ts utilityOf` still reads any `manaRegenPct` as Evocation's utility).

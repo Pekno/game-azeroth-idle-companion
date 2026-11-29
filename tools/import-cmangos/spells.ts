@@ -614,6 +614,8 @@ export class SpellParser {
   readonly charmed: Array<{ id: number; name: string }> = [];
   /** Every spell parsed so far that is kept, by id (a strict parse wins over a lenient one). */
   readonly parsed = new Map<number, SpellDef>();
+  /** The spells a rogue's poison sets off (its enchantment's proc): a class spell's own, so a class-only aura of theirs is played (Wound Poison's healing taken). */
+  private readonly poisonProcs = new Set<number>();
   private readonly conjured: SpellClient['conjured'];
   private readonly soulstone: SpellClient['soulstone'];
   private readonly poison: SpellClient['poison'];
@@ -1308,6 +1310,7 @@ export class SpellParser {
         if (poison) {
           def.effects.push({ kind: 'weaponEnchant', proc: { spell: poison.spell, chance: poison.chance } });
           (def.triggers ??= []).push(poison.spell);
+          this.poisonProcs.add(poison.spell);
           return;
         }
         // A warlock's Firestone or Spellstone: the world item (its use and held spells are in `triggers`).
@@ -1454,8 +1457,9 @@ export class SpellParser {
       return;
     }
     // Mana leech, reflect and healing taken are a class spell's: a creature's spell holding one stays as it was (the part dropped, counted).
-    // (Magic Reflection, a script-target spell a boss lays on his adds, is the one creature's reflect the fight plays.)
-    if (CLASS_ONLY_AURAS.has(raw.aura) && !opts.strict && !((raw.aura === 74 || raw.aura === 28) && this.scriptTargets.has(id))) {
+    // (Magic Reflection, a script-target spell a boss lays on his adds, is the one creature's reflect the fight plays; a rogue's poison's
+    // proc, parsed lenient as every proc is, is a class spell's: Wound Poison's healing taken.)
+    if (CLASS_ONLY_AURAS.has(raw.aura) && !opts.strict && !this.poisonProcs.has(id) && !((raw.aura === 74 || raw.aura === 28) && this.scriptTargets.has(id))) {
       tally(`aura:${raw.aura}`);
       return;
     }

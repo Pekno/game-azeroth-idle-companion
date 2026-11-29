@@ -144,7 +144,7 @@
         "nameF": "Voleuse", "desc": "Rapide et sournois, il frappe là où ça fait mal et disparaît dans l’ombre.", "armor": "Cuir", "power": "energy", "roles": ["dps"],
         "specs": { "dps": { "name": "Combat", "stats": { "agi": 1, "str": 0.6, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "stealth", "bar": true, "label": "Camouflage", "lines": ["Stealth"], "defaults": { "dps": ["Stealth"] } },
-        "poisons": { "label": "Poisons", "lines": ["Instant Poison", "Deadly Poison"], "defaults": { "dps": ["Instant Poison"] }, "offDefaults": { "dps": ["Deadly Poison", "Instant Poison"] } },
+        "poisons": { "label": "Poisons", "lines": ["Instant Poison", "Deadly Poison", "Crippling Poison", "Mind-numbing Poison", "Wound Poison"], "defaults": { "dps": ["Instant Poison"] }, "offDefaults": { "dps": ["Deadly Poison", "Instant Poison"] } },
         "rotations": {
           "dps": ["Premeditation", "Garrote", "Cheap Shot", "Slice and Dice", "Evasion", "Adrenaline Rush", "Blade Flurry", "Cold Blood", "Eviscerate", "Rupture", "Kick", "Kidney Shot", "Sinister Strike", "Riposte", "Ghostly Strike", "Hemorrhage", "Preparation", "Feint"]
         },
