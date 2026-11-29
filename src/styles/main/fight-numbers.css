@@ -4,5 +4,5 @@
 .dmg{--o:#07060c;position:absolute;left:0;top:0;font:24px/1 var(--f-dmg);white-space:nowrap;text-shadow:2px 0 var(--o),-2px 0 var(--o),0 2px var(--o),0 -2px var(--o),2px 1px var(--o),2px -1px var(--o),-2px 1px var(--o),-2px -1px var(--o),1px 2px var(--o),1px -2px var(--o),-1px 2px var(--o),-1px -2px var(--o),1px 1px var(--o),1px -1px var(--o),-1px 1px var(--o),-1px -1px var(--o),0 3px 4px #000}
 /* not the ready check's round .big badge: a crit is the bare number */
 .dmg.big{font-size:40px;width:auto;height:auto;border:0;border-radius:0;background:none;display:block}
-.pf.hl,#unit.hl>.ubg{box-shadow:0 0 0 2px #ffd36b,0 0 10px rgba(255,211,107,.45)}
+.pf.hl>.por,#unit.hl>.ubg{box-shadow:0 0 0 2px #ffd36b,0 0 10px rgba(255,211,107,.45)}
 .box{position:absolute;background:rgba(13,16,25,.86);border:1px solid #3a4256;border-radius:6px}

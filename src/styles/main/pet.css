@@ -9,4 +9,4 @@
 .pf.dead .por{filter:grayscale(1) brightness(.55)}
 .pf.dead .nm{color:#8a8a8a!important}
 .pf .nm{font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pfn{display:flex;align-items:center;justify-content:space-between;gap:4px;z-index:2;padding:0 4px;text-shadow:0 1px 0 #000}
+.pfn{display:flex;align-items:center;justify-content:space-between;gap:4px;z-index:2;padding:0 4px;text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}

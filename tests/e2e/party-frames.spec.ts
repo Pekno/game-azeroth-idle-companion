@@ -26,7 +26,9 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
   await expect(page.locator('#unit > .ufr')).toHaveCount(0);
   await expect(page.locator('#unit > .ubg')).toHaveCount(1);
   expect(await page.locator('#unit > .ubg').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(8, 10, 16, 0.6)');
-  await expect(page.locator('#party .pf:not(.ppet) > .tnb')).toHaveCount(3);
+  // The party's and the pets' frames are bare too: no name plate, no client texture.
+  await expect(page.locator('#party .pf:not(.ppet) > .tnb')).toHaveCount(0);
+  await expect(page.locator('#party .pf > .ufr')).toHaveCount(0);
   await expect(page.locator('#party .ppet > .tnb')).toHaveCount(0);
 
   // An aura's own tooltip, on the partner's row.
