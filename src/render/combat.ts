@@ -871,13 +871,16 @@ export class Choreo {
         const v = vid ? byUnit.get(vid) : undefined;
         const stands = !!v && v.mate !== f.afk && !this.isDown(v.mate, f);
         const melee = !!v && v.spec.look.attack === 'melee';
-        const key = `${a}|${vid ?? ''}|${mode}|${stands && !melee ? 1 : 0}`;
+        // A totem (Stoneclaw…) is a victim who stands and doesn't fight in melee: the monster walks to it.
+        const post = vid && !v ? this.totems.get(vid) : undefined;
+        const key = `${a}|${vid ?? ''}|${mode}|${(stands && !melee) || post ? 1 : 0}`;
         let e = this.eases[i];
         if (!e || e.key !== key) {
           const cur = e ? this.easeAt(e, t) : 0;
           let to: number;
           if (mode === 'ranged') to = Math.max(0, Math.min(STAND_BACK, FOE_MAX_X - spot));
           else if (v && stands && !melee) to = Math.min(0, v.home + (f.reach ?? 15) - anchor);
+          else if (post) to = Math.min(0, post[0] + (f.reach ?? 15) - anchor);
           // Against a melee victim (or none) it holds where it is, back at its spot from a stand or a flee.
           else to = this.resume[i] ?? Math.min(cur, 0);
           this.resume[i] = null;
@@ -1899,7 +1902,11 @@ export class Choreo {
   private victimRight(f: FightIn, byUnit: ReadonlyMap<string, Fighter>, foeUnit: string | undefined, x: number): boolean {
     const vid = foeUnit ? f.victim?.(foeUnit) : null;
     const v = vid ? byUnit.get(vid) : undefined;
-    return !!v && (this.places.get(v.mate)?.x ?? v.home) > x;
+    if (!v) {
+      const post = vid ? this.totems.get(vid) : undefined;
+      return !!post && post[0] > x;
+    }
+    return (this.places.get(v.mate)?.x ?? v.home) > x;
   }
 
   /** A monster's hand (where its spell leaves): in front of it, the side it faces. */
