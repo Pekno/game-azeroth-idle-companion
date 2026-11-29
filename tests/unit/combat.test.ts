@@ -752,6 +752,23 @@ describe('the monsters on their own: casting, shooting, standing back, fleeing',
     run(g, 0, 1500, () => ({ victim: () => 'foe0' }));
     expect(g.choreo.step(g.base(1520, { victim: () => 'foe0' })).acts.get(g.tank)!.x).toBeCloseTo(216 - 15, 5);
   });
+
+  it('has a monster hitting a totem walk to it, and hold when its victim is a melee member', () => {
+    const post = 'totem:hero:earth';
+    const totems = new Map<string, readonly [number, number]>([[post, [150, 144]]]);
+    const h = trio();
+    const fr = run(h, 0, 2500, () => ({ victim: (id) => (id.startsWith('foe') ? post : 'foe0'), totems, reach: 15 }));
+    expect(fr.foes[0].x).toBeCloseTo(150 + 15, 0);
+    expect(fr.foes[1].x).toBeCloseTo(236 - (216 - 165), 0);
+    // The same monster against the tank, a melee member: it holds at its spot.
+    const g = trio();
+    const held = run(g, 0, 2500, () => ({ victim: (id) => (id.startsWith('foe') ? 'm:Bouclidur' : 'foe0'), totems, reach: 15 }));
+    expect(held.foes[0].x).toBeCloseTo(216, 4);
+    // A totem with no spot (a scene that draws none): it holds too.
+    const k = trio();
+    const none = run(k, 0, 2500, () => ({ victim: (id) => (id.startsWith('foe') ? post : 'foe0'), reach: 15 }));
+    expect(none.foes[0].x).toBeCloseTo(216, 4);
+  });
 });
 
 /* ---------- a Polymorph: the sheep ---------- */
