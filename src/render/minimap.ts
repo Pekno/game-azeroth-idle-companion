@@ -34,6 +34,12 @@ function turn(key: string, x: number, y: number): void {
   last = { key, x, y };
 }
 
+/**
+ * The client shows its 32×32 arrow texture at 32 px on a ≈ 140-px minimap; ours is 112 px, so the texture is 25.6 screen px and the
+ * 17-texture-pixel visible part 13.6. The slice is spec'd 16 units wide (`ui-spec.ts`), so it is shrunk to 6.8 / 16 of that.
+ */
+const ARROW_SCALE = 6.8 / 16;
+
 const tinted = new Map<string, HTMLCanvasElement>();
 /** The client's minimap arrow (smoothed, from its native twin) at the middle, turned the way the map moves; pale for the ghost, with a blue glow while the hearthstone is cast. */
 function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void {
@@ -63,7 +69,7 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
     c.fill();
     c.globalAlpha = 1;
   }
-  const w = uiIconSide('minimapArrow') * k;
+  const w = uiIconSide('minimapArrow') * ARROW_SCALE * k;
   const h = (w * img.height) / img.width;
   c.save();
   c.imageSmoothingEnabled = true;
