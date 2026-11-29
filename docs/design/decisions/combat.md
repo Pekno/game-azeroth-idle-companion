@@ -250,7 +250,7 @@ Part of the design docs (docs/design.md).
 - Totems and vulnerabilities: the `damageTakenFlat` vulnerabilities (Mark of Flames, Flame Buffet, Judgement of the Crusader…) are activated, A/B'd on the dungeons and raids, and the creatures whose effects stay display-only are listed; Fire Nova Totem follows the dump's spell (one explosion, its threat); a monster hitting Stoneclaw Totem walks to it; the water totem's placement behind the shaman is fixed; a dungeon e2e spec checks the totems on screen.
   Two shamans' same-totem auras do not stack (Classic's rule: the stronger applies, and a blocked weaker one comes back when the stronger totem goes).
   Built 29 Nov 2026 (issue #13).
-  13 Nov 2026 (issue #59, to build).
+  13 Nov 2026 (issue #59 of the earlier repository, now #13; to build).
 - A partner casts their form or stance for real when they join (the hero's cast: its time, its mana, the global cooldown) and keeps it after, as the hero does.
   13 Nov 2026 (issue #61, to build).
   Settled in the plan (16 Nov 2026, « OK with all recommendations »): in a zone the join cast is a real cast phase (the group waits, the cast pose shows; a warlock partner's first demon is a real 10 s summon); in a dungeon it plays during the partner's arrival; the dungeon's free floor before a pull (90 % life and mana) is #63's and stays.
