@@ -156,7 +156,7 @@ Part of the simulation's docs (docs/sim.md).
     since the second pass it also counts Stoneskin, Healing Stream and the other totems (next bullet).
     The road's estimate keys carry `Player.totems`.
     **Flat damage taken**: `damageTakenFlat` now works for a reduction (a negative amount: the Stoneskin totems, Stone Skin, Shadow Barrier), per school (`UnitStats.damageTakenFlat`), before the percents and the armor in `strike` (CMaNGOS's MeleeDamageBonusTaken);
-    a vulnerability (Mark of Flames, Flame Buffet, Judgement of the Crusader) stays shown only, a balance call of its own; one that counts its uses is played (Hemorrhage, `docs/sim/combat-engine.md`).
+    a vulnerability (Mark of Flames, Flame Buffet, Judgement of the Crusader) is played too (2026-11-29, issue #13): its flat points go on the melee blows of its school and, scaled by the spell's coefficient, on the spells of its school (`spellTakenFlat`, CMaNGOS's SpellBaseDamageBonusTaken); a reduction stays on the melee blows only (known gap, `docs/sim/combat-engine.md`).
   - **Every Classic totem** (2026-11-03, second pass; the owner: « all should and need to be modelized since we use real simulation »).
     The 22 trainable lines are imported (`docs/content/content-model.md` « Totems »: earth Earthbind, Stoneclaw, Strength of Earth, Stoneskin, Tremor; fire Searing, Fire Nova, Magma, Flametongue, Frost Resistance; water Healing Stream, Mana Spring, Poison Cleansing, Disease Cleansing, Fire Resistance; air Grounding, Nature Resistance, Windfury, Windwall, Grace of Air, Tranquil Air, Sentry).
     `TotemDrop` carries `trigger` (`totemTriggerOf`: the spell a totem's `periodicTrigger` passive casts).
@@ -172,7 +172,8 @@ Part of the simulation's docs (docs/sim.md).
     The owner's profile counts Searing, Magma and Fire Nova (one blast per cooldown), Windfury's extra attacks and Flametongue's fire per landed blow;
     `whiteDps` takes the flat cuts off each landed blow (melee and ranged).
     Not counted: Earthbind, Tremor, the cleansings, Grounding, Stoneclaw.
-    Not played: Fire Nova's creature's second spell (a threat pulse).
+    Fire Nova follows the dump's one explosion and its threat (a test checks that the totem writes no other record and that no foe's threat map holds it).
+    **Two shamans' same-totem auras do not stack** (Classic's rule): the stronger copy applies (`applyAura` blocks the weaker); when the stronger totem retires, the blocked weaker one is resolved again at once (`retire`), on living members only.
     The defaults are unchanged (60-seed comparisons: Searing is the best solo fire totem, Windfury then Grace of Air grouped, no air totem solo).
   - **A hero with nothing to strike with** (`heroRotation`): a default bar (`Player.bar === null`) that resolves to no damaging or healing line yet (a mage's Fireball is not in his spec's rotation until he learns Frostbolt at 4; a feral druid learns his forms at 10) also plays the class's start lines, so a first-level hero is never left to his fists.
     A bar the player arranged has no fallback.
