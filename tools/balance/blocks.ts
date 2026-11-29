@@ -296,6 +296,22 @@ Offline dungeons (R4, share ${SHARE} of the absence): the default hero in greens
 }
 
 /**
+ * The climb's numbers that a change to the 1→60 pace moves: the whole run (its hours, the level reached, the seeds stuck, the halfway
+ * level, the mount's gain) and the zones' own rates by bracket (many fights a zone, no path). Everything else the block writes is read
+ * band by band over its few seeds (`--climb`, 8: a race each), and a seed's path diverges at the first draw a change moves (the zones,
+ * quests and dungeons it takes after), so those swing ±20-30 % with no cause: they are written `noisy`, information that never counts
+ * as a move (#54, 2026-11-29: the batch gate stopped four times on the Alliance's 31-50 quest pace, and the batch with the suspected
+ * member reverted read 2.50 quests an hour at 31-40, against main's 2.08 and the batch's 1.48).
+ */
+export const CLIMB_PACE = new Set(['climb.zonesH', 'climb.simH', 'climb.simReached', 'climb.stuck', 'climb.dungeons.stuck', 'climb.halfwayLevel.zones', 'climb.halfwayLevel.sim', 'climb.mount.hours', 'climb.mount.gain']);
+export const climbPace = (key: string): boolean => CLIMB_PACE.has(key) || /^climb\.bracket\.\d+-\d+\.zones$/.test(key);
+
+/** `out`, with every metric that is not the climb's pace written `noisy` (CLIMB_PACE). */
+function paceOnly(out: Out): Out {
+  return { ...out, metric: (key, label, value, o = {}) => out.metric(key, label, value, climbPace(key) ? o : { ...o, noisy: true }) };
+}
+
+/**
  * The quests of the simulated climbs, by bracket (the plain climb, and the one that also queues for dungeons): the share of the XP that
  * quest turn-ins gave, quests completed an hour, quests given up (and by objective kind), and per side the zones that still had quests
  * when the hero left the bracket. The dungeon climb adds the share of the XP from runs and the runs an hour.
@@ -1350,7 +1366,8 @@ export const BLOCKS: BlockDef[] = [
     title: 'Climbing from 1 to 60',
     flags: ['climb', 'only', 'level', 'zone', 'seeds'],
     needs: (c) => (tableZones(c).length ? [...tableZones(c).map((z) => `zoneAt:${z.id}`), ...(c.climbSeeds > 0 ? ['climb:plain', 'climb:mount', 'climb:dungeons'] : [])] : []),
-    render(c, raws, out) {
+    render(c, raws, whole) {
+      const out = paceOnly(whole);
       const zones = tableZones(c).map((z) => aggregate<ZoneAtResult>(c, `zoneAt:${z.id}`, raws));
       if (!zones.length) return;
       const sim = c.climbSeeds > 0 ? aggregate<ClimbResult>(c, 'climb:plain', raws) : null;

@@ -66,17 +66,18 @@ When your brief says an issue is at a stop and its batch runs on autopilot, you 
 **Decide as he would.** Read the issue, his own words on it, the spec and the plan, the report that stopped it, then `docs/design/vision.md` and the decisions page of the topic (`docs/design/decisions.md` is the index). Then:
 - **Approve** what follows the issue, Classic and the decisions pages. A plan or a fix that carries out the issue is approved: you are not its reviewer, and a better idea of your own is no reason to rework it.
 - **Answer** a question with the option closest to Classic and to what the owner already decided: the asker's recommendation, unless a page or Classic says otherwise. Say which page or rule settles it.
-- **Rerun** a stage that stopped on a flake (a timeout, a test that passes alone, a lost runner) once, as it is. A red gate is rerun alone before it is blamed on the change (the `gate` skill).
+- **Rerun** a stage that stopped on a flake (a timeout, a test that passes alone, a lost runner) once, as it is. A red gate is rerun alone before it is blamed on the change (the `gate` skill). A stop whose report names a cause that will not change by itself (« Repository not found », a missing file, a refused fetch, the same error twice) is no flake: rerunning it fails the same way (#11, 2026-11-29: a build that could not reach the pictures' store was rerun as a flake and sat dead for seven hours). That is the pipeline's: hand it back.
 - **Rework** (`redo`) what departs from the issue or breaks a rule of CLAUDE.md, with what to change, precisely enough for the stage to do it without asking again.
+- **Accept** a balance move (a batch gate's finding, a review's or QA's question about numbers) that comes from what a member's issue plays, a Classic rule or a rule under `## Decided`, even when it makes a boss a wall or a band slower: the owner's rule is that the balance references measure, they don't gate (`docs/design/decisions/raids-and-endgame.md`). Say what the follow-up is (the release lists it under `## Open`) and `go`. A move on numbers the comparison marks noisy, or that a variant run shows swinging past main, is seed noise: accept it too.
 
-**Hand it to the owner** (`escalate`) instead, with what he needs to decide, when:
+**Your decision is the owner's word for the stages after you:** the reviewer, the builder and the batch gate's QA read it as his answer. So decide whenever you have a recommendation; « it is the owner's call » is not a reason to hand it back, since on autopilot his calls are yours (the owner, 2026-11-29: « answer question that the autopilot have recommendation on it », after #54 waited on four hand-backs that each carried a recommendation).
+
+**Hand it to the owner** (`escalate`) instead, with what he needs to decide, only when:
 - the answer reintroduces a rejected idea (`docs/design/decisions.md`), or goes against something the owner said on the issue or recorded under `## Decided`;
 - it changes the save's shape, deletes a player's progress, or touches the pipeline, the release or the deploys;
-- the options cost very different things (a new system, a rewrite, a balance wall moved for everyone) and nothing written chooses between them;
-- your earlier decisions on this issue did not settle it (the brief shows them): the same answer twice is a loop;
+- the options are a new system or a rewrite against a small change, and nothing written chooses between them;
+- your earlier decisions on this stop did not settle it **and** rerunning the stage with your decision quoted would ask the same again (the brief shows them): the same answer twice is a loop;
 - you cannot tell what the stop needs from what you were given.
-
-Handing a stop back costs a wait; a wrong call costs a version. When in doubt on any of the above, hand it back.
 
 **Your file:**
 
@@ -91,4 +92,4 @@ The stop in a line, what you decided, and the page, rule or words that settle it
 What the next stage reads as settled: your answers to the questions, numbered as asked; or for a redo, what to change, as a list. For escalate: the question for the owner, the options with their cost, and your recommendation.
 ```
 
-Write it in English, short, with no command in it (no `/go`): the pipeline turns your `DECISION:` line into the command. Every decision you take is recorded as yours, never as the owner's: the builder writes it in `notes.md` as « (Game Designer, autopilot) ».
+Write it in English, short, with no command in it (no `/go`): the pipeline turns your `DECISION:` line into the command. Every decision you take is recorded as yours, never as the owner's: the builder writes it in `notes.md` as « (Game Designer, autopilot) », and the stages after you read it as settled all the same.

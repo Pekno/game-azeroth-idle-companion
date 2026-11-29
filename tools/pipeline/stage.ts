@@ -77,6 +77,7 @@ import {
   onCommand,
   onDone,
   onLabeled,
+  commandText,
   parseCommand,
   parseWip,
   promote,
@@ -431,8 +432,9 @@ function route(): void {
     // Only the repository's owner drives the pipeline, whatever the workflow's own filter says.
     if (ev.comment.user.login !== ev.repository?.owner.login) return console.log('Not the owner: ignored.');
     const on = `repos/{owner}/{repo}/issues/comments/${ev.comment.id}/reactions`;
+    const body = commandText(ev.comment.body);
     // `/auto`, `/auto off`: the batch's autopilot (the Game Designer decides its stops for the owner), on its tracking issue.
-    const auto = parseAuto(ev.comment.body);
+    const auto = parseAuto(body);
     if (auto) {
       react(on, 'eyes');
       const e = toggleAuto(issue.number, labels, auto.on);
@@ -440,7 +442,7 @@ function route(): void {
       return react(on, e.comment && !batchOf(labels) ? 'confused' : '+1');
     }
     // `/batch <topic>`, `/batch off` (#282): in or out of a batch, the tracking issue made the first time.
-    const said = parseBatch(ev.comment.body);
+    const said = parseBatch(body);
     if (said) {
       react(on, 'eyes');
       if ('invalid' in said) {
@@ -458,8 +460,17 @@ function route(): void {
       else if (joined) autopilot(issue.number);
       return react(on, e.add.length + e.remove.length > 0 ? '+1' : 'confused');
     }
-    const cmd = parseCommand(ev.comment.body, ev.comment.id);
-    if (!cmd) return console.log('Not a command: ignored.');
+    const cmd = parseCommand(body, ev.comment.id);
+    if (!cmd) {
+      // An answer with no command, at a stop of a batch on autopilot, goes to the Game Designer with the owner's words, who takes
+      // the decision they ask for (#54, 2026-11-29: « Question 2: A, I accept Firemaw… » had no `/go`, and nothing moved for an
+      // hour). Anywhere else a plain comment moves nothing.
+      const pilot = stopOf(labels) ? autopilotOf(issue.number, labels) : null;
+      if (!pilot) return console.log('Not a command: ignored.');
+      react(on, 'eyes');
+      decide(issue.number, labels, pilot);
+      return react(on, '+1');
+    }
     // Eyes at once (seen), then what came of it, on the command's own comment.
     const e = onCommand(cmd, issue.number, labels, board(), wip, membersOf(isTracker(labels) ? batchOf(labels) : null));
     if (e) react(on, 'eyes');

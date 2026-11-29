@@ -49,7 +49,8 @@ Every member of a batch passed its own gates and QA, with no balance block, and 
 
 1. **Read the comparison:** what moved beyond the seeds' noise (the comparison says which moves are significant), and by how much.
 2. **Attribute each move:** which member's paths reach what moved (a sim rule, a config number, a zone), and whether that member's spec or QA report meant it. A move none of them meant is a finding, with the member most likely behind it.
-3. Change nothing and run no balance block yourself: if a move needs the suspect member switched off to be sure, say so as a finding.
+3. **Weigh it by the owner's rule: the balance references measure, they don't gate** (`docs/design/decisions/raids-and-endgame.md`). A move that comes from what a member sets out to play, a Classic rule now played, is meant even when it makes a boss a wall or a band slower: record it with its member, put its follow-up under `## Open`, and pass. A metric the comparison marks noisy (the climb's numbers band by band, over its few seeds) never stops the gate, and neither does a move the owner, or on autopilot the Game Designer, accepted (your brief quotes them). `changes` is for what looks like a bug; `question` only for a call nothing written settles (#54, 2026-11-29: the gate stopped four times, on a wall a member's Classic rule made and on band-by-band seed noise).
+4. Change nothing and run no balance block yourself: if a move needs the suspect member switched off to be sure, say so as a finding.
 
 Report: `VERDICT: pass`, `changes` (a move looks unintended: name the member) or `question` (a call for the owner), then `SUMMARY:`, then `## Measured` (block, metric, main, batch, move, the member behind it), `## Not measured` (the heavy blocks listed as not run) and `## Findings` (numbered; « None. »). The first line is the verdict, exactly.
 
