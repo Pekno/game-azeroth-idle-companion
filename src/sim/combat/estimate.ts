@@ -750,7 +750,7 @@ export function heroShares(party: readonly Unit[], foes: readonly Unit[], hero: 
  * FIRST_THREAT: a crumb of threat does not take the monster off the hero, so a first threat counts only from 5 threat.
  * LEAD_MIN_SEC: a lead under one second is noise and gives the pet no window (seconds).
  * The plan's plain rule (`threatBy > 0`, no floor) was measured at 64 / 108 at level 8 and 0.91 at level 17: both of the plan's tests fail.
- * Kept and confirmed by the owner (issue #15).
+ * Kept and confirmed by the owner (his answer on issue #15, option a).
  */
 const FIRST_THREAT = 5;
 const LEAD_MIN_SEC = 1;
