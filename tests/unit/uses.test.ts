@@ -237,6 +237,8 @@ describe('Evocation', () => {
     expect(back.player.spellCds[evo.id]).toBe(saved.spellCds[evo.id]);
     // It ends: the key goes with the last millisecond.
     g.player.spellCds[evo.id] = CONFIG.tickMs;
+    // (The ledger the next pull reads holds it too, until its game time: let it pass.)
+    g.battleRez.spells.clear();
     g.step();
     expect(evo.id in g.player.spellCds).toBe(false);
     g.group[0].mana = 4;

@@ -395,8 +395,8 @@ describe('determinism', () => {
     expect(done).toBe(true);
     simulate(live, 2 * MIN);
     expect(live.player.attuned).toEqual([NAXX]);
-    // (Seed 5: its kills in these two minutes add rep on top of the 9,000; with seed 41 none fall in them, after #246's roots changed the fights' course.)
-    expect(live.player.reputations[DAWN]).toBeGreaterThan(9_000);
+    // (The naked level-60 warrior kills slowly since a pull carries its cooldowns, #67: no Bloodrage at each one; no rep is asked of the two minutes, the replay is the point.)
+    expect(live.tick).toBeGreaterThan(2 * MIN / CONFIG.tickMs);
     expect(live.journal.map((j) => j.cmd.type)).toEqual(expect.arrayContaining(['turnIn', 'buyAttunement']));
     const again = replay({ seed: 5, content: CONTENT, save }, live.journal, live.tick);
     expect(fingerprint(again)).toBe(fingerprint(live));
