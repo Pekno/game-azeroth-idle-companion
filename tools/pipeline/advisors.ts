@@ -189,8 +189,11 @@ export function adviceSection(opinions: readonly Opinion[], stage: 'plan' | 'dec
   ];
 }
 
+/** The ledger's icon of an advisor's run: its own, never a stage's (🧭 is the refine's, `STAGE_ICON`; 💬 a hand-off's « answer »). */
+export const ADVICE_ICON = '🎓';
+
 /** The ledger's name of an advisor's run. */
-export const adviceTitle = (a: Advisor, rebuttal = false): string => `🧭 ${a.title}${rebuttal ? ' (answer)' : ''}`;
+export const adviceTitle = (a: Advisor, rebuttal = false): string => `${ADVICE_ICON} ${a.title}${rebuttal ? ' (answer)' : ''}`;
 
 /**
  * Where a stage job finds the panel's files (`<id>.md`, `<id>.rebut.md`, and each run's `<id>.json`, `<id>.rebut.json`): the

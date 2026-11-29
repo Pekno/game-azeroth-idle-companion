@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { branchPlan, homeDir, hosted, ownEnv, releaseEnv, takeReleaseToken, toolsFor } from '../../tools/pipeline/pc.ts';
-import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, CALL_SCORE, composeAdviceBrief, composeRebuttalBrief, disagrees, MAX_ADVISORS, type Opinion, panelText, scoreOf, STANCES, stanceOf } from '../../tools/pipeline/advisors.ts';
+import { STAGE_ICON } from '../../tools/pipeline/lib.ts';
+import { ADVICE_DIR, ADVICE_ICON, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, CALL_SCORE, composeAdviceBrief, composeRebuttalBrief, disagrees, MAX_ADVISORS, type Opinion, panelText, scoreOf, STANCES, stanceOf } from '../../tools/pipeline/advisors.ts';
 import { assetsSource, copyFromMain } from '../../tools/workflow/lib.ts';
 import {
   adoptable,
@@ -2249,8 +2250,10 @@ describe('the advisors: who weighs in before a plan or a decision', () => {
     expect(section).toContain("## The advisors' opinions");
     expect(section).toContain('`## Advisors`');
     expect(section).toContain('I move.');
-    expect(adviceTitle(ux)).toBe('🧭 UX/UI designer');
-    expect(adviceTitle(ux, true)).toBe('🧭 UX/UI designer (answer)');
+    expect(adviceTitle(ux)).toBe('🎓 UX/UI designer');
+    expect(adviceTitle(ux, true)).toBe('🎓 UX/UI designer (answer)');
+    // Its own icon: in the ledger an advisor's row is never read as a stage's (#53, 2026-11-29: they read as « 🧭 Refine »).
+    expect(Object.values(STAGE_ICON)).not.toContain(ADVICE_ICON);
   });
 
   it('has a definition for every advisor, read-only, and the chairs told to weigh them', () => {
