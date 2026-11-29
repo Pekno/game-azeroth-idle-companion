@@ -1098,7 +1098,7 @@ describe('every family × school of the choreography has its effect: nothing is 
     expect(bleeds().every((x) => x === 290)).toBe(true);
   });
 
-  it('an effect on the target follows the target, left-facing too', () => {
+  it('an effect on the target follows the target when it moves, a left-facing caster too', () => {
     const d = new FxDirector();
     const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;
     const fl = (x: number): Flash => flash('release', fxOf('afflict', 'shadow'), 0.1, { x: 100, tx: x, tfeet: 144, body: 'u1', tbody: 'f0', left: true });
@@ -1109,6 +1109,21 @@ describe('every family × school of the choreography has its effect: nothing is 
     const moved = live().map((l) => l.fx.options.x ?? 0);
     expect(moved.length).toBeGreaterThan(0);
     expect(moved.some((x, i) => x - start[i] === 30)).toBe(true);
+  });
+
+  it('target-side effects (Cold Snap’s ice, Earth Shock’s jolt, a mark) follow the target, not the caster', () => {
+    for (const [label, fx] of [['coldSnap', fxOf('buff', 'frost', { utility: 'coldSnap' })], ['earthShock', fxOf('buff', 'nature', { look: 'earthshock' })], ['mark', fxOf('afflict', 'shadow')]] as const) {
+      const d = new FxDirector();
+      const live = (): Array<{ fx: { options: { x?: number; y?: number } } }> => (d as unknown as { live: never[] }).live;
+      const frame = (tx: number): FightFrame => ({ ...empty(), flashes: [flash('release', fx, 0.1, { x: 100, tx, tfeet: 144, body: 'u1', tbody: 'f0' })], bodies: new Map([['u1', [100, 144]], ['f0', [tx, 144]]]) });
+      d.step(frame(216), [], 10, 1);
+      const start = live().map((l) => l.fx.options.x ?? 0);
+      d.step(frame(246), [], 10, 1);
+      const moved = live().map((l) => l.fx.options.x ?? 0);
+      // Each moves by exactly the target's 30 px, while the caster (x = 100) stood still.
+      expect(moved.length, label).toBeGreaterThan(0);
+      moved.forEach((x, i) => expect(x - start[i]!, label).toBe(30));
+    }
   });
 
   it('the plain swing’s smear is dropped at 0.3 s, an ability’s runs its course', () => {
