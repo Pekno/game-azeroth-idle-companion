@@ -92,3 +92,45 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
   expect(await page.evaluate(() => (window as any).__ga.game.player.stats.pvpFights ?? 0)).toBe(fights);
   expect(errors).toEqual([]);
 });
+
+test('PvP: an enemy player under the engine’s Polymorph is drawn as a sheep', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': pvpSave() });
+  await inZone(page);
+  await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
+  await setSpeed(page, 4);
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const z = g.zone;
+    g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
+    z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight' && n.kind !== 'pvp') z.track[i] = { kind: 'fight' }; });
+    z.track.splice(z.outing + 2, 0, { kind: 'pvp', pvp: [
+      { name: 'Grumak', race: 'orc', cls: 'Guerrier', gender: 'm', role: 'dps', level: 15, gs: 0.05 },
+      { name: 'Zogra', race: 'orc', cls: 'Chasseur', gender: 'f', role: 'dps', level: 14, gs: 0.05 },
+    ] });
+    g.touch('tracker');
+  });
+  await expect.poll(() => page.evaluate(() => {
+    const z = (window as any).__ga.game.zone;
+    return z.phase === 'fight' && !!z.fight?.pvp;
+  }), { timeout: 120_000, intervals: [20] }).toBe(true);
+  // Frozen, the engine's own Polymorph laid on the first enemy player by the hero (the same call the cast makes), then a few frames drawn.
+  await setSpeed(page, 0);
+  const sheep = await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const combat = g.zone.fight.combat;
+    const spell = Object.values(g.content.spells as Record<string, any>).find((s) => s.morph && s.breaksOnDamage && /^Polymorph$/.test(s.name));
+    const by = [...combat.units.values()].find((u: any) => u.side === 'party');
+    const to = combat.foes.find((u: any) => u.kind === 'mate');
+    if (!spell || !by || !to) return false;
+    combat.layAuras(by, spell, to);
+    return to.auras.some((a: any) => a.spell.morph);
+  });
+  expect(sheep).toBe(true);
+  await setSpeed(page, 1);
+  await page.waitForTimeout(700);
+  await setSpeed(page, 0);
+  await page.screenshot({ path: `${SHOTS}/pvp-polymorph.png` });
+  expect(errors).toEqual([]);
+});
