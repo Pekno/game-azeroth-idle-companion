@@ -34,9 +34,12 @@ describe('the new class lines', () => {
     expect(spell(1463).effects[0]).toMatchObject({ aura: 'absorb', manaPerPoint: 2, misc: 1 });
     expect(spell(1022).effects).toMatchObject([{ aura: 'immuneSchool', misc: 1, target: 'ally' }, { aura: 'pacify', target: 'ally' }]);
     expect(spell(24905).effects[0]).toMatchObject({ aura: 'armorBasePct', min: 360, misc: 1 });
-    // A creature's mana leech, reflect and healing taken stay unplayed, as they were (its power drains and burns are played since the raid walls: `powerDrain`, `powerBurn`), but Magic Reflection (20619: Majordomo's script-target spell, aura 28).
+    // A creature's mana leech, reflect and healing taken stay unplayed, as they were (its power drains and burns are played since the raid walls: `powerDrain`, `powerBurn`), but Magic Reflection (20619: Majordomo's script-target spell, aura 28),
+    // and a rogue's poison's proc, a class spell's own (Wound Poison's healing taken, #11).
+    const poisonProcs = new Set(Object.values(CONTENT.spells).flatMap((s) => (s.line ? s.effects.flatMap((e) => (e.kind === 'weaponEnchant' && e.proc?.spell ? [e.proc.spell] : [])) : [])));
+    expect(poisonProcs.has(13218)).toBe(true);
     for (const s of Object.values(CONTENT.spells)) {
-      if (s.line || s.id === 20619) continue;
+      if (s.line || s.id === 20619 || poisonProcs.has(s.id)) continue;
       for (const e of s.effects) expect(e.kind === 'aura' && (e.aura === 'manaLeech' || e.aura === 'reflect' || e.aura === 'healingTakenFlat'), `${s.id} ${s.name}`).toBe(false);
     }
   });

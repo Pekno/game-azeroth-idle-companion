@@ -143,3 +143,78 @@ describe('a blow breaks a root only by the dump’s flag', () => {
     expect(b.auras.some((a) => a.kind === 'root' && a.id === frost.id)).toBe(true);
   });
 });
+
+describe('a rooted monster turns on a unit at it', () => {
+  const toOf = (f: Fight, to: Unit, from = 0, to2 = Infinity): number =>
+    f.log.filter((r) => r.by === 'boss' && r.spell === 0 && BLOWS.has(r.kind) && r.to === to.id && r.t >= from && r.t < to2).length;
+
+  it('strikes the unit at it while its victim is out of reach, keeps its victim, and goes back to it', () => {
+    const mage = mate('Mage', 60, 'dps', 'Mage');
+    const rogue = mate('Voleur', 60, 'dps', 'Rogue');
+    const b = walker();
+    const f = fightIn(contentWith(), [inert(mage), rogue], [b], 3);
+    b.threat.set(mage.id, 1e6);
+    b.target = mage.id;
+    rootOn(b);
+    f.advance(ROOT_END - 500);
+    expect(b.target).toBe(mage.id);
+    expect(toOf(f, rogue, 0, ROOT_END)).toBeGreaterThan(0);
+    expect(toOf(f, mage, 0, ROOT_END)).toBe(0);
+    f.advance(ROOT_END + 6000);
+    expect(toOf(f, mage, ROOT_END)).toBeGreaterThan(0);
+  });
+
+  it('strikes the unit at it with the most threat', () => {
+    const mage = mate('Mage', 60, 'dps', 'Mage');
+    const rogue = mate('Voleur', 60, 'dps', 'Rogue');
+    const war = mate('Guerrier', 60, 'dps', 'Warrior');
+    const b = walker();
+    const f = fightIn(contentWith(), [inert(mage), rogue, war], [b], 3);
+    b.threat.set(mage.id, 1e6);
+    b.target = mage.id;
+    b.threat.set(rogue.id, 10);
+    b.threat.set(war.id, 500);
+    rootOn(b);
+    f.advance(ROOT_END - 500);
+    expect(toOf(f, war, 0, ROOT_END)).toBeGreaterThan(0);
+    expect(toOf(f, rogue, 0, ROOT_END)).toBe(0);
+  });
+
+  it('a lone caster at range still sees no blow during the root', () => {
+    const mage = mate('Mage', 60, 'dps', 'Mage');
+    const b = walker();
+    const f = fightIn(contentWith(), [inert(mage)], [b], 3);
+    rootOn(b);
+    f.advance(ROOT_END - 500);
+    expect(whites(f, 'boss', 0, ROOT_END)).toEqual([]);
+  });
+});
+
+describe('a rooted monster’s melee spells follow the same target', () => {
+  const melee = (): SpellDef => spell([strike(undefined, [1, 1])], { dmgClass: 'melee', school: 'physical' });
+  const setup = (withRogue: boolean) => {
+    const s = melee();
+    const mage = mate('Mage', 60, 'dps', 'Mage');
+    const rogue = mate('Voleur', 60, 'dps', 'Rogue');
+    const b = boss([cast(s, { initial: [1000, 1000], repeat: [1000, 1000] })], { dmg: [5, 5] });
+    const f = fightIn(contentWith(s), withRogue ? [inert(mage), rogue] : [inert(mage)], [b], 3);
+    b.threat.set(mage.id, 1e6);
+    b.target = mage.id;
+    rootOn(b);
+    return { s, f, rogue };
+  };
+
+  it('lands on the unit at it during the root', () => {
+    const { s, f, rogue } = setup(true);
+    f.advance(ROOT_END - 500);
+    const hits = f.log.filter((r) => r.spell === s.id && r.t < ROOT_END);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((r) => r.to === rogue.id)).toBe(true);
+  });
+
+  it('is not cast at all with only the caster at range', () => {
+    const { s, f } = setup(false);
+    f.advance(ROOT_END - 500);
+    expect(castTimes(f, 'boss', s.id).filter((t) => t < ROOT_END)).toEqual([]);
+  });
+});

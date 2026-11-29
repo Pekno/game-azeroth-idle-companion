@@ -14,6 +14,9 @@ import { placeSpell } from '../../src/sim/trainer.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import type { Item, Role } from '../../src/sim/types.ts';
 import type { Unit } from '../../src/sim/combat/types.ts';
+import { recompute } from '../../src/sim/combat/auras.ts';
+import { castTime } from '../../src/sim/combat/spells.ts';
+import type { SpellDef } from '../../src/content/types.ts';
 
 /*
  * The rogue's poisons (sim/poisons.ts): the picks per hand (automatic by role, pinned, none), the hands that hold a weapon for
@@ -36,8 +39,12 @@ function until(g: Game, ok: () => boolean, max = 10 * MIN): number {
 }
 
 describe('the lines', () => {
-  it('Instant Poison and Deadly Poison are the rogue’s poison lines, on no bar and playable', () => {
-    expect(poisonLines(CONTENT, 'Voleur')).toEqual(['Instant Poison', 'Deadly Poison']);
+  it('Instant, Deadly, Crippling, Mind-numbing and Wound Poison are the rogue’s poison lines, on no bar and playable', () => {
+    expect(poisonLines(CONTENT, 'Voleur')).toEqual(['Instant Poison', 'Deadly Poison', 'Crippling Poison', 'Mind-numbing Poison', 'Wound Poison']);
+    for (const line of poisonLines(CONTENT, 'Voleur')) {
+      expect(usesOf(CONTENT, 'Voleur', line).has('poison')).toBe(true);
+      expect(onBar(CONTENT, 'Voleur', line)).toBe(false);
+    }
     expect(poisonLines(CONTENT, 'Guerrier')).toEqual([]);
     expect(poisonsDef(CONTENT, 'Voleur')!.label).toBe('Poisons');
     expect(usesOf(CONTENT, 'Voleur', 'Instant Poison').has('poison')).toBe(true);
@@ -55,6 +62,26 @@ describe('the lines', () => {
       expect(e.proc.school).toBe('nature');
       expect(CONTENT.spells[r.id].castMs).toBe(3000);
     }
+    // The trainer's other three (#11): each rank's proc is the spell the dump's enchantment names, with Classic's chance and aura.
+    const others: Array<[string, number, string, number[]]> = [
+      ['Crippling Poison', 30, 'slow', [20, 50]],
+      ['Mind-numbing Poison', 20, 'castSpeed', [24, 38, 52]],
+      ['Wound Poison', 30, 'healingTakenFlat', [32, 40, 48, 56]],
+    ];
+    for (const [name, chance, aura, levels] of others) {
+      const l = CONTENT.classSpells.Voleur.lines.find((x) => x.line === name)!;
+      expect(l.ranks.map((r) => r.level)).toEqual(levels);
+      for (const r of l.ranks) {
+        const e = poisonEnchantOf(CONTENT, CONTENT.spells[r.id])!;
+        expect(e.chance).toBe(chance);
+        const a = e.proc.effects.find((x) => x.kind === 'aura');
+        expect(a?.kind === 'aura' && a.aura).toBe(aura);
+        expect(a?.kind === 'aura' && (a.min ?? 0) < 0).toBe(true);
+      }
+    }
+    // Wound Poison stacks to 5, as the dump's StackAmount says.
+    const wound = poisonEnchantOf(CONTENT, CONTENT.spells[CONTENT.classSpells.Voleur.lines.find((x) => x.line === 'Wound Poison')!.ranks[0].id])!;
+    expect(wound.proc.effects.some((x) => x.kind === 'aura' && x.stacks === 5)).toBe(true);
     // A spell that is not a poison puts nothing on a weapon.
     expect(poisonEnchantOf(CONTENT, CONTENT.spells[CONTENT.classSpells.Voleur.lines.find((l) => l.line === 'Stealth')!.ranks[0].id])).toBeNull();
   });
@@ -130,9 +157,18 @@ describe('the pick', () => {
 
   it('the options: « Par défaut », every line (with its spell once learned), « Aucun »', () => {
     const young = rogue(12);
-    expect(poisonOptions(young, 'main').map((o) => [o.kind, o.label, !!o.spell])).toEqual([['auto', 'Par défaut', false], ['line', 'Poison instantané', false], ['line', 'Poison mortel', false], ['none', 'Aucun', false]]);
+    expect(poisonOptions(young, 'main').map((o) => [o.kind, o.label, !!o.spell])).toEqual([
+      ['auto', 'Par défaut', false], ['line', 'Poison instantané', false], ['line', 'Poison mortel', false], ['line', 'Poison affaiblissant', false],
+      ['line', 'Poison de distraction mentale', false], ['line', 'Poison douloureux', false], ['none', 'Aucun', false],
+    ]);
     const g = rogue(30);
-    expect(poisonOptions(g, 'off').map((o) => [o.value, !!o.spell])).toEqual([[null, false], ['Instant Poison', true], ['Deadly Poison', true], [NO_POISON, false]]);
+    expect(poisonOptions(g, 'off').map((o) => [o.value, !!o.spell])).toEqual([[null, false], ['Instant Poison', true], ['Deadly Poison', true], ['Crippling Poison', true], ['Mind-numbing Poison', true], ['Wound Poison', false], [NO_POISON, false]]);
+  });
+
+  it('at 24 Instant, Crippling and Mind-numbing Poison are learned; at 60 all five', () => {
+    const learned = (g: Game): string[] => poisonOptions(g, 'main').filter((o) => o.kind === 'line' && o.spell).map((o) => o.value as string);
+    expect(learned(rogue(24))).toEqual(['Instant Poison', 'Crippling Poison', 'Mind-numbing Poison']);
+    expect(learned(rogue(60))).toEqual(['Instant Poison', 'Deadly Poison', 'Crippling Poison', 'Mind-numbing Poison', 'Wound Poison']);
   });
 });
 
@@ -377,5 +413,99 @@ describe('the estimate', () => {
     const poi = unitDps(poisoned(30), foe);
     expect(poi).toBeGreaterThan(bare * 1.02);
     expect(poi).toBeLessThan(bare * 1.33);
+  });
+});
+
+describe('Mind-numbing Poison', () => {
+  const slowed = (...pcts: number[]): Unit => {
+    const u = dummy(30);
+    pcts.forEach((n, i) => {
+      u.auras.push({ id: 900 + i, kind: 'castSpeed', key: `cs${i}`, by: 'x', target: u.id, until: 1e9, amount: n, school: 'physical', stacks: 1, spell: CONTENT.spells[11398], effect: 0 });
+    });
+    recompute(u);
+    return u;
+  };
+  const cast25 = { ...CONTENT.spells[11398], castMs: 2500, mods: undefined } as unknown as SpellDef;
+
+  it('the rank 3 proc (−60) makes a 2.5 s cast last 4 s, not 6.25', () => {
+    const e = CONTENT.spells[11398].effects[0] as { aura?: string; min?: number };
+    expect([e.aura, e.min]).toEqual(['castSpeed', -60]);
+    expect(castTime(slowed(-60), cast25)).toBeCloseTo(4000, 5);
+  });
+
+  it('two negative auras multiply', () => {
+    expect(castTime(slowed(-60, -40), cast25)).toBeCloseTo(2500 * 1.6 * 1.4, 5);
+  });
+
+  it('a positive haste is unchanged', () => {
+    expect(castTime(slowed(25), cast25)).toBeCloseTo(2000, 5);
+    expect(castTime(slowed(), cast25)).toBe(2500);
+  });
+});
+
+describe('the trainer poisons in a fight', () => {
+  /** A rogue whose main hand carries the poison of this spell, sure to proc, against a dummy. */
+  const armed = (spellId: number): { u: Unit; foe: Unit; f: ReturnType<typeof fightOf> } => {
+    const u = mate('Voleur', 60, 'dps', 'Lame', null);
+    const e = poisonEnchantOf(CONTENT, CONTENT.spells[spellId])!;
+    u.poisons = { main: { ...e, chance: 100 } };
+    const foe = dummy(60, { hp: 1_000_000 });
+    return { u, foe, f: fightOf([u], [foe], 3) };
+  };
+
+  it('Wound Poison stacks to 5 on the target and lowers the heals it receives', () => {
+    const { foe, f } = armed(13230);
+    f.advance(30_000);
+    const w = foe.auras.filter((a) => a.kind === 'healingTakenFlat');
+    expect(w).toHaveLength(1);
+    expect(w[0].stacks).toBe(5);
+    expect(foe.stats.healTakenFlat).toBe(w[0].amount * 5);
+    expect(foe.stats.healTakenFlat!).toBeLessThan(0);
+  });
+
+  it('a heal a Wounded unit receives is cut by the flat amount times the heal’s coefficient', () => {
+    const total = (wound: boolean): number => {
+      const priest = mate('Prêtre', 60, 'heal', 'Priest');
+      const target = mate('Guerrier', 60, 'tank', 'Target');
+      target.hp = 10;
+      if (wound) {
+        const spell = CONTENT.spells[13224];
+        target.auras.push({ id: 13224, kind: 'healingTakenFlat', key: 'w', by: 'x', target: target.id, until: 1e9, amount: -135, school: 'nature', stacks: 5, spell, effect: 0 });
+        recompute(target);
+        expect(target.stats.healTakenFlat).toBe(-675);
+      }
+      const f = fightOf([priest, target], [dummy(60)], 3);
+      f.advance(10_000);
+      const r = f.log.find((x) => x.kind === 'heal' && x.by === priest.id && x.to === target.id) as { amount: number; over?: number };
+      return r.amount + (r.over ?? 0);
+    };
+    expect(total(true)).toBeLessThan(total(false));
+  });
+
+  it('Crippling Poison lists a slow on the target and changes no number', () => {
+    const { foe, f } = armed(3421);
+    f.advance(20_000);
+    expect(foe.auras.some((a) => a.kind === 'slow')).toBe(true);
+    expect(foe.stats.castSlow).toBe(1);
+    expect(foe.stats.healTakenFlat ?? 0).toBe(0);
+  });
+
+  it('Mind-numbing Poison lengthens the target’s casts', () => {
+    const { foe, f } = armed(11400);
+    f.advance(20_000);
+    expect(foe.auras.some((a) => a.kind === 'castSpeed')).toBe(true);
+    expect(foe.stats.castSlow).toBeCloseTo(1.6, 5);
+  });
+
+  it('the estimate prices a proc with no damage at nothing, never NaN', () => {
+    const foe = dummy(60);
+    const bare = unitDps(mate('Voleur', 60, 'dps', 'Lame', null), foe);
+    for (const id of [3421, 11400, 13230]) {
+      const u = mate('Voleur', 60, 'dps', 'Lame', null);
+      u.poisons = { main: poisonEnchantOf(CONTENT, CONTENT.spells[id])! };
+      const d = unitDps(u, foe);
+      expect(Number.isFinite(d)).toBe(true);
+      expect(d).toBeCloseTo(bare, 5);
+    }
   });
 });

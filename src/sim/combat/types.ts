@@ -75,6 +75,8 @@ export interface UnitStats {
   rangedHaste: number;
   /** Cast time bonus. */
   castSpeed: number;
+  /** Cast time factor of the slows (Mind-numbing Poison): each negative cast speed multiplies it by 1 + |n|/100, as the core does. */
+  castSlow: number;
   /** Percent damage done / taken by school (and `all`). */
   damageDone: SchoolPct;
   damageTaken: SchoolPct;
@@ -307,6 +309,8 @@ export interface Unit {
   instantAvoidK?: number;
   /** « Out of this cast »: the periodic casts (a channelled Inferno's pulses) this unit has moved out of, by `<caster>|<spell>`, until when. */
   out?: Map<string, number>;
+  /** Diminishing returns (diminishing.ts), by category: landings so far, when the last one ends, and the landing last counted (its key and duration). Fight-scoped, never saved. */
+  dr?: Partial<Record<'polymorph', { n: number; endAt: number; land?: string; ms?: number }>>;
   level: number;
   /** Stats without auras. */
   base: UnitStats;

@@ -3,6 +3,7 @@ import { initSheetTiming } from '../../src/assets/sheets.ts';
 import { readFileSync } from 'node:fs';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
+import { morphDisplays } from '../../src/content/displays.ts';
 import { enemyFormOf, fightSpec, formOf, tradePose, lyingFrame, mateSpec } from '../../src/render/actor.ts';
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import type { FightFrame, FightIn, FoeAct } from '../../src/render/combat.ts';
@@ -333,5 +334,31 @@ describe('the choreography does not aim at an enemy nobody sees', () => {
     for (t += 16; t <= 5000; t += 16) x = c.step(base(t)).acts.get(me)!.x;
     expect(c.front!.unseen).toBe(false);
     expect(x).toBeGreaterThan(167);
+  });
+});
+
+describe('an enemy mage’s sheep', () => {
+  beforeAll(() => initSheetTiming(JSON.parse(readFileSync('src/assets/sheets/timing.json', 'utf8'))));
+
+  it('has the transform looks in before the cast: the road ahead of an enemy mage loads them, a warrior’s does not', () => {
+    const sheep = morphDisplays(CONTENT);
+    const h = hero(3, ELWYNN, 20);
+    expect(sceneDisplays(h)).not.toEqual(expect.arrayContaining(sheep));
+    h.zone.track[1] = { kind: 'pvp', pvp: [enemy({ cls: 'Guerrier', level: 18 })] };
+    expect(sceneDisplays(h)).not.toEqual(expect.arrayContaining(sheep));
+    h.zone.track[1] = { kind: 'pvp', pvp: [enemy({ cls: 'Mage', level: 18 })] };
+    expect(sceneDisplays(h)).toEqual(expect.arrayContaining(sheep));
+  });
+
+  it('an enemy player under a morph is drawn from the sheep’s sheet, not the character’s (the sheet is not loaded here: the draw asks for it by display)', () => {
+    const g = hero(3, ELWYNN, 20);
+    const e = enemy({ cls: 'Mage', level: 18 });
+    const [display] = morphDisplays(CONTENT);
+    const list: Array<{ feet: number; draw: () => void }> = [];
+    const source = { enemies: [e], pets: [], specs: [{ sheet: null }], fight: undefined };
+    const frame = { foes: [act({ morph: display })] } as unknown as FightFrame;
+    pvpFoes({} as Ctx2D, g, 0, source as never, newWalk(), 300, frame, false, 1, list, [] as never);
+    expect(list.length).toBe(1);
+    expect(() => list[0].draw()).toThrow(new RegExp(`creature display ${display}\\b`));
   });
 });

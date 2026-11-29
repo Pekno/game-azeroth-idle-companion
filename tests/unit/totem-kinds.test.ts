@@ -3,6 +3,7 @@ import type { TotemElement } from '../../src/content/types.ts';
 import { CONTENT } from './helpers/content.ts';
 import { dummy, fightOf, hero, mate } from './helpers/combat.ts';
 import { armorReduction, refresh, ttk, unitDps, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { threatOf } from '../../src/sim/combat/threat.ts';
 import { profile } from '../../src/sim/combat/estimate.ts';
 import { totemDrops } from '../../src/sim/totems.ts';
 
@@ -100,6 +101,32 @@ describe('Magma and Fire Nova', () => {
     expect(novas()).toEqual([4000, 19_000]);
     // One blast of 396-442 + 3.4 a level + the spell power share, on each foe.
     expect(s.meter.bySpell.get(nova.id)!.n).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('Fire Nova is one explosion', () => {
+  it('writes the blast alone, and the foes’ threat on its owner is that blast’s', () => {
+    const s = shaman('Fire Nova Totem', 'fire');
+    const a = dummy(60, { id: 'a' });
+    const b = dummy(60, { id: 'b' });
+    const f = fightOf([s], [a, b], 3);
+    const totemId = idOf(s, 'fire');
+    const nova = s.totemDrops![0].trigger!;
+    f.advance(4000);
+    const mine = f.log.filter((r) => r.by === totemId && (landed(r) || r.kind === 'miss' || r.kind === 'resist'));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(new Set(mine.map((r) => r.spell))).toEqual(new Set([nova.id]));
+    for (const foe of [a, b]) {
+      expect(foe.threat.has(totemId)).toBe(false);
+      const blast = f.log.filter((r) => r.by === totemId && r.to === foe.id && r.spell === nova.id && landed(r));
+      expect(blast.length).toBe(1);
+      const dealt = (blast[0] as { amount?: number }).amount ?? 0;
+      expect(dealt).toBeGreaterThan(0);
+      // (One pulse's threat: the damage times the owner's threat factor, plus the spell's flat threat, once.)
+      // (The shaman's own staff swings at this foe count too; the rest is the blast's, once.)
+      const own = f.log.filter((r) => r.by === s.id && r.to === foe.id && LANDS.has(r.kind)).reduce((n, r) => n + threatOf(s, undefined, (r as { amount?: number }).amount ?? 0), 0);
+      expect(Math.abs((foe.threat.get(s.id) ?? 0) - own - threatOf(s, nova, dealt))).toBeLessThanOrEqual(0.5);
+    }
   });
 });
 

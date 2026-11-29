@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CreatureDef } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { conditionOf, creatureUnit, focusFoe, highestKnown, pickTarget, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { conditionOf, creatureUnit, focusFoe, highestKnown, pickTarget, playerTarget, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { morphOf } from '../../src/sim/combat/auras.ts';
 import { creatureNamed, dummy, fightOf, hero, mate, rankOf } from './helpers/combat.ts';
 import { CONTENT } from './helpers/content.ts';
+import { totemDrops } from '../../src/sim/totems.ts';
+import type { TotemElement } from '../../src/content/types.ts';
 
 /*
  * Polymorph (phase 5d): a stun that turns the foe into a sheep. It breaks on damage, the party leaves a sheep alone while another
@@ -192,16 +194,56 @@ describe('Polymorph: whom it refuses', () => {
     expect(pickTarget(who, who.rotation[0], f)).toBeNull();
   });
 
-  it('an enemy player: PvP is out (no diminishing-returns rule to take a duration from)', () => {
-    const enemy = mate('Guerrier', L, 'dps', 'Gank', null, undefined, { side: 'foe', id: 'p1' });
-    expect(pick([foe('a'), enemy])).toBeNull();
+  it('an enemy player that is not the focus, for 15 s at most', () => {
+    const who = mage();
+    const p1 = mate('Guerrier', L, 'dps', 'Gank', null, undefined, { side: 'foe', id: 'p1' });
+    const p2 = mate('Guerrier', L, 'dps', 'Autre', null, undefined, { side: 'foe', id: 'p2' });
+    const f = fightOf([who], [p1, p2], 1);
+    expect(focusFoe(f)).toBe(p1);
+    expect(pickTarget(who, who.rotation[0], f)).toBe(p2);
+    // A lone enemy player is no one to sheep.
+    expect(pick([p1])).toBeNull();
+    f.layAuras(who, POLY, p2);
+    const a = p2.auras.find((x) => x.kind === 'stun' && x.spell.morph)!;
+    expect(a.until - f.now).toBe(15_000);
   });
 
-  it('an enemy mage casts none', () => {
-    const who = mate('Mage', L, 'dps', 'Ennemi', null, ['Polymorph'], { side: 'foe', id: 'em' });
-    expect(who.rotation.length).toBe(1);
-    const hero1 = hero('Guerrier', L, 'tank', undefined, 'h1');
-    const f = fightOf([hero1, mate('Guerrier', L, 'dps', 'Autre', null, undefined, { id: 'h2' })], [who], 1);
+  it('an enemy mage sheeps a party member who is not its target; the other enemy players leave that member alone', () => {
+    const em = mate('Mage', L, 'dps', 'Ennemi', null, ['Polymorph'], { side: 'foe', id: 'em' });
+    const other = mate('Guerrier', L, 'dps', 'Autre', null, undefined, { side: 'foe', id: 'p2' });
+    const h1 = hero('Guerrier', L, 'tank', undefined, 'h1');
+    const h2 = mate('Guerrier', L, 'dps', 'Ami', null, undefined, { id: 'h2' });
+    const f = fightOf([h1, h2], [em, other], 1);
+    const tgt = em.target;
+    const pick1 = pickTarget(em, em.rotation[0], f);
+    expect(pick1).toBeTruthy();
+    expect(pick1!.id).not.toBe(tgt);
+    expect(pick1!.side).toBe('party');
+    f.layAuras(em, POLY, pick1!);
+    expect(morphOf(pick1!)).toBeTruthy();
+    // The other enemy player turns to the member who is not a sheep.
+    const hit = playerTarget(other, f);
+    expect(hit).not.toBe(pick1);
+    expect(hit?.alive).toBe(true);
+    // One at a time: the mage casts no second.
+    expect(pickTarget(em, em.rotation[0], f)).toBeNull();
+  });
+
+  it('a third cast within the window lasts 3.75 s', () => {
+    const who = mage();
+    const p = mate('Guerrier', L, 'dps', 'Gank', null, undefined, { side: 'foe', id: 'p1' });
+    const p2 = mate('Guerrier', L, 'dps', 'Autre', null, undefined, { side: 'foe', id: 'p2' });
+    const f = fightOf([who], [p, p2], 1);
+    const dur: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      f.layAuras(who, POLY, p2);
+      const a = p2.auras.find((x) => x.kind === 'stun' && x.spell.morph)!;
+      dur.push(a.until - f.now);
+      strike(f, who, p2, 'fire', false);
+      expect(morphOf(p2)).toBeNull();
+    }
+    expect(dur).toEqual([15_000, 7_500, 3_750]);
+    // Immune now: the mage does not pick it.
     expect(pickTarget(who, who.rotation[0], f)).toBeNull();
   });
 
@@ -251,6 +293,70 @@ describe('Polymorph: the areas wait', () => {
     const hit = new Set(f.log.slice(before).filter((x) => x.by === 'c' && x.kind !== 'cast' && x.to).map((x) => x.to));
     expect(hit.has('b')).toBe(false);
     expect(hit.has('c')).toBe(true);
+  });
+});
+
+describe('Polymorph: the areas wait, in PvP', () => {
+  it('an enemy mage’s area waits for a sheep among the party', () => {
+    const em = mate('Mage', L, 'dps', 'Ennemi', null, ['Arcane Explosion'], { side: 'foe', id: 'em' });
+    const h1 = hero('Guerrier', L, 'tank', undefined, 'h1');
+    const h2 = mate('Guerrier', L, 'dps', 'Ami', null, undefined, { id: 'h2' });
+    const h3 = mate('Guerrier', L, 'dps', 'Tiers', null, undefined, { id: 'h3' });
+    const h4 = mate('Guerrier', L, 'dps', 'Quart', null, undefined, { id: 'h4' });
+    const f = fightOf([h1, h2, h3, h4], [em, mate('Guerrier', L, 'dps', 'Autre', null, undefined, { side: 'foe', id: 'p2' })], 1);
+    const r = em.rotation[0];
+    const before = pickTarget(em, r, f);
+    f.layAuras(em, POLY, h2);
+    expect(morphOf(h2)).toBeTruthy();
+    expect(before).toBeTruthy();
+    expect(pickTarget(em, r, f)).toBeNull();
+  });
+});
+
+describe('Polymorph: the areas wait, running channels and totems', () => {
+  it('a Blizzard already running is cancelled before the tick that would reach a sheep', () => {
+    const caster = mage(['Blizzard'], 'bz');
+    const foes = [foe('a'), foe('b'), foe('c')];
+    const f = fightOf([caster], foes, 1);
+    f.advance(1500);
+    expect(caster.casting?.channel).toBe(true);
+    const holder = foes.find((x) => x.auras.some((a) => a.by === 'bz' && a.kind === 'dot'))!;
+    expect(holder).toBeTruthy();
+    // A second mage's Polymorph lands on a foe the channel holds (laid by hand).
+    const poly = mage(['Polymorph'], 'p');
+    f.units.set('p', poly);
+    f.layAuras(poly, POLY, holder);
+    expect(morphOf(holder)).toBeTruthy();
+    f.advance(3000);
+    // The channel stopped, its dots came off, and the sheep still stands.
+    expect(caster.casting?.channel).toBeFalsy();
+    expect(foes.some((x) => x.auras.some((a) => a.by === 'bz' && a.kind === 'dot'))).toBe(false);
+    expect(morphOf(holder)).toBeTruthy();
+  });
+
+  it('a mage beside a Magma Totem sheeps a foe standing back, or none', () => {
+    const NONE: Record<TotemElement, string> = { earth: 'none', fire: 'none', water: 'none', air: 'none' };
+    const build = (totem: boolean): { f: Fight; near: Unit; far: Unit } => {
+      const m = mage(['Polymorph'], 'm');
+      const sh = mate('Chaman', 60, 'dps', 'Totemiste', null, []);
+      sh.rotation = [];
+      if (totem) sh.totemDrops = totemDrops(CONTENT, 'Chaman', 'dps', null, 60, false, { ...NONE, fire: 'Magma Totem' });
+      const a = foe('a');
+      const near = foe('b', PANTHER, L + 3);
+      const far = foe('c', TIGER);
+      far.mode = 'ranged';
+      return { f: fightOf([m, sh], [a, near, far], 1), near, far };
+    };
+    // Without the totem, the strongest foe that is not the focus is the one.
+    const free = build(false);
+    expect(pickTarget(free.f.party[0], free.f.party[0].rotation[0], free.f)).toBe(free.near);
+    // With it, the foe in the pulse's reach is left alone and the one standing back is picked.
+    const held = build(true);
+    expect(held.f.totems.some((t) => t.alive)).toBe(true);
+    expect(pickTarget(held.f.party[0], held.f.party[0].rotation[0], held.f)).toBe(held.far);
+    // With nobody standing back, none.
+    held.far.mode = 'melee';
+    expect(pickTarget(held.f.party[0], held.f.party[0].rotation[0], held.f)).toBeNull();
   });
 });
 

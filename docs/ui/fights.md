@@ -15,6 +15,7 @@ Part of the UI and rendering docs (docs/ui.md).
 - **Each monster acts on its own** (2026-11-07, the casters' plan P7; sim half in `docs/sim/combat-casts.md` « Casters and shooters at range »): `FightIn.mode(unitId)` says how a monster fights now (the sim's `foeMode`: 'ranged', 'melee' or 'flee'; zone-scene and arena pass it; missing means melee) and `Choreo.placeFoes` places **each monster on its own** (per-foe `shifts`, `eases` keyed `anchor|victim|mode|victim-not-melee`, `paths`; the pack-wide shift is gone).
   **Melee** against a victim who stands and does not fight in melee: it eases from its spot to the victim's home + reach over `closeMs` from the moment the victim changed, the first living monster the anchor so a pack keeps its offsets;
   against a melee victim it holds (a monster that stood back or fled comes in to its spot).
+  A Stoneclaw totem (`totem:<owner>:earth`) is such a victim: the monster walks to its spot + reach (`FightIn.totems`) and faces it (2026-11-29, issue #13).
   **Ranged**: it steps `STAND_BACK` (24 px, never past x 300) behind its spot over `STEP_BACK_MS` and holds there, whoever its victim is; to melee it eases in over `closeMs`.
   **Flee**: it runs right `FLEE_PX` (40 px) at `FLEE_SPEED` (0.05 px/ms), mills about within `MILL_PX` of there on cosmetic `fxRng` (never a sim stream), and when the engine's flee ends (`mode` back) walks back to its place over `closeMs`;
   `FoeAct.fleeing` runs 0..1 over `CONFIG.combat.creature.fleeMs`.
@@ -47,6 +48,7 @@ Part of the UI and rendering docs (docs/ui.md).
     a sheep in front gives `foePortrait({ display: sheep })` (the display is in `targetKey`) and the name stays the monster's.
     The combo points (`ui/combo.ts`) and the bar states read `front.i` and are unchanged.
   - **A member a monster sheeps:** the same path (`Choreo.mateSheep`): their `Act` is a walk on the sheep (`Act.morph`, `trod`, `left`), the zone scene's party loop and the arena's draw the sheep's sheet instead of `formOf`, with the shadow and plate of a form; the hero's name and bars stay.
+  - **An enemy player as a sheep** (issue #11): a road PvP foe under a morph is drawn from the sheep's sheet by the same path (`noteMorph` takes a `foeUnits` entry), and `morphShown` also loads the transform looks when an enemy player of the encounter is of a class that casts one (a mage). `tests/unit/pvp-render.test.ts`, `tests/e2e/pvp.spec.ts` (`pvp-polymorph.png`).
   - **The sheets are in before the cast** (`render/sheet.ts morphShown`, part of `sceneDisplays` and of the scene key): the five looks of the world's transforms (`content/displays.ts morphDisplays`: 856 the sheep, 134, 304, 1206, 6297) when a member of the group or the run is of a class that casts one (the mage) or a monster of the zone or the dungeon does (a Hex);
     a foe is never skipped for want of its sheet.
 - **The trade rows** (2026-11-07; the client's spell visuals: Mining plays EmoteWork, Herb Gathering and Skinning the standing loop): the gatherer, hero or partner, plays `mine` at a vein and `gather` at an herb bush or a skinned corpse (`tradePose` in `render/actor.ts`, from `z.cast.gather.prof`);

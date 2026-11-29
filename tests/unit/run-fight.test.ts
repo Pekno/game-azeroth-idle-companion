@@ -450,7 +450,7 @@ describe('the incidents are events of the fight', () => {
     until(g, () => f.t > D.incidents.patrol.afterMs + 200);
     expect(f.foeIds).toHaveLength(pulled + D.incidents.patrol.n);
     const kind = patrolKind(r, f.node);
-    for (const id of f.foeIds.slice(pulled)) expect(f.combat.units.get(id)!.creature!.id).toBe(kind.id);
+    for (const id of f.foeIds.slice(pulled)) expect(f.combat.units.get(id)!.creature!.id).toBe(kind!.id);
     expect(f.patrolAt).toBeNull();
     // The fight over, the patrol is down too.
     const first = r.fight;
@@ -459,6 +459,29 @@ describe('the incidents are events of the fight', () => {
     for (const id of f.foeIds) f.combat.units.get(id)!.hp = 1;
     until(g, () => r.fight !== first || r.mode !== 'fight', 5 * MIN);
     expect(r.map.route[r.i].cleared).toBe(true);
+  });
+
+  it('a patrol takes the nearest earlier pack that has mobs, and none when no pack has any (no throw)', () => {
+    const { r } = groupOf(5);
+    const route = r.map.route;
+    const at = route.findIndex((n, i) => i > 1 && n.t === 'boss');
+    const boss = route[at];
+    const own = patrolKind(r, boss)!;
+    expect(own).toBeDefined();
+    // An empty pack just before the node is skipped, the earlier pack's kind is kept.
+    const empty = { ...(route[at - 1].def as object), mobs: [] };
+    const saved = route.slice();
+    const defs = route.map((n) => n.def);
+    route.splice(at, 0, { ...route[at - 1], t: 'pack', def: empty as never });
+    expect(patrolKind(r, route[at + 1])).toEqual(own);
+    // No pack with mobs anywhere: no patrol kind.
+    const dj0 = r.dungeon.packs.slice();
+    for (const n of route) if (n.t === 'pack') n.def = { ...(n.def as object), mobs: [] } as never;
+    (r.dungeon as { packs: unknown[] }).packs = dj0.map((p) => ({ ...p, mobs: [] }));
+    expect(patrolKind(r, route[route.length - 1])).toBeUndefined();
+    (r.dungeon as { packs: unknown[] }).packs = dj0;
+    route.splice(0, route.length, ...saved);
+    route.forEach((n, i) => (n.def = defs[i]));
   });
 
   it('a leeroy’s pull brings the next pack in at once, and the node is cleared with it', () => {

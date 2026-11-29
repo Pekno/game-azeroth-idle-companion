@@ -962,7 +962,9 @@ export function pvpFoes(g: Ctx2D, game: Game, now: number, S: PvpSource, w: Walk
     if (unseen) return;
     // Coming on, out of the fight: on what they ride, unless they hide.
     const road = fa || !spec.sheet ? null : roadShapeOf(game, e);
-    const form = road?.beast ?? (road?.steed ? null : enemyFormOf(game, e));
+    // Turned into a sheep (a Polymorph), the player is drawn as the creature the spell names, on its walk row: the sheep's sheet, size and shadow (render/monsters.ts foeDress).
+    const sheep: FoeSpec | null = fa && fa.morph !== null ? { display: fa.morph } : null;
+    const form = sheep ?? road?.beast ?? (road?.steed ? null : enemyFormOf(game, e));
     const [pose, fr] = form ? foePose(form, fa, now, i, charging ? foeFrame(w, monsterClip(form.display, 'walk'), i) : undefined) : pvpPose(spec, fa, charging, w.foe, i, now);
     const steedPose = charging ? 'move' as const : 'idle' as const;
     const steedFrame = road?.steed ? (charging ? foeFrame(w, riderClip(spec.sheet!.key, road.steed, 'move'), i) : frameByTime(now, riderClip(spec.sheet!.key, road.steed, 'idle').ms, i)) : 0;

@@ -92,6 +92,26 @@ export function meleeHeld(fight: Fight, u: Unit): boolean {
 }
 
 /**
+ * The unit a foe's melee blow lands on. A foe that walks strikes its victim. A rooted one strikes its victim while it stands at it; with the
+ * victim out of reach it turns on the living party unit at it (`meleeReach`) with the most threat on it, as CMaNGOS's
+ * `Unit::SelectHostileTarget` does (an unreachable victim yields to the highest-threat attacker in melee reach), or on nobody. A tie goes to
+ * the first in party order (no draw). `f.target` is left alone: this is a swing target only, so threat, Taunt and `retarget` are unchanged.
+ */
+export function reachTarget(fight: Fight, f: Unit): Unit | null {
+  const victim = victimOf(fight, f) ?? null;
+  if (!rooted(fight, f)) return victim;
+  if (victim && meleeReach(fight, f, victim)) return victim;
+  let best: Unit | null = null;
+  let bestThreat = -Infinity;
+  for (const u of fight.party) {
+    if (!u.alive || !meleeReach(fight, f, u)) continue;
+    const t = f.threat.get(u.id) ?? 0;
+    if (t > bestThreat) { best = u; bestThreat = t; }
+  }
+  return best;
+}
+
+/**
  * Whether a foe has reached its victim, for a `near` cast and for the switch to melee. In ranged mode: it is `reaching` and
  * has had its walk (`ranged.reachAt`, set by `updateMode` when the reaching began). In melee mode: the victim is a melee unit
  * (it is on it), or it has had closeMs since it took the victim or switched to melee.

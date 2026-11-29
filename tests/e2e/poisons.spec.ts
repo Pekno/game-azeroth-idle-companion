@@ -44,26 +44,51 @@ test('a rogue picks a poison for a hand in the spellbook, the hero casts it, the
   await expect(win).toBeVisible();
   await win.getByRole('tab', { name: 'Poisons' }).click();
   await expect(win.getByRole('tab', { name: 'Poisons', selected: true })).toBeVisible();
-  // Two sections, each: Par défaut, the line, Aucun.
-  await expect(win.locator('.phead')).toHaveCount(2);
-  await expect(win.locator('.phead').nth(0)).toContainText('Main droite');
-  await expect(win.locator('.phead').nth(1)).toContainText('Main gauche');
-  await expect(win.locator('[data-spell="Instant Poison"]')).toHaveCount(2);
-  await expect(win.locator('[data-spell="Instant Poison"]').first()).toContainText('20 % de chances');
+  // A hand per page (Par défaut, five lines, Aucun and its heading: eight rows each, sixteen do not fit one page of eleven).
+  await expect(win.locator('.phead')).toHaveCount(1);
+  await expect(win.locator('.phead')).toContainText('Main droite');
+  await expect(win.locator('.bpage')).toContainText('Page 1 / 2');
+  // At level 24 Instant, Crippling (20) and Mind-numbing (24) are learned; Deadly (30) and Wound (32) are locked rows.
+  for (const line of ['Instant Poison', 'Deadly Poison', 'Crippling Poison', 'Mind-numbing Poison', 'Wound Poison']) await expect(win.locator(`[data-spell="${line}"]`)).toHaveCount(1);
+  await expect(win.locator('.brow.pz')).toHaveCount(7);
+  await expect(win.locator('.brow.pz.locked')).toHaveCount(2);
+  await expect(win.locator('[data-spell="Wound Poison"]')).toHaveClass(/locked/);
+  await expect(win.locator('[data-spell="Wound Poison"] [data-book="poison"]')).toHaveCount(0);
+  await expect(win.locator('[data-spell="Mind-numbing Poison"]')).not.toHaveClass(/locked/);
+  await expect(win.locator('[data-spell="Instant Poison"]')).toContainText('20 % de chances');
   await expect(win.locator('.brot')).toContainText('Poisons :');
-  // Nothing spills over the window: no scrollbar, every row inside the frame.
-  const box = (await win.boundingBox())!;
-  const overflow = await win.evaluate((el) => ({ x: el.scrollWidth - el.clientWidth, y: el.scrollHeight - el.clientHeight }));
-  expect(overflow.x).toBeLessThanOrEqual(1);
-  expect(overflow.y).toBeLessThanOrEqual(1);
-  for (const row of await win.locator('.brow').all()) {
-    const b = (await row.boundingBox())!;
-    expect(b.x).toBeGreaterThanOrEqual(box.x);
-    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
-    expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
-  }
+  const fits = async (): Promise<void> => {
+    const box = (await win.boundingBox())!;
+    const overflow = await win.evaluate((el) => ({ x: el.scrollWidth - el.clientWidth, y: el.scrollHeight - el.clientHeight }));
+    expect(overflow.x).toBeLessThanOrEqual(1);
+    expect(overflow.y).toBeLessThanOrEqual(1);
+    for (const row of await win.locator('.brow').all()) {
+      const b = (await row.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(box.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+      expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
+    }
+  };
+  await fits();
   await page.screenshot({ path: `${SHOTS}/26-poisons-tab.png` });
-  // Take the main hand's poison off, then pick it again: a real cast.
+  // The off hand's page.
+  await win.locator('[data-book="next"]').click();
+  await expect(win.locator('.phead')).toContainText('Main gauche');
+  await expect(win.locator('.brow.pz')).toHaveCount(7);
+  await fits();
+  await page.screenshot({ path: `${SHOTS}/26-poisons-offhand.png` });
+  await win.locator('[data-book="prev"]').click();
+  await expect(win.locator('.phead')).toContainText('Main droite');
+  // Mind-numbing on the main hand: a real cast, then the row reads « Choisi ».
+  await win.locator('[data-book="poison"][data-hand="main"][data-val="Mind-numbing Poison"]').click();
+  await page.evaluate(() => (window as any).__ga.setSpeed(8));
+  await expect.poll(() => page.evaluate(() => { const g = (window as any).__ga.game; return g.zone.cast === null && g.zone.poisons.main !== null; }), { timeout: 120_000, intervals: [20] }).toBe(true);
+  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+  await expect(win.locator('[data-spell="Mind-numbing Poison"]')).toContainText('Choisi');
+  await win.locator('[data-spell="Mind-numbing Poison"]').hover();
+  await expect(page.locator('.tip, #tip').first()).toContainText('incantation');
+  await page.screenshot({ path: `${SHOTS}/26-poisons-mindnumbing.png` });
+  // Take the main hand's poison off, then pick Instant again: a real cast.
   await win.locator('[data-book="poison"][data-hand="main"][data-val="none"]').click();
   await expect(win.locator('[data-book="poison"][data-hand="main"][data-val=""]')).toBeVisible();
   await win.locator('[data-book="poison"][data-hand="main"][data-val="Instant Poison"]').click();

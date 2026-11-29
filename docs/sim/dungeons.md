@@ -42,7 +42,7 @@ Part of the simulation's docs (docs/sim.md).
     **The mods**: the pros in the group and a carry (`combat.mods.pro` / `.carry`, as in the zone), the cohesion while the patience is at `loot.cohesion.at` (80) or more (`combat.mods.cohesion`, +5 % damage, never in a raid), a faction's potion (`reputation.potion.damage`, +5 %), the hero's racial `dungeon` perk (damage done up) and `wipe` perk (damage taken down);
     the zone's `fight` and `damage` perks are not at work in a run.
     **The incidents** are events of the fight: a leeroy's next pack joins at once (`pullFoes` from the pulled count on;
-    the node and the next one are cleared on the win), a patrol adds `incidents.patrol.n` (2) creatures of the pack's first kind (`patrolKind`;
+    the node and the next one are cleared on the win), a patrol adds `incidents.patrol.n` (2) creatures of the pack's first kind (`patrolKind`: the nearest earlier pack with mobs, else the first pack with mobs, else none;
     a boss's neighbouring pack) at `patrol.afterMs` (6 s) of the fight (`joinPatrol`, `addFoe`), an AFK or a disconnected member's unit is `idle` (acts never;
     the disconnection lasts the one fight), the under-geared member (`gear`) has `incidents.gear.armorK` (0.6) of his armor and `hpK` (0.8) of his life.
     **Between pulls** the group drinks and bandages: at the next pull everyone's life and mana are at `dungeon.restTo` (90 %) at least, the fallen of a won fight stand again at `dungeon.rezAt` (50 %) (a living healer's « X ressuscite Y. », else « Y revient de l’entrée. »; a raid's « N du raid se relèvent. »), the pets are revived (`revivePet`);

@@ -230,23 +230,25 @@ const STAT_KEYS_BY_MISC = ['str', 'agi', 'sta', 'int', 'spi'] as const;
 /**
  * The unit's stats with its auras on: the base, then every aura's change (flat adds first, percents after). Kinds that only
  * matter at the moment they trigger (dot, hot, absorb, damageShield, procs, taunt, stun, fear) change nothing here; slow,
- * speed, root, silence, immune, hpRegen, rapTaken, a damageTakenFlat or a rangedTakenFlat that adds damage
+ * speed, root, silence, immune, hpRegen, rapTaken, a rangedTakenFlat that adds damage
  * are applied and shown but have no effect on the numbers (the engine plays no movement, no silence lock, no immunities); a spellMagnet is read where a foe's spell lands (fight.ts), a fear where it stuns, and a healingTakenPct (Mortal Strike's -50) where a heal lands (fight.ts healUnit).
  */
 /**
  * Amplify Magic and Dampen Magic (the pair of MOD_DAMAGE_TAKEN and MOD_HEALING auras of one spell, Unit.cpp:7191 SpellBaseDamageBonusTaken, 7270 SpellBaseHealingBonusTaken): their points,
- * positive or negative, are added to the spells' damage and healing the unit takes, times each spell's coefficient (`spellTakenFlat`, `healTakenFlat`). Any other `damageTakenFlat` aura keeps
- * to the melee blows it has always been read on (`applyStatKind`): the creatures' vulnerabilities and Blessing of Sanctuary do not touch the spells.
+ * positive or negative, are added to the spells' damage and healing the unit takes, times each spell's coefficient (`spellTakenFlat`, `healTakenFlat`). A positive `damageTakenFlat` aura (a vulnerability:
+ * Judgement of the Crusader, Flame Buffet, Mark of Flames…) is played the same way, on the spells of its schools, and on the melee blows through `damageTakenFlat` (`applyStatKind`).
+ * A negative one with no healing pair (Blessing of Sanctuary, Shadow Barrier) keeps to the melee blows: a known gap.
  */
 function applyTakenFlat(s: UnitStats, a: Aura): void {
-  if (!a.spell.effects.some((e) => e.kind === 'aura' && e.aura === 'healingTakenFlat')) return;
   const n = a.amount * a.stacks;
+  const pair = a.spell.effects.some((e) => e.kind === 'aura' && e.aura === 'healingTakenFlat');
+  if (!pair && !(a.kind === 'damageTakenFlat' && n > 0)) return;
   if (a.kind === 'healingTakenFlat') {
     s.healTakenFlat = (s.healTakenFlat ?? 0) + n;
     return;
   }
   const by = (s.spellTakenFlat ??= {});
-  for (const sc of maskSchools(a.misc)) if (sc !== 'physical') by[sc] = (by[sc] ?? 0) + n;
+  for (const sc of a.misc != null ? maskSchools(a.misc) : [a.school]) if (sc !== 'physical') by[sc] = (by[sc] ?? 0) + n;
 }
 
 /** The percents a recompute collects while it adds the flat changes, and applies after them. */
@@ -267,7 +269,7 @@ interface StatAcc {
  * ones are added now, `statPct`, `armorPct` and `hpPct` are collected in `acc` for after them (so a percent passive multiplies a flat buff).
  * `misc` is the aura's miscvalue (a school mask, a stat), `school` the spell's and `periodic` whether the aura ticks (a ticking mana regen is not a mp5).
  */
-function applyStatKind(s: UnitStats, u: Pick<Unit, 'cls' | 'level'>, acc: StatAcc, kind: AuraKind, n: number, misc: number | undefined, school: School, periodic: boolean, charged = false): void {
+function applyStatKind(s: UnitStats, u: Pick<Unit, 'cls' | 'level'>, acc: StatAcc, kind: AuraKind, n: number, misc: number | undefined, school: School, periodic: boolean): void {
   switch (kind) {
     case 'stat': {
       const m = misc ?? 0;
@@ -318,21 +320,19 @@ function applyStatKind(s: UnitStats, u: Pick<Unit, 'cls' | 'level'>, acc: StatAc
       break;
     }
     case 'damageTakenFlat': {
-      // Only the reductions (Stoneskin Totem, Stone Skin, Shadow Barrier): the creatures' vulnerabilities (Mark of Flames
-      // +1000, Flame Buffet, Judgement of the Crusader…) stay shown only, a balance call of their own.
-      // (Unless it counts its uses: Hemorrhage's 3 to 7 points for 30 blows, which the fight spends, `Fight.spendTaken`.)
-      if (n >= 0 && !charged) break;
+      // The reductions (Stoneskin Totem, Stone Skin, Shadow Barrier) and the vulnerabilities (Mark of Flames +1000, Flame Buffet,
+      // Judgement of the Crusader, Hemorrhage's 3 to 7 points for 30 blows, which the fight spends, `Fight.spendTaken`) are added alike.
       for (const sc of misc != null ? maskSchools(misc) : [school]) s.damageTakenFlat[sc] = (s.damageTakenFlat[sc] ?? 0) + n;
       break;
     }
     case 'rangedTakenFlat': {
-      // Only the reductions (Windwall Totem): a bonus to the ranged blows taken stays shown only, like damageTakenFlat's.
+      // Only the reductions (Windwall Totem): a bonus to the ranged blows taken stays shown only.
       if (n < 0) s.rangedTakenFlat += n;
       break;
     }
     case 'haste': s.haste += n / 100; break;
     case 'rangedHaste': s.rangedHaste += n / 100; break;
-    case 'castSpeed': s.castSpeed += n / 100; break;
+    case 'castSpeed': if (n < 0) s.castSlow *= 1 - n / 100; else s.castSpeed += n / 100; break;
     case 'threatPct': {
       // A mask of some schools (Arcane Subtlety: arcane; Silent Resolve: holy, shadow, arcane) scopes the percent to them, as the core's MOD_THREAT does; all seven, or none, is every blow.
       const schools = misc != null && (misc & 127) !== 127 ? maskSchools(misc) : [];
@@ -380,7 +380,7 @@ export function recompute(u: Unit): void {
   // The passive spells of the form it is in (stats.ts applyForm), then the scripts' stats: they see the form's numbers.
   if (u.formAuras) for (const a of u.formAuras) applyStatKind(s, u, acc, a.kind, a.amount * a.stacks, a.misc, a.school, false);
   if (u.scripts) for (const sc of u.scripts) sc.script.stats?.(s, u, sc.v, sc.v2);
-  for (const a of u.auras) applyStatKind(s, u, acc, a.kind, a.amount * a.stacks, a.misc, a.school, !!a.period, a.charges !== undefined);
+  for (const a of u.auras) applyStatKind(s, u, acc, a.kind, a.amount * a.stacks, a.misc, a.school, !!a.period);
   for (const a of u.auras) if (a.kind === 'healingTakenFlat' || a.kind === 'damageTakenFlat') applyTakenFlat(s, a);
   const { pctStat, armorPct, hpPct, manaPct } = acc;
   for (const [m, n] of pctStat) {

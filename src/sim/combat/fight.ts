@@ -6,6 +6,7 @@ import { aiChoose, aiRepeat, aiTimers, castsChoose, setupAi } from './ai.ts';
 import { bossScript, type EncounterState } from './boss-scripts/index.ts';
 import { sameGroup } from './group.ts';
 import { areaOf, avoidChance, avoidShape, capTargets, mayAvoid, reach } from './area.ts';
+import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
 import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAurasOn, modded, modsOf, NO_MODS, ppmChance } from './mods.ts';
@@ -13,7 +14,7 @@ import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
 import { alliesOf, compact, focusFoe, foeOf, healRank, interruptAt, looseFoe, pickTarget } from './rotation.ts';
-import { atRange, closed, closesAt, meleeHeld, shooter, updateMode, wanding } from './range.ts';
+import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
 import { applyForm, creatureUnit, passivesFor, totemUnit } from './stats.ts';
@@ -480,6 +481,16 @@ class FightImpl implements Fight {
       if (x.enchant?.by === t.id) { x.enchant = x.imbue ?? null; x.imbue = null; }
       if (off) refresh(x);
     }
+    // (Classic's area auras apply again at once: another shaman's standing totem of the same line, blocked by this stronger one, lands now.)
+    const gone = t.totemSpell;
+    if (!gone || this.over) return;
+    for (const o of [...this.totems]) {
+      const ts = this.standing.get(o.id);
+      if (!o.alive || !ts || o === t) continue;
+      if (ts.line && gone.line ? ts.line !== gone.line : ts.name !== gone.name) continue;
+      // (Its aura effects only: the plant's other effects, a summon or a strike, are not played again.)
+      this.resolve(o, { ...ts, effects: ts.effects.filter((e) => e.kind === 'aura') }, o, 0);
+    }
   }
 
   /** Who a unit's blows and heals count for: a totem's go to its owner (one row per shaman in the meters, and the owner's threat). */
@@ -831,7 +842,9 @@ class FightImpl implements Fight {
       if (pac > this.now) { this.sched(Number.isFinite(pac) ? pac : this.now + 1000, kind, u); return; }
     }
     const st = u.stats;
-    const target = this.swingTarget(u);
+    let target = this.swingTarget(u);
+    // A rooted monster whose victim is out of reach turns on the party unit at it with the most threat (range.ts reachTarget); its victim stays.
+    if (u.side === 'foe' && hand !== 'ranged' && target && meleeHeld(this, u)) target = reachTarget(this, u);
     // A party melee unit turns to chase a foe that has just started to flee: its white blow waits for its reaction (lock.ts reactMs).
     if (target && hand !== 'ranged') {
       const at = this.chaseAt(u, target);
@@ -860,7 +873,7 @@ class FightImpl implements Fight {
         return;
       }
     }
-    if (!target || (shooter(u) && (hand === 'ranged') === closed(this, u)) || (hand === 'ranged' && this.wandHeld(u)) || (hand !== 'ranged' && meleeHeld(this, u))) {
+    if (!target || (shooter(u) && (hand === 'ranged') === closed(this, u)) || (hand === 'ranged' && this.wandHeld(u)) || (hand !== 'ranged' && !meleeReach(this, u, target))) {
       // (No victim, or a hunter's chain the dead zone idles: it waits its delay without striking.)
       if (hand === 'main') u.swingAt = this.now + delay;
       else if (hand === 'off') u.offSwingAt = this.now + delay;
@@ -1069,7 +1082,10 @@ class FightImpl implements Fight {
       // (A cast whose target died is aimed again: the party at its focus, an enemy player at its own pick; a monster keeps the old rule.)
       if (target && !target.alive && c.spell.effects.some(enemyKinds)) target = u.kind === 'mob' ? focusFoe(this) : this.pickEnemy(u, null);
       // (A Polymorph whose target became the party's focus, or the last foe, on the way is lost: no one is sheeped for want of another to fight.)
-      if (target && crowdSpell(c.spell) && u.side === 'party' && (target === focusFoe(this) || !this.foes.some((f) => f.alive && f !== target))) target = null;
+      if (target && crowdSpell(c.spell) && (u.side === 'party' || isPlayerFoe(u))) {
+        const mine = u.side === 'party' ? this.foes : this.party;
+        if (target === (u.side === 'party' ? focusFoe(this) : u.target ? this.units.get(u.target) : null) || !mine.some((f) => f.alive && f !== target)) target = null;
+      }
       if (target && (target.alive || isRez(c.spell) || c.spell.effects.every((x) => x.kind === 'summon'))) this.resolve(u, c.spell, target, 0);
     }
     if (c.back) this.shift(u, c.back);
@@ -2717,12 +2733,19 @@ class FightImpl implements Fight {
     else if (e.aura === 'absorb') amount += absorbBonus(caster, spell, e);
     else if (mods !== NO_MODS && OWN_STAT_AURAS.has(e.aura)) amount = modded(amount, mods.auraValPct, mods.auraValFlat);
     if (caster.kind === 'mob' && e.aura === 'dot') amount *= K.creature.spellK;
-    const duration = forMs ?? (spell.channelMs && spell.channelMs > 0 && e.aura !== 'manaRegenPct' && e.aura !== 'castRegen' ? spell.channelMs : durationMs(caster, spell, combo));
+    let duration = forMs ?? (spell.channelMs && spell.channelMs > 0 && e.aura !== 'manaRegenPct' && e.aura !== 'castRegen' ? spell.channelMs : durationMs(caster, spell, combo));
+    // Diminishing returns: a player's crowd control on another player's unit is capped and shortened by its category's earlier landings (one count per cast).
+    const cat = forMs === undefined ? drCategoryOf(spell) : null;
+    if (cat && isPvp(caster, t)) {
+      duration = diminish(t, cat, duration, now, `${spell.id}|${caster.id}`, t.auras.some((x) => x.spell === spell && x.by === caster.id));
+      if (duration <= 0) { this.rec('immune', caster.id, t.id, spell.id, e.school ?? spell.school); return; }
+    }
     const permanent = (forMs === undefined && !!spell.permanent) || (duration <= 0 && !periodic && !spell.durationPerCombo && e.aura !== 'dot' && e.aura !== 'hot' && e.aura !== 'periodicTrigger');
     const until = permanent ? Infinity : now + duration;
     if (!permanent && duration <= 0) return;
+    // (A totem's ranks carry no line: its aura's key is its name, so two shamans' Strength of Earth are one aura and the stronger one applies.)
     const aura: Aura = {
-      id: spell.id, kind: e.aura, key: auraKey(spell, idx, e.aura, caster.id), by: caster.id, target: t.id, until,
+      id: spell.id, kind: e.aura, key: auraKey(caster.kind === 'totem' && !spell.line ? { ...spell, line: spell.name } : spell, idx, e.aura, caster.id), by: caster.id, target: t.id, until,
       amount, school: e.school ?? spell.school, stacks: 1, misc: e.misc, pct: e.pct, spell, effect: idx, charges: e.charges,
     };
     // An immunity is noticed `reactMs` after it lands (rotation.ts `noticed`).
@@ -2755,6 +2778,8 @@ class FightImpl implements Fight {
     let freed = false;
     for (const x of removed) {
       this.rec('fade', x.by, t.id, x.id, x.school);
+      const xc = drCategoryOf(x.spell);
+      if (xc) noteDrEnd(t, xc, now);
       if (x.kind === 'stun' || x.kind === 'fear') freed = true;
       if (x.kind.startsWith('immune')) this.immuneEnded(t);
     }
@@ -2812,6 +2837,11 @@ class FightImpl implements Fight {
     if (!t.alive || !t.auras.includes(a) || a.nextTick !== e.at) return;
     const caster = this.units.get(a.by) ?? t;
     const n = a.amount * a.stacks;
+    // A person's channel that is running (Blizzard, Volley, Rain of Fire…) stops before a tick that would reach a sheep, as a player's would.
+    if (caster.kind !== 'mob' && caster.alive && caster.casting?.channel && caster.casting.spell === a.spell && this.tickHitsSheep(caster, t, a)) {
+      this.cancelCast(caster);
+      return;
+    }
     // A periodic area (a creature's ground fire): the unit rolls again at each tick; when it moves out, the aura on it ends.
     if (a.kind === 'dot' && this.tickMoves(caster, t, a)) return;
     if (a.kind === 'dot') {
@@ -2873,6 +2903,24 @@ class FightImpl implements Fight {
     else this.endAura(t, a);
   }
 
+  /**
+   * Whether this tick of a person's channel would reach a unit under a crowd spell on the other side: a ground dot lands on the unit holding it, a
+   * triggered spell's area on whom area.ts `reach` gives from the channel's target.
+   */
+  private tickHitsSheep(caster: Unit, t: Unit, a: Aura): boolean {
+    if (a.kind === 'dot') return t.side !== caster.side && !!crowdOf(t);
+    if (a.kind !== 'periodicTrigger') return false;
+    const eff = a.spell.effects[a.effect] as { spell?: number };
+    const s = eff.spell ? this.content.spells[eff.spell] : undefined;
+    if (!s) return false;
+    const aim = this.units.get(caster.casting?.target ?? '') ?? null;
+    for (const e of s.effects) {
+      const shape = areaOf(caster, e);
+      if (shape && reach(this, caster, shape, s, aim).some((u) => crowdOf(u))) return true;
+    }
+    return false;
+  }
+
   /** A tick of a creature's periodic area on a person: they may move out of it (at the tick's base), and the aura on them ends. */
   private tickMoves(caster: Unit, t: Unit, a: Aura): boolean {
     const area = avoidShape(caster, a.spell.effects[a.effect], t);
@@ -2898,6 +2946,8 @@ class FightImpl implements Fight {
   /** Takes an aura off a unit (`removeAura`), waking whoever held a spell for it when it was an immunity. */
   private unaura(t: Unit, a: Aura): void {
     removeAura(t, a);
+    const cat = drCategoryOf(a.spell);
+    if (cat) noteDrEnd(t, cat, this.now);
     if (a.kind.startsWith('immune') || a.kind === 'reflect') this.immuneEnded(t);
   }
 

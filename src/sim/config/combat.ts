@@ -6,6 +6,12 @@ export const combat = {
   /** Polymorph's mechanic id in the dump (SpellMechanic 17): a creature's MechanicImmuneMask holds bit id - 1 (rotation.ts `cc`). */
   polymorphMechanic: 17,
   /**
+   * Diminishing returns (combat/diminishing.ts), against a player's unit by another player's: the same category's next landing lasts
+   * `steps[n]` of its duration (full, half, a quarter, then immune), `n` back to 0 after `resetMs` with none of the category on the target;
+   * `pvpCapMs` caps a category's duration against a player (Polymorph: 15 s, Classic). Only Polymorph is registered: stuns, fears and roots keep theirs.
+   */
+  diminishing: { resetMs: 15000, steps: [1, 0.5, 0.25], pvpCapMs: { polymorph: 15000 } },
+  /**
    * The areas (the effects' `area`, in yards): `rangedYd`, from what radius an area around its caster reaches the ranged (they stand at
    * their spells' range, 30 yd: below it only the melee clump and the victim), the `spacingYd` between two units standing in a clump
    * and the `neighboursMax` units a unit has around it. Starting points, to be tuned.
@@ -24,6 +30,12 @@ export const combat = {
    * choice (2026-11-07), to confirm with the owner and the balance report.
    */
   react: { ms: 600, perPoint: 0.012, min: 250, max: 1200 },
+  /**
+   * The Imp's rough share in the estimate (estimate.ts `petLeadShares`): `firstThreat`, a crumb of threat does not take the monster off the hero, so a
+   * first threat counts only from that much threat; `leadMinSec`, a lead of this many seconds or less is noise and gives the pet no window.
+   * The plain rule (`threatBy > 0`, no floor) measured 64 / 108 at level 8 and 0.91 at level 17: both of the plan's tests fail. Kept by the owner (issue #15, « okey do (a) », 2026-11-29).
+   */
+  petLead: { firstThreat: 5, leadMinSec: 1 },
   /**
    * How a healer reads the frames (rotation.ts `healView`, `healRank`), by its Maitrise (lerped over 0..100, 50 for a unit with none):
    * `seenAt` is the share of the heals on the way to a patient (the direct heals being cast at it and the ticks its heals over time have left)

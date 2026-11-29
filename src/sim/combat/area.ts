@@ -11,7 +11,8 @@ import type { Fight, Unit } from './types.ts';
  * Areas: who a creature's area effect reaches and whether a person moves out of it. The engine has no positions, but it knows who
  * fights in melee and who stands at range (range.ts atRange), and the effects carry their shape from the client's tables
  * (`SpellArea`: a radius in yards, and whether it is centred on the caster, in a cone in front of it, or on a target). The reach is the
- * same rule for a creature and a person, the sides swapped (an enemy standing back, `standsBack`, is out of a short area as a party unit at range is);
+ * same rule for a creature and a person, the sides swapped (an enemy standing back, `standsBack`, is out of a short area as a party unit at range is).
+ * A person's own area spares even its focus when that stands back;
  * an effect without `area` plays as it always has.
  * No random number is drawn here: the reach is a rule, and the avoid roll is made by the fight on its own stream.
  */
@@ -94,7 +95,8 @@ export function capTargets(list: Unit[], first: Unit | null, max: number | undef
 /**
  * The enemies an area effect reaches (a party unit's: the foes in melee, its target standing for the victim; see `standsBack`).
  * - Around the caster under `rangedYd` (30): its victim and every enemy in melee (not at range, a pet among them, or one a foe is
- *   holding). The victim is always in, even a caster fighting alone, who is at range by range.ts and still the one hit. The ranged stand
+ *   holding). The victim is always in, even a caster fighting alone, who is at range by range.ts and still the one hit; except for a person's
+ *   self-centred area (`spell.range === 0`), which spares its focus too when that one stands back (issue #15). The ranged stand
  *   at their spells' range (up to 30 yd), so an area reaches them only from there on: then every enemy.
  * - A creature's cone by its `angle` (the dump's spell_cone, CMaNGOS Spell::GetCone): 180 degrees or more is the clump above; behind the caster
  *   (a negative angle: Tail Sweep, Tail Lash) `coneBehind` (3) of the melee, drawn, that are not its victim nor a tank; in front (a positive angle, or none) its
@@ -111,7 +113,7 @@ function apart(fight: Fight, caster: Unit): boolean {
 
 export function reach(fight: Fight, caster: Unit, area: SpellArea, spell: SpellDef, primary: Unit | null, rng?: Rng): Unit[] {
   const enemies = enemiesOf(fight, caster);
-  // (A party unit's area has no victim of its own: the cast's target, which the caller resolves, is the one always hit.)
+  // (A party unit's area has no victim of its own: the cast's target, which the caller resolves, is hit too, unless the area is the person's own, around themselves, and the target stands back.)
   const aimed = primary && primary.side !== caster.side && primary.alive ? primary : null;
   const victim = caster.side === 'party' ? aimed : victimOf(fight, caster);
   if (area.at === 'target') {
@@ -147,7 +149,10 @@ export function reach(fight: Fight, caster: Unit, area: SpellArea, spell: SpellD
     // (Held: a person a foe is after stands in its melee whatever their role. A foe is never "held" this way: one standing back is away.)
     const held = new Set<string>();
     if (caster.side !== 'party') for (const f of fight.foes) if (f.alive && f.target) held.add(f.target);
-    list = live.filter((u) => u === victim || !standsBack(fight, u) || held.has(u.id));
+    // (A person's area around themselves, not aimed, spares even the cast's focus when it stands back: it reaches what is near them.)
+    const near = caster.kind !== 'mob' && spell.range === 0 && !!victim && standsBack(fight, victim) ? null : victim;
+    list = live.filter((u) => u === near || !standsBack(fight, u) || held.has(u.id));
+    return capTargets(list, near, spell.maxTargets, rng);
   }
   return capTargets(list, victim, spell.maxTargets, rng);
 }

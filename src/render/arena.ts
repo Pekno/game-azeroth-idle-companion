@@ -162,11 +162,11 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   // places of a patrol still to come. Each wears its own creature's display.
   const D = CONFIG.dungeon;
   const live = f.foeIds.length;
-  const coming = f.patrolAt !== null ? D.incidents.patrol.n : 0;
+  const patrol = f.patrolAt !== null || f.inc === 'patrol' ? patrolKind(r, f.node) : undefined;
+  const coming = f.patrolAt !== null && patrol ? D.incidents.patrol.n : 0;
   const kind = (i: number): 'own' | 'pulled' | 'patrol' => (i < f.pulled ? 'own' : f.inc === 'patrol' ? 'patrol' : 'pulled');
   const specs: FoeSpec[] = [];
   const places: Array<readonly [number, number]> = [];
-  const patrol = coming || f.inc === 'patrol' ? patrolKind(r, f.node) : null;
   // A wide boss steps back from its spot (its front would otherwise reach into the group).
   const shift = foe.boss && box ? Math.max(0, Math.round(box.front) - 26) : 0;
   for (let i = 0; i < live + coming; i++) {

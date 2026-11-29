@@ -39,8 +39,10 @@ Part of the features' docs (docs/game.md).
   A druid's power bar follows their form between fights too.
 - Class skills with their own conditions: **Overpower** (5 s after the target dodged, Battle Stance) and **Revenge** (5 s after a block, dodge or parry, Defensive Stance), **Innervate** (to the ally lowest on mana, a healer first), **Feign Death** (drops the hunter's threat when someone else can take the monster; the hunter goes on shooting).
 - A rogue's **poisons** are chosen like a shaman's imbue, in the spellbook's « Poisons » tab: one pick per weapon, a real 3 s cast, kept until changed (`setPoison`).
-  Instant Poison from level 20, no reagent.
+  Instant Poison from level 20, no reagent; the trainer adds Crippling (slows), Mind-numbing (lengthens the target's casts) and Wound Poison (cuts the heals it receives, up to 5 stacks). The automatic pick stays Instant and Deadly Poison.
 - **Polymorph** really turns a monster into a sheep: 2 or more foes alive, on a beast or a humanoid not immune to it, one per mage.
+  Against an enemy player (and from an enemy mage on your party) it works too: 15 s at most, then less each time on the same player (half, a quarter, then immune; back to full after 15 s without one).
+  A sheep already up is no longer broken by a channel (it is stopped) or a fire totem's pulse.
   The sheep can't act, wanders side to side, and goes back to itself at the first damage or when it runs out; the party leaves it alone and holds its area spells.
 - The shaman also sets up his **totems** before each fight, one per element, among the 22 of Classic: earth (Earthbind, Stoneclaw, Strength of Earth, Stoneskin, Tremor), fire (Searing, Fire Nova, Magma, Flametongue, Frost Resistance), water (Healing Stream, Mana Spring, Poison and Disease Cleansing, Fire Resistance) and air (Grounding, Nature Resistance, Windfury, Windwall, Grace of Air, Tranquil Air, Sentry).
   At the pull they drop from a little higher and plant into the ground around him, drawn with the client's totems, each with a faint aura, a rune and a flame of its colour; they stay where they were planted when the group walks on and vanish when the next ones go down.

@@ -10,6 +10,7 @@ import { pointsRange } from './damage.ts';
 import { reactMs } from './lock.ts';
 import { damageImmune, reflectable, reflectChance, refusesAura, refusesEffect, refusesSpell, refusesTaunt, type Seen, type SideOf } from './immunity.ts';
 import { isPlayerFoe } from './threat.ts';
+import { drCategoryOf, drImmune, isPvp } from './diminishing.ts';
 import { canCast, cost, feedsSwiftmend, highestKnown, highestRankOf, isHidden, knownRanks, isRez, isStone, pointsOn, poolOf, reactiveWindow } from './spells.ts';
 import type { Aura, ConditionKind, Fight, Resolved, Unit } from './types.ts';
 
@@ -505,7 +506,8 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
   // (An area spell is held only when nobody it would reach takes it, and then turned nowhere.)
   if (c === 'aoe' || c === 'strike') {
     const list = reachedFoes(unit, s, t, fight);
-    if (!list.length) return t;
+    // (A shaped area that would reach nobody is held, not cast on nothing: the bar waits for a foe to come near.)
+    if (!list.length) return s.effects.some((e) => areaOf(unit, e)) ? null : t;
     let aura = false;
     for (const f of list) {
       const v = refusal(unit, s, c, f, fight);
@@ -712,7 +714,7 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     case 'aoe': return foe && !hitsSheep(unit, s, foe, fight) && foesReached(unit, s, foe, fight, livingFoes) >= Cn.aoeAt ? foe : null;
     case 'strike': return foe && !hitsSheep(unit, s, foe, fight) ? foe : null;
     case 'chain': return foe && !hitsSheep(unit, s, foe, fight) && livingFoes >= Cn.chainAt ? foe : null;
-    case 'cc': return unit.side === 'party' ? sheepTarget(unit, s, fight) : null;
+    case 'cc': return unit.side === 'party' || isPlayerFoe(unit) ? sheepTarget(unit, s, fight) : null;
     // Cold Snap: worth casting once a spell of the school it frees (another line of the bar) is on its cooldown.
     // Preparation (no school, the family): while a cooldown of the class's long spells (Evasion, Blade Flurry…) still has `resetMs` or more to run.
     case 'reset': {
@@ -831,8 +833,9 @@ function foesReached(unit: Unit, s: SpellDef, foe: Unit, fight: Fight, living: n
  * party's order, an area with no shape every living foe).
  */
 function hitsSheep(unit: Unit, s: SpellDef, foe: Unit, fight: Fight): boolean {
-  if (unit.side !== 'party' || !fight.foes.some((f) => f.alive && crowdOf(f))) return false;
-  const others = fight.foes.filter((f) => f.alive && f !== foe);
+  const enemies = unit.side === 'party' ? fight.foes : isPlayerFoe(unit) ? fight.party : [];
+  if (!enemies.some((f) => f.alive && crowdOf(f))) return false;
+  const others = enemies.filter((f) => f.alive && f !== foe);
   for (const e of s.effects) {
     const shape = areaOf(unit, e);
     if (shape) { if (reach(fight, unit, shape, s, foe).some((u) => crowdOf(u))) return true; continue; }
@@ -861,28 +864,58 @@ export function looseFoe(fight: Fight): Unit | null {
 }
 
 /**
+ * Whether a living fire totem of the caster's side pulses on `f` (Magma, Fire Nova: a pulse is an area damage the totem's spell triggers,
+ * reached as area.ts says for a totem standing at its owner's side). A player cannot hold a totem's pulse, so a sheep is not made where
+ * it would break it at the next tick.
+ */
+export function pulseReaches(fight: Fight, unit: Unit, f: Unit): boolean {
+  for (const t of fight.totems) {
+    if (!t.alive || t.side !== unit.side || !t.totemSpell) continue;
+    for (const te of t.totemSpell.effects) {
+      if (te.kind !== 'aura' || te.aura !== 'periodicTrigger' || te.spell == null) continue;
+      const pulse = fight.content.spells[te.spell];
+      if (!pulse) continue;
+      for (const e of pulse.effects) {
+        if (e.kind !== 'damage') continue;
+        const shape = areaOf(t, e);
+        if (shape && reach(fight, t, shape, pulse, null).includes(f)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
  * Whom a Polymorph goes to: with two foes or more, the strongest one that is not the party's focus, has taken no blow yet (nor
  * carries a dot of the party's: the spell would end at once), is of a type the spell takes (beasts, humanoids and critters) and not
- * immune by the data, and only when this caster has none up (one at a time). Never an enemy player: a Polymorph on a player would
- * need Classic's diminishing returns, whose code is not in the dump, so the duration would be invented (backlog); a foe-side caster
- * (an enemy mage) casts none either. A creature's own Polymorph (a mob's cast list) is not this rule: it goes through the AI.
+ * immune by the data, and only when this caster has none up (one at a time). Both sides cast it: a party caster picks among the foes,
+ * an enemy player among the party's players (never a pet or a totem), away from its own target; a player target counts as a humanoid
+ * and is skipped once the diminishing returns would make it immune (diminishing.ts). A creature's own Polymorph (a mob's cast list) is not this rule: it goes through the AI.
  */
 function sheepTarget(unit: Unit, s: SpellDef, fight: Fight): Unit | null {
-  const live = fight.foes.filter((f) => f.alive && !isHidden(f.form));
-  if (live.length < 2 || fight.foes.some((x) => x.auras.some((a) => a.by === unit.id && crowdSpell(a.spell)))) return null;
-  const focus = focusFoe(fight);
+  const pvpCaster = unit.side !== 'party';
+  const pool = pvpCaster ? fight.party.filter((f) => f.kind === 'hero' || f.kind === 'mate') : fight.foes;
+  const live = pool.filter((f) => f.alive && !isHidden(f.form));
+  if (live.length < 2 || pool.some((x) => x.auras.some((a) => a.by === unit.id && crowdSpell(a.spell)))) return null;
+  const focus = pvpCaster ? (unit.target ? fight.units.get(unit.target) ?? null : null) : focusFoe(fight);
   const bosses = fight.encounter?.bosses ?? [];
   // (A raid's or a ten-player group's tank holds a monster of its own: that one is not for crowd control, nor is a boss.)
   const held = new Set(fight.party.flatMap((u) => (u.holds ? [u.holds] : [])));
   // (Banish and its like end with a blow only by their own rule: the blow rules below are for a spell the first blow breaks.)
   const breaks = !!s.breaksOnDamage;
+  const cat = drCategoryOf(s);
   let best: Unit | null = null;
   for (const f of live) {
-    if (f === focus || isPlayerFoe(f) || !f.creature || crowdOf(f) || held.has(f.id) || bosses.includes(f)) continue;
+    const player = f.kind === 'hero' || f.kind === 'mate';
+    if (f === focus || crowdOf(f) || held.has(f.id) || bosses.includes(f)) continue;
+    if (!player && (isPlayerFoe(f) || !f.creature)) continue;
     if (breaks && f.struck) continue;
-    if (s.creatureTypes && !s.creatureTypes.includes(f.creature.ctype ?? 0)) continue;
+    // (A player is a humanoid, as hunter.slaying reads it.)
+    if (s.creatureTypes && !s.creatureTypes.includes(player ? 7 : f.creature?.ctype ?? 0)) continue;
     if (refusal(unit, s, 'cc', f, fight) !== 0) continue;
-    if (breaks && f.auras.some((a) => a.kind === 'dot' && fight.units.get(a.by)?.side === 'party')) continue;
+    if (cat && isPvp(unit, f) && drImmune(f, cat, fight.now)) continue;
+    if (breaks && pulseReaches(fight, unit, f)) continue;
+    if (breaks && f.auras.some((a) => a.kind === 'dot' && fight.units.get(a.by)?.side === unit.side)) continue;
     if (!best || f.stats.hpMax > best.stats.hpMax) best = f;
   }
   return best;
