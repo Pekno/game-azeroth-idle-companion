@@ -28,6 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.179.0',
+    date: '2026-11-29',
+    title: 'Des cadres de groupe sans fond, un cadre de héros sombre',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Les cadres du groupe et des familiers n’ont plus de fond : portrait, nom et barres directement sur la scène.',
+          'Le cadre du héros repose sur un panneau sombre translucide.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.178.0',
     date: '2026-11-29',
     title: 'Des règles de combat plus proches de Classic',
