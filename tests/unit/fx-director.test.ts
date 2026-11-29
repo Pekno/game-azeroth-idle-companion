@@ -1082,6 +1082,22 @@ describe('every family × school of the choreography has its effect: nothing is 
     expect(xs()['Bleed']).toBeUndefined();
   });
 
+  it('a bleed opened by a strike follows the body that walked off before it opened', () => {
+    const d = new FxDirector();
+    const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;
+    const fx = fxOf('slash', 'physical', { heavy: true, bleed: true });
+    const frame = (x: number): FightFrame => ({ ...empty(), flashes: [flash('impact', fx, 0.1, { id: 10, x, body: 'f0' })], bodies: new Map([['f0', [x, 144]]]) });
+    d.step(frame(200), [], 10, 1);
+    const bleeds = (): number[] => live().filter((l) => l.fx.meta.name === 'Bleed').map((l) => l.fx.options.x ?? 0);
+    d.step(frame(230), [], 400, 1);
+    d.step(frame(260), [], 10, 1);
+    // The one the strike opens later (after BLEED_AFTER_MS) stands on the body, not where it was when the strike landed.
+    expect(bleeds().length).toBeGreaterThan(0);
+    expect(bleeds().every((x) => x === 260)).toBe(true);
+    d.step(frame(290), [], 10, 1);
+    expect(bleeds().every((x) => x === 290)).toBe(true);
+  });
+
   it('an effect on the target follows the target, left-facing too', () => {
     const d = new FxDirector();
     const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;

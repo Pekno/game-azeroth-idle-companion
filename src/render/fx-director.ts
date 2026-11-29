@@ -829,6 +829,30 @@ export class FxDirector {
     return fx;
   }
 
+  /** Runs `fn`, and anchors what it started that lasts longer than `ANCHOR_MS` to the nearest of the bodies (`lasts`: where each stood when the flash began). */
+  private anchor(fn: () => void, keys: Array<string | undefined>, anchors: Anchor[], lasts: Array<readonly [number, number] | undefined>): void {
+    const started: FxInstance[] = [];
+    const outer = this.capture;
+    this.capture = started;
+    try {
+      fn();
+    } finally {
+      this.capture = outer;
+    }
+    for (const fx of started) {
+      if (!fx.meta.loop && fx.meta.duration * 1000 <= ANCHOR_MS) continue;
+      const x = fx.options.x ?? 0;
+      const y = fx.options.y ?? 0;
+      let at = -1;
+      let best = Infinity;
+      anchors.forEach((a, k) => {
+        const d = Math.abs(a[0] - x) + Math.abs(a[1] - y);
+        if (lasts[k] && d < best) [best, at] = [d, k];
+      });
+      if (at >= 0) this.followers.push({ fx, body: keys[at]!, last: lasts[at]! });
+    }
+  }
+
   /**
    * Wraps `once` for the one-shots of a flash: what it starts that lasts longer than `ANCHOR_MS` is anchored to the body it is on
    * (`bodies`, by key; the target's for the effects that start on the target), shifted each frame by what that body moved, until the
@@ -837,26 +861,13 @@ export class FxDirector {
   private follow(once: (key: string, fn: () => void) => void, keys: Array<string | undefined>, anchors: Anchor[]): (key: string, fn: () => void) => void {
     return (key, fn) =>
       once(key, () => {
-        const started: FxInstance[] = [];
-        const outer = this.capture;
-        this.capture = started;
-        try {
-          fn();
-        } finally {
-          this.capture = outer;
-        }
-        for (const fx of started) {
-          if (!fx.meta.loop && fx.meta.duration * 1000 <= ANCHOR_MS) continue;
-          const x = fx.options.x ?? 0;
-          const y = fx.options.y ?? 0;
-          let at = -1;
-          let best = Infinity;
-          anchors.forEach((a, k) => {
-            const d = Math.abs(a[0] - x) + Math.abs(a[1] - y);
-            const last = keys[k] ? this.bodies?.get(keys[k]!) : undefined;
-            if (last && d < best) [best, at] = [d, k];
-          });
-          if (at >= 0) this.followers.push({ fx, body: keys[at]!, last: this.bodies!.get(keys[at]!)! });
+        const before = this.later.length;
+        this.anchor(fn, keys, anchors, keys.map((k) => (k ? this.bodies?.get(k) : undefined)));
+        // What the flash queues for later (a strike's bleed) is anchored when it starts, shifted by what the body moved since the flash.
+        for (const l of this.later.slice(before)) {
+          const lasts = keys.map((k) => (k ? this.bodies?.get(k) : undefined));
+          const run = l.fn;
+          l.fn = () => this.anchor(run, keys, anchors, lasts);
         }
       });
   }
