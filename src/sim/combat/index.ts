@@ -13,5 +13,5 @@ export { creatureTarget } from './ai.ts';
 export { lockEnd, lockSchool, lockTail, reactMs, spellLocked } from './lock.ts';
 export { closed, closesAt, foeMode, inReach, reaching, shooter, updateMode } from './range.ts';
 export { newFight } from './fight.ts';
-export { fightCost, fightMana, foeDamage, foeParts, holdingPet, meleeHunter, standsBack, ttk, unitDps } from './estimate.ts';
+export { fightCost, fightMana, foeDamage, foeParts, holdingPet, meleeHunter, petLeadShares, standsBack, ttk, unitDps } from './estimate.ts';
 export { spellPreview, type PreviewEffect, type SpellPreview } from './preview.ts';
