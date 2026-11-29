@@ -1687,8 +1687,19 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(guard([decision('plan', 'redo'), decision('plan', 'go')], 'plan')).toMatch(/loop/);
     expect(guard([decision('plan', 'escalate'), decision('plan', 'escalate'), decision('plan', 'go')], 'plan')).toBeNull();
     expect(guard([decision('plan', 'go'), decision('plan', 'go')], 'blocked:qa')).toBeNull();
+    // The owner wrote on the issue since (#71: « /auto okey do (a) » on a stop decided twice): his words are new, the stop is decided
+    // again, with them; two more decisions after them loop again, and somebody else's comment resets nothing.
+    const twice = [decision('blocked:review', 'redo'), decision('blocked:review', 'redo', '51')];
+    const said = { id: '60', author: 'Pekno', body: '/auto okey do (a)' };
+    expect(guard(twice, 'blocked:review', 'Pekno')).toMatch(/loop/);
+    expect(guard([...twice, said], 'blocked:review', 'Pekno')).toBeNull();
+    expect(guard([...twice, said, decision('blocked:review', 'redo', '61')], 'blocked:review', 'Pekno')).toBeNull();
+    expect(guard([...twice, said, ...twice], 'blocked:review', 'Pekno')).toMatch(/loop/);
+    expect(guard([...twice, { ...said, author: 'someone' }], 'blocked:review', 'Pekno')).toMatch(/loop/);
+    expect(guard([...twice, said], 'blocked:review')).toMatch(/loop/);
     const many = Array.from({ length: MAX_PER_ISSUE }, (_, i) => decision(i % 2 ? 'blocked:qa' : 'blocked:build', 'go', String(i)));
     expect(guard(many, 'spec')).toMatch(/most it takes/);
+    expect(guard([...many, said], 'spec', 'Pekno')).toMatch(/most it takes/);
     expect(MAX_PER_STOP).toBe(2);
     const g = guardComment('plan', 'a loop', { topic, tracker: 290 });
     expect(decisionsOf([{ id: '9', author: 'github-actions', body: g }])[0]).toMatchObject({ stop: 'plan', verb: 'escalate' });
