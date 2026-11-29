@@ -243,6 +243,7 @@ Part of the design docs (docs/design.md).
 - The rogue's other poisons (Crippling, Mind-numbing, Wound) join the « Poisons » tab as trainer spells; Polymorph against a player follows Classic (15 s at most, diminishing returns per category: full, ½, ¼, immune, reset after 15 s without one); area spells hold while a monster of the fight is polymorphed.
   The talent-tied spells (Aimed Shot, Mortal Strike, Bloodthirst, Shield Slam, Mana Tide Totem) and the « Talents » button wait for Classic's talent trees (#1).
   13 Nov 2026 (issue #57, to build).
+  Built (issue #11): only Polymorph's category is registered for diminishing returns (stuns, fears and roots keep their durations); a player's pets are not sheep targets in PvP; a running channel is stopped before a tick that would reach a sheep, and the sheep avoids a fire totem's reach (a player cannot hold a totem's pulse); the cast speed below zero multiplies the cast time as CMaNGOS does (×(1+|n|/100)).
 - Class balance at 60: Classic fixes now, pure number tuning waits for #1's talent trees (which re-tune every class).
   The warrior's DPS rotation gets Rend and Whirlwind (in Berserker Stance); the DPS shaman fights in melee with a weapon imbue and shocks; the warlock solo opens with curses, Corruption and Drain Life before Shadow Bolt (Shadow Bolt first in a group, as now); procedural wands each get a school from their base.
   The rogue's +26-31 % from poison is kept until #1; mage and shaman are reviewed with #1's re-tune.
