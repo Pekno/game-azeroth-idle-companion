@@ -13,7 +13,7 @@ import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
 import { alliesOf, compact, focusFoe, foeOf, healRank, interruptAt, looseFoe, pickTarget } from './rotation.ts';
-import { atRange, closed, closesAt, meleeHeld, shooter, updateMode, wanding } from './range.ts';
+import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
 import { applyForm, creatureUnit, passivesFor, totemUnit } from './stats.ts';
@@ -831,7 +831,9 @@ class FightImpl implements Fight {
       if (pac > this.now) { this.sched(Number.isFinite(pac) ? pac : this.now + 1000, kind, u); return; }
     }
     const st = u.stats;
-    const target = this.swingTarget(u);
+    let target = this.swingTarget(u);
+    // A rooted monster whose victim is out of reach turns on the party unit at it with the most threat (range.ts reachTarget); its victim stays.
+    if (u.side === 'foe' && hand !== 'ranged' && target && meleeHeld(this, u)) target = reachTarget(this, u);
     // A party melee unit turns to chase a foe that has just started to flee: its white blow waits for its reaction (lock.ts reactMs).
     if (target && hand !== 'ranged') {
       const at = this.chaseAt(u, target);
@@ -860,7 +862,7 @@ class FightImpl implements Fight {
         return;
       }
     }
-    if (!target || (shooter(u) && (hand === 'ranged') === closed(this, u)) || (hand === 'ranged' && this.wandHeld(u)) || (hand !== 'ranged' && meleeHeld(this, u))) {
+    if (!target || (shooter(u) && (hand === 'ranged') === closed(this, u)) || (hand === 'ranged' && this.wandHeld(u)) || (hand !== 'ranged' && !meleeReach(this, u, target))) {
       // (No victim, or a hunter's chain the dead zone idles: it waits its delay without striking.)
       if (hand === 'main') u.swingAt = this.now + delay;
       else if (hand === 'off') u.offSwingAt = this.now + delay;
