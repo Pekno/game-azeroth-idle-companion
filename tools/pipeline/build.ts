@@ -5,7 +5,8 @@
  * nothing each run: what the runs before pushed (the feature, the work branch) is the only memory.
  *   1. the feature branch the plan names and the issue's worktree (`openWork`): made on the first run, restored from origin after;
  *   2. the brief: the first unticked step of the plan, or the fixes a review, QA or the owner asked for;
- *   3. the builder (`claude -p --agent builder`), which may edit and commit in that worktree, and has no way to GitHub;
+ *   3. the builder (`claude -p --agent builder`), which may edit and commit in that worktree, and has no way to GitHub; when it
+ *      asks for balance blocks to be measured (`measure.ts`), the measure on GitHub's runners, then the builder again with it;
  *   4. the checks no model makes: a commit was made, nothing is left uncommitted, `npm run check` passes;
  *   5. the work branch pushed after every run (the next run is another machine), then the step ticked in the plan's comment and,
  *      once none is left, a draft pull request opened;
@@ -16,9 +17,11 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { fanOut } from '../workflow/fanout.ts';
+import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure, runMeasure } from './measure.ts';
 import { batchWhere, claudeAgent, homeDir, hosted, openWork, ownEnv, readableRef, SHELL_TOOLS } from './pc.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, tickStep, TRACKER, workName } from './lib.ts';
+import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, TRACKER, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -54,9 +57,19 @@ function npm(args: readonly string[], cwd: string, timeoutMin: number): Ran {
   return { code: r.status ?? 1, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 
+/**
+ * Where the run stands when a command fails: before the status comment exists the job fails bare (the workflow's last step blocks the
+ * issue); during the set-up the issue is told what failed (#54: a worktree that could not fetch its pictures died without a word,
+ * and was rerun as a flake); after the builder, the reason ends its report.
+ */
+let phase: 'start' | 'setup' | 'built' = 'start';
+
 function must(what: string, r: Ran): string {
   if (r.code !== 0) {
-    console.error(`${what} failed:\n${r.out}\n${r.err}`);
+    const detail = `${r.out}\n${r.err}`.trim();
+    console.error(`${what} failed:\n${detail}`);
+    if (phase === 'setup') setupFailed(`\`${what}\` failed`, detail);
+    if (phase === 'built') stop(`\`${what}\` failed after the builder's run:\n\n~~~~~\n${detail.slice(-1500)}\n~~~~~`);
     process.exit(1);
   }
   return r.out.trim();
@@ -120,6 +133,23 @@ function stop(reason: string): never {
   finish('blocked', steps.filter((s) => !s.done).length);
 }
 
+/**
+ * Stops the stage before the builder started (the fetch, the branch, the worktree and its pictures), with what failed on the issue:
+ * the report is the pipeline's own, kept in the home checkout since the worktree may not exist.
+ */
+function setupFailed(reason: string, detail = ''): never {
+  console.log(`Stopped before the builder: ${reason}`);
+  stopped(issue, reason);
+  const out = join(home, '.pipeline', `build-${issue}.md`);
+  mkdirSync(dirname(out), { recursive: true });
+  const shown = detail.trim() ? `\n\n~~~~~\n${detail.trim().slice(-1500)}\n~~~~~` : '';
+  writeFileSync(
+    out,
+    `SUMMARY: The build stopped before the builder started: ${reason.replace(/\s+/g, ' ').slice(0, 160)}. Nothing was built.\n\n**Stopped by the pipeline, before the builder:** ${reason}.${shown}\n\nThis is the pipeline's set-up, not the plan or the change: a rerun as it is fails the same way, unless the output above shows a passing fault (the network, GitHub).\n`,
+  );
+  finish('blocked', steps.filter((s) => !s.done).length, out);
+}
+
 // A plan with no step is the planner's questions, never something to build (#83: a /go on them started a builder with nothing to do,
 // and its worktree was cut off a branch the real plan did not name). Stopped before any worktree is made.
 if (planComment && steps.length === 0 && !feedback) {
@@ -149,15 +179,17 @@ begin(
 );
 
 // 1. The branch and the worktree.
+phase = 'setup';
 must('git fetch', git(['fetch', 'origin']));
+// A batched issue's branch is its batch's, whatever its plan names (#282). The first run of the issue makes the feature and the
+// work branch; every later run is another machine, which restores both from origin (what the runs before pushed).
+const branch = branchOf(planComment?.body ?? null, issue, labels);
 if (!existsSync(worktree)) {
-  // A batched issue's branch is its batch's, whatever its plan names (#282). The first run of the issue makes the feature and the
-  // work branch; every later run is another machine, which restores both from origin (what the runs before pushed).
-  const branch = branchOf(planComment?.body ?? null, issue, labels);
   const opened = openWork(home, issue, branch, true);
   if (opened.error) {
     console.error(opened.error);
-    process.exit(1);
+    const [first, ...rest] = opened.error.split('\n');
+    setupFailed(`the worktree of \`work/${work}\` could not be made (${first.replace(/:$/, '')})`, rest.join('\n'));
   }
   // worktree:new leaves the work's empty fragment untracked; committed now, the tree starts clean and stays the builder's alone.
   if (existsSync(join(worktree, 'release', 'next', work))) {
@@ -167,8 +199,7 @@ if (!existsSync(worktree)) {
   console.log(`Worktree ${worktree} on work/${work}, ${opened.state === 'resumed' ? `restored from origin, on ${branch}` : `off ${branch}`}.`);
 }
 if (git(['rev-parse', '--abbrev-ref', 'HEAD'], worktree).out.trim() !== `work/${work}`) {
-  console.error(`${worktree} is not on work/${work}: look at it by hand.`);
-  process.exit(1);
+  setupFailed(`the worktree \`${worktree}\` is not on \`work/${work}\``);
 }
 
 // Every step of the plan is ticked and nothing is asked: the build is over, the review is next.
@@ -184,7 +215,11 @@ if (!feedback && steps.length > 0 && !step) {
 mkdirSync(join(worktree, '.pipeline'), { recursive: true });
 rmSync(handoff, { force: true });
 rmSync(execution, { force: true });
-writeFileSync(join(worktree, '.pipeline', 'brief.md'), composeBuildBrief(text, { step, feedback, worktree, outFile: handoff, owner: process.env.GITHUB_REPOSITORY_OWNER ?? '' }));
+const job = { step, feedback, worktree, outFile: handoff, owner: process.env.GITHUB_REPOSITORY_OWNER ?? '' };
+writeFileSync(join(worktree, '.pipeline', 'brief.md'), composeBuildBrief(text, job));
+const request = join(worktree, '.pipeline', MEASURE_FILE);
+rmSync(request, { force: true });
+rmSync(join(worktree, '.pipeline', MEASURED_FILE), { force: true });
 const before = must('git rev-parse', git(['rev-parse', 'HEAD'], worktree));
 console.log(step ? `Step ${step.n}: ${step.title.slice(0, 100)}` : feedback ? `A fix round (${feedback}).` : 'No plan: the issue is the one step.');
 
@@ -194,16 +229,51 @@ at(issue, 1);
 // from a main that has an older one, or none (`claudeAgent`, which also streams its actions to the status comment).
 // The draft pull request below is opened as the job's token on a hosted runner (the PC's own gh login on a PC).
 const own = ownEnv();
-const claude = claudeAgent(home, worktree, persona, SHELL_TOOLS, [], true, 85);
-writeFileSync(execution, claude.out);
-let result: { is_error?: boolean; subtype?: string; result?: string } = {};
-try {
-  result = JSON.parse(claude.out) as typeof result;
-} catch {
-  // Not JSON: the run died before its result; the exit code below says so.
+// A builder that wants balance blocks measured asks for it and ends its run (`measure.ts`, #54: two `raid` runs inside a builder's
+// run passed its time limit twice): the pipeline measures every side at once on runners of their own, then starts the builder again
+// with the comparison, up to MEASURE_ROUNDS times. The ledger's row is the runs added up.
+const ran: string[] = [];
+const measures: string[] = [];
+let refused = false;
+for (let round = 0; ; round++) {
+  // The first run has the builder's full time; a run that only finishes a step with a measure in hand has half (the job's own limit
+  // holds the three runs and the two measures).
+  const claude = claudeAgent(home, worktree, persona, SHELL_TOOLS, [], true, round === 0 ? 85 : 45);
+  ran.push(claude.out);
+  writeFileSync(execution, sumRuns(ran));
+  phase = 'built';
+  if (claude.error) stop(claude.error);
+  if (!existsSync(request)) break;
+  if (round >= MEASURE_ROUNDS) {
+    // Told that no further measure could be asked for, it asked: not run, said in the report.
+    rmSync(request, { force: true });
+    refused = true;
+    break;
+  }
+  const asked = readFileSync(request, 'utf8');
+  rmSync(request, { force: true });
+  const more = round + 1 < MEASURE_ROUNDS;
+  const known = knownBlocks(worktree);
+  const parsed = known ? parseMeasure(asked, known) : { request: null, error: 'the worktree\'s balance script could not list its blocks (`node tools/balance.ts --list`).' };
+  let report: string;
+  if (!parsed.request) {
+    report = `# Not measured\n\nThe pipeline could not read the measure you asked for: ${parsed.error}\n`;
+    writeFileSync(join(worktree, '.pipeline', MEASURED_FILE), report);
+  } else if (!fanOut()) {
+    report = '# Not measured\n\nMeasures run on GitHub\'s runners, and this build does not run there (GATE_FANOUT=1 sends them from a PC).\n';
+    writeFileSync(join(worktree, '.pipeline', MEASURED_FILE), report);
+  } else {
+    at(issue, 1, `measuring ${parsed.request.blocks.join(', ')} on ${2 + parsed.request.variants.length} sides`);
+    console.log(`Measure ${round + 1}: ${parsed.request.blocks.join(', ')}${parsed.request.variants.length ? `, ${parsed.request.variants.length} variant(s)` : ''}.`);
+    // The default base: where the work left its feature (the batch's branch, or the plan's), as origin holds it.
+    const feature = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], worktree).code === 0 ? `origin/${branch}` : 'origin/main';
+    const fork = git(['merge-base', 'HEAD', feature], worktree).out.trim() || feature;
+    report = runMeasure(worktree, parsed.request, fork, round + 1, more).report;
+  }
+  measures.push(report);
+  writeFileSync(join(worktree, '.pipeline', 'brief.md'), composeBuildBrief(text, { ...job, measured: { report, more } }));
+  at(issue, 1, `builder again, with measure ${round + 1}`);
 }
-console.log(`The builder ended: exit ${claude.code}, ${result.subtype ?? 'no result'}.`);
-if (claude.error) stop(claude.error);
 
 at(issue, 2);
 // 4. What no model checks for itself.
@@ -222,6 +292,14 @@ if (must('git status', git(['status', '--porcelain'], worktree)) !== '') stop('t
 const check = npm(['run', 'check'], worktree, 15);
 if (check.code !== 0) stop(`\`npm run check\` fails after the builder's commit:\n\n~~~~~\n${(check.out + check.err).trim().slice(-1500)}\n~~~~~`);
 if (!existsSync(handoff)) writeFileSync(handoff, 'SUMMARY: The builder committed its work and wrote no report.\n');
+if (refused) notes.push(`The builder asked for a measure after its ${MEASURE_ROUNDS} of this run: not run.`);
+// What the pipeline measured, as the builder read it (the issue shows it under the builder's own report).
+for (const m of measures) appendFileSync(handoff, `
+
+---
+
+${m.replace(/^# /m, '## 📊 ').trim().slice(0, 12_000)}
+`);
 if (notes.length > 0) appendFileSync(handoff, `\n## Pipeline\n\n${notes.map((n) => `- ${n}`).join('\n')}\n`);
 
 at(issue, 3);

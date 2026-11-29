@@ -620,6 +620,17 @@ export function stuckRun(labels: readonly string[], runs: readonly StageRun[], n
   return `${stageName(stage)}'s run ended (${latest.conclusion || 'no result'}) without moving the issue: the runner lost its connection, or the run was cancelled.`;
 }
 
+/**
+ * A stage's job failed and its script never moved the issue (its set-up, a script that threw): the job itself blocks the issue at
+ * once, its last step, with the run to read (#54, 2026-11-29: a build that died at its worktree was seen only by the poll's `stuck`,
+ * seven hours later, as « the runner lost its connection », which the autopilot reran as a flake). Null when the issue left the stage
+ * or is already blocked: the script said what there was to say.
+ */
+export function onDied(stage: Stage, labels: readonly string[]): Effect | null {
+  if (!labels.includes(stageLabel(stage)) || labels.includes(BLOCKED)) return null;
+  return blocked(`${stageName(stage)}'s job failed before the stage could report: a step of its set-up or its script, which the run's log names. This is not a runner lost: a rerun as it is fails the same way unless the log shows a passing fault (the network, GitHub).`);
+}
+
 /** The issue blocked in the stage it is stuck in, so a `/go` reruns that stage. */
 export const onStuck = (why: string): Effect => blocked(why);
 
@@ -1603,6 +1614,43 @@ export interface BuildJob {
   outFile: string;
   /** The repository's owner: what he wrote since the plan (« /go, and keep the cap ») goes in the brief. */
   owner?: string;
+  /**
+   * A later run of the same build: the pipeline measured what the builder asked for (`measure.ts`), and hands it back. `report` is
+   * what it measured, `more` whether one more measure may be asked for.
+   */
+  measured?: { report: string; more: boolean };
+}
+
+/** How a builder has balance blocks measured: it never runs a heavy one itself (#54). The same words in its definition. */
+export const MEASURE_RULE =
+  'To have balance blocks measured (any block, the `raid` and the `climb` included), do not run them: write `.pipeline/measure.json` in your worktree, `{ "blocks": ["raid"], "why": "<one line>" }`, commit your work and end your run. The pipeline measures this branch and its base side by side on its own runners, then starts you again with the comparison. Optional: `"base": "<a branch or commit of your worktree>"` when the base needs a fix to run at all, and `"variants": [{ "label": "<a few words>", "ref": "<a branch or commit>" }]` (at most three) to try candidate values, each committed on a branch of its own in your worktree.';
+
+/** A run's JSON results as one, for the ledger's row of a stage that ran its persona several times: the turns, the tokens and the cost added up. */
+export function sumRuns(results: readonly string[]): string {
+  const read = results.flatMap((raw) => {
+    try {
+      const x = JSON.parse(raw) as RunResult & Record<string, unknown>;
+      return x && typeof x === 'object' ? [{ raw, x }] : [];
+    } catch {
+      return [];
+    }
+  });
+  // One run with a result: its own text, untouched (a later run that died without one does not hide it).
+  if (read.length <= 1) return read[0]?.raw ?? results.at(-1) ?? '';
+  const parsed = read.map((r) => r.x);
+  const add = (pick: (r: RunResult) => number | undefined): number => parsed.reduce((t, r) => t + (pick(r) ?? 0), 0);
+  return JSON.stringify({
+    ...parsed.at(-1),
+    num_turns: add((r) => r.num_turns),
+    total_cost_usd: add((r) => r.total_cost_usd),
+    usage: {
+      input_tokens: add((r) => r.usage?.input_tokens),
+      cache_creation_input_tokens: add((r) => r.usage?.cache_creation_input_tokens),
+      cache_read_input_tokens: add((r) => r.usage?.cache_read_input_tokens),
+      output_tokens: add((r) => r.usage?.output_tokens),
+    },
+    modelUsage: Object.assign({}, ...parsed.map((r) => r.modelUsage ?? {})),
+  });
 }
 
 /** The builder's brief: its worktree, the one thing to do this run, then the issue, the plan and what was found, as material. */
@@ -1629,6 +1677,16 @@ export function composeBuildBrief(issue: IssueText, job: BuildJob): string {
     '',
     '## Your job this run',
     task,
+    ...(job.measured
+      ? [
+          '',
+          '**This is a later run of the same job.** Your earlier run committed its work in your worktree and asked the pipeline for a measure, which is below. Read it, finish the job with it (the value to keep, the numbers under `## Measured` of the fragment\'s `notes.md` when the job asks for them), commit, and rewrite your report file as the report of the whole job.',
+          job.measured.more ? `One more measure may be asked for the same way. ${MEASURE_RULE}` : 'No further measure can be asked for in this run: do not write `.pipeline/measure.json` again.',
+          '',
+          '## What the pipeline measured',
+          fence(job.measured.report),
+        ]
+      : ['', `**Balance measures.** ${MEASURE_RULE}`]),
     '',
     `## The issue: ${issue.title}`,
     fence(issue.body || '(empty)'),

@@ -33,6 +33,16 @@ export interface Part {
   args: string[];
   /** A balance run's label in its snapshot. */
   label?: string;
+  /** The branch whose tree this part tests, when a run tests several trees side by side (`runSides`): `gate/<id>-<side>`. None: the run's own branch. */
+  ref?: string;
+}
+
+/** One tree of a run that measures several side by side (a branch and its base, a candidate value): its name, its commit, its parts. */
+export interface Side {
+  /** `base`, `head`, `v1`: lower-case letters, digits and dashes; it prefixes its parts' ids. */
+  name: string;
+  sha: string;
+  parts: readonly Part[];
 }
 
 export interface PartResult {
@@ -88,7 +98,8 @@ export function parsePart(json: string | undefined): Part | null {
     if (p.kind !== 'unit' && p.kind !== 'e2e' && p.kind !== 'balance') return null;
     if (p.shard !== undefined && !/^[1-9]\d*\/[1-9]\d*$/.test(p.shard)) return null;
     if (!Array.isArray(p.args) || p.args.some((a) => typeof a !== 'string' || a.startsWith('-'))) return null;
-    return { id: p.id, kind: p.kind, ...(p.shard ? { shard: p.shard } : {}), args: p.args, ...(typeof p.label === 'string' ? { label: p.label } : {}) };
+    if (p.ref !== undefined && (typeof p.ref !== 'string' || !/^gate\/[A-Za-z0-9-]+$/.test(p.ref))) return null;
+    return { id: p.id, kind: p.kind, ...(p.shard ? { shard: p.shard } : {}), args: p.args, ...(typeof p.label === 'string' ? { label: p.label } : {}), ...(p.ref ? { ref: p.ref } : {}) };
   } catch {
     return null;
   }
@@ -188,25 +199,63 @@ export interface FanOutOptions {
  * part that fails, or dies, is a result.
  */
 export function runParts(parts: readonly Part[], o: FanOutOptions): PartResult[] {
-  const say = o.log ?? ((l: string) => console.log(l));
   const { cwd } = o;
-  const id = `${process.env.GITHUB_RUN_ID ?? 'pc'}-${Date.now().toString(36)}`;
-  const branch = `gate/${id}`;
+  const id = gateId();
   // The tree: HEAD, or a commit of HEAD with what is pending on tracked files (nothing is moved or staged in the checkout).
   const stash = sh('git', ['stash', 'create'], cwd);
   const head = sh('git', ['rev-parse', 'HEAD'], cwd).out;
   const sha = stash.code === 0 && stash.out !== '' ? stash.out : head;
-  const pushed = sh('git', ['push', 'origin', `${sha}:refs/heads/${branch}`], cwd);
-  if (pushed.code !== 0) throw new Error(`The tree under test could not be pushed as ${branch}: ${pushed.err.slice(0, 500)}`);
-  const drop = (): void => {
-    sh('git', ['push', 'origin', '--delete', branch], cwd);
+  return dispatchParts(id, parts, [{ branch: `gate/${id}`, sha }], o);
+}
+
+const gateId = (): string => `${process.env.GITHUB_RUN_ID ?? 'pc'}-${Date.now().toString(36)}`;
+
+/** The sides' parts as one run's: each part named after its side and sent to its side's branch, and the branches to push. */
+export function sideParts(sides: readonly Side[], id: string): { parts: Part[]; trees: { branch: string; sha: string }[] } {
+  const bad = sides.find((s) => !/^[a-z0-9-]+$/.test(s.name));
+  if (bad) throw new Error(`A side's name is lower-case letters, digits and dashes: « ${bad.name} ».`);
+  if (new Set(sides.map((s) => s.name)).size !== sides.length) throw new Error('Two sides carry the same name.');
+  return {
+    parts: sides.flatMap((s) => s.parts.map((p): Part => ({ ...p, id: `${s.name}-${p.id}`, ref: `gate/${id}-${s.name}` }))),
+    trees: sides.map((s) => ({ branch: `gate/${id}-${s.name}`, sha: s.sha })),
   };
+}
+
+/** A side's own results out of `runSides`'s. */
+export const resultsOf = (results: readonly PartResult[], side: string): PartResult[] => results.filter((r) => r.part.id.startsWith(`${side}-`) && r.part.ref?.endsWith(`-${side}`));
+
+/**
+ * Several trees measured side by side in one gate run (a branch and its base, candidate values): each side's parts run on their own
+ * runners against that side's commit, all at once, so a before/after costs the time of its longest part, not the sum. The commits must
+ * be in `o.cwd`'s repository; nothing of its working tree is read.
+ */
+export function runSides(sides: readonly Side[], o: FanOutOptions): PartResult[] {
+  const id = gateId();
+  const { parts, trees } = sideParts(sides, id);
+  return dispatchParts(id, parts, trees, o);
+}
+
+function dispatchParts(id: string, parts: readonly Part[], trees: readonly { branch: string; sha: string }[], o: FanOutOptions): PartResult[] {
+  const say = o.log ?? ((l: string) => console.log(l));
+  const { cwd } = o;
+  const branch = trees[0].branch;
+  const sha = trees[0].sha;
+  const drop = (): void => {
+    for (const t of trees) sh('git', ['push', 'origin', '--delete', t.branch], cwd);
+  };
+  for (const t of trees) {
+    const pushed = sh('git', ['push', 'origin', `${t.sha}:refs/heads/${t.branch}`], cwd);
+    if (pushed.code !== 0) {
+      drop();
+      throw new Error(`The tree under test could not be pushed as ${t.branch}: ${pushed.err.slice(0, 500)}`);
+    }
+  }
   try {
     const ref = process.env.PIPELINE_REF || 'main';
     const since = Date.now() - 60_000;
     const sent = sh('gh', ['workflow', 'run', GATE_WORKFLOW, '--ref', ref, '-f', `id=${id}`, '-f', `branch=${branch}`, '-f', `parts=${JSON.stringify(parts)}`], cwd);
     if (sent.code !== 0) throw new Error(`The gate workflow could not be started (${GATE_WORKFLOW} at ${ref}): ${sent.err.slice(0, 500)}`);
-    say(`${parts.length} parts on GitHub's runners (${parts.map((p) => p.id).join(', ')}), the tree ${sha.slice(0, 7)} as ${branch}.`);
+    say(`${parts.length} parts on GitHub's runners (${parts.map((p) => p.id).join(', ')}), ${trees.length === 1 ? `the tree ${sha.slice(0, 7)} as ${branch}` : `${trees.length} trees (${trees.map((t) => `${t.sha.slice(0, 7)} as ${t.branch}`).join(', ')})`}.`);
 
     // The run GitHub made of the dispatch: the one titled with this id.
     let run: number | null = null;

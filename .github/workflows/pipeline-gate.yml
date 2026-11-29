@@ -42,7 +42,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.branch }}
+          # A run that measures several trees side by side (a branch and its base) names each part's own branch.
+          ref: ${{ matrix.part.ref || inputs.branch }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7

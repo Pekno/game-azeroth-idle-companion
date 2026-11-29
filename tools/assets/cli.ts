@@ -7,6 +7,8 @@
  *   npm run assets:push               what is on disk becomes a commit of the store, and the lock is rewritten to name it
  *     -- --message "<what changed>"
  *   npm run assets:status             whether the disk is the lock's tree, and what differs
+ *   node tools/assets/cli.ts seed <ref prefix>…   the store's clone takes the pictures the locks of those refs name (a runner's
+ *                                     set-up, with the deploy key: a worktree of such a branch then needs no network)
  *
  * ASSETS_SKIP=1 skips the fetch and its check: for someone who built the pictures from their own client
  * (npm run client:pixelize, the bakes) and has no access to the store.
@@ -215,9 +217,41 @@ function status(): void {
   process.exitCode = 1;
 }
 
+/**
+ * The pictures other branches name, into the store's clone: each ref under the prefixes (`refs/remotes/origin/work/pipe-11`,
+ * `refs/remotes/origin/feat`) whose lock names another tree than this checkout's has its store commit fetched and pinned. A hosted
+ * job does this once at its set-up, where it holds the deploy key; the worktrees its scripts make later of a branch that changed the
+ * pictures (an import, a bake) then read the clone, with no credential (#54: such a branch failed every build at its worktree).
+ */
+function seed(prefixes: readonly string[]): void {
+  if (process.env.ASSETS_SKIP) return;
+  if (!prefixes.length) fail('seed: name at least one ref prefix (refs/remotes/origin/feat).');
+  const mine = readLock(root)?.tree;
+  const seen = new Set<string>(mine ? [mine] : []);
+  const refs = git(['for-each-ref', '--format=%(refname)', ...prefixes]).out.toString().split('\n').map((r) => r.trim()).filter(Boolean);
+  let got = 0;
+  for (const ref of refs) {
+    const shown = git(['show', `${ref}:${LOCK}`], { ok: true });
+    if (shown.code !== 0) continue;
+    let lock: Lock;
+    try {
+      lock = JSON.parse(shown.out.toString()) as Lock;
+    } catch {
+      continue;
+    }
+    if (typeof lock.tree !== 'string' || typeof lock.commit !== 'string' || typeof lock.repo !== 'string' || seen.has(lock.tree)) continue;
+    seen.add(lock.tree);
+    const commit = commitOf(lock);
+    if (commit) got++;
+    console.log(commit ? `${ref} names other pictures (${lock.files} files, ${mb(lock.bytes)}): the store's ${commit.slice(0, 9)} is in the clone.` : `${ref} names pictures the store does not hold (tree ${lock.tree}): its worktree will fail to fetch them.`);
+  }
+  console.log(`Seeded the store's clone: ${refs.length} ref${refs.length === 1 ? '' : 's'} read, ${got} other set${got === 1 ? '' : 's'} of pictures.`);
+}
+
 const { positionals, values } = parseArgs({ allowPositionals: true, options: { from: { type: 'string' }, quiet: { type: 'boolean' }, message: { type: 'string' } } });
 const cmd = positionals[0];
 if (cmd === 'fetch') fetch(values.from, values.quiet ?? false);
 else if (cmd === 'push') push(values.message);
 else if (cmd === 'status') status();
-else fail('Usage: node tools/assets/cli.ts fetch [--from <folder>] [--quiet] | push [--message "…"] | status');
+else if (cmd === 'seed') seed(positionals.slice(1));
+else fail('Usage: node tools/assets/cli.ts fetch [--from <folder>] [--quiet] | push [--message "…"] | status | seed <ref prefix>…');
