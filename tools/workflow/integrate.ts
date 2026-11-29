@@ -243,7 +243,7 @@ if (remote) {
     });
     for (const r of results) timings.push([`  ${r.part.id}`, r.seconds * 1000]);
     if (plan.blocks.length) {
-      if (takeSnapshot(results, plan.blocks, snapshot)) compare();
+      if (takeSnapshot(results, plan.blocks, snapshot, dir)) compare();
       else console.log('\n(a balance part left no snapshot: nothing to compare)');
     }
   }

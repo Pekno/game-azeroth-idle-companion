@@ -3,10 +3,15 @@
  * them on a pool of worker threads, the longest first (by the last run's ms, `local/dashboard/unit-ms.json`), or in process
  * when `jobs` is 1, and renders the blocks in order as soon as a block and the ones before it have what they need. A
  * unit that fails fails the run, naming the measure, the key and the stack. Also the snapshot a run is saved as.
+ *
+ * A run can be cut across machines (#54): a shard plays every n-th unit and hands back their raws without rendering anything
+ * (`shard`, `writeRaws`), and a last run is given every shard's raws, plays nothing and renders the blocks (`given`, `readRaws`).
+ * The units' list and its order depend only on the blocks and the report's options, so the shards of one tree agree on the cut.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { deserialize, serialize } from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { CONFIG } from '../../src/sim/config.ts';
 import { GAME_VERSION } from '../../src/ui/changelog.ts';
@@ -33,6 +38,64 @@ export interface RunOptions {
   progress?: Progress;
   /** Where the last known ms of each unit is kept (`<measure> <key>` → ms); merged with this run's after it. Null for none. */
   hintsFile?: URL | null;
+  /** Play only this shard's units (the `index`-th of every `of`, from 1) and render no block: the result's `raws` is what was played. */
+  shard?: Shard;
+  /** Every unit, already played by shards: nothing is played, the blocks are rendered from these. A unit missing is an error. */
+  given?: GivenRaws;
+}
+
+export interface Shard {
+  index: number;
+  of: number;
+}
+
+/** Units played elsewhere: `<measure> <key>` → the unit's raw, and its ms. */
+export interface GivenRaws {
+  raws: ReadonlyMap<string, unknown>;
+  unitMs: Record<string, number>;
+}
+
+/** « 2/3 » as a shard, or null. */
+export function parseShard(text: string | undefined): Shard | null {
+  const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(text ?? '');
+  return m && Number(m[1]) <= Number(m[2]) ? { index: Number(m[1]), of: Number(m[2]) } : null;
+}
+
+/** Whether the unit at `i` of the run's list is the shard's. */
+export const inShard = (i: number, s: Shard): boolean => i % s.of === s.index - 1;
+
+/** What a shard leaves for the run that renders: its units' raws as the worker threads pass them (Maps, NaN and undefined survive), with the options it ran under. */
+export interface RawsFile {
+  schema: 1;
+  shard: string;
+  blocks: string[];
+  args: Record<string, string>;
+  raws: Map<string, unknown>;
+  unitMs: Record<string, number>;
+}
+
+export function writeRaws(file: string, f: RawsFile): void {
+  writeFileSync(file, serialize(f));
+}
+
+/**
+ * The shards' files as one set of units. They must be the n shards of one cut, of the same blocks under the same options: anything
+ * else would render numbers of two different runs as one.
+ */
+export function readRaws(files: readonly string[]): GivenRaws & { blocks: string[]; args: Record<string, string> } {
+  const read = files.map((f) => deserialize(readFileSync(f)) as RawsFile);
+  if (read.length === 0) throw new Error('no raws file to read');
+  const of = parseShard(read[0].shard)?.of;
+  const seen = new Set(read.map((r) => r.shard));
+  if (!of || read.some((r) => parseShard(r.shard)?.of !== of) || seen.size !== read.length || read.length !== of) throw new Error(`the raws are not the ${of ?? '?'} shards of one run: ${read.map((r) => r.shard).join(', ')}`);
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  if (read.some((r) => !same(r.blocks, read[0].blocks) || !same(r.args, read[0].args))) throw new Error('the shards did not run the same blocks under the same options');
+  return {
+    raws: new Map(read.flatMap((r) => [...r.raws])),
+    unitMs: Object.assign({}, ...read.map((r) => r.unitMs)),
+    blocks: read[0].blocks,
+    args: read[0].args,
+  };
 }
 
 export interface RunResult {
@@ -40,6 +103,8 @@ export interface RunResult {
   /** `<measure> <key>` → ms. */
   unitMs: Record<string, number>;
   wallMs: number;
+  /** A shard's run: the raws of the units it played (`blocks` is then empty). */
+  raws?: Map<string, unknown>;
 }
 
 /** Where the dashboard keeps the units' last ms. */
@@ -75,7 +140,16 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
   const units: Unit[] = measures.flatMap((m) => keys.get(m)!.map((key, at) => ({ measure: m, key, at })));
   const hints = readHints(o.hintsFile === undefined ? HINTS_FILE : o.hintsFile);
   const weight = (u: Unit) => hints[`${u.measure} ${u.key}`] ?? 1e9 + (PRIOR[u.measure.split(':')[0]] ?? 0) * 1e6;
-  const queue = units.map((u, i) => ({ u, i })).sort((a, b) => weight(b.u) - weight(a.u) || a.i - b.i).map((x) => x.u);
+  const idOf = (u: Unit): string => `${u.measure} ${u.key}`;
+  const { shard, given } = o;
+  if (given) {
+    const missing = units.filter((u) => !given.raws.has(idOf(u)));
+    if (missing.length) throw new Error(`${missing.length} of ${units.length} units are in no shard's raws (the first: ${idOf(missing[0])})`);
+  }
+  // What this run plays: nothing when every unit is given, its share of the list when it is a shard, else everything.
+  const play = given ? [] : shard ? units.filter((_, i) => inShard(i, shard)) : units;
+  const played = new Map<string, unknown>();
+  const queue = play.map((u, i) => ({ u, i })).sort((a, b) => weight(b.u) - weight(a.u) || a.i - b.i).map((x) => x.u);
 
   const results = new Map<string, unknown[]>(measures.map((m) => [m, new Array(keys.get(m)!.length)]));
   const left = new Map<string, number>(measures.map((m) => [m, keys.get(m)!.length]));
@@ -83,11 +157,19 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
   const done: BlockResult[] = [];
   let nextBlock = 0;
 
-  o.progress?.units?.(units.length);
+  if (given) {
+    for (const u of units) {
+      results.get(u.measure)![u.at] = given.raws.get(idOf(u));
+      left.set(u.measure, left.get(u.measure)! - 1);
+      unitMs[idOf(u)] = given.unitMs[idOf(u)] ?? 0;
+    }
+  }
 
-  /** Renders the blocks that have everything, in order. */
+  o.progress?.units?.(play.length);
+
+  /** Renders the blocks that have everything, in order (a shard renders none: it holds a part of each). */
   const renderReady = (): void => {
-    while (nextBlock < blocks.length && needs[nextBlock].every((m) => left.get(m) === 0)) {
+    while (!shard && nextBlock < blocks.length && needs[nextBlock].every((m) => left.get(m) === 0)) {
       const b = blocks[nextBlock];
       const raws: Raws = Object.fromEntries(needs[nextBlock].map((m) => [m, results.get(m)!]));
       const t = performance.now();
@@ -104,6 +186,7 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
 
   const record = (u: Unit, ms: number, raw: unknown): void => {
     results.get(u.measure)![u.at] = raw;
+    if (shard) played.set(idOf(u), raw);
     left.set(u.measure, left.get(u.measure)! - 1);
     unitMs[`${u.measure} ${u.key}`] = ms;
     o.progress?.unit?.(u.measure, u.key, ms);
@@ -112,7 +195,7 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
   const failure = (u: Unit, stack: string) => new Error(`unit ${u.measure} ${u.key} failed:\n${stack}`);
 
   renderReady();
-  if (o.jobs <= 1 || !units.length) {
+  if (o.jobs <= 1 || !play.length) {
     for (const u of queue) {
       const t = performance.now();
       let raw: unknown;
@@ -125,7 +208,7 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
     }
   } else {
     const url = new URL('./worker.ts', import.meta.url);
-    const workers = Array.from({ length: Math.min(o.jobs, units.length) }, () => new Worker(url, { workerData: { args: o.args } }));
+    const workers = Array.from({ length: Math.min(o.jobs, play.length) }, () => new Worker(url, { workerData: { args: o.args } }));
     const sent = new Map<number, Unit>();
     let next = 0;
     try {
@@ -169,7 +252,7 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
     }
   }
   renderReady();
-  if (nextBlock < blocks.length) throw new Error(`block ${blocks[nextBlock].id} never had what it needs`);
+  if (!shard && nextBlock < blocks.length) throw new Error(`block ${blocks[nextBlock].id} never had what it needs`);
 
   if (o.hintsFile !== null) {
     const file = o.hintsFile === undefined ? HINTS_FILE : o.hintsFile;
@@ -180,7 +263,7 @@ export async function runBlocks(blocks: BlockDef[], o: RunOptions): Promise<RunR
       // The hints are an optimization: a read-only tree doesn't fail the run.
     }
   }
-  return { blocks: done, unitMs, wallMs: performance.now() - start };
+  return { blocks: done, unitMs, wallMs: performance.now() - start, ...(shard ? { raws: played } : {}) };
 }
 
 /* ---------- the snapshot ---------- */

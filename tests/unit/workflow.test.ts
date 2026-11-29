@@ -39,7 +39,8 @@ import {
   worktreePath,
 } from '../../tools/workflow/lib.ts';
 import { checksVerdict, excludeLines, staleMainBefores } from '../../tools/workflow/lib.ts';
-import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
 
 describe('workflow: the next version', () => {
@@ -624,6 +625,49 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(parts.flatMap((p) => p.args).sort()).toEqual(['climb', 'combat', 'dungeons', 'zone', 'zone-class', 'zones']);
   });
 
+  it('cuts the raid block across runners when the tree knows shards, and renders the shards as one run (#54)', () => {
+    const n = SHARDED.raid;
+    expect(n).toBeGreaterThan(1);
+    // A tree from before --shard (a measure's old base) runs it whole, on a runner of its own.
+    expect(balanceParts(['raid', 'zone'], 'm').map((p) => [p.id, p.shard])).toEqual([['balance', undefined], ['balance-raid', undefined]]);
+    const cut = balanceParts(['raid', 'zone'], 'm', true);
+    expect(cut.map((p) => p.id)).toEqual([...Array.from({ length: n }, (_, i) => `balance-raid-${i + 1}of${n}`), 'balance']);
+    expect(cut[0]).toEqual({ id: `balance-raid-1of${n}`, kind: 'balance', shard: `1/${n}`, args: ['raid'], label: 'm' });
+    expect(partCommand(cut[0])).toEqual(['tools/balance.ts', '--blocks', 'raid', '--shard', `1/${n}`, '--raws', 'gate-out/raws.bin', '--no-lock']);
+    expect(parsePart(JSON.stringify(cut[0]))).toEqual(cut[0]);
+    const results = cut.map((part) => ({ part, ok: true, seconds: 1, log: '', dir: null }));
+    expect([...shardGroups(results)].map(([blocks, rs]) => [blocks, rs.length])).toEqual([['raid', n]]);
+
+    // The cut: every unit in exactly one shard, whatever their number.
+    expect(parseShard('2/3')).toEqual({ index: 2, of: 3 });
+    for (const bad of ['0/3', '4/3', '1/0', 'a/b', '1/3 --x', undefined]) expect(parseShard(bad), String(bad)).toBeNull();
+    for (const of of [1, 3, 4]) for (let i = 0; i < 25; i++) expect(Array.from({ length: of }, (_, k) => inShard(i, { index: k + 1, of })).filter(Boolean)).toHaveLength(1);
+
+    // The raws go through a file as the worker threads pass them: a Map, NaN and undefined survive, which JSON loses.
+    const dir = mkdtempSync(join(tmpdir(), 'ga-raws-'));
+    try {
+      const file = (i: number): string => join(dir, `r${i}.bin`);
+      const base = { schema: 1 as const, blocks: ['raid'], args: { seeds: '12' } };
+      writeRaws(file(1), { ...base, shard: '1/2', raws: new Map<string, unknown>([['raid:full 1', { wipes: NaN, by: new Map([['a', 1]]), none: undefined }]]), unitMs: { 'raid:full 1': 5 } });
+      writeRaws(file(2), { ...base, shard: '2/2', raws: new Map<string, unknown>([['raid:full 2', [1, 2]]]), unitMs: { 'raid:full 2': 7 } });
+      const got = readRaws([file(1), file(2)]);
+      expect([...got.raws.keys()]).toEqual(['raid:full 1', 'raid:full 2']);
+      const first = got.raws.get('raid:full 1') as { wipes: number; by: Map<string, number>; none?: unknown };
+      expect(Number.isNaN(first.wipes)).toBe(true);
+      expect(first.by.get('a')).toBe(1);
+      expect('none' in first).toBe(true);
+      expect(got.unitMs).toEqual({ 'raid:full 1': 5, 'raid:full 2': 7 });
+      expect(got.blocks).toEqual(['raid']);
+      // A shard missing, the same one twice, or shards of runs under other options: refused, never rendered as one run.
+      expect(() => readRaws([file(1)])).toThrow(/not the 2 shards/);
+      expect(() => readRaws([file(1), file(1)])).toThrow(/not the 2 shards/);
+      writeRaws(file(2), { ...base, args: { seeds: '40' }, shard: '2/2', raws: new Map(), unitMs: {} });
+      expect(() => readRaws([file(1), file(2)])).toThrow(/same options/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('turns a part into its node command, and reads back only a real part', () => {
     const unit: Part = { id: 'unit-2of4', kind: 'unit', shard: '2/4', args: [] };
     expect(partCommand(unit)).toEqual(['node_modules/vitest/vitest.mjs', 'run', '--shard=2/4']);
@@ -643,7 +687,7 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     const blocks = balanceParts(['raid'], 'measure');
     const { parts, trees } = sideParts([{ name: 'base', sha: 'a'.repeat(40), parts: blocks }, { name: 'head', sha: 'b'.repeat(40), parts: blocks }], '77-x1');
     expect(trees).toEqual([{ branch: 'gate/77-x1-base', sha: 'a'.repeat(40) }, { branch: 'gate/77-x1-head', sha: 'b'.repeat(40) }]);
-    expect(parts.map((p) => [p.id, p.ref])).toEqual([['base-balance', 'gate/77-x1-base'], ['head-balance', 'gate/77-x1-head']]);
+    expect(parts.map((p) => [p.id, p.ref])).toEqual([['base-balance-raid', 'gate/77-x1-base'], ['head-balance-raid', 'gate/77-x1-head']]);
     // The matrix entry survives the round trip, and only a gate branch is a ref.
     expect(parsePart(JSON.stringify(parts[0]))).toEqual(parts[0]);
     expect(parsePart(JSON.stringify({ ...parts[0], ref: 'main' }))).toBeNull();
@@ -651,7 +695,7 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(() => sideParts([{ name: 'Base!', sha: 'a', parts: blocks }], 'x')).toThrow();
     expect(() => sideParts([{ name: 'a', sha: 'a', parts: blocks }, { name: 'a', sha: 'b', parts: blocks }], 'x')).toThrow();
     const results = parts.map((part) => ({ part, ok: true, seconds: 1, log: '', dir: null }));
-    expect(resultsOf(results, 'head').map((r) => r.part.id)).toEqual(['head-balance']);
+    expect(resultsOf(results, 'head').map((r) => r.part.id)).toEqual(['head-balance-raid']);
     expect(readFileSync('.github/workflows/pipeline-gate.yml', 'utf8')).toContain('ref: ${{ matrix.part.ref || inputs.branch }}');
   });
 
