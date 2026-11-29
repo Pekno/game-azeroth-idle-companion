@@ -759,6 +759,7 @@ describe('the monsters on their own: casting, shooting, standing back, fleeing',
     const h = trio();
     const fr = run(h, 0, 2500, () => ({ victim: (id) => (id.startsWith('foe') ? post : 'foe0'), totems, reach: 15 }));
     expect(fr.foes[0].x).toBeCloseTo(150 + 15, 0);
+    // The second foe has no melee victim to run to: it holds at its own slot, 236 less the 51 px (216 - 165) the formation gives back.
     expect(fr.foes[1].x).toBeCloseTo(236 - (216 - 165), 0);
     // The same monster against the tank, a melee member: it holds at its spot.
     const g = trio();
