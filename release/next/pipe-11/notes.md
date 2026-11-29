@@ -38,3 +38,11 @@ Steps 5-7 (diminishing returns, Polymorph in PvP, areas holding), measured by th
 
 Not measured here, and why: `zone-class`, `zone-race`, `class-gear`, `gear`, `zone`, `zones` and `rares` (the plan's Checks) were not run in this branch. Two notes on them. The only `base.json` change is the rogue's poison lines, which only change what a rogue's poison applies in PvP and on a sheep; they add no stat to the climb, which the pipeline's climb run above compared with no move (0 of 243). `zone`, `zones` and `rares` have no change of their own beyond the new spells in `world.json`, which no zone fight casts. If the owner wants them anyway, they are left to a measure request, not guessed.
 The step 2 group (bosses, dungeons, routes) was compared with this branch's own parent before step 2 (the commit just before it), same seeds; the pipeline's group above used `c9ee6f2`.
+
+Trace of the batch gate's climb finding (the Alliance's quest pace at 31-50: quests/h −29 % at 31-40, quests left +51 % at 41-50), on the `climb` and `pvp` blocks, base = the head of `feat/combat-rules` (`65e619e`), same seeds:
+
+- This branch (`65e619e`) against the base: climb 242 metrics, 0 moved; pvp 238 metrics, 0 moved.
+- v1, #11's PvP Polymorph off (`6a1409c`): climb 0 moved; pvp 0 moved.
+- v2, #42's root rule off (`5f7f7c5`): pvp 0 moved; climb 2 moved, both in the dungeons at 41-50 (runs/h 0.12 → 0.15, +25.7 %; dungeonXpShare 0.10 → 0.13, +21.9 %). No quest metric moved.
+
+Neither variant brings the quest-pace move back, and this branch alone does not move the climb against the base: the finding does not come from #11's PvP Polymorph. No code changed.
