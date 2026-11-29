@@ -56,6 +56,18 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   // The button carries the points to spend; its click opens the window as N does, and either closes it.
   const button = page.locator('#micro .mbtn[data-w="wTalent"]');
   await expect(button.locator('.mbadge')).toHaveText('21');
+  // The badge's whole box is painted over the next micro button, not under it.
+  // (the badge ignores the pointer, so it takes it for the probe)
+  const covered = await button.locator('.mbadge').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    (el as HTMLElement).style.pointerEvents = 'auto';
+    return [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.9, 0.1]].every(([x, y]) => {
+      const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+      return t === el;
+    });
+  });
+  expect(covered).toBe(true);
+  await button.locator('.mbadge').evaluate((el) => ((el as HTMLElement).style.pointerEvents = ''));
   await expect(button).toHaveAttribute('title', 'Talents (N) : 21 points à dépenser');
   await button.click();
   await expect(page.locator('#wTalent')).toBeVisible();
