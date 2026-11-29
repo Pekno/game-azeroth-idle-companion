@@ -18,5 +18,11 @@ The owner's answer of 2026-11-13: « 1a, 2b, 3 drop, 4 drop, 5 drop, 6b ».
 Estimate / engine of the hero's damage taken (12 seeds), warlock with his Imp: 45 / 66 at 7, 76 / 108 at 8, 130 / 141 at 17.
 The climb and combat blocks are read once at the batch gate (no balance block at a member's gates).
 
+Climb, this branch against its base (c9ee6f2), GitHub runners, same seeds (243 metrics, 3 beyond the noise):
+- dungeons bracket 41-50, runs/h: 0.14 → 0.11 (-20.8 %); sim minutes per level: 232 → 260 (+12.1 %).
+- dungeons bracket 21-30, dungeon XP share: 0.31 → 0.25 (-20.7 %).
+
+The same climb with #15's `area.ts` / `rotation.ts` reverted (variant) against the base: 1 metric beyond the noise, bracket 31-40 quests/h 2.12 → 2.50 (+18.0 %), which this branch does not show. So the 31-50 quest pace is not moved by the area rule; the dungeon-bracket moves appear only with it (a mage, paladin or warrior no longer hits a far caster, so a few dungeon fights run longer), and the 21-30 and 41-50 dungeon figures are low-count metrics. Kept as built; the batch gate reads the climb again.
+
 ## Open
 - The EventAI check (three points in `docs/content/importer-spells.md`) still has to be made on a PC with `local/import/data-report.txt`. No creature is known to be left out.
