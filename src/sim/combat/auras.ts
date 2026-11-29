@@ -248,7 +248,7 @@ function applyTakenFlat(s: UnitStats, a: Aura): void {
     return;
   }
   const by = (s.spellTakenFlat ??= {});
-  for (const sc of maskSchools(a.misc)) if (sc !== 'physical') by[sc] = (by[sc] ?? 0) + n;
+  for (const sc of a.misc != null ? maskSchools(a.misc) : [a.school]) if (sc !== 'physical') by[sc] = (by[sc] ?? 0) + n;
 }
 
 /** The percents a recompute collects while it adds the flat changes, and applies after them. */

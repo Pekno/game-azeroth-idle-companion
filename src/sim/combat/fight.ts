@@ -487,7 +487,8 @@ class FightImpl implements Fight {
       const ts = this.standing.get(o.id);
       if (!o.alive || !ts || o === t) continue;
       if (ts.line && gone.line ? ts.line !== gone.line : ts.name !== gone.name) continue;
-      this.resolve(o, ts, o, 0);
+      // (Its aura effects only: the plant's other effects, a summon or a strike, are not played again.)
+      this.resolve(o, { ...ts, effects: ts.effects.filter((e) => e.kind === 'aura') }, o, 0);
     }
   }
 
