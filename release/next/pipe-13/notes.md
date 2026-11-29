@@ -16,7 +16,7 @@ Closes #13
 
 ## Open
 
-- Firemaw (BWL) goes from 5/5 kills to 0/5 with Flame Buffet played: for the owner to rule on.
+- Firemaw (BWL) goes from 5/5 kills to 0/5 with Flame Buffet played, and the raid A/B shows Blackwing Lair stalled there every week: for the owner to rule on.
 
 ## Measured
 
@@ -32,4 +32,17 @@ Closes #13
 
 - Firemaw flips from a kill to a wipe: Flame Buffet (his cast, 23341) now stacks its flat fire vulnerability on the group. Ebonroc and Flamegor still win 5/5. Left as is for the owner, not tuned here (the plan's risk).
 - The dungeons' moves are within the seeds' noise (one run, 1 to 4 seeds a row).
-- Raid A/B: asked of the pipeline's measure (the `raid` block, this branch against a base carrying the `patrolKind` guard alone); the per-boss rows come with its comparison.
+### Raid A/B (the pipeline's measure, `raid` block, 12 seeds, same runner)
+
+The base is `measure-base`: the merge-base with `feat/combat-rules` plus the `patrolKind` guard alone (the `raid` block crashes on the unguarded base). Everything else on the base is without the vulnerabilities.
+
+| Raid (a full guild, bosses a week / wipes a week / epics a week) | Base (guard only) | This branch |
+|---|---|---|
+| Molten Core (all four guild kinds, 10 bosses) | unchanged | unchanged |
+| Onyxia's Lair, Zul'Gurub, Ruins of Ahn'Qiraj, Temple of Ahn'Qiraj | unchanged | unchanged |
+| Naxxramas | 1.7 to 2.3 bosses, 3.5 / 2.5 | 1.7 to 2.4 bosses, 3.6 / 2.6 (within noise) |
+| **Blackwing Lair** | **8.0 bosses, 0.1 wipes, 20.0 epics, cleared week 1 on 12/12 seeds** | **3.0 bosses, 3.0 wipes, 7.8 epics, never cleared in 6 weeks** |
+
+- Blackwing Lair is the only raid that moved beyond the noise: the guild stops at Firemaw every week (3 bosses down, 3 wipes a week), the same flip as the `bosses` block's (Flame Buffet's flat fire vulnerability now played). Molten Core, Onyxia, Zul'Gurub and the two Ahn'Qiraj raids kill as before.
+- The stalled Blackwing Lair also moves the weekly totals of the raid's one-line summary (clear 1.00 to none, rez 4.99 to 5.85 a week).
+- Firemaw's flip stays recorded, not tuned, as decided (Game Designer, autopilot, #13).
