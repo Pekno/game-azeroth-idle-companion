@@ -40,35 +40,37 @@ import { hideTip, placeTip } from './tooltip.ts';
 import { distanceText, supplyImg } from './town.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
+import { areasBox, petTopPx, UNIT_BACKDROP_PAD } from './unit-frame-layout.ts';
 
 /* ---------- player frame ---------- */
 
 /**
- * The hero's frame, the client's player frame: the portrait in its ring, name and level in its top bar, life and their
- * power (mana, rage or energy) in the two bars below; the party under it.
+ * The hero's frame: the client's player frame gives only its areas (no texture, no plate); the portrait, name and level,
+ * life and their power (mana, rage or energy) sit on a dark translucent panel; the party under it.
  */
 export function initUnitFrame(): void {
   const f = frameArt('playerFrame');
   const A = f.areas;
+  const box = areasBox([A.portrait, A.name, A.hp, A.mana], FRAME_K, UNIT_BACKDROP_PAD);
   const unit = $('unit');
   unit.style.cssText = `width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px`;
   unit.innerHTML =
-    nameBar('friendly', A.name) +
+    `<i class="ubg" style="left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px"></i>` +
     `<img class="por" id="upor" alt="" style="${at(A.portrait)}">` +
     `<div class="urow" style="${at(A.name)}"><span id="uname"></span><span class="lvb" id="ulvl"></span></div>` +
     `<div class="hpb" style="${at(A.hp)}"><i id="uhp"></i><span id="uhpt"></span></div>` +
-    `<div class="mpb" style="${at(A.mana)}"><i id="ump"></i><span id="umpt"></span></div>` +
-    frameImg(f);
+    `<div class="mpb" style="${at(A.mana)}"><i id="ump"></i><span id="umpt"></span></div>`;
   PARTY_TOP = 8 + f.height * FRAME_K + 4;
-  // Classic's PetFrame: right under the hero's frame, its ring starting under the hero's bars (to the right of the portrait).
+  // Classic's PetFrame: right under the hero's backdrop, its portrait starting under the hero's bars (to the right of the portrait).
   const pf = frameArt('petFrame');
-  $('petf').style.top = `${8 + f.height * FRAME_K - PET_TUCK}px`;
+  PET_TOP = petTopPx(8, box, [pf.areas.portrait, pf.areas.name, pf.areas.hp], FRAME_K);
+  $('petf').style.top = `${PET_TOP}px`;
   $('petf').style.left = `${8 + A.name[0] * FRAME_K - pf.areas.portrait[0] * FRAME_K}px`;
   layoutParty(false);
 }
 
-/** How far a pet frame tucks up into the transparent edge of the frame above it, so the two touch (screen px). */
-const PET_TUCK = 24;
+/** The hero's pet frame's top, screen px (unit-frame-layout.ts petTopPx). */
+let PET_TOP = 0;
 
 /** The target frame's left edge, screen px: left-anchored, beside the hero frame. */
 const TARGET_X = 261;
@@ -78,7 +80,7 @@ let PARTY_TOP = 0;
 
 /** The party's column starts under the hero's frame, and under the pet's when it shows. */
 function layoutParty(pet: boolean): void {
-  $('party').style.top = `${PARTY_TOP + (pet ? frameArt('petFrame').height * FRAME_K - PET_TUCK : 0)}px`;
+  $('party').style.top = `${pet ? PET_TOP + frameArt('petFrame').height * FRAME_K + 4 : PARTY_TOP}px`;
 }
 
 /** The hero frame's tooltip: the name, the level, how rage or energy comes and goes, and the reputation's rank with what it brings (kit.ts rankTip). */

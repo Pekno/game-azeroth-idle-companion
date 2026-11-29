@@ -14,3 +14,7 @@
 .mpb>span{display:flex;position:absolute;inset:0;z-index:2;align-items:center;justify-content:center;font:11px/1 var(--f-num);text-shadow:0 1px 0 #000,0 -1px 0 #000}
 .party{position:absolute;left:8px;top:74px;width:170px;display:flex;flex-direction:column;gap:4px}
 .pf{position:relative}
+.unit>.ubg{z-index:0;pointer-events:none;background:rgba(8,10,16,.6);border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.unit .por{box-shadow:0 0 0 1px #000}
+.unit .hpb,.unit .mpb{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18),0 0 0 1px #000}
+.unit .urow,.unit .hpb>span,.unit .mpb>span{text-shadow:1px 0 0 #000,-1px 0 0 #000,0 1px 0 #000,0 -1px 0 #000}

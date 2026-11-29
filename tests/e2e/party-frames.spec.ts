@@ -21,9 +21,11 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
   await expect(frame.locator('.pa .bf').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('#party .tg')).toHaveCount(0);
 
-  // Every name sits on the friendly blue bar; a partner's small pet frame has no name, so no bar.
-  await expect(page.locator('#unit > .tnb')).toHaveCount(1);
-  expect(await page.locator('#unit > .tnb').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(20, 28, 156)');
+  // The hero's frame has no client texture and no name plate: one dark translucent panel behind it.
+  await expect(page.locator('#unit > .tnb')).toHaveCount(0);
+  await expect(page.locator('#unit > .ufr')).toHaveCount(0);
+  await expect(page.locator('#unit > .ubg')).toHaveCount(1);
+  expect(await page.locator('#unit > .ubg').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(8, 10, 16, 0.6)');
   await expect(page.locator('#party .pf:not(.ppet) > .tnb')).toHaveCount(3);
   await expect(page.locator('#party .ppet > .tnb')).toHaveCount(0);
 
