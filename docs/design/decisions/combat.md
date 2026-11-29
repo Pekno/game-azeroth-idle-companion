@@ -145,7 +145,7 @@ Part of the design docs (docs/design.md).
   « You missed adding the Skills tab (K)… Having greyed out icons on the action bar is not good ».
   Rejected with it: a « Compétences » tab on the sheet and an information window of its own (see Rejected).
   Defensive stance from level 10 for every tank dropped the simulated climb from 54.8 h to 64.3 h (most heroes are warriors and a lone warrior in Defensive loses 10 % damage and Charge, Thunder Clap and Execute), so the automatic stance tells alone (Battle) from grouped (Defensive), as in Classic.
-- The totems of v71 follow Classic's details: the Stoneclaw Totem is the one touchable totem; an enchantment's attack power (Windfury, the totem and the weapon) counts only as extra attacks; the Mana Tide Totem, a talent, is not imported; the defaults by role stay (Searing is the best fire alone; Windfury then Grace of Air grouped; no air alone); only `damageTakenFlat` reductions are active so that Stoneskin matters, and the monsters' vulnerabilities to totems are displayed only.
+- The totems of v71 follow Classic's details: the Stoneclaw Totem is the one touchable totem; an enchantment's attack power (Windfury, the totem and the weapon) counts only as extra attacks; the Mana Tide Totem, a talent, is not imported; the defaults by role stay (Searing is the best fire alone; Windfury then Grace of Air grouped; no air alone); only `damageTakenFlat` reductions are active so that Stoneskin matters, and the monsters' vulnerabilities to totems are displayed only (superseded on 13 Nov 2026, issue #59: they are played, see `## Decided` below).
   3 Nov 2026 (v71).
   Decided in the session, for the owner to review; Peau de pierre and the healing totem already worked in the simulated fight from v70, only the analytic route estimate ignored them.
 - Shred and the druid's back-of-target rule: Shred (Lambeau) joins the druid's spells and, as in Classic, is cast from behind the target, which the game reads as « the target is fighting someone else »: alone the druid plays Claw, behind a tank Shred, and energy waits for it; the cat gets its own default bar rather than removing a spell from the ten-line list; Backstab follows the same rule for everybody.
@@ -248,7 +248,8 @@ Part of the design docs (docs/design.md).
   The rogue's +26-31 % from poison is kept until #1; mage and shaman are reviewed with #1's re-tune.
   13 Nov 2026 (issue #58, to build).
 - Totems and vulnerabilities: the `damageTakenFlat` vulnerabilities (Mark of Flames, Flame Buffet, Judgement of the Crusader…) are activated, A/B'd on the dungeons and raids, and the creatures whose effects stay display-only are listed; Fire Nova Totem follows the dump's spell (one explosion, its threat); a monster hitting Stoneclaw Totem walks to it; the water totem's placement behind the shaman is fixed; a dungeon e2e spec checks the totems on screen.
-  Two shamans' same-totem auras still do not stack (Classic's rule, the stronger applies).
+  Two shamans' same-totem auras do not stack (Classic's rule: the stronger applies, and a blocked weaker one comes back when the stronger totem goes).
+  Built 29 Nov 2026 (issue #13).
   13 Nov 2026 (issue #59, to build).
 - A partner casts their form or stance for real when they join (the hero's cast: its time, its mana, the global cooldown) and keeps it after, as the hero does.
   13 Nov 2026 (issue #61, to build).

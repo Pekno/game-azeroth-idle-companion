@@ -15,6 +15,7 @@ Part of the UI and rendering docs (docs/ui.md).
 - **Each monster acts on its own** (2026-11-07, the casters' plan P7; sim half in `docs/sim/combat-casts.md` « Casters and shooters at range »): `FightIn.mode(unitId)` says how a monster fights now (the sim's `foeMode`: 'ranged', 'melee' or 'flee'; zone-scene and arena pass it; missing means melee) and `Choreo.placeFoes` places **each monster on its own** (per-foe `shifts`, `eases` keyed `anchor|victim|mode|victim-not-melee`, `paths`; the pack-wide shift is gone).
   **Melee** against a victim who stands and does not fight in melee: it eases from its spot to the victim's home + reach over `closeMs` from the moment the victim changed, the first living monster the anchor so a pack keeps its offsets;
   against a melee victim it holds (a monster that stood back or fled comes in to its spot).
+  A Stoneclaw totem (`totem:<owner>:earth`) is such a victim: the monster walks to its spot + reach (`FightIn.totems`) and faces it (2026-11-29, issue #13).
   **Ranged**: it steps `STAND_BACK` (24 px, never past x 300) behind its spot over `STEP_BACK_MS` and holds there, whoever its victim is; to melee it eases in over `closeMs`.
   **Flee**: it runs right `FLEE_PX` (40 px) at `FLEE_SPEED` (0.05 px/ms), mills about within `MILL_PX` of there on cosmetic `fxRng` (never a sim stream), and when the engine's flee ends (`mode` back) walks back to its place over `closeMs`;
   `FoeAct.fleeing` runs 0..1 over `CONFIG.combat.creature.fleeMs`.
