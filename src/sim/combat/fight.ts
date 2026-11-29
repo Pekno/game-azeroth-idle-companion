@@ -480,6 +480,15 @@ class FightImpl implements Fight {
       if (x.enchant?.by === t.id) { x.enchant = x.imbue ?? null; x.imbue = null; }
       if (off) refresh(x);
     }
+    // (Classic's area auras apply again at once: another shaman's standing totem of the same line, blocked by this stronger one, lands now.)
+    const gone = t.totemSpell;
+    if (!gone || this.over) return;
+    for (const o of [...this.totems]) {
+      const ts = this.standing.get(o.id);
+      if (!o.alive || !ts || o === t) continue;
+      if (ts.line && gone.line ? ts.line !== gone.line : ts.name !== gone.name) continue;
+      this.resolve(o, ts, o, 0);
+    }
   }
 
   /** Who a unit's blows and heals count for: a totem's go to its owner (one row per shaman in the meters, and the owner's threat). */
@@ -2723,8 +2732,9 @@ class FightImpl implements Fight {
     const permanent = (forMs === undefined && !!spell.permanent) || (duration <= 0 && !periodic && !spell.durationPerCombo && e.aura !== 'dot' && e.aura !== 'hot' && e.aura !== 'periodicTrigger');
     const until = permanent ? Infinity : now + duration;
     if (!permanent && duration <= 0) return;
+    // (A totem's ranks carry no line: its aura's key is its name, so two shamans' Strength of Earth are one aura and the stronger one applies.)
     const aura: Aura = {
-      id: spell.id, kind: e.aura, key: auraKey(spell, idx, e.aura, caster.id), by: caster.id, target: t.id, until,
+      id: spell.id, kind: e.aura, key: auraKey(caster.kind === 'totem' && !spell.line ? { ...spell, line: spell.name } : spell, idx, e.aura, caster.id), by: caster.id, target: t.id, until,
       amount, school: e.school ?? spell.school, stacks: 1, misc: e.misc, pct: e.pct, spell, effect: idx, charges: e.charges,
     };
     // An immunity is noticed `reactMs` after it lands (rotation.ts `noticed`).
