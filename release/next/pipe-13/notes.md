@@ -1,3 +1,22 @@
+## Summary
+
+Closes #13
+
+- The flat vulnerabilities (`damageTakenFlat`: Judgement of the Crusader, Flame Buffet, Mark of Flames) are played on melee blows and, scaled by the coefficient, on spells of their school.
+- Two shamans' same-totem auras: the stronger applies, and a blocked weaker one comes back when the stronger totem retires. Fire Nova is the dump's one explosion, with a test.
+- A monster hitting Stoneclaw Totem walks to it; the water totem stands clear of the shaman; a dungeon e2e screenshots the totems.
+- Known gap: reductions (Blessing of Sanctuary, Shadow Barrier) stay on melee blows only.
+
+## Decisions
+
+- « every point as advised » (the owner, 2026-11-13), the six points: activate the vulnerabilities and list what stays display-only (`docs/sim/combat-engine.md`); same-totem auras do not stack (the stronger applies); Fire Nova's one explosion; a monster walks to Stoneclaw; the water totem's placement; a dungeon e2e of the totems.
+- (Game Designer, autopilot, #13) Firemaw's flip is recorded, not tuned; reductions on spells stay melee-only.
+
+## Open
+
+- Firemaw (BWL) goes from 5/5 kills to 0/5 with Flame Buffet played: for the owner to rule on.
+- The `raid` block crashes on a Blackwing Lair pack with no mobs (`patrolKind` in `sim/run.ts`): to be filed as a bug.
+
 ## Measured
 
 `npm run balance -- --blocks dungeons,dungeons-high,bosses` on the step-1 parent (f7e9a34, "before") and on this branch ("after"), 12 seeds, 5 boss seeds, same runner.
