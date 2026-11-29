@@ -39,7 +39,7 @@ const carrying = (cooldowns: Array<[string, number]>, stones: Array<[string, { s
 const kill = (f: Fight, u: Unit): void => (f as unknown as { fall(x: Unit, by: Unit | null): void }).fall(u, null);
 
 /** The monsters turn to one unit (a druid holding a monster does not cast Rebirth, so the one who falls is not the druid's to carry). */
-const turnTo = (f: Fight, u: Unit): void => f.foes.forEach((x) => (x.target = u.id));
+const turnTo = (f: Fight, u: Unit): void => f.foes.forEach((x) => { x.target = u.id; x.threat.set(u.id, 1e9); });
 
 const rezzes = (f: Fight) => f.log.filter((r) => r.kind === 'rez');
 const rebirths = (f: Fight) => f.log.filter((r) => r.kind === 'cast' && REBIRTH.includes(r.spell));
