@@ -28,6 +28,33 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.178.0',
+    date: '2026-11-29',
+    title: 'Des règles de combat plus proches de Classic',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Le voleur peut appliquer le Crippling Poison, le Mind-numbing Poison et le Wound Poison.',
+          'Polymorph touche les joueurs ennemis : 15 s au plus, puis de moins en moins longtemps.',
+          'Les sorts de zone ne cassent plus un mouton déjà posé.',
+          'Les vulnérabilités des monstres et des héros (Judgement of the Crusader, Flame Buffet, Mark of Flames…) s’appliquent désormais en combat.',
+          'Un monstre qui frappe le Stoneclaw Totem marche jusqu’à lui.',
+          'Le totem d’eau n’est plus caché derrière le chaman.',
+          'Les sorts de zone lancés autour de soi (Arcane Explosion, Thunder Clap, Consecration, Frost Nova, Whirlwind…) n’atteignent plus un monstre resté à distance pour lancer ses sorts, même s’il est ta cible : il est touché quand il vient au corps à corps, comme dans Classic.',
+          'Au bas niveau, le démoniste tient compte des coups que son Imp encaisse en début de combat : il mange moins souvent et attire des groupes un peu plus grands.',
+          'Un monstre immobilisé dont la cible est hors d’atteinte frappe désormais le membre du groupe au contact qui a le plus de menace, au lieu de rester sans rien faire.',
+        ],
+      },
+      {
+        head: 'Corrections',
+        items: [
+          'Une patrouille de donjon ne fait plus planter la partie quand le groupe voisin n’a pas de monstres.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.177.0',
     date: '2026-11-28',
     title: 'Des numéros de version en trois parties',
