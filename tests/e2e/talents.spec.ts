@@ -56,18 +56,28 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   // The button carries the points to spend; its click opens the window as N does, and either closes it.
   const button = page.locator('#micro .mbtn[data-w="wTalent"]');
   await expect(button.locator('.mbadge')).toHaveText('21');
-  // The badge's whole box is painted over the next micro button, not under it.
-  // (the badge ignores the pointer, so it takes it for the probe)
-  const covered = await button.locator('.mbadge').evaluate((el) => {
+  // The badge's whole box is painted over the next micro button, not under it, closed and open (`.on` moves the button by a pixel),
+  // and the button stacks above its right neighbour.
+  const badge = button.locator('.mbadge');
+  const probe = (): Promise<{ covered: boolean; above: boolean }> => button.evaluate((btn) => {
+    const el = btn.querySelector('.mbadge') as HTMLElement;
     const r = el.getBoundingClientRect();
-    (el as HTMLElement).style.pointerEvents = 'auto';
-    return [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.9, 0.1]].every(([x, y]) => {
-      const t = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
-      return t === el;
-    });
+    el.style.pointerEvents = 'auto'; // the badge ignores the pointer, so it is given it for the probe
+    const covered = [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.9, 0.1]].every(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === el);
+    el.style.pointerEvents = '';
+    const next = btn.nextElementSibling as HTMLElement;
+    return { covered, above: Number(getComputedStyle(btn).zIndex) > (Number(getComputedStyle(next).zIndex) || 0) };
   });
-  expect(covered).toBe(true);
-  await button.locator('.mbadge').evaluate((el) => ((el as HTMLElement).style.pointerEvents = ''));
+  for (const w of [1152, 1512]) {
+    await page.setViewportSize({ width: w, height: 720 });
+    for (const open of [false, true]) {
+      await button.evaluate((b, on) => b.classList.toggle('on', on), open);
+      expect(await probe()).toEqual({ covered: true, above: true });
+      const box = await badge.boundingBox();
+      if (box) await page.screenshot({ path: `${SHOTS}/6x-talents-badge-${w}${open ? '-on' : ''}.png`, clip: { x: box.x - 12, y: box.y - 6, width: box.width + 40, height: box.height + 30 } });
+    }
+    await button.evaluate((b) => b.classList.remove('on'));
+  }
   await expect(button).toHaveAttribute('title', 'Talents (N) : 21 points à dépenser');
   await button.click();
   await expect(page.locator('#wTalent')).toBeVisible();
