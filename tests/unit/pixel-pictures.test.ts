@@ -14,7 +14,6 @@ const ON_PURPOSE: Record<string, string> = {
   'src/render/ach-fx.ts': 'the achievement stars, sprites of the scene canvas',
   'src/render/events.ts': 'the quest giver’s « ! » and « ? », sprites of the scene canvas',
   'src/render/minimap.ts': 'the minimap’s arrow bitmap (its native twin is drawn at its size)',
-  'src/render/dungeon-map.ts': 'the skulls’ bitmaps, kept for their size',
 };
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -47,5 +46,8 @@ describe('pictures drawn through the pixelized path', () => {
   it('the flight draws the native zone map', () => {
     const src = readFileSync(join(root, 'src/render/zone-scene.ts'), 'utf8');
     expect(src).toContain('zoneMapNative(to.map!)');
+    // The scene canvas is pixelated by the stylesheet: the map goes on a smoothed layer (.wnat) behind it, never on `g`.
+    expect(src).toContain("cv.className = 'world wnat flightmap'");
+    expect(src).not.toMatch(/\bg\.drawImage\(pic/);
   });
 });
