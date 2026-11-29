@@ -3,6 +3,9 @@
 # tools/pipeline/autopilot.ts). Dispatched by the router or by a stage that ended, never by hand in normal use.
 # The agent reads a brief a script wrote and writes one file; scripts post it, keep the ledger and move the issue. The agent has no
 # shell and no GitHub tool. It runs on the subscription (CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`).
+# Before a plan or a decision, the advisors (tools/pipeline/advisors.ts): `panel` picks them, `advise` runs each on its own runner
+# (one opinion each, alone), `tally` sees whether their stances differ, `rebut` has each answer the others once when they do; their
+# files reach the chair's job as artifacts, quoted in its brief and counted in the ledger. Any of them failing leaves the chair alone.
 name: Pipeline stage (hosted)
 run-name: '${{ inputs.stage }} #${{ inputs.issue }}'
 
@@ -37,8 +40,200 @@ permissions:
   actions: write
 
 jobs:
+  panel:
+    if: vars.PIPELINE_ENABLED == 'true' && (inputs.stage == 'plan' || inputs.stage == 'decide')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      advisors: ${{ steps.panel.outputs.advisors }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STAGE: ${{ inputs.stage }}
+      ISSUE: ${{ inputs.issue }}
+      FEEDBACK: ${{ inputs.feedback }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/pipeline
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Pick the advisors
+        id: panel
+        run: node tools/pipeline/stage.ts panel --issue "$ISSUE" --stage "$STAGE" --feedback "$FEEDBACK"
+
+  advise:
+    needs: panel
+    if: ${{ !cancelled() && needs.panel.outputs.advisors != '' && needs.panel.outputs.advisors != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        advisor: ${{ fromJSON(needs.panel.outputs.advisors) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STAGE: ${{ inputs.stage }}
+      ISSUE: ${{ inputs.issue }}
+      ROUND: ${{ inputs.round }}
+      FEEDBACK: ${{ inputs.feedback }}
+      ADVISOR: ${{ matrix.advisor }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/src/content/world.json
+            !/src/assets/client.json
+            !/src/assets/sheets/
+            !/balance/refs/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Write the advisor's brief
+        id: brief
+        run: node tools/pipeline/stage.ts brief --issue "$ISSUE" --stage "$STAGE" --feedback "$FEEDBACK" --round "$ROUND" --advisor "$ADVISOR" --brief .pipeline/brief.md --out .pipeline/handoff.md
+      - name: Run the advisor
+        id: claude
+        if: steps.brief.outputs.agent != ''
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: '*'
+          prompt: Read the file .pipeline/brief.md and do what it says.
+          claude_args: |
+            --agent ${{ steps.brief.outputs.agent }}
+            --model ${{ steps.brief.outputs.model }}
+            --max-turns ${{ steps.brief.outputs.turns }}
+            --allowedTools "Read,Grep,Glob,Write"
+      - name: Keep its run for the ledger
+        if: always()
+        env:
+          EXECUTION: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          mkdir -p .pipeline/advice
+          if [ -n "$EXECUTION" ] && [ -f "$EXECUTION" ]; then cp "$EXECUTION" ".pipeline/advice/$ADVISOR.json"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: advice-${{ matrix.advisor }}
+          path: .pipeline/advice/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  tally:
+    needs: [panel, advise]
+    if: ${{ !cancelled() && needs.panel.outputs.advisors != '' && needs.panel.outputs.advisors != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    outputs:
+      rebut: ${{ steps.tally.outputs.rebut }}
+    env:
+      STAGE: ${{ inputs.stage }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/pipeline
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: advice-*
+          merge-multiple: true
+          path: .pipeline/advice
+      - name: Do the advisors disagree?
+        id: tally
+        run: node tools/pipeline/stage.ts tally --stage "$STAGE"
+
+  rebut:
+    needs: [panel, tally]
+    if: ${{ !cancelled() && needs.tally.outputs.rebut != '' && needs.tally.outputs.rebut != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        advisor: ${{ fromJSON(needs.tally.outputs.rebut) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      STAGE: ${{ inputs.stage }}
+      ISSUE: ${{ inputs.issue }}
+      ROUND: ${{ inputs.round }}
+      FEEDBACK: ${{ inputs.feedback }}
+      ADVISOR: ${{ matrix.advisor }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/src/content/world.json
+            !/src/assets/client.json
+            !/src/assets/sheets/
+            !/balance/refs/
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: advice-*
+          merge-multiple: true
+          path: .pipeline/advice
+      - name: Write the advisor's answer brief
+        id: brief
+        run: node tools/pipeline/stage.ts brief --issue "$ISSUE" --stage "$STAGE" --feedback "$FEEDBACK" --round "$ROUND" --advisor "$ADVISOR" --rebut --brief .pipeline/brief.md --out .pipeline/handoff.md
+      - name: Run the advisor
+        id: claude
+        if: steps.brief.outputs.agent != ''
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          allowed_bots: '*'
+          prompt: Read the file .pipeline/brief.md and do what it says.
+          claude_args: |
+            --agent ${{ steps.brief.outputs.agent }}
+            --model ${{ steps.brief.outputs.model }}
+            --max-turns 10
+            --allowedTools "Read,Grep,Glob,Write"
+      - name: Keep its run for the ledger
+        if: always()
+        env:
+          EXECUTION: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          mkdir -p .pipeline/rebut
+          if [ -f ".pipeline/advice/$ADVISOR.rebut.md" ]; then cp ".pipeline/advice/$ADVISOR.rebut.md" .pipeline/rebut/; fi
+          if [ -n "$EXECUTION" ] && [ -f "$EXECUTION" ]; then cp "$EXECUTION" ".pipeline/rebut/$ADVISOR.rebut.json"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rebut-${{ matrix.advisor }}
+          path: .pipeline/rebut/
+          if-no-files-found: ignore
+          retention-days: 7
+
   stage:
-    if: vars.PIPELINE_ENABLED == 'true'
+    needs: [panel, advise, tally, rebut]
+    # The chair runs whatever its advisors did: skipped (another stage, nobody called), failed or late, it decides alone.
+    if: ${{ !cancelled() && vars.PIPELINE_ENABLED == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -67,6 +262,22 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+
+      # The panel's opinions and answers, when it ran (none is no error: the chair decides alone).
+      - uses: actions/download-artifact@v4
+        if: needs.advise.result != 'skipped'
+        continue-on-error: true
+        with:
+          pattern: advice-*
+          merge-multiple: true
+          path: .pipeline/advice
+      - uses: actions/download-artifact@v4
+        if: needs.rebut.result != 'skipped'
+        continue-on-error: true
+        with:
+          pattern: rebut-*
+          merge-multiple: true
+          path: .pipeline/advice
 
       - name: Write the brief
         id: brief

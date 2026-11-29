@@ -254,6 +254,23 @@ A batch whose stops the Game Designer decides in the owner's place, so it runs f
 
 The decisions and their reasons: `docs/design/decisions/tooling-and-workflow.md`.
 
+## The advisors
+
+Before a plan, and before every decision the autopilot takes, a few specialists each give an opinion, and the agent that decides (the planner, or the Game Designer: the chair) weighs them (the owner, 2026-11-29: « have a multiple agent with specific perso weigh pro on cons depending on the complexity of the question … help other agent decide on what's best instead of relying on their own judgement »). The pure side is `tools/pipeline/advisors.ts`; `pipeline-hosted.yml` runs it.
+
+**The cast** (`.claude/agents/advisor-<id>.md`, Sonnet, 20 turns, `Read`, `Grep`, `Glob`, `Write`, one file): the UX/UI designer (`ux`: the owner's bar for a window, the client's gestures, the screen's widths, the French text), Classic & balance (`balance`: the cardinal rule, CMaNGOS, « the balance references measure, they don't gate », noise), GitHub & runners (`runners`: the pipeline as built, the hosted runners' limits, tokens, what GitHub does not promise, flake or fault), efficiency & performance (`efficiency`: the tick's hot path, the catch-up's throughput, the boot, the tooling's time) and the game loop (`game-loop`: where a feature sits in the cycle from level 1 to the endgame, present and away, its rewards and cadence).
+
+**Who is called** (`advisorsFor`, `panel`): a stopped build or release hears the runners' specialist alone. Otherwise each advisor scores the question (`scoreOf`): 3 for one of its labels (`area: ui`…), then its lane's paths and its lens's words, **counted** (one mention of a path is 1, three are 2, six are 3; four occurrences of its words are 1, ten 2, twenty 3), and a feature of the game being designed (not a bug, a tracking issue or tooling) adds 3 to the game loop. From 3 points (`CALL_SCORE`) an advisor is called, strongest first, at most three (`MAX_ADVISORS`). The material (`panelText`) is what the question is about: for a plan the issue, its spec and the owner's words; for a decision also the plan and the one report that stopped it. Counted, not found: on 2026-11-29 a pattern that had only to appear once called four advisors on every issue (every plan says « release », « balance blocks », « screenshots »).
+
+**How it runs** (`pipeline-hosted.yml`, only for `plan` and `decide`):
+1. `panel` (no model) writes the list.
+2. `advise`, a matrix job, one runner per advisor: its brief (`stage.ts brief --advisor <id>`, `composeAdviceBrief`) is the chair's own brief, quoted as the question, with its lens and its file's form (`STANCE:` `go | redo | escalate` on a decision, `approve | change` on a plan; `CONFIDENCE:`, `SUMMARY:`, opinion, pros, cons, risks; under 400 words). Each forms its view alone: no advisor sees another's opinion in this round, so none anchors on another.
+3. `tally` (no model, `disagrees`): when two stances differ, `rebut` has each advisor read the others and answer once, under 200 words, with its final stance (`composeRebuttalBrief`, 10 turns). One round, never a debate.
+4. The chair's job downloads the files (`.pipeline/advice/`, the jobs' artifacts) and its brief ends with them (`adviceSection`): they inform, they do not decide; it ends its file with an `## Advisors` section (each advisor, its stance, followed or not, and why), so the owner reads them in the plan he approves or the decision he reads after the fact. A real risk an advisor names is met or argued, never ignored.
+5. The ledger gets a « 🧭 <advisor> » row for each run (and « (answer) » for a rebuttal), in the chair's one edit.
+
+Any advisor's job failing, timing out or finding nothing to say leaves the chair to decide alone: the chair's job runs whatever the panel did (`!cancelled()`). Not used in the build, the review or QA's loops, where it would add minutes to every round.
+
 ## The merge agent
 
 The Merger (`.claude/agents/merger.md`, Sonnet, 60 turns) resolves a rebase that stopped on a conflict (the owner, 2026-11-27: « a dedicated step in our workflow with a specific agent whose sole job is to check on merge conflicts »).

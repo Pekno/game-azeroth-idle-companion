@@ -7,6 +7,10 @@
  *                              a stage that a model runs, before it: writes the agent's brief, and the agent, model and turns to GITHUB_OUTPUT
  *   finish --issue n --stage s --out <file> [--execution <file>] [--round n] [--qa-round n]
  *                              the same stage, after it: posts the hand-off the agent wrote, adds the ledger's row, then `done`
+ *   panel --issue n --stage plan|decide [--feedback stop]
+ *                              the advisors a plan or a decision hears (advisors.ts), as `advisors` (a JSON list) in GITHUB_OUTPUT
+ *   brief … --advisor id [--rebut]   an advisor's brief instead of the chair's (its opinion, or its answer to the others)
+ *   tally --stage plan|decide  whether the panel's opinions disagree: the advisors that answer the others, as `rebut`
  *   poll                       reads the owner's thumbs up on each waiting hand-off as a `/go` (a reaction starts no workflow); run every
  *                              five minutes by `pipeline-poll.yml`, with `stuck` and `live`
  *   stuck                      blocks an issue whose stage's run ended without moving it, so a `/go` reruns the stage
@@ -118,6 +122,7 @@ import {
   stuckDecide,
 } from './autopilot.ts';
 import { at as stepAt, begin, type ListedRun, mirrorToMembers, runsOf, settle as settleSteps } from './progress.ts';
+import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, composeAdviceBrief, composeRebuttalBrief, disagrees, type Opinion, panelText } from './advisors.ts';
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -132,6 +137,8 @@ const { values, positionals } = parseArgs({
     brief: { type: 'string' },
     out: { type: 'string' },
     execution: { type: 'string' },
+    advisor: { type: 'string' },
+    rebut: { type: 'boolean', default: false },
     'dry-run': { type: 'boolean', default: false },
   },
 });
@@ -564,9 +571,92 @@ function decideBrief(): void {
   const all = batchIssues(topic, [issue]);
   const members = all.filter((i) => !isTracker(i.labels)).map((i) => ({ number: i.number, title: i.title }));
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, composeDecideBrief(text, stop, { owner: owner(), outFile: out, topic, tracker: all.find((i) => isTracker(i.labels))?.number ?? null, members }));
+  const content = composeDecideBrief(text, stop, { owner: owner(), outFile: out, topic, tracker: all.find((i) => isTracker(i.labels))?.number ?? null, members });
+  if (values.advisor) return adviseBrief('decide', issue, content, p.title, file);
+  writeFileSync(file, withAdvice(content, 'decide'));
   console.log(`${p.title} (${p.model}, ${p.turns} turns) decides ${stop}: brief in ${file}.`);
   output({ agent: p.agent, model: p.model, turns: p.turns });
+}
+
+/* ---------- the advisors (advisors.ts): the panel, their briefs, the tally, their opinions in the chair's brief ---------- */
+
+/** The panel's opinions on disk (ADVICE_DIR), each with its answer to the others when there is one. */
+function opinions(): Opinion[] {
+  return ADVISORS.flatMap((a) => {
+    const own = join(ADVICE_DIR, `${a.id}.md`);
+    if (!existsSync(own)) return [];
+    const content = readFileSync(own, 'utf8').trim();
+    if (!content) return [];
+    const back = join(ADVICE_DIR, `${a.id}.rebut.md`);
+    const rebuttal = existsSync(back) ? readFileSync(back, 'utf8').trim() : '';
+    return [{ id: a.id, content, ...(rebuttal ? { rebuttal } : {}) }];
+  });
+}
+
+/** The chair's brief, with the panel's opinions and how to use them when there are any. */
+function withAdvice(content: string, stage: 'plan' | 'decide'): string {
+  const said = opinions();
+  if (said.length) console.log(`The chair hears ${said.length} advisor${said.length === 1 ? '' : 's'}: ${said.map((o) => o.id).join(', ')}.`);
+  const section = adviceSection(said, stage);
+  return section.length ? `${content.trimEnd()}\n${section.join('\n')}\n` : content;
+}
+
+/** `brief --advisor <id> [--rebut]`: the advisor's brief (built on the chair's), its agent, model and turns to GITHUB_OUTPUT. */
+function adviseBrief(stage: 'plan' | 'decide', issue: number, chairBrief: string, chair: string, file: string): void {
+  const a = advisorById(values.advisor ?? '') ?? fail(`brief: --advisor is one of ${ADVISORS.map((x) => x.id).join(', ')}.`);
+  mkdirSync(ADVICE_DIR, { recursive: true });
+  if (values.rebut) {
+    const all = opinions();
+    const own = all.find((o) => o.id === a.id);
+    if (!own) {
+      console.log(`${a.title} gave no opinion: nothing to answer.`);
+      return output({ agent: '' });
+    }
+    writeFileSync(file, composeRebuttalBrief(a, stage, issue, own.content, all.filter((o) => o.id !== a.id), join(ADVICE_DIR, `${a.id}.rebut.md`)));
+  } else writeFileSync(file, composeAdviceBrief(a, stage, issue, chairBrief, chair, join(ADVICE_DIR, `${a.id}.md`)));
+  console.log(`${a.title} (${a.model}, ${a.turns} turns)${values.rebut ? ' answers the panel' : ' advises'} on #${issue}: brief in ${file}.`);
+  output({ agent: a.agent, model: a.model, turns: a.turns });
+}
+
+/** `panel`: who advises this plan or this decision (none for any other stage), as a JSON list in `advisors`. */
+function panel(): void {
+  const issue = issueArg('panel');
+  const stage = values.stage;
+  if (stage !== 'plan' && stage !== 'decide') return output({ advisors: '[]' });
+  const text = issueText(issue);
+  if (stage === 'plan' && !personaOf('plan', text.labels)) return output({ advisors: '[]' });
+  const stop = stage === 'decide' ? ((values.feedback || stopOf(text.labels.filter((l) => l !== DECIDING))) as Stop | null) : null;
+  if (stage === 'decide' && (!stop || !text.labels.includes(DECIDING))) return output({ advisors: '[]' });
+  const chosen = advisorsFor({ stage, stop, labels: text.labels, text: panelText(text, stage, owner()) });
+  console.log(chosen.length ? `#${issue}'s ${stage === 'plan' ? 'plan' : `decision (${stop})`} hears: ${chosen.map((a) => a.title).join(', ')}.` : `#${issue}: no advisor is called.`);
+  output({ advisors: JSON.stringify(chosen.map((a) => a.id)) });
+}
+
+/** `tally`: when the panel's stances differ, every advisor that gave an opinion answers the others once (`rebut`, a JSON list). */
+function tally(): void {
+  const stage = values.stage === 'plan' ? 'plan' : 'decide';
+  const said = opinions();
+  const rebut = disagrees(said, stage) ? said.map((o) => o.id) : [];
+  console.log(rebut.length ? `The panel disagrees: ${rebut.join(', ')} answer each other once.` : `The panel agrees, or gave fewer than two stances (${said.length} opinion${said.length === 1 ? '' : 's'}).`);
+  output({ rebut: JSON.stringify(rebut) });
+}
+
+/** The panel's runs as ledger rows: each advisor, and its answer when the panel disagreed. */
+function adviceRows(stage: Stage): string[] {
+  const rows: string[] = [];
+  for (const a of ADVISORS) {
+    for (const rebuttal of [false, true]) {
+      const f = join(ADVICE_DIR, `${a.id}${rebuttal ? '.rebut' : ''}.json`);
+      if (!existsSync(f)) continue;
+      try {
+        const row = ledgerRow(stage, JSON.parse(readFileSync(f, 'utf8')), '', 'pass', adviceTitle(a, rebuttal));
+        if (row) rows.push(row);
+      } catch (e) {
+        console.log(`Ledger: ${f} is unreadable (${String(e)}).`);
+      }
+    }
+  }
+  return rows;
 }
 
 /**
@@ -645,6 +735,12 @@ function brief(): void {
     console.log(`The \`${stage}\` stage has no persona yet: nothing to brief.`);
     return output({ agent: '' });
   }
+  // An advisor's brief is built on the chair's, and touches nothing of the issue (its status comment is the chair's job's).
+  if (values.advisor) {
+    if (stage !== 'plan') fail('brief: --advisor is for the plan and for a decision (--stage decide).');
+    mkdirSync(dirname(file), { recursive: true });
+    return adviseBrief('plan', issue, composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0), p.title, file);
+  }
   // The status comment shows the hand-off's steps (#308); a hosted job has no history, so no ETA. A failure there stops nothing.
   if (!dry) {
     const topic = batchOf(text.labels);
@@ -665,25 +761,33 @@ function brief(): void {
     writeFileSync(DIFF_FILE, diff);
     console.log(r.status === 0 ? `Diff of ${work} from ${base}: ${raw.length} characters from gh, ${diff.length} in ${DIFF_FILE}.` : `No diff: ${r.error?.message ?? r.stderr.trim()}`);
   }
-  writeFileSync(file, composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0));
+  const content = composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0);
+  writeFileSync(file, stage === 'plan' ? withAdvice(content, 'plan') : content);
   if (!dry) stepAt(issue, 1);
   console.log(`${p.title} (${p.model}, ${p.turns} turns): brief in ${file}.`);
   output({ agent: p.agent, model: p.model, turns: p.turns });
 }
 
-/** Adds the stage's row to the issue's ledger comment. Never fails the stage: a missing or unreadable run file is said and skipped. */
+/**
+ * Adds the stage's row to the issue's ledger comment, after the rows of the advisors it heard (one edit for all). Never fails the
+ * stage: a missing or unreadable run file is said and skipped.
+ */
 function ledger(issue: number, stage: Stage, text: IssueText & { labels: string[] }, link: string, outcome: Outcome, title?: string): void {
+  const rows = adviceRows(stage);
   const file = values.execution;
-  if (!file || !existsSync(file)) return console.log('Ledger: no execution file, no row.');
-  let row: string | null = null;
-  try {
-    row = ledgerRow(stage, JSON.parse(readFileSync(file, 'utf8')), link, outcome, title);
-  } catch (e) {
-    return console.log(`Ledger: unreadable execution file (${String(e)}).`);
+  if (!file || !existsSync(file)) console.log('Ledger: no execution file, no row of its own.');
+  else {
+    try {
+      const row = ledgerRow(stage, JSON.parse(readFileSync(file, 'utf8')), link, outcome, title);
+      if (row) rows.push(row);
+      else console.log('Ledger: the execution file holds no result.');
+    } catch (e) {
+      console.log(`Ledger: unreadable execution file (${String(e)}).`);
+    }
   }
-  if (!row) return console.log('Ledger: the execution file holds no result.');
+  if (!rows.length) return;
   const existing = text.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK));
-  const body = bodyFile(ledgerWith(existing?.body ?? null, row));
+  const body = bodyFile(rows.reduce<string | null>((b, r) => ledgerWith(b, r), existing?.body ?? null) ?? '');
   if (existing) write(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${existing.id}`, '-F', `body=@${body}`, '--silent']);
   else write(['issue', 'comment', String(issue), '--body-file', body]);
 }
@@ -768,6 +872,12 @@ switch (positionals[0]) {
     break;
   case 'brief':
     brief();
+    break;
+  case 'panel':
+    panel();
+    break;
+  case 'tally':
+    tally();
     break;
   case 'finish':
     finish();

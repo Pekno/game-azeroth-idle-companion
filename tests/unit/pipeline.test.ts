@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { branchPlan, homeDir, hosted, ownEnv, releaseEnv, takeReleaseToken, toolsFor } from '../../tools/pipeline/pc.ts';
+import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, CALL_SCORE, composeAdviceBrief, composeRebuttalBrief, disagrees, MAX_ADVISORS, type Opinion, panelText, scoreOf, STANCES, stanceOf } from '../../tools/pipeline/advisors.ts';
 import { assetsSource, copyFromMain } from '../../tools/workflow/lib.ts';
 import {
   adoptable,
@@ -2168,5 +2169,112 @@ describe('a stage job that dies, and a builder that asks for a measure (#54)', (
     expect(sumRuns([run(3, 1, 1)])).toBe(run(3, 1, 1));
     // A run that died without a result does not hide the one before it.
     expect((JSON.parse(sumRuns([run(20, 1.5, 100), ''])) as { num_turns: number }).num_turns).toBe(20);
+  });
+});
+
+describe('the advisors: who weighs in before a plan or a decision', () => {
+  const root = join(import.meta.dirname, '..', '..');
+  const read = (p: string): string => readFileSync(join(root, p), 'utf8');
+  const ids = (xs: readonly { id: string }[]): string[] => xs.map((x) => x.id);
+
+  it('picks the advisors the question calls for, at most three, the game loop on a feature', () => {
+    // A window's feature: the UX/UI designer and the game loop.
+    const ui = advisorsFor({ stage: 'plan', labels: ['task', 'area: ui'], text: 'Unit frames: a darker backdrop in src/ui/hud.ts, the tooltip and the layout' });
+    expect(ids(ui)).toEqual(['ux', 'game-loop']);
+    // A stopped build or release is the pipeline's own trouble: the runners' specialist alone, whatever the issue is about.
+    expect(ids(advisorsFor({ stage: 'decide', stop: 'blocked:build', labels: ['area: ui'], text: 'src/ui window' }))).toEqual(['runners']);
+    expect(ids(advisorsFor({ stage: 'decide', stop: 'blocked:release', labels: [], text: '' }))).toEqual(['runners']);
+    // A combat bug's fix: Classic & balance; no game loop for a bug.
+    const bug = advisorsFor({ stage: 'decide', stop: 'blocked:review', labels: ['bug', 'area: raid'], text: 'Noth blink threat in src/sim/combat, the boss script (CMaNGOS)' });
+    expect(ids(bug)).toContain('balance');
+    expect(ids(bug)).not.toContain('game-loop');
+    // Tooling: the runners' specialist; efficiency only when the cost is the subject (its paths and words, counted).
+    const slow = 'The catch-up is slow: src/sim/offline.ts allocates in each tick, src/sim/offline.ts again, tools/balance/ measures it; slow, faster, throughput, bottleneck, perf.';
+    expect(ids(advisorsFor({ stage: 'plan', labels: ['task', 'area: tooling'], text: `.github/workflows/pipeline-gate.yml. ${slow}` }))).toEqual(expect.arrayContaining(['runners', 'efficiency']));
+    expect(ids(advisorsFor({ stage: 'plan', labels: ['task', 'area: tooling'], text: '.github/workflows/pipeline-gate.yml is slow' }))).toEqual(['runners']);
+    // A word every plan carries once calls nobody: counted, not found (#53, #43, #24, #21 all heard four advisors when it was found).
+    expect(scoreOf(ADVISORS.find((a) => a.id === 'balance')!, [], 'Run the balance blocks; the boss; the loot; the release/next fragment.')).toBe(0);
+    // Never more than three, and none when nothing calls one.
+    const all = advisorsFor({ stage: 'plan', labels: ['task', 'area: ui', 'area: balance', 'area: tooling'], text: `src/ui window ${slow}` });
+    expect(all.length).toBe(MAX_ADVISORS);
+    expect(advisorsFor({ stage: 'decide', stop: 'blocked:review', labels: ['bug'], text: 'a typo in a comment' })).toEqual([]);
+    expect(scoreOf(ADVISORS.find((a) => a.id === 'ux')!, ['area: ui'], '')).toBe(CALL_SCORE);
+    // The panel reads what the question is about: for a plan, the issue, its spec and the owner's words; for a decision, the plan and
+    // the one report that stopped it too, never every old report.
+    const issue: IssueText = { number: 7, title: 'T', body: 'B', comments: [
+      { id: '1', author: 'github-actions', body: `${mark('spec')}\nthe spec names src/ui` },
+      { id: '2', author: 'Pekno', body: 'keep the bars' },
+      { id: '3', author: 'github-actions', body: `${mark('plan')}\nthe plan names src/sim` },
+      { id: '4', author: 'github-actions', body: `${mark('build')}\nan old build report` },
+      { id: '5', author: 'github-actions', body: `${mark('review')}\nthe review that stopped it` },
+    ] };
+    const forPlan = panelText(issue, 'plan', 'Pekno');
+    expect(forPlan).toContain('the spec names src/ui');
+    expect(forPlan).toContain('keep the bars');
+    expect(forPlan).not.toContain('the plan names src/sim');
+    const forDecide = panelText(issue, 'decide', 'Pekno');
+    expect(forDecide).toContain('the plan names src/sim');
+    expect(forDecide).toContain('the review that stopped it');
+    expect(forDecide).not.toContain('an old build report');
+  });
+
+  it('reads a stance, and has the panel answer each other only when the stances differ', () => {
+    expect(stanceOf('STANCE: go\nCONFIDENCE: high', 'decide')).toBe('go');
+    expect(stanceOf('stance: Approve', 'plan')).toBe('approve');
+    expect(stanceOf('STANCE: approve', 'decide')).toBeNull();
+    expect(stanceOf('no stance', 'decide')).toBeNull();
+    const o = (id: Opinion['id'], stance: string): Opinion => ({ id, content: `STANCE: ${stance}\nSUMMARY: …` });
+    expect(disagrees([o('ux', 'go'), o('balance', 'go')], 'decide')).toBe(false);
+    expect(disagrees([o('ux', 'go'), o('balance', 'redo')], 'decide')).toBe(true);
+    expect(disagrees([o('ux', 'go'), { id: 'balance', content: 'nothing to say' }], 'decide')).toBe(false);
+    expect(STANCES.plan).toEqual(['approve', 'change']);
+  });
+
+  it("briefs an advisor on the chair's material alone, then on the others' opinions, and the chair on all of them", () => {
+    const ux = advisorById('ux')!;
+    const brief = composeAdviceBrief(ux, 'decide', 15, '## The issue: the Imp\nDECIDE IT', 'Game Designer', '.pipeline/advice/ux.md');
+    expect(brief).toContain('You are the UX/UI designer');
+    expect(brief).toContain('DECIDE IT');
+    expect(brief).toContain('Do not do what the brief below asks of the Game Designer');
+    expect(brief).toContain('`.pipeline/advice/ux.md`');
+    expect(brief).toContain('STANCE: go | redo | escalate');
+    expect(brief).not.toContain("The advisors' opinions");
+    const others: Opinion[] = [{ id: 'balance', content: 'STANCE: redo\nThe thresholds are invented.' }];
+    const rebut = composeRebuttalBrief(ux, 'decide', 15, 'STANCE: go\nFine on screen.', others, '.pipeline/advice/ux.rebut.md');
+    expect(rebut).toContain('The thresholds are invented.');
+    expect(rebut).toContain('Fine on screen.');
+    expect(rebut).toContain('## Classic & balance');
+    expect(adviceSection([], 'plan')).toEqual([]);
+    const section = adviceSection([{ id: 'ux', content: 'STANCE: approve', rebuttal: 'STANCE: change\nI move.' }], 'plan').join('\n');
+    expect(section).toContain("## The advisors' opinions");
+    expect(section).toContain('`## Advisors`');
+    expect(section).toContain('I move.');
+    expect(adviceTitle(ux)).toBe('🧭 UX/UI designer');
+    expect(adviceTitle(ux, true)).toBe('🧭 UX/UI designer (answer)');
+  });
+
+  it('has a definition for every advisor, read-only, and the chairs told to weigh them', () => {
+    for (const a of ADVISORS) {
+      const file = read(`.claude/agents/${a.agent}.md`);
+      expect(file, a.id).toMatch(new RegExp(`^name: ${a.agent}\\r?$`, 'm'));
+      expect(file, a.id).toMatch(new RegExp(`^model: ${a.model}\\r?$`, 'm'));
+      expect(file, a.id).toMatch(/^disallowedTools: .*Bash.*Edit/m);
+      expect(file, a.id).toContain('## Your lens');
+    }
+    expect(read('.claude/agents/planner.md')).toContain('## Advisors');
+    expect(read('.claude/agents/game-designer.md')).toContain('## Advisors');
+  });
+
+  it('runs the panel before the chair in the hosted workflow, and the chair whatever the panel did', () => {
+    const wf = read('.github/workflows/pipeline-hosted.yml');
+    for (const job of ['panel', 'advise', 'tally', 'rebut', 'stage']) expect(wf, job).toMatch(new RegExp(`^  ${job}:\\r?$`, 'm'));
+    expect(wf).toContain("inputs.stage == 'plan' || inputs.stage == 'decide'");
+    expect(wf).toContain('needs: [panel, advise, tally, rebut]');
+    expect(wf).toContain("if: ${{ !cancelled() && vars.PIPELINE_ENABLED == 'true' }}");
+    expect(wf).toContain('fromJSON(needs.panel.outputs.advisors)');
+    expect(wf).toContain('--advisor "$ADVISOR" --rebut');
+    // An advisor, like every hosted persona, gets no shell.
+    expect((wf.match(/--allowedTools "Read,Grep,Glob,Write"/g) ?? []).length).toBe(3);
+    expect(ADVICE_DIR).toBe('.pipeline/advice');
   });
 });

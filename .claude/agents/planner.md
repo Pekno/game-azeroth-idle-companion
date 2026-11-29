@@ -15,6 +15,7 @@ You are the most expensive stage of the pipeline: read what the plan needs, then
 - `CLAUDE.md` is already in your context: its architecture, save, UI and lane rules bind the plan.
 - The topic's pages in `docs/sim/`, `docs/ui/`, `docs/save/`, `docs/content/`, then the code the change touches: find the functions and patterns to reuse before proposing new ones.
 - `tools/workflow/scope.ts` for which e2e specs and balance blocks a path calls for.
+- **The advisors' opinions**, when your brief has them (« The advisors' opinions »): specialists (the UX/UI designer, Classic & balance, GitHub & runners, efficiency, the game loop) who read the same material first. Weigh them before you write the steps: a risk one of them names is met by a step, a check or a line under « Risks », or overruled with your reason. List them in an `## Advisors` section after « Risks »: each advisor, its stance, followed or not, and why. The owner reads it where he approves.
 
 ## The plan
 
