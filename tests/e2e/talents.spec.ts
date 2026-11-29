@@ -47,23 +47,15 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
-test('the window: open on N and by the button, hover, click, right click, cancel, learn, the tabs', async ({ page }) => {
-  test.setTimeout(240_000);
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  await enter(page);
-
-  // The button carries the points to spend; its click opens the window as N does, and either closes it.
-  const button = page.locator('#micro .mbtn[data-w="wTalent"]');
-  await expect(button.locator('.mbadge')).toHaveText('21');
-  // The badge's whole box is painted over the next micro button, not under it, closed and open (`.on` moves the button by a pixel),
-  // and the button stacks above its right neighbour.
+/** The badge's whole box is painted over the next micro button, not under it, closed and open (`.on` moves the button by a pixel),
+ * at 1152 and 1512 wide, and the button stacks above its right neighbour. `tag` (the count) names the screenshots. */
+async function badgeOnTop(page: Page, button: Locator, tag: string): Promise<void> {
   const badge = button.locator('.mbadge');
   const probe = (): Promise<{ covered: boolean; above: boolean }> => button.evaluate((btn) => {
     const el = btn.querySelector('.mbadge') as HTMLElement;
     const r = el.getBoundingClientRect();
-    el.style.pointerEvents = 'auto'; // the badge ignores the pointer, so it is given it for the probe
-    const covered = [[0.1, 0.5], [0.5, 0.5], [0.9, 0.5], [0.9, 0.1]].every(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === el);
+    el.style.pointerEvents = 'auto'; // the badge ignores the mouse, so it is given it for the hit test
+    const covered = [[0.25, 0.5], [0.5, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.75]].every(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === el);
     el.style.pointerEvents = '';
     const next = btn.nextElementSibling as HTMLElement;
     return { covered, above: Number(getComputedStyle(btn).zIndex) > (Number(getComputedStyle(next).zIndex) || 0) };
@@ -74,10 +66,30 @@ test('the window: open on N and by the button, hover, click, right click, cancel
       await button.evaluate((b, on) => b.classList.toggle('on', on), open);
       expect(await probe()).toEqual({ covered: true, above: true });
       const box = await badge.boundingBox();
-      if (box) await page.screenshot({ path: `${SHOTS}/6x-talents-badge-${w}${open ? '-on' : ''}.png`, clip: { x: box.x - 12, y: box.y - 6, width: box.width + 40, height: box.height + 30 } });
+      if (box) await page.screenshot({ path: `${SHOTS}/6x-talents-badge-${tag}-${w}${open ? '-on' : ''}.png`, clip: { x: box.x - 12, y: box.y - 6, width: box.width + 40, height: box.height + 30 } });
     }
     await button.evaluate((b) => b.classList.remove('on'));
   }
+}
+
+test('the badge of a one-digit count is on top of the next micro button too', async ({ page }) => {
+  test.setTimeout(120_000);
+  await enter(page, 'Guerrier', 18);
+  const button = page.locator('#micro .mbtn[data-w="wTalent"]');
+  await expect(button.locator('.mbadge')).toHaveText('9');
+  await badgeOnTop(page, button, '9');
+});
+
+test('the window: open on N and by the button, hover, click, right click, cancel, learn, the tabs', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await enter(page);
+
+  // The button carries the points to spend; its click opens the window as N does, and either closes it.
+  const button = page.locator('#micro .mbtn[data-w="wTalent"]');
+  await expect(button.locator('.mbadge')).toHaveText('21');
+  await badgeOnTop(page, button, '21');
   await expect(button).toHaveAttribute('title', 'Talents (N) : 21 points à dépenser');
   await button.click();
   await expect(page.locator('#wTalent')).toBeVisible();
