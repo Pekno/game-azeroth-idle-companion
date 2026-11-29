@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import viteConfig from '../../vite.config.ts';
-import { BLOCK_IDS, BLOCKS } from '../../tools/balance/blocks.ts';
+import { BLOCK_IDS, BLOCKS, CLIMB_PACE, climbPace } from '../../tools/balance/blocks.ts';
 import { makeCtx } from '../../tools/balance/lib.ts';
 import { unitKeys } from '../../tools/balance/measures.ts';
 import { DEFAULTS, OPTIONS } from '../../tools/balance/options.ts';
@@ -78,6 +78,15 @@ describe('the report as data', () => {
     expect(significant(m(100, { noisy: true }), m(300, { noisy: true }))).toBe(false);
     expect(significant(m(NaN), m(1))).toBe(true);
     expect(significant(m(NaN), m(NaN))).toBe(false);
+  });
+
+  it("the climb's pace counts as a move; its band-by-band numbers over its few seeds are noisy (#54)", () => {
+    for (const k of ['climb.simH', 'climb.simReached', 'climb.stuck', 'climb.halfwayLevel.sim', 'climb.bracket.31-40.zones']) expect(climbPace(k), k).toBe(true);
+    for (const k of ['climb.bracket.31-40.questsH', 'climb.bracket.31-40.questXpShare', 'climb.questsLeft.alliance.41-50.quests', 'climb.dungeons.bracket.41-50.dungeonXpShare', 'climb.guild.tier-40.seeds', 'climb.bracket.31-40.sinks.repairs', 'climb.bracket.31-40.sim']) expect(climbPace(k), k).toBe(false);
+    // Every pace key is one the climb block writes: a renamed metric would silently turn noisy.
+    const src = readFileSync(join(process.cwd(), 'tools', 'balance', 'blocks.ts'), 'utf8');
+    // (Twice: CLIMB_PACE's own list, and the metric call.)
+    for (const k of CLIMB_PACE) expect(src.split(`'${k}'`).length - 1, k).toBeGreaterThanOrEqual(2);
   });
 
   it('diffSnapshots lines the metrics up by key, either side missing', () => {

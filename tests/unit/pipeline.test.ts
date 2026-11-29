@@ -83,7 +83,7 @@ import {
   batchLabel,
   batchMove,
   batchOf,
-  composeBatchGateBrief, ownerWords,
+  composeBatchGateBrief, ownerWords, commandText, isSettlingDecision, GATE_MOVES_RULE,
   composeMergeBrief,
   isTracker,
   MERGER,
@@ -236,6 +236,13 @@ describe('the pipeline: the personas and their brief', () => {
   it("keeps the owner's words since the spec, without the commands", () => {
     expect(ownerSince(issue, 'spec', 'Pekno')).toEqual(['Q1: start at zero.']);
     expect(ownerSince(issue, 'plan', 'Pekno')).toEqual(['two rows only', 'Q1: start at zero.']);
+    // The autopilot's decision reaches the next stage as settled; its hand-back (a question with options) does not.
+    const go = `${mark('decide')}\n<!-- stop: blocked:review · go -->\n### 🎲\nKeep both thresholds.`;
+    const back = `${mark('decide')}\n<!-- stop: blocked:review · escalate -->\n### 🎲\nOption (a) or (b)?`;
+    const later = { ...issue, comments: [...issue.comments, { id: '90', author: 'github-actions', body: go }, { id: '91', author: 'github-actions', body: back }] };
+    const words = ownerSince(later, 'spec', 'Pekno');
+    expect(words.some((w) => w.includes('Keep both thresholds.'))).toBe(true);
+    expect(words.some((w) => w.includes('Option (a) or (b)?'))).toBe(false);
   });
 
   it('briefs the planner with the issue, the latest spec and his answers, and nobody else', () => {
@@ -543,6 +550,12 @@ describe('the pipeline: the slots', () => {
 describe("the pipeline: the owner's commands", () => {
   it('reads a command as the first word of the comment', () => {
     expect(parseCommand('/go', 1)).toEqual({ verb: '/go', commentId: '1', said: false });
+    // A command a Git Bash shell posted (MSYS took its slash for a path) is read back as the command (#54).
+    expect(commandText('C:/Program Files/Git/batch combat-rules auto')).toBe('/batch combat-rules auto');
+    expect(parseCommand(commandText('C:/Program Files/Git/go'), 1)?.verb).toBe('/go');
+    expect(commandText('C:/Program Files/Git/redo fix it\nmore')).toBe('/redo fix it\nmore');
+    expect(commandText('C:/Program Files/Git/bin is a folder')).toBe('C:/Program Files/Git/bin is a folder');
+    expect(commandText('Question 2: A')).toBe('Question 2: A');
     expect(parseCommand('/go Q1 (c), Q2 (b)', 1)?.said).toBe(true);
     expect(parseCommand('/go  \n ', 1)?.said).toBe(false);
     expect(parseCommand('  /redo the mock lacks the tooltip\nand more', 2)?.verb).toBe('/redo');
@@ -1291,6 +1304,20 @@ describe('the pipeline: batches (#282)', () => {
     expect(again).toContain('## Accepted by the owner');
     expect(again).toContain('I accept Firemaw.');
     expect(again).not.toContain('Accept everything.');
+    expect(again).toContain(GATE_MOVES_RULE);
+    // On autopilot, the Game Designer's decisions on the tracking issue count as the owner's; its hand-backs settle nothing (#54).
+    const decided = `${mark('decide')}\n<!-- stop: blocked:qa · go -->\n### 🎲 Autopilot\nAccept the climb's band noise.`;
+    const handed = `${mark('decide')}\n<!-- stop: blocked:qa · escalate -->\n### 🎲 Autopilot\nOption A: accept. Option B: trace.`;
+    expect(isSettlingDecision(decided)).toBe(true);
+    expect(isSettlingDecision(handed)).toBe(false);
+    expect(isSettlingDecision('Accept it.')).toBe(false);
+    const thread = [{ id: '5', author: 'github-actions', body: decided }, { id: '6', author: 'github-actions', body: handed }, { id: '7', author: 'someone', body: decided }];
+    const piloted: IssueText = { ...tracker, labels: ['batch', 'autopilot'], comments: thread };
+    const pilotWords = ownerWords(piloted, 'Pekno');
+    expect(pilotWords).toHaveLength(1);
+    expect(pilotWords[0]).toContain("Accept the climb's band noise.");
+    expect(pilotWords[0]).toContain("on the owner's behalf");
+    expect(ownerWords({ ...piloted, labels: ['batch'] }, 'Pekno')).toEqual([]);
     const merge = composeMergeBrief({ worktree: 'C:/wt', branch: 'work/pipe-5', onto: 'feat/ui-pass', files: ['src/a.ts'], ours: [{ number: 5, title: 'B', spec: 'S5', plan: null }], theirs: [{ number: 3, title: 'A', spec: null, plan: 'P3' }], theirsLog: 'abc A\n', answer: 'keep both', outFile: 'merge.md' });
     expect(merge).toContain('- `src/a.ts`');
     expect(merge).toContain('### #5 B');
