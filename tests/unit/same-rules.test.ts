@@ -175,6 +175,15 @@ describe('a rogue’s poisons: the hero, a partner and an enemy player carry the
     expect(partner.poisons!.main!.spell).toBe(me.poisons!.main!.spell);
   });
 
+  it('the new poisons move no default: the main hand keeps Instant, the off hand Deadly', () => {
+    const me = heroUnitOf(g);
+    const [foe] = enemyUnits(g, [enemy('Lame', 'Voleur', 'humain', 30)]);
+    for (const u of [me, foe]) {
+      expect(CONTENT.spells[u.poisons!.main!.spell].line, u.name).toBe('Instant Poison');
+      if (u.poisons!.off) expect(CONTENT.spells[u.poisons!.off.spell].line, u.name).toBe('Deadly Poison');
+    }
+  });
+
   it('a rogue under 20 and the other classes carry none', () => {
     expect(enemyUnits(g, [enemy('Jeune', 'Voleur', 'humain', 19), enemy('Brute', 'Guerrier', 'orc', 30)]).some((u) => u.poisons)).toBe(false);
     expect(buildParty(g, null, { mates: [{ ...g.group[0] }, mate('Jeune', 'Voleur', 'humain', 19)] }).party.some((u) => u.poisons && u.name === 'Jeune')).toBe(false);
