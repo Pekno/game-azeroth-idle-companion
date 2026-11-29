@@ -1777,8 +1777,9 @@ export class Choreo {
         if (blow && (fx.dome || fx.whirl || fx.thunder || arcaneBurst(fx) || blastWave(fx))) this.flash(fx, 'impact', due, 200, to, 'chest');
         break;
       case 'rain':
-        // A rain that isn't a channel (Flamestrike): its blows land together, one area over the pack.
-        if (blow) this.area(fx, due - 60, due + 700, 'foes', `${rec.by}:${rec.spell}:${rec.t}`, to);
+        // A rain that isn't a channel (Flamestrike): its blows land together, one area over the pack. A channel's ticks start none:
+        // the cast's held area is the one storm.
+        if (blow && !(spell?.channelMs && spell.channelMs > 0)) this.area(fx, due - 60, due + 700, 'foes', `${rec.by}:${rec.spell}:${rec.t}`, to);
         break;
       case 'proc':
         if (blow) this.flash(fx, 'impact', due, 200, to, 'chest');

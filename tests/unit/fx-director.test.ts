@@ -1043,6 +1043,18 @@ describe('every family × school of the choreography has its effect: nothing is 
     expect(d.size).toBe(0);
   });
 
+  it('a Blizzard channel is one held instance whose spot stays where it was cast', () => {
+    const d = new FxDirector();
+    const names: string[] = [];
+    d.onSpawn = (n) => names.push(n);
+    const fx = fxOf('rain', 'frost', { aoe: true, channel: true });
+    const at = (x: number): FightFrame => ({ ...empty(), areas: [area(fx, { held: true, id: 9, x })] });
+    d.step(at(150), [], 100, 1);
+    d.step(at(150), [], 100, 1);
+    expect(names).toEqual(['Blizzard (ice storm over a pack)']);
+    expect(d.size).toBe(1);
+  });
+
   it('the plain swing’s smear is dropped at 0.3 s, an ability’s runs its course', () => {
     const d = new FxDirector();
     d.step({ ...empty(), flashes: [flash('swing', fxOf('slash', 'physical', { flightMs: 0 }), 0.1)] }, [], 0, 1);

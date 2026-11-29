@@ -395,3 +395,29 @@ describe('a foe’s Blizzard is one storm, left where it was cast', () => {
     expect(new Set(seen.map((a) => a.x)).size).toBe(1);
   });
 });
+
+describe('a member’s Blizzard is one storm too', () => {
+  it('its damage ticks start no area of their own next to the channel’s held one', () => {
+    const g = new Game({ content: CONTENT, seed: 7, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' }), level: 20 } });
+    const me = g.group[0];
+    const records: CombatRecord[] = [
+      { t: 100, kind: 'cast', by: 'hero', to: 'foe0', spell: 10, school: 'frost', amount: 0 },
+      ...[1100, 2100, 3100, 4100].map((t): CombatRecord => ({ t, kind: 'hit', by: 'hero', to: 'foe0', spell: 10, school: 'frost', amount: 10 })),
+    ];
+    const c = new Choreo();
+    const ids = new Set<unknown>();
+    const stable = {};
+    let cursor = 0;
+    for (let t = 0; t <= 5000; t += 16) {
+      const fresh = records.filter((r) => r.t <= t).slice(cursor);
+      cursor += fresh.length;
+      const fr = c.step({
+        id: stable, t, after: 0, party: [{ mate: me, spec: fightSpec(g, me, true), home: 167, feet: 146, spells: [] }], foes: [[300, 150]],
+        records: fresh, seq: cursor, units: new Map([['hero', me]]), foeUnits: new Map([['foe0', 0]]), hp: () => ({ hp: 100, max: 100 }),
+        spell: (n) => CONTENT.spells[n], slotOf: () => null, leeroy: null, afk: null, big: false,
+      });
+      for (const a of fr.areas) ids.add(a.id);
+    }
+    expect(ids.size).toBe(1);
+  });
+});
