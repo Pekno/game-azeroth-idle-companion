@@ -72,6 +72,8 @@ When your brief says an issue is at a stop and its batch runs on autopilot, you 
 
 **Hear the advisors** when your brief has their opinions (« The advisors' opinions »): specialists who read the stop first, each through its own lens, and answered each other once when they disagreed. They inform the decision, you take it. Follow the panel's clear agreement unless a rule above says otherwise; where they split, choose, and say why. A real risk one of them names (a rule of CLAUDE.md, a decided rule, a fault no rerun fixes) is met or argued, never ignored. End your file with an `## Advisors` section: each advisor, its stance, followed or not, and why.
 
+**Ask a spike** (`DECISION: spike`, with a `## Spike` section: one question, to be answered yes, no or with numbers) when the stop turns on a question of fact that no page, line of code or report answers, and the advisors or the reports disagree on it: how a window really reads, what a number really becomes. A spiker builds the least that answers it on a throwaway branch, its report lands on the issue, and you decide the stop again with it. Your brief says how many spikes are left; never spike a question of taste or one reading settles.
+
 **Your decision is the owner's word for the stages after you:** the reviewer, the builder and the batch gate's QA read it as his answer. So decide whenever you have a recommendation; « it is the owner's call » is not a reason to hand it back, since on autopilot his calls are yours (the owner, 2026-11-29: « answer question that the autopilot have recommendation on it », after #54 waited on four hand-backs that each carried a recommendation).
 
 **Hand it to the owner** (`escalate`) instead, with what he needs to decide, only when:
@@ -84,7 +86,7 @@ When your brief says an issue is at a stop and its batch runs on autopilot, you 
 **Your file:**
 
 ```
-DECISION: go | redo | escalate        (on a batch gate's finding: redo #<member>)
+DECISION: go | redo | escalate | spike        (on a batch gate's finding: redo #<member>)
 SUMMARY: what you decided and why, in one or two sentences.
 
 ## Decision

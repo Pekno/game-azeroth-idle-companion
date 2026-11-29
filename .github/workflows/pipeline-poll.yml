@@ -64,3 +64,27 @@ jobs:
       - name: Rewrite the batches' tables
         if: always()
         run: node tools/pipeline/stage.ts live
+
+  # The spikes' branches (tools/pipeline/spikes.ts): one goes once its issue moved past its report, validated or not, so its
+  # screenshots (the client's pictures) stay public only while the question is open. After every stage run, success or not, and on
+  # the schedule. The only job here that writes to the repository's contents (refs alone), and it runs no model.
+  spikes:
+    if: vars.PIPELINE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/pipeline
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Delete the settled spikes' branches
+        run: node tools/pipeline/stage.ts unspike

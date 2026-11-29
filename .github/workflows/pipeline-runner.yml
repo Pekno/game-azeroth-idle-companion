@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: refine, plan, build, qa or release
+        description: refine, plan, build, qa, release, or spike
         required: true
         type: string
       issue:
@@ -161,12 +161,22 @@ jobs:
           PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
         run: node tools/pipeline/release.ts
 
+      # A spike (tools/pipeline/spike.ts): one question answered by building, on its own branch `spike/<issue>-<k>`, its screenshots
+      # pushed there for the issue to show; the planner, the Game Designer or the owner asked it (the ask comment's id is `feedback`).
+      - name: Spike
+        if: inputs.stage == 'spike'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: node tools/pipeline/spike.ts
+
       # A job that failed without a word (its set-up, a script that threw) leaves the issue « running » until the poll's `stuck` sees it,
       # and GitHub's schedule skipped seven hours on 2026-11-29 (#54). The job says so itself, at once; nothing happens when the script
-      # already moved or blocked the issue.
+      # already moved or blocked the issue. A spike that died reports itself inconclusive, and whoever asked goes on.
       - name: A stage that died says so
         if: failure() || cancelled()
-        run: node tools/pipeline/stage.ts died --issue "$PIPE_ISSUE" --stage "$PIPE_STAGE" || true
+        run: |
+          if [ "$PIPE_STAGE" = spike ]; then node tools/pipeline/stage.ts spiked --issue "$PIPE_ISSUE" --feedback "$PIPE_FEEDBACK" || true
+          else node tools/pipeline/stage.ts died --issue "$PIPE_ISSUE" --stage "$PIPE_STAGE" || true; fi
 
       # The cache would carry every version's base climb for ever: only the two newest versions' stay (#46).
       - name: Only the newest versions' base climb

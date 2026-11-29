@@ -68,6 +68,11 @@ export const TRACKER = 'batch';
 export const AUTOPILOT = 'autopilot';
 /** An issue whose stop the Game Designer is deciding. A state, so the next move takes it off: the owner's own command wins. */
 export const DECIDING = 'pipe:deciding';
+/**
+ * An issue a spike runs on (`spikes.ts`): one question answered by building, on a branch of its own, for the planner, the Game Designer
+ * or the owner. A state beside the one it was asked from, so the next move takes it off, as `pipe:deciding`.
+ */
+export const SPIKING = 'pipe:spiking';
 /** A batch's name: a branch's word, as `feat/<topic>` takes it. */
 const TOPIC = /^[a-z0-9][a-z0-9-]{0,40}$/;
 export const batchLabel = (topic: string): string => `batch:${topic}`;
@@ -193,6 +198,7 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: TRACKER, color: '5319e7', description: "Pipeline: a batch's tracking issue (the batch gate and the one release run on it)" },
   { name: AUTOPILOT, color: '1d76db', description: "Pipeline: the Game Designer decides this batch's stops for the owner (/auto off)" },
   { name: DECIDING, color: 'c5def5', description: 'Pipeline: the Game Designer is deciding this stop for the owner (autopilot)' },
+  { name: SPIKING, color: 'c5def5', description: 'Pipeline: a spike is answering a question by building, on a branch of its own' },
 ];
 
 export interface Dispatch {
@@ -322,7 +328,7 @@ export interface Command {
  * leading slash taken for a path by MSYS and arrives as `C:/Program Files/Git/go`: that is read back as the command (#54,
  * 2026-11-29: `/batch combat-rules auto` arrived so and moved nothing).
  */
-export const commandText = (body: string): string => body.replace(/^(\s*)[A-Za-z]:\/Program Files(?: \(x86\))?\/Git\/(?=(?:go|redo|stop|batch|auto)(?:\s|$))/, '$1/');
+export const commandText = (body: string): string => body.replace(/^(\s*)[A-Za-z]:\/Program Files(?: \(x86\))?\/Git\/(?=(?:go|redo|stop|batch|auto|spike)(?:\s|$))/, '$1/');
 
 /** Reads a command off a comment: its first word, on its own or followed by the feedback. */
 export function parseCommand(body: string, commentId: string | number): Command | null {
@@ -621,7 +627,8 @@ export const STUCK_GRACE_MS = 3 * 60_000;
  */
 export function stuckRun(labels: readonly string[], runs: readonly StageRun[], now: number, graceMs = STUCK_GRACE_MS): string | null {
   const stage = activeStage(labels);
-  if (!stage || labels.includes(BLOCKED)) return null;
+  // A spike asked from the plan leaves the plan's run over and the issue at `pipe:plan` until its report: not stuck (`stuckSpike`).
+  if (!stage || labels.includes(BLOCKED) || labels.includes(SPIKING)) return null;
   const latest = [...runs].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
   if (!latest || latest.status !== 'completed' || now - Date.parse(latest.updatedAt) < graceMs) return null;
   return `${stageName(stage)}'s run ended (${latest.conclusion || 'no result'}) without moving the issue: the runner lost its connection, or the run was cancelled.`;
@@ -713,13 +720,13 @@ export function promote(board: readonly BoardIssue[], wip: number): { issue: num
 }
 
 /** The marker a hand-off comment opens with: `<!-- pipe:spec -->`, `pipe:plan`, `pipe:review`, `pipe:qa`. */
-export const mark = (kind: 'spec' | 'plan' | 'build' | 'review' | 'qa' | 'release' | 'merge' | 'decide'): string => `<!-- pipe:${kind} -->`;
+export const mark = (kind: 'spec' | 'plan' | 'build' | 'review' | 'qa' | 'release' | 'merge' | 'decide' | 'spike'): string => `<!-- pipe:${kind} -->`;
 
 /** Whether a comment is a decision the Game Designer took for the owner (autopilot): it reaches the next stages as his words do. */
 export const isDecision = (body: string): boolean => body.trimStart().startsWith(mark('decide'));
 
-/** A decision comment that handed its stop back to the owner (autopilot.ts's stop line): it asks, it settles nothing. */
-const ESCALATED = /^<!-- stop: [a-z:]+ · escalate -->$/m;
+/** A decision comment that handed its stop back to the owner, or asked a spike first (autopilot.ts's stop line): it settles nothing. */
+const ESCALATED = /^<!-- stop: [a-z:]+ · (escalate|spike) -->$/m;
 
 /** A decision the Game Designer took in the owner's place, not a hand-back: the next stages read it as his word. */
 export const isSettlingDecision = (body: string): boolean => isDecision(body) && !ESCALATED.test(body);
