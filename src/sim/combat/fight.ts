@@ -6,6 +6,7 @@ import { aiChoose, aiRepeat, aiTimers, castsChoose, setupAi } from './ai.ts';
 import { bossScript, type EncounterState } from './boss-scripts/index.ts';
 import { sameGroup } from './group.ts';
 import { areaOf, avoidChance, avoidShape, capTargets, mayAvoid, reach } from './area.ts';
+import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
 import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAurasOn, modded, modsOf, NO_MODS, ppmChance } from './mods.ts';
@@ -2729,7 +2730,13 @@ class FightImpl implements Fight {
     else if (e.aura === 'absorb') amount += absorbBonus(caster, spell, e);
     else if (mods !== NO_MODS && OWN_STAT_AURAS.has(e.aura)) amount = modded(amount, mods.auraValPct, mods.auraValFlat);
     if (caster.kind === 'mob' && e.aura === 'dot') amount *= K.creature.spellK;
-    const duration = forMs ?? (spell.channelMs && spell.channelMs > 0 && e.aura !== 'manaRegenPct' && e.aura !== 'castRegen' ? spell.channelMs : durationMs(caster, spell, combo));
+    let duration = forMs ?? (spell.channelMs && spell.channelMs > 0 && e.aura !== 'manaRegenPct' && e.aura !== 'castRegen' ? spell.channelMs : durationMs(caster, spell, combo));
+    // Diminishing returns: a player's crowd control on another player's unit is capped and shortened by its category's earlier landings (one count per cast).
+    const cat = forMs === undefined ? drCategoryOf(spell) : null;
+    if (cat && isPvp(caster, t)) {
+      duration = diminish(t, cat, duration, now, `${spell.id}|${caster.id}`, t.auras.some((x) => x.spell === spell && x.by === caster.id));
+      if (duration <= 0) { this.rec('immune', caster.id, t.id, spell.id, e.school ?? spell.school); return; }
+    }
     const permanent = (forMs === undefined && !!spell.permanent) || (duration <= 0 && !periodic && !spell.durationPerCombo && e.aura !== 'dot' && e.aura !== 'hot' && e.aura !== 'periodicTrigger');
     const until = permanent ? Infinity : now + duration;
     if (!permanent && duration <= 0) return;
@@ -2768,6 +2775,8 @@ class FightImpl implements Fight {
     let freed = false;
     for (const x of removed) {
       this.rec('fade', x.by, t.id, x.id, x.school);
+      const xc = drCategoryOf(x.spell);
+      if (xc) noteDrEnd(t, xc, now);
       if (x.kind === 'stun' || x.kind === 'fear') freed = true;
       if (x.kind.startsWith('immune')) this.immuneEnded(t);
     }
@@ -2911,6 +2920,8 @@ class FightImpl implements Fight {
   /** Takes an aura off a unit (`removeAura`), waking whoever held a spell for it when it was an immunity. */
   private unaura(t: Unit, a: Aura): void {
     removeAura(t, a);
+    const cat = drCategoryOf(a.spell);
+    if (cat) noteDrEnd(t, cat, this.now);
     if (a.kind.startsWith('immune') || a.kind === 'reflect') this.immuneEnded(t);
   }
 

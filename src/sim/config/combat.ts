@@ -6,6 +6,12 @@ export const combat = {
   /** Polymorph's mechanic id in the dump (SpellMechanic 17): a creature's MechanicImmuneMask holds bit id - 1 (rotation.ts `cc`). */
   polymorphMechanic: 17,
   /**
+   * Diminishing returns (combat/diminishing.ts), against a player's unit by another player's: the same category's next landing lasts
+   * `steps[n]` of its duration (full, half, a quarter, then immune), `n` back to 0 after `resetMs` with none of the category on the target;
+   * `pvpCapMs` caps a category's duration against a player (Polymorph: 15 s, Classic). Only Polymorph is registered: stuns, fears and roots keep theirs.
+   */
+  diminishing: { resetMs: 15000, steps: [1, 0.5, 0.25], pvpCapMs: { polymorph: 15000 } },
+  /**
    * The areas (the effects' `area`, in yards): `rangedYd`, from what radius an area around its caster reaches the ranged (they stand at
    * their spells' range, 30 yd: below it only the melee clump and the victim), the `spacingYd` between two units standing in a clump
    * and the `neighboursMax` units a unit has around it. Starting points, to be tuned.

@@ -309,6 +309,8 @@ export interface Unit {
   instantAvoidK?: number;
   /** « Out of this cast »: the periodic casts (a channelled Inferno's pulses) this unit has moved out of, by `<caster>|<spell>`, until when. */
   out?: Map<string, number>;
+  /** Diminishing returns (diminishing.ts), by category: landings so far, when the last one ends, and the landing last counted (its key and duration). Fight-scoped, never saved. */
+  dr?: Partial<Record<'polymorph', { n: number; endAt: number; land?: string; ms?: number }>>;
   level: number;
   /** Stats without auras. */
   base: UnitStats;
