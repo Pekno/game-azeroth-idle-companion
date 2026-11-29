@@ -2,13 +2,20 @@
 # reads the owner's thumbs up on each hand-off that waits for him and takes it as a `/go`, then looks for stages whose run died
 # (`stuck`) and rewrites the batches' tables (`live`). No model; the repository is public, so the minutes are free (issue #46). GitHub's
 # schedule is no clock (a run every five to thirty minutes in practice): a `/go` comment is the instant way, through the router.
-# The only triggers are the schedule and workflow_dispatch (write access): never a pull request or another event anyone can cause.
+# So a stage run that ends badly also starts it (workflow_run), once `stuck`'s grace has passed: on 2026-11-29 the schedule skipped
+# seven hours, and a build that had died at 00:53 was blocked at 08:09 (#54). The stage's own job blocks the issue when it can
+# (`stage.ts died`); this catches the run that could not (a runner lost, a job cancelled).
+# The only triggers are the schedule, workflow_dispatch (write access) and the end of the two stage workflows, which only
+# workflow_dispatch starts: never a pull request or another event anyone can cause.
 name: Pipeline poll
 
 on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Pipeline stage (runner)', 'Pipeline stage (hosted)']
+    types: [completed]
 
 permissions:
   contents: read
@@ -21,7 +28,8 @@ concurrency:
 
 jobs:
   poll:
-    if: vars.PIPELINE_ENABLED == 'true'
+    # A stage run that ended well moved its issue itself: nothing to look for.
+    if: vars.PIPELINE_ENABLED == 'true' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -43,6 +51,11 @@ jobs:
 
       - name: Read the thumbs up on the waiting hand-offs
         run: node tools/pipeline/stage.ts poll
+
+      # `stuck` leaves a run that just ended the time to move its issue (STUCK_GRACE_MS, three minutes).
+      - name: Wait out the grace of the run that just ended
+        if: github.event_name == 'workflow_run'
+        run: sleep 200
 
       - name: Block the stages whose run died
         if: always()

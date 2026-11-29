@@ -105,6 +105,23 @@ jobs:
         with:
           key: ${{ secrets.ASSETS_DEPLOY_KEY }}
 
+      # A branch that changed the pictures (an import, a bake) names another commit of the store than this checkout: its worktree cannot
+      # copy them from here, and has no credential to fetch them (#54: every build of such a branch died at its worktree). The store's
+      # clone takes those commits now, with the deploy key, which is written for this step alone and deleted at its end.
+      - name: The pictures the branches under work name
+        if: hashFiles('assets.lock.json') != ''
+        env:
+          ASSETS_KEY: ${{ secrets.ASSETS_DEPLOY_KEY }}
+        run: |
+          key="$RUNNER_TEMP/assets-key"
+          ( umask 077; printf '%s\n' "$ASSETS_KEY" > "$key" )
+          status=0
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+          ASSETS_URL="git@github.com:${GITHUB_REPOSITORY_OWNER}/$(node -p "require('./assets.lock.json').repo").git" \
+            node tools/assets/cli.ts seed "refs/remotes/origin/work/pipe-${PIPE_ISSUE}" refs/remotes/origin/feat || status=$?
+          rm -f "$key"
+          exit "$status"
+
       - run: npm ci
 
       # QA's gates and the release play the e2e.
@@ -142,6 +159,13 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
         run: node tools/pipeline/release.ts
+
+      # A job that failed without a word (its set-up, a script that threw) leaves the issue « running » until the poll's `stuck` sees it,
+      # and GitHub's schedule skipped seven hours on 2026-11-29 (#54). The job says so itself, at once; nothing happens when the script
+      # already moved or blocked the issue.
+      - name: A stage that died says so
+        if: failure() || cancelled()
+        run: node tools/pipeline/stage.ts died --issue "$PIPE_ISSUE" --stage "$PIPE_STAGE" || true
 
       # The cache would carry every version's base climb for ever: only the two newest versions' stay (#46).
       - name: Only the newest versions' base climb

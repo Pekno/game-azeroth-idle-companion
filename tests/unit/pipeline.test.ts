@@ -126,6 +126,8 @@ import {
   toolLine,
 } from '../../tools/pipeline/lib.ts';
 import { foreignIssue, latestMarked as latestMarkedOf, mark as markOf, trustedAuthor, trustedComments } from '../../tools/pipeline/lib.ts';
+import { MEASURE_RULE, onDied, sumRuns } from '../../tools/pipeline/lib.ts';
+import { MAX_VARIANTS, measuredReport, parseMeasure, sidesOf } from '../../tools/pipeline/measure.ts';
 import {
   composeDecideBrief,
   decisionComment,
@@ -984,7 +986,7 @@ describe('the pipeline: the build and the review', () => {
     for (const no of ['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh:*)', 'PowerShell(gh:*)']) expect(pc, no).toContain(`'${no}'`);
     const build = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'build.ts'), 'utf8');
     // The builder never holds the pipeline's token, and pushing and gh are refused to it: it runs through `claudeAgent` (above).
-    expect(build).toContain('claudeAgent(home, worktree, persona, SHELL_TOOLS, [], true, 85)');
+    expect(build).toContain('claudeAgent(home, worktree, persona, SHELL_TOOLS, [], true, round === 0 ? 85 : 45)');
     expect(pc).toContain("export const SHELL_TOOLS = 'Read,Grep,Glob,Edit,Write,Bash,PowerShell,Skill'");
     expect(build).not.toMatch(/run\(\s*'claude'/);
     // Its draft pull request is opened as the job's token (the PC's own gh login on a PC), and the work is pushed before the step is ticked.
@@ -1870,7 +1872,8 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
       expect(on, f).not.toMatch(/pull_request/);
       const triggers = on.match(/^  [a-z_]+:/gm)?.map((k) => k.trim());
       expect(triggers, f).toBeDefined();
-      for (const k of triggers ?? []) expect(['workflow_dispatch:', 'schedule:', 'issues:', 'issue_comment:'], `${f} ${k}`).toContain(k);
+      // The poll also starts when a stage workflow's run ends (#54): those two only start on workflow_dispatch, so nobody else causes it.
+      for (const k of triggers ?? []) expect(['workflow_dispatch:', 'schedule:', 'issues:', 'issue_comment:', ...(f === 'pipeline-poll.yml' ? ['workflow_run:'] : [])], `${f} ${k}`).toContain(k);
     }
     // Only the router listens to issues and comments (it filters to the owner's commands before a runner starts); the rest are
     // dispatched by it or by the clock.
@@ -1879,6 +1882,9 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
       expect(text.slice(text.search(/^on:/m), text.search(/^permissions:/m)), f).not.toMatch(/^  (issues|issue_comment):/m);
     }
     expect(read('.github/workflows/pipeline-poll.yml')).toMatch(/^  schedule:/m);
+    expect(read('.github/workflows/pipeline-poll.yml')).toContain("workflows: ['Pipeline stage (runner)', 'Pipeline stage (hosted)']");
+    expect(read('.github/workflows/pipeline-runner.yml')).toMatch(/^name: Pipeline stage \(runner\)\r?$/m);
+    expect(read('.github/workflows/pipeline-hosted.yml')).toMatch(/^name: Pipeline stage \(hosted\)\r?$/m);
   });
 
   it('names the runner workflow where the router dispatches it, and no longer reads a PIPELINE_HOME variable', () => {
@@ -1899,7 +1905,8 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     const withSecret = (s: string): string[] => steps.filter((x) => x.includes(`secrets.${s}`)).map((x) => (/name: (.*)/.exec(x)?.[1] ?? x.split('\n')[0]).trim());
     expect(withSecret('PIPELINE_TOKEN')).toEqual(['Release']);
     expect(withSecret('CLAUDE_CODE_OAUTH_TOKEN').sort()).toEqual(["QA, or a bug's refine", 'Build', 'Release'].sort());
-    expect(withSecret('ASSETS_DEPLOY_KEY')).toEqual(["The client's pictures, from the private store"]);
+    // The deploy key: the action that fetches the checkout's pictures, and the step that seeds the store's clone with the work's (#54), which deletes it.
+    expect(withSecret('ASSETS_DEPLOY_KEY')).toEqual(["The client's pictures, from the private store", 'The pictures the branches under work name']);
     // The job's own token is the default everywhere, and nothing else is checked out with a token.
     expect(text).toContain('GH_TOKEN: ${{ github.token }}');
     expect(text).toContain('persist-credentials: false');
@@ -2013,5 +2020,101 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     expect(stage).not.toContain('taskkill');
     expect(stage).toContain('poll | stuck | live | promote | board | adopt | labels');
     expect(read('package.json')).not.toContain('pipeline -- pc');
+  });
+});
+
+describe('a stage job that dies, and a builder that asks for a measure (#54)', () => {
+  const root = join(import.meta.dirname, '..', '..');
+  const read = (p: string): string => readFileSync(join(root, p), 'utf8');
+
+  it('blocks the issue from the job itself when its script never moved it, and only then', () => {
+    const e = onDied('build', ['pipe:build', 'batch:combat-rules']);
+    expect(e?.add).toEqual([BLOCKED]);
+    expect(e?.comment).toMatch(/^⛔ \*\*Blocked:\*\* 🔨 Build's job failed before the stage could report/);
+    // Already blocked by its script, moved on to the review, or waiting: the job has nothing to add.
+    expect(onDied('build', ['pipe:build', BLOCKED])).toBeNull();
+    expect(onDied('build', ['pipe:review'])).toBeNull();
+    expect(onDied('qa', [WAIT.ready])).toBeNull();
+    const runner = read('.github/workflows/pipeline-runner.yml');
+    expect(runner).toContain('if: failure() || cancelled()');
+    expect(runner).toContain('stage.ts died --issue "$PIPE_ISSUE" --stage "$PIPE_STAGE"');
+    expect(read('tools/pipeline/stage.ts')).toContain("case 'died':");
+  });
+
+  it('seeds the store with the pictures the work and feature branches name, and leaves no key behind', () => {
+    const runner = read('.github/workflows/pipeline-runner.yml');
+    expect(runner).toContain('cli.ts seed "refs/remotes/origin/work/pipe-${PIPE_ISSUE}" refs/remotes/origin/feat');
+    expect(runner).toContain('rm -f "$key"');
+    // Before the scripts: the worktree they make must find the commit in the clone.
+    expect(runner.indexOf('cli.ts seed')).toBeLessThan(runner.indexOf('node tools/pipeline/build.ts'));
+    expect(read('tools/assets/cli.ts')).toContain("cmd === 'seed'");
+  });
+
+  it('says what failed when the build stops before its builder', () => {
+    const build = read('tools/pipeline/build.ts');
+    expect(build).toContain('function setupFailed(');
+    expect(build).toContain("if (phase === 'setup') setupFailed(");
+    expect(build).not.toMatch(/console\.error\(opened\.error\);\s+process\.exit\(1\)/);
+  });
+
+  it('reads a measure request: known blocks, refs that are no option, a few variants', () => {
+    const known = ['zone', 'combat', 'raid', 'climb'];
+    expect(parseMeasure('{"blocks":["raid","raid"],"why":"the  vulnerabilities\\nmove bosses"}', known)).toEqual({ request: { blocks: ['raid'], variants: [], why: 'the vulnerabilities move bosses' }, error: null });
+    const full = parseMeasure(JSON.stringify({ blocks: ['combat', 'climb'], base: 'measure-base', variants: [{ label: ' threat  4 ', ref: 'try/threat-4' }] }), known);
+    expect(full.request).toEqual({ blocks: ['combat', 'climb'], base: 'measure-base', variants: [{ label: 'threat 4', ref: 'try/threat-4' }], why: '' });
+    const refused = ['{', '[]', '{}', '{"blocks":[]}', '{"blocks":["nope"]}', '{"blocks":["raid"],"base":"--upload-pack=x"}', '{"blocks":["raid"],"base":"a b"}', '{"blocks":["raid"],"variants":[{"label":"x","ref":"-f"}]}', '{"blocks":["raid"],"variants":[{"ref":"a"}]}', '{"blocks":["raid"],"variants":"a"}'];
+    for (const bad of refused) {
+      const r = parseMeasure(bad, known);
+      expect(r.request, bad).toBeNull();
+      expect(r.error, bad).toBeTruthy();
+    }
+    const many = { blocks: ['raid'], variants: Array.from({ length: MAX_VARIANTS + 1 }, (_, i) => ({ label: `v${i}`, ref: `b${i}` })) };
+    expect(parseMeasure(JSON.stringify(many), known).error).toContain(`at most ${MAX_VARIANTS} variants`);
+  });
+
+  it('reports each side against the base, a side that failed with its output, and whether more may be asked', () => {
+    const request = { blocks: ['raid'], variants: [{ label: 'threat 4', ref: 't4' }], why: 'Fire Nova' };
+    const sides = sidesOf(request, { base: 'aaaaaaa1', head: 'bbbbbbb2', variants: ['ccccccc3'] });
+    expect(sides.map((s) => s.name)).toEqual(['base', 'head', 'v1']);
+    const report = measuredReport(
+      request,
+      1,
+      [
+        { side: sides[0], ok: true, text: '' },
+        { side: sides[1], ok: true, text: 'raid: against the base aaaaaaa: 40 metrics compared, 1 moved beyond the noise.' },
+        { side: sides[2], ok: false, text: '--- v1-balance ---\nTypeError: mobs[0] is undefined' },
+      ],
+      true,
+    );
+    expect(report).toContain('# Measured by the pipeline (measure 1): raid');
+    expect(report).toContain('Asked for: Fire Nova');
+    expect(report).toContain('## This branch (`bbbbbbb`) against the base');
+    expect(report).toContain('1 moved beyond the noise');
+    expect(report).toContain('## Variant « threat 4 » (`ccccccc`) against the base');
+    expect(report).toContain('TypeError: mobs[0] is undefined');
+    expect(report).toContain('You may ask for one more measure');
+    // A base that crashed (the case of #13: the block needed a fix the base lacks) is said, and nothing is compared with it.
+    const noBase = measuredReport(request, 2, [{ side: sides[0], ok: false, text: 'crash' }, { side: sides[1], ok: true, text: 'x' }], false);
+    expect(noBase).toContain('## The base did not run');
+    expect(noBase).toContain('with no base to compare with');
+    expect(noBase).toContain('This was the last measure of this run');
+  });
+
+  it('tells the builder how to ask, hands the measure back in its next brief, and adds the runs up for the ledger', () => {
+    const issue = { number: 13, title: 'Totems', body: 'b', labels: ['pipe:build'], comments: [] };
+    const first = composeBuildBrief(issue, { step: null, feedback: '', worktree: 'w', outFile: 'o' });
+    expect(first).toContain(MEASURE_RULE);
+    expect(first).not.toContain('What the pipeline measured');
+    const again = composeBuildBrief(issue, { step: null, feedback: '', worktree: 'w', outFile: 'o', measured: { report: '# Measured by the pipeline (measure 1): raid', more: false } });
+    expect(again).toContain('This is a later run of the same job');
+    expect(again).toContain('# Measured by the pipeline (measure 1): raid');
+    expect(again).toContain('No further measure can be asked for in this run');
+    expect(read('.claude/agents/builder.md')).toContain('.pipeline/measure.json');
+    const run = (turns: number, cost: number, out: number): string => JSON.stringify({ type: 'result', num_turns: turns, total_cost_usd: cost, usage: { input_tokens: 10, output_tokens: out }, modelUsage: { 'claude-sonnet-5-5': {} } });
+    const sum = JSON.parse(sumRuns([run(20, 1.5, 100), run(5, 0.25, 40)])) as { type: string; num_turns: number; total_cost_usd: number; usage: { input_tokens: number; output_tokens: number } };
+    expect(sum).toMatchObject({ type: 'result', num_turns: 25, total_cost_usd: 1.75, usage: { input_tokens: 20, output_tokens: 140 } });
+    expect(sumRuns([run(3, 1, 1)])).toBe(run(3, 1, 1));
+    // A run that died without a result does not hide the one before it.
+    expect((JSON.parse(sumRuns([run(20, 1.5, 100), ''])) as { num_turns: number }).num_turns).toBe(20);
   });
 });

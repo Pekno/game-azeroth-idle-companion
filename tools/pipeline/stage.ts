@@ -10,6 +10,7 @@
  *   poll                       reads the owner's thumbs up on each waiting hand-off as a `/go` (a reaction starts no workflow); run every
  *                              five minutes by `pipeline-poll.yml`, with `stuck` and `live`
  *   stuck                      blocks an issue whose stage's run ended without moving it, so a `/go` reruns the stage
+ *   died --issue n --stage s   the last step of a stage job that failed: blocks the issue at once when its script did not move it
  *   live                       each open batch's table, rewritten with the runs on its members
  *   promote                    the oldest queued issue takes a free slot
  *   board                      prints every issue in the pipeline with its state
@@ -36,6 +37,7 @@ import {
   trackerBody,
   withFresh,
   BLOCKED,
+  onDied,
   onStuck,
   type StageRun,
   stuckRun,
@@ -817,6 +819,18 @@ switch (positionals[0]) {
   case 'stuck':
     stuck();
     break;
+  case 'died': {
+    // The last step of a stage's job that failed: the issue is blocked now, by the job, rather than when a poll sees the dead run.
+    const issue = Number(values.issue);
+    if (!Number.isInteger(issue) || issue <= 0) fail('died: --issue <n> is required.');
+    const stage = values.stage as Stage;
+    if (!STAGES.includes(stage)) fail(`died: --stage is one of ${STAGES.join(', ')}.`);
+    const now = labelsOf(issue);
+    const e = onDied(stage, now);
+    const topic = batchOf(now);
+    apply(issue, e && { ...(e.comment ? { ...e, comment: withRun(e.comment, runUrl(), 'the run') } : e), ...(topic ? { batch: topic } : {}) });
+    break;
+  }
   case 'live':
     live();
     break;

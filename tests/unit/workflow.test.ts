@@ -39,7 +39,7 @@ import {
   worktreePath,
 } from '../../tools/workflow/lib.ts';
 import { checksVerdict, excludeLines, staleMainBefores } from '../../tools/workflow/lib.ts';
-import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
 
 describe('workflow: the next version', () => {
@@ -638,6 +638,23 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(parsePart(JSON.stringify({ ...unit, shard: '1/4 --reporter=x' }))).toBeNull();
     expect(parsePart(JSON.stringify({ id: 'e2e', kind: 'e2e', args: ['--config=evil.ts'] }))).toBeNull();
   });
+
+  it("sends several trees to one gate run, each part to its own side's branch (#54)", () => {
+    const blocks = balanceParts(['raid'], 'measure');
+    const { parts, trees } = sideParts([{ name: 'base', sha: 'a'.repeat(40), parts: blocks }, { name: 'head', sha: 'b'.repeat(40), parts: blocks }], '77-x1');
+    expect(trees).toEqual([{ branch: 'gate/77-x1-base', sha: 'a'.repeat(40) }, { branch: 'gate/77-x1-head', sha: 'b'.repeat(40) }]);
+    expect(parts.map((p) => [p.id, p.ref])).toEqual([['base-balance', 'gate/77-x1-base'], ['head-balance', 'gate/77-x1-head']]);
+    // The matrix entry survives the round trip, and only a gate branch is a ref.
+    expect(parsePart(JSON.stringify(parts[0]))).toEqual(parts[0]);
+    expect(parsePart(JSON.stringify({ ...parts[0], ref: 'main' }))).toBeNull();
+    expect(parsePart(JSON.stringify({ ...parts[0], ref: 'gate/x --upload-pack=y' }))).toBeNull();
+    expect(() => sideParts([{ name: 'Base!', sha: 'a', parts: blocks }], 'x')).toThrow();
+    expect(() => sideParts([{ name: 'a', sha: 'a', parts: blocks }, { name: 'a', sha: 'b', parts: blocks }], 'x')).toThrow();
+    const results = parts.map((part) => ({ part, ok: true, seconds: 1, log: '', dir: null }));
+    expect(resultsOf(results, 'head').map((r) => r.part.id)).toEqual(['head-balance']);
+    expect(readFileSync('.github/workflows/pipeline-gate.yml', 'utf8')).toContain('ref: ${{ matrix.part.ref || inputs.branch }}');
+  });
+
 
   it("reads each part's result, and a job that died before reporting is red with what GitHub says of it", () => {
     const parts = [...unitParts('all').slice(0, 2), ...balanceParts(['climb'], 'x')];
