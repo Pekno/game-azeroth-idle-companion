@@ -11,3 +11,4 @@ Closes #53
 - The pet frames (`#petf`, `pp<i>`) follow the party's rule: no backdrop.
 - The blue name plate goes from the hero's, party's and pets' frames, as part of the "background" the owner asked to remove. This and the textureless frame are two **departures from Classic**; the reason is the owner's words (2026-11-29): « removing the background for groups and player frame, just have a darker opacity background for the player ».
 - The hero's panel is alpha .6, the glance's anchor.
+- `tools/workflow/scope.ts` lists `src/ui/unit-frame-layout.ts` with the other HUD files: `workflow-scope.test.ts` fails for any `src/` file no scope rule maps, and the new helper positions the hero's and pet's frames, so a change to it plays the on-screen e2e like `hud.ts`.
