@@ -69,9 +69,12 @@ describe('a quest of a summoned creature', () => {
     expect(off.player.questsDone).toContain(7);
     expect(off.player.questsDone.filter((q) => q === 7)).toHaveLength(1);
     expect(r.quests).toBe(1);
-    // The quest's own XP is paid once: the quest asks 170 at its level, and no more than the run's gain holds it.
-    expect(r.xp).toBeGreaterThanOrEqual(content.zones.find((z) => z.id === ZONE)!.quests[0].xp! * 0.5);
-    expect(gain).toBeGreaterThan(0);
+    // The quest's own XP is paid once, online and offline alike: the run's gain holds it, and the offline report lists the quest.
+    const qxp = content.zones.find((z) => z.id === ZONE)!.quests[0].xp!;
+    expect(qxp).toBeGreaterThan(0);
+    expect(gain).toBeGreaterThanOrEqual(qxp);
+    expect(r.xp).toBeGreaterThanOrEqual(qxp);
+    expect(r.xp).toBeLessThan(qxp * 2 + gain);
   });
 });
 
@@ -82,6 +85,7 @@ describe('a chain pair: B brings the reward of A', () => {
     const a = zd.quests.find((q) => q.id === 'quest:7')!;
     delete a.prev;
     const itemId = Object.keys(content.items).find((i) => content.items[i].kind === 'quest')!;
+    a.reward = { ...a.reward, items: [itemId] };
     const b: QuestDef = { ...structuredClone(a), id: 'quest:99002', name: 'Suite du chaînon', prev: ['quest:7'], goals: [{ kind: 'bring', item: itemId, count: 1, via: 'chain' }] };
     zd.quests = [a, b];
     const g = new Game({ seed: 5, content, save: hero(content) });

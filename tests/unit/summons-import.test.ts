@@ -29,12 +29,11 @@ describe('who summons a creature', () => {
     const r = run({ dbscripts_on_event: script([[300, 10, 100]]), gameobject_template: table(['entry', 'type', 'data2'], [[12, 10, 300], [13, 3, 300]]) });
     expect(r.get(100)).toEqual([{ by: 'object', object: 12 }]);
   });
-  it('reads EventAI summons and a death script as a mob', () => {
+  it('reads EventAI summons as a mob', () => {
     const r = run({
       creature_ai_scripts: table(['creature_id', 'action1_type', 'action1_param1', 'action2_type', 'action2_param1', 'action3_type', 'action3_param1'], [[500, 12, 100, 0, 0, 0, 0], [501, 32, 200, 0, 0, 0, 0]]),
-      dbscripts_on_creature_death: script([[502, 10, 100]]),
     });
-    expect(r.get(100)).toEqual(expect.arrayContaining([{ by: 'mob', creature: 500 }, { by: 'mob', creature: 502 }]));
+    expect(r.get(100)).toEqual(expect.arrayContaining([{ by: 'mob', creature: 500 }]));
     expect(r.get(200)).toEqual([{ by: 'mob', creature: 501 }]);
   });
   it('reads a summon spell as the items that cast it', () => {

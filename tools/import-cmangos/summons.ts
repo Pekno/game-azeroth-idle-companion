@@ -7,8 +7,8 @@ import type { Value } from './sql.ts';
  *  - the quest's own start script (dbscripts_on_quest_start, command 10): `quest`;
  *  - a game object's use script (dbscripts_on_go_use by guid, dbscripts_on_go_template_use by entry, command 10), and a goober whose
  *    event (gameobject_template type 10, data2) a dbscripts_on_event row answers: `object`;
- *  - EventAI actions SUMMON (12) and SUMMON_ID (32), and a creature's death script (dbscripts_on_creature_death, command 10): `mob`,
- *    the creature whose script it is;
+ *  - EventAI actions SUMMON (12) and SUMMON_ID (32): `mob`, the creature whose script it is. Both name the creature in param1; SUMMON_ID's
+ *    param3 only points at a creature_ai_summons row, which holds the spawn position (no creature), so the table is not read;
  *  - spells with a summon effect (28 SUMMON, 41 SUMMON_WILD, 42 SUMMON_GUARDIAN) and EffectMiscValue the creature, or whose script
  *    (dbscripts_on_spell, a SEND_EVENT's dbscripts_on_event) summons it: `item` for every item whose use spell it is.
  * Pure: a table the dump lacks reads as no rows.
@@ -73,7 +73,6 @@ export function summonersOf(T: (name: string) => Cols, itemRows: ReadonlyMap<num
     const object = guidEntry.get(s.id);
     if (object !== undefined) add(s.creature, { by: 'object', object });
   }
-  for (const s of summons('dbscripts_on_creature_death')) add(s.creature, { by: 'mob', creature: s.id });
   for (const s of summons('dbscripts_on_spell')) byItems(s.id, s.creature);
   for (const s of summons('dbscripts_on_event')) for (const object of objectsByEvent.get(s.id) ?? []) add(s.creature, { by: 'object', object });
 
