@@ -22,6 +22,7 @@ import { expandSpells, SpellParser, type ConjuredItem, type SpellClient } from '
 import { lootedItems, planCrafting, type CraftReport } from './crafting.ts';
 import { chainQuests, QuestPlanner, sideOfRaces, type ChainResult } from './quests.ts';
 import { Cols } from './cols.ts';
+import { equipsOf, lookFields } from './looks.ts';
 import { CondFolder, commissionItems, emptyConditions, readConditions, rowItems, settleRows, staticEnv, undroppableGoals, unreferenced, type ConditionsReport } from './loot-conditions.ts';
 import type { Table, Value } from './sql.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
@@ -43,7 +44,7 @@ const DMG_SCHOOL: Readonly<Record<number, School | undefined>> = { 1: 'holy', 2:
 
 /** Tables the build reads (lower case). The optional ones are used when present. */
 export const TABLES = [
-  'creature', 'creature_template', 'creature_linking', 'creature_linking_template', 'creature_spawn_entry', 'creature_zone', 'game_event_creature',
+  'creature', 'creature_equip_template', 'creature_template', 'creature_linking', 'creature_linking_template', 'creature_spawn_entry', 'creature_zone', 'game_event_creature',
   'pool_creature', 'pool_creature_template', 'pool_template', 'pool_pool',
   'spawn_group', 'spawn_group_spawn', 'spawn_group_entry',
   'gameobject', 'gameobject_spawn_entry', 'pool_gameobject', 'pool_gameobject_template', 'game_event_gameobject',
@@ -460,6 +461,9 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   const ct = T('creature_template');
   // The client's CreatureDisplayInfo id of a template: its first non-zero ModelId (0 when it has none).
   const displayOf = (r: Value[]): number => [1, 2, 3, 4].map((i) => ct.num(r, `ModelId${i}`)).find((d) => d > 0) ?? 0;
+  // The looks of a template: its models and its weapons (creature_equip_template through EquipmentTemplateId; the per-spawn creature.equipment_id is left out).
+  const equips = equipsOf(T('creature_equip_template'));
+  const looksOf = (r: Value[]) => lookFields(r, equips, ct, cfg.invisibleDisplays ?? []);
   const templates = new Map<number, Value[]>();
   for (const r of ct.rows) templates.set(ct.num(r, 'Entry'), r);
   // The client's faction and display tables: a creature's race and sex (null without them).
@@ -1123,11 +1127,13 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       note('monsters without a model (ModelId1-4 all 0), left out');
       return null;
     }
+    const { display: _first, ...looksRest } = looksOf(r);
     const mob: MobDef = {
       id: `npc:${entry}@${zoneId}`,
       name,
       color: palette[hash(entry) % palette.length],
       display,
+      ...looksRest,
       level,
       weight: Math.round(w.weight * 1000) / 1000 || 0.001,
       gold: [ct.num(r, 'MinLootGold'), Math.max(ct.num(r, 'MinLootGold'), ct.num(r, 'MaxLootGold'))],
@@ -1626,7 +1632,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
         trash: fit(false),
         talks: ct.num(r, 'NpcFlags') !== 0,
         boss: fit(true),
-        look: { shape: shapeOf(ct.num(r, 'Family'), type, ct.str(r, 'Name')), color: palette[hash(entry) % palette.length], display: displayOf(r) },
+        look: { shape: shapeOf(ct.num(r, 'Family'), type, ct.str(r, 'Name')), color: palette[hash(entry) % palette.length], ...looksOf(r) },
       };
     }
     dungeonCreature.set(entry, c);
@@ -2124,7 +2130,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       ...questCreatures,
       ...[...dj.dungeons, ...dj.raids].flatMap((d) => [...d.bosses.map((b) => entryOf(b.id)), ...d.bosses.flatMap((b) => (b.adds ?? []).map((m) => entryOf(m.id))), ...d.packs.flatMap((p) => p.mobs.map((m) => entryOf(m.id)))]),
     ],
-    of: { name: (entry, row) => creatureNames.get(entry) ?? ct.str(row, 'Name'), display: displayOf },
+    of: { name: (entry, row) => creatureNames.get(entry) ?? ct.str(row, 'Name'), display: displayOf, looks: (r) => { const { display: _x, ...rest } = looksOf(r); return rest; } },
     bosses: { entries: [...dj.dungeons, ...dj.raids].flatMap((d) => d.bosses.map((b) => entryOf(b.id))), files: opts.bossFiles ?? [], lenient: opts.lenientBosses ?? false },
     races: BASE.races,
     client: client?.spells && { ...client.spells, conjured: conjuredResolver(T, it, itemRows, itemNames), soulstone: soulstoneResolver(it, itemRows, cfg.soulstones ?? {}), poison: poisonResolver(T('spell_template'), it, itemRows, client.enchantments), stone: stones ? (id: number) => { const s = stones(id); return s && { item: s.item, spells: s.spells }; } : undefined, healthstones: cfg.healthstones, enchantPpm: ppmLookup(T('spell_proc_item_enchant')) },

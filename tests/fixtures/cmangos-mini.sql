@@ -7,6 +7,20 @@
 /*!40101 SET NAMES utf8 */;
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 
+DROP TABLE IF EXISTS `creature_equip_template`;
+CREATE TABLE `creature_equip_template` (
+  `entry` int unsigned NOT NULL DEFAULT '0',
+  `equipentry1` int unsigned NOT NULL DEFAULT '0',
+  `equipentry2` int unsigned NOT NULL DEFAULT '0',
+  `equipentry3` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`entry`)
+) ENGINE=MyISAM DEFAULT CHARSET=utf8;
+
+LOCK TABLES `creature_equip_template` WRITE;
+INSERT INTO `creature_equip_template` VALUES
+(1,2092,0,0);
+UNLOCK TABLES;
+
 DROP TABLE IF EXISTS `creature_template`;
 CREATE TABLE `creature_template` (
   `Entry` mediumint(8) unsigned NOT NULL DEFAULT '0',

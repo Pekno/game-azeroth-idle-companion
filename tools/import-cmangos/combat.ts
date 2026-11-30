@@ -112,7 +112,7 @@ export function creatureDefs(
   ct: Cols,
   templates: ReadonlyMap<number, Value[]>,
   entries: Iterable<number>,
-  of: { name: (entry: number, row: Value[]) => string; display: (row: Value[]) => number },
+  of: { name: (entry: number, row: Value[]) => string; display: (row: Value[]) => number; looks?: (row: Value[]) => Pick<CreatureDef, 'displays' | 'equip'> },
   spells: ReadonlyMap<number, { casts: CreatureCast[] | null; ranged?: CreatureDef['ranged']; flee?: number }>,
   /** The mana a creature starts a fight with when its EventAI sets it (`eventAiStartMana`). */
   startMana: ReadonlyMap<number, number> = new Map(),
@@ -151,6 +151,7 @@ export function creatureDefs(
       id: `npc:${entry}`,
       name: of.name(entry, r),
       display: of.display(r),
+      ...(of.looks?.(r) ?? {}),
       level: [minLevel, Math.max(minLevel, ct.num(r, 'MaxLevel'))],
       rank: RANK[ct.num(r, 'Rank')] ?? 'normal',
       cls: UNIT_CLASS[ct.num(r, 'UnitClass')] ?? 'warrior',
@@ -281,7 +282,7 @@ export interface CombatInput {
   ct: Cols;
   /** Creature entries the zones, packs and bosses reference. */
   entries: Iterable<number>;
-  of: { name: (entry: number, row: Value[]) => string; display: (row: Value[]) => number };
+  of: { name: (entry: number, row: Value[]) => string; display: (row: Value[]) => number; looks?: (row: Value[]) => Pick<CreatureDef, 'displays' | 'equip'> };
   /** The playable races of the base (id, classes it can play, hunter pet if any). */
   races: ReadonlyArray<{ id: string; classes?: readonly string[]; pet?: { name: string; display: number } }>;
   /** The client's spell tables; without them, only the creatures are built. */
