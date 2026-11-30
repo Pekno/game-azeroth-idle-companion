@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, featureBranch, isTracker, latestMarked, mergedPr, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -100,9 +100,10 @@ const tool = (args: readonly string[], timeoutMin: number, env: NodeJS.ProcessEn
 const git = (args: readonly string[], cwd = rel): Ran => run('git', args, cwd);
 
 // A rerun that finds the version's pull request already merged (a first run stopped after the merge) goes straight to the clean-up.
-const mergedView = (): { number: number; title: string } | null => {
-  const r = run('gh', ['pr', 'view', branch, '--json', 'number,state,title'], home, own);
-  return r.code === 0 ? mergedPr(r.out) : null;
+// Matched by the pull request's number once the run knows it, else by its head branch and its `Closes #n` (`mergedPr`).
+const mergedView = (number?: number): { number: number; title: string } | null => {
+  const r = run('gh', ['pr', 'list', '--head', branch, '--state', 'merged', '--json', 'number,title,body'], home, own);
+  return r.code === 0 ? mergedPr(r.out, issue, number) : null;
 };
 const alreadyMerged = mergedView();
 if (alreadyMerged) steps.push(`pull request #${alreadyMerged.number} found merged: straight to the clean-up`);
@@ -251,20 +252,26 @@ if (!alreadyMerged) {
   // 5. CI, the merge, the tag.
   at(issue, 3, prNumber ? `CI on #${prNumber}, squash-merge and tag` : undefined);
   const landed = tool(['--land'], 45, pushEnv);
-  if (landed.code !== 0) {
-    // `--land` may fail after the merge (the tag wait, the milestone): GitHub says what landed, not the exit code (#43).
-    git(['fetch', 'origin'], home);
-    const after = mergedView();
-    if (!after) stop('`release --land` failed: CI went red, or another version landed first.', landed);
-    steps.push(`\`release --land\` exited ${landed.code} after the merge of #${after.number} (the main checkout, the tag or the milestone: look at its log)`);
-  }
+  // `--land` may fail after the merge (the tag wait, the milestone): GitHub says what landed, not the exit code (#43).
+  if (landed.code !== 0) git(['fetch', 'origin'], home);
+  const after = landed.code === 0 ? null : mergedView(prNumber ? Number(prNumber) : undefined);
+  const outcome = landOutcome(landed.code, after !== null);
+  if (outcome === 'stop') stop('`release --land` failed: CI went red, or another version landed first.', landed);
+  if (outcome === 'landed-after-error') steps.push(`\`release --land\` exited ${landed.code} after the merge of #${after?.number} (the main checkout, the tag or the milestone: look at its log)`);
+  // The main checkout may not have followed (a dirty tree): read origin/main itself.
+  git(['fetch', 'origin', 'main'], home);
   // The landed version: « v0.177.0: … » (or a legacy « vNN: … »), read from the squash commit's subject.
   landedVersion = /^v\d+(?:\.\d+\.\d+)?(?=:)/.exec(must('git log', git(['log', '-1', '--format=%s', 'origin/main'], home)))?.[0];
   version = landedVersion ?? 'the change (no version: nothing a player sees)';
   steps.push(`${version} landed`);
-
+  if (landedVersion) {
+    git(['fetch', '--tags', 'origin'], home);
+    const tagged = git(['rev-parse', '--verify', '--quiet', `refs/tags/${landedVersion}`], home).code === 0;
+    steps.push(tagged ? `tag ${landedVersion} there` : `tag ${landedVersion} pending (the Action makes it)`);
+  }
 }
 if (alreadyMerged) {
+  at(issue, 3, `#${alreadyMerged.number} already merged`);
   pr = ['', String(alreadyMerged.number)];
   title = alreadyMerged.title.replace(/^v\d+(?:\.\d+\.\d+)?:\s*/i, '');
   landedVersion = /^v\d+(?:\.\d+\.\d+)?(?=:)/.exec(alreadyMerged.title)?.[0];

@@ -1878,16 +1878,28 @@ export function withShots(report: string, urls: ReadonlyMap<string, string>): st
 }
 
 /**
- * The release's pull request when GitHub says it is merged (`gh pr view <branch> --json number,state,title`), else null: the
+ * The release's merged pull request among `gh pr list --head <branch> --state merged --json number,title,body`, else null: the
  * release reads what landed from GitHub, not from `--land`'s exit code, which a failure after the merge turns red (#43).
+ * The number the run saved wins; without one (a rerun on a fresh runner) the pull request is the one whose body closes the issue
+ * (the release writes `Closes #n` in it), so a branch name a later batch reuses never matches an older version's pull request.
  */
-export function mergedPr(json: string): { number: number; title: string } | null {
+export function mergedPr(json: string, issue: number, number?: number): { number: number; title: string } | null {
   try {
-    const pr = JSON.parse(json) as { number?: unknown; state?: unknown; title?: unknown };
-    return pr.state === 'MERGED' && typeof pr.number === 'number' ? { number: pr.number, title: typeof pr.title === 'string' ? pr.title : '' } : null;
+    const list = JSON.parse(json) as { number?: unknown; title?: unknown; body?: unknown }[];
+    const closes = new RegExp(`Closes #${issue}(?!\\d)`);
+    const hit = list.find((p) => typeof p.number === 'number' && (number !== undefined ? p.number === number : closes.test(typeof p.body === 'string' ? p.body : '')));
+    return hit ? { number: hit.number as number, title: typeof hit.title === 'string' ? hit.title : '' } : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * What the release does after `--land` returned `code`, given GitHub's word on the pull request: landed (exit 0), landed all the same
+ * (the merge happened, a step after it failed: the main checkout, the tag, the milestone), or stop (CI red, another version first).
+ */
+export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-after-error' | 'stop' {
+  return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
 }
 
 /** The tail of a long output, cut at a line, for a comment: the end is where a gate says why it failed. */

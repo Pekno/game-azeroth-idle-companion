@@ -785,4 +785,9 @@ describe("workflow: the cache keeps the newest versions' base climb (#46)", () =
       }),
     ).toContain('local changes');
   });
+
+  it('--land follows main inside attempt(): a dirty main checkout is said, not fatal (#43)', () => {
+    const src = readFileSync('tools/workflow/release.ts', 'utf8');
+    expect(src).toMatch(/attempt\(\(\) => \{[^}]*\n[^}]*git\(\['pull', '--ff-only'\], main\)/);
+  });
 });
