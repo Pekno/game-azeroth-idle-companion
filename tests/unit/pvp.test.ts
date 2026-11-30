@@ -273,9 +273,9 @@ describe('a PvP fight', () => {
     const before = durability(g);
     const n = wornCount(g);
     expect(n).toBeGreaterThan(0);
-    const ghost = ghostRunMs(g);
     chat(g);
     runUntil(g, () => g.zone.phase === 'dead');
+    const ghost = ghostRunMs(g);
     const lines = chat(g);
     expect(statOf(g, 'deaths')).toBe(1);
     expect(statOf(g, 'pvpDeaths')).toBe(1);
