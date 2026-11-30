@@ -34,6 +34,7 @@ import { rep } from './config/rep.ts';
 import { repair } from './config/repair.ts';
 import { reputation } from './config/reputation.ts';
 import { respec } from './config/respec.ts';
+import { rivals } from './config/rivals.ts';
 import { roster } from './config/roster.ts';
 import { scale } from './config/scale.ts';
 import { supplies } from './config/supplies.ts';
@@ -76,6 +77,7 @@ export const CONFIG = {
   repair,
   reputation,
   respec,
+  rivals,
   roster,
   scale,
   supplies,

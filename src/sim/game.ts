@@ -63,9 +63,9 @@ export class Game {
   readonly seed: number;
   /**
    * Independent streams, so e.g. guild chatter never shifts zone fights. `loot` rolls zone drops:
-   * the loot tables draw a varying number of times per kill. `gather` rolls the gathering professions' uses and skill-ups; `craft` the crafts' skill-ups and ranged products; `dummy` (forked last) the Town's training dummy fights (dummy.ts); `world` (forked after it) the other players of the world (rares.ts stepOthers).
+   * the loot tables draw a varying number of times per kill. `gather` rolls the gathering professions' uses and skill-ups; `craft` the crafts' skill-ups and ranged products; `dummy` (forked last) the Town's training dummy fights (dummy.ts); `world` (forked after it) the other players of the world (rares.ts stepOthers); `rivals` (forked last) the rival guilds' courtships (guild.ts).
    */
-  readonly rng: { zone: Rng; queue: Rng; guild: Rng; loot: Rng; explore: Rng; gather: Rng; wear: Rng; pvp: Rng; rez: Rng; social: Rng; craft: Rng; dummy: Rng; world: Rng };
+  readonly rng: { zone: Rng; queue: Rng; guild: Rng; loot: Rng; explore: Rng; gather: Rng; wear: Rng; pvp: Rng; rez: Rng; social: Rng; craft: Rng; dummy: Rng; world: Rng; rivals: Rng };
 
   /** Game time in ms (scaled by speed, starts at 0 each session). */
   time = 0;
@@ -133,7 +133,7 @@ export class Game {
     const root = new Rng(this.seed);
     // Forked last, so the first three streams keep their seeds (`explore` after `loot`, `gather` after `explore`, `wear` after
     // `gather`: the durability rolls of forge.ts blowWear, never the fight's own draws).
-    this.rng = { zone: root.fork(), queue: root.fork(), guild: root.fork(), loot: root.fork(), explore: root.fork(), gather: root.fork(), wear: root.fork(), pvp: root.fork(), rez: root.fork(), social: root.fork(), craft: root.fork(), dummy: root.fork(), world: root.fork() };
+    this.rng = { zone: root.fork(), queue: root.fork(), guild: root.fork(), loot: root.fork(), explore: root.fork(), gather: root.fork(), wear: root.fork(), pvp: root.fork(), rez: root.fork(), social: root.fork(), craft: root.fork(), dummy: root.fork(), world: root.fork(), rivals: root.fork() };
     this.player = createPlayer(this.content, init.save ?? null);
     // The rares' return times are game times, read against this clock (rares.ts).
     bindRareClock(this.player, this);

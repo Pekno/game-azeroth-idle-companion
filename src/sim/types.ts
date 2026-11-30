@@ -377,6 +377,14 @@ export interface Guild {
   kickHeat?: number;
   /** Former members, newest first, CONFIG.guild.former.max at most: a rejected trial or a recruit removed before the charter, who may be invited again. */
   former: FormerSave[];
+  /** The week id the guild was founded (sim/rivals.ts: the rivals' ranking counts weeks from it); absent for a guild founded before the ranking. */
+  foundedWeek?: string;
+  /** The raid bosses the guild first downed, `${raidId}:${ref}` → the week id it first fell (« Première de la faction »). */
+  raidFirsts: Record<string, string>;
+  /** Game ms to the next rival's courtship (CONFIG.rivals.poach.everyMs). */
+  poachIn: number;
+  /** The member a rival guild is courting, by which guild, the game ms left to decide, and whether the hero talked to them; null when none. */
+  courtship: { name: string; by: string; left: number; talked?: true } | null;
 }
 
 /**

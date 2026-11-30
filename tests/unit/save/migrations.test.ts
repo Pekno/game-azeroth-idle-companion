@@ -55,6 +55,7 @@ describe('v2 → v4 migration', () => {
       contacts: [],
       applicants: [],
       applicantsIn: 0,
+      poachIn: 0,
       former: [],
     });
     expect(s).not.toHaveProperty('friends');
