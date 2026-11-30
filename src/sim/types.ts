@@ -307,10 +307,12 @@ export interface MemberSave {
    * Their mastery, 0..100 (sim/mastery.ts): how well they play. Absent in a save before it: hydration derives it from the name and
    * the tags (masteryOf) and the next save writes it. `known`: the tags of theirs the hero has seen (absent: all of them).
    * `train`: a training under way at the guild's trainer, the game ms left and the points it will give.
+   * `sulk`: the game ms left before they walk with the hero on the road again after leaving the road group in anger (zone.ts zoneLeave); absent means none.
    */
   mastery?: number;
   known?: Trait[];
   train?: { left: number; gain: number };
+  sulk?: number;
   /**
    * What the game remembers of them (all optional, absent = 0): `since` the clock's stamp when they joined (g.clock, 0 unknown),
    * `runs` dungeons finished with the hero, `raids` raid nights with the hero, `bosses` bosses fought with the hero (wipes included),
