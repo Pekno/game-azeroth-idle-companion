@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { game } from './helpers/content.ts';
+import { goalLine } from '../../src/sim/zone.ts';
 import type { OutingNode, ZoneTask } from '../../src/sim/zone.ts';
-import { keepForward, questFraction, stretchFraction } from '../../src/ui/outing.ts';
+import { keepForward, questFraction, stepTip, stretchFraction } from '../../src/ui/outing.ts';
 
 /* The quest's fraction on the outing bar: the whole quest's count, the stretch it applies to, and the arrow that never goes back. */
 
 type Goals = Array<{ kind: string; count?: number }>;
-const plan = (goals: Goals) => ({ name: 'Q', goals }) as never;
+const plan = (goals: Goals) => ({ name: 'Q', goals, names: goals.map((_, i) => `N${i}`), ender: 'E' }) as never;
 
 function setup(goals: Goals, got: number[], over: Partial<ZoneTask> = {}) {
   const g = game(1);
@@ -69,5 +70,14 @@ describe('keepForward', () => {
     expect(keepForward(mem, track, 1, 0.3)).toBe(0.6);
     expect(keepForward(mem, track, 1, 0.8)).toBe(0.8);
     expect(keepForward(mem, track, 3, 0.1)).toBe(0.1);
+  });
+});
+
+describe('stepTip counts', () => {
+  it('lists each counted line on the giver of the quest in hand', () => {
+    const { g } = setup(two, [6, 0]);
+    g.zone.outing = 0;
+    const tip = stepTip(g, 0);
+    for (let j = 0; j < 2; j++) expect(tip).toContain(goalLine(g, g.zone.task!, j));
   });
 });
