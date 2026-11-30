@@ -401,30 +401,38 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   const run = fallenMs(game);
   // The resurrection's light is an effect: it ages with the frame, over the bodies it falls on.
   v.fx.step(null, []);
+  // The hero's ghost runs the road back: all that stands on it scrolls in from the right (0 when the hero stands or a rezzer is there).
+  const back = ghostBackPx(game);
+  const shift = Math.round(back);
   for (const b of w.behind) {
-    if (b.what.kind === 'corpse') drawCorpse(g, b.what, behindX(w, b), b.feet, game.time);
-    else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b), b.feet, game.time);
+    if (b.what.kind === 'corpse') drawCorpse(g, b.what, behindX(w, b) + shift, b.feet, game.time);
+    else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b) + shift, b.feet, game.time);
   }
   const list: Array<{ feet: number; draw: () => void }> = [];
-  for (const d of nearDrawables(game.zoneDef().id, w.x)) list.push({ feet: d.feet, draw: () => d.draw(g) });
+  for (const d of nearDrawables(game.zoneDef().id, w.x - back)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
     const m = p.mate;
     const down = m.hp <= 0;
     const pose: Pose = down ? 'lying' : m === rez ? 'heal' : 'ready';
     const fr = pose === 'heal' ? clockAt(p.spec, 'heal', now, 300, k) : pose === 'lying' ? LYING_HELD : 0;
     const beast = m.pet ? formOf(game, m) : null;
+    const at = p.home + shift;
+    // (Off the canvas, not drawn yet; its plate is placed from x, so it waits too.)
+    if (at > W + 40) return;
+    const q = shift ? { ...p, home: at } : p;
     list.push({
       feet: p.feet,
       draw: () => {
-        if (beast) return drawPetStill(g, beast, p, down, now, k, v.hover === m.name);
-        shadow(g, p.home, p.feet);
-        drawActor(g, p.spec, pose, fr, p.home, p.feet, { lit: v.hover === m.name });
+        if (beast) return drawPetStill(g, beast, q, down, now, k, v.hover === m.name);
+        shadow(g, at, p.feet);
+        drawActor(g, p.spec, pose, fr, at, p.feet, { lit: v.hover === m.name });
       },
     });
     // The resurrection's light on each body, over the cast's last 30 %.
-    if (down && rez && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, p.home, p.feet);
+    if (down && rez && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, at, p.feet);
+    if (at < 0 || at > W) return;
     v.plates.push({
-      key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x: p.home,
+      key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x: at,
       y: beast ? petTop(beast, p.feet, down) : down ? poseTop(p.spec, 'lying', p.feet) : headTop(p.spec, p.feet), me: !!m.me, frame: frameOf(m, game.group), ...guildPlate(game, m),
     });
   });
@@ -432,7 +440,11 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
   v.fx.draw(g, 'front');
   if (rez) return;
-  if (heroGhost(game)) desaturate(g);
+  if (heroGhost(game)) {
+    desaturate(g);
+    // The hero's ghost walks the road: no ghost walking in over the last stretch.
+    return drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+  }
   drawGhosts(g, party, party.filter((p) => p.mate.hp <= 0 && !p.mate.pet), run, z.t, now);
 }
 
