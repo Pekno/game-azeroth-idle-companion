@@ -8,6 +8,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { autopilot, fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { lootSave, openLoot, settleLoot, type LootRow } from '../../src/sim/loot-window.ts';
+import { regenRates } from '../../src/sim/regen.ts';
 import { meMate } from '../../src/sim/members.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { ME, defaultSave } from '../../src/sim/player.ts';
@@ -178,6 +179,25 @@ describe('the pile and the pause', () => {
     h.step();
     h.step();
     expect(h.zone.phase).toBe('inn');
+  });
+
+  it('the time stood at the loot window regenerates once, and the walk regenerates only what it still walks', () => {
+    const g = heroGame(3);
+    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    toLoot(g);
+    const me = g.group[0];
+    me.hp = 60;
+    const rate = regenRates(g, me).hp;
+    const hp0 = me.hp;
+    ticks(g, 1000);
+    g.dispatch({ type: 'lootAll' });
+    g.step();
+    expect(g.zone.phase).toBe('wait');
+    const stood = g.zone.t;
+    expect(me.hp - hp0).toBeCloseTo(Math.min(100 - hp0, (rate * stood) / 1000), 3);
+    for (; g.zone.phase === 'wait'; ) g.step();
+    // Stood + walk is the walk's length at the rate (capped at full life): no millisecond counts twice.
+    expect(me.hp).toBeCloseTo(Math.min(100, hp0 + (rate * stepWaitMs(g)) / 1000), 3);
   });
 
   it('when the time is up, the rule: everything, the coins and the useful, or nothing', () => {
