@@ -19,7 +19,7 @@ import { buildParty, clearPower, enemyPets, enemyUnits, foeId, HERO_ID, mateCast
 import { autoTrain, type TrainResult } from './trainer.ts';
 import type { InnLeg } from './events.ts';
 import type { Game } from './game.ts';
-import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, policyRecruits, recruitBlock, registrarNews, roadReady, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
+import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRoad, policyRecruits, recruitBlock, registrarNews, roadReady, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
 import { blowHook, deathWear, repairBill, repairGear, type RepairResult } from './forge.ts';
 import { className, otherSide, perkK } from './hero.ts';
 import { deSide, honorable, isSkull, pvpChance, rollPvp, territory, type PvpEnemy } from './pvp.ts';
@@ -1499,7 +1499,7 @@ function groupRoll(g: Game, it: Item, pickup: Pickup, leavers: Set<Mate>): void 
   }
   // A ragequitter who Needed and lost the roll may leave (the dungeon's lever); it happens once the corpse is done with.
   for (const m of need) {
-    if (m === w || m.me || !m.temp || !m.traits.includes('ragequit') || stays(m, false)) continue;
+    if (m === w || m.me || !(m.temp || m.comp) || !m.traits.includes('ragequit') || stays(m, false)) continue;
     if (r.chance(leaveChance(g, m, CONFIG.tags.rules.ragequit.leaveOnLostNeed ?? 0))) leavers.add(m);
   }
 }
@@ -1561,7 +1561,7 @@ const roadMeeting = (g: Game): { how: 'road'; where: string } => ({ how: 'road',
  * dungeon's wipe moments on the road, one lever each, on the zone stream. A toxic partner looks for someone to blame (their line; the guild member walking along who
  * isn't toxic loses `toxic.wipeLoyalty`); a quitter tank may leave (`quitter.leaveOnWipe`, dead or alive); at most one tryharder, the
  * first whose roll succeeds (`tryhard.leaveOnWipe`). A loyal or a casual one stays (`stays`); a guild member's chance is `memberLeaveK` of
- * it, but only a road partner (`temp`) leaves: the companion's coming and going is the guild's (guild.ts companionWalk).
+ * it. A road partner (`temp`) and the companion (`comp`) both leave: the companion loses loyalty and sulks (guild.ts memberLeftRoad).
  */
 function groupFell(g: Game): void {
   const r = g.rng.zone;
@@ -1576,13 +1576,13 @@ function groupFell(g: Game): void {
     }
     g.touch('guild');
   }
-  const quitter = g.group.find((m) => m.temp && m.role === 'tank' && m.traits.includes('quitter') && !stays(m, true));
+  const quitter = g.group.find((m) => (m.temp || m.comp) && m.role === 'tank' && m.traits.includes('quitter') && !stays(m, true));
   if (quitter && r.chance(leaveChance(g, quitter, R.quitter.leaveOnWipe ?? 0))) {
     learn(g, quitter, 'quitter', true);
     zoneLeave(g, quitter, b.quitterLeaves);
   }
   for (const m of [...g.group]) {
-    if (!m.temp || !m.traits.includes('tryhard') || stays(m, true)) continue;
+    if (!(m.temp || m.comp) || !m.traits.includes('tryhard') || stays(m, true)) continue;
     if (!r.chance(leaveChance(g, m, R.tryhard.leaveOnWipe ?? 0))) continue;
     learn(g, m, 'tryhard', true);
     g.say(`[Groupe] ${m.name} : ${r.pick(b.tryhardLeaves)}`, 'party');
@@ -1594,6 +1594,10 @@ function groupFell(g: Game): void {
 function zoneLeave(g: Game, m: Mate, text: string, offer = true): void {
   g.group = g.group.filter((x) => x !== m);
   g.say(`${m.name} ${text}`, 'dim');
+  if (m.comp) {
+    const gm = g.member(m.name);
+    if (gm) memberLeftRoad(g, gm);
+  }
   // A carry goes back to their own level, and another guild's stays in it: no one to recruit (nor one who leaves in anger: `offer` false).
   if (offer && m.forQuest == null && !m.comp && !m.known.includes('ninja') && !m.traits.includes('carry') && !m.rivalGuild) {
     // The guild's renown does not admit them: no offer (no draw), but a contact.
