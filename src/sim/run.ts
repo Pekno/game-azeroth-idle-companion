@@ -672,7 +672,8 @@ export function startFight(g: Game, node: RouteNode): void {
     // A slot that plays nothing is not an incident of the run (the balance report counts the slots left).
     if (inc) {
       slot.inc = inc;
-      if (patrol != null) slot.patrol = patrol;
+      if (inc === 'patrol' && patrol != null) slot.patrol = patrol;
+      else delete slot.patrol;
     } else r.incidents.splice(r.incidents.indexOf(slot), 1);
   }
   if (inc === 'leeroy') {

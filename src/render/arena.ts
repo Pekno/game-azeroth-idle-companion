@@ -15,6 +15,7 @@ import { patrolOf, type Run, type RunFight } from '../sim/run.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
+import type { PatrolDef } from '../content/types.ts';
 import { arenaAmbient } from './instance-ambient.ts';
 import { actFrame, drawActor, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
 import { LYING_HELD, type Pose } from './body.ts';
@@ -108,6 +109,11 @@ export interface ArenaOpts {
 const firstSeen = new WeakMap<object, number>();
 
 /** Draws the run's fight (or its wipe) and fills `v.plates` and `v.impacts`, like the zone scene. */
+/** The creature ids of a joining patrol still to come: each kind `n` times, in the patrol's own order. */
+export function comingIdsOf(def: PatrolDef): string[] {
+  return def.mobs.flatMap((m) => Array.from({ length: m.n }, () => m.id));
+}
+
 export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView, o: ArenaOpts): void {
   v.plates.length = 0;
   v.impacts.length = 0;
@@ -165,7 +171,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   const live = f.foeIds.length;
   // The members still to come are the real patrol's creatures, each kind n times.
   const def = f.patrolAt !== null ? patrolOf(r, f) : undefined;
-  const comingIds = def ? def.mobs.flatMap((m) => Array.from({ length: m.n }, () => m.id)) : [];
+  const comingIds = def ? comingIdsOf(def) : [];
   const coming = comingIds.length;
   const kind = (i: number): 'own' | 'pulled' | 'patrol' => (i < f.pulled ? 'own' : f.inc === 'patrol' ? 'patrol' : 'pulled');
   const specs: FoeSpec[] = [];
