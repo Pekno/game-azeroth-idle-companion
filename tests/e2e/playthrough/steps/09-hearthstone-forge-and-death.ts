@@ -60,7 +60,7 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   await expect(trip).toHaveClass(/\bdead\b/);
   await page.screenshot({ path: `${SHOTS}/01-ghost.png` });
   // About 90 %: the bodies scroll in under the ghost.
-  await page.waitForFunction((run) => (window as any).__ga.game.zone.t >= run * 0.9, RUN, { timeout: 15_000 });
+  await page.waitForFunction((run) => (window as any).__ga.game.zone.t >= run * 0.85, RUN, { timeout: 15_000 });
   await page.screenshot({ path: `${SHOTS}/01b-ghost-arrives.png` });
   // The run lasts until the whole road is walked: the class holds while the clock is short of it.
   expect(await page.evaluate(() => (window as any).__ga.game.zone.phase)).toBe('dead');

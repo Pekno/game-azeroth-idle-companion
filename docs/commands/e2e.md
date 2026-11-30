@@ -52,7 +52,7 @@ the pointer over it holds the game, « lecture »;
 « Accepter » closes it and the chat says « Nouvelle quête ») and the reward frame at the turn-in (`07-quest-reward.png`;
 « Terminer la quête »), a partner's fall in a zone fight (their life zeroed through `__ga` with the monsters on them: their frame dimmed while the fight goes on, `08-fallen-fight.png`;
 the fight won, the `fallen` phase, a rez or the ghost run the group waits for, `08-fallen.png`;
-(step 09's death deep in the outing plays the whole ghost run at ×8: `01-ghost.png` at about 30 % of it, `01b-ghost-arrives.png` at about 90 % with the bodies scrolling in, the trip bar keeping `dead` until `ghostRunMs`);
+(step 09's death deep in the outing plays the whole ghost run at ×8: `01-ghost.png` at about 30 % of it, `01b-ghost-arrives.png` at about 85 % with the bodies scrolling in, the trip bar keeping `dead` until `ghostRunMs`);
 then nobody dead), the Town window (the night's receipt on its band, each tab's status and the countdown's seconds, `01-inn.png`;
 the pointer moving over the window holds its countdown, « lecture » shown, and away it runs down again;
 each tab's shot waits for the street to stop with its NPC beside the window, `onStage`;
