@@ -12,4 +12,4 @@ Closes #63
 
 ## Open
 - The flight's trail can end under the minimap and the tracker; the lead was already there before this change. A follow-up, no HUD inset here.
-- The Game Designer's premise (flyers ≈ 33 px) was wrong: a rider on a flyer is ≈ 100 px wide in the 384×216 picture, so a V of five at 0.8/0.7 cannot fit. The spacing is shrunk (down to 0.3) until the V fits, flyers overlapping far to near, nobody scaled.
+- A V of five at the decided 0.8 / 0.7 does not fit the picture: a rider on a flyer is ≈ 103 × 76 px (sw × sh) in the 384×216 canvas, the V spans ≈ 270 px back and ≈ 290 px across (two ranks of 82 back and 72 across, both sides, plus the sprite), so the translation of the whole formation cannot bring it inside and the far flyers are cut by the edge (only two are fully seen in `02-flight-map-g5-*`). Nothing shrunk or scaled, as decided; the owner or the Game Designer must pick a new rule (scaling, a line, or a closer V).

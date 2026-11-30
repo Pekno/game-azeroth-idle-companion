@@ -47,23 +47,16 @@ describe('flightSlots', () => {
     expect(flightSlots(NAMES, 252, 108, 1, 0, 504, 216, SW, UP)).toEqual(flightSlots(NAMES, 252, 108, 1, 0, 504, 216, SW, UP));
   });
 
-  it('keeps the whole formation inside the picture with the real, large flyers too', () => {
-    SW = 103;
-    UP = 76;
-    try {
-      for (const [w, h] of SIZES)
-        for (const [hx, hy, dx, dy] of [[w - 6, 108, 1, 0], [w / 2, 30, 0.707, -0.707], [w - 10, 40, 0.707, -0.707]] as const)
-          for (const p of flightSlots(NAMES, hx, hy, dx, dy, w, h, SW, UP)) {
-            const r = rect(p);
-            expect(r.x0).toBeGreaterThanOrEqual(0);
-            expect(r.x1).toBeLessThanOrEqual(w);
-            expect(r.y0 - 2).toBeGreaterThanOrEqual(0);
-            expect(r.y1 + 6).toBeLessThanOrEqual(h);
-          }
-    } finally {
-      SW = 33;
-      UP = 30;
-    }
+  it('never shrinks the spacing, even with the real, large flyers: the slots are the same shape', () => {
+    for (const [w, h] of SIZES)
+      for (const [hx, hy, dx, dy] of [[w - 6, 108, 1, 0], [w / 2, 30, 0.707, -0.707]] as const) {
+        const free = flightSlots(NAMES, hx, hy, dx, dy, 100000, 100000, 103, 76);
+        const s = flightSlots(NAMES, hx, hy, dx, dy, w, h, 103, 76);
+        for (let i = 1; i < 5; i++) {
+          expect(s[i].x - s[0].x).toBe(free[i].x - free[0].x);
+          expect(s[i].y - s[0].y).toBe(free[i].y - free[0].y);
+        }
+      }
   });
 
   it('keeps the whole formation inside the picture at the trail\'s ends, with the same shape', () => {
