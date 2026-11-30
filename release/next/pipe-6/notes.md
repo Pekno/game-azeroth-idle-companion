@@ -24,6 +24,7 @@ Closes #6
 
 - A shallow death where the cast outlasts the ghost run (`ghostRunMs` under 10 s). From `ghostRoadMs` = `inn.walkMs` 2 500 + `zone.walked` (5 714 per walk step): figures on foot only (a mount or a night elf's ghost trait shortens both the walk step's increment and the run, so their counts are not derived here): at most one walk step (8.2 s) on foot. With several bodies the casts add up while one ghost run raises everyone. Accepted as Classic's rule, no cap.
 - Healer groups move slower (8.5 s more per body). An issue is opened only if the batch's `zone-grouped` or `climb` shows a band beyond the noise.
+- The plan's reload case "two down, reload mid-cast of the second" is not written, and cannot be: a reload rebuilds the group with `zoneGroupInit` (the hero and at most one companion; temporary partners do not survive a save), so with a rezzer alive at most one body can lie in a saved `fallen` state. Two casts in a row therefore never span a reload; the existing « a fallen member » case in `tests/unit/resume.test.ts` covers the saved wait (`z.t` kept, pile held). The multi-body cast is covered in `tests/unit/guild.test.ts`.
 
 ## Measured
 
