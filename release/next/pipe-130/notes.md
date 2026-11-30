@@ -6,4 +6,4 @@
 - (Game Designer, autopilot, #130) `goblin.emissary` keeps its mark [18, 4]. The test exempts it from the crested-rod check only (plain cloth still checked): the crested rod overhangs the tent's edge, and the mark stays until a screenshot is looked at. QA looks at the goblin Town at 1152 and 1512; if the overhang shows, move the mark to [22, 4] and delete the exception.
 
 ## Open
-- (local) The store's `sheets/town.json` still has the old orc mark: re-bake (or edit that entry) and `npm run assets:push`; until then the new test fails on `orc.emissary`.
+- (local) The store's `sheets/town.json` still has the old orc mark ([26, 18]): re-bake (or edit that entry) and `npm run assets:push`; the banner test reads the authored marks, so it passes before that, but the game shows the old mark until then.

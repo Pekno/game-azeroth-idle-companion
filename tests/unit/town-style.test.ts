@@ -102,9 +102,16 @@ describe('the banners’ marks', () => {
       registrar: all,
       emissary: all,
     };
-    for (const [key, info] of Object.entries(INFO as Record<string, { marks: { banner?: number[] } }>)) {
-      const b = info.marks.banner;
+    // The marks are read from the authored file (the bake copies them as they are, pixel for pixel), so the test guards the source even
+    // before the store's sheets/town.json is re-baked; the pictures are the store's.
+    const authored = JSON.parse(readFileSync(join('tools', 'bake-models', 'town.json'), 'utf8')) as {
+      styles: Record<string, Record<string, { marks?: { banner?: number[] } }>>;
+    };
+    for (const key of Object.keys(INFO)) {
+      const [style, pieceName] = key.split('.');
+      const b = authored.styles[style]?.[pieceName]?.marks?.banner;
       if (!b) continue;
+      const info = { marks: { banner: b } };
       const png = PNG.sync.read(readFileSync(join('src', 'assets', 'sheets', 'town', `${key}.png`)));
       const [x, y] = b.map(Math.round);
       const opaque = (px: number, py: number) => px >= 0 && px < png.width && py >= 0 && py < png.height && png.data[(py * png.width + px) * 4 + 3] > 0;
