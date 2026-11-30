@@ -19,8 +19,8 @@ import { CONTENT, game } from './helpers/content.ts';
  * to the next 0.05; the later steps tighten it towards 0.30.
  *
  * (Step 7, the rogue's scripts: Voleur +29.9 % -> +27.2 %.)
- * (Step 6, the finisher cycle: Voleur +54.2 % -> +29.9 %; the Druide (build 0 plays no cat) stays +6.3 %.)
- * (Step 5 moved neither the mage, the druid nor the hunter: build 0 holds no Ignite, Master of Elements, Omen of Clarity or Improved Aspect of the Hawk at rank; their gaps stay +10.1 %, +6.3 %, +2.0 %, the bounds as they were.)
+ * (Step 6, the finisher cycle: Voleur +54.2 % -> +29.9 %; the Druide (build 0 plays no cat) stays −6.3 %.)
+ * (Step 5 moved neither the mage, the druid nor the hunter: build 0 holds no Ignite, Master of Elements, Omen of Clarity or Improved Aspect of the Hawk at rank; their gaps stay -10.1 %, -6.3 %, -2.0 %, the bounds as they were.)
  * (Step 4 moved neither the paladin nor the warrior: build 0 holds no Seal of Command, Deep Wounds or Anger Management at rank.)
  * Measured at the start of #27 (est / sim - 1, before any of its steps): Guerrier +2.8 %, Paladin -6.4 %, Chasseur -2.0 %, Voleur +54.2 %,
  * Prêtre -21.1 %, Chaman -8.1 %, Mage -10.1 %, Démoniste +0.4 %, Druide -6.3 %.

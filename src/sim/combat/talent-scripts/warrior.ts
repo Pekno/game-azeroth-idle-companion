@@ -31,16 +31,13 @@ function averageBlow(u: Unit): number {
   return (w.min + w.max) / 2 + (u.stats.ap / 14) * (w.speedMs / 1000);
 }
 
-/** Anger Management's period: CMaNGOS's aura 85 gives its rage every 3 s. */
-const ANGER_MS = 3000;
-
 export const SCRIPTS_WARRIOR: Record<string, TalentScript> = {
   'warrior.angerManagement': {
     onRegen(_fight, u, v) {
-      gain(u, 'rage', (((v * 3) / 5) / 10) * (K.regenMs / ANGER_MS));
+      gain(u, 'rage', (((v * 3) / 5) / 10) * (K.regenMs / K.angerMs));
     },
     estimate(_u, _vs, _ctx, v) {
-      return { rage: ((v * 3) / 5 / 10) / (ANGER_MS / 1000) };
+      return { rage: ((v * 3) / 5 / 10) / (K.angerMs / 1000) };
     },
   },
   'warrior.anticipation': {

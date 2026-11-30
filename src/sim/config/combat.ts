@@ -89,6 +89,8 @@ export const combat = {
   /** The regen event (energy, mana) every 2 s; mana's spirit part stops 5 s after a spend. */
   regenMs: 2000,
   fiveSecondMs: 5000,
+  /** Anger Management's period: CMaNGOS's aura 85 (rage over time) pays its rage every 3 s; the dump keeps the amount, not the period (talent-scripts/warrior.ts). */
+  angerMs: 3000,
   /**
    * How long a monster takes to reach a new victim who stands at range (fight.ts / range.ts, the one distance the sim reads):
    * the genre's 20-30 yards at a creature's run (about 7 yd/s). A pace number, not a dump value. A hunter the monster has been

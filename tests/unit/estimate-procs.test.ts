@@ -133,7 +133,7 @@ describe('the expected value of a proc', () => {
 
   it('a level-58 rogue’s Relentless Strikes (its class’s dps rotation): the gain is within 30 % of the engine’s', { timeout: 120_000 }, () => {
     // (The class's own rotation: the finishers ahead of the builder, as the engine plays them.)
-    const lines = CONTENT.classes.Voleur.hero!.rotations!.dps;
+    const lines = CONTENT.classes.Voleur.hero!.rotations!.dps ?? [];
     // (A finisher's count is noisy: 48 seeds, the gain being a few percent.)
     const bare = dpsOf('Voleur', 58, {}, [], lines, 48);
     const relentless = dpsOf('Voleur', 58, { 'Relentless Strikes': 1 }, [], lines, 48);
@@ -141,6 +141,66 @@ describe('the expected value of a proc', () => {
     const sim = relentless.sim / bare.sim - 1;
     expect(sim).toBeGreaterThan(0.005);
     expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
+  });
+
+  /**
+   * The estimate's gain of a talent over the same unit without it, against the engine's: never negative, and not above the engine's by more than
+   * `slack` (a share of the damage: a rate the estimate counts twice, or invents, shows here). `within` also holds it to 30 % of the engine's gain.
+   */
+  function expectGain(cls: string, named: Record<string, number>, lines: string[], seeds = 24, slack = 0.03): { est: number; sim: number } {
+    const bare = dpsOf(cls, 58, {}, [], lines, seeds);
+    const talent = dpsOf(cls, 58, named, [], lines, seeds);
+    const est = talent.est / bare.est - 1;
+    const sim = talent.sim / bare.sim - 1;
+    expect(est, `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeGreaterThan(-0.001);
+    expect(est - sim, `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(slack);
+    return { est, sim };
+  }
+
+  it('a level-58 warrior’s Anger Management (the class’s dps rotation): its rage is counted once: the gain is not above the engine’s', { timeout: 120_000 }, () => {
+    expectGain('Guerrier', { 'Anger Management': 1 }, CONTENT.classes.Guerrier.hero!.rotations!.dps ?? []);
+  });
+
+  it('a level-58 rogue’s Ruthlessness (its class’s dps rotation): the gain is not above the engine’s', { timeout: 120_000 }, () => {
+    expectGain('Voleur', { Ruthlessness: 3 }, CONTENT.classes.Voleur.hero!.rotations!.dps ?? [], 48);
+  });
+
+  it('a level-58 rogue’s Blade Flurry (its class’s dps rotation, the one foe): the gain is not above the engine’s', { timeout: 120_000 }, () => {
+    expectGain('Voleur', { 'Blade Flurry': 1 }, CONTENT.classes.Voleur.hero!.rotations!.dps ?? [], 24);
+  });
+
+  it('a level-58 rogue’s Slice and Dice (the finisher cycle’s self haste): the rotation with it against the one without moves the estimate as it moves the engine, within 5 points', { timeout: 120_000 }, () => {
+    const lines = CONTENT.classes.Voleur.hero!.rotations!.dps ?? [];
+    const without = lines.filter((l) => l !== 'Slice and Dice');
+    const a = dpsOf('Voleur', 58, {}, [], without, 24);
+    const b = dpsOf('Voleur', 58, {}, [], lines, 24);
+    const est = b.est / a.est - 1;
+    const sim = b.sim / a.sim - 1;
+    expect(Math.abs(est - sim), `est ${(est * 100).toFixed(1)} %, sim ${(sim * 100).toFixed(1)} %`).toBeLessThan(0.05);
+  });
+
+  it('a level-58 hunter’s Improved Aspect of the Hawk (the class’s dps rotation): the gain is not above the engine’s', { timeout: 120_000 }, () => {
+    expectGain('Chasseur', { 'Improved Aspect of the Hawk': 5 }, ['Aspect of the Hawk', ...CONTENT.classes.Chasseur.hero!.rotations!.dps ?? []]);
+  });
+
+  it('a level-58 mage’s Master of Elements (a fire rotation): the estimate does not lose what the engine gains', { timeout: 120_000 }, () => {
+    const lines = ['Fireball', 'Fire Blast'];
+    const bare = dpsOf('Mage', 58, {}, [], lines, 24);
+    const talent = dpsOf('Mage', 58, { 'Master of Elements': 3 }, [], lines, 24);
+    // (A mana return: on a dummy the mage is not out of mana, so the damage barely moves; the estimate must not invent a gain either.)
+    expect(talent.est / bare.est - 1).toBeLessThan(0.05);
+    expect(talent.est / bare.est - 1).toBeGreaterThanOrEqual(0);
+    expect(talent.sim / bare.sim - 1).toBeLessThan(0.05);
+  });
+
+  it('a level-58 druid’s Omen of Clarity (a melee rotation): the estimate’s gain is not above the engine’s by more than 30 % of a percent', { timeout: 120_000 }, () => {
+    const lines = CONTENT.classes.Druide.hero!.rotations!.dps ?? [];
+    const bare = dpsOf('Druide', 58, {}, [], lines, 24);
+    const talent = dpsOf('Druide', 58, { 'Omen of Clarity': 1 }, [], lines, 24);
+    const est = talent.est / bare.est - 1;
+    const sim = talent.sim / bare.sim - 1;
+    expect(est).toBeGreaterThanOrEqual(0);
+    expect(est - sim, `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.03);
   });
 
   it('the estimate of a fight is the same on a second call (the foes counter is put back)', () => {

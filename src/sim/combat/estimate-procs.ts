@@ -127,7 +127,6 @@ export function procGain(u: Unit, vs: Unit, events: readonly EventLine[], blow: 
   g.dps = g.rage = g.energy = g.mana = g.combo = g.hasteMelee = g.hasteRanged = 0;
   const procs = u.procs;
   if (!events.length) return g;
-  scriptGain(u, vs, events, blow, 0, 0, g);
   if (!procs) return g;
   // The melee and ranged blows a second, for a charged aura's chance per swing.
   let meleeRate = 0;

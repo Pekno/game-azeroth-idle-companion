@@ -661,6 +661,8 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   p.free += swingExtra;
   // The talents' procs on the yellow blows, ticks and casts: their damage, and their power spent on the filler at its damage per point.
   const gy = procGain(u, vs, events.slice(whiteLines), blow, emptyGain());
+  // (The scripts' estimates once, over every line: run on each slice they would count a term that ignores the lines twice.)
+  scriptGain(u, vs, events, blow, 0, 0, gy);
   p.free += gy.dps;
   p.comboRate += gy.combo;
   const spendOn = (power: SpellDef['power'], n: number): void => {

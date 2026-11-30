@@ -10,7 +10,9 @@ Closes #27
 
 ## Measured
 `estGap` at 58, each class on its solo build 0 (est / sim - 1), before → after: Guerrier +2.8 % → +2.8 %, Paladin -6.4 % → -6.4 %, Chasseur -2.0 % → -2.0 %, Voleur +54.2 % → +27.2 %, Prêtre -21.1 % → -21.1 %, Chaman -8.1 % → -8.1 %, Mage -10.1 % → -10.1 %, Démoniste +0.4 % → +0.4 %, Druide -6.3 % → -6.3 %. Build 0 holds none of the other classes' talent scripts at rank, so only the rogue moves there; the other builds do (e.g. `builds 58` Voleur build 1 +21 %).
-The ttk timing before/after and the climb's comparison were not measured in this run: the climb comes from the batch gate.
+`ttk` of one fight at 58 against a dummy, mean of 200 calls (before → after): rogue 0.045 → 0.114 ms, hunter with no pet 0.047 → 0.090 ms, mage 0.056 → 0.058 ms. The estimate is a fraction of a millisecond and runs per decision, not per tick, so no memoizing; the climb's wall time and per-class pace come from the batch gate. The hunter's beast was not in this timing (the unit built by the test helper has none).
+The scripts' estimates now run once over the whole set of event lines, not once on the white lines and once on the yellow ones (a rate that ignores the lines, Anger Management's rage, was counted twice).
+`tests/unit/zones.test.ts` moves its seed from 15 to 16 after the estimate change (the assertion is unchanged; flagged for the owner).
 
 ## Open
-- The priest's -21 % and the druid's -6 % at 58 are the engine's rotation (Renew, Rejuvenation and Swiftmend cast on themselves take time from the damage casts, which the estimate does not price), not a missing proc; their bounds stay as measured. To be filed as a follow-up issue.
+- The priest's -21 % and the druid's -6 % at 58 are the engine's rotation (Renew, Rejuvenation and Swiftmend cast on themselves take time from the damage casts, which the estimate does not price), not a missing proc; their bounds stay as measured. The follow-up issue could not be filed from the build run (no `gh`): the reviewer or the manager files it and cites it here.
