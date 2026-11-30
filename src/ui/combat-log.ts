@@ -166,8 +166,12 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
     case 'fall':
       return { text: toYou ? 'Tu meurs.' : `${name(to)} meurt.`, tone: 'kill' };
     // A priest with Spirit of Redemption: his fall is said, then his becoming a spirit, then his end (the fall's own line again).
-    case 'spirit':
-      return { text: `${toYou ? 'Tu deviens' : `${name(to)} devient`} un esprit${sp ? ` (${sp})` : ''}.`, tone: 'heal' };
+    case 'spirit': {
+      // The record carries the talent's rank id, a passive the world's spells lack: the name comes from the talent.
+      const talent = Object.values(ctx.content.talents).find((t) => t.ranks.includes(r.spell));
+      const tname = sp || talent?.name || '';
+      return { text: `${toYou ? 'Tu deviens' : `${name(to)} devient`} un esprit${tname ? ` (${tname})` : ''}.`, tone: 'heal' };
+    }
     case 'spiritEnd':
       return { text: toYou ? 'Tu meurs.' : `${name(to)} meurt.`, tone: 'kill' };
     // (The holder's fall is said, and so is their standing.)

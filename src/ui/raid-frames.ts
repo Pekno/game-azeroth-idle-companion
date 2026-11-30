@@ -5,6 +5,7 @@ import { raidGroups } from '../sim/raid.ts';
 import type { Run } from '../sim/run.ts';
 import type { Mate } from '../sim/types.ts';
 import { isSpirit } from '../sim/auras.ts';
+import { raidCellText } from './frame-text.ts';
 import { esc, RL } from './kit.ts';
 import type { App } from './types.ts';
 
@@ -74,7 +75,7 @@ export function raidFrameBars(app: App, r: Run, fillPower: (el: HTMLElement, p: 
     const text = el.children[2] as HTMLElement;
     const power = el.children[3] as HTMLElement;
     write(el, 'h', hp.toFixed(1), (v) => (fill.style.width = `${v}%`));
-    write(el, 't', m.gone ? 'Parti' : down ? 'Mort' : `${Math.round(hp)} %`, (v) => (text.textContent = v));
+    write(el, 't', raidCellText(!!m.gone, sp, down, hp), (v) => (text.textContent = v));
     el.classList.toggle('dead', down);
     fillPower(power, P.of(g, m), C.shownMana(m) ?? m.mana, down);
   });

@@ -769,6 +769,7 @@ describe('a fight with no talent replays record for record', () => {
   // then: his white blows and melee abilities wait for its end, Spell.cpp:6086, Unit.cpp AttackerStateUpdate), and the paladin healer's Blessing of Protection,
   // a trainer spell now, protects a hurt friend: the two raid fights moved, the zone and dungeon fights did not.)
   // (Moved on 2026-11-16, the loot conditions, issue #168: four level-59 pieces dropped only behind a quest the world doesn't keep, so the rows are left out and mate-gear.ts `reachable` no longer offers them to a raid party, and the Timbermaw Hold quests now in Winterspring add their reward gear to it: the two raid fights moved, the zone and dungeon ones did not.)
+  // (Moved on 2026-11-30, Frost Armor's chill, issue #28: a mage in a party, and a Defias Pillager, wear Frost Armor, so a melee blow on them lays Chilled on the attacker; the fights that meet an armor wearer moved, the others did not. The same cause moved the Pillager pins of immunity-replay.test.ts, checked there with the chill off.)
   // (PIN_TALENT_MODS=1 prints them.)
   // (Moved on 2026-11-23, the authored instance routes, issue #231: the Molten Core and Zul'Gurub fights moved with the world's creatures and the gear raid parties are offered.)
   const PINNED: Record<string, [number, number, number]> = {

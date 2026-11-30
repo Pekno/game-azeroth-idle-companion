@@ -32,6 +32,7 @@ import { chainOf, planLines } from './quest-lines.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
 import { placeCombo } from './combo.ts';
+import { playerHpText } from './frame-text.ts';
 import { raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
 import { runTracker } from './run-tracker.ts';
 import { heroMate, microDots, renderBar, renderXp } from './menubar.ts';
@@ -291,7 +292,7 @@ export function unitBars(app: App): void {
   const sheet = { life: shown.stats.hpMax, mana: heroSheet(g.content, g.player).mana === null ? null : shown.manaMax };
   syncPortrait($<HTMLImageElement>('upor'), faceOf(app, me));
   $('uhp').style.width = `${Math.max(0, hp)}%`;
-  $('uhpt').textContent = dead ? 'Fantôme' : spirit ? 'Esprit' : down ? 'Mort' : `${thousands((Math.max(0, hp) * sheet.life) / 100)} / ${thousands(sheet.life)}`;
+  $('uhpt').textContent = playerHpText(dead, spirit, down, (Math.max(0, hp) * sheet.life) / 100, sheet.life);
   const power = P.of(g, me);
   const v = fillPower($('ump'), power, mana, dead || spirit);
   $('umpt').textContent =

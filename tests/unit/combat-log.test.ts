@@ -133,6 +133,11 @@ describe('the combat log in words', () => {
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'hero', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur.', tone: 'aura' });
   });
 
+  it('names the talent in the spirit line, from the rank id the fight records', () => {
+    const talent = Object.values(CONTENT.talents).find((t) => t.name === 'Spirit of Redemption')!;
+    expect(say({ kind: 'spirit', by: 'm:Lumina', to: 'm:Lumina', spell: talent.ranks[0], school: 'holy', amount: 15000 })!.text).toBe('Lumina devient un esprit (Spirit of Redemption).');
+  });
+
   it('says the fall, the spirit of Redemption and its end', () => {
     expect(say({ kind: 'fall', by: 'foe0', to: 'm:Lumina' })!.text).toBe('Lumina meurt.');
     expect(say({ kind: 'spirit', by: 'm:Lumina', to: 'm:Lumina', school: 'holy', amount: 15000 })).toEqual({ text: 'Lumina devient un esprit.', tone: 'heal' });
