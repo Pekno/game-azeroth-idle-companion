@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initTownInfo } from '../../src/assets/sheets.ts';
+import { bannerRodSpan } from '../../src/render/inn-scene.ts';
 import { FEET, RACE_STYLE, SERVICE_SIGNS, SPOT_ORDER, TOWN_PIECES, townLayout, townStyle, ZONE_STYLE } from '../../src/render/town-style.ts';
 import { CONTENT } from './helpers/content.ts';
 
@@ -92,13 +93,19 @@ describe('townLayout', () => {
 });
 
 describe('the banners’ marks', () => {
-  it('lie on the piece’s opaque pixels, never over transparent space', () => {
+  it('lie on the piece’s opaque pixels, and the rod above them hangs on the piece, never over transparent space', () => {
+    // The plainest cloth (a 12 px crest's size) has the shortest rod.
+    const [l, r] = bannerRodSpan(12);
     for (const [key, info] of Object.entries(INFO as Record<string, { marks: { banner?: number[] } }>)) {
       const b = info.marks.banner;
       if (!b) continue;
       const png = PNG.sync.read(readFileSync(join('src', 'assets', 'sheets', 'town', `${key}.png`)));
       const [x, y] = b.map(Math.round);
-      expect(png.data[(y * png.width + x) * 4 + 3], `${key} banner at ${x},${y}`).toBeGreaterThan(0);
+      const opaque = (px: number, py: number) => px >= 0 && px < png.width && py >= 0 && py < png.height && png.data[(py * png.width + px) * 4 + 3] > 0;
+      expect(opaque(x, y), `${key} banner at ${x},${y}`).toBe(true);
+      let on = 0;
+      for (let dx = l; dx <= r; dx++) if (opaque(x + dx, y - 1)) on++;
+      expect(on / (r - l + 1), `${key} rod row`).toBeGreaterThanOrEqual(0.8);
     }
   });
 });
