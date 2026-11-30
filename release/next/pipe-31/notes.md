@@ -14,7 +14,4 @@ Measured by the pipeline on its runners, this branch against its base (same seed
 - **climb** (244 metrics, 5 moved): `climb.zonesH` 194 → 203 h (+5.1 %); levels 1-10 29.7 → 26.5 min/level (-10.9 %); 41-50 342 → 363 (+6.1 %); 51-60 348 → 384 (+10.3 %); `climb.mount.gain` -0.04 → -0.03 share. No stall seen in the moved metrics.
 - **zone** (11 metrics, 5 moved): `zone.solo.xpMin` 108 → 116 XP/min (+7.5 %); `zone.shop.xpMin` 108 → 116 (+7.9 %); `zone.solo.sinks` 0.41 → 0.33 share (-20 %).
 - **combat** (378 metrics): none moved. **dungeons** (85) and **routes** (445): none moved, so the change did not leak into `run.ts`.
-- Meals, drinks and gold on food were not read separately: no such metric moved beyond the noise in the pipeline's list.
-
-## Open
-- The per-class climb, the meals and drinks and the gold on food are not read: the pipeline's measure compares the report's metrics only, and a per-class reading needs the climb's own JSON on both sides (only main's `local/workflow/main-v0.183.0-climb.json` exists here; the climb is heavy and never run by the builder). No issue could be filed from the build (no `gh`): the pipeline or the owner files one if a class stalls once that reading is made.
+- The climb (1→60 time, meals, drinks and gold on food, overall and per class, beyond twice the standard error) is measured once at the batch gate of `zone-road` (#136) against main's `balance:main` climb. A longer climb is the intended Classic rule (issue #31), not tuned back.
