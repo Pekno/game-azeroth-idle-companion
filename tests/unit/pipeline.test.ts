@@ -2683,6 +2683,17 @@ describe('the pipeline: the local state', () => {
     expect(note).toContain('- Re-import the world');
     expect(note).not.toContain('(local)');
   });
+  it('reads a bold (local) title as local, as the planner writes it (#32)', () => {
+    const bold = ['- [x] 1. **Code**', '- [ ] 2. **(local) Import the Son of Flame**', '- [ ] 3. **(local)** Re-bake', '- [ ] 4. __(Local) Pixelize__', '- [ ] 5. **Docs**'].join('\n');
+    expect(lib.localLeft(bold).map((s) => s.n)).toEqual([2, 3, 4]);
+    expect(lib.nextStep(planSteps(bold))?.n).toBe(5);
+    const note = lib.localNote(lib.localLeft(bold), 'v0.190.0');
+    expect(note).toContain('- Import the Son of Flame\n');
+    expect(note).toContain('- Re-bake\n');
+    expect(note).toContain('- Pixelize\n');
+    for (const line of note.split('\n').filter((l) => l.startsWith('- '))) expect(line).not.toMatch(/\(local\)|\*\*|__/i);
+    expect(lib.isLocalStep({ n: 1, done: false, title: '**Import (local) data**' })).toBe(false);
+  });
   it('pipe:local is a label, and holds no slot', () => {
     expect(lib.LABELS.map((l) => l.name)).toContain(lib.LOCAL);
     const board = [{ number: 1, labels: [lib.LOCAL] }] as unknown as Parameters<typeof lib.inFlight>[0];
