@@ -23,6 +23,7 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { actFrame, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
+import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
 import type { Aspect, Stance } from './spell-fx.ts';
@@ -298,21 +299,9 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
   };
 }
 
-/** A meal: everyone sits; the hero eats and drinks while what they had still gives back, partners what they need. */
+/** A meal: the camp's, through the pose helper every rest shares. */
 function restPose(game: Game, m: Mate, spec: ActorSpec, now: number, k: number): [Pose, number] {
-  const meal = game.zone.meal;
-  const food = meal.food.left > 0;
-  const drink = meal.drink.left > 0;
-  const f = clockAt(spec, 'eat', now, 650, k);
-  if (m.me) {
-    if (food && drink) return [((now / 2600) | 0) % 2 ? 'drink' : 'eat', f];
-    if (food) return ['eat', f];
-    if (drink) return ['drink', f];
-    return ['sit', 0];
-  }
-  if (m.hp < 100) return ['eat', f];
-  if (m.mana < 100 && m.role === 'heal') return ['drink', f];
-  return ['sit', 0];
+  return mealPose(spec, m, game.zone.meal, m.role === 'heal', now, k);
 }
 
 /** A soft shadow under someone's feet. */
