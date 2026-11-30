@@ -126,12 +126,17 @@ describe('Onyxia', () => {
     const was = CONFIG.raid.onyxia.breathFail;
     ONY.breathFail = 1;
     try {
-      const { f, boss } = onyxiaFight(0);
+      const { f, boss, players } = onyxiaFight(0);
       at(f, boss, 0.64);
       const seen = new Map<string, Set<number>>();
-      breathHits(f, f.now + 300_000, seen);
+      const first = f.now + 300_000;
+      while (!seen.size && f.now < first && !f.over) breathHits(f, Math.min(first, f.now + 1_000), seen);
       expect(seen.size).toBeGreaterThan(0);
-      for (const ids of seen.values()) expect(CHAINS.some((c) => c.every((id) => ids.has(id)))).toBe(true);
+      // Every living player of the party failed the roll: each has the three blows of one chain.
+      for (const u of players) {
+        const ids = seen.get(u.id);
+        expect(ids && CHAINS.some((c) => c.every((id) => ids.has(id)))).toBe(true);
+      }
       at(f, boss, 0.39);
       const after = new Map<string, Set<number>>();
       f.log.length = 0;

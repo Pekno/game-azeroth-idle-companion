@@ -66,13 +66,13 @@ export const ONYXIA: Record<string, BossScript> = {
       const boss = fight.encounter?.bosses[0];
       if (!boss || to !== boss || !boss.alive) return;
       const s = stateOf(fight);
-      const share = boss.hp / boss.stats.hpMax;
-      if (s.phase === 1 && share <= UP_AT) {
+      const hpShare = boss.hp / boss.stats.hpMax;
+      if (s.phase === 1 && hpShare <= UP_AT) {
         s.phase = 2;
         fight.meleeOff(boss);
         fight.encounterAt(fight.now + FIRST_MS, DRAW, boss);
       }
-      if (s.phase === 2 && share <= DOWN_AT) {
+      if (s.phase === 2 && hpShare <= DOWN_AT) {
         s.phase = 3;
         fight.meleeOn(boss);
       }
