@@ -27,6 +27,7 @@ import { ME, addBag, addLoot, bagPut, gainXP, mateGot, usable, dressCommission, 
 import { isHeroPet, matePostureCast, ofOwner, petHeal, petsOf, petsSet, revivePet } from './pet.ts';
 import { castCostPct, heroMate, nextUtility, UTILITIES, type UtilityPick } from './uses.ts';
 import { raidUtility } from './raid-roles.ts';
+import { stepMends } from './rest-heals.ts';
 import { resistSchoolOf } from './resist-gear.ts';
 import { encounterTanks, othersOf, raidBossDown, raidClear, raidGroups, raidItem, raidMates, raidStop, resumeAt, type RaidRun } from './raid.ts';
 import { checkAch } from './achievements.ts';
@@ -794,6 +795,7 @@ export function startFight(g: Game, node: RouteNode): void {
     }
   }
   r.fight = f;
+  r.mends = [];
   // The names the combat log's ids stand for (the hero is « Toi »).
   const names = g.combat.names;
   names.clear();
@@ -1356,7 +1358,7 @@ function toxicWipe(g: Game, r: Run): void {
   }
 }
 
-/** Who heals a hero with nothing left to eat, at the rest after a wipe: a healer of the group, or themselves when they are the only one. */
+/** Who the « nothing left to eat » line names at a break: a healer of the group, or the hero when they are the only one. */
 const restHealer = (seats: readonly Mate[]): Mate | undefined => seats.find((m) => m.role === 'heal' && !m.me) ?? seats.find((m) => m.role === 'heal');
 
 /**
@@ -1393,6 +1395,8 @@ function startRest(g: Game, between = false): void {
   r.t = 0;
   r.restBetween = between;
   r.restTo = between ? D.restTo : 99.5;
+  r.mends = [];
+  r.restSeq = g.combat.seq;
   const lead = r.raid ? 'Le raid se repose' : 'Le groupe se repose';
   g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
   const noFood = hungry && meal.food.left <= 0;
@@ -1441,7 +1445,7 @@ function finishUtility(g: Game): void {
 
 /**
  * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial trait speeds
- * both, as on the road: zone.ts), plus a healer's care once they have nothing left to eat (CONFIG.dungeon.restHeal); the
+ * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first; the
  * others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
  */
 function restStep(g: Game, dt: number): void {
@@ -1452,13 +1456,17 @@ function restStep(g: Game, dt: number): void {
   const fast = s * R.perSecond;
   const slow = s * R.natural * perk;
   const seats = raidMates(r);
-  const food = mealBite(r.meal, 'food', perk, s);
-  const hungry = r.meal.food.left <= 0 && g.player.supplies.food <= 0;
-  const life = food + slow + (hungry && restHealer(seats) ? s * D.restHeal : 0);
-  const mana = mealBite(r.meal, 'drink', perk, s) + slow;
+  // The healers' heals first (rest-heals.ts); a healer under a cast neither eats nor drinks until it lands.
+  stepMends(g, dt);
+  const casting = (m: Mate): boolean => r.mends.some((x) => x.by === m);
+  const heroCasts = r.mends.some((x) => x.by.me);
+  const food = heroCasts ? 0 : mealBite(r.meal, 'food', perk, s);
+  const life = food + slow;
+  const mana = (heroCasts ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
   for (const m of seats) {
-    m.hp = Math.min(100, m.hp + (m.me ? life : fast));
-    m.mana = Math.min(100, m.mana + (m.me ? mana : fast));
+    const own = m.me ? life : casting(m) ? 0 : fast;
+    m.hp = Math.min(100, m.hp + own);
+    m.mana = Math.min(100, m.mana + (m.me ? mana : casting(m) ? 0 : fast));
   }
   petHeal(g, life, fast);
   // The hero's utility under way: the rest does not end before it does (the next one is looked for as it lands).
@@ -1467,8 +1475,9 @@ function restStep(g: Game, dt: number): void {
     if (r.cast.t >= r.cast.ms) finishUtility(g);
   }
   const to = r.restTo;
-  if (r.cast || !seats.every((m) => m.gone || (m.hp >= to && m.mana >= to)) || !petsOf(g).every((p) => p.hp <= 0 || (p.hp >= to && p.mana >= to))) return;
+  if (r.cast || r.mends.length || !seats.every((m) => m.gone || (m.hp >= to && m.mana >= to)) || !petsOf(g).every((p) => p.hp <= 0 || (p.hp >= to && p.mana >= to))) return;
   r.meal = noMeal();
+  r.mends = [];
   g.touch('tracker');
   // A break between two pulls: the group goes on (the quitters and tryharders decide after a wipe, not here).
   if (r.restBetween) {
