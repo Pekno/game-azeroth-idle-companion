@@ -205,7 +205,7 @@ Part of the design docs (docs/design.md).
   A spell is judged on what it is cast for: an interrupt on its interrupt (or silence), a stun, fear, root or polymorph with no damage of its own on that aura, anything else on all its enemy effects (Frostbolt is still cast at a creature immune to snares). An area spell is held only when no foe it would reach takes it, and is not turned elsewhere; a chain spell is judged on its first target.
   14 Nov 2026 (issue #139, decided as a task by the owner).
 - A talent line no suggested build lists may push a line off a full automatic bar only if `base.json` marks it so: damage lines and cooldowns (Whirlwind, Aimed Shot, Preparation, Cold Snap, Shadowform, Cold Blood…) may, defensives and utility (Ice Block, Piercing Howl…) take only the room the other lines leave.
-  14 Nov 2026 (issue #135, to build). Over keeping today's rule (any such line pushes the tenth off) and over « room only » for every talent line.
+  14 Nov 2026 (issue #29, built). The mark applies to the role's default rotation alone (`rotationOf`), not to a build's rotation or a form's bar. Over keeping today's rule (any such line pushes the tenth off) and over « room only » for every talent line.
 - Druids resurrect out of combat like the other healers, without spending the battle rez charge.
   Death punishes more: the way back to the body is slower, and a healer who survives the fight resurrects the dead in place instead.
   11 Nov 2026 (issue #20, to build).

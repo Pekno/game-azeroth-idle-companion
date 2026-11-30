@@ -1,0 +1,1 @@
+- Un talent défensif ou utilitaire ne chasse plus le dernier sort de la barre automatique : il n'y prend place que s'il reste un emplacement libre.
