@@ -8,7 +8,7 @@ import {
 import { corpseAlpha, CORPSE_FADE_MS, CORPSE_MS } from '../../src/render/monsters.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { ghostRoadMs, ghostRunMs } from '../../src/sim/zone.ts';
+import { ghostRoadMs, ghostRunMs, rezzer } from '../../src/sim/zone.ts';
 
 import type { ZoneFight, ZonePhase } from '../../src/sim/zone.ts';
 
@@ -313,7 +313,9 @@ describe('the ghost run', () => {
   it('is 0 when a rezzer raises the group', () => {
     const g = wiped('humain');
     g.zone.phase = 'fallen';
-    g.group[0].hp = 100;
+    g.group[0].hp = 0;
+    g.group.push({ name: 'Soigne', cls: 'Prêtre', race: 'humain', gender: 'f', role: 'heal', traits: [], known: [], hp: 100, mana: 100, temp: true, level: 20, questsLeft: 9 });
+    expect(rezzer(g)).not.toBeNull();
     expect(ghostBackPx(g)).toBe(0);
   });
 });
