@@ -78,6 +78,9 @@ Part of the design docs (docs/design.md).
   Reverses the item level × spec fit comparison of 10 Nov 2026 (issue #8) for choosing between items; the gear score the fights and the finder read is unchanged.
   Why: equip effects counted for nothing, so a raid's mages fought with 68 spell power (Classic's pre-raid mages about 250) in a priest's crown and a melee trinket, and the raid dealt about 4,000 a second for 40.
   24 Nov 2026 (the raid walls, second round, in session).
+- The par test compares the hero and the stranger in the same rule: the hero is dressed by value in real items (`valueDollOf`) and the 20 % bound is restored (#40, option 1).
+  The balance blocks (`climb`, `class`, `meals`, `rep`, `bosses`, `dungeonLevel`) keep the procedural green doll for now, so the refs stay comparable; moving them would mean pinning a new ref.
+  Rejected: lowering the strangers' gear share (it undoes the Pawn rule for them alone) and keeping the widened bound (it hides regressions).
   « Value them, maybe look on the internet how this is computed and use the same idea behind it, there is some addon that exist that tell you if a piece of gear is better than another, so maybe look for one that does this and use the same computation ».
 - A real shirt slot, and the tabard with it, as in Classic: cosmetic slots with no stats, filled by the starting outfit's shirt (no longer moved into the chest slot) and by the shirts and tabards from loot, quests and the guild; the character sheet's two greyed wells become real slots; the hero's baked sprite does not change.
   The world map's full green stays the recommended gear the world map and auto-travel read, revisited only if auto-travel is seen sending heroes too early or too late.
