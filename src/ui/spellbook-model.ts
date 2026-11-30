@@ -153,6 +153,11 @@ export function cellRect(i: number): Rect {
   return [x[i % cols], y0 + dy * Math.floor(i / cols), w, h];
 }
 
+/** What the foot strip says first: a picked spell, else an empty bar (`shown`: the bar's cells), else the hint (or the posture). */
+export function bookFoot(picked: boolean, shown: number): 'pick' | 'empty' | 'hint' {
+  return picked ? 'pick' : shown === 0 ? 'empty' : 'hint';
+}
+
 /** The page's foot strip: a left half for text, a right half for buttons. */
 export const FOOT_RECT: Rect = [26, 372, 308, 22];
 

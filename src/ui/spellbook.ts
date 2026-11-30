@@ -1,11 +1,10 @@
 import { art, professionIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
-import { lineOf, spellById } from '../content/index.ts';
+import { lineOf } from '../content/index.ts';
 import { PROFESSIONS, type SpellDef, type TotemElement } from '../content/types.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { playedBar } from '../sim/trainer.ts';
 import type { Game } from '../sim/game.ts';
-import { knownSpell } from '../sim/known.ts';
 import { nextRank, professionOf, professionSlots, profName, rankIndex, rankName } from '../sim/professions.ts';
 import { craftDef, craftName, craftNextRank, craftsOf, craftState, specName as craftSpecName } from '../sim/crafting.ts';
 import { activePosture, NO_POSTURE, postureDef, wantedPosture } from '../sim/posture.ts';
@@ -16,116 +15,61 @@ import { money } from '../sim/text.ts';
 import { frameClose, frameTitle, ringImg } from './frame.ts';
 import { artImg, at, esc, frameImg } from './kit.ts';
 import { renderBar } from './menubar.ts';
+import { classTabs } from '../sim/talents.ts';
 import { autoPick, NONE_TIP, waitingWhy } from './posture-model.ts';
-import { bookRows, PAGE_CELLS, pages, poisonPages, totemPages, type BookRow, type PoisonRow, type TotemRow } from './spellbook-model.ts';
+import { bookCells, bookFoot, bookTabs, cellRect, FOOT_RECT, pages, poisonPages, totemPages, type BookCell, type BookTab, type PoisonRow, type TotemRow } from './spellbook-model.ts';
 import type { App } from './types.ts';
 
 /*
- * The spellbook (K, or P), on the client's spellbook panel. Four tabs in its stone band: « Sorts », the class's lines eleven to
- * a page (each with its icon, its French name, what it is for and the rank the hero knows, or the level and the price of the
- * first, greyed, while none is; « Placer » picks a rotation line up for the action bar, « Retirer » takes it off), and the
- * class's posture (the warlock's « Démon », the druid's « Forme »…; none for the priest): one row per choice, « Choisir » casts
- * it for real, the class's totems (the shaman's: per element « Par défaut », each line and « Aucun », « Choisir » takes
- * effect at the next fight), the class's poisons (the rogue's: per hand « Par défaut », each line and « Aucun »; « Choisir » casts it for real and it stays on the weapon), and « Métiers »: a row per profession learned (its icon, its rank, the skills bar at skill / cap) and, under it, the
- * next rank. The foot strip reads the rotation on the first tab, the posture on the second, the totems on the third, the trainer's on the last. Every row carries `data-spell`
+ * The spellbook (K, or P), on the client's spellbook panel. The tabs sit in its stone band: « Général » (every learned spell the world
+ * files under no tree: a stopgap until the importer fills `ClassSpellLine.tree`), a tab per talent tree that holds a learned spell,
+ * the class's totems (the shaman's), poisons (the rogue's) and « Métiers ». A spell page is a grid of 2 × 6 cells of learned spells
+ * (ui/spellbook-model.ts `bookCells`): the icon, the French name, then « Rang N », « Passif », the use or a posture's badge. A click
+ * picks a rotation spell up (the next click on a bar slot places it) and a drag drops it on the bar (ui/spell-drag.ts); a posture's
+ * cell adopts it. The foot strip says what is picked, an empty bar, the posture or the hint. Every cell carries `data-spell`
  * (ui/spell-tip.ts draws its tooltip: the numbers at the hero's stats). The bar is the editor.
  */
 
 type Area = Parameters<typeof at>[0];
 
-/** What a line is for, in the row's small print (sim/uses.ts). */
-function useTags(r: BookRow): string {
-  const tags: string[] = [];
-  if (r.uses.has('rotation')) tags.push('Rotation');
-  if (r.uses.has('utility')) tags.push('Hors combat');
-  if (r.uses.has('road')) tags.push('Sur la route');
-  return tags.join(' · ');
-}
-
-/** One row of the « Sorts » page, on its slot area. */
-function rowHTML(app: App, r: BookRow, area: Area, shown: number | null): string {
-  const g = app.game;
-  const spell = r.known ?? spellById(g.content, r.first.id);
-  const pick = app.ui.pick;
-  const armed = !!pick && 'line' in pick && pick.line === r.line.line;
-  const rank = r.known
-    ? r.line.ranks.length > 1
-      ? `Rang ${r.known.rank}`
-      : ''
-    : `Niveau ${r.first.level} · ${money(r.first.price)}`;
-  // « Placer » only for a learned line the fight plays; an unlearned row reads its level and price and has no button.
-  let action = '';
-  if (r.known && r.uses.has('rotation')) {
-    action = r.slot !== null
-      ? `<button class="bact" data-book="remove" data-slot="${r.slot}" aria-label="Retirer ${esc(r.line.fr)} de la barre">Retirer</button>`
-      : `<button class="bact${armed ? ' on' : ''}" data-book="place" data-line="${esc(r.line.line)}" aria-label="Placer ${esc(r.line.fr)} sur la barre">${armed ? 'Annuler' : 'Placer'}</button>`;
-  }
-  const pri = shown !== null ? `<i class="bpri">${shown + 1}</i>` : '';
-  const tags = r.known ? useTags(r) : '';
-  return (
-    `<div class="brow${r.known ? '' : ' locked'}${shown !== null ? ' onbar' : ''}" style="${at(area)}" data-spell="${esc(r.line.line)}" tabindex="0">` +
-    `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${spellIcon(spell)}" alt=""></span>` +
-    `<span class="bname">${pri}${esc(r.line.fr)}${tags ? `<small class="btag">${esc(tags)}</small>` : ''}</span><span class="brank">${esc(rank)}</span>${action}</div>`
-  );
-}
-
-/** A row of the posture tab. */
-interface PostureRow {
-  /** What « Choisir » sends: a line, '' for « Par défaut », NO_POSTURE for « Aucune ». */
-  val: string;
-  /** The line, for the tooltip; absent on « Par défaut » and « Aucune ». */
-  line?: string;
-  name: string;
-  /** The small print: the rank, or the level and the price while the line is not learned. */
-  rank: string;
-  /** A line not learned yet. */
-  locked: boolean;
-  icon: string | null;
-  /** The tooltip of a row that is not a spell. */
-  stip?: string;
-}
-
-/** « Par défaut », the class's lines (learned or not) and « Aucune » (unless the class requires one). */
-function postureRows(g: Game): PostureRow[] {
-  const def = postureDef(g.content, g.player.cls)!;
-  const rows: PostureRow[] = [];
-  const auto = autoPick(g);
-  rows.push({ val: '', name: 'Par défaut', rank: auto.name, locked: false, icon: auto.spell ? spellIcon(auto.spell) : null, stip: auto.tip });
-  for (const line of def.lines) {
-    const l = lineOf(g.content, g.player.cls, line);
-    const known = knownSpell(g, line);
-    const spell = known ?? spellById(g.content, l.ranks[0].id);
-    rows.push({
-      val: line, line, name: l.fr, locked: !known, icon: spellIcon(spell),
-      rank: known ? (l.ranks.length > 1 ? `Rang ${known.rank}` : '') : `Niveau ${l.ranks[0].level} · ${money(l.ranks[0].price)}`,
-    });
-  }
-  if (!def.required) rows.push({ val: NO_POSTURE, name: 'Aucune', rank: '', locked: false, icon: null, stip: NONE_TIP });
-  return rows;
-}
-
-/** The posture tab's row, on its slot area: the choice, and its button (« Choisir », « Active », « En attente », « Choisi »). */
-function postureRowHTML(g: Game, r: PostureRow, area: Area): string {
-  const p = g.player;
+/** A posture cell's badge: « Active », « Incantation » while its cast runs, « En attente » behind a fight; '' when it is none of them. */
+export function postureBadge(g: Game, line: string): string {
+  if (activePosture(g) === line) return 'Active';
   const z = g.zone;
-  const inEffect = r.line !== undefined && activePosture(g) === r.line;
-  const pending = !!z.cast && r.line !== undefined && z.cast.line === r.line;
-  const mine = r.line === undefined && (r.val === '' ? p.posture === null : p.posture === NO_POSTURE);
-  let action: string;
-  if (r.locked) action = '';
-  else if (inEffect) action = '<button class="bact on" disabled aria-label="Posture active">Active</button>';
-  else if (pending) {
-    const running = z.phase === 'cast';
-    action = `<button class="bact on" disabled data-stip="${esc(running ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`)}" aria-label="En attente">${running ? 'Incantation' : 'En attente'}</button>`;
-  } else if (mine) action = '<button class="bact on" disabled aria-label="Choix actuel">Choisi</button>';
-  else action = `<button class="bact" data-book="posture" data-val="${esc(r.val)}" aria-label="Choisir ${esc(r.name)}">Choisir</button>`;
-  const attrs = r.line ? ` data-spell="${esc(r.line)}"` : r.stip ? ` data-stip="${esc(r.stip)}"` : '';
-  const icon = r.icon ? `<img class="px" src="${r.icon}" alt="">` : '';
+  if (z.cast && z.cast.line === line) return z.phase === 'cast' ? 'Incantation' : 'En attente';
+  return '';
+}
+
+/** One cell of a spell page, on its grid rectangle. */
+function cellHTML(app: App, c: BookCell, i: number): string {
+  const g = app.game;
+  const pick = app.ui.pick;
+  const picked = !!pick && 'line' in pick && pick.line === c.line.line;
+  let sub = esc(c.sub);
+  let attrs = '';
+  if (c.kind === 'rotation') attrs = ` data-pick="${esc(c.line.line)}"`;
+  else if (c.kind === 'posture') {
+    const badge = postureBadge(g, c.line.line);
+    sub = badge ? `<span class="bbadge${badge === 'Active' ? ' on' : ''}">${badge}</span>` : '';
+    attrs = ` data-book="posture" data-val="${esc(c.line.line)}"`;
+  }
+  const chk = c.slot !== null ? `<i class="bchk">${c.slot + 1}</i>` : '';
   return (
-    `<div class="brow${r.locked ? ' locked' : ''}${inEffect || mine ? ' onbar' : ''}" style="${at(area)}"${attrs} tabindex="0">` +
-    `<span class="bwell">${artImg(art('spellWell'), 'bw')}${icon}</span>` +
-    `<span class="bname">${esc(r.name)}</span><span class="brank">${esc(r.rank)}</span>${action}</div>`
+    `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${at(cellRect(i))}" data-spell="${esc(c.line.line)}"${attrs} tabindex="0">` +
+    `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${spellIcon(c.spell)}" alt=""></span>` +
+    `<span class="bname">${esc(c.line.fr)}</span><span class="bsub">${sub}</span>${chk}</div>`
   );
+}
+
+/** A row of the posture choice, for the foot's buttons. */
+function postureButtons(g: Game): string {
+  const def = postureDef(g.content, g.player.cls)!;
+  const p = g.player;
+  const btn = (val: string, label: string, mine: boolean, tip: string): string =>
+    mine
+      ? `<button class="bact on" disabled data-stip="${esc(tip)}" aria-label="${label} (choix actuel)">Choisi</button>`
+      : `<button class="bact" data-book="posture" data-val="${esc(val)}" data-stip="${esc(tip)}" aria-label="${label}">${label}</button>`;
+  return btn('', 'Par défaut', p.posture === null, autoPick(g).tip) + (def.required ? '' : btn(NO_POSTURE, 'Aucune', p.posture === NO_POSTURE, NONE_TIP));
 }
 
 /** The totems tab's row, on its slot area: the choice and its button (« Choisir », « Choisi »). */
@@ -266,20 +210,18 @@ export function spellbookFramed(app: App, f: Art): string {
   const bar = playedBar(g);
   const def = postureDef(g.content, p.cls);
   const totems = totemsDef(g.content, p.cls);
-  if (!def && app.ui.bookTab === 'posture') app.ui.bookTab = 'spells';
-  if (!totems && app.ui.bookTab === 'totems') app.ui.bookTab = 'spells';
   const poisons = poisonsDef(g.content, p.cls);
-  if (!poisons && app.ui.bookTab === 'poisons') app.ui.bookTab = 'spells';
+  const tabs = bookTabs(g.content, p.cls, p.race, known);
+  // A stale tab (one the book no longer holds: an emptied tree) falls back to « Général ».
+  if (!tabs.includes(app.ui.bookTab)) app.ui.bookTab = 'general';
   const tab = app.ui.bookTab;
   const shown = barViewOf(g).cells;
   let rowsHTML: string;
-  // The page shown and the tab's page count: one page on the tabs that don't turn (the posture, « Métiers »).
+  // The page shown and the tab's page count: one page on « Métiers ».
   let page = 0;
   let count = 1;
   if (tab === 'professions') {
     rowsHTML = professionsHTML(g, A);
-  } else if (tab === 'posture' && def) {
-    rowsHTML = postureRows(g).map((r, i) => postureRowHTML(g, r, A[`slot${i + 1}`])).join('');
   } else if (tab === 'totems' && totems) {
     // One page per element.
     const all = totemPages(g);
@@ -293,33 +235,31 @@ export function spellbookFramed(app: App, f: Art): string {
     count = all.length;
     rowsHTML = all[page].map((r, i) => poisonRowHTML(g, r, A[`slot${i + 1}`])).join('');
   } else {
-    // The posture, totem and poison lines are on the other tabs: the spells here are the rotation's, the utilities' and the road's.
-    const all = pages(bookRows(g.content, p.cls, known, bar).filter((r) => (!r.line.races || r.line.races.includes(p.race)) && !r.uses.has('posture') && !r.uses.has('totem') && !r.uses.has('poison')), PAGE_CELLS - 1);
+    const all = pages(bookCells(g.content, p.cls, p.race, known, bar, tab));
     page = app.ui.bookPage = Math.min(app.ui.bookPage, all.length - 1);
     count = all.length;
-    rowsHTML = all[page]
-      .map((r, i) => {
-        const idx = shown.findIndex((c) => c.line === r.line);
-        return rowHTML(app, r, A[`slot${i + 1}`], idx >= 0 ? idx : null);
-      })
-      .join('');
+    rowsHTML = all[page].map((c, i) => cellHTML(app, c, i)).join('');
   }
-  const tabBtn = (id: 'spells' | 'posture' | 'totems' | 'poisons' | 'professions', label: string): string =>
-    `<button class="cat ftab${tab === id ? ' on' : ''}" data-book="tab" data-tab="${id}" role="tab" aria-selected="${tab === id}">${esc(label)}</button>`;
-  const tabs = `<div class="ftabs" role="tablist">${tabBtn('spells', 'Sorts')}${def ? tabBtn('posture', def.label) : ''}${totems ? tabBtn('totems', totems.label) : ''}${poisons ? tabBtn('poisons', poisons.label) : ''}${tabBtn('professions', 'Métiers')}</div>`;
-  const head = `<div class="bhead" style="${at(A.tabs)}">${tabs}</div>`;
+  const tabBtn = (id: BookTab): string => {
+    const on = tab === id;
+    const attrs = `class="cat ftab${typeof id === 'number' ? ' tree' : ''}${on ? ' on' : ''}" data-book="tab" data-tab="${id}" role="tab" aria-selected="${on}"`;
+    if (typeof id === 'number') {
+      const t = classTabs(g.content, p.cls).find((x) => x.id === id)!;
+      return `<button ${attrs} data-stip="${esc(t.name)}" aria-label="${esc(t.name)}"><img class="px" src="${spellIcon({ icon: t.icon })}" alt=""></button>`;
+    }
+    const label = id === 'general' ? 'Général' : id === 'totems' ? totems!.label : id === 'poisons' ? poisons!.label : 'Métiers';
+    return `<button ${attrs}>${esc(label)}</button>`;
+  };
+  const head = `<div class="bhead" style="${at(A.tabs)}"><div class="ftabs" role="tablist">${tabs.map(tabBtn).join('')}</div></div>`;
+  const onSpells = tab !== 'professions' && tab !== 'totems' && tab !== 'poisons';
+  const postureFoot = onSpells && tab === 'general' && !!def && !def.bar;
   let foot: string;
-  let hint: string;
+  let hint = '';
+  let buttons = '';
   if (tab === 'professions') {
     const n = professionSlots(p);
     foot = `<b>Métiers</b> ${n} sur ${CONFIG.professions.max}`;
     hint = 'Deux métiers principaux au plus. La compétence monte à chaque récolte sur la route ; les rangs s’achètent chez l’entraîneur des métiers, en ville.';
-  } else if (tab === 'posture' && def) {
-    const now = activePosture(g);
-    const wants = wantedPosture(g);
-    const next = wants !== now && g.zone.cast ? ` → ${esc(wants ? lineOf(g.content, p.cls, wants).fr : 'aucune')}` : '';
-    foot = `<b>${esc(def.label)} :</b> ${esc(now ? lineOf(g.content, p.cls, now).fr : 'aucune')}${next}`;
-    hint = 'Choisir lance le sort pour de bon : tu t’arrêtes le temps de l’incantation et tu paies son coût. Pendant un combat, elle attend la fin.';
   } else if (tab === 'totems' && totems) {
     const names = Object.values(wantedTotems(g)).map((l) => lineOf(g.content, p.cls, l).fr);
     foot = `<b>${esc(totems.label)} :</b> ${esc(names.join(' · ') || 'aucun')}`;
@@ -330,9 +270,20 @@ export function spellbookFramed(app: App, f: Art): string {
     foot = `<b>${esc(poisons.label)} :</b> ${esc(names.join(' · ') || 'aucune arme')}`;
     hint = 'Une arme, un poison : Choisir lance l’incantation pour de bon (tu t’arrêtes le temps qu’elle dure), puis le poison reste sur l’arme jusqu’au changement. Pendant un combat, elle attend la fin.';
   } else {
-    foot = `<b>Rotation</b> ${shown.map((c, i) => `<span><i>${i + 1}</i> ${esc(c.line.fr)}</span>`).join('') || '<span class="off">aucun sort sur la barre</span>'}`;
-    hint = app.ui.pick && 'line' in app.ui.pick ? 'Clique sur un emplacement de la barre pour y placer le sort.' : 'Priorité : le combat joue les sorts dans l’ordre de la barre.';
+    const what = bookFoot(!!app.ui.pick && 'line' in app.ui.pick, shown.length);
+    if (what === 'pick') foot = 'Clique un emplacement de la barre (clic droit : annuler).';
+    else if (what === 'empty') foot = 'Barre vide : glisse un sort sur la barre.';
+    else if (postureFoot) {
+      const now = activePosture(g);
+      const wants = wantedPosture(g);
+      const next = wants !== now && g.zone.cast ? ` → ${esc(wants ? lineOf(g.content, p.cls, wants).fr : 'aucune')}` : '';
+      foot = `<b>${esc(def!.label)} :</b> ${esc(now ? lineOf(g.content, p.cls, now).fr : 'aucune')}${next}`;
+      hint = 'Choisir lance le sort pour de bon : tu t’arrêtes le temps de l’incantation et tu paies son coût. Pendant un combat, elle attend la fin.';
+    } else foot = 'Glisse un sort sur la barre : l’ordre de la barre est la priorité.';
+    if (postureFoot) buttons = postureButtons(g);
   }
+  const [fx, fy, fw, fh] = FOOT_RECT;
+  const half = Math.floor(fw / 2);
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
@@ -340,39 +291,45 @@ export function spellbookFramed(app: App, f: Art): string {
     frameClose('wSpell', A.close) +
     head +
     rowsHTML +
-    // The foot strip on the page's last slot, the pager under it at the very bottom.
-    `<div class="brot" style="${at(A[`slot${PAGE_CELLS}`])}" data-stip="${esc(hint)}">${foot}</div>` +
+    // The foot strip: the text on the left half, the small buttons on the right half; the pager under it at the very bottom.
+    `<div class="bfoot" style="${at([fx, fy, half, fh])}"${hint ? ` data-stip="${esc(hint)}"` : ''}>${foot}</div>` +
+    (buttons ? `<div class="bfoot-b" style="${at([fx + half, fy, fw - half, fh])}">${buttons}</div>` : '') +
     pager(page, count, A.rotation)
   );
 }
 
 /**
- * The spellbook's clicks (delegated on the screen): the tabs, « Choisir » (the posture, a totem), the page arrows, « Placer » (picks the
- * line up, or places it on the slot already picked) and « Retirer »; true when the click was one of them.
+ * The spellbook's clicks (delegated on the screen): the tabs, « Choisir » (the posture, a totem), the page arrows and a rotation cell (picks the
+ * line up, or places it on the slot already picked); true when the click was one of them.
  */
 export function bookClick(app: App, target: Element, redraw: () => void): boolean {
+  const ui = app.ui;
+  // A rotation cell: the click places it on the slot already picked, else picks it up (or puts it down again).
+  const cell = target.closest<HTMLElement>('#wSpell [data-pick]');
+  if (cell) {
+    const line = cell.dataset.pick!;
+    const pick = ui.pick;
+    if (pick && 'slot' in pick) {
+      ui.pick = null;
+      app.send({ type: 'placeSpell', line, slot: pick.slot });
+    } else ui.pick = pick && 'line' in pick && pick.line === line ? null : { line };
+    renderBar(app);
+    redraw();
+    return true;
+  }
   const b = target.closest<HTMLElement>('[data-book]');
   if (!b || !b.closest('#wSpell')) return false;
   const act = b.dataset.book;
-  const ui = app.ui;
   if (act === 'tab') {
     const t = b.dataset.tab;
-    ui.bookTab = t === 'posture' || t === 'totems' || t === 'poisons' || t === 'professions' ? t : 'spells';
+    ui.bookTab = t === 'general' || t === 'totems' || t === 'poisons' || t === 'professions' ? t : Number(t);
+    ui.bookPage = 0;
   }
   else if (act === 'posture') app.send({ type: 'setPosture', line: b.dataset.val === '' ? null : b.dataset.val! });
   else if (act === 'totem') app.send({ type: 'setTotem', element: b.dataset.el as TotemElement, line: b.dataset.val === '' ? null : b.dataset.val! });
   else if (act === 'poison') app.send({ type: 'setPoison', hand: b.dataset.hand as PoisonHand, line: b.dataset.val === '' ? null : b.dataset.val! });
   else if (act === 'prev') ui.bookTab === 'totems' ? (ui.totemPage = Math.max(0, ui.totemPage - 1)) : ui.bookTab === 'poisons' ? (ui.poisonPage = Math.max(0, ui.poisonPage - 1)) : (ui.bookPage = Math.max(0, ui.bookPage - 1));
   else if (act === 'next') ui.bookTab === 'totems' ? ui.totemPage++ : ui.bookTab === 'poisons' ? ui.poisonPage++ : ui.bookPage++;
-  else if (act === 'remove') app.send({ type: 'removeSlot', slot: Number(b.dataset.slot) });
-  else if (act === 'place') {
-    const line = b.dataset.line!;
-    const pick = ui.pick;
-    if (pick && 'slot' in pick) {
-      ui.pick = null;
-      app.send({ type: 'placeSpell', line, slot: pick.slot });
-    } else ui.pick = pick && 'line' in pick && pick.line === line ? null : { line };
-  }
   renderBar(app);
   redraw();
   return true;

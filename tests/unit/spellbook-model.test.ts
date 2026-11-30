@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { barCells, BOOK_GRID, bookCells, bookRows, bookTabs, cellRect, dropAction, highestRank, linesFor, PAGE_CELLS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
+import { barCells, BOOK_GRID, bookCells, bookFoot, bookRows, bookTabs, cellRect, dropAction, highestRank, linesFor, PAGE_CELLS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { barViewOf } from '../../src/sim/bar-cells.ts';
 import { knownSet } from '../../src/sim/known.ts';
 import { Game } from '../../src/sim/game.ts';
 import { withTalents } from './helpers/talents.ts';
@@ -213,5 +214,17 @@ describe('dropAction', () => {
     expect(dropAction({ slot: 1 }, { slot: 1 }, [])).toBeNull();
     expect(dropAction({ slot: 1 }, 'off', [])).toEqual({ type: 'removeSlot', slot: 1 });
     expect(dropAction({ line: 'Fireball' }, 'off', [])).toBeNull();
+  });
+});
+
+describe('the foot strip’s priority', () => {
+  it('a picked spell first, then « Barre vide » for a bar arranged to nothing, else the hint', () => {
+    const g = new Game({ seed: 1, content: CONTENT, save: trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' }) });
+    expect(bookFoot(false, barViewOf(g).cells.length)).toBe('hint');
+    for (let i = 0; i < 10; i++) g.dispatch({ type: 'removeSlot', slot: i });
+    expect(g.player.bar?.every((n) => n === null)).toBe(true);
+    expect(barViewOf(g).cells).toEqual([]);
+    expect(bookFoot(false, barViewOf(g).cells.length)).toBe('empty');
+    expect(bookFoot(true, 0)).toBe('pick');
   });
 });
