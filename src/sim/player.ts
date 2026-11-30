@@ -659,7 +659,13 @@ export function mateGot(g: Game, m: Mate, it: Item): void {
 /** The hero's class can wear it at some level (items.ts wearLevel), even if their spec has no use for it; a bag, when it adds cells (bags.ts). */
 export const wearable = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : wearLevel(it, g.content, g.player.cls, g.player.talents) !== null);
 /** Worth wearing: a better piece for the spec (items.ts isUpgrade), one for a slot with nothing in it (fillsSlot), or a bag that adds cells (bags.ts bagUp). */
-export const isUp = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : isUpgrade(g.player, it, g.content) || fillsSlot(g.player, it, g.content));
+/** The slots auto-equip leaves alone: the worn commission, where the loot wants it (#34), so a new trinket doesn't push it out. upGain and isJunk stay unlocked. */
+const autoLocked = (g: Game): readonly SlotKey[] => {
+  const slot = commissionPlace(g) ? wornCommission(g) : null;
+  return slot ? [slot] : [];
+};
+
+export const isUp = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : isUpgrade(g.player, it, g.content, undefined, autoLocked(g)) || fillsSlot(g.player, it, g.content));
 /** Fit score gained by equipping it where it fits best (negative if worse), or null if the spec has no use for it or it can't be worn yet. */
 export const upGain = (g: Game, it: Item): number | null => (usable(g, it) || fillsSlot(g.player, it, g.content) ? (bestSlot(g.player, it, g.content)?.gain ?? null) : null);
 
@@ -751,7 +757,8 @@ const waiting = new WeakMap<Game, Item[]>();
 
 /** The auto-equip's own line and move: the one rule of a pick-up and of the end of a fight. */
 function autoWear(g: Game, it: Item): void {
-  equip(g, it, true);
+  const locked = autoLocked(g);
+  equip(g, it, true, locked.length && !isBag(it) ? bestSlot(g.player, it, g.content, undefined, locked)?.slot : undefined);
   g.say(msg`Tu équipes automatiquement ${it} (score ${gearScore(g.player, g.content)}).`, 'dim', 'loot');
 }
 
@@ -1120,7 +1127,7 @@ export function addBag(g: Game, it: Item, quiet = false): boolean {
   // (A bag is worn by bagPut.)
   const up = p.autoEquip && !isBag(it) && isUp(g, it);
   // An upgrade of armor won in a fight stays in the bag and is worn when the fight ends (wearWaiting); a weapon is worn at once.
-  const slot = up && inFight(g) ? bestSlot(p, it, g.content)?.slot : undefined;
+  const slot = up && inFight(g) ? bestSlot(p, it, g.content, undefined, autoLocked(g))?.slot : undefined;
   if (up && !(slot && armorSlot(slot))) {
     p.bag.push(it);
     autoWear(g, it);

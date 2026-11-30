@@ -321,11 +321,12 @@ export function holdsShield(cls: ClassId, role: Role): boolean {
  * of the gear that stays counted under the cap. Null when the class can't wear it (canWear: armor type, class lock, weapon skills), it has no slot,
  * or the hero's level is too low.
  */
-export function bestSlot(p: Dressed, it: Item, content: Content, resist?: ValueContext['resist']): { slot: SlotKey; gain: number } | null {
+export function bestSlot(p: Dressed, it: Item, content: Content, resist?: ValueContext['resist'], locked?: readonly SlotKey[]): { slot: SlotKey; gain: number } | null {
   if (!canWear(it, content, p.cls, p.level, p.talents) || p.level < (it.req ?? 0)) return null;
   if (it.hand === 'two' && holdsShield(p.cls, p.role)) return null;
   let best: { slot: SlotKey; gain: number } | null = null;
   for (const slot of fitSlots(it, content, p.cls)) {
+    if (locked?.includes(slot)) continue;
     const out: string[] = [slot];
     if (slot === 'weapon' && it.hand === 'two') out.push('offhand');
     const ctx = resist ? { ...wornHit(p.equipment, out), resist } : wornHit(p.equipment, out);
@@ -339,10 +340,10 @@ export function bestSlot(p: Dressed, it: Item, content: Content, resist?: ValueC
  * Wanted by the hero's spec at their level (`wants`) and a better fit score than what it would replace. A piece the hero
  * can wear but that doesn't suit the spec (a Holy paladin's Strength plate) is never an upgrade; they can still put it on.
  * Nor is an off-hand piece that would take a two-hander's place: however good its score, it leaves the main hand empty and the hero
- * fighting with their fists.
+ * fighting with their fists. `locked`: slots the pick leaves alone (the worn commission, player.ts autoLocked).
  */
-export function isUpgrade(p: Dressed, it: Item, content: Content, resist?: ValueContext['resist']): boolean {
-  const at = bestSlot(p, it, content, resist);
+export function isUpgrade(p: Dressed, it: Item, content: Content, resist?: ValueContext['resist'], locked?: readonly SlotKey[]): boolean {
+  const at = bestSlot(p, it, content, resist, locked);
   return wants(it, content, p.cls, p.role, p.level, p.talents) && (at?.gain ?? 0) > 0 && !(at?.slot === 'offhand' && twoHanded(p.equipment.weapon));
 }
 
