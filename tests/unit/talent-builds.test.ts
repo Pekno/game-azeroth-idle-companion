@@ -8,8 +8,11 @@ import { Game } from '../../src/sim/game.ts';
 import { simulate } from '../../src/sim/headless.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { resolvePosture } from '../../src/sim/posture.ts';
-import { buildPoints, buildVariant, legal, npcTalents, pointsAt, spent } from '../../src/sim/talents.ts';
+import { buildLines, buildPoints, buildVariant, legal, npcTalents, npcVariant, pointsAt, spent } from '../../src/sim/talents.ts';
 import type { Role } from '../../src/sim/types.ts';
+import { applyForm } from '../../src/sim/combat/index.ts';
+import { ROTATION_SLOTS } from '../../src/sim/bar.ts';
+import { dummy, fightOf, mate } from './helpers/combat.ts';
 import { CONTENT } from './helpers/content.ts';
 import { FILLERS, picksOf, withBuilds, type BuildFixture } from './helpers/talent-builds.ts';
 import { FIXTURE_IDS as ID, withTalents } from './helpers/talents.ts';
@@ -231,5 +234,32 @@ describe('the headless pilot spends the points along variant 0', () => {
     simulate(g, 1_000, { talents: true });
     expect(spent(g.player.talents)).toBe(21);
     expect((g.journal.find((j) => j.cmd.type === 'learnTalents')!.cmd as { picks: number[] }).picks).toEqual(a.slice(1, 21));
+  });
+});
+
+describe('the warrior’s DPS builds cast Rend', () => {
+  const name = (variant: number): string => {
+    for (let i = 0; i < 500; i++) if (npcVariant(CONTENT, 'Guerrier', 'dps', `Rendeur${i}`) === variant) return `Rendeur${i}`;
+    throw new Error(`no name for variant ${variant}`);
+  };
+
+  it.each([0, 1])('has Rend before Heroic Strike in the first ROTATION_SLOTS lines of variant %i, and no Cleave', (variant) => {
+    const who = name(variant);
+    const talents = npcTalents(CONTENT, 'Guerrier', 'dps', who, 60);
+    const bar = buildLines(CONTENT, 'Guerrier', 'dps', talents, npcVariant(CONTENT, 'Guerrier', 'dps', who)).slice(0, ROTATION_SLOTS);
+    expect(bar).toContain('Rend');
+    expect(bar).toContain('Heroic Strike');
+    expect(bar.indexOf('Rend')).toBeLessThan(bar.indexOf('Heroic Strike'));
+    expect(bar).not.toContain('Cleave');
+  });
+
+  it('casts Rend alone in Battle Stance within 30 s (arms build)', () => {
+    // (`mate` stands in the grouped stance, Berserker; a hero alone is in Battle Stance.)
+    const u = mate('Guerrier', 60, 'dps', name(0), null, undefined, { talents: true, id: 'W' });
+    applyForm(u, 'battle');
+    u.pow = u.powMax;
+    const f = fightOf([u], [dummy(60, { id: 'foe0' })], 3, true);
+    f.advance(30_000);
+    expect(f.log.some((r) => r.kind === 'cast' && r.by === u.id && CONTENT.spells[r.spell]?.name === 'Rend')).toBe(true);
   });
 });
