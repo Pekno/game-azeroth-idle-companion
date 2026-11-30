@@ -1906,8 +1906,7 @@ export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
         if (after) hits++;
       }
     }
-    if (wasRun && (wasRun.summary || !g.run) && !counted.has(wasRun)) {
-      counted.add(wasRun);
+    if (wasRun && (wasRun.summary || !g.run)) {
       if (wasRun.summary === 'done') {
         done.push({ id: wasRun.dungeon.id, wipes: wasRun.wipes, minutes: wasRun.el / MIN, won: wasRun.won.filter((it) => set.pieces.some((p) => p.item === it.id)).length });
       }
