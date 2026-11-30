@@ -415,9 +415,11 @@ describe('the rest after a wipe', () => {
     const from = g.combat.seq;
     for (let t = 0; t < 200; t += CONFIG.tickMs) g.step();
     expect(recordsSince(g.combat, from).filter((x) => x.kind === 'cast')).toHaveLength(0);
-    expect(healer.mana).toBeGreaterThan(0);
+    expect(healer.mana).toBeGreaterThan(0); // it rose from 0: the healer drinks
+    const dry = healer.mana;
+    for (let t = 0; t < 2000; t += CONFIG.tickMs) g.step();
+    expect(healer.mana).toBeGreaterThan(dry);
     expect(restMs(g, r)).toBeLessThan(5 * MIN);
-    expect(healer.mana).toBeGreaterThan(0);
     expect(r.mode).toBe('fight');
   });
 
