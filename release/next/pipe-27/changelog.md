@@ -1,0 +1,1 @@
+- L'estimation des combats compte désormais ce que les talents déclenchent (effets aléatoires et talents à script) : les zones conseillées et « ton équipement tient ≈ N étapes » collent mieux à ce que ton héros vaut vraiment, surtout pour le voleur.
