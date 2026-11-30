@@ -146,7 +146,7 @@ describe('what a pull is', () => {
     const f = r.fight!;
     const shown = f.foeIds.map((id, i) => {
       const c = f.combat.units.get(id)!.creature!;
-      expect(foeSpecAt(r, i)).toEqual({ display: c.display });
+      expect(foeSpecAt(r, i)).toEqual({ display: c.display, look: String(c.display) });
       expect(foeNameAt(r, i)).toBe(c.name);
       return c.display;
     });
@@ -157,7 +157,7 @@ describe('what a pull is', () => {
     const boss = r.map.route.find((n) => n.t === 'boss')!;
     r.fight = null;
     easyFight(g, boss);
-    expect(foeSpecAt(r, 0)).toEqual({ display: boss.def!.look.display });
+    expect(foeSpecAt(r, 0)).toEqual({ display: boss.def!.look.display, look: String(boss.def!.look.display) });
     expect(foeNameAt(r, 0)).toBe(boss.name);
   });
 
