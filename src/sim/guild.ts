@@ -516,7 +516,7 @@ export function placeBlock(g: Game): string | null {
 }
 
 /** The charter (the `charter` command, at the Town): five recruits sign it and the guild is founded: they are its members already, never on trial. */
-export function foundGuild(g: Game): boolean {
+export function foundGuild(g: Game, weekId: string): boolean {
   const p = g.player;
   const why = charterBlock(g);
   if (why) {
@@ -526,6 +526,7 @@ export function foundGuild(g: Game): boolean {
   const price = charterPrice(g);
   p.gold -= price;
   p.guild.founded = true;
+  p.guild.foundedWeek = weekId.trim().slice(0, 40) || undefined;
   p.guild.places = clamp(p.guild.places, 1, MAX_PLACES);
   // The recruits signed the charter: they were never on trial, they are full members of the founded guild.
   const names = g.members.map((m) => m.name);

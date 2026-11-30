@@ -25,7 +25,7 @@ import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
 import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setOutingSteps, setRestock } from './road.ts';
-import { raidChoose, setLootRule, startRaid } from './raid.ts';
+import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
 import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
@@ -137,7 +137,7 @@ export type Command =
    */
   | { type: 'useItem'; bagIndex: number; replace?: boolean }
   /** The Town's registrar (only while the Town window is open, like `buy`): the charter, the next roster tier, a place. */
-  | { type: 'charter' }
+  | { type: 'charter'; weekId?: string }
   | { type: 'buyTier' }
   | { type: 'buyPlace' }
   /** The wishlist (item template ids of the world) and the random queue's « Préférer ma liste de souhaits ». */
@@ -346,7 +346,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setAutoBuffs': return setAutoBuffs(g, c.on);
     case 'keepFor': return setKeepFor(g, c.faction, c.on);
     case 'useItem': return useItem(g, c.bagIndex, c.replace === true);
-    case 'charter': return foundGuild(g);
+    case 'charter': return foundGuild(g, c.weekId || gameWeek(g.time));
     case 'buyTier': return buyTier(g);
     case 'buyPlace': return buyPlace(g);
     case 'wish': return wish(g, c.item);

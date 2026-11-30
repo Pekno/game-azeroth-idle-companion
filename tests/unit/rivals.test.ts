@@ -6,7 +6,9 @@ import { guildTagOf } from '../../src/sim/guild.ts';
 import { companionMate, meMate, newMember } from '../../src/sim/members.ts';
 import { playerName } from '../../src/sim/names.ts';
 import { enemyGuild, type PvpEnemy } from '../../src/sim/pvp.ts';
-import { rivalGuild } from '../../src/sim/rivals.ts';
+import { rivalGuild, weekOrdinal, weeksSince } from '../../src/sim/rivals.ts';
+import { gameWeek } from '../../src/sim/raid.ts';
+import { veteranSave } from './helpers/gear.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { createRun } from '../../src/sim/run.ts';
 import { curve } from '../../src/sim/scale.ts';
@@ -161,5 +163,43 @@ describe('the other guilds: the base', () => {
     expect(problems((l) => l.horde.push(l.alliance[0]))).not.toEqual([]);
     expect(problems((l) => l.horde.push('x'.repeat(CONFIG.guild.nameMax + 1)))).not.toEqual([]);
     expect(problems((l) => l.horde.push(CONTENT.guildDefaultName))).not.toEqual([]);
+  });
+});
+
+describe('the week clock', () => {
+  it('counts ISO weeks across a year of 53 weeks', () => {
+    expect(weekOrdinal('2027-W01')! - weekOrdinal('2026-W53')!).toBe(1);
+    expect(weekOrdinal('2026-W02')! - weekOrdinal('2026-W01')!).toBe(1);
+    expect(weekOrdinal('2025-W01')! - weekOrdinal('2024-W52')!).toBe(1);
+    expect(weeksSince('2026-W53', '2027-W02')).toBe(2);
+    expect(weeksSince('2026-W10', '2026-W08')).toBe(0);
+  });
+
+  it('reads a digits id as its number and anything else as unknown', () => {
+    expect(weekOrdinal('12')).toBe(12);
+    expect(weekOrdinal('hier')).toBeNull();
+    expect(weekOrdinal('2026-W54')).toBeNull();
+    expect(weeksSince('3', '10')).toBe(7);
+    expect(weeksSince('3', '2026-W10')).toBe(0);
+    expect(weeksSince(undefined, '10')).toBe(0);
+  });
+
+  const found = (weekId?: string): Game => {
+    const g = new Game({ content: CONTENT, seed: 3, save: veteranSave(CONTENT) });
+    for (let i = 0; i < CONFIG.guild.charter.signatures; i++) g.player.guild.members.push(meMateless(g, i));
+    g.player.gold = 10_000;
+    g.zone.shop = { t: 0 };
+    expect(g.dispatch(weekId ? { type: 'charter', weekId } : { type: 'charter' })).toBe(true);
+    return g;
+  };
+  const meMateless = (g: Game, i: number) => {
+    const m = newMember(g, new Rng(i + 1), 'dps', true);
+    return { ...m, loyalty: 70, online: true, trial: false, dkp: 0, pace: 1, level: m.level } as never;
+  };
+
+  it('the charter founds the guild in the given week, or in the game’s own week without one', () => {
+    expect(found('2026-W20').player.guild.foundedWeek).toBe('2026-W20');
+    const g = found();
+    expect(g.player.guild.foundedWeek).toBe(gameWeek(g.time));
   });
 });
