@@ -116,12 +116,15 @@ export interface TownView {
   heroV: number;
   /** The view's scroll pace toward `goal` (px per real ms). */
   oxV: number;
+  /** The walk is not over: the window's idle countdown holds while it is (ui/app.ts). */
+  walking: boolean;
 }
 
 /** One frame of the walk to `goal` (null: none, the walk's state is dropped): the pace is fixed when the goal is set, and again when it changes. */
 export function walkTown(T: TownView, goal: string | null, heroTo: number, oxTo: number, dt: number): void {
   if (goal === null) {
     T.goal = null;
+    T.walking = false;
     return;
   }
   if (goal !== T.goal) {
@@ -131,6 +134,7 @@ export function walkTown(T: TownView, goal: string | null, heroTo: number, oxTo:
   }
   T.hero = toward(T.hero, heroTo, T.heroV * dt);
   T.ox = toward(T.ox, oxTo, T.oxV * dt);
+  T.walking = T.hero !== heroTo || T.ox !== oxTo;
 }
 
 /**

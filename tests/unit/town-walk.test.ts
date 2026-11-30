@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { walkPace, walkTown, WALK_CAP_MS, type TownView } from '../../src/render/inn-scene.ts';
 import { ROAD_SPEED } from '../../src/render/walk.ts';
 
-const fresh = (): TownView => ({ ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0 });
+const fresh = (): TownView => ({ ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false });
 const DT = 50;
 /** Steps until the hero reaches `to` (or 100,000 steps), returns the elapsed ms. */
 const walk = (T: TownView, goal: string, to: number): number => {
@@ -42,5 +42,17 @@ describe('the Town walk', () => {
     const T = { ...fresh(), hero: 40, ox: 10, goal: 'a' };
     walkTown(T, null, 500, 500, DT);
     expect([T.hero, T.ox, T.goal]).toEqual([40, 10, null]);
+  });
+});
+
+describe('the walk holds the window open', () => {
+  it('is walking until both have arrived, and not after', () => {
+    const T = fresh();
+    walkTown(T, 'inn', 100, 50, 50);
+    expect(T.walking).toBe(true);
+    for (let i = 0; i < 200; i++) walkTown(T, 'inn', 100, 50, 50);
+    expect(T.walking).toBe(false);
+    walkTown(T, null, 0, 0, 0);
+    expect(T.walking).toBe(false);
   });
 });
