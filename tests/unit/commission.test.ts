@@ -3,6 +3,7 @@ import type { Content, LootRow } from '../../src/content/types.ts';
 import { carriedCommission, commissionPlace, commissionPlaces, wornCommission } from '../../src/sim/commission.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
+import { beginCatchUp, endCatchUp, playCatchUp } from '../../src/sim/offline.ts';
 import { bestSlot, isUpgrade } from '../../src/sim/items.ts';
 import { addBag, dressCommission, isJunk } from '../../src/sim/player.ts';
 import type { Item } from '../../src/sim/types.ts';
@@ -205,4 +206,50 @@ describe('dressCommission', () => {
     }
     expect(bestSlot(g.player, strong, s.content, undefined, ['trinket', 'trinket2'])).toBeNull();
   });
+});
+
+describe('the Seal of the Dawn and the absence', () => {
+  it('bestSlot takes the commission and the Seal of the Dawn for a level-60 hero, and their req never makes it null', () => {
+    const content = cloneContent();
+    const g = new Game({ seed: 3, content, save: trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }) });
+    g.player.level = 60;
+    // (The world keeps only the commission of the items giving the aura: the Seal of the Dawn is its clone here.)
+    content.items['item:13209'] = { ...content.items[COMMISSION], id: 'item:13209', name: 'Seal of the Dawn' } as Item;
+    for (const id of [COMMISSION, 'item:13209']) {
+      const it = { ...content.items[id] } as Item;
+      expect(it.slot).toBe('trinket');
+      expect(bestSlot(g.player, it, content)).not.toBeNull();
+    }
+  });
+
+  it('the dungeons played in absence drop a worn-gated item only to a hero who wears the commission', () => {
+    // (A purple one, so the catch-up's count by quality tells it: the dungeons' trash drops none of its own at this level.)
+    const SCOURGE = Object.values(cloneContent().items).find((i) => i.quality === 'purple' && !i.slot)!.id as string;
+    const play = (carry: boolean): number => {
+      const s = setup();
+      const content = s.content;
+      const tables = new Set<string>();
+      for (const d of content.dungeons) for (const p of d.packs) for (const m of p.mobs) tables.add(m.loot);
+      for (const t of tables) content.lootTables[t] = { ...content.lootTables[t], rows: [...(content.lootTables[t]?.rows ?? []), { chance: 100, item: SCOURGE, cond: 'cond:c' }] };
+      const g = new Game({ seed: 11, content, save: trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }) });
+      g.player.level = 60;
+      g.player.autoEquip = true;
+      g.settings.awayDungeons = true;
+      g.settings.innShop = false;
+      if (carry) g.player.bag.push({ ...content.items[COMMISSION] } as Item);
+      // (Heard in the chat: the gated row drops at 100 %, so every pull of a hero who wears the commission says the item.)
+      let heard = 0;
+      const say = g.say.bind(g);
+      g.say = ((line: unknown, ...rest: unknown[]) => {
+        if (JSON.stringify(line)?.includes(SCOURGE)) heard++;
+        return (say as (...a: unknown[]) => unknown)(line, ...rest);
+      }) as typeof g.say;
+      const run = beginCatchUp(g, 3 * 60 * 60_000)!;
+      playCatchUp(run);
+      endCatchUp(run);
+      return heard;
+    };
+    expect(play(false)).toBe(0);
+    expect(play(true)).toBeGreaterThan(0);
+  }, 60_000);
 });
