@@ -31,10 +31,15 @@ const LEVEL = 58;
 const BOUND: Record<ClassId, number> = {
   Chasseur: 0.05,
   'Démoniste': 0.05,
+  // Step 8: the druid's -6.3 % is the engine's rotation, not a priced line. Line by line (12 fights, build 0 at 58, the healer role the solo style gives):
+  // the engine casts Wrath 0.45 a second against the estimate's 0.57, because it spends the time between on Rejuvenation (0.17 a second) and Swiftmend, on itself.
+  // The estimate prices damage lines only. Left as measured; a follow-up issue (see the notes' ## Open).
   Druide: 0.1,
   Guerrier: 0.05,
   Mage: 0.15,
   Paladin: 0.1,
+  // Step 8: the priest's -21.1 % is the same engine choice: Smite 0.39 a cast a second in the engine (168 damage a second) against 0.50 in the estimate (214),
+  // the missing 0.1 s of every second going to Renew (0.22 a second, on itself). Shadowform, Mind Flay and Spirit Tap are not in a build-0 rotation. Left as measured.
   'Prêtre': 0.25,
   Chaman: 0.1,
   // The rogue's finisher cycle (step 6) brought it from +54.2 % to +29.9 %, the scripts of step 7 (Relentless Strikes, Ruthlessness, Blade Flurry) to +27.2 %.
