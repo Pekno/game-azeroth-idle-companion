@@ -15,3 +15,7 @@ Closes #12
 ## Measured
 
 Filled by the batch gate (`pvp`, with enemy shamans in melee, is not measured at the gate).
+
+Two changes beyond the plan's steps, both needed to match the engine or to validate:
+- `talentLines` of the shaman loses `"Elemental Mastery": "push"`: the content validation refuses a talent line that is on no role's rotation, and step 5's rotations drop Elemental Mastery.
+- The estimate (`estimate.ts`) prices Drain Life as a damage line when the party is one person and his pets (`aloneNow`, set by `withTotems`), so its time-to-kill matches the engine's solo warlock (the engine's rule is step 2's).
