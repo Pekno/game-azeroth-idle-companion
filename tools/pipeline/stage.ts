@@ -78,6 +78,7 @@ import {
   planOutcome,
   specOutcome,
   statusBar,
+  runLink,
   withRun,
   OUTCOMES,
   type Outcome,
@@ -474,7 +475,7 @@ function batch(said: { topic: string }, labels: readonly string[]): { effect: Ef
 }
 
 /** This run's page, when a workflow runs us. */
-const runUrl = (): string => (process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : '');
+const runUrl = (): string => runLink(process.env)?.url ?? '';
 
 /** The status comment's « Now » line, after every move: where the issue is and who has the hand, in one place. */
 function status(issue: number): void {

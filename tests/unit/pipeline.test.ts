@@ -320,7 +320,7 @@ describe('the pipeline: the personas and their brief', () => {
     expect(c).not.toContain('SUMMARY:');
     expect(c).toContain('`/go` approves it');
     expect(c).toContain('👍');
-    expect(c).toContain("[this stage's run](https://x/runs/1)");
+    expect(c).toContain("🔗 [this stage's run](https://x/runs/1)");
     expect(latestMarked([c], 'spec')).toContain('## The idea');
     expect(footOf(onDone({ stage: 'qa', outcome: 'pass' }, 7, ['pipe:qa']))).toBe('➡️ **Next:** 🚀 Release (started).');
     expect(footOf(onDone({ stage: 'plan', outcome: 'pass' }, 7, ['pipe:plan']))).toContain('QA releases it');
@@ -328,7 +328,7 @@ describe('the pipeline: the personas and their brief', () => {
     expect(footOf(onDone({ stage: 'build', outcome: 'pass', left: 0 }, 7, ['pipe:build']))).toBe('➡️ **Next:** 🔍 Review (started).');
     const block = footOf(onDone({ stage: 'release', outcome: 'blocked' }, 7, ['pipe:release']), 'https://x/runs/2');
     expect(block).toMatch(/^⛔ \*\*Blocked:\*\* 🚀 Release stopped[^\n]*\n- ▶️ `\/go` reruns/);
-    expect(block.endsWith("\n\n🔗 [this stage's run](https://x/runs/2)")).toBe(true);
+    expect(block.endsWith("\n\n<!-- pipe:run --> 🔗 [this stage's run](https://x/runs/2)")).toBe(true);
     expect(footOf(onDone({ stage: 'release', outcome: 'pass' }, 7, ['pipe:release']))).toContain('leaves the pipeline');
     expect(footOf(null)).toContain('changes nothing');
     // The status comment keeps one « Now » line and one bar, under its marker, whatever was there.
@@ -2461,5 +2461,35 @@ describe('mocks: the window drawn by the game after a spec that changes it', () 
     const src = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
     expect(src).toContain('landOutcome(');
     expect(src).toContain('rerunOutcome(');
+  });
+});
+
+describe('run links', () => {
+  it('builds the link from the runner env, and none off a runner', () => {
+    expect(lib.runLink({})).toBeNull();
+    expect(lib.runLink({ GITHUB_RUN_ID: '1' })).toBeNull();
+    expect(lib.runLink({ GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b' })).toEqual({ url: 'https://github.com/a/b/actions/runs/1', label: "this stage's run" });
+    expect(lib.runLink({ GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', PIPELINE_JOB_ID: '2', PIPE_STAGE: 'build' })).toEqual({ url: 'https://github.com/a/b/actions/runs/1/job/2', label: 'build run' });
+    expect(lib.runLink({ GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', PIPELINE_JOB_ID: 'x/../y', STAGE: 'qa' })).toEqual({ url: 'https://github.com/a/b/actions/runs/1', label: 'QA run' });
+  });
+
+  it('labels each stage', () => {
+    const want: Record<string, string> = { refine: 'refine run', plan: 'plan run', build: 'build run', review: 'review run', qa: 'QA run', release: 'release run', decide: 'autopilot run', router: 'router run', poll: 'poll run', spike: 'spike run', merge: 'merge run' };
+    for (const [k, v] of Object.entries(want)) expect(lib.runLabel(k)).toBe(v);
+    expect(lib.runLabel(undefined)).toBe("this stage's run");
+    expect(lib.runLabel('constructor')).toBe("this stage's run");
+  });
+
+  it('puts one marked line last, whatever was there', () => {
+    expect(lib.withRun('hi', '')).toBe('hi');
+    const once = lib.withRun('hi', 'https://x/1', 'build run');
+    expect(once).toBe('hi\n\n<!-- pipe:run --> 🔗 [build run](https://x/1)');
+    expect(lib.withRun(once, 'https://x/1', 'build run')).toBe(once);
+    expect(lib.withRun('hi · 🔗 [the run](https://x/0)', 'https://x/1', 'build run')).toBe(once);
+    const env = { GITHUB_RUN_ID: '2', GITHUB_REPOSITORY: 'a/b', PIPE_STAGE: 'qa' };
+    const body = lib.commentBody(once, env);
+    expect(body.match(/pipe:run/g)).toHaveLength(1);
+    expect(body.endsWith('[QA run](https://github.com/a/b/actions/runs/2)')).toBe(true);
+    expect(lib.commentBody(once, {})).toBe('hi');
   });
 });
