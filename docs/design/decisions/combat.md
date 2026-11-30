@@ -4,6 +4,12 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- Three talent rules are played the same for the hero, the partners and enemy players (#28; the owner accepted each recommendation, 2026-11-30; the Game Designer's autopilot restated them):
+  - **Frost Armor's chill:** the whole Chilled aura (6136) as the dump has it; the attack-speed slow is played, the movement slow is laid but has no effect; it does not feed Frostbite; slows from different spells sum as the stacker does, with no exclusion invented.
+  - **Tactical Mastery:** Classic's cap, a stance change leaves the warrior at most the talent's 5 to 25 rage (0 without it); no stance dancing; faithful, with a small effect.
+  - **Spirit of Redemption:** 15 s as a down, untargetable spirit who heals for no mana, then dies (option a: he counts as down for the wipe, loot and rez rules). **Departure:** drawn as the priest's own sheet at half alpha, a render effect and not the client's spirit picture; option b, baking that display, stays open.
+  - Lightwell, the shaman's melee stance, the Subtlety build with the rotation tuning and the Balance druid build (#122) are left to their own issues.
+
 - Dragging a spell from the spellbook onto the action bar, and a slot off the bar, is allowed (the click flow stays as a fallback); the bar stays the one editor of the rotation, so the 31 Oct 2026 rejection of a separate « Rotation » list stands.
   Why: Classic's book is a grid you drag from; a second list would be a second editor. 2026-11-30 (Game Designer, autopilot, #60).
 - A class's action bar holds the real Classic spells of that class with their French client names, and the cooldown sweeps round like the client's.
@@ -253,7 +259,8 @@ Part of the design docs (docs/design.md).
 - Class balance at 60: Classic fixes now, pure number tuning waits for #1's talent trees (which re-tune every class).
   The warrior's DPS rotation gets Rend and Whirlwind (in Berserker Stance); the DPS shaman fights in melee with a weapon imbue and shocks; the warlock solo opens with curses, Corruption and Drain Life before Shadow Bolt (Shadow Bolt first in a group, as now); procedural wands each get a school from their base.
   The rogue's +26-31 % from poison is kept until #1; mage and shaman are reviewed with #1's re-tune.
-  13 Nov 2026 (issue #58, to build).
+  13 Nov 2026 (issue #58).
+  Built (issue #12, 2026-11-30): the warrior's DPS builds cast Rend (Cleave drops to the 11th line); a solo warlock channels Drain Life; a procedural wand's school comes from its name's hash; the DPS shaman fights in melee as « Amélioration », with Flame Shock and Earth Shock (damage when no foe casts, an interrupt first) and one Enhancement build with melee weights (the owner accepted these four recommendations on 2026-11-30). Not built: the rogue's poison and the mage and shaman review, which wait for #1's talent trees; the Elemental build is gone until then.
 - Totems and vulnerabilities: the `damageTakenFlat` vulnerabilities (Mark of Flames, Flame Buffet, Judgement of the Crusader…) are activated, A/B'd on the dungeons and raids, and the creatures whose effects stay display-only are listed; Fire Nova Totem follows the dump's spell (one explosion, its threat); a monster hitting Stoneclaw Totem walks to it; the water totem's placement behind the shaman is fixed; a dungeon e2e spec checks the totems on screen.
   Two shamans' same-totem auras do not stack (Classic's rule: the stronger applies, and a blocked weaker one comes back when the stronger totem goes).
   Built 29 Nov 2026 (issue #13).

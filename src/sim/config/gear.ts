@@ -90,7 +90,7 @@ export const gear = {
       Chasseur: { dps: [['two', 3], ['dual', 2]] },
       Voleur: { dps: [['dual', 1]] },
       'Prêtre': { heal: [['held', 1], ['two', 1]], dps: [['held', 1], ['two', 1]] },
-      Chaman: { heal: [['shield', 2], ['held', 1], ['two', 1]], dps: [['shield', 2], ['held', 1], ['two', 1]] },
+      Chaman: { heal: [['shield', 2], ['held', 1], ['two', 1]], dps: [['shield', 1], ['two', 1]] },
       Mage: { dps: [['held', 1], ['two', 1]] },
       'Démoniste': { dps: [['held', 1], ['two', 1]] },
       Druide: { tank: [['two', 2], ['held', 1]], heal: [['held', 1], ['two', 1]], dps: [['two', 1]] },

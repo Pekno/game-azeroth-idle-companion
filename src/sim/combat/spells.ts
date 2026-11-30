@@ -128,7 +128,9 @@ export function formAllowsSpell(form: Form, spell: SpellDef): boolean {
  * Points of the spell's power it costs this unit (mana: `cost` + `costPct` of the class's base mana; rage and energy as given), after the
  * unit's cost modifiers (talents: a percent and a flat, `mods.ts`).
  */
-export function cost(unit: Pick<Unit, 'level' | 'baseMana'> & ModHolder, spell: SpellDef): number {
+export function cost(unit: Pick<Unit, 'level' | 'baseMana' | 'spirit'> & ModHolder, spell: SpellDef): number {
+  // A spirit (Spirit of Redemption) casts for no mana.
+  if (unit.spirit) return 0;
   const lv = spell.maxLevel > 0 ? Math.min(unit.level, spell.maxLevel) : unit.level;
   const own = spell.cost + spell.costPerLevel * Math.max(0, lv - spell.spellLevel);
   if (spell.healthCost) return 0;

@@ -7,7 +7,7 @@ import { foePortrait, heroFace, npcPortrait, type FoeSpec } from '../render/mons
 import { POWER_MAX } from '../render/power.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import type { MobRank, PowerKind } from '../content/types.ts';
-import { frameMates } from '../sim/auras.ts';
+import { frameMates, isSpirit } from '../sim/auras.ts';
 import { CONFIG } from '../sim/config.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { deSide, isSkull } from '../sim/pvp.ts';
@@ -32,6 +32,7 @@ import { chainOf, planLines } from './quest-lines.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
 import { placeCombo } from './combo.ts';
+import { playerHpText } from './frame-text.ts';
 import { raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
 import { runTracker } from './run-tracker.ts';
 import { heroMate, microDots, renderBar, renderXp } from './menubar.ts';
@@ -235,6 +236,18 @@ function syncPortrait(img: HTMLImageElement | null, f: { key: string; url: strin
   img.dataset.face = f.key;
 }
 
+/** A partner's frame as a spirit of Redemption: the class `spirit` (over `dead`) while he is one; true when he is. */
+function spiritFrame(g: App['game'], i: number, m: Mate): boolean {
+  const sp = isSpirit(g, m);
+  const el = document.getElementById(`pf${i}`);
+  if (el) {
+    el.classList.toggle('spirit', sp);
+    if (sp) el.classList.remove('dead');
+    else if (m.hp <= 0 && !m.gone) el.classList.add('dead');
+  }
+  return sp;
+}
+
 export function unitBars(app: App): void {
   const g = app.game;
   let hp: number;
@@ -256,8 +269,9 @@ export function unitBars(app: App): void {
       const h = document.getElementById(`ph${i}`);
       const k = document.getElementById(`pm${i}`);
       syncPortrait(document.querySelector<HTMLImageElement>(`#pf${i} > img.por`), faceOf(app, m));
-      if (h) h.style.width = `${dead || m.hp <= 0 ? 0 : (C.shownHp(m) ?? m.hp)}%`;
-      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, dead);
+      const sp = !dead && spiritFrame(g, i, m);
+      if (h) h.style.width = `${sp ? 100 : dead || m.hp <= 0 ? 0 : (C.shownHp(m) ?? m.hp)}%`;
+      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, dead || sp);
     });
     partnerPetBars(app, r.mates, (m) => (dead ? 0 : C.shownHp(m)));
   } else {
@@ -270,23 +284,28 @@ export function unitBars(app: App): void {
   }
   // Life and the power in points, as the genre's player frame writes them (« 450 / 450 », a warrior's « 35 / 100 »).
   // (The hero as the fight builds them: a talent's life and mana are in the frame's points.)
+  // A priest fallen with Spirit of Redemption: « Esprit », the life bar full in the spirit's color, the power empty.
+  const spirit = !dead && isSpirit(g, me);
+  $('unit').classList.toggle('spirit', spirit);
+  if (spirit) { hp = 100; mana = 0; down = false; }
   const shown = heroShown(g.content, g.player, true, fightForm(g));
   const sheet = { life: shown.stats.hpMax, mana: heroSheet(g.content, g.player).mana === null ? null : shown.manaMax };
   syncPortrait($<HTMLImageElement>('upor'), faceOf(app, me));
   $('uhp').style.width = `${Math.max(0, hp)}%`;
-  $('uhpt').textContent = dead ? 'Fantôme' : down ? 'Mort' : `${thousands((Math.max(0, hp) * sheet.life) / 100)} / ${thousands(sheet.life)}`;
+  $('uhpt').textContent = playerHpText(dead, spirit, down, (Math.max(0, hp) * sheet.life) / 100, sheet.life);
   const power = P.of(g, me);
-  const v = fillPower($('ump'), power, mana, dead);
+  const v = fillPower($('ump'), power, mana, dead || spirit);
   $('umpt').textContent =
-    dead ? '' : power.kind !== 'mana' ? `${Math.floor(v)} / ${POWER_MAX}` : sheet.mana === null ? '' : `${thousands((v * sheet.mana) / 100)} / ${thousands(sheet.mana)}`;
+    dead || spirit ? '' : power.kind !== 'mana' ? `${Math.floor(v)} / ${POWER_MAX}` : sheet.mana === null ? '' : `${thousands((v * sheet.mana) / 100)} / ${thousands(sheet.mana)}`;
   if (g.mode === 'zone') {
     g.group.forEach((m, i) => {
       if (m.me) return;
       const h = document.getElementById(`ph${i}`);
       const k = document.getElementById(`pm${i}`);
       syncPortrait(document.querySelector<HTMLImageElement>(`#pf${i} > img.por`), faceOf(app, m));
-      if (h) h.style.width = `${m.hp <= 0 ? 0 : Math.max(0, C.shownHp(m) ?? m.hp)}%`;
-      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana);
+      const sp = spiritFrame(g, i, m);
+      if (h) h.style.width = `${sp ? 100 : m.hp <= 0 ? 0 : Math.max(0, C.shownHp(m) ?? m.hp)}%`;
+      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, sp);
     });
     partnerPetBars(app, g.group, (m) => C.shownHp(m));
   }
@@ -535,7 +554,7 @@ function pfHTML(app: App, m: Mate, i: number, hp: number, mana: number, auraTop?
   const f = frameArt('partyFrame');
   const A = f.areas;
   const power = app.view.power.of(app.game, m);
-  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px">${nameBar('friendly', A.name)}<img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}">${frameImg(f)}<div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}</div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
+  return `<div class="pf${m.gone ? ' gone' : ''}${hp <= 0 ? ' dead' : ''}" id="pf${i}" style="width:${f.width * FRAME_K}px;height:${f.height * FRAME_K}px">${nameBar('friendly', A.name)}<img class="por" src="${face}"${faceKey} alt="" style="${at(A.portrait)}">${frameImg(f)}<div class="pfn" style="${at(A.name)}"><span class="nm" style="color:${col}">${esc(m.name)}</span>${im(RL[m.role].ic, 10)}<span class="pfs">Esprit</span></div><span class="pfl" style="left:${A.portrait[0] * FRAME_K - 6}px;top:${(A.portrait[1] + A.portrait[3]) * FRAME_K - 9}px">${conLevel(app.game.player.level, shownLevel(app, m))}</span><div class="bar" style="${at(A.hp)}"><i id="ph${i}" style="width:${hp}%;background:#3fbf4f"></i></div><div class="bar" style="${at(A.mana)}"><i id="pm${i}" data-k="${power.kind}" style="width:${Math.max(0, power.pct ?? mana)}%;background:${POWER_COLOR[power.kind]}"></i></div><div class="pa" id="pa${i}" style="left:${Math.round(A.hp[0] * FRAME_K)}px;top:${auraTop ?? Math.round((A.mana[1] + A.mana[3]) * FRAME_K + 3)}px"></div>${medal}</div>`;
 }
 
 /**

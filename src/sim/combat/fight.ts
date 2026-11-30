@@ -13,7 +13,7 @@ import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAuras
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
-import { alliesOf, compact, focusFoe, foeOf, healRank, interruptAt, looseFoe, pickTarget } from './rotation.ts';
+import { alliesOf, compact, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
 import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
@@ -39,7 +39,7 @@ const DIVIDED: ReadonlySet<number> = new Set([24340, 26558, 28884, 26789]);
 /** The fight ms a unit kept away by a script (`keepAway`) is held to: no fight is that long, `bringIn` ends it. */
 const AWAY_FOR_GOOD = 1e9;
 
-type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'mode' | 'fleeEnd' | 'encounter';
+type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'spiritEnd' | 'mode' | 'fleeEnd' | 'encounter';
 
 interface Ev {
   at: number;
@@ -711,6 +711,7 @@ class FightImpl implements Fight {
       case 'totemEnd': this.onTotemEnd(u, e.spell as SpellDef); break;
       case 'totemDrop': if (!this.over && e.drop) this.drop(u, e.drop); break;
       case 'stoneRise': this.onStoneRise(u, e.aura as Aura); break;
+      case 'spiritEnd': this.onSpiritEnd(u, e.n ?? 0, e.aura); break;
       case 'mode': this.modeCheck(u); break;
       case 'fleeEnd': this.onFleeEnd(u); break;
       case 'encounter': if (!this.over) this.encounter?.script.onTimer?.(this, e.n ?? 0, u); break;
@@ -965,7 +966,7 @@ class FightImpl implements Fight {
   }
 
   private decide(u: Unit, depth = 0): void {
-    if (!u.alive || u.idle || this.over) return;
+    if (!this.acts(u) || u.idle || this.over) return;
     if (u.kind === 'mob' || u.kind === 'totem' || (u.kind === 'pet' && !u.rotation.length)) return;
     if (u.rests) { this.wake(u, this.now + REST_LOOK_MS); return; }
     if (u.stunnedUntil > this.now) {
@@ -983,7 +984,7 @@ class FightImpl implements Fight {
     const hidden = isHidden(u.form) ? u.stealthRotation : null;
     // (A raid encounter's own preferred cast comes before the bar: Viscidus's frost spells, until he is frozen.)
     const pref = this.encounter?.script.preferCast?.(this, u);
-    const bar = hidden ? [...hidden, ...u.rotation] : u.rotation;
+    const bar = hidden ? [...hidden, ...u.rotation] : u.spirit ? u.rotation.filter((r) => healsAlly(r.spell)) : u.rotation;
     for (const r of pref ? [{ line: pref.line, spell: pref, cond: 'always' as const }, ...bar] : bar) {
       const s = r.spell;
       if (!canCast(u, s, this)) {
@@ -1010,7 +1011,7 @@ class FightImpl implements Fight {
       return;
     }
     // A tank with nothing better to press keeps the foe on it with its debuff of flat threat, up or not (Classic's Sunder Armor spam).
-    for (const r of u.rotation) {
+    for (const r of u.spirit ? [] : u.rotation) {
       if (!threatFiller(u, r.spell) || !canCast(u, r.spell, this)) continue;
       const t = foeOf(u, this);
       if (!t || t.away) continue;
@@ -1079,8 +1080,8 @@ class FightImpl implements Fight {
       this.sched(now + spell.channelMs, 'castEnd', u, { n: now + spell.channelMs, spell });
     }
     this.resolve(u, spell, target, 0);
-    if (u.alive && !this.over && depth < 8) this.decide(u, depth + 1);
-    else if (u.alive && !this.over) this.wake(u, now + 1);
+    if (this.acts(u) && !this.over && depth < 8) this.decide(u, depth + 1);
+    else if (this.acts(u) && !this.over) this.wake(u, now + 1);
   }
 
   private onCastEnd(e: Ev): void {
@@ -1088,7 +1089,7 @@ class FightImpl implements Fight {
     const c = u.casting;
     if (!c || c.spell !== e.spell || c.until !== e.n) return;
     u.casting = null;
-    if (!u.alive) return;
+    if (!this.acts(u)) return;
     if (!c.channel) {
       let target = this.units.get(c.target) ?? null;
       // (A cast whose target died is aimed again: the party at its focus, an enemy player at its own pick; a monster keeps the old rule.)
@@ -1292,6 +1293,7 @@ class FightImpl implements Fight {
     if (hand === 'main' && target.alive && !this.over) this.weaponProcs(u, target, w.speedMs, extra);
     // A poison acts on a landed blow of its hand.
     if (!ranged && target.alive && !this.over) this.poisonProc(u, target, hand);
+    if (!ranged) this.meleeTaken(target, u);
     // The talents' procs: a landed blow (a crit counts as a hit too), and the victim's own (a blow taken).
     if (u.procs || target.procs || u.scripts || target.scripts) {
       const crit = out === 'crit';
@@ -1666,7 +1668,15 @@ class FightImpl implements Fight {
     if (!this.foes.some((f) => f.alive && f.kind !== 'pet')) this.over = 'win';
     else if (!this.party.some((p) => p.alive && p.kind !== 'pet')) this.over = 'wipe';
     if (this.over) this.settle();
-    else if (stone) {
+    else if (u.kind !== 'pet' && u.scripts?.some((s) => s.id === 'priest.spiritOfRedemption')) {
+      // Spirit of Redemption: he stays down (`alive` false: the wipe, the loot, the rez and every target read him as fallen) but heals for a while; a Soulstone he held waits for the end.
+      u.spirit = this.now + K.spiritOfRedemptionMs;
+      u.auras.push(this.spiritAura(u));
+      this.rec('spirit', u.id, u.id, this.spiritSpell.id, 'holy', K.spiritOfRedemptionMs);
+      this.sched(u.spirit, 'spiritEnd', u, { n: u.spirit, ...(stone ? { aura: stone } : {}) });
+      u.wakeAt = Infinity;
+      this.decide(u);
+    } else if (stone) {
       u.rising = true;
       this.rec('stone', u.id, u.id, stone.id, stone.school, K.soulstoneMs);
       this.sched(this.now + K.soulstoneMs, 'stoneRise', u, { aura: stone });
@@ -1998,6 +2008,7 @@ class FightImpl implements Fight {
               this.fire(caster, t, phys ? (spell.dmgClass === 'ranged' ? 'rangedHit' : 'meleeHit') : 'spellHit', spell, crit, undefined, dealt);
               this.fire(t, caster, 'hitTaken', spell, crit);
             }
+            if (spell.dmgClass === 'melee') this.meleeTaken(t, caster);
           }
           break;
         }
@@ -2035,6 +2046,7 @@ class FightImpl implements Fight {
               this.fire(caster, t, ranged ? 'rangedHit' : 'meleeHit', spell, r.crit, w.speedMs);
               this.fire(t, caster, 'hitTaken', spell, r.crit);
             }
+            if (!ranged) this.meleeTaken(t, caster);
           }
           break;
         }
@@ -2587,6 +2599,25 @@ class FightImpl implements Fight {
   }
 
   /**
+   * A landed melee blow on `holder`: its armor's melee-taken trigger (Frost Armor's Chilled, `K.meleeTakenTriggers`) casts its spell on the
+   * attacker at the effect's chance (plus the talents' `procChance`), rolled on the proc stream.
+   */
+  private meleeTaken(holder: Unit, attacker: Unit): void {
+    if (!holder.alive || !attacker.alive || this.over) return;
+    const T = K.meleeTakenTriggers;
+    for (const a of holder.auras) {
+      if (a.kind !== 'procTrigger' || !(T.lines.includes(a.spell.line ?? '') || T.lines.includes(a.spell.name))) continue;
+      const e = a.spell.effects[a.effect] as { spell?: number; chance?: number; procFlags?: number };
+      if (!e.spell || ((e.procFlags ?? 0) & T.procMask) === 0) continue;
+      const trig = this.content.spells[e.spell];
+      if (!trig || !attacker.alive) continue;
+      // (A sure proc, the armor's 100 %, draws nothing: the proc stream stays the talents' own.)
+      const pct = ((e.chance ?? 0) + modsOf(holder, a.spell).procChance) / 100;
+      if (pct >= 1 || this.procRng.chance(pct)) this.trigger(holder, trig, attacker);
+    }
+  }
+
+  /**
    * `Fight.trigger`: a spell cast as a proc is (see `fire`). `points`: the amount of the spell's damage over time, per tick, in place of the
    * spell's own (no spell power, no damage modifier of the caster's: Ignite is a share of the crit that set it off). On a spell with a direct damage
    * effect, `points` are that blow's final amount instead (no spell power, no crit; the victim's resistance and absorbs still apply: Horsemen's Mark).
@@ -2621,6 +2652,45 @@ class FightImpl implements Fight {
     this.stand(by, t, spell, e.hp, e.mana);
   }
 
+  /** Whether a unit may act (its own cast, rotation and wake): standing, or a spirit of Redemption still in his window. The rest of the engine reads `alive`, so he stays down for it. */
+  acts(u: Unit): boolean {
+    return u.alive || (u.spirit ?? 0) > this.now;
+  }
+
+  /** The spell the spirit's buff shows: the talent's rank spell is a passive the world's spells lack, so a copy of the world's first spell stands for it (name, icon and length are the talent's). */
+  private get spiritSpell(): SpellDef {
+    if (this._spiritSpell) return this._spiritSpell;
+    const talent = Object.values(this.content.talents).find((t) => t.name === 'Spirit of Redemption');
+    const base = Object.values(this.content.spells)[0];
+    if (!talent || !base) throw new Error('Spirit of Redemption: the world has no such talent');
+    this._spiritSpell = { ...base, id: talent.ranks[0], name: talent.name, line: talent.name, rank: 0, icon: talent.icon, school: 'holy', effects: [], durationMs: K.spiritOfRedemptionMs, cooldownMs: 0, castMs: 0, gcdMs: 0, cost: 0, costPct: 0, triggers: undefined } as SpellDef;
+    return this._spiritSpell;
+  }
+  private _spiritSpell: SpellDef | null = null;
+
+  private spiritAura(u: Unit): Aura {
+    const spell = this.spiritSpell;
+    return { id: spell.id, kind: 'spirit', key: `${spell.line}|0|spirit`, by: u.id, target: u.id, until: u.spirit ?? 0, amount: 0, school: 'holy', stacks: 1, spell, effect: 0 };
+  }
+
+  /** The spirit's time is up: he dies as he fell (the fall's log line again), and a Soulstone he held starts to rise. */
+  private onSpiritEnd(u: Unit, until: number, stone?: Aura): void {
+    if (u.spirit !== until) return;
+    u.spirit = undefined;
+    this.cancelCast(u);
+    u.queuedSwing = null;
+    // Clears every aura, not only the spirit's: nothing can land on a spirit, so none else is there.
+    u.auras.length = 0;
+    u.dirty = true;
+    if (this.over) return;
+    this.rec('spiritEnd', u.id, u.id, 0, 'physical');
+    if (stone) {
+      u.rising = true;
+      this.rec('stone', u.id, u.id, stone.id, stone.school, K.soulstoneMs);
+      this.sched(this.now + K.soulstoneMs, 'stoneRise', u, { aura: stone });
+    }
+  }
+
   /** A Soulstone's holder stands by themselves, with the stone's life and mana (`amount`, `misc`), unless the fight is over. */
   private onStoneRise(t: Unit, stone: Aura): void {
     t.rising = false;
@@ -2632,6 +2702,7 @@ class FightImpl implements Fight {
   private stand(by: Unit, t: Unit, spell: SpellDef, hp: number, mana: number): void {
     this.heap.pull((x) => x.unit === t && (x.kind === 'swing' || x.kind === 'offSwing' || x.kind === 'rangedSwing' || x.kind === 'regen' || x.kind === 'wake'));
     t.alive = true;
+    if (t.spirit) { t.spirit = undefined; t.auras = t.auras.filter((a) => a.kind !== 'spirit'); }
     if (isHidden(t.form)) applyForm(t, afterHiding(t.form));
     // (Its form's aura was lost with its auras when it fell; the form's passives are its own, applyForm's.)
     this.formSpells(t, t.form, true);

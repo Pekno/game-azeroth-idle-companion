@@ -356,7 +356,8 @@ describe('the hit roll (Unit::SpellHitResult)', () => {
     foe.stats.spellAvoid = 90;
     const f = fightOf([u], [foe], seed);
     for (let i = 0; i < 20; i++) { u.mana = u.manaMax; f.castNow(u, spell, foe); f.advance(f.now + 100); }
-    return records(f, 'resist', foe.id).length;
+    // (Only the cast's own: Frost Armor's Chilled, laid by the foe's blows on the mage, is a spell that can be resisted too.)
+    return records(f, 'resist', foe.id).filter((r) => r.spell === spell.id).length;
   };
 
   it('a spell of damage class none is never rolled: a foe that avoids 90 % of spells resists none of its casts', () => {

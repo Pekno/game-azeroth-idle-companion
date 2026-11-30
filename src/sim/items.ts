@@ -2,7 +2,7 @@ import { ARMOR_TYPES, type Content, type SpecDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { itemValue, hasNumbers, wornHit, type ValueContext } from './item-value.ts';
 import { zoneGs, type Band } from './levels.ts';
-import type { Rng } from './rng.ts';
+import { fnv1a, type Rng } from './rng.ts';
 import { broken, itemArmor, itemPrice, STAT_OF, statBudget } from './scale.ts';
 import type { Talents } from './talents.ts';
 import type { ClassId, Hand, Item, ItemKind, Player, Quality, Role, SlotKey } from './types.ts';
@@ -421,6 +421,8 @@ export function makeItem(rng: Rng, content: Content, quality: GearQuality, src: 
   const budget = statBudget(two ? CONFIG.gear.twoHand : W[b.slot], quality, lv);
   for (let i = 0; i < n; i++) it.stats.push({ stat: pool[i], v: Math.max(1, Math.round(budget * SPLIT[n][i] + rng.next() - 0.5)) });
   it.name = `${b.name} ${rng.pick(src.itemSuffixes)}`;
+  // A wand's school comes from its name's hash: no draw, so the streams stay as they were, and the saved name keeps it.
+  if (b.schools?.length && it.dmg) it.dmg.school = b.schools[fnv1a(`school:${it.name}`) % b.schools.length];
   if (quality === 'purple') it.effect = rng.pick(content.equipEffects);
   return it;
 }

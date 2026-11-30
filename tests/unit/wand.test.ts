@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, game } from './helpers/content.ts';
+import { CONTENT, cloneContent, game } from './helpers/content.ts';
 import { RACE_OF, dummy, fightOf, hero, mate, rotationFor } from './helpers/combat.ts';
 import { inert } from './helpers/area.ts';
 import { heroUnit, type Unit } from '../../src/sim/combat/index.ts';
@@ -8,7 +8,9 @@ import { wanding } from '../../src/sim/combat/range.ts';
 import { itemOf } from '../../src/sim/mate-gear.ts';
 import { sanitizeV4 } from '../../src/save/migrate.ts';
 import { defaultSave } from '../../src/sim/player.ts';
-import type { Role } from '../../src/sim/types.ts';
+import { Rng } from '../../src/sim/rng.ts';
+import { makeItem } from '../../src/sim/items.ts';
+import type { Item, Role } from '../../src/sim/types.ts';
 
 /*
  * A caster's wand (Classic's Shoot, 2026-11-07): a wand class (Priest, Mage, Warlock) with a wand in the ranged slot fires it between
@@ -43,6 +45,56 @@ describe('the wand item', () => {
     expect(ok.bag[0]?.dmg?.school).toBe('arcane');
     const bad = sanitizeV4({ ...save, bag: [{ ...wand, dmg: { ...wand.dmg, school: 'plasma' } }] } as never, save, CONTENT);
     expect(bad.bag[0]?.dmg?.school).toBeUndefined();
+  });
+});
+
+describe('a procedural wand’s school', () => {
+  const SRC = { minLevel: 38, maxLevel: 40, itemSuffixes: Array.from({ length: 40 }, (_, i) => `n°${i}`) };
+  const wands = (content = CONTENT, seed = 7, n = 1500): Item[] => {
+    const r = new Rng(seed);
+    const out: Item[] = [];
+    for (let i = 0; i < n; i++) {
+      const it = makeItem(r, content, 'blue', SRC);
+      if (it.kind === 'wand') out.push(it);
+    }
+    return out;
+  };
+
+  it('takes one of the five schools from its name, the same each time, and keeps it through a save', () => {
+    const ws = wands();
+    expect(ws.length).toBeGreaterThan(5);
+    const five = ['fire', 'frost', 'shadow', 'arcane', 'nature'];
+    for (const w of ws) expect(five, w.name).toContain(w.dmg?.school);
+    expect(new Set(ws.map((w) => w.dmg!.school)).size).toBeGreaterThan(2);
+    const again = wands();
+    expect(again.map((w) => w.dmg!.school)).toEqual(ws.map((w) => w.dmg!.school));
+    const save = defaultSave(CONTENT);
+    const back = sanitizeV4({ ...save, bag: ws.slice(0, 3).map((w) => ({ ...w, count: 1 })) } as never, save, CONTENT);
+    expect(back.bag.map((b) => b.dmg?.school)).toEqual(ws.slice(0, 3).map((w) => w.dmg!.school));
+  });
+
+  it('draws nothing: the next draw is the same without the field', () => {
+    const bare = cloneContent();
+    for (const b of bare.itemBases) delete b.schools;
+    const a = new Rng(11);
+    const b = new Rng(11);
+    for (let i = 0; i < 100; i++) {
+      makeItem(a, CONTENT, 'green', SRC);
+      makeItem(b, bare, 'green', SRC);
+      expect(a.next()).toBe(b.next());
+    }
+  });
+
+  it('a priest shoots it in its school', () => {
+    const w = wands()[0];
+    const g = game(1, { cls: 'Prêtre', race: RACE_OF['Prêtre'], level: 40, equipment: { ranged: { ...w } } });
+    const p = heroUnit(CONTENT, g.player, { role: 'dps' }, rotationFor('Prêtre', 'dps', 40), {});
+    expect(p.stats.ranged?.school).toBe(w.dmg!.school);
+    const f = fightOf([p], [dummy(40)], 3);
+    f.advance(30_000);
+    const s = shots(f, p.id);
+    expect(s.length).toBeGreaterThan(2);
+    for (const r of s) expect(r.school).toBe(w.dmg!.school);
   });
 });
 
@@ -89,13 +141,13 @@ describe('a wand class at range', () => {
     expect(f.log.some((r) => r.by === m.id && r.kind === 'cast')).toBe(true);
   });
 
-  it('a warlock and a priest of the damage role shoot their wand too, and the shaman of the damage role has no swing', () => {
+  it('a warlock and a priest of the damage role shoot their wand too, and the shaman of the damage role swings (melee, with a weapon imbue)', () => {
     for (const cls of ['Démoniste', 'Prêtre'] as const) {
       const u = caster(cls, 'dps', SUMMONER);
       expect(u.autoMelee, cls).toBe(false);
       expect(wanding(u), cls).toBe(true);
     }
-    expect(caster('Chaman', 'dps', null).autoMelee).toBe(false);
+    expect(caster('Chaman', 'dps', null).autoMelee).toBe(true);
     // (The hybrids that heal, and the melee classes, keep their swing: the solo hero levels on it.)
     expect(caster('Paladin', 'heal', null).autoMelee).toBe(true);
     expect(caster('Chaman', 'heal', null).autoMelee).toBe(true);

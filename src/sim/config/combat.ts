@@ -112,6 +112,11 @@ export const combat = {
    */
   soulstoneMs: 3000,
   /**
+   * A priest with Spirit of Redemption who falls stays this long as a spirit, healing for no mana, then dies: spell 27827's aura in the dump lasts 15 s
+   * (the talent's own rank spell, 20711, is a passive with no duration).
+   */
+  spiritOfRedemptionMs: 15000,
+  /**
    * Threat (combat/threat.ts): a foe turns on a unit whose threat passes its victim's by `switchAt` (110 %) in melee reach,
    * `switchAtRange` (130 %) from range (CMaNGOS's ThreatContainer::SelectNextVictim; range.ts says who stands at range).
    */
@@ -153,6 +158,8 @@ export const combat = {
   behindLines: ['Shred', 'Backstab'],
   /** The lines kept for the rage a warrior cannot spend elsewhere (Hamstring, 10 rage): cast when the pool holds twice its cost, as a next-swing blow is (rotation.ts `powerRich`). */
   dumpLines: ['Hamstring'],
+  /** Interrupts that the class and role also cast for their damage when no foe is casting, as Classic's leveling shaman does with Earth Shock (the owner, 2026-11-13). Keyed `<class>:<role>`. */
+  damageShocks: { 'Chaman:dps': ['Earth Shock'] } as Record<string, readonly string[]>,
   /**
    * The built-in rotation conditions (rotation.ts). A healer (role heal) with an ally to heal casts its damage filler only
    * while its mana is over `healerFillerMana` of the pool (a healer keeps its mana for the heals; the genre's: a priest
@@ -257,6 +264,12 @@ export const combat = {
    * (combat/immunity.ts `chargedWard`, fight.ts `spendWard`). The finding on CMaNGOS is in docs/sim/combat-engine.md « Immunities ».
    */
   immuneCharges: { 6346: 1 } as Readonly<Record<number, number>>,
+  /**
+   * The melee-taken triggers played generically (`Fight.meleeTaken`): an armor whose `procTrigger` effect carries one of these proc flags casts
+   * its spell (Chilled, 6136 / 7321) on the attacker of a landed melee blow, at the effect's chance. `procMask`: CMaNGOS SpellMgr.h,
+   * PROC_FLAG_TAKEN_MELEE_HIT 0x8 | PROC_FLAG_TAKEN_MELEE_SPELL_HIT 0x20. Why only these lines: Nature's Grasp keeps its talent script.
+   */
+  meleeTakenTriggers: { lines: ['Frost Armor', 'Ice Armor'], procMask: 0x28 } as { readonly lines: readonly string[]; readonly procMask: number },
   /**
    * The classes' constants, Classic's: attack power `apPerLevel × L + apPerStr × str + apPerAgi × agi + apBase`, ranged
    * AP, the agility for 1 % crit at level 60, the intellect for 1 % spell crit at 60 and the base spell crit, the base dodge

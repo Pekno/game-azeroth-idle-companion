@@ -22,6 +22,9 @@ const INSPIRING = 17448312320n;
 const RECOVERY: Readonly<Record<number, number>> = { 8: 27813, 16: 27817, 25: 27818 };
 
 export const SCRIPTS_PRIEST: Record<string, TalentScript> = {
+  // A marker with no hook: the fight's `fall` reads it (a priest who falls stays CONFIG.combat.spiritOfRedemptionMs as a spirit that heals for no mana).
+  'priest.spiritOfRedemption': {},
+
   'priest.wandSpecialization': {
     onDamage(by, _to, spell, v) {
       return spell === undefined && !!by.stats.ranged?.wand && !by.autoMelee ? 1 + v / 100 : 1;

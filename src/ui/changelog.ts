@@ -28,6 +28,23 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.189.0',
+    date: '2026-11-30',
+    title: 'Le chaman se bat en Amélioration, le guerrier pourfend et l’armure de givre ralentit',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Le guerrier utilise Pourfendre (Rend) dans ses builds de dégâts.',
+          'Le démoniste seul avec son démon canalise Drain de vie dès qu’il est prêt.',
+          'Les baguettes ont une école de magie (feu, givre, ombre, arcane ou nature).',
+          'Le chaman de dégâts combat au corps à corps sous le nom d’« Amélioration » : Horion de terre inflige des dégâts quand personne n’incante, et Horion de flammes entretient sa brûlure.',
+          'L’armure de givre et l’armure de glace ralentissent la vitesse d’attaque de qui te frappe au corps à corps (Transi).',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.188.0',
     date: '2026-11-30',
     title: 'Sur la route, la régénération suit la marche et les compagnons boudent',

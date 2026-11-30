@@ -769,21 +769,23 @@ describe('a fight with no talent replays record for record', () => {
   // then: his white blows and melee abilities wait for its end, Spell.cpp:6086, Unit.cpp AttackerStateUpdate), and the paladin healer's Blessing of Protection,
   // a trainer spell now, protects a hurt friend: the two raid fights moved, the zone and dungeon fights did not.)
   // (Moved on 2026-11-16, the loot conditions, issue #168: four level-59 pieces dropped only behind a quest the world doesn't keep, so the rows are left out and mate-gear.ts `reachable` no longer offers them to a raid party, and the Timbermaw Hold quests now in Winterspring add their reward gear to it: the two raid fights moved, the zone and dungeon ones did not.)
+  // (Moved on 2026-11-30, Frost Armor's chill, issue #28: a mage in a party, and a Defias Pillager, wear Frost Armor, so a melee blow on them lays Chilled on the attacker; the fights that meet an armor wearer moved, the others did not. The same cause moved the Pillager pins of immunity-replay.test.ts, checked there with the chill off.)
   // (PIN_TALENT_MODS=1 prints them.)
   // (Moved on 2026-11-23, the authored instance routes, issue #231: the Molten Core and Zul'Gurub fights moved with the world's creatures and the gear raid parties are offered.)
   const PINNED: Record<string, [number, number, number]> = {
-    'zone: a Guerrier and a Mage against two Defias Pillagers': [87, 21257243, -703353156],
+    'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
     "Deadmines: five against Rhahk'Zor and Cookie": [413, 3862235609, -237281379],
-    'Molten Core: twelve against Baron Geddon': [1490, 1400527614, -775785357],
-    "Zul'Gurub: ten against Bloodlord Mandokir": [1504, 3479112815, 871533166],
-    'Guerrier/1': [45, 1700551600, -951541654], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
-    'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [26, 820784023, -1391553732], 'Mage/3': [26, 208721641, -1391553731],
+    'Molten Core: twelve against Baron Geddon': [1492, 3576582896, -775785357],
+    "Zul'Gurub: ten against Bloodlord Mandokir": [1506, 1808640997, 871533166],
+    'Guerrier/1': [48, 3530788821, 248188489], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
+    'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [28, 362034554, 440012081], 'Mage/3': [28, 1217305776, 440012082],
     'Prêtre/1': [20, 3646809474, 1071847750], 'Prêtre/2': [21, 3616832518, 440012081], 'Prêtre/3': [21, 1311672546, 440012082],
-    'Voleur/1': [24, 1554880419, 376070883], 'Voleur/2': [28, 1877437221, 943965357], 'Voleur/3': [24, 1143012273, -255764785],
+    'Voleur/1': [29, 1282885293, 1575801026], 'Voleur/2': [23, 2677787275, -1455494929], 'Voleur/3': [26, 1114778311, 1575801028],
     'Chasseur/1': [25, 2092845983, -1455494930], 'Chasseur/2': [25, 3697702271, -1455494929], 'Chasseur/3': [25, 194253264, -1455494928],
     'Démoniste/1': [26, 677528616, 1071847750], 'Démoniste/2': [36, 4033431365, -1455494929], 'Démoniste/3': [27, 1167121323, 440012082],
-    'Paladin/1': [28, 3547207248, -823659260], 'Paladin/2': [27, 2033876852, -823659259], 'Paladin/3': [32, 1639211721, -255764785],
-    'Chaman/1': [18, 2000073766, -1391553733], 'Chaman/2': [18, 3060386632, -1391553732], 'Chaman/3': [18, 1986445437, -1391553731],
+    'Paladin/1': [32, 633883434, -1455494930], 'Paladin/2': [27, 2033876852, -823659259], 'Paladin/3': [32, 1639211721, -255764785],
+    // (Chaman re-pinned: the damage shaman now swings in melee and plays the Enhancement bar, #12.)
+    'Chaman/1': [19, 257763332, 1639742223], 'Chaman/2': [22, 2924238087, -823659259], 'Chaman/3': [19, 2730639554, -191823588],
     'Druide/1': [36, 3830194246, -1519436127], 'Druide/2': [35, 923785058, -255764786], 'Druide/3': [36, 1379799544, -887600455],
   };
 

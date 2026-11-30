@@ -234,7 +234,7 @@ function wantedFoe(unit: Unit, fight: Fight): Unit | null {
  */
 export function rezTarget(fight: Fight): Unit | null {
   const coming = new Set(fight.party.flatMap((u) => (u.casting && isRez(u.casting.spell) ? [u.casting.target] : [])));
-  const down = fight.party.filter((u) => !u.alive && !u.idle && !u.rising && u.kind !== 'pet' && !coming.has(u.id));
+  const down = fight.party.filter((u) => !u.alive && !u.idle && !u.rising && !u.spirit && u.kind !== 'pet' && !coming.has(u.id));
   const pick = down.find((u) => u.role === 'tank') ?? down.find((u) => u.role === 'heal');
   if (pick) return pick;
   let best: Unit | null = null;
@@ -526,7 +526,9 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
     if (aura) for (const f of list) (unit.immuneHold ??= new Set()).add(f.id);
     return null;
   }
-  const v = refusal(unit, s, c, t, fight);
+  // A damage shock aimed at a foe that is not casting is judged by its damage, not by the interrupt it was not used for.
+  const judge = (x: Unit): ConditionKind => c === 'interrupt' && !(x.casting && x.casting.until > fight.now) ? 'always' : c;
+  const v = refusal(unit, s, judge(t), t, fight);
   if (v === 0) return t;
   if (v === 2) (unit.immuneHold ??= new Set()).add(t.id);
   // Another foe that would take it, the condition judged on that one.
@@ -534,7 +536,7 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
     if (f === t) continue;
     const u = pick(unit, r, fight, f);
     if (!u || u.side === unit.side) continue;
-    const w = refusal(unit, s, c, u, fight);
+    const w = refusal(unit, s, judge(u), u, fight);
     if (w === 0) return u;
     if (w === 2) (unit.immuneHold ??= new Set()).add(u.id);
   }
@@ -754,7 +756,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       const pick = hit.some((x) => x.cond === 'finisher') ? hit.filter((x) => x.cond === 'finisher') : hit;
       return pick.some((x) => pickTarget(unit, x, fight)) ? unit : null;
     }
-    case 'drain': return foe && frac(unit) < Cn.drainBelow ? foe : null;
+    // Alone (a pet aside), the warlock channels it whenever its turn comes; in a group, to heal himself under the threshold.
+    case 'drain': return foe && (frac(unit) < Cn.drainBelow || !alliesOf(unit, fight).some((u) => u !== unit && u.alive && u.kind !== 'pet')) ? foe : null;
     case 'lifeTap': return unit.manaMax > 0 && unit.mana < Cn.lifeTapBelow * unit.manaMax && frac(unit) > Cn.lifeTapHpAbove ? unit : null;
     // Dark Pact: when the mana runs low, if the pet is up with mana to give.
     case 'petTap': {
@@ -767,6 +770,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     case 'interrupt': {
       const react = reactMs(unit);
       for (const f of foes) if ((!only || f === only) && f.alive && f.casting && f.casting.until > now && now - f.casting.start >= react) return f;
+      // A damage shock (config combat.damageShocks): cast for its damage when nobody is casting; a casting foe still comes first.
+      if (CONFIG.combat.damageShocks[`${unit.cls}:${unit.role}`]?.includes(s.line)) return foe && !hitsSheep(unit, s, foe, fight) ? foe : null;
       return null;
     }
     // An enrage on a foe the person has noticed (reactMs: their mastery, after it landed: Aura.since): Tranquilizing Shot takes it off.
@@ -939,3 +944,6 @@ function targetOfSpell(unit: Unit, s: SpellDef, foe: Unit | null): Unit | null {
 
 /** Whether the entry's condition holds now. */
 export const conditionHolds = (unit: Unit, r: Resolved, fight: Fight): boolean => pickTarget(unit, r, fight) !== null;
+
+/** Whether a spell heals an ally (a heal or a heal over time): all a Spirit of Redemption casts. */
+export const healsAlly = (s: SpellDef): boolean => s.effects.some((e) => e.kind === 'heal' || (e.kind === 'aura' && e.aura === 'hot'));
