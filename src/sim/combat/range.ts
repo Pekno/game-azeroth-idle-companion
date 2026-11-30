@@ -15,7 +15,8 @@ import type { Fight, Unit } from './types.ts';
  * A creature with `ranged` (a caster or a shooter) fights from a distance in the core (UnitAI.cpp, TYPE_PROXIMITY) and walks in when
  * its victim is on it, it has no mana for its main spell or the spell is prevented. The sim maps that onto the same no-yard model:
  * `reaching` (the victim is a melee unit fighting it), `inReach` (it has had closeMs to walk over) and `updateMode`, which flips
- * `Unit.mode`. A creature in ranged mode does not white-swing, and does not close a hunter (`closed`).
+ * `Unit.mode`. A creature in ranged mode does not white-swing, and does not close a hunter (`closed`). An enemy player has no `mode`:
+ * the party's own `atRange` rule, sides swapped (`standsOff`), says whether he stands back (a mage after the hunter never closes on him).
  */
 
 /** A hunter with a ranged weapon: the one unit the dead zone gates (a caster or a melee class is never gated, the monster walks to them). */
@@ -34,24 +35,30 @@ export function atRange(fight: Fight, u: Unit): boolean {
   return u.role === 'heal' || (u.role === 'dps' && !!u.cls && CASTER_DPS.has(u.cls) && u.form === 'none') || u.form === 'moonkin';
 }
 
+/**
+ * Whether a foe stands back from the party: a creature in ranged mode, or an enemy player (a foe-side mate) fighting from range
+ * (`atRange`, the party's own rule with the sides swapped: a caster, a healer, a Moonkin, a hunter shooting). A pet is never at range.
+ */
+export const standsOff = (fight: Fight, f: Unit): boolean => f.mode === 'ranged' || (f.side === 'foe' && f.kind === 'mate' && atRange(fight, f));
+
 /** Whether a unit is held by a root: it cannot walk (its blows and walks are `meleeReach`'s), its casts go on. */
 export const rooted = (fight: Fight, u: Unit): boolean => u.auras.some((a) => a.kind === 'root' && a.until > fight.now);
 
 /** Since when a foe has been walking to its victim: it counts from the target, or from the switch to melee, whichever is later. */
 export const walkingSince = (f: Unit): number => Math.max(f.targetSince, f.modeSince ?? 0);
 
-/** Whether a living foe has been after this unit for closeMs or more: it stands in melee with it (a foe in ranged mode stands back: never). */
+/** Whether a living foe has been after this unit for closeMs or more: it stands in melee with it (a foe standing off, `standsOff`, never closes). */
 export function closed(fight: Fight, u: Unit): boolean {
   const need = CONFIG.combat.closeMs;
-  for (const f of fight.foes) if (f.alive && f.mode !== 'ranged' && !rooted(fight, f) && f.target === u.id && fight.now - walkingSince(f) >= need) return true;
+  for (const f of fight.foes) if (f.alive && !rooted(fight, f) && f.target === u.id && !standsOff(fight, f) && fight.now - walkingSince(f) >= need) return true;
   return false;
 }
 
-/** When the nearest foe after this unit will have closed up (Infinity when none is after him; a foe in ranged mode does not close). */
+/** When the nearest foe after this unit will have closed up (Infinity when none is after him; a foe standing off does not close). */
 export function closesAt(fight: Fight, u: Unit): number {
   const need = CONFIG.combat.closeMs;
   let at = Infinity;
-  for (const f of fight.foes) if (f.alive && f.mode !== 'ranged' && !rooted(fight, f) && f.target === u.id) at = Math.min(at, walkingSince(f) + need);
+  for (const f of fight.foes) if (f.alive && !rooted(fight, f) && f.target === u.id && !standsOff(fight, f)) at = Math.min(at, walkingSince(f) + need);
   return at;
 }
 
@@ -78,7 +85,7 @@ export function reaching(fight: Fight, f: Unit): boolean {
 export function meleeReach(fight: Fight, attacker: Unit, target: Unit): boolean {
   if (!rooted(fight, attacker)) return true;
   if (attacker.side === 'foe') return target.side !== 'foe' && !atRange(fight, target) && foeOf(target, fight) === attacker;
-  if (target.side !== 'foe' || target.mode === 'ranged') return false;
+  if (target.side !== 'foe' || standsOff(fight, target)) return false;
   const v = victimOf(fight, target);
   // A foe on a melee unit stands in the middle of the group; one walking to a caster at range has to close first (closeMs).
   return !v || !atRange(fight, v) || fight.now - walkingSince(target) >= CONFIG.combat.closeMs;
