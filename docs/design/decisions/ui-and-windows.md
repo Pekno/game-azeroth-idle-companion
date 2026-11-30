@@ -4,6 +4,8 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- The minimap's clock runs on game time 1:1 (`clockStr`, `isNight` read `game.time`: one clock minute is 60 s of ticks, like the hearthstone's cooldown and the spells), starting at 09:00 each session (`game.time` 0, so the sim stays pure and `?seed=` replays the same); the digits stay and there is no fast day, so the sun and moon seldom swap in a session, as in Classic. `Game.clock` (the wall-clock stamp) is untouched.
+  The owner, 2026-11-29: « the hearthstone and other time like spells are using proper time, yet the timer near the minimap is not, which is weird, all should use real "ticks" from the simulation ». The two choices (real minutes, 09:00 at the start) are the Game Designer's, on autopilot (#56).
 - The HUD is a full MMO one (frames, minimap, quest tracker, tabbed chat, action bar, micro-menu) with the windows Character, Bag, Quests, Guild, Group finder, Loot, laid out as in WoW.
   21 Oct 2026 (v4).
 - The creation screen keeps the reference game's layout: races left and right by faction, the hero in the middle, classes below, a name and an enter button.
