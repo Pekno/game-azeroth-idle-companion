@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { RACE_OF, creatureNamed, dummy, fightOf, hero } from './helpers/combat.ts';
 import { dollOf } from './helpers/gear.ts';
-import { creatureUnit, recompute } from '../../src/sim/combat/index.ts';
-import { profile, unitDps } from '../../src/sim/combat/estimate.ts';
+import { compact, creatureUnit, recompute, resolveRotation } from '../../src/sim/combat/index.ts';
+import { profile, ttk, unitDps } from '../../src/sim/combat/estimate.ts';
 import { attachTalents } from '../../src/sim/combat/mods.ts';
 import { meleeTable } from '../../src/sim/combat/table.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { classRoles, soloStyle } from '../../src/sim/hero.ts';
-import { talentSetByName } from './helpers/talents.ts';
+import { talentSetByName, talentsByName } from './helpers/talents.ts';
 import type { Role } from '../../src/sim/types.ts';
 
 /*
@@ -61,14 +61,14 @@ describe('the event lines of a profile', () => {
 });
 
 /** A hero's mean damage a second on a dummy in the engine (12 seeds of twenty minutes, white blows alone: a proc is rare, the means need many blows) and in the estimate. */
-function dpsOf(cls: string, level: number, named: Record<string, number> | null, worn: string[] = []): { est: number; sim: number } {
+function dpsOf(cls: string, level: number, named: Record<string, number> | null, worn: string[] = [], lines: string[] = []): { est: number; sim: number } {
   const mk = () => {
     const u = hero(cls, level, 'dps');
     if (named) {
       attachTalents(u, talentSetByName(cls, named), worn);
       recompute(u);
     }
-    u.rotation = [];
+    u.rotation = lines.length ? compact(resolveRotation(CONTENT, cls, lines, null, level, talentsByName(cls, named ?? {}))) : [];
     return u;
   };
   const dm = () => dummy(level, { armor: level * 15 });
@@ -101,5 +101,31 @@ describe('the expected value of a proc', () => {
     const sim = spec.sim / bare.sim - 1;
     expect(sim).toBeGreaterThan(0.01);
     expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
+  });
+
+  it('a level-58 paladin’s Seal of Command: the gain over the same paladin with no seal is within 30 % of the engine’s (its proc is not counted twice)', () => {
+    const bare = dpsOf('Paladin', 58, { 'Seal of Command': 1 });
+    const seal = dpsOf('Paladin', 58, { 'Seal of Command': 1 }, [], ['Seal of Command']);
+    // (In damage a second, not in percent: the bare paladin's own base differs between the estimate and the engine by more than the proc is worth.)
+    const est = seal.est - bare.est;
+    const sim = seal.sim - bare.sim;
+    expect(sim).toBeGreaterThan(1);
+    expect(Math.abs(est / sim - 1), `est +${est.toFixed(2)}, sim +${sim.toFixed(2)} a second`).toBeLessThan(0.3);
+  });
+
+  it('a level-58 warrior’s Deep Wounds: the gain is within 30 % of the engine’s', () => {
+    const bare = dpsOf('Guerrier', 58, null);
+    const deep = dpsOf('Guerrier', 58, { 'Deep Wounds': 3 }, ['sword']);
+    const est = deep.est / bare.est - 1;
+    const sim = deep.sim / bare.sim - 1;
+    expect(sim).toBeGreaterThan(0.01);
+    expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
+  });
+
+  it('the estimate of a fight is the same on a second call (the foes counter is put back)', () => {
+    const u = hero('Voleur', 45, 'dps');
+    const foes = [dummy(45, { armor: 600 }), dummy(45, { armor: 600 })];
+    expect(ttk([u], foes)).toBe(ttk([u], foes));
+    expect(ttk([u], [foes[0]])).toBe(ttk([u], [foes[0]]));
   });
 });

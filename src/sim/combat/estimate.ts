@@ -1,7 +1,7 @@
 import type { SpellDef, SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { armorReduction, coefficient, dumpPower, healAmount, pointsRange, scalingLevel, spellDamage, spellPower, ticksOf, weaponBlow } from './damage.ts';
-import { emptyGain, procGain } from './estimate-procs.ts';
+import { emptyGain, procGain, withOthers } from './estimate-procs.ts';
 import type { EventLine } from './estimate-procs.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
 import { damageImmune, refusesSpell } from './immunity.ts';
@@ -742,7 +742,8 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
 }
 
 export function ttk(party: readonly Unit[], foes: readonly Unit[]): number {
-  return withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes)));
+  const others = Math.max(0, foes.filter((f) => f.alive).length - 1);
+  return withOthers(others, () => withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes))));
 }
 
 function ttkOf(party: readonly Unit[], foes: readonly Unit[]): number {

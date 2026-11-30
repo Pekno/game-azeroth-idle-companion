@@ -17,7 +17,7 @@ import type { Unit } from './types.ts';
  *
  * Not priced: the events of the defender (`hitTaken`, `critTaken`, `dodge`, `parry`, `block`, `resist`, `kill`, `interrupt`: what the foe's blows
  * give the unit's talents is the unit's survival, not its damage) and the other events of the fight with no line here (`healCrit`).
- * A unit's scripts (`TalentScript.estimate`) are not read here either.
+ * A unit's scripts add what their `estimate` hook declares (`TalentScript.estimate`).
  */
 
 /** How often a fight event fires for a unit: `rate` a second, `crit` the share of them that crit (what the talents' procs fire on). */
@@ -40,6 +40,27 @@ export interface Gain {
   combo: number;
   hasteMelee: number;
   hasteRanged: number;
+}
+
+/** What a script's `estimate` hook reads: the unit's event lines, its mean blows, the foes besides the one fought, and the world's spells. */
+export interface EstimateCtx {
+  events: readonly EventLine[];
+  blow: { main: number; off: number; ranged: number };
+  /** The living foes minus one (0 against one). */
+  others: number;
+  spell(id: number): SpellDef | undefined;
+}
+
+/** The foes besides the one fought, for the profiles being built (`ttkOf` sets it in a try/finally, as `unmended`); 0 otherwise. */
+let others = 0;
+export function withOthers<T>(n: number, fn: () => T): T {
+  const was = others;
+  others = n;
+  try {
+    return fn();
+  } finally {
+    others = was;
+  }
 }
 
 export const emptyGain = (): Gain => ({ dps: 0, rage: 0, energy: 0, mana: 0, combo: 0, hasteMelee: 0, hasteRanged: 0 });
@@ -82,7 +103,23 @@ export function procGain(u: Unit, vs: Unit, events: readonly EventLine[], blow: 
   const g = into;
   g.dps = g.rage = g.energy = g.mana = g.combo = g.hasteMelee = g.hasteRanged = 0;
   const procs = u.procs;
-  if (!procs || !events.length) return g;
+  if (!events.length) return g;
+  if (u.scripts) {
+    for (const sc of u.scripts) {
+      const est = sc.script.estimate;
+      if (!est) continue;
+      const ctx: EstimateCtx = { events, blow, others, spell: (id) => sc.spells[id] };
+      const x = est(u, vs, ctx, sc.v, sc.v2);
+      g.dps += x.dps ?? 0;
+      g.rage += x.rage ?? 0;
+      g.energy += x.energy ?? 0;
+      g.mana += x.mana ?? 0;
+      g.combo += x.combo ?? 0;
+      g.hasteMelee += x.hasteMelee ?? 0;
+      g.hasteRanged += x.hasteRanged ?? 0;
+    }
+  }
+  if (!procs) return g;
   // The melee and ranged blows a second, for a charged aura's chance per swing.
   let meleeRate = 0;
   let rangedRate = 0;
