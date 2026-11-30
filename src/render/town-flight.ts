@@ -8,8 +8,8 @@ import { drawActor, guildPlate, headTop, specOf, type ActorSpec, type Plate } fr
 import type { Pose } from './body.ts';
 import { flyerShadow } from './flight.ts';
 import {
-  drawStreet, FEET, heroSpot, landX, lineX, LINE_FEET, MAX_DT, NIGHT, OX_MIN, paceTo, shadow, smooth, stageOx,
-  stride, TOWN_STRIDE, toward, townBeasts, townOf, townPeople, townPets, type Layer, type TownStage, type Yard,
+  drawStreet, FEET, heroSpot, landX, lineX, LINE_FEET, MAX_DT, NIGHT, OX_MIN, shadow, smooth, stageOx, walkTown,
+  stride, TOWN_STRIDE, townBeasts, townOf, townPeople, townPets, type Layer, type TownStage, type Yard,
 } from './inn-scene.ts';
 import { dither, heroArrow, W, type Ctx2D } from './pixel.ts';
 import { frameByTime } from './clock.ts';
@@ -147,6 +147,7 @@ export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now
         members.push(rider(m, x, L.perch.top - LIFT_H * smooth(q), flying ? 'move' : 'idle', flying ? flap(now, k, beat(specOf(game, m), 'move')) : hover(now, k, beat(specOf(game, m), 'idle')), { x, y: L.perch.top, k: 1 - q }));
       }
     });
+    T.goal = null;
     T.ox = ox;
     T.hero = members.find((a) => a.m.me)?.x ?? landX(L, 0);
     if (p < 0.06) fade = 1 - p / 0.06;
@@ -158,10 +159,10 @@ export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now
     const walkQ = span(p, [DOWN, SHOP_AT]);
     const detOx = OX_END + (L.ox - OX_END) * smooth(walkQ);
     const heroDet = p < DOWN ? spotOf(L, 0) : spotOf(L, 0) + (lineX(L, 0) - spotOf(L, 0)) * walkQ;
+    if (!tab || fight) walkTown(T, null, 0, 0, 0);
     if (fight) Object.assign(T, { ox: stageOx(L, 'dummy'), hero: heroSpot(L, 'dummy') });
     else if (tab) {
-      T.ox = toward(T.ox, stageOx(L, tab), paceTo(Math.abs(stageOx(L, tab) - T.ox)) * dt);
-      T.hero = toward(T.hero, heroSpot(L, tab), paceTo(Math.abs(heroSpot(L, tab) - T.hero)) * dt);
+      walkTown(T, tab, heroSpot(L, tab), stageOx(L, tab), dt);
     } else if (p <= SHOP_AT) Object.assign(T, { ox: detOx, hero: heroDet });
     const going = clamp((p - SHOP_AT) / BACK_P, 0, 1);
     ox = Math.round(clamp(tab || p <= SHOP_AT ? T.ox : T.ox + (L.ox - T.ox) * smooth(going), OX_MIN, OX_END));

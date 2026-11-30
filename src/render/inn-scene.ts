@@ -86,12 +86,12 @@ const OTHER = '#8a93a3';
 
 /** The stage, right of the Town window (stage.ts: TOWN_STAGE_X, the picked one, GAP left of them the hero at TOWN_HERO_X). */
 /**
- * The hero's walk and the street's scroll while the window is open (px per real ms: a brisk walk, the whole street in
- * about three seconds), its stride (px per walk frame), and the longest frame they move by.
+ * The street's scroll and the hero's walk are paced by walkPace; this is the stride (px per walk frame) and the longest frame they move by.
  */
-export const PACE = ROAD_SPEED * 2;
-/** The walk's pace over `dist` px still to go: a brisk walk near the goal, faster the further it is (the street is a few thousand px long: three seconds or so from end to end). */
-export const paceTo = (dist: number): number => PACE * Math.max(1, dist / 100);
+/** The longest a walk to a tab may take (real ms): a long street is walked faster than the road's pace to fit it. */
+export const WALK_CAP_MS = 8000;
+/** The walk's pace (px per real ms) over `dist` px: the road's, or the one that covers it in WALK_CAP_MS when that is faster. */
+export const walkPace = (dist: number): number => Math.max(ROAD_SPEED, Math.abs(dist) / WALK_CAP_MS);
 export const TOWN_STRIDE = STRIDE_PX * 1.5;
 export const MAX_DT = 50;
 
@@ -109,6 +109,27 @@ export interface TownView {
   ox: number;
   hero: number;
   at: number;
+  /** The spot the walk is going to (null: no walk under way); the paces below are fixed when it changes. */
+  goal: string | null;
+  /** The hero's pace toward `goal` (px per real ms). */
+  heroV: number;
+  /** The view's scroll pace toward `goal` (px per real ms). */
+  oxV: number;
+}
+
+/** One frame of the walk to `goal` (null: none, the walk's state is dropped): the pace is fixed when the goal is set, and again when it changes. */
+export function walkTown(T: TownView, goal: string | null, heroTo: number, oxTo: number, dt: number): void {
+  if (goal === null) {
+    T.goal = null;
+    return;
+  }
+  if (goal !== T.goal) {
+    T.goal = goal;
+    T.heroV = walkPace(heroTo - T.hero);
+    T.oxV = walkPace(oxTo - T.ox);
+  }
+  T.hero = toward(T.hero, heroTo, T.heroV * dt);
+  T.ox = toward(T.ox, oxTo, T.oxV * dt);
 }
 
 /**
@@ -642,10 +663,10 @@ export function drawInnStay(g: Ctx2D, game: Game, order: readonly Mate[], now: n
   if (T.at < 0) Object.assign(T, { ox: L.ox, hero: lineX(L, me) });
   const dt = clamp(now - T.at, 0, MAX_DT);
   T.at = now;
+  if (!tab || fight) walkTown(T, null, 0, 0, 0);
   if (fight) Object.assign(T, { ox: stageOx(L, 'dummy'), hero: heroSpot(L, 'dummy') });
   else if (tab) {
-    T.ox = toward(T.ox, stageOx(L, tab), paceTo(Math.abs(stageOx(L, tab) - T.ox)) * dt);
-    T.hero = toward(T.hero, heroSpot(L, tab), paceTo(Math.abs(heroSpot(L, tab) - T.hero)) * dt);
+    walkTown(T, tab, heroSpot(L, tab), stageOx(L, tab), dt);
   } else if (p < SHOP_AT) Object.assign(T, { ox: L.ox, hero: lineX(L, me) });
   const going = clamp((p - SHOP_AT) / (IN_AT - SHOP_AT), 0, 1);
   const ox = Math.round(clamp(tab || p < SHOP_AT ? T.ox : T.ox + (L.ox - T.ox) * smooth(going), OX_MIN, L.width - W));
