@@ -131,7 +131,7 @@
         "rotations": {
           "dps": ["Hunter's Mark", "Rapid Fire", "Bestial Wrath", "Intimidation", "Trueshot Aura", "Serpent Sting", "Aimed Shot", "Multi-Shot", "Arcane Shot", "Mend Pet", "Raptor Strike", "Volley", "Scorpid Sting", "Feign Death"]
         },
-        "talentLines": { "Bestial Wrath": "push", "Trueshot Aura": "push", "Aimed Shot": "push", "Intimidation": "room" },
+        "talentLines": { "Bestial Wrath": "push", "Trueshot Aura": "push", "Aimed Shot": "push", "Intimidation": "push" },
         "builds": {
           "dps": [
             { "picks": ["Efficiency:5", "Lethal Shots:5", "Aimed Shot:1", "Improved Arcane Shot:5", "Mortal Shots:5", "Barrage:3", "Improved Serpent Sting:1", "Ranged Weapon Specialization:5", "Trueshot Aura:1", "Monster Slaying:3", "Humanoid Slaying:3", "Deflection:4", "Survivalist:5", "Savage Strikes:2", "Surefooted:3"], "rotation": ["Hunter's Mark", "Tranquilizing Shot", "Rapid Fire", "Trueshot Aura", "Serpent Sting", "Multi-Shot", "Arcane Shot", "Aimed Shot", "Mend Pet", "Raptor Strike", "Feign Death", "Volley", "Scorpid Sting"] },

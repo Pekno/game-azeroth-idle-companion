@@ -27,7 +27,9 @@ export interface BarSlot {
 /**
  * The line names of a class's default rotation for a role (the first role it has one for when the role has none): the first ten lines the
  * person can know. A rotation may list more than ten, the lines a talent grants among them (`ClassSpellLine.talent`): such a line is
- * played only by whoever holds its talent (`talents`), else skipped.
+ * played only by whoever holds its talent (`talents`), else skipped. A held talent line marked "room" (`hero.talentLines`: a defensive,
+ * crowd control, utility) takes only the slots the other held lines leave free; a "push" line (or an unmarked one) keeps its place and
+ * pushes the last line off a full bar. The kept lines stay in the rotation's own order.
  */
 export function rotationOf(content: Content, cls: ClassId, role: Role, talents?: Readonly<Record<number, number>>): readonly string[] {
   const rots = content.classes[cls]?.hero?.rotations;
@@ -39,7 +41,15 @@ export function rotationOf(content: Content, cls: ClassId, role: Role, talents?:
     const t = lines.find((l) => l.line === name)?.talent;
     return t === undefined || !!talents?.[t];
   });
-  return mine.slice(0, ROTATION_SLOTS);
+  const marks = content.classes[cls]?.hero?.talentLines;
+  const others = mine.filter((name) => marks?.[name] !== 'room');
+  if (others.length >= ROTATION_SLOTS) return others.slice(0, ROTATION_SLOTS);
+  const keep = new Set(others);
+  for (const name of mine) {
+    if (keep.size >= ROTATION_SLOTS) break;
+    keep.add(name);
+  }
+  return mine.filter((name) => keep.has(name));
 }
 
 /** The slots of the bar for a hero of that class, role and level. */

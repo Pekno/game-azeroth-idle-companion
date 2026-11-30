@@ -85,6 +85,46 @@ describe('the validator on a class’s talentLines', () => {
   });
 });
 
+describe('a talent line marked "room" takes only the free slots', () => {
+  const held = (c: Content, names: Record<string, number>) => rotationOf(c, 'Mage', 'dps', talentsByName('Mage', names));
+  const roomy = (): Content => {
+    const c = cloneContent();
+    const r = c.classes.Mage.hero!.rotations!.dps!;
+    r.splice(r.indexOf('Arcane Explosion'), 1);
+    return c;
+  };
+
+  it('Ice Block alone stays off a full bar', () => {
+    expect(held(CONTENT, { 'Ice Block': 1 })).toEqual(BEFORE.Mage.dps);
+  });
+
+  it('takes a free slot at its listed place', () => {
+    const bar = held(roomy(), { 'Ice Block': 1 });
+    expect(bar).toHaveLength(10);
+    expect(bar.indexOf('Ice Block')).toBe(bar.indexOf('Counterspell') + 1);
+    expect(bar[bar.indexOf('Ice Block') + 1]).toBe('Frost Nova');
+  });
+
+  it('two room lines and one free slot: the first listed comes in', () => {
+    const bar = held(roomy(), { 'Ice Barrier': 1, 'Ice Block': 1 });
+    expect(bar).toContain('Ice Barrier');
+    expect(bar).not.toContain('Ice Block');
+  });
+
+  it('a push line still pushes the last line off', () => {
+    const bar = held(CONTENT, { 'Cold Snap': 1 });
+    expect(bar).toHaveLength(10);
+    expect(bar).toContain('Cold Snap');
+    expect(bar).not.toContain('Frostbolt');
+  });
+
+  it('push lines win over room lines', () => {
+    const bar = held(CONTENT, { 'Cold Snap': 1, 'Ice Block': 1 });
+    expect(bar).toContain('Cold Snap');
+    expect(bar).not.toContain('Ice Block');
+  });
+});
+
 describe('who plays what', () => {
   it('a person with no talent line plays the role’s ten lines of before the trees, in their order', () => {
     for (const [cls, roles] of Object.entries(BEFORE)) for (const [role, lines] of Object.entries(roles)) {
