@@ -7,7 +7,7 @@ import { knownSet, knownSpell } from '../sim/known.ts';
 import { HAND_FR, NO_POISON, poisonHands, poisonLines, poisonsDef, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
 import { CONFIG } from '../sim/config.ts';
 import { ELEMENT_FR, elementOf, NO_TOTEM, resolveTotem, totemElements, totemIsAuto, totemLines, totemOptions, totemsDef } from '../sim/totems.ts';
-import { money, ROLE_LABEL } from '../sim/text.ts';
+import { ROLE_LABEL } from '../sim/text.ts';
 import { usesOf, type SpellUse } from '../sim/uses.ts';
 import type { ClassId } from '../sim/types.ts';
 import { barCells } from '../sim/bar-cells.ts';
@@ -245,11 +245,12 @@ export function totemRows(g: Game): TotemRow[] {
       } else if (o.kind === 'none') {
         rows.push({ ...base, kind: 'none', chosen: pick === NO_TOTEM, stip: 'Aucun totem de cet élément.' });
       } else {
+        // Learned lines only: the ones to come are the trainer's « Plus tard ».
+        if (!o.spell) continue;
         const l = lineOf(g.content, cls, o.value!);
-        const first = l.ranks[0];
         rows.push({
-          ...base, kind: 'line', line: o.value!, locked: !o.spell, spell: o.spell ?? spellById(g.content, first.id),
-          rank: o.spell ? (l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '') : `Niveau ${first.level} · ${money(first.price)}`,
+          ...base, kind: 'line', line: o.value!, spell: o.spell,
+          rank: l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '',
           chosen: !isAuto && pick === o.value,
         });
       }
@@ -306,12 +307,12 @@ export function poisonRows(g: Game): PoisonRow[] {
       } else if (o.kind === 'none') {
         rows.push({ ...base, kind: 'none', chosen: pick === NO_POISON, stip: 'Aucun poison sur cette arme.' });
       } else {
+        if (!o.spell) continue;
         const l = lineOf(g.content, cls, o.value!);
-        const first = l.ranks[0];
         const chosen = !isAuto && pick === o.value;
         rows.push({
-          ...base, kind: 'line', line: o.value!, locked: !o.spell, spell: o.spell ?? spellById(g.content, first.id),
-          rank: o.spell ? (l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '') : `Niveau ${first.level} · ${money(first.price)}`,
+          ...base, kind: 'line', line: o.value!, spell: o.spell,
+          rank: l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '',
           chosen, cast: chosen ? casting : 'none',
         });
       }
@@ -320,11 +321,47 @@ export function poisonRows(g: Game): PoisonRow[] {
   return rows;
 }
 
+/** The cells a poison row takes: a hand's heading is a full row (two cells), the others one. */
+const poisonSpan = (r: PoisonRow): number => (r.kind === 'head' ? BOOK_GRID.cols : 1);
+
+/** The cell index of each row of a poisons page: a heading starts a grid row (an even index) and takes both columns. */
+export function poisonLayout(rows: readonly PoisonRow[]): number[] {
+  const at: number[] = [];
+  let c = 0;
+  for (const r of rows) {
+    if (r.kind === 'head' && c % BOOK_GRID.cols) c++;
+    at.push(c);
+    c += poisonSpan(r);
+  }
+  return at;
+}
+
+/** The cells a page of poison rows needs (the layout's end). */
+function poisonCells(rows: readonly PoisonRow[]): number {
+  const at = poisonLayout(rows);
+  return rows.length ? at[rows.length - 1] + poisonSpan(rows[rows.length - 1]) : 0;
+}
+
+/** Cuts rows into pages of PAGE_CELLS cells, a heading never alone at a page's end. */
+function cutPoison(rows: PoisonRow[]): PoisonRow[][] {
+  const out: PoisonRow[][] = [];
+  let cur: PoisonRow[] = [];
+  for (const r of rows) {
+    if (poisonCells([...cur, r]) > PAGE_CELLS) {
+      out.push(cur);
+      cur = [];
+    }
+    cur.push(r);
+  }
+  if (cur.length) out.push(cur);
+  return out.length ? out : [[]];
+}
+
 /** The poisons tab's pages: both hands on one page when they fit, else one page per hand (a hand with more lines than a page holds runs on). */
 export function poisonPages(g: Game): PoisonRow[][] {
   const rows = poisonRows(g);
-  if (rows.length <= PAGE_CELLS) return [rows];
-  return poisonHands(g).flatMap((h) => pages(rows.filter((r) => r.hand === h)));
+  if (poisonCells(rows) <= PAGE_CELLS) return [rows];
+  return poisonHands(g).flatMap((h) => cutPoison(rows.filter((r) => r.hand === h)));
 }
 
 /**
