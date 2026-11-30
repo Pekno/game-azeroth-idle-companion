@@ -260,6 +260,12 @@ export const combat = {
    */
   immuneCharges: { 6346: 1 } as Readonly<Record<number, number>>,
   /**
+   * The melee-taken triggers played generically (`Fight.meleeTaken`): an armor whose `procTrigger` effect carries one of these proc flags casts
+   * its spell (Chilled, 6136 / 7321) on the attacker of a landed melee blow, at the effect's chance. `procMask`: CMaNGOS SpellMgr.h,
+   * PROC_FLAG_TAKEN_MELEE_HIT 0x8 | PROC_FLAG_TAKEN_MELEE_SPELL_HIT 0x20. Why only these lines: Nature's Grasp keeps its talent script.
+   */
+  meleeTakenTriggers: { lines: ['Frost Armor', 'Ice Armor'], procMask: 0x28 } as { readonly lines: readonly string[]; readonly procMask: number },
+  /**
    * The classes' constants, Classic's: attack power `apPerLevel × L + apPerStr × str + apPerAgi × agi + apBase`, ranged
    * AP, the agility for 1 % crit at level 60, the intellect for 1 % spell crit at 60 and the base spell crit, the base dodge
    * and agility for 1 % dodge at 60, the parry (percent), mana per 2 s `base + spirit × perSpirit`.

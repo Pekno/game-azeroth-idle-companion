@@ -50,14 +50,14 @@ const SETUPS: Setup[] = [
 // (PIN_IMMUNITY_REPLAY=1 prints them: a pin moves only for a change that is not about immunities, and that change says why.)
 // (Moved on 2026-11-15, the raid walls, issues #14 and #156: a creature's melee counts its attack power once, so the Pillager fights deal other blows on the same stream; the druid's cat plays its form's passive; the three boss fights also follow the forms' passives, the areas' reach and the cones' angles.)
 const PINNED: Record<string, [number, number, number]> = {
-  'zone: a Guerrier and a Mage against two Defias Pillagers': [87, 21257243, -703353156],
+  'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
   "Deadmines: five against Rhahk'Zor and Cookie": [413, 3862235609, -237281379],
-  'Molten Core: twelve against Baron Geddon': [1417, 3900719067, -1870362006],
-  "Zul'Gurub: ten against Bloodlord Mandokir": [1208, 1343577509, 6661608],
+  'Molten Core: twelve against Baron Geddon': [1394, 2997147806, -159102287],
+  "Zul'Gurub: ten against Bloodlord Mandokir": [1144, 3970187894, 390308790],
   'Guerrier at 30 against a Defias Pillager': [33, 3063778354, 376070902],
   'Mage at 30 against a Defias Pillager': [25, 3558936484, 440012100],
   'Prêtre at 30 against a Defias Pillager': [21, 2824800972, 440012101],
-  'Voleur at 30 against a Defias Pillager': [24, 751328079, -2087330578],
+  'Voleur at 30 against a Defias Pillager': [34, 4177064863, 312129708],
   'Chasseur at 30 against a Defias Pillager': [30, 4009434184, -1455494907],
   'Démoniste at 30 against a Defias Pillager': [27, 1548051702, 440012104],
   'Paladin at 30 against a Defias Pillager': [33, 38385745, -2087330575],

@@ -1292,6 +1292,7 @@ class FightImpl implements Fight {
     if (hand === 'main' && target.alive && !this.over) this.weaponProcs(u, target, w.speedMs, extra);
     // A poison acts on a landed blow of its hand.
     if (!ranged && target.alive && !this.over) this.poisonProc(u, target, hand);
+    if (!ranged) this.meleeTaken(target, u);
     // The talents' procs: a landed blow (a crit counts as a hit too), and the victim's own (a blow taken).
     if (u.procs || target.procs || u.scripts || target.scripts) {
       const crit = out === 'crit';
@@ -1998,6 +1999,7 @@ class FightImpl implements Fight {
               this.fire(caster, t, phys ? (spell.dmgClass === 'ranged' ? 'rangedHit' : 'meleeHit') : 'spellHit', spell, crit, undefined, dealt);
               this.fire(t, caster, 'hitTaken', spell, crit);
             }
+            if (spell.dmgClass === 'melee') this.meleeTaken(t, caster);
           }
           break;
         }
@@ -2035,6 +2037,7 @@ class FightImpl implements Fight {
               this.fire(caster, t, ranged ? 'rangedHit' : 'meleeHit', spell, r.crit, w.speedMs);
               this.fire(t, caster, 'hitTaken', spell, r.crit);
             }
+            if (!ranged) this.meleeTaken(t, caster);
           }
           break;
         }
@@ -2584,6 +2587,25 @@ class FightImpl implements Fight {
     const e = spell.effects[idx];
     if (!e || e.kind !== 'aura') return;
     this.addAura(by, to, spell, idx, { ...e, min: points, max: points, perLevel: 0, perCombo: 0 }, 0, forMs);
+  }
+
+  /**
+   * A landed melee blow on `holder`: its armor's melee-taken trigger (Frost Armor's Chilled, `K.meleeTakenTriggers`) casts its spell on the
+   * attacker at the effect's chance (plus the talents' `procChance`), rolled on the proc stream.
+   */
+  private meleeTaken(holder: Unit, attacker: Unit): void {
+    if (!holder.alive || !attacker.alive || this.over) return;
+    const T = K.meleeTakenTriggers;
+    for (const a of holder.auras) {
+      if (a.kind !== 'procTrigger' || !(T.lines.includes(a.spell.line ?? '') || T.lines.includes(a.spell.name))) continue;
+      const e = a.spell.effects[a.effect] as { spell?: number; chance?: number; procFlags?: number };
+      if (!e.spell || ((e.procFlags ?? 0) & T.procMask) === 0) continue;
+      const trig = this.content.spells[e.spell];
+      if (!trig || !attacker.alive) continue;
+      // (A sure proc, the armor's 100 %, draws nothing: the proc stream stays the talents' own.)
+      const pct = ((e.chance ?? 0) + modsOf(holder, a.spell).procChance) / 100;
+      if (pct >= 1 || this.procRng.chance(pct)) this.trigger(holder, trig, attacker);
+    }
   }
 
   /**

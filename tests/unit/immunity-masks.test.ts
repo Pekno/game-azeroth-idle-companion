@@ -137,7 +137,8 @@ describe('a creature SchoolImmuneMask', () => {
     const f = cast(hero('Mage', 60, 'dps', []), fire, FIREBALL);
     expect(records(f, 'immune', fire.id).length).toBeGreaterThan(0);
     expect(fire.hp).toBe(1e8);
-    expect(fire.auras.length).toBe(0);
+    // (Frost Armor's Chilled, laid by the elemental's own blows on the mage, is no part of the Fireball.)
+    expect(fire.auras.map((a) => a.spell.name).filter((n) => n !== 'Chilled')).toEqual([]);
     const bare = foeOf({ ...elem, schoolImmune: undefined, mechImmune: undefined });
     cast(hero('Mage', 60, 'dps', []), bare, FIREBALL);
     expect(bare.hp).toBeLessThan(1e8);
