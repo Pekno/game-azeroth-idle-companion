@@ -37,7 +37,7 @@ Part of the UI and rendering docs (docs/ui.md).
     |---|---|---|---|---|
     | 1 | Personnage | C | `wChar` | `micro:wChar` |
     | 2 | Livre de sorts | K (and P) | `wSpell` | `micro:wSpell` |
-    | 3 | Talents | N | `wTalent`, with a gold count badge (`.mbadge`, `talentBadge` in `menubar.ts`) while the hero has free points (the button's title adds « : 21 points à dépenser ») | `micro:wTalent` (the client's Talents button) |
+    | 3 | Talents | N | `wTalent`, with a gold count badge (`.mbadge`, `talentBadge` in `menubar.ts`) while the hero has free points (the button's title adds « : 21 points à dépenser »); a button carrying a badge is raised (`z-index:2`) above its later neighbours so the badge, which hangs out of its corner, is never covered | `micro:wTalent` (the client's Talents button) |
     | 4 | Hauts faits | Y | `wAch` | `micro:wAch` |
     | 5 | Quêtes | L | `wQuest` | `micro:wQuest` |
     | 6 | Guilde | O | `wGuild` | `micro:wGuild` |

@@ -366,6 +366,10 @@ import { arcaneBurst, blastWave as blastBurst, BLESSING_LOOKS, heldBuff, heldShe
 
 /** The most effects alive at once. */
 const CAP = 48;
+/** An effect started on a body that lasts longer than this (ms) is anchored to the body; a shorter one keeps the spot it started on. */
+export const ANCHOR_MS = 600;
+/** A point on a body (canvas px): what a flash's effects are placed on. */
+type Anchor = readonly [number, number];
 /** How long into hearth-out the character's body is hidden (real fx ms): the flash covers the jump. */
 const GONE_MS = 120;
 /** A scene not drawn for this long (real ms) starts afresh: nothing is left half played from before. */
@@ -750,6 +754,12 @@ export class FxDirector {
   private rate = 1;
   private lastNow = -Infinity;
   private tag = '';
+  /** The effects anchored to a body (`follow`): each moves with it, and ends with it. */
+  private followers: Array<{ fx: FxInstance; body: string; last: readonly [number, number] }> = [];
+  /** Where each body stands this frame (`FightFrame.bodies`). */
+  private bodies: FightFrame['bodies'];
+  /** The effects started now, when a flash's or an area's start is being watched (`follow`). */
+  private capture: FxInstance[] | null = null;
   /** The party and its acts this frame (a paladin's shield is placed on the one who raises it). */
   private party: readonly Fighter[] = [];
   private acts: FightFrame['acts'] | null = null;
@@ -802,11 +812,13 @@ export class FxDirector {
     this.marks.clear();
     this.later = [];
     this.runs.clear();
+    this.followers = [];
   }
 
   /** Starts an effect (the oldest one-shot goes when too many are alive); `life` ms (fx time) after, it is dropped (`soft`: it is stopped, and fades). */
   spawn(mod: FxModule, o: FxOptions, one = true, life = Infinity, soft = false): FxInstance {
     const fx = createFx(mod, o);
+    this.capture?.push(fx);
     if (this.live.length >= CAP) {
       const at = this.live.findIndex((l) => l.one && !this.isFlying(l.fx));
       if (at >= 0) this.live.splice(at, 1);
@@ -815,6 +827,66 @@ export class FxDirector {
     this.live.push({ fx, back: !!mod.create || !!mod.drawBack, one, until: this.clock + life, soft });
     this.onSpawn?.(fx.meta.name, o.x ?? 0, o.y ?? 0, fx.meta.loop ? 0 : Math.min(life, fx.meta.duration * 1000));
     return fx;
+  }
+
+  /** Runs `fn`, and anchors what it started that lasts longer than `ANCHOR_MS` to the nearest of the bodies (`lasts`: where each stood when the flash began). */
+  private anchor(fn: () => void, keys: Array<string | undefined>, anchors: Anchor[], lasts: Array<readonly [number, number] | undefined>): void {
+    const started: FxInstance[] = [];
+    const outer = this.capture;
+    this.capture = started;
+    try {
+      fn();
+    } finally {
+      this.capture = outer;
+    }
+    for (const fx of started) {
+      if (!fx.meta.loop && fx.meta.duration * 1000 <= ANCHOR_MS) continue;
+      const x = fx.options.x ?? 0;
+      const y = fx.options.y ?? 0;
+      let at = -1;
+      let best = Infinity;
+      anchors.forEach((a, k) => {
+        const d = Math.abs(a[0] - x) + Math.abs(a[1] - y);
+        if (lasts[k] && d < best) [best, at] = [d, k];
+      });
+      if (at >= 0) this.followers.push({ fx, body: keys[at]!, last: lasts[at]! });
+    }
+  }
+
+  /**
+   * Wraps `once` for the one-shots of a flash: what it starts that lasts longer than `ANCHOR_MS` is anchored to the body it is on
+   * (`bodies`, by key; the target's for the effects that start on the target), shifted each frame by what that body moved, until the
+   * effect is done or the body has left the scene. A shorter one keeps the spot it started on.
+   */
+  private follow(once: (key: string, fn: () => void) => void, keys: Array<string | undefined>, anchors: Anchor[]): (key: string, fn: () => void) => void {
+    return (key, fn) =>
+      once(key, () => {
+        const before = this.later.length;
+        this.anchor(fn, keys, anchors, keys.map((k) => (k ? this.bodies?.get(k) : undefined)));
+        // What the flash queues for later (a strike's bleed) is anchored when it starts, shifted by what the body moved since the flash.
+        for (const l of this.later.slice(before)) {
+          const lasts = keys.map((k) => (k ? this.bodies?.get(k) : undefined));
+          const run = l.fn;
+          l.fn = () => this.anchor(run, keys, anchors, lasts);
+        }
+      });
+  }
+
+  /** Moves the anchored effects with their bodies; one whose body has left the scene ends with it. */
+  private moveFollowers(): void {
+    if (!this.bodies) return;
+    this.followers = this.followers.filter((i) => {
+      if (i.fx.done() || !this.live.some((l) => l.fx === i.fx)) return false;
+      const now = this.bodies?.get(i.body);
+      if (!now) {
+        this.live = this.live.filter((l) => l.fx !== i.fx);
+        return false;
+      }
+      i.fx.options.x = (i.fx.options.x ?? 0) + now[0] - i.last[0];
+      i.fx.options.y = (i.fx.options.y ?? 0) + now[1] - i.last[1];
+      i.last = now;
+      return true;
+    });
   }
 
   /** Is this instance one the director steers each frame (a flying bolt)? */
@@ -970,7 +1042,17 @@ export class FxDirector {
     }
 
     for (const r of this.runs.values()) r.seen = false;
-    for (const fl of f?.flashes ?? []) this.flash(fl, once);
+    this.bodies = f?.bodies;
+    for (const fl of f?.flashes ?? []) {
+      const anchors: Anchor[] = [[fl.x, fl.y + 13]];
+      const keys = [fl.body];
+      if (fl.tx !== undefined && fl.tfeet !== undefined) {
+        anchors.push([fl.tx, fl.tfeet]);
+        keys.push(fl.tbody);
+      }
+      this.flash(fl, this.follow(once, keys, anchors));
+    }
+    this.moveFollowers();
     // A hero who has stopped (or whose fight is over) kicks up the dust at the stop, once.
     for (const r of this.runs.values()) {
       if (r.seen || r.ended) continue;

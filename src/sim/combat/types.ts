@@ -533,7 +533,14 @@ export interface FightOptions {
    * What the party carries into this pull, each being a new engine (sim/battle-rez.ts), by unit id: the time left on a caster's
    * battle rez, and the stones still held. A fight given none starts with everyone ready.
    */
-  carried?: { cooldowns: ReadonlyMap<string, number>; stones: ReadonlyMap<string, { spell: number; by: string; left: number }> };
+  carried?: {
+    cooldowns: ReadonlyMap<string, number>;
+    stones: ReadonlyMap<string, { spell: number; by: string; left: number }>;
+    /** Every other cooldown still running, by unit id: the time left on each spell and each category, from the pull (sim/battle-rez.ts). */
+    spells?: ReadonlyMap<string, { cds: ReadonlyMap<number, number>; cats: ReadonlyMap<number, number> }>;
+  };
+  /** The engine is built: its units, whose cooldown maps the ledger of sim/battle-rez.ts reads back when the fight is over. */
+  onStart?: (units: ReadonlyMap<string, Unit>) => void;
   /** A warlock's stone is on its holder. */
   onStone?: (holder: Unit, by: Unit, spell: SpellDef) => void;
   /** A fallen unit stands again: who brought it back (itself, for a Soulstone), and with what. */

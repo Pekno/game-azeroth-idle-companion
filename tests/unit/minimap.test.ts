@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { heading, MINIMAP_PX, minimapDensity, zoneWindow } from '../../src/render/minimap.ts';
+import { arrowWidth, heading, MINIMAP_PX, minimapDensity, zoneWindow } from '../../src/render/minimap.ts';
 
 describe('minimap density', () => {
   it('reads k from the picture, 3 without one', () => {
@@ -22,5 +22,12 @@ describe('minimap arrow heading', () => {
     expect(heading(0, -1, 0)).toBe(0);
     expect(heading(1, 0, 0)).toBeCloseTo(Math.PI / 2);
     expect(heading(0, 0, 1.2)).toBe(1.2);
+  });
+});
+
+describe('minimap arrow size', () => {
+  it('scales the client texture to our smaller minimap', () => {
+    expect(arrowWidth(17, 3)).toBeCloseTo(6.8 * 3);
+    expect(arrowWidth(17, 3)).toBeLessThan(0.2 * 56 * 3);
   });
 });

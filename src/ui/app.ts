@@ -19,7 +19,7 @@ import { ACH_FX_MS } from '../render/ach-fx.ts';
 import { DING_MS } from '../render/ding-fx.ts';
 import { showDing } from './ding.ts';
 import { POP_MS } from '../render/events.ts';
-import { dungeonBackdrop, drawZone } from '../render/zone-scene.ts';
+import { dungeonBackdrop, drawZone, hideFlightMap } from '../render/zone-scene.ts';
 import { clearSaveLost, onSaveLost, ownsSave, writeSave } from '../save/storage.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Change, SimEvent } from '../sim/events.ts';
@@ -617,6 +617,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           drawZone(sc, game, now, view);
         }
         else {
+          hideFlightMap();
           const r = game.run!;
           const after = r.mode === 'fight' || r.mode === 'dead' ? 0 : Math.min(1, 1 - (view.arenaOut - now) / arenaMs(ARENA_OUT));
           drawArena(sc, game, r, now, view, { fadeIn: Math.min(1, (now - view.arenaIn) / arenaMs(ARENA_IN)), after });
@@ -625,6 +626,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         sc.setTransform(1, 0, 0, 1, 0, 0);
       }
     } else {
+      hideFlightMap();
       sc.drawImage(dungeonBackdrop(), 0, 0);
       view.plates.length = 0;
       view.impacts.length = 0;

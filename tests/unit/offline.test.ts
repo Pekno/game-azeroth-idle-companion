@@ -374,9 +374,10 @@ describe('random dungeons in absence (R4)', () => {
     }
   }, 120_000);
 
+  // (Seed 17, not 15: the run changed when every spell's cooldown began to outlive a fight, #67.)
   it('the rolls the hero left unanswered lapse with « Je décide » and never with the fair roll', () => {
-    const manual = new Game({ content: CONTENT, seed: 15, save: withSettings(MID, { rollPolicy: 'manual' }) });
-    const fair = new Game({ content: CONTENT, seed: 15, save: withSettings(MID, { rollPolicy: 'fair' }) });
+    const manual = new Game({ content: CONTENT, seed: 17, save: withSettings(MID, { rollPolicy: 'manual' }) });
+    const fair = new Game({ content: CONTENT, seed: 17, save: withSettings(MID, { rollPolicy: 'fair' }) });
     expect(catchUp(manual, 2 * H)!.dungeons.rollsLapsed).toBeGreaterThan(0);
     expect(catchUp(fair, 2 * H)!.dungeons.rollsLapsed).toBe(0);
   }, 60_000);

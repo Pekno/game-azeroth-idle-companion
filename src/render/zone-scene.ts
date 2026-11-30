@@ -1,6 +1,6 @@
 import { achSparkle } from './ach-fx.ts';
 import { dingWhite } from './ding-fx.ts';
-import { artCanvas } from '../assets/index.ts';
+import { zoneMapNative } from '../assets/zone-maps.ts';
 import { classColor, spellById, zoneById } from '../content/index.ts';
 import { closed, foeMode, shooter } from '../sim/combat/index.ts';
 import { isInstant } from '../sim/combat/spells.ts';
@@ -17,7 +17,7 @@ import { npcTalents } from '../sim/talents.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
 import { raceById } from '../sim/hero.ts';
-import { flyerOf, travelMsOf } from '../sim/mount.ts';
+import { flyerOf } from '../sim/mount.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
@@ -537,16 +537,21 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const trip = legOf(game);
   if (z.phase === 'travel' && z.travel && trip) {
     if (trip.leg === 'town' || trip.leg === 'land') {
+      hideFlightMap();
+      // Ask for the destination's native map while the Town plays, so the flight finds it loaded.
+      const dest = zoneById(game.content, z.travel.to);
+      if (dest && trip.leg === 'town') zoneMapNative(dest.map!);
       resetMoves(v.moves);
       return drawFlightTown(g, game, people, now, trip.p, v, trip.leg, YARD);
     }
     if (trip.leg === 'fly') {
       resetMoves(v.moves);
-      // Every zone has its map picture (client.json; the asset tests check it).
+      // Every zone has its native map (src/assets/zone-maps/, loaded on demand; the asset tests check it).
       const to = zoneById(game.content, z.travel.to);
-      if (to) return drawTravel(g, game, to, artCanvas(to.map!), trip.p, now);
+      if (to) return drawTravel(g, game, to, trip.p, now);
     }
   }
+  hideFlightMap();
   if (trip?.leg === 'stay') {
     resetMoves(v.moves);
     return drawInnStay(g, game, people, now, trip.p, v, YARD);
@@ -1145,17 +1150,66 @@ function mountOf(game: Game): number | null {
   return race.mountDisplays[t - 1];
 }
 
+/** When each native map was first drawn by the flight (its fade-in starts there); reset when the flight ends. */
+let mapSeen: { pic: HTMLImageElement; at: number } | null = null;
+
+/** The smoothed layer behind the scene canvas: `#sc` is pixelated by the stylesheet, so the native map sits under it. */
+let flightLayer: HTMLCanvasElement | null = null;
+
+/** Hides the flight's map layer (every frame that is not the flight over the map: another leg, a fight, a dungeon). */
+export function hideFlightMap(): void {
+  mapSeen = null;
+  if (flightLayer && !flightLayer.hidden) flightLayer.hidden = true;
+}
+
+/** The layer, made on first use before the scene canvas (`#sc`), same box as it (`.world`), smoothed (`.wnat`). */
+function flightMapLayer(g: Ctx2D): HTMLCanvasElement | null {
+  if (flightLayer?.isConnected) return flightLayer;
+  const sc = g.canvas as HTMLCanvasElement;
+  if (!sc.parentElement) return null;
+  const cv = document.createElement('canvas');
+  cv.className = 'world wnat flightmap';
+  cv.hidden = true;
+  sc.parentElement.insertBefore(cv, sc);
+  flightLayer = cv;
+  return cv;
+}
+
 /**
- * The flight to another zone (`p` 0..1 of it): the destination's map picture fades in, and a dotted trail grows from
- * the edge the hero comes from (where the zones sit on the world map) to its middle, the side's flyer at its head,
- * beating its wings over its shadow (1:1, turned the heading's way).
+ * The flight to another zone (`p` 0..1 of it): the destination's native map picture fades in behind the scene (a smoothed
+ * canvas under `#sc`, cropped to cover it), and a dotted trail grows from the edge the hero comes from (where the zones
+ * sit on the world map) to its middle, the side's flyer at its head, beating its wings over its shadow (1:1, turned the
+ * heading's way).
  */
-function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, pic: HTMLCanvasElement, p: number, now: number): void {
-  g.fillStyle = '#0b0d14';
-  g.fillRect(0, 0, W, H);
-  g.globalAlpha = Math.min(1, (p * travelMsOf(game)) / 600);
-  g.drawImage(pic, Math.round((W - pic.width) / 2), Math.round((H - pic.height) / 2));
-  g.globalAlpha = 1;
+function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number): void {
+  g.clearRect(0, 0, W, H);
+  // The black ground stays until the picture has loaded, then the map fades in over 600 ms from its arrival.
+  const layer = flightMapLayer(g);
+  const pic = zoneMapNative(to.map!);
+  if (layer) {
+    const lw = W * 3;
+    const lh = H * 3;
+    if (layer.width !== lw || layer.height !== lh) {
+      layer.width = lw;
+      layer.height = lh;
+    }
+    const c = layer.getContext('2d')!;
+    c.fillStyle = '#0b0d14';
+    c.fillRect(0, 0, lw, lh);
+    if (pic) {
+      if (mapSeen?.pic !== pic) mapSeen = { pic, at: now };
+      const at = mapSeen.at;
+      const k = Math.max(lw / pic.naturalWidth, lh / pic.naturalHeight);
+      const bw = pic.naturalWidth * k;
+      const bh = pic.naturalHeight * k;
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.globalAlpha = Math.max(0, Math.min(1, (now - at) / 600));
+      c.drawImage(pic, (lw - bw) / 2, (lh - bh) / 2, bw, bh);
+      c.globalAlpha = 1;
+    }
+    layer.hidden = false;
+  }
   // Darker edges, so the trail and the arrow stand out.
   for (let i = 0; i < 6; i++) {
     g.fillStyle = `rgba(5,7,11,${0.42 - i * 0.07})`;

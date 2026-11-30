@@ -1043,6 +1043,89 @@ describe('every family × school of the choreography has its effect: nothing is 
     expect(d.size).toBe(0);
   });
 
+  it('a Blizzard channel is one held instance whose spot stays where it was cast', () => {
+    const d = new FxDirector();
+    const names: string[] = [];
+    d.onSpawn = (n) => names.push(n);
+    const fx = fxOf('rain', 'frost', { aoe: true, channel: true });
+    const at = (x: number): FightFrame => ({ ...empty(), areas: [area(fx, { held: true, id: 9, x })] });
+    d.step(at(150), [], 100, 1);
+    d.step(at(150), [], 100, 1);
+    expect(names).toEqual(['Blizzard (ice storm over a pack)']);
+    expect(d.size).toBe(1);
+  });
+
+  it('an effect that lasts is anchored to its body until it ends, a short one keeps its spot', () => {
+    const d = new FxDirector();
+    const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number; y?: number } } }> => (d as unknown as { live: never[] }).live;
+    const xs = (): Record<string, number> => Object.fromEntries(live().map((l) => [l.fx.meta.name, l.fx.options.x ?? 0]));
+    const bleedFx = fxOf('afflict', 'physical', { bleed: true });
+    const frame = (x: number, flashes = true, bodies = true): FightFrame => ({
+      ...empty(),
+      flashes: flashes ? [flash('landing', bleedFx, 0.1, { x, body: 'f0' }), flash('star', fxOf('strike', 'physical'), 0.1, { id: 11, x, body: 'f0' })] : [],
+      ...(bodies ? { bodies: new Map([['f0', [x, 144] as [number, number]]]) } : {}),
+    });
+    d.step(frame(200), [], 10, 1);
+    const before = xs();
+    expect(before['Bleed']).toBe(200);
+    d.step(frame(230), [], 10, 1);
+    const after = xs();
+    expect(after['Bleed']).toBe(230);
+    expect(after['Interrupt']).toBe(before['Interrupt']);
+    // The flash gone from the frame, the effect still follows the body.
+    d.step(frame(260, false), [], 10, 1);
+    expect(xs()['Bleed']).toBe(260);
+    // The body gone: the effect ends with it.
+    d.step(frame(260, false, false), [], 10, 1);
+    expect(xs()['Bleed']).toBe(260);
+    d.step({ ...empty(), bodies: new Map() }, [], 10, 1);
+    expect(xs()['Bleed']).toBeUndefined();
+  });
+
+  it('a bleed opened by a strike follows the body that walked off before it opened', () => {
+    const d = new FxDirector();
+    const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;
+    const fx = fxOf('slash', 'physical', { heavy: true, bleed: true });
+    const frame = (x: number): FightFrame => ({ ...empty(), flashes: [flash('impact', fx, 0.1, { id: 10, x, body: 'f0' })], bodies: new Map([['f0', [x, 144]]]) });
+    d.step(frame(200), [], 10, 1);
+    const bleeds = (): number[] => live().filter((l) => l.fx.meta.name === 'Bleed').map((l) => l.fx.options.x ?? 0);
+    d.step(frame(230), [], 400, 1);
+    d.step(frame(260), [], 10, 1);
+    // The one the strike opens later (after BLEED_AFTER_MS) stands on the body, not where it was when the strike landed.
+    expect(bleeds().length).toBeGreaterThan(0);
+    expect(bleeds().every((x) => x === 260)).toBe(true);
+    d.step(frame(290), [], 10, 1);
+    expect(bleeds().every((x) => x === 290)).toBe(true);
+  });
+
+  it('an effect on the target follows the target when it moves', () => {
+    const d = new FxDirector();
+    const live = (): Array<{ fx: { meta: { name: string }; options: { x?: number } } }> => (d as unknown as { live: never[] }).live;
+    const fl = (x: number): Flash => flash('release', fxOf('afflict', 'shadow'), 0.1, { x: 100, tx: x, tfeet: 144, body: 'u1', tbody: 'f0' });
+    const frame = (x: number): FightFrame => ({ ...empty(), flashes: [fl(x)], bodies: new Map([['u1', [100, 144]], ['f0', [x, 144]]]) });
+    d.step(frame(216), [], 10, 1);
+    const start = live().map((l) => l.fx.options.x ?? 0);
+    d.step(frame(246), [], 10, 1);
+    const moved = live().map((l) => l.fx.options.x ?? 0);
+    expect(moved.length).toBeGreaterThan(0);
+    expect(moved.some((x, i) => x - start[i] === 30)).toBe(true);
+  });
+
+  it('target-side effects (Cold Snap’s ice, Earth Shock’s jolt, a mark) follow the target, not the caster', () => {
+    for (const [label, fx] of [['coldSnap', fxOf('buff', 'frost', { utility: 'coldSnap' })], ['earthShock', fxOf('buff', 'nature', { look: 'earthshock' })], ['mark', fxOf('afflict', 'shadow')]] as const) {
+      const d = new FxDirector();
+      const live = (): Array<{ fx: { options: { x?: number; y?: number } } }> => (d as unknown as { live: never[] }).live;
+      const frame = (tx: number): FightFrame => ({ ...empty(), flashes: [flash('release', fx, 0.1, { x: 100, tx, tfeet: 144, body: 'u1', tbody: 'f0' })], bodies: new Map([['u1', [100, 144]], ['f0', [tx, 144]]]) });
+      d.step(frame(216), [], 10, 1);
+      const start = live().map((l) => l.fx.options.x ?? 0);
+      d.step(frame(246), [], 10, 1);
+      const moved = live().map((l) => l.fx.options.x ?? 0);
+      // Each moves by exactly the target's 30 px, while the caster (x = 100) stood still.
+      expect(moved.length, label).toBeGreaterThan(0);
+      moved.forEach((x, i) => expect(x - start[i]!, label).toBe(30));
+    }
+  });
+
   it('the plain swing’s smear is dropped at 0.3 s, an ability’s runs its course', () => {
     const d = new FxDirector();
     d.step({ ...empty(), flashes: [flash('swing', fxOf('slash', 'physical', { flightMs: 0 }), 0.1)] }, [], 0, 1);
