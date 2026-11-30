@@ -6,7 +6,7 @@ import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { guildPlaces } from '../../src/sim/queue.ts';
-import { charterPrice, MAX_PLACES, memberGain, nextTier, placePrice, policyRecruits, recruitBlock, rosterSize } from '../../src/sim/guild.ts';
+import { charterPrice, MAX_PLACES, memberGain, memberLeftRoad, queueable, roadReady, nextTier, placePrice, policyRecruits, recruitBlock, rosterSize } from '../../src/sim/guild.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { wants } from '../../src/sim/items.ts';
 import { generateGear, gearScoreOf, memberGear, personUnit } from '../../src/sim/mate-gear.ts';
@@ -19,7 +19,7 @@ import { pricedFor } from '../../src/sim/rep.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { createRun, recruitable, type Run } from '../../src/sim/run.ts';
 import { durOf, xpToLevel } from '../../src/sim/scale.ts';
-import { fallenMs, ghostRunMs, heroGhost, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
+import { fallenMs, ghostRunMs, heroGhost, zoneGroupInit, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
 import { masteryOf } from '../../src/sim/mastery.ts';
 import { isGoodTrait, type ClassId, type GuildMember, type Item, type Mate, type RecruitPolicy, type Role, type Trait } from '../../src/sim/types.ts';
 
@@ -719,6 +719,47 @@ describe('partial deaths in the zone', () => {
     expect(h.g.group).toHaveLength(2);
   });
 
+  it('a wipe: a tryhard or quitter-tank companion leaves at memberLeaveK of the lever, loses the run’s loyalty (no renown), sulks and gets no offer; a loyal or casual one makes no draw', () => {
+    for (const [traits, role, tag, lever] of [
+      [['tryhard'], 'dps', 'tryhard', CONFIG.tags.rules.tryhard.leaveOnWipe],
+      [['quitter'], 'tank', 'quitter', CONFIG.tags.rules.quitter.leaveOnWipe],
+    ] as Array<[Trait[], Role, Trait, number | undefined]>) {
+      const { g } = fightWith([['heal', 'Lumina']]);
+      const gm = member('Pressecomp', role, 'Guerrier', { loyalty: 60, traits, known: [] });
+      g.player.guild.members.push(gm);
+      g.group.push(companionMate(gm));
+      const chance = vi.spyOn(g.rng.zone, 'chance').mockReturnValue(true);
+      reset(g);
+      const renown = g.player.guild.renown;
+      const c = g.group[g.group.length - 1];
+      for (const m of [...g.group].reverse()) fell(g, m);
+      play(g, () => g.zone.phase === 'dead');
+      play(g, () => g.zone.phase !== 'dead');
+      expect(g.group.includes(c), tag).toBe(false);
+      expect(chance).toHaveBeenCalledWith((lever ?? 0) * CONFIG.tags.memberLeaveK);
+      expect(gm.known).toContain(tag);
+      expect(gm.loyalty).toBe(60 + CONFIG.guild.leaveRunLoyalty);
+      expect(g.player.guild.renown).toBe(renown);
+      expect(gm.sulk).toBeGreaterThan(CONFIG.guild.roadSulkMs - 2 * CONFIG.tickMs);
+      expect(g.zone.offer).toBeNull();
+      chance.mockRestore();
+    }
+    for (const traits of [['tryhard', 'loyal'], ['tryhard', 'casual']] as Trait[][]) {
+      const { g } = fightWith([['heal', 'Lumina']]);
+      const gm = member('Calmecomp', 'dps', 'Guerrier', { loyalty: 60, traits, known: [] });
+      g.player.guild.members.push(gm);
+      g.group.push(companionMate(gm));
+      const chance = vi.spyOn(g.rng.zone, 'chance').mockReturnValue(true);
+      reset(g);
+      for (const m of [...g.group].reverse()) fell(g, m);
+      play(g, () => g.zone.phase === 'dead');
+      play(g, () => g.zone.phase !== 'dead');
+      expect(g.group.some((m) => m.name === 'Calmecomp')).toBe(true);
+      expect(chance).not.toHaveBeenCalled();
+      expect(gm.sulk).toBeUndefined();
+    }
+  });
+
   it('a wipe: a toxic partner blames the group, and the guild member walking along who is not toxic loses the wipe’s loyalty; the tag is learned', () => {
     const { g } = fightWith([['dps', 'Acide', { traits: ['toxic'] }]]);
     const gm = member('Lumifoi', 'heal', 'Prêtre', { loyalty: 60 });
@@ -1059,6 +1100,72 @@ describe('the guild in the save', () => {
     expect(t.guild.members[0].traits).toEqual(['pro', 'ninja', 'noob']);
     expect(t.companion).toBe('A');
     expect(t.guild.founded).toBe(false);
+  });
+});
+
+describe('a companion who sulks', () => {
+  /** A hero in the zone with Lumifoi walking along. */
+  const walking = () => {
+    const g = new Game({ content: CONTENT, seed: 5, save: trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' }) });
+    g.settings.invitePolicy = 'none';
+    const gm = member('Lumifoi', 'heal', 'Prêtre', { loyalty: 60 });
+    g.player.guild.members.push(gm);
+    g.player.companion = gm.name;
+    zoneGroupInit(g);
+    return { g, gm: g.member('Lumifoi')! };
+  };
+  const inGroup = (g: Game) => g.group.some((m) => m.name === 'Lumifoi');
+  const said = (g: Game) => g.takeEvents().filter((e) => e.type === 'chat').map((e) => (e.type === 'chat' ? e.segs.join('') : ''));
+
+  it('memberLeftRoad costs the run’s loyalty and no renown, and sets the sulk', () => {
+    const { g, gm } = walking();
+    const renown = g.player.guild.renown;
+    memberLeftRoad(g, gm);
+    expect(gm.loyalty).toBe(60 + G.leaveRunLoyalty);
+    expect(g.player.guild.renown).toBe(renown);
+    expect(gm.sulk).toBe(G.roadSulkMs);
+    expect(said(g).some((l) => /Lumifoi boude et reviendra plus tard\./.test(l))).toBe(true);
+  });
+
+  it('a sulker is not re-added until the sulk is over, then is back with a line', () => {
+    const { g, gm } = walking();
+    expect(inGroup(g)).toBe(true);
+    g.group = g.group.filter((m) => m.name !== 'Lumifoi');
+    memberLeftRoad(g, gm);
+    gm.nextToggle = 1e15;
+    g.takeEvents();
+    const until = (ms: number) => {
+      for (let t = 0; t < ms; t += CONFIG.tickMs) {
+        g.step();
+        if (g.group.some((m) => m.name === 'Lumifoi')) return t;
+      }
+      return -1;
+    };
+    const back = until(G.roadSulkMs - 60_000);
+    expect(back).toBe(-1);
+    expect(roadReady(g.member('Lumifoi')!)).toBe(false);
+    const later = until(3 * 60_000);
+    expect(later).toBeGreaterThan(0);
+    expect(g.member('Lumifoi')!.sulk).toBeUndefined();
+    expect(said(g).some((l) => /Lumifoi est de retour\./.test(l))).toBe(true);
+  });
+
+  it('zoneGroupInit leaves a sulker out, and a sulker is still queueable', () => {
+    const { g, gm } = walking();
+    memberLeftRoad(g, gm);
+    zoneGroupInit(g);
+    expect(inGroup(g)).toBe(false);
+    expect(queueable(gm, 1)).toBe(true);
+    expect(gm.online).toBe(true);
+  });
+
+  it('toggling the companion off and on does not bring a sulker back', () => {
+    const { g, gm } = walking();
+    memberLeftRoad(g, gm);
+    g.dispatch({ type: 'toggleCompanion', name: 'Lumifoi' });
+    g.dispatch({ type: 'toggleCompanion', name: 'Lumifoi' });
+    expect(g.player.companion).toBe('Lumifoi');
+    expect(inGroup(g)).toBe(false);
   });
 });
 
