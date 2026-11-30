@@ -173,6 +173,8 @@ export class QuestPlanner {
   private vendors = new Map<number, number>();
   private questRows = new Set<number>();
   private rewardedBy = new Map<number, number[]>();
+  /** The needs of the quests as last planned (a quest left out has none): what the no-cycle rule reads. */
+  private needsOf = new Map<number, Set<number>>();
   private parents = new Map<number, number[]>();
   private explore = new Map<number, number>();
   private events = new Set<number>();
@@ -295,8 +297,10 @@ export class QuestPlanner {
     // Chains: the rewards of each quest, and its parents.
     for (const r of qt.rows) {
       const q = qt.num(r, 'entry');
-      const rewards = [...[1, 2, 3, 4].map((k) => qt.num(r, `RewItemId${k}`)), ...[1, 2, 3, 4, 5, 6].map((k) => qt.num(r, `RewChoiceItemId${k}`))].filter((x) => x > 0);
-      for (const item of rewards) if (this.wanted.has(item)) (this.rewardedBy.get(item) ?? this.rewardedBy.set(item, []).get(item)!).push(q);
+      const rewards: number[] = [...[1, 2, 3, 4].map((k) => qt.num(r, `RewItemId${k}`)), ...[1, 2, 3, 4, 5, 6].map((k) => qt.num(r, `RewChoiceItemId${k}`))].filter((x) => x > 0);
+      const given = qt.num(r, 'SrcItemId');
+      if (given > 0) rewards.push(given);
+      for (const item of new Set(rewards)) if (this.wanted.has(item)) (this.rewardedBy.get(item) ?? this.rewardedBy.set(item, []).get(item)!).push(q);
       const prev = qt.num(r, 'PrevQuestId');
       if (prev !== 0) (this.parents.get(q) ?? this.parents.set(q, []).get(q)!).push(Math.abs(prev));
       const next = qt.num(r, 'NextQuestId');
@@ -382,6 +386,20 @@ export class QuestPlanner {
     return out;
   }
 
+  /** Whether `x` already depends on `q`, by its chain or by the needs recorded for it (so `q` needing `x` would close a cycle). */
+  private dependsOn(x: number, q: number): boolean {
+    const seen = new Set<number>();
+    const stack = [x];
+    while (stack.length) {
+      const n = stack.pop()!;
+      if (n === q) return true;
+      if (seen.has(n)) continue;
+      seen.add(n);
+      stack.push(...(this.parents.get(n) ?? []), ...(this.needsOf.get(n) ?? []));
+    }
+    return false;
+  }
+
   /** The spells that make an item by combining others (the use spell of an item: Create Samophlange Manual), not a profession's craft. */
   private combiners(item: number): number[] {
     const used = this.itemSpells;
@@ -389,8 +407,8 @@ export class QuestPlanner {
   }
 
   /** The goals that bring `count` of an item: where it is found, or the parts that are found and put together (depth 1: the parts themselves are found, not made). */
-  private itemGoals(q: number, zone: number, r: Value[], item: number, count: number, kept: ReadonlySet<number>, depth = 0): QuestGoal[] | string {
-    const direct = this.itemGoal(q, zone, r, item, count, kept);
+  private itemGoals(q: number, zone: number, r: Value[], item: number, count: number, kept: ReadonlySet<number>, needs: Set<number>, depth = 0): QuestGoal[] | string {
+    const direct = this.itemGoal(q, zone, r, item, count, kept, needs);
     if (typeof direct !== 'string') return [direct];
     if (depth > 0) return direct;
     // Made by combining parts that are found in the zone (or given).
@@ -407,7 +425,7 @@ export class QuestPlanner {
       const goals: QuestGoal[] = [];
       let ok = true;
       for (const [e, n] of parts) {
-        const g = this.itemGoal(q, zone, r, e, n * count, kept);
+        const g = this.itemGoal(q, zone, r, e, n * count, kept, needs);
         if (typeof g === 'string') {
           why = g;
           ok = false;
@@ -420,7 +438,7 @@ export class QuestPlanner {
     return makers.length ? `${why} (to make it)` : why;
   }
 
-  private itemGoal(q: number, zone: number, r: Value[], item: number, count: number, kept: ReadonlySet<number>): QuestGoal | string {
+  private itemGoal(q: number, zone: number, r: Value[], item: number, count: number, kept: ReadonlySet<number>, needs: Set<number>): QuestGoal | string {
     const { qt, itemRows } = this.I;
     const id = `item:${item}`;
     if (!itemRows.has(item)) return 'an item missing from item_template';
@@ -464,6 +482,12 @@ export class QuestPlanner {
     if (rewarders.length) {
       const anc = this.ancestors(q);
       if (rewarders.some((x) => anc.has(x) && kept.has(x))) return { kind: 'bring', item: id, count, via: 'chain' };
+      // Or a kept quest of the same zone that doesn't depend on this one: it comes first (the lowest entry, for a stable choice).
+      const first = [...rewarders].sort((a, b) => a - b).find((x) => x !== q && kept.has(x) && this.I.candidates.get(x) === zone && !this.dependsOn(x, q));
+      if (first !== undefined) {
+        needs.add(first);
+        return { kind: 'bring', item: id, count, via: 'chain' };
+      }
     }
     // Sold by a vendor.
     if (this.vendors.has(item)) {
@@ -493,6 +517,7 @@ export class QuestPlanner {
     if (blocked) return blocked;
     const goals: QuestGoal[] = [];
     const plan: QuestPlan = { zone, goals };
+    const needs = new Set<number>();
     const src = qt.num(r, 'SrcItemId');
     if (src > 0 && this.I.itemRows.has(src)) plan.give = { item: `item:${src}`, count: Math.max(1, qt.num(r, 'SrcItemCount')) };
     const money = qt.num(r, 'RewOrReqMoney');
@@ -533,7 +558,7 @@ export class QuestPlanner {
     for (let k = 1; k <= 4; k++) {
       const item = qt.num(r, `ReqItemId${k}`);
       if (item <= 0) continue;
-      const g = this.itemGoals(q, zone, r, item, Math.max(1, qt.num(r, `ReqItemCount${k}`)), kept);
+      const g = this.itemGoals(q, zone, r, item, Math.max(1, qt.num(r, `ReqItemCount${k}`)), kept, needs);
       if (typeof g === 'string') return g;
       goals.push(...g);
     }
@@ -561,6 +586,7 @@ export class QuestPlanner {
       plan.standing = rep;
     }
     void ct;
+    if (needs.size) plan.needs = [...needs].sort((a, b) => a - b);
     return plan;
   }
 
@@ -575,9 +601,14 @@ export class QuestPlanner {
         if (typeof p === 'string') {
           kept.delete(q);
           this.left.set(q, p);
+          this.needsOf.delete(q);
           plans.delete(q);
           changed = true;
-        } else plans.set(q, p);
+        } else {
+          plans.set(q, p);
+          if (p.needs) this.needsOf.set(q, new Set(p.needs));
+          else this.needsOf.delete(q);
+        }
       }
       if (!changed) break;
     }
@@ -594,10 +625,15 @@ export class QuestPlanner {
         const p = old.standing !== undefined && !factions.has(old.standing) ? 'a standing with a faction the world does not keep' : this.evaluate(q, kept);
         if (typeof p === 'string') {
           plans.delete(q);
+          this.needsOf.delete(q);
           this.left.set(q, p);
           removed.push(q);
           changed = true;
-        } else plans.set(q, p);
+        } else {
+          plans.set(q, p);
+          if (p.needs) this.needsOf.set(q, new Set(p.needs));
+          else this.needsOf.delete(q);
+        }
       }
       if (!changed) return removed;
     }
