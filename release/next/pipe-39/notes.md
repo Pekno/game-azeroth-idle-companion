@@ -1,5 +1,5 @@
 ## Summary
-- Fear Ward (6346) holds one charge: the first fear on its holder is refused, the ward fades (a `ward` record, chat « Fear Ward absorbe la peur sur <tank>. »), and the Dwarf priest lays it again off its cooldown.
+- Fear Ward (6346) holds one charge: the first fear on its holder is refused, the ward fades (a `ward` record, chat « Gardien de peur absorbe la peur sur <tank>. »), and the Dwarf priest lays it again off its cooldown.
 - The aura's tooltip reads « contre la prochaine peur ».
 - Closes #39
 
