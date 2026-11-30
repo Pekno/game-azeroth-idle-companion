@@ -233,6 +233,25 @@ export function learnable(g: Game): Learnable[] {
 }
 
 /**
+ * What the trainer will teach later (the book's « Plus tard »): per line, the next rank the hero doesn't know when its level is still
+ * ahead, so a line shows once, never every future rank, and never beside its own `learnable` rank. Same race filter and talent rule as
+ * `learnable`. In level order, then the line's name.
+ */
+export function upcoming(g: Game): Learnable[] {
+  const p = g.player;
+  const known = new Set(p.spells);
+  const out: Learnable[] = [];
+  for (const line of linesOf(g)) {
+    if (line.talent !== undefined && !p.talents[line.talent]) continue;
+    const i = line.ranks.findIndex((r) => !known.has(r.id));
+    if (i < 0 || (i === 0 && line.talent !== undefined)) continue;
+    const rank = line.ranks[i];
+    if (rank.level > p.level) out.push({ line, rank, spell: spellById(g.content, rank.id), price: rank.price });
+  }
+  return out.sort((a, b) => a.rank.level - b.rank.level || (a.line.fr < b.line.fr ? -1 : a.line.fr > b.line.fr ? 1 : 0));
+}
+
+/**
  * The ranks the class trainer starts teaching at `level` (Classic's: each rank has its level), the ones the hero doesn't know
  * yet, in the class's line order: what the level-up announces (ui/ding.ts). The rank before one that isn't learned is no
  * condition here (the trainer lists it when it comes up); `price` is the trainer's.

@@ -47,7 +47,7 @@ import { heroSet } from '../sim/sets.ts';
 import { durOf, STAT_NAME, tierHeal, tierSeconds } from '../sim/scale.ts';
 import { money, thousands } from '../sim/text.ts';
 import { specLabel, spent } from '../sim/talents.ts';
-import { learnable, resetBlock, respecPrice, roleBlock, specName, trainBlock, trainerName } from '../sim/trainer.ts';
+import { learnable, upcoming, resetBlock, respecPrice, roleBlock, specName, trainBlock, trainerName, type Learnable } from '../sim/trainer.ts';
 import { SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type Role, type SupplyKind } from '../sim/types.ts';
 import { farDamage, hearthBlocked } from '../sim/zone.ts';
 import { bindBars, frameArt, frameTitle, frameX, ringImg, scrollPart, scrollWidth, setFramed, syncBars } from './frame.ts';
@@ -1113,23 +1113,28 @@ function lessonsBody(app: App): string {
   const g = app.game;
   const lessons = learnable(g);
   const head = `<div class="tsec">Sorts à apprendre</div>`;
-  if (!lessons.length) return `${head}<div class="shopq">Rien à apprendre pour l’instant : le ${esc(trainerName(g.player.cls))} t’attend à ton prochain niveau.</div>`;
+  const row = (l: Learnable, block: string | null): string =>
+    townRow({
+      icon: `<img class="px sic" src="${spellIcon(l.spell)}" alt="">`,
+      title: `${esc(l.line.fr)}${l.line.ranks.length > 1 ? ` <span class="snote">(Rang ${l.rank.rank})</span>` : ''}`,
+      what: esc(effectSummary(l.spell, g.player.level) || 'Un nouveau sort pour ta barre.'),
+      price: l.price,
+      act: 'train',
+      attrs: ` data-spell="${l.rank.id}"`,
+      label: 'Apprendre',
+      block,
+    });
+  const now = lessons.length ? lessons.map((l) => row(l, trainBlock(g, l.rank.id))).join('') : `<div class="shopq">Rien à apprendre pour l’instant : le ${esc(trainerName(g.player.cls))} t’attend à ton prochain niveau.</div>`;
+  const later = upcoming(g);
+  if (!later.length) return head + now;
+  const SHOWN = 8;
+  const rest = later.length - SHOWN;
   return (
     head +
-    lessons
-      .map((l) =>
-        townRow({
-          icon: `<img class="px sic" src="${spellIcon(l.spell)}" alt="">`,
-          title: `${esc(l.line.fr)}${l.line.ranks.length > 1 ? ` <span class="snote">(Rang ${l.rank.rank})</span>` : ''}`,
-          what: esc(effectSummary(l.spell, g.player.level) || 'Un nouveau sort pour ta barre.'),
-          price: l.price,
-          act: 'train',
-          attrs: ` data-spell="${l.rank.id}"`,
-          label: 'Apprendre',
-          block: trainBlock(g, l.rank.id),
-        }),
-      )
-      .join('')
+    now +
+    `<div class="tsec">Plus tard</div>` +
+    later.slice(0, SHOWN).map((l) => row(l, `Niveau ${l.rank.level} requis.`)).join('') +
+    (rest > 0 ? `<div class="shopq">… et ${rest} autre${rest > 1 ? 's' : ''}</div>` : '')
   );
 }
 
