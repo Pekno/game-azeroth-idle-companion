@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Cols } from '../../tools/import-cmangos/cols.ts';
-import { summonersOf } from '../../tools/import-cmangos/summons.ts';
+import { summonedStandIn, summonersOf } from '../../tools/import-cmangos/summons.ts';
 import type { Value } from '../../tools/import-cmangos/sql.ts';
 
 const table = (columns: string[], rows: Value[][]) => ({ columns, rows }) as ConstructorParameters<typeof Cols>[0];
@@ -54,5 +54,11 @@ describe('who summons a creature', () => {
     const r = run({ dbscripts_on_quest_start: script([[55, 10, 999]]) });
     expect(r.get(100)).toBeUndefined();
     expect(r.size).toBe(0);
+  });
+});
+
+describe('the summoned creature stand-in', () => {
+  it('is one point of the smallest valid weight, with no respawn timer', () => {
+    expect(summonedStandIn()).toEqual({ points: 1, weight: 0.001, respawn: 0 });
   });
 });

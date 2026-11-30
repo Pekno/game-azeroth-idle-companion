@@ -23,7 +23,7 @@ import { lootedItems, planCrafting, type CraftReport } from './crafting.ts';
 import { chainQuests, QuestPlanner, sideOfRaces, type ChainResult } from './quests.ts';
 import { Cols } from './cols.ts';
 import { equipsOf, lookFields } from './looks.ts';
-import { summonersOf } from './summons.ts';
+import { summonedStandIn, summonersOf } from './summons.ts';
 import { CondFolder, commissionItems, emptyConditions, readConditions, rowItems, settleRows, staticEnv, undroppableGoals, unreferenced, type ConditionsReport } from './loot-conditions.ts';
 import type { Table, Value } from './sql.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
@@ -1510,7 +1510,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     if (!need.size) continue;
     z.questMobs = [...need].sort((a, b) => entryOf(a) - entryOf(b)).map((id) => {
       const entry = entryOf(id);
-      const built = mobDefOf(entry, zid, anyPerZone.get(zid)!.get(entry)!, true);
+      const built = mobDefOf(entry, zid, anyPerZone.get(zid)?.get(entry) ?? summonedStandIn(), true);
       if (!built) throw new Error(`${id}: a quest creature the world cannot draw`);
       questCreatures.add(entry);
       const lootId = ct.num(templates.get(entry)!, 'LootId');

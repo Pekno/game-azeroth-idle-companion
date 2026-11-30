@@ -98,3 +98,11 @@ export function summonersOf(T: (name: string) => Cols, itemRows: ReadonlyMap<num
   }
   return out;
 }
+
+/**
+ * The spawn stand-in of a summoned creature (no spawn point anywhere): one point, the smallest weight a monster may carry, no respawn
+ * timer. A quest asks for it by name, so the weight never decides a pull; `mobDefOf` reads only these three numbers.
+ */
+export function summonedStandIn(): { points: number; weight: number; respawn: number } {
+  return { points: 1, weight: 0.001, respawn: 0 };
+}
