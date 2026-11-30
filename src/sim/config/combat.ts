@@ -191,6 +191,16 @@ export const combat = {
     listTickMs: 1200,
     /** CreatureFamilyFleeDelay: how long a fleeing creature runs before it comes back (10 s; used from P3). */
     fleeMs: 10000,
+    /**
+     * How long the party has to kill a fleeing creature before it is off screen (3 s, from the start of its run). The owner's abstraction of
+     * Classic's flee-for-assistance, made for lack of positions (issue #10, 2026-11-12): not a number from the dump.
+     */
+    escapeMs: 3000,
+    /**
+     * The weights of 0, 1 and 2 reinforcements of its own kind a fleer brings back at the end of its run (a rare brings none). The owner's
+     * abstraction of Classic's flee-for-assistance, made for lack of positions (issue #10, 2026-11-12): not a number from the dump.
+     */
+    reinforce: [50, 35, 15],
     /** IsEligibleForDistancing: a creature goes back to ranged mode when its mana is over `distanceK` times its main spell's cost (used from P2). */
     distanceK: 2,
   },

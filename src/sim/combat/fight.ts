@@ -205,6 +205,7 @@ class FightImpl implements Fight {
   private evSeq = 0;
   private onFall?: (u: Unit) => void;
   private onAdd?: (u: Unit) => void;
+  onReinforce?: (fleer: Unit, n: number) => void;
   private onBlow?: (by: Unit, to: Unit) => void;
   private onKill?: (u: Unit, by: Unit | null) => void;
   private onRez?: (u: Unit, by: Unit, spell: SpellDef) => void;
@@ -237,6 +238,7 @@ class FightImpl implements Fight {
     this.logMax = o.logMax ?? K.logMax;
     this.onFall = o.onFall;
     this.onAdd = o.onAdd;
+    this.onReinforce = o.onReinforce;
     this.onBlow = o.onBlow;
     this.onKill = o.onKill;
     this.onRez = o.onRez;

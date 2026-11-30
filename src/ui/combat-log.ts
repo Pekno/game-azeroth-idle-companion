@@ -198,6 +198,8 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
     // (A creature at its flee threshold: « Gnoll tente de fuir ! ».)
     case 'flee':
       return { text: `${name(by)} tente de fuir !`, tone: 'aura' };
+    case 'reinforce':
+      return { text: `${name(by)} revient avec du renfort (${r.amount ?? 0}).`, tone: 'aura' };
     case 'cast':
       return null;
   }

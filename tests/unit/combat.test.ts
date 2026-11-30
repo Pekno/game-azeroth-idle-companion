@@ -4,6 +4,7 @@ import type { ActorSpec } from '../../src/render/actor.ts';
 import { Choreo, flightMsOf, LAG_MS, SWAY_PX, swayOf, type FightFrame, type FightIn, type Fighter, type Impact } from '../../src/render/combat.ts';
 import type { CombatRecord } from '../../src/sim/combat/types.ts';
 import type { Mate } from '../../src/sim/types.ts';
+import { CONFIG } from '../../src/sim/config.ts';
 import { CONTENT } from './helpers/content.ts';
 
 /*
@@ -931,5 +932,13 @@ describe('the lasting marks on a body (issue #87)', () => {
     const fr = play(h, 0, 4000);
     expect(auras(fr, 1500).map((a) => a.fx.look)).toEqual(['pwshield']);
     expect(auras(fr, 3500)).toHaveLength(0);
+  });
+});
+
+describe('the flee window and the reinforcements', () => {
+  it('weights sum to 100 and the escape comes before the return', () => {
+    const c = CONFIG.combat.creature;
+    expect(c.reinforce.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(c.escapeMs).toBeLessThan(c.fleeMs);
   });
 });

@@ -186,7 +186,9 @@ export type RecordKind =
   /** A person moved out of a creature's area spell: `by` the caster, `to` the unit, `spell` the spell (area.ts). */
   | 'avoid'
   /** A creature ran from the fight at its flee threshold (P3): `by` = `to` = the creature (fight.ts startFlee). */
-  | 'flee';
+  | 'flee'
+  /** A fleer came back from off screen with reinforcements: `by` = `to` = the fleer, `amount` the number of units (fight.ts onFleeEnd). */
+  | 'reinforce';
 
 export interface CombatRecord {
   t: number;
@@ -371,6 +373,9 @@ export interface Unit {
   /** Flee: until when the creature runs (fleeMs after it starts), and whether it has run this fight (once). */
   fleeUntil?: number;
   fled?: boolean;
+  /** Flee: off screen (the escape window ran out, the reinforcement roll is made), and what it rolled (0 to 2). */
+  escaped?: boolean;
+  reinforce?: number;
   /** A raid's tank (Fight.shareTanks): the foe they hold (null: none of their own; rotation.ts foeOf); undefined for all others, who fight the focus. */
   holds?: string | null;
   /**
@@ -529,6 +534,8 @@ export interface FightOptions {
   onFall?: (u: Unit) => void;
   /** A creature's summon joined the fight (a Frost Spectre, a Shardling): the run registers the unit it did not build. */
   onAdd?: (u: Unit) => void;
+  /** A fleer came back with `n` reinforcements: the caller makes `n` units of the fleer's kind and `addFoe`s them, as `joinPatrol` does. */
+  onReinforce?: (fleer: Unit, n: number) => void;
   /**
    * A blow that did damage (at least 1 once rounded, after the victim's absorbs) and left its victim alive: Classic's durability
    * roll hangs on it (Unit::HandleDamageDealt; a killing blow rolls nothing). DoTs and damage shields count. A fight built for an
