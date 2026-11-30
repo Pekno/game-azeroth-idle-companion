@@ -11,7 +11,7 @@ Part of the features' docs (docs/game.md).
   | Chasseur | Précision (DPS) | DPS | Cuir, Mailles from 40 | yes |
   | Voleur | Combat (DPS) | DPS | Cuir | yes |
   | Prêtre | Sacré (heal), Ombre (DPS) | heal | Tissu | no |
-  | Chaman | Restauration (heal), Élémentaire (DPS) | heal | Cuir, Mailles from 40 | no (as in Classic, it came with the next expansion; the shaman carries a shield) |
+  | Chaman | Restauration (heal), Amélioration (DPS, melee) | heal | Cuir, Mailles from 40 | no (as in Classic, it came with the next expansion; the shaman carries a shield) |
   | Mage | Givre (DPS) | DPS | Tissu | no |
   | Démoniste | Affliction (DPS) | DPS | Tissu | no |
   | Druide | Combat farouche (tank and DPS), Restauration (heal) | heal | Cuir | no |
