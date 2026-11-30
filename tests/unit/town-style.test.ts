@@ -3,9 +3,8 @@ import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initTownInfo } from '../../src/assets/sheets.ts';
-import { bannerRodSpan } from '../../src/render/inn-scene.ts';
-import { FEET, RACE_STYLE, SERVICE_SIGNS, SPOT_ORDER, TOWN_PIECES, townLayout, townStyle, ZONE_STYLE } from '../../src/render/town-style.ts';
-import { CLIENT, CONTENT } from './helpers/content.ts';
+import { FEET, RACE_STYLE, SERVICE_SIGNS, SPOT_ORDER, TOWN_BANNER_PIECES, TOWN_BANNERS_NONE, TOWN_PIECES, townLayout, townStyle, ZONE_STYLE } from '../../src/render/town-style.ts';
+import { CONTENT } from './helpers/content.ts';
 
 /*
  * The Town's style (render/town-style.ts) and its street: every zone's Town resolves to a style whose pieces are all baked, a zone's own
@@ -23,6 +22,16 @@ describe('townStyle', () => {
     for (const z of CONTENT.zones) for (const side of SIDES) seen.add(townStyle(CONTENT, z.id, side));
     for (const race of [...CONTENT.races.map((r) => r.id), ...CONTENT.npcRaces.map((r) => r.id)]) seen.add(RACE_STYLE[race] ?? `no style for ${race}`);
     for (const style of seen) for (const piece of TOWN_PIECES) expect(INFO[`${style}.${piece}`], `${style}.${piece}`).toBeTruthy();
+  });
+
+  it('has every banner piece in a style that is not in TOWN_BANNERS_NONE, and none in one that is', () => {
+    const seen = new Set<string>(Object.values(RACE_STYLE));
+    for (const z of Object.values(ZONE_STYLE)) seen.add(z);
+    for (const style of seen)
+      for (const piece of Object.values(TOWN_BANNER_PIECES)) {
+        if (TOWN_BANNERS_NONE.has(style)) expect(INFO[`${style}.${piece}`], `${style}.${piece} is baked: take ${style} off TOWN_BANNERS_NONE`).toBeUndefined();
+        else expect(INFO[`${style}.${piece}`], `${style}.${piece}`).toBeTruthy();
+      }
   });
 
   it('maps the start zones to the race’s architecture, the wetlands dwarves’ zones to their own, and Tanaris to the goblins’', () => {
@@ -93,17 +102,10 @@ describe('townLayout', () => {
 });
 
 describe('the banners’ marks', () => {
-  it('lie on the piece’s opaque pixels, with at least 80 % of the rod row of each cloth on the piece', () => {
-    // The registrar's crest is a side's faction's, the emissary's a zone faction's: any crest of the store can hang on either.
-    const crests = (CLIENT as { crests: Record<string, { bitmap: string[] }> }).crests;
-    const all = Object.values(crests).map((c) => c.bitmap[0].length);
-    const widths: Record<string, number[]> = {
-      trainer: [12], // the plain cloth
-      registrar: all,
-      emissary: all,
-    };
+  it('lie on the piece’s opaque pixels', () => {
     // The marks are read from the authored file (the bake copies them as they are, pixel for pixel), so the test guards the source even
-    // before the store's sheets/town.json is re-baked; the pictures are the store's.
+    // before the store's sheets/town.json is re-baked; the pictures are the store's. The cloth is the client's baked banner now (#131),
+    // so only the mark is checked: it must not float in the air (#130).
     const authored = JSON.parse(readFileSync(join('tools', 'bake-models', 'town.json'), 'utf8')) as {
       styles: Record<string, Record<string, { marks?: { banner?: number[] } }>>;
     };
@@ -111,22 +113,10 @@ describe('the banners’ marks', () => {
       const [style, pieceName] = key.split('.');
       const b = authored.styles[style]?.[pieceName]?.marks?.banner;
       if (!b) continue;
-      const info = { marks: { banner: b } };
       const png = PNG.sync.read(readFileSync(join('src', 'assets', 'sheets', 'town', `${key}.png`)));
       const [x, y] = b.map(Math.round);
-      const opaque = (px: number, py: number) => px >= 0 && px < png.width && py >= 0 && py < png.height && png.data[(py * png.width + px) * 4 + 3] > 0;
-      expect(opaque(x, y), `${key} banner at ${x},${y}`).toBe(true);
-      const piece = key.split('.')[1];
-      // goblin.emissary: its crested rod overhangs the tent's edge; the mark is left as it is until a screenshot is looked at (#130).
-      // Plain cloth only; delete this exception if the mark ever moves.
-      if (info.marks.banner && !(piece in widths)) throw new Error(`no crest widths for banner piece ${piece}`);
-      const cws = key === 'goblin.emissary' ? [12] : [12, ...(widths[piece])];
-      for (const cw of new Set(cws)) {
-        const [l, r] = bannerRodSpan(cw);
-        let on = 0;
-        for (let dx = l; dx <= r; dx++) if (opaque(x + dx, y - 1)) on++;
-        expect(on / (r - l + 1), `${key} rod row, crest ${cw} wide`).toBeGreaterThanOrEqual(0.8);
-      }
+      const opaque = x >= 0 && x < png.width && y >= 0 && y < png.height && png.data[(y * png.width + x) * 4 + 3] > 0;
+      expect(opaque, `${key} banner at ${x},${y}`).toBe(true);
     }
   });
 });

@@ -18,7 +18,7 @@ const ART_PREFIXES: readonly string[] = ['zoneMap:'];
 
 /** Whether the picture `id` of client.json's `section` keeps its pixels. */
 export function keepsPixels(section: string, id: string): boolean {
-  // Every spell icon (render/fx-director.ts draws any cast's) and every crest (render/inn-scene.ts paints a banner with them).
+  // Every spell icon (render/fx-director.ts draws any cast's) and every crest.
   if (section === 'spells' || section === 'crests') return true;
   if (section === 'ui') return UI_IDS.includes(id);
   if (section === 'art') return ART_IDS.includes(id) || ART_PREFIXES.some((p) => id.startsWith(p));

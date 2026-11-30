@@ -25,7 +25,7 @@ import { drawSteed, MONSTER_FRAMES, monsterClip, steedClip, steedWidth } from '.
 import { drawFoe, foeBox, foeIdleFrame } from './monsters.ts';
 import { layerOffset, ROAD_SPEED, strideOf, STRIDE_PX } from './walk.ts';
 import type { ZoneView } from './zone-scene.ts';
-import { classSign, FEET, pieceKey, SPOT_ORDER, townLayout, townStyle, type TownLayout, type TownSpot } from './town-style.ts';
+import { classSign, FEET, pieceKey, SPOT_ORDER, TOWN_BANNER_PIECES, TOWN_BANNERS_NONE, townLayout, townStyle, type TownLayout, type TownSpot } from './town-style.ts';
 
 /*
  * The Town: a street of the style's buildings (render/town-style.ts: pieces baked from the client's models, the buildings at 0.6 of the heroes' scale, roofs
@@ -325,7 +325,16 @@ function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Stree
   for (const sg of L.signs) sb.drawImage(townSheet(sg.key), sg.x, sg.y);
   sb.drawImage(townSheet(pieceKey(L.style, classSign(cls))), L.trainerSign.x, L.trainerSign.y);
   b.drawImage(dimmed(sc2, NIGHT_PIECES), 0, 0);
-  // No banner is drawn: the client's own banners are baked as Town pieces (issue #131), and until then there is none.
+  // The client's banners hang from their marks (middle top): the trainer's, the registrar's, the emissary's (bare without a zone faction). A style with none baked shows none.
+  if (!TOWN_BANNERS_NONE.has(L.style)) {
+    const [bc, bb] = canvas(L.width, H);
+    for (const [spot, mark] of Object.entries(L.banners) as Array<[keyof typeof TOWN_BANNER_PIECES, { x: number; y: number }]>) {
+      if (spot === 'emissary' && !rep) continue;
+      const img = townSheet(pieceKey(L.style, TOWN_BANNER_PIECES[spot]));
+      bb.drawImage(img, Math.round(mark.x - img.width / 2), mark.y);
+    }
+    b.drawImage(dimmed(bc, NIGHT_PIECES), 0, 0);
+  }
   const s: Street = {
     sc,
     c,
