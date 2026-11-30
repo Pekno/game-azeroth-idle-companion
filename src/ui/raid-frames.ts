@@ -77,6 +77,7 @@ export function raidFrameBars(app: App, r: Run, fillPower: (el: HTMLElement, p: 
     write(el, 'h', hp.toFixed(1), (v) => (fill.style.width = `${v}%`));
     write(el, 't', raidCellText(!!m.gone, sp, down, hp), (v) => (text.textContent = v));
     el.classList.toggle('dead', down);
+    el.classList.toggle('spirit', sp);
     fillPower(power, P.of(g, m), C.shownMana(m) ?? m.mana, down);
   });
 }
