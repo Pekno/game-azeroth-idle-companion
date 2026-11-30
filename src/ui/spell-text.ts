@@ -316,6 +316,7 @@ export function conditionText(cond: ConditionKind): string | null {
     case 'reactive': return 'En combat : dès que la fenêtre s’ouvre, sur l’ennemi concerné (après le temps de réaction du personnage)';
     case 'enrage': return 'En combat : dès qu’un ennemi est enragé, après le temps de réaction du personnage';
     case 'manaGift': return `En combat : quand la mana d’un allié passe sous ${pct(C.evocationBelow)}, le soigneur d’abord, toi compris`;
+    case 'fear': return 'En combat : sur le plus fort des ennemis qui n’est pas la cible du groupe, dès qu’ils sont au moins deux et qu’aucun tank n’est dans le groupe ; une seule Peur à la fois';
     case 'cc': return 'En combat : sur le plus fort des ennemis qui ne sont pas la cible du groupe, dès qu’ils sont au moins deux et qu’aucun coup ne l’a touché ; un seul à la fois';
     case 'behind': return 'En combat : dans le dos de la cible, quand elle en combat un autre';
     case 'sacrifice': return `En combat : quand la vie de son maître passe sous ${pct(C.shieldBelow)} et qu’un ennemi le frappe ; le démon meurt, le bouclier reste`;
