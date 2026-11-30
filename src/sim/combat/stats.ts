@@ -122,6 +122,9 @@ function formAurasOf(u: Unit, passives: readonly SpellDef[]): Aura[] {
   return out;
 }
 
+/** The warrior's stances (Tactical Mastery's change of stance is between two of them). */
+const STANCES: readonly Form[] = ['battle', 'defensive', 'berserker'];
+
 /**
  * Puts a unit in a form: the form itself, the power it fights on (bear: rage from 0; cat and stealth: energy, full when it wasn't energy
  * yet; a stance keeps the class's), and the passive spells of the form as auras on the unit (CMaNGOS HandleShapeshiftBoosts: the +armor,
@@ -138,6 +141,11 @@ export function applyForm(u: Unit, form: Form, passives?: readonly SpellDef[]): 
   if (passives) (u.formPassives ??= {})[form] = passives;
   const held = u.formPassives?.[form] ?? (form === 'prowl' ? u.formPassives?.cat : undefined);
   u.formAuras = held?.length ? formAurasOf(u, held) : undefined;
+  // Tactical Mastery (Classic): a change from one warrior stance to another empties the rage down to the talent's `v`, or to 0 without it.
+  // (A rage bar is only the fight's: units are built at 0, so no posture change out of a fight has rage to cap.)
+  if (u.power === 'rage' && was !== form && STANCES.includes(was) && STANCES.includes(form)) {
+    u.pow = Math.min(u.pow, u.scripts?.find((s) => s.id === 'warrior.tacticalMastery')?.v ?? 0);
+  }
   if (form === 'bear') { u.power = 'rage'; u.pow = 0; u.powMax = 100; }
   else if (form === 'cat' || form === 'prowl' || form === 'stealth') { if (u.power !== 'energy') u.pow = 100; u.power = 'energy'; u.powMax = 100; }
   // A Moonkin stands at range and casts, like a caster of the damage role (range.ts atRange); it fights on its mana (Classic: no bar of its own) and swings no weapon.

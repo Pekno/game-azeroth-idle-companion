@@ -16,6 +16,7 @@ import type { TalentScript } from './index.ts';
  * - `warrior.shieldSlam`       (Shield Slam): the shield's block value added to the blow (SpellEffects.cpp: damage += GetShieldBlockValue).
  * - `warrior.bloodthirst`      (Bloodthirst): the next melee hits heal (the companion aura the line lays; its heal spell is the aura's).
  * - `warrior.improvedShieldBlock` (Improved Shield Block): `v` more blocked blows on the Shield Block aura (the spell mod of the dump's SPELLMOD_CHARGES; its duration half is the gate's).
+ * - `warrior.tacticalMastery`  (Tactical Mastery): a marker with no hook; stats.ts applyForm keeps up to `v` rage at a change of stance (Classic: the rest is lost).
  * - `warrior.lastStand`        (Last Stand): `v` percent of the maximum life now, besides the aura's +30 % maximum life.
  */
 
@@ -32,6 +33,7 @@ function averageBlow(u: Unit): number {
 }
 
 export const SCRIPTS_WARRIOR: Record<string, TalentScript> = {
+  'warrior.tacticalMastery': {},
   'warrior.angerManagement': {
     onRegen(_fight, u, v) {
       gain(u, 'rage', (((v * 3) / 5) / 10) * (K.regenMs / K.angerMs));
