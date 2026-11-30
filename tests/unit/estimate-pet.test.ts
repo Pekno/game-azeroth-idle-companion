@@ -128,6 +128,8 @@ describe('the estimate with a pet that holds the monsters', () => {
   it('a warlock under 8 with his Imp: the Imp takes a share of the blows', () => {
     // The Imp's Firebolt lands before the warlock's first threat, so the monster turns on the Imp until the warlock has threat (petLeadShares).
     const [h, imp] = partyOf('imp', 7);
+    // (A procedural wand has a school now, so the doll's warlock shoots it and leads the threat at once: this case is the one with no wand, his first threat being his first cast.)
+    h.stats.ranged = null;
     const f = (): Unit => foeOf('npc:1522', 7);
     expect(petLeadShares([h, imp], [f()], h, 10)![0]).toBeLessThan(1);
     const withLead = fightCost([h, imp], [f()], h.id);
