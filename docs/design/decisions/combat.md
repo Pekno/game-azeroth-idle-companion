@@ -134,6 +134,10 @@ Part of the design docs (docs/design.md).
   Why: none of them was cast, so casters lost their curse's 10 % and more, and Magmadar's Panic kept a third of the raid out for 8 s of every 30.
   25 Nov 2026 (the raid walls, third round, in session).
   « Blessing of Kings, Curses on the boss, Fear Ward and Tremor Totem ».
+- Fear Ward absorbs one fear, then fades; its priest lays it again off its cooldown, a turn between priests as in 1.12 (`CONFIG.combat.immuneCharges`, 6346 → 1; issue #39).
+  Why: the dump's spell has `ProcCharges` 1 and a proc on an immune hit, which the importer drops, so the 10-minute immunity played a ward that was never spent. It follows the dump, no departure; the table stands until the importer carries the charge. The balance moves (tanks feared between wards) are accepted, not softened.
+  27 Nov 2026 (the owner approved the spec of #39; the plan by the Game Designer on his behalf, autopilot of the batch `combat-talents`).
+  « Check CMaNGOS's code and data; if it consumes the ward on a fear, play the charge ».
 - Polymorph really transforms the enemy into a sheep (creature 16372, model 856) that cannot attack and walks from side to side; it holds back the group's area spells, which would break it.
   8 Nov 2026.
   « This needs to realy transform the enemy in a sheep that can't attack and just moves side to side ».

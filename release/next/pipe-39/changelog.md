@@ -1,0 +1,1 @@
+- Gardien de peur absorbe désormais une seule peur, puis disparaît : les prêtres nains le reposent sur les tanks dès que son temps de recharge le permet.
