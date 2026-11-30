@@ -223,3 +223,50 @@ describe('a real patrol in a run', () => {
     expect(patrols).toBeGreaterThan(0);
   });
 });
+
+/* A joined patrol pays like a pulled creature (step 5). */
+
+/** Plays the planned patrol's fight: the foes hold until `joinFirst` has joined the patrol (or not), then fall at once; returns the run's XP and kills. */
+function playOut(content: Content, seed: number, patrol: boolean, joinFirst: boolean): { xp: number; kills: number; joined: number } {
+  const { g, r } = groupOf(content, seed);
+  const at = plan(r);
+  if (!patrol) r.incidents = [];
+  until(g, () => r.mode === 'fight');
+  const f = r.fight!;
+  const weak = () => {
+    for (const id of f.foeIds) {
+      const u = f.combat.units.get(id)!;
+      u.base.hpMax = u.stats.hpMax = u.hp = 1;
+    }
+  };
+  if (joinFirst) {
+    for (const id of f.foeIds) {
+      const u = f.combat.units.get(id)!;
+      u.base.hpMax = u.stats.hpMax = u.hp = 1e7;
+    }
+    until(g, () => f.patrolIn.length > 0 || r.mode !== 'fight');
+  }
+  const joined = f.patrolIn.length;
+  const before = g.player.stats.kills ?? 0;
+  const xp0 = r.xp;
+  const start = r.i;
+  weak();
+  until(g, () => r.mode !== 'fight' || r.i !== start);
+  expect(at).toBe(start);
+  return { xp: r.xp - xp0, kills: (g.player.stats.kills ?? 0) - before, joined };
+}
+
+describe('a joined patrol pays', () => {
+  it('its XP and kills on top of the pull, and nothing when the fight is won before the join', () => {
+    const { content, def } = withPatrol();
+    const base = playOut(content, 5, false, false);
+    const joined = playOut(content, 5, true, true);
+    const early = playOut(content, 5, true, false);
+    expect(joined.joined).toBe(3);
+    expect(joined.xp).toBeGreaterThan(base.xp);
+    expect(joined.kills).toBe(base.kills + def.mobs.reduce((s, m) => s + m.n, 0));
+    expect(early.joined).toBe(0);
+    expect(early.xp).toBe(base.xp);
+    expect(early.kills).toBe(base.kills);
+  });
+});

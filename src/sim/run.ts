@@ -1146,6 +1146,12 @@ function skinCorpses(g: Game, list: readonly { skin: string; n: number }[], leve
   mine.push(...got.values());
 }
 
+/** What a joined patrol brings down with the fight: its kinds (id, loot, skin, n) at its level; empty when it has not joined (a fight won before `afterMs`). */
+export function patrolDowns(r: Run, f: RunFight): { level: number; mobs: Array<{ id: string; loot: string; skin?: string; n: number }> } {
+  const def = f.patrolIn.length ? patrolOf(r, f) : undefined;
+  return { level: def?.level ?? 0, mobs: def ? def.mobs.map((m) => ({ id: m.id, loot: m.loot, skin: m.skin, n: m.n })) : [] };
+}
+
 function win(g: Game): void {
   const r = g.run!;
   const f = r.fight!;
@@ -1177,8 +1183,13 @@ function win(g: Game): void {
   // The XP pays the creatures the group fought (f.counts: a pack's pull, `pull.max` of its creatures); the node is cleared pull after pull,
   // so its XP, loot, skins and reputation (below) all count the creatures fought.
   const downs = [{ node: n, taken: f.counts }, ...(f.inc === 'leeroy' ? [{ node: r.map.route[r.i + 1], taken: f.countsNext }] : [])];
+  const patrol = patrolDowns(r, f);
   const killXp = (at: number) => {
     let sum = 0;
+    for (const m of patrol.mobs) {
+      const def = g.content.creatures[m.id];
+      sum += mobXp(at, patrol.level, def ? isEliteRank(def.rank) : true, def?.xpK ?? 1, true) * m.n;
+    }
     for (const d of downs) {
       for (const c of fallen(d.node, d.taken)) {
         const def = g.content.creatures[c.id];
@@ -1192,7 +1203,7 @@ function win(g: Game): void {
   gainXP(g, xp, xp ? `+${thousands(xp)} XP${top ? ` (moitié : gris pour ${top.name})` : ''}.` : undefined, 'faint');
   if (!r.raid) sharedXp(g, group, killXp);
   // The dump's reputation for what fell (creature_onkill_reputation), the hero's alone: the node's creatures, and a leeroy's extra pack.
-  killsRep(g, [...(f.encounter ? f.encounter.nodes.flatMap((nd) => fallen(nd)) : fallen(n, f.taken)), ...(f.inc === 'leeroy' ? fallen(r.map.route[r.i + 1], f.takenNext) : [])]);
+  killsRep(g, [...(f.encounter ? f.encounter.nodes.flatMap((nd) => fallen(nd)) : fallen(n, f.taken)), ...(f.inc === 'leeroy' ? fallen(r.map.route[r.i + 1], f.takenNext) : []), ...patrol.mobs]);
   g.touch('tracker');
   // A group roll in a dungeon; in a raid, the guild's rule (DKP or the master looter: raid.ts raidItem).
   const share = (it: Item) => (r.raid ? raidItem(g, it) : spawnRoll(g, it));
@@ -1203,10 +1214,23 @@ function win(g: Game): void {
   // The others' pick-ups of the fight, said at the end, one line per member.
   const others = new Map<string, Array<{ it: Item; n: number }>>();
   // The hero's skinning of the corpses (nothing at all for a hero without the profession).
-  skinCorpses(g, [...skinsOf(n, f.taken), ...(f.inc === 'leeroy' ? skinsOf(r.map.route[r.i + 1], f.takenNext) : [])], level, mine, round);
+  const patrolSkins = patrol.mobs.flatMap((m) => (m.skin ? [{ skin: m.skin, n: m.n }] : []));
+  skinCorpses(g, [...skinsOf(n, f.taken), ...(f.inc === 'leeroy' ? skinsOf(r.map.route[r.i + 1], f.takenNext) : []), ...patrolSkins], patrolSkins.length ? Math.max(level, patrol.level) : level, mine, round);
   const sayOthers = () => {
     for (const [name, list] of others) g.say([`${name} reçoit `, ...listSegs(list), '.'], 'faint', 'loot');
   };
+  // The joined patrol's creatures: kills, then one table roll each (the pack rule: a blue or better rolled for, the rest picked up), whichever node fell.
+  const patrolRolled: Item[] = [];
+  for (const m of patrol.mobs) {
+    stat(g, 'kills', m.n);
+    stat(g, 'elites', m.n);
+    for (let k = 0; k < m.n; k++) {
+      for (const d of tableDrops(g, m.loot, round)) {
+        if (d.it.slot && qRank(d.it.quality) >= qRank(CONFIG.loot.pack.rollFrom)) patrolRolled.push(d.it);
+        else pickUp(g, d.it, d.count, mine, others);
+      }
+    }
+  }
   if (n.t === 'pack') {
     // (A pull counts and drops its own monsters, the node's others with their pulls.)
     const mobs = (n.def as PackDef).mobs.map((m, k) => ({ loot: m.loot, n: f.taken ? f.taken[k] : m.n }));
@@ -1224,6 +1248,7 @@ function win(g: Game): void {
         }
       }
     }
+    patrolRolled.forEach(share);
     sayOthers();
     // A pick-up of the hero's: the group waits for the loot window (runStep's `loot` mode; a pack's rolls go on meanwhile).
     if (openLoot(g, n.name ?? 'Butin', 'run', 0, mine)) r.mode = 'loot';
@@ -1273,6 +1298,7 @@ function win(g: Game): void {
       }
     }
   }
+  items.push(...patrolRolled);
   sayOthers();
   items.forEach(share);
   openLoot(g, n.name ?? 'Butin', 'run', 0, mine);
