@@ -1084,8 +1084,8 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       hideTip();
       const { px, py, k } = where(ev, cv);
       let h = hitAt(f, px, py, HIT * k);
-      // A patroller's dot, or its path under the pointer with no handle: it is selected, a step is never edited by it.
-      const lead = h?.k === 'patrol' ? h.leader : !h ? patrolNear(patrols, f, px, py, SCALE, HIT * k)[0]?.leader : undefined;
+      // A patroller's dot, or its path under the pointer with Shift held (a plain press on a line starts the box selection): it is selected, a step is never edited by it.
+      const lead = h?.k === 'patrol' ? h.leader : !h && ev.shiftKey ? patrolNear(patrols, f, px, py, SCALE, HIT * k)[0]?.leader : undefined;
       if (lead !== undefined) {
         ev.preventDefault();
         selPatrol = lead;

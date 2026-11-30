@@ -661,15 +661,19 @@ export function startFight(g: Game, node: RouteNode): void {
       if (k === 'leeroy') return node.t === 'pack' && next?.t === 'pack' && !next.cleared && !!has('leeroy');
       if (k === 'gear' || k === 'afk') return !!has(k);
       if (k === 'dc') return A.some((m) => !m.me);
-      return patrol != null && !r.patrolsGone.has(patrol);
+      return patrolsNear(r, r.i).length > 0;
     };
     if (!fits(inc)) {
       // What the slot needed is not there any more: another kind that fits is drawn, else none.
       const kinds = incidentOptions(r, r.i, A).filter(fits);
       inc = kinds.length ? rng.pick(kinds) : null;
-      if (inc === 'patrol') patrol = rng.pick(patrolsNear(r, r.i));
     }
-    if (inc) slot.inc = inc;
+    if (inc === 'patrol' && (patrol == null || r.patrolsGone.has(patrol))) patrol = rng.pick(patrolsNear(r, r.i));
+    // A slot that plays nothing is not an incident of the run (the balance report counts the slots left).
+    if (inc) {
+      slot.inc = inc;
+      if (patrol != null) slot.patrol = patrol;
+    } else r.incidents.splice(r.incidents.indexOf(slot), 1);
   }
   if (inc === 'leeroy') {
     who = has('leeroy')!;

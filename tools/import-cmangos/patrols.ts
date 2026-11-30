@@ -3,7 +3,7 @@ import type { DungeonInput, InstSpawn, P3 } from './dungeons.ts';
 
 /**
  * creature_linking flag `LINKING_FLAG_FOLLOW` (0x40, CreatureLinkingMgr.h of CMaNGOS): the slave walks behind its master.
- * Taken from memory of the header, not read from the dump: a wrong value shows as empty or too large groups, which the
+ * Unverified: written from memory of the header, not read from the dump. A wrong value shows as empty or too large groups, which the
  * import's per-instance counts (Ragefire Chasm: 7 walkers) catch.
  */
 export const FOLLOW = 0x40;

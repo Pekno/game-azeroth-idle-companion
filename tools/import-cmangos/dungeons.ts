@@ -1092,7 +1092,7 @@ export function buildDungeons(input: DungeonInput): DungeonResult {
       if (draws.length !== (enc?.groups.length ?? 0)) throw new Error(`${id}: a drawn group's bosses are not all in the instance`);
       const trashOut: TrashSpawn[] = fighters.flatMap((s, i) => (trashF[i] >= 0 ? [{ guid: s.guid, entry: s.entry, share: s.share, wx: s.x, wy: s.y, f: trashF[i], ...(patrolGuids.has(s.guid) ? { patrol: true as const } : {}) }] : []));
       // Each patrol's fights within the scan, on the final layout (authored or not).
-      const patrols = placedPatrols.map((x) => ({ ...x, def: { ...x.def, near: patrolNear(x.world, layout, regions, O.patrolScan ?? 30) } }));
+      const patrols = placedPatrols.map((x) => ({ ...x, def: { ...x.def, near: patrolNear(x.world, layout, regions, O.patrolScan!) } }));
       for (const x of patrols) for (const m of x.def.mobs) if (m.loot !== 'empty') out.lootIds.add(Number(m.loot.split(':')[1]));
       if (raid) {
         const r: RaidDef = { id, name, minLevel: band[0], maxLevel: band[1], size, lockout: 'week', bosses: bosses2, packs: packs2, layout, theme };

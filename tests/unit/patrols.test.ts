@@ -270,3 +270,56 @@ describe('a joined patrol pays', () => {
     expect(early.kills).toBe(base.kills);
   });
 });
+
+describe('a joined patrol rolls its own loot', () => {
+  /** The table reads of a played fight, per patrol kind, with each kind's n set (a table is also read once outside the rolls: only the difference between two runs counts). */
+  const reads = (ns: [number, number]): [number, number] => {
+    const { content, def } = withPatrol();
+    const hits: Record<string, number> = { 'test:a': 0, 'test:b': 0 };
+    [0, 1].forEach((k) => {
+      const id = k ? 'test:b' : 'test:a';
+      def.mobs[k].loot = id;
+      def.mobs[k].n = ns[k];
+      content.lootTables[id] = { get rows() { hits[id]++; return []; } } as unknown as (typeof content.lootTables)[string];
+    });
+    playOut(content, 5, true, true);
+    return [hits['test:a'], hits['test:b']];
+  };
+
+  it('one table roll per creature, each kind n times', () => {
+    const one = reads([1, 1]);
+    const more = reads([4, 3]);
+    expect(more[0] - one[0]).toBe(3);
+    expect(more[1] - one[1]).toBe(2);
+  });
+});
+
+describe('an incident slot whose kind no longer fits', () => {
+  const planGear = (r: Run): void => {
+    const at = r.map.route.findIndex((n) => n.t === 'pack');
+    r.incidents = [{ at, inc: 'gear', played: false }];
+    r.i = at - 1;
+    r.mode = 'move';
+  };
+
+  it('can redraw a patrol near its path', () => {
+    const { content } = withPatrol();
+    const kinds = new Set<string | null>();
+    for (let seed = 0; seed < 40; seed++) {
+      const { g, r } = groupOf(content, seed);
+      planGear(r);
+      until(g, () => r.mode === 'fight');
+      kinds.add(r.fight!.inc ?? null);
+    }
+    expect(kinds.has('patrol')).toBe(true);
+  });
+
+  it('leaves no played slot behind when nothing fits', () => {
+    const { g, r } = groupOf(cloneContent(), 3);
+    for (const m of r.mates) m.traits = [];
+    planGear(r);
+    r.mates = r.mates.filter((m) => m.me);
+    until(g, () => r.mode === 'fight');
+    expect(r.incidents.filter((x) => x.played)).toEqual([]);
+  });
+});

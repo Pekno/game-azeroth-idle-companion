@@ -28,7 +28,7 @@ Part of the design docs (docs/design.md).
 - **Real patrols** (issue #37, the owner, 2026-11-30, every recommendation accepted): the invented patrol incident (2 creatures of the pack's first kind) is replaced by the instance's real patrollers, walking their real paths.
   (Q1) A slot is placed only on a fight with a fitting kind, and when none fits at play time another fitting kind is drawn, else nothing; (Q2) no step pulls a patroller, no patrol is a step of its own; (Q3) the import ships with the feature; (Q4) the balance A/B is a gate, and only `patrol.reach` (5 to 30 yd) may be tuned, recorded; (Q5) the walker and every spawn the dump links to it join, with no cap and no invented follower.
   A patrol joins once, 6 s into the fight, and is gone for the run.
-  20 Oct 2026.
+  30 Nov 2026.
 - Real dungeons and raids come from the import: 25 dungeons (wings of 19 instances) and 7 raids with their bosses (rank 3 for raids; a dungeon's bosses are its encounters in the client, below), packs, loot tables, an entrance and a graveyard per wing, and a map projected from the real positions.
   23 Oct 2026 (v19).
 - An instance is split into wings only where Classic's own dungeon list (the client's `LFGDungeons`) splits it: Maraudon (Orange, Purple and Inner until then) and Stratholme (Main Gate and Service Entrance) are one dungeon each, entered by any of their doors, with every boss of their wings; Scarlet Monastery keeps its four wings (four doors and four runs in Classic), Dire Maul its three and Blackrock Spire its two, as the client lists them. The owner (2026-11-23): « Why is marauson split like this, wans't this a single dungeon in classic ? », then « Yes merge Maraudon and Stratholme ».
