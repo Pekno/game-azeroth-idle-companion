@@ -11,6 +11,7 @@ import { buffs } from './config/buffs.ts';
 import { calendar } from './config/calendar.ts';
 import { combat } from './config/combat.ts';
 import { crafting } from './config/crafting.ts';
+import { crit } from './config/crit.ts';
 import { dummy } from './config/dummy.ts';
 import { dungeon } from './config/dungeon.ts';
 import { explore } from './config/explore.ts';
@@ -56,6 +57,7 @@ export const CONFIG = {
   calendar,
   combat,
   crafting,
+  crit,
   dummy,
   dungeon,
   explore,
