@@ -121,7 +121,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     bookPage: 0,
     totemPage: 0,
     poisonPage: 0,
-    bookTab: 'spells',
+    bookTab: 'general',
     talentTab: null,
     talentPending: [],
     qpOpen: false,
@@ -132,7 +132,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   const view: ViewState = {
     ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, rings: [], fog: null, tp: null, tpEntered: false,
     prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0,
-    choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1 }, plates: [], impacts: [], presses: [], juice: new Juice(),
+    choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
   const app: App = {
     game,
@@ -576,6 +576,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
 
   let last = performance.now();
   let slow = 0;
+  let walkHold = 0;
+  let wasWalking = false;
   function frame(now: number): void {
     if (elsewhere || stopped) return;
     // The animations' step, capped so a long gap doesn't jump them (the sim plays all of it).
@@ -661,6 +663,15 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     slow += rdt;
     if (slow > 250) {
       slow = 0;
+      // The Town's walk to a tab can outlast the window's idle countdown (game time, shorter at ×4): the walk counts as the player's action,
+      // sent once a second of real time, and once more on arrival so the full countdown restarts there.
+      const walking = view.town.walking;
+      walkHold += 250;
+      if (game.zone.shop && !reading && ((walking && walkHold >= 1000) || (wasWalking && !walking))) {
+        app.send({ type: 'shopTouch' });
+        walkHold = 0;
+      }
+      wasWalking = walking;
       renderHUD(app);
       reflowBag(app);
       refreshInspect(app);

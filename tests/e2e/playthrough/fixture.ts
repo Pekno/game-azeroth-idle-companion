@@ -77,14 +77,14 @@ export const inZone = (page: Page) => expect(page.locator('#tracker')).toContain
 
 export const setSpeed = (page: Page, v: number) => page.evaluate((s) => (window as any).__ga.setSpeed(s), v);
 
-/** The Town's street at night: until the hero stands before whoever's tab is open (the street no longer scrolls), for the screenshots. */
+/** The Town's street at night (the walk takes the road's pace, 8 s at most, in real time at any speed; the timeout adds a margin): until the hero stands before whoever's tab is open (the street no longer scrolls), for the screenshots. */
 export const onStage = (page: Page) =>
   expect.poll(() => page.evaluate(async () => {
     const t = (window as any).__ga.view.town;
     const at = t.ox + t.hero;
     await new Promise((r) => setTimeout(r, 150));
     return t.ox + t.hero === at;
-  }), { timeout: 8_000 }).toBe(true);
+  }), { timeout: 12_000 }).toBe(true);
 
 /** The world's level-1 bread, the innkeeper's first food tier (world.json supplies). */
 export const BREAD = 'Tough Hunk of Bread';

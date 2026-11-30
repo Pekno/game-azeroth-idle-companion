@@ -1,3 +1,4 @@
+import type { BookTab } from './spellbook-model.ts';
 import type { SortState } from './sort.ts';
 import type { CraftId, QuestDef } from '../content/types.ts';
 import type { Category } from '../sim/crafting.ts';
@@ -90,7 +91,7 @@ export interface UiState {
   /** What is picked up for the action bar: a slot (its next click swaps it) or a spellbook line (its next click places it); null: nothing. */
   pick: { slot: number } | { line: string } | null;
   /** The spellbook's tab: the spells, or the class's posture. */
-  bookTab: 'spells' | 'posture' | 'totems' | 'poisons' | 'professions';
+  bookTab: BookTab;
   /** The spellbook's page (0-based). */
   bookPage: number;
   /** The talent window (N): the tree shown (a `TalentTab.id`; null: the hero's spec) and the points waiting, an ordered list of talent ids (one per point, ui/talent-pending.ts): never the sim's. */

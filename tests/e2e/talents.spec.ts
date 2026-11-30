@@ -256,7 +256,7 @@ test('closing the window drops the points waiting; an active talent comes to the
   expect(line.known).toBe(true);
   await page.keyboard.press('n');
   await page.keyboard.press('k');
-  // The new line is on a later page of the book (the class's lines, eleven to a page).
+  // The new line is on a later page of the book (a grid of twelve cells a page).
   const book = page.locator('#wSpell');
   for (let i = 0; i < 4 && !(await book.innerText()).includes(line.fr); i++) await book.locator('[data-book="next"]').click();
   await expect(book).toContainText(line.fr);
@@ -404,12 +404,12 @@ test('the totems tab: Mana Tide Totem is a reserve under the water element, plan
   await book.locator('.ftab', { hasText: 'Totems' }).click();
   // One page per element: find the water one.
   for (let i = 0; i < 4 && !(await book.innerText()).includes('Totem de Marée de mana'); i++) await book.locator('[data-book="next"]').click();
-  const row = book.locator('.brow', { hasText: 'Totem de Marée de mana' });
+  const row = book.locator('.bcell.reserve', { hasText: 'Totem de Marée de mana' });
   await expect(row).toBeVisible();
-  await expect(row).toContainText('Posé tout seul sous 20 % de mana');
+  await expect(row.locator('.bsub')).toContainText('Posé tout seul sous 20 % de mana');
   await expect(row.locator('[data-book="totem"]')).toHaveCount(0);
-  await expect(row.locator('button')).toBeDisabled();
-  // The rows of the element's own totems still have their « Choisir ».
+  await expect(row).not.toHaveAttribute('data-book', /.*/);
+  // The cells of the element's own totems are still a click to choose.
   await expect(book.locator('[data-book="totem"][data-el="water"]').first()).toBeVisible();
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/74-totems-reserve.png` });

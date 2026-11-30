@@ -105,11 +105,11 @@ export const zone = {
    */
   flight: { townMs: 3500, landMs: 3500, shopAt: 0.6, fromTownAt: 0.2 },
   /**
-   * The ghost runs from the inn back to the body: ghostMs + ghostPerFightMs × steps already done in the outing. A member
+   * The ghost runs the road walked out, at the walk's pace (zone.ts ghostRunMs, issue #68). A member
    * who falls in a fight the group wins is resurrected by a healer (a partner of role heal, or a heal-style hero) at
    * rezAt % life and mana, after rezCastMs of game time; without one, the group waits for the ghost run.
    */
-  death: { ghostMs: 2000, ghostPerFightMs: 700, rezAt: 50, rezCastMs: 1500 },
+  death: { rezAt: 50, rezCastMs: 1500 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a

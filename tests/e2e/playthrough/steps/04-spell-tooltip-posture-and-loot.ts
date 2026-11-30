@@ -8,36 +8,47 @@ export async function spellTooltipPostureAndLoot(ctx: Ctx): Promise<void> {
   await cells.nth(0).hover();
   const tip = page.locator('#tip');
   await expect(tip).toBeVisible();
-  await expect(tip).toContainText('Priorité 1 sur la barre');
+  await expect(tip).toContainText('Rotation : priorité 1');
   await expect(tip).toContainText('En combat :');
   await expect(tip).toContainText(/Inflige|Rend|points/);
   await page.mouse.move(5, 5);
   await expect(tip).toBeHidden();
   // A line the fight plays and the rest plays too: both conditions are said (Evocation, a mage's: « En combat » by the mana
-  // and « Hors combat » to restore it before the next fight). Its row is greyed (level 20) and still has the tooltip.
+  // and « Hors combat » to restore it before the next fight). It is found through the pages.
+  // (The book lists learned spells only and the hero is level 1: Evocation is learned for the look, and forgotten after.)
+  const evoId = await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const id = g.content.classSpells[g.player.cls].lines.find((l: any) => l.line === 'Evocation').ranks[0].id as string;
+    g.player.spells.push(id);
+    g.touch('hud', 'party');
+    return id;
+  });
   await page.keyboard.press('k');
-  const evo = book.locator('.brow[data-spell="Evocation"]');
+  const evo = book.locator('.bcell[data-spell="Evocation"]');
   for (let i = 0; i < 3 && !(await evo.isVisible()); i++) await book.locator('[data-book="next"]').click();
   await expect(evo).toBeVisible();
   await evo.hover();
   await expect(tip).toContainText('En combat : quand ta mana passe sous');
   await expect(tip).toContainText('Hors combat : quand la mana manque');
-  await expect(tip).toContainText('Niveau 20 requis');
   await page.screenshot({ path: `${SHOTS}/spell-tip.png` });
   await page.mouse.move(5, 5);
   await expect(tip).toBeHidden();
+  await page.evaluate((id) => {
+    const g = (window as any).__ga.game;
+    g.player.spells = g.player.spells.filter((x: string) => x !== id);
+    g.touch('hud', 'party');
+  }, evoId);
 
-  // The posture tab (the mage's armor): the choices of the class, « Par défaut » and « Aucune » around its lines; the one in
-  // effect is « Active », a line not learned yet is greyed with its level. A pick sends the command; an instant spell is cast
-  // at once (a warlock's demon has a cast bar of 10 s: tests/unit/posture.test.ts plays that one).
-  await book.locator('.ftab', { hasText: 'Armure' }).click();
-  await expect(book.locator('.ftab.on')).toHaveText('Armure');
-  await expect(book.locator('.brow[data-spell="Frost Armor"] .bact')).toHaveText('Active');
-  await expect(book.locator('.brow[data-spell="Mage Armor"]')).toHaveClass(/\blocked\b/);
-  await expect(book.locator('.brow[data-spell="Mage Armor"] .brank')).toContainText('Niveau 34');
-  await expect(book.locator('.brow', { hasText: 'Par défaut' }).locator('.bact')).toHaveText('Choisi');
-  await expect(book.locator('.brow', { hasText: 'Aucune' }).locator('.bact')).toHaveText('Choisir');
-  await expect(book.locator('.brot')).toContainText('Armure :');
+  // The posture is a cell of « Général » (the mage's armor): the one in effect is « Active »; a line not learned yet has no cell.
+  // The foot says which one, with « Par défaut » (the current choice) and « Aucune » on its right.
+  await book.locator('.ftab', { hasText: 'Général' }).click();
+  const armor = book.locator('.bcell.posture[data-spell="Frost Armor"]');
+  for (let i = 0; i < 3 && !(await armor.isVisible()); i++) await book.locator('[data-book="next"]').click();
+  await expect(armor.locator('.bsub')).toHaveText('Active');
+  await expect(book.locator('.bcell[data-spell="Mage Armor"]')).toHaveCount(0);
+  await expect(book.locator('.bfoot-b button').first()).toHaveText('Choisi');
+  await expect(book.locator('.bfoot-b button').last()).toHaveText('Aucune');
+  await expect(book.locator('.bfoot')).toContainText('Armure :');
   expect(await page.evaluate(() => (window as any).__ga.game.zone.posture)).toBe('Frost Armor');
   // The posture is a standing aura of the buff frame (Frost Armor's icon, no debuff border).
   await expect(page.locator('#buffs .bf:not(.bd)').first()).toBeVisible();

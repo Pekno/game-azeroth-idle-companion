@@ -4,10 +4,11 @@ import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
-import { canPlay, otherSide, racesOfSide } from '../../src/sim/hero.ts';
+import { canPlay, otherSide, perkK, racesOfSide } from '../../src/sim/hero.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
 import { honorable, isSkull, pvpChance, rollPvp, territory, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { statOf } from '../../src/sim/stats.ts';
+import { mountK } from '../../src/sim/mount.ts';
 import { ghostRunMs, rollTrack, suggestZone, stepSeen } from '../../src/sim/zone.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import { sanitizeV4 } from '../../src/save/migrate.ts';
@@ -273,7 +274,6 @@ describe('a PvP fight', () => {
     const before = durability(g);
     const n = wornCount(g);
     expect(n).toBeGreaterThan(0);
-    const ghost = ghostRunMs(g);
     chat(g);
     runUntil(g, () => g.zone.phase === 'dead');
     const lines = chat(g);
@@ -286,7 +286,8 @@ describe('a PvP fight', () => {
     expect(before - durability(g)).toBeLessThan(n);
     expect(g.zone.track[3].failed).toBe(true);
     expect(g.zone.outing).toBe(3);
-    expect(ghostRunMs(g)).toBe(ghost);
+    // The run is the walk's time over the road walked, not a pvp-specific length.
+    expect(ghostRunMs(g)).toBeCloseTo(((CONFIG.zone.inn.walkMs + g.zone.walked) * perkK(g.hero, 'ghost')) / mountK(g), 3);
     // After the ghost run, the lost step is passed without a fight.
     runUntil(g, () => g.zone.outing > 3, 10 * MIN);
     expect(g.zone.track[3].done).toBe(true);

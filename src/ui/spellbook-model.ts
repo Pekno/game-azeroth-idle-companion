@@ -1,18 +1,23 @@
 import { lineOf, spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
+import type { Form } from '../sim/combat/types.ts';
+import { classTabs } from '../sim/talents.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
 import type { Game } from '../sim/game.ts';
 import { knownSet, knownSpell } from '../sim/known.ts';
-import { HAND_FR, NO_POISON, poisonHands, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
+import { HAND_FR, NO_POISON, poisonHands, poisonLines, poisonsDef, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
 import { CONFIG } from '../sim/config.ts';
-import { ELEMENT_FR, elementOf, NO_TOTEM, resolveTotem, totemElements, totemIsAuto, totemOptions, totemsDef } from '../sim/totems.ts';
-import { money, ROLE_LABEL } from '../sim/text.ts';
+import { ELEMENT_FR, elementOf, NO_TOTEM, resolveTotem, totemElements, totemIsAuto, totemLines, totemOptions, totemsDef } from '../sim/totems.ts';
+import { ROLE_LABEL } from '../sim/text.ts';
 import { usesOf, type SpellUse } from '../sim/uses.ts';
 import type { ClassId } from '../sim/types.ts';
+import { barCells } from '../sim/bar-cells.ts';
+import type { Rect } from '../assets/types.ts';
+import type { Command } from '../sim/commands.ts';
 
 /*
  * The action bar and the spellbook as plain data (no DOM): the bar's cells (the lines the hero can cast, at the highest rank
- * they know) and the spellbook's rows, in pages of eleven. The UI draws them; the tests read them.
+ * they know) and the spellbook's rows, in pages of twelve cells. The UI draws them; the tests read them.
  */
 
 /** The bar's shown cells (sim/bar-cells.ts: only what the hero can cast now, left to right). */
@@ -26,6 +31,30 @@ export function highestRank(line: ClassSpellLine, known: ReadonlySet<number>): C
   let best: ClassSpellRank | null = null;
   for (const r of line.ranks) if (known.has(r.id)) best = r;
   return best;
+}
+
+/** A tab of the book: « Général », a talent tree (`TalentTab.id`), the totems, the poisons or the professions. */
+export type BookTab = 'general' | number | 'totems' | 'poisons' | 'professions';
+
+/** The tab a line is filed under: its tree, else « Général ». */
+export const tabOfLine = (line: ClassSpellLine): BookTab => line.tree ?? 'general';
+
+/** The book's tabs in order: « Général », the class's trees that hold a learned line (never an empty one), the totems, the poisons, the professions. */
+export function bookTabs(content: Content, cls: ClassId, race: string, known: ReadonlySet<number>): BookTab[] {
+  const totems = new Set(totemLines(content, cls));
+  const poisons = new Set(poisonLines(content, cls));
+  const filed = new Set<BookTab>();
+  for (const line of linesFor(content, cls)) {
+    if (totems.has(line.line) || poisons.has(line.line)) continue;
+    if (line.races && !line.races.includes(race)) continue;
+    if (highestRank(line, known)) filed.add(tabOfLine(line));
+  }
+  const out: BookTab[] = ['general'];
+  for (const t of classTabs(content, cls)) if (filed.has(t.id)) out.push(t.id);
+  if (totemsDef(content, cls)) out.push('totems');
+  if (poisonsDef(content, cls)) out.push('poisons');
+  out.push('professions');
+  return out;
 }
 
 /** A row of the spellbook: a line, what the hero knows of it, what waits at the trainer, and its place on the bar. */
@@ -62,14 +91,92 @@ export function bookRows(content: Content, cls: ClassId, known: ReadonlySet<numb
     .sort((a, b) => a.first.level - b.first.level || (a.line.line < b.line.line ? -1 : 1));
 }
 
-/** A spellbook page holds this many rows. */
-export const PAGE_ROWS = 11;
+/** A spellbook page holds this many cells (a grid of 2 columns by 6 rows). */
+export const PAGE_CELLS = 12;
 
-/** The rows in pages of eleven, the page's twelfth slot holding the foot strip (an empty class still has one page). */
-export function pages<T>(rows: readonly T[], per = PAGE_ROWS): T[][] {
+/** The cells in pages of `PAGE_CELLS` (an empty class still has one page). */
+export function pages<T>(rows: readonly T[], per = PAGE_CELLS): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < rows.length; i += per) out.push(rows.slice(i, i + per));
   return out.length ? out : [[]];
+}
+
+/** What a cell of the book is for: the rotation (goes on the bar), a posture (a click adopts it), a utility (out of fights, on the road), a passive. */
+export type BookCellKind = 'rotation' | 'posture' | 'utility' | 'passive';
+
+/** A cell of a spell tab: a learned line at its highest rank. */
+export interface BookCell {
+  line: ClassSpellLine;
+  spell: SpellDef;
+  kind: BookCellKind;
+  /** The small line under the name: « Rang N », « Passif », a utility's use; empty on a posture (the UI's badge fills it). */
+  sub: string;
+  /** The line's index in the shown bar (`barCells`' view), or null. */
+  slot: number | null;
+}
+
+/** The use a utility cell shows, by its kind. */
+const USE_FR: Record<string, string> = { road: 'Sur la route', utility: 'Hors combat' };
+
+/**
+ * The learned lines of a tab as cells, at their highest rank, the first ranks' levels in order (then the names). The totem and poison
+ * lines keep their own tabs; a line the race may not have is left out.
+ */
+export function bookCells(content: Content, cls: ClassId, race: string, known: ReadonlySet<number>, bar: ReadonlyArray<string | null>, tab: BookTab, form: Form = 'none'): BookCell[] {
+  const shown = barCells(content, cls, known, bar, form).cells;
+  const out: BookCell[] = [];
+  for (const line of linesFor(content, cls)) {
+    if (tabOfLine(line) !== tab) continue;
+    if (line.races && !line.races.includes(race)) continue;
+    const best = highestRank(line, known);
+    if (!best) continue;
+    const uses = usesOf(content, cls, line.line);
+    if (uses.has('totem') || uses.has('poison')) continue;
+    const kind: BookCellKind = uses.has('rotation') ? 'rotation' : uses.has('posture') ? 'posture' : uses.has('utility') || uses.has('road') ? 'utility' : 'passive';
+    const multi = line.ranks.length > 1;
+    const use = uses.has('road') ? USE_FR.road : USE_FR.utility;
+    const sub = kind === 'rotation' ? (multi ? `Rang ${line.ranks.indexOf(best) + 1}` : '')
+      : kind === 'passive' ? 'Passif'
+      : kind === 'utility' ? (multi ? `${use} · Rang ${line.ranks.indexOf(best) + 1}` : use)
+      : '';
+    const at = shown.findIndex((c) => c.line === line);
+    out.push({ line, spell: spellById(content, best.id), kind, sub, slot: at >= 0 ? shown[at].slot : null });
+  }
+  return out.sort((a, b) => a.line.ranks[0].level - b.line.ranks[0].level || (a.line.line < b.line.line ? -1 : 1));
+}
+
+/** The grid of a spell page: 2 columns by 6 rows, row-major, inside the frame's `page` area [24, 80, 312, 340]. */
+export const BOOK_GRID = { cols: 2, rows: 6, x: [26, 182], y0: 82, dy: 48, w: 152, h: 44 } as const;
+
+/** The i-th cell's rectangle on a page (0 to 11). */
+export function cellRect(i: number): Rect {
+  const { cols, x, y0, dy, w, h } = BOOK_GRID;
+  return [x[i % cols], y0 + dy * Math.floor(i / cols), w, h];
+}
+
+/** What the foot strip says first: a picked spell, else an empty bar (`shown`: the bar's cells), else the hint (or the posture). */
+export function bookFoot(picked: boolean, shown: number): 'pick' | 'empty' | 'hint' {
+  return picked ? 'pick' : shown === 0 ? 'empty' : 'hint';
+}
+
+/** The page's foot strip: a left half for text, a right half for buttons. */
+export const FOOT_RECT: Rect = [26, 372, 308, 22];
+
+/** What a drag or a click-and-place carries: a line of the book or a slot of the bar. */
+export type DropFrom = { line: string } | { slot: number };
+/** Where it lands: a slot, the bar (the first free slot) or off the bar. */
+export type DropTo = { slot: number } | 'bar' | 'off';
+
+/** The command a drop makes, or null when it does nothing. `free` is the bar's free slots, first to fill first (`barCells`' `free`). */
+export function dropAction(from: DropFrom, to: DropTo, free: readonly number[]): Command | null {
+  if ('line' in from) {
+    if (to === 'off') return null;
+    if (to === 'bar') return free.length ? { type: 'placeSpell', line: from.line, slot: free[0] } : null;
+    return { type: 'placeSpell', line: from.line, slot: to.slot };
+  }
+  if (to === 'off') return { type: 'removeSlot', slot: from.slot };
+  if (to === 'bar') return null;
+  return to.slot === from.slot ? null : { type: 'swapSlots', a: from.slot, b: to.slot };
 }
 
 /** A row of the totems tab: an element's « Par défaut », one of its lines (learned or not) or « Aucun ». */
@@ -139,11 +246,12 @@ export function totemRows(g: Game): TotemRow[] {
       } else if (o.kind === 'none') {
         rows.push({ ...base, kind: 'none', chosen: pick === NO_TOTEM, stip: 'Aucun totem de cet élément.' });
       } else {
+        // Learned lines only: the ones to come are the trainer's « Plus tard ».
+        if (!o.spell) continue;
         const l = lineOf(g.content, cls, o.value!);
-        const first = l.ranks[0];
         rows.push({
-          ...base, kind: 'line', line: o.value!, locked: !o.spell, spell: o.spell ?? spellById(g.content, first.id),
-          rank: o.spell ? (l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '') : `Niveau ${first.level} · ${money(first.price)}`,
+          ...base, kind: 'line', line: o.value!, spell: o.spell,
+          rank: l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '',
           chosen: !isAuto && pick === o.value,
         });
       }
@@ -200,12 +308,12 @@ export function poisonRows(g: Game): PoisonRow[] {
       } else if (o.kind === 'none') {
         rows.push({ ...base, kind: 'none', chosen: pick === NO_POISON, stip: 'Aucun poison sur cette arme.' });
       } else {
+        if (!o.spell) continue;
         const l = lineOf(g.content, cls, o.value!);
-        const first = l.ranks[0];
         const chosen = !isAuto && pick === o.value;
         rows.push({
-          ...base, kind: 'line', line: o.value!, locked: !o.spell, spell: o.spell ?? spellById(g.content, first.id),
-          rank: o.spell ? (l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '') : `Niveau ${first.level} · ${money(first.price)}`,
+          ...base, kind: 'line', line: o.value!, spell: o.spell,
+          rank: l.ranks.length > 1 ? `Rang ${o.spell.rank}` : '',
           chosen, cast: chosen ? casting : 'none',
         });
       }
@@ -214,16 +322,52 @@ export function poisonRows(g: Game): PoisonRow[] {
   return rows;
 }
 
+/** The cells a poison row takes: a hand's heading is a full row (two cells), the others one. */
+const poisonSpan = (r: PoisonRow): number => (r.kind === 'head' ? BOOK_GRID.cols : 1);
+
+/** The cell index of each row of a poisons page: a heading starts a grid row (an even index) and takes both columns. */
+export function poisonLayout(rows: readonly PoisonRow[]): number[] {
+  const at: number[] = [];
+  let c = 0;
+  for (const r of rows) {
+    if (r.kind === 'head' && c % BOOK_GRID.cols) c++;
+    at.push(c);
+    c += poisonSpan(r);
+  }
+  return at;
+}
+
+/** The cells a page of poison rows needs (the layout's end). */
+function poisonCells(rows: readonly PoisonRow[]): number {
+  const at = poisonLayout(rows);
+  return rows.length ? at[rows.length - 1] + poisonSpan(rows[rows.length - 1]) : 0;
+}
+
+/** Cuts rows into pages of PAGE_CELLS cells, a heading never alone at a page's end. */
+function cutPoison(rows: PoisonRow[]): PoisonRow[][] {
+  const out: PoisonRow[][] = [];
+  let cur: PoisonRow[] = [];
+  for (const r of rows) {
+    if (poisonCells([...cur, r]) > PAGE_CELLS) {
+      out.push(cur);
+      cur = [];
+    }
+    cur.push(r);
+  }
+  if (cur.length) out.push(cur);
+  return out.length ? out : [[]];
+}
+
 /** The poisons tab's pages: both hands on one page when they fit, else one page per hand (a hand with more lines than a page holds runs on). */
 export function poisonPages(g: Game): PoisonRow[][] {
   const rows = poisonRows(g);
-  if (rows.length <= PAGE_ROWS) return [rows];
-  return poisonHands(g).flatMap((h) => pages(rows.filter((r) => r.hand === h)));
+  if (poisonCells(rows) <= PAGE_CELLS) return [rows];
+  return poisonHands(g).flatMap((h) => cutPoison(rows.filter((r) => r.hand === h)));
 }
 
 /**
  * The totems tab's pages: one per element (earth, fire, water, air; an element with no line is skipped), each « Par défaut », the
- * element's lines and « Aucun », at most PAGE_ROWS rows (an element with more lines than a page holds runs on to a second page).
+ * element's lines and « Aucun », at most PAGE_CELLS rows (an element with more lines than a page holds runs on to a second page).
  */
 export function totemPages(g: Game): TotemRow[][] {
   const rows = totemRows(g);

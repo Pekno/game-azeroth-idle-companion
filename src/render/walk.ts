@@ -2,7 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
-import { approachK, objectiveEvent, walkHome, walkSkipped, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { approachK, ghostRoadMs, ghostRunMs, heroGhost, objectiveEvent, walkHome, walkSkipped, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
 import { lyingFrame, type ActorSpec } from './actor.ts';
@@ -145,6 +145,16 @@ export type Visit = Sighted & {
 export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null });
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/**
+ * The road (px) the hero's ghost still has to run before it reaches the body: the road walked out (`ghostRoadMs`, in ms of
+ * a walk on foot) at the road's speed, less the share of the run done (`zone.t` over `ghostRunMs`). The distance is the same
+ * with a perk or a mount, only the time shrinks, so the scroll goes faster in the same ratio. 0 when the hero is no ghost.
+ */
+export function ghostBackPx(g: Game): number {
+  if (!heroGhost(g)) return 0;
+  return ghostRoadMs(g) * ROAD_SPEED * (1 - clamp01(g.zone.t / ghostRunMs(g)));
+}
 
 /**
  * A visitor who walks up to the group (the group goes to meet them). The giver's frame and the reward frame (`offer`,

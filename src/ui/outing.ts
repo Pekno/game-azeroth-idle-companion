@@ -12,7 +12,7 @@ import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
-  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState,
+  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
@@ -27,7 +27,8 @@ import { onLifeEnd } from './life.ts';
  * fight, a pin per quest (its giver and its objective), chest, stranger and rare monster, the client's food
  * and drink marker per meal taken on the way (before its step); a red mark where the hero's gear stops
  * holding (safeSteps), when that is before the end; the world map's arrow
- * rides above the road, pointing down at the group's spot, ghost-tinted after a death. Under it, a
+ * rides above the road, pointing down at the group's spot, ghost-tinted after a death. A quest is a stretch of road (a tick at the
+ * giver's end, the pin at the objective's): while its objective is worked the arrow stands at the quest's count (stretchFraction), never back. Under it, a
  * caption: steps done and what is going on. The markers are rebuilt only when the state changes; the
  * arrow follows the group every frame: its walk from step to step (render/walk.ts), the walk back
  * from the inn and the ghost run. Its gear alone opens the Aventure window, the outing's rules
@@ -74,6 +75,8 @@ let hoverStep: number | null = null;
 let barLabel = '';
 /** Road x (px in the road row) of the first inn, of each step, of the last inn. */
 let spots = { innL: 0, steps: [] as number[], innR: 0 };
+/** The arrow's best place on the quest stretch it is on (keepForward). */
+const stretchMem: { track: OutingNode[] | null; k: number; f: number } = { track: null, k: -1, f: 0 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
 
@@ -131,6 +134,41 @@ function progress(g: Game, plan: QuestPlan): string {
   const i = nextLine(g, t);
   const goal = i >= 0 ? plan.goals[i] : undefined;
   return goal && (goal.kind === 'kill' || goal.kind === 'loot' || goal.kind === 'gather' || goal.kind === 'use') ? `${goalGot(g, t, i)}/${goalNeed(goal)}` : '';
+}
+
+const COUNTED = new Set(['kill', 'loot', 'gather', 'use']);
+
+/** A quest's whole count (Σ got / Σ need over its kill, loot, gather and use lines), 1 once done; null when no line is counted (a place, an escort, a delivery, a standing). */
+export function questFraction(g: Game, t: ZoneTask): number | null {
+  if (t.done) return 1;
+  let got = 0;
+  let need = 0;
+  t.plan.goals.forEach((goal, i) => {
+    if (!COUNTED.has(goal.kind)) return;
+    got += goalGot(g, t, i);
+    need += goalNeed(goal);
+  });
+  return need > 0 ? got / need : null;
+}
+
+/** The arrow's place on a quest's stretch (0 to 1) while the group is on its objective with the quest in hand; null elsewhere. */
+export function stretchFraction(g: Game): number | null {
+  const z = g.zone;
+  if (z.phase === 'inn' || z.phase === 'travel') return null;
+  const k = z.outing;
+  const o = z.track[k];
+  const q = z.track[k - 1];
+  if (!o || !q || o.kind !== 'objective' || q.kind !== 'quest' || o.plan !== q.plan || o.failed) return null;
+  const t = z.task;
+  if (!t || t.plan !== o.plan) return null;
+  return questFraction(g, t);
+}
+
+/** Holds the arrow's best place on a stretch: never back while the same track and step stand; a new track or step starts over. */
+export function keepForward(mem: { track: OutingNode[] | null; k: number; f: number }, track: OutingNode[], k: number, f: number): number {
+  if (mem.track === track && mem.k === k) mem.f = Math.max(f, mem.f);
+  else { mem.track = track; mem.k = k; mem.f = f; }
+  return mem.f;
 }
 
 /** The way home on foot, the stone on its cooldown: « Retour à pied · 4 étapes · pierre de foyer 23 min ». */
@@ -240,6 +278,11 @@ export function stepTip(g: Game, i: number): string {
   if (node.kind === 'fight') h += line('Un combat ordinaire contre les monstres de la zone.');
   else if (node.kind === 'quest' && p) {
     h += line(`Un donneur de quête : tu acceptes (ou pas), puis son objectif juste après : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}${p.level ? ` (niveau ${p.level})` : ''}.`);
+    const t = z.task;
+    if (pair && t && t.plan === p && !t.done) {
+      const counts = p.goals.map((gl, j) => (COUNTED.has(gl.kind) ? goalLine(g, t, j) : '')).filter(Boolean);
+      if (counts.length) h += line(counts.map(esc).join(' · '));
+    }
     h += line(`${Z.quest.maxTries} morts sur l’objectif et la quête est abandonnée.`, TONE.dim);
   } else if (node.kind === 'objective' && p) {
     h += line(giver ? `L’objectif de la quête : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.` : `Objectif à faire : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.`);
@@ -313,7 +356,14 @@ interface Mark {
 /** A PvP emblem's width at the pin's height (the Alliance's is narrower). */
 const pvpW = (side: string): number => (side === 'horde' ? PVP : PVP / 2);
 
-function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number): { dots: string; pins: Mark[] } {
+/** A quest's stretch of road: the indexes (in marks()'s sorted list) of its giver's tick and its objective's pin, and the segment's state. */
+interface Stretch {
+  from: number;
+  to: number;
+  cls: string;
+}
+
+function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number): { dots: string; pins: Mark[]; stretches: Stretch[] } {
   const g = app.game;
   const z = g.zone;
   const N = z.track.length;
@@ -323,6 +373,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
   const safe = safeSteps(g);
   let dots = safe < N ? `<i class="tsafe" data-safe style="left:${Math.round((safe * W) / N)}px" aria-label="${esc(holdsText(g))}"></i>` : '';
   const pins: Mark[] = [];
+  const pairs: { tick: Mark; pin: Mark; cls: string }[] = [];
   for (let i = 0; i < N; i++) {
     const node = z.track[i];
     // Past the horizon (and not done), whatever the step is: a faint dot, one per step (a pair gives two).
@@ -380,12 +431,19 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
       }
     }
     const cls = `tk${quest ? ' q' : ''}${failed ? ' failed' : done ? ' done' : ''}${gone ? ' gone' : ''}${c ? ` cur${fighting ? ' fight' : ''}` : ''}${pvpCls}`;
-    pins.push({
-      x: (x(i) + x(i + n - 1)) / 2,
+    const pin: Mark = {
+      x: x(i + n - 1),
       w: gone ? DOT : side && !mark ? pvpW(side) : wholeSide(shown, px),
-      steps: n === 2 ? [i, i + 1] : [i],
+      steps: [i + n - 1],
       html: (at) => `<i class="${cls}" data-i="${i0}" style="left:${Math.round(at)}px${pvpVars}" aria-label="${esc(title)}">${gone ? '' : side && !mark ? pvpIcon(side, PVP) : imWhole(shown, px)}${prog && !mark ? `<b class="tkp">[${prog}]</b>` : ''}</i>`,
-    });
+    };
+    if (both) {
+      // A pair is a stretch of road: a tick where the giver is, the pin at the objective's end (renderOuting draws the segment between them).
+      const tick: Mark = { x: x(i), w: PIN, steps: [i], html: (at) => `<i class="tqs" style="left:${Math.round(at)}px"></i>` };
+      pins.push(tick);
+      pairs.push({ tick, pin, cls: failed ? 'failed' : done ? 'done' : '' });
+    }
+    pins.push(pin);
     i += n - 1;
   }
   // A mark per meal, where the step before ends (a pair's objective's after its pin); spreadPins wants them all in order.
@@ -395,7 +453,9 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
       meals.push({ x: (i * W) / N, w: wholeSide('roadMeal', MEAL), steps: [], html: (at) => `<i class="tmeal" data-meal="${i}" style="left:${Math.round(at)}px" aria-label="Pause pour manger et boire">${imWhole('roadMeal', MEAL)}</i>` });
     }
   });
-  return { dots, pins: meals.length ? [...pins, ...meals].sort((a, b) => a.x - b.x) : pins };
+  const all = meals.length ? [...pins, ...meals].sort((a, b) => a.x - b.x) : pins;
+  const stretches = pairs.map((q) => ({ from: all.indexOf(q.tick), to: all.indexOf(q.pin), cls: q.cls }));
+  return { dots, pins: all, stretches };
 }
 
 /** `time`: real ms (the frame's timestamp), for the fog's drift and the easing of its edge. */
@@ -461,9 +521,10 @@ export function renderOuting(app: App, time: number): void {
           : z.hearth ? 'étapes · retour après ce combat'
             : 'étapes';
     P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip || dead || fallen ? '· ' : ''}${esc(now)}`;
-    const { dots, pins } = marks(app, k, !!trip, fighting, W);
+    const { dots, pins, stretches } = marks(app, k, !!trip, fighting, W);
     const xs = spreadPins(pins.map((m) => m.x), pins.map((m) => m.w), W);
-    P.trail.innerHTML = dots + pins.map((m, j) => m.html(xs[j])).join('');
+    const roads = stretches.map((s) => `<i class="tqr ${s.cls}" style="left:${Math.round(xs[s.from])}px;width:${Math.max(0, Math.round(xs[s.to] - xs[s.from]))}px"></i>`).join('');
+    P.trail.innerHTML = dots + roads + pins.map((m, j) => m.html(xs[j])).join('');
     // A rebuild under the pointer fires no new pointerover: the tooltip is placed again, with the wording of the step now there.
     if (hoverStep !== null) {
       const el = P.trail.querySelector<HTMLElement>(`[data-i="${hoverStep}"]`);
@@ -497,10 +558,12 @@ export function renderOuting(app: App, time: number): void {
     P.line.style.width = `${spots.innR - spots.innL}px`;
   }
   const P = parts!;
-  // -1 is the first inn, N the last one.
+  // -1 is the first inn, N the last one. A quest pair has two spots: its giver's tick (at(i)) and its pin (at(i+1)), the stretch between.
   const at = (i: number) => (i < 0 ? spots.innL : i >= N ? spots.innR : spots.steps[i]);
   // Where the group is on its road: on its way from the step before (halfway from the inn for the first one) to this one.
-  const q = approach(g, app.view.walk);
+  // On a quest's objective with the quest in hand, the arrow walks the stretch by the count (never back); elsewhere, the walk between steps.
+  const f = stretchFraction(g);
+  const q = f !== null && !trip && !dead ? keepForward(stretchMem, z.track, k, f) : approach(g, app.view.walk);
   const from = k > 0 ? at(k - 1) : lerp(at(-1), at(0), 0.5);
   const road = k >= N ? at(N - 1) : lerp(from, at(k), q);
   let x = road;
@@ -509,7 +572,7 @@ export function renderOuting(app: App, time: number): void {
   if (trip) x = trip.leg === 'hearth' ? (trip.p < HEARTH_JUMP ? road : at(N)) : trip.leg === 'walk' ? lerp(road, at(-1), trip.p) : trip.leg === 'stay' ? at(N) : lerp(at(-1), from, trip.p);
   else if (dead) x = lerp(at(-1), at(k), z.t / ghostRunMs(g));
   // The face follows the group frame by frame (it jumps to the inn).
-  T.classList.toggle('live', !!trip || dead || q < 1);
+  T.classList.toggle('live', !!trip || dead || (f === null && q < 1));
   // Gold as far as the group went; on the way back out, as far as it walked.
   const fill = Math.max(0, (back || trip?.leg === 'walk' ? x : k >= N ? at(N) : road) - spots.innL);
   P.tok.style.left = `${Math.round(x)}px`;
@@ -536,4 +599,7 @@ onLifeEnd(() => {
   hoverStep = null;
   barLabel = '';
   spots = { innL: 0, steps: [], innR: 0 };
+  stretchMem.track = null;
+  stretchMem.k = -1;
+  stretchMem.f = 0;
 });

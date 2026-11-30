@@ -21,13 +21,13 @@ import { flyerOf } from '../sim/mount.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRunMs, HEARTH_JUMP, heroGhost, legOf, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { actFrame, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
 import type { Aspect, Stance } from './spell-fx.ts';
 import { CHEST_FEET, CHEST_LANDED, chestTop, drawChest, drawNodeAt, drawEscortee, drawEvent, drawItemPop, escorting, FEET as VISITOR_FEET, giverX, SPOT, STOP, strangerLeaves, strangerX, trackVisit, visitSpec } from './events.ts';
-import { flyerShadow } from './flight.ts';
+import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
@@ -41,10 +41,10 @@ import { drawPlanted } from './totem-fx.ts';
 import { fightTotems, groupOrder, HOME, handOf, partyOrder, slotAt, slotsOf } from './slots.ts';
 import { comingPack, foeSpots, packAlpha, packX, pvpOrder, trackPack } from './road-pack.ts';
 import { gatheredNode, nodeAlpha, NODE_VANISH_MS, nodeX, trackNodes } from './road-nodes.ts';
-import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedWidth } from './sheet.ts';
+import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedSheetSprite, steedWidth } from './sheet.ts';
 import { drawFlightTown } from './town-flight.ts';
 import { YARD } from './dummy-yard.ts';
-import { behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
+import { ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
@@ -334,19 +334,32 @@ export const frameOf = (m: Mate, owners: readonly Mate[]): number => {
 export const nameOf = (game: Game, m: Mate): string => (m.me ? game.player.name : m.name);
 
 /**
- * Death in the zone: the bodies lie where they fell, the world loses its colors, and the ghosts
- * come back from the inn (west, on the left), reaching the bodies when the run is over.
+ * Death in the zone: the camera follows the hero's ghost from the inn (the run's start), the road scrolling under it at the
+ * walk's pace (`ghostBackPx`, the road still to run) with the legs in step; the bodies lie at their place on the road and
+ * scroll in from the right, reaching the ghost when the run is over. The world is grey-blue. `road` is the scrolled ground.
  */
-function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, now: number): void {
+function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, back: number, now: number): void {
+  const shift = Math.round(back);
   party.forEach((p, k) => {
-    if (p.mate.pet) drawPetStill(g, formOf(game, p.mate)!, p, true, now, k);
-    else drawActor(g, p.spec, 'lying', LYING_HELD, p.home, p.feet);
+    // (A body past the canvas's right edge is not drawn yet.)
+    if (p.home + shift > W + 40) return;
+    if (p.mate.pet) drawPetStill(g, formOf(game, p.mate)!, { ...p, home: p.home + shift }, true, now, k);
+    else drawActor(g, p.spec, 'lying', LYING_HELD, p.home + shift, p.feet);
   });
   // The near ground's grass stands lower than any body: over them, and gray with the world.
   drawNear(g, game.zoneDef().id, road);
   desaturate(g);
-  // The pet comes back with the hero, not as a ghost.
-  drawGhosts(g, party, party.filter((p) => !p.mate.pet), ghostRunMs(game), game.zone.t, now);
+  drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+}
+
+/** The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn. */
+function drawHeroGhost(g: Ctx2D, party: readonly Fighter[], ran: number, now: number): void {
+  const p = party.find((f) => f.mate.me && !f.mate.pet);
+  if (!p) return;
+  g.globalAlpha = 0.75;
+  drawActor(g, p.spec, 'walk', frameByDistance(ran, strideOf(p.spec.sheet), 0, POSE_FRAMES.walk), p.home, p.feet, { tint: 'ghost' });
+  g.globalAlpha = 1;
+  heroArrow(g, p.home, headTop(p.spec, p.feet), now);
 }
 
 /** The world loses its colors and takes a cold blue cast: the hero is a ghost. */
@@ -388,30 +401,38 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   const run = fallenMs(game);
   // The resurrection's light is an effect: it ages with the frame, over the bodies it falls on.
   v.fx.step(null, []);
+  // The hero's ghost runs the road back: all that stands on it scrolls in from the right (0 when the hero stands or a rezzer is there).
+  const back = ghostBackPx(game);
+  const shift = Math.round(back);
   for (const b of w.behind) {
-    if (b.what.kind === 'corpse') drawCorpse(g, b.what, behindX(w, b), b.feet, game.time);
-    else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b), b.feet, game.time);
+    if (b.what.kind === 'corpse') drawCorpse(g, b.what, behindX(w, b) + shift, b.feet, game.time);
+    else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b) + shift, b.feet, game.time);
   }
   const list: Array<{ feet: number; draw: () => void }> = [];
-  for (const d of nearDrawables(game.zoneDef().id, w.x)) list.push({ feet: d.feet, draw: () => d.draw(g) });
+  for (const d of nearDrawables(game.zoneDef().id, w.x - back)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
     const m = p.mate;
     const down = m.hp <= 0;
     const pose: Pose = down ? 'lying' : m === rez ? 'heal' : 'ready';
     const fr = pose === 'heal' ? clockAt(p.spec, 'heal', now, 300, k) : pose === 'lying' ? LYING_HELD : 0;
     const beast = m.pet ? formOf(game, m) : null;
+    const at = p.home + shift;
+    // (Off the canvas, not drawn yet; its plate is placed from x, so it waits too.)
+    if (at > W + 40) return;
+    const q = shift ? { ...p, home: at } : p;
     list.push({
       feet: p.feet,
       draw: () => {
-        if (beast) return drawPetStill(g, beast, p, down, now, k, v.hover === m.name);
-        shadow(g, p.home, p.feet);
-        drawActor(g, p.spec, pose, fr, p.home, p.feet, { lit: v.hover === m.name });
+        if (beast) return drawPetStill(g, beast, q, down, now, k, v.hover === m.name);
+        shadow(g, at, p.feet);
+        drawActor(g, p.spec, pose, fr, at, p.feet, { lit: v.hover === m.name });
       },
     });
     // The resurrection's light on each body, over the cast's last 30 %.
-    if (down && rez && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, p.home, p.feet);
+    if (down && rez && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, at, p.feet);
+    if (at < 0 || at > W) return;
     v.plates.push({
-      key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x: p.home,
+      key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x: at,
       y: beast ? petTop(beast, p.feet, down) : down ? poseTop(p.spec, 'lying', p.feet) : headTop(p.spec, p.feet), me: !!m.me, frame: frameOf(m, game.group), ...guildPlate(game, m),
     });
   });
@@ -419,7 +440,11 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
   v.fx.draw(g, 'front');
   if (rez) return;
-  if (heroGhost(game)) desaturate(g);
+  if (heroGhost(game)) {
+    desaturate(g);
+    // The hero's ghost walks the road: no ghost walking in over the last stretch.
+    return drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+  }
   drawGhosts(g, party, party.filter((p) => p.mate.hp <= 0 && !p.mate.pet), run, z.t, now);
 }
 
@@ -548,7 +573,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       resetMoves(v.moves);
       // Every zone has its native map (src/assets/zone-maps/, loaded on demand; the asset tests check it).
       const to = zoneById(game.content, z.travel.to);
-      if (to) return drawTravel(g, game, to, trip.p, now);
+      if (to) return drawTravel(g, game, to, trip.p, now, people);
     }
   }
   hideFlightMap();
@@ -559,7 +584,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The road's own effects: the other scenes (the Town, the inn) have their own.
   v.fx.begin(now, 'zone');
   v.totems.begin(now, 'zone');
-  drawScene(g, game.zoneDef().id, now, w.x, undefined, v.fx.time);
+  // A hero's ghost running back: the road scrolls from the inn, the bodies come in from the right.
+  const back = ghostBackPx(game);
+  const road = w.x - back;
+  drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
   const F = z.fight;
   // The hunter shoots until the monsters have closed on them (the sim's dead zone), then fights with the melee weapon.
   const party = fighters(game, order, F && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || tail !== null) ? F : null);
@@ -569,7 +597,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The ghost's run has no spells: what was flying when the group fell is gone.
   if (z.phase === 'dead') {
     v.fx.clear();
-    return drawGhostRun(g, game, party, w.x, now);
+    return drawGhostRun(g, game, party, road, back, now);
   }
   if (z.phase === 'fallen') return drawFallen(g, game, party, w, now, v);
   const fighting = !!F && (z.phase === 'fight' || z.phase === 'die' || tail !== null);
@@ -1179,9 +1207,11 @@ function flightMapLayer(g: Ctx2D): HTMLCanvasElement | null {
  * The flight to another zone (`p` 0..1 of it): the destination's native map picture fades in behind the scene (a smoothed
  * canvas under `#sc`, cropped to cover it), and a dotted trail grows from the edge the hero comes from (where the zones
  * sit on the world map) to its middle, the side's flyer at its head, beating its wings over its shadow (1:1, turned the
- * heading's way).
+ * heading's way). The hero rides it (their rider sheet), and each mate rides one of their own in a V behind
+ * (`flightSlots`), each on its own bob and beat, the hero drawn last on top. A hero with no sheet leaves the empty
+ * flyer; a mate with none, or whose sheet is loading, is skipped.
  */
-function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number): void {
+function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number, people: readonly Mate[]): void {
   g.clearRect(0, 0, W, H);
   // The black ground stays until the picture has loaded, then the map fades in over 600 ms from its arrival.
   const layer = flightMapLayer(g);
@@ -1244,8 +1274,56 @@ function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number): 
   }
   const hx = Math.round(sx + dx * p * reach);
   const hy = Math.round(sy + dy * p * reach);
-  // The flyer over the trail's head, bobbing a little, facing east or west as the heading goes.
+  // The flyers over the trail's head, bobbing a little, facing east or west as the heading goes; the hero first, drawn last.
   const flyer = flyerOf(game).display;
-  flyerShadow(g, hx, hy + 9, 1, steedWidth(flyer));
-  drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), hx, hy + 8 + Math.round(Math.sin(now / 260) * 1.5), { left: dx < 0 });
+  const party = [...people].sort((a, b) => Number(!!b.me) - Number(!!a.me));
+  // Each member's frame first: the V is spaced by the flyers' own size.
+  const frames = party.map((m, i) => {
+    const spec = specOf(game, m);
+    if (!spec.sheet) return i === 0 ? { empty: true as const, sp: null } : null;
+    const sp = riderSheetSprite(spec.sheet.key, flyer, 'move', frameByTime(now, riderClip(spec.sheet.key, flyer, 'move').ms, i), { left: dx < 0 });
+    return sp ? { empty: false as const, sp } : null;
+  });
+  const sw = Math.max(48, ...frames.map((f) => f?.sp?.c.width ?? (f?.empty ? steedWidth(flyer) : 0)));
+  const up = Math.max(24, ...frames.map((f) => f?.sp?.ay ?? (f?.empty ? steedSheetSprite(flyer, 'move', 0).ay : 0)));
+  const names = party.map((m) => m.name);
+  const k = flightScale(names, dx, dy, W, H, sw, up);
+  const slots = flightSlots(names, hx, hy, dx, dy, W, H, Math.round(sw * k), Math.round(up * k), k);
+  const shadows: Array<() => void> = [];
+  const riders: Array<{ feet: number; lead: boolean; draw: () => void }> = [];
+  frames.forEach((f, i) => {
+    if (!f) return;
+    const slot = slots[i];
+    const feet = slot.y + Math.round(8 * k) + Math.round(Math.sin(now / 260 + i * 1.3) * 1.5 * k);
+    const sp = f.sp;
+    if (!sp) {
+      shadows.push(() => flyerShadow(g, slot.x, slot.y + Math.round(9 * k), 1, steedWidth(flyer) * k));
+      riders.push({
+        feet,
+        lead: true,
+        draw: () => {
+          g.save();
+          g.imageSmoothingEnabled = false;
+          g.translate(slot.x, feet);
+          g.scale(k, k);
+          drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), 0, 0, { left: dx < 0 });
+          g.restore();
+        },
+      });
+      return;
+    }
+    shadows.push(() => flyerShadow(g, slot.x, slot.y + Math.round(9 * k), 1, sp.c.width * k));
+    riders.push({
+      feet,
+      lead: i === 0,
+      draw: () => {
+        if (k === 1) return g.drawImage(sp.c, Math.round(slot.x - sp.ax), feet - sp.ay);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(sp.c, Math.round(slot.x - sp.ax * k), Math.round(feet - sp.ay * k), Math.round(sp.c.width * k), Math.round(sp.c.height * k));
+      },
+    });
+  });
+  for (const s of shadows) s();
+  riders.sort((a, b) => Number(a.lead) - Number(b.lead) || a.feet - b.feet);
+  for (const r of riders) r.draw();
 }

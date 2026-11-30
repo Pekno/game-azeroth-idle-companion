@@ -4,6 +4,12 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- The minimap's clock runs on game time 1:1 (`clockStr`, `isNight` read `game.time`: one clock minute is 60 s of ticks, like the hearthstone's cooldown and the spells), starting at 09:00 each session (`game.time` 0, so the sim stays pure and `?seed=` replays the same); the digits stay and there is no fast day, so the sun and moon seldom swap in a session, as in Classic. `Game.clock` (the wall-clock stamp) is untouched.
+  The owner, 2026-11-29: « the hearthstone and other time like spells are using proper time, yet the timer near the minimap is not, which is weird, all should use real "ticks" from the simulation ». The two choices (real minutes, 09:00 at the start) are the Game Designer's, on autopilot (#56).
+- The hero's walk between the Town's shops is at the road's pace (7 yd/s), at most 8 s for the whole way (`WALK_CAP_MS`), the pace fixed when the goal is set; the shop's window shows at once, the walk plays behind it.
+  Issue #58, the owner, 2026-11-29: « make sense to also have the animation of the player running in between shops be realistic so slower ».
+- The spellbook follows Classic's: a 2 × 6 grid of **learned** spells at their highest rank, « Général » first then a tab per talent tree that holds a learned spell (an empty tree tab is hidden), the tabs in the frame's stone band; postures are cells of their tab (a click casts them), and the locked totem and poison rows move to the class trainer's « Plus tard » list.
+  Why: the owner keeps the client's layout where the client has one; the unlearned lines are the trainer's to show. 2026-11-30 (Game Designer, autopilot, #60). The tree filing waits for an import (`ClassSpellLine.tree`): until then « Général » holds every spell.
 - The HUD is a full MMO one (frames, minimap, quest tracker, tabbed chat, action bar, micro-menu) with the windows Character, Bag, Quests, Guild, Group finder, Loot, laid out as in WoW.
   21 Oct 2026 (v4).
 - The creation screen keeps the reference game's layout: races left and right by faction, the hero in the middle, classes below, a name and an enter button.
@@ -177,6 +183,12 @@ Part of the design docs (docs/design.md).
   14 Nov 2026 (issue #102, « At any time »).
   The box's « Remplacer [enchantement] » (Argent Dawn's mantle over the shoulders' enchantment) becomes the client's question before the right click acts: « Remplacer « X » par « Y » ? », « Oui » / « Non ».
   14 Nov 2026 (issue #102, built with it: without it the right click could not replace an enchantment).
+- The outing bar shows a quest's progress for the whole quest, not for each line: one stretch at `Σ got / Σ need` of the counted lines, so the arrow only goes forward, and the pin's tooltip lists each line.
+  Why: a per-line move would send the arrow back at each new line.
+  29 Nov 2026 (Game Designer, autopilot, #55).
+- The outing bar draws a quest as a stretch of road, the arrow walking it by the count, with no ring on the pin and no wandering arrow.
+  Why: the bar and the scene then tell the same story, with the one count the sim already holds.
+  29 Nov 2026 (Game Designer, autopilot, #55).
 
 ## Rejected
 

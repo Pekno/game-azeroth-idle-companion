@@ -32,7 +32,7 @@ The whole suite takes ≈ 4 min on 8 workers (it was ≈ 10 min when one file pl
 The first fight's frame (the Combat tab with the engine's lines, `combat-tab.png`, the other tabs never showing them;
 the cast bar over the action bar, `castbar.png`;
 the action bar's compact cells (no `.locked` slot, a priority number on each shown one, the empty wells after them, no native `title`), a click picking a slot up and Escape dropping it, two clicks swapping two slots in the save's `bar`;
-the spellbook on key K, `spellbook.png`: its three tabs « Sorts », « Armure » and « Métiers », the uses tagged on the rows, « Retirer » making a slot a free well, « Placer » then a click on it putting the line back, a right click emptying a slot;
+the spellbook on key K, `spellbook.png`: its tabs « Général », « Armure » and « Métiers », the 2 × 6 grid of learned spells with their « Rang N » / uses, a book cell dragged onto a slot and a slot dragged off the bar (the free well), the click fallback (a cell, then a slot), a right click emptying a slot, the foot's text and posture buttons, the trainer's « Plus tard » and the wide shots at 1152 and 1512;
 the spell tooltip on a bar slot and on the greyed Evocation row with both « En combat » and « Hors combat » lines, `spell-tip.png`;
 the posture tab, `posture-tab.png`: « Active » on Frost Armor, Mage Armor greyed at level 34, « Aucune » dropping the armor at once, picking it again cast when the group next walks, « Par défaut » back;
 the cast bar out of a fight with a cast time is covered in `tests/unit/posture.test.ts`, the e2e mage's armors being instant), the trainer's lessons for a hero short of ranks (`10-trainer-lessons.png`: « Sorts à apprendre », « Apprendre » learning one, the tab's hover line).
@@ -52,9 +52,10 @@ the pointer over it holds the game, « lecture »;
 « Accepter » closes it and the chat says « Nouvelle quête ») and the reward frame at the turn-in (`07-quest-reward.png`;
 « Terminer la quête »), a partner's fall in a zone fight (their life zeroed through `__ga` with the monsters on them: their frame dimmed while the fight goes on, `08-fallen-fight.png`;
 the fight won, the `fallen` phase, a rez or the ghost run the group waits for, `08-fallen.png`;
+(step 09's death deep in the outing plays the whole ghost run at ×8: `01-ghost.png` at about 30 % of it, `01b-ghost-arrives.png` at about 85 % with the bodies scrolling in, the trip bar keeping `dead` until `ghostRunMs`);
 then nobody dead), the Town window (the night's receipt on its band, each tab's status and the countdown's seconds, `01-inn.png`;
 the pointer moving over the window holds its countdown, « lecture » shown, and away it runs down again;
-each tab's shot waits for the street to stop with its NPC beside the window, `onStage`;
+each tab's shot waits for the street to stop with its NPC beside the window, `onStage` (up to 12 s: the walk is at the road's pace, 8 s at most);
 a tab click restarting the countdown;
 the innkeeper's tab;
 the Forge's tab: the night's repairs, « Réparer automatiquement » turned off, the worn piece and « Réparer tout », `10-forge.png`;
@@ -68,7 +69,7 @@ The migrated druid's test: the finder's off-spec warning (`02-window-lfg-offspec
 two meals added on the current step with the sim frozen: one `.tmeal` per meal of the track, hovered for `mealTip`, `01-trip-meals.png`;
 the bar's + and − changing `aria-valuemax` by 5 with their chat lines, the gear's tooltip and its click opening the Aventure window) and the hearthstone, worn-out gear (the HUD's figure and its tooltip, `01-durability.png`, the broken piece red on the paper doll), the paper doll, the world map and the flight (« Voyager ici » closes the map;
 the sim frozen as the flight sets off and its clock put on each leg from `CONFIG.zone.flight`: the departure's street at the perch, the flight master's title and the hero's name, the tracker's leg, `02-flight-town.png`;
-the flyer halfway over the destination's map, `02-flight-map.png`;
+the flyer halfway over the destination's map, `02-flight-map.png`, then with a group of 1, 2 and 5 at 1152 and 1512 wide (`02-flight-map-g<size>-<width>.png`, and `02-flight-map-g5-end-<width>.png` near the end of the trail), the group and the viewport put back;
 then the landing, « Tu arrives », and the arrival's Town window, « L’auberge », frozen again as it opens, the hero on stage, `02-flight-arrival.png`;
 Escape and the walk in), the walk up to a monster (`01-zone-road.png`: the road goes by, and stops for the fight), a zone fight (`01-zone-fight.png`: the names over heads), the loot window after it (`01-zone-loot.png`: the rows, the purse, the road still;
 the pointer moving over it holds the game, « lecture » shown, and away it runs on;

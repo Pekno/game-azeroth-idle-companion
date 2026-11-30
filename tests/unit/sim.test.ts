@@ -25,7 +25,7 @@ import { gsRefusalChance, gsShortfall } from '../../src/sim/queue.ts';
 import { bandGs, questOpensAt } from '../../src/sim/levels.ts';
 import { PERKS, SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
-import { currentQuest, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
+import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
 
 const MIN = 60_000;
@@ -390,23 +390,27 @@ describe('zone', () => {
     expect(g.group[0]).toMatchObject({ hp: 100, mana: 100 });
   });
 
-  it('the ghost runs back from the inn: the deeper in the outing, the longer the run', () => {
-    const ghostRun = (outing: number) => {
-      // A tauren druid: the default night elf runs back faster (Esprit feu follet).
-      const g = new Game({ content: CONTENT, seed: 3, save: { ...defaultSave(CONTENT), race: 'tauren' } });
+  it('the ghost runs the road from the inn: the length of the walk out, shorter for a night elf', () => {
+    const ghostRun = (race: string, walked: number) => {
+      const g = new Game({ content: CONTENT, seed: 3, save: { ...defaultSave(CONTENT), race } });
       g.settings.invitePolicy = 'none';
-      Object.assign(g.zone, { phase: 'dead', t: 0, outing });
+      Object.assign(g.zone, { phase: 'dead', t: 0, walked });
       g.group[0].hp = 0;
+      const expected = ghostRunMs(g);
       let t = 0;
       for (; t < MIN && g.zone.phase === 'dead'; t += CONFIG.tickMs) g.step();
-      // Back on the body: same outing, half life.
-      expect(g.zone.outing).toBe(outing);
       expect(g.group[0].hp).toBe(CONFIG.zone.death.rezAt);
+      expect(Math.abs(t - expected)).toBeLessThanOrEqual(2 * CONFIG.tickMs);
       return t;
     };
-    const D = CONFIG.zone.death;
-    expect(ghostRun(0)).toBeCloseTo(D.ghostMs, -2);
-    expect(ghostRun(8)).toBeCloseTo(D.ghostMs + 8 * D.ghostPerFightMs, -2);
+    const W = CONFIG.zone.pace.waitMs;
+    const walk = CONFIG.zone.inn.walkMs;
+    // A tauren: the default night elf runs back faster (Esprit feu follet).
+    expect(ghostRun('tauren', 0)).toBeCloseTo(walk, -2);
+    const far = ghostRun('tauren', 8 * W);
+    expect(Math.abs(far - (walk + 8 * W))).toBeLessThanOrEqual(2 * CONFIG.tickMs);
+    const elf = ghostRun('elfe-de-la-nuit', 8 * W);
+    expect(Math.abs(elf - 0.6 * far)).toBeLessThanOrEqual(3 * CONFIG.tickMs);
   });
 
   it('invitation policy "none" never invites', () => {

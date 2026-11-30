@@ -28,6 +28,32 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.181.0',
+    date: '2026-11-30',
+    title: 'Le voyage à l’écran : quêtes, vol, ville, fantôme et livre de sorts',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'La barre de sortie montre l’avancée d’une quête : la flèche avance sur le tronçon de la quête à mesure que l’objectif se remplit, et l’infobulle détaille chaque ligne.',
+          'En ville, le héros marche d’une boutique à l’autre au pas de la route au lieu de courir (8 secondes au plus pour traverser la rue) ; la fenêtre s’ouvre toujours aussitôt.',
+          'Le livre de sorts reprend celui de Classic : deux colonnes de sorts appris, glisser un sort sur la barre pour le mettre dans la rotation, hors de la barre pour l’en retirer.',
+          'Les postures se choisissent d’un clic dans le livre ou sur la barre de postures.',
+          'Le maître de classe montre les sorts à venir, avec leur niveau et leur prix.',
+          'En vol vers une autre zone, ton héros chevauche la monture volante et les membres de ton groupe volent avec lui, chacun sur la sienne, en V derrière lui.',
+          'Quand tu meurs, la caméra suit ton fantôme depuis l’auberge jusqu’à ton corps, au pas de la marche : plus tu es loin dans la sortie, plus la course est longue.',
+          'Le fantôme des elfes de la nuit revient toujours 40 % plus vite.',
+        ],
+      },
+      {
+        head: 'Corrections',
+        items: [
+          'L’horloge de la minicarte compte en vraies minutes de jeu : elle avance au même rythme que la pierre de foyer et les sorts.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.180.0',
     date: '2026-11-30',
     title: 'Recharges des sorts, effets qui suivent leur cible et petites corrections d’affichage',

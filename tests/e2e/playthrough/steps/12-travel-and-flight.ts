@@ -77,6 +77,38 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await page.waitForTimeout(150);
   await expect(page.locator('#tracker')).toContainText('En vol vers The Barrens');
   await page.screenshot({ path: `${SHOTS}/02-flight-map.png` });
+  // The group over the map: the hero alone, then with one and four mates, at the screens of 1152 and 1512 wide.
+  const viewport = page.viewportSize();
+  await page.evaluate(() => ((window as any).__ga.__keepGroup = (window as any).__ga.game.group.slice()));
+  for (const size of [1, 2, 5]) {
+    await page.evaluate((n) => {
+      const g = (window as any).__ga.game;
+      const mate = (name: string, cls: string, race: string, gender: string, role: string) => ({ name, cls, race, gender, role, traits: [], known: [], hp: 100, mana: 100, level: 20 });
+      const mates = [mate('Grosbras', 'Guerrier', 'orc', 'm', 'tank'), mate('Sabot', 'Druide', 'tauren', 'f', 'dps'), mate('Cendre', 'Prêtre', 'mort-vivant', 'm', 'heal'), mate('Lame', 'Voleur', 'troll', 'f', 'dps')];
+      g.group.length = 1;
+      g.group.push(...mates.slice(0, n - 1));
+      g.touch('party');
+    }, size);
+    for (const [vw, name] of [[1280, 1152], [1680, 1512]] as const) {
+      await page.setViewportSize({ width: vw, height: 720 });
+      await page.waitForTimeout(200);
+      await page.screenshot({ path: `${SHOTS}/02-flight-map-g${size}-${name}.png` });
+    }
+  }
+  // The five near the end of the trail, where the formation is tightest against the picture's edge.
+  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + 0.95 * CONFIG.zone.travelMs);
+  for (const [vw, name] of [[1280, 1152], [1680, 1512]] as const) {
+    await page.setViewportSize({ width: vw, height: 720 });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${SHOTS}/02-flight-map-g5-end-${name}.png` });
+  }
+  expect(await page.evaluate(() => (window as any).__ga.game.group.length)).toBe(5);
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    ga.game.group.splice(0, ga.game.group.length, ...ga.__keepGroup);
+    ga.game.touch('party');
+  });
+  if (viewport) await page.setViewportSize(viewport);
   // The landing: the hero's zone switches; the arrival's Town window opens a moment later. Frozen again as it opens:
   // at ×8 its 8 s would be one, and the hero walks up to the picked one on real time.
   const opened = page.waitForFunction(() => {

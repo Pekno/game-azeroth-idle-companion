@@ -24,7 +24,7 @@ import { askConfirm } from './confirm.ts';
 import { closeItemCard, refreshItemCard, replaceQuestion, rightClickCommand } from './item-card.ts';
 import { bagCooldowns } from './sweep.ts';
 import { $, artImg, at, bagMoney, esc, FRAME_K, frameImg, QC, wearCls } from './kit.ts';
-import { microDots, renderBagStrip } from './menubar.ts';
+import { microDots, renderBagStrip, renderBar } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
 import { startRaidFromUi } from './raid.ts';
@@ -465,6 +465,16 @@ export function bindWindowClicks(app: App): void {
   // walk: zone.ts eatByHand), a bag item (sold at the innkeeper's, else equipped, used or learned: ui/item-card.ts rightClickCommand).
   // Over an enchantment, the client's question first.
   $('screen').addEventListener('contextmenu', (e) => {
+    // In the spellbook, a right click puts a picked spell down again.
+    if ((e.target as Element).closest('#wSpell')) {
+      e.preventDefault();
+      if (app.ui.pick) {
+        app.ui.pick = null;
+        renderBar(app);
+        renderWin(app, 'wSpell');
+      }
+      return;
+    }
     const cell = (e.target as Element).closest<HTMLElement>('[data-road="hearth"], [data-road="potion"], [data-road="mana"], [data-road="food"], [data-road="drink"], [data-bi]');
     if (!cell) return;
     e.preventDefault();
@@ -506,7 +516,7 @@ export function bindWindowClicks(app: App): void {
       else if (mb.dataset.menu) toggleGameMenu();
       return;
     }
-    // The spellbook's page arrows, « Placer » and « Retirer ».
+    // The spellbook's tabs, cells and page arrows.
     if (target.closest('#wSpell') && bookClick(app, target, () => renderWin(app, 'wSpell'))) return;
     // The talent window's talents, tabs and buttons.
     if (target.closest('#wTalent') && talentClick(app, target, () => renderWin(app, 'wTalent'))) return;
