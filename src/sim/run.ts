@@ -41,6 +41,7 @@ import { kitBuffs, preparedKit } from './prepared.ts';
 import { Rng } from './rng.ts';
 import { eliteCoins, mobXp } from './scale.ts';
 import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands } from './text.ts';
+import type { SpellDef } from '../content/types.ts';
 import type { Item, MagicSchool, Mate, Quality, Role, Trait } from './types.ts';
 import { zoneReset } from './zone.ts';
 
@@ -154,6 +155,9 @@ export function encounterAt(r: Run, node: RouteNode): { def: Encounter; nodes: R
   return { def, nodes: nodes.includes(node) ? nodes : [node, ...nodes] };
 }
 
+/** A heal a break's healer has under way (rest-heals.ts): `ms` its cast, `amount` its expected points. */
+export type Mend = { by: Mate; to: Mate; spell: SpellDef; t: number; ms: number; amount: number };
+
 export interface Run {
   seed: number;
   /** Everything random in the run (fights, loot, rolls, votes) draws from here. */
@@ -219,6 +223,10 @@ export interface Run {
    * the rest going on beside it and not ending before it does. `chain` the casts already made at this break (CONFIG.combat.utility.maxPerRest).
    */
   cast: { pick: UtilityPick; t: number; ms: number; chain: number } | null;
+  /** The heals the break's healers have under way (rest-heals.ts); each lands when its `t` reaches `ms`. */
+  mends: Mend[];
+  /** `game.combat.seq` when the break began: the arena reads the break's records from it. */
+  restSeq: number;
   /** The hero found their bag empty at a break this run and lost the reputation for it (once a run: CONFIG.dungeon.unprepared). */
   unprepared: boolean;
   kickOffer: { mate: Mate; item: Item } | null;
@@ -289,7 +297,7 @@ export function createRun(g: Game, dungeon: DungeonDef, seed: number, mates: Mat
     patience: startPatience(g), won: [], dropped: new Set(), gold: 0, xp: 0, repairs: 0, wipeRepairs: 0, chest: 0, rep0: g.player.rep,
     replacements: [], random, lastWon: 0, summary: null, ghost: null, waitDur: 0, restTo: 99.5, restBetween: false, unprepared: false,
     kickOffer: null, voting: false, kickVote: null, kickAgain: {}, recruits: {}, guildStart: guildSeats(g, mates), bossesWith: {},
-    gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null,
+    gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null, mends: [], restSeq: 0,
     incidents: [], abuses: 0, prime: null, raid, others,
     offSpec: false, blame: null, inspected: false, inspectAt: null, inspector: '',
   };

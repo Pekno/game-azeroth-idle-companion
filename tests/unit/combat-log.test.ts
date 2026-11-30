@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CombatRecord } from '../../src/sim/combat/types.ts';
 import { formatRecord, spellName, type LogContext } from '../../src/ui/combat-log.ts';
+import { newCombatState, pushRecord, recordsSince } from '../../src/sim/combat-log.ts';
 import { CONTENT } from './helpers/content.ts';
 
 /*
@@ -130,5 +131,20 @@ describe('the combat log in words', () => {
   it('says a spent Fear Ward: the fear it absorbed, on whom', () => {
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'm:Bouclidur', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur sur Bouclidur.', tone: 'aura' });
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'hero', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur.', tone: 'aura' });
+  });
+});
+
+describe('pushRecord', () => {
+  const rec: CombatRecord = { kind: 'cast', t: 5, by: 'm:Lumina', to: 'hero', spell: LESSER_HEAL, school: 'holy' } as CombatRecord;
+  it('keeps nothing when the log is off, and numbers the record when it is on', () => {
+    const off = newCombatState(false);
+    pushRecord(off, rec);
+    expect(off.seq).toBe(0);
+    expect(recordsSince(off, 0)).toEqual([]);
+    const on = newCombatState(true);
+    pushRecord(on, rec);
+    expect(on.seq).toBe(1);
+    expect(recordsSince(on, 0)).toEqual([rec]);
+    expect(recordsSince(on, 1)).toEqual([]);
   });
 });
