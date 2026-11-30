@@ -26,7 +26,7 @@ import { stats } from './report.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
   avg, sum, halfwayLevel, classGearHero, classGearZone, climbRates, dungeonLines, gearClasses, guildPriceRows, gearHero, gearProbe, heroGame, raidGame, guildPrices, itemsAll, itemsText, lifeText, lowRaresZone, makeDoll, mealHero, milestoneText, minPerLevel, n, pct, perHour, raceFor, range, reachText, repText, rosterText, sinksText, tableZones,
-  type BossesResult, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
+  type BossesResult, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GaveUpTally, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
@@ -707,6 +707,13 @@ export const BLOCKS: BlockDef[] = [
       out.line(`    repairs per run ${money(Math.round(djGreen.repairs))} · a wipe ${money(Math.round(djGreen.wipeCost))} · the end chest ${money(Math.round(djGreen.chest))} (a wipe ${pct(djGreen.wipeCost / Math.max(1, djGreen.chest))} of it) · items won per hour ${itemsText(djGreen.won)}`);
       out.line(`  by dungeon (the random queue's picks at ${DJ_LEVEL}, starter gear): band, fights, completed runs over the seeds, wipes, length and XP of a run`);
       for (const l of dungeonLines(c, DJ_LEVEL, dj)) out.line(l);
+      const giveUps = (label: string, m: Map<string, GaveUpTally>, name: (k: string) => string): string => {
+        const rows = [...m].sort(([, x], [, y]) => y.gaveUp / Math.max(1, y.runs) - x.gaveUp / Math.max(1, x.runs));
+        return `  gave up by ${label} ${rows.map(([k, t]) => `${name(k)} ${pct(t.gaveUp / Math.max(1, t.runs))} (${t.runs} ${t.runs === 1 ? 'run' : 'runs'})`).join(' · ') || '—'}`;
+      };
+      out.line(giveUps("the tank's class  ", dj.gaveUpBy.tank, (k) => k));
+      out.line(giveUps("the healer's class", dj.gaveUpBy.heal, (k) => k));
+      out.line(giveUps('the dungeon      ', dj.gaveUpBy.dungeon, (k) => c.content.dungeons.find((d) => d.id === k)?.name ?? k));
       const lo = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:fair-m${BAND_LOW}`, raws);
       const hi = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:fair-m${BAND_HIGH}`, raws);
       const bands: Band[] = [[`noob (${BAND_LOW})`, BAND_LOW, lo], ['usual (50 on avg.)', 50, dj], [`skilled (${BAND_HIGH})`, BAND_HIGH, hi]];
@@ -716,6 +723,23 @@ export const BLOCKS: BlockDef[] = [
         out.group('Starter gear', () => djMetrics(out, `dj.${DJ_LEVEL}`, `Level ${DJ_LEVEL}, starter gear`, dj, ['runsH', 'wipesPerRun', 'xpMin', 'goldH']));
         out.group('Full greens', () => djMetrics(out, `dj.${DJ_LEVEL}.green`, `Level ${DJ_LEVEL}, greens`, djGreen));
         out.metric(`dj.${DJ_LEVEL}.zoneXpMin`, `Level ${DJ_LEVEL}: the zone's XP per minute at that level, solo`, djZone.points, { unit: 'XP/min', col: "zone's XP/min, solo" });
+        out.group('Give-ups', () => {
+          const prefix = `dj.${DJ_LEVEL}.gaveUpBy`;
+          for (const [seat, col] of [['tank', 'tank'], ['heal', 'healer']] as const) {
+            for (const [cls, t] of dj.gaveUpBy[seat]) {
+              out.row(classRef(cls), () => {
+                out.metric(`${prefix}.${seat}.${cls}`, `Level ${DJ_LEVEL}, ${cls} as the ${col}: runs given up`, t.gaveUp / Math.max(1, t.runs), { unit: 'share', col: `gave up (${col})` });
+                out.metric(`${prefix}.${seat}.${cls}.runs`, `Level ${DJ_LEVEL}, ${cls} as the ${col}: runs that ended`, t.runs, { col: `runs (${col})` });
+              });
+            }
+          }
+          for (const [id, t] of dj.gaveUpBy.dungeon) {
+            out.row(dungeonRef(c, id), () => {
+              out.metric(`${prefix}.dungeon.${id}`, `${id}: runs given up`, t.gaveUp / Math.max(1, t.runs), { unit: 'share', col: 'gave up' });
+              out.metric(`${prefix}.dungeon.${id}.runs`, `${id}: runs that ended`, t.runs, { col: 'runs' });
+            });
+          }
+        });
         out.group('By dungeon', () => {
           for (const [id, l] of dj.byDungeon) {
             out.row(dungeonRef(c, id), () => {
