@@ -1,4 +1,5 @@
 import { drawnOut } from './draws.ts';
+import { fitsOwn } from './guild-farm.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
 import { CONFIG, type TagRule } from './config.ts';
 import { stat } from './stats.ts';
@@ -292,8 +293,6 @@ function roadFinds(g: Game, all: readonly GuildMember[]): void {
   }
 }
 
-/** A dungeon a member of that level would run: the hero's unlock rule and the random queue's top (CONFIG.queue). */
-const fitsOwn = (d: DungeonDef, level: number): boolean => level >= d.minLevel - CONFIG.queue.lockMargin && level <= d.maxLevel + CONFIG.queue.randomMaxMargin;
 
 /** How far a level is from a dungeon's band, as fitsOwn reads it (0 inside). */
 const ownGap = (d: DungeonDef, level: number): number => Math.max(d.minLevel - CONFIG.queue.lockMargin - level, level - d.maxLevel - CONFIG.queue.randomMaxMargin, 0);

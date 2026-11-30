@@ -19,6 +19,10 @@ import type { Trait } from '../types.ts';
  * off and walking back in when they are on again. A member seated with the hero (the queue, the run, the raid) stays
  * online until it ends. Their loyalty drifts by the hero's rank (rep.ranks[].loyalty, per hour), a warning under
  * `warnBelowLoyalty` (once), and under `leaveBelowLoyalty` they leave at their next presence toggle or after a run.
+ * At the level cap (`own.farm`) a run is a farming run: the leader takes up to `farm.mates` idle level-60 members (a full group of five)
+ * to the 5-player dungeon whose boss tables hold the most upgrades for them (sim/guild-farm.ts), and each gear drop goes by a Need roll
+ * among the members it upgrades. Below the cap the runs are as before (`mates`).
+ *
  * Their own climb (`own`): every `own.xpTickMs` online away from the hero, `pace` / scale.climb's minutes at their
  * level of a level, so a member at pace 1 online `onlineChance` of the time climbs at ≈ 60 % of the target pace (the
  * companion, mostly with the hero, at the hero's own pace instead). Their own runs: an idle
@@ -68,7 +72,7 @@ export const guild = {
   companionShare: 0.8,
   pace: { min: 0.6, max: 1.4 },
   levelBehind: 5,
-  own: { everyMs: [7_200_000, 12_000_000], runMs: [720_000, 1_200_000], mates: 2, seats: 5, xpTickMs: 60_000 },
+  own: { everyMs: [7_200_000, 12_000_000], runMs: [720_000, 1_200_000], mates: 2, seats: 5, xpTickMs: 60_000, farm: { mates: 4 } },
   newMemberToggleMs: 90000,
   chatMs: [40000, 90000],
   firstChatMs: 45000,
