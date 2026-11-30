@@ -28,6 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.187.0',
+    date: '2026-11-30',
+    title: 'Onyxia prend son envol, la guilde farme les donjons',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Onyxia s’envole à 65 % : en l’air, seuls les combattants à distance et les soigneurs l’atteignent, et son Breath frappe ceux qui ne l’esquivent pas ; elle se pose à 40 %.',
+          'Au niveau 60, les membres de ta guilde partent à cinq dans le donjon où ils ont le plus à gagner, et chaque pièce va par un jet de Need à un membre pour qui c’est une amélioration.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.186.0',
     date: '2026-11-30',
     title: 'En donjon, le groupe mange et boit sur la scène',
