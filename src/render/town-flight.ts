@@ -185,7 +185,7 @@ export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now
       } else if (tab && !m.me) members.push(walker(m, lineX(L, k), feetOf(k), 'idle', 0, true));
       else if (tab) {
         const to = heroSpot(L, tab);
-        members.push(T.hero !== to ? walker(m, T.hero, feetOf(k), 'walk', legs(m, T.hero, k, TOWN_STRIDE), to < T.hero) : walker(m, T.hero, feetOf(k)));
+        members.push(T.hero !== to ? walker(m, T.hero, feetOf(k), 'walk', legs(m, T.hero, k, STRIDE_PX), to < T.hero) : walker(m, T.hero, feetOf(k)));
       } else if (p <= SHOP_AT) {
         const x = spotOf(L, k) + (lineX(L, k) - spotOf(L, k)) * walkQ;
         members.push(walkQ < 1 ? walker(m, x, feetOf(k), 'walk', legs(m, spotOf(L, k) - x, k, TOWN_STRIDE), true) : walker(m, x, feetOf(k), 'idle', 0, true));
