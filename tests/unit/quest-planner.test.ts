@@ -14,15 +14,16 @@ interface Q {
   rew?: number;
 }
 
-function planner(quests: Q[], zones: Record<number, number>, items: number[]) {
+function planner(quests: Q[], zones: Record<number, number>, items: number[], made?: { spell: number; item: number; user: number }) {
   const qt = new Cols({
     columns: ['entry', 'ReqItemId1', 'ReqItemCount1', 'RewItemId1'],
     rows: quests.map((q) => [q.entry, q.req ?? 0, 1, q.rew ?? 0]),
   });
-  const it = new Cols({ columns: ['entry'], rows: items.map((e) => [e]) });
+  const it = new Cols({ columns: ['entry', 'spellid_1', 'spelltrigger_1'], rows: items.map((e) => [e, e === made?.user ? made.spell : 0, 0]) });
   const empty = new Cols(undefined);
-  const T = (): Cols => empty;
-  const itemRows = new Map<number, Value[]>(items.map((e) => [e, [e]]));
+  const spells = new Cols({ columns: ['Id', 'Effect1', 'EffectItemType1'], rows: made ? [[made.spell, 24, made.item]] : [] });
+  const T = (name?: string): Cols => (name === 'spell_template' ? spells : empty);
+  const itemRows = new Map<number, Value[]>(items.map((e) => [e, [e, e === made?.user ? made.spell : 0, 0]]));
   const p = new QuestPlanner({
     T,
     qt,
@@ -74,5 +75,23 @@ describe('the planner follows the chain for rewarded items', () => {
     const p = planner([{ entry: 1, rew: 500, req: 600 }, { entry: 2, rew: 600, req: 500 }], { 1: 10, 2: 10 }, [500, 600]);
     const plans = p.run();
     expect(plans.has(1) && plans.has(2)).toBe(false);
+  });
+});
+
+describe('the planner follows the chain for made items', () => {
+  const made = { spell: 50, item: 700, user: 600 };
+  it('keeps a quest whose item is made from a kept quest’s reward, after it', () => {
+    const p = planner([{ entry: 1, rew: 600 }, { entry: 2, req: 700 }], { 1: 10, 2: 10 }, [600, 700], made);
+    const plans = p.run();
+    const b = plans.get(2) as QuestPlan;
+    expect(b.needs).toEqual([1]);
+    expect(b.goals).toEqual([{ kind: 'bring', item: 'item:700', count: 1, via: 'made' }]);
+  });
+
+  it('leaves it out when that quest is in another zone', () => {
+    const p = planner([{ entry: 1, rew: 600 }, { entry: 2, req: 700 }], { 1: 11, 2: 10 }, [600, 700], made);
+    const plans = p.run();
+    expect(plans.has(2)).toBe(false);
+    expect(p.left.get(2)).toBe('an item rewarded by a quest outside the chain (to make it)');
   });
 });

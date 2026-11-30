@@ -477,6 +477,21 @@ export class QuestPlanner {
         if (uses.has(m) || spellSrc === m || reagents.has(src)) return { kind: 'bring', item: id, count, via: 'made' };
       }
     }
+    // Made by a spell from an item that a kept quest of the zone rewards or gives (that quest comes first).
+    if (makers.length) {
+      const sources = new Set<number>();
+      for (const m of makers) {
+        const sp = this.spells.get(m)!;
+        for (let k = 1; k <= 8; k++) if (this.st.num(sp, `Reagent${k}`) > 0) sources.add(this.st.num(sp, `Reagent${k}`));
+        for (const [e, row] of itemRows) if ([1, 2, 3, 4, 5].some((k) => this.I.it.num(row, `spellid_${k}`) === m)) sources.add(e);
+      }
+      sources.delete(item);
+      const first = [...sources].flatMap((s) => this.rewardedBy.get(s) ?? []).sort((a, b) => a - b).find((x) => x !== q && kept.has(x) && this.I.candidates.get(x) === zone && !this.dependsOn(x, q) && !this.ancestors(x).has(q));
+      if (first !== undefined) {
+        needs.add(first);
+        return { kind: 'bring', item: id, count, via: 'made' };
+      }
+    }
     // The reward of an earlier part of the chain.
     const rewarders = this.rewardedBy.get(item) ?? [];
     if (rewarders.length) {
