@@ -15,7 +15,7 @@ the heroes' 15 rows, each pose falling back down a clip list to Stand like a cre
 held items left out;
 a flyer's flight row raised by its dip under the feet line, measured once with the feet mid-cell).
 Re-baking a hero from the workshop's API re-bakes its riders behind it.
-The list is `models.ts` (`listModels`, `modelByName`, `worldDisplays`, `displayInfo`); one not exported yet is skipped, one whose visible mesh lacks a texture is refused with the file to re-export (exit 1).
+The list is `models.ts` (`listModels`, `modelByName`, `displayInfo`; the sheets to bake come from `creatureLooks(loadContent())`); one not exported yet is skipped, one whose visible mesh lacks a texture is refused with the file to re-export (exit 1).
 4 columns; the cell (width/4) is the smallest of 48, 64, 96, 128, 192 that holds every frame with the feet at (cell/2, cell − 3), measured on the render; a model too big for 192 (Onyxia, Hakkar) is scaled to fill it exactly (« scaled to N% »).
 `--scale 12` px per model unit (a human male ≈ 26 px tall, like the painted heroes), × the model's size in the client: a monster's display `CreatureModelScale` × its model's `ModelScale` (the tauren woman's 1.25), a hero's race display's (the `ChrModel`'s: the tauren man ×1.35, the gnomes ×1.15; `heroDisplay` in `models.ts`), a rider's mount and hero each theirs in the scene.
 A hero's walk row is WoW's Run clip (the road goes at its running pace).

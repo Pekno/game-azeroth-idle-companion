@@ -3,6 +3,7 @@ import { dingWhite } from './ding-fx.ts';
 import { floraOf } from '../assets/sheets.ts';
 import { classColor, creatureOf } from '../content/index.ts';
 import { foeLook, foeNameAt, foeSpecAt } from './run-foes.ts';
+import { runFoeSpec } from './foe-looks.ts';
 import { recordsSince } from '../sim/combat-log.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
@@ -172,7 +173,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   for (let i = 0; i < live + coming; i++) {
     const k = kind(i);
     // Each in its own creature's display; a patrol still to come in its kind's.
-    specs.push(i < live ? foeSpecAt(r, i) : { display: creatureOf(game.content, patrol!.id).display });
+    specs.push(i < live ? foeSpecAt(r, i) : runFoeSpec(r, creatureOf(game.content, patrol!.id), i));
     places.push(foe.boss && i === 0 ? [ARENA_BOSS_X + shift, FLOOR + 1] : spotOf(k === 'own' ? i : i - f.pulled, k === 'own' ? ARENA_PACK_X : k === 'pulled' ? ARENA_PULLED_X : ARENA_PATROL_X));
   }
   const comb = game.combat;

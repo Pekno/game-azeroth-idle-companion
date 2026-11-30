@@ -496,7 +496,7 @@ function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: Z
     const followed = choreo.follows(F);
     foeSpots(mobX, F).forEach(([x, feet], i) => {
       const since = choreo.foeSince(i);
-      leaveBehind(w, { kind: 'corpse', spec: zoneFoeSpec(game, F.mob!, i), fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
+      leaveBehind(w, { kind: 'corpse', spec: zoneFoeSpec(game, F.mob!, i, F), fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
     });
   }
   if (w.event && w.event !== z.event) {
@@ -832,7 +832,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       const fa = frame?.foes[i];
       const x = fa?.x ?? spotX;
       // Turned into a sheep, it is drawn as one: the sheep's sheet, size and shadow (render/monsters.ts foeDress).
-      const spec = zoneFoeSpec(game, F.mob!, i);
+      const spec = zoneFoeSpec(game, F.mob!, i, F);
       const look = foeDress(spec, fa);
       const [pose, fr] = foePose(look, fa, now, i, charging ? foeFrame(w, monsterClip(foeKey(spec), 'walk'), i) : undefined);
       const dx = fa?.alive ? fa.dx : 0;

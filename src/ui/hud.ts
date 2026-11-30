@@ -641,7 +641,7 @@ export function renderTarget(app: App): void {
       hp: z.phase === 'come' ? 100 : front ? 100 * front.hp : z.phase === 'die' ? 0 : 100,
       kind: f.elite ? 'boss' : 'mob',
       // The monster as the scene draws it (render/zone-scene.ts).
-      spec: zoneFoeSpec(g, f.mob!, front?.i ?? 0),
+      spec: zoneFoeSpec(g, f.mob!, front?.i ?? 0, f),
       label: f.label || RANK_LABEL[f.rank],
     };
   } else if (g.mode === 'dungeon' && g.run?.mode === 'fight' && g.run.fight) {

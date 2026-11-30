@@ -14,8 +14,19 @@ import type { FoeSpec } from './monsters.ts';
  *  - in a run: the run's `seed` and the fight's node on the route (its index, which holds from the pull to the fight's end).
  */
 
-/** A foe of the road, by its place in the pack (`slot`): its definition's look for this step of the outing. */
-export const zoneFoeSpec = (game: Game, mob: Looked, slot: number): FoeSpec => ({ display: mob.display, look: pickLook(mob, game.zone.outing, slot) });
+/** The outing's step each fight was first seen at: the sim moves `outing` at the kill, while the screen still plays the fight and shows its corpses. */
+const fightStep = new WeakMap<object, number>();
+
+/** A foe of the road, by its place in the pack (`slot`): its definition's look for this step of the outing. Given its `fight`, the step is the one the fight was first seen at, so the corpses keep the look the foe stood and died with. */
+export const zoneFoeSpec = (game: Game, mob: Looked, slot: number, fight?: object): FoeSpec => {
+  let step = game.zone.outing;
+  if (fight) {
+    const known = fightStep.get(fight);
+    if (known === undefined) fightStep.set(fight, step);
+    else step = known;
+  }
+  return { display: mob.display, look: pickLook(mob, step, slot) };
+};
 
 /** The zone's own mob a forecast pack names (its id is the zone mob's, `npc:<entry>@<zone>`, not the creature's). A missing one is an error. */
 export function aheadMob(game: Game, look: Extract<PackLook, { kind: 'mob' }>): MobDef {
