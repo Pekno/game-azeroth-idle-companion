@@ -1710,6 +1710,11 @@ export function localLeft(plan: string | null): PlanStep[] {
   return plan === null ? [] : planSteps(plan).filter((s) => !s.done && isLocalStep(s));
 }
 
+/** The plan's next step for a builder: the first unticked one that is not `(local)`; null when only local steps (or none) remain. */
+export function nextStep(steps: readonly PlanStep[]): PlanStep | null {
+  return steps.find((s) => !s.done && !isLocalStep(s)) ?? null;
+}
+
 /** The comment of an issue parked at `pipe:local`: what was shipped, the hand steps and how they are run. */
 export function localNote(steps: readonly PlanStep[], version: string): string {
   return [
@@ -1821,6 +1826,9 @@ export function composeBuildBrief(issue: IssueText, job: BuildJob): string {
           fence(job.measured.report),
         ]
       : ['', `**Balance measures.** ${MEASURE_RULE}`]),
+    ...(plan && planSteps(plan).some(isLocalStep)
+      ? ['', `Step(s) ${planSteps(plan).filter(isLocalStep).map((s) => s.n).join(', ')} are the owner's, on his machine: the fragment's \`notes.md\` says \`Refs #${issue.number}\`, never \`Closes #${issue.number}\`.`]
+      : []),
     '',
     `## The issue: ${issue.title}`,
     fence(issue.body || '(empty)'),
