@@ -245,11 +245,6 @@
           "why": "folded into the single Blink cast above"
         },
         {
-          "what": "Cripple (29212) cast on the raid after each blink leap",
-          "spell": 29212,
-          "why": "cast by script on a spell hit, not on a timer"
-        },
-        {
           "what": "Skeleton waves on the ground: Summon Skeletons (29252) every 30 s from 12 s, 3 Plagued Warriors per wave",
           "spell": 29252,
           "why": "summons"
@@ -258,6 +253,13 @@
           "what": "Balcony phases: at 90 s Teleport (29216) to the balcony, immune and no list spells, waves of Plagued Champions, Guardians and Constructs; returns (29231) after 70 s, 97 s then 120 s; ground phases last 110 s then 180 s then the rest of the fight; the list restarts its initial timers on each return",
           "spell": 29216,
           "why": "phases the fields cannot express"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 29212,
+          "name": "Cripple",
+          "why": "cast on the raid after each Blink's leap (SpellHit on the leap effect, boss_noth.cpp 204-208): the encounter script casts it right after the Blink"
         }
       ]
     },
