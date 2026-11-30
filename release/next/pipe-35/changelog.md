@@ -1,1 +1,0 @@
-- Les pulls du groupe sont un peu mieux estimés face aux lanceurs de sorts qui restent à distance : certains combats sont désormais jugés trop durs plus souvent.
