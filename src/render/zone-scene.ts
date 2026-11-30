@@ -21,7 +21,7 @@ import { flyerOf } from '../sim/mount.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { actFrame, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
@@ -392,13 +392,14 @@ function drawGhosts(g: Ctx2D, party: readonly Fighter[], dead: readonly Fighter[
 
 /**
  * A fight won with someone lying dead: the monsters' bodies stay, the living stand ready, the dead lie. With a rezzer,
- * they cast over the bodies and a light rises on each in the cast's last 30 %; without, the dead's ghosts walk in
+ * they cast over the bodies one at a time and a light rises on the body being raised in each cast's last 30 %; without, the dead's ghosts walk in
  * from the west and the world loses its colors only when the hero is among them.
  */
 function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView, now: number, v: ZoneView): void {
   const z = game.zone;
   const rez = rezzer(game);
   const run = fallenMs(game);
+  const body = rezBody(game);
   // The resurrection's light is an effect: it ages with the frame, over the bodies it falls on.
   v.fx.step(null, []);
   // The hero's ghost runs the road back: all that stands on it scrolls in from the right (0 when the hero stands or a rezzer is there).
@@ -428,8 +429,8 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
         drawActor(g, p.spec, pose, fr, at, p.feet, { lit: v.hover === m.name });
       },
     });
-    // The resurrection's light on each body, over the cast's last 30 %.
-    if (down && rez && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, at, p.feet);
+    // The resurrection's light on the body being raised, over the cast's last 30 %.
+    if (m === body && (z.t / run - 0.7) / 0.3 > 0) v.fx.rez(m.name, at, p.feet);
     if (at < 0 || at > W) return;
     v.plates.push({
       key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x: at,
