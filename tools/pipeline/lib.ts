@@ -152,6 +152,7 @@ export function statusBar(labels: readonly string[]): string {
   if (labels.includes(WAIT.spec)) return progressBar('refine', '👀', bug);
   if (labels.includes(WAIT.planned)) return progressBar('plan', '👀', bug);
   if (labels.includes(WAIT.ready)) return progressBar('qa', '👀', bug, tracker);
+  if (labels.includes(LOCAL)) return progressBar('release', '🖥️', bug);
   if (labels.includes(QUEUED)) return progressBar(bug ? 'build' : 'plan', '⏸️', bug);
   return '';
 }
@@ -293,6 +294,8 @@ export interface Effect {
   batch?: string;
   /** A tracking issue's `/go` moves its members too: each effect applied on its own issue, after this one. */
   fanout?: { issue: number; effect: Effect }[];
+  /** The issue is closed as completed once the labels and the comment are written (the owner's `/done`). */
+  close?: boolean;
 }
 
 /** How the pipeline answers what triggered an effect (a command's comment, or the issue for an entry label) without a comment of its own. */
@@ -397,7 +400,19 @@ export interface Command {
  * leading slash taken for a path by MSYS and arrives as `C:/Program Files/Git/go`: that is read back as the command (#54,
  * 2026-11-29: `/batch combat-rules auto` arrived so and moved nothing).
  */
-export const commandText = (body: string): string => body.replace(/^(\s*)[A-Za-z]:\/Program Files(?: \(x86\))?\/Git\/(?=(?:go|redo|stop|batch|auto|spike)(?:\s|$))/, '$1/');
+export const commandText = (body: string): string => body.replace(/^(\s*)[A-Za-z]:\/Program Files(?: \(x86\))?\/Git\/(?=(?:go|redo|stop|done|batch|auto|spike)(?:\s|$))/, '$1/');
+
+/** The owner's `/done`, alone or followed by his words (« /done v0.190.0 landed the import »); null for any other comment. */
+export function parseDone(body: string): { said: string } | null {
+  const m = /^\s*\/done(?=\s|$)([\s\S]*)$/.exec(body);
+  return m ? { said: m[1].trim() } : null;
+}
+
+/** The owner's `/done`: valid only at `pipe:local`, where it leaves the pipeline and closes the issue; anywhere else it answers and moves nothing. */
+export function onDoneCommand(labels: readonly string[], said: string): Effect {
+  if (!labels.includes(LOCAL)) return { add: [], remove: [], comment: '🏁 `/done` closes an issue that waits at `pipe:local` (shipped, its hand steps due). This one is not there: nothing moved.' };
+  return { ...setState(labels, []), comment: `🏁 **The hand steps are done.**${said ? `\n\n> ${said.replace(/\n/g, '\n> ')}` : ''}`, close: true };
+}
 
 /** Reads a command off a comment: its first word, on its own or followed by the feedback. */
 export function parseCommand(body: string, commentId: string | number): Command | null {
@@ -422,6 +437,7 @@ export function onCommand(cmd: Command, issue: number, labels: readonly string[]
     return e;
   }
   if (isTracker(labels)) return onTrackerCommand(cmd, issue, labels, members, board, wip);
+  if (labels.includes(LOCAL)) return { add: [], remove: [], comment: "🖥️ Shipped: this waits for your machine's steps (listed above), then `/done`." };
 
   const active = activeStage(labels);
   // A /go with words on a blocked spec or plan answers the questions it stopped on (#83, 2026-11-22: « /go Q1 portraits stay
@@ -574,6 +590,7 @@ export function memberCell(labels: readonly string[], where?: string | null): { 
   if (labels.includes(WAIT.planned)) return { stage: `${STAGE_ICON.plan} Plan ready`, waits: go, you: true };
   if (labels.includes(WAIT.ready)) return { stage: `${STAGE_ICON.qa} QA passed`, waits: go, you: true };
   if (labels.includes(APPROVED)) return { stage: '✅ Approved', waits: 'the other members', you: false };
+  if (labels.includes(LOCAL)) return { stage: '🖥️ Shipped, hand steps due', waits: '**you**, on your machine', you: false };
   if (labels.includes(QUEUED)) return { stage: '⏸️ Queued', waits: 'a free slot', you: false };
   // Its run, as GitHub lists it: on a runner, or queued behind others (the label alone says « running » either way).
   if (active) return where?.startsWith('queued') ? { stage: `⏸️ ${stageName(active)} · ${where}`, waits: 'a runner', you: false } : { stage: `⏳ ${stageName(active)}${where ? ` · ${where}` : ''}`, waits: '—', you: false };
@@ -1154,6 +1171,7 @@ export function waitStep(labels: readonly string[]): string | null {
   if (labels.includes(WAIT.planned)) return 'waits for your `/go` on the plan';
   if (labels.includes(WAIT.ready)) return isTracker(labels) ? "waits for your `/go` on the batch gate's report" : "waits for your `/go` on QA's report";
   if (labels.includes(APPROVED)) return `waits for the rest of the batch \`${batchOf(labels) ?? '?'}\``;
+  if (labels.includes(LOCAL)) return 'waits for the owner\'s machine: its hand steps, then `/done`';
   if (labels.includes(BATCHING)) return 'waits for every member to be approved';
   if (labels.includes(QUEUED)) return 'queued: waits for a free slot';
   const active = activeStage(labels);
@@ -1262,6 +1280,7 @@ export function nowLine(labels: readonly string[]): string {
     return topic ? `👀 Your turn: QA's report (👍 or \`/go\` approves it for the batch \`${topic}\`)` : "👀 Your turn: QA's report (👍 or `/go` releases it)";
   }
   if (labels.includes(APPROVED)) return `✅ Approved: waits for the rest of the batch \`${batchOf(labels) ?? '?'}\``;
+  if (labels.includes(LOCAL)) return "🖥️ Shipped: waits for the owner's machine (its hand steps above), then `/done`";
   if (labels.includes(BATCHING)) return '📦 The batch waits for its members to be approved';
   if (labels.includes(QUEUED)) return '⏸️ Queued: approved, waits for a free slot';
   if (active) return `⏳ Running: ${stageName(active)}`;
@@ -1277,6 +1296,7 @@ export function boardLine(labels: readonly string[]): string {
   if (state.includes(WAIT.planned)) return 'waits for the owner: the plan (/go, /redo)';
   if (state.includes(WAIT.ready)) return isTracker(labels) ? "waits for the owner: the batch gate's report (/go releases)" : batchOf(labels) ? "waits for the owner: QA's report (/go approves for the batch)" : "waits for the owner: QA's report (/go releases)";
   if (state.includes(APPROVED)) return `approved: waits for the batch ${batchOf(labels) ?? '?'}`;
+  if (state.includes(LOCAL)) return "waits for the owner's machine: the hand steps (/done)";
   if (state.includes(BATCHING)) return 'batch: waits for its members';
   if (state.includes(QUEUED)) return 'queued: approved, no slot free';
   if (state.length === 0) return 'not in the pipeline (released, or stopped)';
