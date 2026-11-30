@@ -27,7 +27,8 @@ import { onLifeEnd } from './life.ts';
  * fight, a pin per quest (its giver and its objective), chest, stranger and rare monster, the client's food
  * and drink marker per meal taken on the way (before its step); a red mark where the hero's gear stops
  * holding (safeSteps), when that is before the end; the world map's arrow
- * rides above the road, pointing down at the group's spot, ghost-tinted after a death. Under it, a
+ * rides above the road, pointing down at the group's spot, ghost-tinted after a death. A quest is a stretch of road (a tick at the
+ * giver's end, the pin at the objective's): while its objective is worked the arrow stands at the quest's count (stretchFraction), never back. Under it, a
  * caption: steps done and what is going on. The markers are rebuilt only when the state changes; the
  * arrow follows the group every frame: its walk from step to step (render/walk.ts), the walk back
  * from the inn and the ghost run. Its gear alone opens the Aventure window, the outing's rules
@@ -74,6 +75,8 @@ let hoverStep: number | null = null;
 let barLabel = '';
 /** Road x (px in the road row) of the first inn, of each step, of the last inn. */
 let spots = { innL: 0, steps: [] as number[], innR: 0 };
+/** The arrow's best place on the quest stretch it is on (keepForward). */
+const stretchMem: { track: OutingNode[] | null; k: number; f: number } = { track: null, k: -1, f: 0 };
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
 
@@ -550,10 +553,12 @@ export function renderOuting(app: App, time: number): void {
     P.line.style.width = `${spots.innR - spots.innL}px`;
   }
   const P = parts!;
-  // -1 is the first inn, N the last one.
+  // -1 is the first inn, N the last one. A quest pair has two spots: its giver's tick (at(i)) and its pin (at(i+1)), the stretch between.
   const at = (i: number) => (i < 0 ? spots.innL : i >= N ? spots.innR : spots.steps[i]);
   // Where the group is on its road: on its way from the step before (halfway from the inn for the first one) to this one.
-  const q = approach(g, app.view.walk);
+  // On a quest's objective with the quest in hand, the arrow walks the stretch by the count (never back); elsewhere, the walk between steps.
+  const f = stretchFraction(g);
+  const q = f !== null && !trip && !dead ? keepForward(stretchMem, z.track, k, f) : approach(g, app.view.walk);
   const from = k > 0 ? at(k - 1) : lerp(at(-1), at(0), 0.5);
   const road = k >= N ? at(N - 1) : lerp(from, at(k), q);
   let x = road;
@@ -562,7 +567,7 @@ export function renderOuting(app: App, time: number): void {
   if (trip) x = trip.leg === 'hearth' ? (trip.p < HEARTH_JUMP ? road : at(N)) : trip.leg === 'walk' ? lerp(road, at(-1), trip.p) : trip.leg === 'stay' ? at(N) : lerp(at(-1), from, trip.p);
   else if (dead) x = lerp(at(-1), at(k), z.t / ghostRunMs(g));
   // The face follows the group frame by frame (it jumps to the inn).
-  T.classList.toggle('live', !!trip || dead || q < 1);
+  T.classList.toggle('live', !!trip || dead || (f === null && q < 1));
   // Gold as far as the group went; on the way back out, as far as it walked.
   const fill = Math.max(0, (back || trip?.leg === 'walk' ? x : k >= N ? at(N) : road) - spots.innL);
   P.tok.style.left = `${Math.round(x)}px`;
@@ -589,4 +594,7 @@ onLifeEnd(() => {
   hoverStep = null;
   barLabel = '';
   spots = { innL: 0, steps: [], innR: 0 };
+  stretchMem.track = null;
+  stretchMem.k = -1;
+  stretchMem.f = 0;
 });
