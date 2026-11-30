@@ -1115,6 +1115,19 @@ function fightStart(g: Game): void {
       const m = units.get(u.id);
       if (m) fall(g, zf, m);
     },
+    // A fleer that got away comes back with n of its kind (CONFIG.combat.creature.reinforce): they count as the pack's.
+    onReinforce: (fleer, n) => {
+      for (let i = 0; i < n; i++) {
+        const u = creatureUnitOf(g.content, mob.id, fleer.level, { id: foeId(zf.foeIds.length), name: mob.name });
+        if (farK) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + farK;
+        zf.combat.addFoe(u);
+        zf.foeIds.push(u.id);
+        g.combat.names.set(u.id, u.name);
+      }
+      zf.mobs += n;
+      zf.ttkMs = Math.min(CONFIG.combat.maxMs, Math.round(1000 * ttk(party, zf.combat.foes.filter((u) => u.alive))));
+      g.say(`${mob.name} revient avec du renfort (${n}).`, 'faint');
+    },
     ...rezOptions(g, units),
   });
   const zf: ZoneFight = {

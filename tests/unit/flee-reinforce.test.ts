@@ -4,7 +4,10 @@ import { creatureUnit, type Fight, type Unit } from '../../src/sim/combat/index.
 import { CONFIG } from '../../src/sim/config.ts';
 import { mate } from './helpers/combat.ts';
 import { boss, fightIn, inert } from './helpers/area.ts';
-import { CONTENT } from './helpers/content.ts';
+import { CONTENT, trainedSave } from './helpers/content.ts';
+import { dollOf } from './helpers/gear.ts';
+import { creatureOf } from '../../src/content/index.ts';
+import { Game } from '../../src/sim/game.ts';
 
 /*
  * The fleeing monster (issue #10): chased for escapeMs, then off screen (`away`, unhittable) until its run ends, and a roll on its own
@@ -136,6 +139,47 @@ describe('the flee window and the roll', () => {
       expect(f.foes.length).toBe(made);
     } finally {
       (CR as unknown as { reinforce: number[] }).reinforce = was;
+    }
+  });
+});
+
+describe('the zone counts the reinforcements', () => {
+  it('a fleer that comes back with one more adds it to the kills, the quest count and the chat', () => {
+    const CR2 = CONFIG.combat.creature as unknown as { escapeMs: number; reinforce: number[] };
+    const old = { escapeMs: CR2.escapeMs, reinforce: CR2.reinforce };
+    CR2.escapeMs = 0;
+    CR2.reinforce = [0, 100, 0];
+    try {
+      let seen = false;
+      for (let seed = 1; seed < 60 && !seen; seed++) {
+        const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 6, equipment: dollOf(CONTENT, 'Guerrier', 6, 'blue') } });
+        g.settings.invitePolicy = 'none';
+        g.takeEvents();
+        let guard = 0;
+        let fought: { mobs: number; lines: string[]; kills: number } | null = null;
+        for (let t = 0; t < 8 * 60_000 && !fought; t += CONFIG.tickMs) {
+          g.step();
+          const zf = g.zone.fight;
+          if (!zf || !zf.mob || !creatureOf(CONTENT, zf.mob.id).flee) continue;
+          const before = g.player.stats.kills ?? 0;
+          const lines: string[] = [];
+          while (g.zone.fight === zf && guard++ < 100_000) {
+            g.step();
+            for (const e of g.takeEvents()) if (e.type === 'chat') lines.push(e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join(''));
+          }
+          fought = { mobs: zf.mobs, lines, kills: (g.player.stats.kills ?? 0) - before };
+          if (!zf.combat.log.some((r) => r.kind === 'reinforce')) fought = null;
+        }
+        if (!fought) continue;
+        seen = true;
+        expect(fought.lines.some((l) => l.includes('revient avec du renfort (1)'))).toBe(true);
+        expect(fought.kills).toBe(fought.mobs);
+        expect(fought.mobs).toBeGreaterThan(1);
+      }
+      expect(seen).toBe(true);
+    } finally {
+      CR2.escapeMs = old.escapeMs;
+      CR2.reinforce = old.reinforce;
     }
   });
 });
