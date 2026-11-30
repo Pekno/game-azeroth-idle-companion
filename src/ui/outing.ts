@@ -12,7 +12,7 @@ import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
-  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState,
+  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
@@ -131,6 +131,41 @@ function progress(g: Game, plan: QuestPlan): string {
   const i = nextLine(g, t);
   const goal = i >= 0 ? plan.goals[i] : undefined;
   return goal && (goal.kind === 'kill' || goal.kind === 'loot' || goal.kind === 'gather' || goal.kind === 'use') ? `${goalGot(g, t, i)}/${goalNeed(goal)}` : '';
+}
+
+const COUNTED = new Set(['kill', 'loot', 'gather', 'use']);
+
+/** A quest's whole count (Σ got / Σ need over its kill, loot, gather and use lines), 1 once done; null when no line is counted (a place, an escort, a delivery, a standing). */
+export function questFraction(g: Game, t: ZoneTask): number | null {
+  if (t.done) return 1;
+  let got = 0;
+  let need = 0;
+  t.plan.goals.forEach((goal, i) => {
+    if (!COUNTED.has(goal.kind)) return;
+    got += goalGot(g, t, i);
+    need += goalNeed(goal);
+  });
+  return need > 0 ? got / need : null;
+}
+
+/** The arrow's place on a quest's stretch (0 to 1) while the group is on its objective with the quest in hand; null elsewhere. */
+export function stretchFraction(g: Game): number | null {
+  const z = g.zone;
+  if (z.phase === 'inn' || z.phase === 'travel') return null;
+  const k = z.outing;
+  const o = z.track[k];
+  const q = z.track[k - 1];
+  if (!o || !q || o.kind !== 'objective' || q.kind !== 'quest' || o.plan !== q.plan || o.failed) return null;
+  const t = z.task;
+  if (!t || t.plan !== o.plan) return null;
+  return questFraction(g, t);
+}
+
+/** Holds the arrow's best place on a stretch: never back while the same track and step stand; a new track or step starts over. */
+export function keepForward(mem: { track: OutingNode[] | null; k: number; f: number }, track: OutingNode[], k: number, f: number): number {
+  if (mem.track === track && mem.k === k) mem.f = Math.max(f, mem.f);
+  else { mem.track = track; mem.k = k; mem.f = f; }
+  return mem.f;
 }
 
 /** The way home on foot, the stone on its cooldown: « Retour à pied · 4 étapes · pierre de foyer 23 min ». */
