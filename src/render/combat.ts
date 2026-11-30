@@ -336,6 +336,8 @@ export interface Veil {
 
 /** How opaque a veiled body is drawn: Fade's half (the client's procedural type 14, 0.5) and Shadowform's two thirds (0.65). */
 export const VEIL_ALPHA: Readonly<Record<NonNullable<SpellFx['veil']>, number>> = { fade: 0.5, shadow: 0.65 };
+/** How opaque a priest's Spirit of Redemption is drawn: his own sheet, standing, at half (a render effect on the client's picture, not a picture of the client's own). */
+export const SPIRIT_ALPHA = 0.5;
 /** How long a veil takes to settle in, and to lift (game ms). */
 export const VEIL_IN_MS = 500;
 export const VEIL_OUT_MS = 300;
@@ -645,6 +647,10 @@ export class Choreo {
   private feigns = new Map<string, { from: number; until: number }>();
   /** The bodies a Rebirth is being cast on, and when it lands. */
   private rezzing = new Map<Mate, number>();
+  /** The members who stand as a spirit of Redemption, and when it ends (fight ms). */
+  private spirits = new Map<Mate, number>();
+  /** The fight is over on screen: a spirit lies as a fallen mate does. */
+  private fightDone = false;
   private struck = new Set<Mate>();
   private seen = new Set<Mate>();
   private foeSeen = new Set<number>();
@@ -784,6 +790,8 @@ export class Choreo {
     this.downAt.clear();
     this.feigns.clear();
     this.rezzing.clear();
+    this.spirits.clear();
+    this.fightDone = false;
     this.startT = f.t;
     this.memo.clear();
     this.shown.clear();
@@ -926,7 +934,7 @@ export class Choreo {
     const out = (m: Mate): boolean => {
       const id = this.ids.get(m);
       const u = id ? f.hp(id) : null;
-      return this.fallen.has(m) || (u ? u.hp <= 0 : m.hp <= 0);
+      return !this.spiritUp(m, f.t) && (this.fallen.has(m) || (u ? u.hp <= 0 : m.hp <= 0));
     };
     const fighting = f.party.filter((p) => p.mate !== f.afk && !out(p.mate));
     const melee = fighting.filter((p) => p.spec.look.attack === 'melee' && p.crowd === undefined);
@@ -1011,7 +1019,14 @@ export class Choreo {
     return i !== undefined && this.fell[i] < 0 ? i : this.frontFoe();
   }
 
+  /** Is the member a spirit of Redemption now: standing (translucent) until the spirit's end, not once the fight is over. */
+  private spiritUp(m: Mate, t: number): boolean {
+    const until = this.spirits.get(m);
+    return until !== undefined && t < until && !this.fightDone;
+  }
+
   private isDown(m: Mate, f: FightIn): boolean {
+    if (this.spiritUp(m, f.t)) return false;
     if (this.fallen.has(m)) return true;
     const id = this.ids.get(m);
     const u = id ? f.hp(id) : null;
@@ -1048,6 +1063,7 @@ export class Choreo {
     /* Where everyone stands this frame (the numbers pop over them): melee at the monsters, the others at home. The fight
        is over on screen once the engine has won it and its last blows have landed: the melee walk back from there. */
     const over = f.after > 0 && !this.queue.some((q) => q.due > t);
+    this.fightDone = over;
     if (over && this.backFrom < 0) {
       this.backFrom = f.after;
       this.backT = t;
@@ -1282,7 +1298,10 @@ export class Choreo {
     }
     /* The bodies that show a buff they hold. */
     for (const [key, v] of this.veils) if (v.until + VEIL_OUT_MS < t) this.veils.delete(key);
-    if (this.veils.size) out.veils = veilsAt(this.veils.values(), t);
+    const worn = this.veils.size ? new Map(veilsAt(this.veils.values(), t)) : new Map<Mate, Veil>();
+    // A spirit of Redemption is drawn at half alpha, like a veil (a fight that is done has him lie as a fallen mate does).
+    for (const m of this.spirits.keys()) if (this.spiritUp(m, t)) worn.set(m, { alpha: SPIRIT_ALPHA, shadow: false });
+    if (worn.size) out.veils = worn;
     for (const [id, list] of this.actions) {
       const live = list.filter((a) => t <= a.until + 1000);
       if (live.length) this.actions.set(id, live);
@@ -1850,6 +1869,23 @@ export class Choreo {
     // A Soulstone's holder has fallen: the rez's light on the body until they stand (`amount`: the wait).
     if (rec.kind === 'stone') {
       if (toMate) this.rezzing.set(toMate, rec.t + (rec.amount ?? 0));
+      return;
+    }
+    // A priest with Spirit of Redemption: he stands (translucent) in place of his fall for `amount` ms, then lies as a fallen mate does.
+    if (rec.kind === 'spirit') {
+      if (toMate) {
+        this.spirits.set(toMate, rec.t + (rec.amount ?? 0));
+        this.fallen.delete(toMate);
+        this.downAt.delete(toMate);
+      }
+      return;
+    }
+    if (rec.kind === 'spiritEnd') {
+      if (toMate) {
+        this.spirits.delete(toMate);
+        this.fallen.add(toMate);
+        this.downAt.set(toMate, q.due);
+      }
       return;
     }
     // A battle rez has landed, or a Soulstone's holder stands: the body stands (its bars and blows read the engine's unit again).
