@@ -10,6 +10,7 @@ import { instances } from './validate/dungeons.ts';
 import { professions } from './validate/gathering.ts';
 import { durability, equipEffects, itemBases, itemDefs, merchant, suffixes, supplies } from './validate/items.ts';
 import { itemSets } from './validate/item-sets.ts';
+import { creatureLooks } from './validate/looks.ts';
 import { levelTables } from './validate/levels.ts';
 import { lootRows, lootTables } from './validate/loot.ts';
 import { lootConditions } from './validate/loot-conditions.ts';
@@ -81,6 +82,7 @@ const VALIDATORS: readonly Validator[] = [
   validateQuests,
   raidWalls,
   validateTalents,
+  creatureLooks,
 ];
 
 export function validateContent(raw: unknown): string[] {

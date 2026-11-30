@@ -127,6 +127,10 @@ export interface MobLook {
   color: string;
   /** The client's CreatureDisplayInfo id (CMaNGOS ModelId1..4, the first non-zero): the model it wears. */
   display: number;
+  /** Every distinct client model of the creature (CMaNGOS ModelId1..4, non-zero, in order, the first equal to `display`); left out when there is only one. */
+  displays?: number[];
+  /** The main-hand and off-hand item entries of its equipment template (0 for none); left out when both are 0. */
+  equip?: [number, number];
 }
 
 /** A raid: forty (or twenty) at level 60, a weekly lockout (sim/raid.ts), its bosses on its stored map. */

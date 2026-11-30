@@ -17,6 +17,10 @@ export interface MobDef {
   color: string;
   /** The client's CreatureDisplayInfo id (CMaNGOS ModelId1..4, the first non-zero): the model it wears. */
   display: number;
+  /** Every distinct client model of the creature (CMaNGOS ModelId1..4, non-zero, in order, the first equal to `display`); left out when there is only one. */
+  displays?: number[];
+  /** The main-hand and off-hand item entries of its equipment template (0 for none); left out when both are 0. */
+  equip?: [number, number];
   /** Each encounter rolls a level in this range. */
   level: [number, number];
   rank?: MobRank;
