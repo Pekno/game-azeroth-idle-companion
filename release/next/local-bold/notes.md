@@ -1,0 +1,2 @@
+## Summary
+- A plan step titled `**(local) …**` (bold, as the planner writes every title) is read as a `(local)` step: `LOCAL_STEP` accepts a leading `**`, `__`, `*` or `_`, and `localNote` drops the bold from the hand steps it lists. Before, #32's bold import step went to a builder as a code step, the builder refused it, and the batch `raid-dungeon` (#135) stopped there; `localLeft` missed such steps at the release too, so a member with a hand step would have closed instead of parking at `pipe:local`.

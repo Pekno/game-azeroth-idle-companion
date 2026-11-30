@@ -1706,8 +1706,11 @@ export function featureBranch(worktreeJson: string | null, plan: string | null, 
   return branchOf(plan, issue, labels);
 }
 
-/** A plan step only the owner's machine can run: its title starts with « (local) ». */
-export const LOCAL_STEP = /^\(local\)\s*/i;
+/**
+ * A plan step only the owner's machine can run: its title starts with « (local) », bold or not (the planner bolds its step titles:
+ * #32's « **(local) Import… » went to a builder as a code step, and the batch stopped on it, 2026-11-30).
+ */
+export const LOCAL_STEP = /^(?:\*\*|__|\*|_)?\s*\(local\)(?:\*\*|__)?\s*/i;
 export const isLocalStep = (s: PlanStep): boolean => LOCAL_STEP.test(s.title);
 
 /** The unticked `(local)` steps of a plan comment (none for no plan). */
@@ -1725,7 +1728,7 @@ export function localNote(steps: readonly PlanStep[], version: string): string {
   return [
     `🖥️ **Shipped in ${version}; waits for the owner's machine.**`,
     '',
-    ...steps.map((s) => `- ${s.title.replace(LOCAL_STEP, '')}`),
+    ...steps.map((s) => `- ${s.title.replace(LOCAL_STEP, '').replace(/\*\*|__/g, '').trim()}`),
     '',
     'Run each in a session (`npm run import:cmangos -- build`, `client:pixelize`, `bake:*`, `dungeon-maps -- webp`, then `assets:push` and the lock committed, the world on a branch, a version if players see it), then `/done <the version or a word>` here, or close the issue.',
   ].join('\n');
