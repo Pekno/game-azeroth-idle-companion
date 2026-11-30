@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import { watchErrors, boot, SHOTS, inZone, type Ctx } from '../fixture.ts';
 
 export async function loginAndCreation(ctx: Ctx): Promise<void> {
@@ -62,25 +63,28 @@ export async function loginAndCreation(ctx: Ctx): Promise<void> {
   // The hero on the race's glue scene, past the white flash of a change (140 ms).
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/00-create-horde.png` });
-  // The role is a choice among the class's: a human paladin starts Sacré (soins), picks Vindicte (DPS) and his solo line
-  // follows; a new class starts on its own default (the warrior, tank), its impossible role greyed, not a button.
+  // The role is a choice among the class's: every class starts on its damage role (DPS), whatever it can also play. A human paladin
+  // starts Vindicte (DPS) with its solo line, picks Sacré (soins) and the line follows; the warrior starts DPS too (Fureur), its
+  // impossible role (heal) greyed, not a button. The spec's name is read from base.json, never guessed.
+  const base = JSON.parse(readFileSync('src/content/base.json', 'utf8'));
+  const specName = (cls: string, role: string): string => base.classes[cls].hero.specs[role].name;
   const cinfo = page.locator('#cinfo');
   const roleBtn = (r: string) => cinfo.locator(`.crole[data-role="${r}"]`);
   await page.locator('[data-race="humain"]').click();
   await page.locator('[data-cls="Paladin"]').click();
-  await expect(roleBtn('heal')).toHaveAttribute('aria-checked', 'true');
-  await expect(cinfo).toContainText('Soins (Sacré)');
-  await expect(cinfo).toContainText('se soigne entre deux coups');
-  await roleBtn('dps').click();
   await expect(roleBtn('dps')).toHaveAttribute('aria-checked', 'true');
-  await expect(roleBtn('heal')).toHaveAttribute('aria-checked', 'false');
-  await expect(cinfo).toContainText('DPS (Vindicte)');
+  await expect(cinfo).toContainText(`DPS (${specName('Paladin', 'dps')})`);
   await expect(cinfo).toContainText('abat les monstres plus vite');
+  await roleBtn('heal').click();
+  await expect(roleBtn('heal')).toHaveAttribute('aria-checked', 'true');
+  await expect(roleBtn('dps')).toHaveAttribute('aria-checked', 'false');
+  await expect(cinfo).toContainText(`Soins (${specName('Paladin', 'heal')})`);
+  await expect(cinfo).toContainText('se soigne entre deux coups');
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/00-create-paladin.png` });
   await page.locator('[data-cls="Guerrier"]').click();
-  await expect(roleBtn('tank')).toHaveAttribute('aria-checked', 'true');
-  await expect(cinfo).toContainText('Tank (Protection)');
+  await expect(roleBtn('dps')).toHaveAttribute('aria-checked', 'true');
+  await expect(cinfo).toContainText(specName('Guerrier', 'dps'));
   await expect(cinfo.locator('.crole.off')).toHaveCount(1);
   await expect(cinfo.locator('button.crole[data-role="heal"]')).toHaveCount(0);
   await page.locator('[data-race="troll"]').click();

@@ -118,7 +118,7 @@ describe('the healing potion in the zone', () => {
 
   it('is deterministic: the same session replays exactly, potions drunk and all', () => {
     // A warrior of 10 in his rags: his fights are close ones, the potions are drunk.
-    const init = { seed: 7, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'nain', cls: 'Guerrier' }), level: 10, equipment: {}, ...kit } };
+    const init = { seed: 7, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'nain', cls: 'Guerrier', role: 'tank' }), level: 10, equipment: {}, ...kit } };
     const run = () => {
       const g = new Game(init);
       g.dispatch({ type: 'setInvitePolicy', policy: 'none' });

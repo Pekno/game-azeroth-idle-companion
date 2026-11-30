@@ -30,7 +30,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const L = CONFIG.loot;
 const PAT = L.patience;
 /** The default hero at level 18 in Westfall (a new hero can't queue yet). */
-const VETERAN = { ...defaultSave(CONTENT), level: 18, zone: 'zone:40' };
+const VETERAN = { ...defaultSave(CONTENT), role: 'heal' as const, level: 18, zone: 'zone:40' };
 /** The Deadmines (16-21), Westfall's dungeon. */
 const DEADMINES = dj('dungeon:36');
 /** The content where its creatures are harmless and fall in a blow: these tests are about the run around the fights (the fights are the engine's: sim.test.ts, run-fight.test.ts). */

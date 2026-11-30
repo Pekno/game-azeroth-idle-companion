@@ -83,7 +83,7 @@ describe('who can wear what', () => {
 
 describe('equipping across the armor types', () => {
   it('a druid equips a cloth robe (a healing druid wants an Intellect one, not a Strength one) and refuses mail', () => {
-    const g = game(1, { cls: 'Druide', level: 30 });
+    const g = game(1, { cls: 'Druide', role: 'heal', level: 30 });
     const robe = armor('Tissu', { use: ['Prêtre', 'Mage', 'Démoniste'], level: 30, req: 20 });
     expect(bestSlot(g.player, robe, g.content)?.slot).toBe('chest');
     expect(wearable(g, robe)).toBe(true);

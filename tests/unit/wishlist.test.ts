@@ -128,7 +128,7 @@ describe('the wishlist', () => {
 
   it('Needs a wished item whatever its score, at no patience cost, with the fair policy too', () => {
     const better: Item = { ...RING, id: undefined, name: 'Anneau meilleur', level: 80 };
-    const g = game(2, { equipment: { ring: better, ring2: { ...better } } });
+    const g = game(2, { role: 'heal', equipment: { ring: better, ring2: { ...better } } });
     const ring = { ...RING };
     expect(policyChoice(g, ring, 'fair')).toBe('greed');
     expect(needCost(g, ring).patience).toBe(CONFIG.loot.patience.needNotUpgrade);
@@ -138,7 +138,7 @@ describe('the wishlist', () => {
     expect(needCost(g, ring)).toEqual({ patience: 0, rep: 0 });
     // A piece of the hero's Dungeon Set they lack is wanted too, wished or not (the set is collected); once owned, no more.
     const helm = { ...HELM };
-    const g2 = game(2, { equipment: { head: { ...HELM, id: undefined, name: 'Casque meilleur', level: 80, set: undefined } } });
+    const g2 = game(2, { role: 'heal', equipment: { head: { ...HELM, id: undefined, name: 'Casque meilleur', level: 80, set: undefined } } });
     expect(policyChoice(g2, helm, 'fair')).toBe('need');
     expect(needCost(g2, helm).patience).toBe(0);
     g2.player.bag.push({ ...HELM });
@@ -170,7 +170,7 @@ describe('the wishlist', () => {
 
 describe('the Dungeon Set', () => {
   it('is the class’s set, counted worn or in the bag', () => {
-    const g = game(3, { equipment: { head: { ...HELM } }, bag: [{ ...BOOTS }] });
+    const g = game(3, { role: 'heal', equipment: { head: { ...HELM } }, bag: [{ ...BOOTS }] });
     expect(gameSet(g)?.id).toBe('set:185');
     expect(gameSet(g)?.name).toBe('Wildheart');
     expect(heroSet(CONTENT, 'Mage', 'dps')?.id).toBe('set:181');
@@ -195,13 +195,13 @@ describe('the Dungeon Set', () => {
 
   it('keeps a piece in the bag even when it is no upgrade, but not a second copy', () => {
     const better: Item = { ...BOOTS, id: undefined, name: 'Bottes meilleures', level: 80, set: undefined };
-    const g = game(4, { equipment: { feet: better }, bag: [{ ...BOOTS }, { ...BOOTS }] });
+    const g = game(4, { role: 'heal', equipment: { feet: better }, bag: [{ ...BOOTS }, { ...BOOTS }] });
     const [first, second] = g.player.bag;
     expect(keptPiece(g, first)).toBe(true);
     expect(isJunk(g, first)).toBe(false);
     expect(isJunk(g, second)).toBe(true);
     // Worn, the bag's copy is a spare.
-    const worn = game(4, { equipment: { feet: { ...BOOTS } }, bag: [{ ...BOOTS }] });
+    const worn = game(4, { role: 'heal', equipment: { feet: { ...BOOTS } }, bag: [{ ...BOOTS }] });
     expect(isJunk(worn, worn.player.bag[0])).toBe(true);
   });
 });

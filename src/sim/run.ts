@@ -262,7 +262,7 @@ export interface Run {
   others: Mate[];
   /**
    * The hero sits in a seat that is not their spec (dungeons only: a raid always seats them in it): they play the seat's
-   * default rotation on CONFIG.offSpec.statK of their gear's power (combat-party.ts heroUnitOf). Set when the run starts.
+   * default rotation on CONFIG.offSpec.statK of their gear's power (all of it at 1; combat-party.ts heroUnitOf). Set when the run starts.
    */
   offSpec: boolean;
   /** An off-spec run's own random stream (inspections and blame), so an on-spec run's `rng` draws are the same as ever; null on-spec. */

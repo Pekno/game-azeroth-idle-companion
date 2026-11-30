@@ -528,7 +528,7 @@ describe('the hero’s role in the zone', () => {
   });
 
   it('a healer heals a partner tank with their mana, like a partner healer', () => {
-    const g = new Game({ content: CONTENT, seed: 12, save: trainedSave(CONTENT, { name: 'Testeur', race: 'elfe-de-la-nuit', cls: 'Druide' }) });
+    const g = new Game({ content: CONTENT, seed: 12, save: trainedSave(CONTENT, { name: 'Testeur', race: 'elfe-de-la-nuit', cls: 'Druide', role: 'heal' }) });
     g.settings.invitePolicy = 'none';
     const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9 };
     g.group.push(tank);
@@ -557,7 +557,7 @@ describe('the hero’s role in the zone', () => {
 describe('partial deaths in the zone', () => {
   /** A hero (a Mage unless said) with partners [role, name], at their first fight; its monster always drops coins. */
   const fightWith = (partners: Array<[Role, string, Partial<Mate>?]>, cls: ClassId = 'Mage', race = 'gnome', seed = 21) => {
-    const g = new Game({ content: CONTENT, seed, save: trainedSave(CONTENT, { name: 'Testeur', race, cls }) });
+    const g = new Game({ content: CONTENT, seed, save: trainedSave(CONTENT, { name: 'Testeur', race, cls, role: cls === 'Druide' ? 'heal' : undefined }) });
     g.settings.invitePolicy = 'none';
     for (const [role, name, over] of partners) g.group.push({ ...newMember(g, g.rng.zone, role, true), name, gender: 'm' as const, temp: true, questsLeft: 9, traits: [], ...over });
     g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));

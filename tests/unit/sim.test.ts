@@ -34,14 +34,14 @@ const RUN = 90 * MIN;
 const DUNGEON_PILOT: PilotOptions = { queue: { roles: ['dps'], random: true, dungeons: [] }, recruit: true };
 const levels = (g: Game) => g.player.level + g.player.xp;
 /** The default hero at level 18 in Westfall (10-20), the Deadmines' zone (a new hero can't queue yet). */
-const VETERAN = veteranSave(CONTENT);
+const VETERAN = { ...veteranSave(CONTENT), role: 'heal' as const };
 /** The Deadmines (16-21): seven bosses and eight packs on its stored map, every one with its loot table. */
 const DEADMINES = djOf('dungeon:36');
 
 /** A fresh game with a hero made on the creation screen (in their race's start zone, unless `zone` is given). */
 /** A new hero (level 1, in their start zone); one sent to a zone is level 18 in blues, the level of the zone tests (Westfall). */
 const heroGame = (seed: number, cls: ClassId, race = 'humain', zone?: string) => {
-  const save = trainedSave(CONTENT, { name: 'Testeur', race, cls });
+  const save = trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Druide' ? { role: 'heal' as const } : {}) });
   // (In a doll of blues of their level: the zone's fights are the engine's, a bare level-18 hero cannot play them.)
   return new Game({ seed, content: CONTENT, save: zone ? { ...save, zone, level: 18, equipment: dollOf(CONTENT, cls, 18, 'blue') } : save });
 };
@@ -61,7 +61,7 @@ function runUntil(g: Game, done: () => boolean): void {
 
 /** A game already inside a dungeon run with four clean strangers. */
 function inRun(seed = 1): { g: Game; r: Run } {
-  const g = new Game({ content: CONTENT, seed });
+  const g = new Game({ content: CONTENT, seed, save: { ...defaultSave(CONTENT), role: 'heal' } });
   const roles = ['tank', 'heal', 'dps', 'dps'] as const;
   const mates = [meMate(g, 'dps'), ...roles.map((role) => newMember(g, g.rng.queue, role, true))];
   g.run = createRun(g, DEADMINES, 777, mates, false);
@@ -1189,7 +1189,7 @@ describe('hero', () => {
 
   it('the shaman: a Horde healer or damage dealer who heals themself alone, and drinks', () => {
     const kit = heroKit(CONTENT, 'Chaman', 'tauren', 'f');
-    expect([kit.roles, kit.style, kit.clsName, kit.raceName]).toEqual([['heal', 'dps'], 'heal', 'Chamane', 'Taurène']);
+    expect([kit.roles, kit.style, kit.clsName, kit.raceName]).toEqual([['heal', 'dps'], 'dps', 'Chamane', 'Taurène']);
     expect(racesFor(CONTENT, 'Chaman').map((r) => r.id)).toEqual(['orc', 'tauren', 'troll']);
     expect(racesFor(CONTENT, 'Paladin').map((r) => r.id)).toEqual(['humain', 'nain']);
     const g = heroGame(1, 'Chaman', 'troll');

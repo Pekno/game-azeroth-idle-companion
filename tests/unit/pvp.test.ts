@@ -30,7 +30,7 @@ const REDRIDGE = 'zone:44';
 
 /** A hero of `race` and `cls` at `level` in `zone`, in a doll of greens, on long outings, alone. */
 const hero = (seed: number, zone: string, level: number, race = 'orc', cls = 'Guerrier') => {
-  const g = new Game({ seed, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), zone, level, equipment: dollOf(CONTENT, cls, level, 'green'), outingSteps: 30 } });
+  const g = new Game({ seed, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Guerrier' ? { role: 'tank' as const } : {}) }), zone, level, equipment: dollOf(CONTENT, cls, level, 'green', cls === 'Guerrier' ? 'tank' : undefined), outingSteps: 30 } });
   g.settings.invitePolicy = 'none';
   g.takeEvents();
   return g;

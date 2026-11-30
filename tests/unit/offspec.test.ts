@@ -116,7 +116,7 @@ describe('an off-spec run', () => {
     expect(r.blame).toBeNull();
   });
 
-  it('plays the seat’s default rotation on offSpec.statK of the gear’s power', () => {
+  it('plays the seat’s default rotation on the gear’s power (offSpec.statK, 1)', () => {
     const pull = (seat: Role) => {
       const { g, r } = inRun(seat, 'heal');
       r.mode = 'move';
@@ -131,7 +131,8 @@ describe('an off-spec run', () => {
     expect([on.hero.role, off.hero.role]).toEqual(['heal', 'dps']);
     expect(on.hero.healer).toBe(true);
     expect(off.hero.rotation.map((x) => x.line)).not.toEqual(on.hero.rotation.map((x) => x.line));
-    // The gear suits the other spec: a share of its power (the life, the armor, the spell power).
+    // The gear keeps its full power (statK 1): the talents and the gear weights make the seat weaker.
+    expect(OS.statK).toBe(1);
     const gear = heroUnitOf(off.g).base;
     expect(off.hero.base.sp).toBeCloseTo(gear.sp * OS.statK, 6);
     expect(off.hero.base.armor).toBeCloseTo(gear.armor * OS.statK, 6);

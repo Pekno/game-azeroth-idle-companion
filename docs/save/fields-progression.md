@@ -45,7 +45,7 @@ Part of the save's docs (docs/save.md).
   `createPlayer` filters them against the content again;
   `toSave` writes copies.
   A save without them starts empty, and `initAchievements` then grants quietly what it already meets (stamp 0).
-- `role` (the hero's spec, one of ROLES) and `respecs` (how many times the talents were forgotten at the trainer, a whole number ≥ 0; changing the role is free and does not count) were added to v4 without a bump the same way (2026-10-27, nothing is live): `sanitizeV4` keeps a known role, else (with the content) the class's default spec (`soloStyle` of its roles), and a whole count;
+- `role` (the hero's spec, one of ROLES) and `respecs` (how many times the talents were forgotten at the trainer, a whole number ≥ 0; changing the role is free and does not count) were added to v4 without a bump the same way (2026-10-27, nothing is live): `sanitizeV4` keeps a known role, else (with the content) the class's default spec (`soloStyle` of its roles: the damage role), and a whole count;
   `createPlayer` checks the role against the class's roles, else the default spec.
   `newSave` keeps the `role` of the creation's `HeroChoice`.
 - `spells` (the spell ids the hero knows), `bar` (the rotation bar) and `settings.autoTrain` (« Apprendre automatiquement ») were added to v4 without a bump the same way (2026-10-31, nothing is live): `spells` is `number[] | null` in `SaveV4`, `sanitizeV4` keeps whole ids ≥ 1 once each and `null` when it lists none (an old save, or a test's `defaultSave`);

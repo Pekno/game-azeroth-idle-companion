@@ -13,7 +13,7 @@ export interface HeroChoice {
   /** 'm' when missing (headless runs, tests). */
   gender?: Gender;
   cls: ClassId;
-  /** The spec: one of the class's roles. Missing: the default spec (soloStyle). */
+  /** The spec: one of the class's roles. Missing: the default spec, the damage role (soloStyle). */
   role?: Role;
 }
 
@@ -48,8 +48,11 @@ export const playableClasses = (content: Content): ClassId[] => Object.keys(cont
 /** Roles the class can queue for, in finder order (tank, heal, dps). */
 export const classRoles = (content: Content, cls: ClassId): Role[] => ROLES.filter((r) => content.classes[cls]?.hero?.roles.includes(r));
 
-/** A class's default spec, today's solo style: heal if it can, else tank, else DPS (Warrior tank, Paladin and Priest heal, Mage DPS). */
-export const soloStyle = (roles: readonly Role[]): Role => (roles.includes('heal') ? 'heal' : roles.includes('tank') ? 'tank' : 'dps');
+/**
+ * A class's default spec is its damage role, with that tree's suggested build, as Classic players level (the owner, 2026-11-14).
+ * Tank or heal is a free pick at creation and at the trainer.
+ */
+export const soloStyle = (roles: readonly Role[]): Role => (roles.includes('dps') ? 'dps' : roles.includes('tank') ? 'tank' : 'heal');
 
 export const raceById = (content: Content, id: string): RaceDef | undefined => content.races.find((r) => r.id === id);
 

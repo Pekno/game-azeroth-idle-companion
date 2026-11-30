@@ -19,7 +19,7 @@ import type { ZonePhase } from '../../src/sim/zone.ts';
  */
 
 const heroGame = (cls: string, race: string, level = 20) => {
-  const save = trainedSave(CONTENT, { name: 'Testeur', race, cls });
+  const save = trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Druide' ? { role: 'heal' as const } : cls === 'Guerrier' ? { role: 'tank' as const } : {}) });
   save.level = level;
   const g = new Game({ content: CONTENT, seed: 3, save });
   g.settings.invitePolicy = 'none';
