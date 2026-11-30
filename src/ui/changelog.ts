@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.191.0',
+    date: '2026-11-30',
+    title: 'Dans la guilde, tu vois qui est en cours d’évaluation et où il en est',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Guilde : les membres en cours d’évaluation portent un anneau turquoise après leur nom et une fine barre de progression sous leur maîtrise ; la barre d’évaluation de la fiche passe aussi au turquoise.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-11-30',
     title: 'Le chaman se bat en Amélioration, le guerrier pourfend et l’armure de givre ralentit',
