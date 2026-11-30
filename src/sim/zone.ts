@@ -1880,6 +1880,8 @@ function lootDone(g: Game): void {
     }
   }
   const stood = z.phase === 'loot' ? z.t : 0;
+  // The group stood out of combat at the corpse and regenerated as in Classic, counted here once: the walk then skips that much of itself (walkSkipped) and regenerates only what it still walks.
+  if (stood > 0) walkRegen(g, stood);
   const t = z.task;
   // What the bag holds is what the quest counts: said now, and the objective met when every line is (an ambush first, if the gathering drew one).
   if (t && z.track[z.outing]?.kind === 'objective' && !t.done) {
