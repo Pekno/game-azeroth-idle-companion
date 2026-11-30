@@ -90,6 +90,10 @@ Part of the simulation's docs (docs/sim.md).
     - **An enemy shaman's totems** (`enemyUnits`: `totemDrops` of their role at their level, grouped): `plantTotems` walks both sides and pays each.
       A totem's auras reach its own side (`alliesOf`, and `underTotems` for someone standing again); Searing and the area pulses strike the party (`pickEnemy`: whom the owner would hit, `playerTarget`); `grounded` works for any two sides.
       A foe-side Stoneclaw, Grounding or the like is on no default, so no enemy plants one today.
+    - **Enemy players at range** (issue #14, the owner, 2026-11-13: « a caster stays back and casts, as the hero's partners do »): `range.ts standsOff(fight, f)` is a monster that stands back (`mode` 'ranged') or a foe-side player who is `atRange`, the party's own rule with the sides swapped (a pet is never one).
+      `closed`, `closesAt` (the party hunter's dead zone), `meleeReach` (a rooted fighter cannot hit it) and `area.ts standsBack` read it, so an enemy mage or priest after a party hunter never pushes him into melee; a foe warrior still does.
+      The test `f.target === u.id` comes before `standsOff`, or two enemy hunters recurse.
+      **Not symmetric yet:** an *enemy* hunter is never dead-zoned in the sim (`closed()` only reads `fight.foes`, his own side), while the render puts him in melee once a melee party member is after him (`pvpMode`); fixing it needs a « since when » for a party unit's focus, which the sim does not keep.
     - **The walk-up** (`posture.ts approachK`): in the phase `come`, the pace of the slowest who hides among every unit of the fight, the hero, a partner or an enemy player (their spell's self slow, −50 at Stealth's first rank); otherwise the hero's posture alone.
       So a rogue in the group slows the group's start to each fight.
     - **A druid's form** (`posture.ts beastFormSpell`: Prowl pays for the cat): an enemy druid comes with it paid (`enemyUnits`: `cost` off their mana);

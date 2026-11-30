@@ -106,7 +106,7 @@ Part of the design docs (docs/design.md).
   Built (15 Nov 2026, with #105): the group walks back the road it walked out (`ZoneState.walked`: every walk between two pulls, on foot's scale, the loot window's share counted), at the hero's pace now (a mount bought on the way shortens it); the flight's walk home is the same.
   « a is the way to go for the moment, and also in the future I'd like the player's movement to be more faithful to where you go to do quests ».
 - PvP on the road: no damage lever for the ganker (a better level and better gear only, as said on 6 Nov); 40-58 % of PvP steps won and the class gaps are kept (re-read after #1's talents); `CONFIG.pvp.gs` stays 1.2; an enemy caster stays back and casts, as the hero's partners do (same rules for everyone); the world map's zone tooltip shows Classic's territory, « (Contesté) », « (Alliance) », « (Horde) ».
-  13 Nov 2026 (issue #60, to build).
+  13 Nov 2026 (issue #14, built).
   Whether PvP pays is #2.
 - The quest frames keep their 3.5 s: WoW's rituals get a real pause (the rule of 24 Oct: looting and the like are played for real, even at an idle-pace cost), and the player can click through a frame (its button, its × or Escape).
   The cost measured: 9 to 14 % of XP per minute in the early zones.
