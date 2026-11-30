@@ -25,6 +25,11 @@ export const RUNNER = 'pipeline-runner.yml';
 export const WAIT = { spec: 'pipe:spec', planned: 'pipe:planned', ready: 'pipe:ready' } as const;
 export const QUEUED = 'pipe:queued';
 export const BLOCKED = 'pipe:blocked';
+/**
+ * The state of an issue whose code shipped but whose last steps need the owner's machine (an import, a pixelize, a bake): no slot
+ * (it is not in `HOLDING`), no stop for its batch; it leaves with the owner's `/done` or a manual close.
+ */
+export const LOCAL = 'pipe:local';
 /** The labels a move sets when the issue stops for the owner: a hand-off to approve, or a stage that stopped. */
 export const STOP_LABELS: readonly string[] = [WAIT.spec, WAIT.planned, WAIT.ready, BLOCKED];
 /**
@@ -255,6 +260,7 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: 'pipe:release', color: 'c5def5', description: 'Pipeline: the version is being released' },
   { name: QUEUED, color: 'ededed', description: 'Pipeline: approved, waits for a free slot' },
   { name: BLOCKED, color: 'd93f0b', description: 'Pipeline: a stage stopped and needs the owner (/redo, /stop)' },
+  { name: LOCAL, color: 'bfd4f2', description: "Pipeline: shipped; waits for the owner's machine (import, pixelize, bake), then /done" },
   { name: NEEDS_LOCAL, color: 'bfd4f2', description: "Pipeline: needs the owner's PC (local/): session work, the pipeline stops at it" },
   { name: APPROVED, color: '0e8a16', description: 'Pipeline: approved after QA, waits for the rest of its batch (/redo sends it back)' },
   { name: BATCHING, color: 'ededed', description: "Pipeline: a batch's tracking issue, waiting for every member to be approved" },
@@ -1675,9 +1681,33 @@ export function featureBranch(worktreeJson: string | null, plan: string | null, 
   return branchOf(plan, issue, labels);
 }
 
-/** The pull request body closing every issue of a batch (`withCloses` for each, in order). */
-export function withClosesAll(body: string, issues: readonly number[]): string {
-  return issues.reduce((b, n) => withCloses(b, n), body);
+/** A plan step only the owner's machine can run: its title starts with « (local) ». */
+export const LOCAL_STEP = /^\(local\)\s*/i;
+export const isLocalStep = (s: PlanStep): boolean => LOCAL_STEP.test(s.title);
+
+/** The unticked `(local)` steps of a plan comment (none for no plan). */
+export function localLeft(plan: string | null): PlanStep[] {
+  return plan === null ? [] : planSteps(plan).filter((s) => !s.done && isLocalStep(s));
+}
+
+/** The comment of an issue parked at `pipe:local`: what was shipped, the hand steps and how they are run. */
+export function localNote(steps: readonly PlanStep[], version: string): string {
+  return [
+    `🖥️ **Shipped in ${version}; waits for the owner's machine.**`,
+    '',
+    ...steps.map((s) => `- ${s.title.replace(LOCAL_STEP, '')}`),
+    '',
+    'Run each in a session (`npm run import:cmangos -- build`, `client:pixelize`, `bake:*`, `dungeon-maps -- webp`, then `assets:push` and the lock committed, the world on a branch, a version if players see it), then `/done <the version or a word>` here, or close the issue.',
+  ].join('\n');
+}
+
+/**
+ * The pull request body closing every issue of a batch (`withCloses` for each, in order). An issue of `local` is not closed: its
+ * `Closes #n` (a builder's, say) becomes `Refs #n`, so the merge leaves it open for its hand steps.
+ */
+export function withClosesAll(body: string, issues: readonly number[], local: readonly number[] = []): string {
+  const refs = local.reduce((b, n) => b.replace(new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#${n}\\b`, 'gi'), `Refs #${n}`), body);
+  return issues.filter((n) => !local.includes(n)).reduce((b, n) => withCloses(b, n), refs);
 }
 
 /**

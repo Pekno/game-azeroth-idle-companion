@@ -2653,3 +2653,29 @@ describe('a release already running obeys /stop (#85)', () => {
     expect(land).toMatch(/!milestones\.some\(\(m\) => m\.title === milestone\)/);
   });
 });
+
+describe('the pipeline: the local state', () => {
+  const plan = ['- [x] 1. (local) Done import', '- [ ] 2. Code', '- [ ] 3. (Local) Re-import the world', '- [ ] 4. Docs'].join('\n');
+  it('localLeft lists the unticked (local) steps only', () => {
+    expect(lib.localLeft(plan).map((s) => s.n)).toEqual([3]);
+    expect(lib.localLeft(null)).toEqual([]);
+  });
+  it('withClosesAll never closes a local issue and turns its Closes into Refs', () => {
+    const out = lib.withClosesAll('Summary\n\nCloses #4\n', [3, 4], [4]);
+    expect(out).toContain('Closes #3');
+    expect(out).toContain('Refs #4');
+    expect(out).not.toMatch(/Closes #4/);
+    expect(lib.withClosesAll('x', [4], [4])).not.toMatch(/#4/);
+  });
+  it('localNote names the version and the steps without the marker', () => {
+    const note = lib.localNote(lib.localLeft(plan), 'v0.190.0');
+    expect(note).toContain('Shipped in v0.190.0');
+    expect(note).toContain('- Re-import the world');
+    expect(note).not.toContain('(local)');
+  });
+  it('pipe:local is a label, and holds no slot', () => {
+    expect(lib.LABELS.map((l) => l.name)).toContain(lib.LOCAL);
+    const board = [{ number: 1, labels: [lib.LOCAL] }] as unknown as Parameters<typeof lib.inFlight>[0];
+    expect(lib.inFlight(board)).toBe(0);
+  });
+});
