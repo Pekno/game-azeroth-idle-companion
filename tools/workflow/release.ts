@@ -408,6 +408,7 @@ async function stage3(branchArg: string | undefined): Promise<void> {
   if (process.env.RELEASE_GUARD && !dry) {
     const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
     if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
+    if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; rerun --land.`);
   }
 
   git(['fetch', 'origin', '--tags'], top);

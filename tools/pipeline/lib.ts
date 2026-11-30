@@ -1978,6 +1978,19 @@ export function releaseStopped(labels: readonly string[], expected: readonly num
   });
 }
 
+/** A read that may fail (a `gh` call): tried up to `tries` times; the last error is thrown when none works (#85: a failed read is never a stop and never a go). */
+export function readRetrying<T>(read: () => T, tries = 3): T {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return read();
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}
+
 /** What a release run does first: a rerun that finds the version's pull request merged goes straight to the clean-up, else it lands. */
 export function rerunOutcome(merged: { number: number } | null): 'cleanup' | 'land' {
   return merged ? 'cleanup' : 'land';

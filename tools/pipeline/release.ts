@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
 import { postComment } from './comment.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, releaseStopped, rerunOutcome, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, releaseStopped, rerunOutcome, personaOf, readRetrying, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -101,9 +101,16 @@ function stop(reason: string, r?: Ran): never {
  * `pipe:release` the stage ends here: the pull request it opened is closed, the feature branch stays, no report is posted.
  */
 const stoppedByOwner = (): boolean => {
-  const now = loadIssue(issue, home).labels;
-  const listed = tracker && topic ? batchMembers(topic, home) : [];
-  return releaseStopped(now, tracker ? members.map((m) => m.number) : [], listed);
+  try {
+    return readRetrying(() => {
+      const now = loadIssue(issue, home).labels;
+      const listed = tracker && topic ? batchMembers(topic, home) : [];
+      return releaseStopped(now, tracker ? members.map((m) => m.number) : [], listed);
+    });
+  } catch (e) {
+    // A failed read is neither a stop nor a go: the stage ends as a normal block that names the error.
+    return stop(`the issue's labels could not be read to check for a \`/stop\`: ${e instanceof Error ? e.message : String(e)}`);
+  }
 };
 const halt = (opened: string | null): never => {
   console.log('The owner stopped the release (`/stop`: `pipe:release` is gone): nothing more is pushed or merged.');
