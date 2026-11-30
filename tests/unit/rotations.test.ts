@@ -531,3 +531,37 @@ describe('the Enhancement shaman’s bar', () => {
     expect(conditionOf(rankOf('Chaman', 'Flame Shock'))).toBe('refresh');
   });
 });
+
+describe('the DPS shaman’s Earth Shock (an interrupt that is also his damage shock)', () => {
+  const shaman = (role: Role = 'dps'): Unit => mate('Chaman', 40, role, 'Eclair', null, ['Flame Shock', 'Earth Shock', 'Stormstrike', 'Lightning Shield']);
+  const castNames = (f: Fight, u: Unit): string[] => f.log.filter((r) => r.kind === 'cast' && r.by === u.id).map((r) => CONTENT.spells[r.spell]?.name ?? '?');
+  const entry = (u: Unit, line: string) => u.rotation.find((r) => r.line === line)!;
+
+  it('casts Flame Shock first, then Earth Shock, on a dummy that does not cast', () => {
+    const u = shaman();
+    const f = fightOf([u], [dummy(40, { id: 'foe0' })], 3, true);
+    f.run(20_000);
+    const names = castNames(f, u);
+    expect(names).toContain('Earth Shock');
+    expect(names.indexOf('Flame Shock')).toBeGreaterThanOrEqual(0);
+    expect(names.indexOf('Flame Shock')).toBeLessThan(names.indexOf('Earth Shock'));
+  });
+
+  it('a casting foe is still the interrupt’s target', () => {
+    const u = shaman();
+    const foe = dummy(40, { id: 'foe0' });
+    const f = fightOf([u], [foe], 3, true);
+    foe.casting = { spell: rankOf('Mage', 'Frostbolt'), target: u.id, until: f.now + 5000, start: f.now - 2000 };
+    expect(pickTarget(u, entry(u, 'Earth Shock'), f)).toBe(foe);
+  });
+
+  it('a healer shaman never casts it on a foe that is not casting', () => {
+    const u = shaman('heal');
+    const foe = dummy(40, { id: 'foe0' });
+    const f = fightOf([u], [foe], 3, true);
+    const r = u.rotation.find((x) => x.line === 'Earth Shock');
+    if (r) expect(pickTarget(u, r, f)).toBeNull();
+    f.run(20_000);
+    expect(castNames(f, u)).not.toContain('Earth Shock');
+  });
+});

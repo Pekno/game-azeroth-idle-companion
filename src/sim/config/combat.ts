@@ -159,6 +159,8 @@ export const combat = {
    * healing a dungeon never wands its mana away), heals the unit the foes are hitting (or the tank role) from
    * `tankHealBelow` of its life and the others from `healBelow`, the biggest heal under `bigHealBelow`.
    */
+  /** Interrupts that the class and role also cast for their damage when no foe is casting, as Classic's leveling shaman does with Earth Shock (the owner, 2026-11-13). Keyed `<class>:<role>`. */
+  damageShocks: { 'Chaman:dps': ['Earth Shock'] } as Record<string, readonly string[]>,
   conditions: {
     dotRefreshMs: 1000, buffRefreshMs: 10000, buffMinMs: 60000, dotMainMs: 10000,
     healBelow: 0.6, tankHealBelow: 0.75, bigHealBelow: 0.35, healerFillerMana: 0.6, shieldBelow: 0.8, defensiveBelow: 0.3, executeBelow: 0.2,

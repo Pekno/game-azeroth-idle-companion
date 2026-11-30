@@ -130,3 +130,10 @@ describe('the Drain Life condition text', () => {
     expect(conditionText('drain')).toMatch(/seul \(ton démon mis à part\), dès qu’il est prêt ; en groupe, quand ta vie passe sous 50 %/);
   });
 });
+
+describe('the damage shock’s condition text', () => {
+  it('says the interrupt first, then the damage', () => {
+    expect(conditionText('interrupt', true)).toBe('En combat : sur un ennemi qui incante ; sinon dès qu’il est prêt, pour ses dégâts');
+    expect(conditionText('interrupt')).not.toMatch(/pour ses dégâts/);
+  });
+});
