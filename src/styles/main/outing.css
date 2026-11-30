@@ -32,6 +32,15 @@
 /* pins sit centred on the road whatever their size: a quest (« ! », then its objective, then its ✓ or ✗), smaller for a chest or a stranger; a meal's mark too */
 .tk,.tmeal{position:absolute;top:30px;transform:translate(-50%,-50%);display:flex;font-style:normal;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}
 .tk>img,.tmeal>img{display:block}
+/* a quest's stretch of road (ui/outing.ts): a tick at the giver's end, a segment, the pin at the objective's end; the gold fill shows through its middle */
+.tqr{position:absolute;top:28px;height:4px;box-sizing:border-box;border-top:1px solid #8a7040;border-bottom:1px solid #8a7040;pointer-events:none;font-style:normal}
+.tqr::before,.tqr::after{content:"";position:absolute;top:-2px;width:1px;height:8px;background:#8a7040}
+.tqr::before{left:0}
+.tqr::after{right:0}
+.tqr.done{opacity:.55}
+.tqr.failed,.tqr.failed::before,.tqr.failed::after{border-color:#a8453a}
+.tqr.failed::before,.tqr.failed::after{background:#a8453a}
+.tqs{display:none}
 /* the quest in hand's count, under its pin */
 .tkp{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:1px;font-size:11px;font-weight:400;line-height:1;color:#ffd36b;white-space:nowrap;text-shadow:0 1px 0 #000}
 /* a chest or a stranger behind the group: a step passed, like a fight */

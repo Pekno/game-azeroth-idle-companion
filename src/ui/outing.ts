@@ -348,7 +348,14 @@ interface Mark {
 /** A PvP emblem's width at the pin's height (the Alliance's is narrower). */
 const pvpW = (side: string): number => (side === 'horde' ? PVP : PVP / 2);
 
-function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number): { dots: string; pins: Mark[] } {
+/** A quest's stretch of road: the indexes (in marks()'s sorted list) of its giver's tick and its objective's pin, and the segment's state. */
+interface Stretch {
+  from: number;
+  to: number;
+  cls: string;
+}
+
+function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number): { dots: string; pins: Mark[]; stretches: Stretch[] } {
   const g = app.game;
   const z = g.zone;
   const N = z.track.length;
@@ -358,6 +365,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
   const safe = safeSteps(g);
   let dots = safe < N ? `<i class="tsafe" data-safe style="left:${Math.round((safe * W) / N)}px" aria-label="${esc(holdsText(g))}"></i>` : '';
   const pins: Mark[] = [];
+  const pairs: { tick: Mark; pin: Mark; cls: string }[] = [];
   for (let i = 0; i < N; i++) {
     const node = z.track[i];
     // Past the horizon (and not done), whatever the step is: a faint dot, one per step (a pair gives two).
@@ -415,12 +423,19 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
       }
     }
     const cls = `tk${quest ? ' q' : ''}${failed ? ' failed' : done ? ' done' : ''}${gone ? ' gone' : ''}${c ? ` cur${fighting ? ' fight' : ''}` : ''}${pvpCls}`;
-    pins.push({
-      x: (x(i) + x(i + n - 1)) / 2,
+    const pin: Mark = {
+      x: x(i + n - 1),
       w: gone ? DOT : side && !mark ? pvpW(side) : wholeSide(shown, px),
-      steps: n === 2 ? [i, i + 1] : [i],
+      steps: [i + n - 1],
       html: (at) => `<i class="${cls}" data-i="${i0}" style="left:${Math.round(at)}px${pvpVars}" aria-label="${esc(title)}">${gone ? '' : side && !mark ? pvpIcon(side, PVP) : imWhole(shown, px)}${prog && !mark ? `<b class="tkp">[${prog}]</b>` : ''}</i>`,
-    });
+    };
+    if (both) {
+      // A pair is a stretch of road: a tick where the giver is, the pin at the objective's end (renderOuting draws the segment between them).
+      const tick: Mark = { x: x(i), w: PIN, steps: [i], html: (at) => `<i class="tqs" style="left:${Math.round(at)}px"></i>` };
+      pins.push(tick);
+      pairs.push({ tick, pin, cls: failed ? 'failed' : done ? 'done' : '' });
+    }
+    pins.push(pin);
     i += n - 1;
   }
   // A mark per meal, where the step before ends (a pair's objective's after its pin); spreadPins wants them all in order.
@@ -430,7 +445,9 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
       meals.push({ x: (i * W) / N, w: wholeSide('roadMeal', MEAL), steps: [], html: (at) => `<i class="tmeal" data-meal="${i}" style="left:${Math.round(at)}px" aria-label="Pause pour manger et boire">${imWhole('roadMeal', MEAL)}</i>` });
     }
   });
-  return { dots, pins: meals.length ? [...pins, ...meals].sort((a, b) => a.x - b.x) : pins };
+  const all = meals.length ? [...pins, ...meals].sort((a, b) => a.x - b.x) : pins;
+  const stretches = pairs.map((q) => ({ from: all.indexOf(q.tick), to: all.indexOf(q.pin), cls: q.cls }));
+  return { dots, pins: all, stretches };
 }
 
 /** `time`: real ms (the frame's timestamp), for the fog's drift and the easing of its edge. */
@@ -496,9 +513,10 @@ export function renderOuting(app: App, time: number): void {
           : z.hearth ? 'étapes · retour après ce combat'
             : 'étapes';
     P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip || dead || fallen ? '· ' : ''}${esc(now)}`;
-    const { dots, pins } = marks(app, k, !!trip, fighting, W);
+    const { dots, pins, stretches } = marks(app, k, !!trip, fighting, W);
     const xs = spreadPins(pins.map((m) => m.x), pins.map((m) => m.w), W);
-    P.trail.innerHTML = dots + pins.map((m, j) => m.html(xs[j])).join('');
+    const roads = stretches.map((s) => `<i class="tqr ${s.cls}" style="left:${Math.round(xs[s.from])}px;width:${Math.max(0, Math.round(xs[s.to] - xs[s.from]))}px"></i>`).join('');
+    P.trail.innerHTML = dots + roads + pins.map((m, j) => m.html(xs[j])).join('');
     // A rebuild under the pointer fires no new pointerover: the tooltip is placed again, with the wording of the step now there.
     if (hoverStep !== null) {
       const el = P.trail.querySelector<HTMLElement>(`[data-i="${hoverStep}"]`);
