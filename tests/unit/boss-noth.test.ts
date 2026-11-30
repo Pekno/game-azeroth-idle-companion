@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { creatureUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { BOSS_SCRIPTS } from '../../src/sim/combat/boss-scripts/index.ts';
-import { retarget } from '../../src/sim/combat/threat.ts';
+import { addThreat } from '../../src/sim/combat/threat.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { fightIn, inert } from './helpers/area.ts';
 import { mate } from './helpers/combat.ts';
@@ -48,9 +48,41 @@ describe("Noth's Blink", () => {
     expect(f.log.some((r) => r.by === boss.id && r.kind === 'cast' && r.spell === 29208)).toBe(true);
     for (const u of [tank, mage, priest]) expect(boss.threat.get(u.id) ?? 0).toBe(0);
     // The mage is the first to build threat: Noth turns on him, off the tank.
-    boss.threat.set(mage.id, 100);
-    retarget(boss, f);
+    addThreat(boss, mage, 100);
+    f.advance(30_000);
     expect(boss.target).toBe(mage.id);
+  });
+
+  it('re-arms: a second Blink at 50 s wipes the threat again', () => {
+    const { f, boss, tank, mage } = fight();
+    f.advance(25_500);
+    addThreat(boss, tank, 4_000);
+    addThreat(boss, mage, 2_000);
+    const blinks = () => f.log.filter((r) => r.by === boss.id && r.kind === 'cast' && r.spell === 29208).length;
+    expect(blinks()).toBe(1);
+    f.advance(45_000);
+    expect(blinks()).toBe(1);
+    expect(boss.threat.get(tank.id)).toBe(4_000);
+    f.advance(51_000);
+    expect(blinks()).toBe(2);
+    for (const u of [tank, mage]) expect(boss.threat.get(u.id) ?? 0).toBe(0);
+  });
+
+  it('a dead boss does not blink and lays no Cripple', () => {
+    const { f, boss, tank } = fight();
+    f.setLife(boss, 0, null);
+    expect(boss.alive).toBe(false);
+    f.advance(60_000);
+    expect(f.log.some((r) => r.by === boss.id && r.kind === 'cast' && r.spell === 29208)).toBe(false);
+    expect(tank.auras.some((a) => a.id === CRIPPLE)).toBe(false);
+  });
+
+  it('Noth carries the two immuneMechanic auras of Blink after the cast', () => {
+    const { f, boss } = fight();
+    f.advance(25_500);
+    const blink = boss.auras.filter((a) => a.id === 29208);
+    expect(blink.length).toBeGreaterThan(0);
+    expect(CONTENT.spells[29208].effects.filter((e) => e.kind === 'aura' && e.aura === 'immuneMechanic')).toHaveLength(2);
   });
 
   it('every member of the party carries Cripple after a Blink, and none before', () => {
