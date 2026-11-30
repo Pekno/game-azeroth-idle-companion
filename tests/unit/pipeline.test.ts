@@ -127,6 +127,7 @@ import {
   type LiveRun,
   runnersSection,
   runOfTitle,
+  landOutcome,
   mergedPr,
   runWhere,
   toolLine,
@@ -2435,9 +2436,24 @@ describe('mocks: the window drawn by the game after a spec that changes it', () 
     expect(def).toContain('## A mock');
   });
 
-  it('reads a merged release pull request from GitHub, not from the land exit code (#43)', () => {
-    expect(mergedPr('{"number":9,"state":"MERGED","title":"v1.0.0: x"}')).toEqual({ number: 9, title: 'v1.0.0: x' });
-    expect(mergedPr('{"number":9,"state":"OPEN","title":"x"}')).toBeNull();
-    expect(mergedPr('not json')).toBeNull();
+  it('reads a merged release pull request from GitHub by its number, else by the issue it closes (#43)', () => {
+    const list = JSON.stringify([
+      { number: 9, title: 'v1.0.0: x', body: 'Closes #43' },
+      { number: 4, title: 'v0.9.0: old', body: '`Closes #430`' },
+    ]);
+    expect(mergedPr(list, 43)).toEqual({ number: 9, title: 'v1.0.0: x' });
+    expect(mergedPr(list, 43, 4)).toEqual({ number: 4, title: 'v0.9.0: old' });
+    expect(mergedPr(list, 44)).toBeNull();
+    expect(mergedPr(list, 43, 7)).toBeNull();
+    expect(mergedPr('not json', 43)).toBeNull();
+  });
+
+  it('decides the landing from the exit code and GitHub: merged after an error is landed, not merged stops (#43)', () => {
+    expect(landOutcome(0, false)).toBe('landed');
+    expect(landOutcome(1, true)).toBe('landed-after-error');
+    expect(landOutcome(1, false)).toBe('stop');
+    const src = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
+    expect(src).toContain('landOutcome(');
+    expect(src).toContain('if (alreadyMerged)');
   });
 });
