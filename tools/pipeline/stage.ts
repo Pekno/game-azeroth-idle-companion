@@ -84,7 +84,9 @@ import {
   onDone,
   onLabeled,
   commandText,
+  onDoneCommand,
   parseCommand,
+  parseDone,
   parseWip,
   promote,
   type Reaction,
@@ -199,6 +201,7 @@ function apply(issue: number, e: Effect | null): void {
   const edit = [...e.add.flatMap((l) => ['--add-label', l]), ...e.remove.flatMap((l) => ['--remove-label', l])];
   if (edit.length > 0) write(['issue', 'edit', String(issue), ...edit]);
   if (e.comment) post(issue, e.comment);
+  if (e.close) write(['issue', 'close', String(issue), '--reason', 'completed']);
   if (e.dispatch) {
     const d = e.dispatch;
     // A stage run from a branch under test chains on that branch (PIPELINE_REF, the workflow's own ref); on main it is main.
@@ -586,6 +589,14 @@ function route(): void {
       if (labels.includes(SPIKING)) return refuse('A spike is already running on this issue: its report comes first.');
       if (!requestSpike(issue.number, 'owner', asked.question)) return refuse(`This issue already had its ${MAX_SPIKES} spikes.`);
       return react(on, 'rocket');
+    }
+    // `/done [words]`: at `pipe:local` it closes the issue; anywhere else it answers and moves nothing (never closes or reopens).
+    const done = parseDone(body);
+    if (done) {
+      react(on, 'eyes');
+      const e = onDoneCommand(labels, done.said);
+      apply(issue.number, e);
+      return react(on, e.add.length + e.remove.length > 0 ? '+1' : 'confused');
     }
     const cmd = parseCommand(body, ev.comment.id);
     if (!cmd) {
@@ -1132,7 +1143,7 @@ switch (positionals[0]) {
       comments: { body: string }[];
     }[];
     const rows = raw.map((i) => ({ ...i, labels: i.labels.map((l) => l.name) })).filter((i) => i.labels.some((l) => l.startsWith('pipe:')));
-    const rank = (l: readonly string[]): number => (l.includes('pipe:blocked') ? 0 : approvalKind(l) && l.includes(WAIT.spec) ? 3 : approvalKind(l) ? 1 : l.includes('pipe:queued') ? 4 : 2);
+    const rank = (l: readonly string[]): number => (l.includes('pipe:blocked') ? 0 : approvalKind(l) && l.includes(WAIT.spec) ? 3 : approvalKind(l) ? 1 : l.includes('pipe:queued') ? 4 : l.includes('pipe:local') ? 5 : 2);
     let sum = 0;
     for (const i of rows.sort((a, b) => rank(a.labels) - rank(b.labels) || a.number - b.number)) {
       const total = ledgerTotal(i.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK))?.body ?? null);
