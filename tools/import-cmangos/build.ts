@@ -1874,7 +1874,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
         instanceSkin.add(s);
       }
     }
-    for (const p of d.packs) {
+    for (const p of [...d.packs, ...(d.patrols ?? [])]) {
       for (const m of p.mobs) {
         const s = skinOf(m.id);
         if (s > 0) {
@@ -2144,7 +2144,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     entries: [
       ...zones.flatMap((z) => [...z.mobs, ...(z.questMobs ?? [])].map((m) => entryOf(m.id))),
       ...questCreatures,
-      ...[...dj.dungeons, ...dj.raids].flatMap((d) => [...d.bosses.map((b) => entryOf(b.id)), ...d.bosses.flatMap((b) => (b.adds ?? []).map((m) => entryOf(m.id))), ...d.packs.flatMap((p) => p.mobs.map((m) => entryOf(m.id)))]),
+      ...[...dj.dungeons, ...dj.raids].flatMap((d) => [...d.bosses.map((b) => entryOf(b.id)), ...d.bosses.flatMap((b) => (b.adds ?? []).map((m) => entryOf(m.id))), ...[...d.packs, ...(d.patrols ?? [])].flatMap((p) => p.mobs.map((m) => entryOf(m.id)))]),
     ],
     of: { name: (entry, row) => creatureNames.get(entry) ?? ct.str(row, 'Name'), display: displayOf, looks: (r) => { const { display: _x, ...rest } = looksOf(r); return rest; } },
     bosses: { entries: [...dj.dungeons, ...dj.raids].flatMap((d) => d.bosses.map((b) => entryOf(b.id))), files: opts.bossFiles ?? [], lenient: opts.lenientBosses ?? false },

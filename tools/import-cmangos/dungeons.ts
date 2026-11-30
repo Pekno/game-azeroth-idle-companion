@@ -1,9 +1,10 @@
-import type { BossDef, DungeonDef, DungeonLayout, LayoutNode, MobLook, PackDef, RaidDef } from '../../src/content/types.ts';
+import type { BossDef, DungeonDef, DungeonLayout, LayoutNode, MobLook, PackDef, PatrolDef, RaidDef } from '../../src/content/types.ts';
 import { LAYOUT_H, LAYOUT_W } from '../../src/content/types.ts';
-import { checkEntry, composeLayout, packKinds, packLead, stepPacks, type Region, type RouteEntries, type RouteEntry, type TrashSpawn } from '../../src/content/route-steps.ts';
+import { checkEntry, composeLayout, frameToWorld, packKinds, packLead, stepPacks, type Region, type RouteEntries, type RouteEntry, type TrashSpawn } from '../../src/content/route-steps.ts';
 import { assignFloors, fromPicture, onPicture, type InstanceMaps, type MapsFile } from '../dungeon-maps/floors.ts';
 import type { Rgba } from '../lib/pixelize.ts';
 import type { DungeonConfig, ImportConfig, WingConfig } from './config.ts';
+import { patrolGroups, type PatrolGroup } from './patrols.ts';
 
 /*
  * The instances of the dump → dungeons (one per wing) and raids, with their real bosses, packs, loot and a map drawn
@@ -221,6 +222,22 @@ export interface WingReport {
   bossAdds: Record<number, number[]>;
   /** The fighters a hand-authored route's steps may pull (route-steps.ts): the packs' own spawns, on the layout's floors. */
   trash: TrashSpawn[];
+  /** The wing's real patrols (issue #37), as written in its def. */
+  patrols: PatrolLine[];
+  /** The route points whose step pulled a patroller before the patrollers were left out of the steps. */
+  lostPatrollers: Array<{ point: number; guid: number }>;
+}
+
+/** A real patrol as the report prints it. */
+export interface PatrolLine {
+  leader: number;
+  guids: number[];
+  name: string;
+  level: number;
+  /** Points of its path on the layout. */
+  points: number;
+  /** Fights within the import's scan. */
+  near: number;
 }
 
 export interface DungeonResult {
@@ -382,7 +399,7 @@ const inAreas = (areas: NonNullable<WingConfig['areas']>, p: P3) => areas.some((
 
 /* ---------- packs ---------- */
 
-interface Cluster {
+export interface Cluster {
   pts: Array<InstSpawn & { c: Creature }>;
   at: P3;
   /** A pack of the real pulls: pulled whole. */
@@ -455,7 +472,7 @@ export function mobsOf(pts: ReadonlyArray<InstSpawn & { c: Creature }>, kinds = 
  * mean), and its monsters by kind: the n spawns split among the cluster's creature entries by their share (largest remainder),
  * each kind with a loot table rolling it once per monster. Kinds with no table (coins only) take their count but give nothing.
  */
-function packDef(cl: Cluster): { def: PackDef; line: FoeLine } {
+export function packDef(cl: Cluster): { def: PackDef; line: FoeLine } {
   const entry = packLead(cl.pts);
   const c = cl.pts.find((p) => p.entry === entry)!.c;
   const w = cl.pts.reduce((s, p) => s + p.share, 0) || 1;
@@ -679,17 +696,23 @@ export function wingFloorBy(maps: InstanceMaps, map: number, cfg: Pick<WingConfi
 export function authoredWing(
   id: string,
   entry: RouteEntry,
-  o: { bosses: readonly BossDef[]; layout: DungeonLayout; trash: ReadonlyArray<InstSpawn & { c: Creature }>; trashF: readonly number[]; regions: readonly Region[]; assist: number; groups?: readonly number[][] },
-): { layout: DungeonLayout; bosses: BossDef[]; packs: PackDef[]; packLines: FoeLine[]; spawns: TrashSpawn[] } {
+  o: { bosses: readonly BossDef[]; layout: DungeonLayout; trash: ReadonlyArray<InstSpawn & { c: Creature }>; trashF: readonly number[]; regions: readonly Region[]; assist: number; groups?: readonly number[][]; patrol?: ReadonlySet<number> },
+): { layout: DungeonLayout; bosses: BossDef[]; packs: PackDef[]; packLines: FoeLine[]; spawns: TrashSpawn[]; lostPatrollers: Array<{ point: number; guid: number }> } {
   // A drawn group's first boss stands for it in the route; the others are put at its point, right after it.
   const others = new Map((o.groups ?? []).map((g) => [g[0], g.slice(1)] as const));
   const behind = new Set([...others.values()].flat());
   const entries = o.bosses.map((b) => Number(b.id.slice('npc:'.length))).filter((e) => !behind.has(e));
-  const spawns: TrashSpawn[] = o.trash.flatMap((s, i) => (o.trashF[i] >= 0 ? [{ guid: s.guid, entry: s.entry, share: s.share, wx: s.x, wy: s.y, f: o.trashF[i] }] : []));
+  const spawns: TrashSpawn[] = o.trash.flatMap((s, i) => (o.trashF[i] >= 0 ? [{ guid: s.guid, entry: s.entry, share: s.share, wx: s.x, wy: s.y, f: o.trashF[i], ...(o.patrol?.has(s.guid) ? { patrol: true as const } : {}) }] : []));
   const problems = checkEntry(entry, entries, o.layout.floors.length, new Set(spawns.map((t) => t.guid)));
   if (problems.length) throw new Error(`${id}: its route in routes.json doesn't fit the import (${problems.join('; ')}): re-edit it in the workshop's Dungeons tab or delete its entry`);
   // The entry's own radius first (the editor's « dungeon radius »), as the workshop draws and counts it, else the config's.
   const sp = stepPacks(entry, spawns, o.regions, entry.assist ?? o.assist);
+  // The patrollers a step used to pull and no longer does (the import lists them: the author may place the route again).
+  const lostPatrollers: Array<{ point: number; guid: number }> = [];
+  if (o.patrol?.size) {
+    const before = stepPacks(entry, spawns.map(({ patrol: _, ...t }) => t), o.regions, entry.assist ?? o.assist);
+    for (const [g, point] of [...before.owner].sort((a, b) => a[0] - b[0])) if (o.patrol.has(g) && !sp.owner.has(g)) lostPatrollers.push({ point, guid: g });
+  }
   const composed = composeLayout(o.layout.floors, entry, sp);
   const byGuid = new Map(o.trash.map((s) => [s.guid, s] as const));
   const bossAdds = new Map<number, BossDef['adds']>();
@@ -722,7 +745,78 @@ export function authoredWing(
     packs: defs.map((x) => x.def),
     packLines: defs.map((x) => x.line),
     spawns,
+    lostPatrollers,
   };
+}
+
+/* ---------- real patrols (issue #37) ---------- */
+
+/** Its path's points on the layout, as a point of a floor: the floors the layout shows, the frame's margin kept. */
+function onFrame(maps: InstanceMaps, f: number, p: P3): { x: number; y: number } {
+  const { u, v } = onPicture(maps.floors[f], p.x, p.y);
+  const at = (t: number, size: number) => Math.round(Math.max(EDGE, Math.min(size - EDGE, t * size)) * 10) / 10;
+  return { x: at(u, LAYOUT_W), y: at(v, LAYOUT_H) };
+}
+
+/**
+ * The wing's patrols as defs, without their `near`: each group's creatures as a pack (`packDef`, pulled whole, its walker's kind first),
+ * its path on the layout (floors as `placeLayout` takes them). A point off the layout's floors is dropped, and a patrol left with fewer than
+ * 2 points with it. `world` holds each kept point's yards, in the path's order and its floor, for `patrolNear`.
+ */
+export function placePatrols(
+  groups: readonly PatrolGroup[],
+  fighters: ReadonlyArray<InstSpawn & { c: Creature }>,
+  o: { maps: InstanceMaps; layout: DungeonLayout; floorBy?: (p: P3) => number },
+): Array<{ group: PatrolGroup; def: PatrolDef; name: string; level: number; world: Array<P3 & { f: number }> }> {
+  const byGuid = new Map(fighters.map((s) => [s.guid, s] as const));
+  const out: ReturnType<typeof placePatrols> = [];
+  for (const group of groups) {
+    const pts = group.guids.flatMap((g) => byGuid.get(g) ?? []);
+    if (!pts.length) continue;
+    const { def } = packDef({ pts, at: centroid(pts), whole: true });
+    let mobs = def.mobs.length ? def.mobs : mobsOf(pts, undefined, true);
+    const lead = `npc:${byGuid.get(group.leader)?.entry}`;
+    mobs = [...mobs.filter((m) => m.id === lead), ...mobs.filter((m) => m.id !== lead)];
+    if (!mobs.length) continue;
+    const floorOf = o.floorBy === undefined ? assignFloors(group.path, o.maps) : group.path.map(o.floorBy);
+    const path: PatrolDef['path'] = [];
+    const world: Array<P3 & { f: number }> = [];
+    group.path.forEach((p, i) => {
+      const f = o.layout.floors.findIndex((fl) => fl.map === o.maps.floors[floorOf[i]]?.uiMap);
+      if (f < 0) return;
+      path.push({ ...onFrame(o.maps, floorOf[i], p), f });
+      world.push({ x: p.x, y: p.y, z: p.z, f });
+    });
+    if (path.length < 2) continue;
+    const { name, look, level } = def;
+    out.push({ group, def: { name, look, level, mobs, path, near: [] }, name, level, world });
+  }
+  return out;
+}
+
+/** The distance in yards (2D) from a point to the segment a-b. */
+function segmentDist(px: number, py: number, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = dx * dx + dy * dy;
+  const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len));
+  return Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+}
+
+/**
+ * The fights a patrol's path passes within `scan` yards of, on the final layout: each pack or boss node's point in yards
+ * (`frameToWorld`) against the segments of the path that lie on the node's floor, `yd` rounded to 0.1. Sorted by route node.
+ */
+export function patrolNear(world: ReadonlyArray<{ x: number; y: number; f: number }>, layout: DungeonLayout, regions: readonly Region[], scan: number): PatrolDef['near'] {
+  const near: PatrolDef['near'] = [];
+  for (const n of layout.route) {
+    if ((n.t !== 'pack' && n.t !== 'boss') || n.ref == null || !regions[n.f]) continue;
+    const at = frameToWorld(regions[n.f], n.x, n.y);
+    let best = Infinity;
+    for (let i = 1; i < world.length; i++) if (world[i - 1].f === n.f && world[i].f === n.f) best = Math.min(best, segmentDist(at.x, at.y, world[i - 1], world[i]));
+    if (best <= scan) near.push({ t: n.t, ref: n.ref, yd: Math.round(best * 10) / 10 });
+  }
+  return near;
 }
 
 /* ---------- the pass ---------- */
@@ -942,28 +1036,6 @@ export function buildDungeons(input: DungeonInput): DungeonResult {
         const node = placed.layout.route.find((n) => n.t === 'pack' && n.ref === k);
         placeMobs(def.mobs, packPts[k], spotOn(regions, (p) => onLayout.get(p.guid) ?? -1, node?.f ?? 0));
       });
-      let layout = placed.layout;
-      let bosses2 = bosses;
-      let packs2 = packs;
-      let packLines2 = packLines;
-      const authored = input.routes?.[id];
-      if (authored) {
-        const a = authoredWing(id, authored, { bosses, layout, trash: fighters, trashF, regions, assist: O.assist ?? 10, groups: enc?.groups });
-        ({ layout, bosses: bosses2, packs: packs2, packLines: packLines2 } = { layout: a.layout, bosses: a.bosses, packs: a.packs, packLines: a.packLines });
-        for (const p of packs2) for (const m of p.mobs) out.lootIds.add(Number(m.loot.split(':')[1]));
-        // A boss's script summons (config `summonedAdds`): creatures with no spawn to link, its adds beside the authored ones.
-        for (const b of bosses2) {
-          const e = Number(b.id.slice('npc:'.length));
-          const mobs: PackDef['mobs'] = [];
-          for (const [se, n] of cfg.summonedAdds?.[String(e)] ?? []) {
-            const c = input.creature(se);
-            if (!c) throw new Error(`${id}: summonedAdds ${e}: creature ${se} has no template or no model in the dump`);
-            mobs.push(...mobsOf([{ guid: 0, map: d.map, x: 0, y: 0, z: 0, entry: se, share: 1, c }], [{ entry: se, n }], true));
-          }
-          if (mobs.length) b.adds = [...(b.adds ?? []), ...mobs];
-        }
-        for (const b of bosses2) for (const m of b.adds ?? []) if (m.loot !== 'empty') out.lootIds.add(Number(m.loot.split(':')[1]));
-      }
       // The linked spawns of each boss: slaves of its spawn by guid, and the spawns of a slave entry whose template names the boss, within its search range
       // (range 0: the whole map). A group of more than MAX_LINKED_ADDS (one link source) is a lair's trash, no add of its boss.
       const fighterByGuid = new Map(fighters.map((s) => [s.guid, s] as const));
@@ -984,18 +1056,54 @@ export function buildDungeons(input: DungeonInput): DungeonResult {
         for (const gr of groups) if (gr.length && gr.length <= MAX_LINKED_ADDS) for (const x of gr) linked.add(x);
         if (linked.size) bossAdds[e] = [...linked].sort((a, b) => a - b);
       }
+      // The real patrols (issue #37): the walkers' groups, left out of every step, each placed on the layout's floors.
+      const placedPatrols = placePatrols(
+        patrolGroups(fighters, input, { entries: bossEntries, guids: new Set(Object.values(bossAdds).flat()) }),
+        fighters,
+        { maps, layout: placed.layout, floorBy },
+      );
+      const patrolGuids = new Set(placedPatrols.flatMap((x) => x.group.guids));
+      let layout = placed.layout;
+      let bosses2 = bosses;
+      let packs2 = packs;
+      let packLines2 = packLines;
+      let lostPatrollers: Array<{ point: number; guid: number }> = [];
+      const authored = input.routes?.[id];
+      if (authored) {
+        const a = authoredWing(id, authored, { bosses, layout, trash: fighters, trashF, regions, assist: O.assist ?? 10, groups: enc?.groups, patrol: patrolGuids });
+        ({ layout, bosses: bosses2, packs: packs2, packLines: packLines2 } = { layout: a.layout, bosses: a.bosses, packs: a.packs, packLines: a.packLines });
+        lostPatrollers = a.lostPatrollers;
+        for (const p of packs2) for (const m of p.mobs) out.lootIds.add(Number(m.loot.split(':')[1]));
+        // A boss's script summons (config `summonedAdds`): creatures with no spawn to link, its adds beside the authored ones.
+        for (const b of bosses2) {
+          const e = Number(b.id.slice('npc:'.length));
+          const mobs: PackDef['mobs'] = [];
+          for (const [se, n] of cfg.summonedAdds?.[String(e)] ?? []) {
+            const c = input.creature(se);
+            if (!c) throw new Error(`${id}: summonedAdds ${e}: creature ${se} has no template or no model in the dump`);
+            mobs.push(...mobsOf([{ guid: 0, map: d.map, x: 0, y: 0, z: 0, entry: se, share: 1, c }], [{ entry: se, n }], true));
+          }
+          if (mobs.length) b.adds = [...(b.adds ?? []), ...mobs];
+        }
+        for (const b of bosses2) for (const m of b.adds ?? []) if (m.loot !== 'empty') out.lootIds.add(Number(m.loot.split(':')[1]));
+      }
       // The drawn groups by index in the bosses (sim/draws.ts picks one per run).
       const draws = (enc?.groups ?? []).map((gr) => gr.map((e) => bosses2.findIndex((b) => b.id === `npc:${e}`))).filter((gr) => gr.every((i) => i >= 0));
       if (draws.length !== (enc?.groups.length ?? 0)) throw new Error(`${id}: a drawn group's bosses are not all in the instance`);
-      const trashOut: TrashSpawn[] = fighters.flatMap((s, i) => (trashF[i] >= 0 ? [{ guid: s.guid, entry: s.entry, share: s.share, wx: s.x, wy: s.y, f: trashF[i] }] : []));
+      const trashOut: TrashSpawn[] = fighters.flatMap((s, i) => (trashF[i] >= 0 ? [{ guid: s.guid, entry: s.entry, share: s.share, wx: s.x, wy: s.y, f: trashF[i], ...(patrolGuids.has(s.guid) ? { patrol: true as const } : {}) }] : []));
+      // Each patrol's fights within the scan, on the final layout (authored or not).
+      const patrols = placedPatrols.map((x) => ({ ...x, def: { ...x.def, near: patrolNear(x.world, layout, regions, O.patrolScan ?? 30) } }));
+      for (const x of patrols) for (const m of x.def.mobs) if (m.loot !== 'empty') out.lootIds.add(Number(m.loot.split(':')[1]));
       if (raid) {
         const r: RaidDef = { id, name, minLevel: band[0], maxLevel: band[1], size, lockout: 'week', bosses: bosses2, packs: packs2, layout, theme };
         if (draws.length) r.draws = draws;
+        if (patrols.length) r.patrols = patrols.map((x) => x.def);
         if (zone) r.zone = zone;
         out.raids.push(r);
       } else {
         const dj: DungeonDef = { id, name, minLevel: band[0], maxLevel: band[1], theme, bosses: bosses2, packs: packs2, layout };
         if (draws.length) dj.draws = draws;
+        if (patrols.length) dj.patrols = patrols.map((x) => x.def);
         if (zone) dj.zone = zone;
         if (multi) dj.wing = wingName;
         if (size !== 5) dj.size = size;
@@ -1005,6 +1113,8 @@ export function buildDungeons(input: DungeonInput): DungeonResult {
         id, name, map: d.map, raid, band, size, zone: zoneId, theme, triggers: w.triggers.map((t) => t.id), elites: elites.length, clusters: before,
         bosses: bossLines, packs: packLines2, dropped, layout,
         dots, trash: trashOut, bossAdds,
+        patrols: patrols.map((x) => ({ leader: x.group.leader, guids: x.group.guids, name: x.name, level: x.level, points: x.def.path.length, near: x.def.near.length })),
+        lostPatrollers,
       });
     });
   }
