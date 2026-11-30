@@ -3,8 +3,8 @@ import type { Content, LootRow } from '../../src/content/types.ts';
 import { carriedCommission, commissionPlace, commissionPlaces, wornCommission } from '../../src/sim/commission.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { bestSlot } from '../../src/sim/items.ts';
-import { dressCommission, isJunk } from '../../src/sim/player.ts';
+import { bestSlot, isUpgrade } from '../../src/sim/items.ts';
+import { addBag, dressCommission, isJunk } from '../../src/sim/player.ts';
 import type { Item } from '../../src/sim/types.ts';
 import { cloneContent, trainedSave } from './helpers/content.ts';
 
@@ -168,5 +168,41 @@ describe('dressCommission', () => {
     dressCommission(g);
     expect(g.player.equipment.trinket2).toBeUndefined();
     expect(g.player.bag.map((x) => x.id)).toContain(com.id);
+  });
+
+  it('auto-equip leaves the worn commission alone in a commission place, and wears a better trinket in the other slot', () => {
+    const s = setup();
+    const { g, weak, strong, com } = game(s, s.zone);
+    g.player.bag.length = 0;
+    g.player.equipment.trinket = weak;
+    g.player.equipment.trinket2 = com;
+    const better = { ...strong, id: 'item:test-better' } as Item;
+    addBag(g, better);
+    expect(g.player.equipment.trinket2?.id).toBe(com.id);
+    expect(g.player.equipment.trinket?.id).toBe(better.id);
+    expect(g.player.bag.map((x) => x.id)).toContain(weak.id);
+  });
+
+  it('out of a commission place the same trinket takes the weaker slot as before', () => {
+    const s = setup();
+    const { g, weak, strong } = game(s, other(s));
+    g.player.bag.length = 0;
+    g.player.equipment.trinket = strong;
+    g.player.equipment.trinket2 = weak;
+    const better = { ...strong, id: 'item:test-better' } as Item;
+    addBag(g, better);
+    expect(g.player.equipment.trinket2?.id).toBe(better.id);
+    expect(g.player.bag.map((x) => x.id)).toContain(weak.id);
+  });
+
+  it('isUpgrade with no locked slot answers as before', () => {
+    const s = setup();
+    const { g, strong } = game(s, s.zone);
+    const items = Object.values(s.content.items).filter((i) => i.slot && (i.req ?? 0) <= 60).slice(0, 200) as Item[];
+    for (const it of [strong, ...items]) {
+      expect(isUpgrade(g.player, it, s.content, undefined, undefined)).toBe(isUpgrade(g.player, it, s.content));
+      expect(isUpgrade(g.player, it, s.content, undefined, [])).toBe(isUpgrade(g.player, it, s.content));
+    }
+    expect(bestSlot(g.player, strong, s.content, undefined, ['trinket', 'trinket2'])).toBeNull();
   });
 });
