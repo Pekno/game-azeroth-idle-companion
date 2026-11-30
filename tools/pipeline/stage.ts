@@ -57,6 +57,7 @@ import {
   DIFF_FILE,
   featureBranch,
   latestMarked,
+  localLeft,
   type ListedCommit,
   reviewDiff,
   workBase,
@@ -1015,7 +1016,10 @@ function finish(): void {
     return;
   }
   // The board: a feature's spec goes on to its plan, or the queue when no slot is free.
-  const moved = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  // A lone issue's release: its plan's unticked `(local)` steps park it at `pipe:local` (a batch's members are parked by the release itself).
+  const local = stage === 'release' && !isTracker(text.labels) ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
+  const version = /v\d+\.\d+\.\d+|v\d+/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[0];
+  const moved = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, version } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);

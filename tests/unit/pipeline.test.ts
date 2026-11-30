@@ -2739,3 +2739,34 @@ describe('pipe:local in the views and commands', () => {
     }
   });
 });
+
+describe('the pipeline: the release parks an issue with hand steps (#116)', () => {
+  const plan = '- [x] 1. Code\n- [ ] 2. (local) Re-import the world with `npm run import:cmangos -- build`\n- [ ] 3. Docs';
+  const step = lib.localLeft(plan)[0];
+
+  it('a lone issue passes the release at pipe:local, promoting, with its steps listed', () => {
+    const e = lib.onDone({ stage: 'release', outcome: 'pass', local: [step], version: 'v0.190.0' }, 5, ['pipe:release']);
+    expect(e?.add).toEqual([lib.LOCAL]);
+    expect(e?.promote).toBe(true);
+    expect(e?.comment).toContain('Re-import the world');
+    expect(e?.comment).toContain('v0.190.0');
+  });
+
+  it('without local steps the release clears every pipe label as before', () => {
+    const e = lib.onDone({ stage: 'release', outcome: 'pass' }, 5, ['pipe:release']);
+    expect(e?.add).toEqual([]);
+    expect(e?.remove).toEqual(['pipe:release']);
+  });
+
+  it('a batch member with a local step is parked once; a rerun posts nothing again', () => {
+    const first = lib.memberRelease(['pipe:qa'], plan, 'v0.190.0');
+    expect(first.kind).toBe('local');
+    if (first.kind === 'local') {
+      expect(first.add).toEqual([lib.LOCAL]);
+      expect(first.comment).toContain('Re-import the world');
+    }
+    expect(lib.memberRelease([lib.LOCAL], plan, 'v0.190.0')).toEqual({ kind: 'skip' });
+    expect(lib.memberRelease(['pipe:qa'], '- [x] 1. Code', 'v0.190.0')).toEqual({ kind: 'released' });
+    expect(lib.memberRelease(['pipe:qa'], null, 'v0.190.0')).toEqual({ kind: 'released' });
+  });
+});

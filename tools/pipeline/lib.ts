@@ -666,6 +666,10 @@ export interface Report {
   left?: number;
   round?: number;
   qaRound?: number;
+  /** Release: the plan's `(local)` steps still unticked; the issue is parked at `pipe:local` instead of leaving the pipeline. */
+  local?: readonly PlanStep[];
+  /** Release: the landed version, for the hand steps' comment. */
+  version?: string;
 }
 
 const RERUN_HOW = [
@@ -793,6 +797,7 @@ export function onDone(rep: Report, issue: number, labels: readonly string[], bo
       return start('build', issue, labels, { round, qaRound: qaRound + 1, feedback: 'qa' });
     case 'release':
       if (rep.outcome !== 'pass') return blocked('the release did not land.');
+      if (rep.local && rep.local.length > 0) return { ...setState(labels, [LOCAL]), comment: localNote(rep.local, rep.version ?? 'this version'), promote: true };
       return { ...setState(labels, []), promote: true };
   }
 }
@@ -2060,4 +2065,16 @@ export function tail(text: string, max: number): string {
   if (t.length <= max) return t;
   const cut = t.slice(t.length - max);
   return `[…]\n${cut.slice(cut.indexOf('\n') + 1)}`;
+}
+
+/**
+ * What a released batch member gets: its plan's unticked `(local)` steps park it at `pipe:local` with the hand steps' note
+ * (none when it is already there: a rerun posts nothing twice); no such step, the usual « released with its batch ».
+ */
+export function memberRelease(labels: readonly string[], plan: string | null, version: string): { kind: 'local'; remove: string[]; add: string[]; comment: string } | { kind: 'released' } | { kind: 'skip' } {
+  const steps = localLeft(plan);
+  if (steps.length === 0) return { kind: 'released' };
+  if (labels.includes(LOCAL)) return { kind: 'skip' };
+  const e = setState(labels, [LOCAL]);
+  return { kind: 'local', remove: e.remove, add: e.add, comment: localNote(steps, version) };
 }
