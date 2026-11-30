@@ -56,7 +56,7 @@ Part of the design docs (docs/design.md).
   A break between two pulls, the hero eating from their bag; a bag with nothing to eat or drink at a break costs `dungeon.unprepared.rep` (−2) of finder reputation, once a run. The other members bring their own food, unmetered (issue #63).
   « if you don't have food while doing a dungeon or raid, you'd have you reputation lowered as you were not prepared enough ».
 - Dungeon give-ups, difficulty and the finder's band are kept: the 3-wipe rule with no target rate (no predefined pace), re-measured after v129's Classic-length dungeons and investigated only for an outlier (one class causing most give-ups); no difficulty knob; the band stays (unlock at `minLevel − lockMargin` 3, random pick while `maxLevel + randomMaxMargin` 2 ≥ the hero's level), close to the dump's own range per dungeon.
-  13 Nov 2026 (issue #65, to measure).
+  13 Nov 2026 (issue #17; re-measured 30 Nov 2026: 26.4 % of the runs given up at 18, no outlier: no tank, healer or dungeon on 20 runs or more).
 - The off-spec inspection: each stranger's chance to notice an off-spec hero follows their mastery (a skilled player notices sooner, a weak one hardly ever, as `reactMs` does) and grows with the level, following the talent points spent (none before 10, 51 at 60); at 60 a group of average strangers calls it out in about 30 % of runs, proportionally less below.
   It is rolled once a run, at a pack or boss drawn among the route's, not at each pack: a route drawn with many small packs must not make it likelier. 23 Nov 2026 (the owner, « Once per run », built).
   13 Nov 2026 (issue #114, built).
