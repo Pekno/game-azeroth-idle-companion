@@ -93,4 +93,4 @@ Part of the simulation's docs (docs/sim.md).
     `tries` (3) only bounds that fallback's draws for one the class can use).
     Chat « Le groupe te remercie : … »; `r.prime` keeps it for the summary.
 
-- **A fleer's reinforcements** (issue #10): a pack's fleer that escapes may come back with 1 or 2 of its kind (`run.ts joinReinforcements`, beside `joinPatrol`: same kind at the fleer's level, `addFoe`, `foeIds`, `combat.names`, the chat line « {name} revient avec du renfort (n). »). Nothing is taken from the route's later packs; the extras count like a patrol's units (kills, XP, loot read `foeIds` / `onKill`). A boss or a rare rolls nothing.
+- **A fleer's reinforcements** (issue #10): a pack's fleer that escapes may come back with 1 or 2 of its kind (`run.ts joinReinforcements`, beside `joinPatrol`: same kind at the fleer's level, `addFoe`, `foeIds`, `combat.names`, the chat line « {name} revient avec du renfort (n). »). Nothing is taken from the route's later packs; the extras join `foeIds` like a patrol's units; the fight's kill, XP and loot counts are unchanged, as for a patrol (they read the node's pack). A boss or a rare rolls nothing.

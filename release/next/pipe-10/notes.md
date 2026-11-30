@@ -4,6 +4,7 @@
 
 ## Decisions
 - `escapeMs` 3000, `reinforce` [50, 35, 15], the roll on a `Rng.branch` of the fight's stream (a fight with no flee draws as before), no cap, a rare alone. An abstraction of Classic's flee-for-assistance for lack of positions (the owner, 2026-11-12: « make it leave the visible battlefield and come back with 1 or more mobs »; accepted 2026-11-30).
+- A dungeon fight's kills, XP and loot read the node's pack, so the extras join `foeIds` like a patrol's units and are not counted there (the owner's answer, 2026-11-30: « in a dungeon's `foeIds`, like a patrol »); the plan's step-4 test of the run's kill count is set aside.
 - The chat line « revient avec du renfort (n) » is the planner's wording; no line when it leaves.
 
 ## Open

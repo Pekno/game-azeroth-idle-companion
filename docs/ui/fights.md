@@ -17,8 +17,8 @@ Part of the UI and rendering docs (docs/ui.md).
   against a melee victim it holds (a monster that stood back or fled comes in to its spot).
   A Stoneclaw totem (`totem:<owner>:earth`) is such a victim: the monster walks to its spot + reach (`FightIn.totems`) and faces it (2026-11-29, issue #13).
   **Ranged**: it steps `STAND_BACK` (24 px, never past x 300) behind its spot over `STEP_BACK_MS` and holds there, whoever its victim is; to melee it eases in over `closeMs`.
-  **Flee**: it runs right `FLEE_PX` (40 px) at `FLEE_SPEED` (0.05 px/ms), mills about within `MILL_PX` of there on cosmetic `fxRng` (never a sim stream), and when the engine's flee ends (`mode` back) walks back to its place over `closeMs`;
-  `FoeAct.fleeing` runs 0..1 over `CONFIG.combat.creature.fleeMs`.
+  **Flee**: it runs right, from its shift to past the canvas's right edge (the live view width), in exactly `CONFIG.combat.creature.escapeMs` from the `flee` record, stays off screen while the sim says `away` (no plate, no target), and when the engine's flee ends (`mode` back) walks in from the right edge to its place, with its reinforcements;
+  `FoeAct.fleeing` runs 0..1 over `escapeMs`.
   A fallen monster lies where it fell.
   `FoeAct.walking`, `trod` (the ground it covered, summed per monster) and `right` are per monster.
   **A melee member runs to the monster they fight** (`ownFoe`: their unit's target through `FightIn.victim`, the front monster when it is down or they fight none), and follows a fleeing one (`chase`) at up to `RUN_SPEED`, never in a jump.

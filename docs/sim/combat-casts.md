@@ -64,7 +64,7 @@ Part of the simulation's docs (docs/sim.md).
   (5) **areas**, below.
   The estimate (`estimate.ts`) prices none of it yet (P5).
 - **Flee** (2026-11-07, P3 of the ranged-casters plan; `fight.ts lowLife` / `startFlee` / `onFleeEnd` / `chaseAt`, `combat.creature.fleeMs` 10000): the core's EventAI FLEE_FOR_ASSIST runs `DoFlee` -> `SetInPanic(CreatureFamilyFleeDelay)`: the creature stops its cast, runs for 10 s with no call for help (no add), its combat actions stop, then it returns after its victim;
-  the event is not repeatable.
+  the event is not repeatable. Since issue #10 the run has a window, a roll and a return: see `docs/sim/combat-engine.md`.
   `strike` is the one place a foe's hp drops (blows, spells, periodic ticks, damage shields, area spells all end there), and after every blow that leaves a creature alive it calls `lowLife(u)`: under `ranged.meleeBelow` % of its life a ranged creature sets `ranged.off` for good and re-reads its mode;
   under `CreatureDef.flee` % and `!fled` it calls `startFlee`: `fled = true`, `fleeUntil = now + fleeMs`, `cancelCast` (no lockout, as the stun does it), `queuedSwing` cleared, one `'flee'` record (`by` = `to` = the creature, spell 0), a `'fleeEnd'` event.
   While `fleeUntil > now` `blocked()` treats it like a stun (the three swing chains re-schedule at `fleeUntil`), `aiAct` asks again at `fleeUntil` and `onAi` returns;
