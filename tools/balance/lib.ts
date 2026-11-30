@@ -3074,13 +3074,13 @@ export interface RepFarmArm {
   /**
    * What a farmer of that faction has done before farming, the gates of its drops (the loot conditions, #168): quests rewarded (`done`:
    * Timbermaw Ally before the Deadwood Headdress Feathers, Winterfall Activity before the Winterfall Spirit Beads) and items carried
-   * (`carry`: the Argent Dawn Commission before the Scourgestones).
+   * (`carry`: the Argent Dawn Commission, put in the bag; the hero's `dressCommission` wears it on the first tick where the loot asks for it, #34).
    */
   done?: string[];
   carry?: string[];
 }
 
-/** The Argent Dawn farmer: the commission's quest done, the commission in the bag (the Scourgestones drop only to its holder). */
+/** The Argent Dawn farmer: the commission's quest done, the commission in the bag (the Scourgestones drop only to its wearer: `dressCommission` puts it on, with `autoEquip` on, which these arms leave at its default). */
 const ARGENT_GATES = { done: ['quest:5401'], carry: ['item:12846'] };
 
 export const REP_FARM_ARMS: readonly RepFarmArm[] = [

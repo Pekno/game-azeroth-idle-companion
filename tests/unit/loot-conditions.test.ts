@@ -48,10 +48,10 @@ describe('CondFolder: the leaves', () => {
     expect(fold(c, 3, e).folded).toBe(true);
   });
 
-  it('reads the Argent Dawn Commission as holding one of the items that give the aura the world has', () => {
+  it('reads the Argent Dawn Commission as wearing one of the items that give the aura the world has', () => {
     const c = { 1: cond(10) };
-    expect(fold(c, 1).folded).toEqual({ any: [{ holds: 'item:12846', count: 1 }, { holds: 'item:13209', count: 1 }] });
-    expect(fold(c, 1, { hasItem: (x) => x === 12846 }).folded).toEqual({ holds: 'item:12846', count: 1 });
+    expect(fold(c, 1).folded).toEqual({ any: [{ wears: 'item:12846' }, { wears: 'item:13209' }] });
+    expect(fold(c, 1, { hasItem: (x) => x === 12846 }).folded).toEqual({ wears: 'item:12846' });
     expect(fold(c, 1, { hasItem: () => false }).folded).toBe(false);
   });
 

@@ -13,7 +13,7 @@ import { Cols } from './cols.ts';
  *   6  TEAM            469 Alliance, 67 Horde                        → { side }
  *   7  SKILL           value1 SkillLine, value2 minimum              → { skill, min }, a skill line the game has no profession for is never met
  *   2  ITEM, 23 ITEM_WITH_BANK (≥ value2), 16 NOITEM, 24 NOITEM_WITH_BANK (< value2) → { holds, count } (the sim has no bank)
- *   10 AD_COMMISSION_AURA                                            → holds one of the items whose equip spell gives the aura (the owner: held counts)
+ *   10 AD_COMMISSION_AURA                                            → { wears } one of the items whose equip spell gives the aura (the aura is the worn item's: #34; #168 first played it as held)
  *   8 QUESTREWARDED, 9 QUESTTAKEN, 22 QUEST_NONE (not taken, not rewarded) → { quest, state }; a quest the world doesn't keep is never taken or rewarded
  *   4  AREAID          value1 area, value2 0 in / 1 not in           → { zone } (a zone's own area id); any other area is never met
  *   every other type (a player aura, an instance script, a PvP rank, a holiday inside a compound…): never met (the owner: « never drop »).
@@ -48,7 +48,7 @@ const KIND: Record<number, string> = { 6: 'side', 7: 'skill', 2: 'item', 23: 'it
 /** The names of the leaf types the fold never meets, for the report's reasons. */
 const NEVER: Record<number, string> = { 1: 'a player or target aura', 3: 'a spell known', 5: 'a reputation rank', 11: 'a PvP rank', 12: 'a holiday or world event', 18: 'an instance script', 26: 'a holiday' };
 
-/** The auras of the Argent Dawn Commission (CONDITION_AD_COMMISSION_AURA: Argent Dawn Commission, Seal of the Dawn, Rune of the Dawn, Champion of the Dawn ×2). */
+/** The items whose worn aura is the Argent Dawn Commission's (CONDITION_AD_COMMISSION_AURA, read as `wears`: Argent Dawn Commission, Seal of the Dawn, Rune of the Dawn, Champion of the Dawn ×2). */
 export const COMMISSION_AURAS = [17670, 23930, 24198, 29112, 29113] as const;
 
 /** The dump's conditions by entry. */
@@ -180,7 +180,7 @@ export class CondFolder {
           never.add('an Argent Dawn Commission the world has no item for');
           return false;
         }
-        return or(held.map((e) => this.holds(e, 1, never)));
+        return or(held.map((e) => ({ wears: `item:${e}` })));
       }
       case 8:
       case 9:
