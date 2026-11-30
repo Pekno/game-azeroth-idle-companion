@@ -38,6 +38,7 @@ import {
   fetchAssets,
   checksVerdict,
   type PrCheck,
+  attempt,
 } from './lib.ts';
 import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
 import { takeGateLock } from './lock.ts';
@@ -439,11 +440,17 @@ async function stage3(branchArg: string | undefined): Promise<void> {
   // The main checkout follows.
   if (dry) console.log(`[dry-run] (in ${main}) git switch main && git pull --ff-only`);
   else {
-    if (currentBranch(main) !== 'main') git(['switch', 'main'], main);
-    git(['pull', '--ff-only'], main);
-    // Git moved the tracked files only: the pictures follow the lock the new main names.
-    if (!fetchAssets(main)) console.log('The client\'s pictures could not be fetched in the main checkout: npm run assets:fetch there.');
-    console.log(`${main} is on main at ${git(['rev-parse', '--short', 'HEAD'], main)}`);
+    // The merge is what counts: a checkout that cannot follow (uncommitted changes the pull would overwrite) is said and skipped (#43).
+    const followed = attempt(() => {
+      if (currentBranch(main) !== 'main') git(['switch', 'main'], main);
+      git(['pull', '--ff-only'], main);
+    });
+    if (followed) console.log(`The version is merged, but ${main} could not follow main (${followed}): commit or stash its changes there, then git pull --ff-only.`);
+    else {
+      // Git moved the tracked files only: the pictures follow the lock the new main names.
+      if (!fetchAssets(main)) console.log('The client\'s pictures could not be fetched in the main checkout: npm run assets:fetch there.');
+      console.log(`${main} is on main at ${git(['rev-parse', '--short', 'HEAD'], main)}`);
+    }
   }
 
   if (version === '' || !m) {

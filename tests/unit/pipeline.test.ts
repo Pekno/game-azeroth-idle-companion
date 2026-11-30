@@ -127,6 +127,7 @@ import {
   type LiveRun,
   runnersSection,
   runOfTitle,
+  mergedPr,
   runWhere,
   toolLine,
 } from '../../tools/pipeline/lib.ts';
@@ -2432,5 +2433,11 @@ describe('mocks: the window drawn by the game after a spec that changes it', () 
     expect(brief).toContain('the spec');
     const def = readFileSync(join(import.meta.dirname, '..', '..', '.claude', 'agents', 'spiker.md'), 'utf8');
     expect(def).toContain('## A mock');
+  });
+
+  it('reads a merged release pull request from GitHub, not from the land exit code (#43)', () => {
+    expect(mergedPr('{"number":9,"state":"MERGED","title":"v1.0.0: x"}')).toEqual({ number: 9, title: 'v1.0.0: x' });
+    expect(mergedPr('{"number":9,"state":"OPEN","title":"x"}')).toBeNull();
+    expect(mergedPr('not json')).toBeNull();
   });
 });

@@ -1877,6 +1877,19 @@ export function withShots(report: string, urls: ReadonlyMap<string, string>): st
   });
 }
 
+/**
+ * The release's pull request when GitHub says it is merged (`gh pr view <branch> --json number,state,title`), else null: the
+ * release reads what landed from GitHub, not from `--land`'s exit code, which a failure after the merge turns red (#43).
+ */
+export function mergedPr(json: string): { number: number; title: string } | null {
+  try {
+    const pr = JSON.parse(json) as { number?: unknown; state?: unknown; title?: unknown };
+    return pr.state === 'MERGED' && typeof pr.number === 'number' ? { number: pr.number, title: typeof pr.title === 'string' ? pr.title : '' } : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The tail of a long output, cut at a line, for a comment: the end is where a gate says why it failed. */
 export function tail(text: string, max: number): string {
   const t = text.trimEnd();

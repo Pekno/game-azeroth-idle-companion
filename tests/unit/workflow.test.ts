@@ -38,7 +38,7 @@ import {
   upperDrive,
   worktreePath,
 } from '../../tools/workflow/lib.ts';
-import { checksVerdict, excludeLines, staleMainBefores } from '../../tools/workflow/lib.ts';
+import { attempt, checksVerdict, excludeLines, staleMainBefores } from '../../tools/workflow/lib.ts';
 import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
@@ -775,5 +775,14 @@ describe("workflow: the cache keeps the newest versions' base climb (#46)", () =
     expect(staleMainBefores(files, 1)).toEqual(['main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json']);
     expect(staleMainBefores(['main-v0.177.0-climb.json', 'pipeline-progress.json'])).toEqual([]);
     expect(readFileSync('.github/workflows/pipeline-runner.yml', 'utf8')).toContain('main-before.ts --prune');
+  });
+
+  it('says a failed step instead of throwing it (the main checkout that cannot fast-forward, #43)', () => {
+    expect(attempt(() => {})).toBeNull();
+    expect(
+      attempt(() => {
+        throw new Error('error: Your local changes would be overwritten by merge');
+      }),
+    ).toContain('local changes');
   });
 });

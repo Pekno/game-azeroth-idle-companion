@@ -67,6 +67,16 @@ export function checksVerdict(checks: readonly PrCheck[]): { ok: boolean; lines:
   return { ok: true, lines: [`Checks: ${checks.map((c) => `${c.name} ${c.bucket === 'pass' ? 'passed' : 'skipped'}`).join(', ')}.`] };
 }
 
+/** Runs `fn`; null when it worked, else the reason it threw (said by the caller, never fatal). */
+export function attempt(fn: () => void): string | null {
+  try {
+    fn();
+    return null;
+  } catch (e) {
+    return (e instanceof Error ? e.message : String(e)).trim().slice(0, 400) || 'unknown error';
+  }
+}
+
 /** `npm <args>`: npm is a .cmd on Windows, so it goes through the shell (fixed arguments only). */
 export function npm(args: readonly string[], cwd: string): number {
   const r = spawnSync(`npm ${args.join(' ')}`, { cwd, stdio: 'inherit', shell: true });
