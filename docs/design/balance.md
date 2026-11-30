@@ -11,6 +11,7 @@ Hours are game time at ×1, unless a line says « real ».
 The cardinal rule (the owner, 2026-11-07, « as the cardinal rule we try to align with WOW CLASSIC as much as possible, so tune to 1 »):
 - The sim uses Classic's own formulas and the dump's own values: the XP of `MaNGOS::XP::Gain`, the stacking rules of the CMaNGOS core, the monsters' own spell lists, Classic's durability, Classic's reputation scale.
 - A multiplier or a gate that Classic does not have is removed, not tuned: `spellK` went back to 1 (v108), then `xp.share`, `coins.share`, `loot.gearShare`, the rare's ×1.5, the per-objective factor, the random dungeon's bonus and the dungeon XP fractions were removed (v121, 2026-11-12).
+- **Class leftovers (issue #12, 2026-11-30):** Classic's rules built, no number tuned: Rend in the warrior's DPS builds (Cleave drops to the 11th line), the solo warlock's Drain Life, the wands' schools, the melee DPS shaman. The climb and dungeon moves they cause are measured by the batch gate (`notes.md` `## Measured`), not tuned away; the rogue's poison (+26 to 31 %) and the mage and shaman review wait for #1's talent trees.
 - **There is no target pace.** `scale.climb` no longer sets a target; it only paces guild members' climbs. The balance report reads the climb against Classic's `/played` to 60 (`CLASSIC_REF` in `tools/balance/lib.ts`):
   - 100–120 h for the most efficient players, 145–190 h on average, 240–336 h for a new player;
   - the level reached at half the hours: 42–44.

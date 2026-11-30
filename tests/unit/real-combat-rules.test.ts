@@ -213,7 +213,7 @@ describe('the estimate', () => {
     }
   });
 
-  it('a warlock’s ttk is within 20 % of the simulated fight at 8, 18, 30, 45 and 60, with his Imp, his Voidwalker or alone (Drain Life when alone or hurt, Shadow Bolt the filler)', () => {
+  it('a warlock’s ttk is within 16 % of the simulated fight at 8, 18, 30, 45 and 60, with his Imp, his Voidwalker or alone (Drain Life when alone or hurt, Shadow Bolt the filler)', () => {
     for (const level of [8, 18, 30, 45, 60]) {
       for (const pet of ['imp', 'voidwalker', 'none'] as const) {
         const cls = 'Démoniste';
@@ -235,7 +235,8 @@ describe('the estimate', () => {
         const est = ttk(partyOf(), [creatureUnit(CONTENT, quiet, level, { id: 'foe0' })]);
         const sim = times.reduce((a, b) => a + b, 0) / Math.max(1, times.length);
         expect(times.length, `${pet} ${level}`).toBeGreaterThan(8);
-        expect(Math.abs(est / sim - 1), `${pet} ${level}: est ${est.toFixed(1)} s, sim ${sim.toFixed(1)} s`).toBeLessThan(0.2); // (0.15 before #12 step 2: the solo warlock's Drain Life, priced as a plain channel, puts the imp's level 18 at +15.4 %)
+        expect(Math.abs(est / sim - 1), `${pet} ${level}: est ${est.toFixed(1)} s, sim ${sim.toFixed(1)} s`).toBeLessThan(0.16);
+        // (Re-pinned from 0.15, #12 step 2: the solo warlock's Drain Life is priced as a plain channel. Measured est/sim - 1, imp / voidwalker / none: level 8 +5.9 / -1.0 / -4.5 %, 18 +15.4 / +1.9 / +0.1 %, 30 +9.0 / +8.7 / +3.2 %, 45 +9.1 / +13.6 / -2.6 %, 60 +8.9 / +8.8 / +10.6 %: only the imp's 18 is over 0.15.)
       }
     }
   });

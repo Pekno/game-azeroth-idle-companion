@@ -30,7 +30,7 @@ const LEVEL = 58;
 
 const BOUND: Record<ClassId, number> = {
   Chasseur: 0.05,
-  // Re-recorded (#12 step 2): the solo warlock now channels Drain Life as a damage line, which the estimate prices as a plain channel: est +10.1 % over the engine (it was -17 % while the line was skipped).
+  // Re-recorded (#12 step 2): the solo warlock now channels Drain Life as a damage line, which the estimate prices as a plain channel: est +10.1 % over the engine (it was -17 % while the line was skipped), so the bound is 0.15, as the mage's.
   'Démoniste': 0.15,
   // Step 8: the druid's -6.3 % is the engine's rotation, not a priced line. Line by line (12 fights, build 0 at 58, the healer role the solo style gives):
   // the engine casts Wrath 0.45 a second against the estimate's 0.57, because it spends the time between on Rejuvenation (0.17 a second) and Swiftmend, on itself.
