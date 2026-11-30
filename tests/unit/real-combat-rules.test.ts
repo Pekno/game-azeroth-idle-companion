@@ -145,7 +145,7 @@ describe('the healer', () => {
 
 describe('the pulls', () => {
   it('a tank-style hero alone pulls one; two when a healer stands behind', () => {
-    const g = game(1, { cls: 'Guerrier', race: 'humain', level: 20 });
+    const g = game(1, { cls: 'Guerrier', race: 'humain', level: 20, role: 'tank' });
     expect(g.hero.style).toBe('tank');
     expect(zonePull(g)).toBe(CONFIG.combat.pull.tank);
     expect(CONFIG.combat.pull.tank).toBe(1);
@@ -161,7 +161,9 @@ describe('a par teammate against a hero in the same doll', () => {
   it('deals, on average over people of different gear, within 20 % of a hero in the same doll of real items (picked by value), at 20 and 60, for every class', () => {
     for (const level of [20, 60]) {
       for (const cls of CLASSES) {
-        const role = soloStyle(classRoles(CONTENT, cls)) as Role;
+        const roles = classRoles(CONTENT, cls);
+        // The pre-#26 solo roles (heal, else tank), where the 30 % bound was measured.
+        const role = (roles.includes('heal') ? 'heal' : roles.includes('tank') ? 'tank' : soloStyle(roles)) as Role;
         // (Two people of one level differ by their items: the mean of a few is what stays near the hero's.)
         let a = 0;
         let b = 0;
@@ -200,8 +202,10 @@ describe('the estimate', () => {
   it('ttk is within 30 % of the simulated solo fight for every class at 20 and 45, a hero in a green doll', () => {
     for (const level of [20, 45]) {
       for (const cls of CLASSES) {
-        const role = soloStyle(classRoles(CONTENT, cls)) as Role;
-        const g = game(1, { cls, race: RACE_OF[cls], level, spells: null, equipment: dollOf(CONTENT, cls, level, 'green', role) });
+        const roles = classRoles(CONTENT, cls);
+        // The pre-#26 solo roles (heal, else tank), where the 30 % bound was measured.
+        const role = (roles.includes('heal') ? 'heal' : roles.includes('tank') ? 'tank' : soloStyle(roles)) as Role;
+        const g = game(1, { cls, race: RACE_OF[cls], level, spells: null, role, equipment: dollOf(CONTENT, cls, level, 'green', role) });
         const quiet = { ...creatureNamed('Young Wolf'), level: [level, level] as [number, number], hp: [level * 60, level * 60] as [number, number], dmg: [0, 0] as [number, number], ap: 0, armor: level * 15, spells: null };
         const times: number[] = [];
         // (A warlock fights with his Imp, who casts Firebolt from his own rotation: it is in the party, simulated and estimated.)

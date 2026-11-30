@@ -13,7 +13,8 @@ import { CONTENT, game } from './helpers/content.ts';
  */
 
 const heroAt = (cls: string, level: number): Unit => {
-  const g = game(1, { cls, race: RACE_OF[cls], level, equipment: dollOf(CONTENT, cls, level, 'blue') });
+  const role = cls === 'Guerrier' ? 'tank' : 'dps'; // (the warrior's old default spec)
+  const g = game(1, { cls, race: RACE_OF[cls], level, role, equipment: dollOf(CONTENT, cls, level, 'blue', role) });
   return heroUnitOf(g);
 };
 
