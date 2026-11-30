@@ -430,6 +430,8 @@ export interface ClassSpellLine {
   talent?: number;
   /** A racial spell of Classic (the Dwarf priest's Fear Ward): the races (`RaceDef.id`) that have it; absent, every race of the class. */
   races?: string[];
+  /** The `TalentTab.id` the client files the line under (`SkillLineAbility`); absent: « Général ». Filled by a later import. */
+  tree?: number;
 }
 
 /** A demon's ability lines by rank (the importer's `petSpells`): in rotation priority order. */

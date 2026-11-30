@@ -45,6 +45,7 @@ describe('the talent content', () => {
   });
 
   it('refuses a tab whose class is unknown, or a class without exactly three tabs', () => {
+    expect(broken((c) => void (line(c, 'Mage', 'Fireball').tree = 9001))).toMatch(/classSpells\.Mage\.lines\[\d+\]\.tree/);
     expect(broken((c) => void (c.talentTabs[0].cls = 'Nobody'))).toMatch(/talentTabs\[0\]\.cls/);
     expect(broken((c) => void c.talentTabs.pop())).toMatch(/talentTabs\.Mage: expected exactly three tabs/);
     expect(broken((c) => void (c.talentTabs[1].order = 0))).toMatch(/two tabs of order 0/);
