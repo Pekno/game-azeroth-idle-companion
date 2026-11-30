@@ -149,6 +149,10 @@ Part of the design docs (docs/design.md).
   The owner, on whether tooling should keep taking a `vNN`: « No I don't agree vNN are for game changes only, invisible to players ». Before it, v158 to v160 were three versions of pipeline tooling titled « En coulisses ».
   The test is the fragments: no line for the player in any `changelog.md`, no version. Such a branch still lands as one pull request and one squash commit with its notes, so `git log` carries its decisions; it gets no changelog entry, no tag, no milestone.
 
+- An issue whose last step needs the owner's machine ships its code and waits at `pipe:local` (30 Nov 2026, issue #116). The owner, on #34 (a build that needs a CMaNGOS re-import no runner can run): « Split: pipeline + import and then introduce a new state of issues where "local" manipulation are needed, like new asset import, Cmangos, ect... ».
+  A plan step titled `(local)` is skipped by the build script, the fragment says `Refs #n`, the release leaves the issue open at `pipe:local` (no slot, not a stop of its batch) with the hand steps listed, and `/done [words]` closes it. A batch's release used to close #34 although its notes said `Refs`, so `withClosesAll` leaves out an issue with hand steps. On autopilot a plan whose only blocker is a `(local)` step is `go`.
+  **Two labels, not one:** `needs: local` is a flag that blocks a refine or plan before it runs (the owner answers in a session); `pipe:local` is a state after the release. One label whose meaning depended on the stage would rest on the plan being right, and the two are set by different hands (the owner, the release).
+
 ## Rejected
 
 - Feature leads as background sessions of their own (`claude --bg --agent`), 15 Nov 2026: they survive the manager closing, but their questions and permission prompts show in the agents view, not in the manager conversation, so there would still be two places to watch.
