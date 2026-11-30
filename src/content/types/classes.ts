@@ -50,6 +50,11 @@ export interface HeroClassDef {
    */
   rotations?: Partial<Record<Role, string[]>>;
   /**
+   * For each talent line (a line whose `ClassSpellLine.talent` is set) listed in one of the class's `rotations`: `"push"` lets it
+   * push the last line off a full role bar, `"room"` gives it only the slots the other lines leave free (`sim/bar.ts` `rotationOf`).
+   */
+  talentLines?: Record<string, 'push' | 'room'>;
+  /**
    * The suggested talent builds of each role, 1 to 3 variants: an ordered list of picks `"Talent Name:n"` (n points into that
    * talent, whose name is unique within the class), 51 points in all, each prefix a legal set. A person's variant is chosen by
    * their name and they hold the first `talentPoints[level]` points of it (sim/talents.ts npcTalents); the headless pilot spends

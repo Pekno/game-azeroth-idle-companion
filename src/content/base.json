@@ -90,6 +90,7 @@
           "tank": ["Charge", "Bloodrage", "Battle Shout", "Shield Block", "Taunt", "Last Stand", "Shield Slam", "Sunder Armor", "Thunder Clap", "Revenge", "Heroic Strike", "Concussion Blow", "Execute"],
           "dps": ["Charge", "Bloodrage", "Battle Shout", "Death Wish", "Bloodthirst", "Mortal Strike", "Execute", "Overpower", "Rend", "Whirlwind", "Sweeping Strikes", "Sunder Armor", "Heroic Strike", "Cleave"]
         },
+        "talentLines": { "Death Wish": "push", "Bloodthirst": "push", "Mortal Strike": "push", "Sweeping Strikes": "push", "Shield Slam": "push", "Last Stand": "room", "Concussion Blow": "room" },
         "builds": {
           "tank": [
             { "picks": ["Shield Specialization:5", "Anticipation:5", "Improved Bloodrage:2", "Toughness:5", "Last Stand:1", "Improved Shield Block:3", "Defiance:5", "Improved Taunt:2", "Improved Shield Wall:2", "Concussion Blow:1", "Shield Slam:1", "Deflection:5", "Improved Heroic Strike:3", "Improved Rend:3", "Improved Thunder Clap:3", "Improved Charge:2", "Improved Overpower:2", "Tactical Mastery:1"], "rotation": ["Charge", "Bloodrage", "Battle Shout", "Shield Block", "Taunt", "Last Stand", "Shield Slam", "Sunder Armor", "Revenge", "Heroic Strike", "Thunder Clap", "Concussion Blow", "Execute", "Disarm"] },
@@ -113,6 +114,7 @@
           "heal": ["Blessing of Wisdom", "Seal of Righteousness", "Divine Favor", "Lay on Hands", "Blessing of Protection", "Holy Shock", "Holy Light", "Flash of Light", "Judgement", "Hammer of Justice"],
           "dps": ["Blessing of Might", "Seal of Command", "Seal of Righteousness", "Lay on Hands", "Blessing of Protection", "Hammer of Wrath", "Judgement", "Consecration", "Hammer of Justice", "Flash of Light", "Repentance"]
         },
+        "talentLines": { "Seal of Command": "push", "Holy Shock": "push", "Divine Favor": "push", "Consecration": "push", "Holy Shield": "push", "Blessing of Sanctuary": "room", "Repentance": "room" },
         "builds": {
           "tank": [{ "picks": ["Improved Devotion Aura:5", "Redoubt:5", "Precision:3", "Toughness:5", "Shield Specialization:3", "Anticipation:5", "Blessing of Kings:1", "Improved Hammer of Justice:3", "Blessing of Sanctuary:1", "Holy Shield:1", "Benediction:5", "Improved Blessing of Might:5", "Deflection:5", "Improved Judgement:2", "Vindication:2"], "rotation": ["Righteous Fury", "Blessing of Sanctuary", "Blessing of Might", "Seal of Righteousness", "Holy Shield", "Lay on Hands", "Blessing of Protection", "Holy Light", "Judgement", "Hammer of Justice", "Flash of Light"] }, { "picks": ["Improved Devotion Aura:5", "Redoubt:5", "Precision:3", "Toughness:5", "Shield Specialization:3", "Anticipation:5", "Blessing of Kings:1", "Improved Hammer of Justice:3", "Blessing of Sanctuary:1", "Reckoning:5", "Holy Shield:1", "One-Handed Weapon Specialization:5", "Benediction:5", "Improved Blessing of Might:4"], "rotation": ["Righteous Fury", "Blessing of Sanctuary", "Blessing of Might", "Seal of Righteousness", "Holy Shield", "Lay on Hands", "Blessing of Protection", "Holy Light", "Judgement", "Hammer of Justice", "Flash of Light"] }],
           "heal": [{ "picks": ["Divine Intellect:5", "Divine Strength:5", "Improved Seal of Righteousness:2", "Healing Light:3", "Improved Lay on Hands:2", "Consecration:1", "Illumination:5", "Improved Blessing of Wisdom:2", "Divine Favor:1", "Holy Power:5", "Holy Shock:1", "Improved Devotion Aura:5", "Toughness:5", "Blessing of Kings:1", "Anticipation:5", "Redoubt:3"], "rotation": ["Blessing of Wisdom", "Seal of Righteousness", "Divine Favor", "Lay on Hands", "Blessing of Protection", "Holy Shock", "Holy Light", "Flash of Light", "Judgement", "Hammer of Justice"] }],
@@ -129,6 +131,7 @@
         "rotations": {
           "dps": ["Hunter's Mark", "Rapid Fire", "Bestial Wrath", "Intimidation", "Trueshot Aura", "Serpent Sting", "Aimed Shot", "Multi-Shot", "Arcane Shot", "Mend Pet", "Raptor Strike", "Volley", "Scorpid Sting", "Feign Death"]
         },
+        "talentLines": { "Bestial Wrath": "push", "Trueshot Aura": "push", "Aimed Shot": "push", "Intimidation": "room" },
         "builds": {
           "dps": [
             { "picks": ["Efficiency:5", "Lethal Shots:5", "Aimed Shot:1", "Improved Arcane Shot:5", "Mortal Shots:5", "Barrage:3", "Improved Serpent Sting:1", "Ranged Weapon Specialization:5", "Trueshot Aura:1", "Monster Slaying:3", "Humanoid Slaying:3", "Deflection:4", "Survivalist:5", "Savage Strikes:2", "Surefooted:3"], "rotation": ["Hunter's Mark", "Tranquilizing Shot", "Rapid Fire", "Trueshot Aura", "Serpent Sting", "Multi-Shot", "Arcane Shot", "Aimed Shot", "Mend Pet", "Raptor Strike", "Feign Death", "Volley", "Scorpid Sting"] },
@@ -148,6 +151,7 @@
         "rotations": {
           "dps": ["Premeditation", "Garrote", "Cheap Shot", "Slice and Dice", "Evasion", "Adrenaline Rush", "Blade Flurry", "Cold Blood", "Eviscerate", "Rupture", "Kick", "Kidney Shot", "Sinister Strike", "Riposte", "Ghostly Strike", "Hemorrhage", "Preparation", "Feint"]
         },
+        "talentLines": { "Premeditation": "push", "Adrenaline Rush": "push", "Blade Flurry": "push", "Cold Blood": "push", "Riposte": "push", "Ghostly Strike": "push", "Hemorrhage": "push", "Preparation": "push" },
         "builds": {
           "dps": [
             { "picks": ["Improved Sinister Strike:2", "Lightning Reflexes:5", "Precision:5", "Deflection:5", "Riposte:1", "Dual Wield Specialization:5", "Sword Specialization:5", "Blade Flurry:1", "Weapon Expertise:2", "Aggression:3", "Adrenaline Rush:1", "Malice:5", "Improved Eviscerate:3", "Ruthlessness:3", "Murder:2", "Improved Slice and Dice:3"], "rotation": ["Garrote", "Kick", "Slice and Dice", "Evasion", "Adrenaline Rush", "Blade Flurry", "Eviscerate", "Sinister Strike", "Riposte", "Cheap Shot", "Kidney Shot", "Feint"] },
@@ -165,6 +169,7 @@
           "heal": ["Power Word: Fortitude", "Divine Spirit", "Power Infusion", "Shackle Undead", "Power Word: Shield", "Renew", "Inner Focus", "Greater Heal", "Flash Heal", "Heal", "Lesser Heal", "Prayer of Healing", "Smite"],
           "dps": ["Power Word: Fortitude", "Inner Fire", "Shadowform", "Vampiric Embrace", "Power Infusion", "Inner Focus", "Shackle Undead", "Power Word: Shield", "Shadow Word: Pain", "Mind Blast", "Mind Flay", "Silence", "Holy Fire", "Smite", "Flash Heal", "Fade"]
         },
+        "talentLines": { "Shadowform": "push", "Vampiric Embrace": "push", "Power Infusion": "push", "Inner Focus": "push", "Mind Flay": "push", "Divine Spirit": "push", "Silence": "room" },
         "builds": {
           "heal": [
             { "picks": ["Improved Renew:3", "Holy Specialization:5", "Divine Fury:5", "Inspiration:3", "Blessed Recovery:1", "Improved Healing:3", "Wand Specialization:5", "Improved Power Word: Fortitude:2", "Improved Power Word: Shield:3", "Silent Resolve:1", "Inner Focus:1", "Meditation:3", "Mental Agility:5", "Divine Spirit:1", "Spiritual Guidance:5", "Spiritual Healing:5"], "rotation": ["Power Word: Fortitude", "Divine Spirit", "Power Word: Shield", "Renew", "Shackle Undead", "Greater Heal", "Flash Heal", "Heal", "Prayer of Healing", "Smite", "Lesser Heal", "Inner Fire"] },
@@ -193,6 +198,7 @@
           "heal": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"],
           "dps": ["Lightning Shield", "Elemental Mastery", "Stormstrike", "Healing Wave", "Flame Shock", "Chain Lightning", "Earth Shock", "Lightning Bolt"]
         },
+        "talentLines": { "Nature's Swiftness": "push", "Elemental Mastery": "push", "Stormstrike": "push" },
         "builds": {
           "heal": [
             { "picks": ["Improved Healing Wave:5", "Tidal Focus:5", "Totemic Focus:5", "Ancestral Healing:3", "Nature's Guidance:3", "Healing Grace:3", "Restorative Totems:5", "Tidal Mastery:5", "Healing Way:3", "Nature's Swiftness:1", "Purification:5", "Mana Tide Totem:1", "Ancestral Knowledge:5", "Guardian Totems:2"], "rotation": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"] },
@@ -214,6 +220,7 @@
         "rotations": {
           "dps": ["Arcane Intellect", "Evocation", "Polymorph", "Counterspell", "Cold Snap", "Ice Barrier", "Ice Block", "Arcane Power", "Combustion", "Presence of Mind", "Pyroblast", "Frost Nova", "Cone of Cold", "Blizzard", "Arcane Explosion", "Fire Blast", "Frostbolt"]
         },
+        "talentLines": { "Cold Snap": "push", "Arcane Power": "push", "Combustion": "push", "Presence of Mind": "push", "Pyroblast": "push", "Ice Barrier": "room", "Ice Block": "room" },
         "builds": {
           "dps": [
             { "picks": ["Improved Frostbolt:5", "Ice Shards:5", "Elemental Precision:3", "Frostbite:3", "Improved Frost Nova:2", "Piercing Ice:3", "Cold Snap:1", "Shatter:5", "Frost Channeling:3", "Ice Block:1", "Improved Cone of Cold:3", "Winter's Chill:5", "Ice Barrier:1", "Permafrost:3", "Impact:5", "Improved Fire Blast:3"], "rotation": ["Arcane Intellect", "Evocation", "Polymorph", "Counterspell", "Ice Barrier", "Ice Block", "Frost Nova", "Blizzard", "Fire Blast", "Frostbolt", "Cold Snap", "Cone of Cold", "Arcane Explosion", "Fire Ward", "Frost Ward", "Mana Shield", "Amplify Magic", "Dampen Magic"] },
@@ -232,6 +239,7 @@
         "rotations": {
           "dps": ["Create Soulstone", "Demon Skin", "Banish", "Dark Pact", "Life Tap", "Amplify Curse", "Curse of Agony", "Siphon Life", "Corruption", "Immolate", "Shadowburn", "Conflagrate", "Death Coil", "Drain Life", "Shadow Bolt"]
         },
+        "talentLines": { "Amplify Curse": "push", "Siphon Life": "push", "Shadowburn": "push", "Conflagrate": "push", "Dark Pact": "room" },
         "builds": {
           "dps": [
             { "picks": ["Suppression:5", "Improved Corruption:5", "Improved Life Tap:2", "Improved Drain Life:3", "Improved Curse of Agony:3", "Amplify Curse:1", "Nightfall:2", "Siphon Life:1", "Improved Drain Life:2", "Improved Curse of Weakness:1", "Shadow Mastery:5", "Dark Pact:1", "Improved Shadow Bolt:5", "Cataclysm:5", "Bane:5", "Devastation:5"], "rotation": ["Create Soulstone", "Demon Skin", "Banish", "Life Tap", "Curse of Agony", "Siphon Life", "Corruption", "Death Coil", "Drain Life", "Shadow Bolt", "Amplify Curse", "Immolate", "Drain Soul", "Soul Fire", "Drain Mana", "Health Funnel"] },
@@ -253,6 +261,7 @@
           "dps": ["Rebirth", "Mark of the Wild", "Thorns", "Tiger's Fury", "Rake", "Rip", "Ferocious Bite", "Claw", "Moonfire", "Wrath"],
           "heal": ["Rebirth", "Mark of the Wild", "Thorns", "Nature's Swiftness", "Swiftmend", "Rejuvenation", "Regrowth", "Healing Touch", "Innervate", "Hibernate", "Moonfire", "Wrath"]
         },
+        "talentLines": { "Omen of Clarity": "push", "Faerie Fire (Feral)": "push", "Nature's Swiftness": "push", "Swiftmend": "push" },
         "builds": {
           "tank": [
             { "picks": ["Ferocity:5", "Thick Hide:5", "Feral Instinct:5", "Feral Aggression:5", "Brutal Impact:2", "Sharpened Claws:3", "Feral Charge:1", "Primal Fury:2", "Predatory Strikes:3", "Savage Fury:2", "Faerie Fire (Feral):1", "Heart of the Wild:5", "Leader of the Pack:1", "Furor:5", "Improved Enrage:2", "Improved Mark of the Wild:4"], "rotation": ["Rebirth", "Mark of the Wild", "Thorns", "Growl", "Enrage", "Demoralizing Roar", "Faerie Fire (Feral)", "Maul", "Swipe", "Bash"] },

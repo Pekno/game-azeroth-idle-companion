@@ -98,11 +98,11 @@ export const rotations: Validator = (ctx) => {
     }
     const names = lineNames.get(id) ?? new Set<string>();
     const roles: string[] = Array.isArray(h.roles) ? (h.roles as string[]) : [];
+    const lineObjs = (isObj(cs[id]) && Array.isArray((cs[id] as Obj).lines) ? (cs[id] as Obj).lines : []) as unknown[];
+    const talentLines = new Set(lineObjs.filter((l): l is Obj => isObj(l) && l.talent != null).map((l) => l.line));
     for (const r of roles) {
       const list = (h.rotations as Obj)[r];
       // (A line a talent grants may be listed past the ten: a bar plays the first ten lines the person can know, sim/bar.ts rotationOf.)
-      const lineObjs = (isObj(cs[id]) && Array.isArray((cs[id] as Obj).lines) ? (cs[id] as Obj).lines : []) as unknown[];
-      const talentLines = new Set(lineObjs.filter((l): l is Obj => isObj(l) && l.talent != null).map((l) => l.line));
       if (!Array.isArray(list) || !list.length || !list.every(isStr) || list.filter((n) => !talentLines.has(n)).length > 10) {
         err(`${at}.${r}`, 'expected 1 to 10 line names (the lines a talent grants come on top)');
         continue;
@@ -118,6 +118,19 @@ export const rotations: Validator = (ctx) => {
       }
     }
     for (const r of Object.keys(h.rotations)) if (!roles.includes(r)) err(`${at}.${r}`, `"${r}" isn't one of the class's roles`);
+    // The mark of each talent line on a role's rotation: "push" or "room" (sim/bar.ts rotationOf).
+    const tat = `classes.${id}.hero.talentLines`;
+    const onRotation = new Set<unknown>(Object.values(h.rotations).filter(Array.isArray).flat());
+    const marks = h.talentLines;
+    if (marks !== undefined && !isObj(marks)) err(tat, 'expected { line: "push" | "room" }');
+    else {
+      for (const [line, mark] of Object.entries(marks ?? {})) {
+        if (mark !== 'push' && mark !== 'room') err(`${tat}.${line}`, `"${line}": expected "push" or "room"`);
+        if (!talentLines.has(line)) err(`${tat}.${line}`, `"${line}" is not a line a talent grants`);
+        else if (!onRotation.has(line)) err(`${tat}.${line}`, `"${line}" is on no role's rotation`);
+      }
+      for (const line of onRotation) if (talentLines.has(line) && !(isStr(line) && marks !== undefined && line in marks)) err(tat, `"${String(line)}" is a talent's line on the role's rotation: mark it "push" or "room"`);
+    }
     // What an automatic posture waits for: lines of the class.
     if (isObj(h.posture) && h.posture.waits !== undefined) {
       const wat = `classes.${id}.hero.posture.waits`;

@@ -64,6 +64,27 @@ describe('the validator on a build’s rotation', () => {
   });
 });
 
+describe('the validator on a class’s talentLines', () => {
+  const marked = (fn: (marks: Record<string, string>, c: Content) => void): string => {
+    const c = cloneContent();
+    fn(c.classes.Mage.hero!.talentLines as Record<string, string>, c);
+    return validateContent(c).join('\n');
+  };
+  const at = 'classes\\.Mage\\.hero\\.talentLines';
+
+  it('accepts the real content', () => {
+    expect(validateContent(CONTENT)).toEqual([]);
+  });
+
+  it('wants every talent line of a rotation marked, with push or room, and nothing else', () => {
+    expect(marked((m) => void delete m['Ice Block'])).toMatch(new RegExp(`${at}: "Ice Block" is a talent's line on the role's rotation: mark it "push" or "room"`));
+    expect(marked((m) => void (m['Frostbolt'] = 'push'))).toMatch(new RegExp(`${at}\\.Frostbolt: "Frostbolt" is not a line a talent grants`));
+    expect(marked((m) => void (m['Ice Block'] = 'maybe'))).toMatch(new RegExp(`${at}\\.Ice Block: "Ice Block": expected "push" or "room"`));
+    const off = CONTENT.classSpells.Mage.lines.find((l) => l.talent != null && !CONTENT.classes.Mage.hero!.rotations!.dps!.includes(l.line))!.line;
+    expect(marked((m) => void (m[off] = 'push'))).toMatch(new RegExp(`${at}\\.${off}: "${off}" is on no role's rotation`));
+  });
+});
+
 describe('who plays what', () => {
   it('a person with no talent line plays the role’s ten lines of before the trees, in their order', () => {
     for (const [cls, roles] of Object.entries(BEFORE)) for (const [role, lines] of Object.entries(roles)) {
