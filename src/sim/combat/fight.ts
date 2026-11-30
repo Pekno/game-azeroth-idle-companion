@@ -2541,6 +2541,16 @@ class FightImpl implements Fight {
     if (u.kind === 'mob') u.autoMelee = false;
   }
 
+  /**
+   * `Fight.meleeOn`: undoes `meleeOff`, the creature's white-blow chains start again as a first swing's (`swingAgain`). Nothing when its melee
+   * was on. (A swing of the old chain still queued at that moment would run beside the new one: a script gives the gap seconds, as Onyxia's is.)
+   */
+  meleeOn(u: Unit): void {
+    if (u.kind !== 'mob' || u.autoMelee) return;
+    u.autoMelee = true;
+    if (u.alive && !u.idle && !this.over) this.swingAgain(u);
+  }
+
   /** `Fight.removeAura`: the auras of a spell off a unit. */
   removeAura(u: Unit, spellId: number): void {
     const gone = u.auras.filter((a) => a.id === spellId);
