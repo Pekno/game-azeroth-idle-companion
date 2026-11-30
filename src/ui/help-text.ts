@@ -192,7 +192,7 @@ function fight(c: Content): HelpSection {
       },
       {
         head: 'La mort',
-        body: `Après un combat gagné, un soigneur du groupe relève les morts à ${pct(Z.death.rezAt)} de vie. Ce n’est un wipe que si plus personne ne tient debout : les fantômes courent alors jusqu’à leur corps. Tu ne perds pas d’XP, mais ton équipement s’use de ${pc(CONFIG.wear.death)}.`,
+        body: `Après un combat gagné, un soigneur du groupe relève les morts un par un, ${Z.death.rezCastMs / 1000} s chacun, à ${pct(Z.death.rezAt)} de vie. Ce n’est un wipe que si plus personne ne tient debout : les fantômes courent alors jusqu’à leur corps. Tu ne perds pas d’XP, mais ton équipement s’use de ${pc(CONFIG.wear.death)}.`,
       },
       { head: '', body: `Exemple : le tank tombe mais le groupe gagne le combat. Son soigneur le relève à ${pct(Z.death.rezAt)} de vie. Sans soigneur, le groupe attend que le fantôme du tank ait couru jusqu’à son corps.` },
       {

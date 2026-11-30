@@ -20,6 +20,12 @@ export function timeText(left: number | null): string {
   return `${Math.ceil(s / 3600)} h`;
 }
 
+/** A wait as `m:ss`, rounded up to the second. */
+export function clockText(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
 /** The hero's row: buffs first, then debuffs, each in the engine's order. */
 export const heroOrder = (a: readonly AuraView[]): AuraView[] => [...a.filter((x) => !x.debuff), ...a.filter((x) => x.debuff)];
 
