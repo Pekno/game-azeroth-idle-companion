@@ -12,7 +12,7 @@ import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
-  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
+  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
@@ -278,6 +278,11 @@ export function stepTip(g: Game, i: number): string {
   if (node.kind === 'fight') h += line('Un combat ordinaire contre les monstres de la zone.');
   else if (node.kind === 'quest' && p) {
     h += line(`Un donneur de quête : tu acceptes (ou pas), puis son objectif juste après : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}${p.level ? ` (niveau ${p.level})` : ''}.`);
+    const t = z.task;
+    if (pair && t && t.plan === p && !t.done) {
+      const counts = p.goals.map((gl, j) => (COUNTED.has(gl.kind) ? goalLine(g, t, j) : '')).filter(Boolean);
+      if (counts.length) h += line(counts.map(esc).join(' · '));
+    }
     h += line(`${Z.quest.maxTries} morts sur l’objectif et la quête est abandonnée.`, TONE.dim);
   } else if (node.kind === 'objective' && p) {
     h += line(giver ? `L’objectif de la quête : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.` : `Objectif à faire : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.`);
