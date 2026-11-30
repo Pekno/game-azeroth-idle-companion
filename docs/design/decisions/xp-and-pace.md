@@ -47,7 +47,8 @@ Part of the design docs (docs/design.md).
   13 Nov 2026 (issue #43, to build).
 - The slower high end after the real talent trees is Classic's and is not compensated. A hybrid's default solo role is its damage role, with that tree's suggested build, as Classic players level (tank or heal stays a free choice at the trainer, and levels slower alone); the balance report's climb levels on a damage build so its hours read against Classic's /played; `offSpec.statK` goes to 1, since the real talents and the per-spec gear weights already make an off-spec hero weaker.
   The level-60 dungeons and the 50s' economy do not move now: they are re-measured on the current version first, with the level-60 plateau run (6 seeds × 60 h, from #13), and only Classic's own numbers may move anything after; the full ref is pinned only when the owner says so.
-  14 Nov 2026 (issue #129, to build).
+  14 Nov 2026 (issue #129, built as #26).
+  Built 30 Nov 2026 (issue #26): the climb on the damage build takes 173.5 h solo (200.2 h before, on the healing build; -13 %, a change of hero and not a sim gain) and 134.6 h with dungeons (148.9 h); levels 51-60 take 428 min a level (467). `statK` 1 against 0.85: Ombre healing off-spec 0.25 wipes a run (0.33), within noise. The plateau and the level-60 dungeons are in `audits.md`.
 
 - A real walk between two pulls, so the mount is worth buying, measured and not invented (issue #105, the owner 13 Nov 2026: « there should be more running, more time between the steps of an outing, so the mount is really worth buying »).
   The walk is 40 yards at Classic's run speed, 7 yards a second: ≈ 5.7 s on foot (it was 0.7 s), 3.6 s on the first mount, 2.9 s on the epic one.
