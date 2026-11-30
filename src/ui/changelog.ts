@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.184.0',
+    date: '2026-11-30',
+    title: 'Le Blink de Noth remet la menace à zéro',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Comme dans Classic, Noth the Plaguebringer efface la menace de tout le raid à chaque Blink et se jette sur le premier qui en regagne, puis lance Cripple sur tout le raid.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.183.0',
     date: '2026-11-30',
     title: 'Résurrections plus longues, territoires sur la carte et chasseur face aux joueurs ennemis',

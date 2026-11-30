@@ -113,6 +113,7 @@ export const raid = {
     { name: 'Loatheb', bosses: ['npc:16011'], script: 'loatheb', loot: 'each' },
     { name: 'Sapphiron', bosses: ['npc:15989'], script: 'sapphiron', loot: 'each' },
     { name: "Kel'Thuzad", bosses: ['npc:15990'], script: 'kelthuzad', loot: 'each' },
+    { name: 'Noth the Plaguebringer', bosses: ['npc:15954'], script: 'noth', loot: 'each' },
     { name: 'Gothik the Harvester', bosses: ['npc:16060'], script: 'gothik', loot: 'each' },
   ] as ReadonlyArray<{ name: string; bosses: readonly string[]; script: string; loot: 'each' | 'last'; tanks?: number }>,
   /**
