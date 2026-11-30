@@ -316,6 +316,32 @@ export function masteryShown(person: { name: string; traits: readonly Trait[]; m
   return { stage, cell: word, text: stage === 'range' ? `${word} · ${lo}–${hi}` : word, value: null, sort: BAND_FLOOR[masteryBand(v)] };
 }
 
+/** The evaluation's colour (a teal, told apart from training's violet and the busy dot's blue); `guild.css`'s `.gev` and `.gevb>i` hold the same literal. */
+export const EVAL_COLOR = '#5fd1c4';
+
+/**
+ * A guild member's evaluation as the roster shows it: the floored `insight` %, only while it runs (`audit` on and not yet known).
+ * It takes no mastery, so it cannot leak one.
+ */
+export function evalCue(m: { audit?: boolean; insight?: number }): { pct: number; tip: string } | null {
+  const insight = m.insight ?? 0;
+  if (!m.audit || insight >= 100) return null;
+  const pct = Math.floor(insight);
+  return { pct, tip: `Évaluation : ${pct} %` };
+}
+
+/** The hollow ring after a member's name while they are under evaluation (empty otherwise). */
+export function evalMark(m: { audit?: boolean; insight?: number }): string {
+  const c = evalCue(m);
+  return c ? `<span class="gev" title="${esc(`En évaluation : ${c.pct} %`)}"></span>` : '';
+}
+
+/** The thin progress bar of a member under evaluation (empty otherwise). */
+export function evalBar(m: { audit?: boolean; insight?: number }): string {
+  const c = evalCue(m);
+  return c ? `<span class="gevb" title="${esc(c.tip)}"><i style="width:${c.pct}%"></i></span>` : '';
+}
+
 /** « Dit de lui-même : « … » » (the phrase they say of themselves, by their gender): the claim of a contact, an applicant or an unknown member. */
 export function claimLine(g: Game, person: { name: string; traits: readonly Trait[]; mastery?: number; gender: Gender }): string {
   const v = person.mastery ?? masteryOf(person.name, person.traits);
