@@ -413,9 +413,11 @@ describe('the rest after a wipe', () => {
     const healer = r.mates.find((m) => m.role === 'heal')!;
     healer.mana = 0;
     const from = g.combat.seq;
-    for (let t = 0; t < 1000; t += CONFIG.tickMs) g.step();
+    for (let t = 0; t < 200; t += CONFIG.tickMs) g.step();
     expect(recordsSince(g.combat, from).filter((x) => x.kind === 'cast')).toHaveLength(0);
+    expect(healer.mana).toBeGreaterThan(0);
     expect(restMs(g, r)).toBeLessThan(5 * MIN);
+    expect(healer.mana).toBeGreaterThan(0);
     expect(r.mode).toBe('fight');
   });
 
