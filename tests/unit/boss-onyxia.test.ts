@@ -53,6 +53,7 @@ function onyxiaFight(mastery?: number, seed = 1): { f: Fight; boss: Unit; player
   return { f, boss, players };
 }
 
+const ONY = CONFIG.raid.onyxia as { -readonly [K in keyof typeof CONFIG.raid.onyxia]: number };
 const FIREBALL = 18392;
 const at = (f: Fight, boss: Unit, share: number) => {
   boss.hp = boss.stats.hpMax * share;
@@ -103,6 +104,42 @@ describe('Onyxia', () => {
     const { f, boss } = onyxiaFight();
     at(f, boss, 0.3);
     expect(f.encounter!.state.phase).toBe(3);
+  });
+
+  const CHAINS = [[18351, 18352, 18353], [18564, 18565, 18566]];
+  const breathHits = (f: Fight, to: number, seen: Map<string, Set<number>>) => {
+    while (f.now < to && !f.over) {
+      f.advance(Math.min(to, f.now + 1_000));
+      for (const r of f.log) if (r.kind === 'hit' && CHAINS.flat().includes(r.spell)) (seen.get(r.to) ?? seen.set(r.to, new Set()).get(r.to)!).add(r.spell);
+    }
+  };
+
+  it('breathes on nobody at Maitrise 100', () => {
+    const { f, boss } = onyxiaFight(100);
+    at(f, boss, 0.64);
+    const seen = new Map<string, Set<number>>();
+    breathHits(f, f.now + 120_000, seen);
+    expect(seen.size).toBe(0);
+  });
+
+  it('breathes a whole chain on a player who fails the roll, and no more after landing', () => {
+    const was = CONFIG.raid.onyxia.breathFail;
+    ONY.breathFail = 1;
+    try {
+      const { f, boss } = onyxiaFight(0);
+      at(f, boss, 0.64);
+      const seen = new Map<string, Set<number>>();
+      breathHits(f, f.now + 300_000, seen);
+      expect(seen.size).toBeGreaterThan(0);
+      for (const ids of seen.values()) expect(CHAINS.some((c) => c.every((id) => ids.has(id)))).toBe(true);
+      at(f, boss, 0.39);
+      const after = new Map<string, Set<number>>();
+      f.log.length = 0;
+      breathHits(f, f.now + 120_000, after);
+      expect(after.size).toBe(0);
+    } finally {
+      ONY.breathFail = was;
+    }
   });
 
   it('is in the raid encounters', () => {
