@@ -7,7 +7,7 @@ import { classRoles, playableClasses } from '../../../src/sim/hero.ts';
 import { heroSet, setFit } from '../../../src/sim/sets.ts';
 import { bossShare } from '../../../src/sim/draws.ts';
 import { runChance } from '../../../src/sim/wishlist.ts';
-import { loose } from './shared.ts';
+import { loose, type Loose } from './shared.ts';
 
 describe('the world’s item sets', () => {
   it('validate, with sets whose pieces say so and drop where they say', () => {
@@ -112,5 +112,19 @@ describe('the world’s bags', () => {
     delete gone.merchant;
     expect(validateContent(gone).join(' ')).toMatch(/merchant: expected \{ bags: \[\{ item, price \}\] \}/);
     // (A dozen validations of the whole world: over the default 5 s when the workers share the machine.)
+  }, 30_000);
+
+  it('checks a base’s schools: magic ones, a non-empty list, a weapon base only', () => {
+    const p = loose();
+    const wand = p.itemBases.find((b: Loose) => b.kind === 'wand');
+    expect(wand.schools.length).toBeGreaterThan(1);
+    wand.schools = ['physical'];
+    expect(validateContent(p).join('\n')).toMatch(/\.schools: expected a non-empty list of magic schools/);
+    wand.schools = [];
+    expect(validateContent(p).join('\n')).toMatch(/\.schools: expected a non-empty list of magic schools/);
+    const q = loose();
+    const armor = q.itemBases.find((b: Loose) => b.armor != null && b.weapon == null);
+    armor.schools = ['fire'];
+    expect(validateContent(q).join('\n')).toMatch(/\.schools: only a weapon base has schools/);
   }, 30_000);
 });
