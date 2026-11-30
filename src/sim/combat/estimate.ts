@@ -855,8 +855,9 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
   if (m.flee !== undefined) {
     const share = m.flee / 100;
     // (The life under the threshold takes share × t to kill, a melee victim's turn to chase it a reaction more; the creature is back after fleeMs.)
+    // (Not killed inside escapeMs it is off screen and comes back at fleeMs: the party kills the rest of it after, so it acts for the part of its life above the threshold and what the chase did not cover. Its reinforcements are not estimated.)
     const catchUp = share * t + (atRange ? 0 : reactMs(victim) / 1000);
-    active = t * (1 - share) + Math.max(0, catchUp - KC.fleeMs / 1000);
+    active = t * (1 - share) + Math.max(0, catchUp - KC.escapeMs / 1000);
   }
   let ranged = 0;
   if (m.standOff) {
@@ -875,7 +876,20 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
 
 export function ttk(party: readonly Unit[], foes: readonly Unit[]): number {
   const others = Math.max(0, foes.filter((f) => f.alive).length - 1);
-  return withOthers(others, () => withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes))));
+  const t = withOthers(others, () => withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes))));
+  return t + fleeWait(party, foes, t);
+}
+
+/**
+ * The seconds the party waits with nothing to hit: a monster that flees and is not dead inside escapeMs is off screen until fleeMs
+ * (fight.ts onFleeOut). One wait for the pack (fleers run together); the reinforcements it may bring are not estimated.
+ */
+function fleeWait(party: readonly Unit[], foes: readonly Unit[], t: number): number {
+  const fleer = foes.find((f) => f.alive && f.spellModel?.flee !== undefined);
+  if (!fleer || !Number.isFinite(t)) return 0;
+  const KC = CONFIG.combat.creature;
+  const catchUp = ((fleer.spellModel?.flee ?? 0) / 100) * t + reactMs(party.find((u) => u.alive) ?? fleer) / 1000;
+  return catchUp > KC.escapeMs / 1000 ? (KC.fleeMs - KC.escapeMs) / 1000 : 0;
 }
 
 function ttkOf(party: readonly Unit[], foes: readonly Unit[]): number {

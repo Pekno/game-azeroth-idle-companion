@@ -35,8 +35,8 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
-    // Recorded on 2026-11-28 on the code before issue #307 (rares counted down per tick, travel asked every tick).
-    expect(hash(g)).toBe('fc478656890c766f07afba8eccf4646e1edea3b8');
+    // Recorded on 2026-11-28 on the code before issue #307 (rares counted down per tick, travel asked every tick), and again for issue #10 (a fleer is off screen after 3 s and may come back with reinforcements: the zone fights differ).
+    expect(hash(g)).toBe('982e9059a9a3116f85bc27808e3d0fca79290f2b');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

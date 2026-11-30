@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import type { CreatureDef } from '../../src/content/types.ts';
+import { creatureUnit, type Fight, type Unit } from '../../src/sim/combat/index.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { mate } from './helpers/combat.ts';
+import { boss, fightIn, inert } from './helpers/area.ts';
+import { CONTENT } from './helpers/content.ts';
+
+/*
+ * The fleeing monster (issue #10): chased for escapeMs, then off screen (`away`, unhittable) until its run ends, and a roll on its own
+ * branch stream of 0, 1 or 2 reinforcements of its kind when it comes back (fight.ts onFleeOut, onFleeEnd). A rare comes back alone.
+ */
+
+const CR = CONFIG.combat.creature;
+const warrior = () => inert(mate('Guerrier', 60, 'tank', 'Tank'));
+
+const fleer = (over: Partial<CreatureDef> = {}, id = 'boss'): Unit => boss(null, { hp: [1e6, 1e6], dmg: [5, 5], flee: 50, ...over }, id);
+/** A blow on the creature for this share of its life (the hook every hp loss goes through). */
+const hitFor = (f: Fight, by: Unit, b: Unit, pct: number): void =>
+  (f as unknown as { strike(...a: unknown[]): void }).strike(by, b, (b.stats.hpMax * pct) / 100, 'physical', 0, 'hit', true, false);
+const recs = (f: Fight, kind: string) => f.log.filter((r) => r.kind === kind);
+
+/** A fight where the fleer is hit to under its threshold at once, then played to `ms`. */
+function fled(seed: number, over: Partial<CreatureDef> = {}, ms = CR.fleeMs + 1000, extra: Parameters<typeof fightIn>[4] = {}) {
+  const b = fleer(over);
+  const tank = warrior();
+  const f = fightIn(CONTENT, [tank], [b], seed, extra);
+  f.advance(10);
+  hitFor(f, tank, b, 55);
+  f.advance(ms);
+  return { f, b, tank };
+}
+
+describe('the flee window and the roll', () => {
+  it('(a) a fleer killed inside the window never escapes and brings nothing', () => {
+    const b = fleer();
+    const tank = warrior();
+    const f = fightIn(CONTENT, [tank], [b], 3);
+    f.advance(10);
+    hitFor(f, tank, b, 55);
+    f.advance(CR.escapeMs - 500);
+    hitFor(f, tank, b, 100);
+    f.advance(CR.fleeMs + 1000);
+    expect(b.alive).toBe(false);
+    expect(b.escaped).toBeUndefined();
+    expect(recs(f, 'reinforce')).toEqual([]);
+  });
+
+  it('(b) a fleer alive at escapeMs is away and unhittable until its run ends, then back', () => {
+    const b = fleer();
+    const tank = warrior();
+    const f = fightIn(CONTENT, [tank], [b], 3);
+    f.advance(10);
+    hitFor(f, tank, b, 55);
+    const t0 = recs(f, 'flee')[0].t;
+    f.advance(t0 + CR.escapeMs + 10);
+    expect(b.away).toBe(true);
+    expect(b.escaped).toBe(true);
+    const hp = b.hp;
+    f.advance(t0 + CR.fleeMs - 10);
+    expect(b.away).toBe(true);
+    expect(b.hp).toBe(hp);
+    f.advance(t0 + CR.fleeMs + 10);
+    expect(b.away).toBe(false);
+    expect(b.alive).toBe(true);
+  });
+
+  it('(c) a rare never gets a reinforce record', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { f, b } = fled(seed, { rank: 'rare' });
+      expect(b.escaped).toBe(true);
+      expect(recs(f, 'reinforce')).toEqual([]);
+    }
+  });
+
+  it('(d) over 300 seeds the roll is near 50 / 35 / 15, and the hook gets the same n', () => {
+    const got = [0, 0, 0];
+    for (let seed = 1; seed <= 300; seed++) {
+      const seen: number[] = [];
+      const { f, b } = fled(seed, {}, CR.fleeMs + 1000, { onReinforce: (_u, n) => seen.push(n) });
+      const n = b.reinforce ?? -1;
+      expect(n).toBeGreaterThanOrEqual(0);
+      got[n]++;
+      expect(seen).toEqual(n > 0 ? [n] : []);
+      expect(recs(f, 'reinforce').map((r) => r.amount)).toEqual(n > 0 ? [n] : []);
+    }
+    CR.reinforce.forEach((w, i) => expect(Math.abs((got[i] / 300) * 100 - w)).toBeLessThan(6));
+  });
+
+  it('(e) the same seed gives the same records twice', () => {
+    const a = fled(11).f.log;
+    const b = fled(11).f.log;
+    expect(b).toEqual(a);
+  });
+
+  it('(f) a fight where nothing flees draws what it drew before the knobs', () => {
+    const play = () => {
+      const b = fleer({ flee: undefined });
+      const f = fightIn(CONTENT, [warrior()], [b], 5);
+      f.advance(10);
+      hitFor(f, f.party[0], b, 90);
+      f.advance(20_000);
+      return f.log;
+    };
+    const base = play();
+    const was = { e: CR.escapeMs, r: [...CR.reinforce] as [number, number, number] };
+    try {
+      (CR as unknown as { escapeMs: number }).escapeMs = 1;
+      (CR as unknown as { reinforce: number[] }).reinforce = [0, 0, 100];
+      expect(play()).toEqual(base);
+    } finally {
+      (CR as unknown as { escapeMs: number }).escapeMs = was.e;
+      (CR as unknown as { reinforce: number[] }).reinforce = was.r;
+    }
+  });
+
+  it('(g) forced to two each, a chain of fleers still ends, two foes more per escape', () => {
+    const was = [...CR.reinforce] as [number, number, number];
+    (CR as unknown as { reinforce: number[] }).reinforce = [0, 0, 100];
+    try {
+      const hero = mate('Guerrier', 60, 'dps', 'Hero');
+      const kind = Object.values(CONTENT.creatures).find((c) => c.flee !== undefined && c.rank === 'normal' && c.hp[1] > 20 && c.hp[1] < 400 && c.dmg[1] > 0);
+      if (!kind) throw new Error('no fleeing creature');
+      const level = kind.level[0];
+      const first = creatureUnit(CONTENT, kind, level, { id: 'foe0', name: kind.name });
+      let made = 1;
+      const f = fightIn(CONTENT, [hero], [first], 7, {
+        onReinforce: (fl, n) => {
+          for (let k = 0; k < n; k++) f.addFoe(creatureUnit(CONTENT, kind, fl.level, { id: `foe${made++}`, name: kind.name }));
+        },
+      });
+      const out = f.run();
+      expect(['win', 'wipe', 'timeout']).toContain(out);
+      expect(f.now).toBeLessThanOrEqual(CONFIG.combat.maxMs + 1000);
+      expect(made - 1).toBe(recs(f, 'reinforce').reduce((s, r) => s + (r.amount ?? 0), 0));
+      expect(f.foes.length).toBe(made);
+    } finally {
+      (CR as unknown as { reinforce: number[] }).reinforce = was;
+    }
+  });
+});

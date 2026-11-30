@@ -201,3 +201,5 @@ Before raising one, make the test cheaper where it costs nothing:
 `bake-looks.test.ts`: the held weapons of a look's key and `lookCounts`, the arithmetic of `--count`.
 
 Real patrols (issue #37): `patrols.test.ts` (the patrol's validation, the draw near a fight, the join at `afterMs`, gone for the run, the payout), `import-patrols.test.ts` (`patrolGroups` on a synthetic input), `balance-incidents.test.ts` (`incidentKindsOf`), and the patrol cases of `route-steps.test.ts`, `dungeon-routes.test.ts`, `run-fight.test.ts`, `arena-patrol.test.ts` and `dungeon-map-dots.test.ts` (`patrolNear`).
+
+`flee-reinforce.test.ts` plays the fleeing monster (issue #10): a fleer killed inside `escapeMs` never escapes and brings nothing, one alive at `escapeMs` is `away` and takes no damage until `fleeUntil`, a rare rolls nothing, the roll over 300 seeds is near 50 / 35 / 15 and `onReinforce` gets the same n, the same seed gives the same records, a fight with no flee is unmoved by the knobs (the branch stream), and a chain forced to two reinforcements each ends within `maxMs`.

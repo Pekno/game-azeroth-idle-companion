@@ -39,7 +39,7 @@ const DIVIDED: ReadonlySet<number> = new Set([24340, 26558, 28884, 26789]);
 /** The fight ms a unit kept away by a script (`keepAway`) is held to: no fight is that long, `bringIn` ends it. */
 const AWAY_FOR_GOOD = 1e9;
 
-type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'mode' | 'fleeEnd' | 'encounter';
+type EvKind = 'swing' | 'offSwing' | 'rangedSwing' | 'castEnd' | 'auraTick' | 'auraExpire' | 'regen' | 'wake' | 'aiCast' | 'aiReady' | 'aiAct' | 'stunEnd' | 'totemEnd' | 'totemDrop' | 'stoneRise' | 'mode' | 'fleeEnd' | 'fleeOut' | 'encounter';
 
 interface Ev {
   at: number;
@@ -176,6 +176,7 @@ class FightImpl implements Fight {
   procRng: Rng;
   /** The chain growth's cap (salt « chai »), branched the same way: a fight with no growing chain replays as before. */
   private chainRng: Rng;
+  private fleeRng: Rng;
   lastBlow = 0;
   lastTaken = 0;
   /** What the blow a script is told of (`fire`'s hit events) took off its victim: kept apart from `lastTaken`, which a sweep or a poison after the blow rewrites (Blade Flurry's copy reads it). */
@@ -230,6 +231,7 @@ class FightImpl implements Fight {
     this.poisonRng = o.rng.branch(0x706f_6973);
     this.procRng = o.rng.branch(0x7072_6f63);
     this.chainRng = o.rng.branch(0x6368_6169);
+    this.fleeRng = o.rng.branch(0x666c_6565);
     this.pickKey = o.pickKey;
     this.minding = o.minding ?? true;
     this.party = o.party;
@@ -711,6 +713,7 @@ class FightImpl implements Fight {
       case 'totemDrop': if (!this.over && e.drop) this.drop(u, e.drop); break;
       case 'stoneRise': this.onStoneRise(u, e.aura as Aura); break;
       case 'mode': this.modeCheck(u); break;
+      case 'fleeOut': this.onFleeOut(u); break;
       case 'fleeEnd': this.onFleeEnd(u); break;
       case 'encounter': if (!this.over) this.encounter?.script.onTimer?.(this, e.n ?? 0, u); break;
     }
@@ -786,12 +789,32 @@ class FightImpl implements Fight {
     this.cancelCast(u);
     u.queuedSwing = null;
     this.rec('flee', u.id, u.id, 0, 'physical');
+    this.sched(this.now + K.creature.escapeMs, 'fleeOut', u);
     this.sched(u.fleeUntil, 'fleeEnd', u);
+  }
+
+  /**
+   * The party's window to kill a fleer ran out (`escapeMs`): it is off screen, away and unhittable until its run ends, and the
+   * reinforcement roll is made on the fleer's own branch stream (a rare comes back alone). A monster killed inside the window never gets here.
+   */
+  private onFleeOut(u: Unit): void {
+    if (!u.alive || this.over) return;
+    u.away = true;
+    u.awayUntil = u.fleeUntil;
+    u.escaped = true;
+    if (u.rank === 'rare' || u.rank === 'rareElite') { u.reinforce = 0; return; }
+    const w = K.creature.reinforce;
+    u.reinforce = this.fleeRng.weighted([0, 1, 2], (n) => w[n]);
   }
 
   /** The flee is over: it reads its mode, picks up its casts (the swing chains wake by themselves, blocked()) and its victim. */
   private onFleeEnd(u: Unit): void {
     if (!u.alive || this.over) return;
+    if (u.escaped && u.away) this.awayEnd(u);
+    if (u.escaped && (u.reinforce ?? 0) > 0) {
+      this.rec('reinforce', u.id, u.id, 0, 'physical', u.reinforce as number);
+      this.onReinforce?.(u, u.reinforce as number);
+    }
     if (u.ranged) this.modeCheck(u);
     retarget(u, this);
     if (u.ai?.casts) this.aiAct(u);
