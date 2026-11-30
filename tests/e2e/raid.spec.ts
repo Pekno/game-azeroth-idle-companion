@@ -8,7 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 const SHOTS = 'test-results/screens';
 
-const raiderSave = (cls = 'Guerrier', race = 'humain') => ({ v: 4, name: 'Raideuse', race, gender: 'f', cls, level: 60, xp: 0, zone: 'zone:12', settings: { autoTravel: true }, savedAt: Date.now() });
+// A warrior is a tank here: a new hero starts on its damage role, so the tank is pinned in the save.
+const raiderSave = (cls = 'Guerrier', race = 'humain') => ({ v: 4, name: 'Raideuse', race, gender: 'f', cls, level: 60, xp: 0, zone: 'zone:12', ...(cls === 'Guerrier' ? { role: 'tank' } : {}), settings: { autoTravel: true }, savedAt: Date.now() });
 
 async function enter(page: Page, cls?: string, race?: string): Promise<void> {
   await page.addInitScript((save) => {
