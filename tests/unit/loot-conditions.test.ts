@@ -266,8 +266,8 @@ describe('the world\'s loot conditions', () => {
     expect(used.size).toBeGreaterThan(15);
   });
 
-  it('reads the commission as holding the Argent Dawn Commission, and the sides, professions and areas the dump gates rows by', () => {
-    expect(world.conditions['cond:237']).toEqual({ holds: 'item:12846', count: 1 });
+  it('reads the commission as wearing the Argent Dawn Commission, and the sides, professions and areas the dump gates rows by', () => {
+    expect(world.conditions['cond:237']).toEqual({ wears: 'item:12846' });
     expect(world.conditions['cond:3']).toEqual({ side: 'horde' });
     expect(world.conditions['cond:4']).toEqual({ side: 'alliance' });
     expect(world.conditions['cond:198']).toEqual({ skill: 'blacksmithing', min: 1 });
@@ -280,7 +280,7 @@ describe('the world\'s loot conditions', () => {
     };
     const kinds = new Set<string>();
     for (const c of Object.values(world.conditions)) walk(c, kinds);
-    expect([...kinds].sort()).toEqual(['holds', 'quest', 'side', 'skill', 'zone']);
+    expect([...kinds].sort()).toEqual(['holds', 'quest', 'side', 'skill', 'wears', 'zone']);
   });
 
   it('leaves out the rows a player aura or an instance script gates, and never lets a row name a condition it lacks', () => {

@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.185.0',
+    date: '2026-11-30',
+    title: 'L’Argent Dawn Commission se porte',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Comme dans Classic, les Scourgestones ne tombent plus que si l’Argent Dawn Commission est portée, et non plus seulement gardée dans le sac. Le héros l’équipe tout seul à la place de son bijou le plus faible là où elles tombent (les Eastern Plaguelands, Scholomance, Stratholme), et remet son bijou en partant.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.184.0',
     date: '2026-11-30',
     title: 'Le Blink de Noth remet la menace à zéro',
