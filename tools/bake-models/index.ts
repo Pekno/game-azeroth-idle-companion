@@ -13,7 +13,7 @@ import {
 import type { GlueJob, HeldJob, RiderJob, StillJob, StillShot } from './page.ts';
 import { downscaleTile, floorColorsOf, floraEntries, floraSetNames, floraTextureDir, floraTextures, packAtlas, reduceColors, variantsOf, writeFloraInfo, type FloraEntry, type FloraFloor, type FloraTilePart, type FloraVariantDef } from './flora.ts';
 import { GLUE_H, GLUE_W, glueEntries, writeGlueInfo, type GlueEntry } from './glues.ts';
-import { townEntries, writeTownInfo, type TownEntry } from './town.ts';
+import { scaleMarks, townEntries, writeTownInfo, type TownEntry } from './town.ts';
 
 /*
  * `npm run bake:models`: bakes the WoW client's 3D models (the glTF wow.export wrote in local/client/, see export.ts) into
@@ -651,7 +651,7 @@ async function bakeTown(e: TownEntry, o: BakeOptions, page: BakePage, base: stri
   const { url, doodads } = model;
   const job: StillJob = { url, opaque: !!e.def.wmo, cut: e.def.wmo ? (e.def.cut ?? 0) : undefined, hide: e.def.hide, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale: o.scale * e.scale, ss: STILL_SS };
   const still = await bakeStillPiece(job, e.sheet, TOWN_COLORS, o, page);
-  writeTownInfo({ [e.key]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, marks: e.def.marks } });
+  writeTownInfo({ [e.key]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, marks: scaleMarks(e.def.marks, e.def.scale ?? 1) } });
   console.log(`${e.key}: ${still.w}x${still.h} ${doodads.length} doodads, ${(still.bytes / 1024).toFixed(1)} KB; ${still.colors} colours -> ${e.sheet}`);
   return true;
 }
