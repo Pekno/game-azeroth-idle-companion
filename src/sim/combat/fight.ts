@@ -2679,6 +2679,7 @@ class FightImpl implements Fight {
     u.spirit = undefined;
     this.cancelCast(u);
     u.queuedSwing = null;
+    // Clears every aura, not only the spirit's: nothing can land on a spirit, so none else is there.
     u.auras.length = 0;
     u.dirty = true;
     if (this.over) return;
