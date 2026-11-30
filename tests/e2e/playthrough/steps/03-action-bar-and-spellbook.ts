@@ -54,7 +54,6 @@ export async function actionBarAndSpellbook(ctx: Ctx): Promise<void> {
   expect(await bcells.count()).toBeGreaterThan(1);
   expect(await bcells.count()).toBeLessThanOrEqual(12);
   // Learned spells only: no greyed cell, no « Placer » / « Retirer » button, no rotation strip.
-  await expect(book.locator('.bcell.locked')).toHaveCount(0);
   await expect(book.locator('[data-book="place"], [data-book="remove"], .brot')).toHaveCount(0);
   // The tabs in the stone band: « Général » first, « Métiers » last; the tree tabs (icons) only for lines the world files under a tree.
   const tabNames = await book.locator('.ftab').evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()));

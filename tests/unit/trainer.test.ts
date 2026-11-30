@@ -536,12 +536,12 @@ describe('the ranks a level-up announces (issue #88)', () => {
     });
 
     it('holds no talent line for a warrior (Mortal Strike)', () => {
-      expect(names(hero('human', 'Guerrier'))).not.toContain('Mortal Strike');
+      expect(names(hero('humain', 'Guerrier'))).not.toContain('Mortal Strike');
     });
 
     it('holds the totem lines of a shaman and the poisons of a rogue', () => {
       expect(names(hero('orc', 'Chaman'))).toContain('Searing Totem');
-      expect(names(hero('human', 'Voleur'))).toContain('Instant Poison');
+      expect(names(hero('humain', 'Voleur'))).toContain('Instant Poison');
     });
 
     it('gates a race’s line to its race (Fear Ward, dwarves only)', () => {

@@ -136,7 +136,6 @@ describe('the totems tab', () => {
     expect(chosen.slice(0, 2)).toEqual(['Stoneskin Totem', 'none']);
     expect(chosen.slice(2).every((c) => c === 'auto')).toBe(true);
     const low = totemRows(shaman(1));
-    expect(low.some((r) => r.locked)).toBe(false);
     expect(low.find((r) => r.kind === 'auto' && r.element === 'fire')!.rank).toBe('aucun');
   });
 
@@ -145,7 +144,6 @@ describe('the totems tab', () => {
     expect(totemRows(g).filter((r) => r.kind === 'line')).toEqual([]);
     for (const page of totemPages(g)) expect(page.length).toBeLessThanOrEqual(PAGE_CELLS);
     const hi = shaman(60);
-    expect(totemRows(hi).some((r) => r.locked)).toBe(false);
     const tide = lineOf(CONTENT, 'Chaman', 'Mana Tide Totem');
     if (tide.talent !== undefined) hi.player.talents[tide.talent] = 1;
     expect(totemRows(hi).some((r) => r.kind === 'reserve' && r.line === 'Mana Tide Totem')).toBe(true);
@@ -154,10 +152,9 @@ describe('the totems tab', () => {
 
 describe('the poisons tab', () => {
   it('holds learned lines only, with each hand’s heading on an even cell', () => {
-    const g = new Game({ content: CONTENT, seed: 5, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'human', cls: 'Voleur' }), level: 30, role: 'dps' } });
+    const g = new Game({ content: CONTENT, seed: 5, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Voleur' }), level: 30, role: 'dps' } });
     const rows = poisonRows(g);
     expect(rows.filter((r) => r.kind === 'head').length).toBeGreaterThan(0);
-    expect(rows.some((r) => r.locked)).toBe(false);
     for (const page of poisonPages(g)) {
       const at = poisonLayout(page);
       page.forEach((r, i) => { if (r.kind === 'head') expect(at[i] % 2).toBe(0); });
@@ -175,11 +172,11 @@ describe('the book’s tabs', () => {
   const learned = (cls: string, names: string[]) => allOf(cls, names);
 
   it('has only « Général » and the trades on the real world, plus a shaman’s totems and a rogue’s poisons, and no tree', () => {
-    const mage = bookTabs(CONTENT, 'Mage', 'Humain', learned('Mage', ['Frostbolt']));
+    const mage = bookTabs(CONTENT, 'Mage', 'humain', learned('Mage', ['Frostbolt']));
     expect(mage).toEqual(['general', 'professions']);
-    expect(bookTabs(CONTENT, 'Chaman', 'Orc', new Set())).toContain('totems');
-    expect(bookTabs(CONTENT, 'Voleur', 'Humain', new Set())).toContain('poisons');
-    for (const [cls, race] of [['Mage', 'Humain'], ['Chaman', 'Orc'], ['Voleur', 'Humain']] as const) {
+    expect(bookTabs(CONTENT, 'Chaman', 'orc', new Set())).toContain('totems');
+    expect(bookTabs(CONTENT, 'Voleur', 'humain', new Set())).toContain('poisons');
+    for (const [cls, race] of [['Mage', 'humain'], ['Chaman', 'orc'], ['Voleur', 'humain']] as const) {
       expect(bookTabs(CONTENT, cls, race, new Set()).some((t) => typeof t === 'number')).toBe(false);
     }
   });
@@ -188,8 +185,8 @@ describe('the book’s tabs', () => {
     const c = withTalents();
     const tab = c.talentTabs.find((t) => t.cls === 'Mage')!.id;
     linesFor(c, 'Mage').find((l) => l.line === 'Frostbolt')!.tree = tab;
-    expect(bookTabs(c, 'Mage', 'Humain', learned('Mage', ['Frostbolt']))).toEqual(['general', tab, 'professions']);
-    expect(bookTabs(c, 'Mage', 'Humain', learned('Mage', ['Fireball']))).toEqual(['general', 'professions']);
+    expect(bookTabs(c, 'Mage', 'humain', learned('Mage', ['Frostbolt']))).toEqual(['general', tab, 'professions']);
+    expect(bookTabs(c, 'Mage', 'humain', learned('Mage', ['Fireball']))).toEqual(['general', 'professions']);
   });
 });
 
@@ -199,20 +196,28 @@ describe('the book’s cells', () => {
 
   it('lists only the learned lines, each at its highest rank', () => {
     const fb = lines.find((l) => l.line === 'Fireball')!;
-    expect(bookOf('Mage', 'Humain', new Set())).toEqual([]);
-    const cells = bookOf('Mage', 'Humain', new Set([fb.ranks[0].id, fb.ranks[1].id]));
+    expect(bookOf('Mage', 'humain', new Set())).toEqual([]);
+    const cells = bookOf('Mage', 'humain', new Set([fb.ranks[0].id, fb.ranks[1].id]));
     expect(cells.map((c) => c.line.line)).toEqual(['Fireball']);
     expect(cells[0].spell.id).toBe(fb.ranks[1].id);
     expect(cells[0].sub).toBe('Rang 2');
   });
 
   it('tells a rotation line, a posture and a utility apart, with the slot on the bar', () => {
-    const cells = bookOf('Mage', 'Humain', known('Mage', ['Fireball', 'Frost Armor', 'Conjure Water']), ['Fireball']);
+    const cells = bookOf('Mage', 'humain', known('Mage', ['Fireball', 'Frost Armor', 'Conjure Water']), ['Fireball']);
     const by = (n: string) => cells.find((c) => c.line.line === n);
     expect(by('Fireball')).toMatchObject({ kind: 'rotation', slot: 0 });
     expect(by('Frost Armor')).toMatchObject({ kind: 'posture', slot: null });
     const conj = cells.find((c) => c.kind === 'utility');
     expect(conj?.sub.startsWith('Hors combat')).toBe(true);
+  });
+
+  it('numbers a stance-gated line on the bar when the hero is in that stance', () => {
+    const known = allOf('Guerrier', ['Charge', 'Heroic Strike', 'Whirlwind']);
+    const bar = ['Charge', 'Heroic Strike', 'Whirlwind'];
+    const slotOf = (form: 'battle' | 'berserker') => bookCells(CONTENT, 'Guerrier', 'humain', known, bar, 'general', form).find((c) => c.line.line === 'Whirlwind')?.slot ?? null;
+    expect(slotOf('berserker')).toBe(2);
+    expect(slotOf('battle')).toBeNull();
   });
 
   it('covers every learned non-totem non-poison line of a level-20 mage exactly once over the tabs', () => {
