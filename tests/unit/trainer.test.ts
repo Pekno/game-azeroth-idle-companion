@@ -13,7 +13,7 @@ import { fingerprint, replay } from '../../src/sim/headless.ts';
 import { defaultSave, gainXP } from '../../src/sim/player.ts';
 import { xpToLevel } from '../../src/sim/scale.ts';
 import { autoTrain, barOf, defaultBar, heroForm, heroRotation, learnable, playedBar, ranksAt, trainerName, upcoming } from '../../src/sim/trainer.ts';
-import { heroUnitOf } from '../../src/sim/combat-party.ts';
+import { buildParty, heroUnitOf } from '../../src/sim/combat-party.ts';
 
 /*
  * The class trainer teaches the spells' ranks for gold (the Town window, or the night's « Apprendre automatiquement »), and the
@@ -548,5 +548,22 @@ describe('the ranks a level-up announces (issue #88)', () => {
       expect(names(hero('nain', 'Prêtre'))).toContain('Fear Ward');
       expect(names(hero('humain', 'Prêtre'))).not.toContain('Fear Ward');
     });
+  });
+});
+
+describe('a mage before Frostbolt', () => {
+  const fireball = (names: Array<string | null>) => names.includes('Fireball');
+  it.each([1, 2, 3])('the hero of level %i has Fireball on their bar and in their rotation', (level) => {
+    const g = mage(level);
+    expect(fireball(playedBar(g))).toBe(true);
+    const fb = heroRotation(g).find((r) => r.spell.line === 'Fireball');
+    expect(fb?.spell.rank).toBe(1);
+  });
+  it.each([1, 2, 3])('a partner mage of level %i has Fireball in their unit\'s rotation', (level) => {
+    const g = mage(level);
+    g.group.push({ name: 'Mirabel', cls: 'Mage', race: 'gnome', gender: 'f', role: 'dps', traits: [], known: [], hp: 100, mana: 100, temp: true, level, questsLeft: 9 });
+    const u = buildParty(g, null).party.find((x) => x.name === 'Mirabel')!;
+    const fb = u.rotation.find((r) => r.spell.line === 'Fireball');
+    expect(fb?.spell.rank).toBe(1);
   });
 });

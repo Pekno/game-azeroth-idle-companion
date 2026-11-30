@@ -1,5 +1,7 @@
+import { spellById } from '../content/index.ts';
 import type { Content, ShapeshiftForm, SpellDef } from '../content/types.ts';
-import { ROTATION_SLOTS } from './bar.ts';
+import { ROTATION_SLOTS, isHeal, isStrike } from './bar.ts';
+import { onBar } from './uses.ts';
 import { afterHiding, cost, isHidden } from './combat/spells.ts';
 import { applyForm, passivesFor, compact, heroUnit, recompute, highestKnown, petRotation, petUnit, resolveRotation, talentSetOf, type Fight, type Unit } from './combat/index.ts';
 import { CONFIG, type TagRule } from './config.ts';
@@ -47,7 +49,14 @@ function defaultLines(g: Game, cls: string, role: Role, known: ReadonlySet<numbe
 /** A partner's rotation: the class's default for their role and form, every rank their level allows. */
 function mateRotation(g: Game, m: Pick<Mate, 'cls' | 'role' | 'name'>, level: number) {
   const talents = npcTalents(g.content, m.cls, m.role, m.name, level);
-  return compact(resolveRotation(g.content, m.cls, defaultLines(g, m.cls, m.role, null, level, talents, npcVariant(g.content, m.cls, m.role, m.name)), null, level, talents));
+  const lines = defaultLines(g, m.cls, m.role, null, level, talents, npcVariant(g.content, m.cls, m.role, m.name));
+  const rot = compact(resolveRotation(g.content, m.cls, lines, null, level, talents));
+  // Nothing to strike or heal with yet (a mage's Fireball is no line of the spec's rotation): the class's starting spells play too, as the hero's do.
+  if (!rot.some((r) => isStrike(r.spell) || isHeal(r.spell))) {
+    const start = (g.content.classSpells[m.cls]?.start ?? []).map((id) => spellById(g.content, id).line).filter((l) => l && !lines.includes(l) && onBar(g.content, m.cls, l));
+    rot.push(...compact(resolveRotation(g.content, m.cls, start, null, level, talents)));
+  }
+  return rot;
 }
 
 /**
