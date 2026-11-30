@@ -1,5 +1,6 @@
 import { lineOf, spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
+import type { Form } from '../sim/combat/types.ts';
 import { classTabs } from '../sim/talents.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
 import type { Game } from '../sim/game.ts';
@@ -121,8 +122,8 @@ const USE_FR: Record<string, string> = { road: 'Sur la route', utility: 'Hors co
  * The learned lines of a tab as cells, at their highest rank, the first ranks' levels in order (then the names). The totem and poison
  * lines keep their own tabs; a line the race may not have is left out.
  */
-export function bookCells(content: Content, cls: ClassId, race: string, known: ReadonlySet<number>, bar: ReadonlyArray<string | null>, tab: BookTab): BookCell[] {
-  const shown = barCells(content, cls, known, bar).cells;
+export function bookCells(content: Content, cls: ClassId, race: string, known: ReadonlySet<number>, bar: ReadonlyArray<string | null>, tab: BookTab, form: Form = 'none'): BookCell[] {
+  const shown = barCells(content, cls, known, bar, form).cells;
   const out: BookCell[] = [];
   for (const line of linesFor(content, cls)) {
     if (tabOfLine(line) !== tab) continue;

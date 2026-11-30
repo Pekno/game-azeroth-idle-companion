@@ -4,7 +4,7 @@ import { heroFace } from '../render/monsters.ts';
 import { lineOf } from '../content/index.ts';
 import { PROFESSIONS, type SpellDef, type TotemElement } from '../content/types.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
-import { playedBar } from '../sim/trainer.ts';
+import { heroForm, playedBar } from '../sim/trainer.ts';
 import type { Game } from '../sim/game.ts';
 import { nextRank, professionOf, professionSlots, profName, rankIndex, rankName } from '../sim/professions.ts';
 import { craftDef, craftName, craftNextRank, craftsOf, craftState, specName as craftSpecName } from '../sim/crafting.ts';
@@ -77,7 +77,7 @@ function postureButtons(g: Game): string {
 }
 
 /** A state badge in a cell's `.bsub`. */
-const badgeHTML = (text: string): string => `<span class="bbadge${text === 'Choisi' ? ' on' : ''}">${text}</span>`;
+const badgeHTML = (text: string, tip = ''): string => `<span class="bbadge${text === 'Choisi' ? ' on' : ''}"${tip ? ` data-stip="${esc(tip)}"` : ''}>${text}</span>`;
 
 /** A choice cell of the totems and poisons tabs: the click is the choice (`data` holds the `data-book` attributes), the state a badge. */
 function choiceCell(rect: Rect, o: { cls: string; attrs: string; data: string; icon: SpellDef | null; name: string; sub: string; label: string }): string {
@@ -115,7 +115,7 @@ function poisonRowHTML(g: Game, r: PoisonRow, i: number): string {
   const data = r.chosen ? '' : ` data-book="poison" data-hand="${r.hand}" data-val="${esc(r.val)}"`;
   const chance = r.line && r.spell ? poisonChance(g, r.spell) : '';
   let sub: string;
-  if (pending) sub = badgeHTML(r.cast === 'casting' ? 'Incantation' : 'En attente');
+  if (pending) sub = badgeHTML(r.cast === 'casting' ? 'Incantation' : 'En attente', r.cast === 'casting' ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`);
   else if (r.chosen) sub = badgeHTML('Choisi');
   else sub = esc([r.rank, chance].filter(Boolean).join(' · '));
   const tip = pending ? ` data-stip="${esc(r.cast === 'casting' ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`)}"` : '';
@@ -231,7 +231,7 @@ export function spellbookFramed(app: App, f: Art): string {
       return all[page].map((r, i) => poisonRowHTML(g, r, idx[i])).join('');
     })();
   } else {
-    const all = pages(bookCells(g.content, p.cls, p.race, known, bar, tab));
+    const all = pages(bookCells(g.content, p.cls, p.race, known, bar, tab, heroForm(g)));
     page = app.ui.bookPage = Math.min(app.ui.bookPage, all.length - 1);
     count = all.length;
     rowsHTML = all[page].map((c, i) => cellHTML(app, c, i)).join('');
