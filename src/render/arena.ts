@@ -15,6 +15,7 @@ import { barViewOf } from '../sim/bar-cells.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
 import { arenaAmbient } from './instance-ambient.ts';
+import { mealPose } from './rest-pose.ts';
 import { actFrame, drawActor, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
 import { LYING_HELD, type Pose } from './body.ts';
 import type { FightIn, Fighter } from './combat.ts';
@@ -106,6 +107,14 @@ export interface ArenaOpts {
 /** The fight time a patrol's fight was first drawn at (a fight resumed past the patrol's walk keeps the 700 ms fade). */
 const firstSeen = new WeakMap<object, number>();
 
+/**
+ * A break's own state (render only): the key object `FightIn.id` is renewed with each break (`Run.restSeq`), so the choreography
+ * starts over with no fallen member left from a wipe; and when each healer last stood casting.
+ */
+const breaks = new WeakMap<Run, { seq: number; key: object; held: Map<Mate, number> }>();
+/** A healer who stopped casting less than this long ago (ms) stays standing, so the stand-then-sit cannot flicker. */
+const REST_HOLD_MS = 600;
+
 /** Draws the run's fight (or its wipe) and fills `v.plates` and `v.impacts`, like the zone scene. */
 export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView, o: ArenaOpts): void {
   v.plates.length = 0;
@@ -127,8 +136,12 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     return;
   }
   const dead = r.mode === 'dead';
+  // A break (between pulls, after a wipe): the arena without monsters, the group sitting to eat and drink.
+  const resting = r.mode === 'rest';
+  let brk = breaks.get(r);
+  if (resting && (!brk || brk.seq !== r.restSeq)) breaks.set(r, (brk = { seq: r.restSeq, key: {}, held: new Map() }));
   const mates = lineUp(r);
-  const away = f.inc === 'afk' || f.inc === 'dc' ? f.who : null;
+  const away = !resting && (f.inc === 'afk' || f.inc === 'dc') ? f.who : null;
   // The pets stand beside their owner: a melee pet in front, a caster pet behind.
   const line = [...mates];
   for (const pet of petsOf(game)) {
@@ -161,9 +174,9 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   // The monsters on the field: the engine's units (the node's own, then a leeroy's pack, then a patrol's), and the
   // places of a patrol still to come. Each wears its own creature's display.
   const D = CONFIG.dungeon;
-  const live = f.foeIds.length;
-  const patrol = f.patrolAt !== null || f.inc === 'patrol' ? patrolKind(r, f.node) : undefined;
-  const coming = f.patrolAt !== null && patrol ? D.incidents.patrol.n : 0;
+  const live = resting ? 0 : f.foeIds.length;
+  const patrol = !resting && (f.patrolAt !== null || f.inc === 'patrol') ? patrolKind(r, f.node) : undefined;
+  const coming = !resting && f.patrolAt !== null && patrol ? D.incidents.patrol.n : 0;
   const kind = (i: number): 'own' | 'pulled' | 'patrol' => (i < f.pulled ? 'own' : f.inc === 'patrol' ? 'patrol' : 'pulled');
   const specs: FoeSpec[] = [];
   const places: Array<readonly [number, number]> = [];
@@ -176,15 +189,15 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     places.push(foe.boss && i === 0 ? [ARENA_BOSS_X + shift, FLOOR + 1] : spotOf(k === 'own' ? i : i - f.pulled, k === 'own' ? ARENA_PACK_X : k === 'pulled' ? ARENA_PULLED_X : ARENA_PATROL_X));
   }
   const comb = game.combat;
-  const from = v.choreo.follows(f) ? v.choreo.seq : comb.seq - f.seq;
+  const from = resting ? Math.max(v.choreo.follows(brk!.key) ? v.choreo.seq : 0, r.restSeq) : v.choreo.follows(f) ? v.choreo.seq : comb.seq - f.seq;
   const cells = barViewOf(game).cells;
   const spells = game.content.spells;
   // The drawn members only (a pet of a raid's other seat fights in the engine but is not on this screen).
   const drawn = new Set(party.map((p) => p.mate));
   const fin: FightIn = {
-    id: f,
+    id: resting ? brk!.key : f,
     // A fight that has ended keeps playing the blows still on their way (the engine's records lead the screen by a lag).
-    t: f.t + Math.min(f.after, 1000),
+    t: resting ? r.t : f.t + Math.min(f.after, 1000),
     after: o.after,
     party,
     foes: places,
@@ -192,9 +205,12 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     seq: comb.seq,
     units: new Map([...f.units].filter(([, m]) => drawn.has(m))),
     totems: fightTotems(f.combat, new Map([...f.units].filter(([, m]) => drawn.has(m))), party).spots,
-    foeUnits: new Map(f.foeIds.map((id, i) => [id, i] as const)),
+    foeUnits: new Map(resting ? [] : f.foeIds.map((id, i) => [id, i] as const)),
     hp: (id) => {
       const u = f.combat.units.get(id);
+      // A break's bars follow the sim's life, the heals' amounts landing as the choreography has them.
+      const mate = resting ? f.units.get(id) : undefined;
+      if (mate && u) return { hp: mate.hp > 0 ? (mate.hp / 100) * u.stats.hpMax : 0, max: u.stats.hpMax };
       return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
     },
     spell: (id) => spells[id],
@@ -203,9 +219,9 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
       const i = line ? cells.findIndex((c) => c.line.line === line) : -1;
       return i >= 0 ? i : null;
     },
-    leeroy: f.inc === 'leeroy' && f.who ? { who: f.who, x: spotOf(0, ARENA_PULLED_X)[0] - 12, until: D.incidents.leeroy.runMs } : null,
+    leeroy: !resting && f.inc === 'leeroy' && f.who ? { who: f.who, x: spotOf(0, ARENA_PULLED_X)[0] - 12, until: D.incidents.leeroy.runMs } : null,
     afk: away,
-    big: foe.boss,
+    big: !resting && foe.boss,
     reach: reachOf(specs[0] ?? foe.spec),
     height: (i) => foeHeight(specs[i] ?? foe.spec),
     victim: (id) => f.combat.units.get(id)?.target ?? null,
@@ -238,10 +254,22 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     // A monster's Polymorph holds them: the sheep's sheet instead (render/combat.ts).
     const sheep: FoeSpec | null = !fallen && act?.morph !== undefined ? { display: act.morph } : null;
     const form = sheep ?? (m.pet || (!fallen && (act || hidden)) ? formOf(game, m, m.role) : null);
-    const pose: Pose = fallen ? 'lying' : (act?.pose ?? 'ready');
+    let pose: Pose = fallen ? 'lying' : (act?.pose ?? 'ready');
+    // A break: standing to cast a mend (and a moment after), else sitting to eat or drink (render/rest-pose.ts).
+    let seat: [Pose, number] | null = null;
+    if (resting && !fallen && !m.pet) {
+      if (act?.pose === 'cast' || act?.pose === 'heal') brk!.held.set(m, now);
+      const held = brk!.held.get(m);
+      if (held !== undefined && now - held < REST_HOLD_MS) seat = act?.pose === 'cast' || act?.pose === 'heal' ? [act.pose, act.frame] : ['ready', 0];
+      else {
+        const u = f.combat.units.get(unitOf.get(m) ?? '');
+        seat = mealPose(p.spec, m, m.me ? r.meal : null, !!u && u.stats.manaMax > 0, now, k);
+      }
+      pose = seat[0];
+    }
     // The fallen: their fall as the choreography has it, or (the wipe) on the ground.
     const down = act?.pose === 'lying' ? act : undefined;
-    const fr = fallen ? (form ? formDeadFrame(form, down) : down ? actFrame(p.spec, down) : LYING_HELD)
+    const fr = seat && !form ? seat[1] : fallen ? (form ? formDeadFrame(form, down) : down ? actFrame(p.spec, down) : LYING_HELD)
       : (m.pet || sheep) && form ? petFrame(form, act, now, k) : form ? formFrame(form, act, act?.frame ?? 0) : act ? actFrame(p.spec, act) : 0;
     // A buff the body shows (render/combat.ts Veil): Fade's half-transparent body, Shadowform's violet one.
     const veil = fallen ? undefined : frame.veils?.get(m);
