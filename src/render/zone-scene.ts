@@ -41,7 +41,7 @@ import { drawPlanted } from './totem-fx.ts';
 import { fightTotems, groupOrder, HOME, handOf, partyOrder, slotAt, slotsOf } from './slots.ts';
 import { comingPack, foeSpots, packAlpha, packX, pvpOrder, trackPack } from './road-pack.ts';
 import { gatheredNode, nodeAlpha, NODE_VANISH_MS, nodeX, trackNodes } from './road-nodes.ts';
-import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedWidth } from './sheet.ts';
+import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedSheetSprite, steedWidth } from './sheet.ts';
 import { drawFlightTown } from './town-flight.ts';
 import { YARD } from './dummy-yard.ts';
 import { behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
@@ -1195,22 +1195,28 @@ function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, pic: HTMLCanvasElement, p
   // The flyers over the trail's head, bobbing a little, facing east or west as the heading goes; the hero first, drawn last.
   const flyer = flyerOf(game).display;
   const party = [...people].sort((a, b) => Number(!!b.me) - Number(!!a.me));
-  const slots = flightSlots(party.map((m) => m.name), hx, hy, dx, dy, W, H);
+  // Each member's frame first: the V is spaced by the flyers' own size.
+  const frames = party.map((m, i) => {
+    const spec = specOf(game, m);
+    if (!spec.sheet) return i === 0 ? { empty: true as const, sp: null } : null;
+    const sp = riderSheetSprite(spec.sheet.key, flyer, 'move', frameByTime(now, riderClip(spec.sheet.key, flyer, 'move').ms, i), { left: dx < 0 });
+    return sp ? { empty: false as const, sp } : null;
+  });
+  const sw = Math.max(48, ...frames.map((f) => f?.sp?.c.width ?? (f?.empty ? steedWidth(flyer) : 0)));
+  const up = Math.max(24, ...frames.map((f) => f?.sp?.ay ?? (f?.empty ? steedSheetSprite(flyer, 'move', 0).ay : 0)));
+  const slots = flightSlots(party.map((m) => m.name), hx, hy, dx, dy, H, sw, up);
   const shadows: Array<() => void> = [];
   const riders: Array<{ feet: number; lead: boolean; draw: () => void }> = [];
-  party.forEach((m, i) => {
+  frames.forEach((f, i) => {
+    if (!f) return;
     const slot = slots[i];
     const feet = slot.y + 8 + Math.round(Math.sin(now / 260 + i * 1.3) * 1.5);
-    const spec = specOf(game, m);
-    if (!spec.sheet) {
-      if (i === 0) {
-        shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, steedWidth(flyer)));
-        riders.push({ feet, lead: true, draw: () => drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), slot.x, feet, { left: dx < 0 }) });
-      }
+    const sp = f.sp;
+    if (!sp) {
+      shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, steedWidth(flyer)));
+      riders.push({ feet, lead: true, draw: () => drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), slot.x, feet, { left: dx < 0 }) });
       return;
     }
-    const sp = riderSheetSprite(spec.sheet.key, flyer, 'move', frameByTime(now, riderClip(spec.sheet.key, flyer, 'move').ms, i), { left: dx < 0 });
-    if (!sp) return;
     shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, sp.c.width));
     riders.push({ feet, lead: i === 0, draw: () => g.drawImage(sp.c, Math.round(slot.x - sp.ax), feet - sp.ay) });
   });
