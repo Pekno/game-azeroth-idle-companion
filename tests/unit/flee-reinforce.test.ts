@@ -155,6 +155,8 @@ describe('the zone counts the reinforcements', () => {
     CR2.reinforce = [0, 100, 0];
     try {
       let seen = false;
+      let questSeen = false;
+      void questSeen;
       for (let seed = 1; seed < 60 && !seen; seed++) {
         const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 6, equipment: dollOf(CONTENT, 'Guerrier', 6, 'blue') } });
         g.settings.invitePolicy = 'none';
@@ -166,12 +168,26 @@ describe('the zone counts the reinforcements', () => {
           const zf = g.zone.fight;
           if (!zf || !zf.mob || !creatureOf(CONTENT, zf.mob.id).flee) continue;
           const before = g.player.stats.kills ?? 0;
+          const task = g.zone.task;
+          const got0 = task ? [...task.got] : [];
           const lines: string[] = [];
           while (g.zone.fight === zf && guard++ < 100_000) {
             g.step();
             for (const e of g.takeEvents()) if (e.type === 'chat') lines.push(e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join(''));
           }
           fought = { mobs: zf.mobs, lines, kills: (g.player.stats.kills ?? 0) - before };
+          // The quest in hand counts the same `mobs`, the reinforcement included (a kill goal on this kind, capped at its count).
+          if (task) {
+            const id = zf.mob.id;
+            task.plan.goals.forEach((goal, i) => {
+              if (goal.kind !== 'kill' || !(goal.target === id || goal.credit?.includes(id))) return;
+              const was = got0[i] ?? 0;
+              if (was < goal.count) {
+                questSeen = true;
+                expect(task.got[i]).toBe(Math.min(goal.count, was + zf.mobs));
+              }
+            });
+          }
           if (!zf.combat.log.some((r) => r.kind === 'reinforce')) fought = null;
         }
         if (!fought) continue;

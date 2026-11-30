@@ -826,7 +826,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     pvpFoes(g, game, now, { enemies: F.pvp, pets: F.pvpPets ?? [], specs: pvpSpecs(game, F), fight: F }, w, mobX, frame, z.phase === 'come' && foeGround(w) > STANDS, emerge, list, named ? plates : null);
   } else if (F?.mob && (z.phase === 'come' || fighting)) {
     const spots = foeSpots(mobX, F);
-    const target = frame?.foes.findIndex((f) => f.alive) ?? 0;
+    const target = frame?.foes.findIndex((f) => f.alive && f.fleeing < 1) ?? 0;
     const charging = z.phase === 'come' && foeGround(w) > STANDS;
     spots.forEach(([spotX, feet], i) => {
       const fa = frame?.foes[i];
@@ -849,7 +849,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
           const top = drawFoe(g, look, pose, fr, x + dx, feet, { tint, right: fa?.right })!;
           g.globalAlpha = 1;
           if (pose === 'dead') return;
-          if (named && emerge > 0.6) plates.push({ key: `foe:${i}`, name: showName ? F.name : '', col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, elite: F.elite, rare: isRareRank(F.rank) });
+          if (named && emerge > 0.6 && !(fa && fa.alive && fa.fleeing >= 1)) plates.push({ key: `foe:${i}`, name: showName ? F.name : '', col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, elite: F.elite, rare: isRareRank(F.rank) });
         },
       });
     });

@@ -974,8 +974,9 @@ export class Choreo {
         // Each runs to the monster it fights (the front one when it fights none), and follows it when it runs away.
         const own = this.ownFoe(f, m);
         const waits = !over && this.unseenFoe(own);
-        // A fleer past the edge: they stop at their reach of it.
-        const foeX = Math.min(this.fx[own] ?? f.foes[0]?.[0] ?? p.home + 30, FOE_MAX_X);
+        // A fleer past the edge: they stop at their reach of it (any other monster, a reinforcement walking in included, is where it stands).
+        const foeX0 = this.fx[own] ?? f.foes[0]?.[0] ?? p.home + 30;
+        const foeX = this.flees[own] ? Math.min(foeX0, FOE_MAX_X) : foeX0;
         const d = (f.reach ?? 15) + (p.crowd ?? j * 14);
         const prev = memo.x ?? p.home;
         const spot = prev <= foeX ? (this.chase[own] ? foeX - d : Math.max(prev, foeX - d)) : Math.min(prev, foeX + d);
@@ -1138,9 +1139,11 @@ export class Choreo {
       });
       if (!alive && this.fellX[i] === undefined) this.fellX[i] = x;
     }
-    const fair = out.foes.findIndex((v) => v.alive && v.morph === null);
-    const seenFair = out.foes.findIndex((v, k) => v.alive && v.morph === null && !this.unseenFoe(k));
-    const seenAny = out.foes.findIndex((v, k) => v.alive && !this.unseenFoe(k));
+    // A monster that has run off the canvas (its escape done) is no target and has no plate while it is away: the next one in view is the front.
+    const gone = (v: FoeAct): boolean => v.fleeing >= 1;
+    const fair = out.foes.findIndex((v) => v.alive && v.morph === null && !gone(v));
+    const seenFair = out.foes.findIndex((v, k) => v.alive && v.morph === null && !gone(v) && !this.unseenFoe(k));
+    const seenAny = out.foes.findIndex((v, k) => v.alive && !gone(v) && !this.unseenFoe(k));
     const front = seenFair >= 0 ? seenFair : seenAny >= 0 ? seenAny : fair >= 0 ? fair : out.foes.findIndex((v) => v.alive);
     this.front = front >= 0 ? { i: front, hp: out.foes[front].hp, morph: out.foes[front].morph, unseen: this.unseenFoe(front) } : { i: n - 1, hp: 0, morph: null, unseen: false };
 
