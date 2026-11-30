@@ -1,6 +1,6 @@
-import { assets, sceneOf, shade } from '../assets/index.ts';
+import { sceneOf, shade } from '../assets/index.ts';
 import { townSheet } from '../assets/sheets.ts';
-import type { PixelIcon, ZoneScene } from '../assets/types.ts';
+import type { ZoneScene } from '../assets/types.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
@@ -61,8 +61,6 @@ export type { TownSpot };
 
 /** How far left of them the hero stands to talk to them (the anvil stands between the blacksmith and the hero). */
 const GAP: Readonly<Record<TownSpot, number>> = { professions: 22, trainer: 22, stables: 22, forge: 34, dummy: 40, inn: 22, merchant: 22, guild: 22, emissary: 22, flight: 22 };
-/** The registrar's banner's cloth when its crest is missing. */
-const REGISTRAR_TRIM = '#d8c8a0';
 const NPC: Readonly<Record<Exclude<TownSpot, 'dummy'>, string>> = {
   inn: 'innkeeper', forge: 'blacksmith', merchant: 'merchant', guild: 'registrar', emissary: 'emissary', stables: 'stableMaster', trainer: 'trainer', professions: 'professionTrainer', flight: 'flightMaster',
 };
@@ -263,51 +261,6 @@ function ground(px: Px, r: Rng, sc: ZoneScene, width: number): void {
   for (let y = GZ + 14; y < GZ + 28; y++) for (let x = 0; x < width; x++) if (r.next() < 0.75) px(path[r.next() < 0.5 ? 0 : 1], x, y);
 }
 
-/** The rod's reach either side of a banner's middle `cx`, for a cloth whose crest is `crestW` wide: [left, right] offsets, both inclusive. */
-export function bannerRodSpan(crestW: number): [number, number] {
-  const w = crestW + 4;
-  const left = -(w >> 1) - 2;
-  return [left, left + w + 3];
-}
-
-/** A cloth banner hanging from a rod, its middle at `cx`: a crest painted on it 1:1, else a plain cloth of `cloth` with a band. */
-function banner(px: Px, cx: number, top: number, crest: PixelIcon | null, cloth: string): void {
-  const cw = crest ? crest.bitmap[0].length : 12;
-  const ch = crest ? crest.bitmap.length : 12;
-  const w = cw + 4;
-  const h = ch + 9;
-  const x0 = cx - (w >> 1);
-  const half = w >> 1;
-  const base = crest ? '#2a2638' : cloth;
-  const [rodL, rodR] = bannerRodSpan(cw);
-  px('#c8a040', cx + rodL, top - 1, rodR - rodL + 1, 1);
-  px('#c8a040', x0 - 3, top - 2, 1, 3);
-  px('#c8a040', x0 + w + 2, top - 2, 1, 3);
-  for (let y = 0; y < h; y++) {
-    // A swallowtail: the last rows split in the middle.
-    const notch = Math.max(0, y - (h - 5));
-    if (notch) {
-      px(base, x0, top + y, half - notch, 1);
-      px(base, x0 + half + notch, top + y, w - half - notch, 1);
-    } else px(base, x0, top + y, w, 1);
-  }
-  const edge = crest ? '#16131e' : shade(cloth, 0.55);
-  px(edge, x0, top, 1, h);
-  px(edge, x0 + w - 1, top, 1, h);
-  px(crest ? '#a8842e' : shade(cloth, 1.3), x0 + 1, top + 1, w - 2, 1);
-  if (crest) {
-    crest.bitmap.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        const col = crest.palette[row[i]];
-        if (row[i] !== '.' && col) px(col, x0 + 2 + i, top + 3 + j);
-      }
-    });
-  } else {
-    px(shade(cloth, 0.7), x0 + 2, top + 5, w - 4, 2);
-    px(shade(cloth, 0.7), x0 + half - 1, top + 3, 2, 8);
-  }
-}
-
 type Rect = { x: number; y: number; w: number; h: number };
 
 /**
@@ -348,7 +301,6 @@ const streets = new Map<string, Street>();
 
 function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Street {
   const cls = game.player.cls;
-  const crests = assets().crests;
   const side = factionOf(game.content, game.hero.race)?.id ?? '';
   const rep = factionOfZone(game)?.id ?? '';
   const key = [zoneId, L.style, side, rep, cls].join('|');
@@ -373,10 +325,7 @@ function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Stree
   for (const sg of L.signs) sb.drawImage(townSheet(sg.key), sg.x, sg.y);
   sb.drawImage(townSheet(pieceKey(L.style, classSign(cls))), L.trainerSign.x, L.trainerSign.y);
   b.drawImage(dimmed(sc2, NIGHT_PIECES), 0, 0);
-  // The banners hang from their pieces' marks: the class's cloth at the trainer's, the side's crest at the registrar's, the zone faction's at the emissary's (bare when it has none).
-  banner(px, L.banners.trainer.x, L.banners.trainer.y, null, classColor(game.content, cls));
-  banner(px, L.banners.guild.x, L.banners.guild.y, crests[side] ?? null, REGISTRAR_TRIM);
-  if (rep) banner(px, L.banners.emissary.x, L.banners.emissary.y, crests[rep] ?? null, '#c8a040');
+  // No banner is drawn: the client's own banners are baked as Town pieces (issue #131), and until then there is none.
   const s: Street = {
     sc,
     c,
