@@ -288,6 +288,19 @@ describe('a joined patrol skins at its own level', () => {
     const ok = playOut(c2, 5, true, true, 300);
     expect(ok.lines.some((l) => l.includes('pour dépecer'))).toBe(false);
   });
+
+  it('keeps the pack\'s own skins at the pack\'s level', () => {
+    // The pack also has a skin (its requirement, near 100, is cleared by a skill of 150): only the level-60 patrol's skin asks for 300, once.
+    const { content, def } = withPatrol();
+    def.level = 60;
+    def.mobs[0].skin = 'skin:test';
+    const d = dungeonById(content, DEADMINES);
+    for (const p of d.packs) for (const m of p.mobs) m.skin = 'skin:test';
+    const res = playOut(content, 5, true, true, 150);
+    const asks = res.lines.filter((l) => l.includes('pour dépecer'));
+    expect(asks).toHaveLength(1);
+    expect(asks[0]).toContain('(300)');
+  });
 });
 
 describe('a joined patrol rolls its own loot', () => {
