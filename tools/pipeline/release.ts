@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
 import { postComment } from './comment.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, releaseStopped, rerunOutcome, personaOf, readRetrying, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, localLeft, memberRelease, mergedPr, releaseStopped, rerunOutcome, personaOf, readRetrying, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -137,6 +137,8 @@ let title = '';
 let pr: string[] | null = null;
 let landedVersion: string | undefined;
 let version = 'the change (no version: nothing a player sees)';
+// A member's latest plan comment (its `(local)` steps decide what the release closes and what it parks).
+const planOf = (n: number): string | null => latestMarked((n === issue ? text : loadIssue(n, home).text).comments.map((c) => c.body), 'plan');
 if (!straightToCleanup) {
   // 1. The release worktree, on the feature, holding origin/main.
   must('git fetch', git(['fetch', 'origin'], home));
@@ -244,7 +246,10 @@ if (!straightToCleanup) {
   // and closes the issue on the merge (`--land` squashes with the body as it is then). A failure here is said and stops nothing.
   // A batch's closes every member and its tracking issue.
   const closing = [...members.map((m) => m.number).filter((n) => n !== issue), issue];
-  const closes = closing.map((n) => `\`Closes #${n}\``).join(', ');
+  // Members whose plan still has a `(local)` step (an import, a bake…) are referred to, never closed: they wait at `pipe:local`.
+  const local = tracker ? members.map((m) => m.number).filter((n) => n !== issue && localLeft(planOf(n)).length > 0) : localLeft(planOf(issue)).length > 0 ? [issue] : [];
+  if (local.length > 0) steps.push(`${local.map((n) => `#${n}`).join(', ')} refs, not closes: hand steps due`);
+  const closes = closing.filter((n) => !local.includes(n)).map((n) => `\`Closes #${n}\``).join(', ');
   // A batch on autopilot: every decision the Game Designer took for the owner, listed in the pull request to read after the fact.
   const decided = (() => {
     if (!tracker) return null;
@@ -259,7 +264,7 @@ if (!straightToCleanup) {
   })();
   if (prNumber) {
     const view = run('gh', ['pr', 'view', prNumber, '--json', 'body', '-q', '.body'], rel, own);
-    const body = view.code === 0 ? withDecisions(withClosesAll(view.out, closing), decided) : null;
+    const body = view.code === 0 ? withDecisions(withClosesAll(view.out, closing, local), decided) : null;
     if (body === null) steps.push(`the pull request's body not read: ${closes} NOT checked`);
     else if (body !== view.out) {
       const file = join(home, '.pipeline', `release-${issue}-pr-body.md`);
@@ -336,6 +341,14 @@ for (const m of members) {
   // The draft pull request may never have been opened (a refused token), and closing it is what deletes the branch: said again here.
   git(['push', 'origin', '--delete', `work/${w}`], home);
   if (tracker) {
+    const rel2 = memberRelease(m.labels, planOf(m.number), version);
+    if (rel2.kind === 'skip') continue;
+    if (rel2.kind === 'local') {
+      run('gh', ['issue', 'edit', String(m.number), ...rel2.remove.flatMap((l) => ['--remove-label', l]), ...rel2.add.flatMap((l) => ['--add-label', l])], home);
+      const note = postComment(m.number, rel2.comment, { cwd: home });
+      if (!note.ok) console.log(`The note on #${m.number} was not posted: ${tail(note.error, 300)}`);
+      continue;
+    }
     const pipe = m.labels.filter((l) => l.startsWith('pipe:'));
     if (pipe.length > 0) run('gh', ['issue', 'edit', String(m.number), ...pipe.flatMap((l) => ['--remove-label', l])], home);
     const posted = postComment(m.number, `🏁 Released with its batch \`${topic}\` as ${version}${pr ? ` (#${pr[1]})` : ''}: the issue leaves the pipeline.`, { cwd: home });
