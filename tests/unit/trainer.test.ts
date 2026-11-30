@@ -12,7 +12,7 @@ import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay } from '../../src/sim/headless.ts';
 import { defaultSave, gainXP } from '../../src/sim/player.ts';
 import { xpToLevel } from '../../src/sim/scale.ts';
-import { autoTrain, barOf, defaultBar, heroForm, heroRotation, learnable, playedBar, ranksAt, trainerName } from '../../src/sim/trainer.ts';
+import { autoTrain, barOf, defaultBar, heroForm, heroRotation, learnable, playedBar, ranksAt, trainerName, upcoming } from '../../src/sim/trainer.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 
 /*
@@ -512,5 +512,41 @@ describe('the ranks a level-up announces (issue #88)', () => {
     // A level with no rank in it announces nothing.
     const quiet = Array.from({ length: 60 }, (_, i) => i + 1).find((n) => !MAGE_LINES.some((l) => l.ranks.some((r) => r.level === n)))!;
     expect(ranksAt(g, quiet)).toEqual([]);
+  });
+  describe('upcoming (the trainer’s « Plus tard »)', () => {
+    const hero = (race: string, cls: string, level = 1): Game => {
+      const g = new Game({ content: CONTENT, seed: 3, save: { ...newSave(CONTENT, { name: 'Testeur', race, cls } as never), level } });
+      g.takeEvents();
+      return g;
+    };
+    const names = (g: Game) => upcoming(g).map((l) => l.line.line);
+
+    it('lists a level-1 mage’s next ranks: Frostbolt’s rank 1 at 4, no known line, none beside learnable', () => {
+      const g = mage(1);
+      const up = upcoming(g);
+      const fb = up.find((l) => l.line.line === 'Frostbolt')!;
+      expect(fb.rank.id).toBe(rank('Frostbolt', 0));
+      expect(fb.rank.level).toBe(4);
+      const known = new Set(g.player.spells);
+      expect(up.some((l) => known.has(l.rank.id))).toBe(false);
+      const now = new Set(learnable(g).map((l) => l.rank.id));
+      expect(up.some((l) => now.has(l.rank.id))).toBe(false);
+      expect(new Set(up.map((l) => l.line.line)).size).toBe(up.length);
+      expect(up.map((l) => l.rank.level)).toEqual(up.map((l) => l.rank.level).sort((a, b) => a - b));
+    });
+
+    it('holds no talent line for a warrior (Mortal Strike)', () => {
+      expect(names(hero('human', 'Guerrier'))).not.toContain('Mortal Strike');
+    });
+
+    it('holds the totem lines of a shaman and the poisons of a rogue', () => {
+      expect(names(hero('orc', 'Chaman'))).toContain('Searing Totem');
+      expect(names(hero('human', 'Voleur'))).toContain('Instant Poison');
+    });
+
+    it('gates a race’s line to its race (Fear Ward, dwarves only)', () => {
+      expect(names(hero('nain', 'Prêtre'))).toContain('Fear Ward');
+      expect(names(hero('humain', 'Prêtre'))).not.toContain('Fear Ward');
+    });
   });
 });
