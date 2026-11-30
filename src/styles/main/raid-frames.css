@@ -25,3 +25,6 @@
 .repics{margin:4px 0 10px;font-size:13px;columns:2;column-gap:12px}
 .repics div{break-inside:avoid}
 .repics span{color:var(--muted)}
+.rfc.rfc.spirit{background:#101a26}
+.rfc.rfc.spirit .rfn b,.rfc.rfc.spirit .rfp{color:#cfe6ff}
+.rfc.rfc.spirit .rfh{background-color:#9fc8f0!important}
