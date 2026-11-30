@@ -12,7 +12,7 @@ import { Game } from '../../src/sim/game.ts';
 import { perkK } from '../../src/sim/hero.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
 import { defaultSave } from '../../src/sim/player.ts';
-import { createRun, fieldName, patrolKind, pullCounts, runMeters, startFight, type Incident, type Run } from '../../src/sim/run.ts';
+import { createRun, fieldName, pullCounts, runMeters, startFight, type Incident, type Run } from '../../src/sim/run.ts';
 import type { ClassId, Role } from '../../src/sim/types.ts';
 
 /*
@@ -434,54 +434,15 @@ describe('the incidents are events of the fight', () => {
     return { g, r, at };
   }
 
-  it('a patrol joins the fight CONFIG.dungeon.incidents.patrol.n creatures of the pack’s first kind at patrol.afterMs', () => {
+  it('a slot planned as a patrol with no real patrol to join plays no incident, and says nothing of one (the invented patrol is gone)', () => {
     const { g, r } = planned('patrol');
+    const chat: string[] = [];
     until(g, () => r.mode === 'fight');
+    for (const e of g.takeEvents()) if (e.type === 'chat') chat.push(JSON.stringify(e));
     const f = r.fight!;
-    expect(f.inc).toBe('patrol');
-    const pulled = f.foeIds.length;
-    // The pack’s creatures hold: the patrol comes in the middle of the fight.
-    for (const id of f.foeIds) {
-      const u = f.combat.units.get(id)!;
-      u.base.hpMax = u.stats.hpMax = u.hp = 1e7;
-    }
-    until(g, () => f.t > D.incidents.patrol.afterMs - 200);
-    expect(f.foeIds).toHaveLength(pulled);
-    until(g, () => f.t > D.incidents.patrol.afterMs + 200);
-    expect(f.foeIds).toHaveLength(pulled + D.incidents.patrol.n);
-    const kind = patrolKind(r, f.node);
-    for (const id of f.foeIds.slice(pulled)) expect(f.combat.units.get(id)!.creature!.id).toBe(kind!.id);
+    expect(f.inc).toBeNull();
     expect(f.patrolAt).toBeNull();
-    // The fight over, the patrol is down too.
-    const first = r.fight;
-    // (A node is cleared pull after pull: this pull is the node's last.)
-    f.node.left = [...f.taken!];
-    for (const id of f.foeIds) f.combat.units.get(id)!.hp = 1;
-    until(g, () => r.fight !== first || r.mode !== 'fight', 5 * MIN);
-    expect(r.map.route[r.i].cleared).toBe(true);
-  });
-
-  it('a patrol takes the nearest earlier pack that has mobs, and none when no pack has any (no throw)', () => {
-    const { r } = groupOf(5);
-    const route = r.map.route;
-    const at = route.findIndex((n, i) => i > 1 && n.t === 'boss');
-    const boss = route[at];
-    const own = patrolKind(r, boss)!;
-    expect(own).toBeDefined();
-    // An empty pack just before the node is skipped, the earlier pack's kind is kept.
-    const empty = { ...(route[at - 1].def as object), mobs: [] };
-    const saved = route.slice();
-    const defs = route.map((n) => n.def);
-    route.splice(at, 0, { ...route[at - 1], t: 'pack', def: empty as never });
-    expect(patrolKind(r, route[at + 1])).toEqual(own);
-    // No pack with mobs anywhere: no patrol kind.
-    const dj0 = r.dungeon.packs.slice();
-    for (const n of route) if (n.t === 'pack') n.def = { ...(n.def as object), mobs: [] } as never;
-    (r.dungeon as { packs: unknown[] }).packs = dj0.map((p) => ({ ...p, mobs: [] }));
-    expect(patrolKind(r, route[route.length - 1])).toBeUndefined();
-    (r.dungeon as { packs: unknown[] }).packs = dj0;
-    route.splice(0, route.length, ...saved);
-    route.forEach((n, i) => (n.def = defs[i]));
+    expect(chat.join('\n')).not.toMatch(/patrouille/);
   });
 
   it('a leeroy’s pull brings the next pack in at once, and the node is cleared with it', () => {

@@ -11,7 +11,7 @@ import { fnv1a } from '../sim/rng.ts';
 import { closed, foeMode, shooter } from '../sim/combat/index.ts';
 import { isCasterPet, petsOf } from '../sim/pet.ts';
 import { othersOf } from '../sim/raid.ts';
-import { patrolKind, type Run, type RunFight } from '../sim/run.ts';
+import { patrolOf, type Run, type RunFight } from '../sim/run.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
@@ -163,8 +163,10 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   // places of a patrol still to come. Each wears its own creature's display.
   const D = CONFIG.dungeon;
   const live = f.foeIds.length;
-  const patrol = f.patrolAt !== null || f.inc === 'patrol' ? patrolKind(r, f.node) : undefined;
-  const coming = f.patrolAt !== null && patrol ? D.incidents.patrol.n : 0;
+  // The members still to come are the real patrol's creatures, each kind n times.
+  const def = f.patrolAt !== null ? patrolOf(r, f) : undefined;
+  const comingIds = def ? def.mobs.flatMap((m) => Array.from({ length: m.n }, () => m.id)) : [];
+  const coming = comingIds.length;
   const kind = (i: number): 'own' | 'pulled' | 'patrol' => (i < f.pulled ? 'own' : f.inc === 'patrol' ? 'patrol' : 'pulled');
   const specs: FoeSpec[] = [];
   const places: Array<readonly [number, number]> = [];
@@ -173,7 +175,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   for (let i = 0; i < live + coming; i++) {
     const k = kind(i);
     // Each in its own creature's display; a patrol still to come in its kind's.
-    specs.push(i < live ? foeSpecAt(r, i) : runFoeSpec(r, creatureOf(game.content, patrol!.id), i));
+    specs.push(i < live ? foeSpecAt(r, i) : runFoeSpec(r, creatureOf(game.content, comingIds[i - live]), i));
     places.push(foe.boss && i === 0 ? [ARENA_BOSS_X + shift, FLOOR + 1] : spotOf(k === 'own' ? i : i - f.pulled, k === 'own' ? ARENA_PACK_X : k === 'pulled' ? ARENA_PULLED_X : ARENA_PATROL_X));
   }
   const comb = game.combat;

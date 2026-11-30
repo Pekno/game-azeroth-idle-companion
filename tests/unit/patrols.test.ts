@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { cloneContent } from './helpers/content.ts';
-import { validateContent } from '../../src/content/index.ts';
-import type { DungeonDef, PatrolDef } from '../../src/content/types.ts';
+import { CONTENT, cloneContent } from './helpers/content.ts';
+import { dollOf } from './helpers/gear.ts';
+import { dungeonById, validateContent } from '../../src/content/index.ts';
+import type { Content, DungeonDef, PatrolDef } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { Game } from '../../src/sim/game.ts';
+import { meMate, newMember } from '../../src/sim/members.ts';
+import { defaultSave } from '../../src/sim/player.ts';
+import { createRun, patrolsNear, startFight, type Run } from '../../src/sim/run.ts';
 
 /* Real patrols (issue #37): the shared shape and its validation. */
 
@@ -63,5 +68,158 @@ describe('a dungeon patrol', () => {
 describe('the patrol reach', () => {
   it('is in yards, inside the import scan', () => {
     expect(CONFIG.dungeon.incidents.patrol.reach).toBe(10);
+  });
+});
+
+/* The sim plays a real patrol (issue #37, step 4): drawn on a fight within reach, joined at afterMs as its own creatures, gone for the run. */
+
+const MIN = 60_000;
+const DEADMINES = 'dungeon:36';
+
+/** A level-18 group of five, no traits, in a run of the Deadmines of `content` (whose `patrols` the test sets before). */
+function groupOf(content: Content, seed: number): { g: Game; r: Run } {
+  const save = { ...defaultSave(CONTENT), level: 18, zone: 'zone:40', cls: 'Paladin' as const, role: 'dps' as const, equipment: dollOf(CONTENT, 'Paladin', 18, 'green', 'dps') };
+  const g = new Game({ content, seed, save });
+  const mates = [meMate(g, 'dps'), ...(['tank', 'heal', 'dps', 'dps'] as const).map((role) => newMember(g, g.rng.queue, role, true))];
+  for (const m of mates) {
+    m.traits = [];
+    m.level = 18;
+  }
+  g.run = createRun(g, dungeonById(content, DEADMINES), 777 + seed, mates, false);
+  g.mode = 'dungeon';
+  return { g, r: g.run };
+}
+
+/** A content whose Deadmines holds one patrol of two kinds near its first pack and boss. */
+function withPatrol(): { content: Content; def: PatrolDef } {
+  const content = cloneContent();
+  const d = dungeonById(content, DEADMINES);
+  const first = d.layout.route.find((n) => n.t === 'pack')!;
+  const boss = d.layout.route.find((n) => n.t === 'boss')!;
+  const a = d.packs[0].mobs[0];
+  const b = d.packs.find((p) => p.mobs[0].id !== a.id)?.mobs[0] ?? a;
+  const def: PatrolDef = {
+    name: 'Patrol',
+    look: d.packs[0].look,
+    level: 20,
+    mobs: [{ id: a.id, loot: a.loot, n: 2 }, { id: b.id, loot: b.loot, n: 1 }],
+    path: [{ x: 10, y: 10, f: 0 }, { x: 50, y: 40, f: 0 }],
+    near: [{ t: 'pack', ref: first.ref!, yd: 4 }, { t: 'boss', ref: boss.ref!, yd: 25 }],
+  };
+  d.patrols = [def];
+  return { content, def };
+}
+
+const until = (g: Game, done: () => boolean, max = 60 * MIN): void => {
+  for (let t = 0; t < max && !done(); t += CONFIG.tickMs) g.step();
+};
+
+/** Plans the patrol on the run's first pack and starts the route at it. */
+function plan(r: Run): number {
+  const at = r.map.route.findIndex((n) => n.t === 'pack');
+  r.incidents = [{ at, inc: 'patrol', played: false, patrol: 0 }];
+  r.i = at - 1;
+  r.mode = 'move';
+  return at;
+}
+
+describe('a real patrol in a run', () => {
+  it('joins at afterMs as its own creatures at its own level, named in the chat', () => {
+    const { content, def } = withPatrol();
+    const { g, r } = groupOf(content, 1);
+    plan(r);
+    until(g, () => r.mode === 'fight');
+    const f = r.fight!;
+    expect(f.inc).toBe('patrol');
+    expect(f.patrol).toBe(0);
+    const pulled = f.foeIds.length;
+    for (const id of f.foeIds) {
+      const u = f.combat.units.get(id)!;
+      u.base.hpMax = u.stats.hpMax = u.hp = 1e7;
+    }
+    g.takeEvents();
+    until(g, () => f.t > CONFIG.dungeon.incidents.patrol.afterMs - 200);
+    expect(f.foeIds).toHaveLength(pulled);
+    until(g, () => f.t > CONFIG.dungeon.incidents.patrol.afterMs + 200);
+    expect(f.foeIds).toHaveLength(pulled + 3);
+    expect(f.patrolIn).toEqual(f.foeIds.slice(pulled));
+    expect(f.patrolIn.map((id) => f.combat.units.get(id)!.creature!.id)).toEqual([def.mobs[0].id, def.mobs[0].id, def.mobs[1].id]);
+    expect(f.combat.units.get(f.patrolIn[0])!.level).toBe(def.level);
+    expect(f.patrolAt).toBeNull();
+    expect(r.patrolsGone.has(0)).toBe(true);
+    const lines = g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.join('')] : []));
+    expect(lines.some((l) => l.startsWith('Une patrouille rejoint le combat : ') && l.includes('2 × '))).toBe(true);
+  });
+
+  it('is not added again by a retry after a wipe, and is never drawn on a second fight', () => {
+    const { content } = withPatrol();
+    const { g, r } = groupOf(content, 2);
+    const at = plan(r);
+    until(g, () => r.mode === 'fight');
+    const f = r.fight!;
+    for (const id of f.foeIds) {
+      const u = f.combat.units.get(id)!;
+      u.base.hpMax = u.stats.hpMax = u.hp = 1e7;
+    }
+    until(g, () => f.patrolIn.length > 0);
+    // A second slot on the boss, near the same patrol: it has joined, so the slot finds no patrol and plays nothing.
+    const boss = r.map.route.findIndex((n) => n.t === 'boss');
+    expect(r.patrolsGone.has(0)).toBe(true);
+    expect(patrolsNear(r, boss)).toEqual([]);
+    expect(patrolsNear(r, at)).toEqual([]);
+    r.incidents.push({ at: boss, inc: 'patrol', played: false, patrol: 0 });
+    // A retry of the first fight (after a wipe) plays no slot: nothing joins again.
+    r.att = 1;
+    r.i = at;
+    startFight(g, r.map.route[at]);
+    expect(r.fight!.inc).toBeNull();
+    expect(r.fight!.patrolIn).toEqual([]);
+    r.att = 0;
+    r.i = boss;
+    startFight(g, r.map.route[boss]);
+    expect(r.fight!.inc === 'patrol').toBe(false);
+    expect(r.fight!.patrolIn).toEqual([]);
+  });
+
+  it('is planned only on a fight within reach of its path', () => {
+    const { content } = withPatrol();
+    const { r } = groupOf(content, 3);
+    const first = r.map.route.findIndex((n) => n.t === 'pack');
+    expect(patrolsNear(r, first)).toEqual([0]);
+    const reach = CONFIG.dungeon.incidents.patrol.reach;
+    const boss = r.map.route.findIndex((n) => n.t === 'boss');
+    // The boss is 25 yd from it: out of the reach of 10.
+    expect(reach).toBeLessThan(25);
+    expect(patrolsNear(r, boss)).toEqual([]);
+    expect(patrolsNear(r, first, new Set([0]))).toEqual([]);
+  });
+
+  it('a dungeon with no patrols never plans one, and a group with no trait gets its slots as a disconnection on a boss', () => {
+    let seen = 0;
+    for (let seed = 0; seed < 120; seed++) {
+      const { r } = groupOf(CONTENT, seed);
+      for (const x of r.incidents) {
+        seen++;
+        expect(x.inc).toBe('dc');
+        expect(r.map.route[x.at].t).toBe('boss');
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('plans a patrol only at a fight near it, with its patroller, once', () => {
+    const { content } = withPatrol();
+    let patrols = 0;
+    for (let seed = 0; seed < 200; seed++) {
+      const { r } = groupOf(content, seed);
+      const ps = r.incidents.filter((x) => x.inc === 'patrol');
+      patrols += ps.length;
+      expect(ps.length).toBeLessThanOrEqual(1);
+      for (const x of ps) {
+        expect(x.patrol).toBe(0);
+        expect(patrolsNear(r, x.at)).toEqual([0]);
+      }
+    }
+    expect(patrols).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,6 @@
 import { creatureOf, fill } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
-import { isEliteRank, type BossDef, type DungeonDef, type MobLook, type PackDef } from '../content/types.ts';
+import { isEliteRank, type BossDef, type DungeonDef, type PackDef, type PatrolDef } from '../content/types.ts';
 import { pullRecords } from './combat-log.ts';
 import { rezOptions, stoneGone } from './battle-rez.ts';
 import { buildParty, clearPower, foeId, HERO_ID, mateCastPct, syncMates } from './combat-party.ts';
@@ -86,6 +86,8 @@ export interface PlannedIncident {
   at: number;
   inc: Incident;
   played: boolean;
+  /** A patrol's: its index in the instance's `patrols`. */
+  patrol?: number;
 }
 
 /** The group's bonus at the end chest (« Prime du groupe »): its reputation, and its item (null when the roll gave none). */
@@ -125,6 +127,10 @@ export interface RunFight {
   seq: number;
   /** The fight ms at which a patrol joins (null: none planned, or it has joined). */
   patrolAt: number | null;
+  /** The instance's patrol (an index into its `patrols`) this fight's incident is (null: none). */
+  patrol: number | null;
+  /** The unit ids the patrol joined with (empty until it joins). */
+  patrolIn: string[];
   /** The fight's meters are in the run's (win or wipe has folded them). */
   folded: boolean;
   /** Game ms since the fight ended (0 while it is on): the screen plays the records still on their way for that long. */
@@ -236,6 +242,8 @@ export interface Run {
   bossesWith: Record<string, number>;
   /** The run's incident budget, drawn when it starts (planIncidents). */
   incidents: PlannedIncident[];
+  /** The instance's patrols (indexes into its `patrols`) that have joined a fight this run: gone for the rest of it, a retry or a raid's next boss included. */
+  patrolsGone: Set<number>;
   /** Needs of the hero that cost the group's patience (loot.ts choose): any, and no « Prime du groupe ». */
   abuses: number;
   /** The group's bonus, once the end chest is opened (null without one). */
@@ -290,7 +298,7 @@ export function createRun(g: Game, dungeon: DungeonDef, seed: number, mates: Mat
     replacements: [], random, lastWon: 0, summary: null, ghost: null, waitDur: 0, restTo: 99.5, restBetween: false, unprepared: false,
     kickOffer: null, voting: false, kickVote: null, kickAgain: {}, recruits: {}, guildStart: guildSeats(g, mates), bossesWith: {},
     gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null,
-    incidents: [], abuses: 0, prime: null, raid, others,
+    incidents: [], patrolsGone: new Set(), abuses: 0, prime: null, raid, others,
     offSpec: false, blame: null, inspected: false, inspectAt: null, inspector: '',
   };
   // Each member who was not already walking with the hero in their posture takes it as they arrive (arriveMember): the finder's strangers, a
@@ -352,14 +360,35 @@ const isFight = (n: RouteNode | undefined): boolean => n?.t === 'pack' || n?.t =
 const withTrait = (ms: readonly Mate[], t: Trait): Mate | null => ms.find((m) => !m.gone && m.traits.includes(t)) ?? null;
 
 /**
- * The incidents a fight can have, weighted as before the budget: a patrol anywhere, a leeroy (×3) on a pack right
- * before an uncleared pack, the under-geared tank and the AFK healer (×2 each) when the group has them, a
- * disconnection on a boss.
+ * The instance's patrols whose path passes within `reach` yards of route node `i` (the node's `t` and `ref` against each patrol's `near`),
+ * that have not joined a fight this run and are not in `taken`.
  */
-function incidentOptions(r: Run, i: number, ms: readonly Mate[]): Incident[] {
+export function patrolsNear(r: Run, i: number, taken: ReadonlySet<number> = new Set()): number[] {
+  const n = r.map.route[i];
+  const patrols = r.dungeon.patrols;
+  if (!patrols || !n || n.ref == null || (n.t !== 'pack' && n.t !== 'boss')) return [];
+  const reach = D.incidents.patrol.reach;
+  const out: number[] = [];
+  patrols.forEach((p, k) => {
+    if (r.patrolsGone.has(k) || taken.has(k)) return;
+    if (p.near.some((x) => x.t === n.t && x.ref === n.ref && x.yd <= reach)) out.push(k);
+  });
+  return out;
+}
+
+/** The patrol a fight's incident is: its definition in the instance's `patrols`. */
+export const patrolOf = (r: Run, f: RunFight): PatrolDef | undefined => (f.patrol == null ? undefined : r.dungeon.patrols?.[f.patrol]);
+
+/**
+ * The incidents a fight can have: a patrol (weight 1) when one of the instance's walks within reach of the fight, a leeroy (×3) on a pack right
+ * before an uncleared pack, the under-geared tank and the AFK healer (×2 each) when the group has them, a
+ * disconnection on a boss. A fight with none of them can have no incident.
+ */
+function incidentOptions(r: Run, i: number, ms: readonly Mate[], taken?: ReadonlySet<number>): Incident[] {
   const node = r.map.route[i];
   const next = r.map.route[i + 1];
-  const options: Incident[] = ['patrol'];
+  const options: Incident[] = [];
+  if (patrolsNear(r, i, taken).length) options.push('patrol');
   if (node.t === 'pack' && next?.t === 'pack' && !next.cleared && withTrait(ms, 'leeroy')) options.push('leeroy', 'leeroy', 'leeroy');
   if (withTrait(ms, 'gear')) options.push('gear', 'gear');
   if (withTrait(ms, 'afk')) options.push('afk', 'afk');
@@ -370,19 +399,26 @@ function incidentOptions(r: Run, i: number, ms: readonly Mate[]): Incident[] {
 /**
  * The run's incident budget (CONFIG.dungeon.incidentPerRun), drawn once as it starts, from its own stream: one slot,
  * two for a hero of a bad rank (rep.ts incidentSlots), one more per CONFIG.raid.incidentsPer strangers in a raid, each
- * filled at that chance, on a fight of the route not taken yet (nor cleared, in a resumed raid), its kind by
- * incidentOptions with the group as it enters.
+ * filled at that chance, on a fight of the route not taken yet (nor cleared, in a resumed raid) that has a kind to play, its kind by
+ * incidentOptions with the group as it enters. A patrol draws its patroller among those near the fight, never one twice.
  */
 function planIncidents(g: Game, r: Run): PlannedIncident[] {
   const out: PlannedIncident[] = [];
   const fights = r.map.route.flatMap((n, i) => (isFight(n) && !n.cleared ? [i] : []));
   const extra = r.raid ? Math.floor(r.raid.strangers / CONFIG.raid.incidentsPer) : 0;
+  const taken = new Set<number>();
   for (let k = incidentSlots(g) + extra; k > 0; k--) {
     if (!r.rng.chance(D.incidentPerRun)) continue;
-    const free = fights.filter((i) => !out.some((x) => x.at === i));
+    const free = fights.filter((i) => !out.some((x) => x.at === i) && incidentOptions(r, i, r.mates, taken).length > 0);
     if (!free.length) break;
     const at = r.rng.pick(free);
-    out.push({ at, inc: r.rng.pick(incidentOptions(r, at, r.mates)), played: false });
+    const inc = r.rng.pick(incidentOptions(r, at, r.mates, taken));
+    const slot: PlannedIncident = { at, inc, played: false };
+    if (inc === 'patrol') {
+      slot.patrol = r.rng.pick(patrolsNear(r, at, taken));
+      taken.add(slot.patrol);
+    }
+    out.push(slot);
   }
   return out;
 }
@@ -591,18 +627,6 @@ function bossAddUnits(g: Game, node: RouteNode, from: number): Unit[] {
   return out;
 }
 
-/** The creature a patrol is made of: the pack's first kind, a boss's neighbouring pack's (the route's last pack before it, else the dungeon's first). */
-export function patrolKind(r: Run, node: RouteNode): { id: string; level: number; look: MobLook } | undefined {
-  let pack = node.t === 'pack' && (node.def as PackDef).mobs.length ? (node.def as PackDef) : undefined;
-  for (let i = r.map.route.indexOf(node) - 1; !pack && i >= 0; i--) {
-    const p = r.map.route[i].t === 'pack' ? (r.map.route[i].def as PackDef) : undefined;
-    if (p?.mobs.length) pack = p;
-  }
-  pack ??= r.dungeon.packs.find((p) => p.mobs.length);
-  if (!pack) return undefined;
-  return { id: pack.mobs[0].id, level: pack.level, look: pack.look };
-}
-
 export function startFight(g: Game, node: RouteNode): void {
   const r = g.run!;
   const rng = r.rng;
@@ -624,6 +648,7 @@ export function startFight(g: Game, node: RouteNode): void {
   // (The inspection plays at a node's first pull, not at every pull of it.)
   if (!node.left) inspect(g, r, A);
   let inc: Incident | null = null;
+  let patrol: number | null = null;
   let who: Mate | null = null;
   const next = r.map.route[r.i + 1];
   // The run's incident budget: a slot on this fight plays on its first try, if what it needs is still there (else a patrol).
@@ -631,10 +656,20 @@ export function startFight(g: Game, node: RouteNode): void {
   if (slot) {
     slot.played = true;
     inc = slot.inc;
-    if (inc === 'leeroy' && !(node.t === 'pack' && next?.t === 'pack' && !next.cleared && has('leeroy'))) inc = 'patrol';
-    if ((inc === 'gear' && !has('gear')) || (inc === 'afk' && !has('afk'))) inc = 'patrol';
-    if (inc === 'dc' && !A.some((m) => !m.me)) inc = 'patrol';
-    slot.inc = inc;
+    patrol = slot.patrol ?? null;
+    const fits = (k: Incident): boolean => {
+      if (k === 'leeroy') return node.t === 'pack' && next?.t === 'pack' && !next.cleared && !!has('leeroy');
+      if (k === 'gear' || k === 'afk') return !!has(k);
+      if (k === 'dc') return A.some((m) => !m.me);
+      return patrol != null && !r.patrolsGone.has(patrol);
+    };
+    if (!fits(inc)) {
+      // What the slot needed is not there any more: another kind that fits is drawn, else none.
+      const kinds = incidentOptions(r, r.i, A).filter(fits);
+      inc = kinds.length ? rng.pick(kinds) : null;
+      if (inc === 'patrol') patrol = rng.pick(patrolsNear(r, r.i));
+    }
+    if (inc) slot.inc = inc;
   }
   if (inc === 'leeroy') {
     who = has('leeroy')!;
@@ -664,7 +699,7 @@ export function startFight(g: Game, node: RouteNode): void {
       inc = null;
       who = null;
     } else g.say(`${who.name} s’est déconnecté.`, 'gold');
-  } else if (inc === 'patrol') g.say('Une patrouille rejoint le combat !', 'gold');
+  }
   // The group drinks and bandages between two pulls: life and mana come back to CONFIG.dungeon.restTo at least.
   const others = othersOf(r).filter((m) => !m.gone);
   for (const m of [...A, ...others, ...petsOf(g)]) {
@@ -735,6 +770,7 @@ export function startFight(g: Game, node: RouteNode): void {
   const f: RunFight = {
     node, t: 0, inc, who, units, foeIds: foes.map((u) => u.id), pulled, taken, takenNext, counts, countsNext, boss, seq: 0, folded: false, after: 0,
     patrolAt: inc === 'patrol' ? I.patrol.afterMs : null,
+    patrol: inc === 'patrol' ? patrol : null, patrolIn: [],
     ...(enc ? { encounter: { def: enc.def, nodes: enc.nodes, byUnit: new Map(enc.nodes.map((nd, k) => [foes[k].id, nd])), fell: [] } } : {}),
     combat: newFight({
       content: g.content,
@@ -816,19 +852,25 @@ function fall(g: Game, m: Mate): void {
   else g.say(`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
 }
 
-/** A patrol joins the fight: CONFIG.dungeon.incidents.patrol.n creatures of the pack's first kind. */
+/** The patrol joins the fight: its own creatures (each kind n times, at its level), named in the chat; it is gone for the rest of the run. */
 function joinPatrol(g: Game, f: RunFight): void {
   const r = g.run!;
   f.patrolAt = null;
-  const kind = patrolKind(r, f.node);
-  if (!kind) return;
-  const { id, level } = kind;
-  for (let k = 0; k < D.incidents.patrol.n; k++) {
-    const u = creatureUnit(g.content, creatureOf(g.content, id), level, { id: foeId(f.foeIds.length) });
-    f.combat.addFoe(u);
-    f.foeIds.push(u.id);
-    g.combat.names.set(u.id, u.name);
+  const def = patrolOf(r, f);
+  if (!def || f.patrol == null) return;
+  r.patrolsGone.add(f.patrol);
+  const units: Unit[] = [];
+  for (const m of def.mobs) {
+    for (let k = 0; k < m.n; k++) {
+      const u = creatureUnit(g.content, creatureOf(g.content, m.id), def.level, { id: foeId(f.foeIds.length) });
+      f.combat.addFoe(u);
+      f.foeIds.push(u.id);
+      f.patrolIn.push(u.id);
+      g.combat.names.set(u.id, u.name);
+      units.push(u);
+    }
   }
+  g.say(`Une patrouille rejoint le combat : ${fieldName(units)} !`, 'gold');
 }
 
 /** Adds a fight's meters to the run's, by member (a pet's goes to its owner's, whose active time is the only one counted). */
