@@ -10,4 +10,8 @@ Closes #31
 - The dungeons' rest (`dungeon.restTo`, `run.ts`) is unchanged; the stale comment and docs are corrected.
 
 ## Measured
-Not measured in this run: the climb and the `zone`, `combat` blocks are compared with main's run by the pipeline's gates (`integrate`). `dungeons` and `routes` should not move.
+Measured by the pipeline on its runners, this branch against its base (same seeds), beyond the seeds' noise. Only the metrics that moved are listed; the pipeline's comparison did not give the per-class climb, so no per-class reading is made here.
+- **climb** (244 metrics, 5 moved): `climb.zonesH` 194 → 203 h (+5.1 %); levels 1-10 29.7 → 26.5 min/level (-10.9 %); 41-50 342 → 363 (+6.1 %); 51-60 348 → 384 (+10.3 %); `climb.mount.gain` -0.04 → -0.03 share. No stall seen in the moved metrics.
+- **zone** (11 metrics, 5 moved): `zone.solo.xpMin` 108 → 116 XP/min (+7.5 %); `zone.shop.xpMin` 108 → 116 (+7.9 %); `zone.solo.sinks` 0.41 → 0.33 share (-20 %).
+- **combat** (378 metrics): none moved. **dungeons** (85) and **routes** (445): none moved, so the change did not leak into `run.ts`.
+- Meals, drinks and gold on food were not read separately: no such metric moved beyond the noise in the pipeline's list.
