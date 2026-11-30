@@ -720,6 +720,33 @@ function milestonesOf(p: Player): Set<Milestone> {
 const VOTE = /a lancé un vote pour t’exclure/;
 const LEFT = /^\S+ (a quitté la guilde|ne signera pas ta charte)\.$/;
 
+/** A run that ended: its dungeon, the class in its tank and healer seats at the end (null: an empty seat), and whether the group gave up. */
+export type EndedRun = { dungeon: string; tank: ClassId | null; heal: ClassId | null; gaveUp: boolean };
+/** Runs that ended, and how many of them were given up. */
+export type GaveUpTally = { runs: number; gaveUp: number };
+
+const byKey = <K extends string>(m: Map<K, GaveUpTally>): Map<K, GaveUpTally> => new Map([...m].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+
+/** The give-ups by the class in the tank seat, the one in the healer seat and the dungeon; an empty seat is not counted; the maps are sorted by key. */
+export function gaveUpBy(runs: readonly EndedRun[]): { tank: Map<ClassId, GaveUpTally>; heal: Map<ClassId, GaveUpTally>; dungeon: Map<string, GaveUpTally> } {
+  const tank = new Map<ClassId, GaveUpTally>();
+  const heal = new Map<ClassId, GaveUpTally>();
+  const dungeon = new Map<string, GaveUpTally>();
+  const add = <K extends string>(m: Map<K, GaveUpTally>, k: K | null, r: EndedRun) => {
+    if (k === null) return;
+    const t = m.get(k) ?? { runs: 0, gaveUp: 0 };
+    t.runs++;
+    if (r.gaveUp) t.gaveUp++;
+    m.set(k, t);
+  };
+  for (const r of runs) {
+    add(tank, r.tank, r);
+    add(heal, r.heal, r);
+    add(dungeon, r.dungeon, r);
+  }
+  return { tank: byKey(tank), heal: byKey(heal), dungeon: byKey(dungeon) };
+}
+
 /** One seed of a dungeon block: the per-seed numbers, and the per-run lists the aggregation pools in seed order. */
 export interface DungeonSeed {
   runs: number;
@@ -729,6 +756,8 @@ export interface DungeonSeed {
   rezzes: number;
   /** The share of the runs that ended where the group gave up (CONFIG.dungeon.tries wipes on one node). */
   gaveUp: number;
+  /** Per run that ended (done, kicked or given up): its dungeon, the class in its tank seat and in its healer seat at the end (a stranger who left has been replaced: the group that ended it, not the one that started), and whether the group gave up. */
+  ended: EndedRun[];
   xp: number;
   points: number;
   gold: number;
@@ -816,6 +845,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
   const patience: number[] = [];
   const won: Record<Quality, number> = { gray: 0, white: 0, green: 0, blue: 0, purple: 0 };
   const done: DungeonSeed['done'] = [];
+  const endedRuns: EndedRun[] = [];
   const guildIn: number[] = [];
   let onlineSum = 0;
   let busySum = 0;
@@ -906,6 +936,8 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
       ended++;
       if (wasRun.summary === 'kick') k++;
       if (wasRun.summary === 'gaveUp') gaveUp++;
+      const seated = wasRun.mates.filter((m) => !m.pet);
+      endedRuns.push({ dungeon: wasRun.dungeon.id, tank: seated.find((m) => m.role === 'tank')?.cls ?? null, heal: seated.find((m) => m.role === 'heal')?.cls ?? null, gaveUp: wasRun.summary === 'gaveUp' });
       runRepairs.push(wasRun.repairs);
       wipeRepairs.push(wasRun.wipeRepairs);
       wipeCount.push(wasRun.wipes);
@@ -963,6 +995,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     toDouteux: douteux,
     won,
     done,
+    ended: endedRuns,
     roster: { recruits: p.guild.founded ? 0 : p.guild.members.length, members: p.guild.founded ? p.guild.members.length : 0, size: rosterSize(g), places: p.guild.places, founded: p.guild.founded },
     guildIn,
     reached,
@@ -1048,6 +1081,8 @@ export function dungeonAgg(seeds: DungeonSeed[], policy: RollPolicy, minutes: nu
     left: col((x) => x.left),
     /** New people met an hour of play (Player.namesMet), a seed: what the nickname pieces must last (docs/sim.md). */
     namesPerHour: col((x) => x.met / (minutes / 60)),
+    /** The give-ups by the tank's class, the healer's class and the dungeon (the seats at the end of each run). */
+    gaveUpBy: gaveUpBy(seeds.flatMap((x) => x.ended)),
     /** The members' average item level over their curve's target at the end, pooled over the seeds (1: on the curve). */
     gearRatio: pool((x) => x.gearRatio),
     /** The people fallen per run that ended, the strangers who left a run, and the share of the area spells' reach (people who could move out) they did. */
