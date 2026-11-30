@@ -4,7 +4,7 @@ import { RACE_OF, dummy, fightOf, mate } from './helpers/combat.ts';
 import { dollOf, valueDollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { creatureUnit, fightCost, petRotation, petUnit, ttk, type Unit } from '../../src/sim/combat/index.ts';
-import { critLevelK } from '../../src/sim/combat/stats.ts';
+import { critRatio } from '../../src/sim/combat/stats.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { classRoles, soloStyle } from '../../src/sim/hero.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
@@ -42,10 +42,14 @@ describe('crit, dodge and spell crit by level', () => {
     expect(crit).toBeLessThan(25);
   });
 
-  it('the level curve rises to 1 at 60 and gives a low level at least twice the crit per point', () => {
-    expect(critLevelK(60)).toBe(1);
-    expect(critLevelK(1)).toBeLessThanOrEqual(0.5);
-    for (let l = 2; l <= 60; l++) expect(critLevelK(l)).toBeGreaterThanOrEqual(critLevelK(l - 1));
+  it('the crit tables rise to 1 at 60 and give a low level at least twice the crit per point, for every class', () => {
+    for (const cls of Object.keys(CONFIG.combat.classes)) {
+      for (const kind of ['melee', 'spell'] as const) {
+        expect(critRatio(cls, 60, kind)).toBe(1);
+        expect(critRatio(cls, 1, kind)).toBeLessThanOrEqual(0.5);
+        for (let l = 2; l <= 60; l++) expect(critRatio(cls, l, kind)).toBeGreaterThanOrEqual(critRatio(cls, l - 1, kind));
+      }
+    }
   });
 });
 
