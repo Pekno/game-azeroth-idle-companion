@@ -10,7 +10,7 @@ const runs: EndedRun[] = [
   { dungeon: 'a', tank: 'Guerrier', heal: 'Druide', gaveUp: false },
   { dungeon: 'b', tank: 'Paladin', heal: 'Prêtre', gaveUp: true },
   { dungeon: 'b', tank: null, heal: null, gaveUp: false },
-] as EndedRun[];
+];
 
 describe('gaveUpBy', () => {
   it('counts the runs and the give-ups of each seat and dungeon', () => {
