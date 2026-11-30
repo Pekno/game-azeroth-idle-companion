@@ -96,8 +96,8 @@ const loadImage = (url: string) =>
 async function reloadSheet(out: string): Promise<void> {
   const parts = out.split('.');
   // The bake tool's out names: `monster.<id>`, `steed.<id>`, `object.<id>`, `node.<id>`, `rider.<hero key>.<id>`, `npc.<key>`, else a hero's key.
-  const kind = parts.length === 2 && (parts[0] === 'monster' || parts[0] === 'steed' || parts[0] === 'object' || parts[0] === 'node') ? (parts[0] as 'monster' | 'steed' | 'object' | 'node') : parts[0] === 'rider' ? 'rider' : parts[0] === 'npc' ? 'npc' : 'hero';
-  const key = kind === 'rider' || kind === 'npc' ? parts.slice(1).join('.') : kind === 'hero' ? out : parts[1];
+  const kind = (parts.length === 2 || parts[0] === 'monster') && (parts[0] === 'monster' || parts[0] === 'steed' || parts[0] === 'object' || parts[0] === 'node') ? (parts[0] as 'monster' | 'steed' | 'object' | 'node') : parts[0] === 'rider' ? 'rider' : parts[0] === 'npc' ? 'npc' : 'hero';
+  const key = kind === 'rider' || kind === 'npc' ? parts.slice(1).join('.') : kind === 'hero' ? out : kind === 'monster' ? parts.slice(1).join('.') : parts[1];
   const dir = { monster: 'monsters', steed: 'steeds', object: 'objects', node: 'nodes', rider: 'riders', npc: 'npcs', hero: 'heroes' }[kind];
   const im = await loadImage(`/src/assets/sheets/${dir}/${encodeURIComponent(key)}.png?t=${Date.now()}`);
   replaceSheet(kind, key, im);

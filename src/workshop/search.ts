@@ -167,7 +167,8 @@ export interface FloraIndexInput {
 export interface IndexInput {
   content: Content;
   /** The baked sheets, by kind (every list optional). */
-  monsters?: readonly number[];
+  /** The monster sheets: a display, or a look key `<display>.<mh>.<oh>`. */
+  monsters?: readonly (number | string)[];
   nodes?: readonly number[];
   steeds?: readonly number[];
   riders?: readonly string[];
@@ -237,11 +238,13 @@ export function buildIndex(input: IndexInput): AssetIndex {
 
   // Creatures, one per baked display.
   const uses = displayUses(content);
-  for (const d of input.monsters ?? []) {
+  for (const m of input.monsters ?? []) {
+    const key = String(m);
+    const d = Number(key.split('.')[0]);
     const u = uses.get(d);
-    const ids = [String(d), ...(u?.wearers.flatMap((w) => [w.id, w.id.replace(/^npc:/, '')]) ?? [])];
+    const ids = [...new Set([key, String(d), ...(u?.wearers.flatMap((w) => [w.id, w.id.replace(/^npc:/, '')]) ?? [])])];
     const names = u?.names.length ? u.names : [`Display ${d}`];
-    add('creature', String(d), names[0], `display ${d}`, ids, names);
+    add('creature', key, names[0], key === String(d) ? `display ${d}` : `look ${key}`, ids, names);
   }
 
   // Nodes: veins and bushes, named by the zone nodes wearing the display.
@@ -387,4 +390,5 @@ export function countKinds(results: readonly AssetEntry[]): Record<Kind, number>
 export const countByKind = (index: AssetIndex, query: string): Record<Kind, number> => countKinds(rankAll(index, query));
 
 /** An entry by kind and hash id. */
-export const findEntry = (index: AssetIndex, kind: string, id: string): AssetEntry | undefined => index.byKey.get(`${kind}/${id}`);
+export const findEntry = (index: AssetIndex, kind: string, id: string): AssetEntry | undefined =>
+  index.byKey.get(`${kind}/${id}`) ?? (kind === 'creature' && /^\d+$/.test(id) ? index.byKind.creature.find((e) => e.id.startsWith(`${id}.`)) : undefined);

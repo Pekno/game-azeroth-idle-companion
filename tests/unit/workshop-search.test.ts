@@ -129,3 +129,24 @@ describe('workshop labels', () => {
     for (const r of CONTENT.npcRaces) expect(RACE_EN[r.id], `npc race ${r.id}`).toBeTruthy();
   });
 });
+
+describe('workshop asset search, by look', () => {
+  const d = CONTENT.zones[0].mobs[0].display;
+  const looked = buildIndex({ content: CONTENT, monsters: [`${d}.123.0`, `${d}.123.456`, 999999] });
+
+  it('indexes one creature entry per look key, labelled with it', () => {
+    expect(looked.byKind.creature.map((e) => e.id)).toEqual([`${d}.123.0`, `${d}.123.456`, '999999']);
+    expect(looked.byKind.creature[0].sub).toBe(`look ${d}.123.0`);
+    expect(looked.byKind.creature[2].sub).toBe('display 999999');
+  });
+
+  it('finds a creature by any of its looks, by key or by display', () => {
+    expect(search(looked, `${d}.123.456`, 'creature').map((e) => e.id)).toContain(`${d}.123.456`);
+    expect(search(looked, String(d), 'creature').length).toBe(2);
+  });
+
+  it('opens a bare display link on its first look when only weapon looks exist', () => {
+    expect(findEntry(looked, 'creature', String(d))?.id).toBe(`${d}.123.0`);
+    expect(findEntry(looked, 'creature', '12345678')).toBeUndefined();
+  });
+});
