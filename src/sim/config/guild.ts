@@ -124,6 +124,8 @@ export const guild = {
   training: { ms: 45 * 60_000, gain: 4, price: { base: 10_000, at: 30, per: 20, k: 5 }, slots: [1, 2, 3, 4] },
   /** The loyalty a member loses by leaving a run. */
   leaveRunLoyalty: -5,
+  /** How long a companion who left the road group for a tag stays out of it (issue #33); a design number, not Classic's. */
+  roadSulkMs: 15 * 60_000,
   /**
    * The trial (guild.ts joinGuild, titularise): every recruit of a founded guild joins « à l'essai », a member in every way but that
    * a guild dungeon's renown counts only the titularised and that rejecting one is free. Titularising gives `promoteLoyalty` loyalty.

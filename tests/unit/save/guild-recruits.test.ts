@@ -142,6 +142,17 @@ describe('mastery, tags seen, trainings, renown, contacts and applicants in the 
     expect(sanitizeV4(JSON.parse(JSON.stringify(saved)), DEFAULTS, CONTENT)).toEqual(saved);
   });
 
+  it('a member’s sulk round-trips, and junk is coerced', () => {
+    const s = sanitizeV4(guilded([member('Ferblanc', { sulk: 300_000 })]) as object, DEFAULTS, CONTENT);
+    expect(s.guild.members[0].sulk).toBe(300_000);
+    const g = new Game({ content: CONTENT, seed: 1, save: s });
+    expect(toSave(g.player).guild.members[0].sulk).toBe(300_000);
+    for (const bad of [0, -5, 'x', CONFIG.guild.roadSulkMs + 1]) {
+      expect(sanitizeV4(guilded([member('Ferblanc', { sulk: bad })]) as object, DEFAULTS, CONTENT).guild.members[0]).not.toHaveProperty('sulk');
+    }
+    expect(sanitizeV4(guilded([member('Ferblanc', { sulk: 600_000.4 })]) as object, DEFAULTS, CONTENT).guild.members[0].sulk).toBe(600_000);
+  });
+
   it('a v4 save without any of them loads with the defaults', () => {
     const old = JSON.parse(JSON.stringify(guilded([member('Ferblanc')])));
     delete old.mastery;
