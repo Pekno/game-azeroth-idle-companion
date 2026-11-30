@@ -15,3 +15,6 @@ Measured by the pipeline on its runners, this branch against its base (same seed
 - **zone** (11 metrics, 5 moved): `zone.solo.xpMin` 108 → 116 XP/min (+7.5 %); `zone.shop.xpMin` 108 → 116 (+7.9 %); `zone.solo.sinks` 0.41 → 0.33 share (-20 %).
 - **combat** (378 metrics): none moved. **dungeons** (85) and **routes** (445): none moved, so the change did not leak into `run.ts`.
 - Meals, drinks and gold on food were not read separately: no such metric moved beyond the noise in the pipeline's list.
+
+## Open
+- The per-class climb, the meals and drinks and the gold on food were not read: the pipeline's measure compares only the report's metrics, and a per-class reading needs the climb's own JSON on both sides, which a build run cannot produce (the climb is heavy and never run by the builder). No issue could be filed from the build (no `gh`); the reviewer or QA should read them from `local/workflow/main-vX.Y.Z-climb.json` against the branch's climb and file the follow-up if a class stalls.
