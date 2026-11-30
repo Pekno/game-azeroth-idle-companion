@@ -2464,6 +2464,18 @@ describe('mocks: the window drawn by the game after a spec that changes it', () 
   });
 });
 
+describe('the comment helper', () => {
+  it('a dry run calls nothing and a foot passed through commentBody ends in one run line', async () => {
+    const { postComment, editComment } = await import('../../tools/pipeline/comment.ts');
+    expect(postComment(1, 'hi', { dry: true })).toEqual({ ok: true, url: '', error: '' });
+    expect(editComment('9', 'hi', { dry: true }).ok).toBe(true);
+    const env = { GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', PIPE_STAGE: 'build' };
+    const body = lib.commentBody(`report\n\n${lib.footOf(null, 'https://x/runs/1', {})}`, env);
+    expect(body.match(/<!-- pipe:run -->/g)).toHaveLength(1);
+    expect(body.split('\n').at(-1)).toContain('[build run]');
+  });
+});
+
 describe('run links', () => {
   it('builds the link from the runner env, and none off a runner', () => {
     expect(lib.runLink({})).toBeNull();
