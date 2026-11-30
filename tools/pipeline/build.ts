@@ -22,7 +22,7 @@ import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure,
 import { batchWhere, claudeAgent, homeDir, hosted, openWork, ownEnv, readableRef, SHELL_TOOLS } from './pc.ts';
 import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, TRACKER, workName } from './lib.ts';
+import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, TRACKER, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -107,13 +107,17 @@ if (!persona) throw new Error('build: no persona');
 // The plan's comment is the state: the first unticked step is this run's, unless this is a fix round.
 const planComment = text.comments.findLast((c) => c.body.trimStart().startsWith(mark('plan')));
 const steps = planComment ? planSteps(planComment.body) : [];
-const step = feedback ? null : (steps.find((s) => !s.done) ?? null);
+const step = feedback ? null : nextStep(steps);
 const work = workName(issue);
 // Worktrees sit beside the main checkout and carry its name, wherever this runs from (a worktree of a branch under test, too).
 const mainCheckout = dirname(must('git rev-parse', git(['rev-parse', '--path-format=absolute', '--git-common-dir'])));
 const worktree = resolve(mainCheckout, '..', `${basename(mainCheckout)}-${work}`);
 const handoff = join(worktree, '.pipeline', 'handoff.md');
 const execution = join(worktree, '.pipeline', 'execution.json');
+
+function localSection(list: readonly { n: number; title: string }[]): string {
+  return list.length === 0 ? '' : `\n## Left for the owner's machine\n\n${list.map((s) => `- ${s.n}. ${s.title}`).join('\n')}\n`;
+}
 
 function finish(outcome: 'pass' | 'blocked', left: number, out = handoff): never {
   const r = spawnSync(
@@ -131,7 +135,7 @@ function stop(reason: string): never {
   mkdirSync(join(worktree, '.pipeline'), { recursive: true });
   const report = existsSync(handoff) ? readFileSync(handoff, 'utf8').trim() : '';
   writeFileSync(handoff, `${report}\n\n**Stopped by the pipeline:** ${reason}\n`.trimStart());
-  finish('blocked', steps.filter((s) => !s.done).length);
+  finish('blocked', steps.filter((s) => !s.done && !isLocalStep(s)).length);
 }
 
 /**
@@ -148,7 +152,7 @@ function setupFailed(reason: string, detail = ''): never {
     out,
     `SUMMARY: The build stopped before the builder started: ${reason.replace(/\s+/g, ' ').slice(0, 160)}. Nothing was built.\n\n**Stopped by the pipeline, before the builder:** ${reason}.${shown}\n\nThis is the pipeline's set-up, not the plan or the change: a rerun as it is fails the same way, unless the output above shows a passing fault (the network, GitHub).\n`,
   );
-  finish('blocked', steps.filter((s) => !s.done).length, out);
+  finish('blocked', steps.filter((s) => !s.done && !isLocalStep(s)).length, out);
 }
 
 // A plan with no step is the planner's questions, never something to build (#83: a /go on them started a builder with nothing to do,
@@ -207,7 +211,8 @@ if (git(['rev-parse', '--abbrev-ref', 'HEAD'], worktree).out.trim() !== `work/${
 if (!feedback && steps.length > 0 && !step) {
   console.log('Every step is ticked: nothing to build.');
   mkdirSync(join(worktree, '.pipeline'), { recursive: true });
-  writeFileSync(handoff, 'SUMMARY: Every step of the plan was already built; nothing was run.\n');
+  const localSteps = localLeft(planComment?.body ?? null);
+  writeFileSync(handoff, `SUMMARY: Every step of the plan was already built${localSteps.length > 0 ? '; the local steps were skipped' : ''}; nothing was run.\n${localSection(localSteps)}`);
   rmSync(execution, { force: true });
   finish('pass', 0);
 }
@@ -311,7 +316,7 @@ if (step && planComment) {
   const edited = editComment(String(planComment.id), tickStep(planComment.body, step.n));
   must('ticking the step', { code: edited.ok ? 0 : 1, out: '', err: edited.error });
 }
-const left = step ? steps.filter((s) => !s.done && s.n !== step.n).length : 0;
+const left = step ? steps.filter((s) => !s.done && !isLocalStep(s) && s.n !== step.n).length : 0;
 if (left === 0) {
   const recorded = join(worktree, '.worktree.json');
   const feature = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, planComment?.body ?? null, issue, labels);
@@ -351,6 +356,12 @@ if (left === 0) {
     if (t.code === 1) predicted.push(`- with \`${other}\`: ${mergeTreeConflicts(t.out).map((f) => `\`${f}\``).join(', ') || '(files not listed)'}`);
   }
   if (predicted.length > 0) appendFileSync(handoff, `\n## A conflict ahead\n\n\`git merge-tree\` predicts a conflict, which the merge agent resolves at QA's gates:\n${predicted.join('\n')}\n`);
+}
+
+// The local steps are the owner's: the report lists them (the release parks the issue at pipe:local).
+if (left === 0) {
+  const localSteps = localLeft(planComment?.body ?? null).filter((s) => !step || s.n !== step.n);
+  if (localSteps.length > 0) appendFileSync(handoff, localSection(localSteps));
 }
 
 // 6. The report, the ledger, and what comes next.

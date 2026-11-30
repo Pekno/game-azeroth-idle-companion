@@ -861,6 +861,16 @@ describe('the pipeline: the build and the review', () => {
     expect(featureBranch(JSON.stringify({ base: 'main' }), plan, 83)).toBe('feat/offspec-inspection');
   });
 
+  it('skips the (local) steps: nextStep, and the brief line for a plan that has one', () => {
+    const withLocal = '<!-- pipe:plan -->\n- [x] 1. Code\n- [ ] 2. (local) Re-import the world\n- [ ] 3. Docs\n';
+    expect(lib.nextStep(planSteps(withLocal))?.n).toBe(3);
+    expect(lib.nextStep(planSteps('- [x] 1. Code\n- [ ] 2. (local) Import\n'))).toBeNull();
+    const at = (p: string) => ({ ...issue, comments: [{ id: '9', author: 'github-actions', body: p }] });
+    const job = { step: planSteps(withLocal)[2], feedback: '', worktree: 'w', outFile: 'o' };
+    expect(composeBuildBrief(at(withLocal), job)).toContain(`Step(s) 2 are the owner's, on his machine`);
+    expect(composeBuildBrief(at('<!-- pipe:plan -->\n- [ ] 1. Code\n'), job)).not.toContain("on his machine");
+  });
+
   it("gives the builder the owner's words since the plan, the /redo it already quotes aside", () => {
     const words: IssueText = { ...issue, comments: [...issue.comments.slice(0, 1), { id: '4', author: 'Pekno', body: '/go and keep the cap at 3' }, { id: '5', author: 'github-actions', body: 'noise' }] };
     const brief = composeBuildBrief(words, { step: planSteps(plan)[1], feedback: '', worktree: 'w', outFile: 'o', owner: 'Pekno' });
