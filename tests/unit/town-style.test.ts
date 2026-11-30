@@ -93,7 +93,7 @@ describe('townLayout', () => {
 });
 
 describe('the banners’ marks', () => {
-  it('lie on the piece’s opaque pixels, and the rod of each cloth that hangs there is on the piece, never over transparent space', () => {
+  it('lie on the piece’s opaque pixels, with at least 80 % of the rod row of each cloth on the piece', () => {
     // The registrar's crest is a side's faction's, the emissary's a zone faction's: any crest of the store can hang on either.
     const crests = (CLIENT as { crests: Record<string, { bitmap: string[] }> }).crests;
     const all = Object.values(crests).map((c) => c.bitmap[0].length);
@@ -112,7 +112,8 @@ describe('the banners’ marks', () => {
       const piece = key.split('.')[1];
       // goblin.emissary: its crested rod overhangs the tent's edge; the mark is left as it is until a screenshot is looked at (#130).
       // Plain cloth only; delete this exception if the mark ever moves.
-      const cws = key === 'goblin.emissary' ? [12] : [12, ...(widths[piece] ?? [12])];
+      if (info.marks.banner && !(piece in widths)) throw new Error(`no crest widths for banner piece ${piece}`);
+      const cws = key === 'goblin.emissary' ? [12] : [12, ...(widths[piece])];
       for (const cw of new Set(cws)) {
         const [l, r] = bannerRodSpan(cw);
         let on = 0;
