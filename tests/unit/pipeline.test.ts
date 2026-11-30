@@ -127,6 +127,11 @@ import {
   type LiveRun,
   runnersSection,
   runOfTitle,
+  landOutcome,
+  releaseStopped,
+  readRetrying,
+  rerunOutcome,
+  mergedPr,
   runWhere,
   toolLine,
 } from '../../tools/pipeline/lib.ts';
@@ -317,7 +322,7 @@ describe('the pipeline: the personas and their brief', () => {
     expect(c).not.toContain('SUMMARY:');
     expect(c).toContain('`/go` approves it');
     expect(c).toContain('👍');
-    expect(c).toContain("[this stage's run](https://x/runs/1)");
+    expect(c).toContain("🔗 [this stage's run](https://x/runs/1)");
     expect(latestMarked([c], 'spec')).toContain('## The idea');
     expect(footOf(onDone({ stage: 'qa', outcome: 'pass' }, 7, ['pipe:qa']))).toBe('➡️ **Next:** 🚀 Release (started).');
     expect(footOf(onDone({ stage: 'plan', outcome: 'pass' }, 7, ['pipe:plan']))).toContain('QA releases it');
@@ -325,7 +330,7 @@ describe('the pipeline: the personas and their brief', () => {
     expect(footOf(onDone({ stage: 'build', outcome: 'pass', left: 0 }, 7, ['pipe:build']))).toBe('➡️ **Next:** 🔍 Review (started).');
     const block = footOf(onDone({ stage: 'release', outcome: 'blocked' }, 7, ['pipe:release']), 'https://x/runs/2');
     expect(block).toMatch(/^⛔ \*\*Blocked:\*\* 🚀 Release stopped[^\n]*\n- ▶️ `\/go` reruns/);
-    expect(block.endsWith("\n\n🔗 [this stage's run](https://x/runs/2)")).toBe(true);
+    expect(block.endsWith("\n\n<!-- pipe:run --> 🔗 [this stage's run](https://x/runs/2)")).toBe(true);
     expect(footOf(onDone({ stage: 'release', outcome: 'pass' }, 7, ['pipe:release']))).toContain('leaves the pipeline');
     expect(footOf(null)).toContain('changes nothing');
     // The status comment keeps one « Now » line and one bar, under its marker, whatever was there.
@@ -854,6 +859,16 @@ describe('the pipeline: the build and the review', () => {
     expect(featureBranch(null, plan, 83)).toBe('feat/offspec-inspection');
     expect(featureBranch('not json', null, 83)).toBe('feat/issue-83');
     expect(featureBranch(JSON.stringify({ base: 'main' }), plan, 83)).toBe('feat/offspec-inspection');
+  });
+
+  it('skips the (local) steps: nextStep, and the brief line for a plan that has one', () => {
+    const withLocal = '<!-- pipe:plan -->\n- [x] 1. Code\n- [ ] 2. (local) Re-import the world\n- [ ] 3. Docs\n';
+    expect(lib.nextStep(planSteps(withLocal))?.n).toBe(3);
+    expect(lib.nextStep(planSteps('- [x] 1. Code\n- [ ] 2. (local) Import\n'))).toBeNull();
+    const at = (p: string) => ({ ...issue, comments: [{ id: '9', author: 'github-actions', body: p }] });
+    const job = { step: planSteps(withLocal)[2], feedback: '', worktree: 'w', outFile: 'o' };
+    expect(composeBuildBrief(at(withLocal), job)).toContain(`Step(s) 2 are the owner's, on his machine`);
+    expect(composeBuildBrief(at('<!-- pipe:plan -->\n- [ ] 1. Code\n'), job)).not.toContain("on his machine");
   });
 
   it("gives the builder the owner's words since the plan, the /redo it already quotes aside", () => {
@@ -1982,7 +1997,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     // The release script takes the token out of its environment before anything else runs.
     const release = read('tools/pipeline/release.ts');
     expect(release.indexOf('takeReleaseToken()')).toBeLessThan(release.indexOf('inputs()'));
-    expect(release).toContain("tool(['--land'], 45, pushEnv)");
+    expect(release).toContain("tool(['--land'], 45, { ...pushEnv, RELEASE_GUARD: guard })");
     expect(release).toContain("'--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv)");
     // Build, QA and the gate never see it.
     for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/gate.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
@@ -2432,5 +2447,326 @@ describe('mocks: the window drawn by the game after a spec that changes it', () 
     expect(brief).toContain('the spec');
     const def = readFileSync(join(import.meta.dirname, '..', '..', '.claude', 'agents', 'spiker.md'), 'utf8');
     expect(def).toContain('## A mock');
+  });
+
+  it('reads a merged release pull request from GitHub by its number, else by the issue it closes (#43)', () => {
+    const list = JSON.stringify([
+      { number: 9, title: 'v1.0.0: x', body: 'Closes #43' },
+      { number: 4, title: 'v0.9.0: old', body: '`Closes #430`' },
+    ]);
+    expect(mergedPr(list, 43)).toEqual({ number: 9, title: 'v1.0.0: x' });
+    expect(mergedPr(list, 43, 4)).toEqual({ number: 4, title: 'v0.9.0: old' });
+    expect(mergedPr(list, 44)).toBeNull();
+    expect(mergedPr(list, 43, 7)).toBeNull();
+    expect(mergedPr('not json', 43)).toBeNull();
+  });
+
+  it('a rerun that finds the pull request merged goes straight to the clean-up (#43)', () => {
+    expect(rerunOutcome({ number: 5 })).toBe('cleanup');
+    expect(rerunOutcome(null)).toBe('land');
+  });
+
+  it('decides the landing from the exit code and GitHub: merged after an error is landed, not merged stops (#43)', () => {
+    expect(landOutcome(0, false)).toBe('landed');
+    expect(landOutcome(1, true)).toBe('landed-after-error');
+    expect(landOutcome(1, false)).toBe('stop');
+    const src = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
+    expect(src).toContain('landOutcome(');
+    expect(src).toContain('rerunOutcome(');
+  });
+});
+
+describe('the comment helper', () => {
+  it('a dry run calls nothing and a foot passed through commentBody ends in one run line', async () => {
+    const { postComment, editComment } = await import('../../tools/pipeline/comment.ts');
+    expect(postComment(1, 'hi', { dry: true })).toEqual({ ok: true, url: '', error: '' });
+    expect(editComment('9', 'hi', { dry: true }).ok).toBe(true);
+    const env = { GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', PIPE_STAGE: 'build' };
+    const body = lib.commentBody(`report\n\n${lib.footOf(null, 'https://x/runs/1', {})}`, env);
+    expect(body.match(/<!-- pipe:run -->/g)).toHaveLength(1);
+    expect(body.split('\n').at(-1)).toContain('[build run]');
+  });
+});
+
+describe('run links', () => {
+  it('builds the link from the runner env, and none off a runner', () => {
+    expect(lib.runLink({})).toBeNull();
+    expect(lib.runLink({ GITHUB_RUN_ID: '1' })).toBeNull();
+    expect(lib.runLink({ GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b' })).toEqual({ url: 'https://github.com/a/b/actions/runs/1', label: "this stage's run" });
+    expect(lib.runLink({ GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', PIPELINE_JOB_ID: '2', PIPE_STAGE: 'build' })).toEqual({ url: 'https://github.com/a/b/actions/runs/1/job/2', label: 'build run' });
+    expect(lib.runLink({ GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', PIPELINE_JOB_ID: 'x/../y', STAGE: 'qa' })).toEqual({ url: 'https://github.com/a/b/actions/runs/1', label: 'QA run' });
+  });
+
+  it('labels each stage', () => {
+    const want: Record<string, string> = { refine: 'refine run', plan: 'plan run', build: 'build run', review: 'review run', qa: 'QA run', release: 'release run', decide: 'autopilot run', router: 'router run', poll: 'poll run', spike: 'spike run', merge: 'merge run' };
+    for (const [k, v] of Object.entries(want)) expect(lib.runLabel(k)).toBe(v);
+    expect(lib.runLabel(undefined)).toBe("this stage's run");
+    expect(lib.runLabel('constructor')).toBe("this stage's run");
+  });
+
+  it('falls back to the workflow name for the label', () => {
+    expect(lib.runLabel(undefined, 'Pipeline router')).toBe('router run');
+    expect(lib.runLabel(undefined, 'Pipeline poll')).toBe('poll run');
+    expect(lib.runLabel(undefined, 'Pipeline stage (runner)')).toBe("this stage's run");
+    expect(lib.runLabel('build', 'Pipeline poll')).toBe('build run');
+    const env = { GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', GITHUB_WORKFLOW: 'Pipeline router' };
+    expect(lib.runLink(env)?.label).toBe('router run');
+  });
+
+  it('picks the job that is writing', () => {
+    const jobs = [
+      { id: 1, name: 'qa', status: 'completed', runner_name: 'r1' },
+      { id: 2, name: 'build (x)', status: 'in_progress', runner_name: 'r2' },
+      { id: 3, name: 'other', status: 'in_progress', runner_name: 'r3' },
+    ];
+    expect(lib.pickJob(jobs, { RUNNER_NAME: 'r3', GITHUB_JOB: 'build' })).toBe('3');
+    expect(lib.pickJob(jobs, { RUNNER_NAME: 'zz', GITHUB_JOB: 'build' })).toBe('2');
+    expect(lib.pickJob(jobs, { RUNNER_NAME: 'zz', GITHUB_JOB: 'qa' })).toBe('');
+    expect(lib.pickJob(jobs, {})).toBe('');
+    expect(lib.pickJob([], { RUNNER_NAME: 'r1', GITHUB_JOB: 'build' })).toBe('');
+  });
+
+  it('puts one marked line last, whatever was there', () => {
+    expect(lib.withRun('hi', '')).toBe('hi');
+    const once = lib.withRun('hi', 'https://x/1', 'build run');
+    expect(once).toBe('hi\n\n<!-- pipe:run --> 🔗 [build run](https://x/1)');
+    expect(lib.withRun(once, 'https://x/1', 'build run')).toBe(once);
+    expect(lib.withRun('hi · 🔗 [the run](https://x/0)', 'https://x/1', 'build run')).toBe(once);
+    const env = { GITHUB_RUN_ID: '2', GITHUB_REPOSITORY: 'a/b', PIPE_STAGE: 'qa' };
+    const body = lib.commentBody(once, env);
+    expect(body.match(/pipe:run/g)).toHaveLength(1);
+    expect(body.endsWith('[QA run](https://github.com/a/b/actions/runs/2)')).toBe(true);
+    expect(lib.commentBody(once, {})).toBe('hi');
+  });
+});
+
+describe('the parsers ignore the run line', () => {
+  const linked = (b: string): string => `${b}\n\n<!-- pipe:run --> 🔗 [build run](https://github.com/a/b/actions/runs/1/job/2)`;
+  const legacy = (b: string): string => `${b} · 🔗 [this stage's run](https://github.com/a/b/actions/runs/1)`;
+  const both = (b: string): string[] => [linked(b), legacy(b)];
+
+  const plan = '<!-- pipe:plan -->\n## Summary\nDoes it. Branch: `feat/the-topic`.\n\n- [x] 1. **One.**\n- [ ] 2. **Two.**\n\n---\nfoot';
+
+  it('the plan: steps, ticks, branch', () => {
+    for (const p of both(plan)) {
+      expect(lib.planSteps(p)).toEqual(lib.planSteps(plan));
+      expect(lib.stripRun(lib.tickStep(p, 2))).toBe(lib.stripRun(lib.tickStep(plan, 2)));
+      expect(lib.branchOf(p, 5)).toBe(lib.branchOf(plan, 5));
+      expect(lib.featureBranch(null, p, 5)).toBe(lib.featureBranch(null, plan, 5));
+      expect(lib.summaryOf(p).summary).toBe(lib.summaryOf(plan).summary);
+    }
+    const ticked = lib.commentBody(lib.tickStep(linked(plan), 2), { GITHUB_RUN_ID: '3', GITHUB_REPOSITORY: 'a/b', PIPE_STAGE: 'build' });
+    expect(ticked.match(/pipe:run/g)).toHaveLength(1);
+    expect(ticked.split('\n').at(-1)).toContain('[build run]');
+    expect(lib.planSteps(ticked).every((s) => s.done)).toBe(true);
+  });
+
+  it('a report: summary, verdict, latest marked', () => {
+    const report = 'VERDICT: pass\nSUMMARY: all good.\n\nBody.';
+    for (const r of both(report)) {
+      expect(lib.verdictOf(r)).toBe('pass');
+      expect(lib.summaryOf(r).summary).toBe('all good.');
+      expect(lib.summaryOf(r).body).toBe(lib.stripRun(r).replace(/^.*SUMMARY.*\n/m, '').replace(/\n{3,}/g, '\n\n').trim());
+    }
+    const comments = ['<!-- pipe:plan -->\nold', linked('<!-- pipe:plan -->\nthe plan\n\n- [ ] 1. x')];
+    expect(lib.latestMarked(comments, 'plan')).toBe('the plan\n\n- [ ] 1. x');
+    expect(lib.latestMarked([legacy('<!-- pipe:plan -->\nthe plan')], 'plan')).toBe('the plan');
+  });
+
+  it('the ledger: now, steps, total, rows', () => {
+    const row = '| 🟢 | [Build](https://x/1) | sonnet 5.5 | 3 | 1 k | 1 k | $1.50 |';
+    const ledger = lib.ledgerWith(lib.ledgerNow(null, '⏳ Running: build', '', []), row);
+    for (const l of both(ledger.trimEnd())) {
+      expect(lib.ledgerSteps(l)).toEqual(lib.ledgerSteps(ledger));
+      expect(lib.ledgerTotal(l)).toEqual(lib.ledgerTotal(ledger));
+      expect(lib.parseLedger(l)).toEqual(lib.parseLedger(ledger));
+      expect(lib.ledgerWith(l, row)).toBe(lib.ledgerWith(ledger, row));
+      expect(lib.ledgerNow(l, 'x')).toBe(lib.ledgerNow(ledger, 'x'));
+    }
+    const out = lib.commentBody(lib.ledgerWith(linked(ledger.trimEnd()), row), { GITHUB_RUN_ID: '3', GITHUB_REPOSITORY: 'a/b' });
+    expect(out.match(/pipe:run/g)).toHaveLength(1);
+    expect(out.split('\n').at(-1)).toContain('🔗');
+    expect(lib.ledgerTotal(out).runs).toBe(2);
+  });
+
+  it("the autopilot's hidden lines", () => {
+    const body = '<!-- pipe:decide -->\n<!-- stop: plan · go -->\n> 📝 **Summary:** done.\n\nmore';
+    for (const b of both(body)) {
+      const c = [{ id: '1', author: 'bot', body: b }] as never;
+      expect(auto.decisionsOf(c)).toEqual(auto.decisionsOf([{ id: '1', author: 'bot', body }] as never));
+      expect(auto.decisionsSection([{ number: 5, title: 't', comments: c }], 'https://r')).toBe(auto.decisionsSection([{ number: 5, title: 't', comments: [{ id: '1', author: 'bot', body }] as never }], 'https://r'));
+    }
+  });
+});
+
+describe('every comment goes through the helper', () => {
+  const files = [
+    ...['tools/pipeline', 'tools/workflow'].flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`)),
+    ...readdirSync('.github/workflows').filter((f) => f.endsWith('.yml')).map((f) => `.github/workflows/${f}`),
+  ].filter((f) => f !== 'tools/pipeline/comment.ts');
+  // A line that only talks about a comment (a log, a failure message, a comment of the code) is not a write.
+  const talk = /console\.(log|error)|fail\(|^\s*(\/\/|\*|\/\*)/;
+  const writes = (line: string): boolean =>
+    line.includes("'issue', 'comment'") ||
+    (line.includes('gh issue comment ') && !talk.test(line)) ||
+    (/issues\/comments\//.test(line) && !/issues\/comments\/[^\s'"`]*\/reactions/.test(line)) ||
+    /createComment|updateComment/.test(line);
+
+  it('no other file writes a comment itself', () => {
+    const found: string[] = [];
+    for (const f of files)
+      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        if (writes(line)) found.push(`${f}:${i + 1}: ${line.trim()}`);
+      });
+    expect(found).toEqual([]);
+  });
+
+  it('the guard sees a write', () => {
+    expect(writes("gh(['issue', 'comment', '1'])")).toBe(true);
+    expect(writes("gh(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`])")).toBe(true);
+    expect(writes('repos/{owner}/{repo}/issues/comments/${id}/reactions')).toBe(false);
+  });
+});
+
+describe('a release already running obeys /stop (#85)', () => {
+  it('stops once pipe:release is gone, or a member left the batch', () => {
+    expect(releaseStopped(['pipe:release'])).toBe(false);
+    expect(releaseStopped(['task'])).toBe(true);
+    expect(releaseStopped([])).toBe(true);
+    const member = { number: 7, labels: ['batch:x', 'pipe:ready'] };
+    expect(releaseStopped(['pipe:release'], [7], [member])).toBe(false);
+    expect(releaseStopped(['pipe:release'], [7, 8], [member])).toBe(true);
+    expect(releaseStopped(['pipe:release'], [7], [{ number: 7, labels: ['batch:x'] }])).toBe(true);
+  });
+  it('release.ts checks before the push, before --land and closes the pull request', () => {
+    const src = readFileSync(new URL('../../tools/pipeline/release.ts', import.meta.url), 'utf8');
+    expect(src.match(/stoppedByOwner\(\)/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(src).toMatch(/'pr', 'close', opened/);
+    // the guard runs before the --land call, which the guard also protects after CI (RELEASE_GUARD)
+    expect(src.indexOf('halt(prNumber)')).toBeLessThan(src.indexOf("tool(['--land']"));
+    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    expect(land.indexOf('RELEASE_GUARD')).toBeLessThan(land.indexOf("'pr', 'merge'"));
+  });
+  it('a failed label read is retried, never a stop and never a merge', () => {
+    let n = 0;
+    expect(readRetrying(() => { if (++n < 3) throw new Error('gh down'); return 'ok'; })).toBe('ok');
+    expect(() => readRetrying(() => { throw new Error('gh down'); }, 2)).toThrow('gh down');
+    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    expect(land).toMatch(/g\.status !== 0\) fail\(/);
+    const guard = readFileSync(new URL('../../tools/pipeline/release-guard.ts', import.meta.url), 'utf8');
+    expect(guard).toMatch(/process\.exit\(1\)/);
+    const rel = readFileSync(new URL('../../tools/pipeline/release.ts', import.meta.url), 'utf8');
+    expect(rel).toMatch(/readRetrying/);
+  });
+  it('--finish --push reuses a milestone of the same title', () => {
+    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    expect(land).toMatch(/!milestones\.some\(\(m\) => m\.title === milestone\)/);
+  });
+});
+
+describe('the pipeline: the local state', () => {
+  const plan = ['- [x] 1. (local) Done import', '- [ ] 2. Code', '- [ ] 3. (Local) Re-import the world', '- [ ] 4. Docs'].join('\n');
+  it('localLeft lists the unticked (local) steps only', () => {
+    expect(lib.localLeft(plan).map((s) => s.n)).toEqual([3]);
+    expect(lib.localLeft(null)).toEqual([]);
+  });
+  it('withClosesAll never closes a local issue and turns its Closes into Refs', () => {
+    const out = lib.withClosesAll('Summary\n\nCloses #4\n', [3, 4], [4]);
+    expect(out).toContain('Closes #3');
+    expect(out).toContain('Refs #4');
+    expect(out).not.toMatch(/Closes #4/);
+    expect(lib.withClosesAll('x', [4], [4])).not.toMatch(/#4/);
+  });
+  it('localNote names the version and the steps without the marker', () => {
+    const note = lib.localNote(lib.localLeft(plan), 'v0.190.0');
+    expect(note).toContain('Shipped in v0.190.0');
+    expect(note).toContain('- Re-import the world');
+    expect(note).not.toContain('(local)');
+  });
+  it('pipe:local is a label, and holds no slot', () => {
+    expect(lib.LABELS.map((l) => l.name)).toContain(lib.LOCAL);
+    const board = [{ number: 1, labels: [lib.LOCAL] }] as unknown as Parameters<typeof lib.inFlight>[0];
+    expect(lib.inFlight(board)).toBe(0);
+  });
+});
+
+describe('pipe:local in the views and commands', () => {
+  const L = [lib.LOCAL];
+  it('every view says the issue waits for the owner\'s machine', () => {
+    expect(lib.boardLine(L)).toBe("waits for the owner's machine: the hand steps (/done)");
+    expect(lib.nowLine(L)).toBe("🖥️ Shipped: waits for the owner's machine (its hand steps above), then `/done`");
+    expect(lib.waitStep(L)).toBe("waits for the owner's machine: its hand steps, then `/done`");
+    expect(lib.statusBar(L)).toContain('🖥️ Release');
+    expect(lib.statusBar(L)).toContain('🟢 Build');
+  });
+  it('a member at pipe:local is not a stop of its batch', () => {
+    expect(lib.memberCell(L)).toEqual({ stage: '🖥️ Shipped, hand steps due', waits: '**you**, on your machine', you: false });
+  });
+  it('/go and /redo at pipe:local move nothing; /stop still leaves', () => {
+    for (const verb of ['/go', '/redo'] as const) {
+      const e = lib.onCommand({ verb, commentId: '1' }, 5, L, [], 3);
+      expect(e).toMatchObject({ add: [], remove: [] });
+      expect(e?.comment).toBe("🖥️ Shipped: this waits for your machine's steps (listed above), then `/done`.");
+      expect(e?.dispatch).toBeUndefined();
+    }
+    expect(lib.onCommand({ verb: '/stop', commentId: '1' }, 5, L, [], 3)?.remove).toEqual([lib.LOCAL]);
+  });
+  it('stuckRun and approvalKind ignore pipe:local', () => {
+    const run = { status: 'completed', conclusion: 'success', createdAt: '2026-11-30T00:00:00Z', updatedAt: '2026-11-30T00:00:00Z' } as unknown as Parameters<typeof lib.stuckRun>[1][number];
+    expect(lib.stuckRun(L, [run], Date.parse('2026-12-01T00:00:00Z'))).toBeNull();
+    expect(lib.approvalKind(L)).toBeNull();
+  });
+  it('parseDone and commandText read /done', () => {
+    expect(lib.parseDone('/done')).toEqual({ said: '' });
+    expect(lib.parseDone('  /done v0.190.0 landed the import')).toEqual({ said: 'v0.190.0 landed the import' });
+    expect(lib.parseDone('/donee')).toBeNull();
+    expect(lib.parseDone('thanks /done')).toBeNull();
+    expect(lib.commandText('C:/Program Files/Git/done')).toBe('/done');
+    expect(lib.commandText('C:/Program Files/Git/done v1')).toBe('/done v1');
+  });
+  it('/done closes at pipe:local and refuses elsewhere', () => {
+    const e = lib.onDoneCommand([lib.LOCAL, 'bug'], 'v0.190.0 landed it');
+    expect(e.remove).toEqual([lib.LOCAL]);
+    expect(e.add).toEqual([]);
+    expect(e.close).toBe(true);
+    expect(e.comment).toContain('The hand steps are done');
+    expect(e.comment).toContain('v0.190.0 landed it');
+    expect(lib.onDoneCommand(L, '').comment).not.toContain('>');
+    for (const labels of [[], ['pipe:build'], [lib.WAIT.ready]]) {
+      const r = lib.onDoneCommand(labels, 'x');
+      expect(r).toMatchObject({ add: [], remove: [] });
+      expect(r.close).toBeUndefined();
+    }
+  });
+});
+
+describe('the pipeline: the release parks an issue with hand steps (#116)', () => {
+  const plan = '- [x] 1. Code\n- [ ] 2. (local) Re-import the world with `npm run import:cmangos -- build`\n- [ ] 3. Docs';
+  const step = lib.localLeft(plan)[0];
+
+  it('a lone issue passes the release at pipe:local, promoting, with its steps listed', () => {
+    const e = lib.onDone({ stage: 'release', outcome: 'pass', local: [step], version: 'v0.190.0' }, 5, ['pipe:release']);
+    expect(e?.add).toEqual([lib.LOCAL]);
+    expect(e?.promote).toBe(true);
+    expect(e?.comment).toContain('Re-import the world');
+    expect(e?.comment).toContain('v0.190.0');
+  });
+
+  it('without local steps the release clears every pipe label as before', () => {
+    const e = lib.onDone({ stage: 'release', outcome: 'pass' }, 5, ['pipe:release']);
+    expect(e?.add).toEqual([]);
+    expect(e?.remove).toEqual(['pipe:release']);
+  });
+
+  it('a batch member with a local step is parked once; a rerun posts nothing again', () => {
+    const first = lib.memberRelease(['pipe:qa'], plan, 'v0.190.0');
+    expect(first.kind).toBe('local');
+    if (first.kind === 'local') {
+      expect(first.add).toEqual([lib.LOCAL]);
+      expect(first.comment).toContain('Re-import the world');
+    }
+    expect(lib.memberRelease([lib.LOCAL], plan, 'v0.190.0')).toEqual({ kind: 'skip' });
+    expect(lib.memberRelease(['pipe:qa'], '- [x] 1. Code', 'v0.190.0')).toEqual({ kind: 'released' });
+    expect(lib.memberRelease(['pipe:qa'], null, 'v0.190.0')).toEqual({ kind: 'released' });
   });
 });

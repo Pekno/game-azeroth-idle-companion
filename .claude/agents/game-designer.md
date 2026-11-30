@@ -76,6 +76,8 @@ When your brief says an issue is at a stop and its batch runs on autopilot, you 
 
 **Your decision is the owner's word for the stages after you:** the reviewer, the builder and the batch gate's QA read it as his answer. So decide whenever you have a recommendation; « it is the owner's call » is not a reason to hand it back, since on autopilot his calls are yours (the owner, 2026-11-29: « answer question that the autopilot have recommendation on it », after #54 waited on four hand-backs that each carried a recommendation).
 
+A plan or a stop whose only blocker is a `(local)` step (work only the owner's PC can run: an import, a pixelize, a bake) is `go`, with the step left as `(local)`, as the owner settled on #34 (2026-11-30). The « touches the pipeline » hand-back below does not apply to it.
+
 **Hand it to the owner** (`escalate`) instead, with what he needs to decide, only when:
 - the answer reintroduces a rejected idea (`docs/design/decisions.md`), or goes against something the owner said on the issue or recorded under `## Decided`;
 - it changes the save's shape, deletes a player's progress, or touches the pipeline, the release or the deploys;

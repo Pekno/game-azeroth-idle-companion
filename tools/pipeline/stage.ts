@@ -57,6 +57,7 @@ import {
   DIFF_FILE,
   featureBranch,
   latestMarked,
+  localLeft,
   type ListedCommit,
   reviewDiff,
   workBase,
@@ -78,14 +79,15 @@ import {
   planOutcome,
   specOutcome,
   statusBar,
-  withRun,
   OUTCOMES,
   type Outcome,
   onCommand,
   onDone,
   onLabeled,
   commandText,
+  onDoneCommand,
   parseCommand,
+  parseDone,
   parseWip,
   promote,
   type Reaction,
@@ -127,6 +129,7 @@ import {
   stuckDecide,
 } from './autopilot.ts';
 import { at as stepAt, begin, type ListedRun, mirrorToMembers, runsOf, settle as settleSteps } from './progress.ts';
+import { editComment, postComment } from './comment.ts';
 import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, composeAdviceBrief, composeRebuttalBrief, disagrees, type Opinion, panelText } from './advisors.ts';
 import { askComment, MAX_SPIKES, mockAsked, mockQuestion, mockWanted, nextSpike, parseAsk, parseSpikeCommand, reportComment, type SpikeBy, spikeAsked, spikeIssue, spikeSection, spikesAsked, spikeSettled } from './spikes.ts';
 
@@ -164,6 +167,18 @@ function gh(args: readonly string[]): string {
   return r.stdout;
 }
 
+/** A comment through the one writer; a failed `gh` stops the run, as `gh()` does. Returns the comment's URL ('' on a dry run). */
+function post(issue: number, body: string): string {
+  const r = postComment(issue, body, { dry });
+  if (!r.ok) fail(`gh issue comment ${issue} failed:\n${r.error}`);
+  return r.url;
+}
+
+function edit(id: string, body: string): void {
+  const r = editComment(id, body, { dry });
+  if (!r.ok) fail(`gh api comment ${id} failed:\n${r.error}`);
+}
+
 function write(args: readonly string[]): void {
   console.log(`$ gh ${args.join(' ')}`);
   if (!dry) gh(args);
@@ -186,7 +201,8 @@ function apply(issue: number, e: Effect | null): void {
   }
   const edit = [...e.add.flatMap((l) => ['--add-label', l]), ...e.remove.flatMap((l) => ['--remove-label', l])];
   if (edit.length > 0) write(['issue', 'edit', String(issue), ...edit]);
-  if (e.comment) write(['issue', 'comment', String(issue), '--body-file', bodyFile(e.comment)]);
+  if (e.comment) post(issue, e.comment);
+  if (e.close) write(['issue', 'close', String(issue), '--reason', 'completed']);
   if (e.dispatch) {
     const d = e.dispatch;
     // A stage run from a branch under test chains on that branch (PIPELINE_REF, the workflow's own ref); on main it is main.
@@ -245,7 +261,7 @@ function decide(issue: number, labels: readonly string[], auto: { topic: string;
   const why = guard(issueText(issue).comments, stop, owner());
   if (why) {
     console.log(`#${issue}: the autopilot hands ${stop} back to the owner (${why})`);
-    write(['issue', 'comment', String(issue), '--body-file', bodyFile(guardComment(stop, why, auto))]);
+    post(issue, guardComment(stop, why, auto));
     return;
   }
   console.log(`#${issue}: the Game Designer decides ${stop}.`);
@@ -270,7 +286,7 @@ function requestSpike(issue: number, by: SpikeBy, question: string): boolean {
   const l = LABELS.find((x) => x.name === SPIKING);
   if (l) write(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force']);
   console.log(`$ gh issue comment ${issue} (spike ${k} asked by ${by})`);
-  const link = dry ? '' : gh(['issue', 'comment', String(issue), '--body-file', bodyFile(askComment(issue, by, k, question))]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '';
+  const link = post(issue, askComment(issue, by, k, question));
   const id = /issuecomment-(\d+)/.exec(link)?.[1] ?? '0';
   write(['issue', 'edit', String(issue), '--add-label', SPIKING, ...(text.labels.includes(DECIDING) ? ['--remove-label', DECIDING] : [])]);
   const ref = process.env.PIPELINE_REF ? ['--ref', process.env.PIPELINE_REF] : [];
@@ -295,7 +311,7 @@ function spiked(): void {
   const shots = (values.shots ?? '').split(',').filter(Boolean);
   const body = reportComment(content, ask, { issue, repo, shots });
   console.log(`$ gh issue comment ${issue} (spike ${ask.k}'s report)`);
-  const link = dry ? '' : gh(['issue', 'comment', String(issue), '--body-file', bodyFile(body)]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '';
+  const link = post(issue, body);
   ledger(issue, activeStage(text.labels) ?? 'plan', text, link, 'pass', `🔬 Spike ${ask.k}`);
   if (!text.labels.includes(SPIKING)) {
     console.log(`#${issue} left the spike meanwhile: its report is posted, nothing goes on from it.`);
@@ -473,9 +489,6 @@ function batch(said: { topic: string }, labels: readonly string[]): { effect: Ef
   return { effect: onBatch(topic, labels, tracker?.number ?? null), tracker: tracker?.number ?? null };
 }
 
-/** This run's page, when a workflow runs us. */
-const runUrl = (): string => (process.env.GITHUB_RUN_ID && process.env.GITHUB_REPOSITORY ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}` : '');
-
 /** The status comment's « Now » line, after every move: where the issue is and who has the hand, in one place. */
 function status(issue: number): void {
   if (dry) return console.log(`$ (the status comment of #${issue} gets its « Now » line)`);
@@ -485,9 +498,8 @@ function status(issue: number): void {
     const now = `${nowLine(text.labels)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
     // A blocked stage keeps the step it stopped at (« ⛔ stopped at step 5/7: … »).
     const written = ledgerNow(existing?.body ?? null, now, statusBar(text.labels), text.labels);
-    const body = bodyFile(written);
-    if (existing) gh(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${existing.id}`, '-F', `body=@${body}`, '--silent']);
-    else gh(['issue', 'comment', String(issue), '--body-file', body]);
+    if (existing) edit(existing.id, written);
+    else post(issue, written);
     // A batch's member or tracking issue moved: the batch's table follows.
     const topic = batchOf(text.labels);
     if (topic && !holdTables) refreshTable(topic, issue);
@@ -578,6 +590,14 @@ function route(): void {
       if (labels.includes(SPIKING)) return refuse('A spike is already running on this issue: its report comes first.');
       if (!requestSpike(issue.number, 'owner', asked.question)) return refuse(`This issue already had its ${MAX_SPIKES} spikes.`);
       return react(on, 'rocket');
+    }
+    // `/done [words]`: at `pipe:local` it closes the issue; anywhere else it answers and moves nothing (never closes or reopens).
+    const done = parseDone(body);
+    if (done) {
+      react(on, 'eyes');
+      const e = onDoneCommand(labels, done.said);
+      apply(issue.number, e);
+      return react(on, e.add.length + e.remove.length > 0 ? '+1' : 'confused');
     }
     const cmd = parseCommand(body, ev.comment.id);
     if (!cmd) {
@@ -812,7 +832,7 @@ function decideFinish(): void {
   if (d.verb === 'spike' && question) {
     const asked = decisionComment(p, body, d, stop, { topic, tracker });
     console.log(`$ gh issue comment ${issue} (the decision: a spike first)`);
-    const at = dry ? '' : (gh(['issue', 'comment', String(issue), '--body-file', bodyFile(asked)]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '');
+    const at = post(issue, asked);
     ledger(issue, 'refine', text, at, 'question', DECIDE_TITLE);
     requestSpike(issue, 'decide', question);
     return;
@@ -820,7 +840,7 @@ function decideFinish(): void {
   const on = d.target && isTracker(text.labels) ? d.target : issue;
   const comment = decisionComment(p, body, d, stop, { topic, tracker, ...(on !== issue ? { from: issue } : {}) });
   console.log(`$ gh issue comment ${on} (the decision: ${d.verb}${d.target ? ` #${d.target}` : ''})`);
-  const link = dry ? '' : (gh(['issue', 'comment', String(on), '--body-file', bodyFile(comment)]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '');
+  const link = post(on, comment);
   const id = /issuecomment-(\d+)/.exec(link)?.[1] ?? '';
   ledger(issue, 'refine', text, link, d.verb === 'go' ? 'pass' : d.verb === 'redo' ? 'changes' : 'question', DECIDE_TITLE);
   const here = onDecided(d, issue, text.labels, id, board(), wip, members);
@@ -917,9 +937,9 @@ function ledger(issue: number, stage: Stage, text: IssueText & { labels: string[
   }
   if (!rows.length) return;
   const existing = text.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK));
-  const body = bodyFile(rows.reduce<string | null>((b, r) => ledgerWith(b, r), existing?.body ?? null) ?? '');
-  if (existing) write(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${existing.id}`, '-F', `body=@${body}`, '--silent']);
-  else write(['issue', 'comment', String(issue), '--body-file', body]);
+  const body = rows.reduce<string | null>((b, r) => ledgerWith(b, r), existing?.body ?? null) ?? '';
+  if (existing) edit(existing.id, body);
+  else post(issue, body);
 }
 
 /** Blocks every issue stuck in a stage whose run is over (`stuckRun`), so a `/go` reruns that stage. */
@@ -954,7 +974,7 @@ function stuck(): void {
     if (!latest || latest.status !== 'completed' || Date.now() - Date.parse(latest.updatedAt) < STUCK_GRACE_MS) continue;
     const ask = [...issueText(i.number).comments].reverse().map((c) => parseAsk(c.body)).find((a) => a !== null);
     console.log(`#${i.number}: its spike's run died; ${ask ? `who asked (${ask.by}) goes on without it` : 'the label goes'}.`);
-    write(['issue', 'comment', String(i.number), '--body-file', bodyFile(`🔬 **The spike's run ended (${latest.conclusion || 'no result'}) without a report.** It is taken as inconclusive.`)]);
+    post(i.number, `🔬 **The spike's run ended (${latest.conclusion || 'no result'}) without a report.** It is taken as inconclusive.`);
     write(['issue', 'edit', String(i.number), '--remove-label', SPIKING]);
     if (ask) afterSpike(i.number, ask.by, i.labels.filter((l) => l !== SPIKING));
   }
@@ -996,7 +1016,10 @@ function finish(): void {
     return;
   }
   // The board: a feature's spec goes on to its plan, or the queue when no slot is free.
-  const moved = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  // A lone issue's release: its plan's unticked `(local)` steps park it at `pipe:local` (a batch's members are parked by the release itself).
+  const local = stage === 'release' && !isTracker(text.labels) ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
+  const version = /v\d+\.\d+\.\d+|v\d+/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[0];
+  const moved = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, version } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);
@@ -1006,9 +1029,7 @@ function finish(): void {
   if (p && content) {
     // A stop in a batch on autopilot says that the Game Designer takes it (one more read, only at a stop).
     const auto = !dry && e !== null && e.add.some((l) => STOP_LABELS.includes(l)) && autopilotOf(issue, text.labels) !== null;
-    const body = bodyFile(handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), tracker: isTracker(text.labels), foot: footOf(e, runUrl(), { auto }) }));
-    console.log(`$ gh issue comment ${issue} --body-file ${body}`);
-    if (!dry) link = gh(['issue', 'comment', String(issue), '--body-file', body]).trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '';
+    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), tracker: isTracker(text.labels), foot: footOf(e, undefined, { auto }) }));
   } else console.log(p ? `The ${p.title} wrote nothing to ${out}.` : `The \`${stage}\` stage has no persona yet.`);
   ledger(issue, stage, text, link, outcome);
   // With no report to carry it, what comes next is a comment of its own, and names the run.
@@ -1017,7 +1038,7 @@ function finish(): void {
   const topic = batchOf(text.labels);
   const settleToo = topic ? { batch: topic } : {};
   if (!dry) settleSteps(issue);
-  apply(issue, e && { ...(p && content ? { ...e, comment: undefined } : e.comment ? { ...e, comment: withRun(e.comment, runUrl(), 'the run') } : e), ...settleToo });
+  apply(issue, e && { ...(p && content ? { ...e, comment: undefined } : e), ...settleToo });
   // The mock, once the issue is at `pipe:plan`; should it not start, the plan does, as it would have.
   if (mockFirst && !requestSpike(issue, 'refine', mockQuestion(content)) && moved?.dispatch) apply(issue, { add: [], remove: [], dispatch: moved.dispatch });
 }
@@ -1111,7 +1132,7 @@ switch (positionals[0]) {
     const now = labelsOf(issue);
     const e = onDied(stage, now);
     const topic = batchOf(now);
-    apply(issue, e && { ...(e.comment ? { ...e, comment: withRun(e.comment, runUrl(), 'the run') } : e), ...(topic ? { batch: topic } : {}) });
+    apply(issue, e && { ...e, ...(topic ? { batch: topic } : {}) });
     break;
   }
   case 'live':
@@ -1126,7 +1147,7 @@ switch (positionals[0]) {
       comments: { body: string }[];
     }[];
     const rows = raw.map((i) => ({ ...i, labels: i.labels.map((l) => l.name) })).filter((i) => i.labels.some((l) => l.startsWith('pipe:')));
-    const rank = (l: readonly string[]): number => (l.includes('pipe:blocked') ? 0 : approvalKind(l) && l.includes(WAIT.spec) ? 3 : approvalKind(l) ? 1 : l.includes('pipe:queued') ? 4 : 2);
+    const rank = (l: readonly string[]): number => (l.includes('pipe:blocked') ? 0 : approvalKind(l) && l.includes(WAIT.spec) ? 3 : approvalKind(l) ? 1 : l.includes('pipe:queued') ? 4 : l.includes('pipe:local') ? 5 : 2);
     let sum = 0;
     for (const i of rows.sort((a, b) => rank(a.labels) - rank(b.labels) || a.number - b.number)) {
       const total = ledgerTotal(i.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK))?.body ?? null);

@@ -38,6 +38,8 @@ import {
   fetchAssets,
   checksVerdict,
   type PrCheck,
+  attempt,
+  followNote,
 } from './lib.ts';
 import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
 import { takeGateLock } from './lock.ts';
@@ -402,6 +404,13 @@ async function stage3(branchArg: string | undefined): Promise<void> {
     console.log(verdict.lines.join('\n'));
   }
 
+  // The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. RELEASE_GUARD is a command that exits 3 once stopped.
+  if (process.env.RELEASE_GUARD && !dry) {
+    const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
+    if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
+    if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; rerun --land.`);
+  }
+
   git(['fetch', 'origin', '--tags'], top);
   // The bump this release took is in its state; a land from another checkout rebuilds the check from the PR's own version.
   const bumpTaken = ((): Bump => {
@@ -439,11 +448,18 @@ async function stage3(branchArg: string | undefined): Promise<void> {
   // The main checkout follows.
   if (dry) console.log(`[dry-run] (in ${main}) git switch main && git pull --ff-only`);
   else {
-    if (currentBranch(main) !== 'main') git(['switch', 'main'], main);
-    git(['pull', '--ff-only'], main);
-    // Git moved the tracked files only: the pictures follow the lock the new main names.
-    if (!fetchAssets(main)) console.log('The client\'s pictures could not be fetched in the main checkout: npm run assets:fetch there.');
-    console.log(`${main} is on main at ${git(['rev-parse', '--short', 'HEAD'], main)}`);
+    // The merge is what counts: a checkout that cannot follow (uncommitted changes the pull would overwrite) is said and skipped (#43).
+    const followed = attempt(() => {
+      if (currentBranch(main) !== 'main') git(['switch', 'main'], main);
+      git(['pull', '--ff-only'], main);
+    });
+    const note = followNote(main, followed);
+    if (note) console.log(note);
+    else {
+      // Git moved the tracked files only: the pictures follow the lock the new main names.
+      if (!fetchAssets(main)) console.log('The client\'s pictures could not be fetched in the main checkout: npm run assets:fetch there.');
+      console.log(`${main} is on main at ${git(['rev-parse', '--short', 'HEAD'], main)}`);
+    }
   }
 
   if (version === '' || !m) {

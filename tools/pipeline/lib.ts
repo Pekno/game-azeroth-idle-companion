@@ -25,6 +25,11 @@ export const RUNNER = 'pipeline-runner.yml';
 export const WAIT = { spec: 'pipe:spec', planned: 'pipe:planned', ready: 'pipe:ready' } as const;
 export const QUEUED = 'pipe:queued';
 export const BLOCKED = 'pipe:blocked';
+/**
+ * The state of an issue whose code shipped but whose last steps need the owner's machine (an import, a pixelize, a bake): no slot
+ * (it is not in `HOLDING`), no stop for its batch; it leaves with the owner's `/done` or a manual close.
+ */
+export const LOCAL = 'pipe:local';
 /** The labels a move sets when the issue stops for the owner: a hand-off to approve, or a stage that stopped. */
 export const STOP_LABELS: readonly string[] = [WAIT.spec, WAIT.planned, WAIT.ready, BLOCKED];
 /**
@@ -147,15 +152,78 @@ export function statusBar(labels: readonly string[]): string {
   if (labels.includes(WAIT.spec)) return progressBar('refine', '👀', bug);
   if (labels.includes(WAIT.planned)) return progressBar('plan', '👀', bug);
   if (labels.includes(WAIT.ready)) return progressBar('qa', '👀', bug, tracker);
+  if (labels.includes(LOCAL)) return progressBar('release', '🖥️', bug);
   if (labels.includes(QUEUED)) return progressBar(bug ? 'build' : 'plan', '⏸️', bug);
   return '';
 }
 
-/** A line with this stage's run after it: on the same line, or under it when the text is a list. */
+/** The marker of the run line a comment ends with (the foot of every comment the pipeline writes, outside its hidden lines). */
+export const RUN_MARK = '<!-- pipe:run -->';
+
+const RUN_LABELS: Record<string, string> = {
+  refine: 'refine run',
+  plan: 'plan run',
+  build: 'build run',
+  review: 'review run',
+  qa: 'QA run',
+  release: 'release run',
+  decide: 'autopilot run',
+  router: 'router run',
+  poll: 'poll run',
+  spike: 'spike run',
+  merge: 'merge run',
+};
+
+/** What the run link says, by the stage that wrote the comment. */
+export const runLabel = (stage: string | undefined, workflow?: string): string => {
+  if (stage && Object.hasOwn(RUN_LABELS, stage)) return RUN_LABELS[stage];
+  // No stage in the env (the router and the poll set none): the workflow's own name, as its file declares it.
+  if (!stage && workflow === 'Pipeline router') return RUN_LABELS.router;
+  if (!stage && workflow === 'Pipeline poll') return RUN_LABELS.poll;
+  return "this stage's run";
+};
+
+/** The job of a run's `jobs` listing that is writing: the in-progress one on this runner, else the one named like GITHUB_JOB. */
+export function pickJob(jobs: readonly { id?: number; name?: string; status?: string; runner_name?: string | null }[], env: Record<string, string | undefined>): string {
+  const live = jobs.filter((j) => j && j.status === 'in_progress' && typeof j.id === 'number');
+  const byRunner = env.RUNNER_NAME ? live.find((j) => j.runner_name === env.RUNNER_NAME) : undefined;
+  const byName = env.GITHUB_JOB ? live.filter((j) => (j.name ?? '').startsWith(env.GITHUB_JOB!)) : [];
+  const j = byRunner ?? (byName.length === 1 ? byName[0] : undefined);
+  return j ? String(j.id) : '';
+}
+
+/** The link to the Actions run (or job) that is writing, or null off a runner (the manual way adds nothing). */
+export function runLink(env: Record<string, string | undefined>): { url: string; label: string } | null {
+  if (!env.GITHUB_RUN_ID || !env.GITHUB_REPOSITORY) return null;
+  const base = `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
+  const job = env.PIPELINE_JOB_ID && /^\d+$/.test(env.PIPELINE_JOB_ID) ? `/job/${env.PIPELINE_JOB_ID}` : '';
+  return { url: base + job, label: runLabel(env.PIPE_STAGE || env.STAGE, env.GITHUB_WORKFLOW) };
+}
+
+/** A body without its run line(s), the marked one and the older inline or under-a-list forms. */
+export function stripRun(body: string): string {
+  return body
+    .split('\n')
+    .filter((l) => !l.startsWith(RUN_MARK) && !/^🔗 \[(this stage's run|the run)\]\([^)]*\)\s*$/.test(l))
+    .join('\n')
+    .replace(/ · 🔗 \[(this stage's run|the run)\]\([^)]*\)/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trimEnd();
+}
+
+/** A body without its run line, left as it was when it has none (what a parser reads: the link is not content). */
+const unlinked = (body: string): string => (body.includes('🔗') ? stripRun(body) : body);
+
+/** A text with this stage's run on its own last line (idempotent); unchanged without a URL. */
 export function withRun(text: string, runUrl: string, label = "this stage's run"): string {
   if (!runUrl) return text;
-  const link = `🔗 [${label}](${runUrl})`;
-  return text.includes('\n') ? `${text}\n\n${link}` : `${text} · ${link}`;
+  return `${stripRun(text)}\n\n${RUN_MARK} 🔗 [${label}](${runUrl})`;
+}
+
+/** The body a comment is written with: its old run line replaced by the latest run's, nothing added off a runner. */
+export function commentBody(body: string, env: Record<string, string | undefined>): string {
+  const link = runLink(env);
+  return link ? withRun(body, link.url, link.label) : stripRun(body);
 }
 
 /** What every agent's report opens with, so a step reads at a glance (the owner, 2026-11-21); the pipeline lifts it under the heading. */
@@ -168,7 +236,8 @@ const SUMMARY_LINE = /^[ \t>*_]*SUMMARY[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/m;
  * A report's summary and the report without it: its `SUMMARY:` line, or else the first line of a plan's « ## Summary »,
  * or else the reason the pipeline stopped the stage; null when there is none of them.
  */
-export function summaryOf(content: string): { summary: string | null; body: string } {
+export function summaryOf(raw: string): { summary: string | null; body: string } {
+  const content = unlinked(raw);
   const m = SUMMARY_LINE.exec(content);
   if (m) {
     const body = `${content.slice(0, m.index)}${content.slice(m.index + m[0].length)}`.replace(/\n{3,}/g, '\n\n').trim();
@@ -192,6 +261,7 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: 'pipe:release', color: 'c5def5', description: 'Pipeline: the version is being released' },
   { name: QUEUED, color: 'ededed', description: 'Pipeline: approved, waits for a free slot' },
   { name: BLOCKED, color: 'd93f0b', description: 'Pipeline: a stage stopped and needs the owner (/redo, /stop)' },
+  { name: LOCAL, color: 'bfd4f2', description: "Pipeline: shipped; waits for the owner's machine (import, pixelize, bake), then /done" },
   { name: NEEDS_LOCAL, color: 'bfd4f2', description: "Pipeline: needs the owner's PC (local/): session work, the pipeline stops at it" },
   { name: APPROVED, color: '0e8a16', description: 'Pipeline: approved after QA, waits for the rest of its batch (/redo sends it back)' },
   { name: BATCHING, color: 'ededed', description: "Pipeline: a batch's tracking issue, waiting for every member to be approved" },
@@ -224,6 +294,8 @@ export interface Effect {
   batch?: string;
   /** A tracking issue's `/go` moves its members too: each effect applied on its own issue, after this one. */
   fanout?: { issue: number; effect: Effect }[];
+  /** The issue is closed as completed once the labels and the comment are written (the owner's `/done`). */
+  close?: boolean;
 }
 
 /** How the pipeline answers what triggered an effect (a command's comment, or the issue for an entry label) without a comment of its own. */
@@ -328,7 +400,19 @@ export interface Command {
  * leading slash taken for a path by MSYS and arrives as `C:/Program Files/Git/go`: that is read back as the command (#54,
  * 2026-11-29: `/batch combat-rules auto` arrived so and moved nothing).
  */
-export const commandText = (body: string): string => body.replace(/^(\s*)[A-Za-z]:\/Program Files(?: \(x86\))?\/Git\/(?=(?:go|redo|stop|batch|auto|spike)(?:\s|$))/, '$1/');
+export const commandText = (body: string): string => body.replace(/^(\s*)[A-Za-z]:\/Program Files(?: \(x86\))?\/Git\/(?=(?:go|redo|stop|done|batch|auto|spike)(?:\s|$))/, '$1/');
+
+/** The owner's `/done`, alone or followed by his words (« /done v0.190.0 landed the import »); null for any other comment. */
+export function parseDone(body: string): { said: string } | null {
+  const m = /^\s*\/done(?=\s|$)([\s\S]*)$/.exec(body);
+  return m ? { said: m[1].trim() } : null;
+}
+
+/** The owner's `/done`: valid only at `pipe:local`, where it leaves the pipeline and closes the issue; anywhere else it answers and moves nothing. */
+export function onDoneCommand(labels: readonly string[], said: string): Effect {
+  if (!labels.includes(LOCAL)) return { add: [], remove: [], comment: '🏁 `/done` closes an issue that waits at `pipe:local` (shipped, its hand steps due). This one is not there: nothing moved.' };
+  return { ...setState(labels, []), comment: `🏁 **The hand steps are done.**${said ? `\n\n> ${said.replace(/\n/g, '\n> ')}` : ''}`, close: true };
+}
 
 /** Reads a command off a comment: its first word, on its own or followed by the feedback. */
 export function parseCommand(body: string, commentId: string | number): Command | null {
@@ -353,6 +437,7 @@ export function onCommand(cmd: Command, issue: number, labels: readonly string[]
     return e;
   }
   if (isTracker(labels)) return onTrackerCommand(cmd, issue, labels, members, board, wip);
+  if (labels.includes(LOCAL)) return { add: [], remove: [], comment: "🖥️ Shipped: this waits for your machine's steps (listed above), then `/done`." };
 
   const active = activeStage(labels);
   // A /go with words on a blocked spec or plan answers the questions it stopped on (#83, 2026-11-22: « /go Q1 portraits stay
@@ -505,6 +590,7 @@ export function memberCell(labels: readonly string[], where?: string | null): { 
   if (labels.includes(WAIT.planned)) return { stage: `${STAGE_ICON.plan} Plan ready`, waits: go, you: true };
   if (labels.includes(WAIT.ready)) return { stage: `${STAGE_ICON.qa} QA passed`, waits: go, you: true };
   if (labels.includes(APPROVED)) return { stage: '✅ Approved', waits: 'the other members', you: false };
+  if (labels.includes(LOCAL)) return { stage: '🖥️ Shipped, hand steps due', waits: '**you**, on your machine', you: false };
   if (labels.includes(QUEUED)) return { stage: '⏸️ Queued', waits: 'a free slot', you: false };
   // Its run, as GitHub lists it: on a runner, or queued behind others (the label alone says « running » either way).
   if (active) return where?.startsWith('queued') ? { stage: `⏸️ ${stageName(active)} · ${where}`, waits: 'a runner', you: false } : { stage: `⏳ ${stageName(active)}${where ? ` · ${where}` : ''}`, waits: '—', you: false };
@@ -580,6 +666,10 @@ export interface Report {
   left?: number;
   round?: number;
   qaRound?: number;
+  /** Release: the plan's `(local)` steps still unticked; the issue is parked at `pipe:local` instead of leaving the pipeline. */
+  local?: readonly PlanStep[];
+  /** Release: the landed version, for the hand steps' comment. */
+  version?: string;
 }
 
 const RERUN_HOW = [
@@ -707,6 +797,7 @@ export function onDone(rep: Report, issue: number, labels: readonly string[], bo
       return start('build', issue, labels, { round, qaRound: qaRound + 1, feedback: 'qa' });
     case 'release':
       if (rep.outcome !== 'pass') return blocked('the release did not land.');
+      if (rep.local && rep.local.length > 0) return { ...setState(labels, [LOCAL]), comment: localNote(rep.local, rep.version ?? 'this version'), promote: true };
       return { ...setState(labels, []), promote: true };
   }
 }
@@ -761,7 +852,7 @@ export function latestMarked(comments: readonly string[], kind: Parameters<typeo
   const m = mark(kind);
   for (let i = comments.length - 1; i >= 0; i--) {
     const body = comments[i].trimStart();
-    if (body.startsWith(m)) return body.slice(m.length).trim();
+    if (body.startsWith(m)) return unlinked(body.slice(m.length).trim());
   }
   return null;
 }
@@ -1085,6 +1176,7 @@ export function waitStep(labels: readonly string[]): string | null {
   if (labels.includes(WAIT.planned)) return 'waits for your `/go` on the plan';
   if (labels.includes(WAIT.ready)) return isTracker(labels) ? "waits for your `/go` on the batch gate's report" : "waits for your `/go` on QA's report";
   if (labels.includes(APPROVED)) return `waits for the rest of the batch \`${batchOf(labels) ?? '?'}\``;
+  if (labels.includes(LOCAL)) return 'waits for the owner\'s machine: its hand steps, then `/done`';
   if (labels.includes(BATCHING)) return 'waits for every member to be approved';
   if (labels.includes(QUEUED)) return 'queued: waits for a free slot';
   const active = activeStage(labels);
@@ -1193,6 +1285,7 @@ export function nowLine(labels: readonly string[]): string {
     return topic ? `👀 Your turn: QA's report (👍 or \`/go\` approves it for the batch \`${topic}\`)` : "👀 Your turn: QA's report (👍 or `/go` releases it)";
   }
   if (labels.includes(APPROVED)) return `✅ Approved: waits for the rest of the batch \`${batchOf(labels) ?? '?'}\``;
+  if (labels.includes(LOCAL)) return "🖥️ Shipped: waits for the owner's machine (its hand steps above), then `/done`";
   if (labels.includes(BATCHING)) return '📦 The batch waits for its members to be approved';
   if (labels.includes(QUEUED)) return '⏸️ Queued: approved, waits for a free slot';
   if (active) return `⏳ Running: ${stageName(active)}`;
@@ -1208,6 +1301,7 @@ export function boardLine(labels: readonly string[]): string {
   if (state.includes(WAIT.planned)) return 'waits for the owner: the plan (/go, /redo)';
   if (state.includes(WAIT.ready)) return isTracker(labels) ? "waits for the owner: the batch gate's report (/go releases)" : batchOf(labels) ? "waits for the owner: QA's report (/go approves for the batch)" : "waits for the owner: QA's report (/go releases)";
   if (state.includes(APPROVED)) return `approved: waits for the batch ${batchOf(labels) ?? '?'}`;
+  if (state.includes(LOCAL)) return "waits for the owner's machine: the hand steps (/done)";
   if (state.includes(BATCHING)) return 'batch: waits for its members';
   if (state.includes(QUEUED)) return 'queued: approved, no slot free';
   if (state.length === 0) return 'not in the pipeline (released, or stopped)';
@@ -1612,9 +1706,38 @@ export function featureBranch(worktreeJson: string | null, plan: string | null, 
   return branchOf(plan, issue, labels);
 }
 
-/** The pull request body closing every issue of a batch (`withCloses` for each, in order). */
-export function withClosesAll(body: string, issues: readonly number[]): string {
-  return issues.reduce((b, n) => withCloses(b, n), body);
+/** A plan step only the owner's machine can run: its title starts with « (local) ». */
+export const LOCAL_STEP = /^\(local\)\s*/i;
+export const isLocalStep = (s: PlanStep): boolean => LOCAL_STEP.test(s.title);
+
+/** The unticked `(local)` steps of a plan comment (none for no plan). */
+export function localLeft(plan: string | null): PlanStep[] {
+  return plan === null ? [] : planSteps(plan).filter((s) => !s.done && isLocalStep(s));
+}
+
+/** The plan's next step for a builder: the first unticked one that is not `(local)`; null when only local steps (or none) remain. */
+export function nextStep(steps: readonly PlanStep[]): PlanStep | null {
+  return steps.find((s) => !s.done && !isLocalStep(s)) ?? null;
+}
+
+/** The comment of an issue parked at `pipe:local`: what was shipped, the hand steps and how they are run. */
+export function localNote(steps: readonly PlanStep[], version: string): string {
+  return [
+    `🖥️ **Shipped in ${version}; waits for the owner's machine.**`,
+    '',
+    ...steps.map((s) => `- ${s.title.replace(LOCAL_STEP, '')}`),
+    '',
+    'Run each in a session (`npm run import:cmangos -- build`, `client:pixelize`, `bake:*`, `dungeon-maps -- webp`, then `assets:push` and the lock committed, the world on a branch, a version if players see it), then `/done <the version or a word>` here, or close the issue.',
+  ].join('\n');
+}
+
+/**
+ * The pull request body closing every issue of a batch (`withCloses` for each, in order). An issue of `local` is not closed: its
+ * `Closes #n` (a builder's, say) becomes `Refs #n`, so the merge leaves it open for its hand steps.
+ */
+export function withClosesAll(body: string, issues: readonly number[], local: readonly number[] = []): string {
+  const refs = local.reduce((b, n) => b.replace(new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+#${n}\\b`, 'gi'), `Refs #${n}`), body);
+  return issues.filter((n) => !local.includes(n)).reduce((b, n) => withCloses(b, n), refs);
 }
 
 /**
@@ -1708,6 +1831,9 @@ export function composeBuildBrief(issue: IssueText, job: BuildJob): string {
           fence(job.measured.report),
         ]
       : ['', `**Balance measures.** ${MEASURE_RULE}`]),
+    ...(plan && planSteps(plan).some(isLocalStep)
+      ? ['', `Step(s) ${planSteps(plan).filter(isLocalStep).map((s) => s.n).join(', ')} are the owner's, on his machine: the fragment's \`notes.md\` says \`Refs #${issue.number}\`, never \`Closes #${issue.number}\`.`]
+      : []),
     '',
     `## The issue: ${issue.title}`,
     fence(issue.body || '(empty)'),
@@ -1877,10 +2003,78 @@ export function withShots(report: string, urls: ReadonlyMap<string, string>): st
   });
 }
 
+/**
+ * The release's merged pull request among `gh pr list --head <branch> --state merged --json number,title,body`, else null: the
+ * release reads what landed from GitHub, not from `--land`'s exit code, which a failure after the merge turns red (#43).
+ * The number the run saved wins; without one (a rerun on a fresh runner) the pull request is the one whose body closes the issue
+ * (the release writes `Closes #n` in it), so a branch name a later batch reuses never matches an older version's pull request.
+ */
+export function mergedPr(json: string, issue: number, number?: number): { number: number; title: string } | null {
+  try {
+    const list = JSON.parse(json) as { number?: unknown; title?: unknown; body?: unknown }[];
+    const closes = new RegExp(`Closes #${issue}(?!\\d)`);
+    const hit = list.find((p) => typeof p.number === 'number' && (number !== undefined ? p.number === number : closes.test(typeof p.body === 'string' ? p.body : '')));
+    return hit ? { number: hit.number as number, title: typeof hit.title === 'string' ? hit.title : '' } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What the release does after `--land` returned `code`, given GitHub's word on the pull request: landed (exit 0), landed all the same
+ * (the merge happened, a step after it failed: the main checkout, the tag, the milestone), or stop (CI red, another version first).
+ */
+export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-after-error' | 'stop' {
+  return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
+}
+
+/**
+ * Whether the owner stopped a release that is running (`/stop` removes every `pipe:*` label, and a batch's `batch:` label too): the
+ * issue the release runs on lost `pipe:release`, or a member of its batch left the pipeline (it is no longer listed, or holds no `pipe:*`
+ * label). Read again before each irreversible step: the pull request's opening and the merge.
+ */
+export function releaseStopped(labels: readonly string[], expected: readonly number[] = [], members: readonly { number: number; labels: readonly string[] }[] = []): boolean {
+  if (!labels.includes('pipe:release')) return true;
+  return expected.some((n) => {
+    const m = members.find((x) => x.number === n);
+    return !m || !m.labels.some((l) => l.startsWith('pipe:'));
+  });
+}
+
+/** A read that may fail (a `gh` call): tried up to `tries` times; the last error is thrown when none works (#85: a failed read is never a stop and never a go). */
+export function readRetrying<T>(read: () => T, tries = 3): T {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    try {
+      return read();
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw last;
+}
+
+/** What a release run does first: a rerun that finds the version's pull request merged goes straight to the clean-up, else it lands. */
+export function rerunOutcome(merged: { number: number } | null): 'cleanup' | 'land' {
+  return merged ? 'cleanup' : 'land';
+}
+
 /** The tail of a long output, cut at a line, for a comment: the end is where a gate says why it failed. */
 export function tail(text: string, max: number): string {
   const t = text.trimEnd();
   if (t.length <= max) return t;
   const cut = t.slice(t.length - max);
   return `[…]\n${cut.slice(cut.indexOf('\n') + 1)}`;
+}
+
+/**
+ * What a released batch member gets: its plan's unticked `(local)` steps park it at `pipe:local` with the hand steps' note
+ * (none when it is already there: a rerun posts nothing twice); no such step, the usual « released with its batch ».
+ */
+export function memberRelease(labels: readonly string[], plan: string | null, version: string): { kind: 'local'; remove: string[]; add: string[]; comment: string } | { kind: 'released' } | { kind: 'skip' } {
+  const steps = localLeft(plan);
+  if (steps.length === 0) return { kind: 'released' };
+  if (labels.includes(LOCAL)) return { kind: 'skip' };
+  const e = setState(labels, [LOCAL]);
+  return { kind: 'local', remove: e.remove, add: e.add, comment: localNote(steps, version) };
 }

@@ -15,6 +15,7 @@ You are now the manager. Features are built by the pipeline on GitHub (`docs/com
 2. **What waits for him past the spec** (`pipe:planned`; `pipe:ready` only on an issue that reached it before 2026-11-27): each holds a slot, so nothing else moves until he answers.
 3. **What runs** and since when (`gh run list --limit 10`).
 4. **The specs that wait** (`pipe:spec`, the adopted issues among them): a count, and the list only when he asks. They hold no slot.
+5. **Shipped, waiting for his machine** (`pipe:local`): « waits for the owner's machine: <the steps> », read from the issue's `🖥️ Shipped in …` comment (the `localNote`). They hold no slot; he answers with `/done [words]` once the session's work landed.
 
 Also say when something the pipeline needs is off:
 
@@ -44,7 +45,7 @@ A decision he gives at a spec is recorded as the `issues` skill says (« **Decid
 
 - a red gate: the `gate` skill (rerun alone before blaming the change); `/redo` reruns the stage;
 - a builder or a reviewer out of rounds, or a plan that cannot be built: `/redo <what to change>`;
-- a release that stopped midway: its comment says what was done; finish from the release worktree with the `release` skill, on his OK;
+- a release that stopped midway: its comment says what was done; finish from the release worktree with the `release` skill, on his OK; when its pull request is already MERGED on GitHub it did not fail: a `/go` reruns it straight to the clean-up (worktrees, branches, `balance:main`), never a new landing (#43);
 - a fault of the pipeline itself: file a `bug` (section 6), and fix it in a session of your own the usual way (CLAUDE.md's « Starting work »; `docs/commands/pipeline.md`, « Trying a change to the pipeline before it lands »).
 
 Never clear a block by editing labels by hand unless he asks.

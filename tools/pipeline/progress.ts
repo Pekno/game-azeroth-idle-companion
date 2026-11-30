@@ -12,10 +12,10 @@
  * `lock <issue> -` says the wait is over. Called by `tools/workflow/lock.ts` through PIPE_PROGRESS_ISSUE.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { editComment } from './comment.ts';
 import {
   activityLines,
   agentActivity,
@@ -100,10 +100,12 @@ export function editLedger(issue: number, make: (existing: string | null) => str
   try {
     const comments = (JSON.parse(gh(['issue', 'view', String(issue), '--json', 'comments', '--jq', '{comments: [.comments[] | {url, body}]}'])) as { comments: { url: string; body: string }[] }).comments;
     const existing = comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK));
-    const body = join(mkdtempSync(join(tmpdir(), 'ga-prog-')), 'ledger.md');
-    writeFileSync(body, make(existing?.body ?? null));
+    const text = make(existing?.body ?? null);
     const id = /(\d+)$/.exec(existing?.url ?? '')?.[1];
-    if (id) gh(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`, '-F', `body=@${body}`, '--silent']);
+    if (id) {
+      const r = editComment(id, text);
+      if (!r.ok) throw new Error(`the status comment's edit failed: ${r.error}`);
+    }
     // No status comment yet: the stage's own move makes it (status()), never a second one from here.
   } catch (e) {
     console.log(`The status comment was not updated: ${String(e)}`);
