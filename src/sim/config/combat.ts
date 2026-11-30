@@ -45,7 +45,7 @@ export const combat = {
   /**
    * The least share of its life a monster that stands back is priced on the hero (estimate.ts `petSideOf`, issue #35) when the race rules him out (a share under `ruledOut`)
    * and the beast stands (the race's fallen share under `beastStands`): at level 18 the Brainwashed Noble gives the hero a Fireball or two in the engine's seeds where the race says 0.
-   * A floor on the safe side, a choice of the fix, to tune with `estimate-pet.test.ts`.
+   * A fitted floor on the safe side (tuned on the two Noble cases of `estimate-pet.test.ts` only), standing in for the Polymorph / Chains of Ice hold the estimate does not model.
    */
   standOffShare: { ruledOut: 0.02, beastStands: 0.1, floor: 0.25 },
   /**
