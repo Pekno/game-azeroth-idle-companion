@@ -22,11 +22,14 @@ const FOE: ReadonlyArray<readonly [number, number]> = [[FOE_NEAR_DX, 0], [26, -5
 
 /** Where the monsters of a fight stand: a pack spreads out, an elite stands alone. */
 export function foeSpots(mobX: number, f: { elite: boolean; mobs: number }): Array<[number, number]> {
-  if (f.elite) return [[mobX + 10, GZ + 20]];
-  return Array.from({ length: f.mobs }, (_, i): [number, number] => {
+  // An elite alone stands in the middle; its reinforcements (a fleer's, `mobs` > 1) take the pack's spots after it.
+  if (f.elite && f.mobs <= 1) return [[mobX + 10, GZ + 20]];
+  const spots = Array.from({ length: f.mobs }, (_, i): [number, number] => {
     const [dx, dy] = FOE[i % FOE.length];
     return [mobX + dx + Math.floor(i / FOE.length) * 12, GZ + 20 + dy];
   });
+  if (f.elite) spots[0] = [mobX + 10, GZ + 20];
+  return spots;
 }
 
 /** How long a pack takes to fade in when it is first seen in sight (game ms). */

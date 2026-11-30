@@ -271,8 +271,20 @@ describe('the scene: a fleer leaves the screen in escapeMs', () => {
       const spot = view - 100;
       const out = fleeOutShift(spot, view);
       expect(spot + fleeShift(0, out, CR.escapeMs, CR.escapeMs)).toBeGreaterThan(view);
-      expect(spot + fleeShift(0, out, CR.escapeMs / 2, CR.escapeMs)).toBeLessThan(view + 60);
+      expect(spot + fleeShift(0, out, CR.escapeMs / 2, CR.escapeMs)).toBeLessThan(view);
       expect(fleeShift(0, out, CR.escapeMs * 3, CR.escapeMs)).toBe(out);
     }
+  });
+});
+
+describe('the scene: an elite fight with reinforcements', () => {
+  it('gives every foe a spot, the elite keeping the middle one', async () => {
+    const { foeSpots } = await import('../../src/render/road-pack.ts');
+    const alone = foeSpots(100, { elite: true, mobs: 1 });
+    const three = foeSpots(100, { elite: true, mobs: 3 });
+    expect(alone).toHaveLength(1);
+    expect(three).toHaveLength(3);
+    expect(three[0]).toEqual(alone[0]);
+    expect(new Set(three.map((s) => s.join(','))).size).toBe(3);
   });
 });
