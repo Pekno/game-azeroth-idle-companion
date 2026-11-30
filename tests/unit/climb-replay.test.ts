@@ -35,8 +35,8 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
-    // Recorded on 2026-11-28 on the code before issue #307 (rares counted down per tick, travel asked every tick).
-    expect(hash(g)).toBe('fc478656890c766f07afba8eccf4646e1edea3b8');
+    // Recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
+    expect(hash(g)).toBe('d3fcfcb388edb888930365e34eea7601e18b4273');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
