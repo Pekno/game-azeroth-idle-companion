@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { barCells, BOOK_GRID, bookCells, bookFoot, bookRows, bookTabs, cellRect, dropAction, highestRank, linesFor, PAGE_CELLS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
+import { barCells, BOOK_GRID, bookCells, bookFoot, bookRows, bookTabs, cellRect, dropAction, highestRank, linesFor, PAGE_CELLS, pages, poisonLayout, poisonPages, poisonRows, totemPages, totemRows, type PoisonRow } from '../../src/ui/spellbook-model.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { lineOf } from '../../src/content/index.ts';
 import { barViewOf } from '../../src/sim/bar-cells.ts';
 import { knownSet } from '../../src/sim/known.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -135,8 +136,38 @@ describe('the totems tab', () => {
     expect(chosen.slice(0, 2)).toEqual(['Stoneskin Totem', 'none']);
     expect(chosen.slice(2).every((c) => c === 'auto')).toBe(true);
     const low = totemRows(shaman(1));
-    expect(low.filter((r) => r.kind === 'line').every((r) => r.locked === (r.rank.startsWith('Niveau')))).toBe(true);
+    expect(low.some((r) => r.locked)).toBe(false);
     expect(low.find((r) => r.kind === 'auto' && r.element === 'fire')!.rank).toBe('aucun');
+  });
+
+  it('holds no locked row, and at most twelve rows a page; a held Mana Tide keeps its reserve row', () => {
+    const g = shaman(1);
+    expect(totemRows(g).filter((r) => r.kind === 'line')).toEqual([]);
+    for (const page of totemPages(g)) expect(page.length).toBeLessThanOrEqual(PAGE_CELLS);
+    const hi = shaman(60);
+    expect(totemRows(hi).some((r) => r.locked)).toBe(false);
+    const tide = lineOf(CONTENT, 'Chaman', 'Mana Tide Totem');
+    if (tide.talent !== undefined) hi.player.talents[tide.talent] = 1;
+    expect(totemRows(hi).some((r) => r.kind === 'reserve' && r.line === 'Mana Tide Totem')).toBe(true);
+  });
+});
+
+describe('the poisons tab', () => {
+  it('holds learned lines only, with each hand’s heading on an even cell', () => {
+    const g = new Game({ content: CONTENT, seed: 5, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'human', cls: 'Voleur' }), level: 30, role: 'dps' } });
+    const rows = poisonRows(g);
+    expect(rows.filter((r) => r.kind === 'head').length).toBeGreaterThan(0);
+    expect(rows.some((r) => r.locked)).toBe(false);
+    for (const page of poisonPages(g)) {
+      const at = poisonLayout(page);
+      page.forEach((r, i) => { if (r.kind === 'head') expect(at[i] % 2).toBe(0); });
+      expect(poisonLayout(page.slice(-1)).length).toBe(1);
+      expect(at[at.length - 1] + 1).toBeLessThanOrEqual(PAGE_CELLS);
+    }
+    // A heading after an odd run is pushed to the next grid row.
+    const head = { hand: 'main', kind: 'head' } as PoisonRow;
+    const row = { hand: 'main', kind: 'line' } as PoisonRow;
+    expect(poisonLayout([row, head, row])).toEqual([0, 2, 4]);
   });
 });
 

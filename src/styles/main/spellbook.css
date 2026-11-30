@@ -66,3 +66,14 @@
 .bfoot-b .bact{width:64px}
 /* the ghost of a spell dragged out of the book or the bar (ui/spell-drag.ts) */
 .sdrag{position:absolute;z-index:50;width:36px;height:36px;margin:-18px 0 0 -18px;pointer-events:none;image-rendering:pixelated;opacity:.9}
+.bcell.choice{cursor:pointer}
+.bcell.choice.onbar,.bcell.reserve{cursor:default}
+.bcell.phead{color:#3d2808;font-size:12px;letter-spacing:.04em;text-transform:uppercase;cursor:default}
+.bcell.phead:hover,.bcell.empty:hover{background:none}
+.bcell.phead .bname{flex:1 1 100%}
+.bcell.prof,.bcell.empty{cursor:default}
+.bcell.prof .bname{flex:0 0 calc(100% - 40px)}
+.bcell.prof .bname .btag{display:block;margin:0;font-size:10px}
+.bcell.prof .bsub{display:flex;align-items:center;gap:4px;margin-top:-12px}
+.bcell.prof .pbar{width:56px;height:8px;border-width:2px}
+.bcell.prof .bnext{flex:0 0 100%;font-size:10px;color:#4d3b1e;font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1,3 +1,4 @@
+import type { Rect } from '../assets/types.ts';
 import { art, professionIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import { lineOf } from '../content/index.ts';
@@ -17,7 +18,7 @@ import { artImg, at, esc, frameImg } from './kit.ts';
 import { renderBar } from './menubar.ts';
 import { classTabs } from '../sim/talents.ts';
 import { autoPick, NONE_TIP, waitingWhy } from './posture-model.ts';
-import { bookCells, bookFoot, bookTabs, cellRect, FOOT_RECT, pages, poisonPages, totemPages, type BookCell, type BookTab, type PoisonRow, type TotemRow } from './spellbook-model.ts';
+import { bookCells, bookFoot, bookTabs, cellRect, FOOT_RECT, pages, poisonLayout, poisonPages, totemPages, type BookCell, type BookTab, type PoisonRow, type TotemRow } from './spellbook-model.ts';
 import type { App } from './types.ts';
 
 /*
@@ -72,51 +73,54 @@ function postureButtons(g: Game): string {
   return btn('', 'Par défaut', p.posture === null, autoPick(g).tip) + (def.required ? '' : btn(NO_POSTURE, 'Aucune', p.posture === NO_POSTURE, NONE_TIP));
 }
 
-/** The totems tab's row, on its slot area: the choice and its button (« Choisir », « Choisi »). */
-function totemRowHTML(r: TotemRow, area: Area): string {
-  // A reserve totem is no choice: a marked button and its small print (when it comes down) under its name, the spell's own tooltip.
-  if (r.kind === 'reserve') {
-    return (
-      `<div class="brow pz" style="${at(area)}" data-spell="${esc(r.line!)}" tabindex="0">` +
-      `<span class="bwell">${artImg(art('spellWell'), 'bw')}${r.spell ? `<img class="px" src="${spellIcon(r.spell)}" alt="">` : ''}</span>` +
-      `<span class="bname">${esc(r.name)}<small class="btag">${esc(r.rank)}</small></span>` +
-      '<button class="bact on" disabled aria-label="Posé automatiquement">Réserve</button></div>'
-    );
-  }
-  const action = r.locked ? '' : r.chosen
-    ? '<button class="bact on" disabled aria-label="Choix actuel">Choisi</button>'
-    : `<button class="bact" data-book="totem" data-el="${r.element}" data-val="${esc(r.val)}" aria-label="Choisir ${esc(r.name)}">Choisir</button>`;
-  const attrs = r.line ? ` data-spell="${esc(r.line)}"` : r.stip ? ` data-stip="${esc(r.stip)}"` : '';
-  const icon = r.spell ? `<img class="px" src="${spellIcon(r.spell)}" alt="">` : '';
+/** A state badge in a cell's `.bsub`. */
+const badgeHTML = (text: string): string => `<span class="bbadge${text === 'Choisi' ? ' on' : ''}">${text}</span>`;
+
+/** A choice cell of the totems and poisons tabs: the click is the choice (`data` holds the `data-book` attributes), the state a badge. */
+function choiceCell(rect: Rect, o: { cls: string; attrs: string; data: string; icon: SpellDef | null; name: string; sub: string; label: string }): string {
+  const icon = o.icon ? `<img class="px" src="${spellIcon(o.icon)}" alt="">` : '';
   return (
-    `<div class="brow${r.locked ? ' locked' : ''}${r.chosen ? ' onbar' : ''}" style="${at(area)}"${attrs} tabindex="0">` +
+    `<div class="bcell ${o.cls}" style="${at(rect)}"${o.attrs}${o.data} aria-label="${esc(o.label)}" tabindex="0">` +
     `<span class="bwell">${artImg(art('spellWell'), 'bw')}${icon}</span>` +
-    `<span class="bname">${esc(r.name)}${r.tag ? `<small class="btag">${esc(r.tag)}</small>` : ''}</span><span class="brank">${esc(r.rank)}</span>${action}</div>`
+    `<span class="bname">${esc(o.name)}</span><span class="bsub">${o.sub}</span></div>`
   );
 }
 
-/**
- * The poisons tab's row, on its slot area: a hand's heading (a line of text), or the choice and its button (« Choisir », « Choisi »,
- * « En attente » while its cast waits for the fight to end, « Incantation » while it runs).
- */
-function poisonRowHTML(g: Game, r: PoisonRow, area: Area): string {
-  if (r.kind === 'head') return `<div class="brow phead" style="${at(area)}"><span class="bname">${esc(r.name)}</span></div>`;
-  let action: string;
-  if (r.locked) action = '';
-  else if (r.cast !== 'none') {
-    const running = r.cast === 'casting';
-    action = `<button class="bact on" disabled data-stip="${esc(running ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`)}" aria-label="${running ? 'Incantation' : 'En attente'}">${running ? 'Incantation' : 'En attente'}</button>`;
-  } else if (r.chosen) action = '<button class="bact on" disabled aria-label="Choix actuel">Choisi</button>';
-  else action = `<button class="bact" data-book="poison" data-hand="${r.hand}" data-val="${esc(r.val)}" aria-label="Choisir ${esc(r.name)} pour ${esc(HAND_FR[r.hand].toLowerCase())}">Choisir</button>`;
+/** The totems tab's cell: the choice (a click), its state (« Choisi ») a badge; a reserve totem is no choice, its small print its `.bsub`. */
+function totemRowHTML(r: TotemRow, i: number): string {
+  if (r.kind === 'reserve') {
+    return choiceCell(cellRect(i), { cls: 'reserve', attrs: ` data-spell="${esc(r.line!)}"`, data: '', icon: r.spell, name: r.name, sub: esc(r.rank), label: `${r.name} : posé automatiquement` });
+  }
   const attrs = r.line ? ` data-spell="${esc(r.line)}"` : r.stip ? ` data-stip="${esc(r.stip)}"` : '';
-  const icon = r.spell ? `<img class="px" src="${spellIcon(r.spell)}" alt="">` : '';
-  const chance = r.line && !r.locked && r.spell ? poisonChance(g, r.spell) : '';
-  const small = [r.rank, chance].filter(Boolean).join(' · ');
-  return (
-    `<div class="brow pz${r.locked ? ' locked' : ''}${r.chosen ? ' onbar' : ''}" style="${at(area)}"${attrs} tabindex="0">` +
-    `<span class="bwell">${artImg(art('spellWell'), 'bw')}${icon}</span>` +
-    `<span class="bname">${esc(r.name)}${small ? `<small class="btag">${esc(small)}</small>` : ''}</span>${action}</div>`
-  );
+  const data = r.chosen ? '' : ` data-book="totem" data-el="${r.element}" data-val="${esc(r.val)}"`;
+  const sub = r.chosen ? badgeHTML('Choisi') : esc([r.tag, r.rank].filter(Boolean).join(' · '));
+  return choiceCell(cellRect(i), { cls: `choice${r.chosen ? ' onbar' : ''}`, attrs, data, icon: r.spell, name: r.name, sub, label: `${r.chosen ? 'Choix actuel' : 'Choisir'} ${r.name}` });
+}
+
+/**
+ * The poisons tab's cell: a hand's heading (a full row, both columns), or the choice (a click) with its state a badge:
+ * « Choisi », « En attente » while its cast waits for the fight to end, « Incantation » while it runs.
+ */
+function poisonRowHTML(g: Game, r: PoisonRow, i: number): string {
+  if (r.kind === 'head') {
+    const [x0, y, , h] = cellRect(i);
+    const [x1, , w1] = cellRect(i + 1);
+    return `<div class="bcell phead" style="${at([x0, y, x1 + w1 - x0, h])}"><span class="bname">${esc(r.name)}</span></div>`;
+  }
+  const attrs = r.line ? ` data-spell="${esc(r.line)}"` : r.stip ? ` data-stip="${esc(r.stip)}"` : '';
+  const pending = r.cast !== 'none';
+  const data = r.chosen ? '' : ` data-book="poison" data-hand="${r.hand}" data-val="${esc(r.val)}"`;
+  const chance = r.line && r.spell ? poisonChance(g, r.spell) : '';
+  let sub: string;
+  if (pending) sub = badgeHTML(r.cast === 'casting' ? 'Incantation' : 'En attente');
+  else if (r.chosen) sub = badgeHTML('Choisi');
+  else sub = esc([r.rank, chance].filter(Boolean).join(' · '));
+  const tip = pending ? ` data-stip="${esc(r.cast === 'casting' ? 'Incantation en cours.' : `En attente : ${waitingWhy(g)}.`)}"` : '';
+  const state = pending ? (r.cast === 'casting' ? 'Incantation' : 'En attente') : r.chosen ? 'Choix actuel' : 'Choisir';
+  return choiceCell(cellRect(i), {
+    cls: `choice${r.chosen ? ' onbar' : ''}`, attrs: tip && !r.line ? tip : attrs, data, icon: r.spell, name: r.name, sub,
+    label: `${state} ${r.name} (${HAND_FR[r.hand].toLowerCase()})`,
+  });
 }
 
 /** « 20 % de chances », from the poison spell's enchant. */
@@ -125,70 +129,56 @@ function poisonChance(g: Game, spell: SpellDef): string {
   return e ? `${e.chance} % de chances` : '';
 }
 
-/**
- * The « Métiers » tab: a profession learned takes two slots, its row (icon, « Minage · Apprenti », the client's skills bar at
- * skill / cap, « 12 / 75 ») and under it the next rank (what it asks and the trainer's price). None: a line saying where to go.
- */
-function professionsHTML(g: Game, A: Record<string, Area>): string {
-  const mine = PROFESSIONS.filter((id) => g.player.professions[id]);
-  if (!mine.length && !craftsOf(g).length) {
-    return `<div class="brow locked" style="${at(A.slot1)}"><span class="bname">Aucun métier : l’entraîneur des métiers, en ville.</span></div>`;
-  }
-  return mine
-    .map((id, i) => {
-      const have = g.player.professions[id]!;
-      const k = rankIndex(have.max);
-      const nk = nextRank(g, id);
-      const name = profName(g.content, id);
-      const next =
-        nk === null
-          ? `${rankName(g.content, k)} : le dernier rang.`
-          : `${rankName(g.content, nk)} : à ${professionOf(g.content, id).ranks[nk].reqSkill}, ${money(professionOf(g.content, id).ranks[nk].cost)} chez l’entraîneur.`;
-      const pct = Math.round((have.skill / have.max) * 100);
-      return (
-        `<div class="brow onbar" style="${at(A[`slot${2 * i + 1}`])}" data-stip="${esc(`${name} (${professionOf(g.content, id).name}) : ${have.skill} sur ${have.max}. La route nourrit la compétence.`)}">` +
-        `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${professionIcon(id)}" alt=""></span>` +
-        `<span class="bname">${esc(name)}<small class="btag">${esc(rankName(g.content, k))}</small></span>` +
-        `<span class="pbar"><i style="width:${pct}%"></i></span><span class="brank">${have.skill} / ${have.max}</span></div>` +
-        `<div class="brow locked" style="${at(A[`slot${2 * i + 2}`])}"><span class="bname">${esc(next)}</span></div>`
-      );
-    })
-    .join('') + craftsHTML(g, A, mine.length * 2);
+/** A profession's or craft's cell: icon, name and rank, the skill bar with « 12 / 75 », the next rank in a third small line. */
+function profCell(i: number, id: string, name: string, tag: string, skill: number, max: number, next: string, tip: string): string {
+  const pct = Math.round((skill / max) * 100);
+  return (
+    `<div class="bcell prof onbar" style="${at(cellRect(i))}" data-stip="${esc(tip)}" tabindex="0">` +
+    `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${professionIcon(id)}" alt=""></span>` +
+    `<span class="bname">${esc(name)}<small class="btag">${esc(tag)}</small></span>` +
+    `<span class="bsub"><span class="pbar"><i style="width:${pct}%"></i></span> ${skill} / ${max}</span>` +
+    (next ? `<span class="bnext">${esc(next)}</span>` : '') +
+    '</div>'
+  );
 }
 
 /**
- * The crafts under the gatherers (sim/crafting.ts), the same two slots each: the row (icon, « Forge · Compagnon », the specialization, the skills bar) and under it
- * the next rank. Smelting is one slot (it is the Mining's skill, with its own bar), after them.
+ * The « Métiers » tab: a profession learned is one cell (icon, « Minage · Apprenti », the client's skills bar at skill / cap, « 12 / 75 », the next
+ * rank: what it asks and the trainer's price). None: a line saying where to go.
  */
-function craftsHTML(g: Game, A: Record<string, Area>, used: number): string {
-  let slot = used;
-  const rows: string[] = [];
-  const place = (): Area => A['slot' + ++slot];
-  const bar = (id: string, name: string, tag: string, skill: number, max: number, tip: string): string => {
-    const pct = Math.round((skill / max) * 100);
-    return (
-      `<div class="brow onbar" style="${at(place())}" data-stip="${esc(tip)}">` +
-      `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${professionIcon(id)}" alt=""></span>` +
-      `<span class="bname">${esc(name)}<small class="btag">${esc(tag)}</small></span>` +
-      `<span class="pbar"><i style="width:${pct}%"></i></span><span class="brank">${skill} / ${max}</span></div>`
-    );
-  };
-  const note = (text: string): string => `<div class="brow locked" style="${at(place())}"><span class="bname">${esc(text)}</span></div>`;
+function professionsHTML(g: Game): string {
+  const mine = PROFESSIONS.filter((id) => g.player.professions[id]);
+  if (!mine.length && !craftsOf(g).length) {
+    return `<div class="bcell empty" style="${at(cellRect(0))}"><span class="bname">Aucun métier : l’entraîneur des métiers, en ville.</span></div>`;
+  }
+  const nextText = (nk: number | null, k: number, req: (n: number) => number, cost: (n: number) => number): string =>
+    nk === null ? `${rankName(g.content, k)} : dernier rang` : `${rankName(g.content, nk)} : à ${req(nk)}, ${money(cost(nk))}`;
+  let i = 0;
+  const cells = mine.map((id) => {
+    const have = g.player.professions[id]!;
+    const k = rankIndex(have.max);
+    const nk = nextRank(g, id);
+    const name = profName(g.content, id);
+    const pr = professionOf(g.content, id);
+    return profCell(i++, id, name, rankName(g.content, k), have.skill, have.max, nextText(nk, k, (n) => pr.ranks[n].reqSkill, (n) => pr.ranks[n].cost),
+      `${name} (${pr.name}) : ${have.skill} sur ${have.max}. La route nourrit la compétence.`);
+  });
   for (const craft of craftsOf(g)) {
     const st = craftState(g, craft)!;
     const def = craftDef(g.content, craft);
     const k = rankIndex(st.max);
     const name = craftName(craft);
     if (craft === 'smelting') {
-      rows.push(bar('smelting', name, 'avec le Minage', st.skill, st.max, `${name} (${def.name}) : la compétence du Minage, ${st.skill} sur ${st.max}. Elle monte à chaque fonte, à la ville.`));
+      cells.push(profCell(i++, 'smelting', name, 'avec le Minage', st.skill, st.max, '', `${name} (${def.name}) : la compétence du Minage, ${st.skill} sur ${st.max}. Elle monte à chaque fonte, à la ville.`));
       continue;
     }
     const spec = st.spec ? craftSpecName(g.content, craft, st.spec) : '';
-    rows.push(bar(craft, name, spec ? `${rankName(g.content, k)} · ${spec}` : rankName(g.content, k), st.skill, st.max, `${name} (${def.name}) : ${st.skill} sur ${st.max}. Les recettes se fabriquent à la ville (fenêtre Fabrication, T).`));
     const nk = craftNextRank(g, craft);
-    rows.push(note(nk === null ? `${rankName(g.content, k)} : le dernier rang.` : `${rankName(g.content, nk)} : à ${def.ranks[nk].reqSkill}, ${money(def.ranks[nk].cost)} chez l’entraîneur.`));
+    cells.push(profCell(i++, craft, name, spec ? `${rankName(g.content, k)} · ${spec}` : rankName(g.content, k), st.skill, st.max,
+      nextText(nk, k, (n) => def.ranks[n].reqSkill, (n) => def.ranks[n].cost),
+      `${name} (${def.name}) : ${st.skill} sur ${st.max}. Les recettes se fabriquent à la ville (fenêtre Fabrication, T).`));
   }
-  return rows.join('');
+  return cells.join('');
 }
 
 /** The window's HTML for its frame (ui/windows.ts renderWin). */
@@ -221,19 +211,22 @@ export function spellbookFramed(app: App, f: Art): string {
   let page = 0;
   let count = 1;
   if (tab === 'professions') {
-    rowsHTML = professionsHTML(g, A);
+    rowsHTML = professionsHTML(g);
   } else if (tab === 'totems' && totems) {
     // One page per element.
     const all = totemPages(g);
     page = app.ui.totemPage = Math.min(app.ui.totemPage, all.length - 1);
     count = all.length;
-    rowsHTML = all[page].map((r, i) => totemRowHTML(r, A[`slot${i + 1}`])).join('');
+    rowsHTML = all[page].map((r, i) => totemRowHTML(r, i)).join('');
   } else if (tab === 'poisons' && poisons) {
     // Both hands on one page; one page per hand when the lines grow past it.
     const all = poisonPages(g);
     page = app.ui.poisonPage = Math.min(app.ui.poisonPage, all.length - 1);
     count = all.length;
-    rowsHTML = all[page].map((r, i) => poisonRowHTML(g, r, A[`slot${i + 1}`])).join('');
+    rowsHTML = (() => {
+      const idx = poisonLayout(all[page]);
+      return all[page].map((r, i) => poisonRowHTML(g, r, idx[i])).join('');
+    })();
   } else {
     const all = pages(bookCells(g.content, p.cls, p.race, known, bar, tab));
     page = app.ui.bookPage = Math.min(app.ui.bookPage, all.length - 1);
