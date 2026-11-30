@@ -14,5 +14,5 @@
 - Pipeline: a bug's build and fix-round brief should carry the latest `pipe:spec` and the autopilot's answers since it (today it reads only `pipe:plan`).
 
 ## Measured
-- Noble, hunter + beast, 12 engine seeds, hero's damage taken: level 14: est 12 → 209 (engine 105 of 478); level 18: est 153 before #35's floor-less change → 114 (engine 69 of 580), no floor (the fix round's run, same as the docs and the test).
+- Noble, hunter + beast, 12 engine seeds, hero's damage taken: level 14: est 12 → 209 (engine 105 of 478); level 18: est 153 before #185's change (83 at its landing) → 114 (engine 69 of 580), no floor (the fix round's run, same as the docs and the test).
 - The estimate moves pull sizing, so gave-up quests, the dungeon share and the pull sizes can move, in absence too. The batch gate's climb is the reading; no balance block ran at this member's gates. The race's cost (4 phases × 3 crit nodes, one pace) was not timed.
