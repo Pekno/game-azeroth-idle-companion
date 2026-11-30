@@ -332,7 +332,7 @@ export function conditionText(cond: ConditionKind): string | null {
     case 'strike': return 'En combat : dès qu’il est prêt, sur un ou plusieurs ennemis';
     case 'chain': return `En combat : à partir de ${C.chainAt} ennemis`;
     case 'defensive': return `En combat : quand ta vie passe sous ${pct(C.defensiveBelow)}`;
-    case 'drain': return `En combat : quand ta vie passe sous ${pct(C.drainBelow)}, pour te soigner`;
+    case 'drain': return `En combat : seul (ton démon mis à part), dès qu’il est prêt ; en groupe, quand ta vie passe sous ${pct(C.drainBelow)}, pour te soigner`;
     case 'shield': return `En combat : quand un allié passe sous ${pct(C.shieldBelow)} de vie, sans bouclier`;
     case 'lifeTap': return `En combat : quand ta mana passe sous ${pct(C.lifeTapBelow)} et ta vie reste au-dessus de ${pct(C.lifeTapHpAbove)}`;
     case 'evocation': return `En combat : quand ta mana passe sous ${pct(C.evocationBelow)}`;

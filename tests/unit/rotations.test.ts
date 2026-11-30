@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RACE_OF, dummy, fightOf, giveCombo, inPosture, rankOf, rotationFor } from './helpers/combat.ts';
+import { RACE_OF, dummy, fightOf, giveCombo, inPosture, mate, rankOf, rotationFor } from './helpers/combat.ts';
 import { CONTENT } from './helpers/content.ts';
 import { applyForm, conditionOf, pickTarget, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { reactMs } from '../../src/sim/combat/lock.ts';
@@ -493,5 +493,32 @@ describe('the druid’s Entangling Roots (#246)', () => {
       n += f.log.filter((r) => r.kind === 'cast' && r.by === dru.id && CONTENT.spells[r.spell]?.name === 'Entangling Roots').length;
     }
     expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('the warlock’s Drain Life (alone or in a group)', () => {
+  const lock = (): Unit => mate('Démoniste', 40, 'dps', 'Seul', null, ['Curse of Agony', 'Corruption', 'Drain Life', 'Shadow Bolt']);
+  const firstOf = (f: Fight, u: Unit): string[] => f.log.filter((r) => r.kind === 'cast' && r.by === u.id).map((r) => CONTENT.spells[r.spell]?.name ?? '?');
+
+  it('alone with his demon, at full life, he channels Drain Life before any Shadow Bolt', () => {
+    const u = lock();
+    const pet = mate('Guerrier', 40, 'tank', 'Demon', null, ['Heroic Strike'], { id: 'pet1' });
+    pet.kind = 'pet';
+    const f = fightOf([u, pet], [dummy(40, { id: 'foe0', hp: 1_000_000 })], 5, true);
+    f.run(30_000);
+    const names = firstOf(f, u);
+    expect(names).toContain('Drain Life');
+    const bolt = names.indexOf('Shadow Bolt');
+    expect(bolt < 0 || names.indexOf('Drain Life') < bolt).toBe(true);
+  });
+
+  it('beside a warrior tank, at full life, he casts Shadow Bolt and no Drain Life', () => {
+    const u = lock();
+    const tank = mate('Guerrier', 40, 'tank', 'Tank', null, undefined, { id: 'tank1' });
+    const f = fightOf([tank, u], [dummy(40, { id: 'foe0', hp: 1_000_000 })], 5, true);
+    f.run(30_000);
+    const names = firstOf(f, u);
+    expect(names).toContain('Shadow Bolt');
+    expect(names).not.toContain('Drain Life');
   });
 });

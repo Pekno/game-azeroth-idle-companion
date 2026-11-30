@@ -124,3 +124,9 @@ describe('the totems tab’s reserve row', () => {
     expect(text(12328)).not.toContain('prochaine');
   });
 });
+
+describe('the Drain Life condition text', () => {
+  it('says alone (a demon aside) at once, and the threshold in a group', () => {
+    expect(conditionText('drain')).toMatch(/seul \(ton démon mis à part\), dès qu’il est prêt ; en groupe, quand ta vie passe sous 50 %/);
+  });
+});
