@@ -120,3 +120,11 @@ describe('the talent content', () => {
     expect(broken((c) => void (c.talentPoints[60] = 52))).toMatch(/talentPoints\[60\]/);
   });
 });
+
+describe('the shaman’s DPS spec', () => {
+  it('is « Amélioration », the melee one', () => {
+    const spec = CONTENT.classes.Chaman.hero!.specs.dps!;
+    expect(spec.name).toBe('Amélioration');
+    expect(spec.stats.str).toBe(1);
+  });
+});

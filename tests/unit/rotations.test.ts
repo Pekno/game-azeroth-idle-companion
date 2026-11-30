@@ -522,3 +522,12 @@ describe('the warlock’s Drain Life (alone or in a group)', () => {
     expect(names).not.toContain('Drain Life');
   });
 });
+
+describe('the Enhancement shaman’s bar', () => {
+  it('has no Lightning Bolt or Chain Lightning at 60, and Flame Shock is a refresh', () => {
+    const names = rotationFor('Chaman', 'dps', 60).map((r) => r.line);
+    expect(names).not.toContain('Lightning Bolt');
+    expect(names).not.toContain('Chain Lightning');
+    expect(conditionOf(rankOf('Chaman', 'Flame Shock'))).toBe('refresh');
+  });
+});

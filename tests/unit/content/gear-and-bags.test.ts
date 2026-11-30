@@ -37,6 +37,9 @@ describe('the world’s item sets', () => {
         expect(s!.pieces.filter((p) => p.from.length).length, at).toBeGreaterThanOrEqual(5);
         for (const p of s!.pieces) for (const src of p.from) expect(CONTENT.dungeons.find((d) => d.id === src.dungeon)!.maxLevel, `${at}: ${p.item}`).toBeGreaterThanOrEqual(58);
         if (c === 'Druide' && r !== 'heal') continue;
+        // (The melee « Amélioration » shaman, #12, needs a Strength and Agility set: the one he wears is shared with the melee classes.)
+        // Its own sets are for casters and healers, so his is a smaller one shared with other classes.
+        if (c === 'Chaman' && r === 'dps') { expect(s!.cls, at).toContain(c); continue; }
         expect(s!.cls, at).toEqual([c]);
         expect(s!.pieces, at).toHaveLength(8);
       }
