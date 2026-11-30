@@ -21,3 +21,7 @@ Measured by the pipeline on GitHub's runners (the plateau's base could not run: 
 - Level-60 dungeons in greens: 2.13 wipes a run, 33 % gave up (same at `statK` 1 and 0.85: not moved by this work); a finding for the owner, nothing tuned (`docs/design/audits.md`).
 - Offspec, `statK` 1 against 0.85 (12 seeds): Ombre as healer 0.25 against 0.33 wipes a run, 1.5 against 1.6 runs/h, GS 161 both: inside the noise.
 - Not run: `offline` (a pre-change save keeps its explicit role; a new hero's away dungeons queue as DPS).
+- Plateau counting: the plateau figures above were measured before a fix to `plateauSeed`, which counted a run twice when its summary was still on the game at a one-second check (about one run in fifty: runs, wipes, blues and purples a little high). The block is fixed and its figures were not re-measured. Purples are the hero's own: a dungeon's `won` purples, and a raid's epics given to the hero.
+
+## Open
+- The level-60 dungeon wall (2.13 wipes a run and 33 % of groups giving up in a full doll of greens, against 0.33 and 17 % in v129) is left for the owner, nothing tuned (`docs/design/audits.md`). The pipeline's session has no way to open the issue: the owner or the manager files it as a `decision`.
