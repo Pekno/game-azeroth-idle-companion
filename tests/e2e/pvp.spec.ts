@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, pvpSave, inZone, setSpeed, SHOTS, closeOpen } from './playthrough/fixture.ts';
+import { CONTENT } from '../unit/helpers/content.ts';
+import { dollOf } from '../unit/helpers/gear.ts';
 
 test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honorable kill, the hearthstone before a ganker', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': pvpSave() });
+  await boot(page, { 'groupe-aleatoire-v4': { ...pvpSave(), equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue') } });
   await inZone(page);
   // Out of the inn and on the road before the track is touched (a track rolled as the group sets off would drop the step).
   await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
