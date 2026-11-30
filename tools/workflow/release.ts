@@ -404,6 +404,12 @@ async function stage3(branchArg: string | undefined): Promise<void> {
     console.log(verdict.lines.join('\n'));
   }
 
+  // The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. RELEASE_GUARD is a command that exits 3 once stopped.
+  if (process.env.RELEASE_GUARD && !dry) {
+    const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
+    if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
+  }
+
   git(['fetch', 'origin', '--tags'], top);
   // The bump this release took is in its state; a land from another checkout rebuilds the check from the PR's own version.
   const bumpTaken = ((): Bump => {

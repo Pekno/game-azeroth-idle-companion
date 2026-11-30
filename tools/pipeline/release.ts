@@ -24,7 +24,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
 import { postComment } from './comment.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, rerunOutcome, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, releaseStopped, rerunOutcome, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -95,6 +95,22 @@ function stop(reason: string, r?: Ran): never {
   writeFileSync(handoff, `SUMMARY: The release stopped: ${reason}\n\n**The release stopped:** ${reason}${log}\n\nDone before it: ${steps.join('; ') || 'nothing'}.\nThe release worktree is \`${rel}\` on \`${branch}\`: finish by hand from there (\`npm run release -- --finish …\`, \`--land\`), or remove it and \`/go\` again.\n${merged ? mergeSection(merged) : ''}`);
   return finish('blocked');
 }
+
+/**
+ * `/stop` while the release runs (#85): the labels are read again, the tracking issue's and every member's for a batch. Without
+ * `pipe:release` the stage ends here: the pull request it opened is closed, the feature branch stays, no report is posted.
+ */
+const stoppedByOwner = (): boolean => {
+  const now = loadIssue(issue, home).labels;
+  const listed = tracker && topic ? batchMembers(topic, home) : [];
+  return releaseStopped(now, tracker ? members.map((m) => m.number) : [], listed);
+};
+const halt = (opened: string | null): never => {
+  console.log('The owner stopped the release (`/stop`: `pipe:release` is gone): nothing more is pushed or merged.');
+  if (opened) run('gh', ['pr', 'close', opened, '--comment', 'The owner stopped the release (`/stop`): not merged.'], home, own);
+  rmSync(handoff, { force: true });
+  return process.exit(0);
+};
 
 /** The release tool, with its arguments as a list: the title is a model's words and never meets a shell. */
 const tool = (args: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => run(process.execPath, ['tools/workflow/release.ts', ...args], rel, env, timeoutMin);
@@ -206,8 +222,10 @@ if (!straightToCleanup) {
     if (skipE2e) steps.push('e2e skipped: no game code changed');
     // Two calls, so the owner's token never meets the gate: the first runs the checks (the tests and the e2e run code of the branch) and
     // commits, with the job's token; the second only pushes and opens the pull request (« already committed: pushing »), as the owner.
+    if (stoppedByOwner()) halt(null);
     const finished = tool(['--finish', '--title', title, ...(skipE2e ? ['--skip-e2e'] : [])], hosted() ? 180 : 60);
     if (finished.code !== 0) stop('`release --finish` failed: its gate went red, or the commit did.', finished);
+    if (stoppedByOwner()) halt(null);
     const pushed = tool(['--finish', '--title', title, '--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv);
     if (pushed.code !== 0) stop('`release --finish --push` failed: the push or the pull request did.', pushed);
     prNumber = /https:\/\/github\.com\/\S+\/pull\/(\d+)/.exec(pushed.out)?.[1] ?? openPr();
@@ -253,7 +271,11 @@ if (!straightToCleanup) {
 
   // 5. CI, the merge, the tag.
   at(issue, 3, prNumber ? `CI on #${prNumber}, squash-merge and tag` : undefined);
-  const landed = tool(['--land'], 45, pushEnv);
+  if (stoppedByOwner()) halt(prNumber);
+  const guard = `${JSON.stringify(process.execPath)} ${JSON.stringify(join(home, 'tools', 'pipeline', 'release-guard.ts'))} ${issue} ${tracker ? members.map((m) => m.number).join(' ') : ''}`;
+  const landed = tool(['--land'], 45, { ...pushEnv, RELEASE_GUARD: guard });
+  // Stopped during CI: the guard refused the merge (`--land` failed, nothing merged).
+  if (landed.code !== 0 && stoppedByOwner() && mergedView(prNumber ? Number(prNumber) : undefined) === null) halt(prNumber);
   // `--land` may fail after the merge (the tag wait, the milestone): GitHub says what landed, not the exit code (#43).
   if (landed.code !== 0) git(['fetch', 'origin'], home);
   const after = landed.code === 0 ? null : mergedView(prNumber ? Number(prNumber) : undefined);
