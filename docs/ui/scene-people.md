@@ -1,5 +1,7 @@
 # Baked sheets and the people in the scenes
 
+A creature's sheet is its look's (`monsters/<display>[.<mh>.<oh>]`, `docs/content/baked-sheets.md`): `sceneLooks(game)` preloads every look of every creature of the scene, so a variant is never missing at the pull, and the pick (`pickLook`, `render/foe-looks.ts`) is in `docs/ui/fights.md`.
+
 Part of the UI and rendering docs (docs/ui.md).
 
 - **Baked sheets** (2026-10-30, the owner: « replace the assets by the new baked ones »;

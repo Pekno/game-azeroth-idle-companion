@@ -3,6 +3,8 @@
 Part of the world and the client's pictures docs (docs/content.md).
 
 ## Content and assets
+
+**Looks** (issue #19): a zone mob, a boss or pack `look` and a `creatures` entry may carry `displays?: number[]` (its distinct ModelId1–4, the first its `display`; left out when single) and `equip?: [mainhand, offhand]` (item entries, left out when both 0). `src/content/displays.ts` has `lookKey`, `parseLookKey`, `looksOf`, `pickLook` and the `zoneLooks` / `instanceLooks` / `worldLooks` / `creatureLooks` lists, and the validator `creatureLooks` (`validate/looks.ts`, last of the list) checks the shapes.
 - **The content** is the base and the world, put together by `buildContent(BASE, world)` (`content/index.ts`: the world's own `id` and `name` left out, its `hero.startZone` laid over the base's `hero`) and checked once by `assertContent` (`validateContent` lists every problem: `content/validate.ts` runs an ordered list of validators from `content/validate/<domain>.ts` over one context, `validate/context.ts`;
   the list's order is the order of the messages, the core validators keep theirs, and a new feature's validator goes at the end, in alphabetical order, where `crafting` and `quests` are).
   `Content` (`content/types.ts`, an index over `content/types/<domain>.ts`) is `Omit<Base, 'hero'> & Omit<World, 'hero'> & { hero: HeroDefaults & HeroStart }`; `content/index.ts` also has `dungeonById`, `zoneById`, `startZoneFor`, `innOf`, `townOf`, `classColor` and `fill` (a bark's `{who}` placeholders).
