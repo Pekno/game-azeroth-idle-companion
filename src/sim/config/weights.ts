@@ -91,11 +91,11 @@ export const weights = {
       60: { main: 'int', hit: 0, spellHit: 0, w: { spellCrit: 1.21, int: 1, mp5: 0.62, healing: 0.12 } },
     },
     'Chaman:dps': {
-      20: { main: 'int', hit: 0, spellHit: 2.5, w: { spellHit: 2.54, mp5: 1.48, sp: 1.22, int: 1, spnature: 0.94, spellCrit: 0.69, spfire: 0.35, spi: 0.23 } },
-      30: { main: 'int', hit: 0, spellHit: 2, w: { spellHit: 4.62, mp5: 1.45, sp: 1.2, spellCrit: 1.01, int: 1, spnature: 0.95, spfire: 0.3, spi: 0.28 } },
-      40: { main: 'int', hit: 0, spellHit: 2.5, w: { spellHit: 3.01, spellCrit: 1.65, mp5: 1.32, int: 1, sp: 0.66, spnature: 0.52, spi: 0.38, spfire: 0.16 } },
-      50: { main: 'int', hit: 0, spellHit: 2.5, w: { spellHit: 3.62, spellCrit: 3.04, mp5: 1.29, int: 1, sp: 0.67, spnature: 0.48, spi: 0.36, spfire: 0.21 } },
-      60: { main: 'int', hit: 0, spellHit: 12.5, w: { spellHit: 7.14, spellCrit: 4.54, mp5: 1.46, int: 1, sp: 0.73, spnature: 0.57, spi: 0.19, spfire: 0.18 } },
+      20: { main: 'str', hit: 4, spellHit: 3.5, w: { wdps: 7.15, hit: 2.6, crit: 2.38, spellHit: 1.42, str: 1, mp5: 0.85, int: 0.78, sp: 0.68, spi: 0.54, spfire: 0.52, ap: 0.5, spellCrit: 0.37, agi: 0.19, spnature: 0.17 } },
+      30: { main: 'str', hit: 5, spellHit: 3.5, w: { wdps: 7.09, hit: 4.33, crit: 4.05, spellHit: 2.51, str: 1, spellCrit: 0.92, sp: 0.9, int: 0.88, spfire: 0.69, mp5: 0.61, ap: 0.5, agi: 0.25, spnature: 0.23 } },
+      40: { main: 'str', hit: 6, spellHit: 3.5, w: { crit: 7.95, wdps: 7.06, hit: 3.86, spellHit: 3.02, spellCrit: 1.56, mp5: 1.43, int: 1.13, str: 1, sp: 0.77, spfire: 0.62, ap: 0.5, agi: 0.47, spi: 0.21, spnature: 0.16 } },
+      50: { main: 'str', hit: 4.5, spellHit: 3, w: { crit: 11.81, hit: 10.53, spellHit: 8.23, wdps: 7.04, spellCrit: 1.84, mp5: 1.64, int: 1.24, str: 1, sp: 0.84, spfire: 0.72, agi: 0.61, ap: 0.5, spi: 0.33, spnature: 0.12 } },
+      60: { main: 'str', hit: 5.5, spellHit: 9.5, w: { crit: 16.11, hit: 12.51, wdps: 7.03, spellHit: 5.47, mp5: 2.57, int: 1.67, spellCrit: 1.14, str: 1, agi: 0.8, spi: 0.66, sp: 0.5, ap: 0.5, spfire: 0.44, spnature: 0.067 } },
     },
     'Mage:dps': {
       20: { main: 'int', hit: 5, spellHit: 0.5, w: { spellHit: 4.03, rdps: 3.85, spellCrit: 1.77, sp: 1.58, spfrost: 1.37, int: 1, mp5: 0.94, crit: 0.85, hit: 0.56, rap: 0.27, spfire: 0.25, spi: 0.17, agi: 0.065 } },
