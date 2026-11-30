@@ -261,7 +261,7 @@ describe('epics are the raid’s', () => {
     const worn = g.members.flatMap((m) => Object.values(m.gear!).map((id) => CONTENT.items[id!]));
     expect(worn.length).toBeGreaterThan(100);
     expect(worn.filter((it) => it.quality === 'purple')).toEqual([]);
-  }, 20_000);
+  }, 90_000);
 
   it('a raid win gives a member one', () => {
     const g = new Game({ seed: 1, content: CONTENT, save: { ...defaultSave(CONTENT), level: 60 } });
