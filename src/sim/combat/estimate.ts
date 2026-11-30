@@ -553,6 +553,8 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   // (What the filler costs and in which power: the power the yellow procs give is spent on it.)
   let fillerCost = 0;
   let fillerPool: SpellDef['power'] = 'mana';
+  // The next-swing strike a power limits (Heroic Strike on rage): what a point of that power more would buy it, when no filler line takes it.
+  const sink: { pool: SpellDef['power']; perPoint: number } = { pool: 'mana', perPoint: 0 };
   // (The casts per second each shared cooldown category has been given: the lines of one category take turns on it, the first of the rotation whenever it is ready: spells.ts canCast.)
   const catRate = new Map<number, number>();
   // (A unit with finishers plays them as a cycle with its first combo builder, which stands for both in the loop below.)
@@ -604,7 +606,9 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       const w = whiteDps(u, vs, st.mainHand, {}) * (st.mainHand.speedMs / 1000);
       const extra = Math.max(0, ex.amount - w);
       let casts = (1 + st.haste) / (st.mainHand.speedMs / 1000);
+      const wanted = casts;
       if (c > 0 && pool !== 'mana') casts = Math.min(casts, Math.max(0, income[pool]) / c);
+      if (c > 0 && pool !== 'mana' && casts < wanted) { sink.pool = pool; sink.perPoint = extra / c; }
       if (pool !== 'mana') income[pool] -= casts * c;
       if (pool === 'mana') { p.mana += extra * casts; p.manaRate += casts * c; } else swingExtra += extra * casts;
       spellEvents(u, vs, s, casts, events, ex.amount - ex.dotAmount);
@@ -667,6 +671,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   p.comboRate += gy.combo;
   const spendOn = (power: SpellDef['power'], n: number): void => {
     if (n > 0 && fillerPool === power && fillerCost > 0 && power !== 'mana') p.free += (n / fillerCost) * p.fillerDps * fillerSec;
+    else if (n > 0 && sink.pool === power && power !== 'mana') p.free += n * sink.perPoint;
   };
   spendOn('rage', gy.rage);
   spendOn('energy', gy.energy);
