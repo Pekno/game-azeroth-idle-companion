@@ -4,6 +4,7 @@
  * The reasons for the numbers are in docs/design/balance.md and the topic pages of docs/.
  */
 
+import { artisans } from './config/artisans.ts';
 import { bag } from './config/bag.ts';
 import { bags } from './config/bags.ts';
 import { buffs } from './config/buffs.ts';
@@ -47,6 +48,7 @@ import { wishlist } from './config/wishlist.ts';
 import { zone } from './config/zone.ts';
 
 export const CONFIG = {
+  artisans,
   bag,
   bags,
   buffs,

@@ -32,6 +32,22 @@ export const DOLL_SLOTS: readonly SlotKey[] = [...SLOTS, ...COSMETIC_SLOTS];
  * An entry of the crafting queue: `n` copies of a recipe; an Enchanting recipe also names the equipment slot it goes on (`slot`, one copy) and whether the player
  * agreed to replace what is there (`replace`); Disenchanting (the recipe DISENCHANT_ID) names the bag item by its template (`item`) and name.
  */
+export interface CraftOrder {
+  /** The order's number, from `Player.orderSeq`. */
+  seq: number;
+  member: string;
+  recipe: string;
+  /** The reagents the hero paid: they come back in the bags when the order is cancelled or fails. */
+  reagents: Array<{ item: string; count: number }>;
+  /** Game ms the member has cast so far (it advances only while they are available). */
+  t: number;
+  /** `cast` under way, `ready` made and waiting for the Town, `done` delivered, `back` the reagents wait to be returned. */
+  state: 'cast' | 'ready' | 'done' | 'back';
+  slot?: SlotKey;
+  replace?: boolean;
+  why?: 'gone' | 'cancel' | 'failed';
+}
+
 export interface CraftEntry {
   recipe: string;
   n: number;
@@ -314,6 +330,14 @@ export interface MemberSave {
   train?: { left: number; gain: number };
   sulk?: number;
   /**
+   * The guild crafters (sim/artisans.ts, issue #2, no bump): `crafts` their saved skill in each craft that is theirs (the name's hash picks which, `personCrafts`;
+   * two decimals, rising with their time online), `recipes` the recipe ids the hero handed them, `craftCds` the game ms left on a recipe's cooldown.
+   * Absent: none (an old save's member gets today's skill at hydration).
+   */
+  crafts?: Partial<Record<CraftSkillId, number>>;
+  recipes?: string[];
+  craftCds?: Record<string, number>;
+  /**
    * What the game remembers of them (all optional, absent = 0): `since` the clock's stamp when they joined (g.clock, 0 unknown),
    * `runs` dungeons finished with the hero, `raids` raid nights with the hero, `bosses` bosses fought with the hero (wipes included),
    * `trained` trainings finished.
@@ -561,6 +585,10 @@ export interface Player {
   recipes: string[];
   craftCds: Record<string, number>;
   craftQueue: CraftEntry[];
+  /** The orders placed with guild crafters (sim/artisans.ts), at most CONFIG.artisans.orders.max; `orderWants` the followed recipes whose reagents the innkeeper keeps; `orderSeq` the last order's number. */
+  craftOrders: CraftOrder[];
+  orderWants: string[];
+  orderSeq: number;
   /**
    * The spells the hero knows (ids of the world's spells, of their class's lines only): they start with the class's
    * `start` and learn the rest at the class trainer (sim/trainer.ts). The fight plays the highest known rank of each line.
