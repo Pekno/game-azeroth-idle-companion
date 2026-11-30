@@ -159,10 +159,12 @@ describe('the expected value of a proc', () => {
     return { est, sim };
   }
 
+  // Anger Management: est +1.2 %, engine +2.0 %. The rage-to-strike term. Accepted, Game Designer autopilot, see notes.md ## Open.
   it('a level-58 warrior’s Anger Management (the class’s dps rotation): its rage is counted once: the gain is within 30 % of the engine’s, or 1.5 points when the engine gains under 3 (open: est +1.2 %, engine +1.8 to +2.0 %, a 0.6 to 0.8 point gap)', { timeout: 120_000 }, () => {
     expectGain('Guerrier', { 'Anger Management': 1 }, CONTENT.classes.Guerrier.hero!.rotations!.dps ?? [], 48, 0.3, 0.03);
   });
 
+  // Ruthlessness: est +3.1 %, engine +2.0 %. The combo-point cap is not modelled. Accepted, Game Designer autopilot, see notes.md ## Open.
   it('a level-58 rogue’s Ruthlessness (its class’s dps rotation): the gain is within 30 % of the engine’s, or 1.5 points when the engine gains under 3 (open: est +3.1 %, engine +2.0 %, a 1.1 point gap)', { timeout: 120_000 }, () => {
     expectGain('Voleur', { Ruthlessness: 3 }, CONTENT.classes.Voleur.hero!.rotations!.dps ?? [], 48, 0.3, 0.03);
   });
@@ -181,6 +183,7 @@ describe('the expected value of a proc', () => {
     expect(Math.abs(est - sim), `est ${(est * 100).toFixed(1)} %, sim ${(sim * 100).toFixed(1)} %`).toBeLessThan(0.05);
   });
 
+  // Improved Aspect of the Hawk: est +2.4 %, engine +4.7 %. Quick Shots' uptime on the ranged lines. Accepted, Game Designer autopilot, see notes.md ## Open.
   it('a level-58 hunter’s Improved Aspect of the Hawk (the class’s dps rotation, the foe standing off): the gain is within 55 % of the engine’s (open: +2.4 % against +4.7 %)', { timeout: 120_000 }, () => {
     expectGain('Chasseur', { 'Improved Aspect of the Hawk': 5 }, ['Aspect of the Hawk', ...CONTENT.classes.Chasseur.hero!.rotations!.dps ?? []], 24, 0.55);
   });
