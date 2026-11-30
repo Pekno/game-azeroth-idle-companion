@@ -5,8 +5,8 @@ import { CONTENT } from './helpers/content.ts';
 import { NPC_ROLES, NPC_VARIANTS, npcSheetKey } from '../../src/assets/npc-sheets.ts';
 import { npcSpec } from '../../src/render/actor.ts';
 import { bodyFrame, POSE_FRAMES, POSES, type BodySpec } from '../../src/render/body.ts';
-import { townTitle } from '../../src/render/inn-scene.ts';
-import { playableClasses, raceById, sideRace, zoneRace } from '../../src/sim/hero.ts';
+import { townTitle, trainerLook } from '../../src/render/inn-scene.ts';
+import { canPlay, mateLook, playableClasses, raceById, sideClasses, sideRace, zoneRace } from '../../src/sim/hero.ts';
 import { GENDERS, type ItemKind } from '../../src/sim/types.ts';
 
 const pack = CONTENT;
@@ -164,5 +164,25 @@ describe('character sprites', () => {
       const r = zoneRace(pack, z, hero, `${z.id}:innkeeper`).race;
       if (allowed.length) expect(allowed, z.id).toContain(r);
     }
+  });
+
+  it('trainerLook: the zone’s people when the race plays the class, else a race of the side that does', () => {
+    let zones = 0;
+    let falls = 0;
+    for (const z of pack.zones) for (const hero of ['humain', 'orc']) {
+      const faction = raceById(pack, hero)!.faction;
+      for (const cls of sideClasses(pack, hero, playableClasses(pack))) {
+        const key = `${z.id}:trainer`;
+        const look = trainerLook(pack, z, hero, key, cls);
+        expect(canPlay(pack, look.race, cls), `${z.id} ${hero} ${cls}`).toBe(true);
+        expect(raceById(pack, look.race)!.faction).toBe(faction);
+        expect(trainerLook(pack, z, hero, key, cls)).toEqual(look);
+        const zr = zoneRace(pack, z, hero, key);
+        if (canPlay(pack, zr.race, cls)) { expect(look).toEqual(zr); zones++; }
+        else { expect(look).toEqual(mateLook(pack, hero, key, cls)); falls++; }
+      }
+    }
+    expect(zones).toBeGreaterThan(0);
+    expect(falls).toBeGreaterThan(0);
   });
 });

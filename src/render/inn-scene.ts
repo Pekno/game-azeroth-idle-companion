@@ -4,13 +4,14 @@ import type { PixelIcon, ZoneScene } from '../assets/types.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
-import { className, factionOf, mateLook, raceById, zoneRace } from '../sim/hero.ts';
+import { canPlay, className, factionOf, mateLook, raceById, zoneRace } from '../sim/hero.ts';
 import { flyerMasters, flyerOf } from '../sim/mount.ts';
 import { factionOfZone } from '../sim/reputation.ts';
 import { fnv1a, Rng } from '../sim/rng.ts';
 import { clamp } from '../sim/text.ts';
 import { petsOf } from '../sim/pet.ts';
-import type { Gender, Mate } from '../sim/types.ts';
+import type { ClassId, Gender, Mate } from '../sim/types.ts';
+import type { Content, ZoneDef } from '../content/types.ts';
 import type { NpcRole } from '../assets/npc-sheets.ts';
 import { drawActor, formOf, guildPlate, headTop, mateSpec, npcSpec, specOf, type ActorSpec, type Plate } from './actor.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
@@ -39,6 +40,15 @@ import { classSign, FEET, pieceKey, SPOT_ORDER, townLayout, townStyle, type Town
  * them to a stage right of the window; once it shuts, everyone goes in, sleeps until dawn and walks out east. View
  * state only (TownView): it follows the real time while the sim waits, and touches no sim stream.
  */
+
+/**
+ * The class trainer's race and gender: the zone's people (`zoneRace`, same key) when that race plays the class,
+ * else a race of the hero's side that does (`mateLook`), so the trainer is always a pair with a baked hero sheet.
+ */
+export function trainerLook(content: Content, zone: Pick<ZoneDef, 'townRaces'>, heroRace: string, key: string, cls: ClassId): { race: string; gender: Gender } {
+  const look = zoneRace(content, zone, heroRace, key);
+  return canPlay(content, look.race, cls) ? look : mateLook(content, heroRace, key, cls);
+}
 
 /** Feet line of the Town's people (render/town-style.ts: the pieces stand just behind it); the group stands on the street in front of them. */
 export { FEET };
@@ -584,9 +594,9 @@ export function townPeople(
     if (x < -20 || x > W + 20) continue;
     const id = NPC[spot];
     // The class trainer is of the hero's class: its outfit, its color, its weapon.
-    // (It is always a pair Classic has, so its baked sheet exists: mateLook picks among the races that play the class.)
+    // (Its race is the zone's people's when that race plays the class, else mateLook's: always a pair Classic has, so its baked sheet exists.)
     const spec = spot === 'trainer'
-      ? mateSpec(game.content, { cls: game.player.cls, role: game.hero.role, ...mateLook(game.content, game.hero.race.id, `${zoneId}:${id}`, game.player.cls) })
+      ? mateSpec(game.content, { cls: game.player.cls, role: game.hero.role, ...trainerLook(game.content, zoneById(game.content, zoneId)!, game.hero.race.id, `${zoneId}:${id}`, game.player.cls) })
       : npcSpec(id as NpcRole, zoneRace(game.content, zoneById(game.content, zoneId)!, game.hero.race.id, `${zoneId}:${id}`));
     const pose: Pose = spot === 'forge' ? 'craft' : 'idle';
     const frame = spot === 'forge' ? hammerFrame(now) : 0;
