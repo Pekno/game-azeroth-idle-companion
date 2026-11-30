@@ -38,7 +38,7 @@ import {
   upperDrive,
   worktreePath,
 } from '../../tools/workflow/lib.ts';
-import { attempt, checksVerdict, excludeLines, staleMainBefores } from '../../tools/workflow/lib.ts';
+import { attempt, checksVerdict, excludeLines, followNote, staleMainBefores } from '../../tools/workflow/lib.ts';
 import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
@@ -784,6 +784,11 @@ describe("workflow: the cache keeps the newest versions' base climb (#46)", () =
         throw new Error('error: Your local changes would be overwritten by merge');
       }),
     ).toContain('local changes');
+  });
+
+  it('a main checkout that cannot follow is said, not fatal (#43)', () => {
+    expect(followNote('/m', null)).toBeNull();
+    expect(followNote('/m', 'local changes')).toContain('could not follow main (local changes)');
   });
 
   it('--land follows main inside attempt(): a dirty main checkout is said, not fatal (#43)', () => {
