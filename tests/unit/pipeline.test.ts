@@ -128,6 +128,7 @@ import {
   runnersSection,
   runOfTitle,
   landOutcome,
+  rerunOutcome,
   mergedPr,
   runWhere,
   toolLine,
@@ -2448,12 +2449,17 @@ describe('mocks: the window drawn by the game after a spec that changes it', () 
     expect(mergedPr('not json', 43)).toBeNull();
   });
 
+  it('a rerun that finds the pull request merged goes straight to the clean-up (#43)', () => {
+    expect(rerunOutcome({ number: 5 })).toBe('cleanup');
+    expect(rerunOutcome(null)).toBe('land');
+  });
+
   it('decides the landing from the exit code and GitHub: merged after an error is landed, not merged stops (#43)', () => {
     expect(landOutcome(0, false)).toBe('landed');
     expect(landOutcome(1, true)).toBe('landed-after-error');
     expect(landOutcome(1, false)).toBe('stop');
     const src = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
     expect(src).toContain('landOutcome(');
-    expect(src).toContain('if (alreadyMerged)');
+    expect(src).toContain('rerunOutcome(');
   });
 });

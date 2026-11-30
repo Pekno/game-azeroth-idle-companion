@@ -39,6 +39,7 @@ import {
   checksVerdict,
   type PrCheck,
   attempt,
+  followNote,
 } from './lib.ts';
 import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
 import { takeGateLock } from './lock.ts';
@@ -445,7 +446,8 @@ async function stage3(branchArg: string | undefined): Promise<void> {
       if (currentBranch(main) !== 'main') git(['switch', 'main'], main);
       git(['pull', '--ff-only'], main);
     });
-    if (followed) console.log(`The version is merged, but ${main} could not follow main (${followed}): commit or stash its changes there, then git pull --ff-only.`);
+    const note = followNote(main, followed);
+    if (note) console.log(note);
     else {
       // Git moved the tracked files only: the pictures follow the lock the new main names.
       if (!fetchAssets(main)) console.log('The client\'s pictures could not be fetched in the main checkout: npm run assets:fetch there.');

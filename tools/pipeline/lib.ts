@@ -1902,6 +1902,11 @@ export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-a
   return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
 }
 
+/** What a release run does first: a rerun that finds the version's pull request merged goes straight to the clean-up, else it lands. */
+export function rerunOutcome(merged: { number: number } | null): 'cleanup' | 'land' {
+  return merged ? 'cleanup' : 'land';
+}
+
 /** The tail of a long output, cut at a line, for a comment: the end is where a gate says why it failed. */
 export function tail(text: string, max: number): string {
   const t = text.trimEnd();

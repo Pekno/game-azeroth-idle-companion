@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, rerunOutcome, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -106,13 +106,14 @@ const mergedView = (number?: number): { number: number; title: string } | null =
   return r.code === 0 ? mergedPr(r.out, issue, number) : null;
 };
 const alreadyMerged = mergedView();
+const straightToCleanup = rerunOutcome(alreadyMerged) === 'cleanup';
 if (alreadyMerged) steps.push(`pull request #${alreadyMerged.number} found merged: straight to the clean-up`);
 
 let title = '';
 let pr: string[] | null = null;
 let landedVersion: string | undefined;
 let version = 'the change (no version: nothing a player sees)';
-if (!alreadyMerged) {
+if (!straightToCleanup) {
   // 1. The release worktree, on the feature, holding origin/main.
   must('git fetch', git(['fetch', 'origin'], home));
   if (restoreBranch(home, branch) === 'none') stop(`the feature branch \`${branch}\` does not exist (not local, not on origin): QA's gates never integrated the work.`);
@@ -270,7 +271,7 @@ if (!alreadyMerged) {
     steps.push(tagged ? `tag ${landedVersion} there` : `tag ${landedVersion} pending (the Action makes it)`);
   }
 }
-if (alreadyMerged) {
+if (alreadyMerged && straightToCleanup) {
   at(issue, 3, `#${alreadyMerged.number} already merged`);
   pr = ['', String(alreadyMerged.number)];
   title = alreadyMerged.title.replace(/^v\d+(?:\.\d+\.\d+)?:\s*/i, '');
