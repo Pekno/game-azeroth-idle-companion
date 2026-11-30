@@ -177,6 +177,7 @@ Part of the design docs (docs/design.md).
   Why: dressed in Ahn'Qiraj's loot alone, seven of Naxxramas's bosses (Patchwerk, Thaddius, Loatheb, Razuvious, the Four Horsemen, Sapphiron, Kel'Thuzad) won nothing even for a skilled guild, the mechanics all played as CMaNGOS writes them.
   25 Nov 2026 (the raid walls, seventh round, in session).
   « Naxx wing progression ».
+- **Superseded for Onyxia (2026-11-30, #32):** the line below no longer holds for her, nor for Ragnaros's coming mechanics: they get harder as Classic's scripts are played, and nothing is tuned for it (the rest of the line stands).
 - Molten Core and Onyxia stay as the fights now play them, after the creatures' immunities and the raid walls' fixes, as Classic's own wall: nothing is tuned.
   A guild of average skill clears Molten Core (10 of 10 bosses a week, first clear in week 1.0, 12 of 12 seeds) and Onyxia (week 1); a half guild gets 7.3 of 10 (first clear in 3.1 weeks, 10 seeds of 12); a weak guild (mastery 30) stops early, at Garr and Majordomo Executus (6.1 of 10 a week, first clear in 4.8 weeks on 9 seeds of 12).
   The noob guild's number is recorded, not a target with a floor: the balance references measure, they don't gate. The wall the issue measured after the immunities (7.1 of 9, Onyxia and Ragnaros out of reach) is gone after the rounds of 24-25 Nov; the numbers are in `docs/design/balance.md`.
@@ -186,6 +187,14 @@ Part of the design docs (docs/design.md).
   Why: at a flat 0.7 a mage at Kel'Thuzad had 384 gear spell power against 567 at 1.0, and Classic raiders enchanted their gear (about +30-40 Stamina on a tank).
   28 Nov 2026 (#260, the spec's recommendation taken through the batch).
   « Keep both, or change them? »
+- **Onyxia's air phase and Ragnaros's rules (#32, the owner accepted every recommendation, 2026-11-30; the Game Designer on autopilot at the plan).**
+  - Onyxia lifts off at 65 % of her life and lands at 40 %; in the air she makes no melee blow, and only the party's units at range (healers, casters, hunters) can act on her. This is a stand-in for the raid's positioning, not a rule of `boss_onyxia.cpp`.
+  - The Breath chains the world has (18351, 18564) land on each player who fails a roll of `CONFIG.raid.onyxia.breathFail` (0.2 at Maitrise 0, linear to 0 at 100, on `procRng`), a stand-in for the line the fight has no positions for.
+  - Nothing is tuned for the harder fight; a wall is measured and becomes a follow-up issue, never a softened `breathFail` or reach rule. The whelps (not in the world) come in the next wave.
+  - Ragnaros, built in the next wave once the import brings the Sons of Flame and his spells: the whole raid kills the eight Sons; he returns after 90 s, or 1 s after the last Son dies; Might of Ragnaros hits the player with the most mana and is played as a threat drop.
+  26-30 Nov 2026 (#32).
+  « Which wave of the raid encounters? »
+
 
 ## Rejected
 
