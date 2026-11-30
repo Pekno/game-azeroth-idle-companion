@@ -112,6 +112,11 @@ export const combat = {
    */
   soulstoneMs: 3000,
   /**
+   * A priest with Spirit of Redemption who falls stays this long as a spirit, healing for no mana, then dies: spell 27827's aura in the dump lasts 15 s
+   * (the talent's own rank spell, 20711, is a passive with no duration).
+   */
+  spiritOfRedemptionMs: 15000,
+  /**
    * Threat (combat/threat.ts): a foe turns on a unit whose threat passes its victim's by `switchAt` (110 %) in melee reach,
    * `switchAtRange` (130 %) from range (CMaNGOS's ThreatContainer::SelectNextVictim; range.ts says who stands at range).
    */

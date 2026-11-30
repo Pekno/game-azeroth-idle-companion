@@ -51,6 +51,8 @@ export const AURA_KINDS = [
   // `min` the chance in percent: the talents add to it), a flat healing taken change (Amplify Magic +, Dampen Magic -, MOD_HEALING: points of every heal it receives), a pacify (no melee swing, no physical
   // ability: spells go on; Blessing of Protection) and the percent of the BASE armor (the items') a form or a talent adds (MOD_BASE_RESISTANCE_PCT on armor: Moonkin Form's +360 %, Thick Hide's +10 %).
   'manaLeech', 'reflect', 'healingTakenFlat', 'pacify', 'armorBasePct',
+  // The spirit a priest with Spirit of Redemption becomes for a while after he falls (combat/fight.ts `fall`); engine-only, shown in the buff row with its timer.
+  'spirit',
 ] as const;
 export type AuraKind = (typeof AURA_KINDS)[number];
 
