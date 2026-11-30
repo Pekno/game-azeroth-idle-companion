@@ -3,6 +3,7 @@ import type { ContactSave, FormerSave, Gear, MemberSave, Role, Trait } from '../
 import { KEPT_TRAITS, LOOT_RULES, ROLES, DOLL_SLOTS, TRAITS } from '../../sim/types.ts';
 import type { SaveV4 } from '../schema.ts';
 import type { Ctx } from './context.ts';
+import { guildRivalsV4 } from './rivals.ts';
 import { isObj, list, masteryValue, num, oneOf, str, strList } from './shared.ts';
 
 /* The guild, its members (the recruits of the guild-to-be too) and the contacts. */
@@ -146,7 +147,7 @@ export const sanitizeCompanion = ({ o, unique }: Ctx): Pick<SaveV4, 'companion'>
   companion: typeof o.companion === 'string' && unique.some((m) => m.name === o.companion) ? o.companion : null,
 });
 
-export const sanitizeGuild = ({ d, g, unique, founded, tier, places }: Ctx): Pick<SaveV4, 'guild'> => {
+export const sanitizeGuild = ({ d, g, unique, founded, tier, places, content }: Ctx): Pick<SaveV4, 'guild'> => {
   const former = formerV4(g.former, CONFIG.guild.former.max, unique.map((m) => m.name));
   const taken = [...unique.map((m) => m.name), ...former.map((f) => f.name)];
   return {
@@ -158,6 +159,8 @@ export const sanitizeGuild = ({ d, g, unique, founded, tier, places }: Ctx): Pic
     applicantsIn: Math.round(num(g.applicantsIn, 0, 0, CONFIG.guild.applicants.everyMs)),
     ...(typeof g.kickHeat === 'number' && Number.isFinite(g.kickHeat) && g.kickHeat > 0 ? { kickHeat: Math.round(num(g.kickHeat, 0, 0, 1e4) * 1000) / 1000 } : {}),
     former,
+    // Not an entry of the ordered sanitizers: a second one returning `guild` would overwrite this one.
+    ...guildRivalsV4(g, unique.map((m) => m.name), content),
   },
   };
 };

@@ -103,6 +103,7 @@ export interface SaveV4 {
   guild: {
     name: string; founded: boolean; tier: number; places: number; members: MemberSave[]; lootRule: LootRule;
     renown: number; contacts: ContactSave[]; applicants: ContactSave[]; applicantsIn: number; kickHeat?: number; former?: FormerSave[];
+    foundedWeek?: string; raidFirsts?: Record<string, string>; poachIn?: number; courtship?: { name: string; by: string; left: number; talked?: true } | null;
   };
   /** How many people the faction has met (sim/names.ts). Added to v4 without a version bump; missing, 0: a name a roster member has is passed over. */
   namesMet: number;

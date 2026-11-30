@@ -34,7 +34,7 @@ const copyMember = (m: MemberSave): MemberSave => ({
 });
 const copyContact = (c: ContactSave): ContactSave => ({ ...c, traits: [...c.traits], known: [...c.known], ...(c.met ? { met: { ...c.met } } : {}) });
 const copySide = (s: SideSave): SideSave => ({
-  guild: { ...s.guild, members: s.guild.members.map(copyMember), contacts: s.guild.contacts.map(copyContact), applicants: s.guild.applicants.map(copyContact), former: (s.guild.former ?? []).map((f) => ({ ...copyContact(f), left: f.left, was: f.was })) },
+  guild: { ...s.guild, ...(s.guild.raidFirsts ? { raidFirsts: { ...s.guild.raidFirsts } } : {}), ...(s.guild.courtship ? { courtship: { ...s.guild.courtship } } : {}), members: s.guild.members.map(copyMember), contacts: s.guild.contacts.map(copyContact), applicants: s.guild.applicants.map(copyContact), former: (s.guild.former ?? []).map((f) => ({ ...copyContact(f), left: f.left, was: f.was })) },
   rep: s.rep, namesMet: s.namesMet,
 });
 
