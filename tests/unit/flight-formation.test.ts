@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flightSlots } from '../../src/render/flight.ts';
+import { flightScale, flightSlots } from '../../src/render/flight.ts';
 
 const NAMES = ['Hero', 'Grosbras', 'Sabot', 'Cendre', 'Lame'];
 let SW = 33;
@@ -47,16 +47,28 @@ describe('flightSlots', () => {
     expect(flightSlots(NAMES, 252, 108, 1, 0, 504, 216, SW, UP)).toEqual(flightSlots(NAMES, 252, 108, 1, 0, 504, 216, SW, UP));
   });
 
-  it('never shrinks the spacing, even with the real, large flyers: the slots are the same shape', () => {
-    for (const [w, h] of SIZES)
-      for (const [hx, hy, dx, dy] of [[w - 6, 108, 1, 0], [w / 2, 30, 0.707, -0.707]] as const) {
-        const free = flightSlots(NAMES, hx, hy, dx, dy, 100000, 100000, 103, 76);
-        const s = flightSlots(NAMES, hx, hy, dx, dy, w, h, 103, 76);
-        for (let i = 1; i < 5; i++) {
-          expect(s[i].x - s[0].x).toBe(free[i].x - free[0].x);
-          expect(s[i].y - s[0].y).toBe(free[i].y - free[0].y);
+  it('scales nothing for a group of one, at both widths', () => {
+    for (const [w, h] of SIZES) for (const [dx, dy] of HEADINGS) expect(flightScale(['Hero'], dx, dy, w, h, 103, 76)).toBe(1);
+  });
+
+  it('scales a group of five with the real flyers (103 px wide, 76 high, measured on a rider sheet) so the whole box fits', () => {
+    const ks: number[] = [];
+    for (const [w, h] of SIZES) {
+      for (const [dx, dy] of HEADINGS) {
+        const k = flightScale(NAMES, dx, dy, w, h, 103, 76);
+        expect(k).toBeLessThan(1);
+        const s = flightSlots(NAMES, w / 2, h / 2, dx, dy, w, h, Math.round(103 * k), Math.round(76 * k), k);
+        const half = Math.ceil(Math.round(103 * k) / 2);
+        for (const p of s) {
+          expect(p.x - half).toBeGreaterThanOrEqual(0);
+          expect(p.x + half).toBeLessThanOrEqual(w);
+          expect(p.y + Math.round(8 * k) - Math.max(1, Math.round(2 * k)) - Math.round(76 * k)).toBeGreaterThanOrEqual(0);
+          expect(p.y + Math.round(12 * k) + Math.max(1, Math.round(2 * k))).toBeLessThanOrEqual(h);
         }
       }
+      ks.push(flightScale(NAMES, 1, 0, w, h, 103, 76));
+    }
+    expect(ks[0]).toBeGreaterThanOrEqual(ks[1]);
   });
 
   it('keeps the whole formation inside the picture at the trail\'s ends, with the same shape', () => {
