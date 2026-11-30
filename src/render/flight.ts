@@ -16,13 +16,10 @@ export function flyerShadow(g: Ctx2D, x: number, y: number, k = 1, w = 24): void
   g.fillRect(cx - Math.round(half * 0.66), cy - 2, Math.round(half * 1.32), 1);
 }
 
-/** How far back along the heading each rank of the V sits, in px. */
-export const FLIGHT_BACK = 14;
-/** How far across the heading each rank of the V sits, in px. */
-export const FLIGHT_SIDE = 9;
-/** The margins slots are clamped to: the sprite rises above its feet. */
-export const MX = 14;
-export const MY = 22;
+/** How far back along the heading each rank of the V sits, as a share of the flyer's width (a rider on a flyer is ≈ 60 to 100 px wide). */
+export const FLIGHT_BACK = 0.8;
+/** How far across the heading each rank of the V sits, as a share of the flyer's width. */
+export const FLIGHT_SIDE = 0.5;
 
 /** FNV-1a of a name: the formation's jitter, never an Rng stream. */
 function nameHash(s: string): number {
@@ -36,8 +33,10 @@ function nameHash(s: string): number {
 
 /**
  * Where each member of the group flies: index 0 is the lead at (hx, hy), the others in a loose V behind it
- * ((dx, dy) is the unit heading), odd slots on the left of the heading and even ones on the right, jittered by -2..+2 px
- * from their name's hash and clamped into the w × h picture.
+ * ((dx, dy) is the unit heading), odd slots on the left of the heading and even ones on the right, a rank `FLIGHT_BACK` /
+ * `FLIGHT_SIDE` of a flyer's width (`sw`) apart, jittered by -2..+2 px from their name's hash. Every slot, the lead's too, is kept low
+ * enough that a flyer rising `up` px above its feet stays under the picture's top (`h` tall); the mates may trail off its sides, as
+ * they fly in or out of it.
  */
 export function flightSlots(
   names: readonly string[],
@@ -45,21 +44,27 @@ export function flightSlots(
   hy: number,
   dx: number,
   dy: number,
-  w: number,
   h: number,
+  sw: number,
+  up: number,
 ): Array<{ x: number; y: number }> {
+  const low = (y: number): number => Math.min(h - 4, Math.max(up - 5, y));
+  const fits = (y: number): boolean => y === low(y);
   return names.map((name, i) => {
-    if (i === 0) return { x: hx, y: hy };
+    if (i === 0) return { x: hx, y: low(hy) };
     const rank = Math.ceil(i / 2);
     const hash = nameHash(name);
-    const back = FLIGHT_BACK * rank + ((hash & 0xff) % 5) - 2;
-    const side = FLIGHT_SIDE * rank + (((hash >>> 8) & 0xff) % 5) - 2;
-    const [nx, ny] = i % 2 === 1 ? [dy, -dx] : [-dy, dx];
-    const x = Math.round(hx - dx * back + nx * side);
-    const y = Math.round(hy - dy * back + ny * side);
-    return {
-      x: Math.min(w - MX, Math.max(MX, x)),
-      y: Math.min(h - 4, Math.max(MY, y)),
+    const back = FLIGHT_BACK * sw * rank + ((hash & 0xff) % 5) - 2;
+    const side = FLIGHT_SIDE * sw * rank + (((hash >>> 8) & 0xff) % 5) - 2;
+    const at = (sgn: number, extra: number): { x: number; y: number } => {
+      const [nx, ny] = sgn > 0 ? [dy, -dx] : [-dy, dx];
+      return { x: Math.round(hx - dx * (back + extra) + nx * side), y: Math.round(hy - dy * (back + extra) + ny * side) };
     };
+    // Odd slots on the left of the heading, even ones on the right; one that would leave the picture's height goes to the
+    // other side, a half flyer further back, instead of piling up against the edge.
+    const mine = at(i % 2 === 1 ? 1 : -1, 0);
+    const other = at(i % 2 === 1 ? -1 : 1, sw * 0.5);
+    const pick = fits(mine.y) || !fits(other.y) ? mine : other;
+    return { x: pick.x, y: low(pick.y) };
   });
 }
