@@ -51,6 +51,8 @@ export function memberV3(raw: unknown, level: number): MemberSave | null {
     ...(typeof raw.mastery === 'number' && Number.isFinite(raw.mastery) ? { mastery: masteryValue(raw.mastery, 0) } : {}),
     ...(known ? { known } : {}),
     ...(train && train.left >= 1 && train.left <= 8 * 3_600_000 ? { train } : {}),
+    // A sulk (issue #33): whole game ms left, 1..roadSulkMs, absent for none.
+    ...(typeof raw.sulk === 'number' && Number.isFinite(raw.sulk) && Math.round(raw.sulk) >= 1 && Math.round(raw.sulk) <= CONFIG.guild.roadSulkMs ? { sulk: Math.round(raw.sulk) } : {}),
     ...tallies(raw, ['since', 'runs', 'raids', 'bosses', 'trained']),
     // The trial and the evaluation (2026-11-07, no bump): a flag is `true` or absent, the insight 0..100 (absent for 0).
     ...(raw.trial === true ? { trial: true as const } : {}),
