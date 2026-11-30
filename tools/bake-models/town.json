@@ -214,7 +214,8 @@
             10,
             4
           ]
-        }
+        },
+        "scale": 1.67
       },
       "merchant": {
         "m2": "world/generic/human/passive doodads/vendortents/stormwindvendortent01.m2",
@@ -231,7 +232,8 @@
             0,
             4
           ]
-        }
+        },
+        "scale": 1.67
       },
       "emissary": {
         "m2": "world/generic/buildings/humantentmedium/humantentmedium.m2",
@@ -577,7 +579,8 @@
             0,
             1
           ]
-        }
+        },
+        "scale": 1.67
       },
       "merchant": {
         "m2": "world/generic/dwarf/passive doodads/excavationtents/excavationtent01.m2",
@@ -594,7 +597,8 @@
             0,
             1
           ]
-        }
+        },
+        "scale": 1.67
       },
       "emissary": {
         "m2": "world/generic/dwarf/passive doodads/excavationtentpavillion/excavationtentpavillion.m2",
@@ -940,7 +944,8 @@
             0,
             1
           ]
-        }
+        },
+        "scale": 1.67
       },
       "merchant": {
         "m2": "world/generic/dwarf/passive doodads/excavationtents/excavationtent01.m2",
@@ -957,7 +962,8 @@
             0,
             1
           ]
-        }
+        },
+        "scale": 1.67
       },
       "emissary": {
         "m2": "world/generic/dwarf/passive doodads/excavationtentpavillion/excavationtentpavillion.m2",
@@ -1307,6 +1313,7 @@
             9
           ]
         },
+        "scale": 1.67,
         "hide": [
           "hippogryphskin01",
           "hippogryphskin02"
@@ -1327,7 +1334,8 @@
             31,
             9
           ]
-        }
+        },
+        "scale": 1.67
       },
       "emissary": {
         "m2": "world/generic/buildings/humantentmedium/humantentmedium.m2",
@@ -2384,7 +2392,8 @@
             0,
             1
           ]
-        }
+        },
+        "scale": 1.67
       },
       "emissary": {
         "m2": "world/generic/buildings/humantentmedium/humantentmedium.m2",
@@ -2740,7 +2749,8 @@
             0,
             5
           ]
-        }
+        },
+        "scale": 1.67
       },
       "emissary": {
         "m2": "world/generic/goblin/passivedoodads/goblintents/goblintent02.m2",
