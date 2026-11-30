@@ -30,6 +30,7 @@ import { potion } from './config/potion.ts';
 import { professions } from './config/professions.ts';
 import { pvp } from './config/pvp.ts';
 import { queue } from './config/queue.ts';
+import { racials } from './config/racials.ts';
 import { raid } from './config/raid.ts';
 import { rare } from './config/rare.ts';
 import { rep } from './config/rep.ts';
@@ -75,6 +76,7 @@ export const CONFIG = {
   professions,
   pvp,
   queue,
+  racials,
   raid,
   rare,
   rep,

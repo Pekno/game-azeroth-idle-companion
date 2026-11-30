@@ -14,6 +14,8 @@ export interface RaceDef {
   perk: PerkKind;
   perkName: string;
   perkDesc: string;
+  /** The texts of the race's racials (Classic's, in the world's `racials`): `spell` the English name, `short` the label under its icon (14 characters at most), `text` the one-line effect. */
+  racials: Array<{ spell: string; short: string; text: string }>;
   /** Its mounts' names at the stables, the first (level 40) and the epic one (level 60). Missing: « Monture », « Monture épique ». */
   mounts?: [string, string];
   /** The CreatureDisplayInfo ids of those two mounts (the client's models, baked into sheets), [first, epic]. */
