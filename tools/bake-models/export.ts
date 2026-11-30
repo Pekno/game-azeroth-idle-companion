@@ -3,7 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Baker } from './index.ts';
 import { characterData, readHeroes, readNpcs } from './characters.ts';
-import { BAKE_DIR, PICK, displayInfo, gltfIn, heldOf, HEROES_DIR, itemDir, listModels, MOBS_DIR, modelByName, modelFile, NPCS_DIR, OBJECTS_DIR, weaponsOf, type Model } from './models.ts';
+import { BAKE_DIR, PICK, displayInfo, gltfIn, heldOf, HEROES_DIR, itemDir, listModels, MOBS_DIR, modelByName, modelFile, NPCS_DIR, OBJECTS_DIR, weaponsOfModel, type Model } from './models.ts';
 import { floraEntries, floraModel, floraSetNames, floraTextureDir, floraTextures } from './flora.ts';
 import { glueEntries } from './glues.ts';
 import { townEntries } from './town.ts';
@@ -80,7 +80,7 @@ export async function exportModel(m: Model): Promise<string[]> {
     if (!look) throw new Error(`${key} is not in npcs.json`);
     return (await exportCharacter(m.out, characterData(look), m.dir)).files;
   }
-  if (m.npc) return (await exportNpc(m.display!, await weaponsOf(m.display!), m.dir)).files;
+  if (m.npc) return (await exportNpc(m.display!, weaponsOfModel(m), m.dir)).files;
   if (m.kind === 'object' || m.kind === 'node') return (await exportCreature(modelFile(m), [], m.dir)).files;
   const { model, textures } = displayInfo(m.display!);
   return (await exportCreature(model, textures, m.dir)).files;
