@@ -20,7 +20,7 @@ import { LYING_HELD, type Pose } from './body.ts';
 import type { FightIn, Fighter } from './combat.ts';
 import { fightTotems, handOf } from './slots.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
-import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foePose, type FoeSpec } from './monsters.ts';
+import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foeKey, foePose, type FoeSpec } from './monsters.ts';
 import { dither, H, W, type Ctx2D } from './pixel.ts';
 import { ARENA_BOSS_X, ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X, ARENA_PATROL_X, ARENA_PULLED_X, PATROL_APPROACH_PX, patrolWalkMs, patrolX } from './stage.ts';
 import { drawScene, LW, nearDrawables } from './scene.ts';
@@ -304,12 +304,12 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     // casting, shooting, a blow, the pack's walk to its victim, standing (monsters.ts foePose).
     let [pose, fr] = foePose(spec, fa, now, i);
     if (walking) {
-      const clip = monsterClip(spec.display, 'walk');
+      const clip = monsterClip(foeKey(spec), 'walk');
       const gone = patrolX(f.t, placeX, after) - placeX;
       const start = patrolX(walkStart, placeX, after) - placeX;
       [pose, fr] = ['walk', clip.px > 0 ? frameByDistance(start - gone, clip.px, i) : frameByTime(now, clip.ms, i)];
     } else if (fa.alive && join < 1) {
-      const clip = monsterClip(spec.display, 'walk');
+      const clip = monsterClip(foeKey(spec), 'walk');
       [pose, fr] = ['walk', clip.px > 0 ? frameByDistance(PATROL_APPROACH_PX * join, clip.px, i) : frameByTime(now, clip.ms, i)];
     }
     list.push({

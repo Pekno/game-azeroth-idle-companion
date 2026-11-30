@@ -153,3 +153,7 @@ Part of the UI and rendering docs (docs/ui.md).
   **The pose is the cast row** (SpellCastDirected, a quick point): the hero's baked clips hold an `AttackBow`, `AttackRifle` and `AttackThrown` for the `shoot` row but no wand clip, and the `shoot` row is the hunter's bow, so the cast row is the nearest;
   the wand itself is not drawn in the hand (the sheets bake the class's starting outfit; a hero's real staff is the one in hand, the painted fallback has a `wand` glyph in `body.ts` that only a painted hero without a sheet shows).
   A druid and a shaman keep the slash (their records are the weapon's swing; `ActorSpec.id` is not a wand class), an enemy player mage is the same code (`fightSpec`).
+
+## The look a foe wears
+
+A creature with several client models (`displays`) or weapons (`equip`) is drawn in one **look** (`render/foe-looks.ts`, `pickLook` of `content/displays.ts`): a hash of the encounter's seed and the foe's slot, never an `Rng` stream. On the road the seed is `game.zone.outing` (the step only moves once the fight is done, and `foreseePack` reads it too), so the pack walking up, the fight, its corpses and the target frame show the same look foe by foe (`zoneFoeSpec`, `aheadFoeSpec`). In a run the seed is `run.seed` mixed with the fight node's index on the route (`runFightSeed`; `runFoeSpec`, used by `foeSpecAt`). `FoeSpec.look` carries the key and `foeKey(f)` (`look ?? display`) names its sheet; sizes and slots keep the first look (`slots.ts`).
