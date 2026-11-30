@@ -16,6 +16,9 @@ export function flyerShadow(g: Ctx2D, x: number, y: number, k = 1, w = 24): void
   g.fillRect(cx - Math.round(half * 0.66), cy - 2, Math.round(half * 1.32), 1);
 }
 
+/** The nearest a slot gets to the picture's left and right edges, in px. */
+export const MX = 14;
+
 /** How far back along the heading each rank of the V sits, as a share of the flyer's width (a rider on a flyer is ≈ 60 to 100 px wide). */
 export const FLIGHT_BACK = 0.8;
 /** How far across the heading each rank of the V sits, as a share of the flyer's width. */
@@ -35,8 +38,7 @@ function nameHash(s: string): number {
  * Where each member of the group flies: index 0 is the lead at (hx, hy), the others in a loose V behind it
  * ((dx, dy) is the unit heading), odd slots on the left of the heading and even ones on the right, a rank `FLIGHT_BACK` /
  * `FLIGHT_SIDE` of a flyer's width (`sw`) apart, jittered by -2..+2 px from their name's hash. Every slot, the lead's too, is kept low
- * enough that a flyer rising `up` px above its feet stays under the picture's top (`h` tall); the mates may trail off its sides, as
- * they fly in or out of it.
+ * enough that a flyer rising `up` px above its feet stays under the picture's top (`h` tall), and inside `MX` px of its sides (`w` wide).
  */
 export function flightSlots(
   names: readonly string[],
@@ -44,14 +46,16 @@ export function flightSlots(
   hy: number,
   dx: number,
   dy: number,
+  w: number,
   h: number,
   sw: number,
   up: number,
 ): Array<{ x: number; y: number }> {
+  const wide = (x: number): number => Math.min(w - MX, Math.max(MX, x));
   const low = (y: number): number => Math.min(h - 4, Math.max(up - 5, y));
   const fits = (y: number): boolean => y === low(y);
   return names.map((name, i) => {
-    if (i === 0) return { x: hx, y: low(hy) };
+    if (i === 0) return { x: wide(hx), y: low(hy) };
     const rank = Math.ceil(i / 2);
     const hash = nameHash(name);
     const back = FLIGHT_BACK * sw * rank + ((hash & 0xff) % 5) - 2;
@@ -65,6 +69,6 @@ export function flightSlots(
     const mine = at(i % 2 === 1 ? 1 : -1, 0);
     const other = at(i % 2 === 1 ? -1 : 1, sw * 0.5);
     const pick = fits(mine.y) || !fits(other.y) ? mine : other;
-    return { x: pick.x, y: low(pick.y) };
+    return { x: wide(pick.x), y: low(pick.y) };
   });
 }

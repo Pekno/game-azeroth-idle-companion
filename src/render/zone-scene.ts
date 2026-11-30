@@ -1258,7 +1258,7 @@ function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number, p
   });
   const sw = Math.max(48, ...frames.map((f) => f?.sp?.c.width ?? (f?.empty ? steedWidth(flyer) : 0)));
   const up = Math.max(24, ...frames.map((f) => f?.sp?.ay ?? (f?.empty ? steedSheetSprite(flyer, 'move', 0).ay : 0)));
-  const slots = flightSlots(party.map((m) => m.name), hx, hy, dx, dy, H, sw, up);
+  const slots = flightSlots(party.map((m) => m.name), hx, hy, dx, dy, W, H, sw, up);
   const shadows: Array<() => void> = [];
   const riders: Array<{ feet: number; lead: boolean; draw: () => void }> = [];
   frames.forEach((f, i) => {
