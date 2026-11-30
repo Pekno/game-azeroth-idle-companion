@@ -19,6 +19,7 @@ import { keptMaterial } from './turnin.ts';
 import { keptCraft } from './crafting.ts';
 import { buffItemOfAura, keptBuff } from './buffs.ts';
 import { keptForQuest } from './quest-items.ts';
+import { carriedCommission, commissionPlace, wornCommission } from './commission.ts';
 import { heldByConditions } from './loot-conditions.ts';
 import { masteryOf } from './mastery.ts';
 import { achIndex, checkAch } from './achievements.ts';
@@ -764,6 +765,42 @@ export function wearWaiting(g: Game): void {
   if (!list || inFight(g)) return;
   waiting.delete(g);
   for (const it of list) if (g.player.autoEquip && g.player.bag.includes(it) && isUp(g, it)) autoWear(g, it);
+}
+
+/**
+ * The Argent Dawn Commission (#34): a trinket with no stats whose aura Scourgestones need worn, in the places whose loot tables ask for it
+ * (commission.ts). The automatic gear manager (the « Équiper les améliorations » option) wears it there, in the trinket slot that loses
+ * the least (bestSlot's pick, an empty one first), giving up that trinket's stats as Classic players did, and puts the best trinket of
+ * the bag back anywhere else (the commission goes to the bag, or is taken off when none is better and the bag has room).
+ * Stateless and with no draw: a save loaded in the Plaguelands, the offline catch-up and a replay all dress the same way at the same tick.
+ * With the option on, a commission taken off by hand in such a place is put back on the next tick. Armor waits for a fight's end (#67).
+ */
+export function dressCommission(g: Game): void {
+  const p = g.player;
+  if (!p.autoEquip || inFight(g)) return;
+  const worn = wornCommission(g);
+  if (commissionPlace(g)) {
+    if (worn !== null) return;
+    const it = carriedCommission(g);
+    if (!it || !equip(g, it, true)) return;
+    g.say(msg`Tu portes ${it} : les Scourgestones peuvent tomber ici.`, 'dim', 'loot');
+    return;
+  }
+  if (worn === null) return;
+  const commission = p.equipment[worn]!;
+  let back: Item | null = null;
+  let top = 0;
+  for (const x of p.bag) {
+    if (!fitSlots(x, g.content, p.cls).includes(worn)) continue;
+    const gain = bestSlot(p, x, g.content)?.gain ?? 0;
+    if (gain > top) {
+      top = gain;
+      back = x;
+    }
+  }
+  if (back) {
+    if (equip(g, back, true, worn)) g.say(msg`Tu remets ${back} à la place de ${commission}.`, 'dim', 'loot');
+  } else if (!bagFull(g)) unequip(g, worn);
 }
 
 /**

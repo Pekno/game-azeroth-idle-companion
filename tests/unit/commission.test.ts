@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Content, LootRow } from '../../src/content/types.ts';
 import { carriedCommission, commissionPlace, commissionPlaces, wornCommission } from '../../src/sim/commission.ts';
+import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
+import { bestSlot } from '../../src/sim/items.ts';
+import { dressCommission, isJunk } from '../../src/sim/player.ts';
+import type { Item } from '../../src/sim/types.ts';
 import { cloneContent, trainedSave } from './helpers/content.ts';
 
 /*
@@ -79,5 +83,90 @@ describe('the hero against it', () => {
     g.player.equipment.trinket2 = it;
     expect(wornCommission(g)).toBe('trinket2');
     expect(carriedCommission(g)).toBeNull();
+  });
+});
+
+describe('dressCommission', () => {
+  const game = (s: Setup, zone: string): { g: Game; weak: Item; strong: Item; com: Item } => {
+    const save = { ...trainedSave(s.content, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }) };
+    const g = new Game({ seed: 3, content: s.content, save });
+    g.player.level = 60;
+    g.player.zone = zone;
+    g.player.autoEquip = true;
+    // Two real trinkets a warrior wears, the second worth more than the first.
+    const probe = new Game({ seed: 3, content: s.content, save: { ...save } });
+    probe.player.level = 60;
+    const gains = Object.values(s.content.items)
+      .filter((i) => i.slot === 'trinket' && i.id !== COMMISSION && (i.req ?? 0) <= 60)
+      .map((i) => ({ i, gain: bestSlot(probe.player, i as Item, s.content)?.gain ?? 0 }))
+      .filter((x) => x.gain > 0)
+      .sort((a, b) => a.gain - b.gain);
+    const weak = { ...gains[0].i } as Item;
+    const strong = { ...gains[gains.length - 1].i } as Item;
+    g.player.equipment.trinket = strong;
+    g.player.equipment.trinket2 = weak;
+    const com = { ...s.content.items[COMMISSION] } as Item;
+    g.player.bag.push(com);
+    return { g, weak, strong, com };
+  };
+  const other = (s: Setup) => s.content.zones.find((z) => z.id !== s.zone)!.id;
+
+  it('wears the commission in place of the lower-worth trinket in a commission place, and swaps back elsewhere', () => {
+    const s = setup();
+    const { g, weak, strong, com } = game(s, s.zone);
+    g.advance(CONFIG.tickMs);
+    const eq = g.player.equipment;
+    expect(Object.values(eq).map((x) => x?.id)).toContain(com.id);
+    expect(Object.values(eq).map((x) => x?.id)).toContain(strong.id);
+    expect(g.player.bag.map((x) => x.id)).toContain(weak.id);
+    expect(isJunk(g, weak)).toBe(false);
+    expect(isJunk(g, com)).toBe(false);
+    g.player.zone = other(s);
+    g.advance(CONFIG.tickMs);
+    expect(Object.values(g.player.equipment).map((x) => x?.id)).toContain(weak.id);
+    expect(g.player.bag.map((x) => x.id)).toContain(com.id);
+  });
+
+  it('does nothing with the option off, or during a fight', () => {
+    const s = setup();
+    const a = game(s, s.zone);
+    a.g.player.autoEquip = false;
+    dressCommission(a.g);
+    expect(a.g.player.bag.map((x) => x.id)).toContain(a.com.id);
+    const b = game(s, s.zone);
+    b.g.zone.fight = { combat: { over: false } } as never;
+    dressCommission(b.g);
+    expect(b.g.player.bag.map((x) => x.id)).toContain(b.com.id);
+    expect(b.g.player.equipment.trinket2?.id).toBe(b.weak.id);
+  });
+
+  it('in a dungeon run: stays worn where the tables want it, swaps back where they do not', () => {
+    const s = setup();
+    const want = s.content.dungeons.find((d) => d.id === s.dungeon)!;
+    const not = s.content.dungeons.find((d) => d.id !== s.dungeon)!;
+    const a = game(s, other(s));
+    a.g.mode = 'dungeon';
+    a.g.run = { dungeon: want } as never;
+    dressCommission(a.g);
+    expect(Object.values(a.g.player.equipment).map((x) => x?.id)).toContain(a.com.id);
+    const b = game(s, s.zone);
+    b.g.player.bag.length = 0;
+    b.g.player.equipment.trinket2 = b.com;
+    b.g.player.bag.push(b.weak);
+    b.g.mode = 'dungeon';
+    b.g.run = { dungeon: not } as never;
+    dressCommission(b.g);
+    expect(b.g.player.equipment.trinket2?.id).toBe(b.weak.id);
+    expect(b.g.player.bag.map((x) => x.id)).toContain(b.com.id);
+  });
+
+  it('takes the commission off into a free cell when no trinket waits in the bag', () => {
+    const s = setup();
+    const { g, com } = game(s, other(s));
+    g.player.bag.length = 0;
+    g.player.equipment.trinket2 = com;
+    dressCommission(g);
+    expect(g.player.equipment.trinket2).toBeUndefined();
+    expect(g.player.bag.map((x) => x.id)).toContain(com.id);
   });
 });
