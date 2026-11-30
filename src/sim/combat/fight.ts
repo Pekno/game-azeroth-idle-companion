@@ -10,7 +10,7 @@ import { diminish, drCategoryOf, isPvp, noteDrEnd } from './diminishing.ts';
 import { applyAura, auraKey, stackCap, groupRulesOf, crowdOf, crowdSpell, refresh, removeAura } from './auras.ts';
 import { absorb, absorbBonus, armorReduction, coefficient, healAmount, mitigate, pctMult, pointsRange, scalingLevel, spellDamage, spellPoints, takenFlat, weaponBlow, weaponDamage } from './damage.ts';
 import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAurasOn, modded, modsOf, NO_MODS, ppmChance } from './mods.ts';
-import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt } from './immunity.ts';
+import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
 import { alliesOf, compact, focusFoe, foeOf, healRank, interruptAt, looseFoe, pickTarget } from './rotation.ts';
@@ -1753,6 +1753,7 @@ class FightImpl implements Fight {
     // A foe immune to the spell's school: it lands nothing, before any roll (Classic's SPELL_MISS_IMMUNE).
     if (refusesSpell(caster, t, spell, this.sideOf)) {
       this.rec('immune', caster.id, t.id, spell.id, school);
+      this.spendWard(caster, t, spell);
       r = { ok: false, crit: false };
       rolls.set(t.id, r);
       return r;
@@ -2392,6 +2393,16 @@ class FightImpl implements Fight {
     for (const s of by.scripts ?? []) s.script.onEvent?.(this, by, to, ev, spell, crit, s.v, s.v2, dealt);
   }
 
+  /** A charged immunity (Fear Ward) that refused `spell` on `t` is one use shorter, and goes with its last; its priest is woken to lay it again. */
+  private spendWard(caster: Unit, t: Unit, spell: SpellDef, e?: Extract<SpellEffectDef, { kind: 'aura' }>): void {
+    const a = chargedWard(caster, t, spell, this.sideOf, e);
+    if (!a || a.charges === undefined) return;
+    if (--a.charges > 0) return;
+    this.unaura(t, a);
+    this.rec('fade', a.by, t.id, a.id, a.school);
+    refresh(t);
+  }
+
   /** A blow `to` blocked: each charged block aura on it (Shield Block, ProcCharges 1: CMaNGOS's block proc) is one use shorter, and goes with its last. */
   private spendBlockCharge(to: Unit): void {
     let spent = false;
@@ -2729,7 +2740,7 @@ class FightImpl implements Fight {
   private addAura(caster: Unit, t: Unit, spell: SpellDef, idx: number, e: Extract<SpellEffectDef, { kind: 'aura' }>, combo: number, forMs?: number): void {
     const now = this.now;
     // An immunity of the holder that covers this aura (a school, a mechanic, an aura kind, a dispel type): the aura is refused.
-    if (refusesAura(caster, t, spell, e, this.sideOf)) { this.rec('immune', caster.id, t.id, spell.id, e.school ?? spell.school); return; }
+    if (refusesAura(caster, t, spell, e, this.sideOf)) { this.rec('immune', caster.id, t.id, spell.id, e.school ?? spell.school); this.spendWard(caster, t, spell, e); return; }
     const periodic = (e.periodMs ?? 0) > 0 && (e.aura === 'dot' || e.aura === 'hot' || e.aura === 'periodicTrigger' || e.aura === 'manaRegen' || e.aura === 'manaLeech');
     const mods = modsOf(caster, spell);
     let amount = spellPoints(e, spell, caster.level, this.rng, combo, mods);
@@ -2753,7 +2764,7 @@ class FightImpl implements Fight {
     // (A totem's ranks carry no line: its aura's key is its name, so two shamans' Strength of Earth are one aura and the stronger one applies.)
     const aura: Aura = {
       id: spell.id, kind: e.aura, key: auraKey(caster.kind === 'totem' && !spell.line ? { ...spell, line: spell.name } : spell, idx, e.aura, caster.id), by: caster.id, target: t.id, until,
-      amount, school: e.school ?? spell.school, stacks: 1, misc: e.misc, pct: e.pct, spell, effect: idx, charges: e.charges,
+      amount, school: e.school ?? spell.school, stacks: 1, misc: e.misc, pct: e.pct, spell, effect: idx, charges: e.charges ?? K.immuneCharges[spell.id],
     };
     // An immunity is noticed `reactMs` after it lands (rotation.ts `noticed`).
     if (e.aura.startsWith('immune') || e.aura === 'reflect') aura.since = now;

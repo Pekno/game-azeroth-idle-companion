@@ -253,6 +253,11 @@ export const combat = {
   /** Longest fight `run` plays (ms). */
   maxMs: 600000,
   /**
+   * The charges an immunity aura holds that the world doesn't carry, spell id → count: Fear Ward (6346) absorbs the next fear (1.12), then fades
+   * (combat/immunity.ts `chargedWard`, fight.ts `spendWard`). The finding on CMaNGOS is in docs/sim/combat-engine.md « Immunities ».
+   */
+  immuneCharges: { 6346: 1 } as Readonly<Record<number, number>>,
+  /**
    * The classes' constants, Classic's: attack power `apPerLevel × L + apPerStr × str + apPerAgi × agi + apBase`, ranged
    * AP, the agility for 1 % crit at level 60, the intellect for 1 % spell crit at 60 and the base spell crit, the base dodge
    * and agility for 1 % dodge at 60, the parry (percent), mana per 2 s `base + spirit × perSpirit`.

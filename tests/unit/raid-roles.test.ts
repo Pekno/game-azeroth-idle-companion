@@ -99,12 +99,32 @@ describe('a raid brings its utility', () => {
     expect(wards.filter((u) => lines(u)[0] === 'Fear Ward')).toHaveLength(2);
     const tanks = f.party.filter((u) => u.role === 'tank' && u.kind !== 'pet');
     for (const t of tanks) expect(t.auras.some((a) => a.spell.line === 'Fear Ward' && a.kind === 'immuneMechanic'), t.name).toBe(true);
+    for (const t of tanks) expect(t.auras.find((a) => a.spell.line === 'Fear Ward')?.charges, t.name).toBe(1);
     const dps = f.party.filter((u) => u.role !== 'tank' && u.kind !== 'pet');
     expect(dps.some((u) => u.auras.some((a) => a.spell.line === 'Fear Ward'))).toBe(false);
     // A human priest has no Fear Ward, in a raid or in the book.
     const human = fight('humain', SKETCH.map(([c, r, n]) => [c, r, n]));
     expect(mates(human.f, 'Prêtre').some((u) => lines(u).includes('Fear Ward'))).toBe(false);
     expect(CONTENT.classSpells['Prêtre'].lines.find((l) => l.line === 'Fear Ward')?.races).toEqual(['nain']);
+  });
+
+  it('on Magmadar the first Panic spends the warded tank\'s Fear Ward, and its priest lays it again within the cooldown', () => {
+    const { g, f } = fight();
+    f.logOn = true;
+    const ward = (u: Unit) => u.auras.find((a) => a.spell.line === 'Fear Ward');
+    const warded = f.party.filter((u) => u.role === 'tank' && u.kind !== 'pet' && ward(u));
+    expect(warded.length).toBeGreaterThan(0);
+    let gone: Unit | undefined;
+    for (let ms = 0; ms < 120_000 && !gone; ms += CONFIG.tickMs) {
+      g.step();
+      gone = warded.find((u) => !ward(u));
+    }
+    expect(gone, 'a tank lost its ward').toBeDefined();
+    expect(f.log.some((r) => r.kind === 'immune' && r.to === gone!.id)).toBe(true);
+    const cd = CONTENT.spells[6346].cooldownMs ?? 0;
+    let back = false;
+    for (let ms = 0; ms < cd + 6000 && !back; ms += CONFIG.tickMs) { g.step(); back = !!ward(gone!); }
+    expect(back).toBe(true);
   });
 
   it('a Horde raid plants Tremor Totem, the first shaman of each group of five', () => {
