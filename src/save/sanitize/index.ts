@@ -2,6 +2,7 @@ import type { Content } from '../../content/types.ts';
 import type { SaveV4 } from '../schema.ts';
 import { sanitizeArtisans } from './artisans.ts';
 import { sanitizeBag } from './bag.ts';
+import { sanitizeCalendar } from './calendar.ts';
 import { sanitizeCombatState } from './combat-state.ts';
 import { prelude } from './context.ts';
 import { sanitizeCrafting } from './crafting.ts';
@@ -60,6 +61,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeCombatState(c),
     // Added since the split: new sanitizers here, in alphabetical order.
     ...sanitizeArtisans(c),
+    ...sanitizeCalendar(c),
     ...sanitizeDummy(c),
     ...sanitizeHabit(c),
     ...sanitizeTalents(c),

@@ -329,6 +329,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     attuned: [...p.attuned],
     mount: p.mount,
     raidLocks: Object.fromEntries(Object.entries(p.raidLocks).map(([id, l]) => [id, { ...l, down: [...l.down] }])),
+    calendar: { nextId: p.calendar.nextId, events: p.calendar.events.map((e) => ({ ...e })) },
     dkp: p.dkp,
     lootLog: p.lootLog.map(({ item, who, how, trip, kind, place }) => ({ item, who, how, trip, kind, place })),
     trips: p.trips,

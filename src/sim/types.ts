@@ -457,6 +457,28 @@ export const LOOT_RULES: readonly LootRule[] = ['dkp', 'master'];
  * time's), the bosses down that week (their indices in the raid's `bosses`), and whether the week's attempt is over
  * (`ended`: the last boss's chest, or CONFIG.raid.tries wipes on a boss). A lock of another week is no lock.
  */
+/** One event of the guild calendar (sim/calendar.ts): a raid night at an instant, with the local offset it was planned in. */
+export interface CalendarEvent {
+  id: number;
+  kind: 'raid';
+  raidId: string;
+  /** The event's instant, ms (the wall clock the UI read, carried by the `planEvent` command). */
+  at: number;
+  /** The local offset in minutes when planned (the sim never learns the zone by itself). */
+  tz: number;
+  /** The ISO week of the lockout, from `at` and `tz`. */
+  weekId: string;
+  repeat?: true;
+  done?: true;
+  missed?: true;
+}
+
+/** The hero's calendar, saved (Player.calendar). */
+export interface CalendarSave {
+  nextId: number;
+  events: CalendarEvent[];
+}
+
 export interface RaidLock {
   weekId: string;
   down: number[];
@@ -561,6 +583,8 @@ export interface Player {
   mount: MountTier;
   /** The raids' weekly lockouts, by raid id (sim/raid.ts). */
   raidLocks: Record<string, RaidLock>;
+  /** The guild calendar: raid nights planned on real dates (sim/calendar.ts). */
+  calendar: CalendarSave;
   /** The hero's raid points (the guild's DKP rule), like each member's MemberSave.dkp. */
   dkp: number;
   /** The loot history (« Butin » tab of the Aventure window), newest first, CONFIG.loot.logMax at most: the save keeps it. */

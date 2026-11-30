@@ -132,6 +132,7 @@ export function defaultSave(content: Content): SaveV4 {
     attuned: [],
     mount: 0,
     raidLocks: {},
+    calendar: { nextId: 1, events: [] },
     dkp: 0,
     role: soloStyle(classRoles(content, H.defaultClass)),
     respecs: 0,
@@ -568,6 +569,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     mount: s.mount === 1 || s.mount === 2 ? s.mount : 0,
     // The raids' lockouts and the hero's DKP (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     raidLocks: Object.fromEntries(Object.entries(s.raidLocks ?? {}).map(([id, l]) => [id, { ...l, down: [...l.down] }])),
+    calendar: { nextId: s.calendar?.nextId ?? 1, events: (s.calendar?.events ?? []).map((e) => ({ ...e })) },
     dkp: s.dkp ?? 0,
     // The loot history: the items as the world knows them, the places the world has (a hand-made save may name others),
     // CONFIG.loot.logMax at most. Its times are the session's: an entry of the save has none (-1).

@@ -7,6 +7,7 @@ import type { Game } from '../sim/game.ts';
 import { className } from '../sim/hero.ts';
 import { gsText, lockFor, lockedOut, nextRaid, raidBlock, raidReadiness, seatsText, shadowSeatWanted, type RaidRun } from '../sim/raid.ts';
 import { thousands } from '../sim/text.ts';
+import { isoWeekAt } from '../sim/calendar.ts';
 import type { ClassId } from '../sim/types.ts';
 import { esc, gsColor } from './kit.ts';
 import type { App } from './types.ts';
@@ -19,12 +20,7 @@ import type { App } from './types.ts';
 
 /** The ISO week of a wall-clock time, « 2026-W43 » (weeks start on Monday; the week of the year's first Thursday is W01). */
 export function isoWeek(ms: number): string {
-  const d = new Date(ms);
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay() || 7));
-  const y = t.getUTCFullYear();
-  const w = Math.ceil(((t.getTime() - Date.UTC(y, 0, 1)) / 86_400_000 + 1) / 7);
-  return `${y}-W${String(w).padStart(2, '0')}`;
+  return isoWeekAt(ms, -new Date(ms).getTimezoneOffset());
 }
 
 /** This week, for the lockouts. */
