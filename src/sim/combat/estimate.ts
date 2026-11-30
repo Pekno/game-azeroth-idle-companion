@@ -1,4 +1,4 @@
-import type { SpellDef, SpellEffectDef } from '../../content/types.ts';
+import type { ProcEvent, SpellDef, SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { armorReduction, coefficient, dumpPower, healAmount, pointsRange, scalingLevel, spellDamage, spellPower, ticksOf, weaponBlow } from './damage.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
@@ -33,25 +33,30 @@ function tableFactor(t: MeleeTable, crit: number, blockLoss: number): number {
  * withTotems; a unit's own imbue is a buff resolved at the pull and not applied here): Rockbiter's points on every blow,
  * Windfury's extra attacks (a landed blow's chance, each one carrying the enchant's points) and Flametongue's fire per landed blow.
  */
+/** The blows of a weapon's white swings that land: the table, the share of the swings that land (`landed`), the share of those that crit, the swings a second. */
+function whiteRates(u: Unit, vs: Unit, w: WeaponStats, opts: { offHand?: boolean; ranged?: boolean; hasteAdd?: number }): { t: MeleeTable; landed: number; crit: number; swings: number } {
+  const t = meleeTable(u, vs, { white: !opts.ranged, ranged: opts.ranged, offHand: opts.offHand });
+  const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
+  const haste = (opts.ranged ? u.stats.rangedHaste : u.stats.haste) + (opts.hasteAdd ?? 0);
+  return { t, landed, crit: landed > 0 ? t.p.crit / landed : 0, swings: (1 + haste) / (w.speedMs / 1000) };
+}
+
 function whiteDps(u: Unit, vs: Unit, w: WeaponStats, opts: { offHand?: boolean; ranged?: boolean; apBonus?: number; hasteAdd?: number }): number {
   const speed = w.speedMs / 1000;
   const en = !opts.offHand && !opts.ranged ? u.enchant : null;
   // (A creature's dump damage holds its own attack power, as weaponDamageAt: only a change of it counts.)
   const power = (opts.ranged ? u.stats.rap + (opts.apBonus ?? 0) : u.stats.ap + (en && en.extraAttacks === 0 ? en.ap : 0)) - dumpPower(u, !!opts.ranged);
   const avg = ((w.min + w.max) / 2 + (power / 14) * speed) * u.swingK * (opts.offHand ? K.offHandDamage * (1 + u.stats.offHandPct / 100) : 1);
-  const t = meleeTable(u, vs, { white: !opts.ranged, ranged: opts.ranged, offHand: opts.offHand });
+  const { t, landed, swings } = whiteRates(u, vs, w, opts);
   const through = tableFactor(t, whiteCritMult(u, !!opts.ranged), avg > 0 ? vs.stats.blockValue / avg : 0);
   // A flat cut (Stoneskin Totem, Windwall's on a ranged blow) comes off every blow that lands, crit or not (fight.ts strike).
-  const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
   const cut = -((vs.stats.damageTakenFlat.physical ?? 0) + (opts.ranged ? vs.stats.rangedTakenFlat : 0)) * landed;
-  const haste = (opts.ranged ? u.stats.rangedHaste : u.stats.haste) + (opts.hasteAdd ?? 0);
   // (A wand's school: its damage is cut by the foe's resistance, not its armor, and by the school's damage done.)
   const school = w.school ?? 'physical';
   // (A foe that holds an immunity to the blow's school takes none of it: fight.ts whiteSwing.)
   if (damageImmune(vs, school)) return 0;
   const done = 1 + ((u.stats.damageDone.all ?? 0) + (school === 'physical' ? 0 : (u.stats.damageDone[school] ?? 0))) / 100;
   const mitigation = school === 'physical' ? 1 - armorReduction(vs.stats.armor, u.level) : 1 - resistFraction(u, vs, school);
-  const swings = (1 + haste) / speed;
   let dps = (Math.max(0, avg * through - cut) * mitigation * swings) * done * (u.scripts ? damageMult(u, vs, undefined) : 1);
   if (en) {
     const extra = en.extraAttacks > 0 ? landed * (en.chance / 100) * en.extraAttacks : 0;
@@ -174,8 +179,40 @@ const plays = (u: Unit, r: Resolved, melee = false): boolean => {
   return melee ? !(s.minRange > 0) : !(s.dmgClass === 'melee' || s.onNextSwing);
 };
 
+/** How often a fight event fires for a unit: `rate` a second, `crit` the share of them that crit (the proc matching of a later step reads it). */
+export interface EventLine {
+  ev: ProcEvent;
+  rate: number;
+  crit: number;
+  spell?: SpellDef;
+  speedMs?: number;
+  hand?: 'main' | 'off' | 'ranged';
+}
+
+/** The event lines a spell line makes at `rate` casts a second: its landed blows (melee, ranged or magic), its dot's ticks, its cast. */
+function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLine[]): void {
+  const dmg = s.effects.find((x) => x.kind === 'damage' && !x.aoe && !(x.chain && x.chain > 1));
+  const wp = s.effects.find((x) => x.kind === 'weapon');
+  const phys = s.dmgClass === 'melee' || s.dmgClass === 'ranged';
+  if (dmg || wp) {
+    if (phys || wp) {
+      const t = spellTable(u, vs, s);
+      const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
+      out.push({ ev: s.dmgClass === 'ranged' ? 'rangedHit' : 'meleeHit', rate: rate * landed, crit: landed > 0 ? t.p.crit / landed : 0, spell: s });
+    } else {
+      const land = !rollsHit(s) ? 1 : spellHit(u, vs, s);
+      out.push({ ev: 'spellHit', rate: rate * land, crit: Math.min(1, critChance(u, s) / 100), spell: s });
+    }
+  }
+  const dot = s.effects.find((x) => x.kind === 'aura' && x.aura === 'dot' && x.target === 'enemy');
+  if (dot && dot.kind === 'aura') out.push({ ev: 'periodic', rate: rate * ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s)), crit: 0, spell: s });
+  out.push({ ev: 'cast', rate, crit: 0, spell: s });
+}
+
 /** What a unit does in a fight, in the terms the estimate solves: a white rate, spell rates and the pools that bound them. */
 export interface Profile {
+  /** The fight events the unit makes a second (white and yellow hits, dot ticks, casts), with their crit share: what its talents' procs fire on. */
+  events: EventLine[];
   /** White blows per second. */
   white: number;
   /**
@@ -278,11 +315,15 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   // (The ranged blows carry the foe's mark, Hunter's Mark's attack power; `melee` and `ranged` add haste to the hands' own, a short buff's.)
   const mark = markOf(u, vs);
   // (`blows`, when asked: the swings of each hand, a blow's damage and the seconds between two: Profile.blows.)
-  const whiteOf = (hasteMelee: number, hasteRanged: number, blows?: Array<{ amount: number; every: number }>): number => {
+  const whiteOf = (hasteMelee: number, hasteRanged: number, blows?: Array<{ amount: number; every: number }>, lines?: EventLine[]): number => {
     let w = 0;
     const hand = (wp: WeaponStats, o: { offHand?: boolean; ranged?: boolean; apBonus?: number }, hasteAdd: number): void => {
       const d = whiteDps(u, vs, wp, { ...o, hasteAdd });
       w += d;
+      if (lines && d > 0) {
+        const r = whiteRates(u, vs, wp, { ...o, hasteAdd });
+        lines.push({ ev: o.ranged ? 'rangedHit' : 'meleeHit', rate: r.swings * r.landed, crit: r.crit, speedMs: wp.speedMs, hand: o.ranged ? 'ranged' : o.offHand ? 'off' : 'main' });
+      }
       if (blows && d > 0) {
         const every = wp.speedMs / 1000 / Math.max(0.2, 1 + (o.ranged ? st.rangedHaste : st.haste));
         blows.push({ amount: d * every, every });
@@ -297,8 +338,10 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     return w;
   };
   const blows: Array<{ amount: number; every: number }> = [];
-  const white = whiteOf(0, 0, blows);
-  const p: Profile = { white, blows, free: 0, mana: 0, manaRate: 0, pool: 0, refill: 0, prelude: 0, lag: 0, lagLines: [], steps: [], bursts: [], threat: [], hold: [], fillerDps: 0 };
+  const events: EventLine[] = [];
+  const white = whiteOf(0, 0, blows, events);
+  const whiteLines = events.length;
+  const p: Profile = { white, blows, events, free: 0, mana: 0, manaRate: 0, pool: 0, refill: 0, prelude: 0, lag: 0, lagLines: [], steps: [], bursts: [], threat: [], hold: [], fillerDps: 0 };
   if (u.kind === 'mob' || (u.kind === 'pet' && !u.rotation.length)) return p;
   const k = regenOf(u);
   const regen = u.manaMax > 0 ? (k ? ((k.base + st.spi * k.perSpirit) / (K.regenMs / 1000)) * K.estimate.regenShare : 0) + st.mp5 / 5 : 0;
@@ -436,6 +479,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       if (c > 0 && pool !== 'mana') casts = Math.min(casts, Math.max(0, income[pool]) / c);
       if (pool !== 'mana') income[pool] -= casts * c;
       if (pool === 'mana') { p.mana += extra * casts; p.manaRate += casts * c; } else swingExtra += extra * casts;
+      spellEvents(u, vs, s, casts, events);
       continue;
     }
     const sec = ex.cycleMs / 1000;
@@ -455,6 +499,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (rate <= 0) continue;
     if (sharing) catRate.set(sharing, (catRate.get(sharing) ?? 0) + rate);
     if (pool !== 'mana') income[pool] -= rate * c;
+    spellEvents(u, vs, s, rate, events);
     freeT -= rate * sec;
     if (ex.dotAmount > 0) {
       const delay = elapsed + (ex.dotStartMs + ex.dotPeriodMs / 2) / 1000;
@@ -482,6 +527,8 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   p.white *= Math.max(0, 1 - Math.min(1, casting));
   for (const b of p.bursts) b.dps *= Math.max(0, 1 - Math.min(1, casting));
   for (const b of p.blows) b.every /= Math.max(0.05, 1 - Math.min(1, casting));
+  // (The same factors on the event lines: the casting share holds the white ones back, the Mend channels all of them.)
+  for (let i = 0; i < whiteLines; i++) events[i].rate *= Math.max(0, 1 - Math.min(1, casting));
   // Regen eases the mana rate (it never pays all of it).
   p.manaRate = Math.max(0, p.manaRate + totemCost - regen - totemMana);
   // The channels of the pet's heal (withMend) hold the unit back for their share of the fight: nothing else is dealt or cast meanwhile.
@@ -496,6 +543,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     for (const b of p.bursts) b.dps *= k;
     for (const b of p.blows) b.every /= k;
     for (const l of p.lagLines) l.dps *= k;
+    for (const l of events) l.rate *= k;
     p.manaRate = p.manaRate * k + mend.mana;
   }
   return p;
