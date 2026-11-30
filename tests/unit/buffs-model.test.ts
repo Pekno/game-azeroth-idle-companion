@@ -5,7 +5,7 @@ import { BASE, CLIENT, CONTENT, trainedSave } from './helpers/content.ts';
 import { Game } from '../../src/sim/game.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { riding } from '../../src/sim/zone.ts';
-import { auraSignature, DEBUFF_COLOR, heroOrder, mountBonus, mountIconName, PARTY_AURAS, PARTY_DEBUFFS, partyOrder, TARGET_DEBUFFS, targetOrder, timeText } from '../../src/ui/buffs-model.ts';
+import { auraSignature, DEBUFF_COLOR, heroOrder, mountBonus, mountIconName, PARTY_AURAS, PARTY_DEBUFFS, partyOrder, TARGET_DEBUFFS, targetOrder, clockText, timeText } from '../../src/ui/buffs-model.ts';
 
 const aura = (id: number, debuff: boolean, stacks = 1): AuraView => ({ spell: { id } as SpellDef, left: null, debuff, by: '', stacks });
 
@@ -19,6 +19,13 @@ describe('buff frame model', () => {
     expect(timeText(180_000)).toBe('3 m');
     expect(timeText(3_600_000)).toBe('1 h');
     expect(timeText(3_600_001)).toBe('2 h');
+  });
+  it('writes a wait as m:ss, rounded up', () => {
+    expect(clockText(42_000)).toBe('0:42');
+    expect(clockText(6_001)).toBe('0:07');
+    expect(clockText(65_000)).toBe('1:05');
+    expect(clockText(0)).toBe('0:00');
+    expect(clockText(-5)).toBe('0:00');
   });
   it('puts buffs before debuffs for the hero and the reverse for the target, keeping the engine order', () => {
     const a = [aura(1, true), aura(2, false), aura(3, true), aura(4, false)];

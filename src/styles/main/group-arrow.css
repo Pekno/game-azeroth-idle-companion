@@ -7,4 +7,7 @@
 /* the trip to the inn and the ghost run move the arrow frame by frame (it jumps to the inn) */
 .trip.live :is(.tok,.trf){transition:none}
 .tcap{flex:1;min-width:0;height:13px;line-height:13px;font-size:12px;text-align:center;color:#c8b48a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcap.timed{display:flex;justify-content:center;gap:4px}
+.tcap.timed .tcw{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tcap.timed :is(.tn,.tct){flex:none;font-variant-numeric:tabular-nums}
 .tn{font-size:13px;color:var(--gold);font-variant-numeric:tabular-nums;font-weight:400}
