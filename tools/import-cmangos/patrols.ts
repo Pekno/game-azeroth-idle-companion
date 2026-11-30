@@ -1,3 +1,4 @@
+// Note: dungeons.ts imports this file back; both uses of AGGRO_LINK are inside functions, so the cycle is harmless.
 import { AGGRO_LINK } from './dungeons.ts';
 import type { DungeonInput, InstSpawn, P3 } from './dungeons.ts';
 

@@ -1220,7 +1220,8 @@ function win(g: Game): void {
   const others = new Map<string, Array<{ it: Item; n: number }>>();
   // The hero's skinning of the corpses (nothing at all for a hero without the profession).
   const patrolSkins = patrol.mobs.flatMap((m) => (m.skin ? [{ skin: m.skin, n: m.n }] : []));
-  skinCorpses(g, [...skinsOf(n, f.taken), ...(f.inc === 'leeroy' ? skinsOf(r.map.route[r.i + 1], f.takenNext) : []), ...patrolSkins], patrolSkins.length ? Math.max(level, patrol.level) : level, mine, round);
+  skinCorpses(g, [...skinsOf(n, f.taken), ...(f.inc === 'leeroy' ? skinsOf(r.map.route[r.i + 1], f.takenNext) : [])], level, mine, round);
+  if (patrolSkins.length) skinCorpses(g, patrolSkins, patrol.level, mine, round);
   const sayOthers = () => {
     for (const [name, list] of others) g.say([`${name} reçoit `, ...listSegs(list), '.'], 'faint', 'loot');
   };

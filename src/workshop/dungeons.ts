@@ -101,9 +101,9 @@ const packSize = (p: DungeonDef['packs'][number]): number => p.mobs.reduce((a, m
 
 /** A handle's reach, in screen pixels (the canvas is shown smaller than its 1002 pixels). */
 const HIT = 14;
-/** Dot colors: a normal creature dim, an elite red, a pack's monster violet, a boss red with a gold ring. */
 /** The patrols' paths and their walkers' diamonds. */
 const PATH_COL = '#5fd0c8';
+/** Dot colors: a normal creature dim, an elite red, a pack's monster violet, a boss red with a gold ring. */
 const DOT = { normal: 'rgba(200,208,224,.6)', elite: '#e05a4a', pack: '#b58cff', boss: '#e05a4a', ring: '#ffd36b' } as const;
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 

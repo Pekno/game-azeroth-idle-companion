@@ -108,12 +108,12 @@ export interface ArenaOpts {
 /** The fight time a patrol's fight was first drawn at (a fight resumed past the patrol's walk keeps the 700 ms fade). */
 const firstSeen = new WeakMap<object, number>();
 
-/** Draws the run's fight (or its wipe) and fills `v.plates` and `v.impacts`, like the zone scene. */
 /** The creature ids of a joining patrol still to come: each kind `n` times, in the patrol's own order. */
 export function comingIdsOf(def: PatrolDef): string[] {
   return def.mobs.flatMap((m) => Array.from({ length: m.n }, () => m.id));
 }
 
+/** Draws the run's fight (or its wipe) and fills `v.plates` and `v.impacts`, like the zone scene. */
 export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView, o: ArenaOpts): void {
   v.plates.length = 0;
   v.impacts.length = 0;
