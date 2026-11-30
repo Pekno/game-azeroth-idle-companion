@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { barCells, bookRows, bookTabs, highestRank, linesFor, PAGE_ROWS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
+import { barCells, BOOK_GRID, bookCells, bookRows, bookTabs, cellRect, dropAction, highestRank, linesFor, PAGE_CELLS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { knownSet } from '../../src/sim/known.ts';
 import { Game } from '../../src/sim/game.ts';
 import { withTalents } from './helpers/talents.ts';
 import { NO_TOTEM, setTotem } from '../../src/sim/totems.ts';
 
 /*
  * The action bar's cells and the spellbook's pages as data (ui/spellbook-model.ts): a line at the highest rank known, a
- * greyed one with its level, the rows in level order, eleven to a page, and where each sits on the bar.
+ * greyed one with its level, the rows in level order, twelve to a page, and where each sits on the bar.
  */
 
 const lines = linesFor(CONTENT, 'Mage');
@@ -80,10 +81,10 @@ describe('the spellbook’s rows and pages', () => {
     expect(other.first).toBe(other.line.ranks[0]);
   });
 
-  it('puts eleven rows on a page (the twelfth slot is the arrows), and an empty class still has one page', () => {
+  it('puts twelve cells on a page, and an empty class still has one page', () => {
     const rows = Array.from({ length: 30 }, (_, i) => i);
     const p = pages(rows);
-    expect(p.map((x) => x.length)).toEqual([PAGE_ROWS, PAGE_ROWS, 8]);
+    expect(p.map((x) => x.length)).toEqual([PAGE_CELLS, PAGE_CELLS, 6]);
     expect(pages([])).toEqual([[]]);
     expect(pages(rows, 10)).toHaveLength(3);
   });
@@ -111,7 +112,7 @@ describe('the totems tab', () => {
     expect(all.length).toBeGreaterThanOrEqual(elements.length);
     expect(all.flat()).toEqual(rows);
     for (const page of all) {
-      expect(page.length).toBeLessThanOrEqual(PAGE_ROWS);
+      expect(page.length).toBeLessThanOrEqual(PAGE_CELLS);
       expect(new Set(page.map((r) => r.element)).size).toBe(1);
     }
     // Every element's first page opens on « Par défaut » and its last closes on « Aucun ».
@@ -157,5 +158,60 @@ describe('the book’s tabs', () => {
     linesFor(c, 'Mage').find((l) => l.line === 'Frostbolt')!.tree = tab;
     expect(bookTabs(c, 'Mage', 'Humain', learned('Mage', ['Frostbolt']))).toEqual(['general', tab, 'professions']);
     expect(bookTabs(c, 'Mage', 'Humain', learned('Mage', ['Fireball']))).toEqual(['general', 'professions']);
+  });
+});
+
+describe('the book’s cells', () => {
+  const known = (cls: string, names: string[]) => allOf(cls, names);
+  const bookOf = (cls: string, race: string, k: Set<number>, bar: (string | null)[] = []) => bookCells(CONTENT, cls, race, k, bar, 'general');
+
+  it('lists only the learned lines, each at its highest rank', () => {
+    const fb = lines.find((l) => l.line === 'Fireball')!;
+    expect(bookOf('Mage', 'Humain', new Set())).toEqual([]);
+    const cells = bookOf('Mage', 'Humain', new Set([fb.ranks[0].id, fb.ranks[1].id]));
+    expect(cells.map((c) => c.line.line)).toEqual(['Fireball']);
+    expect(cells[0].spell.id).toBe(fb.ranks[1].id);
+    expect(cells[0].sub).toBe('Rang 2');
+  });
+
+  it('tells a rotation line, a posture and a utility apart, with the slot on the bar', () => {
+    const cells = bookOf('Mage', 'Humain', known('Mage', ['Fireball', 'Frost Armor', 'Conjure Water']), ['Fireball']);
+    const by = (n: string) => cells.find((c) => c.line.line === n);
+    expect(by('Fireball')).toMatchObject({ kind: 'rotation', slot: 0 });
+    expect(by('Frost Armor')).toMatchObject({ kind: 'posture', slot: null });
+    const conj = cells.find((c) => c.kind === 'utility');
+    expect(conj?.sub.startsWith('Hors combat')).toBe(true);
+  });
+
+  it('covers every learned non-totem non-poison line of a level-20 mage exactly once over the tabs', () => {
+    const save = trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Mage' });
+    const g = new Game({ content: CONTENT, seed: 5, save: { ...save, level: 20 } });
+    const kn = knownSet(g.player);
+    const tabs = bookTabs(CONTENT, 'Mage', g.player.race, kn).filter((t) => t !== 'professions');
+    const got = tabs.flatMap((t) => bookCells(CONTENT, 'Mage', g.player.race, kn, [], t).map((c) => c.line.line));
+    const want = linesFor(CONTENT, 'Mage').filter((l) => highestRank(l, kn) && (!l.races || l.races.includes(g.player.race))).map((l) => l.line);
+    expect([...got].sort()).toEqual([...want].sort());
+    expect(new Set(got).size).toBe(got.length);
+  });
+
+  it('puts twelve cells on a page and the last one inside the frame’s page area', () => {
+    expect(BOOK_GRID.cols * BOOK_GRID.rows).toBe(PAGE_CELLS);
+    const [x, y, w, h] = cellRect(PAGE_CELLS - 1);
+    expect(x).toBeGreaterThanOrEqual(24);
+    expect(y).toBeGreaterThanOrEqual(80);
+    expect(x + w).toBeLessThanOrEqual(24 + 312);
+    expect(y + h).toBeLessThanOrEqual(80 + 340);
+  });
+});
+
+describe('dropAction', () => {
+  it('places a line on a slot or on the first free one, swaps two slots, removes a slot dragged off', () => {
+    expect(dropAction({ line: 'Fireball' }, { slot: 3 }, [4])).toEqual({ type: 'placeSpell', line: 'Fireball', slot: 3 });
+    expect(dropAction({ line: 'Fireball' }, 'bar', [4, 5])).toEqual({ type: 'placeSpell', line: 'Fireball', slot: 4 });
+    expect(dropAction({ line: 'Fireball' }, 'bar', [])).toBeNull();
+    expect(dropAction({ slot: 1 }, { slot: 2 }, [])).toEqual({ type: 'swapSlots', a: 1, b: 2 });
+    expect(dropAction({ slot: 1 }, { slot: 1 }, [])).toBeNull();
+    expect(dropAction({ slot: 1 }, 'off', [])).toEqual({ type: 'removeSlot', slot: 1 });
+    expect(dropAction({ line: 'Fireball' }, 'off', [])).toBeNull();
   });
 });

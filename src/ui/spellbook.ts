@@ -17,7 +17,7 @@ import { frameClose, frameTitle, ringImg } from './frame.ts';
 import { artImg, at, esc, frameImg } from './kit.ts';
 import { renderBar } from './menubar.ts';
 import { autoPick, NONE_TIP, waitingWhy } from './posture-model.ts';
-import { bookRows, PAGE_ROWS, pages, poisonPages, totemPages, type BookRow, type PoisonRow, type TotemRow } from './spellbook-model.ts';
+import { bookRows, PAGE_CELLS, pages, poisonPages, totemPages, type BookRow, type PoisonRow, type TotemRow } from './spellbook-model.ts';
 import type { App } from './types.ts';
 
 /*
@@ -294,7 +294,7 @@ export function spellbookFramed(app: App, f: Art): string {
     rowsHTML = all[page].map((r, i) => poisonRowHTML(g, r, A[`slot${i + 1}`])).join('');
   } else {
     // The posture, totem and poison lines are on the other tabs: the spells here are the rotation's, the utilities' and the road's.
-    const all = pages(bookRows(g.content, p.cls, known, bar).filter((r) => (!r.line.races || r.line.races.includes(p.race)) && !r.uses.has('posture') && !r.uses.has('totem') && !r.uses.has('poison')));
+    const all = pages(bookRows(g.content, p.cls, known, bar).filter((r) => (!r.line.races || r.line.races.includes(p.race)) && !r.uses.has('posture') && !r.uses.has('totem') && !r.uses.has('poison')), PAGE_CELLS - 1);
     page = app.ui.bookPage = Math.min(app.ui.bookPage, all.length - 1);
     count = all.length;
     rowsHTML = all[page]
@@ -341,7 +341,7 @@ export function spellbookFramed(app: App, f: Art): string {
     head +
     rowsHTML +
     // The foot strip on the page's last slot, the pager under it at the very bottom.
-    `<div class="brot" style="${at(A[`slot${PAGE_ROWS + 1}`])}" data-stip="${esc(hint)}">${foot}</div>` +
+    `<div class="brot" style="${at(A[`slot${PAGE_CELLS}`])}" data-stip="${esc(hint)}">${foot}</div>` +
     pager(page, count, A.rotation)
   );
 }
