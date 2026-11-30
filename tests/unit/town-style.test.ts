@@ -99,7 +99,7 @@ describe('the banners’ marks', () => {
     const all = Object.values(crests).map((c) => c.bitmap[0].length);
     const widths: Record<string, number[]> = {
       trainer: [12], // the plain cloth
-      guild: all,
+      registrar: all,
       emissary: all,
     };
     for (const [key, info] of Object.entries(INFO as Record<string, { marks: { banner?: number[] } }>)) {
