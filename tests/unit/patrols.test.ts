@@ -300,6 +300,8 @@ describe('a joined patrol skins at its own level', () => {
     const asks = res.lines.filter((l) => l.includes('pour dépecer'));
     expect(asks).toHaveLength(1);
     expect(asks[0]).toContain('(300)');
+    // The pack's corpses are skinned (the old single gate of 300 refused the whole list and skinned nothing).
+    expect(res.lines.some((l) => l.includes('Tu dépèces'))).toBe(true);
   });
 });
 
