@@ -120,9 +120,10 @@ describe('the auras', () => {
     };
     const skin = taken('Stoneskin Totem');
     const bare = taken('none');
-    expect(skin.blows).toBe(bare.blows);
+    // The DPS shaman now stands in melee (the melee-shaman change), so his swings move the fight's rolls a little: the blow counts may differ by one, and the cut is read per blow.
+    expect(Math.abs(skin.blows - bare.blows)).toBeLessThanOrEqual(1);
     expect(skin.blows).toBeGreaterThan(5);
-    expect(skin.taken).toBeLessThan(bare.taken);
+    expect(skin.taken / skin.blows).toBeLessThan(bare.taken / bare.blows);
   });
 
   it('Healing Stream ticks every 2 s and Mana Spring gives mana every 2 s, on a permanent aura', () => {
