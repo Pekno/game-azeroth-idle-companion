@@ -22,7 +22,7 @@
  * units; its slowest seed, one 1→60 climb, 306 s, sets the wall). Every sim rule that can move XP, gold, loot, fights or
  * zone play names it, and integrate compares it with the base's own run (local/workflow/main-vNN-climb.json).
  */
-export const HEAVY_BLOCKS: readonly string[] = ['set', 'raid', 'offline', 'professions', 'reputation', 'pvp'];
+export const HEAVY_BLOCKS: readonly string[] = ['set', 'plateau', 'raid', 'offline', 'professions', 'reputation', 'pvp'];
 
 /** The blocks run when a sim file matches no rule: does the sim still produce sane zone, fight and dungeon numbers. */
 export const DEFAULT_SIM_BLOCKS: readonly string[] = ['zone', 'combat', 'dungeons'];

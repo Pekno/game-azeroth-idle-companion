@@ -13,8 +13,8 @@ import { simulateWith, type SimResult } from '../dungeon-routes/simulate.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, GEAR_LENGTHS, OFFSPEC_ARMS,
   bossAgg, bossSeed, classGearHero, CLIMB_CAP_H, climbAgg, climbSeed, dungeonAgg, dungeonSeed, gearHero, guildGearAgg, guildGearSeed, makeDoll, mealHero, RAID_SKILLED, RAID_NOOB, SKILLED_GUILD, memo, offSpecAgg, offSpecSeed, offlineAgg, offlineFresh, offlineGuild, offlineRunSeed, offlineSeed, offlineSeriesSeed,
-  combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
-  type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildGearSeed, type PvpEvenSeed, type PvpGankerSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
+  combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
+  type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildGearSeed, type PlateauSeed, type PvpEvenSeed, type PvpGankerSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
 } from './lib.ts';
 
 /** A measure resolved for a Ctx: its units, how to play one, and how to put the units' raws together. */
@@ -253,6 +253,8 @@ function build(c: Ctx, id: string): Resolved {
     }
     case 'set':
       return perSeed(c, (s) => setSeed(c, a[0] === 'wish', s), (raws) => setAgg(c, raws as Array<SetSeed | null>));
+    case 'plateau':
+      return perSeed(c, (s) => plateauSeed(c, s), (raws) => plateauAgg(raws as PlateauSeed[]), c.plateauSeeds);
     case 'rep':
       return perSeed(c, (s) => repSeed(c, s), (raws) => repAgg(c, raws as Array<RepSeed | null>));
     case 'rares':
@@ -382,4 +384,4 @@ function sandboxMeasure(c: Ctx): Resolved {
 }
 
 /** Every measure id a Ctx's blocks could need is built on demand; this lists the kinds, for the guard test. */
-export const MEASURE_KINDS = ['zone', 'dj', 'traits', 'set', 'rep', 'rares', 'zoneAt', 'climb', 'raid', 'offline', 'offrun', 'offseries', 'guildGear', 'offspec', 'prof', 'combat', 'build', 'pvp', 'bosses', 'routes', 'repfarm', 'craftsolo', 'craftraid', 'sandbox'] as const;
+export const MEASURE_KINDS = ['zone', 'dj', 'traits', 'set', 'plateau', 'rep', 'rares', 'zoneAt', 'climb', 'raid', 'offline', 'offrun', 'offseries', 'guildGear', 'offspec', 'prof', 'combat', 'build', 'pvp', 'bosses', 'routes', 'repfarm', 'craftsolo', 'craftraid', 'sandbox'] as const;

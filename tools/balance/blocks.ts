@@ -31,6 +31,7 @@ import {
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
 } from './lib.ts';
+import type { PlateauResult } from './lib.ts';
 import { aggregate, BAG_ROWS, BAGS_LEVEL, BAGS_STEPS, STEP_HEROES, type Raws } from './measures.ts';
 import type { SimResult } from '../dungeon-routes/simulate.ts';
 
@@ -1015,6 +1016,26 @@ export const BLOCKS: BlockDef[] = [
             out.metric(`set.byDungeon.${d.id}.won`, `${d.id}: pieces won there`, d.won, { col: 'pieces won' });
           });
         }
+      });
+    },
+  },
+  {
+    id: 'plateau',
+    title: 'The level-60 plateau',
+    flags: ['plateau', 'plateauHours', 'plateauSeeds'],
+    needs: (c) => (c.plateauOn ? ['plateau'] : []),
+    render(c, raws, out) {
+      if (!c.plateauOn) return;
+      const r = aggregate<PlateauResult>(c, 'plateau', raws);
+      out.line(`The level-60 plateau (${c.content.hero.defaultClass} in a full doll of greens with 150 g, random dungeons and the weekly raid as their own spec, ${c.plateauHours} h, ${c.plateauSeeds} seeds): gear score ${n(avg(r.gs0))} → ${n(avg(r.gs10))} after 10 h → ${n(avg(r.gsEnd))} · ${n(avg(r.bluesH))} blues/h · ${n(avg(r.purplesWeek))} purples/week · ${n(avg(r.runsH))} runs/h · ${n(avg(r.wipesRun))} wipes/run`);
+      out.group('Plateau', () => {
+        out.metric('plateau.gs0', 'Plateau: the hero\'s gear score at the start', r.gs0, { unit: 'GS', col: 'GS at 0 h' });
+        out.metric('plateau.gs10', 'Plateau: the hero\'s gear score after 10 h', r.gs10, { unit: 'GS', col: 'GS at 10 h' });
+        out.metric('plateau.gsEnd', `Plateau: the hero's gear score after ${c.plateauHours} h`, r.gsEnd, { unit: 'GS', col: 'GS at the end', headline: true });
+        out.metric('plateau.bluesH', 'Plateau: blues won per hour', r.bluesH, { unit: 'items/h', col: 'blues/h' });
+        out.metric('plateau.purplesWeek', 'Plateau: purples the hero won per week of game time', r.purplesWeek, { unit: 'items/week', col: 'purples/week' });
+        out.metric('plateau.runsH', 'Plateau: runs per hour', r.runsH, { unit: 'runs/h', col: 'runs/h' });
+        out.metric('plateau.wipesRun', 'Plateau: wipes per run', r.wipesRun, { unit: 'wipes/run', col: 'wipes/run' });
       });
     },
   },
