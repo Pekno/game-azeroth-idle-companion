@@ -488,8 +488,20 @@ export function rezzer(g: Game): Mate | null {
   return g.group.find((m) => !m.me && m.role === 'heal' && m.hp > 0) ?? (me.hp > 0 && g.hero.style === 'heal' ? me : null);
 }
 
-/** How long phase 'fallen' lasts: the rezzer's cast, else the ghost run. */
+/** The body the rezzer casts on: the first of the group lying dead (the hero first; pets are not in g.group). */
+export const rezBody = (g: Game): Mate | null => (rezzer(g) ? (g.group.find((m) => m.hp <= 0) ?? null) : null);
+
+/** How long a wait of phase 'fallen' lasts: the cast under way (one body's) with a rezzer, else the ghost run. */
 export const fallenMs = (g: Game): number => (rezzer(g) ? Z.death.rezCastMs : ghostRunMs(g));
+
+/** The game time left before the group moves again (a ghost run, or every cast to come), floored at 0. */
+export function waitLeftMs(g: Game): number {
+  const z = g.zone;
+  let left = 0;
+  if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
+  else if (z.phase === 'fallen') left = rezzer(g) ? Z.death.rezCastMs * g.group.filter((m) => m.hp <= 0).length - z.t : ghostRunMs(g) - z.t;
+  return Math.max(0, left);
+}
 
 /** The hero is a ghost: the wipe's run, or a won fight with the hero down and nobody to resurrect them. */
 export const heroGhost = (g: Game): boolean => g.zone.phase === 'dead' || (g.zone.phase === 'fallen' && g.group[0].hp <= 0 && !rezzer(g));
@@ -3467,14 +3479,19 @@ export function zoneStep(g: Game, dt: number): void {
       break;
     case 'fallen':
       if (z.t > fallenMs(g)) {
-        // The dead only (an invitation accepted meanwhile adds a mate at full life). A won fight is no wipe: groupFell waits for the group's fall.
-        const dead = g.group.filter((m) => m.hp <= 0);
-        for (const m of dead) {
+        // A rezzer raises one body a cast; the next cast starts while someone still lies. Without one, the ghost run raises every dead
+        // (an invitation accepted meanwhile adds a mate at full life). A won fight is no wipe: groupFell waits for the group's fall.
+        const body = rezBody(g);
+        for (const m of body ? [body] : g.group.filter((m) => m.hp <= 0)) {
           m.hp = Z.death.rezAt;
           m.mana = Z.death.rezAt;
         }
-        z.rezzed = true;
         g.touch('party');
+        if (body && g.group.some((m) => m.hp <= 0)) {
+          z.t = 0;
+          break;
+        }
+        z.rezzed = true;
         // The pile waits no more: the loot window opens (or the step goes on without one).
         if (g.loot?.held) {
           g.loot.held = false;
