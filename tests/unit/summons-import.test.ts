@@ -29,12 +29,13 @@ describe('who summons a creature', () => {
     const r = run({ dbscripts_on_event: script([[300, 10, 100]]), gameobject_template: table(['entry', 'type', 'data2'], [[12, 10, 300], [13, 3, 300]]) });
     expect(r.get(100)).toEqual([{ by: 'object', object: 12 }]);
   });
-  it('reads EventAI summons as a mob', () => {
+  it('reads EventAI SUMMON as a mob, and leaves SUMMON_ID out', () => {
     const r = run({
       creature_ai_scripts: table(['creature_id', 'action1_type', 'action1_param1', 'action2_type', 'action2_param1', 'action3_type', 'action3_param1'], [[500, 12, 100, 0, 0, 0, 0], [501, 32, 200, 0, 0, 0, 0]]),
     });
     expect(r.get(100)).toEqual(expect.arrayContaining([{ by: 'mob', creature: 500 }]));
-    expect(r.get(200)).toEqual([{ by: 'mob', creature: 501 }]);
+    // SUMMON_ID (32) is not registered: its param1 may be a summon row id, not a creature entry.
+    expect(r.get(200)).toBeUndefined();
   });
   it('reads a summon spell as the items that cast it', () => {
     const r = run({ spell_template: table(['Id', 'Effect1', 'EffectMiscValue1', 'Effect2', 'EffectMiscValue2', 'Effect3', 'EffectMiscValue3'], [[900, 41, 100, 0, 0, 0, 0]]) }, [[40, 900, 0], [41, 900, 1]]);

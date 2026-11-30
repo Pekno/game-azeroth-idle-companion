@@ -14,7 +14,8 @@
 ## Open
 - To file: an issue for the 11 quests whose item is found only in a container.
 - To file: a `decision` issue for cross-zone quests (66 + 30 + 5).
-- **Release condition, step 10, with the dump in hand, before the spot-check:** `summons.ts` reads EventAI action 32 (SUMMON_ID) like 12, the creature in `action_param1`, and assumes `creature_ai_summons` holds a spawn position only. This is unverified. If a row names a creature, follow it (read the table, with a test for the row and for its absence).
+- Step 10, with the dump in hand: EventAI action 32 (SUMMON_ID) is not read by `summons.ts` (its param1 may be a `creature_ai_summons` row id, unverified). Read that table and register action 32 only if it names a creature, with a test for the row and for its absence.
+- The combiner's failed-maker rollback in `quests.ts` (`tryNeeds`, `summonedBefore`) has no unit test: the synthetic tables of `quest-planner.test.ts` do not reach two makers of one item with a chain part in the first.
 
 ## Measured
 Not yet: step 10 (re-import, recount by reason, the climb by level band against a fresh `balance:main`, five spot-checks per kind) is still to run.

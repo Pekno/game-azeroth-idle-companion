@@ -7,9 +7,9 @@ import type { Value } from './sql.ts';
  *  - the quest's own start script (dbscripts_on_quest_start, command 10): `quest`;
  *  - a game object's use script (dbscripts_on_go_use by guid, dbscripts_on_go_template_use by entry, command 10), and a goober whose
  *    event (gameobject_template type 10, data2) a dbscripts_on_event row answers: `object`;
- *  - EventAI actions SUMMON (12) and SUMMON_ID (32): `mob`, the creature whose script it is. Both are read as naming the creature in param1.
- *    UNVERIFIED: the dump was not in hand when this was written; SUMMON_ID's param3 is assumed to point at a creature_ai_summons row (a spawn
- *    position, no creature), so that table is not read. Step 10 must check it against the dump before the spot-check (a release condition);
+ *  - EventAI action SUMMON (12): `mob`, the creature whose script it is, the creature in param1. SUMMON_ID (32) is NOT read: its param1 is
+ *    not known to be a creature entry (it may be a creature_ai_summons row id), and the dump was not in hand. Step 10 reads it against the
+ *    dump (creature_ai_summons, with a test for a row and for its absence) before it is ever registered;
  *  - spells with a summon effect (28 SUMMON, 41 SUMMON_WILD, 42 SUMMON_GUARDIAN) and EffectMiscValue the creature, or whose script
  *    (dbscripts_on_spell, a SEND_EVENT's dbscripts_on_event) summons it: `item` for every item whose use spell it is.
  * Pure: a table the dump lacks reads as no rows.
@@ -23,7 +23,6 @@ export type Summoner =
 
 const SCRIPT_TEMP_SUMMON_CREATURE = 10;
 const AI_SUMMON = 12;
-const AI_SUMMON_ID = 32;
 const SUMMON_EFFECTS = [28, 41, 42];
 const SEND_EVENT = 61;
 const GOOBER = 10;
@@ -81,7 +80,7 @@ export function summonersOf(T: (name: string) => Cols, itemRows: ReadonlyMap<num
   for (const r of ai.rows) {
     for (let k = 1; k <= 3; k++) {
       const type = ai.num(r, `action${k}_type`);
-      if (type === AI_SUMMON || type === AI_SUMMON_ID) add(ai.num(r, `action${k}_param1`), { by: 'mob', creature: ai.num(r, 'creature_id') });
+      if (type === AI_SUMMON) add(ai.num(r, `action${k}_param1`), { by: 'mob', creature: ai.num(r, 'creature_id') });
     }
   }
 
