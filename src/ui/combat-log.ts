@@ -1,4 +1,5 @@
 import type { Content, School, SpellDef } from '../content/types.ts';
+import { MECHANIC_WORDS } from './aura-text.ts';
 import type { CombatRecord } from '../sim/combat/types.ts';
 
 /*
@@ -172,6 +173,12 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
       return { text: `${byYou ? `Tu ressuscites ${name(to)}` : toYou ? `${name(by)} te ressuscite` : `${name(by)} ressuscite ${name(to)}`}${sp ? ` (${sp})` : ''}.`, tone: 'heal' };
     case 'gain':
       return sp ? { text: `${toYou ? 'Tu gagnes' : `${name(to)} gagne`} ${sp}.`, tone: 'aura' } : null;
+    case 'ward': {
+      // A charged immunity spent (Fear Ward): « Fear Ward absorbe la peur sur Tank. »
+      const w = spell?.effects.find((x) => x.kind === 'aura' && x.aura === 'immuneMechanic');
+      const what = (w && w.kind === 'aura' ? MECHANIC_WORDS[w.misc ?? 0] : undefined) ?? 'l’effet';
+      return sp ? { text: `${sp} absorbe ${what}${toYou ? '' : ` sur ${name(to)}`}.`, tone: 'aura' } : null;
+    }
     case 'fade':
       return sp ? { text: toYou ? `${sp} s’estompe.` : `${sp} sur ${name(to)} s’estompe.`, tone: 'aura' } : null;
     case 'energize': {

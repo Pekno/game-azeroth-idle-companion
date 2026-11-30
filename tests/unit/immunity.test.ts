@@ -570,7 +570,7 @@ describe('a charged immunity: Fear Ward', () => {
     f.castNow(lock, FEAR, w);
     expect(records(f, 'immune', w.id).length).toBeGreaterThan(0);
     expect(wardOf(w)).toBeUndefined();
-    expect(records(f, 'fade', w.id).some((r) => r.spell === 6346)).toBe(true);
+    expect(records(f, 'ward', w.id).some((r) => r.spell === 6346)).toBe(true);
     expect(feared(w)).toBe(false);
     for (let i = 0; i < 8 && !feared(w); i++) { f.advance(f.now + 2000); f.castNow(lock, FEAR, w); }
     expect(feared(w)).toBe(true);

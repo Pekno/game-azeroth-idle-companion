@@ -116,4 +116,11 @@ describe('the totems tab’s reserve row', () => {
     expect(totemRows(g).some((r) => r.kind === 'reserve')).toBe(false);
     expect(totemRows(shaman({ [MANA_TIDE.id]: 1 })).filter((r) => r.kind === 'reserve' && r.element !== 'water')).toEqual([]);
   });
+
+  it('Fear Ward protects against the next fear, an uncharged fear immunity against the fear', () => {
+    const text = (id: number) => spellPhrases(CONTENT.spells[id]).map((p) => JSON.stringify(p)).join(' ');
+    expect(text(6346)).toContain('la prochaine peur');
+    expect(text(12328)).toContain('contre la peur');
+    expect(text(12328)).not.toContain('prochaine');
+  });
 });

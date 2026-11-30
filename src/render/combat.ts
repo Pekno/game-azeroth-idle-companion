@@ -382,7 +382,7 @@ const WORD: Partial<Record<CombatRecord['kind'], string>> = { miss: 'Raté', dod
 const BLOWS = new Set<CombatRecord['kind']>(['hit', 'crit', 'glance', 'crush', 'block']);
 
 /** The kinds the choreography has nothing to draw for (the log says them). */
-const SILENT = new Set<CombatRecord['kind']>(['fade', 'energize']);
+const SILENT = new Set<CombatRecord['kind']>(['fade', 'ward', 'energize']);
 
 /* ---------- timing ---------- */
 

@@ -2399,7 +2399,7 @@ class FightImpl implements Fight {
     if (!a || a.charges === undefined) return;
     if (--a.charges > 0) return;
     this.unaura(t, a);
-    this.rec('fade', a.by, t.id, a.id, a.school);
+    this.rec('ward', a.by, t.id, a.id, a.school);
     refresh(t);
   }
 

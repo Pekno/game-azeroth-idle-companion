@@ -180,6 +180,8 @@ export type RecordKind =
   | 'immune'
   /** A spell turned back on its caster by the target's reflect (Fire Ward, Frost Ward): `by` the caster, `to` the one that reflected it, `spell` the spell. */
   | 'reflect'
+  /** A charged immunity spent (Fear Ward's last charge): `by` the ward's caster, `to` its holder, `spell` the ward (fight.ts spendWard). */
+  | 'ward'
   | 'heal' | 'absorb' | 'gain' | 'fade' | 'energize' | 'kill' | 'fall' | 'interrupt' | 'rez' | 'stone'
   /** A person moved out of a creature's area spell: `by` the caster, `to` the unit, `spell` the spell (area.ts). */
   | 'avoid'
