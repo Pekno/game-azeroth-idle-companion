@@ -11,11 +11,9 @@ Closes #12
 
 - Class balance at 60 (the owner, 2026-11-13): Classic fixes now, number tuning waits for #1's talent trees. The owner accepted the four recommendations of the plan on 2026-11-30 (Rend's slot, the Amélioration spec and weights, the shocks, the wand's school from its name's hash).
 - Stated limit, not a rejection: the Elemental shaman build is gone until #1's talent trees. The rogue's poison and the mage and shaman review also wait for #1.
+- Elemental Mastery's `talentLines` mark is dropped (Game Designer, autopilot, #12): step 5 could not be built as written, because the content validation refuses a talent line that sits on no rotation and the DPS rotation leaves Elemental Mastery out (Classic's Enhancement shaman does not use it). A shaman who took Elemental Mastery must now place it on his bar by hand, until #1's talent trees. His saved talent ids do not change.
+- `estimate.ts` prices Drain Life as a damage line when the party is one person and his pets (`aloneNow`, set by `withTotems`): the estimate follows the sim's solo Drain Life rule (step 2), which applies the same way to every unit, enemy players included.
 
 ## Measured
 
-Filled by the batch gate (`pvp`, with enemy shamans in melee, is not measured at the gate).
-
-Two changes beyond the plan's steps, both needed to match the engine or to validate:
-- `talentLines` of the shaman loses `"Elemental Mastery": "push"`: the content validation refuses a talent line that is on no role's rotation, and step 5's rotations drop Elemental Mastery.
-- The estimate (`estimate.ts`) prices Drain Life as a damage line when the party is one person and his pets (`aloneNow`, set by `withTotems`), so its time-to-kill matches the engine's solo warlock (the engine's rule is step 2's).
+Filled by the batch gate (`climb`, `zone-class`, `class-gear`, `dungeons`); recorded, not tuned. The `pvp` block (enemy shamans in melee) is not run at the gate.
