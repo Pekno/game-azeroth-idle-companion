@@ -44,17 +44,27 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   await expect(shop).toBeHidden();
   await expect(trip.locator('.tn')).toHaveText(`0/${steps + 5}`, { timeout: 10_000 });
 
-  // A death deep in the outing: the ghost comes back from the inn, and it is a long way.
-  await setSpeed(page, 4);
-  await page.evaluate(() => {
+  // A death deep in the outing: the ghost runs the whole road back from the inn, at the walk's pace, and it is a long way.
+  // The run is the inn's walk out (CONFIG.zone.inn.walkMs, 2500) plus the road walked out this outing (`walked`: six
+  // walks to a step of CONFIG.zone.pace.waitMs, 5714 each), a human on foot with no mount.
+  const RUN = 2500 + 6 * 5714;
+  await setSpeed(page, 8);
+  await page.evaluate((walked) => {
     const g = (window as any).__ga.game;
-    Object.assign(g.zone, { phase: 'dead', t: 0, outing: 6 });
+    Object.assign(g.zone, { phase: 'dead', t: 0, outing: 6, walked });
     for (const m of g.group) m.hp = 0;
-  });
+  }, 6 * 5714);
   await expect(trip).toHaveClass(/\bdead\b/);
-  await page.waitForTimeout(1200);
+  // About 30 % of the run: the ghost walks, no body in view yet.
+  await page.waitForFunction((run) => (window as any).__ga.game.zone.t >= run * 0.3, RUN, { timeout: 15_000 });
+  await expect(trip).toHaveClass(/\bdead\b/);
   await page.screenshot({ path: `${SHOTS}/01-ghost.png` });
-  await expect(trip).not.toHaveClass(/\bdead\b/, { timeout: 10_000 });
+  // About 90 %: the bodies scroll in under the ghost.
+  await page.waitForFunction((run) => (window as any).__ga.game.zone.t >= run * 0.9, RUN, { timeout: 15_000 });
+  await page.screenshot({ path: `${SHOTS}/01b-ghost-arrives.png` });
+  // The run lasts until the whole road is walked: the class holds while the clock is short of it.
+  expect(await page.evaluate(() => (window as any).__ga.game.zone.phase)).toBe('dead');
+  await expect(trip).not.toHaveClass(/\bdead\b/, { timeout: 15_000 });
   await setSpeed(page, 1);
 
   // Worn-out gear: the client's durability figure in red by the micro menu (its tooltip says where to go), the broken
