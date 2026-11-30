@@ -132,7 +132,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   const view: ViewState = {
     ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, rings: [], fog: null, tp: null, tpEntered: false,
     prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0,
-    choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1 }, plates: [], impacts: [], presses: [], juice: new Juice(),
+    choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0 }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
   const app: App = {
     game,
