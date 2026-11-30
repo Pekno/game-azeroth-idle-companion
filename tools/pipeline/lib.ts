@@ -190,6 +190,9 @@ export function stripRun(body: string): string {
     .trimEnd();
 }
 
+/** A body without its run line, left as it was when it has none (what a parser reads: the link is not content). */
+const unlinked = (body: string): string => (body.includes('🔗') ? stripRun(body) : body);
+
 /** A text with this stage's run on its own last line (idempotent); unchanged without a URL. */
 export function withRun(text: string, runUrl: string, label = "this stage's run"): string {
   if (!runUrl) return text;
@@ -212,7 +215,8 @@ const SUMMARY_LINE = /^[ \t>*_]*SUMMARY[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/m;
  * A report's summary and the report without it: its `SUMMARY:` line, or else the first line of a plan's « ## Summary »,
  * or else the reason the pipeline stopped the stage; null when there is none of them.
  */
-export function summaryOf(content: string): { summary: string | null; body: string } {
+export function summaryOf(raw: string): { summary: string | null; body: string } {
+  const content = unlinked(raw);
   const m = SUMMARY_LINE.exec(content);
   if (m) {
     const body = `${content.slice(0, m.index)}${content.slice(m.index + m[0].length)}`.replace(/\n{3,}/g, '\n\n').trim();
@@ -805,7 +809,7 @@ export function latestMarked(comments: readonly string[], kind: Parameters<typeo
   const m = mark(kind);
   for (let i = comments.length - 1; i >= 0; i--) {
     const body = comments[i].trimStart();
-    if (body.startsWith(m)) return body.slice(m.length).trim();
+    if (body.startsWith(m)) return unlinked(body.slice(m.length).trim());
   }
   return null;
 }

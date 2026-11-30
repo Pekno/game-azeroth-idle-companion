@@ -2493,3 +2493,62 @@ describe('run links', () => {
     expect(lib.commentBody(once, {})).toBe('hi');
   });
 });
+
+describe('the parsers ignore the run line', () => {
+  const linked = (b: string): string => `${b}\n\n<!-- pipe:run --> 🔗 [build run](https://github.com/a/b/actions/runs/1/job/2)`;
+  const legacy = (b: string): string => `${b} · 🔗 [this stage's run](https://github.com/a/b/actions/runs/1)`;
+  const both = (b: string): string[] => [linked(b), legacy(b)];
+
+  const plan = '<!-- pipe:plan -->\n## Summary\nDoes it. Branch: `feat/the-topic`.\n\n- [x] 1. **One.**\n- [ ] 2. **Two.**\n\n---\nfoot';
+
+  it('the plan: steps, ticks, branch', () => {
+    for (const p of both(plan)) {
+      expect(lib.planSteps(p)).toEqual(lib.planSteps(plan));
+      expect(lib.stripRun(lib.tickStep(p, 2))).toBe(lib.stripRun(lib.tickStep(plan, 2)));
+      expect(lib.branchOf(p, 5)).toBe(lib.branchOf(plan, 5));
+      expect(lib.featureBranch(null, p, 5)).toBe(lib.featureBranch(null, plan, 5));
+      expect(lib.summaryOf(p).summary).toBe(lib.summaryOf(plan).summary);
+    }
+    const ticked = lib.commentBody(lib.tickStep(linked(plan), 2), { GITHUB_RUN_ID: '3', GITHUB_REPOSITORY: 'a/b', PIPE_STAGE: 'build' });
+    expect(ticked.match(/pipe:run/g)).toHaveLength(1);
+    expect(ticked.split('\n').at(-1)).toContain('[build run]');
+    expect(lib.planSteps(ticked).every((s) => s.done)).toBe(true);
+  });
+
+  it('a report: summary, verdict, latest marked', () => {
+    const report = 'VERDICT: pass\nSUMMARY: all good.\n\nBody.';
+    for (const r of both(report)) {
+      expect(lib.verdictOf(r)).toBe('pass');
+      expect(lib.summaryOf(r).summary).toBe('all good.');
+      expect(lib.summaryOf(r).body).toBe(lib.stripRun(r).replace(/^.*SUMMARY.*\n/m, '').replace(/\n{3,}/g, '\n\n').trim());
+    }
+    const comments = ['<!-- pipe:plan -->\nold', linked('<!-- pipe:plan -->\nthe plan\n\n- [ ] 1. x')];
+    expect(lib.latestMarked(comments, 'plan')).toBe('the plan\n\n- [ ] 1. x');
+    expect(lib.latestMarked([legacy('<!-- pipe:plan -->\nthe plan')], 'plan')).toBe('the plan');
+  });
+
+  it('the ledger: now, steps, total, rows', () => {
+    const row = '| 🟢 | [Build](https://x/1) | sonnet 5.5 | 3 | 1 k | 1 k | $1.50 |';
+    const ledger = lib.ledgerWith(lib.ledgerNow(null, '⏳ Running: build', '', []), row);
+    for (const l of both(ledger.trimEnd())) {
+      expect(lib.ledgerSteps(l)).toEqual(lib.ledgerSteps(ledger));
+      expect(lib.ledgerTotal(l)).toEqual(lib.ledgerTotal(ledger));
+      expect(lib.parseLedger(l)).toEqual(lib.parseLedger(ledger));
+      expect(lib.ledgerWith(l, row)).toBe(lib.ledgerWith(ledger, row));
+      expect(lib.ledgerNow(l, 'x')).toBe(lib.ledgerNow(ledger, 'x'));
+    }
+    const out = lib.commentBody(lib.ledgerWith(linked(ledger.trimEnd()), row), { GITHUB_RUN_ID: '3', GITHUB_REPOSITORY: 'a/b' });
+    expect(out.match(/pipe:run/g)).toHaveLength(1);
+    expect(out.split('\n').at(-1)).toContain('🔗');
+    expect(lib.ledgerTotal(out).runs).toBe(2);
+  });
+
+  it("the autopilot's hidden lines", () => {
+    const body = '<!-- pipe:decide -->\n<!-- stop: plan · go -->\n> 📝 **Summary:** done.\n\nmore';
+    for (const b of both(body)) {
+      const c = [{ id: '1', author: 'bot', body: b }] as never;
+      expect(auto.decisionsOf(c)).toEqual(auto.decisionsOf([{ id: '1', author: 'bot', body }] as never));
+      expect(auto.decisionsSection([{ number: 5, title: 't', comments: c }], 'https://r')).toBe(auto.decisionsSection([{ number: 5, title: 't', comments: [{ id: '1', author: 'bot', body }] as never }], 'https://r'));
+    }
+  });
+});
