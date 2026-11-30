@@ -5,6 +5,7 @@
 
 ## Decisions
 - (Game Designer, autopilot, #34) Worn, not held: Classic's rule. The places come from the loot tables, not a list. The auto-equip locks the commission's slot there; `isJunk` stays unlocked so the displaced trinket is never sold.
+- The owner's split, on the issue: « Option 1, the split: approve the plan with it », the import and the `reputation` measure being his hand step after the batch's release.
 - (Game Designer, autopilot, #34) The batch builds the code, tests and docs; the owner runs the import and the `reputation` measure himself on `main`.
 
 ## Open
