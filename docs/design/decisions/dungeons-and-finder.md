@@ -23,7 +23,11 @@ Part of the design docs (docs/design.md).
 - While searching, the player sees a discreet indicator (the eye and the role counter), not a screen of its own.
   20 Oct 2026.
 - The dungeon is followed on a map with fog, packs, boss, wipes and the ghost run, from the real creature positions, played as a seeded timeline.
-  The map's decorative patrol loop (a dot walking a small rectangle, the importer's `patrol` of each layout) is removed, 22 Nov 2026 (the owner: « it's useless and ugly »); the patrol incident of a fight (a patrol joining it) is untouched, and real patrols are issue #232.
+  The map's decorative patrol loop (a dot walking a small rectangle, the importer's `patrol` of each layout) is removed, 22 Nov 2026 (the owner: « it's useless and ugly »); the patrol incident of a fight is now a real patrol (below, issue #37).
+  20 Oct 2026.
+- **Real patrols** (issue #37, the owner, 2026-11-30, every recommendation accepted): the invented patrol incident (2 creatures of the pack's first kind) is replaced by the instance's real patrollers, walking their real paths.
+  (Q1) A slot is placed only on a fight with a fitting kind, and when none fits at play time another fitting kind is drawn, else nothing; (Q2) no step pulls a patroller, no patrol is a step of its own; (Q3) the import ships with the feature; (Q4) the balance A/B is a gate, and only `patrol.reach` (5 to 30 yd) may be tuned, recorded; (Q5) the walker and every spawn the dump links to it join, with no cap and no invented follower.
+  A patrol joins once, 6 s into the fight, and is gone for the run.
   20 Oct 2026.
 - Real dungeons and raids come from the import: 25 dungeons (wings of 19 instances) and 7 raids with their bosses (rank 3 for raids; a dungeon's bosses are its encounters in the client, below), packs, loot tables, an entrance and a graveyard per wing, and a map projected from the real positions.
   23 Oct 2026 (v19).

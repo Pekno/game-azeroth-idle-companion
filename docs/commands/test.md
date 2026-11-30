@@ -199,3 +199,5 @@ Before raising one, make the test cheaper where it costs nothing:
 `import-looks.test.ts`: the importer's `lookFields` on hand-made rows (one model, several with a 0 skipped, a missing equip template, `[0, n]` kept);
 `foe-looks.test.ts`: the same look across ticks, the pack ahead and the fight agreeing slot by slot, two slots differing, a single look bare, the scene, `foeSpecAt` and the target frame agreeing in a run;
 `bake-looks.test.ts`: the held weapons of a look's key and `lookCounts`, the arithmetic of `--count`.
+
+Real patrols (issue #37): `patrols.test.ts` (the patrol's validation, the draw near a fight, the join at `afterMs`, gone for the run, the payout), `import-patrols.test.ts` (`patrolGroups` on a synthetic input), `balance-incidents.test.ts` (`incidentKindsOf`), and the patrol cases of `route-steps.test.ts`, `dungeon-routes.test.ts`, `run-fight.test.ts`, `arena-patrol.test.ts` and `dungeon-map-dots.test.ts` (`patrolNear`).

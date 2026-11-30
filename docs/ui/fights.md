@@ -95,7 +95,7 @@ Part of the UI and rendering docs (docs/ui.md).
     The fight is over on screen (`after` counted, the melee walking back, the poses at rest) only once the engine has won **and** no record is still on its way: the walk back runs from that `after` (`backFrom`) over the rest of it, in the arena;
     in the zone (`FightIn.stay`, 2026-11-02, the owner: « make the character go back to their original spot instead of teleporting back to it ») the melee hold where they stood through the short fall (`dieMs`), and `drawZone` keeps their party-moves spot on the fight's `act.x`, so once the frame is gone they walk to their slot at `SLOT_SPEED`, facing it;
     a body of a long fight fades on the same clock (`corpseAlpha(fa.since)`), in the zone and in the arena (no blinking out);
-    the zone and the arena draw `fa.x` for the body, shadow, plate (a patrol's join offset in the arena stays).
+    the zone and the arena draw `fa.x` for the body, shadow, plate (a patrol's join offset in the arena stays; its members are `patrolOf(r, f)`'s creatures).
     A leeroy runs ahead, an AFK member stands grey.
   - **The dungeons' arena** plays the same choreography: one `Choreo` (`ViewState.choreo`) follows the fight on screen, the zone's or the run's (`choreoOf(app)`);
     the arena's pseudo-choreography (`render/arena-choreo.ts`: `ArenaChoreo`, `CYCLE`, `FOE_MS`, `blowTempo`, `lifeCurve`) is gone, and so are its drawn blows: the bar's presses come from the records in a run too (`drawArena` fills `ViewState.presses`).
