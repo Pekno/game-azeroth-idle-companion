@@ -32,7 +32,7 @@ The whole suite takes ≈ 4 min on 8 workers (it was ≈ 10 min when one file pl
 The first fight's frame (the Combat tab with the engine's lines, `combat-tab.png`, the other tabs never showing them;
 the cast bar over the action bar, `castbar.png`;
 the action bar's compact cells (no `.locked` slot, a priority number on each shown one, the empty wells after them, no native `title`), a click picking a slot up and Escape dropping it, two clicks swapping two slots in the save's `bar`;
-the spellbook on key K, `spellbook.png`: its three tabs « Sorts », « Armure » and « Métiers », the uses tagged on the rows, « Retirer » making a slot a free well, « Placer » then a click on it putting the line back, a right click emptying a slot;
+the spellbook on key K, `spellbook.png`: its tabs « Général », « Armure » and « Métiers », the 2 × 6 grid of learned spells with their « Rang N » / uses, a book cell dragged onto a slot and a slot dragged off the bar (the free well), the click fallback (a cell, then a slot), a right click emptying a slot, the foot's text and posture buttons, the trainer's « Plus tard » and the wide shots at 1152 and 1512;
 the spell tooltip on a bar slot and on the greyed Evocation row with both « En combat » and « Hors combat » lines, `spell-tip.png`;
 the posture tab, `posture-tab.png`: « Active » on Frost Armor, Mage Armor greyed at level 34, « Aucune » dropping the armor at once, picking it again cast when the group next walks, « Par défaut » back;
 the cast bar out of a fight with a cast time is covered in `tests/unit/posture.test.ts`, the e2e mage's armors being instant), the trainer's lessons for a hero short of ranks (`10-trainer-lessons.png`: « Sorts à apprendre », « Apprendre » learning one, the tab's hover line).

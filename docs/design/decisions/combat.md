@@ -4,6 +4,8 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- Dragging a spell from the spellbook onto the action bar, and a slot off the bar, is allowed (the click flow stays as a fallback); the bar stays the one editor of the rotation, so the 31 Oct 2026 rejection of a separate « Rotation » list stands.
+  Why: Classic's book is a grid you drag from; a second list would be a second editor. 2026-11-30 (Game Designer, autopilot, #60).
 - A class's action bar holds the real Classic spells of that class with their French client names, and the cooldown sweeps round like the client's.
   22 Oct 2026 (v12).
   « les vrais sorts de Classic de chaque classe ».
