@@ -1,4 +1,5 @@
 import { drawnOut } from './draws.ts';
+import { farmDungeon, fitsOwn, needWinner } from './guild-farm.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
 import { CONFIG, type TagRule } from './config.ts';
 import { stat } from './stats.ts';
@@ -292,8 +293,6 @@ function roadFinds(g: Game, all: readonly GuildMember[]): void {
   }
 }
 
-/** A dungeon a member of that level would run: the hero's unlock rule and the random queue's top (CONFIG.queue). */
-const fitsOwn = (d: DungeonDef, level: number): boolean => level >= d.minLevel - CONFIG.queue.lockMargin && level <= d.maxLevel + CONFIG.queue.randomMaxMargin;
 
 /** How far a level is from a dungeon's band, as fitsOwn reads it (0 inside). */
 const ownGap = (d: DungeonDef, level: number): number => Math.max(d.minLevel - CONFIG.queue.lockMargin - level, level - d.maxLevel - CONFIG.queue.randomMaxMargin, 0);
@@ -332,8 +331,14 @@ function ownRuns(g: Game, dt: number, seats: ReadonlySet<string>): void {
   for (const b of over) {
     const group = g.members.filter((m) => m.busy === b);
     for (const m of group) delete m.busy;
-    g.say(`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !`, 'guild', 'guild');
-    ownLoot(g, group, b.what);
+    if (b.farm) {
+      // A farming run: the loot first, so the line can count the pieces worn.
+      const worn = ownLoot(g, group, b.what, true);
+      g.say(`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !${worn ? ` (${worn} ${worn > 1 ? 'pièces équipées' : 'pièce équipée'})` : ''}`, 'guild', 'guild');
+    } else {
+      g.say(`[Guilde] ${group[0].name} : ${b.what} nettoyé, gg !`, 'guild', 'guild');
+      ownLoot(g, group, b.what);
+    }
     g.touch('guild', 'save');
   }
   const idle = idleMembers(g, seats);
@@ -359,9 +364,10 @@ function ownRuns(g: Game, dt: number, seats: ReadonlySet<string>): void {
  * piece of gear goes to one of the `own.seats` of the group, the members' seats being the first (the others are people the
  * guild doesn't know). The member wears it when it is an upgrade; a purple is skipped (the epics are the raid's).
  */
-function ownLoot(g: Game, group: readonly GuildMember[], what: string): void {
+function ownLoot(g: Game, group: readonly GuildMember[], what: string, farm = false): number {
   const d = g.content.dungeons.find((x) => x.name === what);
-  if (!d) return;
+  if (!d) return 0;
+  let worn = 0;
   const r = g.rng.guild;
   // The members' faction is the hero's: the rows' side conditions are met with it, the rest (a skill, an item, a quest) by nobody.
   const looter = sideLooter(g.content, heroSide(g));
@@ -372,22 +378,38 @@ function ownLoot(g: Game, group: readonly GuildMember[], what: string): void {
     for (const drop of rollLoot(r, g.content, boss.loot, looter)) {
       const t = g.content.items[drop.id];
       if (!t?.slot || isCosmetic(t) || t.quality === 'purple') continue;
-      const m = group[r.int(OWN.seats)];
+      // A farming run: a Need roll among the members the piece upgrades (a stranger's when none needs it).
+      const m = farm ? needWinner(g.content, group, { ...t, id: drop.id }, r) : group[r.int(OWN.seats)];
       const it = m && itemOf(g.content, m.name, drop.id);
-      if (it && equipMember(g, m, it)) sayFound(g, m, it, 'obtenu');
+      if (it && equipMember(g, m, it)) {
+        worn++;
+        sayFound(g, m, it, 'obtenu');
+      }
     }
   }
+  return worn;
 }
 
 /** A member leads a dungeon of their own with up to own.mates idle members of a level for it (ownDungeon). */
 function startOwnRun(g: Game, idle: readonly GuildMember[]): void {
   const r = g.rng.guild;
   const lead = r.pick(idle);
-  const d = ownDungeon(g, r, lead.level);
-  if (!d) return;
-  const mates = r.shuffle(idle.filter((m) => m !== lead && fitsOwn(d, m.level))).slice(0, OWN.mates);
+  // At the cap the run farms: up to farm.mates idle 60s, the dungeon with the most for them to gain (else a random one).
+  const farm = lead.level >= CONFIG.levels.max;
+  let d: DungeonDef | null;
+  let mates: GuildMember[];
+  if (farm) {
+    mates = r.shuffle(idle.filter((m) => m !== lead && m.level >= CONFIG.levels.max)).slice(0, OWN.farm.mates);
+    d = farmDungeon(g, r, [lead, ...mates]) ?? ownDungeon(g, r, lead.level);
+    if (!d) return;
+  } else {
+    d = ownDungeon(g, r, lead.level);
+    if (!d) return;
+    const dj = d;
+    mates = r.shuffle(idle.filter((m) => m !== lead && fitsOwn(dj, m.level))).slice(0, OWN.mates);
+  }
   // One object for the group: its end is said once.
-  const busy = { until: g.time + r.range(...OWN.runMs), what: d.name };
+  const busy = { until: g.time + r.range(...OWN.runMs), what: d.name, ...(farm ? { farm: true } : {}) };
   for (const m of [lead, ...mates]) m.busy = busy;
   g.say(`[Guilde] ${lead.name} : go ${d.name}${mates.length ? ` avec ${andList(mates.map((m) => m.name))}` : ''}, à toute !`, 'guild', 'guild');
   g.touch('guild');

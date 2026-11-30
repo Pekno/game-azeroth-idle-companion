@@ -693,6 +693,8 @@ export interface Fight {
   layAuras(by: Unit, spell: SpellDef, to: Unit): void;
   /** A creature makes no white blow for the rest of the fight, its casts go on (a script's `m_meleeEnabled = false`: Vek'lor, boss_twinemperors.cpp 300). */
   meleeOff(u: Unit): void;
+  /** Undoes `meleeOff`: the creature's white blows start again (Onyxia lands, boss_onyxia.cpp). Nothing when its melee was on. */
+  meleeOn(u: Unit): void;
   /** Takes the auras of spell `spellId` off `u` (a 'fade' record each): Strength of Ossirian when a crystal is used. */
   removeAura(u: Unit, spellId: number): void;
 }

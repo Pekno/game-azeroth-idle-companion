@@ -1171,6 +1171,78 @@ export function guildGearAgg(seeds: GuildGearSeed[]) {
 }
 export type GuildGearResult = ReturnType<typeof guildGearAgg>;
 
+/* ---------- the guild farming its gear at 60 ---------- */
+
+/** The farm's long run: hours, and when it is looked at. */
+export const FARM_HOURS = 40;
+export const FARM_EVERY = 10;
+
+/** One seed of the level-60 guild's gear: at 0 h and each checkpoint, the members' mean gs and the share at the raid's recommended score. */
+export interface GuildFarmSeed {
+  /** [checkpoint], the first at 0 h. */
+  gs: number[];
+  atRec: number[];
+  /** The items worn (a change of gear) a member an hour. */
+  wornH: number;
+}
+
+/**
+ * The level-60 guild's own life for FARM_HOURS (guild.ts guildStep alone, everyone always online): ten members of varied classes
+ * (2 tanks, 2 healers, 6 damage dealers) at the par stranger's gear, their mean gs and the share at raidRec() every FARM_EVERY
+ * hours, from 0 h. One seed.
+ */
+export function guildFarmSeed(c: Ctx, s: number): GuildFarmSeed {
+  const roster: [string, ClassId, Role][] = [
+    ['Rempart', 'Guerrier', 'tank'], ['Egide', 'Paladin', 'tank'],
+    ['Soin', 'Prêtre', 'heal'], ['Source', 'Druide', 'heal'],
+    ['Lame', 'Voleur', 'dps'], ['Fureur', 'Guerrier', 'dps'], ['Arcane', 'Mage', 'dps'], ['Ombre', 'Démoniste', 'dps'], ['Fleche', 'Chasseur', 'dps'], ['Tonnerre', 'Chaman', 'dps'],
+  ];
+  const members = roster.map(([name, cls, role]) =>
+    guildMemberAt(c.content, { name: `${name}${s}`, cls, race: c.content.hero.defaultRace, gender: 'm', role, level: CONFIG.levels.max, loyalty: 80, xp: 0, traits: [], online: true, nextToggle: 1e12, dkp: 0, pace: 1 }));
+  const d = defaultSave(c.content);
+  const g = heroGame({ seed: 8000 + s, content: c.content, save: { ...d, companion: null, guild: { ...d.guild, founded: true, tier: CONFIG.guild.tiers.length - 1, members } } });
+  const seen = new Map(g.members.map((m) => [m.name, JSON.stringify(m.gear)]));
+  const rec = raidRec();
+  const gs: number[] = [];
+  const atRec: number[] = [];
+  const look = () => {
+    gs.push(avg(g.members.map((m) => m.gs)));
+    atRec.push(g.members.filter((m) => m.gs >= rec).length / g.members.length);
+  };
+  look();
+  let changes = 0;
+  const step = 1000;
+  for (let t = step; t <= FARM_HOURS * 3_600_000; t += step) {
+    g.time += step;
+    guildStep(g, step);
+    g.takeEvents();
+    g.takeChanges();
+    for (const m of g.members) {
+      Object.assign(m, { online: true, nextToggle: 1e12 });
+      const now = JSON.stringify(m.gear);
+      if (now !== seen.get(m.name)) {
+        changes++;
+        seen.set(m.name, now);
+      }
+    }
+    if (t % (FARM_EVERY * 3_600_000) === 0) look();
+  }
+  return { gs, atRec, wornH: changes / g.members.length / FARM_HOURS };
+}
+
+/** The seeds of the farm together: per checkpoint (from 0 h), the mean gs and the mean share at raidRec(), and the items worn a member an hour a seed. */
+export function guildFarmAgg(seeds: GuildFarmSeed[]) {
+  const checks = seeds[0]?.gs.length ?? 0;
+  return {
+    hours: Array.from({ length: checks }, (_, k) => k * FARM_EVERY),
+    gs: Array.from({ length: checks }, (_, k) => avg(seeds.map((x) => x.gs[k]))),
+    atRec: Array.from({ length: checks }, (_, k) => avg(seeds.map((x) => x.atRec[k]))),
+    rec: raidRec(),
+    wornH: seeds.map((x) => x.wornH),
+  };
+}
+export type GuildFarmResult = ReturnType<typeof guildFarmAgg>;
+
 /**
  * « roster levels vs the hero: mean −1.2 (−4 … +3), 2.1 over · busy 24 % of the online members · left 0.3 a seed »: the
  * members' levels against the hero's at the end (all seeds pooled; « over »: a seed's count over the hero),

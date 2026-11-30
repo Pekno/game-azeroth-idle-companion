@@ -103,6 +103,7 @@ export const raid = {
     { name: 'The Four Horsemen', bosses: ['npc:16065', 'npc:16064', 'npc:16062', 'npc:16063'], script: 'horsemen', loot: 'each', tanks: 8 },
     { name: 'Garr', bosses: ['npc:12057'], script: 'garr', loot: 'each' },
     { name: 'Majordomo Executus', bosses: ['npc:12018'], script: 'majordomo', loot: 'each' },
+    { name: 'Onyxia', bosses: ['npc:10184'], script: 'onyxia', loot: 'each' },
     { name: 'Nefarian', bosses: ['npc:11583'], script: 'nefarian', loot: 'each' },
     { name: 'Grand Widow Faerlina', bosses: ['npc:15953'], script: 'faerlina', loot: 'each' },
     { name: 'Instructor Razuvious', bosses: ['npc:16061'], script: 'razuvious', loot: 'each' },
@@ -116,6 +117,11 @@ export const raid = {
     { name: 'Noth the Plaguebringer', bosses: ['npc:15954'], script: 'noth', loot: 'each' },
     { name: 'Gothik the Harvester', bosses: ['npc:16060'], script: 'gothik', loot: 'each' },
   ] as ReadonlyArray<{ name: string; bosses: readonly string[]; script: string; loot: 'each' | 'last'; tanks?: number }>,
+  /**
+   * Onyxia's air phase (2026-11-30, issue #32, boss-scripts/onyxia.ts); the breath's chance is a stand-in for the positions the fight lacks, not a rule of the script:
+   * - `breathFail`: the chance, at mastery 0, that a player is in the line of the Breath (falling linearly to 0 at mastery 100, as sapphiron.hideFail).
+   */
+  onyxia: { breathFail: 0.2 },
   /**
    * Naxxramas's three scripted encounters (2026-11-25, « Naxxramas's mechanics are scripted from CMaNGOS », boss-scripts/thaddius.ts, loatheb.ts, sapphiron.ts):
    * the numbers the fight has no position to read, each one a share that a person's `mastery` (0..100, 50 for a unit with none) lowers, linearly to nothing at 100.
