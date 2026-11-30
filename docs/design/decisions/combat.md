@@ -211,8 +211,8 @@ Part of the design docs (docs/design.md).
 - A talent line no suggested build lists may push a line off a full automatic bar only if `base.json` marks it so: damage lines and cooldowns (Whirlwind, Aimed Shot, Preparation, Cold Snap, Shadowform, Cold Blood…) may, defensives and utility (Ice Block, Piercing Howl…) take only the room the other lines leave.
   14 Nov 2026 (issue #29, built). The mark applies to the role's default rotation alone (`rotationOf`), not to a build's rotation or a form's bar. Over keeping today's rule (any such line pushes the tenth off) and over « room only » for every talent line.
 - Druids resurrect out of combat like the other healers, without spending the battle rez charge.
-  Death punishes more: the way back to the body is slower, and a healer who survives the fight resurrects the dead in place instead.
-  11 Nov 2026 (issue #20, to build).
+  Death punishes more: the way back to the body is slower (issue #68), and a healer who survives the fight resurrects the dead in place instead, at Classic's price: a 10 s cast a body, one at a time (Resurrection, Redemption and Ancestral Spirit; it was 1.5 s for all at once), `rezAt` 50 %, flat (no mana, no mastery). The druid's out-of-combat rez is the owner's difference with Classic, kept. No cap (`min(rezCastMs, ghostRunMs)` would be an invented gate) and no ×1.25 ghost speed (#68 decided the walking pace).
+  11 Nov 2026 (issue #20 of the earlier repository, #6 here), built 30 Nov 2026 (the Game Designer on autopilot approved the plan).
   « having to play with a Healer would be nice because instead of releasing comming back to your body, you can just be resurected in place if the healer survives ».
 - A fleeing monster may come back with reinforcements, by chance: positions are not modelled, so a roll decides whether it returns with none, one or more monsters.
   A fleer killed before it leaves the visible battlefield rolls nothing: the time it takes to walk off screen is the window to kill it.
