@@ -1,7 +1,14 @@
 ## Summary
 - The ghost run lasts as long as walking the road from the inn to the body: `ghostRunMs` = (`inn.walkMs` + `zone.walked`) × the race's `ghost` perk ÷ `mountK`. `death.ghostMs` and `death.ghostPerFightMs` are gone.
+- For the whole run the zone scene scrolls the road under the hero's walking ghost (`ghostBackPx`), the bodies coming in from the right; the outing bar's arrow reads the same progress. A won fight with the hero down and no rezzer scrolls the same way.
 
 Closes #68
+
+## Decisions
+- (Game Designer, autopilot, #68) The run has no cap: it is the walk's time, `inn.walkMs` + `zone.walked`, × the `ghost` perk ÷ `mountK`; `roadK` does not apply.
+- (Game Designer, autopilot, #68) A death at step 0 costs the inn's walk plus the walk to the first step.
+- (Game Designer, autopilot, #68) A partner down with the hero standing and no rezzer: the scene stays as today (no scroll, the partner's ghost walks in over the last 2.4 s); a rezzer raises them with no ghost run, today's cast.
+- The owner, 2026-11-29: « camera should follow the player ghost when he is coming back to its body, and it should go the same pace as when the player leaves or goes into journey, it should take the same time to go to that point. Except night elves which passive is a faster ghost »
 
 ## Measured
 Step 1, this branch against its base (`a86044e`), same seeds, on the pipeline's runners:
