@@ -24,9 +24,9 @@ import { startZoneFor } from '../../src/content/index.ts';
 import type { EntityRef, GroupPart, Metric, Series } from './report.ts';
 import { stats } from './report.ts';
 import {
-  CLASS_LENGTHS, DJ_LEVEL, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
+  CLASS_LENGTHS, DJ_LEVEL, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, FARM_HOURS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
   avg, sum, halfwayLevel, classGearHero, classGearZone, climbRates, dungeonLines, gearClasses, guildPriceRows, gearHero, gearProbe, heroGame, raidGame, guildPrices, itemsAll, itemsText, lifeText, lowRaresZone, makeDoll, mealHero, milestoneText, minPerLevel, n, pct, perHour, raceFor, range, reachText, repText, rosterText, sinksText, tableZones,
-  type BossesResult, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GaveUpTally, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
+  type BossesResult, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
@@ -783,10 +783,11 @@ export const BLOCKS: BlockDef[] = [
     id: 'guild',
     title: 'The guild at level 18',
     flags: ['dungeon', 'guildHours', 'seeds'],
-    needs: (c) => [`dj:${DJ_LEVEL}:fair`, 'guildGear', ...(c.guildHours > 0 ? [`dj:${DJ_LEVEL}:economy`, `dj:${DJ_LEVEL}:renown`] : [])],
+    needs: (c) => [`dj:${DJ_LEVEL}:fair`, 'guildGear', 'guildFarm', ...(c.guildHours > 0 ? [`dj:${DJ_LEVEL}:economy`, `dj:${DJ_LEVEL}:renown`] : [])],
     render(c, raws, out) {
       const dj = aggregate<DungeonResult>(c, `dj:${DJ_LEVEL}:fair`, raws);
       const gg = aggregate<GuildGearResult>(c, 'guildGear', raws);
+      const gf = aggregate<GuildFarmResult>(c, 'guildFarm', raws);
       out.line(`The guild at level ${DJ_LEVEL} (the pilot recruits every eligible stranger and buys at the registrar as soon as it can: the charter at ${money(CONFIG.guild.charter.price)} with ${CONFIG.guild.charter.signatures} recruits, the places at ${CONFIG.guild.places.map(money).join(' / ')}, the tiers ${CONFIG.guild.tiers.slice(1).map((t) => `${t.size} at ${money(t.price)}`).join(', ')} once the roster is full)`);
       out.line(`  after ${c.djMin} min      ${rosterText(dj)}`);
       out.line(`    ${MILESTONES.map((m) => milestoneText(dj, m)).filter((x) => !/never/.test(x)).join(' · ')}`);
@@ -804,6 +805,7 @@ export const BLOCKS: BlockDef[] = [
       out.group(`After ${c.djMin} min`, () => rosterMetrics('guild.min', `The guild after ${c.djMin} min`, dj));
       out.line(`  new people met        ${n(avg(dj.namesPerHour))} an hour of dungeons (Player.namesMet: each has a unique name, ${n(avg(dj.namesPerHour) * 24)} a day at ×1 running nonstop)`);
       out.line(`  members' gear         average item level over the curve's target (1 = on it), ${gg.mean.length} checkpoints of ${GUILD_GEAR_EVERY} h in ${GUILD_GEAR_HOURS} h from level 10 (mean · lowest · highest · mean level): ${gg.hours.map((h, k) => `${h} h ${gg.mean[k].toFixed(2)} · ${gg.min[k].toFixed(2)} · ${gg.max[k].toFixed(2)} · L${Math.round(gg.level[k])}`).join(' | ')}; ${n(avg(gg.changesH))} items worn a member an hour`);
+      out.line(`  the guild farming at 60  ten members (2 tanks, 2 healers, 6 damage dealers) at the par stranger's gear, ${FARM_HOURS} h of their own runs, everyone online; mean gs · share at the raid's recommended ${gf.rec}: ${gf.hours.map((h, k) => `${h} h ${Math.round(gf.gs[k])} · ${(gf.atRec[k] * 100).toFixed(0)} %`).join(' | ')}; ${n(avg(gf.wornH))} items worn a member an hour`);
       out.group('Names and gear', () => {
         out.row(otherRef('names', 'People met'), () => out.metric('guild.namesPerHour', 'New people met an hour of dungeons', dj.namesPerHour, { unit: 'people/h', col: 'new people/h', headline: true }));
         out.row(otherRef('gearCurve', "The members' gear against the curve"), () => {
@@ -812,6 +814,13 @@ export const BLOCKS: BlockDef[] = [
             out.metric(`guild.gear.min${h}h`, `Members' lowest item level over the target at ${h} h`, gg.min[k], { unit: 'ratio', col: `lowest at ${h} h` });
           });
           out.metric('guild.gear.changesH', 'Items worn a member an hour (finds, own runs)', gg.changesH, { unit: 'items/h', col: 'items worn/h' });
+        });
+        out.row(otherRef('farm', 'The guild farming at 60'), () => {
+          gf.hours.forEach((h, k) => {
+            out.metric(`guild.farm.gs${h}h`, `Members' mean gear score at ${h} h of farming`, gf.gs[k], { unit: 'gs', col: `gs at ${h} h`, headline: k === gf.hours.length - 1 });
+            if (k > 0) out.metric(`guild.farm.atRec${h}h`, `Members at the raid's recommended score at ${h} h of farming`, gf.atRec[k], { unit: 'share', col: `at raid rec. at ${h} h` });
+          });
+          out.metric('guild.farm.wornH', 'Items worn a member an hour (the guild farming at 60)', gf.wornH, { unit: 'items/h', col: 'items worn/h' });
         });
       });
       if (c.guildHours > 0) {
