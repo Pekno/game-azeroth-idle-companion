@@ -2550,17 +2550,24 @@ class FightImpl implements Fight {
   }
 
   /**
-   * `Fight.meleeOn`: undoes `meleeOff`, the creature's white-blow chains start again as a first swing's (`swingAgain`). Nothing when its melee
-   * was on. A chain whose swing is still queued (`meleeOff` then `meleeOn` before it fired) just goes on: only once every chain has ended
-   * does a new one start, so the creature never swings from two.
+   * `Fight.meleeOn`: undoes `meleeOff`, the creature's white-blow chains start again as a first swing's, hand by hand. Nothing when its melee
+   * was on. A hand whose swing is still queued (`meleeOff` then `meleeOn` before it fired) just goes on: only a hand whose chain ended
+   * starts a new one, so the creature never swings from two chains of a hand.
    */
   meleeOn(u: Unit): void {
     if (u.kind !== 'mob' || u.autoMelee) return;
     u.autoMelee = true;
     const ended = this.chainsEnded.get(u);
     this.chainsEnded.delete(u);
-    const hands = (u.stats.mainHand ? 1 : 0) + (u.stats.offHand ? 1 : 0);
-    if (ended && ended.size >= hands && u.alive && !u.idle && !this.over) this.swingAgain(u);
+    if (!ended || !u.alive || u.idle || this.over) return;
+    // Each hand whose chain ended starts anew; a hand whose swing is still queued just goes on (so a chain never doubles, nor is lost).
+    const st = u.stats;
+    const first = this.now + this.rng.range(K.firstSwingMs[0], K.firstSwingMs[1]);
+    if (ended.has('main') && st.mainHand) { u.swingAt = first; this.sched(u.swingAt, 'swing', u); }
+    if (ended.has('off') && st.offHand) {
+      u.offSwingAt = first + st.offHand.speedMs / 2;
+      this.sched(u.offSwingAt, 'offSwing', u);
+    }
   }
 
   /** `Fight.removeAura`: the auras of a spell off a unit. */

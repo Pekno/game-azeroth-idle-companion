@@ -23,7 +23,7 @@ const member = (name: string, role: Role): GuildMember => ({
 });
 
 /** A raid of Onyxia's Lair on her node, the fight built (the script's onPull run), the raid's hands still and its life out of reach. */
-function onyxiaFight(mastery?: number, seed = 1): { f: Fight; boss: Unit; players: Unit[] } {
+function onyxiaFight(mastery?: number, seed = 1, live = false): { f: Fight; boss: Unit; players: Unit[] } {
   const g = new Game({ seed, content: CONTENT, save: { ...defaultSave(CONTENT), level: 60 }, combatLog: true });
   const p = g.player;
   p.role = 'dps';
@@ -43,13 +43,15 @@ function onyxiaFight(mastery?: number, seed = 1): { f: Fight; boss: Unit; player
   const f = g.run!.fight!.combat;
   const players: Unit[] = [];
   for (const u of f.party) {
-    inert(u);
+    if (!live) inert(u);
     if (u.kind === 'pet' || u.kind === 'totem') continue;
     u.base.hpMax = u.stats.hpMax = u.hp = 1e9;
     if (mastery !== undefined) u.mastery = mastery;
     players.push(u);
   }
   const boss = f.encounter!.bosses[0];
+  // A live raid keeps its rotations: the boss's life is vast, so no blow of theirs moves a phase.
+  if (live) boss.base.hpMax = boss.stats.hpMax = boss.hp = 1e13;
   return { f, boss, players };
 }
 
@@ -86,6 +88,20 @@ describe('Onyxia', () => {
     expect(far.length).toBeGreaterThan(0);
     for (const u of near) expect(foeOf(u, f)).toBeNull();
     for (const u of far) expect(foeOf(u, f)).toBe(boss);
+  });
+
+  it('lets the ranged casters act on her in the air', () => {
+    const { f, boss, players } = onyxiaFight(undefined, 1, true);
+    at(f, boss, 0.64);
+    expect(f.encounter!.state.phase).toBe(2);
+    const far = players.filter((u) => atRange(f, u) && u.alive && u.kind !== 'pet');
+    expect(far.length).toBeGreaterThan(0);
+    f.log.length = 0;
+    const from = f.now;
+    while (f.now < from + 10_000 && !f.over) f.advance(Math.min(from + 10_000, f.now + 1_000));
+    const ids = new Set(far.map((u) => u.id));
+    expect(f.log.some((r) => ids.has(r.by) && (r.kind === 'hit' || r.kind === 'crit' || r.kind === 'cast') && r.to === boss.id)).toBe(true);
+    expect(whites(f, boss)).toBe(0);
   });
 
   it('lands at 40 %: her melee is back and the melee reach her again', () => {
