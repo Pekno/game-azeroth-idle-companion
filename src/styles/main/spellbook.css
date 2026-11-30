@@ -43,25 +43,26 @@
 .mframed canvas{image-rendering:pixelated}
 .mside{position:absolute;width:318px;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated}
 /* the grid's cells: a learned spell, its icon, its one-line name and its small print (the full name is in the tooltip) */
-.bcell{position:absolute;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 6px;padding:2px 4px;box-sizing:border-box;color:#2a1904;font-size:13px;line-height:1.1;overflow:hidden;text-shadow:0 1px 0 rgba(255,228,170,.35);box-shadow:inset 0 -1px 0 rgba(70,40,8,.45);cursor:pointer}
+.bcell{position:absolute;display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto;align-content:center;align-items:center;gap:0 6px;padding:2px 4px;box-sizing:border-box;color:#2a1904;font-size:13px;line-height:1.1;overflow:hidden;text-shadow:0 1px 0 rgba(255,228,170,.35);box-shadow:inset 0 -1px 0 rgba(70,40,8,.45);cursor:pointer}
 .bcell:hover{background:rgba(255,236,170,.25)}
-.bcell .bwell{width:32px;height:32px}
+.bcell .bwell{grid-row:1 / span 2;grid-column:1;width:32px;height:32px}
 .bcell .bwell .bw{width:32px;height:32px}
 .bcell .bwell .px{width:24px;height:24px}
-.bcell .bname{flex:0 0 calc(100% - 40px)}
-.bcell .bsub{flex:0 0 calc(100% - 40px);margin-left:38px;margin-top:-16px;font-size:10px;color:#5a3b12;font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcell .bname{grid-column:2;grid-row:1;min-width:0;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:12px;line-height:12px;align-self:end}
+.bcell.onbar .bname{padding-right:12px}
+.bcell .bsub{grid-column:2;grid-row:2;min-width:0;min-height:12px;font-size:11px;line-height:12px;color:#3d2808;font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bcell.onbar{background:rgba(255,209,0,.14)}
 .bcell.picked{background:rgba(255,209,0,.32);box-shadow:inset 0 0 0 1px #ffd100}
 .bcell.utility,.bcell.passive{cursor:default}
 .bcell.utility .bname,.bcell.passive .bname{color:#4d3b1e}
 .bcell.utility .bwell .px,.bcell.passive .bwell .px{filter:grayscale(.7) brightness(.8)}
 .bcell.posture{cursor:pointer}
-.bcell .bchk{position:absolute;right:4px;top:2px;font-style:normal;font-size:11px;color:#8a3a00;font-family:var(--f-num)}
-.bbadge{color:#5a3b12}
-.bbadge.on{color:#1d5a0c}
+.bcell .bchk{position:absolute;right:4px;top:2px;font-style:normal;font-size:12px;color:#6b2a00;font-family:var(--f-num)}
+.bbadge{color:#3d2808}
+.bbadge.on{color:#174a0a}
 /* the foot strip: the text on the left half, the small buttons on the right half */
-.bfoot{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:10px;line-height:22px;color:#2a1904;text-shadow:0 1px 0 rgba(255,228,170,.35)}
-.bfoot b{font-weight:400;color:#8a3a00;margin-right:4px}
+.bfoot{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;overflow:hidden;align-content:center;font-size:11px;line-height:11px;color:#2a1904;text-shadow:0 1px 0 rgba(255,228,170,.35)}
+.bfoot b{font-weight:400;color:#6b2a00;margin-right:4px}
 .bfoot-b{display:flex;align-items:center;justify-content:flex-end;gap:4px}
 .bfoot-b .bact{width:64px}
 /* the ghost of a spell dragged out of the book or the bar (ui/spell-drag.ts) */
@@ -69,13 +70,16 @@
 .bcell.choice.onbar,.bcell.reserve{cursor:default}
 .bcell.phead{color:#3d2808;font-size:12px;letter-spacing:.04em;text-transform:uppercase;cursor:default}
 .bcell.phead:hover,.bcell.empty:hover{background:none}
-.bcell.phead .bname{flex:1 1 100%}
+.bcell.phead{display:flex}
+.bcell.phead .bname{flex:1 1 100%;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .bcell.prof,.bcell.empty{cursor:default}
-.bcell.prof .bname{flex:0 0 calc(100% - 40px)}
-.bcell.prof .bname .btag{display:block;margin:0;font-size:10px}
-.bcell.prof .bsub{display:flex;align-items:center;gap:4px;margin-top:-12px}
+.bcell.prof{padding-top:1px;padding-bottom:1px}
+.bcell.prof .bname{-webkit-line-clamp:1;line-height:12px}
+.bcell.prof .bname .btag{display:block;margin:0;font-size:10px;line-height:10px}
+.bcell.prof .bsub{min-height:9px;line-height:9px}
+.bcell.prof .bsub{display:flex;align-items:center;gap:4px}
 .bcell.prof .pbar{width:56px;height:8px;border-width:2px}
-.bcell.prof .bnext{flex:0 0 100%;font-size:10px;color:#4d3b1e;font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcell.prof .bnext{grid-column:1 / span 2;font-size:11px;color:#4d3b1e;font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* a spell dragged to the bar (ui/spell-drag.ts): its icon under the pointer; only the rotation's cells go onto the bar */
 .sdrag{position:absolute;z-index:300;pointer-events:none;image-rendering:pixelated;filter:drop-shadow(0 2px 2px rgba(0,0,0,.8))}
 .screen.dragging-spell{cursor:grabbing}
