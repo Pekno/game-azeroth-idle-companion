@@ -1906,7 +1906,8 @@ export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
         if (after) hits++;
       }
     }
-    if (wasRun && (wasRun.summary || !g.run)) {
+    if (wasRun && (wasRun.summary || !g.run) && !counted.has(wasRun)) {
+      counted.add(wasRun);
       if (wasRun.summary === 'done') {
         done.push({ id: wasRun.dungeon.id, wipes: wasRun.wipes, minutes: wasRun.el / MIN, won: wasRun.won.filter((it) => set.pieces.some((p) => p.item === it.id)).length });
       }
@@ -2026,6 +2027,7 @@ export function plateauSeed(c: Ctx, s: number): PlateauSeed {
   let runs = 0;
   let wipes = 0;
   let wasRun: typeof g.run = null;
+  const counted = new WeakSet<object>(); // a run whose summary stays on the game over two checks is counted once
   const end = c.plateauHours * 60 * MIN;
   let t = 0;
   for (; t < end; t += 1000) {
@@ -2033,7 +2035,8 @@ export function plateauSeed(c: Ctx, s: number): PlateauSeed {
     g.takeEvents();
     g.takeChanges();
     if (g.run && g.run !== wasRun) wasRun = g.run;
-    if (wasRun && (wasRun.summary || !g.run)) {
+    if (wasRun && (wasRun.summary || !g.run) && !counted.has(wasRun)) {
+      counted.add(wasRun);
       if (wasRun.summary === 'done' || wasRun.summary === 'gaveUp') {
         runs++;
         wipes += wasRun.wipes;
@@ -2041,8 +2044,8 @@ export function plateauSeed(c: Ctx, s: number): PlateauSeed {
       }
       blues += wasRun.won.filter((it) => it.quality === 'blue').length;
       purples += wasRun.raid ? wasRun.raid.epics.filter((e) => e.who === ME).length : wasRun.won.filter((it) => it.quality === 'purple').length;
-      wasRun = g.run;
     }
+    if (wasRun && (wasRun.summary || !g.run)) wasRun = g.run;
     if (t + 1000 === 10 * 60 * MIN) gs10 = g.gearScore();
   }
   return { gs0, gs10, gsEnd: g.gearScore(), hours: t / 60 / MIN, blues, purples, runs, wipes };
