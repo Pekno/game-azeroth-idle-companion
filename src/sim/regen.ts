@@ -34,11 +34,11 @@ export function regenRates(g: Game, m: Mate): Rates {
 }
 
 /**
- * `ms` of walk: every member gets back `walkS / walkMs × ms` seconds of regeneration, `walkMs` being the whole walk
- * (so a whole walk gives `walkS` seconds). The pets heal at the hero's rate.
+ * `ms` of game time out of combat: every member gets back `ms` of Classic's regeneration (`regenRates` is per second).
+ * The pets heal at the hero's rate.
  */
-export function walkRegen(g: Game, ms: number, walkMs: number): void {
-  const s = (R.walkS * ms) / Math.max(1, walkMs);
+export function walkRegen(g: Game, ms: number): void {
+  const s = ms / 1000;
   for (const m of g.group) {
     // (Nothing to mend, no rates to read: most walks of a long absence are those of a hero who is full.)
     if (m.hp <= 0 || (m.hp >= 100 && m.mana >= 100 && !(m.me && petsOf(g).some((p) => p.hp > 0 && (p.hp < 100 || p.mana < 100))))) continue;

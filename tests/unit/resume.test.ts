@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { fell, hurt } from './helpers/fight.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
@@ -15,6 +15,12 @@ import { questNamed } from './helpers/quests.ts';
 import { createRun } from '../../src/sim/run.ts';
 import type { ClassId } from '../../src/sim/types.ts';
 import { fallenMs, ghostRunMs, landed, planQuest, townErrands, travelLegOf, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
+
+const off = vi.hoisted(() => ({ on: false }));
+vi.mock('../../src/sim/regen.ts', async (orig) => {
+  const m = await orig<typeof import('../../src/sim/regen.ts')>();
+  return { ...m, walkRegen: (g: Parameters<typeof m.walkRegen>[0], ms: number) => { if (!off.on) m.walkRegen(g, ms); } };
+});
 
 /*
  * The outing goes on: back from a dungeon, the group takes up its road where it left it; a reload (the save) goes on
@@ -125,15 +131,13 @@ describe('back from a dungeon', () => {
   });
 });
 
-/** Runs `body` with the walks' regeneration off (CONFIG.combat.regen.walkS 0): a test that needs a hurt group at a step. */
+/** Runs `body` with the walks' regeneration off: a test that needs a hurt group at a step. */
 function withoutRegen(body: () => void): void {
-  const R = CONFIG.combat.regen as { walkS: number };
-  const was = R.walkS;
-  R.walkS = 0;
+  off.on = true;
   try {
     body();
   } finally {
-    R.walkS = was;
+    off.on = false;
   }
 }
 

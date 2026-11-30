@@ -241,13 +241,11 @@ export const combat = {
    * Regeneration out of combat, Classic 1.12's: life per 2 s tick = `a × spirit + b` by class (the vanilla health-regen
    * table, the "OCT" regen of CMaNGOS Player::Regenerate; the client's gtOCTRegenHP / gtRegenHPPerSpt are GameTables text files,
    * not on disk, so these are the known coefficients), mana per 2 s tick = the class's spirit regen in `classes[cls].regen`
-   * (no five-second rule out of combat). A pet heals at its owner's rate. `walkS`: a walk between two steps of the road
-   * (≈ 0.7 s of game time here) stands for this many seconds of the genre's walk from one mob to the next (10-30 s), the
-   * way the meals were `mealK` times quicker than Classic's until `mealK` became 1, issue #66): the regen is applied over `walkS` seconds spread across the walk
-   * (zone.ts walkRegen; a dungeon's walk between two pulls likewise, run.ts).
+   * (no five-second rule out of combat). A pet heals at its owner's rate. It is applied for the game time the group spends
+   * out of combat on the road: the walk between two steps (zone.ts walkRegen) and the time stood at a loot window (issue #31).
+   * The dungeons rest to `dungeon.restTo` between pulls (run.ts).
    */
   regen: {
-    walkS: 15,
     life: { Guerrier: [0.8, 6], Paladin: [0.25, 6], Chasseur: [0.25, 6], Voleur: [0.5, 2], 'Prêtre': [0.1, 1], Chaman: [0.11, 7], Mage: [0.1, 1], 'Démoniste': [0.11, 1], Druide: [0.09, 6.5] } as Record<string, readonly [number, number]>,
   },
   /** Event ring of the log. */
