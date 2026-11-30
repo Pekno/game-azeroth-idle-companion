@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { farmDrops, farmDungeon, farmGain, needWinner } from '../../src/sim/guild-farm.ts';
+import { farmDrops, farmDungeon, farmGain, fitsOwn, needWinner } from '../../src/sim/guild-farm.ts';
+import { Game } from '../../src/sim/game.ts';
+import { guildStep } from '../../src/sim/guild.ts';
+import { veteranSave } from './helpers/gear.ts';
 import { canWear, isUpgrade } from '../../src/sim/items.ts';
 import { dressed, memberGear, wearOn } from '../../src/sim/mate-gear.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -100,5 +103,79 @@ describe('needWinner', () => {
     expect(won).toBeGreaterThan(0);
     expect(none).toBeGreaterThan(0);
     expect(CONFIG.guild.own.farm.mates).toBe(4);
+  });
+});
+
+describe('the farming run (wired into guildStep)', () => {
+  const names = ['Aa', 'Bb', 'Cc', 'Dd', 'Ee', 'Ff'];
+  const classes: Array<[Role, ClassId]> = [['tank', 'warrior'], ['heal', 'priest'], ['dps', 'rogue'], ['dps', 'mage'], ['dps', 'hunter'], ['heal', 'druid']];
+  const farmGame = (n: number, level: number, seed = 5) => {
+    const save = veteranSave(CONTENT);
+    const members = Array.from({ length: n }, (_, i) => {
+      const [role, cls] = classes[i % classes.length];
+      const { name, level: lv, loyalty, gs, xp, traits, dkp, pace } = member(`${names[i % 6]}${i}`, role, cls, { level });
+      return { name, cls, role, level: lv, loyalty, gs, xp, traits, dkp, pace };
+    });
+    const g = new Game({ content: CONTENT, seed, save: { ...save, level, guild: { ...save.guild, founded: true, tier: 3, places: 8, members } } });
+    g.settings.invitePolicy = 'none';
+    for (const m of g.members) Object.assign(m, { online: true, nextToggle: 1e12 });
+    return g;
+  };
+  const guildLines = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join('')] : []));
+
+  it('starts groups of up to 5 level-60s on a 5-player dungeon with the highest gain', () => {
+    const g = farmGame(6, 60);
+    let started = false;
+    for (let i = 0; i < 400 && !started; i++) {
+      g.advance(60_000);
+      started = g.members.some((m) => m.busy);
+    }
+    expect(started).toBe(true);
+    const group = g.members.filter((m) => m.busy);
+    expect(group.length).toBeGreaterThan(1);
+    expect(group.length).toBeLessThanOrEqual(CONFIG.guild.own.farm.mates + 1);
+    expect(group.every((m) => m.level === 60)).toBe(true);
+    expect(group[0].busy!.farm).toBe(true);
+    const d = CONTENT.dungeons.find((x) => x.name === group[0].busy!.what)!;
+    expect(d.size ?? 5).toBeLessThanOrEqual(5);
+    const best = Math.max(...CONTENT.dungeons.filter((x) => (x.size ?? 5) <= 5 && fitsOwn(x, 60)).map((x) => farmGain(CONTENT, group, x)));
+    expect(farmGain(CONTENT, group, d)).toBe(best);
+  });
+
+  it('a run puts pieces on only members they upgrade, and says how many', () => {
+    const g = farmGame(6, 60, 9);
+    const before = new Map(g.members.map((m) => [m.name, m.gs]));
+    let line = '';
+    for (let i = 0; i < 600 && !line; i++) {
+      g.advance(60_000);
+      line = guildLines(g).find((l) => l.includes('nettoy')) ?? '';
+    }
+    expect(line).toBeTruthy();
+    // Gear score never drops: a piece is worn only as an upgrade.
+    for (const m of g.members) expect(m.gs).toBeGreaterThanOrEqual(before.get(m.name)!);
+  });
+
+  it('below 60 the runs are the old ones (no farm flag, same seed gives the same groups)', () => {
+    const run = () => {
+      const g = farmGame(6, 18, 3);
+      const seen: string[] = [];
+      for (let i = 0; i < 120; i++) {
+        guildStep(g, 60_000);
+        for (const m of g.members) if (m.busy) seen.push(`${m.name}:${m.busy.what}:${m.busy.farm ?? false}`);
+      }
+      return seen;
+    };
+    const a = run();
+    expect(a.length).toBeGreaterThan(0);
+    expect(a.every((s) => s.endsWith(':false'))).toBe(true);
+    expect(run()).toEqual(a);
+  });
+
+  it('eight hours of twenty 60s finish, and farmDrops is built once per dungeon', () => {
+    const g = farmGame(20, 60, 11);
+    guildStep(g, 8 * 3_600_000);
+    expect(g.members.length).toBe(20);
+    const d = CONTENT.dungeons.find((x) => (x.size ?? 5) <= 5 && fitsOwn(x, 60))!;
+    expect(farmDrops(CONTENT, d)).toBe(farmDrops(CONTENT, d));
   });
 });
