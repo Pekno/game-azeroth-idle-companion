@@ -28,6 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.190.0',
+    date: '2026-11-30',
+    title: 'Ton héros débute en spécialisation de dégâts',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Ton nouveau personnage commence dans sa spécialisation de dégâts, comme on montait en niveau dans Classic ; tank et soins restent un choix libre à la création et chez l’entraîneur.',
+          'Quand tu joues en donjon un rôle hors de ta spécialisation, ton équipement ne perd plus de puissance : tes talents et ton équipement suffisent à t’affaiblir.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.189.0',
     date: '2026-11-30',
     title: 'Le chaman se bat en Amélioration, le guerrier pourfend et l’armure de givre ralentit',
