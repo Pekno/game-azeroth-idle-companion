@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { bossShare } from '../../src/sim/draws.ts';
+import { expectedDrops } from '../../src/sim/loot-table.ts';
 import { farmDrops, farmDungeon, farmGain, fitsOwn, needWinner } from '../../src/sim/guild-farm.ts';
 import { Game } from '../../src/sim/game.ts';
 import { guildStep } from '../../src/sim/guild.ts';
@@ -30,7 +32,7 @@ const dungeons60 = CONTENT.dungeons.filter((d) => (d.size ?? 5) <= 5 && d.maxLev
 const ids = (it: Item, id: string): Item => ({ ...it, id });
 
 describe('farmDrops', () => {
-  it('holds gear only: no purple, no cosmetic, and no Upper Blackrock Spire (it is not a candidate)', () => {
+  it('holds gear only (no purple, no cosmetic), valued as the boss tables say', () => {
     for (const d of CONTENT.dungeons) {
       for (const [id, n] of farmDrops(CONTENT, d)) {
         const t = CONTENT.items[id];
@@ -40,11 +42,27 @@ describe('farmDrops', () => {
         expect(n).toBeGreaterThan(0);
       }
     }
-    const ubrs = CONTENT.dungeons.find((d) => (d.size ?? 5) > 5)!;
-    expect(ubrs).toBeTruthy();
+    for (const d of dungeons60.slice(0, 5)) {
+      const want = new Map<string, number>();
+      d.bosses.forEach((boss, i) => {
+        for (const [id, n] of expectedDrops(CONTENT, boss.loot)) {
+          const t = CONTENT.items[id];
+          if (t?.slot && !isCosmetic(t) && t.quality !== 'purple') want.set(id, (want.get(id) ?? 0) + n * bossShare(d, i));
+        }
+      });
+      const got = farmDrops(CONTENT, d);
+      expect([...got.keys()].sort()).toEqual([...want.keys()].sort());
+      for (const [id, n] of want) expect(got.get(id)).toBeCloseTo(n, 9);
+    }
+  });
+
+  it('farmDungeon never picks a dungeon above five players (Upper Blackrock Spire is out)', () => {
+    expect(CONTENT.dungeons.some((d) => (d.size ?? 5) > 5)).toBe(true);
     const g = game(1);
-    const lead = naked(member('Aa', 'dps', 'warrior'));
-    expect(farmDungeon(g, new Rng(1), [lead])?.size ?? 5).toBeLessThanOrEqual(5);
+    for (let s = 0; s < 10; s++) {
+      const lead = naked(member('Aa', 'dps', 'warrior'));
+      expect(farmDungeon(g, new Rng(s), [lead])?.size ?? 5).toBeLessThanOrEqual(5);
+    }
   });
 
   it('is memoized per dungeon', () => {
@@ -144,18 +162,31 @@ describe('the farming run (wired into guildStep)', () => {
 
   it('a run puts pieces on only members they upgrade, and says how many', () => {
     const g = farmGame(6, 60, 9);
-    const before = new Map(g.members.map((m) => [m.name, m.gs]));
+    const snap = () => new Map(g.members.map((m) => [m.name, { ...memberGear(CONTENT, m) } as Gear]));
+    let before = snap();
     let line = '';
     for (let i = 0; i < 600 && !line; i++) {
+      before = snap();
       g.advance(60_000);
       line = guildLines(g).find((l) => l.includes('nettoy')) ?? '';
     }
     expect(line).toBeTruthy();
-    // Gear score never drops: a piece is worn only as an upgrade.
-    for (const m of g.members) expect(m.gs).toBeGreaterThanOrEqual(before.get(m.name)!);
+    let changed = 0;
+    for (const m of g.members) {
+      const old = before.get(m.name)!;
+      const now = memberGear(CONTENT, m);
+      for (const slot of Object.keys(now) as Array<keyof Gear>) {
+        if (now[slot] === old[slot] || !now[slot]) continue;
+        changed++;
+        const it = { ...CONTENT.items[now[slot] as string], id: now[slot] as string } as Item;
+        expect(isUpgrade(dressed(CONTENT, m, old), it, CONTENT)).toBe(true);
+      }
+    }
+    const count = /\((\d+) pièces? équipées?\)/.exec(line);
+    expect(count ? Number(count[1]) : 0).toBe(changed);
   });
 
-  it('below 60 the runs are the old ones (no farm flag, same seed gives the same groups)', () => {
+  it('below 60 the runs are the old ones (no farm flag, the groups and dungeons recorded before the farm)', () => {
     const run = () => {
       const g = farmGame(6, 18, 3);
       const seen: string[] = [];
@@ -168,7 +199,11 @@ describe('the farming run (wired into guildStep)', () => {
     const a = run();
     expect(a.length).toBeGreaterThan(0);
     expect(a.every((s) => s.endsWith(':false'))).toBe(true);
-    expect(run()).toEqual(a);
+    // Recorded on the code before the farm (5d6b2ac): the draw order below 60 must not move.
+    const D = 'Shadowfang Keep';
+    expect(a.length).toBe(360);
+    expect(a.slice(0, 6)).toEqual([`Aa0:${D}:false`, `Dd3:${D}:false`, `Ee4:${D}:false`, `Aa0:${D}:false`, `Dd3:${D}:false`, `Ee4:${D}:false`]);
+    expect(a.slice(-3)).toEqual([`Dd3:${D}:false`, `Ee4:${D}:false`, 'Ff5:Blackfathom Deeps:false']);
   });
 
   it('eight hours of twenty 60s finish, and farmDrops is built once per dungeon', () => {
