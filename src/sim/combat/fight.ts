@@ -1194,6 +1194,7 @@ class FightImpl implements Fight {
       this.noteCast(u);
     }
     this.resolve(u, spell, target, 0);
+    if (u.alive && !this.over && this.encounter?.bosses.includes(u)) this.encounter.script.onFoeCast?.(this, u, spell);
   }
 
   private onAi(u: Unit, idx: number): void {

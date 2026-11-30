@@ -8,6 +8,7 @@ import { KELTHUZAD } from './kelthuzad.ts';
 import { LOATHEB } from './loatheb.ts';
 import { MAJORDOMO } from './majordomo.ts';
 import { NEFARIAN } from './nefarian.ts';
+import { NOTH } from './noth.ts';
 import { OSSIRIAN } from './ossirian.ts';
 import { PATCHWERK } from './patchwerk.ts';
 import { RAZUVIOUS } from './razuvious.ts';
@@ -38,6 +39,8 @@ import { VISCIDUS } from './viscidus.ts';
  *
  * - `onCast(fight, unit)`: a unit of the party began a cast (its cost paid, its cooldowns started): the script's reading of what the raid casts (Loatheb's Corrupted Mind
  *   locks a healer after the first heal).
+ * - `onFoeCast(fight, unit, spell)`: a boss of the encounter cast `spell` from its list (its instant effects landed): the script's reading of what the boss does
+ *   (Noth's Blink wipes his threat, then he cripples the raid).
  * - `watches(fight, unit)`: a foe that is no boss of the encounter whose blows `onDamaged` is told of as well (Stalagg and Feugen's death prevention).
  *
  * Rolls go on `fight.procRng` (the fight's derived stream), never `fight.rng`.
@@ -55,6 +58,7 @@ export interface BossScript {
   onDeath?(fight: Fight, u: Unit, by: Unit | null): void;
   canCast?(fight: Fight, unit: Unit, spell: SpellDef): boolean;
   onCast?(fight: Fight, unit: Unit, spell: SpellDef): void;
+  onFoeCast?(fight: Fight, unit: Unit, spell: SpellDef): void;
   watches?(fight: Fight, unit: Unit): boolean;
   preferCast?(fight: Fight, unit: Unit): SpellDef | null;
 }
@@ -95,7 +99,7 @@ function merge(...maps: Array<Record<string, BossScript>>): Record<string, BossS
 }
 
 /** Every encounter script by its id (CONFIG.raid.encounters[].script). */
-export const BOSS_SCRIPTS: Record<string, BossScript> = merge(TWINS, TRIO, HORSEMEN, GARR, MAJORDOMO, NEFARIAN, OSSIRIAN, FAERLINA, VISCIDUS, PATCHWERK, RAZUVIOUS, THADDIUS, LOATHEB, SAPPHIRON, KELTHUZAD, GOTHIK);
+export const BOSS_SCRIPTS: Record<string, BossScript> = merge(TWINS, TRIO, HORSEMEN, GARR, MAJORDOMO, NEFARIAN, OSSIRIAN, FAERLINA, VISCIDUS, PATCHWERK, RAZUVIOUS, THADDIUS, LOATHEB, SAPPHIRON, KELTHUZAD, GOTHIK, NOTH);
 
 /** The script of an id; throws for an unknown one (a config that names a script nobody wrote). */
 export function bossScript(id: string): BossScript {
