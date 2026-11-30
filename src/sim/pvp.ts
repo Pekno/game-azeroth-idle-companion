@@ -49,6 +49,11 @@ export function territory(g: Game, zd: ZoneDef): Territory {
   return zd.side === g.hero.race.faction ? 'own' : 'enemy';
 }
 
+/** Classic's label of a zone's territory, in French: it names the zone's own side and does not depend on the hero. */
+export function territoryLabel(zd: ZoneDef): string {
+  return zd.side === 'alliance' ? '(Alliance)' : zd.side === 'horde' ? '(Horde)' : '(Contesté)';
+}
+
 /** The chance that a free fight step of this zone is a PvP step: 0 in the hero's own territory and under CONFIG.pvp.minLevel. */
 export function pvpChance(g: Game, zd: ZoneDef): number {
   if (g.player.level < P.minLevel) return 0;

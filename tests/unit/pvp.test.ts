@@ -6,7 +6,7 @@ import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { canPlay, otherSide, perkK, racesOfSide } from '../../src/sim/hero.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
-import { honorable, isSkull, pvpChance, rollPvp, territory, type PvpEnemy } from '../../src/sim/pvp.ts';
+import { honorable, isSkull, pvpChance, rollPvp, territory, territoryLabel, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { ghostRunMs, rollTrack, suggestZone, stepSeen } from '../../src/sim/zone.ts';
@@ -71,6 +71,14 @@ describe('territory', () => {
     expect(territory(human, zd(DUROTAR))).toBe('enemy');
     expect(otherSide(CONTENT, 'orc')).toBe('alliance');
     expect(otherSide(CONTENT, 'humain')).toBe('horde');
+  });
+
+  it('the territory’s label is Classic’s', () => {
+    const zd = (id: string) => CONTENT.zones.find((z) => z.id === id)!;
+    expect(territoryLabel(zd(ELWYNN))).toBe('(Alliance)');
+    expect(territoryLabel(zd(DUROTAR))).toBe('(Horde)');
+    expect(territoryLabel(zd(REDRIDGE))).toBe('(Contesté)');
+    for (const z of CONTENT.zones) expect(['(Alliance)', '(Horde)', '(Contesté)']).toContain(territoryLabel(z));
   });
 
   it('no chance in the hero’s own territory or under level 10; the enemy’s zones more than the contested ones', () => {

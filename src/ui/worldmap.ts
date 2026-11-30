@@ -9,6 +9,7 @@ import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels
 import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
 import { factionOfZone, factionPoints, ofName, reputationRank } from '../sim/reputation.ts';
 import { durationText } from '../sim/text.ts';
+import { territory, territoryLabel, type Territory } from '../sim/pvp.ts';
 import { travelLegOf, zoneProgress } from '../sim/zone.ts';
 import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './frame.ts';
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
@@ -148,10 +149,13 @@ export function pickZone(app: App, id: string): void {
   app.ui.mapZoom = true;
 }
 
+/** Classic's PvP zone-text colours, read from the hero's side: own green, enemy red, contested orange. */
+const TERRITORY_COLOR: Record<Territory, string> = { own: '#1aff1a', enemy: '#ff1a1a', contested: '#ffb300' };
+
 const caption = (app: App, z: ZoneDef): string => {
   const [done, all] = zoneProgress(app.game, z);
   const L = app.game.player.level;
-  return `<b>${esc(z.name)}</b> · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
+  return `<b>${esc(z.name)}</b> <span style="color:${TERRITORY_COLOR[territory(app.game, z)]}">${territoryLabel(z)}</span> · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
 };
 
 /**
@@ -169,7 +173,7 @@ function zoneList(app: App): string {
     .map((z) => {
       const [done, all] = zoneProgress(g, z);
       const mark = z.id === g.player.zone ? imPx('mapPlayer') : z.id === road ? '→' : '';
-      return `<button class="mz${z.id === sel.id ? ' on' : ''}" data-zone="${esc(z.id)}">${bar}<span class="mzm">${mark}</span><span class="mzn" title="${esc(z.name)}">${esc(z.name)}</span><span class="mzl">${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)}</span>${gsCell(app, z)}<span class="mzq" title="Quêtes faites">${done}/${all}</span>${repCell(app, z)}</button>`;
+      return `<button class="mz${z.id === sel.id ? ' on' : ''}" data-zone="${esc(z.id)}">${bar}<span class="mzm">${mark}</span><span class="mzn" title="${esc(`${z.name} ${territoryLabel(z)}`)}">${esc(z.name)}</span><span class="mzl">${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)}</span>${gsCell(app, z)}<span class="mzq" title="Quêtes faites">${done}/${all}</span>${repCell(app, z)}</button>`;
     })
     .join('');
 }
