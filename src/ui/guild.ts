@@ -12,7 +12,7 @@ import { isGoodTrait, type GuildMember, type Trait } from '../sim/types.ts';
 import { sortRows } from './sort.ts';
 import type { GuildSort, GuildSortCol } from './types.ts';
 import { columnHeads, footButtons, frameClose, frameTitle, ringImg, rowGlow, scrollPart } from './frame.ts';
-import { at, cbx, ceilingWord, classMedal, coins, esc, FRAME_K, frameImg, gsColor, imPx, MASTERY_TIP, masteryShown, plural, type MasteryShown } from './kit.ts';
+import { at, cbx, ceilingWord, classMedal, coins, esc, evalBar, evalMark, FRAME_K, frameImg, gsColor, imPx, MASTERY_TIP, masteryShown, plural, type MasteryShown } from './kit.ts';
 import { GS_TIP, guildCard, levelTip, loyaltyColor, LOYALTY, memberProfile, seen, stateOf } from './profile.ts';
 import { dkpPane, guildRaidPanel } from './raid.ts';
 import { guildRecruitBody } from './recruit.ts';
@@ -151,13 +151,14 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
         const ilvl = m.gear ? averageItemLevel(g.content, m.gear) : 0;
         const rec = recommendedGs(m.level);
         const trial = founded && m.trial;
+        const evb = evalBar(m);
         return (
           `<button class="grow${m === sel ? ' on' : ''}${st.cls}${trial ? ' trial' : ''}" data-gsel="${esc(m.name)}" title="${esc(trial ? `${state}. À l’essai : titularise-le pour qu’il compte dans la renommée de tes donjons de guilde.` : state)}">${rowGlow()}` +
-          `<span class="gn"><img class="por" src="${heroFace(g.content, m)}" alt="" title="${race ? esc(raceName(race, m.gender)) : ''}"><b style="color:${col}">${esc(m.name)}</b>${trial ? '<span class="gtri" title="À l’essai"></span>' : ''}${traitMark(g, m)}${p.companion === m.name ? imPx('mapParty') : ''}</span>` +
+          `<span class="gn"><img class="por" src="${heroFace(g.content, m)}" alt="" title="${race ? esc(raceName(race, m.gender)) : ''}"><b style="color:${col}">${esc(m.name)}</b>${trial ? '<span class="gtri" title="À l’essai"></span>' : ''}${evalMark(m)}${traitMark(g, m)}${p.companion === m.name ? imPx('mapParty') : ''}</span>` +
           `<span class="gc">${classMedal(g.content, m.cls, m.gender, 12)}${esc(className(g.content, m.cls, m.gender))}</span>` +
           `<span class="gl" title="${esc(levelTip(g, m))}">${m.level}</span>` +
           `<span class="gl"><span style="color:${gsColor(m.gs, rec)}" title="${esc(`Conseillé à son niveau : ${rec}.${ilvl ? ` Niveau d’objet moyen : ${Math.round(ilvl)}.` : ''}`)}">${m.gs}</span></span>` +
-          `<span class="gl" title="${esc(MASTERY_TIP)}">${shownOf(m).cell}</span>` +
+          `<span class="gl${evb ? ' gm' : ''}" title="${esc(MASTERY_TIP)}">${shownOf(m).cell}${evb}</span>` +
           `<span class="gy" title="Loyauté ${Math.round(m.loyalty)}">${loyaltyBar(m)}</span></button>`
         );
       }).join('')
