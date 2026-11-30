@@ -332,10 +332,12 @@ function spellEstimate(content: Content, c: CreatureDef, level: number, mana: nu
     const lv = s.maxLevel > 0 ? Math.min(level, s.maxLevel) : level;
     return Math.max(0, s.cost + s.costPerLevel * Math.max(0, lv - s.spellLevel) + (s.costPct * mana) / 100);
   };
-  const each = (id: number): { dmg: number; stun: number; immune: number } => {
+  const each = (id: number): { dmg: number; stun: number; immune: number; hold: number; breaks: boolean } => {
     const s = content.spells[id];
     let dmg = 0;
     let stun = 0;
+    // (Seconds a cast holds its victim: a stun that carries a `morph` holds him whole, a cut of the damage done by its share; a root is not priced: estimate.ts threatRace.)
+    let hold = 0;
     // (A cast that makes the creature immune to every school holds the party's blows back for its duration: priced like a stun of the party, estimate.ts fightCost.)
     const schools = (s?.effects ?? []).reduce((m, e) => (e.kind === 'aura' && (e.aura === 'immuneSchool' || e.aura === 'immuneDamage') && (e.target === 'self' || e.target === 'ally') ? m | (e.misc ?? 0) : m), 0);
     const immune = (schools & 127) === 127 ? (s?.durationMs ?? 0) / 1000 : 0;
@@ -343,8 +345,12 @@ function spellEstimate(content: Content, c: CreatureDef, level: number, mana: nu
       if (e.kind === 'damage') { const [lo, hi] = pointsRange(e, s, level); dmg += (lo + hi) / 2; }
       else if (e.kind === 'aura' && e.aura === 'dot' && (e.target === 'enemy' || e.target === 'enemies')) { const [lo, hi] = pointsRange(e, s, level); dmg += ((lo + hi) / 2) * ticksOf(s, e.periodMs ?? 1000) * Kc.spellK; }
       else if (e.kind === 'aura' && (e.aura === 'stun' || e.aura === 'fear')) stun += s.durationMs / 1000;
+      if (e.kind === 'aura' && e.target === 'enemy') {
+        if (e.aura === 'stun' && s.morph) hold = Math.max(hold, s.durationMs / 1000);
+        else if (e.aura === 'damageDonePct' && e.min < 0) hold = Math.max(hold, (s.durationMs / 1000) * Math.min(1, -e.min / 100));
+      }
     }
-    return { dmg: dmg * Kc.spellK, stun, immune };
+    return { dmg: dmg * Kc.spellK, stun, immune, hold, breaks: !!s?.breaksOnDamage };
   };
   /** Mean ms between two casts of an entry in a stance (its `chance` there: percent, or null for a timer that fires on its own). */
   const gap = (e: CreatureCast, occ: number, chance: number | null): number => {
@@ -361,6 +367,7 @@ function spellEstimate(content: Content, c: CreatureDef, level: number, mana: nu
     let dps = 0;
     let stun = 0;
     let immune = 0;
+    let hold = 0;
     let rate = 0;
     let casting = 0;
     let casts = 0;
@@ -368,7 +375,7 @@ function spellEstimate(content: Content, c: CreatureDef, level: number, mana: nu
     let leadW = 0;
     const off = { random: 0, other: 0, ranged: 0, melee: 0 };
     if (c.casts != null) {
-      const rows: Array<{ f: number; dmg: number; stun: number; immune: number; cost: number; cast: number; to: CreatureCast['target'] }> = [];
+      const rows: Array<{ f: number; dmg: number; stun: number; immune: number; hold: number; breaks: boolean; cost: number; cast: number; to: CreatureCast['target'] }> = [];
       for (const e of c.casts) {
         if (e.once || e.whenCasting || (e.ifMissing && e.target === 'self')) continue;
         if (stance === 'ranged' ? e.mode === 'melee' || e.near : e.mode === 'ranged') continue;
@@ -380,12 +387,18 @@ function spellEstimate(content: Content, c: CreatureDef, level: number, mana: nu
         const castMs = e.free ? 0 : s?.castMs ?? 0;
         const f = (((e.availability ?? 100) / 100) * share) / (gap(e, Math.max(castMs, Kc.gcdMs), chance) / 1000);
         const x = each(e.spell);
-        rows.push({ f, dmg: x.dmg, stun: x.stun, immune: x.immune, cost: e.free ? 0 : costOf(s), cast: castMs / 1000, to: e.target });
+        rows.push({ f, dmg: x.dmg, stun: x.stun, immune: x.immune, hold: x.hold, breaks: x.breaks, cost: e.free ? 0 : costOf(s), cast: castMs / 1000, to: e.target });
       }
       // (One creature casts one thing at a time: the entries that want more than all of its time get a share of it.)
       const busy = rows.reduce((t, r) => t + r.f * Math.max(r.cast, Kc.gcdMs / 1000), 0);
       const k = busy > 1 ? 1 / busy : 1;
+      // (A hold that breaks on damage runs to the creature's next damaging cast: the mean gap of its entries that deal damage.)
+      const hitsPerS = rows.reduce((n, r) => n + (r.dmg > 0 ? r.f * k : 0), 0);
+      const untilHit = hitsPerS > 0 ? 1 / hitsPerS : Infinity;
       for (const r of rows) {
+        if (r.to === 'victim') {
+          hold += Math.min(r.hold, r.breaks ? untilHit : Infinity) * r.f * k;
+        }
         dps += r.dmg * r.f * k;
         if (r.to === 'random' || r.to === 'other' || r.to === 'ranged' || r.to === 'melee') off[r.to] += r.dmg * r.f * k;
         stun += r.stun * r.f * k;
@@ -400,7 +413,7 @@ function spellEstimate(content: Content, c: CreatureDef, level: number, mana: nu
     // (The five-second rule: a creature that spends again before 5 s are over never gets its mana back.)
     const regen = casts > 0 ? regenS * Math.max(0, 1 - 5 * casts) : regenS;
     const cut = c.ranged ? 1 : 0.85;
-    return { dps: dps * cut, stun: Math.min(0.6, stun), immune: Math.min(0.6, immune), manaRate: rate, regen, castShare: Math.min(1, casting), lead: leadW > 0 ? leadSum / leadW : 0, off: { random: off.random * cut, other: off.other * cut, ranged: off.ranged * cut, melee: off.melee * cut } };
+    return { dps: dps * cut, stun: Math.min(0.6, stun), immune: Math.min(0.6, immune), manaRate: rate, regen, castShare: Math.min(1, casting), lead: leadW > 0 ? leadSum / leadW : 0, hold: Math.min(0.6, hold), off: { random: off.random * cut, other: off.other * cut, ranged: off.ranged * cut, melee: off.melee * cut } };
   };
   const standOff = !!c.ranged;
   const melee = phase('melee');

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beastId } from '../../src/sim/pet.ts';
 import { creatureUnit, fightCost, fightMana, petRotation, petUnit, ttk, type Unit } from '../../src/sim/combat/index.ts';
-import { heroShares, profile } from '../../src/sim/combat/estimate.ts';
+import { heroShares, profile, raceFinalPetLife } from '../../src/sim/combat/estimate.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { RACE_OF, creatureNamed, fightOf } from './helpers/combat.ts';
 import { dollOf } from './helpers/gear.ts';
@@ -184,5 +184,25 @@ describe('against the engine', () => {
       const { engine, est } = shares(id, level);
       expect(Math.abs(est - engine), `${id} L${level}: est ${est.toFixed(2)}, engine ${engine.toFixed(2)}`).toBeLessThanOrEqual(0.3);
     }
+  });
+});
+
+describe('the beast’s Mend Pet in the race', () => {
+  it('one channel on a beast at 60 % of its life, with a monster that deals nothing, leaves the same life as the engine once it has ended (four ticks of Mend Pet’s five: the last falls as the channel ends)', () => {
+    const quiet = (): Unit => {
+      const def = { ...creatureNamed('Riverpaw Taskmaster'), dmg: [0, 0] as [number, number], ap: 0, casts: undefined };
+      return creatureUnit(CONTENT, def, 18, { id: 'foe0' });
+    };
+    const [h0, p0] = beastParty(18);
+    p0.hp = Math.round(p0.stats.hpMax * 0.6);
+    const start = p0.hp;
+    const est = raceFinalPetLife([h0, p0], [quiet()], h0, 16)!;
+    const [h, pet] = beastParty(18);
+    pet.hp = Math.round(pet.stats.hpMax * 0.6);
+    h.hp = h.stats.hpMax = h.base.hpMax = 1e6;
+    const f = fightOf([h, pet], [quiet()], 1, false);
+    f.advance(16_000);
+    expect(pet.hp, 'the engine heals the beast').toBeGreaterThan(start);
+    expect(Math.abs(est - pet.hp), `race ${est.toFixed(0)}, engine ${pet.hp.toFixed(0)}, from ${start} of ${pet.stats.hpMax}`).toBeLessThanOrEqual(0.03 * pet.stats.hpMax);
   });
 });

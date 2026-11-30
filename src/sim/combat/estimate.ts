@@ -780,8 +780,13 @@ export function petLeadShares(party: readonly Unit[], foes: readonly Unit[], her
   return foes.map(() => share);
 }
 
+/** The pet's life at the end of the threat race's `t` seconds (the heal's ticks and the monsters' blows played), or null where no race runs; for the tests. */
+export function raceFinalPetLife(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): number | null {
+  return threatRace(party, foes, hero, t)?.petHp ?? null;
+}
+
 /** The threat race (heroShares), with the channels of the hero's pet heal it plays: seconds and casts over the fight. */
-function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): { shares: number[]; channelS: number; casts: number; late: number } | null {
+function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): { shares: number[]; channelS: number; casts: number; late: number; petHp: number } | null {
   const live = party.filter((u) => u.alive && u.kind !== 'totem');
   const pets = live.filter((u) => u.kind === 'pet');
   if (!pets.some((p) => p.role === 'tank') || live.length !== pets.length + 1 || !live.includes(hero) || !foes.length || !(t > 0)) return null;
@@ -806,14 +811,14 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   const mend = mendOf(hero);
   const pet = pets.find((p) => p.role === 'tank' && p.owner === hero.id) ?? pets[0];
   // (`start`: a caster that stands back lands its first cast one list tick plus its cast time into the fight: nothing hurts the pet before.)
-  const rate = foes.map(() => ({ v: 0, o: 0, quiet: 0, start: 0 }));
+  const rate = foes.map(() => ({ v: 0, o: 0, quiet: 0, start: 0, hold: 0 }));
   foes.forEach((f, k) => {
     const p = foeParts(f, pet, t, false);
     const w = { random: offShare(party, foes, hero, 'random'), other: offShare(party, foes, hero, 'other'), ranged: offShare(party, foes, hero, 'ranged'), melee: offShare(party, foes, hero, 'melee') };
     const offP = p.off.random + p.off.other + p.off.ranged + p.off.melee;
     // (A monster that flees at a share of its life deals nothing over the last of its window, and its damage a second before that is the whole of it over the time it is there: the rate is not diluted by the flee.)
     const act = Math.max(1e-9, Math.min(t, p.active));
-    rate[k] = { v: Math.max(0, p.total - offP) / act, o: (p.off.random * (1 - w.random) + p.off.other * (1 - w.other) + p.off.ranged * (1 - w.ranged) + p.off.melee * (1 - w.melee)) / act, quiet: 1 - act / t, start: f.spellModel?.standOff ? (K.creature.listTickMs / 1000 + f.spellModel.ranged.lead) : 0 };
+    rate[k] = { v: Math.max(0, p.total - offP) / act, o: (p.off.random * (1 - w.random) + p.off.other * (1 - w.other) + p.off.ranged * (1 - w.ranged) + p.off.melee * (1 - w.melee)) / act, quiet: 1 - act / t, start: f.spellModel?.standOff ? (K.creature.listTickMs / 1000 + f.spellModel.ranged.lead) : 0, hold: f.spellModel?.ranged.hold ?? 0 };
   });
   // (The unit the monster goes for before anyone has threat; its index in `units`.)
   const first = Math.max(0, units.indexOf(holderOf(live) ?? hero));
@@ -838,12 +843,16 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
     const look = f.spellModel?.standOff ? K.creature.listTickMs / 1000 + f.spellModel.ranged.lead : 0;
     return { a, b, swing: Math.max(0.5, look > 0 ? look : (f.stats.mainHand?.speedMs ?? 2000) / 1000), steps, base: units.map((u, i) => threatBy(u, ps[i], a, true)), first: a === 0 };
   });
-  const race = (scale: number, phase: number, dk = 1): { shares: number[]; channelS: number; casts: number; late: number } => {
+  // The share of the time the monster's victim is held: a Polymorph or its like (stats.ts SpellPhase.hold). A root is not priced: a shooter shoots on, his Mend Pet too, and the engine's beast keeps the monster through the Noble's Chains of Ice (the seeds cast it at 12-17 s on a beast that is still the victim at 25 s).
+  const hold = (wi: number): number => Math.min(0.9, rate[wi].hold);
+  const race = (scale: number, phase: number, dk = 1): { shares: number[]; channelS: number; casts: number; late: number; petHp: number } => {
     let lastFeign = -Infinity;
     // (The pet falls when its life does, under the monsters' blows and the channels' heal; the monster is on the hero from then on, and the fight's rest is his.)
     let deadAt = Infinity;
     let petHp = pet.hp;
     let chanUntil = -Infinity;
+    let chanStart = -Infinity;
+    let tickN = 0;
     let channelS = 0;
     let casts = 0;
     const shares = wins.map((w, wi) => {
@@ -855,6 +864,9 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       // (While the hero channels his threat stands still: what he would have laid is taken off.)
       let frozen = 0;
       let last = base[0];
+      // (A held unit deals no damage and lays no threat while it is held: what its threat would have grown by in that time is taken off, by the share of the time the monster's hold keeps its victim.)
+      const lost = units.map(() => 0);
+      const prev = [...w.base];
       // (The first monster walks to its victim: closeMs, then its first swing at a phase of its own; the later ones are already there.)
       let check = w.a + (w.first ? CONFIG.combat.closeMs / 1000 : 0) + phase * w.swing;
       for (const st of w.steps) {
@@ -865,25 +877,38 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
           const chan = !!mend && st.y - st.dt < chanUntil - 1e-9;
           if (st.y <= w.b - (w.b - w.a) * rate[wi].quiet + 1e-9 && st.y > w.a + rate[wi].start) petHp -= ((cur !== 0 ? rate[wi].v : 0) + rate[wi].o) * dk * st.dt;
           if (mend && chan) {
-            // (A heal is threat on every foe, half of it shared among them: fight.ts healUnit, `threat.healMult`.)
-            const given = Math.max(0, Math.min(pet.stats.hpMax - Math.max(0, petHp), (mend.perCast / mend.secs) * st.dt));
-            frozen -= (given * T.healMult) / foes.length;
-            petHp = Math.min(pet.stats.hpMax, petHp + (mend.perCast / mend.secs) * st.dt);
+            // (The channel's heal comes in ticks, the first one second after the cast starts then one a second: the fifth falls at the channel's own end, which cancels the aura first, so the engine gives four of Mend Pet's five. fight.ts cuts a channel when the beast dies or the hunter is held, so a tick is not given then.)
+            const period = mend.secs / mend.ticks;
+            const heldHero = cur === 0 ? hold(wi) : 0;
+            while (tickN < mend.ticks && (tickN + 1) * period < mend.secs - 1e-9 && chanStart + (tickN + 1) * period <= st.y + 1e-9) {
+              tickN++;
+              if (petHp <= 0) break;
+              const each = (mend.perCast / mend.ticks) * (1 - heldHero);
+              const given = Math.max(0, Math.min(pet.stats.hpMax - petHp, each));
+              // (A heal is threat on every foe, half of it shared among them: fight.ts healUnit, `threat.healMult`.)
+              frozen -= (given * T.healMult) / foes.length;
+              petHp = Math.min(pet.stats.hpMax, petHp + each);
+            }
             channelS += st.dt;
             frozen += st.raw[0] - last;
           } else if (mend && st.y >= chanUntil + K.gcdMs / 1000 && petHp > 0 && petHp < CONFIG.combat.conditions.tankHealBelow * pet.stats.hpMax) {
             // (The lines of the rotation ahead of the heal that are ready when the channel ends go first, a global cooldown.)
             chanUntil = st.y + mend.secs;
+            chanStart = st.y;
+            tickN = 0;
             casts++;
           }
           if (petHp <= 0) deadAt = st.y;
         }
         last = st.raw[0];
-        const now = st.raw.map((v, i) => (v - base[i] - (i === 0 ? frozen : 0)) * (i === 0 ? scale : 1));
+        if (cur >= 0) lost[cur] += (st.raw[cur] - prev[cur]) * hold(wi);
+        for (let i = 0; i < units.length; i++) prev[i] = st.raw[i];
+        const now = st.raw.map((v, i) => (v - base[i] - lost[i] - (i === 0 ? frozen : 0)) * (i === 0 ? scale : 1));
         // Feign Death, cast as soon as the monster is on the hunter and a pet can take it.
         if (cur === 0 && feign && st.y - lastFeign >= feignGap) {
           lastFeign = st.y;
           base[0] = st.raw[0];
+          lost[0] = 0;
           frozen = 0;
           now[0] = 0;
           let top = 1;
@@ -908,7 +933,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       const span = Math.min(w.b, deadAt) ;
       return span > 0 ? Math.min(1, onHero / span) : 0;
     });
-    return { shares, channelS, casts, late: Number.isFinite(deadAt) ? Math.max(0, (t - deadAt) / t) : 0 };
+    return { shares, channelS, casts, late: Number.isFinite(deadAt) ? Math.max(0, (t - deadAt) / t) : 0, petHp: Math.max(0, petHp) };
   };
   const PHASES = 4;
   // (The monster's blows land in lumps, a Fireball a cast: the pet's life against a mean rate is a knife's edge, so the race is run at three paces of that damage and averaged, as the engine's seeds split between a pet that falls and one that does not.)
@@ -924,7 +949,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   const raw: Array<[number, number]> = [[1, w0], [1 + (m - 1) / n, w1], [1 + (2 * (m - 1)) / n, Math.max(0, 1 - w0 - w1)]];
   const mean = raw.reduce((x, [k, w]) => x + k * w, 0);
   const nodes = raw.map(([k, w]): [number, number] => [k / mean, w]);
-  const out = { shares: foes.map(() => 0), channelS: 0, casts: 0, late: 0 };
+  const out = { shares: foes.map(() => 0), channelS: 0, casts: 0, late: 0, petHp: 0 };
   for (const [k, wk] of nodes) {
     if (!(wk > 0)) continue;
     for (let ph = 0; ph < PHASES; ph++) for (const [dk, wd] of DAMAGE) {
@@ -934,6 +959,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       out.channelS += wt * r.channelS;
       out.casts += wt * r.casts;
       out.late += wt * r.late;
+      out.petHp += wt * r.petHp;
     }
   }
   return out;
@@ -946,7 +972,7 @@ const mending = new WeakMap<Unit, Mend>();
 let unmended = 0;
 
 /** A unit's Mend Pet: the spell, what one channel gives the pet, its seconds and its cost; null with none. */
-function mendOf(u: Unit): { spell: SpellDef; perCast: number; secs: number; cost: number } | null {
+function mendOf(u: Unit): { spell: SpellDef; perCast: number; secs: number; ticks: number; cost: number } | null {
   const line = mendLine(u);
   if (!line) return null;
   const s = line.spell;
@@ -954,7 +980,7 @@ function mendOf(u: Unit): { spell: SpellDef; perCast: number; secs: number; cost
   const [lo, hi] = pointsRange(e, s, u.level, 0, modsOf(u, s));
   const perCast = healAmount(u, s, e, (lo + hi) / 2, true) * ticksOf(s, e.periodMs ?? 1000, durationMs(u, s));
   const secs = (s.channelMs ?? 0) / 1000;
-  return perCast > 0 && secs > 0 ? { spell: s, perCast, secs, cost: cost(u, s) } : null;
+  return perCast > 0 && secs > 0 ? { spell: s, perCast, secs, ticks: Math.max(1, ticksOf(s, e.periodMs ?? 1000, durationMs(u, s))), cost: cost(u, s) } : null;
 }
 
 /** The hunter's Mend Pet: a `heal` line whose effect is a heal over time on the pet, channelled, paid in power and not in life (Health Funnel is the warlock's, paid in life, and left out). */
@@ -1014,8 +1040,7 @@ function petSideOf(party: readonly Unit[], live: readonly Unit[], hero: Unit, t:
     const petOff = (o: OffTarget): number => o.random * (1 - w.random) + o.other * (1 - w.other) + o.ranged * (1 - w.ranged) + o.melee * (1 - w.melee);
     const offP = p.off.random + p.off.other + p.off.ranged + p.off.melee;
     // (With the threat race run, the monster is on the hero a share of its life and takes its victim-aimed damage there, the pet's the rest: the white blows and the spells that follow the victim.)
-    // (A caster that stands back is never ruled out by the race entirely (a share under `standOffShare.ruledOut` is read as the floor): the engine's seeds hand the hero a Fireball or two in a good share of them, so the share of its life he holds it has a floor, `standOffShare`.)
-    const heroShare = shares ? (shares[k] < K.standOffShare.ruledOut && f.spellModel?.standOff && race && race.late < K.standOffShare.beastStands ? K.standOffShare.floor : shares[k]) : 0;
+    const heroShare = shares ? shares[k] : 0;
     const victim = h.total - h.off.random - h.off.other - h.off.ranged - h.off.melee;
     onPet += (1 - heroShare) * (p.total - offP) + petOff(p.off);
     // (A caster that stands back lands a cast its cast time after it starts it: the casts it starts in the last of the seconds it holds the hero never land, so that window pays `lead` seconds less. Once: the monster turns to him once.)
