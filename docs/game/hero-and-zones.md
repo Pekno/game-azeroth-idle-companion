@@ -77,7 +77,7 @@ Part of the features' docs (docs/game.md).
   a warlock lays a Soulstone before the pull on a tank, else a healer, and whoever holds it stands by themselves;
   no limit but each caster's 30 min cooldown, a stranger arriving with a random part of it left, and one stone per warlock;
   it works in the zone's fights too), then the ghost run and a rest before the next try (everyone regenerates to full;
-  the hero eats and drinks from their bag, and with no food left a healer of the group heals them);
+  the hero eats and drinks from their bag, and the healers of a dungeon's group heal the hurt first);
   three wipes on the same pack or boss and the group gives up (« Le groupe renonce »: no chest, no deserter).
   A DPS meter under the run's tracker shows each member's damage and healing, and the summary ends with the same table.
 - **Quests given up and quests too strong** (v121): a quest the hero gave up (two deaths on it) comes back only after they have gained a level, as one returns to a quest once outlevelled;

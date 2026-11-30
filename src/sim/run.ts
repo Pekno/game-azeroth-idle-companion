@@ -1359,11 +1359,11 @@ function toxicWipe(g: Game, r: Run): void {
 }
 
 /** Who the « nothing left to eat » line names at a break: a healer of the group, or the hero when they are the only one. */
-const restHealer = (seats: readonly Mate[]): Mate | undefined => seats.find((m) => m.role === 'heal' && !m.me) ?? seats.find((m) => m.role === 'heal');
+const restNamed = (seats: readonly Mate[]): Mate | undefined => seats.find((m) => m.role === 'heal' && !m.me) ?? seats.find((m) => m.role === 'heal');
 
 /**
  * The ghost run over and the rez cast: everyone stands at CONFIG.dungeon.rezAt, life and mana, and sits down. The hero
- * eats and drinks from their bag (road.ts eatSupplies); with no food left a healer sees to them (restStep), with no drink
+ * eats and drinks from their bag (road.ts eatSupplies); the healers heal the hurt before they drink (rest-heals.ts), with no drink
  * only the natural rest gives their mana back. The hearthstone setting is the road's: a group does not leave its dungeon
  * for a meal.
  */
@@ -1401,7 +1401,7 @@ function startRest(g: Game, between = false): void {
   g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
   const noFood = hungry && meal.food.left <= 0;
   if (noFood) {
-    const healer = restHealer(seats);
+    const healer = restNamed(seats);
     g.say(`Plus rien à manger : ${healer ? (healer.me ? 'tu te soignes' : `${healer.name} te soigne`) : 'tu récupères lentement'}.`, 'orange');
   }
   const noDrink = thirsty && meal.drink.left <= 0;
@@ -1445,8 +1445,8 @@ function finishUtility(g: Game): void {
 
 /**
  * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial trait speeds
- * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first; the
- * others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
+ * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first;
+ * the others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
  */
 function restStep(g: Game, dt: number): void {
   const r = g.run!;

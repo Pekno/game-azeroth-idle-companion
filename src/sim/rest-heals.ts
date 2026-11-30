@@ -91,7 +91,7 @@ export function stepMends(g: Game, dt: number): void {
       const p = projected(g, r.mends, t);
       if (p < low) { low = p; pick = t; }
     }
-    if (!pick) break;
+    if (!pick) continue;
     const tu = unitOf(g, pick);
     if (!tu) continue;
     const missing = ((floor - low) / 100) * tu.stats.hpMax;
