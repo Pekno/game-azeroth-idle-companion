@@ -563,7 +563,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   let cycleHaste = 0;
   for (const r of u.rotation) {
     const s = r.spell;
-    if (!plays(u, r, melee) || (r.cond !== 'always' && r.cond !== 'refresh' && r.cond !== 'powerRich')) continue;
+    if (!plays(u, r, melee) || (r.cond !== 'always' && r.cond !== 'refresh' && r.cond !== 'powerRich' && !(r.cond === 'drain' && aloneNow))) continue;
     if (s.effects.some((e) => e.kind === 'heal' || e.kind === 'summon' || e.kind === 'taunt')) continue;
     // (The mark, laid first: its global cooldown is ahead of the shots, where the first casts of the lines behind it begin; its attack power is markOf's.)
     if (r.cond === 'refresh' && s.effects.some((e) => e.kind === 'aura' && e.aura === 'rapTaken' && e.target === 'enemy') && !vs.auras.some((a) => a.kind === 'rapTaken' && a.spell === s)) {
@@ -761,6 +761,20 @@ export const meleeHunter = (party: readonly Unit[], u: Unit): boolean => shooter
  * the melee weapon of every member for the run, in place of their own: whiteDps counts its extra attacks and its fire.
  */
 function withTotems<T>(party: readonly Unit[], fn: () => T): T {
+  // (Whether the party is one person and his pets: Drain Life is then a damage line, rotation.ts `pick` 'drain'.)
+  const was = aloneNow;
+  aloneNow = party.filter((u) => u.alive && u.kind !== 'pet').length <= 1;
+  try {
+    return withTotemsOf(party, fn);
+  } finally {
+    aloneNow = was;
+  }
+}
+
+/** Set by withTotems for the run of a fight's estimate: the party holds one living person (his pets aside). */
+let aloneNow = false;
+
+function withTotemsOf<T>(party: readonly Unit[], fn: () => T): T {
   const added: Array<[Unit, Aura]> = [];
   const enchanted: Array<[Unit, Unit['enchant']]> = [];
   for (const owner of party) {

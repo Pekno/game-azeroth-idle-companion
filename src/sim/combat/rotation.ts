@@ -745,7 +745,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       const pick = hit.some((x) => x.cond === 'finisher') ? hit.filter((x) => x.cond === 'finisher') : hit;
       return pick.some((x) => pickTarget(unit, x, fight)) ? unit : null;
     }
-    case 'drain': return foe && frac(unit) < Cn.drainBelow ? foe : null;
+    // Alone (a pet aside), the warlock channels it whenever its turn comes; in a group, to heal himself under the threshold.
+    case 'drain': return foe && (frac(unit) < Cn.drainBelow || !alliesOf(unit, fight).some((u) => u !== unit && u.alive && u.kind !== 'pet')) ? foe : null;
     case 'lifeTap': return unit.manaMax > 0 && unit.mana < Cn.lifeTapBelow * unit.manaMax && frac(unit) > Cn.lifeTapHpAbove ? unit : null;
     // Dark Pact: when the mana runs low, if the pet is up with mana to give.
     case 'petTap': {
