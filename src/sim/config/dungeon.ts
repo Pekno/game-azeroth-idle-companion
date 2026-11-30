@@ -64,8 +64,12 @@ export const dungeon = {
     leeroy: { runMs: 6000 },
     /** The under-geared tank: his armor × armorK and his life × hpK. */
     gear: { armorK: 0.6, hpK: 0.8 },
-    /** A patrol joins `n` creatures of the pack's first kind after `afterMs` of the fight. */
-    patrol: { n: 2, afterMs: 6000 },
+    /**
+     * A real patrol (the instance's `patrols`) joins after `afterMs` of the fight, when its path passes within `reach` yards of the fight.
+     * `reach` is the importer's default step radius (CMaNGOS's assistance radius), not Classic's aggro radius; the world keeps each fight within
+     * `dungeonMap.patrolScan` (30 yd), so tuning it up to there needs no re-import. `n` (the invented patrol's count) goes with the sim's step.
+     */
+    patrol: { n: 2, afterMs: 6000, reach: 10 },
   },
   /** The end chest: the coins of `chest` elites of the dungeon's top level, × (1-2). */
   chest: 12,

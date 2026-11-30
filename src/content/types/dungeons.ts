@@ -49,6 +49,19 @@ export interface PackDef {
 }
 
 /**
+ * A real patrol (issue #37): a patroller of the instance (a CMaNGOS creature walking a waypoint path) with the creatures the dump links to it.
+ * It is never pulled by a step; it joins a fight its path passes within `CONFIG.dungeon.incidents.patrol.reach` yards of (sim/run.ts).
+ */
+export interface PatrolDef extends Omit<PackDef, 'whole' | 'mobs'> {
+  /** Its creatures by kind, the walker's kind first (a pack's `mobs` without a spawn on the layout). */
+  mobs: Array<{ id: string; loot: string; n: number; skin?: string }>;
+  /** Its path on the layout's floors, the spawn first (2 points or more). */
+  path: FloorPoint[];
+  /** The fights its path passes within the import's scan, in yards: a route node's `t` and `ref` (a raid's drawn-out bosses don't shift them). */
+  near: Array<{ t: 'pack' | 'boss'; ref: number; yd: number }>;
+}
+
+/**
  * A dungeon map's frame, in its units (the run's coordinates): a floor picture's 1002×668 scaled to 300×200 (its 3:2
  * ratio), the frame every floor of every instance shares.
  */
@@ -111,6 +124,8 @@ export interface DungeonDef {
   draws?: number[][];
   /** The packs its layout's route goes through. */
   packs: PackDef[];
+  /** Its real patrols (absent when the import found none). */
+  patrols?: PatrolDef[];
   /** Zone id of its entrance. */
   zone?: string;
   /** The wing, for an instance entered by several doors: each wing is a dungeon of its own. */
@@ -152,6 +167,8 @@ export interface RaidDef {
   draws?: number[][];
   /** The packs its layout's route goes through. */
   packs: PackDef[];
+  /** Its real patrols (absent when the import found none). */
+  patrols?: PatrolDef[];
   /** The map, from the real spawn positions. */
   layout: DungeonLayout;
   theme: string;
