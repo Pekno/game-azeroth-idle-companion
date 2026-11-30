@@ -28,6 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.186.0',
+    date: '2026-11-30',
+    title: 'La route rend la vie au temps marché, les compagnons boudeurs la quittent',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Entre deux combats, la vie et le mana reviennent au rythme de Classic pendant le temps réellement marché (et le temps passé devant la fenêtre de butin) : une marche plus courte, à monture, rend moins, et les repas reviennent plus souvent.',
+          'Un compagnon de guilde tryharder, ragequitter ou qui part sans prévenir peut désormais quitter le groupe sur la route après un wipe ou un Besoin perdu : il perd de la loyauté et boude un quart d’heure avant de revenir.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-11-30',
     title: 'L’Argent Dawn Commission se porte',
