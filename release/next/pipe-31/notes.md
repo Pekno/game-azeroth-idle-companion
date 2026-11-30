@@ -17,4 +17,4 @@ Measured by the pipeline on its runners, this branch against its base (same seed
 - Meals, drinks and gold on food were not read separately: no such metric moved beyond the noise in the pipeline's list.
 
 ## Open
-- The per-class climb, the meals and drinks and the gold on food were not read: the pipeline's measure compares only the report's metrics, and a per-class reading needs the climb's own JSON on both sides, which a build run cannot produce (the climb is heavy and never run by the builder). No issue could be filed from the build (no `gh`); the reviewer or QA should read them from `local/workflow/main-vX.Y.Z-climb.json` against the branch's climb and file the follow-up if a class stalls.
+- The per-class climb, the meals and drinks and the gold on food are not read: the pipeline's measure compares the report's metrics only, and a per-class reading needs the climb's own JSON on both sides (only main's `local/workflow/main-v0.183.0-climb.json` exists here; the climb is heavy and never run by the builder). No issue could be filed from the build (no `gh`): the pipeline or the owner files one if a class stalls once that reading is made.
