@@ -14,7 +14,7 @@
 ## Open
 - To file: an issue for the 11 quests whose item is found only in a container.
 - To file: a `decision` issue for cross-zone quests (66 + 30 + 5).
-- Step 10, with the dump in hand: check that `creature_ai_summons` holds no creature entry (CMaNGOS: the position only; SUMMON_ID's `action_param1` is the creature), so `summons.ts` reads action 32 as it reads 12. If a row does name one, follow it.
+- **Release condition, step 10, with the dump in hand, before the spot-check:** `summons.ts` reads EventAI action 32 (SUMMON_ID) like 12, the creature in `action_param1`, and assumes `creature_ai_summons` holds a spawn position only. This is unverified. If a row names a creature, follow it (read the table, with a test for the row and for its absence).
 
 ## Measured
 Not yet: step 10 (re-import, recount by reason, the climb by level band against a fresh `balance:main`, five spot-checks per kind) is still to run.

@@ -476,8 +476,11 @@ export class QuestPlanner {
       if (!parts.length || parts.some(([e]) => e === item)) continue;
       const goals: QuestGoal[] = [];
       let ok = true;
+      // Each maker is tried with its own needs and summoned creatures, merged only when it succeeds (a failed one leaves nothing behind).
+      const tryNeeds = new Set(needs);
+      const summonedBefore = new Set(this.summonedNow);
       for (const [e, n] of parts) {
-        const g = this.itemGoal(q, zone, r, e, n * count, kept, needs);
+        const g = this.itemGoal(q, zone, r, e, n * count, kept, tryNeeds);
         if (typeof g === 'string') {
           why = g;
           ok = false;
@@ -485,7 +488,11 @@ export class QuestPlanner {
         }
         goals.push(g);
       }
-      if (ok) return [...goals, { kind: 'bring', item: `item:${item}`, count, via: 'made' }];
+      if (ok) {
+        for (const x of tryNeeds) needs.add(x);
+        return [...goals, { kind: 'bring', item: `item:${item}`, count, via: 'made' }];
+      }
+      this.summonedNow = summonedBefore;
     }
     return makers.length ? `${why} (to make it)` : why;
   }

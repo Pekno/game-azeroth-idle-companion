@@ -7,8 +7,9 @@ import type { Value } from './sql.ts';
  *  - the quest's own start script (dbscripts_on_quest_start, command 10): `quest`;
  *  - a game object's use script (dbscripts_on_go_use by guid, dbscripts_on_go_template_use by entry, command 10), and a goober whose
  *    event (gameobject_template type 10, data2) a dbscripts_on_event row answers: `object`;
- *  - EventAI actions SUMMON (12) and SUMMON_ID (32): `mob`, the creature whose script it is. Both name the creature in param1; SUMMON_ID's
- *    param3 only points at a creature_ai_summons row, which holds the spawn position (no creature), so the table is not read;
+ *  - EventAI actions SUMMON (12) and SUMMON_ID (32): `mob`, the creature whose script it is. Both are read as naming the creature in param1.
+ *    UNVERIFIED: the dump was not in hand when this was written; SUMMON_ID's param3 is assumed to point at a creature_ai_summons row (a spawn
+ *    position, no creature), so that table is not read. Step 10 must check it against the dump before the spot-check (a release condition);
  *  - spells with a summon effect (28 SUMMON, 41 SUMMON_WILD, 42 SUMMON_GUARDIAN) and EffectMiscValue the creature, or whose script
  *    (dbscripts_on_spell, a SEND_EVENT's dbscripts_on_event) summons it: `item` for every item whose use spell it is.
  * Pure: a table the dump lacks reads as no rows.
