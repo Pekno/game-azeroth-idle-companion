@@ -95,6 +95,13 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
       await page.screenshot({ path: `${SHOTS}/02-flight-map-g${size}-${name}.png` });
     }
   }
+  // The five near the end of the trail, where the formation is tightest against the picture's edge.
+  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + 0.95 * CONFIG.zone.travelMs);
+  for (const [vw, name] of [[1280, 1152], [1680, 1512]] as const) {
+    await page.setViewportSize({ width: vw, height: 720 });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${SHOTS}/02-flight-map-g5-end-${name}.png` });
+  }
   expect(await page.evaluate(() => (window as any).__ga.game.group.length)).toBe(5);
   await page.evaluate(() => {
     const ga = (window as any).__ga;
