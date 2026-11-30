@@ -279,7 +279,8 @@ function banner(px: Px, cx: number, top: number, crest: PixelIcon | null, cloth:
   const x0 = cx - (w >> 1);
   const half = w >> 1;
   const base = crest ? '#2a2638' : cloth;
-  px('#c8a040', x0 - 2, top - 1, w + 4, 1);
+  const [rodL, rodR] = bannerRodSpan(cw);
+  px('#c8a040', cx + rodL, top - 1, rodR - rodL + 1, 1);
   px('#c8a040', x0 - 3, top - 2, 1, 3);
   px('#c8a040', x0 + w + 2, top - 2, 1, 3);
   for (let y = 0; y < h; y++) {
