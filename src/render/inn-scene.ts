@@ -263,6 +263,13 @@ function ground(px: Px, r: Rng, sc: ZoneScene, width: number): void {
   for (let y = GZ + 14; y < GZ + 28; y++) for (let x = 0; x < width; x++) if (r.next() < 0.75) px(path[r.next() < 0.5 ? 0 : 1], x, y);
 }
 
+/** The rod's reach either side of a banner's middle `cx`, for a cloth whose crest is `crestW` wide: [left, right] offsets, both inclusive. */
+export function bannerRodSpan(crestW: number): [number, number] {
+  const w = crestW + 4;
+  const left = -(w >> 1) - 2;
+  return [left, left + w + 3];
+}
+
 /** A cloth banner hanging from a rod, its middle at `cx`: a crest painted on it 1:1, else a plain cloth of `cloth` with a band. */
 function banner(px: Px, cx: number, top: number, crest: PixelIcon | null, cloth: string): void {
   const cw = crest ? crest.bitmap[0].length : 12;
