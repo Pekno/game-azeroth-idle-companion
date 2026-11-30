@@ -85,3 +85,7 @@ Part of the simulation's docs (docs/sim.md).
   **Pushing further still paid with deaths** (a green druid at 29: +19 % XP from 10 to 30 steps; a naked one gained nothing), each death costing its repairs (10 % of durability) and each fight 1.5 %.
   At 45 the zone's elites (the Mosh'Ogg Butcher, a frequent rare elite) kill a little from 10 steps even in greens and blues: it is the zone, not the distance.
   Item stat budgets are unchanged by all this (`scale.item`): a level-60 chest carries about 17 points in green, 27 in blue and 40 in purple, which still reads like Classic.
+
+## The melee shaman's weights (issue #12, 2026-11-30)
+
+The DPS shaman's spec « Amélioration » weighs Str 1, Agi 0.7, Int 0.4, Sta 0.4 and armor 0.5 (like the paladin's « Vindicte »). His mate hands (`CONFIG.gear.mate.setups.Chaman.dps`) are a shield and a two-hander (`[['shield', 1], ['two', 1]]`): no orb. His measured weights (`src/sim/config/weights.ts`, `'Chaman:dps'`) were generated again by `npm run gear:weights -- --only Chaman:dps --print`, their `main` now a melee stat.

@@ -282,3 +282,9 @@ The importer's new lines (`docs/content/importer-spells.md`) are played; the rul
   It sits on the balance build's bar (`base.json`, the Wrath build's `rotation`), just before Innervate.
   Bar of ten: that build's rotation now lists eleven lines, so the line the bar drops is the last, **Nature's Grasp**, for a druid who holds its talent (without the talent the line is skipped anyway, and the ten fit).
   The cat's, bear's and heal rotations are untouched. A root has the `refresh` condition (an aura on a foe, no damage): the druid casts it on a foe that has none.
+
+## The melee DPS shaman and the solo warlock (issue #12, 2026-11-30)
+
+- The DPS shaman is no longer a `CASTER_DPS` class: he stands in melee (`atRange` false, `autoMelee` true) and his posture's weapon imbue (Rockbiter by default) applies to his swings. The healer shaman stays at range. `noMelee` is the wand classes' alone.
+- His spec is « Amélioration » (weights in `docs/sim/gear.md`) and he has one build, the Enhancement one (Stormstrike). The Elemental build is gone until #1's talent trees; saved Elemental talents stay valid, as a spec's name is not saved. His default rotation is Lightning Shield, Stormstrike, Healing Wave, Flame Shock, Earth Shock (no Lightning Bolt or Chain Lightning, which a player can still put on the bar).
+- A warlock with no ally but his demon channels Drain Life when it is ready (`docs/sim/spells-and-rotation.md`).
