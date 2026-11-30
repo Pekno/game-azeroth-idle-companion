@@ -8,4 +8,4 @@ Closes #132
 - The bar sits inside the « Maîtr. » cell (two-line column), so the row stays 20 px and the list's fit does not change.
 - No stopped state on the row: only running evaluations show a cue; the tooltip omits « en cours » because the bar is still whenever the member is not walking with the hero. The pane keeps « à l’arrêt ».
 - No trace at `connue`: the sim clears `audit` at 100 and the number takes over.
-- The spec's recommendations were taken: mark and bar together, no trace once known.
+- The spec’s recommendations were taken, and the one choice the builder made on its own: teal in place of the spec’s violet: mark and bar together, no trace once known.
