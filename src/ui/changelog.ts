@@ -28,6 +28,29 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.180.0',
+    date: '2026-11-30',
+    title: 'Recharges des sorts, effets qui suivent leur cible et petites corrections d’affichage',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Le Blizzard d’un mage ennemi (ou d’un monstre) n’est plus dessiné plusieurs fois et reste à l’endroit où il a été lancé.',
+        ],
+      },
+      {
+        head: 'Corrections',
+        items: [
+          'Le compteur de points de talent du bouton Talents n’est plus masqué par le bouton suivant.',
+          'La flèche du groupe sur la minicarte est plus petite, à la taille de celle du client.',
+          'La carte affichée pendant un vol vers une autre zone est maintenant nette, comme la minicarte.',
+          'Les effets de sorts qui durent (brûlure, saignement, marque) suivent désormais leur cible quand elle bouge, au lieu de rester à l’écran où ils sont apparus.',
+          'Les temps de recharge des sorts continuent d’un combat à l’autre : un sort long (Évocation, Bouclier infranchissable, Mise à mort…) n’est plus prêt à chaque pull.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.179.0',
     date: '2026-11-29',
     title: 'Un bandeau de nom sombre pour ton héros',
