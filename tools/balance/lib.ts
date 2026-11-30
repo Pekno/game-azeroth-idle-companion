@@ -83,6 +83,9 @@ export interface Ctx {
   setOn: boolean;
   setHours: number;
   setCap: number;
+  plateauOn: boolean;
+  plateauHours: number;
+  plateauSeeds: number;
   repHours: number;
   raidOn: boolean;
   raidWeeks: number;
@@ -168,6 +171,9 @@ export function makeCtx(content: Content, args: Args): Ctx {
     setOn: a.set !== '0',
     setHours,
     setCap: Math.max(setHours, Number(a.setCap)),
+    plateauOn: a.plateau !== '0',
+    plateauHours: Math.max(11, Number(a.plateauHours)),
+    plateauSeeds: Math.max(1, Number(a.plateauSeeds)),
     repHours: Number(a.rep),
     raidOn: a.raid !== '0',
     raidWeeks: Math.max(1, Number(a.raidWeeks)),
@@ -1985,6 +1991,77 @@ export function setAgg(c: Ctx, seeds: Array<SetSeed | null>) {
   };
 }
 export type SetResult = NonNullable<ReturnType<typeof setAgg>>;
+
+/* ---------- the level-60 plateau ---------- */
+
+/** One seed of the plateau block. */
+export interface PlateauSeed {
+  gs0: number;
+  gs10: number;
+  gsEnd: number;
+  hours: number;
+  blues: number;
+  purples: number;
+  runs: number;
+  wipes: number;
+}
+
+/**
+ * The level-60 plateau: the default hero at 60 in a full green doll with 150 g, random dungeons as their own spec, the
+ * weekly raid and the attunements, for plateauHours of game time. The hero goes back to Town (the hearthstone) after
+ * every third finished run. The gear score at 0 h, 10 h and the end, the blues won, the purples the hero won (a dungeon's
+ * loot, a raid's epics), the runs and their wipes.
+ */
+export function plateauSeed(c: Ctx, s: number): PlateauSeed {
+  const doll = makeDoll(c, c.content.hero.defaultClass, CONFIG.levels.max, 'green', 7, 'dps');
+  const save = { ...veteranSave(c, CONFIG.levels.max), equipment: JSON.parse(JSON.stringify(doll)) as Player['equipment'], gold: 15_000 };
+  const g = heroGame({ seed: 4000 + s, content: c.content, save });
+  g.settings.autoAccept = true;
+  g.settings.invitePolicy = 'none';
+  dpsSpec(g);
+  const gs0 = g.gearScore();
+  let gs10 = gs0;
+  let blues = 0;
+  let purples = 0;
+  let runs = 0;
+  let wipes = 0;
+  let wasRun: typeof g.run = null;
+  const end = c.plateauHours * 60 * MIN;
+  let t = 0;
+  for (; t < end; t += 1000) {
+    simulate(g, 1000, { queue: { roles: [g.hero.role], random: true, dungeons: [] }, rolls: 'fair', recruit: true, guild: true, raid: {}, attune: true });
+    g.takeEvents();
+    g.takeChanges();
+    if (g.run && g.run !== wasRun) wasRun = g.run;
+    if (wasRun && (wasRun.summary || !g.run)) {
+      if (wasRun.summary === 'done' || wasRun.summary === 'gaveUp') {
+        runs++;
+        wipes += wasRun.wipes;
+        if (runs % 3 === 0) g.dispatch({ type: 'hearth' });
+      }
+      blues += wasRun.won.filter((it) => it.quality === 'blue').length;
+      purples += wasRun.raid ? wasRun.raid.epics.filter((e) => e.who === ME).length : wasRun.won.filter((it) => it.quality === 'purple').length;
+      wasRun = g.run;
+    }
+    if (t + 1000 === 10 * 60 * MIN) gs10 = g.gearScore();
+  }
+  return { gs0, gs10, gsEnd: g.gearScore(), hours: t / 60 / MIN, blues, purples, runs, wipes };
+}
+
+/** The seeds of the plateau block together. */
+export function plateauAgg(seeds: PlateauSeed[]) {
+  const per = (f: (x: PlateauSeed) => number) => seeds.map(f);
+  return {
+    gs0: per((x) => x.gs0),
+    gs10: per((x) => x.gs10),
+    gsEnd: per((x) => x.gsEnd),
+    bluesH: per((x) => x.blues / Math.max(1e-9, x.hours)),
+    purplesWeek: per((x) => x.purples / Math.max(1e-9, x.hours * 60 * MIN / CONFIG.raid.weekMs)),
+    runsH: per((x) => x.runs / Math.max(1e-9, x.hours)),
+    wipesRun: per((x) => x.wipes / Math.max(1, x.runs)),
+  };
+}
+export type PlateauResult = ReturnType<typeof plateauAgg>;
 
 /* ---------- the zone reputation ---------- */
 
