@@ -45,6 +45,7 @@
 .pidt{min-width:0}
 .pname{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pname .gtr{margin-left:3px}
+.pname .gev{vertical-align:0;margin-left:3px}
 .pdot{display:inline-block;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px #000;vertical-align:0}
 .pstat{display:flex;align-items:center;gap:5px}
 .pstat .plab{flex:none;width:60px;color:#ffd100}
@@ -63,7 +64,7 @@
 .grow .gtri{flex:none;width:5px;height:5px;border:1px solid #e6c36a;transform:rotate(45deg);margin:0 2px}
 /* The evaluation's ring: EVAL_COLOR (ui/kit.ts). Told apart from the training dot (violet, half-filled) and the busy dot (blue, filled) by its hue and by being hollow. */
 .gev{display:inline-block;flex:none;width:5px;height:5px;border:1px solid #5fd1c4;border-radius:50%;box-shadow:0 0 0 1px #000;margin:0 2px}
-.grow .gl.gm{flex-direction:column;justify-content:center;gap:1px;line-height:12px}
+.grow .gl.gm{flex-direction:column;justify-content:center;gap:3px;line-height:11px}
 .grow .gevb{display:block;flex:none;width:80%;height:3px;background:#05070b;box-shadow:0 0 0 1px #1c1a14;overflow:hidden}
 .grow .gevb>i{display:block;height:100%;background:#5fd1c4}
 .grow.trial>.gn>b{opacity:.75}
