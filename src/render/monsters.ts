@@ -39,10 +39,10 @@ export interface FoeSpec {
   look?: string;
 }
 
-/** A creature in a pose, facing the party (left) unless `right` (a druid's form faces the monsters); `lit`: hovered. Null while its sheet loads. */
 /** The key of a foe's sheet: its look, or its display. */
 export const foeKey = (f: FoeSpec): string | number => f.look ?? f.display;
 
+/** A creature in a pose, facing the party (left) unless `right` (a druid's form faces the monsters); `lit`: hovered. Null while its sheet loads. */
 export const foeSprite = (f: FoeSpec, pose: MonsterPose, frame: number, tint: Tint = 'none', right = false, lit = false): Painted | null =>
   monsterSheetSprite(foeKey(f), pose, frame, tint, right, lit);
 

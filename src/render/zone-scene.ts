@@ -31,7 +31,7 @@ import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
-import { aheadFoeSpec, zoneFoeSpec } from './foe-looks.ts';
+import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
@@ -877,7 +877,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
           shadow(g, x, feet, foeShadow(look));
           const top = drawFoe(g, look, 'idle', foeIdleFrame(look, now, i), x, feet, {})!;
           g.globalAlpha = 1;
-          if (named && alpha > 0.6 && ahead.look.kind === 'mob') plates.push({ key: `foe:${i}`, name: !ahead.look.elite && i > 0 ? '' : game.content.creatures[ahead.look.mob]?.name ?? '', col: '#ff6a5a', kind: 'foe', x, y: top, hp: 1, elite: ahead.look.elite });
+          if (named && alpha > 0.6 && ahead.look.kind === 'mob') plates.push({ key: `foe:${i}`, name: !ahead.look.elite && i > 0 ? '' : aheadMob(game, ahead.look).name, col: '#ff6a5a', kind: 'foe', x, y: top, hp: 1, elite: ahead.look.elite });
         },
       });
     });

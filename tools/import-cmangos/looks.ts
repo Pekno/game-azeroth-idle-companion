@@ -17,6 +17,7 @@ export interface LookFields {
 export function lookFields(row: Value[], equips: ReadonlyMap<number, readonly [number, number]>, ct: Cols, invisible: readonly number[] = []): LookFields {
   const all = [1, 2, 3, 4].map((i) => ct.num(row, `ModelId${i}`)).filter((d) => d > 0);
   const display = all[0] ?? 0;
+  // A first model that is invisible stays `display` (as before), but then `displays` is left out: the visible ones are not offered as looks.
   const distinct = [...new Set(all)].filter((d) => !invisible.includes(d));
   const eq = equips.get(ct.num(row, 'EquipmentTemplateId'));
   return {

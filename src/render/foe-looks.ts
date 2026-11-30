@@ -1,4 +1,5 @@
 import { pickLook, type Looked } from '../content/displays.ts';
+import type { MobDef } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import type { Run } from '../sim/run.ts';
 import type { PackLook } from '../sim/zone.ts';
@@ -16,11 +17,16 @@ import type { FoeSpec } from './monsters.ts';
 /** A foe of the road, by its place in the pack (`slot`): its definition's look for this step of the outing. */
 export const zoneFoeSpec = (game: Game, mob: Looked, slot: number): FoeSpec => ({ display: mob.display, look: pickLook(mob, game.zone.outing, slot) });
 
-/** The pack ahead (the forecast knows its creature's id): the same pick as the fight it leads to, slot by slot. */
-export function aheadFoeSpec(game: Game, look: Extract<PackLook, { kind: 'mob' }>, slot: number): FoeSpec {
-  const c = game.content.creatures[look.mob];
-  return c && c.display === look.display ? zoneFoeSpec(game, c, slot) : { display: look.display };
+/** The zone's own mob a forecast pack names (its id is the zone mob's, `npc:<entry>@<zone>`, not the creature's). A missing one is an error. */
+export function aheadMob(game: Game, look: Extract<PackLook, { kind: 'mob' }>): MobDef {
+  const zd = game.zoneDef();
+  const m = zd.mobs.find((x) => x.id === look.mob) ?? zd.questMobs?.find((x) => x.id === look.mob);
+  if (!m) throw new Error(`The pack ahead names ${look.mob}, which is not a mob of ${zd.id}`);
+  return m;
 }
+
+/** The pack ahead (the forecast knows its mob's id): the same pick as the fight it leads to, slot by slot. */
+export const aheadFoeSpec = (game: Game, look: Extract<PackLook, { kind: 'mob' }>, slot: number): FoeSpec => zoneFoeSpec(game, aheadMob(game, look), slot);
 
 /** The encounter's seed of a run's fight: the run's seed mixed with the node's index on the route. */
 export const runFightSeed = (run: Run): number => {
