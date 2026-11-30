@@ -151,11 +151,55 @@ export function statusBar(labels: readonly string[]): string {
   return '';
 }
 
-/** A line with this stage's run after it: on the same line, or under it when the text is a list. */
+/** The marker of the run line a comment ends with (the foot of every comment the pipeline writes, outside its hidden lines). */
+export const RUN_MARK = '<!-- pipe:run -->';
+
+const RUN_LABELS: Record<string, string> = {
+  refine: 'refine run',
+  plan: 'plan run',
+  build: 'build run',
+  review: 'review run',
+  qa: 'QA run',
+  release: 'release run',
+  decide: 'autopilot run',
+  router: 'router run',
+  poll: 'poll run',
+  spike: 'spike run',
+  merge: 'merge run',
+};
+
+/** What the run link says, by the stage that wrote the comment. */
+export const runLabel = (stage: string | undefined): string => (stage && Object.hasOwn(RUN_LABELS, stage) ? RUN_LABELS[stage] : "this stage's run");
+
+/** The link to the Actions run (or job) that is writing, or null off a runner (the manual way adds nothing). */
+export function runLink(env: Record<string, string | undefined>): { url: string; label: string } | null {
+  if (!env.GITHUB_RUN_ID || !env.GITHUB_REPOSITORY) return null;
+  const base = `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
+  const job = env.PIPELINE_JOB_ID && /^\d+$/.test(env.PIPELINE_JOB_ID) ? `/job/${env.PIPELINE_JOB_ID}` : '';
+  return { url: base + job, label: runLabel(env.PIPE_STAGE || env.STAGE) };
+}
+
+/** A body without its run line(s), the marked one and the older inline or under-a-list forms. */
+export function stripRun(body: string): string {
+  return body
+    .split('\n')
+    .filter((l) => !l.startsWith(RUN_MARK) && !/^🔗 \[(this stage's run|the run)\]\([^)]*\)\s*$/.test(l))
+    .join('\n')
+    .replace(/ · 🔗 \[(this stage's run|the run)\]\([^)]*\)/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trimEnd();
+}
+
+/** A text with this stage's run on its own last line (idempotent); unchanged without a URL. */
 export function withRun(text: string, runUrl: string, label = "this stage's run"): string {
   if (!runUrl) return text;
-  const link = `🔗 [${label}](${runUrl})`;
-  return text.includes('\n') ? `${text}\n\n${link}` : `${text} · ${link}`;
+  return `${stripRun(text)}\n\n${RUN_MARK} 🔗 [${label}](${runUrl})`;
+}
+
+/** The body a comment is written with: its old run line replaced by the latest run's, nothing added off a runner. */
+export function commentBody(body: string, env: Record<string, string | undefined>): string {
+  const link = runLink(env);
+  return link ? withRun(body, link.url, link.label) : stripRun(body);
 }
 
 /** What every agent's report opens with, so a step reads at a glance (the owner, 2026-11-21); the pipeline lifts it under the heading. */
