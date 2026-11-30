@@ -3,11 +3,12 @@ import { CONTENT, trainedSave } from './helpers/content.ts';
 import { npcSpec } from '../../src/render/actor.ts';
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import {
-  approach, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame,
+  approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame,
 } from '../../src/render/walk.ts';
 import { corpseAlpha, CORPSE_FADE_MS, CORPSE_MS } from '../../src/render/monsters.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
+import { ghostRoadMs, ghostRunMs } from '../../src/sim/zone.ts';
 
 import type { ZoneFight, ZonePhase } from '../../src/sim/zone.ts';
 
@@ -269,5 +270,50 @@ describe('the walk on the road', () => {
         expect(o).toBeLessThan(640);
       }
     }
+  });
+});
+
+describe('the ghost run', () => {
+  const Z = CONFIG.zone;
+  const walked = 6 * Z.pace.waitMs;
+  const wiped = (race: string) => {
+    const g = new Game({ content: CONTENT, seed: 4, save: trainedSave(CONTENT, { name: 'Testeur', race, cls: 'Druide' }) });
+    g.settings.invitePolicy = 'none';
+    Object.assign(g.zone, { phase: 'dead', t: 0, walked });
+    for (const m of g.group) m.hp = 0;
+    return g;
+  };
+
+  it('starts a whole walk away: the px the morning walk scrolls to that point', () => {
+    const g = wiped('humain');
+    expect(ghostBackPx(g)).toBeCloseTo((Z.inn.walkMs + walked) * ROAD_SPEED, 6);
+  });
+
+  for (const [race, k] of [['humain', 1], ['elfe-de-la-nuit', 0.6]] as const) {
+    for (const chunk of [20, 80, 160]) {
+      it(`${race} runs at the walk's pace${k < 1 ? ' over 0.6' : ''}, in steps of ${chunk} ms`, () => {
+        const g = wiped(race);
+        const dist = ghostRoadMs(g) * ROAD_SPEED;
+        const run = ghostRunMs(g);
+        expect(run).toBeCloseTo(ghostRoadMs(g) * k, 3);
+        let guard = 0;
+        while (g.zone.phase === 'dead' && guard++ < 100_000) {
+          g.advance(chunk);
+          if (g.zone.phase !== 'dead') break;
+          const back = ghostBackPx(g);
+          expect(back).toBeCloseTo(dist * (1 - g.zone.t / run), 3);
+          if (g.zone.t > 0) expect((dist - back) / g.zone.t).toBeCloseTo(ROAD_SPEED / k, 6);
+        }
+        expect(g.zone.phase).not.toBe('dead');
+        expect(ghostBackPx(g)).toBe(0);
+      });
+    }
+  }
+
+  it('is 0 when a rezzer raises the group', () => {
+    const g = wiped('humain');
+    g.zone.phase = 'fallen';
+    g.group[0].hp = 100;
+    expect(ghostBackPx(g)).toBe(0);
   });
 });
