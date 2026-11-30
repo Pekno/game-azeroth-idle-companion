@@ -27,7 +27,7 @@ export const wanding = (u: Unit): boolean => !!u.stats.ranged?.wand && !u.autoMe
 
 /**
  * Whether a party unit fights from range, out of a foe's melee reach (threat.ts: it pulls at 130 %, not 110 %): a healer, a caster
- * of the damage role (stats.ts CASTER_DPS) out of a form, a Moonkin, a hunter shooting (no foe has reached him). The others are in melee.
+ * of the damage role (stats.ts CASTER_DPS: the wand classes) out of a form, a Moonkin, a hunter shooting (no foe has reached him). The others are in melee.
  */
 export function atRange(fight: Fight, u: Unit): boolean {
   if (u.kind === 'pet') return false;

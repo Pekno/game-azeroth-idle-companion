@@ -61,7 +61,8 @@ const PINNED: Record<string, [number, number, number]> = {
   'Chasseur at 30 against a Defias Pillager': [30, 4009434184, -1455494907],
   'Démoniste at 30 against a Defias Pillager': [27, 1548051702, 440012104],
   'Paladin at 30 against a Defias Pillager': [33, 38385745, -2087330575],
-  'Chaman at 30 against a Defias Pillager': [18, 2067609585, -1391553707],
+  // (Re-pinned: the damage shaman now swings in melee, #12.)
+  'Chaman at 30 against a Defias Pillager': [19, 3014797010, -2023389377],
   'Druide at 30 against a Defias Pillager': [44, 3106112704, -951541627],
 };
 

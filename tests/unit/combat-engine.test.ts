@@ -5,6 +5,7 @@ import {
 } from '../../src/sim/combat/index.ts';
 import { cost, pointsOn } from '../../src/sim/combat/spells.ts';
 import { pickTarget } from '../../src/sim/combat/index.ts';
+import { atRange } from '../../src/sim/combat/range.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { CONTENT } from './helpers/content.ts';
 import { creatureNamed, dummy, fightOf, giveCombo, hero, mate, plainCreature, rankOf } from './helpers/combat.ts';
@@ -885,5 +886,35 @@ describe('combo points are on the target (Classic)', () => {
       expect(au.until - f.now).toBe(n * 1000);
       expect(Number.isFinite(au.until)).toBe(true);
     }
+  });
+});
+
+describe('the damage shaman in melee', () => {
+  it('stands in melee with his swings on, and the healer stays at range', () => {
+    const s = hero('Chaman', 40, 'dps');
+    const h = hero('Chaman', 40, 'heal');
+    expect(s.autoMelee).toBe(true);
+    const f = fightOf([s, h], [dummy(40)]);
+    expect(atRange(f, s)).toBe(false);
+    expect(atRange(f, h)).toBe(true);
+  });
+
+  it('lands white swings that carry his weapon imbue', () => {
+    const swings = (imbued: boolean): number[] => {
+      const s = hero('Chaman', 40, 'dps', []);
+      expect(s.posture).toBeTruthy();
+      if (!imbued) s.posture = undefined;
+      setBase(s, { mainHand: { min: 50, max: 80, speedMs: 2600 }, hit: 100 });
+      const t = dummy(40);
+      const f = fightOf([s], [t]);
+      f.run(30_000);
+      expect(!!s.enchant).toBe(imbued);
+      return f.log.filter((r) => r.by === s.id && r.spell === 0 && (r.kind === 'hit' || r.kind === 'crit')).map((r) => r.amount as number);
+    };
+    const bare = swings(false);
+    const imbued = swings(true);
+    expect(bare.length).toBeGreaterThan(3);
+    expect(imbued.length).toBeGreaterThan(3);
+    expect(mean(imbued)).toBeGreaterThan(mean(bare));
   });
 });

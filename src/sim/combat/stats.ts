@@ -277,17 +277,17 @@ export function heroUnit(content: Content, player: Wearer & { name: string }, he
   return u;
 }
 
-export const CASTER_DPS: ReadonlySet<string> = new Set(['Mage', 'Prêtre', 'Démoniste', 'Chaman']);
+export const CASTER_DPS: ReadonlySet<string> = new Set(['Mage', 'Prêtre', 'Démoniste']);
 
 /** The classes whose items list the wand (base.json « Baguette »): the pure casters, who never swing a weapon. */
 export const WAND_CLASSES: ReadonlySet<string> = new Set(['Prêtre', 'Mage', 'Démoniste']);
 
 /**
  * Whether a person never swings their weapon: a wand class at range (a healer, or a caster of the damage role: they shoot their wand
- * between casts, fight.ts, or stand and cast with none) and the shaman of the damage role (CASTER_DPS). The hybrids that heal (a paladin,
- * a druid, a shaman) keep their melee as the solo hero levels on it.
+ * between casts, fight.ts, or stand and cast with none). The hybrids (a paladin, a druid, a shaman, the damage shaman included, who
+ * fights in melee with a weapon imbue) keep their melee.
  */
-export const noMelee = (cls: string | undefined, role: Role | undefined): boolean => !!cls && ((WAND_CLASSES.has(cls) && (role === 'heal' || role === 'dps')) || (cls === 'Chaman' && role === 'dps'));
+export const noMelee = (cls: string | undefined, role: Role | undefined): boolean => !!cls && WAND_CLASSES.has(cls) && (role === 'heal' || role === 'dps');
 
 /** A creature's life or mana between its lowest and highest level, like scale.ts mobLife. */
 function lerp(range: readonly [number, number], lo: number, hi: number, level: number): number {
