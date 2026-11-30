@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { barCells, bookRows, highestRank, linesFor, PAGE_ROWS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
+import { barCells, bookRows, bookTabs, highestRank, linesFor, PAGE_ROWS, pages, totemPages, totemRows } from '../../src/ui/spellbook-model.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { Game } from '../../src/sim/game.ts';
+import { withTalents } from './helpers/talents.ts';
 import { NO_TOTEM, setTotem } from '../../src/sim/totems.ts';
 
 /*
@@ -134,5 +135,27 @@ describe('the totems tab', () => {
     const low = totemRows(shaman(1));
     expect(low.filter((r) => r.kind === 'line').every((r) => r.locked === (r.rank.startsWith('Niveau')))).toBe(true);
     expect(low.find((r) => r.kind === 'auto' && r.element === 'fire')!.rank).toBe('aucun');
+  });
+});
+
+describe('the book’s tabs', () => {
+  const learned = (cls: string, names: string[]) => allOf(cls, names);
+
+  it('has only « Général » and the trades on the real world, plus a shaman’s totems and a rogue’s poisons, and no tree', () => {
+    const mage = bookTabs(CONTENT, 'Mage', 'Humain', learned('Mage', ['Frostbolt']));
+    expect(mage).toEqual(['general', 'professions']);
+    expect(bookTabs(CONTENT, 'Chaman', 'Orc', new Set())).toContain('totems');
+    expect(bookTabs(CONTENT, 'Voleur', 'Humain', new Set())).toContain('poisons');
+    for (const [cls, race] of [['Mage', 'Humain'], ['Chaman', 'Orc'], ['Voleur', 'Humain']] as const) {
+      expect(bookTabs(CONTENT, cls, race, new Set()).some((t) => typeof t === 'number')).toBe(false);
+    }
+  });
+
+  it('shows a tree tab after « Général » once a learned line is filed under it, and not for a hero who does not know it', () => {
+    const c = withTalents();
+    const tab = c.talentTabs.find((t) => t.cls === 'Mage')!.id;
+    linesFor(c, 'Mage').find((l) => l.line === 'Frostbolt')!.tree = tab;
+    expect(bookTabs(c, 'Mage', 'Humain', learned('Mage', ['Frostbolt']))).toEqual(['general', tab, 'professions']);
+    expect(bookTabs(c, 'Mage', 'Humain', learned('Mage', ['Fireball']))).toEqual(['general', 'professions']);
   });
 });

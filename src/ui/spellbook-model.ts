@@ -1,11 +1,12 @@
 import { lineOf, spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
+import { classTabs } from '../sim/talents.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
 import type { Game } from '../sim/game.ts';
 import { knownSet, knownSpell } from '../sim/known.ts';
-import { HAND_FR, NO_POISON, poisonHands, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
+import { HAND_FR, NO_POISON, poisonHands, poisonLines, poisonsDef, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
 import { CONFIG } from '../sim/config.ts';
-import { ELEMENT_FR, elementOf, NO_TOTEM, resolveTotem, totemElements, totemIsAuto, totemOptions, totemsDef } from '../sim/totems.ts';
+import { ELEMENT_FR, elementOf, NO_TOTEM, resolveTotem, totemElements, totemIsAuto, totemLines, totemOptions, totemsDef } from '../sim/totems.ts';
 import { money, ROLE_LABEL } from '../sim/text.ts';
 import { usesOf, type SpellUse } from '../sim/uses.ts';
 import type { ClassId } from '../sim/types.ts';
@@ -26,6 +27,30 @@ export function highestRank(line: ClassSpellLine, known: ReadonlySet<number>): C
   let best: ClassSpellRank | null = null;
   for (const r of line.ranks) if (known.has(r.id)) best = r;
   return best;
+}
+
+/** A tab of the book: « Général », a talent tree (`TalentTab.id`), the totems, the poisons or the professions. */
+export type BookTab = 'general' | number | 'totems' | 'poisons' | 'professions';
+
+/** The tab a line is filed under: its tree, else « Général ». */
+export const tabOfLine = (line: ClassSpellLine): BookTab => line.tree ?? 'general';
+
+/** The book's tabs in order: « Général », the class's trees that hold a learned line (never an empty one), the totems, the poisons, the professions. */
+export function bookTabs(content: Content, cls: ClassId, race: string, known: ReadonlySet<number>): BookTab[] {
+  const totems = new Set(totemLines(content, cls));
+  const poisons = new Set(poisonLines(content, cls));
+  const filed = new Set<BookTab>();
+  for (const line of linesFor(content, cls)) {
+    if (totems.has(line.line) || poisons.has(line.line)) continue;
+    if (line.races && !line.races.includes(race)) continue;
+    if (highestRank(line, known)) filed.add(tabOfLine(line));
+  }
+  const out: BookTab[] = ['general'];
+  for (const t of classTabs(content, cls)) if (filed.has(t.id)) out.push(t.id);
+  if (totemsDef(content, cls)) out.push('totems');
+  if (poisonsDef(content, cls)) out.push('poisons');
+  out.push('professions');
+  return out;
 }
 
 /** A row of the spellbook: a line, what the hero knows of it, what waits at the trainer, and its place on the bar. */

@@ -174,6 +174,15 @@ export const validateTalents: Validator = (ctx) => {
     });
   }
 
+  /* a line filed under a tree: a tab of the same class */
+  for (const [cls, c] of Object.entries(cs)) {
+    if (!isObj(c) || !Array.isArray(c.lines)) continue;
+    (c.lines as unknown[]).forEach((l, i) => {
+      if (!isObj(l) || l.tree == null) return;
+      if (clsOfTab(l.tree) !== cls) err(`classSpells.${cls}.lines[${i}].tree`, `expected a tab of the class ${cls} (got ${String(l.tree)})`);
+    });
+  }
+
   /* --- the suggested builds (classes.<cls>.hero.builds): each replays point by point --- */
   const total = Array.isArray(pointsRaw) && pointsRaw.length === 61 && whole(pointsRaw[60]) ? (pointsRaw[60] as number) : 51;
   const defs = talents as unknown as Record<number, TalentDef>;
