@@ -27,7 +27,7 @@ import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
 import type { Aspect, Stance } from './spell-fx.ts';
 import { CHEST_FEET, CHEST_LANDED, chestTop, drawChest, drawNodeAt, drawEscortee, drawEvent, drawItemPop, escorting, FEET as VISITOR_FEET, giverX, SPOT, STOP, strangerLeaves, strangerX, trackVisit, visitSpec } from './events.ts';
-import { flyerShadow } from './flight.ts';
+import { flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
@@ -548,7 +548,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       resetMoves(v.moves);
       // Every zone has its native map (src/assets/zone-maps/, loaded on demand; the asset tests check it).
       const to = zoneById(game.content, z.travel.to);
-      if (to) return drawTravel(g, game, to, trip.p, now);
+      if (to) return drawTravel(g, game, to, trip.p, now, people);
     }
   }
   hideFlightMap();
@@ -1179,9 +1179,11 @@ function flightMapLayer(g: Ctx2D): HTMLCanvasElement | null {
  * The flight to another zone (`p` 0..1 of it): the destination's native map picture fades in behind the scene (a smoothed
  * canvas under `#sc`, cropped to cover it), and a dotted trail grows from the edge the hero comes from (where the zones
  * sit on the world map) to its middle, the side's flyer at its head, beating its wings over its shadow (1:1, turned the
- * heading's way).
+ * heading's way). The hero rides it (their rider sheet), and each mate rides one of their own in a V behind
+ * (`flightSlots`), each on its own bob and beat, the hero drawn last on top. A hero with no sheet leaves the empty
+ * flyer; a mate with none, or whose sheet is loading, is skipped.
  */
-function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number): void {
+function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number, people: readonly Mate[]): void {
   g.clearRect(0, 0, W, H);
   // The black ground stays until the picture has loaded, then the map fades in over 600 ms from its arrival.
   const layer = flightMapLayer(g);
@@ -1244,8 +1246,29 @@ function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number): 
   }
   const hx = Math.round(sx + dx * p * reach);
   const hy = Math.round(sy + dy * p * reach);
-  // The flyer over the trail's head, bobbing a little, facing east or west as the heading goes.
+  // The flyers over the trail's head, bobbing a little, facing east or west as the heading goes; the hero first, drawn last.
   const flyer = flyerOf(game).display;
-  flyerShadow(g, hx, hy + 9, 1, steedWidth(flyer));
-  drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), hx, hy + 8 + Math.round(Math.sin(now / 260) * 1.5), { left: dx < 0 });
+  const party = [...people].sort((a, b) => Number(!!b.me) - Number(!!a.me));
+  const slots = flightSlots(party.map((m) => m.name), hx, hy, dx, dy, W, H);
+  const shadows: Array<() => void> = [];
+  const riders: Array<{ feet: number; lead: boolean; draw: () => void }> = [];
+  party.forEach((m, i) => {
+    const slot = slots[i];
+    const feet = slot.y + 8 + Math.round(Math.sin(now / 260 + i * 1.3) * 1.5);
+    const spec = specOf(game, m);
+    if (!spec.sheet) {
+      if (i === 0) {
+        shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, steedWidth(flyer)));
+        riders.push({ feet, lead: true, draw: () => drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), slot.x, feet, { left: dx < 0 }) });
+      }
+      return;
+    }
+    const sp = riderSheetSprite(spec.sheet.key, flyer, 'move', frameByTime(now, riderClip(spec.sheet.key, flyer, 'move').ms, i), { left: dx < 0 });
+    if (!sp) return;
+    shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, sp.c.width));
+    riders.push({ feet, lead: i === 0, draw: () => g.drawImage(sp.c, Math.round(slot.x - sp.ax), feet - sp.ay) });
+  });
+  for (const s of shadows) s();
+  riders.sort((a, b) => Number(a.lead) - Number(b.lead) || a.feet - b.feet);
+  for (const r of riders) r.draw();
 }
