@@ -128,6 +128,7 @@ import {
   runnersSection,
   runOfTitle,
   landOutcome,
+  releaseStopped,
   rerunOutcome,
   mergedPr,
   runWhere,
@@ -1985,7 +1986,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     // The release script takes the token out of its environment before anything else runs.
     const release = read('tools/pipeline/release.ts');
     expect(release.indexOf('takeReleaseToken()')).toBeLessThan(release.indexOf('inputs()'));
-    expect(release).toContain("tool(['--land'], 45, pushEnv)");
+    expect(release).toContain("tool(['--land'], 45, { ...pushEnv, RELEASE_GUARD: guard })");
     expect(release).toContain("'--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv)");
     // Build, QA and the gate never see it.
     for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/gate.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
@@ -2613,5 +2614,30 @@ describe('every comment goes through the helper', () => {
     expect(writes("gh(['issue', 'comment', '1'])")).toBe(true);
     expect(writes("gh(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`])")).toBe(true);
     expect(writes('repos/{owner}/{repo}/issues/comments/${id}/reactions')).toBe(false);
+  });
+});
+
+describe('a release already running obeys /stop (#85)', () => {
+  it('stops once pipe:release is gone, or a member left the batch', () => {
+    expect(releaseStopped(['pipe:release'])).toBe(false);
+    expect(releaseStopped(['task'])).toBe(true);
+    expect(releaseStopped([])).toBe(true);
+    const member = { number: 7, labels: ['batch:x', 'pipe:ready'] };
+    expect(releaseStopped(['pipe:release'], [7], [member])).toBe(false);
+    expect(releaseStopped(['pipe:release'], [7, 8], [member])).toBe(true);
+    expect(releaseStopped(['pipe:release'], [7], [{ number: 7, labels: ['batch:x'] }])).toBe(true);
+  });
+  it('release.ts checks before the push, before --land and closes the pull request', () => {
+    const src = readFileSync(new URL('../../tools/pipeline/release.ts', import.meta.url), 'utf8');
+    expect(src.match(/stoppedByOwner\(\)/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(src).toMatch(/'pr', 'close', opened/);
+    // the guard runs before the --land call, which the guard also protects after CI (RELEASE_GUARD)
+    expect(src.indexOf('halt(prNumber)')).toBeLessThan(src.indexOf("tool(['--land']"));
+    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    expect(land.indexOf('RELEASE_GUARD')).toBeLessThan(land.indexOf("'pr', 'merge'"));
+  });
+  it('--finish --push reuses a milestone of the same title', () => {
+    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    expect(land).toMatch(/!milestones\.some\(\(m\) => m\.title === milestone\)/);
   });
 });

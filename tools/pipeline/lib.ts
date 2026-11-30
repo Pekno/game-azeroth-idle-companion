@@ -1965,6 +1965,19 @@ export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-a
   return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
 }
 
+/**
+ * Whether the owner stopped a release that is running (`/stop` removes every `pipe:*` label, and a batch's `batch:` label too): the
+ * issue the release runs on lost `pipe:release`, or a member of its batch left the pipeline (it is no longer listed, or holds no `pipe:*`
+ * label). Read again before each irreversible step: the pull request's opening and the merge.
+ */
+export function releaseStopped(labels: readonly string[], expected: readonly number[] = [], members: readonly { number: number; labels: readonly string[] }[] = []): boolean {
+  if (!labels.includes('pipe:release')) return true;
+  return expected.some((n) => {
+    const m = members.find((x) => x.number === n);
+    return !m || !m.labels.some((l) => l.startsWith('pipe:'));
+  });
+}
+
 /** What a release run does first: a rerun that finds the version's pull request merged goes straight to the clean-up, else it lands. */
 export function rerunOutcome(merged: { number: number } | null): 'cleanup' | 'land' {
   return merged ? 'cleanup' : 'land';
