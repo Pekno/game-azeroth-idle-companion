@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initTownInfo } from '../../src/assets/sheets.ts';
 import { FEET, RACE_STYLE, SERVICE_SIGNS, SPOT_ORDER, TOWN_PIECES, townLayout, townStyle, ZONE_STYLE } from '../../src/render/town-style.ts';
@@ -87,5 +88,17 @@ describe('townLayout', () => {
     expect(L.ox).toBeGreaterThanOrEqual(0);
     expect(L.perchX2).toBeLessThan(L.perchX);
     expect(L.perch.top).toBeLessThan(FEET);
+  });
+});
+
+describe('the banners’ marks', () => {
+  it('lie on the piece’s opaque pixels, never over transparent space', () => {
+    for (const [key, info] of Object.entries(INFO as Record<string, { marks: { banner?: number[] } }>)) {
+      const b = info.marks.banner;
+      if (!b) continue;
+      const png = PNG.sync.read(readFileSync(join('src', 'assets', 'sheets', 'town', `${key}.png`)));
+      const [x, y] = b.map(Math.round);
+      expect(png.data[(y * png.width + x) * 4 + 3], `${key} banner at ${x},${y}`).toBeGreaterThan(0);
+    }
   });
 });
