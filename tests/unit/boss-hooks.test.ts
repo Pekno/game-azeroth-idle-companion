@@ -103,6 +103,20 @@ describe('meleeOn', () => {
     expect(blows(f, boss)).toBeLessThanOrEqual(single + 2);
   });
 
+  it('keeps the main hand going when only it had ended and the off hand swing is still queued', () => {
+    const { f, boss } = raidFight();
+    boss.stats.offHand = boss.base.offHand = { ...boss.stats.mainHand! };
+    const inner = f as unknown as { sched(at: number, kind: string, u: Unit): void; heap: { a: { kind: string; unit: Unit }[] } };
+    // The off hand's swing is queued late (after the main hand's): the main hand's chain ends first.
+    inner.sched(f.now + 6_000, 'offSwing', boss);
+    f.meleeOff(boss);
+    f.advance(5_000);
+    f.meleeOn(boss);
+    const queued = (kind: string) => inner.heap.a.filter((e) => e.unit === boss && e.kind === kind).length;
+    expect(queued('swing')).toBe(1);
+    expect(queued('offSwing')).toBe(1);
+  });
+
   it('does nothing for a creature whose melee is on', () => {
     const { f, boss } = raidFight();
     expect(boss.autoMelee).toBe(true);
