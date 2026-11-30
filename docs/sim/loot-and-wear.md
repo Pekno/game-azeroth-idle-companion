@@ -55,3 +55,7 @@ Part of the simulation's docs (docs/sim.md).
   `wornOut` (average under `repair.warnBelow`, 20 %, or an item broken) is the HUD's warning.
   A run keeps `repairs` (its blows' and deaths' bill), `wipeRepairs` (the hero's death in the fights that wiped) and `chest` (the end chest) for the summary and the balance script.
   Measured 2026-11-02 for a level 60 in blues: a full repair from 0 is ≈ 5.20 g (ours was 13.03 g), greens of 25-35 ≈ 0.49 g, purples of 66-80 ≈ 17.42 g, and the blows alone wear a few points an hour.
+
+## A procedural wand's school (issue #12, 2026-11-30)
+
+The « Baguette » base lists `schools` (fire, frost, shadow, arcane, nature); `makeItem` gives each wand one from the FNV-1a hash of its name (`school:<name>`), with no draw from a stream. The name is saved, so the school survives a reload. The content validator checks `schools` is a non-empty list of magic schools on a weapon base.
