@@ -910,7 +910,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   };
   const PHASES = 4;
   // (The monster's blows land in lumps, a Fireball a cast: the pet's life against a mean rate is a knife's edge, so the race is run at three paces of that damage and averaged, as the engine's seeds split between a pet that falls and one that does not.)
-  const DAMAGE: Array<[number, number]> = [[0.7, 1 / 3], [1, 1 / 3], [1.3, 1 / 3]];
+  const DAMAGE = K.racePaces;
   // The hero's threat as the expectation has it counts every crit at its share; the seeds that decide the race have none, or one. His blows by the first decisive look (five seconds):
   // n; each crit adds a blow's worth (m - 1) / n of the threat; no crit, one, two or more are drawn with the binomial's weights, and the nodes are scaled so that their mean is the expectation.
   const phys = shooter(hero) || hero.autoMelee;

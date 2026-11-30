@@ -37,6 +37,12 @@ export const combat = {
    */
   petLead: { firstThreat: 5, leadMinSec: 1 },
   /**
+   * The threat race's paces of the monster's damage (estimate.ts `threatRace`, issue #35): the monster's blows land in lumps, a Fireball a cast, so the pet's life
+   * against a mean rate is a knife's edge. The race runs at each pace (a factor of the mean rate, its weight) and averages, as the engine's seeds split between
+   * a pet that falls and one that does not. Claude's choice (the build of #35), to tune with `estimate-pet.test.ts`.
+   */
+  racePaces: [[0.7, 1 / 3], [1, 1 / 3], [1.3, 1 / 3]],
+  /**
    * How a healer reads the frames (rotation.ts `healView`, `healRank`), by its Maitrise (lerped over 0..100, 50 for a unit with none):
    * `seenAt` is the share of the heals on the way to a patient (the direct heals being cast at it and the ticks its heals over time have left)
    * the healer counts before it heals; `rankSlack` is how many times the missing life the rank it casts must cover (the lowest rank that does:
