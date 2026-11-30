@@ -103,6 +103,7 @@ export const raid = {
     { name: 'The Four Horsemen', bosses: ['npc:16065', 'npc:16064', 'npc:16062', 'npc:16063'], script: 'horsemen', loot: 'each', tanks: 8 },
     { name: 'Garr', bosses: ['npc:12057'], script: 'garr', loot: 'each' },
     { name: 'Majordomo Executus', bosses: ['npc:12018'], script: 'majordomo', loot: 'each' },
+    { name: 'Onyxia', bosses: ['npc:10184'], script: 'onyxia', loot: 'each' },
     { name: 'Nefarian', bosses: ['npc:11583'], script: 'nefarian', loot: 'each' },
     { name: 'Grand Widow Faerlina', bosses: ['npc:15953'], script: 'faerlina', loot: 'each' },
     { name: 'Instructor Razuvious', bosses: ['npc:16061'], script: 'razuvious', loot: 'each' },
@@ -128,6 +129,11 @@ export const raid = {
    *   linear (50 for a unit with none), drawn once per cast (sim/combat/chain.ts); it stands for the raid spreading out.
    *   Only the spells listed in `spells` ([28883]) grow; any other multiplier above 1 stays clamped at 1 until it is measured (issue #258).
    */
+  /**
+   * Onyxia's air phase (2026-11-30, issue #32, boss-scripts/onyxia.ts); the breath's chance is a stand-in for the positions the fight lacks, not a rule of the script:
+   * - `breathFail`: the chance, at mastery 0, that a player is in the line of the Breath (falling linearly to 0 at mastery 100, as sapphiron.hideFail).
+   */
+  onyxia: { breathFail: 0.2 },
   naxx: {
     thaddius: { wrongSide: 0.25, wrongMs: 12_000, pullHoldMs: 3_000 },
     sapphiron: { hideFail: 0.2, blizzardFail: 0.5 },

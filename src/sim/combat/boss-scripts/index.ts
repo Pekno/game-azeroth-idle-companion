@@ -10,6 +10,7 @@ import { MAJORDOMO } from './majordomo.ts';
 import { NEFARIAN } from './nefarian.ts';
 import { NOTH } from './noth.ts';
 import { OSSIRIAN } from './ossirian.ts';
+import { ONYXIA } from './onyxia.ts';
 import { PATCHWERK } from './patchwerk.ts';
 import { RAZUVIOUS } from './razuvious.ts';
 import { SAPPHIRON } from './sapphiron.ts';
@@ -101,7 +102,7 @@ function merge(...maps: Array<Record<string, BossScript>>): Record<string, BossS
 }
 
 /** Every encounter script by its id (CONFIG.raid.encounters[].script). */
-export const BOSS_SCRIPTS: Record<string, BossScript> = merge(TWINS, TRIO, HORSEMEN, GARR, MAJORDOMO, NEFARIAN, OSSIRIAN, FAERLINA, VISCIDUS, PATCHWERK, RAZUVIOUS, THADDIUS, LOATHEB, SAPPHIRON, KELTHUZAD, GOTHIK, NOTH);
+export const BOSS_SCRIPTS: Record<string, BossScript> = merge(TWINS, TRIO, HORSEMEN, GARR, MAJORDOMO, NEFARIAN, ONYXIA, OSSIRIAN, FAERLINA, VISCIDUS, PATCHWERK, RAZUVIOUS, THADDIUS, LOATHEB, SAPPHIRON, KELTHUZAD, GOTHIK, NOTH);
 
 /** The script of an id; throws for an unknown one (a config that names a script nobody wrote). */
 export function bossScript(id: string): BossScript {
