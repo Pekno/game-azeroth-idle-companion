@@ -21,6 +21,7 @@ import { thousands } from '../sim/text.ts';
 import { freePoints } from '../sim/talents.ts';
 import { barOf, heroForm } from '../sim/trainer.ts';
 import { spellName } from './combat-log.ts';
+import { bindSpellDrag } from './spell-drag.ts';
 import { frameArt } from './frame.ts';
 import { $, artImg, at, esc, FRAME_K } from './kit.ts';
 import { onScreenResize, screenH, screenW } from './screen.ts';
@@ -512,6 +513,7 @@ export function initMenuBar(app: App): void {
   ab.innerHTML = slotsHTML(app, bar);
   barKey = keyOf(app);
   bindBar(app);
+  bindSpellDrag(app);
 
   // The micro buttons across the panel, centred, each over the dark margin of the one before (by a frame pixel at most, the
   // client's own pitch; a pixel more when the panel is that tight).
