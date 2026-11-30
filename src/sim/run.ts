@@ -27,6 +27,7 @@ import { ME, addBag, addLoot, bagPut, gainXP, mateGot, usable, dressCommission, 
 import { isHeroPet, matePostureCast, ofOwner, petHeal, petsOf, petsSet, revivePet } from './pet.ts';
 import { castCostPct, heroMate, nextUtility, UTILITIES, type UtilityPick } from './uses.ts';
 import { raidUtility } from './raid-roles.ts';
+import { stepMends } from './rest-heals.ts';
 import { resistSchoolOf } from './resist-gear.ts';
 import { encounterTanks, othersOf, raidBossDown, raidClear, raidGroups, raidItem, raidMates, raidStop, resumeAt, type RaidRun } from './raid.ts';
 import { checkAch } from './achievements.ts';
@@ -41,6 +42,7 @@ import { kitBuffs, preparedKit } from './prepared.ts';
 import { Rng } from './rng.ts';
 import { eliteCoins, mobXp } from './scale.ts';
 import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands } from './text.ts';
+import type { SpellDef } from '../content/types.ts';
 import type { Item, MagicSchool, Mate, Quality, Role, Trait } from './types.ts';
 import { zoneReset } from './zone.ts';
 
@@ -154,6 +156,9 @@ export function encounterAt(r: Run, node: RouteNode): { def: Encounter; nodes: R
   return { def, nodes: nodes.includes(node) ? nodes : [node, ...nodes] };
 }
 
+/** A heal a break's healer has under way (rest-heals.ts): `ms` its cast, `amount` its expected points. */
+export type Mend = { by: Mate; to: Mate; spell: SpellDef; t: number; ms: number; amount: number };
+
 export interface Run {
   seed: number;
   /** Everything random in the run (fights, loot, rolls, votes) draws from here. */
@@ -219,6 +224,10 @@ export interface Run {
    * the rest going on beside it and not ending before it does. `chain` the casts already made at this break (CONFIG.combat.utility.maxPerRest).
    */
   cast: { pick: UtilityPick; t: number; ms: number; chain: number } | null;
+  /** The heals the break's healers have under way (rest-heals.ts); each lands when its `t` reaches `ms`. */
+  mends: Mend[];
+  /** `game.combat.seq` when the break began: the arena reads the break's records from it. */
+  restSeq: number;
   /** The hero found their bag empty at a break this run and lost the reputation for it (once a run: CONFIG.dungeon.unprepared). */
   unprepared: boolean;
   kickOffer: { mate: Mate; item: Item } | null;
@@ -289,7 +298,7 @@ export function createRun(g: Game, dungeon: DungeonDef, seed: number, mates: Mat
     patience: startPatience(g), won: [], dropped: new Set(), gold: 0, xp: 0, repairs: 0, wipeRepairs: 0, chest: 0, rep0: g.player.rep,
     replacements: [], random, lastWon: 0, summary: null, ghost: null, waitDur: 0, restTo: 99.5, restBetween: false, unprepared: false,
     kickOffer: null, voting: false, kickVote: null, kickAgain: {}, recruits: {}, guildStart: guildSeats(g, mates), bossesWith: {},
-    gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null,
+    gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null, mends: [], restSeq: 0,
     incidents: [], abuses: 0, prime: null, raid, others,
     offSpec: false, blame: null, inspected: false, inspectAt: null, inspector: '',
   };
@@ -786,6 +795,7 @@ export function startFight(g: Game, node: RouteNode): void {
     }
   }
   r.fight = f;
+  r.mends = [];
   // The names the combat log's ids stand for (the hero is « Toi »).
   const names = g.combat.names;
   names.clear();
@@ -1348,12 +1358,12 @@ function toxicWipe(g: Game, r: Run): void {
   }
 }
 
-/** Who heals a hero with nothing left to eat, at the rest after a wipe: a healer of the group, or themselves when they are the only one. */
-const restHealer = (seats: readonly Mate[]): Mate | undefined => seats.find((m) => m.role === 'heal' && !m.me) ?? seats.find((m) => m.role === 'heal');
+/** Who the « nothing left to eat » line names at a break: a healer of the group, or the hero when they are the only one. */
+const restNamed = (seats: readonly Mate[]): Mate | undefined => seats.find((m) => m.role === 'heal' && !m.me) ?? seats.find((m) => m.role === 'heal');
 
 /**
  * The ghost run over and the rez cast: everyone stands at CONFIG.dungeon.rezAt, life and mana, and sits down. The hero
- * eats and drinks from their bag (road.ts eatSupplies); with no food left a healer sees to them (restStep), with no drink
+ * eats and drinks from their bag (road.ts eatSupplies); the healers heal the hurt before they drink (rest-heals.ts), with no drink
  * only the natural rest gives their mana back. The hearthstone setting is the road's: a group does not leave its dungeon
  * for a meal.
  */
@@ -1385,11 +1395,13 @@ function startRest(g: Game, between = false): void {
   r.t = 0;
   r.restBetween = between;
   r.restTo = between ? D.restTo : 99.5;
+  r.mends = [];
+  r.restSeq = g.combat.seq;
   const lead = r.raid ? 'Le raid se repose' : 'Le groupe se repose';
   g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
   const noFood = hungry && meal.food.left <= 0;
   if (noFood) {
-    const healer = restHealer(seats);
+    const healer = restNamed(seats);
     g.say(`Plus rien à manger : ${healer ? (healer.me ? 'tu te soignes' : `${healer.name} te soigne`) : 'tu récupères lentement'}.`, 'orange');
   }
   const noDrink = thirsty && meal.drink.left <= 0;
@@ -1433,8 +1445,8 @@ function finishUtility(g: Game): void {
 
 /**
  * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial trait speeds
- * both, as on the road: zone.ts), plus a healer's care once they have nothing left to eat (CONFIG.dungeon.restHeal); the
- * others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
+ * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first;
+ * the others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
  */
 function restStep(g: Game, dt: number): void {
   const r = g.run!;
@@ -1444,13 +1456,17 @@ function restStep(g: Game, dt: number): void {
   const fast = s * R.perSecond;
   const slow = s * R.natural * perk;
   const seats = raidMates(r);
-  const food = mealBite(r.meal, 'food', perk, s);
-  const hungry = r.meal.food.left <= 0 && g.player.supplies.food <= 0;
-  const life = food + slow + (hungry && restHealer(seats) ? s * D.restHeal : 0);
-  const mana = mealBite(r.meal, 'drink', perk, s) + slow;
+  // The healers' heals first (rest-heals.ts); a healer under a cast neither eats nor drinks until it lands.
+  stepMends(g, dt);
+  const casting = (m: Mate): boolean => r.mends.some((x) => x.by === m);
+  const heroCasts = r.mends.some((x) => x.by.me);
+  const food = heroCasts ? 0 : mealBite(r.meal, 'food', perk, s);
+  const life = food + slow;
+  const mana = (heroCasts ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
   for (const m of seats) {
-    m.hp = Math.min(100, m.hp + (m.me ? life : fast));
-    m.mana = Math.min(100, m.mana + (m.me ? mana : fast));
+    const own = m.me ? life : casting(m) ? 0 : fast;
+    m.hp = Math.min(100, m.hp + own);
+    m.mana = Math.min(100, m.mana + (m.me ? mana : casting(m) ? 0 : fast));
   }
   petHeal(g, life, fast);
   // The hero's utility under way: the rest does not end before it does (the next one is looked for as it lands).
@@ -1459,8 +1475,9 @@ function restStep(g: Game, dt: number): void {
     if (r.cast.t >= r.cast.ms) finishUtility(g);
   }
   const to = r.restTo;
-  if (r.cast || !seats.every((m) => m.gone || (m.hp >= to && m.mana >= to)) || !petsOf(g).every((p) => p.hp <= 0 || (p.hp >= to && p.mana >= to))) return;
+  if (r.cast || r.mends.length || !seats.every((m) => m.gone || (m.hp >= to && m.mana >= to)) || !petsOf(g).every((p) => p.hp <= 0 || (p.hp >= to && p.mana >= to))) return;
   r.meal = noMeal();
+  r.mends = [];
   g.touch('tracker');
   // A break between two pulls: the group goes on (the quitters and tryharders decide after a wipe, not here).
   if (r.restBetween) {

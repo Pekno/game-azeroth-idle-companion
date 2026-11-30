@@ -60,7 +60,8 @@ test('after a wipe the raid rests and eats before it tries again', async ({ page
     if (m === 'rez') await page.evaluate(() => (window as any).__ga.setSpeed(0.5));
     return m;
   }, { timeout: 120_000, intervals: [20] }).toBe('rest');
-  await expect(page.locator('#mapf')).toBeVisible();
+  // The break is on the scene, not the map.
+  await expect(page.locator('#mapf')).toBeHidden();
   await expect(page.locator('#tracker')).toContainText('Le raid se repose');
   await expect(page.locator('#chatbox')).toContainText('Le raid se repose');
   const food = await page.evaluate(() => (window as any).__ga.game.player.supplies.food);
@@ -71,7 +72,14 @@ test('after a wipe the raid rests and eats before it tries again', async ({ page
   await expect.poll(width, { timeout: 5_000, intervals: [50] }).toBeGreaterThanOrEqual(50);
   const first = await width();
   expect(first).toBeLessThan(100);
+  // A heal under way: the healer stands to cast it, the others sit.
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.run.mends.length), { timeout: 20_000, intervals: [50] }).toBeGreaterThan(0);
   await page.screenshot({ path: `${SHOTS}/22-wipe-rest.png` });
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 1680, height: 720 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/22-wipe-rest-wide.png` });
+  await page.setViewportSize(size);
   await expect.poll(width, { timeout: 10_000, intervals: [50] }).toBeGreaterThan(first);
   // A seat of the raid's frames rests too: no more « Mort » among them.
   await expect(page.locator('#party .rfc', { hasText: 'Mort' })).toHaveCount(0);

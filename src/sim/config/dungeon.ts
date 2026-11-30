@@ -17,9 +17,10 @@ export const dungeon = {
    *
    * After a wipe (the owner, 2026-11-03; run.ts startRest, a raid's too) the group sits down before it tries again: everyone
    * stands at `rezAt` percent, life and mana, and nobody pulls until all are full. The hero eats and drinks from their bag,
-   * by a meal's rules (zone.rest: their tier's rate, `natural` on top; the others bring their own at `perSecond`). With no
-   * food left a healer of the group heals them, `restHeal` percent a second on top of `natural`; with no healer, or for
-   * the mana, only `natural` is left.
+   * by a meal's rules (zone.rest: their tier's rate, `natural` on top; the others bring their own at `perSecond`). The group's
+   * healers first heal whoever is under the break's floor (`restTo`, 99.5 after a wipe), the lowest first, with their own
+   * spells and their real mana (the owner, 2026-11-29, issue #52), then drink; with no healer, only the meal, `perSecond`
+   * and `natural` are left.
    */
   tries: 3,
   /**
@@ -40,7 +41,6 @@ export const dungeon = {
   seats: { 10: { tank: 3, heal: 3, dps: 4 } } as Record<number, Record<'tank' | 'heal' | 'dps', number>>,
   rezAt: 50,
   restTo: 90,
-  restHeal: 5,
   /**
    * (`cost`: the most the estimate prices a pack's fight at, in the tank's lives (combat/estimate.ts fightCost on the tank, the
    * healer's work not counted: a tank takes more than its life over a fight that a healer carries); a pull is cut to fewer of

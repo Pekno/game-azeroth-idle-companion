@@ -321,10 +321,10 @@ export function healRank(unit: Unit, r: Resolved, t: Unit, fight: Fight): SpellD
   return r.spell;
 }
 
-const directHeal = (s: SpellDef): boolean => s.effects.some((e) => e.kind === 'heal') && s.castMs > 0 && !s.effects.some((e) => e.kind === 'aura' && e.aura === 'hot');
+export const directHeal = (s: SpellDef): boolean => s.effects.some((e) => e.kind === 'heal') && s.castMs > 0 && !s.effects.some((e) => e.kind === 'aura' && e.aura === 'hot');
 
 /** Expected points of a heal for the unit (to rank the bar's heals). */
-function healWorth(unit: Unit, s: SpellDef): number {
+export function healWorth(unit: Unit, s: SpellDef): number {
   const e = s.effects.find((x) => x.kind === 'heal');
   if (!e || e.kind !== 'heal') return 0;
   const [lo, hi] = pointsRange(e, s, unit.level);

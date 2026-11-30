@@ -41,6 +41,15 @@ export function pullRecords(c: CombatState, fight: Fight, from: number): number 
   return fight.seq;
 }
 
+/** Pushes one record of the game's own (a break's heal, not a fight's) onto the ring; a no-op when the log is off. */
+export function pushRecord(c: CombatState, rec: CombatRecord): void {
+  if (!c.logOn) return;
+  c.log.push(rec);
+  c.seq += 1;
+  const over = c.log.length - CONFIG.combat.logMax;
+  if (over > 0) c.log.splice(0, over);
+}
+
 /** The records pushed after number `from` (a reader's `seq` read last), oldest first: all the ring holds when `from` is older than it. */
 export function recordsSince(c: CombatState, from: number): CombatRecord[] {
   const first = c.seq - c.log.length;

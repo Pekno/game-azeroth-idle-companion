@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.186.0',
+    date: '2026-11-30',
+    title: 'En donjon, le groupe mange et boit sur la scène',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'En donjon et en raid, la pause entre deux combats se voit sur la scène : le groupe s’assoit, mange et boit, et les soigneurs soignent d’abord les plus blessés avant de boire.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.185.0',
     date: '2026-11-30',
     title: 'L’Argent Dawn Commission se porte',

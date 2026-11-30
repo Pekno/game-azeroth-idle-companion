@@ -8,6 +8,7 @@ import { foeNameAt, foeSpecAt } from '../../src/render/run-foes.ts';
 import type { Content } from '../../src/content/types.ts';
 import type { PackDef } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { recordsSince } from '../../src/sim/combat-log.ts';
 import { Game } from '../../src/sim/game.ts';
 import { perkK } from '../../src/sim/hero.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
@@ -26,9 +27,9 @@ const D = CONFIG.dungeon;
 const DEADMINES = dj('dungeon:36');
 
 /** A level-18 hero of `cls` in `role` in a full doll of greens, in a run of the Deadmines with four clean strangers of the other roles. */
-function groupOf(seed: number, roles: readonly Role[] = ['tank', 'heal', 'dps', 'dps'], cls: ClassId = 'Paladin', hero: Role = 'dps', content: Content = CONTENT): { g: Game; r: Run } {
+function groupOf(seed: number, roles: readonly Role[] = ['tank', 'heal', 'dps', 'dps'], cls: ClassId = 'Paladin', hero: Role = 'dps', content: Content = CONTENT, combatLog = false): { g: Game; r: Run } {
   const save = { ...defaultSave(CONTENT), level: 18, zone: 'zone:40', cls, role: hero, equipment: dollOf(CONTENT, cls, 18, 'green', hero) };
-  const g = new Game({ content, seed, save });
+  const g = new Game({ content, seed, save, combatLog });
   const mates = [meMate(g, hero), ...roles.map((role) => newMember(g, g.rng.queue, role, true))];
   for (const m of mates) {
     m.traits = [];
@@ -310,8 +311,8 @@ describe('the wipes and the give-up', () => {
 
 describe('the rest after a wipe', () => {
   /** A run wiped on its first fight, up to the rest: the hero's bag as given, `chat` the lines since the wipe. */
-  function wiped(supplies: { food: number; drink: number }, roles: readonly Role[], cls: ClassId = 'Paladin', hero: Role = 'dps') {
-    const { g, r } = groupOf(6, roles, cls, hero);
+  function wiped(supplies: { food: number; drink: number }, roles: readonly Role[], cls: ClassId = 'Paladin', hero: Role = 'dps', combatLog = false) {
+    const { g, r } = groupOf(6, roles, cls, hero, CONTENT, combatLog);
     Object.assign(g.player.supplies, supplies);
     until(g, () => r.mode === 'fight');
     crushRun(g);
@@ -378,11 +379,48 @@ describe('the rest after a wipe', () => {
     const without = restMs(alone.g, alone.r);
     const perk = perkK(healed.g.hero, 'rest');
     const natural = CONFIG.zone.rest.natural * perk;
-    expect(withHealer / 1000).toBeCloseTo((99.5 - D.rezAt) / (natural + D.restHeal), 0);
+    expect(withHealer).toBeLessThan(without);
     expect(without / 1000).toBeCloseTo((99.5 - D.rezAt) / natural, 0);
     expect(healed.g.mode).toBe('dungeon');
     expect(healed.r.mode).toBe('fight');
     expect(healed.g.player.supplies.food).toBe(0);
+  });
+
+  it('a healer heals the lowest first and pays mana', () => {
+    const { g, r } = wiped({ food: 0, drink: 0 }, ['tank', 'heal', 'dps', 'dps'], 'Guerrier', 'dps', true);
+    const healer = r.mates.find((m) => m.role === 'heal')!;
+    const low = r.mates.find((m) => m.name !== healer.name && !m.me)!;
+    low.hp = 20;
+    const from = g.combat.seq;
+    for (let t = 0; t < 8000 && r.mode === 'rest' && !recordsSince(g.combat, from).some((x) => x.kind === 'heal'); t += CONFIG.tickMs) g.step();
+    const heal = recordsSince(g.combat, from).find((x) => x.kind === 'heal')!;
+    expect(heal).toBeDefined();
+    expect(heal.to).toBe(`m:${low.name}`);
+    expect(heal.by).toBe(`m:${healer.name}`);
+    expect(healer.mana).toBeLessThan(D.rezAt);
+  });
+
+  it('a break with no healer is as before', () => {
+    const { g, r } = wiped({ food: 0, drink: 0 }, ['tank', 'dps', 'dps', 'dps'], 'Guerrier', 'dps', true);
+    const from = g.combat.seq;
+    const ms = restMs(g, r);
+    expect(recordsSince(g.combat, from).filter((x) => x.kind === 'heal' || x.kind === 'cast')).toHaveLength(0);
+    expect(ms / 1000).toBeCloseTo((99.5 - D.rezAt) / (CONFIG.zone.rest.natural * perkK(g.hero, 'rest')), 0);
+  });
+
+  it('a healer out of mana drinks: it casts nothing and the break still ends', () => {
+    const { g, r } = wiped({ food: 0, drink: 0 }, ['tank', 'heal', 'dps', 'dps'], 'Guerrier', 'dps', true);
+    const healer = r.mates.find((m) => m.role === 'heal')!;
+    healer.mana = 0;
+    const from = g.combat.seq;
+    for (let t = 0; t < 200; t += CONFIG.tickMs) g.step();
+    expect(recordsSince(g.combat, from).filter((x) => x.kind === 'cast')).toHaveLength(0);
+    expect(healer.mana).toBeGreaterThan(0); // it rose from 0: the healer drinks
+    const dry = healer.mana;
+    for (let t = 0; t < 2000; t += CONFIG.tickMs) g.step();
+    expect(healer.mana).toBeGreaterThan(dry);
+    expect(restMs(g, r)).toBeLessThan(5 * MIN);
+    expect(r.mode).toBe('fight');
   });
 
   it('the food beats the wait: a hero with some is up sooner than one with nothing and no healer', () => {
