@@ -19,7 +19,7 @@ import { buildParty, clearPower, enemyPets, enemyUnits, foeId, HERO_ID, mateCast
 import { autoTrain, type TrainResult } from './trainer.ts';
 import type { InnLeg } from './events.ts';
 import type { Game } from './game.ts';
-import { addContact, available, grayTop, joinGuild, joinK, knowMember, leaveChance, policyRecruits, recruitBlock, registrarNews, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
+import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, policyRecruits, recruitBlock, registrarNews, roadReady, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
 import { blowHook, deathWear, repairBill, repairGear, type RepairResult } from './forge.ts';
 import { className, otherSide, perkK } from './hero.ts';
 import { deSide, honorable, isSkull, pvpChance, rollPvp, territory, type PvpEnemy } from './pvp.ts';
@@ -825,7 +825,7 @@ export function zoneGroupInit(g: Game): void {
   const me = g.group.find((m) => m.me) ?? meMate(g, g.hero.role);
   g.group = [me];
   const c = g.companion();
-  if (c && available(c)) g.group.push(companionMate(c));
+  if (c && roadReady(c)) g.group.push(companionMate(c));
   g.touch('party');
 }
 
