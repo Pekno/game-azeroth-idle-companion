@@ -826,8 +826,8 @@ describe('the rogue', () => {
 describe('the warrior’s stances', () => {
   const inStance = (form: Form) => {
     const u = unitOf('Guerrier', 40, 'dps', []);
-    u.pow = 100;
     applyForm(u, form);
+    u.pow = 100; // (after the change of stance: Tactical Mastery's rule empties the rage at it)
     return { u, f: fightOf([u], [dummy(40)], 1, true) };
   };
 
