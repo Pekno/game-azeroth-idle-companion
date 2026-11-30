@@ -34,15 +34,15 @@ test('migrates a prototype v2 save', async ({ page }) => {
   await page.locator('#wChar [data-slot="weapon"] img[data-tip]').hover();
   await expect(page.locator('#tip')).toContainText('44 - 70 Dégâts');
   await expect(page.locator('#tip')).toContainText('+5 Esprit');
-  // No Dungeon Set at 21. At 60, the class's (the world's Wildheart for a druid), none of its eight blues yet, each with where it drops.
+  // No Dungeon Set at 21. At 60, the class's (the prototype's hero has no role, so it starts on the damage role: the world's Cadaverous set, five pieces), none of its blues yet, each with where it drops.
   const set = page.locator('#wChar .cset');
   await expect(set).toHaveCount(0);
   await closeOpen(page);
   const setLevel = (lv: number) => page.evaluate((n) => ((window as any).__ga.game.player.level = n), lv);
   await setLevel(60);
   await page.keyboard.press('c');
-  await expect(set).toContainText('Tenue de donjon : Wildheart 0/8');
-  await expect(set.locator('.csp')).toHaveCount(8);
+  await expect(set).toContainText('Tenue de donjon : Cadaverous 0/5');
+  await expect(set.locator('.csp')).toHaveCount(5);
   await expect(set.locator('.csp.own')).toHaveCount(0);
   await closeOpen(page);
   await setLevel(21);
@@ -58,7 +58,7 @@ test('migrates a prototype v2 save', async ({ page }) => {
   // A piece of the set wished: the dungeons that drop it get their star.
   const wished = await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    const s = Object.values(g.content.sets as Record<string, { name: string; pieces: Array<{ item: string; from: Array<{ dungeon: string }> }> }>).find((x) => x.name === 'Wildheart')!;
+    const s = Object.values(g.content.sets as Record<string, { name: string; pieces: Array<{ item: string; from: Array<{ dungeon: string }> }> }>).find((x) => x.name === 'Cadaverous')!;
     const pc = s.pieces.find((p) => p.from.length)!;
     g.dispatch({ type: 'wish', item: pc.item });
     return [...new Set(pc.from.map((f) => f.dungeon))];
@@ -81,12 +81,12 @@ test('migrates a prototype v2 save', async ({ page }) => {
   await expect(page.locator('#wLfg .rcard .rwhy').first()).toHaveText('Il faut être niveau 60.');
   await page.screenshot({ path: `${SHOTS}/02-window-lfg-raid.png` });
   await page.locator('#wLfg .cat[data-c="dj"]').first().click();
-  // The druid's spec is on (soins): ticking DPS too warns, and the score shown is the seat's, lower off-spec.
+  // The druid's spec is the damage role: ticking Soins too warns, and the score shown is the seat's, lower off-spec.
   await expect(page.locator('#wLfg .foff')).toHaveCount(0);
-  await page.locator('#roles [data-r="dps"]').click();
-  await expect(page.locator('#wLfg .foff')).toContainText(/^Hors de ta spécialisation \(\S+\) : tu joueras moins bien en DPS\.$/);
+  await page.locator('#roles [data-r="heal"]').click();
+  await expect(page.locator('#wLfg .foff')).toContainText(/^Hors de ta spécialisation \(.+\) : tu joueras moins bien en soigneur\.$/);
   await page.screenshot({ path: `${SHOTS}/02-window-lfg-offspec.png` });
-  await page.locator('#roles [data-r="dps"]').click();
+  await page.locator('#roles [data-r="heal"]').click();
   await expect(page.locator('#wLfg .foff')).toHaveCount(0);
   await closeOpen(page);
   // The money only shows in the bag, in coins with the zeros under the gold, and follows the gold while the bag is open.
