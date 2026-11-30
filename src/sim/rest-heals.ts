@@ -59,7 +59,7 @@ export function stepMends(g: Game, dt: number): void {
   if (!r || !r.fight) return;
   const floor = r.restTo;
   const seats = raidMates(r);
-  const targets: Mate[] = [...seats.filter((m) => !m.gone), ...petsOf(g).filter((p) => p.hp > 0)];
+  const targets: Mate[] = [...seats.filter((m) => !m.gone), ...petsOf(g).filter((p) => p.hp > 0 && unitOf(g, p))];
   // The mends under way land first (so a healer can start its next in the same tick).
   for (const x of [...r.mends]) {
     x.t += dt;
