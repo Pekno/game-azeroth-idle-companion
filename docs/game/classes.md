@@ -4,17 +4,17 @@ Part of the features' docs (docs/game.md).
 
 - **The nine classes, their specs and armor** (`base.json` `classes.X.hero`; Classic's pairs with the Shaman added to the Horde; the spec is the hero's one active role, picked at creation and changed at the class trainer):
 
-  | Class | Specs (role) | Default spec (solo style: heal, else tank, else DPS) | Armor | Dual wield |
+  | Class | Specs (role) | Default spec (solo style: the damage role) | Armor | Dual wield |
   |---|---|---|---|---|
-  | Guerrier | Protection (tank), Fureur (DPS) | tank | Mailles, Plaques from 40 | yes |
-  | Paladin | Protection (tank), Sacré (heal), Vindicte (DPS) | heal | Mailles, Plaques from 40 | no |
+  | Guerrier | Protection (tank), Fureur (DPS) | DPS | Mailles, Plaques from 40 | yes |
+  | Paladin | Protection (tank), Sacré (heal), Vindicte (DPS) | DPS | Mailles, Plaques from 40 | no |
   | Chasseur | Précision (DPS) | DPS | Cuir, Mailles from 40 | yes |
   | Voleur | Combat (DPS) | DPS | Cuir | yes |
-  | Prêtre | Sacré (heal), Ombre (DPS) | heal | Tissu | no |
-  | Chaman | Restauration (heal), Amélioration (DPS, melee) | heal | Cuir, Mailles from 40 | no (as in Classic, it came with the next expansion; the shaman carries a shield) |
+  | Prêtre | Sacré (heal), Ombre (DPS) | DPS | Tissu | no |
+  | Chaman | Restauration (heal), Amélioration (DPS, melee) | DPS | Cuir, Mailles from 40 | no (as in Classic, it came with the next expansion; the shaman carries a shield) |
   | Mage | Givre (DPS) | DPS | Tissu | no |
   | Démoniste | Affliction (DPS) | DPS | Tissu | no |
-  | Druide | Combat farouche (tank and DPS), Restauration (heal) | heal | Cuir | no |
+  | Druide | Combat farouche (tank and DPS), Restauration (heal) | DPS | Cuir | no |
 
   A class wears its armor type and every lighter one.
   The class a stranger is drawn from, by role, is the base's `roleClasses` list, kept to the classes of the hero's side (never a paladin in a Horde group, nor a shaman in an Alliance one).
