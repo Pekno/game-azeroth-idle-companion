@@ -109,7 +109,7 @@ the helpers `helpers/fight.ts` `hurt` / `fell` set a Mate's life on the fight's 
 `assets-store.test.ts`: the pictures' store (`docs/commands/assets.md`): a blob id and a tree id are git's own (checked against git on a scratch index, a folder sorting as if its name ended with a slash), what differs between the disk and a store commit, which paths are managed, that git ignores them all and tracks none, and that the pictures on disk are the ones `assets.lock.json` names.
 
 `sheets.test.ts`, Node and pngjs: the Town bake's `scaleMarks` (rects, `windows` one by one, points, an unknown key copied, k = 1 the identity) and that every style's merchant door, times its `scale`, is at least 32 px (`TENT_DOOR_MIN`);
-the hero files the hero files exactly the 80 pairs `canPlay` allows, the monster files exactly the world's displays and the druids' forms, `creatureDisplays`;
+`sheets.test.ts` also: the hero files exactly the 80 pairs `canPlay` allows, the monster files exactly the world's displays and the druids' forms, `creatureDisplays`;
 the steed files exactly the races' mounts and the world's flyers, `steedDisplays`;
 the rider files exactly the 80 heroes on their race's two mounts and their side's flyers;
 `formOf` gives the race's display;

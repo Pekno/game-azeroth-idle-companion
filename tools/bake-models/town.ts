@@ -41,7 +41,7 @@ const POINT_MARKS = new Set(['chimney', 'banner', 'perch', 'light', 'sign', 'str
 /** A piece's marks (written at its scale 1) at its own `scale` `k`: positions keep the outline pixel at the top and left, sizes never fall under 1. */
 export function scaleMarks(marks: Record<string, unknown>, k: number): Record<string, unknown> {
   if (k === 1) return marks;
-  const pos = (v: number): number => 1 + Math.round((v - 1) * k);
+  const pos = (v: number): number => (v <= 0 ? 0 : 1 + Math.round((v - 1) * k));
   const size = (v: number): number => Math.max(1, Math.round(v * k));
   const rect = (r: number[]): number[] => [pos(r[0]), pos(r[1]), size(r[2]), size(r[3])];
   const point = (r: number[]): number[] => [pos(r[0]), pos(r[1])];
