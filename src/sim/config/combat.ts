@@ -39,9 +39,15 @@ export const combat = {
   /**
    * The threat race's paces of the monster's damage (estimate.ts `threatRace`, issue #35): the monster's blows land in lumps, a Fireball a cast, so the pet's life
    * against a mean rate is a knife's edge. The race runs at each pace (a factor of the mean rate, its weight) and averages, as the engine's seeds split between
-   * a pet that falls and one that does not. Claude's choice (the build of #35), to tune with `estimate-pet.test.ts`.
+   * a pet that falls and one that does not. a choice of the fix, to tune with `estimate-pet.test.ts`.
    */
   racePaces: [[0.7, 1 / 3], [1, 1 / 3], [1.3, 1 / 3]],
+  /**
+   * The least share of its life a monster that stands back is priced on the hero (estimate.ts `petSideOf`, issue #35) when the race rules him out (a share under `ruledOut`)
+   * and the beast stands (the race's fallen share under `beastStands`): at level 18 the Brainwashed Noble gives the hero a Fireball or two in the engine's seeds where the race says 0.
+   * A floor on the safe side, a choice of the fix, to tune with `estimate-pet.test.ts`.
+   */
+  standOffShare: { ruledOut: 0.02, beastStands: 0.1, floor: 0.25 },
   /**
    * How a healer reads the frames (rotation.ts `healView`, `healRank`), by its Maitrise (lerped over 0..100, 50 for a unit with none):
    * `seenAt` is the share of the heals on the way to a patient (the direct heals being cast at it and the ticks its heals over time have left)

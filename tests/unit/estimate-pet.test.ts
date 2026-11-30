@@ -81,7 +81,7 @@ describe('the estimate with a pet that holds the monsters', () => {
     ['beast', 'Riverpaw Taskmaster', 18],
     // (The Brainwashed Noble stands back and casts Fireball, issue #35. At 14 against the Noble, who is 18 whatever the level asked, the beast falls in
     // seven seeds of twelve: the estimate averages the race over three paces of the monster's damage. At 18 the hero draws a Fireball or two in five seeds of twelve
-    // (est 0, engine 69 of 580, just out of the tolerance): a known gap, docs/sim/combat-estimate.md.)
+    // (the race says 0: a floor, `standOffShare`, keeps the estimate on the safe side, asserted below; docs/sim/combat-estimate.md.)
     ['beast', 'npc:596', 14],
     // (Nor does it know a root: since #246 the Noble's Chains of Ice holds the pet or the hero in place, and the engine's blows move with it: a known gap.)
     ['voidwalker', 'npc:589', 14],
@@ -111,6 +111,11 @@ describe('the estimate with a pet that holds the monsters', () => {
       const msg = `${kind} vs ${id} L${level}: est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`;
       expect(Math.abs(est - taken) <= Math.max(0.35 * taken, 0.1 * hpMax), msg).toBe(true);
     }
+  });
+
+  it('a hunter and his beast at 18 against the Brainwashed Noble: the estimate is on the safe side of the engine (issue #35)', () => {
+    const { est, taken, hpMax } = measure('beast', 'npc:596', 18);
+    expect(est, `est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`).toBeGreaterThanOrEqual(taken);
   });
 
   it('a warlock under 8 with his Imp: the Imp takes a share of the blows', () => {

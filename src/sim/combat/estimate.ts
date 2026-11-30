@@ -834,7 +834,9 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       if (cap !== undefined) raw[0] = Math.min(raw[0], cap * raw[units.indexOf(pet)]);
       steps.push({ y, dt: y - x, raw });
     }
-    return { a, b, swing: Math.max(0.5, (f.stats.mainHand?.speedMs ?? 2000) / 1000), steps, base: units.map((u, i) => threatBy(u, ps[i], a, true)), first: a === 0 };
+    // (A caster that stands back looks again after each of its casts, which land a list tick plus the cast time apart: that is its pace, not its white swing's.)
+    const look = f.spellModel?.standOff ? K.creature.listTickMs / 1000 + f.spellModel.ranged.lead : 0;
+    return { a, b, swing: Math.max(0.5, look > 0 ? look : (f.stats.mainHand?.speedMs ?? 2000) / 1000), steps, base: units.map((u, i) => threatBy(u, ps[i], a, true)), first: a === 0 };
   });
   const race = (scale: number, phase: number, dk = 1): { shares: number[]; channelS: number; casts: number; late: number } => {
     let lastFeign = -Infinity;
@@ -1012,7 +1014,8 @@ function petSideOf(party: readonly Unit[], live: readonly Unit[], hero: Unit, t:
     const petOff = (o: OffTarget): number => o.random * (1 - w.random) + o.other * (1 - w.other) + o.ranged * (1 - w.ranged) + o.melee * (1 - w.melee);
     const offP = p.off.random + p.off.other + p.off.ranged + p.off.melee;
     // (With the threat race run, the monster is on the hero a share of its life and takes its victim-aimed damage there, the pet's the rest: the white blows and the spells that follow the victim.)
-    const heroShare = shares ? shares[k] : 0;
+    // (A caster that stands back is never ruled out by the race entirely (a share under `standOffShare.ruledOut` is read as the floor): the engine's seeds hand the hero a Fireball or two in a good share of them, so the share of its life he holds it has a floor, `standOffShare`.)
+    const heroShare = shares ? (shares[k] < K.standOffShare.ruledOut && f.spellModel?.standOff && race && race.late < K.standOffShare.beastStands ? K.standOffShare.floor : shares[k]) : 0;
     const victim = h.total - h.off.random - h.off.other - h.off.ranged - h.off.melee;
     onPet += (1 - heroShare) * (p.total - offP) + petOff(p.off);
     // (A caster that stands back lands a cast its cast time after it starts it: the casts it starts in the last of the seconds it holds the hero never land, so that window pays `lead` seconds less. Once: the monster turns to him once.)
