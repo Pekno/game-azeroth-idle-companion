@@ -152,6 +152,13 @@ Part of the design docs (docs/design.md).
   Frost's is the client's ice at the feet (`frozen`); nature's (Entangling Roots, Entangle) the roots round the legs (`slow-root-loop`); the physical ones (webs, nets, Counterattack, Hooked Net) a web at the feet (`web-root`); any other school's (Soul Drain) a shackle in the school's colours (`school-root`).
   Feral Charge keeps its own `charge` look, and a spell that only triggers a root (Nature's Grasp) is marked by the triggered spell's own record.
 
+- **The Town's baked pieces (the owner, 2026-11-30, #22; carried out by the Game Designer's autopilot in the batch `town-art`):**
+  - the merchants' tents and the Alliance flight perches are fixed by a per-piece `scale` (1.67, about the heroes' own scale), the marks following it (`scaleMarks`); a tent's door is at least 32 px high;
+  - each Horde style (orc, tauren, goblin) gets its own client model for its wind rider perch, and the undead bat roost is reworked; where the client has no better model, today's piece stays and nothing is drawn;
+  - the night elf trainer is re-angled or swapped for a building with a door; the orc inn is kept as it is;
+  - the wide buildings (dwarf, dwarfWet and tauren trainers, the tauren registrar) are swapped for smaller client buildings, never scaled down, each at most one screen (504 px) wide;
+  - there is no stable sign: the client has none, and nothing is drawn.
+
 ## Rejected
 
 - Personal names for the Town's people (2026-11-30, the owner, #8: « Names: no. Keep the titles »).
