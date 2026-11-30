@@ -517,7 +517,9 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
     if (aura) for (const f of list) (unit.immuneHold ??= new Set()).add(f.id);
     return null;
   }
-  const v = refusal(unit, s, c, t, fight);
+  // A damage shock aimed at a foe that is not casting is judged by its damage, not by the interrupt it was not used for.
+  const judge = (x: Unit): ConditionKind => c === 'interrupt' && !(x.casting && x.casting.until > fight.now) ? 'always' : c;
+  const v = refusal(unit, s, judge(t), t, fight);
   if (v === 0) return t;
   if (v === 2) (unit.immuneHold ??= new Set()).add(t.id);
   // Another foe that would take it, the condition judged on that one.
@@ -525,7 +527,7 @@ export function pickTarget(unit: Unit, r: Resolved, fight: Fight): Unit | null {
     if (f === t) continue;
     const u = pick(unit, r, fight, f);
     if (!u || u.side === unit.side) continue;
-    const w = refusal(unit, s, c, u, fight);
+    const w = refusal(unit, s, judge(u), u, fight);
     if (w === 0) return u;
     if (w === 2) (unit.immuneHold ??= new Set()).add(u.id);
   }
@@ -759,6 +761,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     case 'interrupt': {
       const react = reactMs(unit);
       for (const f of foes) if ((!only || f === only) && f.alive && f.casting && f.casting.until > now && now - f.casting.start >= react) return f;
+      // A damage shock (config combat.damageShocks): cast for its damage when nobody is casting; a casting foe still comes first.
+      if (CONFIG.combat.damageShocks[`${unit.cls}:${unit.role}`]?.includes(s.line)) return foe && !hitsSheep(unit, s, foe, fight) ? foe : null;
       return null;
     }
     // An enrage on a foe the person has noticed (reactMs: their mastery, after it landed: Aura.since): Tranquilizing Shot takes it off.

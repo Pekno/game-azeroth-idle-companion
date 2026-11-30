@@ -311,7 +311,8 @@ const C = CONFIG.combat.conditions;
 const pct = (x: number): string => `${Math.round(x * 100)} %`;
 
 /** When the fight plays a spell by its built-in condition (rotation.ts `conditionOf`), as the tooltip's « En combat : … » reads; null when it is never played that way. */
-export function conditionText(cond: ConditionKind): string | null {
+export function conditionText(cond: ConditionKind, damageShock = false): string | null {
+  if (damageShock && cond === 'interrupt') return 'En combat : sur un ennemi qui incante ; sinon dès qu’il est prêt, pour ses dégâts';
   switch (cond) {
     case 'reactive': return 'En combat : dès que la fenêtre s’ouvre, sur l’ennemi concerné (après le temps de réaction du personnage)';
     case 'enrage': return 'En combat : dès qu’un ennemi est enragé, après le temps de réaction du personnage';
