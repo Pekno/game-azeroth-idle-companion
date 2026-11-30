@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { CONFIG } from '../../src/sim/config.ts';
+import { spendBuild } from '../../src/sim/headless.ts';
+import { classRoles, playableClasses, soloStyle } from '../../src/sim/hero.ts';
+import { suggestZone, typicalFoe } from '../../src/sim/zone.ts';
+import { soloPull } from '../../src/sim/road.ts';
+import { buildParty, foeId } from '../../src/sim/combat-party.ts';
+import { creatureUnitOf, newFight, ttk } from '../../src/sim/combat/index.ts';
+import { Rng } from '../../src/sim/rng.ts';
+import type { ClassId } from '../../src/sim/types.ts';
+import { RACE_OF } from './helpers/combat.ts';
+import { dollOf } from './helpers/gear.ts';
+import { CONTENT, game } from './helpers/content.ts';
+
+/*
+ * The estimate's gap by class at 58 (issue #27): each class on its solo build 0 in greens, as the builds block's cell plays it
+ * (tools/balance/lib.ts combatCell: the zone's typical foe at the solo pull, with the hunter's beast and the warlock's demon),
+ * the estimated time to kill against the engine's mean over 12 seeds. BOUND is a ratchet: what each class measures today, rounded up
+ * to the next 0.05; the later steps tighten it towards 0.30.
+ *
+ * Measured at the start of #27 (est / sim - 1, before any of its steps): Guerrier +2.8 %, Paladin -6.4 %, Chasseur -2.0 %, Voleur +54.2 %,
+ * Prêtre -21.1 %, Chaman -8.1 %, Mage -10.1 %, Démoniste +0.4 %, Druide -6.3 %.
+ */
+const SEEDS = 12;
+const LEVEL = 58;
+
+const BOUND: Record<ClassId, number> = {
+  Chasseur: 0.05,
+  'Démoniste': 0.05,
+  Druide: 0.1,
+  Guerrier: 0.05,
+  Mage: 0.15,
+  Paladin: 0.1,
+  'Prêtre': 0.25,
+  Chaman: 0.1,
+  Voleur: 0.55,
+};
+
+/** The class's gap: the estimate over the engine's mean time to kill, minus 1. */
+function gapOf(cls: ClassId): { est: number; sim: number; gap: number } {
+  const role = soloStyle(classRoles(CONTENT, cls));
+  const save = { cls, race: RACE_OF[cls], level: LEVEL, role, equipment: dollOf(CONTENT, cls, LEVEL, 'green', role) };
+  // The zone a green-geared hero of the level is sent to (the builds cell's: tools/balance/lib.ts gearHero).
+  const g = game(1, { ...save, zone: suggestZone(game(1, save)).id });
+  spendBuild(g, 0);
+  g.player.autoEquip = false;
+  const { mob, level: foeLevel } = typicalFoe(g);
+  const pull = soloPull(g);
+  const foesOf = () => Array.from({ length: pull }, (_, i) => creatureUnitOf(CONTENT, mob.id, foeLevel, { id: foeId(i), name: mob.name }));
+  const times: number[] = [];
+  for (let s = 1; s <= SEEDS; s++) {
+    const f = newFight({ content: CONTENT, rng: new Rng(s), party: buildParty(g, null).party, foes: foesOf(), log: false });
+    f.run(CONFIG.combat.maxMs);
+    times.push(f.now / 1000);
+  }
+  const sim = times.reduce((a, b) => a + b, 0) / times.length;
+  const est = ttk(buildParty(g, null).party, foesOf());
+  return { est, sim, gap: est / sim - 1 };
+}
+
+describe('the estimate against the engine, by class at 58', () => {
+  for (const cls of playableClasses(CONTENT) as ClassId[]) {
+    it(`${cls}: est / sim within its bound`, { timeout: 120_000 }, () => {
+      const { est, sim, gap } = gapOf(cls);
+      expect(Math.abs(gap), `${cls}: est ${est.toFixed(1)} s, sim ${sim.toFixed(1)} s`).toBeLessThan(BOUND[cls]);
+    });
+  }
+});
