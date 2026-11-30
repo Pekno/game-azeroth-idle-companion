@@ -207,6 +207,28 @@ describe('the hunter’s dead zone', () => {
     expect(closed(g, g.party[0])).toBe(true);
     expect(walker.modeSince).toBeGreaterThan(0);
   });
+  const enemyAfterHunter = (cls: string, role: 'dps' | 'heal' | 'tank') => {
+    const foe = mate(cls, 10, role, 'Ennemi', null, undefined, { side: 'foe', id: 'foe:0' });
+    const f = fightOf([shooterOf(10)], [foe]);
+    return { f, foe, h: f.party[0] };
+  };
+  it.each([['Mage', 'dps'], ['Prêtre', 'heal']] as const)('an enemy %s (%s) after the hunter never closes on him', (cls, role) => {
+    const { f, foe, h } = enemyAfterHunter(cls, role);
+    expect(foe.target).toBe(h.id);
+    for (let t = 50; t <= 20000; t += 50) {
+      f.advance(t);
+      expect(closed(f, h)).toBe(false);
+      expect(closesAt(f, h)).toBe(Infinity);
+    }
+    expect(casts(f, h.id, [raptorId(h)], 0, 1e9)).toBe(0);
+    expect(casts(f, h.id, shotIds(h), 0, 1e9)).toBeGreaterThan(0);
+  });
+  it('an enemy Guerrier does close on the hunter after closeMs', () => {
+    const { f, foe, h } = enemyAfterHunter('Guerrier', 'tank');
+    expect(foe.target).toBe(h.id);
+    f.advance(CONFIG.combat.closeMs + 500);
+    expect(closed(f, h)).toBe(true);
+  });
   it('a beast runs on 100 focus, Growl costs 15 of it, and 12 come back every 2 s tick (24 per 4 s)', () => {
     const h = shooterOf(20);
     const beast = petUnit(CONTENT, h, 'npc:2958', 20, 'beast', petRotation(CONTENT, 'npc:2958', 20));

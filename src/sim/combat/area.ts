@@ -1,6 +1,6 @@
 import type { SpellArea, SpellDef, SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
-import { atRange } from './range.ts';
+import { atRange, standsOff } from './range.ts';
 import { foeOf } from './rotation.ts';
 import { isPlayerFoe } from './threat.ts';
 import { castTime } from './spells.ts';
@@ -46,8 +46,8 @@ export function areaOf(caster: Unit, e: SpellEffectDef): SpellArea | undefined {
  */
 export function standsBack(fight: Fight, u: Unit): boolean {
   if (u.side === 'party') return atRange(fight, u);
-  if ((u.fleeUntil ?? 0) > fight.now || u.mode === 'ranged') return true;
-  return isPlayerFoe(u) && atRange(fight, u);
+  if ((u.fleeUntil ?? 0) > fight.now) return true;
+  return standsOff(fight, u);
 }
 
 /**
