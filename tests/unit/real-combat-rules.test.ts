@@ -58,7 +58,7 @@ describe('regeneration out of combat', () => {
     const walk = stepWaitMs(g);
     let last = 40;
     for (let t = 0; t < walk; t += CONFIG.tickMs) {
-      walkRegen(g, CONFIG.tickMs, walk);
+      walkRegen(g, CONFIG.tickMs);
       expect(me.hp).toBeGreaterThanOrEqual(last);
       last = me.hp;
     }
@@ -72,10 +72,18 @@ describe('regeneration out of combat', () => {
     expect(old).toBeLessThan(young);
   });
 
+  it('a second of walk gives back one second of the per-second rate', () => {
+    const g = game(3, { cls: 'Mage', race: 'humain', level: 10, equipment: dollOf(CONTENT, 'Mage', 10, 'green') });
+    const me = g.group[0];
+    me.hp = 40;
+    walkRegen(g, 1000);
+    expect(me.hp).toBeCloseTo(40 + regenRates(g, me).hp, 6);
+  });
+
   it('a hero who is down is not mended by the walk', () => {
     const g = game(3, { cls: 'Guerrier', race: 'humain', level: 5 });
     g.group[0].hp = 0;
-    walkRegen(g, 1000, 1000);
+    walkRegen(g, 1000);
     expect(g.group[0].hp).toBe(0);
   });
 });
