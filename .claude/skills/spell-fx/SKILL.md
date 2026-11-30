@@ -1,6 +1,6 @@
 ---
 name: spell-fx
-description: How to recreate a spell's visual effect in Azeroth Idle Companion from the game client's own spell models - reading the client reference (npm run fx:reference), comparing with what the workshop plays today, authoring the effect in ../pixelfx, wiring it into the fight director by a family or school rule, testing, and having the owner look at it in the workshop. Use whenever a class's skills (or a monster's spells) should look like the real ones, one spell or a whole class.
+description: How to recreate a spell's visual effect in Azeroth Idle Companion from the game client's own spell models - reading the client reference (npm run fx:reference), comparing with what the workshop plays today, authoring the effect in ../pixelfx, wiring it into the fight director by a family or school rule, testing, and having the owner look at it in the workshop. Use whenever a class's skills (or a monster's spells) should look like the real ones, one spell or a whole class. Not for a creature's or a hero's sheet (`bake`), nor for an icon or a UI picture (`client-asset`).
 ---
 
 # A spell's effect, from the client
@@ -58,14 +58,25 @@ Load the `pixelfx` skill: its method (render, look, fix the worst thing, three r
 Start a dev server on the worktree (`npx vite --port <free port> --strictPort` from it, in the background) and give him the workshop link with `?dist=` when distance matters. He judges the motion, not your contact sheet: the first Cone of Cold had the client's colours and particles and still wasn't it (« more like a sort of really quick tornado coming out »). Expect a round or two.
 Then: the topic's docs (`docs/ui/fx-and-scenes.md`: what each family × school draws and from which client model), the decision under `## Decided` of `docs/design/decisions/pictures-and-effects.md` when he decided something, the fragment (a French line the player reads, the notes in English), commit, `npm run integrate`.
 
-## Traps
+## Gotchas
 
-- The repo's files have CRLF line endings: a script's `replace` on `\n` text silently does nothing. Edit with the Edit tool, or split on the file's own line ending.
-- `bg: "ground"` in pixelfx draws the floor through the origin: a hand effect uses `bg: "dark"`.
-- An additive glow drowns a small shape: a dark rim first, a softer glow (Frostbolt's shard).
-- A one-shot must end empty (`check.mjs` warns); lengthen `duration` rather than cut the fade.
-- A long trail or snow leaks out of the scene from the leftmost test anchor: shorten its life.
-- Ask before changing what a spell does in the sim (its reach, its timing): the effect follows the game's rules, it doesn't make them.
+- **A script's edit silently does nothing** → the repo's files have CRLF line endings and the `replace` was on `\n` text. Edit with the Edit tool, or split on the file's own line ending.
+- **The effect has the client's colours and particles and still isn't it** → a spinning bone was missed, on the emitter or on a parent (the first Cone of Cold was a flat fan). Read « turns N° in M ms » before authoring.
+- **A floor is drawn through a hand effect** → `bg: "ground"` draws it through the origin. A hand effect uses `bg: "dark"`.
+- **A small shape disappears in its own light** → an additive glow drowns it. A dark rim first, a softer glow (Frostbolt's shard).
+- **`check.mjs` warns that a one-shot does not end empty** → lengthen `duration` rather than cut the fade.
+- **`fx-director.test.ts` fails on the scene's bounds** → a long trail or snow leaks out from the leftmost anchor (x 60). Shorten its life, and list the effect in `WIDE` when it runs far.
+- **Dozens of files show as changed after `fx:sync`** → line endings only; they drop out once staged.
+- **A rule caught spells it should not** → a family × school or a flag reaches monsters' spells and other ranks. List who it catches before wiring it (Cone of Cold's caught 48 monster breaths).
+- **The picture asks for a longer reach or another timing** → that is the sim's rule. Ask before changing what a spell does: the effect follows the game, it doesn't make it.
+- **Chrome's own screenshots time out** → use `npm run fx:reference -- shoot …`, then Read the PNGs.
+
+## Check
+
+1. In `../pixelfx`: `node tools/check.mjs classic/<name>` is clean and `node tools/index.mjs` was run; the work is committed on `azeroth`.
+2. `npm run check`, then `npx vitest run tests/unit/fx-director.test.ts tests/unit/spell-fx.test.ts` (PowerShell, upper-case `C:\…`) pass, with the effect in its list and its family's case naming what it starts.
+3. `shoot` at the moments that matter, the PNGs opened with the Read tool: the effect starts at the hand, flies its distance, ends empty, stays in the scene.
+4. Motion is not yours to judge from stills: give the owner the workshop link (with `?dist=` when distance matters), ask him to play it and report whether it reads as the client's spell.
 
 ## The pixelfx checkout
 

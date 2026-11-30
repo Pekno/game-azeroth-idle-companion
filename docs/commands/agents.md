@@ -40,8 +40,21 @@ A skill is a procedure an agent loads when the task calls for it (`.claude/skill
 | `spell-fx` | A spell's effect recreated from the client's own spell models: `npm run fx:reference`, the workshop, authoring in `../pixelfx`, wiring by a family or school rule, the owner looking. | sessions |
 | `ui-review` | Playing a spec and reading the screenshots at both widths; the owner's bar for a window. | QA, the builder, sessions |
 | `release` | The three stages, the pull request's description, landing, cleanup. | a session, or the manager when the release stage stopped |
+| `windows-shell` | Which shell runs what on the owner's PC, and what Git Bash and PowerShell 5.1 mangle: scripts, slash commands, CRLF files, junctions, relative paths. | sessions on the PC |
+| `skill-authoring` | How a skill or a persona's definition is written: the description, the body's shape, where a lesson goes, what a new skill is listed in. | sessions |
 
-`tests/unit/workflow.test.ts` (« the agents and the skills ») checks that each file names itself, that the planner is Opus, the reviewer Haiku and everyone else Sonnet, that no agent may start another, and that every skill an agent preloads exists.
+`tests/unit/workflow.test.ts` (« the agents and the skills ») checks that each file names itself, that the planner is Opus, the reviewer Haiku and everyone else Sonnet, that no agent may start another, that every skill an agent preloads exists, and the shape of every skill below.
+
+### How a skill is written
+
+Every skill an agent may pick has the same shape (the `skill-authoring` skill holds the rules and their reasons; the manager, a role the owner starts by hand, is left out):
+
+- **Its description** says what it does, when to use it, and ends on what it is **not for**, naming the neighbouring skill that owns that job: two skills that could answer one request each say where they stop. At most 1,024 characters.
+- **One `## Gotchas` section**: each line the symptom as it is met, then its cause, then the remedy. A trap a session loses time to goes there, not in a session's memory, which no agent reads.
+- **A `## Check` section**: what the agent runs itself at the end and what a pass looks like; what only a person can judge is written as « ask the owner to … and report … ».
+- **A dated `## Version notes` section** for what goes stale (durations, sizes, ports), kept out of the steps.
+
+The personas' definitions carry the same proof rule in three places (30 Nov 2026): the builder sees a new test fail once before counting it, the reviewer reads a test's assertions and not its name, and QA says what its proof is (one width, a throwaway spec) and what it could not see. The planner's spike names what each answer would change in the plan.
 
 ## What the agents don't get
 

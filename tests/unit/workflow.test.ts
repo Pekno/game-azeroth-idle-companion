@@ -561,6 +561,31 @@ describe('workflow: the agents and the skills', () => {
       for (const w of wanted) expect(front(join(root, 'skills', w, 'SKILL.md'))['disable-model-invocation'], w).not.toBe('true');
     }
   });
+
+  it('every skill an agent may pick says what it is not for, has one Gotchas section and ends on a check', () => {
+    // The shape of the `skill-authoring` skill. A role the owner starts by hand (the manager) is no procedure: it is left out.
+    const picked = skills.filter((s) => front(join(root, 'skills', s, 'SKILL.md'))['disable-model-invocation'] !== 'true');
+    expect(picked).toContain('skill-authoring');
+    for (const s of picked) {
+      const text = readFileSync(join(root, 'skills', s, 'SKILL.md'), 'utf8');
+      const description = front(join(root, 'skills', s, 'SKILL.md')).description;
+      expect(description.length, s + ': the description is at most 1,024 characters').toBeLessThanOrEqual(1024);
+      expect(description, s + ': the description says when to use it').toMatch(/\bUse (when|whenever|before|after)\b|\bUsed by\b/);
+      // Its neighbour is named, in backticks, or the page that owns the nearby job.
+      expect(description, s + ': the description ends on what it is not for').toMatch(/\bNot for\b[^.]*`[^`]+`/);
+      const heads = text.split(/\r?\n/).filter((l) => l.startsWith('## '));
+      expect(heads.filter((h) => h === '## Gotchas'), s + ': one « ## Gotchas » section').toHaveLength(1);
+      expect(heads, s + ': a « ## Check » section').toContain('## Check');
+      expect(heads.filter((h) => /^## (The )?(traps|pitfalls|lessons)/i.test(h)), s + ': traps go under « ## Gotchas »').toEqual([]);
+      const lines = text.split(/\r?\n/);
+      const from = lines.indexOf('## Gotchas');
+      const to = lines.findIndex((l, i) => i > from && l.startsWith('## '));
+      const gotchas = lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l.startsWith('- '));
+      expect(gotchas.length, s + ': at least three gotchas').toBeGreaterThanOrEqual(3);
+      // A neighbour named as (`x`) is a skill that exists.
+      for (const m of description.slice(description.indexOf('Not for')).matchAll(/\(`([a-z-]+)`\)/g)) expect(skills, s + ' names ' + m[1]).toContain(m[1]);
+    }
+  });
 });
 
 describe("a worktree's links off Windows", () => {

@@ -15,7 +15,8 @@ The gates already passed before you were started (the type check, every unit tes
 
 1. **Read the gates' output:** which specs were played, which balance blocks ran, and the comparison with the base. Copy the numbers that moved into a table. A move the plan did not expect is a finding.
 2. **Look at the screen.** The specs' screenshots are in `test-results/screens/` of your worktree. Open the ones that show what the change touches, at 1152 and at 1512 wide, and check them against the spec's mocks and the plan's « QA on screen » line: overflow, truncation, overlap, a fact only in a tooltip, French text, the client's frames (the `ui-review` skill has the checklist). If no screenshot shows the change, play the spec that does (`npx playwright test <spec>`), or say that none exists.
-3. **A change with nothing on screen** (a sim rule, a number): say so, and check the behaviour the plan names in the unit tests' names and the balance block's lines instead.
+3. **A change with nothing on screen** (a sim rule, a number): say so, and check the behaviour the plan names in the unit tests and the balance block's lines instead. A test's name is not proof: open the test and read what it asserts; when it proves less than the plan's check, say which part is proven and which is not.
+4. **Say what your proof is.** A screenshot at one width proves that width; a throwaway spec or a stubbed call is named as one. What you could not see is a line of the report, never a silent pass.
 
 Report:
 
