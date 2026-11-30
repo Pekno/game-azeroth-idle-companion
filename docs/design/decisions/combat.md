@@ -4,6 +4,12 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- Three talent rules are played the same for the hero, the partners and enemy players (#28; the owner accepted each recommendation, 2026-11-30; the Game Designer's autopilot restated them):
+  - **Frost Armor's chill:** the whole Chilled aura (6136) as the dump has it; the attack-speed slow is played, the movement slow is laid but has no effect; it does not feed Frostbite; slows from different spells sum as the stacker does, with no exclusion invented.
+  - **Tactical Mastery:** Classic's cap, a stance change leaves the warrior at most the talent's 5 to 25 rage (0 without it); no stance dancing; faithful, with a small effect.
+  - **Spirit of Redemption:** 15 s as a down, untargetable spirit who heals for no mana, then dies (option a: he counts as down for the wipe, loot and rez rules). **Departure:** drawn as the priest's own sheet at half alpha, a render effect and not the client's spirit picture; option b, baking that display, stays open.
+  - Lightwell, the shaman's melee stance, the Subtlety build with the rotation tuning and the Balance druid build (#122) are left to their own issues.
+
 - Dragging a spell from the spellbook onto the action bar, and a slot off the bar, is allowed (the click flow stays as a fallback); the bar stays the one editor of the rotation, so the 31 Oct 2026 rejection of a separate « Rotation » list stands.
   Why: Classic's book is a grid you drag from; a second list would be a second editor. 2026-11-30 (Game Designer, autopilot, #60).
 - A class's action bar holds the real Classic spells of that class with their French client names, and the cooldown sweeps round like the client's.
