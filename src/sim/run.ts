@@ -803,6 +803,11 @@ export function startFight(g: Game, node: RouteNode): void {
         rf.foeIds.push(u.id);
         g.combat.names.set(u.id, u.name);
       },
+      // A fleer that got away comes back with n of its kind: they join like a patrol's (nothing is taken from the route's later packs).
+      onReinforce: (fleer, n) => {
+        const rf = r.fight;
+        if (rf) joinReinforcements(g, rf, fleer, n);
+      },
       // The order an encounter's bosses fall in (its loot rule `last`).
       onKill: (u) => {
         const e = r.fight?.encounter;
@@ -876,6 +881,19 @@ function joinPatrol(g: Game, f: RunFight): void {
     }
   }
   g.say(`Une patrouille rejoint le combat : ${fieldName(units)} !`, 'gold');
+}
+
+/** A fleer's reinforcements join the fight: n creatures of its kind, at its level, counted in the fight's foeIds like a patrol's. */
+function joinReinforcements(g: Game, f: RunFight, fleer: Unit, n: number): void {
+  const c = fleer.creature;
+  if (!c) return;
+  for (let k = 0; k < n; k++) {
+    const u = creatureUnit(g.content, creatureOf(g.content, c.id), fleer.level, { id: foeId(f.foeIds.length) });
+    f.combat.addFoe(u);
+    f.foeIds.push(u.id);
+    g.combat.names.set(u.id, u.name);
+  }
+  g.say(`${fleer.name} revient avec du renfort (${n}).`, 'faint');
 }
 
 /** Adds a fight's meters to the run's, by member (a pet's goes to its owner's, whose active time is the only one counted). */

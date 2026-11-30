@@ -4,9 +4,13 @@ import { creatureUnit, type Fight, type Unit } from '../../src/sim/combat/index.
 import { CONFIG } from '../../src/sim/config.ts';
 import { mate } from './helpers/combat.ts';
 import { boss, fightIn, inert } from './helpers/area.ts';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { CONTENT, dj, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
-import { creatureOf } from '../../src/content/index.ts';
+import { creatureOf, dungeonById } from '../../src/content/index.ts';
+import type { PackDef } from '../../src/content/types.ts';
+import { meMate, newMember } from '../../src/sim/members.ts';
+import { defaultSave } from '../../src/sim/player.ts';
+import { createRun, startFight } from '../../src/sim/run.ts';
 import { Game } from '../../src/sim/game.ts';
 
 /*
@@ -181,5 +185,68 @@ describe('the zone counts the reinforcements', () => {
       CR2.escapeMs = old.escapeMs;
       CR2.reinforce = old.reinforce;
     }
+  });
+});
+
+describe('the dungeon counts the reinforcements', () => {
+  /** A Deadmines run (level-18 paladin group), its first pack pulled, its first foe a fleer that is hit to its flee threshold at once. */
+  function pulled(seed: number) {
+    const save = { ...defaultSave(CONTENT), level: 18, zone: 'zone:40', cls: 'Paladin' as const, role: 'dps' as const, equipment: dollOf(CONTENT, 'Paladin', 18, 'green', 'dps') };
+    const g = new Game({ content: CONTENT, seed, save });
+    const mates = [meMate(g, 'dps'), ...(['tank', 'heal', 'dps', 'dps'] as const).map((role) => newMember(g, g.rng.queue, role, true))];
+    for (const m of mates) {
+      m.traits = [];
+      m.level = 18;
+    }
+    g.run = createRun(g, dungeonById(CONTENT, dj('dungeon:36').id), 777 + seed, mates, false);
+    g.run.incidents = [];
+    g.mode = 'dungeon';
+    const r = g.run;
+    startFight(g, r.map.route.find((n) => n.t === 'pack' && (n.def as PackDef).mobs.reduce((s, m) => s + m.n, 0) >= 4)!);
+    const f = r.fight!;
+    const first = f.combat.units.get(f.foeIds[0])!;
+    first.creature = { ...first.creature!, flee: 90 };
+    first.base.hpMax = first.stats.hpMax = first.hp = 1e7;
+    first.hp = first.stats.hpMax * 0.5;
+    return { g, r, f };
+  }
+
+  const forced = <T>(escapeMs: number, reinforce: number[], run: () => T): T => {
+    const C = CONFIG.combat.creature as unknown as { escapeMs: number; reinforce: number[] };
+    const old = { escapeMs: C.escapeMs, reinforce: C.reinforce };
+    C.escapeMs = escapeMs;
+    C.reinforce = reinforce;
+    try {
+      return run();
+    } finally {
+      C.escapeMs = old.escapeMs;
+      C.reinforce = old.reinforce;
+    }
+  };
+
+  it('a fleer that comes back with one more adds one id to the fight’s foes, registers its name and the chat says it', () => {
+    forced(0, [0, 100, 0], () => {
+      const { g, r, f } = pulled(3);
+      const packSize = f.foeIds.length;
+      const lines: string[] = [];
+      for (let t = 0; t < 30_000 && f.foeIds.length === packSize && r.fight === f; t += CONFIG.tickMs) {
+        g.step();
+        for (const e of g.takeEvents()) if (e.type === 'chat') lines.push(e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join(''));
+      }
+      expect(f.foeIds).toHaveLength(packSize + 1);
+      const added = f.foeIds[packSize];
+      expect(f.combat.units.get(added)!.creature!.id).toBe(f.combat.units.get(f.foeIds[0])!.creature!.id);
+      expect(g.combat.names.get(added)).toBeTruthy();
+      expect(lines.some((l) => l.includes('revient avec du renfort (1)'))).toBe(true);
+    });
+  });
+
+  it('the same seed with the defaults gives the same fight twice', () => {
+    const play = () => {
+      const { g, r, f } = pulled(5);
+      for (let t = 0; t < 40_000 && r.fight === f; t += CONFIG.tickMs) g.step();
+      return JSON.stringify([f.foeIds, f.combat.log.filter((x) => x.kind === 'reinforce').length, f.combat.now]);
+    };
+    expect(play()).toBe(play());
   });
 });
