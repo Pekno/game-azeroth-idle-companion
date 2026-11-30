@@ -52,6 +52,8 @@ export interface BossScript {
   focusRank?(fight: Fight, foe: Unit): number;
   /** Whom a party unit with no tank's foe aims at, `focus` being the party's: a script may send it elsewhere (the Horsemen's damage dealers go to the next corner at 3 stacks); null keeps the focus. */
   aim?(fight: Fight, unit: Unit, focus: Unit | null): Unit | null;
+  /** Whether the party unit `unit` can act on `foe` now (false: Onyxia in the air, out of the melee's reach); `foeOf` then takes another foe it can reach, else none. Healing is untouched. Absent: always true. */
+  reachable?(fight: Fight, unit: Unit, foe: Unit): boolean;
   onPull?(fight: Fight): void;
   onTimer?(fight: Fight, key: number, unit: Unit): void;
   onDamaged?(fight: Fight, to: Unit, by: Unit, taken: number, school: School, spellId: number): void;

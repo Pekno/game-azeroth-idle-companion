@@ -204,6 +204,15 @@ function focusFor(unit: Unit, fight: Fight): Unit | null {
  * or, that one dead, a monster that has got loose on someone who is no tank, or the focus.
  */
 export function foeOf(unit: Unit, fight: Fight): Unit | null {
+  const foe = wantedFoe(unit, fight);
+  const reach = fight.encounter?.script.reachable;
+  if (!reach || !foe || reach(fight, unit, foe)) return foe;
+  // (A script says the unit cannot act on that foe now: the first other living foe it can reach, else none.)
+  for (const o of fight.foes) if (o !== foe && o.alive && !o.away && reach(fight, unit, o)) return o;
+  return null;
+}
+
+function wantedFoe(unit: Unit, fight: Fight): Unit | null {
   if (unit.holds === undefined) {
     const focus = focusFor(unit, fight);
     return fight.encounter?.script.aim?.(fight, unit, focus) ?? focus;
