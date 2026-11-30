@@ -57,6 +57,9 @@ const entryOf = (id: string): number => Number(id.slice(6));
 /** The hero is on the quest: it is the one in hand, or one taken and not over (Player.questGot). */
 const questTaken = (g: Game, entry: number): boolean => g.zone.task?.plan.quest === entry || String(entry) in g.player.questGot;
 
+/** The place the hero's loot is rolled in: the dungeon's or the raid's id in a run, else the zone they quest in. */
+export const heroPlace = (g: Game): string => (g.mode === 'dungeon' && g.run ? g.run.dungeon.id : g.player.zone);
+
 /** One leaf against the hero. */
 function heroLeaf(g: Game, l: CondLeaf): boolean {
   const p = g.player;
@@ -71,7 +74,7 @@ function heroLeaf(g: Game, l: CondLeaf): boolean {
     const taken = questTaken(g, entry);
     return l.state === 'taken' ? taken : !taken && !done;
   }
-  return l.zone === (g.mode === 'dungeon' && g.run ? g.run.dungeon.id : p.zone);
+  return l.zone === heroPlace(g);
 }
 
 /** Whether the hero meets a condition of the world (a key of `conditions`). A key the world doesn't have (a world imported before them) is never met. */
