@@ -21,7 +21,7 @@ import { flyerOf } from '../sim/mount.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRunMs, HEARTH_JUMP, heroGhost, legOf, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { actFrame, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
@@ -44,7 +44,7 @@ import { gatheredNode, nodeAlpha, NODE_VANISH_MS, nodeX, trackNodes } from './ro
 import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedSheetSprite, steedWidth } from './sheet.ts';
 import { drawFlightTown } from './town-flight.ts';
 import { YARD } from './dummy-yard.ts';
-import { behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
+import { ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
@@ -334,19 +334,32 @@ export const frameOf = (m: Mate, owners: readonly Mate[]): number => {
 export const nameOf = (game: Game, m: Mate): string => (m.me ? game.player.name : m.name);
 
 /**
- * Death in the zone: the bodies lie where they fell, the world loses its colors, and the ghosts
- * come back from the inn (west, on the left), reaching the bodies when the run is over.
+ * Death in the zone: the camera follows the hero's ghost from the inn (the run's start), the road scrolling under it at the
+ * walk's pace (`ghostBackPx`, the road still to run) with the legs in step; the bodies lie at their place on the road and
+ * scroll in from the right, reaching the ghost when the run is over. The world is grey-blue. `road` is the scrolled ground.
  */
-function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, now: number): void {
+function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, back: number, now: number): void {
+  const shift = Math.round(back);
   party.forEach((p, k) => {
-    if (p.mate.pet) drawPetStill(g, formOf(game, p.mate)!, p, true, now, k);
-    else drawActor(g, p.spec, 'lying', LYING_HELD, p.home, p.feet);
+    // (A body past the canvas's right edge is not drawn yet.)
+    if (p.home + shift > W + 40) return;
+    if (p.mate.pet) drawPetStill(g, formOf(game, p.mate)!, { ...p, home: p.home + shift }, true, now, k);
+    else drawActor(g, p.spec, 'lying', LYING_HELD, p.home + shift, p.feet);
   });
   // The near ground's grass stands lower than any body: over them, and gray with the world.
   drawNear(g, game.zoneDef().id, road);
   desaturate(g);
-  // The pet comes back with the hero, not as a ghost.
-  drawGhosts(g, party, party.filter((p) => !p.mate.pet), ghostRunMs(game), game.zone.t, now);
+  drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
+}
+
+/** The hero's ghost walks in its slot, its stride and walk cycle those of the group's walk: `ran` px of road run since the inn. */
+function drawHeroGhost(g: Ctx2D, party: readonly Fighter[], ran: number, now: number): void {
+  const p = party.find((f) => f.mate.me && !f.mate.pet);
+  if (!p) return;
+  g.globalAlpha = 0.75;
+  drawActor(g, p.spec, 'walk', frameByDistance(ran, strideOf(p.spec.sheet), 0, POSE_FRAMES.walk), p.home, p.feet, { tint: 'ghost' });
+  g.globalAlpha = 1;
+  heroArrow(g, p.home, headTop(p.spec, p.feet), now);
 }
 
 /** The world loses its colors and takes a cold blue cast: the hero is a ghost. */
@@ -559,7 +572,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The road's own effects: the other scenes (the Town, the inn) have their own.
   v.fx.begin(now, 'zone');
   v.totems.begin(now, 'zone');
-  drawScene(g, game.zoneDef().id, now, w.x, undefined, v.fx.time);
+  // A hero's ghost running back: the road scrolls from the inn, the bodies come in from the right.
+  const back = ghostBackPx(game);
+  const road = w.x - back;
+  drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
   const F = z.fight;
   // The hunter shoots until the monsters have closed on them (the sim's dead zone), then fights with the melee weapon.
   const party = fighters(game, order, F && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || tail !== null) ? F : null);
@@ -569,7 +585,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The ghost's run has no spells: what was flying when the group fell is gone.
   if (z.phase === 'dead') {
     v.fx.clear();
-    return drawGhostRun(g, game, party, w.x, now);
+    return drawGhostRun(g, game, party, road, back, now);
   }
   if (z.phase === 'fallen') return drawFallen(g, game, party, w, now, v);
   const fighting = !!F && (z.phase === 'fight' || z.phase === 'die' || tail !== null);
