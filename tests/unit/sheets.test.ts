@@ -360,6 +360,8 @@ describe('town sheets', () => {
     expect(scaleMarks({ door: [11, 21, 12, 20], perch: [31, 11] }, 1.67)).toEqual({ door: [18, 34, 20, 33], perch: [51, 18] });
     expect(scaleMarks(marks, 1.67).windows).toEqual([[8, 9, 7, 5], [14, 14, 2, 2]]);
     expect(scaleMarks(marks, 1.67).custom).toEqual([7, 7]);
+    // a mark at 0 (the picture's edge) stays at 0, never goes outside
+    expect(scaleMarks({ sign: [0, 4], door: [0, 0, 5, 5] }, 1.67)).toEqual({ sign: [0, 6], door: [0, 0, 8, 8] });
   });
 
   it('are exactly the pieces of town.json and of the bake’s config, with the keys the game loads', () => {
