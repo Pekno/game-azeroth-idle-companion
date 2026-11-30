@@ -87,8 +87,8 @@ export function fmtT(ms: number): string {
   return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** In-game clock, the minute of the day (0-1439): the session starts at 09:00 and one game second is one clock minute. */
-const clockMinute = (gameMs: number): number => ((540 + gameMs / 1000) | 0) % 1440;
+/** In-game clock, the minute of the day (0-1439): 09:00 at the session's start, one clock minute per game minute (60 s of ticks, the same time as the hearthstone's cooldown and the spells). */
+const clockMinute = (gameMs: number): number => (540 + Math.floor(gameMs / 60_000)) % 1440;
 
 export function clockStr(gameMs: number): string {
   const m = clockMinute(gameMs);
