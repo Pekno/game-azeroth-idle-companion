@@ -772,14 +772,14 @@ describe('a fight with no talent replays record for record', () => {
   // (PIN_TALENT_MODS=1 prints them.)
   // (Moved on 2026-11-23, the authored instance routes, issue #231: the Molten Core and Zul'Gurub fights moved with the world's creatures and the gear raid parties are offered.)
   const PINNED: Record<string, [number, number, number]> = {
-    'zone: a Guerrier and a Mage against two Defias Pillagers': [87, 21257243, -703353156],
+    'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
     "Deadmines: five against Rhahk'Zor and Cookie": [413, 3862235609, -237281379],
-    'Molten Core: twelve against Baron Geddon': [1490, 1400527614, -775785357],
-    "Zul'Gurub: ten against Bloodlord Mandokir": [1504, 3479112815, 871533166],
-    'Guerrier/1': [45, 1700551600, -951541654], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
-    'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [26, 820784023, -1391553732], 'Mage/3': [26, 208721641, -1391553731],
+    'Molten Core: twelve against Baron Geddon': [1492, 3576582896, -775785357],
+    "Zul'Gurub: ten against Bloodlord Mandokir": [1506, 1808640997, 871533166],
+    'Guerrier/1': [48, 3530788821, 248188489], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
+    'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [28, 362034554, 440012081], 'Mage/3': [28, 1217305776, 440012082],
     'Prêtre/1': [20, 3646809474, 1071847750], 'Prêtre/2': [21, 3616832518, 440012081], 'Prêtre/3': [21, 1311672546, 440012082],
-    'Voleur/1': [24, 1554880419, 376070883], 'Voleur/2': [28, 1877437221, 943965357], 'Voleur/3': [24, 1143012273, -255764785],
+    'Voleur/1': [29, 1282885293, 1575801026], 'Voleur/2': [23, 2677787275, -1455494929], 'Voleur/3': [26, 1114778311, 1575801028],
     'Chasseur/1': [25, 2092845983, -1455494930], 'Chasseur/2': [25, 3697702271, -1455494929], 'Chasseur/3': [25, 194253264, -1455494928],
     'Démoniste/1': [26, 677528616, 1071847750], 'Démoniste/2': [36, 4033431365, -1455494929], 'Démoniste/3': [27, 1167121323, 440012082],
     'Paladin/1': [28, 3547207248, -823659260], 'Paladin/2': [27, 2033876852, -823659259], 'Paladin/3': [32, 1639211721, -255764785],
