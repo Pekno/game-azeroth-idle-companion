@@ -227,8 +227,9 @@ describe('a real patrol in a run', () => {
 /* A joined patrol pays like a pulled creature (step 5). */
 
 /** Plays the planned patrol's fight: the foes hold until `joinFirst` has joined the patrol (or not), then fall at once; returns the run's XP and kills. */
-function playOut(content: Content, seed: number, patrol: boolean, joinFirst: boolean): { xp: number; kills: number; joined: number } {
+function playOut(content: Content, seed: number, patrol: boolean, joinFirst: boolean, skinning?: number): { xp: number; kills: number; joined: number; lines: string[] } {
   const { g, r } = groupOf(content, seed);
+  if (skinning) g.player.professions.skinning = { skill: skinning, max: 300 };
   const at = plan(r);
   if (!patrol) r.incidents = [];
   until(g, () => r.mode === 'fight');
@@ -250,10 +251,12 @@ function playOut(content: Content, seed: number, patrol: boolean, joinFirst: boo
   const before = g.player.stats.kills ?? 0;
   const xp0 = r.xp;
   const start = r.i;
+  g.takeEvents();
   weak();
   until(g, () => r.mode !== 'fight' || r.i !== start);
   expect(at).toBe(start);
-  return { xp: r.xp - xp0, kills: (g.player.stats.kills ?? 0) - before, joined };
+  const lines = g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.join('')] : []));
+  return { xp: r.xp - xp0, kills: (g.player.stats.kills ?? 0) - before, joined, lines };
 }
 
 describe('a joined patrol pays', () => {
@@ -268,6 +271,22 @@ describe('a joined patrol pays', () => {
     expect(early.joined).toBe(0);
     expect(early.xp).toBe(base.xp);
     expect(early.kills).toBe(base.kills);
+  });
+});
+
+describe('a joined patrol skins at its own level', () => {
+  it('gates its skins on the patrol\'s level, not the pack\'s', () => {
+    const { content, def } = withPatrol();
+    def.level = 60;
+    def.mobs[0].skin = 'skin:test';
+    const low = playOut(content, 5, true, true, 100);
+    expect(low.lines.some((l) => l.includes('pour dépecer') && l.includes('(300)'))).toBe(true);
+    expect(low.lines.some((l) => l.includes('pour dépecer') && l.includes('(80)'))).toBe(false);
+    const { content: c2, def: d2 } = withPatrol();
+    d2.level = 20;
+    d2.mobs[0].skin = 'skin:test';
+    const ok = playOut(c2, 5, true, true, 300);
+    expect(ok.lines.some((l) => l.includes('pour dépecer'))).toBe(false);
   });
 });
 
