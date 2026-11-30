@@ -4,7 +4,7 @@
  * (unchecked drafts in local/dungeon-routes/drafts.json, never patched into the world), POST {id, entry} (a save: rebuilds that
  * instance with the importer's own pass and patches src/content/world.json, store.ts) and DELETE {id} (back to the automatic
  * layout and packs), and GET /api/dungeon-spawns?id= (what the editor needs of an instance: the monsters' spawns on its floors,
- * the trash a step may pull with its shares and world places, the floors' world boxes, the default radius). Vite would reload
+ * the trash a step may pull with its shares and world places, the floors' world boxes, the default radius, the real patrols with their paths). Vite would reload
  * the page on the world's change: the one a save writes is held back (the tab already shows what it saved). A save the patch
  * can't reach (`patched: false`) starts the full import (import-run.ts, GET /api/dungeon-routes/import for its state).
  * POST /api/dungeon-sim {id, entry?, runs?, level?} plays the instance's route headless (simulate.ts, in a worker thread so the
@@ -80,7 +80,18 @@ export function dungeonRoutesApi(paths: RoutePaths = ROUTE_PATHS): Plugin {
             const { def, wing } = buildInstance(input, id);
             const maps = input.maps.maps[id.split(':')[1]];
             const regions = def.layout.floors.map((fl) => maps.floors.find((x) => x.uiMap === fl.map)!.region as Region);
-            send(res, 200, { dots: wingDots(input, id, def.layout.floors), trash: wing.trash, regions, floors: def.layout.floors, assist: input.cfg.dungeonMap.assist ?? 10, bossAdds: wing.bossAdds });
+            const dots = wingDots(input, id, def.layout.floors);
+            // The wing's real patrols (issue #37): each def's path and fights within reach, with the dump's guids and the walker's rank.
+            const patrols = (def.patrols ?? []).map((p, i) => ({
+              leader: wing.patrols[i].leader,
+              guids: wing.patrols[i].guids,
+              name: p.name,
+              level: p.level,
+              rank: dots.find((d) => d.guid === wing.patrols[i].leader)?.rank ?? 0,
+              path: p.path,
+              near: p.near,
+            }));
+            send(res, 200, { dots, patrols, trash: wing.trash, regions, floors: def.layout.floors, assist: input.cfg.dungeonMap.assist ?? 10, bossAdds: wing.bossAdds });
           } catch (e) {
             send(res, e instanceof RouteError ? e.status : 500, { error: (e as Error).message });
           }
