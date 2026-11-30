@@ -8,8 +8,7 @@ import { POSE_FRAMES, type Pose } from './body.ts';
 import { atRange, shooter } from '../sim/combat/range.ts';
 import type { Fight, Unit } from '../sim/combat/types.ts';
 import { CONFIG } from '../sim/config.ts';
-import { fxRng } from './pixel.ts';
-import { ARENA_FLOOR, CENTER_X, FOE_MAX_X } from './stage.ts';
+import { ARENA_FLOOR, CENTER_X, FOE_MAX_X, W as VIEW_W } from './stage.ts';
 import { arcaneBurst, blastWave, frostState, rootState, HAMMER_FLIGHT_MS, heldBuff, heldShell, holds, iceStorm, holdsAura, spellFx, stuns, totemFx, type SpellFx } from './spell-fx.ts';
 import { pulseOf } from './totem-field.ts';
 
@@ -408,11 +407,8 @@ const STRIKE_MS = 130;
 export const STAND_BACK = 24;
 /** How long a monster takes to step back to its stand at the pull (ms). */
 const STEP_BACK_MS = 600;
-/** A monster that flees runs this far right (px) at this speed (px/ms: FLED_SPEED), then mills about within MILL px of there at a slower pace. */
-export const FLEE_PX = 40;
-export const FLEE_SPEED = 0.05;
-const MILL_PX = 12;
-const MILL_SPEED = 0.025;
+/** A fleeing monster must be this far past the canvas's right edge (px: its own width, at most) to be off screen. */
+export const FLEE_MARGIN = 60;
 /** An instant cast / shot a monster makes holds its row this long (game ms). */
 const CAST_FLICK = 300;
 const SHOOT_FLICK = 250;
@@ -573,14 +569,20 @@ interface Ease {
   dur: number;
 }
 
-/** A monster's flee: it runs out from `base` (its shift when it began) to `out`, then mills about toward `tgt`. */
+/**
+ * Where a fleeing monster is `since` ms into its run (px of shift): from `base` to `out` in exactly `ms`, then it stays at `out`.
+ * Pure, so a test can place a fleer at `escapeMs` and see it past the right edge (`fleeOutShift`).
+ */
+export const fleeShift = (base: number, out: number, since: number, ms: number): number => base + (out - base) * clamp01(since / Math.max(1, ms));
+
+/** The shift that puts a monster standing at `spot` past a view `viewW` px wide, with room for its own width. */
+export const fleeOutShift = (spot: number, viewW: number): number => viewW + FLEE_MARGIN - spot;
+
+/** A monster's flee: it runs out from `base` (its shift when it began) to `out`, past the right edge, over the escape window. */
 interface Flee {
-  /** Out to `out` at the flee's pace, then milling about. */
-  mill: boolean;
   at: number;
   base: number;
   out: number;
-  tgt: number;
   right: boolean;
 }
 
@@ -834,18 +836,45 @@ export class Choreo {
   }
 
   /**
+   * A monster that joins the fight (a fleer's reinforcement) gets its state here and walks in from past the right edge to its
+   * place, over `closeMs`, as a patrol's creature does.
+   */
+  private growFoes(f: FightIn): void {
+    for (let i = this.fell.length; i < f.foes.length; i++) {
+      const off = fleeOutShift(f.foes[i][0], VIEW_W);
+      this.foeActs[i] = null;
+      this.foeFlash[i] = -1;
+      this.fell[i] = -1;
+      this.shifts[i] = off;
+      this.eases[i] = { key: 'enter', from: off, to: 0, at: f.t, dur: f.closeMs ?? 2000 };
+      this.paths[i] = 0;
+      this.pathAt[i] = 0;
+      this.moving[i] = true;
+      this.back[i] = false;
+      this.flees[i] = null;
+      this.resume[i] = 0;
+      this.chase[i] = false;
+      this.foeCast[i] = null;
+      this.fx[i] = f.foes[i][0] + off;
+      this.fellX[i] = undefined;
+      this.foeRight[i] = false;
+      this.sheep[i] = null;
+    }
+  }
+
+  /**
    * Each monster stands, walks or runs on its own, by what it is doing (`FightIn.mode`): in melee against a victim who doesn't
    * fight in melee it eases from its spot to the victim's home + reach over `closeMs` from the moment its victim changed (the
    * first living monster is the anchor, the others keep their offsets), against a melee victim it holds; at range it stands
-   * STAND_BACK px behind its spot; fleeing it runs right FLEE_PX, mills about, and walks back to where its mode puts it. A
+   * STAND_BACK px behind its spot; fleeing it runs off past the right edge in `escapeMs`, stays away, and walks back in from the edge to where its mode puts it. A
    * fallen one lies where it fell.
    */
   private placeFoes(f: FightIn, byUnit: ReadonlyMap<string, Fighter>, foeId: readonly string[]): void {
     const t = f.t;
+    this.growFoes(f);
     const closeMs = f.closeMs ?? 2000;
     const a = this.fell.findIndex((x) => x < 0);
     const anchor = a >= 0 ? f.foes[a][0] : 0;
-    const dt = Math.max(0, t - this.lastT);
     for (let i = 0; i < f.foes.length; i++) {
       if (a < 0 || this.fell[i] >= 0) {
         this.moving[i] = false;
@@ -858,21 +887,15 @@ export class Choreo {
       if (mode === 'flee') {
         let fl = this.flees[i];
         if (!fl) {
-          const out = Math.max(prev, Math.min(prev + FLEE_PX, FOE_MAX_X - spot));
-          fl = this.flees[i] = { mill: false, at: t, base: prev, out, tgt: out, right: true };
+          const out = Math.max(prev, fleeOutShift(spot, VIEW_W));
+          fl = this.flees[i] = { at: t, base: prev, out, right: true };
           this.resume[i] = prev;
           this.chase[i] = true;
           this.pathAt[i] = this.paths[i];
         }
-        const sp = fl.mill ? MILL_SPEED : FLEE_SPEED;
-        const dx = Math.max(-sp * dt, Math.min(sp * dt, fl.tgt - prev));
-        shift = prev + dx;
-        if (dx !== 0) fl.right = dx > 0;
-        if (Math.abs(fl.tgt - shift) < 0.01) {
-          fl.mill = true;
-          fl.tgt = Math.max(fl.base, Math.min(FOE_MAX_X - spot, fl.out + (fxRng.next() * 2 - 1) * MILL_PX));
-        }
-        this.moving[i] = true;
+        shift = fleeShift(fl.base, fl.out, t - fl.at, CONFIG.combat.creature.escapeMs);
+        // It runs on during the escape, then stands off screen while the sim keeps it away.
+        this.moving[i] = shift < fl.out;
         this.back[i] = fl.right;
         this.eases[i] = { key: '', from: shift, to: shift, at: t, dur: 0 };
       } else {
@@ -951,7 +974,8 @@ export class Choreo {
         // Each runs to the monster it fights (the front one when it fights none), and follows it when it runs away.
         const own = this.ownFoe(f, m);
         const waits = !over && this.unseenFoe(own);
-        const foeX = this.fx[own] ?? f.foes[0]?.[0] ?? p.home + 30;
+        // A fleer past the edge: they stop at their reach of it.
+        const foeX = Math.min(this.fx[own] ?? f.foes[0]?.[0] ?? p.home + 30, FOE_MAX_X);
         const d = (f.reach ?? 15) + (p.crowd ?? j * 14);
         const prev = memo.x ?? p.home;
         const spot = prev <= foeX ? (this.chase[own] ? foeX - d : Math.max(prev, foeX - d)) : Math.min(prev, foeX + d);
@@ -1109,7 +1133,7 @@ export class Choreo {
         hit: this.foeFlash[i] >= 0 && t - this.foeFlash[i] < FLASH, alive, since: alive ? -1 : t - this.fell[i], hp: alive ? left : 0,
         walking: walks || sheeped, trod: sheeped ? sh!.path : alive ? Math.max(0, this.paths[i] - this.pathAt[i]) : 0, right,
         casting: inCast && !fc!.shoot && !sheeped ? prog : -1, shooting: inCast && fc!.shoot && !sheeped ? prog : -1,
-        fleeing: alive && fl && !sheeped ? clamp01((t - fl.at) / Math.max(1, CONFIG.combat.creature.fleeMs)) : -1,
+        fleeing: alive && fl && !sheeped ? clamp01((t - fl.at) / Math.max(1, CONFIG.combat.creature.escapeMs)) : -1,
         morph: sh ? sh.display : null, sway: sheeped ? sh!.sway : 0,
       });
       if (!alive && this.fellX[i] === undefined) this.fellX[i] = x;

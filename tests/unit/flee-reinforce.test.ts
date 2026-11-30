@@ -250,3 +250,16 @@ describe('the dungeon counts the reinforcements', () => {
     expect(play()).toBe(play());
   });
 });
+
+describe('the scene: a fleer leaves the screen in escapeMs', () => {
+  it('is past the right edge at escapeMs at both view widths, and not before', async () => {
+    const { fleeShift, fleeOutShift } = await import('../../src/render/combat.ts');
+    for (const view of [384, 504]) {
+      const spot = view - 100;
+      const out = fleeOutShift(spot, view);
+      expect(spot + fleeShift(0, out, CR.escapeMs, CR.escapeMs)).toBeGreaterThan(view);
+      expect(spot + fleeShift(0, out, CR.escapeMs / 2, CR.escapeMs)).toBeLessThan(view + 60);
+      expect(fleeShift(0, out, CR.escapeMs * 3, CR.escapeMs)).toBe(out);
+    }
+  });
+});
