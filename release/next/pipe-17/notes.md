@@ -9,11 +9,11 @@ Closes #17
 
 | Level 18 | base | build |
 |---|---|---|
-| gaveUp | 26.4 % | 26.4 % |
+| gaveUp (mean of the per-seed shares) | 26.4 % | 26.4 % |
 | wipesPerRun | 1.17 | 1.17 |
 | runsH | 0.92 | 0.92 |
 
-The 18 ended runs over the 12 seeds, so no tank class, healer class or dungeon reaches 10 runs and the per-row table is left out. For the record (all under 10 runs): tank Paladin 2/3, Druide 3/9, Guerrier 2/6; healer Prêtre 3/5, Druide 3/7, Paladin 1/6; Shadowfang Keep 7/7, Deadmines 0/5, Ragefire Chasm 0/5, Wailing Caverns 0/1.
+The 26.4 % is the mean of each seed's share (`gaveUp / ended`) over the 12 seeds; pooled, 7 of the 18 ended runs were given up (≈ 39 %), which is what the per-row counts sum to. No tank class, healer class or dungeon reaches 10 runs, so the per-row table is left out.
 The number is present play; the away catch-up's dungeon share is not measured separately.
 
 ## Open
