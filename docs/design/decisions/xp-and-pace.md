@@ -54,6 +54,7 @@ Part of the design docs (docs/design.md).
   40 yards is the dump's own: over the 39 zones, the median distance from a spawn of a zone's monster to the nearest spawn of the same creature (the next pull of a kill line; 53 yards on average, 26.5 to any of the zone's monsters).
   One number for every zone, not per zone: a per-zone spacing needs a world import, and #119 will price the walks by the quests' real spots.
   The loot window still stands within the walk to the next step (`walkSkipped`): the climb's pilot always waits it out, where a player clicks it shut.
+- Out of combat on the road, regeneration is the real seconds walked, plus the time stood at a loot window once; `walkS` (15 s a walk, set when a walk lasted 0.7 s) is removed, and a mount, a shorter walk, regenerates less per walk, as in Classic (issue #31, the owner 2026-11-30, accepting the planner's recommendations). The dungeons' rest to `dungeon.restTo` between pulls is unchanged.
   The climb lengthens on purpose and nothing else is shortened to make up for it.
   During the walk a right click on the food or the drink makes the hero sit and eat one now (the `eat` command, journaled), the walk going on from where it stopped; the automatic meal stays.
   15 Nov 2026 (issue #105, built). At the plan's review the owner took the recommendations: 40 yards, the walk home on the whole road walked out (#42), the loot window kept within the walk.
