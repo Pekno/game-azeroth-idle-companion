@@ -28,6 +28,8 @@ export interface EventLine {
   spell?: SpellDef;
   speedMs?: number;
   hand?: 'main' | 'off' | 'ranged';
+  /** The direct damage a second of the line's blows, when the profile knows it (what a copy of the blows, Blade Flurry's, is worth). */
+  dps?: number;
 }
 
 /** What the procs add a second: damage, power, combo points, and the haste they keep up on average (uptime × value). */
@@ -48,6 +50,9 @@ export interface EstimateCtx {
   blow: { main: number; off: number; ranged: number };
   /** The living foes minus one (0 against one). */
   others: number;
+  /** The finishers a second and the combo points each is cast with: those of the builder/finisher cycle being solved (0 for a unit with no cycle, and for the lines outside it). */
+  finisherRate: number;
+  need: number;
   spell(id: number): SpellDef | undefined;
 }
 
@@ -95,6 +100,24 @@ function spellValue(u: Unit, vs: Unit, s: SpellDef): number {
   return sum;
 }
 
+/** Adds to `g` what the unit's scripts declare (`TalentScript.estimate`) over `events`; `finisherRate` and `need` are the cycle's, when one is solved. */
+export function scriptGain(u: Unit, vs: Unit, events: readonly EventLine[], blow: { main: number; off: number; ranged: number }, finisherRate: number, need: number, g: Gain): void {
+  if (!u.scripts) return;
+  for (const sc of u.scripts) {
+    const est = sc.script.estimate;
+    if (!est) continue;
+    const ctx: EstimateCtx = { events, blow, others, finisherRate, need, spell: (id) => sc.spells[id] };
+    const x = est(u, vs, ctx, sc.v, sc.v2);
+    g.dps += x.dps ?? 0;
+    g.rage += x.rage ?? 0;
+    g.energy += x.energy ?? 0;
+    g.mana += x.mana ?? 0;
+    g.combo += x.combo ?? 0;
+    g.hasteMelee += x.hasteMelee ?? 0;
+    g.hasteRanged += x.hasteRanged ?? 0;
+  }
+}
+
 /**
  * What the unit's procs add a second over `events` (a slice of its lines: the white ones, or the yellow ones), given the mean damage of one of
  * its blows by hand (`blow`: what an extra attack is worth). `into` is a scratch gain reused by the caller (reset here); nothing else is allocated.
@@ -104,21 +127,7 @@ export function procGain(u: Unit, vs: Unit, events: readonly EventLine[], blow: 
   g.dps = g.rage = g.energy = g.mana = g.combo = g.hasteMelee = g.hasteRanged = 0;
   const procs = u.procs;
   if (!events.length) return g;
-  if (u.scripts) {
-    for (const sc of u.scripts) {
-      const est = sc.script.estimate;
-      if (!est) continue;
-      const ctx: EstimateCtx = { events, blow, others, spell: (id) => sc.spells[id] };
-      const x = est(u, vs, ctx, sc.v, sc.v2);
-      g.dps += x.dps ?? 0;
-      g.rage += x.rage ?? 0;
-      g.energy += x.energy ?? 0;
-      g.mana += x.mana ?? 0;
-      g.combo += x.combo ?? 0;
-      g.hasteMelee += x.hasteMelee ?? 0;
-      g.hasteRanged += x.hasteRanged ?? 0;
-    }
-  }
+  scriptGain(u, vs, events, blow, 0, 0, g);
   if (!procs) return g;
   // The melee and ranged blows a second, for a charged aura's chance per swing.
   let meleeRate = 0;

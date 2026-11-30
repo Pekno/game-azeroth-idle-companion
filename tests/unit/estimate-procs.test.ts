@@ -61,7 +61,7 @@ describe('the event lines of a profile', () => {
 });
 
 /** A hero's mean damage a second on a dummy in the engine (12 seeds of twenty minutes, white blows alone: a proc is rare, the means need many blows) and in the estimate. */
-function dpsOf(cls: string, level: number, named: Record<string, number> | null, worn: string[] = [], lines: string[] = []): { est: number; sim: number } {
+function dpsOf(cls: string, level: number, named: Record<string, number> | null, worn: string[] = [], lines: string[] = [], seeds = 12): { est: number; sim: number } {
   const mk = () => {
     const u = hero(cls, level, 'dps');
     if (named) {
@@ -74,7 +74,7 @@ function dpsOf(cls: string, level: number, named: Record<string, number> | null,
   const dm = () => dummy(level, { armor: level * 15 });
   let dealt = 0;
   let secs = 0;
-  for (let s = 1; s <= 12; s++) {
+  for (let s = 1; s <= seeds; s++) {
     const foe = dm();
     const f = fightOf([mk()], [foe], s, false);
     f.run(1_200_000);
@@ -128,6 +128,18 @@ describe('the expected value of a proc', () => {
     const est = ignite.est / bare.est - 1;
     const sim = ignite.sim / bare.sim - 1;
     expect(sim).toBeGreaterThan(0.01);
+    expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
+  });
+
+  it('a level-58 rogue’s Relentless Strikes (its class’s dps rotation): the gain is within 30 % of the engine’s', { timeout: 120_000 }, () => {
+    // (The class's own rotation: the finishers ahead of the builder, as the engine plays them.)
+    const lines = CONTENT.classes.Voleur.hero!.rotations!.dps;
+    // (A finisher's count is noisy: 48 seeds, the gain being a few percent.)
+    const bare = dpsOf('Voleur', 58, {}, [], lines, 48);
+    const relentless = dpsOf('Voleur', 58, { 'Relentless Strikes': 1 }, [], lines, 48);
+    const est = relentless.est / bare.est - 1;
+    const sim = relentless.sim / bare.sim - 1;
+    expect(sim).toBeGreaterThan(0.005);
     expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
   });
 

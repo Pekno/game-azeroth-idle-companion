@@ -1,7 +1,7 @@
 import type { SpellDef, SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { armorReduction, coefficient, dumpPower, healAmount, pointsRange, scalingLevel, spellDamage, spellPower, ticksOf, weaponBlow } from './damage.ts';
-import { emptyGain, procGain, withOthers } from './estimate-procs.ts';
+import { emptyGain, procGain, scriptGain, withOthers } from './estimate-procs.ts';
 import type { EventLine } from './estimate-procs.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
 import { damageImmune, refusesSpell } from './immunity.ts';
@@ -184,7 +184,7 @@ const plays = (u: Unit, r: Resolved, melee = false): boolean => {
 };
 
 /** The event lines a spell line makes at `rate` casts a second: its landed blows (melee, ranged or magic), its dot's ticks, its cast. */
-function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLine[]): void {
+function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLine[], direct = 0): void {
   const dmg = s.effects.find((x) => x.kind === 'damage' && !x.aoe && !(x.chain && x.chain > 1));
   const wp = s.effects.find((x) => x.kind === 'weapon');
   const phys = s.dmgClass === 'melee' || s.dmgClass === 'ranged';
@@ -192,10 +192,10 @@ function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLin
     if (phys || wp) {
       const t = spellTable(u, vs, s);
       const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
-      out.push({ ev: s.dmgClass === 'ranged' ? 'rangedHit' : 'meleeHit', rate: rate * landed, crit: landed > 0 ? t.p.crit / landed : 0, spell: s });
+      out.push({ ev: s.dmgClass === 'ranged' ? 'rangedHit' : 'meleeHit', rate: rate * landed, crit: landed > 0 ? t.p.crit / landed : 0, spell: s, dps: rate * direct });
     } else {
       const land = !rollsHit(s) ? 1 : spellHit(u, vs, s);
-      out.push({ ev: 'spellHit', rate: rate * land, crit: Math.min(1, critChance(u, s) / 100), spell: s });
+      out.push({ ev: 'spellHit', rate: rate * land, crit: Math.min(1, critChance(u, s) / 100), spell: s, dps: rate * direct });
     }
   }
   const dot = s.effects.find((x) => x.kind === 'aura' && x.aura === 'dot' && x.target === 'enemy');
@@ -207,8 +207,11 @@ function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLin
 interface Cycle {
   ex: NonNullable<ReturnType<typeof spellExpected>>;
   cost: number;
-  parts: Array<{ spell: SpellDef; per: number }>;
+  /** `direct`: the direct damage of one cast of the part (the events' `dps`). */
+  parts: Array<{ spell: SpellDef; per: number; direct: number }>;
   hasteMelee: number;
+  /** The energy a second the unit's scripts give at the cycle's pace (Relentless Strikes), already counted in the cycle's seconds. */
+  energyBonus: number;
 }
 
 /**
@@ -219,7 +222,8 @@ interface Cycle {
  * finisher (`lastFinisher`), a dot (Rupture, Rip) once per duration, the direct ones in the rest; the aura's haste is its uptime on the white blows.
  */
 const CYCLE_PASSES = 4;
-function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly Resolved[], comboRate: number, energyIn: number): Cycle | null {
+const NO_EVENTS: readonly EventLine[] = [];
+function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly Resolved[], comboRate: number, energyIn: number, blow: { main: number; off: number; ranged: number }): Cycle | null {
   const bx = spellExpected(u, vs, builder);
   const give = builder.spell.effects.find((x): x is Extract<SpellEffectDef, { kind: 'combo' }> => x.kind === 'combo');
   if (!bx || !give) return null;
@@ -246,6 +250,10 @@ function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly
   let shares: number[] = [];
   let uptimes: number[] = [];
   let energy = 0;
+  // What the scripts give at the cycle's pace, one finisher a cycle (Relentless Strikes' energy, Ruthlessness' points): solved with the seconds.
+  const sg = emptyGain();
+  let bonusIn = 0;
+  let bonusCombo = 0;
   for (let pass = 0; pass < CYCLE_PASSES; pass++) {
     // The share of cycles each finisher ends: the aura and the dot by their duration, the direct ones the rest.
     let cycleSec = (k + 1) * gcd;
@@ -267,12 +275,18 @@ function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly
       energy = k * cb + fin.reduce((n, f, i) => n + shares[i] * f.cost, 0);
     };
     perCycle(cycleSec);
-    if (energyIn > 0) cycleSec = Math.max(cycleSec, energy / energyIn);
-    k = Math.max(1, (need - comboRate * cycleSec) / points);
+    if (energyIn + bonusIn > 0) cycleSec = Math.max(cycleSec, energy / (energyIn + bonusIn));
+    if (u.scripts) {
+      sg.energy = sg.combo = 0;
+      scriptGain(u, vs, NO_EVENTS, blow, 1 / cycleSec, need, sg);
+      bonusIn = sg.energy;
+      bonusCombo = sg.combo;
+    }
+    k = Math.max(1, (need - (comboRate + bonusCombo) * cycleSec) / points);
     perCycle(cycleSec);
   }
   const ex = { amount: k * bx.amount, cycleMs: (k + 1) * gcd * 1000, dotAmount: 0, dotPeriodMs: 0, dotStartMs: 0 };
-  const parts: Cycle['parts'] = [{ spell: builder.spell, per: k }];
+  const parts: Cycle['parts'] = [{ spell: builder.spell, per: k, direct: bx.amount - bx.dotAmount }];
   let hasteMelee = 0;
   fin.forEach((f, i) => {
     if (shares[i] <= 0 || !f.ex) return;
@@ -282,7 +296,7 @@ function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly
       ex.dotPeriodMs = f.ex.dotPeriodMs;
       ex.dotStartMs = f.ex.dotStartMs;
     }
-    parts.push({ spell: f.r.spell, per: shares[i] });
+    parts.push({ spell: f.r.spell, per: shares[i], direct: f.ex.amount - f.ex.dotAmount });
   });
   // The self aura's haste on the white blows, over its uptime (the finisher that lays it does no damage of its own).
   fin.forEach((f, i) => {
@@ -293,9 +307,9 @@ function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly
       const [lo, hi] = pointsRange(e, f.r.spell, u.level, need, m);
       hasteMelee += (modded((lo + hi) / 2, m.auraValPct, m.auraValFlat) / 100) * uptimes[i];
     }
-    if (!f.ex) parts.push({ spell: f.r.spell, per: shares[i] });
+    if (!f.ex) parts.push({ spell: f.r.spell, per: shares[i], direct: 0 });
   });
-  return { ex, cost: energy, parts, hasteMelee };
+  return { ex, cost: energy, parts, hasteMelee, energyBonus: bonusIn };
 }
 
 /** What a unit does in a fight, in the terms the estimate solves: a white rate, spell rates and the pools that bound them. */
@@ -413,7 +427,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       w += d;
       if (lines && d > 0) {
         const r = whiteRates(u, vs, wp, { ...o, hasteAdd });
-        lines.push({ ev: o.ranged ? 'rangedHit' : 'meleeHit', rate: r.swings * r.landed, crit: r.crit, speedMs: wp.speedMs, hand: o.ranged ? 'ranged' : o.offHand ? 'off' : 'main' });
+        lines.push({ ev: o.ranged ? 'rangedHit' : 'meleeHit', rate: r.swings * r.landed, crit: r.crit, speedMs: wp.speedMs, hand: o.ranged ? 'ranged' : o.offHand ? 'off' : 'main', dps: d });
       }
       if (blows && d > 0) {
         const every = wp.speedMs / 1000 / Math.max(0.2, 1 + (o.ranged ? st.rangedHaste : st.haste));
@@ -577,9 +591,12 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       if (freeT <= 0) break;
       continue;
     }
-    const cy = r === builder ? finisherCycle(u, vs, r, finishers, p.comboRate, income[s.power as 'energy'] ?? 0) : null;
+    const cy = r === builder ? finisherCycle(u, vs, r, finishers, p.comboRate, (income[s.power as 'energy'] ?? 0), blow) : null;
     const ex = cy ? cy.ex : spellExpected(u, vs, r);
     if (!ex) continue;
+    // (What the scripts give at the cycle's pace joins the income for this line, and leaves it with the line.)
+    const bonus = cy && s.power !== 'mana' ? cy.energyBonus : 0;
+    if (bonus) income[s.power as 'energy'] += bonus;
     const c = cy ? cy.cost : cost(u, s);
     const pool = s.power;
     if (s.onNextSwing && st.mainHand) {
@@ -590,7 +607,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       if (c > 0 && pool !== 'mana') casts = Math.min(casts, Math.max(0, income[pool]) / c);
       if (pool !== 'mana') income[pool] -= casts * c;
       if (pool === 'mana') { p.mana += extra * casts; p.manaRate += casts * c; } else swingExtra += extra * casts;
-      spellEvents(u, vs, s, casts, events);
+      spellEvents(u, vs, s, casts, events, ex.amount - ex.dotAmount);
       continue;
     }
     const sec = ex.cycleMs / 1000;
@@ -607,13 +624,16 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (sharing) rate = Math.min(rate, Math.max(0, 1 / (categoryCooldownMs(u, s) / 1000) - (catRate.get(sharing) ?? 0)));
     const held = every > 0 && rate < share;
     if (c > 0 && pool !== 'mana') rate = Math.min(rate, Math.max(0, income[pool]) / c);
-    if (rate <= 0) continue;
+    if (rate <= 0) {
+      if (bonus) income[s.power as 'energy'] -= bonus;
+      continue;
+    }
     if (sharing) catRate.set(sharing, (catRate.get(sharing) ?? 0) + rate);
-    if (pool !== 'mana') income[pool] -= rate * c;
+    if (pool !== 'mana') income[pool] -= rate * c + bonus;
     if (cy) {
-      for (const x of cy.parts) spellEvents(u, vs, x.spell, rate * x.per, events);
+      for (const x of cy.parts) spellEvents(u, vs, x.spell, rate * x.per, events, x.direct);
       cycleHaste += cy.hasteMelee;
-    } else spellEvents(u, vs, s, rate, events);
+    } else spellEvents(u, vs, s, rate, events, ex.amount - ex.dotAmount);
     freeT -= rate * sec;
     if (ex.dotAmount > 0) {
       const delay = elapsed + (ex.dotStartMs + ex.dotPeriodMs / 2) / 1000;

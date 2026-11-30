@@ -1,6 +1,8 @@
 import type { Fight, Unit } from '../types.ts';
 import { armorReduction } from '../damage.ts';
 import { gain } from '../power.ts';
+import { cooldownMs, durationMs } from '../spells.ts';
+import { spellTable } from '../table.ts';
 import type { TalentScript } from './index.ts';
 
 /*
@@ -90,6 +92,8 @@ export const SCRIPTS_ROGUE: Record<string, TalentScript> = {
       if (!spell.comboReq || u.combo <= 0) return;
       if (fight.procRng.chance((v * u.combo) / 100)) gain(u, 'energy', v2);
     },
+    // The estimate: each finisher of the cycle (estimate.ts finisherCycle) gives back `v2` energy `v` % for each of its `need` points.
+    estimate: (_u, _vs, ctx, v, v2) => ({ energy: ctx.finisherRate * ctx.need * (v / 100) * v2 }),
   },
   'rogue.ruthlessness': {
     afterCast(fight, u, spell, target, landed, v) {
@@ -97,6 +101,13 @@ export const SCRIPTS_ROGUE: Record<string, TalentScript> = {
       const foe = foeOfCast(fight, u, target);
       if (!foe || !foe.alive) return;
       if (fight.procRng.chance(v / 100)) addCombo(u, foe);
+    },
+    // The estimate: a finisher that lands (the rotation's first with points to spend) has `v` % to give a point back, which saves a builder.
+    estimate(u, vs, ctx, v) {
+      const fin = u.rotation.find((r) => r.cond === 'finisher' && r.spell.comboReq);
+      if (!fin || ctx.finisherRate <= 0) return {};
+      const t = spellTable(u, vs, fin.spell);
+      return { combo: ctx.finisherRate * (t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block) * (v / 100) };
     },
   },
   'rogue.bladeFlurry': {
@@ -106,6 +117,18 @@ export const SCRIPTS_ROGUE: Record<string, TalentScript> = {
       if (!others.length || fight.blow <= 0) return;
       const pick = others[Math.floor(fight.procRng.next() * others.length)];
       fight.extraBlow(by, pick, fight.blow, BLADE_FLURRY);
+    },
+    // The estimate: while the unit plays the Aura (a rotation line), a copy of every melee hit's damage goes to another foe, when there is one,
+    // for the aura's share of its cooldown (duration / max(duration, cooldown)). Its haste is the line's own, priced as a burst.
+    estimate(u, _vs, ctx) {
+      const line = u.rotation.find((r) => r.spell.id === BLADE_FLURRY);
+      const spell = ctx.spell(BLADE_FLURRY);
+      if (!line || !spell || ctx.others <= 0) return {};
+      const dur = durationMs(u, spell);
+      const uptime = dur > 0 ? dur / Math.max(dur, cooldownMs(u, spell)) : 0;
+      let melee = 0;
+      for (const l of ctx.events) if (l.ev === 'meleeHit') melee += l.dps ?? 0;
+      return { dps: melee * uptime * Math.min(1, ctx.others) };
     },
   },
 };
