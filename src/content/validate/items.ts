@@ -1,6 +1,6 @@
 import { DOLL_SLOTS, HANDS, ITEM_KINDS, POTION_KINDS, SLOTS, SUPPLY_KINDS } from '../../sim/types.ts';
 import { QUALITIES } from '../types.ts';
-import { isObj, isStr, isNum, isStrList } from './context.ts';
+import { isObj, isStr, isNum, isStrList, school } from './context.ts';
 import type { Obj, Validator } from './context.ts';
 
 const KINDS: readonly string[] = ITEM_KINDS;
@@ -110,6 +110,11 @@ export const itemBases: Validator = (ctx) => {
     // Jewelry and held items are all stats; everything else has damage or armor.
     const bare = ['ring', 'neck', 'trinket'].includes(b.slot as string) || b.kind === 'offhand';
     if (b.weapon == null && b.armor == null && !bare) err(at, 'expected weapon or armor factor');
+    if (b.schools != null) {
+      const ok = Array.isArray(b.schools) && b.schools.length > 0 && b.schools.every((s) => school(s) && s !== 'physical');
+      if (!ok) err(`${at}.schools`, 'expected a non-empty list of magic schools');
+      if (b.weapon == null) err(`${at}.schools`, 'only a weapon base has schools');
+    }
     knownClass(`${at}.use`, b.use);
     // Blue and purple items roll two stats.
     if (!isStrList(b.stats, 2)) err(`${at}.stats`, 'expected at least 2 stats');

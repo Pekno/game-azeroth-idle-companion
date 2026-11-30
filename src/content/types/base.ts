@@ -1,4 +1,5 @@
 import type { ClassId, Hand, ItemKind, Role, SlotKey, Trait } from '../../sim/types.ts';
+import type { School } from './spells.ts';
 import type { ClassDef } from './classes.ts';
 import type { ProfessionId } from './gathering.ts';
 import type { FactionDef, HeroDefaults, RaceDef } from './races.ts';
@@ -21,6 +22,8 @@ export interface ItemBase {
    * the shield curve (CONFIG.scale.item.armor).
    */
   armor?: number;
+  /** A wand base's schools; each procedural wand takes one from its name's hash. */
+  schools?: School[];
   stats: string[];
 }
 

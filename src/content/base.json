@@ -366,7 +366,7 @@
     { "kind": "shield", "name": "Écu", "slot": "offhand", "slotLabel": "Main gauche", "typeLabel": "Bouclier", "use": ["Guerrier", "Paladin", "Chaman"], "armor": 1, "stats": ["Endurance", "Force"] },
     { "kind": "offhand", "name": "Orbe", "slot": "offhand", "slotLabel": "Tenu en main gauche", "typeLabel": "", "use": ["Prêtre", "Mage", "Démoniste", "Druide", "Chaman"], "stats": ["Intelligence", "Esprit", "Endurance"] },
     { "kind": "bow", "name": "Arc", "slot": "ranged", "slotLabel": "À distance", "typeLabel": "Arc", "use": ["Chasseur", "Guerrier", "Voleur"], "weapon": 0.8, "speed": 2.3, "stats": ["Agilité", "Endurance"] },
-    { "kind": "wand", "name": "Baguette", "slot": "ranged", "slotLabel": "À distance", "typeLabel": "Baguette", "use": ["Prêtre", "Mage", "Démoniste"], "weapon": 0.7, "speed": 1.6, "stats": ["Intelligence", "Esprit"] },
+    { "kind": "wand", "name": "Baguette", "slot": "ranged", "slotLabel": "À distance", "typeLabel": "Baguette", "use": ["Prêtre", "Mage", "Démoniste"], "weapon": 0.7, "speed": 1.6, "schools": ["fire", "frost", "shadow", "arcane", "nature"], "stats": ["Intelligence", "Esprit"] },
     { "kind": "helm", "name": "Heaume", "slot": "head", "slotLabel": "Tête", "typeLabel": "Mailles", "use": ["Guerrier", "Paladin"], "armor": 0.84, "stats": ["Force", "Endurance"] },
     { "kind": "hood", "name": "Bandeau", "slot": "head", "slotLabel": "Tête", "typeLabel": "Cuir", "use": ["Voleur", "Druide", "Chasseur", "Chaman"], "armor": 0.84, "stats": ["Agilité", "Endurance", "Intelligence"] },
     { "kind": "hood", "name": "Capuche", "slot": "head", "slotLabel": "Tête", "typeLabel": "Tissu", "use": ["Prêtre", "Mage", "Démoniste"], "armor": 0.84, "stats": ["Intelligence", "Esprit", "Endurance"] },
