@@ -30,7 +30,7 @@ The baker is also a service (`Baker`: `start`, `bake`, `close`), used by `bake:e
 The items: wow.export leaves them at the feet, unlinked;
 the tool hangs each from the attachment bone `attachments.json` names (written by the export from the model's M2 attachment table, or its `.skel`'s for a modern model, the goblin's: 11 the helm on the head, 5/6 the shoulders, 1/2 the hands…), as the client does (the bone's transform, no rotation of its own);
 a bow turned a quarter around the vertical (as exported it lies across the body when shooting) and a hero with a bow « en garde » in `ReadyBow`;
-with the item in the left hand alone, the model is seen from its left side and the frames flipped back, so the bow is in front `--town [--only <style>[.<piece>][,…]] [--yaw N] [--raw]` bakes the Town's pieces (the 8 styles of the config, 248 pieces) from `tools/bake-models/town.json` into `town/<style>.<piece>.png` and `town.json` (`docs/content.md`).
+with the item in the left hand alone, the model is seen from its left side and the frames flipped back, so the bow is in front `--town [--only <style>[.<piece>][,…]] [--yaw N] [--raw]` bakes the Town's pieces (the 8 styles of the config, 248 pieces) from `tools/bake-models/town.json` into `town/<style>.<piece>.png` and `town.json` (`docs/content.md`); the marks of the config are at the piece's scale 1 and the bake multiplies them by its `scale`.
 ## `npm run bake:characters`
 
 `node tools/bake-models/characters.ts`: **local only.**
