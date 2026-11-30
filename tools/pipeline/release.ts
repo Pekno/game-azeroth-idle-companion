@@ -301,7 +301,9 @@ if (!straightToCleanup) {
   // entry, the amended commit, the e2e when main gained game code), the owner's pushes and retitles, and `--land` goes on with the same lock.
   landing = true;
   const landEnv = { ...pushEnv, RELEASE_GUARD: guard };
-  let landed = tool(['--land', '--stale-exit'], 45, landEnv);
+  // CI (about 11 min) plus a wait for the land lock, which another release may hold for up to its TTL (45 min) before it is taken over.
+  const landMin = 75;
+  let landed = tool(['--land', '--stale-exit'], landMin, landEnv);
   for (let again = 0; landStep(landed.code, false) === 'renumber' && again < 3; again++) {
     at(issue, 3, 'renumbering in place: another version landed first');
     let local = tool(['--renumber'], hosted() ? 180 : 60);
@@ -319,7 +321,7 @@ if (!straightToCleanup) {
     const moved = /Renumbered v(\S+) to v(\S+)/.exec(repushed.out);
     steps.push(moved ? `renumbered v${moved[1]} → v${moved[2]} in place (another version landed first)` : 'renumbered in place (another version landed first)');
     if (stoppedByOwner()) halt(prNumber);
-    landed = tool(['--land', '--stale-exit'], 45, landEnv);
+    landed = tool(['--land', '--stale-exit'], landMin, landEnv);
   }
   // Stopped during CI: the guard refused the merge (`--land` failed, nothing merged).
   if (landed.code !== 0 && stoppedByOwner() && mergedView(prNumber ? Number(prNumber) : undefined) === null) halt(prNumber);

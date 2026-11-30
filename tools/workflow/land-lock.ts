@@ -13,7 +13,10 @@
  */
 
 export const LAND_LOCK_REF = 'refs/locks/release-land';
-/** `--land`'s own timeout (tools/pipeline/release.ts waits 45 min for it): a lock older than this belongs to a holder that died. */
+/**
+ * The longest one holder's segment lasts (the lock taken or renewed at a `--land`, then a renumber, its push and CI again, or the merge): a
+ * lock older than this belongs to a holder that died. The stage's `--land` waits longer (75 min: CI and this wait for the lock).
+ */
 export const LAND_LOCK_TTL_MS = 45 * 60_000;
 
 /** Who holds the lock, as its commit says. */

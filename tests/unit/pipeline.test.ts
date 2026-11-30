@@ -1998,7 +1998,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     const release = read('tools/pipeline/release.ts');
     expect(release.indexOf('takeReleaseToken()')).toBeLessThan(release.indexOf('inputs()'));
     expect(release).toContain("const landEnv = { ...pushEnv, RELEASE_GUARD: guard }");
-    expect(release).toContain("tool(['--land', '--stale-exit'], 45, landEnv)");
+    expect(release).toContain("tool(['--land', '--stale-exit'], landMin, landEnv)");
     expect(release).toContain("'--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv)");
     // Build, QA and the gate never see it.
     for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/gate.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
