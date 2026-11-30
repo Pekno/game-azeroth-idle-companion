@@ -306,6 +306,8 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
     g.say(why ?? 'Ce raid n’existe pas.', 'red');
     return false;
   }
+  // A guild founded before the week clock existed: its first raid's week is its founding week.
+  if (g.player.guild.founded && !g.player.guild.foundedWeek) g.player.guild.foundedWeek = wk;
   // Called in on the way to the Town: its business first (the restock, the Forge), as for a dungeon; a loot window open
   // on the road is settled by the player's rule.
   townErrands(g);

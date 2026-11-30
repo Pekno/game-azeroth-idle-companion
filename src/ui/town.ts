@@ -1,4 +1,5 @@
 import { art, im, itemIcon, itemIconSide, professionIcon, spellIcon, uiIcon, uiIconSide, type Art } from '../assets/index.ts';
+import { thisWeek } from './raid.ts';
 import { heroFace } from '../render/monsters.ts';
 import type { Rect } from '../assets/types.ts';
 import { innOf, townOf } from '../content/index.ts';
@@ -1666,7 +1667,7 @@ export function roadAct(app: App, a: HTMLElement): boolean {
     case 'autoRepair': app.send({ type: 'setAutoRepair', on: !p.autoRepair }); break;
     case 'autoBag': app.send({ type: 'setAutoBag', on: !p.autoBag }); break;
     case 'autoTrain': app.send({ type: 'setAutoTrain', on: !g.settings.autoTrain }); break;
-    case 'charter': app.send({ type: 'charter' }); break;
+    case 'charter': app.send({ type: 'charter', weekId: thisWeek() }); break;
     case 'buyTier': app.send({ type: 'buyTier' }); break;
     case 'buyPlace': app.send({ type: 'buyPlace' }); break;
     case 'buyTabard': app.send({ type: 'buyTabard' }); break;
