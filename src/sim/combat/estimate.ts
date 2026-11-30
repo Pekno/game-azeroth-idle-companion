@@ -805,14 +805,15 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   // The hero's pet heal, played with the pet's life: what the monsters deal it a second while they are on it and whatever the foe they are not on it (the spells that pick someone else).
   const mend = mendOf(hero);
   const pet = pets.find((p) => p.role === 'tank' && p.owner === hero.id) ?? pets[0];
-  const rate = foes.map(() => ({ v: 0, o: 0, quiet: 0 }));
+  // (`start`: a caster that stands back lands its first cast one list tick plus its cast time into the fight: nothing hurts the pet before.)
+  const rate = foes.map(() => ({ v: 0, o: 0, quiet: 0, start: 0 }));
   foes.forEach((f, k) => {
     const p = foeParts(f, pet, t, false);
     const w = { random: offShare(party, foes, hero, 'random'), other: offShare(party, foes, hero, 'other'), ranged: offShare(party, foes, hero, 'ranged'), melee: offShare(party, foes, hero, 'melee') };
     const offP = p.off.random + p.off.other + p.off.ranged + p.off.melee;
     // (A monster that flees at a share of its life deals nothing over the last of its window, and its damage a second before that is the whole of it over the time it is there: the rate is not diluted by the flee.)
     const act = Math.max(1e-9, Math.min(t, p.active));
-    rate[k] = { v: Math.max(0, p.total - offP) / act, o: (p.off.random * (1 - w.random) + p.off.other * (1 - w.other) + p.off.ranged * (1 - w.ranged) + p.off.melee * (1 - w.melee)) / act, quiet: 1 - act / t };
+    rate[k] = { v: Math.max(0, p.total - offP) / act, o: (p.off.random * (1 - w.random) + p.off.other * (1 - w.other) + p.off.ranged * (1 - w.ranged) + p.off.melee * (1 - w.melee)) / act, quiet: 1 - act / t, start: f.spellModel?.standOff ? (K.creature.listTickMs / 1000 + f.spellModel.ranged.lead) : 0 };
   });
   // (The unit the monster goes for before anyone has threat; its index in `units`.)
   const first = Math.max(0, units.indexOf(holderOf(live) ?? hero));
@@ -835,7 +836,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
     }
     return { a, b, swing: Math.max(0.5, (f.stats.mainHand?.speedMs ?? 2000) / 1000), steps, base: units.map((u, i) => threatBy(u, ps[i], a, true)), first: a === 0 };
   });
-  const race = (scale: number, phase: number): { shares: number[]; channelS: number; casts: number; late: number } => {
+  const race = (scale: number, phase: number, dk = 1): { shares: number[]; channelS: number; casts: number; late: number } => {
     let lastFeign = -Infinity;
     // (The pet falls when its life does, under the monsters' blows and the channels' heal; the monster is on the hero from then on, and the fight's rest is his.)
     let deadAt = Infinity;
@@ -860,7 +861,7 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
         if (cur === 0) onHero += st.dt;
         {
           const chan = !!mend && st.y - st.dt < chanUntil - 1e-9;
-          if (st.y <= w.b - (w.b - w.a) * rate[wi].quiet + 1e-9) petHp -= ((cur !== 0 ? rate[wi].v : 0) + rate[wi].o) * st.dt;
+          if (st.y <= w.b - (w.b - w.a) * rate[wi].quiet + 1e-9 && st.y > w.a + rate[wi].start) petHp -= ((cur !== 0 ? rate[wi].v : 0) + rate[wi].o) * dk * st.dt;
           if (mend && chan) {
             // (A heal is threat on every foe, half of it shared among them: fight.ts healUnit, `threat.healMult`.)
             const given = Math.max(0, Math.min(pet.stats.hpMax - Math.max(0, petHp), (mend.perCast / mend.secs) * st.dt));
@@ -908,6 +909,8 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
     return { shares, channelS, casts, late: Number.isFinite(deadAt) ? Math.max(0, (t - deadAt) / t) : 0 };
   };
   const PHASES = 4;
+  // (The monster's blows land in lumps, a Fireball a cast: the pet's life against a mean rate is a knife's edge, so the race is run at three paces of that damage and averaged, as the engine's seeds split between a pet that falls and one that does not.)
+  const DAMAGE: Array<[number, number]> = [[0.7, 1 / 3], [1, 1 / 3], [1.3, 1 / 3]];
   // The hero's threat as the expectation has it counts every crit at its share; the seeds that decide the race have none, or one. His blows by the first decisive look (five seconds):
   // n; each crit adds a blow's worth (m - 1) / n of the threat; no crit, one, two or more are drawn with the binomial's weights, and the nodes are scaled so that their mean is the expectation.
   const phys = shooter(hero) || hero.autoMelee;
@@ -922,12 +925,13 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   const out = { shares: foes.map(() => 0), channelS: 0, casts: 0, late: 0 };
   for (const [k, wk] of nodes) {
     if (!(wk > 0)) continue;
-    for (let ph = 0; ph < PHASES; ph++) {
-      const r = race(k, (ph + 0.5) / PHASES);
-      r.shares.forEach((v, j) => { out.shares[j] += (wk * v) / PHASES; });
-      out.channelS += (wk * r.channelS) / PHASES;
-      out.casts += (wk * r.casts) / PHASES;
-      out.late += (wk * r.late) / PHASES;
+    for (let ph = 0; ph < PHASES; ph++) for (const [dk, wd] of DAMAGE) {
+      const r = race(k, (ph + 0.5) / PHASES, dk);
+      const wt = (wk * wd) / PHASES;
+      r.shares.forEach((v, j) => { out.shares[j] += wt * v; });
+      out.channelS += wt * r.channelS;
+      out.casts += wt * r.casts;
+      out.late += wt * r.late;
     }
   }
   return out;

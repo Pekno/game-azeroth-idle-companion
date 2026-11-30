@@ -79,8 +79,10 @@ describe('the estimate with a pet that holds the monsters', () => {
     ['beast', 'npc:1522', 7],
     ['beast', 'npc:589', 14],
     ['beast', 'Riverpaw Taskmaster', 18],
-    // (The Brainwashed Noble stands back and casts Fireball, issue #185. At 14 against the Noble, who is 18 whatever the level asked, the beast's fall
-    // is a knife's edge the estimate misses: est 0, engine 113, a known gap, docs/sim/combat-estimate.md.)
+    // (The Brainwashed Noble stands back and casts Fireball, issue #35. At 14 against the Noble, who is 18 whatever the level asked, the beast falls in
+    // seven seeds of twelve: the estimate averages the race over three paces of the monster's damage. At 18 the hero draws a Fireball or two in five seeds of twelve
+    // (est 0, engine 69 of 580, just out of the tolerance): a known gap, docs/sim/combat-estimate.md.)
+    ['beast', 'npc:596', 14],
     // (Nor does it know a root: since #246 the Noble's Chains of Ice holds the pet or the hero in place, and the engine's blows move with it: a known gap.)
     ['voidwalker', 'npc:589', 14],
     ['voidwalker', 'Riverpaw Taskmaster', 18],
