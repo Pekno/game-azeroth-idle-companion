@@ -4,9 +4,9 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { canWear } from '../../src/sim/items.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
-import { meMate, newMember } from '../../src/sim/members.ts';
+import { companionMate, meMate, newMember } from '../../src/sim/members.ts';
 import { defaultSave, isUp, mateNeeds, usable } from '../../src/sim/player.ts';
-import type { Item, Mate } from '../../src/sim/types.ts';
+import type { GuildMember, Item, Mate } from '../../src/sim/types.ts';
 import { coinShare, corpseLoot, type Pickup } from '../../src/sim/zone.ts';
 
 /*
@@ -169,5 +169,32 @@ describe('the road partners’ tags in the roll (2026-11-15, #76)', () => {
     expect(run(['ragequit'], false).g.group.some((m) => m.name === 'Colerique')).toBe(true);
     expect(run(['ragequit', 'loyal'], true).g.group.some((m) => m.name === 'Colerique')).toBe(true);
     expect(run([], true).g.group.some((m) => m.name === 'Colerique')).toBe(true);
+  });
+
+  it('a ragequit companion who loses a Need leaves at leaveOnLostNeed × memberLeaveK: loyalty lost, no renown, a sulk, no offer', () => {
+    const { g, chat } = party(0, 5);
+    const gm = { ...newMember(g, g.rng.queue, 'dps', true), name: 'Colerecomp', loyalty: 60, level: 18, cls: 'Mage', race: 'humain', gender: 'm' } as unknown as GuildMember;
+    gm.online = true;
+    gm.nextToggle = 1e12;
+    gm.traits = ['ragequit'];
+    gm.known = [];
+    g.player.guild.members.push(gm);
+    const comp = { ...companionMate(gm), cls: 'mage' as const };
+    const b = { ...newMember(g, g.rng.queue, 'dps', true), name: 'Rival', cls: 'mage' as const, traits: [], temp: true };
+    g.group = [g.group[0], comp, b];
+    const items = findAll((x) => x.quality === 'green' && !!x.slot && !usable(g, x) && mateNeeds(g, comp, x) && mateNeeds(g, b, x), 12);
+    const chance = vi.spyOn(g.rng.loot, 'chance').mockReturnValue(true);
+    const renown = g.player.guild.renown;
+    chat();
+    for (const it of items) {
+      corpseLoot(g, [{ it, count: 1 }], []);
+      if (!g.group.includes(comp)) break;
+    }
+    expect(g.group.includes(comp)).toBe(false);
+    expect(chance).toHaveBeenCalledWith((CONFIG.tags.rules.ragequit.leaveOnLostNeed ?? 0) * CONFIG.tags.memberLeaveK);
+    expect(gm.loyalty).toBe(60 + CONFIG.guild.leaveRunLoyalty);
+    expect(g.player.guild.renown).toBe(renown);
+    expect(gm.sulk).toBe(CONFIG.guild.roadSulkMs);
+    expect(g.zone.offer).toBeNull();
   });
 });

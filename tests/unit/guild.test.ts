@@ -719,6 +719,47 @@ describe('partial deaths in the zone', () => {
     expect(h.g.group).toHaveLength(2);
   });
 
+  it('a wipe: a tryhard or quitter-tank companion leaves at memberLeaveK of the lever, loses the run’s loyalty (no renown), sulks and gets no offer; a loyal or casual one makes no draw', () => {
+    for (const [traits, role, tag, lever] of [
+      [['tryhard'], 'dps', 'tryhard', CONFIG.tags.rules.tryhard.leaveOnWipe],
+      [['quitter'], 'tank', 'quitter', CONFIG.tags.rules.quitter.leaveOnWipe],
+    ] as Array<[Trait[], Role, Trait, number | undefined]>) {
+      const { g } = fightWith([['heal', 'Lumina']]);
+      const gm = member('Pressecomp', role, 'Guerrier', { loyalty: 60, traits, known: [] });
+      g.player.guild.members.push(gm);
+      g.group.push(companionMate(gm));
+      const chance = vi.spyOn(g.rng.zone, 'chance').mockReturnValue(true);
+      reset(g);
+      const renown = g.player.guild.renown;
+      const c = g.group[g.group.length - 1];
+      for (const m of [...g.group].reverse()) fell(g, m);
+      play(g, () => g.zone.phase === 'dead');
+      play(g, () => g.zone.phase !== 'dead');
+      expect(g.group.includes(c), tag).toBe(false);
+      expect(chance).toHaveBeenCalledWith((lever ?? 0) * CONFIG.tags.memberLeaveK);
+      expect(gm.known).toContain(tag);
+      expect(gm.loyalty).toBe(60 + CONFIG.guild.leaveRunLoyalty);
+      expect(g.player.guild.renown).toBe(renown);
+      expect(gm.sulk).toBeGreaterThan(CONFIG.guild.roadSulkMs - 2 * CONFIG.tickMs);
+      expect(g.zone.offer).toBeNull();
+      chance.mockRestore();
+    }
+    for (const traits of [['tryhard', 'loyal'], ['tryhard', 'casual']] as Trait[][]) {
+      const { g } = fightWith([['heal', 'Lumina']]);
+      const gm = member('Calmecomp', 'dps', 'Guerrier', { loyalty: 60, traits, known: [] });
+      g.player.guild.members.push(gm);
+      g.group.push(companionMate(gm));
+      const chance = vi.spyOn(g.rng.zone, 'chance').mockReturnValue(true);
+      reset(g);
+      for (const m of [...g.group].reverse()) fell(g, m);
+      play(g, () => g.zone.phase === 'dead');
+      play(g, () => g.zone.phase !== 'dead');
+      expect(g.group.some((m) => m.name === 'Calmecomp')).toBe(true);
+      expect(chance).not.toHaveBeenCalled();
+      expect(gm.sulk).toBeUndefined();
+    }
+  });
+
   it('a wipe: a toxic partner blames the group, and the guild member walking along who is not toxic loses the wipe’s loyalty; the tag is learned', () => {
     const { g } = fightWith([['dps', 'Acide', { traits: ['toxic'] }]]);
     const gm = member('Lumifoi', 'heal', 'Prêtre', { loyalty: 60 });
