@@ -1,4 +1,5 @@
 import { buyBag, setAutoBag } from './bags.ts';
+import { cancelEvent, planEvent } from './calendar.ts';
 import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
 import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type TotemElement } from '../content/types.ts';
@@ -240,6 +241,9 @@ export type Command =
    * keep or give), and the guild's loot rule.
    */
   | { type: 'startRaid'; raidId: string; weekId: string }
+  /** The guild calendar (sim/calendar.ts): `at` the event's instant (ms), `tz` the local offset (minutes) the UI read for that date. */
+  | { type: 'planEvent'; kind: 'raid'; raidId: string; at: number; tz: number; repeat: boolean }
+  | { type: 'cancelEvent'; id: number }
   | { type: 'raidLoot'; rollId: number; take: boolean }
   | { type: 'setLootRule'; rule: LootRule }
   /**
@@ -410,6 +414,10 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setPoison': return (c.hand === 'main' || c.hand === 'off') ? setPoison(g, c.hand, typeof c.line === 'string' ? c.line : null) : false;
     case 'setTotem': return TOTEM_ELEMENTS.includes(c.element) ? setTotem(g, c.element, typeof c.line === 'string' ? c.line : null) : false;
     case 'startRaid': return startRaid(g, c.raidId, c.weekId);
+    case 'planEvent':
+      return c.kind === 'raid' && typeof c.raidId === 'string' && Number.isSafeInteger(c.at) && Number.isSafeInteger(c.tz) && Math.abs(c.tz) <= 900
+        ? planEvent(g, c.raidId, c.at, c.tz, !!c.repeat) : false;
+    case 'cancelEvent': return Number.isSafeInteger(c.id) ? cancelEvent(g, c.id) : false;
     case 'raidLoot': return raidChoose(g, c.rollId, c.take);
     case 'setLootRule': return setLootRule(g, c.rule);
     case 'loot': return lootRow(g, c.i);
