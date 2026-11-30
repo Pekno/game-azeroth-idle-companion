@@ -112,6 +112,11 @@ Part of the design docs (docs/design.md).
   The cost measured: 9 to 14 % of XP per minute in the early zones.
   13 Nov 2026 (issue #70, closed).
 
+- The ghost run is the walk's length: the camera follows the hero's ghost from the inn to the body for the whole run, at the road's walking pace, and the run takes the time the morning's walk takes to that point (`ghostRoadMs` = `inn.walkMs` + `zone.walked`), × 0.6 for the night elf, ÷ `mountK`; no cap, a deep death costs about a minute.
+  A partner down with the hero standing and no rezzer keeps today's still scene and the partner's 2.4 s walk-in; a rezzer raises them with no ghost run.
+  « camera should follow the player ghost when he is coming back to its body, and it should go the same pace as when the player leaves or goes into journey, it should take the same time to go to that point. Except night elves which passive is a faster ghost. »
+  29 Nov 2026 (issue #68; the Game Designer on autopilot approved the plan).
+
 ## Rejected
 
 - Waking up at the inn after a death in the zone.
