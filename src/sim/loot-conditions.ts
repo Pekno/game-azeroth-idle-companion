@@ -11,6 +11,7 @@ import type { Item, Player } from './types.ts';
  * - `side`: the hero's faction (their race's);
  * - `skill`: the hero's gathering or crafting skill (Player.professions, Player.crafts) at least `min`;
  * - `holds`: at least `count` of the item in the bag or worn (the sim has no bank), the bags worn included;
+ * - `wears`: the item is worn in a slot of the doll (Player.equipment), the bag doesn't count (the Argent Dawn Commission's aura, #34);
  * - `quest`: rewarded (Player.questsDone), taken (the quest in hand, or a progress in Player.questGot: what was taken and neither turned in
  *   nor given up) or neither;
  * - `zone`: the zone the hero quests in, or in a dungeon or a raid the one it is.
@@ -56,12 +57,16 @@ const entryOf = (id: string): number => Number(id.slice(6));
 /** The hero is on the quest: it is the one in hand, or one taken and not over (Player.questGot). */
 const questTaken = (g: Game, entry: number): boolean => g.zone.task?.plan.quest === entry || String(entry) in g.player.questGot;
 
+/** The place the hero's loot is rolled in: the dungeon's or the raid's id in a run, else the zone they quest in. */
+export const heroPlace = (g: Game): string => (g.mode === 'dungeon' && g.run ? g.run.dungeon.id : g.player.zone);
+
 /** One leaf against the hero. */
 function heroLeaf(g: Game, l: CondLeaf): boolean {
   const p = g.player;
   if ('side' in l) return l.side === heroSide(g);
   if ('skill' in l) return ((p.professions as Record<string, { skill: number } | undefined>)[l.skill]?.skill ?? (p.crafts as Record<string, { skill: number } | undefined>)[l.skill]?.skill ?? 0) >= l.min;
   if ('holds' in l) return heldCount(p, l.holds) >= l.count;
+  if ('wears' in l) return Object.values(p.equipment).some((it) => it?.id === l.wears);
   if ('quest' in l) {
     const entry = entryOf(l.quest);
     const done = p.questsDone.includes(entry);
@@ -69,7 +74,7 @@ function heroLeaf(g: Game, l: CondLeaf): boolean {
     const taken = questTaken(g, entry);
     return l.state === 'taken' ? taken : !taken && !done;
   }
-  return l.zone === (g.mode === 'dungeon' && g.run ? g.run.dungeon.id : p.zone);
+  return l.zone === heroPlace(g);
 }
 
 /** Whether the hero meets a condition of the world (a key of `conditions`). A key the world doesn't have (a world imported before them) is never met. */
@@ -115,7 +120,7 @@ export function heroLooter(g: Game, round: LootRound = lootRound(), wants?: Want
 
 /**
  * A looter that knows only a side (the guild's own dungeon runs: members of a faction, no quests or skills modelled): the `side` leaves
- * answer with it, every other leaf is false (a `not` of one is true). It counts no Unique item and says nothing.
+ * answer with it, every other leaf (`wears` included) is false (a `not` of one is true). It counts no Unique item and says nothing.
  */
 export function sideLooter(content: Content, side: 'alliance' | 'horde'): Looter {
   return {
@@ -126,24 +131,35 @@ export function sideLooter(content: Content, side: 'alliance' | 'horde'): Looter
   };
 }
 
-const wanted = new WeakMap<Content, ReadonlySet<string>>();
+const wanted = new WeakMap<Content, { held: ReadonlySet<string>; worn: ReadonlySet<string> }>();
 
-/**
- * The items a condition of the world asks the hero to hold (a `holds` leaf that isn't under a `not`: the Argent Dawn Commission, held counts):
- * they are never junk, never sold (player.ts isJunk), since losing one closes the drops that ask for it. A `holds` under a `not` (« has
- * none of the quest's item ») asks the opposite and keeps nothing. Once per content.
- */
-export function heldByConditions(content: Content): ReadonlySet<string> {
+/** The items the world's conditions ask for, positive leaves only (not under a `not`): `held` has the `holds` and the `wears` items, `worn` the `wears` ones. Once per content. */
+function asked(content: Content): { held: ReadonlySet<string>; worn: ReadonlySet<string> } {
   let out = wanted.get(content);
   if (out) return out;
-  const set = new Set<string>();
+  const held = new Set<string>();
+  const worn = new Set<string>();
   const walk = (c: LootCond, positive: boolean): void => {
     if ('all' in c) c.all.forEach((x) => walk(x, positive));
     else if ('any' in c) c.any.forEach((x) => walk(x, positive));
     else if ('not' in c) walk(c.not, !positive);
-    else if ('holds' in c && positive) set.add(c.holds);
+    else if (positive && 'holds' in c) held.add(c.holds);
+    else if (positive && 'wears' in c) {
+      held.add(c.wears);
+      worn.add(c.wears);
+    }
   };
   for (const c of Object.values(content.conditions ?? {})) walk(c, true);
-  wanted.set(content, (out = set));
+  wanted.set(content, (out = { held, worn }));
   return out;
 }
+
+/**
+ * The items a condition of the world asks the hero to hold or wear (a `holds` or `wears` leaf that isn't under a `not`: the Argent Dawn
+ * Commission): they are never junk, never sold (player.ts isJunk), since losing one closes the drops that ask for it. A leaf under a `not`
+ * (« has none of the quest's item ») asks the opposite and keeps nothing. Once per content.
+ */
+export const heldByConditions = (content: Content): ReadonlySet<string> => asked(content).held;
+
+/** The items a condition of the world asks the hero to wear (a positive `wears` leaf). Once per content. */
+export const wornByConditions = (content: Content): ReadonlySet<string> => asked(content).worn;

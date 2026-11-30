@@ -126,6 +126,7 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
   await page.screenshot({ path: `${SHOTS}/08-fallen-fight.png` });
   await setSpeed(page, 1);
   await page.waitForFunction(() => (window as any).__ga.game.zone.phase === 'fallen', null, { timeout: 60_000 });
+  await expect(page.locator('#trip .tct')).toHaveText(/^· \d:\d\d$/);
   await page.screenshot({ path: `${SHOTS}/08-fallen.png` });
   await setSpeed(page, 4);
   await page.waitForFunction(() => (window as any).__ga.game.zone.phase !== 'fallen', null, { timeout: 60_000 });

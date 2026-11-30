@@ -19,6 +19,7 @@ import { keptMaterial } from './turnin.ts';
 import { keptCraft } from './crafting.ts';
 import { buffItemOfAura, keptBuff } from './buffs.ts';
 import { keptForQuest } from './quest-items.ts';
+import { carriedCommission, commissionPlace, wornCommission } from './commission.ts';
 import { heldByConditions } from './loot-conditions.ts';
 import { masteryOf } from './mastery.ts';
 import { achIndex, checkAch } from './achievements.ts';
@@ -658,7 +659,13 @@ export function mateGot(g: Game, m: Mate, it: Item): void {
 /** The hero's class can wear it at some level (items.ts wearLevel), even if their spec has no use for it; a bag, when it adds cells (bags.ts). */
 export const wearable = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : wearLevel(it, g.content, g.player.cls, g.player.talents) !== null);
 /** Worth wearing: a better piece for the spec (items.ts isUpgrade), one for a slot with nothing in it (fillsSlot), or a bag that adds cells (bags.ts bagUp). */
-export const isUp = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : isUpgrade(g.player, it, g.content) || fillsSlot(g.player, it, g.content));
+/** The slots auto-equip leaves alone: the worn commission, where the loot wants it (#34), so a new trinket doesn't push it out. upGain and isJunk stay unlocked. */
+const autoLocked = (g: Game): readonly SlotKey[] => {
+  const slot = commissionPlace(g) ? wornCommission(g) : null;
+  return slot ? [slot] : [];
+};
+
+export const isUp = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : isUpgrade(g.player, it, g.content, undefined, autoLocked(g)) || fillsSlot(g.player, it, g.content));
 /** Fit score gained by equipping it where it fits best (negative if worse), or null if the spec has no use for it or it can't be worn yet. */
 export const upGain = (g: Game, it: Item): number | null => (usable(g, it) || fillsSlot(g.player, it, g.content) ? (bestSlot(g.player, it, g.content)?.gain ?? null) : null);
 
@@ -750,7 +757,8 @@ const waiting = new WeakMap<Game, Item[]>();
 
 /** The auto-equip's own line and move: the one rule of a pick-up and of the end of a fight. */
 function autoWear(g: Game, it: Item): void {
-  equip(g, it, true);
+  const locked = autoLocked(g);
+  equip(g, it, true, locked.length && !isBag(it) ? bestSlot(g.player, it, g.content, undefined, locked)?.slot : undefined);
   g.say(msg`Tu équipes automatiquement ${it} (score ${gearScore(g.player, g.content)}).`, 'dim', 'loot');
 }
 
@@ -764,6 +772,42 @@ export function wearWaiting(g: Game): void {
   if (!list || inFight(g)) return;
   waiting.delete(g);
   for (const it of list) if (g.player.autoEquip && g.player.bag.includes(it) && isUp(g, it)) autoWear(g, it);
+}
+
+/**
+ * The Argent Dawn Commission (#34): a trinket with no stats whose aura Scourgestones need worn, in the places whose loot tables ask for it
+ * (commission.ts). The automatic gear manager (the « Équiper les améliorations » option) wears it there, in the trinket slot that loses
+ * the least (bestSlot's pick, an empty one first), giving up that trinket's stats as Classic players did, and puts the best trinket of
+ * the bag back anywhere else (the commission goes to the bag, or is taken off when none is better and the bag has room).
+ * Stateless and with no draw: a save loaded in the Plaguelands, the offline catch-up and a replay all dress the same way at the same tick.
+ * With the option on, a commission taken off by hand in such a place is put back on the next tick. Armor waits for a fight's end (#67).
+ */
+export function dressCommission(g: Game): void {
+  const p = g.player;
+  if (!p.autoEquip || inFight(g)) return;
+  const worn = wornCommission(g);
+  if (commissionPlace(g)) {
+    if (worn !== null) return;
+    const it = carriedCommission(g);
+    if (!it || !equip(g, it, true)) return;
+    g.say(msg`Tu portes ${it} : les Scourgestones peuvent tomber ici.`, 'dim', 'loot');
+    return;
+  }
+  if (worn === null) return;
+  const commission = p.equipment[worn]!;
+  let back: Item | null = null;
+  let top = 0;
+  for (const x of p.bag) {
+    if (!fitSlots(x, g.content, p.cls).includes(worn)) continue;
+    const gain = bestSlot(p, x, g.content)?.gain ?? 0;
+    if (gain > top) {
+      top = gain;
+      back = x;
+    }
+  }
+  if (back) {
+    if (equip(g, back, true, worn)) g.say(msg`Tu remets ${back} à la place de ${commission}.`, 'dim', 'loot');
+  } else if (!bagFull(g)) unequip(g, worn);
 }
 
 /**
@@ -1083,7 +1127,7 @@ export function addBag(g: Game, it: Item, quiet = false): boolean {
   // (A bag is worn by bagPut.)
   const up = p.autoEquip && !isBag(it) && isUp(g, it);
   // An upgrade of armor won in a fight stays in the bag and is worn when the fight ends (wearWaiting); a weapon is worn at once.
-  const slot = up && inFight(g) ? bestSlot(p, it, g.content)?.slot : undefined;
+  const slot = up && inFight(g) ? bestSlot(p, it, g.content, undefined, autoLocked(g))?.slot : undefined;
   if (up && !(slot && armorSlot(slot))) {
     p.bag.push(it);
     autoWear(g, it);

@@ -105,11 +105,13 @@ export const zone = {
    */
   flight: { townMs: 3500, landMs: 3500, shopAt: 0.6, fromTownAt: 0.2 },
   /**
-   * The ghost runs the road walked out, at the walk's pace (zone.ts ghostRunMs, issue #68). A member
-   * who falls in a fight the group wins is resurrected by a healer (a partner of role heal, or a heal-style hero) at
-   * rezAt % life and mana, after rezCastMs of game time; without one, the group waits for the ghost run.
+   * The ghost runs the road walked out, at the walk's pace (zone.ts ghostRunMs, issue #68). A member who falls in a fight
+   * the group wins is resurrected by a healer (a partner of role heal, or a heal-style hero) who stands: Classic's
+   * Resurrection, Redemption and Ancestral Spirit are 10 s casts, one body a cast (it was 1.5 s for all the dead at once
+   * until issue #6); the cast is flat (no mastery, no haste, no mana). rezAt 50 is kept from before that issue: one value
+   * for the ghost run and the rez. Without a healer, the group waits for the ghost run.
    */
-  death: { rezAt: 50, rezCastMs: 1500 },
+  death: { rezAt: 50, rezCastMs: 10000 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a

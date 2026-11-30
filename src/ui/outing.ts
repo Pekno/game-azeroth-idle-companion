@@ -1,3 +1,4 @@
+import { clockText } from './buffs-model.ts';
 import { art, im } from '../assets/index.ts';
 import { innOf, townOf } from '../content/index.ts';
 import { reduced } from '../fx/anim.ts';
@@ -12,7 +13,7 @@ import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
-  ghostRunMs, hearthLeftMs, walkHome, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
+  ghostRunMs, waitLeftMs, hearthLeftMs, walkHome, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
@@ -73,6 +74,9 @@ let fogW = 0;
 let hoverStep: number | null = null;
 /** The bar's sentence (aria-valuetext), the body's tooltip. */
 let barLabel = '';
+/** The caption's seconds (written by textContent when the second changes, never in the rebuild's signature). */
+let countEl: HTMLElement | null = null;
+let shownSec = -1;
 /** Road x (px in the road row) of the first inn, of each step, of the last inn. */
 let spots = { innL: 0, steps: [] as number[], innR: 0 };
 /** The arrow's best place on the quest stretch it is on (keepForward). */
@@ -217,7 +221,8 @@ function tipFor(app: App, e: Event): void {
   if (btn) return hover(esc(controlTip(g, btn)), btn);
   const gear = t?.closest('.tgear');
   if (gear) return hover('Régler ta sortie : la fenêtre Aventure (A).', gear);
-  hover(`${esc(barLabel)}.<br>Régler ta sortie : l’engrenage, ou A.`, t?.closest('#trip') ?? $('trip'));
+  const wait = waitLeftMs(g);
+  hover(`${esc(barLabel)}.${wait > 0 ? ` Encore ${clockText(wait)}.` : ''}<br>Régler ta sortie : l’engrenage, ou A.`, t?.closest('#trip') ?? $('trip'));
 }
 
 function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
@@ -512,7 +517,7 @@ export function renderOuting(app: App, time: number): void {
     const label = trip
       ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'stay' ? (z.shop ? `Chez l’aubergiste et le forgeron, à ${townOf(g.zoneDef())}` : `Une nuit à ${inn}`) : 'Retour à la chasse'
       : dead ? `Ton fantôme revient de ${inn}`
-        : `Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content) : ''}` +
+        : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content) : ''}` +
         (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '') + `. ${holdsText(g)}`;
     const now = trip
       ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${inn}`) : 'Retour à la chasse'
@@ -520,7 +525,16 @@ export function renderOuting(app: App, time: number): void {
         : fallen ? fallen
           : z.hearth ? 'étapes · retour après ce combat'
             : 'étapes';
-    P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip || dead || fallen ? '· ' : ''}${esc(now)}`;
+    const timed = dead || !!fallen;
+    if (timed) {
+      P.caption.innerHTML = `<b class="tn">${k}/${N}</b><span class="tcw">· ${esc(now)}</span><span class="tct"></span>`;
+      countEl = P.caption.querySelector<HTMLElement>('.tct');
+    } else {
+      P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip ? '· ' : ''}${esc(now)}`;
+      countEl = null;
+    }
+    shownSec = -1;
+    P.caption.classList.toggle('timed', timed);
     const { dots, pins, stretches } = marks(app, k, !!trip, fighting, W);
     const xs = spreadPins(pins.map((m) => m.x), pins.map((m) => m.w), W);
     const roads = stretches.map((s) => `<i class="tqr ${s.cls}" style="left:${Math.round(xs[s.from])}px;width:${Math.max(0, Math.round(xs[s.to] - xs[s.from]))}px"></i>`).join('');
@@ -558,6 +572,13 @@ export function renderOuting(app: App, time: number): void {
     P.line.style.width = `${spots.innR - spots.innL}px`;
   }
   const P = parts!;
+  if (countEl) {
+    const sec = Math.ceil(waitLeftMs(g) / 1000);
+    if (sec !== shownSec) {
+      shownSec = sec;
+      countEl.textContent = `· ${clockText(sec * 1000)}`;
+    }
+  }
   // -1 is the first inn, N the last one. A quest pair has two spots: its giver's tick (at(i)) and its pin (at(i+1)), the stretch between.
   const at = (i: number) => (i < 0 ? spots.innL : i >= N ? spots.innR : spots.steps[i]);
   // Where the group is on its road: on its way from the step before (halfway from the inn for the first one) to this one.

@@ -94,9 +94,12 @@ export type LootCond =
   | { skill: string; min: number }
   /**
    * The looter holds at least `count` of an item of the world, in the bag or worn (CONDITION_ITEM, CONDITION_ITEM_WITH_BANK: the sim
-   * has no bank). The Argent Dawn Commission's aura (CONDITION_AD_COMMISSION_AURA) is « holds the commission » (the owner, 16 Nov 2026).
+   * has no bank). The world still folds the Argent Dawn Commission's aura
+   * (CONDITION_AD_COMMISSION_AURA) as « holds the commission » (the owner, 16 Nov 2026) until its re-import writes `wears` (#34).
    */
   | { holds: string; count: number }
+  /** The looter wears this item in a slot of the doll (CONDITION_AD_COMMISSION_AURA: the commission's aura is the worn trinket's, #34). The bag doesn't count. */
+  | { wears: string }
   /** A quest of the world (`quest:<entry>`) rewarded (CONDITION_QUESTREWARDED), taken and not turned in (CONDITION_QUESTTAKEN), or neither (CONDITION_QUEST_NONE). */
   | { quest: string; state: 'rewarded' | 'taken' | 'none' }
   /** The looter is in this zone, dungeon or raid (CONDITION_AREAID: a sub-area is its zone, the sim has no position within one). */

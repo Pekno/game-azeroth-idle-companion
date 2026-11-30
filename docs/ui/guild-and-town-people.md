@@ -112,6 +112,7 @@ Part of the UI and rendering docs (docs/ui.md).
   `sceneDisplays` loads the pets' and the totems' sheets from the track.
   **Enemy players at range** (2026-11-07): they follow the party's own rule (`pvpMode` in `render/combat.ts`, the sim's `atRange`): a caster, a healer or a shooter holds its spot and stands `STAND_BACK` px behind it (`FightIn.mode` 'ranged'), casting on the `cast` pose for the length of a timed spell (`pvpPose`, `FoeAct.casting` / `shooting`) with its bolt leaving its hand;
   the others walk in to a victim who does not fight in melee, as monsters do.
+  The sim follows the same rule since issue #14 (`range.ts standsOff`): such an enemy no longer counts as « on » a party hunter, so he keeps shooting.
   A hunter is in melee once a melee member of the party is after him.
   (This replaces the v1 limitation: casters walking into melee.)
   - **The outing bar's node pin** (`ui/kit.ts NODE_PIN`, `ui/outing.ts`): `roadVein` / `roadHerb` at 12 px, `gone` (a dot) once passed like a chest;
