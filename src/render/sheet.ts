@@ -1,6 +1,7 @@
 import { DRAWN } from '../assets/drawn.ts';
+import type { MonsterKey } from '../assets/sheets.ts';
 import { heroSheet, heroSheetKey, loadMonsterSheets, loadRiderSheets, monsterSheet, nodeSheet, npcSheet, objectSheet, riderSheet, riderSheetKey, sheetTiming, steedSheet } from '../assets/sheets.ts';
-import { dummyDisplays, instanceDisplays, morphDisplays, totemDisplays, zoneDisplays } from '../content/displays.ts';
+import { dummyDisplays, instanceDisplays, instanceLooks, morphDisplays, totemDisplays, zoneDisplays, zoneLooks } from '../content/displays.ts';
 import { zoneById } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
@@ -187,7 +188,7 @@ export const sheetSprite = (ref: SheetRef, pose: Pose, frame: number, o: SheetOp
   ref.kind === 'npc' ? npcSheetSprite(ref.key, pose, frame, o) : heroSheetSprite(ref.key, pose, frame, o);
 
 /** A creature's frame (`frame` % 4), facing the party (left) unless `right`; null while its sheet loads. */
-export function monsterSheetSprite(display: number, pose: MonsterPose, frame: number, tint: Tint = 'none', right = false, lit = false): Sprite | null {
+export function monsterSheetSprite(display: MonsterKey, pose: MonsterPose, frame: number, tint: Tint = 'none', right = false, lit = false): Sprite | null {
   const im = monsterSheet(display);
   if (!im) return null;
   return crop(im, MONSTER_POSES.length, `monster sheet ${display}`, MONSTER_POSES.indexOf(pose), ((frame % MONSTER_FRAMES) + MONSTER_FRAMES) % MONSTER_FRAMES, { left: !right, lit }, tint);
@@ -270,7 +271,7 @@ const clip = (path: string, row: number): Clip => {
 export const heroClip = (key: string, pose: Pose): Clip => clip(`heroes/${key}`, POSES.indexOf(pose));
 export const npcClip = (key: string, pose: Pose): Clip => clip(`npcs/${key}`, POSES.indexOf(pose));
 export const sheetClip = (ref: SheetRef, pose: Pose): Clip => (ref.kind === 'npc' ? npcClip(ref.key, pose) : heroClip(ref.key, pose));
-export const monsterClip = (display: number, pose: MonsterPose): Clip => clip(`monsters/${display}`, MONSTER_POSES.indexOf(pose));
+export const monsterClip = (display: MonsterKey, pose: MonsterPose): Clip => clip(`monsters/${display}`, MONSTER_POSES.indexOf(pose));
 export const steedClip = (display: number, pose: SteedPose): Clip => clip(`steeds/${display}`, STEED_POSES.indexOf(pose));
 export const objectClip = (display: number, pose: ObjectPose): Clip => clip(`objects/${display}`, OBJECT_POSES.indexOf(pose));
 export const nodeClip = (display: number, _pose: NodePose = 'stand'): Clip => clip(`nodes/${display}`, 0);
@@ -405,6 +406,17 @@ export function sceneDisplays(game: Game): number[] {
   return [...out];
 }
 
+/** The looks (sheet keys) the scene can draw: `sceneDisplays` with every look of the zones' and instances' creatures. */
+export function sceneLooks(game: Game): string[] {
+  const out = new Set<string>([...formsOf(game), ...enemyForms(game), ...petShown(game), ...totemShown(game), ...morphShown(game), ...addShown(game), ...dummyDisplays(game.content)].map(String));
+  for (const id of [game.player.zone, game.zone.travel?.to]) {
+    const z = id ? zoneById(game.content, id) : undefined;
+    if (z) for (const k of zoneLooks(z)) out.add(k);
+  }
+  for (const d of [game.run?.dungeon, game.queue?.final?.dungeon]) if (d) for (const k of instanceLooks(d, game.content.creatures)) out.add(k);
+  return [...out];
+}
+
 /** The sheet of a partner or an enemy player on the mount of their level, if they have one. */
 function addRider(game: Game, out: Set<string>, key: string, who: { cls: string; race: string; level: number }): void {
   const { tier, travel } = roadByLevel(game.content, who.cls, who.level);
@@ -440,7 +452,7 @@ let sceneKey = '';
 /** Starts loading the sheets of a scene that changed (a trip, a proposal, a run, a new member, a mount); resolves when they are in. */
 export function loadSceneSheets(game: Game): Promise<void> {
   // A failed load is reported where it happens (assets/sheets.ts).
-  return Promise.all([loadMonsterSheets(sceneDisplays(game)), loadRiderSheets(sceneRiders(game))]).then(() => {});
+  return Promise.all([loadMonsterSheets(sceneLooks(game)), loadRiderSheets(sceneRiders(game))]).then(() => {});
 }
 
 /** Called every frame: loads the sheets of a scene that changed. */

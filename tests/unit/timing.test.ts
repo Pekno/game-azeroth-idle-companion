@@ -87,7 +87,7 @@ describe('timing.json', () => {
     expect(strideOf({ kind: 'hero', key: hero })).toBe(rows[1][1]);
     expect(strideOf(undefined)).toBe(STRIDE_PX);
     const [d] = stems('monsters');
-    const display = Number(d.slice('monsters/'.length));
+    const display = d.slice('monsters/'.length);
     expect(monsterClip(display, 'dead').ms).toBe(sheetTiming(d)[MONSTER_POSES.indexOf('dead')][0]);
     const [r] = stems('riders');
     const [, key, disp] = /^riders\/(.+\.[mf])\.(\d+)$/.exec(r)!;
