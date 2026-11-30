@@ -414,7 +414,7 @@ function slotsHTML(app: App, bar: Art): string {
       const target = free[i - cells.length];
       const cls = `slot rot empty${armed ? ' armed' : ''}`;
       const drop = target === undefined ? '' : ` data-slot="${target}"`;
-      const stip = target === undefined ? 'Barre pleine : retire un sort dans le livre de sorts (K).' : 'Emplacement libre : « Placer » dans le livre de sorts (K) met une ligne ici.';
+      const stip = target === undefined ? 'Barre pleine : glisse un sort hors de la barre pour la vider.' : 'Emplacement libre : glisse un sort du livre (K) ici, ou clique un sort puis cet emplacement.';
       return `<div class="${cls}"${drop} data-stip="${esc(stip)}" style="${at(r)}"><i class="cd" id="cd${i}"></i><span class="k">${key}</span>${glow}</div>`;
     }
     if (i === REST_SLOT) {

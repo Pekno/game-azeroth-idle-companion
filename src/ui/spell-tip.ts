@@ -79,7 +79,9 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   if (element) h += `<div>${esc(`Totem de ${ELEMENT_FR[element]} : posé au début de chaque combat, son coût payé à chaque fois (onglet Totems)`)}</div>`;
   const road = CONFIG.mount.roadSpells[line.line];
   if (uses.has('road') && road) h += `<div>${esc(`Sur la route : automatique, déplacement ×${String(road).replace('.', ',')}`)}</div>`;
-  if (o.priority !== null) h += `<div style="color:#a8b0c8">Priorité ${o.priority} sur la barre</div>`;
+  if (o.priority !== null) h += `<div style="color:#a8b0c8">Rotation : priorité ${o.priority}</div>`;
+  else if (o.learned && uses.has('rotation')) h += `<div style="color:#a8b0c8">Glisse-le sur la barre pour l’ajouter à la rotation.</div>`;
+  if (o.learned && uses.has('posture')) h += `<div style="color:#a8b0c8">Clique pour l’adopter (une incantation peut attendre la fin du combat).</div>`;
   const at = line.ranks.findIndex((r) => r.id === spell.id);
   const next = line.ranks[at + 1];
   if (!o.learned) h += `<div style="color:${GOLD}">Chez le ${esc(trainer)} : ${esc(money(shown.price))}</div>`;

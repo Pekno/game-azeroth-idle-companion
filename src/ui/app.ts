@@ -121,7 +121,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     bookPage: 0,
     totemPage: 0,
     poisonPage: 0,
-    bookTab: 'spells',
+    bookTab: 'general',
     talentTab: null,
     talentPending: [],
     qpOpen: false,
