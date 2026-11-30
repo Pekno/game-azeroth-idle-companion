@@ -79,7 +79,7 @@ Part of the world and the client's pictures docs (docs/content.md).
     A material no kept source gives (Cured Rugged Hide) moves to `bought` and its `BuyPrice` × count to `cost`; the rewards and the bought items join the world's items (`extraItems`) and so need `client:pixelize` after the import.
     The tier 3 sets are not in `sets` (no set bonuses are played, and `sets` is the Dungeon Sets' list); the report prints the count and the priced materials (« Token exchanges »).
   - **Sources added so the pieces are reachable**: the instances' skinning tables, the openable containers that hold a reagent, the disenchant tables, and Naxxramas's Frozen Runes (gameobject 181287, 150 objects giving 4-6 each from table 18150, become rows of the nearest boss's loot table in `config.instanceObjects`).
-    The zones' list drops the hidden « DND FLAG » quest (`config.excludeQuests`, 9378).
+    The zones' list drops the hidden « DND FLAG » quest (`config.excludeQuests`, 9378, and the four Collector's Edition « Welcome! » voucher quests).
     The new items are appended after the others (`extraItems` in `build.ts`), so the item order and the procedural items' durability tables are unchanged, and `mate-gear.ts`'s pools (loot tables and quest rewards) never see a product that nothing drops.
   - **Known gaps** (the dump has no source): Smelt Dark Iron (14891) is taught by nothing, so (before the scripted-teacher source) Dark Iron Bar and its 17 recipes were out: now `source.kind: master`, Gloom'rel after quest 4083 (not in a kept zone), Mining 230;
     Cured Rugged Hide (Refined Deeprock Salt only comes from Engineering's Salt Shaker) and Dreamscale are out;

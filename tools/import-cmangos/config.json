@@ -134,7 +134,7 @@
     "alchemy": { "skill": 171, "name": "Alchemy", "icon": "trade_alchemy", "learn": [2275, 2280, 3465, 11612] },
     "smelting": { "skill": 186, "name": "Smelting", "icon": "spell_fire_flameblades", "learn": [], "with": "mining" }
   },
-  "excludeQuests": [9378],
+  "excludeQuests": [5841, 5842, 5843, 5847, 9378],
   "exchangeZones": [3456],
   "invisibleDisplays": [7804, 12271],
   "instanceObjects": [{ "object": 181287, "map": 533, "instance": "raid:533" }],

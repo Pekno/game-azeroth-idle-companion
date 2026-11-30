@@ -278,7 +278,7 @@ export interface ImportConfig {
   professions: Record<ProfessionId, ProfessionConfig>;
   /** The crafting professions (tools/import-cmangos/crafting.ts): SkillLine, English name, icon and the four learn spells of npc_trainer (Apprentice to Artisan); Smelting rides the Mining skill. */
   crafting: Record<CraftId, CraftConfig>;
-  /** Quests left out of the zones' lists (a hidden quest with no giver: « DND FLAG », entry 9378). */
+  /** Quests left out of the zones' lists (a hidden quest with no giver: « DND FLAG », entry 9378; the Collector's Edition « Welcome! » gift-voucher quests, 5841, 5842, 5843 and 5847, only box owners had them). */
   excludeQuests?: number[];
   /** The quest zones (ZoneOrSort) whose class quests are token exchanges (3456, Naxxramas: tier 3), planned in crafting.ts. */
   exchangeZones?: number[];
