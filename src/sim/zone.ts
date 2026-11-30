@@ -468,10 +468,16 @@ export function riding(g: Game): boolean {
 export const landed = (g: Game): boolean => !!g.zone.travel && g.zone.travel.to === g.player.zone;
 
 /**
- * The ghost runs from the inn back to the body: the deeper in the outing, the longer the run (shorter for a race with
- * the ghost trait, and on a mount: mount.ts mountK).
+ * The road from the inn to the body, in ms of a walk on foot: the walk out of the inn, then every walk to a step this
+ * outing (`walked`, as `homeWalkMs` reads it).
  */
-export const ghostRunMs = (g: Game): number => ((Z.death.ghostMs + Z.death.ghostPerFightMs * g.zone.outing) * perkK(g.hero, 'ghost')) / mountK(g);
+export const ghostRoadMs = (g: Game): number => Z.inn.walkMs + g.zone.walked;
+
+/**
+ * The ghost runs the road from the inn back to the body at the walk's pace (issue #68): the time of `ghostRoadMs`, shorter
+ * for a race with the ghost trait, and on a mount (mount.ts mountK).
+ */
+export const ghostRunMs = (g: Game): number => (ghostRoadMs(g) * perkK(g.hero, 'ghost')) / mountK(g);
 
 /**
  * Who resurrects the fallen out of combat: a living partner of role heal, else the hero when their style heals
