@@ -300,7 +300,8 @@ describe('meals and supplies', () => {
     setup?.(g);
     g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
     runUntil(g, () => g.zone.phase === 'die');
-    g.group[0].hp = 20;
+    // 1 %, not 20: the loot window now regenerates the time stood (issue #31), which would lift 20 % past the rest floor.
+    g.group[0].hp = 1;
     g.group[0].mana = mana;
     chat(g);
     // Past the loot window too (its time up, the rule takes it all).
