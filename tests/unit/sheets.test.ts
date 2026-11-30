@@ -344,6 +344,16 @@ describe('town sheets', () => {
   const info = JSON.parse(readFileSync(join(DIR, 'town.json'), 'utf8')) as Record<string, TownInfo>;
   const config = JSON.parse(readFileSync(join('tools', 'bake-models', 'town.json'), 'utf8')) as { styles: Record<string, Record<string, unknown>> };
 
+  it('every style’s merchant door clears a hero once scaled', () => {
+    // The tallest idle hero of the styles that use a tent is 27 px (orc); a tent's door, as baked, is at least 32.
+    const TENT_DOOR_MIN = 32;
+    const pieces = config.styles as unknown as Record<string, Record<string, { scale?: number; marks: { door: number[] } }>>;
+    for (const [style, p] of Object.entries(pieces)) {
+      const m = p.merchant;
+      expect(m.marks.door[3] * (m.scale ?? 1), style).toBeGreaterThanOrEqual(TENT_DOOR_MIN);
+    }
+  });
+
   it('scaleMarks multiplies a piece’s marks by its own scale', () => {
     const marks = { door: [11, 21, 12, 20], perch: [31, 11], windows: [[5, 6, 4, 3], [9, 9, 1, 1]], custom: [7, 7] };
     expect(scaleMarks(marks, 1)).toEqual(marks);
