@@ -33,6 +33,9 @@ import type { App } from './types.ts';
 
 type Area = Parameters<typeof at>[0];
 
+/** A rectangle of `spellbook-model.ts`'s grid, which is in the window's own pixels (the frame is 351 wide): the frame's areas are in thirds of them (`at`'s FRAME_K). */
+const atPx = (r: Rect): string => at(r, 1);
+
 /** A posture cell's badge: « Active », « Incantation » while its cast runs, « En attente » behind a fight; '' when it is none of them. */
 export function postureBadge(g: Game, line: string): string {
   if (activePosture(g) === line) return 'Active';
@@ -56,7 +59,7 @@ function cellHTML(app: App, c: BookCell, i: number): string {
   }
   const chk = c.slot !== null ? `<i class="bchk">${c.slot + 1}</i>` : '';
   return (
-    `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${at(cellRect(i))}" data-spell="${esc(c.line.line)}"${attrs} tabindex="0">` +
+    `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${atPx(cellRect(i))}" data-spell="${esc(c.line.line)}"${attrs} tabindex="0">` +
     `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${spellIcon(c.spell)}" alt=""></span>` +
     `<span class="bname">${esc(c.line.fr)}</span><span class="bsub">${sub}</span>${chk}</div>`
   );
@@ -80,7 +83,7 @@ const badgeHTML = (text: string): string => `<span class="bbadge${text === 'Choi
 function choiceCell(rect: Rect, o: { cls: string; attrs: string; data: string; icon: SpellDef | null; name: string; sub: string; label: string }): string {
   const icon = o.icon ? `<img class="px" src="${spellIcon(o.icon)}" alt="">` : '';
   return (
-    `<div class="bcell ${o.cls}" style="${at(rect)}"${o.attrs}${o.data} aria-label="${esc(o.label)}" tabindex="0">` +
+    `<div class="bcell ${o.cls}" style="${atPx(rect)}"${o.attrs}${o.data} aria-label="${esc(o.label)}" tabindex="0">` +
     `<span class="bwell">${artImg(art('spellWell'), 'bw')}${icon}</span>` +
     `<span class="bname">${esc(o.name)}</span><span class="bsub">${o.sub}</span></div>`
   );
@@ -105,7 +108,7 @@ function poisonRowHTML(g: Game, r: PoisonRow, i: number): string {
   if (r.kind === 'head') {
     const [x0, y, , h] = cellRect(i);
     const [x1, , w1] = cellRect(i + 1);
-    return `<div class="bcell phead" style="${at([x0, y, x1 + w1 - x0, h])}"><span class="bname">${esc(r.name)}</span></div>`;
+    return `<div class="bcell phead" style="${atPx([x0, y, x1 + w1 - x0, h])}"><span class="bname">${esc(r.name)}</span></div>`;
   }
   const attrs = r.line ? ` data-spell="${esc(r.line)}"` : r.stip ? ` data-stip="${esc(r.stip)}"` : '';
   const pending = r.cast !== 'none';
@@ -133,7 +136,7 @@ function poisonChance(g: Game, spell: SpellDef): string {
 function profCell(i: number, id: string, name: string, tag: string, skill: number, max: number, next: string, tip: string): string {
   const pct = Math.round((skill / max) * 100);
   return (
-    `<div class="bcell prof onbar" style="${at(cellRect(i))}" data-stip="${esc(tip)}" tabindex="0">` +
+    `<div class="bcell prof onbar" style="${atPx(cellRect(i))}" data-stip="${esc(tip)}" tabindex="0">` +
     `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${professionIcon(id)}" alt=""></span>` +
     `<span class="bname">${esc(name)}<small class="btag">${esc(tag)}</small></span>` +
     `<span class="bsub"><span class="pbar"><i style="width:${pct}%"></i></span> ${skill} / ${max}</span>` +
@@ -149,7 +152,7 @@ function profCell(i: number, id: string, name: string, tag: string, skill: numbe
 function professionsHTML(g: Game): string {
   const mine = PROFESSIONS.filter((id) => g.player.professions[id]);
   if (!mine.length && !craftsOf(g).length) {
-    return `<div class="bcell empty" style="${at(cellRect(0))}"><span class="bname">Aucun métier : l’entraîneur des métiers, en ville.</span></div>`;
+    return `<div class="bcell empty" style="${atPx(cellRect(0))}"><span class="bname">Aucun métier : l’entraîneur des métiers, en ville.</span></div>`;
   }
   const nextText = (nk: number | null, k: number, req: (n: number) => number, cost: (n: number) => number): string =>
     nk === null ? `${rankName(g.content, k)} : dernier rang` : `${rankName(g.content, nk)} : à ${req(nk)}, ${money(cost(nk))}`;
@@ -277,6 +280,9 @@ export function spellbookFramed(app: App, f: Art): string {
   }
   const [fx, fy, fw, fh] = FOOT_RECT;
   const half = Math.floor(fw / 2);
+  // The left text takes the whole strip while there are no buttons; it ends in « … » when too long, the tooltip holds it all.
+  const plain = foot.replace(/<[^>]+>/g, '');
+  const footTip = hint ? `${plain}. ${esc(hint)}` : plain;
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
@@ -285,8 +291,8 @@ export function spellbookFramed(app: App, f: Art): string {
     head +
     rowsHTML +
     // The foot strip: the text on the left half, the small buttons on the right half; the pager under it at the very bottom.
-    `<div class="bfoot" style="${at([fx, fy, half, fh])}"${hint ? ` data-stip="${esc(hint)}"` : ''}>${foot}</div>` +
-    (buttons ? `<div class="bfoot-b" style="${at([fx + half, fy, fw - half, fh])}">${buttons}</div>` : '') +
+    `<div class="bfoot" style="${atPx([fx, fy, buttons ? half : fw, fh])}" data-stip="${footTip.replace(/"/g, '&quot;')}">${foot}</div>` +
+    (buttons ? `<div class="bfoot-b" style="${atPx([fx + half, fy, fw - half, fh])}">${buttons}</div>` : '') +
     pager(page, count, A.rotation)
   );
 }

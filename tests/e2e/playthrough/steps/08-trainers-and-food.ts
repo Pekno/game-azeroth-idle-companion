@@ -11,6 +11,9 @@ export async function trainersAndFood(ctx: Ctx): Promise<void> {
   await expect(tabPage).toContainText('Favorise');
   await expect(tabPage.locator('[data-act="setRole"]')).toHaveCount(0);
   await expect(tabPage.locator('[data-act="resetTalents"]')).toBeDisabled();
+  // « Plus tard »: the spells still to come, each row blocked with its level.
+  await expect(tabPage.locator('.tsec', { hasText: 'Plus tard' })).toHaveCount(1);
+  await expect(tabPage).toContainText(/Niveau \d+ requis/);
   await page.mouse.move(5, 5);
   await onStage(page);
   await page.screenshot({ path: `${SHOTS}/10-trainer.png` });
