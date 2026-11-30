@@ -1,7 +1,7 @@
 import { bossShare } from './draws.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
-import { bestSlot, isCosmetic, isUpgrade } from './items.ts';
+import { bestSlot, isCosmetic, isUpgrade, type Dressed } from './items.ts';
 import { expectedDrops } from './loot-table.ts';
 import { dressed, memberGear } from './mate-gear.ts';
 import type { Game } from './game.ts';
@@ -41,11 +41,10 @@ export function farmDrops(content: Content, dj: DungeonDef): Map<string, number>
 }
 
 /** What a group stands to gain from a run of the dungeon: for each member, the sum of chance × gain over the drops that upgrade them. */
-export function farmGain(content: Content, group: readonly GuildMember[], dj: DungeonDef): number {
+export function farmGain(content: Content, group: readonly GuildMember[], dj: DungeonDef, persons: readonly Dressed[] = group.map((m) => dressed(content, m, memberGear(content, m)))): number {
   const drops = farmDrops(content, dj);
   let total = 0;
-  for (const m of group) {
-    const person = dressed(content, m, memberGear(content, m));
+  for (const person of persons) {
     for (const [id, chance] of drops) {
       const it = { ...content.items[id], id } as Item;
       if (!isUpgrade(person, it, content)) continue;
@@ -58,11 +57,12 @@ export function farmGain(content: Content, group: readonly GuildMember[], dj: Du
 /** The 5-player dungeon of the leader's level with the most to gain for the group (ties by the Rng); null when there is nothing left to gain. */
 export function farmDungeon(g: Game, r: Rng, group: readonly GuildMember[]): DungeonDef | null {
   const level = group[0]?.level ?? 0;
+  const persons = group.map((m) => dressed(g.content, m, memberGear(g.content, m)));
   const cands = g.content.dungeons.filter((d) => (d.size ?? 5) <= 5 && fitsOwn(d, level));
   let best = 0;
   let top: DungeonDef[] = [];
   for (const d of cands) {
-    const gain = farmGain(g.content, group, d);
+    const gain = farmGain(g.content, group, d, persons);
     if (gain > best) {
       best = gain;
       top = [d];

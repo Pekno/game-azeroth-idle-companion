@@ -348,7 +348,7 @@ export interface GuildMember extends Omit<MemberSave, 'gs'> {
   online: boolean;
   nextToggle: number;
   /** In a dungeon of their own (guild.ts): until that game time, and its name; not queued for the hero's places meanwhile. */
-  busy?: { until: number; what: string };
+  busy?: { until: number; what: string; farm?: boolean };
   /** The loyalty warning was said this session (under CONFIG.guild.warnBelowLoyalty; reset once back over it). */
   warned?: boolean;
 }
