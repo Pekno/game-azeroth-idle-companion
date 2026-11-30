@@ -91,6 +91,18 @@ describe('meleeOn', () => {
     expect(blows(f, boss)).toBeGreaterThan(0);
   });
 
+  it('never swings from two chains when it is off then on in the same tick', () => {
+    const base = raidFight();
+    base.f.advance(20_000);
+    const single = blows(base.f, base.boss);
+    const { f, boss } = raidFight();
+    f.meleeOff(boss);
+    f.meleeOn(boss);
+    f.advance(20_000);
+    expect(single).toBeGreaterThan(0);
+    expect(blows(f, boss)).toBeLessThanOrEqual(single + 2);
+  });
+
   it('does nothing for a creature whose melee is on', () => {
     const { f, boss } = raidFight();
     expect(boss.autoMelee).toBe(true);

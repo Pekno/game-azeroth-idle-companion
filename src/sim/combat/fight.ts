@@ -648,6 +648,9 @@ class FightImpl implements Fight {
     }
   }
 
+  /** The melee chains a script's `meleeOff` has ended (onSwing drops them), by creature: `meleeOn` restarts only what ended, so a chain still queued never doubles. */
+  private chainsEnded = new Map<Unit, Set<'main' | 'off'>>();
+
   /** A unit's white blows start now, as at a pull: a rogue out of stealth, a unit standing again. */
   private swingAgain(u: Unit): void {
     const st = u.stats;
@@ -830,7 +833,12 @@ class FightImpl implements Fight {
   private onSwing(u: Unit, hand: 'main' | 'off' | 'ranged'): void {
     const kind: EvKind = hand === 'main' ? 'swing' : hand === 'off' ? 'offSwing' : 'rangedSwing';
     // (A creature a script keeps out of melee, `meleeOff`: its white-blow chain ends.)
-    if (u.kind === 'mob' && !u.autoMelee && hand !== 'ranged') return;
+    if (u.kind === 'mob' && !u.autoMelee && hand !== 'ranged') {
+      let ended = this.chainsEnded.get(u);
+      if (!ended) this.chainsEnded.set(u, ended = new Set());
+      ended.add(hand);
+      return;
+    }
     if (this.blocked(u, kind)) return;
     refresh(u);
     // A disarmed creature's white blows wait for the end of the disarm (Riposte). A disarmed player goes on swinging: the main hand with
@@ -2543,12 +2551,16 @@ class FightImpl implements Fight {
 
   /**
    * `Fight.meleeOn`: undoes `meleeOff`, the creature's white-blow chains start again as a first swing's (`swingAgain`). Nothing when its melee
-   * was on. (A swing of the old chain still queued at that moment would run beside the new one: a script gives the gap seconds, as Onyxia's is.)
+   * was on. A chain whose swing is still queued (`meleeOff` then `meleeOn` before it fired) just goes on: only once every chain has ended
+   * does a new one start, so the creature never swings from two.
    */
   meleeOn(u: Unit): void {
     if (u.kind !== 'mob' || u.autoMelee) return;
     u.autoMelee = true;
-    if (u.alive && !u.idle && !this.over) this.swingAgain(u);
+    const ended = this.chainsEnded.get(u);
+    this.chainsEnded.delete(u);
+    const hands = (u.stats.mainHand ? 1 : 0) + (u.stats.offHand ? 1 : 0);
+    if (ended && ended.size >= hands && u.alive && !u.idle && !this.over) this.swingAgain(u);
   }
 
   /** `Fight.removeAura`: the auras of a spell off a unit. */
