@@ -103,6 +103,15 @@ describe('a person’s talents, by the same rules for everyone', () => {
     expect(buildVariant('Garde0', 2)).toBe(buildVariant('Garde0', 2));
   });
 
+  it('gives every DPS shaman, whatever their name, a non-empty set that holds Stormstrike at 60', () => {
+    for (const name of ['Brudin', 'Alvia', ...Array.from({ length: 30 }, (_, i) => `Shaman${i}`)]) {
+      const t = npcTalents(CONTENT, 'Chaman', 'dps', name, 60);
+      expect(spent(t), name).toBeGreaterThan(0);
+      const id = Object.values(CONTENT.talents).find((d) => d.name === 'Stormstrike')!.id;
+      expect(t[id], name).toBe(1);
+    }
+  });
+
   it('grows with the level: pointsAt(level) points, a legal set at every level 10 to 60', () => {
     for (const role of ['dps', 'tank'] as Role[]) {
       for (const name of ['Brudin', 'Garde0', 'Garde1', 'Garde2']) {

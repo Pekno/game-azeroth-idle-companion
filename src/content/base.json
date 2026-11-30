@@ -185,8 +185,8 @@
     "Chaman": {
       "color": "#0070dd",
       "hero": {
-        "nameF": "Chamane", "desc": "Un mystique qui parle aux éléments : il soigne le groupe ou foudroie l’ennemi, entouré de ses totems.", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["heal", "dps"],
-        "specs": { "heal": { "name": "Restauration", "stats": { "int": 1, "spi": 0.6, "sta": 0.3 }, "armor": 0 }, "dps": { "name": "Élémentaire", "stats": { "int": 1, "sta": 0.4, "spi": 0.4 }, "armor": 0 } },
+        "nameF": "Chamane", "desc": "Un mystique qui parle aux éléments : il soigne le groupe ou frappe l’ennemi de son arme imprégnée, entouré de ses totems.", "armor": "Cuir", "armorUp": { "armor": "Mailles", "level": 40 }, "roles": ["heal", "dps"],
+        "specs": { "heal": { "name": "Restauration", "stats": { "int": 1, "spi": 0.6, "sta": 0.3 }, "armor": 0 }, "dps": { "name": "Amélioration", "stats": { "str": 1, "agi": 0.7, "int": 0.4, "sta": 0.4 }, "armor": 0.5 } },
         "posture": { "kind": "imbue", "label": "Arme", "lines": ["Rockbiter Weapon", "Windfury Weapon", "Flametongue Weapon", "Frostbrand Weapon"], "defaults": { "dps": ["Rockbiter Weapon"], "heal": [] } },
         "totems": { "label": "Totems", "elements": {
           "earth": ["Earthbind Totem", "Stoneclaw Totem", "Strength of Earth Totem", "Stoneskin Totem", "Tremor Totem"],
@@ -196,17 +196,16 @@
         }, "defaults": { "dps": { "earth": ["Strength of Earth Totem", "Stoneskin Totem"], "fire": ["Searing Totem"], "water": ["Mana Spring Totem", "Healing Stream Totem"] }, "heal": { "earth": ["Stoneskin Totem"], "fire": ["Searing Totem"], "water": ["Healing Stream Totem", "Mana Spring Totem"] } }, "grouped": { "dps": { "air": ["Windfury Totem", "Grace of Air Totem"] }, "heal": { "water": ["Mana Spring Totem", "Healing Stream Totem"], "air": ["Windfury Totem", "Grace of Air Totem"] } }, "reserve": ["Mana Tide Totem"] },
         "rotations": {
           "heal": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"],
-          "dps": ["Lightning Shield", "Elemental Mastery", "Stormstrike", "Healing Wave", "Flame Shock", "Chain Lightning", "Earth Shock", "Lightning Bolt"]
+          "dps": ["Lightning Shield", "Stormstrike", "Healing Wave", "Flame Shock", "Earth Shock"]
         },
-        "talentLines": { "Nature's Swiftness": "push", "Elemental Mastery": "push", "Stormstrike": "push" },
+        "talentLines": { "Nature's Swiftness": "push", "Stormstrike": "push" },
         "builds": {
           "heal": [
             { "picks": ["Improved Healing Wave:5", "Tidal Focus:5", "Totemic Focus:5", "Ancestral Healing:3", "Nature's Guidance:3", "Healing Grace:3", "Restorative Totems:5", "Tidal Mastery:5", "Healing Way:3", "Nature's Swiftness:1", "Purification:5", "Mana Tide Totem:1", "Ancestral Knowledge:5", "Guardian Totems:2"], "rotation": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"] },
             { "picks": ["Improved Healing Wave:5", "Tidal Focus:5", "Totemic Focus:5", "Ancestral Healing:3", "Nature's Guidance:3", "Healing Grace:3", "Restorative Totems:5", "Tidal Mastery:5", "Healing Way:3", "Nature's Swiftness:1", "Purification:5", "Mana Tide Totem:1", "Convection:5", "Concussion:2"], "rotation": ["Lightning Shield", "Nature's Swiftness", "Chain Heal", "Healing Wave", "Lesser Healing Wave", "Flame Shock", "Earth Shock", "Lightning Bolt"] }
           ],
           "dps": [
-            { "picks": ["Convection:5", "Concussion:5", "Elemental Focus:1", "Call of Thunder:5", "Reverberation:5", "Elemental Warding:3", "Call of Flame:3", "Elemental Devastation:3", "Elemental Fury:1", "Lightning Mastery:5", "Elemental Mastery:1", "Improved Healing Wave:5", "Tidal Focus:5", "Totemic Focus:4"], "rotation": ["Lightning Shield", "Elemental Mastery", "Healing Wave", "Flame Shock", "Chain Lightning", "Earth Shock", "Lightning Bolt"] },
-            { "picks": ["Ancestral Knowledge:5", "Thundering Strikes:5", "Guardian Totems:2", "Improved Lightning Shield:3", "Enhancing Totems:2", "Anticipation:5", "Two-Handed Axes and Maces:1", "Flurry:5", "Toughness:4", "Elemental Weapons:3", "Parry:1", "Weapon Mastery:5", "Stormstrike:1", "Convection:5", "Concussion:4"], "rotation": ["Lightning Shield", "Stormstrike", "Healing Wave", "Flame Shock", "Chain Lightning", "Earth Shock", "Lightning Bolt"] }
+            { "picks": ["Ancestral Knowledge:5", "Thundering Strikes:5", "Guardian Totems:2", "Improved Lightning Shield:3", "Enhancing Totems:2", "Anticipation:5", "Two-Handed Axes and Maces:1", "Flurry:5", "Toughness:4", "Elemental Weapons:3", "Parry:1", "Weapon Mastery:5", "Stormstrike:1", "Convection:5", "Concussion:4"], "rotation": ["Lightning Shield", "Stormstrike", "Healing Wave", "Flame Shock", "Earth Shock"] }
           ]
         }
       }
