@@ -20,7 +20,7 @@ const hash = (g: ReturnType<typeof game>): string => createHash('sha1').update(f
 const zone = CONTENT.zones.find((z) => z.id === START)!;
 const rare = zoneRares(zone)[0];
 const save = (): ReturnType<typeof saveWith> =>
-  saveWith({ zone: START, level: zone.maxLevel, xp: 0, settings: { ...saveWith().settings, autoTravel: true }, rareDown: { [rare.id]: RARE_LEFT_MS } });
+  saveWith({ role: 'heal', zone: START, level: zone.maxLevel, xp: 0, settings: { ...saveWith().settings, autoTravel: true }, rareDown: { [rare.id]: RARE_LEFT_MS } });
 
 describe('a replayed climb session', () => {
   const g = game(SEED, save());

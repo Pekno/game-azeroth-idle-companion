@@ -20,6 +20,7 @@ import type { SpellDef } from '../../src/content/types.ts';
 import type { PvpEnemy } from '../../src/sim/pvp.ts';
 import { NO_POSTURE, activePosture, applyPosture, approachK, demonOf, formOfSpell, postureLines, postureOptions, postureSpell, resolvePosture, stealthSlow, wantedPosture } from '../../src/sim/posture.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
+import { classRoles } from '../../src/sim/hero.ts';
 import type { ClassId, Mate, Role } from '../../src/sim/types.ts';
 
 /*
@@ -31,8 +32,11 @@ import type { ClassId, Mate, Role } from '../../src/sim/types.ts';
 const MIN = 60_000;
 
 /** A hero of the class at the level, in a doll of blues, whose road is fights only (the engine's fights are the monsters' own). */
+/** The class's default spec before the damage default (#26): heal, else tank, else dps. */
+const oldRole = (cls: ClassId): Role => { const r = classRoles(CONTENT, cls); return r.includes('heal') ? 'heal' : r.includes('tank') ? 'tank' : 'dps'; };
+
 function fighter(cls: ClassId, level: number, over: object = {}, seed = 31, race = 'humain'): Game {
-  const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), level, equipment: dollOf(CONTENT, cls, level, 'blue'), ...over } });
+  const g = new Game({ content: CONTENT, seed, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, role: oldRole(cls) }), level, equipment: dollOf(CONTENT, cls, level, 'blue', oldRole(cls)), ...over } });
   g.settings.invitePolicy = 'none';
   g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
   g.takeEvents();

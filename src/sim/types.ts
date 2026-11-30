@@ -533,7 +533,7 @@ export interface Player {
   trips: number;
   /**
    * The hero's spec: the one role they play best, one of their class's roles (hero.ts classRoles). It values their items
-   * (items.ts roleFit), sets their solo style and their seat in groups. The default is the class's solo style (soloStyle).
+   * (items.ts roleFit), sets their solo style and their seat in groups. The default is the class's damage role (soloStyle).
    */
   role: Role;
   /** How many times the hero forgot their talents at the class trainer (the price climbs with it; changing role is free). */

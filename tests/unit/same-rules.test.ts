@@ -27,7 +27,7 @@ import type { ClassId, Mate, Role } from '../../src/sim/types.ts';
 const MIN = 60_000;
 
 const hero = (level = 40, cls: ClassId = 'Guerrier', race = 'orc', over: object = {}, seed = 7): Game => {
-  const g = new Game({ seed, content: CONTENT, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), zone: 'zone:44', level, equipment: dollOf(CONTENT, cls, level, 'green'), outingSteps: 30, ...over } });
+  const g = new Game({ seed, content: CONTENT, combatLog: true, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Guerrier' ? { role: 'tank' as const } : {}) }), zone: 'zone:44', level, equipment: dollOf(CONTENT, cls, level, 'green', cls === 'Guerrier' ? 'tank' : undefined), outingSteps: 30, ...over } });
   g.settings.invitePolicy = 'none';
   g.takeEvents();
   return g;

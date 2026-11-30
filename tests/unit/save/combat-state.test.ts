@@ -130,9 +130,9 @@ describe('the hero’s spec in the save (no version bump)', () => {
     expect(saved).toMatchObject({ role: 'dps', respecs: 2 });
     expect(sanitizeV4(saved, DEFAULTS, CONTENT)).toMatchObject({ role: 'dps', respecs: 2 });
     // A new hero: the default spec, no respec; newSave keeps the chosen role.
-    expect(DEFAULTS).toMatchObject({ role: 'heal', respecs: 0 });
+    expect(DEFAULTS).toMatchObject({ role: 'dps', respecs: 0 });
     expect(newSave(CONTENT, { name: 'Brudin', race: 'nain', cls: 'Paladin', role: 'tank' }).role).toBe('tank');
-    expect(createPlayer(CONTENT, newSave(CONTENT, { name: 'Brudin', race: 'nain', cls: 'Guerrier' })).role).toBe('tank');
+    expect(createPlayer(CONTENT, newSave(CONTENT, { name: 'Brudin', race: 'nain', cls: 'Guerrier' })).role).toBe('dps');
   });
 
   it('drops bad values: a role of ROLES (else the class’s default spec), a whole respec count', () => {
@@ -146,7 +146,7 @@ describe('the hero’s spec in the save (no version bump)', () => {
     const old: Record<string, unknown> = { ...DEFAULTS, cls: 'Guerrier' };
     delete old.role;
     delete old.respecs;
-    expect(sanitizeV4(old, DEFAULTS, CONTENT)).toMatchObject({ role: 'tank', respecs: 0 });
+    expect(sanitizeV4(old, DEFAULTS, CONTENT)).toMatchObject({ role: 'dps', respecs: 0 });
     expect(sanitizeV4(old, DEFAULTS)).toMatchObject({ respecs: 0 });
   });
 });

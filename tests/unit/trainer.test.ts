@@ -310,7 +310,7 @@ describe('the rotation bar', () => {
   });
 
   it('a respec brings the bar back to the new spec’s rotation, and says so', () => {
-    const g = new Game({ content: CONTENT, seed: 8, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'elfe-de-la-nuit', cls: 'Druide' }), level: 20, gold: 100_000 } });
+    const g = new Game({ content: CONTENT, seed: 8, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'elfe-de-la-nuit', cls: 'Druide', role: 'heal' }), level: 20, gold: 100_000 } });
     g.settings.invitePolicy = 'none';
     g.dispatch({ type: 'removeSlot', slot: 0 });
     expect(g.player.bar).not.toBeNull();

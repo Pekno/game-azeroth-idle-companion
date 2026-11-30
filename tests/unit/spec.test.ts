@@ -5,7 +5,7 @@ import { Game } from '../../src/sim/game.ts';
 import { equipMember } from '../../src/sim/guild.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { gearScoreOf } from '../../src/sim/mate-gear.ts';
-import { classRoles, heroKit, soloStyle } from '../../src/sim/hero.ts';
+import { classRoles, heroKit, playableClasses, soloStyle } from '../../src/sim/hero.ts';
 import { fitScore, gearScore, isUpgrade, makeItem, roleFit, wants } from '../../src/sim/items.ts';
 import { choose, rollsStep, spawnRoll, type RollPlan } from '../../src/sim/loot.ts';
 import { companionMate, guildMate, meMate, newMember } from '../../src/sim/members.ts';
@@ -243,11 +243,12 @@ describe('the spec', () => {
     expect(game(1, { cls: 'Paladin', role: 'dps' }).hero).toMatchObject({ role: 'dps', style: 'dps' });
     expect(game(1, { cls: 'Guerrier', role: 'tank' }).hero).toMatchObject({ role: 'tank', style: 'tank' });
     const def = (cls: ClassId) => heroKit(CONTENT, cls, 'humain').role;
-    expect(def('Guerrier')).toBe('tank');
-    expect(def('Paladin')).toBe('heal');
-    expect(def('Prêtre')).toBe('heal');
+    expect(def('Guerrier')).toBe('dps');
+    expect(def('Paladin')).toBe('dps');
+    expect(def('Prêtre')).toBe('dps');
+    for (const c of playableClasses(CONTENT)) expect(def(c)).toBe('dps');
     expect(def('Mage')).toBe('dps');
-    expect(soloStyle(classRoles(CONTENT, 'Paladin'))).toBe('heal');
+    expect(soloStyle(classRoles(CONTENT, 'Paladin'))).toBe('dps');
     // A role the class doesn't play falls back to the default spec.
     expect(heroKit(CONTENT, 'Mage', 'humain', 'm', 'heal').role).toBe('dps');
     expect(game(1, { cls: 'Mage', role: 'heal' }).player.role).toBe('dps');

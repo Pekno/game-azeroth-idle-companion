@@ -49,7 +49,9 @@ const BOUND: Record<ClassId, number> = {
 
 /** The class's gap: the estimate over the engine's mean time to kill, minus 1. */
 function gapOf(cls: ClassId): { est: number; sim: number; gap: number } {
-  const role = soloStyle(classRoles(CONTENT, cls));
+  const roles = classRoles(CONTENT, cls);
+  // The role the class levelled on before the damage default (#26): heal, else tank, else dps; the bounds were measured there.
+  const role = roles.includes('heal') ? 'heal' : roles.includes('tank') ? 'tank' : soloStyle(roles);
   const save = { cls, race: RACE_OF[cls], level: LEVEL, role, equipment: dollOf(CONTENT, cls, LEVEL, 'green', role) };
   // The zone a green-geared hero of the level is sent to (the builds cell's: tools/balance/lib.ts gearHero).
   const g = game(1, { ...save, zone: suggestZone(game(1, save)).id });
