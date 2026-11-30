@@ -133,10 +133,21 @@ function liveUnit(g: Game, fight: Fight, m: Mate): Unit | undefined {
   return undefined;
 }
 
-/** A partner's auras, as the hero's: live in a fight, else the standing set; none for someone down, gone, or out of a wiped run. */
+/** Is the member a spirit of Redemption now (down, but acting for his window): the frames read « Esprit » instead of « Mort ». */
+export function isSpirit(g: Game, m: Mate): boolean {
+  const live = liveFight(g);
+  const unit = live && liveUnit(g, live, m);
+  return !!unit && !unit.alive && (unit.spirit ?? 0) > live.now;
+}
+
+/** A partner's auras, as the hero's: live in a fight, else the standing set; none for someone down, gone, or out of a wiped run (a spirit of Redemption keeps his buff, with its timer). */
 export function mateAuras(g: Game, m: Mate): AuraView[] {
   if (m.me) return heroAuras(g);
   const r = g.mode === 'dungeon' ? g.run : null;
+  if (!m.gone && isSpirit(g, m)) {
+    const live = liveFight(g)!;
+    return viewsOf(g, live, liveUnit(g, live, m)!.auras.filter((a) => a.kind === 'spirit'), 'party');
+  }
   if (m.gone || m.hp <= 0 || r?.mode === 'ghost' || r?.mode === 'dead') return [];
   const live = liveFight(g);
   const unit = live && liveUnit(g, live, m);

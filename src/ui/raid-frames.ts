@@ -4,6 +4,7 @@ import type { PowerKind } from '../content/types.ts';
 import { raidGroups } from '../sim/raid.ts';
 import type { Run } from '../sim/run.ts';
 import type { Mate } from '../sim/types.ts';
+import { isSpirit } from '../sim/auras.ts';
 import { esc, RL } from './kit.ts';
 import type { App } from './types.ts';
 
@@ -66,8 +67,9 @@ export function raidFrameBars(app: App, r: Run, fillPower: (el: HTMLElement, p: 
   cells.forEach((el) => {
     const m = seats[Number(el.dataset.seat)];
     if (!m) return;
-    const down = wiped || m.hp <= 0;
-    const hp = down ? 0 : Math.max(0, C.shownHp(m) ?? m.hp);
+    const sp = !wiped && isSpirit(g, m);
+    const down = !sp && (wiped || m.hp <= 0);
+    const hp = sp ? 100 : down ? 0 : Math.max(0, C.shownHp(m) ?? m.hp);
     const fill = el.children[0] as HTMLElement;
     const text = el.children[2] as HTMLElement;
     const power = el.children[3] as HTMLElement;
