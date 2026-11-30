@@ -3,6 +3,8 @@ import { rezTarget } from '../../src/sim/combat/rotation.ts';
 import { SCRIPTS } from '../../src/sim/combat/talent-scripts/index.ts';
 import type { Fight, Unit } from '../../src/sim/combat/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { game } from './helpers/content.ts';
+import { fingerprint, simulate } from '../../src/sim/headless.ts';
 import { dummy, fightOf, hero, mate } from './helpers/combat.ts';
 
 /*
@@ -74,13 +76,28 @@ describe('Spirit of Redemption', () => {
     expect(f.over).toBe('wipe');
   });
 
-  it('a foe with the spirit as the only one left is no stall: the fight ends', () => {
+  it('the last standing member of the party falling during the window is a wipe, and ends the spirit', () => {
     const { f, p, tank, foe } = scene();
     fall(f, tank, foe);
     expect(f.over).toBeNull();
     fall(f, p, foe);
     expect(f.over).toBe('wipe');
     expect(p.spirit).toBeUndefined();
+  });
+
+  it('a spirit with nobody to heal and a full party has no target: no throw, no heal, and his end still comes', () => {
+    const tank = hero('Guerrier', 40, 'tank');
+    const p = priest();
+    const foe = dummy(40, { hp: 1e9, dmg: [0, 0] });
+    const f = fightOf([tank, p], [foe], 5);
+    tank.hp = tank.stats.hpMax;
+    fall(f, p, foe);
+    const at = f.now;
+    f.advance(at + MS + 500);
+    const heals = f.log.filter((r) => r.kind === 'heal' && r.by === p.id && r.t > at);
+    expect(heals.map((r) => [r.to, r.amount])).toEqual([]);
+    expect(f.log.filter((r) => r.kind === 'spiritEnd' && r.to === p.id).length).toBe(1);
+    expect(f.over).toBeNull();
   });
 
   it('a priest without the talent just falls', () => {
@@ -102,5 +119,14 @@ describe('Spirit of Redemption', () => {
       return JSON.stringify(f.log);
     };
     expect(run()).toBe(run());
+  });
+
+  it('a seeded simulate() run is the same twice with the spirit code in the engine', () => {
+    const once = () => {
+      const g = game(7);
+      simulate(g, 20_000, {});
+      return fingerprint(g);
+    };
+    expect(once()).toBe(once());
   });
 });
