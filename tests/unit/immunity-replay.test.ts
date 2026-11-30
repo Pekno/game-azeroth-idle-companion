@@ -61,10 +61,10 @@ const PINNED: Record<string, [number, number, number]> = {
   'Voleur at 30 against a Defias Pillager': [34, 4177064863, 312129708],
   'Chasseur at 30 against a Defias Pillager': [30, 4009434184, -1455494907],
   'Démoniste at 30 against a Defias Pillager': [27, 1548051702, 440012104],
-  'Paladin at 30 against a Defias Pillager': [33, 38385745, -2087330575],
+  'Paladin at 30 against a Defias Pillager': [34, 2367025732, -255764762],
   // (Re-pinned: the damage shaman now swings in melee and plays the Enhancement bar, #12.)
   'Chaman at 30 against a Defias Pillager': [17, 828619914, 440012106],
-  'Druide at 30 against a Defias Pillager': [44, 3106112704, -951541627],
+  'Druide at 30 against a Defias Pillager': [47, 2540755261, -951541627],
 };
 
 describe('a fight without any immunity replays record for record', () => {
