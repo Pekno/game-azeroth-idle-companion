@@ -3379,7 +3379,7 @@ export function zoneStep(g: Game, dt: number): void {
         break;
       }
       // On a mount, the road between two steps goes by faster (mount.ts). The walk regenerates life and mana (regen.ts).
-      walkRegen(g, dt, stepWaitMs(g));
+      walkRegen(g, dt);
       // The road walked out, on foot's scale (the way home walks it back: homeWalkMs): this tick's share of the walk, so a whole walk
       // adds exactly zone.pace.waitMs.
       z.walked += Math.max(0, Math.min(z.t, stepWaitMs(g)) - Math.max(0, z.t - dt)) * roadK(g);
