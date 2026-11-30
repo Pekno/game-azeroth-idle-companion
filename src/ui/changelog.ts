@@ -28,6 +28,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.183.0',
+    date: '2026-11-30',
+    title: 'Résurrections plus longues, territoires sur la carte et chasseur face aux joueurs ennemis',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Les joueurs ennemis qui combattent à distance (lanceurs de sorts, soigneurs, tireurs) restent à distance : ton chasseur continue de tirer sur eux au lieu de passer au corps à corps.',
+          'La carte du monde indique le territoire de chaque zone : (Contesté), (Alliance) ou (Horde).',
+          'Un soigneur encore debout ressuscite les morts sur place, un par un, en 10 s chacun (au lieu de 1,5 s pour tous).',
+          'La barre de sortie affiche le temps restant d’une course de fantôme ou d’une résurrection.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-11-30',
     title: 'Estimation des combats plus juste, barre automatique et Fear Ward',

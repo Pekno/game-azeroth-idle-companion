@@ -1,2 +1,0 @@
-- Les lanceurs de sorts et soigneurs ennemis restent à distance : ton chasseur continue de tirer sur eux.
-- La carte du monde indique le territoire de chaque zone : (Contesté), (Alliance) ou (Horde).
