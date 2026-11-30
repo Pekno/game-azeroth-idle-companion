@@ -43,7 +43,7 @@
 .mframed canvas{image-rendering:pixelated}
 .mside{position:absolute;width:318px;display:flex;flex-direction:column;gap:6px;padding:6px 8px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated}
 /* the grid's cells: a learned spell, its icon, its one-line name and its small print (the full name is in the tooltip) */
-.bcell{position:relative;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 6px;padding:2px 4px;box-sizing:border-box;color:#2a1904;font-size:13px;line-height:1.1;overflow:hidden;text-shadow:0 1px 0 rgba(255,228,170,.35);box-shadow:inset 0 -1px 0 rgba(70,40,8,.45);cursor:pointer}
+.bcell{position:absolute;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:0 6px;padding:2px 4px;box-sizing:border-box;color:#2a1904;font-size:13px;line-height:1.1;overflow:hidden;text-shadow:0 1px 0 rgba(255,228,170,.35);box-shadow:inset 0 -1px 0 rgba(70,40,8,.45);cursor:pointer}
 .bcell:hover{background:rgba(255,236,170,.25)}
 .bcell .bwell{width:32px;height:32px}
 .bcell .bwell .bw{width:32px;height:32px}
@@ -60,8 +60,8 @@
 .bbadge{color:#5a3b12}
 .bbadge.on{color:#1d5a0c}
 /* the foot strip: the text on the left half, the small buttons on the right half */
-.bfoot{display:flex;flex-wrap:wrap;align-content:center;gap:0 8px;overflow:hidden;font-size:10px;line-height:12px;color:#2a1904;text-shadow:0 1px 0 rgba(255,228,170,.35)}
-.bfoot b{font-weight:400;color:#8a3a00}
+.bfoot{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:10px;line-height:22px;color:#2a1904;text-shadow:0 1px 0 rgba(255,228,170,.35)}
+.bfoot b{font-weight:400;color:#8a3a00;margin-right:4px}
 .bfoot-b{display:flex;align-items:center;justify-content:flex-end;gap:4px}
 .bfoot-b .bact{width:64px}
 /* the ghost of a spell dragged out of the book or the bar (ui/spell-drag.ts) */

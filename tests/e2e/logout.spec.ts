@@ -49,7 +49,7 @@ test('Déconnexion goes back to the character select without reloading the page,
   await expect(page.locator('#wBag .bslot').first()).toBeVisible();
   await page.keyboard.press('k');
   await expect(page.locator('#wSpell')).toBeVisible();
-  await expect(page.locator('#wSpell .brow').first()).toBeVisible();
+  await expect(page.locator('#wSpell .bcell').first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/logout-2-back.png` });
   // The new game plays, the old one stays still; one key press toggles a window once (no listener of the first game left).
   const t1 = await page.evaluate(() => (window as any).__ga.game.time as number);

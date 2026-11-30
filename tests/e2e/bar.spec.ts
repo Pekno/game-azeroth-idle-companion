@@ -303,3 +303,43 @@ test('the minimap’s profession buttons: none, then one per craft, each opening
   await expect(trade.locator('.ftab.on')).toHaveText('Fonderie');
   expect(errors).toEqual([]);
 });
+
+// The spellbook on « Général » (a mage) and « Totems » (a shaman) at both ends of the screen's width: the band of tabs fits its
+// frame, the cells and the foot stay inside it, no text of the foot runs under its buttons.
+for (const { w, tag } of WIDTHS) {
+  for (const [cls, tab] of [['Mage', 'general'], ['Chaman', 'totems']] as const) {
+    test(`the spellbook, ${cls} on « ${tab} », at ${tag}`, async ({ page }) => {
+      test.setTimeout(240_000);
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.setViewportSize({ width: w, height: 720 });
+      await enter(page, cls, 30);
+      await page.keyboard.press('k');
+      const book = page.locator('#wSpell');
+      await expect(book).toBeVisible();
+      await book.locator(`.ftab[data-tab="${tab}"]`).click();
+      await expect(book.locator('.bcell').first()).toBeVisible();
+      const box = (await book.boundingBox())!;
+      const inside = async (sel: string): Promise<void> => {
+        for (const el of await book.locator(sel).all()) {
+          const b = (await el.boundingBox())!;
+          expect(b.x).toBeGreaterThanOrEqual(box.x - 1);
+          expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
+          expect(b.y + b.height).toBeLessThanOrEqual(box.y + box.height + 1);
+        }
+      };
+      await inside('.ftab');
+      await inside('.bcell');
+      await inside('.bfoot, .bfoot-b');
+      const tabs = (await book.locator('.bhead').boundingBox())!;
+      const band = (await book.locator('.ftabs').boundingBox())!;
+      expect(band.x + band.width).toBeLessThanOrEqual(tabs.x + tabs.width + 1);
+      const l = await book.locator('.bfoot').boundingBox();
+      const r = (await book.locator('.bfoot-b').count()) ? await book.locator('.bfoot-b').boundingBox() : null;
+      if (l && r) expect(l.x + l.width).toBeLessThanOrEqual(r.x + 1);
+      await page.mouse.move(5, 5);
+      await page.screenshot({ path: `${SHOTS}/31-spellbook-${cls}-${tag}.png` });
+      expect(errors).toEqual([]);
+    });
+  }
+}

@@ -44,25 +44,23 @@ test('a rogue picks a poison for a hand in the spellbook, the hero casts it, the
   await expect(win).toBeVisible();
   await win.getByRole('tab', { name: 'Poisons' }).click();
   await expect(win.getByRole('tab', { name: 'Poisons', selected: true })).toBeVisible();
-  // A hand per page (Par défaut, five lines, Aucun and its heading: eight rows each, sixteen do not fit one page of eleven).
+  // A hand per page, its heading across both columns. Only learned lines get a cell: at level 24 Instant, Crippling (20) and
+  // Mind-numbing (24); Deadly (30) and Wound (32) wait in the trainer's « Plus tard ».
   await expect(win.locator('.phead')).toHaveCount(1);
   await expect(win.locator('.phead')).toContainText('Main droite');
   await expect(win.locator('.bpage')).toContainText('Page 1 / 2');
-  // At level 24 Instant, Crippling (20) and Mind-numbing (24) are learned; Deadly (30) and Wound (32) are locked rows.
-  for (const line of ['Instant Poison', 'Deadly Poison', 'Crippling Poison', 'Mind-numbing Poison', 'Wound Poison']) await expect(win.locator(`[data-spell="${line}"]`)).toHaveCount(1);
-  await expect(win.locator('.brow.pz')).toHaveCount(7);
-  await expect(win.locator('.brow.pz.locked')).toHaveCount(2);
-  await expect(win.locator('[data-spell="Wound Poison"]')).toHaveClass(/locked/);
-  await expect(win.locator('[data-spell="Wound Poison"] [data-book="poison"]')).toHaveCount(0);
-  await expect(win.locator('[data-spell="Mind-numbing Poison"]')).not.toHaveClass(/locked/);
+  for (const line of ['Instant Poison', 'Crippling Poison', 'Mind-numbing Poison']) await expect(win.locator(`.bcell[data-spell="${line}"]`)).toHaveCount(1);
+  for (const line of ['Deadly Poison', 'Wound Poison']) await expect(win.locator(`[data-spell="${line}"]`)).toHaveCount(0);
+  await expect(win.locator('.bcell.choice')).toHaveCount(5);
+  await expect(win.locator('.bcell.locked')).toHaveCount(0);
   await expect(win.locator('[data-spell="Instant Poison"]')).toContainText('20 % de chances');
-  await expect(win.locator('.brot')).toContainText('Poisons :');
+  await expect(win.locator('.bfoot')).toContainText('Poisons :');
   const fits = async (): Promise<void> => {
     const box = (await win.boundingBox())!;
     const overflow = await win.evaluate((el) => ({ x: el.scrollWidth - el.clientWidth, y: el.scrollHeight - el.clientHeight }));
     expect(overflow.x).toBeLessThanOrEqual(1);
     expect(overflow.y).toBeLessThanOrEqual(1);
-    for (const row of await win.locator('.brow').all()) {
+    for (const row of await win.locator('.bcell').all()) {
       const b = (await row.boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(box.x);
       expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width + 1);
@@ -74,7 +72,7 @@ test('a rogue picks a poison for a hand in the spellbook, the hero casts it, the
   // The off hand's page.
   await win.locator('[data-book="next"]').click();
   await expect(win.locator('.phead')).toContainText('Main gauche');
-  await expect(win.locator('.brow.pz')).toHaveCount(7);
+  await expect(win.locator('.bcell.choice')).toHaveCount(5);
   await fits();
   await page.screenshot({ path: `${SHOTS}/26-poisons-offhand.png` });
   await win.locator('[data-book="prev"]').click();
@@ -100,7 +98,7 @@ test('a rogue picks a poison for a hand in the spellbook, the hero casts it, the
   await expect.poll(() => page.evaluate(() => { const z = (window as any).__ga.game; return z.zone.cast === null && z.zone.poisons.main !== null; }), { timeout: 60_000 }).toBe(true);
   await page.evaluate(() => (window as any).__ga.setSpeed(0));
   await expect(win.locator('[data-book="poison"]').first()).toBeAttached();
-  const chosen = win.locator('.brow.onbar', { hasText: 'Poison instantané' }).first();
+  const chosen = win.locator('.bcell.onbar', { hasText: 'Poison instantané' }).first();
   await expect(chosen).toContainText('Choisi');
   await page.screenshot({ path: `${SHOTS}/26-poisons-chosen.png` });
   // The tooltip of the line says what the proc does.
