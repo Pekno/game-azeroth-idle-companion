@@ -19,7 +19,7 @@ import { pricedFor } from '../../src/sim/rep.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { createRun, recruitable, type Run } from '../../src/sim/run.ts';
 import { durOf, xpToLevel } from '../../src/sim/scale.ts';
-import { fallenMs, ghostRunMs, heroGhost, type ZoneFight } from '../../src/sim/zone.ts';
+import { fallenMs, ghostRunMs, heroGhost, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
 import { masteryOf } from '../../src/sim/mastery.ts';
 import { isGoodTrait, type ClassId, type GuildMember, type Item, type Mate, type RecruitPolicy, type Role, type Trait } from '../../src/sim/types.ts';
 
@@ -773,6 +773,78 @@ describe('partial deaths in the zone', () => {
     expect(fallenMs(g)).toBe(CONFIG.zone.death.rezCastMs);
     play(g, () => g.zone.phase !== 'fallen');
     expect(dps.hp).toBe(CONFIG.zone.death.rezAt);
+  });
+
+  it('a healing hero raises two fallen partners one cast at a time, the pile held until the last stands', () => {
+    const { g } = fightWith([['tank', 'Bouclidur'], ['dps', 'Flèchevive']], 'Druide', 'elfe-de-la-nuit');
+    reset(g);
+    const [, a, b] = g.group;
+    const cast = CONFIG.zone.death.rezCastMs;
+    const tick = CONFIG.tickMs;
+    fell(g, a);
+    fell(g, b);
+    play(g, () => g.zone.phase === 'fallen');
+    // (The tank may fall first or second: the group's order is the order of the bodies.)
+    expect(a.hp).toBe(0);
+    expect(b.hp).toBe(0);
+    expect(waitLeftMs(g)).toBeGreaterThan(2 * cast - 4 * tick);
+    const outing = g.zone.outing;
+    const fight = g.zone.fight;
+    const pile = g.loot!;
+    const t0 = pile.t;
+    expect(pile.held).toBe(true);
+    let ticks = 0;
+    while (a.hp <= 0) {
+      g.step();
+      ticks++;
+      expect(g.zone.phase).toBe('fallen');
+      expect(g.zone.outing).toBe(outing);
+      expect(g.zone.fight).toBe(fight);
+    }
+    expect(Math.abs(ticks * tick - cast)).toBeLessThanOrEqual(2 * tick);
+    expect(a.hp).toBe(CONFIG.zone.death.rezAt);
+    expect(b.hp).toBe(0);
+    expect(g.zone.phase).toBe('fallen');
+    expect(g.zone.rezzed).toBeFalsy();
+    expect(waitLeftMs(g)).toBeGreaterThan(cast - 4 * tick);
+    expect(waitLeftMs(g)).toBeLessThanOrEqual(cast);
+    while (b.hp <= 0) {
+      g.step();
+      ticks++;
+      expect(g.zone.phase === 'fallen' || b.hp > 0).toBe(true);
+      expect(g.zone.outing).toBe(outing);
+      if (b.hp <= 0) expect(g.loot?.t).toBe(t0);
+    }
+    expect(Math.abs(ticks * tick - 2 * cast)).toBeLessThanOrEqual(4 * tick);
+    expect(g.zone.phase).toBe('loot');
+    expect(g.zone.rezzed).toBe(true);
+    expect(g.loot!.held).toBe(false);
+  });
+
+  it('a living healer partner raises the fallen hero first, after one cast', () => {
+    const { g } = fightWith([['heal', 'Soigneur'], ['dps', 'Flèchevive']]);
+    reset(g);
+    const [me, , dps] = g.group;
+    fell(g, me);
+    fell(g, dps);
+    play(g, () => g.zone.phase === 'fallen');
+    expect(heroGhost(g)).toBe(false);
+    let ticks = 0;
+    while (me.hp <= 0) {
+      g.step();
+      ticks++;
+    }
+    expect(Math.abs(ticks * CONFIG.tickMs - CONFIG.zone.death.rezCastMs)).toBeLessThanOrEqual(2 * CONFIG.tickMs);
+    expect(me.hp).toBe(CONFIG.zone.death.rezAt);
+    expect(dps.hp).toBe(0);
+  });
+
+  it('the wait is nil on the road and the ghost run in phase dead', () => {
+    const { g } = fightWith([['tank', 'Bouclidur']]);
+    expect(waitLeftMs(g)).toBe(0);
+    g.zone.phase = 'dead';
+    g.zone.t = 1000;
+    expect(waitLeftMs(g)).toBe(Math.max(0, ghostRunMs(g) - 1000));
   });
 
   it('everyone down is a wipe: the group is beaten and the ghosts run', () => {
