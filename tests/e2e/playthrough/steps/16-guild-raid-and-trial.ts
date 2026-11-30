@@ -134,16 +134,26 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(trialPane).toContainText('Dit d’elle-même : «');
   await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
   await expect(guildWin.locator('[data-kick]')).toHaveText('Rejeter');
+  await expect(trialRow.locator('.gev')).toHaveCount(0);
+  await expect(trialRow.locator('.gevb')).toHaveCount(0);
   await guildWin.locator('[data-audit]').click();
   await expect(guildWin.locator('[data-audit]')).toHaveText('Arrêter l’évaluation');
   await expect(trialPane).toContainText('en cours');
-  await expect(trialPane).toContainText('route 1,5 %/min · boss de donjon +10 % · boss de raid +20 %');
+  await expect(trialRow.locator('.gev')).toHaveCount(1);
+  await expect(trialRow.locator('.gev')).toHaveAttribute('title', /^En évaluation : \d+ %$/);
+  await expect(trialRow.locator('.gn .gtri + .gev')).toHaveCount(1);
+  await expect(trialRow.locator('.gevb')).toHaveAttribute('title', /^Évaluation : \d+ %$/);
+  await expect(trialPane.locator('.pname .gev')).toHaveCount(1);
+  await page.mouse.move(5, 5);
+  await page.screenshot({ path: `${SHOTS}/02-window-guild-evaluating.png` });
+  await expect(trialPane).toContainText('en route avec toi 1,5 %/min · boss de donjon +10 % · boss de raid +20 %');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-trial.png` });
   // 70 % of knowledge: the word in the list, a range of 15 in the pane (the number only at 100).
   await page.evaluate(() => { const g = (window as any).__ga.game; g.member('Ysolde').insight = 70; g.touch('guild'); });
   await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*(débutant|moyen|correct|bon|excellent) · \d+–\d+/);
   await expect(trialRow.locator('.gl').nth(2)).toHaveText(/^(débutant|moyen|correct|bon|excellent)$/);
+  await expect(trialRow.locator('.gevb')).toHaveAttribute('title', 'Évaluation : 70 %');
   await expect(guildWin.locator('[data-train]')).toHaveCount(0);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-trial-range.png` });
@@ -156,7 +166,9 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   // « Entraîner » on a member with the gold: they go away, the row says so.
   await guildWin.locator('[data-gtab="roster"]').click();
   // Training waits for the evaluation: every member's mastery known, through the hook.
-  await page.evaluate(() => { const g = (window as any).__ga.game; g.player.gold += 100000; for (const m of g.members) m.insight = 100; g.touch('guild'); });
+  await page.evaluate(() => { const g = (window as any).__ga.game; g.player.gold += 100000; for (const m of g.members) { m.insight = 100; m.audit = undefined; } g.touch('guild'); });
+  await expect(guildWin.locator('.grow .gev')).toHaveCount(0);
+  await expect(guildWin.locator('.grow .gevb')).toHaveCount(0);
   // The first member the sim lets go (not the one in the group, nor one in a dungeon): the others' well is greyed with its reason.
   const memberRows = guildWin.locator('.grow');
   if (await guildWin.locator('.grow.on').count()) await guildWin.locator('.grow.on').click();
