@@ -82,6 +82,9 @@ export const seated = (g: Game, name: string): boolean => seatedNames(g).has(nam
 /** Free to come along: online, not in a dungeon of their own, and not away at the trainer's. */
 export const available = (m: GuildMember): boolean => m.online && !m.busy && !m.train;
 
+/** Free to walk with the hero on the road: available, and not sulking after leaving the road group in anger. */
+export const roadReady = (m: GuildMember): boolean => available(m) && !m.sulk;
+
 /** In a queue's guild places: free, and of a level the queue takes (queue.ts guildFloor). */
 export const queueable = (m: GuildMember, floor: number): boolean => available(m) && m.level >= floor;
 
@@ -114,6 +117,7 @@ export function initPresence(g: Game): void {
 export function guildStep(g: Game, dt: number): void {
   const seats = seatedNames(g);
   trainingClock(g, dt);
+  sulkClock(g, dt);
   applicantsClock(g, dt);
   presence(g, dt, seats);
   companionWalk(g);
@@ -177,7 +181,7 @@ function companionWalk(g: Game): void {
   const c = g.companion();
   if (!c) return;
   const k = g.group.findIndex((x) => !x.me && x.name === c.name);
-  if (available(c)) {
+  if (roadReady(c)) {
     if (k >= 0 || g.group.length >= CONFIG.zone.party.max) return;
     g.group.push(companionMate(c));
     // Back in the group, they take their posture again: a real cast (pet.ts queueMateCast).
@@ -186,7 +190,8 @@ function companionWalk(g: Game): void {
     g.touch('party');
   } else if (k >= 0) {
     g.group.splice(k, 1);
-    g.say(c.busy ? `[Groupe] ${c.name} : go ${c.busy.what}, je reviens !` : `[Groupe] ${c.name} : je dois y aller, à plus !`, 'party');
+    // A sulker still in the group goes without a line (their leave said it).
+    if (!available(c)) g.say(c.busy ? `[Groupe] ${c.name} : go ${c.busy.what}, je reviens !` : `[Groupe] ${c.name} : je dois y aller, à plus !`, 'party');
     g.touch('party');
   }
 }
@@ -1004,6 +1009,15 @@ function trainingClock(g: Game, dt: number): void {
   }
 }
 
+/** The road sulks' clock, each tick: the time left counts down (the catch-up too) and the field goes at 0. */
+function sulkClock(g: Game, dt: number): void {
+  for (const m of g.members) {
+    if (!m.sulk) continue;
+    m.sulk -= dt;
+    if (m.sulk <= 0) delete m.sulk;
+  }
+}
+
 /* ---------- the members' own progress ---------- */
 
 /**
@@ -1151,7 +1165,7 @@ export function toggleCompanion(g: Game, name: string): void {
   if (g.mode === 'zone') {
     g.group = g.group.filter((x) => x.me || x.temp);
     const c = g.companion();
-    if (c && available(c) && g.group.length < CONFIG.zone.party.max) {
+    if (c && roadReady(c) && g.group.length < CONFIG.zone.party.max) {
       g.group.push(companionMate(c));
       g.unposed.add(c.name);
     }
@@ -1211,13 +1225,28 @@ export function knowMember(g: Game, m: GuildMember, tag: Trait, say = true): boo
   return true;
 }
 
+const leftLoyalty = (member: GuildMember): void => {
+  member.loyalty = clamp(member.loyalty + G.leaveRunLoyalty, 0, 100);
+};
+
 /**
  * A guild member leaves a run on their own (a tryharder after a wipe, a ragequitter): they lose
  * CONFIG.guild.leaveRunLoyalty. The one place a run's leaving reaches the guild.
  */
 export function memberLeftRun(g: Game, member: GuildMember): void {
-  member.loyalty = clamp(member.loyalty + G.leaveRunLoyalty, 0, 100);
+  leftLoyalty(member);
   changeRenown(g, G.renown.memberLeft, 'départ d’un membre');
+  g.touch('guild', 'save');
+}
+
+/**
+ * The companion leaves the road group for a tag (zone.ts zoneLeave): the same loyalty as a run's leave, no renown (the
+ * road is not a guild run), and a sulk of CONFIG.guild.roadSulkMs of game time before the road takes them back.
+ */
+export function memberLeftRoad(g: Game, member: GuildMember): void {
+  leftLoyalty(member);
+  member.sulk = G.roadSulkMs;
+  g.say(`${member.name} boude et reviendra plus tard.`, 'guild', 'guild');
   g.touch('guild', 'save');
 }
 
