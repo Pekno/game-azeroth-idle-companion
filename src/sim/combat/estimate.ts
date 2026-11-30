@@ -6,6 +6,7 @@ import type { EventLine } from './estimate-procs.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
 import { damageImmune, refusesSpell } from './immunity.ts';
 import { refresh, removeAura } from './auras.ts';
+import { isBoss } from './rotation.ts';
 import { rageConversion, regenOf } from './power.ts';
 import { reactMs } from './lock.ts';
 import { shooter, wanding } from './range.ts';
@@ -155,9 +156,10 @@ function spellExpected(u: Unit, vs: Unit, r: Resolved): { amount: number; cycleM
     amount += weaponBlow(u, s, wp, w, (w.min + w.max) / 2, { ranged, combo: u.combo, apBonus: ranged ? markOf(u, vs) : 0 }) * scripted * tableFactor(t, critMult(u, s, 'melee'), 0) * (1 - armorReduction(vs.stats.armor, u.level));
   }
   if (dot && dot.kind === 'aura') {
-    const [lo, hi] = pointsRange(dot, s, u.level, 0, mods);
+    // (A finisher's dot, Rupture or Rip, grows with the combo points it is cast with: `u.combo`, 0 for the others.)
+    const [lo, hi] = pointsRange(dot, s, u.level, u.combo, mods);
     // (A longer aura has more ticks at the same value: the coefficient stays the unmodified spell's, damage.ts coefficient.)
-    const ticks = ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s));
+    const ticks = ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s, u.combo));
     const per = spellDamage(u, vs, s, dot, (lo + hi) / 2, dot.school ?? school, true);
     dotAmount = per * ticks * land * (phys ? 1 : 1 - resistFraction(u, vs, dot.school ?? school));
     dotPeriodMs = dot.periodMs ?? 1000;
@@ -199,6 +201,101 @@ function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLin
   const dot = s.effects.find((x) => x.kind === 'aura' && x.aura === 'dot' && x.target === 'enemy');
   if (dot && dot.kind === 'aura') out.push({ ev: 'periodic', rate: rate * ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s)), crit: 0, spell: s });
   out.push({ ev: 'cast', rate, crit: 0, spell: s });
+}
+
+/** What a builder/finisher cycle is worth: one cycle's direct and dot damage, energy and seconds, the casts it holds and the haste its self aura keeps up. */
+interface Cycle {
+  ex: NonNullable<ReturnType<typeof spellExpected>>;
+  cost: number;
+  parts: Array<{ spell: SpellDef; per: number }>;
+  hasteMelee: number;
+}
+
+/**
+ * The cycle of a unit with combo builders (an `always` line that gives points: Sinister Strike, Claw) and finishers (`finisher` lines: Eviscerate, Slice and Dice,
+ * Rupture, Rip): `k` builders, then one finisher at `need` points (rotation.ts finisher), the points the talents give on their own (`comboRate`) saving builders.
+ * The cycle's seconds are the greater of its global cooldowns and what its energy takes at the income; `k` and the seconds are solved together in CYCLE_PASSES
+ * passes. Which finisher each cycle ends with follows rotation.ts: a self aura (Slice and Dice) once its duration has run down and not twice in a row beside another
+ * finisher (`lastFinisher`), a dot (Rupture, Rip) once per duration, the direct ones in the rest; the aura's haste is its uptime on the white blows.
+ */
+const CYCLE_PASSES = 4;
+function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly Resolved[], comboRate: number, energyIn: number): Cycle | null {
+  const bx = spellExpected(u, vs, builder);
+  const give = builder.spell.effects.find((x): x is Extract<SpellEffectDef, { kind: 'combo' }> => x.kind === 'combo');
+  if (!bx || !give) return null;
+  const t = spellTable(u, vs, builder.spell);
+  const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
+  const points = give.n * landed;
+  if (points <= 0) return null;
+  const need = isBoss(u, vs) ? K.conditions.bossFinisherAt : K.conditions.finisherAt;
+  const gcd = bx.cycleMs / 1000;
+  const cb = cost(u, builder.spell);
+  // (Each finisher priced at `need` points: the cycle's points are all spent on it.)
+  const was = u.combo;
+  u.combo = need;
+  const fin = finishers.map((r) => {
+    const s = r.spell;
+    const aura = s.effects.find((e): e is Extract<SpellEffectDef, { kind: 'aura' }> => e.kind === 'aura');
+    const kind: 'direct' | 'dot' | 'self' = aura && aura.target === 'self' ? 'self' : aura && aura.aura === 'dot' ? 'dot' : 'direct';
+    return { r, kind, ex: spellExpected(u, vs, r), cost: cost(u, s), dur: durationMs(u, s, need) / 1000 };
+  });
+  u.combo = was;
+  const direct = fin.filter((f) => f.kind === 'direct' && f.ex);
+  const others = fin.length > 1;
+  let k = Math.max(1, need / points);
+  let shares: number[] = [];
+  let uptimes: number[] = [];
+  let energy = 0;
+  for (let pass = 0; pass < CYCLE_PASSES; pass++) {
+    // The share of cycles each finisher ends: the aura and the dot by their duration, the direct ones the rest.
+    let cycleSec = (k + 1) * gcd;
+    const perCycle = (sec: number): void => {
+      shares = fin.map(() => 0);
+      uptimes = fin.map(() => 0);
+      let left = 1;
+      fin.forEach((f, i) => {
+        if (f.kind === 'direct' || (f.kind === 'dot' && !f.ex)) return;
+        const interval = Math.max(f.dur, sec * (f.kind === 'self' && others ? 2 : 1));
+        const share = Math.min(left, sec / interval);
+        shares[i] = share;
+        uptimes[i] = Math.min(1, f.dur / interval);
+        left -= share;
+      });
+      fin.forEach((f, i) => {
+        if (f.kind === 'direct' && f.ex && direct.length) shares[i] = Math.max(0, left) / direct.length;
+      });
+      energy = k * cb + fin.reduce((n, f, i) => n + shares[i] * f.cost, 0);
+    };
+    perCycle(cycleSec);
+    if (energyIn > 0) cycleSec = Math.max(cycleSec, energy / energyIn);
+    k = Math.max(1, (need - comboRate * cycleSec) / points);
+    perCycle(cycleSec);
+  }
+  const ex = { amount: k * bx.amount, cycleMs: (k + 1) * gcd * 1000, dotAmount: 0, dotPeriodMs: 0, dotStartMs: 0 };
+  const parts: Cycle['parts'] = [{ spell: builder.spell, per: k }];
+  let hasteMelee = 0;
+  fin.forEach((f, i) => {
+    if (shares[i] <= 0 || !f.ex) return;
+    ex.amount += shares[i] * f.ex.amount;
+    if (f.ex.dotAmount > 0) {
+      ex.dotAmount += shares[i] * f.ex.dotAmount;
+      ex.dotPeriodMs = f.ex.dotPeriodMs;
+      ex.dotStartMs = f.ex.dotStartMs;
+    }
+    parts.push({ spell: f.r.spell, per: shares[i] });
+  });
+  // The self aura's haste on the white blows, over its uptime (the finisher that lays it does no damage of its own).
+  fin.forEach((f, i) => {
+    if (f.kind !== 'self') return;
+    const m = modsOf(u, f.r.spell);
+    for (const e of f.r.spell.effects) {
+      if (e.kind !== 'aura' || e.target !== 'self' || !e.pct || e.aura !== 'haste') continue;
+      const [lo, hi] = pointsRange(e, f.r.spell, u.level, need, m);
+      hasteMelee += (modded((lo + hi) / 2, m.auraValPct, m.auraValFlat) / 100) * uptimes[i];
+    }
+    if (!f.ex) parts.push({ spell: f.r.spell, per: shares[i] });
+  });
+  return { ex, cost: energy, parts, hasteMelee };
 }
 
 /** What a unit does in a fight, in the terms the estimate solves: a white rate, spell rates and the pools that bound them. */
@@ -444,6 +541,10 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   let fillerPool: SpellDef['power'] = 'mana';
   // (The casts per second each shared cooldown category has been given: the lines of one category take turns on it, the first of the rotation whenever it is ready: spells.ts canCast.)
   const catRate = new Map<number, number>();
+  // (A unit with finishers plays them as a cycle with its first combo builder, which stands for both in the loop below.)
+  const finishers = u.rotation.filter((x) => x.cond === 'finisher' && plays(u, x, melee));
+  const builder = finishers.length ? u.rotation.find((x) => x.cond === 'always' && plays(u, x, melee) && x.spell.effects.some((e) => e.kind === 'combo')) : undefined;
+  let cycleHaste = 0;
   for (const r of u.rotation) {
     const s = r.spell;
     if (!plays(u, r, melee) || (r.cond !== 'always' && r.cond !== 'refresh' && r.cond !== 'powerRich')) continue;
@@ -476,9 +577,10 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       if (freeT <= 0) break;
       continue;
     }
-    const ex = spellExpected(u, vs, r);
+    const cy = r === builder ? finisherCycle(u, vs, r, finishers, p.comboRate, income[s.power as 'energy'] ?? 0) : null;
+    const ex = cy ? cy.ex : spellExpected(u, vs, r);
     if (!ex) continue;
-    const c = cost(u, s);
+    const c = cy ? cy.cost : cost(u, s);
     const pool = s.power;
     if (s.onNextSwing && st.mainHand) {
       // Replaces a white swing: counts what it adds over it.
@@ -508,7 +610,10 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (rate <= 0) continue;
     if (sharing) catRate.set(sharing, (catRate.get(sharing) ?? 0) + rate);
     if (pool !== 'mana') income[pool] -= rate * c;
-    spellEvents(u, vs, s, rate, events);
+    if (cy) {
+      for (const x of cy.parts) spellEvents(u, vs, x.spell, rate * x.per, events);
+      cycleHaste += cy.hasteMelee;
+    } else spellEvents(u, vs, s, rate, events);
     freeT -= rate * sec;
     if (ex.dotAmount > 0) {
       const delay = elapsed + (ex.dotStartMs + ex.dotPeriodMs / 2) / 1000;
@@ -545,7 +650,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   spendOn('energy', gy.energy);
   regen += gy.mana;
   // The haste the procs keep up quickens the white blows (their spacing too).
-  const hasteMelee = gw.hasteMelee + gy.hasteMelee;
+  const hasteMelee = gw.hasteMelee + gy.hasteMelee + cycleHaste;
   const hasteRanged = gw.hasteRanged + gy.hasteRanged;
   if ((hasteMelee > 0 || hasteRanged > 0) && white > 0) {
     const delta = whiteOf(hasteMelee, hasteRanged) - white;

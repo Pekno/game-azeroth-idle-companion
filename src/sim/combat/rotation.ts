@@ -399,7 +399,7 @@ const lacks = (t: Unit, spell: SpellDef, now: number, refreshMs: number, by?: st
 
 const FILLER: ReadonlySet<string> = new Set(['always', 'refresh', 'aoe', 'strike', 'chain', 'execute']);
 
-const isBoss = (unit: Unit, t: Unit): boolean => isEliteRank(t.rank) && t.level >= unit.level + 3;
+export const isBoss = (unit: Unit, t: Unit): boolean => isEliteRank(t.rank) && t.level >= unit.level + 3;
 
 /*
  * Not casting into an immunity (issues #134 and #139): a hostile spell is not cast at a target that would refuse it, by the same rule for the hero, a partner,

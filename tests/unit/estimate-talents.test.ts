@@ -18,6 +18,7 @@ import { CONTENT, game } from './helpers/content.ts';
  * the estimated time to kill against the engine's mean over 12 seeds. BOUND is a ratchet: what each class measures today, rounded up
  * to the next 0.05; the later steps tighten it towards 0.30.
  *
+ * (Step 6, the finisher cycle: Voleur +54.2 % -> +29.9 %; the Druide (build 0 plays no cat) stays +6.3 %.)
  * (Step 5 moved neither the mage, the druid nor the hunter: build 0 holds no Ignite, Master of Elements, Omen of Clarity or Improved Aspect of the Hawk at rank; their gaps stay +10.1 %, +6.3 %, +2.0 %, the bounds as they were.)
  * (Step 4 moved neither the paladin nor the warrior: build 0 holds no Seal of Command, Deep Wounds or Anger Management at rank.)
  * Measured at the start of #27 (est / sim - 1, before any of its steps): Guerrier +2.8 %, Paladin -6.4 %, Chasseur -2.0 %, Voleur +54.2 %,
@@ -35,7 +36,8 @@ const BOUND: Record<ClassId, number> = {
   Paladin: 0.1,
   'Prêtre': 0.25,
   Chaman: 0.1,
-  Voleur: 0.55,
+  // The rogue's finisher cycle (step 6) brought it from +54.2 % to +29.9 %; the combo talents of step 7 are what is left.
+  Voleur: 0.35,
 };
 
 /** The class's gap: the estimate over the engine's mean time to kill, minus 1. */

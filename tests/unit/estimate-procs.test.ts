@@ -138,3 +138,23 @@ describe('the expected value of a proc', () => {
     expect(ttk([u], [foes[0]])).toBe(ttk([u], [foes[0]]));
   });
 });
+
+describe('the finisher cycle', () => {
+  for (const level of [45, 58]) {
+    it(`a level-${level} rogue in greens with no talents: the estimated time to kill the quiet foe is within 20 % of the engine's`, { timeout: 120_000 }, () => {
+      const cls = 'Voleur';
+      const role = soloStyle(classRoles(CONTENT, cls)) as Role;
+      const g = game(1, { cls, race: RACE_OF[cls], level, spells: null, equipment: dollOf(CONTENT, cls, level, 'green', role) });
+      const foe = (): ReturnType<typeof creatureUnit> => creatureUnit(CONTENT, quietOf(level), level, { id: 'foe0' });
+      const times: number[] = [];
+      for (let s = 1; s <= 12; s++) {
+        const f = fightOf([heroUnitOf(g)], [foe()], s, false);
+        if (f.run(300_000) === 'win') times.push(f.now / 1000);
+      }
+      const sim = times.reduce((a, b) => a + b, 0) / times.length;
+      const est = ttk([heroUnitOf(g)], [foe()]);
+      expect(times.length).toBeGreaterThan(8);
+      expect(Math.abs(est / sim - 1), `est ${est.toFixed(1)} s, sim ${sim.toFixed(1)} s`).toBeLessThan(0.2);
+    });
+  }
+});
