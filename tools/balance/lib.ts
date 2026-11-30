@@ -2657,7 +2657,7 @@ export function offlineSeriesSeed(c: Ctx, share: number, rolls: RollPolicy, s: n
 
 /* ---------- the by-gear heroes ---------- */
 
-/** The classes the « by gear » block plays: the default hero (a healer, who patches themselves up) and the Mage (the most fragile). */
+/** The classes the « by gear » block plays: the default hero (a damage dealer, its default spec) and the Mage (the most fragile). */
 export const gearClasses = (c: Ctx): ClassId[] => [c.content.hero.defaultClass, ...(playableClasses(c.content).includes('Mage') && c.content.hero.defaultClass !== 'Mage' ? ['Mage'] : [])];
 export const DOLLS: Array<GearQuality | 'empty'> = ['empty', 'white', 'green', 'blue', 'purple'];
 export const GEAR_LENGTHS = [10, 20, 30];
