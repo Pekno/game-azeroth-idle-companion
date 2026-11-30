@@ -1,5 +1,6 @@
 import type { School, SpellDef } from '../../../content/types.ts';
 import type { ProcEvent } from '../../../content/types.ts';
+import type { EstimateCtx, Gain } from '../estimate-procs.ts';
 import type { SpellMods } from '../mods.ts';
 import type { Fight, Form, Unit, UnitStats } from '../types.ts';
 import { SCRIPTS_DRUID } from './druid.ts';
@@ -48,6 +49,9 @@ import { SCRIPTS_WARRIOR } from './warrior.ts';
  *   with `fight.layAura(u, spell, target, points, forMs?)`: it draws from no stream (Improved Scorpid Sting).
  * - `onShift(fight, u, form, v, v2)`: right after `u` took a form with a shapeshift spell (its power and stats are already the form's): a druid's Furor.
  * - `healPoints(by, to, spell, v, v2)`: points added to the points of a direct heal of `by` on `to`, before its healing power and its crit (Swiftmend).
+ * - `estimate(u, vs, ctx, v, v2)`: what the script adds a second to the fight estimate (estimate.ts, through `procGain`), as a partial `Gain` (damage, power,
+ *   combo points, haste), for a script that changes throughput through an `onEvent`, an `onRegen`... that the estimate does not play. `ctx` holds the unit's
+ *   event lines, its mean blows, the foes besides the one fought and the world's spells; read the numbers from the world's spells and the talent's `v`/`v2`.
  */
 export interface TalentScript {
   stats?(s: UnitStats, u: Unit, v: number, v2: number): void;
@@ -63,6 +67,7 @@ export interface TalentScript {
   onLand?(fight: Fight, u: Unit, spell: SpellDef, target: Unit, v: number, v2: number): void;
   onShift?(fight: Fight, u: Unit, form: Form, v: number, v2: number): void;
   healPoints?(by: Unit, to: Unit, spell: SpellDef, v: number, v2: number): number;
+  estimate?(u: Unit, vs: Unit, ctx: EstimateCtx, v: number, v2: number): Partial<Gain>;
 }
 
 function merge(...maps: Array<Record<string, TalentScript>>): Record<string, TalentScript> {

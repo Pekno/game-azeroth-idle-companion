@@ -89,6 +89,8 @@ export const combat = {
   /** The regen event (energy, mana) every 2 s; mana's spirit part stops 5 s after a spend. */
   regenMs: 2000,
   fiveSecondMs: 5000,
+  /** Anger Management's period: CMaNGOS's aura 85 (rage over time) pays its rage every 3 s; the dump keeps the amount, not the period (talent-scripts/warrior.ts). */
+  angerMs: 3000,
   /**
    * How long a monster takes to reach a new victim who stands at range (fight.ts / range.ts, the one distance the sim reads):
    * the genre's 20-30 yards at a creature's run (about 7 yd/s). A pace number, not a dump value. A hunter the monster has been
@@ -252,6 +254,11 @@ export const combat = {
   logMax: 500,
   /** Longest fight `run` plays (ms). */
   maxMs: 600000,
+  /**
+   * The charges an immunity aura holds that the world doesn't carry, spell id → count: Fear Ward (6346) absorbs the next fear (1.12), then fades
+   * (combat/immunity.ts `chargedWard`, fight.ts `spendWard`). The finding on CMaNGOS is in docs/sim/combat-engine.md « Immunities ».
+   */
+  immuneCharges: { 6346: 1 } as Readonly<Record<number, number>>,
   /**
    * The classes' constants, Classic's: attack power `apPerLevel × L + apPerStr × str + apPerAgi × agi + apBase`, ranged
    * AP, the agility for 1 % crit at level 60, the intellect for 1 % spell crit at 60 and the base spell crit, the base dodge

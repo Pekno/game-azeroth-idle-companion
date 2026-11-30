@@ -1,5 +1,8 @@
 import type { SpellDef } from '../../../content/types.ts';
 import { refresh, removeAura } from '../auras.ts';
+import { pointsRange, spellDamage, ticksOf } from '../damage.ts';
+import { critMult, resistFraction } from '../table.ts';
+import { durationMs } from '../spells.ts';
 import { gain } from '../power.ts';
 import { wanding } from '../range.ts';
 import type { Unit } from '../types.ts';
@@ -19,6 +22,12 @@ const COMBUSTION = 11129;
 
 const isFire = (s: SpellDef | undefined): s is SpellDef => !!s && s.school === 'fire' && s.family === 3 && s.dmgClass === 'magic';
 
+/** A spell's base mana cost (its own, before any modifier): what Master of Elements gives a share of. */
+function baseCost(spell: SpellDef, u: Unit): number {
+  const lv = spell.maxLevel > 0 ? Math.min(u.level, spell.maxLevel) : u.level;
+  return spell.cost + spell.costPerLevel * Math.max(0, lv - spell.spellLevel) + (spell.costPct * u.baseMana) / 100;
+}
+
 /** Whether a unit is frozen: a frost spell roots it (Frost Nova, Frostbite): CMaNGOS's AURA_STATE_FROZEN. */
 const frozen = (u: Unit): boolean => u.auras.some((a) => a.kind === 'root' && a.spell.school === 'frost');
 
@@ -37,6 +46,26 @@ export const SCRIPTS_MAGE: Record<string, TalentScript> = {
       if (ev !== 'spellHit' || !crit || !isFire(spell) || spell.id === IGNITE || !dealt || dealt <= 0) return;
       const ignite = fight.content.spells[IGNITE];
       if (ignite) fight.trigger(by, ignite, to, (dealt * v) / 100);
+    },
+    // The estimate: a crit of a fire spell lays `v` percent of the blow's damage a tick for the spell's ticks. The blow is the line's mean hit
+    // (points, spell power, the foe's resistance) times the crit's multiplier. Refreshes and stacks are not modelled: a crit while the
+    // fire burns restarts it (no extra tick), and the engine's five stacks are not counted.
+    estimate(u, vs, ctx, v) {
+      const ignite = ctx.spell(IGNITE);
+      const dot = ignite?.effects.find((e) => e.kind === 'aura' && e.aura === 'dot');
+      if (!ignite || !dot || dot.kind !== 'aura') return {};
+      const ticks = ticksOf(ignite, dot.periodMs ?? 1000, durationMs(u, ignite));
+      let dps = 0;
+      for (const l of ctx.events) {
+        const s = l.spell;
+        if (l.ev !== 'spellHit' || !isFire(s) || s.id === IGNITE || l.crit <= 0) continue;
+        const e = s.effects.find((x) => x.kind === 'damage' && !x.aoe && !(x.chain && x.chain > 1));
+        if (!e || e.kind !== 'damage') continue;
+        const [lo, hi] = pointsRange(e, s, u.level, 0);
+        const hit = spellDamage(u, vs, s, e, (lo + hi) / 2, e.school, false) * (1 - resistFraction(u, vs, e.school)) * critMult(u, s, 'spell');
+        dps += l.rate * l.crit * hit;
+      }
+      return { dps: (dps * v * ticks) / 100 };
     },
   },
 
@@ -88,11 +117,21 @@ export const SCRIPTS_MAGE: Record<string, TalentScript> = {
       if (ev !== 'spellHit' || !crit || !spell || spell.family !== 3 || (spell.school !== 'fire' && spell.school !== 'frost') || by.manaMax <= 0) return;
       const key = `${spell.id}@${fight.now}`;
       if (masterLast.get(by) === key) return;
-      const lv = spell.maxLevel > 0 ? Math.min(by.level, spell.maxLevel) : by.level;
-      const base = spell.cost + spell.costPerLevel * Math.max(0, lv - spell.spellLevel) + (spell.costPct * by.baseMana) / 100;
+      const base = baseCost(spell, by);
       if (base <= 0) return;
       masterLast.set(by, key);
       gain(by, 'mana', (base * v) / 100);
+    },
+    // The estimate: `v` percent of the base cost on each fire or frost crit (once a cast: the lines are per cast).
+    estimate(u, _vs, ctx, v) {
+      if (u.manaMax <= 0) return {};
+      let mana = 0;
+      for (const l of ctx.events) {
+        const s = l.spell;
+        if (l.ev !== 'spellHit' || !s || s.family !== 3 || (s.school !== 'fire' && s.school !== 'frost')) continue;
+        mana += l.rate * l.crit * Math.max(0, baseCost(s, u));
+      }
+      return { mana: (mana * v) / 100 };
     },
   },
 

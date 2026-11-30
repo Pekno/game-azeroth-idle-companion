@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT } from './helpers/content.ts';
+import { CONTENT, game } from './helpers/content.ts';
 import { RACE_OF, dummy, fightOf, mate } from './helpers/combat.ts';
-import { veteranSave } from './helpers/gear.ts';
+import { valueDollOf, veteranSave } from './helpers/gear.ts';
+import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
 import { canWear, fitSlots, wants, wearLevel } from '../../src/sim/items.ts';
 import { replay, simulate, fingerprint } from '../../src/sim/headless.ts';
@@ -308,5 +309,25 @@ describe('the gear and the skill', () => {
     expect(at(20)).toBeLessThan(at(50));
     expect(at(50, ['reroll'])).toBeCloseTo(at(50) * CONFIG.tags.rules.reroll.find!, 9);
     expect(at(50, ['casual'])).toBeCloseTo(at(50) * CONFIG.tags.rules.casual.find!, 9);
+  });
+});
+
+describe('valueDollOf', () => {
+  it.each([20, 60])('dresses a hero in world items only, at %i', (L) => {
+    const doll = valueDollOf(CONTENT, 'Mage', L, 'dps', 'Mate0');
+    const pieces = Object.values(doll);
+    expect(pieces.length).toBeGreaterThan(5);
+    for (const it of pieces) expect(CONTENT.items[it.id ?? '']).toBeDefined();
+  });
+  it.each([20, 60])('gives the hero the armor and life of the stranger of that name, at %i', (L) => {
+    const g = game(1, { cls: 'Mage', race: RACE_OF.Mage, level: L, equipment: valueDollOf(CONTENT, 'Mage', L, 'dps', 'Mate0') });
+    const h = heroUnitOf(g);
+    const m = mate('Mage', L, 'dps', 'Mate0', fullGreenGs(L));
+    expect(h.stats.armor).toBe(m.stats.armor);
+    expect(h.stats.hpMax).toBe(m.stats.hpMax);
+  });
+  it('gives two names different gear', () => {
+    const ids = (n: string) => JSON.stringify(Object.values(valueDollOf(CONTENT, 'Mage', 60, 'dps', n)).map((i) => i.name));
+    expect(ids('Mate0')).not.toBe(ids('Mate1'));
   });
 });

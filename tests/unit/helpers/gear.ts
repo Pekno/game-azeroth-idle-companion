@@ -2,6 +2,7 @@ import type { Content } from '../../../src/content/types.ts';
 import { fitSlots, makeItem, wants } from '../../../src/sim/items.ts';
 import { defaultSave } from '../../../src/sim/player.ts';
 import { classRoles, soloStyle } from '../../../src/sim/hero.ts';
+import { generateGear, wornItems } from '../../../src/sim/mate-gear.ts';
 import { Rng } from '../../../src/sim/rng.ts';
 import { SLOTS, type ClassId, type Item, type Player, type Role, type SlotKey } from '../../../src/sim/types.ts';
 import type { SaveV4 } from '../../../src/save/schema.ts';
@@ -33,6 +34,16 @@ export function dollOf(content: Content, cls: ClassId, level: number, quality: P
     }
   }
   return doll;
+}
+
+/**
+ * A hero's doll dressed by the same rule as the strangers (Pawn's value, docs/design/decisions/loot-and-gear.md): real world items
+ * picked by the spec's value lean for a full green doll of the level (`k` 1), the suffixes from `name`. What a stranger of that
+ * name, class, role and level wears when built with `mate(cls, level, role, name, fullGreenGs(level))`. `dollOf` stays for every
+ * other test and for the balance script's makeDoll.
+ */
+export function valueDollOf(content: Content, cls: ClassId, level: number, role: Role = soloStyle(classRoles(content, cls)), name = 'Testeur', k = 1): Player['equipment'] {
+  return wornItems(content, { name }, generateGear(content, { name, cls, role, level }, k));
 }
 
 /**

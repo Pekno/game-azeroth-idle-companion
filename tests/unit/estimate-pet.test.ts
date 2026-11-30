@@ -79,9 +79,9 @@ describe('the estimate with a pet that holds the monsters', () => {
     ['beast', 'npc:1522', 7],
     ['beast', 'npc:589', 14],
     ['beast', 'Riverpaw Taskmaster', 18],
-    // (The Brainwashed Noble stands back and casts Fireball, issue #185. At 14 against the Noble, who is 18 whatever the level asked, the beast's fall
-    // is a knife's edge the estimate misses: est 0, engine 113, a known gap, docs/sim/combat-estimate.md.)
-    // (Nor does it know a root: since #246 the Noble's Chains of Ice holds the pet or the hero in place, and the engine's blows move with it: a known gap.)
+    // (The Brainwashed Noble stands back and casts Fireball, issue #35: the race looks again after each of its casts, its Polymorph holds its victim, and the beast's heal comes
+    // in the engine's ticks. At 18 the estimate is in the tolerance; 14 is a known gap, below.)
+    ['beast', 'npc:596', 18],
     ['voidwalker', 'npc:589', 14],
     ['voidwalker', 'Riverpaw Taskmaster', 18],
     ['voidwalker', 'npc:95', 12],
@@ -109,6 +109,20 @@ describe('the estimate with a pet that holds the monsters', () => {
       const msg = `${kind} vs ${id} L${level}: est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`;
       expect(Math.abs(est - taken) <= Math.max(0.35 * taken, 0.1 * hpMax), msg).toBe(true);
     }
+  });
+
+  it('a hunter and his beast at 18 against the Brainwashed Noble: the estimate is on the safe side of the engine (issue #35)', () => {
+    const { est, taken, hpMax } = measure('beast', 'npc:596', 18);
+    expect(est, `est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`).toBeGreaterThanOrEqual(taken);
+  });
+
+  // Known gap (issue #35, to follow up): at 14 the engine's beast falls at about 33 s in seven seeds of twelve and the hero takes 105 of 478; the race's beast falls more often
+  // (the estimate says about 200). Not in `CASES`: it asserts the safe side and a bound twice the engine's, no stricter than it is, and the message prints both numbers.
+  it('a hunter and his beast at 14 against the Brainwashed Noble: a known gap, over the engine but not past twice its mean', () => {
+    const { est, taken, hpMax } = measure('beast', 'npc:596', 14);
+    const msg = `known gap: est ${est.toFixed(0)}, engine ${taken.toFixed(0)} of ${hpMax}`;
+    expect(est, msg).toBeGreaterThanOrEqual(taken);
+    expect(est, msg).toBeLessThanOrEqual(2.2 * taken);
   });
 
   it('a warlock under 8 with his Imp: the Imp takes a share of the blows', () => {

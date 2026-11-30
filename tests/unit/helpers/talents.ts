@@ -84,6 +84,7 @@ export function withTalents(content: Content = CONTENT): Content {
     const hero = c.hero as { builds?: unknown; rotations?: Record<string, string[]>; formRotations?: Record<string, string[]> } | undefined;
     if (!hero) continue;
     delete hero.builds;
+    delete (hero as { talentLines?: unknown }).talentLines;
     const granted = new Set(out.classSpells[cls]?.lines.filter((l) => l.talent !== undefined).map((l) => l.line));
     for (const [role, list] of Object.entries(hero.rotations ?? {})) hero.rotations![role] = list.filter((n) => !granted.has(n));
     for (const [form, list] of Object.entries(hero.formRotations ?? {})) hero.formRotations![form] = list.filter((n) => !granted.has(n));
@@ -94,6 +95,9 @@ export function withTalents(content: Content = CONTENT): Content {
   const whirl = out.classSpells.Guerrier.lines.find((l) => l.line === 'Whirlwind');
   if (!whirl) throw new Error('the fixture needs the warrior line Whirlwind');
   whirl.talent = 9104;
+  // (Its mark: the fixture's Whirlwind pushes, as before the marks.)
+  const warrior = out.classes.Guerrier.hero;
+  if (warrior && Object.values(warrior.rotations ?? {}).some((l) => l?.includes('Whirlwind'))) warrior.talentLines = { Whirlwind: 'push' };
   out.talentPoints = Array.from({ length: 61 }, (_, lvl) => (lvl < 10 ? 0 : lvl - 9));
   return out;
 }

@@ -1,9 +1,12 @@
 import type { SpellDef, SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { armorReduction, coefficient, dumpPower, healAmount, pointsRange, scalingLevel, spellDamage, spellPower, ticksOf, weaponBlow } from './damage.ts';
+import { emptyGain, procGain, scriptGain, withOthers } from './estimate-procs.ts';
+import type { EventLine } from './estimate-procs.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
 import { damageImmune, refusesSpell } from './immunity.ts';
 import { refresh, removeAura } from './auras.ts';
+import { isBoss } from './rotation.ts';
 import { rageConversion, regenOf } from './power.ts';
 import { reactMs } from './lock.ts';
 import { shooter, wanding } from './range.ts';
@@ -33,25 +36,30 @@ function tableFactor(t: MeleeTable, crit: number, blockLoss: number): number {
  * withTotems; a unit's own imbue is a buff resolved at the pull and not applied here): Rockbiter's points on every blow,
  * Windfury's extra attacks (a landed blow's chance, each one carrying the enchant's points) and Flametongue's fire per landed blow.
  */
+/** The blows of a weapon's white swings that land: the table, the share of the swings that land (`landed`), the share of those that crit, the swings a second. */
+function whiteRates(u: Unit, vs: Unit, w: WeaponStats, opts: { offHand?: boolean; ranged?: boolean; hasteAdd?: number }): { t: MeleeTable; landed: number; crit: number; swings: number } {
+  const t = meleeTable(u, vs, { white: !opts.ranged, ranged: opts.ranged, offHand: opts.offHand });
+  const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
+  const haste = (opts.ranged ? u.stats.rangedHaste : u.stats.haste) + (opts.hasteAdd ?? 0);
+  return { t, landed, crit: landed > 0 ? t.p.crit / landed : 0, swings: (1 + haste) / (w.speedMs / 1000) };
+}
+
 function whiteDps(u: Unit, vs: Unit, w: WeaponStats, opts: { offHand?: boolean; ranged?: boolean; apBonus?: number; hasteAdd?: number }): number {
   const speed = w.speedMs / 1000;
   const en = !opts.offHand && !opts.ranged ? u.enchant : null;
   // (A creature's dump damage holds its own attack power, as weaponDamageAt: only a change of it counts.)
   const power = (opts.ranged ? u.stats.rap + (opts.apBonus ?? 0) : u.stats.ap + (en && en.extraAttacks === 0 ? en.ap : 0)) - dumpPower(u, !!opts.ranged);
   const avg = ((w.min + w.max) / 2 + (power / 14) * speed) * u.swingK * (opts.offHand ? K.offHandDamage * (1 + u.stats.offHandPct / 100) : 1);
-  const t = meleeTable(u, vs, { white: !opts.ranged, ranged: opts.ranged, offHand: opts.offHand });
+  const { t, landed, swings } = whiteRates(u, vs, w, opts);
   const through = tableFactor(t, whiteCritMult(u, !!opts.ranged), avg > 0 ? vs.stats.blockValue / avg : 0);
   // A flat cut (Stoneskin Totem, Windwall's on a ranged blow) comes off every blow that lands, crit or not (fight.ts strike).
-  const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
   const cut = -((vs.stats.damageTakenFlat.physical ?? 0) + (opts.ranged ? vs.stats.rangedTakenFlat : 0)) * landed;
-  const haste = (opts.ranged ? u.stats.rangedHaste : u.stats.haste) + (opts.hasteAdd ?? 0);
   // (A wand's school: its damage is cut by the foe's resistance, not its armor, and by the school's damage done.)
   const school = w.school ?? 'physical';
   // (A foe that holds an immunity to the blow's school takes none of it: fight.ts whiteSwing.)
   if (damageImmune(vs, school)) return 0;
   const done = 1 + ((u.stats.damageDone.all ?? 0) + (school === 'physical' ? 0 : (u.stats.damageDone[school] ?? 0))) / 100;
   const mitigation = school === 'physical' ? 1 - armorReduction(vs.stats.armor, u.level) : 1 - resistFraction(u, vs, school);
-  const swings = (1 + haste) / speed;
   let dps = (Math.max(0, avg * through - cut) * mitigation * swings) * done * (u.scripts ? damageMult(u, vs, undefined) : 1);
   if (en) {
     const extra = en.extraAttacks > 0 ? landed * (en.chance / 100) * en.extraAttacks : 0;
@@ -148,9 +156,10 @@ function spellExpected(u: Unit, vs: Unit, r: Resolved): { amount: number; cycleM
     amount += weaponBlow(u, s, wp, w, (w.min + w.max) / 2, { ranged, combo: u.combo, apBonus: ranged ? markOf(u, vs) : 0 }) * scripted * tableFactor(t, critMult(u, s, 'melee'), 0) * (1 - armorReduction(vs.stats.armor, u.level));
   }
   if (dot && dot.kind === 'aura') {
-    const [lo, hi] = pointsRange(dot, s, u.level, 0, mods);
+    // (A finisher's dot, Rupture or Rip, grows with the combo points it is cast with: `u.combo`, 0 for the others.)
+    const [lo, hi] = pointsRange(dot, s, u.level, u.combo, mods);
     // (A longer aura has more ticks at the same value: the coefficient stays the unmodified spell's, damage.ts coefficient.)
-    const ticks = ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s));
+    const ticks = ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s, u.combo));
     const per = spellDamage(u, vs, s, dot, (lo + hi) / 2, dot.school ?? school, true);
     dotAmount = per * ticks * land * (phys ? 1 : 1 - resistFraction(u, vs, dot.school ?? school));
     dotPeriodMs = dot.periodMs ?? 1000;
@@ -174,8 +183,141 @@ const plays = (u: Unit, r: Resolved, melee = false): boolean => {
   return melee ? !(s.minRange > 0) : !(s.dmgClass === 'melee' || s.onNextSwing);
 };
 
+/** The event lines a spell line makes at `rate` casts a second: its landed blows (melee, ranged or magic), its dot's ticks, its cast. */
+function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLine[], direct = 0): void {
+  const dmg = s.effects.find((x) => x.kind === 'damage' && !x.aoe && !(x.chain && x.chain > 1));
+  const wp = s.effects.find((x) => x.kind === 'weapon');
+  const phys = s.dmgClass === 'melee' || s.dmgClass === 'ranged';
+  if (dmg || wp) {
+    if (phys || wp) {
+      const t = spellTable(u, vs, s);
+      const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
+      out.push({ ev: s.dmgClass === 'ranged' ? 'rangedHit' : 'meleeHit', rate: rate * landed, crit: landed > 0 ? t.p.crit / landed : 0, spell: s, dps: rate * direct });
+    } else {
+      const land = !rollsHit(s) ? 1 : spellHit(u, vs, s);
+      out.push({ ev: 'spellHit', rate: rate * land, crit: Math.min(1, critChance(u, s) / 100), spell: s, dps: rate * direct });
+    }
+  }
+  const dot = s.effects.find((x) => x.kind === 'aura' && x.aura === 'dot' && x.target === 'enemy');
+  if (dot && dot.kind === 'aura') out.push({ ev: 'periodic', rate: rate * ticksOf(s, dot.periodMs ?? 1000, durationMs(u, s)), crit: 0, spell: s });
+  out.push({ ev: 'cast', rate, crit: 0, spell: s });
+}
+
+/** What a builder/finisher cycle is worth: one cycle's direct and dot damage, energy and seconds, the casts it holds and the haste its self aura keeps up. */
+interface Cycle {
+  ex: NonNullable<ReturnType<typeof spellExpected>>;
+  cost: number;
+  /** `direct`: the direct damage of one cast of the part (the events' `dps`). */
+  parts: Array<{ spell: SpellDef; per: number; direct: number }>;
+  hasteMelee: number;
+  /** The energy a second the unit's scripts give at the cycle's pace (Relentless Strikes), already counted in the cycle's seconds. */
+  energyBonus: number;
+}
+
+/**
+ * The cycle of a unit with combo builders (an `always` line that gives points: Sinister Strike, Claw) and finishers (`finisher` lines: Eviscerate, Slice and Dice,
+ * Rupture, Rip): `k` builders, then one finisher at `need` points (rotation.ts finisher), the points the talents give on their own (`comboRate`) saving builders.
+ * The cycle's seconds are the greater of its global cooldowns and what its energy takes at the income; `k` and the seconds are solved together in CYCLE_PASSES
+ * passes. Which finisher each cycle ends with follows rotation.ts: a self aura (Slice and Dice) once its duration has run down and not twice in a row beside another
+ * finisher (`lastFinisher`), a dot (Rupture, Rip) once per duration, the direct ones in the rest; the aura's haste is its uptime on the white blows.
+ */
+const CYCLE_PASSES = 4;
+const NO_EVENTS: readonly EventLine[] = [];
+function finisherCycle(u: Unit, vs: Unit, builder: Resolved, finishers: readonly Resolved[], comboRate: number, energyIn: number, blow: { main: number; off: number; ranged: number }): Cycle | null {
+  const bx = spellExpected(u, vs, builder);
+  const give = builder.spell.effects.find((x): x is Extract<SpellEffectDef, { kind: 'combo' }> => x.kind === 'combo');
+  if (!bx || !give) return null;
+  const t = spellTable(u, vs, builder.spell);
+  const landed = t.p.hit + t.p.crit + t.p.glance + t.p.crush + t.p.block;
+  const points = give.n * landed;
+  if (points <= 0) return null;
+  const need = isBoss(u, vs) ? K.conditions.bossFinisherAt : K.conditions.finisherAt;
+  const gcd = bx.cycleMs / 1000;
+  const cb = cost(u, builder.spell);
+  // (Each finisher priced at `need` points: the cycle's points are all spent on it.)
+  const was = u.combo;
+  u.combo = need;
+  const fin = finishers.map((r) => {
+    const s = r.spell;
+    const aura = s.effects.find((e): e is Extract<SpellEffectDef, { kind: 'aura' }> => e.kind === 'aura');
+    const kind: 'direct' | 'dot' | 'self' = aura && aura.target === 'self' ? 'self' : aura && aura.aura === 'dot' ? 'dot' : 'direct';
+    return { r, kind, ex: spellExpected(u, vs, r), cost: cost(u, s), dur: durationMs(u, s, need) / 1000 };
+  });
+  u.combo = was;
+  const direct = fin.filter((f) => f.kind === 'direct' && f.ex);
+  const others = fin.length > 1;
+  let k = Math.max(1, need / points);
+  let shares: number[] = [];
+  let uptimes: number[] = [];
+  let energy = 0;
+  // What the scripts give at the cycle's pace, one finisher a cycle (Relentless Strikes' energy, Ruthlessness' points): solved with the seconds.
+  const sg = emptyGain();
+  let bonusIn = 0;
+  let bonusCombo = 0;
+  for (let pass = 0; pass < CYCLE_PASSES; pass++) {
+    // The share of cycles each finisher ends: the aura and the dot by their duration, the direct ones the rest.
+    let cycleSec = (k + 1) * gcd;
+    const perCycle = (sec: number): void => {
+      shares = fin.map(() => 0);
+      uptimes = fin.map(() => 0);
+      let left = 1;
+      fin.forEach((f, i) => {
+        if (f.kind === 'direct' || (f.kind === 'dot' && !f.ex)) return;
+        const interval = Math.max(f.dur, sec * (f.kind === 'self' && others ? 2 : 1));
+        const share = Math.min(left, sec / interval);
+        shares[i] = share;
+        uptimes[i] = Math.min(1, f.dur / interval);
+        left -= share;
+      });
+      fin.forEach((f, i) => {
+        if (f.kind === 'direct' && f.ex && direct.length) shares[i] = Math.max(0, left) / direct.length;
+      });
+      energy = k * cb + fin.reduce((n, f, i) => n + shares[i] * f.cost, 0);
+    };
+    perCycle(cycleSec);
+    if (energyIn + bonusIn > 0) cycleSec = Math.max(cycleSec, energy / (energyIn + bonusIn));
+    if (u.scripts) {
+      sg.energy = sg.combo = 0;
+      scriptGain(u, vs, NO_EVENTS, blow, 1 / cycleSec, need, sg);
+      bonusIn = sg.energy;
+      bonusCombo = sg.combo;
+    }
+    k = Math.max(1, (need - (comboRate + bonusCombo) * cycleSec) / points);
+    perCycle(cycleSec);
+  }
+  const ex = { amount: k * bx.amount, cycleMs: (k + 1) * gcd * 1000, dotAmount: 0, dotPeriodMs: 0, dotStartMs: 0 };
+  const parts: Cycle['parts'] = [{ spell: builder.spell, per: k, direct: bx.amount - bx.dotAmount }];
+  let hasteMelee = 0;
+  fin.forEach((f, i) => {
+    if (shares[i] <= 0 || !f.ex) return;
+    ex.amount += shares[i] * f.ex.amount;
+    if (f.ex.dotAmount > 0) {
+      ex.dotAmount += shares[i] * f.ex.dotAmount;
+      ex.dotPeriodMs = f.ex.dotPeriodMs;
+      ex.dotStartMs = f.ex.dotStartMs;
+    }
+    parts.push({ spell: f.r.spell, per: shares[i], direct: f.ex.amount - f.ex.dotAmount });
+  });
+  // The self aura's haste on the white blows, over its uptime (the finisher that lays it does no damage of its own).
+  fin.forEach((f, i) => {
+    if (f.kind !== 'self') return;
+    const m = modsOf(u, f.r.spell);
+    for (const e of f.r.spell.effects) {
+      if (e.kind !== 'aura' || e.target !== 'self' || !e.pct || e.aura !== 'haste') continue;
+      const [lo, hi] = pointsRange(e, f.r.spell, u.level, need, m);
+      hasteMelee += (modded((lo + hi) / 2, m.auraValPct, m.auraValFlat) / 100) * uptimes[i];
+    }
+    if (!f.ex) parts.push({ spell: f.r.spell, per: shares[i], direct: 0 });
+  });
+  return { ex, cost: energy, parts, hasteMelee, energyBonus: bonusIn };
+}
+
 /** What a unit does in a fight, in the terms the estimate solves: a white rate, spell rates and the pools that bound them. */
 export interface Profile {
+  /** The fight events the unit makes a second (white and yellow hits, dot ticks, casts), with their crit share: what its talents' procs fire on. */
+  events: EventLine[];
+  /** Combo points a second the unit's talents give (Seal Fate, Ruthlessness). */
+  comboRate: number;
   /** White blows per second. */
   white: number;
   /**
@@ -278,11 +420,15 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   // (The ranged blows carry the foe's mark, Hunter's Mark's attack power; `melee` and `ranged` add haste to the hands' own, a short buff's.)
   const mark = markOf(u, vs);
   // (`blows`, when asked: the swings of each hand, a blow's damage and the seconds between two: Profile.blows.)
-  const whiteOf = (hasteMelee: number, hasteRanged: number, blows?: Array<{ amount: number; every: number }>): number => {
+  const whiteOf = (hasteMelee: number, hasteRanged: number, blows?: Array<{ amount: number; every: number }>, lines?: EventLine[]): number => {
     let w = 0;
     const hand = (wp: WeaponStats, o: { offHand?: boolean; ranged?: boolean; apBonus?: number }, hasteAdd: number): void => {
       const d = whiteDps(u, vs, wp, { ...o, hasteAdd });
       w += d;
+      if (lines && d > 0) {
+        const r = whiteRates(u, vs, wp, { ...o, hasteAdd });
+        lines.push({ ev: o.ranged ? 'rangedHit' : 'meleeHit', rate: r.swings * r.landed, crit: r.crit, speedMs: wp.speedMs, hand: o.ranged ? 'ranged' : o.offHand ? 'off' : 'main', dps: d });
+      }
       if (blows && d > 0) {
         const every = wp.speedMs / 1000 / Math.max(0.2, 1 + (o.ranged ? st.rangedHaste : st.haste));
         blows.push({ amount: d * every, every });
@@ -297,11 +443,13 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     return w;
   };
   const blows: Array<{ amount: number; every: number }> = [];
-  const white = whiteOf(0, 0, blows);
-  const p: Profile = { white, blows, free: 0, mana: 0, manaRate: 0, pool: 0, refill: 0, prelude: 0, lag: 0, lagLines: [], steps: [], bursts: [], threat: [], hold: [], fillerDps: 0 };
+  const events: EventLine[] = [];
+  const white = whiteOf(0, 0, blows, events);
+  const whiteLines = events.length;
+  const p: Profile = { white, blows, events, comboRate: 0, free: 0, mana: 0, manaRate: 0, pool: 0, refill: 0, prelude: 0, lag: 0, lagLines: [], steps: [], bursts: [], threat: [], hold: [], fillerDps: 0 };
   if (u.kind === 'mob' || (u.kind === 'pet' && !u.rotation.length)) return p;
   const k = regenOf(u);
-  const regen = u.manaMax > 0 ? (k ? ((k.base + st.spi * k.perSpirit) / (K.regenMs / 1000)) * K.estimate.regenShare : 0) + st.mp5 / 5 : 0;
+  let regen = u.manaMax > 0 ? (k ? ((k.base + st.spi * k.perSpirit) / (K.regenMs / 1000)) * K.estimate.regenShare : 0) + st.mp5 / 5 : 0;
   p.pool = u.manaMax;
   // The shaman's totems, planted at the pull (fight.ts plantTotems): the ones the pool can pay come out of it, and a short one
   // (Magma, Fire Nova, Stoneclaw: 30 s or less) is dropped again and paid again every `max(duration, cooldown)`. Searing throws
@@ -344,6 +492,17 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   const takenDps = u.power !== 'rage' ? 0 : vs.kind === 'mob' ? unitDps(vs, u) : shallow ? 0 : unitDps(vs, u, false, true);
   let rageIn = (K.rage.dealt * Math.max(1, white) + K.rage.taken * takenDps) / rageConversion(u.level);
   const income = { mana: Infinity, energy: K.energy.tick / (K.regenMs / 1000), focus: K.pet.focus.perTick / (K.regenMs / 1000), rage: 0 };
+  // The talents' procs on the white blows: damage and power at once, haste once the yellow ones are known (the mean damage of each hand's blow is what an extra attack is worth).
+  const blow = { main: 0, off: 0, ranged: 0 };
+  for (let i = 0; i < whiteLines; i++) {
+    const h = events[i].hand;
+    if (h) blow[h] = blows[i].amount;
+  }
+  const gw = procGain(u, vs, events, blow, emptyGain());
+  rageIn += gw.rage;
+  regen += gw.mana;
+  p.white += gw.dps;
+  p.comboRate = gw.combo;
   for (const r of u.rotation) {
     const s = r.spell;
     if (!plays(u, r, melee)) continue;
@@ -381,6 +540,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (r.cond === 'evocation' || r.cond === 'lifeTap') p.refill = Math.max(p.refill, K.estimate.evocation * u.manaMax);
   }
   income.rage = rageIn;
+  income.energy += gw.energy;
   p.pool = Math.max(0, p.pool);
   let freeT = 1;
   let swingExtra = 0;
@@ -390,8 +550,17 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   let elapsed = 0;
   // (The cast that fills the time between the held lines: a held line is cast at the next decision after it is ready, half a filler cast late on average.)
   let fillerSec = 0;
+  // (What the filler costs and in which power: the power the yellow procs give is spent on it.)
+  let fillerCost = 0;
+  let fillerPool: SpellDef['power'] = 'mana';
+  // The next-swing strike a power limits (Heroic Strike on rage): what a point of that power more would buy it, when no filler line takes it.
+  const sink: { pool: SpellDef['power']; perPoint: number } = { pool: 'mana', perPoint: 0 };
   // (The casts per second each shared cooldown category has been given: the lines of one category take turns on it, the first of the rotation whenever it is ready: spells.ts canCast.)
   const catRate = new Map<number, number>();
+  // (A unit with finishers plays them as a cycle with its first combo builder, which stands for both in the loop below.)
+  const finishers = u.rotation.filter((x) => x.cond === 'finisher' && plays(u, x, melee));
+  const builder = finishers.length ? u.rotation.find((x) => x.cond === 'always' && plays(u, x, melee) && x.spell.effects.some((e) => e.kind === 'combo')) : undefined;
+  let cycleHaste = 0;
   for (const r of u.rotation) {
     const s = r.spell;
     if (!plays(u, r, melee) || (r.cond !== 'always' && r.cond !== 'refresh' && r.cond !== 'powerRich')) continue;
@@ -424,18 +593,25 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
       if (freeT <= 0) break;
       continue;
     }
-    const ex = spellExpected(u, vs, r);
+    const cy = r === builder ? finisherCycle(u, vs, r, finishers, p.comboRate, (income[s.power as 'energy'] ?? 0), blow) : null;
+    const ex = cy ? cy.ex : spellExpected(u, vs, r);
     if (!ex) continue;
-    const c = cost(u, s);
+    // (What the scripts give at the cycle's pace joins the income for this line, and leaves it with the line.)
+    const bonus = cy && s.power !== 'mana' ? cy.energyBonus : 0;
+    if (bonus) income[s.power as 'energy'] += bonus;
+    const c = cy ? cy.cost : cost(u, s);
     const pool = s.power;
     if (s.onNextSwing && st.mainHand) {
       // Replaces a white swing: counts what it adds over it.
       const w = whiteDps(u, vs, st.mainHand, {}) * (st.mainHand.speedMs / 1000);
       const extra = Math.max(0, ex.amount - w);
       let casts = (1 + st.haste) / (st.mainHand.speedMs / 1000);
+      const wanted = casts;
       if (c > 0 && pool !== 'mana') casts = Math.min(casts, Math.max(0, income[pool]) / c);
+      if (c > 0 && pool !== 'mana' && casts < wanted) { sink.pool = pool; sink.perPoint = extra / c; }
       if (pool !== 'mana') income[pool] -= casts * c;
       if (pool === 'mana') { p.mana += extra * casts; p.manaRate += casts * c; } else swingExtra += extra * casts;
+      spellEvents(u, vs, s, casts, events, ex.amount - ex.dotAmount);
       continue;
     }
     const sec = ex.cycleMs / 1000;
@@ -452,9 +628,16 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (sharing) rate = Math.min(rate, Math.max(0, 1 / (categoryCooldownMs(u, s) / 1000) - (catRate.get(sharing) ?? 0)));
     const held = every > 0 && rate < share;
     if (c > 0 && pool !== 'mana') rate = Math.min(rate, Math.max(0, income[pool]) / c);
-    if (rate <= 0) continue;
+    if (rate <= 0) {
+      if (bonus) income[s.power as 'energy'] -= bonus;
+      continue;
+    }
     if (sharing) catRate.set(sharing, (catRate.get(sharing) ?? 0) + rate);
-    if (pool !== 'mana') income[pool] -= rate * c;
+    if (pool !== 'mana') income[pool] -= rate * c + bonus;
+    if (cy) {
+      for (const x of cy.parts) spellEvents(u, vs, x.spell, rate * x.per, events, x.direct);
+      cycleHaste += cy.hasteMelee;
+    } else spellEvents(u, vs, s, rate, events, ex.amount - ex.dotAmount);
     freeT -= rate * sec;
     if (ex.dotAmount > 0) {
       const delay = elapsed + (ex.dotStartMs + ex.dotPeriodMs / 2) / 1000;
@@ -466,6 +649,8 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     // (A held line's direct blow is a step; the rest of its damage, a dot's, is the rate.)
     if (!held) {
       fillerSec = sec;
+      fillerCost = c;
+      fillerPool = pool;
       p.fillerDps = ex.amount / sec;
     } else p.hold.push({ sec, at: elapsed - sec, every, rate });
     const step = held && rate >= 1 / every - 1e-9 ? ex.amount - ex.dotAmount : 0;
@@ -478,10 +663,35 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (freeT <= 0) break;
   }
   p.free += swingExtra;
+  // The talents' procs on the yellow blows, ticks and casts: their damage, and their power spent on the filler at its damage per point.
+  const gy = procGain(u, vs, events.slice(whiteLines), blow, emptyGain());
+  // (The scripts' estimates once, over every line: run on each slice they would count a term that ignores the lines twice.)
+  scriptGain(u, vs, events, blow, 0, 0, gy);
+  p.free += gy.dps;
+  p.comboRate += gy.combo;
+  const spendOn = (power: SpellDef['power'], n: number): void => {
+    if (n > 0 && fillerPool === power && fillerCost > 0 && power !== 'mana') p.free += (n / fillerCost) * p.fillerDps * fillerSec;
+    else if (n > 0 && sink.pool === power && power !== 'mana') p.free += n * sink.perPoint;
+  };
+  spendOn('rage', gy.rage);
+  spendOn('energy', gy.energy);
+  regen += gy.mana;
+  // The haste the procs keep up quickens the white blows (their spacing too).
+  const hasteMelee = gw.hasteMelee + gy.hasteMelee + cycleHaste;
+  const hasteRanged = gw.hasteRanged + gy.hasteRanged;
+  if ((hasteMelee > 0 || hasteRanged > 0) && white > 0) {
+    const delta = whiteOf(hasteMelee, hasteRanged) - white;
+    const ratio = (white + delta) / white;
+    p.white += delta;
+    for (const b of blows) b.every /= ratio;
+    for (let i = 0; i < whiteLines; i++) events[i].rate *= ratio;
+  }
   for (const st of p.steps) st.every += fillerSec / 2;
   p.white *= Math.max(0, 1 - Math.min(1, casting));
   for (const b of p.bursts) b.dps *= Math.max(0, 1 - Math.min(1, casting));
   for (const b of p.blows) b.every /= Math.max(0.05, 1 - Math.min(1, casting));
+  // (The same factors on the event lines: the casting share holds the white ones back, the Mend channels all of them.)
+  for (let i = 0; i < whiteLines; i++) events[i].rate *= Math.max(0, 1 - Math.min(1, casting));
   // Regen eases the mana rate (it never pays all of it).
   p.manaRate = Math.max(0, p.manaRate + totemCost - regen - totemMana);
   // The channels of the pet's heal (withMend) hold the unit back for their share of the fight: nothing else is dealt or cast meanwhile.
@@ -496,6 +706,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     for (const b of p.bursts) b.dps *= k;
     for (const b of p.blows) b.every /= k;
     for (const l of p.lagLines) l.dps *= k;
+    for (const l of events) l.rate *= k;
     p.manaRate = p.manaRate * k + mend.mana;
   }
   return p;
@@ -663,7 +874,8 @@ export function foeParts(f: Unit, victim: Unit, t: number, atRange: boolean): { 
 }
 
 export function ttk(party: readonly Unit[], foes: readonly Unit[]): number {
-  return withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes)));
+  const others = Math.max(0, foes.filter((f) => f.alive).length - 1);
+  return withOthers(others, () => withTotems(party, () => withMend(party, foes, () => ttkOf(party, foes))));
 }
 
 function ttkOf(party: readonly Unit[], foes: readonly Unit[]): number {
@@ -780,8 +992,13 @@ export function petLeadShares(party: readonly Unit[], foes: readonly Unit[], her
   return foes.map(() => share);
 }
 
+/** The pet's life at the end of the threat race's `t` seconds (the heal's ticks and the monsters' blows played), or null where no race runs. Exported for the tests only. */
+export function raceFinalPetLife(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): number | null {
+  return threatRace(party, foes, hero, t)?.petHp ?? null;
+}
+
 /** The threat race (heroShares), with the channels of the hero's pet heal it plays: seconds and casts over the fight. */
-function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): { shares: number[]; channelS: number; casts: number; late: number } | null {
+function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): { shares: number[]; channelS: number; casts: number; late: number; petHp: number } | null {
   const live = party.filter((u) => u.alive && u.kind !== 'totem');
   const pets = live.filter((u) => u.kind === 'pet');
   if (!pets.some((p) => p.role === 'tank') || live.length !== pets.length + 1 || !live.includes(hero) || !foes.length || !(t > 0)) return null;
@@ -805,14 +1022,15 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   // The hero's pet heal, played with the pet's life: what the monsters deal it a second while they are on it and whatever the foe they are not on it (the spells that pick someone else).
   const mend = mendOf(hero);
   const pet = pets.find((p) => p.role === 'tank' && p.owner === hero.id) ?? pets[0];
-  const rate = foes.map(() => ({ v: 0, o: 0, quiet: 0 }));
+  // (`start`: a caster that stands back lands its first cast one list tick plus its cast time into the fight: nothing hurts the pet before.)
+  const rate = foes.map(() => ({ v: 0, o: 0, quiet: 0, start: 0, hold: 0 }));
   foes.forEach((f, k) => {
     const p = foeParts(f, pet, t, false);
     const w = { random: offShare(party, foes, hero, 'random'), other: offShare(party, foes, hero, 'other'), ranged: offShare(party, foes, hero, 'ranged'), melee: offShare(party, foes, hero, 'melee') };
     const offP = p.off.random + p.off.other + p.off.ranged + p.off.melee;
     // (A monster that flees at a share of its life deals nothing over the last of its window, and its damage a second before that is the whole of it over the time it is there: the rate is not diluted by the flee.)
     const act = Math.max(1e-9, Math.min(t, p.active));
-    rate[k] = { v: Math.max(0, p.total - offP) / act, o: (p.off.random * (1 - w.random) + p.off.other * (1 - w.other) + p.off.ranged * (1 - w.ranged) + p.off.melee * (1 - w.melee)) / act, quiet: 1 - act / t };
+    rate[k] = { v: Math.max(0, p.total - offP) / act, o: (p.off.random * (1 - w.random) + p.off.other * (1 - w.other) + p.off.ranged * (1 - w.ranged) + p.off.melee * (1 - w.melee)) / act, quiet: 1 - act / t, start: f.spellModel?.standOff ? (K.creature.listTickMs / 1000 + f.spellModel.ranged.lead) : 0, hold: f.spellModel?.ranged.hold ?? 0 };
   });
   // (The unit the monster goes for before anyone has threat; its index in `units`.)
   const first = Math.max(0, units.indexOf(holderOf(live) ?? hero));
@@ -833,14 +1051,20 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       if (cap !== undefined) raw[0] = Math.min(raw[0], cap * raw[units.indexOf(pet)]);
       steps.push({ y, dt: y - x, raw });
     }
-    return { a, b, swing: Math.max(0.5, (f.stats.mainHand?.speedMs ?? 2000) / 1000), steps, base: units.map((u, i) => threatBy(u, ps[i], a, true)), first: a === 0 };
+    // (A caster that stands back looks again after each of its casts, which land a list tick plus the cast time apart: that is its pace, not its white swing's.)
+    const look = f.spellModel?.standOff ? K.creature.listTickMs / 1000 + f.spellModel.ranged.lead : 0;
+    return { a, b, swing: Math.max(0.5, look > 0 ? look : (f.stats.mainHand?.speedMs ?? 2000) / 1000), steps, base: units.map((u, i) => threatBy(u, ps[i], a, true)), first: a === 0 };
   });
-  const race = (scale: number, phase: number): { shares: number[]; channelS: number; casts: number; late: number } => {
+  // The share of the time the monster's victim is held: a Polymorph or its like (stats.ts SpellPhase.hold). A root is not priced: a shooter shoots on, his Mend Pet too, and the engine's beast keeps the monster through the Noble's Chains of Ice (the seeds cast it at 12-17 s on a beast that is still the victim at 25 s).
+  const hold = (wi: number): number => Math.min(0.9, rate[wi].hold);
+  const race = (scale: number, phase: number, dk = 1): { shares: number[]; channelS: number; casts: number; late: number; petHp: number } => {
     let lastFeign = -Infinity;
     // (The pet falls when its life does, under the monsters' blows and the channels' heal; the monster is on the hero from then on, and the fight's rest is his.)
     let deadAt = Infinity;
     let petHp = pet.hp;
     let chanUntil = -Infinity;
+    let chanStart = -Infinity;
+    let tickN = 0;
     let channelS = 0;
     let casts = 0;
     const shares = wins.map((w, wi) => {
@@ -852,6 +1076,9 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       // (While the hero channels his threat stands still: what he would have laid is taken off.)
       let frozen = 0;
       let last = base[0];
+      // (A held unit deals no damage and lays no threat while it is held: what its threat would have grown by in that time is taken off, by the share of the time the monster's hold keeps its victim.)
+      const lost = units.map(() => 0);
+      const prev = [...w.base];
       // (The first monster walks to its victim: closeMs, then its first swing at a phase of its own; the later ones are already there.)
       let check = w.a + (w.first ? CONFIG.combat.closeMs / 1000 : 0) + phase * w.swing;
       for (const st of w.steps) {
@@ -860,27 +1087,41 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
         if (cur === 0) onHero += st.dt;
         {
           const chan = !!mend && st.y - st.dt < chanUntil - 1e-9;
-          if (st.y <= w.b - (w.b - w.a) * rate[wi].quiet + 1e-9) petHp -= ((cur !== 0 ? rate[wi].v : 0) + rate[wi].o) * st.dt;
+          if (st.y <= w.b - (w.b - w.a) * rate[wi].quiet + 1e-9 && st.y > w.a + rate[wi].start) petHp -= ((cur !== 0 ? rate[wi].v : 0) + rate[wi].o) * dk * st.dt;
           if (mend && chan) {
-            // (A heal is threat on every foe, half of it shared among them: fight.ts healUnit, `threat.healMult`.)
-            const given = Math.max(0, Math.min(pet.stats.hpMax - Math.max(0, petHp), (mend.perCast / mend.secs) * st.dt));
-            frozen -= (given * T.healMult) / foes.length;
-            petHp = Math.min(pet.stats.hpMax, petHp + (mend.perCast / mend.secs) * st.dt);
+            // (The channel's heal comes in ticks, the first one second after the cast starts then one a second: the fifth falls at the channel's own end, which cancels the aura first, so the engine gives four of Mend Pet's five. fight.ts cuts a channel when the beast dies or the hunter is held, so a tick is not given then.)
+            const period = mend.secs / mend.ticks;
+            // (A hunter the monster holds has his channel cut, and its unplayed ticks are dropped.)
+            if (cur === 0 && hold(wi) > 0) chanUntil = Math.min(chanUntil, st.y);
+            while (!(cur === 0 && hold(wi) > 0) && tickN < mend.ticks && (tickN + 1) * period < mend.secs - 1e-9 && chanStart + (tickN + 1) * period <= st.y + 1e-9) {
+              tickN++;
+              if (petHp <= 0) break;
+              const each = (mend.perCast / mend.ticks);
+              const given = Math.max(0, Math.min(pet.stats.hpMax - petHp, each));
+              // (A heal is threat on every foe, half of it shared among them: fight.ts healUnit, `threat.healMult`.)
+              frozen -= (given * T.healMult) / foes.length;
+              petHp = Math.min(pet.stats.hpMax, petHp + each);
+            }
             channelS += st.dt;
             frozen += st.raw[0] - last;
           } else if (mend && st.y >= chanUntil + K.gcdMs / 1000 && petHp > 0 && petHp < CONFIG.combat.conditions.tankHealBelow * pet.stats.hpMax) {
             // (The lines of the rotation ahead of the heal that are ready when the channel ends go first, a global cooldown.)
             chanUntil = st.y + mend.secs;
+            chanStart = st.y;
+            tickN = 0;
             casts++;
           }
           if (petHp <= 0) deadAt = st.y;
         }
         last = st.raw[0];
-        const now = st.raw.map((v, i) => (v - base[i] - (i === 0 ? frozen : 0)) * (i === 0 ? scale : 1));
+        if (cur >= 0) lost[cur] += (st.raw[cur] - prev[cur]) * hold(wi);
+        for (let i = 0; i < units.length; i++) prev[i] = st.raw[i];
+        const now = st.raw.map((v, i) => (v - base[i] - lost[i] - (i === 0 ? frozen : 0)) * (i === 0 ? scale : 1));
         // Feign Death, cast as soon as the monster is on the hunter and a pet can take it.
         if (cur === 0 && feign && st.y - lastFeign >= feignGap) {
           lastFeign = st.y;
           base[0] = st.raw[0];
+          lost[0] = 0;
           frozen = 0;
           now[0] = 0;
           let top = 1;
@@ -905,9 +1146,11 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
       const span = Math.min(w.b, deadAt) ;
       return span > 0 ? Math.min(1, onHero / span) : 0;
     });
-    return { shares, channelS, casts, late: Number.isFinite(deadAt) ? Math.max(0, (t - deadAt) / t) : 0 };
+    return { shares, channelS, casts, late: Number.isFinite(deadAt) ? Math.max(0, (t - deadAt) / t) : 0, petHp: Math.max(0, petHp) };
   };
   const PHASES = 4;
+  // (One pace: the monster's mean damage.)
+  const DAMAGE: Array<[number, number]> = [[1, 1]];
   // The hero's threat as the expectation has it counts every crit at its share; the seeds that decide the race have none, or one. His blows by the first decisive look (five seconds):
   // n; each crit adds a blow's worth (m - 1) / n of the threat; no crit, one, two or more are drawn with the binomial's weights, and the nodes are scaled so that their mean is the expectation.
   const phys = shooter(hero) || hero.autoMelee;
@@ -919,15 +1162,17 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
   const raw: Array<[number, number]> = [[1, w0], [1 + (m - 1) / n, w1], [1 + (2 * (m - 1)) / n, Math.max(0, 1 - w0 - w1)]];
   const mean = raw.reduce((x, [k, w]) => x + k * w, 0);
   const nodes = raw.map(([k, w]): [number, number] => [k / mean, w]);
-  const out = { shares: foes.map(() => 0), channelS: 0, casts: 0, late: 0 };
+  const out = { shares: foes.map(() => 0), channelS: 0, casts: 0, late: 0, petHp: 0 };
   for (const [k, wk] of nodes) {
     if (!(wk > 0)) continue;
-    for (let ph = 0; ph < PHASES; ph++) {
-      const r = race(k, (ph + 0.5) / PHASES);
-      r.shares.forEach((v, j) => { out.shares[j] += (wk * v) / PHASES; });
-      out.channelS += (wk * r.channelS) / PHASES;
-      out.casts += (wk * r.casts) / PHASES;
-      out.late += (wk * r.late) / PHASES;
+    for (let ph = 0; ph < PHASES; ph++) for (const [dk, wd] of DAMAGE) {
+      const r = race(k, (ph + 0.5) / PHASES, dk);
+      const wt = (wk * wd) / PHASES;
+      r.shares.forEach((v, j) => { out.shares[j] += wt * v; });
+      out.channelS += wt * r.channelS;
+      out.casts += wt * r.casts;
+      out.late += wt * r.late;
+      out.petHp += wt * r.petHp;
     }
   }
   return out;
@@ -940,7 +1185,7 @@ const mending = new WeakMap<Unit, Mend>();
 let unmended = 0;
 
 /** A unit's Mend Pet: the spell, what one channel gives the pet, its seconds and its cost; null with none. */
-function mendOf(u: Unit): { spell: SpellDef; perCast: number; secs: number; cost: number } | null {
+function mendOf(u: Unit): { spell: SpellDef; perCast: number; secs: number; ticks: number; cost: number } | null {
   const line = mendLine(u);
   if (!line) return null;
   const s = line.spell;
@@ -948,7 +1193,7 @@ function mendOf(u: Unit): { spell: SpellDef; perCast: number; secs: number; cost
   const [lo, hi] = pointsRange(e, s, u.level, 0, modsOf(u, s));
   const perCast = healAmount(u, s, e, (lo + hi) / 2, true) * ticksOf(s, e.periodMs ?? 1000, durationMs(u, s));
   const secs = (s.channelMs ?? 0) / 1000;
-  return perCast > 0 && secs > 0 ? { spell: s, perCast, secs, cost: cost(u, s) } : null;
+  return perCast > 0 && secs > 0 ? { spell: s, perCast, secs, ticks: Math.max(1, ticksOf(s, e.periodMs ?? 1000, durationMs(u, s))), cost: cost(u, s) } : null;
 }
 
 /** The hunter's Mend Pet: a `heal` line whose effect is a heal over time on the pet, channelled, paid in power and not in life (Health Funnel is the warlock's, paid in life, and left out). */

@@ -630,19 +630,24 @@ export const BLOCKS: BlockDef[] = [
       for (const level of c.buildLevels) {
         out.line(`  level ${level}`);
         out.group(`Level ${level}`, () => {
+          let gapMax = 0;
           for (const r of buildRows(c)) {
             const cell = aggregate<CombatCell>(c, `build:${level}:${r.cls}:${r.role}:${r.variant ?? 'x'}`, raws);
             const name = `${r.cls} ${r.role} ${r.variant === null ? 'none' : `build ${r.variant}`}`;
             const p = `builds.${level}.${r.cls}.${r.role}.${r.variant ?? 'none'}`;
-            out.line(`    ${name.padEnd(26)} ${avg(cell.ttk).toFixed(1).padStart(6)} s  ${avg(cell.dps).toFixed(1).padStart(7)} dps  life ${pctText(avg(cell.life)).padStart(5)}  mana ${pctText(avg(cell.mana)).padStart(5)}  won ${Math.round((100 * cell.wins) / cell.fights)} %`);
+            const estGap = cell.estTtk / Math.max(1e-9, avg(cell.ttk)) - 1;
+            gapMax = Math.max(gapMax, Math.abs(estGap));
+            out.line(`    ${name.padEnd(26)} ${avg(cell.ttk).toFixed(1).padStart(6)} s  est ${cell.estTtk.toFixed(1).padStart(5)} s (gap ${estGap >= 0 ? '+' : '-'}${Math.round(Math.abs(estGap) * 100)} %)  ${avg(cell.dps).toFixed(1).padStart(7)} dps  life ${pctText(avg(cell.life)).padStart(5)}  mana ${pctText(avg(cell.mana)).padStart(5)}  won ${Math.round((100 * cell.wins) / cell.fights)} %`);
             out.row(otherRef(`${r.cls}.${r.role}.${r.variant ?? 'none'}`, name), () => {
               out.metric(`${p}.ttk`, `${name} at ${level}: seconds to kill the typical foe`, cell.ttk, { unit: 's', col: 'TTK (s)' });
+              out.metric(`${p}.estGap`, `${name} at ${level}: the estimate's time to kill against the engine's, minus 1`, estGap, { unit: 'share', col: 'est. gap' });
               out.metric(`${p}.dps`, `${name} at ${level}: damage per second of their side`, cell.dps, { unit: 'DPS', col: 'DPS' });
               out.metric(`${p}.life`, `${name} at ${level}: life lost a fight`, cell.life, { unit: 'share', col: 'life lost' });
               out.metric(`${p}.mana`, `${name} at ${level}: mana spent a fight`, cell.mana, { unit: 'share', col: 'mana spent' });
               out.metric(`${p}.won`, `${name} at ${level}: fights won`, cell.wins / cell.fights, { unit: 'share', col: 'won' });
             });
           }
+          out.metric(`builds.${level}.estGapMax`, `Level ${level}: the largest estimate gap over the builds`, gapMax, { unit: 'share', col: 'worst est. gap', headline: level === c.buildLevels[c.buildLevels.length - 1] && 'worst estimate gap' });
         });
       }
     },

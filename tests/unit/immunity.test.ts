@@ -3,7 +3,7 @@ import { Rng } from '../../src/sim/rng.ts';
 import type { AuraKind, SpellDef } from '../../src/content/types.ts';
 import { compact, creatureUnit, resolveRotation, type Aura, type Fight, type Unit } from '../../src/sim/combat/index.ts';
 import { conditionOf } from '../../src/sim/combat/rotation.ts';
-import { damageImmune } from '../../src/sim/combat/immunity.ts';
+import { damageImmune, refusesSpell } from '../../src/sim/combat/immunity.ts';
 import { critChance, spellHit, spellTable } from '../../src/sim/combat/table.ts';
 import { foeDamage, profile } from '../../src/sim/combat/estimate.ts';
 import { formatRecord, type LogContext } from '../../src/ui/combat-log.ts';
@@ -543,5 +543,52 @@ describe('a mechanic immunity: the whole spell, or one effect (IsImmuneToSpell, 
     const g = fightOf([r2], [c2], 3);
     for (let s = 0; s < 8 && !g.log.some((r) => r.kind === 'interrupt'); s++) { r2.pow = 100; r2.catCds.clear(); g.castNow(r2, rankOf('Voleur', 'Kick'), c2); }
     expect(g.log.some((r) => r.kind === 'interrupt')).toBe(true);
+  });
+});
+
+describe('a charged immunity: Fear Ward', () => {
+  const WARD = CONTENT.spells[6346];
+  const FEAR = CONTENT.spells[7399];
+  const setup = () => {
+    const w = hero('Guerrier', 60, 'dps', []);
+    const lock = mate('Démoniste', 60, 'dps', 'Gorak', null, [], { side: 'foe', id: 'lock' });
+    const f = fightOf([w], [lock], 4);
+    return { w, lock, f };
+  };
+  const wardOf = (u: Unit) => u.auras.find((a) => a.id === 6346);
+  const feared = (u: Unit) => u.auras.some((a) => a.kind === 'fear');
+
+  it('a unit with Fear Ward has one charge', () => {
+    const { w, f } = setup();
+    f.castNow(w, WARD, w);
+    expect(wardOf(w)?.charges).toBe(1);
+  });
+
+  it('the first fear is refused and the ward fades; the second lands', () => {
+    const { w, lock, f } = setup();
+    f.castNow(w, WARD, w);
+    f.castNow(lock, FEAR, w);
+    expect(records(f, 'immune', w.id).length).toBeGreaterThan(0);
+    expect(wardOf(w)).toBeUndefined();
+    expect(records(f, 'ward', w.id).some((r) => r.spell === 6346)).toBe(true);
+    expect(feared(w)).toBe(false);
+    for (let i = 0; i < 8 && !feared(w); i++) { f.advance(f.now + 2000); f.castNow(lock, FEAR, w); }
+    expect(feared(w)).toBe(true);
+  });
+
+  it('an uncharged fear immunity that also covers the fear keeps the ward', () => {
+    const { w, lock, f } = setup();
+    f.castNow(w, WARD, w);
+    f.castNow(w, DEATH_WISH, w);
+    for (let i = 0; i < 4; i++) { f.castNow(lock, FEAR, w); f.advance(f.now + 2000); }
+    expect(feared(w)).toBe(false);
+    expect(wardOf(w)?.charges).toBe(1);
+  });
+
+  it('refusesSpell on its own spends nothing', () => {
+    const { w, lock, f } = setup();
+    f.castNow(w, WARD, w);
+    for (let i = 0; i < 3; i++) expect(refusesSpell(lock, w, FEAR, (id) => (id === w.id ? w.side : lock.side))).toBe(true);
+    expect(wardOf(w)?.charges).toBe(1);
   });
 });

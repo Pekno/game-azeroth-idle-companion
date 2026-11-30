@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { RACE_OF, dummy, fightOf, mate } from './helpers/combat.ts';
-import { dollOf } from './helpers/gear.ts';
+import { dollOf, valueDollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { creatureUnit, fightCost, petRotation, petUnit, ttk, type Unit } from '../../src/sim/combat/index.ts';
 import { critLevelK } from '../../src/sim/combat/stats.ts';
@@ -150,7 +150,7 @@ describe('the pulls', () => {
 });
 
 describe('a par teammate against a hero in the same doll', () => {
-  it('deals, on average over people of different gear, within 20 % of a hero in a green doll of the level, at 20 and 60, for every class', () => {
+  it('deals, on average over people of different gear, within 20 % of a hero in the same doll of real items (picked by value), at 20 and 60, for every class', () => {
     for (const level of [20, 60]) {
       for (const cls of CLASSES) {
         const role = soloStyle(classRoles(CONTENT, cls)) as Role;
@@ -160,11 +160,9 @@ describe('a par teammate against a hero in the same doll', () => {
         const NAMES = 8;
         for (let n = 0; n < NAMES; n++) {
           // The teammate holds the build of their name; the hero they are measured against spent their points the same way.
-          const g = game(1, { cls, race: RACE_OF[cls], level, spells: null, equipment: dollOf(CONTENT, cls, level, 'green', role), role, talents: { ...npcTalents(CONTENT, cls, role, `Mate${n}`, level) } });
+          const g = game(1, { cls, race: RACE_OF[cls], level, spells: null, equipment: valueDollOf(CONTENT, cls, level, role, `Mate${n}`), role, talents: { ...npcTalents(CONTENT, cls, role, `Mate${n}`, level) } });
           g.hero.role = role;
           const hero = heroUnitOf(g, undefined, role);
-          // (A hunter fights in melee in the dead zone, one weapon like his par mate's: the doll's off hand is a dual wield nobody plays.)
-          if (cls === 'Chasseur') hero.base.offHand = hero.stats.offHand = null;
           const foe1 = dummy(level);
           fightOf([hero], [foe1], 3, false).run(60_000);
           a += (foe1.stats.hpMax - foe1.hp) / NAMES;
@@ -176,11 +174,8 @@ describe('a par teammate against a hero in the same doll', () => {
           fightOf([m], [foe2], 3, false).run(60_000);
           b += (foe2.stats.hpMax - foe2.hp) / NAMES;
         }
-        // (The shaman at 60 reads 0.78: the hero's green doll holds more Intellect than the generated one (4,810 mana against ≈ 4,000), and the
-        // Elemental build's crits, worth double with Elemental Fury, widen what was a gap of items. Measured 2026-11-13, when the talents went live.)
-        expect(b / a, `${cls} ${level}`).toBeGreaterThan(cls === 'Chaman' && level === 60 ? 0.75 : 0.8);
-        // (The hunter at 20 sits at the edge: Hunter's Mark, a spell of damage class none, stopped rolling its hit (Unit::SpellHitResult, 2026-11-14), which shifted the one fight's stream and moved 1.2 to 1.29; seeds 4 and 6 read 1.21 before as after.)
-        expect(b / a, `${cls} ${level}`).toBeLessThan((cls === 'Chasseur' || cls === 'Voleur') && level === 20 ? 1.4 : ['Prêtre', 'Mage', 'Démoniste', 'Chaman'].includes(cls) && level === 60 ? 1.5 : 1.2);
+        expect(b / a, `${cls} ${level}`).toBeGreaterThan(0.8);
+        expect(b / a, `${cls} ${level}`).toBeLessThan(1.2);
       }
     }
   });

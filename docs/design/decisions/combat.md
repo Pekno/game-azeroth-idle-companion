@@ -134,6 +134,10 @@ Part of the design docs (docs/design.md).
   Why: none of them was cast, so casters lost their curse's 10 % and more, and Magmadar's Panic kept a third of the raid out for 8 s of every 30.
   25 Nov 2026 (the raid walls, third round, in session).
   « Blessing of Kings, Curses on the boss, Fear Ward and Tremor Totem ».
+- Fear Ward absorbs one fear, then fades; its priest lays it again off its cooldown, a turn between priests as in 1.12 (`CONFIG.combat.immuneCharges`, 6346 → 1; issue #39).
+  Why: the dump's spell has `ProcCharges` 1 and a proc on an immune hit, which the importer drops, so the 10-minute immunity played a ward that was never spent. It follows the dump, no departure; the table stands until the importer carries the charge. The balance moves (tanks feared between wards) are accepted, not softened.
+  27 Nov 2026 (the owner approved the spec of #39; the plan by the Game Designer on his behalf, autopilot of the batch `combat-talents`).
+  « Check CMaNGOS's code and data; if it consumes the ward on a fear, play the charge ».
 - Polymorph really transforms the enemy into a sheep (creature 16372, model 856) that cannot attack and walks from side to side; it holds back the group's area spells, which would break it.
   8 Nov 2026.
   « This needs to realy transform the enemy in a sheep that can't attack and just moves side to side ».
@@ -205,7 +209,7 @@ Part of the design docs (docs/design.md).
   A spell is judged on what it is cast for: an interrupt on its interrupt (or silence), a stun, fear, root or polymorph with no damage of its own on that aura, anything else on all its enemy effects (Frostbolt is still cast at a creature immune to snares). An area spell is held only when no foe it would reach takes it, and is not turned elsewhere; a chain spell is judged on its first target.
   14 Nov 2026 (issue #139, decided as a task by the owner).
 - A talent line no suggested build lists may push a line off a full automatic bar only if `base.json` marks it so: damage lines and cooldowns (Whirlwind, Aimed Shot, Preparation, Cold Snap, Shadowform, Cold Blood…) may, defensives and utility (Ice Block, Piercing Howl…) take only the room the other lines leave.
-  14 Nov 2026 (issue #135, to build). Over keeping today's rule (any such line pushes the tenth off) and over « room only » for every talent line.
+  14 Nov 2026 (issue #29, built). The mark applies to the role's default rotation alone (`rotationOf`), not to a build's rotation or a form's bar. Over keeping today's rule (any such line pushes the tenth off) and over « room only » for every talent line.
 - Druids resurrect out of combat like the other healers, without spending the battle rez charge.
   Death punishes more: the way back to the body is slower, and a healer who survives the fight resurrects the dead in place instead.
   11 Nov 2026 (issue #20, to build).

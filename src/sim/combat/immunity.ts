@@ -191,3 +191,15 @@ export function purgedBy(holder: Unit, of: Aura, sideOf: (id: string) => Unit['s
     return covers(of, x.spell, e);
   });
 }
+
+/**
+ * The charged immunity aura (Fear Ward) that alone makes `holder` refuse `spell` (or its aura effect `e`), or undefined: when the spell is still refused with
+ * the charged immunities ignored, an uncharged one covers it too and nothing is spent. Pure: the predictions never spend a charge.
+ */
+export function chargedWard(caster: Unit, holder: Unit, spell: SpellDef, sideOf: SideOf, e?: Extract<SpellEffectDef, { kind: 'aura' }>): Aura | undefined {
+  if (!holder.auras.some((a) => a.charges !== undefined && a.kind === 'immuneMechanic')) return undefined;
+  const ignoreCharged: Seen = (a) => a.charges === undefined || !a.kind.startsWith('immune');
+  if (refusesSpell(caster, holder, spell, sideOf, ignoreCharged)) return undefined;
+  if (e && refusesAura(caster, holder, spell, e, sideOf, ignoreCharged)) return undefined;
+  return holder.auras.find((a) => a.kind === 'immuneMechanic' && a.charges !== undefined && (a.misc === spell.mech || (!!e?.mech && a.misc === e.mech)));
+}

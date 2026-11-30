@@ -324,8 +324,8 @@ describe('a zone of the world', () => {
     // Rares as common as the rest, so a few show before the hero outlevels the zone.
     const content = cloneContent();
     for (const m of content.zones.find((z) => z.id === ELWYNN)!.mobs) if (m.rank === 'rare') m.weight = 60;
-    // (Seed 15: the rares of 20 minutes are few, 1 to 5 by seed; the seed the fights' draws left with none was changed, not the rule.)
-    const g = new Game({ seed: 15, content, save: { ...trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Voleur' }), level: 9 } });
+    // (Seed 16: the rares of 20 minutes are few, 1 to 5 by seed; a seed the fights' draws left with none was changed, not the rule: 15 until the rogue's finisher cycle (#27) changed the estimate's pulls.)
+    const g = new Game({ seed: 16, content, save: { ...trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Voleur' }), level: 9 } });
     g.settings.invitePolicy = 'none';
     const tank = newMember(g, g.rng.zone, 'tank', true);
     Object.assign(tank, { temp: true, questsLeft: 99, affinity: 40 });

@@ -143,6 +143,8 @@ export interface ScriptEntry {
   /** The spells the script is for, as a modifier's `fam`/`mask`: only those it hooks on a spell (Shatter's crit); absent: every spell. */
   fam?: number;
   mask?: bigint;
+  /** The world's spells, for a script's `estimate` hook (`EstimateCtx.spell`). */
+  spells: Readonly<Record<number, SpellDef>>;
 }
 
 /** What a class's talents are, compiled: the pure product of `compileTalents`. */
@@ -219,7 +221,7 @@ export function compileTalents(content: Content, cls: ClassId, ranks: Readonly<R
         case 'script': {
           const script = SCRIPTS[fx.id];
           if (!script) throw new Error(`${at}: unknown talent script "${fx.id}" (src/sim/combat/talent-scripts/)`);
-          into.scripts.push({ id: fx.id, script, v: val(fx.v, 'value'), v2: fx.v2?.[i] ?? 0, ...(weapon ? { weapon } : {}), ...(fx.fam !== undefined && fx.mask !== undefined ? { fam: fx.fam, mask: BigInt(fx.mask) } : {}) });
+          into.scripts.push({ id: fx.id, script, spells: content.spells, v: val(fx.v, 'value'), v2: fx.v2?.[i] ?? 0, ...(weapon ? { weapon } : {}), ...(fx.fam !== undefined && fx.mask !== undefined ? { fam: fx.fam, mask: BigInt(fx.mask) } : {}) });
           break;
         }
       }

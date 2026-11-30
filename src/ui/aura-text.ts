@@ -1,4 +1,5 @@
 import type { School, SpellDef, SpellEffectDef } from '../content/types.ts';
+import { CONFIG } from '../sim/config.ts';
 import type { Item } from '../sim/types.ts';
 
 /*
@@ -142,7 +143,7 @@ function holder(e: AuraEffect): { you: boolean; who: string; whose: string } {
 const REGEN_OF: Readonly<Record<number, string>> = { 0: 'mana', 1: 'rage', 3: 'énergie' };
 
 /** What a mechanic immunity (the dump's SpellMechanic id) and a state immunity (its aura id) name, for « contre … »: only the ones the game's spells hold. */
-const MECHANIC_WORDS: Readonly<Record<number, string>> = {
+export const MECHANIC_WORDS: Readonly<Record<number, string>> = {
   1: 'le charme', 5: 'la peur', 7: 'l’immobilisation', 9: 'le silence', 10: 'le sommeil', 11: 'le ralentissement', 12: 'l’étourdissement',
   13: 'le gel', 17: 'la métamorphose', 18: 'le bannissement', 21: 'les montures',
 };
@@ -156,13 +157,13 @@ const isImmune = (e: AuraEffect): boolean => e.aura.startsWith('immune');
  * What the immunities of one spell on one holder say, « invulnérable », « contre la peur », « contre les dégâts de Feu » (the schools of several
  * effects merged: Divine Shield's two masks), or null for the kinds the fight reads nothing from (a dispel type, an effect).
  */
-function immuneWords(effects: readonly AuraEffect[]): string | null {
+function immuneWords(effects: readonly AuraEffect[], next = false): string | null {
   const schools = effects.filter((e) => e.aura === 'immuneSchool' || e.aura === 'immuneDamage').reduce((m, e) => m | (e.misc ?? 0), 0) & 127;
   if (schools === 127) return 'invulnérable';
   const parts: string[] = [];
   if (schools) parts.push(`contre les dégâts ${schoolWords(schools)}`);
   const control = [
-    ...effects.filter((e) => e.aura === 'immuneMechanic').map((e) => MECHANIC_WORDS[e.misc ?? 0] ?? 'certains effets de contrôle'),
+    ...effects.filter((e) => e.aura === 'immuneMechanic').map((e) => (next && e.misc === 5 ? 'la prochaine peur' : MECHANIC_WORDS[e.misc ?? 0] ?? 'certains effets de contrôle')),
     ...effects.filter((e) => e.aura === 'immuneState').map((e) => STATE_WORDS[e.misc ?? 0] ?? 'certains effets de contrôle'),
   ].filter((w, i, all) => all.indexOf(w) === i);
   if (control.length) parts.push(`contre ${and(control)}`);
@@ -338,7 +339,7 @@ export function spellPhrases(s: SpellDef, scope: ModScope = {}, auraOnly = false
   // One immunity says its schools once.
   const immune = auras.filter((e) => isImmune(e) && !foe(e));
   if (immune.length) {
-    const w = immuneWords(immune);
+    const w = immuneWords(immune, CONFIG.combat.immuneCharges[s.id] === 1);
     for (const e of immune) done.add(e);
     if (w) out.push(immunePhrase(holder(immune[0]), w, during(s)));
   }

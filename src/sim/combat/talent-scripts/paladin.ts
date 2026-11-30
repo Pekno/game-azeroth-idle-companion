@@ -1,5 +1,8 @@
 import type { Content, SpellDef } from '../../../content/types.ts';
 import { flagsOf, ppmChance } from '../mods.ts';
+import { armorReduction, weaponBlow } from '../damage.ts';
+import { critMult, spellTable } from '../table.ts';
+import { CONFIG } from '../../config.ts';
 import { gain } from '../power.ts';
 import type { Fight, Unit } from '../types.ts';
 import type { TalentScript } from './index.ts';
@@ -80,6 +83,25 @@ export const SCRIPTS_PALADIN: Record<string, TalentScript> = {
       if (!fight.procRng.chance(ppmChance(ppm, by.stats.mainHand?.speedMs ?? 2000) / 100)) return;
       READY.set(by, { fight, at: fight.now + SEAL_COOLDOWN_MS });
       fight.trigger(by, procSpell, to);
+    },
+    // The estimate: the seal's proc is its own spell (`procTrigger`, no `seal` flag), so profileOf's seal branch never prices it. One proc a
+    // white main-hand blow at the weapon's ppm, cut by the 3 s cooldown, for the weapon blow it names (its `pct` of the main hand's mean blow, physical whatever the spell's school, as fight.ts deals every weapon effect: armor cuts it).
+    estimate(u, vs, ctx, ppm) {
+      const held = u.posture?.line === 'Seal of Command' || u.rotation.some((r) => r.cond === 'buff' && r.spell.line === 'Seal of Command');
+      if (!held) return {};
+      const trigger = u.posture?.line === 'Seal of Command' ? u.posture : u.rotation.find((r) => r.spell.line === 'Seal of Command')?.spell;
+      const procSpell = trigger?.triggers?.[0] === undefined ? undefined : ctx.spell(trigger.triggers[0]);
+      const wp = procSpell?.effects.find((e) => e.kind === 'weapon');
+      const line = ctx.events.find((l) => l.ev === 'meleeHit' && l.hand === 'main' && !l.spell);
+      if (!procSpell || !wp || wp.kind !== 'weapon' || !line) return {};
+      const raw = (line.rate * ppmChance(ppm, line.speedMs ?? u.stats.mainHand?.speedMs ?? 2000)) / 100;
+      const rate = raw / (1 + (raw * SEAL_COOLDOWN_MS) / 1000);
+      const w = u.stats.mainHand;
+      if (!w) return {};
+      // (The proc is a weapon blow of its own spell, rolled on the table like a yellow hit: the engine's `fight.trigger`.)
+      const t = spellTable(u, vs, procSpell);
+      const through = t.p.hit + t.p.crit * critMult(u, procSpell, 'melee') + t.p.glance * t.glanceDamage + t.p.crush * CONFIG.combat.melee.crushMult;
+      return { dps: rate * weaponBlow(u, procSpell, wp, w, (w.min + w.max) / 2) * through * (1 - armorReduction(vs.stats.armor, u.level)) };
     },
     onDamage(_by, to, spell) {
       return spell?.name === 'Judgement of Command' && !to.auras.some((a) => a.kind === 'stun') ? 0.5 : 1;

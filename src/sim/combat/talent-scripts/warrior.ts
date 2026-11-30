@@ -34,7 +34,10 @@ function averageBlow(u: Unit): number {
 export const SCRIPTS_WARRIOR: Record<string, TalentScript> = {
   'warrior.angerManagement': {
     onRegen(_fight, u, v) {
-      gain(u, 'rage', (((v * 3) / 5) / 10) * (K.regenMs / 3000));
+      gain(u, 'rage', (((v * 3) / 5) / 10) * (K.regenMs / K.angerMs));
+    },
+    estimate(_u, _vs, _ctx, v) {
+      return { rage: ((v * 3) / 5 / 10) / (K.angerMs / 1000) };
     },
   },
   'warrior.anticipation': {
@@ -56,6 +59,15 @@ export const SCRIPTS_WARRIOR: Record<string, TalentScript> = {
       const ticks = Math.max(1, Math.floor(bleed.durationMs / Math.max(1, e.periodMs ?? 0)));
       // (The bleed's tick is the share of the blow spread over its ticks; `layAura` rolls nothing.)
       fight.layAura(by, bleed, to, (averageBlow(by) * v) / 100 / ticks);
+    },
+    // The estimate: the bleed's whole damage (`v` percent of the mean blow) a crit, spread over its duration; a new crit while it runs
+    // refreshes it, so its uptime is 1 - exp(-crits a second × duration). No hit roll, no armor (the script's own rule).
+    estimate(u, _vs, ctx, v) {
+      const dur = (ctx.spell(DEEP_WOUND)?.durationMs ?? 0) / 1000;
+      if (!(dur > 0)) return {};
+      let critRate = 0;
+      for (const l of ctx.events) if (l.ev === 'meleeHit') critRate += l.rate * l.crit;
+      return { dps: ((averageBlow(u) * v) / 100 / dur) * (1 - Math.exp(-critRate * dur)) };
     },
   },
   'warrior.shieldSlam': {

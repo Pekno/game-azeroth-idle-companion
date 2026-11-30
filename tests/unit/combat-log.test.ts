@@ -126,4 +126,9 @@ describe('the combat log in words', () => {
     expect(spellName(CONTENT, CONTENT.spells[FROSTBOLT_MOB])).toBe('Frostbolt');
     expect(spellName(CONTENT, undefined)).toBe('');
   });
+
+  it('says a spent Fear Ward: the fear it absorbed, on whom', () => {
+    expect(say({ kind: 'ward', by: 'm:Lumina', to: 'm:Bouclidur', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur sur Bouclidur.', tone: 'aura' });
+    expect(say({ kind: 'ward', by: 'm:Lumina', to: 'hero', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur.', tone: 'aura' });
+  });
 });

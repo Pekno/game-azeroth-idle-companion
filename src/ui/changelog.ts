@@ -28,6 +28,22 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.182.0',
+    date: '2026-11-30',
+    title: 'Estimation des combats plus juste, barre automatique et Fear Ward',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'L’estimation des combats compte désormais ce que tes talents déclenchent (effets aléatoires et talents à script) : les zones conseillées et « ton équipement tient ≈ N étapes » collent mieux à ce que ton héros vaut vraiment, surtout pour le voleur.',
+          'Un talent défensif ou utilitaire ne chasse plus le dernier sort de la barre automatique : il n’y prend place que s’il reste un emplacement libre.',
+          'Les pulls du groupe sont un peu mieux estimés face aux lanceurs de sorts qui restent à distance : certains combats sont désormais jugés trop durs plus souvent.',
+          'Fear Ward n’absorbe plus qu’une seule peur, puis disparaît : les prêtres nains le reposent sur les tanks dès que son temps de recharge le permet.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.181.0',
     date: '2026-11-30',
     title: 'Le voyage à l’écran : quêtes, vol, ville, fantôme et livre de sorts',

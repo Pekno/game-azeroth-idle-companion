@@ -180,6 +180,8 @@ export type RecordKind =
   | 'immune'
   /** A spell turned back on its caster by the target's reflect (Fire Ward, Frost Ward): `by` the caster, `to` the one that reflected it, `spell` the spell. */
   | 'reflect'
+  /** A charged immunity spent (Fear Ward's last charge): `by` the ward's caster, `to` its holder, `spell` the ward (fight.ts spendWard). */
+  | 'ward'
   | 'heal' | 'absorb' | 'gain' | 'fade' | 'energize' | 'kill' | 'fall' | 'interrupt' | 'rez' | 'stone'
   /** A person moved out of a creature's area spell: `by` the caster, `to` the unit, `spell` the spell (area.ts). */
   | 'avoid'
@@ -259,6 +261,11 @@ export interface SpellPhase {
   castShare: number;
   /** The cast time (s) of the spells, weighted by the damage each deals: a cast lands this long after it starts, so a fight's last cast never lands (0: all instant). */
   lead: number;
+  /**
+   * The share of the time a spell it casts on its victim holds the victim's blows back (a Polymorph: a stun that carries a `morph`, or a cut of the damage done
+   * weighted by the cut; a hold that breaks on damage runs to the creature's next damaging cast): the held unit deals no damage and lays no threat for it.
+   */
+  hold: number;
   /**
    * The part of `dps` that is not aimed at the victim, by the cast's target kind (`random`, `other`, `ranged`, `melee`): who it hits is
    * the fight's draw among the party, so the estimate gives the hero a share of it when something else holds the monster (estimate.ts fightCost).
