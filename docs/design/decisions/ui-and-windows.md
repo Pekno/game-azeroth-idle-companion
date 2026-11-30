@@ -179,6 +179,12 @@ Part of the design docs (docs/design.md).
   14 Nov 2026 (issue #102, « At any time »).
   The box's « Remplacer [enchantement] » (Argent Dawn's mantle over the shoulders' enchantment) becomes the client's question before the right click acts: « Remplacer « X » par « Y » ? », « Oui » / « Non ».
   14 Nov 2026 (issue #102, built with it: without it the right click could not replace an enchantment).
+- The outing bar shows a quest's progress for the whole quest, not for each line: one stretch at `Σ got / Σ need` of the counted lines, so the arrow only goes forward, and the pin's tooltip lists each line.
+  Why: a per-line move would send the arrow back at each new line.
+  29 Nov 2026 (Game Designer, autopilot, #55).
+- The outing bar draws a quest as a stretch of road, the arrow walking it by the count, with no ring on the pin and no wandering arrow.
+  Why: the bar and the scene then tell the same story, with the one count the sim already holds.
+  29 Nov 2026 (Game Designer, autopilot, #55).
 
 ## Rejected
 
