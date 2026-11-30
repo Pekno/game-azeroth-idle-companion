@@ -86,7 +86,8 @@ const OTHER = '#8a93a3';
 
 /** The stage, right of the Town window (stage.ts: TOWN_STAGE_X, the picked one, GAP left of them the hero at TOWN_HERO_X). */
 /**
- * The street's scroll and the hero's walk are paced by walkPace; this is the stride (px per walk frame) and the longest frame they move by.
+ * The street's scroll and the hero's walk are paced by walkPace. TOWN_STRIDE (px per walk frame) is for the flight legs' timeline walks only;
+ * the tab walk uses the sheet's own stride. MAX_DT is the longest frame they move by.
  */
 /** The longest a walk to a tab may take (real ms): a long street is walked faster than the road's pace to fit it. */
 export const WALK_CAP_MS = 8000;
@@ -697,7 +698,7 @@ export function drawInnStay(g: Ctx2D, game: Game, order: readonly Mate[], now: n
       else at(x);
     } else if (tab) {
       const to = heroSpot(L, tab);
-      if (T.hero !== to) at(T.hero, 'walk', st(T.hero, TOWN_STRIDE), to < T.hero);
+      if (T.hero !== to) at(T.hero, 'walk', st(T.hero), to < T.hero);
       else at(T.hero, 'idle', 0, false);
     } else if (p < IN_AT) {
       const from = m.me ? T.hero : lineX(L, k);
