@@ -1,6 +1,6 @@
 ---
 name: balance-ab
-description: How to measure a change's effect on Azeroth Idle Companion's balance - the same blocks before and after on matching bases, how long each really takes, reading the difference beyond the seeds' noise, tracing a move to its cause, and writing the Measured table. Use whenever a change touches fights, XP, gold, loot or pace, before integrating it.
+description: How to measure a change's effect on Azeroth Idle Companion's balance - the same blocks before and after on matching bases, how long each really takes, reading the difference beyond the seeds' noise, tracing a move to its cause, and writing the Measured table. Use whenever a change touches fights, XP, gold, loot or pace, before integrating it. Not for the gate lock or a gate that went red (`gate`), and not for pinning a ref (the owner's call, on `main` after a release).
 ---
 
 # Balance, before and after
@@ -21,16 +21,7 @@ Before quoting a block, check **what it builds**: does its hero spend talent poi
 
 ## How long
 
-Durations depend on the machine's load; these are from November 2026, alone on the machine (the climb from 16 Nov, after #170):
-
-| Run | Time |
-|---|---|
-| A light block | seconds to a few minutes |
-| `raid`, `bosses` | several minutes each |
-| `climb` (8 seeds, the three climbs) | about 6-7 min since #170 (374 s on v148's `balance:main`; 78 min on v147, 1.5 to 4 h under load before it); run by `integrate` since #178 |
-| The full report | about 30 min with `--jobs 15` |
-
-A balance run takes the machine's gate lock and waits its turn (`gate` skill), so two runs never overlap. Use the default `--jobs` when you hold the lock. Start the long ones in the background and keep working on what doesn't change what they read: **stop a running balance before you edit the sim, `base.json` or the world**, its workers would mix states.
+A light block takes seconds to a few minutes, the climb and each heavy block several minutes, the full report about half an hour: the measured durations are under « Version notes ». A balance run takes the machine's gate lock and waits its turn (`gate` skill), so two runs never overlap. Use the default `--jobs` when you hold the lock. Start the long ones in the background and keep working on what doesn't change what they read: **stop a running balance before you edit the sim, `base.json` or the world**, its workers would mix states.
 
 ## Running it
 
@@ -102,6 +93,36 @@ Per seed where it matters. What moved and why, in one line each. What was not ru
 - **One seed, or one seed per cause:** `--only` filters zones, not climb seeds. A scratch script that imports `makeCtx`, `climbSeed` (`tools/balance/lib.ts`) and `loadContent` (`tools/lib/content.ts`) by `pathToFileURL(<worktree>)` reproduces the block's values seed for seed. Run one process per (worktree, seed); take the gate lock (`takeGateLock`, `tools/workflow/lock.ts`) when you start many.
 - **The snapshots hold no per-seed values** (a mean, sd, min and max per metric): a move whose cause sits at some levels or seeds needs that script. To count what no metric counts, patch `Game.prototype.emit` in the probe; to switch a suspect off, guard it with a temporary `globalThis` flag in the sim, and `git checkout --` the file before any commit. A seed that never meets the rule must come out identical.
 - **A change meant to move nothing** (performance, a refactor): hash `JSON.stringify` of whole `climbSeed` results for a few seeds at a capped number of hours, base against branch, before any full run. `node --cpu-prof` on one seed, self and inclusive time summed by function, names the hot path.
-- **A heavy block that collapses to 0** may be its setup, not the game: its synthetic hero (`repFarmSeed`: a 60 dropped in a zone) lacks a quest or an item the world now asks for, which the climb's hero would have. Check what the hero has done and give the setup the gate before reporting the move.
 - **One encounter:** the `bosses` block says won x/10 and a length. A scratch script that builds `raidGame`, dispatches `startRaid`, starts the boss's fight and prints every 10 s the foes' life, the raid alive by role and the foes' `meter.bySpell` shows what kills the raid in seconds.
-- **A long run in the background:** the PowerShell tool with `run_in_background` and `node tools/balance.ts … *> <log>`, a label without spaces, and the log's first lines read a minute later. `Start-Process -ArgumentList` splits a quoted label into positionals and the run dies in a second, unseen.
+- **A long run in the background:** the PowerShell tool with `run_in_background` and `node tools/balance.ts … *> <log>`, a label without spaces, and the log's first lines read a minute later.
+
+## Gotchas
+
+- **The plan prints `!! no base run of vX.Y.Z for climb`** → nobody has run the climb on that version yet. Run `npm run balance:main` first; it fails nothing.
+- **Two variants give an identical climb** → the climb never reaches the code: it plays a druid or a warrior, so another class shows only through partners. Measure that class with the scratch script of « Probes ».
+- **A « with its real build » figure looks too low** → the block's hero spends no talent points, fields no pet or pays no trainer: it is the floor. Read what the block builds before quoting it.
+- **A heavy block collapses to 0** → often its setup, not the game: its synthetic hero (`repFarmSeed`: a 60 dropped in a zone) lacks a quest or an item the world now asks for. Check what the hero has done and give the setup the gate before reporting the move.
+- **The before and the after disagree on stuck seeds** → their `--stuckH` differ (48 by default, 0 on the base runs of v149 and older). Run both with the same value.
+- **A run's numbers make no sense after an edit** → the sim, `base.json` or the world changed while its workers ran, and they mixed states. Stop the run, then edit, then start again.
+- **A background run dies in a second, unseen** → `Start-Process -ArgumentList` split a quoted label into positionals. Use the PowerShell tool's `run_in_background` and a label without spaces.
+- **A gain that vanishes on a rerun** → it was inside the seeds' noise. Say « within noise ».
+- **The mean barely moved but the game feels broken** → a few seeds spiral (100 h and more) while the rest look normal. Read `climb.simH` per seed.
+- **Two lanes' snapshots overwrite each other** → `local/` is shared by every worktree. Name the files after your lane.
+
+## Check
+
+1. Both snapshots exist (`local/workflow/<name>-before.json`, `-after.json`, or the version's `main-vX.Y.Z-climb.json`), made with the same blocks, flags and seeds: the two commands differ only by the checkout.
+2. `npm run balance:main -- --compare <after.json>` (or the dashboard's « Compare ») prints the differences without an error.
+3. `## Measured` names the base's sha and version, the branch's sha, the blocks, the seeds and the flags; every row says whether it is beyond the noise; every move has its cause in one line, or « within noise »; what was not run is listed with its reason.
+4. No temporary flag or probe is left in the sim: `git status` shows only the change itself.
+
+## Version notes
+
+Last measured: November 2026, alone on the owner's machine (the climb on 16 Nov, after #170). Durations grow with the machine's load.
+
+| Run | Time |
+|---|---|
+| A light block | seconds to a few minutes |
+| `raid`, `bosses` | several minutes each |
+| `climb` (8 seeds, the three climbs) | about 6-7 min since #170 (374 s on v148's `balance:main`; 78 min on v147, 1.5 to 4 h under load before it); run by `integrate` since #178 |
+| The full report | about 30 min with `--jobs 15` |

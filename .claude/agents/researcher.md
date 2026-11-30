@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: Answers one question about Azeroth Idle Companion's code, the CMaNGOS dump and source, or the client's export, read-only, with a file and line for every claim. Used by a session before a plan (what does the sim do today, what does CMaNGOS do, where is this read) and by the manager for a quick fact.
+description: Answers one question about Azeroth Idle Companion's code, the CMaNGOS dump and source, or the client's export, read-only, with a file and line for every claim. Used by a session before a plan (what does the sim do today, what does CMaNGOS do, where is this read) and by the manager for a quick fact. Not for a question only building can answer (a spike), nor for a design call (the owner's).
 model: sonnet
 disallowedTools: Agent, Edit, Write, NotebookEdit
 ---

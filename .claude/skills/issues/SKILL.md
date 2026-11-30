@@ -1,6 +1,6 @@
 ---
 name: issues
-description: How to create and manage GitHub issues of Pekno/game-azeroth-idle-companion - the label flow (decision, decided, task, bug), the body of a task or a question, permalinks to the repo, recording the owner's answer on the issue and in docs/design/decisions, and the decisions audit. Use when filing a bug or a question, turning an answer into a task, or cleaning the board.
+description: How to create and manage GitHub issues of Pekno/game-azeroth-idle-companion - the label flow (decision, decided, task, bug), the body of a task or a question, permalinks to the repo, recording the owner's answer on the issue and in docs/design/decisions, and the decisions audit. Use when filing a bug or a question, turning an answer into a task, or cleaning the board. Not for driving the pipeline's stops and its `pipe:*` labels (`manager`), nor for a version's `Closes` lines and pull request (`release`).
 ---
 
 # Issues of Pekno/game-azeroth-idle-companion
@@ -58,8 +58,21 @@ Don't quote « **Decided (the owner** » in a comment that isn't his answer (a m
 - Parked: `gh issue close <n> --reason "not planned"` with a comment saying what it waits for.
 - A duplicate: `gh issue close <n> --duplicate-of <m>`, after copying what the kept one lacks.
 
-## gh notes
+## Gotchas
 
-- `gh issue view <n> --json title,body,labels,comments`: `--comments` and `--json` don't combine.
-- In `--jq`, prefer `contains("…")` to `test("…")` with escaped parentheses.
-- A bare `@name` in a body notifies that GitHub user: put roles and code in backticks.
+- **A comment that should read `/go` reads `C:/Program Files/Git/go`** → Git Bash rewrote the leading slash of an inline body. Always `--body-file`, then read the comment back.
+- **The body lost its quotes or backslashes** → it was passed on the command line. Write it to a file and pass `--body-file`.
+- **A permalink to a `.md` file opens at the top** → GitHub ignores the lines without `?plain=1` before `#L…`.
+- **A permalink is dead a week later** → it pointed at a branch, or at a short sha. Use the full sha of `origin/main`.
+- **The audit says an issue is answered when it isn't** → a comment quotes « **Decided (the owner** » outside his answer. Reword that comment.
+- **Someone unrelated was notified** → a bare `@name` in the body. Put roles and code in backticks.
+- **`gh issue view` refuses its flags** → `--comments` and `--json` don't combine: `--json title,body,labels,comments`.
+- **A `--jq` filter matches nothing** → `test("…")` with escaped parentheses. Prefer `contains("…")`.
+- **An issue carries two of `decision`, `decided`, `task`** → a label was added without removing the old one. `gh issue edit <n> --remove-label <old>`.
+
+## Check
+
+1. `gh issue view <n> --json title,labels,body`: one of `decision`, `decided`, `task` (or `bug`), its area, and no `pipe:*` label you set by hand beside the two entries.
+2. Every repo path in the body is a link at the full sha, with its lines; open one and see it land on the passage.
+3. After an answer: the « **Decided (the owner, …)** » comment is there, the rule is on its topic's page under `## Decided`, and `npm run decisions:audit` exits 0.
+4. A duplicate search was made before filing.

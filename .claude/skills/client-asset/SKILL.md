@@ -1,6 +1,6 @@
 ---
 name: client-asset
-description: How to add or replace a UI picture in Azeroth Idle Companion from the game client's own export - finding the texture in local/client, mapping it in tools/lib/ui-spec.ts, running client:pixelize, and checking it reads at game size. Use whenever a window, a plate or an icon needs a picture; nothing is drawn by hand.
+description: How to add or replace a UI picture in Azeroth Idle Companion from the game client's own export - finding the texture in local/client, mapping it in tools/lib/ui-spec.ts, running client:pixelize, and checking it reads at game size. Use whenever a window, a plate or an icon needs a picture; nothing is drawn by hand. Not for a sheet baked from a 3D model, a creature, a mount, a building (`bake`), a spell's effect (`spell-fx`), or judging the window once the picture is in (`ui-review`).
 ---
 
 # A picture from the client
@@ -32,7 +32,7 @@ npm run check
 npx vitest run tests/unit/assets.test.ts      # PowerShell, upper-case C:\ cwd
 ```
 
-`client.json` is committed (≈ 5 MB, binary in `.gitattributes`). Another feature in flight may regenerate it too: on a conflict take main's file and run the pixelizer again; never merge it by hand.
+`client.json` and the UI atlas are pictures of the private store, never tracked here: `npm run assets:push` sends them and rewrites `assets.lock.json`, and the lock is what you commit (`docs/commands/assets.md`). Another feature in flight may regenerate them too: on a conflict of the lock take main's, fetch, and run the pixelizer again.
 
 ## 5. Take the drawn one out
 
@@ -41,3 +41,21 @@ npx vitest run tests/unit/assets.test.ts      # PowerShell, upper-case C:\ cwd
 ## 6. Look at it
 
 Play the window's spec and look at the screenshots at 1152 and 1512 wide (the `ui-review` skill).
+
+## Gotchas
+
+- **The picture is mud in the game** → it was chosen at 32 px and is drawn at 7 (the minimap skull didn't read at 7). Choose from the contact sheet at the drawn size.
+- **Another window changed too** → a shared id (`star`, `check`, `skull`) was edited. Give the feature its own id.
+- **`frameArt(id)` throws naming areas** → the frame's areas are missing from `FRAME_AREAS` (`src/assets/frames.ts`). Add them.
+- **An item's icon is missing after an import** → `client.json` holds an icon per world item id. Run `npm run client:pixelize` after the import.
+- **The picture reads wrong although it is the client's** → it is a loosely related spell or item icon. Take the texture the client itself uses for that meaning.
+- **The picture is not in the export** → name the client path and ask the owner to export it and report where it landed. Never a stand-in, a hotlink or a download.
+- **A unit test says a managed path is tracked** → `client.json` or the atlas was `git add`ed. Unstage it; only `assets.lock.json` is committed.
+- **`client:pixelize` writes nothing** → the result failed `clientErrors`. Read what it reports and fix the spec, never the check.
+
+## Check
+
+1. `npm run client:pixelize` wrote its files (it writes nothing unless the result passes `clientErrors`), then `npm run check`.
+2. `npx vitest run tests/unit/assets.test.ts` (PowerShell, upper-case `C:\…`) passes: every id the game asks for has its picture.
+3. `npm run assets:status` says nothing differs after the push; `git status` shows `assets.lock.json` and no managed path.
+4. The window's screenshot at 1152 and 1512 wide, opened with the Read tool, shows the picture sharp at its size and not stretched.

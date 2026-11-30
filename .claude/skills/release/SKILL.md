@@ -1,6 +1,6 @@
 ---
 name: release
-description: How to release a finished feature of Azeroth Idle Companion as one version - checking the fragment, the three stages of npm run release, the French changelog entry, curating the pull request's description, landing, and cleaning up. Used by a session that built a feature by hand, and by the manager when the pipeline's release stage stopped; one release at a time, after the owner's OK.
+description: How to release a finished feature of Azeroth Idle Companion as one version - checking the fragment, the three stages of npm run release, the French changelog entry, curating the pull request's description, landing, and cleaning up. Used by a session that built a feature by hand, and by the manager when the pipeline's release stage stopped; one release at a time, after the owner's OK. Not for bringing the branch up to date first (`catch-up`), a gate that goes red (`gate`), or a pipeline issue whose own release stage is running (`manager`).
 ---
 
 # Releasing a version
@@ -36,7 +36,7 @@ cmd /c mklink /J ..\<checkout>-release-<topic>\local C:\…\<checkout>\local
 3. **Check the pull request's description** before landing: it becomes the squash commit's body, so `git log` carries it.
    - `gh pr view <n> --json body -q .body`. The summary says what the version does; decisions carry their reason; the measured table is the final one (lanes' notes go stale); each issue is closed once; it ends with the attribution line this session was given.
    - Fix it with `gh pr edit <n> --body-file <file>`.
-4. **`npm run release -- --land`** waits for CI (about 10 min: check and the unit tests), re-checks that its version is still next, squash-merges, fast-forwards the local `main`, waits for the tag and closes the milestone.
+4. **`npm run release -- --land`** waits for CI (check and the unit tests), re-checks that its version is still next, squash-merges, fast-forwards the local `main`, waits for the tag and closes the milestone.
 
 `--dry-run` on any stage prints every write and every GitHub call instead of doing it.
 
@@ -52,3 +52,31 @@ Land by hand: `gh pr checks <n> --watch`, `gh pr merge <n> --squash --subject "v
 - Start `npm run balance:main` in the background (it waits for the gate lock): the climb's « before » of every branch on that version, `local/workflow/main-vX.Y.Z-climb.json` (the `balance-ab` skill), and every route played, `main-vX.Y.Z-routes.json` (the workshop's « Simulate » compares with it). Since issue #178 every `integrate` of a sim change runs the climb and compares it with that file: skip it only when no branch on this version touches the sim. A change that landed with no version (tooling, docs) never starts it: the last version's base still holds.
 - A sim change: the balance ref is measured on `main` after the release, and pinned only when the owner says so (`vX.Y.Z: pin the … ref` is the one kind of commit made on `main`).
 - A deploy is separate: the owner promotes a tag (Actions > Deploy to Netlify).
+
+## Gotchas
+
+- **`release` refuses the feature** → it does not hold `origin/main`'s head: another version landed. Catch up and integrate again (the `catch-up` skill).
+- **The bump is not the one you expected** → it follows the fragments' headings: a line outside `## Corrections` makes a minor. Fix the fragment, not the version.
+- **`Closes #n` appears twice in the pull request** → `notes.md` lists it in two places. Once, under `## Summary`.
+- **`--land` stops after the merge** → the main checkout was dirty or on another branch and could not fast-forward. When the pull request is MERGED on GitHub it did not fail: finish the clean-up, never open a second landing.
+- **The gate goes red and nothing is committed** → as designed. Fix or rerun, then `--finish` again; rerun after the commit and it only pushes.
+- **A junction made from the Bash tool points nowhere** → Bash ate the backslashes. `cmd /c mklink /J` from PowerShell only (the `windows-shell` skill).
+- **Removing the release worktree emptied `node_modules` or `local`** → a recursive delete went through a junction. Unlink the junctions with `cmd /c rmdir` first, always.
+- **`git branch -d feat/<topic>` refuses** → the branch was squash-merged, so git does not see it as merged. `-D`, once the pull request shows MERGED.
+- **A file was written in the main checkout, not the worktree** → a relative path resolved against the process's folder. Absolute paths.
+- **A tooling change started `balance:main`, or a version was cut for it** → a branch with no player line takes no version and no balance run: check the fragment is empty before stage 1.
+
+## Check
+
+1. `gh pr view <n> --json state,mergedAt,title`: `MERGED`, titled `vX.Y.Z: <English title>` (the title alone when there is no version).
+2. `git fetch --tags`, then `git log -1 origin/main` is that commit and `git tag -l vX.Y.Z` prints the tag (no tag when there is no version).
+3. The milestone `vX.Y.Z` is closed, and each issue the version closes is closed once.
+4. `git worktree list` and `git branch --list 'feat/*' 'work/*'` show nothing of the feature; `node_modules` and `local` of the main checkout are still full.
+5. The top entry of `src/ui/changelog.ts` on `main` is the version, in French, with no `<<TITLE>>` left.
+
+## Version notes
+
+Last checked: 2026-11-30.
+
+- CI on the pull request (check and the unit tests) takes about 10 min.
+- A version is `X.Y.Z` since 2026-11-28; a legacy `vNN` is `v0.NN.0`.
