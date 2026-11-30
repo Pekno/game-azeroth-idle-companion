@@ -37,6 +37,8 @@ Part of the design docs (docs/design.md).
   31 Oct 2026 (v54).
   The owner chose generic baked characters rather than the real NPCs of each town (Farley, Grosk…), which meant more import and about 400 sheets and no registrar or emissary outside the capitals.
   Troll rule for any generated look: hairstyle >= 2 and tusks >= 6 (the first hairstyle leaves a troll without the top of the skull).
+- The Town's people, their looks and their trainer (2026-11-30, the owner, #8): the outfits (`tools/bake-models/npc-outfits.ts`) are kept as they are; the female troll look is settled by `LOOK_RULES[16]` (`tools/bake-models/looks.ts`), the heads being complete (spike 1);
+  the class trainer takes the zone's race (`zoneRace`, key `<zone>:trainer`) when that race plays the hero's class, else today's `mateLook` pick (`trainerLook` in `render/inn-scene.ts`, a picture choice only: no sim path, no balance block).
 - Animations play at the client's real rhythm: the bake reads each clip's duration and speed (`timing.json`), legs follow the road with the real stride; the hero runs on the road (WoW's run is about 6 m/s) while creatures keep their walk; heroes are baked at their race's client scale (tauren x1.35, taurène x1.25, gnomes x1.15).
   31 Oct 2026.
   « some animations (mostly moving) are run too fast ».
@@ -152,6 +154,8 @@ Part of the design docs (docs/design.md).
 
 ## Rejected
 
+- Personal names for the Town's people (2026-11-30, the owner, #8: « Names: no. Keep the titles »).
+  Why: a generated name would be invented content, and the dump has no French sub-titles.
 - Browsing Wowhead's ~33,000 icons to download them, or hotlinking its pictures.
   Why: the client gives the same files offline at 64x64, and a pixelized Blizzard icon is still derived from Blizzard. 21 Oct 2026.
 - Lengthening the wait between two steps (0.7 s to about 1.5 s) to show more road: costs about 7 % of XP per minute in solo.
