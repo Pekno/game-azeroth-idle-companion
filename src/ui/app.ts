@@ -576,6 +576,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
 
   let last = performance.now();
   let slow = 0;
+  let walkHold = 0;
+  let wasWalking = false;
   function frame(now: number): void {
     if (elsewhere || stopped) return;
     // The animations' step, capped so a long gap doesn't jump them (the sim plays all of it).
@@ -661,8 +663,15 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     slow += rdt;
     if (slow > 250) {
       slow = 0;
-      // The Town's walk to a tab can outlast the window's idle countdown (game time, shorter at ×4): the walk counts as the player's action.
-      if (game.zone.shop && view.town.walking && !reading) app.send({ type: 'shopTouch' });
+      // The Town's walk to a tab can outlast the window's idle countdown (game time, shorter at ×4): the walk counts as the player's action,
+      // sent once a second of real time, and once more on arrival so the full countdown restarts there.
+      const walking = view.town.walking;
+      walkHold += 250;
+      if (game.zone.shop && !reading && ((walking && walkHold >= 1000) || (wasWalking && !walking))) {
+        app.send({ type: 'shopTouch' });
+        walkHold = 0;
+      }
+      wasWalking = walking;
       renderHUD(app);
       reflowBag(app);
       refreshInspect(app);

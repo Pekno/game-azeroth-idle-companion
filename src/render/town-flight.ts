@@ -147,7 +147,7 @@ export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now
         members.push(rider(m, x, L.perch.top - LIFT_H * smooth(q), flying ? 'move' : 'idle', flying ? flap(now, k, beat(specOf(game, m), 'move')) : hover(now, k, beat(specOf(game, m), 'idle')), { x, y: L.perch.top, k: 1 - q }));
       }
     });
-    T.goal = null;
+    walkTown(T, null, 0, 0, 0);
     T.ox = ox;
     T.hero = members.find((a) => a.m.me)?.x ?? landX(L, 0);
     if (p < 0.06) fade = 1 - p / 0.06;
