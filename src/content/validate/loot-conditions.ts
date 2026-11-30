@@ -26,7 +26,7 @@ export const lootConditions: Validator = (ctx) => {
   for (const k of ['dungeons', 'raids']) for (const d of Array.isArray(p[k]) ? (p[k] as unknown[]) : []) if (isObj(d) && isStr(d.id)) places.add(d.id);
 
   const node = (at: string, c: unknown, depth: number): void => {
-    if (!isObj(c)) return err(at, 'expected one of all, any, not, side, skill, holds, quest, zone');
+    if (!isObj(c)) return err(at, 'expected one of all, any, not, side, skill, holds, wears, quest, zone');
     if (depth > 8) return err(at, 'nested too deep');
     if ('all' in c || 'any' in c) {
       const list = c.all ?? c.any;
@@ -39,6 +39,8 @@ export const lootConditions: Validator = (ctx) => {
       if (!(typeof c.skill === 'string' && SKILLS.has(c.skill))) err(`${at}.skill`, `unknown profession "${String(c.skill)}"`);
     } else if ('holds' in c) {
       if (!(isStr(c.holds) && c.holds in items)) err(`${at}.holds`, `unknown item "${String(c.holds)}"`);
+    } else if ('wears' in c) {
+      if (!(isStr(c.wears) && c.wears in items)) err(`${at}.wears`, `unknown item "${String(c.wears)}"`);
     } else if ('quest' in c) {
       if (!(isStr(c.quest) && quests.has(c.quest))) err(`${at}.quest`, `unknown quest "${String(c.quest)}"`);
     } else if ('zone' in c) {

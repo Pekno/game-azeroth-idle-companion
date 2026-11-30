@@ -3,7 +3,8 @@ import type { Content, LootCond, LootRow, LootTable } from '../../src/content/ty
 import { cloneContent, CONTENT, trainedSave } from './helpers/content.ts';
 import { playQuest } from './helpers/quest-play.ts';
 import { Game } from '../../src/sim/game.ts';
-import { evalCond, heldByConditions, heroLooter, heroSide, lootRound, meets, sideLooter } from '../../src/sim/loot-conditions.ts';
+import { validateContent } from '../../src/content/index.ts';
+import { evalCond, heldByConditions, heroLooter, heroSide, lootRound, meets, sideLooter, wornByConditions } from '../../src/sim/loot-conditions.ts';
 import { instantiate, rollGear, rollLoot, type Drop, type Looter, type Wants } from '../../src/sim/loot-table.ts';
 import { isJunk, itemCount } from '../../src/sim/player.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -602,5 +603,45 @@ describe('the real world: the Cracked Silithid Carapace of the issue (#168)', ()
     expect(heroSide(g)).toBe('alliance');
     expect(meets(g, id)).toBe(false);
     expect(meets(hero(), id)).toBe(true);
+  });
+});
+
+describe('wears: the commission worn (#34)', () => {
+  const id = 'item:12846';
+  it('meets: false in the bag, true once worn in a slot', () => {
+    const g = heroGame({ 'cond:w': { wears: id } });
+    g.player.bag.push(instantiate(g.content, id)!);
+    expect(meets(g, 'cond:w')).toBe(false);
+    g.player.bag.length = 0;
+    g.player.equipment.trinket = instantiate(g.content, id)!;
+    expect(meets(g, 'cond:w')).toBe(true);
+  });
+
+  it('heldByConditions and wornByConditions keep a positive wears item, not one under a not', () => {
+    const g = heroGame({ 'cond:w': { all: [{ wears: id }, { side: 'alliance' }] } });
+    expect(heldByConditions(g.content).has(id)).toBe(true);
+    expect(wornByConditions(g.content).has(id)).toBe(true);
+    const n = heroGame({ 'cond:w': { not: { wears: id } } });
+    expect(heldByConditions(n.content).has(id)).toBe(false);
+    expect(wornByConditions(n.content).has(id)).toBe(false);
+    expect(wornByConditions(g.content)).toBe(wornByConditions(g.content));
+  });
+
+  it('isJunk is false for it in the bag', () => {
+    const g = heroGame({ 'cond:w': { wears: id } });
+    const it = instantiate(g.content, id)!;
+    g.player.bag.push(it);
+    expect(isJunk(g, it)).toBe(false);
+  });
+
+  it('the sideLooter answers a wears leaf false', () => {
+    const g = heroGame({ 'cond:w': { wears: id } });
+    expect(sideLooter(g.content, 'alliance').meets!('cond:w')).toBe(false);
+  });
+
+  it('validateContent lists an unknown wears item', () => {
+    const c = cloneContent();
+    c.conditions = { 'cond:x': { wears: 'item:nope' } };
+    expect(validateContent(c).some((e) => e.includes('conditions.cond:x.wears') && e.includes('unknown item "item:nope"'))).toBe(true);
   });
 });
