@@ -2564,3 +2564,32 @@ describe('the parsers ignore the run line', () => {
     }
   });
 });
+
+describe('every comment goes through the helper', () => {
+  const files = [
+    ...['tools/pipeline', 'tools/workflow'].flatMap((d) => readdirSync(d).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`)),
+    ...readdirSync('.github/workflows').filter((f) => f.endsWith('.yml')).map((f) => `.github/workflows/${f}`),
+  ].filter((f) => f !== 'tools/pipeline/comment.ts');
+  // A line that only talks about a comment (a log, a failure message, a comment of the code) is not a write.
+  const talk = /console\.(log|error)|fail\(|^\s*(\/\/|\*|\/\*)/;
+  const writes = (line: string): boolean =>
+    line.includes("'issue', 'comment'") ||
+    (line.includes('gh issue comment ') && !talk.test(line)) ||
+    (/issues\/comments\//.test(line) && !/issues\/comments\/[^\s'"`]*\/reactions/.test(line)) ||
+    /createComment|updateComment/.test(line);
+
+  it('no other file writes a comment itself', () => {
+    const found: string[] = [];
+    for (const f of files)
+      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        if (writes(line)) found.push(`${f}:${i + 1}: ${line.trim()}`);
+      });
+    expect(found).toEqual([]);
+  });
+
+  it('the guard sees a write', () => {
+    expect(writes("gh(['issue', 'comment', '1'])")).toBe(true);
+    expect(writes("gh(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`])")).toBe(true);
+    expect(writes('repos/{owner}/{repo}/issues/comments/${id}/reactions')).toBe(false);
+  });
+});
