@@ -16,7 +16,7 @@ Issues are in English. An open question lives only on GitHub: no page of `docs/`
 | `task` | Ready to implement. A `decided` issue becomes one when the owner says so, and loses `decided`. | A session. |
 | `bug` | A bug. | A session. |
 
-Beside them: `model: fable` (the spec and the plan are made with Claude Fable), `area: …`, `lane:…`, and the pipeline's own `pipe:*` state label and `needs: local` (`docs/commands/pipeline.md`): never set or remove a `pipe:*` label by hand except the two entries, `pipe:refine` (a new issue to refine) and `pipe:plan` (a `task` ready to plan). An issue carries **one** of `decision`, `decided`, `task`.
+Beside them: `model: fable` (the spec and the plan are made with Claude Fable), `area: …`, `lane:…`, and the pipeline's own `pipe:*` state label `needs: local` (a refine or plan that reads `local/`, blocks) and `pipe:local` (shipped, waits for the owner's machine, then `/done`) (`docs/commands/pipeline.md`): never set or remove a `pipe:*` label by hand except the two entries, `pipe:refine` (a new issue to refine) and `pipe:plan` (a `task` ready to plan). An issue carries **one** of `decision`, `decided`, `task`.
 
 ## Writing one
 
