@@ -63,18 +63,25 @@ describe('a quest of a summoned creature', () => {
     expect(online.player.questsDone).toContain(7);
     const gain = xpTotal(online.player.level, online.player.xp) - x0;
 
-    const off = new Game({ seed: 5, content, save: { ...hero(content), settings: { ...hero(content).settings, awayDungeons: false } } });
-    off.settings.invitePolicy = 'none';
-    const r = catchUp(off, H)!;
+    const offline = (c: Content) => {
+      const g = new Game({ seed: 5, content: c, save: { ...hero(c), settings: { ...hero(c).settings, awayDungeons: false } } });
+      g.settings.invitePolicy = 'none';
+      return { g, r: catchUp(g, H)! };
+    };
+    const { g: off, r } = offline(content);
     expect(off.player.questsDone).toContain(7);
     expect(off.player.questsDone.filter((q) => q === 7)).toHaveLength(1);
     expect(r.quests).toBe(1);
-    // The quest's own XP is paid once, online and offline alike: the run's gain holds it, and the offline report lists the quest.
+    // The quest's own XP is paid once, online and offline alike: the same run with the quest's XP at zero differs by that XP, once.
     const qxp = content.zones.find((z) => z.id === ZONE)!.quests[0].xp!;
     expect(qxp).toBeGreaterThan(0);
     expect(gain).toBeGreaterThanOrEqual(qxp);
-    expect(r.xp).toBeGreaterThanOrEqual(qxp);
-    expect(r.xp).toBeLessThan(qxp * 2 + gain);
+    const free = structuredClone(content);
+    free.zones.find((z) => z.id === ZONE)!.quests[0].xp = 0;
+    const { r: r0 } = offline(free);
+    // (the XP the quest pays is scaled by the hero's level against the quest's, so the bound is loose: once is under qxp, twice would be over it)
+    expect(r.xp - r0.xp).toBeGreaterThan(0);
+    expect(r.xp - r0.xp).toBeLessThanOrEqual(qxp);
   });
 });
 
@@ -98,5 +105,8 @@ describe('a chain pair: B brings the reward of A', () => {
       for (const q of g.player.questsDone) if (!seen.has(q) && (q === 7 || q === 99002)) { seen.add(q); order.push(q); }
     }
     expect(order).toEqual([7, 99002]);
+    expect(a.reward?.items).toContain(itemId);
+    expect(b.goals?.[0]).toMatchObject({ kind: 'bring', item: itemId });
+    expect(b.prev).toEqual(['quest:7']);
   });
 });
