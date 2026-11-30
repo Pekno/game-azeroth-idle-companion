@@ -253,7 +253,7 @@ function inPosture(content: Content, u: Unit, spell: SpellDef | null, hides: boo
 /**
  * The hero alone as the engine sees them (full life and mana, their mods): the road's estimate of what a fight costs
  * (road.ts fightDamage) and the zone fight's own hero unit. In a `seat` that is not their spec (a dungeon's off-spec
- * hero) they play the class's default rotation of that role, and their gear gives CONFIG.offSpec.statK of its power.
+ * hero) they play the class's default rotation of that role, and their gear gives CONFIG.offSpec.statK of its power (1: all of it).
  */
 export function heroUnitOf(g: Game, me?: Mate, seat?: Role, grouped = false): Unit {
   const off = !!seat && seat !== g.hero.role;
