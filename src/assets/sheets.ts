@@ -169,7 +169,7 @@ export async function loadHeroSheets(): Promise<void> {
 
 function monsterEntry(key: MonsterKey): Entry {
   const e = monsters.get(String(key));
-  if (!e) throw new Error(`no baked sheet for creature look ${key} (npm run bake:models)`);
+  if (!e) throw new Error(`no baked sheet for creature display ${key} (npm run bake:models)`);
   return e;
 }
 
