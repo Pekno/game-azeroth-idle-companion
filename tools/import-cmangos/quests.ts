@@ -1,6 +1,7 @@
-import type { QuestGoal } from '../../src/content/types.ts';
+import type { QuestGoal, QuestSummon } from '../../src/content/types.ts';
 import { Cols } from './cols.ts';
 import type { Value } from './sql.ts';
+import type { Summoner } from './summons.ts';
 
 /*
  * The zones' quests as Classic plays them (v120): which of them a hero can do with the game's means, what each asks (the dump's own
@@ -42,6 +43,8 @@ export interface QuestPlan {
   escort?: number;
   /** The kept quests of the zone whose reward or given item this quest's lines use: they come first (an ordering the sim needs, because the hero must hold the item). */
   needs?: number[];
+  /** The creatures of the plan that have no spawn point: a summoner of the zone brings each (the goal's `summon` says which). */
+  summoned?: number[];
 }
 
 export interface QuestInput {
@@ -69,6 +72,8 @@ export interface QuestInput {
   blocked: ReadonlyMap<number, string>;
   /** The id of a mob in a zone. */
   mobId: (entry: number, zone: number) => string;
+  /** Who summons each creature (summons.ts), for the creatures the candidates name and the droppers of the items they ask. */
+  summoners?: ReadonlyMap<number, Summoner[]>;
 }
 
 type Rows = Map<number, Value[][]>;
@@ -190,9 +195,13 @@ export class QuestPlanner {
   private objectAnywhere: ReadonlySet<number> = new Set();
   private spells: Map<number, Value[]>;
   private st: Cols;
+  private summoners: ReadonlyMap<number, Summoner[]>;
+  /** The summoned creatures the plan being evaluated uses. */
+  private summonedNow = new Set<number>();
 
   constructor(input: QuestInput) {
     this.I = input;
+    this.summoners = input.summoners ?? new Map();
     const I = input;
     const { qt, ct, it, T } = I;
     for (const r of qt.rows) this.qrows.set(qt.num(r, 'entry'), r);
@@ -337,7 +346,50 @@ export class QuestPlanner {
       for (let k = 1; k <= 4; k++) if (this.I.qt.num(r, `ReqCreatureOrGOId${k}`) < 0) out.add(-this.I.qt.num(r, `ReqCreatureOrGOId${k}`));
     }
     for (const list of this.chests.values()) for (const c of list) out.add(c.object);
+    for (const list of this.summoners.values()) for (const s of list) if (s.by === 'object') out.add(s.object);
     return out;
+  }
+
+  /** The creatures whose summoners are to be read: those the candidates name, their credits, and the droppers of the items they ask. */
+  candidateCreatures(): Set<number> {
+    const out = new Set<number>();
+    const add = (e: number): void => {
+      out.add(e);
+      for (const c of this.credit.get(e) ?? []) out.add(c);
+    };
+    for (const q of this.I.candidates.keys()) {
+      const r = this.qrows.get(q)!;
+      for (let k = 1; k <= 4; k++) if (this.I.qt.num(r, `ReqCreatureOrGOId${k}`) > 0) add(this.I.qt.num(r, `ReqCreatureOrGOId${k}`));
+    }
+    for (const list of this.droppers.values()) for (const d of list) out.add(d.creature);
+    return out;
+  }
+
+  /** Hands the planner who summons the creatures `candidateCreatures` named (before `candidateObjects`, which adds the summoning objects). */
+  setSummoners(summoners: ReadonlyMap<number, Summoner[]>): void {
+    this.summoners = summoners;
+  }
+
+  /** A summoner of `creature` the zone can reach (the quest itself or an earlier part of its chain, an item it gives or asks, an object spawned in the zone, a creature of the zone), as the goal's `summon`. */
+  private summonedIn(creature: number, q: number, r: Value[], zone: number, needs: ReadonlySet<number>): QuestSummon | undefined {
+    const list = this.summoners.get(creature);
+    if (!list?.length || !this.I.mobOk(creature)) return undefined;
+    const { qt } = this.I;
+    const anc = this.ancestors(q);
+    const items = new Set([qt.num(r, 'SrcItemId'), ...[1, 2, 3, 4].map((k) => qt.num(r, `ReqItemId${k}`))].filter((x) => x > 0));
+    const found: QuestSummon[] = [];
+    for (const s of list) {
+      if (s.by === 'quest' && (s.quest === q || (anc.has(s.quest) && this.I.candidates.has(s.quest)) || needs.has(s.quest))) found.push({ by: 'quest' });
+      else if (s.by === 'item' && items.has(s.item)) found.push({ by: 'item', id: `item:${s.item}` });
+      else if (s.by === 'object' && this.objectZones.get(s.object)?.has(zone) && this.I.objectOk(s.object)) found.push({ by: 'object', id: `object:${s.object}` });
+      else if (s.by === 'mob' && this.inZone(s.creature, zone)) found.push({ by: 'mob', id: this.I.mobId(s.creature, zone) });
+    }
+    return found.sort((a, b) => a.by.localeCompare(b.by) || (a.id ?? '').localeCompare(b.id ?? ''))[0];
+  }
+
+  /** Whether a creature has no spawn point anywhere (only a summon can bring it). */
+  private unspawned(entry: number): boolean {
+    return !(this.I.creatureZones.get(entry)?.size) && !this.I.creatureInstance.has(entry) && !this.I.creatureAnywhere.has(entry);
   }
 
   /** The zones (config ids) each of those objects is spawned in, and every object with a spawn row anywhere. */
@@ -452,6 +504,14 @@ export class QuestPlanner {
     }
     // Dropped by creatures of the zone.
     const from = (this.droppers.get(item) ?? []).filter((d) => this.inZone(d.creature, zone) && this.dropperOk(d.creature));
+    // Or by creatures a summoner of the zone brings.
+    const summonedFrom = from.length ? [] : (this.droppers.get(item) ?? []).filter((d) => this.unspawned(d.creature) && this.dropperOk(d.creature)).map((d) => ({ d, summon: this.summonedIn(d.creature, q, r, zone, needs) })).filter((x): x is { d: { creature: number; chance: number }; summon: QuestSummon } => !!x.summon);
+    if (summonedFrom.length) {
+      const best = new Map<number, { chance: number; summon: QuestSummon }>();
+      for (const { d, summon } of summonedFrom) if (d.chance > (best.get(d.creature)?.chance ?? 0)) best.set(d.creature, { chance: d.chance, summon });
+      for (const c of best.keys()) this.summonedNow.add(c);
+      return { kind: 'loot', item: id, count, from: [...best].sort((a, b) => b[1].chance - a[1].chance || a[0] - b[0]).map(([c, v]) => ({ mob: this.I.mobId(c, zone), chance: num(v.chance), summon: v.summon })).filter((x) => x.chance > 0) };
+    }
     if (from.length) {
       const best = new Map<number, number>();
       for (const d of from) best.set(d.creature, Math.max(best.get(d.creature) ?? 0, d.chance));
@@ -533,6 +593,7 @@ export class QuestPlanner {
     const goals: QuestGoal[] = [];
     const plan: QuestPlan = { zone, goals };
     const needs = new Set<number>();
+    this.summonedNow = new Set();
     const src = qt.num(r, 'SrcItemId');
     if (src > 0 && this.I.itemRows.has(src)) plan.give = { item: `item:${src}`, count: Math.max(1, qt.num(r, 'SrcItemCount')) };
     const money = qt.num(r, 'RewOrReqMoney');
@@ -559,15 +620,27 @@ export class QuestPlanner {
       // A creature: itself, or the creatures that give credit for it.
       const credits = (this.credit.get(id) ?? []).filter((e) => this.inZone(e, zone));
       const self = this.inZone(id, zone);
+      let summon: QuestSummon | undefined;
+      let summonedTarget = 0;
       if (!self && !credits.length) {
         const all = [id, ...(this.credit.get(id) ?? [])];
-        return this.whyNotCreature(all, zone, spell > 0 ? 'a creature to cast on' : 'a creature to kill');
+        const why = this.whyNotCreature(all, zone, spell > 0 ? 'a creature to cast on' : 'a creature to kill');
+        if (!why.endsWith('summoned (no spawn point)')) return why;
+        for (const e of all) {
+          summon = this.unspawned(e) ? this.summonedIn(e, q, r, zone, needs) : undefined;
+          if (summon) {
+            summonedTarget = e;
+            break;
+          }
+        }
+        if (!summon) return why;
+        this.summonedNow.add(summonedTarget);
       }
-      const target = self ? id : credits[0];
-      const others = (self ? credits : credits.slice(1)).filter((e) => e !== target);
+      const target = summonedTarget || (self ? id : credits[0]);
+      const others = summonedTarget ? [] : (self ? credits : credits.slice(1)).filter((e) => e !== target);
       // A creature that can't be attacked (a sleeping peon, a tower, a corpse) gives its credit when it is used or talked to.
-      if (spell > 0 || this.interactOnly(target)) goals.push({ kind: 'use', count, target: this.I.mobId(target, zone) });
-      else goals.push({ kind: 'kill', target: this.I.mobId(target, zone), count, ...(others.length ? { credit: others.map((e) => this.I.mobId(e, zone)) } : {}) });
+      if (spell > 0 || this.interactOnly(target)) goals.push({ kind: 'use', count, target: this.I.mobId(target, zone), ...(summon ? { summon } : {}) });
+      else goals.push({ kind: 'kill', target: this.I.mobId(target, zone), count, ...(others.length ? { credit: others.map((e) => this.I.mobId(e, zone)) } : {}), ...(summon ? { summon } : {}) });
     }
     // The items it asks.
     for (let k = 1; k <= 4; k++) {
@@ -602,6 +675,7 @@ export class QuestPlanner {
     }
     void ct;
     if (needs.size) plan.needs = [...needs].sort((a, b) => a - b);
+    if (this.summonedNow.size) plan.summoned = [...this.summonedNow].sort((a, b) => a - b);
     return plan;
   }
 

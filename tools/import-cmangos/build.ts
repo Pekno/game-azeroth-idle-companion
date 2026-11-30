@@ -23,6 +23,7 @@ import { lootedItems, planCrafting, type CraftReport } from './crafting.ts';
 import { chainQuests, QuestPlanner, sideOfRaces, type ChainResult } from './quests.ts';
 import { Cols } from './cols.ts';
 import { equipsOf, lookFields } from './looks.ts';
+import { summonersOf } from './summons.ts';
 import { CondFolder, commissionItems, emptyConditions, readConditions, rowItems, settleRows, staticEnv, undroppableGoals, unreferenced, type ConditionsReport } from './loot-conditions.ts';
 import type { Table, Value } from './sql.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
@@ -1253,6 +1254,8 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     blocked,
     mobId: (entry, zone) => `npc:${entry}@${zone}`,
   });
+  // Who summons the creatures with no spawn point that the quests name or loot from.
+  planner.setSummoners(summonersOf(T, itemRows, planner.candidateCreatures()));
   // The objects the quests name or loot from, where they stand (the dump has no zone table for objects: the anchors label them, as the nodes).
   const wantedObjects = planner.candidateObjects();
   const questObjectSpawns: Spawn[] = [];
