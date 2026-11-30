@@ -168,6 +168,8 @@ function zoneMetrics(out: Out, p: string, label: string, r: ZoneResult, mins: nu
   out.metric(`${p}.deaths10`, `${label}: deaths per 10 min`, r.deaths, { unit: '/10 min', col: 'deaths /10 min', headline: h('deaths10') });
 }
 
+const kindsText = (r: { incidentKinds: Record<string, number> }) => Object.entries(r.incidentKinds).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(' · ');
+
 /** The metrics of a dungeon block (in the category of its gear); `heads` as for zoneMetrics. */
 function djMetrics(out: Out, p: string, label: string, r: DungeonResult, heads: readonly string[] = []): void {
   const h = (k: string) => heads.includes(k);
@@ -183,6 +185,7 @@ function djMetrics(out: Out, p: string, label: string, r: DungeonResult, heads: 
   out.metric(`${p}.kicks`, `${label}: kicked from the group`, r.kicks, { col: 'kicked', headline: h('kicks') });
   out.metric(`${p}.votes`, `${label}: votes against the hero`, r.votes, { col: 'votes against', headline: h('votes') });
   out.metric(`${p}.incidents`, `${label}: incidents per run`, r.incidents, { col: 'incidents/run', headline: h('incidents') });
+  for (const k of Object.keys(r.incidentKinds) as (keyof typeof r.incidentKinds)[]) out.metric(`${p}.incidents.${k}`, `${label}: ${k} incidents per run`, r.incidentKinds[k], { col: `${k} incidents/run` });
   out.metric(`${p}.prime`, `${label}: runs with the group's bonus`, r.prime, { unit: 'share', col: 'bonus runs', headline: h('prime') });
   out.metric(`${p}.patience`, `${label}: patience at the end`, r.patience, { col: 'patience', headline: h('patience') });
   out.metric(`${p}.repairsPerRun`, `${label}: repairs per run`, r.repairs, { unit: 'copper', col: 'repairs/run', headline: h('repairsPerRun') });
@@ -700,6 +703,7 @@ export const BLOCKS: BlockDef[] = [
       out.line(`  items won per hour ${itemsText(dj.won)}`);
       out.line(`  kicked from group  ${range(dj.kicks, n)} · votes against the hero ${range(dj.votes, n)}`);
       out.line(`  incidents per run  ${dj.incidents.toFixed(2)} · group's bonus (prime) on ${pct(dj.prime)} of runs (its item on ${pct(dj.primeItem)}) · patience at the end ${dj.patience.toFixed(1)}`);
+      out.line(`  incidents by kind  ${kindsText(dj)} (per run)`);
       out.line(`  reputation         ${repText(dj)} · Fiable: ${reachText(dj.toFiable)} · Exemplaire: ${reachText(dj.toExemplaire)}`);
       out.line(`  guild size at end  ${range(dj.guild, n)}`);
       out.line(`  in a full doll of greens of their level: ${n(avg(djGreen.runs))} runs, ${avg(djGreen.wipes).toFixed(2)} wipes per run, ${n(avg(djGreen.points) / 60)} XP/min (${pct(avg(djGreen.points) / 60 / Math.max(1, avg(djZone.points)))} of the zone's in starter gear), ${perHour(avg(djGreen.gold))}`);
@@ -944,6 +948,7 @@ export const BLOCKS: BlockDef[] = [
       const djHighZone = aggregate<ZoneResult>(c, `zone:dj:${H}:green`, raws);
       out.line(`Random dungeons at level ${H}, in a full doll of greens of that level (${c.djMin} min)`);
       out.line(`  runs completed     ${range(djHigh.runs, n)} · wipes per run ${range(djHigh.wipes, (v) => v.toFixed(2))} · gave up ${range(djHigh.gaveUp, pct)} · incidents per run ${djHigh.incidents.toFixed(2)} · ${rosterText(djHigh)}`);
+      out.line(`  incidents by kind  ${kindsText(djHigh)} (per run)`);
       out.line(`  in a full doll of blues: ${n(avg(djHighBlue.runs))} runs, ${range(djHighBlue.wipes, (v) => v.toFixed(2))} wipes per run · items won per hour ${itemsText(djHighBlue.won)}`);
       const xpText = H >= CONFIG.levels.max ? `no XP at level ${H}` : `${n(avg(djHigh.points) / 60)} XP/min, ${pct(avg(djHigh.points) / 60 / Math.max(1, avg(djHighZone.points)))} of the zone's at that level (${n(avg(djHighZone.points))} XP/min)`;
       out.line(`  ${xpText} · gold ${perHour(avg(djHigh.gold))} (the zone: ${perHour(djHighZone.goldH)})`);
