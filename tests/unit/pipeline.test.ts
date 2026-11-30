@@ -2492,6 +2492,28 @@ describe('run links', () => {
     expect(lib.runLabel('constructor')).toBe("this stage's run");
   });
 
+  it('falls back to the workflow name for the label', () => {
+    expect(lib.runLabel(undefined, 'Pipeline router')).toBe('router run');
+    expect(lib.runLabel(undefined, 'Pipeline poll')).toBe('poll run');
+    expect(lib.runLabel(undefined, 'Pipeline stage (runner)')).toBe("this stage's run");
+    expect(lib.runLabel('build', 'Pipeline poll')).toBe('build run');
+    const env = { GITHUB_RUN_ID: '1', GITHUB_REPOSITORY: 'a/b', GITHUB_WORKFLOW: 'Pipeline router' };
+    expect(lib.runLink(env)?.label).toBe('router run');
+  });
+
+  it('picks the job that is writing', () => {
+    const jobs = [
+      { id: 1, name: 'qa', status: 'completed', runner_name: 'r1' },
+      { id: 2, name: 'build (x)', status: 'in_progress', runner_name: 'r2' },
+      { id: 3, name: 'other', status: 'in_progress', runner_name: 'r3' },
+    ];
+    expect(lib.pickJob(jobs, { RUNNER_NAME: 'r3', GITHUB_JOB: 'build' })).toBe('3');
+    expect(lib.pickJob(jobs, { RUNNER_NAME: 'zz', GITHUB_JOB: 'build' })).toBe('2');
+    expect(lib.pickJob(jobs, { RUNNER_NAME: 'zz', GITHUB_JOB: 'qa' })).toBe('');
+    expect(lib.pickJob(jobs, {})).toBe('');
+    expect(lib.pickJob([], { RUNNER_NAME: 'r1', GITHUB_JOB: 'build' })).toBe('');
+  });
+
   it('puts one marked line last, whatever was there', () => {
     expect(lib.withRun('hi', '')).toBe('hi');
     const once = lib.withRun('hi', 'https://x/1', 'build run');

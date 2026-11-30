@@ -169,14 +169,29 @@ const RUN_LABELS: Record<string, string> = {
 };
 
 /** What the run link says, by the stage that wrote the comment. */
-export const runLabel = (stage: string | undefined): string => (stage && Object.hasOwn(RUN_LABELS, stage) ? RUN_LABELS[stage] : "this stage's run");
+export const runLabel = (stage: string | undefined, workflow?: string): string => {
+  if (stage && Object.hasOwn(RUN_LABELS, stage)) return RUN_LABELS[stage];
+  // No stage in the env (the router and the poll set none): the workflow's own name, as its file declares it.
+  if (!stage && workflow === 'Pipeline router') return RUN_LABELS.router;
+  if (!stage && workflow === 'Pipeline poll') return RUN_LABELS.poll;
+  return "this stage's run";
+};
+
+/** The job of a run's `jobs` listing that is writing: the in-progress one on this runner, else the one named like GITHUB_JOB. */
+export function pickJob(jobs: readonly { id?: number; name?: string; status?: string; runner_name?: string | null }[], env: Record<string, string | undefined>): string {
+  const live = jobs.filter((j) => j && j.status === 'in_progress' && typeof j.id === 'number');
+  const byRunner = env.RUNNER_NAME ? live.find((j) => j.runner_name === env.RUNNER_NAME) : undefined;
+  const byName = env.GITHUB_JOB ? live.filter((j) => (j.name ?? '').startsWith(env.GITHUB_JOB!)) : [];
+  const j = byRunner ?? (byName.length === 1 ? byName[0] : undefined);
+  return j ? String(j.id) : '';
+}
 
 /** The link to the Actions run (or job) that is writing, or null off a runner (the manual way adds nothing). */
 export function runLink(env: Record<string, string | undefined>): { url: string; label: string } | null {
   if (!env.GITHUB_RUN_ID || !env.GITHUB_REPOSITORY) return null;
   const base = `${env.GITHUB_SERVER_URL ?? 'https://github.com'}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}`;
   const job = env.PIPELINE_JOB_ID && /^\d+$/.test(env.PIPELINE_JOB_ID) ? `/job/${env.PIPELINE_JOB_ID}` : '';
-  return { url: base + job, label: runLabel(env.PIPE_STAGE || env.STAGE) };
+  return { url: base + job, label: runLabel(env.PIPE_STAGE || env.STAGE, env.GITHUB_WORKFLOW) };
 }
 
 /** A body without its run line(s), the marked one and the older inline or under-a-list forms. */

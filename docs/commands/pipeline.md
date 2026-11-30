@@ -309,6 +309,16 @@ It is no stage: a script starts it (`resolveRebase`, `tools/pipeline/pc.ts`) whe
 
 **The early warning, no model:** when the last step is built, `git merge-tree --write-tree` tests the work against its feature and against each other work branch of its batch; a predicted conflict is a « A conflict ahead » section of the builder's report (`mergeTreeConflicts`).
 
+## What a comment carries
+
+Every comment the pipeline writes or edits goes through `tools/pipeline/comment.ts` (`postComment`, `editComment`), the one module that calls `gh` for a comment; a guard test in `pipeline.test.ts` fails on any other file under `tools/pipeline/`, `tools/workflow/` or `.github/workflows/` that does (issue #78, the owner, 2026-11-29).
+A body is, in order: the `<!-- pipe:… -->` marker, the hidden lines the autopilot and the pull request read, the text, the foot (« Your turn », « Next »…), and last a line `<!-- pipe:run --> 🔗 [build run](…)`.
+
+- The link goes to the **job** when it is known and to the run otherwise. No workflow passes the job: `comment.ts` looks it up once per process (`gh api …/actions/runs/<id>/attempts/<n>/jobs`, the in-progress job on this `RUNNER_NAME`, else the one named like `GITHUB_JOB`) and keeps it in `PIPELINE_JOB_ID`. It needs `actions: read` on the token; without it the link is the run's.
+- The label says the stage (`PIPE_STAGE` or `STAGE`: « build run », « QA run »…; the router and the poll set neither, so `GITHUB_WORKFLOW` names them), else « this stage's run ».
+- An edited comment (the plan's ticked steps, the ledger, the heartbeat) has its old line replaced, never piled up; `stripRun` removes it, and the older inline « · 🔗 » forms too. The parsers read a body through it, so the link is never content.
+- Off a runner (no `GITHUB_RUN_ID`) nothing is added. Comments written before this are left as they were.
+
 ## The ledger
 
 The status comment, opened with `<!-- pipe:ledger -->`, gets a row per stage run a model made: the models, the turns, the tokens in and out and the cost at list price (`ledgerRow`, from the `result` message of the run the action saves as `execution_file`).
