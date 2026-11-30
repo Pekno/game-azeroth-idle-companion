@@ -129,6 +129,7 @@ import {
   runOfTitle,
   landOutcome,
   releaseStopped,
+  readRetrying,
   rerunOutcome,
   mergedPr,
   runWhere,
@@ -2635,6 +2636,17 @@ describe('a release already running obeys /stop (#85)', () => {
     expect(src.indexOf('halt(prNumber)')).toBeLessThan(src.indexOf("tool(['--land']"));
     const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
     expect(land.indexOf('RELEASE_GUARD')).toBeLessThan(land.indexOf("'pr', 'merge'"));
+  });
+  it('a failed label read is retried, never a stop and never a merge', () => {
+    let n = 0;
+    expect(readRetrying(() => { if (++n < 3) throw new Error('gh down'); return 'ok'; })).toBe('ok');
+    expect(() => readRetrying(() => { throw new Error('gh down'); }, 2)).toThrow('gh down');
+    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    expect(land).toMatch(/g\.status !== 0\) fail\(/);
+    const guard = readFileSync(new URL('../../tools/pipeline/release-guard.ts', import.meta.url), 'utf8');
+    expect(guard).toMatch(/process\.exit\(1\)/);
+    const rel = readFileSync(new URL('../../tools/pipeline/release.ts', import.meta.url), 'utf8');
+    expect(rel).toMatch(/readRetrying/);
   });
   it('--finish --push reuses a milestone of the same title', () => {
     const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
