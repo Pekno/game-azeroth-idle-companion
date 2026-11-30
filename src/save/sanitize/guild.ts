@@ -3,6 +3,7 @@ import type { ContactSave, FormerSave, Gear, MemberSave, Role, Trait } from '../
 import { KEPT_TRAITS, LOOT_RULES, ROLES, DOLL_SLOTS, TRAITS } from '../../sim/types.ts';
 import type { SaveV4 } from '../schema.ts';
 import type { Ctx } from './context.ts';
+import { memberCraftsV4 } from './artisans.ts';
 import { guildRivalsV4 } from './rivals.ts';
 import { isObj, list, masteryValue, num, oneOf, str, strList } from './shared.ts';
 
@@ -60,6 +61,7 @@ export function memberV3(raw: unknown, level: number): MemberSave | null {
     ...(raw.audit === true ? { audit: true as const } : {}),
     ...(typeof raw.insight === 'number' && Number.isFinite(raw.insight) && raw.insight > 0 ? { insight: Math.round(num(raw.insight, 0, 0, 100) * 100) / 100 } : {}),
     ...noteV4(raw.note),
+    ...memberCraftsV4(raw),
   };
 }
 

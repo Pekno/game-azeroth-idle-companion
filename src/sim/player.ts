@@ -140,6 +140,9 @@ export function defaultSave(content: Content): SaveV4 {
     recipes: [],
     craftCds: {},
     craftQueue: [],
+    craftOrders: [],
+    orderWants: [],
+    orderSeq: 0,
     // No spells listed: createPlayer teaches the ranks of the level (a test's or a headless run's hero is fully trained).
     spells: null,
     bar: null,
@@ -298,6 +301,9 @@ function runtimeMember(content: Content, race: string, m: MemberSave): GuildMemb
     mastery: m.mastery ?? masteryOf(m.name, m.traits ?? []),
     known: [...(m.known ?? m.traits ?? [])],
     ...(m.train ? { train: { ...m.train } } : {}),
+    ...(m.crafts ? { crafts: { ...m.crafts } } : {}),
+    ...(m.recipes ? { recipes: [...m.recipes] } : {}),
+    ...(m.craftCds ? { craftCds: { ...m.craftCds } } : {}),
     ...mateLook(content, race, m.name, m.cls),
     online: false,
     nextToggle: 0,
@@ -596,6 +602,10 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     // The habit of random dungeons while online (a hand-made save may lack it; sanitizeV4 checks a loaded one's).
     awayHabit: { playMs: s.awayHabit?.playMs ?? 0, dungeonMs: s.awayHabit?.dungeonMs ?? 0 },
     // The training dummy's tries (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
+    // The orders with guild crafters (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
+    craftOrders: (s.craftOrders ?? []).map((o) => ({ ...o, reagents: o.reagents.map((r) => ({ ...r })) })),
+    orderWants: [...(s.orderWants ?? [])],
+    orderSeq: s.orderSeq ?? 0,
     dummyTries: (s.dummyTries ?? []).slice(0, CONFIG.dummy.tries).map((t) => ({ ...t })),
   };
   // The tabard worn is one bought.

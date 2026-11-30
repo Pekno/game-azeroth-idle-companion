@@ -234,7 +234,7 @@ export function loadRoster(read: (key: string) => string | null, nowMs: number, 
 }
 
 /** A member as saved: no presence, no own run under way, no warning said, no looks (they come from the name). */
-const memberSave = ({ name, cls, role, level, loyalty, gear, xp, traits, dkp, pace, got, mastery, known, train, sulk, since, runs, raids, bosses, trained, trial, audit, insight, note }: MemberSave): MemberSave => ({
+const memberSave = ({ name, cls, role, level, loyalty, gear, xp, traits, dkp, pace, got, mastery, known, train, sulk, since, runs, raids, bosses, trained, trial, audit, insight, note, crafts, recipes, craftCds }: MemberSave): MemberSave => ({
   name, cls, role, level, loyalty, ...(gear && Object.keys(gear).length ? { gear: { ...gear } } : {}), xp, traits: [...traits], dkp, pace: pace ?? 1, ...(got?.length ? { got: [...got] } : {}),
   ...(mastery !== undefined ? { mastery: masteryValue(mastery, CONFIG.mastery.start) } : {}),
   // An empty list of tags seen is kept when they have tags (it says none seen, where a missing one says all).
@@ -245,6 +245,9 @@ const memberSave = ({ name, cls, role, level, loyalty, gear, xp, traits, dkp, pa
   ...(bosses !== undefined ? { bosses } : {}), ...(trained !== undefined ? { trained } : {}),
   ...(trial ? { trial } : {}), ...(audit ? { audit } : {}), ...(insight ? { insight } : {}),
   ...(note ? { note } : {}),
+  ...(crafts && Object.keys(crafts).length ? { crafts: { ...crafts } } : {}),
+  ...(recipes?.length ? { recipes: [...recipes] } : {}),
+  ...(craftCds && Object.keys(craftCds).length ? { craftCds: { ...craftCds } } : {}),
 });
 
 /** A contact or an applicant as saved: a copy, the optional fields only when set. */
@@ -340,6 +343,9 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     recipes: [...p.recipes],
     craftCds: Object.fromEntries(Object.entries(p.craftCds).filter(([, ms]) => ms >= 0.5).map(([id, ms]) => [id, Math.round(ms)])),
     craftQueue: p.craftQueue.map((e) => ({ ...e })),
+    craftOrders: p.craftOrders.map((o) => ({ ...o, reagents: o.reagents.map((r) => ({ ...r })) })),
+    orderWants: [...p.orderWants],
+    orderSeq: p.orderSeq,
     spells: [...p.spells],
     bar: p.bar ? [...p.bar] : null,
     formBars: Object.fromEntries(Object.entries(p.formBars).map(([form, bar]) => [form, [...bar]])),
