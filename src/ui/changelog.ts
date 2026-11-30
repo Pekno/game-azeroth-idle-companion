@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.183.0',
+    date: '2026-11-30',
+    title: 'Le Blink de Noth remet la menace à zéro',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Noth the Plaguebringer efface la menace de tout le monde à chaque Blink, puis lance Cripple sur le raid.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.182.0',
     date: '2026-11-30',
     title: 'Estimation des combats plus juste, barre automatique et Fear Ward',
