@@ -10,6 +10,7 @@ import {
   activeStage,
   AUTOPILOT,
   BLOCKED,
+  CREDITS,
   type BoardIssue,
   DECIDING,
   type Effect,
@@ -36,9 +37,12 @@ import {
 /** A stop the autopilot decides: the hand-off that waits for approval, or the stage that stopped. */
 export type Stop = 'spec' | 'plan' | 'ready' | `blocked:${Stage}`;
 
-/** The stop the issue is at, or null: none, or the Game Designer is already on it, or a spike it asked for is still running. */
+/**
+ * The stop the issue is at, or null: none, or the Game Designer is already on it, or a spike it asked for is still running, or the stage
+ * waits for the credit limit to reset (#155): nothing there is a decision, the stage restarts by itself.
+ */
 export function stopOf(labels: readonly string[]): Stop | null {
-  if (labels.includes(DECIDING) || labels.includes(SPIKING)) return null;
+  if (labels.includes(DECIDING) || labels.includes(SPIKING) || labels.includes(CREDITS)) return null;
   if (labels.includes(BLOCKED)) {
     const a = activeStage(labels);
     return a ? `blocked:${a}` : null;

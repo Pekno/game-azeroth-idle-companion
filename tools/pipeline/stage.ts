@@ -110,7 +110,11 @@ import {
   runWhere,
   foreignIssue,
   trustedComments,
+  trustedAuthor,
+  CREDITS,
+  onCreditReset,
 } from './lib.ts';
+import { creditDue, creditNote, creditStopOf, latestCredit, onCreditStop, restartComment } from './credit.ts';
 import {
   composeDecideBrief,
   DECIDE_TITLE,
@@ -199,6 +203,9 @@ function apply(issue: number, e: Effect | null): void {
     console.log(`#${issue}: nothing to do.`);
     return;
   }
+  // A label that does not exist yet is an error of `gh issue edit`: the credit stop's is made on the fly, as the spike's is.
+  const credit = e.add.includes(CREDITS) ? LABELS.find((x) => x.name === CREDITS) : undefined;
+  if (credit) write(['label', 'create', credit.name, '--color', credit.color, '--description', credit.description, '--force']);
   const edit = [...e.add.flatMap((l) => ['--add-label', l]), ...e.remove.flatMap((l) => ['--remove-label', l])];
   if (edit.length > 0) write(['issue', 'edit', String(issue), ...edit]);
   if (e.comment) post(issue, e.comment);
@@ -224,7 +231,8 @@ function apply(issue: number, e: Effect | null): void {
   if (e.promote) promoteNext();
   if (e.batch) settle(e.batch, issue);
   // A stop in a batch on autopilot: the Game Designer decides it before the owner has to (`autopilot.ts`).
-  if (e.add.some((l) => STOP_LABELS.includes(l))) autopilot(issue);
+  // A credit stop is not one: no decision is to be taken, the stage restarts by itself when the limit resets (#155).
+  if (e.add.some((l) => STOP_LABELS.includes(l)) && !e.add.includes(CREDITS)) autopilot(issue);
 }
 
 /* ---------- the autopilot (autopilot.ts): the Game Designer decides a batch's stops for the owner ---------- */
@@ -495,9 +503,11 @@ function status(issue: number): void {
   try {
     const text = issueText(issue);
     const existing = text.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK));
-    const now = `${nowLine(text.labels)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+    const mark = text.labels.includes(CREDITS) ? latestCredit(text.comments.map((c) => c.body)) : null;
+    const credit = mark ? creditNote(mark, Date.now()) : '';
+    const now = `${nowLine(text.labels, credit)} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
     // A blocked stage keeps the step it stopped at (« ⛔ stopped at step 5/7: … »).
-    const written = ledgerNow(existing?.body ?? null, now, statusBar(text.labels), text.labels);
+    const written = ledgerNow(existing?.body ?? null, now, statusBar(text.labels), text.labels, credit);
     if (existing) edit(existing.id, written);
     else post(issue, written);
     // A batch's member or tracking issue moved: the batch's table follows.
@@ -942,6 +952,28 @@ function ledger(issue: number, stage: Stage, text: IssueText & { labels: string[
   else post(issue, body);
 }
 
+/**
+ * The stages stopped at the credit limit whose reset has passed run again, as the owner's `/go` would run them (`onCreditReset`), the
+ * earliest stopped first and no more than PIPELINE_WIP stages at once. They hold their slot while they wait (their stage label), so
+ * a restart takes none more. A stage that hits the limit again stops again, with the next reset (#155).
+ */
+function restartCredits(issues: readonly { number: number; labels: readonly string[]; bodies: readonly string[] }[]): void {
+  const now = Date.now();
+  let free = wip - issues.filter((i) => activeStage(i.labels) && !i.labels.includes(BLOCKED)).length;
+  for (const d of creditDue(issues, now)) {
+    if (free <= 0) {
+      console.log(`#${d.issue}: the credit limit is over, but no slot is free (${wip} running): next poll.`);
+      continue;
+    }
+    const labels = issues.find((i) => i.number === d.issue)?.labels ?? [];
+    const e = onCreditReset(d.issue, labels, { round: d.mark.round, qaRound: d.mark.qaRound, feedback: d.mark.feedback }, restartComment(d.mark, now));
+    if (!e) continue;
+    console.log(`#${d.issue}: the credit limit is over, ${d.mark.stage} runs again.`);
+    apply(d.issue, e);
+    free--;
+  }
+}
+
 /** Blocks every issue stuck in a stage whose run is over (`stuckRun`), so a `/go` reruns that stage. */
 function stuck(): void {
   const running = board().filter((i) => activeStage(i.labels) && !i.labels.includes(BLOCKED));
@@ -981,6 +1013,12 @@ function stuck(): void {
   console.log(`Checked ${running.length} running issue${running.length === 1 ? '' : 's'}.`);
 }
 
+/** The credit stop an issue's comments last record, as the board says it (« resets 20:10 UTC »); '' when none. */
+function creditNoteOf(comments: readonly { body: string }[]): string {
+  const m = latestCredit(comments.map((c) => c.body));
+  return m ? creditNote(m, Date.now()) : '';
+}
+
 /** The hand-off step's label: « hand-off posted (Planner, 23 turns) » when the execution file holds the turns, else the bare one. */
 function turnsLabel(who: string): string {
   try {
@@ -991,6 +1029,15 @@ function turnsLabel(who: string): string {
     return res?.num_turns !== undefined ? `hand-off posted (${who}, ${res.num_turns} turns)` : 'hand-off posted';
   } catch {
     return 'hand-off posted';
+  }
+}
+
+/** A stage run's result file (`--execution`), parsed; undefined when there is none or it does not read. */
+function readExecution(file: string | undefined): unknown {
+  try {
+    return file && existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as unknown) : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -1019,7 +1066,20 @@ function finish(): void {
   // A lone issue's release: its plan's unticked `(local)` steps park it at `pipe:local` (a batch's members are parked by the release itself).
   const local = stage === 'release' && !isTracker(text.labels) ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
   const version = /v\d+\.\d+\.\d+|v\d+/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[0];
-  const moved = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, version } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  // The subscription's credit limit (#155): a stage that stopped at it waits for the reset and restarts by itself, whatever its report
+  // says (a file cut short by the limit is no spec, plan or review). It counts for no round and is no stop for the autopilot.
+  const limit = creditStopOf({ execution: readExecution(values.execution), report: content, blocked: outcome === 'blocked' });
+  const credit = limit
+    ? onCreditStop(stage, text.labels, {
+        now: Date.now(),
+        message: limit,
+        round: int('round') ?? 0,
+        qaRound: int('qa-round') ?? 0,
+        feedback: values.feedback ?? process.env.PIPE_FEEDBACK ?? process.env.FEEDBACK ?? '',
+        bodies: text.comments.map((c) => c.body),
+      })
+    : null;
+  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, version } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);
@@ -1028,8 +1088,9 @@ function finish(): void {
   let link = '';
   if (p && content) {
     // A stop in a batch on autopilot says that the Game Designer takes it (one more read, only at a stop).
-    const auto = !dry && e !== null && e.add.some((l) => STOP_LABELS.includes(l)) && autopilotOf(issue, text.labels) !== null;
-    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), tracker: isTracker(text.labels), foot: footOf(e, undefined, { auto }) }));
+    const waiting = e !== null && e.add.includes(CREDITS);
+    const auto = !dry && e !== null && !waiting && e.add.some((l) => STOP_LABELS.includes(l)) && autopilotOf(issue, text.labels) !== null;
+    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), tracker: isTracker(text.labels), credit: waiting, foot: footOf(e, undefined, { auto }) }));
   } else console.log(p ? `The ${p.title} wrote nothing to ${out}.` : `The \`${stage}\` stage has no persona yet.`);
   ledger(issue, stage, text, link, outcome);
   // With no report to carry it, what comes next is a comment of its own, and names the run.
@@ -1091,7 +1152,7 @@ switch (positionals[0]) {
       number: number;
       labels: { name: string }[];
       reactionGroups: Groups;
-      comments: { url: string; body: string; reactionGroups?: Groups }[];
+      comments: { url: string; body: string; author?: { login: string }; reactionGroups?: Groups }[];
     }[];
     const all = raw.map((i) => ({ ...i, labels: i.labels.map((l) => l.name) })).filter((i) => i.labels.some((l) => l.startsWith('pipe:')));
     for (const i of all) {
@@ -1117,6 +1178,7 @@ switch (positionals[0]) {
       apply(i.number, e);
       if (e) react(on, reactionOf(e));
     }
+    restartCredits(all.map((i) => ({ number: i.number, labels: i.labels, bodies: i.comments.filter((c) => trustedAuthor(c.author?.login, me)).map((c) => c.body) })));
     console.log(`Polled ${all.length} issue${all.length === 1 ? '' : 's'}.`);
     break;
   }
@@ -1147,12 +1209,12 @@ switch (positionals[0]) {
       comments: { body: string }[];
     }[];
     const rows = raw.map((i) => ({ ...i, labels: i.labels.map((l) => l.name) })).filter((i) => i.labels.some((l) => l.startsWith('pipe:')));
-    const rank = (l: readonly string[]): number => (l.includes('pipe:blocked') ? 0 : approvalKind(l) && l.includes(WAIT.spec) ? 3 : approvalKind(l) ? 1 : l.includes('pipe:queued') ? 4 : l.includes('pipe:local') ? 5 : 2);
+    const rank = (l: readonly string[]): number => (l.includes(CREDITS) ? 2 : l.includes('pipe:blocked') ? 0 : approvalKind(l) && l.includes(WAIT.spec) ? 3 : approvalKind(l) ? 1 : l.includes('pipe:queued') ? 4 : l.includes('pipe:local') ? 5 : 2);
     let sum = 0;
     for (const i of rows.sort((a, b) => rank(a.labels) - rank(b.labels) || a.number - b.number)) {
       const total = ledgerTotal(i.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK))?.body ?? null);
       sum += total.cost;
-      console.log(`#${String(i.number).padEnd(4)} ${boardLine(i.labels).padEnd(52)} ${total.runs > 0 ? `$${total.cost.toFixed(2)} in ${total.runs} run${total.runs === 1 ? '' : 's'}` : ''.padEnd(1)}  ${i.title.slice(0, 70)}`);
+      console.log(`#${String(i.number).padEnd(4)} ${boardLine(i.labels, i.labels.includes(CREDITS) ? creditNoteOf(i.comments) : '').padEnd(52)} ${total.runs > 0 ? `$${total.cost.toFixed(2)} in ${total.runs} run${total.runs === 1 ? '' : 's'}` : ''.padEnd(1)}  ${i.title.slice(0, 70)}`);
     }
     if (rows.length === 0) console.log('No issue in the pipeline.');
     console.log(`Slots: ${wip} (PIPELINE_WIP), ${inFlight(rows)} held. Spent on the open issues: $${sum.toFixed(2)} at list price.`);

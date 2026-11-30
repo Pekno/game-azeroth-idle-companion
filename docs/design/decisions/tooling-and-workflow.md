@@ -160,6 +160,12 @@ Part of the design docs (docs/design.md).
   A plan step titled `(local)` is skipped by the build script, the fragment says `Refs #n`, the release leaves the issue open at `pipe:local` (no slot, not a stop of its batch) with the hand steps listed, and `/done [words]` closes it. A batch's release used to close #34 although its notes said `Refs`, so `withClosesAll` leaves out an issue with hand steps. On autopilot a plan whose only blocker is a `(local)` step is `go`.
   **Two labels, not one:** `needs: local` is a flag that blocks a refine or plan before it runs (the owner answers in a session); `pipe:local` is a state after the release. One label whose meaning depended on the stage would rest on the plan being right, and the two are set by different hands (the owner, the release).
 
+- A stage stopped by the subscription's credit limit waits for the reset and restarts by itself (30 Nov 2026, issue #155). On 2026-11-30 « You've hit your 5-hour limit · resets 8:10pm (UTC) » stopped eight stages at once (#136, #135, #37, #28, #19, #10, #9, #26), each blocked as if it had failed and each needing a hand-posted `/go`.
+  `pipe:blocked` stays the state, with `pipe:credits` beside it, and the comment carries a hidden marker with the reset, the retry time and the stage's rounds and feedback. The poll runs the stage again once the retry time has passed, as a `/go` would, earliest stopped first, within `PIPELINE_WIP` (`docs/commands/pipeline.md`, « The credit limit »).
+  **Label and marker, not one of them:** the label is the state, so any move of the issue takes it off and a stale marker never restarts anything; the marker holds what a label cannot (times, rounds, feedback). A marker alone would have needed a rule for which comment is the latest stop.
+  **Not a fix loop, not a decision:** a credit stop advances no review or QA round and the restart keeps the rounds it had (an owner's `/go` starts at round 0); the autopilot has no stop for it, as nothing there is a decision.
+  **No tight loop:** never sooner than ten minutes after the stop, a fixed hour (doubling, six at most) when the reset cannot be read, and four stops in twelve hours leave a plain block for the owner.
+
 ## Rejected
 
 - Feature leads as background sessions of their own (`claude --bg --agent`), 15 Nov 2026: they survive the manager closing, but their questions and permission prompts show in the agents view, not in the manager conversation, so there would still be two places to watch.
