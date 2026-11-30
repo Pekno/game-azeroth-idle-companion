@@ -2679,3 +2679,53 @@ describe('the pipeline: the local state', () => {
     expect(lib.inFlight(board)).toBe(0);
   });
 });
+
+describe('pipe:local in the views and commands', () => {
+  const L = [lib.LOCAL];
+  it('every view says the issue waits for the owner\'s machine', () => {
+    expect(lib.boardLine(L)).toBe("waits for the owner's machine: the hand steps (/done)");
+    expect(lib.nowLine(L)).toBe("🖥️ Shipped: waits for the owner's machine (its hand steps above), then `/done`");
+    expect(lib.waitStep(L)).toBe("waits for the owner's machine: its hand steps, then `/done`");
+    expect(lib.statusBar(L)).toContain('🖥️ Release');
+    expect(lib.statusBar(L)).toContain('🟢 Build');
+  });
+  it('a member at pipe:local is not a stop of its batch', () => {
+    expect(lib.memberCell(L)).toEqual({ stage: '🖥️ Shipped, hand steps due', waits: '**you**, on your machine', you: false });
+  });
+  it('/go and /redo at pipe:local move nothing; /stop still leaves', () => {
+    for (const verb of ['/go', '/redo'] as const) {
+      const e = lib.onCommand({ verb, commentId: '1' }, 5, L, [], 3);
+      expect(e).toMatchObject({ add: [], remove: [] });
+      expect(e?.comment).toBe("🖥️ Shipped: this waits for your machine's steps (listed above), then `/done`.");
+      expect(e?.dispatch).toBeUndefined();
+    }
+    expect(lib.onCommand({ verb: '/stop', commentId: '1' }, 5, L, [], 3)?.remove).toEqual([lib.LOCAL]);
+  });
+  it('stuckRun and approvalKind ignore pipe:local', () => {
+    const run = { status: 'completed', conclusion: 'success', createdAt: '2026-11-30T00:00:00Z', updatedAt: '2026-11-30T00:00:00Z' } as unknown as Parameters<typeof lib.stuckRun>[1][number];
+    expect(lib.stuckRun(L, [run], Date.parse('2026-12-01T00:00:00Z'))).toBeNull();
+    expect(lib.approvalKind(L)).toBeNull();
+  });
+  it('parseDone and commandText read /done', () => {
+    expect(lib.parseDone('/done')).toEqual({ said: '' });
+    expect(lib.parseDone('  /done v0.190.0 landed the import')).toEqual({ said: 'v0.190.0 landed the import' });
+    expect(lib.parseDone('/donee')).toBeNull();
+    expect(lib.parseDone('thanks /done')).toBeNull();
+    expect(lib.commandText('C:/Program Files/Git/done')).toBe('/done');
+    expect(lib.commandText('C:/Program Files/Git/done v1')).toBe('/done v1');
+  });
+  it('/done closes at pipe:local and refuses elsewhere', () => {
+    const e = lib.onDoneCommand([lib.LOCAL, 'bug'], 'v0.190.0 landed it');
+    expect(e.remove).toEqual([lib.LOCAL]);
+    expect(e.add).toEqual([]);
+    expect(e.close).toBe(true);
+    expect(e.comment).toContain('The hand steps are done');
+    expect(e.comment).toContain('v0.190.0 landed it');
+    expect(lib.onDoneCommand(L, '').comment).not.toContain('>');
+    for (const labels of [[], ['pipe:build'], [lib.WAIT.ready]]) {
+      const r = lib.onDoneCommand(labels, 'x');
+      expect(r).toMatchObject({ add: [], remove: [] });
+      expect(r.close).toBeUndefined();
+    }
+  });
+});
