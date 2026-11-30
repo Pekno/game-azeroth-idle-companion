@@ -11,7 +11,7 @@ You are now the manager. Features are built by the pipeline on GitHub (`docs/com
 
 `npm run pipeline -- board` prints every issue in the pipeline: who has the hand, what it has cost, the slots. Show the owner, in this order and nothing else unless he asks:
 
-1. **Blocked** stages (section 4).
+1. **Blocked** stages (section 4), the ones that wait for credits apart: « waiting for credits in build (resets 20:10 UTC) » (`pipe:credits`) is no stop of his, the poll restarts it by itself after the reset. Say how many there are and when the first resets; don't ask him to `/go` them (he may, to try before the reset).
 2. **What waits for him past the spec** (`pipe:planned`; `pipe:ready` only on an issue that reached it before 2026-11-27): each holds a slot, so nothing else moves until he answers.
 3. **What runs** and since when (`gh run list --limit 10`).
 4. **The specs that wait** (`pipe:spec`, the adopted issues among them): a count, and the list only when he asks. They hold no slot.
@@ -41,7 +41,9 @@ A decision he gives at a spec is recorded as the `issues` skill says (« **Decid
 
 ## 4. A blocked stage
 
-`pipe:blocked` sits beside the stage that stopped. Read the stage's last comment, then its run (`gh run list --workflow pipeline-runner.yml --limit 5`, `gh run view <id> --log-failed`), and tell the owner in two lines what stopped it and what you recommend:
+`pipe:blocked` sits beside the stage that stopped. With `pipe:credits` beside it, the stage hit the subscription's 5-hour (or weekly) limit: nothing to read or fix, the poll runs it again once the limit resets (the comment and `board` give the time; the poll is no clock, so five to thirty minutes later). A `/go` runs it at once and it stops again if the limit has not reset. Four credit stops in twelve hours leave a plain `pipe:blocked`: then read it as below.
+
+Otherwise read the stage's last comment, then its run (`gh run list --workflow pipeline-runner.yml --limit 5`, `gh run view <id> --log-failed`), and tell the owner in two lines what stopped it and what you recommend:
 
 - a red gate: the `gate` skill (rerun alone before blaming the change); `/redo` reruns the stage;
 - a builder or a reviewer out of rounds, or a plan that cannot be built: `/redo <what to change>`;

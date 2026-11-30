@@ -22,6 +22,13 @@ Part of the design docs (docs/design.md).
   A plain integer said nothing about what a release changed, and a fix and a feature counted the same.
   `v0.NN.0` keeps the history's numbers and order, so `v1.0.0` stays free for a real launch (the owner chose `v0.177.0`).
   A roster that saved the notes it had read as the number `NN` is read as `0.NN.0`, and so is a legacy `main-vNN-<blocks>.json` base run, so nothing saved or kept before is lost.
+  30 Nov 2026 (issue #156, `docs/commands/workflow.md`, « A stale version is renumbered in place »): a version that went stale before its landing is renumbered in place, not redone.
+  The owner: « Ok with suggestion ». The number is the only part that goes stale: the entry's French text, the English title and the pull request's description do not depend on it.
+  `--land` rebases on `origin/main`, rewrites the top entry's version and date, amends the release commit's subject, force-pushes with a lease, retitles the pull request and moves it to the milestone `vNEW` (made or reused; `vOLD` is never renamed, the version that landed first owns it).
+  The e2e runs again after that rebase only when the commits `main` gained touch game code (`touchesGame`); each of them was e2e-gated already, so CI's check and unit tests are enough for tooling and docs.
+  The bump is read from the version (Z >= 1 a fix, Z = 0 a minor, Y = Z = 0 a major), not from the job-local state file, which a fresh runner lacks.
+  One release at a time goes through « still next? » to the merge, behind a lock ref of origin (`refs/locks/release-land`, taken over after 45 min), so a release is renumbered at most once; a GitHub `concurrency` group was rejected (one pending job, and it would hold the gate and the climb).
+  Rejected: releasing one at a time from catch-up to land (releases queue behind each other's gate and climb, and a blocked one still needs renumbering), leaving the number blank until the merge (a placeholder spreads into the changelog, its tests, the login's version, the tag workflow and the title, and stamping it needs a push and a CI run: the same step with more to change), and redoing the release (#154: closes the pull request and reruns the editor and the whole gate to change a number).
 - The client's pictures are not tracked by the repository: they live in a private store (a git repository of their own) and are fetched into their paths, the repository committing only `assets.lock.json`, the store's commit and the pictures' git tree id.
   28 Nov 2026 (`docs/commands/assets.md`).
   The repository then holds code and the world (CMaNGOS, GPL v3) and nothing of Blizzard's, and a regeneration no longer adds its weight to the history for good.
@@ -152,6 +159,12 @@ Part of the design docs (docs/design.md).
 - An issue whose last step needs the owner's machine ships its code and waits at `pipe:local` (30 Nov 2026, issue #116). The owner, on #34 (a build that needs a CMaNGOS re-import no runner can run): « Split: pipeline + import and then introduce a new state of issues where "local" manipulation are needed, like new asset import, Cmangos, ect... ».
   A plan step titled `(local)` is skipped by the build script, the fragment says `Refs #n`, the release leaves the issue open at `pipe:local` (no slot, not a stop of its batch) with the hand steps listed, and `/done [words]` closes it. A batch's release used to close #34 although its notes said `Refs`, so `withClosesAll` leaves out an issue with hand steps. On autopilot a plan whose only blocker is a `(local)` step is `go`.
   **Two labels, not one:** `needs: local` is a flag that blocks a refine or plan before it runs (the owner answers in a session); `pipe:local` is a state after the release. One label whose meaning depended on the stage would rest on the plan being right, and the two are set by different hands (the owner, the release).
+
+- A stage stopped by the subscription's credit limit waits for the reset and restarts by itself (30 Nov 2026, issue #155). On 2026-11-30 « You've hit your 5-hour limit · resets 8:10pm (UTC) » stopped eight stages at once (#136, #135, #37, #28, #19, #10, #9, #26), each blocked as if it had failed and each needing a hand-posted `/go`.
+  `pipe:blocked` stays the state, with `pipe:credits` beside it, and the comment carries a hidden marker with the reset, the retry time and the stage's rounds and feedback. The poll runs the stage again once the retry time has passed, as a `/go` would, earliest stopped first, within `PIPELINE_WIP` (`docs/commands/pipeline.md`, « The credit limit »).
+  **Label and marker, not one of them:** the label is the state, so any move of the issue takes it off and a stale marker never restarts anything; the marker holds what a label cannot (times, rounds, feedback). A marker alone would have needed a rule for which comment is the latest stop.
+  **Not a fix loop, not a decision:** a credit stop advances no review or QA round and the restart keeps the rounds it had (an owner's `/go` starts at round 0); the autopilot has no stop for it, as nothing there is a decision.
+  **No tight loop:** never sooner than ten minutes after the stop, a fixed hour (doubling, six at most) when the reset cannot be read, and four stops in twelve hours leave a plain block for the owner.
 
 ## Rejected
 

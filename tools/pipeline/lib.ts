@@ -26,6 +26,12 @@ export const WAIT = { spec: 'pipe:spec', planned: 'pipe:planned', ready: 'pipe:r
 export const QUEUED = 'pipe:queued';
 export const BLOCKED = 'pipe:blocked';
 /**
+ * Beside `pipe:blocked`, a stage stopped by the subscription's credit limit (« You've hit your 5-hour limit · resets 8:10pm (UTC) », #155):
+ * it needs nobody, the poll runs it again once the limit resets (`credit.ts`). A state like the others, so any move of the issue
+ * (a `/go`, a `/stop`, the restart itself) takes it off.
+ */
+export const CREDITS = 'pipe:credits';
+/**
  * The state of an issue whose code shipped but whose last steps need the owner's machine (an import, a pixelize, a bake): no slot
  * (it is not in `HOLDING`), no stop for its batch; it leaves with the owner's `/done` or a manual close.
  */
@@ -146,7 +152,7 @@ export function statusBar(labels: readonly string[]): string {
   const bug = labels.includes('bug');
   const tracker = isTracker(labels);
   const active = activeStage(labels);
-  if (active) return progressBar(active, labels.includes(BLOCKED) ? '⛔' : '⏳', bug, tracker);
+  if (active) return progressBar(active, labels.includes(BLOCKED) && !labels.includes(CREDITS) ? '⛔' : '⏳', bug, tracker);
   if (labels.includes(BATCHING)) return progressBar('qa', '📦', bug, true);
   if (labels.includes(APPROVED)) return progressBar('release', '📦', bug);
   if (labels.includes(WAIT.spec)) return progressBar('refine', '👀', bug);
@@ -261,6 +267,7 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: 'pipe:release', color: 'c5def5', description: 'Pipeline: the version is being released' },
   { name: QUEUED, color: 'ededed', description: 'Pipeline: approved, waits for a free slot' },
   { name: BLOCKED, color: 'd93f0b', description: 'Pipeline: a stage stopped and needs the owner (/redo, /stop)' },
+  { name: CREDITS, color: 'fef2c0', description: 'Pipeline: stopped at the credit limit; the poll restarts it after the reset' },
   { name: LOCAL, color: 'bfd4f2', description: "Pipeline: shipped; waits for the owner's machine (import, pixelize, bake), then /done" },
   { name: NEEDS_LOCAL, color: 'bfd4f2', description: "Pipeline: needs the owner's PC (local/): session work, the pipeline stops at it" },
   { name: APPROVED, color: '0e8a16', description: 'Pipeline: approved after QA, waits for the rest of its batch (/redo sends it back)' },
@@ -585,6 +592,7 @@ export function memberCell(labels: readonly string[], where?: string | null): { 
   const active = activeStage(labels);
   const go = '**you**: `/go` here or on it';
   if (labels.includes(DECIDING)) return { stage: `🎲 ${labels.includes(BLOCKED) ? `Blocked in ${active ? stageName(active) : '?'}` : memberCell(labels.filter((l) => l !== DECIDING)).stage}`, waits: 'the Game Designer (autopilot)', you: false };
+  if (labels.includes(CREDITS)) return { stage: `⏳ Waiting for credits in ${active ? stageName(active) : '?'}`, waits: 'the credit reset (the poll restarts it)', you: false };
   if (labels.includes(BLOCKED)) return { stage: `⛔ Blocked in ${active ? stageName(active) : '?'}`, waits: '**you**: its last report', you: true };
   if (labels.includes(WAIT.spec)) return { stage: `${STAGE_ICON.refine} Spec ready`, waits: go, you: true };
   if (labels.includes(WAIT.planned)) return { stage: `${STAGE_ICON.plan} Plan ready`, waits: go, you: true };
@@ -612,6 +620,7 @@ export interface BatchRow {
 function batchNow(trackerLabels: readonly string[], members: readonly BatchRow[]): string {
   const active = activeStage(trackerLabels);
   if (trackerLabels.includes(DECIDING)) return "🎲 The Game Designer decides the batch gate's finding for you (autopilot)";
+  if (trackerLabels.includes(CREDITS)) return '⏳ The batch waits for credits: the stage that hit the limit restarts by itself once it resets';
   if (trackerLabels.includes(BLOCKED)) return "⛔ The batch gate is blocked: read its last report, then `/go` here reruns it, or `/redo <feedback>` on the member that caused it";
   if (active === 'qa') return '⏳ The batch gate runs (the balance, once for every member, then QA)';
   if (active === 'release') return '⏳ The release runs: one version for every member';
@@ -737,6 +746,17 @@ export function onDied(stage: Stage, labels: readonly string[]): Effect | null {
 
 /** The issue blocked in the stage it is stuck in, so a `/go` reruns that stage. */
 export const onStuck = (why: string): Effect => blocked(why);
+
+/**
+ * The credit limit reset (#155): the stage that stopped at it runs again, as the owner's `/go` would run it, with its rounds and feedback
+ * as they were (a credit stop counts for no fix round). Null unless the issue is still stopped at the limit.
+ */
+export function onCreditReset(issue: number, labels: readonly string[], r: { round: number; qaRound: number; feedback: string }, comment: string): Effect | null {
+  const stage = activeStage(labels);
+  if (!stage || !labels.includes(BLOCKED) || !labels.includes(CREDITS)) return null;
+  const topic = batchOf(labels);
+  return { ...start(stage, issue, labels, r), comment, ...(topic ? { batch: topic } : {}) };
+}
 
 /**
  * A stage ended. Null when the issue left that stage meanwhile (a `/stop`): the report is dropped.
@@ -1095,12 +1115,12 @@ export function footOf(e: Effect | null, runUrl = '', o: { auto?: boolean } = {}
  * A hand-off comment: its marker, the step, who wrote it and how it ended; the issue's progress bar; the report's summary
  * (`summaryOf`), the rest of the report, then what comes next.
  */
-export function handoffComment(p: Persona, content: string, o: { stage?: Stage; foot?: string; outcome?: Outcome; bug?: boolean; tracker?: boolean } = {}): string {
-  const badge = o.stage && o.outcome ? ` · ${outcomeBadge(o.stage, o.outcome)}` : '';
+export function handoffComment(p: Persona, content: string, o: { stage?: Stage; foot?: string; outcome?: Outcome; bug?: boolean; tracker?: boolean; credit?: boolean } = {}): string {
+  const badge = o.credit ? ' · ⏳ waiting for credits' : o.stage && o.outcome ? ` · ${outcomeBadge(o.stage, o.outcome)}` : '';
   const steps = stagesOf(o.bug === true, o.tracker === true);
   const at = o.stage ? (o.tracker ? steps.indexOf(o.stage) : STAGES.indexOf(o.stage)) : -1;
   const head = o.stage ? `### ${STAGE_ICON[o.stage]} ${at + 1}/${o.tracker ? steps.length : STAGES.length} ${o.tracker && o.stage === 'qa' ? 'Batch gate' : STEP_NAMES[o.stage]} · ${p.title} (${p.model})${badge}` : `**${p.title}** · ${p.kind}`;
-  const bar = o.stage && o.outcome ? `\n\n${handoffBar(o.stage, o.outcome, o.bug, o.tracker)}` : '';
+  const bar = o.stage && o.outcome ? `\n\n${o.credit ? progressBar(o.stage, '⏳', o.bug, o.tracker) : handoffBar(o.stage, o.outcome, o.bug, o.tracker)}` : '';
   const { summary, body } = summaryOf(content);
   const lead = summary ? `\n\n> 📝 **Summary:** ${summary}` : '';
   const foot = o.foot ? `\n\n---\n${o.foot}` : '';
@@ -1160,17 +1180,18 @@ function renderLedger(l: Ledger): string {
 }
 
 /** The status comment with its « Now » line and its bar set: where the issue is and who has the hand, kept current at every move. */
-export function ledgerNow(existing: string | null, now: string, bar = '', labels: readonly string[] = []): string {
+export function ledgerNow(existing: string | null, now: string, bar = '', labels: readonly string[] = [], credit = ''): string {
   const l = parseLedger(existing);
-  const steps = statusSteps(l.steps, labels);
+  const steps = statusSteps(l.steps, labels, credit);
   // A stage that stopped at a step keeps saying which (« ⛔ stopped at step 5/7: … ») while the issue is blocked there.
-  if (labels.includes(BLOCKED) && l.now.startsWith(STOPPED_AT)) return renderLedger({ ...l, bar, steps });
+  if (labels.includes(BLOCKED) && !labels.includes(CREDITS) && l.now.startsWith(STOPPED_AT)) return renderLedger({ ...l, bar, steps });
   return renderLedger({ ...l, now, bar, steps });
 }
 
 /** What the issue waits on, from its labels (« waits for your `/go` on the plan »); null when nobody has to act (out of the pipeline). */
-export function waitStep(labels: readonly string[]): string | null {
+export function waitStep(labels: readonly string[], credit = ''): string | null {
   if (labels.includes(DECIDING)) return '🎲 the Game Designer decides this stop';
+  if (labels.includes(CREDITS)) return `waiting for credits${credit ? ` (${credit})` : ''}: it restarts by itself`;
   if (labels.includes(BLOCKED)) return 'waits for you: `/go`, `/redo` or `/stop`';
   if (labels.includes(WAIT.spec)) return 'waits for your `/go` on the spec';
   if (labels.includes(WAIT.planned)) return 'waits for your `/go` on the plan';
@@ -1188,14 +1209,14 @@ export function waitStep(labels: readonly string[]): string | null {
  * The step list a status comment keeps between stages: the last stage's list ticked (a `▶` left on is done, or where it stopped while blocked),
  * its agent lines and old wait dropped, then one wait step naming who has the hand. An old comment with no list stays without one.
  */
-export function statusSteps(steps: readonly string[], labels: readonly string[]): string[] {
+export function statusSteps(steps: readonly string[], labels: readonly string[], credit = ''): string[] {
   const mirror = steps.length > 0 && MIRROR_HEAD.test(steps[0]);
   if (mirror && labels.includes(APPROVED)) return [...steps];
   const kept = (mirror ? [] : [...steps]).filter((l) => !/^ *- 🤖 /u.test(l) && !/^ *- ⏸ /u.test(l) && !WAIT_STEP.test(l));
   if (kept.length === 0 && !mirror) return [];
   const stop = labels.includes(BLOCKED) && !kept.some((l) => /^ *- ✖ /u.test(l)) ? '✖' : '✔';
   const ticked = kept.map((l) => l.replace(/^( *- )▶ /u, `$1${stop} `));
-  const wait = waitStep(labels);
+  const wait = waitStep(labels, credit);
   if (wait === null) return ticked;
   const n = 1 + ticked.filter((l) => NUMBERED.test(l)).length;
   return [...ticked, `- ▶ ${n} ${WAIT_SIGN} ${wait}`];
@@ -1272,10 +1293,11 @@ export function ledgerTotal(body: string | null): { runs: number; cost: number }
 }
 
 /** The status comment's « Now » line, from the issue's labels: where it is and who has the hand. `boardLine` says it plainly for the terminal. */
-export function nowLine(labels: readonly string[]): string {
+export function nowLine(labels: readonly string[], credit = ''): string {
   const active = activeStage(labels);
   // It follows « **Now:** », so it carries no bold of its own.
   if (labels.includes(DECIDING)) return `🎲 The Game Designer decides this stop for you (the batch's autopilot): ${nowLine(labels.filter((l) => l !== DECIDING)).replace(/^\S+ /, '')}`;
+  if (labels.includes(CREDITS)) return `⏳ Waiting for credits in ${active ? stageName(active) : '?'}${credit ? ` (${credit})` : ''}: it restarts by itself, nobody needs to act`;
   if (labels.includes(BLOCKED)) return `⛔ Blocked in ${active ? stageName(active) : '?'}: read its last report, then \`/go\`, \`/redo\` or \`/stop\``;
   if (labels.includes(WAIT.spec)) return '👀 Your turn: the spec (👍 or `/go`, `/redo`)';
   if (labels.includes(WAIT.planned)) return '👀 Your turn: the plan (👍 or `/go`, `/redo`)';
@@ -1293,9 +1315,10 @@ export function nowLine(labels: readonly string[]): string {
 }
 
 /** What the board says an issue is doing, from its `pipe:*` labels: who has the hand. */
-export function boardLine(labels: readonly string[]): string {
+export function boardLine(labels: readonly string[], credit = ''): string {
   const state = labels.filter((l) => l.startsWith('pipe:'));
   if (state.includes(DECIDING)) return `autopilot: the Game Designer decides (${boardLine(labels.filter((l) => l !== DECIDING))})`;
+  if (state.includes(CREDITS)) return `waiting for credits in ${state.find((l) => l !== BLOCKED && l !== CREDITS)?.slice(5) ?? '?'}${credit ? ` (${credit})` : ''}: restarts by itself`;
   if (state.includes(BLOCKED)) return `BLOCKED in ${state.find((l) => l !== BLOCKED)?.slice(5) ?? '?'}: read its last comment, then /redo or /stop`;
   if (state.includes(WAIT.spec)) return 'waits for the owner: the spec (/go, /redo)';
   if (state.includes(WAIT.planned)) return 'waits for the owner: the plan (/go, /redo)';
@@ -2029,6 +2052,24 @@ export function mergedPr(json: string, issue: number, number?: number): { number
  */
 export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-after-error' | 'stop' {
   return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
+}
+
+/** `release --land --stale-exit` exits with this when its version is no longer the next one (tools/workflow/release.ts): the land lock is kept for the renumber. */
+export const RELEASE_STALE_EXIT = 10;
+/** `release --renumber` exits with this when its rebase on `origin/main` stopped on a conflict, left in progress for the merge agent. */
+export const RELEASE_REBASE_EXIT = 11;
+
+/**
+ * What the release stage does with `release --land --stale-exit`'s exit (#156): `renumber` when the version went stale while the pull
+ * request was open (the stage renumbers in place, then lands again: never a stop), else `landOutcome`'s word.
+ */
+export function landStep(code: number, merged: boolean): ReturnType<typeof landOutcome> | 'renumber' {
+  return code === RELEASE_STALE_EXIT ? 'renumber' : landOutcome(code, merged);
+}
+
+/** What the release stage does with `release --renumber`'s exit: done, a conflict for the merge agent, or a stop. */
+export function renumberOutcome(code: number): 'done' | 'conflict' | 'stop' {
+  return code === 0 ? 'done' : code === RELEASE_REBASE_EXIT ? 'conflict' : 'stop';
 }
 
 /**

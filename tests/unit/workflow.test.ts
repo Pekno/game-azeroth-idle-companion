@@ -796,3 +796,134 @@ describe("workflow: the cache keeps the newest versions' base climb (#46)", () =
     expect(src).toMatch(/attempt\(\(\) => \{[^}]*\n[^}]*git\(\['pull', '--ff-only'\], main\)/);
   });
 });
+
+/* ---------- renumbering a stale version in place at the landing (#156) ---------- */
+
+import { bumpFromVersion, renumberEntry, renumberRerunsE2e, renumberSubject } from '../../tools/workflow/lib.ts';
+import { freeArgs, LAND_LOCK_REF, LAND_LOCK_TTL_MS, landLockDecision, landLockWaitLine, lockMessage, parseLockMessage, parseLsRemote, replaceArgs, takeArgs, type LandHolder } from '../../tools/workflow/land-lock.ts';
+import { touchesGame } from '../../tools/pipeline/lib.ts';
+
+describe('the bump comes from the version (#156)', () => {
+  it('a fix has Z >= 1, a minor Z = 0 and Y >= 1, a major Y = Z = 0', () => {
+    expect(bumpFromVersion('0.186.1')).toBe('fix');
+    expect(bumpFromVersion('1.4.2')).toBe('fix');
+    expect(bumpFromVersion('0.186.0')).toBe('minor');
+    expect(bumpFromVersion('1.0.0')).toBe('major');
+    expect(() => bumpFromVersion('nope')).toThrow();
+  });
+  it('a renumbered fix stays a fix, a minor a minor, a major a major', () => {
+    expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('0.185.1') }).next).toBe('0.186.1');
+    expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('0.186.0') }).next).toBe('0.187.0');
+    expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('1.0.0') }).next).toBe('1.0.0');
+  });
+});
+
+describe('a stale entry is renumbered, its text kept (#156)', () => {
+  const entry = changelogEntry({ version: '0.186.0', date: '2026-11-30', title: "Le titre d'une mise à jour", sections: [{ head: 'Changements', items: ["Une ligne d'exemple."] }] });
+  const older = changelogEntry({ version: '0.185.0', date: '2026-11-29', title: 'Avant', sections: [{ head: 'Corrections', items: ['Ancienne.'] }] });
+  const file = `export const CHANGELOG: readonly Release[] = [\n${entry}\n${older}\n];\n`;
+
+  it("rewrites only the top entry's version and date", () => {
+    const out = renumberEntry(file, '0.186.0', '0.187.0', '2026-12-01');
+    const top = changelogTop(out);
+    expect(top).toMatchObject({ version: '0.187.0', date: '2026-12-01', title: "Le titre d'une mise à jour" });
+    expect(top.sections).toEqual([{ head: 'Changements', items: ["Une ligne d'exemple."] }]);
+    expect(out).toContain("version: '0.185.0'");
+    expect(out).toContain("date: '2026-11-29'");
+    expect(out.replace('0.187.0', '0.186.0').replace('2026-12-01', '2026-11-30')).toBe(file);
+  });
+  it('refuses an entry that is not the one expected, and keeps CRLF files', () => {
+    expect(() => renumberEntry(file, '0.185.0', '0.187.0', '2026-12-01')).toThrow(/0\.186\.0/);
+    const crlf = file.replace(/\n/g, '\r\n');
+    expect(changelogTop(renumberEntry(crlf, '0.186.0', '0.188.0', '2026-12-01')).version).toBe('0.188.0');
+  });
+  it("renumbers the release commit's subject and keeps its body", () => {
+    expect(renumberSubject('v0.186.0: Zone roads\n\nBody line\nCo-Authored-By: X', '0.186.0', '0.187.0')).toBe('v0.187.0: Zone roads\n\nBody line\nCo-Authored-By: X');
+    expect(renumberSubject('v0.186.0: Zone roads', '0.186.0', '0.187.0')).toBe('v0.187.0: Zone roads');
+    expect(renumberSubject('v0.185.0: Zone roads', '0.186.0', '0.187.0')).toBeNull();
+    expect(renumberSubject('feat: not a release', '0.186.0', '0.187.0')).toBeNull();
+  });
+});
+
+describe("the e2e after a renumber's rebase (#156)", () => {
+  it('runs only when what main gained touches game code, or is unknown', () => {
+    expect(renumberRerunsE2e(['docs/commands/workflow.md', 'tools/pipeline/lib.ts', 'tests/unit/a.test.ts', 'release/next/x/notes.md'], touchesGame)).toBe(false);
+    expect(renumberRerunsE2e(['docs/x.md', 'src/sim/config/scale.ts'], touchesGame)).toBe(true);
+    expect(renumberRerunsE2e(['tests/e2e/a.spec.ts'], touchesGame)).toBe(true);
+    expect(renumberRerunsE2e([], touchesGame)).toBe(false);
+    expect(renumberRerunsE2e(null, touchesGame)).toBe(true);
+  });
+});
+
+describe('the land lock (#156)', () => {
+  const sha = 'a'.repeat(40);
+  const now = Date.parse('2026-11-30T20:00:00Z');
+  const holder = (over: Partial<LandHolder> = {}): LandHolder => ({ branch: 'feat/zone-road', issue: '136', run: 'https://github.com/o/r/actions/runs/9', since: now - 5 * 60_000, ...over });
+  const me = { branch: 'feat/rest-heals' };
+
+  it("reads the lock's sha from ls-remote, and only for its own ref", () => {
+    expect(parseLsRemote(`${sha}\t${LAND_LOCK_REF}\n`)).toBe(sha);
+    expect(parseLsRemote(`${sha}\trefs/heads/main\n`)).toBeNull();
+    expect(parseLsRemote('')).toBeNull();
+  });
+  it('writes a holder into the commit message and reads it back', () => {
+    const h = holder();
+    expect(parseLockMessage(lockMessage(h))).toEqual(h);
+    expect(parseLockMessage('some other commit')).toBeNull();
+  });
+  it('takes a free lock, waits for another release, renews its own, takes over a stale one', () => {
+    expect(landLockDecision(null, null, me, now)).toEqual({ do: 'take' });
+    expect(landLockDecision(sha, holder(), me, now)).toEqual({ do: 'wait', holder: holder() });
+    expect(landLockDecision(sha, holder({ branch: me.branch }), me, now)).toMatchObject({ do: 'renew' });
+    // Its own, even past the timeout: renewed, not taken over.
+    expect(landLockDecision(sha, holder({ branch: me.branch, since: now - 2 * LAND_LOCK_TTL_MS }), me, now).do).toBe('renew');
+    expect(landLockDecision(sha, holder({ since: now - LAND_LOCK_TTL_MS - 1 }), me, now).do).toBe('takeover');
+    expect(landLockDecision(sha, holder({ since: now - LAND_LOCK_TTL_MS + 60_000 }), me, now).do).toBe('wait');
+    // A lock nobody can read is taken over (no holder to wait for).
+    expect(landLockDecision(sha, null, me, now)).toEqual({ do: 'takeover', holder: null });
+  });
+  it('says who holds it and since when while it waits', () => {
+    const line = landLockWaitLine(holder(), now);
+    expect(line).toContain('feat/zone-road');
+    expect(line).toContain('issue #136');
+    expect(line).toContain('actions/runs/9');
+    expect(line).toContain('5 min');
+    expect(landLockWaitLine(null, now)).toContain('nobody can read');
+  });
+  it('pushes with the right leases: create-if-absent, a lease on the sha seen, a delete leased on its own sha', () => {
+    const mine = 'b'.repeat(40);
+    expect(takeArgs(mine)).toEqual(['push', 'origin', `${mine}:${LAND_LOCK_REF}`, `--force-with-lease=${LAND_LOCK_REF}:`]);
+    expect(replaceArgs(mine, sha)).toEqual(['push', 'origin', `${mine}:${LAND_LOCK_REF}`, `--force-with-lease=${LAND_LOCK_REF}:${sha}`]);
+    expect(freeArgs(mine)).toEqual(['push', 'origin', `--force-with-lease=${LAND_LOCK_REF}:${mine}`, `:${LAND_LOCK_REF}`]);
+  });
+  it("a push to refs/locks/ starts no workflow: the only `push:` trigger is main's branch", () => {
+    const dir = join(import.meta.dirname, '..', '..', '.github', 'workflows');
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.yml'))) {
+      const text = readFileSync(join(dir, f), 'utf8');
+      if (/^\s{2}push:/m.test(text)) expect(text, f).toMatch(/push:\s*\r?\n\s+branches:\s*\[main\]/);
+    }
+  });
+});
+
+describe('release.ts renumbers instead of refusing (#156)', () => {
+  const src = readFileSync('tools/workflow/release.ts', 'utf8');
+  it('no longer tells the session to redo its stages, and reads the bump from the version, not the state file', () => {
+    expect(src).not.toContain('redo the release');
+    expect(src).not.toMatch(/readState\(\)\.bump/);
+    expect(src).toContain('bumpFromVersion(');
+  });
+  it('holds the land lock from the still-next check through the merge, and frees it on any exit but the stale one', () => {
+    expect(src.indexOf('await takeLandLock(branch)')).toBeGreaterThan(0);
+    expect(src.indexOf('await takeLandLock(branch)')).toBeLessThan(src.indexOf('const mergeArgs'));
+    expect(src).toMatch(/process\.on\('exit', \(code\) => \{\s*if \(heldLandLock && code !== STALE_EXIT\)/);
+  });
+  it('never renames the old milestone: it makes or reuses vNEW and moves the pull request', () => {
+    expect(src).not.toMatch(/'-f', 'title=\$\{ms/);
+    expect(src).toContain("'--milestone', `v${to}`");
+  });
+  it("keeps the owner's token for the push, the retitle and the merge: the local half never pushes", () => {
+    const local = src.slice(src.indexOf('async function renumberLocal'), src.indexOf('/** The whole e2e again'));
+    expect(local.length).toBeGreaterThan(500);
+    expect(local).not.toMatch(/'push'|remote\(/);
+  });
+});

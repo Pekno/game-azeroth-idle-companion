@@ -350,6 +350,51 @@ export function nextVersion(src: { tags: readonly string[]; changelogTop: string
 }
 
 /**
+ * The bump a version took, read from the version itself (a release in another checkout has no state file): `X.Y.Z` with Z >= 1 is a
+ * fix, with Z = 0 and Y >= 1 a minor, with Y = Z = 0 a major (the owner's `--major` survives a renumber so).
+ */
+export function bumpFromVersion(version: string): Bump {
+  const v = parseVersion(version);
+  if (!v) throw new Error(`« ${version} » is not a version.`);
+  return v.patch >= 1 ? 'fix' : v.minor >= 1 ? 'minor' : 'major';
+}
+
+/**
+ * `src/ui/changelog.ts` with its top entry renumbered (issue #156): only `version` and `date` change, the French title and lines stay.
+ * Throws when the top entry is not the version expected.
+ */
+export function renumberEntry(source: string, from: string, to: string, date: string): string {
+  const top = changelogTop(source);
+  if (top.version !== from) throw new Error(`The top entry of src/ui/changelog.ts is v${top.version}, not v${from}.`);
+  const m = CHANGELOG_OPEN.exec(source)!;
+  const at = m.index + m[0].length;
+  const head = source.slice(0, at);
+  const rest = source.slice(at);
+  const end = rest.search(/\r?\n {2}\},/);
+  const block = end < 0 ? rest : rest.slice(0, end);
+  const out = block.replace(/(version:\s*)'?(?:\d+\.\d+\.\d+|\d+)'?(\s*,)/, `$1${q(to)}$2`).replace(/(date:\s*)'[^']*'/, `$1${q(date)}`);
+  return `${head}${out}${end < 0 ? '' : rest.slice(end)}`;
+}
+
+/** A release commit's message with its subject renumbered (`vOLD: <title>` to `vNEW: <title>`), the body kept; null when the subject is not `vOLD: …`. */
+export function renumberSubject(message: string, from: string, to: string): string | null {
+  const nl = message.search(/\r?\n/);
+  const subject = nl < 0 ? message : message.slice(0, nl);
+  const m = parseVersionSubject(subject);
+  if (!m || m.version !== from) return null;
+  return `v${to}: ${m.title}${nl < 0 ? '' : message.slice(nl)}`;
+}
+
+/**
+ * Whether a renumber's rebase must rerun the e2e (the owner, 2026-11-30): only when the commits `origin/main` gained since the
+ * release's base changed code the game runs (`touchesGame`); each of those was e2e-gated already. `null`: the paths are unknown,
+ * so the e2e runs.
+ */
+export function renumberRerunsE2e(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
+  return gained === null || touchesGame(gained);
+}
+
+/**
  * A version commit's subject (or a pull request's title): `vX.Y.Z: <English title>`, or the legacy `vNN: <English title>` of the
  * versions up to v176. `version` is the canonical `X.Y.Z`, `tag` the tag the commit takes (as written: vNN stays vNN).
  */
