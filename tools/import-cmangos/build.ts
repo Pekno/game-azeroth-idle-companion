@@ -45,7 +45,7 @@ const DMG_SCHOOL: Readonly<Record<number, School | undefined>> = { 1: 'holy', 2:
 
 /** Tables the build reads (lower case). The optional ones are used when present. */
 export const TABLES = [
-  'creature', 'creature_equip_template', 'creature_template', 'creature_linking', 'creature_linking_template', 'creature_spawn_entry', 'creature_zone', 'game_event_creature',
+  'creature', 'creature_equip_template', 'creature_movement', 'creature_movement_template', 'creature_template', 'creature_linking', 'creature_linking_template', 'creature_spawn_entry', 'creature_zone', 'game_event_creature',
   'pool_creature', 'pool_creature_template', 'pool_template', 'pool_pool',
   'spawn_group', 'spawn_group_spawn', 'spawn_group_entry',
   'gameobject', 'gameobject_spawn_entry', 'pool_gameobject', 'pool_gameobject_template', 'game_event_gameobject',
@@ -679,7 +679,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       }
       if (inst) {
         const [entry] = [...entries].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
-        instSpawns.push({ guid, map, x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), z: t.num(r, 'position_z'), entry, share });
+        instSpawns.push({ guid, map, x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), z: t.num(r, 'position_z'), entry, share, ...(t.has('MovementType') ? { move: t.num(r, 'MovementType') } : {}) });
         continue;
       }
       const lo = t.has('spawntimesecsmin') ? t.num(r, 'spawntimesecsmin') : t.num(r, 'spawntimesecs');
@@ -1680,7 +1680,20 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     }
     return byName.get(name.toLowerCase()) ?? [];
   };
+  // The dungeons' patrol paths: creature_movement by spawn guid, creature_movement_template by entry (pathId 0), each ordered by point.
+  const pathsOf = (t: Cols, key: string, pathCol?: string): Map<number, Array<{ x: number; y: number; z: number }>> => {
+    const rows = new Map<number, Array<{ point: number; x: number; y: number; z: number }>>();
+    for (const r of t.rows) {
+      if (pathCol && t.has(pathCol) && t.num(r, pathCol) !== 0) continue;
+      const k = t.num(r, key);
+      const list = rows.get(k) ?? [];
+      list.push({ point: t.num(r, 'point'), x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), z: t.num(r, 'position_z') });
+      rows.set(k, list);
+    }
+    return new Map([...rows].map(([k, l]) => [k, l.sort((a, b) => a.point - b.point).map(({ x, y, z }) => ({ x, y, z }))] as const));
+  };
   const dungeonInput: DungeonInput = {
+    paths: { byGuid: pathsOf(T('creature_movement'), 'id'), byEntry: pathsOf(T('creature_movement_template'), 'entry', 'pathId') },
     credits,
     named,
     links: linkRows.rows.map((r) => ({ guid: linkRows.num(r, 'guid'), master: linkRows.num(r, 'master_guid'), flag: linkRows.num(r, 'flag') })),

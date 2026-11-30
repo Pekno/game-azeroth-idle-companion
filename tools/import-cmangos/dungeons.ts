@@ -56,6 +56,8 @@ export interface InstSpawn {
   z: number;
   entry: number;
   share: number;
+  /** creature.MovementType: 0 still, 1 wandering around its spawn, 2 a waypoint path. */
+  move?: number;
 }
 
 /** An areatrigger_teleport row: where its door leads. */
@@ -99,6 +101,8 @@ export interface DungeonInput {
   /** creature_linking: a spawn (`guid`) tied to its master's (`master`); creature_linking_template: every spawn of an entry (`entry`) on a map within `range` yards of its master entry's spawns (0: the map). A boss's linked spawns are its default adds. */
   links?: ReadonlyArray<{ guid: number; master: number; flag: number }>;
   linkTemplates?: ReadonlyArray<{ entry: number; map: number; master: number; range: number; flag: number }>;
+  /** The creatures' waypoint paths, each ordered by point: creature_movement by spawn guid, creature_movement_template (pathId 0) by creature entry. */
+  paths?: { byGuid: ReadonlyMap<number, P3[]>; byEntry: ReadonlyMap<number, P3[]> };
   /** A creature's skinning loot id (creature_template.SkinningLootId, 0 none): the world's packs carry it as `skin:<id>`. */
   skinOf?: (entry: number) => number;
 }
@@ -231,7 +235,7 @@ export interface DungeonResult {
   lootIds: Set<number>;
 }
 
-interface P3 {
+export interface P3 {
   x: number;
   y: number;
   z: number;
