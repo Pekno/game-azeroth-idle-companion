@@ -83,7 +83,7 @@ Part of the UI and rendering docs (docs/ui.md).
   A stranger nobody follows strolls off to the right on the ground (`BehindWhat` `stranger`) and is dropped once out of view.
   The dungeon patrol walks in from past the right edge (`arena.ts patrolX`, `PATROL_SPEED`, drawn from `afterMs - walkMs`), reaching its place when the sim makes it live; a fight resumed too late for that keeps the 700 ms fade.
   Everything left is dropped once a trip's hearthstone is cast (the night, the flight: `legOf`), in the ghost world and after a jump.
-  `approach(g, w)` is how far the group is on its way to the current step (the road walked since the step before was done, over the road there is to it), 1 once the step is `reached` (its fight, its visitor, a death there), for the outing bar.
+  `approach(g, w)` is how far the group is on its way to the current step (the road walked since the step before was done, over the road there is to it), 1 once the step is `reached` (its fight, its visitor, a death there), for the outing bar, which uses it everywhere except on a quest's objective (there the arrow follows the quest's count, `stretchFraction` in `ui/outing.ts`).
   A druid fights in the beast of their role (`ClassLook.forms`: bear for a tank, cat for DPS; the hero by their solo style), in melee, shifting in a flash, and stands up again after: `formOf` gives a `FoeSpec` with the display their race wears (`race.forms`; a druid's race without them throws), drawn with `drawFoe(…, { right: true })` (`FORM_POSE` maps the character's pose to the creature's, `lying` to the last `dead` frame; the plate on `formTop`).
   `drawZone(g, game, now, view)` fills `view.plates` and `view.impacts`.
 - **The hunter's pet** (2026-10-31;
