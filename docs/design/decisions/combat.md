@@ -218,7 +218,7 @@ Part of the design docs (docs/design.md).
   A fleer killed before it leaves the visible battlefield rolls nothing: the time it takes to walk off screen is the window to kill it.
   The Warlock's Fear comes after, on top of it.
   It extends the v107 flee (a 10 s run with no call for help, `docs/sim/combat-casts.md`).
-  12 Nov 2026 (issue #56, to build).
+  12 Nov 2026 (issue #56, to build), split on 30 Nov 2026 (the owner): the fleeing monster is issue #10, Fear is #139. Built 30 Nov 2026 as an abstraction of Classic's flee-for-assistance, for lack of positions: `escapeMs` 3000 (the window to kill it), `reinforce` [50, 35, 15] (none, one, two, on a `Rng.branch`), the fleer unhittable while away and back at `fleeMs` (10 s) with its own kind at its level, a rare alone, no cap. The wording of the chat line (« revient avec du renfort (n) ») is the planner's.
   « Once this is done, you can easily implement Fear ».
 - The healing potion can be drunk by hand (a right click on it, the `drinkPotion` command), in a fight or, hurt, out of one; the automatic drink under 20 % stays and the two share the 2 min cooldown.
   13 Nov 2026 (issue #104, built). « To be more involved in the fights »; an idle game must survive without the player, so the automatic drink stays; no balance change, the headless runs never send the command.
