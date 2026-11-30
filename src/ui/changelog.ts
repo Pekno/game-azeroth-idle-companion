@@ -28,6 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.187.0',
+    date: '2026-11-30',
+    title: 'Une marche qui rend la vie au rythme de Classic, des compagnons qui boudent',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Entre deux combats, ta vie et ton mana reviennent au rythme de Classic pendant le temps réellement marché (et le temps passé devant la fenêtre de butin) : une marche plus courte, à monture, rend moins, et tu manges et bois plus souvent.',
+          'Un compagnon de guilde tryharder, ragequitter ou qui part sans prévenir peut désormais quitter ton groupe sur la route après un wipe ou un Besoin perdu : il perd de la loyauté et boude un quart d’heure avant de revenir.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.186.0',
     date: '2026-11-30',
     title: 'En donjon, le groupe mange et boit sur la scène',
