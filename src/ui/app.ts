@@ -493,13 +493,13 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (game.mode !== 'dungeon' || !r) return false;
     if (r.mode !== view.prevRunMode) {
       // (A raid's next pull of the node follows in the same scene: no fade.)
-      if (r.mode === 'fight' && !(r.raid && view.prevRunMode === 'wait')) view.arenaIn = now;
-      else if (view.prevRunMode === 'fight' && r.mode !== 'dead') view.arenaOut = now + arenaMs(ARENA_OUT);
+      if ((r.mode === 'fight' && !(r.raid && view.prevRunMode === 'wait')) || (r.mode === 'rest' && view.prevRunMode !== 'dead' && view.prevRunMode !== 'fight')) view.arenaIn = now;
+      else if ((view.prevRunMode === 'fight' || view.prevRunMode === 'rest') && r.mode !== 'dead' && r.mode !== 'rest' && r.mode !== 'fight') view.arenaOut = now + arenaMs(ARENA_OUT);
       view.prevRunMode = r.mode;
     }
     // Between two pulls of a raid's pack the fight stays on screen: the map comes back when the node is cleared.
     const pulls = !!r.raid && (r.mode === 'wait' || r.mode === 'loot') && r.fight?.node.t === 'pack' && !r.fight.node.cleared;
-    const on = !!r.fight && (r.mode === 'fight' || r.mode === 'dead' || pulls || now < view.arenaOut);
+    const on = !!r.fight && (r.mode === 'fight' || r.mode === 'dead' || r.mode === 'rest' || pulls || now < view.arenaOut);
     const mapf = $('mapf');
     if (mapf.hidden !== on) mapf.hidden = on;
     return on;
@@ -621,7 +621,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         else {
           hideFlightMap();
           const r = game.run!;
-          const after = r.mode === 'fight' || r.mode === 'dead' ? 0 : Math.min(1, 1 - (view.arenaOut - now) / arenaMs(ARENA_OUT));
+          const after = r.mode === 'fight' || r.mode === 'dead' || r.mode === 'rest' ? 0 : Math.min(1, 1 - (view.arenaOut - now) / arenaMs(ARENA_OUT));
           drawArena(sc, game, r, now, view, { fadeIn: Math.min(1, (now - view.arenaIn) / arenaMs(ARENA_IN)), after });
         }
         view.juice.add(view.impacts);
