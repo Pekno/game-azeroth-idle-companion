@@ -132,6 +132,14 @@ describe('the combat log in words', () => {
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'm:Bouclidur', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur sur Bouclidur.', tone: 'aura' });
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'hero', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur.', tone: 'aura' });
   });
+
+  it('says the fall, the spirit of Redemption and its end', () => {
+    expect(say({ kind: 'fall', by: 'foe0', to: 'm:Lumina' })!.text).toBe('Lumina meurt.');
+    expect(say({ kind: 'spirit', by: 'm:Lumina', to: 'm:Lumina', school: 'holy', amount: 15000 })).toEqual({ text: 'Lumina devient un esprit.', tone: 'heal' });
+    expect(say({ kind: 'spirit', by: 'hero', to: 'hero', school: 'holy' })!.text).toBe('Tu deviens un esprit.');
+    expect(say({ kind: 'spiritEnd', by: 'm:Lumina', to: 'm:Lumina' })).toEqual({ text: 'Lumina meurt.', tone: 'kill' });
+    expect(say({ kind: 'spiritEnd', by: 'hero', to: 'hero' })).toEqual({ text: 'Tu meurs.', tone: 'kill' });
+  });
 });
 
 describe('pushRecord', () => {

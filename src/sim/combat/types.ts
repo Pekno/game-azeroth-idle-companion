@@ -183,6 +183,10 @@ export type RecordKind =
   /** A charged immunity spent (Fear Ward's last charge): `by` the ward's caster, `to` its holder, `spell` the ward (fight.ts spendWard). */
   | 'ward'
   | 'heal' | 'absorb' | 'gain' | 'fade' | 'energize' | 'kill' | 'fall' | 'interrupt' | 'rez' | 'stone'
+  /** A priest's Spirit of Redemption begins: `by` = `to` the priest, `spell` the talent's, `amount` its length in ms (fight.ts `fall`). */
+  | 'spirit'
+  /** A spirit's time is up: he dies (the fall's log line, a second time). */
+  | 'spiritEnd'
   /** A person moved out of a creature's area spell: `by` the caster, `to` the unit, `spell` the spell (area.ts). */
   | 'avoid'
   /** A creature ran from the fight at its flee threshold (P3): `by` = `to` = the creature (fight.ts startFlee). */
@@ -408,6 +412,8 @@ export interface Unit {
   rests?: boolean;
   /** Fallen with a Soulstone: they stand by themselves in a moment (fight.ts onStoneRise). */
   rising?: boolean;
+  /** Fallen with Spirit of Redemption: the fight clock (ms) the spirit ends at. He is still down (`alive` false) but heals his party until then (fight.ts `acts`). */
+  spirit?: number;
   stunnedUntil: number;
   /** A blow has reached it this fight (any damage that got through): Polymorph is for a fresh foe (rotation.ts `cc`). */
   struck?: boolean;

@@ -234,7 +234,7 @@ function wantedFoe(unit: Unit, fight: Fight): Unit | null {
  */
 export function rezTarget(fight: Fight): Unit | null {
   const coming = new Set(fight.party.flatMap((u) => (u.casting && isRez(u.casting.spell) ? [u.casting.target] : [])));
-  const down = fight.party.filter((u) => !u.alive && !u.idle && !u.rising && u.kind !== 'pet' && !coming.has(u.id));
+  const down = fight.party.filter((u) => !u.alive && !u.idle && !u.rising && !u.spirit && u.kind !== 'pet' && !coming.has(u.id));
   const pick = down.find((u) => u.role === 'tank') ?? down.find((u) => u.role === 'heal');
   if (pick) return pick;
   let best: Unit | null = null;
@@ -944,3 +944,6 @@ function targetOfSpell(unit: Unit, s: SpellDef, foe: Unit | null): Unit | null {
 
 /** Whether the entry's condition holds now. */
 export const conditionHolds = (unit: Unit, r: Resolved, fight: Fight): boolean => pickTarget(unit, r, fight) !== null;
+
+/** Whether a spell heals an ally (a heal or a heal over time): all a Spirit of Redemption casts. */
+export const healsAlly = (s: SpellDef): boolean => s.effects.some((e) => e.kind === 'heal' || (e.kind === 'aura' && e.aura === 'hot'));
