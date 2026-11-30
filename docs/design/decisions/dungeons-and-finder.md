@@ -82,6 +82,10 @@ Part of the design docs (docs/design.md).
 - Upper Blackrock Spire's wall is not handled by leaving it (option 2 of #241) nor by raising the level-60 strangers' gear curve (option 3): the ten seats already lift it (0 of 20 before, 17 of 20 measured on 2026-11-28).
   27 Nov 2026 (issue #241, approved spec).
 
+- **The break's healers heal before they drink** (issue #52, the owner, 2026-11-29: « in dungeon and raid the party drink and eat on the game screen not the map […] have the healer heal the people with low HP before drinking so "regen" is going faster »; the two recommendations confirmed 2026-11-30).
+  A break is drawn on the scene (the arena without monsters, everyone seated eating or drinking). 1. Healers heal only up to the break's floor (`restTo`), lowest first. 2. The heals cost real mana; the healer's drink is part of the break. 3. The heals add to the regen and replace nothing (partners keep `perSecond`). 4. A casting healer neither eats nor drinks. 5. The amount is the expected value, no roll, no rng draw. 6. No monster is drawn during a break.
+  `dungeon.restHeal` is removed.
+
 ## Rejected
 
 - Premade groups ("Groupes constitués") in the finder.
@@ -90,3 +94,5 @@ Part of the design docs (docs/design.md).
   Why: it duplicated the proposal popup. 20 Oct 2026.
 - A difficulty knob making dungeons harder, or a target rate of give-ups.
   Why: the creatures are the dump's, a knob would be invented, and the game has no predefined pace. 13 Nov 2026 (issue #65).
+- The heals replace the healed partners' food.
+  Why: a gate, which no genre rule gives (the healer's targets would lose their regen): the heals add to it. 29 Nov 2026 (issue #52).
