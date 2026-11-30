@@ -22,7 +22,7 @@ Closes #6
 
 ## Open
 
-- A shallow death where the cast outlasts the ghost run (`ghostRunMs` under 10 s). From `ghostRoadMs` = `inn.walkMs` 2 500 + `zone.walked` (5 714 per walk step): on foot only with at most one walk (8.2 s), for a night elf (× 0.6) or a 60 % mount at most two, on a 100 % mount at most three. With several bodies the casts add up while one ghost run raises everyone. Accepted as Classic's rule, no cap.
+- A shallow death where the cast outlasts the ghost run (`ghostRunMs` under 10 s). From `ghostRoadMs` = `inn.walkMs` 2 500 + `zone.walked` (5 714 per walk step): figures on foot only (a mount or a night elf's ghost trait shortens both the walk step's increment and the run, so their counts are not derived here): at most one walk step (8.2 s) on foot. With several bodies the casts add up while one ghost run raises everyone. Accepted as Classic's rule, no cap.
 - Healer groups move slower (8.5 s more per body). An issue is opened only if the batch's `zone-grouped` or `climb` shows a band beyond the noise.
 
 ## Measured
