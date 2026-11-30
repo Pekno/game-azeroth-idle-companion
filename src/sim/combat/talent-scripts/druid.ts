@@ -1,5 +1,6 @@
 import { removeAura } from '../auras.ts';
 import { pointsRange } from '../damage.ts';
+import { cost, formAllows } from '../spells.ts';
 import { modsOf, ppmChance } from '../mods.ts';
 import { gain } from '../power.ts';
 import { feedsSwiftmend } from '../spells.ts';
@@ -107,6 +108,20 @@ export const SCRIPTS_DRUID: Record<string, TalentScript> = {
       if (!fight.procRng.chance(ppmChance(v, by.stats.mainHand?.speedMs ?? 2000) / 100)) return;
       by.locks.set('druid.omenOfClarity', fight.now + v2);
       fight.trigger(by, clear, by);
+    },
+    // The estimate: while the buff is up (held in the rotation, the posture or already on), each white main-hand blow has the weapon's ppm to
+    // give a Clearcasting, locked for `v2` ms; each one makes the next cast free, so it gives back the filler's cost, in the filler's power
+    // (the first plain line of the rotation the form allows), which the profile spends on the filler.
+    estimate(u, _vs, ctx, v, v2) {
+      const held = u.posture?.id === OMEN_OF_CLARITY || u.auras.some((a) => a.id === OMEN_OF_CLARITY) || u.rotation.some((r) => r.cond === 'buff' && r.spell.id === OMEN_OF_CLARITY);
+      const line = ctx.events.find((l) => l.ev === 'meleeHit' && l.hand === 'main' && !l.spell);
+      if (!held || !line) return {};
+      const filler = u.rotation.find((r) => r.cond === 'always' && formAllows(u, r.spell) && cost(u, r.spell) > 0 && r.spell.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon'))?.spell;
+      if (!filler) return {};
+      const raw = (line.rate * ppmChance(v, line.speedMs ?? u.stats.mainHand?.speedMs ?? 2000)) / 100;
+      const rate = raw / (1 + (raw * v2) / 1000);
+      const saved = rate * cost(u, filler);
+      return filler.power === 'rage' ? { rage: saved } : filler.power === 'energy' ? { energy: saved } : filler.power === 'mana' ? { mana: saved } : {};
     },
   },
 

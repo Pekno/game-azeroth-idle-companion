@@ -1,5 +1,7 @@
 import type { DispelType, School, SpellDef, SpellEffectDef } from '../../../content/types.ts';
 import { refresh, removeAura } from '../auras.ts';
+import { pointsRange } from '../damage.ts';
+import { durationMs } from '../spells.ts';
 import { flagsOf } from '../mods.ts';
 import type { Fight, Unit } from '../types.ts';
 import type { TalentScript } from './index.ts';
@@ -85,6 +87,18 @@ export const SCRIPTS_HUNTER: Record<string, TalentScript> = {
       if (!by.auras.some((a) => a.spell.line === 'Aspect of the Hawk')) return;
       const quick = fight.content.spells[QUICK_SHOTS];
       if (quick && fight.procRng.chance(v / 100)) fight.trigger(by, quick, by);
+    },
+    // The estimate: while the Aspect is held, each ranged blow has `v` percent to lay Quick Shots, whose haste is up for its duration after
+    // the last proc: 1 - exp(-procs a second × duration). Both calls (the white shot, the yellow ones) price their own lines.
+    estimate(u, _vs, ctx, v) {
+      const held = u.posture?.line === 'Aspect of the Hawk' || u.auras.some((a) => a.spell.line === 'Aspect of the Hawk') || u.rotation.some((r) => r.cond === 'buff' && r.spell.line === 'Aspect of the Hawk');
+      const quick = ctx.spell(QUICK_SHOTS);
+      const e = quick?.effects.find((x) => x.kind === 'aura' && x.aura === 'rangedHaste' && x.target === 'self' && x.pct);
+      if (!held || !quick || !e || e.kind !== 'aura') return {};
+      let shots = 0;
+      for (const l of ctx.events) if (l.ev === 'rangedHit') shots += l.rate;
+      const [lo, hi] = pointsRange(e, quick, u.level);
+      return { hasteRanged: (1 - Math.exp(-((shots * v) / 100) * (durationMs(u, quick) / 1000))) * ((lo + hi) / 2 / 100) };
     },
   },
 

@@ -122,6 +122,15 @@ describe('the expected value of a proc', () => {
     expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
   });
 
+  it('a level-58 fire mage’s Ignite: the gain is within 30 % of the engine’s', () => {
+    const bare = dpsOf('Mage', 58, null, [], ['Fireball']);
+    const ignite = dpsOf('Mage', 58, { Ignite: 5 }, [], ['Fireball']);
+    const est = ignite.est / bare.est - 1;
+    const sim = ignite.sim / bare.sim - 1;
+    expect(sim).toBeGreaterThan(0.01);
+    expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
+  });
+
   it('the estimate of a fight is the same on a second call (the foes counter is put back)', () => {
     const u = hero('Voleur', 45, 'dps');
     const foes = [dummy(45, { armor: 600 }), dummy(45, { armor: 600 })];
