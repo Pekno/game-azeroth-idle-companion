@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { normalizeVersion } from '../../src/version.ts';
 import {
   type Bump,
+  bumpFromVersion,
   bumpOf,
   capture,
   changelogEntry,
@@ -28,6 +29,10 @@ import {
   parseVersionSubject,
   prBody,
   pruneEmptyDirs,
+  rebaseInProgress,
+  renumberEntry,
+  renumberRerunsE2e,
+  renumberSubject,
   type NoteSection,
   readFragments,
   readWorktreeInfo,
@@ -42,7 +47,9 @@ import {
   followNote,
 } from './lib.ts';
 import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
+import { freeArgs, LAND_LOCK_REF, landLockDecision, landLockWaitLine, lockMessage, parseLockMessage, parseLsRemote, replaceArgs, takeArgs, type LandHolder } from './land-lock.ts';
 import { takeGateLock } from './lock.ts';
+import { RELEASE_REBASE_EXIT, RELEASE_STALE_EXIT, touchesGame } from '../pipeline/lib.ts';
 import { scopeOf } from './scope.ts';
 
 /*
@@ -59,7 +66,11 @@ import { scopeOf } from './scope.ts';
  *                                                      place the whole e2e runs, CI has none), the fragments folded away, the
  *                                                      `vX.Y.Z: <English title>` commit (the changelog keeps the French title);
  *                                                      with --push: the branch, the milestone, the labels and the PR
- *   npm run release -- --land [feat/<topic>]         3. wait for CI, squash-merge, main fast-forwarded, the tag, the milestone
+ *   npm run release -- --land [feat/<topic>]         3. wait for CI, take the land lock, renumber a stale version in place, squash-merge,
+ *                                                      main fast-forwarded, the tag, the milestone
+ *   npm run release -- --renumber [--push]           what --land does by itself on a stale version, in two halves for the pipeline's stage
+ *                                                      (the local half with the job's token, the push with the owner's); --land
+ *                                                      --stale-exit exits 10 instead of renumbering, the lock kept; --unlock frees it
  *
  * --dry-run prints what would be written, committed or sent to GitHub and does none of it.
  */
@@ -67,13 +78,18 @@ import { scopeOf } from './scope.ts';
 const USAGE = `Usage:
   npm run release -- feat/<topic> [--major] [--dry-run]
   npm run release -- --finish --title "<English title>" [--push] [--skip-e2e] [--dry-run]
-  npm run release -- --land [feat/<topic>] [--dry-run]`;
+  npm run release -- --land [feat/<topic>] [--stale-exit] [--dry-run]
+  npm run release -- --renumber [feat/<topic>] [--push] [--dry-run]
+  npm run release -- --unlock [feat/<topic>] [--dry-run]`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     finish: { type: 'boolean' },
     land: { type: 'boolean' },
+    renumber: { type: 'boolean' },
+    unlock: { type: 'boolean' },
+    'stale-exit': { type: 'boolean' },
     major: { type: 'boolean' },
     push: { type: 'boolean' },
     title: { type: 'string' },
@@ -210,12 +226,12 @@ async function stage2(): Promise<void> {
   const src = readFileSync(CHANGELOG_PATH, 'utf8');
   const versioned = state.version !== '';
   if (src.includes(TITLE_MARKER)) fail(`src/ui/changelog.ts still has the ${TITLE_MARKER} marker: give the version its title, and rewrite its lines for the player.`);
-  const entry = versioned ? changelogTop(src) : { ...changelogTop(src), version: '', sections: [] };
+  let entry = versioned ? changelogTop(src) : { ...changelogTop(src), version: '', sections: [] };
   if (versioned && entry.version !== state.version) fail(`The top entry of src/ui/changelog.ts is v${entry.version}, the release in progress is v${state.version}.`);
   git(['fetch', 'origin', '--tags'], top);
   if (!versioned && git(['diff', '--name-only', 'origin/main...HEAD', '--', 'src/ui/changelog.ts'], top)) fail('This release takes no version, but the branch changes src/ui/changelog.ts: a line for the player belongs in a fragment (then redo stage 1).');
-  const v = versionNow(mainChangelogTop(), state.bump ?? 'minor');
-  if (versioned && v.next !== state.version) fail(`v${state.version} is no longer the next version: ${describeVersion(v)}. Rebase on origin/main and redo the release (git checkout src/ui/changelog.ts, then stage 1).`);
+  // The bump is read from the version this release took (a rerun on another checkout has no state): a stale number is renumbered below.
+  const v = versionNow(mainChangelogTop(), versioned ? bumpFromVersion(state.version) : 'minor');
 
   // The English title: given to the first --finish, then read back from the state (the --push rerun, --land).
   const title = (values.title ?? state.title ?? '').trim();
@@ -224,6 +240,21 @@ async function stage2(): Promise<void> {
   if (state.title !== title) {
     state.title = title;
     writeFile(stateFile('ga-release.json'), `${JSON.stringify(state)}\n`);
+  }
+
+  // Another version landed since stage 1: renumber in place (#156), before the gate. Only the entry and the state change here; a commit
+  // an earlier --finish made is amended. The rebase on origin/main is the landing's (`--land` renumbers again, with its own).
+  if (versioned && v.next !== state.version) {
+    const was = state.version;
+    console.log(`v${was} is no longer the next version (${describeVersion(v)}): renumbering it v${v.next}.`);
+    const done = git(['log', '-1', '--format=%B'], top);
+    const committed = isClean(top) && !existsSync(join(top, FRAGMENT_ROOT)) && parseVersionSubject(done.split(/\r?\n/)[0])?.version === was;
+    writeFile(CHANGELOG_PATH, renumberEntry(src, was, v.next, new Date().toLocaleDateString('sv-SE')));
+    if (committed && !dry) amendRelease(done, was, v.next);
+    state.version = v.next;
+    writeFile(stateFile('ga-release.json'), `${JSON.stringify(state)}\n`);
+    if (!dry) entry = changelogTop(readFileSync(CHANGELOG_PATH, 'utf8'));
+    else entry = { ...entry, version: v.next };
   }
 
   // Already committed by an earlier --finish: only the push is left. That commit deleted the fragments: a work commit that
@@ -336,13 +367,18 @@ function balanceReminder(): void {
   );
 }
 
+/** The milestone `name`, made when no one has (never renamed: the version that landed first owns its own). */
+function ensureMilestone(name: string): void {
+  const milestones = JSON.parse(ghRead(['api', 'repos/{owner}/{repo}/milestones?state=all&per_page=100']) || '[]') as { title: string }[];
+  if (!milestones.some((m) => m.title === name)) remote('gh', ['api', 'repos/{owner}/{repo}/milestones', '-X', 'POST', '-f', `title=${name}`]);
+}
+
 function push(state: State, entry: ReturnType<typeof changelogTop>, title: string, notes: NoteSection[], closes: number[]): void {
   remote('git', ['push', '-u', 'origin', state.branch]);
 
   // No version, no milestone.
   const milestone = entry.version ? `v${entry.version}` : null;
-  const milestones = JSON.parse(ghRead(['api', 'repos/{owner}/{repo}/milestones?state=all&per_page=100']) || '[]') as { title: string }[];
-  if (milestone && !milestones.some((m) => m.title === milestone)) remote('gh', ['api', 'repos/{owner}/{repo}/milestones', '-X', 'POST', '-f', `title=${milestone}`]);
+  if (milestone) ensureMilestone(milestone);
 
   const lanes = lanesOf(git(['diff', '--name-only', 'origin/main...HEAD'], top).split(/\r?\n/));
   const existing = new Set((JSON.parse(ghRead(['label', 'list', '--json', 'name', '--limit', '200']) || '[]') as { name: string }[]).map((l) => l.name));
@@ -373,55 +409,81 @@ interface Pr {
   url: string;
 }
 
+/** The pull request of a branch. */
+function viewPr(branch: string): Pr {
+  return JSON.parse(ghRead(['pr', 'view', branch, '--json', 'number,title,body,headRefName,state,url'])) as Pr;
+}
+
+/** Waits for the pull request's CI (and a stop's guard), then reads the checks themselves. */
+function waitChecks(pr: Pr): void {
+  if (dry) {
+    console.log(`[dry-run] gh pr checks ${pr.number} --watch`);
+    return;
+  }
+  // A force-push restarts CI: its checks take a few seconds to show, and « none ran » reads as a failure below.
+  for (let i = 0; i < 30; i++) {
+    const seen = capture('gh', ['pr', 'checks', String(pr.number)], { cwd: top });
+    if (!/no checks reported/i.test(seen.out)) break;
+    sleepMs(10_000);
+  }
+  // The watch only waits: its exit code said « fine » of a cancelled job once (#44), so the checks themselves are read after it.
+  run('gh', ['pr', 'checks', String(pr.number), '--watch'], { cwd: top });
+  const read = spawnSync('gh', ['pr', 'checks', String(pr.number), '--json', 'name,bucket,link'], { cwd: top, encoding: 'utf8' });
+  let checks: PrCheck[] | null = null;
+  try {
+    checks = JSON.parse(read.stdout || '') as PrCheck[];
+  } catch {
+    checks = null;
+  }
+  if (!checks) fail(`The PR's checks could not be read (gh pr checks ${pr.number} --json): ${(read.stderr ?? '').trim().slice(0, 300) || 'no answer'}. Nothing is merged; rerun --land.`);
+  const verdict = checksVerdict(checks);
+  if (!verdict.ok) fail(`${verdict.lines.join('\n')}\nNothing is merged: fix it on the branch (or rerun the check), push, and rerun --land.`);
+  console.log(verdict.lines.join('\n'));
+}
+
+/** The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. RELEASE_GUARD is a command that exits 3 once stopped. */
+function guardStop(): void {
+  if (!process.env.RELEASE_GUARD || dry) return;
+  const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
+  if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
+  if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; rerun --land.`);
+}
+
 async function stage3(branchArg: string | undefined): Promise<void> {
   const t0 = Date.now();
   const branch = branchArg ?? currentBranch(top);
   if (!/^feat\//.test(branch)) fail(`${branch}: land a feat/<topic> branch (pass it, or switch to it).`);
-  const pr = JSON.parse(ghRead(['pr', 'view', branch, '--json', 'number,title,body,headRefName,state,url'])) as Pr;
-  const m = parseVersionSubject(pr.title);
+  let pr = viewPr(branch);
+  let m = parseVersionSubject(pr.title);
   // A pull request with no version (nothing a player sees) is one that leaves the changelog alone.
   const touchesChangelog = ghRead(['pr', 'diff', branch, '--name-only']).split(/\r?\n/).includes('src/ui/changelog.ts');
   if (!m && touchesChangelog) fail(`The PR title « ${pr.title} » is not « vX.Y.Z: <title> », and it changes src/ui/changelog.ts.`);
   if (m && !touchesChangelog) fail(`The PR title « ${pr.title} » names a version, and src/ui/changelog.ts has no entry for it.`);
-  const version = m ? m.version : '';
   if (pr.state !== 'OPEN') fail(`${pr.url} is ${pr.state}.`);
   console.log(`PR #${pr.number} ${pr.title}\n${pr.url}`);
 
-  if (dry) console.log(`[dry-run] gh pr checks ${pr.number} --watch`);
-  else {
-    // The watch only waits: its exit code said « fine » of a cancelled job once (#44), so the checks themselves are read after it.
-    run('gh', ['pr', 'checks', String(pr.number), '--watch'], { cwd: top });
-    const read = spawnSync('gh', ['pr', 'checks', String(pr.number), '--json', 'name,bucket,link'], { cwd: top, encoding: 'utf8' });
-    let checks: PrCheck[] | null = null;
-    try {
-      checks = JSON.parse(read.stdout || '') as PrCheck[];
-    } catch {
-      checks = null;
+  // CI, then the land lock, then « is this still next? »: one release at a time from here through the merge. A stale number is
+  // renumbered in place (#156): `--stale-exit` leaves that to the pipeline's stage (exit 10, the lock kept), else it is done here.
+  for (let round = 0; ; round++) {
+    waitChecks(pr);
+    guardStop();
+    if (m) await takeLandLock(branch);
+    git(['fetch', 'origin', '--tags'], top);
+    // The bump this release took is read from its own version (a fresh checkout has no state file).
+    const v = m ? versionNow(mainChangelogTop(), bumpFromVersion(m.version)) : null;
+    if (!m || !v || v.next === m.version) break;
+    console.log(`v${m.version} is no longer the next version: ${describeVersion(v)}.`);
+    if (values['stale-exit']) {
+      console.log(`Renumbering is left to \`--renumber\`: exit ${STALE_EXIT}, the land lock kept.`);
+      process.exit(STALE_EXIT);
     }
-    if (!checks) fail(`The PR's checks could not be read (gh pr checks ${pr.number} --json): ${(read.stderr ?? '').trim().slice(0, 300) || 'no answer'}. Nothing is merged; rerun --land.`);
-    const verdict = checksVerdict(checks);
-    if (!verdict.ok) fail(`${verdict.lines.join('\n')}\nNothing is merged: fix it on the branch (or rerun the check), push, and rerun --land.`);
-    console.log(verdict.lines.join('\n'));
+    if (round >= 2) fail(`v${m.version} went stale again after ${round} renumbers: rerun --land.`);
+    const to = await renumberLocal(branch, m.version);
+    renumberPush(branch, m.version, to);
+    pr = dry ? { ...pr, title: `v${to}: ${m.title}` } : viewPr(branch);
+    m = parseVersionSubject(pr.title);
   }
-
-  // The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. RELEASE_GUARD is a command that exits 3 once stopped.
-  if (process.env.RELEASE_GUARD && !dry) {
-    const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
-    if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
-    if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; rerun --land.`);
-  }
-
-  git(['fetch', 'origin', '--tags'], top);
-  // The bump this release took is in its state; a land from another checkout rebuilds the check from the PR's own version.
-  const bumpTaken = ((): Bump => {
-    try {
-      return readState().bump ?? 'minor';
-    } catch {
-      return 'minor';
-    }
-  })();
-  const v = versionNow(mainChangelogTop(), bumpTaken);
-  if (version !== '' && v.next !== version) fail(`v${version} is no longer the next version: ${describeVersion(v)}. Rebase ${branch} on origin/main and redo the release (stage 1, 2) before landing.`);
+  const version = m ? m.version : '';
 
   // The squash commit carries the whole PR description (the summary, the decisions, the issues it closes), through a
   // file: `--body-file`, as a long body would not fit a command line.
@@ -487,7 +549,199 @@ async function stage3(branchArg: string | undefined): Promise<void> {
   console.log(`\nLanded in ${secs(Date.now() - t0)}. The decisions are in the PR description and in the squash commit's body (git log).`);
 }
 
-if (values.land) await stage3(positionals[0]);
+/* ---------- the land lock (land-lock.ts) ---------- */
+
+/** `--land --stale-exit` exits with this when its version is stale: the stage then runs `--renumber`, `--renumber --push` and `--land` again. */
+const STALE_EXIT = RELEASE_STALE_EXIT;
+/** `--renumber` exits with this when its rebase on origin/main stopped on a conflict (left in progress: resolve it, then rerun). */
+const REBASE_EXIT = RELEASE_REBASE_EXIT;
+
+function sleepMs(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** The lock commit this process holds on the remote (its sha), or null. */
+let heldLandLock: string | null = null;
+
+function runUrl(): string {
+  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: id } = process.env;
+  return server && repo && id ? `${server}/${repo}/actions/runs/${id}` : '';
+}
+
+/** What the remote's lock says: its sha (null: no lock) and its holder (null: unreadable). */
+function readLandLock(): { sha: string | null; holder: LandHolder | null } {
+  const sha = parseLsRemote(capture('git', ['ls-remote', 'origin', LAND_LOCK_REF], { cwd: top }).out);
+  if (!sha) return { sha: null, holder: null };
+  const fetched = capture('git', ['fetch', '--quiet', 'origin', LAND_LOCK_REF], { cwd: top });
+  if (fetched.code !== 0 || capture('git', ['rev-parse', 'FETCH_HEAD'], { cwd: top }).out !== sha) return { sha, holder: null };
+  return { sha, holder: parseLockMessage(capture('git', ['log', '-1', '--format=%B', 'FETCH_HEAD'], { cwd: top }).out) };
+}
+
+/** One release lands at a time: waits its turn (saying who holds it), takes the lock, or renews its own from an earlier process. */
+async function takeLandLock(branch: string): Promise<void> {
+  const me: LandHolder = { branch, issue: process.env.PIPE_ISSUE ?? '', run: runUrl(), since: Date.now() };
+  const give = Date.now() + 2 * 45 * 60_000;
+  for (;;) {
+    const { sha, holder } = readLandLock();
+    const act = landLockDecision(sha, holder, me, Date.now());
+    if (act.do === 'wait') {
+      console.log(landLockWaitLine(act.holder, Date.now()));
+      if (dry) return;
+      if (Date.now() > give) fail('The land lock stayed with another release for 90 min: look at refs/locks/release-land (git ls-remote origin), and rerun --land.');
+      sleepMs(30_000);
+      continue;
+    }
+    const commit = dry ? '<lock commit>' : git(['commit-tree', 'HEAD^{tree}', '-m', lockMessage({ ...me, since: Date.now() })], top);
+    const args = act.do === 'take' ? takeArgs(commit) : replaceArgs(commit, sha!);
+    if (dry) {
+      console.log(`[dry-run] git ${args.join(' ')}`);
+      return;
+    }
+    const r = capture('git', args, { cwd: top });
+    if (r.code === 0) {
+      heldLandLock = commit;
+      console.log(act.do === 'take' ? 'land lock taken.' : act.do === 'renew' ? 'land lock renewed (this release already held it).' : `land lock taken over from ${act.holder?.branch ?? 'an unreadable holder'}, past its timeout.`);
+      return;
+    }
+    console.log('land lock: someone else was first; looking again.');
+    sleepMs(2_000);
+  }
+}
+
+/** Frees the lock this process holds (a lease on its own commit: a lock taken over meanwhile is left alone). */
+function freeLandLock(): void {
+  if (!heldLandLock) return;
+  const args = freeArgs(heldLandLock);
+  heldLandLock = null;
+  const r = capture('git', args, { cwd: top });
+  console.log(r.code === 0 ? 'land lock freed.' : `land lock not freed (${r.out.split(/\r?\n/)[0]}): it times out by itself.`);
+}
+// A failure or a stop frees it, but a stale exit keeps it: the next process of the same release goes on from there.
+process.on('exit', (code) => {
+  if (heldLandLock && code !== STALE_EXIT) freeLandLock();
+});
+
+/** `--unlock`: frees the lock when this release's branch holds it (the stage's stop). */
+function unlock(branchArg: string | undefined): void {
+  const branch = branchArg ?? currentBranch(top);
+  const { sha, holder } = readLandLock();
+  if (!sha) return console.log('No land lock.');
+  if (holder?.branch !== branch) return console.log(`The land lock is not ${branch}'s${holder ? ` (${holder.branch} holds it)` : ''}: left alone.`);
+  if (dry) return console.log(`[dry-run] git ${freeArgs(sha).join(' ')}`);
+  heldLandLock = sha;
+  freeLandLock();
+}
+
+/* ---------- renumbering a stale version (#156) ---------- */
+
+/** The release commit with its subject and entry renumbered: `message` is HEAD's. */
+function amendRelease(message: string, from: string, to: string): void {
+  const next = renumberSubject(message, from, to);
+  if (next === null) fail(`HEAD is not the release commit « v${from}: … »: nothing amended.`);
+  const tmp = mkdtempSync(join(tmpdir(), 'ga-amend-'));
+  const file = join(tmp, 'message.txt');
+  writeFileSync(file, `${next.trimEnd()}\n`);
+  git(['add', '--', 'src/ui/changelog.ts'], top);
+  git(['commit', '--amend', '-F', file], top);
+  rmSync(tmp, { recursive: true, force: true });
+}
+
+/**
+ * The local half of a renumber, with no secret in it (it runs the branch's own tests): the branch rebased on origin/main, the top
+ * entry's version and date rewritten (the French text kept), the release commit amended to `vNEW: <same title>`, the e2e rerun
+ * when the commits main gained touch game code. Returns the new version. A rebase that stops on a conflict exits REBASE_EXIT.
+ */
+async function renumberLocal(branch: string, from: string): Promise<string> {
+  if (currentBranch(top) !== branch) fail(`Renumbering rewrites the release commit: switch to ${branch} (it is on ${currentBranch(top)}).`);
+  if (!isClean(top)) fail('The working tree is not clean: commit or stash first.');
+  git(['fetch', 'origin', '--tags'], top);
+  // Where the pushed branch met main is the release's base: what main gained since decides the e2e.
+  const pushed = gitOk(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], top);
+  const gained = pushed ? git(['diff', '--name-only', git(['merge-base', `origin/${branch}`, 'origin/main'], top), 'origin/main'], top).split(/\r?\n/).filter(Boolean) : null;
+  if (!gitOk(['merge-base', '--is-ancestor', 'origin/main', 'HEAD'], top)) {
+    if (dry) console.log(`[dry-run] git rebase origin/main (main gained ${gained?.length ?? '?'} paths)`);
+    else {
+      console.log('$ git rebase origin/main');
+      const r = capture('git', ['rebase', 'origin/main'], { cwd: top });
+      if (r.code !== 0) {
+        console.error(r.out);
+        if (rebaseInProgress(top)) {
+          console.error('The rebase on origin/main stopped on a conflict: resolve it (git rebase --continue), then rerun this step.');
+          process.exit(REBASE_EXIT);
+        }
+        fail('The rebase on origin/main failed.');
+      }
+    }
+  }
+  const v = versionNow(mainChangelogTop(), bumpFromVersion(from));
+  const src = dry ? '' : readFileSync(CHANGELOG_PATH, 'utf8');
+  const had = dry ? from : changelogTop(src).version;
+  if (had === v.next) console.log(`The entry is already v${v.next}.`);
+  else if (had !== from) fail(`The top entry of src/ui/changelog.ts is v${had}, the release is v${from}: if the rebase's conflict put another entry on top, put the release's back on top, then rerun.`);
+  else {
+    console.log(`Renumbering v${from} to v${v.next} (${describeVersion(v)}).`);
+    if (dry) console.log(`[dry-run] rewrite the top entry's version and date; git commit --amend: v${v.next}: <same title>`);
+    else {
+      writeFile(CHANGELOG_PATH, renumberEntry(src, from, v.next, new Date().toLocaleDateString('sv-SE')));
+      amendRelease(git(['log', '-1', '--format=%B'], top), from, v.next);
+    }
+  }
+  const e2e = renumberRerunsE2e(gained, touchesGame);
+  console.log(e2e ? `The e2e runs again: ${gained ? 'the commits main gained touch game code' : 'what main gained is unknown'}.` : 'No e2e: the commits main gained touch no game code (CI runs check and the unit tests).');
+  if (e2e && !dry) await e2eAgain();
+  return v.next;
+}
+
+/** The whole e2e again on the renumbered tree: GitHub's runners in a job (the gate's own fan-out), else this machine, under the gate lock. */
+async function e2eAgain(): Promise<void> {
+  const onRunners = fanOut();
+  if (!fetchAssets(top)) fail("The client's pictures could not be fetched (npm run assets:fetch).");
+  console.log('\n=== e2e, full, after the renumber ===');
+  const t = Date.now();
+  if (onRunners) {
+    try {
+      const results = runParts(e2eParts('all'), { cwd: top });
+      console.log(`\n${resultLines(results).join('\n')}`);
+      if (!results.every((r) => r.ok)) fail('The e2e failed after the renumber: nothing is pushed.');
+    } catch (e) {
+      fail(`The e2e could not run: ${(e as Error).message}`);
+    }
+  } else {
+    takeGateLock('release --renumber (e2e)', { cwd: top, skip: values['no-lock'] === true });
+    const port = await freePort(readWorktreeInfo(top)?.e2ePort ?? 4174);
+    if (run(process.execPath, [...NODE_STEPS.e2e], { cwd: top, env: { E2E_PORT: String(port) } }) !== 0) fail('The e2e failed after the renumber: nothing is pushed.');
+  }
+  console.log(`e2e: ${secs(Date.now() - t)}`);
+}
+
+/** The half that needs the owner's token (a push and a retitle by the job's token start no CI): the branch, the title, the milestone `vNEW`. */
+function renumberPush(branch: string, from: string, to: string): void {
+  const pr = viewPr(branch);
+  const m = parseVersionSubject(pr.title);
+  if (!m || m.version !== from) fail(`The PR title « ${pr.title} » is not « v${from}: … »: nothing pushed.`);
+  remote('git', ['push', '--force-with-lease', 'origin', branch]);
+  // The old milestone is never renamed: the version that landed first owns it.
+  ensureMilestone(`v${to}`);
+  remote('gh', ['pr', 'edit', String(pr.number), '--title', `v${to}: ${m.title}`, '--milestone', `v${to}`]);
+  console.log(`Renumbered v${from} to v${to}: the force-push restarts CI.`);
+}
+
+/** `--renumber [--push]`: the two halves, for the pipeline's stage. */
+async function stageRenumber(branchArg: string | undefined): Promise<void> {
+  const branch = branchArg ?? currentBranch(top);
+  if (!/^feat\//.test(branch)) fail(`${branch}: renumber a feat/<topic> branch.`);
+  const m = parseVersionSubject(viewPr(branch).title);
+  if (!m) fail('This pull request takes no version: nothing to renumber.');
+  if (values.push) {
+    const to = changelogTop(readFileSync(CHANGELOG_PATH, 'utf8')).version;
+    if (to === m.version) fail(`The branch's entry is still v${to}: run --renumber (without --push) first.`);
+    renumberPush(branch, m.version, to);
+  } else await renumberLocal(branch, m.version);
+}
+
+if (values.unlock) unlock(positionals[0]);
+else if (values.renumber) await stageRenumber(positionals[0]);
+else if (values.land) await stage3(positionals[0]);
 else if (values.finish) await stage2();
 else if (positionals.length === 1) stage1(positionals[0]);
 else fail(USAGE);

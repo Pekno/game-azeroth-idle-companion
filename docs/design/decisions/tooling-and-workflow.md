@@ -22,6 +22,13 @@ Part of the design docs (docs/design.md).
   A plain integer said nothing about what a release changed, and a fix and a feature counted the same.
   `v0.NN.0` keeps the history's numbers and order, so `v1.0.0` stays free for a real launch (the owner chose `v0.177.0`).
   A roster that saved the notes it had read as the number `NN` is read as `0.NN.0`, and so is a legacy `main-vNN-<blocks>.json` base run, so nothing saved or kept before is lost.
+  30 Nov 2026 (issue #156, `docs/commands/workflow.md`, « A stale version is renumbered in place »): a version that went stale before its landing is renumbered in place, not redone.
+  The owner: « Ok with suggestion ». The number is the only part that goes stale: the entry's French text, the English title and the pull request's description do not depend on it.
+  `--land` rebases on `origin/main`, rewrites the top entry's version and date, amends the release commit's subject, force-pushes with a lease, retitles the pull request and moves it to the milestone `vNEW` (made or reused; `vOLD` is never renamed, the version that landed first owns it).
+  The e2e runs again after that rebase only when the commits `main` gained touch game code (`touchesGame`); each of them was e2e-gated already, so CI's check and unit tests are enough for tooling and docs.
+  The bump is read from the version (Z >= 1 a fix, Z = 0 a minor, Y = Z = 0 a major), not from the job-local state file, which a fresh runner lacks.
+  One release at a time goes through « still next? » to the merge, behind a lock ref of origin (`refs/locks/release-land`, taken over after 45 min), so a release is renumbered at most once; a GitHub `concurrency` group was rejected (one pending job, and it would hold the gate and the climb).
+  Rejected: releasing one at a time from catch-up to land (releases queue behind each other's gate and climb, and a blocked one still needs renumbering), leaving the number blank until the merge (a placeholder spreads into the changelog, its tests, the login's version, the tag workflow and the title, and stamping it needs a push and a CI run: the same step with more to change), and redoing the release (#154: closes the pull request and reruns the editor and the whole gate to change a number).
 - The client's pictures are not tracked by the repository: they live in a private store (a git repository of their own) and are fetched into their paths, the repository committing only `assets.lock.json`, the store's commit and the pictures' git tree id.
   28 Nov 2026 (`docs/commands/assets.md`).
   The repository then holds code and the world (CMaNGOS, GPL v3) and nothing of Blizzard's, and a regeneration no longer adds its weight to the history for good.

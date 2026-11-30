@@ -1010,7 +1010,7 @@ describe('the pipeline: the build and the review', () => {
     // The release drives the repo's own release tool with the title as an argument, never through a shell.
     const release = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
     expect(release).toContain("run(process.execPath, ['tools/workflow/release.ts', ...args]");
-    for (const step of ["tool([branch]", "'--finish', '--title', title, '--push'", "tool(['--land']"]) expect(release, step).toContain(step);
+    for (const step of ["tool([branch]", "'--finish', '--title', title, '--push'", "tool(['--land', '--stale-exit']"]) expect(release, step).toContain(step);
     expect(local).toContain('timeout-minutes: 360');
     // The inputs reach the scripts through the environment, whatever the shell does with an empty argument.
     for (const v of ['PIPE_STAGE', 'PIPE_ISSUE', 'PIPE_ROUND', 'PIPE_QA_ROUND', 'PIPE_FEEDBACK']) expect(local, v).toContain(`${v}: \${{ inputs.`);
@@ -1997,7 +1997,8 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     // The release script takes the token out of its environment before anything else runs.
     const release = read('tools/pipeline/release.ts');
     expect(release.indexOf('takeReleaseToken()')).toBeLessThan(release.indexOf('inputs()'));
-    expect(release).toContain("tool(['--land'], 45, { ...pushEnv, RELEASE_GUARD: guard })");
+    expect(release).toContain("const landEnv = { ...pushEnv, RELEASE_GUARD: guard }");
+    expect(release).toContain("tool(['--land', '--stale-exit'], 45, landEnv)");
     expect(release).toContain("'--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv)");
     // Build, QA and the gate never see it.
     for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/gate.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
@@ -2643,7 +2644,7 @@ describe('a release already running obeys /stop (#85)', () => {
     expect(src.match(/stoppedByOwner\(\)/g)!.length).toBeGreaterThanOrEqual(4);
     expect(src).toMatch(/'pr', 'close', opened/);
     // the guard runs before the --land call, which the guard also protects after CI (RELEASE_GUARD)
-    expect(src.indexOf('halt(prNumber)')).toBeLessThan(src.indexOf("tool(['--land']"));
+    expect(src.indexOf('halt(prNumber)')).toBeLessThan(src.indexOf("tool(['--land', '--stale-exit']"));
     const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
     expect(land.indexOf('RELEASE_GUARD')).toBeLessThan(land.indexOf("'pr', 'merge'"));
   });
@@ -2660,7 +2661,7 @@ describe('a release already running obeys /stop (#85)', () => {
   });
   it('--finish --push reuses a milestone of the same title', () => {
     const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
-    expect(land).toMatch(/!milestones\.some\(\(m\) => m\.title === milestone\)/);
+    expect(land).toMatch(/!milestones\.some\(\(m\) => m\.title === name\)/);
   });
 });
 
@@ -2779,5 +2780,35 @@ describe('the pipeline: the release parks an issue with hand steps (#116)', () =
     expect(lib.memberRelease([lib.LOCAL], plan, 'v0.190.0')).toEqual({ kind: 'skip' });
     expect(lib.memberRelease(['pipe:qa'], '- [x] 1. Code', 'v0.190.0')).toEqual({ kind: 'released' });
     expect(lib.memberRelease(['pipe:qa'], null, 'v0.190.0')).toEqual({ kind: 'released' });
+  });
+});
+
+/* ---------- a stale open pull request is renumbered, not stopped (#156) ---------- */
+
+import { landStep as landStepOf, RELEASE_REBASE_EXIT, RELEASE_STALE_EXIT, renumberOutcome } from '../../tools/pipeline/lib.ts';
+
+describe('the release stage renumbers a stale version (#156)', () => {
+  it("a stale-version exit goes to the renumber, never to a stop; the other exits keep landOutcome's word", () => {
+    expect(landStepOf(RELEASE_STALE_EXIT, false)).toBe('renumber');
+    expect(landStepOf(0, false)).toBe('landed');
+    expect(landStepOf(1, true)).toBe('landed-after-error');
+    expect(landStepOf(1, false)).toBe('stop');
+  });
+  it('a renumber exits done, on a rebase conflict (for the merge agent) or as a failure', () => {
+    expect(renumberOutcome(0)).toBe('done');
+    expect(renumberOutcome(RELEASE_REBASE_EXIT)).toBe('conflict');
+    expect(renumberOutcome(1)).toBe('stop');
+    expect(RELEASE_STALE_EXIT).not.toBe(RELEASE_REBASE_EXIT);
+  });
+  const src = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'release.ts'), 'utf8');
+  it("the stage lands with --stale-exit, renumbers with the job's token and pushes with the owner's", () => {
+    expect(src).toContain("['--land', '--stale-exit']");
+    expect(src).toContain("tool(['--renumber'], hosted() ? 180 : 60)");
+    expect(src).toContain("tool(['--renumber', '--push'], 10, pushEnv)");
+    expect(src).not.toMatch(/tool\(\['--renumber'\], [^)]*pushEnv/);
+  });
+  it('a stop or a halt frees the land lock', () => {
+    expect(src).toMatch(/function stop\([^)]*\): never \{\s*freeLandLock\(\);/);
+    expect(src).toMatch(/const halt = [^\n]*\{\s*freeLandLock\(\);/);
   });
 });
