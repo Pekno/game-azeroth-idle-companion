@@ -9,6 +9,7 @@ export * from './types/gathering.ts';
 export * from './types/item-sets.ts';
 export * from './types/monsters.ts';
 export * from './types/quests.ts';
+export * from './types/racials.ts';
 export * from './types/races.ts';
 export * from './types/spells.ts';
 export * from './types/talents.ts';
