@@ -1,6 +1,8 @@
-import type { ProcEvent, SpellDef, SpellEffectDef } from '../../content/types.ts';
+import type { SpellDef, SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { armorReduction, coefficient, dumpPower, healAmount, pointsRange, scalingLevel, spellDamage, spellPower, ticksOf, weaponBlow } from './damage.ts';
+import { emptyGain, procGain } from './estimate-procs.ts';
+import type { EventLine } from './estimate-procs.ts';
 import { damageMult, enchantNumbers, modded, modsOf, NO_MODS } from './mods.ts';
 import { damageImmune, refusesSpell } from './immunity.ts';
 import { refresh, removeAura } from './auras.ts';
@@ -179,16 +181,6 @@ const plays = (u: Unit, r: Resolved, melee = false): boolean => {
   return melee ? !(s.minRange > 0) : !(s.dmgClass === 'melee' || s.onNextSwing);
 };
 
-/** How often a fight event fires for a unit: `rate` a second, `crit` the share of them that crit (the proc matching of a later step reads it). */
-export interface EventLine {
-  ev: ProcEvent;
-  rate: number;
-  crit: number;
-  spell?: SpellDef;
-  speedMs?: number;
-  hand?: 'main' | 'off' | 'ranged';
-}
-
 /** The event lines a spell line makes at `rate` casts a second: its landed blows (melee, ranged or magic), its dot's ticks, its cast. */
 function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLine[]): void {
   const dmg = s.effects.find((x) => x.kind === 'damage' && !x.aoe && !(x.chain && x.chain > 1));
@@ -213,6 +205,8 @@ function spellEvents(u: Unit, vs: Unit, s: SpellDef, rate: number, out: EventLin
 export interface Profile {
   /** The fight events the unit makes a second (white and yellow hits, dot ticks, casts), with their crit share: what its talents' procs fire on. */
   events: EventLine[];
+  /** Combo points a second the unit's talents give (Seal Fate, Ruthlessness). */
+  comboRate: number;
   /** White blows per second. */
   white: number;
   /**
@@ -341,10 +335,10 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   const events: EventLine[] = [];
   const white = whiteOf(0, 0, blows, events);
   const whiteLines = events.length;
-  const p: Profile = { white, blows, events, free: 0, mana: 0, manaRate: 0, pool: 0, refill: 0, prelude: 0, lag: 0, lagLines: [], steps: [], bursts: [], threat: [], hold: [], fillerDps: 0 };
+  const p: Profile = { white, blows, events, comboRate: 0, free: 0, mana: 0, manaRate: 0, pool: 0, refill: 0, prelude: 0, lag: 0, lagLines: [], steps: [], bursts: [], threat: [], hold: [], fillerDps: 0 };
   if (u.kind === 'mob' || (u.kind === 'pet' && !u.rotation.length)) return p;
   const k = regenOf(u);
-  const regen = u.manaMax > 0 ? (k ? ((k.base + st.spi * k.perSpirit) / (K.regenMs / 1000)) * K.estimate.regenShare : 0) + st.mp5 / 5 : 0;
+  let regen = u.manaMax > 0 ? (k ? ((k.base + st.spi * k.perSpirit) / (K.regenMs / 1000)) * K.estimate.regenShare : 0) + st.mp5 / 5 : 0;
   p.pool = u.manaMax;
   // The shaman's totems, planted at the pull (fight.ts plantTotems): the ones the pool can pay come out of it, and a short one
   // (Magma, Fire Nova, Stoneclaw: 30 s or less) is dropped again and paid again every `max(duration, cooldown)`. Searing throws
@@ -387,6 +381,17 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   const takenDps = u.power !== 'rage' ? 0 : vs.kind === 'mob' ? unitDps(vs, u) : shallow ? 0 : unitDps(vs, u, false, true);
   let rageIn = (K.rage.dealt * Math.max(1, white) + K.rage.taken * takenDps) / rageConversion(u.level);
   const income = { mana: Infinity, energy: K.energy.tick / (K.regenMs / 1000), focus: K.pet.focus.perTick / (K.regenMs / 1000), rage: 0 };
+  // The talents' procs on the white blows: damage and power at once, haste once the yellow ones are known (the mean damage of each hand's blow is what an extra attack is worth).
+  const blow = { main: 0, off: 0, ranged: 0 };
+  for (let i = 0; i < whiteLines; i++) {
+    const h = events[i].hand;
+    if (h) blow[h] = blows[i].amount;
+  }
+  const gw = procGain(u, vs, events, blow, emptyGain());
+  rageIn += gw.rage;
+  regen += gw.mana;
+  p.white += gw.dps;
+  p.comboRate = gw.combo;
   for (const r of u.rotation) {
     const s = r.spell;
     if (!plays(u, r, melee)) continue;
@@ -424,6 +429,7 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (r.cond === 'evocation' || r.cond === 'lifeTap') p.refill = Math.max(p.refill, K.estimate.evocation * u.manaMax);
   }
   income.rage = rageIn;
+  income.energy += gw.energy;
   p.pool = Math.max(0, p.pool);
   let freeT = 1;
   let swingExtra = 0;
@@ -433,6 +439,9 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
   let elapsed = 0;
   // (The cast that fills the time between the held lines: a held line is cast at the next decision after it is ready, half a filler cast late on average.)
   let fillerSec = 0;
+  // (What the filler costs and in which power: the power the yellow procs give is spent on it.)
+  let fillerCost = 0;
+  let fillerPool: SpellDef['power'] = 'mana';
   // (The casts per second each shared cooldown category has been given: the lines of one category take turns on it, the first of the rotation whenever it is ready: spells.ts canCast.)
   const catRate = new Map<number, number>();
   for (const r of u.rotation) {
@@ -511,6 +520,8 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     // (A held line's direct blow is a step; the rest of its damage, a dot's, is the rate.)
     if (!held) {
       fillerSec = sec;
+      fillerCost = c;
+      fillerPool = pool;
       p.fillerDps = ex.amount / sec;
     } else p.hold.push({ sec, at: elapsed - sec, every, rate });
     const step = held && rate >= 1 / every - 1e-9 ? ex.amount - ex.dotAmount : 0;
@@ -523,6 +534,26 @@ function profileOf(u: Unit, vs: Unit, melee = false, shallow = false): Profile {
     if (freeT <= 0) break;
   }
   p.free += swingExtra;
+  // The talents' procs on the yellow blows, ticks and casts: their damage, and their power spent on the filler at its damage per point.
+  const gy = procGain(u, vs, events.slice(whiteLines), blow, emptyGain());
+  p.free += gy.dps;
+  p.comboRate += gy.combo;
+  const spendOn = (power: SpellDef['power'], n: number): void => {
+    if (n > 0 && fillerPool === power && fillerCost > 0 && power !== 'mana') p.free += (n / fillerCost) * p.fillerDps * fillerSec;
+  };
+  spendOn('rage', gy.rage);
+  spendOn('energy', gy.energy);
+  regen += gy.mana;
+  // The haste the procs keep up quickens the white blows (their spacing too).
+  const hasteMelee = gw.hasteMelee + gy.hasteMelee;
+  const hasteRanged = gw.hasteRanged + gy.hasteRanged;
+  if ((hasteMelee > 0 || hasteRanged > 0) && white > 0) {
+    const delta = whiteOf(hasteMelee, hasteRanged) - white;
+    const ratio = (white + delta) / white;
+    p.white += delta;
+    for (const b of blows) b.every /= ratio;
+    for (let i = 0; i < whiteLines; i++) events[i].rate *= ratio;
+  }
   for (const st of p.steps) st.every += fillerSec / 2;
   p.white *= Math.max(0, 1 - Math.min(1, casting));
   for (const b of p.bursts) b.dps *= Math.max(0, 1 - Math.min(1, casting));

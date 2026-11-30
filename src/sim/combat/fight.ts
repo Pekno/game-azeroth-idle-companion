@@ -1,5 +1,5 @@
 import { creatureOf } from '../../content/index.ts';
-import { SCHOOLS, type Content, type ProcEvent, type School, type SpellArea, type SpellDef, type SpellEffectDef } from '../../content/types.ts';
+import { CRIT_FORM, SCHOOLS, type Content, type ProcEvent, type School, type SpellArea, type SpellDef, type SpellEffectDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Rng } from '../rng.ts';
 import { aiChoose, aiRepeat, aiTimers, castsChoose, setupAi } from './ai.ts';
@@ -121,9 +121,6 @@ function categorySchools(content: Content, family: number): Map<number, Set<Scho
   return m;
 }
 
-
-/** The event a critical blow of an event also is (`fire`): a melee hit that crits is a melee crit too. */
-const CRIT_FORM: Partial<Record<ProcEvent, ProcEvent>> = { meleeHit: 'meleeCrit', rangedHit: 'rangedCrit', spellHit: 'spellCrit', hitTaken: 'critTaken' };
 
 /** The aura kinds whose value is the spell's own stat (an attack power or haste buff): the `auraValue` modifier changes them. */
 const OWN_STAT_AURAS: ReadonlySet<string> = new Set(['ap', 'meleePower', 'rap', 'haste', 'rangedHaste', 'castSpeed']);

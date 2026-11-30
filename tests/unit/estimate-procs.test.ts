@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
-import { RACE_OF, creatureNamed, fightOf } from './helpers/combat.ts';
+import { RACE_OF, creatureNamed, dummy, fightOf, hero } from './helpers/combat.ts';
 import { dollOf } from './helpers/gear.ts';
-import { creatureUnit } from '../../src/sim/combat/index.ts';
-import { profile } from '../../src/sim/combat/estimate.ts';
+import { creatureUnit, recompute } from '../../src/sim/combat/index.ts';
+import { profile, unitDps } from '../../src/sim/combat/estimate.ts';
+import { attachTalents } from '../../src/sim/combat/mods.ts';
 import { meleeTable } from '../../src/sim/combat/table.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { classRoles, soloStyle } from '../../src/sim/hero.ts';
+import { talentSetByName } from './helpers/talents.ts';
 import type { Role } from '../../src/sim/types.ts';
 
 /*
@@ -55,5 +57,49 @@ describe('the event lines of a profile', () => {
     expect(a.some((e) => e.ev === 'cast' && e.rate > 0)).toBe(true);
     expect(a.some((e) => e.ev === 'spellHit' && e.rate > 0 && e.crit > 0)).toBe(true);
     expect(b).toEqual(a);
+  });
+});
+
+/** A hero's mean damage a second on a dummy in the engine (12 seeds of twenty minutes, white blows alone: a proc is rare, the means need many blows) and in the estimate. */
+function dpsOf(cls: string, level: number, named: Record<string, number> | null, worn: string[] = []): { est: number; sim: number } {
+  const mk = () => {
+    const u = hero(cls, level, 'dps');
+    if (named) {
+      attachTalents(u, talentSetByName(cls, named), worn);
+      recompute(u);
+    }
+    u.rotation = [];
+    return u;
+  };
+  const dm = () => dummy(level, { armor: level * 15 });
+  let dealt = 0;
+  let secs = 0;
+  for (let s = 1; s <= 12; s++) {
+    const foe = dm();
+    const f = fightOf([mk()], [foe], s, false);
+    f.run(1_200_000);
+    dealt += foe.stats.hpMax - foe.hp;
+    secs += f.now / 1000;
+  }
+  return { est: unitDps(mk(), dm()), sim: dealt / secs };
+}
+
+describe('the expected value of a proc', () => {
+  it('a level-58 warrior’s Flurry: the estimate’s gain is within 30 % of the engine’s', () => {
+    const bare = dpsOf('Guerrier', 58, null);
+    const flurry = dpsOf('Guerrier', 58, { Flurry: 5 });
+    const est = flurry.est / bare.est - 1;
+    const sim = flurry.sim / bare.sim - 1;
+    expect(sim).toBeGreaterThan(0.02);
+    expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
+  });
+
+  it('a level-58 rogue’s Sword Specialization (a sword in hand): the gain is within 30 % of the engine’s', () => {
+    const bare = dpsOf('Voleur', 58, null);
+    const spec = dpsOf('Voleur', 58, { 'Sword Specialization': 5 }, ['sword']);
+    const est = spec.est / bare.est - 1;
+    const sim = spec.sim / bare.sim - 1;
+    expect(sim).toBeGreaterThan(0.01);
+    expect(Math.abs(est / sim - 1), `est +${(est * 100).toFixed(1)} %, sim +${(sim * 100).toFixed(1)} %`).toBeLessThan(0.3);
   });
 });

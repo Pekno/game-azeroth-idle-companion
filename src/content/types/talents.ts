@@ -55,6 +55,9 @@ export const PROC_EVENTS = [
 ] as const;
 export type ProcEvent = (typeof PROC_EVENTS)[number];
 
+/** The critical form of an event: a proc listening to it fires on the crits of the plain one (the fight's `fire`, the estimate's `procGain`). */
+export const CRIT_FORM: Partial<Record<ProcEvent, ProcEvent>> = { meleeHit: 'meleeCrit', rangedHit: 'rangedCrit', spellHit: 'spellCrit', hitTaken: 'critTaken' };
+
 /**
  * Why a talent, or one of its effects, has no mechanic in the game (« Sans effet dans ce jeu »): the UI holds the French
  * sentence of each code. `noSpell` is a talent that changes a spell the game does not have.
