@@ -62,6 +62,9 @@ describe('the guild crafters’ fields', () => {
     expect(s.orderSeq).toBe(5);
     const many = sanitizeV4(withGuild([member('Ana')], { craftOrders: Array.from({ length: 14 }, (_, i) => order({ seq: i + 1, state: 'done' })) }), DEFAULTS, CONTENT);
     expect(many.craftOrders).toHaveLength(CONFIG.artisans.orders.max);
+    // Past the cap the delivered ones go first, then the newest rows are cut.
+    const mixed = sanitizeV4(withGuild([member('Ana')], { craftOrders: [...Array.from({ length: 10 }, (_, i) => order({ seq: i + 1, state: 'back' })), order({ seq: 11, state: 'done' }), order({ seq: 12, state: 'back' })] }), DEFAULTS, CONTENT);
+    expect(mixed.craftOrders.map((o) => o.seq)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(sanitizeV4({ ...DEFAULTS, craftOrders: 'x', orderWants: 3, orderSeq: 'y' } as never, DEFAULTS, CONTENT).orderSeq).toBe(0);
   });
 
