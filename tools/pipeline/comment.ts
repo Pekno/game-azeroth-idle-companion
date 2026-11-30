@@ -1,0 +1,49 @@
+/**
+ * The one module that writes an issue comment (docs/commands/pipeline.md, « What a comment carries »): a new comment or an edit of one
+ * goes through here, so the body leaves with the link to the run (or job) that wrote it as its last line, and with nothing added
+ * off a runner. A guard test fails on any other file that calls `gh` for a comment. Neither function throws: each caller keeps its
+ * own failure handling.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { commentBody } from './lib.ts';
+
+export interface CommentOptions {
+  dry?: boolean;
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+}
+
+export interface CommentResult {
+  ok: boolean;
+  /** The comment's URL (a new comment only), '' when unknown or on a dry run. */
+  url: string;
+  error: string;
+}
+
+/** A body goes to `gh` through a file: quotes, backticks and a leading slash survive every shell. */
+function bodyFile(text: string): string {
+  const file = join(mkdtempSync(join(tmpdir(), 'ga-pipe-')), 'body.md');
+  writeFileSync(file, text);
+  return file;
+}
+
+function run(args: readonly string[], o: CommentOptions): CommentResult {
+  console.log(`$ gh ${args.join(' ')}`);
+  if (o.dry) return { ok: true, url: '', error: '' };
+  const r = spawnSync('gh', args, { encoding: 'utf8', ...(o.cwd ? { cwd: o.cwd } : {}), ...(o.env ? { env: o.env } : {}) });
+  if (r.status !== 0) return { ok: false, url: '', error: r.stderr || r.stdout || String(r.error ?? '') };
+  return { ok: true, url: r.stdout.trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '', error: '' };
+}
+
+/** Posts a comment on an issue (or pull request) and returns its URL. */
+export function postComment(issue: number, body: string, o: CommentOptions = {}): CommentResult {
+  return run(['issue', 'comment', String(issue), '--body-file', bodyFile(commentBody(body, o.env ?? process.env))], o);
+}
+
+/** Replaces a comment's body in place; its old run line is replaced by this run's. */
+export function editComment(id: string, body: string, o: CommentOptions = {}): CommentResult {
+  return run(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`, '-F', `body=@${bodyFile(commentBody(body, o.env ?? process.env))}`, '--silent'], o);
+}
