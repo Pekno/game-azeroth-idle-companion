@@ -1440,7 +1440,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     }
   }
   const opensOf = new Map(qt.rows.map((r) => [qt.num(r, 'entry'), opens(r)]));
-  const chains = chainQuests(qt, keptQuests, planner.left, orderOf, lateQuests, opensOf);
+  const chains = chainQuests(qt, keptQuests, planner.left, orderOf, lateQuests, opensOf, new Map([...plans].filter(([, p]) => p.needs?.length).map(([q, p]) => [q, p.needs!] as [number, number[]])));
   for (const z of zones) {
     const zid = Number(z.id.slice('zone:'.length));
     const by = new Map(z.quests.map((q) => [entryOfQuest(q), q]));

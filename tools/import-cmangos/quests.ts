@@ -40,6 +40,8 @@ export interface QuestPlan {
   standing?: number;
   /** The quest's escortee, when it has one. */
   escort?: number;
+  /** The kept quests of the zone whose reward or given item this quest's lines use: they come first (an ordering the sim needs, because the hero must hold the item). */
+  needs?: number[];
 }
 
 export interface QuestInput {
@@ -636,7 +638,7 @@ export interface ChainResult {
  * the level each opens at (levels.ts questOpensAt). A quest that needs another of its zone is put after it by its `effective` opening level, the
  * highest of its own and its prerequisites' (the list stays in the order the quests can be done, which the sim's level cut reads).
  */
-export function chainQuests(qt: Cols, kept: ReadonlyMap<number, number>, left: ReadonlyMap<number, string>, order: ReadonlyMap<number, number[]>, late: ReadonlySet<number>, opens: ReadonlyMap<number, number>): ChainResult {
+export function chainQuests(qt: Cols, kept: ReadonlyMap<number, number>, left: ReadonlyMap<number, string>, order: ReadonlyMap<number, number[]>, late: ReadonlySet<number>, opens: ReadonlyMap<number, number>, needs: ReadonlyMap<number, number[]> = new Map()): ChainResult {
   const stats: ChainResult['stats'] = { droppedLeftOut: 0, droppedOutside: 0, droppedCycle: 0, droppedStanding: 0, droppedBreadcrumb: 0, broken: [], chains: [] };
   const rows = new Map<number, Value[]>();
   for (const r of qt.rows) rows.set(qt.num(r, 'entry'), r);
@@ -669,6 +671,16 @@ export function chainQuests(qt: Cols, kept: ReadonlyMap<number, number>, left: R
     const all = prev.get(q);
     if (all) for (const x of one) all.delete(x);
   }
+  // The prerequisites a quest's item asks for: never cut by a pass below.
+  const fixed = new Set<string>();
+  for (const [q, list] of needs) {
+    if (!kept.has(q)) continue;
+    for (const n of list) {
+      if (n === q || !kept.has(n)) continue;
+      (prev.get(q) ?? prev.set(q, new Set()).get(q)!).add(n);
+      fixed.add(`${q}<${n}`);
+    }
+  }
   // Cycles: an edge back to a quest being visited is dropped.
   const state = new Map<number, number>();
   const visit = (q: number): void => {
@@ -676,6 +688,7 @@ export function chainQuests(qt: Cols, kept: ReadonlyMap<number, number>, left: R
     for (const map of [prev, prevOne]) {
       for (const p of [...(map.get(q) ?? [])]) {
         if (state.get(p) === 1) {
+          if (fixed.has(`${q}<${p}`)) throw new Error(`quest ${q} needs quest ${p}'s item, and closes a cycle with it`);
           map.get(q)!.delete(p);
           stats.droppedCycle++;
           stats.broken.push({ quest: q, prereq: p, why: 'a cycle' });
@@ -691,6 +704,7 @@ export function chainQuests(qt: Cols, kept: ReadonlyMap<number, number>, left: R
     for (const map of [prev, prevOne]) {
       for (const p of [...(map.get(q) ?? [])]) {
         if (late.has(p) && kept.get(p) === zone) {
+          if (fixed.has(`${q}<${p}`)) throw new Error(`quest ${q} needs quest ${p}'s item, but ${p} asks a standing and closes the zone's list`);
           map.get(q)!.delete(p);
           stats.droppedStanding++;
           stats.broken.push({ quest: q, prereq: p, why: 'it asks a standing and closes the zone’s list' });

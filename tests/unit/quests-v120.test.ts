@@ -262,4 +262,14 @@ describe('chains from the dump’s columns', () => {
     expect(at(8)).toBeLessThan(at(9));
     expect(at(10)).toBeLessThan(at(9));
   });
+
+  it('puts a quest after the quest whose item it needs, and refuses a needs edge that closes a cycle', () => {
+    const r = chainQuests(qt, kept, new Map(), order, new Set(), new Map(), new Map([[1, [9]]]));
+    expect(r.links.get(1)!.prev).toEqual([9]);
+    const at = (e: number) => r.order.get(1)!.indexOf(e);
+    expect(at(9)).toBeLessThan(at(1));
+    expect(at(1)).toBeLessThan(at(2));
+    // Two quests needing each other's item are a cycle.
+    expect(() => chainQuests(qt, kept, new Map(), order, new Set(), new Map(), new Map([[1, [9]], [9, [1]]]))).toThrow(/cycle/);
+  });
 });
