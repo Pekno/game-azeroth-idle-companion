@@ -141,13 +141,13 @@ describe('a wand class at range', () => {
     expect(f.log.some((r) => r.by === m.id && r.kind === 'cast')).toBe(true);
   });
 
-  it('a warlock and a priest of the damage role shoot their wand too, and the shaman of the damage role has no swing', () => {
+  it('a warlock and a priest of the damage role shoot their wand too, and the shaman of the damage role swings (melee, with a weapon imbue)', () => {
     for (const cls of ['Démoniste', 'Prêtre'] as const) {
       const u = caster(cls, 'dps', SUMMONER);
       expect(u.autoMelee, cls).toBe(false);
       expect(wanding(u), cls).toBe(true);
     }
-    expect(caster('Chaman', 'dps', null).autoMelee).toBe(false);
+    expect(caster('Chaman', 'dps', null).autoMelee).toBe(true);
     // (The hybrids that heal, and the melee classes, keep their swing: the solo hero levels on it.)
     expect(caster('Paladin', 'heal', null).autoMelee).toBe(true);
     expect(caster('Chaman', 'heal', null).autoMelee).toBe(true);
