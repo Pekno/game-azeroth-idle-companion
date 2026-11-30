@@ -27,7 +27,7 @@ import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
 import type { Aspect, Stance } from './spell-fx.ts';
 import { CHEST_FEET, CHEST_LANDED, chestTop, drawChest, drawNodeAt, drawEscortee, drawEvent, drawItemPop, escorting, FEET as VISITOR_FEET, giverX, SPOT, STOP, strangerLeaves, strangerX, trackVisit, visitSpec } from './events.ts';
-import { flightSlots, flyerShadow } from './flight.ts';
+import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
@@ -1286,21 +1286,42 @@ function drawTravel(g: Ctx2D, game: Game, to: ZoneDef, p: number, now: number, p
   });
   const sw = Math.max(48, ...frames.map((f) => f?.sp?.c.width ?? (f?.empty ? steedWidth(flyer) : 0)));
   const up = Math.max(24, ...frames.map((f) => f?.sp?.ay ?? (f?.empty ? steedSheetSprite(flyer, 'move', 0).ay : 0)));
-  const slots = flightSlots(party.map((m) => m.name), hx, hy, dx, dy, W, H, sw, up);
+  const names = party.map((m) => m.name);
+  const k = flightScale(names, dx, dy, W, H, sw, up);
+  const slots = flightSlots(names, hx, hy, dx, dy, W, H, Math.round(sw * k), Math.round(up * k), k);
   const shadows: Array<() => void> = [];
   const riders: Array<{ feet: number; lead: boolean; draw: () => void }> = [];
   frames.forEach((f, i) => {
     if (!f) return;
     const slot = slots[i];
-    const feet = slot.y + 8 + Math.round(Math.sin(now / 260 + i * 1.3) * 1.5);
+    const feet = slot.y + Math.round(8 * k) + Math.round(Math.sin(now / 260 + i * 1.3) * 1.5 * k);
     const sp = f.sp;
     if (!sp) {
-      shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, steedWidth(flyer)));
-      riders.push({ feet, lead: true, draw: () => drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), slot.x, feet, { left: dx < 0 }) });
+      shadows.push(() => flyerShadow(g, slot.x, slot.y + Math.round(9 * k), 1, steedWidth(flyer) * k));
+      riders.push({
+        feet,
+        lead: true,
+        draw: () => {
+          g.save();
+          g.imageSmoothingEnabled = false;
+          g.translate(slot.x, feet);
+          g.scale(k, k);
+          drawSteed(g, flyer, 'move', frameByTime(now, steedClip(flyer, 'move').ms), 0, 0, { left: dx < 0 });
+          g.restore();
+        },
+      });
       return;
     }
-    shadows.push(() => flyerShadow(g, slot.x, slot.y + 9, 1, sp.c.width));
-    riders.push({ feet, lead: i === 0, draw: () => g.drawImage(sp.c, Math.round(slot.x - sp.ax), feet - sp.ay) });
+    shadows.push(() => flyerShadow(g, slot.x, slot.y + Math.round(9 * k), 1, sp.c.width * k));
+    riders.push({
+      feet,
+      lead: i === 0,
+      draw: () => {
+        if (k === 1) return g.drawImage(sp.c, Math.round(slot.x - sp.ax), feet - sp.ay);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(sp.c, Math.round(slot.x - sp.ax * k), Math.round(feet - sp.ay * k), Math.round(sp.c.width * k), Math.round(sp.c.height * k));
+      },
+    });
   });
   for (const s of shadows) s();
   riders.sort((a, b) => Number(a.lead) - Number(b.lead) || a.feet - b.feet);
