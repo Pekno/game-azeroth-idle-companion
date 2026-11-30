@@ -20,6 +20,7 @@ import { parseArgs } from 'node:util';
 import { fanOut } from '../workflow/fanout.ts';
 import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure, runMeasure } from './measure.ts';
 import { batchWhere, claudeAgent, homeDir, hosted, openWork, ownEnv, readableRef, SHELL_TOOLS } from './pc.ts';
+import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, TRACKER, workName } from './lib.ts';
 
@@ -307,9 +308,8 @@ at(issue, 3);
 // step ticked (after the push, so a push that fails leaves the step to do again, not ticked and lost); with none left, the draft pull request.
 must('git push', git(['push', '--force-with-lease', '-u', 'origin', `work/${work}`], worktree));
 if (step && planComment) {
-  const body = join(mkdtempSync(join(tmpdir(), 'ga-pipe-')), 'plan.md');
-  writeFileSync(body, tickStep(planComment.body, step.n));
-  must('ticking the step', gh(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${planComment.id}`, '-F', `body=@${body}`, '--silent']));
+  const edited = editComment(String(planComment.id), tickStep(planComment.body, step.n));
+  must('ticking the step', { code: edited.ok ? 0 : 1, out: '', err: edited.error });
 }
 const left = step ? steps.filter((s) => !s.done && s.n !== step.n).length : 0;
 if (left === 0) {

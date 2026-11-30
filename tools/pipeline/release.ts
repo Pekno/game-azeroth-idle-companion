@@ -22,8 +22,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
+import { postComment } from './comment.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, rerunOutcome, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, mergedPr, rerunOutcome, personaOf, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -302,13 +303,14 @@ for (const m of members) {
     if (removed.code !== 0) console.log(`worktree:remove ${w}: ${tail(removed.out + removed.err, 400)}`);
   }
   git(['branch', '-D', `work/${w}`], home);
-  run('gh', ['pr', 'close', `work/${w}`, '--delete-branch', '--comment', `Released as ${version}${pr ? ` (#${pr[1]})` : ''}.`], home, own);
+  run('gh', ['pr', 'close', `work/${w}`, '--delete-branch', '--comment', commentBody(`Released as ${version}${pr ? ` (#${pr[1]})` : ''}.`, process.env)], home, own);
   // The draft pull request may never have been opened (a refused token), and closing it is what deletes the branch: said again here.
   git(['push', 'origin', '--delete', `work/${w}`], home);
   if (tracker) {
     const pipe = m.labels.filter((l) => l.startsWith('pipe:'));
     if (pipe.length > 0) run('gh', ['issue', 'edit', String(m.number), ...pipe.flatMap((l) => ['--remove-label', l])], home);
-    run('gh', ['issue', 'comment', String(m.number), '--body', `🏁 Released with its batch \`${topic}\` as ${version}${pr ? ` (#${pr[1]})` : ''}: the issue leaves the pipeline.`], home);
+    const posted = postComment(m.number, `🏁 Released with its batch \`${topic}\` as ${version}${pr ? ` (#${pr[1]})` : ''}: the issue leaves the pipeline.`, { cwd: home });
+    if (!posted.ok) console.log(`The release note on #${m.number} was not posted: ${tail(posted.error, 300)}`);
   }
 }
 if (tracker) steps.push(`the ${members.length} members' worktrees, work branches, draft pull requests and labels cleaned up`);
