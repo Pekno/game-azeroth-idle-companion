@@ -38,7 +38,7 @@ import { atUniqueLimit, heroLooter, lootRound, noteDrop, type LootRound } from '
 import { openLoot, type LootDrop } from './loot-window.ts';
 import { companionMate, know, meMate, newMember } from './members.ts';
 import { addBag, addLoot, bagFull, gainXP, innSale, isJunk, itemCount, ME, mateGot, mateHas, mateNeeds, usable, worth, type InnSale } from './player.ts';
-import { wearWaiting } from './player.ts';
+import { dressCommission, wearWaiting } from './player.ts';
 import { broken } from './scale.ts';
 import { anyBelow, isHeroPet, lowestHp, ofOwner, petsOf, petFull, petHeal, petsFull, petsSet, queueMateCast, revivePet } from './pet.ts';
 import { applyPoison, bootPoisons, poisonsChanged, type PoisonHand } from './poisons.ts';
@@ -3336,6 +3336,7 @@ export function zoneStep(g: Game, dt: number): void {
   const z = g.zone;
   // The armor upgrades that came in during a fight are worn once it is over (player.ts wearWaiting).
   wearWaiting(g);
+  dressCommission(g);
   const P = Z.pace;
   // At the innkeeper's, the night waits for the player (or the window's timer).
   const shopping = z.shop !== null;

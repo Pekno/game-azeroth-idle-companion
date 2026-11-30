@@ -23,7 +23,7 @@ import { layoutOf, type MapLayout, type RouteNode, type Spot } from './map.ts';
 import { learnFromBoss, mateMastery } from './mastery.ts';
 import { know, newMember, strangerLevel } from './members.ts';
 import { mountK } from './mount.ts';
-import { ME, addBag, addLoot, bagPut, gainXP, mateGot, usable, wearWaiting } from './player.ts';
+import { ME, addBag, addLoot, bagPut, gainXP, mateGot, usable, dressCommission, wearWaiting } from './player.ts';
 import { isHeroPet, matePostureCast, ofOwner, petHeal, petsOf, petsSet, revivePet } from './pet.ts';
 import { castCostPct, heroMate, nextUtility, UTILITIES, type UtilityPick } from './uses.ts';
 import { raidUtility } from './raid-roles.ts';
@@ -1631,6 +1631,7 @@ export function runStep(g: Game, dt: number): void {
   const r = g.run!;
   // The armor upgrades that came in during a fight (a roll won while the group moved on) are worn once it is over (player.ts wearWaiting).
   wearWaiting(g);
+  dressCommission(g);
   const T = D.timing;
   r.t += dt;
   if (r.fight?.folded) r.fight.after += dt;
