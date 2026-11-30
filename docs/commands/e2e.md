@@ -68,7 +68,7 @@ The migrated druid's test: the finder's off-spec warning (`02-window-lfg-offspec
 two meals added on the current step with the sim frozen: one `.tmeal` per meal of the track, hovered for `mealTip`, `01-trip-meals.png`;
 the bar's + and − changing `aria-valuemax` by 5 with their chat lines, the gear's tooltip and its click opening the Aventure window) and the hearthstone, worn-out gear (the HUD's figure and its tooltip, `01-durability.png`, the broken piece red on the paper doll), the paper doll, the world map and the flight (« Voyager ici » closes the map;
 the sim frozen as the flight sets off and its clock put on each leg from `CONFIG.zone.flight`: the departure's street at the perch, the flight master's title and the hero's name, the tracker's leg, `02-flight-town.png`;
-the flyer halfway over the destination's map, `02-flight-map.png`;
+the flyer halfway over the destination's map, `02-flight-map.png`, then with a group of 1, 2 and 5 at 1152 and 1512 wide (`02-flight-map-g<size>-<width>.png`), the group and the viewport put back;
 then the landing, « Tu arrives », and the arrival's Town window, « L’auberge », frozen again as it opens, the hero on stage, `02-flight-arrival.png`;
 Escape and the walk in), the walk up to a monster (`01-zone-road.png`: the road goes by, and stops for the fight), a zone fight (`01-zone-fight.png`: the names over heads), the loot window after it (`01-zone-loot.png`: the rows, the purse, the road still;
 the pointer moving over it holds the game, « lecture » shown, and away it runs on;
