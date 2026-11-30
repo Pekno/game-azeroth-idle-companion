@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { commentBody } from './lib.ts';
+import { commentBody, pickJob } from './lib.ts';
 
 export interface CommentOptions {
   dry?: boolean;
@@ -38,12 +38,35 @@ function run(args: readonly string[], o: CommentOptions): CommentResult {
   return { ok: true, url: r.stdout.trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '', error: '' };
 }
 
+/**
+ * The job that is writing, looked up once per process when no workflow passed it (no workflow file carries it): the run's jobs,
+ * the in-progress one on this runner. Any failure (no `actions: read`, no match, off a runner) sets nothing and says nothing:
+ * the link is then the run's.
+ */
+let jobLooked = false;
+function lookUpJob(env: NodeJS.ProcessEnv): void {
+  if (jobLooked || env !== process.env || env.PIPELINE_JOB_ID || !env.GITHUB_RUN_ID || !env.GITHUB_REPOSITORY) return;
+  jobLooked = true;
+  try {
+    const attempt = env.GITHUB_RUN_ATTEMPT || '1';
+    const r = spawnSync('gh', ['api', `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${attempt}/jobs?per_page=100`], { encoding: 'utf8', timeout: 20000 });
+    if (r.status !== 0) return;
+    const jobs = (JSON.parse(r.stdout) as { jobs?: unknown }).jobs;
+    const id = Array.isArray(jobs) ? pickJob(jobs, env) : '';
+    if (id) env.PIPELINE_JOB_ID = id;
+  } catch {
+    /* the run link stands */
+  }
+}
+
 /** Posts a comment on an issue (or pull request) and returns its URL. */
 export function postComment(issue: number, body: string, o: CommentOptions = {}): CommentResult {
+  lookUpJob(o.env ?? process.env);
   return run(['issue', 'comment', String(issue), '--body-file', bodyFile(commentBody(body, o.env ?? process.env))], o);
 }
 
 /** Replaces a comment's body in place; its old run line is replaced by this run's. */
 export function editComment(id: string, body: string, o: CommentOptions = {}): CommentResult {
+  lookUpJob(o.env ?? process.env);
   return run(['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`, '-F', `body=@${bodyFile(commentBody(body, o.env ?? process.env))}`, '--silent'], o);
 }
