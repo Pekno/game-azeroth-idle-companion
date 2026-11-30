@@ -780,7 +780,7 @@ export function petLeadShares(party: readonly Unit[], foes: readonly Unit[], her
   return foes.map(() => share);
 }
 
-/** The pet's life at the end of the threat race's `t` seconds (the heal's ticks and the monsters' blows played), or null where no race runs; for the tests. */
+/** The pet's life at the end of the threat race's `t` seconds (the heal's ticks and the monsters' blows played), or null where no race runs. Exported for the tests only. */
 export function raceFinalPetLife(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t: number): number | null {
   return threatRace(party, foes, hero, t)?.petHp ?? null;
 }
@@ -879,11 +879,12 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
           if (mend && chan) {
             // (The channel's heal comes in ticks, the first one second after the cast starts then one a second: the fifth falls at the channel's own end, which cancels the aura first, so the engine gives four of Mend Pet's five. fight.ts cuts a channel when the beast dies or the hunter is held, so a tick is not given then.)
             const period = mend.secs / mend.ticks;
-            const heldHero = cur === 0 ? hold(wi) : 0;
-            while (tickN < mend.ticks && (tickN + 1) * period < mend.secs - 1e-9 && chanStart + (tickN + 1) * period <= st.y + 1e-9) {
+            // (A hunter the monster holds has his channel cut, and its unplayed ticks are dropped.)
+            if (cur === 0 && hold(wi) > 0) chanUntil = Math.min(chanUntil, st.y);
+            while (!(cur === 0 && hold(wi) > 0) && tickN < mend.ticks && (tickN + 1) * period < mend.secs - 1e-9 && chanStart + (tickN + 1) * period <= st.y + 1e-9) {
               tickN++;
               if (petHp <= 0) break;
-              const each = (mend.perCast / mend.ticks) * (1 - heldHero);
+              const each = (mend.perCast / mend.ticks);
               const given = Math.max(0, Math.min(pet.stats.hpMax - petHp, each));
               // (A heal is threat on every foe, half of it shared among them: fight.ts healUnit, `threat.healMult`.)
               frozen -= (given * T.healMult) / foes.length;
@@ -936,8 +937,8 @@ function threatRace(party: readonly Unit[], foes: readonly Unit[], hero: Unit, t
     return { shares, channelS, casts, late: Number.isFinite(deadAt) ? Math.max(0, (t - deadAt) / t) : 0, petHp: Math.max(0, petHp) };
   };
   const PHASES = 4;
-  // (The monster's blows land in lumps, a Fireball a cast: the pet's life against a mean rate is a knife's edge, so the race is run at three paces of that damage and averaged, as the engine's seeds split between a pet that falls and one that does not.)
-  const DAMAGE = K.racePaces;
+  // (One pace: the monster's mean damage.)
+  const DAMAGE: Array<[number, number]> = [[1, 1]];
   // The hero's threat as the expectation has it counts every crit at its share; the seeds that decide the race have none, or one. His blows by the first decisive look (five seconds):
   // n; each crit adds a blow's worth (m - 1) / n of the threat; no crit, one, two or more are drawn with the binomial's weights, and the nodes are scaled so that their mean is the expectation.
   const phys = shooter(hero) || hero.autoMelee;
