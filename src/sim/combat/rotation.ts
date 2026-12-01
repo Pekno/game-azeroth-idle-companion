@@ -151,7 +151,7 @@ function focusOrder(fight: Fight): Unit[] {
 /** The first living foe: whom the party focuses. */
 export function focusFoe(fight: Fight): Unit | null {
   // (A foe turned into a sheep is left alone while another lives: the party would only break the spell. With only sheep left, it is the focus.)
-  const fair = (f: Unit): boolean => f.alive && !isHidden(f.form) && !crowdOf(f) && !f.away;
+  const fair = (f: Unit): boolean => f.alive && !isHidden(f.form) && !crowdOf(f) && !f.auras.some((a) => a.kind === 'fear') && !f.away;
   if (fight.focus) {
     const f = fight.units.get(fight.focus);
     if (f && fair(f)) return f;

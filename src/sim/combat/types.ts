@@ -372,6 +372,8 @@ export interface Unit {
   silencedUntil?: number;
   /** Flee: until when the creature runs (fleeMs after it starts), and whether it has run this fight (once). */
   fleeUntil?: number;
+  /** When the current run started (a fear's or the life threshold's), read by the party's chase. */
+  fleeFrom?: number;
   fled?: boolean;
   /** Flee: off screen (the escape window ran out, the reinforcement roll is made), and what it rolled (0 to 2). */
   escaped?: boolean;

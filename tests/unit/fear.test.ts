@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CreatureDef, SpellDef } from '../../src/content/types.ts';
-import { conditionOf, creatureUnit, focusFoe, pickTarget, type Resolved, type Unit } from '../../src/sim/combat/index.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { contentWith } from './helpers/area.ts';
+import { conditionOf, creatureUnit, focusFoe, pickTarget, type Fight, type Resolved, type Unit } from '../../src/sim/combat/index.ts';
 import { creatureNamed, fightOf, hero, mate, rankOf } from './helpers/combat.ts';
 import { CONTENT } from './helpers/content.ts';
 
@@ -69,5 +71,111 @@ describe('the fear condition', () => {
     const f = fightOf([p1, p2], [w, foe('x')]);
     const t = pickTarget(w, entry, f);
     expect(t === p1 || t === p2).toBe(true);
+  });
+});
+
+/* Every fear on a monster makes it run (#139 step 2): #10's flee for the aura's length, its window, its roll, no `fled`. */
+
+const CR = CONFIG.combat.creature;
+const world = contentWith(FEAR);
+const recs = (f: Fight, kind: string) => f.log.filter((r) => r.kind === kind);
+const tough = (id: string, hp = 1e7): Unit => foe(id, TIGER, { hp: [hp, hp] });
+/** A warlock casting Fear in a two-monster fight, played until the first Fear landed. */
+function feared(seed = 1, ms = 4000) {
+  const w = lock();
+  w.rotation = [entry];
+  const a = tough('a', 1e7);
+  const b = tough('b', 2e7);
+  const f = fightOf([w], [a, b], seed, true, world);
+  f.advance(ms);
+  const t = f.foes.find((x) => x.fleeUntil !== undefined)!;
+  return { f, w, a, b, t };
+}
+
+describe('Fear makes a monster run', () => {
+  it('starts #10\'s flee for the aura\'s length: fleeUntil at its end, no stun, no `fled`, one flee record', () => {
+    const { f, t } = feared();
+    expect(t).toBeDefined();
+    const fear = recs(f, 'gain').find((r) => r.spell === FEAR.id)!;
+    expect(t.fleeUntil).toBe(fear.t + FEAR.durationMs);
+    expect(t.stunnedUntil).toBe(0);
+    expect(t.fled).toBeUndefined();
+    expect(recs(f, 'flee')).toHaveLength(1);
+    expect(t.fleeFrom).toBe(fear.t);
+  });
+
+  it('is out of the window after escapeMs (away, rolled) and comes back at the aura\'s end', () => {
+    const { f, t } = feared();
+    const t0 = t.fleeFrom!;
+    f.advance(t0 + CR.escapeMs + 10);
+    expect(t.away).toBe(true);
+    expect(t.escaped).toBe(true);
+    expect([0, 1, 2]).toContain(t.reinforce);
+    f.advance(t0 + FEAR.durationMs + 10);
+    expect(t.away).toBe(false);
+    expect(t.fleeFrom).toBeUndefined();
+  });
+
+  it('is left alone by the party like a sheep, while another monster stands', () => {
+    const { f, t } = feared();
+    expect(focusFoe(f)).not.toBe(t);
+  });
+
+  it('a dispel or a blow that takes the fear off brings the monster back early, and no stale event ends a later run', () => {
+    const { f, t, w } = feared();
+    w.rotation = [];
+    const fear = t.auras.find((x) => x.kind === 'fear')!;
+    f.advance(t.fleeFrom! + 1000);
+    (f as unknown as { unaura(u: Unit, a: unknown): void }).unaura(t, fear);
+    (f as unknown as { releaseStun(u: Unit): void }).releaseStun(t);
+    expect(t.fleeUntil).toBe(f.now);
+    expect(t.fleeFrom).toBeUndefined();
+    expect(t.away).toBeFalsy();
+    f.advance(f.now + FEAR.durationMs + 1000);
+    expect(t.fleeFrom).toBeUndefined();
+    expect(t.away).toBeFalsy();
+  });
+
+  it('a monster killed in the window never escapes', () => {
+    const { f, w, t } = feared();
+    (f as unknown as { strike(...a: unknown[]): void }).strike(w, t, t.stats.hpMax * 2, 'shadow', 0, 'hit', true, false);
+    f.advance(f.now + FEAR.durationMs + 1000);
+    expect(t.alive).toBe(false);
+    expect(t.escaped).toBeFalsy();
+  });
+
+  it('a second Fear by the same caster frees the first target', () => {
+    const { f, w, t, a, b } = feared();
+    const other = t === a ? b : a;
+    expect(other.fleeUntil).toBeUndefined();
+    const eff = FEAR.effects[0];
+    (f as unknown as Record<string, (...x: unknown[]) => void>).addAura(w, other, FEAR, 0, eff, 0);
+    expect(t.auras.some((x) => x.kind === 'fear')).toBe(false);
+    expect(t.fleeFrom).toBeUndefined();
+    expect(other.fleeFrom).toBeDefined();
+  });
+
+  it('a fear on a party member is still a hold', () => {
+    const w = lock();
+    const p = hero('Mage', L, 'dps', ['Frostbolt'], 'p');
+    const f = fightOf([w, p], [tough('a')], 1, true, world);
+    const eff = FEAR.effects[0];
+    (f as unknown as Record<string, (...x: unknown[]) => void>).addAura(tough('x'), p, FEAR, 0, eff, 0);
+    expect(p.fleeUntil).toBeUndefined();
+  });
+});
+
+describe('Psychic Scream on monsters', () => {
+  it('starts one run for each monster, each with its own roll', () => {
+    const PS = rankOf('Prêtre', 'Psychic Scream');
+    const pr = hero('Prêtre', L, 'dps', ['Psychic Scream'], 'pr');
+    const mobs = [tough('a'), tough('b'), tough('c')];
+    const f = fightOf([pr], mobs, 2, true);
+    pr.rotation = [{ line: 'Psychic Scream', spell: PS, cond: 'always' } as Resolved];
+    f.advance(3000);
+    const running = mobs.filter((m) => m.fleeFrom !== undefined || m.escaped !== undefined);
+    expect(running.length).toBeGreaterThan(0);
+    for (const m of running) { expect(m.stunnedUntil).toBe(0); expect(m.fled).toBeUndefined(); }
+    expect(recs(f, 'flee').length).toBe(running.length);
   });
 });

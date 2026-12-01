@@ -783,14 +783,33 @@ class FightImpl implements Fight {
    * The core's DoFlee (SetInPanic, CreatureFamilyFleeDelay): the creature stops its cast and runs for `fleeMs`, no add called; its
    * swings and casts stop like a stun's. It keeps its threat and keeps taking hits (the party chases it); no random number.
    */
-  private startFlee(u: Unit): void {
-    u.fled = true;
-    u.fleeUntil = this.now + K.creature.fleeMs;
+  private startFlee(u: Unit, until?: number): void {
+    // A fear on a monster is a flee for the aura's length: the same window and roll, no `fled` (the life threshold's flee is still to come).
+    const feared = until !== undefined;
+    const running = (u.fleeUntil ?? 0) > this.now;
+    if (!feared) u.fled = true;
+    u.fleeUntil = feared ? (running ? Math.max(u.fleeUntil as number, until) : until) : this.now + K.creature.fleeMs;
+    if (running) {
+      // (Already running: a later fear only lengthens the run; the old end event no longer matches `fleeUntil` and is dropped.)
+      if (u.escaped) u.awayUntil = u.fleeUntil;
+      this.sched(u.fleeUntil, 'fleeEnd', u);
+      return;
+    }
+    u.fleeFrom = this.now;
+    if (u.escaped) u.escaped = false;
+    u.reinforce = undefined;
     this.cancelCast(u);
     u.queuedSwing = null;
     this.rec('flee', u.id, u.id, 0, 'physical');
-    this.sched(this.now + K.creature.escapeMs, 'fleeOut', u);
+    if (!feared || this.now + K.creature.escapeMs < u.fleeUntil) this.sched(this.now + K.creature.escapeMs, 'fleeOut', u);
     this.sched(u.fleeUntil, 'fleeEnd', u);
+  }
+
+  /** A fear that sent a monster running came off early (dispel, damage, an immunity, Tremor Totem): the run ends now, the monster comes back. */
+  private endFlee(u: Unit): void {
+    if ((u.fleeUntil ?? 0) <= this.now || u.fleeFrom === undefined) return;
+    u.fleeUntil = this.now;
+    this.onFleeEnd(u);
   }
 
   /**
@@ -798,7 +817,7 @@ class FightImpl implements Fight {
    * reinforcement roll is made on the fleer's own branch stream (a rare comes back alone). A monster killed inside the window never gets here.
    */
   private onFleeOut(u: Unit): void {
-    if (!u.alive || this.over) return;
+    if (!u.alive || this.over || u.fleeFrom === undefined || (u.fleeUntil ?? 0) <= this.now || this.now !== u.fleeFrom + K.creature.escapeMs) return;
     u.away = true;
     u.awayUntil = u.fleeUntil;
     u.escaped = true;
@@ -809,7 +828,8 @@ class FightImpl implements Fight {
 
   /** The flee is over: it reads its mode, picks up its casts (the swing chains wake by themselves, blocked()) and its victim. */
   private onFleeEnd(u: Unit): void {
-    if (!u.alive || this.over) return;
+    if (!u.alive || this.over || (u.fleeUntil ?? 0) > this.now) return;
+    u.fleeFrom = undefined;
     if (u.escaped && u.away) this.awayEnd(u);
     if (u.escaped && (u.reinforce ?? 0) > 0) {
       this.rec('reinforce', u.id, u.id, 0, 'physical', u.reinforce as number);
@@ -827,7 +847,7 @@ class FightImpl implements Fight {
    */
   private chaseAt(u: Unit, t: Unit): number {
     if (u.side !== 'party' || t.fleeUntil === undefined || t.fleeUntil <= this.now || atRange(this, u)) return this.now;
-    return t.fleeUntil - K.creature.fleeMs + reactMs(u);
+    return (t.fleeFrom ?? t.fleeUntil - K.creature.fleeMs) + reactMs(u);
   }
 
   /** A unit started a timed cast: the foes that hold an interrupt wake when it has run for their reaction time (rotation.ts pickTarget). */
@@ -2713,7 +2733,13 @@ class FightImpl implements Fight {
    */
   private releaseStun(t: Unit): void {
     let until = 0;
-    for (const a of t.auras) if ((a.kind === 'stun' || a.kind === 'fear') && a.until > until) until = a.until;
+    let fearEnd = 0;
+    for (const a of t.auras) {
+      if (a.kind !== 'stun' && a.kind !== 'fear') continue;
+      if (t.kind === 'mob' && a.kind === 'fear') { if (a.until > fearEnd) fearEnd = a.until; } else if (a.until > until) until = a.until;
+    }
+    // A monster's fear is its run (startFlee): with none left it comes back now; with one left the run keeps that one's end.
+    if (t.kind === 'mob' && t.fleeFrom !== undefined && !t.fled && fearEnd <= this.now) this.endFlee(t);
     if (until > this.now) { t.stunnedUntil = until; return; }
     const old = t.stunnedUntil;
     t.stunnedUntil = 0;
@@ -2812,6 +2838,17 @@ class FightImpl implements Fight {
         this.releaseStun(u);
       }
     }
+    // A caster has one Fear up at a time too: a new single-target one on another unit takes the old one off.
+    if (e.aura === 'fear' && e.target === 'enemy') {
+      for (const u of this.units.values()) {
+        if (u === t) continue;
+        const old = u.auras.filter((x) => x.kind === 'fear' && x.by === caster.id && x.spell.line === spell.line && (x.spell.effects[x.effect] as { target?: string } | undefined)?.target === 'enemy');
+        if (!old.length) continue;
+        for (const x of old) { this.unaura(u, x); this.rec('fade', caster.id, u.id, x.id, x.school); }
+        refresh(u);
+        this.releaseStun(u);
+      }
+    }
     // A charged modifier on a unit that had no talents: its spells read their auras from now on.
     if (e.aura === 'spellMod') (t.mods ??= emptyUnitMods()).live = true;
     const { aura: live, created, blocked, removed } = applyAura(t, aura, stackCap(spell, idx), groupRulesOf(this.content));
@@ -2836,7 +2873,11 @@ class FightImpl implements Fight {
       if (spell.category) caster.catCds.set(spell.category, now + categoryMsOf(spell));
       this.onStone?.(t, caster, spell);
     }
-    if (e.aura === 'stun' || e.aura === 'fear' || e.aura === 'silence') {
+    if (e.aura === 'fear' && t.kind === 'mob') {
+      // Every fear on a monster makes it run (#139): #10's flee, for as long as the aura lasts.
+      if (Number.isFinite(until)) this.startFlee(t, until);
+      if (t.ranged) this.modeCheck(t);
+    } else if (e.aura === 'stun' || e.aura === 'fear' || e.aura === 'silence') {
       if (e.aura !== 'silence') {
         t.stunnedUntil = Math.max(t.stunnedUntil, until);
         this.sched(until, 'stunEnd', t);
