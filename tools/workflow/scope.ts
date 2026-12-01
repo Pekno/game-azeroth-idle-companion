@@ -169,7 +169,7 @@ export const SCOPE: readonly ScopeRule[] = [
   },
   { paths: ['src/save/**'], e2e: ['story-creation', 'save-migration', 'one-tab'], blocks: ['zone'], why: 'the save: migration, sanitizing, and the one tab that writes it' },
   {
-    paths: ['src/sim/player.ts', 'src/sim/hero.ts', 'src/sim/stats.ts', 'src/sim/scale.ts', 'src/sim/levels.ts', 'src/sim/config/player.ts', 'src/sim/config/scale.ts', 'src/sim/config/levels.ts', 'src/sim/config/heroName.ts', 'src/sim/config/perks.ts', 'src/sim/config/roster.ts', 'src/sim/names.ts', 'src/content/base.json'],
+    paths: ['src/sim/player.ts', 'src/sim/hero.ts', 'src/sim/racial-world.ts', 'src/sim/stats.ts', 'src/sim/scale.ts', 'src/sim/levels.ts', 'src/sim/config/player.ts', 'src/sim/config/scale.ts', 'src/sim/config/levels.ts', 'src/sim/config/heroName.ts', 'src/sim/config/roster.ts', 'src/sim/names.ts', 'src/content/base.json'],
     e2e: ['story-creation', 'story-windows', 'character-sheets'],
     blocks: ['zone', 'zone-class', 'zone-race', 'zones', 'combat', 'class-gear', 'climb'],
     why: 'the hero, the genre numbers (XP curve, levels, stats), classes and races: the 1→60 climb’s pace',

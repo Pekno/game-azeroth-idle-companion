@@ -4,7 +4,7 @@ import { bagCells } from './bags.ts';
 import { CONFIG } from './config.ts';
 import { stat } from './stats.ts';
 import type { Game } from './game.ts';
-import { perkK } from './hero.ts';
+import { restK } from './racial-world.ts';
 import { pricedFor, priceK } from './rep.ts';
 import { creatureUnitOf, fightCost, fightMana, petRotation, petUnit, type PotionOptions, type Unit } from './combat/index.ts';
 import { beastId, petOf } from './pet.ts';
@@ -371,7 +371,7 @@ export function mealBite(meal: Meal, k: MealKind, perk: number, s: number): numb
  */
 export function mealSeconds(g: Game, kind: MealKind, tier: SupplyTier): number {
   const from = kind === 'food' ? R.hpBelow : R.manaBelow;
-  const perk = perkK(g.hero, 'rest');
+  const perk = restK(g);
   const r = supplyRate(g, kind, tier) * perk;
   const nat = R.natural * perk;
   const share = supplyShare(g, kind, tier);

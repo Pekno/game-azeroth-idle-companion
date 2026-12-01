@@ -105,6 +105,7 @@ describe('a stranger with the tags', () => {
 });
 
 describe('a run without the new tags draws as before', () => {
+  // Re-recorded on 2026-12-01 (issue #5, the racials: the invented rest trait is gone, so the default hero's rests last as a race without it): the four prints only; the summary, wipes, stream and mates are the same.
   // Re-recorded on 2026-11-29 (issue #67: every spell's cooldown carries from one fight to the next): the four prints only; the summary, wipes, stream and mates are the same.
   // Re-recorded on 2026-11-25 (work/raid-gear: a tank warrior or paladin keeps its shield and takes no two-hander, so a stranger tank's gear, who dies and who replaces them move): seeds 3, 2q and 4q's prints, streams and mates; the summary and the two wipes are the same in the four runs.
   // Re-recorded on 2026-11-25 (resistances played as Classic's: a creature's level bonus and CMaNGOS's partial table cut the spells, the raid's seats wear their resistance pieces): seeds 1, 3 and 2q's prints only; the summary, wipes, stream and mates are the same in the four runs.

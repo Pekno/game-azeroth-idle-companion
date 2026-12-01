@@ -52,7 +52,6 @@ describe('the content', () => {
 
   it('reports broken hero data', () => {
     const p = loose();
-    p.races[1].perk = 'flight';
     p.races[2].id = p.races[0].id;
     p.races[3].faction = 'neutre';
     p.hero.defaultClass = 'Barde';
@@ -62,7 +61,6 @@ describe('the content', () => {
     p.classes.Voleur.hero.roles = ['bard'];
     p.classes.Prêtre.hero.rotations = {};
     const errors = validateContent(p).join('\n');
-    expect(errors).toMatch(/races\[1\]\.perk: unknown perk "flight"/);
     expect(errors).toMatch(/races\[2\]\.id: duplicate id/);
     expect(errors).toMatch(/races\[3\]\.faction: unknown faction "neutre"/);
     expect(errors).toMatch(/hero\.defaultClass: expected a playable class/);

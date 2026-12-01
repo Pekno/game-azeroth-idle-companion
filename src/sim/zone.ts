@@ -9,6 +9,7 @@ import { dummyStep, stopDummy } from './dummy.ts';
 import { recipeNews } from './goods.ts';
 import { exploreStep } from './explore.ts';
 import { stat } from './stats.ts';
+import { cannibalizeHp, ghostSpeedK, restK } from './racial-world.ts';
 import { castMs, castSpell, gatherNodes, gathererFor, gathererRank, gatherSkillUp, heroShort, profName, skinReq } from './professions.ts';
 import { creatureUnitOf, fightCost, newFight, ttk, type Fight, type Unit } from './combat/index.ts';
 import { holderOf, talentSetOf } from './combat/mods.ts';
@@ -21,7 +22,7 @@ import type { InnLeg } from './events.ts';
 import type { Game } from './game.ts';
 import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRoad, policyRecruits, recruitBlock, registrarNews, roadReady, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
 import { blowHook, deathWear, repairBill, repairGear, type RepairResult } from './forge.ts';
-import { className, otherSide, perkK } from './hero.ts';
+import { className, otherSide } from './hero.ts';
 import { deSide, honorable, isSkull, pvpChance, rollPvp, territory, type PvpEnemy } from './pvp.ts';
 import { walkRegen } from './regen.ts';
 import { bestSlot, canWear, isCosmetic } from './items.ts';
@@ -478,7 +479,7 @@ export const ghostRoadMs = (g: Game): number => Z.inn.walkMs + g.zone.walked;
  * The ghost runs the road from the inn back to the body at the walk's pace (issue #68): the time of `ghostRoadMs`, shorter
  * for a race with the ghost trait, and on a mount (mount.ts mountK).
  */
-export const ghostRunMs = (g: Game): number => (ghostRoadMs(g) * perkK(g.hero, 'ghost')) / mountK(g);
+export const ghostRunMs = (g: Game): number => ghostRoadMs(g) / ghostSpeedK(g) / mountK(g);
 
 /**
  * Who resurrects the fallen out of combat: a living partner of role heal, else the hero when their style heals
@@ -3450,7 +3451,7 @@ export function zoneStep(g: Game, dt: number): void {
       // always (the racial trait speeds both, not the points).
       const s = dt / 1000;
       const fast = s * Z.rest.perSecond;
-      const perk = perkK(g.hero, 'rest');
+      const perk = restK(g);
       const slow = s * Z.rest.natural * perk;
       const take = (k: MealKind): number => mealBite(z.meal, k, perk, s);
       const food = take('food');
@@ -3458,7 +3459,7 @@ export function zoneStep(g: Game, dt: number): void {
       petHeal(g, food + slow, fast);
       g.group.forEach((m) => {
         if (m.me) {
-          m.hp = Math.min(100, m.hp + food + slow);
+          m.hp = Math.min(100, m.hp + food + slow + cannibalizeHp(g, dt, m.hp));
           m.mana = Math.min(100, m.mana + take('drink') + slow);
         } else {
           m.hp = Math.min(100, m.hp + fast);

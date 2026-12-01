@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BASE, buildContent, type Content } from '../../src/content/index.ts';
 import type { RacialDef, SpellDef } from '../../src/content/types.ts';
@@ -103,5 +105,20 @@ describe('every unit with a race carries its racials', () => {
     const pet = enemyUnits(g, [{ name: 'Traque', race: 'nain', cls: 'Chasseur', gender: 'm', role: 'dps', level: 40, gs: 0.2 }]).find((u) => u.kind === 'pet')!;
     expect(pet.passives?.length ?? 0).toBe(0);
     expect(pet.petTalents).toBeUndefined();
+  });
+});
+
+describe('the invented perks are gone', () => {
+  it('no file of src/ names perkK, CONFIG.perks or PerkKind', () => {
+    const hits: string[] = [];
+    const walk = (dir: string): void => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.(ts|json)$/.test(e.name) && /perkK|CONFIG\.perks|PerkKind|perkName|perkDesc/.test(readFileSync(p, 'utf8'))) hits.push(p);
+      }
+    };
+    walk('src');
+    expect(hits).toEqual([]);
   });
 });

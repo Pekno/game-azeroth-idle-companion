@@ -23,7 +23,6 @@ import { mastery } from './config/mastery.ts';
 import { mount } from './config/mount.ts';
 import { offSpec } from './config/offSpec.ts';
 import { offline } from './config/offline.ts';
-import { perks } from './config/perks.ts';
 import { pet } from './config/pet.ts';
 import { player } from './config/player.ts';
 import { potion } from './config/potion.ts';
@@ -69,7 +68,6 @@ export const CONFIG = {
   mount,
   offSpec,
   offline,
-  perks,
   pet,
   player,
   potion,
