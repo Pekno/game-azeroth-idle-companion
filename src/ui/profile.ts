@@ -3,15 +3,19 @@ import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
+import { craftName, specName } from '../sim/crafting.ts';
 import { charterPrice, contactChance, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
 import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryOf } from '../sim/mastery.ts';
 import { averageItemLevel, gearScoreOf, peekGear } from '../sim/mate-gear.ts';
+import { craftSkillOf, paceWord, personCrafts, personSpec } from '../sim/artisans.ts';
+import { levelSkill, mateProfessions, profName, rankIndex, rankName } from '../sim/professions.ts';
 import { heroRank } from '../sim/rep.ts';
 import { clamp, money } from '../sim/text.ts';
 import { courtBar, talkBlock } from '../sim/rivals.ts';
 import type { ContactSave, FormerSave, Gender, GuildMember, Mate, Trait } from '../sim/types.ts';
+import type { CraftSkillId } from '../content/types.ts';
 import { isBadTrait, isGoodTrait } from '../sim/types.ts';
 import { contentItem } from './wishlist.ts';
 import { dateText } from './achievements.ts';
@@ -107,6 +111,60 @@ export const star = (g: Game, known: readonly Trait[], traits: readonly Trait[])
   const good = traits.filter((t) => known.includes(t) && isGoodTrait(t));
   return good.length ? `<span class="gtr" title="${esc(good.map((t) => g.content.traits[t]).join(', '))}">${imPx('raidStar')}</span>` : '';
 };
+
+
+/* ---------- the professions ---------- */
+
+/** What a person's professions are read from: their name, their level and, for a member, the crafts saved. */
+type Crafter = { name: string; level: number; crafts?: Partial<Record<CraftSkillId, number>>; pace?: number };
+
+/** One profession of a person: its id (a gathering profession's or a craft's), « Alchimie », the skill, and for a craft the rank's word and the specialization held. */
+export interface ProfLine {
+  id: string;
+  name: string;
+  skill: number;
+  rank?: string;
+  spec?: string;
+}
+
+/** A person's professions, the gatherers first (their level's skill) then the crafts (the saved skill, else the level's): from their name, so a contact has them too. */
+export function professionLines(g: Game, p: Crafter): ProfLine[] {
+  const gather = mateProfessions(p.name).map((id): ProfLine => ({ id, name: profName(g.content, id), skill: levelSkill(p.level) }));
+  const crafts = personCrafts(p.name).map((id): ProfLine => {
+    const skill = craftSkillOf(p, id);
+    const sp = personSpec(g.content, p, id);
+    return { id, name: craftName(id), skill, rank: rankName(g.content, rankIndex(skill)), ...(sp !== null ? { spec: specName(g.content, id, sp) } : {}) };
+  });
+  return [...gather, ...crafts];
+}
+
+/** « Alchimie 225, Minage 180 »: the short line of a stranger's pane and a recruit's row; '' for nobody with a profession. */
+export const professionsShort = (g: Game, p: Crafter): string => professionLines(g, p).map((l) => `${l.name} ${l.skill}`).join(', ');
+
+const PACE_LINE = { vite: 'Progresse vite', normalement: 'Progresse normalement', lentement: 'Progresse lentement' } as const;
+
+/** The « Métiers » block: a line a profession (« Alchimie 225 · Expert », « Minage 180 »), the pace line of whoever has one, « Aucun métier » for nobody. */
+export function professionsBlock(g: Game, p: Crafter): string {
+  const lines = professionLines(g, p).map((l) => `<div class="pprof">${esc(l.name)} ${l.skill}${l.rank && l.spec !== undefined ? ` · ${esc(l.rank)} · ${esc(l.spec)}` : l.rank ? ` · ${esc(l.rank)}` : ''}</div>`);
+  const w = paceWord(p);
+  return block('Métiers', (lines.length ? lines.join('') : '<div class="pgrey">Aucun métier</div>') + (w ? dim(PACE_LINE[w]) : ''));
+}
+
+/** The ids of a person's professions, for the guild window's filter. */
+export const professionIds = (g: Game, p: Crafter): string[] => professionLines(g, p).map((l) => l.id);
+
+/** The filter's `<select id="gprof">`, listing only the professions someone of `people` has (the picked one stays listed while someone has it). */
+export function professionFilter(g: Game, people: readonly Crafter[], picked: string | null): string {
+  const names = new Map<string, string>();
+  for (const p of people) for (const l of professionLines(g, p)) names.set(l.id, l.name);
+  const opts = [...names].sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([id, n]) => `<option value="${id}"${id === picked ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  return `<label class="gprofl">Métier : <select id="gprof" aria-label="Métier">${`<option value="">Tous</option>`}${opts}</select></label>`;
+}
+
+/** The filter's pick as the list uses it: null when no one of `people` has it any more (the select then shows « Tous »). */
+export function activeProfession(g: Game, people: readonly Crafter[], picked: string | null): string | null {
+  return picked && people.some((p) => professionIds(g, p).includes(picked)) ? picked : null;
+}
 
 /* ---------- a member ---------- */
 
@@ -219,6 +277,7 @@ export function memberProfile(g: Game, m: GuildMember): string {
     (founded && m.trial ? block('', trialBlock(g, m)) : '') +
     (founded && g.player.guild.courtship?.name === m.name ? block('', courtBlock(g, m)) : '') +
     block('', numbers) +
+    professionsBlock(g, m) +
     // « Avec toi » (three short lines) comes before the tags, whose number varies: it never falls below the pane's fold.
     block(founded ? 'Avec toi' : 'Recrue · signera la charte', withYou) +
     block('Étiquettes', tagList(g, m.traits, known, 'Aucune')) +
@@ -381,6 +440,7 @@ export function contactProfile(g: Game, e: Entry): string {
     block('', where) +
     block('Verdict', verdict) +
     block('', numbers) +
+    professionsBlock(g, c) +
     // Their tags are all saved: the unseen ones count as « à découvrir », as a member's do.
     block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
   );
@@ -409,6 +469,7 @@ export function formerProfile(g: Game, c: FormerSave): string {
     noteBlock(c.name, c.note) +
     block('Verdict', verdictLine(g, e, declineReason(g, e))) +
     block('', numbers) +
+    professionsBlock(g, c) +
     block('Étiquettes vues', tagList(g, c.traits, c.known, 'Aucune vue'))
   );
 }

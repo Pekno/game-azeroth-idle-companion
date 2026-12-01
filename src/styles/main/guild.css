@@ -81,3 +81,7 @@
 .gpanei .ktier .bar{flex:none;width:60px;height:5px}
 .gpanei .ktier.first{margin-top:8px;color:#ffd100;display:block}
 .gframed .ftabs .cat.ftab{padding-left:4px;padding-right:4px}
+/* the profession filter beside « Masquer hors ligne », and a profession's line in the pane */
+.ginfo .gprofl{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;font-size:11px;color:#fff}
+.ginfo .gprofl select{max-width:110px;height:15px;font-size:11px;padding:0}
+.pprof{color:#fff}
