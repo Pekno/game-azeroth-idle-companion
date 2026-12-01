@@ -39,9 +39,11 @@ export function barCells(content: Content, cls: ClassId, known: ReadonlySet<numb
   const hidden: number[] = [];
   for (let slot = 0; slot < ROTATION_SLOTS; slot++) {
     const name = bar[slot];
-    const line = name ? lines.find((l) => l.line === name) : undefined;
+    const own = name ? lines.find((l) => l.line === name) : undefined;
+    // (A racial active is on the bar from the start: its one rank is known.)
+    const line = own ?? (name ? content.racialLines?.[cls]?.[name] : undefined);
     let best: ClassSpellLine['ranks'][number] | null = null;
-    if (line) for (const r of line.ranks) if (known.has(r.id)) best = r;
+    if (line) for (const r of line.ranks) if (known.has(r.id) || !own) best = r;
     const spell = best ? spellById(content, best.id) : null;
     if (line && best && spell && onBar(content, cls, line.line) && formAllowsSpell(form, spell)) cells.push({ slot, line, spell });
     else hidden.push(slot);

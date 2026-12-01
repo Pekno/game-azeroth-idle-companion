@@ -6,7 +6,11 @@ import type { RacialDef, SpellDef } from '../../src/content/types.ts';
 import { buildParty, enemyUnits, heroUnitOf } from '../../src/sim/combat-party.ts';
 import { racialRotation, racialSet, withRacials } from '../../src/sim/combat/racials.ts';
 import { emptySet } from '../../src/sim/combat/mods.ts';
+import { barViewOf } from '../../src/sim/bar-cells.ts';
 import { Game } from '../../src/sim/game.ts';
+import { placeSpell, heroRotation } from '../../src/sim/trainer.ts';
+import { onBar } from '../../src/sim/uses.ts';
+import { bookCells } from '../../src/ui/spellbook-model.ts';
 import { personUnit } from '../../src/sim/mate-gear.ts';
 import { generateGear } from '../../src/sim/mate-gear.ts';
 import type { PvpEnemy } from '../../src/sim/pvp.ts';
@@ -120,5 +124,33 @@ describe('the invented perks are gone', () => {
     };
     walk('src');
     expect(hits).toEqual([]);
+  });
+});
+
+describe('the spellbook and the bar', () => {
+  it('an active racial is on the bar’s lines, a passive is not', () => {
+    expect(onBar(content, 'Guerrier', 'Fixture Fury')).toBe(true);
+    expect(onBar(content, 'Guerrier', 'Fixture Hardy')).toBe(false);
+  });
+
+  it('« Général » lists the actives as rotation cells and the passives as inert ones, after the class’s lines', () => {
+    const g = game('orc');
+    const cells = bookCells(content, 'Guerrier', 'orc', new Set(g.player.spells), [], 'general');
+    const mine = cells.filter((c) => c.racial);
+    expect(mine.map((c) => [c.line.line, c.kind])).toEqual([['Fixture Fury', 'rotation'], ['Fixture Hardy', 'passive'], ['Fixture Command', 'passive']]);
+    expect(cells.slice(-3).every((c) => c.racial)).toBe(true);
+    expect(bookCells(content, 'Guerrier', 'humain', new Set(g.player.spells), [], 'general').some((c) => c.racial)).toBe(false);
+    expect(bookCells(content, 'Guerrier', 'orc', new Set(g.player.spells), [], 'general').filter((c) => c.racial)).toHaveLength(3);
+  });
+
+  it('the active is placed on a slot, shown there, and played at that slot; a passive is refused', () => {
+    const g = game('orc');
+    expect(placeSpell(g, 'Fixture Fury', 0)).toBe(true);
+    expect(placeSpell(g, 'Fixture Hardy', 1)).toBe(false);
+    const cells = barViewOf(g).cells;
+    expect(cells.find((c) => c.line.line === 'Fixture Fury')?.slot).toBe(0);
+    expect(heroRotation(g)[0].line).toBe('Fixture Fury');
+    // Another race can't place it.
+    expect(placeSpell(game('humain'), 'Fixture Fury', 0)).toBe(false);
   });
 });

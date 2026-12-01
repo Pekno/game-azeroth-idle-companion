@@ -1,5 +1,5 @@
 import { lineOf, racialsOf } from '../../content/index.ts';
-import type { Content } from '../../content/types.ts';
+import type { ClassSpellLine, Content } from '../../content/types.ts';
 import type { ClassId } from '../types.ts';
 import { compileFx, emptySet, type TalentSet } from './mods.ts';
 import { conditionOf } from './rotation.ts';
@@ -77,4 +77,11 @@ export function racialSpellIds(content: Content, race: string, cls: ClassId): nu
   const lines = content.racialLines?.[cls];
   if (!lines) return [];
   return racialsOf(content, race).flatMap((r) => (r.kind === 'active' && lines[r.name] ? lines[r.name].ranks.map((k) => k.id) : []));
+}
+
+/** The race's active racials as lines of the class (the spellbook's cells and the bar's: one rank each, known from the start). */
+export function racialLinesOf(content: Content, race: string, cls: ClassId): ClassSpellLine[] {
+  const lines = content.racialLines?.[cls];
+  if (!lines) return [];
+  return racialsOf(content, race).flatMap((r) => (r.kind === 'active' && lines[r.name] ? [lines[r.name]] : []));
 }

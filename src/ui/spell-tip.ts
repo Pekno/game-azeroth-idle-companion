@@ -1,6 +1,7 @@
 import type { ClassSpellLine, SpellDef } from '../content/types.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { conditionOf, spellPreview, type Unit } from '../sim/combat/index.ts';
+import { racialLinesOf } from '../sim/combat/racials.ts';
 import { heroUnitOf } from '../sim/combat-party.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
@@ -20,6 +21,7 @@ import { castText, conditionText, describe, POWER_FR, seconds } from './spell-te
 import { hideTip, placeTip } from './tooltip.ts';
 import type { App } from './types.ts';
 import { lifeSignal } from './life.ts';
+import { racialText } from './spellbook-model.ts';
 
 /*
  * A spell's tooltip, on the item tooltip's border (ui/tooltip.ts): the name in white and the rank in grey, the cost and the
@@ -45,7 +47,7 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
   const trainer = trainerName(p.cls);
   // The rank shown (an unlearned one: the level it is taught at and its price are its own, not the line's first rank's).
   const shown = line.ranks.find((r) => r.id === spell.id) ?? line.ranks[0];
-  let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(line.fr)}</span>`, line.ranks.length > 1 ? `<span style="color:#a8b0c8">Rang ${spell.rank}</span>` : '');
+  let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(line.fr || line.line)}</span>`, line.ranks.length > 1 ? `<span style="color:#a8b0c8">Rang ${spell.rank}</span>` : '');
   if (!o.learned) h += `<div style="color:#ff7a6e">Niveau ${shown.level} requis</div>`;
   h += split(esc(costLine(spell, prev.cost)), spell.range > 0 ? `Portée : ${spell.range} m` : spell.dmgClass === 'melee' ? 'Mêlée' : '');
   const cast = spell.channelMs ? castText(spell) : prev.castMs > 0 ? seconds(prev.castMs) : 'Instantané';
@@ -91,8 +93,17 @@ export function spellTipHTML(g: Game, unit: Unit, line: ClassSpellLine, spell: S
 
 /** The tooltip of the line named on a `[data-spell]` element (its learned rank, else its first), or null when the class lacks it. */
 function tipOf(g: Game, name: string, rankId?: string): string | null {
-  const line = g.content.classSpells[g.player.cls]?.lines.find((l) => l.line === name);
+  const own = g.content.classSpells[g.player.cls]?.lines.find((l) => l.line === name);
+  const racial = !own && racialLinesOf(g.content, g.player.race, g.player.cls).find((l) => l.line === name);
+  const line = own ?? racial;
   if (!line) return null;
+  if (racial) {
+    // A racial active: known from the start, its French line under the English name.
+    const i = barViewOf(g).cells.findIndex((c) => c.line.line === name);
+    const text = racialText(g.content, g.player.race, name);
+    const [head, ...rest] = spellTipHTML(g, heroUnitOf(g), racial, g.content.spells[racial.ranks[0].id], { learned: true, priority: i >= 0 ? i + 1 : null }).split('</div>');
+    return `${head}</div>${text ? `<div style="color:#a8b0c8">${esc(text)}</div>` : ''}${rest.join('</div>')}`;
+  }
   // A `data-rank` names one rank of the line (the level-up's new spells): that rank, learned or not, not the hero's highest.
   const asked = rankId ? line.ranks.find((r) => r.id === Number(rankId)) : undefined;
   if (asked) {
