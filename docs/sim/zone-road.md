@@ -2,7 +2,7 @@
 
 Part of the simulation's docs (docs/sim.md).
 
-- **The road's estimate** (`road.ts`): `fightDamage(g, at)` = 100 × `estimate.fightCost` of a solo hero (`heroUnitOf` with the racial perks) against `soloPull` copies of `typicalFoe(g)` (`zone.ts`: the zone's commonest ordinary monster at the hero's level, by `encounterWeight`, at the level met nearest theirs) × `farDamageAt(at)`;
+- **The road's estimate** (`road.ts`): `fightDamage(g, at)` = 100 × `estimate.fightCost` of a solo hero (`heroUnitOf`, racials included) against `soloPull` copies of `typicalFoe(g)` (`zone.ts`: the zone's commonest ordinary monster at the hero's level, by `encounterWeight`, at the level met nearest theirs) × `farDamageAt(at)`;
   kept per game until the gear, level, spells, bar or zone change (the HUD asks every frame).
   `safeSteps` keeps its rule on it.
   The hero's own pet is counted (a hunter's beast, a warlock's demon: `soloCost` prices `[hero, pet]`, the key carrying the pet's creature, so a hunter from 10 is a shooter behind a tank beast and a lone hunter below it a melee one); a partner is not.

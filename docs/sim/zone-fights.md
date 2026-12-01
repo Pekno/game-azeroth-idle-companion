@@ -28,7 +28,7 @@ Part of the simulation's docs (docs/sim.md).
   A hero's Mate hp is the unit's, not the other way round: poking `Mate.hp` in the middle of a fight does nothing (tests use `tests/unit/helpers/fight.ts` `hurt` and `fell`).
   - **The traits and the race** are unit modifiers (`applyMods`, `CONFIG.combat.mods`): a carry adds `mods.carry.damageDone` (25 %) to `damageDone.all` of every unit of the party;
     a pro lifts nobody since 2026-11-06 (they are a better player: their own mastery, next bullet);
-    the racial `fight` trait is the hero's own damage done `1 / perks.fight − 1` and the `damage` trait its damage taken `perks.damage − 1` (percent points; `applyPerks`).
+    the racials ride the same unit as the talents (`withRacials`), no multiplier of their own (the old `applyPerks` is gone).
   - **The skill, « Maîtrise »** (`mastery.ts`, `CONFIG.mastery`; 2026-11-06, the owner: fake players have a « skill » that weighs on their rotation and on dodging the monsters' spells; the hero has one like everyone): every person has `mastery` 0..100.
     A stranger's, an enemy player's and a contact's comes from the name alone (`baseMastery`: three hashed uniforms, a bell of mean `base.mean` 50 and `base.sd` 12, clamped 5..95; `masteryOf(name, traits)` adds the tags' `mastery` offsets, clamped 1..99), no stream drawn, so the same person every time;
     the hero's is saved (`Player.mastery`, `start` 50), a member's too (`MemberSave.mastery`: hydration derives a missing one).

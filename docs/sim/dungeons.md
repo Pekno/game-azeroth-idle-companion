@@ -39,8 +39,8 @@ Part of the simulation's docs (docs/sim.md).
     A node with no monster is walked through.
     `runStep` plays `f.combat.advance(f.t)` each tick, then `pullRecords` (`g.combat`'s ring, the Combat tab and the arena's choreography read it; `g.combat.names` holds the pull's names) and `syncMates` (the Mates' life, mana and rage / energy are the units');
     `over === 'win'` → `win`, `'wipe'` or `f.t` past `dungeon.maxFightMs` (5 min; a raid's `raid.maxFightMs`, 20 min, `endgame.md`) → `wipe`.
-    **The mods**: the pros in the group and a carry (`combat.mods.pro` / `.carry`, as in the zone), the cohesion while the patience is at `loot.cohesion.at` (80) or more (`combat.mods.cohesion`, +5 % damage, never in a raid), a faction's potion (`reputation.potion.damage`, +5 %), the hero's racial `dungeon` perk (damage done up) and `wipe` perk (damage taken down);
-    the zone's `fight` and `damage` perks are not at work in a run.
+    **The mods**: the pros in the group and a carry (`combat.mods.pro` / `.carry`, as in the zone), the cohesion while the patience is at `loot.cohesion.at` (80) or more (`combat.mods.cohesion`, +5 % damage, never in a raid), a faction's potion (`reputation.potion.damage`, +5 %);
+    the racials are part of every unit (`withRacials`): there are no run-only race multipliers any more.
     **The incidents** are events of the fight: a leeroy's next pack joins at once (`pullFoes` from the pulled count on;
     the node and the next one are cleared on the win), a patrol adds `incidents.patrol.n` (2) creatures of the pack's first kind (`patrolKind`: the nearest earlier pack with mobs, else the first pack with mobs, else none;
     a boss's neighbouring pack) at `patrol.afterMs` (6 s) of the fight (`joinPatrol`, `addFoe`), an AFK or a disconnected member's unit is `idle` (acts never;

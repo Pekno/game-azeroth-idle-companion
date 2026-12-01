@@ -49,9 +49,13 @@ Part of the simulation's docs (docs/sim.md).
   Refused with the window open or in a dungeon.
   No pilot sends it: the balance report doesn't move.
 
+<<<<<<< HEAD
 - **Orders** (issue #2): the casts and the members' skill rise run in `guildStep`, which the catch-up's `advance` plays, and the deliveries in the Town visits `errands` runs: an order placed before leaving is cast and delivered in the absence like a live one (a unit test plays both).
   `OfflineReport.orders` lists the orders whose state changed (`{ member, recipe, state: 'ready' | 'done' | 'back' }`, from a `before` kept by `seq`); the return summary says « Commandes : … » beside the professions' line.
 
 ## The calendar's missed nights (#7)
 
 `catchUp` ends with the real moment of the return: one `clock` command at `since + absent`, the cap or not, rolls over every calendar night of the whole absence (no raid starts in the catch-up: the pilot never sends `startRaid`). The slices' own clocks also open the window of an event they pass over, so the signed-up members are online in those slices (bounded by the 3 h). `OfflineReport.missed` lists the nights that went by unplayed (`MissedNight` with the raid's name; a weekly series once, with its count), and the return summary says one line each.
+=======
+- **The racials' actives** play through the same engine as any rotation line (`sim/combat/racials.ts`), with no extra rule: an orc hero's catch-up fires Blood Fury in a boss fight of the dungeons in absence and none in zone play, and the away summary lists no racial (`tests/unit/offline-racials.test.ts`).
+>>>>>>> a1d4e79 (Racials, step 11: the docs and the fragment (Refs #5, the import is the owner's))
