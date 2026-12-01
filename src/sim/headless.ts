@@ -442,7 +442,7 @@ export function fingerprint(g: Game): string {
     bag: p.bag.map((i) => `${i.name}×${i.count ?? 1}${i.enchant ? `:${i.enchant}` : ''}`),
     bags: p.bags.map((b) => b && `${b.name}:${b.slots}`),
     eq: Object.values(p.equipment).map((i) => i && `${i.name}:${i.dur ?? 1}${i.enchant ? `:${i.enchant}` : ''}`),
-    guild: [p.guild.name, p.guild.founded, p.guild.tier, p.guild.places, g.zone.registrar.join(','), ...(p.guild.foundedWeek ? [p.guild.foundedWeek] : [])],
+    guild: [p.guild.name, p.guild.founded, p.guild.tier, p.guild.places, g.zone.registrar.join(','), ...(p.guild.foundedWeek ? [p.guild.foundedWeek] : []), ...(p.guild.founded ? [p.guild.poachIn, p.guild.courtship] : [])],
     members: p.guild.members.map((m) => `${m.name}:${m.loyalty}:${m.online}:${m.level}:${m.xp}:${m.gs}:${gearKey(m.gear)}:${m.traits.join('+')}:${m.dkp}:${m.pace}:${m.busy?.until ?? ''}:${memberExtras(m)}`),
     // The mastery of the hero, and the guild's renown, contacts and applicants (with the clock to the next).
     mastery: [p.mastery, p.guild.renown, p.guild.contacts.map(contactKey), p.guild.applicants.map(contactKey), p.guild.applicantsIn],

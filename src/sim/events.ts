@@ -72,6 +72,8 @@ export type SimEvent =
   | { type: 'backToZone' }
   /** The charter is bought: the guild exists (the UI asks for its name). */
   | { type: 'guildFounded' }
+  /** A rival guild's courtship of a member ended (rivals.ts poachStep): they left, stayed, or stayed after the hero talked to them. */
+  | { type: 'poach'; name: string; guild: string; outcome: 'left' | 'stayed' | 'kept' }
   /** The flight to another zone (world map) sets off: the hearthstone home, the Town, the flight (zone.ts travelLeg). */
   | { type: 'travel'; to: string }
   /** The flight got there: at the landing, the destination's Town (or at once, back from a dungeon). */

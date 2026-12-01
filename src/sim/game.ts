@@ -109,6 +109,8 @@ export class Game {
   /** [time, xp] pairs of the last two minutes, for the XP rate. */
   readonly xpLog: Array<[number, number]> = [];
   guildChatIn: number = CONFIG.guild.firstChatMs;
+  /** Courtships a rival guild may still start (rivals.ts poachStep): null is no cap; the catch-up sets it (`poachCap`), never saved. */
+  poachLeft: number | null = null;
   /** The next own run of the guild's members (guild.ts ownRuns): drawn once the guild has members, null until then. */
   guildRunIn: number | null = null;
   /** The idle count the own-run countdown was last scaled to (guild.ts ownRuns; 0: not set yet). */

@@ -5,6 +5,7 @@ import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type Tote
 import { setAutoBuffs, useItem } from './buffs.ts';
 import { chooseSpec, craftAdd, craftCancel, disenchantAdd, learnCraft, learnRecipe, trainRecipe, unlearnCraft } from './crafting.ts';
 import { buyEmissaryFood, buyEmissaryMantle, buyEmissaryRecipe, buyMerchantGood } from './goods.ts';
+import { talkCourted } from './rivals.ts';
 import { buyPlace, buyTier, forgetContact, foundGuild, inviteContact, kickMember, offlineMembers, rejectTrial, renameGuild, setMemberNote, titularise, toggleAudit, toggleCompanion, trainMember } from './guild.ts';
 import { choose } from './loot.ts';
 import { dismissKick, kickFromGroup, voteKick } from './group-kick.ts';
@@ -77,6 +78,10 @@ export type Command =
   /** « Titulariser » / « Rejeter » a trial, and « Évaluer » / « Arrêter l’évaluation » a member (guild.ts). */
   | { type: 'titularise'; name: string }
   | { type: 'rejectTrial'; name: string }
+  /** « Lui parler »: answers the rival guild's courtship once (+loyalty for gold). */
+  | { type: 'talkCourted' }
+  /** The catch-up's cap on new courtships (null lifts it); not saved. */
+  | { type: 'poachCap'; left: number | null }
   /** The note on a member or a former member (guild.ts setMemberNote); `inviteContact` and `forgetContact` also take a former member's name. */
   | { type: 'setMemberNote'; name: string; note: string }
   | { type: 'toggleAudit'; name: string }
@@ -291,6 +296,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'trainMember': return trainMember(g, c.name);
     case 'titularise': return titularise(g, c.name);
     case 'rejectTrial': return rejectTrial(g, c.name);
+    case 'talkCourted': return void talkCourted(g);
+    case 'poachCap': g.poachLeft = c.left; return;
     case 'setMemberNote': return void setMemberNote(g, c.name, c.note);
     case 'toggleAudit': return toggleAudit(g, c.name);
     case 'setAutoEquip':
