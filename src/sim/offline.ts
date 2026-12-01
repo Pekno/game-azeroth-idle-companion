@@ -9,6 +9,7 @@ import { itemScore } from './items.ts';
 import { grayLevel } from './levels.ts';
 import { isJunk } from './player.ts';
 import { firstDungeonLevel } from './queue.ts';
+import { recipeById } from './crafting.ts';
 import { profName } from './professions.ts';
 import { factionById, reputationRank } from './reputation.ts';
 import { fnv1a } from './rng.ts';
@@ -101,6 +102,8 @@ export interface OfflineReport {
   leftQueue: boolean;
   /** The random dungeons played meanwhile (R4): the runs that ended, how, the group's wipes, the hero's rolls that ran out unanswered, and the dungeons by name. */
   dungeons: { runs: number; done: number; gaveUp: number; kicked: number; wipes: number; rollsLapsed: number; names: Array<{ name: string; n: number }> };
+  /** The guild crafters' orders whose state changed during the absence: made (`ready`), delivered (`done`) or returned (`back`). */
+  orders: Array<{ member: string; recipe: string; state: 'ready' | 'done' | 'back' }>;
   /** A few of the chat's gold lines (level reached, new ranks, collections, zones completed, wishes got). */
   highlights: Seg[][];
 }
@@ -119,6 +122,7 @@ interface Snapshot {
   levels: Map<string, number>;
   skills: Partial<Record<ProfessionId, number>>;
   zone: string;
+  orders: Map<number, string>;
 }
 
 /** A catch-up under way: its game, how much it plays, and what it has counted so far. */
@@ -181,6 +185,7 @@ function snapshot(g: Game): Snapshot {
     levels: new Map(g.members.map((m) => [m.name, m.level])),
     skills: Object.fromEntries(Object.entries(p.professions).map(([id, v]) => [id, v.skill])),
     zone: p.zone,
+    orders: new Map(p.craftOrders.map((o) => [o.seq, o.state])),
   };
 }
 
@@ -373,6 +378,11 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     const gathers = run.gathers[id] ?? 0;
     return from !== undefined && to !== undefined && (to > from || gathers > 0) ? [{ id, name: profName(g.content, id), from, to, gathers }] : [];
   });
+  // The orders whose state changed (a delivered one may have left the list since: it is `done`, a returned one `back`).
+  const orders = p.craftOrders.flatMap((o) => {
+    const was = b.orders.get(o.seq);
+    return o.state !== 'cast' && was !== o.state ? [{ member: o.member, recipe: recipeById(g.content, o.recipe)?.name ?? o.recipe, state: o.state }] : [];
+  });
   const supplies = g.zone.spent - b.spent;
   const repairs = g.zone.repaired - b.repaired;
   const net = p.gold - b.gold;
@@ -402,6 +412,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     poached: run.poached,
     leftQueue: run.leftQueue,
     dungeons: { ...run.dungeons, names: run.dungeons.names.map((x) => ({ ...x })) },
+    orders,
     highlights,
   };
 }
