@@ -44,6 +44,12 @@
 .csidep .cset{margin:0;padding:6px 8px;border:var(--dlg-in) solid transparent;border-image:var(--dlg) var(--dlg-sl) / var(--dlg-w) round;background:rgba(5,5,7,.96) padding-box;image-rendering:pixelated;text-shadow:0 1px 0 #000}
 /* a worn piece of the Dungeon Set: a gold mark in its slot's corner */
 .dslot.set::after{content:'';position:absolute;right:2px;bottom:2px;width:5px;height:5px;background:#ffd100;box-shadow:0 0 0 1px #000;pointer-events:none}
+/* a worn complement of the Dungeon Set: the same mark, in its own tint */
+.dslot.set.wx::after{background:#4fc3ff}
+/* the complements: a sub-header, the replaced pieces and the empty slots, the rows scrolling whole when too tall */
+.cset .csx{margin-top:6px}
+.cset .csr{margin:2px 0 4px;font-size:11px;line-height:1.3;color:var(--muted)}
+.cset .csrows{max-height:calc(var(--sh,648px) - 260px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4a2a transparent}
 /* the finder at the level cap, and « Préférer ma liste de souhaits » */
 .f60{margin:4px 0 6px;font-size:13px;line-height:1.4;color:#ffd100}
 .f60 b{color:#fff}

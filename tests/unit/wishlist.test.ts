@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The panel's icons are the client's pixels, drawn in a browser: the views' text is what these tests read.
+vi.mock('../../src/assets/index.ts', () => ({ itemIcon: () => 'icon.png' }));
 import { CONTENT } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -7,6 +10,7 @@ import { expectedDrops } from '../../src/sim/loot-table.ts';
 import { needCost, policyChoice } from '../../src/sim/loot.ts';
 import { addBag, defaultSave, isJunk } from '../../src/sim/player.ts';
 import { gameSet, gameWish, heroSet, keptPiece, lacksPiece, ownedPieces, setCount, setOf, showsSet, wishCount, wishItems } from '../../src/sim/sets.ts';
+import { setBlock, tipSetLines } from '../../src/ui/wishlist.ts';
 import { nextGoals } from '../../src/sim/goals.ts';
 import { wanted } from '../../src/sim/loot.ts';
 import type { Item } from '../../src/sim/types.ts';
@@ -248,5 +252,16 @@ describe('the Dungeon Set\'s complements', () => {
     const keptIds = w.kept.filter((x) => x.from.length).map((x) => x.item);
     expect(list.slice(0, Math.min(keptIds.length, list.length))).toEqual(keptIds.slice(0, list.length));
     if (list.length === CONFIG.wishlist.max && keptIds.length < list.length) expect(w.extras.map((x) => x.item)).toContain(list[keptIds.length]);
+  });
+
+  it('the panel lists the complements, and says « à chercher » once the kept pieces are owned', () => {
+    const w = gameWish(feral());
+    const html = setBlock(feral());
+    expect(html).toContain('Compléments');
+    for (const x of w.extras) expect(html).toContain(`data-pid="${x.item}"`);
+    expect(html).not.toContain('à chercher');
+    const part = feral({ bag: w.kept.map((x) => item(x.item)) });
+    expect(setBlock(part)).toContain('à chercher');
+    expect(tipSetLines(part, item(w.extras[0].item))).toContain('Complément de ta tenue de donjon');
   });
 });
