@@ -29,6 +29,13 @@ describe('the guild calendar in the save', () => {
     expect(sanitizeV4({ ...DEFAULTS, calendar: 7 }, DEFAULTS, CONTENT).calendar).toEqual({ nextId: 1, events: [] });
   });
 
+  it('over the cap, the earliest events are kept whatever their order in the file', () => {
+    const n = CONFIG.calendar.maxEvents;
+    const desc = Array.from({ length: n + 1 }, (_, i) => ev(i + 1, 1000 + (n - i)));
+    const s = sanitizeV4({ ...DEFAULTS, calendar: { nextId: 1, events: desc } }, DEFAULTS, CONTENT);
+    expect(s.calendar.events.map((e) => e.at)).toEqual(Array.from({ length: n }, (_, i) => 1000 + i));
+  });
+
   it('flags only when true; the list is sorted by instant', () => {
     const s = sanitizeV4({ ...DEFAULTS, calendar: { nextId: 9, events: [{ ...ev(2, 9000), done: 1, repeat: true }, ev(1, 3000, { missed: true })] } }, DEFAULTS, CONTENT);
     expect(s.calendar.events).toEqual([ev(1, 3000, { missed: true }), ev(2, 9000, { repeat: true })]);
