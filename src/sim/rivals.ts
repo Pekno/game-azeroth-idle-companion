@@ -1,6 +1,8 @@
 import type { Content } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { fnv1a } from './rng.ts';
+import type { Game } from './game.ts';
+import { heroSide } from './loot-conditions.ts';
 import { curve } from './scale.ts';
 
 /*
@@ -56,4 +58,128 @@ export function weeksSince(from: string | undefined, now: string): number {
   const a = weekOrdinal(from);
   const b = weekOrdinal(now);
   return a === null || b === null ? 0 : Math.max(0, b - a);
+}
+
+/** A boss slot of a raid's progression: the bosses a run fights, a draw group being one slot (named by its first boss). */
+export interface BossSlot { raidId: string; refs: number[]; name: string }
+
+const progressionCache = new WeakMap<Content, BossSlot[]>();
+
+/** Every fought boss slot of every raid, in `content.raids` order and, in a raid, by the first boss of each slot. */
+export function progression(content: Content): BossSlot[] {
+  const hit = progressionCache.get(content);
+  if (hit) return hit;
+  const out: BossSlot[] = [];
+  for (const raid of content.raids) {
+    const seen = new Set<number>();
+    raid.bosses.forEach((_, i) => {
+      if (seen.has(i)) return;
+      const group = raid.draws?.find((d) => d.includes(i));
+      const refs = group ? [...group].sort((x, y) => x - y) : [i];
+      refs.forEach((r) => seen.add(r));
+      out.push({ raidId: raid.id, refs, name: raid.bosses[refs[0]].name });
+    });
+  }
+  progressionCache.set(content, out);
+  return out;
+}
+
+/** Bosses a week of a rival guild: top / (1 + i / mid) from its place `i` of the faction's `n`, with a jitter from its name, never above the top's. */
+export function rivalRate(content: Content, side: string, guild: string): number {
+  const pool = content.rivalGuilds[side] ?? [];
+  const i = Math.max(0, pool.indexOf(guild));
+  const P = CONFIG.rivals.pace;
+  const mid = (pool.length - 1) / 2;
+  const base = mid > 0 ? P.top / (1 + i / mid) : P.top;
+  return Math.min(P.top, base * (1 + (unit(`${guild}:pace`) * 2 - 1) * P.jitter));
+}
+
+/** The bosses a rival guild has down `w` weeks after the hero's guild was founded. */
+export function rivalBosses(content: Content, side: string, guild: string, w: number): number {
+  return Math.min(progression(content).length, Math.floor(rivalRate(content, side, guild) * Math.max(0, w)));
+}
+
+/** The smallest week a rival guild has `n` bosses down. */
+function weekReaching(rate: number, n: number): number {
+  let w = Math.ceil(n / rate);
+  while (Math.floor(rate * w) < n) w++;
+  while (w > 0 && Math.floor(rate * (w - 1)) >= n) w--;
+  return w;
+}
+
+/** The smallest week a rival reaches slot `k + 1` (slot `k` down), and which rival (the earlier of the list on a tie). */
+export function rivalFirstWeek(content: Content, side: string, k: number): { week: number; guild: string } | null {
+  let best: { week: number; guild: string } | null = null;
+  for (const guild of content.rivalGuilds[side] ?? []) {
+    const rate = rivalRate(content, side, guild);
+    if (rate <= 0) continue;
+    const week = weekReaching(rate, k + 1);
+    if (!best || week < best.week) best = { week, guild };
+  }
+  return best;
+}
+
+const slotDown = (s: BossSlot, firsts: Record<string, string>): string | undefined => {
+  for (const r of s.refs) if (firsts[`${s.raidId}:${r}`] !== undefined) return firsts[`${s.raidId}:${r}`];
+  return undefined;
+};
+
+/** The slots the guild has down (any of whose refs is in `raidFirsts`). */
+export function heroBosses(content: Content, firsts: Record<string, string>): number {
+  return progression(content).filter((s) => slotDown(s, firsts) !== undefined).length;
+}
+
+/** The names of the slots the guild fell before any rival could have (its week since founding earlier than the rivals'). */
+export function heroFirsts(content: Content, side: string, firsts: Record<string, string>, foundedWeek: string | undefined): string[] {
+  const out: string[] = [];
+  progression(content).forEach((s, k) => {
+    const wk = slotDown(s, firsts);
+    if (wk === undefined) return;
+    const rival = rivalFirstWeek(content, side, k);
+    if (!rival || weeksSince(foundedWeek, wk) < rival.week) out.push(s.name);
+  });
+  return out;
+}
+
+export interface RankRow { name: string; bosses: number; week: number; hero?: true; rank: number }
+
+/**
+ * The faction's ranking at `weekId`: the top `CONFIG.rivals.shown` rivals and the hero's guild (once founded), by bosses down, then the
+ * earlier week the count was reached, then a rival before the hero's guild. The hero's guild below the top shows as an extra row with its rank.
+ */
+export function ranking(g: Game, weekId: string): RankRow[] {
+  const gd = g.player.guild;
+  const side = heroSide(g);
+  const w = weeksSince(gd.foundedWeek, weekId);
+  const rows: RankRow[] = (g.content.rivalGuilds[side] ?? []).map((name) => {
+    const bosses = rivalBosses(g.content, side, name, w);
+    return { name, bosses, week: bosses ? weekReaching(rivalRate(g.content, side, name), bosses) : 0, rank: 0 };
+  });
+  if (gd.founded) {
+    const weeks = Object.values(gd.raidFirsts).map((x) => weeksSince(gd.foundedWeek, x));
+    rows.push({ name: gd.name, bosses: heroBosses(g.content, gd.raidFirsts), week: weeks.length ? Math.max(...weeks) : 0, hero: true, rank: 0 });
+  }
+  rows.sort((a, b) => b.bosses - a.bosses || a.week - b.week || Number(!!a.hero) - Number(!!b.hero));
+  rows.forEach((r, i) => (r.rank = i + 1));
+  const hero = rows.find((r) => r.hero);
+  // The `shown` best rivals and the hero's guild among them or, below them, as one more row, with its real rank.
+  return rows.filter((r) => r === hero || rows.filter((x) => !x.hero).indexOf(r) < CONFIG.rivals.shown);
+}
+
+export interface GuildTier { raid: string; down: number; of: number }
+
+/** A guild's progress by raid, and the names of the slots it was first on: what the Classement's pane shows. */
+export function guildTiers(g: Game, name: string, weekId: string): { tiers: GuildTier[]; firsts: string[] } {
+  const gd = g.player.guild;
+  const side = heroSide(g);
+  const prog = progression(g.content);
+  const isHero = gd.founded && name === gd.name;
+  const w = weeksSince(gd.foundedWeek, weekId);
+  const count = (s: BossSlot, k: number): boolean =>
+    isHero ? slotDown(s, gd.raidFirsts) !== undefined : k < rivalBosses(g.content, side, name, w);
+  const tiers: GuildTier[] = g.content.raids.map((r) => {
+    const slots = prog.map((s, k) => ({ s, k })).filter((x) => x.s.raidId === r.id);
+    return { raid: r.name, down: slots.filter((x) => count(x.s, x.k)).length, of: slots.length };
+  });
+  return { tiers, firsts: isHero ? heroFirsts(g.content, side, gd.raidFirsts, gd.foundedWeek) : [] };
 }

@@ -6,7 +6,8 @@ import { guildTagOf } from '../../src/sim/guild.ts';
 import { companionMate, meMate, newMember } from '../../src/sim/members.ts';
 import { playerName } from '../../src/sim/names.ts';
 import { enemyGuild, type PvpEnemy } from '../../src/sim/pvp.ts';
-import { rivalGuild, weekOrdinal, weeksSince } from '../../src/sim/rivals.ts';
+import { foughtBosses } from '../../src/sim/draws.ts';
+import { guildTiers, progression, ranking, rivalBosses, rivalGuild, rivalRate, weekOrdinal, weeksSince } from '../../src/sim/rivals.ts';
 import { gameWeek } from '../../src/sim/raid.ts';
 import { veteranSave } from './helpers/gear.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -201,5 +202,64 @@ describe('the week clock', () => {
     expect(found('2026-W20').player.guild.foundedWeek).toBe('2026-W20');
     const g = found();
     expect(g.player.guild.foundedWeek).toBe(gameWeek(g.time));
+  });
+});
+
+describe('the rivals\' progress and ranking', () => {
+  const side = 'alliance';
+  const guilds = CONTENT.rivalGuilds[side];
+  const total = progression(CONTENT).length;
+
+  it('fills slots raid by raid in the content\'s order', () => {
+    const order = CONTENT.raids.map((r) => r.id);
+    const seq = progression(CONTENT).map((s) => order.indexOf(s.raidId));
+    expect(seq).toEqual([...seq].sort((a, b) => a - b));
+    expect(total).toBe(CONTENT.raids.reduce((s, r) => s + foughtBosses(r), 0));
+  });
+
+  it('never decreases, is capped at the total and never above the week count', () => {
+    for (const name of guilds) {
+      let prev = 0;
+      for (let w = 0; w < 400; w++) {
+        const b = rivalBosses(CONTENT, side, name, w);
+        expect(b).toBeGreaterThanOrEqual(prev);
+        expect(b).toBeLessThanOrEqual(Math.min(total, w));
+        prev = b;
+      }
+    }
+    expect(rivalBosses(CONTENT, side, guilds[0], 0)).toBe(0);
+  });
+
+  it('the median guild\'s rate is half the top\'s, within the jitter', () => {
+    const J = CONFIG.rivals.pace.jitter;
+    const n = guilds.length;
+    const mid = guilds[Math.round((n - 1) / 2)];
+    const ratio = rivalRate(CONTENT, side, mid) / CONFIG.rivals.pace.top;
+    expect(ratio).toBeGreaterThan(0.5 * (1 - J) - 0.06);
+    expect(ratio).toBeLessThan(0.5 * (1 + J) + 0.06);
+  });
+
+  it('ranks a founded guild at its place, leaves an unfounded one out and shows it below the top', () => {
+    const g = game(3);
+    expect(ranking(g, '10').some((r) => r.hero)).toBe(false);
+    expect(ranking(g, '10')).toHaveLength(CONFIG.rivals.shown);
+    g.player.guild.founded = true;
+    g.player.guild.name = 'Les Tests';
+    g.player.guild.foundedWeek = '0';
+    const firsts: Record<string, string> = {};
+    progression(CONTENT).slice(0, 3).forEach((s) => (firsts[`${s.raidId}:${s.refs[0]}`] = '0'));
+    g.player.guild.raidFirsts = firsts;
+    const rows = ranking(g, '0');
+    expect(rows).toHaveLength(CONFIG.rivals.shown + 1);
+    const hero = rows.find((r) => r.hero)!;
+    expect(hero.bosses).toBe(3);
+    expect(hero.rank).toBe(1);
+    const late = ranking(g, '500');
+    expect(late.find((r) => r.hero)!.rank).toBeGreaterThan(CONFIG.rivals.shown);
+    expect(late).toHaveLength(CONFIG.rivals.shown + 1);
+    expect(late[late.length - 1].hero).toBe(true);
+    const t = guildTiers(g, 'Les Tests', '0');
+    expect(t.tiers.reduce((s, x) => s + x.down, 0)).toBe(3);
+    expect(t.firsts).toHaveLength(3);
   });
 });
