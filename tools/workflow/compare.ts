@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { diffConfig, diffSnapshots, reviveSnapshot, type MetricDiff, type Snapshot } from '../balance/report.ts';
-import { mainBeforesOf } from './lib.ts';
+import { ancestorsFor, type BasePick, type BaseCommit, git, mainBeforePicks } from './lib.ts';
 
 export interface RefFile {
   /** `122-aef4645-stacking` (the file's name without `.json`). */
@@ -31,13 +31,34 @@ export function loadRefs(dir: string): RefFile[] {
 }
 
 /**
- * The base's « before » of `version` (`X.Y.Z`) in `dir` (local/workflow/main-v<X.Y.Z>-<blocks>.json, or the legacy
- * main-vNN-<blocks>.json, `npm run balance:main`, issue #170), read like the refs: put in front of them, each block is
- * compared with its base before any committed ref.
+ * The first-parent commits of `ref` up to the merge-base of `cwd`'s HEAD with it (that one first), newest first, each with the
+ * paths it changed: what mainBeforePick needs to say which base run is the branch's own. The git calls stay here, the choice is
+ * pure (lib.ts). `base` is the merge-base's sha; both are empty when the ref is unknown (a base run is then found by a legacy name only).
  */
-export function loadMainBefores(dir: string, version: string): RefFile[] {
-  if (!existsSync(dir)) return [];
-  return mainBeforesOf(readdirSync(dir), version).map((f) => ({ name: f.replace(/\.json$/, ''), snap: readSnapshot(join(dir, f)) }));
+export function baseCommits(cwd: string, ref = 'origin/main', max = 80): { base: string; commits: BaseCommit[] } {
+  try {
+    const base = git(['merge-base', 'HEAD', ref], cwd);
+    const log = git(['log', '--first-parent', '--diff-merges=first-parent', `-n${max}`, '--name-only', '--format=%x00%H', base], cwd);
+    const commits = log.split('\0').filter(Boolean).map((chunk): BaseCommit => {
+      const [sha, ...paths] = chunk.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      return { sha, paths };
+    });
+    return { base, commits };
+  } catch {
+    return { base: '', commits: [] };
+  }
+}
+
+/**
+ * The base's « before » runs of `blocks` in `dir` (local/workflow/main-v<X.Y.Z>@<sha>-<blocks>.json, `npm run balance:main`,
+ * issue #170): one file a block, picked by mainBeforePick (the branch's own base commit, else a stale or legacy one), read like the
+ * refs and put in front of them, so each block is compared with its base before any committed ref. `picks` says how good each is.
+ */
+export function loadMainBefores(dir: string, version: string, commits: readonly BaseCommit[], blocks: readonly string[]): { befores: RefFile[]; picks: { block: string; pick: BasePick | null }[] } {
+  if (!existsSync(dir)) return { befores: [], picks: blocks.map((block) => ({ block, pick: null })) };
+  const picks = mainBeforePicks(readdirSync(dir), (b) => ancestorsFor(commits, b), version, blocks);
+  const files = [...new Set(picks.flatMap((p) => (p.pick ? [p.pick.file] : [])))];
+  return { befores: files.map((f) => ({ name: f.replace(/\.json$/, ''), snap: readSnapshot(join(dir, f)) })), picks };
 }
 
 /** The newest of `refs` (already newest first) that holds the block. */

@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, unlinkSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import { parseArgs } from 'node:util';
-import { compareToRefs, loadMainBefores, loadRefs, readSnapshot } from './compare.ts';
+import { baseCommits, compareToRefs, loadMainBefores, loadRefs, readSnapshot } from './compare.ts';
 import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, runParts, takeScreens, takeSnapshot, unitParts } from './fanout.ts';
-import { capture, changelogTop, conflicted, fetchAssets, freePort, git, gitOk, isClean, isLink, mainBeforeMissingLines, mainCheckout, missingMainBefores, NODE_STEPS, npm, ownCodeChanged, readWorktreeInfo, rebaseInProgress, run, sameText, secs, upperDrive, worktreeOf } from './lib.ts';
+import { ancestorsFor, capture, changelogTop, conflicted, fetchAssets, freePort, git, gitOk, isClean, isLink, mainBeforeNotes, mainCheckout, NODE_STEPS, npm, ownCodeChanged, readWorktreeInfo, rebaseInProgress, run, sameText, secs, upperDrive, worktreeOf } from './lib.ts';
 import { takeGateLock } from './lock.ts';
 import { planFor, planLines } from './scope.ts';
 
@@ -70,14 +70,16 @@ const main = mainCheckout(cwd0);
 const e2eFlag = values.e2e ?? (values['no-e2e'] ? 'none' : undefined);
 
 /**
- * The warning when a block the plan runs has no base run of the checkout's version (local/workflow/main-vNN-climb.json,
- * `npm run balance:main`, issue #178), printed with the plan before anything long runs. None when nothing is missing.
+ * What to say before anything long runs about the base runs of the blocks the plan runs: a default block with no run for the
+ * checkout's merge-base with origin/main (local/workflow/main-v<X.Y.Z>@<sha>-climb.json, `npm run balance:main`, issue #178), and
+ * a run that is only the nearest older one (stale) or has no commit in its name (legacy). None when every base is exact.
  */
 function baseRunLines(checkout: string, blocks: readonly string[]): string[] {
   try {
     const version = changelogTop(readFileSync(join(checkout, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
     const dir = join(main, 'local', 'workflow');
-    return mainBeforeMissingLines(version, missingMainBefores(existsSync(dir) ? readdirSync(dir) : [], version, blocks));
+    const { base, commits } = baseCommits(checkout);
+    return mainBeforeNotes(existsSync(dir) ? readdirSync(dir) : [], (b) => ancestorsFor(commits, b), version, base, blocks);
   } catch {
     return [];
   }
@@ -213,12 +215,13 @@ function compare(): void {
   try {
     // The base's own run first (npm run balance:main, once per version, issue #170), then the committed refs.
     const version = changelogTop(readFileSync(join(dir, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
-    const befores = loadMainBefores(join(dir, 'local', 'workflow'), version);
+    const { base, commits } = baseCommits(dir);
+    const { befores } = loadMainBefores(join(dir, 'local', 'workflow'), version, commits, plan.blocks);
     const text = compareToRefs(readSnapshot(snapshot), [...befores, ...loadRefs(join(dir, 'balance', 'refs'))]);
     console.log(`\nAgainst ${befores.length ? `the base's run (${befores.map((b) => b.name).join(', ')}), then ` : ''}the committed refs (snapshot: ${snapshot}):\n${text.join('\n')}`);
-    // The climb with no base run of this version: the warning the plan printed, again under the comparison it weakens.
-    const missing = missingMainBefores(befores.map((b) => `${b.name}.json`), version, plan.blocks);
-    if (missing.length) console.log(`\n${mainBeforeMissingLines(version, missing).join('\n')}`);
+    // A base run that is missing, stale or legacy: the warning the plan printed, again under the comparison it weakens.
+    const notes = mainBeforeNotes(existsSync(join(dir, 'local', 'workflow')) ? readdirSync(join(dir, 'local', 'workflow')) : [], (b) => ancestorsFor(commits, b), version, base, plan.blocks);
+    if (notes.length) console.log(`\n${notes.join('\n')}`);
   } catch (e) {
     console.log(`\n(the comparison with the refs could not be made: ${(e as Error).message})`);
   }

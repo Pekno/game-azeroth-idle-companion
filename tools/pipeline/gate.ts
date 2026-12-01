@@ -12,9 +12,9 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { compareToRefs, loadMainBefores, loadRefs, readSnapshot } from '../workflow/compare.ts';
+import { baseCommits, compareToRefs, loadMainBefores, loadRefs, readSnapshot } from '../workflow/compare.ts';
 import { balanceParts, fanOut, resultLines, resultsOf, runSides, takeSnapshot, type Side } from '../workflow/fanout.ts';
-import { changelogTop, mainBeforeMissingLines, mainBeforeName, mainBeforeSets, missingMainBefores } from '../workflow/lib.ts';
+import { ancestorsFor, changelogTop, mainBeforeName, mainBeforeNotes, mainBeforeSets } from '../workflow/lib.ts';
 import { planFor } from '../workflow/scope.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { answerOf, batchLine, batchOf, composeBatchGateBrief, type IssueText, latestMarked, type MemberText, ownerWords, type Persona, tail, verdictOf } from './lib.ts';
@@ -114,7 +114,8 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
       // measured here, on origin/main, beside the batch's own blocks: it costs runners, not time. A base that fails is only missing.
       const version = changelogTop(readFileSync(join(rel, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
       const baseDir = join(rel, 'local', 'workflow');
-      const sets = mainBeforeSets(existsSync(baseDir) ? readdirSync(baseDir) : [], version, plan.blocks);
+      const { commits } = baseCommits(rel);
+      const sets = mainBeforeSets(existsSync(baseDir) ? readdirSync(baseDir) : [], (b) => ancestorsFor(commits, b), version, plan.blocks);
       const mainSha = run('git', ['rev-parse', 'origin/main'], rel).out.trim();
       const head = must('git rev-parse', run('git', ['rev-parse', 'HEAD'], rel));
       const sides: Side[] = [{ name: 'batch', sha: head, parts: balanceParts(plan.blocks, `batch ${topic}`) }];
@@ -131,7 +132,7 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
         const lost: string[] = [];
         for (const set of sets) {
           const of = theirs.filter((r) => r.part.args.every((b) => set.includes(b)));
-          const name = mainBeforeName(version, set);
+          const name = mainBeforeName(version, mainSha, set);
           if (of.length > 0 && of.every((r) => r.ok) && takeSnapshot(of, set, join(baseDir, name))) kept.push(name);
           else lost.push(set.join(', '));
         }
@@ -153,9 +154,11 @@ export function runBatchGate(home: string, issue: number, text: IssueText, label
   let comparison: string;
   try {
     const version = changelogTop(readFileSync(join(rel, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
-    const befores = loadMainBefores(join(rel, 'local', 'workflow'), version);
+    const { base, commits } = baseCommits(rel);
+    const { befores } = loadMainBefores(join(rel, 'local', 'workflow'), version, commits, plan.blocks);
     const lines = compareToRefs(readSnapshot(snapshot), [...befores, ...loadRefs(join(rel, 'balance', 'refs'))]);
-    const missing = mainBeforeMissingLines(version, missingMainBefores(befores.map((b) => `${b.name}.json`), version, plan.blocks));
+    const baseDir = join(rel, 'local', 'workflow');
+    const missing = mainBeforeNotes(existsSync(baseDir) ? readdirSync(baseDir) : [], (b) => ancestorsFor(commits, b), version, base, plan.blocks);
     comparison = [`Against ${befores.length ? `main's own run of v${version} (${befores.map((b) => b.name).join(', ')}), then ` : ''}the committed refs (snapshot: ${snapshot}):`, ...lines, ...(missing.length ? ['', ...missing] : []), ...(baseNote ? ['', baseNote] : [])].join('\n');
   } catch (e) {
     comparison = `(the comparison could not be made: ${(e as Error).message})`;

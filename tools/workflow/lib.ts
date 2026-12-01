@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
+import { scopeOf } from './scope.ts';
 import { bumpVersion, compareSemver, compareVersions, formatVersion, highestVersion, normalizeVersion, parseVersion, type Bump } from '../../src/version.ts';
 
 export type { Bump };
@@ -810,78 +811,159 @@ export function worktreePath(main: string, name: string): string {
  */
 export const MAIN_BEFORE_BLOCKS: readonly string[] = ['climb', 'routes'];
 
-/** `main-v0.177.0-climb.json`: the snapshot of `blocks` run once on `main` at version `version` (`X.Y.Z`), in the shared `local/workflow/`. */
-export function mainBeforeName(version: string, blocks: readonly string[]): string {
-  return `main-v${version}-${blocks.join('+')}.json`;
+/**
+ * `main-v0.177.0@1a2b3c4d5e-climb.json`: the snapshot of `blocks` run once on `main` at commit `sha` (the first 10 hex), whose
+ * changelog top is `version` (`X.Y.Z`), in the shared `local/workflow/`. `main` gains commits between versions, so a base names
+ * the commit it measured, not only the version.
+ */
+export function mainBeforeName(version: string, sha: string, blocks: readonly string[]): string {
+  return `main-v${version}@${sha.slice(0, 10)}-${blocks.join('+')}.json`;
 }
 
 /**
- * The version (as `X.Y.Z`) and the blocks a `main-v<X.Y.Z>-<blocks>.json` holds; null for any other file. The legacy
- * `main-vNN-<blocks>.json` (up to v176) is the version 0.NN.0.
+ * The version (as `X.Y.Z`), the commit (its hex prefix, null for a legacy name) and the blocks a `main-v<X.Y.Z>@<sha>-<blocks>.json`
+ * holds; null for any other file. The legacy `main-v<X.Y.Z>-<blocks>.json` and `main-vNN-<blocks>.json` (up to v176, the version
+ * 0.NN.0) have no commit.
  */
-export function parseMainBefore(file: string): { version: string; blocks: string[] } | null {
-  const m = /^main-v(\d+\.\d+\.\d+|\d+)-([a-z0-9+-]+)\.json$/i.exec(file);
-  return m ? { version: normalizeVersion(m[1])!, blocks: m[2].split('+').filter(Boolean) } : null;
+export function parseMainBefore(file: string): { version: string; sha: string | null; blocks: string[] } | null {
+  const m = /^main-v(\d+\.\d+\.\d+|\d+)(?:@([0-9a-f]{7,40}))?-([a-z0-9+-]+)\.json$/i.exec(file);
+  return m ? { version: normalizeVersion(m[1])!, sha: m[2]?.toLowerCase() ?? null, blocks: m[3].split('+').filter(Boolean) } : null;
 }
 
-/** Among `files` (names in `local/workflow/`), the base's snapshots of `version`, the one with the fewest blocks first. */
-export function mainBeforesOf(files: readonly string[], version: string): string[] {
-  return files
-    .map((f) => ({ f, p: parseMainBefore(f) }))
-    .filter((x) => x.p?.version === version)
-    .sort((a, b) => a.p!.blocks.length - b.p!.blocks.length || (a.f < b.f ? -1 : 1))
-    .map((x) => x.f);
+/** One first-parent commit of `main` before a branch's merge-base, with the paths it changed (`git log --name-only`). */
+export interface BaseCommit {
+  sha: string;
+  paths: string[];
 }
 
-/** The file among `files` that holds exactly `blocks` of `version`, under its semver name or the legacy `main-vNN-…` one; null when none. */
-export function mainBeforeFile(files: readonly string[], version: string, blocks: readonly string[]): string | null {
+/** A commit of `main`, newest first in a list, and whether its changed paths call for the block being looked up (scopeOf). */
+export interface BaseAncestor {
+  sha: string;
+  touches: boolean;
+}
+
+/** `commits` as the ancestors of `block`: a commit touches it when scopeOf maps its paths to it (a heavy block too: it is still moved). */
+export function ancestorsFor(commits: readonly BaseCommit[], block: string): BaseAncestor[] {
+  return commits.map((c) => {
+    const s = scopeOf(c.paths);
+    return { sha: c.sha, touches: s.blocks.includes(block) || s.heavySkipped.includes(block) };
+  });
+}
+
+/**
+ * How good a base run is for a branch: `exact` (measured on the first ancestor that has a file, no commit touching the block
+ * between it and the merge-base), `stale` (a commit touching the block lies between: the run is still the closest, and said so),
+ * `legacy` (a file of the current version named without a commit: nothing says what it measured).
+ */
+export type BaseGrade = 'exact' | 'stale' | 'legacy';
+
+export interface BasePick {
+  file: string;
+  grade: BaseGrade;
+  /** The commit the file measured (null for a legacy name). */
+  sha: string | null;
+  /** How many commits touching the block lie between the merge-base and the file's commit (0 unless `stale`). */
+  touching: number;
+}
+
+/**
+ * The base file of `files` to compare `block` with, for a branch whose merge-base's first-parent ancestors are `ancestors`
+ * (newest first, the merge-base itself first): the file of the first ancestor that holds the block, graded by whether a commit
+ * touching the block lies before it; else a legacy file of `version`; else null (the committed refs then). A file holding more
+ * blocks than asked for does serve, the one with the fewest first.
+ */
+export function mainBeforePick(files: readonly string[], ancestors: readonly BaseAncestor[], block: string, version: string): BasePick | null {
+  const held = files.map((f) => ({ f, p: parseMainBefore(f) })).filter((x) => x.p?.blocks.includes(block));
+  const fewest = (xs: typeof held) => xs.sort((a, b) => a.p!.blocks.length - b.p!.blocks.length || (a.f < b.f ? -1 : 1))[0];
+  let touching = 0;
+  for (const a of ancestors) {
+    const hit = fewest(held.filter((x) => x.p!.sha !== null && a.sha.toLowerCase().startsWith(x.p!.sha)));
+    if (hit) return { file: hit.f, grade: touching > 0 ? 'stale' : 'exact', sha: hit.p!.sha, touching };
+    if (a.touches) touching++;
+  }
+  const legacy = fewest(held.filter((x) => x.p!.sha === null && x.p!.version === version));
+  return legacy ? { file: legacy.f, grade: 'legacy', sha: null, touching: 0 } : null;
+}
+
+/** The base files `blocks` compare with, one pick a block (a file serving two blocks once): `ancestorsOf` gives each block's ancestors. */
+export function mainBeforePicks(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, blocks: readonly string[]): { block: string; pick: BasePick | null }[] {
+  return blocks.map((block) => ({ block, pick: mainBeforePick(files, ancestorsOf(block), block, version) }));
+}
+
+/** The warning lines of the picks that are not exact: a stale base (a commit touching the block came after it) or a legacy name. */
+export function mainBeforeGradeLines(picks: readonly { block: string; pick: BasePick | null }[]): string[] {
+  const out: string[] = [];
+  for (const { block, pick } of picks) {
+    if (pick?.grade === 'stale') out.push(`  !! the base run of ${block} (${pick.file}) predates ${pick.touching} commit${pick.touching === 1 ? '' : 's'} of main that touch${pick.touching === 1 ? 'es' : ''} it: the comparison includes their effect. \`npm run balance:main\` measures main's head.`);
+    else if (pick?.grade === 'legacy') out.push(`  !! the base run of ${block} (${pick.file}) has no commit in its name: nothing says what it measured, read the comparison with care.`);
+  }
+  return out;
+}
+
+/** The file among `files` that holds exactly `blocks` of the commit `sha`; null when none. */
+export function mainBeforeFile(files: readonly string[], sha: string, blocks: readonly string[]): string | null {
   const want = blocks.join('+');
-  return mainBeforesOf(files, version).find((f) => parseMainBefore(f)!.blocks.join('+') === want) ?? null;
+  return files.find((f) => {
+    const p = parseMainBefore(f);
+    return p?.sha != null && sha.toLowerCase().startsWith(p.sha) && p.blocks.join('+') === want;
+  }) ?? null;
 }
 
 /**
- * The base's snapshots among `files` of every version but the `keep` newest: what `balance:main --prune` deletes. A job's
- * `local/workflow/` comes from a cache that would otherwise carry every version's base for ever (#46); the one before the
- * newest stays for a feature not yet caught up with `main`.
+ * The base's snapshots among `files` (a name and its modification time, the order of the measures) that `balance:main --prune`
+ * deletes: of each block set, all but the `keep` newest measured commits (by version, then time; a legacy name counts as a
+ * commit of its version). A job's `local/workflow/` comes from a cache that would otherwise carry every commit's base for ever
+ * (#46); the one before the newest stays for a feature not yet caught up with `main`. `full-v*.json` is no base: never listed.
  */
-export function staleMainBefores(files: readonly string[], keep = 2): string[] {
-  const held = files.map((f) => ({ f, p: parseMainBefore(f) })).filter((x) => x.p !== null);
-  const versions = [...new Set(held.map((x) => x.p!.version))].sort((a, b) => compareVersions(b, a)).slice(0, keep);
-  return held.filter((x) => !versions.includes(x.p!.version)).map((x) => x.f);
+export function staleMainBefores(files: readonly { name: string; mtime: number }[], keep = 2): string[] {
+  const sets = new Map<string, { name: string; version: string; mtime: number }[]>();
+  for (const f of files) {
+    const p = parseMainBefore(f.name);
+    if (!p) continue;
+    const key = p.blocks.join('+');
+    sets.set(key, [...(sets.get(key) ?? []), { name: f.name, version: p.version, mtime: f.mtime }]);
+  }
+  return [...sets.values()].flatMap((set) => set.sort((a, b) => compareVersions(b.version, a.version) || b.mtime - a.mtime).slice(keep).map((x) => x.name));
 }
 
 /**
- * The blocks of `blocks` that `npm run balance:main` makes by default (MAIN_BEFORE_BLOCKS) and that no base run of
- * `version` among `files` holds: integrate then has no true « before » for them (issue #178).
+ * The blocks of `blocks` that `npm run balance:main` makes by default (MAIN_BEFORE_BLOCKS) and that no base run among `files`
+ * serves (mainBeforePick finds none): integrate then has no true « before » for them (issue #178).
  */
-export function missingMainBefores(files: readonly string[], version: string, blocks: readonly string[]): string[] {
-  const held = new Set(mainBeforesOf(files, version).flatMap((f) => parseMainBefore(f)!.blocks));
-  return blocks.filter((b) => MAIN_BEFORE_BLOCKS.includes(b) && !held.has(b));
+export function missingMainBefores(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, blocks: readonly string[]): string[] {
+  return blocks.filter((b) => MAIN_BEFORE_BLOCKS.includes(b) && mainBeforePick(files, ancestorsOf(b), b, version) === null);
 }
 
 /**
- * The base's files a gate makes itself for `blocks` (the batch gate in a GitHub job, #54), as lists of blocks, one a file: only the
- * blocks no base run of `version` among `files` holds, each default block (MAIN_BEFORE_BLOCKS) in the file of its own that
- * `balance:main` and the workshop look for, the others together.
+ * The base's files a gate makes itself for `blocks` (in a GitHub job, #54), as lists of blocks, one a file: the blocks no exact
+ * base run serves (none, or a stale or legacy one: main's head is measured instead), each default block (MAIN_BEFORE_BLOCKS)
+ * in the file of its own that `balance:main` and the workshop look for, the others together.
  */
-export function mainBeforeSets(files: readonly string[], version: string, blocks: readonly string[]): string[][] {
-  const held = new Set(mainBeforesOf(files, version).flatMap((f) => parseMainBefore(f)!.blocks));
-  const want = blocks.filter((b) => !held.has(b));
+export function mainBeforeSets(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, blocks: readonly string[]): string[][] {
+  const want = blocks.filter((b) => mainBeforePick(files, ancestorsOf(b), b, version)?.grade !== 'exact');
   const rest = want.filter((b) => !MAIN_BEFORE_BLOCKS.includes(b));
   return [...want.filter((b) => MAIN_BEFORE_BLOCKS.includes(b)).map((b) => [b]), ...(rest.length ? [rest] : [])];
 }
 
 /**
- * What integrate prints when the base's run of `missing` is not there for `version`: which files (a default block is one
- * file each), and the command that makes them (a bare `balance:main` makes every default block's file that is missing).
+ * Everything a gate says about the base runs of `blocks`: the picks that are stale or legacy, then the default blocks no base
+ * run serves (named for the merge-base `sha`). Empty when every block has an exact base or is not one `balance:main` makes.
  */
-export function mainBeforeMissingLines(version: string, missing: readonly string[]): string[] {
+export function mainBeforeNotes(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, sha: string, blocks: readonly string[]): string[] {
+  return [...mainBeforeGradeLines(mainBeforePicks(files, ancestorsOf, version, blocks)), ...mainBeforeMissingLines(version, sha, missingMainBefores(files, ancestorsOf, version, blocks))];
+}
+
+/**
+ * What integrate prints when no base run serves `missing`: which files (a default block is one file each, named for the
+ * merge-base `sha`), and the command that makes them (a bare `balance:main` makes every default block's file that is missing).
+ */
+export function mainBeforeMissingLines(version: string, sha: string, missing: readonly string[]): string[] {
   if (!missing.length) return [];
-  const files = missing.map((b) => `local/workflow/${mainBeforeName(version, [b])}`).join(', ');
+  const files = missing.map((b) => `local/workflow/${mainBeforeName(version, sha || '<sha>', [b])}`).join(', ');
   const cmd = `npm run balance:main${missing.every((b) => MAIN_BEFORE_BLOCKS.includes(b)) ? '' : ` -- --blocks ${missing.join(',')}`}`;
   return [
-    `  !! no base run of v${version} for ${missing.join(', ')}: ${files} ${missing.length === 1 ? 'is' : 'are'} missing, so ${missing.length === 1 ? 'it is' : 'they are'} compared with the committed refs only (several versions old: read it as noise).`,
-    `  !! \`${cmd}\` makes ${missing.length === 1 ? 'it' : 'them'} once for every branch on v${version} (about 7 min; it runs on origin/main, so catch up first if main is past v${version}).`,
+    `  !! no base run for ${missing.join(', ')} at this branch's base (${sha.slice(0, 7)}, v${version}): ${files} ${missing.length === 1 ? 'is' : 'are'} missing, so ${missing.length === 1 ? 'it is' : 'they are'} compared with the committed refs only (several versions old: read it as noise).`,
+    `  !! \`${cmd}\` makes ${missing.length === 1 ? 'it' : 'them'} once for every branch on that commit (about 7 min; it runs on origin/main, so catch up first if main is past it).`,
   ];
 }
 

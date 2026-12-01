@@ -91,6 +91,7 @@ jobs:
         with:
           path: |
             local/workflow/main-v*.json
+            local/workflow/full-v*.json
             local/workflow/pipeline-progress.json
           key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: pipeline-workflow-
@@ -190,5 +191,6 @@ jobs:
         with:
           path: |
             local/workflow/main-v*.json
+            local/workflow/full-v*.json
             local/workflow/pipeline-progress.json
           key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}

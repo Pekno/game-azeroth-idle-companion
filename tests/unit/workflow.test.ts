@@ -21,9 +21,13 @@ import {
   lanesOf,
   lockVerdict,
   lockWaitLine,
+  ancestorsFor,
+  mainBeforeGradeLines,
   mainBeforeMissingLines,
+  mainBeforeNotes,
+  mainBeforePick,
+  mainBeforePicks,
   mainBeforeName, mainBeforeSets,
-  mainBeforesOf,
   missingMainBefores,
   nextVersion,
   parseMainBefore,
@@ -128,64 +132,116 @@ describe('workflow: paths, worktrees and ports', () => {
     expect(p).toBeGreaterThanOrEqual(45125);
   });
 
-  it("names the base's balance run by version and blocks, and finds a version's, the fewest blocks first (#170)", () => {
-    expect(mainBeforeName('0.147.0', ['climb'])).toBe('main-v0.147.0-climb.json');
-    expect(mainBeforeName('0.147.0', ['climb', 'pvp'])).toBe('main-v0.147.0-climb+pvp.json');
-    expect(parseMainBefore('main-v0.147.0-climb+pvp.json')).toEqual({ version: '0.147.0', blocks: ['climb', 'pvp'] });
-    expect(parseMainBefore('main-v0.147.0-climb.json.part')).toBeNull();
+  const SHA_A = 'aaaaaaaaaa1111111111111111111111111111aa';
+  const SHA_B = 'bbbbbbbbbb2222222222222222222222222222bb';
+  const SHA_C = 'cccccccccc3333333333333333333333333333cc';
+  /** Ancestors newest first, the merge-base first: `touching` names the shas whose paths call for the block. */
+  const chain = (touching: string[] = [], ...shas: string[]) => (): { sha: string; touches: boolean }[] => shas.map((sha) => ({ sha, touches: touching.includes(sha) }));
+  const nameA = mainBeforeName('0.193.0', SHA_A, ['climb']);
+  const nameB = mainBeforeName('0.193.0', SHA_B, ['climb']);
+
+  it("names the base's balance run by version, commit and blocks (#170)", () => {
+    expect(nameA).toBe('main-v0.193.0@aaaaaaaaaa-climb.json');
+    expect(mainBeforeName('0.193.0', SHA_A, ['climb', 'pvp'])).toBe('main-v0.193.0@aaaaaaaaaa-climb+pvp.json');
+    expect(parseMainBefore('main-v0.193.0@aaaaaaaaaa-climb+pvp.json')).toEqual({ version: '0.193.0', sha: 'aaaaaaaaaa', blocks: ['climb', 'pvp'] });
+    expect(parseMainBefore('main-v0.193.0@aaaaaaaaaa-climb.json.part')).toBeNull();
     expect(parseMainBefore('talent-catchup-before.json')).toBeNull();
-    const files = ['main-v0.146.0-climb.json', 'main-v0.147.0-climb+pvp.json', 'main-v0.147.0-climb.json', 'aide-hint-7427a23.json', 'main-v0.147.0-climb.json.part'];
-    expect(mainBeforesOf(files, '0.147.0')).toEqual(['main-v0.147.0-climb.json', 'main-v0.147.0-climb+pvp.json']);
-    expect(mainBeforesOf(files, '0.148.0')).toEqual([]);
-    // 0.147.1 is a version of its own: a base run of 0.147.0 is not its.
-    expect(mainBeforesOf(files, '0.147.1')).toEqual([]);
+    // A full run of a cut is no base: its own name, never parsed here.
+    expect(parseMainBefore('full-v0.194.0.json')).toBeNull();
+    // The file of one commit and block set, whichever others sit beside it.
+    expect(mainBeforeFile([nameB, 'main-v0.193.0@aaaaaaaaaa-climb+pvp.json', nameA], SHA_A, ['climb'])).toBe(nameA);
+    expect(mainBeforeFile([nameB], SHA_A, ['climb'])).toBeNull();
+    expect(mainBeforeFile(['main-v0.193.0-climb.json'], SHA_A, ['climb'])).toBeNull();
   });
 
-  it('still reads a base run named the legacy way, main-vNN-<blocks>.json, as the version 0.NN.0', () => {
-    expect(parseMainBefore('main-v176-climb.json')).toEqual({ version: '0.176.0', blocks: ['climb'] });
-    expect(parseMainBefore('main-v176-routes.json')).toEqual({ version: '0.176.0', blocks: ['routes'] });
-    expect(parseMainBefore('main-v147-climb+pvp.json')).toEqual({ version: '0.147.0', blocks: ['climb', 'pvp'] });
-    const files = ['main-v176-climb.json', 'main-v176-routes.json', 'main-v0.177.0-climb.json'];
-    expect(mainBeforesOf(files, '0.176.0')).toEqual(['main-v176-climb.json', 'main-v176-routes.json']);
-    expect(mainBeforesOf(files, '0.177.0')).toEqual(['main-v0.177.0-climb.json']);
-    expect(mainBeforeFile(files, '0.176.0', ['climb'])).toBe('main-v176-climb.json');
-    expect(mainBeforeFile(files, '0.177.0', ['climb'])).toBe('main-v0.177.0-climb.json');
-    expect(mainBeforeFile(files, '0.177.0', ['routes'])).toBeNull();
-    // The current base (v176, legacy-named) is complete: nothing is reported missing for it.
-    expect(missingMainBefores(['main-v176-climb.json', 'main-v176-routes.json'], '0.176.0', ['climb', 'routes'])).toEqual([]);
-    // New files are written with the semver name.
-    expect(mainBeforeName('0.176.0', ['climb'])).toBe('main-v0.176.0-climb.json');
+  it('still reads the legacy names (no commit) as sha null: main-v<X.Y.Z>-<blocks>.json and main-vNN-<blocks>.json as 0.NN.0', () => {
+    expect(parseMainBefore('main-v0.148.0-climb.json')).toEqual({ version: '0.148.0', sha: null, blocks: ['climb'] });
+    expect(parseMainBefore('main-v176-climb.json')).toEqual({ version: '0.176.0', sha: null, blocks: ['climb'] });
+    expect(parseMainBefore('main-v176-routes.json')).toEqual({ version: '0.176.0', sha: null, blocks: ['routes'] });
+    expect(parseMainBefore('main-v147-climb+pvp.json')).toEqual({ version: '0.147.0', sha: null, blocks: ['climb', 'pvp'] });
   });
 
-  it("says when the base's run of the climb is missing for the version, and names the command (#178)", () => {
-    const files = ['main-v0.147.0-climb.json', 'main-v0.148.0-pvp.json', 'aide-hint-7427a23.json'];
-    expect(missingMainBefores(files, '0.147.0', ['zone', 'climb'])).toEqual([]);
-    expect(missingMainBefores(files, '0.148.0', ['zone', 'climb'])).toEqual(['climb']);
+  it("picks the base run of the branch's own merge-base: exact, stale with a count, legacy, or none", () => {
+    const touching = [SHA_A]; // the merge-base itself touches the block: its own file still includes it, so it is exact
+    // exact: the first ancestor has a file.
+    expect(mainBeforePick([nameA, nameB], chain(touching, SHA_A, SHA_B)(), 'climb', '0.193.0')).toEqual({ file: nameA, grade: 'exact', sha: 'aaaaaaaaaa', touching: 0 });
+    // exact: a commit before the file's that does not touch the block does not make it stale.
+    expect(mainBeforePick([nameB], chain([], SHA_A, SHA_B)(), 'climb', '0.193.0')).toMatchObject({ file: nameB, grade: 'exact', touching: 0 });
+    // stale: a commit that touches the block lies between the merge-base and the file's commit.
+    expect(mainBeforePick([nameB], chain([SHA_A], SHA_A, SHA_B)(), 'climb', '0.193.0')).toEqual({ file: nameB, grade: 'stale', sha: 'bbbbbbbbbb', touching: 1 });
+    expect(mainBeforePick([mainBeforeName('0.193.0', SHA_C, ['climb'])], chain([SHA_A, SHA_B], SHA_A, SHA_B, SHA_C)(), 'climb', '0.193.0')).toMatchObject({ grade: 'stale', touching: 2 });
+    // the newest file wins over an older one, whatever the order of the directory listing.
+    expect(mainBeforePick([nameB, nameA], chain([], SHA_A, SHA_B)(), 'climb', '0.193.0')?.file).toBe(nameA);
+    // a file that holds more blocks serves, the one with the fewest first.
+    const both = mainBeforeName('0.193.0', SHA_A, ['climb', 'routes']);
+    expect(mainBeforePick([both], chain([], SHA_A)(), 'routes', '0.193.0')?.file).toBe(both);
+    expect(mainBeforePick([both, nameA], chain([], SHA_A)(), 'climb', '0.193.0')?.file).toBe(nameA);
+    // a file of a commit not among the ancestors (another branch's base, a later main) is not the branch's.
+    expect(mainBeforePick([nameB], chain([], SHA_A, SHA_C)(), 'climb', '0.193.0')).toBeNull();
+    // legacy: a commit-less file of the current version, only when no commit-named file serves; never another version's.
+    expect(mainBeforePick(['main-v0.193.0-climb.json'], chain([], SHA_A)(), 'climb', '0.193.0')).toEqual({ file: 'main-v0.193.0-climb.json', grade: 'legacy', sha: null, touching: 0 });
+    expect(mainBeforePick(['main-v0.193.0-climb.json'], chain([], SHA_A)(), 'climb', '0.194.0')).toBeNull();
+    expect(mainBeforePick(['main-v0.193.0-climb.json', nameB], chain([], SHA_A, SHA_B)(), 'climb', '0.193.0')?.grade).toBe('exact');
+    // none, and no ancestors at all (no origin/main): the committed refs then.
+    expect(mainBeforePick([], chain([], SHA_A)(), 'climb', '0.193.0')).toBeNull();
+    expect(mainBeforePick([nameA], [], 'climb', '0.193.0')).toBeNull();
+  });
+
+  it('marks the ancestors a block cares about by scopeOf, and says what a stale or legacy base costs', () => {
+    const commits = [
+      { sha: SHA_A, paths: ['docs/sim.md'] },
+      { sha: SHA_B, paths: ['src/sim/loot.ts'] },
+    ];
+    expect(ancestorsFor(commits, 'climb')).toEqual([{ sha: SHA_A, touches: false }, { sha: SHA_B, touches: true }]);
+    expect(ancestorsFor(commits, 'routes')).toEqual([{ sha: SHA_A, touches: false }, { sha: SHA_B, touches: false }]);
+    const picks = mainBeforePicks([mainBeforeName('0.193.0', SHA_C, ['climb']), 'main-v0.193.0-routes.json'], (b) => ancestorsFor([...commits, { sha: SHA_C, paths: [] }], b), '0.193.0', ['climb', 'routes']);
+    expect(picks.map((p) => p.pick?.grade)).toEqual(['stale', 'legacy']);
+    const lines = mainBeforeGradeLines(picks).join('\n');
+    expect(lines).toContain('base run of climb');
+    expect(lines).toContain('predates 1 commit of main that touches it');
+    expect(lines).toContain('base run of routes');
+    expect(lines).toContain('no commit in its name');
+    expect(mainBeforeGradeLines([{ block: 'climb', pick: { file: nameA, grade: 'exact', sha: 'aaaaaaaaaa', touching: 0 } }, { block: 'zone', pick: null }])).toEqual([]);
+  });
+
+  it("says when the base's run of the climb is missing for the merge-base, and names the command (#178)", () => {
+    const one = chain([], SHA_A);
+    const files = [nameA, mainBeforeName('0.193.0', SHA_B, ['pvp']), 'aide-hint-7427a23.json'];
+    expect(missingMainBefores(files, one, '0.193.0', ['zone', 'climb'])).toEqual([]);
+    expect(missingMainBefores([mainBeforeName('0.193.0', SHA_B, ['climb'])], one, '0.193.0', ['zone', 'climb'])).toEqual(['climb']);
     // Only what balance:main makes by default: a light block never asks for a base run.
-    expect(missingMainBefores(files, '0.148.0', ['zone', 'combat'])).toEqual([]);
-    expect(mainBeforeMissingLines('0.147.0', [])).toEqual([]);
-    const text = mainBeforeMissingLines('0.148.0', ['climb']).join('\n');
-    expect(text).toContain('local/workflow/main-v0.148.0-climb.json is missing');
+    expect(missingMainBefores(files, one, '0.193.0', ['zone', 'combat'])).toEqual([]);
+    expect(missingMainBefores(files, one, '0.193.0', ['routes', 'climb'])).toEqual(['routes']);
+    expect(mainBeforeMissingLines('0.193.0', SHA_A, [])).toEqual([]);
+    const text = mainBeforeMissingLines('0.193.0', SHA_A, ['climb']).join('\n');
+    expect(text).toContain('local/workflow/main-v0.193.0@aaaaaaaaaa-climb.json is missing');
     expect(text).toContain('`npm run balance:main`');
     expect(text).not.toContain('--blocks');
     // The routes are a default block too, in a file of their own: a bare balance:main makes each one missing.
-    expect(missingMainBefores(files, '0.147.0', ['routes', 'climb'])).toEqual(['routes']);
-    const both = mainBeforeMissingLines('0.148.0', ['climb', 'routes']).join('\n');
-    expect(both).toContain('local/workflow/main-v0.148.0-climb.json, local/workflow/main-v0.148.0-routes.json are missing');
+    const both = mainBeforeMissingLines('0.193.0', SHA_A, ['climb', 'routes']).join('\n');
+    expect(both).toContain('local/workflow/main-v0.193.0@aaaaaaaaaa-climb.json, local/workflow/main-v0.193.0@aaaaaaaaaa-routes.json are missing');
     expect(both).toContain('`npm run balance:main` makes them');
+    // One list for a gate: the stale ones first, then what is missing.
+    const notes = mainBeforeNotes([mainBeforeName('0.193.0', SHA_B, ['climb'])], chain([SHA_A], SHA_A, SHA_B), '0.193.0', SHA_A, ['climb', 'routes']);
+    expect(notes[0]).toContain('predates 1 commit');
+    expect(notes.join('\n')).toContain('main-v0.193.0@aaaaaaaaaa-routes.json is missing');
   });
 
-  it("names the base's files the batch gate makes itself: what no run holds, the default blocks each in its own file (#54)", () => {
+  it("names the base's files a gate makes itself: what no exact run holds, the default blocks each in its own file (#54)", () => {
     const blocks = ['zone', 'combat', 'climb', 'bosses', 'routes'];
-    expect(mainBeforeSets([], '0.177.0', blocks)).toEqual([['climb'], ['routes'], ['zone', 'combat', 'bosses']]);
-    expect(mainBeforeSets(['pipeline-progress.json', 'main-v0.176.0-climb.json'], '0.177.0', ['climb'])).toEqual([['climb']]);
+    const one = chain([], SHA_A);
+    expect(mainBeforeSets([], one, '0.193.0', blocks)).toEqual([['climb'], ['routes'], ['zone', 'combat', 'bosses']]);
+    expect(mainBeforeSets(['pipeline-progress.json', nameB], one, '0.193.0', ['climb'])).toEqual([['climb']]);
     // A base that is there is not made again, whichever file holds the block.
-    const held = ['main-v0.177.0-climb.json', 'main-v0.177.0-zone+combat.json'];
-    expect(mainBeforeSets(held, '0.177.0', blocks)).toEqual([['routes'], ['bosses']]);
-    expect(mainBeforeSets([...held, 'main-v0.177.0-routes.json', 'main-v0.177.0-bosses.json'], '0.177.0', blocks)).toEqual([]);
+    const held = [nameA, mainBeforeName('0.193.0', SHA_A, ['zone', 'combat'])];
+    expect(mainBeforeSets(held, one, '0.193.0', blocks)).toEqual([['routes'], ['bosses']]);
+    expect(mainBeforeSets([...held, mainBeforeName('0.193.0', SHA_A, ['routes']), mainBeforeName('0.193.0', SHA_A, ['bosses'])], one, '0.193.0', blocks)).toEqual([]);
+    // A stale base is measured again on main's head, and a legacy one too.
+    expect(mainBeforeSets([nameB], chain([SHA_A], SHA_A, SHA_B), '0.193.0', ['climb'])).toEqual([['climb']]);
+    expect(mainBeforeSets(['main-v0.193.0-climb.json'], one, '0.193.0', ['climb'])).toEqual([['climb']]);
     // The file it writes is read back as the base of its blocks.
-    const name = mainBeforeName('0.177.0', ['zone', 'combat', 'bosses']);
-    expect(mainBeforeSets([name], '0.177.0', ['zone', 'combat', 'bosses'])).toEqual([]);
+    const name = mainBeforeName('0.193.0', SHA_A, ['zone', 'combat', 'bosses']);
+    expect(mainBeforeSets([name], one, '0.193.0', ['zone', 'combat', 'bosses'])).toEqual([]);
   });
 
   it('writes an empty fragment for a new worktree, and keeps the one its base branch already holds (#173)', () => {
@@ -793,13 +849,21 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
   });
 });
 
-describe("workflow: the cache keeps the newest versions' base climb (#46)", () => {
-  it('names the bases of every version but the two newest, legacy names included', () => {
-    const files = ['main-v0.177.0-climb.json', 'main-v0.177.0-routes.json', 'main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json', 'pipeline-progress.json', 'fanout-abc1234.json'];
-    expect(staleMainBefores(files)).toEqual(['main-v175-climb.json', 'main-v0.174.0-routes.json']);
-    expect(staleMainBefores(files, 1)).toEqual(['main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json']);
-    expect(staleMainBefores(['main-v0.177.0-climb.json', 'pipeline-progress.json'])).toEqual([]);
+describe("workflow: the cache keeps the newest measured commits' base runs (#46)", () => {
+  it('names the bases of every commit but the two newest of each block set, legacy names included, and leaves a full run alone', () => {
+    const f = (name: string, mtime: number) => ({ name, mtime });
+    const a = 'main-v0.193.0@aaaaaaaaaa-climb.json';
+    const b = 'main-v0.193.0@bbbbbbbbbb-climb.json';
+    const c = 'main-v0.192.0@cccccccccc-climb.json';
+    const files = [f(c, 10), f(a, 30), f('main-v176-climb.json', 5), f(b, 20), f('main-v0.193.0@aaaaaaaaaa-routes.json', 30), f('full-v0.193.0.json', 1), f('pipeline-progress.json', 1), f('fanout-abc1234.json', 1)];
+    expect(staleMainBefores(files)).toEqual([c, 'main-v176-climb.json']);
+    expect(staleMainBefores(files, 1)).toEqual([b, c, 'main-v176-climb.json']);
+    // Two commits of one version: the later measured stays first.
+    expect(staleMainBefores([f(a, 1), f(b, 2), f('main-v0.193.0@dddddddddd-climb.json', 3)])).toEqual([a]);
+    expect(staleMainBefores([f(a, 1), f('pipeline-progress.json', 1)])).toEqual([]);
     expect(readFileSync('.github/workflows/pipeline-runner.yml', 'utf8')).toContain('main-before.ts --prune');
+    // The cache keeps the full runs of the cuts beside the bases.
+    expect(readFileSync('.github/workflows/pipeline-runner.yml', 'utf8')).toContain('local/workflow/full-v*.json');
   });
 
   it('says a failed step instead of throwing it (the main checkout that cannot fast-forward, #43)', () => {
