@@ -155,3 +155,56 @@ test('the guild window’s « Classement » tab ranks the hero’s guild among t
   }
   expect(errors).toEqual([]);
 });
+
+test('a courted member shows the minutes on the row and « Lui parler » in the pane', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript((s) => {
+    if (sessionStorage.getItem('e2e-seeded')) return;
+    localStorage.clear();
+    localStorage.setItem('groupe-aleatoire-v4', JSON.stringify(s));
+    sessionStorage.setItem('e2e-seeded', '1');
+  }, save);
+  await page.goto('/?seed=42');
+  await expect(async () => {
+    if (await page.locator('#login').isVisible()) await page.keyboard.press('Shift');
+    await expect(page.locator('#charselect')).toBeVisible({ timeout: 400 });
+  }).toPass({ timeout: 90_000, intervals: [100] });
+  if (await page.locator('#notesVeil').isVisible()) await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tracker')).toContainText('Quêtes', { timeout: 60_000 });
+  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+
+  const name = await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    Object.assign(g.player.guild, { founded: true, name: 'Les Égarés' });
+    g.player.gold = 100_000;
+    const m = {
+      name: 'Hésitante', cls: 'Mage', race: 'humain', gender: 'f', role: 'dps', traits: [], known: [], level: 30, gs: 200, loyalty: 25, since: Date.now(),
+    };
+    g.player.guild.members.push(m);
+    g.player.guild.courtship = { name: m.name, by: 'Les Veilleurs', left: 52 * 60_000 };
+    g.touch('guild');
+    return m.name;
+  });
+  await page.evaluate(() => (window as any).__ga.toggleWin('wGuild'));
+  for (const w of [1152, 1512]) {
+    await page.setViewportSize({ width: w, height: 648 });
+    const row = page.locator('#wGuild .grow.courted');
+    await expect(row).toHaveCount(1);
+    await expect(row.locator('.gcourt')).toHaveText('52 min');
+    if (!(await row.evaluate((e) => e.classList.contains('on')))) await row.click();
+    const pane = page.locator('#wGuild .gpanei');
+    await expect(pane).toContainText('Offre de « Les Veilleurs »');
+    await expect(pane).not.toContainText('Trop tard');
+    await expect(page.locator('#wGuild [data-talk]')).toBeEnabled();
+    await page.screenshot({ path: `${SHOTS}/25-guild-courted-${w}.png` });
+  }
+  await page.locator('#wGuild [data-talk]').click();
+  await expect.poll(() => page.evaluate((n) => (window as any).__ga.game.member(n).loyalty, name)).toBe(35);
+  await expect(page.locator('#wGuild [data-talk]')).toBeDisabled();
+  await expect(page.locator('#wGuild .gpanei')).toContainText('déjà parlé');
+  await page.screenshot({ path: `${SHOTS}/25-guild-courted-talked.png` });
+  expect(errors).toEqual([]);
+});

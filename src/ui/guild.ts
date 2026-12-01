@@ -143,6 +143,7 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
   // « Masquer hors ligne »: the list leaves the offline out (the picked one stays in the pane), the info box counts them.
   const hidden = g.settings.hideOffline ? M.filter(offline).length : 0;
   const shown = hidden ? M.filter((m) => !offline(m)) : M;
+  const courtship = p.guild.courtship;
   const rows = shown.length
     ? sorted(g, shown, sort).map((m) => {
         const col = classColor(g.content, m.cls);
@@ -152,14 +153,18 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
         const ilvl = m.gear ? averageItemLevel(g.content, m.gear) : 0;
         const rec = recommendedGs(m.level);
         const trial = founded && m.trial;
+        const court = founded && courtship?.name === m.name ? courtship : null;
+        const rowTip = court ? `${state}. Courtisé par « ${court.by} » : décision dans ${Math.max(1, Math.ceil(court.left / 60_000))} min` : trial ? `${state}. À l’essai : titularise-le pour qu’il compte dans la renommée de tes donjons de guilde.` : state;
         return (
-          `<button class="grow${m === sel ? ' on' : ''}${st.cls}${trial ? ' trial' : ''}" data-gsel="${esc(m.name)}" title="${esc(trial ? `${state}. À l’essai : titularise-le pour qu’il compte dans la renommée de tes donjons de guilde.` : state)}">${rowGlow()}` +
+          `<button class="grow${m === sel ? ' on' : ''}${st.cls}${trial ? ' trial' : ''}${court ? ' courted' : ''}" data-gsel="${esc(m.name)}" title="${esc(rowTip)}">${rowGlow()}` +
           `<span class="gn"><img class="por" src="${heroFace(g.content, m)}" alt="" title="${race ? esc(raceName(race, m.gender)) : ''}"><b style="color:${col}">${esc(m.name)}</b>${trial ? '<span class="gtri" title="À l’essai"></span>' : ''}${traitMark(g, m)}${p.companion === m.name ? imPx('mapParty') : ''}</span>` +
           `<span class="gc">${classMedal(g.content, m.cls, m.gender, 12)}${esc(className(g.content, m.cls, m.gender))}</span>` +
           `<span class="gl" title="${esc(levelTip(g, m))}">${m.level}</span>` +
           `<span class="gl"><span style="color:${gsColor(m.gs, rec)}" title="${esc(`Conseillé à son niveau : ${rec}.${ilvl ? ` Niveau d’objet moyen : ${Math.round(ilvl)}.` : ''}`)}">${m.gs}</span></span>` +
           `<span class="gl" title="${esc(MASTERY_TIP)}">${shownOf(m).cell}</span>` +
-          `<span class="gy" title="Loyauté ${Math.round(m.loyalty)}">${loyaltyBar(m)}</span></button>`
+          (court
+            ? `<span class="gy gcourt" title="${esc(`Loyauté ${Math.round(m.loyalty)}. Courtisé par « ${court.by} »`)}">${Math.max(1, Math.ceil(court.left / 60_000))} min</span></button>`
+            : `<span class="gy" title="Loyauté ${Math.round(m.loyalty)}">${loyaltyBar(m)}</span></button>`)
         );
       }).join('')
     : `<div class="gnone">${M.length ? 'Tous les membres sont hors ligne : décoche « Masquer hors ligne » pour les voir.' : founded ? NONE : NO_RECRUIT}</div>`;
