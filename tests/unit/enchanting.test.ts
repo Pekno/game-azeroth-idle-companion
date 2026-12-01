@@ -676,21 +676,25 @@ describe('the save', () => {
   });
 
   it('a hero with no enchantment and no Enchanting plays the same with the craft on or off (the fingerprint has no trace of it)', () => {
-    const run = (enabled: readonly string[], seed: number): string => {
+    const run = (enabled: readonly string[], seed: number): Record<string, unknown> => {
       const saved = CONFIG.crafting.enabled;
       (CONFIG.crafting as { enabled: readonly string[] }).enabled = enabled;
       try {
         const g = new Game({ content: CONTENT, seed, save: { ...defaultSave(CONTENT), level: 8 } });
         simulate(g, 20 * MIN, { acceptInvites: true });
-        // (The guild members' own crafts follow the enabled list: that key is theirs, the hero's play is what is compared.)
-        const { memberCrafts: _members, ...hero } = JSON.parse(fingerprint(g));
-        return JSON.stringify(hero);
+        return JSON.parse(fingerprint(g));
       } finally {
         (CONFIG.crafting as { enabled: readonly string[] }).enabled = saved;
       }
     };
     const all = ['blacksmithing', 'leatherworking', 'tailoring', 'smelting', 'alchemy', 'enchanting'];
-    for (const seed of [1, 2, 3]) expect(run(all, seed)).toBe(run(all.filter((c) => c !== 'enchanting'), seed));
+    for (const seed of [1, 2, 3]) {
+      // Whole fingerprints: Enchanting leaves the members' crafts as they are too, apart from the member's own enchanters, which `memberCrafts` alone carries.
+      const { memberCrafts: a, ...on } = run(all, seed);
+      const { memberCrafts: b, ...off } = run(all.filter((c) => c !== 'enchanting'), seed);
+      expect(on).toEqual(off);
+      expect(a === undefined).toBe(b === undefined);
+    }
   });
 
   it('a journal of enchants, a disenchant and a mantle replays to the same game', () => {

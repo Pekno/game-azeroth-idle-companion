@@ -25,6 +25,6 @@
 
 ## Measured
 
-- Shares: the unit test over 2,000 names checks 40-50 % of people have at least one craft (≈ 12 % per craft, ≈ 5 of each in a roster of 40).
+- Shares: the unit test over 2,000 names checks ≈ 52 % of people have at least one craft (0.4 × 0.65 with no gatherer plus 0.4 × 0.65 with one, none with two; the plan's 40-50 % was an arithmetic slip; ≈ 12 % per craft, ≈ 5 of each in a roster of 40).
 - Rise: 4 points an hour online at pace 1, so a level-35 member goes from 175 to 300 in ≈ 31 h online; a member recruited at 60 starts at 300.
 - Transmutes: ≈ 3.5 a week of game time per alchemist (arithmetic: the pilot places no order); the batch gate's blocks (`climb`, `guild`, `professions`, `reputation`) are expected to read as main's, and this run measured none.
