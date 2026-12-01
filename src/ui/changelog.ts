@@ -28,6 +28,30 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.192.0',
+    date: '2026-12-01',
+    title: 'Ta guilde vit : artisans, soirées raid au calendrier, classement et rivales',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Les gens du monde ont des métiers de fabrication : ils sont affichés sur la fiche des membres, des recrues à l’essai, des contacts et des candidats, avec leur niveau et leur façon de progresser.',
+          'Un filtre par métier dans la fenêtre de guilde et dans « Recrutement ».',
+          '« Guilde » dans Fabrication (T) : commande à un artisan de ta guilde avec tes propres réactifs, sans frais. Il fabrique avec sa propre recharge et livre à ta prochaine nuit en ville, même pendant ton absence.',
+          'Les plans de ton sac se confient à un artisan de la guilde qui peut les apprendre (« Plans à confier »), et « Suivre » garde les réactifs d’une recette de la vente de l’aubergiste.',
+          'La fenêtre de guilde a un quatrième onglet, « Classement » : les guildes de ta faction, classées chaque semaine selon les boss de raid tombés, avec la tienne.',
+          'Les autres guildes courtisent désormais les membres peu loyaux : tu es prévenu, et tu peux leur parler (« Lui parler », +10 loyauté pour 5 po) avant qu’ils décident, sous l’heure.',
+          'À ton retour, le résumé dit quel membre a rejoint une autre guilde.',
+          'L’onglet « Calendrier » de la fenêtre de guilde remplace « Raid » : planifie une soirée raid jusqu’à 4 semaines à l’avance, chaque semaine si tu veux.',
+          'Pendant la soirée (3 h, dès 10 min avant l’heure), les membres inscrits sont connectés : le raid est mieux garni.',
+          'Un message et une invitation te proposent de lancer le raid ; rien ne démarre tout seul.',
+          'Une soirée manquée ne coûte rien, reste visible dans le calendrier et est racontée à ton retour.',
+          'Un clic sur l’horloge de la minicarte ouvre le calendrier.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.191.0',
     date: '2026-12-01',
     title: 'Ta Tenue de donjon se complète de bleus des donjons 55-60',
