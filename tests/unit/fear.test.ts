@@ -123,30 +123,44 @@ describe('Fear makes a monster run', () => {
     expect(focusFoe(f)).not.toBe(t);
   });
 
-  it('a dispel or a blow that takes the fear off brings the monster back early, and no stale event ends a later run', () => {
+  it('a dispel after the escape brings the monster back early, rolls once, and a stale end does not end a later run', () => {
     const { f, t, w } = feared();
     w.rotation = [];
-    const fear = t.auras.find((x) => x.kind === 'fear')!;
-    f.advance(t.fleeFrom! + 1000);
-    (f as unknown as { unaura(u: Unit, a: unknown): void }).unaura(t, fear);
-    (f as unknown as { releaseStun(u: Unit): void }).releaseStun(t);
+    const api = f as unknown as { unaura(u: Unit, a: unknown): void; releaseStun(u: Unit): void; addAura(...x: unknown[]): void };
+    const t0 = t.fleeFrom!;
+    const oldEnd = t.fleeUntil!;
+    f.advance(t0 + CR.escapeMs + 10);
+    expect(t.away).toBe(true);
+    api.unaura(t, t.auras.find((x) => x.kind === 'fear')!);
+    api.releaseStun(t);
     expect(t.fleeUntil).toBe(f.now);
     expect(t.fleeFrom).toBeUndefined();
     expect(t.away).toBeFalsy();
-    const before = f.log.length;
-    f.advance(f.now + FEAR.durationMs + 1000);
-    expect(t.fleeFrom).toBeUndefined();
-    expect(t.away).toBeFalsy();
-    expect(f.log.slice(before).filter((r) => r.kind === 'reinforce' || r.kind === 'flee')).toHaveLength(0);
+    const reinf = recs(f, 'reinforce').length;
+    expect(reinf).toBe(t.reinforce ? 1 : 0);
+    // A second fear starts a later run; the first run's old end event must not end it.
+    api.addAura(w, t, FEAR, 0, FEAR.effects[0], 0);
+    const second = t.fleeUntil!;
+    expect(second).toBeGreaterThan(f.now);
+    expect(second).toBeGreaterThan(oldEnd - 1);
+    f.advance(oldEnd + 50);
+    expect(t.fleeUntil).toBe(second);
+    expect(t.fleeFrom).toBeDefined();
+    expect(recs(f, 'reinforce').length).toBe(reinf);
   });
 
-  it('a life-threshold flee during a fear leaves its end alone, and a dispel still brings it back', () => {
-    const { f, t } = feared();
+  it('a life-threshold flee during a fear leaves its end alone, and ending the fear brings the monster back', () => {
+    const { f, t, w } = feared();
+    w.rotation = [];
     const end = t.fleeUntil!;
     t.creature = { ...t.creature!, flee: 100 };
     (f as unknown as { lowLife(u: Unit): void }).lowLife(t);
     expect(t.fleeUntil).toBe(end);
     expect(t.fled).toBeUndefined();
+    (f as unknown as { unaura(u: Unit, a: unknown): void }).unaura(t, t.auras.find((x) => x.kind === 'fear')!);
+    (f as unknown as { releaseStun(u: Unit): void }).releaseStun(t);
+    expect(t.fleeUntil).toBe(f.now);
+    expect(t.fleeFrom).toBeUndefined();
   });
 
   it('a monster killed in the window never escapes', () => {
@@ -180,7 +194,7 @@ describe('Fear makes a monster run', () => {
 });
 
 describe('Psychic Scream on monsters', () => {
-  it('starts one run for each monster, each with its own roll', () => {
+  it('starts one run for each monster', () => {
     const PS = rankOf('Prêtre', 'Psychic Scream');
     const pr = hero('Prêtre', L, 'dps', ['Psychic Scream'], 'pr');
     const mobs = [tough('a'), tough('b'), tough('c')];

@@ -794,6 +794,8 @@ class FightImpl implements Fight {
     if (running) {
       // (Already running: a later fear only lengthens the run; the old end event finds `fleeUntil` later and is dropped.)
       if (u.escaped) u.awayUntil = u.fleeUntil;
+      // (A run that was shorter than the window had no fleeOut; one lengthened past it gets its own now. A duplicate is dropped by onFleeOut.)
+      else if (u.fleeFrom !== undefined && u.fleeFrom + K.creature.escapeMs >= this.now && u.fleeFrom + K.creature.escapeMs < u.fleeUntil) this.sched(u.fleeFrom + K.creature.escapeMs, 'fleeOut', u);
       this.sched(u.fleeUntil, 'fleeEnd', u);
       return;
     }
@@ -819,7 +821,7 @@ class FightImpl implements Fight {
    * reinforcement roll is made on the fleer's own branch stream (a rare comes back alone). A monster killed inside the window never gets here.
    */
   private onFleeOut(u: Unit): void {
-    if (!u.alive || this.over || u.fleeFrom === undefined || (u.fleeUntil ?? 0) <= this.now || this.now !== u.fleeFrom + K.creature.escapeMs) return;
+    if (!u.alive || this.over || u.fleeFrom === undefined || (u.fleeUntil ?? 0) <= this.now || u.escaped || this.now !== u.fleeFrom + K.creature.escapeMs) return;
     u.away = true;
     u.awayUntil = u.fleeUntil;
     u.escaped = true;
