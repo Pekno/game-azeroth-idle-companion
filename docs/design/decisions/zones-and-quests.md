@@ -116,6 +116,10 @@ Part of the design docs (docs/design.md).
   A partner down with the hero standing and no rezzer keeps today's still scene and the partner's 2.4 s walk-in; a rezzer raises them one at a time, 10 s each (issue #6) with no ghost run.
   « camera should follow the player ghost when he is coming back to its body, and it should go the same pace as when the player leaves or goes into journey, it should take the same time to go to that point. Except night elves which passive is a faster ghost. »
   29 Nov 2026 (issue #68; the Game Designer on autopilot approved the plan).
+- Collector's Edition voucher quests are left out (only box owners had them): each starting zone's « Welcome! » (5841, 5842, 5843, 5847), matched by its given gift-voucher item, never by the name alone.
+  30 Nov 2026 (the owner, issue #9; the extension to every starting zone is the planner's, accepted by the Game Designer on autopilot).
+- A quest whose item another kept quest of its zone hands out (or makes from) has that quest as a prerequisite (`needs` becomes `prev`): an ordering the sim needs because the hero must hold the item, not a Classic gate. Same zone only.
+  30 Nov 2026 (Game Designer, autopilot, #9).
 
 ## Rejected
 

@@ -18,8 +18,8 @@ Part of the UI and rendering docs (docs/ui.md).
   against a melee victim it holds (a monster that stood back or fled comes in to its spot).
   A Stoneclaw totem (`totem:<owner>:earth`) is such a victim: the monster walks to its spot + reach (`FightIn.totems`) and faces it (2026-11-29, issue #13).
   **Ranged**: it steps `STAND_BACK` (24 px, never past x 300) behind its spot over `STEP_BACK_MS` and holds there, whoever its victim is; to melee it eases in over `closeMs`.
-  **Flee**: it runs right `FLEE_PX` (40 px) at `FLEE_SPEED` (0.05 px/ms), mills about within `MILL_PX` of there on cosmetic `fxRng` (never a sim stream), and when the engine's flee ends (`mode` back) walks back to its place over `closeMs`;
-  `FoeAct.fleeing` runs 0..1 over `CONFIG.combat.creature.fleeMs`.
+  **Flee**: it runs right, from its shift to past the canvas's right edge (the live view width), in exactly `CONFIG.combat.creature.escapeMs` from the `flee` record, stays off screen while the sim says `away` (no plate, no target), and when the engine's flee ends (`mode` back) walks in from the right edge to its place, with its reinforcements;
+  `FoeAct.fleeing` runs 0..1 over `escapeMs`.
   A fallen monster lies where it fell.
   `FoeAct.walking`, `trod` (the ground it covered, summed per monster) and `right` are per monster.
   **A melee member runs to the monster they fight** (`ownFoe`: their unit's target through `FightIn.victim`, the front monster when it is down or they fight none), and follows a fleeing one (`chase`) at up to `RUN_SPEED`, never in a jump.
@@ -96,7 +96,7 @@ Part of the UI and rendering docs (docs/ui.md).
     The fight is over on screen (`after` counted, the melee walking back, the poses at rest) only once the engine has won **and** no record is still on its way: the walk back runs from that `after` (`backFrom`) over the rest of it, in the arena;
     in the zone (`FightIn.stay`, 2026-11-02, the owner: « make the character go back to their original spot instead of teleporting back to it ») the melee hold where they stood through the short fall (`dieMs`), and `drawZone` keeps their party-moves spot on the fight's `act.x`, so once the frame is gone they walk to their slot at `SLOT_SPEED`, facing it;
     a body of a long fight fades on the same clock (`corpseAlpha(fa.since)`), in the zone and in the arena (no blinking out);
-    the zone and the arena draw `fa.x` for the body, shadow, plate (a patrol's join offset in the arena stays).
+    the zone and the arena draw `fa.x` for the body, shadow, plate (a patrol's join offset in the arena stays; its members are `patrolOf(r, f)`'s creatures).
     A leeroy runs ahead, an AFK member stands grey.
   - **The dungeons' arena** plays the same choreography: one `Choreo` (`ViewState.choreo`) follows the fight on screen, the zone's or the run's (`choreoOf(app)`);
     the arena's pseudo-choreography (`render/arena-choreo.ts`: `ArenaChoreo`, `CYCLE`, `FOE_MS`, `blowTempo`, `lifeCurve`) is gone, and so are its drawn blows: the bar's presses come from the records in a run too (`drawArena` fills `ViewState.presses`).
@@ -158,3 +158,9 @@ Part of the UI and rendering docs (docs/ui.md).
   The group stands on its usual slots, a ten's or a raid's other seats in the shaded crowd; the `FightIn` has its own `id` (renewed at each `Run.restSeq`, so nothing of a wipe's fallen is left), `t: r.t`, `after: 0`, and the bars follow the Mates' life.
   A member with a mend under way is drawn by the choreography's `cast` act (the healers' `cast` and `heal` records, read from `restSeq`, play the fight's own heal effects and numbers); anyone else sits by `render/rest-pose.ts mealPose`, the helper the zone's camp shares (the hero eats and drinks while their meal gives, alternating every 2600 ms; others eat under 100 life, a mana user drinks under 100 mana).
   A healer who stopped casting stays standing `REST_HOLD_MS` (600 ms) before it sits, so no flicker; pets stand idle.
+
+## The look a foe wears
+
+A creature with several client models (`displays`) or weapons (`equip`) is drawn in one **look** (`render/foe-looks.ts`, `pickLook` of `content/displays.ts`): a hash of the encounter's seed and the foe's slot, never an `Rng` stream. On the road the seed is `game.zone.outing`, which `foreseePack` reads too; but the sim moves it at the kill while the screen still plays the fight and its corpses, so `zoneFoeSpec(game, mob, slot, fight)` pins the step the fight was first seen at (a `WeakMap` on the fight object): the pack walking up, the fight, its corpses and the target frame show the same look foe by foe (`zoneFoeSpec`, `aheadFoeSpec`). A run's patrol still to come is drawn through `runFoeSpec` too. In a run the seed is `run.seed` mixed with the fight node's index on the route (`runFightSeed`; `runFoeSpec`, used by `foeSpecAt`). `FoeSpec.look` carries the key and `foeKey(f)` (`look ?? display`) names its sheet; sizes and slots keep the first look (`slots.ts`).
+
+- **The flee's exit and return** (issue #10, `render/combat.ts placeFoes`): a fleeing monster no longer mills about: its speed takes it from its place past the right edge of the view (`FOE_MAX_X` plus its width, from the live view width, so 384 to 504 px) in exactly `escapeMs` from the `flee` record. The melee who chase it stop at their reach of the edge and walk back. While the sim says it is `away` it is off the canvas, with no plate, target frame or selection (as a boss that is away); at `fleeUntil` it walks in from the right edge to its place, its reinforcements (new `foeIds`) entering beside it by the path the patrol's units take. `FoeAct.fleeing` runs 0..1 over `escapeMs`.

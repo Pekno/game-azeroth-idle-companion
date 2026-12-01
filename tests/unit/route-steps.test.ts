@@ -12,6 +12,29 @@ const spawn = (guid: number, cx: number, cy: number, f = 0, entry = 1, share = 1
 const pt = (k: 'start' | 'boss' | 'step' | 'chest', x: number, y: number, f = 0, extra: Record<string, unknown> = {}) => ({ k, x, y, f, ...extra }) as RouteEntry['route'][number];
 const base = (route: RouteEntry['route']): RouteEntry => ({ route, graveyard: { x: 5, y: 5, f: 0 } });
 
+describe('a real patroller (issue #37)', () => {
+  const trash = [spawn(1, 100, 100), { ...spawn(2, 104, 100), patrol: true as const }, spawn(3, 200, 100)];
+  const route = (extra: Record<string, unknown> = {}) => base([pt('start', 10, 10), pt('step', 100, 100, 0, extra), pt('boss', 200, 100, 0, { entry: 9 }), pt('chest', 210, 100)]);
+
+  it('is not pulled by a step radius, and is not left out either', () => {
+    const r = stepPacks(route(), trash, regions, 10);
+    expect(r.per.get(1)).toEqual([1]);
+    expect(r.owner.has(2)).toBe(false);
+    expect(r.left).toEqual([3]);
+  });
+
+  it('is not pulled by an add', () => {
+    const r = stepPacks(route({ add: [2] }), trash, regions, 10);
+    expect(r.per.get(1)).toEqual([1]);
+    expect(r.owner.has(2)).toBe(false);
+  });
+
+  it('keeps its guid valid in add and drop', () => {
+    const e = route({ add: [2], drop: [2] });
+    expect(checkEntry(e, [9], 1, new Set([1, 2, 3]))).toEqual([]);
+  });
+});
+
 describe('what a step pulls', () => {
   const trash = [spawn(1, 100, 100), spawn(2, 108, 100), spawn(3, 130, 100), spawn(4, 100, 100, 1), spawn(5, 250, 150)];
 

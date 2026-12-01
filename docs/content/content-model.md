@@ -3,6 +3,8 @@
 Part of the world and the client's pictures docs (docs/content.md).
 
 ## Content and assets
+
+**Looks** (issue #19): a zone mob, a boss or pack `look` and a `creatures` entry may carry `displays?: number[]` (its distinct ModelId1–4, the first its `display`; left out when single) and `equip?: [mainhand, offhand]` (item entries, left out when both 0). `src/content/displays.ts` has `lookKey`, `parseLookKey`, `looksOf`, `pickLook` and the `zoneLooks` / `instanceLooks` / `worldLooks` / `creatureLooks` lists, and the validator `creatureLooks` (`validate/looks.ts`, last of the list) checks the shapes.
 - **The content** is the base and the world, put together by `buildContent(BASE, world)` (`content/index.ts`: the world's own `id` and `name` left out, its `hero.startZone` laid over the base's `hero`) and checked once by `assertContent` (`validateContent` lists every problem: `content/validate.ts` runs an ordered list of validators from `content/validate/<domain>.ts` over one context, `validate/context.ts`;
   the list's order is the order of the messages, the core validators keep theirs, and a new feature's validator goes at the end, in alphabetical order, where `crafting` and `quests` are).
   `Content` (`content/types.ts`, an index over `content/types/<domain>.ts`) is `Omit<Base, 'hero'> & Omit<World, 'hero'> & { hero: HeroDefaults & HeroStart }`; `content/index.ts` also has `dungeonById`, `zoneById`, `startZoneFor`, `innOf`, `townOf`, `classColor` and `fill` (a bark's `{who}` placeholders).
@@ -44,7 +46,7 @@ Part of the world and the client's pictures docs (docs/content.md).
     The rotations still hold the posture lines for now (the sim moves them out with the engine change).
     `minionNames` (creature id `npc:<entry>` → French name, like `flyerNames`: Diablotin, Marcheur du Vide, Succube, Chasseur corrompu) must name every creature a class line summons as a pet (`SpellEffect` `summon` with `what: 'pet'`).
     `minionDisplays(content)` in `displays.ts` (850 Felhunter, 1132 Voidwalker, 4162 Succubus, 4449 Imp) is part of `creatureDisplays`, with the forms' `travel` display;
-    `tools/bake-models/models.ts creatureDisplays()` mirrors both (through `classSpells` → `spells` → `creatures` of `world.json`), so `bake:export -- --only 850,1132,4162,4449,918` bakes the new sheets (`sheets.test.ts` fails until then).
+    `creatureLooks(loadContent())` (`content/displays.ts`) mirrors both (through `classSpells` → `spells` → `creatures` of `world.json`), so `bake:export -- --only 850,1132,4162,4449,918` bakes the new sheets (`sheets.test.ts` fails until then).
   - **Totems** (2026-11-03): `classes.X.hero.totems` (`TotemsDef`, the Chaman's alone: the French `label` of the spellbook's tab, « Totems »;
     `elements`, each totem line under its element, `earth | fire | water | air` (`TOTEM_ELEMENTS`;
     Classic's SUMMON_TOTEM_SLOT1-4, which the world doesn't carry: the base says it);
@@ -60,7 +62,7 @@ Part of the world and the client's pictures docs (docs/content.md).
     The totem lines are in no rotation.
     `totemDisplays(content)` in `displays.ts` (the displays the totem creatures wear: 4587 water, 4588 earth, 4589 fire, and since the second pass 4590 air (`airelementaltotem.m2`) and 4683 Fire Nova (`firelighttotem.m2`);
     the client's `creature/spells/waterelementaltotem.m2`, `earthelementaltotem.m2`, `fireelementaltotem.m2`;
-    air would be 4590, `airelementaltotem.m2`) is part of `creatureDisplays`, and `tools/bake-models/models.ts creatureDisplays()` mirrors it (a summon with `what: 'pet'` or `'totem'`): `bake:export -- --sequences --only 4587,4588,4589`, then `bake:export -- --only 4587,4588,4589` baked them (a still walk row, ≈ 22 px tall).
+    air would be 4590, `airelementaltotem.m2`) is part of `creatureDisplays`, and `creatureLooks(loadContent())` mirrors it (a summon with `what: 'pet'` or `'totem'`): `bake:export -- --sequences --only 4587,4588,4589`, then `bake:export -- --only 4587,4588,4589` baked them (a still walk row, ≈ 22 px tall).
     The client's `healingtotem.m2` is the Healing Ward NPC's and `firetotem.m2` has no display in Classic: neither is a shaman's totem.
 - **The world** (`src/content/world.json`, `World`, the importer's output;
   never imported by a module tsc checks): `startOutfits` (race → class → item ids, what a new hero wears: the importer reads the client's `CharStartOutfit.csv`, keeps what has a place on the doll, no food, hearthstone or ammo, and adds those templates to `items`;

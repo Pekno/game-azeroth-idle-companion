@@ -207,6 +207,8 @@ export function formatRecord(ctx: LogContext, r: CombatRecord): CombatLine | nul
     // (A creature at its flee threshold: « Gnoll tente de fuir ! ».)
     case 'flee':
       return { text: `${name(by)} tente de fuir !`, tone: 'aura' };
+    case 'reinforce':
+      return null; // the zone's and the run's chat line says it
     case 'cast':
       return null;
   }

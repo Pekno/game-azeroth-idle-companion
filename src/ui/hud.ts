@@ -3,7 +3,8 @@ import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
 import { shownEnemy } from '../render/zone-scene.ts';
 import { frameForm, mateSpec } from '../render/actor.ts';
 import { walking } from '../render/walk.ts';
-import { foePortrait, heroFace, npcPortrait, type FoeSpec } from '../render/monsters.ts';
+import { foeKey, foePortrait, heroFace, npcPortrait, type FoeSpec } from '../render/monsters.ts';
+import { zoneFoeSpec } from '../render/foe-looks.ts';
 import { POWER_MAX } from '../render/power.ts';
 import { classColor, zoneById } from '../content/index.ts';
 import type { MobRank, PowerKind } from '../content/types.ts';
@@ -684,7 +685,7 @@ export function renderTarget(app: App): void {
       hp: z.phase === 'come' ? 100 : front ? 100 * front.hp : z.phase === 'die' ? 0 : 100,
       kind: f.elite ? 'boss' : 'mob',
       // The monster as the scene draws it (render/zone-scene.ts).
-      spec: { display: f.mob!.display },
+      spec: zoneFoeSpec(g, f.mob!, front?.i ?? 0, f),
       label: f.label || RANK_LABEL[f.rank],
     };
   } else if (g.mode === 'dungeon' && g.run?.mode === 'fight' && g.run.fight) {
@@ -718,7 +719,7 @@ export function renderTarget(app: App): void {
   T.hidden = false;
   // Its face is cut from the creature's sheet: none while that loads, and the frame is written again once it is there.
   const por = t.pvp ? t.pvp.face : foePortrait(t.spec, t.kind === 'boss');
-  const key = `${t.pvp?.side ?? ''}|${t.n}|${t.level}|${t.rank}|${t.lvCol}|${t.kind}|${t.spec.display}|${por ? 1 : 0}|${t.label}`;
+  const key = `${t.pvp?.side ?? ''}|${t.n}|${t.level}|${t.rank}|${t.lvCol}|${t.kind}|${foeKey(t.spec)}|${por ? 1 : 0}|${t.label}`;
   if (key !== targetKey) {
     targetKey = key;
     // The client's frame: the name on the red bar of a hostile unit, the level in the small ring (a skull for a boss).

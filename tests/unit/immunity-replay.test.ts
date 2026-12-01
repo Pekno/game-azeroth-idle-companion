@@ -54,7 +54,7 @@ const PINNED: Record<string, [number, number, number]> = {
   'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
   "Deadmines: five against Rhahk'Zor and Cookie": [413, 3862235609, -237281379],
   'Molten Core: twelve against Baron Geddon': [1394, 2997147806, -159102287],
-  "Zul'Gurub: ten against Bloodlord Mandokir": [1144, 3970187894, 390308790],
+  "Zul'Gurub: ten against Bloodlord Mandokir": [1145, 1252256219, 390308790],
   'Guerrier at 30 against a Defias Pillager': [33, 3063778354, 376070902],
   'Mage at 30 against a Defias Pillager': [25, 3558936484, 440012100],
   'Prêtre at 30 against a Defias Pillager': [21, 2824800972, 440012101],

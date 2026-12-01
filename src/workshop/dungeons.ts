@@ -4,7 +4,7 @@ import { composeLayout, floorAfter, packKinds, packLead, stepPacks, type Region,
 import type { BossDef, Content, DungeonDef, DungeonLayout, PackDef, RaidDef } from '../content/types.ts';
 import { LAYOUT_H, LAYOUT_W } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
-import { dotsNear, entriesAt, entrySets, npcId, tipLines, type MobDot } from './dungeon-dots.ts';
+import { dotsNear, entriesAt, entrySets, npcId, patrolNear, rankName, tipLines, type MobDot, type PatrolView } from './dungeon-dots.ts';
 import { positionAt, stairsOf, stopsOf, timelineOf, type Stair, type Stop } from './dungeon-route.ts';
 import { addStair, addStep, deleteStep, entryFromLayout, moveBoss, moveBossTo, moveGraveyard, movePoint, moveStairArrival, movePoints, setAssist, setFloor, setFloors, setStairFloor, setStepAssist, toggleMonster, walkOf } from './route-edit.ts';
 import { hashOf, type Tab, type Ws } from './shell.ts';
@@ -101,11 +101,13 @@ const packSize = (p: DungeonDef['packs'][number]): number => p.mobs.reduce((a, m
 
 /** A handle's reach, in screen pixels (the canvas is shown smaller than its 1002 pixels). */
 const HIT = 14;
+/** The patrols' paths and their walkers' diamonds. */
+const PATH_COL = '#5fd0c8';
 /** Dot colors: a normal creature dim, an elite red, a pack's monster violet, a boss red with a gold ring. */
 const DOT = { normal: 'rgba(200,208,224,.6)', elite: '#e05a4a', pack: '#b58cff', boss: '#e05a4a', ring: '#ffd36b' } as const;
 const num = (n: number): string => Math.round(n).toLocaleString('en-US');
 
-type Hit = { k: 'pt'; i: number; to?: boolean } | { k: 'grave' } | { k: 'mob'; guid: number } | { k: 'seg'; i: number; x: number; y: number };
+type Hit = { k: 'pt'; i: number; to?: boolean } | { k: 'grave' } | { k: 'mob'; guid: number } | { k: 'patrol'; leader: number } | { k: 'seg'; i: number; x: number; y: number };
 type Drag =
   | { k: 'pt'; i: number; to?: boolean; dx: number; dy: number; pushed: boolean }
   | { k: 'grave'; dx: number; dy: number; pushed: boolean }
@@ -115,6 +117,8 @@ type Drag =
 /** What the dev server knows of an instance (GET /api/dungeon-spawns): its monsters, the trash a step may pull, the floors' world boxes. */
 interface Spawns {
   dots: MobDot[];
+  /** The wing's real patrols (issue #37): their paths, never pulled by a step. */
+  patrols?: PatrolView[];
   trash: TrashSpawn[];
   regions: Region[];
   assist: number;
@@ -201,6 +205,9 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
   /** The monsters' spawns of the instance on screen (the dev endpoint's), or why there are none. */
   let spawns: Spawns | null = null;
   let dots: MobDot[] = [];
+  let patrols: PatrolView[] = [];
+  /** The selected patroller (its leader's guid), or -1. */
+  let selPatrol = -1;
   let showMobs = true;
   /** The names written on the map: on to read a route, off by default while editing (a stop's name is in its tooltip). */
   let showNames = true;
@@ -554,12 +561,61 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     }
   }
 
+  /** The patrols' paths, dashed, with a diamond on the first point: under the dots, the selected one (`top`) above them, and the reach circle of the selected step. */
+  function paintPaths(g: CanvasRenderingContext2D, f: number, top: boolean): void {
+    for (const p of patrols) {
+      const on = p.leader === selPatrol;
+      if (on !== top) continue;
+      g.strokeStyle = on ? '#fff' : PATH_COL;
+      g.lineWidth = on ? 3 : 1.5;
+      g.setLineDash([7, 5]);
+      g.beginPath();
+      p.path.forEach((q, i) => {
+        if (q.f !== f) return;
+        if (i === 0 || p.path[i - 1].f !== f) g.moveTo(q.x * SCALE, q.y * SCALE);
+        else g.lineTo(q.x * SCALE, q.y * SCALE);
+      });
+      g.stroke();
+      g.setLineDash([]);
+      const a = p.path[0];
+      if (a.f === f) {
+        const x = a.x * SCALE;
+        const y = a.y * SCALE;
+        g.fillStyle = on ? '#ffd36b' : PATH_COL;
+        g.strokeStyle = '#07060b';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x, y - 7);
+        g.lineTo(x + 6, y);
+        g.lineTo(x, y + 7);
+        g.lineTo(x - 6, y);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      }
+    }
+    // With a step selected: how far a patrol's path may be from it to join its fight (CONFIG.dungeon.incidents.patrol.reach, in yards).
+    const st = work?.route[sel];
+    if (top && patrols.length && st && (st.k === 'step' || st.k === 'boss') && st.f === f) {
+      const e = radiusOf(f, CONFIG.dungeon.incidents.patrol.reach);
+      if (e) {
+        g.strokeStyle = PATH_COL;
+        g.lineWidth = 2;
+        g.setLineDash([3, 4]);
+        g.beginPath();
+        g.ellipse(st.x * SCALE, st.y * SCALE, e.rx, e.ry, 0, 0, 6.283);
+        g.stroke();
+        g.setLineDash([]);
+      }
+    }
+  }
+
   /** The monsters' dots: never drag targets, drawn under the route's handles; while editing the trash is told by who pulls it. */
   function paintDots(g: CanvasRenderingContext2D, f: number): void {
     if (!dots.length) return;
     const sets = entrySets(defv);
     const lit = hl > 0 ? entriesAt(defv, cur, stops.find((s) => s.n === hl)?.node ?? -1) : new Set<string>();
-    const trash = new Set((spawns?.trash ?? []).map((x) => x.guid));
+    const trash = new Set((spawns?.trash ?? []).filter((x) => !x.patrol).map((x) => x.guid));
     for (const d of dots) {
       if (d.f !== f) continue;
       const id = npcId(d.entry);
@@ -652,6 +708,8 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
   function setSpawns(s: Spawns | null): void {
     spawns = s;
     dots = s?.dots ?? [];
+    patrols = s?.patrols ?? [];
+    selPatrol = -1;
     dotByGuid.clear();
     for (const d of dots) dotByGuid.set(d.guid, d);
   }
@@ -709,8 +767,10 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       g.arc(hs.x * SCALE, hs.y * SCALE, 34, 0, 6.283);
       g.stroke();
     }
+    if (showMobs) paintPaths(g, f, false);
     if (editing) paintHandles(g, f);
     if (showMobs) paintDots(g, f);
+    if (showMobs) paintPaths(g, f, true);
     if (marker && marker.f === f) {
       const x = marker.x * SCALE;
       const y = marker.y * SCALE;
@@ -947,6 +1007,13 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     return out.sort((a, b) => a.d - b.d || b.i - a.i);
   }
 
+  /** The leader of the patrol whose creature's dot is under the pointer (a click on it never edits a step). */
+  function patrolDot(f: number, px: number, py: number, reach: number): number | undefined {
+    const mine = new Map(patrols.flatMap((p) => p.guids.map((g) => [g, p.leader] as const)));
+    const d = dotsNear(dots.filter((x) => mine.has(x.guid)), f, px, py, SCALE, reach)[0];
+    return d ? mine.get(d.guid) : undefined;
+  }
+
   function hitAt(f: number, px: number, py: number, reach: number): Hit | null {
     const L = work?.route ?? [];
     const near = (x: number, y: number): number => Math.hypot(x * SCALE - px, y * SCALE - py);
@@ -966,8 +1033,10 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     }
     if (best) return best;
     if (cur.graveyard.f === f && near(cur.graveyard.x, cur.graveyard.y) <= reach) return { k: 'grave' };
+    const pd = patrolDot(f, px, py, reach);
+    if (pd !== undefined) return { k: 'patrol', leader: pd };
     if (sel >= 0 && (work?.route[sel]?.k === 'step' || work?.route[sel]?.k === 'boss')) {
-      const trash = new Set((spawns?.trash ?? []).map((x) => x.guid));
+      const trash = new Set((spawns?.trash ?? []).filter((x) => !x.patrol).map((x) => x.guid));
       const m = dotsNear(dots.filter((d) => trash.has(d.guid)), f, px, py, SCALE, reach)[0];
       if (m) return { k: 'mob', guid: m.guid };
     }
@@ -1002,10 +1071,28 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       dirty = true;
     };
     cv.onpointerdown = (ev) => {
-      if (!editing || !work || ev.button !== 0) return;
+      if (ev.button !== 0) return;
+      if (!editing || !work) {
+        // Outside the editor, a patroller's dot or path is still selectable.
+        if (!showMobs || !patrols.length) return;
+        const { px, py, k } = where(ev, cv);
+        selPatrol = patrolDot(f, px, py, HIT * k) ?? patrolNear(patrols, f, px, py, SCALE, HIT * k)[0]?.leader ?? -1;
+        dirty = true;
+        renderSide();
+        return;
+      }
       hideTip();
       const { px, py, k } = where(ev, cv);
       let h = hitAt(f, px, py, HIT * k);
+      // A patroller's dot, or its path under the pointer with Shift held (a plain press on a line starts the box selection): it is selected, a step is never edited by it.
+      const lead = h?.k === 'patrol' ? h.leader : !h && ev.shiftKey ? patrolNear(patrols, f, px, py, SCALE, HIT * k)[0]?.leader : undefined;
+      if (lead !== undefined) {
+        ev.preventDefault();
+        selPatrol = lead;
+        dirty = true;
+        renderSide();
+        return;
+      }
       // Off the handles (and anywhere but on a point with Shift held): a box selection starts. A press that doesn't move is
       // a click, settled on release (Shift: a step after the selected point; without: the box selection dropped).
       if (!h || (ev.shiftKey && h.k !== 'pt')) {
@@ -1123,8 +1210,8 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       // A route handle keeps the tooltip off, but a stop or a stair's end shows its name there.
       if (h && h.k !== 'mob' && !(h.k === 'pt' && (cur.route[nodeOfPt(h.i)]?.t || work?.route[h.i]?.k === 'stair'))) hideTip();
       else showTip(ev, f, px, py, k);
-      cv.style.cursor = !h ? 'crosshair' : h.k === 'seg' ? 'copy' : h.k === 'mob' ? 'pointer' : 'grab';
-      cv.title = h?.k === 'pt' ? 'Drag to move · click to select · right-click or Alt+click deletes a step' : h?.k === 'seg' ? 'Click to add a step here' : h?.k === 'mob' ? 'Click to add this monster to the selected step, or take it out' : '';
+      cv.style.cursor = !h ? 'crosshair' : h.k === 'seg' ? 'copy' : h.k === 'mob' || h.k === 'patrol' ? 'pointer' : 'grab';
+      cv.title = h?.k === 'pt' ? 'Drag to move · click to select · right-click or Alt+click deletes a step' : h?.k === 'seg' ? 'Click to add a step here' : h?.k === 'mob' ? 'Click to add this monster to the selected step, or take it out' : h?.k === 'patrol' ? 'A patroller: click to see its path (a step never pulls it)' : '';
       if (!same) redraw();
     };
     const release = () => {
@@ -1417,6 +1504,35 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       return li;
     });
     sideBox.replaceChildren();
+    const pat = patrols.find((x) => x.leader === selPatrol);
+    if (pat) {
+      const box = el('div', 'dg-step');
+      box.appendChild(el('h3', undefined, `Patroller: ${pat.name}`));
+      const list = el('ul', 'dg-stairs');
+      const rank = rankName(pat.rank);
+      list.appendChild(el('li', undefined, `Level ${pat.level}${rank ? ` · ${rank}` : ''}${pat.guids.length > 1 ? ` · group of ${pat.guids.length}` : ''}`));
+      list.appendChild(el('li', undefined, `Path: ${pat.path.length} points`));
+      list.appendChild(el('li', undefined, 'Out of the steps: yes'));
+      const reach = CONFIG.dungeon.incidents.patrol.reach;
+      const joins = pat.near
+        .filter((n) => n.yd <= reach)
+        .map((n) => {
+          const nd = L.route.findIndex((r) => r.t === n.t && r.ref === n.ref);
+          const stop = stops.find((x) => x.node === nd);
+          return `${stop ? `stop ${stop.n}: ${stopLabel(L, defv, stop)}` : `${n.t} ${n.ref}`} (${n.yd} yd)`;
+        });
+      list.appendChild(el('li', undefined, `Joins: ${joins.length ? joins.join(', ') : `no fight within ${reach} yd`}`));
+      box.appendChild(list);
+      const close = el('button', undefined, 'Clear');
+      close.type = 'button';
+      close.onclick = () => {
+        selPatrol = -1;
+        dirty = true;
+        renderSide();
+      };
+      box.appendChild(close);
+      sideBox.appendChild(box);
+    }
     if (editing && work && picked.size > 1) {
       // The box selection's panel: what it holds, and the floor buttons that move it all at once.
       const w = work;

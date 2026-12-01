@@ -117,6 +117,17 @@ export function validateQuests(c: QuestsContext): void {
       const item = (id: unknown) => {
         if (!isStr(id) || !(id in items)) err(`${gt}.item`, `unknown item "${String(id)}"`);
       };
+      const summon = (v: unknown, at: string) => {
+        if (v == null) return;
+        if (!isObj(v) || !(v.by === 'quest' || v.by === 'item' || v.by === 'object' || v.by === 'mob')) return err(at, 'expected { by: quest, item, object or mob, id? }');
+        if (v.by === 'quest') {
+          if (v.id != null) err(at, 'a summon by the quest has no id');
+        } else if (v.by === 'item') {
+          if (!isStr(v.id) || !(v.id in items)) err(at, `unknown item "${String(v.id)}"`);
+        } else if (v.by === 'object') {
+          if (!isStr(v.id) || !(v.id in objects)) err(at, `unknown object "${String(v.id)}"`);
+        } else if (!isStr(v.id) || !mobs.has(v.id)) err(at, `"${String(v.id)}" is no monster or quest monster of ${zone}`);
+      };
       const count = () => {
         if (!isInt(g.count, 1)) err(`${gt}.count`, 'expected a positive whole number');
       };
@@ -131,6 +142,7 @@ export function validateQuests(c: QuestsContext): void {
             if (!Array.isArray(g.credit) || !g.credit.length) err(`${gt}.credit`, 'expected a non-empty list');
             else for (const id of g.credit) mob(id, 'credit');
           }
+          summon(g.summon, `${gt}.summon`);
           break;
         case 'loot':
           count();
@@ -141,6 +153,7 @@ export function validateQuests(c: QuestsContext): void {
             else {
               mob(f.mob, 'from');
               chance(f.chance);
+              summon(f.summon, `${gt}.from.summon`);
             }
           }
           break;
@@ -161,6 +174,7 @@ export function validateQuests(c: QuestsContext): void {
           if (g.object != null && !(isStr(g.object) && g.object in objects)) err(`${gt}.object`, `unknown object "${String(g.object)}"`);
           if (g.target != null) mob(g.target, 'target');
           if (g.object != null && g.target != null) err(gt, 'a use goal names an object or a target, not both');
+          summon(g.summon, `${gt}.summon`);
           break;
         case 'bring':
           count();

@@ -35,11 +35,16 @@ const portraits = new Map<string, string>();
  */
 export interface FoeSpec {
   display: number;
+  /** The look (content/displays.ts lookKey) the scene picked for it; its bare display when left out. */
+  look?: string;
 }
+
+/** The key of a foe's sheet: its look, or its display. */
+export const foeKey = (f: FoeSpec): string | number => f.look ?? f.display;
 
 /** A creature in a pose, facing the party (left) unless `right` (a druid's form faces the monsters); `lit`: hovered. Null while its sheet loads. */
 export const foeSprite = (f: FoeSpec, pose: MonsterPose, frame: number, tint: Tint = 'none', right = false, lit = false): Painted | null =>
-  monsterSheetSprite(f.display, pose, frame, tint, right, lit);
+  monsterSheetSprite(foeKey(f), pose, frame, tint, right, lit);
 
 /**
  * What a foe is drawn as: its own creature, or, while a transform holds it (Polymorph: `FoeAct.morph`), the transform's look. Its sheet,
@@ -48,10 +53,10 @@ export const foeSprite = (f: FoeSpec, pose: MonsterPose, frame: number, tint: Ti
 export const foeDress = (spec: FoeSpec, fa: FoeAct | undefined): FoeSpec => (fa && fa.morph !== null ? { display: fa.morph } : spec);
 
 /** The frame of a creature standing at `now` (`k`: each of a pack apart): its idle row at the client's own pace. */
-export const foeIdleFrame = (f: FoeSpec, now: number, k = 0): number => frameByTime(now, monsterClip(f.display, 'idle').ms, k);
+export const foeIdleFrame = (f: FoeSpec, now: number, k = 0): number => frameByTime(now, monsterClip(foeKey(f), 'idle').ms, k);
 
 /** The frame of a creature `since` ms after its killing blow: the dead row played at its pace, then held on its last frame. */
-export const foeDeadFrame = (f: FoeSpec, since: number): number => fallFrame(since, monsterClip(f.display, 'dead').ms);
+export const foeDeadFrame = (f: FoeSpec, since: number): number => fallFrame(since, monsterClip(foeKey(f), 'dead').ms);
 
 /** The share of a cast at which the row holds its last frame (the spell is about to land). */
 const CAST_HOLD = 0.85;
@@ -67,11 +72,11 @@ const CAST_HOLD = 0.85;
 export function foePose(spec: FoeSpec, fa: FoeAct | undefined, now: number, i: number, charge?: number): [MonsterPose, number] {
   if (fa && !fa.alive) return ['dead', foeDeadFrame(spec, fa.since)];
   const walk = (): [MonsterPose, number] => {
-    const clip = monsterClip(spec.display, 'walk');
+    const clip = monsterClip(foeKey(spec), 'walk');
     return ['walk', clip.px > 0 ? frameByDistance(fa?.trod ?? 0, clip.px, i, MONSTER_FRAMES) : frameByTime(now, clip.ms, i)];
   };
   if (fa && fa.fleeing >= 0) return walk();
-  if (fa && fa.casting >= 0) return ['cast', fa.casting >= CAST_HOLD ? MONSTER_FRAMES - 1 : frameByTime(now, monsterClip(spec.display, 'cast').ms, i)];
+  if (fa && fa.casting >= 0) return ['cast', fa.casting >= CAST_HOLD ? MONSTER_FRAMES - 1 : frameByTime(now, monsterClip(foeKey(spec), 'cast').ms, i)];
   if (fa && fa.shooting >= 0) return ['shoot', Math.min(MONSTER_FRAMES - 1, (fa.shooting * MONSTER_FRAMES) | 0)];
   if (fa?.attacking) return ['attack', Math.min(MONSTER_FRAMES - 1, (fa.swing * MONSTER_FRAMES) | 0)];
   if (fa?.walking) return walk();
@@ -135,7 +140,7 @@ function centroid(d: ImageData, x0: number, x1: number, y0: number, y1: number):
  * A data URL, cached; null while its sheet loads.
  */
 export function foePortrait(f: FoeSpec, boss = false): string | null {
-  const key = `foe|${f.display}|${boss}`;
+  const key = `foe|${foeKey(f)}|${boss}`;
   const hit = portraits.get(key);
   if (hit) return hit;
   const sp = foeSprite(f, 'idle', 0);

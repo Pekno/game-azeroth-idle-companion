@@ -133,7 +133,7 @@ describe('distance from the inn', () => {
 
   /** The first fight of a track forced to plain fights, `at` steps from the inn: its damage, and the XP of its kill. */
   const fightAt = (at: number) => {
-    const g = heroGame(4, 'Guerrier', 'zone:40', { outingSteps: 30 });
+    const g = heroGame(5, 'Guerrier', 'zone:40', { outingSteps: 30 });
     g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
     g.zone.outing = at;
     runUntil(g, () => g.zone.phase === 'fight');

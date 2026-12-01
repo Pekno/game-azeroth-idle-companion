@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { npcRaceIds, npcSheetKeys } from '../../src/assets/npc-sheets.ts';
 import { GZ, LW, STAGE_W } from '../../src/render/stage.ts';
 import { LANDMARK_MID } from '../../src/render/scene.ts';
-import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraInfo, glueSceneOf, heroSheetKey, initGlueInfo, riderSheetKey, type GlueInfo, type TownInfo } from '../../src/assets/sheets.ts';
+import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraInfo, glueSceneOf, heroSheetKey, initSheets, initGlueInfo, riderSheetKey, type GlueInfo, type TownInfo } from '../../src/assets/sheets.ts';
 import { scaleMarks } from '../../tools/bake-models/town.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
-import { creatureDisplays, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
+import { creatureLooks, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
 import { formOf, heroSpec, mateSpec, starterEquipment } from '../../src/render/actor.ts';
 import { POSE_FRAMES, POSES } from '../../src/render/body.ts';
 import { anchorOf, CELLS, frameBoxes, MONSTER_FRAMES, MONSTER_POSES, OBJECT_FRAMES, NODE_FRAMES, NODE_POSES, OBJECT_POSES, STEED_POSES } from '../../src/render/sheet.ts';
@@ -143,17 +143,23 @@ describe('hero sheets', () => {
 describe('monster sheets', () => {
   const files = names('monsters');
 
+  it('registers a look by <display>[.<mh>.<oh>] and refuses another name', () => {
+    const urls = (m: Record<string, string>) => ({ heroes: {}, monsters: m });
+    expect(() => initSheets(urls({ 'monsters/123.45.0.png': 'x' }))).not.toThrow();
+    expect(() => initSheets(urls({ 'monsters/123.45.png': 'x' }))).toThrow(/<display>\[\.<mh>\.<oh>\]/);
+  });
+
   it('are exactly the displays the world draws and the druids’ forms (this fails until the bake has finished)', () => {
     const have = new Set(files.map((f) => f.replace(/\.png$/, '')));
-    const want = creatureDisplays(CONTENT);
-    const missing = want.filter((d) => !have.has(String(d)));
-    const extra = [...have].filter((d) => !want.includes(Number(d)));
+    const want = creatureLooks(CONTENT);
+    const missing = want.filter((d) => !have.has(d));
+    const extra = [...have].filter((d) => !want.includes(d));
     expect({ files: files.length, wanted: want.length, missing: missing.length, extra: extra.length }).toEqual({ files: want.length, wanted: want.length, missing: 0, extra: 0 });
   });
 
   it('are indexed PNGs of 4 cells × 5 rows', () => {
     for (const f of files) {
-      expect(f, f).toMatch(/^\d+\.png$/);
+      expect(f, f).toMatch(/^\d+(\.\d+\.\d+)?\.png$/);
       const h = header(join(DIR, 'monsters', f));
       const cell = h.w / 4;
       expect(CELLS, f).toContain(cell);

@@ -7,7 +7,7 @@ import type { BossDef, DungeonLayout, PackDef } from '../../src/content/types.ts
 import { LAYOUT_H, LAYOUT_W } from '../../src/content/types.ts';
 import { addClientData } from '../../tools/import-cmangos/achievements.ts';
 import { buildWorld } from '../../tools/import-cmangos/build.ts';
-import { authoredWing, placeMobs, type Creature, type InstSpawn } from '../../tools/import-cmangos/dungeons.ts';
+import { authoredWing, patrolNear, placeMobs, placePatrols, type Creature, type InstSpawn } from '../../tools/import-cmangos/dungeons.ts';
 import { prepareImport } from '../../tools/import-cmangos/inputs.ts';
 import { capturedInput } from '../../tools/dungeon-routes/input.ts';
 import { buildInstance, dropDraft, patchInstance, readRoutes, routeStatus, RouteError, saveDraft, type World } from '../../tools/dungeon-routes/store.ts';
@@ -285,4 +285,60 @@ describe.skipIf(!existsSync('local/cmangos') || !existsSync('local/client/dungeo
     const ach = (w: World) => JSON.stringify(w.achievements.filter((a) => JSON.stringify(a).includes('dungeon:389')));
     expect(ach(world)).toBe(ach(full));
   }, 180_000);
+});
+
+describe('real patrols on the importer side', () => {
+  const fl = { uiMap: 11, name: 'Up', n: 0, region, rows: [] };
+  const maps = { floors: [fl], groups: [] };
+  // Frame (cx, cy) of the world point (x, y) is (300 - y, 200 - x).
+  const frame = (x: number, y: number) => ({ x: 300 - y, y: 200 - x });
+  const lay: DungeonLayout = {
+    floors: [{ map: 11, name: 'Up' }],
+    route: [
+      { x: 10, y: 10, f: 0, t: 'start' },
+      { ...frame(100, 200), f: 0, t: 'pack', ref: 0 },
+      { ...frame(100, 50), f: 0, t: 'pack', ref: 1 },
+      { ...frame(100, 150), f: 0, t: 'boss', ref: 0, last: true },
+      { x: 70, y: 50, f: 0, t: 'chest' },
+    ],
+    graveyard: { x: 5, y: 5, f: 0 },
+  };
+  const walker = { ...spawn(9, 5, 100, 198), move: 2 };
+  const follower = spawn(10, 6, 100, 188);
+  const path = [{ x: 100, y: 190, z: 0 }, { x: 100, y: 170, z: 0 }, { x: 100, y: 100, z: 0 }];
+  const group = { leader: 9, guids: [9, 10], path };
+
+  it('a wing with a walker gets one patrol: its creatures, its path on the layout, the walker’s kind first', () => {
+    const [p, ...rest] = placePatrols([group], [follower, walker], { maps, layout: lay });
+    expect(rest).toHaveLength(0);
+    expect(p.def.mobs.map((m) => m.id)).toEqual(['npc:5', 'npc:6']);
+    expect(p.def.path).toHaveLength(3);
+    for (const q of p.def.path) expect(q).toMatchObject({ f: 0 });
+    expect(p.def).not.toHaveProperty('whole');
+  });
+
+  it('keeps the fights within the scan, with their yards, and not one farther away', () => {
+    const [p] = placePatrols([group], [walker, follower], { maps, layout: lay });
+    const near = patrolNear(p.world, lay, [region], 30);
+    expect(near).toEqual([{ t: 'pack', ref: 0, yd: 10 }, { t: 'boss', ref: 0, yd: 0 }]);
+    expect(near.some((n) => n.t === 'pack' && n.ref === 1)).toBe(false);
+  });
+
+  it('drops the points off the layout’s floors, and a patrol left with fewer than 2 points', () => {
+    const none = placePatrols([group], [walker, follower], { maps, layout: { ...lay, floors: [{ map: 99, name: 'Other' }] } });
+    expect(none).toHaveLength(0);
+  });
+
+  it('an authored step whose radius covers the walker doesn’t pull it, and lostPatrollers names it', () => {
+    const t = { ...ctx, trash: [...ctx.trash, walker], trashF: [0, 0, 0, 0] };
+    const near = entry;
+    const base = authoredWing('dungeon:1', near, t);
+    const w = authoredWing('dungeon:1', near, { ...t, patrol: new Set([9]) });
+    // The walker stands at world (100, 198), 5 yards from the step at world (95, 200).
+    expect(base.packs[0].mobs.map((m) => m.id)).toContain('npc:5');
+    expect(w.packs[0].mobs.map((m) => m.id)).not.toContain('npc:5');
+    expect(w.spawns.find((s) => s.guid === 9)?.patrol).toBe(true);
+    expect(w.lostPatrollers).toEqual([{ point: 1, guid: 9 }]);
+    expect(base.lostPatrollers).toEqual([]);
+  });
 });

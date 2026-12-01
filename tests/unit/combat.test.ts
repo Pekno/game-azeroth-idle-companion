@@ -4,6 +4,8 @@ import type { ActorSpec } from '../../src/render/actor.ts';
 import { Choreo, flightMsOf, LAG_MS, SWAY_PX, swayOf, type FightFrame, type FightIn, type Fighter, type Impact } from '../../src/render/combat.ts';
 import type { CombatRecord } from '../../src/sim/combat/types.ts';
 import type { Mate } from '../../src/sim/types.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { W } from '../../src/render/stage.ts';
 import { CONTENT } from './helpers/content.ts';
 
 /*
@@ -700,7 +702,7 @@ describe('the monsters on their own: casting, shooting, standing back, fleeing',
     expect(fr.foes[0].walking).toBe(false);
   });
 
-  it('runs away when it flees, mills about, and walks back to its place when the flee ends', () => {
+  it('runs off the right edge in escapeMs when it flees, stays away, and walks back to its place when the flee ends', () => {
     const h = trio();
     // Against the tank, a melee victim: it holds at its spot until it flees (2 s to 6 s).
     const over = (t: number): Partial<FightIn> => ({ mode: (id) => (id === 'foe0' && t >= 2000 && t < 6000 ? 'flee' : 'melee'), victim: (id) => (id.startsWith('foe') ? 'm:Bouclidur' : 'foe0') });
@@ -716,15 +718,13 @@ describe('the monsters on their own: casting, shooting, standing back, fleeing',
         expect(fr.foes[0].fleeing).toBeGreaterThanOrEqual(0);
         expect(fr.foes[0].alive).toBe(true);
         far = Math.max(far, fr.foes[0].x);
-        // It never leaves the canvas, and mills within a few px of its flight's end.
-        expect(fr.foes[0].x).toBeLessThanOrEqual(300);
-        if (t > 4000) expect(fr.foes[0].x).toBeGreaterThan(216 + 40 - 13);
+        // It is past the canvas's right edge once the escape window (counted from the record's 1990 ms) has run, and stays there.
+        if (t >= 1990 + CONFIG.combat.creature.escapeMs + 20) expect(fr.foes[0].x).toBeGreaterThan(W);
       }
       tankFar = Math.max(tankFar, fr.acts.get(h.tank)!.x);
       fleeing = fr.foes[0].fleeing;
     });
-    expect(far).toBeGreaterThan(216 + 39);
-    expect(far).toBeLessThanOrEqual(216 + 40 + 13);
+    expect(far).toBeGreaterThan(W);
     expect(fleeing).toBeGreaterThan(0);
     // The melee ran after it: the tank went well past where he stood to the monster in place (216 - 15).
     expect(tankFar).toBeGreaterThan(216 - 15 + 20);
@@ -931,5 +931,13 @@ describe('the lasting marks on a body (issue #87)', () => {
     const fr = play(h, 0, 4000);
     expect(auras(fr, 1500).map((a) => a.fx.look)).toEqual(['pwshield']);
     expect(auras(fr, 3500)).toHaveLength(0);
+  });
+});
+
+describe('the flee window and the reinforcements', () => {
+  it('weights sum to 100 and the escape comes before the return', () => {
+    const c = CONFIG.combat.creature;
+    expect(c.reinforce.reduce((a, b) => a + b, 0)).toBe(100);
+    expect(c.escapeMs).toBeLessThan(c.fleeMs);
   });
 });

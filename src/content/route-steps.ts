@@ -51,6 +51,8 @@ export interface TrashSpawn {
   wx: number;
   wy: number;
   f: number;
+  /** A real patroller (issue #37): it joins fights from its path (sim/run.ts) and no step pulls it, by radius or by `add`. */
+  patrol?: true;
 }
 
 /** The world yards under a point of a floor's frame: the inverse of the importer's `onPicture` (tools/dungeon-maps/floors.ts). */
@@ -80,7 +82,7 @@ export function stepPacks(entry: RouteEntry, trash: readonly TrashSpawn[], regio
   const claims = (p: RoutePoint, i: number) => (p.k === 'step' || p.k === 'boss') && i <= last;
   route.forEach((p, i) => {
     if (!claims(p, i)) return;
-    for (const g of p.add ?? []) if (byGuid.has(g) && !(p.drop ?? []).includes(g)) owner.set(g, i);
+    for (const g of p.add ?? []) if (byGuid.has(g) && !byGuid.get(g)!.patrol && !(p.drop ?? []).includes(g)) owner.set(g, i);
   });
   route.forEach((p, i) => {
     if (!claims(p, i)) return;
@@ -91,14 +93,14 @@ export function stepPacks(entry: RouteEntry, trash: readonly TrashSpawn[], regio
     if (r <= 0) return;
     const dropped = new Set(p.drop ?? []);
     for (const t of trash) {
-      if (owner.has(t.guid) || t.f !== p.f || dropped.has(t.guid)) continue;
+      if (t.patrol || owner.has(t.guid) || t.f !== p.f || dropped.has(t.guid)) continue;
       if (Math.hypot(t.wx - at.x, t.wy - at.y) <= r) owner.set(t.guid, i);
     }
   });
   const per = new Map<number, number[]>();
   for (const [g, i] of owner) per.set(i, [...(per.get(i) ?? []), g]);
   for (const list of per.values()) list.sort((a, b) => a - b);
-  return { per, owner, left: trash.filter((t) => !owner.has(t.guid)).map((t) => t.guid) };
+  return { per, owner, left: trash.filter((t) => !t.patrol && !owner.has(t.guid)).map((t) => t.guid) };
 }
 
 /** A pack's monsters by kind as the importer counts them: n = the spawns' shares summed (at least 1), split by largest remainder. */

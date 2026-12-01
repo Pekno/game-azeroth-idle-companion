@@ -68,6 +68,30 @@ export const instances: Validator = (ctx) => {
     const floors = isObj(d.layout) && Array.isArray(d.layout.floors) ? d.layout.floors.length : 0;
     if (!Array.isArray(d.packs)) err(`${at}.packs`, 'expected a list');
     else d.packs.forEach((x, k) => foe(x, `${at}.packs[${k}]`, true, floors));
+    if (d.patrols != null) {
+      const nPacks = Array.isArray(d.packs) ? d.packs.length : 0;
+      const nBosses = Array.isArray(d.bosses) ? d.bosses.length : 0;
+      const inFrame = (q: unknown) => isObj(q) && isNum(q.x) && q.x >= 0 && q.x <= LAYOUT_W && isNum(q.y) && q.y >= 0 && q.y <= LAYOUT_H && Number.isInteger(q.f) && (q.f as number) >= 0 && (q.f as number) < floors;
+      if (!Array.isArray(d.patrols)) err(`${at}.patrols`, 'expected a list');
+      else d.patrols.forEach((v, k) => {
+        const pp = `${at}.patrols[${k}]`;
+        if (!isObj(v) || !isStr(v.name) || !v.name) return err(pp, 'expected { name, mobs, level, look, path, near }');
+        if (!Array.isArray(v.mobs) || !v.mobs.length) err(`${pp}.mobs`, 'expected a list of { id, loot, n }');
+        else mobList(v.mobs, `${pp}.mobs`);
+        if (v.look == null) err(`${pp}.look`, 'expected a look'); else look(v.look, `${pp}.look`);
+        if (!(isNum(v.level) && v.level >= 1)) err(`${pp}.level`, 'expected a level');
+        if (!Array.isArray(v.path) || v.path.length < 2) err(`${pp}.path`, 'expected 2 points or more');
+        else v.path.forEach((q, j) => { if (!inFrame(q)) err(`${pp}.path[${j}]`, 'expected a point on a floor of the layout'); });
+        if (!Array.isArray(v.near)) err(`${pp}.near`, 'expected a list of { t, ref, yd }');
+        else v.near.forEach((n, j) => {
+          const np = `${pp}.near[${j}]`;
+          if (!isObj(n) || (n.t !== 'pack' && n.t !== 'boss')) return err(np, 'expected { t: "pack" | "boss", ref, yd }');
+          const max = n.t === 'pack' ? nPacks : nBosses;
+          if (!(Number.isInteger(n.ref) && (n.ref as number) >= 0 && (n.ref as number) < max)) err(`${np}.ref`, `expected an index into the ${n.t === 'pack' ? 'packs' : 'bosses'}`);
+          if (!(isNum(n.yd) && n.yd >= 0)) err(`${np}.yd`, 'expected a distance in yards (0 or more)');
+        });
+      });
+    }
     if (d.layout == null) err(`${at}.layout`, 'expected its map (floors, route, graveyard)');
     else checkLayout(d.layout, `${at}.layout`, Array.isArray(d.packs) ? d.packs.length : 0, Array.isArray(d.bosses) ? d.bosses.length : 0, err);
   };

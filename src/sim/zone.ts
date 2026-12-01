@@ -1,5 +1,5 @@
 import { fill, innOf, lineOf, spellById, zoneById } from '../content/index.ts';
-import { isEliteRank, PROFESSIONS, QUALITIES, type SpellDef, type MobDef, type NodeDef, type ProfessionId, type MobRank, type MobShape, type QuestDef, type QuestGoal, type QuestGoalKind, type QuestReward, type SupplyTier, type ZoneDef } from '../content/types.ts';
+import { isEliteRank, PROFESSIONS, QUALITIES, type SpellDef, type MobDef, type NodeDef, type ProfessionId, type MobRank, type MobShape, type QuestDef, type QuestGoal, type QuestGoalKind, type QuestReward, type QuestSummon, type SupplyTier, type ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
 import { autoBuyBag, bagsNews, bagUp, isBag } from './bags.ts';
@@ -51,7 +51,7 @@ import { isRareRank, rareKilled, rareUp } from './rares.ts';
 import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, farDamageAt, mealBill, mealBite, noMeal, outingLength, mealKinds, pickedTier, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type Meal, type SupplyBought } from './road.ts';
 import { Rng } from './rng.ts';
 import { chestCoins, durOf, hasDurability, hasMana, mobXp, questLevelK, questXpBase, roundQuestXp } from './scale.ts';
-import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands } from './text.ts';
+import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands, type Seg } from './text.ts';
 import { SLOTS, type Item, type MealKind, type Mate, type Player, type Quality, type Role, type SupplyKind, type Trait } from './types.ts';
 
 const Z = CONFIG.zone;
@@ -1117,6 +1117,19 @@ function fightStart(g: Game): void {
       const m = units.get(u.id);
       if (m) fall(g, zf, m);
     },
+    // A fleer that got away comes back with n of its kind (CONFIG.combat.creature.reinforce): they count as the pack's.
+    onReinforce: (fleer, n) => {
+      for (let i = 0; i < n; i++) {
+        const u = creatureUnitOf(g.content, mob.id, fleer.level, { id: foeId(zf.foeIds.length), name: mob.name });
+        if (farK) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + farK;
+        zf.combat.addFoe(u);
+        zf.foeIds.push(u.id);
+        g.combat.names.set(u.id, u.name);
+      }
+      zf.mobs += n;
+      zf.ttkMs = Math.min(CONFIG.combat.maxMs, Math.round(1000 * ttk(party, zf.combat.foes.filter((u) => u.alive))));
+      g.say(`${mob.name} revient avec du renfort (${n}).`, 'faint');
+    },
     ...rezOptions(g, units),
   });
   const zf: ZoneFight = {
@@ -1131,12 +1144,30 @@ function fightStart(g: Game): void {
   names.clear();
   for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
   const you = g.group.length > 1 ? 'vous' : 'toi';
+  const summon = task && line >= 0 ? summonOf(task.plan.goals[line], mob.id) : undefined;
+  if (summon) g.say(summonLine(g, g.zoneDef(), summon, mob.name), 'dim');
   if (rareNode) g.say(`Un monstre rare rôde : ${mob.name}${elite ? ' (élite)' : ''} !`, 'gold');
   else if (elite) g.say(`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
   else if (isRareRank(rank)) g.say(`Un monstre rare rôde : ${mob.name} !`, 'gold');
   else if (obj === 'escort') g.say(`Embuscade ! ${cap(task!.plan.names[line])} se met à l’abri.`, 'dim');
   else if (obj === 'gather') g.say(`Embuscade pendant la cueillette : ${mob.name} !`, 'dim');
   g.emit({ type: 'fight' });
+}
+
+/** What brings the creature a goal's line hunts, when it has no spawn point of its own (`summon`): null for an ordinary foe. */
+function summonOf(goal: QuestGoal | undefined, mobId: string): QuestSummon | undefined {
+  if (goal?.kind === 'kill') return goal.target === mobId ? goal.summon : undefined;
+  if (goal?.kind === 'loot') return goal.from.find((f) => f.mob === mobId)?.summon;
+  return undefined;
+}
+
+/** The chat line just before a summoned creature's fight (no delay, no draw: the pull plays as any other). */
+function summonLine(g: Game, zd: ZoneDef, s: QuestSummon, name: string): Seg[] {
+  if (s.by === 'quest') return [`${name} surgit.`];
+  if (s.by === 'mob') return [`${s.id ? creatureName(g, zd, s.id) : 'Un monstre'} appelle ${name}.`];
+  if (s.by === 'object') return [`${(s.id && g.content.objects[s.id]?.name) || 'Un objet'} : ${name} apparaît.`];
+  const it = s.id ? g.content.items[s.id] : undefined;
+  return it ? msg`Tu utilises ${it} : ${name} apparaît.` : [`Tu utilises un objet : ${name} apparaît.`];
 }
 
 /** What the render needs of a pack before it comes: a monster's picture and count, or the enemy players (foreseePack). */

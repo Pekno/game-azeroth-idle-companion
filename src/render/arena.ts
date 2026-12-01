@@ -3,6 +3,7 @@ import { dingWhite } from './ding-fx.ts';
 import { floraOf } from '../assets/sheets.ts';
 import { classColor, creatureOf } from '../content/index.ts';
 import { foeLook, foeNameAt, foeSpecAt } from './run-foes.ts';
+import { runFoeSpec } from './foe-looks.ts';
 import { recordsSince } from '../sim/combat-log.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
@@ -10,10 +11,11 @@ import { fnv1a } from '../sim/rng.ts';
 import { closed, foeMode, shooter } from '../sim/combat/index.ts';
 import { isCasterPet, petsOf } from '../sim/pet.ts';
 import { othersOf } from '../sim/raid.ts';
-import { patrolKind, type Run, type RunFight } from '../sim/run.ts';
+import { patrolOf, type Run, type RunFight } from '../sim/run.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
+import type { PatrolDef } from '../content/types.ts';
 import { arenaAmbient } from './instance-ambient.ts';
 import { mealPose } from './rest-pose.ts';
 import { actFrame, drawActor, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
@@ -21,7 +23,7 @@ import { LYING_HELD, type Pose } from './body.ts';
 import type { FightIn, Fighter } from './combat.ts';
 import { fightTotems, handOf } from './slots.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
-import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foePose, type FoeSpec } from './monsters.ts';
+import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foeKey, foePose, type FoeSpec } from './monsters.ts';
 import { dither, H, W, type Ctx2D } from './pixel.ts';
 import { ARENA_BOSS_X, ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X, ARENA_PATROL_X, ARENA_PULLED_X, PATROL_APPROACH_PX, patrolWalkMs, patrolX } from './stage.ts';
 import { drawScene, LW, nearDrawables } from './scene.ts';
@@ -114,6 +116,10 @@ const firstSeen = new WeakMap<object, number>();
 const breaks = new WeakMap<Run, { seq: number; key: object; held: Map<Mate, number> }>();
 /** A healer who stopped casting less than this long ago (ms) stays standing, so the stand-then-sit cannot flicker. */
 const REST_HOLD_MS = 600;
+/** The creature ids of a joining patrol still to come: each kind `n` times, in the patrol's own order. */
+export function comingIdsOf(def: PatrolDef): string[] {
+  return def.mobs.flatMap((m) => Array.from({ length: m.n }, () => m.id));
+}
 
 /** Draws the run's fight (or its wipe) and fills `v.plates` and `v.impacts`, like the zone scene. */
 export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView, o: ArenaOpts): void {
@@ -175,8 +181,10 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   // places of a patrol still to come. Each wears its own creature's display.
   const D = CONFIG.dungeon;
   const live = resting ? 0 : f.foeIds.length;
-  const patrol = !resting && (f.patrolAt !== null || f.inc === 'patrol') ? patrolKind(r, f.node) : undefined;
-  const coming = !resting && f.patrolAt !== null && patrol ? D.incidents.patrol.n : 0;
+  // The members still to come are the real patrol's creatures, each kind n times.
+  const def = !resting && f.patrolAt !== null ? patrolOf(r, f) : undefined;
+  const comingIds = def ? comingIdsOf(def) : [];
+  const coming = comingIds.length;
   const kind = (i: number): 'own' | 'pulled' | 'patrol' => (i < f.pulled ? 'own' : f.inc === 'patrol' ? 'patrol' : 'pulled');
   const specs: FoeSpec[] = [];
   const places: Array<readonly [number, number]> = [];
@@ -185,7 +193,7 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
   for (let i = 0; i < live + coming; i++) {
     const k = kind(i);
     // Each in its own creature's display; a patrol still to come in its kind's.
-    specs.push(i < live ? foeSpecAt(r, i) : { display: creatureOf(game.content, patrol!.id).display });
+    specs.push(i < live ? foeSpecAt(r, i) : runFoeSpec(r, creatureOf(game.content, comingIds[i - live]), i));
     places.push(foe.boss && i === 0 ? [ARENA_BOSS_X + shift, FLOOR + 1] : spotOf(k === 'own' ? i : i - f.pulled, k === 'own' ? ARENA_PACK_X : k === 'pulled' ? ARENA_PULLED_X : ARENA_PATROL_X));
   }
   const comb = game.combat;
@@ -332,12 +340,12 @@ export function drawArena(g: Ctx2D, game: Game, r: Run, now: number, v: ZoneView
     // casting, shooting, a blow, the pack's walk to its victim, standing (monsters.ts foePose).
     let [pose, fr] = foePose(spec, fa, now, i);
     if (walking) {
-      const clip = monsterClip(spec.display, 'walk');
+      const clip = monsterClip(foeKey(spec), 'walk');
       const gone = patrolX(f.t, placeX, after) - placeX;
       const start = patrolX(walkStart, placeX, after) - placeX;
       [pose, fr] = ['walk', clip.px > 0 ? frameByDistance(start - gone, clip.px, i) : frameByTime(now, clip.ms, i)];
     } else if (fa.alive && join < 1) {
-      const clip = monsterClip(spec.display, 'walk');
+      const clip = monsterClip(foeKey(spec), 'walk');
       [pose, fr] = ['walk', clip.px > 0 ? frameByDistance(PATROL_APPROACH_PX * join, clip.px, i) : frameByTime(now, clip.ms, i)];
     }
     list.push({

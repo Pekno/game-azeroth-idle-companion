@@ -10,7 +10,11 @@ import { join } from 'node:path';
 import type { Plugin } from 'vite';
 import { readHeroes, readNpcs, SLOT_OF_TYPE, table, writeHeroes, writeNpcs, type Hero } from './characters.ts';
 import { optionsOf, type Option } from './looks.ts';
-import { gltfIn, mobModel, modelByName, riderModels, SHEETS_DIR, worldDisplays, type Model } from './models.ts';
+import { parseLookKey } from '../../src/content/displays.ts';
+import { gltfIn, mobModel, modelByName, riderModels, SHEETS_DIR, worldLookNames, type Model } from './models.ts';
+
+/** Look keys in display order, then by key. */
+const byLook = (a: string, b: string): number => parseLookKey(a).display - parseLookKey(b).display || (a < b ? -1 : a > b ? 1 : 0);
 
 type Res = ServerResponse;
 type Rows = Array<Record<string, string>>;
@@ -215,7 +219,7 @@ export function bakeApi(): Plugin {
 
         // The displays' names too: the workshop labels its monster sheets with them (src/ never imports the tools).
         if (a === 'status' && method === 'GET') {
-          const mobs = Object.fromEntries([...worldDisplays()].map(([id, w]) => [id, w.names[0]]));
+          const mobs = Object.fromEntries([...worldLookNames()].map(([key, names]) => [key, names[0]]));
           return send(res, 200, { ok: true, busy: queue.busy, jobs: queue.list(), mobs });
         }
         if (a === 'events' && method === 'GET') return events(req, res);
@@ -257,16 +261,17 @@ export function bakeApi(): Plugin {
         if (a === 'mobs' && !b && method === 'GET') {
           const q = (url.searchParams.get('q') ?? '').trim().toLowerCase();
           if (q.length < 2) return send(res, 200, []);
-          const found = new Map<string, Set<number>>();
-          for (const [id, w] of worldDisplays()) {
-            for (const name of w.names) if (name.toLowerCase().includes(q)) found.set(name, (found.get(name) ?? new Set()).add(id));
+          const found = new Map<string, Set<string>>();
+          for (const [key, names] of worldLookNames()) {
+            for (const name of names) if (name.toLowerCase().includes(q)) found.set(name, (found.get(name) ?? new Set()).add(key));
           }
+          // Each look by its key (`<display>[.<mh>.<oh>]`), in display order.
           const out = [...found]
             .sort(([x], [y]) => x.localeCompare(y))
             .slice(0, 60)
-            .map(([name, ids]) => ({
+            .map(([name, keys]) => ({
               name,
-              displays: [...ids].sort((x, y) => x - y).map((id) => ({ id, baked: existsSync(join(SHEETS_DIR, mobModel(id).sheet)), exported: !!gltfIn(mobModel(id).dir) })),
+              displays: [...keys].sort(byLook).map((id) => ({ id, baked: existsSync(join(SHEETS_DIR, mobModel(id).sheet)), exported: !!gltfIn(mobModel(id).dir) })),
             }));
           return send(res, 200, out);
         }

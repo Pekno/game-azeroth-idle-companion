@@ -28,6 +28,25 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.196.0',
+    date: '2026-12-01',
+    title: 'Monstres en fuite, Peur du démoniste et vraies patrouilles',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Un monstre qui fuit et que tu ne tues pas en 3 secondes quitte le combat, puis peut revenir avec un ou deux des siens.',
+          'Le démoniste lance Peur (niveau 8) sur le plus fort des monstres qui ne sont pas la cible, quand le groupe n’a pas de tank : le monstre s’enfuit et peut revenir avec des renforts.',
+          'Psychic Scream et toute peur font désormais fuir les monstres au lieu de les figer.',
+          'Les monstres portent leurs propres armes et toutes leurs variantes de modèle du client (bandits hommes et femmes, pelages des bêtes).',
+          'La patrouille inventée des donjons disparaît : ce sont désormais les vraies patrouilles de Classic, avec leur nom et leur butin, qui peuvent rejoindre un combat proche de leur chemin.',
+          'Des quêtes de Classic reviennent : celles dont l’objet vient d’une autre quête de la zone, et celles dont la créature est invoquée.',
+          'Les quêtes « Welcome! » de l’édition collector sont retirées.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.195.0',
     date: '2026-12-01',
     title: 'Guilde : les évaluations en cours se voient sur la liste',

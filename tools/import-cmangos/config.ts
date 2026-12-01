@@ -236,8 +236,9 @@ export interface ImportConfig {
    * its length to the power `hopPower` (more than 1: many short hops through the rooms beat one long jump through a wall).
    * `assist` (10 yards, CMaNGOS's CreatureFamilyAssistanceRadius) is the radius a hand-authored route's step pulls its trash within
    * (routes.json, route-steps.ts), unless the entry sets its own.
+   * `patrolScan` (30 yards, issue #37) is how far from a real patrol's path a fight is kept in its `near` list (the sim's `patrol.reach` picks among them).
    */
-  dungeonMap: { assist?: number; radius: number; link: number; hop: number; hopPower: number; packs: number; raidPacks: number; maxBosses: number; raidBosses: number };
+  dungeonMap: { assist?: number; patrolScan?: number; radius: number; link: number; hop: number; hopPower: number; packs: number; raidPacks: number; maxBosses: number; raidBosses: number };
   /** Names written on the world map, by map id (empty: none). */
   continents?: Record<string, string>;
   /** A spawn point counts 1 if it respawns within this many seconds, less if slower. */
@@ -279,7 +280,7 @@ export interface ImportConfig {
   professions: Record<ProfessionId, ProfessionConfig>;
   /** The crafting professions (tools/import-cmangos/crafting.ts): SkillLine, English name, icon and the four learn spells of npc_trainer (Apprentice to Artisan); Smelting rides the Mining skill. */
   crafting: Record<CraftId, CraftConfig>;
-  /** Quests left out of the zones' lists (a hidden quest with no giver: « DND FLAG », entry 9378). */
+  /** Quests left out of the zones' lists (a hidden quest with no giver: « DND FLAG », entry 9378; the Collector's Edition « Welcome! » gift-voucher quests, 5841, 5842, 5843 and 5847, only box owners had them). */
   excludeQuests?: number[];
   /** The quest zones (ZoneOrSort) whose class quests are token exchanges (3456, Naxxramas: tier 3), planned in crafting.ts. */
   exchangeZones?: number[];

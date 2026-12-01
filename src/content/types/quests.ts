@@ -26,19 +26,29 @@ export interface QuestText {
 }
 
 /**
+ * What brings a creature that has no spawn point: taking the quest (`quest`, no id), using an `item:<entry>` of the world
+ * (`item`), using an `object:<entry>` of the world (`object`), or a monster `npc:<entry>@<zone>` of the zone whose death or
+ * event calls it (`mob`). The sim says it in the chat just before the fight.
+ */
+export interface QuestSummon {
+  by: 'quest' | 'item' | 'object' | 'mob';
+  id?: string;
+}
+
+/**
  * One line of what a quest asks (the dump's own objectives, v120). A quest with no goal is a « talk » quest: go and see its ender.
  * Every mob id is a monster or quest monster of the quest's zone (`npc:<entry>@<zone>`), every object an `object:<entry>` of the
  * world's `objects`, every item an `item:<entry>` of its items.
  */
 export type QuestGoal =
   /** Kill `count` of `target` (ReqCreatureOrGOId > 0); `credit`: other creatures of the zone whose death counts too (KillCredit1/2). */
-  | { kind: 'kill'; target: string; count: number; credit?: string[] }
+  | { kind: 'kill'; target: string; count: number; credit?: string[]; summon?: QuestSummon }
   /** Loot `count` of an item that zone creatures drop, each at its quest-row chance (0..1: the |ChanceOrQuestChance| of the real loot table, references resolved). */
-  | { kind: 'loot'; item: string; count: number; from: { mob: string; chance: number }[] }
+  | { kind: 'loot'; item: string; count: number; from: { mob: string; chance: number; summon?: QuestSummon }[] }
   /** Gather `count` of an item from the loot of objects spawned in the zone. */
   | { kind: 'gather'; item: string; count: number; from: { object: string; chance: number }[] }
   /** Use `count` objects (ReqCreatureOrGOId < 0), or cast a spell (ReqSpellCast) on a creature or an object, or alone. */
-  | { kind: 'use'; count: number; object?: string; target?: string }
+  | { kind: 'use'; count: number; object?: string; target?: string; summon?: QuestSummon }
   /** Bring `count` of an item: given at start (`given`), made by a spell from a given item (`made`), the reward of an earlier part of the chain (`chain`) or sold by a vendor (`vendor`, `price` copper a unit). */
   | { kind: 'bring'; item: string; count: number; via: 'given' | 'made' | 'chain' | 'vendor'; price?: number }
   /** Discover a place (areatrigger_involvedrelation): its name. */
