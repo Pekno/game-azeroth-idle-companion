@@ -1,0 +1,8 @@
+{
+  "//": "The racials the talents' gate cannot place, by spell id, each with its English name (checked against the dump). `world`: an effect outside the fight (rep: Diplomacy's faction reputation, ghostSpeed: Wisp Spirit's ghost run, rest: Regeneration and Cannibalize, skill: Cultivation's Herbalism, misc the SkillLine); `v` a number, or \"e<idx>\" for the points of the spell's own effect. The numbers the dump does not carry are in src/sim/config/racials.ts.",
+  "20599": { "name": "Diplomacy", "world": { "what": "rep", "v": 10 } },
+  "20585": { "name": "Wisp Spirit", "world": { "what": "ghostSpeed", "v": 75 } },
+  "20577": { "name": "Cannibalize", "world": { "what": "rest", "v": 7 } },
+  "20555": { "name": "Regeneration", "world": { "what": "rest", "v": 10 } },
+  "20552": { "name": "Cultivation", "world": { "what": "skill", "misc": 182, "v": "e0" } }
+}
