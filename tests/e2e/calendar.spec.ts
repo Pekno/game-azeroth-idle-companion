@@ -67,11 +67,11 @@ async function pickDay(page: Page, key: string): Promise<void> {
 }
 
 /** The pane at both widths: a screenshot each, back at 1152 after. */
-async function shots(page: Page, name: string, check?: () => Promise<void>): Promise<void> {
+async function shots(page: Page, name: string, check?: (page: Page) => Promise<void>): Promise<void> {
   for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
     await page.setViewportSize({ width: w, height: 720 });
     await page.waitForTimeout(250);
-    await check?.();
+    await check?.(page);
     await page.screenshot({ path: `${SHOTS}/31-calendar-${name}-${label}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -80,7 +80,7 @@ async function shots(page: Page, name: string, check?: () => Promise<void>): Pro
 
 /** No cell of the grid is clipped by its list, and the loot rule line can be scrolled to inside the pane. */
 async function layoutHolds(page: Page): Promise<void> {
-  const list = (await page.locator('#glist').boundingBox())!;
+  const list = (await page.locator('#wGuild .qscroll.glist').boundingBox())!;
   const cells = page.locator('#wGuild .calc');
   expect(await cells.count()).toBe(42);
   for (let i = 0; i < 42; i++) {
@@ -91,14 +91,14 @@ async function layoutHolds(page: Page): Promise<void> {
     expect(b.y + b.height).toBeLessThanOrEqual(list.y + list.height + 1);
   }
   await page.locator('#glootrule').scrollIntoViewIfNeeded();
-  const pane = (await page.locator('#gpane').boundingBox())!;
+  const pane = (await page.locator('#wGuild .qscroll.gpane').boundingBox())!;
   const rule = (await page.locator('#glootrule').boundingBox())!;
   expect(rule.y).toBeGreaterThanOrEqual(pane.y - 1);
   expect(rule.y + rule.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
 }
 
 test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt, a missed night and the limit', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await enter(page);
@@ -123,7 +123,8 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await win.locator('#calraid').selectOption(MC);
   await win.locator('#calhour').selectOption('21:00');
   await win.locator('[data-calrep]').click();
-  const expected = await win.locator('.calpane').innerText().then((t) => /Inscrits attendus : ≈ (\d+)\/40/.exec(t)![1]);
+  await expect(win.locator('.calpane')).toContainText('Inscrits attendus : ≈ ');
+  const expected = await win.locator('.calpane').innerText().then((t) => /Inscrits attendus :\s*≈ (\d+)\/40/.exec(t)![1]);
   await shots(page, 'form');
   await win.locator('[data-calgo]').click();
   await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('MC');
@@ -153,6 +154,9 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await expect(win.locator('[data-caldkp]')).toBeVisible();
 
   // Five minutes before the hour: the gold chat line, then the prompt once the hero is between two steps.
+  // The prompt is for a player who is playing: the window (which would cover it) is closed.
+  await win.locator('[data-close="wGuild"]').first().click();
+  await expect(win).toBeHidden();
   const at = await page.evaluate(() => (window as any).__ga.game.player.calendar.events[0].at as number);
   await steer(page, at - 5 * 60_000);
   await expect(page.locator('#chatbox')).toContainText('se connectent pour Molten Core');
@@ -163,6 +167,7 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await expect(page.locator('#nightgo')).toHaveCount(0);
   await page.waitForTimeout(1500);
   await expect(page.locator('#nightgo')).toHaveCount(0);
+  await page.locator('#clock').click();
   await pickDay(page, plan.key);
   await expect(win.locator('.calpane [data-raidgo]')).toBeVisible();
   await expect(win.locator('.calpane')).toContainText('Inscrits : ');
