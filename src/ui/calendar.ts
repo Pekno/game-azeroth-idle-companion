@@ -66,6 +66,9 @@ export function calendarList(app: App): string {
 /** The loot rule and the standings' button, the last line of every state. */
 const foot = (app: App): string => `<div class="calfoot">${lootRuleSelect(app)}<button class="btn" data-caldkp>Points DKP</button></div>`;
 
+/** The action rows and the foot, pinned to the pane's bottom edge (sticky in its scroll part): only the lines above them scroll. */
+const pin = (html: string): string => `<div class="calpin">${html}</div>`;
+
 /** The pane of an event: its raid, its state, who signed up, the lock and the door, and « Lancer le raid » during its window. */
 function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   const g = app.game;
@@ -75,7 +78,7 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   const end = ev.at + CONFIG.calendar.windowMs;
   const head = `<div class="rhead"><b>${esc(dateLine(ev.at, ev.tz))} ${REAL}</b></div><div class="rline"><b>${esc(raid.name)}</b> · ${raid.size} joueurs · ${foughtBosses(raid)} boss</div>`;
   if (st === 'past-missed' || st === 'past-done') {
-    return `${head}<div class="rline ${st === 'past-done' ? 'calok' : 'calko'}">${st === 'past-done' ? 'Fait : raid lancé pendant l’événement.' : 'Manqué : le raid n’a pas été lancé.'}</div>${foot(app)}`;
+    return `${head}<div class="rline ${st === 'past-done' ? 'calok' : 'calko'}">${st === 'past-done' ? 'Fait : raid lancé pendant l’événement.' : 'Manqué : le raid n’a pas été lancé.'}</div>${pin(foot(app))}`;
   }
   const night = st === 'night';
   const n = signCount(g, ev);
@@ -90,7 +93,7 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
     `${head}<div class="rline">${state}</div>${signs}` +
     (night ? readinessLines(g, raid) : '') +
     `<div class="rline">${lockLine(g, raid, ev.weekId)}</div>${doorLines(g, raid)}` +
-    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${go}${cancel}${foot(app)}`
+    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${pin(`${go}${cancel}${foot(app)}`)}`
   );
 }
 
@@ -129,9 +132,11 @@ function formPane(app: App, day: string): string {
     `<div class="rline"><label>Heure : <select class="sel" id="calhour">${hs}</select></label> ${REAL}</div>` +
     `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>Répéter chaque semaine</span></div>` +
     (raid ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${raid.size}</b></div><div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
-    `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>Planifier</button><button class="btn" data-calback>Retour</button></div>` +
-    (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
-    foot(app)
+    pin(
+      `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>Planifier</button><button class="btn" data-calback>Retour</button></div>` +
+        (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
+        foot(app),
+    )
   );
 }
 
@@ -141,7 +146,7 @@ export function calendarPane(app: App): string {
   if (!g.player.guild.founded) return '<div class="pgrey">Fonde ta guilde pour lancer des raids.</div>';
   if (g.clock === 0) return '';
   const { now, tz, day } = view(app);
-  if (app.ui.calView === 'dkp') return `<div class="rpanel calpane"><div class="rgo"><button class="btn" data-calback>Retour</button></div>${dkpPane(app)}</div>`;
+  if (app.ui.calView === 'dkp') return `<div class="rpanel calpane">${pin('<div class="rgo"><button class="btn" data-calback>Retour</button></div>')}${dkpPane(app)}</div>`;
   if (app.ui.calView === 'form' && dayState(g.player.calendar.events, day, now, tz) === 'free') return `<div class="rpanel calpane">${formPane(app, day)}</div>`;
   const events = g.player.calendar.events;
   const st = dayState(events, day, now, tz);
@@ -152,8 +157,7 @@ export function calendarPane(app: App): string {
     const note = st === 'beyond' ? `On planifie jusqu’à ${CONFIG.calendar.aheadDays / 7} semaines à l’avance.` : st === 'past' ? 'Ce jour est passé.' : '';
     body =
       `<div class="rhead"><b>${esc(dayTitle(day))}</b></div><div class="rline">Aucun événement ce jour.</div>` +
-      (note ? `<div class="rline">${note}</div>` : `<div class="rgo"><button class="btn" data-calplan="${day}">Planifier un événement</button></div>`) +
-      foot(app);
+      pin((note ? `<div class="rline">${note}</div>` : `<div class="rgo"><button class="btn" data-calplan="${day}">Planifier un événement</button></div>`) + foot(app));
   }
   return `<div class="rpanel calpane">${body}</div>`;
 }

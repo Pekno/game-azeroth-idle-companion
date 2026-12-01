@@ -11,7 +11,6 @@ import { expect, test, type Page } from '@playwright/test';
 const SHOTS = 'test-results/screens';
 const MC = 'raid:409';
 const HOUR = 3_600_000;
-const DAY = 86_400_000;
 
 const raiderSave = () => ({ v: 4, name: 'Raideuse', race: 'humain', gender: 'f', cls: 'Guerrier', level: 60, xp: 0, zone: 'zone:12', role: 'tank', settings: { autoTravel: true }, savedAt: Date.now() });
 
@@ -188,6 +187,5 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await expect(win.locator('.calpane [data-calplan]')).toHaveCount(0);
   await shots(page, 'beyond', layoutHolds);
 
-  expect(DAY).toBeGreaterThan(HOUR);
   expect(errors).toEqual([]);
 });

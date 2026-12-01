@@ -34,3 +34,8 @@
 
 /* The raid night's prompt in the pops stack */
 .nightpop .rwhy{margin-top:3px;font-size:12px}
+
+/* The pane's action rows and foot stay on its bottom edge while the lines above scroll (the DKP view's « Retour » on its top edge). */
+.calpane .calpin{position:sticky;bottom:0;z-index:1;padding:4px 0 2px;background:rgba(10,12,20,.92)}
+.calpane .calpin:first-child{bottom:auto;top:0}
+.calpane .calpin .calfoot{margin-top:4px}

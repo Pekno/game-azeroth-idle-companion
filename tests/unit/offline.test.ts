@@ -645,6 +645,23 @@ describe('the calendar nights missed in absence', () => {
     expect(g.player.calendar.events.some((e) => !e.missed && e.at > since + 21 * DAY)).toBe(true);
   });
 
+  it('a catch-up spanning a window grants nothing a catch-up without the event does not', () => {
+    const run = (withEvent: boolean) => {
+      const g = founded();
+      if (withEvent) plan(g, since + 3 * H, false);
+      const r = catchUp(g, 6 * H, { since })!;
+      return { r, g };
+    };
+    const a = run(false);
+    const b = run(true);
+    expect(b.r.missed).toHaveLength(1);
+    expect(b.r.xp).toBe(a.r.xp);
+    expect(b.r.gold).toEqual(a.r.gold);
+    expect(b.g.player.level).toBe(a.g.player.level);
+    expect(b.g.player.gold).toBe(a.g.player.gold);
+    expect(JSON.stringify(b.g.player.raidLocks)).toBe(JSON.stringify(a.g.player.raidLocks));
+  });
+
   it('no event: nothing missed', () => {
     const g = founded();
     expect(catchUp(g, 2 * H, { since })!.missed).toEqual([]);
