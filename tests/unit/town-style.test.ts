@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PNG } from 'pngjs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initTownInfo } from '../../src/assets/sheets.ts';
-import { FEET, RACE_STYLE, SERVICE_SIGNS, SPOT_ORDER, TOWN_PIECES, townLayout, townStyle, ZONE_STYLE } from '../../src/render/town-style.ts';
+import { FEET, RACE_STYLE, SERVICE_SIGNS, SPOT_ORDER, TOWN_BANNER_PIECES, TOWN_BANNERS_NONE, TOWN_PIECES, townLayout, townStyle, ZONE_STYLE } from '../../src/render/town-style.ts';
 import { CONTENT } from './helpers/content.ts';
 
 /*
@@ -21,6 +22,16 @@ describe('townStyle', () => {
     for (const z of CONTENT.zones) for (const side of SIDES) seen.add(townStyle(CONTENT, z.id, side));
     for (const race of [...CONTENT.races.map((r) => r.id), ...CONTENT.npcRaces.map((r) => r.id)]) seen.add(RACE_STYLE[race] ?? `no style for ${race}`);
     for (const style of seen) for (const piece of TOWN_PIECES) expect(INFO[`${style}.${piece}`], `${style}.${piece}`).toBeTruthy();
+  });
+
+  it('has every banner piece in a style that is not in TOWN_BANNERS_NONE, and none in one that is', () => {
+    const seen = new Set<string>(Object.values(RACE_STYLE));
+    for (const z of Object.values(ZONE_STYLE)) seen.add(z);
+    for (const style of seen)
+      for (const piece of Object.values(TOWN_BANNER_PIECES)) {
+        if (TOWN_BANNERS_NONE.has(style)) expect(INFO[`${style}.${piece}`], `${style}.${piece} is baked: take ${style} off TOWN_BANNERS_NONE`).toBeUndefined();
+        else expect(INFO[`${style}.${piece}`], `${style}.${piece}`).toBeTruthy();
+      }
   });
 
   it('maps the start zones to the race’s architecture, the wetlands dwarves’ zones to their own, and Tanaris to the goblins’', () => {
@@ -87,5 +98,25 @@ describe('townLayout', () => {
     expect(L.ox).toBeGreaterThanOrEqual(0);
     expect(L.perchX2).toBeLessThan(L.perchX);
     expect(L.perch.top).toBeLessThan(FEET);
+  });
+});
+
+describe('the banners’ marks', () => {
+  it('lie on the piece’s opaque pixels', () => {
+    // The marks are read from the authored file (the bake copies them as they are, pixel for pixel), so the test guards the source even
+    // before the store's sheets/town.json is re-baked; the pictures are the store's. The cloth is the client's baked banner now (#131),
+    // so only the mark is checked: it must not float in the air (#130).
+    const authored = JSON.parse(readFileSync(join('tools', 'bake-models', 'town.json'), 'utf8')) as {
+      styles: Record<string, Record<string, { marks?: { banner?: number[] } }>>;
+    };
+    for (const key of Object.keys(INFO)) {
+      const [style, pieceName] = key.split('.');
+      const b = authored.styles[style]?.[pieceName]?.marks?.banner;
+      if (!b) continue;
+      const png = PNG.sync.read(readFileSync(join('src', 'assets', 'sheets', 'town', `${key}.png`)));
+      const [x, y] = b.map(Math.round);
+      const opaque = x >= 0 && x < png.width && y >= 0 && y < png.height && png.data[(y * png.width + x) * 4 + 3] > 0;
+      expect(opaque, `${key} banner at ${x},${y}`).toBe(true);
+    }
   });
 });

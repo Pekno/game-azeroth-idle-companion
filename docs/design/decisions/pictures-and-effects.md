@@ -37,6 +37,8 @@ Part of the design docs (docs/design.md).
   31 Oct 2026 (v54).
   The owner chose generic baked characters rather than the real NPCs of each town (Farley, Grosk…), which meant more import and about 400 sheets and no registrar or emissary outside the capitals.
   Troll rule for any generated look: hairstyle >= 2 and tusks >= 6 (the first hairstyle leaves a troll without the top of the skull).
+- The Town's people, their looks and their trainer (2026-11-30, the owner, #8): the outfits (`tools/bake-models/npc-outfits.ts`) are kept as they are; the female troll look is settled by `LOOK_RULES[16]` (`tools/bake-models/looks.ts`), the heads being complete (spike 1);
+  the class trainer takes the zone's race (`zoneRace`, key `<zone>:trainer`) when that race plays the hero's class, else today's `mateLook` pick (`trainerLook` in `render/inn-scene.ts`, a picture choice only: no sim path, no balance block).
 - Animations play at the client's real rhythm: the bake reads each clip's duration and speed (`timing.json`), legs follow the road with the real stride; the hero runs on the road (WoW's run is about 6 m/s) while creatures keep their walk; heroes are baked at their race's client scale (tauren x1.35, taurène x1.25, gnomes x1.15).
   31 Oct 2026.
   « some animations (mostly moving) are run too fast ».
@@ -150,8 +152,17 @@ Part of the design docs (docs/design.md).
   Frost's is the client's ice at the feet (`frozen`); nature's (Entangling Roots, Entangle) the roots round the legs (`slow-root-loop`); the physical ones (webs, nets, Counterattack, Hooked Net) a web at the feet (`web-root`); any other school's (Soul Drain) a shackle in the school's colours (`school-root`).
   Feral Charge keeps its own `charge` look, and a spell that only triggers a root (Nature's Grasp) is marked by the triggered spell's own record.
 
+- **The Town's baked pieces (the owner, 2026-11-30, #22; carried out by the Game Designer's autopilot in the batch `town-art`):**
+  - the merchants' tents and the Alliance flight perches are fixed by a per-piece `scale` (1.67, about the heroes' own scale), the marks following it (`scaleMarks`); a tent's door is at least 32 px high;
+  - each Horde style (orc, tauren, goblin) gets its own client model for its wind rider perch, and the undead bat roost is reworked; where the client has no better model, today's piece stays and nothing is drawn;
+  - the night elf trainer is re-angled or swapped for a building with a door; the orc inn is kept as it is;
+  - the wide buildings (dwarf, dwarfWet and tauren trainers, the tauren registrar) are swapped for smaller client buildings, never scaled down, each at most one screen (504 px) wide;
+  - there is no stable sign: the client has none, and nothing is drawn.
+
 ## Rejected
 
+- Personal names for the Town's people (2026-11-30, the owner, #8: « Names: no. Keep the titles »).
+  Why: a generated name would be invented content, and the dump has no French sub-titles.
 - Browsing Wowhead's ~33,000 icons to download them, or hotlinking its pictures.
   Why: the client gives the same files offline at 64x64, and a pixelized Blizzard icon is still derived from Blizzard. 21 Oct 2026.
 - Lengthening the wait between two steps (0.7 s to about 1.5 s) to show more road: costs about 7 % of XP per minute in solo.

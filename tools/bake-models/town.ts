@@ -29,10 +29,30 @@ export interface TownPiece {
   cut?: number;
   /** Material names left out of the picture (a roost's gryphon: the street seats the real flyer there). */
   hide?: string[];
-  /** A multiplier of the heroes' bake scale (12 px per world unit): 1 when left out, the true scale. */
+  /** A multiplier of the heroes' bake scale (12 px per world unit): 1 when left out, the true scale. The bake multiplies the marks by it (`scaleMarks`). */
   scale?: number;
-  /** Positions in the baked picture's pixels (door, windows, chimney…): what the street's effects read. */
+  /** Positions in the picture's pixels at the piece's scale 1 (door, windows, chimney…): the bake multiplies them by `scale`, and what the street's effects read is in town.json. */
   marks: Record<string, unknown>;
+}
+
+const RECT_MARKS = new Set(['door', 'furnace']);
+const POINT_MARKS = new Set(['chimney', 'banner', 'perch', 'light', 'sign', 'strike']);
+
+/** A piece's marks (written at its scale 1) at its own `scale` `k`: positions keep the outline pixel at the top and left, sizes never fall under 1. */
+export function scaleMarks(marks: Record<string, unknown>, k: number): Record<string, unknown> {
+  if (k === 1) return marks;
+  const pos = (v: number): number => (v <= 0 ? 0 : 1 + Math.round((v - 1) * k));
+  const size = (v: number): number => Math.max(1, Math.round(v * k));
+  const rect = (r: number[]): number[] => [pos(r[0]), pos(r[1]), size(r[2]), size(r[3])];
+  const point = (r: number[]): number[] => [pos(r[0]), pos(r[1])];
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(marks)) {
+    if (RECT_MARKS.has(key) && Array.isArray(v)) out[key] = rect(v as number[]);
+    else if (POINT_MARKS.has(key) && Array.isArray(v)) out[key] = point(v as number[]);
+    else if (key === 'windows' && Array.isArray(v)) out[key] = (v as number[][]).map(rect);
+    else out[key] = v;
+  }
+  return out;
 }
 
 export interface TownConfig {

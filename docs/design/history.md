@@ -196,7 +196,7 @@ Open decisions have a GitHub issue on `Pekno/game-azeroth-idle-companion` (label
 - **Without auto-travel** (off by default) a hero who outgrows the zone while away ends on gray monsters, and the absence summary does not say so; an invitation waiting for an answer is declined.
 - **The balance climb and the raid blocks use pilots that do more or less than a player** (`docs/commands/balance.md`): the climb's pilot enlarges the guild only once it is full and raids only in the `--raid` block.
 - **A caster who hits with his staff between two spells** shows it as a cast from his ranged slot (the engine strikes for real); the level-up card names the trainer's new spells (issue #88, built); the game has no sound.
-- **Left to judge in the Town's baked pieces (v69, not re-verified in this pass)**: the perch and the merchants' tents at 0.6 are smaller than a hero; the bat and windrider perches render badly; some buildings show no door (the night elf guard tower, the orc inn); the dwarf trainer's building is 1 259 px wide, the tauren registrar's 1 206; the client has no stable sign.
+- **The Town's baked pieces** that v69 left to judge were judged by the owner on 2026-11-30 (#22): see `docs/design/decisions/pictures-and-effects.md`.
 - **A stance cast pending at a reload is lost** (the stance already taken stays): v57's note, not re-verified in this pass.
 
 ### Dropped, no longer true

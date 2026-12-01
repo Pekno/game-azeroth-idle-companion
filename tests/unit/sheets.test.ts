@@ -6,6 +6,7 @@ import { npcRaceIds, npcSheetKeys } from '../../src/assets/npc-sheets.ts';
 import { GZ, LW, STAGE_W } from '../../src/render/stage.ts';
 import { LANDMARK_MID } from '../../src/render/scene.ts';
 import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraInfo, glueSceneOf, heroSheetKey, initGlueInfo, riderSheetKey, type GlueInfo, type TownInfo } from '../../src/assets/sheets.ts';
+import { scaleMarks } from '../../tools/bake-models/town.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
 import { creatureDisplays, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
@@ -342,6 +343,26 @@ describe('town sheets', () => {
   const files = (existsSync(join(DIR, 'town')) ? readdirSync(join(DIR, 'town')) : []).filter((f) => f.endsWith('.png')).sort();
   const info = JSON.parse(readFileSync(join(DIR, 'town.json'), 'utf8')) as Record<string, TownInfo>;
   const config = JSON.parse(readFileSync(join('tools', 'bake-models', 'town.json'), 'utf8')) as { styles: Record<string, Record<string, unknown>> };
+
+  it('every style’s merchant door clears a hero once scaled', () => {
+    // The tallest idle hero of the styles that use a tent is 27 px (orc); a tent's door, as baked, is at least 32.
+    const TENT_DOOR_MIN = 32;
+    const pieces = config.styles as unknown as Record<string, Record<string, { scale?: number; marks: { door: number[] } }>>;
+    for (const [style, p] of Object.entries(pieces)) {
+      const m = p.merchant;
+      expect(m.marks.door[3] * (m.scale ?? 1), style).toBeGreaterThanOrEqual(TENT_DOOR_MIN);
+    }
+  });
+
+  it('scaleMarks multiplies a piece’s marks by its own scale', () => {
+    const marks = { door: [11, 21, 12, 20], perch: [31, 11], windows: [[5, 6, 4, 3], [9, 9, 1, 1]], custom: [7, 7] };
+    expect(scaleMarks(marks, 1)).toEqual(marks);
+    expect(scaleMarks({ door: [11, 21, 12, 20], perch: [31, 11] }, 1.67)).toEqual({ door: [18, 34, 20, 33], perch: [51, 18] });
+    expect(scaleMarks(marks, 1.67).windows).toEqual([[8, 9, 7, 5], [14, 14, 2, 2]]);
+    expect(scaleMarks(marks, 1.67).custom).toEqual([7, 7]);
+    // a mark at 0 (the picture's edge) stays at 0, never goes outside
+    expect(scaleMarks({ sign: [0, 4], door: [0, 0, 5, 5] }, 1.67)).toEqual({ sign: [0, 6], door: [0, 0, 8, 8] });
+  });
 
   it('are exactly the pieces of town.json and of the bake’s config, with the keys the game loads', () => {
     for (const f of files) expect(f, f).toMatch(/^[a-zA-Z]+\.[a-z][a-zA-Z]*\.png$/);

@@ -28,6 +28,26 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.194.0',
+    date: '2026-12-01',
+    title: 'Ville : maître de classe du coin, bannières retirées',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Les bannières de la Ville ne sont plus peintes à la main ; elles reviendront, celles du jeu.',
+          'En ville, le maître de classe ressemble désormais aux habitants de la zone (sa race suit celle des gens du coin quand elle peut jouer votre classe).',
+        ],
+      },
+      {
+        head: 'Corrections',
+        items: [
+          'La bannière de l\'émissaire orc ne flotte plus dans les airs.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.193.0',
     date: '2026-12-01',
     title: 'Les traits raciaux de Classic',

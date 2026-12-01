@@ -33,6 +33,13 @@ export const SPOT_ORDER: readonly TownSpot[] = ['professions', 'trainer', 'dummy
 export const SERVICE_SIGNS = ['signInn', 'signForge', 'signMerchant', 'signRegistrar', 'signProfessions', 'signFlight'] as const;
 export const TOWN_PIECES = ['professions', 'trainer', 'stables', 'forge', 'inn', 'merchant', 'registrar', 'emissary', 'flight', 'lamp', 'well', 'cart', 'signpost', 'fence', 'innsign', 'anvil', ...SERVICE_SIGNS] as const;
 export type TownPiece = (typeof TOWN_PIECES)[number];
+/**
+ * The client's banners, one optional piece per case (hung from the `banners` mark, its middle top): the class trainer's, the registrar's, the emissary's.
+ * A style in TOWN_BANNERS_NONE has none baked (the client has no banner for it, or it is not baked yet): nothing hangs there, never a drawn stand-in.
+ * Every other style must have all three, and the street throws on a missing one.
+ */
+export const TOWN_BANNER_PIECES = { trainer: 'bannerTrainer', guild: 'bannerGuild', emissary: 'bannerEmissary' } as const;
+export const TOWN_BANNERS_NONE: ReadonlySet<string> = new Set(['human', 'dwarf', 'dwarfWet', 'nightelf', 'orc', 'tauren', 'abandoned', 'goblin']);
 /** The building each service sign hangs on (the stables and the emissary's tent have none). */
 export const SIGN_ON: Readonly<Record<(typeof SERVICE_SIGNS)[number], TownPiece>> = {
   signInn: 'inn', signForge: 'forge', signMerchant: 'merchant', signRegistrar: 'registrar', signProfessions: 'professions', signFlight: 'flight',
