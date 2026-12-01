@@ -9,6 +9,7 @@ import { needCost } from '../sim/loot.ts';
 import { repRank } from '../sim/rep.ts';
 import { recruitBlock } from '../sim/guild.ts';
 import { raidTally, type RaidLoot } from '../sim/raid.ts';
+import { professionsShort } from './profile.ts';
 import { recruitable, repText, type Run } from '../sim/run.ts';
 import { fmtT, ROLE_NOUN, thousands } from '../sim/text.ts';
 import type { InvitePolicy, Item, RollChoice, Trait } from '../sim/types.ts';
@@ -349,7 +350,8 @@ export function showSummary(app: App, kind: 'done' | 'kick' | 'gaveUp'): void {
             : `<button class="btn" data-rec="${esc(name)}"${full ? ` disabled title="${esc(full)}"` : ''}>Inviter</button>`;
     const col = classColor(g.content, m.cls);
     const tags = traitTags(g, m.known);
-    return `<div class="rec"><img class="por" src="${heroFace(g.content, m)}" alt="">${classMedal(g.content, m.cls, m.gender, 16)}<span style="color:${col};font-weight:700">${esc(m.name)}</span>${m.rivalGuild ? `<span style="color:#c8ccd8;font-size:12px">${esc(`<${m.rivalGuild}>`)}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(className(g.content, m.cls, m.gender))} · ${RL[m.role].n}${tags ? ` · ${tags}` : ''}</span><span class="sp"></span>${right}</div>`;
+    const jobs = professionsShort(g, { name: m.name, level: m.level ?? p.level });
+    return `<div class="rec"><img class="por" src="${heroFace(g.content, m)}" alt="">${classMedal(g.content, m.cls, m.gender, 16)}<span style="color:${col};font-weight:700">${esc(m.name)}</span>${m.rivalGuild ? `<span style="color:#c8ccd8;font-size:12px">${esc(`<${m.rivalGuild}>`)}</span>` : ''}<span style="color:var(--muted);font-size:13px">${esc(className(g.content, m.cls, m.gender))} · ${RL[m.role].n}${tags ? ` · ${tags}` : ''}${jobs ? ` · Métiers : ${esc(jobs)}` : ''}</span><span class="sp"></span>${right}</div>`;
   };
   const full = recruitBlock(g);
   const ask = founded

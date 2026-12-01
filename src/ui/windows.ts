@@ -389,6 +389,15 @@ export function renderWin(app: App, id: WinId): void {
       });
     });
   }
+  // The profession filter of the roster and « Recrutement » tabs.
+  const gp = id === 'wGuild' ? (document.getElementById('gprof') as HTMLSelectElement | null) : null;
+  if (gp) {
+    gp.addEventListener('change', () => {
+      app.ui.guildProf = gp.value || null;
+      renderGuild(app);
+    });
+    gp.addEventListener('keydown', (e) => e.stopPropagation());
+  }
   // The raid's loot rule (the guild's « Raid » tab).
   const lr = id === 'wGuild' ? (document.getElementById('glootrule') as HTMLSelectElement | null) : null;
   if (lr) {

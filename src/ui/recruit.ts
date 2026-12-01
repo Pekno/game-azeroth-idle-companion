@@ -6,10 +6,10 @@ import type { Game } from '../sim/game.ts';
 import { nextRank } from '../sim/guild.ts';
 import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
-import { isGoodTrait, type FormerSave } from '../sim/types.ts';
+import { isGoodTrait, type ContactSave, type FormerSave } from '../sim/types.ts';
 import { columnHeads, footButtons, rowGlow, scrollPart, type FootButton } from './frame.ts';
 import { at, ceilingWord, classMedal, esc, gsColor, imPx, MASTERY_TIP, masteryShown } from './kit.ts';
-import { contactProfile, declineReason, formerProfile, gsOf, renownCard, type Entry } from './profile.ts';
+import { activeProfession, contactProfile, declineReason, formerProfile, gsOf, professionFilter, professionIds, renownCard, type Entry } from './profile.ts';
 import { sortRows } from './sort.ts';
 import type { App, RecruitSortCol } from './types.ts';
 
@@ -63,9 +63,13 @@ export function guildRecruitBody(app: App, f: Art): { body: string; foot: string
   // The groups stay apart (the candidates first), each sorted within itself; unsorted, the contacts are the most recent first.
   const key = (e: Entry, col: RecruitSortCol): string | number =>
     col === 'name' ? e.c.name : col === 'cls' ? className(g.content, e.c.cls, mateLook(g.content, g.player.race, e.c.name, e.c.cls).gender) : col === 'level' ? e.c.level : gsOf(g, e.c);
-  const apps: Entry[] = sortRows(gd.founded ? gd.applicants.map((c) => ({ c, applicant: true })) : [], sort, key);
-  const cons: Entry[] = sortRows([...gd.contacts].reverse().map((c) => ({ c, applicant: false })), sort, key);
-  const formers: Entry[] = sortRows(gd.former.map((c) => ({ c, applicant: false, former: true })), sort, key);
+  const everyone = [...(gd.founded ? gd.applicants : []), ...gd.contacts, ...gd.former];
+  const prof = activeProfession(g, everyone, app.ui.guildProf);
+  const has = (c: ContactSave): boolean => !prof || professionIds(g, c).includes(prof);
+  const apps: Entry[] = sortRows(gd.founded ? gd.applicants.filter(has).map((c) => ({ c, applicant: true })) : [], sort, key);
+  const cons: Entry[] = sortRows([...gd.contacts].reverse().filter(has).map((c) => ({ c, applicant: false })), sort, key);
+  const formers: Entry[] = sortRows(gd.former.filter(has).map((c) => ({ c, applicant: false, former: true })), sort, key);
+  const out = everyone.length - (apps.length + cons.length + formers.length);
   const sel = [...apps, ...cons, ...formers].find((e) => e.c.name === app.ui.recruitSel) ?? null;
   const AP = CONFIG.guild.applicants;
   const inMin = Math.max(1, Math.ceil(gd.applicantsIn / 60000));
@@ -96,7 +100,7 @@ export function guildRecruitBody(app: App, f: Art): { body: string; foot: string
       columnHeads(A.cols, COLUMNS.map(([label, share, tip, k]) => [label, share, tip, k ? { key: k, dir: sort?.col === k ? sort.dir : undefined } : undefined] as const)) +
       scrollPart('glist', A.list, A.listBar, list) +
       scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${pane}</div>`) +
-      `<div class="ginfo" style="${at(A.info)}"><div>${first}</div><div class="gsub">${hint}</div></div>`,
+      `<div class="ginfo" style="${at(A.info)}"><div>${first}</div><div class="gsub">${professionFilter(g, everyone, app.ui.guildProf)}${out ? ` (${out} masqués par le filtre)` : ''} · ${hint}</div></div>`,
     foot: footButtons(A.foot, buttons, 4),
   };
 }

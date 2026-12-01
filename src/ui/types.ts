@@ -77,6 +77,8 @@ export interface UiState {
   guildTab: 'roster' | 'recruit' | 'raid' | 'rank';
   /** Guild picked in the guild's « Classement » tab (by name; null: the hero's guild, else the top). */
   rankSel: string | null;
+  /** The guild window's profession filter (a gathering profession's or a craft's id; null: everyone), shared by the roster and the « Recrutement » tab. */
+  guildProf: string | null;
   /** The roster's sort (a click on a column header: ui/guild.ts), null for the roster's own order. */
   guildSort: GuildSort | null;
   /** Contact or applicant picked in the guild's « Recrutement » tab (by name). */

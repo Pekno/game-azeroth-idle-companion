@@ -14,7 +14,7 @@ import { sortRows } from './sort.ts';
 import type { GuildSort, GuildSortCol } from './types.ts';
 import { columnHeads, footButtons, frameClose, frameTitle, ringImg, rowGlow, scrollPart } from './frame.ts';
 import { at, cbx, ceilingWord, classMedal, coins, esc, FRAME_K, frameImg, gsColor, imPx, MASTERY_TIP, masteryShown, plural, type MasteryShown } from './kit.ts';
-import { GS_TIP, guildCard, levelTip, loyaltyColor, LOYALTY, memberProfile, seen, stateOf } from './profile.ts';
+import { activeProfession, GS_TIP, guildCard, levelTip, loyaltyColor, LOYALTY, memberProfile, professionFilter, professionIds, seen, stateOf } from './profile.ts';
 import { dkpPane, guildRaidPanel, thisWeek } from './raid.ts';
 import { guildRecruitBody } from './recruit.ts';
 import type { App } from './types.ts';
@@ -107,20 +107,22 @@ function hideLine(app: App, hidden: number): string {
 }
 
 /** The info box's two lines (roster and raid tabs): the guild's standing, and a dim hint. */
-function infoBox(app: App, M: readonly GuildMember[], hidden = -1): string {
+function infoBox(app: App, M: readonly GuildMember[], hidden = -1, byProf = 0): string {
   const g = app.game;
+  // The profession filter, beside « Masquer hors ligne » (the roster tab only): its select and how many it leaves out.
+  const filter = hidden < 0 ? '' : `${professionFilter(g, M, app.ui.guildProf)}${byProf ? ` (${byProf} masqués par le filtre)` : ''} · `;
   const p = g.player;
   if (p.guild.founded) {
     return (
       `<div title="Agrandir la guilde, acheter des places : au registre, en ville.">Places de groupe : <b>${p.guild.places}/${MAX_PLACES}</b> · ${M.length}/${rosterSize(g)} membres · ${rolesText(M)} · Entraînement : <b>${inTraining(g).length}/${trainSlots(g)}</b></div>` +
-      `<div class="gsub">${hideLine(app, hidden)}Les membres en ligne prennent tes places de groupe en donjon.</div>`
+      `<div class="gsub">${hideLine(app, hidden)}${filter}Les membres en ligne prennent tes places de groupe en donjon.</div>`
     );
   }
   const S = CONFIG.guild.charter.signatures;
   const n = g.members.length;
   return (
     `<div><b>Fonder une guilde</b> : ${coins(charterPrice(g))} et ${S} signatures (<span style="color:${n >= S ? '#4cc75a' : '#ff9a7a'}">${Math.min(n, S)}/${S}</span>), au registre de la ville, la nuit à l’auberge.</div>` +
-    `<div class="gsub">${hideLine(app, hidden)}${rolesText(M)}. Tes recrues t’accompagnent en zone, pas en donjon.</div>`
+    `<div class="gsub">${hideLine(app, hidden)}${filter}${rolesText(M)}. Tes recrues t’accompagnent en zone, pas en donjon.</div>`
   );
 }
 
@@ -141,8 +143,10 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
   const sel = M.find((m) => m.name === app.ui.guildSel) ?? null;
   const sort = app.ui.guildSort;
   // « Masquer hors ligne »: the list leaves the offline out (the picked one stays in the pane), the info box counts them.
-  const hidden = g.settings.hideOffline ? M.filter(offline).length : 0;
-  const shown = hidden ? M.filter((m) => !offline(m)) : M;
+  const prof = activeProfession(g, M, app.ui.guildProf);
+  const byJob = prof ? M.filter((m) => professionIds(g, m).includes(prof)) : M;
+  const hidden = g.settings.hideOffline ? byJob.filter(offline).length : 0;
+  const shown = hidden ? byJob.filter((m) => !offline(m)) : byJob;
   const courtship = p.guild.courtship;
   const rows = shown.length
     ? sorted(g, shown, sort).map((m) => {
@@ -167,7 +171,7 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
             : `<span class="gy" title="Loyauté ${Math.round(m.loyalty)}">${loyaltyBar(m)}</span></button>`)
         );
       }).join('')
-    : `<div class="gnone">${M.length ? 'Tous les membres sont hors ligne : décoche « Masquer hors ligne » pour les voir.' : founded ? NONE : NO_RECRUIT}</div>`;
+    : `<div class="gnone">${byJob.length ? 'Tous les membres sont hors ligne : décoche « Masquer hors ligne » pour les voir.' : M.length ? 'Personne n’a ce métier : choisis « Tous » dans le filtre.' : founded ? NONE : NO_RECRUIT}</div>`;
   const heads = COLUMNS.map(([label, share, tip, key]) => [label, share, tip, { key, dir: sort?.col === key ? sort.dir : undefined }] as const);
   const why = sel ? '' : founded ? 'Choisis d’abord un membre dans la liste.' : 'Choisis d’abord une recrue dans la liste.';
   const n = esc(sel?.name ?? '');
@@ -195,7 +199,7 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
     columnHeads(A.cols, heads) +
     scrollPart('glist', A.list, A.listBar, rows) +
     scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${sel ? memberProfile(g, sel) : guildCard(g, M)}</div>`) +
-    `<div class="ginfo" style="${at(A.info)}">${infoBox(app, M, hidden)}</div>`;
+    `<div class="ginfo" style="${at(A.info)}">${infoBox(app, M, hidden, M.length - byJob.length)}</div>`;
   return { body, foot };
 }
 

@@ -102,6 +102,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     guildTab: 'roster',
     rankSel: null,
     guildSort: null,
+    guildProf: null,
     recruitSel: null,
     recruitSort: null,
     advTab: 'rules',
