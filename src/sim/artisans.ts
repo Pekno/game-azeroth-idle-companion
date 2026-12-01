@@ -197,7 +197,7 @@ function finishOrder(g: Game, o: CraftOrder, m: GuildMember, r: RecipeDef): void
   if (r.cooldownMs) (m.craftCds ??= {})[r.id] = r.cooldownMs;
   o.state = 'ready';
   g.say(`[Guilde] ${m.name} : ta commande est prête (${r.name}), je te la donne en ville.`, 'guild', 'guild');
-  g.touch('save', 'guild', 'shop');
+  g.touch('save', 'inventory', 'guild', 'shop');
 }
 
 /** Each tick: an order advances while its member is available and the recipe is not on their cooldown, and ends at the recipe's own cast time. */
@@ -294,7 +294,7 @@ export function ordersOfGone(g: Game, name: string): void {
     n++;
     g.say(`La commande passée à ${name} est annulée : tes réactifs te seront rendus en ville.`, 'red');
   }
-  if (n) g.touch('save', 'shop', 'guild');
+  if (n) g.touch('save', 'inventory', 'shop', 'guild');
 }
 
 /**
