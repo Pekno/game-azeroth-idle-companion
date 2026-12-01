@@ -1,11 +1,14 @@
 import type { Content, CraftId, CraftSkillId, RecipeDef } from '../content/types.ts';
 import { CRAFTS } from '../content/types.ts';
 import { CONFIG } from './config.ts';
-import { cdText, craftDef, craftEnabled, enchantBlock, recipeById, recipesOf, shadeAt, skillUpChance, trainTerms } from './crafting.ts';
+import { cdText, craftDef, craftEnabled, enchantBlock, enchantOfRecipe, recipeById, recipesOf, shadeAt, skillUpChance, trainTerms } from './crafting.ts';
 import type { Game } from './game.ts';
 import { available } from './guild.ts';
+import { atUniqueLimit } from './loot-conditions.ts';
 import { instantiate } from './loot-table.ts';
-import { addBag, countOf, itemCount, removeItems } from './player.ts';
+import { enchantText, putEnchant } from './enchant.ts';
+import { msg } from './text.ts';
+import { addBag, addLoot, countOf, ME, itemCount, removeItems } from './player.ts';
 import { levelCap, levelSkill, mateProfessions } from './professions.ts';
 import { bagRoom } from './road.ts';
 import { fnv1a, Rng } from './rng.ts';
@@ -220,7 +223,7 @@ export function ordersStep(g: Game, dt: number): void {
 export function orderStatus(g: Game, o: CraftOrder): { state: 'En cours' | 'Prête' | 'Livrée' | 'Annulée'; note: string } {
   if (o.state === 'done') return { state: 'Livrée', note: '' };
   if (o.state === 'back') return { state: 'Annulée', note: 'réactifs rendus en ville' };
-  if (o.state === 'ready') return { state: 'Prête', note: '' };
+  if (o.state === 'ready') return { state: 'Prête', note: g.zone.phase === 'inn' ? 'ton sac est plein' : '' };
   const m = g.member(o.member);
   if (!m) return { state: 'En cours', note: `${o.member} n’est plus dans la guilde` };
   if (!m.online) return { state: 'En cours', note: `${m.name} est hors ligne` };
@@ -292,4 +295,62 @@ export function ordersOfGone(g: Game, name: string): void {
     g.say(`La commande passée à ${name} est annulée : tes réactifs te seront rendus en ville.`, 'red');
   }
   if (n) g.touch('save', 'shop', 'guild');
+}
+
+/**
+ * The night's delivery at the Town (zone.ts `errands`, right after the innkeeper's sale, so what arrives is not sold that night): each `ready` order gives its product
+ * (or puts its enchantment on the worn piece), each `back` one its reagents, when the bags have room; else it waits for the next visit. A delivered order stays listed as `done`.
+ */
+export function deliverOrders(g: Game): void {
+  const p = g.player;
+  if (!p.craftOrders.length) return;
+  let changed = false;
+  for (const o of [...p.craftOrders].sort((a, b) => a.seq - b.seq)) {
+    const r = recipeById(g.content, o.recipe);
+    if (o.state === 'ready' && r) {
+      if (r.enchant) {
+        const why = enchantBlock(g, r, o.slot ?? null, !!o.replace);
+        if (why) {
+          o.state = 'back';
+          o.why = 'failed';
+          g.say(`${o.member} n’a pas pu enchanter (${r.name}) : ${why} Tes réactifs te seront rendus.`, 'red');
+        } else {
+          const def = enchantOfRecipe(g.content, r)!;
+          const it = putEnchant(g, o.slot!, def);
+          g.say(msg`${o.member} enchante ${it} : ${enchantText(def).join(', ')} (${r.name}).`, 'gold', 'loot');
+          o.state = 'done';
+        }
+        changed = true;
+      } else if (r.product) {
+        const n = o.n ?? r.product.count;
+        if (atUniqueLimit(g, r.product.item, n)) continue;
+        if (!stacksFit(g, [{ item: r.product.item, count: n }])) continue;
+        const it = instantiate(g.content, r.product.item);
+        if (!it) continue;
+        if (n > 1) it.count = n;
+        g.say(msg`${o.member} te remet ${it}${n > 1 ? ` ×${n}` : ''} (${r.name}).`, 'gold', 'loot');
+        addBag(g, it, true);
+        addLoot(g, it, ME, 'Commande');
+        o.state = 'done';
+        changed = true;
+      }
+    } else if (o.state === 'ready') {
+      o.state = 'back';
+      o.why = 'gone';
+      changed = true;
+    }
+    if (o.state === 'back') {
+      if (!stacksFit(g, o.reagents)) continue;
+      giveBack(g, o);
+      g.say(`Tes réactifs te sont rendus : ${o.reagents.map((x) => `${x.count} × ${itemName(g, x.item)}`).join(', ')}.`, 'gold', 'loot');
+      p.craftOrders.splice(p.craftOrders.indexOf(o), 1);
+      changed = true;
+    }
+  }
+  while (p.craftOrders.length > A.orders.max) {
+    const k = p.craftOrders.findIndex((o) => o.state === 'done');
+    if (k < 0) break;
+    p.craftOrders.splice(k, 1);
+  }
+  if (changed) g.touch('save', 'inventory', 'shop', 'guild');
 }

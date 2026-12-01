@@ -37,6 +37,7 @@ import { instantiate, rollLoot } from './loot-table.ts';
 import { atUniqueLimit, heroLooter, lootRound, noteDrop, type LootRound } from './loot-conditions.ts';
 import { openLoot, type LootDrop } from './loot-window.ts';
 import { companionMate, know, meMate, newMember } from './members.ts';
+import { deliverOrders } from './artisans.ts';
 import { addBag, addLoot, bagFull, gainXP, innSale, isJunk, itemCount, ME, mateGot, mateHas, mateNeeds, usable, worth, type InnSale } from './player.ts';
 import { dressCommission, wearWaiting } from './player.ts';
 import { broken } from './scale.ts';
@@ -2786,6 +2787,7 @@ function errands(g: Game): { sold: InnSale; short: boolean; bought: SupplyBought
   g.zone.shopDone = true;
   adoptPotions(g);
   const sold = innSale(g);
+  deliverOrders(g);
   // Short of gold for both (the owner, 2026-11-16): the Forge first; else the provisions first (22 Oct 2026).
   const forgeFirst = g.player.autoRepair && g.player.gold < repairBill(g) + mealBill(g);
   const early = forgeFirst ? repairGear(g, true) : null;

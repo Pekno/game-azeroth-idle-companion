@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, cloneContent } from './helpers/content.ts';
 import { veteranSave } from './helpers/gear.ts';
-import { artisanTick, cancelOrder, craftSkillOf, initCrafts, orderBlock, orderStatus, paceWord, personCrafts, personSpec, placeOrder } from '../../src/sim/artisans.ts';
+import { memberKnows, artisanTick, cancelOrder, deliverOrders, craftSkillOf, initCrafts, orderBlock, orderStatus, paceWord, personCrafts, personSpec, placeOrder } from '../../src/sim/artisans.ts';
 import { kickMember, quitGuild } from '../../src/sim/guild.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { itemCount } from '../../src/sim/player.ts';
-import { recipeById } from '../../src/sim/crafting.ts';
+import { enchantBlock, recipeById } from '../../src/sim/crafting.ts';
 import type { Content } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { bagRoom } from '../../src/sim/road.ts';
 import { Game } from '../../src/sim/game.ts';
+import { townErrands } from '../../src/sim/zone.ts';
 import { levelCap, levelSkill, mateProfessions } from '../../src/sim/professions.ts';
 import { playerName } from '../../src/sim/names.ts';
 import { fnv1a, Rng } from '../../src/sim/rng.ts';
-import type { MemberSave } from '../../src/sim/types.ts';
+import type { MemberSave, SlotKey } from '../../src/sim/types.ts';
 
 /* Guild crafters (issue #2), step 2: a person's crafts from their name, the saved skill and its rise. */
 
@@ -307,5 +309,94 @@ describe('orders', () => {
     o.state = 'done';
     expect(cancelOrder(g, o.seq)).toBe(true);
     expect(g.player.craftOrders).toEqual([]);
+  });
+});
+
+/* Step 5: delivery at the Town. */
+
+/** The hero's night at the Town: the errands run (the inn's sale, then the deliveries). */
+const night = (g: Game): void => {
+  g.zone.phase = 'inn';
+  g.zone.shopDone = false;
+  townErrands(g);
+};
+const countOfItem = (g: Game, id: string): number => g.player.bag.filter((b) => b.id === id).reduce((s, b) => s + (b.count ?? 1), 0);
+
+describe('delivery', () => {
+  it('gives a ready order’s product at the night, in the bags and not sold, and lists it as delivered', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    const m = g.members[0];
+    placeOrder(g, m.name, POTION);
+    run(g, 5000, 500);
+    const o = g.player.craftOrders[0];
+    expect(o.state).toBe('ready');
+    const prod = recipeById(g.content, POTION)!.product!;
+    const had = countOfItem(g, prod.item);
+    night(g);
+    expect(o.state).toBe('done');
+    expect(countOfItem(g, prod.item)).toBe(had + (o.n ?? prod.count));
+    expect(g.lootLog[0].how).toBe('Commande');
+    expect(orderStatus(g, o).state).toBe('Livrée');
+  });
+
+  it('stays ready with full bags and is delivered once there is room', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    placeOrder(g, g.members[0].name, POTION);
+    run(g, 5000, 500);
+    const o = g.player.craftOrders[0];
+    const prod = recipeById(g.content, POTION)!.product!;
+    const held = [...g.player.bag];
+    const junk = instantiate(g.content, 'item:2589')!; // Linen Cloth
+    while (g.player.bag.length < bagRoom(g)) g.player.bag.push({ ...junk, id: `fill:${g.player.bag.length}` });
+    const filler = g.player.bag.length;
+    deliverOrders(g); // (not the night: the innkeeper would buy the filler first)
+    expect(o.state).toBe('ready');
+    expect(countOfItem(g, prod.item)).toBe(held.filter((b) => b.id === prod.item).reduce((s, b) => s + (b.count ?? 1), 0));
+    g.player.bag.length = 0;
+    g.player.bag.push(...held);
+    deliverOrders(g);
+    expect(filler).toBeGreaterThan(0);
+    expect(o.state).toBe('done');
+  });
+
+  it('puts an enchantment on the worn piece, or gives the reagents back when the piece is gone', () => {
+    const ENCHANTERS = NAMES.filter((n) => personCrafts(n).includes('enchanting'));
+    const mk = () => {
+      const g = new Game({ content: CONTENT, seed: 3, save: { ...VETERAN, companion: null, guild: { ...VETERAN.guild, founded: true, tier: 3, places: 4, members: ENCHANTERS.slice(0, 2).map((a) => save(a, 60)) } } });
+      g.settings.invitePolicy = 'none';
+      for (const m of g.members) Object.assign(m, { online: true, nextToggle: 1e12 });
+      return g;
+    };
+    const g = mk();
+    let pick: { r: ReturnType<typeof recipeById>; slot: SlotKey } | null = null;
+    for (const r of g.content.crafting.recipes) {
+      if (r.craft !== 'enchanting' || !r.enchant || !g.members.some((m) => memberKnows(g, m, r))) continue;
+      const slot = (Object.keys(g.player.equipment) as SlotKey[]).find((k) => g.player.equipment[k] && !enchantBlock(g, r, k, true) && !enchantBlock(g, r, k, false));
+      if (slot) { pick = { r, slot }; break; }
+    }
+    expect(pick).not.toBeNull();
+    const { r: rr, slot } = pick!;
+    const r = rr!;
+    for (const x of r.reagents) stock(g, x.item, x.count);
+    const m = g.members.find((x) => memberKnows(g, x, r))!;
+    expect(placeOrder(g, m.name, r.id, slot)).toBe(true);
+    run(g, (r.castMs ?? 0) + 2000, 500);
+    const o = g.player.craftOrders[0];
+    expect(o.state).toBe('ready');
+    night(g);
+    expect(o.state).toBe('done');
+    expect(g.player.equipment[slot]!.enchant).toBeTruthy();
+    // The same order, the piece taken off meanwhile: the reagents come back.
+    const h = mk();
+    for (const x of r.reagents) stock(h, x.item, x.count);
+    placeOrder(h, m.name, r.id, slot);
+    run(h, (r.castMs ?? 0) + 2000, 500);
+    h.player.equipment[slot] = null as never;
+    const before = bagTotals(h);
+    night(h);
+    expect(h.player.craftOrders).toEqual([]);
+    for (const x of r.reagents) expect(bagTotals(h)[x.item]).toBe((before[x.item] ?? 0) + x.count);
   });
 });

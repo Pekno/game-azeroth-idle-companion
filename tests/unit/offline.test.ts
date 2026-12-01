@@ -9,6 +9,11 @@ import { offlineMembers } from '../../src/sim/guild.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { questOpensAt, fullGreenGs } from '../../src/sim/levels.ts';
 import { gearScoreOf, memberStanding } from '../../src/sim/mate-gear.ts';
+import { personCrafts, placeOrder } from '../../src/sim/artisans.ts';
+import { recipeById } from '../../src/sim/crafting.ts';
+import { instantiate } from '../../src/sim/loot-table.ts';
+import { playerName } from '../../src/sim/names.ts';
+import { sanitizeV4 } from '../../src/save/sanitize/index.ts';
 import { beginCatchUp, catchUp, catchUpBlock, endCatchUp, greyZone, OFFLINE_PILOT, offlineSeed, playCatchUp, xpTotal } from '../../src/sim/offline.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { ofName } from '../../src/sim/reputation.ts';
@@ -537,5 +542,49 @@ describe('a rival guild courting in the absence (#25)', () => {
     expect(left.length).toBe(report.poached.length);
     expect(left.length).toBeGreaterThanOrEqual(1);
     for (const x of left) expect(g.member(x.name)).toBeUndefined();
+  });
+});
+
+describe('guild crafters’ orders in an absence', () => {
+  const POTION = 'recipe:2330';
+  const ALCH = Array.from({ length: 600 }, (_, i) => playerName(CONTENT, i, 'alliance')).find((n) => personCrafts(n).includes('alchemy'))!;
+  const ordered = (seed: number): Game => {
+    const save = { ...HARD, guild: { ...HARD.guild, founded: true, members: [member(ALCH, 'tank', 'Guerrier', { level: 60 })] } };
+    const g = new Game({ content: CONTENT, seed, save });
+    for (const x of recipeById(CONTENT, POTION)!.reagents) {
+      const it = instantiate(CONTENT, x.item)!;
+      it.count = x.count;
+      g.player.bag.push(it);
+    }
+    Object.assign(g.members[0], { online: true, nextToggle: 1e12 });
+    expect(placeOrder(g, ALCH, POTION)).toBe(true);
+    return g;
+  };
+
+  it('are cast and delivered in the catch-up, and listed in the report', () => {
+    const g = ordered(31);
+    const r = catchUp(g, 8 * H)!;
+    expect(g.player.craftOrders[0].state).toBe('done');
+    expect(r.orders).toEqual([{ member: ALCH, recipe: recipeById(CONTENT, POTION)!.name, state: 'done' }]);
+  }, 60_000);
+
+  it('end as the same seed played live for the same time ends', () => {
+    const away = ordered(32);
+    const live = ordered(32);
+    for (let t = 0; t < 4 * H; t += 60_000) simulate(live, 60_000, OFFLINE_PILOT);
+    catchUp(away, 4 * H);
+    expect(away.player.craftOrders).toEqual(live.player.craftOrders);
+    expect(away.members[0].crafts).toEqual(live.members[0].crafts);
+  }, 60_000);
+
+  it('a save taken mid-cast, reloaded, finishes the order', () => {
+    const g = ordered(33);
+    g.advance(1000);
+    expect(g.player.craftOrders[0].state).toBe('cast');
+    const s = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player))), defaultSave(CONTENT), CONTENT);
+    const h = new Game({ content: CONTENT, seed: 33, save: s });
+    expect(h.player.craftOrders).toHaveLength(1);
+    for (let t = 0; t < 10_000; t += 500) h.advance(500);
+    expect(h.player.craftOrders[0].state).toBe('ready');
   });
 });
