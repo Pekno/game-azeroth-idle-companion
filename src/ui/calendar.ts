@@ -1,11 +1,11 @@
 import { foughtBosses } from '../sim/draws.ts';
-import { hourText, signCount } from '../sim/calendar.ts';
+import { draftEvent, expectedSignups, hourText, planBlock, signCount } from '../sim/calendar.ts';
 import { CONFIG } from '../sim/config.ts';
 import { raidBlock } from '../sim/raid.ts';
 import type { CalendarEvent } from '../sim/types.ts';
-import { esc } from './kit.ts';
-import { cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, initials, monthGrid, monthTitle, type DayState } from './calendar-model.ts';
-import { doorLines, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
+import { cbx, esc } from './kit.ts';
+import { cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, monthGrid, monthTitle, type DayState } from './calendar-model.ts';
+import { doorLines, dkpPane, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
 import type { App } from './types.ts';
 
 /*
@@ -85,11 +85,53 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   const go = night
     ? `<div class="rgo"><button class="btn red" data-raidgo="${esc(raid.id)}"${why ? ` disabled title="${esc(why)}"` : ''}>Lancer le raid</button>${why ? `<span class="rwhy">${esc(why)}</span>` : ''}</div>`
     : '';
+  const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">Annuler</button></div>`;
   return (
     `${head}<div class="rline">${state}</div>${signs}` +
     (night ? readinessLines(g, raid) : '') +
     `<div class="rline">${lockLine(g, raid, ev.weekId)}</div>${doorLines(g, raid)}` +
-    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${go}${foot(app)}`
+    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${go}${cancel}${foot(app)}`
+  );
+}
+
+/** The creation form's three values, the raid defaulting to the content's first. */
+export function calForm(app: App): { raid: string; hour: string; repeat: boolean } {
+  const f = app.ui.calForm;
+  if (!app.game.content.raids.some((r) => r.id === f.raid)) f.raid = app.game.content.raids[0]?.id ?? '';
+  return f;
+}
+
+/** The draft the form describes for the picked day (the one function the real event is built by). */
+function formDraft(app: App, day: string): CalendarEvent {
+  const f = calForm(app);
+  const { at, tz } = formAt(day, f.hour);
+  return draftEvent(app.game, f.raid, at, tz, f.repeat);
+}
+
+/** What « Planifier » sends: the form's raid, instant, zone and repeat for the picked day (the only place the tab reads the machine's zone, with `tzAt`). */
+export const formPlan = (app: App): { raidId: string; at: number; tz: number; repeat: boolean } => {
+  const d = formDraft(app, view(app).day);
+  return { raidId: d.raidId, at: d.at, tz: d.tz, repeat: !!d.repeat };
+};
+
+/** The creation form: raid, hour, weekly repeat, the sign-ups the event would get now, the refusal in red when there is one. */
+function formPane(app: App, day: string): string {
+  const g = app.game;
+  const f = calForm(app);
+  const draft = formDraft(app, day);
+  const raid = g.content.raids.find((r) => r.id === f.raid);
+  const why = planBlock(g, draft);
+  const raids = g.content.raids.map((r) => `<option value="${esc(r.id)}"${r.id === f.raid ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const hs = hours().map((h) => `<option value="${h}"${h === f.hour ? ' selected' : ''}>${h}</option>`).join('');
+  return (
+    `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement</b></div><div class="rline">Type : Raid</div>` +
+    `<div class="rline"><label>Raid : <select class="sel" id="calraid">${raids}</select></label></div>` +
+    `<div class="rline"><label>Heure : <select class="sel" id="calhour">${hs}</select></label> ${REAL}</div>` +
+    `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>Répéter chaque semaine</span></div>` +
+    (raid ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${raid.size}</b></div><div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
+    `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>Planifier</button><button class="btn" data-calback>Retour</button></div>` +
+    (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
+    foot(app)
   );
 }
 
@@ -99,6 +141,8 @@ export function calendarPane(app: App): string {
   if (!g.player.guild.founded) return '<div class="pgrey">Fonde ta guilde pour lancer des raids.</div>';
   if (g.clock === 0) return '';
   const { now, tz, day } = view(app);
+  if (app.ui.calView === 'dkp') return `<div class="rpanel calpane"><div class="rgo"><button class="btn" data-calback>Retour</button></div>${dkpPane(app)}</div>`;
+  if (app.ui.calView === 'form' && dayState(g.player.calendar.events, day, now, tz) === 'free') return `<div class="rpanel calpane">${formPane(app, day)}</div>`;
   const events = g.player.calendar.events;
   const st = dayState(events, day, now, tz);
   const ev = cellOf(events, day);

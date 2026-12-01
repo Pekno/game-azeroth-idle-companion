@@ -104,6 +104,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     calMonth: null,
     calDay: null,
     calView: 'day',
+    calForm: { raid: '', hour: '21:00', repeat: false },
     guildSort: null,
     guildProf: null,
     recruitSel: null,

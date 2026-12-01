@@ -23,3 +23,6 @@
 .calpane .calok{color:#4cc75a}
 .calpane .calko{color:#ff9a7a}
 .calpane .rgo{flex-wrap:wrap}
+.calpane .rline.dr{cursor:pointer;gap:6px;align-items:center}
+.calpane .rwhy{margin-top:3px;font-size:12px}
+.calpane .rgo{gap:6px}
