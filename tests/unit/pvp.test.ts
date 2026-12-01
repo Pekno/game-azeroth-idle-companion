@@ -4,7 +4,8 @@ import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
-import { canPlay, otherSide, perkK, racesOfSide } from '../../src/sim/hero.ts';
+import { canPlay, otherSide, racesOfSide } from '../../src/sim/hero.ts';
+import { ghostSpeedK } from '../../src/sim/racial-world.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
 import { honorable, isSkull, pvpChance, rollPvp, territory, territoryLabel, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { statOf } from '../../src/sim/stats.ts';
@@ -295,7 +296,7 @@ describe('a PvP fight', () => {
     expect(g.zone.track[3].failed).toBe(true);
     expect(g.zone.outing).toBe(3);
     // The run is the walk's time over the road walked, not a pvp-specific length.
-    expect(ghostRunMs(g)).toBeCloseTo(((CONFIG.zone.inn.walkMs + g.zone.walked) * perkK(g.hero, 'ghost')) / mountK(g), 3);
+    expect(ghostRunMs(g)).toBeCloseTo(((CONFIG.zone.inn.walkMs + g.zone.walked) / ghostSpeedK(g)) / mountK(g), 3);
     // After the ghost run, the lost step is passed without a fight.
     runUntil(g, () => g.zone.outing > 3, 10 * MIN);
     expect(g.zone.track[3].done).toBe(true);

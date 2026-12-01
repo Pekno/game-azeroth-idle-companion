@@ -190,13 +190,13 @@ export function planTalents(parser: SpellParser, src: TalentSources): TalentPlan
 
 /** The spell modifier ops the game has no mechanic for (the explicit list). 5 RANGE: the sim reads a spell's `range` only to tell a melee spell (0), never to gate a cast, so a longer reach changes nothing. */
 const NONE_OPS: Readonly<Record<number, NoMechanic>> = { 9: 'pushback', 6: 'radius', 12: 'moveSpeed', 5: 'range', 28: 'dispelResist' };
-/** The auras the game has no mechanic for. 117 MOD_MECHANIC_RESISTANCE: no mechanic resist in the sim; 149 RESIST_PUSHBACK; 31 / 129 a run speed (no positions in a fight); 154 a stealth level. */
-const NONE_AURAS: Readonly<Record<number, NoMechanic>> = { 117: 'mechanicResist', 149: 'pushback', 31: 'moveSpeed', 129: 'moveSpeed', 154: 'stealth', 16: 'stealth', 17: 'stealth' };
+/** The auras the game has no mechanic for. 149 RESIST_PUSHBACK; 31 / 129 a run speed (no positions in a fight); 154 a stealth level. */
+const NONE_AURAS: Readonly<Record<number, NoMechanic>> = { 149: 'pushback', 31: 'moveSpeed', 129: 'moveSpeed', 154: 'stealth', 16: 'stealth', 17: 'stealth' };
 /** The AURA_MAP kinds a passive talent plays as a `stat`: the rest of the map is the spells' own (a dot, a stun, a proc trigger). */
 const STAT_KINDS: ReadonlySet<AuraKind> = new Set<AuraKind>([
   'stat', 'statPct', 'resist', 'armor', 'armorPct', 'armorBasePct', 'resistPct', 'hp', 'hpPct', 'powMax', 'powMaxPct', 'spellPen', 'spellPower', 'meleePower', 'healing', 'ap', 'rap',
   'damageDonePct', 'damageTakenPct', 'damageTakenFlat', 'healingTakenPct', 'haste', 'rangedHaste', 'castSpeed', 'parry', 'dodge', 'block',
-  'blockValue', 'crit', 'spellCrit', 'hit', 'spellHit', 'skill', 'manaRegen', 'manaRegenPct', 'castRegen', 'hpRegen', 'powerCostPct', 'threatPct', 'threatFlat',
+  'blockValue', 'mechResist', 'damageVsType', 'crit', 'spellCrit', 'hit', 'spellHit', 'skill', 'manaRegen', 'manaRegenPct', 'castRegen', 'hpRegen', 'powerCostPct', 'threatPct', 'threatFlat',
 ]);
 
 /** PROC_FLAG_* (SpellMgr.h) the mapping reads. */
@@ -241,7 +241,7 @@ function procEvent(flags: number, ex: number, kinds: ReadonlySet<'heal' | 'melee
 }
 
 /** One effect's outcome. */
-type Outcome =
+export type Outcome =
   | { tag: 'stat' | 'mod' | 'proc' | 'hand'; fx: TalentFx[]; note: string }
   | { tag: 'none' | 'handNone'; code: NoMechanic; note: string }
   | { tag: 'pending'; text: string }
@@ -321,22 +321,11 @@ function classDefs(parser: SpellParser, classes: Record<string, ClassSpells>, cl
 /** The chain's first rank of a spell (a rank with no row of its own reads its first rank's proc event). */
 const firstRank = (parser: SpellParser, id: number): number => parser.chainOf(id)?.first ?? id;
 
-export interface HandUse {
-  /** Hand entries by key that the gate consumed. */
-  used: Set<string>;
-}
-
-export function classifyTalents(parser: SpellParser, plan: TalentPlan, classes: Record<string, ClassSpells>, src: TalentSources): { talents: Record<number, TalentDef>; report: TalentReport; errors: string[]; suggest: Record<string, HandTable> } {
-  const suggest: Record<string, HandTable> = {};
-  const suggestFor = (cls: string, key: string, name: string, entry: Omit<HandEntry, 'name'>): void => {
-    (suggest[cls] ??= {})[key] = { name, ...entry };
-  };
-  const errors: string[] = [...plan.errors];
-  const report: TalentReport = { lines: [], effects: {}, talents: {}, pending: {}, active: [], procSpells: [] };
-  const bump = (m: Record<string, number>, k: string, n = 1): void => {
-    m[k] = (m[k] ?? 0) + n;
-  };
-  const tabName = new Map(plan.tabs.map((t) => [t.id, t.name]));
+/**
+ * The classification gate over a spell's rank list, with what it reads of the dump (spell_affect, spell_proc_event, spell_pet_auras) and of the classes' lines
+ * (the family masks of a modifier and of a proc meet them): shared by the talents (`classifyTalents`) and the racials (`classifyEffects`).
+ */
+function makeGate(parser: SpellParser, classes: Record<string, ClassSpells>, src: Pick<TalentSources, 'affect' | 'procEvent' | 'petAuras'>) {
   const defsOf = new Map<string, Array<{ def: SpellDef; name: string }>>();
   const defsFor = (cls: string) => {
     if (!defsOf.has(cls)) defsOf.set(cls, classDefs(parser, classes, cls));
@@ -370,6 +359,192 @@ export function classifyTalents(parser: SpellParser, plan: TalentPlan, classes: 
     const spell = src.petAuras.num(r, 'spell');
     petAuraRows.set(spell, [...(petAuraRows.get(spell) ?? []), src.petAuras.num(r, 'aura')]);
   }
+  /** The gate for one effect of a passive talent. */
+  function gate(p: GateSubject, base: Raw & { idx: number }, cls: string): Outcome {
+    const idx = base.idx;
+    // Every rank: the same effect at this index, the same shape; only the values change.
+    const per = p.ranks.map((rs) => rs.effects.find((e) => e.idx === idx));
+    if (per.some((e) => !e)) return { tag: 'bad', why: `a rank has no effect ${idx}` };
+    const effs = per as Array<Raw & { idx: number }>;
+    const r1 = p.rank1;
+    const shape = (e: Raw & { idx: number }, rs: RawSpell): string => `${e.effect}/${e.aura}/${rs.family}/${rs.equippedClass}/${rs.equippedSub}/${rs.stances}`;
+    if (new Set(effs.map((e, i) => shape(e, p.ranks[i]))).size > 1) return { tag: 'bad', why: 'the ranks differ in effect, aura, family, equipment or form (only the values may change): hand-table it' };
+    const what = `effect ${base.effect}${base.aura ? ` aura ${base.aura} ${auraName(base.aura)}` : ''}`;
+    if (base.effect !== 6) return { tag: 'bad', why: `${what}, misc ${base.misc}, points ${base.min}${base.trigger ? `, trigger ${base.trigger}` : ''}: not an aura (hand table)` };
+    const aura = base.aura;
+    // Scope: the weapon kinds and the form the spell asks for.
+    const scope: TalentFxScope = {};
+    if (r1.equippedClass === 2 || r1.equippedClass === 4) {
+      const kinds = equipKinds(r1.equippedClass, r1.equippedSub);
+      if (!kinds) return { tag: 'bad', why: `${what}: equipment class ${r1.equippedClass} subclasses ${r1.equippedSub} name no weapon or shield kind` };
+      scope.weapon = kinds;
+    }
+    // The forms as the spell's own `stances` bitmask, as SpellDef.stances holds them.
+    if (r1.stances > 0) scope.forms = r1.stances;
+    const values = (): number[] | string => {
+      if (effs.some((e) => e.min !== e.max)) return `a die in the points (${effs.map((e) => `${e.min}..${e.max}`).join(', ')})`;
+      return effs.map((e) => e.min);
+    };
+    // 4. what the game has no mechanic for.
+    if (NONE_AURAS[aura]) return { tag: 'none', code: NONE_AURAS[aura], note: `${auraName(aura)} (${what})` };
+    if (aura === 107 || aura === 108) {
+      const opNo = base.misc;
+      if (NONE_OPS[opNo]) return { tag: 'none', code: NONE_OPS[opNo], note: `${aura === 108 ? 'pct' : 'flat'} modifier, op ${opNo}` };
+      const op = MOD_OPS[opNo];
+      if (!op) return { tag: 'bad', why: `modifier (${auraName(aura)}) of op ${opNo}, which the game does not model: hand table` };
+      const masks = effs.map((e, i) => affectMaskOf(p.ranks[i].id, idx, e, p.rank1.id));
+      if (new Set(masks).size > 1) return { tag: 'bad', why: `the ranks' family masks differ (${masks.join(', ')})` };
+      const mask = masks[0];
+      if (BIG(mask) === 0n) {
+        const why = `modifier of op ${opNo} with no family mask (spell_affect has no row or a row of 0, and EffectItemType is 0): it meets no spell`;
+        return { tag: 'bad', why: `${why}: hand table it as none "noSpell"`, suggest: { none: 'noSpell', why } };
+      }
+      if (!r1.family) return { tag: 'bad', why: `modifier of op ${opNo} on a spell with no family: hand table` };
+      // The engine takes threat and dot as percent only, critChance and hit as flat only.
+      if ((op === 'threat' || op === 'dot') && aura !== 108) return { tag: 'bad', why: `a flat ${op} modifier, which the engine takes as a percent only: hand table` };
+      if ((op === 'critChance' || op === 'hit') && aura !== 107) return { tag: 'bad', why: `a percent ${op} modifier, which the engine takes flat only: hand table` };
+      const v = values();
+      if (typeof v === 'string') return { tag: 'bad', why: v };
+      // (A cast time modifier meets the spells that have a cast time: an instant has none to shorten, CMaNGOS's GetSpellCastTime reads the cast time before it applies the modifier. Improved Slam's mask also meets Concussion Blow, which shares a bit with Slam.)
+      const hits = defsFor(cls).filter(({ def }) => def.family === r1.family && (BIG(def.familyFlags) & BIG(mask)) !== 0n && (op !== 'castTime' || def.castMs > 0));
+      if (!hits.length) {
+        const why = `the modifier of op ${opNo} (${op}) over family ${r1.family} mask ${mask} meets no spell line of ${cls}`;
+        return { tag: 'bad', why: `${why}: hand table it as none "noSpell"`, suggest: { none: 'noSpell', why } };
+      }
+      let vals = v;
+      // A flat cost on rage is written in tenths of rage in the dump; the world's rage costs are rage ÷ 10 (the spells' own `cost`).
+      if (op === 'cost' && aura === 107) {
+        const powers = new Set(hits.map((h) => h.def.power));
+        if (powers.size > 1) return { tag: 'bad', why: `a flat cost over spells of several powers (${[...powers].join(', ')}): hand table` };
+        if (powers.has('rage')) vals = v.map((x) => x / 10);
+      }
+      // Likewise a flat bonus to every effect of spells whose effects are rage gains (Improved Charge: +3 / +6 rage).
+      if (op === 'allEffects' && aura === 107 && hits.every((h) => h.def.effects.some((e) => e.kind === 'energize' && e.power === 'rage'))) vals = v.map((x) => x / 10);
+      const lineNames = [...new Set(hits.map((h) => h.name.split(' > ')[0]))];
+      return {
+        tag: 'mod',
+        fx: [{ k: 'mod', op, ...(aura === 108 ? { pct: true as const } : {}), fam: r1.family, mask, v: vals, ...scope }],
+        note: `${op} ${aura === 108 ? '%' : 'flat'} family ${r1.family} mask ${mask}: ${vals.join('/')} on ${lineNames.join(', ')}`,
+      };
+    }
+    if (aura === 42 || aura === 109) return procGate(p, effs, scope, cls, what);
+    const rule = AURA_MAP[aura];
+    if (rule && rule.kind !== 'skip' && rule.kind !== 'shapeshift') {
+      const kind = refineKind(aura, base.misc, rule.kind);
+      if (STAT_KINDS.has(kind)) {
+        const misc = effs.map((e) => e.misc);
+        if (new Set(misc).size > 1) return { tag: 'bad', why: `${what}: the ranks' miscvalue differs (${misc.join(', ')})` };
+        const v = values();
+        if (typeof v === 'string') return { tag: 'bad', why: v };
+        const pet = petAuraRows.get(r1.id);
+        if (pet) return { tag: 'bad', why: `${what}: the talent also gives the pet auras ${pet.join(', ')} (spell_pet_auras): hand table` };
+        return { tag: 'stat', fx: [{ k: 'stat', aura: kind, ...(base.misc ? { misc: base.misc } : {}), v, ...scope }], note: `${kind}${base.misc ? ` misc ${base.misc}` : ''}: ${v.join('/')}${scope.weapon ? ` with ${scope.weapon.join('/')}` : ''}${scope.forms ? ` in form ${scope.forms}` : ''}` };
+      }
+    }
+    const pet = petAuraRows.get(r1.id);
+    return { tag: 'bad', why: `${what}, misc ${base.misc}, points ${base.min}${base.trigger ? `, trigger ${base.trigger}` : ''}${pet ? `, pet auras ${pet.join(', ')}` : ''}: hand table` };
+  }
+
+  /** The proc gate: aura 42 PROC_TRIGGER_SPELL and 109 ADD_TARGET_TRIGGER. */
+  function procGate(p: GateSubject, effs: Array<Raw & { idx: number }>, scope: TalentFxScope, cls: string, what: string): Outcome {
+    const idx = effs[0].idx;
+    const base = effs[0];
+    const aura = base.aura;
+    if (effs.some((e) => !e.trigger)) return { tag: 'bad', why: `${what}: a rank triggers no spell` };
+    const pes = p.ranks.map((rs) => peOf(rs.id, p.rank1.id));
+    const pe = pes[0];
+    // The proc event is the first rank's, as the core reads it for every rank; the ppm may differ by rank.
+    if (pes.some((x) => x && pe && (x.flags !== pe.flags || x.ex !== pe.ex || x.school !== pe.school || x.cd !== pe.cd))) return { tag: 'bad', why: `${what}: the ranks' proc events differ in flags, extra flags, school or cooldown` };
+    if (pe && pe.school && pe.school !== 126 && pe.school !== 127) return { tag: 'bad', why: `${what}: the proc is restricted to schools ${pe.school}, which the proc model cannot say (hand table)` };
+    // Which spells set it off: the proc event's family and mask, else the effect's class mask.
+    const classMask = effs.map((e, i) => affectMaskOf(p.ranks[i].id, idx, e, p.rank1.id));
+    const peMask = pe?.masks[idx] ?? '0';
+    const mask = BIG(peMask) ? peMask : classMask[0];
+    if (new Set(BIG(peMask) ? [peMask] : classMask).size > 1) return { tag: 'bad', why: `${what}: the ranks' class masks differ` };
+    const fam = pe?.family ? pe.family : p.rank1.family;
+    const kinds = new Set<'heal' | 'melee' | 'ranged' | 'spell'>();
+    const hits = BIG(mask) ? defsFor(cls).filter(({ def }) => def.family === fam && (BIG(def.familyFlags) & BIG(mask)) !== 0n) : [];
+    if (BIG(mask) && !hits.length) {
+      const why = `the proc's family ${fam} mask ${mask} meets no spell line of ${cls}`;
+      return { tag: 'bad', why: `${what}: ${why}: hand table it as none "noSpell"`, suggest: { none: 'noSpell', why } };
+    }
+    for (const h of hits) {
+      const heals = h.def.effects.some((e) => e.kind === 'heal') && !h.def.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon');
+      kinds.add(heals ? 'heal' : h.def.dmgClass === 'melee' ? 'melee' : h.def.dmgClass === 'ranged' ? 'ranged' : 'spell');
+    }
+    let on: ProcEvent;
+    if (aura === 109) on = 'cast';
+    else {
+      const flags = pe?.flags || p.rank1.procFlags;
+      const got = procEvent(flags, pe?.ex ?? 0, kinds);
+      if (!(PROC_EVENTS as readonly string[]).includes(got)) return { tag: 'bad', why: `${what}: ${got} (hand table)` };
+      on = got as ProcEvent;
+    }
+    // Chance per rank: the target trigger's own value, a weapon-speed rate (ppm), or the spell's proc chance.
+    const ppms = pes.map((x) => x?.ppm ?? 0);
+    const useP = ppms.some((x) => x > 0);
+    let chance: number[] | undefined;
+    if (!useP) {
+      if (aura === 109) {
+        if (effs.some((e) => e.ppc || e.min <= 0 || e.min > 100)) return { tag: 'bad', why: `${what}: an add-target-trigger whose chance (${effs.map((e) => e.min).join(', ')}${effs.some((e) => e.ppc) ? ', per combo point' : ''}) is not a flat percent: hand table` };
+        chance = effs.map((e) => e.min);
+      } else chance = p.ranks.map((rs, i) => Math.min(100, pes[i]?.chance || rs.procChance));
+    }
+    const spell = effs.map((e) => e.trigger);
+    const failed: string[] = [];
+    for (const s of new Set(spell)) {
+      try {
+        if (!parser.has(s)) throw new Error('not in spell_template');
+        parser.parse(s, { strict: true });
+      } catch (e) {
+        failed.push(`${s}: ${(e as Error).message.replace(/^spell \d+ /, '')}`);
+      }
+    }
+    if (failed.length) return { tag: 'bad', why: `${what}: the triggered spell does not parse strict (${failed.join('; ')}): hand table` };
+    const cdMs = (pe?.cd ?? 0) * 1000;
+    const f: TalentFx = {
+      k: 'proc', on, ...(chance ? { chance } : { ppm: ppms }), spell,
+      ...(BIG(mask) ? { fam, mask } : {}), ...(cdMs ? { cdMs } : {}), ...scope,
+    };
+    return { tag: 'proc', fx: [f], note: `${on}${chance ? ` ${chance.join('/')} %` : ` ${ppms.join('/')} ppm`}${BIG(mask) ? ` on family ${fam} mask ${mask} (${[...new Set(hits.map((h) => h.name.split(' > ')[0]))].join(', ')})` : ''} -> ${[...new Set(spell)].map((s) => `${s} ${parser.name(s)}`).join(', ')}${cdMs ? `, cd ${cdMs} ms` : ''}` };
+  }
+
+  return { gate, petAuraRows };
+}
+
+/** What the gate reads of a spell: its first rank and every rank (a racial has one). */
+type GateSubject = Pick<Planned, 'rank1' | 'ranks'>;
+
+/** The sources the shared gate reads besides the spells: the dump's rows and the classes' lines. */
+export type GateSources = Pick<TalentSources, 'affect' | 'procEvent' | 'petAuras'>;
+
+/**
+ * The classification gate on its own: the outcome of each effect of a spell whose ranks are `ranks` (the first is the one the scope is read from), as
+ * `classifyTalents` reads a passive talent's. A racial passes its one spell as the one rank. `cls` is the class a modifier's family mask must meet ('' for none).
+ */
+export function classifyEffects(parser: SpellParser, ranks: RawSpell[], ctx: { src: GateSources; classes: Record<string, ClassSpells>; cls: string }): Array<{ idx: number; outcome: Outcome }> {
+  const { gate } = makeGate(parser, ctx.classes, ctx.src);
+  const subject: GateSubject = { rank1: ranks[0], ranks };
+  return ranks[0].effects.map((e) => ({ idx: e.idx, outcome: gate(subject, e, ctx.cls) }));
+}
+
+export interface HandUse {
+  /** Hand entries by key that the gate consumed. */
+  used: Set<string>;
+}
+
+export function classifyTalents(parser: SpellParser, plan: TalentPlan, classes: Record<string, ClassSpells>, src: TalentSources): { talents: Record<number, TalentDef>; report: TalentReport; errors: string[]; suggest: Record<string, HandTable> } {
+  const suggest: Record<string, HandTable> = {};
+  const suggestFor = (cls: string, key: string, name: string, entry: Omit<HandEntry, 'name'>): void => {
+    (suggest[cls] ??= {})[key] = { name, ...entry };
+  };
+  const errors: string[] = [...plan.errors];
+  const report: TalentReport = { lines: [], effects: {}, talents: {}, pending: {}, active: [], procSpells: [] };
+  const bump = (m: Record<string, number>, k: string, n = 1): void => {
+    m[k] = (m[k] ?? 0) + n;
+  };
+  const tabName = new Map(plan.tabs.map((t) => [t.id, t.name]));
+  const { gate } = makeGate(parser, classes, src);
   // The hand tables: every key must be consumed by a talent of the class, its name checked against the dump.
   const handUsed = new Set<string>();
   const handOf = (cls: string, key: string): HandEntry | undefined => {
@@ -588,156 +763,6 @@ export function classifyTalents(parser: SpellParser, plan: TalentPlan, classes: 
       }
       if (!handUsed.has(k)) errors.push(`hand table ${cls}: the entry ${k} (${typeof table[k] === 'string' ? table[k] : (table[k] as HandEntry).name}) matches no talent effect of the class`);
     }
-  }
-
-  /** The gate for one effect of a passive talent. */
-  function gate(p: Planned, base: Raw & { idx: number }, cls: string): Outcome {
-    const idx = base.idx;
-    // Every rank: the same effect at this index, the same shape; only the values change.
-    const per = p.ranks.map((rs) => rs.effects.find((e) => e.idx === idx));
-    if (per.some((e) => !e)) return { tag: 'bad', why: `a rank has no effect ${idx}` };
-    const effs = per as Array<Raw & { idx: number }>;
-    const r1 = p.rank1;
-    const shape = (e: Raw & { idx: number }, rs: RawSpell): string => `${e.effect}/${e.aura}/${rs.family}/${rs.equippedClass}/${rs.equippedSub}/${rs.stances}`;
-    if (new Set(effs.map((e, i) => shape(e, p.ranks[i]))).size > 1) return { tag: 'bad', why: 'the ranks differ in effect, aura, family, equipment or form (only the values may change): hand-table it' };
-    const what = `effect ${base.effect}${base.aura ? ` aura ${base.aura} ${auraName(base.aura)}` : ''}`;
-    if (base.effect !== 6) return { tag: 'bad', why: `${what}, misc ${base.misc}, points ${base.min}${base.trigger ? `, trigger ${base.trigger}` : ''}: not an aura (hand table)` };
-    const aura = base.aura;
-    // Scope: the weapon kinds and the form the spell asks for.
-    const scope: TalentFxScope = {};
-    if (r1.equippedClass === 2 || r1.equippedClass === 4) {
-      const kinds = equipKinds(r1.equippedClass, r1.equippedSub);
-      if (!kinds) return { tag: 'bad', why: `${what}: equipment class ${r1.equippedClass} subclasses ${r1.equippedSub} name no weapon or shield kind` };
-      scope.weapon = kinds;
-    }
-    // The forms as the spell's own `stances` bitmask, as SpellDef.stances holds them.
-    if (r1.stances > 0) scope.forms = r1.stances;
-    const values = (): number[] | string => {
-      if (effs.some((e) => e.min !== e.max)) return `a die in the points (${effs.map((e) => `${e.min}..${e.max}`).join(', ')})`;
-      return effs.map((e) => e.min);
-    };
-    // 4. what the game has no mechanic for.
-    if (NONE_AURAS[aura]) return { tag: 'none', code: NONE_AURAS[aura], note: `${auraName(aura)} (${what})` };
-    if (aura === 107 || aura === 108) {
-      const opNo = base.misc;
-      if (NONE_OPS[opNo]) return { tag: 'none', code: NONE_OPS[opNo], note: `${aura === 108 ? 'pct' : 'flat'} modifier, op ${opNo}` };
-      const op = MOD_OPS[opNo];
-      if (!op) return { tag: 'bad', why: `modifier (${auraName(aura)}) of op ${opNo}, which the game does not model: hand table` };
-      const masks = effs.map((e, i) => affectMaskOf(p.ranks[i].id, idx, e, p.rank1.id));
-      if (new Set(masks).size > 1) return { tag: 'bad', why: `the ranks' family masks differ (${masks.join(', ')})` };
-      const mask = masks[0];
-      if (BIG(mask) === 0n) {
-        const why = `modifier of op ${opNo} with no family mask (spell_affect has no row or a row of 0, and EffectItemType is 0): it meets no spell`;
-        return { tag: 'bad', why: `${why}: hand table it as none "noSpell"`, suggest: { none: 'noSpell', why } };
-      }
-      if (!r1.family) return { tag: 'bad', why: `modifier of op ${opNo} on a spell with no family: hand table` };
-      // The engine takes threat and dot as percent only, critChance and hit as flat only.
-      if ((op === 'threat' || op === 'dot') && aura !== 108) return { tag: 'bad', why: `a flat ${op} modifier, which the engine takes as a percent only: hand table` };
-      if ((op === 'critChance' || op === 'hit') && aura !== 107) return { tag: 'bad', why: `a percent ${op} modifier, which the engine takes flat only: hand table` };
-      const v = values();
-      if (typeof v === 'string') return { tag: 'bad', why: v };
-      // (A cast time modifier meets the spells that have a cast time: an instant has none to shorten, CMaNGOS's GetSpellCastTime reads the cast time before it applies the modifier. Improved Slam's mask also meets Concussion Blow, which shares a bit with Slam.)
-      const hits = defsFor(cls).filter(({ def }) => def.family === r1.family && (BIG(def.familyFlags) & BIG(mask)) !== 0n && (op !== 'castTime' || def.castMs > 0));
-      if (!hits.length) {
-        const why = `the modifier of op ${opNo} (${op}) over family ${r1.family} mask ${mask} meets no spell line of ${cls}`;
-        return { tag: 'bad', why: `${why}: hand table it as none "noSpell"`, suggest: { none: 'noSpell', why } };
-      }
-      let vals = v;
-      // A flat cost on rage is written in tenths of rage in the dump; the world's rage costs are rage ÷ 10 (the spells' own `cost`).
-      if (op === 'cost' && aura === 107) {
-        const powers = new Set(hits.map((h) => h.def.power));
-        if (powers.size > 1) return { tag: 'bad', why: `a flat cost over spells of several powers (${[...powers].join(', ')}): hand table` };
-        if (powers.has('rage')) vals = v.map((x) => x / 10);
-      }
-      // Likewise a flat bonus to every effect of spells whose effects are rage gains (Improved Charge: +3 / +6 rage).
-      if (op === 'allEffects' && aura === 107 && hits.every((h) => h.def.effects.some((e) => e.kind === 'energize' && e.power === 'rage'))) vals = v.map((x) => x / 10);
-      const lineNames = [...new Set(hits.map((h) => h.name.split(' > ')[0]))];
-      return {
-        tag: 'mod',
-        fx: [{ k: 'mod', op, ...(aura === 108 ? { pct: true as const } : {}), fam: r1.family, mask, v: vals, ...scope }],
-        note: `${op} ${aura === 108 ? '%' : 'flat'} family ${r1.family} mask ${mask}: ${vals.join('/')} on ${lineNames.join(', ')}`,
-      };
-    }
-    if (aura === 42 || aura === 109) return procGate(p, effs, scope, cls, what);
-    const rule = AURA_MAP[aura];
-    if (rule && rule.kind !== 'skip' && rule.kind !== 'shapeshift') {
-      const kind = refineKind(aura, base.misc, rule.kind);
-      if (STAT_KINDS.has(kind)) {
-        const misc = effs.map((e) => e.misc);
-        if (new Set(misc).size > 1) return { tag: 'bad', why: `${what}: the ranks' miscvalue differs (${misc.join(', ')})` };
-        const v = values();
-        if (typeof v === 'string') return { tag: 'bad', why: v };
-        const pet = petAuraRows.get(r1.id);
-        if (pet) return { tag: 'bad', why: `${what}: the talent also gives the pet auras ${pet.join(', ')} (spell_pet_auras): hand table` };
-        return { tag: 'stat', fx: [{ k: 'stat', aura: kind, ...(base.misc ? { misc: base.misc } : {}), v, ...scope }], note: `${kind}${base.misc ? ` misc ${base.misc}` : ''}: ${v.join('/')}${scope.weapon ? ` with ${scope.weapon.join('/')}` : ''}${scope.forms ? ` in form ${scope.forms}` : ''}` };
-      }
-    }
-    const pet = petAuraRows.get(r1.id);
-    return { tag: 'bad', why: `${what}, misc ${base.misc}, points ${base.min}${base.trigger ? `, trigger ${base.trigger}` : ''}${pet ? `, pet auras ${pet.join(', ')}` : ''}: hand table` };
-  }
-
-  /** The proc gate: aura 42 PROC_TRIGGER_SPELL and 109 ADD_TARGET_TRIGGER. */
-  function procGate(p: Planned, effs: Array<Raw & { idx: number }>, scope: TalentFxScope, cls: string, what: string): Outcome {
-    const idx = effs[0].idx;
-    const base = effs[0];
-    const aura = base.aura;
-    if (effs.some((e) => !e.trigger)) return { tag: 'bad', why: `${what}: a rank triggers no spell` };
-    const pes = p.ranks.map((rs) => peOf(rs.id, p.rank1.id));
-    const pe = pes[0];
-    // The proc event is the first rank's, as the core reads it for every rank; the ppm may differ by rank.
-    if (pes.some((x) => x && pe && (x.flags !== pe.flags || x.ex !== pe.ex || x.school !== pe.school || x.cd !== pe.cd))) return { tag: 'bad', why: `${what}: the ranks' proc events differ in flags, extra flags, school or cooldown` };
-    if (pe && pe.school && pe.school !== 126 && pe.school !== 127) return { tag: 'bad', why: `${what}: the proc is restricted to schools ${pe.school}, which the proc model cannot say (hand table)` };
-    // Which spells set it off: the proc event's family and mask, else the effect's class mask.
-    const classMask = effs.map((e, i) => affectMaskOf(p.ranks[i].id, idx, e, p.rank1.id));
-    const peMask = pe?.masks[idx] ?? '0';
-    const mask = BIG(peMask) ? peMask : classMask[0];
-    if (new Set(BIG(peMask) ? [peMask] : classMask).size > 1) return { tag: 'bad', why: `${what}: the ranks' class masks differ` };
-    const fam = pe?.family ? pe.family : p.rank1.family;
-    const kinds = new Set<'heal' | 'melee' | 'ranged' | 'spell'>();
-    const hits = BIG(mask) ? defsFor(cls).filter(({ def }) => def.family === fam && (BIG(def.familyFlags) & BIG(mask)) !== 0n) : [];
-    if (BIG(mask) && !hits.length) {
-      const why = `the proc's family ${fam} mask ${mask} meets no spell line of ${cls}`;
-      return { tag: 'bad', why: `${what}: ${why}: hand table it as none "noSpell"`, suggest: { none: 'noSpell', why } };
-    }
-    for (const h of hits) {
-      const heals = h.def.effects.some((e) => e.kind === 'heal') && !h.def.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon');
-      kinds.add(heals ? 'heal' : h.def.dmgClass === 'melee' ? 'melee' : h.def.dmgClass === 'ranged' ? 'ranged' : 'spell');
-    }
-    let on: ProcEvent;
-    if (aura === 109) on = 'cast';
-    else {
-      const flags = pe?.flags || p.rank1.procFlags;
-      const got = procEvent(flags, pe?.ex ?? 0, kinds);
-      if (!(PROC_EVENTS as readonly string[]).includes(got)) return { tag: 'bad', why: `${what}: ${got} (hand table)` };
-      on = got as ProcEvent;
-    }
-    // Chance per rank: the target trigger's own value, a weapon-speed rate (ppm), or the spell's proc chance.
-    const ppms = pes.map((x) => x?.ppm ?? 0);
-    const useP = ppms.some((x) => x > 0);
-    let chance: number[] | undefined;
-    if (!useP) {
-      if (aura === 109) {
-        if (effs.some((e) => e.ppc || e.min <= 0 || e.min > 100)) return { tag: 'bad', why: `${what}: an add-target-trigger whose chance (${effs.map((e) => e.min).join(', ')}${effs.some((e) => e.ppc) ? ', per combo point' : ''}) is not a flat percent: hand table` };
-        chance = effs.map((e) => e.min);
-      } else chance = p.ranks.map((rs, i) => Math.min(100, pes[i]?.chance || rs.procChance));
-    }
-    const spell = effs.map((e) => e.trigger);
-    const failed: string[] = [];
-    for (const s of new Set(spell)) {
-      try {
-        if (!parser.has(s)) throw new Error('not in spell_template');
-        parser.parse(s, { strict: true });
-      } catch (e) {
-        failed.push(`${s}: ${(e as Error).message.replace(/^spell \d+ /, '')}`);
-      }
-    }
-    if (failed.length) return { tag: 'bad', why: `${what}: the triggered spell does not parse strict (${failed.join('; ')}): hand table` };
-    const cdMs = (pe?.cd ?? 0) * 1000;
-    const f: TalentFx = {
-      k: 'proc', on, ...(chance ? { chance } : { ppm: ppms }), spell,
-      ...(BIG(mask) ? { fam, mask } : {}), ...(cdMs ? { cdMs } : {}), ...scope,
-    };
-    return { tag: 'proc', fx: [f], note: `${on}${chance ? ` ${chance.join('/')} %` : ` ${ppms.join('/')} ppm`}${BIG(mask) ? ` on family ${fam} mask ${mask} (${[...new Set(hits.map((h) => h.name.split(' > ')[0]))].join(', ')})` : ''} -> ${[...new Set(spell)].map((s) => `${s} ${parser.name(s)}`).join(', ')}${cdMs ? `, cd ${cdMs} ms` : ''}` };
   }
 
   return { talents, report, errors, suggest };

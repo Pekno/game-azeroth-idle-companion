@@ -23,13 +23,13 @@ import { mastery } from './config/mastery.ts';
 import { mount } from './config/mount.ts';
 import { offSpec } from './config/offSpec.ts';
 import { offline } from './config/offline.ts';
-import { perks } from './config/perks.ts';
 import { pet } from './config/pet.ts';
 import { player } from './config/player.ts';
 import { potion } from './config/potion.ts';
 import { professions } from './config/professions.ts';
 import { pvp } from './config/pvp.ts';
 import { queue } from './config/queue.ts';
+import { racials } from './config/racials.ts';
 import { raid } from './config/raid.ts';
 import { rare } from './config/rare.ts';
 import { rep } from './config/rep.ts';
@@ -68,13 +68,13 @@ export const CONFIG = {
   mount,
   offSpec,
   offline,
-  perks,
   pet,
   player,
   potion,
   professions,
   pvp,
   queue,
+  racials,
   raid,
   rare,
   rep,

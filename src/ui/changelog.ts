@@ -28,6 +28,21 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.193.0',
+    date: '2026-12-01',
+    title: 'Les traits raciaux de Classic',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Les races ont maintenant leurs vrais traits raciaux de Classic (Stoneform, Blood Fury, Will of the Forsaken, Berserking, Diplomacy…), joués par tous : toi, tes partenaires, les membres de la guilde, les inconnus et les joueurs ennemis.',
+          'L’écran de création liste les traits raciaux de la race choisie, avec leur icône.',
+          'La fenêtre du personnage affiche une rangée d’icônes de traits raciaux, avec le détail en infobulle ; le livre de sorts les range dans « Général » et les traits actifs se posent sur la barre.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.192.0',
     date: '2026-12-01',
     title: 'Ta guilde vit : artisans, soirées raid au calendrier, classement et rivales',

@@ -13,7 +13,7 @@ import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAuras
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
-import { alliesOf, compact, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
+import { alliesOf, breakFreeAt, compact, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
 import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
@@ -168,6 +168,7 @@ class FightImpl implements Fight {
   rng: Rng;
   /** The avoid rolls' own stream, branched from `rng` at the build without advancing it (area.ts): a fight where nobody avoids replays as before. */
   private avoidRng: Rng;
+  private resistRng: Rng;
   /** Feign Death's resist roll, branched the same way (salt « feig »): a fight where nobody feigns replays as before, and a feign moves no other draw. */
   private feignRng: Rng;
   /** The poisons' proc rolls, branched the same way (salt « pois »): a fight with no poison replays as before, and a proc moves no other roll's draw. */
@@ -193,6 +194,8 @@ class FightImpl implements Fight {
   logOn: boolean;
   logMax: number;
   seq = 0;
+  /** The active racials cast, drained into chat lines by combat-log.ts `pullRecords`. */
+  racialCasts: Array<{ unit: string; spell: number }> = [];
   events = 0;
   content: Content;
   focus: string | null = null;
@@ -225,6 +228,7 @@ class FightImpl implements Fight {
     this.content = o.content;
     this.rng = o.rng;
     this.avoidRng = o.rng.branch(0x6176_6f69);
+    this.resistRng = o.rng.branch(0x6d65_6368);
     this.feignRng = o.rng.branch(0x6665_6967);
     this.poisonRng = o.rng.branch(0x706f_6973);
     this.procRng = o.rng.branch(0x7072_6f63);
@@ -972,7 +976,8 @@ class FightImpl implements Fight {
     if (u.stunnedUntil > this.now) {
       // A fear or a knockout can be answered by an immunity to it (Berserker Rage: usable while feared; the immunity takes the aura off, `purge`).
       if (u.kind !== 'pet' && this.breakFree(u)) return;
-      this.wake(u, u.stunnedUntil);
+      // (A racial that frees from it is cast once its caster has noticed the aura: reactMs, by their mastery.)
+      this.wake(u, Math.min(u.stunnedUntil, breakFreeAt(u, this)));
       return;
     }
     if (u.casting) return;
@@ -1022,6 +1027,8 @@ class FightImpl implements Fight {
     if (shooter(u)) { const c = closesAt(this, u); if (c > this.now && c < next) next = c; }
     // A cast of a foe worth answering once it has run for this unit's reaction time: wake for the kick.
     if (u.rotation.some((r) => r.cond === 'interrupt')) { const k = interruptAt(u, this); if (k < next) next = k; }
+    // A root or a slow, a poison: a racial that frees from it comes once it is noticed.
+    if (u.rotation.some((r) => r.cond === 'breakFree')) { const k = breakFreeAt(u, this); if (k < next) next = k; }
     if (next < Infinity) this.wake(u, next);
     // A hidden enemy player with nobody in sight steps out: the whole party hidden too, neither side would ever open.
     if (isHidden(u.form) && isPlayerFoe(u) && !u.target) this.unstealth(u);
@@ -1066,6 +1073,8 @@ class FightImpl implements Fight {
       if (depth < 8) this.decide(u, depth + 1);
       return;
     }
+    // An active racial's cast is told once (a chat line: combat-log.ts `pullRecords`).
+    if (spell.racial) this.racialCasts.push({ unit: u.id, spell: spell.id });
     const ct = castTime(u, spell);
     if (ct > 0) {
       u.casting = { spell, target: target.id, until: now + ct, start: now, ...(back ? { back } : {}) };
@@ -1394,6 +1403,11 @@ class FightImpl implements Fight {
     else if (!done && school !== 'physical' && (by.kind === 'mob' || white)) {
       const m = mitigate(a, school, by, to, this.rng);
       a = m.amount;
+    }
+    // A damage bonus against a creature type (Beast Slaying): a blow of the unit on a creature whose type bit is in a mask.
+    if (by.stats.damageVs && to.creature?.ctype) {
+      const bit = 1 << (to.creature.ctype - 1);
+      for (const v of by.stats.damageVs) if (v.mask & bit) a *= 1 + v.pct / 100;
     }
     a = Math.max(0, a);
     // The victim's scripts may hand a share of the blow to someone else (Soul Link): what is left is what it takes.
@@ -2736,6 +2750,7 @@ class FightImpl implements Fight {
   private dispel(caster: Unit, t: Unit, e: Extract<SpellEffectDef, { kind: 'dispel' }>): number {
     let left = e.n;
     let freed = false;
+    let unrooted = false;
     for (const a of [...t.auras]) {
       if (left <= 0) break;
       if (!t.auras.includes(a)) continue;
@@ -2744,15 +2759,18 @@ class FightImpl implements Fight {
       // on an enemy, a dispel of magic (Devour Magic) takes off the buffs its own side laid on it, as CMaNGOS's EffectDispel does of a hostile target's positive auras.)
       const hostile = t.side !== caster.side;
       if (!by || (e.type !== 'enrage' && (by.side === t.side) !== hostile)) continue;
-      if (!(e.type ? a.spell.dispel === e.type : e.mechanic === 'fear' && a.kind === 'fear')) continue;
+      // (A mechanic's dispel: Tremor Totem's fear; Escape Artist's root and snare, the slows being the `slow` aura.)
+      if (!(e.type ? a.spell.dispel === e.type : (e.mechanic === 'fear' && a.kind === 'fear') || (e.mechanic === 'root' && a.kind === 'root') || (e.mechanic === 'snare' && a.kind === 'slow'))) continue;
       for (const x of t.auras.filter((y) => y.spell === a.spell && y.by === a.by)) {
         this.unaura(t, x);
         if (x.kind === 'stun' || x.kind === 'fear') freed = true;
+        if (x.kind === 'root') unrooted = true;
       }
       this.rec('fade', caster.id, t.id, a.id, a.school);
       left--;
     }
     refresh(t);
+    if (unrooted && t.ranged) this.modeCheck(t);
     if (freed) this.releaseStun(t);
     return e.n - left;
   }
@@ -2839,6 +2857,10 @@ class FightImpl implements Fight {
     const now = this.now;
     // An immunity of the holder that covers this aura (a school, a mechanic, an aura kind, a dispel type): the aura is refused.
     if (refusesAura(caster, t, spell, e, this.sideOf)) { this.rec('immune', caster.id, t.id, spell.id, e.school ?? spell.school); this.spendWard(caster, t, spell, e); return; }
+    // A harmful aura of a mechanic the holder resists (Hardiness, a racial or a talent: `stats.mechResist`) is rolled on a derived stream and, resisted, is not laid.
+    const mechId = e.mech ?? spell.mech;
+    const resistPct = mechId !== undefined && hostile(caster, t) ? t.stats.mechResist?.[mechId] : undefined;
+    if (resistPct && this.resistRng.chance(resistPct / 100)) { this.rec('resist', caster.id, t.id, spell.id, e.school ?? spell.school); return; }
     const periodic = (e.periodMs ?? 0) > 0 && (e.aura === 'dot' || e.aura === 'hot' || e.aura === 'periodicTrigger' || e.aura === 'manaRegen' || e.aura === 'manaLeech');
     const mods = modsOf(caster, spell);
     let amount = spellPoints(e, spell, caster.level, this.rng, combo, mods);
@@ -2849,6 +2871,12 @@ class FightImpl implements Fight {
     else if (e.aura === 'absorb') amount += absorbBonus(caster, spell, e);
     else if (mods !== NO_MODS && OWN_STAT_AURAS.has(e.aura)) amount = modded(amount, mods.auraValPct, mods.auraValFlat);
     if (caster.kind === 'mob' && e.aura === 'dot') amount *= K.creature.spellK;
+    // Berserking: the dump's haste at full life, more as the caster's life falls (CMaNGOS's script; CONFIG.racials.berserking, to check).
+    if (spell.racial && spell.line === 'Berserking' && (e.aura === 'haste' || e.aura === 'rangedHaste' || e.aura === 'castSpeed')) {
+      const B = CONFIG.racials.berserking;
+      const lost = Math.min(1, Math.max(0, (1 - caster.hp / caster.stats.hpMax) / (1 - B.fullBelowHpPct / 100)));
+      amount *= 1 + (B.maxPct / B.basePct - 1) * lost;
+    }
     let duration = forMs ?? (spell.channelMs && spell.channelMs > 0 && e.aura !== 'manaRegenPct' && e.aura !== 'castRegen' ? spell.channelMs : durationMs(caster, spell, combo));
     // Diminishing returns: a player's crowd control on another player's unit is capped and shortened by its category's earlier landings (one count per cast).
     const cat = forMs === undefined ? drCategoryOf(spell) : null;
@@ -2866,6 +2894,11 @@ class FightImpl implements Fight {
     };
     // An immunity is noticed `reactMs` after it lands (rotation.ts `noticed`).
     if (e.aura.startsWith('immune') || e.aura === 'reflect') aura.since = now;
+    // A harmful aura on a unit that holds a racial to be freed from it is noticed the same way (the condition `breakFree`): it wakes then.
+    if (aura.since === undefined && hostile(caster, t) && t.rotation.some((r) => r.cond === 'breakFree' && r.spell.racial)) {
+      aura.since = now;
+      this.wake(t, now + reactMs(t));
+    }
     // An enrage on a foe is noticed the same way (the condition `enrage`): whoever has a spell for it wakes at that time.
     if (spell.dispel === 'enrage' && t.side !== 'party') {
       aura.since = now;

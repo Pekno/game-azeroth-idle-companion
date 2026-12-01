@@ -8,6 +8,7 @@ import { ofOwner } from '../text.ts';
 import { auraKey, recompute } from './auras.ts';
 import { pointsRange, ticksOf } from './damage.ts';
 import { attachTalents, type TalentSet } from './mods.ts';
+import { racialRotation, withRacials } from './racials.ts';
 import type { Aura, Form, Meter, Resolved, SpellModel, SpellPhase, TotemDrop, Unit, UnitStats, WeaponStats } from './types.ts';
 
 /*
@@ -29,6 +30,7 @@ export const blankStats = (): UnitStats => ({
 export const copyStats = (s: UnitStats): UnitStats => ({
   ...s, spBySchool: { ...s.spBySchool }, resist: { ...s.resist }, damageDone: { ...s.damageDone }, damageTaken: { ...s.damageTaken },
   damageTakenFlat: { ...s.damageTakenFlat }, ...(s.threatBySchool ? { threatBySchool: { ...s.threatBySchool } } : {}),
+  ...(s.mechResist ? { mechResist: { ...s.mechResist } } : {}), ...(s.damageVs ? { damageVs: [...s.damageVs] } : {}),
 });
 
 export const newMeter = (): Meter => ({ dealt: 0, healed: 0, overheal: 0, taken: 0, absorbed: 0, activeMs: 0, bySpell: new Map() });
@@ -230,6 +232,12 @@ export interface HeroOpts {
   talentSet?: TalentSet;
 }
 
+/** The rotation and the race's active racials it does not hold already (a racial the bar placed keeps its slot). */
+function withRacialLines(content: Content, p: Wearer, rotation: Resolved[]): Resolved[] {
+  const extra = racialRotation(content, p.race, p.cls, p.level).filter((r) => !rotation.some((x) => x.line === r.line));
+  return extra.length ? [...rotation, ...extra] : rotation;
+}
+
 /** The hero, or anyone wearing items (`kind: 'mate'`): their sheet (stats, life, mana, armor), their worn items' combat numbers and weapons, the class constants. */
 export function heroUnit(content: Content, player: Wearer & { name: string }, hero: { role: Role }, rotation: Resolved[], opts: HeroOpts = {}): Unit {
   const sheet = heroSheet(content, player);
@@ -261,7 +269,7 @@ export function heroUnit(content: Content, player: Wearer & { name: string }, he
   const u = makeUnit({
     id: opts.id ?? 'hero', name: opts.name ?? player.name, side: opts.side ?? 'party', kind: opts.kind ?? 'hero', level: L, base: st,
     power: powerOfClass(content, player.cls), baseMana: classMana(content, player.cls, L), hp: opts.hp, mana: opts.mana,
-    cls: player.cls, role: hero.role, rotation,
+    cls: player.cls, role: hero.role, rotation: opts.talentSet ? withRacialLines(content, player, rotation) : rotation,
   });
   // A pure caster (and the shaman of the damage role) at range never swings its melee weapon: a wand caster shoots its wand between
   // its casts (fight.ts), the others stand and cast. A hunter shoots his bow until a monster is on him.
@@ -277,7 +285,7 @@ export function heroUnit(content: Content, player: Wearer & { name: string }, he
     const worn: string[] = [eq.weapon, eq.offhand, eq.ranged].filter((it): it is Item => !!it && !broken(it)).map((it) => it.kind);
     // (And how the main hand is held: a talent for two-handed or for one-handed weapons names `twoHand` or `oneHand`.)
     if (eq.weapon && !broken(eq.weapon)) worn.push(eq.weapon.hand === 'two' ? 'twoHand' : 'oneHand');
-    attachTalents(u, opts.talentSet, worn);
+    attachTalents(u, withRacials(content, opts.talentSet, player.race), worn);
     recompute(u);
     if (opts.hp === undefined) u.hp = u.stats.hpMax;
     if (opts.mana === undefined) u.mana = u.manaMax;

@@ -383,6 +383,8 @@ for (const sp of Object.values(content.spells)) {
 // Every talent's icon and every tree's: Classic's talents and trees, each a spell icon of the client.
 for (const t of Object.values(content.talents)) spellIconNames.add(t.icon.toLowerCase());
 for (const t of content.talentTabs) spellIconNames.add(t.icon.toLowerCase());
+// Every racial's icon: the creation screen and the character window draw them (the actives' spells are in `content.spells`, their icon the racial's own).
+for (const list of Object.values(content.racials)) for (const r of list) spellIconNames.add(r.icon.toLowerCase());
 // The professions' gathering spells (the cast bar names them with their own icon).
 for (const pr of content.professions) for (const id of pr.castSpells) {
   const icon = content.spells[id]?.icon;

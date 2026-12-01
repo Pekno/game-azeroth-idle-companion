@@ -26,6 +26,13 @@ function talentSection(r: BuildReport, L: string[]): void {
   L.push('', '== Talents ==', ...talentTotals(t).map((l) => `  ${l}`), '  The trees, effect by effect: local/import/talents-report.txt.');
 }
 
+/** The racials section: each race's racials and where each effect landed. */
+function racialSection(r: BuildReport, L: string[]): void {
+  const t = r.combat?.racials;
+  if (!t) return;
+  L.push('', '== Racials ==', ...t.map((l) => `  ${l}`));
+}
+
 /** The spells section: each class's lines and ranks with the trainers' prices, the creatures' spells kept and dropped, the coefficients. */
 function spellReport(r: BuildReport, L: string[]): void {
   const c = r.combat;
@@ -620,6 +627,7 @@ export function formatReport(r: BuildReport, world: World): string {
   setReport(r, world, L);
   spellReport(r, L);
   talentSection(r, L);
+  racialSection(r, L);
   craftingReport(r, world, L);
   questReport(r, world, L);
   for (const z of r.zones) {

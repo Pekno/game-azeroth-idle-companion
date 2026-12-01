@@ -35,8 +35,9 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
-    // Recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('d3fcfcb388edb888930365e34eea7601e18b4273');
+    // Re-recorded on 2026-12-01 after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
+    // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
+    expect(hash(g)).toBe('bc66342c8b8c589f564b38a06813960d0800e047');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

@@ -4,13 +4,13 @@ import { bagCells } from './bags.ts';
 import { CONFIG } from './config.ts';
 import { stat } from './stats.ts';
 import type { Game } from './game.ts';
-import { perkK } from './hero.ts';
+import { restK } from './racial-world.ts';
 import { pricedFor, priceK } from './rep.ts';
 import { creatureUnitOf, fightCost, fightMana, petRotation, petUnit, type PotionOptions, type Unit } from './combat/index.ts';
 import { beastId, petOf } from './pet.ts';
 import { heroShown } from './mate-gear.ts';
 import { activePosture } from './posture.ts';
-import { applyPerks, foeId, HERO_ID, heroUnitOf } from './combat-party.ts';
+import { foeId, HERO_ID, heroUnitOf } from './combat-party.ts';
 import { hasDurability, hasMana, heroSheet, itemRepairCost, tierHeal, tierPrice, tierSeconds } from './scale.ts';
 import { typicalFoe } from './zone.ts';
 import { carriedConjure, conjures, tapsMana } from './uses.ts';
@@ -108,7 +108,7 @@ function heroParty(g: Game, hero: Unit): Unit[] {
 
 const foeCosts = new WeakMap<Game, { key: string; map: Map<string, number> }>();
 
-/** What a fight against `n` monsters of `level` costs the hero alone (with their own pet), in a share of their life (the engine's estimate, the racial traits in). */
+/** What a fight against `n` monsters of `level` costs the hero alone (with their own pet), in a share of their life (the engine's estimate, the racials in). */
 export function foeCost(g: Game, mobId: string, level: number, n = 1): number {
   const key = heroKey(g);
   let c = foeCosts.get(g);
@@ -117,7 +117,6 @@ export function foeCost(g: Game, mobId: string, level: number, n = 1): number {
   let v = c.map.get(k);
   if (v === undefined) {
     const hero = heroUnitOf(g);
-    applyPerks(g, hero);
     const foes: Unit[] = Array.from({ length: n }, (_, i) => creatureUnitOf(g.content, mobId, level, { id: foeId(i) }));
     c.map.set(k, (v = fightCost(heroParty(g, hero), foes, hero.id)));
   }
@@ -144,7 +143,6 @@ function soloCost(g: Game): { cost: number; mana: number } {
   const hit = costs.get(g);
   if (hit && hit.key === key) return hit;
   const hero = heroUnitOf(g);
-  applyPerks(g, hero);
   const party = heroParty(g, hero);
   const { mob, level } = typicalFoe(g);
   const foes: Unit[] = Array.from({ length: soloPull(g) }, (_, i) => creatureUnitOf(g.content, mob.id, level, { id: foeId(i), name: mob.name }));
@@ -157,7 +155,7 @@ function soloCost(g: Game): { cost: number; mana: number } {
  * What an ordinary fight against monsters of the hero's level costs them alone (one, or a tank's pull), `at` steps
  * from the inn, in percent of their life, on average: the engine's estimate (combat/estimate.ts fightCost: the foes'
  * damage per second on the hero over the time their rotation takes to kill them, over their life) × the distance's damage
- * (farDamageAt). The hero's gear, level, spells, bar and racial trait are all in it, and their own pet (a hunter's beast, a warlock's demon: a hunter behind a tank beast shoots, alone he fights in melee); a partner is not.
+ * (farDamageAt). The hero's gear, level, spells, bar and racials are all in it, and their own pet (a hunter's beast, a warlock's demon: a hunter behind a tank beast shoots, alone he fights in melee); a partner is not.
  */
 export const fightDamage = (g: Game, at: number): number => 100 * soloCost(g).cost * farDamageAt(at);
 
@@ -317,7 +315,7 @@ export function supplyShare(g: Game, kind: MealKind, tier: SupplyTier): number {
 }
 
 /**
- * How fast a tier gives its points back during a meal, in percent a second (before the racial trait): the genre's rate,
+ * How fast a tier gives its points back during a meal, in percent a second (before the racials): the genre's rate,
  * its points over its seconds, against the hero's life or mana, × CONFIG.zone.rest.mealK; `natural` comes on top.
  */
 export function supplyRate(g: Game, kind: MealKind, tier: SupplyTier): number {
@@ -330,7 +328,7 @@ export const unitsFor = (share: number, from: number): number => (from + share <
 
 /**
  * A meal under way, per kind: the percent of the hero's life (food) or mana (drink) the units eaten still have to give
- * back, and how fast (supplyRate, before the racial trait); the natural rest comes on top, always. (No potion: a healing
+ * back, and how fast (supplyRate, before the racials); the natural rest comes on top, always. (No potion: a healing
  * potion is drunk in the fight, not at a meal.)
  */
 export type Meal = Record<MealKind, { left: number; rate: number }>;
@@ -359,7 +357,7 @@ export function eatSupplies(g: Game, kinds: Readonly<Record<MealKind, boolean>>,
   return { meal, eaten };
 }
 
-/** What a meal gives back of a kind in `s` seconds, taken off what it still holds (`perk`: the racial trait speeds it, not its points). */
+/** What a meal gives back of a kind in `s` seconds, taken off what it still holds (`perk`: the racial speeds it, not its points). */
 export function mealBite(meal: Meal, k: MealKind, perk: number, s: number): number {
   const m = meal[k];
   const d = Math.min(m.left, m.rate * perk * s);
@@ -373,7 +371,7 @@ export function mealBite(meal: Meal, k: MealKind, perk: number, s: number): numb
  */
 export function mealSeconds(g: Game, kind: MealKind, tier: SupplyTier): number {
   const from = kind === 'food' ? R.hpBelow : R.manaBelow;
-  const perk = perkK(g.hero, 'rest');
+  const perk = restK(g);
   const r = supplyRate(g, kind, tier) * perk;
   const nat = R.natural * perk;
   const share = supplyShare(g, kind, tier);

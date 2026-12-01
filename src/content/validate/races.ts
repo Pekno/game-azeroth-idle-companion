@@ -1,4 +1,4 @@
-import { DOLL_SLOTS, PERKS } from '../../sim/types.ts';
+import { DOLL_SLOTS } from '../../sim/types.ts';
 import { isObj, isStr, isNum, isStrList } from './context.ts';
 import type { Obj, Validator } from './context.ts';
 
@@ -28,14 +28,13 @@ export const races: Validator = (ctx) => {
     else if (raceIds.has(r.id)) err(`${at}.id`, `duplicate id "${r.id}"`);
     else raceIds.add(r.id);
     if (isStr(r.id) && isStr(r.faction)) raceSide.set(r.id, r.faction);
-    for (const k of ['name', 'desc', 'perkName', 'perkDesc']) if (!isStr(r[k])) err(`${at}.${k}`, 'expected a string');
+    for (const k of ['name', 'desc']) if (!isStr(r[k])) err(`${at}.${k}`, 'expected a string');
     if (r.nameF != null && !isStr(r.nameF)) err(`${at}.nameF`, 'expected a string');
     if (r.mounts != null && !(isStrList(r.mounts, 2) && (r.mounts as string[]).length === 2 && (r.mounts as string[]).every((x) => x.length > 0))) err(`${at}.mounts`, 'expected [first mount, epic mount]');
     const posInt = (x: unknown): boolean => isNum(x) && Number.isInteger(x) && x > 0;
     if (!(Array.isArray(r.mountDisplays) && r.mountDisplays.length === 2 && r.mountDisplays.every(posInt))) err(`${at}.mountDisplays`, 'expected [first, epic] CreatureDisplayInfo ids (positive integers)');
     if (r.forms != null && !(isObj(r.forms) && posInt(r.forms.bear) && posInt(r.forms.cat) && (r.forms.travel == null || posInt(r.forms.travel)) && (r.forms.moonkin == null || posInt(r.forms.moonkin)))) err(`${at}.forms`, 'expected { bear, cat, travel?, moonkin? } display ids (positive integers)');
     if (r.pet != null && !(isObj(r.pet) && isStr(r.pet.name) && r.pet.name.length > 0 && isStr(r.pet.family) && r.pet.family.length > 0 && posInt(r.pet.display))) err(`${at}.pet`, 'expected { name, family, display } (display a positive integer)');
-    if (!PERKS.includes(r.perk as never)) err(`${at}.perk`, `unknown perk "${String(r.perk)}"`);
     if (!factionIds.has(r.faction as string)) err(`${at}.faction`, `unknown faction "${String(r.faction)}"`);
     if (r.classes != null) {
       if (!isStrList(r.classes)) err(`${at}.classes`, 'expected a non-empty list of class ids');

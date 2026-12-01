@@ -3,7 +3,7 @@
  * standing with strangers). A zone may belong to a faction for each side (ZoneDef.factions): a quest gives each faction it
  * rewards its own reputation (QuestDef.rep: Classic's), ;
  * a kill gives the zone's `kill` × the level gap's XP factor (a gray monster none), × `special` for a rare step's monster or an
- * elite; all × the `rep` racial trait. Points from 0, the genre's ladder (`ranks`, from `min` up), `max` at most.
+ * elite; all × Diplomacy (the human racial). Points from 0, the genre's ladder (`ranks`, from `min` up), `max` at most.
  * Tuned on the world at 60 (a druid in greens, a 55-60 zone
  * with a faction: tools/balance.ts): ≈ 2 400 points an hour, Honoré in ≈ 4 h, Révéré in ≈ 9 h, Exalté in ≈ 18 h.
  * The faction's emissary at the Town sells by rank (`goods`), at the hero's reputation rank price (rep.ts pricedFor):

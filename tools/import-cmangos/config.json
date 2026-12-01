@@ -294,5 +294,16 @@
   "executeLines": ["Execute", "Hammer of Wrath"],
   "healingPotions": [118, 858, 929, 1710, 3928, 13446],
   "manaPotions": [2455, 3385, 3827, 6149, 13443, 13444],
-  "races": {"humain": 1, "orc": 2, "nain": 3, "elfe-de-la-nuit": 4, "mort-vivant": 5, "tauren": 6, "gnome": 7, "troll": 8}
+  "races": {"humain": 1, "orc": 2, "nain": 3, "elfe-de-la-nuit": 4, "mort-vivant": 5, "tauren": 6, "gnome": 7, "troll": 8},
+  "//racials": "Classic's racials by game race id: the passives [name, spell id], the actives [name, the spell of each power]. Each name is checked against the dump, and a mismatch or a missing spell stops the import. Left out and never read: Underwater Breathing (no water in the game), Perception (no stealth to detect), Find Treasure (no treasure to find), Shadowmeld (no stealth in a fight) and Engineering Specialization (no engineering skill). The spell ids are the dump's (confirmed at the import, step 10 of issue #5): Berserking is one spell a power (mana 20554, rage 26296, energy 26297), each a dummy that casts the haste aura 26635.",
+  "racials": {
+    "humain": { "passive": [["Diplomacy", 20599], ["The Human Spirit", 20598], ["Sword Specialization", 20597], ["Mace Specialization", 20864]], "active": [] },
+    "nain": { "passive": [["Gun Specialization", 20595], ["Frost Resistance", 20596]], "active": [["Stoneform", [20594]]] },
+    "elfe-de-la-nuit": { "passive": [["Quickness", 20582], ["Nature Resistance", 20583], ["Wisp Spirit", 20585]], "active": [] },
+    "gnome": { "passive": [["Expansive Mind", 20591], ["Arcane Resistance", 20592]], "active": [["Escape Artist", [20589]]] },
+    "orc": { "passive": [["Hardiness", 20573], ["Command", 20575], ["Axe Specialization", 20574]], "active": [["Blood Fury", [20572]]] },
+    "mort-vivant": { "passive": [["Cannibalize", 20577], ["Shadow Resistance", 20579]], "active": [["Will of the Forsaken", [7744]]] },
+    "tauren": { "passive": [["Endurance", 20550], ["Cultivation", 20552], ["Nature Resistance", 20551]], "active": [["War Stomp", [20549]]] },
+    "troll": { "passive": [["Regeneration", 20555], ["Beast Slaying", 20557], ["Throwing Specialization", 20558], ["Bow Specialization", 26290]], "active": [["Berserking", [20554, 26296, 26297]]] }
+  }
 }

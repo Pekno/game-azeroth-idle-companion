@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { MapsFile } from '../dungeon-maps/floors.ts';
 import type { RouteEntries } from '../../src/content/route-steps.ts';
 import { readTable } from '../lib/item-icons.ts';
@@ -117,6 +117,8 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     lenientBosses: o.lenientBosses,
     // The classes' hand tables for the talents the gate cannot classify; --write-pending adds a `pending` entry for each one it cannot place.
     talentFiles: json(o.talents),
+    // The racials' hand table (next to the talents' folder; a missing file: none).
+    racialHand: existsSync(join(dirname(o.talents), 'racials.json')) ? (JSON.parse(readFileSync(join(dirname(o.talents), 'racials.json'), 'utf8')) as BuildOptions['racialHand']) : undefined,
     onUnclassified: o.onUnclassified,
   };
   return { config, from, tables: dump.tables, art, ...(typeof picture === 'string' ? { artNote: picture } : {}), client, options };

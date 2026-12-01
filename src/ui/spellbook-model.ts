@@ -1,8 +1,9 @@
-import { lineOf, spellById } from '../content/index.ts';
+import { lineOf, racialsOf, spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, Content, SpellDef, TotemElement } from '../content/types.ts';
 import type { Form } from '../sim/combat/types.ts';
 import { classTabs } from '../sim/talents.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
+import { raceById } from '../sim/hero.ts';
 import type { Game } from '../sim/game.ts';
 import { knownSet, knownSpell } from '../sim/known.ts';
 import { HAND_FR, NO_POISON, poisonHands, poisonLines, poisonsDef, poisonIsAuto, poisonOptions, resolvePoison, type PoisonHand } from '../sim/poisons.ts';
@@ -113,6 +114,13 @@ export interface BookCell {
   sub: string;
   /** The line's index in the shown bar (`barCells`' view), or null. */
   slot: number | null;
+  /** A racial of the hero's race (« Général » only): its French line, the tooltip of a passive (an active's goes through `spell-tip.ts`). */
+  racial?: { text: string };
+}
+
+/** The French line of a racial, by its English name (the base's texts); '' when the base has none. */
+export function racialText(content: Content, race: string, name: string): string {
+  return raceById(content, race)?.racials.find((r) => r.spell === name)?.text ?? '';
 }
 
 /** The use a utility cell shows, by its kind. */
@@ -142,7 +150,28 @@ export function bookCells(content: Content, cls: ClassId, race: string, known: R
     const at = shown.findIndex((c) => c.line === line);
     out.push({ line, spell: spellById(content, best.id), kind, sub, slot: at >= 0 ? shown[at].slot : null });
   }
-  return out.sort((a, b) => a.line.ranks[0].level - b.line.ranks[0].level || (a.line.line < b.line.line ? -1 : 1));
+  out.sort((a, b) => a.line.ranks[0].level - b.line.ranks[0].level || (a.line.line < b.line.line ? -1 : 1));
+  return tab === 'general' ? [...out, ...racialCells(content, cls, race, shown)] : out;
+}
+
+/**
+ * The hero's racials as cells, in the race's order, after the class's lines: an active is a rotation cell (draggable, on the bar from the start),
+ * a passive an inert one (« Passif », no drag, its text in the tooltip). None while the world has no racials.
+ */
+function racialCells(content: Content, cls: ClassId, race: string, shown: ReturnType<typeof barCells>['cells']): BookCell[] {
+  const out: BookCell[] = [];
+  for (const r of racialsOf(content, race)) {
+    const text = racialText(content, race, r.name);
+    if (r.kind === 'active') {
+      const line = content.racialLines?.[cls]?.[r.name];
+      if (!line) continue;
+      const at = shown.findIndex((c) => c.line.line === r.name);
+      out.push({ line: { ...line, fr: r.name }, spell: spellById(content, line.ranks[0].id), kind: 'rotation', sub: 'Racial actif', slot: at >= 0 ? shown[at].slot : null, racial: { text } });
+    } else {
+      out.push({ line: { line: r.name, fr: r.name, ranks: [{ id: r.id, rank: 1, level: 1, price: 0 }] }, spell: { icon: r.icon } as SpellDef, kind: 'passive', sub: 'Racial passif', slot: null, racial: { text } });
+    }
+  }
+  return out;
 }
 
 /** The grid of a spell page: 2 columns by 6 rows, row-major, inside the frame's `page` area [24, 80, 312, 340]. */

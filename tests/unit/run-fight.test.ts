@@ -10,7 +10,7 @@ import type { PackDef } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { recordsSince } from '../../src/sim/combat-log.ts';
 import { Game } from '../../src/sim/game.ts';
-import { perkK } from '../../src/sim/hero.ts';
+import { restK } from '../../src/sim/racial-world.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { createRun, fieldName, patrolKind, pullCounts, runMeters, startFight, type Incident, type Run } from '../../src/sim/run.ts';
@@ -377,7 +377,7 @@ describe('the rest after a wipe', () => {
     expect(alone.chat).toContain('Plus rien à manger : tu récupères lentement.');
     const withHealer = restMs(healed.g, healed.r);
     const without = restMs(alone.g, alone.r);
-    const perk = perkK(healed.g.hero, 'rest');
+    const perk = restK(healed.g);
     const natural = CONFIG.zone.rest.natural * perk;
     expect(withHealer).toBeLessThan(without);
     expect(without / 1000).toBeCloseTo((99.5 - D.rezAt) / natural, 0);
@@ -405,7 +405,7 @@ describe('the rest after a wipe', () => {
     const from = g.combat.seq;
     const ms = restMs(g, r);
     expect(recordsSince(g.combat, from).filter((x) => x.kind === 'heal' || x.kind === 'cast')).toHaveLength(0);
-    expect(ms / 1000).toBeCloseTo((99.5 - D.rezAt) / (CONFIG.zone.rest.natural * perkK(g.hero, 'rest')), 0);
+    expect(ms / 1000).toBeCloseTo((99.5 - D.rezAt) / (CONFIG.zone.rest.natural * restK(g)), 0);
   });
 
   it('a healer out of mana drinks: it casts nothing and the break still ends', () => {
@@ -446,7 +446,7 @@ describe('the rest after a wipe', () => {
     expect(chat).toContain('Plus rien à boire : ta mana revient lentement.');
     const before = me.mana;
     g.step();
-    expect(me.mana - before).toBeCloseTo((CONFIG.zone.rest.natural * perkK(g.hero, 'rest') * CONFIG.tickMs) / 1000, 5);
+    expect(me.mana - before).toBeCloseTo((CONFIG.zone.rest.natural * restK(g) * CONFIG.tickMs) / 1000, 5);
     expect(r.mode).toBe('rest');
   });
 });

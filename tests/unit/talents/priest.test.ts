@@ -45,7 +45,9 @@ describe('the priest’s talents compile', () => {
     expect(none('Martyrdom')).toEqual(['pushback']);
     expect(none('Spirit of Redemption')).toEqual(['other']);
     expect(none('Lightwell')).toEqual(['other']);
-    expect(none('Unbreakable Will')).toEqual(['mechanicResist']);
+    // Unbreakable Will (aura 117) is played now, as a mechanic resistance on the stats: it has no reason left.
+    expect(none('Unbreakable Will')).toBeUndefined();
+    expect(byName('Unbreakable Will').fx.map((f) => (f as { aura?: string }).aura)).toEqual(['mechResist', 'mechResist', 'mechResist']);
   });
 
   it('keep the world valid: the builds are legal and total 51', () => {
@@ -191,7 +193,9 @@ describe('the scripts', () => {
     g.auras.push({ id: 14752, kind: 'stat', key: 'ds', by: g.id, target: g.id, until: Infinity, amount: 40, school: 'holy', stacks: 1, misc: 4, spell: spellNamed('Divine Spirit'), effect: 0 });
     g.dirty = true;
     recompute(g);
-    expect(g.stats.spi).toBe(spi + 40);
+    // (The buff is raised by the hero's own Spirit percentage, if any: the human's Human Spirit racial, +5 %.)
+    const pct = CONTENT.racials.humain.some((r) => r.name === 'The Human Spirit') ? 1.05 : 1;
+    expect(g.stats.spi).toBeCloseTo(spi + 40 * pct, 5);
     expect(g.stats.sp - bare.stats.sp).toBeCloseTo(g.stats.spi * 0.25);
   });
 

@@ -28,9 +28,14 @@ export const newCombatState = (logOn = false): CombatState => ({ logOn, log: [],
 
 /**
  * Takes the records a fight has pushed since `from` (the fight's `seq` read last) onto the game's ring; returns the fight's
- * new `seq` to pass next time. A no-op when the log is off.
+ * new `seq` to pass next time. A no-op when the log is off (the racials' chat lines, through `say`, aside).
  */
-export function pullRecords(c: CombatState, fight: Fight, from: number): number {
+export function pullRecords(c: CombatState, fight: Fight, from: number, say?: (text: string) => void): number {
+  // An active racial cast is one chat line (« <name> utilise <spell> »), whether the log is kept or not.
+  if (fight.racialCasts.length) {
+    const casts = fight.racialCasts.splice(0);
+    if (say) for (const k of casts) say(`${fight.units.get(k.unit)?.name ?? c.names.get(k.unit) ?? '?'} utilise ${fight.content.spells[k.spell]?.name ?? '?'}.`);
+  }
   if (!c.logOn) return fight.seq;
   const fresh = Math.min(fight.seq - from, fight.log.length);
   if (fresh <= 0) return fight.seq;

@@ -10,7 +10,7 @@ import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { blowHook, deathWear } from './forge.ts';
 import { addContact, changeRenown, disloyal, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRun, policyRecruits, quitGuild, recruitBlock, renownRefusal, runFailed, sharedXp, stays, xpSplit } from './guild.ts';
-import { perkK } from './hero.ts';
+import { cannibalizeHp, ghostSpeedK, restK } from './racial-world.ts';
 import { pointsAt } from './talents.ts';
 import { isCosmetic, makeItem, type ItemSource } from './items.ts';
 import { changePatience, spawnRoll } from './loot.ts';
@@ -580,6 +580,7 @@ function pullFoes(g: Game, node: RouteNode, from: number, max: number, withAdds 
     // A boss its script pulls at part of its life (Vaelastrasz at 30 %), and one that stays away the first part of the fight (Kel'Thuzad's first phase, Gothik).
     if (b.startHp !== undefined) u.hp = Math.max(1, Math.round((u.stats.hpMax * b.startHp) / 100));
     if (b.awayMs) u.awayMs = b.awayMs;
+    u.boss = true;
     return withAdds ? [u, ...bossAddUnits(g, node, from + 1)] : [u];
   }
   const mobs = packLeft(node);
@@ -698,14 +699,9 @@ export function startFight(g: Game, node: RouteNode): void {
       if (k !== undefined) u.group = k;
     }
   }
-  // The run's own mods: the cohesion, the hero's racial traits of the dungeon.
+  // The run's own mods: the cohesion.
   const all = tight ? M.cohesion.damageDone : 0;
   if (all) for (const u of party) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + all;
-  const hero = party.find((u) => u.id === HERO_ID);
-  if (hero) {
-    hero.base.damageDone.all = (hero.base.damageDone.all ?? 0) + (1 / perkK(g.hero, 'dungeon') - 1) * 100;
-    hero.base.damageTaken.all = (hero.base.damageTaken.all ?? 0) + (perkK(g.hero, 'wipe') - 1) * 100;
-  }
   // The under-geared member: his armor and his life are short.
   if (inc === 'gear') {
     const u = party.find((x) => units.get(x.id) === who);
@@ -1444,7 +1440,7 @@ function finishUtility(g: Game): void {
 }
 
 /**
- * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial trait speeds
+ * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial speeds
  * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first;
  * the others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
  */
@@ -1452,7 +1448,7 @@ function restStep(g: Game, dt: number): void {
   const r = g.run!;
   const R = CONFIG.zone.rest;
   const s = dt / 1000;
-  const perk = perkK(g.hero, 'rest');
+  const perk = restK(g);
   const fast = s * R.perSecond;
   const slow = s * R.natural * perk;
   const seats = raidMates(r);
@@ -1461,7 +1457,7 @@ function restStep(g: Game, dt: number): void {
   const casting = (m: Mate): boolean => r.mends.some((x) => x.by === m);
   const heroCasts = r.mends.some((x) => x.by.me);
   const food = heroCasts ? 0 : mealBite(r.meal, 'food', perk, s);
-  const life = food + slow;
+  const life = food + slow + cannibalizeHp(g, dt, seats.find((m) => m.me)?.hp ?? 100);
   const mana = (heroCasts ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
   for (const m of seats) {
     const own = m.me ? life : casting(m) ? 0 : fast;
@@ -1551,7 +1547,7 @@ export function finishRun(g: Game): void {
   if (r.raid) {
     // The raid's last boss's chest: the week is cleared (its lock, the members' loyalty), no bonus, no prime.
     raidClear(g);
-    p.rep = clamp(p.rep + D.clearRep * perkK(g.hero, 'rep'), 0, 100);
+    p.rep = clamp(p.rep + D.clearRep, 0, 100);
     r.mode = 'done';
     r.t = 0;
     g.touch('save', 'hud', 'guild', 'tracker');
@@ -1565,7 +1561,7 @@ export function finishRun(g: Game): void {
       gm.runs = (gm.runs ?? 0) + 1;
     }
   }
-  p.rep = clamp(p.rep + D.clearRep * perkK(g.hero, 'rep'), 0, 100);
+  p.rep = clamp(p.rep + D.clearRep, 0, 100);
   // The group's bonus: a patient group, and no Need of the hero's that cost it patience.
   const P = CONFIG.loot.prime;
   if (r.patience >= P.patience && !r.abuses) grantPrime(g);
@@ -1632,7 +1628,7 @@ export const repText = (v: number): string => (Number.isInteger(v) ? String(v) :
 function grantPrime(g: Game): void {
   const r = g.run!;
   const P = CONFIG.loot.prime;
-  const rep = P.rep * perkK(g.hero, 'rep');
+  const rep = P.rep;
   const it = r.rng.chance(P.chance) ? primeItem(g) : null;
   g.player.rep = clamp(g.player.rep + rep, 0, 100);
   r.prime = { item: it, rep };
@@ -1689,7 +1685,7 @@ export function runStep(g: Game, dt: number): void {
       f.t += dt;
       if (f.patrolAt !== null && f.t >= f.patrolAt) joinPatrol(g, f);
       f.combat.advance(f.t);
-      f.seq = pullRecords(g.combat, f.combat, f.seq);
+      f.seq = pullRecords(g.combat, f.combat, f.seq, (t) => g.say(t, 'dim'));
       syncMates(f.units, f.combat);
       if (f.combat.over === 'win') win(g);
       else if (f.combat.over === 'wipe' || f.t >= (r.raid ? CONFIG.raid.maxFightMs : D.maxFightMs)) wipe(g);
@@ -1707,8 +1703,8 @@ export function runStep(g: Game, dt: number): void {
       break;
     case 'ghost': {
       const G = r.ghost!;
-      // The ghost runs faster for the ghost racial trait, and on a mount (mount.ts).
-      if (moveTo(r, G.pts[G.k], ((D.speed.ghost * dt) / 1000 / perkK(g.hero, 'ghost')) * mountK(g))) {
+      // The ghost runs faster for Wisp Spirit, and on a mount (mount.ts).
+      if (moveTo(r, G.pts[G.k], ((D.speed.ghost * dt) / 1000 * ghostSpeedK(g)) * mountK(g))) {
         G.k++;
         if (G.k >= G.pts.length) {
           r.mode = 'rez';

@@ -53,6 +53,9 @@ export const AURA_KINDS = [
   'manaLeech', 'reflect', 'healingTakenFlat', 'pacify', 'armorBasePct',
   // The spirit a priest with Spirit of Redemption becomes for a while after he falls (combat/fight.ts `fall`); engine-only, shown in the buff row with its timer.
   'spirit',
+  // A racial's or a talent's resistance to a mechanic (Hardiness: stun; `misc` the mechanic's id, the points the chance in percent) and its damage bonus against a creature type
+  // (Beast Slaying: `misc` the creature-type mask, bit CreatureDef.ctype - 1, the points a percent).
+  'mechResist', 'damageVsType',
 ] as const;
 export type AuraKind = (typeof AURA_KINDS)[number];
 
@@ -62,7 +65,7 @@ export type AuraKind = (typeof AURA_KINDS)[number];
  */
 export const DISPEL_TYPES = ['magic', 'curse', 'disease', 'poison', 'enrage'] as const;
 export type DispelType = (typeof DISPEL_TYPES)[number];
-export const DISPEL_MECHANICS = ['charm', 'fear', 'sleep'] as const;
+export const DISPEL_MECHANICS = ['charm', 'fear', 'sleep', 'root', 'snare'] as const;
 export type DispelMechanic = (typeof DISPEL_MECHANICS)[number];
 
 /** One effect of a spell, the dump's Effect1..3 turned into what the fight plays. Numbers are raw: the engine adds the level part. */
@@ -207,6 +210,8 @@ export interface SpellDef {
   maxLevel: number;
   /** The client icon's name (lower case, no extension): required for a class spell. */
   icon?: string;
+  /** A race's active racial (Blood Fury, War Stomp…): the importer marks it, the rotation reads its condition from `CONFIG.racials.conditions` by `line`. */
+  racial?: true;
   school: School;
   power: PowerType;
   /** The cost is life, not the power (Bloodrage: `costPct` of the caster's life). */

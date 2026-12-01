@@ -106,6 +106,10 @@ export interface UnitStats {
   /** Points of extra miss on the ranged blows aimed at this unit, and on the spells (a talent's: the rogue's Heightened Senses). */
   rangedAvoid?: number;
   spellAvoid?: number;
+  /** The chance in percent to resist a harmful aura of a mechanic (the mechanic's id: Hardiness, stun 12). Absent: none. */
+  mechResist?: Partial<Record<number, number>>;
+  /** The percent more damage dealt to a creature whose type bit (1 << (ctype - 1)) is in the mask (Beast Slaying). Absent: none. */
+  damageVs?: Array<{ mask: number; pct: number }>;
 }
 
 /** Aura of the spell `id` on `target`, cast by `by`. Amounts are per tick for periodic ones, the pool left for an absorb. */
@@ -144,6 +148,8 @@ export type ConditionKind =
   | 'aoe' | 'strike' | 'chain' | 'defensive' | 'shield' | 'lifeTap' | 'evocation' | 'interrupt' | 'energize' | 'rez' | 'stone' | 'shed' | 'behind' | 'drain' | 'reactive' | 'manaGift' | 'cc' | 'petTap' | 'reset' | 'charged' | 'enrage'
   // The talent-data lines: a spell on a foe that has mana (Drain Mana, Mana Burn), a ward against the school a foe deals (Fire Ward, Frost Ward), Amplify and Dampen Magic, a Blessing of Protection, a Berserker Rage against a fear.
   | 'manaFoe' | 'ward' | 'magicBuff' | 'protect' | 'breakFree'
+  // An active racial's: Blood Fury and Berserking, cast on cooldown against an elite (rotation.ts `pick`), never on a zone pack.
+  | 'burst'
   // The demons' lines: the Voidwalker's Sacrifice (when its master is hurt and a monster is on them), the Felhunter's Devour Magic (a magic buff on its victim).
   | 'sacrifice' | 'devour';
 
@@ -424,6 +430,8 @@ export interface Unit {
   /** The same spells by phase, with the mana that pays them, for the estimate over a fight's length (stats.ts spellEstimate, estimate.ts foeDamage). */
   spellModel?: SpellModel;
   rank?: MobRank;
+  /** A dungeon's or a raid's boss (sim/run.ts `pullFoes`), not its adds nor a pack's elite: a racial's burst fires on it alone (CONFIG.racials). */
+  boss?: boolean;
   /** Multiplier on a creature's melee swing (DamageMultiplier). */
   swingK: number;
   /** A melee chain is on (a hunter with a ranged weapon has none). */
@@ -613,6 +621,8 @@ export interface Fight {
   logMax: number;
   /** Every record pushed, kept or not. */
   seq: number;
+  /** The active racials cast and not yet told: combat-log.ts `pullRecords` turns each into a chat line. */
+  racialCasts: Array<{ unit: string; spell: number }>;
   /** The events handled. */
   events: number;
   content: Content;

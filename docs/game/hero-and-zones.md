@@ -2,25 +2,27 @@
 
 Part of the features' docs (docs/game.md).
 
-- On the first visit the player creates the hero: race (the 8 WoW Classic races under Alliance and Horde, each race with one racial trait), gender (the face, and class and race names that agree: Guerrière, Naine, Orque…), class (9, Classic's with the Shaman; each race only plays its Classic classes, so no Horde paladin or Alliance shaman; each class with its roles, starting gear, spells and solo style) and name.
-- **The races' traits and class pairs** (`base.json` `races`, the multipliers in `CONFIG.perks`: the values are the game's, not WoW's; the trait names are WoW's French ones):
-
-  | Race | Side | Trait | Effect | Classes |
-  |---|---|---|---|---|
-  | Humain | Alliance | Diplomatie | reputation gains +25 % (fair play, a cleared dungeon) | Guerrier, Paladin, Voleur, Prêtre, Mage, Démoniste |
-  | Nain | Alliance | Forme de pierre | 10 % less damage taken in the zone | Guerrier, Paladin, Chasseur, Voleur, Prêtre |
-  | Elfe de la nuit | Alliance | Esprit feu follet | ghost runs 40 % shorter, in the zone and in dungeons | Guerrier, Chasseur, Voleur, Prêtre, Druide |
-  | Gnome | Alliance | Maître de l'évasion | 15 % less damage taken in a dungeon or a raid | Guerrier, Voleur, Mage, Démoniste |
-  | Orc | Horde | Fureur sanguinaire | the hero's damage in a dungeon or a raid +11 % | Guerrier, Chasseur, Voleur, Chaman, Démoniste |
-  | Mort-vivant | Horde | Cannibalisme | rests 25 % faster | Guerrier, Voleur, Prêtre, Mage, Démoniste |
-  | Tauren | Horde | Choc martial | the hero's damage in a zone fight +8 % | Guerrier, Chasseur, Chaman, Druide |
-  | Troll | Horde | Régénération | rests 25 % faster | Guerrier, Chasseur, Voleur, Prêtre, Chaman, Mage |
-
+- On the first visit the player creates the hero: race (the 8 WoW Classic races under Alliance and Horde, each race with its Classic racials), gender (the face, and class and race names that agree: Guerrière, Naine, Orque…), class (9, Classic's with the Shaman; each race only plays its Classic classes, so no Horde paladin or Alliance shaman; each class with its roles, starting gear, spells and solo style) and name.
+- **The races' racials and class pairs** (`base.json` `races` for the French texts, `world.racials` for the spells, issue #5): each race carries Classic's real racials, read from the dump's `spell_template` (29 in all; the same rules for every fighter, hero, partner, guild member, stranger and enemy player: `docs/sim/hero-and-finder.md`).
   The warrior is the only class every race plays; the paladin is Alliance only and the shaman Horde only, as in Classic.
   The sim does not check the pair (a test can make a dwarf mage): the creation screen enforces it.
-  The `gold` trait (+20 % monster gold) has had no race since the 8 Classic races (v9); the engine keeps it.
-  **Why the traits stay small** (from the note, v14, a new warrior as the only class all races play, so on the old XP model): four races sat at 45.1 % of a level a minute, three at 45.5 %, the Tauren at 47.0 %.
-  A trait is a flavour of the race, not a build choice; the balance report's `zone-race` block still measures it.
+  The creation screen and the character window show them (`docs/ui/windows.md`).
+  Until the import of step 10 has run, the world carries none and every race shows none.
+
+  | Race | Racials (active in bold) |
+  |---|---|
+  | Humain | Diplomacy (+10 % faction reputation), The Human Spirit, Sword Specialization, Mace Specialization |
+  | Nain | **Stoneform**, Gun Specialization, Frost Resistance |
+  | Elfe de la nuit | Quickness, Nature Resistance, Wisp Spirit (ghost speed) |
+  | Gnome | **Escape Artist**, Expansive Mind, Arcane Resistance |
+  | Orc | **Blood Fury**, Hardiness (stun resistance), Command (pet damage), Axe Specialization |
+  | Mort-vivant | **Will of the Forsaken**, Cannibalize (rest), Shadow Resistance |
+  | Tauren | **War Stomp**, Endurance, Cultivation (Herbalism +15), Nature Resistance |
+  | Troll | **Berserking**, Regeneration (rest), Beast Slaying, Throwing Specialization, Bow Specialization |
+
+  Left out, as nothing in the game plays them: Underwater Breathing, Perception, Find Treasure, Shadowmeld, Engineering Specialization.
+  The human's +10 % reputation is Classic's, on the factions' reputation only (not the finder's).
+  The eight invented traits (`CONFIG.perks`) are gone; the pace moves per race and the `zone-race` block measures it, with no tuning back (issue #5).
 - **The 39 zones** (counted on today's `world.json`, so a re-import can move a figure; the levels are the importer's, the factions are the one a zone's quests reward most for each side, « — » for a side Classic gives none, `docs/sim/endgame.md`).
   The start zones are the races' real ones: Elwynn Forest (Humain), Dun Morogh (Nain, Gnome), Teldrassil (Elfe de la nuit), Durotar (Orc, Troll), Tirisfal Glades (Mort-vivant), Mulgore (Tauren).
 

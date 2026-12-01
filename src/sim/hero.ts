@@ -1,7 +1,7 @@
 import type { Content, FactionDef, HeroClassDef, RaceDef, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { fnv1a, Rng } from './rng.ts';
-import type { ClassId, Gender, Item, PerkKind, Role } from './types.ts';
+import type { ClassId, Gender, Item, Role } from './types.ts';
 import { ROLES } from './types.ts';
 
 /* The hero's identity (character creation) and what it changes in the simulation. */
@@ -150,8 +150,6 @@ export function heroKit(content: Content, cls: ClassId, race: string, gender: Ge
   return { race: r, def, roles, role: spec, style: spec, gender, clsName: className(content, cls, gender), raceName: raceName(r, gender) };
 }
 
-/** A racial trait's multiplier: its CONFIG value when the hero's race has it, 1 otherwise. */
-export const perkK = (kit: HeroKit, kind: PerkKind): number => (kit.race.perk === kind ? CONFIG.perks[kind] : 1);
 
 /** "  brudin " → "Brudin". Null unless it is 2-12 letters (accents allowed, no spaces, digits or signs). */
 export function validName(raw: string): string | null {

@@ -57,9 +57,12 @@ function cellHTML(app: App, c: BookCell, i: number): string {
     sub = badge ? `<span class="bbadge${badge === 'Active' ? ' on' : ''}">${badge}</span>` : '';
     attrs = ` data-book="posture" data-val="${esc(c.line.line)}"`;
   }
+  // A racial passive has no spell to hover: its name and text are its tooltip, and it is neither dragged nor picked.
+  const inert = c.racial && c.kind === 'passive';
+  const spellAttr = inert ? ` data-stip="${esc(`${c.line.fr} : ${c.racial!.text}`)}"` : ` data-spell="${esc(c.line.line)}"`;
   const chk = c.slot !== null ? `<i class="bchk">${c.slot + 1}</i>` : '';
   return (
-    `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${atPx(cellRect(i))}" data-spell="${esc(c.line.line)}"${attrs} tabindex="0">` +
+    `<div class="bcell ${c.kind}${c.slot !== null ? ' onbar' : ''}${picked ? ' picked' : ''}" style="${atPx(cellRect(i))}"${spellAttr}${attrs} tabindex="0">` +
     `<span class="bwell">${artImg(art('spellWell'), 'bw')}<img class="px" src="${spellIcon(c.spell)}" alt=""></span>` +
     `<span class="bname">${esc(c.line.fr)}</span><span class="bsub">${sub}</span>${chk}</div>`
   );

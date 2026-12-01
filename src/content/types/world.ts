@@ -7,6 +7,7 @@ import type { ProfessionDef } from './gathering.ts';
 import type { ItemSetDef } from './item-sets.ts';
 import type { ObjectDef } from './monsters.ts';
 import type { HeroStart, ReputationDef } from './races.ts';
+import type { WorldRacials } from './racials.ts';
 import type { ClassLevel, ClassSpells, CreatureDef, LevelStats, PetLevel, PetSpells, SpellDef, SpellGroupDef } from './spells.ts';
 import type { TalentDef, TalentTab } from './talents.ts';
 import type { BuffDef, DurabilityDef, ExchangeDef, FactionGood, TurnInDef } from './world-data.ts';
@@ -89,4 +90,6 @@ export interface World {
   talents: Record<number, TalentDef>;
   /** Talent points available at a level: index = level, 0..60 (0 below 10, 1 at 10, 51 at 60). */
   talentPoints: number[];
+  /** Classic's racials by base race id (the importer's `buildRacials`). Optional until the import has run: a world without any gives every race none. */
+  racials?: WorldRacials;
 }

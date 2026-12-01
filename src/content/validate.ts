@@ -14,6 +14,7 @@ import { levelTables } from './validate/levels.ts';
 import { lootRows, lootTables } from './validate/loot.ts';
 import { lootConditions } from './validate/loot-conditions.ts';
 import { validateQuests } from './validate/quests.ts';
+import { racialDefs } from './validate/racials.ts';
 import { raidWalls } from './validate/raid-walls.ts';
 import { factions, hero, heroStart, races, startOutfits } from './validate/races.ts';
 import { reputations } from './validate/reputations.ts';
@@ -81,6 +82,7 @@ const VALIDATORS: readonly Validator[] = [
   validateQuests,
   raidWalls,
   validateTalents,
+  racialDefs,
 ];
 
 export function validateContent(raw: unknown): string[] {

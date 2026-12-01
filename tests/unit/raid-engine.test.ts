@@ -62,7 +62,8 @@ describe('a form’s passive spells are its holder’s auras', () => {
   });
 
   it('the sheet’s life in a form (heroShown, lifeOf) holds it as the fight’s unit does', () => {
-    const g = game(1, { cls: 'Druide', race: 'tauren', level: 60 });
+    // (A night elf: a tauren's Endurance racial, +5 % life, would multiply the form's flat life too, which this test isn't about.)
+    const g = game(1, { cls: 'Druide', race: 'elfe-de-la-nuit', level: 60 });
     const out = heroShown(FORMS, g.player).stats.hpMax;
     expect(heroShown(FORMS, g.player, true, 'bear').stats.hpMax).toBeCloseTo(out + 1240, 6);
     expect(heroShown(FORMS, g.player, true, 'cat').stats.hpMax).toBeCloseTo(out, 6);

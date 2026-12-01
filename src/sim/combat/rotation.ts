@@ -33,6 +33,8 @@ function dotOutweighs(spell: SpellDef, dot: Extract<SpellEffectDef, { kind: 'aur
 
 /** The condition kind of a spell, read from its effects (see the module comment for the table). */
 export function conditionOf(spell: SpellDef): ConditionKind {
+  // An active racial's condition is the config's, by its name (Blood Fury, War Stomp, Stoneform…).
+  if (spell.racial) { const c = CONFIG.racials.conditions[spell.line]; if (c) return c; }
   // (A blow kept up for the debuff its caster's talent lays: Scorch's Fire Vulnerability.)
   if (spell.line in CONFIG.combat.debuffLines) return 'refresh';
   const fx = spell.effects;
@@ -401,6 +403,39 @@ function foesDeal(unit: Unit, fight: Fight, mask: number): boolean {
 /** The mechanic an aura holds its unit by (the effect's, else the spell's): a fear is 5, a knockout 14. */
 const mechOf = (a: Aura): number | undefined => (a.spell.effects[a.effect] as { mech?: number } | undefined)?.mech ?? a.spell.mech;
 
+const DISPEL_OF: Readonly<Record<string, number>> = { magic: 1, curse: 2, disease: 3, poison: 4 };
+
+/** Whether the aura is one the spell frees its caster from: its mechanic or dispel type in the spell's immunities, or the mechanic a dispel effect of the spell clears. */
+function breaksFree(s: SpellDef, a: Aura): boolean {
+  const mech = mechOf(a);
+  const dispel = a.spell.dispel ? DISPEL_OF[a.spell.dispel] : undefined;
+  for (const e of s.effects) {
+    if (e.kind === 'aura' && e.aura === 'immuneMechanic' && mech !== undefined && e.misc === mech) return true;
+    if (e.kind === 'aura' && e.aura === 'immuneDispel' && dispel !== undefined && e.misc === dispel) return true;
+    if (e.kind === 'dispel' && ((e.mechanic === 'fear' && a.kind === 'fear') || (e.mechanic === 'root' && a.kind === 'root') || (e.mechanic === 'snare' && a.kind === 'slow') || (e.mechanic === 'charm' && mech === 1) || (e.mechanic === 'sleep' && mech === 10))) return true;
+    if (e.kind === 'dispel' && e.type && a.spell.dispel === e.type) return true;
+  }
+  return false;
+}
+
+/**
+ * When the first aura of a foe that a racial of this unit frees it from will have been noticed (its landing plus `reactMs`: Infinity when there is none
+ * coming): fight.ts wakes the unit then, as it wakes a kicker (`interruptAt`).
+ */
+export function breakFreeAt(unit: Unit, fight: Fight): number {
+  const react = reactMs(unit);
+  let at = Infinity;
+  for (const r of unit.rotation) {
+    if (r.cond !== 'breakFree' || !r.spell.racial) continue;
+    for (const a of unit.auras) {
+      if (fight.units.get(a.by)?.side === unit.side || !breaksFree(r.spell, a)) continue;
+      const t = (a.since ?? fight.now) + react;
+      if (t > fight.now && t < at) at = t;
+    }
+  }
+  return at;
+}
+
 const lacks = (t: Unit, spell: SpellDef, now: number, refreshMs: number, by?: string): boolean => {
   const a = findAura(t, spell, by);
   return !a || a.until - now < refreshMs;
@@ -428,7 +463,8 @@ const onFoe = (e: SpellEffectDef): e is Extract<SpellEffectDef, { kind: 'aura' }
  * silence, a spell of a stun, a fear or a root with no damage of its own (or a `cc` one: Polymorph) for that aura. Anything else is cast for whatever lands.
  */
 function purposeOf(s: SpellDef, cond: ConditionKind): ((e: SpellEffectDef) => boolean) | null {
-  if (cond === 'interrupt') return (e) => e.kind === 'interrupt' || (onFoe(e) && e.aura === 'silence');
+  // (A racial's stun is a kick too: War Stomp.)
+  if (cond === 'interrupt') return (e) => e.kind === 'interrupt' || (onFoe(e) && (e.aura === 'silence' || (s.racial === true && e.aura === 'stun')));
   if (s.effects.some((e) => onFoe(e) && HARD_CC.has(e.aura)) && (cond === 'cc' || !s.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon'))) return (e) => onFoe(e) && HARD_CC.has(e.aura);
   return null;
 }
@@ -684,11 +720,18 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       }
       return best;
     }
-    // Berserker Rage answers a fear or a knockout on its caster (its immunity takes the aura off).
+    // Berserker Rage answers a fear or a knockout on its caster (its immunity takes the aura off). A racial answers any aura a foe laid on its caster that its
+    // mechanic, dispel type or dispel of a mechanic names (Will of the Forsaken, Stoneform, Escape Artist), once its caster has noticed it (reactMs).
     case 'breakFree': {
+      if (s.racial) {
+        const seen = noticed(unit, now);
+        return unit.auras.some((a) => fight.units.get(a.by)?.side !== unit.side && breaksFree(s, a) && seen(a)) ? unit : null;
+      }
       const mechs = s.effects.flatMap((e) => (e.kind === 'aura' && e.aura === 'immuneMechanic' ? [e.misc] : []));
       return unit.auras.some((a) => (a.kind === 'fear' || a.kind === 'stun') && mechs.includes(mechOf(a)) && fight.units.get(a.by)?.side !== unit.side) ? unit : null;
     }
+    // A racial's burst (Blood Fury, Berserking): on cooldown against a dungeon's or a raid's boss (a boss at the hero's own level counts), never against a pack's elite nor in zone play.
+    case 'burst': return foe?.boss ? foe : null;
     case 'execute': return foe && foe.hp <= Cn.executeBelow * foe.stats.hpMax ? foe : null;
     case 'finisher': {
       if (!foe) return null;

@@ -444,7 +444,7 @@ export const BLOCKS: BlockDef[] = [
       const heads = extremeCaptions(c.content.races.map((r) => r.id), (id) => avg(aggregate<ZoneResult>(c, `zone:race:${id}`, raws).points), 'slowest race', 'fastest race');
       for (const r of c.content.races) {
         const z = aggregate<ZoneResult>(c, `zone:race:${r.id}`, raws);
-        out.line(`  ${r.name.padEnd(10)} ${r.perk.padEnd(6)} ${range(z.rates, pct)}`);
+        out.line(`  ${r.name.padEnd(10)} ${range(z.rates, pct)}`);
         out.row({ kind: 'race', id: r.id, label: r.name }, () => {
           out.metric(`race.${r.id}.levelPerMin`, `${r.name}: level per minute`, z.rates, { unit: 'level/min', col: 'level/min', headline: heads.get(r.id) });
           out.metric(`race.${r.id}.xpMin`, `${r.name}: XP per minute`, z.points, { unit: 'XP/min', col: 'XP/min', headline: heads.get(r.id) });

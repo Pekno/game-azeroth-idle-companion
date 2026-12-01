@@ -2,6 +2,7 @@ import { spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, SpellDef } from '../content/types.ts';
 import { ROTATION_SLOTS, isHeal, isStrike } from './bar.ts';
 import { compact, resolveRotation, type Form, type Resolved, type Unit } from './combat/index.ts';
+import { racialLinesOf, racialSpellIds } from './combat/racials.ts';
 import { afterHiding, highestKnown, isHidden } from './combat/spells.ts';
 import { HERO_ID } from './combat-party.ts';
 import { CONFIG } from './config.ts';
@@ -154,9 +155,9 @@ export function playedBar(g: Game): Array<string | null> {
   const bar = barOf(g);
   if (arrangedBar(g, heroForm(g))) return bar;
   const lines = bar.filter((l): l is string => !!l && onBar(g.content, p.cls, l));
-  if (compact(resolveRotation(g.content, p.cls, lines, new Set(p.spells), p.level)).some((r) => isStrike(r.spell) || isHeal(r.spell))) return bar;
+  if (compact(resolveRotation(g.content, p.cls, lines, new Set([...p.spells, ...racialSpellIds(g.content, p.race, p.cls)]), p.level)).some((r) => isStrike(r.spell) || isHeal(r.spell))) return bar;
   const start = (g.content.classSpells[p.cls]?.start ?? []).map((id) => spellById(g.content, id).line).filter((l) => l && !bar.includes(l) && onBar(g.content, p.cls, l));
-  const known = new Set(p.spells);
+  const known = new Set([...p.spells, ...racialSpellIds(g.content, p.race, p.cls)]);
   const unplayed = (l: string | null): boolean => !!l && onBar(g.content, p.cls, l) && !highestKnown(g.content, p.cls, l, known, p.level);
   for (const line of start) {
     const hole = bar.indexOf(null);
@@ -180,7 +181,8 @@ export function heroRotation(g: Game, form: Form = postureForm(g)): Resolved[] {
   const own = arrangedBar(g, fights);
   // (The bar plays rotation lines only: a posture, a road spell or a utility alone is never on it.)
   const lines = (own ?? defaultBar(g, fights)).filter((l): l is string => !!l && onBar(g.content, p.cls, l));
-  const known = new Set(p.spells);
+  // (A racial the player dragged onto the bar resolves: the race's actives are known to it.)
+  const known = new Set([...p.spells, ...racialSpellIds(g.content, p.race, p.cls)]);
   const rot = compact(resolveRotation(g.content, p.cls, lines, known, p.level));
   if (!own && !rot.some((r) => isStrike(r.spell) || isHeal(r.spell))) {
     const start = (g.content.classSpells[p.cls]?.start ?? []).map((id) => spellById(g.content, id).line).filter((l) => l && !lines.includes(l) && onBar(g.content, p.cls, l));
@@ -198,7 +200,7 @@ export function heroStealthRotation(g: Game, form: Form = 'stealth'): Resolved[]
   const p = g.player;
   if (form === 'stealth' && !p.bar && !p.formBars.stealth) return null;
   const lines = (arrangedBar(g, form) ?? defaultBar(g, form)).filter((l): l is string => !!l && onBar(g.content, p.cls, l));
-  return compact(resolveRotation(g.content, p.cls, lines, new Set(p.spells), p.level));
+  return compact(resolveRotation(g.content, p.cls, lines, new Set([...p.spells, ...racialSpellIds(g.content, p.race, p.cls)]), p.level));
 }
 
 /** A rank the trainer can teach now. */
@@ -372,7 +374,9 @@ function setBar(g: Game, bar: Array<string | null>): void {
  * is replaced.
  */
 export function placeSpell(g: Game, line: string, slot: number): boolean {
-  if (!slotOk(slot) || !linesOf(g).some((l) => l.line === line) || !onBar(g.content, g.player.cls, line)) return false;
+  // (A racial active is a line the hero holds from the start: the race's, never another's.)
+  const mine = linesOf(g).some((l) => l.line === line) || racialLinesOf(g.content, g.player.race, g.player.cls).some((l) => l.line === line);
+  if (!slotOk(slot) || !mine || !onBar(g.content, g.player.cls, line)) return false;
   const bar = playedBar(g);
   const from = bar.indexOf(line);
   if (from === slot) return true;

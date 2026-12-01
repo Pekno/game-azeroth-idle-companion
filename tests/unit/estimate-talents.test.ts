@@ -35,7 +35,8 @@ const BOUND: Record<ClassId, number> = {
   // Step 8: the druid's -6.3 % is the engine's rotation, not a priced line. Line by line (12 fights, build 0 at 58, the healer role the solo style gives):
   // the engine casts Wrath 0.45 a second against the estimate's 0.57, because it spends the time between on Rejuvenation (0.17 a second) and Swiftmend, on itself.
   // The estimate prices damage lines only. Left as measured; a follow-up issue (see the notes' ## Open).
-  Druide: 0.1,
+  // Re-recorded (#5 step 6): the tauren's invented +8.7 % damage is gone, so the engine's druid is slower by that share: est -12.8 % under the engine, the bound 0.14.
+  Druide: 0.14,
   Guerrier: 0.05,
   Mage: 0.15,
   Paladin: 0.1,

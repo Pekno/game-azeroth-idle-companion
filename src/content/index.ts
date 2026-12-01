@@ -1,5 +1,5 @@
 import base from './base.json' with { type: 'json' };
-import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, SpellDef, ZoneDef } from './types.ts';
+import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, RacialDef, SpellDef, ZoneDef } from './types.ts';
 
 export type { Base, Content, DungeonDef, FlyerNames, World, WorldFlyer, ZoneDef } from './types.ts';
 export { assertContent, validateContent } from './validate.ts';
@@ -23,8 +23,42 @@ export function buildContent(b: Base, world: unknown): unknown {
   if (!isObj(world)) return world;
   const { id: _id, name: _name, hero, ...w } = world;
   // world.json carries Classic's talent trees; the defaults only let a world built by hand (a fixture, a test's) go without them: a world with no trees is valid.
-  return { ...b, talentTabs: [], talentPoints: [], talents: {}, ...w, hero: { ...b.hero, ...(isObj(hero) ? hero : {}) } };
+  const out: Record<string, unknown> = { ...b, talentTabs: [], talentPoints: [], talents: {}, ...w, hero: { ...b.hero, ...(isObj(hero) ? hero : {}) } };
+  // The racials: the import writes them; until it has run, every race has none. The actives' lines are derived here, once.
+  const racials: Record<string, unknown> = isObj(w.racials) ? { ...w.racials } : {};
+  for (const r of b.races ?? []) if (!(r.id in racials)) racials[r.id] = [];
+  out.racials = racials;
+  out.racialLines = racialLinesOf(b, out);
+  return out;
 }
+
+/** The actives of every race as one-rank spell lines of each class the race plays, by the spell whose power is the class's (the lookup `lineOf` falls back to). Unchecked input: skips what is malformed, the validator names it. */
+function racialLinesOf(b: Base, c: Record<string, unknown>): Record<string, Record<string, ClassSpellLine>> {
+  const lines: Record<string, Record<string, ClassSpellLine>> = {};
+  const spells = isObj(c.spells) ? c.spells : {};
+  const classes = isObj(c.classes) ? c.classes : {};
+  const racials = c.racials as Record<string, unknown>;
+  const playable = Object.keys(classes).filter((id) => isObj(classes[id]) && isObj((classes[id] as Record<string, unknown>).hero));
+  for (const race of b.races ?? []) {
+    const list = Array.isArray(racials[race.id]) ? (racials[race.id] as RacialDef[]) : [];
+    for (const r of list) {
+      if (!isObj(r) || r.kind !== 'active' || !Array.isArray(r.spells)) continue;
+      for (const cls of race.classes ?? playable) {
+        const hero = (classes[cls] as { hero?: { power?: string } } | undefined)?.hero;
+        if (!hero) continue;
+        const power = hero.power ?? 'mana';
+        // (A racial with one spell for every class — Blood Fury — serves them all, whatever the power the dump gives it.)
+        const id = r.spells.find((s) => (spells[s] as { power?: string } | undefined)?.power === power) ?? (r.spells.length === 1 ? r.spells[0] : undefined);
+        if (id === undefined) continue;
+        (lines[cls] ??= {})[r.name] ??= { line: r.name, fr: '', ranks: [{ id, rank: 1, level: 1, price: 0 }] };
+      }
+    }
+  }
+  return lines;
+}
+
+/** A race's racials (`[]` while the world has none). */
+export const racialsOf = (content: Content, race: string): RacialDef[] => content.racials?.[race] ?? [];
 
 export function dungeonById(content: Content, id: string): DungeonDef {
   const d = content.dungeons.find((x) => x.id === id);
@@ -49,7 +83,7 @@ export function creatureOf(content: Content, mobId: string): CreatureDef {
 
 /** A class's spell line by its English name (« Fireball »). */
 export function lineOf(content: Content, cls: string, line: string): ClassSpellLine {
-  const l = content.classSpells[cls]?.lines.find((x) => x.line === line);
+  const l = content.classSpells[cls]?.lines.find((x) => x.line === line) ?? content.racialLines?.[cls]?.[line];
   if (!l) throw new Error(`Unknown spell line "${line}" for the class "${cls}"`);
   return l;
 }

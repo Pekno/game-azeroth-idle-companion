@@ -5,6 +5,7 @@ import { forgetCraftData } from './crafting.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { fnv1a, Rng } from './rng.ts';
+import { racialSkill } from './racial-world.ts';
 import { money } from './text.ts';
 import type { Mate } from './types.ts';
 
@@ -86,21 +87,21 @@ export const heroSkill = (g: Game, prof: ProfessionId): number => g.player.profe
 export function gathererFor(g: Game, prof: ProfessionId, req: number): Mate | null {
   const mine = g.player.professions[prof];
   const me = g.group.find((m) => m.me);
-  if (mine && mine.skill >= req && me) return me;
+  if (mine && mine.skill + racialSkill(g, prof) >= req && me) return me;
   return g.group.find((m) => !m.me && mateSkill(m, prof, g.player.level) >= Math.max(1, req)) ?? null;
 }
 
 /** The current zone's nodes of a profession the hero can gather now, and how many of them stand there (their weights: the dump's spawn points, pools and respawn). Empty without the profession. */
 export function gatherNodes(g: Game, prof: ProfessionId): { pool: NodeDef[]; standing: number } {
   const mine = g.player.professions[prof];
-  const pool = mine ? g.zoneDef().nodes.filter((n) => n.prof === prof && mine.skill >= n.skill) : [];
+  const pool = mine ? g.zoneDef().nodes.filter((n) => n.prof === prof && mine.skill + racialSkill(g, prof) >= n.skill) : [];
   return { pool, standing: pool.reduce((s, n) => s + n.weight, 0) };
 }
 
 /** The hero has the profession, but not at the skill `req` asks. */
 export function heroShort(g: Game, prof: ProfessionId, req: number): boolean {
   const mine = g.player.professions[prof];
-  return !!mine && mine.skill < req;
+  return !!mine && mine.skill + racialSkill(g, prof) < req;
 }
 
 /** The rank (0..3) a gatherer casts at: the hero's by their cap, a partner's by their skill. */

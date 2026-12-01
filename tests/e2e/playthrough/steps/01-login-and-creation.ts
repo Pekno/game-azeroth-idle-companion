@@ -90,7 +90,7 @@ export async function loginAndCreation(ctx: Ctx): Promise<void> {
   await page.locator('[data-race="troll"]').click();
   await page.locator('[data-cls="Mage"]').click();
   await expect(page.locator('[data-cls="Mage"]')).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('#cinfo')).toContainText('Régénération');
+  await expect(page.locator('#cinfo')).toContainText('Sombrelance');
   await expect(page.locator('#cinfo')).toContainText('Horde');
   await page.locator('[data-gender="f"]').click();
   await expect(page.locator('[data-gender="f"]')).toHaveAttribute('aria-checked', 'true');

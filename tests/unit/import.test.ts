@@ -161,6 +161,8 @@ const contentOf = (o: World): Content =>
     petSpells: CONTENT.petSpells,
     classLevels: CONTENT.classLevels,
     raceStats: CONTENT.raceStats,
+    // The racials are the real world's (the base's racial texts name them; the mini dump has no racial spells).
+    racials: CONTENT.racials,
     petStats: CONTENT.petStats,
     // The lines name real talents: the trees come with them.
     talentTabs: CONTENT.talentTabs,

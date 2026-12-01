@@ -189,3 +189,18 @@ Every number is invented (Classic Era has no calendar), and judgment calls for t
 - **Budget by tag** (`nolife` 4, `tryhard` 3, `casual` 1, else 1 / 2 / 3 by pace): how many nights a week a member gives, so a second event of the week fills less than the first.
 - **Sign chance 0.4 + loyalty / 150, at most 0.95**: 0.8 at loyalty 60, so ≈ 31 of 40 sign, against ≈ 24 online at a random time (≈ 60 %). Loyalty rewards the guild's care; no mastery in it (skill is not attendance).
 - Recorded by the `calendar` block (`unplanned`, `planned`, `second`), read against `raid:full` and `raid:half`; not tuned.
+
+## The racials (`config/racials.ts`, issue #5)
+
+Classic's racials replace the invented `perks`; the fight's numbers come from the dump, these are the ones it lacks. Each is « to check » against the dump at the import (step 10).
+
+| Line | Value | Source |
+|---|---|---|
+| `diplomacy.repPct` | 10 | Diplomacy 20599 (a dummy): +10 % faction reputation, never the finder's |
+| `wispSpirit.ghostSpeedPct` | 75 | Wisp Spirit 20585 and what it triggers: ghost speed |
+| `berserking` | 10 % to 30 %, full below 30 % life | Berserking 20554: Classic's « 10 % to 30 % » and CMaNGOS's scaling with missing health |
+| `cannibalize` | 7 % / 2 s for 10 s, cooldown 120 s | Cannibalize 20577 and 20578 |
+| `regeneration.restPct` | 10 | Regeneration 20555: the rest's health rate |
+| `conditions` | burst, interrupt, breakFree | the actives' rotation conditions (design, not Classic) |
+
+The pace moves per race (the old traits were small, the real ones are not) and is expected: nothing is tuned back. The human's +10 % is Classic's.

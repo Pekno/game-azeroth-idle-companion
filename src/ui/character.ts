@@ -1,4 +1,4 @@
-import { art, crest, im, itemIcon, itemIconSide, slotIcon, type Art } from '../assets/index.ts';
+import { art, crest, im, itemIcon, itemIconSide, slotIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import type { Rect } from '../assets/types.ts';
 import { classColor } from '../content/index.ts';
@@ -19,13 +19,14 @@ import { DOLL_SLOTS } from '../sim/types.ts';
 import { frameClose, frameTitle, ringImg } from './frame.ts';
 import { CONFIG } from '../sim/config.ts';
 import { repRank } from '../sim/rep.ts';
-import { artImg, at, cap, cbx, esc, imPx, FACTION_COLOR, factionCrest, FRAME_K, frameImg, gsColor, MASTERY_TIP, modelSprite, POWER_HOW, POWER_NAME, QC, rankPerks, repBar, RL, SLOT_LABEL, standingText, tier, wearCls } from './kit.ts';
+import { artImg, at, cap, cbx, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, gsColor, MASTERY_TIP, modelSprite, POWER_HOW, POWER_NAME, QC, rankPerks, repBar, RL, SLOT_LABEL, standingText, tier, wearCls } from './kit.ts';
 import { mountName } from '../sim/mount.ts';
 import { exaltedWith, factionById, factionPoints, knownFactions, ofName, reputationRank, tabardName } from '../sim/reputation.ts';
 import { collectionOf, collectionZones, type Collection } from '../sim/rares.ts';
 import type { App } from './types.ts';
 import { gameSet, gameWish, setOf } from '../sim/sets.ts';
 import type { Item } from '../sim/types.ts';
+import { racialRows } from './racial-rows.ts';
 import { setBlock } from './wishlist.ts';
 
 /*
@@ -256,15 +257,21 @@ function repTabardSlot(g: Game, factionId: string, r: Rect, glow: string): strin
   return `<span class="dslot reptab" data-slot="tabard" style="${at(r)}" title="${esc(`${name} (porté ; « Ranger » dans les réputations)`)}">${factionCrest(factionId, side)}${glow}</span>`;
 }
 
-/** What the racial (two lines, for the longest of them), the checkbox and the gaps between them take under the hero, in screen pixels. */
-const MODEL_TEXT = 76;
+/** The racials' row (a 16 px icon over a one-line label), the role line, the checkbox and the gaps between them under the hero, in screen pixels. */
+const MODEL_TEXT = 81;
+
+/** The race's racials, one cell each (the icon over its short label, the full text in the tooltip); nothing while the world has none. */
+function racialsBlock(g: Game): string {
+  const rows = racialRows(g.content, g.hero.race.id);
+  if (!rows.length) return '';
+  return `<div class="cracials">${rows.map((r) => `<span class="cracial1" data-ctip="${esc(`${r.name} : ${r.text}`)}"><img class="px" src="${spellIcon(r)}" width="16" height="16" alt=""><span>${esc(r.short)}</span></span>`).join('')}</div>`;
+}
 
 export function charFramed(app: App, f: Art): string {
   const g = app.game;
   const p = g.player;
   const A = f.areas;
   const col = classColor(g.content, p.cls);
-  const race = g.hero.race;
   const glow = artImg(art('slotHighlight'), 'bhl');
   const slots = DOLL_SLOTS.map((k) => (k === 'tabard' && !p.equipment.tabard && p.tabard ? repTabardSlot(g, p.tabard, A[k], glow) : dollSlot(g, k, A[k], glow))).join('');
   // The hero as the scenes draw them, zoomed, where the game shows its model, over the racial's lines and the checkbox.
@@ -277,7 +284,7 @@ export function charFramed(app: App, f: Art): string {
     frameClose('wChar', A.close) +
     `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>` +
     slots +
-    `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}<div class="cperkl">${imPx('raidStar')} <b>${esc(race.perkName)}</b> : ${esc(race.perkDesc)}</div>${roleLine(g)}${autoEquip(g, true)}</div>` +
+    `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}${racialsBlock(g)}${roleLine(g)}${autoEquip(g, true)}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${statsBlock(g)}</div>` +
     // The Dungeon Set (from 60, `showsSet`) and the reputations beside the sheet, in the dialog's border: the frame has no room for them.
     `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${factionsBlock(g, collectionLine(g))}${buffsBlock(g)}</div>`
