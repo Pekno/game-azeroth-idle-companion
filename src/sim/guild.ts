@@ -1,4 +1,4 @@
-import { artisanTick, initCrafts } from './artisans.ts';
+import { artisanTick, initCrafts, ordersOfGone, ordersStep } from './artisans.ts';
 import { drawnOut } from './draws.ts';
 import { farmDungeon, fitsOwn, needWinner } from './guild-farm.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
@@ -128,6 +128,7 @@ export function guildStep(g: Game, dt: number): void {
   roadInsight(g, dt);
   kickHeatDecay(g, dt);
   ownXp(g, dt, seats);
+  ordersStep(g, dt);
   ownRuns(g, dt, seats);
   const r = g.rng.guild;
   g.guildChatIn -= dt;
@@ -1208,6 +1209,7 @@ export function takeOff(g: Game, m: GuildMember): GuildMember[] | null {
   if (!list.includes(m)) return null;
   list.splice(list.indexOf(m), 1);
   if (p.companion === m.name) p.companion = null;
+  ordersOfGone(g, m.name);
   if (g.group.some((x) => !x.me && x.name === m.name)) {
     g.group = g.group.filter((x) => x.me || x.name !== m.name);
     g.touch('party');

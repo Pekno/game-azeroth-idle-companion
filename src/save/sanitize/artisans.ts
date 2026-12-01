@@ -53,6 +53,7 @@ function orderV4(raw: unknown): CraftOrder | null {
     reagents,
     t: Math.round(num(raw.t, 0, 0, 1e9)),
     state: raw.state,
+    ...(typeof raw.n === 'number' && Number.isFinite(raw.n) && raw.n >= 1 ? { n: Math.min(1000, Math.round(raw.n)) } : {}),
     ...(slot ? { slot } : {}),
     ...(raw.replace === true ? { replace: true } : {}),
     ...(raw.why === 'gone' || raw.why === 'cancel' || raw.why === 'failed' ? { why: raw.why } : {}),

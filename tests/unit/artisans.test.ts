@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT } from './helpers/content.ts';
+import { CONTENT, cloneContent } from './helpers/content.ts';
 import { veteranSave } from './helpers/gear.ts';
-import { artisanTick, craftSkillOf, initCrafts, paceWord, personCrafts, personSpec } from '../../src/sim/artisans.ts';
+import { artisanTick, cancelOrder, craftSkillOf, initCrafts, orderBlock, orderStatus, paceWord, personCrafts, personSpec, placeOrder } from '../../src/sim/artisans.ts';
+import { kickMember, quitGuild } from '../../src/sim/guild.ts';
+import { instantiate } from '../../src/sim/loot-table.ts';
+import { itemCount } from '../../src/sim/player.ts';
+import { recipeById } from '../../src/sim/crafting.ts';
+import type { Content } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { levelCap, levelSkill, mateProfessions } from '../../src/sim/professions.ts';
@@ -141,3 +146,166 @@ describe('the pace word and the specialization', () => {
   });
 });
 
+
+/* Step 4: orders, from the hero's reagents to a member's cast. */
+
+const ALCHEMISTS = NAMES.filter((n) => personCrafts(n).includes('alchemy'));
+const POTION = 'recipe:2330'; // Minor Healing Potion: a start recipe, 3 s, three cheap reagents
+const IRON_TO_GOLD = 'recipe:11479'; // a recipe item, 24 h of cooldown
+
+/** `n` of an item in the hero's bags. */
+function give(g: Game, id: string, n: number): void {
+  const it = instantiate(g.content, id)!;
+  if (n > 1) it.count = n;
+  g.player.bag.push(it);
+}
+const stock = (g: Game, id: string, n: number): void => {
+  for (const x of g.player.bag.filter((b) => b.id === id)) g.player.bag.splice(g.player.bag.indexOf(x), 1);
+  give(g, id, n);
+};
+const potionReagents = (g: Game): void => {
+  for (const x of recipeById(g.content, POTION)!.reagents) stock(g, x.item, x.count * 5);
+};
+const alchGuild = (n = 3, level = 60, seed = 3, content: Content = CONTENT): Game => {
+  const g = new Game({ content, seed, save: { ...VETERAN, companion: null, guild: { ...VETERAN.guild, founded: true, tier: 3, places: 4, members: ALCHEMISTS.slice(0, n).map((a) => save(a, level)) } } });
+  g.settings.invitePolicy = 'none';
+  for (const m of g.members) Object.assign(m, { online: true, nextToggle: 1e12 });
+  return g;
+};
+const bagTotals = (g: Game): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const b of g.player.bag) out[b.id!] = (out[b.id!] ?? 0) + (b.count ?? 1);
+  return out;
+};
+
+describe('orders', () => {
+  it('take the reagents and nothing else, and end in a ready order after the recipe’s cast time', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    const before = bagTotals(g);
+    const gold = g.player.gold;
+    const r = recipeById(g.content, POTION)!;
+    expect(placeOrder(g, g.members[0].name, POTION)).toBe(true);
+    const after = bagTotals(g);
+    for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      const used = r.reagents.find((x) => x.item === id)?.count ?? 0;
+      expect((before[id] ?? 0) - (after[id] ?? 0)).toBe(used);
+    }
+    expect(g.player.gold).toBe(gold);
+    const o = g.player.craftOrders[0];
+    expect(o).toMatchObject({ member: g.members[0].name, recipe: POTION, state: 'cast', t: 0, seq: 1 });
+    expect(g.player.orderSeq).toBe(1);
+    run(g, r.castMs - 1000, 20);
+    expect(o.state).toBe('cast');
+    run(g, 1500, 20);
+    expect(o.state).toBe('ready');
+    expect(orderStatus(g, o).state).toBe('Prête');
+  });
+
+  it('do not advance while the member is offline, and resume when they are back', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    const m = g.members[0];
+    placeOrder(g, m.name, POTION);
+    m.online = false;
+    run(g, 20_000, 500);
+    const o = g.player.craftOrders[0];
+    expect(o.state).toBe('cast');
+    expect(o.t).toBe(0);
+    expect(orderStatus(g, o).note).toContain('hors ligne');
+    m.online = true;
+    run(g, 4000, 500);
+    expect(o.state).toBe('ready');
+  });
+
+  it('refuse a second order on a member who has one, a recipe they don’t know, and missing reagents', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    const [a, b] = g.members;
+    expect(placeOrder(g, a.name, POTION)).toBe(true);
+    expect(orderBlock(g, a.name, POTION)).toBe(`${a.name} a déjà une commande en cours.`);
+    expect(placeOrder(g, a.name, POTION)).toBe(false);
+    expect(orderBlock(g, b.name, IRON_TO_GOLD)).toBe(`${b.name} ne connaît pas cette recette.`);
+    expect(orderBlock(g, 'Personne', POTION)).not.toBeNull();
+    const ids = recipeById(g.content, POTION)!.reagents.map((x) => x.item);
+    g.player.bag = g.player.bag.filter((x) => !ids.includes(x.id!));
+    expect(orderBlock(g, b.name, POTION)).toMatch(/^Il te manque : /);
+  });
+
+  it('give each member one cooldown cast; a second order waits on the cooldown', () => {
+    const g = alchGuild(2);
+    const gold = recipeById(g.content, IRON_TO_GOLD)!;
+    for (const m of g.members) (m.recipes ??= []).push(IRON_TO_GOLD);
+    stock(g, gold.reagents[0].item, 4);
+    const [a, b] = g.members;
+    expect(placeOrder(g, a.name, IRON_TO_GOLD)).toBe(true);
+    expect(placeOrder(g, b.name, IRON_TO_GOLD)).toBe(true);
+    run(g, gold.castMs + 2000, 500);
+    expect(g.player.craftOrders.map((o) => o.state)).toEqual(['ready', 'ready']);
+    for (const m of g.members) expect(m.craftCds![IRON_TO_GOLD]).toBeGreaterThan(gold.cooldownMs! - 60_000);
+    // Delivered (step 5's job): the rows are done, and a second order waits.
+    for (const o of g.player.craftOrders) o.state = 'done';
+    expect(placeOrder(g, a.name, IRON_TO_GOLD)).toBe(true);
+    const second = g.player.craftOrders[2];
+    run(g, gold.castMs + 5000, 500);
+    expect(second.state).toBe('cast');
+    expect(second.t).toBe(0);
+    expect(orderStatus(g, second).note).toMatch(/^recharge : encore /);
+    delete a.craftCds;
+    run(g, gold.castMs + 1000, 500);
+    expect(second.state).toBe('ready');
+  });
+
+  it('leave rng.craft and rng.guild where a game that never orders leaves them, ranged product included', () => {
+    const content = cloneContent();
+    recipeById(content, POTION)!.product!.max = recipeById(content, POTION)!.product!.count + 3;
+    const a = alchGuild(3, 60, 11, content);
+    const b = alchGuild(3, 60, 11, content);
+    potionReagents(a);
+    potionReagents(b);
+    placeOrder(a, a.members[0].name, POTION);
+    run(a, 8000, 20);
+    run(b, 8000, 20);
+    expect(a.player.craftOrders[0].state).toBe('ready');
+    expect(a.player.craftOrders[0].n).toBeGreaterThanOrEqual(1);
+    expect(a.rng.craft.state).toBe(b.rng.craft.state);
+    expect(a.rng.guild.state).toBe(b.rng.guild.state);
+  });
+
+  it('turn to back with the reagents intact when the member is kicked, leaves, or is rejected', () => {
+    for (const how of ['kick', 'quit'] as const) {
+      const g = alchGuild();
+      potionReagents(g);
+      const m = g.members[0];
+      placeOrder(g, m.name, POTION);
+      const held = bagTotals(g);
+      if (how === 'kick') kickMember(g, m.name);
+      else quitGuild(g, m);
+      const o = g.player.craftOrders[0];
+      expect(o).toMatchObject({ state: 'back', why: 'gone' });
+      expect(o.reagents).toEqual(recipeById(g.content, POTION)!.reagents.map((x) => ({ item: x.item, count: x.count })));
+      expect(bagTotals(g)).toEqual(held);
+      expect(JSON.stringify(g.takeEvents())).toContain('est annulée');
+    }
+  });
+
+  it('are cancelled with the exact stacks back, a delivered row removed and a made one refused', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    const before = bagTotals(g);
+    placeOrder(g, g.members[0].name, POTION);
+    const seq = g.player.craftOrders[0].seq;
+    expect(cancelOrder(g, seq)).toBe(true);
+    expect(g.player.craftOrders).toEqual([]);
+    expect(bagTotals(g)).toEqual(before);
+    for (const x of recipeById(g.content, POTION)!.reagents) expect(itemCount(g.player, x.item)).toBe(before[x.item]);
+    placeOrder(g, g.members[0].name, POTION);
+    run(g, 5000, 500);
+    const o = g.player.craftOrders[0];
+    expect(o.state).toBe('ready');
+    expect(cancelOrder(g, o.seq)).toBe(false);
+    o.state = 'done';
+    expect(cancelOrder(g, o.seq)).toBe(true);
+    expect(g.player.craftOrders).toEqual([]);
+  });
+});
