@@ -227,9 +227,3 @@ export function calendarClock(g: Game): void {
 export function nightOf(g: Game): CalendarEvent | null {
   return g.night ? g.player.calendar.events.find((e) => e.id === g.night!.id) ?? null : null;
 }
-
-/** Whether the night has ended (its event is gone, missed, or its window is over). */
-export function nightEnded(g: Game): boolean {
-  const ev = nightOf(g);
-  return !ev || !!ev.missed || g.clock >= ev.at + C.windowMs;
-}

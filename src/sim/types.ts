@@ -452,11 +452,6 @@ export const TRIP_KINDS: readonly TripKind[] = ['zone', 'dungeon', 'raid'];
 export type LootRule = 'dkp' | 'master';
 export const LOOT_RULES: readonly LootRule[] = ['dkp', 'master'];
 
-/**
- * A raid's weekly lockout (Player.raidLocks): the week it is for (the UI's ISO week « 2026-W43 »; headless, the game
- * time's), the bosses down that week (their indices in the raid's `bosses`), and whether the week's attempt is over
- * (`ended`: the last boss's chest, or CONFIG.raid.tries wipes on a boss). A lock of another week is no lock.
- */
 /** One event of the guild calendar (sim/calendar.ts): a raid night at an instant, with the local offset it was planned in. */
 export interface CalendarEvent {
   id: number;
@@ -490,6 +485,12 @@ export interface CalendarSave {
   events: CalendarEvent[];
 }
 
+
+/**
+ * A raid's weekly lockout (Player.raidLocks): the week it is for (the UI's ISO week « 2026-W43 »; headless, the game
+ * time's), the bosses down that week (their indices in the raid's `bosses`), and whether the week's attempt is over
+ * (`ended`: the last boss's chest, or CONFIG.raid.tries wipes on a boss). A lock of another week is no lock.
+ */
 export interface RaidLock {
   weekId: string;
   down: number[];

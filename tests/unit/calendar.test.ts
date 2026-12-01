@@ -89,6 +89,28 @@ describe('budgets and sign-ups', () => {
     expect(fill('casual')).toBeLessThan(fill('tryhard') - 5);
   });
 
+  it('the companion and the online partners sign through the same roll as any member', () => {
+    const g = guildOf(40);
+    plan(g, 1);
+    const ev = g.player.calendar.events[0];
+    const names = (): string[] => signedUp(g, ev).map((m) => m.name);
+    const base = names();
+    expect(base.length).toBeGreaterThan(0);
+    expect(base.length).toBeLessThan(40);
+    const signer = g.player.guild.members.find((m) => base.includes(m.name))!;
+    const other = g.player.guild.members.find((m) => !base.includes(m.name))!;
+    // Being the companion, or online, changes nobody's sign-up either way.
+    for (const m of [signer, other]) {
+      g.player.companion = m.name;
+      m.online = true;
+      expect(names()).toEqual(base);
+    }
+    g.player.companion = null;
+    expect(names()).toEqual(base);
+    expect(wouldSign(signer, ev)).toBe(true);
+    expect(wouldSign(other, ev)).toBe(false);
+  });
+
   it('a lower loyalty never signs more members', () => {
     const g = guildOf(40);
     plan(g, 1);
