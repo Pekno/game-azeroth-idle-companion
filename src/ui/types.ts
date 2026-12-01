@@ -107,6 +107,10 @@ export interface UiState {
   poisonPage: number;
   /** The trade-skill window (T): the craft shown (null: the first the hero practices), the recipe picked, the list's kind filter, « Fabricable seulement » and the copies « Créer » queues. */
   tradeCraft: CraftId | null;
+  /** The window's « Guilde » tab (orders with the guild's crafters): shown, the craft it lists (null: the first the roster has) and the crafter picked (null: the first who can). */
+  tradeGuild: boolean;
+  tradeGuildCraft: CraftId | null;
+  tradeCrafter: string | null;
   tradeSel: string | null;
   tradeFilter: 'all' | Category;
   tradeMakeable: boolean;

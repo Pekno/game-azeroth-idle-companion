@@ -14,6 +14,7 @@ import { itemFit, bindTip } from './tooltip.ts';
 import { isBag } from '../sim/bags.ts';
 import { stepper } from './town.ts';
 import type { App } from './types.ts';
+import { bindGuildTab, guildAvailable, guildClick, guildFramed, guildTab } from './trade-orders.ts';
 
 /*
  * The trade-skill window (T): the client's trade-skill frame, widened (tools/lib/ui-spec.ts tradeFrame). A tab per craft the hero practices; the head band
@@ -97,7 +98,7 @@ function listHTML(app: App, rows: RecipeDef[], sel: RecipeDef | null, craft: Cra
 }
 
 /** « 2 × Fiery Core 2/4 », an item on a line of the pane, its icon with the item's tooltip. */
-function stackLine(g: Game, item: string, need: number, mark?: string): string {
+export function stackLine(g: Game, item: string, need: number, mark?: string): string {
   const have = itemCount(g.player, item);
   const ok = have >= need;
   const tmpl = g.content.items[item];
@@ -108,7 +109,7 @@ function stackLine(g: Game, item: string, need: number, mark?: string): string {
 }
 
 /** The pane's top box: the product as a short card (its icon carries the item's whole tooltip): name, kind, damage or armor, stats, effects, level and how it fits the hero. */
-function itemBox(g: Game, r: RecipeDef): string {
+export function itemBox(g: Game, r: RecipeDef): string {
   const it = g.content.items[r.product!.item];
   const n = r.product!.count;
   const range = r.product!.max && r.product!.max > n ? `${n} à ${r.product!.max}` : `${n}`;
@@ -134,13 +135,13 @@ function itemBox(g: Game, r: RecipeDef): string {
 }
 
 /** The slot the enchantment is aimed at: the one picked if it still takes it, else the first piece that does (null: none). */
-function targetSlot(app: App, r: RecipeDef): SlotKey | null {
+export function targetSlot(app: App, r: RecipeDef): SlotKey | null {
   const list = recipeTargets(app.game, r);
   return list.find((t) => t.slot === app.ui.tradeSlot)?.slot ?? list[0]?.slot ?? null;
 }
 
 /** The pane's top box for an enchantment: its effect, the piece it goes on (a choice among the worn pieces that take it), and what that piece bears now. */
-function enchantBox(app: App, r: RecipeDef): string {
+export function enchantBox(app: App, r: RecipeDef): string {
   const g = app.game;
   const def = enchantOfRecipe(g.content, r);
   const targets = recipeTargets(g, r);
@@ -206,9 +207,12 @@ export function tradeFramed(app: App, f: Art): string {
   const g = app.game;
   const A = f.areas;
   const craft = craftOf(app);
-  const tabs = craftsOf(g)
-    .map((c) => `<button class="cat ftab${c === craft ? ' on' : ''}" data-ttab="${c}" role="tab" aria-selected="${c === craft}">${esc(CRAFT_NAME[c])}</button>`)
-    .join('');
+  const guildOn = guildAvailable(g) && (app.ui.tradeGuild || !craft);
+  if (guildOn) return guildFramed(app, f);
+  const tabs =
+    craftsOf(g)
+      .map((c) => `<button class="cat ftab${c === craft ? ' on' : ''}" data-ttab="${c}" role="tab" aria-selected="${c === craft}">${esc(CRAFT_NAME[c])}</button>`)
+      .join('') + guildTab(g, false);
   const tabsBar = `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${tabs}</div>`;
   if (!craft) {
     return (
@@ -217,7 +221,7 @@ export function tradeFramed(app: App, f: Art): string {
       frameTitle(A.title, 'Fabrication') +
       frameClose('wTrade', A.close) +
       `<div class="tempty" style="${at([A.list[0], A.list[1], A.detail[0] + A.detail[2] - A.list[0], A.list[3]])}">` +
-      `<p>Tu n’as aucun métier de fabrication.</p><p>L’entraîneur des métiers, en ville (onglet Métiers de la fenêtre de la ville), enseigne la Forge, le Travail du cuir, la Couture et l’Alchimie ; la Fonderie vient avec le Minage. Deux métiers principaux au plus, récolte comprise.</p></div>`
+      `<p>Tu n’as aucun métier de fabrication.</p><p>L’entraîneur des métiers, en ville (onglet Métiers de la fenêtre de la ville), enseigne la Forge, le Travail du cuir, la Couture et l’Alchimie ; la Fonderie vient avec le Minage. Deux métiers principaux au plus, récolte comprise.</p>${g.members.length ? '<p>Les artisans de ta guilde fabriquent sur commande : onglet Guilde.</p>' : ''}</div>`
     );
   }
   if (craft === 'enchanting' && app.ui.tradeView === 'disenchant') return disenchantFramed(app, f);
@@ -266,9 +270,10 @@ function disenchantFramed(app: App, f: Art): string {
   const g = app.game;
   const A = f.areas;
   const st = craftState(g, 'enchanting')!;
-  const tabs = craftsOf(g)
-    .map((c) => `<button class="cat ftab${c === 'enchanting' ? ' on' : ''}" data-ttab="${c}" role="tab" aria-selected="${c === 'enchanting'}">${esc(CRAFT_NAME[c])}</button>`)
-    .join('');
+  const tabs =
+    craftsOf(g)
+      .map((c) => `<button class="cat ftab${c === 'enchanting' ? ' on' : ''}" data-ttab="${c}" role="tab" aria-selected="${c === 'enchanting'}">${esc(CRAFT_NAME[c])}</button>`)
+      .join('') + guildTab(g, false);
   const rows = disenchantRows(g);
   const list = rows.length
     ? rows
@@ -318,6 +323,7 @@ export function bindTrade(app: App, el: HTMLElement, redraw: () => void): void {
     });
     target.addEventListener('keydown', (e) => e.stopPropagation());
   }
+  bindGuildTab(app, el, redraw);
   el.querySelectorAll<HTMLElement>('[data-mtip]').forEach((x) => bindTip(app.game, x, app.game.content.items[x.dataset.mtip!]));
 }
 
@@ -327,7 +333,8 @@ export function tradeClick(app: App, target: Element, redraw: () => void): boole
   const ui = app.ui;
   const tab = target.closest<HTMLElement>('[data-ttab]');
   if (tab) {
-    ui.tradeCraft = tab.dataset.ttab as CraftId;
+    ui.tradeGuild = tab.dataset.ttab === 'guild';
+    if (!ui.tradeGuild) ui.tradeCraft = tab.dataset.ttab as CraftId;
     ui.tradeSel = null;
     ui.tradeView = 'recipes';
     redraw();
@@ -340,6 +347,7 @@ export function tradeClick(app: App, target: Element, redraw: () => void): boole
     return true;
   }
   const a = target.closest<HTMLElement>('[data-act]');
+  if (a && guildClick(app, a, redraw)) return true;
   switch (a?.dataset.act) {
     case 'tradeMakeable':
       ui.tradeMakeable = !ui.tradeMakeable;

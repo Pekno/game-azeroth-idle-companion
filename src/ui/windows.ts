@@ -34,6 +34,8 @@ import { dropPending, talentClick, talentsFramed } from './talents.ts';
 import { bindRoadTips, roadAct, roadDetail, roadSlot } from './town.ts';
 import { markTradeButtons } from './trade-buttons.ts';
 import { bindTrade, tradeClick, tradeFramed } from './trade.ts';
+import { openGuildTab } from './trade-orders.ts';
+import type { CraftId } from '../content/types.ts';
 import { hideTip, placeTip, showTip } from './tooltip.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
@@ -593,7 +595,12 @@ export function bindWindowClicks(app: App): void {
         renderWin(app, 'wGuild');
       } else if (act === 'awayDungeons') app.send({ type: 'setAwayDungeons', on: !g.settings.awayDungeons });
       // The Town's « Fabrication » (the trade window).
-      else if (act === 'openTrade') {
+      else if (act === 'orderOpen') {
+        hideTip();
+        openGuildTab(app, a.dataset.craft as CraftId, a.dataset.member!);
+        if (app.ui.win !== 'wTrade') toggleWin(app, 'wTrade');
+        else renderWin(app, 'wTrade');
+      } else if (act === 'openTrade') {
         hideTip();
         if (app.ui.win !== 'wTrade') toggleWin(app, 'wTrade');
       }
