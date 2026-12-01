@@ -52,7 +52,8 @@ test('after a wipe the raid rests and eats before it tries again', async ({ page
   await page.evaluate(() => {
     (window as any).__ga.game.run.fight.combat.over = 'wipe';
   });
-  await expect.poll(mode, { timeout: 15_000, intervals: [50] }).toBe('dead');
+  // The short « dead » beat can pass between two polls at ×4 on a loaded machine: any mode of the wipe's aftermath proves it.
+  await expect.poll(mode, { timeout: 15_000, intervals: [50] }).toMatch(/^(dead|ghost|rez|rest)$/);
 
   // The ghost run over: slowed down, to look at the rest.
   await expect.poll(async () => {
