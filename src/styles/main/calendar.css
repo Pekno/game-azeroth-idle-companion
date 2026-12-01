@@ -1,0 +1,25 @@
+/* The guild window's « Calendrier » tab (ui/calendar.ts): the month grid beside the picked day's pane. */
+.gframed .caltoday{padding:2px 6px;color:#fff}
+.calmonth{display:flex;align-items:center;justify-content:space-between;padding:2px 6px;color:var(--gold);font-size:13px}
+.calmonth .btn{padding:0 10px;font-size:14px;line-height:18px}
+.calweek,.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 4px}
+.calweek span{text-align:center;color:var(--muted);font-size:11px}
+.calc{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;height:31px;padding:1px 3px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.25);color:#fff;font:inherit;font-size:11px;line-height:1.2;cursor:pointer;overflow:hidden}
+.calc:hover{border-color:var(--gold);background:rgba(255,255,255,.08)}
+.calc .cd{font-style:normal;color:#cfd6e6}
+.calc .ci{color:var(--gold);font-size:11px}
+.calc .cm{position:absolute;right:3px;bottom:1px;text-decoration:none;font-size:12px}
+.calc.out{opacity:.45}
+.calc.past,.calc.past-done,.calc.past-missed,.calc.beyond{opacity:.55}
+.calc.past-missed .ci{text-decoration:line-through}
+.calc.past-missed .cm{color:#ff7a6e}
+.calc.past-done .cm{color:#4cc75a}
+.calc.night{border-color:#4cc75a}
+.calc.today{box-shadow:inset 0 0 0 2px var(--gold)}
+.calc.sel{background:rgba(255,211,107,.18);border-color:var(--gold)}
+.calpane .calfoot{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:8px}
+.calpane .calfoot .rrule{margin-top:0;flex-direction:column;align-items:flex-start;gap:2px}
+.calpane .rgo .btn{padding:3px 8px;font-size:12px}
+.calpane .calok{color:#4cc75a}
+.calpane .calko{color:#ff9a7a}
+.calpane .rgo{flex-wrap:wrap}

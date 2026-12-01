@@ -349,7 +349,7 @@ export function guildCard(g: Game, M: readonly GuildMember[]): string {
       'Ta guilde',
       `<div>${M.length}/${rosterSize(g)} membres · ${on} en ligne</div><div>${roles}</div>` +
         `<div>${evaluated.length ? `Maîtrise moyenne ${avgM} (${plural(evaluated.length, 'évalué')}) · ` : ''}${evaluated.length ? 'é' : 'É'}quipement moyen ${avgG}</div><div>En entraînement : ${inTraining(g).length}/${trainSlots(g)}</div>` +
-        (raid ? `<div>Prochain raid : <a data-gtab="raid">${esc(raid.name)}</a></div>` : ''),
+        (raid ? `<div>Prochain raid : <a data-gtab="calendar">${esc(raid.name)}</a></div>` : ''),
     ) +
     `<div class="prule"></div><div class="pgrey">Choisis un membre pour le voir en détail.</div>`
   );

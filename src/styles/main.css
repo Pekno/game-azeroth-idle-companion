@@ -102,6 +102,7 @@
 @import './main/ui-resolution.css';
 
 /* new windows (alphabetical) */
+@import './main/calendar.css';
 @import './main/help.css';
 @import './main/stranger-profile.css';
 @import './main/talents.css';

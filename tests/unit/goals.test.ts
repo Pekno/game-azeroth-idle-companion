@@ -145,13 +145,13 @@ describe('the goals', () => {
     expect(goal(game(1, { level: 30 }), 'set')).toBeUndefined();
   });
 
-  it('a raid the guild can start: free, then under way, gone when locked, to the guild’s raid tab', () => {
+  it('a raid the guild can start: free, then under way, gone when locked, to the guild’s calendar tab', () => {
     const g = openDoors(hero({ gold: 0 }));
     expect(goal(g, 'raid')).toBeUndefined();
     Object.assign(g.player.guild, { founded: true, tier: 3 });
     for (let i = 0; i < 39; i++) g.player.guild.members.push(member(`M${String(i).padStart(2, '0')}`, i < 4 ? 'tank' : i < 14 ? 'heal' : 'dps'));
     const first = CONTENT.raids[0];
-    expect(goal(g, 'raid')).toMatchObject({ text: `Raid : ${first.name} est libre cette semaine.`, to: { kind: 'guild', tab: 'raid' } });
+    expect(goal(g, 'raid')).toMatchObject({ text: `Raid : ${first.name} est libre cette semaine.`, to: { kind: 'guild', tab: 'calendar' } });
     // Locked out of the first (every boss down): the next one, then that one under way.
     g.player.raidLocks[first.id] = { weekId: WK, down: first.bosses.map((_, i) => i) };
     const next = CONTENT.raids[1];

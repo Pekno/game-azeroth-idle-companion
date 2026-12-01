@@ -24,7 +24,7 @@ import type { ProfessionId } from '../content/types.ts';
  */
 
 /** Where a goal's button leads: a tab of the Town (the group goes home for it: zone.ts goTown), of the guild window, or the character window. */
-export type GoalTarget = { kind: 'town'; tab: TownPage } | { kind: 'guild'; tab: 'roster' | 'raid' } | { kind: 'character' } | { kind: 'finder' };
+export type GoalTarget = { kind: 'town'; tab: TownPage } | { kind: 'guild'; tab: 'roster' | 'calendar' } | { kind: 'character' } | { kind: 'finder' };
 
 export interface Goal {
   id: 'raid' | 'door' | 'mount' | 'spells' | 'registrar' | 'trial' | 'rank' | 'emissary' | 'bag' | 'set';
@@ -46,7 +46,7 @@ function raidGoal(g: Game, weekId: string): Goal | null {
   if (!raid || raidBlock(g, raid, weekId)) return null;
   const down = lockFor(g, raid, weekId)?.down.length ?? 0;
   const text = down ? `Raid : ${raid.name}, ${down}/${foughtBosses(raid)} boss vaincus cette semaine, la suite t’attend.` : `Raid : ${raid.name} est libre cette semaine.`;
-  return { id: 'raid', text, label: 'Ouvrir le raid', to: { kind: 'guild', tab: 'raid' } };
+  return { id: 'raid', text, label: 'Ouvrir le calendrier', to: { kind: 'guild', tab: 'calendar' } };
 }
 
 /** The raid door closest to open (at 60, the guild founded): the bosses still to kill, and the finder to go and kill them. */

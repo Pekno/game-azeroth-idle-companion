@@ -15,7 +15,8 @@ import type { GuildSort, GuildSortCol } from './types.ts';
 import { columnHeads, footButtons, frameClose, frameTitle, ringImg, rowGlow, scrollPart } from './frame.ts';
 import { at, cbx, ceilingWord, classMedal, coins, esc, FRAME_K, frameImg, gsColor, imPx, MASTERY_TIP, masteryShown, plural, type MasteryShown } from './kit.ts';
 import { activeProfession, GS_TIP, guildCard, levelTip, loyaltyColor, LOYALTY, memberProfile, professionFilter, professionIds, seen, stateOf } from './profile.ts';
-import { dkpPane, guildRaidPanel, thisWeek } from './raid.ts';
+import { calendarList, calendarPane } from './calendar.ts';
+import { dkpPane, thisWeek } from './raid.ts';
 import { guildRecruitBody } from './recruit.ts';
 import type { App } from './types.ts';
 
@@ -29,7 +30,7 @@ import type { App } from './types.ts';
  */
 
 /** A tab under the frame. */
-const tabButton = (app: App, t: 'roster' | 'recruit' | 'raid' | 'rank', label: string): string =>
+const tabButton = (app: App, t: 'roster' | 'recruit' | 'calendar' | 'rank', label: string): string =>
   `<button class="cat ftab${app.ui.guildTab === t ? ' on' : ''}" data-gtab="${t}">${label}</button>`;
 
 const loyaltyBar = (m: GuildMember): string =>
@@ -261,7 +262,7 @@ export function guildFramed(app: App, f: Art): string {
     (founded ? `<input class="inp" id="gname" value="${esc(p.guild.name)}" maxlength="24" aria-label="Nom de la guilde">` : `<span class="gtitle" title="La charte : ${Math.min(M.length, CONFIG.guild.charter.signatures)}/${CONFIG.guild.charter.signatures} signatures (voir en bas).">Guilde en projet</span>`) +
     counts +
     `<span class="grenown">${renownHead(g)}</span>`;
-  const tabs = `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tabButton(app, 'roster', founded ? 'Membres' : 'Recrues')}${tabButton(app, 'recruit', 'Recrutement')}${tabButton(app, 'raid', 'Raid')}${founded ? tabButton(app, 'rank', 'Classement') : ''}</div>`;
+  const tabs = `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tabButton(app, 'roster', founded ? 'Membres' : 'Recrues')}${tabButton(app, 'recruit', 'Recrutement')}${tabButton(app, 'calendar', 'Calendrier')}${founded ? tabButton(app, 'rank', 'Classement') : ''}</div>`;
 
   let title: string;
   let body: string;
@@ -272,12 +273,12 @@ export function guildFramed(app: App, f: Art): string {
   } else if (tab === 'rank') {
     title = 'Classement';
     ({ body, foot } = rankBody(app, f));
-  } else if (tab === 'raid') {
-    title = 'Raid';
+  } else if (tab === 'calendar') {
+    title = 'Calendrier';
     // The panel takes the column headers' band and the list under them.
     body =
-      scrollPart('glist', [A.list[0], A.cols[1], A.list[2], A.list[1] + A.list[3] - A.cols[1]], A.listBar, guildRaidPanel(app)) +
-      scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${dkpPane(app)}</div>`) +
+      scrollPart('glist', [A.list[0], A.cols[1], A.list[2], A.list[1] + A.list[3] - A.cols[1]], A.listBar, calendarList(app)) +
+      scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${app.ui.calView === 'dkp' ? dkpPane(app) : calendarPane(app)}</div>`) +
       `<div class="ginfo" style="${at(A.info)}">${infoBox(app, M)}</div>`;
     foot = footButtons(A.foot, [['Fermer', 'data-close="wGuild"']], 5);
   } else {
