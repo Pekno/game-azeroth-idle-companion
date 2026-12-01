@@ -14,7 +14,7 @@ import { ME } from './player.ts';
 import { ensureGear, findGear, itemOf, memberGear, memberStanding, refreshGs, wearOn } from './mate-gear.ts';
 import { heroRank, pricedFor } from './rep.ts';
 import type { Rng } from './rng.ts';
-import { rivalGuild } from './rivals.ts';
+import { poachStep, rivalGuild } from './rivals.ts';
 import { minutesPerLevel, xpToLevel } from './scale.ts';
 import { clamp, money, msg } from './text.ts';
 import { isCosmetic } from './items.ts';
@@ -120,6 +120,7 @@ export function guildStep(g: Game, dt: number): void {
   trainingClock(g, dt);
   sulkClock(g, dt);
   applicantsClock(g, dt);
+  poachStep(g, dt);
   presence(g, dt, seats);
   companionWalk(g);
   drift(g, dt);
@@ -1198,7 +1199,7 @@ export function toggleCompanion(g: Game, name: string): void {
 }
 
 /** Takes a member off the roster: the companion no more, out of the zone group. Returns the list they were in. */
-function takeOff(g: Game, m: GuildMember): GuildMember[] | null {
+export function takeOff(g: Game, m: GuildMember): GuildMember[] | null {
   const p = g.player;
   const list = p.guild.members;
   if (!list.includes(m)) return null;

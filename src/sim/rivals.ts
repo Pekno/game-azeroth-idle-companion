@@ -2,8 +2,11 @@ import type { Content } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { fnv1a } from './rng.ts';
 import type { Game } from './game.ts';
+import type { GuildMember } from './types.ts';
 import { heroSide } from './loot-conditions.ts';
 import { curve } from './scale.ts';
+import { disloyal, available, leaveFloor, seatedNames, takeOff } from './guild.ts';
+import { clamp, money } from './text.ts';
 
 /*
  * The world's other guilds. Some of the players the hero meets already belong to one: « <Les Veilleurs> » over their head and on
@@ -203,4 +206,93 @@ export function recordRaidFirst(g: Game, raidId: string, ref: number, weekId: st
     }
   }
   g.touch('guild', 'save');
+}
+
+/* ---------- poaching ---------- */
+
+const P = CONFIG.rivals.poach;
+
+/** The loyalty under which a courted member leaves when the timer ends: the poach bar, never under their own floor. */
+export const courtBar = (m: Pick<GuildMember, 'traits'>): number => Math.max(P.leaveBelow, leaveFloor(m));
+
+/** The member goes to the rival guild: off the roster and the zone group, with no entry among the former members. */
+function poached(g: Game, m: GuildMember, by: string, outcome: 'left'): void {
+  if (!takeOff(g, m)) return;
+  g.say(`${m.name} a rejoint « ${by} ».`, 'red', 'guild');
+  g.emit({ type: 'poach', name: m.name, guild: by, outcome });
+  g.touch('guild', 'save', 'party', 'queue');
+}
+
+/**
+ * A rival guild courts the hero's members: nothing runs before the charter or with no member. Every `everyMs` one free member under
+ * `below` loyalty is whispered an offer (a hopper leaves at once; the others decide within `decideMs`, the countdown waiting while
+ * they are seated or away). The draws are the `rivals` stream's alone.
+ */
+export function poachStep(g: Game, dt: number): void {
+  const gd = g.player.guild;
+  if (!gd.founded || !gd.members.length) return;
+  const c = gd.courtship;
+  if (c) {
+    const m = g.member(c.name);
+    if (!m) {
+      gd.courtship = null;
+      g.touch('guild', 'save');
+      return;
+    }
+    if (seatedNames(g).has(m.name) || m.busy) return;
+    const shown = Math.ceil(c.left / 60_000);
+    c.left -= dt;
+    if (c.left > 0) {
+      if (Math.ceil(c.left / 60_000) !== shown) g.touch('guild');
+      return;
+    }
+    gd.courtship = null;
+    if (!m.traits.includes('loyal') && m.loyalty < courtBar(m)) {
+      poached(g, m, c.by, 'left');
+    } else {
+      g.say(`[Guilde] ${m.name} : je reste avec vous.`, 'guild', 'guild');
+      g.emit({ type: 'poach', name: m.name, guild: c.by, outcome: c.talked ? 'kept' : 'stayed' });
+    }
+    g.touch('guild', 'save');
+    return;
+  }
+  gd.poachIn -= dt;
+  if (gd.poachIn > 0) return;
+  gd.poachIn = P.everyMs;
+  if (g.poachLeft === 0) return;
+  const seats = seatedNames(g);
+  const pool = gd.members.filter((m) => available(m) && !seats.has(m.name) && !m.traits.includes('loyal') && m.loyalty < P.below);
+  if (!pool.length) return;
+  const r = g.rng.rivals;
+  const m = pool[r.int(pool.length)];
+  const guilds = g.content.rivalGuilds[heroSide(g)];
+  if (!guilds?.length) return;
+  const by = guilds[Math.floor(r.next() ** 2 * guilds.length)];
+  g.say(`${m.name} te chuchote : la guilde « ${by} » m’a fait une offre…`, 'guild', 'guild');
+  if (typeof g.poachLeft === 'number') g.poachLeft -= 1;
+  if (disloyal(m)) poached(g, m, by, 'left');
+  else gd.courtship = { name: m.name, by, left: P.decideMs };
+  g.touch('guild', 'save');
+}
+
+/** Why « Lui parler » refuses, or null when it can be done. */
+export function talkBlock(g: Game): string | null {
+  const c = g.player.guild.courtship;
+  if (!c || !g.member(c.name)) return 'Personne ne te courtise.';
+  if (c.talked) return 'Tu lui as déjà parlé.';
+  if (g.player.gold < P.talkCost) return `Il te faut ${money(P.talkCost)}.`;
+  return null;
+}
+
+/** « Lui parler » (the `talkCourted` command): once per courtship, for `talkCost`, `talkLoyalty` more loyal. */
+export function talkCourted(g: Game): boolean {
+  if (talkBlock(g)) return false;
+  const c = g.player.guild.courtship!;
+  const m = g.member(c.name)!;
+  g.player.gold -= P.talkCost;
+  m.loyalty = clamp(m.loyalty + P.talkLoyalty, 0, 100);
+  c.talked = true;
+  g.say(`Tu parles à ${m.name} : +${P.talkLoyalty} loyauté (${money(P.talkCost)}).`, 'guild', 'guild');
+  g.touch('guild', 'save', 'inventory');
+  return true;
 }
