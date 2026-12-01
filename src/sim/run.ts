@@ -1439,7 +1439,7 @@ function finishUtility(g: Game): void {
 }
 
 /**
- * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial trait speeds
+ * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial speeds
  * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first;
  * the others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
  */
@@ -1702,7 +1702,7 @@ export function runStep(g: Game, dt: number): void {
       break;
     case 'ghost': {
       const G = r.ghost!;
-      // The ghost runs faster for the ghost racial trait, and on a mount (mount.ts).
+      // The ghost runs faster for Wisp Spirit, and on a mount (mount.ts).
       if (moveTo(r, G.pts[G.k], ((D.speed.ghost * dt) / 1000 * ghostSpeedK(g)) * mountK(g))) {
         G.k++;
         if (G.k >= G.pts.length) {

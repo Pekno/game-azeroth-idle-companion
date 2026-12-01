@@ -108,7 +108,7 @@ function heroParty(g: Game, hero: Unit): Unit[] {
 
 const foeCosts = new WeakMap<Game, { key: string; map: Map<string, number> }>();
 
-/** What a fight against `n` monsters of `level` costs the hero alone (with their own pet), in a share of their life (the engine's estimate, the racial traits in). */
+/** What a fight against `n` monsters of `level` costs the hero alone (with their own pet), in a share of their life (the engine's estimate, the racials in). */
 export function foeCost(g: Game, mobId: string, level: number, n = 1): number {
   const key = heroKey(g);
   let c = foeCosts.get(g);
@@ -155,7 +155,7 @@ function soloCost(g: Game): { cost: number; mana: number } {
  * What an ordinary fight against monsters of the hero's level costs them alone (one, or a tank's pull), `at` steps
  * from the inn, in percent of their life, on average: the engine's estimate (combat/estimate.ts fightCost: the foes'
  * damage per second on the hero over the time their rotation takes to kill them, over their life) × the distance's damage
- * (farDamageAt). The hero's gear, level, spells, bar and racial trait are all in it, and their own pet (a hunter's beast, a warlock's demon: a hunter behind a tank beast shoots, alone he fights in melee); a partner is not.
+ * (farDamageAt). The hero's gear, level, spells, bar and racials are all in it, and their own pet (a hunter's beast, a warlock's demon: a hunter behind a tank beast shoots, alone he fights in melee); a partner is not.
  */
 export const fightDamage = (g: Game, at: number): number => 100 * soloCost(g).cost * farDamageAt(at);
 
@@ -315,7 +315,7 @@ export function supplyShare(g: Game, kind: MealKind, tier: SupplyTier): number {
 }
 
 /**
- * How fast a tier gives its points back during a meal, in percent a second (before the racial trait): the genre's rate,
+ * How fast a tier gives its points back during a meal, in percent a second (before the racials): the genre's rate,
  * its points over its seconds, against the hero's life or mana, × CONFIG.zone.rest.mealK; `natural` comes on top.
  */
 export function supplyRate(g: Game, kind: MealKind, tier: SupplyTier): number {
@@ -328,7 +328,7 @@ export const unitsFor = (share: number, from: number): number => (from + share <
 
 /**
  * A meal under way, per kind: the percent of the hero's life (food) or mana (drink) the units eaten still have to give
- * back, and how fast (supplyRate, before the racial trait); the natural rest comes on top, always. (No potion: a healing
+ * back, and how fast (supplyRate, before the racials); the natural rest comes on top, always. (No potion: a healing
  * potion is drunk in the fight, not at a meal.)
  */
 export type Meal = Record<MealKind, { left: number; rate: number }>;
@@ -357,7 +357,7 @@ export function eatSupplies(g: Game, kinds: Readonly<Record<MealKind, boolean>>,
   return { meal, eaten };
 }
 
-/** What a meal gives back of a kind in `s` seconds, taken off what it still holds (`perk`: the racial trait speeds it, not its points). */
+/** What a meal gives back of a kind in `s` seconds, taken off what it still holds (`perk`: the racial speeds it, not its points). */
 export function mealBite(meal: Meal, k: MealKind, perk: number, s: number): number {
   const m = meal[k];
   const d = Math.min(m.left, m.rate * perk * s);

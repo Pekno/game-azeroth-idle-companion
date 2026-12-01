@@ -19,3 +19,7 @@
 ## Open
 - Step 10 and its `## Measured` (the moves per race on `climb`, `zone-race`, `dungeons`, `bosses`…), and an issue for any race that falls far behind.
 - The « to check » numbers of `config/racials.ts` against the dump.
+
+## Measured
+- `tests/unit/estimate-talents.test.ts`: the Druide bound moved from 0.10 to 0.14 (#5 step 6). The tauren's invented +8.7 % damage trait is deleted, so the engine's druid (a tauren in the test) is slower by that share and the estimate reads 12.8 % under it. The bound is re-recorded for that reason only; the estimate was not changed.
+- Blood Fury and Berserking fire against any elite foe, a boss at the hero's own level included (review fix).
