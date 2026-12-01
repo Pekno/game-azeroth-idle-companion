@@ -201,6 +201,8 @@ class FightImpl implements Fight {
   focus: string | null = null;
   /** The raid encounter this fight plays (FightOptions.encounter, boss-scripts/index.ts), null for any other. */
   encounter: EncounterState | null = null;
+  /** FightOptions.instance: a dungeon's or a raid's fight. */
+  instance: boolean;
   totems: Unit[] = [];
   /** The standing totems whose spell is a party aura (Strength of Earth…), by totem id: a unit that joins the party gets them too. */
   private standing = new Map<string, SpellDef>();
@@ -226,6 +228,7 @@ class FightImpl implements Fight {
 
   constructor(o: FightOptions) {
     this.content = o.content;
+    this.instance = o.instance ?? false;
     this.rng = o.rng;
     this.avoidRng = o.rng.branch(0x6176_6f69);
     this.resistRng = o.rng.branch(0x6d65_6368);

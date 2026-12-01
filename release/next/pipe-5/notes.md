@@ -22,4 +22,4 @@
 
 ## Measured
 - `tests/unit/estimate-talents.test.ts`: the Druide bound moved from 0.10 to 0.14 (#5 step 6). The tauren's invented +8.7 % damage trait is deleted, so the engine's druid (a tauren in the test) is slower by that share and the estimate reads 12.8 % under it. The bound is re-recorded for that reason only; the estimate was not changed.
-- Blood Fury and Berserking fire against any elite foe, a boss at the hero's own level included (review fix).
+- Blood Fury and Berserking fire against an elite foe in a dungeon or raid fight (`Fight.instance`), a boss at the hero's own level included, never in zone play (review fixes).
