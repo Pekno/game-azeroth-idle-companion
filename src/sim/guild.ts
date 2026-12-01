@@ -1,3 +1,4 @@
+import { artisanTick, initCrafts } from './artisans.ts';
 import { drawnOut } from './draws.ts';
 import { farmDungeon, fitsOwn, needWinner } from './guild-farm.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
@@ -233,6 +234,7 @@ function ownXp(g: Game, dt: number, seats: ReadonlySet<string>): void {
   g.guildXpIn -= dt;
   if (g.guildXpIn > 0) return;
   g.guildXpIn += OWN.xpTickMs;
+  artisanTick(g, OWN.xpTickMs / 60_000);
   const all = g.members;
   if (!all.length) return;
   roadFinds(g, all);
@@ -657,6 +659,7 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
   // Joining reveals the good tags, on top of what the hero had seen of them.
   gm.known = gm.traits.filter((t) => m.known.includes(t) || isGoodTrait(t) || OPEN_AT_JOIN.includes(t));
   refreshGs(g.content, gm);
+  initCrafts(gm);
   const founded = p.guild.founded;
   p.guild.members.push(gm);
   // Someone who joined is no contact or applicant any more.

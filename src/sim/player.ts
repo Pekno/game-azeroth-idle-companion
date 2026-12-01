@@ -1,3 +1,4 @@
+import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
 import { startZoneFor, zoneById } from '../content/index.ts';
 import { PROFESSIONS, STAT_KEYS, TOTEM_ELEMENTS, type Content, type CraftSkillId } from '../content/types.ts';
@@ -310,6 +311,7 @@ function runtimeMember(content: Content, race: string, m: MemberSave): GuildMemb
   };
   if (Object.keys(gear).length) refreshGs(content, out);
   else memberGear(content, out);
+  initCrafts(out);
   return out;
 }
 

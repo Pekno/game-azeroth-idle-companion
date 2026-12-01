@@ -452,6 +452,8 @@ export function fingerprint(g: Game): string {
     guild: [p.guild.name, p.guild.founded, p.guild.tier, p.guild.places, g.zone.registrar.join(','), ...(p.guild.foundedWeek ? [p.guild.foundedWeek] : []), ...(p.guild.founded ? [p.guild.poachIn, p.guild.courtship] : [])],
     members: p.guild.members.map((m) => `${m.name}:${m.loyalty}:${m.online}:${m.level}:${m.xp}:${m.gs}:${gearKey(m.gear)}:${m.traits.join('+')}:${m.dkp}:${m.pace}:${m.busy?.until ?? ''}:${memberExtras(m)}`),
     // The mastery of the hero, and the guild's renown, contacts and applicants (with the clock to the next).
+    // The members' crafts, recipes and cooldowns (only when a member has one: the others' fingerprint is what it was).
+    ...(p.guild.members.some((m) => m.crafts || m.recipes || m.craftCds) ? { memberCrafts: p.guild.members.map((m) => [m.crafts, m.recipes, m.craftCds]) } : {}),
     mastery: [p.mastery, p.guild.renown, p.guild.contacts.map(contactKey), p.guild.applicants.map(contactKey), p.guild.applicantsIn],
     // The guild's own clocks: the next own run, the next own-XP tick.
     guildClocks: [g.guildRunIn, g.guildRunIdle, g.guildXpIn],
