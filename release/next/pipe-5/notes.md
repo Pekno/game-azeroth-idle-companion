@@ -20,10 +20,11 @@
 
 ## Open
 - The « to check » numbers of `config/racials.ts` that the dump does not carry (Cannibalize, Regeneration, Wisp Spirit, Diplomacy's share, Berserking's scaling) stay CMaNGOS's script as written.
+- The races' spread above (the undead and the troll lowest, the dwarf and human highest) is the real racials' effect on a warrior in a zone; whether it is acceptable is the owner's call, nothing was tuned.
 - Release gate: the batch's two red e2e steps and the stage's hand-off are filed as #183.
 
 ## Measured
 - `tests/unit/estimate-talents.test.ts`: the Druide bound moved from 0.10 to 0.14 (#5 step 6). The tauren's invented +8.7 % damage trait is deleted, so the engine's druid (a tauren in the test) is slower by that share and the estimate reads 12.8 % under it. The bound is re-recorded for that reason only; the estimate was not changed.
 - Blood Fury and Berserking fire against a dungeon's or a raid's boss only (`Unit.boss`, set on a boss node's creature), a boss at the hero's own level included, never against a pack's elite nor in zone play (review fixes).
-- Step 10, against `main-v0.192.0` (the batch gate's run, same seeds): the climb moves one metric beyond the noise (`climb.mount.gain`, -0.04 to -0.04 share); routes: 8 of 358 metrics move, none by more than 12 % (dungeon:429:2 Lord Hel'nurath +11.8 %, dungeon:289 a corpse +10.9 %, Maexxna -8.1 %, Buru -5.5 %); the full e2e and the unit tests pass. The racials' effect is small beyond the weapon specializations' +5 skill, Human Spirit's +5 % and the tauren's life; no race fell far behind, so no follow-up issue.
+- Step 10, against `main-v0.192.0` (the batch gate's run, same seeds): the climb moves one metric beyond the noise (`climb.mount.gain`, -0.04 to -0.04 share); routes: 8 of 358 metrics move, none by more than 12 % (dungeon:429:2 Lord Hel'nurath +11.8 %, dungeon:289 a corpse +10.9 %, Maexxna -8.1 %, Buru -5.5 %); the full e2e and the unit tests pass. `zone-race` (Guerrier solo in zone:141, level per minute x 100, 12 seeds): Nain 22.6, Humain 22.0, Elfe de la nuit 21.0, Gnome 20.8, Orc 19.5, Tauren 19.5, Troll 19.4, Mort-vivant 18.4; the slowest race is 19 % under the fastest. No main run of this block exists to compare, so no per-race delta is claimed; nothing was tuned.
 - Pinned fixtures re-recorded for the racials: the climb replay's hash and the four prints of `run-before-tag-rules.json` (stats only).
