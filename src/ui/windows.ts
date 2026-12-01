@@ -643,6 +643,11 @@ export function bindWindowClicks(app: App): void {
       renderWin(app, 'wAdv');
       return;
     }
+    const tk = target.closest<HTMLButtonElement>('[data-talk]');
+    if (tk) {
+      if (!tk.disabled) app.send({ type: 'talkCourted' });
+      return;
+    }
     const rg = target.closest<HTMLButtonElement>('[data-raidgo]');
     if (rg) {
       if (!rg.disabled) startRaidFromUi(app, rg.dataset.raidgo!);

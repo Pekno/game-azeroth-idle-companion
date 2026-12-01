@@ -9,7 +9,8 @@ import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryOf } from '../sim/mastery.ts';
 import { averageItemLevel, gearScoreOf, peekGear } from '../sim/mate-gear.ts';
 import { heroRank } from '../sim/rep.ts';
-import { clamp } from '../sim/text.ts';
+import { clamp, money } from '../sim/text.ts';
+import { courtBar, talkBlock } from '../sim/rivals.ts';
 import type { ContactSave, FormerSave, Gender, GuildMember, Mate, Trait } from '../sim/types.ts';
 import { isBadTrait, isGoodTrait } from '../sim/types.ts';
 import { contentItem } from './wishlist.ts';
@@ -130,6 +131,24 @@ function trialBlock(g: Game, m: GuildMember): string {
   );
 }
 
+/** « Offre de « G » »: the rival guild's offer, the minutes left, the bar under which they go, and « Lui parler ». */
+function courtBlock(g: Game, m: GuildMember): string {
+  const c = g.player.guild.courtship;
+  if (!c || c.name !== m.name) return '';
+  const P = CONFIG.rivals.poach;
+  const bar = courtBar(m);
+  const min = Math.max(1, Math.ceil(c.left / 60_000));
+  const why = talkBlock(g);
+  const late = !c.talked && !m.traits.includes('loyal') && m.loyalty < bar && m.loyalty + P.talkLoyalty < bar;
+  return (
+    `<div class="ph">Offre de « ${esc(c.by)} »</div>` +
+    `<div class="pdim">Décision dans ${min} min. Sous ${bar} de loyauté, ${m.gender === 'f' ? 'elle' : 'il'} part.</div>` +
+    (late ? `<div class="pbad">Trop tard : même avec +${P.talkLoyalty}, ${m.gender === 'f' ? 'elle' : 'il'} reste sous ${bar}.</div>` : '') +
+    `<div class="pbtn"><button class="qpb inl" data-talk="1"${why ? ' disabled' : ''}>Lui parler (+${P.talkLoyalty} loyauté, ${money(P.talkCost)})</button></div>` +
+    (why ? `<div class="pbad">${esc(why)}</div>` : '')
+  );
+}
+
 /**
  * The Maîtrise row by the evaluation's stage (the number and its bar only once known), the claim while under the word's
  * threshold, and the « Évaluation » bar with the rates of what moves it.
@@ -198,6 +217,7 @@ export function memberProfile(g: Game, m: GuildMember): string {
     block('', state) +
     noteBlock(m.name, m.note) +
     (founded && m.trial ? block('', trialBlock(g, m)) : '') +
+    (founded && g.player.guild.courtship?.name === m.name ? block('', courtBlock(g, m)) : '') +
     block('', numbers) +
     // « Avec toi » (three short lines) comes before the tags, whose number varies: it never falls below the pane's fold.
     block(founded ? 'Avec toi' : 'Recrue · signera la charte', withYou) +
