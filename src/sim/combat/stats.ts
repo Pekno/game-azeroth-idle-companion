@@ -29,6 +29,7 @@ export const blankStats = (): UnitStats => ({
 export const copyStats = (s: UnitStats): UnitStats => ({
   ...s, spBySchool: { ...s.spBySchool }, resist: { ...s.resist }, damageDone: { ...s.damageDone }, damageTaken: { ...s.damageTaken },
   damageTakenFlat: { ...s.damageTakenFlat }, ...(s.threatBySchool ? { threatBySchool: { ...s.threatBySchool } } : {}),
+  ...(s.mechResist ? { mechResist: { ...s.mechResist } } : {}), ...(s.damageVs ? { damageVs: [...s.damageVs] } : {}),
 });
 
 export const newMeter = (): Meter => ({ dealt: 0, healed: 0, overheal: 0, taken: 0, absorbed: 0, activeMs: 0, bySpell: new Map() });
