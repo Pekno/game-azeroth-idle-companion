@@ -47,7 +47,8 @@ function racialLinesOf(b: Base, c: Record<string, unknown>): Record<string, Reco
         const hero = (classes[cls] as { hero?: { power?: string } } | undefined)?.hero;
         if (!hero) continue;
         const power = hero.power ?? 'mana';
-        const id = r.spells.find((s) => (spells[s] as { power?: string } | undefined)?.power === power);
+        // (A racial with one spell for every class — Blood Fury — serves them all, whatever the power the dump gives it.)
+        const id = r.spells.find((s) => (spells[s] as { power?: string } | undefined)?.power === power) ?? (r.spells.length === 1 ? r.spells[0] : undefined);
         if (id === undefined) continue;
         (lines[cls] ??= {})[r.name] ??= { line: r.name, fr: '', ranks: [{ id, rank: 1, level: 1, price: 0 }] };
       }

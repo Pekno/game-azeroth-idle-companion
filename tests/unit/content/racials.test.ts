@@ -18,8 +18,8 @@ function withRacials(): Content {
 }
 
 describe('the racials', () => {
-  it('on the real world every race has none yet, and the base holds 29 texts', () => {
-    for (const r of CONTENT.races) expect(racialsOf(CONTENT, r.id), r.id).toEqual([]);
+  it('on the real world every race has its set, one racial a text of the base, 29 in all', () => {
+    for (const r of CONTENT.races) expect(racialsOf(CONTENT, r.id).map((d) => d.name).sort(), r.id).toEqual(r.racials.map((t) => t.spell).sort());
     expect(CONTENT.races.reduce((n, r) => n + r.racials.length, 0)).toBe(29);
     expect(CONTENT.races.every((r) => r.racials.every((t) => t.short.length <= 14))).toBe(true);
     expect(validateContent(buildContent(BASE, WORLD))).toEqual([]);
@@ -30,7 +30,7 @@ describe('the racials', () => {
     expect(validateContent(c)).toEqual([]);
     const orc = c.races.find((r) => r.id === 'orc')!;
     expect(racialsOf(c, 'orc')).toHaveLength(orc.racials.length);
-    expect(() => lineOf(CONTENT, 'Guerrier', orc.racials[0].spell)).toThrow(/Unknown spell line/);
+    expect(() => lineOf(CONTENT, 'Guerrier', 'Not a racial')).toThrow(/Unknown spell line/);
     expect(lineOf(c, 'Guerrier', orc.racials[0].spell).ranks).toEqual([{ id: racialsOf(c, 'orc')[0].spells![0], rank: 1, level: 1, price: 0 }]);
   });
 

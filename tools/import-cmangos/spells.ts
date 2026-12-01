@@ -191,7 +191,8 @@ export const AURA_MAP: Readonly<Record<number, AuraRule>> = {
   55: { kind: 'spellHit', pct: true }, // MOD_SPELL_HIT_CHANCE
   30: { kind: 'skill' }, // MOD_SKILL (misc 95 = Defense)
   117: { kind: 'mechResist' }, // MOD_MECHANIC_RESISTANCE (misc = the mechanic's id, the points the chance in percent: Hardiness, Unbreakable Will)
-  59: { kind: 'damageVsType', pct: true }, // MOD_DAMAGE_DONE_CREATURE (misc = the creature-type mask: Beast Slaying, spell 20557; its aura is read from CMaNGOS's vanilla spell list, to confirm in the dump at the import)
+  59: { kind: 'damageVsType', pct: true }, // MOD_DAMAGE_DONE_CREATURE (misc = the creature-type mask)
+  168: { kind: 'damageVsType', pct: true }, // MOD_DAMAGE_DONE_VERSUS (misc = the creature-type mask: Beast Slaying, spell 20557, as the dump has it)
   34: { kind: 'hp' }, // MOD_INCREASE_HEALTH
   133: { kind: 'hpPct', pct: true }, // MOD_INCREASE_HEALTH_PERCENT
   35: { kind: 'powMax' }, // MOD_INCREASE_ENERGY
@@ -482,6 +483,12 @@ const T_CASTER_PLACE = new Set([1, 9, 10, 17, 18, 22, 41, 42, 43, 44, 46, 47, 48
  * script casts. Baron Geddon's Inferno (19695) ticks 18947 "Inferno Dummy Effect"; the damage is 19698 "Inferno" (area, fire).
  */
 const DUMMY_TRIGGERS: Readonly<Record<number, number>> = { 18947: 19698 };
+
+/** The racials whose spell is a dummy effect: the spells the core casts on the caster for it (Blood Fury: the attack power, then the healing taken; Berserking, a spell a power: the haste, ranged haste and cast speed aura). */
+/** Escape Artist, the gnome's racial: its two DISPEL_MECHANIC effects (root, snare) play on the caster. */
+const ESCAPE_ARTIST = 20589;
+
+const RACIAL_DUMMIES: Readonly<Record<number, readonly number[]>> = { 20572: [23234, 23230], 20554: [26635], 26296: [26635], 26297: [26635] };
 
 /**
  * The points a periodic trigger's script gives its triggered spell at each tick in turn (`ticks` on the aura effect), the server's code, not the
@@ -1286,7 +1293,8 @@ export class SpellParser {
           return;
         }
         // (A Spellstone's dispel is the totems' own rule: its holder's side, Create Spellstone's item cast on its maker.)
-        const made = isTotemEffect(def) || isSpellstone(def) ? this.dispelOf(raw, rule, totemSide(raw, side.target)) : shot ? this.dispelOf(raw, rule, side.target) : undefined;
+        // (Escape Artist, the gnome's racial: a dispel of root and snare on the caster itself.)
+        const made = def.id === ESCAPE_ARTIST ? this.dispelOf(raw, rule, 'self') : isTotemEffect(def) || isSpellstone(def) ? this.dispelOf(raw, rule, totemSide(raw, side.target)) : shot ? this.dispelOf(raw, rule, side.target) : undefined;
         if (made) {
           // Antimagic Pulse's area around Garr (a dispel with a shape reaches the creatures' enemies in it).
           const area = def.id === ANTIMAGIC_PULSE ? this.area(def, raw) : undefined;
@@ -1604,6 +1612,26 @@ export class SpellParser {
       return false;
     }
     if (rule === 'script' && raw.effect === 3) {
+      // A racial's dummy (Blood Fury, Berserking: CMaNGOS's EffectDummy casts the spells of RACIAL_DUMMIES on the caster): the spell is their auras, for the first one's duration.
+      const buffs = RACIAL_DUMMIES[def.id];
+      if (buffs && buffs.every((b) => this.rows.has(b))) {
+        buffs.forEach((b, i) => {
+          const row = this.rows.get(b)!;
+          if (i === 0) def.durationMs = this.durationOf(this.n(row, 'DurationIndex')).ms;
+          for (let j = 1; j <= 3; j++) {
+            const x = this.raw(row, j);
+            const rule = x.effect === 6 ? AURA_MAP[x.aura] : undefined;
+            if (!rule || rule.kind === 'skip' || rule.kind === 'shapeshift') continue;
+            // (The core's script sets the amounts: Blood Fury's attack power is 4 a level + 2 (EffectDummy of 20572, 242 at 60), Berserking's one percent, the dump's lowest, on all three
+            // of its auras; the sim scales it with the life lost, CONFIG.racials.berserking.)
+            const ap = x.aura === 99 && def.name === 'Blood Fury';
+            const hasteMin = def.name === 'Berserking' ? this.raw(this.rows.get(buffs[0])!, 1).min : undefined;
+            const [min, max, perLevel] = ap ? [2, 2, 4] : hasteMin !== undefined ? [hasteMin, hasteMin, 0] : [x.min, x.max, x.perLevel];
+            def.effects.push({ kind: 'aura', aura: rule.kind, target: 'self', min, max, perLevel, ...(rule.pct ? { pct: true } : {}), ...(x.misc ? { misc: x.misc } : {}) });
+          }
+        });
+        return def.effects.length > 0;
+      }
       // Holy Shock: the dummy casts the damage spell on a foe and the heal on a friend; both are triggered, each for its kind of target.
       const shock = paladin && name === 'Holy Shock' ? HOLY_SHOCK[def.id] : undefined;
       if (shock && this.rows.has(shock[0]) && this.rows.has(shock[1])) {

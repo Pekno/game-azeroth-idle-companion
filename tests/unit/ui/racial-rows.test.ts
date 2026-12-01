@@ -26,8 +26,8 @@ describe('racialRows', () => {
     expect(rows[0].short.length).toBeLessThanOrEqual(14);
     expect(rows[0].text).not.toBe('');
   });
-  it('is empty on the real world, and for an unknown race', () => {
-    for (const r of CONTENT.races) expect(racialRows(CONTENT, r.id)).toEqual([]);
+  it('lists every text of the base on the real world, and none for an unknown race', () => {
+    for (const r of CONTENT.races) expect(racialRows(CONTENT, r.id).map((x) => x.name), r.id).toEqual(r.racials.map((t) => t.spell));
     expect(racialRows(withRacials(), 'nope')).toEqual([]);
   });
 });

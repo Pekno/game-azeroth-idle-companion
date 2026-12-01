@@ -18,7 +18,7 @@ Part of the features' docs (docs/game.md).
   | Orc | **Blood Fury**, Hardiness (stun resistance), Command (pet damage), Axe Specialization |
   | Mort-vivant | **Will of the Forsaken**, Cannibalize (rest), Shadow Resistance |
   | Tauren | **War Stomp**, Endurance, Cultivation (Herbalism +15), Nature Resistance |
-  | Troll | **Berserking**, Regeneration (rest), Beast Slaying, Throwing Weapon Specialization, Bow Specialization |
+  | Troll | **Berserking**, Regeneration (rest), Beast Slaying, Throwing Specialization, Bow Specialization |
 
   Left out, as nothing in the game plays them: Underwater Breathing, Perception, Find Treasure, Shadowmeld, Engineering Specialization.
   The human's +10 % reputation is Classic's, on the factions' reputation only (not the finder's).

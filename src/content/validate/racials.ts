@@ -3,8 +3,8 @@ import type { Obj, Validator } from './context.ts';
 
 /*
  * The racials: the base's texts of each race (`racials: [{ spell, short, text }]`, `short` the label under an icon, 14 characters at most)
- * and, once the world has them (`world.racials`, written by the import), their match: every base race has an entry, every text names
- * one racial of its race and the reverse, and every spell id they use is in the world. A world with no racial at all is valid.
+ * and the world's (`world.racials`, written by the import), their match: every base race has an entry, every text names
+ * one racial of its race and the reverse, and every spell id they use is in the world. A world with no racial table is an error.
  */
 
 export const SHORT_MAX = 14;
@@ -12,10 +12,9 @@ export const SHORT_MAX = 14;
 export const racialDefs: Validator = (ctx) => {
   const { err, p, spells, raceDefs } = ctx;
   const racials = p.racials;
-  if (racials != null && !isObj(racials)) return err('racials', 'expected { race id: racials }');
-  const world: Obj = isObj(racials) ? racials : {};
-  const present = Object.values(world).some((l) => Array.isArray(l) && l.length > 0);
-  if (isObj(racials)) for (const id of Object.keys(racials)) if (!ctx.raceIds.has(id)) err(`racials.${id}`, 'not a race of the base');
+  if (!isObj(racials)) return err('racials', 'expected { race id: racials } (the import writes it)');
+  const world: Obj = racials;
+  for (const id of Object.keys(racials)) if (!ctx.raceIds.has(id)) err(`racials.${id}`, 'not a race of the base');
 
   raceDefs.forEach((r, i) => {
     const at = `races[${i}].racials`;
@@ -27,7 +26,6 @@ export const racialDefs: Validator = (ctx) => {
       if (t.short.length > SHORT_MAX) err(`${a}.short`, `expected at most ${SHORT_MAX} characters (got ${t.short.length})`);
       names.set(t.spell, (names.get(t.spell) ?? 0) + 1);
     });
-    if (!present) return;
     const id = String(r.id);
     const list = world[id];
     if (!Array.isArray(list)) return err(`racials.${id}`, 'expected the race to have an entry');
@@ -40,7 +38,6 @@ export const racialDefs: Validator = (ctx) => {
     for (const d of defs) if (!names.has(String(d.name))) err(`racials.${id}`, `"${String(d.name)}" has no text in the base`);
   });
 
-  if (!present) return;
   const known = (id: unknown): boolean => whole(id) && String(id) in spells;
   for (const [race, list] of Object.entries(world)) {
     if (!Array.isArray(list)) continue;

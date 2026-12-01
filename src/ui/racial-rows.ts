@@ -15,11 +15,11 @@ export interface RacialRow {
   active: boolean;
 }
 
-/** The race's racials in the base's order, from the world's racials and the base's texts; `[]` while the world has none (the windows then hide the block). */
+/** The race's racials in the base's order, from the world's racials and the base's texts; `[]` for an unknown race. */
 export function racialRows(content: Content, race: string): RacialRow[] {
-  const texts = raceById(content, race)?.racials ?? [];
-  return racialsOf(content, race).flatMap((r) => {
-    const t = texts.find((x) => x.spell === r.name);
-    return t ? [{ name: r.name, short: t.short, text: t.text, icon: r.icon, active: r.kind === 'active' }] : [];
+  const defs = racialsOf(content, race);
+  return (raceById(content, race)?.racials ?? []).flatMap((t) => {
+    const r = defs.find((x) => x.name === t.spell);
+    return r ? [{ name: r.name, short: t.short, text: t.text, icon: r.icon, active: r.kind === 'active' }] : [];
   });
 }

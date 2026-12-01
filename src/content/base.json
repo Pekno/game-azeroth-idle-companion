@@ -59,7 +59,7 @@
       "id": "troll", "name": "Troll", "nameF": "Trollesse", "faction": "horde", "mounts": ["Raptor émeraude", "Raptor bleu rapide"], "mountDisplays": [4806, 14339], "pet": { "name": "Bloodtalon Scythemaw", "family": "Raptor", "display": 1959 },
       "classes": ["Guerrier", "Chasseur", "Voleur", "Prêtre", "Chaman", "Mage"],
       "desc": "Chasseurs et mystiques de la tribu Sombrelance, qui se relèvent de presque tout.",
-      "racials": [{ "spell": "Berserking", "short": "Berserker", "text": "Actif : hâte de 10 à 30 % selon la vie perdue, lancé contre les boss." }, { "spell": "Regeneration", "short": "Régén. +10 %", "text": "Ta vie se régénère 10 % plus vite quand tu te reposes." }, { "spell": "Beast Slaying", "short": "Bêtes +5 %", "text": "Tes dégâts contre les bêtes augmentent de 5 %." }, { "spell": "Throwing Weapon Specialization", "short": "Jet +5", "text": "Compétence des armes de jet +5." }, { "spell": "Bow Specialization", "short": "Arcs +5", "text": "Compétence des arcs +5." }]
+      "racials": [{ "spell": "Berserking", "short": "Berserker", "text": "Actif : hâte de 10 à 30 % selon la vie perdue, lancé contre les boss." }, { "spell": "Regeneration", "short": "Régén. +10 %", "text": "Ta vie se régénère 10 % plus vite quand tu te reposes." }, { "spell": "Beast Slaying", "short": "Bêtes +5 %", "text": "Tes dégâts contre les bêtes augmentent de 5 %." }, { "spell": "Throwing Specialization", "short": "Jet +5", "text": "Compétence des armes de jet +5." }, { "spell": "Bow Specialization", "short": "Arcs +5", "text": "Compétence des arcs +5." }]
     }
   ],
   "npcRaces": [{ "id": "gobelin", "name": "Gobelin" }],
