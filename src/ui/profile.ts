@@ -9,13 +9,13 @@ import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryOf } from '../sim/mastery.ts';
 import { averageItemLevel, gearScoreOf, peekGear } from '../sim/mate-gear.ts';
-import { craftSkillOf, paceWord, personCrafts, personSpec } from '../sim/artisans.ts';
+import { craftSkillOf, guildRecipes, memberKnows, paceWord, personCrafts, personSpec } from '../sim/artisans.ts';
 import { levelSkill, mateProfessions, profName, rankIndex, rankName } from '../sim/professions.ts';
 import { heroRank } from '../sim/rep.ts';
 import { clamp, money } from '../sim/text.ts';
 import { courtBar, talkBlock } from '../sim/rivals.ts';
 import type { ContactSave, FormerSave, Gender, GuildMember, Mate, Trait } from '../sim/types.ts';
-import type { CraftSkillId } from '../content/types.ts';
+import { CRAFTS, type CraftSkillId } from '../content/types.ts';
 import { isBadTrait, isGoodTrait } from '../sim/types.ts';
 import { contentItem } from './wishlist.ts';
 import { dateText } from './achievements.ts';
@@ -226,6 +226,12 @@ function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof masteryShown
   return row + claim + evalRow + rates;
 }
 
+/** « Commander… » under a member's « Métiers »: opens the trade window on the Guild tab, on the first craft of theirs with a recipe to order. */
+function orderButton(g: Game, m: GuildMember): string {
+  const craft = CRAFTS.find((c) => craftSkillOf(m, c) > 0 && guildRecipes(g, c).some((r) => memberKnows(g, m, r)));
+  return craft ? `<div class="pblock"><button class="gorder" data-act="orderOpen" data-craft="${craft}" data-member="${esc(m.name)}">Commander…</button></div>` : '';
+}
+
 /** The picked member's profile (a recruit's before the charter). */
 export function memberProfile(g: Game, m: GuildMember): string {
   const founded = g.player.guild.founded;
@@ -278,6 +284,7 @@ export function memberProfile(g: Game, m: GuildMember): string {
     (founded && g.player.guild.courtship?.name === m.name ? block('', courtBlock(g, m)) : '') +
     block('', numbers) +
     professionsBlock(g, m) +
+    orderButton(g, m) +
     // « Avec toi » (three short lines) comes before the tags, whose number varies: it never falls below the pane's fold.
     block(founded ? 'Avec toi' : 'Recrue · signera la charte', withYou) +
     block('Étiquettes', tagList(g, m.traits, known, 'Aucune')) +
