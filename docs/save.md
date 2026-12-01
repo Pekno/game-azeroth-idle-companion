@@ -9,3 +9,5 @@ This layer's detail is a folder of topic pages (docs/save/); read the page of th
 - `docs/save/fields-progression.md`: zone, gender, attuned, crafts, enchants, reputations, spells and bar, bags, professions, buffs, potions, postures, totems and poisons.
 - `docs/save/outing-and-quests.md`: the outing, the hearthstone cooldown, the pet, PvP steps, plans, shirts, templates, member gear, `savedAt`, quests.
 - `docs/save/late-fields-and-storage.md`: `notesSeen`, the first visit, mastery and tags, a bag item's cell, the migrations' rules, storage and the one tab that writes.
+
+- `calendar` (the guild calendar, #7): the hero's raid nights, sanitized by `sanitizeCalendar` (`docs/save/late-fields-and-storage.md`).

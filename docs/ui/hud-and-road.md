@@ -161,3 +161,8 @@ Part of the UI and rendering docs (docs/ui.md).
     during a flight, until the landing, its leg in the quest's place (`flightTrack` in `ui/hud.ts`, `travelLegOf`: « Pierre de foyer : retour en ville… » with « Ensuite : vol pour X », « Au maître de vol, direction X… », the winged boot and « En vol vers X… »), and once landed the new zone's own block;
     at the level cap, the zone's faction and the hero's standing with it under the zone's line (`factionTrack` in `ui/hud.ts`).
 - **Spells and suffixes in the tooltip:** the item tooltip (`tipHTML`) also writes `effects` in green (#2fe04a) after the stats, and « <Enchantement aléatoire> » for an unrolled template with a `suffixPool` (a quest reward's preview).
+
+## The calendar's cues (#7)
+
+- **The clock plate** (`#clock`): a click opens the guild window on « Calendrier » (`title` « Heure du jeu. Clic : calendrier de guilde »); with an event on today's local day it carries the class `ev` (gold, a « • » before the hour, so not colour alone) and its title adds « Événement aujourd'hui : … ». It stays on game time.
+- **The raid night's prompt** (`renderPops`, `ui/overlays.ts`): in the `#pops` stack once an event's window is open, `UiState.nightAsked` is not its id, and the hero is in a zone between two steps (`wait` or `rest`) or in Town, never over a run: « Molten Core · 21:00 (heure réelle) — 31/40 inscrits sont en ligne. Lancer le raid ? » with « Lancer le raid » (greyed with the reason when blocked) and « Plus tard ». Either button sets `nightAsked`; « Plus tard » leaves « Lancer le raid » in the calendar's pane; the prompt is dropped when the night ends.

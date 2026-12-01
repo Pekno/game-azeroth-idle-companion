@@ -98,7 +98,7 @@ Every idea turned down or tried and removed, one line each, with the page that h
 - The audit's first gathering idea: one more draw on the nodes in range (`professions-and-reputation.md`)
 - A lower node rate, or nodes on top of the steps, to spare the gatherer's XP (`professions-and-reputation.md`)
 - Fixing the reload exploit by saving the fight itself with its encounter partners (`save-offline-roster.md`)
-- Replacing the Wrath-era client frames the game has no use for: death knight, vehicles, glyphs, calendar (`ui-and-windows.md`)
+- Replacing the Wrath-era client frames the game has no use for: death knight, vehicles, glyphs (`ui-and-windows.md`; the calendar is built since issue #7: `raids-and-endgame.md`)
 - A real "Abandon quest" command (`ui-and-windows.md`)
 - A drawer unfolding in place from the outing bar (`ui-and-windows.md`)
 - The provisions as real bag items (`ui-and-windows.md`)
