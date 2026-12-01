@@ -158,7 +158,7 @@ describe('player ↔ save', () => {
     expect(migrated.spells).toBeNull();
     expect(back.spells!.length).toBeGreaterThan(CONTENT.classSpells[back.cls].start.length);
     // (The members come back with the gear made for them, and no `gs`.)
-    const bare = (s: SaveV4) => s.guild.members.map(({ gear: _gear, gs: _gs, mastery: _mastery, known: _known, ...m }) => m);
+    const bare = (s: SaveV4) => s.guild.members.map(({ gear: _gear, gs: _gs, mastery: _mastery, known: _known, crafts: _crafts, ...m }) => m);
     expect(bare(back)).toEqual(bare(migrated));
     expect(back.guild.members.every((m) => Object.keys(m.gear ?? {}).length > 3 && m.gs === undefined)).toBe(true);
     expect({ ...back, guild: { ...back.guild, members: [] } }).toEqual({ ...migrated, guild: { ...migrated.guild, members: [] }, supplyLevel: { food: 15, drink: 15, potion: 3, mana: 14 }, spells: back.spells });

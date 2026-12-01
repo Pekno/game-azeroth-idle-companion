@@ -4,6 +4,8 @@ import { sanitizeV4, toSave } from '../../../src/save/migrate.ts';
 import type { SaveV4 } from '../../../src/save/schema.ts';
 import { CONFIG } from '../../../src/sim/config.ts';
 import { Game } from '../../../src/sim/game.ts';
+import { personCrafts } from '../../../src/sim/artisans.ts';
+import { playerName } from '../../../src/sim/names.ts';
 import { createPlayer } from '../../../src/sim/player.ts';
 import { DEFAULTS } from './shared.ts';
 
@@ -76,9 +78,11 @@ describe('the guild crafters’ fields', () => {
   });
 
   it('a valid order and a member’s crafts round-trip through the runtime and the save', () => {
+    // A name whose own hash gives Alchemy (the sim drops a saved craft that is not theirs).
+    const ana = Array.from({ length: 500 }, (_, i) => playerName(CONTENT, i, 'alliance')).find((n) => personCrafts(n).includes('alchemy'))!;
     const raw = withGuild(
-      [member('Ana', { crafts: { alchemy: 120.25 }, recipes: ['recipe:2663'], craftCds: { 'recipe:2663': 4000 } })],
-      { craftOrders: [order({ state: 'ready', slot: 'chest', replace: true })], orderWants: ['recipe:2663'], orderSeq: 1 },
+      [member(ana, { crafts: { alchemy: 120.25 }, recipes: ['recipe:2663'], craftCds: { 'recipe:2663': 4000 } })],
+      { craftOrders: [order({ member: ana, state: 'ready', slot: 'chest', replace: true })], orderWants: ['recipe:2663'], orderSeq: 1 },
     );
     const s = sanitizeV4(raw, DEFAULTS, CONTENT);
     const g = new Game({ content: CONTENT, seed: 1, save: s });
