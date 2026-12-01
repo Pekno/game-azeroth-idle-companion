@@ -190,6 +190,8 @@ export const AURA_MAP: Readonly<Record<number, AuraRule>> = {
   54: { kind: 'hit', pct: true }, // MOD_HIT_CHANCE
   55: { kind: 'spellHit', pct: true }, // MOD_SPELL_HIT_CHANCE
   30: { kind: 'skill' }, // MOD_SKILL (misc 95 = Defense)
+  117: { kind: 'mechResist' }, // MOD_MECHANIC_RESISTANCE (misc = the mechanic's id, the points the chance in percent: Hardiness, Unbreakable Will)
+  59: { kind: 'damageVsType', pct: true }, // MOD_DAMAGE_DONE_CREATURE (misc = the creature-type mask: Beast Slaying, spell 20557; its aura is read from CMaNGOS's vanilla spell list, to confirm in the dump at the import)
   34: { kind: 'hp' }, // MOD_INCREASE_HEALTH
   133: { kind: 'hpPct', pct: true }, // MOD_INCREASE_HEALTH_PERCENT
   35: { kind: 'powMax' }, // MOD_INCREASE_ENERGY
@@ -282,8 +284,8 @@ export function refineKind(aura: number, misc: number, kind: AuraKind): AuraKind
 /** The dispel types (a DISPEL's miscvalue, and spell_template's Dispel) the game plays: 9 is the enrage, which Tranquilizing Shot removes (a creature's Frenzy). */
 export const DISPEL_TYPE_MISC: Readonly<Record<number, DispelType>> = { 1: 'magic', 2: 'curse', 3: 'disease', 4: 'poison', 9: 'enrage' };
 
-/** The mechanics (EffectMechanic ids) a DISPEL_MECHANIC clears that the game plays: Tremor Totem's charm, fear and sleep. */
-export const DISPEL_MECHANIC_MISC: Readonly<Record<number, DispelMechanic>> = { 1: 'charm', 5: 'fear', 10: 'sleep' };
+/** The mechanics (EffectMechanic ids) a DISPEL_MECHANIC clears that the game plays: Tremor Totem's charm, fear and sleep, and Escape Artist's root (7) and snare (11). */
+export const DISPEL_MECHANIC_MISC: Readonly<Record<number, DispelMechanic>> = { 1: 'charm', 5: 'fear', 10: 'sleep', 7: 'root', 11: 'snare' };
 
 /** Adds a part to the spell's one weapon blow. */
 function weaponPart(def: SpellDef, part: { pct?: number; flat?: number; normalized?: boolean; perCombo?: number; area?: SpellArea }): void {

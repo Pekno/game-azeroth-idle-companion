@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { CraftId, ProfessionId } from '../../src/content/types.ts';
 import type { CraftConfig } from './crafting.ts';
+import type { RacialConfig } from './racials.ts';
 
 /*
  * What to import and how to map it onto the game: the committed config.json, with the CMaNGOS ids and level bands of the
@@ -346,6 +347,11 @@ export interface ImportConfig {
   stones?: number[];
   /** Spell lines (English names) the fight plays under a target's life threshold (Execute, Hammer of Wrath): the engine's condition. */
   executeLines?: string[];
+  /**
+   * Classic's racials, by game race id: the passives by [English name, spell id] and the actives by [English name, the spell of each power]; each name is checked against
+   * the dump (a mismatch or a missing spell stops the import). Keys starting with `//` are notes (the five left out and why).
+   */
+  racials?: Record<string, RacialConfig | string>;
   /** Game race id (base.json) → the dump's race id (player_levelstats.race). */
   races?: Record<string, number>;
   /**

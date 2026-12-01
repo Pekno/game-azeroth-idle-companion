@@ -30,7 +30,8 @@ export const NO_MECHANIC_TEXT: Readonly<Record<NoMechanic, string>> = {
   moveSpeed: 'il n’y a pas de vitesse de déplacement en combat',
   range: 'la portée ne compte pas',
   dispelResist: 'les effets ne sont jamais dissipés en combat',
-  mechanicResist: 'les étourdissements, peurs et autres contrôles n’ont pas de résistance propre',
+  // (Aura 117 is played now, as `mechResist`; the code stays for a hand-tabled effect the game still has no mechanic for.)
+  mechanicResist: 'cette résistance à un contrôle n’est pas jouée en combat',
   stealth: 'le camouflage ne se joue pas en combat',
   noSpell: 'le sort qu’il modifie n’est pas dans le jeu',
   other: 'pas encore dans le jeu',
@@ -111,6 +112,13 @@ const SKILL_FR: Readonly<Record<number, string>> = {
   160: 'les masses à deux mains', 162: 'les mains nues', 172: 'les haches à deux mains', 173: 'les dagues', 176: 'les armes de jet', 226: 'les arbalètes', 228: 'les baguettes', 229: 'les armes d’hast',
 };
 
+/** What a mechanic resistance (aura 117's misc, the dump's Mechanics ids) resists, in a sentence's words. */
+const MECHANIC_FR: Readonly<Record<number, string>> = {
+  1: 'aux charmes', 5: 'aux peurs', 7: 'aux immobilisations', 10: 'au sommeil', 11: 'aux ralentissements', 12: 'aux étourdissements', 13: 'aux métamorphoses', 14: 'aux saignements',
+};
+/** The creature types a damage bonus names (aura 59's misc: the mask of CreatureDef.ctype - 1). */
+const CTYPE_FR: Readonly<Record<number, string>> = { 1: 'aux bêtes', 2: 'aux dragons', 4: 'aux démons', 8: 'aux élémentaires', 16: 'aux géants', 32: 'aux morts-vivants', 64: 'aux humanoïdes' };
+
 /** One `stat` effect at a rank's value. */
 function statText(fx: Extract<TalentFx, { k: 'stat' }>, v: number): string {
   const words = schoolWords(fx.misc);
@@ -157,6 +165,8 @@ function statText(fx: Extract<TalentFx, { k: 'stat' }>, v: number): string {
     case 'healing': return sentence(fx, points('ta puissance de soins'));
     case 'speed': return sentence(fx, more('ta vitesse de déplacement'));
     case 'powerCostPct': return sentence(fx, more('le coût de tes sorts'));
+    case 'mechResist': return sentence(fx, `Tes chances de résister ${MECHANIC_FR[fx.misc ?? 0] ?? 'à certains contrôles'} augmentent de ${pct}`);
+    case 'damageVsType': return sentence(fx, more(`les dégâts que tu infliges ${CTYPE_FR[fx.misc ?? 0] ?? 'à certaines créatures'}`));
     default: return sentence(fx, `${dir} ${fx.aura} de ${abs}`);
   }
 }

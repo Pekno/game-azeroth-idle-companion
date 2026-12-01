@@ -16,6 +16,7 @@ import { mergeCombat, resistanceLines, resistanceNumbers, SpellBook, Suffixes } 
 import { buildCombat, entryOf, type CombatReport } from './combat.ts';
 import { ARMOR_TYPE, WEAPON_KIND, WEAPON_TYPE } from './item-types.ts';
 import { readHandTables, type HandTable } from './talents.ts';
+import type { RacialHandEntry } from './racials.ts';
 import type { BossFile } from './boss-lists.ts';
 import { attachSpellGroups } from './spell-groups.ts';
 import { expandSpells, SpellParser, type ConjuredItem, type SpellClient } from './spells.ts';
@@ -373,6 +374,8 @@ export interface BuildOptions {
   lenientBosses?: boolean;
   /** The classes' hand tables for the talents the gate cannot classify (`tools/import-cmangos/talents/<class>.json`). */
   talentFiles?: ReadonlyArray<{ file: string; data: unknown }>;
+  /** The racials' hand table (`tools/import-cmangos/racials.json`): what the talents' gate cannot place of a racial. */
+  racialHand?: Record<string, RacialHandEntry | string>;
   /** Hears the hand-table entries the unclassified talents need (`--write-pending`), before the build fails. */
   onUnclassified?: (entries: Record<string, HandTable>, report: string) => void;
 }
@@ -2129,6 +2132,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     races: BASE.races,
     client: client?.spells && { ...client.spells, conjured: conjuredResolver(T, it, itemRows, itemNames), soulstone: soulstoneResolver(it, itemRows, cfg.soulstones ?? {}), poison: poisonResolver(T('spell_template'), it, itemRows, client.enchantments), stone: stones ? (id: number) => { const s = stones(id); return s && { item: s.item, spells: s.spells }; } : undefined, healthstones: cfg.healthstones, enchantPpm: ppmLookup(T('spell_proc_item_enchant')) },
     talents: client?.talentTables && { ...client.talentTables, hand: readHandTables(opts.talentFiles ?? [], Object.values(cfg.classes)), onUnclassified: opts.onUnclassified },
+    racials: client?.talentTables && cfg.racials ? { config: cfg.racials, hand: opts.racialHand ?? {} } : undefined,
   });
   // What a boss's script says of its pull (BossDef.startHp, BossDef.awayMs), read from its written list.
   for (const d of [...dj.dungeons, ...dj.raids]) for (const b of d.bosses) Object.assign(b, combat.bossFields.get(entryOf(b.id)) ?? {});

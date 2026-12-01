@@ -210,6 +210,8 @@ export interface SpellDef {
   maxLevel: number;
   /** The client icon's name (lower case, no extension): required for a class spell. */
   icon?: string;
+  /** A race's active racial (Blood Fury, War Stomp…): the importer marks it, the rotation reads its condition from `CONFIG.racials.conditions` by `line`. */
+  racial?: true;
   school: School;
   power: PowerType;
   /** The cost is life, not the power (Bloodrage: `costPct` of the caster's life). */

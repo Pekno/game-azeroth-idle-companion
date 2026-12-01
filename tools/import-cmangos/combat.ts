@@ -6,6 +6,7 @@ import { classSpells, creatureSpells, expandSpells, petSpells, SpellParser, type
 import { applySummonCounts, loadBossLists, type BossFile } from './boss-lists.ts';
 import { eventAiCasts, eventAiMainEntries, eventAiModes, eventAiStartMana, eventAiStartPhases, type AiModes } from './eventai.ts';
 import type { Value } from './sql.ts';
+import { buildRacials, formatRacialReport, type RacialConfig, type RacialHandEntry } from './racials.ts';
 import { classifyTalents, formatTalentReport, planTalents, type HandTable, type TalentReport, type TalentSources } from './talents.ts';
 
 /*
@@ -268,6 +269,8 @@ export interface CombatReport {
   deviations: Array<{ id: number; name: string; rank: number; client: number; expected: number; source: string }>;
   /** The talent trees (talents.ts): what each talent came to, and the totals. */
   talents?: TalentReport;
+  /** The racials (racials.ts): each race's, with where each effect landed. */
+  racials?: string[];
   /** The creatures whose EventAI sets their mana out of combat (`startMana`), with the value. */
   startMana: Array<{ entry: number; name: string; mana: number }>;
   /** The creatures' spells dropped whole for holding a charm the game does not play (True Fulfillment, Cause Insanity…), and the creatures that cast them. */
@@ -302,9 +305,11 @@ export interface CombatInput {
     hand: Record<string, HandTable>;
     onUnclassified?: (entries: Record<string, HandTable>, report: string) => void;
   };
+  /** The racials' config and hand table (racials.ts): absent, the world has none. Read with the talents' sources (the same gate). */
+  racials?: { config: Record<string, RacialConfig | string>; hand: Record<string, RacialHandEntry | string> };
 }
 
-export type CombatSections = Pick<World, 'spells' | 'creatures' | 'classSpells' | 'petSpells' | 'classLevels' | 'raceStats' | 'petStats' | 'talentTabs' | 'talents' | 'talentPoints'>;
+export type CombatSections = Pick<World, 'spells' | 'creatures' | 'classSpells' | 'petSpells' | 'classLevels' | 'raceStats' | 'petStats' | 'talentTabs' | 'talents' | 'talentPoints' | 'racials'>;
 
 const emptyCasts = (): CastReport => ({
   creatures: { file: 0, list: 0, listOther: 0, ai: 0 }, casts: { file: 0, list: 0, listOther: 0, ai: 0 }, left: [], phaseMasks: [], silent: [], noSource: [], failures: [],
@@ -370,6 +375,17 @@ export function buildCombat(input: CombatInput): { sections: CombatSections; rep
     sections.talentTabs = talentPlan.tabs;
     sections.talents = out.talents;
     sections.talentPoints = talentPlan.points;
+    if (input.racials) {
+      const petAuras = new Map<number, number[]>();
+      for (const r of talentSrc.petAuras.rows) {
+        const spell = talentSrc.petAuras.num(r, 'spell');
+        petAuras.set(spell, [...(petAuras.get(spell) ?? []), talentSrc.petAuras.num(r, 'aura')]);
+      }
+      const rac = buildRacials(parser, input.racials.config, input.racials.hand, cs.hasIcon, { src: talentSrc, classes: resolved.classes, petAuras });
+      report.racials = formatRacialReport(rac.report);
+      if (rac.errors.length) throw new Error(`${rac.errors.length} racial problems:\n${rac.errors.map((e) => `  ${e}`).join('\n')}`);
+      sections.racials = rac.racials;
+    }
   }
   // Pets and totems the class spells bring: creatures of the world too.
   const petEntries = new Set<number>();
