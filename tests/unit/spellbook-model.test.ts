@@ -196,8 +196,11 @@ describe('the book’s cells', () => {
 
   it('lists only the learned lines, each at its highest rank', () => {
     const fb = lines.find((l) => l.line === 'Fireball')!;
-    expect(bookOf('Mage', 'humain', new Set())).toEqual([]);
-    const cells = bookOf('Mage', 'humain', new Set([fb.ranks[0].id, fb.ranks[1].id]));
+    // The « Général » tab also lists the hero's race's racials (Classic's, from the world), whatever the class has learned: they are not lines of the class.
+    const own = (cells: ReturnType<typeof bookOf>) => cells.filter((c) => !c.racial);
+    expect(own(bookOf('Mage', 'humain', new Set()))).toEqual([]);
+    expect(bookOf('Mage', 'humain', new Set()).length).toBeGreaterThan(0);
+    const cells = own(bookOf('Mage', 'humain', new Set([fb.ranks[0].id, fb.ranks[1].id])));
     expect(cells.map((c) => c.line.line)).toEqual(['Fireball']);
     expect(cells[0].spell.id).toBe(fb.ranks[1].id);
     expect(cells[0].sub).toBe('Rang 2');
@@ -225,7 +228,8 @@ describe('the book’s cells', () => {
     const g = new Game({ content: CONTENT, seed: 5, save: { ...save, level: 20 } });
     const kn = knownSet(g.player);
     const tabs = bookTabs(CONTENT, 'Mage', g.player.race, kn).filter((t) => t !== 'professions');
-    const got = tabs.flatMap((t) => bookCells(CONTENT, 'Mage', g.player.race, kn, [], t).map((c) => c.line.line));
+    const got = tabs.flatMap((t) => bookCells(CONTENT, 'Mage', g.player.race, kn, [], t).filter((c) => !c.racial).map((c) => c.line.line));
+    // (The racials are cells of « Général » too, but not lines of the class: left out of the count.)
     const want = linesFor(CONTENT, 'Mage').filter((l) => highestRank(l, kn) && (!l.races || l.races.includes(g.player.race))).map((l) => l.line);
     expect([...got].sort()).toEqual([...want].sort());
     expect(new Set(got).size).toBe(got.length);

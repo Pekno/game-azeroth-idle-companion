@@ -28,6 +28,12 @@ import { picksOfBuild, talentSetByName, talentsByName } from './helpers/talents.
  * effects from small fixtures laid on a copy of it.
  */
 
+/** The passives a unit holds that are not its race's racials (Classic's: a human's Spirit and weapon skills ride the same passive list). */
+const beyondRacials = (u: Unit, race: string) => {
+  const racial = new Set((CONTENT.racials[race] ?? []).flatMap((r) => (r.fx ?? []).map((e) => (e as { aura?: string }).aura)));
+  return (u.passives ?? []).filter((p) => !racial.has(p.aura));
+};
+
 function hero(cls: ClassId, level: number, talents: Record<number, number> = {}, content: Content = CONTENT): Game {
   const race = cls === 'Chasseur' ? 'orc' : 'humain';
   const g = new Game({ content, seed: 7, save: { ...trainedSave(content, { name: 'Testeur', race, cls }), level, equipment: dollOf(content, cls, level, 'blue'), talents } });
@@ -54,7 +60,7 @@ describe('the hero', () => {
     // (No share of talents by level: a hero who spent nothing deals and takes what their sheet says.)
     expect(none.stats.damageDone.all ?? 0).toBe(0);
     expect(none.stats.damageTaken.all ?? 0).toBe(0);
-    expect(none.passives ?? []).toHaveLength(0);
+    expect(beyondRacials(none, 'humain')).toHaveLength(0);
     expect(u.stats.damageDone.all ?? 0).toBe(0);
     expect(u.stats.crit).toBeCloseTo(none.stats.crit + 5, 5);
     expect(u.stats.parry).toBeCloseTo(none.stats.parry + 3, 5);
@@ -133,7 +139,7 @@ describe('everyone else', () => {
     const mage = { name: 'Jaina', cls: 'Mage' as ClassId, role: 'dps' as Role, level: 30 };
     const u = personUnit(c, { ...mage, race: 'humain', rotation: rotationFor('Mage', 'dps', 30, undefined, c) }, generateGear(c, mage, parK(30)));
     expect(u.stats.damageDone.all ?? 0).toBe(0);
-    expect(u.passives ?? []).toHaveLength(0);
+    expect(beyondRacials(u, 'humain')).toHaveLength(0);
   });
 
   it('a partner of the group takes the build in the fight and their shown life agrees', () => {

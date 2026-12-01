@@ -223,6 +223,8 @@ describe('the assets', () => {
     // The talents' icons and the trees'.
     for (const t of Object.values(CONTENT.talents)) icons.add(t.icon.toLowerCase());
     for (const t of CONTENT.talentTabs) icons.add(t.icon.toLowerCase());
+    // The races' racials (the creation screen and the character window draw them): client:pixelize keeps their icons.
+    for (const list of Object.values(CONTENT.racials)) for (const r of list) icons.add(r.icon.toLowerCase());
     expect(Object.keys(client.spells).sort()).toEqual([...icons].sort());
     // The rest spell's icon is the base's.
     expect(client.spells[REST_ICON]).toBeDefined();
