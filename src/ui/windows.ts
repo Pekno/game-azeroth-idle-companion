@@ -621,7 +621,7 @@ export function bindWindowClicks(app: App): void {
     // The guild window's tabs, and « Lancer le raid » (the guild's raid panel, the finder's raid tab).
     const gt = target.closest<HTMLElement>('[data-gtab]');
     if (gt) {
-      app.ui.guildTab = gt.dataset.gtab === 'raid' ? 'raid' : gt.dataset.gtab === 'recruit' ? 'recruit' : 'roster';
+      app.ui.guildTab = gt.dataset.gtab === 'raid' ? 'raid' : gt.dataset.gtab === 'recruit' ? 'recruit' : gt.dataset.gtab === 'rank' ? 'rank' : 'roster';
       renderGuild(app);
       return;
     }
@@ -652,6 +652,13 @@ export function bindWindowClicks(app: App): void {
     const gs = target.closest<HTMLElement>('[data-gsel]');
     if (gs) {
       app.ui.guildSel = app.ui.guildSel === gs.dataset.gsel ? null : gs.dataset.gsel!;
+      renderGuild(app, true);
+      return;
+    }
+    // « Classement »'s rows (not `data-rsel`, the recruit tab's).
+    const ks = target.closest<HTMLElement>('[data-ksel]');
+    if (ks) {
+      app.ui.rankSel = ks.dataset.ksel!;
       renderGuild(app, true);
       return;
     }

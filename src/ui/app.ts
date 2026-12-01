@@ -100,6 +100,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     questFold: false,
     guildSel: null,
     guildTab: 'roster',
+    rankSel: null,
     guildSort: null,
     recruitSel: null,
     recruitSort: null,

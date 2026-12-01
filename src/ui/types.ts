@@ -74,7 +74,9 @@ export interface UiState {
   /** Member picked in the guild's roster (the game's social frame acts on the picked one). */
   guildSel: string | null;
   /** The guild window's tab: its roster, or the weekly raid's panel. */
-  guildTab: 'roster' | 'recruit' | 'raid';
+  guildTab: 'roster' | 'recruit' | 'raid' | 'rank';
+  /** Guild picked in the guild's « Classement » tab (by name; null: the hero's guild, else the top). */
+  rankSel: string | null;
   /** The roster's sort (a click on a column header: ui/guild.ts), null for the roster's own order. */
   guildSort: GuildSort | null;
   /** Contact or applicant picked in the guild's « Recrutement » tab (by name). */
