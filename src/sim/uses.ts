@@ -47,9 +47,9 @@ export const isRoadLine = (line: string): boolean => line in CONFIG.mount.roadSp
 /** Whether a spell does something in a fight: any effect but a conjuring (nothing a fight plays). */
 const fights = (spell: SpellDef): boolean => spell.effects.some((e) => e.kind !== 'conjure' && e.kind !== 'conjureItem');
 
-/** A line's first-rank spell (the effects of a line don't change with its ranks), or null when the class lacks the line. */
+/** A line's first-rank spell (the effects of a line don't change with its ranks), or null when the class lacks the line (a racial active is a line too: content.racialLines). */
 function firstOf(content: Content, cls: ClassId, line: string): SpellDef | null {
-  const l = content.classSpells[cls]?.lines.find((x) => x.line === line);
+  const l = content.classSpells[cls]?.lines.find((x) => x.line === line) ?? content.racialLines?.[cls]?.[line];
   return l ? content.spells[l.ranks[0].id] ?? null : null;
 }
 
