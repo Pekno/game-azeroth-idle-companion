@@ -3,6 +3,7 @@ import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
 import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type TotemElement } from '../content/types.ts';
 import { setAutoBuffs, useItem } from './buffs.ts';
+import { cancelOrder, placeOrder } from './artisans.ts';
 import { chooseSpec, craftAdd, craftCancel, disenchantAdd, learnCraft, learnRecipe, trainRecipe, unlearnCraft } from './crafting.ts';
 import { buyEmissaryFood, buyEmissaryMantle, buyEmissaryRecipe, buyMerchantGood } from './goods.ts';
 import { talkCourted } from './rivals.ts';
@@ -191,6 +192,9 @@ export type Command =
   /** Enchanting: `craft` with a `slot` queues an enchantment on the piece worn there (`replace`: the player agreed to replace the one on it); `disenchant` queues a bag cell's item (the cast is at the Town). */
   | { type: 'disenchant'; bagIndex: number }
   | { type: 'craftCancel'; index: number | null }
+  /** A guild member's craft (sim/artisans.ts): `order` places an order with a member (the hero's reagents, the member's cast), `orderCancel` cancels one by its number, from anywhere. */
+  | { type: 'order'; member: string; recipe: string; slot?: SlotKey; replace?: boolean }
+  | { type: 'orderCancel'; seq: number }
   /** The emissary's recipes (only while the Town window is open): a recipe item at its rank and price (sim/goods.ts); and the goods vendor's reagents, tools and recipes (`n` lots). */
   | { type: 'buyRecipe'; item: string }
   | { type: 'buyGood'; item: string; n: number }
@@ -379,6 +383,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'craft': return craftAdd(g, c.recipe, c.n, SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined, c.replace === true);
     case 'disenchant': return disenchantAdd(g, c.bagIndex);
     case 'craftCancel': return craftCancel(g, c.index);
+    case 'order': return placeOrder(g, c.member, c.recipe, SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined, c.replace === true);
+    case 'orderCancel': return cancelOrder(g, c.seq);
     case 'buyRecipe': return buyEmissaryRecipe(g, c.item);
     case 'buyGood': return buyMerchantGood(g, c.item, c.n);
     case 'buyFood': return buyEmissaryFood(g, c.item, c.n);

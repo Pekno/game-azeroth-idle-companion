@@ -1,10 +1,15 @@
-import type { Content, CraftId, CraftSkillId } from '../content/types.ts';
+import type { Content, CraftId, CraftSkillId, RecipeDef } from '../content/types.ts';
 import { CRAFTS } from '../content/types.ts';
 import { CONFIG } from './config.ts';
-import { craftDef, craftEnabled } from './crafting.ts';
+import { cdText, craftDef, craftEnabled, enchantBlock, recipeById, recipesOf, shadeAt, skillUpChance, trainTerms } from './crafting.ts';
 import type { Game } from './game.ts';
+import { available } from './guild.ts';
+import { instantiate } from './loot-table.ts';
+import { addBag, countOf, itemCount, removeItems } from './player.ts';
 import { levelCap, levelSkill, mateProfessions } from './professions.ts';
+import { bagRoom } from './road.ts';
 import { fnv1a, Rng } from './rng.ts';
+import type { CraftOrder, GuildMember, SlotKey } from './types.ts';
 
 /*
  * The guild's crafters (issue #2). Every person of the world has 0 to 2 crafts, from the hash of their name alone (`craft:<name>`: nothing is drawn on a stream,
@@ -110,3 +115,181 @@ export function paceWord(m: { pace?: number }): 'vite' | 'normalement' | 'lentem
   return m.pace >= A.paceWords.fast ? 'vite' : m.pace <= A.paceWords.slow ? 'lentement' : 'normalement';
 }
 
+
+/* ---------- orders: the hero's reagents, a member's cast ---------- */
+
+const itemName = (g: Game, id: string): string => g.content.items[id]?.name ?? id;
+
+/**
+ * A member knows a recipe: its craft is theirs, and it is the craft's start, a trainer's or master's row whose skill and level they meet, or one the hero gave them
+ * (`recipes`); a specialization it asks is theirs (or the one a master specialization comes after, as the hero's `specOk`).
+ */
+export function memberKnows(g: Game, m: GuildMember, r: RecipeDef): boolean {
+  if (!craftEnabled(r.craft) || craftSkillOf(m, r.craft) <= 0) return false;
+  if (r.spec) {
+    const have = personSpec(g.content, m, r.craft);
+    if (have === null || !(have === r.spec || CONFIG.crafting.specs[have]?.needs === r.spec)) return false;
+  }
+  if (r.source.kind === 'start') return true;
+  if (m.recipes?.includes(r.id)) return true;
+  const t = trainTerms(r);
+  return !!t && craftSkillOf(m, r.craft) >= t.skill && m.level >= t.level;
+}
+
+/** The members who can make a recipe. */
+export const craftersOf = (g: Game, r: RecipeDef): GuildMember[] => g.members.filter((m) => memberKnows(g, m, r));
+
+/** The recipes of a craft that make something and that at least one member knows, easiest first. */
+export const guildRecipes = (g: Game, craft: CraftId): RecipeDef[] => recipesOf(g.content, craft).filter((r) => (r.product || r.enchant) && g.members.some((m) => memberKnows(g, m, r)));
+
+/** The reagents (not the tools: the crafter carries their own) the bags lack for one cast, « 2 × Fiery Core », or ''. */
+const missingReagents = (g: Game, r: RecipeDef): string =>
+  r.reagents.filter((x) => itemCount(g.player, x.item) < x.count).map((x) => `${x.count - itemCount(g.player, x.item)} × ${itemName(g, x.item)}`).join(', ');
+
+/** Why an order can't be placed now (null: it can), in this order: who and what, the member's recipes, their one order, the 10 rows, the reagents, the enchantment's piece. */
+export function orderBlock(g: Game, name: string, recipeId: string, slot?: SlotKey | null, replace = false): string | null {
+  const m = g.member(name);
+  const r = recipeById(g.content, recipeId);
+  if (!m) return 'Ce membre n’est pas dans ta guilde.';
+  if (!r) return 'Cette recette n’existe pas.';
+  if (!r.product && !r.enchant) return 'Cette recette ne fabrique pas encore d’objet.';
+  if (!memberKnows(g, m, r)) return `${m.name} ne connaît pas cette recette.`;
+  const orders = g.player.craftOrders;
+  if (orders.some((o) => o.member === name && (o.state === 'cast' || o.state === 'ready'))) return `${m.name} a déjà une commande en cours.`;
+  if (orders.filter((o) => o.state !== 'done').length >= A.orders.max) return `Tu as trop de commandes (${A.orders.max}).`;
+  const lack = missingReagents(g, r);
+  if (lack) return `Il te manque : ${lack}.`;
+  if (r.enchant) return enchantBlock(g, r, slot ?? null, replace);
+  return null;
+}
+
+/** « Commander » (the `order` command): the reagents leave the bags, the member begins the cast. */
+export function placeOrder(g: Game, name: string, recipeId: string, slot?: SlotKey, replace = false): boolean {
+  const why = orderBlock(g, name, recipeId, slot, replace);
+  if (why) {
+    g.say(why, 'red');
+    return false;
+  }
+  const p = g.player;
+  const r = recipeById(g.content, recipeId)!;
+  for (const x of r.reagents) removeItems(p, x.item, x.count);
+  if (p.craftOrders.length >= A.orders.max) p.craftOrders.splice(p.craftOrders.findIndex((o) => o.state === 'done'), 1);
+  p.craftOrders.push({ seq: ++p.orderSeq, member: name, recipe: r.id, reagents: r.reagents.map((x) => ({ item: x.item, count: x.count })), t: 0, state: 'cast', ...(r.enchant && slot ? { slot } : {}), ...(r.enchant && replace ? { replace: true } : {}) });
+  g.say(`Commande passée à ${name} : ${r.name}.`, 'gold');
+  g.touch('save', 'inventory', 'shop', 'guild');
+  return true;
+}
+
+/** The cast of an order ends: the product's count is drawn on the order's own branch of `rng.craft` (the stream itself is never advanced), then one skill-up draw. */
+function finishOrder(g: Game, o: CraftOrder, m: GuildMember, r: RecipeDef): void {
+  const rng = g.rng.craft.branch(fnv1a(`order:${o.member}:${o.recipe}:${o.seq}`));
+  const prod = r.product;
+  if (prod) o.n = prod.max && prod.max > prod.count ? prod.count + rng.int(prod.max - prod.count + 1) : prod.count;
+  const skill = craftSkillOf(m, r.craft);
+  const mine = r.craft === 'smelting' ? undefined : m.crafts?.[r.craft];
+  if (mine !== undefined && mine < Math.min(levelCap(m.level), SKILL_CAP)) {
+    const chance = skillUpChance(shadeAt(skill, r));
+    if (chance > 0 && rng.int(1000) < chance) m.crafts![r.craft as CraftSkillId] = Math.min(Math.min(levelCap(m.level), SKILL_CAP), Math.floor(mine) + 1);
+  }
+  if (r.cooldownMs) (m.craftCds ??= {})[r.id] = r.cooldownMs;
+  o.state = 'ready';
+  g.say(`[Guilde] ${m.name} : ta commande est prête (${r.name}), je te la donne en ville.`, 'guild', 'guild');
+  g.touch('save', 'guild', 'shop');
+}
+
+/** Each tick: an order advances while its member is available and the recipe is not on their cooldown, and ends at the recipe's own cast time. */
+export function ordersStep(g: Game, dt: number): void {
+  const orders = g.player.craftOrders;
+  if (!orders.some((o) => o.state === 'cast')) return;
+  for (const o of orders) {
+    if (o.state !== 'cast') continue;
+    const m = g.member(o.member);
+    const r = recipeById(g.content, o.recipe);
+    if (!m || !r) {
+      o.state = 'back';
+      o.why = 'gone';
+      continue;
+    }
+    if (!available(m) || (m.craftCds?.[o.recipe] ?? 0) > 0) continue;
+    o.t += dt;
+    if (o.t >= r.castMs) finishOrder(g, o, m, r);
+  }
+}
+
+/** An order as the window says it: the state's word and, as text, why it waits or what it is. */
+export function orderStatus(g: Game, o: CraftOrder): { state: 'En cours' | 'Prête' | 'Livrée' | 'Annulée'; note: string } {
+  if (o.state === 'done') return { state: 'Livrée', note: '' };
+  if (o.state === 'back') return { state: 'Annulée', note: 'réactifs rendus en ville' };
+  if (o.state === 'ready') return { state: 'Prête', note: '' };
+  const m = g.member(o.member);
+  if (!m) return { state: 'En cours', note: `${o.member} n’est plus dans la guilde` };
+  if (!m.online) return { state: 'En cours', note: `${m.name} est hors ligne` };
+  if (m.busy) return { state: 'En cours', note: `${m.name} est en donjon` };
+  if (m.train) return { state: 'En cours', note: `${m.name} est à l’entraînement` };
+  const cd = m.craftCds?.[o.recipe] ?? 0;
+  if (cd > 0) return { state: 'En cours', note: `recharge : encore ${cdText(cd)}` };
+  return { state: 'En cours', note: '' };
+}
+
+/** The stacks fit in the bags: space in stacks of the same item, then free cells. */
+export function stacksFit(g: Game, list: ReadonlyArray<{ item: string; count: number }>): boolean {
+  const p = g.player;
+  let free = bagRoom(g) - p.bag.length;
+  for (const x of list) {
+    const size = Math.max(1, g.content.items[x.item]?.stack ?? 1);
+    const space = p.bag.reduce((s, it) => s + (it.id === x.item ? Math.max(0, size - countOf(it)) : 0), 0);
+    const more = x.count - space;
+    if (more > 0) free -= Math.ceil(more / size);
+    if (free < 0) return false;
+  }
+  return true;
+}
+
+/** Puts an order's reagents back in the bags (the caller checked they fit). */
+export function giveBack(g: Game, o: CraftOrder): void {
+  for (const x of o.reagents) {
+    const it = instantiate(g.content, x.item);
+    if (!it) continue;
+    if (x.count > 1) it.count = x.count;
+    addBag(g, it, true);
+  }
+  g.touch('inventory', 'save', 'shop');
+}
+
+/** « Annuler » (the `orderCancel` command): a cast gives the reagents back at once when they fit, else at the next Town visit; a delivered row is removed; a made one waits in town. */
+export function cancelOrder(g: Game, seq: number): boolean {
+  const orders = g.player.craftOrders;
+  const o = orders.find((x) => x.seq === seq);
+  if (!o) return false;
+  if (o.state === 'ready') {
+    g.say('Elle est déjà fabriquée : elle t’attend en ville.', 'red');
+    return false;
+  }
+  if (o.state === 'done') orders.splice(orders.indexOf(o), 1);
+  else if (o.state === 'cast') {
+    if (stacksFit(g, o.reagents)) {
+      giveBack(g, o);
+      orders.splice(orders.indexOf(o), 1);
+      g.say(`Commande annulée : tes réactifs te sont rendus (${recipeById(g.content, o.recipe)?.name ?? o.recipe}).`, 'dim');
+    } else {
+      o.state = 'back';
+      o.why = 'cancel';
+      g.say('Commande annulée : tes réactifs te seront rendus en ville.', 'dim');
+    }
+  } else return false;
+  g.touch('save', 'shop', 'guild');
+  return true;
+}
+
+/** A member is gone (kicked, rejected, left): their orders still under way become `back`, the reagents wait for the Town. */
+export function ordersOfGone(g: Game, name: string): void {
+  let n = 0;
+  for (const o of g.player.craftOrders) {
+    if (o.member !== name || (o.state !== 'cast' && o.state !== 'ready')) continue;
+    o.state = 'back';
+    o.why = 'gone';
+    n++;
+    g.say(`La commande passée à ${name} est annulée : tes réactifs te seront rendus en ville.`, 'red');
+  }
+  if (n) g.touch('save', 'shop', 'guild');
+}

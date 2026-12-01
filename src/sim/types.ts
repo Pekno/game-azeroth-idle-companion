@@ -43,6 +43,8 @@ export interface CraftOrder {
   t: number;
   /** `cast` under way, `ready` made and waiting for the Town, `done` delivered, `back` the reagents wait to be returned. */
   state: 'cast' | 'ready' | 'done' | 'back';
+  /** The product's count, drawn when the cast ends (a ranged product). */
+  n?: number;
   slot?: SlotKey;
   replace?: boolean;
   why?: 'gone' | 'cancel' | 'failed';
