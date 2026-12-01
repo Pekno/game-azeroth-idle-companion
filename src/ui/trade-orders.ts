@@ -1,8 +1,8 @@
 import { itemIcon, professionIcon, type Art } from '../assets/index.ts';
 import { CRAFTS, type CraftId, type RecipeDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
-import { CATEGORIES, categoryOf, cdText, CRAFT_NAME, craftEnabled, craftsOf, recipeById, type Category } from '../sim/crafting.ts';
-import { craftersOf, craftSkillOf, guildRecipes, orderBlock, orderStatus } from '../sim/artisans.ts';
+import { CATEGORIES, categoryOf, cdText, CRAFT_NAME, craftEnabled, craftName, craftsOf, recipeById, recipeOfItem, type Category } from '../sim/crafting.ts';
+import { craftersOf, craftSkillOf, guildRecipes, learnersOf, memberKnows, orderBlock, orderStatus } from '../sim/artisans.ts';
 import { enchantOf } from '../sim/enchant.ts';
 import { available } from '../sim/guild.ts';
 import type { Game } from '../sim/game.ts';
@@ -80,10 +80,63 @@ function headHTML(app: App, craft: CraftId): string {
   );
 }
 
+/** The recipe items of the bags, each with its recipe: what « Plans à confier » lists. */
+export function giveRows(g: Game): Array<{ index: number; item: { id: string; name: string }; recipe: RecipeDef; learners: GuildMember[] }> {
+  const out: ReturnType<typeof giveRows> = [];
+  g.player.bag.forEach((it, index) => {
+    const r = it.id ? recipeOfItem(g.content, it.id) : null;
+    if (r && it.id && craftEnabled(r.craft) && r.craft !== 'smelting') out.push({ index, item: { id: it.id, name: it.name }, recipe: r, learners: learnersOf(g, r, it.id) });
+  });
+  return out;
+}
+
+/** What nobody can learn it says: the craft and the skill the guild lacks, or that the recipe is known already. */
+function nobodyText(g: Game, r: RecipeDef): string {
+  if (g.members.some((m) => memberKnows(g, m, r))) return 'Tous tes artisans de ce métier la connaissent déjà.';
+  return `Aucun artisan de ta guilde : il faut ${craftName(r.craft)} ${r.skill}${r.spec ? ' et la bonne spécialisation' : ''}.`;
+}
+
+/** The « Plans à confier » view: each recipe item of the bags, who can learn it and « Confier ». */
+function giveFramed(app: App, f: Art): string {
+  const g = app.game;
+  const A = f.areas;
+  const rows = giveRows(g);
+  const list = rows.length
+    ? rows
+        .map((x) => {
+          const pick = app.ui.giveTo[x.index];
+          const who = x.learners.find((m) => m.name === pick) ?? x.learners[0];
+          const body = x.learners.length
+            ? `<div class="tdsub">Peut l’apprendre : <select class="tgive" data-i="${x.index}" aria-label="Artisan">${x.learners.map((m) => `<option value="${esc(m.name)}"${m.name === who.name ? ' selected' : ''}>${esc(m.name)} · ${craftSkillOf(m, x.recipe.craft)}</option>`).join('')}</select></div>`
+            : `<div class="tdsub" style="color:#ff7a6e">${esc(nobodyText(g, x.recipe))}</div>`;
+          const btn = x.learners.length ? `<button class="tx" data-act="giveRecipe" data-i="${x.index}" data-member="${esc(who.name)}">Confier</button>` : '';
+          return (
+            `<div class="tdis"><div class="tdn"><div class="tn">${esc(x.item.name)}</div><div class="tdsub">${esc(x.recipe.name)} · ${esc(craftName(x.recipe.craft))} ${x.recipe.skill}</div>${body}</div>${btn}</div>`
+          );
+        })
+        .join('')
+    : `<div class="tnone">Aucun plan, patron ni recette dans tes sacs. L’émissaire d’une faction en vend, selon ta réputation.</div>`;
+  const wide: [number, number, number, number] = [A.list[0], A.list[1], A.reagents[0] + A.reagents[2] - A.list[0], A.list[3]];
+  const tabs = `<div class="ftabs" role="tablist" style="top:${f.height * FRAME_K - 9}px">${craftsOf(g).map((c) => `<button class="cat ftab" data-ttab="${c}" role="tab" aria-selected="false">${esc(CRAFT_NAME[c])}</button>`).join('')}${guildTab(g, true)}</div>`;
+  return (
+    ringImg(professionIcon(rosterCrafts(g)[0]), A.portrait) +
+    frameImg(f) +
+    frameTitle(A.title, 'Fabrication : plans à confier') +
+    frameClose('wTrade', A.close) +
+    `<div class="thead" style="${at(A.head)}"><span class="tname">Plans à confier</span></div>` +
+    `<div class="qscroll tdisview" style="${at(wide)}">` +
+    `<div class="tline tnote">L’objet est consommé : l’artisan connaît la recette pour de bon, et ses commandes s’ouvrent. Une recette ne s’apprend qu’une fois par artisan.</div>` +
+    `<div class="tsub">Dans tes sacs</div>${list}</div>` +
+    wellButton(A.button4, 'Recettes', 'data-act="tradeView" data-v="recipes"') +
+    tabs
+  );
+}
+
 function listHTML(app: App, rows: RecipeDef[], sel: RecipeDef | null): string {
   const g = app.game;
-  if (!rows.length) return `<div class="tnone">${app.ui.tradeMakeable ? 'Tes sacs ne permettent de commander rien de ce filtre.' : 'Aucune recette de ce filtre chez tes artisans.'}</div>`;
-  let out = '';
+  const give = `<button class="trow tdisbtn" data-act="tradeView" data-v="give"><img class="px" src="${professionIcon(craftOf(app))}" width="16" height="16" alt=""><span class="tn">Plans à confier…</span><span class="tc has">(${giveRows(g).length})</span></button>`;
+  if (!rows.length) return give + `<div class="tnone">${app.ui.tradeMakeable ? 'Tes sacs ne permettent de commander rien de ce filtre.' : 'Aucune recette de ce filtre chez tes artisans.'}</div>`;
+  let out = give;
   for (const cat of CATEGORIES as readonly Category[]) {
     const inCat = rows.filter((r) => categoryOf(g.content, r) === cat);
     if (!inCat.length) continue;
@@ -141,6 +194,7 @@ function reagentsBox(app: App, r: RecipeDef, m: GuildMember | null, others: Guil
 
 /** The window's HTML for the « Guilde » tab (ui/trade.ts tradeFramed). */
 export function guildFramed(app: App, f: Art): string {
+  if (app.ui.tradeView === 'give') return giveFramed(app, f);
   const g = app.game;
   const A = f.areas;
   const craft = craftOf(app);
@@ -191,6 +245,13 @@ export function bindGuildTab(app: App, el: HTMLElement, redraw: () => void): voi
     app.ui.tradeSel = null;
     app.ui.tradeFilter = 'all';
   });
+  el.querySelectorAll<HTMLSelectElement>('select.tgive').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      app.ui.giveTo[Number(sel.dataset.i)] = sel.value;
+      redraw();
+    });
+    sel.addEventListener('keydown', (e) => e.stopPropagation());
+  });
   bind('tcrafter', (v) => {
     app.ui.tradeCrafter = v;
   });
@@ -208,6 +269,10 @@ export function guildClick(app: App, a: HTMLElement, redraw: () => void): boolea
       app.send({ type: 'orderCancel', seq: Number(d.seq) });
       redraw();
       return true;
+    case 'giveRecipe':
+      app.send({ type: 'giveRecipe', bagIndex: Number(d.i), member: d.member! });
+      redraw();
+      return true;
     case 'orderWant':
       if (d.recipe) app.send({ type: 'orderWant', recipe: d.recipe, on: d.on === '1' });
       redraw();
@@ -221,6 +286,7 @@ export function guildClick(app: App, a: HTMLElement, redraw: () => void): boolea
 export function openGuildTab(app: App, craft: CraftId, member: string): void {
   app.ui.tradeGuild = true;
   app.ui.tradeGuildCraft = craft;
+  app.ui.tradeView = 'recipes';
   app.ui.tradeCrafter = member;
   app.ui.tradeSel = null;
   app.ui.tradeFilter = 'all';

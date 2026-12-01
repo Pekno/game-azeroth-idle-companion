@@ -115,6 +115,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     tradeGuild: false,
     tradeGuildCraft: null,
     tradeCrafter: null,
+    giveTo: {},
     tradeSel: null,
     tradeFilter: 'all',
     tradeMakeable: false,
@@ -191,7 +192,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   /** The summary of an absence, and its one gold line in the chat. */
   function offlineDone(r: OfflineReport): void {
     lastOffline = r;
-    appendChat(offlineChat(r), 'gold');
+    appendChat(offlineChat(r, game.content), 'gold');
     showOfflineSummary(app, r, hideVeil);
     veil = 'offline';
   }

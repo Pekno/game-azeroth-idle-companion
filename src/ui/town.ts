@@ -36,6 +36,7 @@ import {
 } from '../sim/crafting.ts';
 import { buffOf, buffText, isFoodOnly, restoration } from '../sim/buffs.ts';
 import { enchantText } from '../sim/enchant.ts';
+import { learnersOf } from '../sim/artisans.ts';
 import { emissaryFood, emissaryFoodBlock, emissaryMantleBlock, emissaryMantles, emissaryRecipeBlock, emissaryRecipes, merchantGoodBlock, merchantGoods as crafterGoods, merchantRecipes } from '../sim/goods.ts';
 import { mountBlock, mountDiscount, mountName, mountPrice } from '../sim/mount.ts';
 import { repRank } from '../sim/rep.ts';
@@ -737,17 +738,19 @@ function recipeRows(g: Game, factionId: string): string {
     const mineCraft = craftActive(g, x.recipe.craft);
     const block = emissaryRecipeBlock(g, x.good.item);
     const spec = x.recipe.spec ? ` · ${esc(craftSpecName(g.content, x.recipe.craft, x.recipe.spec))}` : '';
+    const learners = mineCraft ? [] : learnersOf(g, x.recipe, x.good.item);
+    const forMember = learners.length ? `Pour ${esc(learners[0].name)} (${esc(craftName(x.recipe.craft))} ${x.recipe.skill}) : à lui confier dans Fabrication, onglet Guilde.` : '';
     const row = townRow({
       icon: `<img class="px" data-mtip="${x.good.item}" style="width:32px;height:32px" src="${itemIcon(x.item)}" alt="">`,
       title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">Dès ${esc(rank.name)}</span> <span class="tpill${mineCraft && craftState(g, x.recipe.craft)!.skill >= x.recipe.skill ? ' ok' : ''}">${esc(craftName(x.recipe.craft))} ${x.recipe.skill}</span>`,
-      what: `${makes(g, x.recipe)}${spec}.${mineCraft ? '' : ` Il te faut ${esc(craftName(x.recipe.craft))}.`}`,
+      what: `${makes(g, x.recipe)}${spec}.${mineCraft ? '' : forMember ? ` ${forMember}` : ` Il te faut ${esc(craftName(x.recipe.craft))}.`}`,
       price: x.price,
       act: 'buyRecipe',
       attrs: ` data-item="${x.good.item}"`,
       block,
-      sayBlock: ok && mineCraft,
+      sayBlock: ok && (mineCraft || learners.length > 0),
     });
-    return mineCraft ? row : row.replace('class="rrow"', 'class="rrow off"');
+    return mineCraft || learners.length ? row : row.replace('class="rrow"', 'class="rrow off"');
   });
   return `<div class="tsec">Recettes</div>${rows.join('')}`;
 }
