@@ -27,6 +27,7 @@ import { $, artImg, at, bagMoney, esc, FRAME_K, frameImg, QC, wearCls } from './
 import { microDots, renderBagStrip, renderBar } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
+import { shownMonth } from './calendar.ts';
 import { startRaidFromUi } from './raid.ts';
 import { rel, screenH, screenW } from './screen.ts';
 import { bookClick, spellbookFramed } from './spellbook.ts';
@@ -636,7 +637,8 @@ export function bindWindowClicks(app: App): void {
     // The guild window's tabs, and « Lancer le raid » (the guild's raid panel, the finder's raid tab).
     const gt = target.closest<HTMLElement>('[data-gtab]');
     if (gt) {
-      app.ui.guildTab = gt.dataset.gtab === 'raid' ? 'raid' : gt.dataset.gtab === 'recruit' ? 'recruit' : gt.dataset.gtab === 'rank' ? 'rank' : 'roster';
+      app.ui.guildTab = gt.dataset.gtab === 'calendar' ? 'calendar' : gt.dataset.gtab === 'recruit' ? 'recruit' : gt.dataset.gtab === 'rank' ? 'rank' : 'roster';
+      if (app.ui.guildTab === 'calendar') Object.assign(app.ui, { calMonth: null, calDay: null, calView: 'day' });
       renderGuild(app);
       return;
     }
@@ -667,6 +669,23 @@ export function bindWindowClicks(app: App): void {
     const rg = target.closest<HTMLButtonElement>('[data-raidgo]');
     if (rg) {
       if (!rg.disabled) startRaidFromUi(app, rg.dataset.raidgo!);
+      return;
+    }
+    // The calendar tab: « ‹ » and « › » page the month, a day picks itself (the month shown stays, a neighbour's day included).
+    const cm = target.closest<HTMLElement>('[data-calmonth]');
+    if (cm) {
+      const cur = shownMonth(app);
+      const i = cur.y * 12 + cur.m + Number(cm.dataset.calmonth);
+      app.ui.calMonth = { y: Math.floor(i / 12), m: i % 12 };
+      renderGuild(app, true);
+      return;
+    }
+    const cd = target.closest<HTMLElement>('[data-calday]');
+    if (cd) {
+      app.ui.calMonth = shownMonth(app);
+      app.ui.calDay = cd.dataset.calday!;
+      app.ui.calView = 'day';
+      renderGuild(app, true);
       return;
     }
     const gs = target.closest<HTMLElement>('[data-gsel]');

@@ -5,7 +5,7 @@ import { questDoorOf } from '../sim/attunement.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { className } from '../sim/hero.ts';
-import { gsText, lockFor, lockedOut, nextRaid, raidBlock, raidReadiness, seatsText, shadowSeatWanted, type RaidRun } from '../sim/raid.ts';
+import { gsText, lockFor, lockedOut, raidBlock, raidReadiness, seatsText, shadowSeatWanted, type RaidRun } from '../sim/raid.ts';
 import { thousands } from '../sim/text.ts';
 import { isoWeekAt } from '../sim/calendar.ts';
 import type { ClassId } from '../sim/types.ts';
@@ -101,21 +101,11 @@ export function raidList(app: App): string {
   return `<p class="rintro">${intro}</p>${g.content.raids.map((r) => raidCard(app, r, wk)).join('')}`;
 }
 
-/** The guild window's « Raid » panel: the next raid, its readiness and lock, the loot rule (the standings are the pane's: dkpPane). */
-export function guildRaidPanel(app: App): string {
-  const g = app.game;
-  const p = g.player;
-  if (!p.guild.founded) return '<div class="gnone">Fonde ta guilde pour lancer des raids : ses membres en ligne y prennent les places.</div>';
-  const wk = thisWeek();
-  // The world has its seven raids: there is always a next one.
-  const raid = nextRaid(g, wk)!;
-  const rule = p.guild.lootRule;
-  const head = `<div class="rhead"><b>Prochain raid : ${esc(raid.name)}</b><span>${raid.size} joueurs · ${foughtBosses(raid)} boss</span></div><div class="rline">${lockLine(g, raid, wk)}</div>${doorLines(g, raid)}${readinessLines(g, raid)}`;
-  const why = raidBlock(g, raid, wk);
-  const go = `<div class="rgo"><button class="btn red" data-raidgo="${esc(raid.id)}"${why ? ` disabled title="${esc(why)}"` : ''}>Lancer le raid</button>${why ? `<span class="rwhy">${esc(why)}</span>` : ''}</div>`;
+/** The loot rule's selector (the guild window's calendar pane, always its last line). */
+export function lootRuleSelect(app: App): string {
+  const rule = app.game.player.guild.lootRule;
   const ruleTip = `${lootRuleTip('dkp')} ${lootRuleTip('master')}`;
-  const sel = `<label class="rrule" title="${esc(ruleTip)}">Butin de raid : <select class="sel" id="glootrule"><option value="dkp"${rule === 'dkp' ? ' selected' : ''}>DKP</option><option value="master"${rule === 'master' ? ' selected' : ''}>Maître du butin</option></select></label>`;
-  return `<div class="rpanel">${head}${go}${sel}</div>`;
+  return `<label class="rrule" title="${esc(ruleTip)}">Butin de raid : <select class="sel" id="glootrule"><option value="dkp"${rule === 'dkp' ? ' selected' : ''}>DKP</option><option value="master"${rule === 'master' ? ' selected' : ''}>Maître du butin</option></select></label>`;
 }
 
 /** The guild window's « Raid » pane: the DKP standings of the whole roster (the hero's line first, in gold, then the most points), or under the master looter rule what the rule means. */

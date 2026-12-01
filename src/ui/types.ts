@@ -73,10 +73,14 @@ export interface UiState {
   helpSel?: number;
   /** Member picked in the guild's roster (the game's social frame acts on the picked one). */
   guildSel: string | null;
-  /** The guild window's tab: its roster, or the weekly raid's panel. */
-  guildTab: 'roster' | 'recruit' | 'raid' | 'rank';
+  /** The guild window's tab: its roster, the recruits, the raid nights' calendar, or the ranking. */
+  guildTab: 'roster' | 'recruit' | 'calendar' | 'rank';
   /** Guild picked in the guild's « Classement » tab (by name; null: the hero's guild, else the top). */
   rankSel: string | null;
+  /** The calendar tab: the month shown (null: the picked day's), the day picked (a local date « 2026-12-02 », null: today's or the next event's) and what the pane shows. */
+  calMonth: { y: number; m: number } | null;
+  calDay: string | null;
+  calView: 'day' | 'form' | 'dkp';
   /** The guild window's profession filter (a gathering profession's or a craft's id; null: everyone), shared by the roster and the « Recrutement » tab. */
   guildProf: string | null;
   /** The roster's sort (a click on a column header: ui/guild.ts), null for the roster's own order. */
