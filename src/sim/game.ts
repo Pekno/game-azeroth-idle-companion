@@ -26,7 +26,7 @@ import { rollsStep, type Roll } from './loot.ts';
 import { lootStep, type LootPile } from './loot-window.ts';
 import { runStep, type Run } from './run.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
-import type { GuildMember, Mate, Player, Role, Settings } from './types.ts';
+import type { GuildMember, Mate, MissedNight, Player, Role, Settings } from './types.ts';
 import { createZone, zoneGroupInit, zoneStep, type ZoneState } from './zone.ts';
 
 export interface GameInit {
@@ -80,6 +80,10 @@ export class Game {
    * clock itself; 0 until told (headless runs), which the window shows as « — ».
    */
   clock = 0;
+  /** The raid night under way (sim/calendar.ts `calendarClock`): its event, its raid and the members who signed up, who are online. Not saved. */
+  night: { id: number; raidId: string; names: ReadonlySet<string> } | null = null;
+  /** The nights that passed unplayed since the catch-up began (the return summary reads them). Not saved. */
+  missed: MissedNight[] = [];
   tick = 0;
   mode: 'zone' | 'dungeon' = 'zone';
 

@@ -1,5 +1,5 @@
 import { buyBag, setAutoBag } from './bags.ts';
-import { cancelEvent, planEvent } from './calendar.ts';
+import { calendarClock, cancelEvent, planEvent } from './calendar.ts';
 import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
 import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type TotemElement } from '../content/types.ts';
@@ -438,6 +438,7 @@ export function applyCommand(g: Game, c: Command): unknown {
           }
         }
         if (dated) g.touch('achievements', 'save');
+        calendarClock(g);
       }
       return;
   }

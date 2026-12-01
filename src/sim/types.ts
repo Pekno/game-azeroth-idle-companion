@@ -473,6 +473,17 @@ export interface CalendarEvent {
   missed?: true;
 }
 
+/** A night (or a weekly series of them) that passed unplayed: the chat's gold line and the return summary's (transient, Game.missed). */
+export interface MissedNight {
+  raidId: string;
+  /** The first missed occurrence's instant and offset. */
+  at: number;
+  tz: number;
+  /** How many occurrences were missed. */
+  n: number;
+  repeat: boolean;
+}
+
 /** The hero's calendar, saved (Player.calendar). */
 export interface CalendarSave {
   nextId: number;

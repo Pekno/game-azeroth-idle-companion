@@ -4,7 +4,7 @@ import type { Game } from './game.ts';
 import { paceOf } from './guild.ts';
 import { lockedOut } from './raid.ts';
 import { fnv1a } from './rng.ts';
-import type { CalendarEvent, GuildMember } from './types.ts';
+import type { CalendarEvent, GuildMember, MissedNight } from './types.ts';
 
 /*
  * The guild calendar (issue #7): raid nights planned on real dates. Pure: the instants and the local offset come in through
@@ -111,4 +111,118 @@ export function cancelEvent(g: Game, id: number): boolean {
   cal.events.splice(i, 1);
   g.touch('guild', 'save');
   return true;
+}
+
+const DAYS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+const local = (ms: number, tz: number): Date => new Date(ms + tz * 60_000);
+const two = (n: number): string => String(n).padStart(2, '0');
+
+/** « 21:00 » of the event's local hour. */
+export function hourText(at: number, tz: number): string {
+  const d = local(at, tz);
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+}
+
+/** « mer. 25 nov. » (the local date; day names are shortened to three letters). */
+export function dateText(at: number, tz: number): string {
+  const d = local(at, tz);
+  return `${DAYS[d.getUTCDay()].slice(0, 3)}. ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/** « mercredi » of the event's local day (for « chaque mercredi »). */
+export function weekdayText(at: number, tz: number): string {
+  return DAYS[local(at, tz).getUTCDay()];
+}
+
+/** The line of a missed night or series, said in the chat and in the return summary (without the « Calendrier : » lead). */
+export function missedText(g: Game, m: MissedNight): string {
+  const name = raidOf(g, m.raidId)?.name ?? m.raidId;
+  if (m.repeat && m.n > 1) return `${name}, chaque ${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué ×${m.n}`;
+  return `${name}, ${dateText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué`;
+}
+
+/**
+ * The calendar's clock, run by every `clock` command: the nights whose window ended are rolled over (missed unless done; a weekly
+ * one plans its next occurrence), the old ones are pruned, and the night under way (its signed-up members online) is set. Pure of
+ * the wall clock: only `g.clock` is read, so a clock going backwards changes nothing already settled.
+ */
+export function calendarClock(g: Game): void {
+  const cal = g.player.calendar;
+  const now = g.clock;
+  if (now <= 0) return;
+  // (a) roll over: the windows that ended are missed unless the raid was started in them
+  const ended = cal.events.filter((e) => !e.missed && e.at + C.windowMs <= now && !(e.done && !e.repeat));
+  for (const ev of ended) {
+    if (ev.done) continue;
+    ev.missed = true;
+    g.touch('save', 'guild');
+  }
+  const news: CalendarEvent[] = [];
+  for (const ev of ended) {
+    if (!ev.repeat) {
+      const m: MissedNight = { raidId: ev.raidId, at: ev.at, tz: ev.tz, n: 1, repeat: false };
+      g.missed.push(m);
+      g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
+      continue;
+    }
+    delete ev.repeat;
+    // The first occurrence whose window is not over: the skipped ones are counted, not stored.
+    let k = 1;
+    while (ev.at + k * 7 * DAY + C.windowMs <= now) k++;
+    const n = ev.done ? k - 1 : k;
+    if (n > 0) {
+      const m: MissedNight = { raidId: ev.raidId, at: ev.done ? ev.at + 7 * DAY : ev.at, tz: ev.tz, n, repeat: true };
+      g.missed.push(m);
+      g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
+    }
+    const next: CalendarEvent = { id: cal.nextId, kind: 'raid', raidId: ev.raidId, at: ev.at + k * 7 * DAY, tz: ev.tz, weekId: '', repeat: true };
+    next.weekId = isoWeekAt(next.at, next.tz);
+    const raid = raidOf(g, ev.raidId);
+    const taken = [...cal.events, ...news].some((e) => localDay(e) === localDay(next));
+    if (!raid || taken || cal.events.length + news.length >= C.maxEvents) {
+      g.say(`Calendrier : la série ${raid?.name ?? ev.raidId} s’arrête.`, 'gold');
+      continue;
+    }
+    cal.nextId++;
+    news.push(next);
+  }
+  if (news.length) {
+    cal.events.push(...news);
+    g.touch('save', 'guild');
+  }
+  // (c) prune
+  const kept = cal.events.filter((e) => !(e.at + C.windowMs <= now - C.keepMs && (e.missed || e.done)));
+  if (kept.length !== cal.events.length) {
+    cal.events.splice(0, cal.events.length, ...kept);
+    g.touch('save', 'guild');
+  }
+  cal.events.sort((a, b) => a.at - b.at || a.id - b.id);
+  // (d) the night
+  const live = cal.events.find((e) => {
+    const raid = raidOf(g, e.raidId);
+    return !!raid && !e.missed && e.at - C.leadMs <= now && now < e.at + C.windowMs && !lockedOut(g, raid, e.weekId);
+  });
+  const was = g.night;
+  if (!live) {
+    if (was) { g.night = null; g.touch('guild'); }
+    return;
+  }
+  if (was?.id === live.id) return;
+  const names = new Set(signedUp(g, live).map((m) => m.name));
+  g.night = { id: live.id, raidId: live.raidId, names };
+  const raid = raidOf(g, live.raidId)!;
+  g.say(`[Guilde] ${names.size} inscrit${names.size > 1 ? 's' : ''} se connecte${names.size > 1 ? 'nt' : ''} pour ${raid.name}, ${hourText(live.at, live.tz)} (heure réelle).`, 'gold');
+  g.touch('guild');
+}
+
+/** The event of the night under way, or null. */
+export function nightOf(g: Game): CalendarEvent | null {
+  return g.night ? g.player.calendar.events.find((e) => e.id === g.night!.id) ?? null : null;
+}
+
+/** Whether the night has ended (its event is gone, missed, or its window is over). */
+export function nightEnded(g: Game): boolean {
+  const ev = nightOf(g);
+  return !ev || !!ev.missed || g.clock >= ev.at + C.windowMs;
 }
