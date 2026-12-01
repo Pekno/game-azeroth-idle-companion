@@ -580,6 +580,7 @@ function pullFoes(g: Game, node: RouteNode, from: number, max: number, withAdds 
     // A boss its script pulls at part of its life (Vaelastrasz at 30 %), and one that stays away the first part of the fight (Kel'Thuzad's first phase, Gothik).
     if (b.startHp !== undefined) u.hp = Math.max(1, Math.round((u.stats.hpMax * b.startHp) / 100));
     if (b.awayMs) u.awayMs = b.awayMs;
+    u.boss = true;
     return withAdds ? [u, ...bossAddUnits(g, node, from + 1)] : [u];
   }
   const mobs = packLeft(node);
@@ -743,7 +744,6 @@ export function startFight(g: Game, node: RouteNode): void {
     combat: newFight({
       content: g.content,
       rng: rng.fork(),
-      instance: true,
       // A raid's week keys a boss's `pick` groups (Chromaggus's breaths): the same two all week, as Classic's lockout keeps them.
       ...(r.raid ? { pickKey: r.raid.weekId } : {}),
       ...(enc ? { encounter: { script: enc.def.script, bosses: foes.slice(0, enc.nodes.length).map((u) => u.id) } } : {}),
