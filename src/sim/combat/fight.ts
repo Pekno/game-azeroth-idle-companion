@@ -168,6 +168,7 @@ class FightImpl implements Fight {
   rng: Rng;
   /** The avoid rolls' own stream, branched from `rng` at the build without advancing it (area.ts): a fight where nobody avoids replays as before. */
   private avoidRng: Rng;
+  private resistRng: Rng;
   /** Feign Death's resist roll, branched the same way (salt « feig »): a fight where nobody feigns replays as before, and a feign moves no other draw. */
   private feignRng: Rng;
   /** The poisons' proc rolls, branched the same way (salt « pois »): a fight with no poison replays as before, and a proc moves no other roll's draw. */
@@ -225,6 +226,7 @@ class FightImpl implements Fight {
     this.content = o.content;
     this.rng = o.rng;
     this.avoidRng = o.rng.branch(0x6176_6f69);
+    this.resistRng = o.rng.branch(0x6d65_6368);
     this.feignRng = o.rng.branch(0x6665_6967);
     this.poisonRng = o.rng.branch(0x706f_6973);
     this.procRng = o.rng.branch(0x7072_6f63);
@@ -1394,6 +1396,11 @@ class FightImpl implements Fight {
     else if (!done && school !== 'physical' && (by.kind === 'mob' || white)) {
       const m = mitigate(a, school, by, to, this.rng);
       a = m.amount;
+    }
+    // A damage bonus against a creature type (Beast Slaying): a blow of the unit on a creature whose type bit is in a mask.
+    if (by.stats.damageVs && to.creature?.ctype) {
+      const bit = 1 << (to.creature.ctype - 1);
+      for (const v of by.stats.damageVs) if (v.mask & bit) a *= 1 + v.pct / 100;
     }
     a = Math.max(0, a);
     // The victim's scripts may hand a share of the blow to someone else (Soul Link): what is left is what it takes.
@@ -2736,6 +2743,7 @@ class FightImpl implements Fight {
   private dispel(caster: Unit, t: Unit, e: Extract<SpellEffectDef, { kind: 'dispel' }>): number {
     let left = e.n;
     let freed = false;
+    let unrooted = false;
     for (const a of [...t.auras]) {
       if (left <= 0) break;
       if (!t.auras.includes(a)) continue;
@@ -2744,15 +2752,18 @@ class FightImpl implements Fight {
       // on an enemy, a dispel of magic (Devour Magic) takes off the buffs its own side laid on it, as CMaNGOS's EffectDispel does of a hostile target's positive auras.)
       const hostile = t.side !== caster.side;
       if (!by || (e.type !== 'enrage' && (by.side === t.side) !== hostile)) continue;
-      if (!(e.type ? a.spell.dispel === e.type : e.mechanic === 'fear' && a.kind === 'fear')) continue;
+      // (A mechanic's dispel: Tremor Totem's fear; Escape Artist's root and snare, the slows being the `slow` aura.)
+      if (!(e.type ? a.spell.dispel === e.type : (e.mechanic === 'fear' && a.kind === 'fear') || (e.mechanic === 'root' && a.kind === 'root') || (e.mechanic === 'snare' && a.kind === 'slow'))) continue;
       for (const x of t.auras.filter((y) => y.spell === a.spell && y.by === a.by)) {
         this.unaura(t, x);
         if (x.kind === 'stun' || x.kind === 'fear') freed = true;
+        if (x.kind === 'root') unrooted = true;
       }
       this.rec('fade', caster.id, t.id, a.id, a.school);
       left--;
     }
     refresh(t);
+    if (unrooted && t.ranged) this.modeCheck(t);
     if (freed) this.releaseStun(t);
     return e.n - left;
   }
@@ -2839,6 +2850,10 @@ class FightImpl implements Fight {
     const now = this.now;
     // An immunity of the holder that covers this aura (a school, a mechanic, an aura kind, a dispel type): the aura is refused.
     if (refusesAura(caster, t, spell, e, this.sideOf)) { this.rec('immune', caster.id, t.id, spell.id, e.school ?? spell.school); this.spendWard(caster, t, spell, e); return; }
+    // A harmful aura of a mechanic the holder resists (Hardiness, a racial or a talent: `stats.mechResist`) is rolled on a derived stream and, resisted, is not laid.
+    const mechId = e.mech ?? spell.mech;
+    const resistPct = mechId !== undefined && hostile(caster, t) ? t.stats.mechResist?.[mechId] : undefined;
+    if (resistPct && this.resistRng.chance(resistPct / 100)) { this.rec('resist', caster.id, t.id, spell.id, e.school ?? spell.school); return; }
     const periodic = (e.periodMs ?? 0) > 0 && (e.aura === 'dot' || e.aura === 'hot' || e.aura === 'periodicTrigger' || e.aura === 'manaRegen' || e.aura === 'manaLeech');
     const mods = modsOf(caster, spell);
     let amount = spellPoints(e, spell, caster.level, this.rng, combo, mods);

@@ -106,6 +106,10 @@ export interface UnitStats {
   /** Points of extra miss on the ranged blows aimed at this unit, and on the spells (a talent's: the rogue's Heightened Senses). */
   rangedAvoid?: number;
   spellAvoid?: number;
+  /** The chance in percent to resist a harmful aura of a mechanic (the mechanic's id: Hardiness, stun 12). Absent: none. */
+  mechResist?: Partial<Record<number, number>>;
+  /** The percent more damage dealt to a creature whose type bit (1 << (ctype - 1)) is in the mask (Beast Slaying). Absent: none. */
+  damageVs?: Array<{ mask: number; pct: number }>;
 }
 
 /** Aura of the spell `id` on `target`, cast by `by`. Amounts are per tick for periodic ones, the pool left for an absorb. */

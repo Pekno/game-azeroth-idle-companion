@@ -297,6 +297,8 @@ function applyStatKind(s: UnitStats, u: Pick<Unit, 'cls' | 'level'>, acc: StatAc
     case 'powMaxPct': acc.manaPct += n; break;
     // The dump's points are negative (the resistance the target loses): the unit's spells ignore that many points.
     case 'spellPen': s.spellPen -= n; break;
+    case 'mechResist': { const r = (s.mechResist ??= {}); r[misc ?? 0] = Math.min(100, (r[misc ?? 0] ?? 0) + n); break; }
+    case 'damageVsType': (s.damageVs ??= []).push({ mask: misc ?? 0, pct: n }); break;
     case 'spellPower': {
       const sch = maskSchools(misc).filter((x) => x !== 'physical');
       if (sch.length >= 6) s.sp += n;
