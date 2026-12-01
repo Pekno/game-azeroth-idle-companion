@@ -6,7 +6,7 @@ Part of the design docs (docs/design.md).
 
 - The import reads the CMaNGOS SQL dump directly, without a database; without `creature_zone` a monster's zone is deduced from quests, graveyards, teleport points and neighbours, with a vote that takes level into account.
   21 Oct 2026.
-- Factions are Alliance and Horde and the races are Classic's eight, with WoW's French feminine forms; each race has its racial as its trait, mapped to the nearest mechanic.
+- Factions are Alliance and Horde and the races are Classic's eight, with WoW's French feminine forms; each race carries its Classic racials (see « Racial traits become Classic's real racials » in `guild-and-people.md`).
   21 Oct 2026 (v9).
   « Horde et Alliance comme WoW », « il n'y a pas de Crocard, Revenant ou Sylvain, seulement les races de WoW ».
   Replaces the invented races of the same day.

@@ -46,3 +46,5 @@ Part of the simulation's docs (docs/sim.md).
   Blocked (at the inn after the shop, on a flight), the ask waits for the next night or landing.
   Refused with the window open or in a dungeon.
   No pilot sends it: the balance report doesn't move.
+
+- **The racials' actives** play through the same engine as any rotation line (`sim/combat/racials.ts`), with no extra rule: an orc hero's catch-up fires Blood Fury in a boss fight of the dungeons in absence and none in zone play, and the away summary lists no racial (`tests/unit/offline-racials.test.ts`).

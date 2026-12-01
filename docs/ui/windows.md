@@ -133,3 +133,6 @@ Part of the UI and rendering docs (docs/ui.md).
   A `hit` modifier reads « Augmente les chances de toucher … » for a positive value, the dump's sign and the sim's.
   The micro button (N) carries the free points as a gold badge, and the character sheet's role line gives the split « 31 / 20 / 0 ».
   The tree, its nodes, lines and tooltip are drawn by `ui/talent-tree.ts` (`treeHTML` in `'learn'` mode, `talentTipHTML` with the window's lock reason, pending lines and click hints around it), which the inspect window's Talents tab draws in `'view'` mode.
+
+- **The racials in the creation screen and the character window** (issue #5): the pure `ui/racial-rows.ts` `racialRows(content, race)` gives `[{ name, short, text, icon, active }]` from `racialsOf` and the base's French texts, `[]` while the world has none (then nothing is drawn, no empty block).
+  The creation screen's `info()` has one `.cracial` row per racial: the 16 px icon, the English name in bold and the French line, two lines at most. The character window has a `.cracials` row of cells, each the 16 px icon over its `short` label (ellipsis), the full « Name : text » in `data-ctip`; `MODEL_TEXT` holds that block, the role line and the checkbox.
