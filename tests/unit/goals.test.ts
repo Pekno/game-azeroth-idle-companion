@@ -139,7 +139,9 @@ describe('the goals', () => {
   it('the Dungeon Set: at 60, with what is missing, to the character window', () => {
     const g = hero({ gold: 0 });
     expect(goal(g, 'set')).toMatchObject({ label: 'Voir la Tenue', to: { kind: 'character' } });
-    expect(goal(g, 'set')!.text).toMatch(/^Tenue de donjon : 0 sur (\d+), \1 à viser\.$/);
+    expect(goal(g, 'set')!.text).toMatch(/^Tenue de donjon : 0 sur (\d+), compléments 0 sur (\d+) : (\d+) pièces à viser\.$/);
+    const [, a, b, n] = goal(g, 'set')!.text.match(/0 sur (\d+), compléments 0 sur (\d+) : (\d+)/)!;
+    expect(Number(a) + Number(b)).toBe(Number(n));
     expect(goal(game(1, { level: 30 }), 'set')).toBeUndefined();
   });
 

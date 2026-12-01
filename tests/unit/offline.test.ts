@@ -8,6 +8,8 @@ import { Game } from '../../src/sim/game.ts';
 import { offlineMembers } from '../../src/sim/guild.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { questOpensAt, fullGreenGs } from '../../src/sim/levels.ts';
+import { gameWish } from '../../src/sim/sets.ts';
+import { gotItem } from '../../src/sim/wishlist.ts';
 import { gearScoreOf, memberStanding } from '../../src/sim/mate-gear.ts';
 import { beginCatchUp, catchUp, catchUpBlock, endCatchUp, greyZone, OFFLINE_PILOT, offlineSeed, playCatchUp, xpTotal } from '../../src/sim/offline.ts';
 import { defaultSave } from '../../src/sim/player.ts';
@@ -495,5 +497,22 @@ describe('the guild meanwhile', () => {
     expect(to).toBeGreaterThan(20);
     expect(r.members).toContainEqual({ name: 'Racinelle', from: 18, to });
     expect(r.memberLevels).toBe(to - 18);
+  });
+});
+
+describe('a complement got in absence', () => {
+  it('shows in the highlights under the wish mark, like a set piece', () => {
+    const save = { ...zoneOnly(defaultSave(CONTENT)), level: 60, zone: 'zone:139', role: 'dps' as Role };
+    const g = new Game({ content: CONTENT, seed: offlineSeed(5), save });
+    const id = gameWish(g).extras[0].item;
+    g.dispatch({ type: 'wish', item: id });
+    const run = beginCatchUp(g, 2 * H)!;
+    playCatchUp(run, 60_000);
+    g.player.bag.push(structuredClone(CONTENT.items[id]));
+    gotItem(g, g.player.bag[g.player.bag.length - 1]);
+    playCatchUp(run);
+    const r = endCatchUp(run);
+    const text = r.highlights.map((s) => s.map((x) => (typeof x === 'string' ? x : x.item.name)).join(''));
+    expect(text.some((t) => t.includes('Ta liste de souhaits') && t.includes(CONTENT.items[id].name))).toBe(true);
   });
 });

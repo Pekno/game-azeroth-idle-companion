@@ -10,7 +10,7 @@ import { mountName, mountPrice, stablesNews } from './mount.ts';
 import { learnNeed, nextRank, professionOf, profName } from './professions.ts';
 import { lockFor, nextRaid, raidBlock } from './raid.ts';
 import { emissaryNews, factionOfZone, ofName } from './reputation.ts';
-import { gameSet, setCount, showsSet } from './sets.ts';
+import { gameWish, showsSet, wishCount } from './sets.ts';
 import { money } from './text.ts';
 import { learnable } from './trainer.ts';
 import { turnInAsk, turnInNeed, turnInsOf } from './turnin.ts';
@@ -139,11 +139,13 @@ function bagGoal(g: Game): Goal | null {
 }
 
 function setGoal(g: Game): Goal | null {
-  const s = gameSet(g);
-  if (!s || !showsSet(g)) return null;
-  const [have, all] = setCount(g.player, s);
-  if (have >= all) return null;
-  return { id: 'set', text: `Tenue de donjon : ${have} sur ${all}, ${all - have} à viser.`, label: 'Voir la Tenue', to: { kind: 'character' } };
+  const w = gameWish(g);
+  if (!showsSet(g)) return null;
+  const c = wishCount(g.player, w);
+  const left = c.set[1] - c.set[0] + c.extras[1] - c.extras[0];
+  if (left <= 0) return null;
+  const extras = c.extras[1] ? `, compléments ${c.extras[0]} sur ${c.extras[1]}` : '';
+  return { id: 'set', text: `Tenue de donjon : ${c.set[0]} sur ${c.set[1]}${extras} : ${left} ${left > 1 ? 'pièces' : 'pièce'} à viser.`, label: 'Voir la Tenue', to: { kind: 'character' } };
 }
 
 /** What the hero can do now, most pressing first, at most MAX_GOALS. `weekId` is the UI's this week (the raids' lockouts: the sim has no clock). */

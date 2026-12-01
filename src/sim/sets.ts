@@ -176,34 +176,42 @@ export const wishItems = (w: HeroWish): string[] => [...w.kept.map((x) => x.item
 
 /**
  * The Dungeon Set is the level cap's goal: the game shows it from 60, or earlier once the hero owns or wishes one of its
- * pieces (a piece won in Scholomance at 58, or wished from a roll frame).
+ * pieces or complements (a piece won in Scholomance at 58, or wished from a roll frame).
  */
 export function showsSet(g: Game): boolean {
   if (g.player.level >= CONFIG.levels.max) return true;
-  const s = gameSet(g);
-  return !!s && (ownedPieces(g.player, s).size > 0 || s.pieces.some((pc) => g.player.wishlist.includes(pc.item)));
+  const w = gameWish(g);
+  const ids = [...(w.set?.pieces.map((pc) => pc.item) ?? []), ...w.extras.map((x) => x.item)];
+  return ids.length > 0 && (ownedOf(g.player, ids).size > 0 || ids.some((id) => g.player.wishlist.includes(id)));
 }
 
 /** How many pieces of a set the hero owns, and of how many (« 3/8 »). */
 export const setCount = (p: Player, s: ItemSetDef): [number, number] => [ownedPieces(p, s).size, s.pieces.length];
 
+/** The hero's wishlist object, counted: the kept set pieces owned, and the complements owned, each out of its total. */
+export function wishCount(p: Player, w: HeroWish): { set: [number, number]; extras: [number, number] } {
+  const have = ownedOf(p, wishItems(w));
+  return {
+    set: [w.kept.filter((x) => have.has(x.item)).length, w.kept.length],
+    extras: [w.extras.filter((x) => have.has(x.item)).length, w.extras.length],
+  };
+}
+
 /**
- * A piece of the hero's Dungeon Set the bag keeps, never junk for the innkeeper or a full bag: its first copy, while no
- * copy of it is worn. A second copy is junk like any other item.
+ * A piece of the hero's wishlist (the kept Dungeon Set pieces and the complements) the bag keeps, never junk for the
+ * innkeeper or a full bag: its first copy, while no copy of it is worn. A second copy is junk like any other item.
  */
 export function keptPiece(g: Game, it: Item): boolean {
-  const s = gameSet(g);
-  if (!s || !it.id || !s.pieces.some((pc) => pc.item === it.id)) return false;
+  if (!it.id || !wishItems(gameWish(g)).includes(it.id)) return false;
   const p = g.player;
   if (SLOTS.some((k) => p.equipment[k] && p.equipment[k] !== it && p.equipment[k]!.id === it.id)) return false;
   const first = p.bag.find((x) => x.id === it.id);
   return !first || first === it;
 }
 
-/** A piece of the hero's Dungeon Set they don't own yet (worn or in the bag): the roll policies Need it like an upgrade. */
+/** A piece or complement of the hero's wishlist they don't own yet (worn or in the bag): the roll policies Need it like an upgrade. */
 export function lacksPiece(g: Game, it: Item): boolean {
-  const s = gameSet(g);
-  return !!s && !!it.id && s.pieces.some((pc) => pc.item === it.id) && !ownedPieces(g.player, s).has(it.id);
+  return !!it.id && wishItems(gameWish(g)).includes(it.id) && !ownedOf(g.player, [it.id]).has(it.id);
 }
 
 /** A piece's sources, the likeliest per kill first. */

@@ -15,7 +15,7 @@ import { learnBlock } from './professions.ts';
 import { inQueue, type QueueRequest } from './queue.ts';
 import { gameWeek, lockedOut, nextRaid, raidBlock } from './raid.ts';
 import { recruitable } from './run.ts';
-import { gameSet, ownedPieces } from './sets.ts';
+import { gameWish, ownedOf } from './sets.ts';
 import { poisonsDef } from './poisons.ts';
 import { masteryKnown, masteryOf } from './mastery.ts';
 import { buildCount, buildPoints, canLearn, learnTalentsBlock, pointsAt } from './talents.ts';
@@ -63,8 +63,8 @@ export interface PilotOptions {
    */
   guild?: boolean;
   /**
-   * The Dungeon Set on the wishlist: every piece of the hero's set (sets.ts gameSet) not owned yet and dropping somewhere
-   * is wished while the list has room, and « Préférer ma liste de souhaits » is turned on (the endgame at 60).
+   * The Dungeon Set on the wishlist: every kept piece of the hero's set that drops somewhere, then every complement
+   * (sets.ts gameWish), not owned yet, is wished while the list has room, and « Préférer ma liste de souhaits » is turned on (the endgame at 60).
    */
   wishSet?: boolean;
   /**
@@ -221,16 +221,16 @@ function merchant(g: Game, send: (c: Command) => unknown): void {
   if (best) send({ type: 'buyBag', item: best });
 }
 
-/** The pilot's wishes (wishSet option): the hero's set's missing pieces that drop somewhere, while the list has room. */
+/** The pilot's wishes (wishSet option): the hero's kept set pieces that drop somewhere, then the complements, not owned yet, while the list has room. */
 function wishSet(g: Game, send: (c: Command) => unknown): void {
   if (!g.settings.wishFirst) send({ type: 'setWishFirst', on: true });
-  const s = gameSet(g);
-  if (!s) return;
+  const w = gameWish(g);
   const p = g.player;
-  const have = ownedPieces(p, s);
-  for (const pc of s.pieces) {
+  const have = ownedOf(p, [...w.kept.map((x) => x.item), ...w.extras.map((x) => x.item)]);
+  const ids = [...w.kept.filter((pc) => pc.from.length).map((pc) => pc.item), ...w.extras.map((x) => x.item)];
+  for (const id of ids) {
     if (p.wishlist.length >= CONFIG.wishlist.max) break;
-    if (pc.from.length && !have.has(pc.item) && !p.wishlist.includes(pc.item)) send({ type: 'wish', item: pc.item });
+    if (!have.has(id) && !p.wishlist.includes(id)) send({ type: 'wish', item: id });
   }
 }
 
