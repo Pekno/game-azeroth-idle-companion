@@ -106,3 +106,14 @@ export function dayTitle(key: string): string {
 
 const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 export const monthTitle = (y: number, m: number): string => `${MONTHS[m]} ${y}`;
+
+/** The form's hours: every half hour of the day, « 00:00 » to « 23:30 ». */
+export const hours = (): string[] => Array.from({ length: 48 }, (_, i) => `${two(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+
+/** The local instant of a day key at « hh:mm » in the machine's zone, with that zone's offset at that instant (minutes east of UTC). */
+export function formAt(day: string, hhmm: string): { at: number; tz: number } {
+  const [y, m, d] = day.split('-').map(Number);
+  const [hh, mm] = hhmm.split(':').map(Number);
+  const at = new Date(y, m - 1, d, hh, mm).getTime();
+  return { at, tz: -new Date(at).getTimezoneOffset() };
+}

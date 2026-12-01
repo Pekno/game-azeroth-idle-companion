@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellOf, countdown, dateLine, dayKey, dayState, defaultDay, initials, monthGrid } from '../../src/ui/calendar-model.ts';
+import { cellOf, countdown, dateLine, dayKey, dayState, defaultDay, formAt, hours, initials, monthGrid } from '../../src/ui/calendar-model.ts';
 import type { CalendarEvent } from '../../src/sim/types.ts';
 import { CONTENT } from './helpers/content.ts';
 
@@ -59,5 +59,24 @@ describe('calendar model', () => {
     expect(initials('Blackwing Lair')).toBe('BL');
     expect(CONTENT.raids).toHaveLength(7);
     for (const r of CONTENT.raids) expect(initials(r.name).length).toBeGreaterThan(0);
+  });
+});
+
+describe('calendar form helpers', () => {
+  it('lists the 48 half hours of a day', () => {
+    const h = hours();
+    expect(h).toHaveLength(48);
+    expect(h[0]).toBe('00:00');
+    expect(h[1]).toBe('00:30');
+    expect(h[47]).toBe('23:30');
+    expect(new Set(h).size).toBe(48);
+  });
+
+  it('builds the machine-local instant of a day and an hour, with that zone\'s offset', () => {
+    const { at, tz } = formAt('2026-12-03', '21:30');
+    const d = new Date(at);
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]).toEqual([2026, 11, 3, 21, 30]);
+    expect(tz).toBe(-d.getTimezoneOffset());
+    expect(dayKey(at, tz)).toBe('2026-12-03');
   });
 });

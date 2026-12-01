@@ -27,7 +27,8 @@ import { $, artImg, at, bagMoney, esc, FRAME_K, frameImg, QC, wearCls } from './
 import { microDots, renderBagStrip, renderBar } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
-import { shownMonth } from './calendar.ts';
+import { calForm, formPlan, shownMonth } from './calendar.ts';
+import { dateText } from '../sim/calendar.ts';
 import { startRaidFromUi } from './raid.ts';
 import { rel, screenH, screenW } from './screen.ts';
 import { bookClick, spellbookFramed } from './spellbook.ts';
@@ -400,7 +401,14 @@ export function renderWin(app: App, id: WinId): void {
     });
     gp.addEventListener('keydown', (e) => e.stopPropagation());
   }
-  // The raid's loot rule (the guild's « Raid » tab).
+  // The calendar's creation form: a change of raid or hour redraws the pane, so the expected sign-ups stay live.
+  if (id === 'wGuild') {
+    const cr = document.getElementById('calraid') as HTMLSelectElement | null;
+    const ch = document.getElementById('calhour') as HTMLSelectElement | null;
+    if (cr) cr.onchange = () => ((calForm(app).raid = cr.value), renderGuild(app, true));
+    if (ch) ch.onchange = () => ((calForm(app).hour = ch.value), renderGuild(app, true));
+  }
+  // The raid's loot rule (the guild's « Calendrier » tab).
   const lr = id === 'wGuild' ? (document.getElementById('glootrule') as HTMLSelectElement | null) : null;
   if (lr) {
     lr.onchange = () => {
@@ -685,6 +693,29 @@ export function bindWindowClicks(app: App): void {
       app.ui.calMonth = shownMonth(app);
       app.ui.calDay = cd.dataset.calday!;
       app.ui.calView = 'day';
+      renderGuild(app, true);
+      return;
+    }
+    // The calendar's pane: the form, « Planifier », « Annuler » (asks first), the DKP view and « Retour ».
+    const calAct = target.closest<HTMLElement>('[data-calplan],[data-calrep],[data-calgo],[data-calback],[data-calcancel],[data-caldkp]');
+    if (calAct) {
+      const d = calAct.dataset;
+      if (d.calplan !== undefined) app.ui.calView = 'form';
+      else if (d.calrep !== undefined) calForm(app).repeat = !calForm(app).repeat;
+      else if (d.caldkp !== undefined) app.ui.calView = 'dkp';
+      else if (d.calback !== undefined) app.ui.calView = 'day';
+      else if (d.calgo !== undefined) {
+        if ((calAct as HTMLButtonElement).disabled) return;
+        const f = formPlan(app);
+        app.send({ type: 'planEvent', kind: 'raid', raidId: f.raidId, at: f.at, tz: f.tz, repeat: f.repeat });
+        app.ui.calView = 'day';
+      } else if (d.calcancel !== undefined) {
+        const ev = app.game.player.calendar.events.find((e) => e.id === Number(d.calcancel));
+        const raid = ev && app.game.content.raids.find((r) => r.id === ev.raidId);
+        if (!ev || !raid) return;
+        askConfirm(`Annuler ${esc(raid.name)} du ${esc(dateText(ev.at, ev.tz))} ?`, () => app.send({ type: 'cancelEvent', id: ev.id }));
+        return;
+      }
       renderGuild(app, true);
       return;
     }
