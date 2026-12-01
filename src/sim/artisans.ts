@@ -1,7 +1,7 @@
 import type { Content, CraftId, CraftSkillId, RecipeDef } from '../content/types.ts';
 import { CRAFTS } from '../content/types.ts';
 import { CONFIG } from './config.ts';
-import { cdText, craftDef, craftEnabled, enchantBlock, enchantOfRecipe, recipeById, recipesOf, shadeAt, skillUpChance, trainTerms } from './crafting.ts';
+import { cdText, craftDef, craftEnabled, craftName, recipeOfItem, enchantBlock, enchantOfRecipe, recipeById, recipesOf, shadeAt, skillUpChance, trainTerms } from './crafting.ts';
 import type { Game } from './game.ts';
 import { available } from './guild.ts';
 import { atUniqueLimit } from './loot-conditions.ts';
@@ -353,4 +353,81 @@ export function deliverOrders(g: Game): void {
     p.craftOrders.splice(k, 1);
   }
   if (changed) g.touch('save', 'inventory', 'shop', 'guild');
+}
+
+
+/* ---------- recipes handed to a member, followed recipes ---------- */
+
+/** The member can learn the recipe: its craft is theirs, their skill meets its own, its specialization is theirs, their level meets the item's (when given), and they don't know it. */
+function canLearn(g: Game, m: GuildMember, r: RecipeDef, itemId?: string): boolean {
+  if (!craftEnabled(r.craft) || r.craft === 'smelting' || craftSkillOf(m, r.craft) < Math.max(1, r.skill)) return false;
+  if (r.spec) {
+    const have = personSpec(g.content, m, r.craft);
+    if (have === null || !(have === r.spec || CONFIG.crafting.specs[have]?.needs === r.spec)) return false;
+  }
+  if (itemId && m.level < (g.content.items[itemId]?.req ?? 0)) return false;
+  return !memberKnows(g, m, r);
+}
+
+/** The members who can learn a recipe (from the item that teaches it, when given: its level counts). */
+export const learnersOf = (g: Game, r: RecipeDef, itemId?: string): GuildMember[] => g.members.filter((m) => canLearn(g, m, r, itemId));
+
+/** Why the recipe item of a bag cell can't be handed to a member now (null: it can). */
+export function giveRecipeBlock(g: Game, bagIndex: number, name: string): string | null {
+  const it = g.player.bag[bagIndex];
+  if (!it) return 'Il n’y a rien là.';
+  const r = recipeOfItem(g.content, it.id);
+  if (!r) return 'Cet objet n’enseigne rien.';
+  const m = g.member(name);
+  if (!m) return 'Ce membre n’est pas dans ta guilde.';
+  if (craftSkillOf(m, r.craft) <= 0 || !craftEnabled(r.craft)) return `${m.name} n’a pas ${craftName(r.craft)}.`;
+  if (memberKnows(g, m, r)) return `${m.name} connaît déjà cette recette.`;
+  if (craftSkillOf(m, r.craft) < r.skill) return `${m.name} n’a pas ${r.skill} en ${craftName(r.craft)}.`;
+  if (!canLearn(g, m, r)) return `${m.name} n’a pas la spécialisation qu’il faut.`;
+  const need = g.content.items[it.id!]?.req ?? 0;
+  if (m.level < need) return `${m.name} n’a pas le niveau ${need}.`;
+  return null;
+}
+
+/** « Confier » (the `giveRecipe` command, anywhere): one of the item is consumed, the member knows the recipe for good. */
+export function giveRecipe(g: Game, bagIndex: number, name: string): boolean {
+  const why = giveRecipeBlock(g, bagIndex, name);
+  if (why) {
+    g.say(why, 'red');
+    return false;
+  }
+  const p = g.player;
+  const it = p.bag[bagIndex];
+  const r = recipeOfItem(g.content, it.id)!;
+  const m = g.member(name)!;
+  if (countOf(it) > 1) it.count = countOf(it) - 1;
+  else p.bag.splice(bagIndex, 1);
+  (m.recipes ??= []).push(r.id);
+  g.say(msg`${m.name} apprend ${r.name} : ${it} est consommé.`, 'gold');
+  g.touch('save', 'inventory', 'hud', 'shop', 'guild');
+  return true;
+}
+
+/** « Suivre » / « Ne plus suivre » (the `orderWant` command): a recipe a member knows keeps its reagents from the innkeeper's nightly sale, five at most. */
+export function orderWant(g: Game, recipeId: string, on: boolean): boolean {
+  const p = g.player;
+  const r = recipeById(g.content, recipeId);
+  const at = p.orderWants.indexOf(recipeId);
+  if (!on) {
+    if (at < 0) return false;
+    p.orderWants.splice(at, 1);
+  } else {
+    if (at >= 0) return false;
+    if (!r || !(r.product || r.enchant) || !g.members.some((m) => memberKnows(g, m, r))) {
+      g.say('Aucun membre de ta guilde ne connaît cette recette.', 'red');
+      return false;
+    }
+    if (p.orderWants.length >= A.orders.wants) {
+      g.say(`Tu suis déjà ${A.orders.wants} recettes.`, 'red');
+      return false;
+    }
+    p.orderWants.push(recipeId);
+  }
+  g.touch('save', 'inventory', 'shop', 'guild');
+  return true;
 }

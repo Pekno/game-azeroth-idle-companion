@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, cloneContent } from './helpers/content.ts';
+import { CONTENT, cloneContent, trainedSave } from './helpers/content.ts';
 import { veteranSave } from './helpers/gear.ts';
-import { memberKnows, artisanTick, cancelOrder, deliverOrders, craftSkillOf, initCrafts, orderBlock, orderStatus, paceWord, personCrafts, personSpec, placeOrder } from '../../src/sim/artisans.ts';
+import { giveRecipe, giveRecipeBlock, learnersOf, orderWant, memberKnows, artisanTick, cancelOrder, deliverOrders, craftSkillOf, initCrafts, orderBlock, orderStatus, paceWord, personCrafts, personSpec, placeOrder } from '../../src/sim/artisans.ts';
 import { kickMember, quitGuild } from '../../src/sim/guild.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { itemCount } from '../../src/sim/player.ts';
-import { enchantBlock, recipeById } from '../../src/sim/crafting.ts';
+import { buyEmissaryRecipe, emissaryRecipeBlock, emissaryRecipes } from '../../src/sim/goods.ts';
+import { isJunk } from '../../src/sim/player.ts';
+import { toSave, sanitizeV4 } from '../../src/save/migrate.ts';
+import { defaultSave } from '../../src/sim/player.ts';
+import { enchantBlock, recipeById, recipeOfItem } from '../../src/sim/crafting.ts';
 import type { Content } from '../../src/content/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { bagRoom } from '../../src/sim/road.ts';
@@ -398,5 +402,116 @@ describe('delivery', () => {
     night(h);
     expect(h.player.craftOrders).toEqual([]);
     for (const x of r.reagents) expect(bagTotals(h)[x.item]).toBe((before[x.item] ?? 0) + x.count);
+  });
+});
+
+/* Step 6: recipes handed to a member, followed recipes, the emissary. */
+
+/** An alchemy recipe item that teaches a plain recipe (no specialization) at a skill above a level-12 member's 60, a level the member of level 60 meets. */
+function planItem(): { id: string; r: NonNullable<ReturnType<typeof recipeById>> } {
+  for (const id of Object.keys(CONTENT.items)) {
+    const r = recipeOfItem(CONTENT, id);
+    if (r && r.craft === 'alchemy' && !r.spec && r.skill > 60 && r.skill <= 250 && (r.product || r.enchant) && (CONTENT.items[id].req ?? 0) <= 55 && r.source.kind !== 'start') return { id, r };
+  }
+  throw new Error('no plan');
+}
+
+describe('recipes handed to a member', () => {
+  it('refuse a member under the skill, accept one above, consume one item, and keep the recipe through a save', () => {
+    const { id, r } = planItem();
+    const g = alchGuild(2, 60);
+    const [a, b] = g.members;
+    b.level = 12;
+    b.crafts = { alchemy: 60 };
+    // `a` may already know it through a trainer row: hand it to whoever does not.
+    const who = [a, b].find((m) => !memberKnows(g, m, r))!;
+    give(g, id, 2);
+    const at = g.player.bag.length - 1;
+    expect(giveRecipeBlock(g, at, b.name)).toMatch(/n’a pas|n’a pas le niveau/);
+    expect(giveRecipeBlock(g, at, 'Nobody')).toMatch(/pas dans ta guilde/);
+    expect(who).toBe(a);
+    expect(giveRecipeBlock(g, at, who.name)).toBeNull();
+    expect(learnersOf(g, r, id).map((m) => m.name)).toContain(who.name);
+    expect(giveRecipe(g, at, who.name)).toBe(true);
+    expect(g.player.bag[at].count).toBe(1);
+    expect(who.recipes).toEqual([r.id]);
+    expect(memberKnows(g, who, r)).toBe(true);
+    expect(giveRecipeBlock(g, at, who.name)).toMatch(/connaît déjà/);
+    const s = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player))), defaultSave(CONTENT), CONTENT);
+    expect(s.guild.members.find((m) => m.name === who.name)!.recipes).toEqual([r.id]);
+  });
+
+  it('are refused for a member of another craft, and an item that teaches nothing', () => {
+    const { id } = planItem();
+    const g = alchGuild(1, 60);
+    const other = NAMES.find((n) => personCrafts(n).length > 0 && !personCrafts(n).includes('alchemy'))!;
+    const h = guildOf([save(other, 60)]);
+    give(h, id, 1);
+    expect(giveRecipeBlock(h, h.player.bag.length - 1, other)).toMatch(/n’a pas Alchimie/);
+    give(g, 'item:2589', 1);
+    expect(giveRecipeBlock(g, g.player.bag.length - 1, g.members[0].name)).toMatch(/n’enseigne rien/);
+  });
+});
+
+describe('followed recipes and what the night keeps', () => {
+  it('keep a followed recipe’s reagents from the junk and leave an unfollowed one’s', () => {
+    const g = alchGuild(2, 60);
+    const r = recipeById(g.content, POTION)!;
+    const x = r.reagents.find((q) => g.content.items[q.item])!;
+    const stack = (): ReturnType<typeof instantiate> => instantiate(g.content, x.item)!;
+    g.player.bag.push(stack()!);
+    const junk = g.player.bag[g.player.bag.length - 1];
+    expect(isJunk(g, junk)).toBe(true);
+    expect(orderWant(g, POTION, true)).toBe(true);
+    expect(g.player.orderWants).toEqual([POTION]);
+    expect(isJunk(g, junk)).toBe(false);
+    expect(orderWant(g, POTION, false)).toBe(true);
+    expect(isJunk(g, junk)).toBe(true);
+  });
+
+  it('follow at most five recipes, only ones a member knows', () => {
+    const g = alchGuild(1, 60);
+    const known = g.content.crafting.recipes.filter((r) => r.craft === 'alchemy' && (r.product || r.enchant) && memberKnows(g, g.members[0], r)).slice(0, 6);
+    expect(known.length).toBe(6);
+    for (const r of known.slice(0, 5)) expect(orderWant(g, r.id, true)).toBe(true);
+    expect(orderWant(g, known[5].id, true)).toBe(false);
+    expect(g.player.orderWants.length).toBe(5);
+    expect(orderWant(g, 'recipe:0', true)).toBe(false);
+  });
+
+  it('keep a recipe item only while a member can learn it', () => {
+    const { id, r } = planItem();
+    const g = alchGuild(1, 60);
+    const m = g.members[0];
+    const had = (): boolean => learnersOf(g, r, id).length > 0;
+    give(g, id, 1);
+    const it = g.player.bag[g.player.bag.length - 1];
+    if (had()) expect(isJunk(g, it)).toBe(false);
+    m.recipes = [r.id];
+    expect(had()).toBe(false);
+  });
+});
+
+describe('the emissary and a guild crafter', () => {
+  const THORIUM = 'faction:59';
+  const mk = (members: ReturnType<typeof save>[]): Game => {
+    const base = trainedSave(CONTENT, { name: 'Testeur', race: 'nain', gender: 'm', cls: 'Guerrier' });
+    const g = new Game({ content: CONTENT, seed: 5, save: { ...base, level: 60, zone: 'zone:51', gold: 100_000_000, reputations: { [THORIUM]: 42_000 }, guild: { ...base.guild, founded: true, tier: 3, places: 4, members } } as never });
+    g.zone.shop = { t: 0 };
+    for (const m of g.members) Object.assign(m, { online: true, nextToggle: 1e12 });
+    return g;
+  };
+
+  it('sells a plan of a craft the hero lacks only when a member can learn it', () => {
+    const none = mk([]);
+    const plan = emissaryRecipes(none, THORIUM).find((x) => x.recipe.craft === 'alchemy' && !x.recipe.spec)!;
+    expect(emissaryRecipeBlock(none, plan.good.item)).toMatch(/Il te faut Alchimie/);
+    const g = mk(ALCHEMISTS.slice(0, 2).map((a) => save(a, 60)));
+    const can = learnersOf(g, plan.recipe, plan.good.item).length > 0;
+    if (!can) throw new Error('the picked plan has no learner among the first two alchemists');
+    expect(emissaryRecipeBlock(g, plan.good.item)).toBeNull();
+    expect(buyEmissaryRecipe(g, plan.good.item)).toBe(true);
+    // One copy carried at a time.
+    expect(emissaryRecipeBlock(g, plan.good.item)).toMatch(/portes déjà/);
   });
 });
