@@ -847,7 +847,7 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
       expect(code, f).toContain('fanOut()');
       if (f.endsWith('gate-run.ts')) expect(readFileSync('tools/workflow/integrate.ts', 'utf8')).toContain('await runGate(');
       // The batch gate runs two trees in one run when main has no base (the batch, and origin/main).
-      expect(code, f).toContain(f.endsWith('gate.ts') ? 'runSides(' : 'runParts(');
+      expect(code, f).toContain(f.endsWith('gate.ts') || f.endsWith('release.ts') ? 'runSides(' : 'runParts(');
     }
   });
 });
@@ -891,7 +891,7 @@ describe("workflow: the cache keeps the newest measured commits' base runs (#46)
 
 /* ---------- renumbering a stale version in place at the landing (#156) ---------- */
 
-import { bumpFromVersion, renumberEntry, renumberRerunsE2e, renumberSubject } from '../../tools/workflow/lib.ts';
+import { bumpFromVersion } from '../../tools/workflow/lib.ts';
 import { freeArgs, LAND_LOCK_REF, LAND_LOCK_TTL_MS, landLockDecision, landLockWaitLine, lockMessage, parseLockMessage, parseLsRemote, replaceArgs, takeArgs, type LandHolder } from '../../tools/workflow/land-lock.ts';
 import { touchesGame } from '../../tools/pipeline/lib.ts';
 
@@ -903,47 +903,10 @@ describe('the bump comes from the version (#156)', () => {
     expect(bumpFromVersion('1.0.0')).toBe('major');
     expect(() => bumpFromVersion('nope')).toThrow();
   });
-  it('a renumbered fix stays a fix, a minor a minor, a major a major', () => {
+  it('a version keeps the kind of bump it took, for the cut\'s guard', () => {
     expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('0.185.1') }).next).toBe('0.186.1');
     expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('0.186.0') }).next).toBe('0.187.0');
     expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('1.0.0') }).next).toBe('1.0.0');
-  });
-});
-
-describe('a stale entry is renumbered, its text kept (#156)', () => {
-  const entry = changelogEntry({ version: '0.186.0', date: '2026-11-30', title: "Le titre d'une mise à jour", sections: [{ head: 'Changements', items: ["Une ligne d'exemple."] }] });
-  const older = changelogEntry({ version: '0.185.0', date: '2026-11-29', title: 'Avant', sections: [{ head: 'Corrections', items: ['Ancienne.'] }] });
-  const file = `export const CHANGELOG: readonly Release[] = [\n${entry}\n${older}\n];\n`;
-
-  it("rewrites only the top entry's version and date", () => {
-    const out = renumberEntry(file, '0.186.0', '0.187.0', '2026-12-01');
-    const top = changelogTop(out);
-    expect(top).toMatchObject({ version: '0.187.0', date: '2026-12-01', title: "Le titre d'une mise à jour" });
-    expect(top.sections).toEqual([{ head: 'Changements', items: ["Une ligne d'exemple."] }]);
-    expect(out).toContain("version: '0.185.0'");
-    expect(out).toContain("date: '2026-11-29'");
-    expect(out.replace('0.187.0', '0.186.0').replace('2026-12-01', '2026-11-30')).toBe(file);
-  });
-  it('refuses an entry that is not the one expected, and keeps CRLF files', () => {
-    expect(() => renumberEntry(file, '0.185.0', '0.187.0', '2026-12-01')).toThrow(/0\.186\.0/);
-    const crlf = file.replace(/\n/g, '\r\n');
-    expect(changelogTop(renumberEntry(crlf, '0.186.0', '0.188.0', '2026-12-01')).version).toBe('0.188.0');
-  });
-  it("renumbers the release commit's subject and keeps its body", () => {
-    expect(renumberSubject('v0.186.0: Zone roads\n\nBody line\nCo-Authored-By: X', '0.186.0', '0.187.0')).toBe('v0.187.0: Zone roads\n\nBody line\nCo-Authored-By: X');
-    expect(renumberSubject('v0.186.0: Zone roads', '0.186.0', '0.187.0')).toBe('v0.187.0: Zone roads');
-    expect(renumberSubject('v0.185.0: Zone roads', '0.186.0', '0.187.0')).toBeNull();
-    expect(renumberSubject('feat: not a release', '0.186.0', '0.187.0')).toBeNull();
-  });
-});
-
-describe("the e2e after a renumber's rebase (#156)", () => {
-  it('runs only when what main gained touches game code, or is unknown', () => {
-    expect(renumberRerunsE2e(['docs/commands/workflow.md', 'tools/pipeline/lib.ts', 'tests/unit/a.test.ts', 'release/next/x/notes.md'], touchesGame)).toBe(false);
-    expect(renumberRerunsE2e(['docs/x.md', 'src/sim/config/scale.ts'], touchesGame)).toBe(true);
-    expect(renumberRerunsE2e(['tests/e2e/a.spec.ts'], touchesGame)).toBe(true);
-    expect(renumberRerunsE2e([], touchesGame)).toBe(false);
-    expect(renumberRerunsE2e(null, touchesGame)).toBe(true);
   });
 });
 
@@ -997,30 +960,60 @@ describe('the land lock (#156)', () => {
   });
 });
 
-describe('release.ts renumbers instead of refusing (#156)', () => {
+describe('release.ts cuts and never renumbers', () => {
   const src = readFileSync('tools/workflow/release.ts', 'utf8');
-  // The lock, the merge and the main checkout following live in landing.ts, shared with the landing.
-  const landing = readFileSync('tools/workflow/landing.ts', 'utf8');
-  it('no longer tells the session to redo its stages, and reads the bump from the version, not the state file', () => {
-    expect(src).not.toContain('redo the release');
-    expect(src).not.toMatch(/readState\(\)\.bump/);
-    expect(src).toContain('bumpFromVersion(');
+  it('has no renumbering left: no flag, no stale exit, no amended release commit', () => {
+    for (const gone of ['renumber', 'stale-exit', 'STALE_EXIT', 'amendRelease', 'renumberLocal']) expect(src.toLowerCase(), gone).not.toContain(gone.toLowerCase());
+    expect(src).not.toContain('--renumber');
   });
-  it('holds the land lock from the still-next check through the merge, and frees it on any exit but the stale one', () => {
+  it('deletes only the folders it folded, never the whole fragment root', () => {
+    expect(src).toContain("state.folded.map((f) => `${FRAGMENT_ROOT}/${f}`)");
+    expect(src).not.toMatch(/'--cached'/);
+    expect(src).not.toMatch(/rmSync\(join\(top, FRAGMENT_ROOT\)/);
+    expect(src).toContain('pruneEmptyDirs(');
+    // « Already committed » is cutCommitted, not the root's absence.
+    expect(src).toContain('cutCommitted(');
+    expect(src).not.toMatch(/existsSync\(join\(top, FRAGMENT_ROOT\)\)/);
+  });
+  it('never writes Closes: its body is cutBody, which says Carried', () => {
+    expect(src).not.toContain('closedIssues');
+    expect(src).not.toMatch(/Closes #/);
+    expect(src).toContain('cutBody(');
+    expect(src).toContain('parseCarried(pr.body)');
+  });
+  it('takes the land lock before it merges, and holds it through the tag and the carried issues', () => {
     expect(src.indexOf('await takeLandLock(branch)')).toBeGreaterThan(0);
     expect(src.indexOf('await takeLandLock(branch)')).toBeLessThan(src.indexOf('mergePr(pr)'));
-    expect(landing.indexOf('const mergeArgs')).toBeGreaterThan(0);
-    expect(landing).toMatch(/process\.on\('exit', \(code\) => \{\s*if \(heldLandLock && code !== ctx\.keepLockOnExit\)/);
-    expect(src).toContain('keepLockOnExit: STALE_EXIT');
+    expect(src.indexOf('mergePr(pr)')).toBeLessThan(src.indexOf("git(['fetch', '--tags', 'origin'], main)"));
+    expect(src.indexOf("git(['fetch', '--tags', 'origin'], main)")).toBeLessThan(src.indexOf('parseCarried(pr.body)'));
+    // No unlock before the process exits (landing.ts frees it on exit, whatever the code).
+    expect(src).not.toContain('freeLandLock');
   });
-  it('never renames the old milestone: it makes or reuses vNEW and moves the pull request', () => {
-    expect(src).not.toMatch(/'-f', 'title=\$\{ms/);
-    expect(src).toContain("'--milestone', `v${to}`");
+  it('fails hard on a stale version and catches up with a main that moved', () => {
+    expect(src).toContain('staleCut(');
+    expect(src).toContain('withLanded(');
+    expect(src).toContain('mainGainedGame(gained, touchesGame)');
+    expect(src).toContain('process.exit(REBASE_EXIT)');
+    expect(src).toContain('MOVED_ROUNDS');
   });
-  it("keeps the owner's token for the push, the retitle and the merge: the local half never pushes", () => {
-    const local = src.slice(src.indexOf('async function renumberLocal'), src.indexOf('/** The whole e2e again'));
-    expect(local.length).toBeGreaterThan(500);
-    expect(local).not.toMatch(/'push'|remote\(/);
+  it('shows a carried issue failure and goes on: the writes to issues are tryGh, never remote()', () => {
+    expect(src).toContain("tryGh(['issue', 'edit'");
+    expect(src).toContain('postComment(n, shippedComment(version, pr.url)');
+    expect(src).not.toMatch(/remote\('gh', \['issue'/);
+  });
+  it('runs the full balance report as information: only the unit and e2e parts can fail the cut', () => {
+    expect(src).toContain("resultsOf(results, 'head').filter((r) => r.part.kind !== 'balance').every((r) => r.ok)");
+    expect(src).toContain("'--no-lock'");
+    expect(src).toContain('--no-balance');
+    expect(src).toContain('knownBlocks(top)');
+  });
+});
+
+describe('tag.yml tags per commit', () => {
+  it('has one concurrency group per commit and cancels none', () => {
+    const text = readFileSync('.github/workflows/tag.yml', 'utf8');
+    expect(text).toMatch(/concurrency:\r?\n\s+group: tag-\$\{\{ github\.sha \}\}\r?\n\s+cancel-in-progress: false/);
+    expect(text).not.toContain('tag-version');
   });
 });
 
@@ -1106,8 +1099,6 @@ describe('what main gained since a landing', () => {
     expect(mainGainedGame(['tools/workflow/lib.ts'], touchesGame)).toBe(false);
     expect(mainGainedGame([], touchesGame)).toBe(false);
     expect(mainGainedGame(null, touchesGame)).toBe(true);
-    // The renumbering's own rule is unchanged.
-    expect(renumberRerunsE2e(['src/ui/changelog.ts'], touchesGame)).toBe(true);
   });
 });
 
@@ -1303,5 +1294,178 @@ describe('land.ts writes only what a landing may', () => {
     expect(readFileSync('package.json', 'utf8')).toContain('"land": "node tools/workflow/land.ts"');
     expect(src).toContain("rerun: 'rerun --merge'");
     expect(readFileSync('tools/workflow/landing.ts', 'utf8')).toContain("ctx.rerun ?? 'rerun --land'");
+  });
+});
+
+/* ---------- the cut: the pure helpers ---------- */
+
+import {
+  cutBody,
+  cutMeasured,
+  cutPositionalRefusal,
+  cutProblems,
+  type CutInput,
+  neutralizeCloses,
+  newCutState,
+  parseCarried,
+  parseLanded,
+  previousFullRun,
+  releaseBranchesOf,
+  shippedComment,
+  staleCut,
+  tagOfVersion,
+  usableParts,
+  withLanded,
+} from '../../tools/workflow/lib.ts';
+
+describe('stage 1 of a cut refuses', () => {
+  const ok: CutInput = { atOriginMain: true, clean: true, releaseBranches: [], draftPresent: false, fragments: ['a', 'b'], fragmentProblems: [], level: 'minor', majorRefusal: null };
+  const one = (over: Partial<CutInput>) => cutProblems({ ...ok, ...over });
+
+  it('lets a clean origin/main with a player line go', () => {
+    expect(one({})).toEqual([]);
+    expect(one({ level: 'fix' })).toEqual([]);
+  });
+  it('reads the cut in flight from the release/v* branches origin holds', () => {
+    const ls = `${'a'.repeat(40)}\trefs/heads/release/v0.197.0\n${'b'.repeat(40)}\trefs/heads/release/v0.196.1\n`;
+    expect(releaseBranchesOf(ls)).toEqual(['release/v0.196.1', 'release/v0.197.0']);
+    expect(releaseBranchesOf('')).toEqual([]);
+    expect(releaseBranchesOf(`${'a'.repeat(40)}\trefs/heads/feat/release/v1\n`)).toEqual([]);
+    const p = one({ releaseBranches: ['release/v0.197.0'] });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('release/v0.197.0');
+    expect(p[0]).toContain('git push origin --delete');
+  });
+  it('refuses nothing to cut: no fragment, or no player line in any', () => {
+    expect(one({ fragments: [], level: 'none' })[0]).toContain('main holds no fragment');
+    expect(one({ level: 'none' })[0]).toContain('a line for the player');
+    expect(one({ level: 'none' })).toHaveLength(1);
+  });
+  it('refuses a checkout that is not a clean origin/main, a draft already there and malformed fragments', () => {
+    expect(one({ atOriginMain: false })[0]).toContain("origin/main's head");
+    expect(one({ clean: false })[0]).toContain('not clean');
+    expect(one({ draftPresent: true })[0]).toContain(TITLE_MARKER);
+    expect(one({ fragmentProblems: ['release/next/x/changelog.md: line 1: an empty item'] })[0]).toContain('malformed');
+  });
+  it('refuses a major before 1.0, through majorRefused', () => {
+    expect(one({ majorRefusal: majorRefused('0.196.0', { major: true }) })[0]).toContain('nothing is major before 1.0');
+    expect(one({ majorRefusal: majorRefused('0.196.0', { major: true, launch: true }) })).toEqual([]);
+  });
+  it('tells every reason at once', () => {
+    expect(one({ atOriginMain: false, clean: false, releaseBranches: ['release/v1.0.0'], fragments: [], level: 'none' }).length).toBeGreaterThanOrEqual(4);
+  });
+  it('takes no branch: a feat/ argument points at npm run land', () => {
+    expect(cutPositionalRefusal(undefined)).toBeNull();
+    expect(cutPositionalRefusal('feat/zone-road')).toContain('npm run land -- feat/zone-road');
+    expect(cutPositionalRefusal('whatever')).toContain('takes no argument');
+  });
+});
+
+describe("the cut's state", () => {
+  it('names the branch, the folded folders (all of them, sorted) and the issues they carry', () => {
+    const fragments = [
+      { name: 'zone-road', notes: '## Summary\n- x\n\nCloses #12\nRefs #3' },
+      { name: 'combat-details', notes: 'Fixes #40' },
+      { name: 'tooling', notes: '' },
+    ];
+    expect(newCutState({ version: '0.197.0', bump: 'minor', fragments })).toEqual({ branch: 'release/v0.197.0', version: '0.197.0', bump: 'minor', folded: ['combat-details', 'tooling', 'zone-road'], carried: [3, 12, 40] });
+  });
+  it('finds the tag of a version, the legacy vNN included, and the previous full run among the files', () => {
+    expect(tagOfVersion(['v175', 'v0.196.0', 'nope'], '0.175.0')).toBe('v175');
+    expect(tagOfVersion(['v175', 'v0.196.0'], '0.196.0')).toBe('v0.196.0');
+    expect(tagOfVersion(['v175'], '0.196.0')).toBeNull();
+    const files = ['full-v0.195.0.json', 'main-v0.196.0@aaaaaaaaaa-climb.json', 'full-v0.196.0.json'];
+    expect(previousFullRun(files, '0.196.0')).toBe('full-v0.196.0.json');
+    expect(previousFullRun(files, '0.194.0')).toBeNull();
+    expect(previousFullRun([], '0.196.0')).toBeNull();
+  });
+  it("a crashed balance part is left out, and so are the other shards of its block", () => {
+    const r = (id: string, ok: boolean, shard?: string, block = id) => ({ ok, part: { id, shard, args: [block] } });
+    const results = [r('balance-climb', true, undefined, 'climb'), r('raid-1', true, '1/4', 'raid'), r('raid-2', false, '2/4', 'raid'), r('raid-3', true, '3/4', 'raid'), r('balance-routes', false, undefined, 'routes')];
+    expect(usableParts(results).map((x) => x.part.id)).toEqual(['balance-climb']);
+    expect(usableParts([r('a', true), r('b', true, '1/2', 'raid'), r('c', true, '2/2', 'raid')])).toHaveLength(3);
+  });
+});
+
+describe("the cut's pull request body", () => {
+  const notes = [
+    { head: 'Summary', body: '- Adds the thing.\n\nCloses #12' },
+    { head: 'Decisions', body: 'This fixes #40 for good, and closes #41 too.\nResolves #42' },
+    { head: 'Measured', body: 'The climb: 100 h.' },
+  ];
+  const sections = [{ head: 'Changements', items: ['Une ligne.'] }];
+
+  it('turns a closing word into see, anywhere in a line', () => {
+    expect(neutralizeCloses('fixes #3, Closed #4 and resolved #5; refs #6')).toBe('see #3, see #4 and see #5; refs #6');
+    expect(neutralizeCloses('no number: closes soon')).toBe('no number: closes soon');
+  });
+  it('carries the issues, never closes one, and merges the fragments\' measures with the cut\'s', () => {
+    const body = cutBody({ sections, notes, carried: [12, 40, 41, 42], measured: 'The full balance report: nothing moved.' });
+    expect(body).not.toMatch(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d+/i);
+    expect(body).toContain('Carried: #12, #40, #41, #42');
+    expect(body).toContain('## Summary\n\n- Adds the thing.');
+    expect(body.indexOf('Carried:')).toBeLessThan(body.indexOf('## Measured'));
+    expect(body.match(/## Measured/g)).toHaveLength(1);
+    expect(body).toContain('The climb: 100 h.\n\nThe full balance report: nothing moved.');
+    expect(body).toContain('see #40');
+  });
+  it('has no Carried line when nothing is carried, and no Measured when nothing was measured', () => {
+    const body = cutBody({ sections, notes: [{ head: 'Summary', body: '- x' }], carried: [], measured: null });
+    expect(body).not.toContain('Carried');
+    expect(body).not.toContain('## Measured');
+  });
+  it('reads the carried issues back from a body', () => {
+    const body = cutBody({ sections, notes, carried: [41, 12, 40], measured: null });
+    expect(parseCarried(body)).toEqual([12, 40, 41]);
+    expect(parseCarried('## Summary\n\nNothing carried.')).toEqual([]);
+    expect(parseCarried('Carried: #7, #7, #3\r\nmore')).toEqual([3, 7]);
+  });
+  it('says what the balance report did: skipped, compared, crashed', () => {
+    expect(cutMeasured({ skipped: true, baseline: null, lines: [], crashed: [] })).toContain('--no-balance');
+    const text = cutMeasured({ skipped: false, baseline: "v0.196.0's full run", lines: ['climb: 12 metrics compared, 0 moved beyond the noise.', '    xp: 1 → 2'], crashed: ['raid'] });
+    expect(text).toContain("against v0.196.0's full run");
+    expect(text).toContain('- climb: 12 metrics');
+    expect(text).toContain('\n    xp: 1 → 2');
+    expect(text).toContain('Crashed, so not in the comparison: raid.');
+    expect(cutMeasured({ skipped: false, baseline: null, lines: [], crashed: [] })).toContain('could not be compared');
+    expect(cutMeasured({ skipped: false, baseline: null, lines: ['a'], crashed: [] })).toContain('the committed refs');
+  });
+});
+
+describe('what landed during a cut', () => {
+  const log = `${'a'.repeat(40)}\tAdd the road\n${'b'.repeat(40)}\tFix the bar\n\n`;
+  it('reads the subjects of the commits main gained', () => {
+    expect(parseLanded(log)).toEqual([
+      { sha: 'a'.repeat(40), subject: 'Add the road' },
+      { sha: 'b'.repeat(40), subject: 'Fix the bar' },
+    ]);
+    expect(parseLanded('')).toEqual([]);
+  });
+  it('lists them oldest first under « Landed during the cut: », a second round adding to the first', () => {
+    const body = '## Summary\n\n- x\n\nCarried: #3\n';
+    const first = withLanded(body, [
+      { sha: 'a', subject: 'Add the road', pr: 12 },
+      { sha: 'b', subject: 'Fix the bar', pr: null },
+    ]);
+    expect(first).toBe('## Summary\n\n- x\n\nCarried: #3\n\nLanded during the cut:\n- Fix the bar\n- Add the road (#12)\n');
+    const second = withLanded(first, [{ sha: 'c', subject: 'Tune the climb', pr: 14 }]);
+    expect(second).toContain('Landed during the cut:\n- Fix the bar\n- Add the road (#12)\n- Tune the climb (#14)\n');
+    expect(second.match(/Landed during the cut:/g)).toHaveLength(1);
+    expect(second.startsWith(body.trimEnd())).toBe(true);
+    // The same landing twice is listed once; nothing landed leaves the body alone.
+    expect(withLanded(second, [{ sha: 'c', subject: 'Tune the climb', pr: 14 }])).toBe(second);
+    expect(withLanded(body, [])).toBe(body);
+  });
+});
+
+describe('a stale cut fails, it is never renumbered', () => {
+  it('names the tag that exists, or the version that is next now', () => {
+    expect(staleCut({ version: '0.197.0', tags: ['v0.196.0'], next: '0.197.0' })).toBeNull();
+    expect(staleCut({ version: '0.197.0', tags: ['v0.196.0', 'v0.197.0'], next: '0.198.0' })).toContain('The tag v0.197.0 exists already');
+    expect(staleCut({ version: '0.197.0', tags: ['v0.196.0'], next: '0.196.1' })).toContain('v0.196.1 is');
+    expect(staleCut({ version: '0.197.0', tags: ['v196'], next: '0.198.0' })).toContain('no longer the next version');
+  });
+  it('comments on a carried issue with the version and the pull request', () => {
+    expect(shippedComment('0.197.0', 'https://github.com/o/r/pull/9')).toBe('Shipped in v0.197.0: https://github.com/o/r/pull/9');
   });
 });

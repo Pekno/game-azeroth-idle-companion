@@ -1,94 +1,109 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { normalizeVersion } from '../../src/version.ts';
 import {
-  type Bump,
   bumpFromVersion,
   bumpOf,
   capture,
   changelogEntry,
   changelogTop,
-  closedIssues,
-  currentBranch,
+  type CutState,
+  cutBody,
+  cutCommitted,
+  cutMeasured,
+  cutPositionalRefusal,
+  cutProblems,
   FRAGMENT_ROOT,
   foldFragments,
   foldNotes,
+  fragmentLevel,
   fragmentProblems,
   freePort,
   git,
-  gitOk,
   insertChangelogDraft,
   isClean,
-  lanesOf,
-  mainCheckout,
+  type Landing,
+  mainGainedGame,
+  majorRefused,
   NODE_STEPS,
+  newCutState,
   nextVersion,
-  parseVersionSubject,
-  prBody,
-  pruneEmptyDirs,
-  rebaseInProgress,
-  renumberEntry,
-  renumberRerunsE2e,
-  renumberSubject,
   type NoteSection,
+  parseCarried,
+  parseLanded,
+  parseVersionSubject,
+  previousFullRun,
+  pruneEmptyDirs,
   readFragments,
   readWorktreeInfo,
+  rebaseInProgress,
+  releaseBranchesOf,
   run,
   secs,
+  shippedComment,
+  staleCut,
+  tagOfVersion,
   TITLE_MARKER,
   upperDrive,
+  usableParts,
+  withLanded,
+  currentBranch,
   fetchAssets,
+  mainCheckout,
 } from './lib.ts';
-import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
+import { compareToRefs, loadRefs, readSnapshot } from './compare.ts';
+import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runParts, runSides, type Side, takeSnapshot, unitParts } from './fanout.ts';
 import { createLanding, fail } from './landing.ts';
 import { takeGateLock } from './lock.ts';
-import { RELEASE_REBASE_EXIT, RELEASE_STALE_EXIT, touchesGame } from '../pipeline/lib.ts';
-import { scopeOf } from './scope.ts';
+import { RELEASE_REBASE_EXIT, touchesGame } from '../pipeline/lib.ts';
+import { postComment } from '../pipeline/comment.ts';
+import { knownBlocks, shardable } from '../pipeline/measure.ts';
 
 /*
- * A release is a finished feature: the feature branch feat/<topic> becomes one pull request into main, squash-merged as
- * `vX.Y.Z: <English title>`, which the tag workflow (.github/workflows/tag.yml) tags.
- * The version is the bump of the highest of the changelog's top entry and the version tags (the legacy `vNN` is `v0.NN.0`):
- * a fix (Z + 1) when every player line of the fragments is under « Corrections », a minor (Y + 1) otherwise, a major (X + 1)
- * only with `--major`, the owner's call, never inferred.
+ * A cut makes a version from what LANDED on main (the owner, 2026-12-01): every fragment main holds (release/next/, kept there by
+ * `npm run land`) is folded into one version, one pull request `vX.Y.Z: <English title>`, squash-merged and tagged by the tag
+ * workflow (.github/workflows/tag.yml). It takes no branch: it starts from origin/main itself, one cut at a time (a `release/v*`
+ * branch on origin is a cut in flight).
+ * The version is the bump of the highest of the changelog's top entry and the version tags (the legacy `vNN` is `v0.NN.0`): a fix
+ * (Z + 1) when every player line of the fragments is under « Corrections », a minor (Y + 1) otherwise; a major (X + 1) only with
+ * `--major`, the owner's call, and none before 1.0 (`--major --launch` makes 1.0.0).
  *
- *   npm run release -- feat/<topic> [--major] [--dry-run]
- *                                                    1. the version and a draft changelog entry (to rewrite for the player)
- *   npm run release -- --finish --title "<English title>" [--push] [--skip-e2e] [--dry-run]
- *                                                    2. the full local gate (check, ALL the unit tests, the FULL e2e: the only
- *                                                      place the whole e2e runs, CI has none), the fragments folded away, the
- *                                                      `vX.Y.Z: <English title>` commit (the changelog keeps the French title);
- *                                                      with --push: the branch, the milestone, the labels and the PR
- *   npm run release -- --land [feat/<topic>]         3. wait for CI, take the land lock, renumber a stale version in place, squash-merge,
- *                                                      main fast-forwarded, the tag, the milestone
- *   npm run release -- --renumber [--push]           what --land does by itself on a stale version, in two halves for the pipeline's stage
- *                                                      (the local half with the job's token, the push with the owner's); --land
- *                                                      --stale-exit exits 10 instead of renumbering, the lock kept; --unlock frees it
+ *   npm run release [-- --major [--launch]] [--dry-run]
+ *                                                    1. from a clean origin/main: the version, the branch release/vX.Y.Z and a draft
+ *                                                      changelog entry (to rewrite for the player); the state keeps what it folded
+ *   npm run release -- --finish --title "<English title>" [--push] [--skip-e2e] [--no-balance] [--dry-run]
+ *                                                    2. the full gate (check, ALL the unit tests, the FULL e2e), the full balance report
+ *                                                      as information, the folded fragments deleted (only those), the
+ *                                                      `vX.Y.Z: <English title>` commit; with --push: the branch, the milestone, the PR
+ *   npm run release -- --land [release/vX.Y.Z]       3. wait for CI, take the land lock, catch up with a main that moved (listing what
+ *                                                      landed meanwhile), squash-merge, the tag, then the milestone and a comment on
+ *                                                      each issue the cut carried, and the milestone closed
+ *   npm run release -- --unlock [release/vX.Y.Z]     frees the land lock when this cut holds it
  *
+ * The landings closed their issues: a cut closes none (its body says `Carried: #a, #b`, never a closing word). A version that is
+ * no longer the next one is a hard failure: cuts are serialized, so it cannot happen unless someone tagged by hand.
  * --dry-run prints what would be written, committed or sent to GitHub and does none of it.
  */
 
 const USAGE = `Usage:
-  npm run release -- feat/<topic> [--major] [--dry-run]
-  npm run release -- --finish --title "<English title>" [--push] [--skip-e2e] [--dry-run]
-  npm run release -- --land [feat/<topic>] [--stale-exit] [--dry-run]
-  npm run release -- --renumber [feat/<topic>] [--push] [--dry-run]
-  npm run release -- --unlock [feat/<topic>] [--dry-run]`;
+  npm run release [-- --major [--launch]] [--dry-run]
+  npm run release -- --finish --title "<English title>" [--push] [--skip-e2e] [--no-balance] [--workers n] [--no-lock] [--dry-run]
+  npm run release -- --land [release/vX.Y.Z] [--dry-run]
+  npm run release -- --unlock [release/vX.Y.Z] [--dry-run]`;
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     finish: { type: 'boolean' },
     land: { type: 'boolean' },
-    renumber: { type: 'boolean' },
     unlock: { type: 'boolean' },
-    'stale-exit': { type: 'boolean' },
     major: { type: 'boolean' },
+    launch: { type: 'boolean' },
     push: { type: 'boolean' },
     title: { type: 'string' },
     'skip-e2e': { type: 'boolean' },
+    'no-balance': { type: 'boolean' },
     workers: { type: 'string' },
     'no-lock': { type: 'boolean' },
     'dry-run': { type: 'boolean' },
@@ -105,43 +120,35 @@ if (values.help) {
 const top = upperDrive(git(['rev-parse', '--show-toplevel']));
 const main = mainCheckout(top);
 const CHANGELOG_PATH = join(top, 'src', 'ui', 'changelog.ts');
-/** `--land --stale-exit` exits with this when its version is stale: the stage then runs `--renumber`, `--renumber --push` and `--land` again. */
-const STALE_EXIT = RELEASE_STALE_EXIT;
-/** `--renumber` exits with this when its rebase on origin/main stopped on a conflict (left in progress: resolve it, then rerun). */
+/** A rebase on origin/main that stops on a conflict exits with this (left in progress: resolve it, then rerun `--land`). */
 const REBASE_EXIT = RELEASE_REBASE_EXIT;
+/** How many times main may move under a cut before it gives up. */
+const MOVED_ROUNDS = 3;
 const stateFile = (name: string) => upperDrive(git(['rev-parse', '--path-format=absolute', '--git-path', name], top));
 
 /** The land lock, the pull request, the checks and the merge, shared with land.ts (landing.ts). */
-const { remote, ghRead, viewPr, waitChecks, guardStop, takeLandLock, unlock, mergePr, followMain, ensureLaneLabels } = createLanding({ top, main, dry, keepLockOnExit: STALE_EXIT });
+const { remote, ghRead, viewPr, waitChecks, guardStop, takeLandLock, unlock, mergePr, followMain } = createLanding({ top, main, dry });
 
 function writeFile(path: string, text: string): void {
   if (dry) console.log(`[dry-run] write ${path}`);
   else writeFileSync(path, text);
 }
 
-interface State {
-  branch: string;
-  /** The version this release takes (`X.Y.Z`); '' when it takes none (nothing a player sees: the owner, 2026-11-21, « versions are for game changes only »). */
-  version: string;
-  /** How the version moved from the highest one (`--major` is the owner's, the rest follows the fragments' lines). */
-  bump?: Bump;
-  /** The English title of the version (PR title, squash subject, tag message), given to the first --finish. */
-  title?: string;
-}
-function readState(): State {
+function readState(): CutState {
   try {
-    const raw = JSON.parse(readFileSync(stateFile('ga-release.json'), 'utf8')) as Omit<State, 'version'> & { version: string | number };
-    // A state written before v0.177.0 holds the vNN number (0: no version).
-    return { ...raw, version: typeof raw.version === 'number' ? (raw.version > 0 ? (normalizeVersion(raw.version) ?? '') : '') : raw.version };
+    const s = JSON.parse(readFileSync(stateFile('ga-release.json'), 'utf8')) as Partial<CutState>;
+    if (typeof s.branch === 'string' && typeof s.version === 'string' && Array.isArray(s.folded) && Array.isArray(s.carried)) return s as CutState;
   } catch {
-    return fail('No release in progress: run `npm run release -- feat/<topic>` first.');
+    /* none */
   }
+  return fail('No cut in progress: run `npm run release` first (from a clean origin/main).');
 }
 
-/** The next version, from the two places it lives (the changelog's top given by the caller) and the bump the release takes. */
-function versionNow(changelogTopVersion: string, bump: Bump): ReturnType<typeof nextVersion> {
-  const tags = git(['tag', '-l', 'v*'], top).split(/\r?\n/).filter(Boolean);
-  return nextVersion({ tags, changelogTop: changelogTopVersion, bump });
+const tagsHere = (): string[] => git(['tag', '-l', 'v*'], top).split(/\r?\n/).filter(Boolean);
+
+/** The next version, from the two places it lives (the changelog's top given by the caller) and the bump the cut takes. */
+function versionNow(changelogTopVersion: string, bump: CutState['bump']): ReturnType<typeof nextVersion> {
+  return nextVersion({ tags: tagsHere(), changelogTop: changelogTopVersion, bump });
 }
 
 function describeVersion(v: ReturnType<typeof nextVersion>): string {
@@ -154,92 +161,115 @@ function mainChangelogTop(): string {
 
 /* ---------- 1. the draft ---------- */
 
-function stage1(branch: string): void {
-  if (!/^feat\//.test(branch)) fail(`${branch}: a release is a feat/<topic> branch.\n${USAGE}`);
-  if (currentBranch(top) !== branch) fail(`You are on ${currentBranch(top)}, not on ${branch}: switch to it first.`);
-  if (!isClean(top)) fail('The working tree is not clean: commit your work first.');
-  git(['fetch', 'origin'], top);
-  // A local main ahead of origin's would put its unpushed versions in this one's pull request (and in its squash).
-  if (gitOk(['rev-parse', '--verify', '--quiet', 'refs/heads/main'], top) && !gitOk(['merge-base', '--is-ancestor', 'main', 'origin/main'], top)) {
-    fail('The local main has commits origin/main lacks: push main (and its tags) first, or the pull request would carry those versions too.');
-  }
-  if (!gitOk(['merge-base', '--is-ancestor', 'origin/main', 'HEAD'], top)) fail(`${branch} does not contain origin/main's head: rebase it (git rebase origin/main) or merge main first.`);
-
+function stage1(): void {
+  const refusal = cutPositionalRefusal(positionals[0]);
+  if (refusal) fail(`${refusal}\n${USAGE}`);
+  git(['fetch', 'origin', '--tags'], top);
+  const ls = capture('git', ['ls-remote', '--heads', 'origin', 'refs/heads/release/v*'], { cwd: top });
+  if (ls.code !== 0) fail(`git ls-remote origin could not tell whether a cut is in flight: ${ls.out}`);
   const src = readFileSync(CHANGELOG_PATH, 'utf8');
-  if (src.includes(TITLE_MARKER)) fail(`src/ui/changelog.ts already holds a draft (${TITLE_MARKER}): rewrite it and run --finish.`);
   const fragments = readFragments(top);
-  const problems = fragmentProblems(fragments);
-  if (problems.length) fail(`The fragments are malformed:\n${problems.join('\n')}`);
+  const flags = { major: values.major === true, launch: values.launch === true };
+  const highest = versionNow(changelogTop(src).version, 'minor').highest;
+  const problems = cutProblems({
+    atOriginMain: git(['rev-parse', 'HEAD'], top) === git(['rev-parse', 'origin/main'], top),
+    clean: isClean(top),
+    releaseBranches: releaseBranchesOf(ls.out),
+    draftPresent: src.includes(TITLE_MARKER),
+    fragments: fragments.map((f) => f.name),
+    fragmentProblems: fragmentProblems(fragments),
+    level: fragmentLevel(fragments),
+    majorRefusal: majorRefused(highest, flags),
+  });
+  if (problems.length) fail(`No cut:\n${problems.map((p) => `- ${p}`).join('\n')}`);
 
   const sections = foldFragments(fragments);
-  if (values.major && sections.length === 0) fail('--major bumps the version, and this release has no line for the player: it takes no version.');
-  const bump = bumpOf(sections, values.major === true);
+  const bump = bumpOf(sections, flags.major);
   const v = versionNow(changelogTop(src).version, bump);
-  // Nothing a player sees (tooling, docs, a refactor): no version, no changelog entry, no tag. The pull request is titled with the
-  // English title alone and lands as one squash commit all the same.
-  if (sections.length === 0) {
-    console.log(`Fragments: ${fragments.length ? fragments.map((f) => f.name).join(', ') : 'none'}`);
-    console.log('No fragment has a line for the player: this lands with NO version (no changelog entry, no version, no tag).');
-    writeFile(stateFile('ga-release.json'), `${JSON.stringify({ branch, version: '' } satisfies State)}\n`);
-    if (dry) console.log('(dry run: nothing written)');
-    else console.log('Then: npm run release -- --finish --title "<English title>" [--push]');
-    return;
-  }
+  const state = newCutState({ version: v.next, bump, fragments });
   const date = new Date().toLocaleDateString('sv-SE');
   const entry = changelogEntry({ version: v.next, date, title: TITLE_MARKER, sections });
   console.log(`Next version: ${describeVersion(v)}`);
-  console.log(`Fragments: ${fragments.length ? fragments.map((f) => f.name).join(', ') : 'none'}`);
+  console.log(`Folded (${state.folded.length}): ${state.folded.join(', ')}`);
+  console.log(`Carried issues: ${state.carried.length ? state.carried.map((n) => `#${n}`).join(', ') : 'none'}`);
+  console.log(`Branch: ${state.branch}`);
   console.log(`\nThe draft entry for src/ui/changelog.ts:\n\n${entry}\n`);
+  if (dry) console.log(`[dry-run] git switch -c ${state.branch}`);
+  else git(['switch', '-c', state.branch], top);
   writeFile(CHANGELOG_PATH, insertChangelogDraft(src, entry));
-  writeFile(stateFile('ga-release.json'), `${JSON.stringify({ branch, version: v.next, bump } satisfies State)}\n`);
+  writeFile(stateFile('ga-release.json'), `${JSON.stringify(state)}\n`);
   if (dry) console.log('(dry run: nothing written)');
   else console.log(`Written. Two things to write:\n  1. the player's entry in src/ui/changelog.ts (replace ${TITLE_MARKER} with a French title, the lines in French: what they see, not how the code changed);\n  2. an English title for the version, for the commit, the PR and the tag, passed to --finish.\nThen: npm run release -- --finish --title "<English title>" [--push]`);
 }
 
 /* ---------- 2. finish ---------- */
 
+/** The tree a part of the gate tests: HEAD, or a commit of HEAD with what is pending on tracked files (the changelog's draft); nothing is moved or staged. */
+function treeOf(): string {
+  const stash = capture('git', ['stash', 'create'], { cwd: top });
+  return stash.code === 0 && stash.out !== '' ? stash.out : git(['rev-parse', 'HEAD'], top);
+}
+
+/** Runs `fn` in a detached checkout of `sha` (the balance script of that commit renders its shards), removed afterwards. */
+function inTree<T>(sha: string, fn: (tree: string) => T): T | null {
+  const tree = mkdtempSync(join(tmpdir(), 'ga-cut-tree-'));
+  try {
+    git(['worktree', 'add', '--detach', '--force', tree, sha], top);
+  } catch {
+    rmSync(tree, { recursive: true, force: true });
+    return null;
+  }
+  try {
+    return fn(tree);
+  } finally {
+    capture('git', ['worktree', 'remove', '--force', tree], { cwd: top });
+    rmSync(tree, { recursive: true, force: true });
+  }
+}
+
+interface Balance {
+  skipped: boolean;
+  baseline: string | null;
+  lines: string[];
+  crashed: string[];
+}
+
+/** The full balance report's comparison with the previous version's full run when there is one, else the committed refs. Information only. */
+function compareFull(out: string, previous: { file: string; version: string } | null, blocks: readonly string[]): Balance {
+  const snap = readSnapshot(out);
+  const held = new Set(snap.blocks.map((b) => b.id));
+  const crashed = blocks.filter((b) => !held.has(b));
+  try {
+    const prev = previous ? [{ name: `v${previous.version}'s full run`, snap: readSnapshot(previous.file) }] : [];
+    const lines = compareToRefs(snap, [...prev, ...loadRefs(join(top, 'balance', 'refs'))]);
+    return { skipped: false, baseline: prev.length ? `v${previous!.version}'s full run (the committed refs for a block it lacks)` : null, lines, crashed };
+  } catch (e) {
+    return { skipped: false, baseline: null, lines: [`(the comparison could not be made: ${(e as Error).message})`], crashed };
+  }
+}
+
 async function stage2(): Promise<void> {
   const state = readState();
-  if (currentBranch(top) !== state.branch) fail(`The release of ${state.branch} is in progress: switch to that branch.`);
+  if (currentBranch(top) !== state.branch) fail(`The cut of ${state.branch} is in progress: switch to that branch.`);
   const src = readFileSync(CHANGELOG_PATH, 'utf8');
-  const versioned = state.version !== '';
   if (src.includes(TITLE_MARKER)) fail(`src/ui/changelog.ts still has the ${TITLE_MARKER} marker: give the version its title, and rewrite its lines for the player.`);
-  let entry = versioned ? changelogTop(src) : { ...changelogTop(src), version: '', sections: [] };
-  if (versioned && entry.version !== state.version) fail(`The top entry of src/ui/changelog.ts is v${entry.version}, the release in progress is v${state.version}.`);
+  const entry = changelogTop(src);
+  if (entry.version !== state.version) fail(`The top entry of src/ui/changelog.ts is v${entry.version}, the cut in progress is v${state.version}.`);
   git(['fetch', 'origin', '--tags'], top);
-  if (!versioned && git(['diff', '--name-only', 'origin/main...HEAD', '--', 'src/ui/changelog.ts'], top)) fail('This release takes no version, but the branch changes src/ui/changelog.ts: a line for the player belongs in a fragment (then redo stage 1).');
-  // The bump is read from the version this release took (a rerun on another checkout has no state): a stale number is renumbered below.
-  const v = versionNow(mainChangelogTop(), versioned ? bumpFromVersion(state.version) : 'minor');
 
   // The English title: given to the first --finish, then read back from the state (the --push rerun, --land).
   const title = (values.title ?? state.title ?? '').trim();
   if (!title) fail('--finish needs the version\'s English title: npm run release -- --finish --title "<English title>" (the French title stays in src/ui/changelog.ts; the commit, the PR and the tag are English).');
-  if (/[\u00C0-\u00FF\u0152\u0153]/.test(title)) fail(`The title « ${title} » has accented letters: the commit, the PR and the tag are in English, so give an English title.`);
+  if (/[À-ÿŒœ]/.test(title)) fail(`The title « ${title} » has accented letters: the commit, the PR and the tag are in English, so give an English title.`);
   if (state.title !== title) {
     state.title = title;
     writeFile(stateFile('ga-release.json'), `${JSON.stringify(state)}\n`);
   }
+  const subject = `v${state.version}: ${title}`;
 
-  // Another version landed since stage 1: renumber in place (#156), before the gate. Only the entry and the state change here; a commit
-  // an earlier --finish made is amended. The rebase on origin/main is the landing's (`--land` renumbers again, with its own).
-  if (versioned && v.next !== state.version) {
-    const was = state.version;
-    console.log(`v${was} is no longer the next version (${describeVersion(v)}): renumbering it v${v.next}.`);
-    const done = git(['log', '-1', '--format=%B'], top);
-    const committed = isClean(top) && !existsSync(join(top, FRAGMENT_ROOT)) && parseVersionSubject(done.split(/\r?\n/)[0])?.version === was;
-    writeFile(CHANGELOG_PATH, renumberEntry(src, was, v.next, new Date().toLocaleDateString('sv-SE')));
-    if (committed && !dry) amendRelease(done, was, v.next);
-    state.version = v.next;
-    writeFile(stateFile('ga-release.json'), `${JSON.stringify(state)}\n`);
-    if (!dry) entry = changelogTop(readFileSync(CHANGELOG_PATH, 'utf8'));
-    else entry = { ...entry, version: v.next };
-  }
-
-  // Already committed by an earlier --finish: only the push is left. That commit deleted the fragments: a work commit that
-  // happens to carry the title as its subject, with the fragments still there, is not it (#282's release skipped its gate so).
-  const subject = versioned ? `v${entry.version}: ${title}` : title;
-  if (!versioned && /^v\d+(\.\d+\.\d+)?:/i.test(title)) fail('This release takes no version: its title cannot start with « vX.Y.Z: ».');
-  if (values.push && isClean(top) && !existsSync(join(top, FRAGMENT_ROOT)) && git(['log', '-1', '--format=%s'], top) === subject) {
+  // Already committed by an earlier --finish: only the push is left. That commit deleted the folded fragments: a work commit that
+  // happens to carry the title as its subject, with the fragments still there, is not it.
+  if (values.push && cutCommitted({ head: git(['log', '-1', '--format=%s'], top), expected: subject, clean: isClean(top), folded: state.folded, present: readFragments(top).map((f) => f.name) })) {
     let notes: NoteSection[] = [];
     try {
       notes = JSON.parse(readFileSync(stateFile('ga-release-notes.json'), 'utf8')) as NoteSection[];
@@ -247,8 +277,7 @@ async function stage2(): Promise<void> {
       /* no notes were recorded */
     }
     console.log(`${subject} is already committed: pushing.`);
-    push(state, entry, subject, notes, closedIssues([git(['log', '--format=%B', 'origin/main..HEAD'], top), ...notes.map((n) => n.body)]));
-    balanceReminder();
+    push(state, subject, entry.sections, notes);
     return;
   }
 
@@ -256,33 +285,49 @@ async function stage2(): Promise<void> {
   const pending = git(['status', '--porcelain'], top).split(/\r?\n/).filter(Boolean).filter((l) => !/ ("?)(src\/ui\/changelog\.ts|release\/)/.test(l));
   if (pending.length) fail(`Other changes are pending, commit or stash them first:\n${pending.join('\n')}`);
 
-  // The full local gate: the feature is done, so this is the one place the whole e2e runs (CI has check and the unit tests only).
+  // The full gate: the cut is the one place the whole e2e runs (CI has check and the unit tests only).
   const skipE2e = values['skip-e2e'] === true;
+  const skipBalance = values['no-balance'] === true;
   if (values.workers !== undefined && !/^[1-9]\d*$/.test(values.workers)) fail('--workers takes a whole number, 1 or more.');
   const workers = values.workers ? [`--workers=${values.workers}`] : [];
   // On a PC, one heavy job at a time on the machine (lock.ts); in a GitHub job the long parts each take a runner of their own (fanout.ts, #46).
-  const remote = fanOut();
-  if (!dry && !remote) takeGateLock(`release --finish (${subject})`, { cwd: top, skip: values['no-lock'] === true });
+  const onRunners = fanOut();
+  if (!dry && !onRunners) takeGateLock(`release --finish (${subject})`, { cwd: top, skip: values['no-lock'] === true });
   const port = await freePort(readWorktreeInfo(top)?.e2ePort ?? 4174);
   const node = (args: readonly string[], env?: Record<string, string>) => run(process.execPath, args, { cwd: top, env });
   // The pictures this tree names: the gate starts node itself, past npm's pre-scripts.
   if (!dry && !fetchAssets(top)) fail('The client\'s pictures could not be fetched (npm run assets:fetch).');
+
+  // The full balance report: every block the tree's balance script knows, the heavy ones included. Information, never a failure.
+  const blocks = skipBalance || dry ? [] : (knownBlocks(top) ?? []);
+  if (!skipBalance && !dry && blocks.length === 0) console.log('\n(the balance script could not list its blocks: the full report is skipped)');
+  const out = join(top, 'local', 'workflow', `full-v${state.version}.json`);
+  const highest = nextVersion({ tags: tagsHere(), changelogTop: mainChangelogTop(), bump: 'minor' }).highest;
+  const previousFile = previousFullRun(existsSync(join(top, 'local', 'workflow')) ? readdirSync(join(top, 'local', 'workflow')) : [], highest);
+  let results: PartResult[] = [];
+  let prevSha: string | null = null;
+
   const gate: (readonly [string, () => number])[] = [['check (tsc)', () => node(NODE_STEPS.checkApp) || node(NODE_STEPS.checkSim)]];
   if (skipE2e) console.log('\n!!! e2e SKIPPED (--skip-e2e): only for a version that touches no code the e2e plays (docs, tooling). !!!');
-  if (remote) {
-    // The tree as it is now, the changelog's pending entry included (fanout.ts commits it aside, nothing moves here).
-    const parts = [...unitParts('all'), ...(skipE2e ? [] : e2eParts('all'))];
+  if (onRunners) {
+    const label = `cut v${state.version}`;
+    const sides: Side[] = [{ name: 'head', sha: treeOf(), parts: [...unitParts('all'), ...(skipE2e ? [] : e2eParts('all')), ...(blocks.length ? balanceParts(blocks, label, true) : [])] }];
+    // The first cut after a fresh runner has no previous full run: the previous tag is measured in the same run, so there is a true before.
+    const tag = tagOfVersion(tagsHere(), highest);
+    prevSha = blocks.length && !previousFile && tag ? capture('git', ['rev-parse', `refs/tags/${tag}^{commit}`], { cwd: top }).out || null : null;
+    if (prevSha) sides.push({ name: 'prev', sha: prevSha, parts: balanceParts(blocks, `${label} (v${highest})`, shardable(top, prevSha)) });
     gate.push([
-      `unit tests${skipE2e ? '' : ' and the full e2e'} on ${parts.length} of GitHub's runners`,
+      `unit tests${skipE2e ? '' : ', the full e2e'}${blocks.length ? ' and the full balance report' : ''} on GitHub's runners (${sides.map((s) => `${s.name}: ${s.parts.length} parts`).join('; ')})`,
       () => {
         try {
-          const results = runParts(parts, { cwd: top });
-          console.log(`\n${resultLines(results).join('\n')}`);
-          return results.every((r) => r.ok) ? 0 : 1;
+          results = runSides(sides, { cwd: top, timeoutMin: 150 });
         } catch (e) {
           console.error((e as Error).message);
           return 1;
         }
+        console.log(`\n${resultLines(results).join('\n')}`);
+        // Only the unit and e2e parts of the cut itself can fail it.
+        return resultsOf(results, 'head').filter((r) => r.part.kind !== 'balance').every((r) => r.ok) ? 0 : 1;
       },
     ]);
   } else {
@@ -300,21 +345,60 @@ async function stage2(): Promise<void> {
     console.log(`${label}: ${secs(Date.now() - t)}`);
   }
 
-  // The design notes for the pull request, kept before the fragments go (a rerun that only pushes reads them back).
-  const fragments = readFragments(top);
+  // The balance report's numbers, for the pull request's `## Measured`.
+  let balance: Balance;
+  if (skipBalance) {
+    console.log('\n!!! The full balance report is SKIPPED (--no-balance): the pull request says so. !!!');
+    balance = { skipped: true, baseline: null, lines: [], crashed: [] };
+  } else if (dry) {
+    console.log(`\n=== the full balance report ===\n[dry-run] skipped (every block of tools/balance.ts --list into ${out}, compared with the previous version's full run, else the refs)`);
+    balance = { skipped: false, baseline: null, lines: ['(dry run)'], crashed: [] };
+  } else {
+    mkdirSync(join(top, 'local', 'workflow'), { recursive: true });
+    let ran = false;
+    if (onRunners) {
+      const mine = resultsOf(results, 'head').filter((r) => r.part.kind === 'balance');
+      const usable = usableParts(mine);
+      ran = usable.length > 0 && takeSnapshot(usable, blocks, out, top);
+      if (prevSha) {
+        const prevOut = join(top, 'local', 'workflow', `full-v${highest}.json`);
+        const theirs = usableParts(resultsOf(results, 'prev').filter((r) => r.part.kind === 'balance'));
+        const done = theirs.length > 0 && inTree(prevSha, (tree) => takeSnapshot(theirs, blocks, prevOut, tree));
+        console.log(done ? `\nThe previous version's full run: ${prevOut}` : "\n(the previous tag's balance run left no snapshot: the committed refs serve as the before)");
+      }
+    } else {
+      console.log('\n=== the full balance report (information) ===');
+      const t = Date.now();
+      // The gate lock is held by this process: the report does not wait for it again.
+      const r = capture(process.execPath, ['tools/balance.ts', '--blocks', blocks.join(','), '--json', out, '--label', `cut v${state.version}`, '--no-lock'], { cwd: top });
+      if (r.code !== 0) console.log(r.out.split(/\r?\n/).filter((l) => !l.startsWith('::')).slice(-30).join('\n'));
+      ran = r.code === 0 && existsSync(out);
+      console.log(`the full balance report: ${secs(Date.now() - t)}`);
+    }
+    const prev = previousFile ?? (existsSync(join(top, 'local', 'workflow', `full-v${highest}.json`)) ? `full-v${highest}.json` : null);
+    balance = ran
+      ? compareFull(out, prev ? { file: join(top, 'local', 'workflow', prev), version: highest } : null, blocks)
+      : { skipped: false, baseline: null, lines: [], crashed: blocks.length ? blocks : ['(the balance script listed no block)'] };
+    console.log(`\n${cutMeasured(balance)}`);
+  }
+  state.measured = cutMeasured(balance);
+  writeFile(stateFile('ga-release.json'), `${JSON.stringify(state)}\n`);
+
+  // The design notes of the folded fragments, kept before they go (a rerun that only pushes reads them back).
+  const fragments = readFragments(top).filter((f) => state.folded.includes(f.name));
   const problems = fragmentProblems(fragments);
   if (problems.length) fail(`The fragments are malformed:\n${problems.join('\n')}`);
   const notes = foldNotes(fragments);
   writeFile(stateFile('ga-release-notes.json'), `${JSON.stringify(notes)}\n`);
 
-  const closes = closedIssues([...fragments.flatMap((f) => [f.changelog, f.notes]), git(['log', '--format=%B', 'origin/main..HEAD'], top)]);
-
-  if (dry) console.log(`[dry-run] git rm -r ${FRAGMENT_ROOT}; git add src/ui/changelog.ts`);
+  // Only the folded folders go: a landing that reached main during the cut keeps its fragment for the next version.
+  const gone = state.folded.map((f) => `${FRAGMENT_ROOT}/${f}`);
+  if (dry) console.log(`[dry-run] git rm -r ${gone.join(' ')}; git add src/ui/changelog.ts`);
   else {
-    git(['rm', '-r', '--cached', '--ignore-unmatch', '-q', '--', FRAGMENT_ROOT], top);
-    rmSync(join(top, FRAGMENT_ROOT), { recursive: true, force: true });
-    // `release/` too, once empty: git has no empty folders, and the husk would stay in the working tree.
-    pruneEmptyDirs([dirname(join(top, FRAGMENT_ROOT))]);
+    git(['rm', '-r', '-q', '--ignore-unmatch', '--', ...gone], top);
+    for (const g of gone) rmSync(join(top, g), { recursive: true, force: true });
+    // `release/next/` itself goes only when empty: git has no empty folders, and the husk would stay in the working tree.
+    pruneEmptyDirs([join(top, FRAGMENT_ROOT), dirname(join(top, FRAGMENT_ROOT))]);
     git(['add', '--', 'src/ui/changelog.ts'], top);
   }
 
@@ -327,228 +411,165 @@ async function stage2(): Promise<void> {
   }
   if (!values.push) {
     console.log('\nNot pushed. `npm run release -- --finish --push` (rerun after the commit: it only pushes) opens the PR.');
-    balanceReminder();
     return;
   }
-  push(state, entry, subject, notes, closes);
-  balanceReminder();
+  push(state, subject, entry.sections, notes);
 }
 
-/** The balance ref is measured on main after landing: say so when the version touches the sim, with the heavy blocks to run. */
-function balanceReminder(): void {
-  const changed = git(['diff', '--name-only', 'origin/main...HEAD'], top).split(/\r?\n/).filter(Boolean);
-  if (!lanesOf(changed).includes('sim')) return;
-  const heavy = scopeOf(changed).heavySkipped;
-  console.log(
-    '\nThis version touches the sim lane: its balance ref is measured on main after landing (`npm run balance -- --json <file>`, then pin it in the dashboard).' +
-      (heavy.length ? `\nThe integrations ran the light blocks and the climb only; the heavy blocks these paths map to: ${heavy.join(', ')}.` : ''),
-  );
-}
-
-/** The milestone `name`, made when no one has (never renamed: the version that landed first owns its own). */
+/** The milestone `name`, made when no one has. */
 function ensureMilestone(name: string): void {
   const milestones = JSON.parse(ghRead(['api', 'repos/{owner}/{repo}/milestones?state=all&per_page=100']) || '[]') as { title: string }[];
   if (!milestones.some((m) => m.title === name)) remote('gh', ['api', 'repos/{owner}/{repo}/milestones', '-X', 'POST', '-f', `title=${name}`]);
 }
 
-function push(state: State, entry: ReturnType<typeof changelogTop>, title: string, notes: NoteSection[], closes: number[]): void {
+function push(state: CutState, title: string, sections: ReturnType<typeof changelogTop>['sections'], notes: NoteSection[]): void {
   remote('git', ['push', '-u', 'origin', state.branch]);
-
-  // No version, no milestone.
-  const milestone = entry.version ? `v${entry.version}` : null;
-  if (milestone) ensureMilestone(milestone);
-
-  const lanes = lanesOf(git(['diff', '--name-only', 'origin/main...HEAD'], top).split(/\r?\n/));
-  ensureLaneLabels(lanes);
-
-  const body = prBody({ sections: entry.sections, notes, closes });
+  const milestone = `v${state.version}`;
+  ensureMilestone(milestone);
+  const body = cutBody({ sections, notes, carried: state.carried, measured: state.measured ?? null });
   const tmp = mkdtempSync(join(tmpdir(), 'ga-pr-'));
   const bodyFile = join(tmp, 'body.md');
   writeFileSync(bodyFile, body);
   console.log(`\nPR body:\n${body}`);
-  const args = ['pr', 'create', '--base', 'main', '--head', state.branch, '--title', title, '--body-file', bodyFile, ...(milestone ? ['--milestone', milestone] : [])];
-  for (const lane of lanes) args.push('--label', `lane:${lane}`);
-  const url = remote('gh', args);
+  const url = remote('gh', ['pr', 'create', '--base', 'main', '--head', state.branch, '--title', title, '--body-file', bodyFile, '--milestone', milestone]);
   rmSync(tmp, { recursive: true, force: true });
   if (url) console.log(`\nPR: ${url}\nWhen CI is green: npm run release -- --land`);
 }
 
 /* ---------- 3. land ---------- */
 
+/** The pull request a commit of main merged, or null (a read: it runs in a dry run too). */
+function prOf(sha: string): number | null {
+  const r = capture('gh', ['api', `repos/{owner}/{repo}/commits/${sha}/pulls`, '--jq', '.[0].number'], { cwd: top });
+  const n = Number(r.out);
+  return r.code === 0 && Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** A write to one issue that never stops the cut: the failure is said, the next issue goes on. */
+function tryGh(args: readonly string[]): void {
+  const shown = `gh ${args.map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a)).join(' ')}`;
+  if (dry) return console.log(`[dry-run] ${shown}`);
+  console.log(`$ ${shown}`);
+  const r = capture('gh', args, { cwd: top });
+  if (r.code !== 0) console.log(`  failed (the cut goes on): ${r.out.split(/\r?\n/)[0]}`);
+}
+
 async function stage3(branchArg: string | undefined): Promise<void> {
   const t0 = Date.now();
   const branch = branchArg ?? currentBranch(top);
-  if (!/^feat\//.test(branch)) fail(`${branch}: land a feat/<topic> branch (pass it, or switch to it).`);
-  let pr = viewPr(branch);
-  let m = parseVersionSubject(pr.title);
-  // A pull request with no version (nothing a player sees) is one that leaves the changelog alone.
-  const touchesChangelog = ghRead(['pr', 'diff', branch, '--name-only']).split(/\r?\n/).includes('src/ui/changelog.ts');
-  if (!m && touchesChangelog) fail(`The PR title « ${pr.title} » is not « vX.Y.Z: <title> », and it changes src/ui/changelog.ts.`);
-  if (m && !touchesChangelog) fail(`The PR title « ${pr.title} » names a version, and src/ui/changelog.ts has no entry for it.`);
+  const named = /^release\/v(\d+\.\d+\.\d+)$/.exec(branch);
+  if (!named) fail(`${branch}: --land takes a cut's branch release/vX.Y.Z (pass it, or switch to it).`);
+  const version = named![1];
+  const tag = `v${version}`;
+  const existing = capture('gh', ['pr', 'view', branch, '--json', 'number,title,body,headRefName,state,url'], { cwd: top });
+  // A dry run before --push has no pull request yet: the one --push would open stands in.
+  let pr = dry && existing.code !== 0 ? { number: 0, title: `${tag}: <title>`, body: '', headRefName: branch, state: 'OPEN', url: '<the pull request>' } : viewPr(branch);
+  const m = parseVersionSubject(pr.title);
+  if (!m || m.version !== version) fail(`The PR title « ${pr.title} » is not « ${tag}: <title> » (${branch}).`);
   if (pr.state !== 'OPEN') fail(`${pr.url} is ${pr.state}.`);
   console.log(`PR #${pr.number} ${pr.title}\n${pr.url}`);
 
-  // CI, then the land lock, then « is this still next? »: one release at a time from here through the merge. A stale number is
-  // renumbered in place (#156): `--stale-exit` leaves that to the pipeline's stage (exit 10, the lock kept), else it is done here.
+  // CI, then the land lock, then the guards: one landing or cut at a time from here through the merge. A main that moved is caught up
+  // with (the cut's own commit moves no code: only game code that landed meanwhile asks for the e2e again).
   for (let round = 0; ; round++) {
     waitChecks(pr);
     guardStop();
-    if (m) await takeLandLock(branch);
+    await takeLandLock(branch);
     git(['fetch', 'origin', '--tags'], top);
-    // The bump this release took is read from its own version (a fresh checkout has no state file).
-    const v = m ? versionNow(mainChangelogTop(), bumpFromVersion(m.version)) : null;
-    if (!m || !v || v.next === m.version) break;
-    console.log(`v${m.version} is no longer the next version: ${describeVersion(v)}.`);
-    if (values['stale-exit']) {
-      console.log(`Renumbering is left to \`--renumber\`: exit ${STALE_EXIT}, the land lock kept.`);
-      process.exit(STALE_EXIT);
-    }
-    if (round >= 2) fail(`v${m.version} went stale again after ${round} renumbers: rerun --land.`);
-    const to = await renumberLocal(branch, m.version);
-    renumberPush(branch, m.version, to);
-    pr = dry ? { ...pr, title: `v${to}: ${m.title}` } : viewPr(branch);
-    m = parseVersionSubject(pr.title);
-  }
-  const version = m ? m.version : '';
-
-  mergePr(pr);
-  followMain();
-
-  if (version === '' || !m) {
-    console.log(`\nLanded in ${secs(Date.now() - t0)}, with no version: no tag, no milestone. The decisions are in the PR description and in the squash commit's body (git log).`);
-    return;
-  }
-  // The tag is made by the Action after the push to main.
-  const tag = m.tag;
-  if (dry) console.log(`[dry-run] wait for the tag ${tag} (git fetch --tags, up to 2 min)`);
-  else {
-    let found = false;
-    for (let i = 0; i < 12 && !found; i++) {
-      git(['fetch', '--tags', 'origin'], main);
-      found = gitOk(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`], main);
-      if (!found) await new Promise((r) => setTimeout(r, 10_000));
-    }
-    console.log(found ? `tag ${tag} fetched` : `The tag ${tag} did not appear in 2 minutes: look at the Actions tab (tag.yml), then git fetch --tags.`);
-  }
-
-  // The milestone.
-  const milestones = JSON.parse(ghRead(['api', 'repos/{owner}/{repo}/milestones?state=all&per_page=100']) || '[]') as { title: string; number: number }[];
-  const ms = milestones.find((x) => x.title === tag);
-  if (ms) remote('gh', ['api', `repos/{owner}/{repo}/milestones/${ms.number}`, '-X', 'PATCH', '-f', 'state=closed']);
-  else console.log(`(no milestone ${tag} to close)`);
-  console.log(`\nLanded in ${secs(Date.now() - t0)}. The decisions are in the PR description and in the squash commit's body (git log).`);
-}
-
-/* ---------- renumbering a stale version (#156) ---------- */
-
-/** The release commit with its subject and entry renumbered: `message` is HEAD's. */
-function amendRelease(message: string, from: string, to: string): void {
-  const next = renumberSubject(message, from, to);
-  if (next === null) fail(`HEAD is not the release commit « v${from}: … »: nothing amended.`);
-  const tmp = mkdtempSync(join(tmpdir(), 'ga-amend-'));
-  const file = join(tmp, 'message.txt');
-  writeFileSync(file, `${next.trimEnd()}\n`);
-  git(['add', '--', 'src/ui/changelog.ts'], top);
-  git(['commit', '--amend', '-F', file], top);
-  rmSync(tmp, { recursive: true, force: true });
-}
-
-/**
- * The local half of a renumber, with no secret in it (it runs the branch's own tests): the branch rebased on origin/main, the top
- * entry's version and date rewritten (the French text kept), the release commit amended to `vNEW: <same title>`, the e2e rerun
- * when the commits main gained touch game code. Returns the new version. A rebase that stops on a conflict exits REBASE_EXIT.
- */
-async function renumberLocal(branch: string, from: string): Promise<string> {
-  if (currentBranch(top) !== branch) fail(`Renumbering rewrites the release commit: switch to ${branch} (it is on ${currentBranch(top)}).`);
-  if (!isClean(top)) fail('The working tree is not clean: commit or stash first.');
-  git(['fetch', 'origin', '--tags'], top);
-  // Where the pushed branch met main is the release's base: what main gained since decides the e2e.
-  const pushed = gitOk(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], top);
-  const gained = pushed ? git(['diff', '--name-only', git(['merge-base', `origin/${branch}`, 'origin/main'], top), 'origin/main'], top).split(/\r?\n/).filter(Boolean) : null;
-  if (!gitOk(['merge-base', '--is-ancestor', 'origin/main', 'HEAD'], top)) {
-    if (dry) console.log(`[dry-run] git rebase origin/main (main gained ${gained?.length ?? '?'} paths)`);
+    // A version that is no longer the next one is a hard failure, not a path.
+    const stale = staleCut({ version, tags: tagsHere(), next: versionNow(mainChangelogTop(), bumpFromVersion(version)).next });
+    if (stale) fail(stale);
+    const base = git(['merge-base', 'HEAD', 'origin/main'], top);
+    if (base === git(['rev-parse', 'origin/main'], top)) break;
+    const gained = git(['diff', '--name-only', base, 'origin/main'], top).split(/\r?\n/).filter(Boolean);
+    const landings: Landing[] = parseLanded(git(['log', '--first-parent', '--format=%H%x09%s', `${base}..origin/main`], top)).map((l) => ({ ...l, pr: prOf(l.sha) }));
+    console.log(`origin/main moved since the cut's base: ${landings.length} landing${landings.length === 1 ? '' : 's'} (${gained.length} paths).`);
+    if (round >= MOVED_ROUNDS) fail(`main moved ${MOVED_ROUNDS} times under ${branch}: rerun --land when it is quieter.`);
+    if (rebaseInProgress(top)) fail('A rebase is already stopped here: resolve it (git rebase --continue), then rerun --land.');
+    if (dry) console.log('[dry-run] git rebase origin/main');
     else {
       console.log('$ git rebase origin/main');
       const r = capture('git', ['rebase', 'origin/main'], { cwd: top });
       if (r.code !== 0) {
         console.error(r.out);
         if (rebaseInProgress(top)) {
-          console.error('The rebase on origin/main stopped on a conflict: resolve it (git rebase --continue), then rerun this step.');
+          console.error('The rebase on origin/main stopped on a conflict: resolve it (git rebase --continue), then rerun --land.');
           process.exit(REBASE_EXIT);
         }
         fail('The rebase on origin/main failed.');
       }
     }
+    // What reached main meanwhile is in the tagged commit's code and in the next version's player lines: the body says so.
+    const body = withLanded(pr.body, landings);
+    const tmp = mkdtempSync(join(tmpdir(), 'ga-pr-'));
+    const bodyFile = join(tmp, 'body.md');
+    writeFileSync(bodyFile, body);
+    remote('gh', ['pr', 'edit', String(pr.number), '--body-file', bodyFile]);
+    rmSync(tmp, { recursive: true, force: true });
+    pr = { ...pr, body };
+    if (mainGainedGame(gained, touchesGame)) await e2eAgain();
+    else console.log('No e2e: what main gained touches no game code (CI runs check and the unit tests).');
+    remote('git', ['push', '--force-with-lease', 'origin', branch]);
+    if (dry) break;
+    pr = viewPr(branch);
   }
-  const v = versionNow(mainChangelogTop(), bumpFromVersion(from));
-  const src = dry ? '' : readFileSync(CHANGELOG_PATH, 'utf8');
-  const had = dry ? from : changelogTop(src).version;
-  if (had === v.next) console.log(`The entry is already v${v.next}.`);
-  else if (had !== from) fail(`The top entry of src/ui/changelog.ts is v${had}, the release is v${from}: if the rebase's conflict put another entry on top, put the release's back on top, then rerun.`);
+
+  mergePr(pr);
+  followMain();
+
+  // The tag is made by the Action after the push to main; the land lock is held until it is fetched.
+  if (dry) console.log(`[dry-run] wait for the tag ${tag} (git fetch --tags, up to 2 min)`);
   else {
-    console.log(`Renumbering v${from} to v${v.next} (${describeVersion(v)}).`);
-    if (dry) console.log(`[dry-run] rewrite the top entry's version and date; git commit --amend: v${v.next}: <same title>`);
-    else {
-      writeFile(CHANGELOG_PATH, renumberEntry(src, from, v.next, new Date().toLocaleDateString('sv-SE')));
-      amendRelease(git(['log', '-1', '--format=%B'], top), from, v.next);
+    let found = false;
+    for (let i = 0; i < 12 && !found; i++) {
+      git(['fetch', '--tags', 'origin'], main);
+      found = tagOfVersion(git(['tag', '-l', 'v*'], main).split(/\r?\n/), version) !== null;
+      if (!found) await new Promise((r) => setTimeout(r, 10_000));
     }
+    console.log(found ? `tag ${tag} fetched` : `The tag ${tag} did not appear in 2 minutes: look at the Actions tab (tag.yml), then git fetch --tags.`);
   }
-  const e2e = renumberRerunsE2e(gained, touchesGame);
-  console.log(e2e ? `The e2e runs again: ${gained ? 'the commits main gained touch game code' : 'what main gained is unknown'}.` : 'No e2e: the commits main gained touch no game code (CI runs check and the unit tests).');
-  if (e2e && !dry) await e2eAgain();
-  return v.next;
+
+  // The issues the cut carried (read back from the pull request's body: a fresh clone has no state): the milestone and one comment each.
+  const carried = parseCarried(pr.body);
+  for (const n of carried) {
+    tryGh(['issue', 'edit', String(n), '--milestone', tag]);
+    // The pipeline's one writer of comments (it adds the link to this run); it never throws.
+    const said = postComment(n, shippedComment(version, pr.url), { dry, cwd: top });
+    if (!said.ok) console.log(`  the comment on #${n} failed (the cut goes on): ${said.error.trim().split(/\r?\n/)[0]}`);
+  }
+  if (!carried.length) console.log('(the cut carried no issue)');
+
+  const milestones = JSON.parse(ghRead(['api', 'repos/{owner}/{repo}/milestones?state=all&per_page=100']) || '[]') as { title: string; number: number }[];
+  const ms = milestones.find((x) => x.title === tag);
+  if (ms) remote('gh', ['api', `repos/{owner}/{repo}/milestones/${ms.number}`, '-X', 'PATCH', '-f', 'state=closed']);
+  else console.log(`(no milestone ${tag} to close)`);
+  console.log(`\nCut in ${secs(Date.now() - t0)}: ${tag}. The decisions are in the PR description and in the squash commit's body (git log).`);
 }
 
-/** The whole e2e again on the renumbered tree: GitHub's runners in a job (the gate's own fan-out), else this machine, under the gate lock. */
+/** The whole e2e again on a rebased tree: GitHub's runners in a job (the gate's own fan-out), else this machine, under the gate lock. */
 async function e2eAgain(): Promise<void> {
   const onRunners = fanOut();
+  if (dry) return console.log('[dry-run] the full e2e again: main gained game code');
   if (!fetchAssets(top)) fail("The client's pictures could not be fetched (npm run assets:fetch).");
-  console.log('\n=== e2e, full, after the renumber ===');
+  console.log('\n=== e2e, full, after the rebase (main gained game code) ===');
   const t = Date.now();
   if (onRunners) {
     try {
       const results = runParts(e2eParts('all'), { cwd: top });
       console.log(`\n${resultLines(results).join('\n')}`);
-      if (!results.every((r) => r.ok)) fail('The e2e failed after the renumber: nothing is pushed.');
+      if (!results.every((r) => r.ok)) fail('The e2e failed after the rebase: nothing is pushed.');
     } catch (e) {
       fail(`The e2e could not run: ${(e as Error).message}`);
     }
   } else {
-    takeGateLock('release --renumber (e2e)', { cwd: top, skip: values['no-lock'] === true });
+    takeGateLock('release --land (e2e)', { cwd: top, skip: values['no-lock'] === true });
     const port = await freePort(readWorktreeInfo(top)?.e2ePort ?? 4174);
-    if (run(process.execPath, [...NODE_STEPS.e2e], { cwd: top, env: { E2E_PORT: String(port) } }) !== 0) fail('The e2e failed after the renumber: nothing is pushed.');
+    if (run(process.execPath, [...NODE_STEPS.e2e], { cwd: top, env: { E2E_PORT: String(port) } }) !== 0) fail('The e2e failed after the rebase: nothing is pushed.');
   }
   console.log(`e2e: ${secs(Date.now() - t)}`);
 }
 
-/** The half that needs the owner's token (a push and a retitle by the job's token start no CI): the branch, the title, the milestone `vNEW`. */
-function renumberPush(branch: string, from: string, to: string): void {
-  const pr = viewPr(branch);
-  const m = parseVersionSubject(pr.title);
-  if (!m || m.version !== from) fail(`The PR title « ${pr.title} » is not « v${from}: … »: nothing pushed.`);
-  remote('git', ['push', '--force-with-lease', 'origin', branch]);
-  // The old milestone is never renamed: the version that landed first owns it.
-  ensureMilestone(`v${to}`);
-  remote('gh', ['pr', 'edit', String(pr.number), '--title', `v${to}: ${m.title}`, '--milestone', `v${to}`]);
-  console.log(`Renumbered v${from} to v${to}: the force-push restarts CI.`);
-}
-
-/** `--renumber [--push]`: the two halves, for the pipeline's stage. */
-async function stageRenumber(branchArg: string | undefined): Promise<void> {
-  const branch = branchArg ?? currentBranch(top);
-  if (!/^feat\//.test(branch)) fail(`${branch}: renumber a feat/<topic> branch.`);
-  const m = parseVersionSubject(viewPr(branch).title);
-  if (!m) fail('This pull request takes no version: nothing to renumber.');
-  if (values.push) {
-    const to = changelogTop(readFileSync(CHANGELOG_PATH, 'utf8')).version;
-    if (to === m.version) fail(`The branch's entry is still v${to}: run --renumber (without --push) first.`);
-    renumberPush(branch, m.version, to);
-  } else await renumberLocal(branch, m.version);
-}
-
 if (values.unlock) unlock(positionals[0]);
-else if (values.renumber) await stageRenumber(positionals[0]);
 else if (values.land) await stage3(positionals[0]);
 else if (values.finish) await stage2();
-else if (positionals.length === 1) stage1(positionals[0]);
-else fail(USAGE);
+else stage1();

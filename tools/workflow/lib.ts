@@ -371,7 +371,7 @@ export function nextVersion(src: { tags: readonly string[]; changelogTop: string
 
 /**
  * The bump a version took, read from the version itself (a release in another checkout has no state file): `X.Y.Z` with Z >= 1 is a
- * fix, with Z = 0 and Y >= 1 a minor, with Y = Z = 0 a major (the owner's `--major` survives a renumber so).
+ * fix, with Z = 0 and Y >= 1 a minor, with Y = Z = 0 a major (the cut's guard reads the bump its version took).
  */
 export function bumpFromVersion(version: string): Bump {
   const v = parseVersion(version);
@@ -379,51 +379,16 @@ export function bumpFromVersion(version: string): Bump {
   return v.patch >= 1 ? 'fix' : v.minor >= 1 ? 'minor' : 'major';
 }
 
-/**
- * `src/ui/changelog.ts` with its top entry renumbered (issue #156): only `version` and `date` change, the French title and lines stay.
- * Throws when the top entry is not the version expected.
- */
-export function renumberEntry(source: string, from: string, to: string, date: string): string {
-  const top = changelogTop(source);
-  if (top.version !== from) throw new Error(`The top entry of src/ui/changelog.ts is v${top.version}, not v${from}.`);
-  const m = CHANGELOG_OPEN.exec(source)!;
-  const at = m.index + m[0].length;
-  const head = source.slice(0, at);
-  const rest = source.slice(at);
-  const end = rest.search(/\r?\n {2}\},/);
-  const block = end < 0 ? rest : rest.slice(0, end);
-  const out = block.replace(/(version:\s*)'?(?:\d+\.\d+\.\d+|\d+)'?(\s*,)/, `$1${q(to)}$2`).replace(/(date:\s*)'[^']*'/, `$1${q(date)}`);
-  return `${head}${out}${end < 0 ? '' : rest.slice(end)}`;
-}
-
-/** A release commit's message with its subject renumbered (`vOLD: <title>` to `vNEW: <title>`), the body kept; null when the subject is not `vOLD: …`. */
-export function renumberSubject(message: string, from: string, to: string): string | null {
-  const nl = message.search(/\r?\n/);
-  const subject = nl < 0 ? message : message.slice(0, nl);
-  const m = parseVersionSubject(subject);
-  if (!m || m.version !== from) return null;
-  return `v${to}: ${m.title}${nl < 0 ? '' : message.slice(nl)}`;
-}
-
-/**
- * Whether a renumber's rebase must rerun the e2e (the owner, 2026-11-30): only when the commits `origin/main` gained since the
- * release's base changed code the game runs (`touchesGame`); each of those was e2e-gated already. `null`: the paths are unknown,
- * so the e2e runs.
- */
-export function renumberRerunsE2e(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
-  return gained === null || touchesGame(gained);
-}
-
 /** The changelog a cut writes: its commit moves no code, so it never makes a landing rerun its e2e. */
 const CHANGELOG_FILE = 'src/ui/changelog.ts';
 
 /**
- * Whether what `origin/main` gained since a landing's base is game code its e2e has not seen (so the landing rebases and reruns
- * the scoped e2e): `renumberRerunsE2e` without `src/ui/changelog.ts`, which a cut edits and nothing else of `src/`. `null`: the
- * paths are unknown, so yes.
+ * Whether what `origin/main` gained since a branch's base is game code its e2e has not seen (so the landing, or the cut, rebases and
+ * reruns its e2e): the paths touch what the game runs (`touchesGame`), `src/ui/changelog.ts` apart, which a cut edits and nothing
+ * else of `src/`. Each of those commits was e2e-gated already. `null`: the paths are unknown, so yes.
  */
 export function mainGainedGame(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
-  return renumberRerunsE2e(gained === null ? null : gained.filter((p) => p !== CHANGELOG_FILE), touchesGame);
+  return gained === null || touchesGame(gained.filter((p) => p !== CHANGELOG_FILE));
 }
 
 /**
@@ -709,6 +674,14 @@ export function stripCloses(body: string): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/**
+ * A text with every closing keyword before an issue number turned into `see` (`closes #12` becomes `see #12`): a cut's pull request
+ * merges what the landings already closed, and a keyword anywhere in its body would close an issue a second time, or one it only mentions.
+ */
+export function neutralizeCloses(text: string): string {
+  return text.replace(new RegExp(`\\b(?:${CLOSING_WORDS})\\s+#(\\d+)`, 'gi'), 'see #$1');
 }
 
 /* ---------- the decided issues (decisions.ts) ---------- */
@@ -1154,4 +1127,175 @@ export function landProblems(i: LandInput): string[] {
  */
 export function cutCommitted(i: { head: string; expected: string; clean: boolean; folded: readonly string[]; present: readonly string[] }): boolean {
   return i.clean && i.head === i.expected && i.folded.every((f) => !i.present.includes(f));
+}
+
+/* ---------- the cut (release.ts) ---------- */
+
+/** The `release/vX.Y.Z` branches of `git ls-remote --heads origin 'refs/heads/release/v*'`'s text: one cut at a time, so any of them is a cut in flight. */
+export function releaseBranchesOf(lsRemote: string): string[] {
+  return lsRemote
+    .split(/\r?\n/)
+    .map((l) => /\trefs\/heads\/(release\/v\S+)\s*$/.exec(l)?.[1])
+    .filter((b): b is string => !!b)
+    .sort();
+}
+
+/** What stage 1 of a cut is made from: plain data, so its refusals are tested without git. */
+export interface CutInput {
+  /** HEAD is origin/main's head. */
+  atOriginMain: boolean;
+  clean: boolean;
+  /** The `release/v*` branches origin holds (`releaseBranchesOf`). */
+  releaseBranches: readonly string[];
+  /** Whether a changelog draft (`TITLE_MARKER`) is already in src/ui/changelog.ts. */
+  draftPresent: boolean;
+  /** The fragment folders main holds. */
+  fragments: readonly string[];
+  /** `fragmentProblems` of them. */
+  fragmentProblems: readonly string[];
+  /** `fragmentLevel` of all of them. */
+  level: FragmentLevel;
+  /** `majorRefused`'s answer. */
+  majorRefusal: string | null;
+}
+
+/** The reasons a cut may not start (empty: it may), in the order they are told. */
+export function cutProblems(i: CutInput): string[] {
+  const out: string[] = [];
+  if (!i.atOriginMain) out.push("HEAD is not origin/main's head: a cut folds what landed, so run it from a clean checkout of origin/main (git switch --detach origin/main).");
+  if (!i.clean) out.push('The working tree is not clean: commit or stash your work first.');
+  if (i.releaseBranches.length) {
+    out.push(`A cut is already in flight: ${i.releaseBranches.join(', ')} on origin (one cut at a time). Finish it with \`npm run release -- --land\`, or drop a dead one: git push origin --delete ${i.releaseBranches[0]}.`);
+  }
+  if (i.draftPresent) out.push(`src/ui/changelog.ts already holds a draft (${TITLE_MARKER}).`);
+  if (!i.fragments.length) out.push(`Nothing to cut: main holds no fragment (${FRAGMENT_ROOT}/ is empty): land something first (npm run land).`);
+  else if (i.level === 'none') out.push(`Nothing to cut: no fragment on main has a line for the player (${i.fragments.length} held), and a version is a game change.`);
+  out.push(...i.fragmentProblems.map((p) => `The fragments are malformed: ${p}`));
+  if (i.majorRefusal) out.push(i.majorRefusal);
+  return out;
+}
+
+/** The release's state (`.git/ga-release.json`) a cut keeps between its stages. */
+export interface CutState {
+  branch: string;
+  version: string;
+  bump: Bump;
+  /** The fragment folders the cut took: its commit deletes these and no other. */
+  folded: string[];
+  /** The issues those fragments name (`carriedIssues`): the cut sets their milestone, it closes none. */
+  carried: number[];
+  /** The English title of the version, given to the first --finish. */
+  title?: string;
+  /** The full balance report's comparison, kept for the pull request's `## Measured`. */
+  measured?: string;
+}
+
+/** The state stage 1 writes: the branch `release/vX.Y.Z`, what it folded and what that carries. */
+export function newCutState(o: { version: string; bump: Bump; fragments: readonly { name: string; notes: string }[] }): CutState {
+  return { branch: `release/v${o.version}`, version: o.version, bump: o.bump, folded: o.fragments.map((f) => f.name).sort(), carried: carriedIssues(o.fragments) };
+}
+
+/** The tag a version has among `tags` (`vX.Y.Z`, or the legacy `vNN`), or null. */
+export function tagOfVersion(tags: readonly string[], version: string): string | null {
+  return tags.find((t) => versionTags([t])[0] === version) ?? null;
+}
+
+/** The previous version's full balance run among the files of local/workflow/, or null (then the previous tag is measured, or the refs serve). */
+export function previousFullRun(files: readonly string[], previous: string): string | null {
+  const name = `full-v${previous}.json`;
+  return files.includes(name) ? name : null;
+}
+
+/**
+ * The parts that can be trusted: the ones that succeeded, minus every shard of a block when one of its shards failed (the raws of the
+ * others would render a run with units missing). Structural, so it takes `PartResult`s without importing them.
+ */
+export function usableParts<T extends { ok: boolean; part: { shard?: string; args: readonly string[] } }>(results: readonly T[]): T[] {
+  const broken = new Set(results.filter((r) => !r.ok && r.part.shard).map((r) => r.part.args.join(',')));
+  return results.filter((r) => r.ok && !(r.part.shard && broken.has(r.part.args.join(','))));
+}
+
+/** What a cut's pull request says of its balance report (information, read next to the fragments' own measures). */
+export function cutMeasured(o: { skipped: boolean; baseline: string | null; lines: readonly string[]; crashed: readonly string[] }): string {
+  if (o.skipped) return '_The full balance report was skipped (`--no-balance`): this cut has no numbers of its own._';
+  const parts: string[] = [];
+  if (o.lines.length) parts.push(`The full balance report (every block, the heavy ones included) against ${o.baseline ?? 'the committed refs'}:\n\n${o.lines.map((l) => (l.startsWith(' ') ? l : `- ${l}`)).join('\n')}`);
+  else parts.push('The full balance report ran, and could not be compared with anything.');
+  if (o.crashed.length) parts.push(`Crashed, so not in the comparison: ${o.crashed.join(', ')}.`);
+  return parts.join('\n\n');
+}
+
+/**
+ * A cut's pull request body, all English: the folded fragments' notes as a landing's (`prBody`), with every closing keyword
+ * neutralized (the landings closed their issues; the cut never writes a closing word), then `Carried: #a, #b`, then `## Measured`:
+ * the fragments' own measures, then the cut's balance report.
+ */
+export function cutBody(o: { sections: readonly Section[]; notes: readonly NoteSection[]; carried: readonly number[]; measured: string | null }): string {
+  const notes = o.notes.map((n) => ({ head: n.head, body: neutralizeCloses(stripCloses(n.body)) })).filter((n) => n.body);
+  const own = notes.find((n) => n.head === 'Measured');
+  const parts = [prBody({ sections: o.sections, notes: notes.filter((n) => n.head !== 'Measured'), closes: [] }).trimEnd()];
+  if (o.carried.length) parts.push(`Carried: ${o.carried.map((n) => `#${n}`).join(', ')}`);
+  const measured = [own?.body, o.measured].filter((x): x is string => !!x);
+  if (measured.length) parts.push(`## Measured\n\n${measured.join('\n\n')}`);
+  return `${parts.join('\n\n')}\n`;
+}
+
+/** The issues a cut's pull request body says it carried (its `Carried: #a, #b` line), ascending: read back so a fresh clone can finish the cut. */
+export function parseCarried(body: string): number[] {
+  const line = /^Carried:[ \t]*(.+)$/m.exec(body);
+  if (!line) return [];
+  return [...new Set([...line[1].matchAll(/#(\d+)/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+}
+
+/** One landing that reached main during a cut. */
+export interface Landing {
+  sha: string;
+  subject: string;
+  /** The pull request it merged (`gh api commits/<sha>/pulls`), when known. */
+  pr: number | null;
+}
+
+/** The commits of a `git log --format=%H%x09%s` text, newest first as git prints them. */
+export function parseLanded(log: string): { sha: string; subject: string }[] {
+  return log
+    .split(/\r?\n/)
+    .map((l) => /^([0-9a-f]{7,40})\t(.+)$/.exec(l))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ sha: m[1], subject: m[2].trim() }));
+}
+
+const LANDED_HEAD = 'Landed during the cut:';
+
+/** The body with its « Landed during the cut: » list holding `landings` and the ones it already listed (a second round adds, never forgets), oldest first. */
+export function withLanded(body: string, landings: readonly Landing[]): string {
+  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex((l) => l.trim() === LANDED_HEAD);
+  const before = at < 0 ? lines : lines.slice(0, at);
+  const had = at < 0 ? [] : lines.slice(at + 1).filter((l) => /^- /.test(l));
+  const added = [...landings].reverse().map((l) => `- ${l.subject}${l.pr ? ` (#${l.pr})` : ''}`);
+  const all = [...new Set([...had, ...added])];
+  if (!all.length) return body;
+  return `${before.join('\n').trimEnd()}\n\n${LANDED_HEAD}\n${all.join('\n')}\n`;
+}
+
+/**
+ * Why a cut's version cannot be tagged any more, or null: its tag exists already, or it is no longer the version its bump would take.
+ * Cuts are serialized by their `release/v*` branch, so this is a guard, never a path: nothing is renumbered.
+ */
+export function staleCut(o: { version: string; tags: readonly string[]; next: string }): string | null {
+  if (tagOfVersion(o.tags, o.version)) return `The tag v${o.version} exists already: this cut's version was taken by another. Nothing is renumbered: drop this cut (close its pull request, delete its branch) and start again.`;
+  if (o.next !== o.version) return `v${o.version} is no longer the next version (v${o.next} is): another cut landed first. Nothing is renumbered: drop this cut (close its pull request, delete its branch) and start again.`;
+  return null;
+}
+
+/** The comment a carried issue gets once its version is tagged. */
+export function shippedComment(version: string, prUrl: string): string {
+  return `Shipped in v${version}: ${prUrl}`;
+}
+
+/** Why `npm run release` refuses an argument: a cut takes no branch any more (a landing is `npm run land`), or null. */
+export function cutPositionalRefusal(arg: string | undefined): string | null {
+  if (arg === undefined) return null;
+  if (/^(feat|work)\//.test(arg)) return `${arg}: a release no longer takes a branch. Land it with \`npm run land -- ${arg} --title "<English title>"\`; \`npm run release\` then cuts a version from what main holds.`;
+  return `\`${arg}\`: a cut takes no argument (flags only: --major [--launch], --dry-run).`;
 }

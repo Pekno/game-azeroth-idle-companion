@@ -1,4 +1,4 @@
-# Tags a version when it lands: a release pull request is squash-merged into main as « vX.Y.Z: <English title> » (npm run release
+# Tags a version when it lands: a cut's pull request is squash-merged into main as « vX.Y.Z: <English title> » (npm run release
 # -- --land), and this makes the annotated tag vX.Y.Z on that commit, its message the commit's subject (a legacy « vNN: » subject is
 # the version 0.NN.0 and keeps its tag vNN). Any other push to main (a « vX.Y.Z: pin the … ref »
 # commit, whose tag already exists, or anything else) does nothing. The deploy still promotes a tag by hand.
@@ -11,8 +11,10 @@ on:
 permissions:
   contents: write
 
+# One group per commit: landings push to main all day, and the runs of one shared group queue behind each other with only the newest
+# kept pending, so a cut's commit could lose its tag run to the next push. Never cancelled either: a tag run that started finishes.
 concurrency:
-  group: tag-version
+  group: tag-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:

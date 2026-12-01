@@ -27,7 +27,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
 import { postComment } from './comment.ts';
 import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, landStep, localLeft, memberRelease, mergedPr, releaseStopped, renumberOutcome, rerunOutcome, personaOf, readRetrying, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, localLeft, memberRelease, mergedPr, releaseStopped, rerunOutcome, personaOf, readRetrying, tail, touchesGame, withClosesAll, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -296,33 +296,11 @@ if (!straightToCleanup) {
   at(issue, 3, prNumber ? `CI on #${prNumber}, squash-merge and tag` : undefined);
   if (stoppedByOwner()) halt(prNumber);
   const guard = `${JSON.stringify(process.execPath)} ${JSON.stringify(join(home, 'tools', 'pipeline', 'release-guard.ts'))} ${issue} ${tracker ? members.map((m) => m.number).join(' ') : ''}`;
-  // `--stale-exit`: a version that went stale while the pull request was open is renumbered in place (#156), not a stop. `--land` takes the
-  // land lock (a ref on origin), checks « still next? » and, when stale, exits keeping it; the job's token renumbers locally (the rebase, the
-  // entry, the amended commit, the e2e when main gained game code), the owner's pushes and retitles, and `--land` goes on with the same lock.
   landing = true;
   const landEnv = { ...pushEnv, RELEASE_GUARD: guard };
   // CI (about 11 min) plus a wait for the land lock, which another release may hold for up to its TTL (45 min) before it is taken over.
   const landMin = 75;
-  let landed = tool(['--land', '--stale-exit'], landMin, landEnv);
-  for (let again = 0; landStep(landed.code, false) === 'renumber' && again < 3; again++) {
-    at(issue, 3, 'renumbering in place: another version landed first');
-    let local = tool(['--renumber'], hosted() ? 180 : 60);
-    if (renumberOutcome(local.code) === 'conflict') {
-      const answer = answerOf(text.comments, feedback);
-      merged = resolveRebase(home, rel, { branch, onto: 'origin/main', ours: members.map((m) => mergeSide(m.number === issue ? text : loadIssue(m.number, home).text)), theirs: [], answer });
-      if (merged.outcome !== 'pass') stop(merged.outcome === 'question' ? 'the rebase of the renumber on `origin/main` stopped on a conflict, and the merge agent asks the owner first (below): `/redo <your answer>`.' : 'another version landed first and the merge agent did not resolve its conflict (below): catch it up by hand (the catch-up skill), then `/go`.');
-      steps.push('renumber: rebased on origin/main, a conflict resolved by the merge agent');
-      local = tool(['--renumber'], hosted() ? 180 : 60);
-    }
-    if (renumberOutcome(local.code) !== 'done') stop('`release --renumber` failed: the rebase, the amended commit or the e2e after it.', local);
-    if (stoppedByOwner()) halt(prNumber);
-    const repushed = tool(['--renumber', '--push'], 10, pushEnv);
-    if (renumberOutcome(repushed.code) !== 'done') stop('`release --renumber --push` failed: the force-push, the title or the milestone.', repushed);
-    const moved = /Renumbered v(\S+) to v(\S+)/.exec(repushed.out);
-    steps.push(moved ? `renumbered v${moved[1]} → v${moved[2]} in place (another version landed first)` : 'renumbered in place (another version landed first)');
-    if (stoppedByOwner()) halt(prNumber);
-    landed = tool(['--land', '--stale-exit'], landMin, landEnv);
-  }
+  const landed = tool(['--land'], landMin, landEnv);
   // Stopped during CI: the guard refused the merge (`--land` failed, nothing merged).
   if (landed.code !== 0 && stoppedByOwner() && mergedView(prNumber ? Number(prNumber) : undefined) === null) halt(prNumber);
   // `--land` may fail after the merge (the tag wait, the milestone): GitHub says what landed, not the exit code (#43).

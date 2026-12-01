@@ -2092,23 +2092,8 @@ export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-a
   return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
 }
 
-/** `release --land --stale-exit` exits with this when its version is no longer the next one (tools/workflow/release.ts): the land lock is kept for the renumber. */
-export const RELEASE_STALE_EXIT = 10;
-/** `release --renumber` exits with this when its rebase on `origin/main` stopped on a conflict, left in progress for the merge agent. */
+/** `release --land` and `land --catch-up` exit with this when their rebase on `origin/main` stopped on a conflict, left in progress for the merge agent. */
 export const RELEASE_REBASE_EXIT = 11;
-
-/**
- * What the release stage does with `release --land --stale-exit`'s exit (#156): `renumber` when the version went stale while the pull
- * request was open (the stage renumbers in place, then lands again: never a stop), else `landOutcome`'s word.
- */
-export function landStep(code: number, merged: boolean): ReturnType<typeof landOutcome> | 'renumber' {
-  return code === RELEASE_STALE_EXIT ? 'renumber' : landOutcome(code, merged);
-}
-
-/** What the release stage does with `release --renumber`'s exit: done, a conflict for the merge agent, or a stop. */
-export function renumberOutcome(code: number): 'done' | 'conflict' | 'stop' {
-  return code === 0 ? 'done' : code === RELEASE_REBASE_EXIT ? 'conflict' : 'stop';
-}
 
 /**
  * Whether the owner stopped a release that is running (`/stop` removes every `pipe:*` label, and a batch's `batch:` label too): the
