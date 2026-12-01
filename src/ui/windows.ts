@@ -38,7 +38,7 @@ import { hideTip, placeTip, showTip } from './tooltip.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
 import { bindMap, MAP_K, mapFramed, pickZone } from './worldmap.ts';
-import { contentItem } from './wishlist.ts';
+import { contentItem, fitSetRows } from './wishlist.ts';
 import { lifeSignal } from './life.ts';
 
 /**
@@ -363,6 +363,7 @@ export function renderWin(app: App, id: WinId): void {
   const wb = el.querySelector<HTMLElement>('.wb');
   if (wb && bodyTop) wb.scrollTop = bodyTop;
   if (id === 'wAch') scrollList(app, el, takeScroll());
+  if (id === 'wChar') fitSetRows(el);
   bindBars(el);
   syncBars(el);
   if (id === 'wLfg') bindLfg(app);

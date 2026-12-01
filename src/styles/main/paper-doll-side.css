@@ -49,7 +49,8 @@
 /* the complements: a sub-header, the replaced pieces and the empty slots, the rows scrolling whole when too tall */
 .cset .csx{margin-top:6px}
 .cset .csr{margin:2px 0 4px;font-size:11px;line-height:1.3;color:var(--muted)}
-.cset .csrows{max-height:calc(var(--sh,648px) - 260px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5a4a2a transparent}
+.cset .qscroll.csrows{max-height:calc(var(--sh,648px) - 380px)}
+.csp.csxr .csi{box-shadow:0 0 0 1px rgba(79,195,255,.45)}
 /* the finder at the level cap, and « Préférer ma liste de souhaits » */
 .f60{margin:4px 0 6px;font-size:13px;line-height:1.4;color:#ffd100}
 .f60 b{color:#fff}

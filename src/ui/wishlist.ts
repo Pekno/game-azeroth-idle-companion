@@ -6,6 +6,7 @@ import { bestSources, gameSet, gameWish, ownedOf, setOf, showsSet, sourceNames, 
 import { specName } from '../sim/trainer.ts';
 import type { Item } from '../sim/types.ts';
 import { dropsOf, isWished, wishedIn } from '../sim/wishlist.ts';
+import { scrollWell } from './frame.ts';
 import { esc, linkAttr, QC, SLOT_LABEL } from './kit.ts';
 
 /*
@@ -97,7 +98,7 @@ export function setBlock(g: Game): string {
     .join('');
   const c = wishCount(g.player, w);
   const perRun = (id: string, chance: number): string => {
-    const d = dropsOf(g.content, id).sort((x, y) => y.chance - x.chance)[0];
+    const d = [...dropsOf(g.content, id)].sort((x, y) => y.chance - x.chance)[0];
     return d ? `${d.dungeon.name}, ${pctText(chance)} par run` : 'ne tombe dans aucun donjon';
   };
   const xrows = w.extras
@@ -116,7 +117,26 @@ export function setBlock(g: Game): string {
   const repl = w.dropped.length ? ` ${w.dropped.length} pièce${w.dropped.length > 1 ? 's remplacées' : ' remplacée'} par mieux pour ta spécialisation.` : '';
   const title = `Les bleus de ta spécialisation (${specName(g, g.player.role)}), dans les donjons 55-60 : ${total} pièces. Changer de spécialisation change de tenue quand la tienne ne lui sert pas.${repl}`;
   const name = s ? setText(g, s) : '';
-  return `<div class="cset"><div class="csh" title="${esc(title)}">Tenue de donjon : <b>${name}</b>${state}</div><div class="csrows">${rows}${swapped}${xhead}${xrows}${emptyLine}</div><div class="csf">${foot}</div></div>`;
+  return `<div class="cset"><div class="csh" title="${esc(title)}">Tenue de donjon : <b>${name}</b>${state}</div>${scrollWell('csrows', rows + swapped + xhead + xrows + emptyLine)}<div class="csf">${foot}</div></div>`;
+}
+
+/**
+ * Cuts the set block's list to whole rows: its height becomes the sum of the rows that fit in `room` pixels, so the
+ * list (its CSS max-height is the room) never shows a row cut across its bottom edge. Run after the window is drawn, before the scroll bar syncs.
+ */
+export function fitSetRows(el: HTMLElement): void {
+  const list = el.querySelector<HTMLElement>('.qscroll.csrows');
+  if (!list) return;
+  list.style.maxHeight = '';
+  const room = parseFloat(getComputedStyle(list).maxHeight) || 0;
+  if (!room || list.scrollHeight <= room) return;
+  let h = 0;
+  for (const c of Array.from(list.children) as HTMLElement[]) {
+    const end = c.offsetTop - list.offsetTop + c.offsetHeight;
+    if (end > room) break;
+    h = end;
+  }
+  list.style.maxHeight = `${h || room}px`;
 }
 
 /** The finder's star on a dungeon: one of its bosses or packs drops a wished item. */

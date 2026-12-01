@@ -66,22 +66,20 @@ describe('heroWish', () => {
   });
 
   it('a tie keeps the set piece', () => {
-    const { cls, role } = specs.find((s) => heroSet(CONTENT, s.cls, s.role) && heroWish(CONTENT, s.cls, s.role).extras.length)!;
-    const c = cloneContent();
+    const spec = specs.find((s) => heroWish(CONTENT, s.cls, s.role).dropped.length)!;
+    const { cls, role } = spec;
     const before = heroWish(CONTENT, cls, role);
-    const pc = before.kept[0];
-    const slot = fitSlots(c.items[pc.item], c, cls)[0];
-    const x = heroWish(c, cls, role).extras.find((e) => e.slot === slot);
-    if (x) {
-      // The pool's pick for that slot gets the piece's own stats and type: same fit, so the piece stays.
-      const it = c.items[x.item];
-      it.stats = structuredClone(c.items[pc.item].stats);
-      it.type = c.items[pc.item].type;
-      const w = heroWish(c, cls, role);
-      expect(w.kept.some((k) => k.item === pc.item)).toBe(true);
-    } else {
-      expect(before.kept.length).toBeGreaterThan(0);
-    }
+    const pc = before.dropped[0];
+    const slot = fitSlots(CONTENT.items[pc.item], CONTENT, cls)[0];
+    const x = before.extras.find((e) => e.slot === slot)!;
+    expect(x.fit).toBeGreaterThan(roleFit(CONTENT.items[pc.item], CONTENT, cls, role, MAX));
+    // The piece takes the stats and type of the pool's best pick for its slot: the same fit, a tie, so the piece stays.
+    const c = cloneContent();
+    c.items[pc.item].stats = structuredClone(c.items[x.item].stats);
+    c.items[pc.item].type = c.items[x.item].type;
+    const w = heroWish(c, cls, role);
+    expect(w.kept.some((k) => k.item === pc.item)).toBe(true);
+    expect(w.dropped.some((k) => k.item === pc.item)).toBe(false);
   });
 });
 

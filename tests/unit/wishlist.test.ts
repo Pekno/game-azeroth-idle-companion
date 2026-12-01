@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The panel's icons are the client's pixels, drawn in a browser: the views' text is what these tests read.
 vi.mock('../../src/assets/index.ts', () => ({ itemIcon: () => 'icon.png' }));
+vi.mock('../../src/ui/frame.ts', () => ({ scrollWell: (_part: string, html: string) => `<div class="qscroll csrows">${html}</div>` }));
 import { CONTENT } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';

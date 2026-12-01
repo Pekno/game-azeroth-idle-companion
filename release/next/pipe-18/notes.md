@@ -2,6 +2,30 @@
 
 - Each spec's Dungeon Set (« Tenue de donjon ») gets « Compléments »: Classic's own 55-60 dungeon blues, picked by `roleFit`, for the slots the set leaves empty or where one fits strictly better than a set piece (`heroWish` in `src/sim/sets.ts`). The rolls, the bag, the autopilot, the Town goal, the `set` balance block, the character window and the run summary read it. Hero only; no save field.
 
+**The panel's mock.**
+
+The « Tenue de donjon » panel of the character window (a level-60 feral druid, the French strings as the panel shows them; the screenshot of the e2e step `60-char-set-complements.png` is beside it, at the e2e's 1280 wide view, and the panel is 300 px wide at 1152 and 1512 alike):
+
+```
++----------------------------------------------+
+| Tenue de donjon : Cadaverous 0/1 + 16        |  header (title tooltip)
+|   compléments                                |
+|----------------------------------------------|
+| [i] Cadaverous Armor              * | scroll |  kept row: name ends in « … »,
+|     Scholomance - Lord Alexei Bar…  | bar    |  place on its own line, star apart
+| Cadaverous Gloves — remplacée par            |  muted row per replaced piece
+|   Slaghide Gauntlets                         |
+| Compléments : 0/16                           |  sub-header
+| [i] Slaghide Gauntlets            *          |  complement row (blue frame)
+|     Blackrock Spire - Lower, 25 % par run    |
+| ...  (whole rows only, then the scroll)      |
+| Aucun bleu des donjons 55-60 pour : …        |  the empty-slot line, when any
+|----------------------------------------------|
+| L'étoile met une pièce sur ta liste de       |  foot, always visible
+| souhaits : le chercheur de groupe marque…    |
++----------------------------------------------+
+```
+
 Closes #18
 
 ## Decisions
