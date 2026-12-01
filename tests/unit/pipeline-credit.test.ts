@@ -294,8 +294,8 @@ describe('what the owner sees', () => {
   });
 
   it('writes a comment a person reads: the reset, the retry and the two commands', () => {
-    const m = { at: NOW, retry: at(20, 12), reset: at(20, 10), stage: 'release' as const, round: 0, qaRound: 0, feedback: '' };
-    const c = creditComment('release', { kind: '5-hour', resets: '8:10pm (UTC)' }, m, NOW, true);
+    const m = { at: NOW, retry: at(20, 12), reset: at(20, 10), stage: 'land' as const, round: 0, qaRound: 0, feedback: '' };
+    const c = creditComment('land', { kind: '5-hour', resets: '8:10pm (UTC)' }, m, NOW, true);
     expect(c).toContain("You've hit your 5-hour limit · resets 8:10pm (UTC)");
     expect(c).toContain('20:12 UTC');
     expect(c).toContain('`/go`');

@@ -198,7 +198,7 @@ const STOP_HELP: Record<string, string[]> = {
     '- `go`: the build starts, one step a run. Anything under `## Answers` reaches every build run as settled.',
     '- `redo`: the planner writes the plan again with your feedback under `## Answers`.',
   ],
-  ready: ['QA passed on an issue from before green QA released on its own.', '- `go`: releases it.', '- `redo`: a build run with your feedback.'],
+  ready: ['QA passed on an issue from before green QA landed on its own.', '- `go`: lands it.', '- `redo`: a build run with your feedback.'],
   'blocked:refine': ['The refine stopped before its end (its report or its run says why).', '- `go`: reruns it; your answers under `## Answers` are handed to it.', '- `redo`: reruns it with your feedback.'],
   'blocked:plan': [
     'The planner stopped on its questions (the plan is `## Questions for the owner` alone), or wrote no plan.',
@@ -220,8 +220,8 @@ const STOP_HELP: Record<string, string[]> = {
     '- `go`: reruns the stage as it is (a gate that flaked: the `gate` skill reruns a red gate alone before it blames the change).',
     "- `redo`: reruns the stage with your words under `## Answers` (the merge agent reads them as its answer).",
   ],
-  'blocked:release': [
-    'The release stopped (its note says at which step: the catch-up, the gate, CI, the landing).',
+  'blocked:land': [
+    'The landing stopped (its note says at which step: the catch-up, the gate, CI, the merge).',
     '- `go`: reruns it; it picks up where it stopped.',
     "- `redo`: reruns it with your words under `## Answers` (the merge agent's question).",
   ],
@@ -229,7 +229,7 @@ const STOP_HELP: Record<string, string[]> = {
 
 /** The comment that stopped the issue: the latest hand-off that is not a decision, and the pipeline's notes after it. */
 function stopReport(comments: readonly IssueComment[]): string[] {
-  const at = comments.findLastIndex((c) => /^<!-- pipe:(spec|plan|build|review|qa|release|merge) -->/.test(c.body.trimStart()));
+  const at = comments.findLastIndex((c) => /^<!-- pipe:(spec|plan|build|review|qa|land|release|merge) -->/.test(c.body.trimStart()));
   return comments.slice(Math.max(0, at)).filter((c) => !isDecision(c.body) && !c.body.trimStart().startsWith('<!-- pipe:ledger -->')).map((c) => c.body);
 }
 
@@ -279,7 +279,7 @@ export function onAuto(on: boolean, labels: readonly string[]): Effect {
     return {
       add: has ? [] : [AUTOPILOT],
       remove: [],
-      comment: `🎲 **Autopilot ${has ? 'still on' : 'on'}:** the Game Designer decides every stop of this issue for you, from the spec to the release: each decision is posted here and listed in its pull request; what it may not decide it hands back to you. Your \`/go\`, \`/redo\` or \`/stop\` still wins. ${stopOf(labels) ? 'The stop that waits now is handed to it; ' : ''}\`/auto off\` hands the stops back.`,
+      comment: `🎲 **Autopilot ${has ? 'still on' : 'on'}:** the Game Designer decides every stop of this issue for you, from the spec to the landing: each decision is posted here and listed in its pull request; what it may not decide it hands back to you. Your \`/go\`, \`/redo\` or \`/stop\` still wins. ${stopOf(labels) ? 'The stop that waits now is handed to it; ' : ''}\`/auto off\` hands the stops back.`,
     };
   return { add: [], remove: has ? [AUTOPILOT] : [], comment: has ? '🎲 **Autopilot off:** every stop of this issue waits for you again. A decision being taken now still lands; `/auto` turns it back on.' : '🎲 The autopilot was not on.' };
 }

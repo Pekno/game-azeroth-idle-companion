@@ -320,7 +320,7 @@ if (left === 0) {
   const feature = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, planComment?.body ?? null, issue);
   if (gh(['pr', 'view', `work/${work}`, '--json', 'number']).code !== 0) {
     const body = join(mkdtempSync(join(tmpdir(), 'ga-pipe-')), 'pr.md');
-    writeFileSync(body, `Built by the pipeline for #${issue}, for its review and its tests.\n\nA draft, not for merging: the release makes the version's own pull request.\n`);
+    writeFileSync(body, `Built by the pipeline for #${issue}, for its review and its tests.\n\nA draft, not for merging: the landing opens the pull request that merges it.\n`);
     // It targets the feature when the feature is on GitHub, so its diff (the review's) is this issue's work alone; else main.
     git(['fetch', 'origin', feature]);
     const base = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${feature}`]).code === 0 ? feature : 'main';
@@ -345,7 +345,7 @@ if (left === 0) {
   if (predicted.length > 0) appendFileSync(handoff, `\n## A conflict ahead\n\n\`git merge-tree\` predicts a conflict, which the merge agent resolves at QA's gates:\n${predicted.join('\n')}\n`);
 }
 
-// The local steps are the owner's: the report lists them (the release parks the issue at pipe:local).
+// The local steps are the owner's: the report lists them (the landing parks the issue at pipe:local).
 if (left === 0) {
   const localSteps = localLeft(planComment?.body ?? null).filter((s) => !step || s.n !== step.n);
   if (localSteps.length > 0) appendFileSync(handoff, localSection(localSteps));

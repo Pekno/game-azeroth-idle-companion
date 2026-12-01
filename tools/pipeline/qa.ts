@@ -16,7 +16,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { answerOf, handoffSteps, composeBrief, composeQaBrief, featureBranch, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
+import { answerOf, gatedMark, handoffSteps, composeBrief, composeQaBrief, featureBranch, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
 
@@ -188,5 +188,7 @@ if (merged) {
 
 // 4. The report, the ledger, and whose turn it is.
 const verdict = verdictOf(report);
+// A pass records the commit the gates ran at, which the landing hands `npm run land -- --gated`: a fresh runner reads it from here.
+if (verdict === 'pass') writeFileSync(handoff, [report.trimEnd(), '', gatedMark(head), ''].join('\n'));
 settle(issue);
 finish(verdict === 'changes' || verdict === 'question' ? 'fail' : verdict);

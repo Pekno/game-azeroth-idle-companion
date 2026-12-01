@@ -853,9 +853,9 @@ function finish(): void {
     return;
   }
   // The board: a feature's spec goes on to its plan, or the queue when no slot is free.
-  // The release: its plan's unticked `(local)` steps park the issue at `pipe:local`.
-  const local = stage === 'release' ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
-  const version = /v\d+\.\d+\.\d+|v\d+/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[0];
+  // The landing: its plan's unticked `(local)` steps park the issue at `pipe:local`, the note naming the landing's pull request.
+  const local = stage === 'land' ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
+  const landing = /pull request (#\d+)/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[1];
   // The subscription's credit limit (#155): a stage that stopped at it waits for the reset and restarts by itself, whatever its report
   // says (a file cut short by the limit is no spec, plan or review). It counts for no round and is no stop for the autopilot.
   const limit = creditStopOf({ execution: readExecution(values.execution), report: content, blocked: outcome === 'blocked' });
@@ -869,7 +869,7 @@ function finish(): void {
         bodies: text.comments.map((c) => c.body),
       })
     : null;
-  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, version } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);

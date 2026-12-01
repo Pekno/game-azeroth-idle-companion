@@ -108,10 +108,10 @@ export function createLanding(ctx: LandingContext) {
     console.log(verdict.lines.join('\n'));
   }
 
-  /** The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. RELEASE_GUARD is a command that exits 3 once stopped. */
+  /** The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. LAND_GUARD is a command that exits 3 once stopped. */
   function guardStop(): void {
-    if (!process.env.RELEASE_GUARD || dry) return;
-    const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
+    if (!process.env.LAND_GUARD || dry) return;
+    const g = spawnSync(process.env.LAND_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
     if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
     if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; ${rerun}.`);
   }

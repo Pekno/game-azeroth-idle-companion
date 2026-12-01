@@ -5,21 +5,21 @@
  */
 
 /** A stage a workflow runs. */
-export type Stage = 'refine' | 'plan' | 'build' | 'review' | 'qa' | 'release';
-export const STAGES: readonly Stage[] = ['refine', 'plan', 'build', 'review', 'qa', 'release'];
+export type Stage = 'refine' | 'plan' | 'build' | 'review' | 'qa' | 'land';
+export const STAGES: readonly Stage[] = ['refine', 'plan', 'build', 'review', 'qa', 'land'];
 
 /** What a stage reports when it ends. */
 export type Outcome = 'pass' | 'changes' | 'question' | 'fail' | 'blocked';
 export const OUTCOMES: readonly Outcome[] = ['pass', 'changes', 'question', 'fail', 'blocked'];
 
 /** The text-only stages' workflow (a sparse checkout, one agent that reads and writes one file) and the full-checkout stages' one: the
- * build, QA and its gates, the release and a bug's refine, which run scripts, the tests and a shell-using agent. Both on GitHub-hosted runners. */
+ * build, QA and its gates, the landing and a bug's refine, which run scripts, the tests and a shell-using agent. Both on GitHub-hosted runners. */
 export const HOSTED = 'pipeline-hosted.yml';
 export const RUNNER = 'pipeline-runner.yml';
 
 /**
  * The labels where the issue waits for the owner. He approves the plan alone (the owner, 2026-11-27): a feature's spec goes on to its
- * plan, and a green QA to its release, with no stop. `pipe:spec` is kept for a bug (QA's refine
+ * plan, and a green QA to its landing, with no stop. `pipe:spec` is kept for a bug (QA's refine
  * is its plan), a spec that is only questions, and an adopted issue; `pipe:ready` for an issue that reached it before.
  */
 export const WAIT = { spec: 'pipe:spec', planned: 'pipe:planned', ready: 'pipe:ready' } as const;
@@ -79,12 +79,14 @@ export const SPIKING = 'pipe:spiking';
 
 /* ---------- the retired batches (the owner, 2026-12-01: each issue lands on its own, a version is cut from main) ---------- */
 
-/** The state an issue approved for its batch was left at. It is answered as `pipe:ready`: a `/go` releases it. */
+/** The state an issue approved for its batch was left at. It is answered as `pipe:ready`: a `/go` lands it. */
 const LEFT_APPROVED = 'pipe:approved';
 /** The state of a batch's tracking issue. A command on it removes it. */
 const LEFT_BATCH = 'pipe:batch';
+/** The sixth stage's label before it was renamed Land. An issue found at it is read as at `pipe:land` (`inStage`); `stage.ts labels` deletes it. */
+const LEFT_RELEASE = 'pipe:release';
 /** The labels `stage.ts labels` deletes from the repository, with every `batch:<topic>`. */
-export const RETIRED: readonly string[] = [LEFT_APPROVED, LEFT_BATCH, 'batch'];
+export const RETIRED: readonly string[] = [LEFT_APPROVED, LEFT_BATCH, LEFT_RELEASE, 'batch'];
 /** The prefix of a retired batch's own label, `batch:<topic>`. */
 export const RETIRED_PREFIX = 'batch:';
 
@@ -104,9 +106,9 @@ export const MAX_QA_ROUNDS = 1;
 
 /* ---------- how the issue's comments look: one icon a stage, one dot a state (the owner, 2026-11-21) ---------- */
 
-export const STAGE_ICON: Record<Stage, string> = { refine: '🧭', plan: '🗺️', build: '🔨', review: '🔍', qa: '🧪', release: '🚀' };
+export const STAGE_ICON: Record<Stage, string> = { refine: '🧭', plan: '🗺️', build: '🔨', review: '🔍', qa: '🧪', land: '🚀' };
 /** The stages in the order an issue goes through them, as the hand-offs and the bar name them. */
-const STEP_NAMES: Record<Stage, string> = { refine: 'Refine', plan: 'Plan', build: 'Build', review: 'Review', qa: 'QA', release: 'Release' };
+const STEP_NAMES: Record<Stage, string> = { refine: 'Refine', plan: 'Plan', build: 'Build', review: 'Review', qa: 'QA', land: 'Land' };
 /** A stage as a comment names it: its icon and its name. */
 export const stageName = (s: Stage): string => `${STAGE_ICON[s]} ${STEP_NAMES[s]}`;
 
@@ -114,7 +116,7 @@ const OUTCOME_DOT: Record<Outcome, string> = { pass: '🟢', changes: '🟡', qu
 
 /** The badge a hand-off's heading ends with: how the stage ended, in a word. */
 export function outcomeBadge(stage: Stage, outcome: Outcome): string {
-  if (outcome === 'pass') return ({ refine: '🟢 spec ready', plan: '🟢 plan ready', build: '🟢 built', review: '🟢 passed', qa: '🟢 passed', release: '🏁 landed' } as const)[stage];
+  if (outcome === 'pass') return ({ refine: '🟢 spec ready', plan: '🟢 plan ready', build: '🟢 built', review: '🟢 passed', qa: '🟢 passed', land: '🏁 landed' } as const)[stage];
   return { changes: '🟡 changes asked', question: '❓ a question for the owner', fail: '🔴 failed', blocked: '⛔ blocked' }[outcome];
 }
 
@@ -124,7 +126,7 @@ type BarMark = string;
 /** The stages an issue goes through: a bug has no plan. */
 const stagesOf = (bug: boolean): Stage[] => STAGES.filter((s) => !(bug && s === 'plan'));
 
-/** The progress bar, « 🟢 Refine → 🟢 Plan → ⏳ Build → ⚪ Review → ⚪ QA → ⚪ Release »; a bug has no plan stage. */
+/** The progress bar, « 🟢 Refine → 🟢 Plan → ⏳ Build → ⚪ Review → ⚪ QA → ⚪ Land »; a bug has no plan stage. */
 export function progressBar(at: Stage, mark: BarMark, bug = false): string {
   const stages = stagesOf(bug);
   const i = stages.indexOf(at);
@@ -142,7 +144,7 @@ export function statusBar(labels: readonly string[]): string {
   if (labels.includes(WAIT.spec)) return progressBar('refine', '👀', bug);
   if (labels.includes(WAIT.planned)) return progressBar('plan', '👀', bug);
   if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return progressBar('qa', '👀', bug);
-  if (labels.includes(LOCAL)) return progressBar('release', '🖥️', bug);
+  if (labels.includes(LOCAL)) return progressBar('land', '🖥️', bug);
   if (labels.includes(QUEUED)) return progressBar(bug ? 'build' : 'plan', '⏸️', bug);
   return '';
 }
@@ -156,7 +158,7 @@ const RUN_LABELS: Record<string, string> = {
   build: 'build run',
   review: 'review run',
   qa: 'QA run',
-  release: 'release run',
+  land: 'land run',
   decide: 'autopilot run',
   router: 'router run',
   poll: 'poll run',
@@ -285,8 +287,8 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: 'pipe:build', color: 'c5def5', description: 'Pipeline: the builder is on a step of the plan' },
   { name: 'pipe:review', color: 'c5def5', description: 'Pipeline: the reviewer is reading the diff' },
   { name: 'pipe:qa', color: 'c5def5', description: 'Pipeline: the gates and QA are running' },
-  { name: WAIT.ready, color: 'fbca04', description: 'Pipeline: reviewed and tested, waits for the owner before the release (/go, /redo)' },
-  { name: 'pipe:release', color: 'c5def5', description: 'Pipeline: the version is being released' },
+  { name: WAIT.ready, color: 'fbca04', description: 'Pipeline: reviewed and tested, waits for the owner before the landing (/go, /redo)' },
+  { name: 'pipe:land', color: 'c5def5', description: 'Pipeline: the branch is being landed on main' },
   { name: QUEUED, color: 'ededed', description: 'Pipeline: approved, waits for a free slot' },
   { name: BLOCKED, color: 'd93f0b', description: 'Pipeline: a stage stopped and needs the owner (/redo, /stop)' },
   { name: CREDITS, color: 'fef2c0', description: 'Pipeline: stopped at the credit limit; the poll restarts it after the reset' },
@@ -333,9 +335,12 @@ export function reactionOf(e: Effect): Reaction {
 const pipeLabels = (labels: readonly string[]): string[] => labels.filter((l) => l.startsWith('pipe:'));
 const stageLabel = (s: Stage): string => `pipe:${s}`;
 
+/** Whether the issue is at a stage's label; the landing's old label, `pipe:release`, still counts as the landing's. */
+const inStage = (labels: readonly string[], s: Stage): boolean => labels.includes(stageLabel(s)) || (s === 'land' && labels.includes(LEFT_RELEASE));
+
 /** The stage the issue is in, when it is in an active one. */
 export function activeStage(labels: readonly string[]): Stage | undefined {
-  return STAGES.find((s) => labels.includes(stageLabel(s)));
+  return STAGES.find((s) => inStage(labels, s));
 }
 
 /** The label changes that leave exactly `next` as the issue's `pipe:*` labels. */
@@ -350,7 +355,7 @@ function leave(labels: readonly string[], next: readonly string[] = []): Pick<Ef
 }
 
 /** Which workflow a stage runs in, both on GitHub-hosted runners: the text-only ones (a feature's refine, the plan, the review) in the
- * light one, the rest (the build, QA and its gates, the release, a bug's refine) in the one that checks out everything and runs scripts. */
+ * light one, the rest (the build, QA and its gates, the landing, a bug's refine) in the one that checks out everything and runs scripts. */
 export function workflowOf(stage: Stage, labels: readonly string[]): typeof HOSTED | typeof RUNNER {
   if (stage === 'review' || stage === 'plan') return HOSTED;
   if (stage === 'refine') return labels.includes('bug') ? RUNNER : HOSTED;
@@ -377,8 +382,8 @@ function start(stage: Stage, issue: number, labels: readonly string[], r: Rounds
   };
 }
 
-/** The labels that hold a slot: from the approved spec to the release. A spec that waits and a blocked refine hold none. */
-const HOLDING: readonly string[] = ['pipe:plan', WAIT.planned, 'pipe:build', 'pipe:review', 'pipe:qa', WAIT.ready, LEFT_APPROVED, 'pipe:release'];
+/** The labels that hold a slot: from the approved spec to the landing. A spec that waits and a blocked refine hold none. */
+const HOLDING: readonly string[] = ['pipe:plan', WAIT.planned, 'pipe:build', 'pipe:review', 'pipe:qa', WAIT.ready, LEFT_APPROVED, 'pipe:land', LEFT_RELEASE];
 
 export interface BoardIssue {
   number: number;
@@ -473,7 +478,7 @@ export function onCommand(cmd: Command, issue: number, labels: readonly string[]
   if (labels.includes(WAIT.spec)) return cmd.verb === '/go' ? afterSpec(issue, labels, board, wip) : start('refine', issue, labels, { feedback: fb });
   if (labels.includes(WAIT.planned)) return start(cmd.verb === '/go' ? 'build' : 'plan', issue, labels, { feedback: fb });
   // A leftover approval of a batch (`pipe:approved`) is QA's report waiting for its `/go`, as `pipe:ready` is.
-  if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return start(cmd.verb === '/go' ? 'release' : 'build', issue, labels, { feedback: fb });
+  if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return start(cmd.verb === '/go' ? 'land' : 'build', issue, labels, { feedback: fb });
   return null;
 }
 
@@ -490,10 +495,10 @@ export interface Report {
   left?: number;
   round?: number;
   qaRound?: number;
-  /** Release: the plan's `(local)` steps still unticked; the issue is parked at `pipe:local` instead of leaving the pipeline. */
+  /** Land: the plan's `(local)` steps still unticked; the issue is parked at `pipe:local` instead of leaving the pipeline. */
   local?: readonly PlanStep[];
-  /** Release: the landed version, for the hand steps' comment. */
-  version?: string;
+  /** Land: the landing's pull request (« #285 »), for the hand steps' comment. */
+  landing?: string;
 }
 
 const RERUN_HOW = [
@@ -555,7 +560,7 @@ export function stuckRun(labels: readonly string[], runs: readonly StageRun[], n
  * or is already blocked: the script said what there was to say.
  */
 export function onDied(stage: Stage, labels: readonly string[]): Effect | null {
-  if (!labels.includes(stageLabel(stage)) || labels.includes(BLOCKED)) return null;
+  if (!inStage(labels, stage) || labels.includes(BLOCKED)) return null;
   return blocked(`${stageName(stage)}'s job failed before the stage could report: a step of its set-up or its script, which the run's log names. This is not a runner lost: a rerun as it is fails the same way unless the log shows a passing fault (the network, GitHub).`);
 }
 
@@ -577,7 +582,7 @@ export function onCreditReset(issue: number, labels: readonly string[], r: { rou
  * `board` and `wip` are the slots a feature's spec takes on its way to the plan (the board without this issue, which holds none yet).
  */
 export function onDone(rep: Report, issue: number, labels: readonly string[], board: readonly BoardIssue[] = [], wip = Infinity): Effect | null {
-  if (!labels.includes(stageLabel(rep.stage)) || labels.includes(BLOCKED)) return null;
+  if (!inStage(labels, rep.stage) || labels.includes(BLOCKED)) return null;
   const round = rep.round ?? 0;
   const qaRound = rep.qaRound ?? 0;
   if (rep.outcome === 'blocked') return blocked(`${stageName(rep.stage)} stopped before its end: its report, or its run, says why.`);
@@ -615,13 +620,13 @@ export function onDone(rep: Report, issue: number, labels: readonly string[], bo
       if (round >= MAX_REVIEW_ROUNDS) return blocked(`the review still asks for changes after ${MAX_REVIEW_ROUNDS} fix rounds.`);
       return start('build', issue, labels, { round: round + 1, qaRound, feedback: 'review' });
     case 'qa':
-      // A green QA releases with no stop (the owner, 2026-11-27): he approved the plan, the gates and QA hold the rest.
-      if (rep.outcome === 'pass') return start('release', issue, labels, { round, qaRound });
+      // A green QA lands with no stop (the owner, 2026-11-27): he approved the plan, the gates and QA hold the rest.
+      if (rep.outcome === 'pass') return start('land', issue, labels, { round, qaRound });
       if (qaRound >= MAX_QA_ROUNDS) return blocked(`QA still fails after ${MAX_QA_ROUNDS} fix round.`);
       return start('build', issue, labels, { round, qaRound: qaRound + 1, feedback: 'qa' });
-    case 'release':
-      if (rep.outcome !== 'pass') return blocked('the release did not land.');
-      if (rep.local && rep.local.length > 0) return { ...leave(labels, [LOCAL]), comment: localNote(rep.local, rep.version ?? 'this version'), promote: true };
+    case 'land':
+      if (rep.outcome !== 'pass') return blocked('the landing did not land.');
+      if (rep.local && rep.local.length > 0) return { ...leave(labels, [LOCAL]), comment: localNote(rep.local, rep.landing ?? 'this landing'), promote: true };
       return { ...leave(labels), promote: true };
   }
 }
@@ -635,7 +640,7 @@ export function promote(board: readonly BoardIssue[], wip: number): { issue: num
 }
 
 /** The marker a hand-off comment opens with: `<!-- pipe:spec -->`, `pipe:plan`, `pipe:review`, `pipe:qa`. */
-export const mark = (kind: 'spec' | 'plan' | 'build' | 'review' | 'qa' | 'release' | 'merge' | 'decide' | 'spike'): string => `<!-- pipe:${kind} -->`;
+export const mark = (kind: 'spec' | 'plan' | 'build' | 'review' | 'qa' | 'land' | 'merge' | 'decide' | 'spike'): string => `<!-- pipe:${kind} -->`;
 
 /** Whether a comment is a decision the Game Designer took for the owner (autopilot): it reaches the next stages as his words do. */
 export const isDecision = (body: string): boolean => body.trimStart().startsWith(mark('decide'));
@@ -712,7 +717,7 @@ export function personaOf(stage: Stage, labels: readonly string[]): Persona | nu
   const fable = labels.includes(FABLE_LABEL);
   if (stage === 'refine' && labels.includes('bug')) return { agent: 'qa', title: 'QA', model: 'sonnet', turns: 40, kind: 'spec' };
   if (stage === 'qa') return { agent: 'qa', title: 'QA', model: 'sonnet', turns: 40, kind: 'qa' };
-  if (stage === 'release') return { agent: 'release-editor', title: 'Release', model: 'sonnet', turns: 15, kind: 'release' };
+  if (stage === 'land') return { agent: 'pipeline', title: 'Land', model: 'no model', turns: 0, kind: 'land' };
   if (stage === 'refine' && !labels.includes('bug')) return { agent: 'game-designer', title: 'Game Designer', model: fable ? FABLE : 'sonnet', turns: 25, kind: 'spec' };
   if (stage === 'plan') return { agent: 'planner', title: 'Planner', model: fable ? FABLE : 'opus', turns: 40, kind: 'plan' };
   if (stage === 'build') return { agent: 'builder', title: 'Builder', model: 'sonnet', turns: 120, kind: 'build' };
@@ -721,7 +726,7 @@ export function personaOf(stage: Stage, labels: readonly string[]): Persona | nu
   return null;
 }
 
-/** The merge agent (#282): started by a script when a rebase stops on a conflict, inside QA's gates or the release. */
+/** The merge agent (#282): started by a script when a rebase stops on a conflict, inside QA's gates or the landing. */
 export const MERGER: Persona = { agent: 'merger', title: 'Merger', model: 'sonnet', turns: 60, kind: 'merge' };
 
 export interface IssueComment {
@@ -891,7 +896,7 @@ export function footOf(e: Effect | null, runUrl = '', o: { auto?: boolean } = {}
     return withRun(`🎲 **Autopilot:** the Game Designer decides this stop for you and posts the decision here. Your \`/go\`, \`/redo <feedback>\` or \`/stop\` still wins.${e.comment ? `\n\n${e.comment}` : ''}`, runUrl);
   }
   if (e.comment) return withRun(e.comment, runUrl);
-  const waits = e.add.includes(WAIT.spec) ? 'approves it (your answers after the `/go`)' : e.add.includes(WAIT.planned) ? 'starts the build, then QA releases it once it passes' : '';
+  const waits = e.add.includes(WAIT.spec) ? 'approves it (your answers after the `/go`)' : e.add.includes(WAIT.planned) ? 'starts the build, then QA lands it once it passes' : '';
   if (waits) return withRun(`👀 **Your turn:** 👍 or \`/go\` ${waits} · 🔁 \`/redo <feedback>\` reworks it · 🛑 \`/stop\` drops it.`, runUrl);
   if (e.dispatch) {
     const d = e.dispatch;
@@ -1080,11 +1085,11 @@ export function nowLine(labels: readonly string[], credit = ''): string {
   if (labels.includes(BLOCKED)) return `⛔ Blocked in ${active ? stageName(active) : '?'}: read its last report, then \`/go\`, \`/redo\` or \`/stop\``;
   if (labels.includes(WAIT.spec)) return '👀 Your turn: the spec (👍 or `/go`, `/redo`)';
   if (labels.includes(WAIT.planned)) return '👀 Your turn: the plan (👍 or `/go`, `/redo`)';
-  if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return "👀 Your turn: QA's report (👍 or `/go` releases it)";
+  if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return "👀 Your turn: QA's report (👍 or `/go` lands it)";
   if (labels.includes(LOCAL)) return "🖥️ Shipped: waits for the owner's machine (its hand steps above), then `/done`";
   if (labels.includes(QUEUED)) return '⏸️ Queued: approved, waits for a free slot';
   if (active) return `⏳ Running: ${stageName(active)}`;
-  return '🏁 Out of the pipeline (released, or stopped)';
+  return '🏁 Out of the pipeline (landed, or stopped)';
 }
 
 /** What the board says an issue is doing, from its `pipe:*` labels: who has the hand. */
@@ -1095,10 +1100,10 @@ export function boardLine(labels: readonly string[], credit = ''): string {
   if (state.includes(BLOCKED)) return `BLOCKED in ${state.find((l) => l !== BLOCKED)?.slice(5) ?? '?'}: read its last comment, then /redo or /stop`;
   if (state.includes(WAIT.spec)) return 'waits for the owner: the spec (/go, /redo)';
   if (state.includes(WAIT.planned)) return 'waits for the owner: the plan (/go, /redo)';
-  if (state.includes(WAIT.ready) || state.includes(LEFT_APPROVED)) return "waits for the owner: QA's report (/go releases)";
+  if (state.includes(WAIT.ready) || state.includes(LEFT_APPROVED)) return "waits for the owner: QA's report (/go lands it)";
   if (state.includes(LOCAL)) return "waits for the owner's machine: the hand steps (/done)";
   if (state.includes(QUEUED)) return 'queued: approved, no slot free';
-  if (state.length === 0) return 'not in the pipeline (released, or stopped)';
+  if (state.length === 0) return 'not in the pipeline (landed, or stopped)';
   return `running: ${state.map((l) => l.slice(5)).join(', ')}`;
 }
 
@@ -1175,7 +1180,7 @@ export function endWait<T extends { wait?: string }>(s: T): T {
   return rest as T;
 }
 
-/** The « Now » line of a running stage: « 🚀 Release · step 5/7: CI on #285 (running 6 min, usually ≈ 11) · ETA ≈ 18:41 UTC »; stopped: « ⛔ stopped at step 5/7: CI went red ». */
+/** The « Now » line of a running stage: « 🚀 Land · step 4/6: CI on #285 (running 6 min, usually ≈ 11) · ETA ≈ 18:41 UTC »; stopped: « ⛔ stopped at step 5/7: CI went red ». */
 export function progressNow(s: ProgressState, now: number, history: DurationHistory): string {
   const tail = s.runner ? ` · on \`${s.runner}\`` : '';
   if (s.stopped) return `${STOPPED_AT} ${s.at + 1}/${s.steps.length}: ${s.stopped}${tail}`;
@@ -1367,7 +1372,7 @@ export function touchesGame(paths: readonly string[]): boolean {
 }
 
 /**
- * A release's pull request body that closes its issue: unchanged when it already says so (`Closes`, `Fixes` or `Resolves #n`,
+ * A landing's pull request body that closes its issue: unchanged when it already says so (`Closes`, `Fixes` or `Resolves #n`,
  * the words GitHub reads), else with `Closes #n` added to the closing lines at its end, or as a line of its own.
  * GitHub then lists the pull request on the issue at once and closes the issue on the merge, whatever the builder's notes held.
  */
@@ -1376,7 +1381,7 @@ export function withCloses(body: string, issue: number): string {
   if (closes.includes(issue)) return body;
   const trimmed = body.replace(/\r\n/g, '\n').trimEnd();
   if (trimmed === '') return `Closes #${issue}\n`;
-  // The release tool prints its closing lines last, as one block: the issue joins that block rather than starting a second.
+  // The land tool prints its closing lines last, as one block: the issue joins that block rather than starting a second.
   const sep = /(?:^|\n)Closes #\d+$/.test(trimmed) ? '\n' : '\n\n';
   return `${trimmed}${sep}Closes #${issue}\n`;
 }
@@ -1462,13 +1467,13 @@ export function nextStep(steps: readonly PlanStep[]): PlanStep | null {
 }
 
 /** The comment of an issue parked at `pipe:local`: what was shipped, the hand steps and how they are run. */
-export function localNote(steps: readonly PlanStep[], version: string): string {
+export function localNote(steps: readonly PlanStep[], landing: string): string {
   return [
-    `🖥️ **Shipped in ${version}; waits for the owner's machine.**`,
+    `🖥️ **Landed in ${landing}; waits for the owner's machine.**`,
     '',
     ...steps.map((s) => `- ${s.title.replace(LOCAL_STEP, '').replace(/\*\*|__/g, '').trim()}`),
     '',
-    'Run each in a session (`npm run import:cmangos -- build`, `client:pixelize`, `bake:*`, `dungeon-maps -- webp`, then `assets:push` and the lock committed, the world on a branch, a version if players see it), then `/done <the version or a word>` here, or close the issue.',
+    'Run each in a session (`npm run import:cmangos -- build`, `client:pixelize`, `bake:*`, `dungeon-maps -- webp`, then `assets:push` and the lock committed, the world on a branch), then `/done <a word>` here, or close the issue.',
   ].join('\n');
 }
 
@@ -1676,15 +1681,15 @@ export function withShots(report: string, urls: ReadonlyMap<string, string>): st
 }
 
 /**
- * The release's merged pull request among `gh pr list --head <branch> --state merged --json number,title,body`, else null: the
- * release reads what landed from GitHub, not from `--land`'s exit code, which a failure after the merge turns red (#43).
+ * The landing's merged pull request among `gh pr list --head <branch> --state merged --json number,title,body`, else null: the
+ * landing reads what landed from GitHub, not from `--merge`'s exit code, which a failure after the merge turns red (#43).
  * The number the run saved wins; without one (a rerun on a fresh runner) the pull request is the one whose body closes the issue
- * (the release writes `Closes #n` in it), so a branch name a later issue reuses never matches an older one's pull request.
+ * (the landing writes `Closes #n`, or `Refs #n` while hand steps are due, in it), so a branch name a later issue reuses never matches an older one's pull request.
  */
 export function mergedPr(json: string, issue: number, number?: number): { number: number; title: string } | null {
   try {
     const list = JSON.parse(json) as { number?: unknown; title?: unknown; body?: unknown }[];
-    const closes = new RegExp(`Closes #${issue}(?!\\d)`);
+    const closes = new RegExp(`(?:Closes|Refs) #${issue}(?!\\d)`);
     const hit = list.find((p) => typeof p.number === 'number' && (number !== undefined ? p.number === number : closes.test(typeof p.body === 'string' ? p.body : '')));
     return hit ? { number: hit.number as number, title: typeof hit.title === 'string' ? hit.title : '' } : null;
   } catch {
@@ -1693,21 +1698,21 @@ export function mergedPr(json: string, issue: number, number?: number): { number
 }
 
 /**
- * What the release does after `--land` returned `code`, given GitHub's word on the pull request: landed (exit 0), landed all the same
- * (the merge happened, a step after it failed: the main checkout, the tag, the milestone), or stop (CI red, another version first).
+ * What the landing does after `--merge` returned `code`, given GitHub's word on the pull request: landed (exit 0), landed all the same
+ * (the merge happened, a step after it failed: the main checkout, the import lock), or stop (CI red, the guard).
  */
 export function landOutcome(code: number, merged: boolean): 'landed' | 'landed-after-error' | 'stop' {
   return code === 0 ? 'landed' : merged ? 'landed-after-error' : 'stop';
 }
 
-/** `release --land` and `land --catch-up` exit with this when their rebase on `origin/main` stopped on a conflict, left in progress for the merge agent. */
+/** `land --catch-up` (and the cut's `release --land`) exit with this when their rebase on `origin/main` stopped on a conflict, left in progress for the merge agent. */
 export const RELEASE_REBASE_EXIT = 11;
 
 /**
- * Whether the owner stopped a release that is running (`/stop` removes every `pipe:*` label): the issue lost `pipe:release`. Read again
+ * Whether the owner stopped a landing that is running (`/stop` removes every `pipe:*` label): the issue lost `pipe:land`. Read again
  * before each irreversible step: the pull request's opening and the merge.
  */
-export const releaseStopped = (labels: readonly string[]): boolean => !labels.includes('pipe:release');
+export const landStopped = (labels: readonly string[]): boolean => !labels.includes('pipe:land');
 
 /** A read that may fail (a `gh` call): tried up to `tries` times; the last error is thrown when none works (#85: a failed read is never a stop and never a go). */
 export function readRetrying<T>(read: () => T, tries = 3): T {
@@ -1722,7 +1727,7 @@ export function readRetrying<T>(read: () => T, tries = 3): T {
   throw last;
 }
 
-/** What a release run does first: a rerun that finds the version's pull request merged goes straight to the clean-up, else it lands. */
+/** What a land run does first: a rerun that finds the issue's pull request merged goes straight to the clean-up, else it lands. */
 export function rerunOutcome(merged: { number: number } | null): 'cleanup' | 'land' {
   return merged ? 'cleanup' : 'land';
 }
@@ -1733,4 +1738,126 @@ export function tail(text: string, max: number): string {
   if (t.length <= max) return t;
   const cut = t.slice(t.length - max);
   return `[…]\n${cut.slice(cut.indexOf('\n') + 1)}`;
+}
+
+/* ---------- the landing (land.ts) and the cut (cut.ts) ---------- */
+
+/** The release editor (`.claude/agents/release-editor.md`): run by the cut, with no issue, on every folded fragment. */
+export const RELEASE_EDITOR: Persona = { agent: 'release-editor', title: 'Release editor', model: 'sonnet', turns: 15, kind: 'land' };
+
+/**
+ * A landing's title: the issue's own, cleaned for a squash commit's subject (no accent, no `vX.Y.Z:` prefix: `landProblems` refuses
+ * both, a landing takes no version), at most 120 characters. No model writes it.
+ */
+export function landTitle(issueTitle: string): string {
+  return issueTitle
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    // Letters NFD does not take apart.
+    .replace(/œ/g, 'oe')
+    .replace(/Œ/g, 'Oe')
+    .replace(/æ/g, 'ae')
+    .replace(/Æ/g, 'Ae')
+    .replace(/ß/g, 'ss')
+    .replace(/[À-ÿ]/g, '')
+    .replace(/^v\d+(?:\.\d+\.\d+)?:\s*/i, '')
+    .replace(/["`]/g, "'")
+    .trim()
+    .slice(0, 120)
+    .trim();
+}
+
+/** The cut's English title as the editor wrote it: its first line, without a `vX.Y.Z:` prefix, quotes or backticks. */
+export const cutTitle = (raw: string): string => raw.split(/\r?\n/)[0].replace(/^v\d+(?:\.\d+\.\d+)?:\s*/i, '').replace(/["`]/g, "'").trim().slice(0, 120);
+
+/** The marker QA ends its report with when its gates passed: the commit they ran at, which the landing's `--gated` takes. */
+export const gatedMark = (sha: string): string => `<!-- pipe:gated ${sha} -->`;
+
+/** The commit QA's gates last passed at, among the issue's comments (the latest marker wins), else null: the landing then runs the whole gate. */
+export function gatedOf(bodies: readonly string[]): string | null {
+  let sha: string | null = null;
+  for (const b of bodies) {
+    const m = /<!-- pipe:gated ([0-9a-f]{7,40}) -->/.exec(b);
+    if (m) sha = m[1];
+  }
+  return sha;
+}
+
+/**
+ * The commit a landing hands `--gated`: QA's, as it stands when nothing moved; after a rebase on a main that gained no game code,
+ * the rebased head (the gate QA ran covers it: `land` itself checks the same two things, but sees only the rebased tree). Null when
+ * QA recorded none, or main gained game code: the whole gate runs.
+ */
+export function gatedSha(o: { qa: string | null; headBefore: string; headAfter: string; mainGainedGame: boolean }): string | null {
+  if (!o.qa) return null;
+  // The feature moved since QA's gates (another push): they did not run on what would land.
+  if (!o.headBefore.startsWith(o.qa) && !o.qa.startsWith(o.headBefore)) return null;
+  if (o.headBefore === o.headAfter) return o.qa;
+  return o.mainGainedGame ? null : o.headAfter;
+}
+
+/** Whether `--merge`'s output says the landing's plan held a block `balance:main` measures: the stage then runs it itself, on a runner's time. */
+export const baseRunDue = (mergeOut: string): boolean => /main's base run is due/.test(mergeOut);
+
+/** The cut's stage-1 arguments, from the workflow's inputs. */
+export function cutArgs(o: { major: boolean; launch: boolean; dry: boolean }): string[] {
+  return [...(o.major ? ['--major'] : []), ...(o.launch ? ['--launch'] : []), ...(o.dry ? ['--dry-run'] : [])];
+}
+
+/** The workflow's inputs as the job passes them (« true » or « false » strings). */
+export const flag = (v: string | undefined): boolean => v === 'true';
+
+/** What a cut run does first, from what GitHub holds of the cut it may already have started. */
+export type CutResume = 'start' | 'push' | 'land' | 'done';
+
+/**
+ * The cut's resume rule (a rerun of the workflow): no `release/v*` branch on origin starts a cut; a branch with its pull request merged
+ * is a cut that is over (nothing to do, the branch is stale); one with an open pull request goes straight to the landing; one with
+ * none went up without it, so only the push and the pull request are left.
+ */
+export function cutResume(o: { branches: readonly string[]; pr: { state: 'OPEN' | 'MERGED' | 'CLOSED' } | null }): CutResume {
+  if (o.branches.length === 0) return 'start';
+  if (!o.pr || o.pr.state === 'CLOSED') return 'push';
+  return o.pr.state === 'MERGED' ? 'done' : 'land';
+}
+
+/** What stage 1 prints, for the summary: the version, the branch, how many folders it folded and the issues they carry. */
+export function cutDraftFacts(out: string): { version: string; branch: string; folded: string[]; carried: string } | null {
+  const branch = /^Branch: (release\/v(\d+\.\d+\.\d+))$/m.exec(out);
+  if (!branch) return null;
+  const folded = /^Folded \(\d+\): (.+)$/m.exec(out)?.[1].split(', ') ?? [];
+  return { version: branch[2], branch: branch[1], folded, carried: /^Carried issues: (.+)$/m.exec(out)?.[1] ?? 'none' };
+}
+
+/** Whether stage 1 refused only because there is nothing to cut (« No cut: » whose every reason starts « Nothing to cut »): a green run, not a failure. */
+export function nothingToCut(out: string): boolean {
+  const head = out.indexOf('No cut:');
+  if (head < 0) return false;
+  const reasons = out.slice(head).split(/\r?\n/).filter((l) => l.startsWith('- '));
+  return reasons.length > 0 && reasons.every((l) => l.startsWith('- Nothing to cut'));
+}
+
+/** The folders a cut's commit deleted from `release/next/`, from `git diff --name-status` of them (`D\trelease/next/<name>/notes.md`). */
+export function foldedFromDiff(nameStatus: string): string[] {
+  const names = nameStatus
+    .split(/\r?\n/)
+    .map((l) => /^D\trelease\/next\/([^/]+)\//.exec(l)?.[1])
+    .filter((n): n is string => typeof n === 'string');
+  return [...new Set(names)].sort();
+}
+
+/** The cut's « Landed during the cut: » list from its pull request's body, or ''. */
+export const landedSection = (body: string): string => /^Landed during the cut:\r?\n(?:- .*(?:\r?\n|$))+/m.exec(body)?.[0].trim() ?? '';
+
+/** The cut's job summary: what it did, where it stopped and how to pick it up. Markdown, for `$GITHUB_STEP_SUMMARY`. */
+export function cutSummary(o: { title: string; lines: readonly string[]; failed: string | null; branch: string | null; dry: boolean }): string {
+  const resume =
+    o.failed && o.branch
+      ? [
+          '',
+          `**To resume:** run the « Cut a version » workflow again: it finds \`${o.branch}\` on origin and goes on from what GitHub holds (an open pull request goes to the landing, a pushed branch with none to its push).`,
+          `**To drop it:** \`git push origin --delete ${o.branch}\`, close its pull request if one is open, then run the workflow again.`,
+        ]
+      : [];
+  return `${[`## ${o.dry ? '(dry run) ' : ''}${o.title}`, '', ...o.lines.map((l) => `- ${l}`), ...(o.failed ? ['', `**Stopped:** ${o.failed}`, ...resume] : [])].join('\n')}\n`;
 }
