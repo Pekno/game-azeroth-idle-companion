@@ -1,4 +1,4 @@
-import { art, crest, im, itemIcon, itemIconSide, slotIcon, type Art } from '../assets/index.ts';
+import { art, crest, im, itemIcon, itemIconSide, slotIcon, spellIcon, type Art } from '../assets/index.ts';
 import { heroFace } from '../render/monsters.ts';
 import type { Rect } from '../assets/types.ts';
 import { classColor } from '../content/index.ts';
@@ -26,6 +26,7 @@ import { collectionOf, collectionZones, type Collection } from '../sim/rares.ts'
 import type { App } from './types.ts';
 import { gameSet, gameWish, setOf } from '../sim/sets.ts';
 import type { Item } from '../sim/types.ts';
+import { racialRows } from './racial-rows.ts';
 import { setBlock } from './wishlist.ts';
 
 /*
@@ -256,8 +257,15 @@ function repTabardSlot(g: Game, factionId: string, r: Rect, glow: string): strin
   return `<span class="dslot reptab" data-slot="tabard" style="${at(r)}" title="${esc(`${name} (porté ; « Ranger » dans les réputations)`)}">${factionCrest(factionId, side)}${glow}</span>`;
 }
 
-/** What the racial (two lines, for the longest of them), the checkbox and the gaps between them take under the hero, in screen pixels. */
-const MODEL_TEXT = 76;
+/** The racials' row (a 16 px icon over a one-line label), the role line, the checkbox and the gaps between them under the hero, in screen pixels. */
+const MODEL_TEXT = 81;
+
+/** The race's racials, one cell each (the icon over its short label, the full text in the tooltip); nothing while the world has none. */
+function racialsBlock(g: Game): string {
+  const rows = racialRows(g.content, g.hero.race.id);
+  if (!rows.length) return '';
+  return `<div class="cracials">${rows.map((r) => `<span class="cracial1" data-ctip="${esc(`${r.name} : ${r.text}`)}"><img class="px" src="${spellIcon(r)}" width="16" height="16" alt=""><span>${esc(r.short)}</span></span>`).join('')}</div>`;
+}
 
 export function charFramed(app: App, f: Art): string {
   const g = app.game;
@@ -276,7 +284,7 @@ export function charFramed(app: App, f: Art): string {
     frameClose('wChar', A.close) +
     `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>` +
     slots +
-    `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}${roleLine(g)}${autoEquip(g, true)}</div>` +
+    `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}${racialsBlock(g)}${roleLine(g)}${autoEquip(g, true)}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${statsBlock(g)}</div>` +
     // The Dungeon Set (from 60, `showsSet`) and the reputations beside the sheet, in the dialog's border: the frame has no room for them.
     `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${factionsBlock(g, collectionLine(g))}${buffsBlock(g)}</div>`

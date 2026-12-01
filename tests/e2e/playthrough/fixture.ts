@@ -220,8 +220,8 @@ export async function modelStacks(page: Page, win: string): Promise<Array<[strin
   return page.evaluate((id) => {
     const root = document.querySelector(id)!;
     const box = (sel: string) => root.querySelector(sel)?.getBoundingClientRect();
-    const stack = [box('.csprite'), box('.cperkl'), box('.cmodel .dr'), box('.cstats')].filter((b) => !!b) as DOMRect[];
-    const names = ['.csprite', '.cperkl', '.cmodel .dr', '.cstats'].filter((s) => !!box(s));
+    const stack = [box('.csprite'), box('.cracials'), box('.cmodel .dr'), box('.cstats')].filter((b) => !!b) as DOMRect[];
+    const names = ['.csprite', '.cracials', '.cmodel .dr', '.cstats'].filter((s) => !!box(s));
     return stack.slice(1).map((b, i) => [`${names[i]} over ${names[i + 1]}`, stack[i].bottom, b.top] as [string, number, number]);
   }, win);
 }

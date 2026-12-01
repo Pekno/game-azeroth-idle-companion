@@ -35,8 +35,9 @@
 .ccinfo{padding:6px 12px 6px 14px;font-size:13px;line-height:1.25}
 .cin{color:#ffd100;font-size:20px;line-height:1.15}
 .cdesc{color:#fff;margin:2px 0 4px}
-.cperk{color:#fff}
-.cperk b{color:#ffd100}
+.cracial{display:flex;gap:4px;align-items:flex-start;margin-top:3px;color:#fff;line-height:1.25}
+.cracial img{flex:none;margin-top:1px}
+.cracial b{color:#ffd100}
 .ccinfo .mdiv{margin:4px -6px}
 .crow{display:flex;align-items:center;gap:5px;margin-top:3px}
 .crow .ck{flex:none;width:58px;color:#ffd100}
