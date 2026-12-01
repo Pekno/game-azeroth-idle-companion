@@ -120,9 +120,11 @@ describe('earning it', () => {
     expect(paid(own, 0)).toContainEqual([IRONFORGE, own.rep![IRONFORGE]]);
     expect(paid({}, 4)).toEqual([]);
     expect(paid({ rep: { [IRONFORGE]: 250 } }, 8)).toEqual([[IRONFORGE, 250]]);
-    // Diplomatie (the human's rep trait) adds to it.
-    const human = new Game({ content: CONTENT, seed: 3, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', gender: 'm', cls: 'Guerrier' }), level: 10 } });
-    expect(questReps(human, { rep: { [IRONFORGE]: 250 } }, 0)[0].points).toBe(Math.round(250 * CONFIG.perks.rep));
+    // Diplomacy (a `rep` racial of the race) adds to it; a race without one pays the plain value.
+    const content = { ...CONTENT, racials: { ...CONTENT.racials, humain: [{ id: 20599, name: 'Diplomacy', icon: 'x', kind: 'passive' as const, world: { what: 'rep' as const, v: 10 } }] } };
+    const human = new Game({ content, seed: 3, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', gender: 'm', cls: 'Guerrier' }), level: 10 } });
+    expect(questReps(human, { rep: { [IRONFORGE]: 250 } }, 0)[0].points).toBe(Math.round(250 * (1 + CONFIG.racials.diplomacy.repPct / 100)));
+    expect(questReps(g, { rep: { [IRONFORGE]: 250 } }, 0)[0].points).toBe(250);
   });
 
   it('a kill: 5 × the gap\'s XP factor (gray: none), × 3 for an elite or a rare step\'s monster', () => {

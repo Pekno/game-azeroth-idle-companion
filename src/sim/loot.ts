@@ -3,7 +3,6 @@ import { CONFIG } from './config.ts';
 import { stat } from './stats.ts';
 import type { Game } from './game.ts';
 import { equipMember } from './guild.ts';
-import { perkK } from './hero.ts';
 import { know } from './members.ts';
 import { ME, addBag, addLoot, isUp, mateGot, mateHas, mateNeeds, mateSuits, mateWants, usable } from './player.ts';
 import { canWear, isCosmetic } from './items.ts';
@@ -274,7 +273,7 @@ function resolve(g: Game, roll: Roll): void {
     return n !== ME && !!m && mateNeeds(g, m, it);
   });
   if ((mine === 'greed' || mine === 'pass') && legit) {
-    p.rep = clamp(p.rep + L.rep.fairPlay * perkK(g.hero, 'rep'), 0, 100);
+    p.rep = clamp(p.rep + L.rep.fairPlay, 0, 100);
     for (const [n] of need) {
       const gm = g.member(n);
       if (gm) gm.loyalty = clamp(gm.loyalty + L.loyalty.leftNeeded, 0, 100);

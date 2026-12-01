@@ -698,14 +698,9 @@ export function startFight(g: Game, node: RouteNode): void {
       if (k !== undefined) u.group = k;
     }
   }
-  // The run's own mods: the cohesion, the hero's racial traits of the dungeon.
+  // The run's own mods: the cohesion.
   const all = tight ? M.cohesion.damageDone : 0;
   if (all) for (const u of party) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + all;
-  const hero = party.find((u) => u.id === HERO_ID);
-  if (hero) {
-    hero.base.damageDone.all = (hero.base.damageDone.all ?? 0) + (1 / perkK(g.hero, 'dungeon') - 1) * 100;
-    hero.base.damageTaken.all = (hero.base.damageTaken.all ?? 0) + (perkK(g.hero, 'wipe') - 1) * 100;
-  }
   // The under-geared member: his armor and his life are short.
   if (inc === 'gear') {
     const u = party.find((x) => units.get(x.id) === who);
@@ -1551,7 +1546,7 @@ export function finishRun(g: Game): void {
   if (r.raid) {
     // The raid's last boss's chest: the week is cleared (its lock, the members' loyalty), no bonus, no prime.
     raidClear(g);
-    p.rep = clamp(p.rep + D.clearRep * perkK(g.hero, 'rep'), 0, 100);
+    p.rep = clamp(p.rep + D.clearRep, 0, 100);
     r.mode = 'done';
     r.t = 0;
     g.touch('save', 'hud', 'guild', 'tracker');
@@ -1565,7 +1560,7 @@ export function finishRun(g: Game): void {
       gm.runs = (gm.runs ?? 0) + 1;
     }
   }
-  p.rep = clamp(p.rep + D.clearRep * perkK(g.hero, 'rep'), 0, 100);
+  p.rep = clamp(p.rep + D.clearRep, 0, 100);
   // The group's bonus: a patient group, and no Need of the hero's that cost it patience.
   const P = CONFIG.loot.prime;
   if (r.patience >= P.patience && !r.abuses) grantPrime(g);
@@ -1632,7 +1627,7 @@ export const repText = (v: number): string => (Number.isInteger(v) ? String(v) :
 function grantPrime(g: Game): void {
   const r = g.run!;
   const P = CONFIG.loot.prime;
-  const rep = P.rep * perkK(g.hero, 'rep');
+  const rep = P.rep;
   const it = r.rng.chance(P.chance) ? primeItem(g) : null;
   g.player.rep = clamp(g.player.rep + rep, 0, 100);
   r.prime = { item: it, rep };

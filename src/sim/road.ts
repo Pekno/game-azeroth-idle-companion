@@ -10,7 +10,7 @@ import { creatureUnitOf, fightCost, fightMana, petRotation, petUnit, type Potion
 import { beastId, petOf } from './pet.ts';
 import { heroShown } from './mate-gear.ts';
 import { activePosture } from './posture.ts';
-import { applyPerks, foeId, HERO_ID, heroUnitOf } from './combat-party.ts';
+import { foeId, HERO_ID, heroUnitOf } from './combat-party.ts';
 import { hasDurability, hasMana, heroSheet, itemRepairCost, tierHeal, tierPrice, tierSeconds } from './scale.ts';
 import { typicalFoe } from './zone.ts';
 import { carriedConjure, conjures, tapsMana } from './uses.ts';
@@ -117,7 +117,6 @@ export function foeCost(g: Game, mobId: string, level: number, n = 1): number {
   let v = c.map.get(k);
   if (v === undefined) {
     const hero = heroUnitOf(g);
-    applyPerks(g, hero);
     const foes: Unit[] = Array.from({ length: n }, (_, i) => creatureUnitOf(g.content, mobId, level, { id: foeId(i) }));
     c.map.set(k, (v = fightCost(heroParty(g, hero), foes, hero.id)));
   }
@@ -144,7 +143,6 @@ function soloCost(g: Game): { cost: number; mana: number } {
   const hit = costs.get(g);
   if (hit && hit.key === key) return hit;
   const hero = heroUnitOf(g);
-  applyPerks(g, hero);
   const party = heroParty(g, hero);
   const { mob, level } = typicalFoe(g);
   const foes: Unit[] = Array.from({ length: soloPull(g) }, (_, i) => creatureUnitOf(g.content, mob.id, level, { id: foeId(i), name: mob.name }));

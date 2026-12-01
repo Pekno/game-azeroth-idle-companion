@@ -225,7 +225,6 @@ export const combat = {
    * What the group's traits change in a zone fight, in percent points of damage done by the whole party (combat-party.ts
    * applyMods): a carry (they made the old fights ×0.8 as long: 1 / 0.8). A pro no longer lifts the party: they are a better player
    * (CONFIG.tags.rules.pro.mastery, CONFIG.mastery.play).
-   * The racial traits CONFIG.perks.fight and .damage act on the hero alone, as their damage done and damage taken.
    */
   mods: { carry: { damageDone: 25 }, cohesion: { damageDone: 5 } },
   /** The estimate's assumptions: the Judgement's worth in seals' damage (a seal is not spent as often as it procs), the share of the spirit regen that reaches a casting mage (the five-second rule), the mana share Evocation gives back, the seconds it takes. */

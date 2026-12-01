@@ -297,7 +297,7 @@ describe('rage, energy and the minion', () => {
 });
 
 describe('the traits and the race as unit modifiers', () => {
-  it('a carry adds to the whole party’s damage, a pro only plays better; the racial traits are the hero’s own', () => {
+  it('a carry adds to the whole party’s damage, a pro only plays better', () => {
     const g = hero('Guerrier', 'orc');
     withPartner(g, 'dps', 'Pro1', { cls: 'Mage', traits: ['pro'] });
     withPartner(g, 'dps', 'Pro2', { cls: 'Voleur', traits: ['pro'] });
@@ -310,21 +310,18 @@ describe('the traits and the race as unit modifiers', () => {
     // (And the warrior's stance on its own: Defensive Stance takes 10 % off the damage done.)
     // (A person's own skill on top: their mastery's percent, a pro's +20 points included.)
     const skill = (u: (typeof f.combat.party)[number]) => playPercents(u.mastery!, g.group.find((m) => mateId(m) === u.id)?.traits ?? []).damage;
-    for (const u of f.combat.party) expect(u.base.damageDone.all, u.id).toBeCloseTo(all + skill(u) + (u.id === 'hero' && g.hero.race.perk === 'fight' ? (1 / CONFIG.perks.fight - 1) * 100 : 0), 9);
+    for (const u of f.combat.party) expect(u.base.damageDone.all, u.id).toBeCloseTo(all + skill(u), 9);
     expect(f.combat.units.get('m:Porteur')!.level).toBe(15);
   });
 
-  it('a race that takes fewer blows has damage taken lowered, a race that wins faster damage raised', () => {
-    const dwarf = hero('Guerrier', 'nain');
-    const tauren = hero('Guerrier', 'tauren');
-    const human = hero('Guerrier', 'humain');
-    for (const g of [dwarf, tauren, human]) until(g, () => g.zone.phase === 'fight');
-    expect(dwarf.hero.race.perk).toBe('damage');
-    // (The tank warrior's Defensive Stance is its own passives' auras, on the stats and not in the base: the base holds the racial trait alone.)
-    expect(dwarf.zone.fight!.combat.units.get('hero')!.base.damageTaken.all).toBeCloseTo((CONFIG.perks.damage - 1) * 100, 9);
-    expect(tauren.zone.fight!.combat.units.get('hero')!.base.damageDone.all).toBeCloseTo((1 / CONFIG.perks.fight - 1) * 100, 9);
-    expect(human.zone.fight!.combat.units.get('hero')!.base.damageTaken.all ?? 0).toBe(0);
-    expect(human.zone.fight!.combat.units.get('hero')!.base.damageDone.all ?? 0).toBe(0);
+  it('no race changes the hero’s damage done or taken in a zone fight: the invented traits are gone', () => {
+    for (const race of ['nain', 'tauren', 'humain']) {
+      const g = hero('Guerrier', race);
+      until(g, () => g.zone.phase === 'fight');
+      const u = g.zone.fight!.combat.units.get('hero')!;
+      expect(u.base.damageTaken.all ?? 0, race).toBe(0);
+      expect(u.base.damageDone.all ?? 0, race).toBe(0);
+    }
   });
 
   it('the further out, the harder they hit: the distance’s factor is on each monster, from step one', () => {
