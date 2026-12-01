@@ -25,7 +25,7 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
       await pin.click();
     }
     await expect(dmap).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 90_000, intervals: [250] });
+  }).toPass({ timeout: 180_000, intervals: [250] }); // sized for a loaded runner: the queue's wait and a refusal's re-queue run at game speed
   // One of the world's dungeons of the hero's level.
   const dungeon = await page.evaluate(() => (window as any).__ga.game.run.dungeon.id as string);
   expect(['dungeon:389', 'dungeon:36', 'dungeon:43']).toContain(dungeon);

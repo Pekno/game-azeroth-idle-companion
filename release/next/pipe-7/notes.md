@@ -25,3 +25,5 @@
 ## Measured
 
 Left for the batch gate: the `calendar` block's planned against unplanned numbers, and `raid.full` against `raid.half` from the ref.
+
+- story-dungeon: 5/5 green after hardening its two waits (the `#mapf` wait's `toPass` 90 s → 180 s, the `runs >= 1` poll given 60 s), before 4/6 on the branch in QA's gate. No assertion changed.
