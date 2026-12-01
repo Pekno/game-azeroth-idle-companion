@@ -54,3 +54,7 @@ Part of the features' docs (docs/game.md).
   The raid cards list every boss to kill, and a level-60 hero with a guild gets a line in the return summary pointing at the finder.
   Zul’Gurub and Ahn’Qiraj stay open at 60, Naxxramas keeps its Argent Dawn door.
   Classic’s key items (Core Fragment, Drakefire Amulet, Blackhand’s Command), escorts and scripted events are left out: they are not in the world or can’t be played.
+
+## The guild calendar
+
+With a guild, the guild window's third tab is « Calendrier » (it replaces « Raid »): the player picks a day up to 4 weeks ahead, plans a raid at an hour (weekly if wanted) and sees how many members will come (≈ 31 of 40 for a loyal guild, against ≈ 24 online at a random time). During the 3 h of the night (from 10 min before the hour, real time) the signed-up members are online; a gold chat line and a prompt offer « Lancer le raid », and nothing starts by itself. A night passed by costs nothing, shows as missed on the grid and is a line of the return summary. A click on the minimap's clock opens the calendar. An event gives no reward of its own; the weekly lockout is unchanged.

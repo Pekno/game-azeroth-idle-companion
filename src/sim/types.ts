@@ -32,6 +32,24 @@ export const DOLL_SLOTS: readonly SlotKey[] = [...SLOTS, ...COSMETIC_SLOTS];
  * An entry of the crafting queue: `n` copies of a recipe; an Enchanting recipe also names the equipment slot it goes on (`slot`, one copy) and whether the player
  * agreed to replace what is there (`replace`); Disenchanting (the recipe DISENCHANT_ID) names the bag item by its template (`item`) and name.
  */
+export interface CraftOrder {
+  /** The order's number, from `Player.orderSeq`. */
+  seq: number;
+  member: string;
+  recipe: string;
+  /** The reagents the hero paid: they come back in the bags when the order is cancelled or fails. */
+  reagents: Array<{ item: string; count: number }>;
+  /** Game ms the member has cast so far (it advances only while they are available). */
+  t: number;
+  /** `cast` under way, `ready` made and waiting for the Town, `done` delivered, `back` the reagents wait to be returned. */
+  state: 'cast' | 'ready' | 'done' | 'back';
+  /** The product's count, drawn when the cast ends (a ranged product). */
+  n?: number;
+  slot?: SlotKey;
+  replace?: boolean;
+  why?: 'gone' | 'cancel' | 'failed';
+}
+
 export interface CraftEntry {
   recipe: string;
   n: number;
@@ -314,6 +332,14 @@ export interface MemberSave {
   train?: { left: number; gain: number };
   sulk?: number;
   /**
+   * The guild crafters (sim/artisans.ts, issue #2, no bump): `crafts` their saved skill in each craft that is theirs (the name's hash picks which, `personCrafts`;
+   * two decimals, rising with their time online), `recipes` the recipe ids the hero handed them, `craftCds` the game ms left on a recipe's cooldown.
+   * Absent: none (an old save's member gets today's skill at hydration).
+   */
+  crafts?: Partial<Record<CraftSkillId, number>>;
+  recipes?: string[];
+  craftCds?: Record<string, number>;
+  /**
    * What the game remembers of them (all optional, absent = 0): `since` the clock's stamp when they joined (g.clock, 0 unknown),
    * `runs` dungeons finished with the hero, `raids` raid nights with the hero, `bosses` bosses fought with the hero (wipes included),
    * `trained` trainings finished.
@@ -377,6 +403,14 @@ export interface Guild {
   kickHeat?: number;
   /** Former members, newest first, CONFIG.guild.former.max at most: a rejected trial or a recruit removed before the charter, who may be invited again. */
   former: FormerSave[];
+  /** The week id the guild was founded (sim/rivals.ts: the rivals' ranking counts weeks from it); absent for a guild founded before the ranking. */
+  foundedWeek?: string;
+  /** The raid bosses the guild first downed, `${raidId}:${ref}` → the week id it first fell (« Première de la faction »). */
+  raidFirsts: Record<string, string>;
+  /** Game ms to the next rival's courtship (CONFIG.rivals.poach.everyMs). */
+  poachIn: number;
+  /** The member a rival guild is courting, by which guild, the game ms left to decide, and whether the hero talked to them; null when none. */
+  courtship: { name: string; by: string; left: number; talked?: true } | null;
 }
 
 /**
@@ -417,6 +451,40 @@ export const TRIP_KINDS: readonly TripKind[] = ['zone', 'dungeon', 'raid'];
 /** The raid's loot rule: `dkp` (presence points, the most bids win), `master` (the hero, as master looter, decides). */
 export type LootRule = 'dkp' | 'master';
 export const LOOT_RULES: readonly LootRule[] = ['dkp', 'master'];
+
+/** One event of the guild calendar (sim/calendar.ts): a raid night at an instant, with the local offset it was planned in. */
+export interface CalendarEvent {
+  id: number;
+  kind: 'raid';
+  raidId: string;
+  /** The event's instant, ms (the wall clock the UI read, carried by the `planEvent` command). */
+  at: number;
+  /** The local offset in minutes when planned (the sim never learns the zone by itself). */
+  tz: number;
+  /** The ISO week of the lockout, from `at` and `tz`. */
+  weekId: string;
+  repeat?: true;
+  done?: true;
+  missed?: true;
+}
+
+/** A night (or a weekly series of them) that passed unplayed: the chat's gold line and the return summary's (transient, Game.missed). */
+export interface MissedNight {
+  raidId: string;
+  /** The first missed occurrence's instant and offset. */
+  at: number;
+  tz: number;
+  /** How many occurrences were missed. */
+  n: number;
+  repeat: boolean;
+}
+
+/** The hero's calendar, saved (Player.calendar). */
+export interface CalendarSave {
+  nextId: number;
+  events: CalendarEvent[];
+}
+
 
 /**
  * A raid's weekly lockout (Player.raidLocks): the week it is for (the UI's ISO week « 2026-W43 »; headless, the game
@@ -527,6 +595,8 @@ export interface Player {
   mount: MountTier;
   /** The raids' weekly lockouts, by raid id (sim/raid.ts). */
   raidLocks: Record<string, RaidLock>;
+  /** The guild calendar: raid nights planned on real dates (sim/calendar.ts). */
+  calendar: CalendarSave;
   /** The hero's raid points (the guild's DKP rule), like each member's MemberSave.dkp. */
   dkp: number;
   /** The loot history (« Butin » tab of the Aventure window), newest first, CONFIG.loot.logMax at most: the save keeps it. */
@@ -553,6 +623,10 @@ export interface Player {
   recipes: string[];
   craftCds: Record<string, number>;
   craftQueue: CraftEntry[];
+  /** The orders placed with guild crafters (sim/artisans.ts), at most CONFIG.artisans.orders.max; `orderWants` the followed recipes whose reagents the innkeeper keeps; `orderSeq` the last order's number. */
+  craftOrders: CraftOrder[];
+  orderWants: string[];
+  orderSeq: number;
   /**
    * The spells the hero knows (ids of the world's spells, of their class's lines only): they start with the class's
    * `start` and learn the rest at the class trainer (sim/trainer.ts). The fight plays the highest known rank of each line.

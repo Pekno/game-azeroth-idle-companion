@@ -6,7 +6,10 @@ import { guildTagOf } from '../../src/sim/guild.ts';
 import { companionMate, meMate, newMember } from '../../src/sim/members.ts';
 import { playerName } from '../../src/sim/names.ts';
 import { enemyGuild, type PvpEnemy } from '../../src/sim/pvp.ts';
-import { rivalGuild } from '../../src/sim/rivals.ts';
+import { foughtBosses } from '../../src/sim/draws.ts';
+import { guildTiers, progression, ranking, recordRaidFirst, rivalBosses, rivalFirstWeek, rivalGuild, rivalRate, weekOrdinal, weeksSince } from '../../src/sim/rivals.ts';
+import { gameWeek } from '../../src/sim/raid.ts';
+import { veteranSave } from './helpers/gear.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { createRun } from '../../src/sim/run.ts';
 import { curve } from '../../src/sim/scale.ts';
@@ -161,5 +164,140 @@ describe('the other guilds: the base', () => {
     expect(problems((l) => l.horde.push(l.alliance[0]))).not.toEqual([]);
     expect(problems((l) => l.horde.push('x'.repeat(CONFIG.guild.nameMax + 1)))).not.toEqual([]);
     expect(problems((l) => l.horde.push(CONTENT.guildDefaultName))).not.toEqual([]);
+  });
+});
+
+describe('the week clock', () => {
+  it('counts ISO weeks across a year of 53 weeks', () => {
+    expect(weekOrdinal('2027-W01')! - weekOrdinal('2026-W53')!).toBe(1);
+    expect(weekOrdinal('2026-W02')! - weekOrdinal('2026-W01')!).toBe(1);
+    expect(weekOrdinal('2025-W01')! - weekOrdinal('2024-W52')!).toBe(1);
+    expect(weeksSince('2026-W53', '2027-W02')).toBe(2);
+    expect(weeksSince('2026-W10', '2026-W08')).toBe(0);
+  });
+
+  it('reads a digits id as its number and anything else as unknown', () => {
+    expect(weekOrdinal('12')).toBe(12);
+    expect(weekOrdinal('hier')).toBeNull();
+    expect(weekOrdinal('2026-W54')).toBeNull();
+    expect(weeksSince('3', '10')).toBe(7);
+    expect(weeksSince('3', '2026-W10')).toBe(0);
+    expect(weeksSince(undefined, '10')).toBe(0);
+  });
+
+  const found = (weekId?: string): Game => {
+    const g = new Game({ content: CONTENT, seed: 3, save: veteranSave(CONTENT) });
+    for (let i = 0; i < CONFIG.guild.charter.signatures; i++) g.player.guild.members.push(meMateless(g, i));
+    g.player.gold = 10_000;
+    g.zone.shop = { t: 0 };
+    expect(g.dispatch(weekId ? { type: 'charter', weekId } : { type: 'charter' })).toBe(true);
+    return g;
+  };
+  const meMateless = (g: Game, i: number) => {
+    const m = newMember(g, new Rng(i + 1), 'dps', true);
+    return { ...m, loyalty: 70, online: true, trial: false, dkp: 0, pace: 1, level: m.level } as never;
+  };
+
+  it('the charter founds the guild in the given week, or in the game’s own week without one', () => {
+    expect(found('2026-W20').player.guild.foundedWeek).toBe('2026-W20');
+    const g = found();
+    expect(g.player.guild.foundedWeek).toBe(gameWeek(g.time));
+  });
+});
+
+describe('the rivals\' progress and ranking', () => {
+  const side = 'alliance';
+  const guilds = CONTENT.rivalGuilds[side];
+  const total = progression(CONTENT).length;
+
+  it('fills slots raid by raid in the content\'s order', () => {
+    const order = CONTENT.raids.map((r) => r.id);
+    const seq = progression(CONTENT).map((s) => order.indexOf(s.raidId));
+    expect(seq).toEqual([...seq].sort((a, b) => a - b));
+    expect(total).toBe(CONTENT.raids.reduce((s, r) => s + foughtBosses(r), 0));
+  });
+
+  it('never decreases, is capped at the total and never above the week count', () => {
+    for (const name of guilds) {
+      let prev = 0;
+      for (let w = 0; w < 400; w++) {
+        const b = rivalBosses(CONTENT, side, name, w);
+        expect(b).toBeGreaterThanOrEqual(prev);
+        expect(b).toBeLessThanOrEqual(Math.min(total, w));
+        prev = b;
+      }
+    }
+    expect(rivalBosses(CONTENT, side, guilds[0], 0)).toBe(0);
+  });
+
+  it('the median guild\'s rate is half the top\'s, within the jitter', () => {
+    const J = CONFIG.rivals.pace.jitter;
+    const n = guilds.length;
+    const mid = guilds[Math.round((n - 1) / 2)];
+    const ratio = rivalRate(CONTENT, side, mid) / CONFIG.rivals.pace.top;
+    expect(ratio).toBeGreaterThan(0.5 * (1 - J) - 0.06);
+    expect(ratio).toBeLessThan(0.5 * (1 + J) + 0.06);
+  });
+
+  it('ranks a founded guild at its place, leaves an unfounded one out and shows it below the top', () => {
+    const g = game(3);
+    expect(ranking(g, '10').some((r) => r.hero)).toBe(false);
+    expect(ranking(g, '10')).toHaveLength(CONFIG.rivals.shown);
+    g.player.guild.founded = true;
+    g.player.guild.name = 'Les Tests';
+    g.player.guild.foundedWeek = '0';
+    const firsts: Record<string, string> = {};
+    progression(CONTENT).slice(0, 3).forEach((s) => (firsts[`${s.raidId}:${s.refs[0]}`] = '0'));
+    g.player.guild.raidFirsts = firsts;
+    const rows = ranking(g, '0');
+    expect(rows).toHaveLength(CONFIG.rivals.shown + 1);
+    const hero = rows.find((r) => r.hero)!;
+    expect(hero.bosses).toBe(3);
+    expect(hero.rank).toBe(1);
+    const late = ranking(g, '500');
+    expect(late.find((r) => r.hero)!.rank).toBeGreaterThan(CONFIG.rivals.shown);
+    expect(late).toHaveLength(CONFIG.rivals.shown + 1);
+    expect(late[late.length - 1].hero).toBe(true);
+    const t = guildTiers(g, 'Les Tests', '0');
+    expect(t.tiers.reduce((s, x) => s + x.down, 0)).toBe(3);
+    expect(t.firsts).toHaveLength(3);
+  });
+});
+
+describe('the guild\'s raid firsts', () => {
+  const chatOf = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join('')] : []));
+  const founded = (): Game => {
+    const g = game(3);
+    Object.assign(g.player.guild, { founded: true, name: 'Les Tests', foundedWeek: '10' });
+    g.takeEvents();
+    return g;
+  };
+  const slot = progression(CONTENT)[0];
+  const key = `${slot.raidId}:${slot.refs[0]}`;
+
+  it('keeps the first week of a kill and leaves it when the boss falls again', () => {
+    const g = founded();
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '10');
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '14');
+    expect(g.player.guild.raidFirsts[key]).toBe('10');
+  });
+
+  it('says « première de la faction » once, for a kill in the founding week', () => {
+    const g = founded();
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '10');
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '10');
+    const lines = chatOf(g).filter((l) => /première de la faction/.test(l));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(slot.name);
+  });
+
+  it('says nothing for a slot the rivals reached earlier', () => {
+    const g = founded();
+    const k = 3;
+    const s = progression(CONTENT)[k];
+    const late = String(10 + rivalFirstWeek(CONTENT, 'alliance', k)!.week + 1);
+    recordRaidFirst(g, s.raidId, s.refs[0], late);
+    expect(g.player.guild.raidFirsts[`${s.raidId}:${s.refs[0]}`]).toBe(late);
+    expect(chatOf(g).filter((l) => /première de la faction/.test(l))).toEqual([]);
   });
 });

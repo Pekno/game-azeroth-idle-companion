@@ -136,6 +136,15 @@ The `meals` block runs a Druid in a full doll of greens of its level, solo, 30 m
 - Bags (Druid at 29 in greens, 30-step outings, 12 seeds): with four bags of 10, nothing is left on the ground (0.4 per 10 min without), XP +4 % and gold +6 %; « Rentrer quand le sac est plein » changes nothing here (994 XP/min with no bags, 992 with them): in this block a full bag never cut an outing short (0.0 home-full), supplies did; at level 1 the bag never filled in 10 min (v67, from the note).
   Reading: without the box the gold moves only in the noise, with it the bags remove the return trips (v67 reading, from the note: +3 % XP, +2 % gold).
 
+### Guild crafters: invented numbers (issue #2)
+
+Classic has no guild crafting, so `CONFIG.artisans` (`src/sim/config/artisans.ts`) holds invented numbers, each with a reason:
+- **The shares of crafts** (35 % none, 45 % one, 20 % two, cut to the slots the gatherers leave): ≈ 0.6 craft a person, ≈ 12 % of people per craft, so a roster of 40 has ≈ 5 of each. The gathering draw is untouched.
+- **The rise, 4 skill points an hour online at pace 1** (2.4 to 5.6 with the pace), never past the rank the level allows (75 / 150 / 225 / 300 at level 5 / 10 / 20 / 35). Classic raises a skill by crafting; the passive rise stands in for the crafting a member does off screen, and the hero does not get it. A level-35 member goes from 175 to 300 in ≈ 31 h online. A person's starting skill is today's rule (level × 5 under the cap), so a member recruited at 60 is at 300 at once.
+- **The pace words** (1.15 and over « vite », 0.85 and under « lentement »): the cuts of the 0.5..1.5 pace, to say it in a word before the promotion.
+- An order's cast also gives Classic's own skill-up draw (orange 100 %, yellow 75 %, green 25 %), on a branch of `rng.craft`.
+- No cap per recipe and no fee: cooldowns are per member, as in Classic, so a guild makes ≈ 3.5 Arcanite Bars a week of game time per alchemist who knows the transmute (a lone hero 3.5); the pilot places no order, so the blocks read as main's and the effect is arithmetic (see the version's notes).
+
 ## How each is produced
 
 | What | How | Where |
@@ -172,3 +181,11 @@ The committed refs:
 - **A climb that reaches the 300 h cap is a stuck rule, not a result**: look for a loop (as in v121) before reading the hours.
 
 - **`CONFIG.raid.onyxia.breathFail`** (0.2, #32, 2026-11-30): the chance at Maitrise 0 that a player is in the line of Onyxia's Breath, linear to nothing at 100, next to Sapphiron's `naxx.sapphiron.hideFail`: a stand-in for the positions the fight lacks, kept as measured (nothing is tuned for the harder fight).
+
+## The guild calendar's numbers (`config/calendar.ts`, #7)
+
+Every number is invented (Classic Era has no calendar), and judgment calls for the owner to change:
+- **Window 3 h**: a Classic raid night's length. **Lead 10 min**: the time the invites take.
+- **Budget by tag** (`nolife` 4, `tryhard` 3, `casual` 1, else 1 / 2 / 3 by pace): how many nights a week a member gives, so a second event of the week fills less than the first.
+- **Sign chance 0.4 + loyalty / 150, at most 0.95**: 0.8 at loyalty 60, so ≈ 31 of 40 sign, against ≈ 24 online at a random time (≈ 60 %). Loyalty rewards the guild's care; no mastery in it (skill is not attendance).
+- Recorded by the `calendar` block (`unplanned`, `planned`, `second`), read against `raid:full` and `raid:half`; not tuned.

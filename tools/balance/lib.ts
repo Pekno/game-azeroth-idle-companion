@@ -20,7 +20,8 @@ import { rollPvp, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { bestSlot, fitScore, fitSlots, isUpgrade, makeItem, wants, type GearQuality } from '../../src/sim/items.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { buffSuits } from '../../src/sim/buffs.ts';
-import { guildStep, MAX_PLACES, offlineMembers, renownRank, rosterSize } from '../../src/sim/guild.ts';
+import { guildStep, initPresence, MAX_PLACES, offlineMembers, renownRank, rosterSize } from '../../src/sim/guild.ts';
+import { calendarClock, draftEvent, planEvent, signCount } from '../../src/sim/calendar.ts';
 import { fullGreenGs, questOpensAt, recommendedGs, underRecommended } from '../../src/sim/levels.ts';
 import { generateGear, gearScoreOf, memberStanding, parK, refreshGs } from '../../src/sim/mate-gear.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
@@ -37,13 +38,13 @@ import { repRank } from '../../src/sim/rep.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { hasDurability, itemRepairCost, xpToLevel } from '../../src/sim/scale.ts';
 import { clamp, money } from '../../src/sim/text.ts';
-import { isGoodTrait, SLOTS, TRAITS, type ClassId, type GuildMember, type InvitePolicy, type Item, type Mate, type Player, type Quality, type Role, type RollPolicy, type SlotKey, type Trait } from '../../src/sim/types.ts';
+import { isGoodTrait, KEPT_TRAITS, SLOTS, TRAITS, type ClassId, type GuildMember, type InvitePolicy, type Item, type Mate, type Player, type Quality, type Role, type RollPolicy, type SlotKey, type Trait } from '../../src/sim/types.ts';
 import { eligibleMobs, encounterWeight, rareMobs, suggestZone, typicalFoe } from '../../src/sim/zone.ts';
 import { gameSet, gameWish, ownedOf } from '../../src/sim/sets.ts';
 import { factionOfZone } from '../../src/sim/reputation.ts';
 import { runChance, wishedIn } from '../../src/sim/wishlist.ts';
 import { doorBlock } from '../../src/sim/attunement.ts';
-import { gameWeek, raidRec, raidSeats } from '../../src/sim/raid.ts';
+import { gameWeek, raidReadiness, raidRec, raidSeats } from '../../src/sim/raid.ts';
 import { strangerClasses } from '../../src/sim/raid-comp.ts';
 import { collectionOf, isRareRank, respawnMs, zoneRares } from '../../src/sim/rares.ts';
 import { DEFAULTS } from './options.ts';
@@ -2361,10 +2362,10 @@ export function raidGame(c: Ctx, half: boolean, rule: 'dkp' | 'master', s: numbe
   // `roles` is already the half list and `strangerClasses` is prefix-stable, so the nth member of a role takes the nth class.
   const nth: Record<string, number> = {};
   for (const role of roles) {
-    const m = newMember(g, rng, role, true, false, taken, false, ((cls) => (cls ? { cls } : undefined))(classes[role]?.[nth[role] = (nth[role] ?? -1) + 1]));
+    const m = newMember(g, rng, role, !opts.natural, false, taken, false, ((cls) => (cls ? { cls } : undefined))(classes[role]?.[nth[role] = (nth[role] ?? -1) + 1]));
     taken.add(m.name);
     // (`mastery` set: every member of the guild plays at that skill, the hero's own staying where it is; absent: each member's own, from the name.)
-    const member = guildMemberScoring(g.content, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, role, level: top, loyalty: 60, xp: 0, traits: [], dkp: 0, pace: 1, online: true, nextToggle: 1e12, ...(mastery !== undefined ? { mastery } : {}) }, raidRec() * (0.9 + 0.2 * rng.next()));
+    const member = guildMemberScoring(g.content, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, role, level: top, loyalty: 60, xp: 0, traits: opts.natural ? m.traits.filter((t) => KEPT_TRAITS.includes(t)) : [], dkp: 0, pace: opts.natural ? Math.round(rng.range(CONFIG.guild.pace.min, CONFIG.guild.pace.max) * 100) / 100 : 1, online: true, nextToggle: 1e12, ...(mastery !== undefined ? { mastery } : {}) }, raidRec() * (0.9 + 0.2 * rng.next()));
     // (A guild that progressed through the raids wears their loot: tools/balance/tier-gear.ts. Molten Core and the first tier: the blues as built.)
     p.guild.members.push(dressForRaid(g.content, member, c.raidGear === 'blues' ? undefined : opts.raidId, { bossId: opts.bossId, mode: c.raidGear === 'flat' ? 'flat' : 'tier' }));
   }
@@ -2394,6 +2395,8 @@ export interface RaidOpts {
   raidId?: string;
   /** A boss of that raid whose stage the guild wears (tier-gear.ts NAXX_WINGS: the bosses before it in its wing and the wings cleared before); absent: the raid's tier alone. */
   bossId?: string;
+  /** The members keep the traits and the pace `newMember` drew (the calendar block: their budgets and presence are their own). */
+  natural?: boolean;
   weeks?: number;
   buffs?: boolean;
   setup?: (g: Game) => void;
@@ -3697,3 +3700,82 @@ export const materialSource = (c: Ctx, item: string): MaterialSource => sourcesO
 /** The classes the crafted-gear block compares alone (a tank, a caster, a melee DPS), and the raids it plays (the ones whose walls are a resist school). */
 export const CRAFT_SOLO_CLASSES: ClassId[] = ['Guerrier', 'Mage', 'Voleur'];
 export const craftRaids = (c: Ctx): RaidDef[] => Object.keys(RAID_SCHOOL).flatMap((id) => c.content.raids.filter((r) => r.id === id));
+
+
+/* ---------- the guild calendar's raid night ---------- */
+
+/** One phase of the calendar's night: the members online and Molten Core's readiness, each sampled every 10 min over 3 game hours. */
+export interface NightPhase { online: number[]; guild: number[]; strangers: number[]; score: number[] }
+
+export interface CalendarNight {
+  unplanned: NightPhase;
+  planned: NightPhase;
+  second: NightPhase;
+  /** The signed-up count (signCount) of the week's first and second event, the second as it stands when its night opens. */
+  signups: { first: number; second: number; secondPlanned: number };
+}
+
+/**
+ * The calendar's raid night (`calendar` block): the raid block's guild of 40 at 60, but each member keeps the traits and the pace
+ * they were drawn with and their own toggles (loyalty 60). Three games of the same seed and members: (a) 3 game hours with no event,
+ * (b) the same inside a first event of the week, (c) inside a second event of the same week (the first one has passed by then).
+ * Online and readiness are sampled every 10 min.
+ */
+export function calendarNight(c: Ctx, s: number): CalendarNight {
+  const raid = c.content.raids.find((r) => r.name === 'Molten Core');
+  if (!raid) throw new Error('the calendar block needs Molten Core');
+  const K = CONFIG.calendar;
+  const STEP = 20_000;
+  const SAMPLE = 600_000;
+  const day = 86_400_000;
+  // Wednesday 2 December 2026 00:00 UTC (tz 0): the events fall on Wednesday and Thursday 21:00, one ISO week.
+  const base = Date.UTC(2026, 11, 2);
+  const wed = base + 21 * 3_600_000;
+  const thu = wed + day;
+  const phase = (g: Game, from: number | null): NightPhase => {
+    const out: NightPhase = { online: [], guild: [], strangers: [], score: [] };
+    for (let t = SAMPLE; t <= K.windowMs; t += SAMPLE) {
+      for (let k = 0; k < SAMPLE / STEP; k++) guildStep(g, STEP);
+      if (from !== null) g.dispatch({ type: 'clock', now: from + t });
+      const r = raidReadiness(g, raid);
+      out.online.push(g.members.filter((m) => m.online).length);
+      out.guild.push(r.guild);
+      out.strangers.push(r.strangers);
+      out.score.push(r.score);
+    }
+    return out;
+  };
+  const make = (): Game => {
+    const g = raidGame(c, false, 'dkp', s, undefined, { raidId: raid.id, natural: true });
+    for (const m of g.members) m.loyalty = 60;
+    g.dispatch({ type: 'clock', now: base });
+    return g;
+  };
+  const planBoth = (g: Game): void => {
+    if (!planEvent(g, raid.id, wed, 0, false) || !planEvent(g, raid.id, thu, 0, false)) throw new Error('the calendar block could not plan its events');
+  };
+  const unplanned = make();
+  initPresence(unplanned);
+  const a = phase(unplanned, null);
+
+  const g1 = make();
+  planBoth(g1);
+  const first = g1.player.calendar.events[0];
+  const second = g1.player.calendar.events[1];
+  const secondPlanned = signCount(g1, draftEvent(g1, raid.id, thu, 0, false), [...g1.player.calendar.events.slice(0, 1), draftEvent(g1, raid.id, thu, 0, false)]);
+  const start1 = first.at - K.leadMs;
+  g1.dispatch({ type: 'clock', now: start1 });
+  initPresence(g1);
+  const b = phase(g1, start1);
+  const signFirst = signCount(g1, first);
+
+  const g2 = make();
+  planBoth(g2);
+  const start2 = second.at - K.leadMs;
+  g2.dispatch({ type: 'clock', now: start2 });
+  calendarClock(g2);
+  initPresence(g2);
+  const cc = phase(g2, start2);
+  const e2 = g2.player.calendar.events.find((e) => e.at === thu)!;
+  return { unplanned: a, planned: b, second: cc, signups: { first: signFirst, second: signCount(g2, e2), secondPlanned } };
+}

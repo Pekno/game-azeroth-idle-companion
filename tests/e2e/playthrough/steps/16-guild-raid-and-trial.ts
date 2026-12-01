@@ -3,21 +3,26 @@ import { SHOTS, type Ctx, need } from '../fixture.ts';
 
 export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   const { page, guildWin, shop } = need(ctx, 'guildWin', 'shop');
-  // The guild's « Raid » tab: the next of the world's raids (locked under level 60: the reason on its greyed button and
-  // under it), the loot rule (DKP by default).
-  await guildWin.locator('[data-gtab="raid"]').click();
-  await expect(guildWin.locator('.ftitle')).toHaveText('Raid');
-  await expect(guildWin.locator('.rpanel')).toContainText('Prochain raid : ');
-  const raidGo = guildWin.locator('[data-raidgo]');
-  await expect(raidGo).toBeDisabled();
-  await expect(raidGo).toHaveAttribute('title', 'Il faut être niveau 60.');
-  await expect(guildWin.locator('.rwhy')).toHaveText('Il faut être niveau 60.');
+  // The guild's « Calendrier » tab: today's real date, the month's 42 days, the day's pane (no event yet) and the loot rule
+  // (DKP by default), always the pane's last line.
+  await guildWin.locator('[data-gtab="calendar"]').click();
+  await expect(guildWin.locator('.ftitle')).toHaveText('Calendrier');
+  await expect(guildWin.locator('.caltoday')).toContainText('Aujourd’hui : ');
+  await expect(guildWin.locator('.caltoday')).toContainText('(heure réelle)');
+  await expect(guildWin.locator('.calc')).toHaveCount(42);
+  await expect(guildWin.locator('.calc.today')).toHaveAttribute('aria-current', 'date');
+  await expect(guildWin.locator('.calpane')).toContainText('Aucun événement ce jour.');
   await expect(guildWin.locator('#glootrule')).toHaveValue('dkp');
+  // The DKP standings (the loot rule is dkp): the hero's own line; under the other rule, the master looter's text.
+  await guildWin.locator('[data-caldkp]').click();
   await expect(guildWin.locator('.gpane')).toContainText('Points DKP');
   await expect(guildWin.locator('.gpane .pdkp.me')).toBeVisible();
+  await guildWin.locator('[data-calback]').click();
   await guildWin.locator('#glootrule').selectOption('master');
-  await expect(guildWin.locator('.gpane')).toContainText('Maître du butin');
   expect(await page.evaluate(() => (window as any).__ga.game.player.guild.lootRule)).toBe('master');
+  await guildWin.locator('[data-caldkp]').click();
+  await expect(guildWin.locator('.gpane')).toContainText('Maître du butin');
+  await guildWin.locator('[data-calback]').click();
   await page.screenshot({ path: `${SHOTS}/02-window-guild-raid.png` });
   await guildWin.locator('#glootrule').selectOption('dkp');
   await guildWin.locator('[data-gtab="roster"]').click();

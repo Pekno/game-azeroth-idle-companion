@@ -4,8 +4,10 @@ import { toSave } from '../save/migrate.ts';
 import type { SaveV4 } from '../save/schema.ts';
 import { CONFIG } from '../sim/config.ts';
 import { Game } from '../sim/game.ts';
+import { hourText, weekdayText } from '../sim/calendar.ts';
 import { beginCatchUp, endCatchUp, offlineSeed, playCatchUp, type CatchUpRun, type OfflineReport } from '../sim/offline.ts';
 import { nextGoals, type Goal } from '../sim/goals.ts';
+import { recipeById } from '../sim/crafting.ts';
 import { ofName } from '../sim/reputation.ts';
 import { outingSave } from '../sim/resume.ts';
 import { durationText, money, thousands, type Seg } from '../sim/text.ts';
@@ -15,8 +17,8 @@ import { $, coins, esc, link, QC, segsHtml } from './kit.ts';
 import { thisWeek } from './raid.ts';
 import { bindTip, hideTip } from './tooltip.ts';
 import { renderTown } from './town.ts';
-import type { App, WinId } from './types.ts';
-import { renderWin, toggleWin } from './windows.ts';
+import type { App } from './types.ts';
+import { showWin } from './windows.ts';
 
 /*
  * The offline catch-up on screen (sim/offline.ts plays it): at boot, from the save's `savedAt`, on a game of its own made
@@ -116,6 +118,13 @@ function professionsText(r: OfflineReport): string {
     .join(', ');
 }
 
+/** « Arcanite Bar (Thalorik) livrée ; Flask of the Titans (Bouclidur) prête, à retirer en ville » : the guild crafters' orders the absence moved. */
+export function ordersText(content: Content, r: OfflineReport, html = true): string {
+  const word = { done: 'livrée', ready: 'prête, à retirer en ville', back: 'annulée, réactifs rendus' } as const;
+  const e = html ? esc : (x: string): string => x;
+  return r.orders.map((o) => `${e(recipeById(content, o.recipe)?.name ?? o.recipe)} (${e(o.member)}) ${word[o.state]}`).join(' ; ');
+}
+
 const zoneName = (app: App, id: string): string => zoneById(app.game.content, id)?.name ?? id;
 
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
@@ -134,7 +143,7 @@ export function dungeonsText(r: OfflineReport): { head: string; names: string } 
 }
 
 /** The chat's one gold line about the absence. */
-export function offlineChat(r: OfflineReport): Seg[] {
+export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   const kills = r.rares.reduce((s, x) => s + x.kills, 0);
   const parts = [
     r.xp > 0 ? `+${thousands(r.xp)} XP` : '',
@@ -145,7 +154,9 @@ export function offlineChat(r: OfflineReport): Seg[] {
     r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
   ].filter(Boolean);
   const capped = r.capped ? ` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
-  return [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
+  const lines = [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
+  if (content && r.orders.length) lines.push(`Commandes : ${ordersText(content, r, false)}.`);
+  return lines;
 }
 
 /** The summary in the veil, in the dialog's skin like the proposal's; « Continuer » calls `close`. */
@@ -174,12 +185,15 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   if (r.rares.length) lines.push(`<div>Rares abattus : ${r.rares.map((x) => `${esc(x.name)}${x.kills > 1 ? ` ×${x.kills}` : ''}`).join(', ')}</div>`);
   for (const f of r.reputation) lines.push(`<div>Réputation : +${thousands(f.gained)} auprès ${esc(ofName(f.name))} (<b style="color:${f.up ? 'var(--gold)' : 'inherit'}">${esc(f.rank)}</b>)</div>`);
   if (r.professions.length) lines.push(`<div>Métiers : ${professionsText(r)}</div>`);
+  if (r.orders.length) lines.push(`<div>Commandes : ${ordersText(g.content, r)}</div>`);
   if (r.pvp.fights > 0) lines.push(`<div>${pvpText(r)}</div>`);
   if (r.members.length) {
     const who = g.player.guild.founded ? 'Ta guilde' : 'Ta future guilde';
     const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
     lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
+  for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? `${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : `${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
+  for (const m of r.missed) lines.push(`<div>Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : manqué${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}</div>`);
   if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
@@ -242,12 +256,6 @@ function greyLine(app: App, r: OfflineReport): string {
   if (app.game.settings.autoTravel) return `<div class="ogrey">${head}</div>`;
   const taken = app.game.player.gender === 'f' ? 'emmenée' : 'emmené';
   return `<div class="ogrey">${head} Le voyage automatique t’aurait ${taken} plus loin. <button class="btn" data-autotravel="1">Activer le voyage automatique</button></div>`;
-}
-
-/** Opens a window on a tab, and only re-renders it when it is already open (toggleWin would close it). */
-function showWin(app: App, id: WinId): void {
-  if (app.ui.win === id) renderWin(app, id);
-  else toggleWin(app, id);
 }
 
 /** A goal's button: the Town's tab (the group goes home for it, or the window that is already open changes page), or a window. */

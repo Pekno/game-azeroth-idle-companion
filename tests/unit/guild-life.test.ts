@@ -332,6 +332,8 @@ describe('loyalty drifts with the hero’s reputation', () => {
   it('under 10, a member, the companion and a recruit leave at their presence toggle', () => {
     const g = guildGame([member('Bouclidur', 'tank', 'Guerrier', { loyalty: 5 }), member('Lumifoi', 'heal', 'Prêtre', { loyalty: 5 })], 'Lumifoi', 5);
     fightsOnly(g);
+    // No rival courts them first (poachStep's clock, which starts at 0): this is the toggle's leave.
+    g.player.guild.poachIn = 1e12;
     chat(g);
     g.member('Bouclidur')!.nextToggle = 0;
     g.step();

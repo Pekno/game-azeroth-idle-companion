@@ -23,6 +23,7 @@ import { LOOT_RULES, ROLES } from './types.ts';
 import { buildCount, buildVariant, mateTalents, talentIdByName, variantHolding } from './talents.ts';
 import { townErrands } from './zone.ts';
 import { settleLoot } from './loot-window.ts';
+import { recordRaidFirst } from './rivals.ts';
 
 /*
  * The weekly raid (the endgame's third pillar): the guild's roster is the resource. The readiness seats the online
@@ -306,6 +307,8 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
     g.say(why ?? 'Ce raid n’existe pas.', 'red');
     return false;
   }
+  // A guild founded before the week clock existed: its first raid's week is its founding week.
+  if (g.player.guild.founded && !g.player.guild.foundedWeek) g.player.guild.foundedWeek = wk;
   // Called in on the way to the Town: its business first (the restock, the Forge), as for a dungeon; a loot window open
   // on the road is settled by the player's rule.
   townErrands(g);
@@ -371,6 +374,11 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
     const last = g.run.map.route[g.run.i];
     g.say(`Reprise après ${last?.name ?? 'le dernier boss vaincu'} : ${rr.resumed}/${foughtBosses(raid)} boss déjà vaincus cette semaine.`, 'gold');
   }
+  // A raid started in the night's window is that event's: done, never missed.
+  if (g.night?.raidId === raid.id) {
+    const ev = g.player.calendar.events.find((e) => e.id === g.night!.id);
+    if (ev) { ev.done = true; g.touch('save'); }
+  }
   g.touch('queue', 'party', 'tracker', 'guild', 'pops', 'hud');
   return true;
 }
@@ -386,6 +394,7 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
   const lock = lockOf(g, rr.def, rr.weekId);
   if (!lock.down.includes(ref)) lock.down.push(ref);
   if (!rr.down.includes(ref)) rr.down.push(ref);
+  recordRaidFirst(g, rr.def.id, ref, rr.weekId);
   rr.killed.push(ref);
   if (pay) changeRenown(g, CONFIG.guild.renown.raidBoss, 'boss de raid');
   bossDown(g, r.dungeon.id, ref, true);

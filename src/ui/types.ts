@@ -73,8 +73,20 @@ export interface UiState {
   helpSel?: number;
   /** Member picked in the guild's roster (the game's social frame acts on the picked one). */
   guildSel: string | null;
-  /** The guild window's tab: its roster, or the weekly raid's panel. */
-  guildTab: 'roster' | 'recruit' | 'raid';
+  /** The guild window's tab: its roster, the recruits, the raid nights' calendar, or the ranking. */
+  guildTab: 'roster' | 'recruit' | 'calendar' | 'rank';
+  /** Guild picked in the guild's « Classement » tab (by name; null: the hero's guild, else the top). */
+  rankSel: string | null;
+  /** The calendar tab: the month shown (null: the picked day's), the day picked (a local date « 2026-12-02 », null: today's or the next event's) and what the pane shows. */
+  calMonth: { y: number; m: number } | null;
+  calDay: string | null;
+  calView: 'day' | 'form' | 'dkp';
+  /** The guild window's profession filter (a gathering profession's or a craft's id; null: everyone), shared by the roster and the « Recrutement » tab. */
+  guildProf: string | null;
+  /** The raid night whose prompt was answered (« Lancer le raid » or « Plus tard »), null at boot: the prompt shows once per event and session. */
+  nightAsked: number | null;
+  /** The creation form's three values (the raid's id, « hh:mm », weekly): kept across re-renders so the expected sign-ups stay live. */
+  calForm: { raid: string; hour: string; repeat: boolean };
   /** The roster's sort (a click on a column header: ui/guild.ts), null for the roster's own order. */
   guildSort: GuildSort | null;
   /** Contact or applicant picked in the guild's « Recrutement » tab (by name). */
@@ -103,12 +115,18 @@ export interface UiState {
   poisonPage: number;
   /** The trade-skill window (T): the craft shown (null: the first the hero practices), the recipe picked, the list's kind filter, « Fabricable seulement » and the copies « Créer » queues. */
   tradeCraft: CraftId | null;
+  /** The window's « Guilde » tab (orders with the guild's crafters): shown, the craft it lists (null: the first the roster has) and the crafter picked (null: the first who can). */
+  tradeGuild: boolean;
+  tradeGuildCraft: CraftId | null;
+  tradeCrafter: string | null;
+  /** « Plans à confier »: the member picked for a bag cell's recipe item. */
+  giveTo: Record<number, string>;
   tradeSel: string | null;
   tradeFilter: 'all' | Category;
   tradeMakeable: boolean;
   tradeQty: number;
   /** The trade window's Enchanting tab: « recipes » or the « Désenchanter » view, and the worn slot an enchantment is aimed at (null: the first that takes it). */
-  tradeView: 'recipes' | 'disenchant';
+  tradeView: 'recipes' | 'disenchant' | 'give';
   tradeSlot: SlotKey | null;
   /** The Town window's tab (set when it opens, at night or at a flight's arrival: the Forge's when it opened for the repairs alone). */
   townTab: TownTab;

@@ -531,22 +531,29 @@ describe('away', () => {
 
 describe('a hero with no craft', () => {
   it('plays exactly as before: the same fingerprint with crafting disabled altogether, with a gatherer too', () => {
-    const run = (enabled: readonly string[], seed: number, gather: boolean): string => {
+    const run = (enabled: readonly string[], seed: number, gather: boolean): Record<string, unknown> => {
       const saved = CONFIG.crafting.enabled;
       (CONFIG.crafting as { enabled: readonly string[] }).enabled = enabled;
       try {
         const g = new Game({ content: CONTENT, seed, save: { ...defaultSave(CONTENT), level: 8, ...(gather ? { professions: { mining: { skill: 1, max: 75 } } } : {}) } });
         simulate(g, 20 * MIN, { acceptInvites: true, ...(gather ? { professions: ['mining' as const] } : {}) });
-        return fingerprint(g);
+        return JSON.parse(fingerprint(g));
       } finally {
         (CONFIG.crafting as { enabled: readonly string[] }).enabled = saved;
       }
     };
     for (const seed of [1, 2, 3]) {
-      for (const gather of [false, true]) expect(run(['blacksmithing', 'leatherworking', 'tailoring', 'smelting'], seed, gather)).toBe(run([], seed, gather));
+      for (const gather of [false, true]) {
+        const on = run(['blacksmithing', 'leatherworking', 'tailoring', 'smelting'], seed, gather);
+        const off = run([], seed, gather);
+        // The guild members' own crafts follow the enabled list: `memberCrafts` is the one key allowed to differ, and it is absent with crafting off.
+        expect(off).not.toHaveProperty('memberCrafts');
+        const { memberCrafts: _members, ...hero } = on;
+        expect(hero).toEqual(off);
+      }
     }
     // And no `crafts` key in the fingerprint: it is the one it always was.
-    expect(run(['blacksmithing'], 1, false)).not.toContain('"crafts"');
+    expect(JSON.stringify(run(['blacksmithing'], 1, false))).not.toContain('"crafts"');
   });
 
   it('keeps no material, and sells the recipe item and the bars at night', () => {

@@ -76,6 +76,7 @@ Part of the design docs (docs/design.md).
   The client's calendar frame, listed among the Wrath-era frames with no use (`ui-and-windows.md`), now has one.
   11 Nov 2026 (issue #32, to plan).
   « you'd use the calendar to plan guild event ».
+  **Decided for the build, 30 Nov 2026 (issue #7, the Game Designer on the owner's behalf), a departure from Classic's client (Classic Era has no calendar), asked by the owner on 11 Nov 2026:** real dates (the player's local time), the minimap's clock left on game time (it only opens the calendar), a 3 h window with 10 min of lead, sign-ups by weekly budget (by tag) and loyalty from the name's hash (no stream, no mastery), an event gives no reward of its own, the raid is launched by hand as before (the prompt only offers it), the lockout is unchanged, one event a day, up to 4 weeks ahead. The dungeon night is deferred (with issue #4).
 - DKP: a guild member has priority over a stranger, even at 0 DKP.
   12 Nov 2026 (issue #79, built).
   « Give the guild member priority. »

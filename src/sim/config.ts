@@ -4,9 +4,11 @@
  * The reasons for the numbers are in docs/design/balance.md and the topic pages of docs/.
  */
 
+import { artisans } from './config/artisans.ts';
 import { bag } from './config/bag.ts';
 import { bags } from './config/bags.ts';
 import { buffs } from './config/buffs.ts';
+import { calendar } from './config/calendar.ts';
 import { combat } from './config/combat.ts';
 import { crafting } from './config/crafting.ts';
 import { dummy } from './config/dummy.ts';
@@ -34,6 +36,7 @@ import { rep } from './config/rep.ts';
 import { repair } from './config/repair.ts';
 import { reputation } from './config/reputation.ts';
 import { respec } from './config/respec.ts';
+import { rivals } from './config/rivals.ts';
 import { roster } from './config/roster.ts';
 import { scale } from './config/scale.ts';
 import { supplies } from './config/supplies.ts';
@@ -46,9 +49,11 @@ import { wishlist } from './config/wishlist.ts';
 import { zone } from './config/zone.ts';
 
 export const CONFIG = {
+  artisans,
   bag,
   bags,
   buffs,
+  calendar,
   combat,
   crafting,
   dummy,
@@ -76,6 +81,7 @@ export const CONFIG = {
   repair,
   reputation,
   respec,
+  rivals,
   roster,
   scale,
   supplies,

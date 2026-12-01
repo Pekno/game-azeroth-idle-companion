@@ -48,7 +48,7 @@ const STORY_OF_STEP = (n: number): string =>
 const BAR = ['bar', 'bar-state', 'stancebar'];
 const FRAMES = ['party-frames', 'power-bar', 'hidden-units', 'polymorph', 'bar-state', 'story-zone', 'story-dungeon'];
 const SELECT = ['story-creation', 'wide', 'save-migration', 'logout'];
-const TRADES = ['trade-window', 'alchemy', 'enchanting', 'emissaries'];
+const TRADES = ['trade-window', 'alchemy', 'enchanting', 'emissaries', 'guild-orders'];
 
 /** The paths that change nothing the game does. */
 export const NOTHING_PATHS: readonly string[] = ['docs/**', '**/*.md', 'release/next/**', 'balance/refs/**', '.github/**', '.gitignore', '.gitattributes'];
@@ -190,15 +190,18 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/sim/bar-cells.ts', 'src/sim/bar-state.ts'], e2e: BAR, why: 'what the action bar cells show' },
   { paths: ['src/sim/pet.ts', 'src/sim/config/pet.ts', 'src/sim/totems.ts'], e2e: ['riders-and-partners', 'polymorph'], blocks: ['combat', 'dungeons', 'climb'], why: 'pets and totems in fights (the climb’s dungeon groups field them)' },
   { paths: ['src/sim/dummy.ts', 'src/sim/config/dummy.ts'], e2e: ['story-town'], blocks: ['combat'], why: 'the training dummy' },
-  { paths: ['src/sim/guild.ts', 'src/sim/guild-farm.ts', 'src/sim/config/guild.ts', 'src/sim/members.ts', 'src/sim/mastery.ts', 'src/sim/config/mastery.ts', 'src/sim/config/tags.ts', 'src/sim/config/traits.ts'], e2e: ['story-guild', 'rival-guilds'], blocks: ['guild', 'guild-run', 'traits', 'raid'], why: 'the guild, its members, mastery and tags (the weekly raid is heavy)' },
+  { paths: ['src/sim/guild.ts', 'src/sim/guild-farm.ts', 'src/sim/config/guild.ts', 'src/sim/config/rivals.ts', 'src/sim/members.ts', 'src/sim/mastery.ts', 'src/sim/config/mastery.ts', 'src/sim/config/tags.ts', 'src/sim/config/traits.ts'], e2e: ['story-guild', 'rival-guilds'], blocks: ['guild', 'guild-run', 'traits', 'raid'], why: 'the guild, its members, mastery and tags (the weekly raid is heavy)' },
   { paths: ['src/sim/mastery.ts', 'src/sim/config/mastery.ts'], blocks: ['climb'], why: 'mastery times every person’s reactions in a fight, the climb’s hero and their dungeon groups included' },
   { paths: ['src/sim/rivals.ts'], e2e: ['rival-guilds', 'story-guild'], blocks: ['guild'], why: 'the world’s other guilds' },
+  { paths: ['src/sim/calendar.ts', 'src/sim/config/calendar.ts'], e2e: ['calendar', 'story-guild', 'raid'], blocks: ['guild', 'calendar', 'raid'], why: 'the guild calendar: sign-ups and the raid night’s presence' },
+  { paths: ['src/ui/calendar.ts', 'src/ui/calendar-model.ts', 'src/styles/main/calendar.css'], e2e: ['calendar', 'story-guild'], why: 'the guild window’s calendar tab' },
   { paths: ['src/sim/run.ts', 'src/sim/rest-heals.ts', 'src/sim/draws.ts', 'src/sim/queue.ts', 'src/sim/config/dungeon.ts', 'src/sim/config/queue.ts'], e2e: ['story-dungeon', 'raid', 'wipe-rest'], blocks: ['dungeons', 'dungeons-high', 'routes', 'rolls', 'guild-run', 'offspec', 'raid', 'offline', 'climb'], why: 'dungeon runs and the finder’s queue (every route played, the climb’s dungeon arm; raid and offline play them too, heavy)' },
   { paths: ['src/sim/raid.ts', 'src/sim/raid-comp.ts', 'src/sim/prepared.ts', 'src/sim/raid-roles.ts', 'src/sim/resist-gear.ts', 'src/sim/config/raid.ts'], e2e: ['raid', 'wipe-rest'], blocks: ['raid', 'bosses'], why: 'the weekly raid (heavy) and its bosses' },
   { paths: ['src/sim/config/offSpec.ts', 'src/sim/config/respec.ts', 'src/sim/trainer.ts', 'src/sim/talents.ts'], e2e: ['story-town'], blocks: ['offspec', 'climb'], why: 'off-spec play, respec, the class trainer and the talents: the climb’s trainer bill and the points its hero spends' },
   { paths: ['src/sim/offline.ts', 'src/sim/habit.ts', 'src/sim/config/offline.ts'], e2e: ['offline', 'background-tab'], blocks: ['offline'], why: 'the offline catch-up (the block is heavy)' },
   { paths: ['src/sim/pvp.ts', 'src/sim/config/pvp.ts'], e2e: ['pvp', 'hidden-units', 'riders-and-partners'], blocks: ['pvp', 'climb'], why: 'world PvP, met on the climb’s roads (the pvp block is heavy)' },
   { paths: ['src/sim/professions.ts', 'src/sim/config/professions.ts'], e2e: ['gathering', 'trade-window'], blocks: ['professions'], why: 'gathering professions (the block is heavy)' },
+  { paths: ['src/sim/artisans.ts', 'src/sim/config/artisans.ts', 'src/ui/trade-orders.ts'], e2e: [...TRADES, 'story-guild', 'offline'], blocks: ['guild', 'professions', 'reputation'], why: 'guild crafters: people’s crafts, the orders with them and their delivery (the professions and reputation blocks are heavy)' },
   { paths: ['src/sim/crafting.ts', 'src/sim/config/crafting.ts', 'src/sim/goods.ts', 'src/sim/exchange.ts', 'src/sim/enchant.ts', 'src/sim/forge.ts'], e2e: TRADES, blocks: ['professions', 'reputation'], why: 'crafting, goods, the emissary class exchanges, enchanting and the forge (both blocks are heavy)' },
   { paths: ['src/sim/buffs.ts', 'src/sim/config/buffs.ts', 'src/sim/config/potion.ts', 'src/sim/config/supplies.ts'], e2e: ['alchemy', 'enchanting'], blocks: ['meals', 'dungeons', 'climb'], why: 'food, drink, potions and timed buffs: the climb’s supplies bill' },
   { paths: ['src/sim/rep.ts', 'src/sim/reputation.ts', 'src/sim/config/rep.ts', 'src/sim/config/reputation.ts', 'src/sim/attunement.ts'], e2e: ['emissaries'], blocks: ['rep', 'reputation', 'climb'], why: 'the hero’s reputation (the innkeeper’s and the Forge’s prices) and the factions (the full reputation block is heavy)' },

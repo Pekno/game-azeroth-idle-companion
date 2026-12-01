@@ -192,7 +192,7 @@ Part of the design docs (docs/design.md).
 
 ## Rejected
 
-- Replacing the frames of the Wrath-era client the game has no use for (death knight, vehicles, glyphs, calendar).
+- Replacing the frames of the Wrath-era client the game has no use for (death knight, vehicles, glyphs; the calendar has its use since issue #7, see `raids-and-endgame.md`).
   Why: out of the inventory of 22 Oct 2026 (the plan the owner validated listed what the exported interface could replace, and what could wait: spellbook, talents, merchant, auction house, guild bank, flight paths, raid frames, pet bar, help).
 - A real "Abandon quest" command.
   Why: it would be a new gameplay command; deferred. 22 Oct 2026.

@@ -1,5 +1,5 @@
 import type { CraftSkillId, ProfessionId, TotemElement } from '../content/types.ts';
-import type { ContactSave, CraftEntry, DummyTry, DungeonHabit, FormBars, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
+import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, DungeonHabit, FormBars, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import type { NodeKind } from '../sim/zone.ts';
 
@@ -103,6 +103,7 @@ export interface SaveV4 {
   guild: {
     name: string; founded: boolean; tier: number; places: number; members: MemberSave[]; lootRule: LootRule;
     renown: number; contacts: ContactSave[]; applicants: ContactSave[]; applicantsIn: number; kickHeat?: number; former?: FormerSave[];
+    foundedWeek?: string; raidFirsts?: Record<string, string>; poachIn?: number; courtship?: { name: string; by: string; left: number; talked?: true } | null;
   };
   /** How many people the faction has met (sim/names.ts). Added to v4 without a version bump; missing, 0: a name a roster member has is passed over. */
   namesMet: number;
@@ -188,6 +189,8 @@ export interface SaveV4 {
    * nothing is live); sanitizeV4 fills them in and drops bad values.
    */
   raidLocks: Record<string, RaidLock>;
+  /** The guild calendar (Player.calendar, sim/calendar.ts), added to v4 without a version bump (2026-11-30, issue #7). sanitizeV4 keeps well-formed events. Missing: none. */
+  calendar: CalendarSave;
   dkp: number;
   /**
    * The loot history (newest first, CONFIG.loot.logMax at most) and how many outings and runs were started (`trips`):
@@ -233,6 +236,10 @@ export interface SaveV4 {
   recipes: string[];
   craftCds: Record<string, number>;
   craftQueue: CraftEntry[];
+  /** The orders placed with guild crafters, the recipes followed and the last order's number (Player.craftOrders, orderWants, orderSeq; issue #2, no bump): sanitizeArtisans. Missing: none, none, 0. */
+  craftOrders: CraftOrder[];
+  orderWants: string[];
+  orderSeq: number;
   /**
    * The spells the hero knows (spell ids of the world), `bar` their rotation bar (up to ten line names, null for an empty
    * slot; null: the spec's default rotation) and, in `settings`, `autoTrain`: added to v4 without a version bump like the
@@ -428,7 +435,7 @@ export interface LootEntrySave {
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
   | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
-  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
+  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */
 export type SaveV3 = Omit<SaveV4, 'v' | 'name' | 'race' | 'cls' | V4Late> & { v: 3 };

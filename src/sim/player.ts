@@ -1,3 +1,4 @@
+import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
 import { startZoneFor, zoneById } from '../content/index.ts';
 import { PROFESSIONS, STAT_KEYS, TOTEM_ELEMENTS, type Content, type CraftSkillId } from '../content/types.ts';
@@ -102,7 +103,7 @@ export function defaultSave(content: Content): SaveV4 {
     bags: Array.from({ length: CONFIG.bags.slots }, () => null),
     equipment: {},
     // No guild at first (Phase E): the recruits are its future members until the charter.
-    guild: { name: content.guildDefaultName, founded: false, tier: 0, places: 1, members: [], lootRule: 'dkp', renown: 0, contacts: [], applicants: [], applicantsIn: 0, former: [] },
+    guild: { name: content.guildDefaultName, founded: false, tier: 0, places: 1, members: [], lootRule: 'dkp', renown: 0, contacts: [], applicants: [], applicantsIn: 0, former: [], poachIn: 0 },
     zone: startZoneFor(content, H.defaultRace),
     questsDone: [],
     questsGiven: [],
@@ -131,6 +132,7 @@ export function defaultSave(content: Content): SaveV4 {
     attuned: [],
     mount: 0,
     raidLocks: {},
+    calendar: { nextId: 1, events: [] },
     dkp: 0,
     role: soloStyle(classRoles(content, H.defaultClass)),
     respecs: 0,
@@ -140,6 +142,9 @@ export function defaultSave(content: Content): SaveV4 {
     recipes: [],
     craftCds: {},
     craftQueue: [],
+    craftOrders: [],
+    orderWants: [],
+    orderSeq: 0,
     // No spells listed: createPlayer teaches the ranks of the level (a test's or a headless run's hero is fully trained).
     spells: null,
     bar: null,
@@ -298,12 +303,16 @@ function runtimeMember(content: Content, race: string, m: MemberSave): GuildMemb
     mastery: m.mastery ?? masteryOf(m.name, m.traits ?? []),
     known: [...(m.known ?? m.traits ?? [])],
     ...(m.train ? { train: { ...m.train } } : {}),
+    ...(m.crafts ? { crafts: { ...m.crafts } } : {}),
+    ...(m.recipes ? { recipes: [...m.recipes] } : {}),
+    ...(m.craftCds ? { craftCds: { ...m.craftCds } } : {}),
     ...mateLook(content, race, m.name, m.cls),
     online: false,
     nextToggle: 0,
   };
   if (Object.keys(gear).length) refreshGs(content, out);
   else memberGear(content, out);
+  initCrafts(out);
   return out;
 }
 
@@ -522,6 +531,10 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
       contacts: (s.guild.contacts ?? []).map((c) => ({ ...c, traits: [...c.traits], known: [...c.known] })),
       applicants: (s.guild.applicants ?? []).map((c) => ({ ...c, traits: [...c.traits], known: [...c.known] })),
       applicantsIn: s.guild.applicantsIn ?? 0,
+      ...(s.guild.foundedWeek ? { foundedWeek: s.guild.foundedWeek } : {}),
+      raidFirsts: { ...(s.guild.raidFirsts ?? {}) },
+      poachIn: s.guild.poachIn ?? 0,
+      courtship: s.guild.courtship ? { ...s.guild.courtship } : null,
       former: (s.guild.former ?? []).map((f) => ({ ...f, traits: [...f.traits], known: [...f.known] })),
       ...(s.guild.kickHeat ? { kickHeat: s.guild.kickHeat } : {}),
     },
@@ -556,6 +569,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     mount: s.mount === 1 || s.mount === 2 ? s.mount : 0,
     // The raids' lockouts and the hero's DKP (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     raidLocks: Object.fromEntries(Object.entries(s.raidLocks ?? {}).map(([id, l]) => [id, { ...l, down: [...l.down] }])),
+    calendar: { nextId: s.calendar?.nextId ?? 1, events: (s.calendar?.events ?? []).map((e) => ({ ...e })) },
     dkp: s.dkp ?? 0,
     // The loot history: the items as the world knows them, the places the world has (a hand-made save may name others),
     // CONFIG.loot.logMax at most. Its times are the session's: an entry of the save has none (-1).
@@ -592,6 +606,10 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     // The habit of random dungeons while online (a hand-made save may lack it; sanitizeV4 checks a loaded one's).
     awayHabit: { playMs: s.awayHabit?.playMs ?? 0, dungeonMs: s.awayHabit?.dungeonMs ?? 0 },
     // The training dummy's tries (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
+    // The orders with guild crafters (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
+    craftOrders: (s.craftOrders ?? []).map((o) => ({ ...o, reagents: o.reagents.map((r) => ({ ...r })) })),
+    orderWants: [...(s.orderWants ?? [])],
+    orderSeq: s.orderSeq ?? 0,
     dummyTries: (s.dummyTries ?? []).slice(0, CONFIG.dummy.tries).map((t) => ({ ...t })),
   };
   // The tabard worn is one bought.

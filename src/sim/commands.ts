@@ -1,10 +1,13 @@
 import { buyBag, setAutoBag } from './bags.ts';
+import { calendarClock, cancelEvent, planEvent } from './calendar.ts';
 import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
 import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type TotemElement } from '../content/types.ts';
 import { setAutoBuffs, useItem } from './buffs.ts';
+import { cancelOrder, giveRecipe, orderWant, placeOrder } from './artisans.ts';
 import { chooseSpec, craftAdd, craftCancel, disenchantAdd, learnCraft, learnRecipe, trainRecipe, unlearnCraft } from './crafting.ts';
 import { buyEmissaryFood, buyEmissaryMantle, buyEmissaryRecipe, buyMerchantGood } from './goods.ts';
+import { talkCourted } from './rivals.ts';
 import { buyPlace, buyTier, forgetContact, foundGuild, inviteContact, kickMember, offlineMembers, rejectTrial, renameGuild, setMemberNote, titularise, toggleAudit, toggleCompanion, trainMember } from './guild.ts';
 import { choose } from './loot.ts';
 import { dismissKick, kickFromGroup, voteKick } from './group-kick.ts';
@@ -25,7 +28,7 @@ import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
 import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setOutingSteps, setRestock } from './road.ts';
-import { raidChoose, setLootRule, startRaid } from './raid.ts';
+import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
 import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
@@ -77,6 +80,10 @@ export type Command =
   /** « Titulariser » / « Rejeter » a trial, and « Évaluer » / « Arrêter l’évaluation » a member (guild.ts). */
   | { type: 'titularise'; name: string }
   | { type: 'rejectTrial'; name: string }
+  /** « Lui parler »: answers the rival guild's courtship once (+loyalty for gold). */
+  | { type: 'talkCourted' }
+  /** The catch-up's cap on new courtships (null lifts it); not saved. */
+  | { type: 'poachCap'; left: number | null }
   /** The note on a member or a former member (guild.ts setMemberNote); `inviteContact` and `forgetContact` also take a former member's name. */
   | { type: 'setMemberNote'; name: string; note: string }
   | { type: 'toggleAudit'; name: string }
@@ -137,7 +144,7 @@ export type Command =
    */
   | { type: 'useItem'; bagIndex: number; replace?: boolean }
   /** The Town's registrar (only while the Town window is open, like `buy`): the charter, the next roster tier, a place. */
-  | { type: 'charter' }
+  | { type: 'charter'; weekId?: string }
   | { type: 'buyTier' }
   | { type: 'buyPlace' }
   /** The wishlist (item template ids of the world) and the random queue's « Préférer ma liste de souhaits ». */
@@ -186,6 +193,12 @@ export type Command =
   /** Enchanting: `craft` with a `slot` queues an enchantment on the piece worn there (`replace`: the player agreed to replace the one on it); `disenchant` queues a bag cell's item (the cast is at the Town). */
   | { type: 'disenchant'; bagIndex: number }
   | { type: 'craftCancel'; index: number | null }
+  /** A guild member's craft (sim/artisans.ts): `order` places an order with a member (the hero's reagents, the member's cast), `orderCancel` cancels one by its number, from anywhere. */
+  | { type: 'order'; member: string; recipe: string; slot?: SlotKey; replace?: boolean }
+  | { type: 'orderCancel'; seq: number }
+  /** `giveRecipe`: a recipe item of the bags (the cell) taught to a member who can learn it; `orderWant`: « Suivre » a recipe whose reagents the nightly sale keeps. */
+  | { type: 'giveRecipe'; bagIndex: number; member: string }
+  | { type: 'orderWant'; recipe: string; on: boolean }
   /** The emissary's recipes (only while the Town window is open): a recipe item at its rank and price (sim/goods.ts); and the goods vendor's reagents, tools and recipes (`n` lots). */
   | { type: 'buyRecipe'; item: string }
   | { type: 'buyGood'; item: string; n: number }
@@ -228,6 +241,9 @@ export type Command =
    * keep or give), and the guild's loot rule.
    */
   | { type: 'startRaid'; raidId: string; weekId: string }
+  /** The guild calendar (sim/calendar.ts): `at` the event's instant (ms), `tz` the local offset (minutes) the UI read for that date. */
+  | { type: 'planEvent'; kind: 'raid'; raidId: string; at: number; tz: number; repeat: boolean }
+  | { type: 'cancelEvent'; id: number }
   | { type: 'raidLoot'; rollId: number; take: boolean }
   | { type: 'setLootRule'; rule: LootRule }
   /**
@@ -291,6 +307,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'trainMember': return trainMember(g, c.name);
     case 'titularise': return titularise(g, c.name);
     case 'rejectTrial': return rejectTrial(g, c.name);
+    case 'talkCourted': return void talkCourted(g);
+    case 'poachCap': g.poachLeft = c.left; return;
     case 'setMemberNote': return void setMemberNote(g, c.name, c.note);
     case 'toggleAudit': return toggleAudit(g, c.name);
     case 'setAutoEquip':
@@ -346,7 +364,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setAutoBuffs': return setAutoBuffs(g, c.on);
     case 'keepFor': return setKeepFor(g, c.faction, c.on);
     case 'useItem': return useItem(g, c.bagIndex, c.replace === true);
-    case 'charter': return foundGuild(g);
+    case 'charter': return foundGuild(g, c.weekId || gameWeek(g.time));
     case 'buyTier': return buyTier(g);
     case 'buyPlace': return buyPlace(g);
     case 'wish': return wish(g, c.item);
@@ -372,6 +390,10 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'craft': return craftAdd(g, c.recipe, c.n, SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined, c.replace === true);
     case 'disenchant': return disenchantAdd(g, c.bagIndex);
     case 'craftCancel': return craftCancel(g, c.index);
+    case 'order': return placeOrder(g, c.member, c.recipe, SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined, c.replace === true);
+    case 'orderCancel': return cancelOrder(g, c.seq);
+    case 'giveRecipe': return giveRecipe(g, c.bagIndex, c.member);
+    case 'orderWant': return orderWant(g, c.recipe, c.on === true);
     case 'buyRecipe': return buyEmissaryRecipe(g, c.item);
     case 'buyGood': return buyMerchantGood(g, c.item, c.n);
     case 'buyFood': return buyEmissaryFood(g, c.item, c.n);
@@ -392,6 +414,10 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setPoison': return (c.hand === 'main' || c.hand === 'off') ? setPoison(g, c.hand, typeof c.line === 'string' ? c.line : null) : false;
     case 'setTotem': return TOTEM_ELEMENTS.includes(c.element) ? setTotem(g, c.element, typeof c.line === 'string' ? c.line : null) : false;
     case 'startRaid': return startRaid(g, c.raidId, c.weekId);
+    case 'planEvent':
+      return c.kind === 'raid' && typeof c.raidId === 'string' && Number.isSafeInteger(c.at) && Number.isSafeInteger(c.tz) && Math.abs(c.tz) <= 900
+        ? planEvent(g, c.raidId, c.at, c.tz, !!c.repeat) : false;
+    case 'cancelEvent': return Number.isSafeInteger(c.id) ? cancelEvent(g, c.id) : false;
     case 'raidLoot': return raidChoose(g, c.rollId, c.take);
     case 'setLootRule': return setLootRule(g, c.rule);
     case 'loot': return lootRow(g, c.i);
@@ -412,6 +438,7 @@ export function applyCommand(g: Game, c: Command): unknown {
           }
         }
         if (dated) g.touch('achievements', 'save');
+        calendarClock(g);
       }
       return;
   }

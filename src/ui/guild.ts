@@ -6,6 +6,7 @@ import type { Game } from '../sim/game.ts';
 import { auditBlock, auditing, charterPrice, companionBlock, inTraining, kickCost, MAX_PLACES, nextRank, renownRank, rosterSize, trainBlock, trainSlots } from '../sim/guild.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
+import { guildTiers, ranking, weeksSince } from '../sim/rivals.ts';
 import { averageItemLevel } from '../sim/mate-gear.ts';
 import { clamp } from '../sim/text.ts';
 import { isGoodTrait, type GuildMember, type Trait } from '../sim/types.ts';
@@ -13,8 +14,9 @@ import { sortRows } from './sort.ts';
 import type { GuildSort, GuildSortCol } from './types.ts';
 import { columnHeads, footButtons, frameClose, frameTitle, ringImg, rowGlow, scrollPart } from './frame.ts';
 import { at, cbx, ceilingWord, classMedal, coins, esc, FRAME_K, frameImg, gsColor, imPx, MASTERY_TIP, masteryShown, plural, type MasteryShown } from './kit.ts';
-import { GS_TIP, guildCard, levelTip, loyaltyColor, LOYALTY, memberProfile, seen, stateOf } from './profile.ts';
-import { dkpPane, guildRaidPanel } from './raid.ts';
+import { activeProfession, GS_TIP, guildCard, levelTip, loyaltyColor, LOYALTY, memberProfile, professionFilter, professionIds, seen, stateOf } from './profile.ts';
+import { calendarList, calendarPane } from './calendar.ts';
+import { thisWeek } from './raid.ts';
 import { guildRecruitBody } from './recruit.ts';
 import type { App } from './types.ts';
 
@@ -28,7 +30,7 @@ import type { App } from './types.ts';
  */
 
 /** A tab under the frame. */
-const tabButton = (app: App, t: 'roster' | 'recruit' | 'raid', label: string): string =>
+const tabButton = (app: App, t: 'roster' | 'recruit' | 'calendar' | 'rank', label: string): string =>
   `<button class="cat ftab${app.ui.guildTab === t ? ' on' : ''}" data-gtab="${t}">${label}</button>`;
 
 const loyaltyBar = (m: GuildMember): string =>
@@ -106,20 +108,22 @@ function hideLine(app: App, hidden: number): string {
 }
 
 /** The info box's two lines (roster and raid tabs): the guild's standing, and a dim hint. */
-function infoBox(app: App, M: readonly GuildMember[], hidden = -1): string {
+function infoBox(app: App, M: readonly GuildMember[], hidden = -1, byProf = 0): string {
   const g = app.game;
+  // The profession filter, beside « Masquer hors ligne » (the roster tab only): its select and how many it leaves out.
+  const filter = hidden < 0 ? '' : `${professionFilter(g, M, app.ui.guildProf)}${byProf ? ` (${byProf} masqués par le filtre)` : ''} · `;
   const p = g.player;
   if (p.guild.founded) {
     return (
       `<div title="Agrandir la guilde, acheter des places : au registre, en ville.">Places de groupe : <b>${p.guild.places}/${MAX_PLACES}</b> · ${M.length}/${rosterSize(g)} membres · ${rolesText(M)} · Entraînement : <b>${inTraining(g).length}/${trainSlots(g)}</b></div>` +
-      `<div class="gsub">${hideLine(app, hidden)}Les membres en ligne prennent tes places de groupe en donjon.</div>`
+      `<div class="gsub">${hideLine(app, hidden)}${filter}Les membres en ligne prennent tes places de groupe en donjon.</div>`
     );
   }
   const S = CONFIG.guild.charter.signatures;
   const n = g.members.length;
   return (
     `<div><b>Fonder une guilde</b> : ${coins(charterPrice(g))} et ${S} signatures (<span style="color:${n >= S ? '#4cc75a' : '#ff9a7a'}">${Math.min(n, S)}/${S}</span>), au registre de la ville, la nuit à l’auberge.</div>` +
-    `<div class="gsub">${hideLine(app, hidden)}${rolesText(M)}. Tes recrues t’accompagnent en zone, pas en donjon.</div>`
+    `<div class="gsub">${hideLine(app, hidden)}${filter}${rolesText(M)}. Tes recrues t’accompagnent en zone, pas en donjon.</div>`
   );
 }
 
@@ -140,8 +144,11 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
   const sel = M.find((m) => m.name === app.ui.guildSel) ?? null;
   const sort = app.ui.guildSort;
   // « Masquer hors ligne »: the list leaves the offline out (the picked one stays in the pane), the info box counts them.
-  const hidden = g.settings.hideOffline ? M.filter(offline).length : 0;
-  const shown = hidden ? M.filter((m) => !offline(m)) : M;
+  const prof = activeProfession(g, M, app.ui.guildProf);
+  const byJob = prof ? M.filter((m) => professionIds(g, m).includes(prof)) : M;
+  const hidden = g.settings.hideOffline ? byJob.filter(offline).length : 0;
+  const shown = hidden ? byJob.filter((m) => !offline(m)) : byJob;
+  const courtship = p.guild.courtship;
   const rows = shown.length
     ? sorted(g, shown, sort).map((m) => {
         const col = classColor(g.content, m.cls);
@@ -151,17 +158,21 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
         const ilvl = m.gear ? averageItemLevel(g.content, m.gear) : 0;
         const rec = recommendedGs(m.level);
         const trial = founded && m.trial;
+        const court = founded && courtship?.name === m.name ? courtship : null;
+        const rowTip = court ? `${state}. Courtisé par « ${court.by} » : décision dans ${Math.max(1, Math.ceil(court.left / 60_000))} min` : trial ? `${state}. À l’essai : titularise-le pour qu’il compte dans la renommée de tes donjons de guilde.` : state;
         return (
-          `<button class="grow${m === sel ? ' on' : ''}${st.cls}${trial ? ' trial' : ''}" data-gsel="${esc(m.name)}" title="${esc(trial ? `${state}. À l’essai : titularise-le pour qu’il compte dans la renommée de tes donjons de guilde.` : state)}">${rowGlow()}` +
+          `<button class="grow${m === sel ? ' on' : ''}${st.cls}${trial ? ' trial' : ''}${court ? ' courted' : ''}" data-gsel="${esc(m.name)}" title="${esc(rowTip)}">${rowGlow()}` +
           `<span class="gn"><img class="por" src="${heroFace(g.content, m)}" alt="" title="${race ? esc(raceName(race, m.gender)) : ''}"><b style="color:${col}">${esc(m.name)}</b>${trial ? '<span class="gtri" title="À l’essai"></span>' : ''}${traitMark(g, m)}${p.companion === m.name ? imPx('mapParty') : ''}</span>` +
           `<span class="gc">${classMedal(g.content, m.cls, m.gender, 12)}${esc(className(g.content, m.cls, m.gender))}</span>` +
           `<span class="gl" title="${esc(levelTip(g, m))}">${m.level}</span>` +
           `<span class="gl"><span style="color:${gsColor(m.gs, rec)}" title="${esc(`Conseillé à son niveau : ${rec}.${ilvl ? ` Niveau d’objet moyen : ${Math.round(ilvl)}.` : ''}`)}">${m.gs}</span></span>` +
           `<span class="gl" title="${esc(MASTERY_TIP)}">${shownOf(m).cell}</span>` +
-          `<span class="gy" title="Loyauté ${Math.round(m.loyalty)}">${loyaltyBar(m)}</span></button>`
+          (court
+            ? `<span class="gy gcourt" title="${esc(`Loyauté ${Math.round(m.loyalty)}. Courtisé par « ${court.by} »`)}">${Math.max(1, Math.ceil(court.left / 60_000))} min</span></button>`
+            : `<span class="gy" title="Loyauté ${Math.round(m.loyalty)}">${loyaltyBar(m)}</span></button>`)
         );
       }).join('')
-    : `<div class="gnone">${M.length ? 'Tous les membres sont hors ligne : décoche « Masquer hors ligne » pour les voir.' : founded ? NONE : NO_RECRUIT}</div>`;
+    : `<div class="gnone">${byJob.length ? 'Tous les membres sont hors ligne : décoche « Masquer hors ligne » pour les voir.' : M.length ? 'Personne n’a ce métier : choisis « Tous » dans le filtre.' : founded ? NONE : NO_RECRUIT}</div>`;
   const heads = COLUMNS.map(([label, share, tip, key]) => [label, share, tip, { key, dir: sort?.col === key ? sort.dir : undefined }] as const);
   const why = sel ? '' : founded ? 'Choisis d’abord un membre dans la liste.' : 'Choisis d’abord une recrue dans la liste.';
   const n = esc(sel?.name ?? '');
@@ -189,8 +200,47 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
     columnHeads(A.cols, heads) +
     scrollPart('glist', A.list, A.listBar, rows) +
     scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${sel ? memberProfile(g, sel) : guildCard(g, M)}</div>`) +
-    `<div class="ginfo" style="${at(A.info)}">${infoBox(app, M, hidden)}</div>`;
+    `<div class="ginfo" style="${at(A.info)}">${infoBox(app, M, hidden, M.length - byJob.length)}</div>`;
   return { body, foot };
+}
+
+/* ---------- the « Classement » tab ---------- */
+
+const RANK_COLUMNS: ReadonlyArray<readonly [label: string, share: number]> = [['#', 0.1], ['Guilde', 0.55], ['Boss', 0.2], ['Sem.', 0.15]];
+
+function rankBody(app: App, f: Art): { body: string; foot: string } {
+  const g = app.game;
+  const gd = g.player.guild;
+  const A = f.areas;
+  const wk = thisWeek();
+  const rows = ranking(g, wk);
+  const total = guildTiers(g, gd.name, wk).tiers.reduce((n, t) => n + t.of, 0);
+  const sel = rows.find((r) => r.name === app.ui.rankSel) ?? rows.find((r) => r.hero) ?? rows[0];
+  const list = rows
+    .map(
+      (r) =>
+        `<button class="grow krow${r.hero ? ' hero' : ''}${r === sel ? ' on' : ''}" data-ksel="${esc(r.name)}" title="${esc(r.name)}">${rowGlow()}` +
+        `<span class="gl">${r.rank}</span><span class="gn"><b>${esc(r.name)}</b></span><span class="gl">${r.bosses}/${total}</span><span class="gl">${r.week}</span></button>`,
+    )
+    .join('');
+  const { tiers, firsts } = guildTiers(g, sel.name, wk);
+  const pane =
+    `<div class="ph">${esc(sel.name)}${sel.hero ? ' (ta guilde)' : ''}</div><div class="pdim">${sel.rank === 1 ? "1re" : sel.rank + "e"} de la faction · ${sel.bosses}/${total} boss</div>` +
+    tiers
+      .map((t) => `<div class="ktier"><span>${esc(t.raid)} ${t.down}/${t.of}</span><span class="bar"><i style="width:${t.of ? (t.down / t.of) * 100 : 0}%;background:#e6a23c"></i></span></div>`)
+      .join('') +
+    `<div class="ktier first">Premier sur : ${firsts.length ? firsts.map(esc).join(', ') : 'aucun boss'}</div>`;
+  const info =
+    `<div>Semaine ${weeksSince(gd.foundedWeek, wk)} depuis la fondation de « ${esc(gd.name)} »</div>` +
+    `<div class="gsub">Classement propre au jeu : Classic n’en avait pas.</div>`;
+  return {
+    body:
+      columnHeads(A.cols, RANK_COLUMNS.map(([label, share]) => [label, share, undefined, undefined] as const)) +
+      scrollPart('glist', A.list, A.listBar, list) +
+      scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${pane}</div>`) +
+      `<div class="ginfo" style="${at(A.info)}">${info}</div>`,
+    foot: footButtons(A.foot, [['Fermer', 'data-close="wGuild"']], 5),
+  };
 }
 
 /* ---------- the window ---------- */
@@ -201,7 +251,8 @@ export function guildFramed(app: App, f: Art): string {
   const founded = p.guild.founded;
   const M = roster(g);
   const A = f.areas;
-  const tab = app.ui.guildTab;
+  // « Classement » exists once the guild is founded: before, its tab falls back to the roster.
+  const tab = app.ui.guildTab === 'rank' && !founded ? 'roster' : app.ui.guildTab;
   const icon = art('guildPortrait');
   const on = M.filter((m) => m.online).length;
   const counts = founded
@@ -211,7 +262,7 @@ export function guildFramed(app: App, f: Art): string {
     (founded ? `<input class="inp" id="gname" value="${esc(p.guild.name)}" maxlength="24" aria-label="Nom de la guilde">` : `<span class="gtitle" title="La charte : ${Math.min(M.length, CONFIG.guild.charter.signatures)}/${CONFIG.guild.charter.signatures} signatures (voir en bas).">Guilde en projet</span>`) +
     counts +
     `<span class="grenown">${renownHead(g)}</span>`;
-  const tabs = `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tabButton(app, 'roster', founded ? 'Membres' : 'Recrues')}${tabButton(app, 'recruit', 'Recrutement')}${tabButton(app, 'raid', 'Raid')}</div>`;
+  const tabs = `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tabButton(app, 'roster', founded ? 'Membres' : 'Recrues')}${tabButton(app, 'recruit', 'Recrutement')}${tabButton(app, 'calendar', 'Calendrier')}${founded ? tabButton(app, 'rank', 'Classement') : ''}</div>`;
 
   let title: string;
   let body: string;
@@ -219,12 +270,15 @@ export function guildFramed(app: App, f: Art): string {
   if (tab === 'recruit') {
     title = 'Recrutement';
     ({ body, foot } = guildRecruitBody(app, f));
-  } else if (tab === 'raid') {
-    title = 'Raid';
+  } else if (tab === 'rank') {
+    title = 'Classement';
+    ({ body, foot } = rankBody(app, f));
+  } else if (tab === 'calendar') {
+    title = 'Calendrier';
     // The panel takes the column headers' band and the list under them.
     body =
-      scrollPart('glist', [A.list[0], A.cols[1], A.list[2], A.list[1] + A.list[3] - A.cols[1]], A.listBar, guildRaidPanel(app)) +
-      scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${dkpPane(app)}</div>`) +
+      scrollPart('glist', [A.list[0], A.cols[1], A.list[2], A.list[1] + A.list[3] - A.cols[1]], A.listBar, calendarList(app)) +
+      scrollPart('gpane', A.pane, A.paneBar, `<div class="gpanei">${calendarPane(app)}</div>`) +
       `<div class="ginfo" style="${at(A.info)}">${infoBox(app, M)}</div>`;
     foot = footButtons(A.foot, [['Fermer', 'data-close="wGuild"']], 5);
   } else {

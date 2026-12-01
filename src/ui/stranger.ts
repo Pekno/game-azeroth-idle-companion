@@ -6,7 +6,7 @@ import { recommendedGs } from '../sim/levels.ts';
 import { masteryOf } from '../sim/mastery.ts';
 import { gearScoreOf, peekGear } from '../sim/mate-gear.ts';
 import type { ContactSave, Mate } from '../sim/types.ts';
-import { block, dim, GS_TIP, identity, star, stat, tagList } from './profile.ts';
+import { block, dim, GS_TIP, identity, professionsShort, star, stat, tagList } from './profile.ts';
 import { openInspect, groupOf } from './inspect.ts';
 import { $, claimLine, esc, gsColor, MASTERY_TIP } from './kit.ts';
 import { onLifeEnd } from './life.ts';
@@ -68,6 +68,7 @@ function profileHTML(g: Game, m: Mate): string {
   const look = mateLook(g.content, g.player.race, m.name, m.cls);
   const gs = gearScoreOf(g.content, { name: m.name, cls: m.cls, role: m.role, level, mastery: masteryOf(m.name, m.traits), traits: m.traits }, peekGear(g, m));
   const mine = withYou(g, m);
+  const jobs = professionsShort(g, { name: m.name, level });
   return (
     `<div class="strh"><span style="color:${col}">${esc(m.name)}</span>${xButton('data-profile-close aria-label="Fermer"', '', 'strx', 2)}</div>` +
     `<div class="gpanei">` +
@@ -77,7 +78,8 @@ function profileHTML(g: Game, m: Mate): string {
     block('', stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec}`) +
       // Nobody outside the guild is read: « ? » and what they say of themselves.
       `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">?</b></div>` +
-      dim(esc(claimLine(g, { name: m.name, traits: m.traits, gender: look.gender })))) +
+      dim(esc(claimLine(g, { name: m.name, traits: m.traits, gender: look.gender }))) +
+      (jobs ? dim(`Métiers : ${esc(jobs)}`) : '')) +
     (mine ? block('Avec toi', mine) : '') +
     block('Recrutement', verdict(g, m)) +
     block('Étiquettes', tagList(g, m.traits, m.known, 'Aucune vue')) +

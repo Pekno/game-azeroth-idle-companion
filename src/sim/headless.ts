@@ -5,6 +5,7 @@ import { Game, type GameInit, type JournalEntry } from './game.ts';
 import { attuneBlock, doorOf } from './attunement.ts';
 import { bagBlock, merchantBags } from './bags.ts';
 import { auditBlock, charterBlock, placeBlock, recruitBlock, renownAdmits, rosterSize, tierBlock, trainBlock, trainPrice } from './guild.ts';
+import { courtBar, talkBlock } from './rivals.ts';
 import { mountBlock, mountPrice } from './mount.ts';
 import { emissaryFood, emissaryFoodBlock } from './goods.ts';
 import { itemCount } from './player.ts';
@@ -238,7 +239,7 @@ function wishSet(g: Game, send: (c: Command) => unknown): void {
 function registrar(g: Game, send: (c: Command) => unknown): void {
   if (!g.zone.shop) return;
   if (!g.player.guild.founded) {
-    if (!charterBlock(g)) send({ type: 'charter' });
+    if (!charterBlock(g)) send({ type: 'charter', weekId: gameWeek(g.time) });
     return;
   }
   if (!placeBlock(g)) send({ type: 'buyPlace' });
@@ -361,6 +362,12 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
     if (o.invitations) inviteContacts(g, send);
     send({ type: 'backToZone' });
   }
+  // A courted member is talked to whenever it is worth it (the offline pilot too), whatever the shop says.
+  const court = g.player.guild.courtship;
+  if (court && !court.talked) {
+    const cm = g.member(court.name);
+    if (cm && cm.loyalty < courtBar(cm) && cm.loyalty + CONFIG.rivals.poach.talkLoyalty >= courtBar(cm) && !talkBlock(g)) send({ type: 'talkCourted' });
+  }
   // A trial is titularised at once (the guild's renown counts only the titularised), and never rejected.
   for (const m of g.members) if (m.trial) send({ type: 'titularise', name: m.name });
   if (o.talents !== false) talentPilot(g, send, o.build);
@@ -442,9 +449,11 @@ export function fingerprint(g: Game): string {
     bag: p.bag.map((i) => `${i.name}×${i.count ?? 1}${i.enchant ? `:${i.enchant}` : ''}`),
     bags: p.bags.map((b) => b && `${b.name}:${b.slots}`),
     eq: Object.values(p.equipment).map((i) => i && `${i.name}:${i.dur ?? 1}${i.enchant ? `:${i.enchant}` : ''}`),
-    guild: [p.guild.name, p.guild.founded, p.guild.tier, p.guild.places, g.zone.registrar.join(',')],
+    guild: [p.guild.name, p.guild.founded, p.guild.tier, p.guild.places, g.zone.registrar.join(','), ...(p.guild.foundedWeek ? [p.guild.foundedWeek] : []), ...(p.guild.founded ? [p.guild.poachIn, p.guild.courtship] : [])],
     members: p.guild.members.map((m) => `${m.name}:${m.loyalty}:${m.online}:${m.level}:${m.xp}:${m.gs}:${gearKey(m.gear)}:${m.traits.join('+')}:${m.dkp}:${m.pace}:${m.busy?.until ?? ''}:${memberExtras(m)}`),
     // The mastery of the hero, and the guild's renown, contacts and applicants (with the clock to the next).
+    // The members' crafts, recipes and cooldowns (only when a member has one: the others' fingerprint is what it was).
+    ...(p.guild.members.some((m) => m.crafts || m.recipes || m.craftCds) ? { memberCrafts: p.guild.members.map((m) => [m.crafts, m.recipes, m.craftCds]) } : {}),
     mastery: [p.mastery, p.guild.renown, p.guild.contacts.map(contactKey), p.guild.applicants.map(contactKey), p.guild.applicantsIn],
     // The guild's own clocks: the next own run, the next own-XP tick.
     guildClocks: [g.guildRunIn, g.guildRunIdle, g.guildXpIn],

@@ -37,6 +37,8 @@ import { raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
 import { runTracker } from './run-tracker.ts';
 import { heroMate, microDots, renderBar, renderXp } from './menubar.ts';
 import { traitTags } from './overlays.ts';
+import { showWin } from './windows.ts';
+import { hourText } from '../sim/calendar.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import { distanceText, supplyImg } from './town.ts';
 import type { App } from './types.ts';
@@ -146,10 +148,33 @@ export function initMinimapRing(): void {
   new ResizeObserver(place).observe($('loc'));
 }
 
+/** Today's event, if any, on the plate: the class `ev` (a « • » before the hour, not colour alone) and its line in the tooltip. */
+function markClockEvent(app: App, clock: HTMLElement): void {
+  const g = app.game;
+  const ev = g.clock > 0 ? g.player.calendar.events.find((e) => !e.missed && Math.floor((e.at + e.tz * 60_000) / 86_400_000) === Math.floor((g.clock + e.tz * 60_000) / 86_400_000)) : undefined;
+  const raid = ev ? g.content.raids.find((r) => r.id === ev.raidId) : undefined;
+  const title = ev && raid ? `${CLOCK_TITLE} Événement aujourd’hui : ${raid.name} à ${hourText(ev.at, ev.tz)} (heure réelle)` : CLOCK_TITLE;
+  clock.classList.toggle('ev', !!ev && !!raid);
+  if (clock.title !== title) clock.title = title;
+}
+
+const CLOCK_TITLE = 'Heure du jeu. Clic : calendrier de guilde';
+
+/** A click on the plate opens the guild window on its calendar. */
+export function initClockClick(app: App): void {
+  const clock = $('clock');
+  clock.onclick = () => {
+    app.ui.guildTab = 'calendar';
+    showWin(app, 'wGuild');
+  };
+}
+
 /** The time on the clock's plate, and the client's sun or moon on the minimap's ring (sim/text.ts isNight), swapped at dawn and dusk. */
 export function renderClock(app: App): void {
   const t = app.game.time;
-  $('clock').textContent = clockStr(t);
+  const clock = $('clock');
+  clock.textContent = clockStr(t);
+  markClockEvent(app, clock);
   const night = isNight(t);
   if (night === todShown) return;
   todShown = night;

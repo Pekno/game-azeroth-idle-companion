@@ -14,7 +14,7 @@ import {
   CLASS_LENGTHS, DJ_LEVEL, GEAR_LENGTHS, OFFSPEC_ARMS,
   bossAgg, bossSeed, classGearHero, CLIMB_CAP_H, climbAgg, climbSeed, dungeonAgg, dungeonSeed, gearHero, guildFarmAgg, guildFarmSeed, guildGearAgg, guildGearSeed, makeDoll, mealHero, RAID_SKILLED, RAID_NOOB, SKILLED_GUILD, memo, offSpecAgg, offSpecSeed, offlineAgg, offlineFresh, offlineGuild, offlineRunSeed, offlineSeed, offlineSeriesSeed,
   combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
-  type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildFarmSeed, type GuildGearSeed, type PlateauSeed, type PvpEvenSeed, type PvpGankerSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
+  calendarNight, type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildFarmSeed, type GuildGearSeed, type PlateauSeed, type PvpEvenSeed, type PvpGankerSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
 } from './lib.ts';
 
 /** A measure resolved for a Ctx: its units, how to play one, and how to put the units' raws together. */
@@ -251,6 +251,9 @@ function build(c: Ctx, id: string): Resolved {
       const zone = a[0] === 'road';
       return { keys: CONFIG.rep.ranks.map((_, i) => String(i)), run: (k) => traitRank(c, zone, Number(k)), agg: (raws) => raws as TraitRank[] };
     }
+    // The guild calendar's raid night, one seed a unit (calendarNight).
+    case 'calendar':
+      return perSeed(c, (s) => calendarNight(c, s), (raws) => raws);
     case 'set':
       return perSeed(c, (s) => setSeed(c, a[0] === 'wish', s), (raws) => setAgg(c, raws as Array<SetSeed | null>));
     case 'plateau':
@@ -386,4 +389,4 @@ function sandboxMeasure(c: Ctx): Resolved {
 }
 
 /** Every measure id a Ctx's blocks could need is built on demand; this lists the kinds, for the guard test. */
-export const MEASURE_KINDS = ['zone', 'dj', 'traits', 'set', 'plateau', 'rep', 'rares', 'zoneAt', 'climb', 'raid', 'offline', 'offrun', 'offseries', 'guildGear', 'guildFarm', 'offspec', 'prof', 'combat', 'build', 'pvp', 'bosses', 'routes', 'repfarm', 'craftsolo', 'craftraid', 'sandbox'] as const;
+export const MEASURE_KINDS = ['zone', 'dj', 'traits', 'calendar', 'set', 'plateau', 'rep', 'rares', 'zoneAt', 'climb', 'raid', 'offline', 'offrun', 'offseries', 'guildGear', 'guildFarm', 'offspec', 'prof', 'combat', 'build', 'pvp', 'bosses', 'routes', 'repfarm', 'craftsolo', 'craftraid', 'sandbox'] as const;

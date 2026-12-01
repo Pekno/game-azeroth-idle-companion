@@ -3,6 +3,8 @@ import { CONTENT } from '../helpers/content.ts';
 import { itemFromV2, loadSave, migrateV1, migrateV2, migrateV3, sanitizeV4, toSave } from '../../../src/save/migrate.ts';
 import { LEGACY_KEYS, SAVE_KEY, type SaveV3, type SaveV4 } from '../../../src/save/schema.ts';
 import { Game } from '../../../src/sim/game.ts';
+import { initCrafts } from '../../../src/sim/artisans.ts';
+import type { CraftSkillId } from '../../../src/content/types.ts';
 import { createPlayer, newSave } from '../../../src/sim/player.ts';
 import { DEFAULTS, NOW, V2 } from './shared.ts';
 
@@ -55,6 +57,7 @@ describe('v2 → v4 migration', () => {
       contacts: [],
       applicants: [],
       applicantsIn: 0,
+      poachIn: 0,
       former: [],
     });
     expect(s).not.toHaveProperty('friends');
@@ -157,8 +160,15 @@ describe('player ↔ save', () => {
     expect(migrated.spells).toBeNull();
     expect(back.spells!.length).toBeGreaterThan(CONTENT.classSpells[back.cls].start.length);
     // (The members come back with the gear made for them, and no `gs`.)
-    const bare = (s: SaveV4) => s.guild.members.map(({ gear: _gear, gs: _gs, mastery: _mastery, known: _known, ...m }) => m);
+    const bare = (s: SaveV4) => s.guild.members.map(({ gear: _gear, gs: _gs, mastery: _mastery, known: _known, crafts: _crafts, ...m }) => m);
     expect(bare(back)).toEqual(bare(migrated));
+    // The one field that differs is `crafts`: the migrated members have none, the saved ones the skill `initCrafts` gives at hydration.
+    expect(migrated.guild.members.every((m) => m.crafts === undefined)).toBe(true);
+    for (const m of back.guild.members) {
+      const want: { name: string; level: number; crafts?: Partial<Record<CraftSkillId, number>> } = { name: m.name, level: m.level };
+      initCrafts(want);
+      expect(m.crafts).toEqual(want.crafts);
+    }
     expect(back.guild.members.every((m) => Object.keys(m.gear ?? {}).length > 3 && m.gs === undefined)).toBe(true);
     expect({ ...back, guild: { ...back.guild, members: [] } }).toEqual({ ...migrated, guild: { ...migrated.guild, members: [] }, supplyLevel: { food: 15, drink: 15, potion: 3, mana: 14 }, spells: back.spells });
     expect(JSON.stringify(back)).not.toMatch(/online|nextToggle|busy|warned/);

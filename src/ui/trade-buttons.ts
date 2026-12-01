@@ -99,6 +99,7 @@ export function bindTradeButtons(app: App): void {
       toggleWin(app, 'wTrade');
     } else {
       app.ui.tradeCraft = craft;
+      app.ui.tradeGuild = false;
       app.ui.tradeSel = null;
       app.ui.tradeView = 'recipes';
       if (open) renderWin(app, 'wTrade');

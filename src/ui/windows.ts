@@ -27,6 +27,8 @@ import { $, artImg, at, bagMoney, esc, FRAME_K, frameImg, QC, wearCls } from './
 import { microDots, renderBagStrip, renderBar } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
+import { calForm, formPlan, shownMonth } from './calendar.ts';
+import { dateText } from '../sim/calendar.ts';
 import { startRaidFromUi } from './raid.ts';
 import { rel, screenH, screenW } from './screen.ts';
 import { bookClick, spellbookFramed } from './spellbook.ts';
@@ -34,6 +36,8 @@ import { dropPending, talentClick, talentsFramed } from './talents.ts';
 import { bindRoadTips, roadAct, roadDetail, roadSlot } from './town.ts';
 import { markTradeButtons } from './trade-buttons.ts';
 import { bindTrade, tradeClick, tradeFramed } from './trade.ts';
+import { openGuildTab } from './trade-orders.ts';
+import type { CraftId } from '../content/types.ts';
 import { hideTip, placeTip, showTip } from './tooltip.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
@@ -304,6 +308,12 @@ function unchanged(el: HTMLElement, key: string): boolean {
   return false;
 }
 
+/** Opens a window on a tab, and only re-renders it when it is already open (toggleWin would close it). */
+export function showWin(app: App, id: WinId): void {
+  if (app.ui.win === id) renderWin(app, id);
+  else toggleWin(app, id);
+}
+
 export function renderWin(app: App, id: WinId): void {
   const el = $(id);
   if (id === 'wQuest') {
@@ -389,7 +399,23 @@ export function renderWin(app: App, id: WinId): void {
       });
     });
   }
-  // The raid's loot rule (the guild's « Raid » tab).
+  // The profession filter of the roster and « Recrutement » tabs.
+  const gp = id === 'wGuild' ? (document.getElementById('gprof') as HTMLSelectElement | null) : null;
+  if (gp) {
+    gp.addEventListener('change', () => {
+      app.ui.guildProf = gp.value || null;
+      renderGuild(app);
+    });
+    gp.addEventListener('keydown', (e) => e.stopPropagation());
+  }
+  // The calendar's creation form: a change of raid or hour redraws the pane, so the expected sign-ups stay live.
+  if (id === 'wGuild') {
+    const cr = document.getElementById('calraid') as HTMLSelectElement | null;
+    const ch = document.getElementById('calhour') as HTMLSelectElement | null;
+    if (cr) cr.onchange = () => ((calForm(app).raid = cr.value), renderGuild(app, true));
+    if (ch) ch.onchange = () => ((calForm(app).hour = ch.value), renderGuild(app, true));
+  }
+  // The raid's loot rule (the guild's « Calendrier » tab).
   const lr = id === 'wGuild' ? (document.getElementById('glootrule') as HTMLSelectElement | null) : null;
   if (lr) {
     lr.onchange = () => {
@@ -584,7 +610,12 @@ export function bindWindowClicks(app: App): void {
         renderWin(app, 'wGuild');
       } else if (act === 'awayDungeons') app.send({ type: 'setAwayDungeons', on: !g.settings.awayDungeons });
       // The Town's « Fabrication » (the trade window).
-      else if (act === 'openTrade') {
+      else if (act === 'orderOpen') {
+        hideTip();
+        openGuildTab(app, a.dataset.craft as CraftId, a.dataset.member!);
+        if (app.ui.win !== 'wTrade') toggleWin(app, 'wTrade');
+        else renderWin(app, 'wTrade');
+      } else if (act === 'openTrade') {
         hideTip();
         if (app.ui.win !== 'wTrade') toggleWin(app, 'wTrade');
       }
@@ -621,7 +652,8 @@ export function bindWindowClicks(app: App): void {
     // The guild window's tabs, and « Lancer le raid » (the guild's raid panel, the finder's raid tab).
     const gt = target.closest<HTMLElement>('[data-gtab]');
     if (gt) {
-      app.ui.guildTab = gt.dataset.gtab === 'raid' ? 'raid' : gt.dataset.gtab === 'recruit' ? 'recruit' : 'roster';
+      app.ui.guildTab = gt.dataset.gtab === 'calendar' ? 'calendar' : gt.dataset.gtab === 'recruit' ? 'recruit' : gt.dataset.gtab === 'rank' ? 'rank' : 'roster';
+      if (app.ui.guildTab === 'calendar') Object.assign(app.ui, { calMonth: null, calDay: null, calView: 'day' });
       renderGuild(app);
       return;
     }
@@ -644,14 +676,66 @@ export function bindWindowClicks(app: App): void {
       renderWin(app, 'wAdv');
       return;
     }
+    const tk = target.closest<HTMLButtonElement>('[data-talk]');
+    if (tk) {
+      if (!tk.disabled) app.send({ type: 'talkCourted' });
+      return;
+    }
     const rg = target.closest<HTMLButtonElement>('[data-raidgo]');
     if (rg) {
       if (!rg.disabled) startRaidFromUi(app, rg.dataset.raidgo!);
       return;
     }
+    // The calendar tab: « ‹ » and « › » page the month, a day picks itself (the month shown stays, a neighbour's day included).
+    const cm = target.closest<HTMLElement>('[data-calmonth]');
+    if (cm) {
+      const cur = shownMonth(app);
+      const i = cur.y * 12 + cur.m + Number(cm.dataset.calmonth);
+      app.ui.calMonth = { y: Math.floor(i / 12), m: i % 12 };
+      renderGuild(app, true);
+      return;
+    }
+    const cd = target.closest<HTMLElement>('[data-calday]');
+    if (cd) {
+      app.ui.calMonth = shownMonth(app);
+      app.ui.calDay = cd.dataset.calday!;
+      app.ui.calView = 'day';
+      renderGuild(app, true);
+      return;
+    }
+    // The calendar's pane: the form, « Planifier », « Annuler » (asks first), the DKP view and « Retour ».
+    const calAct = target.closest<HTMLElement>('[data-calplan],[data-calrep],[data-calgo],[data-calback],[data-calcancel],[data-caldkp]');
+    if (calAct) {
+      const d = calAct.dataset;
+      if (d.calplan !== undefined) app.ui.calView = 'form';
+      else if (d.calrep !== undefined) calForm(app).repeat = !calForm(app).repeat;
+      else if (d.caldkp !== undefined) app.ui.calView = 'dkp';
+      else if (d.calback !== undefined) app.ui.calView = 'day';
+      else if (d.calgo !== undefined) {
+        if ((calAct as HTMLButtonElement).disabled) return;
+        const f = formPlan(app);
+        app.send({ type: 'planEvent', kind: 'raid', raidId: f.raidId, at: f.at, tz: f.tz, repeat: f.repeat });
+        app.ui.calView = 'day';
+      } else if (d.calcancel !== undefined) {
+        const ev = app.game.player.calendar.events.find((e) => e.id === Number(d.calcancel));
+        const raid = ev && app.game.content.raids.find((r) => r.id === ev.raidId);
+        if (!ev || !raid) return;
+        askConfirm(`Annuler ${esc(raid.name)} du ${esc(dateText(ev.at, ev.tz))} ?`, () => app.send({ type: 'cancelEvent', id: ev.id }));
+        return;
+      }
+      renderGuild(app, true);
+      return;
+    }
     const gs = target.closest<HTMLElement>('[data-gsel]');
     if (gs) {
       app.ui.guildSel = app.ui.guildSel === gs.dataset.gsel ? null : gs.dataset.gsel!;
+      renderGuild(app, true);
+      return;
+    }
+    // « Classement »'s rows (not `data-rsel`, the recruit tab's).
+    const ks = target.closest<HTMLElement>('[data-ksel]');
+    if (ks) {
+      app.ui.rankSel = ks.dataset.ksel!;
       renderGuild(app, true);
       return;
     }

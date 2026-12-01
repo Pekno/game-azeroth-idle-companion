@@ -9,13 +9,14 @@ import { itemScore } from './items.ts';
 import { grayLevel } from './levels.ts';
 import { isJunk } from './player.ts';
 import { firstDungeonLevel } from './queue.ts';
+import { recipeById } from './crafting.ts';
 import { profName } from './professions.ts';
 import { factionById, reputationRank } from './reputation.ts';
 import { fnv1a } from './rng.ts';
 import { statOf } from './stats.ts';
 import { xpToLevel } from './scale.ts';
 import type { Seg } from './text.ts';
-import type { DungeonHabit, Item, Quality } from './types.ts';
+import type { DungeonHabit, Item, MissedNight, Quality } from './types.ts';
 
 /*
  * The offline catch-up (the roadmap's step 4, Poke'Catch's): the time the player was away, measured by the UI (the save's
@@ -80,6 +81,8 @@ export interface OfflineReport {
   reputation: Array<{ id: string; name: string; gained: number; points: number; rank: string; up: boolean }>;
   /** The members who gained levels (the companion on the road with the hero, the others on their own). */
   members: Array<{ name: string; from: number; to: number }>;
+  /** The courtships a rival guild's offer resolved during the absence (at most CONFIG.rivals.poach.awayMax start). */
+  poached: Array<{ name: string; guild: string; outcome: 'left' | 'stayed' | 'kept' }>;
   memberLevels: number;
   /**
    * The gathering professions the hero used or rose in (« Minage 37 → 52 »), each with what it gathered (`gathers`: the
@@ -99,8 +102,12 @@ export interface OfflineReport {
   leftQueue: boolean;
   /** The random dungeons played meanwhile (R4): the runs that ended, how, the group's wipes, the hero's rolls that ran out unanswered, and the dungeons by name. */
   dungeons: { runs: number; done: number; gaveUp: number; kicked: number; wipes: number; rollsLapsed: number; names: Array<{ name: string; n: number }> };
+  /** The guild crafters' orders whose state changed during the absence: made (`ready`), delivered (`done`) or returned (`back`). */
+  orders: Array<{ member: string; recipe: string; state: 'ready' | 'done' | 'back' }>;
   /** A few of the chat's gold lines (level reached, new ranks, collections, zones completed, wishes got). */
   highlights: Seg[][];
+  /** The calendar nights missed in the whole absence (a weekly series once, with its count), the raid's name resolved. */
+  missed: Array<MissedNight & { name: string }>;
 }
 
 /** The player as the report compares it. */
@@ -117,6 +124,7 @@ interface Snapshot {
   levels: Map<string, number>;
   skills: Partial<Record<ProfessionId, number>>;
   zone: string;
+  orders: Map<number, string>;
 }
 
 /** A catch-up under way: its game, how much it plays, and what it has counted so far. */
@@ -141,6 +149,7 @@ export interface CatchUpRun {
   /** The level the first dungeon unlocks at (queue.ts firstDungeonLevel): under it the pilot never queues, so no red line in the chat. */
   readonly firstDungeon: number;
   readonly leftQueue: boolean;
+  readonly poached: OfflineReport['poached'];
   readonly before: Snapshot;
   readonly got: Item[];
   deaths: number;
@@ -178,6 +187,7 @@ function snapshot(g: Game): Snapshot {
     levels: new Map(g.members.map((m) => [m.name, m.level])),
     skills: Object.fromEntries(Object.entries(p.professions).map(([id, v]) => [id, v.skill])),
     zone: p.zone,
+    orders: new Map(p.craftOrders.map((o) => [o.seq, o.state])),
   };
 }
 
@@ -202,11 +212,14 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   const cap = opts.capMs ?? O.capMs;
   const total = Math.floor(Math.min(absentMs, cap) / CONFIG.tickMs) * CONFIG.tickMs;
   g.takeEvents();
+  g.missed = [];
   const leftQueue = !!g.queue;
   if (leftQueue) g.dispatch({ type: 'leaveQueue' });
+  // A rival guild courts at most `awayMax` members in an absence.
+  g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, before: snapshot(g), got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -240,6 +253,9 @@ function count(run: CatchUpRun, e: SimEvent): void {
       else d.names.push({ name: e.dungeon, n: 1 });
       break;
     }
+    case 'poach':
+      run.poached.push({ name: e.name, guild: e.guild, outcome: e.outcome });
+      break;
     case 'rollLapsed':
       run.dungeons.rollsLapsed++;
       break;
@@ -324,7 +340,17 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
   const g = run.game;
   const p = g.player;
   const b = run.before;
+  g.dispatch({ type: 'poachCap', left: null });
   g.dispatch({ type: 'guildAway', hours: run.played / 3_600_000 });
+  // The real moment of the return: every calendar night of the whole absence is rolled over, the cap or not (no raid is started).
+  if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.absent });
+  // A weekly series rolled over in two clocks (a slice's, then the return's) is one entry: its counts add up, from its first night.
+  const missed: OfflineReport['missed'] = [];
+  for (const m of g.missed) {
+    const same = m.repeat ? missed.find((x) => x.repeat && x.raidId === m.raidId && x.tz === m.tz && (m.at - x.at) % (7 * 86_400_000) === 0) : undefined;
+    if (same) { same.n += m.n; same.at = Math.min(same.at, m.at); } else missed.push({ ...m, name: g.content.raids.find((r) => r.id === m.raidId)?.name ?? m.raidId });
+  }
+  g.missed = [];
   p.awayHabit = { ...run.habit };
   g.takeEvents();
   // What the hero got and still has: worn (a bag too), or in the bag and not for the innkeeper. The bag holds copies (player.ts
@@ -364,6 +390,11 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     const gathers = run.gathers[id] ?? 0;
     return from !== undefined && to !== undefined && (to > from || gathers > 0) ? [{ id, name: profName(g.content, id), from, to, gathers }] : [];
   });
+  // The orders whose state changed (a delivered one may have left the list since: it is `done`, a returned one `back`).
+  const orders = p.craftOrders.flatMap((o) => {
+    const was = b.orders.get(o.seq);
+    return o.state !== 'cast' && was !== o.state ? [{ member: o.member, recipe: recipeById(g.content, o.recipe)?.name ?? o.recipe, state: o.state }] : [];
+  });
   const supplies = g.zone.spent - b.spent;
   const repairs = g.zone.repaired - b.repaired;
   const net = p.gold - b.gold;
@@ -390,9 +421,12 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     skins: run.skins,
     zone: { from: b.zone, to: p.zone },
     grey: { ...run.grey },
+    poached: run.poached,
     leftQueue: run.leftQueue,
     dungeons: { ...run.dungeons, names: run.dungeons.names.map((x) => ({ ...x })) },
+    orders,
     highlights,
+    missed,
   };
 }
 

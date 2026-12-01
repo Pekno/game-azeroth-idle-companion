@@ -62,13 +62,20 @@ export function mateProfessions(name: string): ProfessionId[] {
  */
 export function mateSkill(m: Mate, prof: ProfessionId, heroLevel: number): number {
   if (m.me || !mateProfessions(m.name).includes(prof)) return 0;
-  const level = m.level ?? heroLevel;
+  return levelSkill(m.level ?? heroLevel);
+}
+
+/** The skill cap the rank their level allows holds (the highest rank whose rankLevels is reached, the first below them all). */
+export function levelCap(level: number): number {
   let k = 0;
   P.mate.rankLevels.forEach((l, i) => {
     if (l <= level) k = i;
   });
-  return Math.min(Math.floor(level * P.mate.perLevel), P.ranks[k].max);
+  return P.ranks[k].max;
 }
+
+/** The skill a person of this level has: their level times CONFIG.professions.mate.perLevel, under the rank cap their level allows. */
+export const levelSkill = (level: number): number => Math.min(Math.floor(level * P.mate.perLevel), levelCap(level));
 
 /* ---------- the hero ---------- */
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from './helpers/content.ts';
-import { dollOf } from './helpers/gear.ts';
+import { dollOf, veteranSave } from './helpers/gear.ts';
 import { toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
@@ -11,6 +11,11 @@ import { questOpensAt, fullGreenGs } from '../../src/sim/levels.ts';
 import { gameWish } from '../../src/sim/sets.ts';
 import { gotItem } from '../../src/sim/wishlist.ts';
 import { gearScoreOf, memberStanding } from '../../src/sim/mate-gear.ts';
+import { personCrafts, placeOrder } from '../../src/sim/artisans.ts';
+import { recipeById } from '../../src/sim/crafting.ts';
+import { instantiate } from '../../src/sim/loot-table.ts';
+import { playerName } from '../../src/sim/names.ts';
+import { sanitizeV4 } from '../../src/save/sanitize/index.ts';
 import { beginCatchUp, catchUp, catchUpBlock, endCatchUp, greyZone, OFFLINE_PILOT, offlineSeed, playCatchUp, xpTotal } from '../../src/sim/offline.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { ofName } from '../../src/sim/reputation.ts';
@@ -514,5 +519,151 @@ describe('a complement got in absence', () => {
     const r = endCatchUp(run);
     const text = r.highlights.map((s) => s.map((x) => (typeof x === 'string' ? x : x.item.name)).join(''));
     expect(text.some((t) => t.includes('Ta liste de souhaits') && t.includes(CONTENT.items[id].name))).toBe(true);
+  });
+});
+
+describe('a rival guild courting in the absence (#25)', () => {
+  const H8 = 8 * 3_600_000;
+  const mate = (name: string, loyalty: number): GuildMember => ({
+    name, cls: 'Mage', race: 'humain', gender: 'm', role: 'dps', level: 18, loyalty, gs: 150, xp: 0, traits: [],
+    online: true, nextToggle: 1e12, dkp: 0, pace: 1,
+  });
+  const absent = (gold: number, loyalty: number) => {
+    const g = new Game({ content: CONTENT, seed: 5, save: veteranSave(CONTENT) });
+    Object.assign(g.player.guild, { founded: true, tier: 3, places: 6 });
+    for (let i = 0; i < 4; i++) g.player.guild.members.push(mate(`M${i}`, loyalty + i));
+    g.player.gold = gold;
+    g.settings.invitePolicy = 'none';
+    const report = catchUp(g, H8, { dungeonShare: 0 })!;
+    return { g, report };
+  };
+
+  it('starts at most one courtship and reports every resolved one; the pilot talks with gold', () => {
+    const { g, report } = absent(1_000_000, 20);
+    expect(report.poached.length).toBeLessThanOrEqual(CONFIG.rivals.poach.awayMax);
+    expect(report.poached.length + (g.player.guild.courtship ? 1 : 0)).toBeGreaterThanOrEqual(1);
+    expect(report.poached.length).toBeGreaterThanOrEqual(1);
+    for (const x of report.poached) expect(x.outcome).toBe('kept');
+    expect(g.poachLeft).toBeNull();
+  });
+
+  it('caps the courtships while away and lifts the cap on return', () => {
+    const g = new Game({ content: CONTENT, seed: 5, save: veteranSave(CONTENT) });
+    const run = beginCatchUp(g, H8, { dungeonShare: 0 })!;
+    expect(g.poachLeft).toBe(CONFIG.rivals.poach.awayMax);
+    endCatchUp(run);
+    expect(g.poachLeft).toBeNull();
+  });
+
+  it('with no gold a member under 30 leaves and is reported', () => {
+    const { g, report } = absent(0, 10);
+    const left = report.poached.filter((x) => x.outcome === 'left');
+    expect(left.length).toBe(report.poached.length);
+    expect(left.length).toBeGreaterThanOrEqual(1);
+    for (const x of left) expect(g.member(x.name)).toBeUndefined();
+  });
+});
+
+describe('guild crafters’ orders in an absence', () => {
+  const POTION = 'recipe:2330';
+  const ALCH = Array.from({ length: 600 }, (_, i) => playerName(CONTENT, i, 'alliance')).find((n) => personCrafts(n).includes('alchemy'))!;
+  const ordered = (seed: number): Game => {
+    const save = { ...HARD, guild: { ...HARD.guild, founded: true, members: [member(ALCH, 'tank', 'Guerrier', { level: 60 })] } };
+    const g = new Game({ content: CONTENT, seed, save });
+    for (const x of recipeById(CONTENT, POTION)!.reagents) {
+      const it = instantiate(CONTENT, x.item)!;
+      it.count = x.count;
+      g.player.bag.push(it);
+    }
+    Object.assign(g.members[0], { online: true, nextToggle: 1e12 });
+    expect(placeOrder(g, ALCH, POTION)).toBe(true);
+    return g;
+  };
+
+  it('are cast and delivered in the catch-up, and listed in the report', () => {
+    const g = ordered(31);
+    const r = catchUp(g, 8 * H)!;
+    expect(g.player.craftOrders[0].state).toBe('done');
+    expect(r.orders).toEqual([{ member: ALCH, recipe: recipeById(CONTENT, POTION)!.name, state: 'done' }]);
+  }, 60_000);
+
+  it('end as the same seed played live for the same time ends', () => {
+    const away = ordered(32);
+    const live = ordered(32);
+    for (let t = 0; t < 4 * H; t += 60_000) simulate(live, 60_000, OFFLINE_PILOT);
+    catchUp(away, 4 * H);
+    expect(away.player.craftOrders).toEqual(live.player.craftOrders);
+    expect(away.members[0].crafts).toEqual(live.members[0].crafts);
+  }, 60_000);
+
+  it('a save taken mid-cast, reloaded, finishes the order', () => {
+    const g = ordered(33);
+    g.advance(1000);
+    expect(g.player.craftOrders[0].state).toBe('cast');
+    const s = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player))), defaultSave(CONTENT), CONTENT);
+    const h = new Game({ content: CONTENT, seed: 33, save: s });
+    expect(h.player.craftOrders).toHaveLength(1);
+    for (let t = 0; t < 10_000; t += 500) h.advance(500);
+    expect(h.player.craftOrders[0].state).toBe('ready');
+  });
+});
+
+describe('the calendar nights missed in absence', () => {
+  const MC = 'raid:409';
+  const DAY = 86_400_000;
+  const since = Date.UTC(2026, 10, 30, 12);
+  const founded = (): Game => {
+    const g = new Game({ content: CONTENT, seed: 5, save: HARD });
+    Object.assign(g.player.guild, { founded: true, tier: 3 });
+    g.dispatch({ type: 'clock', now: since });
+    g.takeEvents();
+    return g;
+  };
+  const plan = (g: Game, at: number, repeat: boolean): void => {
+    expect(g.dispatch({ type: 'planEvent', kind: 'raid', raidId: MC, at, tz: 0, repeat })).toBe(true);
+  };
+
+  it('a night inside the absence is reported once, and no raid is started', () => {
+    const g = founded();
+    plan(g, since + 3 * H, false);
+    const locks = JSON.stringify(g.player.raidLocks);
+    const r = catchUp(g, 6 * H, { since })!;
+    expect(r.missed).toHaveLength(1);
+    expect(r.missed[0]).toMatchObject({ raidId: MC, n: 1, repeat: false, name: CONTENT.raids.find((x) => x.id === MC)!.name });
+    expect(g.run?.raid ?? null).toBeNull();
+    expect(JSON.stringify(g.player.raidLocks)).toBe(locks);
+    expect(g.missed).toEqual([]);
+  });
+
+  it('three weeks away over a weekly night: one entry of ×3, though only 8 h are played', () => {
+    const g = founded();
+    plan(g, since + 3 * H, true);
+    const r = catchUp(g, 21 * DAY, { since })!;
+    expect(r.played).toBeLessThanOrEqual(O.capMs);
+    expect(r.missed).toHaveLength(1);
+    expect(r.missed[0]).toMatchObject({ n: 3, repeat: true });
+    expect(g.player.calendar.events.some((e) => !e.missed && e.at > since + 21 * DAY)).toBe(true);
+  });
+
+  it('a catch-up spanning a window grants nothing a catch-up without the event does not', () => {
+    const run = (withEvent: boolean) => {
+      const g = founded();
+      if (withEvent) plan(g, since + 3 * H, false);
+      const r = catchUp(g, 6 * H, { since })!;
+      return { r, g };
+    };
+    const a = run(false);
+    const b = run(true);
+    expect(b.r.missed).toHaveLength(1);
+    expect(b.r.xp).toBe(a.r.xp);
+    expect(b.r.gold).toEqual(a.r.gold);
+    expect(b.g.player.level).toBe(a.g.player.level);
+    expect(b.g.player.gold).toBe(a.g.player.gold);
+    expect(JSON.stringify(b.g.player.raidLocks)).toBe(JSON.stringify(a.g.player.raidLocks));
+  });
+
+  it('no event: nothing missed', () => {
+    const g = founded();
+    expect(catchUp(g, 2 * H, { since })!.missed).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { artisanTick, initCrafts, ordersOfGone, ordersStep } from './artisans.ts';
 import { drawnOut } from './draws.ts';
 import { farmDungeon, fitsOwn, needWinner } from './guild-farm.ts';
 import type { Content, DungeonDef } from '../content/types.ts';
@@ -14,7 +15,7 @@ import { ME } from './player.ts';
 import { ensureGear, findGear, itemOf, memberGear, memberStanding, refreshGs, wearOn } from './mate-gear.ts';
 import { heroRank, pricedFor } from './rep.ts';
 import type { Rng } from './rng.ts';
-import { rivalGuild } from './rivals.ts';
+import { poachStep, rivalGuild } from './rivals.ts';
 import { minutesPerLevel, xpToLevel } from './scale.ts';
 import { clamp, money, msg } from './text.ts';
 import { isCosmetic } from './items.ts';
@@ -120,12 +121,14 @@ export function guildStep(g: Game, dt: number): void {
   trainingClock(g, dt);
   sulkClock(g, dt);
   applicantsClock(g, dt);
+  poachStep(g, dt);
   presence(g, dt, seats);
   companionWalk(g);
   drift(g, dt);
   roadInsight(g, dt);
   kickHeatDecay(g, dt);
   ownXp(g, dt, seats);
+  ordersStep(g, dt);
   ownRuns(g, dt, seats);
   const r = g.rng.guild;
   g.guildChatIn -= dt;
@@ -149,7 +152,7 @@ function presence(g: Game, dt: number, seats: ReadonlySet<string>): void {
   const r = g.rng.guild;
   const z = g.zone;
   for (const m of [...g.members]) {
-    if (seats.has(m.name) || m.busy) {
+    if (seats.has(m.name) || m.busy || g.night?.names.has(m.name)) {
       m.online = true;
       continue;
     }
@@ -232,6 +235,7 @@ function ownXp(g: Game, dt: number, seats: ReadonlySet<string>): void {
   g.guildXpIn -= dt;
   if (g.guildXpIn > 0) return;
   g.guildXpIn += OWN.xpTickMs;
+  artisanTick(g, OWN.xpTickMs / 60_000);
   const all = g.members;
   if (!all.length) return;
   roadFinds(g, all);
@@ -516,7 +520,7 @@ export function placeBlock(g: Game): string | null {
 }
 
 /** The charter (the `charter` command, at the Town): five recruits sign it and the guild is founded: they are its members already, never on trial. */
-export function foundGuild(g: Game): boolean {
+export function foundGuild(g: Game, weekId: string): boolean {
   const p = g.player;
   const why = charterBlock(g);
   if (why) {
@@ -526,6 +530,7 @@ export function foundGuild(g: Game): boolean {
   const price = charterPrice(g);
   p.gold -= price;
   p.guild.founded = true;
+  p.guild.foundedWeek = weekId.trim().slice(0, 40) || undefined;
   p.guild.places = clamp(p.guild.places, 1, MAX_PLACES);
   // The recruits signed the charter: they were never on trial, they are full members of the founded guild.
   const names = g.members.map((m) => m.name);
@@ -655,6 +660,7 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
   // Joining reveals the good tags, on top of what the hero had seen of them.
   gm.known = gm.traits.filter((t) => m.known.includes(t) || isGoodTrait(t) || OPEN_AT_JOIN.includes(t));
   refreshGs(g.content, gm);
+  initCrafts(gm);
   const founded = p.guild.founded;
   p.guild.members.push(gm);
   // Someone who joined is no contact or applicant any more.
@@ -1197,12 +1203,13 @@ export function toggleCompanion(g: Game, name: string): void {
 }
 
 /** Takes a member off the roster: the companion no more, out of the zone group. Returns the list they were in. */
-function takeOff(g: Game, m: GuildMember): GuildMember[] | null {
+export function takeOff(g: Game, m: GuildMember): GuildMember[] | null {
   const p = g.player;
   const list = p.guild.members;
   if (!list.includes(m)) return null;
   list.splice(list.indexOf(m), 1);
   if (p.companion === m.name) p.companion = null;
+  ordersOfGone(g, m.name);
   if (g.group.some((x) => !x.me && x.name === m.name)) {
     g.group = g.group.filter((x) => x.me || x.name !== m.name);
     g.touch('party');
