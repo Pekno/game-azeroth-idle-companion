@@ -1,3 +1,4 @@
+import { learnersOf } from './artisans.ts';
 import { openOf, opensInto } from './buffs.ts';
 import { DISENCHANT_ID, DISENCHANT_SPELL, plainEnchant, recipeUsable } from '../content/enchants.ts';
 import type { Content, CraftDef, CraftId, CraftSkillId, EnchantDef, RecipeDef } from '../content/types.ts';
@@ -791,7 +792,7 @@ const KEPT = new WeakMap<Player, Kept>();
 function keptIds(g: Game): Map<string, number> {
   const p = g.player;
   const crafts = Object.keys(p.crafts) as CraftSkillId[];
-  const sig = [crafts.map((c) => `${c}${p.crafts[c]!.skill}`).join(','), p.professions.mining?.skill ?? '', p.recipes.length, p.recipes[p.recipes.length - 1] ?? '', p.craftQueue.map((e) => e.recipe).join(',')].join('|');
+  const sig = [crafts.map((c) => `${c}${p.crafts[c]!.skill}`).join(','), p.professions.mining?.skill ?? '', p.recipes.length, p.recipes[p.recipes.length - 1] ?? '', p.craftQueue.map((e) => e.recipe).join(','), p.orderWants.join(',')].join('|');
   const hit = KEPT.get(p);
   if (hit && hit.sig === sig) return hit.stacks;
   const need = new Map<string, number>();
@@ -809,6 +810,11 @@ function keptIds(g: Game): Map<string, number> {
     const r = recipeById(g.content, e.recipe);
     if (r) take(r);
   }
+  // The reagents (not the tools: the member carries their own) of the recipes the hero follows for the guild's orders.
+  for (const id of p.orderWants) {
+    const r = recipeById(g.content, id);
+    if (r) for (const x of r.reagents) need.set(x.item, Math.max(need.get(x.item) ?? 0, x.count));
+  }
   const stacks = new Map<string, number>();
   for (const [id, n] of need) stacks.set(id, Math.max(1, Math.min(C.keep.stacks, Math.ceil(n / Math.max(1, g.content.items[id]?.stack ?? 1)))));
   KEPT.set(p, { sig, stacks });
@@ -824,6 +830,7 @@ function usefulRecipeItem(g: Game, it: Item): boolean {
 /** A recipe item whose recipe the hero's craft can still use. */
 function usefulBase(g: Game, it: Item): boolean {
   const r = recipeOfItem(g.content, it.id);
+  if (r && learnersOf(g, r, it.id).length > 0) return true;
   return !!r && craftActive(g, r.craft) && !knows(g, r) && !specWhy(g, r) && r.skill <= craftState(g, r.craft)!.skill + C.keep.recipeAhead;
 }
 
@@ -834,7 +841,7 @@ function usefulBase(g: Game, it: Item): boolean {
  */
 export function keptCraft(g: Game, it: Item): boolean {
   const p = g.player;
-  if (!it.id || (!Object.keys(p.crafts).length && !p.craftQueue.length)) return false;
+  if (!it.id || (!Object.keys(p.crafts).length && !p.craftQueue.length && !p.orderWants.length && !g.members.some((m) => m.crafts))) return false;
   // An item waiting in the queue to be disenchanted is not for sale (the night's sale comes before the casts): the first of that many of its name.
   const queued = p.craftQueue.filter((e) => e.recipe === DISENCHANT_ID && e.item === it.id && e.name === it.name).reduce((n, e) => n + e.n, 0);
   if (queued > 0) {

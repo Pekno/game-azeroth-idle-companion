@@ -3,7 +3,7 @@ import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
 import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type TotemElement } from '../content/types.ts';
 import { setAutoBuffs, useItem } from './buffs.ts';
-import { cancelOrder, placeOrder } from './artisans.ts';
+import { cancelOrder, giveRecipe, orderWant, placeOrder } from './artisans.ts';
 import { chooseSpec, craftAdd, craftCancel, disenchantAdd, learnCraft, learnRecipe, trainRecipe, unlearnCraft } from './crafting.ts';
 import { buyEmissaryFood, buyEmissaryMantle, buyEmissaryRecipe, buyMerchantGood } from './goods.ts';
 import { talkCourted } from './rivals.ts';
@@ -195,6 +195,9 @@ export type Command =
   /** A guild member's craft (sim/artisans.ts): `order` places an order with a member (the hero's reagents, the member's cast), `orderCancel` cancels one by its number, from anywhere. */
   | { type: 'order'; member: string; recipe: string; slot?: SlotKey; replace?: boolean }
   | { type: 'orderCancel'; seq: number }
+  /** `giveRecipe`: a recipe item of the bags (the cell) taught to a member who can learn it; `orderWant`: « Suivre » a recipe whose reagents the nightly sale keeps. */
+  | { type: 'giveRecipe'; bagIndex: number; member: string }
+  | { type: 'orderWant'; recipe: string; on: boolean }
   /** The emissary's recipes (only while the Town window is open): a recipe item at its rank and price (sim/goods.ts); and the goods vendor's reagents, tools and recipes (`n` lots). */
   | { type: 'buyRecipe'; item: string }
   | { type: 'buyGood'; item: string; n: number }
@@ -385,6 +388,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'craftCancel': return craftCancel(g, c.index);
     case 'order': return placeOrder(g, c.member, c.recipe, SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined, c.replace === true);
     case 'orderCancel': return cancelOrder(g, c.seq);
+    case 'giveRecipe': return giveRecipe(g, c.bagIndex, c.member);
+    case 'orderWant': return orderWant(g, c.recipe, c.on === true);
     case 'buyRecipe': return buyEmissaryRecipe(g, c.item);
     case 'buyGood': return buyMerchantGood(g, c.item, c.n);
     case 'buyFood': return buyEmissaryFood(g, c.item, c.n);

@@ -1,6 +1,7 @@
 import { plainEnchant } from '../content/enchants.ts';
 import type { CraftId, EnchantDef, FactionGood, RecipeDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
+import { learnersOf } from './artisans.ts';
 import { craftActive, craftEnabled, craftName, craftsOf, knows, recipeById, recipesOf, specName, specOk, specWhy } from './crafting.ts';
 import type { Game } from './game.ts';
 import { instantiate } from './loot-table.ts';
@@ -62,9 +63,12 @@ export function emissaryRecipeBlock(g: Game, itemId: string): string | null {
   const rg = emissaryRecipes(g, f.id).find((x) => x.good.item === itemId);
   if (!rg) return 'L’émissaire ne vend pas cela.';
   if (!reached(g, f.id, rg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === rg.rank)!.name} auprès ${ofName(f.name)}.`;
-  if (!craftActive(g, rg.recipe.craft)) return `Il te faut ${craftName(rg.recipe.craft)}.`;
-  const spec = specWhy(g, rg.recipe);
-  if (spec) return spec;
+  // A guild member who can learn it makes the hero's own craft and specialization no reason to refuse (the plans are handed over: sim/artisans.ts giveRecipe).
+  if (!learnersOf(g, rg.recipe, itemId).length) {
+    if (!craftActive(g, rg.recipe.craft)) return `Il te faut ${craftName(rg.recipe.craft)}.`;
+    const spec = specWhy(g, rg.recipe);
+    if (spec) return spec;
+  }
   if (haveRecipe(g, rg.recipe, itemId)) return knows(g, rg.recipe) ? 'Tu connais déjà cette recette.' : 'Tu portes déjà ces plans.';
   if (g.player.gold < rg.price) return `Il te faut ${money(rg.price)}.`;
   if (atUniqueLimit(g, itemId)) return UNIQUE_WHY;
