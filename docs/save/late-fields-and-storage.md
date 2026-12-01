@@ -31,6 +31,8 @@ Part of the save's docs (docs/save.md).
   - `Mate.mastery` is runtime only.
     `fingerprint` (`headless.ts`) reads all of the above.
     The `social` random stream, forked last in `Game`, draws the applicants and a contact's answer, nothing else.
+  - the guild's life among the others (#25, `docs/sim/guild.md`), added to v4 without a bump, one helper `guildRivalsV4` (`save/sanitize/rivals.ts`) that `sanitizeGuild` spreads into the `guild` object (not an entry of the ordered list: a second sanitizer returning `guild` would overwrite the first): `foundedWeek` (a non-empty string of 40 characters at most), `raidFirsts` (`raidId:ref` → week id, the raid must exist), `poachIn` (a whole number from 0 to `CONFIG.rivals.poach.everyMs`) and `courtship` (`{ name, by, left, talked? }`: `name` a member's, `by` a non-empty string of 24 characters at most, `left` a whole number from 1 to `decideMs`, `talked` only the literal `true`). `copySide` deep-copies `raidFirsts` and `courtship`; `toSave` writes `foundedWeek`, `raidFirsts` and `courtship` only when set. `tests/unit/save/rivals.test.ts` checks them.
+
 - **A bag item's cell** (2026-11-11, no version bump): `cell` on the items of `bag` only, the cell the item sits in (`sim/bag-cells.ts`), a whole number of 0 to 199 (`bagItemV3` in `save/sanitize/item.ts`; anything else is dropped).
   Worn gear and worn bags keep none.
   A save without cells loads with its items in the bag's order (`fitBag` pins them), and a cell past the room or taken twice falls to the first free one.
