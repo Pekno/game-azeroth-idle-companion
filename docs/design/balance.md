@@ -153,7 +153,7 @@ Classic has no guild crafting, so `CONFIG.artisans` (`src/sim/config/artisans.ts
 | The whole report | `npm run balance` (`node tools/balance.ts`), ≈ 25 min with 15 threads on 2026-11-12 (2,637 units) | `docs/commands/balance.md` lists the blocks and flags |
 | The ref's blocks | 28 blocks: `zone`, `zone-class`, `zone-race`, `zone-grouped`, `outing-length`, `gear`, `class-gear`, `combat`, `meals`, `dungeons`, `rolls`, `guild`, `guild-run`, `traits`, `dungeons-high`, `set`, `rep`, `rares`, `raid`, `bosses`, `offline`, `zones`, `climb`, `offspec`, `professions`, `reputation`, `bags`, `pvp` | `docs/dashboard/report-blocks.md` |
 | One block | `npm run balance -- --blocks climb,offline` (same seeds, so the numbers equal a full run's), `--json <file>` for a snapshot | |
-| A light check | `npm run integrate` runs the light blocks a change touches and compares them with the newest committed ref that holds each | `tools/workflow/scope.ts`; the climb runs too for any sim change that can move the pace, against the base's own run (`npm run balance:main`, issue #178); the heavy blocks (`set`, `raid`, `offline`, `professions`, `reputation`, `pvp`) are left to `--blocks` and to the release |
+| A light check | `npm run integrate` runs the light blocks a change touches and compares them with the newest committed ref that holds each | `tools/workflow/scope.ts`; the climb runs too for any sim change that can move the pace, against the base's own run (`npm run balance:main`, issue #178); the heavy blocks (`set`, `raid`, `offline`, `professions`, `reputation`, `pvp`) are left to `--blocks` and to the cut's full report |
 | A pinned reference | the dashboard pins a run to `balance/refs/` | `docs/dashboard.md` |
 
 The committed refs:

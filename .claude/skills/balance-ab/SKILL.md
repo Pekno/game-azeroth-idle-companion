@@ -1,6 +1,6 @@
 ---
 name: balance-ab
-description: How to measure a change's effect on Azeroth Idle Companion's balance - the same blocks before and after on matching bases, how long each really takes, reading the difference beyond the seeds' noise, tracing a move to its cause, and writing the Measured table. Use whenever a change touches fights, XP, gold, loot or pace, before integrating it. Not for the gate lock or a gate that went red (`gate`), and not for pinning a ref (the owner's call, on `main` after a release).
+description: How to measure a change's effect on Azeroth Idle Companion's balance - the same blocks before and after on matching bases, how long each really takes, reading the difference beyond the seeds' noise, tracing a move to its cause, and writing the Measured table. Use whenever a change touches fights, XP, gold, loot or pace, before integrating it. Not for the gate lock or a gate that went red (`gate`), and not for pinning a ref (the owner's call, on `main` after a cut).
 ---
 
 # Balance, before and after
@@ -15,7 +15,7 @@ A change's effect is the difference between **two runs of the same blocks on mat
 
 `npm run integrate -- <name> --into feat/<topic> --plan` names the blocks your changed paths touch, and lists the heavy ones it never runs (`set`, `raid`, `offline`, `professions`, `reputation`, `pvp`). Run a heavy block only when the change really moves it: say in the plan which and why.
 
-The climb is no longer heavy (issue #178): every `integrate` whose paths can move XP, gold, loot, fights or zone play runs it (about 6 min more) and compares it with `local/workflow/main-vX.Y.Z-climb.json`. That comparison is your climb A/B when your branch is cut from that version and you kept the default flags: read it in the integrate's output instead of running the climb again by hand. When the plan says `!! no base run of vX.Y.Z for climb`, run `npm run balance:main` first.
+The climb is no longer heavy (issue #178): every `integrate` and every `land` whose paths can move XP, gold, loot, fights or zone play runs it (about 6 min more) and compares it with the base run of the branch's merge-base. That comparison is your climb A/B when you kept the default flags: read it in the output instead of running the climb again by hand. When the plan says `!! no base run for climb at this branch's base`, run `npm run balance:main` first. The heavy blocks are measured by the cut's full report, as information (`local/workflow/full-vX.Y.Z.json`, compared with the previous version's); run one yourself only when a decision rests on it.
 
 Before quoting a block, check **what it builds**: does its hero spend talent points, field a pet, pay the trainer? (`tools/balance/lib.ts`, the block's measure in `tools/balance/measures.ts`.) A « with its real build » figure from a block that spends no points is the no-talent floor.
 
@@ -25,17 +25,17 @@ A light block takes seconds to a few minutes, the climb and each heavy block sev
 
 ## Running it
 
-**The climb's « before » is run once per version, not once per feature** (issue #170): `local/workflow/main-vX.Y.Z-climb.json`, the `climb` block on `origin/main` at version `vX.Y.Z` (the legacy `main-vNN-climb.json` of v176 is read as 0.176.0). Every branch cut from that version reuses it.
+**The climb's « before » is run once per commit of `main`, not once per feature** (issue #170): `local/workflow/main-vX.Y.Z@<sha10>-climb.json`, the `climb` block on `origin/main` at that commit, `X.Y.Z` the changelog's top entry there. Every branch cut from that commit reuses it: the tool picks the file of the branch's merge-base (**exact**), or of the nearest older commit with a warning that a commit touching the block lies between (**stale**: its effect is in the comparison), or a legacy file with no commit in its name (`main-vX.Y.Z-climb.json`, `main-vNN-climb.json` read as 0.NN.0, last resort and warned); else the committed refs.
 
 ```
-# before of the climb: once per version, whoever needs it first (the pipeline's release stage starts it after each landing; a release by hand starts it itself)
-npm run balance:main                                   # nothing to do when local/workflow/main-vX.Y.Z-climb.json is there
+# before of the climb: once per commit of main, whoever needs it first (a landing whose scope held the climb starts it after its merge)
+npm run balance:main                                   # nothing to do when local/workflow/main-vX.Y.Z@<sha10>-climb.json is there for origin/main's head
 # after: your branch, the same block and the default flags
 node tools/balance.ts --blocks climb --json local/workflow/<name>-after.json --label "<name> after"
 npm run balance:main -- --compare local/workflow/<name>-after.json
 ```
 
-`npm run integrate -- … --blocks climb` compares its run with the same file before the committed refs. After a catch-up the base is the new version: its own `main-vX.Y.Z-climb.json` (run `balance:main` again if it isn't there).
+`npm run integrate -- … --blocks climb` compares its run with the same file before the committed refs. After a catch-up the base is the new merge-base: its own `main-vX.Y.Z@<sha10>-climb.json` (run `balance:main` again if it isn't there, once `main` is the commit you want).
 
 Any other block, or flags other than the defaults: run the before yourself, on a clean worktree of the base.
 
@@ -71,7 +71,7 @@ One seed of one measure, with and without the suspect, splits a move into its ca
 ## What you never do
 
 - Tune a number to cancel a move. Classic's rules are the reference; a move is reported, with its cause.
-- Pin a new ref. Refs are measured on `main` after a release and pinned only when the owner says so.
+- Pin a new ref. Refs are measured on `main` after a cut and pinned only when the owner says so.
 
 ## The `## Measured` section of notes.md
 
@@ -98,7 +98,8 @@ Per seed where it matters. What moved and why, in one line each. What was not ru
 
 ## Gotchas
 
-- **The plan prints `!! no base run of vX.Y.Z for climb`** → nobody has run the climb on that version yet. Run `npm run balance:main` first; it fails nothing.
+- **The plan prints `!! no base run for climb at this branch's base`** → nobody has run the climb on that commit yet. Run `npm run balance:main` first; it fails nothing.
+- **`!! the base run of climb … predates N commits of main that touch it`** → the nearest base is older than your merge-base and a commit that moves the climb came between: its effect is in the comparison. Measure the base again on the commit you branch from, or say so in `## Measured`.
 - **Two variants give an identical climb** → the climb never reaches the code: it plays a druid or a warrior, so another class shows only through partners. Measure that class with the scratch script of « Probes ».
 - **A « with its real build » figure looks too low** → the block's hero spends no talent points, fields no pet or pays no trainer: it is the floor. Read what the block builds before quoting it.
 - **A heavy block collapses to 0** → often its setup, not the game: its synthetic hero (`repFarmSeed`: a 60 dropped in a zone) lacks a quest or an item the world now asks for. Check what the hero has done and give the setup the gate before reporting the move.
@@ -111,7 +112,7 @@ Per seed where it matters. What moved and why, in one line each. What was not ru
 
 ## Check
 
-1. Both snapshots exist (`local/workflow/<name>-before.json`, `-after.json`, or the version's `main-vX.Y.Z-climb.json`), made with the same blocks, flags and seeds: the two commands differ only by the checkout.
+1. Both snapshots exist (`local/workflow/<name>-before.json`, `-after.json`, or the base's `main-vX.Y.Z@<sha10>-climb.json`), made with the same blocks, flags and seeds: the two commands differ only by the checkout.
 2. `npm run balance:main -- --compare <after.json>` (or the dashboard's « Compare ») prints the differences without an error.
 3. `## Measured` names the base's sha and version, the branch's sha, the blocks, the seeds and the flags; every row says whether it is beyond the noise; every move has its cause in one line, or « within noise »; what was not run is listed with its reason.
 4. No temporary flag or probe is left in the sim: `git status` shows only the change itself.

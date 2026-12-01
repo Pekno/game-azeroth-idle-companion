@@ -32,7 +32,7 @@ npm run check
 npx vitest run tests/unit/assets.test.ts      # PowerShell, upper-case C:\ cwd
 ```
 
-`client.json` and the UI atlas are pictures of the private store, never tracked here: `npm run assets:push` sends them and rewrites `assets.lock.json`, and the lock is what you commit (`docs/commands/assets.md`). Another feature in flight may regenerate them too: on a conflict of the lock take main's, fetch, and run the pixelizer again.
+`client.json` and the UI atlas are pictures of the private store, never tracked here: `npm run assets:push` sends them and rewrites `assets.lock.json`, and the lock is what you commit (`docs/commands/assets.md`). Take the import lock before you start (`npm run import:lock -- take`): `npm run land` refuses a branch that changes `assets.lock.json` without it, so no other feature regenerates the pictures at the same time. It lands first, then the features in flight catch up (the `land` skill); on a conflict of the lock anyway take main's, fetch, and run the pixelizer again.
 
 ## 5. Take the drawn one out
 

@@ -1,0 +1,33 @@
+## Summary
+
+- An issue no longer makes a version. `npm run land` (`tools/workflow/land.ts`) puts a finished `feat/<topic>` branch on `main` as one squash commit with no version: the checks (a clean branch holding `origin/main`, an own fragment, the level, an English title, the import lock), QA's scoped gate (`--gated <sha>` for the pipeline's), one pull request that closes the issue, CI, the land lock (taken by every landing now), the moved-main rule (a `main` that gained game code is caught up with and the gate played again), and `npm run balance:main` after a landing whose scope held the climb or the routes. Its fragment stays in `release/next/`.
+- `npm run release` (`tools/workflow/release.ts`) is the cut, on the owner's command: every fragment `main` holds becomes one version on a branch `release/vX.Y.Z`, with the full gate (check, all the unit tests, the whole e2e) and the full balance report, heavy blocks included, as information (`local/workflow/full-vX.Y.Z.json`, compared with the previous version's). It deletes only the folders it folded, carries `Carried: #a, #b` (never `Closes`), and after the tag sets the milestone and comments « Shipped in » on each carried issue. One cut at a time; the renumbering is gone, a stale version is a hard failure. On a runner: the workflow « Cut a version » (`pipeline-cut.yml`, `tools/pipeline/cut.ts`).
+- The pipeline's sixth stage is Land (`pipe:land`, `tools/pipeline/land.ts`, `land-guard.ts`; no model, the pull request's title is the issue's). Batches are removed (`/batch` is answered as retired, the labels `pipe:release`, `pipe:approved`, `pipe:batch`, `batch` and `batch:<topic>` are deleted by `npm run pipeline -- labels`), and the autopilot is per issue (`/auto`, the label on the issue).
+- Levels: `none`, `fix`, `minor` and `major`, the test of each written once as `LEVELS` in `tools/pipeline/lib.ts`; stated as `LEVEL:` in the spec and the plan, checked at the plan's finish, the build's last step, the review, `land --level` and the cut's bump. No major before 1.0 (`--major --launch` is the 1.0.0 launch).
+- Base runs are named for the commit they measured (`main-v<X.Y.Z>@<sha10>-<blocks>.json`) and picked by the branch's merge-base (exact, stale, legacy); a gate in a job with none measures the merge-base as a side of its own run.
+- `npm run import:lock` (`refs/locks/import`): one import in flight at a time; a landing that touches `world.json` or `assets.lock.json` must hold it. A worktree's fragment is `<topic>-<name>` when `main` already holds `release/next/<name>`.
+- Docs and skills: `CLAUDE.md`, `docs/commands/workflow.md`, `pipeline.md`, `agents.md`, `balance.md`, `assets.md`, `bake.md`, `import-and-pixelize.md`, `test.md` and the decisions page; a new `land` skill, `release` rewritten as the cut's, and `catch-up`, `manager`, `issues`, `gate`, `balance-ab`, `bake`, `client-asset`, `windows-shell` brought in line.
+- **Not yet proven by a real run:** the « Cut a version » workflow itself (a workflow file that is not on the default branch cannot be dispatched); CI and the tag workflow starting from the owner-token merge of a landing and of a cut; a fragment that lands during a cut surviving the cut's squash; the Actions cache keeping the new base names and `full-v*.json`; the release editor on the cut's runner; the previous tag's balance side running on an old tree; the `pipe:gated` marker read back from QA's report; the landing's moved-main loop (exit 10, then the catch-up, the push and the merge); the cut's milestone and « Shipped in » comments.
+
+## Decisions
+
+- Land and cut (the owner, 2026-12-01). On the problem: « each time I add something it comes with a new version, but I feel like it would make more sense to have each individual issues created their own branch(feature, fix, ect...) and then select which one makes it in a version ». On how it is tracked: « Don't file any issues, we'll make it happen here. » (no issue exists for this work).
+- Levels: « We need to define it together and have it applied appropriately by agents taking the issues ». The major's test is « a returning player loses something or must act to keep playing »; he answered « yes, that's the test, no major before 1.0 » and « And then it will probably change to "new content" », so the test lives in one named place (`LEVELS`) and no agent or skill file restates it.
+- Batches: « All batch are done ». Each issue lands on its own; the autopilot moves to the issue.
+- Chosen by the owner from the options put to him: the scoped e2e at a landing and the full e2e at the cut; the full balance report at the cut; an issue closes at its landing and gets its version's milestone at the cut; the stage renamed to Land.
+- A landing that reaches `main` during a cut is not blocked: the cut deletes only the folders it folded and lists « Landed during the cut ». Its code is in the tagged commit and its player lines wait for the next version.
+- An import or a bake stays a session's work and lands with `npm run land`, first, holding the import lock; the features in flight catch up with it.
+- The reversed entries of `docs/design/decisions/tooling-and-workflow.md` (one version per feature, the renumbering of a stale version, the release as the sixth stage, batches) are marked, not deleted.
+
+## Rejected
+
+- Selecting finished, parked branches at release time: a parked branch rots against `main` (`world.json`, the sanitizer list, the pinned fixtures and the pictures' lock cannot be merged, only regenerated), the selected combination was never tested together, and later work cannot build on parked work.
+- The semantic-release tool (bump and changelog from conventional commit subjects): the changelog is French player text written from the fragments by the release editor, and the fragments' headings already carry the bump.
+- Offered to the owner and not chosen: the full e2e at every landing, the heavy balance blocks kept by hand, an issue staying open until the cut, and keeping the name Release for the per-issue stage.
+- Holding the land lock for the whole cut, so that no landing can arrive during it: the gate takes an hour or two and every landing would wait. Instead the cut deletes only what it folded and lists the landings that arrived.
+- Marking big features as majors: an agent cannot check it, and two agents would disagree.
+
+## Measured
+
+- Unit suite: 5,711 tests in 345 files: 5,709 pass and 2 fail, the 2 of `tests/unit/dungeon-routes.test.ts` (Ragefire Chasm) that already fail on `origin/main`; `npm run check` passes.
+- Lines of the eight code steps (`git diff --shortstat origin/main..ce3ae59`): 51 files changed, 4381 insertions(+), 3118 deletions(-) (the new code and its tests included).

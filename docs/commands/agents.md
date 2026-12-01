@@ -2,7 +2,7 @@
 
 Part of the commands' docs (docs/commands.md).
 
-Feature work is done by the **GitHub pipeline** (`docs/commands/pipeline.md`): personas that hand an issue to each other, from its spec to its release, with the owner approving the plan alone (a green QA releases it). This page holds what lives in `.claude/`: the personas' definitions, the manager's skill and the procedures every agent and every session shares.
+Feature work is done by the **GitHub pipeline** (`docs/commands/pipeline.md`): personas that hand an issue to each other, from its spec to its landing on `main`, with the owner approving the plan alone (a green QA lands it); a version is cut apart, on his command. This page holds what lives in `.claude/`: the personas' definitions, the manager's skill and the procedures every agent and every session shares.
 
 Before it (15 to 20 Nov 2026) features were run from one conversation: a manager that started an Opus **feature lead** per feature, each with Sonnet workers in parallel lanes. It built v143 to v157; it was retired when the pipeline could carry a feature to its release (the owner, 2026-11-20: the manager « becomes a thin local dispatcher »), with the `feature-lead` and `lane-builder` agents and the `lanes` skill. The lead's own notes are no longer in the repository (28 Nov 2026): what they taught is in the skills and under « Lessons » below. The manual way (one session per feature, CLAUDE.md's « Starting work ») stays valid, and is still how an import, a bake or a change to the pipeline itself is done.
 
@@ -11,13 +11,13 @@ Before it (15 to 20 Nov 2026) features were run from one conversation: a manager
 | Who | What | Model | Defined in |
 |---|---|---|---|
 | The manager | The conversation the owner talks to, after `/manager`: the board, what waits for him, his answers posted on the issues, the pause, a blocked stage, tickets. Builds nothing, starts no agent. | The session's own | `.claude/skills/manager/SKILL.md` |
-| Game Designer | A feature's spec: the rule, what Classic does, an ASCII mock of every window changed, the questions with a recommendation each. On a batch's autopilot, each stop decided in the owner's place, or handed back to him (`docs/commands/pipeline.md`, « The autopilot »). | Sonnet; Opus to decide | `.claude/agents/game-designer.md` |
+| Game Designer | A feature's spec: the rule, what Classic does, an ASCII mock of every window changed, the questions with a recommendation each. On an issue's autopilot, each stop decided in the owner's place, or handed back to him (`docs/commands/pipeline.md`, « The autopilot »). | Sonnet; Opus to decide | `.claude/agents/game-designer.md` |
 | Planner | The plan a builder follows one step at a time. | Opus | `.claude/agents/planner.md` |
 | Builder | One step of the plan per run, in the issue's worktree, on a hosted runner. | Sonnet | `.claude/agents/builder.md` |
 | Reviewer | The diff against a checklist of the repo's rules. | Haiku | `.claude/agents/reviewer.md` |
-| QA | A bug's repro and proposed fix; after the gates, their output and the screenshots against the spec; a batch's gate, its balance against main with each move attributed to a member. | Sonnet | `.claude/agents/qa.md` |
-| Merger | A rebase stopped on a conflict, in QA's gates, a batch's gate or the release: resolves it keeping both sides' intent, or asks the owner. Started by a script, no stage of its own (`docs/commands/pipeline.md`, « The merge agent »). | Sonnet | `.claude/agents/merger.md` |
-| Release editor | The version's French changelog entry and its English title. | Sonnet | `.claude/agents/release-editor.md` |
+| QA | A bug's repro and proposed fix; after the gates, their output and the screenshots against the spec. | Sonnet | `.claude/agents/qa.md` |
+| Merger | A rebase stopped on a conflict, in QA's gates or the landing: resolves it keeping both sides' intent, or asks the owner. Started by a script, no stage of its own (`docs/commands/pipeline.md`, « The merge agent »). | Sonnet | `.claude/agents/merger.md` |
+| Release editor | A cut's French changelog entry and its English title, from every folded fragment. Started by the « Cut a version » workflow, no stage of its own. | Sonnet | `.claude/agents/release-editor.md` |
 | Researcher | One question about the code, the dump or the client's export, read-only: a session's or the manager's helper, no stage of the pipeline. | Sonnet | `.claude/agents/researcher.md` |
 | The advisors | Before a plan and before an autopilot decision, an opinion each through one lens (stance, pros, cons, risks), and one answer to the others when they disagree; the planner or the Game Designer weighs them and decides. The UX/UI designer, Classic & balance, GitHub & runners, efficiency & performance, the game loop; a script picks up to three by the question (`docs/commands/pipeline.md`, « The advisors »). | Sonnet | `.claude/agents/advisor-<id>.md` |
 | Spiker | One question of fact answered by building the least that answers it, on a throwaway branch `spike/<issue>-<k>`, with screenshots, numbers or tests, for the planner, the Game Designer or the owner who asked (`docs/commands/pipeline.md`, « Spikes »). Started by a script on a runner, time-boxed. | Sonnet | `.claude/agents/spiker.md` |
@@ -34,12 +34,13 @@ A skill is a procedure an agent loads when the task calls for it (`.claude/skill
 | `issues` | The label flow, the body of a bug, a task or a question, permalinks, recording an answer, the audit. | the manager, sessions |
 | `balance-ab` | Before and after on matching bases, real durations, the noise, tracing a move, the `## Measured` table. | the builder, sessions |
 | `gate` | The gate lock, a red gate, what is never skipped without asking. | the manager, sessions |
-| `catch-up` | Rebasing on a moved `main`, the usual conflicts, re-recording fixtures. | sessions, a release that stopped on a rebase |
+| `catch-up` | Rebasing on a moved `main`, the usual conflicts, re-recording fixtures. | sessions, a landing or a cut that stopped on a rebase |
 | `client-asset` | A picture from the client's export: find, preview, map in `ui-spec.ts`, pixelize. | sessions |
 | `bake` | A new sheet from the client's models. | sessions |
 | `spell-fx` | A spell's effect recreated from the client's own spell models: `npm run fx:reference`, the workshop, authoring in `../pixelfx`, wiring by a family or school rule, the owner looking. | sessions |
 | `ui-review` | Playing a spec and reading the screenshots at both widths; the owner's bar for a window. | QA, the builder, sessions |
-| `release` | The three stages, the pull request's description, landing, cleanup. | a session, or the manager when the release stage stopped |
+| `land` | A finished branch on `main` with no version: the checks, the level, a fragment collision, the import lock, the moved-main rule, `--gated`, a landing that stopped. | sessions, the manager when a landing stopped |
+| `release` | The cut: when to cut, the three stages, the French entry and English title, the full balance report, a failed cut's resume, a landing during a cut. | a session, the manager when the cut workflow stopped |
 | `windows-shell` | Which shell runs what on the owner's PC, and what Git Bash and PowerShell 5.1 mangle: scripts, slash commands, CRLF files, junctions, relative paths. | sessions on the PC |
 | `skill-authoring` | How a skill or a persona's definition is written: the description, the body's shape, where a lesson goes, what a new skill is listed in. | sessions |
 
@@ -103,4 +104,4 @@ From the feature leads' own notes (15-17 Nov 2026), kept when their memory folde
 - **A rule that adds a cast or a wait per step can make the hero slower than doing nothing.** #55's road shifts, built « at each walk », cost a druid 7.1 s a step against 5.7 s on foot. → Write the per-step seconds before and after in the plan, and recommend the player's judgement (« only when it pays »).
 - **Edit scripts fail quietly on this checkout's files.** They are CRLF in the working copy, a heredoc through the Bash tool loses its backslashes, and `sed -i` rewrites a file as LF. → Write the script with the Write tool, normalise the line endings, require exactly one match; keep `sed -i` for one-line edits.
 - **A tooling change whose effect is on other branches' integrations** can be shown on a throwaway `feat/<x>-probe` with a comment-only edit of a sim file, integrated from the probe's own worktree; such a change is also a null A/B (no metric may move).
-- **A release blocked after its pull request merged is not a failed landing.** `release --land` could stop after the merge (the main checkout had uncommitted changes and could not fast-forward, #43). The release stage reads the outcome from GitHub: a rerun that finds the version's pull request merged goes straight to the clean-up. → `/go` it; never open a second landing.
+- **A landing blocked after its pull request merged is not a failed one.** The merge could stop after it (the main checkout had uncommitted changes and could not fast-forward, #43, then `release --land`; `land --merge` has the same rule). The land stage reads the outcome from GitHub: a rerun that finds the pull request merged goes straight to the clean-up. → `/go` it; never open a second pull request.

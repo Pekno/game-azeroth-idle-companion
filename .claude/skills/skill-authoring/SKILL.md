@@ -55,7 +55,7 @@ A persona's file is its whole instruction: who it is, what it reads, the rules, 
 1. `.claude/skills/<name>/SKILL.md`, `name` equal to the folder.
 2. Its row in the skills table of `docs/commands/agents.md`, and its name in CLAUDE.md's list of skills.
 3. The « Not for » of each neighbour now names it.
-4. A fragment (`release/next/<name>/`, an empty `changelog.md`: nothing a player sees, so no version).
+4. A fragment (`release/next/<name>/`, an empty `changelog.md`: nothing a player sees).
 
 ## Gotchas
 

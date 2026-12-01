@@ -5,6 +5,7 @@ Part of the commands' docs (docs/commands.md).
 ## `npm run import:cmangos`
 
 `node tools/import-cmangos/index.ts`.
+An import rewrites `world.json`, so its branch holds the import lock first (`npm run import:lock -- take`: one import in flight at a time) and lands first with `npm run land`; the features in flight catch up with it (`docs/commands/workflow.md`).
 `inspect`: tables and row counts of the dump in `local/cmangos/` (the tables it uses marked, those with no data listed).
 `build`: writes the world, `src/content/world.json` (minified; validated with the base first, it stops with the reasons when the config and the dump don't make one), and its diagnostics in `local/import/`: `data-report.txt`, plus `worldmap-check.png` (the zones fitted on the world map picture) when the client's world map tiles are in `local/client/worldmap/world/`, and a `dungeons/<id>-check.png` per dungeon and raid (its route, stops and graveyard over each floor's picture, with the spawns: `local/client/dungeon-maps/floors/<uiMap>.png`);
 the report lists the zones' reputation factions (each with its zones and what a quest gives it on average, the zones without one; each zone's block says its faction and the factions its quests reward), and ends its instances with the item sets kept and each class's Dungeon Set, per dungeon its pieces and what a run drops of them.

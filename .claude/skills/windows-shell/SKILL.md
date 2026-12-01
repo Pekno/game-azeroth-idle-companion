@@ -28,12 +28,12 @@ A session on the owner's machine has two shells, Git Bash and Windows PowerShell
 
 - **`npm test` or a bake fails at once with a path error** → the cwd is the lower-case `c:\…` the Bash tool gives. PowerShell, `Set-Location C:\…`, run it again.
 - **An inline script lost its backslashes** → a heredoc through the Bash tool eats them. Write the script to a file and run the file.
-- **A comment reads `C:/Program Files/Git/batch …`** → Git Bash turned the leading slash of `/batch` into a path. Post slash commands through `--body-file`, or from PowerShell, and read them back.
+- **A comment reads `C:/Program Files/Git/auto …`** → Git Bash turned the leading slash of a command (`/go`, `/auto`) into a path. Post slash commands through `--body-file`, or from PowerShell, and read them back.
 - **A `.ps1` prints mojibake or fails on an accent** → PowerShell 5.1 reads a file without a BOM as ANSI. Save the script as UTF-8 with a BOM.
 - **A repo file's accents turned to garbage** → it went through `Get-Content` and `Set-Content`. Never round-trip a repo file through them; restore it with `git checkout -- <file>`.
 - **A script's `replace` did nothing** → the file is CRLF and the pattern was written with `\n`. Split on the file's own line ending, and require exactly one match.
 - **`sed -i` changed every line of the diff** → it rewrote the file as LF. Keep `sed -i` for one-line edits, or use the Edit tool.
-- **A file appeared in the main checkout** → a relative path. Absolute paths; check `git status` in the main checkout before a release lands.
+- **A file appeared in the main checkout** → a relative path. Absolute paths; check `git status` in the main checkout before a landing or a cut merges.
 - **A junction made from the Bash tool is a folder with a mangled name** → Bash ate the backslashes of `mklink`. Remove it and make it from PowerShell.
 - **Deleting a worktree emptied `node_modules` or `local`** → a recursive delete went through the junction into the shared folder. `cmd /c rmdir <junction>` first, then remove the worktree.
 - **A command received one argument less** → PowerShell dropped an empty argument. Pass such inputs through the environment or a file.
