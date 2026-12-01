@@ -48,7 +48,7 @@ const STORY_OF_STEP = (n: number): string =>
 const BAR = ['bar', 'bar-state', 'stancebar'];
 const FRAMES = ['party-frames', 'power-bar', 'hidden-units', 'polymorph', 'bar-state', 'story-zone', 'story-dungeon'];
 const SELECT = ['story-creation', 'wide', 'save-migration', 'logout'];
-const TRADES = ['trade-window', 'alchemy', 'enchanting', 'emissaries'];
+const TRADES = ['trade-window', 'alchemy', 'enchanting', 'emissaries', 'guild-orders'];
 
 /** The paths that change nothing the game does. */
 export const NOTHING_PATHS: readonly string[] = ['docs/**', '**/*.md', 'release/next/**', 'balance/refs/**', '.github/**', '.gitignore', '.gitattributes'];
