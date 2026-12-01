@@ -9,7 +9,7 @@ import { toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate, type PilotOptions } from '../../src/sim/headless.ts';
-import { canPlay, heroKit, mateLook, perkK, playableClasses, racesFor } from '../../src/sim/hero.ts';
+import { canPlay, heroKit, mateLook, playableClasses, racesFor } from '../../src/sim/hero.ts';
 import { bestSlot, canWear, fitSlots, gearK, isUpgrade, score } from '../../src/sim/items.ts';
 import { runDrops } from '../../src/sim/wishlist.ts';
 import { spawnRoll } from '../../src/sim/loot.ts';
@@ -23,7 +23,7 @@ import { repairBill } from '../../src/sim/forge.ts';
 import { priceK } from '../../src/sim/rep.ts';
 import { gsRefusalChance, gsShortfall } from '../../src/sim/queue.ts';
 import { bandGs, questOpensAt } from '../../src/sim/levels.ts';
-import { PERKS, SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
+import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
@@ -44,6 +44,16 @@ const heroGame = (seed: number, cls: ClassId, race = 'humain', zone?: string) =>
   const save = trainedSave(CONTENT, { name: 'Testeur', race, cls, ...(cls === 'Druide' ? { role: 'heal' as const } : {}) });
   // (In a doll of blues of their level: the zone's fights are the engine's, a bare level-18 hero cannot play them.)
   return new Game({ seed, content: CONTENT, save: zone ? { ...save, zone, level: 18, equipment: dollOf(CONTENT, cls, 18, 'blue') } : save });
+};
+
+/** The world with Regeneration on the troll and Wisp Spirit on the night elf (the real world holds no racials until its import). */
+const racialWorld = {
+  ...CONTENT,
+  racials: {
+    ...CONTENT.racials,
+    troll: [{ id: 20555, name: 'Regeneration', icon: 'x', kind: 'passive' as const, world: { what: 'rest' as const, v: 10 } }],
+    'elfe-de-la-nuit': [{ id: 20585, name: 'Wisp Spirit', icon: 'x', kind: 'passive' as const, world: { what: 'ghostSpeed' as const, v: 75 } }],
+  },
 };
 
 /** Steps until `done` holds (or a game minute passes). */
@@ -390,9 +400,9 @@ describe('zone', () => {
     expect(g.group[0]).toMatchObject({ hp: 100, mana: 100 });
   });
 
-  it('the ghost runs the road from the inn: the length of the walk out, shorter for a night elf', () => {
+  it('the ghost runs the road from the inn: the length of the walk out, shorter with Wisp Spirit', () => {
     const ghostRun = (race: string, walked: number) => {
-      const g = new Game({ content: CONTENT, seed: 3, save: { ...defaultSave(CONTENT), race } });
+      const g = new Game({ content: racialWorld, seed: 3, save: { ...defaultSave(CONTENT), race } });
       g.settings.invitePolicy = 'none';
       Object.assign(g.zone, { phase: 'dead', t: 0, walked });
       g.group[0].hp = 0;
@@ -405,12 +415,12 @@ describe('zone', () => {
     };
     const W = CONFIG.zone.pace.waitMs;
     const walk = CONFIG.zone.inn.walkMs;
-    // A tauren: the default night elf runs back faster (Esprit feu follet).
+    // A tauren: the night elf (with Wisp Spirit) runs back faster.
     expect(ghostRun('tauren', 0)).toBeCloseTo(walk, -2);
     const far = ghostRun('tauren', 8 * W);
     expect(Math.abs(far - (walk + 8 * W))).toBeLessThanOrEqual(2 * CONFIG.tickMs);
     const elf = ghostRun('elfe-de-la-nuit', 8 * W);
-    expect(Math.abs(elf - 0.6 * far)).toBeLessThanOrEqual(3 * CONFIG.tickMs);
+    expect(Math.abs(elf - far / (1 + CONFIG.racials.wispSpirit.ghostSpeedPct / 100))).toBeLessThanOrEqual(3 * CONFIG.tickMs);
   });
 
   it('invitation policy "none" never invites', () => {
@@ -1100,14 +1110,7 @@ describe('hero', () => {
     }
   }, 20_000);
 
-  it('a racial trait only acts for the race that has it', () => {
-    for (const r of CONTENT.races) {
-      const kit = heroKit(CONTENT, 'Druide', r.id);
-      for (const p of PERKS) expect(perkK(kit, p)).toBe(p === r.perk ? CONFIG.perks[p] : 1);
-    }
-  });
-
-  it('racial traits: quicker to rest; no race is tougher, hits harder or richer any more', () => {
+  it('racial traits: Regeneration rests quicker; no race is tougher, hits harder or richer any more', () => {
     // Same zone for every race, so only the trait differs.
     const firstFight = (race: string, content = CONTENT) => {
       // (A level-18 mage in blues: a bare level-1 one dies in Westfall, with no coins to count.)
@@ -1135,7 +1138,7 @@ describe('hero', () => {
 
     // A meal's rate (and the natural rest) go faster, not its points: 10 % a second of 30 % to come, 4 % on top.
     const rested = (race: string) => {
-      const g = heroGame(7, 'Mage', race);
+      const g = new Game({ seed: 7, content: racialWorld, save: trainedSave(racialWorld, { name: 'Testeur', race, cls: 'Mage' }) });
       Object.assign(g.zone, { phase: 'rest', t: 0, meal: { food: { left: 30, rate: 10 }, drink: { left: 0, rate: 0 } } });
       g.group[0].hp = 40;
       for (let t = 0; t < 1000; t += CONFIG.tickMs) g.step();
@@ -1144,14 +1147,14 @@ describe('hero', () => {
     const R = CONFIG.zone.rest;
     expect(rested('humain')[0]).toBeCloseTo(40 + 10 + R.natural, 6);
     expect(rested('humain')[1]).toBeCloseTo(20, 6);
-    expect(rested('mort-vivant')[0]).toBeCloseTo(40 + (10 + R.natural) * CONFIG.perks.rest, 6);
-    expect(rested('troll')[0]).toBeCloseTo(40 + (10 + R.natural) * CONFIG.perks.rest, 6);
-    expect(rested('troll')[1]).toBeCloseTo(30 - 10 * CONFIG.perks.rest, 6);
+    const K = 1 + CONFIG.racials.regeneration.restPct / 100;
+    expect(rested('troll')[0]).toBeCloseTo(40 + (10 + R.natural) * K, 6);
+    expect(rested('troll')[1]).toBeCloseTo(30 - 10 * K, 6);
   });
 
-  it('racial traits: the night elf runs back faster; the orc clears dungeons as any race does', () => {
+  it('racial traits: Wisp Spirit runs back faster; the orc clears dungeons as any race does', () => {
     const ghostRun = (race: string) => {
-      const g = heroGame(3, 'Mage', race, 'zone:40');
+      const g = new Game({ seed: 3, content: racialWorld, save: { ...trainedSave(racialWorld, { name: 'Testeur', race, cls: 'Mage' }), zone: 'zone:40', level: 18, equipment: dollOf(racialWorld, 'Mage', 18, 'blue') } });
       g.settings.invitePolicy = 'none';
       Object.assign(g.zone, { phase: 'dead', t: 0, outing: 4 });
       g.group[0].hp = 0;
@@ -1159,7 +1162,7 @@ describe('hero', () => {
       for (; t < MIN && g.zone.phase === 'dead'; t += CONFIG.tickMs) g.step();
       return t;
     };
-    expect(ghostRun('elfe-de-la-nuit')).toBeCloseTo(ghostRun('humain') * CONFIG.perks.ghost, -2);
+    expect(ghostRun('elfe-de-la-nuit')).toBeCloseTo(ghostRun('humain') / (1 + CONFIG.racials.wispSpirit.ghostSpeedPct / 100), -2);
 
     // Same seeds, same strangers, same first pack: only the trait differs.
     const firstFight = (race: string) => {

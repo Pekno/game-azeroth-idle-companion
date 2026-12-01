@@ -276,8 +276,10 @@ describe('the walk on the road', () => {
 describe('the ghost run', () => {
   const Z = CONFIG.zone;
   const walked = 6 * Z.pace.waitMs;
+  // The real world holds no racials until its import: the night elf gets Wisp Spirit here.
+  const content = { ...CONTENT, racials: { ...CONTENT.racials, 'elfe-de-la-nuit': [{ id: 20585, name: 'Wisp Spirit', icon: 'x', kind: 'passive' as const, world: { what: 'ghostSpeed' as const, v: 75 } }] } };
   const wiped = (race: string) => {
-    const g = new Game({ content: CONTENT, seed: 4, save: trainedSave(CONTENT, { name: 'Testeur', race, cls: 'Druide' }) });
+    const g = new Game({ content, seed: 4, save: trainedSave(content, { name: 'Testeur', race, cls: 'Druide' }) });
     g.settings.invitePolicy = 'none';
     Object.assign(g.zone, { phase: 'dead', t: 0, walked });
     for (const m of g.group) m.hp = 0;
@@ -289,9 +291,9 @@ describe('the ghost run', () => {
     expect(ghostBackPx(g)).toBeCloseTo((Z.inn.walkMs + walked) * ROAD_SPEED, 6);
   });
 
-  for (const [race, k] of [['humain', 1], ['elfe-de-la-nuit', 0.6]] as const) {
+  for (const [race, k] of [['humain', 1], ['elfe-de-la-nuit', 1 / (1 + CONFIG.racials.wispSpirit.ghostSpeedPct / 100)]] as const) {
     for (const chunk of [20, 80, 160]) {
-      it(`${race} runs at the walk's pace${k < 1 ? ' over 0.6' : ''}, in steps of ${chunk} ms`, () => {
+      it(`${race} runs at the walk's pace${k < 1 ? ' with Wisp Spirit' : ''}, in steps of ${chunk} ms`, () => {
         const g = wiped(race);
         const dist = ghostRoadMs(g) * ROAD_SPEED;
         const run = ghostRunMs(g);

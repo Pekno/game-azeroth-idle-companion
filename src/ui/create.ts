@@ -15,7 +15,7 @@ import {
 import type { ClassId, Gender, Role } from '../sim/types.ts';
 import { GENDERS, ROLES } from '../sim/types.ts';
 import { bindBars, frameArt, scrollPart, setFramed, syncBars } from './frame.ts';
-import { $, esc, imPx, frameImg, link, RL } from './kit.ts';
+import { $, esc, frameImg, link, RL } from './kit.ts';
 
 /*
  * The character creation screen (race, gender, class, name), laid out like the client's: a column of races per faction, the
@@ -135,7 +135,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
     const facIc = fac && crest(fac.id);
     const facLine = fac ? `<div class="cfacline">${facIc ? `<img src="${facIc}" alt="">` : ''}${esc(fac.name)}</div>` : '';
     return `<div class="cin">${esc(raceName(race, state.gender))}</div>${facLine}<div class="cdesc">${esc(race.desc)}</div>
-<div class="cperk">${imPx('raidStar')} <b>${esc(race.perkName)}</b> · ${esc(race.perkDesc)}</div>
+
 <div class="mdiv"></div>
 <div class="cin" style="color:${col}">${esc(className(content, state.cls, state.gender))}</div><div class="cdesc">${esc(def.desc)}</div>
 <div class="crow"><span class="ck">Rôle</span><span class="croles" role="radiogroup" aria-label="Rôle">${ROLES.map(medal).join('')}</span></div>

@@ -111,10 +111,6 @@ export const ROLL_POLICIES: readonly RollPolicy[] = ['manual', 'fair', 'aggressi
 export type LootPolicy = 'all' | 'keep' | 'manual';
 export const LOOT_POLICIES: readonly LootPolicy[] = ['all', 'keep', 'manual'];
 
-/** Racial traits the engine knows; each race of the base picks one. Values are in CONFIG.perks. */
-export type PerkKind = 'rep' | 'damage' | 'rest' | 'gold' | 'fight' | 'wipe' | 'dungeon' | 'ghost';
-export const PERKS: readonly PerkKind[] = ['rep', 'damage', 'rest', 'gold', 'fight', 'wipe', 'dungeon', 'ghost'];
-
 /** The hero's gender, chosen at creation: it picks the face and how class and race names agree. */
 export type Gender = 'm' | 'f';
 export const GENDERS: readonly Gender[] = ['m', 'f'];

@@ -1,4 +1,4 @@
-import type { ClassId, PerkKind } from '../../sim/types.ts';
+import type { ClassId } from '../../sim/types.ts';
 
 export interface RaceDef {
   id: string;
@@ -10,10 +10,6 @@ export interface RaceDef {
   /** The classes this race can play, the genre's pairs (no night elf mage). Missing: every playable class. */
   classes?: ClassId[];
   desc: string;
-  /** Engine-known racial trait; its value is in CONFIG.perks. */
-  perk: PerkKind;
-  perkName: string;
-  perkDesc: string;
   /** The texts of the race's racials (Classic's, in the world's `racials`): `spell` the English name, `short` the label under its icon (14 characters at most), `text` the one-line effect. */
   racials: Array<{ spell: string; short: string; text: string }>;
   /** Its mounts' names at the stables, the first (level 40) and the epic one (level 60). Missing: « Monture », « Monture épique ». */

@@ -10,7 +10,7 @@ import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { blowHook, deathWear } from './forge.ts';
 import { addContact, changeRenown, disloyal, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRun, policyRecruits, quitGuild, recruitBlock, renownRefusal, runFailed, sharedXp, stays, xpSplit } from './guild.ts';
-import { perkK } from './hero.ts';
+import { cannibalizeHp, ghostSpeedK, restK } from './racial-world.ts';
 import { pointsAt } from './talents.ts';
 import { isCosmetic, makeItem, type ItemSource } from './items.ts';
 import { changePatience, spawnRoll } from './loot.ts';
@@ -1447,7 +1447,7 @@ function restStep(g: Game, dt: number): void {
   const r = g.run!;
   const R = CONFIG.zone.rest;
   const s = dt / 1000;
-  const perk = perkK(g.hero, 'rest');
+  const perk = restK(g);
   const fast = s * R.perSecond;
   const slow = s * R.natural * perk;
   const seats = raidMates(r);
@@ -1456,7 +1456,7 @@ function restStep(g: Game, dt: number): void {
   const casting = (m: Mate): boolean => r.mends.some((x) => x.by === m);
   const heroCasts = r.mends.some((x) => x.by.me);
   const food = heroCasts ? 0 : mealBite(r.meal, 'food', perk, s);
-  const life = food + slow;
+  const life = food + slow + cannibalizeHp(g, dt, seats.find((m) => m.me)?.hp ?? 100);
   const mana = (heroCasts ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
   for (const m of seats) {
     const own = m.me ? life : casting(m) ? 0 : fast;
@@ -1703,7 +1703,7 @@ export function runStep(g: Game, dt: number): void {
     case 'ghost': {
       const G = r.ghost!;
       // The ghost runs faster for the ghost racial trait, and on a mount (mount.ts).
-      if (moveTo(r, G.pts[G.k], ((D.speed.ghost * dt) / 1000 / perkK(g.hero, 'ghost')) * mountK(g))) {
+      if (moveTo(r, G.pts[G.k], ((D.speed.ghost * dt) / 1000 * ghostSpeedK(g)) * mountK(g))) {
         G.k++;
         if (G.k >= G.pts.length) {
           r.mode = 'rez';

@@ -19,7 +19,7 @@ import { DOLL_SLOTS } from '../sim/types.ts';
 import { frameClose, frameTitle, ringImg } from './frame.ts';
 import { CONFIG } from '../sim/config.ts';
 import { repRank } from '../sim/rep.ts';
-import { artImg, at, cap, cbx, esc, imPx, FACTION_COLOR, factionCrest, FRAME_K, frameImg, gsColor, MASTERY_TIP, modelSprite, POWER_HOW, POWER_NAME, QC, rankPerks, repBar, RL, SLOT_LABEL, standingText, tier, wearCls } from './kit.ts';
+import { artImg, at, cap, cbx, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, gsColor, MASTERY_TIP, modelSprite, POWER_HOW, POWER_NAME, QC, rankPerks, repBar, RL, SLOT_LABEL, standingText, tier, wearCls } from './kit.ts';
 import { mountName } from '../sim/mount.ts';
 import { exaltedWith, factionById, factionPoints, knownFactions, ofName, reputationRank, tabardName } from '../sim/reputation.ts';
 import { collectionOf, collectionZones, type Collection } from '../sim/rares.ts';
@@ -263,7 +263,6 @@ export function charFramed(app: App, f: Art): string {
   const p = g.player;
   const A = f.areas;
   const col = classColor(g.content, p.cls);
-  const race = g.hero.race;
   const glow = artImg(art('slotHighlight'), 'bhl');
   const slots = DOLL_SLOTS.map((k) => (k === 'tabard' && !p.equipment.tabard && p.tabard ? repTabardSlot(g, p.tabard, A[k], glow) : dollSlot(g, k, A[k], glow))).join('');
   // The hero as the scenes draw them, zoomed, where the game shows its model, over the racial's lines and the checkbox.
@@ -276,7 +275,7 @@ export function charFramed(app: App, f: Art): string {
     frameClose('wChar', A.close) +
     `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>` +
     slots +
-    `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}<div class="cperkl">${imPx('raidStar')} <b>${esc(race.perkName)}</b> : ${esc(race.perkDesc)}</div>${roleLine(g)}${autoEquip(g, true)}</div>` +
+    `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}${roleLine(g)}${autoEquip(g, true)}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${statsBlock(g)}</div>` +
     // The Dungeon Set (from 60, `showsSet`) and the reputations beside the sheet, in the dialog's border: the frame has no room for them.
     `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${factionsBlock(g, collectionLine(g))}${buffsBlock(g)}</div>`

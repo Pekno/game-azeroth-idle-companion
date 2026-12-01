@@ -17,56 +17,48 @@
       "id": "humain", "name": "Humain", "nameF": "Humaine", "faction": "alliance", "mounts": ["Cheval bai", "Destrier bai rapide"], "mountDisplays": [2404, 14583],
       "classes": ["Guerrier", "Paladin", "Voleur", "Prêtre", "Mage", "Démoniste"],
       "desc": "Le peuple de Hurlevent : tenace, adaptable, et toujours prêt à négocier une alliance de plus.",
-      "perk": "rep", "perkName": "Diplomatie", "perkDesc": "Tes gains de réputation augmentent de 25 %.",
       "racials": [{ "spell": "Diplomacy", "short": "Réput. +10 %", "text": "Tes gains de réputation auprès des factions augmentent de 10 %." }, { "spell": "The Human Spirit", "short": "Esprit +5 %", "text": "Ton Esprit augmente de 5 %." }, { "spell": "Sword Specialization", "short": "Épées +5", "text": "Compétence des épées et des épées à deux mains +5." }, { "spell": "Mace Specialization", "short": "Masses +5", "text": "Compétence des masses et des masses à deux mains +5." }]
     },
     {
       "id": "nain", "name": "Nain", "nameF": "Naine", "faction": "alliance", "mounts": ["Bélier gris", "Bélier gris rapide"], "mountDisplays": [2736, 14576], "pet": { "name": "Ice Claw Bear", "family": "Ours", "display": 8840 },
       "classes": ["Guerrier", "Paladin", "Chasseur", "Voleur", "Prêtre"],
       "desc": "Forgerons et explorateurs de Forgefer, aussi solides que la montagne qu’ils ont creusée.",
-      "perk": "damage", "perkName": "Forme de pierre", "perkDesc": "Tu subis 10 % de dégâts en moins en zone.",
       "racials": [{ "spell": "Stoneform", "short": "Peau de pierre", "text": "Actif : immunité au poison, aux maladies et aux saignements et armure +10 %, lancé dès qu’ils te touchent." }, { "spell": "Gun Specialization", "short": "Fusils +5", "text": "Compétence des armes à feu +5." }, { "spell": "Frost Resistance", "short": "Givre +10", "text": "Résistance au givre +10." }]
     },
     {
       "id": "elfe-de-la-nuit", "name": "Elfe de la nuit", "nameF": "Elfe de la nuit", "faction": "alliance", "mounts": ["Sabre-de-nuit rayé", "Sabre-de-givre rapide"], "mountDisplays": [6448, 14331], "pet": { "name": "Nightsaber Stalker", "family": "Félin", "display": 14318 }, "forms": { "bear": 2281, "cat": 892, "travel": 918, "moonkin": 15374 },
       "classes": ["Guerrier", "Chasseur", "Voleur", "Prêtre", "Druide"],
       "desc": "Gardiens des forêts de Kalimdor, silencieux sous la lune et patients depuis des millénaires.",
-      "perk": "ghost", "perkName": "Esprit feu follet", "perkDesc": "Tes courses de fantôme sont 40 % plus courtes.",
       "racials": [{ "spell": "Quickness", "short": "Esquive +1 %", "text": "Ta chance d’esquiver augmente de 1 %." }, { "spell": "Nature Resistance", "short": "Nature +10", "text": "Résistance à la nature +10." }, { "spell": "Wisp Spirit", "short": "Feu follet", "text": "En fantôme, tu cours 75 % plus vite." }]
     },
     {
       "id": "gnome", "name": "Gnome", "nameF": "Gnome", "faction": "alliance", "mounts": ["Mécanotrotteur rouge", "Mécanotrotteur vert rapide"], "mountDisplays": [9473, 14374],
       "classes": ["Guerrier", "Voleur", "Mage", "Démoniste"],
       "desc": "Petits génies de la mécanique, chassés de Gnomeregan mais jamais à court d’idées.",
-      "perk": "wipe", "perkName": "Maître de l’évasion", "perkDesc": "Tu subis 15 % de dégâts en moins en donjon.",
       "racials": [{ "spell": "Escape Artist", "short": "Évasion", "text": "Actif : te libère des entraves et des ralentissements, lancé dès que tu es entravé." }, { "spell": "Expansive Mind", "short": "Intell. +5 %", "text": "Ton Intelligence augmente de 5 %." }, { "spell": "Arcane Resistance", "short": "Arcanes +10", "text": "Résistance aux arcanes +10." }]
     },
     {
       "id": "orc", "name": "Orc", "nameF": "Orque", "faction": "horde", "mounts": ["Loup des bois", "Loup des bois rapide"], "mountDisplays": [247, 14575], "pet": { "name": "Prairie Wolf", "family": "Loup", "display": 1100 },
       "classes": ["Guerrier", "Chasseur", "Voleur", "Chaman", "Démoniste"],
       "desc": "Guerriers fiers d’Orgrimmar, forgés par l’exil, qui ne reculent devant aucune mêlée.",
-      "perk": "dungeon", "perkName": "Fureur sanguinaire", "perkDesc": "Tu fais 11 % de dégâts en plus en donjon.",
       "racials": [{ "spell": "Blood Fury", "short": "Fureur", "text": "Actif : puissance d’attaque augmentée 15 s et soins reçus −50 %, lancé contre les boss." }, { "spell": "Hardiness", "short": "Étourd. −25 %", "text": "Durée des étourdissements subis −25 %." }, { "spell": "Command", "short": "Familier +5 %", "text": "Les dégâts de ton familier augmentent de 5 %." }, { "spell": "Axe Specialization", "short": "Haches +5", "text": "Compétence des haches et des haches à deux mains +5." }]
     },
     {
       "id": "mort-vivant", "name": "Mort-vivant", "nameF": "Morte-vivante", "faction": "horde", "mounts": ["Cheval squelette rouge", "Cheval de guerre squelette vert"], "mountDisplays": [10670, 10720],
       "classes": ["Guerrier", "Voleur", "Prêtre", "Mage", "Démoniste"],
       "desc": "Les Réprouvés, revenus de la mort et libres de leur volonté, qui ne gaspillent rien.",
-      "perk": "rest", "perkName": "Cannibalisme", "perkDesc": "Tu récupères 25 % plus vite quand tu te reposes.",
       "racials": [{ "spell": "Will of the Forsaken", "short": "Volonté", "text": "Actif : te libère de la peur, du charme et du sommeil, lancé dès qu’ils te touchent." }, { "spell": "Cannibalize", "short": "Cannibalisme", "text": "Après un combat, rends 7 % de ta vie toutes les 2 s pendant 10 s (une fois toutes les 2 min)." }, { "spell": "Shadow Resistance", "short": "Ombre +10", "text": "Résistance à l’ombre +10." }]
     },
     {
       "id": "tauren", "name": "Tauren", "nameF": "Taurène", "faction": "horde", "mounts": ["Kodo brun", "Grand kodo brun"], "mountDisplays": [11641, 14578], "pet": { "name": "Adult Plainstrider", "family": "Haut-trotteur", "display": 1220 }, "forms": { "bear": 2289, "cat": 8571, "travel": 918, "moonkin": 15375 },
       "classes": ["Guerrier", "Chasseur", "Chaman", "Druide"],
       "desc": "Chasseurs paisibles des plaines de Mulgore, imposants et d’une force tranquille.",
-      "perk": "fight", "perkName": "Choc martial", "perkDesc": "Tes combats en zone durent 8 % de moins.",
       "racials": [{ "spell": "War Stomp", "short": "Choc martial", "text": "Actif : étourdit les ennemis proches 2 s, lancé pour interrompre un sort." }, { "spell": "Endurance", "short": "Vie +5 %", "text": "Ta vie maximale augmente de 5 %." }, { "spell": "Cultivation", "short": "Herbor. +15", "text": "Herboristerie +15." }, { "spell": "Nature Resistance", "short": "Nature +10", "text": "Résistance à la nature +10." }]
     },
     {
       "id": "troll", "name": "Troll", "nameF": "Trollesse", "faction": "horde", "mounts": ["Raptor émeraude", "Raptor bleu rapide"], "mountDisplays": [4806, 14339], "pet": { "name": "Bloodtalon Scythemaw", "family": "Raptor", "display": 1959 },
       "classes": ["Guerrier", "Chasseur", "Voleur", "Prêtre", "Chaman", "Mage"],
       "desc": "Chasseurs et mystiques de la tribu Sombrelance, qui se relèvent de presque tout.",
-      "perk": "rest", "perkName": "Régénération", "perkDesc": "Tu récupères 25 % plus vite quand tu te reposes.",
       "racials": [{ "spell": "Berserking", "short": "Berserker", "text": "Actif : hâte de 10 à 30 % selon la vie perdue, lancé contre les boss." }, { "spell": "Regeneration", "short": "Régén. +10 %", "text": "Ta vie se régénère 10 % plus vite quand tu te reposes." }, { "spell": "Beast Slaying", "short": "Bêtes +5 %", "text": "Tes dégâts contre les bêtes augmentent de 5 %." }, { "spell": "Throwing Weapon Specialization", "short": "Jet +5", "text": "Compétence des armes de jet +5." }, { "spell": "Bow Specialization", "short": "Arcs +5", "text": "Compétence des arcs +5." }]
     }
   ],
