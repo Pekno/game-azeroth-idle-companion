@@ -51,9 +51,14 @@ describe('the night', () => {
   it('says one gold line when it opens, and ends with the window', () => {
     const g = guildOf();
     plan(g, 1);
+    g.takeEvents();
     clock(g, at(1) - 5 * 60_000);
+    const lines = (): string[] => g.takeEvents().filter((e) => e.type === 'chat').map((e) => JSON.stringify((e as { segs: unknown }).segs));
+    const opened = lines().filter((l) => l.includes('se connect') && l.includes(raid.name));
+    expect(opened).toHaveLength(1);
     clock(g, at(1));
     expect(g.night).not.toBeNull();
+    expect(lines().filter((l) => l.includes('se connect'))).toHaveLength(0);
     clock(g, at(1) + 4 * 3600_000);
     expect(g.night).toBeNull();
   });
