@@ -206,7 +206,8 @@ function finishOrder(g: Game, o: CraftOrder, m: GuildMember, r: RecipeDef): void
 export function ordersStep(g: Game, dt: number): void {
   const orders = g.player.craftOrders;
   if (!orders.some((o) => o.state === 'cast')) return;
-  for (const o of orders) {
+  // (A copy: finishing an order in the Town delivers at once, which can remove rows of the list.)
+  for (const o of [...orders]) {
     if (o.state !== 'cast') continue;
     const m = g.member(o.member);
     const r = recipeById(g.content, o.recipe);
