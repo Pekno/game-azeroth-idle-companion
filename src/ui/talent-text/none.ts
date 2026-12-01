@@ -46,7 +46,6 @@ export const TALENT_WHAT: Readonly<Record<string, string>> = {
   'Improved Sprint': 'Sprint a une chance de supprimer les effets de ralentissement et d’immobilisation.',
   'Improved Wing Clip': 'Ta Coupure d’ailes a une chance d’immobiliser la cible.',
   'Intensity': 'Te donne une chance de ne pas être retardé quand tu subis des dégâts en incantant un sort de zone de Destruction.',
-  'Iron Will': 'Augmente tes chances de résister aux étourdissements et aux charmes.',
   'Lasting Judgement': 'Augmente la durée de tes Jugements de la Lumière et de Sagesse.',
   'Lightwell': 'Invoque une Fontaine de lumière que les membres du groupe utilisent pour se soigner.',
   'Martyrdom': 'Quand tu subis des dégâts, tu as une chance d’incanter sans être retardé ni interrompu pendant un moment.',
@@ -62,8 +61,6 @@ export const TALENT_WHAT: Readonly<Record<string, string>> = {
   'Tactical Mastery': 'Tu conserves une partie de ta rage quand tu changes de posture.',
   'Totemic Mastery': 'Tes totems agissent sur une zone plus large.',
   'Trap Mastery': 'Réduit les chances que tes pièges soient résistés.',
-  'Unbreakable Will': 'Augmente tes chances de résister aux étourdissements et aux peurs.',
-  'Unyielding Faith': 'Augmente tes chances de résister aux peurs et aux désorientations.',
 };
 
 /**
