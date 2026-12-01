@@ -776,7 +776,8 @@ class FightImpl implements Fight {
     if (!c || !u.alive || this.over) return;
     const pct = (u.hp / u.stats.hpMax) * 100;
     if (u.ranged && !u.ranged.off && c.ranged?.meleeBelow !== undefined && pct <= c.ranged.meleeBelow) { u.ranged.off = true; this.modeCheck(u); }
-    if (c.flee !== undefined && !u.fled && pct <= c.flee) this.startFlee(u);
+    // (Not while a run is on, a fear's included: the run keeps its own end, and the next hit crosses the threshold again.)
+    if (c.flee !== undefined && !u.fled && pct <= c.flee && (u.fleeUntil ?? 0) <= this.now) this.startFlee(u);
   }
 
   /**
@@ -784,14 +785,14 @@ class FightImpl implements Fight {
    * swings and casts stop like a stun's. It keeps its threat and keeps taking hits (the party chases it); no random number.
    */
   private startFlee(u: Unit, until?: number): void {
-    // A fear on a monster is a flee for the aura's length: the same window and roll, no `fled` (the life threshold's flee is still to come).
+    // A fear on a monster is a flee for the aura's length: the same window and roll, no `fled` (the life threshold's flee is its own, once per fight).
     const feared = until !== undefined;
     const running = (u.fleeUntil ?? 0) > this.now;
     if (!feared) u.fled = true;
     const end = feared ? until : this.now + K.creature.fleeMs;
     u.fleeUntil = running ? Math.max(u.fleeUntil as number, end) : end;
     if (running) {
-      // (Already running: a later fear only lengthens the run; the old end event no longer matches `fleeUntil` and is dropped.)
+      // (Already running: a later fear only lengthens the run; the old end event finds `fleeUntil` later and is dropped.)
       if (u.escaped) u.awayUntil = u.fleeUntil;
       this.sched(u.fleeUntil, 'fleeEnd', u);
       return;
@@ -829,7 +830,7 @@ class FightImpl implements Fight {
 
   /** The flee is over: it reads its mode, picks up its casts (the swing chains wake by themselves, blocked()) and its victim. */
   private onFleeEnd(u: Unit): void {
-    if (!u.alive || this.over || (u.fleeUntil ?? 0) > this.now) return;
+    if (!u.alive || this.over || u.fleeFrom === undefined || (u.fleeUntil ?? 0) > this.now) return;
     u.fleeFrom = undefined;
     if (u.escaped && u.away) this.awayEnd(u);
     if (u.escaped && (u.reinforce ?? 0) > 0) {

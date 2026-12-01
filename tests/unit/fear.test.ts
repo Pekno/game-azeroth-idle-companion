@@ -133,9 +133,20 @@ describe('Fear makes a monster run', () => {
     expect(t.fleeUntil).toBe(f.now);
     expect(t.fleeFrom).toBeUndefined();
     expect(t.away).toBeFalsy();
+    const before = f.log.length;
     f.advance(f.now + FEAR.durationMs + 1000);
     expect(t.fleeFrom).toBeUndefined();
     expect(t.away).toBeFalsy();
+    expect(f.log.slice(before).filter((r) => r.kind === 'reinforce' || r.kind === 'flee')).toHaveLength(0);
+  });
+
+  it('a life-threshold flee during a fear leaves its end alone, and a dispel still brings it back', () => {
+    const { f, t } = feared();
+    const end = t.fleeUntil!;
+    t.creature = { ...t.creature!, flee: 100 };
+    (f as unknown as { lowLife(u: Unit): void }).lowLife(t);
+    expect(t.fleeUntil).toBe(end);
+    expect(t.fled).toBeUndefined();
   });
 
   it('a monster killed in the window never escapes', () => {
@@ -164,6 +175,7 @@ describe('Fear makes a monster run', () => {
     const eff = FEAR.effects[0];
     (f as unknown as Record<string, (...x: unknown[]) => void>).addAura(tough('x'), p, FEAR, 0, eff, 0);
     expect(p.fleeUntil).toBeUndefined();
+    expect(p.stunnedUntil).toBeGreaterThan(f.now);
   });
 });
 
@@ -176,9 +188,10 @@ describe('Psychic Scream on monsters', () => {
     pr.rotation = [{ line: 'Psychic Scream', spell: PS, cond: 'always' } as Resolved];
     f.advance(3000);
     const running = mobs.filter((m) => m.fleeFrom !== undefined || m.escaped !== undefined);
-    expect(running.length).toBeGreaterThan(0);
+    expect(running).toHaveLength(3);
     for (const m of running) { expect(m.stunnedUntil).toBe(0); expect(m.fled).toBeUndefined(); }
-    expect(recs(f, 'flee').length).toBe(running.length);
+    expect(recs(f, 'flee')).toHaveLength(3);
+    expect(new Set(recs(f, 'flee').map((r) => r.to)).size).toBe(3);
   });
 });
 
