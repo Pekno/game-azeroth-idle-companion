@@ -26,7 +26,7 @@ import { stats } from './report.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, FARM_HOURS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
   avg, sum, halfwayLevel, classGearHero, classGearZone, climbRates, dungeonLines, gearClasses, guildPriceRows, gearHero, gearProbe, heroGame, raidGame, guildPrices, itemsAll, itemsText, lifeText, lowRaresZone, makeDoll, mealHero, milestoneText, minPerLevel, n, pct, perHour, raceFor, range, reachText, repText, rosterText, sinksText, tableZones,
-  type BossesResult, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
+  type BossesResult, type CalendarNight, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
@@ -939,6 +939,35 @@ export const BLOCKS: BlockDef[] = [
         }
       });
       out.series({ key: 'traits.goodByRank', label: "Strangers with a good trait, by the hero's rank (the finder's)", unit: 'share', xLabel: 'rank', x: rates.map((_, i) => i + 1), y: rates.map((r) => r.good) });
+    },
+  },
+  {
+    id: 'calendar',
+    title: 'Raid night presence',
+    flags: ['seeds'],
+    needs: (c) => (c.content.raids.some((r) => r.name === 'Molten Core') ? ['calendar'] : []),
+    render(c, raws, out) {
+      if (!c.content.raids.some((r) => r.name === 'Molten Core')) return;
+      const nights = aggregate<CalendarNight[]>(c, 'calendar', raws);
+      const mean = (f: (n: CalendarNight) => number[]) => avg(nights.flatMap(f));
+      out.line(`The guild calendar's raid night (Molten Core, the raid block's guild of 40 at ${CONFIG.levels.max}, each member with their own tags, pace and toggles, loyalty 60; ${nights.length} seeds, each sampled every 10 min over the ${CONFIG.calendar.windowMs / 3_600_000} h of a night): the members online and the raid's roster, with no event, inside a first event of the week and inside a second one`);
+      for (const [key, name, f] of [['unplanned', 'no event', (n: CalendarNight) => n.unplanned], ['planned', 'first event', (n: CalendarNight) => n.planned], ['second', 'second event', (n: CalendarNight) => n.second]] as const) {
+        const online = mean((n) => f(n).online), guild = mean((n) => f(n).guild), strangers = mean((n) => f(n).strangers), score = mean((n) => f(n).score);
+        out.line(`  ${name.padEnd(13)} ${online.toFixed(1)} of 40 online · guild seats ${guild.toFixed(1)} · strangers ${strangers.toFixed(1)} · readiness ${pct(score)}`);
+        out.row(otherRef(key, name), () => {
+          out.metric(`calendar.${key}.online`, `Raid night, ${name}: guild members online`, online, { unit: 'members', col: 'online', headline: key === 'planned' });
+          out.metric(`calendar.${key}.guild`, `Raid night, ${name}: guild seats of the raid`, guild, { unit: 'seats', col: 'guild seats' });
+          out.metric(`calendar.${key}.strangers`, `Raid night, ${name}: strangers in the raid`, strangers, { unit: 'seats', col: 'strangers' });
+          out.metric(`calendar.${key}.score`, `Raid night, ${name}: readiness score`, score, { unit: 'share', col: 'score' });
+        });
+      }
+      const first = avg(nights.map((n) => n.signups.first)), second = avg(nights.map((n) => n.signups.second)), planned = avg(nights.map((n) => n.signups.secondPlanned));
+      out.line(`  sign-ups (the raid's count: the hero and the signed-up members): first event ${first.toFixed(1)} · second event ${second.toFixed(1)} when its night opens (${planned.toFixed(1)} counted when it is planned, the first one still ahead)`);
+      out.row(otherRef('signups', 'Sign-ups'), () => {
+        out.metric('calendar.signups.first', 'Sign-ups of the week\'s first event', first, { unit: 'players', col: 'first event' });
+        out.metric('calendar.signups.second', 'Sign-ups of the week\'s second event, when its night opens', second, { unit: 'players', col: 'second event' });
+        out.metric('calendar.signups.secondPlanned', 'Sign-ups of the week\'s second event, as counted when it is planned', planned, { unit: 'players', col: 'second, planned' });
+      });
     },
   },
   {
