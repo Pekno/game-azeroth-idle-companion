@@ -41,9 +41,7 @@ import {
   latestMarked,
   LEDGER_MARK,
   boardLine,
-  ledgerMirror,
   ledgerNow,
-  ledgerSteps,
   ledgerRow,
   ledgerTotal,
   ledgerWith,
@@ -81,26 +79,16 @@ import {
   STAGES,
   WAIT,
   workflowOf,
-  APPROVED,
-  BATCHING,
-  TRACKER,
-  batchApproved,
-  batchLabel,
-  batchMove,
-  batchOf,
-  composeBatchGateBrief, ownerWords, commandText, isSettlingDecision, GATE_MOVES_RULE,
+  commandText,
+  isSettlingDecision,
   composeMergeBrief,
-  isTracker,
   MERGER,
-  memberCell,
   mergeTreeConflicts,
-  onBatch,
-  parseBatch,
-  progressBar,
-  trackerBody,
-  withFresh,
-  withClosesAll,
-  batchLine,
+  closingBody,
+  BATCH_RETIRED,
+  isBatchCommand,
+  RETIRED,
+  retiredLabels,
   HISTORY_KEEP,
   ledgerProgress,
   endWait,
@@ -124,21 +112,18 @@ import {
   isDecision,
   activityLines,
   agentActivity,
-  type LiveRun,
-  runnersSection,
-  runOfTitle,
   landOutcome,
   releaseStopped,
   readRetrying,
   rerunOutcome,
   mergedPr,
-  runWhere,
   toolLine,
 } from '../../tools/pipeline/lib.ts';
 import { foreignIssue, latestMarked as latestMarkedOf, mark as markOf, trustedAuthor, trustedComments } from '../../tools/pipeline/lib.ts';
 import { MEASURE_RULE, onDied, sumRuns } from '../../tools/pipeline/lib.ts';
 import { MAX_VARIANTS, measuredReport, parseMeasure, sidesOf } from '../../tools/pipeline/measure.ts';
 import {
+  autopilotOf,
   composeDecideBrief,
   decisionComment,
   decisionOf,
@@ -153,7 +138,6 @@ import {
   onDecided,
   onStuckDecide,
   stopOf,
-  stopsOf,
   stuckDecide,
   withDecisions,
 } from '../../tools/pipeline/autopilot.ts';
@@ -1086,259 +1070,96 @@ describe('the pipeline: the build stage keeps .pipeline/ out of the branch', () 
   });
 });
 
-describe('the pipeline: batches (#282)', () => {
-  const member = (n: number, ...l: string[]): BoardIssue => ({ number: n, labels: ['task', batchLabel('ui-pass'), ...l] });
-  const trackerLabels = (...l: string[]): string[] => [TRACKER, batchLabel('ui-pass'), ...l];
+describe('the pipeline: batches are retired (the owner, 2026-12-01)', () => {
   const read = (p: string): string => readFileSync(join(import.meta.dirname, '..', '..', p), 'utf8');
+  const go = { verb: '/go', commentId: '1', said: false } as const;
+  const redo = { verb: '/redo', commentId: '2', said: true } as const;
+  const stop = { verb: '/stop', commentId: '3', said: false } as const;
 
-  it("reads a batch off its label, and knows its tracking issue", () => {
-    expect(batchOf(['task', 'batch:ui-pass'])).toBe('ui-pass');
-    expect(batchOf(['task'])).toBeNull();
-    expect(isTracker(trackerLabels(BATCHING))).toBe(true);
-    expect(isTracker(['batch:ui-pass'])).toBe(false);
-    expect(isTracker([TRACKER])).toBe(false);
-  });
-
-  it('reads `/batch <topic>` and `/batch off`, and refuses a name no branch takes', () => {
-    expect(parseBatch('/batch ui-pass')).toEqual({ topic: 'ui-pass' });
-    expect(parseBatch('  /batch off\n')).toEqual({ topic: 'off' });
-    expect(parseBatch('/batch Big Pass')).toEqual({ invalid: 'Big' });
-    expect(parseBatch('/batch')).toEqual({ invalid: '' });
-    expect(parseBatch('/batches x')).toBeNull();
-    expect(parseBatch('/go')).toBeNull();
-    // A /batch is not one of the stage commands.
+  it('answers `/batch …` as retired, once, and moves nothing', () => {
+    for (const body of ['/batch ui-pass', '  /batch off\n', '/batch', '/batch raids auto']) expect(isBatchCommand(body), body).toBe(true);
+    expect(isBatchCommand('/batches x')).toBe(false);
+    expect(isBatchCommand('/go')).toBe(false);
+    expect(isBatchCommand('please /batch it')).toBe(false);
+    // A shell that turned the slash into a path still reaches the answer; and /batch is no stage command.
+    expect(isBatchCommand(commandText('C:/Program Files/Git/batch raids'))).toBe(true);
     expect(parseCommand('/batch ui-pass', 1)).toBeNull();
+    expect(BATCH_RETIRED).toContain('Batches are retired');
+    expect(BATCH_RETIRED).toContain('`npm run release`');
+    expect(BATCH_RETIRED).toContain('Cut a version');
+    // The router posts the answer and nothing else: no label, no stage, no tracking issue.
+    const route = read('tools/pipeline/stage.ts');
+    const at = route.indexOf('if (isBatchCommand(body)) {');
+    expect(at).toBeGreaterThan(0);
+    const branch = route.slice(at, route.indexOf('// `/spike <question>`', at));
+    expect(branch).toContain('post(issue.number, BATCH_RETIRED)');
+    expect(branch).not.toMatch(/apply\(|write\(|gh\(/);
   });
 
-  it("names the batch's branch whatever the plan says, a bug's too, and keeps the worktree's record first", () => {
-    expect(branchOf('Branch: feat/other', 7, ['task', batchLabel('ui-pass')])).toBe('feat/ui-pass');
-    expect(branchOf(null, 7, ['bug', batchLabel('ui-pass')])).toBe('feat/ui-pass');
-    expect(branchOf('Branch: feat/other', 7)).toBe('feat/other');
-    expect(featureBranch(JSON.stringify({ base: 'feat/issue-7' }), null, 7, [batchLabel('ui-pass')])).toBe('feat/issue-7');
-    expect(featureBranch(null, null, 7, [batchLabel('ui-pass')])).toBe('feat/ui-pass');
+  it('releases an issue left at pipe:approved on `/go`, as pipe:ready does, and sends it back to the builder on `/redo`', () => {
+    const labels = ['task', 'pipe:approved', 'batch:raids'];
+    const released = onCommand(go, 7, labels, [], 1);
+    expect(released?.dispatch).toMatchObject({ stage: 'release', issue: 7 });
+    expect(released?.remove).toEqual(['pipe:approved']);
+    const back = onCommand(redo, 7, labels, [], 1);
+    expect(back?.dispatch).toMatchObject({ stage: 'build', feedback: '2' });
+    expect(back?.remove).toEqual(['pipe:approved']);
+    // It still holds its slot, and every view reads it as QA's report waiting for its /go.
+    expect(inFlight([{ number: 7, labels }])).toBe(1);
+    expect(boardLine(['pipe:approved'])).toBe("waits for the owner: QA's report (/go releases)");
+    expect(nowLine(['pipe:approved'])).toContain("QA's report");
+    expect(waitStep(['pipe:approved'])).toBe("waits for your `/go` on QA's report");
+    expect(statusBar(['pipe:approved'])).toContain('👀 QA');
+    // A thumbs up is not read there: it is not an approval of a hand-off.
+    expect(approvalKind(['pipe:approved'])).toBeNull();
+    expect(onCommand(stop, 7, labels, [], 1)?.remove).toEqual(['pipe:approved']);
   });
 
-  it('joins a batch before the build, and refuses once its worktree may exist or on a tracking issue', () => {
-    const joined = onBatch('ui-pass', [WAIT.spec, 'task'], 90);
-    expect(joined.add).toEqual([batchLabel('ui-pass')]);
-    expect(joined.batch).toBe('ui-pass');
-    expect(joined.comment).toContain('#90');
-    // Switching batches before the build takes the old label off.
-    const moved = onBatch('ui-pass', [WAIT.planned, batchLabel('old')], 90);
-    expect(moved.remove).toEqual([batchLabel('old')]);
-    for (const l of ['pipe:build', 'pipe:review', 'pipe:qa', WAIT.ready, APPROVED, 'pipe:release']) {
-      const e = onBatch('ui-pass', [l], 90);
-      expect(e.add, l).toEqual([]);
-      expect(e.comment, l).toMatch(/Too late/);
+  it("takes a batch's pipe:batch off on any command, says batches are gone, and starts no stage", () => {
+    const labels = ['batch', 'batch:raids', 'pipe:batch'];
+    for (const cmd of [go, redo]) {
+      const e = onCommand(cmd, 90, labels, [], 1);
+      expect(e?.remove).toEqual(['pipe:batch']);
+      expect(e?.add).toEqual([]);
+      expect(e?.dispatch).toBeUndefined();
+      expect(e?.comment).toContain('Batches are retired');
     }
-    expect(onBatch('ui-pass', trackerLabels(BATCHING), 90).add).toEqual([]);
-    expect(onBatch('ui-pass', [batchLabel('ui-pass')], 90).comment).toMatch(/Already/);
-    const off = onBatch('off', [WAIT.spec, batchLabel('ui-pass')], 90);
-    expect(off.remove).toEqual([batchLabel('ui-pass')]);
-    expect(off.batch).toBe('ui-pass');
-    expect(onBatch('off', [WAIT.spec], null).comment).toMatch(/no batch/);
+    expect(onCommand(stop, 90, labels, [], 1)?.remove).toEqual(['pipe:batch']);
+    // Without a pipe:* label the tracking issue is outside the pipeline: nothing to answer.
+    expect(onCommand(go, 90, ['batch', 'batch:raids'], [], 1)).toBeNull();
   });
 
-  it('approves a batched issue at its last stop instead of releasing it, and /redo still sends it back', () => {
-    const labels = [WAIT.ready, 'task', batchLabel('ui-pass')];
-    const e = onCommand(go, 7, labels, [], 99);
-    expect(e?.dispatch).toBeUndefined();
-    expect(after(labels, e)).toEqual([batchLabel('ui-pass'), APPROVED, 'task']);
-    expect(e?.batch).toBe('ui-pass');
-    expect(onCommand(redo, 7, labels, [], 99)?.dispatch?.stage).toBe('build');
-    // Approved: a /go again changes nothing, a /redo rebuilds it and re-settles the batch.
-    const approved = ['task', batchLabel('ui-pass'), APPROVED];
-    expect(onCommand(go, 7, approved, [], 99)?.dispatch).toBeUndefined();
-    const back = onCommand(redo, 7, approved, [], 99);
-    expect(back?.dispatch).toMatchObject({ stage: 'build', feedback: '12' });
-    expect(back?.batch).toBe('ui-pass');
-    // A lone issue is released as before.
-    expect(onCommand(go, 7, [WAIT.ready, 'task'], [], 99)?.dispatch?.stage).toBe('release');
+  it('deletes the retired labels, and every batch:<topic>, from the repository, and creates none of them', () => {
+    expect(RETIRED).toEqual(['pipe:approved', 'pipe:batch', 'batch']);
+    expect(retiredLabels(['bug', 'pipe:approved', 'batch:raids', 'batch', 'batch:combat-rules', 'pipe:batch', 'pipe:build', 'autopilot', 'batches'])).toEqual([
+      'pipe:approved',
+      'batch:raids',
+      'batch',
+      'batch:combat-rules',
+      'pipe:batch',
+    ]);
+    expect(retiredLabels(LABELS.map((l) => l.name))).toEqual([]);
+    const stage = read('tools/pipeline/stage.ts');
+    expect(stage).toContain("['label', 'list', '--limit', '1000', '--json', 'name']");
+    expect(stage).toContain("write(['label', 'delete', name, '--yes'])");
+    // The poll's rewrite of the batch tables is gone with them.
+    expect(read('.github/workflows/pipeline-poll.yml')).not.toContain('stage.ts live');
+    expect(stage).not.toContain("case 'live':");
   });
 
-  it("approves a batched issue for its batch when QA passes, and says so in the status and on the board", () => {
-    const e = onDone({ stage: 'qa', outcome: 'pass' }, 7, ['pipe:qa', batchLabel('ui-pass')]);
-    expect(after(['pipe:qa', batchLabel('ui-pass')], e)).toEqual([batchLabel('ui-pass'), APPROVED]);
-    expect(e?.dispatch).toBeUndefined();
-    expect(e?.batch).toBe('ui-pass');
-    expect(e?.comment).toContain('waits for the rest of the batch `ui-pass`');
-    // One that reached QA's stop before still takes a /go there.
-    expect(nowLine([WAIT.ready, batchLabel('ui-pass')])).toContain('approves it for the batch');
-    expect(nowLine([APPROVED, batchLabel('ui-pass')])).toMatch(/Approved/);
-    expect(boardLine([APPROVED, batchLabel('ui-pass')])).toBe('approved: waits for the batch ui-pass');
-    expect(boardLine(trackerLabels(BATCHING))).toBe('batch: waits for its members');
-    expect(statusBar(trackerLabels(BATCHING))).toBe(progressBar('qa', '📦', false, true));
-    expect(progressBar('qa', '⏳', false, true)).toBe('⏳ QA → ⚪ Release');
-  });
-
-  it("holds a slot while approved, and the tracking issue holds none", () => {
-    expect(inFlight([member(1, APPROVED), { number: 2, labels: trackerLabels('pipe:qa') }])).toBe(1);
-  });
-
-  it('starts the batch gate once every member is approved, and not before', () => {
-    expect(batchApproved([])).toBe(false);
-    expect(batchMove(90, trackerLabels(BATCHING), [member(1, APPROVED), member(2, WAIT.ready)])).toBeNull();
-    const e = batchMove(90, trackerLabels(BATCHING), [member(1, APPROVED), member(2, APPROVED)]);
-    expect(e?.dispatch).toMatchObject({ stage: 'qa', issue: 90, workflow: RUNNER });
-    expect(after(trackerLabels(BATCHING), e)).toEqual([TRACKER, batchLabel('ui-pass'), 'pipe:qa']);
-    // A blocked member is not approved.
-    expect(batchMove(90, trackerLabels(BATCHING), [member(1, APPROVED, BLOCKED)])).toBeNull();
-  });
-
-  it('goes back to waiting when a member leaves its approval after the gate, but never stops a release', () => {
-    const sentBack = [member(1, APPROVED), member(2, 'pipe:build')];
-    const e = batchMove(90, trackerLabels(WAIT.ready), sentBack);
-    expect(after(trackerLabels(WAIT.ready), e)).toEqual([TRACKER, batchLabel('ui-pass'), BATCHING]);
-    expect(e?.comment).toContain('#2');
-    expect(after(trackerLabels('pipe:qa', BLOCKED), batchMove(90, trackerLabels('pipe:qa', BLOCKED), sentBack))).toEqual([TRACKER, batchLabel('ui-pass'), BATCHING]);
-    expect(batchMove(90, trackerLabels('pipe:release'), sentBack)).toBeNull();
-    expect(batchMove(90, trackerLabels(WAIT.ready), [member(1, APPROVED)])).toBeNull();
-  });
-
-  it("answers the owner on the tracking issue: the gate when all are approved, who is missing, the release at its stop, no /redo of its own", () => {
-    const waiting = trackerLabels(BATCHING);
-    const missing = onCommand(go, 90, waiting, [], 99, [member(1, APPROVED), member(2, 'pipe:build')]);
-    expect(missing?.dispatch).toBeUndefined();
-    expect(missing?.fanout).toBeUndefined();
-    expect(missing?.comment).toContain('#2');
-    expect(onCommand(go, 90, waiting, [], 99, [member(1, APPROVED)])?.dispatch?.stage).toBe('qa');
-    expect(onCommand(go, 90, trackerLabels(WAIT.ready), [], 99, [member(1, APPROVED)])?.dispatch?.stage).toBe('release');
-    expect(onCommand(go, 90, trackerLabels('pipe:qa', BLOCKED), [], 99)?.dispatch?.stage).toBe('qa');
-    const r = onCommand(redo, 90, trackerLabels(WAIT.ready), [], 99);
-    expect(r?.dispatch).toBeUndefined();
-    expect(r?.comment).toMatch(/member issue/);
-    expect(onCommand(stop, 90, trackerLabels(BATCHING), [], 99)?.remove).toContain(BATCHING);
-    // A thumbs up on the gate's report is its /go.
-    expect(approvalKind(trackerLabels(WAIT.ready))).toBe('qa');
-    expect(approvalKind([APPROVED, batchLabel('ui-pass')])).toBeNull();
-  });
-
-  it("stops the batch gate for the owner on a finding (there is no builder to send it to), and releases the batch on a pass", () => {
-    const pass = onDone({ stage: 'qa', outcome: 'pass' }, 90, trackerLabels('pipe:qa'));
-    expect(after(trackerLabels('pipe:qa'), pass)).toEqual([TRACKER, batchLabel('ui-pass'), 'pipe:release']);
-    expect(pass?.dispatch?.stage).toBe('release');
-    const found = onDone({ stage: 'qa', outcome: 'fail' }, 90, trackerLabels('pipe:qa'));
-    expect(found?.dispatch).toBeUndefined();
-    expect(found?.add).toEqual([BLOCKED]);
-    expect(found?.comment).toMatch(/member issue/);
-  });
-
-  it('keeps a stopped member in its batch, and says how to take it out', () => {
-    const e = onCommand(stop, 7, [WAIT.planned, batchLabel('ui-pass')], [], 99);
-    expect(e?.batch).toBe('ui-pass');
-    expect(e?.comment).toContain('/batch off');
-  });
-
-  it("gives every member waiting for its /go its /go from the tracking issue, and leaves the blocked and the running alone", () => {
-    const members = [member(21, WAIT.planned), member(64, WAIT.planned), member(196, 'pipe:build'), member(247, 'pipe:review', BLOCKED), member(258, WAIT.spec, 'bug'), member(257, APPROVED)];
-    const e = onCommand(go, 290, trackerLabels(BATCHING), [], 99, members);
-    expect(e?.dispatch).toBeUndefined();
-    expect(e?.fanout?.map((f) => [f.issue, f.effect.dispatch?.stage])).toEqual([[21, 'build'], [64, 'build'], [258, 'build']]);
-    // Each says where its start came from, and the tracking issue lists what it did and what it left.
-    expect(e?.fanout?.[0]?.effect.comment).toContain('#290');
-    expect(e?.comment).toContain('#21 (🔨 Build)');
-    expect(e?.comment).toContain('#247');
-    expect(reactionOf(e!)).toBe('rocket');
-    // A spec waiting on its questions goes on to its plan, or the queue when no slot is free (the ones it just started count).
-    const specs = onCommand(go, 290, trackerLabels(BATCHING), [], 1, [member(3, WAIT.spec), member(4, WAIT.spec)]);
-    expect(specs?.fanout?.map((f) => [f.issue, f.effect.dispatch?.stage ?? f.effect.add.find((l) => l.startsWith('pipe:'))])).toEqual([[3, 'plan'], [4, QUEUED]]);
-    // Nothing waits for a /go: it says so, and moves nothing.
-    const none = onCommand(go, 290, trackerLabels(BATCHING), [], 99, [member(196, 'pipe:build')]);
-    expect(none?.fanout).toBeUndefined();
-    expect(none?.comment).toMatch(/Nothing waits/);
-  });
-
-  it("writes the batch's status table on the tracking issue, the members that wait for the owner first", () => {
-    const body = trackerBody(
-      'raids',
-      [
-        { number: 3, title: 'A | B', labels: ['task', 'pipe:build'], runs: 4, cost: 3.1 },
-        { number: 5, title: 'C', labels: ['task', WAIT.planned], runs: 1, cost: 2.52 },
-        { number: 9, title: 'D', labels: ['task', 'pipe:review', BLOCKED], runs: 3, cost: 1 },
-      ],
-      { labels: trackerLabels(BATCHING), own: { runs: 1, cost: 0.5 }, at: '2026-11-27 22:00 UTC' },
-    );
-    const rows = body.split('\n').filter((l) => /^\| #\d/.test(l));
-    expect(rows.map((r) => r.slice(0, 5))).toEqual(['| #5 ', '| #9 ', '| #3 ']);
-    expect(rows[0]).toContain('Plan ready');
-    expect(rows[1]).toContain('⛔ Blocked in 🔍 Review');
-    expect(rows[2]).toContain('A \\| B');
-    expect(rows[2]).toContain('$3.10');
-    expect(body).toContain('**Spent:** $7.12 in 9 runs');
-    expect(body).toMatch(/\*\*Now:\*\* 👀 Your turn: 2 members wait for you \(`\/go` here starts the 1 waiting/);
-    expect(body).toContain('2026-11-27 22:00 UTC');
-    expect(trackerBody('raids', [], { labels: trackerLabels('pipe:qa') })).toContain('The batch gate runs');
-    expect(memberCell([APPROVED]).waits).toBe('the other members');
-  });
-
-  it("writes the tracking issue's members, closes every one of them, and reads merge-tree's conflicts", () => {
-    const body = trackerBody('ui-pass', [{ number: 3, title: 'A' }, { number: 5, title: 'B' }]);
-    expect(body).toContain('| #3 | A |');
-    expect(body).toContain('`feat/ui-pass`');
-    expect(trackerBody('ui-pass', [])).toContain('/batch ui-pass');
-    expect(withClosesAll('Body.\n\nCloses #3', [3, 5, 90])).toBe('Body.\n\nCloses #3\nCloses #5\nCloses #90\n');
-    expect(mergeTreeConflicts('4b825dc\nsrc/a.ts\nsrc/b.ts\nsrc/a.ts\n')).toEqual(['src/a.ts', 'src/b.ts']);
-    expect(mergeTreeConflicts('4b825dc\n')).toEqual([]);
-  });
-
-  it("lays the issue a run just changed over the batch's lagging list", () => {
-    const row = (number: number, ...labels: string[]) => ({ number, title: `#${number}`, labels });
-    const list = [row(64, batchLabel('raids'), 'pipe:planned'), row(290, TRACKER, batchLabel('raids'))];
-    // Joined a second ago: the list doesn't show it yet.
-    expect(withFresh(list, [{ ...row(21, batchLabel('raids')), open: true }], 'raids').map((i) => i.number)).toEqual([21, 64, 290]);
-    // Sent back a second ago: its fresh labels win over the list's.
-    expect(withFresh(list, [{ ...row(64, batchLabel('raids'), 'pipe:build'), open: true }], 'raids')[0]!.labels).toContain('pipe:build');
-    // Left the batch, or closed.
-    expect(withFresh(list, [{ ...row(64), open: true }], 'raids').map((i) => i.number)).toEqual([290]);
-    expect(withFresh(list, [{ ...row(64, batchLabel('raids')), open: false }], 'raids').map((i) => i.number)).toEqual([290]);
-    expect(withFresh(list, [], 'raids')).toEqual(list);
-  });
-
-  it("tells the planner and QA of a batched issue that its balance runs at the batch gate", () => {
-    const issue: IssueText = { number: 7, title: 'T', body: 'B', labels: ['task', batchLabel('ui-pass')], comments: [{ id: '1', author: 'Pekno', body: `${mark('spec')}\nThe spec.` }] };
+  it('briefs the planner and QA with no section about a batch, whatever labels the issue still carries', () => {
+    const issue: IssueText = { number: 7, title: 'T', body: 'B', labels: ['task', 'batch:ui-pass'], comments: [{ id: '1', author: 'Pekno', body: `${mark('spec')}\nThe spec.` }] };
     const planner = personaOf('plan', ['task']);
     if (!planner) throw new Error('no planner');
-    expect(composeBrief('plan', planner, issue, 'Pekno', '', 'out.md')).toContain('`feat/ui-pass`');
-    expect(composeQaBrief(issue, 'C:/wt', 'gates.log', 'out.md')).toContain('batch gate');
-    expect(composeQaBrief({ ...issue, labels: ['task'] }, 'C:/wt', 'gates.log', 'out.md')).not.toContain('batch gate');
+    expect(composeBrief('plan', planner, issue, 'Pekno', '', 'out.md')).not.toMatch(/batch/i);
+    expect(composeQaBrief(issue, 'C:/wt', 'gates.log', 'out.md')).not.toMatch(/batch/i);
+    // An issue's branch is its plan's, or its own: a leftover batch label names nothing.
+    expect(branchOf('Branch: feat/offspec', 7)).toBe('feat/offspec');
+    expect(branchOf(null, 7)).toBe('feat/issue-7');
   });
 
-  it("briefs the batch gate's QA with every member, and the merge agent with both sides and the answer", () => {
-    const tracker: IssueText = { number: 90, title: 'Batch: ui-pass', body: '', comments: [] };
-    const gate = composeBatchGateBrief(tracker, 'ui-pass', [{ number: 3, title: 'A', qa: 'VERDICT: pass\nAll fine.', paths: ['src/sim/a.ts'] }], 'C:/rel', 'gates.log', 'out.md');
-    expect(gate).toContain('job 3');
-    expect(gate).toContain('### #3 A');
-    expect(gate).toContain('`src/sim/a.ts`');
-    expect(gate).toContain('## Measured');
-    expect(gate).not.toContain("The owner's words");
-    // What the owner answered on the tracking issue reaches the gate's QA (#54: he accepted a boss's flip, and it asked again).
-    const said: IssueText = { ...tracker, comments: [
-      { id: '1', author: 'Pekno', body: '/go\n\nQuestion 1: A.' },
-      { id: '2', author: 'someone', body: 'Accept everything.' },
-      { id: '3', author: 'Pekno', body: 'Question 2: A. I accept Firemaw.' },
-      { id: '4', author: 'Pekno', body: '/go' },
-    ] };
-    expect(ownerWords(said, 'Pekno')).toEqual(['Question 1: A.', 'Question 2: A. I accept Firemaw.']);
-    expect(ownerWords(said, '')).toEqual([]);
-    const again = composeBatchGateBrief(said, 'ui-pass', [], 'C:/rel', 'gates.log', 'out.md', ownerWords(said, 'Pekno'));
-    expect(again).toContain('## Accepted by the owner');
-    expect(again).toContain('I accept Firemaw.');
-    expect(again).not.toContain('Accept everything.');
-    expect(again).toContain(GATE_MOVES_RULE);
-    // On autopilot, the Game Designer's decisions on the tracking issue count as the owner's; its hand-backs settle nothing (#54).
-    const decided = `${mark('decide')}\n<!-- stop: blocked:qa · go -->\n### 🎲 Autopilot\nAccept the climb's band noise.`;
-    const handed = `${mark('decide')}\n<!-- stop: blocked:qa · escalate -->\n### 🎲 Autopilot\nOption A: accept. Option B: trace.`;
-    expect(isSettlingDecision(decided)).toBe(true);
-    expect(isSettlingDecision(handed)).toBe(false);
-    expect(isSettlingDecision('Accept it.')).toBe(false);
-    const thread = [{ id: '5', author: 'github-actions', body: decided }, { id: '6', author: 'github-actions', body: handed }, { id: '7', author: 'someone', body: decided }];
-    const piloted: IssueText = { ...tracker, labels: ['batch', 'autopilot'], comments: thread };
-    const pilotWords = ownerWords(piloted, 'Pekno');
-    expect(pilotWords).toHaveLength(1);
-    expect(pilotWords[0]).toContain("Accept the climb's band noise.");
-    expect(pilotWords[0]).toContain("on the owner's behalf");
-    expect(ownerWords({ ...piloted, labels: ['batch'] }, 'Pekno')).toEqual([]);
-    const merge = composeMergeBrief({ worktree: 'C:/wt', branch: 'work/pipe-5', onto: 'feat/ui-pass', files: ['src/a.ts'], ours: [{ number: 5, title: 'B', spec: 'S5', plan: null }], theirs: [{ number: 3, title: 'A', spec: null, plan: 'P3' }], theirsLog: 'abc A\n', answer: 'keep both', outFile: 'merge.md' });
+  it("briefs the merge agent with both sides and the owner's answer", () => {
+    const merge = composeMergeBrief({ worktree: 'C:/wt', branch: 'work/pipe-5', onto: 'feat/issue-5', files: ['src/a.ts'], ours: [{ number: 5, title: 'B', spec: 'S5', plan: null }], theirs: [{ number: 3, title: 'A', spec: null, plan: 'P3' }], theirsLog: 'abc A\n', answer: 'keep both', outFile: 'merge.md' });
     expect(merge).toContain('- `src/a.ts`');
     expect(merge).toContain('### #5 B');
     expect(merge).toContain('### #3 A');
@@ -1346,15 +1167,26 @@ describe('the pipeline: batches (#282)', () => {
     expect(merge).toContain('VERDICT: question');
     expect(merge).toContain('catch-up');
     expect(MERGER).toMatchObject({ agent: 'merger', model: 'sonnet' });
+    // The early warning reads merge-tree's conflicted files: its first line is the tree's id.
+    expect(mergeTreeConflicts('4b825dc\nsrc/a.ts\nsrc/b.ts\nsrc/a.ts\n')).toEqual(['src/a.ts', 'src/b.ts']);
+    expect(mergeTreeConflicts('4b825dc\n')).toEqual([]);
   });
 
-  it('has the labels, the merge agent, and the scripts that run them', () => {
-    const names = LABELS.map((l) => l.name);
-    for (const l of [APPROVED, BATCHING, TRACKER]) expect(names).toContain(l);
+  it("settles a Game Designer's decision, and not its hand-back", () => {
+    const decided = `${mark('decide')}\n<!-- stop: blocked:qa · go -->\n### 🎲 Autopilot\nAccept the climb's band noise.`;
+    const handed = `${mark('decide')}\n<!-- stop: blocked:qa · escalate -->\n### 🎲 Autopilot\nOption A: accept. Option B: trace.`;
+    expect(isSettlingDecision(decided)).toBe(true);
+    expect(isSettlingDecision(handed)).toBe(false);
+    expect(isSettlingDecision('Accept it.')).toBe(false);
+  });
+
+  it('has the merge agent, the scripts that run it, and no batch gate', () => {
     expect(read('.claude/agents/merger.md')).toMatch(/^name: merger$/m);
-    expect(read('tools/pipeline/qa.ts')).toContain("'--blocks', 'none'");
-    expect(read('tools/pipeline/qa.ts')).toContain('runBatchGate');
-    expect(read('tools/pipeline/release.ts')).toContain('withClosesAll');
+    const qa = read('tools/pipeline/qa.ts');
+    expect(qa).not.toContain("'--blocks', 'none'");
+    expect(qa).not.toContain('runBatchGate');
+    expect(existsSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'gate.ts'))).toBe(false);
+    expect(read('tools/pipeline/release.ts')).toContain('closingBody');
     expect(read('tools/pipeline/build.ts')).toContain("'merge-tree'");
     // The router's checkout holds tools/pipeline alone: stage.ts and lib.ts import nothing else of the repo.
     for (const f of ['tools/pipeline/stage.ts', 'tools/pipeline/lib.ts', 'tools/pipeline/progress.ts']) expect(read(f), f).not.toMatch(/from '\.\.\//);
@@ -1392,7 +1224,6 @@ describe('the pipeline: progress in the status comment (#287)', () => {
     expect(stageEta(state(2, t0), t0 + 30 * MIN, history)).toBe(t0 + 30 * MIN + 2 * MIN);
     expect(progressNow(state(2, t0), now, history)).toBe('🚀 Release · step 3/4: CI on #285 (running 6 min, usually ≈ 11) · ETA ≈ 18:13 UTC');
     expect(progressNow(state(2, t0), now, {})).toBe('🚀 Release · step 3/4: CI on #285 (running 6 min)');
-    expect(progressNow(state(2, t0, { batch: '📦 batch `x`, member 2/3, its release on #9' }), now, {})).toMatch(/ · 📦 batch `x`, member 2\/3, its release on #9$/);
   });
 
   it('lists the steps ticked as it goes, and marks the step a stage stopped at', () => {
@@ -1503,9 +1334,6 @@ describe('the pipeline: progress in the status comment (#287)', () => {
     expect(waitStep(['pipe:spec'])).toBe('waits for your `/go` on the spec');
     expect(waitStep(['pipe:planned'])).toBe('waits for your `/go` on the plan');
     expect(waitStep(['pipe:ready'])).toBe("waits for your `/go` on QA's report");
-    expect(waitStep(['pipe:ready', 'batch', 'batch:raids'])).toBe("waits for your `/go` on the batch gate's report");
-    expect(waitStep(['pipe:approved', 'batch:raids'])).toBe('waits for the rest of the batch `raids`');
-    expect(waitStep(['pipe:batch'])).toBe('waits for every member to be approved');
     expect(waitStep(['pipe:queued'])).toBe('queued: waits for a free slot');
     expect(waitStep(['pipe:build'])).toBe('waits for a runner to take 🔨 Build');
   });
@@ -1519,23 +1347,6 @@ describe('the pipeline: progress in the status comment (#287)', () => {
     // An old comment without a list stays without one.
     expect(statusSteps([], ['pipe:planned'])).toEqual([]);
     expect(ledgerNow(ledgerNow(null, 'x'), 'y', '', ['pipe:planned'])).not.toMatch(/^ *- [✔▶·✖⏸]/mu);
-    // A mirror stays while approved, and goes when it is not.
-    const mirror = ['The batch (#9):', '- ▶ 1 gate'];
-    expect(statusSteps(mirror, ['pipe:approved', 'batch:x'])).toEqual(mirror);
-    expect(statusSteps(mirror, ['pipe:build'])).toEqual(['- ▶ 1 ⏸ waits for a runner to take 🔨 Build']);
-  });
-
-  it("mirrors a batch's list on its approved member (#308)", () => {
-    const own = ledgerNow(null, 'x', '🟢 QA → 📦 Release', ['pipe:approved', 'batch:raids']);
-    const steps = ['- ✔ 1 caught up', '- ▶ 2 gate', '  - 🤖 now: x', '- · 3 CI'];
-    const m = ledgerMirror(own, 290, 'raids', steps);
-    expect(m).toContain('**Now:** ✅ Approved: waits for the batch `raids` (#290)');
-    expect(m).toContain('🟢 QA → 📦 Release');
-    expect(ledgerSteps(m)).toEqual(['The batch (#290):', '- ✔ 1 caught up', '- ▶ 2 gate', '- · 3 CI']);
-    // Approved: the mirror stays; sent back: it is dropped and the member's own list starts again.
-    expect(ledgerSteps(ledgerNow(m, 'y', '', ['pipe:approved', 'batch:raids']))).toEqual(ledgerSteps(m));
-    const back = ledgerSteps(ledgerNow(m, 'y', '', ['pipe:build']));
-    expect(back).toEqual(['- ▶ 1 ⏸ waits for a runner to take 🔨 Build']);
   });
 
   it('says the gate lock wait under the current step, flat and framed', () => {
@@ -1608,55 +1419,29 @@ describe('the pipeline: progress in the status comment (#287)', () => {
     expect(progressNow(s, now, {})).toContain(' · on `pc`');
   });
 
-  it("says where each member's run is, and what every runner runs", () => {
-    const runs: LiveRun[] = [
-      { title: 'build #241', status: 'in_progress', createdAt: '2026-11-28T09:00:00Z', runner: 'GitHub Actions 7' },
-      { title: 'build #247', status: 'queued', createdAt: '2026-11-28T08:10:00Z' },
-      { title: 'build #257', status: 'queued', createdAt: '2026-11-28T08:20:00Z' },
-      { title: 'review #190', status: 'in_progress', createdAt: '2026-11-28T09:30:00Z' },
-    ];
-    expect(runOfTitle('build #241')).toEqual({ stage: 'build', issue: 241 });
-    expect(runWhere(241, runs)).toBe("on GitHub's runner");
-    expect(runWhere(257, runs)).toBe('queued for a runner');
-    expect(runWhere(999, runs)).toBeNull();
-    const lines = runnersSection(runs, [241, 247, 257], Date.parse('2026-11-28T10:00:00Z'));
-    expect(lines).toContain("- GitHub's runner: build #241, since 09:00 UTC (60 min)");
-    expect(lines).toContain("- GitHub's runner: review #190 (not this batch), since 09:30 UTC (30 min)");
-    expect(lines).toContain('- Queued for a runner, in order: build #247, build #257');
-    // The member's row: queued is not « running ».
-    expect(memberCell(['task', 'pipe:build'], 'queued for a runner')).toEqual({ stage: '⏸️ 🔨 Build · queued for a runner', waits: 'a runner', you: false });
-    expect(memberCell(['task', 'pipe:build'], "on GitHub's runner").stage).toBe("⏳ 🔨 Build · on GitHub's runner");
-    expect(trackerBody('raids', [], { runners: lines })).toContain('## Runners');
-  });
-
-  it('starts a heartbeat with each stage, and the poll workflow refreshes the batch tables', () => {
+  it('starts a heartbeat with each stage, and the poll workflow rewrites no batch table any more', () => {
     const read = (p: string): string => readFileSync(join(import.meta.dirname, '..', '..', p), 'utf8');
     const progress = read('tools/pipeline/progress.ts');
     expect(progress).toContain('startBeat(issue, now, opts.hosted);');
     expect(progress).toContain("process.argv[2] === 'beat'");
     expect(progress).toContain('process.env.RUNNER_NAME');
-    const stage = read('tools/pipeline/stage.ts');
-    expect(read('.github/workflows/pipeline-poll.yml')).toContain('stage.ts live');
-    expect(stage).toContain("case 'live':");
+    expect(read('.github/workflows/pipeline-poll.yml')).toContain('stage.ts stuck');
+    expect(read('.github/workflows/pipeline-poll.yml')).not.toContain('stage.ts live');
+    expect(read('tools/pipeline/stage.ts')).not.toContain("case 'live':");
   });
 
-  it('says who holds the gate lock, and where a batch member stands', () => {
+  it('says who holds the gate lock', () => {
     expect(lockLine({ cmd: 'integrate `work/x`', since: Date.parse('2026-11-27T18:02:30Z') })).toBe('🔒 waiting for the gate lock, held by integrate `work/x` since 18:02');
-    expect(batchLine('guild', { member: 2, total: 3, tracker: 300 })).toBe('📦 batch `guild`, member 2/3, its release on #300');
-    expect(batchLine('guild', { total: 3 })).toBe('📦 batch `guild`, 3 members');
-    expect(batchLine('guild')).toBe('📦 batch `guild`');
   });
 });
 
-describe("the pipeline: a batch's autopilot, the Game Designer deciding for the owner", () => {
-  const topic = 'raids';
-  const m = (...l: string[]): string[] => ['task', batchLabel(topic), ...l];
-  const tracker = (...l: string[]): string[] => [TRACKER, batchLabel(topic), ...l];
+describe("the pipeline: an issue's autopilot, the Game Designer deciding for the owner", () => {
+  const m = (...l: string[]): string[] => ['task', ...l];
   const designer = deciderOf([]);
   const decision = (stop: Parameters<typeof decisionComment>[3], verb: 'go' | 'redo' | 'escalate', id = '50'): { id: string; author: string; body: string } => ({
     id,
     author: 'github-actions',
-    body: decisionComment(designer, `DECISION: ${verb}\nSUMMARY: Took the recommendation.\n\n## Decision\nThe plan follows the issue.\n\n## Answers\n1. b`, { verb }, stop, { topic, tracker: 290 }),
+    body: decisionComment(designer, `DECISION: ${verb}\nSUMMARY: Took the recommendation.\n\n## Decision\nThe plan follows the issue.\n\n## Answers\n1. b`, { verb }, stop),
   });
   const read = (p: string): string => readFileSync(join(import.meta.dirname, '..', '..', p), 'utf8');
 
@@ -1665,37 +1450,60 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(stopOf(m(WAIT.planned))).toBe('plan');
     expect(stopOf(m(WAIT.ready))).toBe('ready');
     expect(stopOf(m('pipe:review', BLOCKED))).toBe('blocked:review');
-    expect(stopOf(tracker('pipe:qa', BLOCKED))).toBe('blocked:qa');
+    expect(stopOf(m('pipe:qa', BLOCKED))).toBe('blocked:qa');
     expect(stopOf(m('pipe:build'))).toBeNull();
-    expect(stopOf(m(APPROVED))).toBeNull();
     expect(stopOf(m(WAIT.planned, DECIDING))).toBeNull();
-    expect(stopsOf([{ number: 1, labels: m(WAIT.planned) }, { number: 2, labels: m('pipe:build') }, { number: 3, labels: tracker('pipe:qa', BLOCKED) }])).toEqual([
-      { number: 1, stop: 'plan' },
-      { number: 3, stop: 'blocked:qa' },
-    ]);
   });
 
-  it('reads `/auto`, `/auto off` and `/batch <topic> auto`', () => {
+  it("reads the autopilot off the issue's own label, and no other", () => {
+    expect(autopilotOf(m(AUTOPILOT, WAIT.planned))).toBe(true);
+    expect(autopilotOf(m(WAIT.planned))).toBe(false);
+    expect(autopilotOf([])).toBe(false);
+    // What a retired batch left on an issue says nothing: only the issue's own switch counts.
+    expect(autopilotOf(['task', 'batch:raids', 'batch', 'pipe:batch'])).toBe(false);
+    expect(autopilotOf(['pipe:autopilot'])).toBe(false);
+  });
+
+  it('reads `/auto` and `/auto off`, and no `/batch … auto` any more', () => {
     expect(parseAuto('/auto')).toEqual({ on: true });
     expect(parseAuto('  /auto off\n')).toEqual({ on: false });
     expect(parseAuto('/autopilot')).toBeNull();
     expect(parseAuto('/go')).toBeNull();
+    expect(parseAuto('/batch raids auto')).toBeNull();
     expect(parseCommand('/auto', 1)).toBeNull();
-    expect(parseBatch('/batch raids auto')).toEqual({ topic: 'raids', auto: true });
-    expect(parseBatch('/batch raids')).toEqual({ topic: 'raids' });
-    expect(parseBatch('/batch raids automatic')).toEqual({ topic: 'raids' });
   });
 
-  it('switches on the tracking issue alone, a setting no move takes off', () => {
-    const on = onAuto(true, tracker(BATCHING), topic);
+  it('switches on the issue itself, and says whether the stop that waits is handed over', () => {
+    const on = onAuto(true, m(WAIT.planned));
     expect(on.add).toEqual([AUTOPILOT]);
     expect(on.comment).toContain('Autopilot on');
-    expect(onAuto(true, tracker(BATCHING, AUTOPILOT), topic).add).toEqual([]);
-    expect(onAuto(false, tracker(BATCHING, AUTOPILOT), topic).remove).toEqual([AUTOPILOT]);
+    expect(on.comment).toContain('The stop that waits now is handed to it');
+    expect(onAuto(true, m('pipe:build')).comment).not.toContain('The stop that waits now');
+    // An issue not yet in the pipeline takes the label too: its refine, plan and build then run decided.
+    expect(onAuto(true, ['decision']).add).toEqual([AUTOPILOT]);
+    expect(onAuto(true, m(AUTOPILOT)).add).toEqual([]);
+    expect(onAuto(true, m(AUTOPILOT)).comment).toContain('still on');
+    expect(onAuto(false, m(AUTOPILOT)).remove).toEqual([AUTOPILOT]);
+    expect(onAuto(false, m()).remove).toEqual([]);
+    expect(onAuto(false, m()).comment).toContain('was not on');
+    // Not a state: the moves of a running issue leave it where it is.
     expect(AUTOPILOT.startsWith('pipe:')).toBe(false);
-    // A move of the tracking issue keeps it: setState only touches `pipe:*` labels.
-    const gate = batchMove(290, tracker(BATCHING, AUTOPILOT), [{ number: 1, labels: m(APPROVED) }]);
-    expect(gate?.remove).not.toContain(AUTOPILOT);
+    expect(onDone({ stage: 'plan', outcome: 'pass' }, 7, m(AUTOPILOT, 'pipe:plan'))?.remove).not.toContain(AUTOPILOT);
+    expect(onCommand({ verb: '/go', commentId: '1' }, 7, m(AUTOPILOT, WAIT.planned), [], 1)?.remove).not.toContain(AUTOPILOT);
+  });
+
+  it('goes with the issue: a stop, a landing, a parking at the owner’s machine and a /done take it off with the pipe labels', () => {
+    const stopped = onCommand({ verb: '/stop', commentId: '1' }, 7, m(AUTOPILOT, 'pipe:build'), [], 1);
+    expect(stopped?.remove).toEqual(['pipe:build', AUTOPILOT]);
+    const landed = onDone({ stage: 'release', outcome: 'pass' }, 7, m(AUTOPILOT, 'pipe:release'));
+    expect(landed?.remove).toEqual(['pipe:release', AUTOPILOT]);
+    const parked = onDone({ stage: 'release', outcome: 'pass', local: [{ n: 2, done: false, title: '(local) Re-import' }], version: 'v0.1.0' }, 7, m(AUTOPILOT, 'pipe:release'));
+    expect(parked?.add).toEqual([lib.LOCAL]);
+    expect(parked?.remove).toEqual(['pipe:release', AUTOPILOT]);
+    expect(lib.onDoneCommand([lib.LOCAL, AUTOPILOT], '').remove).toEqual([lib.LOCAL, AUTOPILOT]);
+    // Without the switch, nothing more is taken off than before.
+    expect(onCommand({ verb: '/stop', commentId: '1' }, 7, m('pipe:build'), [], 1)?.remove).toEqual(['pipe:build']);
+    expect(onDone({ stage: 'release', outcome: 'pass' }, 7, m('pipe:release'))?.remove).toEqual(['pipe:release']);
   });
 
   it("decides as the owner's command would: the plan's /go starts the build, and « deciding » goes", () => {
@@ -1710,22 +1518,22 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(r?.dispatch).toMatchObject({ stage: 'build', feedback: '50' });
     // A spec of questions: its /go goes on to the plan.
     expect(onDecided({ verb: 'go' }, 7, m(WAIT.spec, DECIDING), '50', [], 5)?.dispatch).toMatchObject({ stage: 'plan' });
-    // A gate's finding rerun as it is.
-    expect(onDecided({ verb: 'go' }, 290, tracker('pipe:qa', BLOCKED, DECIDING), '50', [], 1)?.dispatch).toMatchObject({ stage: 'qa', issue: 290 });
+    // QA's gates blocked, rerun as they are; sent back, the builder gets a fix round.
+    expect(onDecided({ verb: 'go' }, 7, m('pipe:qa', BLOCKED, DECIDING), '50', [], 1)?.dispatch).toMatchObject({ stage: 'qa', issue: 7 });
+    expect(onDecided({ verb: 'redo' }, 7, m('pipe:qa', BLOCKED, DECIDING), '50', [], 1)?.dispatch).toMatchObject({ stage: 'qa', feedback: '50' });
   });
 
   it("hands back by taking « deciding » off alone, and drops a decision once the owner's own command moved the issue", () => {
     expect(onDecided({ verb: 'escalate' }, 7, m(WAIT.planned, DECIDING), '50', [], 1)).toEqual({ add: [], remove: [DECIDING] });
-    // A gate's redo moves the member (the caller does it): the tracking issue only loses « deciding ».
-    expect(onDecided({ verb: 'redo', target: 258 }, 290, tracker('pipe:qa', BLOCKED, DECIDING), '50', [], 1)).toEqual({ add: [], remove: [DECIDING] });
+    expect(onDecided({ verb: 'spike' }, 7, m(WAIT.planned, DECIDING), '50', [], 1)).toEqual({ add: [], remove: [DECIDING] });
     expect(onDecided({ verb: 'go' }, 7, m('pipe:build'), '50', [], 1)).toBeNull();
     // A comment-only answer (a stage already running) still takes the label off.
     expect(onDecided({ verb: 'go' }, 7, m('pipe:review', DECIDING), '50', [], 1)?.remove).toContain(DECIDING);
   });
 
-  it("reads the decision line, a gate's member with it", () => {
+  it('reads the decision line, and no member after it any more', () => {
     expect(decisionOf('DECISION: go\nSUMMARY: x')).toEqual({ verb: 'go' });
-    expect(decisionOf('decision: redo #258\n')).toEqual({ verb: 'redo', target: 258 });
+    expect(decisionOf('decision: redo #258\n')).toEqual({ verb: 'redo' });
     expect(decisionOf('SUMMARY: x\nDECISION: escalate')).toEqual({ verb: 'escalate' });
     expect(decisionOf('## Decision\ngo')).toBeNull();
   });
@@ -1733,13 +1541,14 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
   it("posts a decision as the Game Designer's, never the owner's, and reads it back", () => {
     const c = decision('plan', 'go');
     expect(c.body.startsWith(`${mark('decide')}\n<!-- stop: plan · go -->\n### 🎲 Autopilot · Game Designer (opus) · ▶️ \`/go\``)).toBe(true);
-    expect(c.body).toContain("**Decided by the Game Designer on the owner's behalf** (the autopilot of the batch `raids` (#290)), at the plan.");
+    expect(c.body).toContain("**Decided by the Game Designer on the owner's behalf** (the autopilot), at the plan.");
     expect(c.body).toContain('> 📝 **Summary:** Took the recommendation.');
     expect(c.body).not.toContain('DECISION:');
     expect(isDecision(c.body)).toBe(true);
     expect(decisionsOf([c, { id: '1', author: 'Pekno', body: '/go' }])).toEqual([{ id: '50', stop: 'plan', verb: 'go', summary: 'Took the recommendation.' }]);
     const back = decision('blocked:review', 'escalate');
     expect(back.body).toContain('👀 **Handed to you, the owner:**');
+    expect(back.body).not.toMatch(/batch/i);
     expect(deciderOf([FABLE_LABEL]).model).toBe('claude-fable-5-2');
   });
 
@@ -1762,7 +1571,7 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(guard(many, 'spec')).toMatch(/most it takes/);
     expect(guard([...many, said], 'spec', 'Pekno')).toMatch(/most it takes/);
     expect(MAX_PER_STOP).toBe(2);
-    const g = guardComment('plan', 'a loop', { topic, tracker: 290 });
+    const g = guardComment('plan', 'a loop');
     expect(decisionsOf([{ id: '9', author: 'github-actions', body: g }])[0]).toMatchObject({ stop: 'plan', verb: 'escalate' });
   });
 
@@ -1790,7 +1599,7 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(composeBrief('plan', p, issue, 'Pekno', '', '.pipeline/handoff.md')).toContain("The Game Designer, on the owner's behalf");
     // A /redo the Game Designer gave reaches the builder under its own name.
     const build = composeBuildBrief({ ...issue, comments: [...issue.comments, decision('blocked:review', 'redo', '4')] }, { step: null, feedback: '4', worktree: 'w', outFile: 'o' });
-    expect(build).toContain("## The Game Designer's feedback, on the owner's behalf (the batch's autopilot)");
+    expect(build).toContain("## The Game Designer's feedback, on the owner's behalf (the autopilot)");
   });
 
   it('briefs the Game Designer with the stop, the report that stopped it and its earlier decisions', () => {
@@ -1798,7 +1607,7 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
       number: 258,
       title: 'Chain spells',
       body: 'the ask',
-      labels: m('pipe:review', BLOCKED, DECIDING),
+      labels: m(AUTOPILOT, 'pipe:review', BLOCKED, DECIDING),
       comments: [
         { id: '1', author: 'github-actions', body: `${LEDGER_MARK}\nstatus` },
         { id: '2', author: 'github-actions', body: `${mark('plan')}\nthe plan` },
@@ -1808,7 +1617,7 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
         { id: '6', author: 'github-actions', body: `${mark('review')}\nVERDICT: question\nStill: 3 or 5?` },
       ],
     };
-    const b = composeDecideBrief(issue, 'blocked:review', { owner: 'Pekno', outFile: '.pipeline/handoff.md', topic, tracker: 290 });
+    const b = composeDecideBrief(issue, 'blocked:review', { owner: 'Pekno', outFile: '.pipeline/handoff.md' });
     expect(b).toContain('`.pipeline/handoff.md`');
     expect(b).toContain('## The stop: 🔍 Review blocked');
     expect(b).toContain('Keep it Classic.');
@@ -1816,27 +1625,20 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(b).toContain('Still: 3 or 5?');
     expect(b).toContain('## Your earlier decisions on this issue');
     expect(b).not.toContain('status');
-    const gate = composeDecideBrief(
-      { ...issue, number: 290, labels: tracker('pipe:qa', BLOCKED, DECIDING), comments: [{ id: '7', author: 'github-actions', body: `${mark('qa')}\nThe climb moved: #258.` }] },
-      'blocked:qa',
-      { owner: 'Pekno', outFile: 'o', topic, tracker: 290, members: [{ number: 258, title: 'Chain spells' }] },
-    );
-    expect(gate).toContain('`DECISION: redo #<member>`');
-    expect(gate).toContain('- #258: Chain spells');
-    // Past its gate, a tracking issue takes no redo: the brief offers a rerun or a hand-back.
-    const release = composeDecideBrief({ ...issue, number: 290, labels: tracker('pipe:release', BLOCKED, DECIDING), comments: [] }, 'blocked:release', { owner: 'Pekno', outFile: 'o', topic, tracker: 290 });
+    expect(b).toContain('runs on autopilot, so you decide it in his place');
+    expect(b).not.toMatch(/batch|member|tracking/i);
+    // QA's blocked gates offer the same two answers as any other stop: a rerun, or a build run with the feedback.
+    const qa = composeDecideBrief({ ...issue, labels: m(AUTOPILOT, 'pipe:qa', BLOCKED, DECIDING), comments: [{ id: '7', author: 'github-actions', body: `${mark('qa')}\nThe climb moved.` }] }, 'blocked:qa', { owner: 'Pekno', outFile: 'o' });
+    expect(qa).toContain('## The stop: 🧪 QA blocked');
+    expect(qa).toContain('- `redo`: reruns the stage with your words');
+    expect(qa).not.toMatch(/redo #|batch|member/i);
+    const release = composeDecideBrief({ ...issue, labels: m(AUTOPILOT, 'pipe:release', BLOCKED, DECIDING), comments: [] }, 'blocked:release', { owner: 'Pekno', outFile: 'o' });
     expect(release).toContain('## The stop: 🚀 Release blocked');
-    expect(release).not.toContain('- `redo`');
-    expect(release).toContain('it takes no `redo`');
   });
 
-  it('says where the Game Designer has the hand: the status, the board, the batch table, the foot', () => {
-    expect(nowLine(m(WAIT.planned, DECIDING))).toMatch(/^🎲 The Game Designer decides this stop for you .*the plan/);
+  it('says where the Game Designer has the hand: the status, the board, the foot', () => {
+    expect(nowLine(m(WAIT.planned, DECIDING))).toMatch(/^🎲 The Game Designer decides this stop for you \(the autopilot\): .*the plan/);
     expect(boardLine(m('pipe:qa', BLOCKED, DECIDING))).toMatch(/^autopilot: the Game Designer decides \(BLOCKED in qa/);
-    expect(memberCell(m(WAIT.planned, DECIDING))).toEqual({ stage: '🎲 🗺️ Plan ready', waits: 'the Game Designer (autopilot)', you: false });
-    expect(trackerBody(topic, [], { labels: tracker(BATCHING, AUTOPILOT) })).toContain('**Autopilot:** 🎲 on.');
-    expect(trackerBody(topic, [], { labels: tracker(BATCHING) })).toContain('**Autopilot:** off');
-    expect(trackerBody(topic, [{ number: 1, title: 't', labels: m(WAIT.planned, DECIDING) }], { labels: tracker(BATCHING, AUTOPILOT) })).not.toContain('Your turn');
     const planned = onDone({ stage: 'plan', outcome: 'pass' }, 7, m('pipe:plan'));
     expect(footOf(planned, '', { auto: true })).toMatch(/^🎲 \*\*Autopilot:\*\*/);
     expect(footOf(planned)).toContain('Your turn');
@@ -1852,19 +1654,17 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     expect(stuckDecide(m(WAIT.planned, DECIDING), [], now)).toBeNull();
     expect(stuckDecide(m(WAIT.planned), [run('completed', '2026-11-27T11:50:00Z')], now)).toBeNull();
     expect(onStuckDecide('it died.').remove).toEqual([DECIDING]);
+    expect(onStuckDecide('it died.').comment).not.toMatch(/batch/i);
   });
 
-  it("lists every decision in the version's pull request, before its Closes lines", () => {
-    const issues = [
-      { number: 258, title: 'Chain spells', comments: [decision('plan', 'go', '11'), decision('blocked:qa', 'escalate', '12')] },
-      { number: 260, title: 'Raid gear', comments: [] },
-    ];
-    const section = decisionsSection(issues, 'https://github.com/o/r');
+  it("lists the issue's decisions in its pull request, before its Closes line", () => {
+    const issue = { number: 258, comments: [decision('plan', 'go', '11'), decision('blocked:qa', 'escalate', '12')] };
+    const section = decisionsSection(issue, 'https://github.com/o/r');
     expect(section).toContain('## Autopilot decisions');
     expect(section).toContain('- #258, plan: `/go`: Took the recommendation. ([decision](https://github.com/o/r/issues/258#issuecomment-11))');
     expect(section).toContain('- #258, qa blocked: handed to the owner');
-    expect(decisionsSection([{ number: 1, title: 't', comments: [] }], '')).toBeNull();
-    const body = withDecisions('## Summary\n- x\n\nCloses #258\nCloses #290\n', section);
+    expect(decisionsSection({ number: 1, comments: [] }, '')).toBeNull();
+    const body = withDecisions('## Summary\n- x\n\nCloses #258\n', section);
     expect(body.indexOf('## Autopilot decisions')).toBeLessThan(body.indexOf('Closes #258'));
     expect(body.indexOf('## Summary')).toBeLessThan(body.indexOf('## Autopilot decisions'));
     // A rerun of the release replaces the section rather than adding a second.
@@ -1876,14 +1676,22 @@ describe("the pipeline: a batch's autopilot, the Game Designer deciding for the 
     const names = LABELS.map((l) => l.name);
     expect(names).toContain(AUTOPILOT);
     expect(names).toContain(DECIDING);
+    expect(LABELS.find((l) => l.name === AUTOPILOT)?.description).toBe("Pipeline: the Game Designer decides this issue's stops for the owner (/auto off)");
     expect(read(`.github/workflows/${HOSTED}`)).toContain('decide');
     const stage = read('tools/pipeline/stage.ts');
     expect(stage).toContain("if (values.stage === 'decide') return decideBrief();");
     expect(stage).toContain("if (values.stage === 'decide') return decideFinish();");
     // The decision runs on the hosted workflow, whose agent reads and writes one file, as a spec does.
     expect(stage).toContain("'-f', 'stage=decide'");
-    expect(read('.claude/agents/game-designer.md')).toContain("## Deciding for the owner (a batch's autopilot)");
+    // `/auto` sets the issue's own label, then hands it the stop it waits at; a plain answer at a stop on autopilot goes to the designer.
+    expect(stage).toContain('apply(issue, onAuto(on, labels));');
+    expect(stage).toContain('if (on && !dry && stopOf(labels)) decide(issue, labels);');
+    expect(stage).toContain("if (!stopOf(labels) || !autopilotOf(labels)) return console.log('Not a command: ignored.');");
+    const game = read('.claude/agents/game-designer.md');
+    expect(game).toContain('## Deciding for the owner (the autopilot)');
     expect(read('.claude/agents/builder.md')).toContain('(Game Designer, autopilot, #<issue>)');
+    // No definition a stage loads describes a batch, a member or a tracking issue any more.
+    for (const f of ['game-designer', 'qa', 'planner', 'merger', 'advisor-runners']) expect(read(`.claude/agents/${f}.md`), f).not.toMatch(/batch|tracking issue|\bmembers?\b/i);
   });
 });
 
@@ -1963,7 +1771,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     expect(RUNNER).toBe('pipeline-runner.yml');
     expect(workflows).toContain(RUNNER);
     expect(existsSync(join(root, '.github', 'workflows', 'pipeline-local.yml'))).toBe(false);
-    for (const f of ['tools/pipeline/lib.ts', 'tools/pipeline/stage.ts', 'tools/pipeline/pc.ts', 'tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/release.ts', 'tools/pipeline/gate.ts']) {
+    for (const f of ['tools/pipeline/lib.ts', 'tools/pipeline/stage.ts', 'tools/pipeline/pc.ts', 'tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/release.ts']) {
       expect(read(f), f).not.toContain('pipeline-local');
     }
     for (const f of workflows) expect(read(`.github/workflows/${f}`), f).not.toContain('vars.PIPELINE_HOME');
@@ -2001,7 +1809,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     expect(release).toContain("tool(['--land'], landMin, landEnv)");
     expect(release).toContain("'--push', ...(skipE2e ? ['--skip-e2e'] : [])], 10, pushEnv)");
     // Build, QA and the gate never see it.
-    for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts', 'tools/pipeline/gate.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
+    for (const f of ['tools/pipeline/build.ts', 'tools/pipeline/qa.ts']) expect(read(f), f).not.toContain('PIPELINE_TOKEN');
   });
 
   it('hands the release token to nothing but the two calls that must start workflows', () => {
@@ -2051,7 +1859,6 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     expect(read('tools/workflow/worktree.ts')).toContain("resume: { type: 'boolean' }");
     expect(read('tools/pipeline/build.ts')).toContain('openWork(home, issue, branch, true)');
     expect(read('tools/pipeline/qa.ts')).toContain('openWork(home, issue, branch, false)');
-    expect(read('tools/pipeline/gate.ts')).toContain("restoreBranch(home, branch) === 'none'");
     expect(read('tools/pipeline/release.ts')).toContain("restoreBranch(home, branch) === 'none'");
   });
 
@@ -2061,7 +1868,6 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     expect(featureOfMessage(msg)).toBe('feat/pipeline-hosted');
     expect(featureOfMessage(fragmentSubject(46))).toBeNull();
     expect(featureOfMessage('Feature: not-a-feature')).toBeNull();
-    // QA's gates find the opening commit by its subject (gate.ts ownPaths).
     expect(msg).toContain("The fragment of #46's work");
     expect(featureBranch('{"base":"feat/x"}', null, 46)).toBe('feat/x');
     expect(featureBranch(JSON.stringify({ base: featureOfMessage(msg) }), 'plan names feat/other', 46)).toBe('feat/pipeline-hosted');
@@ -2073,8 +1879,6 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     const qa = read('tools/pipeline/qa.ts');
     expect(qa.indexOf("'push', 'origin', `${branch}:${branch}`")).toBeLessThan(qa.indexOf("'--force-with-lease', 'origin', `work/${work}`"));
     expect(qa).toContain('if (hosted())');
-    // The batch gate puts its catch-up with main on origin, the merge agent's resolution with it, for the release job.
-    expect(read('tools/pipeline/gate.ts')).toContain("'push', '--force-with-lease', 'origin', `${branch}:${branch}`");
   });
 
   it('takes the pictures of a worktree from the home checkout on a runner, when both name the same ones', () => {
@@ -2091,7 +1895,7 @@ describe('the pipeline on GitHub-hosted runners (issue #46)', () => {
     const stage = read('tools/pipeline/stage.ts');
     expect(stage).not.toContain('run.cmd');
     expect(stage).not.toContain('taskkill');
-    expect(stage).toContain('poll | stuck | live | promote | board | adopt | labels');
+    expect(stage).toContain('poll | stuck | promote | board | adopt | labels');
     expect(read('package.json')).not.toContain('pipeline -- pc');
   });
 });
@@ -2101,7 +1905,7 @@ describe('a stage job that dies, and a builder that asks for a measure (#54)', (
   const read = (p: string): string => readFileSync(join(root, p), 'utf8');
 
   it('blocks the issue from the job itself when its script never moved it, and only then', () => {
-    const e = onDied('build', ['pipe:build', 'batch:combat-rules']);
+    const e = onDied('build', ['pipe:build']);
     expect(e?.add).toEqual([BLOCKED]);
     expect(e?.comment).toMatch(/^⛔ \*\*Blocked:\*\* 🔨 Build's job failed before the stage could report/);
     // Already blocked by its script, moved on to the review, or waiting: the job has nothing to add.
@@ -2595,7 +2399,7 @@ describe('the parsers ignore the run line', () => {
     for (const b of both(body)) {
       const c = [{ id: '1', author: 'bot', body: b }] as never;
       expect(auto.decisionsOf(c)).toEqual(auto.decisionsOf([{ id: '1', author: 'bot', body }] as never));
-      expect(auto.decisionsSection([{ number: 5, title: 't', comments: c }], 'https://r')).toBe(auto.decisionsSection([{ number: 5, title: 't', comments: [{ id: '1', author: 'bot', body }] as never }], 'https://r'));
+      expect(auto.decisionsSection({ number: 5, comments: c }, 'https://r')).toBe(auto.decisionsSection({ number: 5, comments: [{ id: '1', author: 'bot', body }] as never }, 'https://r'));
     }
   });
 });
@@ -2630,14 +2434,14 @@ describe('every comment goes through the helper', () => {
 });
 
 describe('a release already running obeys /stop (#85)', () => {
-  it('stops once pipe:release is gone, or a member left the batch', () => {
+  it('stops once pipe:release is gone', () => {
     expect(releaseStopped(['pipe:release'])).toBe(false);
     expect(releaseStopped(['task'])).toBe(true);
     expect(releaseStopped([])).toBe(true);
-    const member = { number: 7, labels: ['batch:x', 'pipe:ready'] };
-    expect(releaseStopped(['pipe:release'], [7], [member])).toBe(false);
-    expect(releaseStopped(['pipe:release'], [7, 8], [member])).toBe(true);
-    expect(releaseStopped(['pipe:release'], [7], [{ number: 7, labels: ['batch:x'] }])).toBe(true);
+    // The guard script takes the issue alone: no member to list.
+    const guard = readFileSync(new URL('../../tools/pipeline/release-guard.ts', import.meta.url), 'utf8');
+    expect(guard).toContain('releaseStopped(loadIssue(issue, home).labels)');
+    expect(guard).not.toMatch(/batch|member/i);
   });
   it('release.ts checks before the push, before --land and closes the pull request', () => {
     const src = readFileSync(new URL('../../tools/pipeline/release.ts', import.meta.url), 'utf8');
@@ -2671,12 +2475,13 @@ describe('the pipeline: the local state', () => {
     expect(lib.localLeft(plan).map((s) => s.n)).toEqual([3]);
     expect(lib.localLeft(null)).toEqual([]);
   });
-  it('withClosesAll never closes a local issue and turns its Closes into Refs', () => {
-    const out = lib.withClosesAll('Summary\n\nCloses #4\n', [3, 4], [4]);
-    expect(out).toContain('Closes #3');
+  it('closingBody closes the issue, and never a local one: its Closes turns into Refs', () => {
+    expect(closingBody('Summary\n', 3)).toBe('Summary\n\nCloses #3\n');
+    expect(closingBody('Summary\n\nCloses #3\n', 3)).toBe('Summary\n\nCloses #3\n');
+    const out = closingBody('Summary\n\nCloses #4\n', 4, true);
     expect(out).toContain('Refs #4');
     expect(out).not.toMatch(/Closes #4/);
-    expect(lib.withClosesAll('x', [4], [4])).not.toMatch(/#4/);
+    expect(closingBody('x', 4, true)).not.toMatch(/#4/);
   });
   it('localNote names the version and the steps without the marker', () => {
     const note = lib.localNote(lib.localLeft(plan), 'v0.190.0');
@@ -2710,9 +2515,6 @@ describe('pipe:local in the views and commands', () => {
     expect(lib.waitStep(L)).toBe("waits for the owner's machine: its hand steps, then `/done`");
     expect(lib.statusBar(L)).toContain('🖥️ Release');
     expect(lib.statusBar(L)).toContain('🟢 Build');
-  });
-  it('a member at pipe:local is not a stop of its batch', () => {
-    expect(lib.memberCell(L)).toEqual({ stage: '🖥️ Shipped, hand steps due', waits: '**you**, on your machine', you: false });
   });
   it('/go and /redo at pipe:local move nothing; /stop still leaves', () => {
     for (const verb of ['/go', '/redo'] as const) {
@@ -2770,17 +2572,6 @@ describe('the pipeline: the release parks an issue with hand steps (#116)', () =
     expect(e?.remove).toEqual(['pipe:release']);
   });
 
-  it('a batch member with a local step is parked once; a rerun posts nothing again', () => {
-    const first = lib.memberRelease(['pipe:qa'], plan, 'v0.190.0');
-    expect(first.kind).toBe('local');
-    if (first.kind === 'local') {
-      expect(first.add).toEqual([lib.LOCAL]);
-      expect(first.comment).toContain('Re-import the world');
-    }
-    expect(lib.memberRelease([lib.LOCAL], plan, 'v0.190.0')).toEqual({ kind: 'skip' });
-    expect(lib.memberRelease(['pipe:qa'], '- [x] 1. Code', 'v0.190.0')).toEqual({ kind: 'released' });
-    expect(lib.memberRelease(['pipe:qa'], null, 'v0.190.0')).toEqual({ kind: 'released' });
-  });
 });
 
 /* ---------- the release stage's land lock ---------- */

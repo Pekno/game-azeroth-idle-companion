@@ -17,19 +17,16 @@
  *      which the next jobs read back from the cache of `local/workflow/`;
  *   7. `stage.ts finish`: the release's note on the issue, the ledger's row, the slot freed.
  * A failure at any step stops the stage with what failed and where it was left, for a human to pick up.
- * On a batch's tracking issue (#282) it releases the whole batch: its branch `feat/<topic>`, the worktree its gate made, one version
- * that closes every member and the tracking issue, and every member's worktree, work branch, draft pull request and label cleaned up.
  * A rebase on `origin/main` that stops on a conflict goes to the merge agent.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { unlinkJunction } from '../workflow/lib.ts';
-import { postComment } from './comment.ts';
-import { at, batchLine, begin, settle, stopped } from './progress.ts';
-import { answerOf, batchOf, commentBody, featureBranch, isTracker, latestMarked, landOutcome, localLeft, memberRelease, mergedPr, releaseStopped, rerunOutcome, personaOf, readRetrying, tail, touchesGame, withClosesAll, workName } from './lib.ts';
+import { at, begin, settle, stopped } from './progress.ts';
+import { answerOf, closingBody, commentBody, featureBranch, latestMarked, landOutcome, localLeft, mergedPr, releaseStopped, rerunOutcome, personaOf, readRetrying, tail, touchesGame, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
-import { batchMembers, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
+import { claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, releaseWorktree, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
 // First thing: the release token leaves the environment, so nothing started below (the checks, the tests, an agent) inherits it.
 const releaseToken = takeReleaseToken();
@@ -39,14 +36,10 @@ const { text, labels } = loadIssue(issue, home);
 const persona = personaOf('release', labels);
 if (!persona) throw new Error('release: no persona');
 const work = workName(issue);
-const tracker = isTracker(labels);
-const topic = batchOf(labels);
-// A batch's members (a lone issue is its own one member): what the release closes and cleans up.
-const members = tracker && topic ? batchMembers(topic, home) : [{ number: issue, title: text.title, labels }];
-// The branch the work was cut from (its worktree records it), not one a later plan names; a batch's is `feat/<topic>`.
+// The branch the work was cut from (its worktree records it), not one a later plan names.
 // A hosted runner has no worktree of the issue: the work branch's opening commit says it (`recordedWorktree`).
 const recorded = join(worktreeOf(issue, home), '.worktree.json');
-const branch = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : recordedWorktree(home, issue), latestMarked(text.comments.map((c) => c.body), 'plan'), issue, labels);
+const branch = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : recordedWorktree(home, issue), latestMarked(text.comments.map((c) => c.body), 'plan'), issue);
 const main = dirname(must('git rev-parse', run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], home)));
 // Where `releaseWorktree` puts it, beside the main checkout.
 const rel = resolve(main, '..', `${basename(main)}-release-${work}`);
@@ -58,20 +51,14 @@ rmSync(handoff, { force: true });
 rmSync(execution, { force: true });
 const steps: string[] = [];
 // The status comment shows these as they go (#287); the labels are made precise when a step knows more (the pull request's number).
-begin(
-  issue,
-  'release',
-  [
-    { key: 'catch-up', label: 'caught up with `origin/main`' },
-    { key: 'entry', label: 'changelog entry and title written' },
-    { key: 'gate', label: 'gate (check, unit tests, e2e) and pull request' },
-    { key: 'land', label: 'CI, squash-merge and tag' },
-    { key: 'clean-up', label: 'clean-up of the worktrees and branches' },
-    { key: 'climb', label: 'base climb (`balance:main`)' },
-  ],
-  topic && tracker ? batchLine(topic, { total: members.length }) : undefined,
-  tracker ? { mirror: true } : {},
-);
+begin(issue, 'release', [
+  { key: 'catch-up', label: 'caught up with `origin/main`' },
+  { key: 'entry', label: 'changelog entry and title written' },
+  { key: 'gate', label: 'gate (check, unit tests, e2e) and pull request' },
+  { key: 'land', label: 'CI, squash-merge and tag' },
+  { key: 'clean-up', label: 'clean-up of the worktrees and branches' },
+  { key: 'climb', label: 'base climb (`balance:main`)' },
+]);
 // The job's own token does the reads, the comments and the clean-up (the PC's gh login on a PC).
 const own = ownEnv();
 // What the job's token may not do: the pull request's push and the merge must start other workflows (CI, then the tag), which only
@@ -107,16 +94,12 @@ function stop(reason: string, r?: Ran): never {
 }
 
 /**
- * `/stop` while the release runs (#85): the labels are read again, the tracking issue's and every member's for a batch. Without
- * `pipe:release` the stage ends here: the pull request it opened is closed, the feature branch stays, no report is posted.
+ * `/stop` while the release runs (#85): the labels are read again. Without `pipe:release` the stage ends here: the pull request it
+ * opened is closed, the feature branch stays, no report is posted.
  */
 const stoppedByOwner = (): boolean => {
   try {
-    return readRetrying(() => {
-      const now = loadIssue(issue, home).labels;
-      const listed = tracker && topic ? batchMembers(topic, home) : [];
-      return releaseStopped(now, tracker ? members.map((m) => m.number) : [], listed);
-    });
+    return readRetrying(() => releaseStopped(loadIssue(issue, home).labels));
   } catch (e) {
     // A failed read is neither a stop nor a go: the stage ends as a normal block that names the error.
     return stop(`the issue's labels could not be read to check for a \`/stop\`: ${e instanceof Error ? e.message : String(e)}`);
@@ -148,23 +131,22 @@ let title = '';
 let pr: string[] | null = null;
 let landedVersion: string | undefined;
 let version = 'the change (no version: nothing a player sees)';
-// A member's latest plan comment (its `(local)` steps decide what the release closes and what it parks).
-const planOf = (n: number): string | null => latestMarked((n === issue ? text : loadIssue(n, home).text).comments.map((c) => c.body), 'plan');
+// The latest plan comment: its `(local)` steps decide whether the release closes the issue or parks it.
+const planOf = latestMarked(text.comments.map((c) => c.body), 'plan');
 if (!straightToCleanup) {
   // 1. The release worktree, on the feature, holding origin/main.
   must('git fetch', git(['fetch', 'origin'], home));
   if (restoreBranch(home, branch) === 'none') stop(`the feature branch \`${branch}\` does not exist (not local, not on origin): QA's gates never integrated the work.`);
   // Junctions to the main checkout's own folders, as worktree:new makes them: nothing is copied, nothing of local/ can be lost.
-  // A batch's gate made this worktree already: it is reused.
   const made = releaseWorktree(home, branch, issue);
   if (made.error) stop(made.error, made.detail);
   if (git(['merge-base', '--is-ancestor', 'origin/main', 'HEAD']).code !== 0) {
     const rebased = git(['rebase', 'origin/main']);
     if (rebased.code !== 0) {
       if (!rebaseStopped(rel)) stop('the rebase on `origin/main` failed before any conflict.', rebased);
-      // `main` moved since the gates and a conflict stopped the rebase: the merge agent, with every member's spec and plan.
+      // `main` moved since the gates and a conflict stopped the rebase: the merge agent, with the issue's spec and plan.
       const answer = answerOf(text.comments, feedback);
-      merged = resolveRebase(home, rel, { branch, onto: 'origin/main', ours: members.map((m) => mergeSide(m.number === issue ? text : loadIssue(m.number, home).text)), theirs: [], answer });
+      merged = resolveRebase(home, rel, { branch, onto: 'origin/main', ours: [mergeSide(text)], theirs: [], answer });
       if (merged.outcome !== 'pass') stop(merged.outcome === 'question' ? 'the rebase on `origin/main` stopped on a conflict, and the merge agent asks the owner first (below): `/redo <your answer>`.' : '`main` moved since the gates and the merge agent did not resolve the conflict (below): catch it up by hand (the catch-up skill), then `/go`.');
       steps.push('rebased on origin/main, a conflict resolved by the merge agent');
     } else steps.push('rebased on origin/main');
@@ -201,7 +183,6 @@ if (!straightToCleanup) {
       join(dir, 'brief.md'),
       [
         `You are running the \`release\` stage of the pipeline on issue #${issue}: « ${text.title} ».`,
-        ...(tracker ? [`It releases the batch \`${topic}\` as one version, whose title covers all of it: ${members.map((m) => `#${m.number} « ${m.title} »`).join(', ')}.`] : []),
         readFileSync(changelog, 'utf8').includes('<<TITLE>>')
           ? `Finish the top entry of \`src/ui/changelog.ts\` (titled \`<<TITLE>>\`) and write the version's English title, one line, to \`${titleFile}\`.`
           : `Nothing in this change is seen by a player, so it takes no version and no changelog entry: leave \`src/ui/changelog.ts\` alone, and write only the change's English title, one line, to \`${titleFile}\`.`,
@@ -255,19 +236,15 @@ if (!straightToCleanup) {
   // The pull request always closes the issue it releases: the release tool reads `Closes #n` from the fragments' notes alone,
   // which a builder may leave out (#185 had none). Added before the landing, GitHub lists the pull request on the issue at once
   // and closes the issue on the merge (`--land` squashes with the body as it is then). A failure here is said and stops nothing.
-  // A batch's closes every member and its tracking issue.
-  const closing = [...members.map((m) => m.number).filter((n) => n !== issue), issue];
-  // Members whose plan still has a `(local)` step (an import, a bake…) are referred to, never closed: they wait at `pipe:local`.
-  const local = tracker ? members.map((m) => m.number).filter((n) => n !== issue && localLeft(planOf(n)).length > 0) : localLeft(planOf(issue)).length > 0 ? [issue] : [];
-  if (local.length > 0) steps.push(`${local.map((n) => `#${n}`).join(', ')} refs, not closes: hand steps due`);
-  const closes = closing.filter((n) => !local.includes(n)).map((n) => `\`Closes #${n}\``).join(', ');
-  // A batch on autopilot: every decision the Game Designer took for the owner, listed in the pull request to read after the fact.
+  // An issue whose plan still has a `(local)` step (an import, a bake…) is referred to, never closed: it waits at `pipe:local`.
+  const local = localLeft(planOf).length > 0;
+  if (local) steps.push(`#${issue} refs, not closes: hand steps due`);
+  const closes = local ? `\`Refs #${issue}\`` : `\`Closes #${issue}\``;
+  // On autopilot: every decision the Game Designer took for the owner, listed in the pull request to read after the fact.
   const decided = (() => {
-    if (!tracker) return null;
     try {
-      const issues = [{ number: issue, title: text.title, comments: text.comments }, ...members.map((m) => ({ number: m.number, title: m.title, comments: loadIssue(m.number, home).text.comments }))];
       const repo = process.env.GH_REPO ?? process.env.GITHUB_REPOSITORY ?? '';
-      return decisionsSection(issues, repo ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}` : '');
+      return decisionsSection({ number: issue, comments: text.comments }, repo ? `${process.env.GITHUB_SERVER_URL ?? 'https://github.com'}/${repo}` : '');
     } catch (e) {
       steps.push(`the autopilot's decisions NOT listed in the pull request (${String(e).slice(0, 120)})`);
       return null;
@@ -275,7 +252,7 @@ if (!straightToCleanup) {
   })();
   if (prNumber) {
     const view = run('gh', ['pr', 'view', prNumber, '--json', 'body', '-q', '.body'], rel, own);
-    const body = view.code === 0 ? withDecisions(withClosesAll(view.out, closing, local), decided) : null;
+    const body = view.code === 0 ? withDecisions(closingBody(view.out, issue, local), decided) : null;
     if (body === null) steps.push(`the pull request's body not read: ${closes} NOT checked`);
     else if (body !== view.out) {
       const file = join(home, '.pipeline', `release-${issue}-pr-body.md`);
@@ -295,7 +272,7 @@ if (!straightToCleanup) {
   // 5. CI, the merge, the tag.
   at(issue, 3, prNumber ? `CI on #${prNumber}, squash-merge and tag` : undefined);
   if (stoppedByOwner()) halt(prNumber);
-  const guard = `${JSON.stringify(process.execPath)} ${JSON.stringify(join(home, 'tools', 'pipeline', 'release-guard.ts'))} ${issue} ${tracker ? members.map((m) => m.number).join(' ') : ''}`;
+  const guard = `${JSON.stringify(process.execPath)} ${JSON.stringify(join(home, 'tools', 'pipeline', 'release-guard.ts'))} ${issue}`;
   landing = true;
   const landEnv = { ...pushEnv, RELEASE_GUARD: guard };
   // CI (about 11 min) plus a wait for the land lock, which another release may hold for up to its TTL (45 min) before it is taken over.
@@ -342,12 +319,11 @@ for (const link of ['node_modules', 'local']) {
 }
 if (existsSync(rel)) git(['worktree', 'remove', '--force', rel], home);
 git(['branch', '-D', branch], home);
-// Each member's worktree, work branch and draft pull request (a lone issue is its own member); a batch's members leave the pipeline
-// here, their tracking issue through `finish` below.
-for (const m of members) {
-  const w = workName(m.number);
+// The issue's worktree, work branch and draft pull request.
+{
+  const w = workName(issue);
   // A runner has no worktree of the issue (the build's was another job's): only the PC's, or a rerun's, has one to take away.
-  if (existsSync(worktreeOf(m.number, home))) {
+  if (existsSync(worktreeOf(issue, home))) {
     const removed = npm(['run', 'worktree:remove', '--', w], main, 10);
     if (removed.code !== 0) console.log(`worktree:remove ${w}: ${tail(removed.out + removed.err, 400)}`);
   }
@@ -355,22 +331,7 @@ for (const m of members) {
   run('gh', ['pr', 'close', `work/${w}`, '--delete-branch', '--comment', commentBody(`Released as ${version}${pr ? ` (#${pr[1]})` : ''}.`, process.env)], home, own);
   // The draft pull request may never have been opened (a refused token), and closing it is what deletes the branch: said again here.
   git(['push', 'origin', '--delete', `work/${w}`], home);
-  if (tracker) {
-    const rel2 = memberRelease(m.labels, planOf(m.number), version);
-    if (rel2.kind === 'skip') continue;
-    if (rel2.kind === 'local') {
-      run('gh', ['issue', 'edit', String(m.number), ...rel2.remove.flatMap((l) => ['--remove-label', l]), ...rel2.add.flatMap((l) => ['--add-label', l])], home);
-      const note = postComment(m.number, rel2.comment, { cwd: home });
-      if (!note.ok) console.log(`The note on #${m.number} was not posted: ${tail(note.error, 300)}`);
-      continue;
-    }
-    const pipe = m.labels.filter((l) => l.startsWith('pipe:'));
-    if (pipe.length > 0) run('gh', ['issue', 'edit', String(m.number), ...pipe.flatMap((l) => ['--remove-label', l])], home);
-    const posted = postComment(m.number, `🏁 Released with its batch \`${topic}\` as ${version}${pr ? ` (#${pr[1]})` : ''}: the issue leaves the pipeline.`, { cwd: home });
-    if (!posted.ok) console.log(`The release note on #${m.number} was not posted: ${tail(posted.error, 300)}`);
-  }
 }
-if (tracker) steps.push(`the ${members.length} members' worktrees, work branches, draft pull requests and labels cleaned up`);
 // The new version's base climb, which the next sim change is compared with (under the gate lock; a failure here stops nothing).
 // A change with no version moved nothing the climb measures: the base of the last version still holds.
 if (landedVersion) {

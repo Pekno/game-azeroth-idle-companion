@@ -44,6 +44,7 @@ import {
 } from '../../tools/workflow/lib.ts';
 import { attempt, checksVerdict, excludeLines, followNote, staleMainBefores } from '../../tools/workflow/lib.ts';
 import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { mainSideOf } from '../../tools/workflow/gate-run.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
 
@@ -242,6 +243,27 @@ describe('workflow: paths, worktrees and ports', () => {
     // The file it writes is read back as the base of its blocks.
     const name = mainBeforeName('0.193.0', SHA_A, ['zone', 'combat', 'bosses']);
     expect(mainBeforeSets([name], one, '0.193.0', ['zone', 'combat', 'bosses'])).toEqual([]);
+  });
+
+  it("measures main beside a lone issue's gate when no exact base serves its blocks, and only then (#54)", () => {
+    const one = chain([], SHA_A);
+    const sets = mainBeforeSets([], one, '0.193.0', ['climb', 'zone', 'combat']);
+    const side = mainSideOf(sets, SHA_A, '0.193.0');
+    expect(side).toMatchObject({ name: 'main', sha: SHA_A });
+    // The climb on a runner of its own, the light blocks together, all under main's label and the seeds the gate's own blocks play.
+    expect(side?.parts.map((p) => p.args)).toEqual([['climb'], ['zone', 'combat']]);
+    expect(side?.parts.every((p) => p.kind === 'balance' && p.label === 'main v0.193.0')).toBe(true);
+    // Every block has its exact base, no block to run, or no commit to measure: no side.
+    expect(mainSideOf(mainBeforeSets([nameA], one, '0.193.0', ['climb']), SHA_A, '0.193.0')).toBeNull();
+    expect(mainSideOf([], SHA_A, '0.193.0')).toBeNull();
+    expect(mainSideOf(sets, '', '0.193.0')).toBeNull();
+    // The gate runs the change and main in one fan-out, keeps main's runs as the base the comparison reads, and fails only on its own.
+    const gate = readFileSync('tools/workflow/gate-run.ts', 'utf8');
+    expect(gate).toContain("const sides: Side[] = [{ name: 'head', sha: treeOf(dir), parts }];");
+    expect(gate).toContain('results = runSides(sides,');
+    expect(gate).toContain("takeSnapshot(of, set, join(baseDir, mainBeforeName(version, baseSha, set)))");
+    expect(gate).toContain("return own().every((r) => r.ok) ? 0 : 1;");
+    expect(gate.indexOf('mainBeforeName(version, baseSha, set)')).toBeLessThan(gate.indexOf('if (takeSnapshot(own(), plan.blocks, snapshot, dir)) compare();'));
   });
 
   it('writes an empty fragment for a new worktree, and keeps the one its base branch already holds (#173)', () => {
@@ -840,15 +862,16 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(text).not.toContain('PIPELINE_TOKEN');
   });
 
-  it('is what integrate, the batch gate, release --finish and balance:main use in a GitHub job', () => {
+  it('is what integrate, release --finish and balance:main use in a GitHub job', () => {
     // integrate's gate lives in gate-run.ts since the land step shares it.
-    for (const f of ['tools/workflow/gate-run.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts', 'tools/pipeline/gate.ts']) {
+    for (const f of ['tools/workflow/gate-run.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts']) {
       const code = readFileSync(f, 'utf8');
       expect(code, f).toContain('fanOut()');
       if (f.endsWith('gate-run.ts')) expect(readFileSync('tools/workflow/integrate.ts', 'utf8')).toContain('await runGate(');
-      // The batch gate runs two trees in one run when main has no base (the batch, and origin/main).
-      expect(code, f).toContain(f.endsWith('gate.ts') || f.endsWith('release.ts') ? 'runSides(' : 'runParts(');
+      // The gate and the cut run two trees in one run when main has no base: the change's own, and main's.
+      expect(code, f).toContain(f.endsWith('main-before.ts') ? 'runParts(' : 'runSides(');
     }
+    expect(existsSync('tools/pipeline/gate.ts')).toBe(false);
   });
 });
 

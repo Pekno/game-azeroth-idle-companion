@@ -1,4 +1,4 @@
-# The pipeline's stages that run scripts (docs/commands/pipeline.md): the build (the builder), QA and its gates, the batch gate, the release,
+# The pipeline's stages that run scripts (docs/commands/pipeline.md): the build (the builder), QA and its gates, the release,
 # and a bug's refine (QA). They run on a GitHub-hosted runner (the repository is public, so its minutes are free; issue #46, the owner,
 # 2026-11-28: « There won't be any runner on PC now, everything will be on github »). A job starts from a fresh clone: the scripts restore
 # what the stage before pushed (the feature branch, the work branch) from origin, and `local/workflow/` (the base climb of each version,

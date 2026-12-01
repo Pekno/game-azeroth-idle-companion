@@ -1,6 +1,6 @@
 # The pipeline's router (docs/commands/pipeline.md): moves an issue through its `pipe:*` labels and dispatches the stage workflows.
 # It calls no model. It runs only when a human sets an entry label (`pipe:refine`, which the issue forms set, or `pipe:plan`) or when
-# the repository's owner comments (a command, `/go`, `/redo <feedback>`, `/stop`, or, at a stop of a batch on autopilot, a plain
+# the repository's owner comments (a command, `/go`, `/redo <feedback>`, `/stop`, or, at a stop of an issue on autopilot, a plain
 # answer, which goes to the Game Designer; a command a Git Bash shell turned into `C:/Program Files/Git/go` is read back as one, so
 # no filter on the comment's first character here); every other event is filtered out before a runner starts.
 # `vars.PIPELINE_ENABLED` must be `true`: unset, or anything else, pauses the whole pipeline.

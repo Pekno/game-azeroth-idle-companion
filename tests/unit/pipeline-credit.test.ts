@@ -26,7 +26,6 @@ import {
   LABELS,
   MAX_QA_ROUNDS,
   MAX_REVIEW_ROUNDS,
-  memberCell,
   nowLine,
   onCommand,
   onCreditReset,
@@ -239,8 +238,7 @@ describe('the restart', () => {
     expect(e?.comment).toContain('17:55 UTC');
   });
 
-  it('keeps a batch settled and does nothing for an issue no longer waiting', () => {
-    expect(onCreditReset(5, [...labels, 'batch:raids'], { round: 0, qaRound: 0, feedback: '' }, 'x')?.batch).toBe('raids');
+  it('does nothing for an issue no longer waiting', () => {
     expect(onCreditReset(5, ['pipe:build', 'pipe:blocked'], { round: 0, qaRound: 0, feedback: '' }, 'x')).toBeNull();
     expect(onCreditReset(5, ['pipe:build', CREDITS], { round: 0, qaRound: 0, feedback: '' }, 'x')).toBeNull();
   });
@@ -259,7 +257,7 @@ describe('what it is not', () => {
   it('is no stop for the autopilot', () => {
     expect(auto.stopOf(['pipe:build', 'pipe:blocked'])).toBe('blocked:build');
     expect(auto.stopOf(['pipe:build', 'pipe:blocked', CREDITS])).toBeNull();
-    expect(auto.stopsOf([{ number: 1, labels: ['pipe:qa', 'pipe:blocked', CREDITS] }])).toEqual([]);
+    expect(auto.stopOf(['pipe:qa', 'pipe:blocked', CREDITS])).toBeNull();
   });
 
   it('is no fix round: a build stage stopped at the limit moves no round, and a stage that ends blocked still stops as before', () => {
@@ -275,7 +273,7 @@ describe('what it is not', () => {
 describe('what the owner sees', () => {
   const labels = ['pipe:build', 'pipe:blocked', CREDITS];
 
-  it('says waiting for credits on the board, the status comment and a batch table, apart from a blocked stop', () => {
+  it('says waiting for credits on the board and the status comment, apart from a blocked stop', () => {
     expect(boardLine(labels, 'resets 20:10 UTC')).toBe('waiting for credits in build (resets 20:10 UTC): restarts by itself');
     expect(boardLine(labels)).toContain('waiting for credits in build');
     expect(boardLine(['pipe:build', 'pipe:blocked'])).toContain('BLOCKED in build');
@@ -284,10 +282,6 @@ describe('what the owner sees', () => {
     expect(waitStep(labels, 'resets 20:10 UTC')).toBe('waiting for credits (resets 20:10 UTC): it restarts by itself');
     expect(statusBar(labels)).toContain('⏳ Build');
     expect(statusBar(['pipe:build', 'pipe:blocked'])).toContain('⛔ Build');
-    const m = memberCell(labels);
-    expect(m.you).toBe(false);
-    expect(m.stage).toContain('Waiting for credits');
-    expect(memberCell(['pipe:build', 'pipe:blocked']).you).toBe(true);
   });
 
   it('puts the wait on the status comment\'s step list', () => {

@@ -19,17 +19,12 @@ import { editComment } from './comment.ts';
 import {
   activityLines,
   agentActivity,
-  APPROVED,
-  batchLine,
-  batchOf,
   type DurationHistory,
   LEDGER_MARK,
   endWait,
-  ledgerMirror,
   ledgerProgress,
   ledgerWaiting,
   lockLine,
-  type RunRow,
   type ProgressState,
   type ProgressStep,
   progressNow,
@@ -45,8 +40,6 @@ interface Saved extends ProgressState {
   agent?: { who: string; file: string };
   /** A hosted runner's stage (#308): its heartbeat has no parent process to watch. */
   hosted?: boolean;
-  /** A batch's tracking issue: its steps are mirrored to the approved members. */
-  mirror?: boolean;
   /** The gate lock's wait (`lockLine`), while the stage waits for it: said in the « Now » line and under the current step. */
   wait?: string;
 }
@@ -112,19 +105,6 @@ export function editLedger(issue: number, make: (existing: string | null) => str
   }
 }
 
-/** The tracking issue's steps reach the batch's approved members, one edit each; every failure is logged and swallowed. */
-export function mirrorToMembers(tracker: number, steps: readonly string[]): void {
-  try {
-    const labels = (JSON.parse(gh(['issue', 'view', String(tracker), '--json', 'labels'])) as { labels: { name: string }[] }).labels.map((l) => l.name);
-    const topic = batchOf(labels);
-    if (!topic) return;
-    const members = (JSON.parse(gh(['issue', 'list', '--state', 'open', '--label', `batch:${topic}`, '--label', APPROVED, '--json', 'number'])) as { number: number }[]).map((m) => m.number).filter((n) => n !== tracker);
-    for (const m of members) editLedger(m, (ex) => ledgerMirror(ex, tracker, topic, steps));
-  } catch (e) {
-    console.log(`The batch's members were not updated: ${String(e)}`);
-  }
-}
-
 /** Marks the stages the child processes of this one report for: they inherit it (the gate lock reads it). */
 export function track(issue: number): void {
   process.env.PIPE_PROGRESS_ISSUE = String(issue);
@@ -140,13 +120,11 @@ function activityOf(s: Saved, now: number): string[] {
   }
 }
 
-function post(issue: number, s: Saved, history: DurationHistory, mirror = false): void {
+function post(issue: number, s: Saved, history: DurationHistory): void {
   const now = Date.now();
   const line = s.wait ?? progressNow(s, now, history);
   const steps = progressSteps(s, activityOf(s, now), s.wait?.replace(/^⏸\s*(?:🔒\s*)?/u, ''));
   editLedger(issue, (existing) => ledgerProgress(existing, `${line} · ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC`, steps));
-  // One edit per step, never per heartbeat: only a step's own move passes `mirror`.
-  if (mirror && s.mirror) mirrorToMembers(issue, steps);
 }
 
 /** How often the heartbeat rewrites a running stage's status comment (an edit: no notification). */
@@ -209,17 +187,17 @@ export function agentEnded(issue: number): void {
   save(store);
 }
 
-/** A stage begins its steps: the first is current. `batch` is the batch line, when the issue is in one. */
-export function begin(issue: number, stage: Stage, steps: ProgressStep[], batch?: string, opts: { frame?: ProgressState['frame']; mirror?: boolean; hosted?: boolean } = {}): void {
+/** A stage begins its steps: the first is current. */
+export function begin(issue: number, stage: Stage, steps: ProgressStep[], opts: { frame?: ProgressState['frame']; hosted?: boolean } = {}): void {
   track(issue);
   const store = load();
   const now = Date.now();
   // RUNNER_NAME is set by GitHub on every runner: the « Now » line says which one runs the stage (« GitHub Actions 7 »).
   const runner = process.env.RUNNER_NAME;
-  const s: Saved = { stage, steps, at: 0, since: now, began: now, ...(batch ? { batch } : {}), ...(runner ? { runner } : {}), ...(opts.frame ? { frame: opts.frame } : {}), ...(opts.mirror ? { mirror: true } : {}), ...(opts.hosted ? { hosted: true } : {}) };
+  const s: Saved = { stage, steps, at: 0, since: now, began: now, ...(runner ? { runner } : {}), ...(opts.frame ? { frame: opts.frame } : {}), ...(opts.hosted ? { hosted: true } : {}) };
   store.current[issue] = s;
   save(store);
-  post(issue, s, store.history, true);
+  post(issue, s, store.history);
   startBeat(issue, now, opts.hosted);
 }
 
@@ -240,7 +218,7 @@ export function at(issue: number, i: number, label?: string): void {
   delete s.stopped;
   delete s.agent;
   save(store);
-  post(issue, s, store.history, true);
+  post(issue, s, store.history);
 }
 
 /** The stage ended well: its last step and the whole stage are timed, for the next ETA and the queue line. */
@@ -263,7 +241,7 @@ export function stopped(issue: number, why: string): void {
   delete s.wait;
   delete store.current[issue];
   save(store);
-  post(issue, s, store.history, true);
+  post(issue, s, store.history);
 }
 
 /** Sets the « Now » line alone (a wait), the steps and the bar staying. */
@@ -273,34 +251,6 @@ export function waiting(issue: number, line: string): void {
   const idle = load().current[issue] === undefined;
   editLedger(issue, (existing) => ledgerWaiting(existing, now, idle ? line.replace(/^⏸\s*/u, '') : undefined));
 }
-
-/** The runner that took a run in progress, and when (its first job's: the run's own times are its dispatch's); {} when unread. */
-export function runnerOf(runId: number | string): { runner?: string; startedAt?: string } {
-  try {
-    const job = JSON.parse(gh(['api', `repos/{owner}/{repo}/actions/runs/${runId}/jobs`, '--jq', '.jobs[0] // {}'])) as { runner_name?: string | null; started_at?: string | null };
-    const runner = job.runner_name ?? undefined;
-    const startedAt = job.started_at ?? undefined;
-    return { ...(runner ? { runner } : {}), ...(startedAt ? { startedAt } : {}) };
-  } catch {
-    return {};
-  }
-}
-
-export type ListedRun = RunRow & { status: string; databaseId: number };
-
-/** A workflow's runs in progress and waiting for a runner, oldest first, each in progress with its runner when `runners` is set. */
-export function runsOf(workflow: string, runners = true): ListedRun[] {
-  // One listing, the finished runs left out: what is in progress, and what waits for a runner (queued, waiting, pending, requested).
-  const open = (JSON.parse(gh(['run', 'list', '--workflow', workflow, '--limit', '60', '--json', 'displayTitle,createdAt,status,databaseId'])) as ListedRun[]).filter((r) => r.status !== 'completed');
-  // A run in progress is timed from when its runner took it, and named with that runner.
-  const took = (r: ListedRun): ListedRun => {
-    const j = runnerOf(r.databaseId);
-    return { ...r, ...(j.runner ? { runner: j.runner } : {}), ...(j.startedAt ? { createdAt: j.startedAt } : {}) };
-  };
-  return open.map((r) => (runners && r.status === 'in_progress' ? took(r) : r)).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-}
-
-export { batchLine };
 
 // `beat <issue> <began> <pid>`: the heartbeat of a running stage (`startBeat`).
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1] && process.argv[2] === 'beat') {

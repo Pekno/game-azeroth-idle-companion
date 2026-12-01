@@ -1,5 +1,5 @@
 # A gate's long parts, each on its own GitHub-hosted runner (issue #46, tools/workflow/fanout.ts): the shards of the unit tests,
-# the shards of the e2e, the balance blocks. The job that runs a gate (QA's `integrate`, the batch gate, `release --finish`) pushes
+# the shards of the e2e, the balance blocks. The job that runs a gate (QA's `integrate`, `release --finish`) pushes
 # the tree under test to a throwaway branch `gate/<id>`, dispatches this workflow with the parts as its matrix, waits for it and
 # reads each part's artifact: its log, how it ended, a balance snapshot, the e2e's screenshots.
 #

@@ -1,6 +1,6 @@
 # The pipeline's reaction poll (docs/commands/pipeline.md): GitHub starts no workflow on a reaction, so every few minutes a hosted runner
 # reads the owner's thumbs up on each hand-off that waits for him and takes it as a `/go`, then looks for stages whose run died
-# (`stuck`) and rewrites the batches' tables (`live`). No model; the repository is public, so the minutes are free (issue #46). GitHub's
+# (`stuck`). No model; the repository is public, so the minutes are free (issue #46). GitHub's
 # schedule is no clock (a run every five to thirty minutes in practice): a `/go` comment is the instant way, through the router.
 # So a stage run that ends badly also starts it (workflow_run), once `stuck`'s grace has passed: on 2026-11-29 the schedule skipped
 # seven hours, and a build that had died at 00:53 was blocked at 08:09 (#54). The stage's own job blocks the issue when it can
@@ -60,10 +60,6 @@ jobs:
       - name: Block the stages whose run died
         if: always()
         run: node tools/pipeline/stage.ts stuck
-
-      - name: Rewrite the batches' tables
-        if: always()
-        run: node tools/pipeline/stage.ts live
 
   # The spikes' branches (tools/pipeline/spikes.ts): one goes once its issue moved past its report, validated or not, so its
   # screenshots (the client's pictures) stay public only while the question is open. After every stage run, success or not, and on

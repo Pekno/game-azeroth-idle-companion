@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { baseCommits, compareToRefs, loadMainBefores, loadRefs, readSnapshot } from './compare.ts';
-import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, runParts, takeScreens, takeSnapshot, unitParts } from './fanout.ts';
-import { ancestorsFor, capture, changelogTop, freePort, git, mainBeforeNotes, NODE_STEPS, readWorktreeInfo, run } from './lib.ts';
+import { balanceParts, e2eParts, fanOut, type PartResult, resultLines, resultsOf, runSides, type Side, takeScreens, takeSnapshot, unitParts } from './fanout.ts';
+import { ancestorsFor, capture, changelogTop, freePort, git, mainBeforeName, mainBeforeNotes, mainBeforeSets, NODE_STEPS, readWorktreeInfo, run } from './lib.ts';
 import { takeGateLock } from './lock.ts';
 import type { Plan } from './scope.ts';
 
@@ -11,6 +11,23 @@ import type { Plan } from './scope.ts';
  * balance comparison. Extracted from integrate.ts so a landing (land.ts) runs the same gate on a feature branch: the caller owns
  * what a failure means (its own `step`, which prints and exits) and where the timings go.
  */
+
+/**
+ * The side that measures main for a gate that runs its balance blocks in a GitHub job: a job's local/workflow/ comes from a cache that
+ * loses it (#54, 2026-11-29: the first QA there had no run of main at all and compared the climb with a ref six versions old), so the
+ * blocks no exact base run serves (`sets`, `mainBeforeSets`) are measured on main's commit in the same fan-out, beside the change's
+ * own. Null when every block has its base, or the commit is unknown.
+ */
+export function mainSideOf(sets: readonly (readonly string[])[], sha: string, version: string): Side | null {
+  if (sets.length === 0 || sha === '') return null;
+  return { name: 'main', sha, parts: balanceParts(sets.flat(), `main v${version}`) };
+}
+
+/** The tree a gate tests: HEAD, or a commit of HEAD with what is pending on tracked files; nothing is moved or staged. */
+function treeOf(dir: string): string {
+  const stash = capture('git', ['stash', 'create'], { cwd: dir });
+  return stash.code === 0 && stash.out !== '' ? stash.out : git(['rev-parse', 'HEAD'], dir);
+}
 
 export interface GateOptions {
   /** The tree the gate runs in. */
@@ -85,21 +102,49 @@ export async function runGate(o: GateOptions): Promise<void> {
     const parts = [...unitParts(plan.unit), ...e2eParts(plan.e2e), ...balanceParts(plan.blocks, `integrate ${name}`)];
     if (parts.length) {
       let results: PartResult[] = [];
-      step(`the gates on ${parts.length} of GitHub's runners`, () => {
+      const sides: Side[] = [{ name: 'head', sha: treeOf(dir), parts }];
+      const own = (): PartResult[] => resultsOf(results, 'head');
+      // The base of the blocks: main's own run of them, measured here when the job's cache holds none (a failed one is only missing).
+      const baseDir = join(dir, 'local', 'workflow');
+      let version = '';
+      let baseSha = '';
+      let sets: string[][] = [];
+      if (plan.blocks.length) {
         try {
-          results = runParts(parts, { cwd: dir, keep: join(dir, '.pipeline', 'gate-parts') });
+          version = changelogTop(readFileSync(join(dir, 'src', 'ui', 'changelog.ts'), 'utf8')).version;
+          const { base, commits } = baseCommits(dir);
+          baseSha = base;
+          sets = mainBeforeSets(existsSync(baseDir) ? readdirSync(baseDir) : [], (b) => ancestorsFor(commits, b), version, plan.blocks);
+          const main = mainSideOf(sets, base, version);
+          if (main) sides.push(main);
+        } catch (e) {
+          console.log(`(the base runs could not be looked up: ${(e as Error).message})`);
+        }
+      }
+      step(`the gates on ${parts.length} of GitHub's runners${sides.length > 1 ? `, and main's ${sets.flat().join(', ')} beside them` : ''}`, () => {
+        try {
+          results = runSides(sides, { cwd: dir, keep: join(dir, '.pipeline', 'gate-parts') });
         } catch (e) {
           console.error((e as Error).message);
           return 1;
         }
         console.log(`\n${resultLines(results).join('\n')}`);
-        const shots = takeScreens(results, dir);
+        const shots = takeScreens(own(), dir);
         if (shots) console.log(`\n${shots} screenshots of the e2e are in test-results/screens/.`);
-        return results.every((r) => r.ok) ? 0 : 1;
+        // Only the change's own parts can fail the gate: a main side that failed leaves its blocks without a base.
+        return own().every((r) => r.ok) ? 0 : 1;
       });
       for (const r of results) o.timing(`  ${r.part.id}`, r.seconds * 1000);
+      if (sides.length > 1) {
+        const theirs = resultsOf(results, 'main');
+        for (const set of sets) {
+          const of = theirs.filter((r) => r.part.args.every((b) => set.includes(b)));
+          const kept = of.length > 0 && of.every((r) => r.ok) && takeSnapshot(of, set, join(baseDir, mainBeforeName(version, baseSha, set)));
+          console.log(kept ? `\nMain had no run of ${set.join(', ')} for v${version}: measured in this run on its commit ${baseSha.slice(0, 7)}, same seeds, and kept as its base.` : `\nMain's run of ${set.join(', ')} failed: no base for it.`);
+        }
+      }
       if (plan.blocks.length) {
-        if (takeSnapshot(results, plan.blocks, snapshot, dir)) compare();
+        if (takeSnapshot(own(), plan.blocks, snapshot, dir)) compare();
         else console.log('\n(a balance part left no snapshot: nothing to compare)');
       }
     }

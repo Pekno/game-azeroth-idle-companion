@@ -10,18 +10,15 @@
  *   2. green: QA (`claude -p --agent qa`) reads their output and the screenshots against the spec and the plan, and writes its report;
  *   3. the screenshots it shows are uploaded to the `qa-screens` branch and linked in the report;
  *   4. `stage.ts finish`: the report on the issue, the ledger's row, then the owner's turn, or a fix round.
- * A rebase that stops on a conflict is handed to the merge agent (`resolveRebase`), then the gates run again. A batched issue's gates
- * run no balance block (`--blocks none`): its batch measures the balance once, at the batch gate (`gate.ts`), which is this stage on
- * the batch's tracking issue.
+ * A rebase that stops on a conflict is handed to the merge agent (`resolveRebase`), then the gates run again.
  *
  * `refine`, a bug: QA reads the code from the main checkout, reproduces it when it can and proposes the fix; it changes no file.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { runBatchGate } from './gate.ts';
-import { answerOf, batchOf, handoffSteps, composeBrief, composeQaBrief, featureBranch, isTracker, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
+import { answerOf, handoffSteps, composeBrief, composeQaBrief, featureBranch, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { batchMembers, batchWhere, claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
+import { claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
 
 const home = homeDir();
 const stage = process.env.PIPE_STAGE === 'refine' ? 'refine' : process.env.PIPE_STAGE === 'plan' ? 'plan' : 'qa';
@@ -52,8 +49,7 @@ if (stage !== 'qa') {
   const owner = process.env.GITHUB_REPOSITORY_OWNER ?? '';
   const lead = isQa ? 'This run is your job 2: refine a bug. Change no tracked file.\n\n' : '';
   writeFileSync(join(dir, 'brief.md'), lead + composeBrief(stage, persona, text, owner, feedback, handoff));
-  const where = batchOf(labels);
-  begin(issue, stage, handoffSteps(persona.title), where ? batchWhere(where, issue, home) : undefined);
+  begin(issue, stage, handoffSteps(persona.title));
   at(issue, 1);
   const before = dirt(home);
   const ran = claudeAgent(home, home, persona, isQa ? READ_AND_RUN : 'Read,Grep,Glob,Write', isQa ? [] : ['Bash', 'PowerShell', 'Edit'], false, 40);
@@ -70,16 +66,13 @@ if (stage !== 'qa') {
   stageFinish(home, args);
 }
 
-// A batch's tracking issue: its gate, on the whole batch.
-if (isTracker(labels)) runBatchGate(home, issue, text, labels, persona, rounds, feedback);
-
 // A built change.
 const work = workName(issue);
 const worktree = worktreeOf(issue, home);
 // The branch the work was cut from (its worktree records it), else the plan's: the runner starts with no worktree, so the work branch
 // and the feature come back from origin (`openWork`); nothing pushed by the build means nothing was built.
 const recorded = join(worktree, '.worktree.json');
-const branch = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : recordedWorktree(home, issue), latestMarked(text.comments.map((c) => c.body), 'plan'), issue, labels);
+const branch = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : recordedWorktree(home, issue), latestMarked(text.comments.map((c) => c.body), 'plan'), issue);
 must('git fetch', run('git', ['fetch', 'origin'], home));
 const opened = openWork(home, issue, branch, false);
 if (opened.error) {
@@ -96,32 +89,23 @@ rmSync(execution, { force: true });
 const finish = (outcome: 'pass' | 'changes' | 'fail' | 'blocked'): never => stageFinish(home, ['--issue', String(issue), '--stage', 'qa', '--out', handoff, '--execution', execution, '--outcome', outcome, ...rounds]);
 
 // The status comment shows these as they go (#287).
-const batched = batchOf(labels);
-begin(
-  issue,
-  'qa',
-  [
-    { key: 'gates', label: 'gates: rebase on the feature, `npm run check`, unit tests, e2e specs and balance blocks the change calls for' },
-    { key: 'push', label: 'work and feature pushed' },
-    { key: 'report', label: 'QA reads the gates and the screenshots' },
-    { key: 'shots', label: 'screenshots uploaded, report posted' },
-  ],
-  batched ? batchWhere(batched, issue, home) : undefined,
-);
+begin(issue, 'qa', [
+  { key: 'gates', label: 'gates: rebase on the feature, `npm run check`, unit tests, e2e specs and balance blocks the change calls for' },
+  { key: 'push', label: 'work and feature pushed' },
+  { key: 'report', label: 'QA reads the gates and the screenshots' },
+  { key: 'shots', label: 'screenshots uploaded, report posted' },
+]);
 
 // 1. The gates.
-const topic = batchOf(labels);
-// A batched issue's balance is measured once for the whole batch, at its gate.
-const integrate = ['run', 'integrate', '--', `work/${work}`, '--into', branch, ...(topic ? ['--blocks', 'none'] : [])];
-console.log(`The gates: integrate work/${work} into ${branch}${topic ? ' (no balance block: the batch gate runs them)' : ''}.`);
+const integrate = ['run', 'integrate', '--', `work/${work}`, '--into', branch];
+console.log(`The gates: integrate work/${work} into ${branch}.`);
 let gates = npm(integrate, worktree, 75);
 let merged: MergeResult | null = null;
 // The rebase on the feature stopped on a conflict: the merge agent resolves it, then the gates run again (they skip the rebase).
 if (gates.code !== 0 && rebaseStopped(worktree)) {
   console.log('The rebase stopped on a conflict: the merge agent.');
-  const others = topic ? batchMembers(topic, home).filter((m) => m.number !== issue) : [];
   const answer = answerOf(text.comments, feedback);
-  merged = resolveRebase(home, worktree, { branch: `work/${work}`, onto: branch, ours: [mergeSide(text)], theirs: others.map((m) => mergeSide(loadIssue(m.number, home).text)), answer });
+  merged = resolveRebase(home, worktree, { branch: `work/${work}`, onto: branch, ours: [mergeSide(text)], theirs: [], answer });
   if (merged.outcome !== 'pass') {
     const ask = merged.outcome === 'question';
     const how = ask
@@ -146,8 +130,8 @@ at(issue, 1);
 const pushed = run('git', ['push', 'origin', `${branch}:${branch}`], worktree);
 if (pushed.code !== 0) {
   console.log(`The feature ${branch} was not pushed: ${pushed.err.trim().slice(0, 300)}`);
-  // On a runner the local feature dies with the job: an integration that is not on origin is lost (the usual cause is another issue of
-  // the batch whose QA pushed the feature first). Stopped, so a `/go` runs the gates again on the feature as it is now.
+  // On a runner the local feature dies with the job: an integration that is not on origin is lost (the usual cause is another issue's
+  // QA that pushed the feature first). Stopped, so a `/go` runs the gates again on the feature as it is now.
   if (hosted()) {
     const why = `the feature \`${branch}\` could not be pushed (another issue's QA moved it first, or the push was refused): \`/go\` runs the gates again on it as it is now.`;
     stopped(issue, why);
