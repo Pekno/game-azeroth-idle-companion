@@ -358,6 +358,10 @@ function trades(): HelpSection {
         head: 'Fabriquer',
         body: `La fabrication est une file d’attente (${pl(CONFIG.crafting.queue.entries, 'ligne')} au plus) : tu y ajoutes des recettes dans Fabrication (T), ou avec les boutons ronds du bord gauche de la minimap (un par métier de fabrication pratiqué). Elle se joue en ville, la nuit, jamais pendant ton absence. Les recettes d’une faction s’achètent chez son émissaire, selon ta réputation.`,
       },
+      {
+        head: 'Commander à la guilde',
+        body: `Les membres de ta guilde (et les recrues à l’essai) ont des métiers : leur fiche les montre avant la promotion. Dans Fabrication (T), l’onglet « Guilde » passe commande : tes réactifs partent de tes sacs, sans frais ; l’artisan fabrique quand il est en ligne et libre, avec sa propre recharge, et livre à ta prochaine nuit en ville, même si tu étais absent. Au plus ${CONFIG.artisans.orders.max} commandes, une en cours par artisan. « Plans à confier » donne un patron de tes sacs à l’artisan qui peut l’apprendre. « Suivre » (${pl(CONFIG.artisans.orders.wants, 'recette')} au plus) garde les réactifs de la vente de l’aubergiste.`,
+      },
     ],
   };
 }

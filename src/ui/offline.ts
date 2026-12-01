@@ -6,6 +6,7 @@ import { CONFIG } from '../sim/config.ts';
 import { Game } from '../sim/game.ts';
 import { beginCatchUp, endCatchUp, offlineSeed, playCatchUp, type CatchUpRun, type OfflineReport } from '../sim/offline.ts';
 import { nextGoals, type Goal } from '../sim/goals.ts';
+import { recipeById } from '../sim/crafting.ts';
 import { ofName } from '../sim/reputation.ts';
 import { outingSave } from '../sim/resume.ts';
 import { durationText, money, thousands, type Seg } from '../sim/text.ts';
@@ -116,6 +117,13 @@ function professionsText(r: OfflineReport): string {
     .join(', ');
 }
 
+/** « Arcanite Bar (Thalorik) livrée ; Flask of the Titans (Bouclidur) prête, à retirer en ville » : the guild crafters' orders the absence moved. */
+export function ordersText(content: Content, r: OfflineReport, html = true): string {
+  const word = { done: 'livrée', ready: 'prête, à retirer en ville', back: 'annulée, réactifs rendus' } as const;
+  const e = html ? esc : (x: string): string => x;
+  return r.orders.map((o) => `${e(recipeById(content, o.recipe)?.name ?? o.recipe)} (${e(o.member)}) ${word[o.state]}`).join(' ; ');
+}
+
 const zoneName = (app: App, id: string): string => zoneById(app.game.content, id)?.name ?? id;
 
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
@@ -134,7 +142,7 @@ export function dungeonsText(r: OfflineReport): { head: string; names: string } 
 }
 
 /** The chat's one gold line about the absence. */
-export function offlineChat(r: OfflineReport): Seg[] {
+export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   const kills = r.rares.reduce((s, x) => s + x.kills, 0);
   const parts = [
     r.xp > 0 ? `+${thousands(r.xp)} XP` : '',
@@ -145,7 +153,9 @@ export function offlineChat(r: OfflineReport): Seg[] {
     r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
   ].filter(Boolean);
   const capped = r.capped ? ` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
-  return [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
+  const lines = [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
+  if (content && r.orders.length) lines.push(`Commandes : ${ordersText(content, r, false)}.`);
+  return lines;
 }
 
 /** The summary in the veil, in the dialog's skin like the proposal's; « Continuer » calls `close`. */
@@ -174,6 +184,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   if (r.rares.length) lines.push(`<div>Rares abattus : ${r.rares.map((x) => `${esc(x.name)}${x.kills > 1 ? ` ×${x.kills}` : ''}`).join(', ')}</div>`);
   for (const f of r.reputation) lines.push(`<div>Réputation : +${thousands(f.gained)} auprès ${esc(ofName(f.name))} (<b style="color:${f.up ? 'var(--gold)' : 'inherit'}">${esc(f.rank)}</b>)</div>`);
   if (r.professions.length) lines.push(`<div>Métiers : ${professionsText(r)}</div>`);
+  if (r.orders.length) lines.push(`<div>Commandes : ${ordersText(g.content, r)}</div>`);
   if (r.pvp.fights > 0) lines.push(`<div>${pvpText(r)}</div>`);
   if (r.members.length) {
     const who = g.player.guild.founded ? 'Ta guilde' : 'Ta future guilde';

@@ -366,7 +366,7 @@ export function tradeClick(app: App, target: Element, redraw: () => void): boole
       return true;
     }
     case 'tradeView':
-      ui.tradeView = a!.dataset.v === 'disenchant' ? 'disenchant' : 'recipes';
+      ui.tradeView = a!.dataset.v === 'disenchant' ? 'disenchant' : a!.dataset.v === 'give' ? 'give' : 'recipes';
       redraw();
       return true;
     case 'tradeEnchant': {

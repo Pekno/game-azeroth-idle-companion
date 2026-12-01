@@ -111,12 +111,14 @@ export interface UiState {
   tradeGuild: boolean;
   tradeGuildCraft: CraftId | null;
   tradeCrafter: string | null;
+  /** « Plans à confier »: the member picked for a bag cell's recipe item. */
+  giveTo: Record<number, string>;
   tradeSel: string | null;
   tradeFilter: 'all' | Category;
   tradeMakeable: boolean;
   tradeQty: number;
   /** The trade window's Enchanting tab: « recipes » or the « Désenchanter » view, and the worn slot an enchantment is aimed at (null: the first that takes it). */
-  tradeView: 'recipes' | 'disenchant';
+  tradeView: 'recipes' | 'disenchant' | 'give';
   tradeSlot: SlotKey | null;
   /** The Town window's tab (set when it opens, at night or at a flight's arrival: the Forge's when it opened for the repairs alone). */
   townTab: TownTab;
