@@ -788,7 +788,8 @@ class FightImpl implements Fight {
     const feared = until !== undefined;
     const running = (u.fleeUntil ?? 0) > this.now;
     if (!feared) u.fled = true;
-    u.fleeUntil = feared ? (running ? Math.max(u.fleeUntil as number, until) : until) : this.now + K.creature.fleeMs;
+    const end = feared ? until : this.now + K.creature.fleeMs;
+    u.fleeUntil = running ? Math.max(u.fleeUntil as number, end) : end;
     if (running) {
       // (Already running: a later fear only lengthens the run; the old end event no longer matches `fleeUntil` and is dropped.)
       if (u.escaped) u.awayUntil = u.fleeUntil;
