@@ -84,6 +84,8 @@ export interface UiState {
   /** The guild window's profession filter (a gathering profession's or a craft's id; null: everyone), shared by the roster and the « Recrutement » tab. */
   guildProf: string | null;
   /** The creation form's three values (the raid's id, « hh:mm », weekly): kept across re-renders so the expected sign-ups stay live. */
+  /** The raid night whose prompt was answered (« Lancer le raid » or « Plus tard »), null at boot: the prompt shows once per event and session. */
+  nightAsked: number | null;
   calForm: { raid: string; hour: string; repeat: boolean };
   /** The roster's sort (a click on a column header: ui/guild.ts), null for the roster's own order. */
   guildSort: GuildSort | null;

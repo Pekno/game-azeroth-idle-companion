@@ -128,3 +128,20 @@ describe('the roll-over', () => {
     expect(g.missed).toHaveLength(1);
   });
 });
+
+describe('the day’s reminder', () => {
+  const said = (g: Game): string[] => g.takeEvents().filter((e) => e.type === 'chat').map((e) => JSON.stringify(e.segs)).filter((t) => t.includes('ce soir'));
+
+  it('says once « ce soir » for an event later the same local day, never for tomorrow’s', () => {
+    const g = guildOf();
+    plan(g, 0);
+    plan(g, 1);
+    g.takeEvents();
+    clock(g, NOW + 1000);
+    const first = said(g);
+    expect(first).toHaveLength(1);
+    expect(first[0]).toContain('Molten Core ce soir à 21:00');
+    clock(g, NOW + 60_000);
+    expect(said(g)).toHaveLength(0);
+  });
+});

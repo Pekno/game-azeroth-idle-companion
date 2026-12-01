@@ -308,6 +308,12 @@ function unchanged(el: HTMLElement, key: string): boolean {
   return false;
 }
 
+/** Opens a window on a tab, and only re-renders it when it is already open (toggleWin would close it). */
+export function showWin(app: App, id: WinId): void {
+  if (app.ui.win === id) renderWin(app, id);
+  else toggleWin(app, id);
+}
+
 export function renderWin(app: App, id: WinId): void {
   const el = $(id);
   if (id === 'wQuest') {

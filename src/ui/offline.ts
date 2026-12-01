@@ -17,8 +17,8 @@ import { $, coins, esc, link, QC, segsHtml } from './kit.ts';
 import { thisWeek } from './raid.ts';
 import { bindTip, hideTip } from './tooltip.ts';
 import { renderTown } from './town.ts';
-import type { App, WinId } from './types.ts';
-import { renderWin, toggleWin } from './windows.ts';
+import type { App } from './types.ts';
+import { showWin } from './windows.ts';
 
 /*
  * The offline catch-up on screen (sim/offline.ts plays it): at boot, from the save's `savedAt`, on a game of its own made
@@ -256,12 +256,6 @@ function greyLine(app: App, r: OfflineReport): string {
   if (app.game.settings.autoTravel) return `<div class="ogrey">${head}</div>`;
   const taken = app.game.player.gender === 'f' ? 'emmenée' : 'emmené';
   return `<div class="ogrey">${head} Le voyage automatique t’aurait ${taken} plus loin. <button class="btn" data-autotravel="1">Activer le voyage automatique</button></div>`;
-}
-
-/** Opens a window on a tab, and only re-renders it when it is already open (toggleWin would close it). */
-function showWin(app: App, id: WinId): void {
-  if (app.ui.win === id) renderWin(app, id);
-  else toggleWin(app, id);
 }
 
 /** A goal's button: the Town's tab (the group goes home for it, or the window that is already open changes page), or a window. */

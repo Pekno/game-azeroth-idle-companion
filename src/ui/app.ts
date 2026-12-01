@@ -36,7 +36,7 @@ import { initBuffs, renderBuffs } from './buffs.ts';
 import { renderCombo } from './combo.ts';
 import { initSpellTips } from './spell-tip.ts';
 import { initTalentTips } from './talents.ts';
-import { initClock, initMinimapRing, initDurability, initPetTip, initUnitFrame, initUnitTip, renderClock, renderHUD, renderParty, renderPet, renderTarget, renderTracker, unitBars } from './hud.ts';
+import { initClock, initClockClick, initMinimapRing, initDurability, initPetTip, initUnitFrame, initUnitTip, renderClock, renderHUD, renderParty, renderPet, renderTarget, renderTracker, unitBars } from './hud.ts';
 import { $, esc } from './kit.ts';
 import { bindLoot, hideLoot, renderLoot, updateLootBar } from './loot-window.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
@@ -49,7 +49,7 @@ import { bindGiver, giverGo, renderGiver, updateGiverBar } from './giver.ts';
 import { closeGameMenu, gameMenuOpen, initGameMenu, toggleGameMenu } from './game-menu.ts';
 import { holdOver, readingHold } from './hold.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
-import { renderPops, showSummary, syncRolls, updateInviteBar } from './overlays.ts';
+import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showProposal, updateProposal } from './queue-indicator.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
@@ -104,6 +104,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     calMonth: null,
     calDay: null,
     calView: 'day',
+    nightAsked: null,
     calForm: { raid: '', hour: '21:00', repeat: false },
     guildSort: null,
     guildProf: null,
@@ -690,6 +691,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       renderMeter(app);
       updateDummy(app);
       renderClock(app);
+      syncNightPop(app);
       if (game.queue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
     }
@@ -725,6 +727,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   initUnitFrame();
   initBuffs();
   initClock();
+  initClockClick(app);
   initMinimapRing();
   bindWindowClicks(app);
   bindBagDrag(app);
