@@ -4,7 +4,9 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { contentWith } from './helpers/area.ts';
 import { conditionOf, creatureUnit, focusFoe, pickTarget, type Fight, type Resolved, type Unit } from '../../src/sim/combat/index.ts';
 import { creatureNamed, fightOf, hero, mate, rankOf } from './helpers/combat.ts';
-import { CONTENT } from './helpers/content.ts';
+import { CONTENT, saveWith } from './helpers/content.ts';
+import { Game } from '../../src/sim/game.ts';
+import { simulate } from '../../src/sim/headless.ts';
 
 /*
  * The `fear` condition (#139): Fear goes to the strongest foe that is not the focus, with two foes or more, no tank in the caster's
@@ -178,4 +180,96 @@ describe('Psychic Scream on monsters', () => {
     for (const m of running) { expect(m.stunnedUntil).toBe(0); expect(m.fled).toBeUndefined(); }
     expect(recs(f, 'flee').length).toBe(running.length);
   });
+});
+
+/* Everyone casts it, and nothing gets stuck (#139 step 3). */
+
+describe('who casts Fear', () => {
+  it('a partner warlock casts it on the strongest monster of a two-monster fight', () => {
+    const w = mate('Démoniste', L, 'dps', 'Mate', null, ['Shadow Bolt']);
+    w.rotation = [entry];
+    const me = hero('Mage', L, 'dps', ['Frostbolt'], 'me');
+    const a = tough('a', 1e7);
+    const b = tough('b', 2e7);
+    const f = fightOf([me, w], [a, b], 3, true, world);
+    f.advance(4000);
+    const gains = recs(f, 'gain').filter((r) => r.spell === FEAR.id);
+    expect(gains).toHaveLength(1);
+    expect([a, b].filter((x) => x.fleeFrom !== undefined || x.escaped).length).toBe(1);
+  });
+
+  it('a partner warlock does not cast it with a tank in the party', () => {
+    const w = mate('Démoniste', L, 'dps', 'Mate', null, ['Shadow Bolt']);
+    w.rotation = [entry];
+    const tank = mate('Guerrier', L, 'tank', 'Tank');
+    const f = fightOf([tank, w], [tough('a'), tough('b')], 3, true, world);
+    f.advance(6000);
+    expect(recs(f, 'gain').filter((r) => r.spell === FEAR.id)).toHaveLength(0);
+    expect(recs(f, 'flee')).toHaveLength(0);
+  });
+
+  it('an enemy-player warlock fears a party player, who is held, not made to flee', () => {
+    let held = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+      const w = mate('Démoniste', L, 'dps', 'Foe', null, ['Shadow Bolt'], { side: 'foe' });
+      w.rotation = [entry];
+      const p1 = hero('Mage', L, 'dps', ['Frostbolt'], 'p1');
+      const p2 = mate('Mage', L, 'dps', 'Mate', null, ['Frostbolt']);
+      const f = fightOf([p1, p2], [w, foe('x')], seed, true, world);
+      f.advance(3200);
+      for (const p of [p1, p2]) {
+        expect(p.fleeUntil).toBeUndefined();
+        if (p.auras.some((x) => x.kind === 'fear')) { held++; expect(p.stunnedUntil).toBeGreaterThan(f.now); }
+      }
+      expect(recs(f, 'flee')).toHaveLength(0);
+    }
+    expect(held).toBeGreaterThan(0);
+  });
+});
+
+describe('a feared monster never runs forever', () => {
+  const Fl = CONTENT.classSpells['Démoniste'];
+  const line = { line: 'Fear', fr: 'Peur', ranks: [{ id: FEAR.id, rank: 1, level: 8, price: 0 }] };
+  const content = {
+    ...world,
+    classSpells: { ...CONTENT.classSpells, 'Démoniste': { ...Fl, lines: [...Fl.lines, line] } },
+  };
+  const bar = ['Fear', 'Corruption', 'Curse of Agony', 'Shadow Bolt', null, null, null, null, null, null];
+
+  const PILOT = { kickNinjas: true, quests: 'now' as const, acceptInvites: false };
+  function run(seed: number, ms: number): { fights: number; fears: number; stuck: string[] } {
+    const save = { ...saveWith({ cls: 'Démoniste', level: 30, bar }), };
+    const g = new Game({ seed, content, save });
+    const seen = new Set<Fight>();
+    const stuck: string[] = [];
+    let fears = 0;
+    const check = (c: Fight): void => {
+      for (const u of [...c.party, ...c.foes]) if (u.alive && (u.fleeUntil ?? 0) > c.now) stuck.push(`${u.id}@${c.now} until ${u.fleeUntil} from ${u.fleeFrom} fled ${u.fled} alive ${u.alive} over ${c.over} fear ${u.auras.length}`);
+    };
+    for (let t = 0; t < ms; t += 500) {
+      const c = g.zone.fight?.combat;
+      // A solo hero never meets two monsters in the zone (a tank pulls two): a second one joins each new fight, as a reinforcement would.
+      if (c && !c.over && !seen.has(c)) { seen.add(c); c.addFoe(foe(`extra${c.foes.length}`, TIGER, { hp: [2000, 2000] })); }
+      simulate(g, 500, PILOT);
+      const now = g.zone.fight?.combat;
+      if (now && now.foes.some((x) => x.auras.some((a) => a.kind === 'fear'))) fears++;
+      for (const s of seen) if (s.over) {  check(s); seen.delete(s); }
+    }
+    return { fights: 0, fears, stuck };
+  }
+
+  it('several seeds, a few hundred game seconds: no unit is left fleeing past its fight\'s end', () => {
+    let fears = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const r = run(seed, 300_000);
+      expect(r.stuck).toEqual([]);
+      fears += r.fears;
+    }
+    expect(fears).toBeGreaterThan(0);
+  });
+
+  it('one game hour on one seed (stands in for the offline catch-up, which plays the same engine)', () => {
+    const r = run(7, 3_600_000);
+    expect(r.stuck).toEqual([]);
+  }, 60_000);
 });
