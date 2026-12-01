@@ -588,3 +588,46 @@ describe('guild crafters’ orders in an absence', () => {
     expect(h.player.craftOrders[0].state).toBe('ready');
   });
 });
+
+describe('the calendar nights missed in absence', () => {
+  const MC = 'raid:409';
+  const DAY = 86_400_000;
+  const since = Date.UTC(2026, 10, 30, 12);
+  const founded = (): Game => {
+    const g = new Game({ content: CONTENT, seed: 5, save: HARD });
+    Object.assign(g.player.guild, { founded: true, tier: 3 });
+    g.dispatch({ type: 'clock', now: since });
+    g.takeEvents();
+    return g;
+  };
+  const plan = (g: Game, at: number, repeat: boolean): void => {
+    expect(g.dispatch({ type: 'planEvent', kind: 'raid', raidId: MC, at, tz: 0, repeat })).toBe(true);
+  };
+
+  it('a night inside the absence is reported once, and no raid is started', () => {
+    const g = founded();
+    plan(g, since + 3 * H, false);
+    const locks = JSON.stringify(g.player.raidLocks);
+    const r = catchUp(g, 6 * H, { since })!;
+    expect(r.missed).toHaveLength(1);
+    expect(r.missed[0]).toMatchObject({ raidId: MC, n: 1, repeat: false, name: CONTENT.raids.find((x) => x.id === MC)!.name });
+    expect(g.run?.raid ?? null).toBeNull();
+    expect(JSON.stringify(g.player.raidLocks)).toBe(locks);
+    expect(g.missed).toEqual([]);
+  });
+
+  it('three weeks away over a weekly night: one entry of ×3, though only 8 h are played', () => {
+    const g = founded();
+    plan(g, since + 3 * H, true);
+    const r = catchUp(g, 21 * DAY, { since })!;
+    expect(r.played).toBeLessThanOrEqual(O.capMs);
+    expect(r.missed).toHaveLength(1);
+    expect(r.missed[0]).toMatchObject({ n: 3, repeat: true });
+    expect(g.player.calendar.events.some((e) => !e.missed && e.at > since + 21 * DAY)).toBe(true);
+  });
+
+  it('no event: nothing missed', () => {
+    const g = founded();
+    expect(catchUp(g, 2 * H, { since })!.missed).toEqual([]);
+  });
+});

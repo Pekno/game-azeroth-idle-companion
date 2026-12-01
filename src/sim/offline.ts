@@ -16,7 +16,7 @@ import { fnv1a } from './rng.ts';
 import { statOf } from './stats.ts';
 import { xpToLevel } from './scale.ts';
 import type { Seg } from './text.ts';
-import type { DungeonHabit, Item, Quality } from './types.ts';
+import type { DungeonHabit, Item, MissedNight, Quality } from './types.ts';
 
 /*
  * The offline catch-up (the roadmap's step 4, Poke'Catch's): the time the player was away, measured by the UI (the save's
@@ -106,6 +106,8 @@ export interface OfflineReport {
   orders: Array<{ member: string; recipe: string; state: 'ready' | 'done' | 'back' }>;
   /** A few of the chat's gold lines (level reached, new ranks, collections, zones completed, wishes got). */
   highlights: Seg[][];
+  /** The calendar nights missed in the whole absence (a weekly series once, with its count), the raid's name resolved. */
+  missed: Array<MissedNight & { name: string }>;
 }
 
 /** The player as the report compares it. */
@@ -210,6 +212,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   const cap = opts.capMs ?? O.capMs;
   const total = Math.floor(Math.min(absentMs, cap) / CONFIG.tickMs) * CONFIG.tickMs;
   g.takeEvents();
+  g.missed = [];
   const leftQueue = !!g.queue;
   if (leftQueue) g.dispatch({ type: 'leaveQueue' });
   // A rival guild courts at most `awayMax` members in an absence.
@@ -339,6 +342,15 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
   const b = run.before;
   g.dispatch({ type: 'poachCap', left: null });
   g.dispatch({ type: 'guildAway', hours: run.played / 3_600_000 });
+  // The real moment of the return: every calendar night of the whole absence is rolled over, the cap or not (no raid is started).
+  if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.absent });
+  // A weekly series rolled over in two clocks (a slice's, then the return's) is one entry: its counts add up, from its first night.
+  const missed: OfflineReport['missed'] = [];
+  for (const m of g.missed) {
+    const same = m.repeat ? missed.find((x) => x.repeat && x.raidId === m.raidId && x.tz === m.tz && (m.at - x.at) % (7 * 86_400_000) === 0) : undefined;
+    if (same) { same.n += m.n; same.at = Math.min(same.at, m.at); } else missed.push({ ...m, name: g.content.raids.find((r) => r.id === m.raidId)?.name ?? m.raidId });
+  }
+  g.missed = [];
   p.awayHabit = { ...run.habit };
   g.takeEvents();
   // What the hero got and still has: worn (a bag too), or in the bag and not for the innkeeper. The bag holds copies (player.ts
@@ -414,6 +426,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     dungeons: { ...run.dungeons, names: run.dungeons.names.map((x) => ({ ...x })) },
     orders,
     highlights,
+    missed,
   };
 }
 
