@@ -1,4 +1,4 @@
-import type { AuraKind, Content, ProcEvent, SpellDef, SpellModOp } from '../../content/types.ts';
+import type { AuraKind, Content, TalentFx, ProcEvent, SpellDef, SpellModOp } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { ClassId } from '../types.ts';
 import { SCRIPTS, type TalentScript } from './talent-scripts/index.ts';
@@ -172,6 +172,48 @@ export const emptySet = (): TalentSet => ({ passives: [], mods: [], procs: [], s
 export const emptyUnitMods = (): UnitMods => ({ entries: [], memo: new Map(), live: false, dynamic: [] });
 
 /**
+ * One effect of a talent (or a racial) into a set, at rank index `i` (0-based). `at` names the source for the errors. A `to: 'pet'` effect goes to
+ * the set's `pet` part. Strict: a missing value, an op with no such form, an unknown script or a proc spell the world lacks throws.
+ */
+export function compileFx(content: Content, set: TalentSet, fx: TalentFx, i: number, at: string): void {
+    const into = fx.to === 'pet' ? (set.pet ??= emptySet()) : set;
+    const weapon = fx.weapon ? [...fx.weapon] : undefined;
+    const val = (a: readonly number[] | undefined, what: string): number => {
+      const x = a?.[i];
+      if (x === undefined) throw new Error(`${at}: no ${what} for rank ${i + 1}`);
+      return x;
+    };
+    switch (fx.k) {
+      case 'stat':
+        into.passives.push({ aura: fx.aura, ...(fx.misc !== undefined ? { misc: fx.misc } : {}), n: val(fx.v, 'value'), forms: fx.forms ?? 0, ...(weapon ? { weapon } : {}) });
+        break;
+      case 'mod': {
+        const slot = slotOf(fx.op, !!fx.pct);
+        if (!slot) throw new Error(`${at}: the op ${fx.op} has no ${fx.pct ? 'percent' : 'flat'} form`);
+        into.mods.push({ fam: fx.fam, mask: BigInt(fx.mask), field: slot.field, v: slot.sign * val(fx.v, 'value'), ...(weapon ? { weapon } : {}) });
+        break;
+      }
+      case 'proc': {
+        const sid = val(fx.spell, 'spell');
+        const spell = content.spells[sid];
+        if (!spell) throw new Error(`${at}: the proc spell ${sid} is not in the world`);
+        into.procs.push({
+          on: fx.on, chance: fx.chance?.[i] ?? 0, ppm: fx.ppm?.[i] ?? 0, spell, cdMs: fx.cdMs ?? 0,
+          ...(fx.fam !== undefined ? { fam: fx.fam } : {}), ...(fx.mask !== undefined ? { mask: BigInt(fx.mask) } : {}), ...(weapon ? { weapon } : {}),
+          ...(fx.forms ? { forms: fx.forms } : {}),
+        });
+        break;
+      }
+      case 'script': {
+        const script = SCRIPTS[fx.id];
+        if (!script) throw new Error(`${at}: unknown talent script "${fx.id}" (src/sim/combat/talent-scripts/)`);
+        into.scripts.push({ id: fx.id, script, spells: content.spells, v: val(fx.v, 'value'), v2: fx.v2?.[i] ?? 0, ...(weapon ? { weapon } : {}), ...(fx.fam !== undefined && fx.mask !== undefined ? { fam: fx.fam, mask: BigInt(fx.mask) } : {}) });
+        break;
+      }
+    }
+}
+
+/**
  * The talents a class holds at these ranks (`ranks`: the talent id to the rank held, 1-based; a rank of 0 holds nothing) as data the engine
  * applies. Pure in its inputs, so a caller may cache it by (content, class, ranks) (`talentSetOf`). Strict: a talent of another class, an
  * unknown id, a rank over the talent's, an unknown script or a proc spell the world lacks throws.
@@ -187,45 +229,8 @@ export function compileTalents(content: Content, cls: ClassId, ranks: Readonly<R
     const tab = content.talentTabs.find((t) => t.id === def.tab);
     if (!tab || tab.cls !== cls) throw new Error(`Talent ${def.name} (${id}) is not a ${cls} talent`);
     if (!Number.isInteger(rank) || rank < 1 || rank > def.ranks.length) throw new Error(`Talent ${def.name} has ${def.ranks.length} ranks, not ${rank}`);
-    const i = rank - 1;
     const at = `talent ${def.name} (${id})`;
-    for (const fx of def.fx) {
-      const into = fx.to === 'pet' ? (set.pet ??= emptySet()) : set;
-      const weapon = fx.weapon ? [...fx.weapon] : undefined;
-      const val = (a: readonly number[] | undefined, what: string): number => {
-        const x = a?.[i];
-        if (x === undefined) throw new Error(`${at}: no ${what} for rank ${rank}`);
-        return x;
-      };
-      switch (fx.k) {
-        case 'stat':
-          into.passives.push({ aura: fx.aura, ...(fx.misc !== undefined ? { misc: fx.misc } : {}), n: val(fx.v, 'value'), forms: fx.forms ?? 0, ...(weapon ? { weapon } : {}) });
-          break;
-        case 'mod': {
-          const slot = slotOf(fx.op, !!fx.pct);
-          if (!slot) throw new Error(`${at}: the op ${fx.op} has no ${fx.pct ? 'percent' : 'flat'} form`);
-          into.mods.push({ fam: fx.fam, mask: BigInt(fx.mask), field: slot.field, v: slot.sign * val(fx.v, 'value'), ...(weapon ? { weapon } : {}) });
-          break;
-        }
-        case 'proc': {
-          const sid = val(fx.spell, 'spell');
-          const spell = content.spells[sid];
-          if (!spell) throw new Error(`${at}: the proc spell ${sid} is not in the world`);
-          into.procs.push({
-            on: fx.on, chance: fx.chance?.[i] ?? 0, ppm: fx.ppm?.[i] ?? 0, spell, cdMs: fx.cdMs ?? 0,
-            ...(fx.fam !== undefined ? { fam: fx.fam } : {}), ...(fx.mask !== undefined ? { mask: BigInt(fx.mask) } : {}), ...(weapon ? { weapon } : {}),
-            ...(fx.forms ? { forms: fx.forms } : {}),
-          });
-          break;
-        }
-        case 'script': {
-          const script = SCRIPTS[fx.id];
-          if (!script) throw new Error(`${at}: unknown talent script "${fx.id}" (src/sim/combat/talent-scripts/)`);
-          into.scripts.push({ id: fx.id, script, spells: content.spells, v: val(fx.v, 'value'), v2: fx.v2?.[i] ?? 0, ...(weapon ? { weapon } : {}), ...(fx.fam !== undefined && fx.mask !== undefined ? { fam: fx.fam, mask: BigInt(fx.mask) } : {}) });
-          break;
-        }
-      }
-    }
+    for (const fx of def.fx) compileFx(content, set, fx, rank - 1, at);
   }
   return set;
 }

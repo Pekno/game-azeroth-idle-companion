@@ -2,6 +2,7 @@ import { spellById } from '../content/index.ts';
 import type { ClassSpellLine, ClassSpellRank, SpellDef } from '../content/types.ts';
 import { ROTATION_SLOTS, isHeal, isStrike } from './bar.ts';
 import { compact, resolveRotation, type Form, type Resolved, type Unit } from './combat/index.ts';
+import { racialSpellIds } from './combat/racials.ts';
 import { afterHiding, highestKnown, isHidden } from './combat/spells.ts';
 import { HERO_ID } from './combat-party.ts';
 import { CONFIG } from './config.ts';
@@ -180,7 +181,8 @@ export function heroRotation(g: Game, form: Form = postureForm(g)): Resolved[] {
   const own = arrangedBar(g, fights);
   // (The bar plays rotation lines only: a posture, a road spell or a utility alone is never on it.)
   const lines = (own ?? defaultBar(g, fights)).filter((l): l is string => !!l && onBar(g.content, p.cls, l));
-  const known = new Set(p.spells);
+  // (A racial the player dragged onto the bar resolves: the race's actives are known to it.)
+  const known = new Set([...p.spells, ...racialSpellIds(g.content, p.race, p.cls)]);
   const rot = compact(resolveRotation(g.content, p.cls, lines, known, p.level));
   if (!own && !rot.some((r) => isStrike(r.spell) || isHeal(r.spell))) {
     const start = (g.content.classSpells[p.cls]?.start ?? []).map((id) => spellById(g.content, id).line).filter((l) => l && !lines.includes(l) && onBar(g.content, p.cls, l));
