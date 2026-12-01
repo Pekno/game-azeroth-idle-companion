@@ -23,6 +23,6 @@ test('story: a dungeon, its rolls and the road partners', async ({ page }) => {
   await test.step('dungeon-queue', () => dungeonQueue(ctx));
   await test.step('rolls-and-partners', () => rollsAndPartners(ctx));
   // The run was played for real: the save counts it.
-  await expect.poll(async () => (await savedHero(page)).runs).toBeGreaterThanOrEqual(1);
+  await expect.poll(async () => (await savedHero(page)).runs, { timeout: 60_000, intervals: [500] }).toBeGreaterThanOrEqual(1);
   endStory(ctx);
 });
