@@ -13,7 +13,7 @@ import { damageMult, emptyUnitMods, enchantNumbers, healBonus, matches, modAuras
 import { damageImmune, enemyKinds, hostile, reflectable, reflectChance, purgedBy, refusesAura, refusesEffect, refusesSpell, refusesTaunt, chargedWard } from './immunity.ts';
 import { energyTick, focusTick, gain, manaTick, rageFromDamage, rageTaken, spend, takePower, usesPower } from './power.ts';
 import { lockSchool, lockTail, pacifiedUntil, reactMs } from './lock.ts';
-import { alliesOf, compact, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
+import { alliesOf, breakFreeAt, compact, focusFoe, foeOf, healRank, healsAlly, interruptAt, looseFoe, pickTarget } from './rotation.ts';
 import { atRange, closed, closesAt, meleeHeld, meleeReach, reachTarget, shooter, updateMode, wanding } from './range.ts';
 import { afterHiding, isHidden, DRUID_FORMS, FORM_BITS, formSpellIds, canCast, castTime, categoryCooldownMs, categoryMsOf, cost, durationMs, formAllows, isRez, isStone, ownCooldownMs, pointsOn, readyAt } from './spells.ts';
 import { chainHits } from './chain.ts';
@@ -194,6 +194,8 @@ class FightImpl implements Fight {
   logOn: boolean;
   logMax: number;
   seq = 0;
+  /** The active racials cast, drained into chat lines by combat-log.ts `pullRecords`. */
+  racialCasts: Array<{ unit: string; spell: number }> = [];
   events = 0;
   content: Content;
   focus: string | null = null;
@@ -974,7 +976,8 @@ class FightImpl implements Fight {
     if (u.stunnedUntil > this.now) {
       // A fear or a knockout can be answered by an immunity to it (Berserker Rage: usable while feared; the immunity takes the aura off, `purge`).
       if (u.kind !== 'pet' && this.breakFree(u)) return;
-      this.wake(u, u.stunnedUntil);
+      // (A racial that frees from it is cast once its caster has noticed the aura: reactMs, by their mastery.)
+      this.wake(u, Math.min(u.stunnedUntil, breakFreeAt(u, this)));
       return;
     }
     if (u.casting) return;
@@ -1024,6 +1027,8 @@ class FightImpl implements Fight {
     if (shooter(u)) { const c = closesAt(this, u); if (c > this.now && c < next) next = c; }
     // A cast of a foe worth answering once it has run for this unit's reaction time: wake for the kick.
     if (u.rotation.some((r) => r.cond === 'interrupt')) { const k = interruptAt(u, this); if (k < next) next = k; }
+    // A root or a slow, a poison: a racial that frees from it comes once it is noticed.
+    if (u.rotation.some((r) => r.cond === 'breakFree')) { const k = breakFreeAt(u, this); if (k < next) next = k; }
     if (next < Infinity) this.wake(u, next);
     // A hidden enemy player with nobody in sight steps out: the whole party hidden too, neither side would ever open.
     if (isHidden(u.form) && isPlayerFoe(u) && !u.target) this.unstealth(u);
@@ -1068,6 +1073,8 @@ class FightImpl implements Fight {
       if (depth < 8) this.decide(u, depth + 1);
       return;
     }
+    // An active racial's cast is told once (a chat line: combat-log.ts `pullRecords`).
+    if (spell.racial) this.racialCasts.push({ unit: u.id, spell: spell.id });
     const ct = castTime(u, spell);
     if (ct > 0) {
       u.casting = { spell, target: target.id, until: now + ct, start: now, ...(back ? { back } : {}) };
@@ -2864,6 +2871,12 @@ class FightImpl implements Fight {
     else if (e.aura === 'absorb') amount += absorbBonus(caster, spell, e);
     else if (mods !== NO_MODS && OWN_STAT_AURAS.has(e.aura)) amount = modded(amount, mods.auraValPct, mods.auraValFlat);
     if (caster.kind === 'mob' && e.aura === 'dot') amount *= K.creature.spellK;
+    // Berserking: the dump's haste at full life, more as the caster's life falls (CMaNGOS's script; CONFIG.racials.berserking, to check).
+    if (spell.racial && spell.line === 'Berserking' && (e.aura === 'haste' || e.aura === 'rangedHaste' || e.aura === 'castSpeed')) {
+      const B = CONFIG.racials.berserking;
+      const lost = Math.min(1, Math.max(0, (1 - caster.hp / caster.stats.hpMax) / (1 - B.fullBelowHpPct / 100)));
+      amount *= 1 + (B.maxPct / B.basePct - 1) * lost;
+    }
     let duration = forMs ?? (spell.channelMs && spell.channelMs > 0 && e.aura !== 'manaRegenPct' && e.aura !== 'castRegen' ? spell.channelMs : durationMs(caster, spell, combo));
     // Diminishing returns: a player's crowd control on another player's unit is capped and shortened by its category's earlier landings (one count per cast).
     const cat = forMs === undefined ? drCategoryOf(spell) : null;
@@ -2881,6 +2894,11 @@ class FightImpl implements Fight {
     };
     // An immunity is noticed `reactMs` after it lands (rotation.ts `noticed`).
     if (e.aura.startsWith('immune') || e.aura === 'reflect') aura.since = now;
+    // A harmful aura on a unit that holds a racial to be freed from it is noticed the same way (the condition `breakFree`): it wakes then.
+    if (aura.since === undefined && hostile(caster, t) && t.rotation.some((r) => r.cond === 'breakFree' && r.spell.racial)) {
+      aura.since = now;
+      this.wake(t, now + reactMs(t));
+    }
     // An enrage on a foe is noticed the same way (the condition `enrage`): whoever has a spell for it wakes at that time.
     if (spell.dispel === 'enrage' && t.side !== 'party') {
       aura.since = now;

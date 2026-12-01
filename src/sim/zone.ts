@@ -3422,7 +3422,7 @@ export function zoneStep(g: Game, dt: number): void {
       const f = z.fight!;
       f.t += dt;
       f.combat.advance(f.t);
-      f.seq = pullRecords(g.combat, f.combat, f.seq);
+      f.seq = pullRecords(g.combat, f.combat, f.seq, (t) => g.say(t, 'dim'));
       // The wipe came (the last fall: death) and put the group in its ghost run.
       if (z.phase !== 'fight') break;
       syncMates(f.units, f.combat);

@@ -13,6 +13,8 @@ export const racials = {
   diplomacy: { repPct: 10 },
   /** Wisp Spirit (20585 and what it triggers; to check in the dump): the ghost run's extra speed, percent. */
   wispSpirit: { ghostSpeedPct: 75 },
+  /** Berserking (20554; CMaNGOS's script, to check): the haste of the dump's points at full life (basePct), rising to maxPct once the caster's life is at or under fullBelowHpPct. */
+  berserking: { basePct: 10, maxPct: 30, fullBelowHpPct: 30 },
   /** Cannibalize (20577 and 20578; to check): the life a tick gives, percent of the maximum, the tick, the length and the cooldown. */
   cannibalize: { hpPctPerTick: 7, tickMs: 2000, ms: 10000, cdMs: 120000 },
   /** Regeneration (20555; to check): the share more health rate while resting, percent. */
