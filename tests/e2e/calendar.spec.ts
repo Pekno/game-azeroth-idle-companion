@@ -77,6 +77,21 @@ async function shots(page: Page, name: string, check?: (page: Page) => Promise<v
   await page.waitForTimeout(250);
 }
 
+/** No line of the pane goes past the pane's own right edge (a cut word has no ellipsis), and none is scrolled sideways. */
+async function paneHolds(page: Page): Promise<void> {
+  const bad = await page.evaluate(() => {
+    const pane = document.querySelector('#wGuild .qscroll.gpane') as HTMLElement;
+    const r = pane.getBoundingClientRect();
+    const out: string[] = [`pane ${Math.round(r.left)}-${Math.round(r.right)} sw ${pane.scrollWidth} cw ${pane.clientWidth}`];
+    for (const el of Array.from(pane.querySelectorAll('.calpane *')) as HTMLElement[]) {
+      const b = el.getBoundingClientRect();
+      if (b.width && b.right > r.right + 1) out.push(`${el.className || el.tagName}: ${Math.round(b.right)} ${(el.textContent ?? '').slice(0, 30)}`);
+    }
+    return out;
+  });
+  expect(bad.length, bad.join('\n')).toBe(1);
+}
+
 /** No cell of the grid is clipped by its list, and the loot rule line can be scrolled to inside the pane. */
 async function layoutHolds(page: Page): Promise<void> {
   const list = (await page.locator('#wGuild .qscroll.glist').boundingBox())!;
@@ -89,6 +104,7 @@ async function layoutHolds(page: Page): Promise<void> {
     expect(b.y).toBeGreaterThanOrEqual(list.y - 1);
     expect(b.y + b.height).toBeLessThanOrEqual(list.y + list.height + 1);
   }
+  await paneHolds(page);
   await page.locator('#glootrule').scrollIntoViewIfNeeded();
   const pane = (await page.locator('#wGuild .qscroll.gpane').boundingBox())!;
   const rule = (await page.locator('#glootrule').boundingBox())!;
