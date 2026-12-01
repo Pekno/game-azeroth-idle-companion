@@ -126,3 +126,17 @@ Part of the simulation's docs (docs/sim.md).
     `guildStep` ticks `train.left`, then the true `mastery += gain` (stored at the start: 4 × (100 − reckoned mastery) / 50 × the tags' `trainGain`, two decimals, cap 99), « [Guilde] X revient de l’entraînement : maîtrise 62 (+4). » when the mastery is known, « [Guilde] X revient de l’entraînement : sa maîtrise a progressé. » at the range (no number);
     the absence (`offlineMembers`) finishes it quietly.
     The pilot (`headless.ts autopilot`) has `invitations` and `train` options, off by default.
+
+- **People's crafts and the saved skill** (issue #2, `sim/artisans.ts`, `CONFIG.artisans`):
+  every person has 0 to 2 crafts drawn from a hash of their name (`personCrafts`: `craft:<name>`, 35 / 45 / 20 % for none / one / two, cut to the slots `mateProfessions` leaves, so the gathering draw is untouched and nobody has more than `CONFIG.professions.max` professions in all; ≈ 12 % of people per craft).
+  Nothing is drawn on a stream.
+  A member saves `crafts` (skill per craft, two decimals); `initCrafts` gives each craft the skill their level allows today (`levelSkill`, level × 5 under the rank cap 75 / 150 / 225 / 300 at level 5 / 10 / 20 / 35) when they join (`joinGuild`) and when an old save's member is hydrated, and drops keys that are not theirs.
+  Contacts, applicants and an old member with nothing saved read `levelSkill` (`craftSkillOf`); Smelting rides the member's Mining, as the hero's does.
+  A specialization is derived from the name (`personSpec`), held once the skill and level `CONFIG.crafting.specs` asks.
+- **The rise** (`artisanTick`, from `ownXp` every `OWN.xpTickMs`): a member online and not training gains `skillPerHour` (4) × their `pace` an hour in each saved craft, never past `levelCap(level)`; nothing offline.
+  It draws nothing and runs in the catch-up's `advance` too.
+  An order's cast adds Classic's own skill-up draw (`skillUpChance`).
+  `paceWord` (« vite », « normalement », « lentement ») reads the saved `pace` (1.15 and over, 0.85 and under), which a person has only from `joinGuild`: contacts and applicants show their crafts without it.
+- **The presence rule of an order** is `available(m)`, the guild window's own state: online, not in a dungeon of their own, not training.
+  A member's `craftCds` (game ms left per recipe) loses time in `artisanTick`, whoever is online.
+  A member who leaves (`takeOff`, the one path of kick, rejected trial and quit) turns each `cast` or `ready` order of theirs into `back`.

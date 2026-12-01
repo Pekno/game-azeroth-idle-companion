@@ -152,3 +152,7 @@ Part of the UI and rendering docs (docs/ui.md).
   - **The grimoire's « Métiers » tab** (`ui/spellbook.ts professionsHTML`, `bookTab` `'professions'`, always the last tab, after « Sorts » and the class's posture): two slots per profession learned, its row (icon, « Minage » with the rank in small print, `.gbar`: the client's skills bar frame `--bb` filled with `--bf` at `skill / max`, « 12 / 75 ») and under it the next rank (« Compagnon : à 50, 5 pa chez l’entraîneur. » / « Artisan : le dernier rang. »);
     none learned: « Aucun métier : l’entraîneur des métiers, en ville. ».
     It re-renders on the `hud` flag like the other tabs (a skill-up touches it).
+
+- **The « Métiers » block and the filter** (issue #2): `profile.ts professionsBlock` shows on a member's, a contact's and a former member's profile one line per profession, « Alchimie 225 · Expert » (with the specialization when held) or « Minage 180 », then the pace line (« Progresse vite / normalement / lentement ») for whoever has a saved pace (members and trials, not contacts or applicants), or « Aucun métier ».
+  A stranger's « Profil » and the run summary's recruit rows carry a short « Métiers : … » line.
+  The guild window's info box and « Recrutement »'s have a `<select id="gprof">` « Métier : Tous / … » listing only the professions someone in the list has (`ui.guildProf`); it filters the rows and « (N masqués par le filtre) » counts what it hides.

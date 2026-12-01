@@ -48,3 +48,6 @@ Part of the simulation's docs (docs/sim.md).
   Blocked (at the inn after the shop, on a flight), the ask waits for the next night or landing.
   Refused with the window open or in a dungeon.
   No pilot sends it: the balance report doesn't move.
+
+- **Orders** (issue #2): the casts and the members' skill rise run in `guildStep`, which the catch-up's `advance` plays, and the deliveries in the Town visits `errands` runs: an order placed before leaving is cast and delivered in the absence like a live one (a unit test plays both).
+  `OfflineReport.orders` lists the orders whose state changed (`{ member, recipe, state: 'ready' | 'done' | 'back' }`, from a `before` kept by `seq`); the return summary says « Commandes : … » beside the professions' line.

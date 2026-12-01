@@ -66,6 +66,10 @@ Part of the design docs (docs/design.md).
 - Guild members craft for the raid, and a guildmate's profession, its level and its progress count, with their mastery, when promoting a recruit to a real member.
   10 Nov 2026 (issue #7, to build).
   « choosing his profession, level and improvement is also one that should be taken into account when promoting to a real guildmate ! »
+  Built (issue #2, the Game Designer on the owner's behalf, the batch's autopilot, 2026-12-01):
+  every person has 0 to 2 professions drawn from their name (crafts take only the slots the gatherers leave), shown plainly as text on members, trials, contacts and applicants with a filter by profession in the guild window; a member's craft skill is saved and rises while they are online, at their pace, capped by their level's rank; the pace word appears from the recruit or trial on (it is drawn when they join).
+  The hero orders from his guild's crafters in Fabrication, « Guilde »: his own reagents, no fee, the member's own cast and cooldown for the recipe (per member, no cap per recipe), delivery at the next Town visit, the absence included; one order per member, ten rows; a recipe item is handed to a member who can learn it; « Suivre » keeps a recipe's reagents from the innkeeper's sale.
+  The guild gearing itself (C) is left for its own issue.
 - Profession specializations stay free.
   10 Nov 2026 (issue #9, closed).
   « Keep it free, ataining the level is already an hasle on it's own ».
@@ -108,3 +112,9 @@ Part of the design docs (docs/design.md).
   Why: it capped at about 150 in Mining and starved Herbalism (22-30) because Mining took every place; measured before building, 9 Nov 2026.
 - A lower node rate, or nodes on top of the steps, to spare the gatherer's XP.
   Why: a lower rate would be invented, and nodes on top of the steps would make gathering free in time. 13 Nov 2026 (issue #68).
+- A fee per order, and a guild bank of materials or recipes.
+  Why: the hero's reagents and no fee keep the cost where Classic has it (the reagents); a bank is a second inventory to run. 2026-12-01 (issue #2, the Game Designer on the owner's behalf).
+- A cap on orders per recipe, to hold Arcanite's gate.
+  Why: cooldowns are per member in Classic, and the decision of 10 Nov says guild crafting mitigates the gate; the measure comes first (`## Open` of the version's notes). 2026-12-01 (issue #2).
+- The player choosing a member's professions.
+  Why: people are who their name makes them; the player sees and picks, as with their mastery. 2026-12-01 (issue #2).

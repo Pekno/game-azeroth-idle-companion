@@ -136,6 +136,15 @@ The `meals` block runs a Druid in a full doll of greens of its level, solo, 30 m
 - Bags (Druid at 29 in greens, 30-step outings, 12 seeds): with four bags of 10, nothing is left on the ground (0.4 per 10 min without), XP +4 % and gold +6 %; « Rentrer quand le sac est plein » changes nothing here (994 XP/min with no bags, 992 with them): in this block a full bag never cut an outing short (0.0 home-full), supplies did; at level 1 the bag never filled in 10 min (v67, from the note).
   Reading: without the box the gold moves only in the noise, with it the bags remove the return trips (v67 reading, from the note: +3 % XP, +2 % gold).
 
+### Guild crafters: invented numbers (issue #2)
+
+Classic has no guild crafting, so `CONFIG.artisans` (`src/sim/config/artisans.ts`) holds invented numbers, each with a reason:
+- **The shares of crafts** (35 % none, 45 % one, 20 % two, cut to the slots the gatherers leave): ≈ 0.6 craft a person, ≈ 12 % of people per craft, so a roster of 40 has ≈ 5 of each. The gathering draw is untouched.
+- **The rise, 4 skill points an hour online at pace 1** (2.4 to 5.6 with the pace), never past the rank the level allows (75 / 150 / 225 / 300 at level 5 / 10 / 20 / 35). Classic raises a skill by crafting; the passive rise stands in for the crafting a member does off screen, and the hero does not get it. A level-35 member goes from 175 to 300 in ≈ 31 h online. A person's starting skill is today's rule (level × 5 under the cap), so a member recruited at 60 is at 300 at once.
+- **The pace words** (1.15 and over « vite », 0.85 and under « lentement »): the cuts of the 0.5..1.5 pace, to say it in a word before the promotion.
+- An order's cast also gives Classic's own skill-up draw (orange 100 %, yellow 75 %, green 25 %), on a branch of `rng.craft`.
+- No cap per recipe and no fee: cooldowns are per member, as in Classic, so a guild makes ≈ 3.5 Arcanite Bars a week of game time per alchemist who knows the transmute (a lone hero 3.5); the pilot places no order, so the blocks read as main's and the effect is arithmetic (see the version's notes).
+
 ## How each is produced
 
 | What | How | Where |

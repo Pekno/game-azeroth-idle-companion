@@ -58,3 +58,18 @@ Part of the simulation's docs (docs/sim.md).
   the goods vendor's `merchantGoods` (`World.merchant.reagents` that a recipe of the hero's crafts asks as reagent or tool; `count` is the lot) and `merchantRecipes`, `buyGood { item, n }` (lots as far as the gold and the room go; a tool or a recipe once).
   `autopilot` has a `crafts` option (off by default: learn the crafts, the ranks, the trainer's recipes, a specialization, a recipe item, then queue the cast with the best chance of a point) and `away`.
   Measured with the climb harness: 1 → 300 in one craft is about 106-122 game minutes (docs/game.md).
+
+**Orders to the guild's crafters** (issue #2, `sim/artisans.ts`; the hero's own craft is unchanged):
+- `memberKnows(g, m, r)`: the craft is the member's, and the recipe is the craft's start, a trainer or master row whose skill and level they meet, or one handed to them (`m.recipes`); the recipe's specialization is `personSpec`'s, with the hero's « master after Weaponsmith » rule.
+  `craftersOf`, `guildRecipes(g, craft)`.
+- `placeOrder` (command `order { member, recipe, slot?, replace? }`, anywhere) takes the hero's reagents (`orderBlock` says why not, in French: no fee, no tools: the crafter carries theirs), at most `orders.max` (10) rows and one `cast` / `ready` order per member.
+  `ordersStep` (from `guildStep`) advances an order only while the member is `available` and their cooldown for the recipe is not running; at the dump's `castMs` (no mastery factor, like `craftStep`) the cast ends on `g.rng.craft.branch(fnv1a('order:<member>:<recipe>:<seq>'))` (a ranged product's count, then the skill-up draw), so `rng.craft` itself is never advanced; the member's cooldown is the recipe's own, **per member** (no cap per recipe: Classic's rule, and what eases Arcanite's 48 h and the Thorium road).
+  The order becomes `ready` and the member says it in the guild's channel.
+- `deliverOrders` runs in `zone.ts errands` right after `innSale`, so what arrives is not sold that night (it covers the night and a landing): the product goes to the bags (`addLoot(…, 'Commande')`; a full bag or a unique item keeps the order `ready`); an enchantment order re-checks `enchantBlock` and calls `putEnchant`, or becomes `back` (`why: 'failed'`); a `back` order returns its reagents when they fit.
+  A delivered order stays listed as `done` until removed or until `orders.max` rows push the oldest out.
+  `cancelOrder` (`orderCancel { seq }`) returns a `cast` order's reagents at once when the stacks fit, else at the next visit; a `ready` one is refused.
+  Orders belong to the hero, not to the shared guild: a hero left on the character select does not advance his.
+- **Recipes handed over** (`giveRecipe { bagIndex, member }`): the bag's recipe item is consumed and the id goes into the member's `recipes` when they have the craft, the skill, the specialization and the level and don't know it; `learnersOf` lists who can.
+  The emissary (`goods.ts emissaryRecipeBlock`) sells a recipe to a hero without the craft when a member can learn it.
+- **« Suivre »** (`orderWant { recipe, on }`, at most `orders.wants` = 5): the reagents of a followed recipe and the recipe items a member can learn are kept from the innkeeper's sale (`crafting.ts keptIds`, `keptCraft`); a hero with no craft, no guild crafter and nothing followed keeps exactly what he kept before.
+- The pilot places no order and hands over no recipe: the balance blocks read as main's.

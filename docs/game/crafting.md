@@ -60,3 +60,10 @@ Part of the features' docs (docs/game.md).
   **Argent Dawn's mantles** (the five +5 single-resistance ones from Révéré, the Chromatic from Exalté, under « Biens » at the emissary, 10 and 40 po at the dump's price): usable by every class with no profession, « Utiliser » in the bag or on the item's card enchants the **shoulders worn** with their real enchantment (+5 to one resistance, or to all six);
   it needs a shoulder piece, and over an enchantment the button names the old one (« Remplacer … »).
   Sapphiron's shoulder items (23545, 23547, 23548, 23549) are plain junk in this world (no enchantment, no spell): they stay ordinary items.
+
+**Guild crafters** (issue #2): the people of the world have crafts too (0 to 2 professions each, from their name), shown on a member's, a trial's, a contact's and an applicant's profile before the promotion, with a filter by profession in the guild window.
+A member's skill is saved and rises while they are online (faster for a member who « progresse vite »), up to the rank their level allows.
+In Fabrication (T), the « Guilde » tab places an order with a member: your own reagents leave the bags, there is no fee, the member crafts when they are online and free, with their own cooldown for the recipe (every alchemist has their own transmute), and delivers at your next night in the Town, also while you are away (the return summary says « Commandes : … »).
+One order per member at a time, ten rows at most; « Annuler » returns the reagents, and so does a member leaving the guild.
+A recipe item in the bags goes to a member who can learn it (« Plans à confier »); « Suivre » (five recipes) keeps the reagents from the innkeeper's sale.
+The hero does not need a craft of his own to order.
