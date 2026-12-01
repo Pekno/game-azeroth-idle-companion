@@ -163,14 +163,12 @@ export interface Party {
 
 /**
  * What the group's traits and the hero's race change in the fight, as multipliers on the units (CONFIG.combat.mods): a carry adds
- * to the damage the whole party deals; the racial traits of the fight and the blows the hero takes (CONFIG.perks) become the
- * hero's own damage done and damage taken. (A pro lifts nobody: they are a better player, `applySkill`.)
+ * to the damage the whole party deals. (A pro lifts nobody: they are a better player, `applySkill`.)
  */
-export function applyMods(g: Game, party: readonly Unit[], hero: Unit, mates: readonly Mate[] = g.group, zone = true): void {
+export function applyMods(g: Game, party: readonly Unit[], mates: readonly Mate[] = g.group): void {
   const carry = mates.some((m) => m.traits.includes('carry'));
   const all = carry ? M.carry.damageDone : 0;
   if (all) for (const u of party) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + all;
-  if (zone) applyPerks(g, hero);
 }
 
 /**
@@ -218,12 +216,6 @@ export function applyCallers(people: ReadonlyArray<{ u: Unit; traits: readonly T
     const n = Math.min(CONFIG.tags.callersMax, callers.length - (p.traits.includes('caller') ? 1 : 0));
     if (n > 0) p.u.avoidPts = (p.u.avoidPts ?? 0) + n * points;
   }
-}
-
-/** The hero's racial traits of the fight (CONFIG.perks): damage done up, damage taken down. */
-export function applyPerks(g: Game, hero: Unit): void {
-  if (g.hero.race.perk === 'fight') hero.base.damageDone.all = (hero.base.damageDone.all ?? 0) + (1 / CONFIG.perks.fight - 1) * 100;
-  if (g.hero.race.perk === 'damage') hero.base.damageTaken.all = (hero.base.damageTaken.all ?? 0) + (CONFIG.perks.damage - 1) * 100;
 }
 
 /** The hero's rotation in a seat that is not their spec: the class's default for that role, at the ranks they know. */
@@ -317,7 +309,7 @@ export interface PartyOpts {
   resist?: { raidId: string; school: MagicSchool };
   /** Damage seats a raid encounter seats as tanks (CONFIG.raid.encounters `tanks`, raid.ts encounterTanks): built as tanks of their class, their Mate left as it is. */
   asTank?: ReadonlySet<Mate>;
-  /** A dungeon's or a raid's fight: the zone's racial traits (CONFIG.perks fight and damage) are not at work. */
+  /** A dungeon's or a raid's fight (a hero's unit built for the run). */
   run?: boolean;
 }
 
@@ -383,7 +375,7 @@ export function buildParty(g: Game, afk: Mate | null, opts: PartyOpts = {}): Par
     add(u, pet);
   }
   for (const m of opts.extra ?? []) addMate(m);
-  applyMods(g, party, hero, [...roster, ...(opts.extra ?? [])], !opts.run);
+  applyMods(g, party, [...roster, ...(opts.extra ?? [])]);
   // The callers of the group help the others move out of the areas (combat/area.ts).
   applyCallers([...roster, ...(opts.extra ?? [])].flatMap((m) => { const u = unitOf.get(m); return u ? [{ u, traits: m.traits }] : []; }));
   return { party, units, hero };

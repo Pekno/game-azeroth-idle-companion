@@ -1107,7 +1107,7 @@ describe('hero', () => {
     }
   });
 
-  it('racial traits: tougher, faster, quicker to rest, richer', () => {
+  it('racial traits: quicker to rest; no race is tougher, hits harder or richer any more', () => {
     // Same zone for every race, so only the trait differs.
     const firstFight = (race: string, content = CONTENT) => {
       // (A level-18 mage in blues: a bare level-1 one dies in Westfall, with no coins to count.)
@@ -1125,15 +1125,13 @@ describe('hero', () => {
       return { dur, hp, gold: g.player.gold - gold };
     };
     const human = firstFight('humain');
-    expect(firstFight('nain').hp).toBeGreaterThan(human.hp);
-    // The trait is +8.7 % damage done (1 / perks.fight): a modifier on the hero's unit, not a fixed ratio of the fight's length.
-    // (The hero's talents are no part of it: their passives are folded into the stats, the base holds the trait alone.)
+    expect(firstFight('nain').hp).toBe(human.hp);
+    // No invented trait is on the hero's unit or in the coins: every race fights as the human does.
     expect(human.dur).toBeCloseTo(0, 6);
-    expect(firstFight('tauren').dur).toBeCloseTo((1 / CONFIG.perks.fight - 1) * 100, 6);
-    // No race has the gold trait: a content where the troll has it, and where every monster carries the same coins.
+    expect(firstFight('tauren').dur).toBeCloseTo(0, 6);
+    // A content where the troll's monsters carry the same coins: no race gets more.
     const coined = { ...CONTENT, zones: CONTENT.zones.map((z) => ({ ...z, mobs: z.mobs.map((m) => ({ ...m, gold: [100, 100] as [number, number] })) })) };
-    const richer = { ...coined, races: coined.races.map((r) => (r.id === 'troll' ? { ...r, perk: 'gold' as const } : r)) };
-    expect(firstFight('troll', richer).gold).toBeGreaterThan(firstFight('troll', coined).gold);
+    expect(firstFight('troll', coined).gold).toBe(firstFight('humain', coined).gold);
 
     // A meal's rate (and the natural rest) go faster, not its points: 10 % a second of 30 % to come, 4 % on top.
     const rested = (race: string) => {
@@ -1151,7 +1149,7 @@ describe('hero', () => {
     expect(rested('troll')[1]).toBeCloseTo(30 - 10 * CONFIG.perks.rest, 6);
   });
 
-  it('racial traits: the night elf runs back faster, the orc clears dungeons faster', () => {
+  it('racial traits: the night elf runs back faster; the orc clears dungeons as any race does', () => {
     const ghostRun = (race: string) => {
       const g = heroGame(3, 'Mage', race, 'zone:40');
       g.settings.invitePolicy = 'none';
@@ -1172,8 +1170,8 @@ describe('hero', () => {
       until(g, () => !!g.run!.fight);
       return g.run!.fight!.combat.units.get('hero')!.base.damageDone.all ?? 0;
     };
-    // The orc hits harder in a dungeon (the engine's damage done), the human as ever.
-    expect(firstFight('orc') - firstFight('humain')).toBeCloseTo((1 / CONFIG.perks.dungeon - 1) * 100, 6);
+    // The orc hits as the human does in a dungeon: the invented trait is gone.
+    expect(firstFight('orc') - firstFight('humain')).toBeCloseTo(0, 6);
   });
 
   it('a heroine: class and race names agree, the rest of the hero is the same', () => {

@@ -2,7 +2,7 @@ import type { ReputationDef, ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
 import type { Game } from './game.ts';
-import { perkK } from './hero.ts';
+import { diplomacyK } from './racial-world.ts';
 import { xpFactor } from './levels.ts';
 import { pricedFor } from './rep.ts';
 import { money, thousands } from './text.ts';
@@ -122,11 +122,11 @@ export function gainReputation(g: Game, id: string, n: number, cap?: number): nu
 }
 
 /**
- * A quest's reputation: what Classic's quest rewards each faction (the other side's aside), × the `rep` racial trait, the
+ * A quest's reputation: what Classic's quest rewards each faction (the other side's aside), × Diplomacy, the
  * zone's faction first. (`_at`, the step, is unused since v121: the distance pays nothing; it stays for the callers' argument order.)
  */
 export function questReps(g: Game, plan: { rep?: Record<string, number> }, _at: number = g.zone.outing): Array<{ faction: ReputationDef; points: number }> {
-  const k = perkK(g.hero, 'rep');
+  const k = diplomacyK(g);
   const own = factionOfZone(g)?.id;
   return Object.entries(plan.rep ?? {})
     .flatMap(([id, v]) => {
@@ -139,22 +139,22 @@ export function questReps(g: Game, plan: { rep?: Record<string, number> }, _at: 
 
 /**
  * A fight's reputation with its zone's faction: CONFIG.reputation.kill per monster × the level gap's XP factor (a gray
- * monster gives none), × `special` for a rare step's monster or an elite, × the `rep` racial trait. 0 without a faction.
+ * monster gives none), × `special` for a rare step's monster or an elite, × Diplomacy. 0 without a faction.
  */
 export function killRep(g: Game, f: { level: number; mobs: number; elite: boolean; rareNode: boolean }): number {
   if (!factionOfZone(g)) return 0;
   const k = f.elite || f.rareNode ? R.special : 1;
-  return Math.round(R.kill * xpFactor(g.player.level, f.level) * f.mobs * k * perkK(g.hero, 'rep'));
+  return Math.round(R.kill * xpFactor(g.player.level, f.level) * f.mobs * k * diplomacyK(g));
 }
 
 /**
  * A dungeon's or raid's kills at the dump's own values (creature_onkill_reputation): each creature killed pays its factions' `value` to the
- * hero alone (members have no reputation), unsplit, × the `rep` racial trait, kill by kill (so a cap reached mid-pack stops the rest).
+ * hero alone (members have no reputation), unsplit, × Diplomacy, kill by kill (so a cap reached mid-pack stops the rest).
  * Factions the world doesn't keep, or closed to the hero's side, pay nothing. One faint chat line says the sum. Returns the points by faction.
  */
 export function killsRep(g: Game, kills: ReadonlyArray<{ id: string; n: number }>): Map<string, number> {
   const paid = new Map<string, number>();
-  const k = perkK(g.hero, 'rep');
+  const k = diplomacyK(g);
   for (const { id, n } of kills) {
     const list = g.content.creatures[id]?.repOnKill;
     if (!list) continue;

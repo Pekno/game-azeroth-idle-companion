@@ -46,6 +46,8 @@ function hero(over: Record<string, unknown> = {}, race = 'nain', content = CONTE
   const save = { ...trainedSave(content, { name: 'Testeur', race, gender: 'm', cls: 'Guerrier' }), level: 60, zone: GORGE, gold: 10_000_000, ...over };
   return new Game({ content, seed: 3, save });
 }
+/** A content where the human holds Diplomacy, a `rep` racial (the world's racials are not imported yet). */
+const DIPLOMACY = { ...CONTENT, racials: { ...CONTENT.racials, humain: [{ id: 20599, name: 'Diplomacy', icon: 'x', kind: 'passive' as const, world: { what: 'rep' as const, v: 10 } }] } };
 /** The Town window open (the emissary only takes things there). */
 const atTown = (g: Game) => {
   g.zone.shop = { t: 0 };
@@ -106,7 +108,7 @@ describe('the turn-ins', () => {
     expect(turnInBlock(none, T_ORE)).toMatch(/Aucune faction/);
   });
 
-  it('hand in n times, clamped to the bags, across stacks, for the rank-gated reputation × the racial trait; one chat line a press', () => {
+  it('hand in n times, clamped to the bags, across stacks, for the rank-gated reputation × Diplomacy; one chat line a press', () => {
     const g = hero({ reputations: { [THORIUM]: 100 } });
     const stack = g.content.items[ORE].stack ?? 1;
     give(g, ORE, stack + 5);
@@ -123,12 +125,12 @@ describe('the turn-ins', () => {
     expect(g.dispatch({ type: 'turnIn', id: T_ORE, n: 9999 })).toBe(times);
     expect(itemCount(g.player, ORE)).toBe(left - 10 * times);
     expect(g.player.reputations[THORIUM] - before).toBe(50 * (1 + times));
-    // The humans' Diplomatie (+25 %).
-    const h = hero({ reputations: { [THORIUM]: 100 } }, 'humain');
+    // Diplomacy (a `rep` racial of the race: a fixture, the world has none yet) adds its share.
+    const h = hero({ reputations: { [THORIUM]: 100 } }, 'humain', DIPLOMACY);
     give(h, ORE, 10);
     atTown(h);
     h.dispatch({ type: 'turnIn', id: T_ORE, n: 1 });
-    expect(h.player.reputations[THORIUM] - 100).toBe(Math.round(50 * 1.25));
+    expect(h.player.reputations[THORIUM] - 100).toBe(Math.round(50 * (1 + CONFIG.racials.diplomacy.repPct / 100)));
   });
 
   it('pay nothing at Exalté and take nothing', () => {
@@ -246,7 +248,7 @@ describe('the dump’s kill reputation in the dungeons and the raids', () => {
     expect(gainReputation(g, DAWN, 10)).toBe(10);
   });
 
-  it('a creature pays its factions unsplit × the racial trait, kill by kill, capped; the other side’s and unkept factions pay nothing', () => {
+  it('a creature pays its factions unsplit × Diplomacy, kill by kill, capped; the other side’s and unkept factions pay nothing', () => {
     // Scholomance's Argent Dawn creatures.
     const d = dj('dungeon:289');
     const mob = d.packs.flatMap((p) => p.mobs).find((m) => CONTENT.creatures[m.id].repOnKill?.some((r) => r.faction === DAWN))!;
@@ -255,8 +257,8 @@ describe('the dump’s kill reputation in the dungeons and the raids', () => {
     const paid = killsRep(g, [{ id: mob.id, n: 3 }]);
     expect(paid.get(DAWN)).toBe(3 * entry.value);
     expect(said(g).filter((l) => /réputation auprès d’Argent Dawn/.test(l))).toHaveLength(1);
-    const h = hero({ zone: WPL }, 'humain');
-    expect(killsRep(h, [{ id: mob.id, n: 1 }]).get(DAWN)).toBe(Math.round(entry.value * 1.25));
+    const h = hero({ zone: WPL }, 'humain', DIPLOMACY);
+    expect(killsRep(h, [{ id: mob.id, n: 1 }]).get(DAWN)).toBe(Math.round(entry.value * (1 + CONFIG.racials.diplomacy.repPct / 100)));
     // A cap reached mid-pack stops the rest.
     const c = hero({ zone: WPL, reputations: { [DAWN]: 8_999 } });
     const capped = CONTENT.creatures[mob.id].repOnKill!.find((r) => r.faction === DAWN)!.cap;

@@ -1810,7 +1810,7 @@ function fightEnd(g: Game): void {
   const rep = fac ? gainReputation(g, fac.id, killRep(g, f)) : 0;
   // Coins: the monster's own range (beasts carry none), the hero's share of them. They wait in the loot window.
   const range = mob.gold;
-  const coins = coinShare(g, Math.round((range[0] + r.int(range[1] - range[0] + 1)) * f.mobs * perkK(g.hero, 'gold')));
+  const coins = coinShare(g, Math.round((range[0] + r.int(range[1] - range[0] + 1)) * f.mobs));
   const what = f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : `${f.name} meurt`}.`;
   const halved = top ? ` (moitié : gris pour ${top.name})` : '';
   gainXP(g, xp, `${what} ${xp ? `+${thousands(xp)} XP${halved}` : capped && rep ? `+${thousands(rep)} réputation` : down ? 'Tu étais mort : aucune XP' : 'Aucune XP'}.`);
@@ -2633,7 +2633,7 @@ function eventEnd(g: Game): void {
       const lr = g.rng.loot;
       // The zone's chest: at the hero's level, never over the zone's top (a 60 back in Elwynn finds Elwynn's chests).
       const at = Math.min(L, g.zoneDef().maxLevel);
-      const copper = coinShare(g, Math.max(1, Math.round(chestCoins(at) * (1 - C.spread / 2 + lr.next() * C.spread) * perkK(g.hero, 'gold'))));
+      const copper = coinShare(g, Math.max(1, Math.round(chestCoins(at) * (1 - C.spread / 2 + lr.next() * C.spread))));
       g.say('Tu ouvres un coffre au bord du chemin.', 'gold', 'loot');
       const pickup: Pickup = [];
       if (lr.chance(C.item)) {

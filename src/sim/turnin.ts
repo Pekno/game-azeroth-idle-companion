@@ -1,7 +1,7 @@
 import type { Content, TurnInDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
-import { perkK } from './hero.ts';
+import { diplomacyK } from './racial-world.ts';
 import { factionById, factionClosed, factionOfZone, factionPoints, gainReputation, ofName } from './reputation.ts';
 import { itemCount, removeItems } from './player.ts';
 import { thousands } from './text.ts';
@@ -48,9 +48,9 @@ export function turnInOffered(g: Game, t: TurnInDef): boolean {
   return true;
 }
 
-/** What one hand-in pays, by faction (the kept, open ones): the quest's value × the `rep` racial trait. */
+/** What one hand-in pays, by faction (the kept, open ones): the quest's value × Diplomacy. */
 export function turnInPays(g: Game, t: TurnInDef): Array<{ faction: string; points: number }> {
-  const k = perkK(g.hero, 'rep');
+  const k = diplomacyK(g);
   return t.rep.flatMap((r) => (factionById(g, r.faction) && !factionClosed(g, r.faction) ? [{ faction: r.faction, points: Math.round(r.value * k) }] : []));
 }
 
@@ -87,7 +87,7 @@ export function turnInNeed(g: Game, t: TurnInDef): string | null {
 
 /**
  * « Remettre » (the `turnIn` command, at the Town): `n` times the turn-in, as far as the bags hold the items (a whole number of
- * times), its reputation to each faction it pays (× the `rep` racial trait), one chat line. Returns how many times it was handed in.
+ * times), its reputation to each faction it pays (× Diplomacy), one chat line. Returns how many times it was handed in.
  */
 export function turnIn(g: Game, id: string, n = 1): number {
   const why = turnInBlock(g, id);
