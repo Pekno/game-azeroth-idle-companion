@@ -430,6 +430,8 @@ export interface Unit {
   /** The same spells by phase, with the mana that pays them, for the estimate over a fight's length (stats.ts spellEstimate, estimate.ts foeDamage). */
   spellModel?: SpellModel;
   rank?: MobRank;
+  /** A dungeon's or a raid's boss (sim/run.ts `pullFoes`), not its adds nor a pack's elite: a racial's burst fires on it alone (CONFIG.racials). */
+  boss?: boolean;
   /** Multiplier on a creature's melee swing (DamageMultiplier). */
   swingK: number;
   /** A melee chain is on (a hunter with a ranged weapon has none). */
@@ -597,8 +599,6 @@ export interface FightOptions {
    * in the encounter's order. None: no script runs.
    */
   encounter?: { script: string; bosses: readonly string[] };
-  /** A dungeon's or a raid's fight (sim/run.ts), not a zone's: a racial's burst fires only here (CONFIG.racials). Default false. */
-  instance?: boolean;
 }
 
 export interface Fight {
@@ -680,8 +680,6 @@ export interface Fight {
   extraBlow(by: Unit, to: Unit, amount: number, spellId: number): void;
   /** The raid encounter this fight plays (FightOptions.encounter), its script and state; null for any other fight. */
   encounter: EncounterState | null;
-  /** FightOptions.instance: a dungeon's or a raid's fight. */
-  instance: boolean;
   /** An encounter script's timer: its `onTimer(fight, key, unit)` runs at fight ms `at` (a dead `unit` is still passed; the script decides). */
   encounterAt(at: number, key: number, unit: Unit): void;
   /** Every unit's threat on the foe `foe` goes to 0 (CMaNGOS DoResetThreat, modifyAllThreatPercent(-100)); the foe picks its victim again. */

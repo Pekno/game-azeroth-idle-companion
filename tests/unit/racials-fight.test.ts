@@ -37,6 +37,7 @@ const give = (u: Unit, s: SpellDef): void => { u.rotation.push({ line: s.line, s
 const foeOf = (level: number, boss: boolean): Unit => {
   const d = dummy(level + (boss ? 3 : 0), { id: 'foe' });
   d.rank = boss ? 'elite' : 'normal';
+  if (boss) d.boss = true;
   return d;
 };
 const casts = (f: { log: Array<{ kind: string; spell: number; by: string; t: number }> }, s: SpellDef, by?: string) => f.log.filter((r) => r.kind === 'cast' && r.spell === s.id && (!by || r.by === by));
@@ -59,7 +60,7 @@ describe('the racials’ conditions', () => {
 
 describe('Blood Fury (burst)', () => {
   it('an orc casts it against a boss and never against a zone pack', () => {
-    const boss = newFight({ content, rng: new Rng(1), party: [(() => { const u = mate('Guerrier', 40, 'dps', 'Grom'); give(u, FURY); return u; })()], foes: [foeOf(40, true)], log: true, logMax: 1_000_000, instance: true });
+    const boss = newFight({ content, rng: new Rng(1), party: [(() => { const u = mate('Guerrier', 40, 'dps', 'Grom'); give(u, FURY); return u; })()], foes: [foeOf(40, true)], log: true, logMax: 1_000_000 });
     boss.advance(8_000);
     expect(casts(boss, FURY)).toHaveLength(1);
     const pack = fightOf([(() => { const u = mate('Guerrier', 40, 'dps', 'Grom'); give(u, FURY); return u; })()], [foeOf(40, false)], 1, true, content);
@@ -72,12 +73,13 @@ describe('Blood Fury (burst)', () => {
     give(u, FURY);
     const foe = foeOf(40, false);
     foe.rank = 'elite';
-    const f = newFight({ content, rng: new Rng(1), party: [u], foes: [foe], log: true, logMax: 1_000_000, instance: true });
+    foe.boss = true;
+    const f = newFight({ content, rng: new Rng(1), party: [u], foes: [foe], log: true, logMax: 1_000_000 });
     f.advance(8_000);
     expect(casts(f, FURY)).toHaveLength(1);
   });
 
-  it('never fires against an elite of a zone fight, at the hero’s own level or above', () => {
+  it('never fires against an elite that is not a boss (a pack’s or a zone’s), at the hero’s own level or above', () => {
     for (const gap of [0, 3]) {
       const u = mate('Guerrier', 40, 'dps', 'Grom');
       give(u, FURY);
@@ -164,7 +166,7 @@ describe('the chat line', () => {
   it('each racial cast writes one line, « <name> utilise <spell> »', () => {
     const u = mate('Guerrier', 40, 'dps', 'Grom');
     give(u, FURY);
-    const f = newFight({ content, rng: new Rng(1), party: [u], foes: [foeOf(40, true)], log: true, logMax: 1_000_000, instance: true });
+    const f = newFight({ content, rng: new Rng(1), party: [u], foes: [foeOf(40, true)], log: true, logMax: 1_000_000 });
     f.advance(8_000);
     const lines: string[] = [];
     pullRecords(newCombatState(true), f, 0, (t) => lines.push(t));
