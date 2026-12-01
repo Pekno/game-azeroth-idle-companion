@@ -5,6 +5,7 @@ import { Game, type GameInit, type JournalEntry } from './game.ts';
 import { attuneBlock, doorOf } from './attunement.ts';
 import { bagBlock, merchantBags } from './bags.ts';
 import { auditBlock, charterBlock, placeBlock, recruitBlock, renownAdmits, rosterSize, tierBlock, trainBlock, trainPrice } from './guild.ts';
+import { courtBar, talkBlock } from './rivals.ts';
 import { mountBlock, mountPrice } from './mount.ts';
 import { emissaryFood, emissaryFoodBlock } from './goods.ts';
 import { itemCount } from './player.ts';
@@ -360,6 +361,12 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
     }
     if (o.invitations) inviteContacts(g, send);
     send({ type: 'backToZone' });
+  }
+  // A courted member is talked to whenever it is worth it (the offline pilot too), whatever the shop says.
+  const court = g.player.guild.courtship;
+  if (court && !court.talked) {
+    const cm = g.member(court.name);
+    if (cm && cm.loyalty < courtBar(cm) && !talkBlock(g)) send({ type: 'talkCourted' });
   }
   // A trial is titularised at once (the guild's renown counts only the titularised), and never rejected.
   for (const m of g.members) if (m.trial) send({ type: 'titularise', name: m.name });
