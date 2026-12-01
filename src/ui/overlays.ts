@@ -21,7 +21,7 @@ import { $, artImg, at, classMedal, coins, esc, FRAME_K, frameImg, link, linkAtt
 import { rankStandings, rateText, standings } from './meter.ts';
 import { bindTip, hideTip, itemFit } from './tooltip.ts';
 import type { App } from './types.ts';
-import { gameSet, ownedPieces } from '../sim/sets.ts';
+import { gameSet, gameWish, wishCount, wishItems } from '../sim/sets.ts';
 import { isWished } from '../sim/wishlist.ts';
 import { canWish, setText } from './wishlist.ts';
 import { onLifeEnd } from './life.ts';
@@ -317,8 +317,11 @@ export function showSummary(app: App, kind: 'done' | 'kick' | 'gaveUp'): void {
   const items = r.won.length ? r.won.map(link).join('<br>') : '<span style="color:var(--muted)">Aucun objet cette fois.</span>';
   // The pieces of the hero's Dungeon Set won in the run, and how much of it they have now.
   const set = gameSet(g);
-  const pieces = set ? r.won.filter((it) => it.id && set.pieces.some((pc) => pc.item === it.id)) : [];
-  const setLine = set && pieces.length ? `<div class="sset" style="margin:-4px 0 10px;font-size:14px"><b style="color:#ffd100">Tenue de donjon : ${setText(g, set)}</b> · ${pieces.map(link).join(', ')}${ownedPieces(p, set).size >= set.pieces.length ? ' · <b style="color:var(--gold)">complète !</b>' : ''}</div>` : '';
+  const wish = gameWish(g);
+  const ids = wishItems(wish);
+  const pieces = r.won.filter((it) => it.id && ids.includes(it.id));
+  const wc = wishCount(p, wish);
+  const setLine = set && pieces.length ? `<div class="sset" style="margin:-4px 0 10px;font-size:14px"><b style="color:#ffd100">Tenue de donjon : ${setText(g, set)}</b> · ${pieces.map(link).join(', ')}${wc.set[0] >= wc.set[1] && wc.extras[0] >= wc.extras[1] ? ' · <b style="color:var(--gold)">complète !</b>' : ''}</div>` : '';
   // The group's bonus, on its own line: what it gave, or why there was none.
   const P = CONFIG.loot.prime;
   const prime =

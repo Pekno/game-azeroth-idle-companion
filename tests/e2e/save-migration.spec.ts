@@ -41,9 +41,11 @@ test('migrates a prototype v2 save', async ({ page }) => {
   const setLevel = (lv: number) => page.evaluate((n) => ((window as any).__ga.game.player.level = n), lv);
   await setLevel(60);
   await page.keyboard.press('c');
-  await expect(set).toContainText('Tenue de donjon : Cadaverous 0/5');
-  await expect(set.locator('.csp')).toHaveCount(5);
+  await expect(set).toContainText('Tenue de donjon : Cadaverous 0/1');
+  await expect(set).toContainText('Compléments : 0/');
+  await expect(set).toContainText('remplacée par');
   await expect(set.locator('.csp.own')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/60-char-set-complements.png` });
   await closeOpen(page);
   await setLevel(21);
   // The random dungeon offers « Préférer ma liste de souhaits »; the list is empty, so the finder stars no dungeon.

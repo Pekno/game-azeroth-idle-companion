@@ -64,6 +64,14 @@ Part of the design docs (docs/design.md).
   3 Nov 2026.
   « a healer won't need what a dps needs (for druid, they would need intel vs strength) ».
   Consequence: the feral druid's set (5 pieces, all at Scholomance) is done in about 6 h against about 143 h for Wildheart: faithful to Classic but a shorter endgame.
+  Answered (issue #18, #78 in the earlier repository): the two gaps, the druid's short set and the holy paladin on Lightforge, are met by the complements below.
+- The Dungeon Set has « Compléments » (the Game Designer, autopilot of batch `raid-dungeon`, #18, 2026-11-30; on the owner's proposal of 2026-11-13: « no invented sets; the wishlist picks by the spec's stats for the slots the Dungeon Set doesn't serve »):
+  - no invented set: Classic's own 55-60 dungeon blues (the dungeons the random queue offers a level-60 hero), picked by `roleFit`;
+  - a slot the set leaves empty takes the best such blue; a set piece gives way only to a blue that fits the spec **strictly** better (a tie keeps the piece);
+  - a slot with no such blue stays empty and is listed;
+  - the hero only: a wishlist is the player's own farming goal, while the others' gear is generated (4 Nov 2026);
+  - the owner's BiS lists, once given, become a test that records and does not gate.
+  Set bonuses are not modelled by the sim, so a swap gives up nothing; a future set-bonus feature must look at it again.
 - Strangers are real players: a unique name serving as identifier, generated equipment at the encounter with the same calculation as the hero, saved guild members find items in the background « like they were playing the game on their end »; names are 3 or 4 fantasy syllables end to end (about 5.9 million names).
   4 Nov 2026 (v93).
   Why: at equal level and different item level DPS barely differed in dungeons (a single multiplier; weapons ignored it); 144,000 names « would be past in a matter of days ».

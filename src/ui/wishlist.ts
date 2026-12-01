@@ -2,11 +2,13 @@ import { itemIcon } from '../assets/index.ts';
 import type { DungeonDef, ItemSetDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
-import { bestSources, gameSet, ownedPieces, setCount, setOf, showsSet, sourceNames } from '../sim/sets.ts';
+import { bestSources, gameSet, gameWish, ownedOf, setOf, showsSet, sourceNames, wishCount, wishItems } from '../sim/sets.ts';
 import { specName } from '../sim/trainer.ts';
 import type { Item } from '../sim/types.ts';
 import { dropsOf, isWished, wishedIn } from '../sim/wishlist.ts';
-import { esc, linkAttr, QC } from './kit.ts';
+import { fitsOwn } from '../sim/guild-farm.ts';
+import { scrollWell } from './frame.ts';
+import { esc, linkAttr, QC, SLOT_LABEL } from './kit.ts';
 
 /*
  * The endgame's first pillar in the views: the hero's Dungeon Set (« Tenue de donjon ») in the character window, the
@@ -26,10 +28,16 @@ export const contentItem = (g: Game, id: string): Item | null => {
   return t ? { ...t, id } : null;
 };
 
-/** « Wildheart 3/8 »: the hero's Dungeon Set and how many of its pieces they own. */
+/** « Wildheart 3/8 »: the hero's Dungeon Set (the pieces it keeps) and how many the hero owns, « + 3 compléments » when it has complements. */
 export function setText(g: Game, s: ItemSetDef = gameSet(g)!): string {
-  const [n, m] = setCount(g.player, s);
-  return `${esc(s.name)} ${n}/${m}`;
+  const w = gameWish(g);
+  if (w.set?.id !== s.id) {
+    const have = ownedOf(g.player, s.pieces.map((x) => x.item));
+    return `${esc(s.name)} ${have.size}/${s.pieces.length}`;
+  }
+  const c = wishCount(g.player, w);
+  const more = w.extras.length ? ` + ${w.extras.length} complément${w.extras.length > 1 ? 's' : ''}` : '';
+  return `${esc(s.name)} ${c.set[0]}/${c.set[1]}${more}`;
 }
 
 /** The wishlist button of an item: « ★ Souhaiter », « Retirer de la liste » (`short`: the star alone, its words in its title). */
@@ -67,24 +75,70 @@ function sourcesTip(g: Game, id: string, from: ItemSetDef['pieces'][number]['fro
  */
 export function setBlock(g: Game): string {
   if (!showsSet(g)) return '';
-  const s = gameSet(g);
-  if (!s) return `<div class="cset none"><span class="csh">Tenue de donjon</span> : aucune pour cette classe.</div>`;
-  const have = ownedPieces(g.player, s);
-  const rows = s.pieces
-    .map((pc) => {
-      const it = contentItem(g, pc.item);
-      if (!it) return '';
-      const own = have.has(pc.item);
-      const icon = `<img class="csi" src="${itemIcon(it)}" alt="" data-tip="1" style="border-color:${QC[it.quality]}">`;
-      const where = own ? (Object.values(g.player.equipment).some((x) => x?.id === pc.item) ? 'porté' : 'dans ton sac') : sourceLine(g, pc.from);
-      const star = own ? '' : wishButton(g, pc.item, true);
-      const tip = own ? '' : ` title="${esc(sourcesTip(g, pc.item, pc.from))}"`;
-      return `<div class="csp${own ? ' own' : ''}" data-pid="${esc(pc.item)}">${icon}<span class="csm"><span class="csn"${linkAttr(it)}>${esc(it.name)}</span><span class="css"${tip}>${esc(where)}</span></span>${star}</div>`;
+  const w = gameWish(g);
+  const s = w.set;
+  if (!s && !w.extras.length) return `<div class="cset none"><span class="csh">Tenue de donjon</span> : aucune pour cette classe.</div>`;
+  const have = ownedOf(g.player, wishItems(w));
+  const row = (id: string, where: string, tip: string, extra = false): string => {
+    const it = contentItem(g, id);
+    if (!it) return '';
+    const own = have.has(id);
+    const icon = `<img class="csi" src="${itemIcon(it)}" alt="" data-tip="1" style="border-color:${QC[it.quality]}">`;
+    const place = own ? (Object.values(g.player.equipment).some((x) => x?.id === id) ? 'porté' : 'dans ton sac') : where;
+    const star = own ? '' : wishButton(g, id, true);
+    const t = own || !tip ? '' : ` title="${esc(tip)}"`;
+    return `<div class="csp${own ? ' own' : ''}${extra ? ' csxr' : ''}" data-pid="${esc(id)}">${icon}<span class="csm"><span class="csn"${linkAttr(it)}>${esc(it.name)}</span><span class="css"${t}>${esc(place)}</span></span>${star}</div>`;
+  };
+  const rows = w.kept.map((pc) => row(pc.item, sourceLine(g, pc.from), sourcesTip(g, pc.item, pc.from))).join('');
+  const swapped = w.dropped
+    .map((pc, i) => {
+      const was = g.content.items?.[pc.item]?.name ?? pc.item;
+      const by = g.content.items?.[w.extras[i]?.item]?.name ?? '';
+      return `<div class="csr" title="${esc(`${was} : remplacée par ${by}, qui sert mieux ta spécialisation.`)}">${esc(was)} — remplacée par ${esc(by)}</div>`;
     })
     .join('');
-  const wished = s.pieces.filter((pc) => g.player.wishlist.includes(pc.item)).length;
+  const c = wishCount(g.player, w);
+  const eligible = (gm: Game, id: string) => dropsOf(gm.content, id).filter((d) => fitsOwn(d.dungeon, CONFIG.levels.max)).sort((a, b) => b.chance - a.chance);
+  const perRun = (id: string, chance: number): string => {
+    const d = eligible(g, id)[0];
+    return d ? `${d.dungeon.name}, ${pctText(chance)} par run` : 'ne tombe dans aucun donjon';
+  };
+  const xrows = w.extras
+    .map((x) => {
+      const tip = eligible(g, x.item).map((d) => `${d.dungeon.name} : ${pctText(d.chance)} par run`).join('\n');
+      return row(x.item, perRun(x.item, x.chance), tip, true);
+    })
+    .join('');
+  const xhead = w.extras.length ? `<div class="csh csx" title="${esc('Un bleu des donjons 55-60 pour un emplacement que ta tenue ne couvre pas, ou qu’il sert mieux pour ta spécialisation.')}">Compléments : <b>${c.extras[0]}/${c.extras[1]}</b></div>` : '';
+  const emptyLine = w.empty.length ? `<div class="csr">Aucun bleu des donjons 55-60 pour : ${w.empty.map((k) => SLOT_LABEL[k]).join(', ')}.</div>` : '';
+  const done = c.set[0] >= c.set[1] && c.extras[0] >= c.extras[1];
+  const state = done ? ' : complète' : c.set[0] >= c.set[1] && c.extras[0] < c.extras[1] ? ` : compléments ${c.extras[0]}/${c.extras[1]} à chercher` : '';
+  const wished = wishItems(w).filter((id) => g.player.wishlist.includes(id)).length;
   const foot = wished ? `${wished} pièce${wished > 1 ? 's' : ''} sur ta liste de souhaits : le chercheur de groupe marque leurs donjons d’une étoile.` : 'L’étoile met une pièce sur ta liste de souhaits : le chercheur de groupe marque ses donjons.';
-  return `<div class="cset"><div class="csh" title="${esc(`Les bleus de ta spécialisation (${specName(g, g.player.role)}), dans les donjons 55-60 : ${s.pieces.length} pièces. Changer de spécialisation change de tenue quand la tienne ne lui sert pas.`)}">Tenue de donjon : <b>${setText(g, s)}</b></div>${rows}<div class="csf">${foot}</div></div>`;
+  const total = w.kept.length + w.extras.length;
+  const repl = w.dropped.length ? ` ${w.dropped.length} pièce${w.dropped.length > 1 ? 's remplacées' : ' remplacée'} par mieux pour ta spécialisation.` : '';
+  const title = `Les bleus de ta spécialisation (${specName(g, g.player.role)}), dans les donjons 55-60 : ${total} pièces. Changer de spécialisation change de tenue quand la tienne ne lui sert pas.${repl}`;
+  const name = s ? setText(g, s) : '';
+  return `<div class="cset"><div class="csh" title="${esc(title)}">Tenue de donjon : <b>${name}</b>${state}</div>${scrollWell('csrows', rows + swapped + xhead + xrows + emptyLine)}<div class="csf">${foot}</div></div>`;
+}
+
+/**
+ * Cuts the set block's list to whole rows: its height becomes the sum of the rows that fit in `room` pixels, so the
+ * list (its CSS max-height is the room) never shows a row cut across its bottom edge. Run after the window is drawn, before the scroll bar syncs.
+ */
+export function fitSetRows(el: HTMLElement): void {
+  const list = el.querySelector<HTMLElement>('.qscroll.csrows');
+  if (!list) return;
+  list.style.maxHeight = '';
+  const room = parseFloat(getComputedStyle(list).maxHeight) || 0;
+  if (!room || list.scrollHeight <= room) return;
+  let h = 0;
+  for (const c of Array.from(list.children) as HTMLElement[]) {
+    const end = c.offsetTop - list.offsetTop + c.offsetHeight;
+    if (end > room) break;
+    h = end;
+  }
+  list.style.maxHeight = `${h || room}px`;
 }
 
 /** The finder's star on a dungeon: one of its bosses or packs drops a wished item. */
@@ -100,9 +154,11 @@ export function tipSetLines(g: Game, it: Item): string {
   let h = '';
   const s = setOf(g.content, it);
   if (s) {
-    const [n, m] = setCount(g.player, s);
     const mine = gameSet(g)?.id === s.id;
-    h += `<div style="color:#ffd100">${mine ? 'Tenue de donjon' : 'Ensemble'} : ${esc(s.name)} (${n}/${m})</div>`;
+    const n = ownedOf(g.player, s.pieces.map((x) => x.item)).size;
+    h += `<div style="color:#ffd100">${mine ? 'Tenue de donjon' : 'Ensemble'} : ${esc(s.name)} (${n}/${s.pieces.length})</div>`;
+  } else if (it.id && gameWish(g).extras.some((x) => x.item === it.id)) {
+    h += `<div style="color:#ffd100">Complément de ta tenue de donjon</div>`;
   }
   if (isWished(g, it)) h += `<div style="color:#ffd36b">★ Sur ta liste de souhaits</div>`;
   return h;
@@ -113,9 +169,11 @@ export const canWish = (g: Game, it: Item): boolean => !!it.id && !!g.content.it
 
 /** « Au niveau 60, … » in the finder: the set the 55-60 dungeons drop, and how much of it the hero has. */
 export function capLine(g: Game): string {
-  const s = gameSet(g);
-  if (g.player.level < CONFIG.levels.max || !s) return '';
-  const left = s.pieces.filter((pc) => !ownedPieces(g.player, s).has(pc.item));
-  const best = left.length ? `Il te manque ${left.length} pièce${left.length > 1 ? 's' : ''}.` : 'Ta tenue est complète.';
-  return `<p class="f60">Au niveau ${CONFIG.levels.max}, les donjons 55-60 donnent les bleus de ta tenue de donjon (<b>${setText(g, s)}</b>). ${best}</p>`;
+  const w = gameWish(g);
+  if (g.player.level < CONFIG.levels.max || (!w.set && !w.extras.length)) return '';
+  const have = ownedOf(g.player, wishItems(w));
+  const left = wishItems(w).filter((id) => !have.has(id)).length;
+  const best = left ? `Il te manque ${left} pièce${left > 1 ? 's' : ''}.` : 'Ta tenue est complète.';
+  const name = w.set ? ` (<b>${setText(g, w.set)}</b>)` : '';
+  return `<p class="f60">Au niveau ${CONFIG.levels.max}, les donjons 55-60 donnent les bleus de ta tenue de donjon${name}. ${best}</p>`;
 }

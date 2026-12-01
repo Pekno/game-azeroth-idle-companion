@@ -24,7 +24,7 @@ Part of the simulation's docs (docs/sim.md).
     In a raid, no vote: the seat is filled in place after `kickNinja.replaceMs`, by the best-geared guild member free for it (online, not training or `busy`, of the raid's level and the seat's role, not in the raid: `freeMember`; added to `raid.members`), else a stranger (`newMember` on `run.rng`); the one put out leaves `raid.members` (no DKP).
     A guild member put out of a run or a raid loses `loot.loyalty.kickedOut` (−5). Nobody leaves mid-fight: `whenCalm` waits for the fight's end (`run.mode` `'fight'`, the zone's `come` / `fight` / `die`).
   - **Roll policies** (`settings.rollPolicy`, the `setRollPolicy` command, « Jets automatiques »): `manual` (the hero clicks;
-    Pass when the roll times out), `fair` (Need what the hero `wanted`: an upgrade, or whatever its score a wished item or a piece of their Dungeon Set they lack, else Greed;
+    Pass when the roll times out), `fair` (Need what the hero `wanted`: an upgrade, or whatever its score a wished item or a piece or complement of their Dungeon Set they lack (`lacksPiece`, like `keptPiece`, reads the whole `heroWish` object: a Lightforge piece a better blue replaced is no longer kept in the bag and may be sold), else Greed;
     a Need on a `wanted` item costs no « not an upgrade » patience) and `aggressive` (Need anything the class can use, else Greed), both after `autoRollMs` (`policyChoice` in `rollsStep`), paying `choose`'s costs.
     Headless, `autopilot`'s `rolls` option sets it.
   - **Ranks** (`rep.ts`, `CONFIG.rep.ranks`): `repRank(rep)`, the one source of the names (Ninja notoire from 0, Douteux 20, Correct 40, Fiable 70, Exemplaire 90) for the sim and the UI.

@@ -24,7 +24,7 @@ import { mountName } from '../sim/mount.ts';
 import { exaltedWith, factionById, factionPoints, knownFactions, ofName, reputationRank, tabardName } from '../sim/reputation.ts';
 import { collectionOf, collectionZones, type Collection } from '../sim/rares.ts';
 import type { App } from './types.ts';
-import { gameSet, setOf } from '../sim/sets.ts';
+import { gameSet, gameWish, setOf } from '../sim/sets.ts';
 import type { Item } from '../sim/types.ts';
 import { setBlock } from './wishlist.ts';
 
@@ -226,7 +226,8 @@ function buffsBlock(g: Game): string {
 /** A worn piece of the hero's Dungeon Set: a small mark on its slot (its tooltip says « Tenue de donjon (3/8) »). */
 const setCls = (g: Game, it: Item): string => {
   const s = setOf(g.content, it);
-  return s && s.id === gameSet(g)?.id ? ' set' : '';
+  if (s && s.id === gameSet(g)?.id && gameWish(g).kept.some((x) => x.item === it.id)) return ' set';
+  return it.id && gameWish(g).extras.some((x) => x.item === it.id) ? ' set wx' : '';
 };
 
 /* ---------- the game's paper doll ---------- */

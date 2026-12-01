@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// The panel's icons are the client's pixels, drawn in a browser: the views' text is what these tests read.
+vi.mock('../../src/assets/index.ts', () => ({ itemIcon: () => 'icon.png' }));
+vi.mock('../../src/ui/frame.ts', () => ({ scrollWell: (_part: string, html: string) => `<div class="qscroll csrows">${html}</div>` }));
 import { CONTENT } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -6,7 +10,10 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { expectedDrops } from '../../src/sim/loot-table.ts';
 import { needCost, policyChoice } from '../../src/sim/loot.ts';
 import { addBag, defaultSave, isJunk } from '../../src/sim/player.ts';
-import { gameSet, heroSet, keptPiece, ownedPieces, setCount, setOf } from '../../src/sim/sets.ts';
+import { gameSet, gameWish, heroSet, keptPiece, lacksPiece, ownedPieces, setCount, setOf, showsSet, wishCount, wishItems } from '../../src/sim/sets.ts';
+import { setBlock, tipSetLines } from '../../src/ui/wishlist.ts';
+import { nextGoals } from '../../src/sim/goals.ts';
+import { wanted } from '../../src/sim/loot.ts';
 import type { Item } from '../../src/sim/types.ts';
 import { dropsOf, isWished, runChance, runTables, wishedIn } from '../../src/sim/wishlist.ts';
 
@@ -203,5 +210,59 @@ describe('the Dungeon Set', () => {
     // Worn, the bag's copy is a spare.
     const worn = game(4, { role: 'heal', equipment: { feet: { ...BOOTS } }, bag: [{ ...BOOTS }] });
     expect(isJunk(worn, worn.player.bag[0])).toBe(true);
+  });
+});
+
+describe('the Dungeon Set\'s complements', () => {
+  const feral = (more: Partial<ReturnType<typeof defaultSave>> = {}) => game(5, { role: 'dps', ...more });
+  const extra = () => gameWish(feral()).extras[0].item;
+
+  it('a missing complement is lacked and Needed, and the bag keeps its first copy only', () => {
+    const id = extra();
+    const g = feral();
+    expect(wishItems(gameWish(g))).toContain(id);
+    expect(lacksPiece(g, item(id))).toBe(true);
+    expect(wanted(g, item(id))).toBe(true);
+    const own = feral({ bag: [item(id), item(id)] });
+    expect(lacksPiece(own, item(id))).toBe(false);
+    const [first, second] = own.player.bag;
+    expect(keptPiece(own, first)).toBe(true);
+    expect(keptPiece(own, second)).toBe(false);
+    expect(wishCount(own.player, gameWish(own)).extras[0]).toBe(1);
+  });
+
+  it('showsSet and the Town goal read the complements', () => {
+    const w = gameWish(feral());
+    const g = feral({ level: 59, bag: [item(extra())] });
+    expect(showsSet(g)).toBe(true);
+    // (Past the bag's size on purpose: the bag is a plain list.)
+    const done = feral();
+    done.player.bag.push(...wishItems(w).map(item));
+    expect(nextGoals(done, '2026-W1').some((x) => x.id === 'set')).toBe(false);
+    const part = feral({ bag: w.kept.map((x) => item(x.item)) });
+    const goal = nextGoals(part, '2026-W1').find((x) => x.id === 'set');
+    expect(goal?.text).toContain(`compléments 0 sur ${w.extras.length}`);
+  });
+
+  it('the pilot wishes the kept pieces first, then the complements, up to the cap', () => {
+    const g = feral();
+    simulate(g, 2000, { wishSet: true });
+    const w = gameWish(g);
+    const list = g.player.wishlist;
+    expect(list.length).toBe(Math.min(CONFIG.wishlist.max, new Set([...w.kept.filter((x) => x.from.length).map((x) => x.item), ...w.extras.map((x) => x.item)]).size));
+    const keptIds = w.kept.filter((x) => x.from.length).map((x) => x.item);
+    expect(list.slice(0, Math.min(keptIds.length, list.length))).toEqual(keptIds.slice(0, list.length));
+    if (list.length === CONFIG.wishlist.max && keptIds.length < list.length) expect(w.extras.map((x) => x.item)).toContain(list[keptIds.length]);
+  });
+
+  it('the panel lists the complements, and says « à chercher » once the kept pieces are owned', () => {
+    const w = gameWish(feral());
+    const html = setBlock(feral());
+    expect(html).toContain('Compléments');
+    for (const x of w.extras) expect(html).toContain(`data-pid="${x.item}"`);
+    expect(html).not.toContain('à chercher');
+    const part = feral({ bag: w.kept.map((x) => item(x.item)) });
+    expect(setBlock(part)).toContain('à chercher');
+    expect(tipSetLines(part, item(w.extras[0].item))).toContain('Complément de ta tenue de donjon');
   });
 });

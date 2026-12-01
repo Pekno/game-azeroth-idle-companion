@@ -39,7 +39,7 @@ import { hasDurability, itemRepairCost, xpToLevel } from '../../src/sim/scale.ts
 import { clamp, money } from '../../src/sim/text.ts';
 import { isGoodTrait, SLOTS, TRAITS, type ClassId, type GuildMember, type InvitePolicy, type Item, type Mate, type Player, type Quality, type Role, type RollPolicy, type SlotKey, type Trait } from '../../src/sim/types.ts';
 import { eligibleMobs, encounterWeight, rareMobs, suggestZone, typicalFoe } from '../../src/sim/zone.ts';
-import { gameSet, ownedPieces } from '../../src/sim/sets.ts';
+import { gameSet, gameWish, ownedOf } from '../../src/sim/sets.ts';
 import { factionOfZone } from '../../src/sim/reputation.ts';
 import { runChance, wishedIn } from '../../src/sim/wishlist.ts';
 import { doorBlock } from '../../src/sim/attunement.ts';
@@ -1836,7 +1836,9 @@ function setUp(c: Ctx) {
   dpsSpec(probe);
   const set = gameSet(probe);
   if (!set) return null;
-  const sourced = set.pieces.filter((p) => p.from.length);
+  // The whole wishlist object: the kept pieces that drop somewhere and every complement.
+  const w = gameWish(probe);
+  const sourced = [...w.kept.filter((p) => p.from.length).map((p) => p.item), ...w.extras.map((x) => x.item)];
   return { save, probe, set, sourced, goal: sourced.length };
 }
 
@@ -1860,9 +1862,10 @@ export interface SetSeed {
 /**
  * The Dungeon Set at the level cap: the default hero at 60 in a full green doll, random dungeons as DPS with the fair
  * policy, the pilot recruiting and buying at the registrar as the other blocks do; `wish`, the missing pieces on the
- * wishlist and « Préférer ma liste de souhaits » on (autopilot's wishSet). Each seed runs until the set is whole (its
- * pieces that drop somewhere) or setCap hours: the pieces owned after each of the first setHours hours, the hours to the
- * whole set (a seed that doesn't get there within the cap: its last pieces' pace carries on for the rest), the blues
+ * wishlist and « Préférer ma liste de souhaits » on (autopilot's wishSet). The goal is the hero's whole wishlist object
+ * (sets.ts heroWish: the kept set pieces that drop somewhere and every complement). Each seed runs until it is whole or
+ * setCap hours: the items owned after each of the first setHours hours, the hours to the
+ * full wishlist (a seed that doesn't get there within the cap: its last pieces' pace carries on for the rest), the blues
  * won an hour over the first setHours hours, the runs an hour, the share of runs in a dungeon that drops a wished (or,
  * without the wishlist, a missing) piece, and per dungeon of the random queue at 60 its runs, wipes and the set's
  * pieces it drops. One seed (null when the world has no set).
@@ -1870,7 +1873,7 @@ export interface SetSeed {
 export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
   const up = memo(c, 'setUp', () => setUp(c));
   if (!up) return null;
-  const { save, set, sourced, goal } = up;
+  const { save, sourced, goal } = up;
   const SET_H = c.setHours;
   const SET_CAP = c.setCap;
   const at: Array<number | undefined> = Array.from({ length: SET_H }, () => undefined);
@@ -1884,8 +1887,8 @@ export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
   g.settings.invitePolicy = 'none';
   dpsSpec(g);
   const owned = () => {
-    const have = ownedPieces(g.player, set);
-    return sourced.filter((p) => have.has(p.item)).length;
+    const have = ownedOf(g.player, sourced);
+    return sourced.filter((id) => have.has(id)).length;
   };
   const when: number[] = [];
   let wasRun: typeof g.run = null;
@@ -1899,8 +1902,8 @@ export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
     if (g.run && g.run !== wasRun) {
       wasRun = g.run;
       // A dungeon that drops what the hero is after: a wished piece, or without the wishlist a missing one.
-      const have = ownedPieces(g.player, set);
-      const after = wish ? wishedIn(g, g.run.dungeon).length > 0 : sourced.some((p) => !have.has(p.item) && runChance(c.content, g.run!.dungeon, p.item) > 0);
+      const have = ownedOf(g.player, sourced);
+      const after = wish ? wishedIn(g, g.run.dungeon).length > 0 : sourced.some((id) => !have.has(id) && runChance(c.content, g.run!.dungeon, id) > 0);
       if (h <= SET_H) {
         runs++;
         if (after) hits++;
@@ -1908,7 +1911,7 @@ export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
     }
     if (wasRun && (wasRun.summary || !g.run)) {
       if (wasRun.summary === 'done') {
-        done.push({ id: wasRun.dungeon.id, wipes: wasRun.wipes, minutes: wasRun.el / MIN, won: wasRun.won.filter((it) => set.pieces.some((p) => p.item === it.id)).length });
+        done.push({ id: wasRun.dungeon.id, wipes: wasRun.wipes, minutes: wasRun.el / MIN, won: wasRun.won.filter((it) => !!it.id && sourced.includes(it.id)).length });
       }
       const b = wasRun.won.filter((it) => it.quality === 'blue').length;
       if (h <= SET_H) blues += b;
