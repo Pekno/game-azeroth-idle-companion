@@ -198,6 +198,8 @@ function finishOrder(g: Game, o: CraftOrder, m: GuildMember, r: RecipeDef): void
   o.state = 'ready';
   g.say(`[Guilde] ${m.name} : ta commande est prête (${r.name}), je te la donne en ville.`, 'guild', 'guild');
   g.touch('save', 'inventory', 'guild', 'shop');
+  // Already in the Town: hand it over now rather than at the next visit.
+  if (g.zone.phase === 'inn') deliverOrders(g);
 }
 
 /** Each tick: an order advances while its member is available and the recipe is not on their cooldown, and ends at the recipe's own cast time. */
@@ -223,7 +225,12 @@ export function ordersStep(g: Game, dt: number): void {
 export function orderStatus(g: Game, o: CraftOrder): { state: 'En cours' | 'Prête' | 'Livrée' | 'Annulée'; note: string } {
   if (o.state === 'done') return { state: 'Livrée', note: '' };
   if (o.state === 'back') return { state: 'Annulée', note: 'réactifs rendus en ville' };
-  if (o.state === 'ready') return { state: 'Prête', note: g.zone.phase === 'inn' ? 'ton sac est plein' : '' };
+  if (o.state === 'ready') {
+    const r = recipeById(g.content, o.recipe);
+    const n = o.n ?? r?.product?.count ?? 1;
+    const blocked = !!r?.product && !r.enchant && (atUniqueLimit(g, r.product.item, n) || !stacksFit(g, [{ item: r.product.item, count: n }]));
+    return { state: 'Prête', note: blocked ? 'ton sac est plein' : '' };
+  }
   const m = g.member(o.member);
   if (!m) return { state: 'En cours', note: `${o.member} n’est plus dans la guilde` };
   if (!m.online) return { state: 'En cours', note: `${m.name} est hors ligne` };

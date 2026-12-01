@@ -56,10 +56,10 @@ describe('a person’s crafts', () => {
     }
   });
 
-  it('give about half of people (45-58 %) at least one craft, never Smelting, and come from the name alone', () => {
+  it('give about half of people (≈ 52 %: 0.4 × 0.65 with no gatherer, 0.4 × 0.65 with one, none with two) at least one craft, never Smelting, and come from the name alone', () => {
     const share = withCraft.length / NAMES.length;
-    expect(share).toBeGreaterThan(0.45);
-    expect(share).toBeLessThan(0.58);
+    expect(share).toBeGreaterThan(0.48);
+    expect(share).toBeLessThan(0.56);
     for (const n of NAMES.slice(0, 200)) {
       expect(personCrafts(n)).toEqual(personCrafts(n));
       expect(personCrafts(n)).not.toContain('smelting' as never);
@@ -206,6 +206,8 @@ describe('orders', () => {
     run(g, 1500, 20);
     expect(o.state).toBe('ready');
     expect(orderStatus(g, o).state).toBe('Prête');
+    // Room in the bags: no « sac plein » note, whatever the phase.
+    expect(orderStatus(g, o).note).toBe('');
   });
 
   it('do not advance while the member is offline, and resume when they are back', () => {

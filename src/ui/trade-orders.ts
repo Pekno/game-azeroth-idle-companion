@@ -284,11 +284,14 @@ export function guildClick(app: App, a: HTMLElement, redraw: () => void): boolea
 
 /** « Commander… » of a member's profile: opens the trade window on the Guild tab, their craft and them picked. */
 export function openGuildTab(app: App, craft: CraftId, member: string): void {
+  const g = app.game;
+  const m = g.member(member);
+  const known = m ? guildRecipes(g, craft).filter((r) => memberKnows(g, m, r)).sort((a, b) => b.skill - a.skill || (a.name < b.name ? -1 : 1))[0] : undefined;
   app.ui.tradeGuild = true;
   app.ui.tradeGuildCraft = craft;
   app.ui.tradeView = 'recipes';
   app.ui.tradeCrafter = member;
-  app.ui.tradeSel = null;
+  app.ui.tradeSel = known?.id ?? null;
   app.ui.tradeFilter = 'all';
   app.ui.tradeMakeable = false;
 }
