@@ -90,7 +90,7 @@ function save(s: Store): void {
 export const history = (): DurationHistory => load().history;
 
 function gh(args: readonly string[]): string {
-  const r = spawnSync('gh', args, { encoding: 'utf8' });
+  const r = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`gh ${args.join(' ')} failed: ${r.stderr || r.stdout}`);
   return r.stdout;
 }
