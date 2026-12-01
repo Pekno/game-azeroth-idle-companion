@@ -28,6 +28,20 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.191.0',
+    date: '2026-12-01',
+    title: 'Ta Tenue de donjon se complète de bleus des donjons 55-60',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Ta Tenue de donjon se complète : pour chaque emplacement qu’elle ne couvre pas, ou qu’un bleu des donjons 55-60 sert mieux pour ta spécialisation, un « complément » t’est proposé, que tu peux souhaiter et rechercher comme une pièce de la tenue.',
+          'Le druide farouche y gagne sa tête, ses épaules et ses poignets ; le paladin sacré garde de Lightforge ce qui soigne.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.190.0',
     date: '2026-11-30',
     title: 'Ton héros débute en spécialisation de dégâts',
