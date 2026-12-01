@@ -1016,3 +1016,149 @@ describe('release.ts renumbers instead of refusing (#156)', () => {
     expect(local).not.toMatch(/'push'|remote\(/);
   });
 });
+
+/* ---------- landing and cutting: the pure helpers ---------- */
+
+import {
+  carriedIssues,
+  cutCommitted,
+  fragmentCollisions,
+  fragmentLevel,
+  IMPORT_PATHS,
+  landProblems,
+  type LandInput,
+  mainGainedGame,
+  majorRefused,
+  ownFragmentNames,
+} from '../../tools/workflow/lib.ts';
+
+describe('which fragments a landing owns', () => {
+  const diff = ['A\trelease/next/mine/changelog.md', 'A\trelease/next/mine/notes.md', 'A\trelease/next/other-new/notes.md', 'M\trelease/next/theirs/changelog.md', 'A\trelease/next/theirs/extra.md', 'D\trelease/next/gone/notes.md', 'R100\trelease/next/old/notes.md\trelease/next/renamed/notes.md', 'M\tsrc/sim/a.ts', ''].join('\n');
+
+  it('reads the folders it added, whole', () => {
+    expect(ownFragmentNames(diff)).toEqual(['mine', 'other-new']);
+    expect(ownFragmentNames('')).toEqual([]);
+    expect(ownFragmentNames('M\tsrc/x.ts\nA\tdocs/y.md')).toEqual([]);
+    // CRLF output, and a Windows separator, read alike.
+    expect(ownFragmentNames('A\trelease/next/a/changelog.md\r\nA\trelease\\next\\b\\notes.md\r\n')).toEqual(['a', 'b']);
+  });
+
+  it('names the folders it modifies, deletes or renames as collisions', () => {
+    expect(fragmentCollisions(diff)).toEqual(['gone', 'old', 'renamed', 'theirs']);
+    expect(fragmentCollisions('A\trelease/next/a/changelog.md')).toEqual([]);
+  });
+});
+
+describe('the level of a set of fragments, and the bump that follows', () => {
+  const fix = { name: 'a', changelog: '## Corrections\n- Un bug.\n' };
+  const minor = { name: 'b', changelog: '## Changements\n- Neuf.\n' };
+  const none = { name: 'c', changelog: '' };
+
+  it('is none without a player line, fix when all are corrections, minor otherwise', () => {
+    expect(fragmentLevel([])).toBe('none');
+    expect(fragmentLevel([none])).toBe('none');
+    expect(fragmentLevel([none, fix])).toBe('fix');
+    expect(fragmentLevel([fix, minor])).toBe('minor');
+    expect(fragmentLevel([{ name: 'd', changelog: '- Sans titre.\n' }])).toBe('minor');
+  });
+
+  it('is the rule bumpOf reads', () => {
+    for (const set of [[none], [fix], [minor], [fix, minor]]) {
+      const level = fragmentLevel(set);
+      expect(bumpOf(foldFragments(set))).toBe(level === 'fix' ? 'fix' : 'minor');
+    }
+  });
+});
+
+describe('the issues a set of fragments carries', () => {
+  it('reads Closes, Fixes, Resolves and Refs from the notes, once each, ascending', () => {
+    const notes = (n: string) => ({ notes: n });
+    expect(carriedIssues([notes('## Summary\n- x\n\nCloses #12\nRefs #3'), notes('fixes #12, resolved #40\nrefs #7')])).toEqual([3, 7, 12, 40]);
+    expect(carriedIssues([notes('see #99, no keyword'), notes('')])).toEqual([]);
+    // Refs is carried, never closed.
+    expect(closedIssues(['Refs #3'])).toEqual([]);
+  });
+});
+
+describe('a major is refused before 1.0', () => {
+  it('needs --launch on 0.x, and --launch is the 1.0.0 launch only', () => {
+    expect(majorRefused('0.196.0', {})).toBeNull();
+    expect(majorRefused('0.196.0', { major: true })).toContain('nothing is major before 1.0');
+    expect(majorRefused('0.196.0', { major: true, launch: true })).toBeNull();
+    expect(majorRefused('0.196.0', { launch: true })).toContain('goes with --major');
+    expect(majorRefused('1.0.0', { major: true, launch: true })).toContain('already');
+    expect(majorRefused('1.4.2', { major: true })).toBeNull();
+    expect(majorRefused('1.4.2', {})).toBeNull();
+  });
+});
+
+describe('what main gained since a landing', () => {
+  it('reruns the e2e for game code, and not for a cut that only wrote the changelog', () => {
+    expect(mainGainedGame(['src/ui/changelog.ts', 'release/next/a/notes.md'], touchesGame)).toBe(false);
+    expect(mainGainedGame(['src/ui/changelog.ts', 'src/sim/config/scale.ts'], touchesGame)).toBe(true);
+    expect(mainGainedGame(['tools/workflow/lib.ts'], touchesGame)).toBe(false);
+    expect(mainGainedGame([], touchesGame)).toBe(false);
+    expect(mainGainedGame(null, touchesGame)).toBe(true);
+    // The renumbering's own rule is unchanged.
+    expect(renumberRerunsE2e(['src/ui/changelog.ts'], touchesGame)).toBe(true);
+  });
+});
+
+describe('the reasons a landing is refused', () => {
+  const ok: LandInput = {
+    branch: 'feat/thing',
+    clean: true,
+    containsMain: true,
+    changelogTouched: false,
+    title: 'Add the thing',
+    ownFragments: ['thing'],
+    collisions: [],
+    fragmentProblems: [],
+    levelAsked: null,
+    levelFound: 'minor',
+    touchesImport: false,
+    importLockHeld: false,
+  };
+
+  it('lets a clean landing go', () => {
+    expect(landProblems(ok)).toEqual([]);
+    expect(landProblems({ ...ok, levelAsked: 'minor' })).toEqual([]);
+    expect(landProblems({ ...ok, touchesImport: true, importLockHeld: true })).toEqual([]);
+  });
+
+  it('refuses each fault with its own sentence', () => {
+    const one = (patch: Partial<LandInput>) => landProblems({ ...ok, ...patch });
+    expect(one({ branch: 'work/x' })[0]).toContain('feat/<topic>');
+    expect(one({ clean: false })[0]).toContain('not clean');
+    expect(one({ containsMain: false })[0]).toContain('rebase');
+    expect(one({ changelogTouched: true })[0]).toContain('only a cut writes it');
+    expect(one({ title: '  ' })[0]).toContain('--title');
+    expect(one({ title: 'v0.197.0: A thing' })[0]).toContain('takes no version');
+    expect(one({ title: 'Le héros' })[0]).toContain('accented');
+    expect(one({ ownFragments: [] })[0]).toContain('adds no fragment');
+    expect(one({ fragmentProblems: ['release/next/thing/changelog.md: line 1: an empty item'] })[0]).toContain('malformed');
+    expect(one({ levelAsked: 'fix', levelFound: 'minor' })[0]).toContain('--level fix');
+    expect(one({ touchesImport: true })[0]).toContain('import lock');
+    expect(IMPORT_PATHS).toEqual(['src/content/world.json', 'assets.lock.json']);
+  });
+
+  it('tells the git mv a collision needs', () => {
+    const [p] = landProblems({ ...ok, collisions: ['issue-36'] });
+    expect(p).toContain('git mv release/next/issue-36 release/next/thing-issue-36');
+  });
+
+  it('lists every fault, not only the first', () => {
+    expect(landProblems({ ...ok, clean: false, title: '', ownFragments: [] })).toHaveLength(3);
+  });
+});
+
+describe('whether a cut is already committed', () => {
+  const base = { head: 'v0.197.0: A cut', expected: 'v0.197.0: A cut', clean: true, folded: ['a', 'b'], present: ['late'] };
+  it('wants the subject, a clean tree and every folded folder gone', () => {
+    expect(cutCommitted(base)).toBe(true);
+    expect(cutCommitted({ ...base, head: 'something else' })).toBe(false);
+    expect(cutCommitted({ ...base, clean: false })).toBe(false);
+    // A work commit with the title as subject and the fragments still there is not the cut.
+    expect(cutCommitted({ ...base, present: ['a', 'late'] })).toBe(false);
+  });
+});

@@ -2812,3 +2812,31 @@ describe('the release stage renumbers a stale version (#156)', () => {
     expect(src).toMatch(/const halt = [^\n]*\{\s*freeLandLock\(\);/);
   });
 });
+
+describe('the levels of a version (the owner, 2026-12-01)', () => {
+  it('lists the four in order, each with a test, and the headings of fix and minor', () => {
+    expect(lib.LEVELS.map((l) => l.id)).toEqual(['none', 'fix', 'minor', 'major']);
+    expect(lib.LEVELS.map((l) => l.heading)).toEqual([null, '## Corrections', '## Changements', null]);
+    for (const l of lib.LEVELS) expect(l.test.length).toBeGreaterThan(20);
+    expect(lib.LEVELS[3].test).toContain('loses something or must act to keep playing');
+  });
+
+  it('builds the brief text from them: every level, every heading, the classic error', () => {
+    for (const l of lib.LEVELS) expect(lib.LEVEL_RULE).toContain(`\`${l.id}\``);
+    for (const l of lib.LEVELS) expect(lib.LEVEL_RULE).toContain(l.test);
+    expect(lib.LEVEL_RULE).toContain('## Corrections');
+    expect(lib.LEVEL_RULE).toContain('## Changements');
+    expect(lib.LEVEL_RULE).toContain('`LEVEL: <id>`');
+    expect(lib.LEVEL_RULE).toContain('balance change filed as a fix');
+  });
+
+  it('reads the level a hand-off states: its first LEVEL line, any case', () => {
+    expect(lib.levelOf('SUMMARY: Built.\nLEVEL: fix\n\nBody')).toBe('fix');
+    expect(lib.levelOf('SUMMARY: x\n**Level:** Minor')).toBe('minor');
+    expect(lib.levelOf('LEVEL: none\nLEVEL: major')).toBe('none');
+    expect(lib.levelOf('> LEVEL: MAJOR')).toBe('major');
+    expect(lib.levelOf('SUMMARY: x\nno level here')).toBeNull();
+    expect(lib.levelOf('LEVEL: huge')).toBeNull();
+    expect(lib.levelOf('')).toBeNull();
+  });
+});

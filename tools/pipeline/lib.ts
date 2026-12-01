@@ -238,6 +238,44 @@ export const SUMMARY_RULE =
 
 const SUMMARY_LINE = /^[ \t>*_]*SUMMARY[*_]*[ \t]*:[*_]*[ \t]*(\S.*)$/m;
 
+/** What a change is to a player, the four levels of a version (the owner, 2026-12-01), from nothing to a major. */
+export type LevelId = 'none' | 'fix' | 'minor' | 'major';
+
+export interface Level {
+  id: LevelId;
+  /** The one sentence that tells this level from the others. */
+  test: string;
+  /** The heading of a fragment's changelog.md that carries it (`null`: the fragment holds no player line). */
+  heading: string | null;
+}
+
+/**
+ * The levels in order, and the ONE place each test is written (the major's included: the owner expects it to become « new content »
+ * later). Everything else (the briefs, the agents' checklists) reads this list; no agent or skill file restates a sentence of it.
+ */
+export const LEVELS: readonly Level[] = [
+  { id: 'none', test: 'No line a player would read: tooling, docs, a refactor.', heading: null },
+  { id: 'fix', test: 'Restores behaviour that was already intended and documented, so the player learns nothing new.', heading: '## Corrections' },
+  { id: 'minor', test: 'Anything the player sees that is new or deliberately changed, a balance change that is a decision rather than a repair included.', heading: '## Changements' },
+  { id: 'major', test: 'A returning player loses something or must act to keep playing (a save not carried over, an account required), never before 1.0.', heading: null },
+];
+
+/** The text a brief carries about levels, built from `LEVELS`: how to state the level, which heading carries it, the classic error. */
+export const LEVEL_RULE = [
+  'Every change has a level for the player, stated in one `LEVEL: <id>` line right after the `SUMMARY:` line:',
+  ...LEVELS.map((l) => `- \`${l.id}\`: ${l.test}${l.heading ? ` Its lines go under \`${l.heading}\` of the fragment's changelog.md.` : l.id === 'none' ? ' The fragment\'s changelog.md stays empty.' : ' Only the owner decides it, with `--major` on a cut.'}`),
+  'The classic error: a balance change filed as a fix. A number moved on purpose is a decision, so a `minor`; only a number put back to what was meant is a `fix`.',
+].join('\n');
+
+const LEVEL_LINE = /^[ \t>*_]*LEVEL[*_]*[ \t]*:[*_]*[ \t]*([A-Za-z]+)/im;
+
+/** The level a hand-off states (`LEVEL: fix`, any case, its first such line), or null when it states none or an unknown one. */
+export function levelOf(text: string): LevelId | null {
+  const m = LEVEL_LINE.exec(text);
+  const id = m?.[1].toLowerCase();
+  return LEVELS.find((l) => l.id === id)?.id ?? null;
+}
+
 /**
  * A report's summary and the report without it: its `SUMMARY:` line, or else the first line of a plan's « ## Summary »,
  * or else the reason the pipeline stopped the stage; null when there is none of them.

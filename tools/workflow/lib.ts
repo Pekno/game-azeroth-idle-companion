@@ -330,8 +330,25 @@ export function sameText(a: string, b: string): boolean {
  */
 export function bumpOf(sections: readonly Section[], major = false): Bump {
   if (major) return 'major';
+  return sectionsLevel(sections) === 'fix' ? 'fix' : 'minor';
+}
+
+/** What a set of fragments says to a player: nothing, a repair, or something new or changed. */
+export type FragmentLevel = 'none' | 'fix' | 'minor';
+
+/**
+ * The level of some folded sections, the one rule (bumpOf and a landing's check read it): `none` with no player line, `fix` when
+ * every player line sits under « Corrections », `minor` otherwise (« Changements », or no heading).
+ */
+export function sectionsLevel(sections: readonly Section[]): FragmentLevel {
   const lines = sections.filter((s) => s.items.length > 0);
-  return lines.length > 0 && lines.every((s) => s.head === 'Corrections') ? 'fix' : 'minor';
+  if (lines.length === 0) return 'none';
+  return lines.every((s) => s.head === 'Corrections') ? 'fix' : 'minor';
+}
+
+/** The level of a set of parsed fragments (their changelog.md lines folded). */
+export function fragmentLevel(fragments: readonly { name: string; changelog: string }[]): FragmentLevel {
+  return sectionsLevel(foldFragments(fragments));
 }
 
 /** The tags that are versions: `vX.Y.Z` and the legacy `vNN` (read as 0.NN.0), as canonical `X.Y.Z`. */
@@ -393,6 +410,18 @@ export function renumberSubject(message: string, from: string, to: string): stri
  */
 export function renumberRerunsE2e(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
   return gained === null || touchesGame(gained);
+}
+
+/** The changelog a cut writes: its commit moves no code, so it never makes a landing rerun its e2e. */
+const CHANGELOG_FILE = 'src/ui/changelog.ts';
+
+/**
+ * Whether what `origin/main` gained since a landing's base is game code its e2e has not seen (so the landing rebases and reruns
+ * the scoped e2e): `renumberRerunsE2e` without `src/ui/changelog.ts`, which a cut edits and nothing else of `src/`. `null`: the
+ * paths are unknown, so yes.
+ */
+export function mainGainedGame(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
+  return renumberRerunsE2e(gained === null ? null : gained.filter((p) => p !== CHANGELOG_FILE), touchesGame);
 }
 
 /**
@@ -612,11 +641,30 @@ export function fragmentProblems(fragments: readonly Fragment[]): string[] {
   ]);
 }
 
+/** The words GitHub reads as « this closes the issue »: the one pattern closedIssues, carriedIssues and stripCloses share. */
+const CLOSING_WORDS = 'close[sd]?|fix(?:e[sd])?|resolve[sd]?';
+
+/** The issue numbers some texts name after one of `words` (a regex alternation), once each, ascending. */
+function issuesNamed(texts: readonly string[], words: string): number[] {
+  const set = new Set<number>();
+  for (const t of texts) for (const m of t.matchAll(new RegExp(`\\b(?:${words})\\s+#(\\d+)`, 'gi'))) set.add(Number(m[1]));
+  return [...set].sort((a, b) => a - b);
+}
+
 /** The `Closes #n` / `Fixes #n` / `Resolves #n` of some texts, once each, ascending. */
 export function closedIssues(texts: readonly string[]): number[] {
-  const set = new Set<number>();
-  for (const t of texts) for (const m of t.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)) set.add(Number(m[1]));
-  return [...set].sort((a, b) => a - b);
+  return issuesNamed(texts, CLOSING_WORDS);
+}
+
+/**
+ * The issues a set of fragments carries, from their notes: `Closes|Fixes|Resolves|Refs #n`, once each, ascending. A cut names
+ * them as carried (never `Closes`: the landing's pull request closed them already, and a tooling issue only has a `Refs`).
+ */
+export function carriedIssues(fragments: readonly { notes: string }[]): number[] {
+  return issuesNamed(
+    fragments.map((f) => f.notes),
+    `${CLOSING_WORDS}|refs?`,
+  );
 }
 
 /* ---------- the gate lock (lock.ts) ---------- */
@@ -655,7 +703,7 @@ export function lockWaitLine(lock: GateLock, now: number): string {
 export function stripCloses(body: string): string {
   return body
     .split(/\r?\n/)
-    .filter((l) => !/^\s*(?:[-*]\s+)?(?:(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d+\s*(?:,|;|and)?\s*)+\.?\s*$/i.test(l))
+    .filter((l) => !new RegExp(`^\\s*(?:[-*]\\s+)?(?:(?:${CLOSING_WORDS})\\s+#\\d+\\s*(?:,|;|and)?\\s*)+\\.?\\s*$`, 'i').test(l))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -978,4 +1026,118 @@ export function ensureFragment(worktree: string, name: string): 'created' | 'kep
   mkdirSync(frag, { recursive: true });
   writeFileSync(file, '');
   return 'created';
+}
+
+/* ---------- landing and cutting (land.ts, release.ts) ---------- */
+
+/** What a landing's diff against the import lock is about: the world and the pictures' lock, which two branches must not both change. */
+export const IMPORT_PATHS: readonly string[] = ['src/content/world.json', 'assets.lock.json'];
+
+/** The fragment folder a path of `release/next/` belongs to, or null for a path elsewhere (or a file directly in the root). */
+function fragmentFolderOf(path: string): string | null {
+  const m = new RegExp(`^${FRAGMENT_ROOT}/([^/]+)/`).exec(path.replace(/\\/g, '/'));
+  return m ? m[1] : null;
+}
+
+/** Each fragment folder's statuses in the text of `git diff --name-status` (a rename counts under both of its paths). */
+function fragmentStatuses(nameStatus: string): Map<string, Set<string>> {
+  const by = new Map<string, Set<string>>();
+  for (const line of nameStatus.split(/\r?\n/)) {
+    const [status, ...paths] = line.split('\t');
+    if (!status || !paths.length) continue;
+    for (const p of paths) {
+      const folder = fragmentFolderOf(p);
+      if (folder === null) continue;
+      if (!by.has(folder)) by.set(folder, new Set());
+      by.get(folder)!.add(status[0]);
+    }
+  }
+  return by;
+}
+
+/**
+ * The fragment folders this branch ADDED, from `git diff --name-status <merge-base>..HEAD -- release/next` (every path of the folder
+ * is `A`). `main` holds other issues' fragments now, so a landing reads only its own, never every folder of the tree.
+ */
+export function ownFragmentNames(nameStatus: string): string[] {
+  return [...fragmentStatuses(nameStatus)].filter(([, s]) => [...s].every((x) => x === 'A')).map(([n]) => n).sort();
+}
+
+/**
+ * The fragment folders the branch touches in any other way than adding (modifies, deletes, renames): a fragment `main` already
+ * holds, which belongs to another landing. A landing refuses them (`landProblems` says the `git mv`).
+ */
+export function fragmentCollisions(nameStatus: string): string[] {
+  return [...fragmentStatuses(nameStatus)].filter(([, s]) => [...s].some((x) => x !== 'A')).map(([n]) => n).sort();
+}
+
+/**
+ * Why `--major` or `--launch` is refused, or null. Before 1.0 nothing is major: `--major` while the highest version is `0.x` needs
+ * `--launch`, the 1.0.0 launch, which is itself refused once a version is >= 1.0.0 and goes with `--major` only.
+ */
+export function majorRefused(highest: string, flags: { major?: boolean; launch?: boolean }): string | null {
+  const v = parseVersion(highest);
+  if (!v) throw new Error(`« ${highest} » is not a version.`);
+  if (flags.launch && !flags.major) return '--launch is the 1.0.0 launch: it goes with --major.';
+  if (flags.launch && v.major >= 1) return `--launch is the 1.0.0 launch, and the highest version is already v${highest}.`;
+  if (flags.major && !flags.launch && v.major === 0) return `--major is refused while the highest version is v${highest}: nothing is major before 1.0. The launch is \`--major --launch\`.`;
+  return null;
+}
+
+/** What a landing's checks are made from: plain data, so the refusals are tested without git. */
+export interface LandInput {
+  branch: string;
+  clean: boolean;
+  /** Whether the branch contains origin/main's head. */
+  containsMain: boolean;
+  /** Whether the branch's diff against origin/main touches src/ui/changelog.ts. */
+  changelogTouched: boolean;
+  title: string;
+  /** The fragment folders this branch added (`ownFragmentNames`). */
+  ownFragments: readonly string[];
+  /** The folders it touches without adding (`fragmentCollisions`). */
+  collisions: readonly string[];
+  /** `fragmentProblems` of its own fragments. */
+  fragmentProblems: readonly string[];
+  /** The level `--level` asked, if any. */
+  levelAsked: FragmentLevel | null;
+  /** The level `fragmentLevel` found in the own fragments. */
+  levelFound: FragmentLevel;
+  /** Whether the diff touches `IMPORT_PATHS`. */
+  touchesImport: boolean;
+  /** Whether this branch holds the import lock. */
+  importLockHeld: boolean;
+}
+
+/** The reasons a landing is refused (empty: it may go), in the order the checks are told. */
+export function landProblems(i: LandInput): string[] {
+  const out: string[] = [];
+  const topic = i.branch.replace(/^feat\//, '');
+  if (!/^feat\//.test(i.branch)) out.push(`${i.branch}: a landing is a feat/<topic> branch.`);
+  if (!i.clean) out.push('The working tree is not clean: commit your work first.');
+  if (!i.containsMain) out.push(`${i.branch} does not contain origin/main's head: rebase it (git rebase origin/main) or merge main first.`);
+  if (i.changelogTouched) out.push('The branch changes src/ui/changelog.ts: only a cut writes it, a line for the player belongs in a fragment (release/next/<name>/changelog.md).');
+  const title = i.title.trim();
+  if (!title) out.push('A landing needs its English title: --title "<English title>".');
+  else {
+    if (/^v\d+(\.\d+\.\d+)?:/i.test(title)) out.push('A landing takes no version: its title cannot start with « vX.Y.Z: » (only a cut does).');
+    if (/[À-ÿŒœ]/.test(title)) out.push(`The title « ${title} » has accented letters: the pull request and the squash commit are in English, so give an English title.`);
+  }
+  if (!i.ownFragments.length) out.push('The branch adds no fragment: write release/next/<name>/changelog.md (empty when a player sees nothing) and notes.md.');
+  for (const name of i.collisions) {
+    out.push(`${FRAGMENT_ROOT}/${name}/ is a fragment main already holds (or the branch changes one): a landing only adds its own. Rename it: git mv ${FRAGMENT_ROOT}/${name} ${FRAGMENT_ROOT}/${topic}-${name}`);
+  }
+  out.push(...i.fragmentProblems.map((p) => `The fragments are malformed: ${p}`));
+  if (i.levelAsked && i.levelAsked !== i.levelFound) out.push(`--level ${i.levelAsked} but the branch's fragments say « ${i.levelFound} » (no player line: none; only « Corrections »: fix; else minor): fix the fragments or the level.`);
+  if (i.touchesImport && !i.importLockHeld) out.push(`The branch changes ${IMPORT_PATHS.join(' or ')}: take the import lock first (npm run import:lock -- take), one import in flight at a time.`);
+  return out;
+}
+
+/**
+ * Whether a cut's commit is already made (a rerun of `--finish` then only pushes): HEAD's subject is the expected
+ * `vX.Y.Z: <title>`, the tree is clean and none of the folders the cut folded is still under `release/next/`. A work commit that
+ * happens to carry the title as its subject, with the fragments still there, is not it.
+ */
+export function cutCommitted(i: { head: string; expected: string; clean: boolean; folded: readonly string[]; present: readonly string[] }): boolean {
+  return i.clean && i.head === i.expected && i.folded.every((f) => !i.present.includes(f));
 }
