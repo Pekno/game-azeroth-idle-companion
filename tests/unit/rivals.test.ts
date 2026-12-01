@@ -7,7 +7,7 @@ import { companionMate, meMate, newMember } from '../../src/sim/members.ts';
 import { playerName } from '../../src/sim/names.ts';
 import { enemyGuild, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { foughtBosses } from '../../src/sim/draws.ts';
-import { guildTiers, progression, ranking, rivalBosses, rivalGuild, rivalRate, weekOrdinal, weeksSince } from '../../src/sim/rivals.ts';
+import { guildTiers, progression, ranking, recordRaidFirst, rivalBosses, rivalFirstWeek, rivalGuild, rivalRate, weekOrdinal, weeksSince } from '../../src/sim/rivals.ts';
 import { gameWeek } from '../../src/sim/raid.ts';
 import { veteranSave } from './helpers/gear.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -261,5 +261,43 @@ describe('the rivals\' progress and ranking', () => {
     const t = guildTiers(g, 'Les Tests', '0');
     expect(t.tiers.reduce((s, x) => s + x.down, 0)).toBe(3);
     expect(t.firsts).toHaveLength(3);
+  });
+});
+
+describe('the guild\'s raid firsts', () => {
+  const chatOf = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : s.item.name)).join('')] : []));
+  const founded = (): Game => {
+    const g = game(3);
+    Object.assign(g.player.guild, { founded: true, name: 'Les Tests', foundedWeek: '10' });
+    g.takeEvents();
+    return g;
+  };
+  const slot = progression(CONTENT)[0];
+  const key = `${slot.raidId}:${slot.refs[0]}`;
+
+  it('keeps the first week of a kill and leaves it when the boss falls again', () => {
+    const g = founded();
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '10');
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '14');
+    expect(g.player.guild.raidFirsts[key]).toBe('10');
+  });
+
+  it('says « première de la faction » once, for a kill in the founding week', () => {
+    const g = founded();
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '10');
+    recordRaidFirst(g, slot.raidId, slot.refs[0], '10');
+    const lines = chatOf(g).filter((l) => /première de la faction/.test(l));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain(slot.name);
+  });
+
+  it('says nothing for a slot the rivals reached earlier', () => {
+    const g = founded();
+    const k = 3;
+    const s = progression(CONTENT)[k];
+    const late = String(10 + rivalFirstWeek(CONTENT, 'alliance', k)!.week + 1);
+    recordRaidFirst(g, s.raidId, s.refs[0], late);
+    expect(g.player.guild.raidFirsts[`${s.raidId}:${s.refs[0]}`]).toBe(late);
+    expect(chatOf(g).filter((l) => /première de la faction/.test(l))).toEqual([]);
   });
 });

@@ -183,3 +183,24 @@ export function guildTiers(g: Game, name: string, weekId: string): { tiers: Guil
   });
   return { tiers, firsts: isHero ? heroFirsts(g.content, side, gd.raidFirsts, gd.foundedWeek) : [] };
 }
+
+/**
+ * A raid boss falls for the hero's guild: its first week is kept in `raidFirsts` (a later week's kill leaves it), and when the guild
+ * is on that slot before any rival could have been (by the rivals' pace), the chat says so. No flag: the line is the whole reward.
+ */
+export function recordRaidFirst(g: Game, raidId: string, ref: number, weekId: string): void {
+  const gd = g.player.guild;
+  const key = `${raidId}:${ref}`;
+  if (gd.raidFirsts[key] !== undefined) return;
+  gd.raidFirsts[key] = weekId;
+  const prog = progression(g.content);
+  const k = prog.findIndex((s) => s.raidId === raidId && s.refs.includes(ref));
+  if (k >= 0 && gd.founded) {
+    const first = prog[k].refs.every((r) => r === ref || gd.raidFirsts[`${raidId}:${r}`] === undefined);
+    const rival = rivalFirstWeek(g.content, heroSide(g), k);
+    if (first && (!rival || weeksSince(gd.foundedWeek, weekId) < rival.week)) {
+      g.say(`[Guilde] « ${gd.name} » : première de la faction à tomber ${prog[k].name} !`, 'gold', 'guild');
+    }
+  }
+  g.touch('guild', 'save');
+}

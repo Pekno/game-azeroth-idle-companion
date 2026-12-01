@@ -23,6 +23,7 @@ import { LOOT_RULES, ROLES } from './types.ts';
 import { buildCount, buildVariant, mateTalents, talentIdByName, variantHolding } from './talents.ts';
 import { townErrands } from './zone.ts';
 import { settleLoot } from './loot-window.ts';
+import { recordRaidFirst } from './rivals.ts';
 
 /*
  * The weekly raid (the endgame's third pillar): the guild's roster is the resource. The readiness seats the online
@@ -388,6 +389,7 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
   const lock = lockOf(g, rr.def, rr.weekId);
   if (!lock.down.includes(ref)) lock.down.push(ref);
   if (!rr.down.includes(ref)) rr.down.push(ref);
+  recordRaidFirst(g, rr.def.id, ref, rr.weekId);
   rr.killed.push(ref);
   if (pay) changeRenown(g, CONFIG.guild.renown.raidBoss, 'boss de raid');
   bossDown(g, r.dungeon.id, ref, true);
