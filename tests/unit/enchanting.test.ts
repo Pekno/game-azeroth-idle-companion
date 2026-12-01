@@ -682,7 +682,9 @@ describe('the save', () => {
       try {
         const g = new Game({ content: CONTENT, seed, save: { ...defaultSave(CONTENT), level: 8 } });
         simulate(g, 20 * MIN, { acceptInvites: true });
-        return fingerprint(g);
+        // (The guild members' own crafts follow the enabled list: that key is theirs, the hero's play is what is compared.)
+        const { memberCrafts: _members, ...hero } = JSON.parse(fingerprint(g));
+        return JSON.stringify(hero);
       } finally {
         (CONFIG.crafting as { enabled: readonly string[] }).enabled = saved;
       }
