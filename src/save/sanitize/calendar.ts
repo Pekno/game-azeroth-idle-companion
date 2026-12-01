@@ -28,8 +28,8 @@ export function sanitizeCalendar({ o, content }: Ctx): Pick<SaveV4, 'calendar'> 
   const all = list(c.events).map((raw) => eventV4({ raw, content })).filter(nonNull);
   const events = all
     .filter((e, i) => all.findIndex((x) => x.id === e.id) === i)
-    .slice(0, CONFIG.calendar.maxEvents)
-    .sort((a, b) => a.at - b.at || a.id - b.id);
+    .sort((a, b) => a.at - b.at || a.id - b.id)
+    .slice(0, CONFIG.calendar.maxEvents);
   const top = events.reduce((m, e) => Math.max(m, e.id), 0);
   const next = typeof c.nextId === 'number' && Number.isInteger(c.nextId) ? c.nextId : 1;
   return { calendar: { nextId: Math.max(next, top + 1, 1), events } };

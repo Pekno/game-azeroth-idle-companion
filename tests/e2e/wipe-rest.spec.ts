@@ -49,11 +49,21 @@ test('after a wipe the raid rests and eats before it tries again', async ({ page
   });
   const mode = () => page.evaluate(() => (window as any).__ga.game.run?.mode as string);
   await expect.poll(mode, { timeout: 60_000, intervals: [50] }).toBe('fight');
+  // The short « dead » beat can pass between two polls at ×4 on a loaded machine: the page records every mode the sim touches.
   await page.evaluate(() => {
-    (window as any).__ga.game.run.fight.combat.over = 'wipe';
+    const w = window as any;
+    w.__modes = [];
+    // The sim calls touch() right after it sets a mode: wrapping it records « dead » even when a frame runs through the whole beat.
+    const g = w.__ga.game;
+    const touch = g.touch.bind(g);
+    g.touch = (...a: unknown[]) => {
+      const m = g.run?.mode;
+      if (m && w.__modes[w.__modes.length - 1] !== m) w.__modes.push(m);
+      return touch(...a);
+    };
+    w.__ga.game.run.fight.combat.over = 'wipe';
   });
-  // The short « dead » beat can pass between two polls at ×4 on a loaded machine: any mode of the wipe's aftermath proves it.
-  await expect.poll(mode, { timeout: 15_000, intervals: [50] }).toMatch(/^(dead|ghost|rez|rest)$/);
+  await expect.poll(() => page.evaluate(() => (window as any).__modes as string[]), { timeout: 15_000, intervals: [50] }).toContain('dead');
 
   // The ghost run over: slowed down, to look at the rest.
   await expect.poll(async () => {
