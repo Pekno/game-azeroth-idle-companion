@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -1167,5 +1167,141 @@ describe('whether a cut is already committed', () => {
     expect(cutCommitted({ ...base, clean: false })).toBe(false);
     // A work commit with the title as subject and the fragments still there is not the cut.
     expect(cutCommitted({ ...base, present: ['a', 'late'] })).toBe(false);
+  });
+});
+
+/* ---------- land.ts, the import lock and the worktree's fragment name ---------- */
+
+import { fragmentFolderFor } from '../../tools/workflow/lib.ts';
+import { IMPORT_LOCK_REF, importLockDecision, importLockLine } from '../../tools/workflow/land-lock.ts';
+
+describe('the lock args take the ref they are given', () => {
+  const mine = 'b'.repeat(40);
+  const seen = 'a'.repeat(40);
+  it('keeps the land lock as the default and writes the import lock on its own ref', () => {
+    expect(IMPORT_LOCK_REF).toBe('refs/locks/import');
+    expect(IMPORT_LOCK_REF).not.toBe(LAND_LOCK_REF);
+    expect(takeArgs(mine, IMPORT_LOCK_REF)).toEqual(['push', 'origin', `${mine}:refs/locks/import`, '--force-with-lease=refs/locks/import:']);
+    expect(replaceArgs(mine, seen, IMPORT_LOCK_REF)).toEqual(['push', 'origin', `${mine}:refs/locks/import`, `--force-with-lease=refs/locks/import:${seen}`]);
+    expect(freeArgs(mine, IMPORT_LOCK_REF)).toEqual(['push', 'origin', `--force-with-lease=refs/locks/import:${mine}`, ':refs/locks/import']);
+    expect(takeArgs(mine)).toEqual(takeArgs(mine, LAND_LOCK_REF));
+    expect(freeArgs(mine)).toEqual(freeArgs(mine, LAND_LOCK_REF));
+  });
+  it('reads a lock under its own ref only', () => {
+    expect(parseLsRemote(`${seen}\t${IMPORT_LOCK_REF}\n`, IMPORT_LOCK_REF)).toBe(seen);
+    expect(parseLsRemote(`${seen}\t${IMPORT_LOCK_REF}\n`)).toBeNull();
+  });
+});
+
+describe('the import lock never times out', () => {
+  const sha = 'c'.repeat(40);
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const held = (branch: string, ago: number): LandHolder => ({ branch, issue: '', run: '', since: now - ago });
+  const me = { branch: 'feat/import-zones' };
+  it('takes a free lock, renews its own, and refuses another branch however old its lock', () => {
+    expect(importLockDecision(null, null, me)).toEqual({ do: 'take' });
+    expect(importLockDecision(sha, held(me.branch, 9 * 86_400_000), me)).toMatchObject({ do: 'renew' });
+    // The land lock would take this over after 45 min; the import lock waits for days.
+    for (const ago of [60_000, LAND_LOCK_TTL_MS + 1, 30 * 86_400_000]) expect(importLockDecision(sha, held('feat/other', ago), me)).toEqual({ do: 'refuse', holder: held('feat/other', ago) });
+    expect(importLockDecision(sha, null, me)).toEqual({ do: 'refuse', holder: null });
+  });
+  it('says who holds it and since when, and the explicit override', () => {
+    const line = importLockLine(held('feat/other', 2 * 86_400_000 + 3 * 3_600_000), now);
+    expect(line).toContain('feat/other');
+    expect(line).toContain('2 d 3 h');
+    expect(line).toContain('free --force');
+    expect(importLockLine(null, now)).toContain('nobody can read');
+  });
+  it('is a script that has no takeover, and a `free` that needs the holder or --force', () => {
+    const src = readFileSync('tools/workflow/import-lock.ts', 'utf8');
+    expect(src).not.toMatch(/landLockDecision|'takeover'/);
+    expect(src).toContain("holder?.branch !== branch && !values.force");
+    expect(readFileSync('package.json', 'utf8')).toContain('"import:lock": "node tools/workflow/import-lock.ts"');
+  });
+});
+
+describe("a new worktree's fragment name", () => {
+  it('is its own name, unless origin/main holds that fragment already', () => {
+    expect(fragmentFolderFor('issue-36', 'feat/combat', false)).toBe('issue-36');
+    expect(fragmentFolderFor('issue-36', 'feat/combat-details', true)).toBe('combat-details-issue-36');
+    // A base that is not a feat/ branch, or a topic that is the name itself, still gives a distinct folder.
+    expect(fragmentFolderFor('tweak', 'work/x y', true)).toBe('work-x-y-tweak');
+    expect(fragmentFolderFor('tweak', 'feat/tweak', true)).toBe('tweak-2');
+  });
+  it('keeps the base feature\'s own fragment (the resume case), and never one main holds', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ga-fragment-name-'));
+    try {
+      // The feature's own fragment is in the worktree: not main's, so the folder is its name and ensureFragment keeps it.
+      mkdirSync(join(dir, 'release', 'next', 'topic'), { recursive: true });
+      writeFileSync(join(dir, 'release', 'next', 'topic', 'changelog.md'), '- Une ligne.\n');
+      expect(ensureFragment(dir, fragmentFolderFor('topic', 'feat/topic', false))).toBe('kept');
+      // The same name held by main (a landed issue's, present in the tree through the base): another folder is made beside it.
+      const folder = fragmentFolderFor('topic', 'feat/topic', true);
+      expect(ensureFragment(dir, folder)).toBe('created');
+      expect(readFileSync(join(dir, 'release', 'next', 'topic', 'changelog.md'), 'utf8')).toBe('- Une ligne.\n');
+      expect(readFileSync(join(dir, 'release', 'next', folder, 'changelog.md'), 'utf8')).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('is chosen from origin/main by worktree:new and cleaned up by worktree:remove', () => {
+    const src = readFileSync('tools/workflow/worktree.ts', 'utf8');
+    expect(src).toContain('origin/main:release/next/${name}');
+    expect(src).toContain('fragmentFolderFor(name, base, mainHolds)');
+    expect(src).toContain('info?.fragment ?? name');
+  });
+});
+
+describe('land.ts writes only what a landing may', () => {
+  const src = readFileSync('tools/workflow/land.ts', 'utf8');
+  /** A function's text, from its declaration to the next top-level section comment. */
+  const part = (from: string, to: string): string => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+
+  it('takes the land lock before it merges', () => {
+    const merge = part('async function mergeHalf', '/* ---------- main');
+    expect(merge.indexOf('await takeLandLock(branch)')).toBeGreaterThan(0);
+    expect(merge.indexOf('await takeLandLock(branch)')).toBeLessThan(merge.indexOf('mergePr(pr)'));
+    expect(merge.indexOf('guardStop()')).toBeLessThan(merge.indexOf('mergePr(pr)'));
+    // The moved-main exit keeps the lock it holds; a failure or a stop frees it (landing.ts).
+    expect(src).toContain('keepLockOnExit: MOVED_EXIT');
+    expect(merge.indexOf('process.exit(MOVED_EXIT)')).toBeGreaterThan(merge.indexOf('await takeLandLock(branch)'));
+  });
+
+  it('has a gate half and a catch-up half that push nothing and call no gh write', () => {
+    for (const [from, to] of [['async function gate(', '/* ---------- the push'], ['async function catchUp', '/* ---------- the merge']] as const) {
+      const code = part(from, to);
+      expect(code.length, from).toBeGreaterThan(300);
+      expect(code, from).not.toMatch(/remote\(|'push'|ensureLaneLabels|mergePr|takeLandLock|'gh'/);
+    }
+    // The halves are told apart before any write: gate-only runs checks and the gate, nothing else.
+    expect(src).toMatch(/half === 'gate-only'\) \{\s*const f = checks\([^\n]*\n\s*await gate\(f\.changed\);\s*\}/);
+  });
+
+  it('makes no commit and no milestone, and no tag', () => {
+    expect(src).not.toMatch(/'commit'|git commit|--amend/);
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/milestone/i);
+    expect(code).not.toMatch(/--tags|wait for the tag/);
+  });
+
+  it("reads its own fragments only: the unfiltered readFragments never reaches the body, the level or the Closes lines", () => {
+    expect(src).toContain('readFragments(top).filter((f) => names.includes(f.name))');
+    // The only call of readFragments is the filtered one.
+    expect(src.match(/readFragments\(/g)).toHaveLength(1);
+    expect(src).toContain('prBody({ sections: foldFragments(f.own), notes: foldNotes(f.own), closes })');
+    expect(src).not.toMatch(/prBody\(\{[^}]*readFragments/);
+    expect(src).toContain('fragmentLevel(own)');
+  });
+
+  it('asks the import lock only when the diff touches the imported files, and frees it once merged', () => {
+    expect(src).toContain('importLockHeld: touchesImport && readLockRef(IMPORT_LOCK_REF, top).holder?.branch === branch');
+    const merge = part('async function mergeHalf', '/* ---------- main');
+    expect(merge.indexOf('freeArgs(lock.sha, IMPORT_LOCK_REF)')).toBeGreaterThan(merge.indexOf('followMain()'));
+  });
+
+  it('is an npm script, and its messages say what to rerun for a landing', () => {
+    expect(readFileSync('package.json', 'utf8')).toContain('"land": "node tools/workflow/land.ts"');
+    expect(src).toContain("rerun: 'rerun --merge'");
+    expect(readFileSync('tools/workflow/landing.ts', 'utf8')).toContain("ctx.rerun ?? 'rerun --land'");
   });
 });

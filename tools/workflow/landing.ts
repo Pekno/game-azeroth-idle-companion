@@ -39,10 +39,22 @@ export interface LandingContext {
   dry: boolean;
   /** An exit code that keeps the lock it holds (a cut's stale exit left the next process of the same release to go on from there); others free it. */
   keepLockOnExit?: number;
+  /** What a message tells the person to run again after fixing the cause: `--land` for a cut, `--merge` for a landing. */
+  rerun?: string;
+}
+
+/** What a lock ref of the remote says: its sha (null: no lock) and its holder (null: unreadable). Shared by the land lock and the import lock. */
+export function readLockRef(ref: string, cwd: string): { sha: string | null; holder: LandHolder | null } {
+  const sha = parseLsRemote(capture('git', ['ls-remote', 'origin', ref], { cwd }).out, ref);
+  if (!sha) return { sha: null, holder: null };
+  const fetched = capture('git', ['fetch', '--quiet', 'origin', ref], { cwd });
+  if (fetched.code !== 0 || capture('git', ['rev-parse', 'FETCH_HEAD'], { cwd }).out !== sha) return { sha, holder: null };
+  return { sha, holder: parseLockMessage(capture('git', ['log', '-1', '--format=%B', 'FETCH_HEAD'], { cwd }).out) };
 }
 
 export function createLanding(ctx: LandingContext) {
   const { top, main, dry } = ctx;
+  const rerun = ctx.rerun ?? 'rerun --land';
 
   /** Every write to GitHub or to the remote goes through here, so --dry-run can print it instead. */
   function remote(cmd: 'git' | 'gh', args: readonly string[], cwd = top): string {
@@ -90,9 +102,9 @@ export function createLanding(ctx: LandingContext) {
     } catch {
       checks = null;
     }
-    if (!checks) fail(`The PR's checks could not be read (gh pr checks ${pr.number} --json): ${(read.stderr ?? '').trim().slice(0, 300) || 'no answer'}. Nothing is merged; rerun --land.`);
+    if (!checks) fail(`The PR's checks could not be read (gh pr checks ${pr.number} --json): ${(read.stderr ?? '').trim().slice(0, 300) || 'no answer'}. Nothing is merged; ${rerun}.`);
     const verdict = checksVerdict(checks);
-    if (!verdict.ok) fail(`${verdict.lines.join('\n')}\nNothing is merged: fix it on the branch (or rerun the check), push, and rerun --land.`);
+    if (!verdict.ok) fail(`${verdict.lines.join('\n')}\nNothing is merged: fix it on the branch (or rerun the check), push, and ${rerun}.`);
     console.log(verdict.lines.join('\n'));
   }
 
@@ -101,7 +113,7 @@ export function createLanding(ctx: LandingContext) {
     if (!process.env.RELEASE_GUARD || dry) return;
     const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
     if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
-    if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; rerun --land.`);
+    if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; ${rerun}.`);
   }
 
   /* ---------- the land lock (land-lock.ts) ---------- */
@@ -116,11 +128,7 @@ export function createLanding(ctx: LandingContext) {
 
   /** What the remote's lock says: its sha (null: no lock) and its holder (null: unreadable). */
   function readLandLock(): { sha: string | null; holder: LandHolder | null } {
-    const sha = parseLsRemote(capture('git', ['ls-remote', 'origin', LAND_LOCK_REF], { cwd: top }).out);
-    if (!sha) return { sha: null, holder: null };
-    const fetched = capture('git', ['fetch', '--quiet', 'origin', LAND_LOCK_REF], { cwd: top });
-    if (fetched.code !== 0 || capture('git', ['rev-parse', 'FETCH_HEAD'], { cwd: top }).out !== sha) return { sha, holder: null };
-    return { sha, holder: parseLockMessage(capture('git', ['log', '-1', '--format=%B', 'FETCH_HEAD'], { cwd: top }).out) };
+    return readLockRef(LAND_LOCK_REF, top);
   }
 
   /** One release lands at a time: waits its turn (saying who holds it), takes the lock, or renews its own from an earlier process. */
@@ -133,7 +141,7 @@ export function createLanding(ctx: LandingContext) {
       if (act.do === 'wait') {
         console.log(landLockWaitLine(act.holder, Date.now()));
         if (dry) return;
-        if (Date.now() > give) fail('The land lock stayed with another release for 90 min: look at refs/locks/release-land (git ls-remote origin), and rerun --land.');
+        if (Date.now() > give) fail(`The land lock stayed with another release for 90 min: look at refs/locks/release-land (git ls-remote origin), and ${rerun}.`);
         sleepMs(30_000);
         continue;
       }
@@ -225,5 +233,13 @@ export function createLanding(ctx: LandingContext) {
     }
   }
 
-  return { remote, ghRead, viewPr, waitChecks, guardStop, readLandLock, takeLandLock, freeLandLock, unlock, mergePr, followMain };
+  /** The `lane:*` labels of a pull request, made when the repository lacks them. */
+  function ensureLaneLabels(lanes: readonly string[]): void {
+    const existing = new Set((JSON.parse(ghRead(['label', 'list', '--json', 'name', '--limit', '200']) || '[]') as { name: string }[]).map((l) => l.name));
+    for (const lane of lanes) {
+      if (!existing.has(`lane:${lane}`)) remote('gh', ['label', 'create', `lane:${lane}`, '--description', `Touches the ${lane} lane`, '--color', '1d76db']);
+    }
+  }
+
+  return { remote, ghRead, viewPr, waitChecks, guardStop, readLandLock, takeLandLock, freeLandLock, unlock, mergePr, followMain, ensureLaneLabels };
 }

@@ -37,6 +37,8 @@
     "worktree:new": "node tools/workflow/worktree.ts new",
     "worktree:remove": "node tools/workflow/worktree.ts remove",
     "integrate": "node tools/workflow/integrate.ts",
+    "land": "node tools/workflow/land.ts",
+    "import:lock": "node tools/workflow/import-lock.ts",
     "release": "node tools/workflow/release.ts",
     "decisions:audit": "node tools/workflow/decisions.ts",
     "pipeline": "node tools/pipeline/stage.ts"

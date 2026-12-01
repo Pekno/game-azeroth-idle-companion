@@ -193,6 +193,8 @@ export interface WorktreeInfo {
   main: string;
   /** The branch the worktree's was cut from (worktree:remove deletes `work/<name>` once merged into it). */
   base?: string;
+  /** The `release/next/<folder>/` the worktree started with (its name, or `<topic>-<name>` when main held that name: `fragmentFolderFor`). */
+  fragment?: string;
 }
 
 export function readWorktreeInfo(dir: string): WorktreeInfo | null {
@@ -1013,6 +1015,18 @@ export function mainBeforeMissingLines(version: string, sha: string, missing: re
     `  !! no base run for ${missing.join(', ')} at this branch's base (${sha.slice(0, 7)}, v${version}): ${files} ${missing.length === 1 ? 'is' : 'are'} missing, so ${missing.length === 1 ? 'it is' : 'they are'} compared with the committed refs only (several versions old: read it as noise).`,
     `  !! \`${cmd}\` makes ${missing.length === 1 ? 'it' : 'them'} once for every branch on that commit (about 7 min; it runs on origin/main, so catch up first if main is past it).`,
   ];
+}
+
+/**
+ * The fragment folder a new worktree writes in. Its own name, unless `origin/main` already holds `release/next/<name>/` (an issue
+ * landed with that fragment and no cut folded it yet): that one belongs to the landed issue, so the new work takes
+ * `<topic>-<name>` (the base branch less `feat/`) and a landing never modifies another's. The base FEATURE's own fragment is not
+ * main's: it is kept by `ensureFragment` (the resume case of #173).
+ */
+export function fragmentFolderFor(name: string, base: string, mainHolds: boolean): string {
+  if (!mainHolds) return name;
+  const topic = base.replace(/^feat\//, '').replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '');
+  return topic && topic !== name ? `${topic}-${name}` : `${name}-2`;
 }
 
 /**

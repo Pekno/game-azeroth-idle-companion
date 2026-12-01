@@ -112,7 +112,7 @@ const REBASE_EXIT = RELEASE_REBASE_EXIT;
 const stateFile = (name: string) => upperDrive(git(['rev-parse', '--path-format=absolute', '--git-path', name], top));
 
 /** The land lock, the pull request, the checks and the merge, shared with land.ts (landing.ts). */
-const { remote, ghRead, viewPr, waitChecks, guardStop, takeLandLock, unlock, mergePr, followMain } = createLanding({ top, main, dry, keepLockOnExit: STALE_EXIT });
+const { remote, ghRead, viewPr, waitChecks, guardStop, takeLandLock, unlock, mergePr, followMain, ensureLaneLabels } = createLanding({ top, main, dry, keepLockOnExit: STALE_EXIT });
 
 function writeFile(path: string, text: string): void {
   if (dry) console.log(`[dry-run] write ${path}`);
@@ -359,10 +359,7 @@ function push(state: State, entry: ReturnType<typeof changelogTop>, title: strin
   if (milestone) ensureMilestone(milestone);
 
   const lanes = lanesOf(git(['diff', '--name-only', 'origin/main...HEAD'], top).split(/\r?\n/));
-  const existing = new Set((JSON.parse(ghRead(['label', 'list', '--json', 'name', '--limit', '200']) || '[]') as { name: string }[]).map((l) => l.name));
-  for (const lane of lanes) {
-    if (!existing.has(`lane:${lane}`)) remote('gh', ['label', 'create', `lane:${lane}`, '--description', `Touches the ${lane} lane`, '--color', '1d76db']);
-  }
+  ensureLaneLabels(lanes);
 
   const body = prBody({ sections: entry.sections, notes, closes });
   const tmp = mkdtempSync(join(tmpdir(), 'ga-pr-'));

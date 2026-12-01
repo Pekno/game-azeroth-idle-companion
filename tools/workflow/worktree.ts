@@ -1,14 +1,15 @@
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { currentBranch, ensureFragment, fetchAssets, freePort, git, gitOk, isLink, junction, mainCheckout, npm, pruneEmptyDirs, readWorktreeInfo, sameText, unlinkJunction, upperDrive, worktreePath, worktrees, type WorktreeInfo } from './lib.ts';
+import { currentBranch, ensureFragment, fetchAssets, fragmentFolderFor, freePort, git, gitOk, isLink, junction, mainCheckout, npm, pruneEmptyDirs, readWorktreeInfo, sameText, unlinkJunction, upperDrive, worktreePath, worktrees, type WorktreeInfo } from './lib.ts';
 
 /*
  * npm run worktree:new -- <name> [--base <branch>]
  *   A sibling worktree ..\<repo>-<name> on a new branch work/<name> off --base (default: the current branch, never main),
  *   with `local/` (and `node_modules/` while the lockfiles are byte-equal; otherwise `npm ci`) as junctions to the main
  *   checkout's, a .worktree.json holding its own e2e and dashboard ports, a copy of the main checkout's
- *   .claude/settings.local.json (git-ignored, per folder) and an empty release/next/<name>/changelog.md.
+ *   .claude/settings.local.json (git-ignored, per folder) and an empty release/next/<name>/changelog.md (release/next/<topic>-<name>/
+ *   when origin/main already holds release/next/<name>/: a landed fragment not yet cut belongs to its issue).
  *   --resume checks out an existing work/<name> as it is (the pipeline's hosted runners restore it from origin each run).
  * npm run worktree:remove -- <name>
  *   Unlinks the junctions (never a recursive delete through them), removes the worktree, and deletes work/<name> when it
@@ -75,12 +76,16 @@ async function newWorktree(name: string, baseArg: string | undefined, resume = f
     console.log('.claude/settings.local.json copied from the main checkout (a copy: edit it here freely)');
   }
 
-  const info: WorktreeInfo = { name, e2ePort, dashboardPort, main, base };
+  // A landed fragment not yet cut still sits on main under that name: the new work writes its own folder beside it.
+  const mainHolds = gitOk(['rev-parse', '--verify', '--quiet', `origin/main:release/next/${name}`], main);
+  const folder = fragmentFolderFor(name, base, mainHolds);
+  const info: WorktreeInfo = { name, e2ePort, dashboardPort, main, base, fragment: folder };
   writeFileSync(join(path, '.worktree.json'), `${JSON.stringify(info, null, 2)}\n`);
-  const fragment = ensureFragment(path, name);
+  const fragment = ensureFragment(path, folder);
   console.log(`.worktree.json: e2e port ${e2ePort}, dashboard port ${dashboardPort}`);
-  if (fragment === 'created') console.log(`release/next/${name}/changelog.md created (empty: players see nothing; write the player's lines there)`);
-  else console.log(`release/next/${name}/changelog.md kept as ${base} holds it (resuming a feature: read it before you write more)`);
+  if (mainHolds) console.log(`origin/main already holds release/next/${name}/ (a landed fragment, not yet cut): this worktree's fragment is release/next/${folder}/ instead.`);
+  if (fragment === 'created') console.log(`release/next/${folder}/changelog.md created (empty: players see nothing; write the player's lines there)`);
+  else console.log(`release/next/${folder}/changelog.md kept as ${base} holds it (resuming a feature: read it before you write more)`);
   console.log(`\nDone. Work in ${upperDrive(path)}`);
 }
 
@@ -121,9 +126,10 @@ function removeWorktree(name: string): void {
   if (readdirSync(join(main, 'local')).length !== mainLocalBefore || !existsSync(join(main, 'node_modules'))) fail('The main checkout\'s local/ or node_modules/ changed while unlinking: stopping.');
 
   // The empty fragment the worktree started with would count as untracked work.
-  const frag = join(path, 'release', 'next', name);
+  const folder = info?.fragment ?? name;
+  const frag = join(path, 'release', 'next', folder);
   const fragFile = join(frag, 'changelog.md');
-  if (existsSync(fragFile) && statSync(fragFile).size === 0 && !gitOk(['ls-files', '--error-unmatch', `release/next/${name}/changelog.md`], path)) {
+  if (existsSync(fragFile) && statSync(fragFile).size === 0 && !gitOk(['ls-files', '--error-unmatch', `release/next/${folder}/changelog.md`], path)) {
     rmSync(frag, { recursive: true });
     pruneEmptyDirs([join(path, 'release', 'next'), join(path, 'release')]);
   }
