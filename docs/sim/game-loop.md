@@ -35,7 +35,7 @@ Part of the simulation's docs (docs/sim.md).
 - **Time:** `advance(ms)` runs fixed `CONFIG.tickMs` (20 ms) ticks of game time; the UI passes real dt × speed (×1 or ×2, the game's top speed; the debug hook takes any).
   Delays use `game.after(ms, fn)` (game time), never `setTimeout`.
 - **Randomness:** only `Rng` (mulberry32).
-  Streams: `game.rng.zone/queue/guild/loot/explore/gather/wear/pvp/rez/social/craft/dummy/world` (`loot` forked fourth, `explore` after it, `gather`, `wear`, `pvp`, `rez`, `social`, `craft`, `dummy` and `world` (the other players killing rares, `rares.ts`) last, so the others keep their seeds;
+  Streams: `game.rng.zone/queue/guild/loot/explore/gather/wear/pvp/rez/social/craft/dummy/world/rivals` (`loot` forked fourth, `explore` after it, `gather`, `wear`, `pvp`, `rez`, `social`, `craft`, `dummy`, `world` (the other players killing rares, `rares.ts`) and `rivals` (the other guilds' poaching, #25) last, so the others keep their seeds;
   `dummy` draws the Town's training dummy fights and nothing else;
   `social` (2026-11-06) draws the guild's applicants and a contact's answer, nothing else;
   a fight's avoid rolls come from `Rng.branch(salt)`, a stream derived from the fight's state without advancing it;
