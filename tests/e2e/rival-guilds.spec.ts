@@ -100,3 +100,58 @@ test('someone of another guild wears it and can’t be invited', async ({ page }
   await page.screenshot({ path: `${SHOTS}/23-rival-guild-summary.png` });
   expect(errors).toEqual([]);
 });
+
+test('the guild window’s « Classement » tab ranks the hero’s guild among the others', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript((s) => {
+    if (sessionStorage.getItem('e2e-seeded')) return;
+    localStorage.clear();
+    localStorage.setItem('groupe-aleatoire-v4', JSON.stringify(s));
+    sessionStorage.setItem('e2e-seeded', '1');
+  }, save);
+  await page.goto('/?seed=42');
+  await expect(async () => {
+    if (await page.locator('#login').isVisible()) await page.keyboard.press('Shift');
+    await expect(page.locator('#charselect')).toBeVisible({ timeout: 400 });
+  }).toPass({ timeout: 90_000, intervals: [100] });
+  if (await page.locator('#notesVeil').isVisible()) await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tracker')).toContainText('Quêtes', { timeout: 60_000 });
+  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+
+  // Unfounded: three tabs. Founded: four.
+  await page.evaluate(() => (window as any).__ga.toggleWin('wGuild'));
+  await expect(page.locator('#wGuild .ftab')).toHaveCount(3);
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    Object.assign(g.player.guild, { founded: true, name: 'Les Égarés' });
+    g.touch('guild');
+  });
+  await page.evaluate(() => {
+    (window as any).__ga.toggleWin('wGuild');
+    (window as any).__ga.toggleWin('wGuild');
+  });
+  await expect(page.locator('#wGuild .ftab')).toHaveCount(4);
+
+  for (const w of [1152, 1512]) {
+    await page.setViewportSize({ width: w, height: 648 });
+    await page.locator('#wGuild .ftab', { hasText: 'Classement' }).click();
+    const tabs = await page.locator('#wGuild .ftab').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+    const frame = await page.locator('#wGuild .ftabs').evaluate((e) => (e.parentElement as HTMLElement).getBoundingClientRect());
+    expect(tabs).toHaveLength(4);
+    for (let i = 0; i < 4; i++) {
+      expect(tabs[i].right).toBeLessThanOrEqual(frame.right + 1);
+      if (i) expect(tabs[i].left).toBeGreaterThanOrEqual(tabs[i - 1].right - 1);
+    }
+    const mine = page.locator('#wGuild .krow.hero');
+    await expect(mine).toHaveCount(1);
+    await expect(mine).toContainText('Les Égarés');
+    await expect(page.locator('#wGuild .fcol')).toHaveCount(4);
+    await expect(page.locator('#wGuild .ginfo')).toContainText('Classic n’en avait pas');
+    await expect(page.locator('#wGuild .gpanei')).toContainText('Premier sur');
+    await page.screenshot({ path: `${SHOTS}/25-guild-rank-${w}.png` });
+  }
+  expect(errors).toEqual([]);
+});

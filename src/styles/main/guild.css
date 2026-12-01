@@ -71,3 +71,11 @@
 /* « Masquer hors ligne » at the start of the info box's second line, and the note's field in the pane */
 .ginfo .ghide{display:inline-flex;vertical-align:middle;padding:0;font-size:11px;color:#fff}
 .gpanei .gnote{flex:1;min-width:0;height:auto;font-size:11px;line-height:14px;padding:0 4px}
+/* « Classement »: rank, guild, bosses, weeks (ui/guild.ts rankBody); the hero's guild in its own colour; four tabs in the 591 px frame */
+.grow.krow{grid-template-columns:10% 55% 20% 15%}
+.grow.krow.hero b{color:#4cc75a}
+.gpanei .ktier{display:flex;align-items:center;gap:6px;margin-top:3px}
+.gpanei .ktier>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gpanei .ktier .bar{flex:none;width:60px;height:5px}
+.gpanei .ktier.first{margin-top:8px;color:#ffd100;display:block}
+.gframed .ftabs .cat.ftab{padding-left:4px;padding-right:4px}
