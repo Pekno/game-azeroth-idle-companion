@@ -4,6 +4,7 @@ import { toSave } from '../save/migrate.ts';
 import type { SaveV4 } from '../save/schema.ts';
 import { CONFIG } from '../sim/config.ts';
 import { Game } from '../sim/game.ts';
+import { hourText, weekdayText } from '../sim/calendar.ts';
 import { beginCatchUp, endCatchUp, offlineSeed, playCatchUp, type CatchUpRun, type OfflineReport } from '../sim/offline.ts';
 import { nextGoals, type Goal } from '../sim/goals.ts';
 import { recipeById } from '../sim/crafting.ts';
@@ -192,6 +193,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
     lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
   for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? `${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : `${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
+  for (const m of r.missed) lines.push(`<div>Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : manqué${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}</div>`);
   if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
