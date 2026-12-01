@@ -6,6 +6,7 @@ import { bestSources, gameSet, gameWish, ownedOf, setOf, showsSet, sourceNames, 
 import { specName } from '../sim/trainer.ts';
 import type { Item } from '../sim/types.ts';
 import { dropsOf, isWished, wishedIn } from '../sim/wishlist.ts';
+import { fitsOwn } from '../sim/guild-farm.ts';
 import { scrollWell } from './frame.ts';
 import { esc, linkAttr, QC, SLOT_LABEL } from './kit.ts';
 
@@ -97,13 +98,14 @@ export function setBlock(g: Game): string {
     })
     .join('');
   const c = wishCount(g.player, w);
+  const eligible = (gm: Game, id: string) => dropsOf(gm.content, id).filter((d) => fitsOwn(d.dungeon, CONFIG.levels.max)).sort((a, b) => b.chance - a.chance);
   const perRun = (id: string, chance: number): string => {
-    const d = [...dropsOf(g.content, id)].sort((x, y) => y.chance - x.chance)[0];
+    const d = eligible(g, id)[0];
     return d ? `${d.dungeon.name}, ${pctText(chance)} par run` : 'ne tombe dans aucun donjon';
   };
   const xrows = w.extras
     .map((x) => {
-      const tip = dropsOf(g.content, x.item).map((d) => `${d.dungeon.name} : ${pctText(d.chance)} par run`).join('\n');
+      const tip = eligible(g, x.item).map((d) => `${d.dungeon.name} : ${pctText(d.chance)} par run`).join('\n');
       return row(x.item, perRun(x.item, x.chance), tip, true);
     })
     .join('');
