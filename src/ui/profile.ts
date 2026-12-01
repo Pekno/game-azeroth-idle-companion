@@ -19,7 +19,7 @@ import { CRAFTS, type CraftSkillId } from '../content/types.ts';
 import { isBadTrait, isGoodTrait } from '../sim/types.ts';
 import { contentItem } from './wishlist.ts';
 import { dateText } from './achievements.ts';
-import { ceilingWord, claimLine, classMedal, coins, esc, imPx, gsColor, MASTERY_TIP, masteryShown, masteryWord, plural, QC, RL } from './kit.ts';
+import { ceilingWord, claimLine, classMedal, coins, esc, EVAL_COLOR, evalMark, imPx, gsColor, MASTERY_TIP, masteryShown, masteryWord, plural, QC, RL } from './kit.ts';
 import { nextRaid } from '../sim/raid.ts';
 import { thisWeek } from './raid.ts';
 
@@ -221,8 +221,8 @@ function masteryRows(g: Game, m: GuildMember, ms: ReturnType<typeof masteryShown
   const claim = ms.stage === 'unknown' ? dim(esc(claimLine(g, m))) : '';
   const known = masteryKnown(m);
   const evalTip = 'L’évaluation : tu apprends la maîtrise de quelqu’un en jouant avec lui, sur la route, en donjon et en raid.';
-  const evalRow = stat('Évaluation', `${insight} %`, insight, known ? '#4cc75a' : '#c58bff', evalTip, known ? 'connue' : m.audit ? 'en cours' : 'à l’arrêt');
-  const rates = m.audit ? dim(`route ${comma(A.roadPerMin)} %/min · boss de donjon +${A.dungeonBoss} % · boss de raid +${A.raidBoss} %`) : '';
+  const evalRow = stat('Évaluation', `${insight} %`, insight, known ? '#4cc75a' : EVAL_COLOR, evalTip, known ? 'connue' : m.audit ? 'en cours' : 'à l’arrêt');
+  const rates = m.audit ? dim(`en route avec toi ${comma(A.roadPerMin)} %/min · boss de donjon +${A.dungeonBoss} % · boss de raid +${A.raidBoss} %`) : '';
   return row + claim + evalRow + rates;
 }
 
@@ -277,7 +277,7 @@ export function memberProfile(g: Game, m: GuildMember): string {
   }
 
   return (
-    `<div class="pblock">${identity(g, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, level: m.level, role: m.role, star: star(g, known, m.traits) })}</div>` +
+    `<div class="pblock">${identity(g, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, level: m.level, role: m.role, star: evalMark(m) + star(g, known, m.traits) })}</div>` +
     block('', state) +
     noteBlock(m.name, m.note) +
     (founded && m.trial ? block('', trialBlock(g, m)) : '') +

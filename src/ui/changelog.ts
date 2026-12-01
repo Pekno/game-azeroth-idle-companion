@@ -28,6 +28,19 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.195.0',
+    date: '2026-12-01',
+    title: 'Guilde : les évaluations en cours se voient sur la liste',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'Guilde : les membres en cours d’évaluation portent un anneau turquoise après leur nom et une fine barre de progression sous leur maîtrise ; la barre d’évaluation de la fiche passe aussi au turquoise.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.194.0',
     date: '2026-12-01',
     title: 'Ville : maître de classe du coin, bannières retirées',
