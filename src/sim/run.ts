@@ -743,6 +743,7 @@ export function startFight(g: Game, node: RouteNode): void {
     combat: newFight({
       content: g.content,
       rng: rng.fork(),
+      instance: true,
       // A raid's week keys a boss's `pick` groups (Chromaggus's breaths): the same two all week, as Classic's lockout keeps them.
       ...(r.raid ? { pickKey: r.raid.weekId } : {}),
       ...(enc ? { encounter: { script: enc.def.script, bosses: foes.slice(0, enc.nodes.length).map((u) => u.id) } } : {}),

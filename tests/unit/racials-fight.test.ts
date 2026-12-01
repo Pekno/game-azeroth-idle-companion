@@ -5,7 +5,8 @@ import { pullRecords, newCombatState } from '../../src/sim/combat-log.ts';
 import { conditionOf } from '../../src/sim/combat/rotation.ts';
 import { reactMs } from '../../src/sim/combat/lock.ts';
 import { racialRotation } from '../../src/sim/combat/racials.ts';
-import type { Unit } from '../../src/sim/combat/index.ts';
+import { newFight, type Unit } from '../../src/sim/combat/index.ts';
+import { Rng } from '../../src/sim/rng.ts';
 import { generateGear, personUnit } from '../../src/sim/mate-gear.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -58,7 +59,7 @@ describe('the racials’ conditions', () => {
 
 describe('Blood Fury (burst)', () => {
   it('an orc casts it against a boss and never against a zone pack', () => {
-    const boss = fightOf([(() => { const u = mate('Guerrier', 40, 'dps', 'Grom'); give(u, FURY); return u; })()], [foeOf(40, true)], 1, true, content);
+    const boss = newFight({ content, rng: new Rng(1), party: [(() => { const u = mate('Guerrier', 40, 'dps', 'Grom'); give(u, FURY); return u; })()], foes: [foeOf(40, true)], log: true, logMax: 1_000_000, instance: true });
     boss.advance(8_000);
     expect(casts(boss, FURY)).toHaveLength(1);
     const pack = fightOf([(() => { const u = mate('Guerrier', 40, 'dps', 'Grom'); give(u, FURY); return u; })()], [foeOf(40, false)], 1, true, content);
@@ -71,9 +72,21 @@ describe('Blood Fury (burst)', () => {
     give(u, FURY);
     const foe = foeOf(40, false);
     foe.rank = 'elite';
-    const f = fightOf([u], [foe], 1, true, content);
+    const f = newFight({ content, rng: new Rng(1), party: [u], foes: [foe], log: true, logMax: 1_000_000, instance: true });
     f.advance(8_000);
     expect(casts(f, FURY)).toHaveLength(1);
+  });
+
+  it('never fires against an elite of a zone fight, at the hero’s own level or above', () => {
+    for (const gap of [0, 3]) {
+      const u = mate('Guerrier', 40, 'dps', 'Grom');
+      give(u, FURY);
+      const foe = foeOf(40 + gap, false);
+      foe.rank = 'elite';
+      const f = fightOf([u], [foe], 1, true, content);
+      f.advance(8_000);
+      expect(casts(f, FURY)).toHaveLength(0);
+    }
   });
 
   it('the hero and a mate (the same path, heroUnit) fire the same active', () => {
@@ -151,7 +164,7 @@ describe('the chat line', () => {
   it('each racial cast writes one line, « <name> utilise <spell> »', () => {
     const u = mate('Guerrier', 40, 'dps', 'Grom');
     give(u, FURY);
-    const f = fightOf([u], [foeOf(40, true)], 1, true, content);
+    const f = newFight({ content, rng: new Rng(1), party: [u], foes: [foeOf(40, true)], log: true, logMax: 1_000_000, instance: true });
     f.advance(8_000);
     const lines: string[] = [];
     pullRecords(newCombatState(true), f, 0, (t) => lines.push(t));

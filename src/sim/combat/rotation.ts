@@ -730,8 +730,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
       const mechs = s.effects.flatMap((e) => (e.kind === 'aura' && e.aura === 'immuneMechanic' ? [e.misc] : []));
       return unit.auras.some((a) => (a.kind === 'fear' || a.kind === 'stun') && mechs.includes(mechOf(a)) && fight.units.get(a.by)?.side !== unit.side) ? unit : null;
     }
-    // A racial's burst (Blood Fury, Berserking): on cooldown against an elite (a dungeon or raid boss at the hero's own level counts), never against a zone pack.
-    case 'burst': return foe && isEliteRank(foe.rank) ? foe : null;
+    // A racial's burst (Blood Fury, Berserking): on cooldown against an elite in a dungeon or raid fight (a boss at the hero's own level counts), never in zone play.
+    case 'burst': return foe && fight.instance && isEliteRank(foe.rank) ? foe : null;
     case 'execute': return foe && foe.hp <= Cn.executeBelow * foe.stats.hpMax ? foe : null;
     case 'finisher': {
       if (!foe) return null;
