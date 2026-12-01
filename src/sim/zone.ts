@@ -3446,7 +3446,7 @@ export function zoneStep(g: Game, dt: number): void {
       break;
     case 'rest': {
       // Partners eat their own; the hero recovers what the units eaten still have, at their rate, and the natural rest
-      // always (the racial trait speeds both, not the points).
+      // always (the racial speeds both, not the points).
       const s = dt / 1000;
       const fast = s * Z.rest.perSecond;
       const perk = restK(g);

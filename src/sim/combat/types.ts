@@ -148,7 +148,7 @@ export type ConditionKind =
   | 'aoe' | 'strike' | 'chain' | 'defensive' | 'shield' | 'lifeTap' | 'evocation' | 'interrupt' | 'energize' | 'rez' | 'stone' | 'shed' | 'behind' | 'drain' | 'reactive' | 'manaGift' | 'cc' | 'petTap' | 'reset' | 'charged' | 'enrage'
   // The talent-data lines: a spell on a foe that has mana (Drain Mana, Mana Burn), a ward against the school a foe deals (Fire Ward, Frost Ward), Amplify and Dampen Magic, a Blessing of Protection, a Berserker Rage against a fear.
   | 'manaFoe' | 'ward' | 'magicBuff' | 'protect' | 'breakFree'
-  // An active racial's: Blood Fury and Berserking, cast on cooldown against a boss (rotation.ts `pick`), never on a zone pack.
+  // An active racial's: Blood Fury and Berserking, cast on cooldown against an elite (rotation.ts `pick`), never on a zone pack.
   | 'burst'
   // The demons' lines: the Voidwalker's Sacrifice (when its master is hurt and a monster is on them), the Felhunter's Devour Magic (a magic buff on its victim).
   | 'sacrifice' | 'devour';

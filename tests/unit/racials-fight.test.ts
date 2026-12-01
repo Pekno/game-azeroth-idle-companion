@@ -66,6 +66,16 @@ describe('Blood Fury (burst)', () => {
     expect(casts(pack, FURY)).toHaveLength(0);
   });
 
+  it('fires against an elite at the hero’s own level (a level-60 boss for a level-60 hero)', () => {
+    const u = mate('Guerrier', 40, 'dps', 'Grom');
+    give(u, FURY);
+    const foe = foeOf(40, false);
+    foe.rank = 'elite';
+    const f = fightOf([u], [foe], 1, true, content);
+    f.advance(8_000);
+    expect(casts(f, FURY)).toHaveLength(1);
+  });
+
   it('the hero and a mate (the same path, heroUnit) fire the same active', () => {
     const g = new Game({ seed: 5, content: withRacials, save: { ...trainedSave(withRacials, { name: 'Testeur', race: 'orc', cls: 'Guerrier', role: 'tank' }), level: 40 } });
     const hero = heroUnitOf(g);
@@ -133,7 +143,7 @@ describe('War Stomp (interrupt)', () => {
     const f = fightOf([u], [foe], 1, true, content);
     f.advance(reactMs(u) + 600);
     expect(casts(f, STOMP, u.id).length).toBeGreaterThan(0);
-    expect(foe.casting && foe.casting.until === 8_000).toBeFalsy();
+    expect(foe.casting).toBeFalsy();
   });
 });
 

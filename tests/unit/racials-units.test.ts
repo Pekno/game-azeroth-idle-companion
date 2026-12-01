@@ -104,7 +104,7 @@ describe('every unit with a race carries its racials', () => {
     expect(has(pet, 5)).toBe(false);
   });
 
-  it('a creature holds none', () => {
+  it('a pet holds none of its owner’s racials', () => {
     const g = game('orc');
     const pet = enemyUnits(g, [{ name: 'Traque', race: 'nain', cls: 'Chasseur', gender: 'm', role: 'dps', level: 40, gs: 0.2 }]).find((u) => u.kind === 'pet')!;
     expect(pet.passives?.length ?? 0).toBe(0);

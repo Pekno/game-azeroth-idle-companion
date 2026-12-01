@@ -54,7 +54,7 @@ Part of the simulation's docs (docs/sim.md).
   the `xpShare` 62 % / 46 % before) × rare × distance, × `levels.grayGroup` (½) when the group's highest member standing sees the monster gray and someone else doesn't (`grayTop` in `guild.ts`, Classic's rule, CMaNGOS `Group::RewardGroupAtKill`, 2026-10-26: a 60 with a 39 hero halves the 39's XP;
   a carry 5 levels up halves it on the window's lowest monsters;
   the kill line says « +37 XP (moitié : gris pour Bouclidur). »), and coins: the monster's own `gold` range (the dump's;
-  beasts carry none) × the fight's monsters, × the `gold` racial trait.
+  beasts carry none) × the fight's monsters, (no racial acts on gold).
   Invitations only come from `adventurer` steps (no timer).
   A partner met there stays for their own quests (`Mate.questsLeft`, `encounter.quests`; a carry's one): one done with each quest the hero turns in, else on its own every `encounter.questSteps` (10) steps together (`markStep`, « X termine une de ses quêtes (encore 1). »), so a zone whose quests are all done doesn't keep them for good (2026-10-25).
   **The quest's own reward** (2026-10-24, the owner: « quests should give loot »;

@@ -54,7 +54,7 @@ export const loot = {
   rep: { needUnusable: -8, needNotUpgrade: -0.5, fairPlay: 0, kicked: -15 },
   /**
    * The group's bonus (« Prime du groupe ») at the end chest, for a run whose patience ended at `patience` or more and
-   * where the hero made no Need that cost patience: `rep` reputation (× the `rep` racial trait), and at `chance` one
+   * where the hero made no Need that cost patience: `rep` reputation (the finder's own, no racial), and at `chance` one
    * item for the hero alone: drawn from the pool of every boss of the dungeon (the items with a slot, green or better,
    * their tables can drop, each weighted by its expected drops a kill; never one the hero wears or carries or that fell
    * in the run; one the hero's class can use first), else a procedural item of the dungeon's top level, blue at `blue`

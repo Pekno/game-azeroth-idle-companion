@@ -70,7 +70,7 @@ export const dungeon = {
   /** The end chest: the coins of `chest` elites of the dungeon's top level, × (1-2). */
   chest: 12,
   /**
-   * Reputation for a dungeon cleared (× the `rep` racial trait): 3 at first, so a rank takes runs to earn. With the
+   * Reputation for a dungeon cleared (the finder's own reputation, no racial): 3 at first, so a rank takes runs to earn. With the
    * group's bonus and the decay, a fair hero reaches Fiable in ≈ 11 runs and Exemplaire in ≈ 30 at 18.
    */
   clearRep: 0.8,

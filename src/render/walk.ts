@@ -149,7 +149,7 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 /**
  * The road (px) the hero's ghost still has to run before it reaches the body: the road walked out (`ghostRoadMs`, in ms of
  * a walk on foot) at the road's speed, less the share of the run done (`zone.t` over `ghostRunMs`). The distance is the same
- * with a perk or a mount, only the time shrinks, so the scroll goes faster in the same ratio. 0 when the hero is no ghost.
+ * with a racial or a mount, only the time shrinks, so the scroll goes faster in the same ratio. 0 when the hero is no ghost.
  */
 export function ghostBackPx(g: Game): number {
   if (!heroGhost(g)) return 0;
