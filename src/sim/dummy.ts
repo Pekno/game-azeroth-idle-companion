@@ -303,7 +303,7 @@ export function dummyStep(g: Game, dt: number): boolean {
   }
   d.t += dt;
   f.advance(d.t);
-  d.seq = pullRecords(g.combat, f, d.seq);
+  d.seq = pullRecords(g.combat, f, d.seq, (t) => g.say(t, 'dim'));
   // It does not die: a dummy under half its life is whole again.
   const foe = f.units.get(d.foeId);
   if (foe && foe.hp < foe.stats.hpMax / 2) foe.hp = foe.stats.hpMax;

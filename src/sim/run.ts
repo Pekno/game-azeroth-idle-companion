@@ -1689,7 +1689,7 @@ export function runStep(g: Game, dt: number): void {
       f.t += dt;
       if (f.patrolAt !== null && f.t >= f.patrolAt) joinPatrol(g, f);
       f.combat.advance(f.t);
-      f.seq = pullRecords(g.combat, f.combat, f.seq);
+      f.seq = pullRecords(g.combat, f.combat, f.seq, (t) => g.say(t, 'dim'));
       syncMates(f.units, f.combat);
       if (f.combat.over === 'win') win(g);
       else if (f.combat.over === 'wipe' || f.t >= (r.raid ? CONFIG.raid.maxFightMs : D.maxFightMs)) wipe(g);
