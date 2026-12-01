@@ -33,7 +33,7 @@ function bodyFile(text: string): string {
 function run(args: readonly string[], o: CommentOptions): CommentResult {
   console.log(`$ gh ${args.join(' ')}`);
   if (o.dry) return { ok: true, url: '', error: '' };
-  const r = spawnSync('gh', args, { encoding: 'utf8', ...(o.cwd ? { cwd: o.cwd } : {}), ...(o.env ? { env: o.env } : {}) });
+  const r = spawnSync('gh', args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, ...(o.cwd ? { cwd: o.cwd } : {}), ...(o.env ? { env: o.env } : {}) });
   if (r.status !== 0) return { ok: false, url: '', error: r.stderr || r.stdout || String(r.error ?? '') };
   return { ok: true, url: r.stdout.trim().split(/\s+/).findLast((w) => w.startsWith('https://')) ?? '', error: '' };
 }
@@ -49,7 +49,7 @@ function lookUpJob(env: NodeJS.ProcessEnv): void {
   jobLooked = true;
   try {
     const attempt = env.GITHUB_RUN_ATTEMPT || '1';
-    const r = spawnSync('gh', ['api', `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${attempt}/jobs?per_page=100`], { encoding: 'utf8', timeout: 20000 });
+    const r = spawnSync('gh', ['api', `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/attempts/${attempt}/jobs?per_page=100`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 20000 });
     if (r.status !== 0) return;
     const jobs = (JSON.parse(r.stdout) as { jobs?: unknown }).jobs;
     const id = Array.isArray(jobs) ? pickJob(jobs, env) : '';
