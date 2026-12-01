@@ -32,7 +32,8 @@ import { flightScale, flightSlots, flyerShadow } from './flight.ts';
 import { drawInnStay, type TownSpot, type TownView } from './inn-scene.ts';
 import type { FxDirector } from './fx-director.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
-import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
+import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
+import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
 import { drawNear, drawScene, GZ, nearDrawables } from './scene.ts';
@@ -478,14 +479,13 @@ function leaveOnRoad(game: Game, w: WalkView, mobX: number, choreo: Choreo, v: Z
     });
   } else if (won && F !== w.left && F?.mob) {
     w.left = F;
-    const spec: FoeSpec = { display: F.mob.display };
     // Each body's fall goes on where the fight left it. The screen plays the fight a little behind the sim (combat.ts
     // LAG_MS, and a bolt's flight): a killing blow still on its way when the sim's `die` phase ends drops the monster now,
     // on the road. One the choreography never followed (the page opened after the fight) lies already.
     const followed = choreo.follows(F);
     foeSpots(mobX, F).forEach(([x, feet], i) => {
       const since = choreo.foeSince(i);
-      leaveBehind(w, { kind: 'corpse', spec, fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
+      leaveBehind(w, { kind: 'corpse', spec: zoneFoeSpec(game, F.mob!, i, F), fell: game.time - (since >= 0 ? since : followed ? 0 : CORPSE_MS / 2), of: F }, choreo.foeX(i) ?? x, feet);
     });
   }
   if (w.event && w.event !== z.event) {
@@ -814,16 +814,16 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   if (F?.pvp && (z.phase === 'come' || fighting)) {
     pvpFoes(g, game, now, { enemies: F.pvp, pets: F.pvpPets ?? [], specs: pvpSpecs(game, F), fight: F }, w, mobX, frame, z.phase === 'come' && foeGround(w) > STANDS, emerge, list, named ? plates : null);
   } else if (F?.mob && (z.phase === 'come' || fighting)) {
-    const spec: FoeSpec = { display: F.mob.display };
     const spots = foeSpots(mobX, F);
-    const target = frame?.foes.findIndex((f) => f.alive) ?? 0;
+    const target = frame?.foes.findIndex((f) => f.alive && f.fleeing < 1) ?? 0;
     const charging = z.phase === 'come' && foeGround(w) > STANDS;
     spots.forEach(([spotX, feet], i) => {
       const fa = frame?.foes[i];
       const x = fa?.x ?? spotX;
       // Turned into a sheep, it is drawn as one: the sheep's sheet, size and shadow (render/monsters.ts foeDress).
+      const spec = zoneFoeSpec(game, F.mob!, i, F);
       const look = foeDress(spec, fa);
-      const [pose, fr] = foePose(look, fa, now, i, charging ? foeFrame(w, monsterClip(spec.display, 'walk'), i) : undefined);
+      const [pose, fr] = foePose(look, fa, now, i, charging ? foeFrame(w, monsterClip(foeKey(spec), 'walk'), i) : undefined);
       const dx = fa?.alive ? fa.dx : 0;
       const tint: Tint = fa?.hit && fa.alive ? 'white' : 'none';
       const showName = !F.elite ? i === Math.max(0, target) : true;
@@ -838,7 +838,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
           const top = drawFoe(g, look, pose, fr, x + dx, feet, { tint, right: fa?.right })!;
           g.globalAlpha = 1;
           if (pose === 'dead') return;
-          if (named && emerge > 0.6) plates.push({ key: `foe:${i}`, name: showName ? F.name : '', col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, elite: F.elite, rare: isRareRank(F.rank) });
+          if (named && emerge > 0.6 && !(fa && fa.alive && fa.fleeing >= 1)) plates.push({ key: `foe:${i}`, name: showName ? F.name : '', col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, elite: F.elite, rare: isRareRank(F.rank) });
         },
       });
     });
@@ -854,10 +854,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   if (ahead?.look.kind === 'pvp' && ahead.seen && z.phase !== 'come') {
     pvpFoes(g, game, now, forecastSource(game, ahead.look), w, packX(w, ahead), null, false, packAlpha(ahead, game.time), list, named ? plates : null);
   } else if (ahead?.look.kind === 'mob' && ahead.seen && z.phase !== 'come') {
-    const look: FoeSpec = { display: ahead.look.display };
     const alpha = packAlpha(ahead, game.time);
     const baseX = packX(w, ahead);
     foeSpots(baseX, ahead.look).forEach(([x, feet], i) => {
+      const look = aheadFoeSpec(game, ahead.look as Extract<PackLook, { kind: 'mob' }>, i);
       list.push({
         feet,
         draw: () => {
@@ -866,7 +866,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
           shadow(g, x, feet, foeShadow(look));
           const top = drawFoe(g, look, 'idle', foeIdleFrame(look, now, i), x, feet, {})!;
           g.globalAlpha = 1;
-          if (named && alpha > 0.6 && ahead.look.kind === 'mob') plates.push({ key: `foe:${i}`, name: !ahead.look.elite && i > 0 ? '' : game.content.creatures[ahead.look.mob]?.name ?? '', col: '#ff6a5a', kind: 'foe', x, y: top, hp: 1, elite: ahead.look.elite });
+          if (named && alpha > 0.6 && ahead.look.kind === 'mob') plates.push({ key: `foe:${i}`, name: !ahead.look.elite && i > 0 ? '' : aheadMob(game, ahead.look).name, col: '#ff6a5a', kind: 'foe', x, y: top, hp: 1, elite: ahead.look.elite });
         },
       });
     });

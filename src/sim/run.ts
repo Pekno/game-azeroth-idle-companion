@@ -1,6 +1,6 @@
 import { creatureOf, fill } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
-import { isEliteRank, type BossDef, type DungeonDef, type MobLook, type PackDef } from '../content/types.ts';
+import { isEliteRank, type BossDef, type DungeonDef, type PackDef, type PatrolDef } from '../content/types.ts';
 import { pullRecords } from './combat-log.ts';
 import { rezOptions, stoneGone } from './battle-rez.ts';
 import { buildParty, clearPower, foeId, HERO_ID, mateCastPct, syncMates } from './combat-party.ts';
@@ -88,6 +88,8 @@ export interface PlannedIncident {
   at: number;
   inc: Incident;
   played: boolean;
+  /** A patrol's: its index in the instance's `patrols`. */
+  patrol?: number;
 }
 
 /** The group's bonus at the end chest (« Prime du groupe »): its reputation, and its item (null when the roll gave none). */
@@ -127,6 +129,10 @@ export interface RunFight {
   seq: number;
   /** The fight ms at which a patrol joins (null: none planned, or it has joined). */
   patrolAt: number | null;
+  /** The instance's patrol (an index into its `patrols`) this fight's incident is (null: none). */
+  patrol: number | null;
+  /** The unit ids the patrol joined with (empty until it joins). */
+  patrolIn: string[];
   /** The fight's meters are in the run's (win or wipe has folded them). */
   folded: boolean;
   /** Game ms since the fight ended (0 while it is on): the screen plays the records still on their way for that long. */
@@ -245,6 +251,8 @@ export interface Run {
   bossesWith: Record<string, number>;
   /** The run's incident budget, drawn when it starts (planIncidents). */
   incidents: PlannedIncident[];
+  /** The instance's patrols (indexes into its `patrols`) that have joined a fight this run: gone for the rest of it, a retry or a raid's next boss included. */
+  patrolsGone: Set<number>;
   /** Needs of the hero that cost the group's patience (loot.ts choose): any, and no « Prime du groupe ». */
   abuses: number;
   /** The group's bonus, once the end chest is opened (null without one). */
@@ -299,7 +307,7 @@ export function createRun(g: Game, dungeon: DungeonDef, seed: number, mates: Mat
     replacements: [], random, lastWon: 0, summary: null, ghost: null, waitDur: 0, restTo: 99.5, restBetween: false, unprepared: false,
     kickOffer: null, voting: false, kickVote: null, kickAgain: {}, recruits: {}, guildStart: guildSeats(g, mates), bossesWith: {},
     gaveUp: false, meters: new Map(), fights: 0, fightMs: 0, cast: null, mends: [], restSeq: 0,
-    incidents: [], abuses: 0, prime: null, raid, others,
+    incidents: [], patrolsGone: new Set(), abuses: 0, prime: null, raid, others,
     offSpec: false, blame: null, inspected: false, inspectAt: null, inspector: '',
   };
   // Each member who was not already walking with the hero in their posture takes it as they arrive (arriveMember): the finder's strangers, a
@@ -361,14 +369,35 @@ const isFight = (n: RouteNode | undefined): boolean => n?.t === 'pack' || n?.t =
 const withTrait = (ms: readonly Mate[], t: Trait): Mate | null => ms.find((m) => !m.gone && m.traits.includes(t)) ?? null;
 
 /**
- * The incidents a fight can have, weighted as before the budget: a patrol anywhere, a leeroy (×3) on a pack right
- * before an uncleared pack, the under-geared tank and the AFK healer (×2 each) when the group has them, a
- * disconnection on a boss.
+ * The instance's patrols whose path passes within `reach` yards of route node `i` (the node's `t` and `ref` against each patrol's `near`),
+ * that have not joined a fight this run and are not in `taken`.
  */
-function incidentOptions(r: Run, i: number, ms: readonly Mate[]): Incident[] {
+export function patrolsNear(r: Run, i: number, taken: ReadonlySet<number> = new Set()): number[] {
+  const n = r.map.route[i];
+  const patrols = r.dungeon.patrols;
+  if (!patrols || !n || n.ref == null || (n.t !== 'pack' && n.t !== 'boss')) return [];
+  const reach = D.incidents.patrol.reach;
+  const out: number[] = [];
+  patrols.forEach((p, k) => {
+    if (r.patrolsGone.has(k) || taken.has(k)) return;
+    if (p.near.some((x) => x.t === n.t && x.ref === n.ref && x.yd <= reach)) out.push(k);
+  });
+  return out;
+}
+
+/** The patrol a fight's incident is: its definition in the instance's `patrols`. */
+export const patrolOf = (r: Run, f: RunFight): PatrolDef | undefined => (f.patrol == null ? undefined : r.dungeon.patrols?.[f.patrol]);
+
+/**
+ * The incidents a fight can have: a patrol (weight 1) when one of the instance's walks within reach of the fight, a leeroy (×3) on a pack right
+ * before an uncleared pack, the under-geared tank and the AFK healer (×2 each) when the group has them, a
+ * disconnection on a boss. A fight with none of them can have no incident.
+ */
+function incidentOptions(r: Run, i: number, ms: readonly Mate[], taken?: ReadonlySet<number>): Incident[] {
   const node = r.map.route[i];
   const next = r.map.route[i + 1];
-  const options: Incident[] = ['patrol'];
+  const options: Incident[] = [];
+  if (patrolsNear(r, i, taken).length) options.push('patrol');
   if (node.t === 'pack' && next?.t === 'pack' && !next.cleared && withTrait(ms, 'leeroy')) options.push('leeroy', 'leeroy', 'leeroy');
   if (withTrait(ms, 'gear')) options.push('gear', 'gear');
   if (withTrait(ms, 'afk')) options.push('afk', 'afk');
@@ -379,19 +408,26 @@ function incidentOptions(r: Run, i: number, ms: readonly Mate[]): Incident[] {
 /**
  * The run's incident budget (CONFIG.dungeon.incidentPerRun), drawn once as it starts, from its own stream: one slot,
  * two for a hero of a bad rank (rep.ts incidentSlots), one more per CONFIG.raid.incidentsPer strangers in a raid, each
- * filled at that chance, on a fight of the route not taken yet (nor cleared, in a resumed raid), its kind by
- * incidentOptions with the group as it enters.
+ * filled at that chance, on a fight of the route not taken yet (nor cleared, in a resumed raid) that has a kind to play, its kind by
+ * incidentOptions with the group as it enters. A patrol draws its patroller among those near the fight, never one twice.
  */
 function planIncidents(g: Game, r: Run): PlannedIncident[] {
   const out: PlannedIncident[] = [];
   const fights = r.map.route.flatMap((n, i) => (isFight(n) && !n.cleared ? [i] : []));
   const extra = r.raid ? Math.floor(r.raid.strangers / CONFIG.raid.incidentsPer) : 0;
+  const taken = new Set<number>();
   for (let k = incidentSlots(g) + extra; k > 0; k--) {
     if (!r.rng.chance(D.incidentPerRun)) continue;
-    const free = fights.filter((i) => !out.some((x) => x.at === i));
+    const free = fights.filter((i) => !out.some((x) => x.at === i) && incidentOptions(r, i, r.mates, taken).length > 0);
     if (!free.length) break;
     const at = r.rng.pick(free);
-    out.push({ at, inc: r.rng.pick(incidentOptions(r, at, r.mates)), played: false });
+    const inc = r.rng.pick(incidentOptions(r, at, r.mates, taken));
+    const slot: PlannedIncident = { at, inc, played: false };
+    if (inc === 'patrol') {
+      slot.patrol = r.rng.pick(patrolsNear(r, at, taken));
+      taken.add(slot.patrol);
+    }
+    out.push(slot);
   }
   return out;
 }
@@ -601,18 +637,6 @@ function bossAddUnits(g: Game, node: RouteNode, from: number): Unit[] {
   return out;
 }
 
-/** The creature a patrol is made of: the pack's first kind, a boss's neighbouring pack's (the route's last pack before it, else the dungeon's first). */
-export function patrolKind(r: Run, node: RouteNode): { id: string; level: number; look: MobLook } | undefined {
-  let pack = node.t === 'pack' && (node.def as PackDef).mobs.length ? (node.def as PackDef) : undefined;
-  for (let i = r.map.route.indexOf(node) - 1; !pack && i >= 0; i--) {
-    const p = r.map.route[i].t === 'pack' ? (r.map.route[i].def as PackDef) : undefined;
-    if (p?.mobs.length) pack = p;
-  }
-  pack ??= r.dungeon.packs.find((p) => p.mobs.length);
-  if (!pack) return undefined;
-  return { id: pack.mobs[0].id, level: pack.level, look: pack.look };
-}
-
 export function startFight(g: Game, node: RouteNode): void {
   const r = g.run!;
   const rng = r.rng;
@@ -634,6 +658,7 @@ export function startFight(g: Game, node: RouteNode): void {
   // (The inspection plays at a node's first pull, not at every pull of it.)
   if (!node.left) inspect(g, r, A);
   let inc: Incident | null = null;
+  let patrol: number | null = null;
   let who: Mate | null = null;
   const next = r.map.route[r.i + 1];
   // The run's incident budget: a slot on this fight plays on its first try, if what it needs is still there (else a patrol).
@@ -641,10 +666,25 @@ export function startFight(g: Game, node: RouteNode): void {
   if (slot) {
     slot.played = true;
     inc = slot.inc;
-    if (inc === 'leeroy' && !(node.t === 'pack' && next?.t === 'pack' && !next.cleared && has('leeroy'))) inc = 'patrol';
-    if ((inc === 'gear' && !has('gear')) || (inc === 'afk' && !has('afk'))) inc = 'patrol';
-    if (inc === 'dc' && !A.some((m) => !m.me)) inc = 'patrol';
-    slot.inc = inc;
+    patrol = slot.patrol ?? null;
+    const fits = (k: Incident): boolean => {
+      if (k === 'leeroy') return node.t === 'pack' && next?.t === 'pack' && !next.cleared && !!has('leeroy');
+      if (k === 'gear' || k === 'afk') return !!has(k);
+      if (k === 'dc') return A.some((m) => !m.me);
+      return patrolsNear(r, r.i).length > 0;
+    };
+    if (!fits(inc)) {
+      // What the slot needed is not there any more: another kind that fits is drawn, else none.
+      const kinds = incidentOptions(r, r.i, A).filter(fits);
+      inc = kinds.length ? rng.pick(kinds) : null;
+    }
+    if (inc === 'patrol' && (patrol == null || r.patrolsGone.has(patrol))) patrol = rng.pick(patrolsNear(r, r.i));
+    // A slot that plays nothing is not an incident of the run (the balance report counts the slots left).
+    if (inc) {
+      slot.inc = inc;
+      if (inc === 'patrol' && patrol != null) slot.patrol = patrol;
+      else delete slot.patrol;
+    } else r.incidents.splice(r.incidents.indexOf(slot), 1);
   }
   if (inc === 'leeroy') {
     who = has('leeroy')!;
@@ -674,7 +714,7 @@ export function startFight(g: Game, node: RouteNode): void {
       inc = null;
       who = null;
     } else g.say(`${who.name} s’est déconnecté.`, 'gold');
-  } else if (inc === 'patrol') g.say('Une patrouille rejoint le combat !', 'gold');
+  }
   // The group drinks and bandages between two pulls: life and mana come back to CONFIG.dungeon.restTo at least.
   const others = othersOf(r).filter((m) => !m.gone);
   for (const m of [...A, ...others, ...petsOf(g)]) {
@@ -740,6 +780,7 @@ export function startFight(g: Game, node: RouteNode): void {
   const f: RunFight = {
     node, t: 0, inc, who, units, foeIds: foes.map((u) => u.id), pulled, taken, takenNext, counts, countsNext, boss, seq: 0, folded: false, after: 0,
     patrolAt: inc === 'patrol' ? I.patrol.afterMs : null,
+    patrol: inc === 'patrol' ? patrol : null, patrolIn: [],
     ...(enc ? { encounter: { def: enc.def, nodes: enc.nodes, byUnit: new Map(enc.nodes.map((nd, k) => [foes[k].id, nd])), fell: [] } } : {}),
     combat: newFight({
       content: g.content,
@@ -766,6 +807,11 @@ export function startFight(g: Game, node: RouteNode): void {
         if (!rf) return;
         rf.foeIds.push(u.id);
         g.combat.names.set(u.id, u.name);
+      },
+      // A fleer that got away comes back with n of its kind: they join like a patrol's (nothing is taken from the route's later packs).
+      onReinforce: (fleer, n) => {
+        const rf = r.fight;
+        if (rf) joinReinforcements(g, rf, fleer, n);
       },
       // The order an encounter's bosses fall in (its loot rule `last`).
       onKill: (u) => {
@@ -822,19 +868,38 @@ function fall(g: Game, m: Mate): void {
   else g.say(`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
 }
 
-/** A patrol joins the fight: CONFIG.dungeon.incidents.patrol.n creatures of the pack's first kind. */
+/** The patrol joins the fight: its own creatures (each kind n times, at its level), named in the chat; it is gone for the rest of the run. */
 function joinPatrol(g: Game, f: RunFight): void {
   const r = g.run!;
   f.patrolAt = null;
-  const kind = patrolKind(r, f.node);
-  if (!kind) return;
-  const { id, level } = kind;
-  for (let k = 0; k < D.incidents.patrol.n; k++) {
-    const u = creatureUnit(g.content, creatureOf(g.content, id), level, { id: foeId(f.foeIds.length) });
+  const def = patrolOf(r, f);
+  if (!def || f.patrol == null) return;
+  r.patrolsGone.add(f.patrol);
+  const units: Unit[] = [];
+  for (const m of def.mobs) {
+    for (let k = 0; k < m.n; k++) {
+      const u = creatureUnit(g.content, creatureOf(g.content, m.id), def.level, { id: foeId(f.foeIds.length) });
+      f.combat.addFoe(u);
+      f.foeIds.push(u.id);
+      f.patrolIn.push(u.id);
+      g.combat.names.set(u.id, u.name);
+      units.push(u);
+    }
+  }
+  g.say(`Une patrouille rejoint le combat : ${fieldName(units)} !`, 'gold');
+}
+
+/** A fleer's reinforcements join the fight: n creatures of its kind, at its level, counted in the fight's foeIds like a patrol's. */
+function joinReinforcements(g: Game, f: RunFight, fleer: Unit, n: number): void {
+  const c = fleer.creature;
+  if (!c) return;
+  for (let k = 0; k < n; k++) {
+    const u = creatureUnit(g.content, creatureOf(g.content, c.id), fleer.level, { id: foeId(f.foeIds.length) });
     f.combat.addFoe(u);
     f.foeIds.push(u.id);
     g.combat.names.set(u.id, u.name);
   }
+  g.say(`${fleer.name} revient avec du renfort (${n}).`, 'faint');
 }
 
 /** Adds a fight's meters to the run's, by member (a pet's goes to its owner's, whose active time is the only one counted). */
@@ -1110,6 +1175,12 @@ function skinCorpses(g: Game, list: readonly { skin: string; n: number }[], leve
   mine.push(...got.values());
 }
 
+/** What a joined patrol brings down with the fight: its kinds (id, loot, skin, n) at its level; empty when it has not joined (a fight won before `afterMs`). */
+export function patrolDowns(r: Run, f: RunFight): { level: number; mobs: Array<{ id: string; loot: string; skin?: string; n: number }> } {
+  const def = f.patrolIn.length ? patrolOf(r, f) : undefined;
+  return { level: def?.level ?? 0, mobs: def ? def.mobs.map((m) => ({ id: m.id, loot: m.loot, skin: m.skin, n: m.n })) : [] };
+}
+
 function win(g: Game): void {
   const r = g.run!;
   const f = r.fight!;
@@ -1141,8 +1212,13 @@ function win(g: Game): void {
   // The XP pays the creatures the group fought (f.counts: a pack's pull, `pull.max` of its creatures); the node is cleared pull after pull,
   // so its XP, loot, skins and reputation (below) all count the creatures fought.
   const downs = [{ node: n, taken: f.counts }, ...(f.inc === 'leeroy' ? [{ node: r.map.route[r.i + 1], taken: f.countsNext }] : [])];
+  const patrol = patrolDowns(r, f);
   const killXp = (at: number) => {
     let sum = 0;
+    for (const m of patrol.mobs) {
+      const def = g.content.creatures[m.id];
+      sum += mobXp(at, patrol.level, def ? isEliteRank(def.rank) : true, def?.xpK ?? 1, true) * m.n;
+    }
     for (const d of downs) {
       for (const c of fallen(d.node, d.taken)) {
         const def = g.content.creatures[c.id];
@@ -1156,7 +1232,7 @@ function win(g: Game): void {
   gainXP(g, xp, xp ? `+${thousands(xp)} XP${top ? ` (moitié : gris pour ${top.name})` : ''}.` : undefined, 'faint');
   if (!r.raid) sharedXp(g, group, killXp);
   // The dump's reputation for what fell (creature_onkill_reputation), the hero's alone: the node's creatures, and a leeroy's extra pack.
-  killsRep(g, [...(f.encounter ? f.encounter.nodes.flatMap((nd) => fallen(nd)) : fallen(n, f.taken)), ...(f.inc === 'leeroy' ? fallen(r.map.route[r.i + 1], f.takenNext) : [])]);
+  killsRep(g, [...(f.encounter ? f.encounter.nodes.flatMap((nd) => fallen(nd)) : fallen(n, f.taken)), ...(f.inc === 'leeroy' ? fallen(r.map.route[r.i + 1], f.takenNext) : []), ...patrol.mobs]);
   g.touch('tracker');
   // A group roll in a dungeon; in a raid, the guild's rule (DKP or the master looter: raid.ts raidItem).
   const share = (it: Item) => (r.raid ? raidItem(g, it) : spawnRoll(g, it));
@@ -1167,10 +1243,24 @@ function win(g: Game): void {
   // The others' pick-ups of the fight, said at the end, one line per member.
   const others = new Map<string, Array<{ it: Item; n: number }>>();
   // The hero's skinning of the corpses (nothing at all for a hero without the profession).
+  const patrolSkins = patrol.mobs.flatMap((m) => (m.skin ? [{ skin: m.skin, n: m.n }] : []));
   skinCorpses(g, [...skinsOf(n, f.taken), ...(f.inc === 'leeroy' ? skinsOf(r.map.route[r.i + 1], f.takenNext) : [])], level, mine, round);
+  if (patrolSkins.length) skinCorpses(g, patrolSkins, patrol.level, mine, round);
   const sayOthers = () => {
     for (const [name, list] of others) g.say([`${name} reçoit `, ...listSegs(list), '.'], 'faint', 'loot');
   };
+  // The joined patrol's creatures: kills, then one table roll each (the pack rule: a blue or better rolled for, the rest picked up), whichever node fell.
+  const patrolRolled: Item[] = [];
+  for (const m of patrol.mobs) {
+    stat(g, 'kills', m.n);
+    stat(g, 'elites', m.n);
+    for (let k = 0; k < m.n; k++) {
+      for (const d of tableDrops(g, m.loot, round)) {
+        if (d.it.slot && qRank(d.it.quality) >= qRank(CONFIG.loot.pack.rollFrom)) patrolRolled.push(d.it);
+        else pickUp(g, d.it, d.count, mine, others);
+      }
+    }
+  }
   if (n.t === 'pack') {
     // (A pull counts and drops its own monsters, the node's others with their pulls.)
     const mobs = (n.def as PackDef).mobs.map((m, k) => ({ loot: m.loot, n: f.taken ? f.taken[k] : m.n }));
@@ -1188,6 +1278,7 @@ function win(g: Game): void {
         }
       }
     }
+    patrolRolled.forEach(share);
     sayOthers();
     // A pick-up of the hero's: the group waits for the loot window (runStep's `loot` mode; a pack's rolls go on meanwhile).
     if (openLoot(g, n.name ?? 'Butin', 'run', 0, mine)) r.mode = 'loot';
@@ -1237,6 +1328,7 @@ function win(g: Game): void {
       }
     }
   }
+  items.push(...patrolRolled);
   sayOthers();
   items.forEach(share);
   openLoot(g, n.name ?? 'Butin', 'run', 0, mine);

@@ -181,3 +181,5 @@ Part of the simulation's docs (docs/sim.md).
     The defaults are unchanged (60-seed comparisons: Searing is the best solo fire totem, Windfury then Grace of Air grouped, no air totem solo).
   - **A hero with nothing to strike with** (`heroRotation`): a default bar (`Player.bar === null`) that resolves to no damaging or healing line yet (a mage's Fireball is not in his spec's rotation until he learns Frostbolt at 4; a feral druid learns his forms at 10) also plays the class's start lines, so a first-level hero is never left to his fists.
     A bar the player arranged has no fallback.
+
+- **A fleer's reinforcements** (issue #10): `fightStart` gives the fight an `onReinforce(fleer, n)` that makes `n` creatures of the fleer's kind at its level (the pack's `farK` damage too), `addFoe`s them, pushes their ids to `ZoneFight.foeIds` and names to `combat.names`, adds `n` to `mobs` (so XP, coins, loot and quest kills count them in `fightEnd`), lengthens `ttkMs` by their share (capped at `maxMs`) and says « {name} revient avec du renfort (n). » in the faint colour. The PvP fight has none: enemy players never flee.

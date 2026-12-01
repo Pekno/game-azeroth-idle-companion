@@ -502,6 +502,10 @@ function questReport(r: BuildReport, world: World, L: string[]): void {
   for (const q of P.leftOut) reasons.set(q.reason, (reasons.get(q.reason) ?? 0) + 1);
   L.push('', `Quests left out (local/import/quests-excluded.txt has each with its zone and reason): ${P.leftOut.length}`);
   for (const [why, n] of [...reasons].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))) L.push(`  ${lpad(n, 5)}  ${why}`);
+  const kept = allQuests.flatMap((q) => q.goals ?? []);
+  const viaCount = (via: string) => kept.filter((g) => g.kind === 'bring' && g.via === via).length;
+  const summonGoals = kept.filter((g) => ('summon' in g && g.summon) || (g.kind === 'loot' && g.from.some((f) => f.summon))).length;
+  L.push(`  In the plan, by the chain and the summons: ${viaCount('chain')} items rewarded by a quest of the zone, ${viaCount('made')} made from another quest's item, ${summonGoals} goals on a summoned creature (${P.questMobs} quest monsters in all).`);
   const gates = r.zones.reduce((acc, z) => ({ reputation: acc.reputation + z.questRewards.gated.reputation, exchange: acc.exchange + z.questRewards.gated.exchange, waiting: acc.waiting + z.questRewards.gated.waiting }), { reputation: 0, exchange: 0, waiting: 0 });
   L.push(`  Besides: ${gates.reputation} left out for a faction the world doesn’t keep, ${gates.exchange} repeatable exchanges of gear; ${gates.waiting} kept that wait for a standing. Exclusive groups are kept whole (data).`);
   // What they added.

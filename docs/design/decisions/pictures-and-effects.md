@@ -96,8 +96,11 @@ Part of the design docs (docs/design.md).
 - The level-up keeps the pixelfx effect and Classic's title popup, and announces the new spells the trainer now teaches, with their icons, a « new » mark and a tooltip on hover.
   12 Nov 2026 (issue #88, built).
   « Announce the master's new spells in it with the Icons, and "new" mention, make them hoverable ».
-- One sheet per creature rather than per display, for a more coherent world and more varied monsters (colours, skins, weapons); `world.json` then carries each creature's equipment.
-  12 Nov 2026 (issue #82, to build).
+- One sheet per distinct **look** (display + main hand + off hand), not per display: each creature carries all its client models (`displays`, ModelId1–4) and its weapons (`equip`, `creature_equip_template`) in `world.json`, and the scene shows each foe in one of its looks.
+  A look with no weapon keeps the sheet `<display>`, one with weapons is `<display>.<mh>.<oh>` (0 for an empty hand).
+  Every model is shown, picked on screen from a hash of the encounter and the foe's slot (no `Rng` stream, sim and save untouched); no ranged weapon (`equipentry3`); the sheets may grow, and the local count stops above 4,500 monster sheets (2× today) for the owner.
+  Only the template's equipment is read, not a spawn's own `creature.equipment_id`.
+  The owner accepted the four recommendations, 30 Nov 2026 (issue #19, built but for the local import and bake).
   « support more variety in mobs (color, skins, weapon, ect...) ».
 - A distant landscape baked from a WMO behind a zone's trees, Zul'Gurub's ziggurat first.
   12 Nov 2026 (issue #86).

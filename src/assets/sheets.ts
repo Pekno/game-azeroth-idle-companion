@@ -37,7 +37,9 @@ interface Entry {
 }
 
 const heroes = new Map<string, Entry>();
-const monsters = new Map<number, Entry>();
+/** A creature sheet's key: its display, or `<display>.<mainhand>.<offhand>` (a look, content/displays.ts). */
+export type MonsterKey = number | string;
+const monsters = new Map<string, Entry>();
 const steeds = new Map<number, Entry>();
 const riders = new Map<string, Entry>();
 const objects = new Map<number, Entry>();
@@ -47,7 +49,7 @@ const towns = new Map<string, Entry>();
 const floras = new Map<string, Entry>();
 const glues = new Map<string, Entry>();
 /** The displays and rider keys the scene wants now: what a finished load keeps. */
-let wanted = new Set<number>();
+let wanted = new Set<string>();
 let wantedRiders = new Set<string>();
 /** The boot's progress bar (ui/boot.ts): the sheets asked for since it began watching, and how many of them loaded. */
 let watch: { fn: (loaded: number, asked: number) => void; loaded: number; asked: number } | null = null;
@@ -82,8 +84,8 @@ export function initSheets(urls: { heroes: Record<string, string>; monsters: Rec
   }
   for (const [path, url] of Object.entries(urls.monsters)) {
     const key = stem(path);
-    if (!/^\d+$/.test(key)) throw new Error(`monster sheet ${path}: the name is not a display id`);
-    monsters.set(Number(key), entry(url));
+    if (!/^\d+(\.\d+\.\d+)?$/.test(key)) throw new Error(`monster sheet ${path}: the name is not <display>[.<mh>.<oh>]`);
+    monsters.set(key, entry(url));
   }
   for (const [path, url] of Object.entries(urls.steeds ?? {})) {
     const key = stem(path);
@@ -165,15 +167,15 @@ export async function loadHeroSheets(): Promise<void> {
   await Promise.all([...heroes].map(([key, e]) => fetchImage(e, `hero sheet ${key}`)));
 }
 
-function monsterEntry(display: number): Entry {
-  const e = monsters.get(display);
-  if (!e) throw new Error(`no baked sheet for creature display ${display} (npm run bake:models)`);
+function monsterEntry(key: MonsterKey): Entry {
+  const e = monsters.get(String(key));
+  if (!e) throw new Error(`no baked sheet for creature display ${key} (npm run bake:models)`);
   return e;
 }
 
 /** Loads the sheets of these displays that are not loaded yet, and lets go of every other one. Resolves once all are in. */
-export async function loadMonsterSheets(displays: Iterable<number>): Promise<void> {
-  wanted = new Set(displays);
+export async function loadMonsterSheets(keys: Iterable<MonsterKey>): Promise<void> {
+  wanted = new Set([...keys].map(String));
   const todo: Promise<void>[] = [];
   for (const d of wanted) todo.push(fetchImage(monsterEntry(d), `monster sheet ${d}`));
   for (const [d, e] of monsters) {
@@ -259,13 +261,13 @@ export function heroSheet(key: string): HTMLImageElement {
 }
 
 /** A creature's sheet; null while it loads (this starts the load when nobody asked). Throws when unknown or failed. */
-export function monsterSheet(display: number): HTMLImageElement | null {
-  const e = monsterEntry(display);
-  if (e.state === 'failed') throw new Error(`monster sheet ${display} failed to load`);
+export function monsterSheet(key: MonsterKey): HTMLImageElement | null {
+  const e = monsterEntry(key);
+  if (e.state === 'failed') throw new Error(`monster sheet ${key} failed to load`);
   if (e.img) return e.img;
   if (e.state === 'idle') {
-    wanted.add(display);
-    fetchImage(e, `monster sheet ${display}`).catch(() => {});
+    wanted.add(String(key));
+    fetchImage(e, `monster sheet ${key}`).catch(() => {});
   }
   return null;
 }
@@ -372,8 +374,15 @@ export function replaceSheet(kind: SheetKind, key: string | number, img: HTMLIma
     Object.assign(e, { img, state: 'ready', done: Promise.resolve(), url: img.src, tok: null });
     riders.set(k, e);
   } else {
+    if (kind === 'monster') {
+      const k = String(key);
+      const e = monsters.get(k) ?? entry(img.src);
+      Object.assign(e, { img, state: 'ready', done: Promise.resolve(), url: img.src, tok: null });
+      monsters.set(k, e);
+      return;
+    }
     const d = Number(key);
-    const map = kind === 'steed' ? steeds : kind === 'object' ? objects : kind === 'node' ? nodes : monsters;
+    const map = kind === 'steed' ? steeds : kind === 'object' ? objects : nodes;
     const e = map.get(d) ?? entry(img.src);
     Object.assign(e, { img, state: 'ready', done: Promise.resolve(), url: img.src, tok: null });
     map.set(d, e);
@@ -382,7 +391,10 @@ export function replaceSheet(kind: SheetKind, key: string | number, img: HTMLIma
 
 /** Every display and hero key registered (the workshop's pickers, the tests). */
 export const registeredHeroSheets = (): string[] => [...heroes.keys()];
-export const registeredMonsterSheets = (): number[] => [...monsters.keys()].sort((a, b) => a - b);
+/** The distinct displays with a sheet (a look's first number). */
+export const registeredMonsterSheets = (): number[] => [...new Set([...monsters.keys()].map((k) => Number(k.split('.')[0])))].sort((a, b) => a - b);
+/** Every monster sheet's key (a display, or `<display>.<mh>.<oh>`), by display then key. */
+export const registeredMonsterLooks = (): string[] => [...monsters.keys()].sort((a, b) => Number(a.split('.')[0]) - Number(b.split('.')[0]) || (a < b ? -1 : a > b ? 1 : 0));
 export const registeredSteedSheets = (): number[] => [...steeds.keys()].sort((a, b) => a - b);
 export const registeredRiderSheets = (): string[] => [...riders.keys()];
 export const registeredObjectSheets = (): number[] => [...objects.keys()].sort((a, b) => a - b);

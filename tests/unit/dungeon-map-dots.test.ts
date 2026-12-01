@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { patrolNear, type PatrolView } from '../../src/workshop/dungeon-dots.ts';
 import { createFog, livingSpots, reveal, visibleDots } from '../../src/render/dungeon-map.ts';
 import { layoutOf } from '../../src/sim/map.ts';
 import type { RouteNode } from '../../src/sim/map.ts';
@@ -64,5 +65,23 @@ describe("the map's dots", () => {
       }
     }
     throw new Error('no pack of 5 in the world');
+  });
+});
+
+describe('patrolNear (the workshop picks a patrol by its path)', () => {
+  const P = (leader: number, path: PatrolView['path']): PatrolView => ({ leader, guids: [leader], name: 'Walker', level: 12, rank: 1, path, near: [] });
+  const a = P(1, [{ x: 10, y: 10, f: 0 }, { x: 50, y: 10, f: 0 }]);
+  const b = P(2, [{ x: 10, y: 30, f: 0 }, { x: 50, y: 30, f: 1 }]);
+  it('hits within reach of a segment, nearest first, in canvas pixels', () => {
+    expect(patrolNear([a, b], 0, 60, 14, 2, 10).map((p) => p.leader)).toEqual([1]);
+    const c = P(3, [{ x: 10, y: 12, f: 0 }, { x: 50, y: 12, f: 0 }]);
+    expect(patrolNear([c, a], 0, 60, 21, 2, 10).map((p) => p.leader)).toEqual([1, 3]);
+  });
+  it('misses past the reach, past a segment end, and on another floor', () => {
+    expect(patrolNear([a], 0, 60, 60, 2, 10)).toEqual([]);
+    expect(patrolNear([a], 0, 140, 20, 2, 10)).toEqual([]);
+    expect(patrolNear([a], 1, 60, 20, 2, 10)).toEqual([]);
+    // a segment that changes floor is not a drawn line
+    expect(patrolNear([b], 0, 60, 60, 2, 10)).toEqual([]);
   });
 });

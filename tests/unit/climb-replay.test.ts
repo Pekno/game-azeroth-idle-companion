@@ -35,9 +35,10 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
-    // Re-recorded on 2026-12-01 after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
+    // Re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
+    // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('bc66342c8b8c589f564b38a06813960d0800e047');
+    expect(hash(g)).toBe('e105b9dd55fb2420fcff7c8ebea5a5979da54eac');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

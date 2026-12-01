@@ -374,6 +374,10 @@ export interface CreatureDef {
   id: string;
   name: string;
   display: number;
+  /** Every distinct client model of the creature (CMaNGOS ModelId1..4, non-zero, in order, the first equal to `display`); left out when there is only one. */
+  displays?: number[];
+  /** The main-hand and off-hand item entries of its equipment template (0 for none); left out when both are 0. */
+  equip?: [number, number];
   level: [number, number];
   rank: MobRank;
   /** UnitClass: 1 warrior, 2 paladin, 4 rogue, 8 mage. */

@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readDump } from '../import-cmangos/sql.ts';
+import { creatureLooks, lookKey, parseLookKey } from '../../src/content/displays.ts';
+import { loadContent } from '../lib/content.ts';
 import { readTable } from '../lib/item-icons.ts';
 import { readHeroes, readNpcs, table, type Hero } from './characters.ts';
 
@@ -50,10 +52,10 @@ export function gltfIn(dir: string, file?: string): string | undefined {
 /** A model to bake: its sheet is `src/assets/sheets/<sheet>`, its export is under `dir`. */
 export interface Model {
   kind: 'hero' | 'monster' | 'steed' | 'rider' | 'object' | 'node' | 'npc';
-  /** `<race>.<Class>.<g>` for a hero, `monster.<displayId>`, `steed.<displayId>`, `rider.<hero>.<displayId>`, `object.<displayId>`, `node.<displayId>`, `npc.<key>`. */
+  /** `<race>.<Class>.<g>` for a hero, `monster.<look>`, `steed.<displayId>`, `rider.<hero>.<displayId>`, `object.<displayId>`, `node.<displayId>`, `npc.<key>`. */
   out: string;
   /**
-   * The sheet's path under src/assets/sheets/: `heroes/<out>.png`, `monsters/<displayId>.png`, `steeds/<displayId>.png`,
+   * The sheet's path under src/assets/sheets/: `heroes/<out>.png`, `monsters/<look>.png`, `steeds/<displayId>.png`,
    * `riders/<hero>.<displayId>.png`, `objects/<displayId>.png`, `nodes/<displayId>.png`, `npcs/<key>.png`.
    */
   sheet: string;
@@ -68,6 +70,8 @@ export interface Model {
    * the `npc` kind: that one is a game person (the Town's, the quest giver, the escortee) with a look of npcs.json.
    */
   npc?: boolean;
+  /** A monster look's weapons (main hand, off hand item entries; 0 for none), from its key `<display>.<mh>.<oh>`. */
+  equip?: [number, number];
   /** The display name, for a monster. */
   label?: string;
   /** A steed or a rider's: the flight master's flyer (moving is flying), not a mount. */
@@ -81,73 +85,63 @@ export interface Model {
 }
 
 export const heroModel = (name: string): Model => ({ kind: 'hero', out: name, sheet: `heroes/${name}.png`, dir: join(HEROES_DIR, name), scale: heroDisplay(name).scale });
-export function mobModel(displayId: number | string): Model {
-  const id = Number(displayId);
-  const d = displayInfo(id);
-  // Many displays share a model and a skin and differ in scale only: those share one export.
-  const dir = d.extended ? `npc${id}` : `m${d.model}-${d.textures.join('_') || '0'}`;
-  return { kind: 'monster', out: `monster.${id}`, sheet: `monsters/${id}.png`, dir: join(MOBS_DIR, dir), scale: d.scale, display: id, npc: d.extended > 0, label: worldDisplays().get(id)?.names[0] };
+/**
+ * A monster by its look key (`<display>` or `<display>.<mh>.<oh>`, src/content/displays.ts) or a bare display id. A humanoid
+ * (ExtendedDisplayInfoID ≠ 0) is exported as a character, per look, weapons included; a plain model keeps the export that
+ * its displays share (they differ in scale only), its weapons hung on at bake time.
+ */
+export function mobModel(key: number | string): Model {
+  const { display, equip } = parseLookKey(String(key));
+  const k = lookKey(display, equip);
+  const d = displayInfo(display);
+  const dir = d.extended ? `npc${k}` : `m${d.model}-${d.textures.join('_') || '0'}`;
+  return { kind: 'monster', out: `monster.${k}`, sheet: `monsters/${k}.png`, dir: join(MOBS_DIR, dir), scale: d.scale, display, ...(equip ? { equip } : {}), npc: d.extended > 0, label: worldLookNames().get(k)?.[0] };
 }
 
-/** The creatures of the game that wear a display. */
-export interface WorldDisplay {
-  /** CMaNGOS creature entries, the first the one whose weapons an NPC display takes. */
-  entries: number[];
-  names: string[];
-}
-interface WorldInstance {
-  bosses: Array<{ name: string; loot?: string; look: { display: number }; adds?: Array<{ id: string }> }>;
-  packs: Array<{ name: string; look: { display: number }; mobs?: Array<{ id: string; loot?: string }> }>;
-}
-let worldNow: Map<number, WorldDisplay> | undefined;
+let lookNamesNow: Map<string, string[]> | undefined;
 /**
- * Every display world.json uses: its zones' mobs, and its dungeons' and raids' bosses and packs (a pack's look by its
- * first mob, and each of its creatures in its own). Read once per process: the world changes with each import.
+ * The names of the creatures that wear each look of the world's places (a zone's mobs and quest mobs, the bosses and packs
+ * of its dungeons and raids, each add and each creature of a pull), by look key. Read once per process: the world changes with each import.
  */
-export function worldDisplays(): Map<number, WorldDisplay> {
-  if (worldNow) return worldNow;
-  const world = JSON.parse(readFileSync(join(ROOT, 'src/content/world.json'), 'utf8')) as {
-    zones: Array<{ mobs: Array<{ id: string; name: string; display: number }>; questMobs?: Array<{ id: string; name: string; display: number; hidden?: true }> }>;
-    dungeons: WorldInstance[];
-    raids: WorldInstance[];
-    creatures: Record<string, { name: string; display: number }>;
+export function worldLookNames(): Map<string, string[]> {
+  if (lookNamesNow) return lookNamesNow;
+  const c = loadContent();
+  const out = new Map<string, string[]>();
+  const add = (def: { display: number; displays?: readonly number[]; equip?: readonly [number, number] } | undefined, name: string) => {
+    if (!def) return;
+    for (const k of lookKeysOf(def)) {
+      const names = out.get(k) ?? [];
+      if (!names.includes(name)) names.push(name);
+      out.set(k, names);
+    }
   };
-  const out = new Map<number, WorldDisplay>();
-  const add = (display: number | undefined, name: string, ref: string | undefined) => {
-    if (!display) return;
-    const w = out.get(display) ?? { entries: [], names: [] };
-    const entry = Number(/(\d+)/.exec(ref ?? '')?.[1]);
-    if (entry && !w.entries.includes(entry)) w.entries.push(entry);
-    if (!w.names.includes(name)) w.names.push(name);
-    out.set(display, w);
-  };
-  for (const z of world.zones) for (const m of [...z.mobs, ...(z.questMobs ?? []).filter((q) => !q.hidden)]) add(m.display, m.name, m.id);
-  for (const d of [...world.dungeons, ...world.raids]) {
+  for (const z of c.zones) for (const m of [...z.mobs, ...(z.questMobs ?? []).filter((q) => !q.hidden)]) add(m, m.name);
+  for (const d of [...c.dungeons, ...c.raids]) {
     for (const b of d.bosses) {
-      add(b.look.display, b.name, b.loot);
-      // Each add that fights beside a boss, in its own display (src/content/displays.ts instanceDisplays).
-      for (const m of b.adds ?? []) add(world.creatures[m.id]?.display, world.creatures[m.id]?.name ?? b.name, m.id);
+      add(b.look, b.name);
+      for (const m of b.adds ?? []) add(c.creatures[m.id], c.creatures[m.id]?.name ?? b.name);
     }
     for (const p of d.packs) {
-      add(p.look.display, p.name, p.mobs?.[0]?.loot);
-      // Each creature a pull puts on the field, in its own display (render/arena.ts).
-      for (const m of p.mobs ?? []) add(world.creatures[m.id]?.display, world.creatures[m.id]?.name ?? p.name, m.id);
+      add(p.look, p.name);
+      for (const m of p.mobs) add(c.creatures[m.id], c.creatures[m.id]?.name ?? p.name);
     }
   }
-  return (worldNow = out);
+  return (lookNamesNow = out);
 }
+const lookKeysOf = (def: { display: number; displays?: readonly number[]; equip?: readonly [number, number] }): string[] =>
+  (def.displays?.length ? def.displays : [def.display]).map((d) => lookKey(d, def.equip));
 
-/** The 80 heroes, a monster per display of the world and per druid form, then the steeds and their riders, then the game objects. */
+/** The 80 heroes, a monster per look of the world and per druid form, then the steeds and their riders, then the game objects. */
 export function listModels(): Model[] {
   const heroes = Object.keys(readHeroes()).map(heroModel);
-  const mobs = creatureDisplays().map((id) => mobModel(id));
+  const mobs = creatureLooks(loadContent()).map((k) => mobModel(k));
   return [...heroes, ...mobs, ...steedModels(), ...riderModels(), ...objectModels(), ...nodeModels(), ...npcModels()];
 }
 
-/** A model by its out name (`troll.Mage.m`, `monster.123`, `steed.2404`, `rider.humain.Guerrier.m.2404`, `object.259`) or a bare display id of the world. */
+/** A model by its out name (`troll.Mage.m`, `monster.123`, `monster.123.45.0`, `steed.2404`, `rider.humain.Guerrier.m.2404`, `object.259`) or a bare display id of the world. */
 export function modelByName(name: string): Model | undefined {
-  const id = /^(?:monster\.)?(\d+)$/.exec(name)?.[1];
-  if (id) return creatureDisplays().includes(Number(id)) ? mobModel(id) : undefined;
+  const key = /^(?:monster\.)?(\d+(?:\.\d+\.\d+)?)$/.exec(name)?.[1];
+  if (key) return creatureLooks(loadContent()).includes(key) ? mobModel(key) : undefined;
   if (/^(steed|rider)\./.test(name)) return [...steedModels(), ...riderModels()].find((m) => m.out === name);
   if (/^object\./.test(name)) return objectModels().find((m) => m.out === name);
   if (/^node\./.test(name)) return nodeModels().find((m) => m.out === name);
@@ -169,47 +163,6 @@ interface WorldFlyers {
   zones: Array<{ flyers?: Record<Side, string> }>;
 }
 const readBase = (): BaseFile => JSON.parse(readFileSync(join(ROOT, 'src/content/base.json'), 'utf8'));
-
-/**
- * The displays baked as creatures: the world's, the druid's forms (base.json's races' `forms`, travel included), the hunter's
- * pets (their `pet`), the warlock's demons and the shaman's totems (the creatures a class line summons as a pet or a totem),
- * the looks a transform gives (every spell's `morph`: Polymorph's sheep) and the Town's training dummy (base.json `dummy`), in id order.
- */
-export function creatureDisplays(): number[] {
-  const forms = readBase().races.flatMap((r) => Object.values(r.forms ?? {}));
-  const pets = readBase().races.flatMap((r) => (r.pet ? [r.pet.display] : []));
-  return [...new Set([...worldDisplays().keys(), ...forms, ...pets, ...summonDisplays(), readBase().dummy.display])].sort((x, y) => x - y);
-}
-
-/** The displays of the creatures a class line summons as a pet or a totem (classSpells → spells → creatures of world.json) and of the creatures a spell's `morph` makes of its victim (any spell). */
-function summonDisplays(): number[] {
-  const world = JSON.parse(readFileSync(join(ROOT, 'src/content/world.json'), 'utf8')) as {
-    classSpells: Record<string, { lines: Array<{ ranks: Array<{ id: number }> }> }>;
-    spells: Record<string, { morph?: string; effects: Array<{ kind: string; what?: string; creature?: string }> }>;
-    creatures: Record<string, { display: number }>;
-  };
-  const out = new Set<number>();
-  for (const c of Object.values(world.classSpells)) {
-    for (const l of c.lines) {
-      for (const r of l.ranks) {
-        for (const e of world.spells[String(r.id)]?.effects ?? []) {
-          const creature = e.kind === 'summon' && (e.what === 'pet' || e.what === 'totem') && e.creature ? world.creatures[e.creature] : undefined;
-          if (creature) out.add(creature.display);
-        }
-      }
-    }
-  }
-  for (const s of Object.values(world.spells)) {
-    const creature = s.morph ? world.creatures[s.morph] : undefined;
-    if (creature) out.add(creature.display);
-    // (A creature's summon that joins its side of the fight, `what: 'add'`: src/content/displays.ts addDisplays.)
-    for (const e of s.effects) {
-      const add = e.kind === 'summon' && e.what === 'add' && e.creature ? world.creatures[e.creature] : undefined;
-      if (add) out.add(add.display);
-    }
-  }
-  return [...out];
-}
 
 /** Each side's flyers: the displays of the world's flight masters' beasts, the zones' `flyers`. */
 export function flyerDisplays(): Record<Side, number[]> {
@@ -353,12 +306,11 @@ export interface HeldWeapon {
 const SHIELD = 14; // INVTYPE_SHIELD
 /**
  * The weapons a plain creature display holds, as the client hangs them on the model's own attachments (a kobold's pick,
- * a murloc's spear, the Unholy Axe that an invisible stalker holds): those of the first game creature wearing it, as an
- * NPC display's (`weaponsOf`). A humanoid display holds them in its character export already.
+ * a murloc's spear, the Unholy Axe that an invisible stalker holds): those of its own look (`weaponsOfModel`). A humanoid display holds them in its character export already.
  */
 export async function heldOf(m: Model): Promise<HeldWeapon[]> {
   if (m.kind !== 'monster' || m.npc) return [];
-  return Object.entries(await weaponsOf(m.display!)).map(([slot, item]) => ({
+  return Object.entries(weaponsOfModel(m)).map(([slot, item]) => ({
     slot,
     item,
     attachment: slot === '17' ? (itemType(item) === SHIELD ? 0 : 2) : 1,
@@ -500,17 +452,31 @@ async function loadCreatures(): Promise<Creature[]> {
   return out;
 }
 
-/**
- * The weapons an NPC display holds, `{ "16": main hand item, "17": off hand item }` (slots wow.export's): those of the
- * first game creature wearing it.
- */
-export async function weaponsOf(displayId: number): Promise<Record<string, number>> {
-  const first = worldDisplays().get(displayId)?.entries[0];
-  const c = first === undefined ? undefined : (await creatures()).find((x) => x.entry === first);
+/** The weapons a look holds, `{ "16": main hand item, "17": off hand item }` (slots wow.export's): its own `equip`, an empty hand left out. */
+export function weaponsOfModel(m: Pick<Model, 'equip'>): Record<string, number> {
   const weapons: Record<string, number> = {};
-  if (c?.equip[0]) weapons['16'] = c.equip[0];
-  if (c?.equip[1]) weapons['17'] = c.equip[1];
+  if (m.equip?.[0]) weapons['16'] = m.equip[0];
+  if (m.equip?.[1]) weapons['17'] = m.equip[1];
   return weapons;
+}
+
+/**
+ * What `bake:models -- --count` prints, from the world's look keys and the file names in `sheets/monsters/`: the looks, those holding
+ * weapons, the distinct displays, the sheets on disk, the looks with no sheet, the sheets no look names, and the ratio to the distinct displays (today's count).
+ */
+export function lookCounts(looks: readonly string[], files: readonly string[]) {
+  const named = new Set(looks);
+  const have = new Set(files.filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)));
+  const displays = new Set(looks.map((k) => parseLookKey(k).display));
+  return {
+    looks: named.size,
+    armed: [...named].filter((k) => parseLookKey(k).equip).length,
+    displays: displays.size,
+    sheets: have.size,
+    missing: [...named].filter((k) => !have.has(k)).sort(),
+    orphans: [...have].filter((k) => !named.has(k)).sort(),
+    ratio: displays.size ? named.size / displays.size : 0,
+  };
 }
 
 /* ---------- the sheets' rows ---------- */

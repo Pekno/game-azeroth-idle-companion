@@ -1,13 +1,15 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
+import { creatureLooks } from '../../src/content/displays.ts';
+import { loadContent } from '../lib/content.ts';
 import { encodeIndexed, quantize } from '../lib/png-indexed.ts';
 import { pixelize } from '../lib/pixelize.ts';
 import {
-  findClip, gltfIn, heldOf, heroModel, HERO_ROWS, isHeld, itemDir, itemsOf, listModels, modelByName, modelFile, modelPoints, MONSTER_ROWS, NODE_ROWS, NPC_ROWS, OBJECT_ROWS, PICK, pointsOf, POSES,
+  findClip, gltfIn, heldOf, heroModel, HERO_ROWS, isHeld, itemDir, itemsOf, listModels, lookCounts, modelByName, modelFile, modelPoints, MONSTER_ROWS, NODE_ROWS, NPC_ROWS, OBJECT_ROWS, PICK, pointsOf, POSES,
   readGltf, seatOf, SHEETS_DIR, steedRows, type Gltf, type Model, type Row,
 } from './models.ts';
 import type { GlueJob, HeldJob, RiderJob, StillJob, StillShot } from './page.ts';
@@ -44,8 +46,8 @@ import { scaleMarks, townEntries, writeTownInfo, type TownEntry } from './town.t
  * client), exported by `bake:export -- --flora`, each at several yaws and sizes as a side-on still fitted to its height (page.ts bakeStill `fit`),
  * a set's stills packed in one atlas; an outdoor instance's `far` landmark is a WMO with its doodads, one still, like a Town building.
  *
- * Flags: `--only <name>` (a hero, `monster.<id>`, a display id, `steed.<id>`, `rider.<hero>.<id>`, `object.<id>`, `node.<id>`, `npc.<key>`), `--heroes` /
- * `--monsters` / `--steeds` / `--riders` / `--objects` / `--nodes` / `--npcs` (one kind), `--timing` (only the rows' timing of the sheets there, from the
+ * Flags: `--only <name>` (a hero, `monster.<key>`, a look key `<display>[.<mh>.<oh>]` or a display id, `steed.<id>`, `rider.<hero>.<id>`, `object.<id>`, `node.<id>`, `npc.<key>`), `--heroes` /
+ * `--monsters` / `--steeds` / `--riders` / `--objects` / `--nodes` / `--npcs` (one kind), `--count` (the looks the world names against the sheets on disk, then exit), `--prune` (delete the monster sheets no look names, and their timing), `--timing` (only the rows' timing of the sheets there, from the
  * bake logs' fit, no render), `--missing`
  * (only the sheets not written yet), `--list`
  * (what each glTF holds), and the look: `--yaw`, `--pitch`, `--light flat|lit`, `--colors`, `--dither none|bayer2`,
@@ -947,6 +949,28 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       await baker.close();
     }
     process.exit(skipped ? 1 : 0);
+  }
+  if (argv.includes('--count') || argv.includes('--prune')) {
+    // The monster sheets against the looks the world names (docs/content/baked-sheets.md): a count before a bake, a prune after it.
+    const dir = join(SHEETS_DIR, 'monsters');
+    const looks = creatureLooks(loadContent());
+    const c = lookCounts(looks, existsSync(dir) ? readdirSync(dir) : []);
+    if (argv.includes('--count')) {
+      console.log(`looks the world names: ${c.looks} (${c.armed} hold weapons), over ${c.displays} distinct displays (x${c.ratio.toFixed(2)})`);
+      console.log(`sheets on disk: ${c.sheets}; looks with no sheet yet: ${c.missing.length}; sheets no look names: ${c.orphans.length}`);
+      if (c.missing.length) console.log(`  missing: ${c.missing.slice(0, 40).join(' ')}${c.missing.length > 40 ? ' …' : ''}`);
+      if (c.orphans.length) console.log(`  orphans: ${c.orphans.slice(0, 40).join(' ')}${c.orphans.length > 40 ? ' …' : ''}`);
+      process.exit(0);
+    }
+    for (const k of c.orphans) rmSync(join(dir, `${k}.png`));
+    const timing: Record<string, unknown> = existsSync(TIMING_FILE) ? JSON.parse(readFileSync(TIMING_FILE, 'utf8')) : {};
+    const stale = Object.keys(timing).filter((k) => k.startsWith('monsters/') && !looks.includes(k.slice('monsters/'.length)));
+    if (stale.length) {
+      for (const k of stale) delete timing[k];
+      writeFileSync(TIMING_FILE, `{\n${Object.keys(timing).map((k) => `${JSON.stringify(k)}:${JSON.stringify(timing[k])}`).join(',\n')}\n}\n`);
+    }
+    console.log(`pruned ${c.orphans.length} sheets and ${stale.length} timing entries`);
+    process.exit(0);
   }
   let models = listModels();
   if (argv.includes('--heroes')) models = models.filter((m) => m.kind === 'hero');

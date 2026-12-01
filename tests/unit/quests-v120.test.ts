@@ -186,6 +186,30 @@ describe('validation of the quests', () => {
     expect(errors).toContain('the group "x:1" has one quest only');
   });
 
+  it('checks a goal’s summon: its kind and the id it names', () => {
+    const item = Object.keys(CONTENT.items)[0];
+    const object = Object.keys(CONTENT.objects)[0];
+    const ok = loose();
+    q(ok, 'quest:7').goals[0].summon = { by: 'quest' };
+    expect(validateContent(ok)).toEqual([]);
+    q(ok, 'quest:7').goals[0].summon = { by: 'item', id: item };
+    expect(validateContent(ok)).toEqual([]);
+    q(ok, 'quest:7').goals[0].summon = { by: 'object', id: object };
+    expect(validateContent(ok)).toEqual([]);
+    q(ok, 'quest:7').goals[0].summon = { by: 'mob', id: 'npc:6@12' };
+    expect(validateContent(ok)).toEqual([]);
+    const p = loose();
+    q(p, 'quest:7').goals[0].summon = { by: 'spell' };
+    expect(validateContent(p).join('\n')).toContain('quest:7');
+    expect(validateContent(p).join('\n')).toContain('goals[0].summon: expected { by');
+    q(p, 'quest:7').goals[0].summon = { by: 'object', id: 'object:nope' };
+    expect(validateContent(p).join('\n')).toContain('unknown object "object:nope"');
+    q(p, 'quest:7').goals[0].summon = { by: 'item', id: 'item:nope' };
+    expect(validateContent(p).join('\n')).toContain('unknown item "item:nope"');
+    q(p, 'quest:7').goals[0].summon = { by: 'mob', id: 'npc:1@12' };
+    expect(validateContent(p).join('\n')).toContain('is no monster or quest monster of zone:12');
+  });
+
   it('allows a zone with no quest, and wants the objects and the Hearthstone', () => {
     const p = loose();
     expect(p.zones.find((z: any) => z.id === 'zone:41').quests).toEqual([]);
@@ -237,5 +261,15 @@ describe('chains from the dump’s columns', () => {
     expect(at(3)).toBeLessThan(at(5));
     expect(at(8)).toBeLessThan(at(9));
     expect(at(10)).toBeLessThan(at(9));
+  });
+
+  it('puts a quest after the quest whose item it needs, and refuses a needs edge that closes a cycle', () => {
+    const r = chainQuests(qt, kept, new Map(), order, new Set(), new Map(), new Map([[1, [9]]]));
+    expect(r.links.get(1)!.prev).toEqual([9]);
+    const at = (e: number) => r.order.get(1)!.indexOf(e);
+    expect(at(9)).toBeLessThan(at(1));
+    expect(at(1)).toBeLessThan(at(2));
+    // Two quests needing each other's item are a cycle.
+    expect(() => chainQuests(qt, kept, new Map(), order, new Set(), new Map(), new Map([[1, [9]], [9, [1]]]))).toThrow(/cycle/);
   });
 });

@@ -1,5 +1,7 @@
 # Baked sheets and the people in the scenes
 
+A creature's sheet is its look's (`monsters/<display>[.<mh>.<oh>]`, `docs/content/baked-sheets.md`): `sceneLooks(game)` preloads every look of every creature of the scene, so a variant is never missing at the pull, and the pick (`pickLook`, `render/foe-looks.ts`) is in `docs/ui/fights.md`.
+
 Part of the UI and rendering docs (docs/ui.md).
 
 - **Baked sheets** (2026-10-30, the owner: « replace the assets by the new baked ones »;
@@ -81,7 +83,7 @@ Part of the UI and rendering docs (docs/ui.md).
   Nodes (`road-nodes.ts`, looking as far as the widest view plus a node's half), the monster pack and enemy players (`road-pack.ts`: `trackPack` places the sim's `foreseePack` at the spot the `come` will start from, draws it standing before the `come`, and in the `come` reconciles the render's road with the sim's `mobX` by a `delta` that goes away over the approach, a few px, never a sprint), the quest giver and the ender (`events.ts trackVisit`) and the stranger (`foreseeStranger`) all go through it.
   The turn-in after a fight: the ender stands past the right edge and strolls to the group at `STROLL_SPEED` while the group walks on at the road's pace to meet them (`w.stop`), so the reward frame opens with them side by side; the sim is unchanged and the outing bar does not move.
   A stranger nobody follows strolls off to the right on the ground (`BehindWhat` `stranger`) and is dropped once out of view.
-  The dungeon patrol walks in from past the right edge (`arena.ts patrolX`, `PATROL_SPEED`, drawn from `afterMs - walkMs`), reaching its place when the sim makes it live; a fight resumed too late for that keeps the 700 ms fade.
+  The dungeon patrol (a real one since issue #37: its own creatures, each wearing `creatureOf(content, id).display`) walks in from past the right edge (`arena.ts patrolX`, `PATROL_SPEED`, drawn from `afterMs - walkMs`), reaching its place when the sim makes it live; a fight resumed too late for that keeps the 700 ms fade.
   Everything left is dropped once a trip's hearthstone is cast (the night, the flight: `legOf`), in the ghost world and after a jump.
   `approach(g, w)` is how far the group is on its way to the current step (the road walked since the step before was done, over the road there is to it), 1 once the step is `reached` (its fight, its visitor, a death there), for the outing bar, which uses it everywhere except on a quest's objective (there the arrow follows the quest's count, `stretchFraction` in `ui/outing.ts`).
   A druid fights in the beast of their role (`ClassLook.forms`: bear for a tank, cat for DPS; the hero by their solo style), in melee, shifting in a flash, and stands up again after: `formOf` gives a `FoeSpec` with the display their race wears (`race.forms`; a druid's race without them throws), drawn with `drawFoe(…, { right: true })` (`FORM_POSE` maps the character's pose to the creature's, `lying` to the last `dead` frame; the plate on `formTop`).

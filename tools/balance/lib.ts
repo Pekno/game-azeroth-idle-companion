@@ -26,7 +26,7 @@ import { fullGreenGs, questOpensAt, recommendedGs, underRecommended } from '../.
 import { generateGear, gearScoreOf, memberStanding, parK, refreshGs } from '../../src/sim/mate-gear.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
 import { areaOf, avoidChance, mayAvoid } from '../../src/sim/combat/area.ts';
-import { createRun, startFight } from '../../src/sim/run.ts';
+import { createRun, startFight, type Incident } from '../../src/sim/run.ts';
 import { extraSeats, isLocked } from '../../src/sim/queue.ts';
 import { defaultSave, isJunk, ME, newSave, worth } from '../../src/sim/player.ts';
 import { Rng } from '../../src/sim/rng.ts';
@@ -781,6 +781,8 @@ export interface DungeonSeed {
   heroShare: number[];
   /** Per run that ended (done or kicked): incidents played; per completed run: the prime (and its item), the end patience. */
   incidents: number[];
+  /** Per run that ended: the kinds of the incidents it played (one entry a played incident). */
+  incidentKinds: Incident[][];
   primes: number[];
   primeItems: number[];
   patience: number[];
@@ -847,6 +849,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
   const fightS: number[] = [];
   const heroShare: number[] = [];
   const incidents: number[] = [];
+  const incidentKinds: Incident[][] = [];
   const primes: number[] = [];
   const primeItems: number[] = [];
   const patience: number[] = [];
@@ -949,6 +952,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
       wipeRepairs.push(wasRun.wipeRepairs);
       wipeCount.push(wasRun.wipes);
       incidents.push(wasRun.incidents.filter((x) => x.played).length);
+      incidentKinds.push(wasRun.incidents.filter((x) => x.played).map((x) => x.inc));
       if (wasRun.chest) chests.push(wasRun.chest);
       if (wasRun.fights > 0) {
         fightS.push(wasRun.fightMs / wasRun.fights / 1000);
@@ -993,6 +997,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     fightS,
     heroShare,
     incidents,
+    incidentKinds,
     primes,
     primeItems,
     patience,
@@ -1023,6 +1028,14 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     contactsKept: contactsSeen.size,
     trained: trainedSeen.size,
   };
+}
+
+/** The played incidents of the runs that ended (one list of kinds a run), as a mean per run, per kind. */
+export function incidentKindsOf(runs: readonly (readonly Incident[])[]): Record<Incident, number> {
+  const out: Record<Incident, number> = { leeroy: 0, gear: 0, afk: 0, dc: 0, patrol: 0 };
+  for (const kinds of runs) for (const k of kinds) out[k]++;
+  if (runs.length > 0) for (const k of Object.keys(out) as Incident[]) out[k] /= runs.length;
+  return out;
 }
 
 /** The seeds of a dungeon block together (the same aggregates the one loop kept). */
@@ -1068,6 +1081,7 @@ export function dungeonAgg(seeds: DungeonSeed[], policy: RollPolicy, minutes: nu
     won: wonH,
     byDungeon,
     incidents: avg(pool((x) => x.incidents)),
+    incidentKinds: incidentKindsOf(seeds.flatMap((x) => x.incidentKinds)),
     prime: avg(pool((x) => x.primes)),
     primeItem: avg(pool((x) => x.primeItems)),
     patience: avg(pool((x) => x.patience)),

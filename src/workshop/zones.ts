@@ -1,6 +1,7 @@
 import '../styles/workshop-zones.css';
 import { floraOf, heroSheetKey, registeredHeroSheets, registeredRiderSheets, riderSheetKey } from '../assets/sheets.ts';
 import { sceneOf } from '../assets/index.ts';
+import { looksOf, type Looked } from '../content/displays.ts';
 import type { Content, DungeonDef, RaidDef, ZoneDef } from '../content/types.ts';
 import { POSE_FRAMES } from '../render/body.ts';
 import { frameByDistance, frameByTime } from '../render/clock.ts';
@@ -243,6 +244,8 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     y: number;
     name: string;
     display: number;
+    /** Its first look's key. */
+    look: string;
     level: number;
     boss: boolean;
     n: number;
@@ -256,7 +259,7 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       if ((n.t !== 'pack' && n.t !== 'boss') || n.ref === undefined) continue;
       const d = n.t === 'boss' ? def.bosses[n.ref] : def.packs[n.ref];
       if (!d) continue;
-      out.push({ x: n.x, y: n.y, name: d.name, display: d.look.display, level: d.level, boss: n.t === 'boss', n: n.t === 'pack' ? (d as DungeonDef['packs'][number]).mobs.reduce((a, m) => a + m.n, 0) : 1 });
+      out.push({ x: n.x, y: n.y, name: d.name, display: d.look.display, look: looksOf(d.look)[0], level: d.level, boss: n.t === 'boss', n: n.t === 'pack' ? (d as DungeonDef['packs'][number]).mobs.reduce((a, m) => a + m.n, 0) : 1 });
     }
     pullsMemo.set(def.id, out);
     return out;
@@ -406,32 +409,33 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
       facts.appendChild(line('Route', `${d.bosses.length} bosses, ${d.packs.length} packs, ${d.layout.floors.length} floors${'size' in d && d.size ? `, ${d.size} players` : ''}`));
     }
 
-    const seen = new Set<number>();
-    const mobCell = (strip: HTMLElement, name: string, display: number, sub: string): void => {
-      thumbs.cell(strip, {
-        fit: 72,
-        label: `${name}${sub}`,
-        title: `${name} · display ${display}`,
-        draw: (now) => {
-          try {
-            return monsterSheetSprite(display, 'idle', frameByTime(now, monsterClip(display, 'idle').ms));
-          } catch {
-            return null;
-          }
-        },
-        onClick: () => ws.go(`assets/creature/${display}`),
-      });
+    const seen = new Set<string>();
+    // One cell per look (a model with the weapons it holds), labelled with the look's key.
+    const mobCell = (strip: HTMLElement, name: string, def: Looked, sub: string): void => {
+      for (const look of looksOf(def)) {
+        if (seen.has(look)) continue;
+        seen.add(look);
+        thumbs.cell(strip, {
+          fit: 72,
+          label: `${name}${sub}`,
+          title: `${name} · ${look.includes('.') ? 'look' : 'display'} ${look}`,
+          draw: (now) => {
+            try {
+              return monsterSheetSprite(look, 'idle', frameByTime(now, monsterClip(look, 'idle').ms));
+            } catch {
+              return null;
+            }
+          },
+          onClick: () => ws.go(`assets/creature/${look}`),
+        });
+      }
     };
     const box = el('div', 'zn-thumbs');
     facts.appendChild(box);
     if (place.kind === 'zone') {
       const z = place.def;
-      const strip = thumbs.titled(box, `Monsters (${new Set(z.mobs.map((m) => m.display)).size} displays)`);
-      for (const m of z.mobs) {
-        if (seen.has(m.display)) continue;
-        seen.add(m.display);
-        mobCell(strip, m.name, m.display, ` ${levels({ minLevel: m.level[0], maxLevel: m.level[1] })}`);
-      }
+      const strip = thumbs.titled(box, `Monsters (${new Set(z.mobs.flatMap((m) => looksOf(m))).size} looks)`);
+      for (const m of z.mobs) mobCell(strip, m.name, m, ` ${levels({ minLevel: m.level[0], maxLevel: m.level[1] })}`);
       if (z.nodes.length) {
         const ns = thumbs.titled(box, `Resource nodes (${z.nodes.length})`);
         const nseen = new Set<number>();
@@ -456,9 +460,9 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     } else {
       const d = place.def as Instance;
       const bs = thumbs.titled(box, `Bosses (${d.bosses.length})`);
-      for (const b of d.bosses) mobCell(bs, b.name, b.look.display, ` ${b.level}`);
+      for (const b of d.bosses) mobCell(bs, b.name, b.look, ` ${b.level}`);
       const ps = thumbs.titled(box, `Packs (${d.packs.length})`);
-      for (const p of d.packs) mobCell(ps, p.name, p.look.display, ` ${p.level}`);
+      for (const p of d.packs) mobCell(ps, p.name, p.look, ` ${p.level}`);
     }
   }
 
@@ -547,7 +551,7 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     if (w) layers.push(w);
     if (pulling) {
       const f = pulls[pull];
-      const sp = monsterSheetSprite(f.display, 'idle', foeIdleFrame({ display: f.display }, now));
+      const sp = monsterSheetSprite(f.look, 'idle', foeIdleFrame({ display: f.display, look: f.look }, now));
       if (sp) {
         layers.push({
           feet: FOE_FEET,

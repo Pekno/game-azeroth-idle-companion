@@ -523,7 +523,8 @@ describe('the night buys a bigger bag by itself (issue #27)', () => {
     const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), gold: 300_000, settings: { ...defaultSave(CONTENT).settings, innShop: false } };
     const live = new Game({ content: CONTENT, seed: 33, save });
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
-    for (let t = 0; t < 30 * MIN && live.player.bags.every((b) => b === null); t += CONFIG.tickMs) live.step();
+    // (Issue #10: a fleer is off screen for 7 s of its run, so the first night, and the bag bought in it, comes later than in 30 min.)
+    for (let t = 0; t < 120 * MIN && live.player.bags.every((b) => b === null); t += CONFIG.tickMs) live.step();
     expect(live.player.bags.some((b) => b !== null)).toBe(true);
     simulate(live, 2 * MIN);
     const again = replay({ seed: 33, content: CONTENT, save }, live.journal, live.tick);

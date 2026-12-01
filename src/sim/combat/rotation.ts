@@ -78,6 +78,8 @@ export function conditionOf(spell: SpellDef): ConditionKind {
   // A silence and nothing else laid on a foe (the priest's Silence) is a kick: cast on one that is casting.
   if (fx.length && fx.every((e) => e.kind === 'aura' && e.aura === 'silence' && e.target === 'enemy')) return 'interrupt';
   if (crowdSpell(spell) && (spell.morph ? spell.breaksOnDamage : true)) return 'cc';
+  // Fear (one fear on a foe, no damage: Death Coil has damage, Psychic Scream is an area): cast on a foe that is not the focus, as a sheep is.
+  if (fx.some((e) => e.kind === 'aura' && e.aura === 'fear' && e.target === 'enemy') && !fx.some((e) => e.kind === 'aura' && e.aura === 'fear' && e.target === 'enemies') && !fx.some((e) => e.kind === 'damage' || e.kind === 'weapon')) return 'fear';
   if (fx.length && fx.every((e) => (e.kind === 'threat' && e.amount < 0) || e.kind === 'dropThreat')) return 'shed';
   if (has('energize') && fx.every((e) => e.kind === 'energize' || e.kind === 'trigger')) return 'energize';
   if (spell.onNextSwing || CONFIG.combat.dumpLines.includes(spell.line as never)) return 'powerRich';
@@ -151,7 +153,7 @@ function focusOrder(fight: Fight): Unit[] {
 /** The first living foe: whom the party focuses. */
 export function focusFoe(fight: Fight): Unit | null {
   // (A foe turned into a sheep is left alone while another lives: the party would only break the spell. With only sheep left, it is the focus.)
-  const fair = (f: Unit): boolean => f.alive && !isHidden(f.form) && !crowdOf(f) && !f.away;
+  const fair = (f: Unit): boolean => f.alive && !isHidden(f.form) && !crowdOf(f) && !f.auras.some((a) => a.kind === 'fear') && !f.away;
   if (fight.focus) {
     const f = fight.units.get(fight.focus);
     if (f && fair(f)) return f;
@@ -465,7 +467,7 @@ const onFoe = (e: SpellEffectDef): e is Extract<SpellEffectDef, { kind: 'aura' }
 function purposeOf(s: SpellDef, cond: ConditionKind): ((e: SpellEffectDef) => boolean) | null {
   // (A racial's stun is a kick too: War Stomp.)
   if (cond === 'interrupt') return (e) => e.kind === 'interrupt' || (onFoe(e) && (e.aura === 'silence' || (s.racial === true && e.aura === 'stun')));
-  if (s.effects.some((e) => onFoe(e) && HARD_CC.has(e.aura)) && (cond === 'cc' || !s.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon'))) return (e) => onFoe(e) && HARD_CC.has(e.aura);
+  if (s.effects.some((e) => onFoe(e) && HARD_CC.has(e.aura)) && (cond === 'cc' || cond === 'fear' || !s.effects.some((e) => e.kind === 'damage' || e.kind === 'weapon'))) return (e) => onFoe(e) && HARD_CC.has(e.aura);
   return null;
 }
 
@@ -768,7 +770,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     case 'aoe': return foe && !hitsSheep(unit, s, foe, fight) && foesReached(unit, s, foe, fight, livingFoes) >= Cn.aoeAt ? foe : null;
     case 'strike': return foe && !hitsSheep(unit, s, foe, fight) ? foe : null;
     case 'chain': return foe && !hitsSheep(unit, s, foe, fight) && livingFoes >= Cn.chainAt ? foe : null;
-    case 'cc': return unit.side === 'party' || isPlayerFoe(unit) ? sheepTarget(unit, s, fight) : null;
+    case 'cc': return unit.side === 'party' || isPlayerFoe(unit) ? sheepTarget(unit, s, fight, 'cc') : null;
+    case 'fear': return unit.side === 'party' || isPlayerFoe(unit) ? sheepTarget(unit, s, fight, 'fear') : null;
     // Cold Snap: worth casting once a spell of the school it frees (another line of the bar) is on its cooldown.
     // Preparation (no school, the family): while a cooldown of the class's long spells (Evasion, Blade Flurry…) still has `resetMs` or more to run.
     case 'reset': {
@@ -949,11 +952,14 @@ export function pulseReaches(fight: Fight, unit: Unit, f: Unit): boolean {
  * an enemy player among the party's players (never a pet or a totem), away from its own target; a player target counts as a humanoid
  * and is skipped once the diminishing returns would make it immune (diminishing.ts). A creature's own Polymorph (a mob's cast list) is not this rule: it goes through the AI.
  */
-function sheepTarget(unit: Unit, s: SpellDef, fight: Fight): Unit | null {
+function sheepTarget(unit: Unit, s: SpellDef, fight: Fight, cond: 'cc' | 'fear'): Unit | null {
   const pvpCaster = unit.side !== 'party';
   const pool = pvpCaster ? fight.party.filter((f) => f.kind === 'hero' || f.kind === 'mate') : fight.foes;
   const live = pool.filter((f) => f.alive && !isHidden(f.form));
-  if (live.length < 2 || pool.some((x) => x.auras.some((a) => a.by === unit.id && crowdSpell(a.spell)))) return null;
+  const fear = cond === 'fear';
+  if (live.length < 2 || pool.some((x) => x.auras.some((a) => a.by === unit.id && (fear ? a.kind === 'fear' : crowdSpell(a.spell))))) return null;
+  // (The rotation's own rule, the owner's for the AI: no Fear with a tank in the caster's group, a feared monster runs and may bring more.)
+  if (fear && (pvpCaster ? fight.foes.filter((x) => x !== unit && isPlayerFoe(x)) : fight.party).some((x) => x.alive && (x.kind === 'hero' || x.kind === 'mate') && x.role === 'tank')) return null;
   const focus = pvpCaster ? (unit.target ? fight.units.get(unit.target) ?? null : null) : focusFoe(fight);
   const bosses = fight.encounter?.bosses ?? [];
   // (A raid's or a ten-player group's tank holds a monster of its own: that one is not for crowd control, nor is a boss.)
@@ -968,8 +974,9 @@ function sheepTarget(unit: Unit, s: SpellDef, fight: Fight): Unit | null {
     if (!player && (isPlayerFoe(f) || !f.creature)) continue;
     if (breaks && f.struck) continue;
     // (A player is a humanoid, as hunter.slaying reads it.)
-    if (s.creatureTypes && !s.creatureTypes.includes(player ? 7 : f.creature?.ctype ?? 0)) continue;
-    if (refusal(unit, s, 'cc', f, fight) !== 0) continue;
+    if (fear && (f.auras.some((a) => a.kind === 'fear') || (f.fleeUntil ?? 0) > fight.now)) continue;
+    if (!fear && s.creatureTypes && !s.creatureTypes.includes(player ? 7 : f.creature?.ctype ?? 0)) continue;
+    if (refusal(unit, s, cond, f, fight) !== 0) continue;
     if (cat && isPvp(unit, f) && drImmune(f, cat, fight.now)) continue;
     if (breaks && pulseReaches(fight, unit, f)) continue;
     if (breaks && f.auras.some((a) => a.kind === 'dot' && fight.units.get(a.by)?.side === unit.side)) continue;

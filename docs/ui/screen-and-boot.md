@@ -15,7 +15,7 @@ Part of the UI and rendering docs (docs/ui.md).
   whoever starts inside the view fades in (alpha, ≈ 350 ms of game time): the quest giver stands on the road ahead and the group stops by them (`events.ts trackVisit`: `visit.gx` is their spot on the ground, the group steers to `w.stop` there as by a resource node;
   they fade in over `VISIT_FADE_MS`, and at the turn-in on the spot over 900 ms);
   a stranger strolls the last stretch at `STROLL_SPEED` (half the road's pace, on the ground: `strangerAt`) and, if nobody follows, strolls off, fading out;
-  a dungeon's patrol walks the last `PATROL_APPROACH_PX` (34 px, the 320-px scene's) to its place at the 700 ms of the sim's join, fading in).
+  a dungeon's patrol (its own creatures, `patrolOf`) walks the last `PATROL_APPROACH_PX` (34 px, the 320-px scene's) to its place at the 700 ms of the sim's join, fading in).
   A module never keeps `W`, `OX` or an anchor in a constant: the caches sized by the view (`scene.ts` layers and fog, the dungeon backdrop, the Town's night sky, fx-director's frames, the instance and glue ambients) are keyed by its width and rebuilt on a change.
 - **The loading screen** (2026-11-02, the owner: « show a proper loading screen where the game is »; `ui/boot.ts`, `#boot` in `index.html`): over the screen in its frame (a sibling of `.screen` in `#wrap`, not scaled: sized in cq units) from the first paint until the creation screen, the catch-up's own bar (`bootCatchUp` hides it) or the game takes over.
   It is styled inline in `index.html`, since dev injects `main.css` from JS and no picture of the client is in yet: the title, a bronze-framed red bar low and wide as the client's (its sheen a transform, so it moves on while the world's checks hold the page) and the stage's line.

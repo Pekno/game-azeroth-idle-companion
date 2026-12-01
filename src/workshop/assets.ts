@@ -2,7 +2,7 @@ import '../styles/workshop-assets.css';
 import { artCanvas, art, assets, itemIcon, spellIconCanvas, uiCanvas, uiIcon } from '../assets/index.ts';
 import {
   floraSetsInfo, floraSheet, floraZonesInfo, floraInstancesInfo, glueInfo, glueSheet, registeredGlueSheets, registeredHeroSheets,
-  registeredMonsterSheets, registeredNodeSheets, registeredNpcSheets, registeredObjectSheets, registeredRiderSheets, registeredSteedSheets, registeredTownSheets,
+  registeredMonsterLooks, registeredNodeSheets, registeredNpcSheets, registeredObjectSheets, registeredRiderSheets, registeredSteedSheets, registeredTownSheets,
   townInfo, townSheet, type FloraPiece,
 } from '../assets/sheets.ts';
 import type { Content } from '../content/types.ts';
@@ -135,7 +135,7 @@ export const assetsTab: Tab = (() => {
     const d = Number(e.id);
     switch (e.kind) {
       case 'creature':
-        return safe((now) => monsterSheetSprite(d, 'idle', frameByTime(now, monsterClip(d, 'idle').ms), 'none', true));
+        return safe((now) => monsterSheetSprite(e.id, 'idle', frameByTime(now, monsterClip(e.id, 'idle').ms), 'none', true));
       case 'node':
         return safe((now) => nodeSheetSprite(d, frameByTime(now, nodeClip(d).ms, 0, NODE_FRAMES.stand)));
       case 'npc':
@@ -253,7 +253,7 @@ export const assetsTab: Tab = (() => {
     const text = query.trim();
     unbaked.replaceChildren();
     if (!ws.bakeOn() || (kind && kind !== 'creature') || text.length < 2) return;
-    let found: Array<{ name: string; displays: Array<{ id: number; baked: boolean; exported: boolean }> }>;
+    let found: Array<{ name: string; displays: Array<{ id: string; baked: boolean; exported: boolean }> }>;
     try {
       found = await bakeApi(`mobs?q=${encodeURIComponent(text)}`);
     } catch (err) {
@@ -271,7 +271,7 @@ export const assetsTab: Tab = (() => {
       for (const d of c.displays) {
         for (const [verb, exp] of [['Re-bake', 0], ['Re-export', 1]] as const) {
           if (!exp && !d.exported) continue;
-          const btn = el('button', undefined, `${verb} · display ${d.id}`);
+          const btn = el('button', undefined, `${verb} · ${d.id.includes('.') ? 'look' : 'display'} ${d.id}`);
           btn.title = exp ? 'Export again from wow.export, then bake' : 'Bake the existing export again';
           btn.onclick = () => {
             btn.disabled = true;
@@ -372,7 +372,7 @@ export const assetsTab: Tab = (() => {
   }
 
   function creatureDetail(r: HTMLElement, host: CellHost, e: AssetEntry): void {
-    const d = Number(e.id);
+    const d = e.id;
     const box = (): number => boxOf(monsterSheetSprite(d, 'idle', 0, 'none', true), 16, 72);
     const strip = host.titled(r, 'Sheet', bakeTools(`monster.${d}`));
     const at = (pose: MonsterPose, f: number, right: boolean): Draw => safe(() => monsterSheetSprite(d, pose, f, 'none', right));
@@ -381,9 +381,17 @@ export const assetsTab: Tab = (() => {
     for (const pose of ['walk', 'idle', 'attack'] as const) host.cell(strip, { label: `${pose}, animated`, w: box, draw: safe((now) => monsterSheetSprite(d, pose, frameByTime(now, monsterClip(d, pose).ms), 'none', false)) });
     host.cell(strip, { label: 'hit (white)', w: box, draw: safe(() => monsterSheetSprite(d, 'hit', 0, 'white', false)), still: true });
 
-    const u = uses.get(d);
+    const display = Number(d.split('.')[0]);
+    const u = uses.get(display);
+    const others = index.byKind.creature.filter((o) => o !== e && Number(o.id.split('.')[0]) === display);
+    if (others.length) {
+      r.append(el('h3', undefined, `Other looks of display ${display} (${others.length})`));
+      const ol = el('p', 'lead');
+      others.forEach((o, i) => ol.append(...(i ? [', '] : []), link(o.id, hashOf('assets', ['creature', o.id]))));
+      r.append(ol);
+    }
     if (u?.wearers.length) {
-      r.append(el('h3', undefined, `Creatures wearing display ${d} (${u.wearers.length})`));
+      r.append(el('h3', undefined, `Creatures wearing display ${display} (${u.wearers.length})`));
       const t = el('table', 'as-table');
       t.innerHTML = '<thead><tr><th>Name</th><th>Id</th><th>Level</th><th>Rank</th></tr></thead>';
       const body = el('tbody');
@@ -644,7 +652,7 @@ export const assetsTab: Tab = (() => {
       uses = displayUses(content);
       index = buildIndex({
         content,
-        monsters: registeredMonsterSheets(),
+        monsters: registeredMonsterLooks(),
         nodes: registeredNodeSheets(),
         steeds: registeredSteedSheets(),
         riders: registeredRiderSheets(),

@@ -15,7 +15,7 @@ the heroes' 15 rows, each pose falling back down a clip list to Stand like a cre
 held items left out;
 a flyer's flight row raised by its dip under the feet line, measured once with the feet mid-cell).
 Re-baking a hero from the workshop's API re-bakes its riders behind it.
-The list is `models.ts` (`listModels`, `modelByName`, `worldDisplays`, `displayInfo`); one not exported yet is skipped, one whose visible mesh lacks a texture is refused with the file to re-export (exit 1).
+The list is `models.ts` (`listModels`, `modelByName`, `displayInfo`; the sheets to bake come from `creatureLooks(loadContent())`); one not exported yet is skipped, one whose visible mesh lacks a texture is refused with the file to re-export (exit 1).
 4 columns; the cell (width/4) is the smallest of 48, 64, 96, 128, 192 that holds every frame with the feet at (cell/2, cell − 3), measured on the render; a model too big for 192 (Onyxia, Hakkar) is scaled to fill it exactly (« scaled to N% »).
 `--scale 12` px per model unit (a human male ≈ 26 px tall, like the painted heroes), × the model's size in the client: a monster's display `CreatureModelScale` × its model's `ModelScale` (the tauren woman's 1.25), a hero's race display's (the `ChrModel`'s: the tauren man ×1.35, the gnomes ×1.15; `heroDisplay` in `models.ts`), a rider's mount and hero each theirs in the scene.
 A hero's walk row is WoW's Run clip (the road goes at its running pace).
@@ -25,6 +25,7 @@ Each sheet's rows get their timing in the committed `src/assets/sheets/timing.js
 Written as indexed PNG (colour type 3, `tools/lib/png-indexed.ts`: ≈ 4 KB a hero, 2–3 KB a 48-px monster).
 Starts Vite on the tool's folder and headless Chromium with SwiftShader (byte-identical bakes); three.js renders each pose's frames at 8× with an orthographic camera, the pose → clip table in `index.ts`, then one `pixelize()` over the whole sheet (one palette), a `#100c12` outline per cell.
 The baker is also a service (`Baker`: `start`, `bake`, `close`), used by `bake:export` and the workshop's API.
+`-- --count` (prints and exits: the world's looks, how many hold weapons, the distinct displays, the sheets in `monsters/`, the looks with no sheet, the sheets no look names, the ratio to the display count; stop above 4,500 monster sheets and ask the owner) and `--prune` (deletes the `monsters/*.png` no look names and their `timing.json` entries); a monster is `monster.<look>` (`--only monster.123.45.0` or a bare key), a humanoid look's export folder is `npc<look>`, its weapons from the look's own `equip` (slot 16 main hand, 17 off hand).
 `-- --list` (clips, bounds, images, no browser), `--only <name|displayId|steed.<id>|rider.<hero>.<id>|object.<id>|node.<id>|npc.<key>>`, `--heroes` / `--monsters` / `--steeds` / `--riders` / `--objects` / `--nodes` / `--npcs`, `--missing` (only the sheets not there yet), `--yaw 35` (the camera toward the face;
 0 is the bare profile), `--pitch 10`, `--light flat|lit`, `--colors 24`, `--dither none|bayer2`, `--no-weapons` (the body alone), `--raw` (the 8× atlas before the pixelizer, in `local/bake/<out>.raw.png`).
 The items: wow.export leaves them at the feet, unlinked;

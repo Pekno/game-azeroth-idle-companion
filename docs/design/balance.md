@@ -71,6 +71,7 @@ Supplies + repairs as a share of the gold earned (`climb.bracket.<a>-<b>.sinks`,
 - A run's XP per member since v121 (everyone gains the XP of the monsters the group really killed, a node counting up to 36): Ragefire Chasm at 14, 11,014 → 1,996; Deadmines at 20, 11,730 → 3,047; Blackrock Depths at 52, 100,019 → 8,399 (from the note).
 - The Dungeon Set: 8 of 8 pieces in 4.3 h with the wishlist on (`set.wish.hours`), 30.5 h without (`set.nowish.hours`), a 7.1 × slowdown. The 23 Oct. audit's « 16.3 h » is superseded.
 - The dungeon blocks carry a skill band (strangers at mastery 30 and 75) beside the usual 50, and the fair and aggressive roll policies; see `docs/commands/balance.md`.
+- `dungeon.incidents.patrol.reach` is 10 yd: the importer's default step radius (`dungeonMap.assist`, CMaNGOS's assistance radius), chosen to fit the 6 s join timer; it is not a Classic value (Classic's base aggro radius is ≈ 20 yd, to read before raising it). The world keeps each fight within 30 yd of a path, so reach can move up to 30 without a re-import; only reach may be tuned for the patrols (issue #37).
 
 ### Raids: which are easy, which are walls
 

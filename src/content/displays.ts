@@ -120,3 +120,77 @@ export function worldDisplays(content: Pick<Content, 'zones' | 'dungeons' | 'rai
   for (const d of [...content.dungeons, ...content.raids]) for (const x of instanceDisplays(d, content.creatures)) all.add(x);
   return [...all].sort((a, b) => a - b);
 }
+
+/*
+ * The looks: a creature's sheet is one per distinct look, its model (display) and the weapons it holds (main hand, off hand).
+ * A look with no weapon is keyed by the bare display; one with weapons is `<display>.<mainhand>.<offhand>` (0 for an empty hand).
+ */
+
+/** What a look is read from: a creature's display, every model it wears and its weapons (a MobDef, a MobLook, a CreatureDef). */
+export type Looked = { display: number; displays?: readonly number[]; equip?: readonly [number, number] };
+
+/** The key of a look: `"<display>"`, or `"<display>.<mh>.<oh>"` when a hand holds something. */
+export const lookKey = (display: number, equip?: readonly [number, number]): string => (equip && (equip[0] || equip[1]) ? `${display}.${equip[0]}.${equip[1]}` : String(display));
+
+/** The display and weapons a key names; throws on a malformed key. */
+export function parseLookKey(key: string): { display: number; equip?: [number, number] } {
+  const m = /^(\d+)(?:\.(\d+)\.(\d+))?$/.exec(key);
+  if (!m) throw new Error(`Malformed look key "${key}": expected <display>[.<mh>.<oh>]`);
+  return m[2] === undefined ? { display: Number(m[1]) } : { display: Number(m[1]), equip: [Number(m[2]), Number(m[3])] };
+}
+
+/** Every look of a creature: one key per model, each with its weapons. */
+export const looksOf = (def: Looked): string[] => (def.displays?.length ? def.displays : [def.display]).map((d) => lookKey(d, def.equip));
+
+/** A small integer hash of two integers (no randomness: the same pair always gives the same value). */
+const mix = (a: number, b: number): number => {
+  let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul((b | 0) + 0x7f4a7c15, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+};
+
+/** The look a creature wears in one encounter, picked by a hash of the encounter's seed and the foe's slot (render only: no Rng stream is drawn). */
+export function pickLook(def: Looked, seed: number, slot: number): string {
+  const all = looksOf(def);
+  return all.length === 1 ? all[0] : all[mix(seed, slot) % all.length];
+}
+
+const byLook = (a: string, b: string): number => parseLookKey(a).display - parseLookKey(b).display || (a < b ? -1 : a > b ? 1 : 0);
+const sorted = (s: Set<string>): string[] => [...s].sort(byLook);
+
+/** The looks of a zone's monsters and quest monsters (the look twin of `zoneDisplays`). */
+export const zoneLooks = (z: Pick<ZoneDef, 'mobs'> & Partial<Pick<ZoneDef, 'questMobs'>>): string[] =>
+  sorted(new Set([...z.mobs, ...(z.questMobs ?? []).filter((m) => !m.hidden)].flatMap(looksOf)));
+
+/** The looks of a dungeon's or raid's bosses, adds and packs (the look twin of `instanceDisplays`). */
+export const instanceLooks = (d: Pick<DungeonDef | RaidDef, 'bosses' | 'packs'>, creatures: Content['creatures']): string[] => {
+  const out = new Set<string>();
+  const add = (def: Looked | undefined): void => {
+    if (def) for (const k of looksOf(def)) out.add(k);
+  };
+  for (const b of d.bosses) {
+    add(b.look);
+    for (const m of b.adds ?? []) add(creatures[m.id]);
+  }
+  for (const p of d.packs) {
+    add(p.look);
+    for (const m of p.mobs) add(creatures[m.id]);
+  }
+  return sorted(out);
+};
+
+/** Every look of the world's places (the look twin of `worldDisplays`). */
+export function worldLooks(content: Pick<Content, 'zones' | 'dungeons' | 'raids' | 'creatures'>): string[] {
+  const all = new Set<string>();
+  for (const z of content.zones) for (const k of zoneLooks(z)) all.add(k);
+  for (const d of [...content.dungeons, ...content.raids]) for (const k of instanceLooks(d, content.creatures)) all.add(k);
+  return sorted(all);
+}
+
+/** Every monster sheet the game can draw (the look twin of `creatureDisplays`): the world's looks, the other creatures by their bare display. */
+export const creatureLooks = (content: Pick<Content, 'zones' | 'dungeons' | 'raids' | 'races' | 'classSpells' | 'spells' | 'creatures' | 'dummy'>): string[] => {
+  const all = new Set(worldLooks(content));
+  for (const d of [...formDisplays(content), ...petDisplays(content), ...minionDisplays(content), ...totemDisplays(content), ...morphDisplays(content), ...addDisplays(content), ...dummyDisplays(content)]) all.add(String(d));
+  return sorted(all);
+};
