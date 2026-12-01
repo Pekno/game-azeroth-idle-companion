@@ -84,6 +84,8 @@ export class Game {
   night: { id: number; raidId: string; names: ReadonlySet<string> } | null = null;
   /** The nights that passed unplayed since the catch-up began (the return summary reads them). Not saved. */
   missed: MissedNight[] = [];
+  /** The events whose « ce soir » reminder was said this session (sim/calendar.ts `calendarClock`). Not saved. */
+  reminded = new Set<number>();
   tick = 0;
   mode: 'zone' | 'dungeon' = 'zone';
 

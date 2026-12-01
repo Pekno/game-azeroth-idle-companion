@@ -26,3 +26,11 @@
 .calpane .rline.dr{cursor:pointer;gap:6px;align-items:center}
 .calpane .rwhy{margin-top:3px;font-size:12px}
 .calpane .rgo{gap:6px}
+
+/* The minimap's clock plate: a click opens the calendar; an event today shows in the gold with a « • » before the hour (not colour alone). */
+.mini .clock#clock{cursor:pointer}
+.mini .clock#clock.ev{color:var(--gold)}
+.mini .clock#clock.ev::before{content:"• "}
+
+/* The raid night's prompt in the pops stack */
+.nightpop .rwhy{margin-top:3px;font-size:12px}

@@ -198,6 +198,13 @@ export function calendarClock(g: Game): void {
     g.touch('save', 'guild');
   }
   cal.events.sort((a, b) => a.at - b.at || a.id - b.id);
+  // the day's reminder: an event later today, said once a session
+  for (const e of cal.events) {
+    if (e.missed || e.done || e.at <= now || g.reminded.has(e.id) || g.night?.id === e.id) continue;
+    if (localDay(e) !== Math.floor((now + e.tz * 60_000) / DAY)) continue;
+    g.reminded.add(e.id);
+    g.say(`Calendrier : ${raidOf(g, e.raidId)?.name ?? e.raidId} ce soir à ${hourText(e.at, e.tz)} (heure réelle).`, 'gold');
+  }
   // (d) the night
   const live = cal.events.find((e) => {
     const raid = raidOf(g, e.raidId);
