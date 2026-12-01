@@ -140,3 +140,8 @@ Part of the simulation's docs (docs/sim.md).
 - **The presence rule of an order** is `available(m)`, the guild window's own state: online, not in a dungeon of their own, not training.
   A member's `craftCds` (game ms left per recipe) loses time in `artisanTick`, whoever is online.
   A member who leaves (`takeOff`, the one path of kick, rejected trial and quit) turns each `cast` or `ready` order of theirs into `back`.
+
+## Presence around a raid night (the guild calendar, #7)
+
+`presence()` keeps online the seated (`seatedNames`) and the busy; beside them it keeps the members of the night's set (`g.night.names`, `sim/calendar.ts`): the members signed up for the event whose window is open (`g.night` is null with no event, so a headless run, whose `g.clock` is 0, plays tick for tick as before).
+No random stream is drawn: the set is a pure function of the roster and the event (`docs/sim/endgame.md`, « The guild calendar »).

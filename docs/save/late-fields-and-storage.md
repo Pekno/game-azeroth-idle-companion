@@ -47,3 +47,7 @@ Part of the save's docs (docs/save.md).
 - **One tab writes the save** (2026-10-25: with the game open in two tabs, each wrote its own hero over the other's, and a reload read whichever wrote last, the other tab's zone): `main.ts` calls `claimSave()` before it reads the save, which posts a claim on a `BroadcastChannel` named after `SAVE_KEY`;
   every other tab of the game, on that claim, writes its last state once (`onSaveLost`, set by `ui/app.ts`), then `writeSave` writes nothing more there (`ownsSave()` false: `pagehide` and the change flags too), its frame loop and keys stop, and the veil says « Partie ouverte ailleurs » (`#elsewhere`) with « Jouer ici » (`#playhere`, a reload: that tab claims it back).
   A tab claimed while it booted (the world loading, the creation screen) shows it at once.
+
+## The guild calendar (#7)
+
+`calendar: { nextId, events }` (`CalendarSave`, the hero's own, beside `raidLocks`; v4, no bump): each event is `{ id, kind: 'raid', raidId, at, tz, weekId, repeat?, done?, missed? }`. `sanitizeCalendar` (`save/sanitize/calendar.ts`, before `sanitizeOuting`) keeps the well-formed ones (whole unique ids, a raid the content has, whole `at` and `tz` within ±900 min), sorted by instant, at most `CONFIG.calendar.maxEvents`, and sets `nextId` above every id; missing or bad: none. The night under way, the reminders and the missed nights are transient, never saved.

@@ -34,7 +34,7 @@ The audits' own measurements were taken on old code; the current numbers are in 
 - **The guild is a list (23 Oct. #5)**: **fixed** by v21 (friends, charter, tiers), v30 (life), v93 (real gear), v104–v106 (mastery, tags, renown, trial, evaluation) and v105 (the two-pane window). 34 level-60 members are recruited in 7–17 h of dungeons at 60; that speed feeds the 60 plateau (G1).
 - **The dungeons all look alike (23 Oct. #6)**: **largely fixed** by v19 (28 real wings), v81 (real trash) and v104 (bosses cast). **Open**: at 60 the wishlist narrows the random dungeon to a single wing (a feral druid ran Scholomance 260 times of 260) and the Dungeon Set comes in ≈ 4 h (the ref reads 4.3 h with the wishlist, 30.5 h without). No issue yet.
 - **The roster is a closed box**: nothing (gold, materials, items) passes from one hero to another, and PvP feeds nothing. **Open**, no issue yet for the roster; PvP is **decided** (world PvP and battlegrounds, to plan: issue #2).
-- **Guild presence around the raid night (23 Oct. question)**: ≈ 60 % online on average, so a 40 guild has ≈ 24 online. **Decided** (11 Nov.): a guild calendar plans the raid and dungeon nights, to plan (issue #32).
+- **Guild presence around the raid night (23 Oct. question)**: ≈ 60 % online on average, so a 40 guild has ≈ 24 online. **Decided** (11 Nov.): a guild calendar plans the raid and dungeon nights, built by the guild calendar (issue #7, the « Calendrier » tab: the signed-up members are online for the night). **Fixed** by this version (the dungeon night is deferred).
 
 ## Economy and sinks
 
