@@ -367,6 +367,35 @@ describe('delivery', () => {
     expect(o.state).toBe('done');
   });
 
+  it('hands a made order over at once during a Town stay, but not with full bags (and says so as text)', () => {
+    const g = alchGuild();
+    potionReagents(g);
+    placeOrder(g, g.members[0].name, POTION);
+    g.zone.phase = 'inn';
+    const o = g.player.craftOrders[0];
+    run(g, 5000, 500);
+    expect(o.state).toBe('done');
+    expect(orderStatus(g, o).note).toBe('');
+    // Full bags: it stays ready and the note says the bag is full.
+    potionReagents(g);
+    placeOrder(g, g.members[1].name, POTION);
+    const o2 = g.player.craftOrders[1];
+    const junk = instantiate(g.content, 'item:2589')!;
+    const fill = (): void => {
+      while (g.player.bag.length < bagRoom(g)) g.player.bag.push({ ...junk, id: `fill:${g.player.bag.length}` });
+    };
+    const reagentIds = new Set(recipeById(g.content, POTION)!.reagents.map((x) => x.item));
+    expect(orderStatus(g, o2).note).toBe('');
+    g.zone.phase = 'inn';
+    fill();
+    const kept = g.player.bag.length;
+    run(g, 5000, 500);
+    expect(o2.state).toBe('ready');
+    expect(g.player.bag.length).toBe(kept);
+    expect(reagentIds.size).toBeGreaterThan(0);
+    expect(orderStatus(g, o2).note).toBe('ton sac est plein');
+  });
+
   it('puts an enchantment on the worn piece, or gives the reagents back when the piece is gone', () => {
     const ENCHANTERS = NAMES.filter((n) => personCrafts(n).includes('enchanting'));
     const mk = () => {

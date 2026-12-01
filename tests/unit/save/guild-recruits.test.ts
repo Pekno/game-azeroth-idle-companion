@@ -1,4 +1,4 @@
-import { personCrafts } from '../../../src/sim/artisans.ts';
+import { initCrafts, personCrafts } from '../../../src/sim/artisans.ts';
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../helpers/content.ts';
 import { sanitizeRoster, sanitizeV4, toSave } from '../../../src/save/migrate.ts';
@@ -26,7 +26,10 @@ describe('the guild’s fields (Phase E, no version bump)', () => {
     const back = toSave(createPlayer(CONTENT, s));
     const { gs: _gs, ...kept } = friend;
     // (Their mastery, from their name, is written at the first save, and the tags of theirs the hero has seen: all of them.)
-    expect(back.guild.members).toEqual([{ ...kept, gear: expect.any(Object), mastery: expect.any(Number), known: ['generous'], ...(personCrafts(friend.name).length ? { crafts: expect.any(Object) } : {}) }]);
+    const probe: { name: string; level: number; crafts?: Record<string, number> } = { name: friend.name, level: friend.level };
+    initCrafts(probe);
+    const wantCrafts = probe.crafts;
+    expect(back.guild.members).toEqual([{ ...kept, gear: expect.any(Object), mastery: expect.any(Number), known: ['generous'], ...(personCrafts(friend.name).length ? { crafts: wantCrafts } : {}) }]);
     expect(Object.keys(back.guild.members[0].gear!).length).toBeGreaterThan(3);
     expect(back.guild).toEqual({ ...s.guild, members: back.guild.members });
     // The second trip keeps the gear as it is.
