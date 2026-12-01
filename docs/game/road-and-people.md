@@ -92,3 +92,5 @@ The game is a **Vite + TypeScript** app (v5), the module port of the v4 single-f
 The v4 prototype stays in `prototype/index.html`, untouched and playable, as a historical reference only (it has its own invented zones and pixel art): don't add features there, and don't bring anything back from it.
 The game UI and all in-game text are in **French**; Classic's own names (zones, monsters, items, quests, the innkeepers' food and drink) stay English, as the dump has no French locale.
 Code, comments and repo docs are in English.
+
+- **Crafts in the guild** (issue #2): a guildmate's professions and the pace at which they improve count when promoting a recruit; see « Guild crafters » in `docs/game/crafting.md`.

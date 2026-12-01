@@ -100,3 +100,11 @@ Part of the UI and rendering docs (docs/ui.md).
   It sits on the right of the screen (left 598 px) so the guild window and the party frames stay visible, apart from the `ui.win` windows;
   it closes with its ×, Escape, `closeAll`, and by itself when the person is gone (checked every 250 ms by `refreshInspect`, which also redraws it when their level or gear changes).
   The guild window's gear score tooltip adds the member's average item level.
+
+- **The « Guilde » tab** (issue #2, `ui/trade-orders.ts`, wired from `ui/trade.ts`; `ui.tradeGuild`, `tradeGuildCraft`, `tradeCrafter`): one more tab after the hero's crafts whenever a roster member has a craft; a hero with no craft lands on it instead of « aucun métier ».
+  It reuses the frame's areas: the head holds « Commandes de guilde », the craft `<select>`, the kind filter and « Commandable seulement »; the list the `guildRecipes` under their kinds, with how many members know each, opening on « Plans à confier… (n) »; the detail the item's or the enchantment's box; the lower box the crafter `<select>` (skill, « en ligne » / « hors ligne » / « recharge 12 h »), the reagents, the cast time and cooldown, the reason « Commander » is refused in red, « Livraison à ta prochaine nuit en ville. », and the orders (« Commandes (n/10) »): recipe, member, « En cours » / « Prête » / « Livrée » / « Annulée », the waiting reason as text (`orderStatus`), « Annuler » or « × ».
+  Buttons: « Suivre » / « Ne plus suivre », « Commander » (« Commander l’enchantement », « Remplacer … »), « Commander encore » to repeat the last delivered one. No fact is in a tooltip alone.
+- **« Plans à confier »** (`tradeView` `'give'`, built like the disenchant view): each recipe item of the bags with its recipe and craft, a `<select>` of who can learn it and « Confier », or the reason nobody can (« Aucun artisan de ta guilde : il faut Forge 280. ») as text; « Recettes » comes back.
+  A member's profile has « Commander… » under « Métiers », which opens the tab with that craft and crafter picked.
+  The emissary's recipe row says « Pour X (Forge 285) : à lui confier… » when a member can learn what the hero cannot.
+  E2E `guild-orders.spec.ts`, screenshots `guild-orders-*.png` at 1152 and 1512.
