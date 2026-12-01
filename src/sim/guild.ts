@@ -152,7 +152,7 @@ function presence(g: Game, dt: number, seats: ReadonlySet<string>): void {
   const r = g.rng.guild;
   const z = g.zone;
   for (const m of [...g.members]) {
-    if (seats.has(m.name) || m.busy) {
+    if (seats.has(m.name) || m.busy || g.night?.names.has(m.name)) {
       m.online = true;
       continue;
     }

@@ -374,6 +374,11 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
     const last = g.run.map.route[g.run.i];
     g.say(`Reprise après ${last?.name ?? 'le dernier boss vaincu'} : ${rr.resumed}/${foughtBosses(raid)} boss déjà vaincus cette semaine.`, 'gold');
   }
+  // A raid started in the night's window is that event's: done, never missed.
+  if (g.night?.raidId === raid.id) {
+    const ev = g.player.calendar.events.find((e) => e.id === g.night!.id);
+    if (ev) { ev.done = true; g.touch('save'); }
+  }
   g.touch('queue', 'party', 'tracker', 'guild', 'pops', 'hud');
   return true;
 }
