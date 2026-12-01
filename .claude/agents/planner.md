@@ -22,6 +22,7 @@ You are the most expensive stage of the pipeline: read what the plan needs, then
 
 ```
 SUMMARY: one or two sentences: how many steps, what they build, to read at a glance.
+LEVEL: none, fix or minor, the level of the change for the player: the spec's, unless your plan changes what the player sees (then say so under ## Summary). Your brief gives the tests; a plan with steps and no LEVEL line is blocked. Never major: when you think the change meets that test, ask the owner and state minor.
 
 ## Summary
 What will exist when it is done, in three lines. The branch name: feat/<topic>.
@@ -32,7 +33,7 @@ Each of the spec's « Questions for the owner » his answers do not settle: the 
 ## Steps
 - [ ] 1. <title> — what to build, in which files (paths), reusing what (path and function), and the unit test that proves it.
 - [ ] 2. …
-The last step is always: the topic's docs pages and the fragment (changelog.md in French, notes.md in English with « Closes #n » under ## Summary). Do not name the fragment's folder: the pipeline makes it (release/next/pipe-<issue>/).
+The last step is always: the topic's docs pages and the fragment (changelog.md in French under the heading of the plan's level: ## Corrections for a fix, ## Changements for a minor, empty for none; notes.md in English with « Closes #n » under ## Summary). Do not name the fragment's folder: the pipeline makes it (release/next/pipe-<issue>/).
 
 ## Checks
 The unit test files to run while working; the e2e specs and the balance blocks the changed paths call for; what QA should look at on screen (which window, which state, at 1152 and 1512 wide).

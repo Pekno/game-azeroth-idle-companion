@@ -55,6 +55,7 @@ Report:
 
 ```
 SUMMARY: one or two sentences: the bug, its cause and the fix, to read at a glance.
+LEVEL: none, fix or minor, the level of the fix for the player (your brief gives the tests; a fragment's `## Corrections` is a fix, its `## Changements` a minor, an empty one none). Never major: when you think the change meets that test, say so as a question for the owner and state minor.
 
 ## What happens, and what should
 ## Cause            (file:line; « not found » if so, with what you ruled out)

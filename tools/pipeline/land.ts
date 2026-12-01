@@ -23,7 +23,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, dirname, join, resolve } from 'node:path';
 import { mainGainedGame, unlinkJunction } from '../workflow/lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { answerOf, baseRunDue, closingBody, commentBody, featureBranch, gatedOf, gatedSha, landOutcome, landStopped, landTitle, latestMarked, localLeft, mergedPr, personaOf, readRetrying, rerunOutcome, tail, touchesGame, workName } from './lib.ts';
+import { answerOf, baseRunDue, closingBody, commentBody, featureBranch, gatedOf, gatedSha, landOutcome, landStopped, landTitle, latestMarked, levelInForce, localLeft, mergedPr, personaOf, readRetrying, rerunOutcome, tail, touchesGame, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { homeDir, hosted, inputs, landWorktree, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -70,8 +70,10 @@ let merged: MergeResult | null = null;
 // Set once `--merge` has run: from its first call on, the landing may hold the land lock (tools/workflow/land-lock.ts), which a stop frees.
 let merging = false;
 const title = landTitle(text.title);
+// The level the owner approved with the plan (`levelInForce`): `land` refuses a fragment whose headings give another. None stated: no flag.
+const level = levelInForce(text.comments.map((c) => c.body));
 /** The land tool on the branch, its arguments as a list: nothing of an issue's text ever meets a shell. */
-const tool = (args: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => run(process.execPath, ['tools/workflow/land.ts', branch, ...(title ? ['--title', title] : []), ...args], rel, env, timeoutMin);
+const tool = (args: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => run(process.execPath, ['tools/workflow/land.ts', branch, ...(title ? ['--title', title] : []), ...(level ? ['--level', level] : []), ...args], rel, env, timeoutMin);
 const git = (args: readonly string[], cwd = rel): Ran => run('git', args, cwd);
 
 function stop(reason: string, r?: Ran): never {

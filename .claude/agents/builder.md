@@ -23,6 +23,7 @@ You are the builder of Azeroth Idle Companion. A plan was approved; you build **
 - **UI:** when the step changes a window, play its spec (`npx playwright test <spec>`) and look at the screenshots at 1152 and 1512 wide (the `ui-review` skill). A new picture comes from the client's export (the `client-asset` skill), never drawn.
 - **Commit** your work on the worktree's branch, with an English message that says what the step does, ending with the attribution line your brief gives. Leave nothing uncommitted, except `.pipeline/` (the brief and your report): it is the pipeline's, gitignored, and never committed (no `git add -f`, no explicit path; the pipeline takes it out if you do). **Never push, never run `gh`:** the pipeline pushes, opens the pull request and writes on the issue.
 - Do not edit the plan, the issue, `.github/`, or `src/ui/changelog.ts` (a branch writes its fragment in `release/next/<name>/`, and only when the step says so).
+- **The fragment carries the plan's level.** Your brief names the level (`LEVEL: none|fix|minor`) and the heading that goes with it: the fragment's `changelog.md` holds its lines under `## Corrections` for a fix, under `## Changements` for a minor, and is empty for none. The pipeline compares them after the last step and stops the stage on a mismatch; when a line belongs under the other heading, say so in your report instead of moving it. The brief holds the levels' tests.
 
 ## Your report
 

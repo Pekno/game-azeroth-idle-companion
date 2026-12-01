@@ -18,11 +18,12 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fanOut } from '../workflow/fanout.ts';
+import { fragmentLevel } from '../workflow/lib.ts';
 import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure, runMeasure } from './measure.ts';
 import { claudeAgent, homeDir, hosted, openWork, ownEnv, SHELL_TOOLS } from './pc.ts';
 import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
+import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -310,6 +311,24 @@ at(issue, 3);
 // 5. The work on GitHub after every run (the next run, a QA, a review are other machines: what is not pushed is lost), then the plan's
 // step ticked (after the push, so a push that fails leaves the step to do again, not ticked and lost); with none left, the draft pull request.
 must('git push', git(['push', '--force-with-lease', '-u', 'origin', `work/${work}`], worktree));
+// The level (the owner's: his /go on the plan approved it): after the last step and after a fix round, the fragment's headings must give
+// the level the plan states. After the push, so a stop leaves the work on GitHub for the fix round; before the tick, so a /go runs the step again.
+// No level stated (a plan approved before levels existed): nothing to compare, and nothing blocks.
+if (!step || steps.filter((s) => !s.done && !isLocalStep(s) && s.n !== step.n).length === 0) {
+  const inForce = levelInForce(text.comments.map((c) => c.body));
+  if (inForce === null) {
+    appendFileSync(handoff, `
+## Pipeline
+
+- No level stated: the fragment's headings decide.
+`);
+  } else {
+    const file = join(worktree, 'release', 'next', work, 'changelog.md');
+    const found = fragmentLevel([{ name: work, changelog: existsSync(file) ? readFileSync(file, 'utf8') : '' }]);
+    const wrong = levelStop(inForce, found);
+    if (wrong) stop(wrong);
+  }
+}
 if (step && planComment) {
   const edited = editComment(String(planComment.id), tickStep(planComment.body, step.n));
   must('ticking the step', { code: edited.ok ? 0 : 1, out: '', err: edited.error });

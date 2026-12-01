@@ -64,7 +64,9 @@ import {
   ledgerWith,
   nowLine,
   personaOf,
+  planLevelFault,
   planOutcome,
+  specLevelNote,
   specOutcome,
   statusBar,
   OUTCOMES,
@@ -842,7 +844,10 @@ function finish(): void {
   // The outcome: what the caller checked itself (the build), the review's own verdict line, or simply that a hand-off was written.
   const given = values.outcome as Outcome | undefined;
   if (given !== undefined && !OUTCOMES.includes(given)) fail(`finish: --outcome is one of ${OUTCOMES.join(', ')}.`);
-  const outcome: Outcome = given ?? (!content ? 'blocked' : p?.kind === 'review' ? verdictOf(content) : p?.kind === 'plan' ? planOutcome(content) : p?.kind === 'spec' ? specOutcome(content) : 'pass');
+  const reported: Outcome = given ?? (!content ? 'blocked' : p?.kind === 'review' ? verdictOf(content) : p?.kind === 'plan' ? planOutcome(content) : p?.kind === 'spec' ? specOutcome(content) : 'pass');
+  // A new plan with steps must state its level (the owner's one approval covers it): the only place a missing level blocks.
+  const fault = p?.kind === 'plan' && given === undefined && reported === 'pass' ? planLevelFault(content) : null;
+  const outcome: Outcome = fault ? 'blocked' : reported;
   // A planner that asks a spike instead of guessing (its file is `## Spike` alone): the spike runs, and the planner again with its
   // report (`afterSpike`). The issue stays at `pipe:plan`. With no spike left, its file is read as its questions, as before.
   const question = p?.kind === 'plan' && outcome === 'question' && !given ? spikeAsked(content) : null;
@@ -869,7 +874,7 @@ function finish(): void {
         bodies: text.comments.map((c) => c.body),
       })
     : null;
-  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}), ...(fault ? { fault } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);
@@ -880,7 +885,7 @@ function finish(): void {
     // A stop on autopilot says that the Game Designer takes it.
     const waiting = e !== null && e.add.includes(CREDITS);
     const auto = !dry && e !== null && !waiting && e.add.some((l) => STOP_LABELS.includes(l)) && autopilotOf(text.labels);
-    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), credit: waiting, foot: footOf(e, undefined, { auto }) }));
+    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), credit: waiting, foot: [specLevelNote(p.kind, outcome, content), footOf(e, undefined, { auto })].filter(Boolean).join('\n\n') }));
   } else console.log(p ? `The ${p.title} wrote nothing to ${out}.` : `The \`${stage}\` stage has no persona yet.`);
   ledger(issue, stage, text, link, outcome);
   // With no report to carry it, what comes next is a comment of its own, and names the run.

@@ -29,6 +29,7 @@ Use these headings, in this order, and leave one out only when it has nothing to
 
 ```
 SUMMARY: one or two sentences: the feature and the questions left for the owner, to read at a glance.
+LEVEL: none, fix or minor, the level of the feature for the player (your brief gives the tests; a fragment's `## Corrections` is a fix, its `## Changements` a minor, an empty one none). Never major: when you think the change meets that test, say so as a question for the owner and state minor.
 
 ## The idea
 Two or three sentences: what the player sees and does, in your words.

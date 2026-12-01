@@ -7,7 +7,7 @@ import * as lib from '../../tools/pipeline/lib.ts';
 import * as auto from '../../tools/pipeline/autopilot.ts';
 import * as spikes from '../../tools/pipeline/spikes.ts';
 import { ADVICE_DIR, ADVICE_ICON, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, CALL_SCORE, composeAdviceBrief, composeRebuttalBrief, disagrees, MAX_ADVISORS, type Opinion, panelText, scoreOf, STANCES, stanceOf } from '../../tools/pipeline/advisors.ts';
-import { assetsSource, copyFromMain } from '../../tools/workflow/lib.ts';
+import { assetsSource, copyFromMain, fragmentLevel } from '../../tools/workflow/lib.ts';
 import {
   adoptable,
   branchOf,
@@ -2781,5 +2781,140 @@ describe('the cut on a runner (pipeline-cut.yml, cut.ts)', () => {
     const editor = pc.slice(pc.indexOf('export function runReleaseEditor'));
     for (const refusal of ['left `<<TITLE>>`', 'wrote no English title', 'touched more than the changelog']) expect(editor, refusal).toContain(refusal);
     expect(lib.cutTitle('v0.197.0: Guild "life" `x`\nsecond line')).toBe("Guild 'life' 'x'");
+  });
+});
+
+describe('every change states its level, from the spec to the fragment (the owner, 2026-12-01)', () => {
+  const root = join(import.meta.dirname, '..', '..');
+  const planOf = (level: string, steps = true): string =>
+    `${mark('plan')}\n**Planner** · plan\n\nSUMMARY: Two steps.\n${level ? `LEVEL: ${level}\n` : ''}\n## Steps\n${steps ? '- [ ] 1. Code\n- [ ] 2. Docs\n' : '(none)\n'}`;
+  const specOf = (level: string): string => `${mark('spec')}\n**Game Designer** · spec\n\nSUMMARY: A feature.\n${level ? `LEVEL: ${level}\n` : ''}\n## The idea\nx\n`;
+  const withComments = (...bodies: string[]): IssueText => ({ number: 9, title: 'T', body: 'B', comments: bodies.map((b, i) => ({ id: String(i + 1), author: 'github-actions', body: b })) });
+
+  it('puts LEVEL_RULE in the refine, the plan, the build and the review briefs', () => {
+    const issue = withComments(specOf('fix'), planOf('fix'));
+    for (const stage of ['refine', 'plan', 'review'] as const) {
+      const p = personaOf(stage, [])!;
+      expect(composeBrief(stage, p, issue, 'Pekno', '', 'out.md')).toContain(lib.LEVEL_RULE);
+    }
+    expect(composeBrief('refine', personaOf('refine', ['bug'])!, issue, 'Pekno', '', 'out.md')).toContain(lib.LEVEL_RULE);
+    expect(composeBuildBrief(issue, { step: null, feedback: '', worktree: 'w', outFile: 'o' })).toContain(lib.LEVEL_RULE);
+    // The spec and the plan are told where the line goes and that a major is the owner's question.
+    const plan = composeBrief('plan', personaOf('plan', [])!, issue, 'Pekno', '', 'out.md');
+    expect(plan).toContain('right after your `SUMMARY:` line');
+    expect(plan).toContain('say so as a question for the owner, and state `minor`');
+    expect(plan).toContain('The spec\'s level is `fix`');
+    expect(composeBrief('plan', personaOf('plan', [])!, withComments(specOf('')), 'Pekno', '', 'out.md')).toContain('The spec states no level');
+  });
+
+  it('tells the builder the plan\'s level and its heading, and the reviewer the errors to catch', () => {
+    const fix = composeBuildBrief(withComments(planOf('fix')), { step: null, feedback: '', worktree: 'w', outFile: 'o' });
+    expect(fix).toContain("The plan's level is `fix`");
+    expect(fix).toContain('`## Corrections`');
+    expect(composeBuildBrief(withComments(planOf('minor')), { step: null, feedback: '', worktree: 'w', outFile: 'o' })).toContain('`## Changements`');
+    expect(composeBuildBrief(withComments(planOf('none')), { step: null, feedback: '', worktree: 'w', outFile: 'o' })).toContain('an empty changelog.md');
+    expect(composeBuildBrief(withComments(planOf('')), { step: null, feedback: '', worktree: 'w', outFile: 'o' })).toContain('No level is stated for this work');
+    const review = composeBrief('review', personaOf('review', [])!, withComments(planOf('minor')), 'Pekno', '', 'out.md');
+    expect(review).toContain("The plan's level is `minor`");
+    expect(review).toContain('a balance change made on purpose, filed as a fix');
+    expect(review).toContain('an empty fragment when the player sees a change');
+    expect(review).toContain('player lines when the level is none');
+  });
+
+  it("shows the level beside the summary in a spec's and a plan's hand-off, and nowhere else", () => {
+    const spec = handoffComment(personaOf('refine', [])!, 'SUMMARY: A feature.\nLEVEL: fix\n\n## The idea\nx', { stage: 'refine', outcome: 'pass' });
+    expect(spec).toContain('> 📝 **Summary:** A feature.');
+    expect(spec).toContain('> 🏷️ **Level:** fix');
+    expect(spec).not.toContain('LEVEL: fix');
+    const plan = handoffComment(personaOf('plan', [])!, 'SUMMARY: Two steps.\nLEVEL: minor\n\n## Steps\n- [ ] 1. a', { stage: 'plan', outcome: 'pass' });
+    expect(plan).toContain('> 🏷️ **Level:** minor');
+    expect(handoffComment(personaOf('build', [])!, 'SUMMARY: Built.\nLEVEL: fix\n', { stage: 'build', outcome: 'pass' })).not.toContain('🏷️');
+    expect(handoffComment(personaOf('plan', [])!, 'SUMMARY: x\n\n## Steps\n- [ ] 1. a', { stage: 'plan', outcome: 'pass' })).not.toContain('🏷️');
+  });
+
+  it("gives the level in force: the latest plan's, else the latest spec's, else null", () => {
+    const of = (...b: string[]) => lib.levelInForce(b);
+    expect(of(specOf('fix'), planOf('minor'))).toBe('minor');
+    expect(of(specOf('fix'))).toBe('fix');
+    expect(of(specOf('fix'), planOf(''))).toBe('fix');
+    expect(of(specOf('none'), planOf('fix'), planOf('minor'))).toBe('minor');
+    expect(of(specOf(''), planOf(''))).toBeNull();
+    expect(of()).toBeNull();
+    // A major is never in force: no persona states it.
+    expect(of(planOf('major'))).toBeNull();
+  });
+
+  it('blocks a new plan with steps and no level, not one that is only questions', () => {
+    expect(lib.planLevelFault(planOf('', true))).toContain('states no level');
+    expect(lib.planLevelFault(planOf('huge', true))).toContain('states no level');
+    expect(lib.planLevelFault(planOf('major', true))).toContain('only the owner does');
+    for (const level of ['none', 'fix', 'minor']) expect(lib.planLevelFault(planOf(level, true))).toBeNull();
+    expect(lib.planLevelFault(planOf('', false))).toBeNull();
+    // The fault blocks the stage with its own words, whatever the outcome the plan had.
+    const at: lib.Report = { stage: 'plan', outcome: 'blocked', fault: lib.planLevelFault(planOf('', true))! };
+    const e = onDone(at, 5, ['pipe:plan'])!;
+    expect(e.add).toContain(BLOCKED);
+    expect(e.comment).toContain('the plan has steps and states no level: add a `LEVEL: none|fix|minor` line right after its `SUMMARY:` line');
+    expect(e.comment).toContain('`/go` reruns the stage');
+    // A plan with its level still goes to the owner.
+    expect(onDone({ stage: 'plan', outcome: 'pass' }, 5, ['pipe:plan'])!.add).toContain('pipe:planned');
+  });
+
+  it("does not block a refine with no level: it says so at the hand-off's foot", () => {
+    const spec = 'SUMMARY: A feature.\n\n## The idea\nx';
+    expect(onDone({ stage: 'refine', outcome: 'pass' }, 5, ['pipe:refine', 'task'])!.add).not.toContain(BLOCKED);
+    expect(lib.specLevelNote('spec', 'pass', spec)).toContain('No `LEVEL:` line');
+    expect(lib.specLevelNote('spec', 'pass', `LEVEL: fix\n${spec}`)).toBeNull();
+    expect(lib.specLevelNote('spec', 'question', spec)).toBeNull();
+    expect(lib.specLevelNote('plan', 'pass', spec)).toBeNull();
+    // A bug's refine too (QA's spec).
+    expect(personaOf('refine', ['bug'])?.kind).toBe('spec');
+  });
+
+  it("checks the fragment's level against the plan's, and skips it when no level is stated", () => {
+    expect(lib.levelStop('fix', 'fix')).toBeNull();
+    expect(lib.levelStop('minor', 'minor')).toBeNull();
+    expect(lib.levelStop('none', 'none')).toBeNull();
+    expect(lib.levelStop(null, 'minor')).toBeNull();
+    expect(lib.levelStop(null, 'none')).toBeNull();
+    // Lines under the other heading.
+    const wrongHeading = lib.levelStop('fix', 'minor')!;
+    expect(wrongHeading).toContain('holds its player lines under `## Changements`');
+    expect(wrongHeading).toContain('the plan states `LEVEL: fix`');
+    expect(wrongHeading).toContain('put the player lines under `## Corrections`');
+    // An empty fragment when the player sees a change, and lines at level none.
+    expect(lib.levelStop('minor', 'none')).toContain('holds no player line');
+    expect(lib.levelStop('none', 'fix')).toContain('the changelog.md stays empty');
+    // What the build reads: fragmentLevel of the work's own changelog.md.
+    expect(fragmentLevel([{ name: 'pipe-9', changelog: '## Corrections\n- Un bug réglé.\n' }])).toBe('fix');
+    expect(fragmentLevel([{ name: 'pipe-9', changelog: '' }])).toBe('none');
+    expect(fragmentLevel([{ name: 'pipe-9', changelog: '- Une nouveauté.\n' }])).toBe('minor');
+    // build.ts reads it after the last step and a fix round, and says what a missing level means.
+    const src = readFileSync(join(root, 'tools', 'pipeline', 'build.ts'), 'utf8');
+    expect(src).toContain('levelStop(inForce, found)');
+    expect(src).toContain("No level stated: the fragment's headings decide.");
+    expect(src).toContain("fragmentLevel([{ name: work, changelog:");
+  });
+
+  it('hands the land tool the level in force, when there is one', () => {
+    const src = readFileSync(join(root, 'tools', 'pipeline', 'land.ts'), 'utf8');
+    expect(src).toContain("...(level ? ['--level', level] : [])");
+    expect(src).toContain('levelInForce(text.comments.map((c) => c.body))');
+  });
+
+  it("keeps the major's test in one place: no agent or skill file restates it, and the five personas name LEVEL:", () => {
+    const major = lib.LEVELS.find((l) => l.id === 'major')!.test;
+    const sentences = [major, major.replace(/\.$/, ''), 'loses something or must act to keep playing'];
+    const files = ['agents', 'skills'].flatMap((d) => {
+      const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
+      return walk(join(root, '.claude', d));
+    });
+    expect(files.length).toBeGreaterThan(10);
+    for (const f of files) for (const s of sentences) expect(readFileSync(f, 'utf8').toLowerCase(), f).not.toContain(s.toLowerCase());
+    for (const name of ['game-designer', 'qa', 'planner', 'builder', 'reviewer', 'release-editor']) {
+      const text = readFileSync(join(root, '.claude', 'agents', `${name}.md`), 'utf8');
+      if (name !== 'release-editor') expect(text, name).toContain('LEVEL:');
+      expect(text, name).toContain('Corrections');
+    }
   });
 });
