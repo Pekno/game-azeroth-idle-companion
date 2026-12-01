@@ -3,6 +3,7 @@ import { CONTENT, saveWith } from './helpers/content.ts';
 import { veteranSave } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
+import { autopilot } from '../../src/sim/headless.ts';
 import { guildStep } from '../../src/sim/guild.ts';
 import { courtBar, poachStep, talkBlock, talkCourted } from '../../src/sim/rivals.ts';
 import type { ClassId, GuildMember, Role } from '../../src/sim/types.ts';
@@ -166,8 +167,29 @@ describe('poaching', () => {
     expect(a.player.guild.courtship).not.toBeNull();
     expect(a.rng.guild.next()).toBe(b.rng.guild.next());
     const c = new Game({ content: CONTENT, seed: 9, save: VETERAN });
-    const d = new Game({ content: CONTENT, seed: 9, save: VETERAN });
+    const fresh = new Game({ content: CONTENT, seed: 9, save: VETERAN });
     for (let i = 0; i < 50; i++) guildStep(c, 1000);
-    expect(c.rng.rivals.next()).toBe(d.rng.rivals.next());
+    expect(c.rng.rivals.next()).toBe(fresh.rng.rivals.next());
+  });
+
+  it('the pilot talks only when the talk can keep the member, and spends nothing otherwise', () => {
+    const run = (loyalty: number) => {
+      const g = game([loyalty]);
+      g.player.gold = 1_000_000;
+      court(g);
+      expect(g.player.guild.courtship).not.toBeNull();
+      autopilot(g);
+      const talked = g.player.guild.courtship?.talked ?? false;
+      poachStep(g, P.decideMs);
+      return { g, talked };
+    };
+    const a = run(25);
+    expect(a.talked).toBe(true);
+    expect(a.g.player.gold).toBe(1_000_000 - P.talkCost);
+    expect(names(a.g)).toContain('M0');
+    const b = run(15);
+    expect(b.talked).toBe(false);
+    expect(b.g.player.gold).toBe(1_000_000);
+    expect(names(b.g)).not.toContain('M0');
   });
 });

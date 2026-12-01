@@ -366,7 +366,7 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
   const court = g.player.guild.courtship;
   if (court && !court.talked) {
     const cm = g.member(court.name);
-    if (cm && cm.loyalty < courtBar(cm) && !talkBlock(g)) send({ type: 'talkCourted' });
+    if (cm && cm.loyalty < courtBar(cm) && cm.loyalty + CONFIG.rivals.poach.talkLoyalty >= courtBar(cm) && !talkBlock(g)) send({ type: 'talkCourted' });
   }
   // A trial is titularised at once (the guild's renown counts only the titularised), and never rejected.
   for (const m of g.members) if (m.trial) send({ type: 'titularise', name: m.name });

@@ -8,6 +8,7 @@ Closes #25
 - (Game Designer, autopilot, #25) Both halves are built; « Lui parler » +10 loyalty for 5 po; the real raid count; the clock is the weeks since founding; no flag for « Première »; the courtship is saved and played while away; no tag on a poached member.
 - Both halves are departures from Classic, with invented numbers (`CONFIG.rivals`); rivals have no attunement, members or doors, so the hero never courts theirs (flavour).
 - The fields live on `SaveV4.guild` (one `courtship` record, one helper sanitizer); poaching draws on `rng.rivals`, forked last, so no other draw moves.
+- The ranking's rows use `data-ksel` (the recruit tab owns `data-rsel`); the hero's row is green, not a gold class. `poachIn` starts at 0 for a new guild (the plan's default), so the first whisper can come on the first tick after the charter.
 - Pace: `top / (1 + i / mid)` bosses a week, ±15 % jitter from the name's hash; ties by the earlier week, then a rival first; « Le laisser » and the rival member count are cut.
 - The end-of-courtship bar is `max(leaveBelow, leaveFloor)`; a `loyal` member is never courted.
 

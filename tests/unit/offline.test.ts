@@ -537,6 +537,7 @@ describe('a rival guild courting in the absence (#25)', () => {
     const { g, report } = absent(1_000_000, 20);
     expect(report.poached.length).toBeLessThanOrEqual(CONFIG.rivals.poach.awayMax);
     expect(report.poached.length + (g.player.guild.courtship ? 1 : 0)).toBeGreaterThanOrEqual(1);
+    expect(report.poached.length).toBeGreaterThanOrEqual(1);
     for (const x of report.poached) expect(x.outcome).toBe('kept');
     expect(g.poachLeft).toBeNull();
   });

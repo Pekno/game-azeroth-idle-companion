@@ -220,7 +220,7 @@ function rankBody(app: App, f: Art): { body: string; foot: string } {
     .join('');
   const { tiers, firsts } = guildTiers(g, sel.name, wk);
   const pane =
-    `<div class="ph">${esc(sel.name)}${sel.hero ? ' (ta guilde)' : ''}</div><div class="pdim">${sel.rank}e de la faction · ${sel.bosses}/${total} boss</div>` +
+    `<div class="ph">${esc(sel.name)}${sel.hero ? ' (ta guilde)' : ''}</div><div class="pdim">${sel.rank === 1 ? "1re" : sel.rank + "e"} de la faction · ${sel.bosses}/${total} boss</div>` +
     tiers
       .map((t) => `<div class="ktier"><span>${esc(t.raid)} ${t.down}/${t.of}</span><span class="bar"><i style="width:${t.of ? (t.down / t.of) * 100 : 0}%;background:#e6a23c"></i></span></div>`)
       .join('') +
