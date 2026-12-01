@@ -80,6 +80,8 @@ export interface OfflineReport {
   reputation: Array<{ id: string; name: string; gained: number; points: number; rank: string; up: boolean }>;
   /** The members who gained levels (the companion on the road with the hero, the others on their own). */
   members: Array<{ name: string; from: number; to: number }>;
+  /** The courtships a rival guild's offer resolved during the absence (at most CONFIG.rivals.poach.awayMax start). */
+  poached: Array<{ name: string; guild: string; outcome: 'left' | 'stayed' | 'kept' }>;
   memberLevels: number;
   /**
    * The gathering professions the hero used or rose in (« Minage 37 → 52 »), each with what it gathered (`gathers`: the
@@ -141,6 +143,7 @@ export interface CatchUpRun {
   /** The level the first dungeon unlocks at (queue.ts firstDungeonLevel): under it the pilot never queues, so no red line in the chat. */
   readonly firstDungeon: number;
   readonly leftQueue: boolean;
+  readonly poached: OfflineReport['poached'];
   readonly before: Snapshot;
   readonly got: Item[];
   deaths: number;
@@ -204,9 +207,11 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   g.takeEvents();
   const leftQueue = !!g.queue;
   if (leftQueue) g.dispatch({ type: 'leaveQueue' });
+  // A rival guild courts at most `awayMax` members in an absence.
+  g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, before: snapshot(g), got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -240,6 +245,9 @@ function count(run: CatchUpRun, e: SimEvent): void {
       else d.names.push({ name: e.dungeon, n: 1 });
       break;
     }
+    case 'poach':
+      run.poached.push({ name: e.name, guild: e.guild, outcome: e.outcome });
+      break;
     case 'rollLapsed':
       run.dungeons.rollsLapsed++;
       break;
@@ -324,6 +332,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
   const g = run.game;
   const p = g.player;
   const b = run.before;
+  g.dispatch({ type: 'poachCap', left: null });
   g.dispatch({ type: 'guildAway', hours: run.played / 3_600_000 });
   p.awayHabit = { ...run.habit };
   g.takeEvents();
@@ -390,6 +399,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     skins: run.skins,
     zone: { from: b.zone, to: p.zone },
     grey: { ...run.grey },
+    poached: run.poached,
     leftQueue: run.leftQueue,
     dungeons: { ...run.dungeons, names: run.dungeons.names.map((x) => ({ ...x })) },
     highlights,

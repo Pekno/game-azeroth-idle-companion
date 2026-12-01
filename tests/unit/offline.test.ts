@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from './helpers/content.ts';
-import { dollOf } from './helpers/gear.ts';
+import { dollOf, veteranSave } from './helpers/gear.ts';
 import { toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
@@ -495,5 +495,46 @@ describe('the guild meanwhile', () => {
     expect(to).toBeGreaterThan(20);
     expect(r.members).toContainEqual({ name: 'Racinelle', from: 18, to });
     expect(r.memberLevels).toBe(to - 18);
+  });
+});
+
+describe('a rival guild courting in the absence (#25)', () => {
+  const H8 = 8 * 3_600_000;
+  const mate = (name: string, loyalty: number): GuildMember => ({
+    name, cls: 'Mage', race: 'humain', gender: 'm', role: 'dps', level: 18, loyalty, gs: 150, xp: 0, traits: [],
+    online: true, nextToggle: 1e12, dkp: 0, pace: 1,
+  });
+  const absent = (gold: number, loyalty: number) => {
+    const g = new Game({ content: CONTENT, seed: 5, save: veteranSave(CONTENT) });
+    Object.assign(g.player.guild, { founded: true, tier: 3, places: 6 });
+    for (let i = 0; i < 4; i++) g.player.guild.members.push(mate(`M${i}`, loyalty + i));
+    g.player.gold = gold;
+    g.settings.invitePolicy = 'none';
+    const report = catchUp(g, H8, { dungeonShare: 0 })!;
+    return { g, report };
+  };
+
+  it('starts at most one courtship and reports every resolved one; the pilot talks with gold', () => {
+    const { g, report } = absent(1_000_000, 20);
+    expect(report.poached.length).toBeLessThanOrEqual(CONFIG.rivals.poach.awayMax);
+    expect(report.poached.length + (g.player.guild.courtship ? 1 : 0)).toBeGreaterThanOrEqual(1);
+    for (const x of report.poached) expect(x.outcome).toBe('kept');
+    expect(g.poachLeft).toBeNull();
+  });
+
+  it('caps the courtships while away and lifts the cap on return', () => {
+    const g = new Game({ content: CONTENT, seed: 5, save: veteranSave(CONTENT) });
+    const run = beginCatchUp(g, H8, { dungeonShare: 0 })!;
+    expect(g.poachLeft).toBe(CONFIG.rivals.poach.awayMax);
+    endCatchUp(run);
+    expect(g.poachLeft).toBeNull();
+  });
+
+  it('with no gold a member under 30 leaves and is reported', () => {
+    const { g, report } = absent(0, 10);
+    const left = report.poached.filter((x) => x.outcome === 'left');
+    expect(left.length).toBe(report.poached.length);
+    expect(left.length).toBeGreaterThanOrEqual(1);
+    for (const x of left) expect(g.member(x.name)).toBeUndefined();
   });
 });

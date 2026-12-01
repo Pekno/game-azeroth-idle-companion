@@ -180,6 +180,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
     const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
     lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
+  for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? `${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : `${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
   if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
