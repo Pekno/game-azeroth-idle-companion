@@ -87,6 +87,17 @@ async function paneHolds(page: Page): Promise<void> {
       const b = el.getBoundingClientRect();
       if (b.width && b.right > r.right + 1) out.push(`${el.className || el.tagName}: ${Math.round(b.right)} ${(el.textContent ?? '').slice(0, 30)}`);
     }
+    const btns = Array.from(pane.querySelectorAll('.calpane button')) as HTMLElement[];
+    const lines = Array.from(pane.querySelectorAll('.calpane .rline, .calpane .rhead, .calpane .rwhy')) as HTMLElement[];
+    for (const l of lines) {
+      if (l.scrollWidth > l.clientWidth + 1 && !l.title) out.push(`wide: ${(l.textContent ?? '').slice(0, 30)}`);
+      const a = l.getBoundingClientRect();
+      for (const bt of btns) {
+        if (l.contains(bt)) continue;
+        const c = bt.getBoundingClientRect();
+        if (a.width && c.width && a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom) out.push(`overlap: ${(l.textContent ?? '').slice(0, 30)} / ${(bt.textContent ?? '').slice(0, 20)}`);
+      }
+    }
     return out;
   });
   expect(bad.length, bad.join('\n')).toBe(1);
@@ -140,7 +151,7 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await win.locator('[data-calrep]').click();
   await expect(win.locator('.calpane')).toContainText('Inscrits attendus : ≈ ');
   const expected = await win.locator('.calpane').innerText().then((t) => /Inscrits attendus :\s*≈ (\d+)\/40/.exec(t)![1]);
-  await shots(page, 'form');
+  await shots(page, 'form', paneHolds);
   await win.locator('[data-calgo]').click();
   await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('MC');
   await expect(win.locator('.calpane')).toContainText(`Inscrits : ≈ ${expected}/40`);
@@ -157,7 +168,7 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await win.locator('[data-calplan]').click();
   await expect(win.locator('[data-calgo]')).toBeDisabled();
   await expect(win.locator('.calpane .rwhy')).toContainText('est verrouillé cette semaine-là');
-  await shots(page, 'refused');
+  await shots(page, 'refused', paneHolds);
   await win.locator('[data-calback]').click();
   await page.evaluate(() => { delete (window as any).__ga.game.player.raidLocks['raid:409']; });
 

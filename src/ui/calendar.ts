@@ -127,14 +127,16 @@ function formPane(app: App, day: string): string {
   const raids = g.content.raids.map((r) => `<option value="${esc(r.id)}"${r.id === f.raid ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
   const hs = hours().map((h) => `<option value="${h}"${h === f.hour ? ' selected' : ''}>${h}</option>`).join('');
   return (
-    `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement</b></div><div class="rline">Type : Raid</div>` +
+    `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement ${REAL}</b></div>` +
+    (raid ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${raid.size}</b></div>` : '') +
+    `<div class="rline">Type : Raid</div>` +
     `<div class="rline"><label>Raid : <select class="sel" id="calraid">${raids}</select></label></div>` +
-    `<div class="rline"><label>Heure : <select class="sel" id="calhour">${hs}</select></label> ${REAL}</div>` +
+    `<div class="rline"><label>Heure : <select class="sel" id="calhour">${hs}</select></label></div>` +
     `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>Répéter chaque semaine</span></div>` +
-    (raid ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${raid.size}</b></div><div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
+    (raid ? `<div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
+    (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
     pin(
       `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>Planifier</button><button class="btn" data-calback>Retour</button></div>` +
-        (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
         foot(app),
     )
   );
