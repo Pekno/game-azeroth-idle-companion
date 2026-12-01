@@ -1,0 +1,188 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/*
+ * The guild calendar: the minimap's clock opens the « Calendrier » tab, a raid night is planned two days ahead (weekly), the form's
+ * expected sign-ups are the pane's, a second Molten Core of the week is refused while its lock is ended, the DKP view, the night's
+ * chat line and prompt, « Plus tard », « Lancer le raid » left in the pane, the missed night and the limit of 4 weeks.
+ * The sim's clock is steered with the `clock` command (a page timer holds it: the UI's own minute tick would move it back to now),
+ * never with Playwright's fake clock, which would freeze the loop. Screenshots land in test-results/screens/, at 1152 and 1512 wide.
+ */
+
+const SHOTS = 'test-results/screens';
+const MC = 'raid:409';
+const HOUR = 3_600_000;
+const DAY = 86_400_000;
+
+const raiderSave = () => ({ v: 4, name: 'Raideuse', race: 'humain', gender: 'f', cls: 'Guerrier', level: 60, xp: 0, zone: 'zone:12', role: 'tank', settings: { autoTravel: true }, savedAt: Date.now() });
+
+async function enter(page: Page): Promise<void> {
+  await page.addInitScript((save) => {
+    if (sessionStorage.getItem('e2e-seeded')) return;
+    localStorage.clear();
+    localStorage.setItem('groupe-aleatoire-v4', JSON.stringify(save));
+    sessionStorage.setItem('e2e-seeded', '1');
+  }, raiderSave());
+  await page.goto('/?seed=42');
+  await expect(async () => {
+    if (await page.locator('#login').isVisible()) await page.keyboard.press('Shift');
+    await expect(page.locator('#charselect')).toBeVisible({ timeout: 400 });
+  }).toPass({ timeout: 90_000, intervals: [100] });
+  if (await page.locator('#notesVeil').isVisible()) await page.keyboard.press('Escape');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#tracker')).toContainText('Quêtes', { timeout: 60_000 });
+}
+
+/** A founded guild of 40 at 60 (as raid.spec's), the raids' quest doors open. */
+const foundGuild = (page: Page) => page.evaluate(() => {
+  const g = (window as any).__ga.game;
+  Object.assign(g.player.guild, { founded: true, tier: 3 });
+  for (let i = 0; i < 39; i++) {
+    const role = i < 6 ? 'tank' : i < 16 ? 'heal' : 'dps';
+    const [cls, race] = role === 'tank' ? ['Guerrier', 'nain'] : role === 'heal' ? ['Prêtre', 'humain'] : ['Mage', 'humain'];
+    g.player.guild.members.push({ name: `Membre${i}`, cls, race, gender: i % 2 ? 'f' : 'm', role, level: 60, loyalty: 60, gs: 1166, xp: 0, traits: [], dkp: 0, pace: 1, online: false, nextToggle: 1e12 });
+  }
+  for (const id of ['dungeon:230', 'dungeon:229:1', 'dungeon:229:2']) g.player.bossKills[id] = g.content.dungeons.find((d: any) => d.id === id).bosses.map(() => 1);
+});
+
+/** Holds the sim's clock at `now` (the UI's minute tick would set the real time back). */
+const steer = (page: Page, now: number) => page.evaluate((now) => {
+  const w = window as any;
+  w.__calNow = now;
+  w.__ga.game.dispatch({ type: 'clock', now });
+  if (!w.__calTimer) w.__calTimer = setInterval(() => w.__ga.game.dispatch({ type: 'clock', now: w.__calNow }), 200);
+}, now);
+
+/** The local day key (« 2026-12-02 ») `n` days from the real now, and that day's local weekday (Monday 0). */
+const dayIn = (page: Page, n: number) => page.evaluate((n) => {
+  const d = new Date(); d.setDate(d.getDate() + n);
+  const p = (x: number) => String(x).padStart(2, '0');
+  return { key: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, wd: (d.getDay() + 6) % 7 };
+}, n);
+
+/** Clicks a day's cell, paging to its month when it is not on the grid. */
+async function pickDay(page: Page, key: string): Promise<void> {
+  const cell = page.locator(`#wGuild [data-calday="${key}"]`);
+  for (let i = 0; i < 3 && !(await cell.count()); i++) await page.locator('#wGuild [data-calmonth="1"]').click();
+  await cell.click();
+}
+
+/** The pane at both widths: a screenshot each, back at 1152 after. */
+async function shots(page: Page, name: string, check?: () => Promise<void>): Promise<void> {
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(250);
+    await check?.();
+    await page.screenshot({ path: `${SHOTS}/31-calendar-${name}-${label}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(250);
+}
+
+/** No cell of the grid is clipped by its list, and the loot rule line can be scrolled to inside the pane. */
+async function layoutHolds(page: Page): Promise<void> {
+  const list = (await page.locator('#glist').boundingBox())!;
+  const cells = page.locator('#wGuild .calc');
+  expect(await cells.count()).toBe(42);
+  for (let i = 0; i < 42; i++) {
+    const b = (await cells.nth(i).boundingBox())!;
+    expect(b.x).toBeGreaterThanOrEqual(list.x - 1);
+    expect(b.x + b.width).toBeLessThanOrEqual(list.x + list.width + 1);
+    expect(b.y).toBeGreaterThanOrEqual(list.y - 1);
+    expect(b.y + b.height).toBeLessThanOrEqual(list.y + list.height + 1);
+  }
+  await page.locator('#glootrule').scrollIntoViewIfNeeded();
+  const pane = (await page.locator('#gpane').boundingBox())!;
+  const rule = (await page.locator('#glootrule').boundingBox())!;
+  expect(rule.y).toBeGreaterThanOrEqual(pane.y - 1);
+  expect(rule.y + rule.height).toBeLessThanOrEqual(pane.y + pane.height + 1);
+}
+
+test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt, a missed night and the limit', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await enter(page);
+  await foundGuild(page);
+  const t0 = Date.now();
+  await steer(page, t0);
+
+  // The minimap's clock opens the guild window on « Calendrier ».
+  await page.locator('#clock').click();
+  const win = page.locator('#wGuild');
+  await expect(win).toBeVisible();
+  await expect(win.locator('.ftitle')).toHaveText('Calendrier');
+  await expect(win.locator('.caltoday')).toContainText('(heure réelle)');
+  await expect(win.locator('.calc')).toHaveCount(42);
+
+  // A day in 2 days, Molten Core at 21:00 every week: the form's expected sign-ups are the pane's.
+  const plan = await dayIn(page, 2);
+  await pickDay(page, plan.key);
+  await expect(win.locator('.calpane')).toContainText('Aucun événement ce jour.');
+  await shots(page, 'empty-day');
+  await win.locator('[data-calplan]').click();
+  await win.locator('#calraid').selectOption(MC);
+  await win.locator('#calhour').selectOption('21:00');
+  await win.locator('[data-calrep]').click();
+  const expected = await win.locator('.calpane').innerText().then((t) => /Inscrits attendus : ≈ (\d+)\/40/.exec(t)![1]);
+  await shots(page, 'form');
+  await win.locator('[data-calgo]').click();
+  await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('MC');
+  await expect(win.locator('.calpane')).toContainText(`Inscrits : ≈ ${expected}/40`);
+  await expect(win.locator('.calpane')).toContainText('Chaque semaine : oui');
+  await expect(win.locator('.calpane')).toContainText('Dans ');
+  await expect(win.locator('.calpane [data-raidgo]')).toHaveCount(0);
+  await shots(page, 'event', layoutHolds);
+
+  // A second Molten Core the same week, its lock ended: « Planifier » is greyed with the reason, in red.
+  const week = await page.evaluate(() => (window as any).__ga.game.player.calendar.events[0].weekId as string);
+  const other = await dayIn(page, plan.wd < 6 ? 3 : 1);
+  await page.evaluate(({ week }) => { (window as any).__ga.game.player.raidLocks['raid:409'] = { weekId: week, down: [], ended: true }; }, { week });
+  await pickDay(page, other.key);
+  await win.locator('[data-calplan]').click();
+  await expect(win.locator('[data-calgo]')).toBeDisabled();
+  await expect(win.locator('.calpane .rwhy')).toContainText('est verrouillé cette semaine-là');
+  await shots(page, 'refused');
+  await win.locator('[data-calback]').click();
+  await page.evaluate(() => { delete (window as any).__ga.game.player.raidLocks['raid:409']; });
+
+  // The DKP view and « Retour ».
+  await win.locator('[data-caldkp]').click();
+  await expect(win.locator('.calpane [data-calback]')).toBeVisible();
+  await shots(page, 'dkp');
+  await win.locator('[data-calback]').click();
+  await expect(win.locator('[data-caldkp]')).toBeVisible();
+
+  // Five minutes before the hour: the gold chat line, then the prompt once the hero is between two steps.
+  const at = await page.evaluate(() => (window as any).__ga.game.player.calendar.events[0].at as number);
+  await steer(page, at - 5 * 60_000);
+  await expect(page.locator('#chatbox')).toContainText('se connectent pour Molten Core');
+  await expect(page.locator('#nightgo')).toBeVisible({ timeout: 90_000 });
+  await expect(page.locator('#pops .nightpop')).toContainText('inscrits sont en ligne');
+  await shots(page, 'prompt');
+  await page.locator('#nightlater').click();
+  await expect(page.locator('#nightgo')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#nightgo')).toHaveCount(0);
+  await pickDay(page, plan.key);
+  await expect(win.locator('.calpane [data-raidgo]')).toBeVisible();
+  await expect(win.locator('.calpane')).toContainText('Inscrits : ');
+  await shots(page, 'night', layoutHolds);
+
+  // Past the window, the raid not launched: « ✗ » on the cell, « Manqué » in the pane.
+  await steer(page, at + 3 * HOUR + 60_000);
+  await expect(win.locator(`.calc[data-calday="${plan.key}"] .cm`)).toHaveText('✗');
+  await win.locator(`[data-calday="${plan.key}"]`).click();
+  await expect(win.locator('.calpane')).toContainText('Manqué');
+  await shots(page, 'missed');
+
+  // The weekly repeat made the next night; a day 5 weeks ahead of the clock is beyond the limit.
+  expect(await page.evaluate(() => (window as any).__ga.game.player.calendar.events.filter((e: any) => !e.missed).length)).toBe(1);
+  const far = await dayIn(page, 3 + 35);
+  await pickDay(page, far.key);
+  await expect(win.locator('.calpane')).toContainText('On planifie jusqu’à 4 semaines à l’avance.');
+  await expect(win.locator('.calpane [data-calplan]')).toHaveCount(0);
+  await shots(page, 'beyond', layoutHolds);
+
+  expect(DAY).toBeGreaterThan(HOUR);
+  expect(errors).toEqual([]);
+});
