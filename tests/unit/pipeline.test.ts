@@ -2645,14 +2645,14 @@ describe('a release already running obeys /stop (#85)', () => {
     expect(src).toMatch(/'pr', 'close', opened/);
     // the guard runs before the --land call, which the guard also protects after CI (RELEASE_GUARD)
     expect(src.indexOf('halt(prNumber)')).toBeLessThan(src.indexOf("tool(['--land', '--stale-exit']"));
-    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    const land = readFileSync(new URL('../../tools/workflow/landing.ts', import.meta.url), 'utf8');
     expect(land.indexOf('RELEASE_GUARD')).toBeLessThan(land.indexOf("'pr', 'merge'"));
   });
   it('a failed label read is retried, never a stop and never a merge', () => {
     let n = 0;
     expect(readRetrying(() => { if (++n < 3) throw new Error('gh down'); return 'ok'; })).toBe('ok');
     expect(() => readRetrying(() => { throw new Error('gh down'); }, 2)).toThrow('gh down');
-    const land = readFileSync(new URL('../../tools/workflow/release.ts', import.meta.url), 'utf8');
+    const land = readFileSync(new URL('../../tools/workflow/landing.ts', import.meta.url), 'utf8');
     expect(land).toMatch(/g\.status !== 0\) fail\(/);
     const guard = readFileSync(new URL('../../tools/pipeline/release-guard.ts', import.meta.url), 'utf8');
     expect(guard).toMatch(/process\.exit\(1\)/);

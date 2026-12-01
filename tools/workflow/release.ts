@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -41,13 +40,9 @@ import {
   TITLE_MARKER,
   upperDrive,
   fetchAssets,
-  checksVerdict,
-  type PrCheck,
-  attempt,
-  followNote,
 } from './lib.ts';
 import { e2eParts, fanOut, resultLines, runParts, unitParts } from './fanout.ts';
-import { freeArgs, LAND_LOCK_REF, landLockDecision, landLockWaitLine, lockMessage, parseLockMessage, parseLsRemote, replaceArgs, takeArgs, type LandHolder } from './land-lock.ts';
+import { createLanding, fail } from './landing.ts';
 import { takeGateLock } from './lock.ts';
 import { RELEASE_REBASE_EXIT, RELEASE_STALE_EXIT, touchesGame } from '../pipeline/lib.ts';
 import { scopeOf } from './scope.ts';
@@ -102,10 +97,6 @@ const { values, positionals } = parseArgs({
 });
 const dry = values['dry-run'] === true;
 
-function fail(msg: string): never {
-  console.error(msg);
-  process.exit(1);
-}
 if (values.help) {
   console.log(USAGE);
   process.exit(0);
@@ -114,27 +105,14 @@ if (values.help) {
 const top = upperDrive(git(['rev-parse', '--show-toplevel']));
 const main = mainCheckout(top);
 const CHANGELOG_PATH = join(top, 'src', 'ui', 'changelog.ts');
+/** `--land --stale-exit` exits with this when its version is stale: the stage then runs `--renumber`, `--renumber --push` and `--land` again. */
+const STALE_EXIT = RELEASE_STALE_EXIT;
+/** `--renumber` exits with this when its rebase on origin/main stopped on a conflict (left in progress: resolve it, then rerun). */
+const REBASE_EXIT = RELEASE_REBASE_EXIT;
 const stateFile = (name: string) => upperDrive(git(['rev-parse', '--path-format=absolute', '--git-path', name], top));
 
-/** Every write to GitHub or to the remote goes through here, so --dry-run can print it instead. */
-function remote(cmd: 'git' | 'gh', args: readonly string[], cwd = top): string {
-  const shown = `${cmd} ${args.map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a)).join(' ')}`;
-  if (dry) {
-    console.log(`[dry-run] ${shown}`);
-    return '';
-  }
-  console.log(`$ ${shown}`);
-  const r = capture(cmd, args, { cwd });
-  if (r.code !== 0) fail(`${shown} failed:\n${r.out}`);
-  return r.out;
-}
-
-/** A read from GitHub (always run). */
-function ghRead(args: readonly string[]): string {
-  const r = capture('gh', args, { cwd: top });
-  if (r.code !== 0) fail(`gh ${args.join(' ')} failed:\n${r.out}`);
-  return r.out;
-}
+/** The land lock, the pull request, the checks and the merge, shared with land.ts (landing.ts). */
+const { remote, ghRead, viewPr, waitChecks, guardStop, takeLandLock, unlock, mergePr, followMain } = createLanding({ top, main, dry, keepLockOnExit: STALE_EXIT });
 
 function writeFile(path: string, text: string): void {
   if (dry) console.log(`[dry-run] write ${path}`);
@@ -400,55 +378,6 @@ function push(state: State, entry: ReturnType<typeof changelogTop>, title: strin
 
 /* ---------- 3. land ---------- */
 
-interface Pr {
-  number: number;
-  title: string;
-  body: string;
-  headRefName: string;
-  state: string;
-  url: string;
-}
-
-/** The pull request of a branch. */
-function viewPr(branch: string): Pr {
-  return JSON.parse(ghRead(['pr', 'view', branch, '--json', 'number,title,body,headRefName,state,url'])) as Pr;
-}
-
-/** Waits for the pull request's CI (and a stop's guard), then reads the checks themselves. */
-function waitChecks(pr: Pr): void {
-  if (dry) {
-    console.log(`[dry-run] gh pr checks ${pr.number} --watch`);
-    return;
-  }
-  // A force-push restarts CI: its checks take a few seconds to show, and « none ran » reads as a failure below.
-  for (let i = 0; i < 30; i++) {
-    const seen = capture('gh', ['pr', 'checks', String(pr.number)], { cwd: top });
-    if (!/no checks reported/i.test(seen.out)) break;
-    sleepMs(10_000);
-  }
-  // The watch only waits: its exit code said « fine » of a cancelled job once (#44), so the checks themselves are read after it.
-  run('gh', ['pr', 'checks', String(pr.number), '--watch'], { cwd: top });
-  const read = spawnSync('gh', ['pr', 'checks', String(pr.number), '--json', 'name,bucket,link'], { cwd: top, encoding: 'utf8' });
-  let checks: PrCheck[] | null = null;
-  try {
-    checks = JSON.parse(read.stdout || '') as PrCheck[];
-  } catch {
-    checks = null;
-  }
-  if (!checks) fail(`The PR's checks could not be read (gh pr checks ${pr.number} --json): ${(read.stderr ?? '').trim().slice(0, 300) || 'no answer'}. Nothing is merged; rerun --land.`);
-  const verdict = checksVerdict(checks);
-  if (!verdict.ok) fail(`${verdict.lines.join('\n')}\nNothing is merged: fix it on the branch (or rerun the check), push, and rerun --land.`);
-  console.log(verdict.lines.join('\n'));
-}
-
-/** The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. RELEASE_GUARD is a command that exits 3 once stopped. */
-function guardStop(): void {
-  if (!process.env.RELEASE_GUARD || dry) return;
-  const g = spawnSync(process.env.RELEASE_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
-  if (g.status === 3) fail('The owner stopped the release (`/stop`) while CI ran. Nothing is merged.');
-  if (g.status !== 0) fail(`The release guard could not tell whether the owner stopped the release (exit ${g.status ?? 'none'}): ${(g.stderr ?? '').trim().slice(0, 300)}. Nothing is merged; rerun --land.`);
-}
-
 async function stage3(branchArg: string | undefined): Promise<void> {
   const t0 = Date.now();
   const branch = branchArg ?? currentBranch(top);
@@ -485,44 +414,8 @@ async function stage3(branchArg: string | undefined): Promise<void> {
   }
   const version = m ? m.version : '';
 
-  // The squash commit carries the whole PR description (the summary, the decisions, the issues it closes), through a
-  // file: `--body-file`, as a long body would not fit a command line.
-  const body = `${pr.body.replace(/\r\n/g, '\n').trim()}\n`;
-  const bodyDir = mkdtempSync(join(tmpdir(), 'ga-merge-'));
-  const bodyFile = join(bodyDir, 'body.md');
-  writeFileSync(bodyFile, body);
-  const mergeArgs = ['pr', 'merge', String(pr.number), '--squash', '--subject', pr.title, '--body-file', bodyFile, '--delete-branch'];
-  if (dry) {
-    console.log(`[dry-run] gh ${mergeArgs.map((a) => (/[\s"]/.test(a) ? JSON.stringify(a) : a)).join(' ')}\n[dry-run] with this body:\n${body}`);
-    rmSync(bodyDir, { recursive: true, force: true });
-  } else {
-    console.log(`$ gh pr merge ${pr.number} --squash --delete-branch (body: ${body.length} characters)`);
-    const r = capture('gh', mergeArgs, { cwd: top });
-    rmSync(bodyDir, { recursive: true, force: true });
-    if (r.code !== 0) {
-      // gh may merge on GitHub and then fail on its local branch switch or delete.
-      const state = (JSON.parse(ghRead(['pr', 'view', String(pr.number), '--json', 'state'])) as { state: string }).state;
-      if (state !== 'MERGED') fail(`gh pr merge failed:\n${r.out}`);
-      console.log(`merged on GitHub; gh said: ${r.out}`);
-    }
-  }
-
-  // The main checkout follows.
-  if (dry) console.log(`[dry-run] (in ${main}) git switch main && git pull --ff-only`);
-  else {
-    // The merge is what counts: a checkout that cannot follow (uncommitted changes the pull would overwrite) is said and skipped (#43).
-    const followed = attempt(() => {
-      if (currentBranch(main) !== 'main') git(['switch', 'main'], main);
-      git(['pull', '--ff-only'], main);
-    });
-    const note = followNote(main, followed);
-    if (note) console.log(note);
-    else {
-      // Git moved the tracked files only: the pictures follow the lock the new main names.
-      if (!fetchAssets(main)) console.log('The client\'s pictures could not be fetched in the main checkout: npm run assets:fetch there.');
-      console.log(`${main} is on main at ${git(['rev-parse', '--short', 'HEAD'], main)}`);
-    }
-  }
+  mergePr(pr);
+  followMain();
 
   if (version === '' || !m) {
     console.log(`\nLanded in ${secs(Date.now() - t0)}, with no version: no tag, no milestone. The decisions are in the PR description and in the squash commit's body (git log).`);
@@ -547,89 +440,6 @@ async function stage3(branchArg: string | undefined): Promise<void> {
   if (ms) remote('gh', ['api', `repos/{owner}/{repo}/milestones/${ms.number}`, '-X', 'PATCH', '-f', 'state=closed']);
   else console.log(`(no milestone ${tag} to close)`);
   console.log(`\nLanded in ${secs(Date.now() - t0)}. The decisions are in the PR description and in the squash commit's body (git log).`);
-}
-
-/* ---------- the land lock (land-lock.ts) ---------- */
-
-/** `--land --stale-exit` exits with this when its version is stale: the stage then runs `--renumber`, `--renumber --push` and `--land` again. */
-const STALE_EXIT = RELEASE_STALE_EXIT;
-/** `--renumber` exits with this when its rebase on origin/main stopped on a conflict (left in progress: resolve it, then rerun). */
-const REBASE_EXIT = RELEASE_REBASE_EXIT;
-
-function sleepMs(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
-
-/** The lock commit this process holds on the remote (its sha), or null. */
-let heldLandLock: string | null = null;
-
-function runUrl(): string {
-  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: id } = process.env;
-  return server && repo && id ? `${server}/${repo}/actions/runs/${id}` : '';
-}
-
-/** What the remote's lock says: its sha (null: no lock) and its holder (null: unreadable). */
-function readLandLock(): { sha: string | null; holder: LandHolder | null } {
-  const sha = parseLsRemote(capture('git', ['ls-remote', 'origin', LAND_LOCK_REF], { cwd: top }).out);
-  if (!sha) return { sha: null, holder: null };
-  const fetched = capture('git', ['fetch', '--quiet', 'origin', LAND_LOCK_REF], { cwd: top });
-  if (fetched.code !== 0 || capture('git', ['rev-parse', 'FETCH_HEAD'], { cwd: top }).out !== sha) return { sha, holder: null };
-  return { sha, holder: parseLockMessage(capture('git', ['log', '-1', '--format=%B', 'FETCH_HEAD'], { cwd: top }).out) };
-}
-
-/** One release lands at a time: waits its turn (saying who holds it), takes the lock, or renews its own from an earlier process. */
-async function takeLandLock(branch: string): Promise<void> {
-  const me: LandHolder = { branch, issue: process.env.PIPE_ISSUE ?? '', run: runUrl(), since: Date.now() };
-  const give = Date.now() + 2 * 45 * 60_000;
-  for (;;) {
-    const { sha, holder } = readLandLock();
-    const act = landLockDecision(sha, holder, me, Date.now());
-    if (act.do === 'wait') {
-      console.log(landLockWaitLine(act.holder, Date.now()));
-      if (dry) return;
-      if (Date.now() > give) fail('The land lock stayed with another release for 90 min: look at refs/locks/release-land (git ls-remote origin), and rerun --land.');
-      sleepMs(30_000);
-      continue;
-    }
-    const commit = dry ? '<lock commit>' : git(['commit-tree', 'HEAD^{tree}', '-m', lockMessage({ ...me, since: Date.now() })], top);
-    const args = act.do === 'take' ? takeArgs(commit) : replaceArgs(commit, sha!);
-    if (dry) {
-      console.log(`[dry-run] git ${args.join(' ')}`);
-      return;
-    }
-    const r = capture('git', args, { cwd: top });
-    if (r.code === 0) {
-      heldLandLock = commit;
-      console.log(act.do === 'take' ? 'land lock taken.' : act.do === 'renew' ? 'land lock renewed (this release already held it).' : `land lock taken over from ${act.holder?.branch ?? 'an unreadable holder'}, past its timeout.`);
-      return;
-    }
-    console.log('land lock: someone else was first; looking again.');
-    sleepMs(2_000);
-  }
-}
-
-/** Frees the lock this process holds (a lease on its own commit: a lock taken over meanwhile is left alone). */
-function freeLandLock(): void {
-  if (!heldLandLock) return;
-  const args = freeArgs(heldLandLock);
-  heldLandLock = null;
-  const r = capture('git', args, { cwd: top });
-  console.log(r.code === 0 ? 'land lock freed.' : `land lock not freed (${r.out.split(/\r?\n/)[0]}): it times out by itself.`);
-}
-// A failure or a stop frees it, but a stale exit keeps it: the next process of the same release goes on from there.
-process.on('exit', (code) => {
-  if (heldLandLock && code !== STALE_EXIT) freeLandLock();
-});
-
-/** `--unlock`: frees the lock when this release's branch holds it (the stage's stop). */
-function unlock(branchArg: string | undefined): void {
-  const branch = branchArg ?? currentBranch(top);
-  const { sha, holder } = readLandLock();
-  if (!sha) return console.log('No land lock.');
-  if (holder?.branch !== branch) return console.log(`The land lock is not ${branch}'s${holder ? ` (${holder.branch} holds it)` : ''}: left alone.`);
-  if (dry) return console.log(`[dry-run] git ${freeArgs(sha).join(' ')}`);
-  heldLandLock = sha;
-  freeLandLock();
 }
 
 /* ---------- renumbering a stale version (#156) ---------- */

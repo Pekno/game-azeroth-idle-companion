@@ -679,7 +679,8 @@ describe('workflow: a pull request merges on its checks, not on the watch (#44)'
   });
 
   it('is what --land reads after the watch, whatever the watch said', () => {
-    const code = readFileSync('tools/workflow/release.ts', 'utf8');
+    // The watch and the merge live in landing.ts, which release.ts and land.ts share.
+    const code = readFileSync('tools/workflow/landing.ts', 'utf8');
     const land = code.slice(code.indexOf("'checks', String(pr.number), '--watch'"));
     expect(land).toContain("'--json', 'name,bucket,link'");
     expect(land.indexOf('checksVerdict(checks)')).toBeLessThan(land.indexOf("'pr', 'merge'"));
@@ -840,9 +841,11 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
   });
 
   it('is what integrate, the batch gate, release --finish and balance:main use in a GitHub job', () => {
-    for (const f of ['tools/workflow/integrate.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts', 'tools/pipeline/gate.ts']) {
+    // integrate's gate lives in gate-run.ts since the land step shares it.
+    for (const f of ['tools/workflow/gate-run.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts', 'tools/pipeline/gate.ts']) {
       const code = readFileSync(f, 'utf8');
       expect(code, f).toContain('fanOut()');
+      if (f.endsWith('gate-run.ts')) expect(readFileSync('tools/workflow/integrate.ts', 'utf8')).toContain('await runGate(');
       // The batch gate runs two trees in one run when main has no base (the batch, and origin/main).
       expect(code, f).toContain(f.endsWith('gate.ts') ? 'runSides(' : 'runParts(');
     }
@@ -881,7 +884,7 @@ describe("workflow: the cache keeps the newest measured commits' base runs (#46)
   });
 
   it('--land follows main inside attempt(): a dirty main checkout is said, not fatal (#43)', () => {
-    const src = readFileSync('tools/workflow/release.ts', 'utf8');
+    const src = readFileSync('tools/workflow/landing.ts', 'utf8');
     expect(src).toMatch(/attempt\(\(\) => \{[^}]*\n[^}]*git\(\['pull', '--ff-only'\], main\)/);
   });
 });
@@ -996,6 +999,8 @@ describe('the land lock (#156)', () => {
 
 describe('release.ts renumbers instead of refusing (#156)', () => {
   const src = readFileSync('tools/workflow/release.ts', 'utf8');
+  // The lock, the merge and the main checkout following live in landing.ts, shared with the landing.
+  const landing = readFileSync('tools/workflow/landing.ts', 'utf8');
   it('no longer tells the session to redo its stages, and reads the bump from the version, not the state file', () => {
     expect(src).not.toContain('redo the release');
     expect(src).not.toMatch(/readState\(\)\.bump/);
@@ -1003,8 +1008,10 @@ describe('release.ts renumbers instead of refusing (#156)', () => {
   });
   it('holds the land lock from the still-next check through the merge, and frees it on any exit but the stale one', () => {
     expect(src.indexOf('await takeLandLock(branch)')).toBeGreaterThan(0);
-    expect(src.indexOf('await takeLandLock(branch)')).toBeLessThan(src.indexOf('const mergeArgs'));
-    expect(src).toMatch(/process\.on\('exit', \(code\) => \{\s*if \(heldLandLock && code !== STALE_EXIT\)/);
+    expect(src.indexOf('await takeLandLock(branch)')).toBeLessThan(src.indexOf('mergePr(pr)'));
+    expect(landing.indexOf('const mergeArgs')).toBeGreaterThan(0);
+    expect(landing).toMatch(/process\.on\('exit', \(code\) => \{\s*if \(heldLandLock && code !== ctx\.keepLockOnExit\)/);
+    expect(src).toContain('keepLockOnExit: STALE_EXIT');
   });
   it('never renames the old milestone: it makes or reuses vNEW and moves the pull request', () => {
     expect(src).not.toMatch(/'-f', 'title=\$\{ms/);
