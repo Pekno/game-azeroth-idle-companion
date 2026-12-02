@@ -109,6 +109,12 @@ describe('workflow scope: examples', () => {
     expect(s.blocks).toEqual([]);
   });
 
+  it('names the zone parts as zone play (src/sim/zone/**)', () => {
+    const s = scopeOf(['src/sim/zone/quests.ts']);
+    expect(s.blocks).toEqual(expect.arrayContaining(['climb', 'zone', 'zone-grouped', 'outing-length', 'zones']));
+    expect(s.e2e).toEqual(expect.arrayContaining(['story-zone', 'story-town', 'quest-group']));
+  });
+
   it('replays rolls and dungeons for the loot sim', () => {
     const s = scopeOf(['src/sim/config/loot.ts']);
     expect(s.blocks).toEqual(['rolls', 'dungeons', 'climb']);

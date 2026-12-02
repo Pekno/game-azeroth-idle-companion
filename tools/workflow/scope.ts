@@ -175,7 +175,7 @@ export const SCOPE: readonly ScopeRule[] = [
     why: 'the hero, the genre numbers (XP curve, levels, stats), classes and races: the 1→60 climb’s pace',
   },
   {
-    paths: ['src/sim/zone.ts', 'src/sim/road.ts', 'src/sim/explore.ts', 'src/sim/map.ts', 'src/sim/quests.ts', 'src/sim/quest-items.ts', 'src/sim/quest-group.ts', 'src/sim/travel-memo.ts', 'src/sim/quest-text.ts', 'src/sim/turnin.ts', 'src/sim/config/zone.ts', 'src/sim/config/explore.ts'],
+    paths: ['src/sim/zone.ts', 'src/sim/zone/**', 'src/sim/road.ts', 'src/sim/explore.ts', 'src/sim/map.ts', 'src/sim/quests.ts', 'src/sim/quest-items.ts', 'src/sim/quest-group.ts', 'src/sim/travel-memo.ts', 'src/sim/quest-text.ts', 'src/sim/turnin.ts', 'src/sim/config/zone.ts', 'src/sim/config/explore.ts'],
     e2e: ['story-zone', 'story-town', 'quest-group'],
     blocks: ['zone', 'zone-grouped', 'outing-length', 'zones', 'climb'],
     why: 'zone play: the road, outings, quests and their turn-ins, what the 1→60 climb is made of',
