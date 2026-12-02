@@ -17,7 +17,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { carriedIssues, foldNotes, parseVersionSubject } from '../workflow/lib.ts';
 import { cutArgs, cutDraftFacts, cutResume, cutSummary, flag, foldedFromDiff, landedSection, nothingToCut, tail } from './lib.ts';
-import { homeDir, hosted, must, ownEnv, type Ran, releaseEnv, run, runReleaseEditor, takeReleaseToken } from './pc.ts';
+import { homeDir, hosted, must, ownEnv, type Ran, releaseEnv, run, runLive, runReleaseEditor, takeReleaseToken } from './pc.ts';
 
 // First thing: the owner's token leaves the environment, so nothing started below (the gate, the editor) inherits it.
 const ownerToken = takeReleaseToken();
@@ -49,7 +49,7 @@ const stop = (why: string, r?: Ran): never => {
 if (!pushEnv) stop('the repository secret `PIPELINE_TOKEN` is not set (a fine-grained personal token of the owner: contents, pull requests and issues, read and write). A pull request or a merge made by the job\'s own token starts no CI and no tag, so a cut does not start without it. Nothing was done.');
 
 /** The release tool, its arguments as a list. */
-const tool = (a: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => run(process.execPath, ['tools/workflow/release.ts', ...a, ...(dry && !a.includes('--dry-run') ? ['--dry-run'] : [])], home, env, timeoutMin);
+const tool = (a: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => runLive(`release ${a.filter((x) => x.startsWith('--')).join(' ') || '(the draft)'}`, process.execPath, ['tools/workflow/release.ts', ...a, ...(dry && !a.includes('--dry-run') ? ['--dry-run'] : [])], home, env, timeoutMin);
 const git = (a: readonly string[]): Ran => run('git', a, home);
 /** What a dry run's call printed, kept for the summary (a dry run's later calls may refuse: the draft was never written). */
 const printed = (what: string, r: Ran): void => {

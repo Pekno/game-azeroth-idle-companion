@@ -20,7 +20,7 @@ import { parseArgs } from 'node:util';
 import { fanOut } from '../workflow/fanout.ts';
 import { fragmentLevel } from '../workflow/lib.ts';
 import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure, runMeasure } from './measure.ts';
-import { claudeAgent, homeDir, hosted, openWork, ownEnv, SHELL_TOOLS } from './pc.ts';
+import { claudeAgent, homeDir, hosted, npmLive, openWork, ownEnv, SHELL_TOOLS } from './pc.ts';
 import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
@@ -51,12 +51,6 @@ interface Ran {
 function run(cmd: string, args: readonly string[], cwd = home, env: NodeJS.ProcessEnv = process.env, timeoutMin = 10): Ran {
   const r = spawnSync(cmd, args, { cwd, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: timeoutMin * 60_000 });
   return { code: r.status ?? 1, out: r.stdout ?? '', err: (r.stderr ?? '') + (r.error ? String(r.error) : '') };
-}
-
-/** npm is a `.cmd` on Windows, which only a shell runs; its arguments here are fixed words, never text from an issue. */
-function npm(args: readonly string[], cwd: string, timeoutMin: number): Ran {
-  const r = spawnSync(`npm ${args.join(' ')}`, { cwd, shell: true, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: timeoutMin * 60_000 });
-  return { code: r.status ?? 1, out: r.stdout ?? '', err: r.stderr ?? '' };
 }
 
 /**
@@ -294,7 +288,7 @@ if (strayed.length > 0) {
   notes.push(`The builder committed ${strayed.map((f) => `\`${f}\``).join(', ')}, which belongs to the pipeline: taken out in a commit of the pipeline's own (\`git rm --cached\`).`);
 }
 if (must('git status', git(['status', '--porcelain'], worktree)) !== '') stop('the builder left changes uncommitted in its worktree.');
-const check = npm(['run', 'check'], worktree, 15);
+const check = npmLive('check (tsc, both configs)', ['run', 'check'], worktree, 15);
 if (check.code !== 0) stop(`\`npm run check\` fails after the builder's commit:\n\n~~~~~\n${(check.out + check.err).trim().slice(-1500)}\n~~~~~`);
 if (!existsSync(handoff)) writeFileSync(handoff, 'SUMMARY: The builder committed its work and wrote no report.\n');
 if (refused) notes.push(`The builder asked for a measure after its ${MEASURE_ROUNDS} of this run: not run.`);

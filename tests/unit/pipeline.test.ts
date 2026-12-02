@@ -994,7 +994,7 @@ describe('the pipeline: the build and the review', () => {
     expect(local).not.toContain('--outcome blocked');
     // The landing drives the repo's own land tool with the title as an argument, never through a shell.
     const landing = readFileSync(join(import.meta.dirname, '..', '..', 'tools', 'pipeline', 'land.ts'), 'utf8');
-    expect(landing).toContain("run(process.execPath, ['tools/workflow/land.ts', branch,");
+    expect(landing).toContain("process.execPath, ['tools/workflow/land.ts', branch,");
     for (const step of ["'--gate-only'", "tool(['--push']", 'const MERGE = [', "'--catch-up'", "'--unlock'"]) expect(landing, step).toContain(step);
     expect(local).toContain('timeout-minutes: 360');
     // The inputs reach the scripts through the environment, whatever the shell does with an empty argument.

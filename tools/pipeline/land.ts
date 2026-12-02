@@ -18,14 +18,13 @@
  *   6. `stage.ts finish`: the note on the issue, the ledger's row, the slot freed.
  * What landed is read from GitHub, not from an exit code. A failure at any step stops the stage with what failed and where it was left.
  */
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { mainGainedGame, unlinkJunction } from '../workflow/lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { answerOf, baseRunDue, closingBody, commentBody, featureBranch, gatedOf, gatedSha, landOutcome, landStopped, landTitle, latestMarked, levelInForce, localLeft, mergedPr, personaOf, readRetrying, rerunOutcome, tail, touchesGame, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
-import { homeDir, hosted, inputs, landWorktree, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, resolveRebase, restoreBranch, run, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
+import { homeDir, hosted, inputs, landWorktree, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, npmLive, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, resolveRebase, restoreBranch, run, runLive, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
 // First thing: the owner's token leaves the environment, so nothing started below (the checks, the tests, an agent) inherits it.
 const ownerToken = takeReleaseToken();
@@ -73,7 +72,7 @@ const title = landTitle(text.title);
 // The level the owner approved with the plan (`levelInForce`): `land` refuses a fragment whose headings give another. None stated: no flag.
 const level = levelInForce(text.comments.map((c) => c.body));
 /** The land tool on the branch, its arguments as a list: nothing of an issue's text ever meets a shell. */
-const tool = (args: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => run(process.execPath, ['tools/workflow/land.ts', branch, ...(title ? ['--title', title] : []), ...(level ? ['--level', level] : []), ...args], rel, env, timeoutMin);
+const tool = (args: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => runLive(`land ${args.filter((x) => x.startsWith('--')).join(' ')}`, process.execPath, ['tools/workflow/land.ts', branch, ...(title ? ['--title', title] : []), ...(level ? ['--level', level] : []), ...args], rel, env, timeoutMin);
 const git = (args: readonly string[], cwd = rel): Ran => run('git', args, cwd);
 
 function stop(reason: string, r?: Ran): never {
@@ -288,8 +287,8 @@ git(['branch', '-D', branch], home);
 if (baseRunDue(mergeOut)) {
   at(issue, 5, 'base run (`balance:main`, under the gate lock)');
   // On a hosted runner (4 cores) the climb takes about an hour; the file lands in `local/workflow/`, which the workflow caches for the next jobs.
-  const base = spawnSync('npm run balance:main', { cwd: main, shell: true, encoding: 'utf8', timeout: (hosted() ? 150 : 30) * 60_000 });
-  steps.push(base.status === 0 ? 'base run measured' : 'base run NOT measured (run `npm run balance:main`)');
+  const base = npmLive('balance:main (the base run on main)', ['run', 'balance:main'], main, hosted() ? 150 : 30);
+  steps.push(base.code === 0 ? 'base run measured' : 'base run NOT measured (run `npm run balance:main`)');
 } else steps.push("no base run: the landing's plan held no block `balance:main` measures");
 
 // 6. The note, the ledger, the slot.

@@ -18,7 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, join } from 'node:path';
 import { answerOf, gatedMark, handoffSteps, composeBrief, composeQaBrief, featureBranch, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
+import { claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npmLive, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
 
 const home = homeDir();
 const stage = process.env.PIPE_STAGE === 'refine' ? 'refine' : process.env.PIPE_STAGE === 'plan' ? 'plan' : 'qa';
@@ -99,7 +99,7 @@ begin(issue, 'qa', [
 // 1. The gates.
 const integrate = ['run', 'integrate', '--', `work/${work}`, '--into', branch];
 console.log(`The gates: integrate work/${work} into ${branch}.`);
-let gates = npm(integrate, worktree, 75);
+let gates = npmLive('The gates (integrate)', integrate, worktree, 75);
 let merged: MergeResult | null = null;
 // The rebase on the feature stopped on a conflict: the merge agent resolves it, then the gates run again (they skip the rebase).
 if (gates.code !== 0 && rebaseStopped(worktree)) {
@@ -115,7 +115,7 @@ if (gates.code !== 0 && rebaseStopped(worktree)) {
     writeFileSync(handoff, `VERDICT: ${ask ? 'question' : 'changes'}\nSUMMARY: The rebase of the work on \`${branch}\` stopped on a conflict the merge agent did not resolve${ask ? ': it asks the owner first' : ''}.${mergeSection(merged)}\n${how}\n`);
     finish('blocked');
   }
-  gates = npm(integrate, worktree, 75);
+  gates = npmLive('The gates again, after the merge agent', integrate, worktree, 75);
 }
 writeFileSync(gatesLog, `${gates.out}\n${gates.err}`);
 console.log(tail(gates.out, 3000));

@@ -6,8 +6,10 @@
  * `origin` here, and nothing is assumed to survive but what was pushed.
  */
 import { spawnSync } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { fetchAssets, junction } from '../workflow/lib.ts';
 import { agentEnded, agentStarted } from './progress.ts';
 import { composeMergeBrief, cutTitle, featureOfMessage, foreignIssue, fragmentSubject, trustedComments, type IssueText, latestMarked, MERGER, type MergeSide, type Persona, RELEASE_EDITOR, verdictOf, workName } from './lib.ts';
@@ -29,6 +31,39 @@ export function npm(args: readonly string[], cwd: string, timeoutMin: number): R
   const r = spawnSync(`npm ${args.join(' ')}`, { cwd, shell: true, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: timeoutMin * 60_000 });
   return { code: r.status ?? 1, out: r.stdout ?? '', err: (r.stderr ?? '') + (r.error ? String(r.error) : '') };
 }
+
+const TEE = join(dirname(fileURLToPath(import.meta.url)), 'tee.ts');
+
+/** What a live run is, beyond the program: a shell command line (npm), or a persona whose stream goes to a file. */
+export interface LiveOptions {
+  shell?: boolean;
+  agent?: { stream: string; who: string };
+}
+
+/**
+ * Runs a program as `run` does, with its output shown in the log as it comes (`tee.ts`) under a line that names the step, and a
+ * closing line with its exit code and how long it took. On a GitHub job the lines between are a group of the log, open while it runs.
+ * For anything that takes more than a few seconds: a tool, a gate, a persona.
+ */
+export function runLive(label: string, cmd: string, args: readonly string[], cwd: string, env: NodeJS.ProcessEnv = process.env, timeoutMin = 10, o: LiveOptions = {}): Ran {
+  const dir = mkdtempSync(join(tmpdir(), 'ga-live-'));
+  const [out, err] = [join(dir, 'out'), join(dir, 'err')];
+  const began = Date.now();
+  const actions = !!process.env.GITHUB_ACTIONS;
+  console.log(`${actions ? '::group::' : '=== '}${label} (${new Date(began).toISOString().slice(11, 19)} UTC, limit ${timeoutMin} min)`);
+  const own = [...(o.shell ? ['--shell'] : []), ...(o.agent ? ['--agent', o.agent.stream, o.agent.who] : [])];
+  const r = spawnSync(process.execPath, [TEE, out, err, ...own, '--', cmd, ...args], { cwd, env, stdio: 'inherit', timeout: timeoutMin * 60_000 });
+  const read = (f: string): string => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+  const ran: Ran = { code: r.status ?? 1, out: read(out), err: read(err) + (r.error ? String(r.error) : '') };
+  rmSync(dir, { recursive: true, force: true });
+  if (actions) console.log('::endgroup::');
+  const s = Math.round((Date.now() - began) / 1000);
+  console.log(`${label}: exit ${ran.code} after ${s < 90 ? `${s} s` : `${Math.round(s / 60)} min`}${r.error ? ` (${String(r.error).slice(0, 120)})` : ''}.`);
+  return ran;
+}
+
+/** `npm` with its output shown as it comes (`runLive`). */
+export const npmLive = (label: string, args: readonly string[], cwd: string, timeoutMin: number): Ran => runLive(label, 'npm', args, cwd, process.env, timeoutMin, { shell: true });
 
 export function must(what: string, r: Ran): string {
   if (r.code !== 0) {
@@ -314,7 +349,6 @@ export function claudeAgent(home: string, cwd: string, p: Persona, tools: string
   const stream = join(cwd, '.pipeline', `${p.agent}-stream.jsonl`);
   mkdirSync(dirname(stream), { recursive: true });
   const issue = Number(process.env.PIPE_PROGRESS_ISSUE);
-  const fd = openSync(stream, 'w');
   if (issue > 0) agentStarted(issue, p.title, stream);
   const args = [
       '-p',
@@ -339,10 +373,10 @@ export function claudeAgent(home: string, cwd: string, p: Persona, tools: string
       '--disallowedTools',
       ...toolsFor(['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh:*)', 'PowerShell(gh:*)', 'Agent', ...deny]),
     ];
-  const s = spawnSync('claude', args, { cwd, env, stdio: ['ignore', fd, 'pipe'], encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: timeoutMin * 60_000 });
-  closeSync(fd);
+  // Its messages go to the stream file; the log gets a line a minute (its turns, what it is doing) instead of a silent step.
+  const s = runLive(`The ${p.title} (${p.model}, at most ${p.turns} turns)`, 'claude', args, cwd, env, timeoutMin, { agent: { stream, who: p.title } });
   if (issue > 0) agentEnded(issue);
-  const r: Ran = { code: s.status ?? 1, out: resultOf(existsSync(stream) ? readFileSync(stream, 'utf8') : ''), err: (s.stderr ?? '') + (s.error ? String(s.error) : '') };
+  const r: Ran = { code: s.code, out: resultOf(existsSync(stream) ? readFileSync(stream, 'utf8') : ''), err: s.err };
   let result: { is_error?: boolean; subtype?: string; result?: string } = {};
   try {
     result = JSON.parse(r.out) as typeof result;
