@@ -9,7 +9,7 @@ import { questsFor } from '../quests.ts';
 import { rewardBlock, takeBlock, wantsQuestItem } from '../quest-items.ts';
 import { Rng } from '../rng.ts';
 import type { Mate } from '../types.ts';
-import { late } from './late.ts';
+import { stepDone, markStep, afterStep } from './step.ts';
 import { acceptInvite } from './invite.ts';
 import { eligibleMobs, encounterWeight } from './mobs.ts';
 import { putOff, putOffTask, questDone, startTurnIn, objectDone, takeQuest } from './quests.ts';
@@ -18,9 +18,6 @@ import type { EventKind, Pickup } from './types.ts';
 
 const Z = CONFIG.zone;
 const O = Z.objectives;
-const stepDone: typeof late.stepDone = (...a) => late.stepDone(...a);
-const markStep: typeof late.markStep = (...a) => late.markStep(...a);
-const afterStep: typeof late.afterStep = (...a) => late.afterStep(...a);
 
 /** The stranger rolled: who they are and how many quests they would stay for (the draws startEvent makes, in their order). Writes nothing to the game. */
 function strangerRoll(g: Game, r: Rng, dry = false): { mate: Mate; questsLeft: number } {

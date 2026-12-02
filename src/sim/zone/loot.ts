@@ -15,14 +15,13 @@ import { canWear, isCosmetic } from '../items.ts';
 import { mateTalents } from '../talents.ts';
 import { listSegs, msg } from '../text.ts';
 import type { Item, Mate, Trait } from '../types.ts';
-import { late } from './late.ts';
+import { afterStep } from './step.ts';
 import { nextLine, questItemsSaid, startTurnIn } from './quests.ts';
 import type { Pickup } from './types.ts';
 import { startGather, restOrWait } from './cast.ts';
 import { zoneLeave } from './invite.ts';
 
 const Z = CONFIG.zone;
-const afterStep: typeof late.afterStep = (...a) => late.afterStep(...a);
 
 /**
  * One kill's worth of a monster's loot table. Its quest rows drop (Classic's rule) while the hero holds a quest that still needs
