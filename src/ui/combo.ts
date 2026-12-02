@@ -49,7 +49,14 @@ function shownFoe(app: App): string | null {
   }
   const ids = g.mode === 'zone' ? g.zone.fight?.foeIds : g.mode === 'dungeon' ? g.run?.fight?.foeIds : undefined;
   if (!ids?.length) return null;
-  return ids[front && front.i < ids.length ? front.i : 0];
+  return ids[g.mode === 'dungeon' ? heroFoeIndex(g, ids) ?? (front && front.i < ids.length ? front.i : 0) : front && front.i < ids.length ? front.i : 0];
+}
+
+/** The foe the hero's own unit has targeted, as its place among `ids` (a fight's foeIds), or null: none, or one of another fight. The target frame follows it before the choreography's `front`. */
+export function heroFoeIndex(g: App['game'], ids: readonly string[]): number | null {
+  const t = liveFight(g)?.units.get(HERO_ID)?.target;
+  const i = t ? ids.indexOf(t) : -1;
+  return i < 0 ? null : i;
 }
 
 /** The points the hero holds on the foe the frame shows (0 with no fight, no target or none held). */

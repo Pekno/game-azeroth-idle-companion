@@ -46,7 +46,7 @@ import { applyPosture, approachK, beastFormSpell, formOfSpell, holdMsOf, posture
 import { stonePockets } from './stones.ts';
 import { castCostPct, nextUtility, utilityOf, UTILITIES, type UtilityPick } from './uses.ts';
 import { isRareRank, rareKilled, rareUp } from './rares.ts';
-import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, farDamageAt, mealBill, mealBite, noMeal, outingLength, mealKinds, pickedTier, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type Meal, type SupplyBought } from './road.ts';
+import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, farDamageAt, mateBite, mateEats, mealBill, mealBite, noMeal, outingLength, mealKinds, pickedTier, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type Meal, type SupplyBought } from './road.ts';
 import { Rng } from './rng.ts';
 import { chestCoins, durOf, hasDurability, hasMana, mobXp, questLevelK, questXpBase, roundQuestXp } from './scale.ts';
 import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands } from './text.ts';
@@ -2234,6 +2234,8 @@ function startMeal(g: Game, below: number, lead: string, only?: MealKind): void 
   // A partner druid who drinks leaves their form too, and pays for it again when the rest ends.
   for (const m of g.group) if (!m.me && m.mana < below && beastFormSpell(g.content, m.cls, m.role, m.level ?? p.level, mateTalents(g, m))) m.drank = true;
   z.meal = meal;
+  // The partners sit down by the same rules, from their own stock.
+  for (const m of g.group) if (!m.me) mateEats(g, m, below);
   z.phase = 'rest';
   z.t = 0;
   z.walkFrom = 0;
@@ -2890,6 +2892,8 @@ function innStep(g: Game, dt: number): void {
     g.group.forEach((m) => {
       m.hp = 100;
       m.mana = 100;
+      // The innkeeper fills the partners' stock again (free: they are not the hero's purse).
+      delete m.stock;
     });
     petFull(g);
     // A trip asked during the night: from the inn's door to the flight master, no second hearthstone and no walk back
@@ -3438,8 +3442,8 @@ export function zoneStep(g: Game, dt: number): void {
       if (!g.loot) lootDone(g);
       break;
     case 'rest': {
-      // Partners eat their own; the hero recovers what the units eaten still have, at their rate, and the natural rest
-      // always (the racial trait speeds both, not the points).
+      // Everyone recovers what the units they ate still have, at their tier's rate, and the natural rest always (the racial
+      // trait speeds the hero's, not the points); a partner out of stock recovers at the natural rest alone. The pets heal at `fast`.
       const s = dt / 1000;
       const fast = s * Z.rest.perSecond;
       const perk = perkK(g.hero, 'rest');
@@ -3453,8 +3457,9 @@ export function zoneStep(g: Game, dt: number): void {
           m.hp = Math.min(100, m.hp + food + slow);
           m.mana = Math.min(100, m.mana + take('drink') + slow);
         } else {
-          m.hp = Math.min(100, m.hp + fast);
-          m.mana = Math.min(100, m.mana + fast);
+          const bite = mateBite(g, m, s);
+          m.hp = Math.min(100, m.hp + bite.hp);
+          m.mana = Math.min(100, m.mana + bite.mana);
         }
       });
       if (g.group.every((m) => m.hp >= 99.5 && m.mana >= 99.5) && petsFull(g)) {
@@ -3463,6 +3468,7 @@ export function zoneStep(g: Game, dt: number): void {
         z.t = z.walkFrom;
         z.walkFrom = 0;
         z.meal = noMeal();
+        for (const m of g.group) delete m.meal;
         for (const m of g.group) {
           if (!m.drank) continue;
           delete m.drank;

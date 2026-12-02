@@ -11,12 +11,12 @@ import { beastId, petOf } from './pet.ts';
 import { heroShown } from './mate-gear.ts';
 import { activePosture } from './posture.ts';
 import { applyPerks, foeId, HERO_ID, heroUnitOf } from './combat-party.ts';
-import { hasDurability, hasMana, heroSheet, itemRepairCost, tierHeal, tierPrice, tierSeconds } from './scale.ts';
+import { classPools, hasDurability, hasMana, heroSheet, itemRepairCost, tierHeal, tierPrice, tierSeconds } from './scale.ts';
 import { typicalFoe } from './zone.ts';
 import { carriedConjure, conjures, tapsMana } from './uses.ts';
 import { clamp, commaSegs, money, msg, type Seg } from './text.ts';
 import { itemCount, removeItems } from './player.ts';
-import { POTION_KINDS, SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
+import { POTION_KINDS, SUPPLY_KINDS, type Item, type Mate, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 
 /*
  * What the hero takes on the road: how far an outing goes, the food, drink, healing and mana potions in the bag (one tier
@@ -304,15 +304,20 @@ const R = CONFIG.zone.rest;
  * #136): the hero as the fight builds them, their talents' life and mana in (mate-gear.ts heroShown), not the bare sheet's.
  * Null without mana (a class without a mana pool).
  */
-export function supplyPoints(g: Game, kind: MealKind): number | null {
+export function supplyPoints(g: Game, kind: MealKind, who?: Mate): number | null {
+  if (who && !who.me) {
+    const pools = classPools(g.content, who.cls, who.level ?? g.player.level);
+    const v = kind === 'food' ? pools.hp : pools.mana;
+    return v && v > 0 ? v : null;
+  }
   const shown = heroShown(g.content, g.player);
   const v = kind === 'food' ? shown.stats.hpMax : heroSheet(g.content, g.player).mana === null ? null : shown.manaMax;
   return v && v > 0 ? v : null;
 }
 
 /** What one unit of a tier gives back, in percent of the hero's life (food) or mana (drink): its points over theirs. */
-export function supplyShare(g: Game, kind: MealKind, tier: SupplyTier): number {
-  const pts = supplyPoints(g, kind);
+export function supplyShare(g: Game, kind: MealKind, tier: SupplyTier, who?: Mate): number {
+  const pts = supplyPoints(g, kind, who);
   return pts ? (tierHeal(kind, tier) / pts) * 100 : 100;
 }
 
@@ -320,8 +325,8 @@ export function supplyShare(g: Game, kind: MealKind, tier: SupplyTier): number {
  * How fast a tier gives its points back during a meal, in percent a second (before the racial trait): the genre's rate,
  * its points over its seconds, against the hero's life or mana, × CONFIG.zone.rest.mealK; `natural` comes on top.
  */
-export function supplyRate(g: Game, kind: MealKind, tier: SupplyTier): number {
-  const pts = supplyPoints(g, kind);
+export function supplyRate(g: Game, kind: MealKind, tier: SupplyTier, who?: Mate): number {
+  const pts = supplyPoints(g, kind, who);
   return pts ? (tierHeal(kind, tier) / tierSeconds(tier) / pts) * 100 * R.mealK : R.perSecond;
 }
 
@@ -343,20 +348,48 @@ export const noMeal = (): Meal => ({ food: { left: 0, rate: 0 }, drink: { left: 
  * life and mana stand (`from`): one unit, a second when the first won't take them back over rest.eatBelow. Returns the
  * meal under way and what was eaten, for the chat line (« Tough Jerky ×2 (encore 3) »).
  */
-export function eatSupplies(g: Game, kinds: Readonly<Record<MealKind, boolean>>, from: Readonly<Record<MealKind, number>>): { meal: Meal; eaten: Seg[][] } {
-  const p = g.player;
+export function eatSupplies(g: Game, kinds: Readonly<Record<MealKind, boolean>>, from: Readonly<Record<MealKind, number>>, who?: Mate): { meal: Meal; eaten: Seg[][] } {
+  // The hero's bag and tier, or a partner's own stock at the best tier of their level: the same rules, the eater's points.
+  const mate = who && !who.me ? who : undefined;
+  const stock = mate ? mateStock(mate) : g.player.supplies;
   const meal = noMeal();
   const eaten: Seg[][] = [];
   for (const k of ['food', 'drink'] as const) {
     if (!kinds[k]) continue;
-    const tier = carriedTier(g, k);
-    const share = supplyShare(g, k, tier);
-    const n = Math.min(p.supplies[k], unitsFor(share, from[k]));
-    p.supplies[k] -= n;
-    meal[k] = { left: n * share, rate: supplyRate(g, k, tier) };
-    eaten.push(msg`${tierRef(g.content, tier)}${n > 1 ? ` ×${n}` : ''} (encore ${p.supplies[k]})`);
+    const tier = mate ? bestTier(g.content, k, mate.level ?? g.player.level) : carriedTier(g, k);
+    const share = supplyShare(g, k, tier, mate);
+    const n = Math.min(stock[k], unitsFor(share, from[k]));
+    stock[k] -= n;
+    meal[k] = { left: n * share, rate: supplyRate(g, k, tier, mate) };
+    eaten.push(msg`${tierRef(g.content, tier)}${n > 1 ? ` ×${n}` : ''} (encore ${stock[k]})`);
   }
   return { meal, eaten };
+}
+
+/** A partner's stock of food and drink, made full the first time they need it (CONFIG.supplies.max units of each: a stranger brings it to the run, a partner when they join). */
+export function mateStock(m: Mate): Record<MealKind, number> {
+  m.stock ??= { food: CONFIG.supplies.max, drink: CONFIG.supplies.max };
+  return m.stock;
+}
+
+/**
+ * A partner sits down at a break by the hero's rules: they eat one food under `below` life and drink one drink under `below` mana (a class
+ * with a pool), from their own stock, a second unit when the first won't take them back over rest.eatBelow. With none left they recover at
+ * the natural rest alone. No chat line.
+ */
+export function mateEats(g: Game, m: Mate, below: number): void {
+  const pool = supplyPoints(g, 'drink', m) !== null;
+  const stock = mateStock(m);
+  m.meal = eatSupplies(g, { food: m.hp < below && stock.food > 0, drink: pool && m.mana < below && stock.drink > 0 }, { food: m.hp, drink: m.mana }, m).meal;
+}
+
+/** What a partner recovers in `s` seconds of a rest: the units they eat still have (taken off their meal), the natural rest always (the racial trait is the hero's own). */
+export function mateBite(g: Game, m: Mate, s: number): { hp: number; mana: number } {
+  const nat = s * R.natural;
+  const meal = m.meal ?? noMeal();
+  // (A class with no mana pool has none to wait for: its mana comes back with the road's rate, as the pets'.)
+  const mana = supplyPoints(g, 'drink', m) === null ? s * R.perSecond : mealBite(meal, 'drink', 1, s) + nat;
+  return { hp: mealBite(meal, 'food', 1, s) + nat, mana };
 }
 
 /** What a meal gives back of a kind in `s` seconds, taken off what it still holds (`perk`: the racial trait speeds it, not its points). */

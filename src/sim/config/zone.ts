@@ -85,8 +85,9 @@ export const zone = {
    * most `unitsPerMeal`), and recovers `natural` a second always, plus what the units eaten restore (their tier's
    * points, SupplyTier.heal) at the genre's rate × `mealK` (1 since issue #66, 2026-11-16: Classic's own eating time, the
    * tier's 18-30 s; it was 3 while the pauses were thought too long): heal / seconds / the hero's life (or mana, both as
-   * the player frame reads them, talents in) × 100 % a second (road.ts supplyRate). Partners bring
-   * their own, at `perSecond` (and the road rests everyone at it). Before an objective, the group eats if anyone is
+   * the player frame reads them, talents in) × 100 % a second (road.ts supplyRate). Partners eat and drink the same way from a stock
+   * of their own (Mate.stock, free, at the best tier of their level, measured against their class's pools; the inn fills it again), and a
+   * partner out of stock recovers at `natural` alone. `perSecond` is the road's rate, the flight's and the pets'. Before an objective, the group eats if anyone is
    * under `prepBelow`.
    */
   rest: { hpBelow: 38, manaBelow: 22, margin: 1.3, perSecond: 16, natural: 4, eatBelow: 80, prepBelow: 100, mealK: 1, unitsPerMeal: 2 },

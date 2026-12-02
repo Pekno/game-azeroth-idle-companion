@@ -122,7 +122,7 @@ Part of the simulation's docs (docs/sim.md).
   its fall (« Ton familier est mort. » for the hero's, « Le familier de X est mort. » for a partner's) leaves the monsters on the next in their threat.
   A wipe takes it down too; after the ghost run it stands at `death.rezAt` with the hero.
   After a won fight `restOrWait` revives every fallen pet (`revivePet`, « Tu ranimes ton familier. » for the hero's, silent for partners') at `CONFIG.pet.reviveHp` before the rest decision.
-  The rest counts them: the group is tired when a pet is under `rest.hpBelow` (`anyBelow`), a meal is judged on the lower of the hero's and the hero's pet's life (`lowestHp`: Feed Pet, the pet eats from the hero's food; partners bring their own), the hero's pet's life comes back with the hero's (food and natural rest, the flight's rest, the inn's night), a partner's pet's at its owner's rate (`petHeal(g, pct, partner)`, the partners' `fast`), and the rest ends only when all are full (`petsFull`);
+  The rest counts them: the group is tired when a pet is under `rest.hpBelow` (`anyBelow`), a meal is judged on the lower of the hero's and the hero's pet's life (`lowestHp`: Feed Pet, the pet eats from the hero's food; partners eat from a stock of their own), the hero's pet's life comes back with the hero's (food and natural rest, the flight's rest, the inn's night), a partner's pet's at its owner's rate (`petHeal(g, pct, partner)`, the partners' `fast`), and the rest ends only when all are full (`petsFull`);
   the inn's dawn and a return from a dungeon fill it.
   `lifeOf` answers for it (the hero's × `pet.life`).
   `tameLine` says the taming at level 10 in `gainXP`.

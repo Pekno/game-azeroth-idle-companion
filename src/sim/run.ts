@@ -34,7 +34,8 @@ import { bossDown, stat } from './stats.ts';
 import { doorProgress } from './attunement.ts';
 import { incidentSlots, startPatience } from './rep.ts';
 import { stonePockets } from './stones.ts';
-import { eatSupplies, mealBite, noMeal, potionPocket, supplyKinds, usesMana, type Meal } from './road.ts';
+import { careOf } from './rest-care.ts';
+import { eatSupplies, mateBite, mateEats, mealBite, noMeal, potionPocket, supplyKinds, usesMana, type Meal } from './road.ts';
 import { killsRep } from './reputation.ts';
 import { buffsFor, drinkAtStart } from './buffs.ts';
 import { kitBuffs, preparedKit } from './prepared.ts';
@@ -214,6 +215,8 @@ export interface Run {
   restTo: number;
   /** The rest under way is a break between two pulls (the run goes on when it ends), not the rest after a wipe. */
   restBetween: boolean;
+  /** The healer's care at this rest, once the hero has nothing left to eat (rest-care.ts): the healer's percent of mana per percent of the hero's life. Runtime. */
+  careK?: number | null;
   /**
    * The hero's utility under way at a break between two pulls (uses.ts: a conjuring, Life Tap, Evocation): a real cast, its time and its mana,
    * the rest going on beside it and not ending before it does. `chain` the casts already made at this break (CONFIG.combat.utility.maxPerRest).
@@ -1381,9 +1384,12 @@ function startRest(g: Game, between = false): void {
   const thirsty = drinks && (!between || at.drink < CONFIG.zone.rest.eatBelow);
   const { meal, eaten } = eatSupplies(g, { food: hungry && p.supplies.food > 0, drink: thirsty && p.supplies.drink > 0 }, at);
   r.meal = meal;
+  // The others sit down by the same rules, from their own stock (everyone after a wipe: they stand at rezAt).
+  for (const m of seats) if (!m.me && !m.gone) mateEats(g, m, between ? CONFIG.zone.rest.eatBelow : 101);
   r.mode = 'rest';
   r.t = 0;
   r.restBetween = between;
+  delete r.careK;
   r.restTo = between ? D.restTo : 99.5;
   const lead = r.raid ? 'Le raid se repose' : 'Le groupe se repose';
   g.say(eaten.length ? [`${lead} : `, ...commaSegs(eaten), '.'] : `${lead}.`, 'faint');
@@ -1434,7 +1440,7 @@ function finishUtility(g: Game): void {
 /**
  * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial trait speeds
  * both, as on the road: zone.ts), plus a healer's care once they have nothing left to eat (CONFIG.dungeon.restHeal); the
- * others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
+ * others from their own stock (road.ts mateBite), the pets heal as on the road (rest.perSecond). Nobody pulls until all are full.
  */
 function restStep(g: Game, dt: number): void {
   const r = g.run!;
@@ -1446,11 +1452,23 @@ function restStep(g: Game, dt: number): void {
   const seats = raidMates(r);
   const food = mealBite(r.meal, 'food', perk, s);
   const hungry = r.meal.food.left <= 0 && g.player.supplies.food <= 0;
-  const life = food + slow + (hungry && restHealer(seats) ? s * D.restHeal : 0);
+  // A healer's care costs their mana: the heal's cost per percent of the hero's life it gives, paid as it is given; a healer under it waits (drinking).
+  const healer = hungry ? restHealer(seats) : undefined;
+  const hero = seats.find((m) => m.me);
+  let care = 0;
+  if (healer && hero && hero.hp < 100) {
+    r.careK ??= careOf(g, healer)?.perPct ?? null;
+    care = s * D.restHeal;
+    if (r.careK === null) care = 0;
+    else if (healer.mana < care * r.careK!) care = 0;
+    else healer.mana -= care * r.careK!;
+  }
+  const life = food + slow + care;
   const mana = mealBite(r.meal, 'drink', perk, s) + slow;
   for (const m of seats) {
-    m.hp = Math.min(100, m.hp + (m.me ? life : fast));
-    m.mana = Math.min(100, m.mana + (m.me ? mana : fast));
+    const bite = m.me ? { hp: life, mana } : mateBite(g, m, s);
+    m.hp = Math.min(100, m.hp + bite.hp);
+    m.mana = Math.min(100, m.mana + bite.mana);
   }
   petHeal(g, life, fast);
   // The hero's utility under way: the rest does not end before it does (the next one is looked for as it lands).
@@ -1461,6 +1479,7 @@ function restStep(g: Game, dt: number): void {
   const to = r.restTo;
   if (r.cast || !seats.every((m) => m.gone || (m.hp >= to && m.mana >= to)) || !petsOf(g).every((p) => p.hp <= 0 || (p.hp >= to && p.mana >= to))) return;
   r.meal = noMeal();
+  for (const m of seats) delete m.meal;
   g.touch('tracker');
   // A break between two pulls: the group goes on (the quitters and tryharders decide after a wipe, not here).
   if (r.restBetween) {

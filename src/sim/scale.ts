@@ -89,6 +89,12 @@ const zero = (): Stats => ({ str: 0, agi: 0, sta: 0, int: 0, spi: 0 });
 /** The class spends mana (not rage or energy): Classic's own rule, a class with a `power` of its own has no mana. */
 export const hasMana = (content: Content, cls: ClassId): boolean => !content.classes[cls]?.hero?.power;
 
+/** A teammate's life and mana pools at a level, from the class's table alone (no gear, no talents): what a meal's units are measured against for a partner. Null mana: a class without a mana pool. */
+export function classPools(content: Content, cls: ClassId, level: number): { hp: number; mana: number | null } {
+  const c = classLevel(content, cls, level);
+  return { hp: c.hp, mana: hasMana(content, cls) ? c.mana : null };
+}
+
 /** A level's index in the world's 60-entry tables (levels 1..60). */
 const levelIndex = (level: number): number => Math.min(60, Math.max(1, Math.round(level))) - 1;
 

@@ -53,7 +53,7 @@ Part of the design docs (docs/design.md).
   « the goal is to maybe tighten the ninja loot from non-player, as even guildmates tend to do it now and then, which slow progression ».
 - The group eats between packs in dungeons and raids, and a member who comes without food loses reputation for being unprepared.
   11 Nov 2026 (issue #29, built).
-  A break between two pulls, the hero eating from their bag; a bag with nothing to eat or drink at a break costs `dungeon.unprepared.rep` (−2) of finder reputation, once a run. The other members bring their own food, unmetered (issue #63).
+  A break between two pulls, the hero eating from their bag; a bag with nothing to eat or drink at a break costs `dungeon.unprepared.rep` (−2) of finder reputation, once a run. The other members eat from a stock of their own, free (issue #63, built in #16: « a non player should act as a player, with same costs and no non player specific rules »; « unmetered » is superseded).
   « if you don't have food while doing a dungeon or raid, you'd have you reputation lowered as you were not prepared enough ».
 - Dungeon give-ups, difficulty and the finder's band are kept: the 3-wipe rule with no target rate (no predefined pace), re-measured after v129's Classic-length dungeons and investigated only for an outlier (one class causing most give-ups); no difficulty knob; the band stays (unlock at `minLevel − lockMargin` 3, random pick while `maxLevel + randomMaxMargin` 2 ≥ the hero's level), close to the dump's own range per dungeon.
   13 Nov 2026 (issue #17; re-measured 30 Nov 2026: 26.4 % given up at 18 as the mean of the 12 seeds' shares, 7 of 18 ended runs pooled, no outlier: no tank, healer or dungeon on 20 runs or more).
