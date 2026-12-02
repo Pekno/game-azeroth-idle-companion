@@ -434,24 +434,24 @@
         }
       },
       "trainer": {
-        "wmo": "world/wmo/khazmodan/buildings/dwarven_barracks/snow_barracks/snow_dwarfbarracks.wmo",
-        "yaw": 0,
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_snowtower/dwarven_snowtower.wmo",
+        "yaw": 90,
         "pitch": 0,
         "doodadSet": 0,
         "marks": {
           "door": [
-            312,
-            184,
-            102,
-            54
+            178,
+            141,
+            42,
+            27
           ],
           "banner": [
-            360,
-            163
+            150,
+            128
           ],
           "sign": [
-            417,
-            182
+            223,
+            139
           ]
         }
       },
@@ -799,24 +799,24 @@
         }
       },
       "trainer": {
-        "wmo": "world/wmo/khazmodan/buildings/dwarven_barracks/wetlands_barracks/wet_dwarfbarracks.wmo",
-        "yaw": 0,
+        "wmo": "world/wmo/khazmodan/buildings/dwarven_guardtower/dwarven_guardtower.wmo",
+        "yaw": 90,
         "pitch": 0,
         "doodadSet": 0,
         "marks": {
           "door": [
-            312,
-            184,
-            102,
-            54
+            178,
+            141,
+            42,
+            27
           ],
           "banner": [
-            360,
-            163
+            150,
+            128
           ],
           "sign": [
-            417,
-            182
+            223,
+            139
           ]
         }
       },
@@ -1173,23 +1173,23 @@
       },
       "trainer": {
         "wmo": "world/wmo/kalimdor/buildings/nightelfguardtower/nightelfguardtower.wmo",
-        "yaw": 90,
+        "yaw": 270,
         "pitch": 0,
         "doodadSet": 0,
         "marks": {
           "door": [
-            90,
-            465,
-            72,
-            55
+            104,
+            412,
+            54,
+            110
           ],
           "banner": [
-            117,
-            447
+            80,
+            400
           ],
           "sign": [
-            165,
-            463
+            162,
+            410
           ]
         }
       },
@@ -1637,29 +1637,26 @@
         }
       },
       "flight": {
-        "m2": "world/generic/orc/passive doodads/wyvernroost/wyvernroost01.m2",
-        "yaw": 0,
+        "wmo": "world/wmo/kalimdor/buildings/wyvernnest/wyvernnest.wmo",
+        "yaw": 90,
         "pitch": 0,
+        "doodadSet": 0,
         "marks": {
           "perch": [
-            38,
-            14
+            40,
+            194
           ],
           "door": [
-            30,
-            23,
-            8,
-            16
+            120,
+            260,
+            44,
+            47
           ],
           "sign": [
-            7,
-            16
+            100,
+            250
           ]
-        },
-        "hide": [
-          "wyvernskin01",
-          "wyvernskin02"
-        ]
+        }
       },
       "merchant": {
         "m2": "world/generic/orc/passive doodads/tents/orctent01.m2",
@@ -1877,24 +1874,24 @@
         }
       },
       "trainer": {
-        "wmo": "world/wmo/kalimdor/buildings/taurenshamantent/taurenshamantent.wmo",
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurentallhut.wmo",
         "yaw": 90,
         "pitch": 0,
         "doodadSet": 0,
         "marks": {
           "door": [
-            264,
-            384,
-            42,
-            57
+            85,
+            150,
+            30,
+            46
           ],
           "banner": [
-            228,
-            375
+            70,
+            140
           ],
           "sign": [
-            309,
-            382
+            118,
+            148
           ]
         }
       },
@@ -1971,24 +1968,24 @@
         }
       },
       "registrar": {
-        "wmo": "world/wmo/kalimdor/buildings/taurendruidtent/taurendruidtent.wmo",
+        "wmo": "world/wmo/kalimdor/buildings/taurenhuts/taurenchickenhut.wmo",
         "yaw": 90,
         "pitch": 0,
         "doodadSet": 0,
         "marks": {
           "door": [
-            294,
-            186,
-            72,
-            57
+            38,
+            192,
+            32,
+            36
           ],
           "banner": [
-            327,
-            171
+            24,
+            180
           ],
           "sign": [
-            369,
-            184
+            72,
+            190
           ]
         }
       },
@@ -2358,22 +2355,22 @@
       },
       "flight": {
         "m2": "world/generic/undead/passive doodads/batroost/batroost.m2",
-        "yaw": 0,
+        "yaw": 90,
         "pitch": 0,
         "marks": {
           "perch": [
-            18,
-            9
+            50,
+            3
           ],
           "door": [
-            11,
-            65,
-            10,
+            24,
+            66,
+            12,
             14
           ],
           "sign": [
-            0,
-            39
+            32,
+            34
           ]
         }
       },
@@ -2710,29 +2707,26 @@
         }
       },
       "flight": {
-        "m2": "world/generic/orc/passive doodads/wyvernroost/wyvernroost01.m2",
+        "m2": "world/generic/orc/passive doodads/wyvernnests/wyvernnest02.m2",
         "yaw": 0,
         "pitch": 0,
         "marks": {
           "perch": [
-            38,
-            14
+            23,
+            6
           ],
           "door": [
-            30,
-            23,
+            1,
+            7,
             8,
-            16
+            8
           ],
           "sign": [
-            7,
-            16
+            38,
+            4
           ]
         },
-        "hide": [
-          "wyvernskin01",
-          "wyvernskin02"
-        ]
+        "scale": 1.67
       },
       "merchant": {
         "m2": "world/generic/goblin/passivedoodads/goblintents/goblintent01.m2",
