@@ -1,3 +1,4 @@
+import { art } from '../assets/index.ts';
 import { foughtBosses } from '../sim/draws.ts';
 import { draftEvent, expectedSignups, hourText, planBlock, signCount } from '../sim/calendar.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -43,15 +44,17 @@ export function calendarList(app: App): string {
   const today = dayKey(now, tz);
   const cells = monthGrid(month.y, month.m)
     .flat()
-    .map((c) => {
+    .map((c, i) => {
       const st = dayState(events, c.key, now, tz);
       const ev = cellOf(events, c.key);
       const raid = ev ? g.content.raids.find((r) => r.id === ev.raidId) : undefined;
-      const cls = ['calc', st, c.inMonth ? '' : 'out', c.key === today ? 'today' : '', c.key === day ? 'sel' : ''].filter(Boolean).join(' ');
+      // The parchment's tile (the client varies its four from day to day), and a raid night's picture over it.
+      const cls = ['calc', `t${i % 4}`, st, c.inMonth ? '' : 'out', c.key === today ? 'today' : '', c.key === day ? 'sel' : '', raid ? 'ev' : ''].filter(Boolean).join(' ');
+      const pic = raid ? ` style="--calraid:url(&quot;${art(`cal:raid:${raid.id.split(':')[1]}`).url}&quot;)"` : '';
       const mark = MARK[st] ?? '';
       const label = `${dayTitle(c.key)} ${c.y}${raid ? ` : ${raid.name}` : ''}`;
       return (
-        `<button class="${cls}" data-calday="${c.key}" title="${esc(label)}"${c.key === today ? ' aria-current="date"' : ''}>` +
+        `<button class="${cls}" data-calday="${c.key}" title="${esc(label)}"${pic}${c.key === today ? ' aria-current="date"' : ''}>` +
         `<i class="cd">${c.d}</i>${raid ? `<b class="ci">${esc(initials(raid.name))}</b>` : ''}${mark ? `<s class="cm">${mark}</s>` : ''}</button>`
       );
     })
