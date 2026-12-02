@@ -79,7 +79,7 @@ describe('a partner eats from their own stock', () => {
   it('a resumed save starts every partner full and does not throw', () => {
     const { g } = zoneGroup();
     const again = new Game({ content: CONTENT, seed: 3, save: toSave(g.player, outingSave(g)) });
-    for (const m of again.group) expect(m.stock).toBeUndefined();
+    for (const m of again.group) expect(mateStock(m)).toEqual({ food: CONFIG.supplies.max, drink: CONFIG.supplies.max });
     expect(() => simulate(again, 5 * MIN, OFFLINE_PILOT)).not.toThrow();
   });
 
@@ -125,7 +125,10 @@ describe('the dungeon break', () => {
     g.step();
     // The first tick: the healer's mana grew by less than the natural rest alone gives, the care took the rest.
     expect(r.careK).toBeGreaterThan(0);
-    expect(healer.mana - m0).toBeLessThan((CONFIG.zone.rest.natural * perkK(g.hero, 'rest') * GAME_MS) / 1000 - 1e-9);
+    const natural = (CONFIG.zone.rest.natural * perkK(g.hero, 'rest') * GAME_MS) / 1000;
+    expect(healer.mana - m0).toBeLessThan(natural - 1e-9);
+    // The care took mana: what the healer paid is what the natural rest did not give back.
+    expect(natural - (healer.mana - m0)).toBeGreaterThan(0);
     let rose = me.hp > hp0;
     for (let t = 0; t < 5 * MIN && r.mode === 'rest'; t += GAME_MS) {
       g.step();

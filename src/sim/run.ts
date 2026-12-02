@@ -1457,7 +1457,7 @@ function restStep(g: Game, dt: number): void {
   const hero = seats.find((m) => m.me);
   let care = 0;
   if (healer && hero && hero.hp < 100) {
-    r.careK ??= careOf(g, healer)?.perPct ?? null;
+    if (r.careK === undefined) r.careK = careOf(g, healer)?.perPct ?? null;
     care = s * D.restHeal;
     if (r.careK === null) care = 0;
     else if (healer.mana < care * r.careK!) care = 0;
