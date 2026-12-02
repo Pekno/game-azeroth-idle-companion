@@ -1588,6 +1588,55 @@ export function tickStep(plan: string, n: number): string {
   return plan.replace(new RegExp(`^- \\[ \\] ${n}\\.`, 'm'), `- [x] ${n}.`);
 }
 
+/** What a builder's `ALREADY DONE:` line says holds the step's work, or null (no such line, or an empty one). */
+export function alreadyDoneClaim(report: string | null): string | null {
+  const m = /^ALREADY DONE:[ \t]*(.+?)[ \t]*\r?$/m.exec(report ?? '');
+  return m && m[1].trim() !== '' ? m[1].trim() : null;
+}
+
+/** The repo paths a plan step's line names: its backticked spans and its bare `src/…`-like tokens. */
+export function stepPaths(title: string): string[] {
+  const clean = (raw: string): string | null => {
+    let p = raw.trim().replace(/\\/g, '/');
+    const hash = p.indexOf('#');
+    if (hash >= 0) p = p.slice(0, hash);
+    p = p.replace(/[.,;:)]+$/, '').replace(/\/+$/, '');
+    if (!p.includes('/') || /[\s<>*:]/.test(p) || p.startsWith('release/next/')) return null;
+    return p;
+  };
+  const spans = [...title.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  const bare = title.replace(/`[^`]*`/g, ' ').split(/\s+/).map((t) => t.replace(/^[("'*_]+/, '')).filter((t) => /^(src|tools|tests|docs|balance|\.claude|\.github)\//.test(t));
+  const out: string[] = [];
+  for (const raw of [...spans, ...bare]) {
+    const p = clean(raw);
+    if (p !== null && !out.includes(p)) out.push(p);
+  }
+  return out;
+}
+
+/** What a fix round says when the builder changed nothing. */
+export const FIX_ROUND_UNCHANGED = 'the builder changed nothing in this fix round: its report above says why, and it is the owner\'s to settle (`/redo <what to do>`, or `/go` to rerun).';
+
+/**
+ * A builder that made no commit: is its step really already on the branch? Its word is checked, not trusted: it must say so
+ * (`ALREADY DONE:`), the step must name files, each on `HEAD` or changed since the fork point, and the tree must be clean.
+ */
+export function alreadyDone(i: { feedback: string; report: string | null; paths: readonly string[]; present: (path: string) => boolean; changed: readonly string[]; clean: boolean; mergeBaseKnown?: boolean }):
+  { ok: true; reason: string; verified: string[] } | { ok: false; why: string } {
+  if (i.feedback) return { ok: false, why: FIX_ROUND_UNCHANGED };
+  const claim = alreadyDoneClaim(i.report);
+  if (claim === null) return { ok: false, why: 'the builder made no commit.' };
+  if (i.paths.length === 0) return { ok: false, why: 'the builder says the step is already done, but the step names no file, so its work cannot be verified.' };
+  const changedAt = (p: string): boolean => i.changed.some((f) => f === p || f.startsWith(`${p}/`));
+  const missing = i.paths.filter((p) => !i.present(p) && !changedAt(p));
+  if (missing.length > 0) {
+    const note = i.mergeBaseKnown === false ? ' (the merge-base with `origin/main` was unavailable, so only `HEAD` was looked at)' : '';
+    return { ok: false, why: `the builder says the step is already done, but ${missing.map((p) => `\`${p}\``).join(', ')} ${missing.length === 1 ? 'is' : 'are'} not on the branch${note}.` };
+  }
+  if (!i.clean) return { ok: false, why: 'the builder left changes uncommitted in its worktree.' };
+  return { ok: true, reason: claim, verified: i.paths.map((p) => `\`${p}\` ${i.present(p) ? 'on HEAD' : 'changed on the branch'}`) };
+}
+
 /** The feature branch of an issue: the one its plan names (« feat/<topic> »), else the issue's own (a bug has no plan). */
 export function branchOf(plan: string | null, issue: number): string {
   return /\bfeat\/[a-z0-9][a-z0-9-]*/.exec(plan ?? '')?.[0] ?? `feat/issue-${issue}`;
