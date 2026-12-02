@@ -9,7 +9,7 @@ import { dummyStep, stopDummy } from './dummy.ts';
 import { recipeNews } from './goods.ts';
 import { exploreStep } from './explore.ts';
 import { stat } from './stats.ts';
-import { cannibalizeHp, ghostSpeedK, restK } from './racial-world.ts';
+import { cannibalizeHp, restK } from './racial-world.ts';
 import { castMs, castSpell, gatherNodes, gathererFor, gathererRank, gatherSkillUp, heroShort, profName, skinReq } from './professions.ts';
 import { creatureUnitOf, fightCost, newFight, ttk, type Unit } from './combat/index.ts';
 import { holderOf, talentSetOf } from './combat/mods.ts';
@@ -18,7 +18,6 @@ import { pullRecords } from './combat-log.ts';
 import { rezOptions, stoneGone } from './battle-rez.ts';
 import { buildParty, clearPower, enemyPets, enemyUnits, foeId, HERO_ID, mateCastPct, reshiftMate, syncMates } from './combat-party.ts';
 import { autoTrain, type TrainResult } from './trainer.ts';
-import type { InnLeg } from './events.ts';
 import type { Game } from './game.ts';
 import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRoad, policyRecruits, recruitBlock, registrarNews, roadReady, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
 import { blowHook, deathWear, repairBill, repairGear, type RepairResult } from './forge.ts';
@@ -32,7 +31,7 @@ import { currentQuest, questEntry, questsFor, questsLeft, questsAnyReady, quests
 import { isForQuest, rewardBlock, takeBlock, wantsQuestItem } from './quest-items.ts';
 import { groupedFor } from './quest-group.ts';
 import { memoTravel } from './travel-memo.ts';
-import { flyerName, homeWalkMs, mountK, roadK, roadShiftOf, stablesNews, stepWaitMs, travelMsOf, walkBackMs } from './mount.ts';
+import { flyerName, homeWalkMs, mountK, roadK, roadShiftOf, stablesNews, stepWaitMs, walkBackMs } from './mount.ts';
 import { emissaryNews, factionOfZone, gainReputation, killRep } from './reputation.ts';
 import { instantiate, rollLoot } from './loot-table.ts';
 import { heroLooter, lootRound, noteDrop, type LootRound } from './loot-conditions.ts';
@@ -48,7 +47,7 @@ import { applyPosture, approachK, beastFormSpell, formOfSpell, holdMsOf, posture
 import { stonePockets } from './stones.ts';
 import { castCostPct, nextUtility, utilityOf, UTILITIES, type UtilityPick } from './uses.ts';
 import { isRareRank, rareKilled, rareUp } from './rares.ts';
-import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, farDamageAt, mealBill, mealBite, noMeal, outingLength, mealKinds, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type SupplyBought } from './road.ts';
+import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, mealBill, mealBite, noMeal, outingLength, mealKinds, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type SupplyBought } from './road.ts';
 import { Rng } from './rng.ts';
 import { chestCoins, durOf, hasDurability, hasMana, mobXp } from './scale.ts';
 import { clamp, commaSegs, listSegs, msg, ROLE_NOUN, thousands, type Seg } from './text.ts';
@@ -62,138 +61,13 @@ export { approachK };
 
 export { NODE_KINDS, TOWN_PAGES } from './zone/types.ts';
 export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingNode, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
-import { type EatRefusal, type EventKind, type InnWhy, type NodeKind, type OutingNode, type PackLook, type Pickup, TOWN_PAGES, type TownPage, type TravelLeg, type TripLeg, type ZoneCast, type ZoneFight, type ZoneGather, type ZoneState, type ZoneTask, noRewards } from './zone/types.ts';
+import { type EatRefusal, type EventKind, type InnWhy, type NodeKind, type OutingNode, type PackLook, type Pickup, TOWN_PAGES, type TownPage, type ZoneCast, type ZoneFight, type ZoneGather, type ZoneState, type ZoneTask, noRewards } from './zone/types.ts';
 import { zoneMob, creatureName, planQuest, lineMet, nextLine, deliverOnly, objectiveText, questDone, questKills, questItemsSaid, giveUp, objectiveEvent, takeQuest, putOff, putOffTask, takePlan, startTurnIn, objectDone, cap, lower, purse } from './zone/quests.ts';
 export { zoneMob, planQuest, questDef, goalNeed, goalGot, lineMet, nextLine, deliverOnly, objectiveText, goalLine, objectiveLines, questXp, questGold, questPick, rewardSupplies, giveUp, objectiveEvent, acceptQuest, completeQuest } from './zone/quests.ts';
-
-/** How far ahead the bar, the tracker and the quest log show the road: the steps up to `outing.seen` past the current one. */
-export const stepSeen = (z: ZoneState, i: number): boolean => i <= Math.min(z.outing, z.track.length) + Z.outing.seen;
-/** How far the group is from the inn, `at` steps done: the blows of the monsters grow with it, from the first step (CONFIG.zone.far). */
-export const farDamage = (z: ZoneState, at: number = z.outing): number => farDamageAt(at);
+import { stepSeen, farDamage, homeMs, hearthLeftMs, flightMarksOf, landed, ghostRunMs, rezzer, rezBody, fallenMs } from './zone/trip.ts';
+export { stepSeen, farDamage, HEARTH_JUMP, homeMs, innLeg, hearthLeftMs, walkHome, innLegOf, flightMarks, flightMarksOf, travelLeg, travelLegOf, legOf, riding, landed, ghostRoadMs, ghostRunMs, rezzer, rezBody, fallenMs, waitLeftMs, heroGhost } from './zone/trip.ts';
 
 export { currentQuest, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress };
-
-/** Hearthstone cast progress (0..1) at which the group vanishes from the hunting grounds and lands at the inn. */
-export const HEARTH_JUMP = 0.8;
-
-/** How long the trip to the inn's first leg lasts, ms: the walk home along the road when the stone was on its cooldown, else the stone's cast. */
-export const homeMs = (z: Pick<ZoneState, 'walk'>): number => (z.walk > 0 ? z.walk : Z.inn.hearthMs);
-
-/**
- * Where the group is on its trip to the inn (phase 'inn'): casting the hearthstone (`hearth`) or, with the stone on its cooldown,
- * walking home along the road (`walk`), sleeping, walking back out (`walkMs`, the hero's mount's: mount.ts walkBackMs), and how
- * far into it (0..1).
- */
-export function innLeg(z: ZoneState, walkMs: number = Z.inn.walkMs): { leg: InnLeg; p: number } {
-  const I = Z.inn;
-  const first = homeMs(z);
-  if (z.t < first) return { leg: z.walk > 0 ? 'walk' : 'hearth', p: z.t / first };
-  if (z.t < first + I.stayMs) return { leg: 'stay', p: (z.t - first) / I.stayMs };
-  return { leg: 'back', p: Math.min(1, (z.t - first - I.stayMs) / walkMs) };
-}
-
-/** The Hearthstone's cooldown left, game ms (0: ready). Classic's hour (`world.hearthstone.cooldownMs`), ticked by Game.step. */
-export const hearthLeftMs = (g: Game): number => Math.max(0, g.player.hearthCd);
-
-/**
- * The way home on foot, while the group walks it (the stone was on its cooldown at the end of the outing): the steps walked back and
- * the ms left of that leg. Null the rest of the time (on the road, at the inn, a cast stone).
- */
-export function walkHome(g: Game): { steps: number; leftMs: number } | null {
-  const z = g.zone;
-  if (z.phase !== 'inn' || z.walk <= 0 || z.t >= z.walk) return null;
-  return { steps: z.outing, leftMs: Math.max(0, z.walk - z.t) };
-}
-
-/** The hero's trip to the inn, the walk back on their mount (what the views read). */
-export const innLegOf = (g: Game): { leg: InnLeg; p: number } => innLeg(g.zone, walkBackMs(g));
-
-/** Where each leg of the flight starts, in ms of `z.t` (the hearthstone at 0), and where the trip ends (CONFIG.zone.flight). */
-export function flightMarks(flyMs: number, walkMs: number, homeMs: number = Z.inn.hearthMs): { town: number; fly: number; land: number; back: number; end: number } {
-  const F = Z.flight;
-  const town = homeMs;
-  const fly = town + F.townMs;
-  const land = fly + flyMs;
-  const back = land + F.landMs;
-  return { town, fly, land, back, end: back + walkMs };
-}
-
-/** The flight's marks for the hero (the flight and the walk on their mount: mount.ts travelMsOf, walkBackMs). */
-export const flightMarksOf = (g: Game): ReturnType<typeof flightMarks> => flightMarks(travelMsOf(g), walkBackMs(g), homeMs(g.zone));
-
-/** Where the group is on its flight to another zone (phase 'travel'), and how far into that leg (0..1). */
-export function travelLeg(z: ZoneState, flyMs: number, walkMs: number): { leg: TravelLeg; p: number } {
-  const M = flightMarks(flyMs, walkMs, homeMs(z));
-  const F = Z.flight;
-  if (z.t < M.town) return { leg: z.walk > 0 ? 'walk' : 'hearth', p: z.t / M.town };
-  if (z.t < M.fly) return { leg: 'town', p: (z.t - M.town) / F.townMs };
-  if (z.t < M.land) return { leg: 'fly', p: (z.t - M.fly) / flyMs };
-  if (z.t < M.back) return { leg: 'land', p: (z.t - M.land) / F.landMs };
-  return { leg: 'back', p: Math.min(1, (z.t - M.back) / walkMs) };
-}
-
-/** The hero's flight, on their mount (what the views read). */
-export const travelLegOf = (g: Game): { leg: TravelLeg; p: number } => travelLeg(g.zone, travelMsOf(g), walkBackMs(g));
-
-/** The trip under way, the inn's or the flight's (null on the road): one read for the views. */
-export const legOf = (g: Game): { leg: TripLeg; p: number } | null =>
-  g.zone.phase === 'inn' ? innLegOf(g) : g.zone.phase === 'travel' ? travelLegOf(g) : null;
-
-/**
- * The hero is on their mount now (what the buff row reads): they own one and are on the road with it, between two steps (phase
- * 'wait') or walking the trip's legs (the way home on foot, the walk back out of the inn or into the new zone). Not in a fight,
- * at the inn, in the Town, on the flyer (the flight leg is the flyer's), in a dungeon or as a ghost.
- */
-export function riding(g: Game): boolean {
-  if (!g.player.mount || g.mode !== 'zone') return false;
-  const z = g.zone;
-  if (z.phase === 'wait') return true;
-  if (z.phase !== 'inn' && z.phase !== 'travel') return false;
-  const leg = legOf(g)?.leg;
-  return leg === 'walk' || leg === 'back';
-}
-
-/** The flight has landed: the group is at the destination's Town, or walking into the zone (`z.travel.to` is the hero's zone). */
-export const landed = (g: Game): boolean => !!g.zone.travel && g.zone.travel.to === g.player.zone;
-
-/**
- * The road from the inn to the body, in ms of a walk on foot: the walk out of the inn, then every walk to a step this
- * outing (`walked`, as `homeWalkMs` reads it).
- */
-export const ghostRoadMs = (g: Game): number => Z.inn.walkMs + g.zone.walked;
-
-/**
- * The ghost runs the road from the inn back to the body at the walk's pace (issue #68): the time of `ghostRoadMs`, shorter
- * for a race with the ghost trait, and on a mount (mount.ts mountK).
- */
-export const ghostRunMs = (g: Game): number => ghostRoadMs(g) / ghostSpeedK(g) / mountK(g);
-
-/**
- * Who resurrects the fallen out of combat: a living partner of role heal, else the hero when their style heals
- * themself (a healer by spec) and they stand. Null: the dead run back from the inn (the ghost run).
- */
-export function rezzer(g: Game): Mate | null {
-  const me = g.group[0];
-  return g.group.find((m) => !m.me && m.role === 'heal' && m.hp > 0) ?? (me.hp > 0 && g.hero.style === 'heal' ? me : null);
-}
-
-/** The body the rezzer casts on: the first of the group lying dead (the hero first; pets are not in g.group). */
-export const rezBody = (g: Game): Mate | null => (rezzer(g) ? (g.group.find((m) => m.hp <= 0) ?? null) : null);
-
-/** How long a wait of phase 'fallen' lasts: the cast under way (one body's) with a rezzer, else the ghost run. */
-export const fallenMs = (g: Game): number => (rezzer(g) ? Z.death.rezCastMs : ghostRunMs(g));
-
-/** The game time left before the group moves again (a ghost run, or every cast to come), floored at 0. */
-export function waitLeftMs(g: Game): number {
-  const z = g.zone;
-  let left = 0;
-  if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
-  else if (z.phase === 'fallen') left = rezzer(g) ? Z.death.rezCastMs * g.group.filter((m) => m.hp <= 0).length - z.t : ghostRunMs(g) - z.t;
-  return Math.max(0, left);
-}
-
-/** The hero is a ghost: the wipe's run, or a won fight with the hero down and nobody to resurrect them. */
-export const heroGhost = (g: Game): boolean => g.zone.phase === 'dead' || (g.zone.phase === 'fallen' && g.group[0].hp <= 0 && !rezzer(g));
 
 /**
  * The zone that suits the hero best: one whose band holds their level and whose recommended gear their score reaches
