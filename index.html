@@ -53,7 +53,7 @@ body{margin:0;min-height:100dvh;display:flex;flex-direction:column;justify-conte
 <div class="castbar" id="castbar" hidden></div>
 <button class="dura" id="dura" hidden aria-label="Équipement abîmé"></button>
 <button class="purse" id="purse" hidden aria-label="Butin"></button>
-<div class="speedbar"><span class="reading" id="reading" hidden title="Le jeu attend pendant que tu lis une fenêtre qui se referme seule (sans bouger la souris 30 s, il repart)">lecture</span><span class="seg" id="speed" role="group" aria-label="Vitesse du jeu"><button data-s="1" class="on">×1</button><button data-s="2">×2</button></span></div>
+<div class="speedbar"><span class="reading" id="reading" hidden title="Le jeu attend pendant que tu lis une fenêtre qui se referme seule (sans bouger la souris 30 s, il repart)">lecture</span><span class="reading" id="tipHold" hidden title="Le jeu attend que tu lises le conseil">conseil</span><span class="seg" id="speed" role="group" aria-label="Vitesse du jeu"><button data-s="1" class="on">×1</button><button data-s="2">×2</button></span></div>
 <canvas id="tp" class="world" width="384" height="216" hidden style="z-index:30"></canvas>
 <div class="zone" id="zone"><b id="zt"></b><span id="zs"></span></div>
 <div class="ding" id="ding" role="status"></div>

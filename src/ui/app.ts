@@ -48,6 +48,8 @@ import { renderOuting } from './outing.ts';
 import { bindGiver, giverGo, renderGiver, updateGiverBar } from './giver.ts';
 import { closeGameMenu, gameMenuOpen, initGameMenu, toggleGameMenu } from './game-menu.ts';
 import { holdOver, readingHold } from './hold.ts';
+import { showTipModal, tipModalOpen } from './tip-modal.ts';
+import type { TipId } from '../save/sanitize/tips.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showProposal, updateProposal } from './queue-indicator.ts';
@@ -604,7 +606,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     // The pointer moving over a window whose time runs (ui/hold.ts): the player reads, the game holds (« lecture » on the speed line).
     const reading = readingHold();
     if ($('reading').hidden === reading) $('reading').hidden = !reading;
-    const dt = play(now, reading);
+    // A tip's modal holds the game the same way (ui/tip-modal.ts): the time is dropped, never caught up.
+    const tipHeld = tipModalOpen();
+    if ($('tipHold').hidden === tipHeld) $('tipHold').hidden = !tipHeld;
+    const dt = play(now, reading || tipHeld);
     pumpCombat();
     view.shift = Math.max(0, view.shift - dt);
     view.achFx = Math.max(0, view.achFx - rdt);
@@ -825,7 +830,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       $('tp').hidden = true;
       app.send({ type: 'enterDungeon' });
     }
-    play(performance.now(), false);
+    play(performance.now(), tipModalOpen());
   }, 1000));
 
   const content = game.content;
@@ -878,6 +883,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     },
     /** Catches up `ms` of absence on the live game, as a hidden tab coming back does. */
     catchUp: (ms: number) => catchUpNow(ms),
+    /** Opens the tips' modal on demand (the e2e). */
+    tip: (ids: TipId[]) => showTipModal($('screen'), app, ids, () => {}),
     /** Dev only (the native-resolution UI trial, assets/native.ts): stores the look and reloads into it; a build ignores it. */
     ...debug,
   };

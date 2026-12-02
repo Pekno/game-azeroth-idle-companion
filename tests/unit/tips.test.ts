@@ -5,6 +5,8 @@ import { HINT_TIPS, talentStart } from '../../src/save/sanitize/tips.ts';
 import {
   MODAL_ORDER, TIP_MODAL_GAP_MS, TIP_SETTLE_MS, afterAbsence, closeModal, hintDue, meet, newTipState, stepModal, tipsFromEvent, tipsFromState,
 } from '../../src/ui/tips-model.ts';
+import { tipModalHTML } from '../../src/ui/tip-modal.ts';
+import { tipTexts } from '../../src/ui/tip-text.ts';
 import { CONTENT, game } from './helpers/content.ts';
 
 const calm = { calm: true, present: true };
@@ -100,5 +102,17 @@ describe('tips-model', () => {
     }
     expect(a.tick).toBe(b.tick);
     expect(toSave(a.player)).toEqual(toSave(b.player));
+  });
+});
+
+describe('tip-modal HTML', () => {
+  const texts = tipTexts(CONTENT);
+  it('one section per tip, the gold term lit, no close ×', () => {
+    const html = tipModalHTML(texts, ['combat', 'death']);
+    expect(html.match(/class="tsec"/g)).toHaveLength(2);
+    expect(html).toContain('<span class="tgold">barre d’action</span>');
+    expect(html).toContain('Conseils</span>');
+    expect(html).not.toMatch(/×|class="x"/);
+    expect(tipModalHTML(texts, ['combat'])).toContain('Conseil</span>');
   });
 });
