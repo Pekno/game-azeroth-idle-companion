@@ -18,7 +18,7 @@ export type HintWin = 'wSpell' | 'wGuild' | 'wTalent' | 'wLfg' | 'wAdv' | 'wQues
 /** The control each window's hint points at (a CSS selector inside the window). */
 export const HINTS: Record<HintWin, { anchor: string }> = {
   wSpell: { anchor: '.bcell.rotation' },
-  wGuild: { anchor: '[data-audit]' },
+  wGuild: { anchor: '[data-eval]' },
   wTalent: { anchor: '[data-tact="learn"]' },
   wLfg: { anchor: '#find' },
   wAdv: { anchor: '#advLoot' },
@@ -86,14 +86,16 @@ export function placeHint(): void {
   const sw = screenW();
   const side = hintSide(wr, ar, sw);
   const h = el.offsetHeight || HINT_H;
+  // The bubble stays above the bars along the screen's foot (the action bar, the outing bar), whatever the control's height.
+  const floor = Math.min(screenH() - 4, ...['bbar', 'trip'].map((id) => { const b = document.getElementById(id); return b && !b.hidden ? rel(b).y - 4 : Infinity; }));
   let x: number;
   let y: number;
   if (side === 'below') {
     x = Math.max(4, Math.min(sw - HINT_W - 4, wr.x));
-    y = Math.min(screenH() - h - 4, wr.b + HINT_GAP);
+    y = Math.min(floor - h, wr.b + HINT_GAP);
   } else {
     x = side === 'right' ? wr.r + HINT_GAP : wr.x - HINT_GAP - HINT_W;
-    y = Math.max(4, Math.min(screenH() - h - 4, (ar.y + ar.b) / 2 - 24));
+    y = Math.max(4, Math.min(floor - h, (ar.y + ar.b) / 2 - 24));
   }
   el.dataset.side = side;
   el.style.left = `${Math.round(x)}px`;

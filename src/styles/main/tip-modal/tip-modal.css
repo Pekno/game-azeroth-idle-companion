@@ -1,5 +1,5 @@
 /* the tutorial tips' modal (ui/tip-modal.ts): the client's dialog over the dimmed scene; the game holds while it is up */
-.tveil{position:absolute;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
+.tveil{position:absolute;inset:0;box-sizing:border-box;padding-bottom:215px;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
 .tdlg{width:440px;gap:8px;padding:16px 20px 12px;font-size:14px;text-shadow:0 1px 0 #000}
 .tdlg .wt{height:22px}
 .tdlg .tbody{display:flex;flex-direction:column;gap:10px;padding-top:6px}

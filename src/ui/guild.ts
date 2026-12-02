@@ -187,7 +187,7 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
     A.foot,
     [
       [sel && p.companion === sel.name ? 'Laisser' : 'Emmener', sel ? `data-comp="${n}"` : '', sel ? (companionBlock(g, sel.name) ?? '') : why],
-      [evalLabel, sel ? `data-audit="${n}"` : '', sel ? (auditBlock(g, sel.name) ?? '') : why],
+      [`<span data-eval>${evalLabel}</span>`, sel ? `data-audit="${n}"` : '', sel ? (auditBlock(g, sel.name) ?? '') : why],
       ['Entraîner', sel ? `data-train="${n}"` : '', sel ? (trainBlock(g, sel.name) ?? '') : why],
       ['Inspecter', sel ? `data-inspect="${n}"` : '', why],
       [trial ? 'Rejeter' : founded ? 'Exclure' : 'Retirer', sel ? `data-kick="${n}"` : '', sel ? '' : why, kickTip],

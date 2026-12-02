@@ -233,7 +233,8 @@ export function loadRoster(read: (key: string) => string | null, nowMs: number, 
   const { save, from } = loadSave(read, nowMs, defaultSave(content), content);
   if (!save) return { roster: emptyRoster(), from: null };
   const roster = addHero(emptyRoster(), save, 'h1', content);
-  return { roster: { ...roster, last: 'h1', savedAt: save.savedAt }, from };
+  // A save from before the roster has never recorded a tip: what the hero's record proves they met is seen (a returning player is not taught again).
+  return { roster: { ...roster, ...sanitizeTips({}, roster.chars, content), last: 'h1', savedAt: save.savedAt }, from };
 }
 
 /** A member as saved: no presence, no own run under way, no warning said, no looks (they come from the name). */
