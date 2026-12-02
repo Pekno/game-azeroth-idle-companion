@@ -3,6 +3,7 @@ import { ROTATION_SLOTS } from '../sim/bar.ts';
 import { CONFIG } from '../sim/config.ts';
 import { grayLevel } from '../sim/levels.ts';
 import { durationText, money as copper, thousands } from '../sim/text.ts';
+import { talentStart } from '../save/sanitize/tips.ts';
 
 /*
  * The how-to of the « Aide » window (ui/help.ts, opened by the micro menu's last button): twelve sections, each a page of sub-titles and
@@ -61,8 +62,6 @@ const EXAMPLE_DURABILITY = 100;
 const EXAMPLE_BOSSES = 8;
 const EXAMPLE_BAG_CELLS = 12;
 
-/** The first level that gives a talent point (read from the world's table). */
-const talentStart = (c: Content): number => Math.max(0, c.talentPoints.findIndex((n) => n > 0));
 
 function begin(c: Content): HelpSection {
   const respec = CONFIG.respec.costs;

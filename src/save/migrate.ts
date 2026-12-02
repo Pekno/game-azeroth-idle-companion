@@ -9,6 +9,7 @@ import { LEGACY_KEYS, SAVE_KEY } from './schema.ts';
 import { addHero, emptyRoster, freeId, sideKey } from './roster.ts';
 import { KINDS, QUALITIES, isObj, list, masteryValue, nonNull, num, oneOf, str, strList, type Obj } from './sanitize/shared.ts';
 import { sanitizeV4 } from './sanitize/index.ts';
+import { sanitizeTips } from './sanitize/tips.ts';
 import { normalizeVersion } from '../version.ts';
 
 export { sanitizeV4 };
@@ -203,8 +204,10 @@ export function sanitizeRoster(raw: unknown, content: Content): RosterV5 {
   }
   // The version read last: `X.Y.Z`, or what a build before v0.177.0 wrote (a number, or its text): 117 is 0.117.0.
   const notesSeen = normalizeVersion(o.notesSeen) ?? undefined;
+  const tips = sanitizeTips(o, out.chars, content);
   return {
     ...out,
+    ...tips,
     last: typeof o.last === 'string' && out.chars.some((c) => c.id === o.last) ? o.last : null,
     savedAt: Math.round(num(o.savedAt, 0, 0)),
     ...(notesSeen ? { notesSeen } : {}),
