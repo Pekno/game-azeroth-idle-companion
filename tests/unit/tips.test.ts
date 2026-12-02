@@ -5,6 +5,7 @@ import { HINT_TIPS, talentStart } from '../../src/save/sanitize/tips.ts';
 import {
   MODAL_ORDER, TIP_MODAL_GAP_MS, TIP_SETTLE_MS, afterAbsence, closeModal, hintDue, meet, newTipState, stepModal, tipsFromEvent, tipsFromState,
 } from '../../src/ui/tips-model.ts';
+import { HINTS, HINT_W, hintSide } from '../../src/ui/tip-hints.ts';
 import { tipModalHTML } from '../../src/ui/tip-modal.ts';
 import { tipTexts } from '../../src/ui/tip-text.ts';
 import { CONTENT, game } from './helpers/content.ts';
@@ -114,5 +115,23 @@ describe('tip-modal HTML', () => {
     expect(html).toContain('Conseils</span>');
     expect(html).not.toMatch(/×|class="x"/);
     expect(tipModalHTML(texts, ['combat'])).toContain('Conseil</span>');
+  });
+  it('every hint tip has an anchor and a text', () => {
+    const texts = tipTexts(CONTENT);
+    for (const id of HINT_TIPS) {
+      const win = id.slice('hint.'.length);
+      expect(Object.keys(HINTS)).toContain(win);
+      expect(texts[id].body.length).toBeGreaterThan(0);
+      expect(texts[id].body.length).toBeLessThanOrEqual(140);
+    }
+    expect(Object.keys(HINTS).length).toBe(HINT_TIPS.length);
+    for (const h of Object.values(HINTS)) expect(h.anchor.length).toBeGreaterThan(0);
+  });
+  it('hintSide takes the side with room, and goes under the foot when neither fits', () => {
+    const a = { x: 0, y: 0, r: 0, b: 0 };
+    expect(hintSide({ x: 100, y: 50, r: 500, b: 400 }, a, 1152)).toBe('right');
+    expect(hintSide({ x: 500, y: 50, r: 1100, b: 400 }, a, 1152)).toBe('left');
+    expect(hintSide({ x: 100, y: 50, r: 1100, b: 400 }, a, 1152)).toBe('below');
+    expect(HINT_W).toBe(220);
   });
 });
