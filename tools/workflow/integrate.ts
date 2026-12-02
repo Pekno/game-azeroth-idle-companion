@@ -16,7 +16,7 @@ import { planFor, planLines } from './scope.ts';
  * failing step stops it with its output shown. A balance difference is information, never a failure.
  * The gates wait for the machine's gate lock (lock.ts): one heavy job at a time, whichever worktree starts it.
  *
- * The three levels: while working, check + the related unit tests; here, the scope; `release --finish`, the full e2e once.
+ * The three levels: while working, check + the related unit tests; here, the scope; at a cut (`release --finish`), the full e2e once.
  */
 
 const USAGE = `Usage: npm run integrate -- <work/name | name> --into <feat/topic> [options]

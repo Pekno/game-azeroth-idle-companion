@@ -1,23 +1,24 @@
 /*
- * The land lock (issue #156): one release at a time from « is my version still next? » through the squash-merge, across GitHub's
- * runners and a session's own machine, so a stale version is renumbered at most once per release instead of looping under contention.
+ * The land lock (issue #156): one merge into `main` at a time, from « did main move since my gate? » through the squash-merge,
+ * across GitHub's runners and a session's own machine. Every landing takes it, and so does a cut, which holds it until its tag is
+ * fetched: a branch that catches up with main is then not overtaken again while it waits for CI.
  * (lock.ts is another lock: the machine's gate lock, a file.)
  *
  * The lock is a ref of the remote, `refs/locks/release-land`, pointing at a small commit that says who holds it (branch, issue, run
  * URL, time). A push to a ref outside `refs/heads/` and `refs/tags/` starts no workflow, so the job's own token may take it.
  *   take      push the commit with `--force-with-lease=<ref>:` (create only if absent)
- *   replace   the same push with a lease on the sha seen: the holder's own re-entry (a release goes through several processes: the
- *             stage's `--land`, `--renumber`, `--land` again) or a takeover of a lock older than the timeout (a crashed holder)
+ *   replace   the same push with a lease on the sha seen: the holder's own re-entry (a landing goes through several processes: the
+ *             stage's `--merge`, `--catch-up`, `--merge` again) or a takeover of a lock older than the timeout (a crashed holder)
  *   free      `git push --delete` with a lease on the holder's own sha
- * Here are only the decisions and the texts, pure and unit-tested; release.ts does the git calls.
+ * Here are only the decisions and the texts, pure and unit-tested; landing.ts does the git calls.
  */
 
 export const LAND_LOCK_REF = 'refs/locks/release-land';
 /** The import lock (import-lock.ts): one import in flight at a time. Same mechanics, but no timeout takeover: an import can sit for days. */
 export const IMPORT_LOCK_REF = 'refs/locks/import';
 /**
- * The longest one holder's segment lasts (the lock taken or renewed at a `--land`, then a renumber, its push and CI again, or the merge): a
- * lock older than this belongs to a holder that died. The stage's `--land` waits longer (75 min: CI and this wait for the lock).
+ * The longest one holder's segment lasts (the lock taken or renewed at a merge, then a catch-up, its push and CI again, or the merge): a
+ * lock older than this belongs to a holder that died. The stage's `--merge` waits longer (75 min: CI and this wait for the lock).
  */
 export const LAND_LOCK_TTL_MS = 45 * 60_000;
 

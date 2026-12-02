@@ -4,7 +4,7 @@
  * Three levels of checking (docs/commands/workflow.md):
  *   - while working: check + the related unit tests;
  *   - integrate: check, ALL the unit tests, then only the e2e specs and the light balance blocks the changed paths touch (this table);
- *   - release --finish (the feature is done): the full e2e, once.
+ *   - release --finish (a cut: the version made from what landed): the full e2e, once.
  *
  * Pure (no Node API): tests/unit/workflow-scope.test.ts checks the table against the real blocks and specs. A spec that
  * does not exist on disk (yet) is skipped with a warning by integrate; the test is where a wrong name shows up.

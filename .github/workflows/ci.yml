@@ -1,4 +1,4 @@
-# The checks every release pull request goes through (npm run release -- --finish --push opens it): the types and the
+# The checks every pull request into main goes through (a landing's, `npm run land`, and a cut's, `npm run release -- --finish --push`): the types and the
 # unit tests, ≈ 8 min of runner. The e2e playthrough is NOT run on pull requests: it takes ≈ 22 min on a runner (2 cores),
 # and the repo lives on the free tier's minutes. Its gate is the local run of `npm run integrate` (≈ 10 min, free); it can
 # still be run here by hand (Actions > CI > Run workflow, « e2e » ticked), its screenshots kept as an artifact.

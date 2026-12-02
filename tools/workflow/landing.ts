@@ -108,7 +108,7 @@ export function createLanding(ctx: LandingContext) {
     console.log(verdict.lines.join('\n'));
   }
 
-  /** The pipeline's release stage (#85): a `/stop` posted while CI ran merges nothing. LAND_GUARD is a command that exits 3 once stopped. */
+  /** The pipeline's land stage (#85): a `/stop` posted while CI ran merges nothing. LAND_GUARD is a command that exits 3 once stopped. */
   function guardStop(): void {
     if (!process.env.LAND_GUARD || dry) return;
     const g = spawnSync(process.env.LAND_GUARD, { cwd: top, shell: true, encoding: 'utf8' });
