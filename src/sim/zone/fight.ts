@@ -33,7 +33,7 @@ import { stepSeen, farDamage, rezzer } from './trip.ts';
 import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
-import { zoneLeave } from '../zone.ts';
+import { zoneLeave } from './invite.ts';
 
 const Z = CONFIG.zone;
 const O = Z.objectives;

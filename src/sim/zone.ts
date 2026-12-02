@@ -12,22 +12,17 @@ import { pullRecords } from './combat-log.ts';
 import { clearPower, reshiftMate, syncMates } from './combat-party.ts';
 import { autoTrain, type TrainResult } from './trainer.ts';
 import type { Game } from './game.ts';
-import { addContact, joinGuild, joinK, memberLeftRoad, policyRecruits, recruitBlock, registrarNews, renownRefusal } from './guild.ts';
+import { registrarNews } from './guild.ts';
 import { repairBill, repairGear, type RepairResult } from './forge.ts';
 import { otherSide } from './hero.ts';
 import { deSide, territory } from './pvp.ts';
 import { walkRegen } from './regen.ts';
 import { bandMid } from './levels.ts';
 import { currentQuest, questsFor, questsLeft, questsAnyReady, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress } from './quests.ts';
-import { rewardBlock, takeBlock, wantsQuestItem } from './quest-items.ts';
 import { groupedFor } from './quest-group.ts';
 import { memoTravel } from './travel-memo.ts';
 import { flyerName, homeWalkMs, roadK, stablesNews, stepWaitMs, walkBackMs } from './mount.ts';
 import { emissaryNews } from './reputation.ts';
-import { instantiate, rollLoot } from './loot-table.ts';
-import { heroLooter, lootRound, noteDrop } from './loot-conditions.ts';
-import { openLoot } from './loot-window.ts';
-import { know, newMember } from './members.ts';
 import { deliverOrders } from './artisans.ts';
 import { bagFull, innSale, isJunk, type InnSale } from './player.ts';
 import { dressCommission, wearWaiting } from './player.ts';
@@ -36,25 +31,22 @@ import { anyBelow, petFull, petHeal, petsFull, petsSet, queueMateCast } from './
 import { approachK } from './posture.ts';
 import { rareUp } from './rares.ts';
 import { heroKeyPinned, bestTier, mealBill, mealBite, noMeal, mealKinds, potionReserve, adoptPotions, isPotionKind, restock, supplyKinds, supplyNews, type SupplyBought } from './road.ts';
-import { Rng } from './rng.ts';
-import { chestCoins, durOf, hasDurability } from './scale.ts';
-import { clamp, ROLE_NOUN } from './text.ts';
-import { SLOTS, type MealKind, type Mate, type SupplyKind } from './types.ts';
+import { durOf, hasDurability } from './scale.ts';
+import { SLOTS, type MealKind, type SupplyKind } from './types.ts';
 
 const Z = CONFIG.zone;
-const O = Z.objectives;
 
 /** The monster's approach speed while someone hides (posture.ts), for the render's walk. */
 export { approachK };
 
 export { NODE_KINDS, TOWN_PAGES } from './zone/types.ts';
 export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingNode, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
-import { type EventKind, type InnWhy, type Pickup, TOWN_PAGES, type TownPage, type ZoneTask } from './zone/types.ts';
-import { nextLine, deliverOnly, objectiveText, questDone, giveUp, takeQuest, putOff, putOffTask, takePlan, startTurnIn, objectDone, cap, purse } from './zone/quests.ts';
+import { type InnWhy, TOWN_PAGES, type TownPage, type ZoneTask } from './zone/types.ts';
+import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask, takePlan, startTurnIn, cap, purse } from './zone/quests.ts';
 export { zoneMob, planQuest, questDef, goalNeed, goalGot, lineMet, nextLine, deliverOnly, objectiveText, goalLine, objectiveLines, questXp, questGold, questPick, rewardSupplies, giveUp, objectiveEvent, acceptQuest, completeQuest } from './zone/quests.ts';
 import { homeMs, hearthLeftMs, flightMarksOf, landed, ghostRunMs, rezBody, fallenMs } from './zone/trip.ts';
 export { stepSeen, farDamage, HEARTH_JUMP, homeMs, innLeg, hearthLeftMs, walkHome, innLegOf, flightMarks, flightMarksOf, travelLeg, travelLegOf, legOf, riding, landed, ghostRoadMs, ghostRunMs, rezzer, rezBody, fallenMs, waitLeftMs, heroGhost } from './zone/trip.ts';
-import { eligibleMobs, encounterWeight, questTargets, skullFoe, skullBlock } from './zone/mobs.ts';
+import { questTargets, skullFoe, skullBlock } from './zone/mobs.ts';
 export { eligibleMobs, encounterWeight, typicalFoe, rareMobs, questTargets, skullFoe, skullBlock } from './zone/mobs.ts';
 import { suggestZone, newOuting, zoneGroupInit } from './zone/track.ts';
 export { suggestZone, rollNodes, nodeShare, rollTrack, stretchRange, stretchOuting, createZone, zoneGroupInit, zoneMate } from './zone/track.ts';
@@ -64,8 +56,12 @@ export { foreseePack, roleOf, frontTarget } from './zone/fight.ts';
 import { late } from './zone/late.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './zone/cast.ts';
 export { walkSkipped, eatBlock, eatRefusal, eatByHand } from './zone/cast.ts';
-import { heroDrop, lootDone, mobDrops, corpseLoot, coinShare } from './zone/loot.ts';
+import { lootDone } from './zone/loot.ts';
 export { corpseLoot, coinShare } from './zone/loot.ts';
+import { startEvent, eventEnd, meetAdventurer } from './zone/events.ts';
+export { foreseeStranger, startEvent, eventEnd } from './zone/events.ts';
+import { zoneLeave, partnerQuest, declineInvite } from './zone/invite.ts';
+export { zoneLeave, partnerQuest, acceptInvite, declineInvite, recruitOffer, dismissOffer } from './zone/invite.ts';
 Object.assign(late, { stepDone, startInn, afterStep, markStep });
 export { currentQuest, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress };
 
@@ -74,49 +70,6 @@ export { currentQuest, questsFor, questsLeft, questsOpen, questsReady, questsWai
 
 /* ---------- quests ---------- */
 
-/** Where the road met someone, for a contact's last meeting: the zone's name. */
-const roadMeeting = (g: Game): { how: 'road'; where: string } => ({ how: 'road', where: zoneById(g.content, g.player.zone)?.name ?? g.player.zone });
-
-
-export function zoneLeave(g: Game, m: Mate, text: string, offer = true): void {
-  g.group = g.group.filter((x) => x !== m);
-  g.say(`${m.name} ${text}`, 'dim');
-  if (m.comp) {
-    const gm = g.member(m.name);
-    if (gm) memberLeftRoad(g, gm);
-  }
-  // A carry goes back to their own level, and another guild's stays in it: no one to recruit (nor one who leaves in anger: `offer` false).
-  if (offer && m.forQuest == null && !m.comp && !m.known.includes('ninja') && !m.traits.includes('carry') && !m.rivalGuild) {
-    // The guild's renown does not admit them: no offer (no draw), but a contact.
-    if (renownRefusal(g, m)) addContact(g, m, { why: 'renown', met: roadMeeting(g) });
-    else {
-      g.zone.offer = m;
-      answerOffer(g);
-    }
-  }
-  g.touch('party', 'pops');
-}
-
-/**
- * « Recrutement » (settings.recruitPolicy) answers a leaving partner's offer at once, so no popup waits: `all` recruits
- * them while the roster has room (else lets them go, quietly), `good` recruits one whose good trait
- * was found out and who showed no bad one (guild.ts policyRecruits; a full list says why) and lets the others go;
- * `manual` leaves the offer to the player.
- */
-function answerOffer(g: Game): void {
-  const m = g.zone.offer;
-  const pol = g.settings.recruitPolicy;
-  if (!m || pol === 'manual') return;
-  if (policyRecruits(pol, m) && (pol === 'good' || !recruitBlock(g))) recruitOffer(g);
-  else dismissOffer(g);
-}
-
-/** One of a zone partner's own quests done (alongside the hero's, or on its own: markStep): one less, and they like you more. */
-export function partnerQuest(m: Mate): void {
-  m.questsLeft = (m.questsLeft ?? 1) - 1;
-  m.questSteps = 0;
-  m.affinity = (m.affinity ?? Z.affinity.start) + Z.affinity.perQuest;
-}
 
 
 
@@ -244,183 +197,6 @@ function startFight(g: Game): void {
   fightStart(g);
 }
 
-/** The stranger rolled: who they are and how many quests they would stay for (the draws startEvent makes, in their order). Writes nothing to the game. */
-function strangerRoll(g: Game, r: Rng, dry = false): { mate: Mate; questsLeft: number } {
-  const E = Z.encounter;
-  const mate = newMember(g, r, r.pick(E.roles), false, true, undefined, dry);
-  return { mate, questsLeft: E.quests.min + r.int(E.quests.spread) };
-}
-
-/**
- * The stranger the walk now under way leads to (null: the step is no stranger's, or no walk is under way). It draws nothing from the
- * game and writes nothing (no change flag): the roll runs on a copy of the zone stream's state, and the event draws the same numbers (the render places them on the road before they come).
- */
-export function foreseeStranger(g: Game): Mate | null {
-  const z = g.zone;
-  if (z.phase !== 'wait' && z.phase !== 'loot' && z.phase !== 'rest' && z.phase !== 'cast') return null;
-  const node = z.track[z.outing];
-  if (!node || node.failed || node.kind !== 'adventurer') return null;
-  // `dry`: the name is read without being taken (no `namesMet` count, no change flag): the event takes the same one.
-  return strangerRoll(g, new Rng(g.rng.zone.state), true).mate;
-}
-
-/**
- * Something comes to the group on the road, or a frame waits for the player (the giver's offer, the reward at the turn-in):
- * phase 'event' until its time is up (CONFIG.zone.eventMs) or the player's command ends it (acceptQuest, completeQuest).
- * Like every step under way, an event starts over on a reload or a dungeon's return (sim/resume.ts, zoneReset): the giver
- * walks up again; an objective met keeps its counters (ZoneTask.done) and its turn-in comes again.
- */
-export function startEvent(g: Game, kind: EventKind, goal?: number): void {
-  const z = g.zone;
-  z.phase = 'event';
-  z.t = 0;
-  let mate: Mate | null = null;
-  if (kind === 'adventurer') {
-    const { mate: m, questsLeft } = strangerRoll(g, g.rng.zone);
-    mate = m;
-    Object.assign(mate, { hp: 100, mana: 100, questsLeft, affinity: Z.affinity.start, temp: true, known: [] });
-    // A carry only stays for a quest.
-    if (mate.traits.includes('carry')) mate.questsLeft = CONFIG.traits.carry.quests;
-  }
-  z.event = { kind, dur: Z.eventMs[kind], mate };
-  if (goal !== undefined) {
-    z.event.goal = goal;
-    // A gathering opens one of the objects its line lists, by their chances (a single one: no draw); a use, its own object or creature.
-    const line = z.task?.plan.goals[goal];
-    if (line?.kind === 'gather') z.event.object = line.from.length > 1 ? g.rng.zone.weighted(line.from, (f) => Math.max(f.chance, 0.01)).object : line.from[0].object;
-    else if (line?.kind === 'use') z.event.object = line.object ?? line.target;
-  }
-  g.touch('tracker');
-}
-
-/** Halfway through: the stranger speaks. The invitation then waits for its answer while the group goes on. */
-function meetAdventurer(g: Game, m: Mate): void {
-  const z = g.zone;
-  const pol = g.settings.invitePolicy;
-  // (The quest they ask for is one of the hero's own in the zone: none in a zone with no quest for them, no invitation.)
-  const mine = questsFor(g, g.zoneDef());
-  if (!mine.length || g.group.length >= Z.party.max || z.invite || z.offer || g.queue?.phase === 'go' || pol === 'none' || (pol === 'support' && m.role === 'dps')) {
-    g.say(`${m.name} (${m.cls}) te salue et poursuit sa route.`, 'faint');
-    return;
-  }
-  z.invite = { mate: m, quest: g.rng.zone.pick(mine).name, t: 0, dur: Z.encounter.answerMs };
-  g.touch('pops');
-  if (pol !== 'manual') acceptInvite(g);
-  else g.say(`${m.name} t’invite dans son groupe pour « ${z.invite.quest} ».`, 'gold');
-}
-
-export function eventEnd(g: Game): void {
-  const z = g.zone;
-  const ev = z.event!;
-  z.event = null;
-  const node = z.track[z.outing];
-  switch (ev.kind) {
-    // The giver walked up: their frame (the quest's text and reward) waits for « Accepter », or its time.
-    case 'quest':
-      startEvent(g, 'offer');
-      g.emit({ type: 'questOffer' });
-      return;
-    case 'offer': {
-      const plan = node.plan!;
-      const why = takeBlock(g, plan.def);
-      if (!why) takeQuest(g, plan);
-      else {
-        // Its time ran out with no room or no gold: put off, its objective step skipped.
-        putOff(g, plan, why);
-        const next = z.track[z.outing + 1];
-        if (next?.kind === 'objective' && next.plan === plan) next.failed = true;
-      }
-      return stepDone(g);
-    }
-    // « Terminer la quête », or its time: XP, money, reputation and the quest's own reward; the objective's step is done.
-    case 'turnin': {
-      const t = z.task;
-      // A Unique reward the hero holds is refused (Classic's client): the quest is put off with its progress, as for a full bag.
-      const why = t && rewardBlock(g, t.plan.def);
-      if (t && why) return putOffTask(g, t, why), stepDone(g);
-      if (t) questDone(g, t.plan);
-      z.task = null;
-      return stepDone(g);
-    }
-    case 'chest': {
-      const C = Z.chest;
-      const L = g.player.level;
-      const lr = g.rng.loot;
-      // The zone's chest: at the hero's level, never over the zone's top (a 60 back in Elwynn finds Elwynn's chests).
-      const at = Math.min(L, g.zoneDef().maxLevel);
-      const copper = coinShare(g, Math.max(1, Math.round(chestCoins(at) * (1 - C.spread / 2 + lr.next() * C.spread))));
-      g.say('Tu ouvres un coffre au bord du chemin.', 'gold', 'loot');
-      const pickup: Pickup = [];
-      if (lr.chance(C.item)) {
-        // One kill's worth of the table of a monster of the zone the hero could meet.
-        const mob = lr.weighted(eligibleMobs(g.zoneDef(), L, false), (m) => encounterWeight(m, L));
-        corpseLoot(g, mobDrops(g, { mob }), pickup);
-      }
-      g.touch('hud');
-      markStep(g);
-      // Its coins and its item wait in the loot window, the open chest left on the road.
-      if (openLoot(g, 'Coffre', 'chest', copper, pickup)) {
-        z.phase = 'loot';
-        z.t = 0;
-        return;
-      }
-      return afterStep(g);
-    }
-    case 'adventurer':
-      return stepDone(g);
-    // A gathering or a use of the quest: the object is opened (its own loot table rolls the quest item, while the quest asks for it), and
-    // the owners of the place may come for the gatherer.
-    case 'gather': {
-      const t = z.task!;
-      const i = ev.goal ?? -1;
-      const goal = t.plan.goals[i];
-      t.turns++;
-      const pickup: Pickup = [];
-      let from = t.plan.names[i] ?? '';
-      if (goal?.kind === 'use') {
-        t.got[i] = (t.got[i] ?? 0) + 1;
-        g.say(`${t.plan.names[i]} ${Math.min(t.got[i], goal.count)}/${goal.count}`, 'dim', 'loot');
-        g.emit({ type: 'questItem', by: 'object' });
-      } else if (goal?.kind === 'gather') {
-        const obj = ev.object ? g.content.objects[ev.object] : undefined;
-        from = obj?.name ?? from;
-        const round = lootRound();
-        const wants = (item: string, pending: number): boolean => wantsQuestItem(g, item, pending + (round.rolled.get(item) ?? 0));
-        for (const d of obj?.loot ? rollLoot(g.rng.loot, g.content, obj.loot, heroLooter(g, round, wants)) : []) {
-          const it = instantiate(g.content, d.id, g.rng.loot);
-          if (!it) continue;
-          if (it.kind === 'quest' || g.content.items[d.id]?.unique) noteDrop(round, d.id, d.count);
-          heroDrop(g, it, d.count, pickup);
-        }
-      }
-      // Sometimes the owners of the place disagree.
-      if (g.rng.zone.chance(O.gather.ambush)) t.ambush = true;
-      // The loot window of the object (its items wait for the rule or the click), then on: the bag's count decides (lootDone).
-      if (pickup.length && openLoot(g, from, 'node', 0, pickup)) {
-        z.phase = 'loot';
-        z.t = 0;
-        return;
-      }
-      return objectDone(g, t);
-    }
-    // A place discovered: the quest's line is done.
-    case 'explore': {
-      const t = z.task!;
-      const i = ev.goal ?? -1;
-      t.turns++;
-      if (i >= 0) t.got[i] = 1;
-      g.say(`Découverte : ${t.plan.names[i] ?? ''}`, 'gold');
-      g.emit({ type: 'questItem', by: 'object' });
-      return objectDone(g, t);
-    }
-    // The ender walked onto the road: the quest is handed in to them (the reward frame names them).
-    case 'deliver': {
-      const t = z.task!;
-      t.done = true;
-      return startTurnIn(g);
-    }
-  }
-}
 
 /* ---------- the inn ---------- */
 
@@ -947,71 +723,6 @@ export function homeWorn(g: Game): boolean {
 
 /* ---------- invitations (from the adventurers met on the track) ---------- */
 
-export function acceptInvite(g: Game): void {
-  const v = g.zone.invite;
-  if (!v) return;
-  g.zone.invite = null;
-  g.group.push(v.mate);
-  // The partner takes their posture, a real cast, when the group next walks (pet.ts queueMateCast).
-  g.unposed.add(v.mate.name);
-  stat(g, 'groups');
-  g.say(`Tu rejoins le groupe de ${v.mate.name} (${v.mate.cls}, ${ROLE_NOUN[v.mate.role]}) pour « ${v.quest} ».`, 'gold');
-  // A carry shows at once: their level says it all.
-  if (v.mate.traits.includes('carry')) {
-    know(g, v.mate, 'carry');
-    g.say(`${v.mate.name} est niveau ${v.mate.level} : ${g.content.traits.carry}, le temps d’une quête.`, 'gold');
-  }
-  g.touch('party', 'pops', 'tracker');
-}
-
-export function declineInvite(g: Game, expired = false): void {
-  const v = g.zone.invite;
-  if (!v) return;
-  g.zone.invite = null;
-  g.say(expired ? `L’invitation de ${v.mate.name} a expiré.` : `Tu as décliné l’invitation de ${v.mate.name}.`, 'faint');
-  g.touch('pops');
-}
-
-/** "Inviter dans la guilde" on a partner who just left. */
-export function recruitOffer(g: Game): void {
-  const m = g.zone.offer;
-  if (!m) return;
-  // A full roster: refused, with the reason.
-  const full = recruitBlock(g);
-  if (full) {
-    g.zone.offer = null;
-    addContact(g, m, { met: roadMeeting(g) });
-    g.say(full, 'red', 'guild');
-    g.touch('pops');
-    return;
-  }
-  // The renown rule is the same as the dungeon's: no draw.
-  const why = renownRefusal(g, m);
-  if (why) {
-    g.zone.offer = null;
-    g.say(`${m.name} décline : ${why}.`, 'red');
-    addContact(g, m, { why: 'renown', met: roadMeeting(g) });
-    g.touch('pops');
-    return;
-  }
-  const C = CONFIG.guild.recruit;
-  // A hopper says yes more easily (CONFIG.tags.rules.hopper.joinK).
-  const ch = clamp(joinK(m) * clamp((g.player.rep - C.repPivot) / C.repDiv + ((m.affinity ?? Z.affinity.start) - C.zone.pivot) / C.zone.div, C.min, C.max), C.min, C.max);
-  g.zone.offer = null;
-  g.touch('pops');
-  if (g.rng.zone.chance(ch)) joinGuild(g, m, true);
-  else {
-    g.say(`${m.name} décline : ${g.content.barks.recruitDecline}`, 'red');
-    addContact(g, m, { why: 'declined', met: roadMeeting(g) });
-  }
-}
-
-export function dismissOffer(g: Game): void {
-  // A partner who leaves without joining is kept as a contact.
-  if (g.zone.offer) addContact(g, g.zone.offer, { met: roadMeeting(g) });
-  g.zone.offer = null;
-  g.touch('pops');
-}
 
 /**
  * Back from a dungeon: hero and companion only, full health, on the road where the group left it: the step reached, the
