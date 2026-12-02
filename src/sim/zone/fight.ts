@@ -27,7 +27,7 @@ import { Rng } from '../rng.ts';
 import { mobXp } from '../scale.ts';
 import { clamp, msg, thousands, type Seg } from '../text.ts';
 import { type Mate, type Role } from '../types.ts';
-import { late } from './late.ts';
+import { markStep } from './step.ts';
 import { creatureName, nextLine, giveUp, questKills, cap } from './quests.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
 import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
@@ -37,7 +37,6 @@ import { zoneLeave } from './invite.ts';
 
 const Z = CONFIG.zone;
 const O = Z.objectives;
-const markStep: typeof late.markStep = (...a) => late.markStep(...a);
 
 /** What a pull is, rolled: the monster, its pack, the incident and the group's units (packRoll). Nothing of it has touched the game yet. */
 export interface PackRoll {
