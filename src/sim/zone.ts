@@ -1,5 +1,5 @@
 import { fill, innOf, lineOf, spellById, zoneById } from '../content/index.ts';
-import { isEliteRank, PROFESSIONS, QUALITIES, type SpellDef, type MobDef, type MobRank, type QuestDef, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../content/types.ts';
+import { isEliteRank, QUALITIES, type SpellDef, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import { checkAch } from './achievements.ts';
 import { autoBuyBag, bagsNews, bagUp, isBag } from './bags.ts';
@@ -10,7 +10,7 @@ import { recipeNews } from './goods.ts';
 import { exploreStep } from './explore.ts';
 import { stat } from './stats.ts';
 import { cannibalizeHp, restK } from './racial-world.ts';
-import { castMs, castSpell, gatherNodes, gathererFor, gathererRank, gatherSkillUp, heroShort, profName, skinReq } from './professions.ts';
+import { castMs, castSpell, gathererFor, gathererRank, gatherSkillUp, heroShort, profName, skinReq } from './professions.ts';
 import { creatureUnitOf, fightCost, newFight, ttk, type Unit } from './combat/index.ts';
 import { holderOf, talentSetOf } from './combat/mods.ts';
 import { castMsOf } from './combat/spells.ts';
@@ -19,15 +19,15 @@ import { rezOptions, stoneGone } from './battle-rez.ts';
 import { buildParty, clearPower, enemyPets, enemyUnits, foeId, HERO_ID, mateCastPct, reshiftMate, syncMates } from './combat-party.ts';
 import { autoTrain, type TrainResult } from './trainer.ts';
 import type { Game } from './game.ts';
-import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRoad, policyRecruits, recruitBlock, registrarNews, roadReady, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
+import { addContact, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRoad, policyRecruits, recruitBlock, registrarNews, renownRefusal, sharedXp, stays, xpSplit } from './guild.ts';
 import { blowHook, deathWear, repairBill, repairGear, type RepairResult } from './forge.ts';
 import { className, otherSide } from './hero.ts';
-import { deSide, honorable, isSkull, pvpChance, rollPvp, territory, type PvpEnemy } from './pvp.ts';
+import { deSide, honorable, isSkull, territory, type PvpEnemy } from './pvp.ts';
 import { walkRegen } from './regen.ts';
 import { canWear, isCosmetic } from './items.ts';
 import { mateTalents } from './talents.ts';
-import { bandMid, grayLevel, underGeared } from './levels.ts';
-import { currentQuest, questEntry, questsFor, questsLeft, questsAnyReady, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress } from './quests.ts';
+import { bandMid } from './levels.ts';
+import { currentQuest, questsFor, questsLeft, questsAnyReady, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress } from './quests.ts';
 import { isForQuest, rewardBlock, takeBlock, wantsQuestItem } from './quest-items.ts';
 import { groupedFor } from './quest-group.ts';
 import { memoTravel } from './travel-memo.ts';
@@ -36,396 +36,44 @@ import { emissaryNews, factionOfZone, gainReputation, killRep } from './reputati
 import { instantiate, rollLoot } from './loot-table.ts';
 import { heroLooter, lootRound, noteDrop, type LootRound } from './loot-conditions.ts';
 import { openLoot } from './loot-window.ts';
-import { companionMate, know, meMate, newMember } from './members.ts';
+import { know, newMember } from './members.ts';
 import { deliverOrders } from './artisans.ts';
-import { addLoot, bagFull, gainXP, innSale, isJunk, itemCount, mateGot, mateHas, mateNeeds, usable, type InnSale } from './player.ts';
+import { addLoot, bagFull, gainXP, innSale, isJunk, mateGot, mateHas, mateNeeds, usable, type InnSale } from './player.ts';
 import { dressCommission, wearWaiting } from './player.ts';
 import { broken } from './scale.ts';
 import { anyBelow, isHeroPet, lowestHp, ofOwner, petsOf, petFull, petHeal, petsFull, petsSet, queueMateCast, revivePet } from './pet.ts';
-import { applyPoison, bootPoisons, poisonsChanged } from './poisons.ts';
+import { applyPoison, poisonsChanged } from './poisons.ts';
 import { applyPosture, approachK, beastFormSpell, formOfSpell, holdMsOf, postureChanged, postureDef, postureSpell, queuePostureCast, wantedPosture } from './posture.ts';
 import { stonePockets } from './stones.ts';
 import { castCostPct, nextUtility, utilityOf, UTILITIES, type UtilityPick } from './uses.ts';
 import { isRareRank, rareKilled, rareUp } from './rares.ts';
-import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, mealBill, mealBite, noMeal, outingLength, mealKinds, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type SupplyBought } from './road.ts';
+import { foeCost, heroKeyPinned, restFloor, bestTier, carriedTier, eatSupplies, mealBill, mealBite, noMeal, mealKinds, potionPocket, potionReserve, adoptPotions, isPotionKind, restock, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds, supplyNews, zonePull, type SupplyBought } from './road.ts';
 import { Rng } from './rng.ts';
 import { chestCoins, durOf, hasDurability, hasMana, mobXp } from './scale.ts';
 import { clamp, commaSegs, listSegs, msg, ROLE_NOUN, thousands, type Seg } from './text.ts';
-import { SLOTS, type Item, type MealKind, type Mate, type Player, type Role, type SupplyKind, type Trait } from './types.ts';
+import { SLOTS, type Item, type MealKind, type Mate, type Role, type SupplyKind, type Trait } from './types.ts';
 
 const Z = CONFIG.zone;
-const W = CONFIG.levels.window;
+const O = Z.objectives;
 
 /** The monster's approach speed while someone hides (posture.ts), for the render's walk. */
 export { approachK };
 
 export { NODE_KINDS, TOWN_PAGES } from './zone/types.ts';
 export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingNode, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
-import { type EatRefusal, type EventKind, type InnWhy, type NodeKind, type OutingNode, type PackLook, type Pickup, TOWN_PAGES, type TownPage, type ZoneCast, type ZoneFight, type ZoneGather, type ZoneState, type ZoneTask, noRewards } from './zone/types.ts';
-import { zoneMob, creatureName, planQuest, lineMet, nextLine, deliverOnly, objectiveText, questDone, questKills, questItemsSaid, giveUp, objectiveEvent, takeQuest, putOff, putOffTask, takePlan, startTurnIn, objectDone, cap, lower, purse } from './zone/quests.ts';
+import { type EatRefusal, type EventKind, type InnWhy, type OutingNode, type PackLook, type Pickup, TOWN_PAGES, type TownPage, type ZoneCast, type ZoneFight, type ZoneGather, type ZoneTask } from './zone/types.ts';
+import { creatureName, nextLine, deliverOnly, objectiveText, questDone, questKills, questItemsSaid, giveUp, objectiveEvent, takeQuest, putOff, putOffTask, takePlan, startTurnIn, objectDone, cap, lower, purse } from './zone/quests.ts';
 export { zoneMob, planQuest, questDef, goalNeed, goalGot, lineMet, nextLine, deliverOnly, objectiveText, goalLine, objectiveLines, questXp, questGold, questPick, rewardSupplies, giveUp, objectiveEvent, acceptQuest, completeQuest } from './zone/quests.ts';
 import { stepSeen, farDamage, homeMs, hearthLeftMs, flightMarksOf, landed, ghostRunMs, rezzer, rezBody, fallenMs } from './zone/trip.ts';
 export { stepSeen, farDamage, HEARTH_JUMP, homeMs, innLeg, hearthLeftMs, walkHome, innLegOf, flightMarks, flightMarksOf, travelLeg, travelLegOf, legOf, riding, landed, ghostRoadMs, ghostRunMs, rezzer, rezBody, fallenMs, waitLeftMs, heroGhost } from './zone/trip.ts';
+import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe, skullBlock } from './zone/mobs.ts';
+export { eligibleMobs, encounterWeight, typicalFoe, rareMobs, questTargets, skullFoe, skullBlock } from './zone/mobs.ts';
+import { suggestZone, newOuting, zoneMate, zoneGroupInit } from './zone/track.ts';
+export { suggestZone, rollNodes, nodeShare, rollTrack, stretchRange, stretchOuting, createZone, zoneGroupInit, zoneMate } from './zone/track.ts';
 
 export { currentQuest, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress };
 
-/**
- * The zone that suits the hero best: one whose band holds their level and whose recommended gear their score reaches
- * (70 %, levels.ts underGeared), with the most quests left (the lowest band on a tie); when their gear reaches none of
- * those, the lowest of them (easier ground, never a wall); else the closest band above them; else the highest one.
- * `level`: the level it is asked for (the hero's own; a broke hero's way out asks for five below, easierZone).
- */
-export function suggestZone(g: Game, level: number = g.player.level): ZoneDef {
-  const L = level;
-  const gs = g.gearScore();
-  const zones = g.content.zones;
-  // Each zone's count once a call, not once per comparison of the sorts (the balance climb's cost, issue #170).
-  const counts = new Map<string, number>();
-  const left = (z: ZoneDef): number => {
-    let n = counts.get(z.id);
-    if (n === undefined) counts.set(z.id, (n = questsReady(g, z).length));
-    return n;
-  };
-  // The other faction's territory comes last (PvP steps are frequent there): after the own and the contested zones, the order is unchanged.
-  const enemy = (z: ZoneDef) => (territory(g, z) === 'enemy' ? 1 : 0);
-  const fit = zones.filter((z) => z.minLevel <= L && L <= z.maxLevel).sort((a, b) => enemy(a) - enemy(b) || left(b) - left(a) || a.maxLevel - b.maxLevel);
-  const geared = fit.filter((z) => !underGeared(gs, z));
-  if (geared.length) return geared[0];
-  if (fit.length) return [...fit].sort((a, b) => bandMid(a) - bandMid(b) || left(b) - left(a))[0];
-  const above = zones.filter((z) => z.minLevel > L).sort((a, b) => a.minLevel - b.minLevel);
-  return above[0] ?? [...zones].sort((a, b) => b.maxLevel - a.maxLevel)[0];
-}
 
-/* ---------- the outing track ---------- */
-
-const O = Z.objectives;
-
-/**
- * `len` steps of an outing, rolled as steps `at..at+len-1` of a track: fights, a quest giver every `questEvery` steps
- * each followed by its objective (one per part of the segment, in quest order, none of `exclude`), maybe a chest and an
- * adventurer every `per` steps, and far out (CONFIG.zone.far.rare) a fight may be the zone's rare (judged on the
- * absolute step). A whole track (`at` 0) starts with a fight; so does every segment.
- */
-export function rollNodes(g: Game, at: number, len: number, exclude: readonly number[]): OutingNode[] {
-  const r = g.rng.zone;
-  const T = Z.outing;
-  const zd = g.zoneDef();
-  const nodes: OutingNode[] = Array.from({ length: len }, () => ({ kind: 'fight' as NodeKind }));
-  // The zone's quests not done yet and open to the hero, once each: none, no giver (the steps stay fights). A quest put off
-  // (no room in the bag, or a skull: takeBlock) isn't offered again until the hero can take it (questsReady), as it says.
-  const left = questsReady(g, zd).filter((q) => !exclude.includes(questEntry(q)));
-  const quests = Math.max(1, Math.floor(len / T.questEvery));
-  const part = Math.floor((len - 1) / quests);
-  for (let q = 0; q < Math.min(quests, left.length) && part >= 2; q++) {
-    const i = 1 + q * part + r.int(part - 1);
-    const plan = planQuest(g, left[q]);
-    nodes[i] = { kind: 'quest', plan };
-    nodes[i + 1] = { kind: 'objective', plan };
-  }
-  // One roll of each per `per` steps, a share of the chance for the rest (at 10 steps, one roll each).
-  for (const [kind, chance] of [['chest', T.chest], ['adventurer', T.adventurer]] as const) {
-    for (let u = 0; u < len / T.per; u++) {
-      const free = nodes.map((n, i) => (i > 0 && n.kind === 'fight' ? i : -1)).filter((i) => i > 0);
-      if (free.length && r.chance(chance * Math.min(1, len / T.per - u))) nodes[r.pick(free)] = { kind };
-    }
-  }
-  // Far from the inn, a fight may be the zone's rare (one in reach and up), more often the further: a long outing's meeting.
-  const R = Z.far.rare;
-  const L = g.player.level;
-  const rares = at + len > R.from + 1 ? rareMobs(zd, L, g.player) : [];
-  for (let j = 0; j < len && rares.length; j++) {
-    const i = at + j;
-    if (i <= R.from) continue;
-    if (nodes[j].kind === 'fight' && r.chance(Math.min(R.max, R.perStep * (i - R.from)))) nodes[j] = { kind: 'rare', mob: r.weighted(rares, (m) => encounterWeight(m, L)) };
-  }
-  // Resource nodes, for everyone like a chest: a free fight is one at the zone's real share (who gathers is decided on the spot).
-  const share = nodeShare(zd);
-  for (let j = 1; j < len && share > 0; j++) {
-    if (nodes[j].kind === 'fight' && r.chance(share)) nodes[j] = { kind: 'node', node: r.weighted(zd.nodes, (n) => n.weight) };
-  }
-  // Then, on their own stream (the zone's draws above are the same with or without PvP: an own-territory track never changes):
-  // a free fight step (never the first) may be enemy players (CONFIG.pvp, sim/pvp.ts).
-  const c = pvpChance(g, zd);
-  if (c > 0) {
-    const names: string[] = [];
-    for (let j = 0; j < len; j++) {
-      if (at + j <= 0 || nodes[j].kind !== 'fight' || !g.rng.pvp.chance(c)) continue;
-      const pvp = rollPvp(g, g.rng.pvp, names);
-      pvp.forEach((e) => names.push(e.name));
-      nodes[j] = { kind: 'pvp', pvp };
-    }
-  }
-  // Last, on the gathering stream (a hero without a gathering profession draws nothing): what the zone really holds for a gatherer.
-  const G = T.gatherer;
-  const gr = g.rng.gather;
-  for (const prof of PROFESSIONS) {
-    const { pool, standing } = gatherNodes(g, prof);
-    if (!pool.length) continue;
-    for (let want = (Math.min(G.max, standing / G.perRoll) * len) / T.per; want > 0; want--) {
-      if (!gr.chance(Math.min(1, want))) continue;
-      const free = nodes.map((n, i) => (i > 0 && n.kind === 'fight' ? i : -1)).filter((i) => i > 0);
-      if (free.length) nodes[gr.pick(free)] = { kind: 'node', node: gr.weighted(pool, (n) => n.weight) };
-    }
-  }
-  return nodes;
-}
-
-/** The chance that a road step of this zone is a resource node: the zone's standing nodes among its nodes and creatures (the dump's weights, on one scale). */
-export function nodeShare(zd: ZoneDef): number {
-  const nodes = zd.nodes.reduce((s, n) => s + n.weight, 0);
-  return nodes > 0 ? nodes / (nodes + zd.mobs.reduce((s, m) => s + (m.weight ?? 1), 0)) : 0;
-}
-
-/** The steps of a new outing, as many as the hero set. The first step is a fight. */
-export const rollTrack = (g: Game): OutingNode[] => rollNodes(g, 0, g.player.outingSteps, []);
-
-/** The lengths the outing under way can be stretched or cut to (never behind the step reached, nor its objective), or null at the inn, in flight or in a dungeon. */
-export function stretchRange(g: Game): { lo: number; hi: number } | null {
-  const z = g.zone;
-  if (g.mode !== 'zone' || z.phase === 'inn' || z.phase === 'travel') return null;
-  const O = Z.outing;
-  // A giver whose offer is under way keeps its objective: the offer and the next step read its plan.
-  return { lo: Math.max(O.min, z.outing + (z.track[z.outing]?.kind === 'quest' ? 2 : 1)), hi: O.max };
-}
-
-/**
- * Stretch or cut the outing under way to `n` steps (clamped to stretchRange). The track is changed in place (the walk and
- * the headless tools key on its identity); new steps are rolled past the old end, without the quests already on the
- * track. A giver left at the new last step without its objective becomes a fight. The length is kept for the next
- * outings too (`outingSteps`, as the Aventure window's stepper sets it). Returns false if nothing changed.
- */
-export function stretchOuting(g: Game, n: number): boolean {
-  const range = stretchRange(g);
-  if (!range) return false;
-  const z = g.zone;
-  const N = z.track.length;
-  n = Math.max(range.lo, Math.min(range.hi, Math.round(n)));
-  if (range.lo > range.hi || n === N) return false;
-  if (n > N) {
-    const planned = z.track.flatMap((s) => (s.plan && s.plan.quest >= 0 ? [s.plan.quest] : []));
-    z.track.push(...rollNodes(g, N, n - N, planned));
-  } else {
-    if (z.track[n - 1].kind === 'quest' && z.track[n]?.plan === z.track[n - 1].plan) z.track[n - 1] = { kind: 'fight' };
-    z.track.length = n;
-  }
-  // A cut clamped at the step reached can fall between two of the stepper's lengths: the next outings take the nearest.
-  const next = outingLength(n);
-  g.player.outingSteps = next;
-  const then = next === n ? ', et les prochaines aussi' : ` ; les prochaines : ${next}`;
-  g.say(`${n > N ? 'Tu pousses' : 'Tu raccourcis'} la sortie : ${n} étapes avant l’auberge${then}.`, 'faint');
-  g.touch('tracker', 'save', 'inventory', 'shop');
-  return true;
-}
-
-/** A new outing: a fresh track from the first step, no quest in hand, the hearthstone put away. */
-function newOuting(g: Game): void {
-  const z = g.zone;
-  g.player.trips++;
-  z.outing = 0;
-  z.walked = 0;
-  z.task = null;
-  z.event = null;
-  z.hearth = false;
-  z.rezzed = false;
-  z.shiftFor = -1;
-  z.track = rollTrack(g);
-  g.touch('tracker');
-}
-
-export function createZone(g: Game): ZoneState {
-  return {
-    phase: 'wait',
-    t: 0,
-    // The posture the hero wants is in effect at boot, free (as the long buffs are at the pull); a reload drops a pending cast.
-    posture: wantedPosture(g),
-    poisons: bootPoisons(g),
-    cast: null,
-    demonGone: false,
-    shift: null,
-    shiftFor: -1,
-    mobX: Z.pace.mobStartX,
-    fight: null,
-    track: rollTrack(g),
-    outing: 0,
-    task: null,
-    event: null,
-    quests: 0,
-    rewards: noRewards(),
-    invite: null,
-    offer: null,
-    travel: null,
-    rezzed: false,
-    hearth: false,
-    walk: 0,
-    walked: 0,
-    walkFrom: 0,
-    meal: noMeal(),
-    shop: null,
-    townAsk: null,
-    shopDone: false,
-    spent: 0,
-    bagsSpent: 0,
-    repaired: 0,
-    registrar: [],
-  };
-}
-
-/** The zone group anew: the hero, and the companion when they are free (online, not in a dungeon of their own; guild.ts). */
-export function zoneGroupInit(g: Game): void {
-  const me = g.group.find((m) => m.me) ?? meMate(g, g.hero.role);
-  g.group = [me];
-  const c = g.companion();
-  if (c && roadReady(c)) g.group.push(companionMate(c));
-  g.touch('party');
-}
-
-/** A partner (not the hero) of the given role in the zone group. */
-export const zoneMate = (g: Game, role: Role): Mate | null => g.group.find((m) => !m.me && m.role === role) ?? null;
-
-/* ---------- who you meet ---------- */
-
-/** Levels away from the hero's (0 inside the range). */
-/** The level a monster is met at by a hero: the hero's, held to the monster's range. */
-const meetLevel = (m: MobDef, hero: number): number => Math.min(m.level[1], Math.max(m.level[0], hero));
-
-const levelGap = (m: MobDef, hero: number): number => Math.max(m.level[0] - hero, hero - m.level[1], 0);
-
-/**
- * The zone's monsters a hero of that level meets: those whose levels reach the hero's window. A hero the zone is gray to
- * (its top at their gray level or under: come back down to farm) meets its whole population up to the window's top, as
- * it spawns there (not the zone's odd high-level creature alone, a Ratchet Bruiser in Durotar). Normal monsters fall back
- * to the closest levels; elites don't (a red elite would never die). With the hero's player (`up`), a rare they killed
- * is left out while it is away (sim/rares.ts).
- */
-export function eligibleMobs(zone: ZoneDef, hero: number, elite: boolean, up?: Pick<Player, 'rareBack'>): MobDef[] {
-  const pool = zone.mobs.filter((m) => isEliteRank(m.rank) === elite && (!up || rareUp(up, m)));
-  const farm = !elite && zone.maxLevel <= grayLevel(hero) ? pool.filter((m) => m.level[0] <= hero + W[1]) : [];
-  if (farm.length) return farm;
-  const near = pool.filter((m) => m.level[1] >= hero + W[0] && m.level[0] <= hero + W[1]);
-  if (near.length || elite || !pool.length) return near;
-  const best = Math.min(...pool.map((m) => levelGap(m, hero)));
-  return pool.filter((m) => levelGap(m, hero) === best);
-}
-
-/** The levels a monster is met at: its range and, where they meet, the hero's window. */
-function meetRange(m: MobDef, hero: number): readonly [number, number] {
-  const lo = Math.max(m.level[0], hero + W[0]);
-  const hi = Math.min(m.level[1], hero + W[1]);
-  return lo > hi ? m.level : [lo, hi];
-}
-
-/** This encounter's level, in its meeting range. */
-function rollLevel(r: Rng, m: MobDef, hero: number): number {
-  const [lo, hi] = meetRange(m, hero);
-  return lo + r.int(hi - lo + 1);
-}
-
-/**
- * How often a hero of that level meets a monster: its weight, × CONFIG.levels.near per level between the hero and
- * the levels it is met at (their mean). The hero meets their own level the most, a wide zone's bottom less. A monster
- * out of the hero's window (eligibleMobs' fallbacks) by its weight alone: as it spawns in the zone.
- */
-export function encounterWeight(m: MobDef, hero: number): number {
-  if (m.level[1] < hero + W[0] || m.level[0] > hero + W[1]) return m.weight ?? 1;
-  const [lo, hi] = meetRange(m, hero);
-  let k = 0;
-  for (let l = lo; l <= hi; l++) k += CONFIG.levels.near ** Math.abs(l - hero);
-  return ((m.weight ?? 1) * k) / (hi - lo + 1);
-}
-
-/**
- * The ordinary monster a hero of this level meets most in their zone (by encounterWeight, the first on a tie), and the
- * level it is met at that is nearest theirs: what road.ts prices a fight with (the estimate of what the gear holds).
- */
-export function typicalFoe(g: Game): { mob: MobDef; level: number } {
-  const L = g.player.level;
-  const zd = g.zoneDef();
-  const all = eligibleMobs(zd, L, false, g.player);
-  const ordinary = all.filter((m) => !isRareRank(m.rank));
-  const pool = ordinary.length ? ordinary : all.length ? all : zd.mobs;
-  let best = pool[0];
-  for (const m of pool) if (encounterWeight(m, L) > encounterWeight(best, L)) best = m;
-  const [lo, hi] = meetRange(best, L);
-  return { mob: best, level: Math.min(hi, Math.max(lo, L)) };
-}
-
-/**
- * The zone's rares (and rare elites) whose levels reach the hero's window: who a `rare` step (and a rare quest) can be;
- * with the hero's player (`up`), those up now (a rare killed is away for its respawn, sim/rares.ts). At the level cap,
- * every rare of the zone up to the window's top, however far under the hero (CONFIG.rare.capAll): its collection is all
- * of them.
- */
-export function rareMobs(zone: ZoneDef, hero: number, up?: Pick<Player, 'rareBack'>): MobDef[] {
-  const low = hero >= CONFIG.levels.max && CONFIG.rare.capAll ? -Infinity : hero + W[0];
-  return zone.mobs.filter((m) => isRareRank(m.rank) && m.level[1] >= low && m.level[0] <= hero + W[1] && (!up || rareUp(up, m)));
-}
-
-/**
- * The monsters a quest still hunts: the targets (and credits) of its kill lines not done, the droppers of its loot lines not done,
- * those of them the zone holds and that are up now (a rare killed is away for its respawn: sim/rares.ts), a hidden creature never.
- * Empty: nothing to pull, the objective waits (noTarget).
- */
-export function questTargets(g: Game, t: ZoneTask): MobDef[] {
-  const zd = g.zoneDef();
-  const ids = new Set<string>();
-  t.plan.goals.forEach((goal, i) => {
-    if (lineMet(g, t, i)) return;
-    if (goal.kind === 'kill') {
-      ids.add(goal.target);
-      for (const c of goal.credit ?? []) ids.add(c);
-    } else if (goal.kind === 'loot') for (const f of goal.from) ids.add(f.mob);
-  });
-  return [...ids].flatMap((id) => {
-    const m = zoneMob(zd, id);
-    return m && !m.hidden && rareUp(g.player, m) ? [m] : [];
-  });
-}
-
-/** When every monster is a skull: the cheapest of them alone (the group doesn't pull the worst of a zone it can't fight; ties stay, in the zone's order). */
-function cheapest(g: Game, mobs: MobDef[]): MobDef[] {
-  if (mobs.length < 2) return mobs;
-  const L = g.player.level;
-  const cost = mobs.map((m) => foeCost(g, m.id, meetLevel(m, L)));
-  const low = Math.min(...cost);
-  return mobs.filter((_, i) => cost[i] === low);
-}
-
-/** A monster the hero can't take on: the estimate prices a fight against it over CONFIG.zone.objectives.maxCost × `skull` (a « skull » for them). */
-export const skullFoe = (g: Game, m: MobDef): boolean => foeCost(g, m.id, meetLevel(m, g.player.level)) > O.maxCost * O.skull;
-
-/**
- * The monsters a quest not yet done hunts, before it is taken (what questTargets reads of a task): the targets (and credits) of its
- * kill lines and the droppers of its loot lines that its progress (Player.questGot, the bag) hasn't met, those the zone holds and
- * that are up now.
- */
-function questHunt(g: Game, zd: ZoneDef, def: QuestDef): MobDef[] {
-  const p = g.player;
-  const got = p.questGot[questEntry(def)];
-  const ids = new Set<string>();
-  (def.goals ?? []).forEach((goal, i) => {
-    if (goal.kind === 'kill' && (got?.[i] ?? 0) < goal.count) {
-      ids.add(goal.target);
-      for (const c of goal.credit ?? []) ids.add(c);
-    } else if (goal.kind === 'loot' && itemCount(p, goal.item) < goal.count) for (const f of goal.from) ids.add(f.mob);
-  });
-  return [...ids].flatMap((id) => {
-    const m = zoneMob(zd, id);
-    return m && !m.hidden && rareUp(p, m) ? [m] : [];
-  });
-}
-
-/**
- * Why a quest isn't taken though the bag has room: every monster it hunts is a skull for the hero (skullFoe), so the group would
- * pull one it can't beat. A quest with some fair targets is taken (the pull picks those first: fightStart). Null: it can be taken.
- * It comes back by itself once the hero can (a level, better gear: the estimate moves), or once a group is called in for it.
- */
-export function skullBlock(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): string | null {
-  // A group called in for it (« Chercher un groupe », quest-group.ts) takes it on: the 2-death rule judges it from there.
-  if (groupedFor(g, questEntry(def))) return null;
-  const hunt = questHunt(g, zd, def);
-  if (!hunt.length || hunt.some((m) => !skullFoe(g, m))) return null;
-  return `${hunt[0].name} est trop fort pour toi : il faudrait un groupe.`;
-}
 
 /** What a pull is, rolled: the monster, its pack, the incident and the group's units (packRoll). Nothing of it has touched the game yet. */
 interface PackRoll {
