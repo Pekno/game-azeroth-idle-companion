@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../../src/sim/config.ts';
-import { sanitizeRoster } from '../../../src/save/migrate.ts';
+import { loadRoster, sanitizeRoster } from '../../../src/save/migrate.ts';
+import { LEGACY_KEYS } from '../../../src/save/schema.ts';
 import { addHero, emptyRoster } from '../../../src/save/roster.ts';
 import { HINT_TIPS, TIP_IDS, sanitizeTips, talentStart } from '../../../src/save/sanitize/tips.ts';
 import { CONTENT, saveWith } from '../helpers/content.ts';
@@ -43,5 +44,19 @@ describe('sanitizeTips', () => {
     expect(sanitizeRoster(JSON.parse(JSON.stringify(r)), CONTENT)).toEqual(r);
     expect(sanitizeRoster(emptyRoster(), CONTENT).tipsOff).toBe(false);
     expect(TIP_IDS.length).toBe(18);
+  });
+});
+
+describe('a save from before the roster (the legacy v4 key)', () => {
+  it('seeds the tips its hero’s record proves, as an old v5 roster is', () => {
+    const save = JSON.stringify(saveWith({ level: 20 }));
+    const { roster } = loadRoster((k) => (k === LEGACY_KEYS.v4 ? save : null), Date.now(), CONTENT);
+    expect(roster.tipsSeen).toContain('combat');
+    expect(roster.tipsSeen).toContain('hint.wSpell');
+    expect(roster.tipsSeen).not.toContain('cap');
+  });
+  it('leaves a level 1 hero’s tips empty', () => {
+    const save = JSON.stringify(saveWith({ level: 1 }));
+    expect(loadRoster((k) => (k === LEGACY_KEYS.v4 ? save : null), Date.now(), CONTENT).roster.tipsSeen).toEqual([]);
   });
 });

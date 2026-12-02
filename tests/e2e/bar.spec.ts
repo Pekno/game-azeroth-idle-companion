@@ -108,7 +108,7 @@ test('the micro menu: ten buttons, each opens its window (Talents on N too), the
   await page.keyboard.press('Escape');
   await expect(page.locator('#gamemenu')).toBeHidden();
 
-  // Aide: the how-to in twelve sections on the client's quest log frame, the bar as it is, closed by Escape and by its ×; no key opens it.
+  // Aide: the how-to in thirteen sections (the last, « Conseils », is tips.spec.ts's) on the client's quest log frame, the bar as it is, closed by Escape and by its ×; no key opens it.
   await page.keyboard.press('h');
   await expect(page.locator('#wHelp')).toBeHidden();
   await page.locator('#micro .mbtn[data-w="wHelp"]').click();
@@ -116,8 +116,8 @@ test('the micro menu: ten buttons, each opens its window (Talents on N too), the
   await expect(help).toBeVisible();
   await expect(help).toHaveClass(/\bfwin\b/);
   await expect(help.locator('.ftitle')).toHaveText('Aide');
-  await expect(help.locator('.qcount')).toHaveText('Rubrique 1/12');
-  await expect(help.locator('.hr')).toHaveCount(12);
+  await expect(help.locator('.qcount')).toHaveText('Rubrique 1/13');
+  await expect(help.locator('.hr')).toHaveCount(13);
   await expect(help.locator('.hdet .qt')).toHaveText('Débuter');
   await expect(help.locator('.hdet')).toContainText('La barre d’action');
   await expect(help.locator('.hdet')).toContainText('Talents (N)');
@@ -128,7 +128,7 @@ test('the micro menu: ten buttons, each opens its window (Talents on N too), the
   await page.screenshot({ path: `${SHOTS}/31-aide.png` });
   await help.locator('.hr').nth(6).click();
   await expect(help.locator('.hdet .qt')).toHaveText('Groupes et donjons');
-  await expect(help.locator('.qcount')).toHaveText('Rubrique 7/12');
+  await expect(help.locator('.qcount')).toHaveText('Rubrique 7/13');
   await expect(help.locator('.hr.on')).toHaveCount(1);
   await help.locator('[data-hstep="1"]').click();
   await expect(help.locator('.hdet .qt')).toHaveText('La guilde');
