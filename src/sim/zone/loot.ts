@@ -18,11 +18,10 @@ import type { Item, Mate, Trait } from '../types.ts';
 import { late } from './late.ts';
 import { nextLine, questItemsSaid, startTurnIn } from './quests.ts';
 import type { Pickup } from './types.ts';
+import { startGather, restOrWait } from './cast.ts';
 import { zoneLeave } from '../zone.ts';
 
 const Z = CONFIG.zone;
-const startGather: typeof late.startGather = (...a) => late.startGather(...a);
-const restOrWait: typeof late.restOrWait = (...a) => late.restOrWait(...a);
 const afterStep: typeof late.afterStep = (...a) => late.afterStep(...a);
 
 /**
