@@ -14,3 +14,8 @@
 .tdlg .tfoot .dr{flex:1 1 100%;display:flex;align-items:center;gap:6px;cursor:pointer}
 .tdlg .tmuted{flex:1 1 auto;color:var(--muted);font-size:13px}
 .tdlg .tfoot .btn{min-width:110px}
+
+/* Aide › « Conseils »: a tip not met yet is dimmed (still readable on the parchment). */
+.tipun{color:#5a4a36}
+.tipi p{margin:0 0 3px}
+.tiprs{margin:4px 0 6px}

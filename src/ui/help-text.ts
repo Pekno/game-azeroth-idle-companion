@@ -6,7 +6,7 @@ import { durationText, money as copper, thousands } from '../sim/text.ts';
 import { talentStart } from '../save/sanitize/tips.ts';
 
 /*
- * The how-to of the « Aide » window (ui/help.ts, opened by the micro menu's last button): twelve sections, each a page of sub-titles and
+ * The how-to of the « Aide » window (ui/help.ts, opened by the micro menu's last button): thirteen sections, each a page of sub-titles and
  * short paragraphs with an « Exemple : … » of its own.
  *
  * No number is typed in the text (the owner, 2026-11-15, issue #110): every figure is read from CONFIG or from the world (the sections that
@@ -25,6 +25,8 @@ export interface HelpPart {
 export interface HelpSection {
   title: string;
   parts: HelpPart[];
+  /** `'tips'`: the page is the tutorial tips' (ui/help.ts tipsPage), not these parts. */
+  kind?: 'tips';
 }
 
 /** The page's closing line (« Prototype d’après World of Warcraft Classic… »), for the foot of the last section. */
@@ -442,7 +444,7 @@ function whereToFind(): HelpSection {
   };
 }
 
-/** The twelve sections of the Aide window, in the order of its list (what the game plays: the world and CONFIG are read here). */
+/** The thirteen sections of the Aide window, in the order of its list (what the game plays: the world and CONFIG are read here). */
 export function helpSections(c: Content): HelpSection[] {
-  return [begin(c), outings(c), town(), fight(c), quests(), loot(), groups(), guild(), trades(), capLevel(), away(), whereToFind()];
+  return [begin(c), outings(c), town(), fight(c), quests(), loot(), groups(), guild(), trades(), capLevel(), away(), whereToFind(), { title: 'Conseils', parts: [], kind: 'tips' }];
 }
