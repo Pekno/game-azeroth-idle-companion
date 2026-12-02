@@ -14,7 +14,7 @@ import {
 } from './models.ts';
 import type { GlueJob, HeldJob, RiderJob, StillJob, StillShot } from './page.ts';
 import { downscaleTile, floorColorsOf, floraEntries, floraSetNames, floraTextureDir, floraTextures, packAtlas, reduceColors, variantsOf, writeFloraInfo, type FloraEntry, type FloraFloor, type FloraTilePart, type FloraVariantDef } from './flora.ts';
-import { GLUE_H, GLUE_W, glueEntries, writeGlueInfo, type GlueEntry } from './glues.ts';
+import { GLUE_H, GLUE_W, glueEntries, glueInfoOf, writeGlueInfo, type GlueEntry } from './glues.ts';
 import { scaleMarks, townEntries, writeTownInfo, type TownEntry } from './town.ts';
 
 /*
@@ -39,7 +39,7 @@ import { scaleMarks, townEntries, writeTownInfo, type TownEntry } from './town.t
  * Town pieces (`town/<style>.<piece>.png` and town.json beside the sheets, `--town [--only <style>.<piece>]`): a building of the
  * client (a WMO with its doodads) or a prop, exported by `bake:export -- --town`, as one still at true scale (page.ts bakeStill).
  *
- * Glue scenes (`glues/<scene>.png` and glues.json, `--glues [--only <scene>]`): the login screen's and the character select's 3D backdrops (M2s of the
+ * Glue scenes (`glues/<scene>.png` and glues.json, `--glues [--marks] [--only <scene>]`, `--marks`: only glues.json's marks and hero point from the config, no render): the login screen's and the character select's 3D backdrops (M2s of the
  * client), exported by `bake:export -- --glues`, each as a 320x200 still through a hand-set perspective camera (page.ts bakeGlue).
  *
  * Flora (`flora/<set>.png` and flora.json, `--flora [--only <set>]`): the zones' trees, bushes, rocks and grass (M2 doodads of the
@@ -713,7 +713,7 @@ async function bakeGlue(e: GlueEntry, o: BakeOptions, page: BakePage, base: stri
   mkdirSync(dirname(file), { recursive: true });
   const bytes = encodeIndexed(indexed);
   writeFileSync(file, bytes);
-  writeGlueInfo({ [e.scene]: { w: GLUE_W, h: GLUE_H, marks: e.def.marks, ...(e.def.hero ? { hero: e.def.hero } : {}) } });
+  writeGlueInfo({ [e.scene]: glueInfoOf(e.def) });
   console.log(`${e.scene}: ${GLUE_W}x${GLUE_H}, ${(bytes.length / 1024).toFixed(1)} KB; ${indexed.palette.length} colours -> ${e.sheet}`);
   return true;
 }
@@ -913,6 +913,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       await baker.close();
     }
     process.exit(skipped ? 1 : 0);
+  }
+  if (argv.includes('--glues') && argv.includes('--marks')) {
+    // Marks only: rewrites glues.json from the config, no render, no Chromium, the pictures untouched.
+    const entries = glueEntries(only || undefined);
+    writeGlueInfo(Object.fromEntries(entries.map((e) => [e.scene, glueInfoOf(e.def)])));
+    for (const e of entries) console.log(`${e.scene}: marks and hero point written`);
+    process.exit(0);
   }
   if (argv.includes('--glues')) {
     // The glue scenes of glues.json (`--only <scene>[,<scene>]`): each through its own camera, not the sheets' options.
