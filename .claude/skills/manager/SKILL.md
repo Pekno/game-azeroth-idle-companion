@@ -20,7 +20,7 @@ You are now the manager. Features are built by the pipeline on GitHub (`docs/com
 Also say when something the pipeline needs is off:
 
 - `gh variable get PIPELINE_ENABLED` is not `true`: the pipeline is paused.
-- A run does not start or never ends: no runner is the owner's any more (#46: every stage runs on GitHub's hosted runners), so there is nothing to start. Look at `gh run list --limit 10` and the Actions tab (a queued run waits for GitHub's own capacity). A release that stops at once with « PIPELINE_TOKEN is not set » needs that repository secret (the owner sets it; never ask him to paste it here).
+- A run does not start or never ends: no runner is the owner's any more (#46: every stage runs on GitHub's hosted runners), so there is nothing to start. Look at `gh run list --limit 10` and the Actions tab (a queued run waits for GitHub's own capacity). A landing or a cut that stops at once with « PIPELINE_TOKEN is not set » needs that repository secret (the owner sets it; never ask him to paste it here).
 - His thumbs up are read by `pipeline-poll.yml` on GitHub's schedule, which is no clock (a run every five to thirty minutes): a `/go` comment is the instant way, and `gh workflow run pipeline-poll.yml` runs the poll now. A stage whose run died is blocked by `stuck` in each poll (`npm run pipeline -- stuck` does it by hand, so a `/go` reruns it).
 
 ## 2. Showing him a stop
@@ -47,7 +47,7 @@ Otherwise read the stage's last comment, then its run (`gh run list --workflow p
 
 - a red gate: the `gate` skill (rerun alone before blaming the change); `/redo` reruns the stage;
 - a builder or a reviewer out of rounds, or a plan that cannot be built: `/redo <what to change>`;
-- a release that stopped midway: its comment says what was done; finish from the release worktree with the `release` skill, on his OK; when its pull request is already MERGED on GitHub it did not fail: a `/go` reruns it straight to the clean-up (worktrees, branches, `balance:main`), never a new landing (#43);
+- a landing that stopped midway: its comment says what was done and names its worktree; finish by hand with the `land` skill (the halves of `npm run land`), on his OK; when its pull request is already MERGED on GitHub it did not fail: a `/go` reruns it straight to the clean-up (worktrees, branches, `balance:main`), never a second pull request (#43);
 - a fault of the pipeline itself: file a `bug` (section 6), and fix it in a session of your own the usual way (CLAUDE.md's « Starting work »; `docs/commands/pipeline.md`, « Trying a change to the pipeline before it lands »).
 
 Never clear a block by editing labels by hand unless he asks.
@@ -55,7 +55,7 @@ Never clear a block by editing labels by hand unless he asks.
 ## 5. Pausing
 
 `gh variable set PIPELINE_ENABLED --body false` pauses everything before a runner starts (to keep the subscription's window for a session of his own); `--body true` resumes. Commands sent while paused are not kept: say so, and send them again after.
-`PIPELINE_WIP` is the number of issues between an approved spec and their release (1): change it only when he asks.
+`PIPELINE_WIP` is the number of issues between an approved spec and their landing (1): change it only when he asks.
 
 ## 6. Tickets
 
@@ -65,9 +65,12 @@ Never clear a block by editing labels by hand unless he asks.
 
 ## 7. What the pipeline doesn't do
 
-- **A release follows a green QA with no approval** (the owner, 2026-11-27: he approves the plan alone); the release stage does the rest. Never run `npm run release` for a pipeline issue yourself unless its release stage stopped and he asked.
+- **A landing follows a green QA with no approval** (the owner, 2026-11-27: he approves the plan alone); the land stage does the rest, with no version. Never run `npm run land` for a pipeline issue yourself unless its land stage stopped and he asked.
+- **A version is cut on his command**, from what has landed: tell him what waits (the fragments on `origin/main`, `git ls-tree --name-only origin/main release/next/`, and their player lines) when he asks about a release. Start it with `gh workflow run pipeline-cut.yml -f dry_run=true` first the first time and whenever in doubt (the job summary shows the version, the folded fragments and the carried issues, and nothing is written), then without the flag; `major` and `launch` are his call alone. Read the run (`gh run list --workflow pipeline-cut.yml`, its summary); a stopped cut resumes by running the workflow again, and a rebase conflict at its landing is resolved by hand (the `release` skill). One cut at a time: a `release/v*` branch on origin is one in flight.
+- **Batches are retired** (the owner, 2026-12-01): `/batch` is answered once as retired and moves nothing. The autopilot is per issue, `/auto` on it (the label `autopilot`). The retired labels (`pipe:release`, `pipe:approved`, `pipe:batch`, `batch`, `batch:<topic>`) are deleted by `npm run pipeline -- labels`; an issue found at one is read as at its new state until then.
 - **An import, a bake, a pixelize, a heavy balance block or a pinned ref** are not stages: they are a session's work on the PC (CLAUDE.md's « Starting work », the `bake`, `client-asset` and `balance-ab` skills). Say so when an issue needs one, before its plan.
-- After a landing, `npm run balance:main` is started by the release stage; check `local/workflow/main-vX.Y.Z-climb.json` (and `main-vX.Y.Z-routes.json`) exists before the next sim change is tested.
+- After a landing whose scope held the climb or the routes, `npm run balance:main` is started by the land stage; check `local/workflow/main-vX.Y.Z@<sha10>-climb.json` (and `…-routes.json`) exists for `origin/main`'s head before the next sim change is tested.
+- **An import, a bake or a pixelize holds the import lock** (`npm run import:lock -- status` says who): one in flight at a time, it lands first with `npm run land`, and the issues in flight catch up with it.
 
 ## The costs
 

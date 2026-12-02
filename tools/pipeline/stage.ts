@@ -15,34 +15,23 @@
  *                              a spike's end (spike.ts, or its job that died): the report, the ledger's row, and who asked goes on
  *   unspike                    deletes every spike branch whose issue moved past its report (the poll, after each stage)
  *   poll                       reads the owner's thumbs up on each waiting hand-off as a `/go` (a reaction starts no workflow); run every
- *                              five minutes by `pipeline-poll.yml`, with `stuck` and `live`
+ *                              five minutes by `pipeline-poll.yml`, with `stuck`
  *   stuck                      blocks an issue whose stage's run ended without moving it, so a `/go` reruns the stage
  *   died --issue n --stage s   the last step of a stage job that failed: blocks the issue at once when its script did not move it
- *   live                       each open batch's table, rewritten with the runs on its members
  *   promote                    the oldest queued issue takes a free slot
  *   board                      prints every issue in the pipeline with its state
- *   labels                     creates or updates the pipeline's labels
+ *   labels                     creates or updates the pipeline's labels, and deletes the retired ones (`RETIRED`, every `batch:<topic>`)
  * `--dry-run` prints every write instead of doing it. Self-contained (the router checks out `tools/pipeline` alone).
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
   activeStage,
-  BATCHING,
-  batchLabel,
-  batchMove,
-  batchLine,
-  batchOf,
+  BATCH_RETIRED,
   handoffSteps,
-  isTracker,
-  onBatch,
-  parseBatch,
-  TRACKER,
-  trackerBody,
-  withFresh,
+  isBatchCommand,
   BLOCKED,
   onDied,
   onStuck,
@@ -70,13 +59,14 @@ import {
   LEDGER_MARK,
   mark,
   ledgerNow,
-  ledgerSteps,
   ledgerRow,
   ledgerTotal,
   ledgerWith,
   nowLine,
   personaOf,
+  planLevelFault,
   planOutcome,
+  specLevelNote,
   specOutcome,
   statusBar,
   OUTCOMES,
@@ -105,9 +95,7 @@ import {
   STUCK_GRACE_MS,
   STOP_LABELS,
   parseAuto,
-  type LiveRun,
-  runnersSection,
-  runWhere,
+  retiredLabels,
   foreignIssue,
   trustedComments,
   trustedAuthor,
@@ -116,6 +104,7 @@ import {
 } from './lib.ts';
 import { creditDue, creditNote, creditStopOf, latestCredit, onCreditStop, restartComment } from './credit.ts';
 import {
+  autopilotOf,
   composeDecideBrief,
   DECIDE_TITLE,
   type Decision,
@@ -129,10 +118,9 @@ import {
   onStuckDecide,
   type Stop,
   stopOf,
-  stopsOf,
   stuckDecide,
 } from './autopilot.ts';
-import { at as stepAt, begin, type ListedRun, mirrorToMembers, runsOf, settle as settleSteps } from './progress.ts';
+import { at as stepAt, begin, settle as settleSteps } from './progress.ts';
 import { editComment, postComment } from './comment.ts';
 import { ADVICE_DIR, adviceSection, adviceTitle, advisorById, advisorsFor, ADVISORS, composeAdviceBrief, composeRebuttalBrief, disagrees, type Opinion, panelText } from './advisors.ts';
 import { askComment, MAX_SPIKES, mockAsked, mockQuestion, mockWanted, nextSpike, parseAsk, parseSpikeCommand, reportComment, type SpikeBy, spikeAsked, spikeIssue, spikeSection, spikesAsked, spikeSettled } from './spikes.ts';
@@ -217,59 +205,33 @@ function apply(issue: number, e: Effect | null): void {
     write(['workflow', 'run', d.workflow, ...ref, '-f', `stage=${d.stage}`, '-f', `issue=${d.issue}`, '-f', `round=${d.round}`, '-f', `qa_round=${d.qaRound}`, '-f', `feedback=${d.feedback}`]);
   }
   status(issue);
-  if (e.fanout && e.fanout.length > 0) {
-    // A tracking issue's /go: each member's own move, and the batch's table once at the end rather than after each of them.
-    holdTables = true;
-    try {
-      for (const f of e.fanout) apply(f.issue, f.effect);
-    } finally {
-      holdTables = false;
-    }
-    const topic = batchOf(labelsOf(issue));
-    if (topic) refreshTable(topic, issue);
-  }
   if (e.promote) promoteNext();
-  if (e.batch) settle(e.batch, issue);
-  // A stop in a batch on autopilot: the Game Designer decides it before the owner has to (`autopilot.ts`).
+  // A stop on autopilot: the Game Designer decides it before the owner has to (`autopilot.ts`).
   // A credit stop is not one: no decision is to be taken, the stage restarts by itself when the limit resets (#155).
   if (e.add.some((l) => STOP_LABELS.includes(l)) && !e.add.includes(CREDITS)) autopilot(issue);
 }
 
-/* ---------- the autopilot (autopilot.ts): the Game Designer decides a batch's stops for the owner ---------- */
+/* ---------- the autopilot (autopilot.ts): the Game Designer decides an issue's stops for the owner ---------- */
 
-/** A batch's tracking issue, read fresh, when the batch has one. */
-function trackerOf(topic: string, touched: readonly number[] = []): { number: number; title: string; labels: string[] } | undefined {
-  return batchIssues(topic, touched).find((i) => isTracker(i.labels));
-}
-
-/** Whether the batch of an issue (labels read fresh) runs on autopilot, and its tracking issue. */
-function autopilotOf(issue: number, labels: readonly string[]): { topic: string; tracker: number } | null {
-  const topic = batchOf(labels);
-  if (!topic) return null;
-  const tracker = isTracker(labels) ? { number: issue, labels: [...labels] } : trackerOf(topic, [issue]);
-  return tracker && tracker.labels.includes(AUTOPILOT) ? { topic, tracker: tracker.number } : null;
-}
-
-/** The issue just stopped: when its batch runs on autopilot, its stop is handed to the Game Designer. A failure is said, never fatal. */
+/** The issue just stopped: when it runs on autopilot, its stop is handed to the Game Designer. A failure is said, never fatal. */
 function autopilot(issue: number): void {
   if (dry) return console.log(`$ (the autopilot looks at #${issue}'s stop)`);
   try {
     const labels = labelsOf(issue);
-    const auto = autopilotOf(issue, labels);
-    if (auto) decide(issue, labels, auto);
+    if (autopilotOf(labels)) decide(issue, labels);
   } catch (e) {
     console.log(`The autopilot did not look at #${issue}: ${String(e)}`);
   }
 }
 
 /** Hands one stop to the Game Designer (`pipe:deciding` and a `decide` run), or back to the owner when the guard says it loops. */
-function decide(issue: number, labels: readonly string[], auto: { topic: string; tracker: number }): void {
+function decide(issue: number, labels: readonly string[]): void {
   const stop = stopOf(labels);
   if (!stop) return;
   const why = guard(issueText(issue).comments, stop, owner());
   if (why) {
     console.log(`#${issue}: the autopilot hands ${stop} back to the owner (${why})`);
-    post(issue, guardComment(stop, why, auto));
+    post(issue, guardComment(stop, why));
     return;
   }
   console.log(`#${issue}: the Game Designer decides ${stop}.`);
@@ -336,9 +298,8 @@ function afterSpike(issue: number, by: SpikeBy, labels: readonly string[]): void
     console.log(by === 'refine' ? `#${issue}: the plan starts, with the mock's pictures.` : `#${issue}: the planner again, with the spike's report.`);
     write(['workflow', 'run', HOSTED, ...ref, '-f', 'stage=plan', '-f', `issue=${issue}`, '-f', 'round=0', '-f', 'qa_round=0', '-f', 'feedback=spike']);
   } else if (by === 'decide') {
-    const auto = autopilotOf(issue, labels);
-    if (auto) decide(issue, labels, auto);
-    else console.log(`#${issue}: its batch is no longer on autopilot: the stop is the owner's, with the spike's report.`);
+    if (autopilotOf(labels)) decide(issue, labels);
+    else console.log(`#${issue} is no longer on autopilot: the stop is the owner's, with the spike's report.`);
   }
   status(issue);
 }
@@ -370,131 +331,14 @@ function unspike(): void {
   console.log(`Spikes: ${branches.length} branch${branches.length === 1 ? '' : 'es'}, ${gone} settled and deleted.`);
 }
 
-/** Every stop of the batch that waits now, handed to the Game Designer (`/auto`, an issue joining a batch on autopilot). */
-function sweep(topic: string, touched: readonly number[]): void {
-  const all = batchIssues(topic, touched);
-  const tracker = all.find((i) => isTracker(i.labels));
-  if (!tracker || !tracker.labels.includes(AUTOPILOT)) return;
-  for (const s of stopsOf(all)) decide(s.number, all.find((i) => i.number === s.number)?.labels ?? [], { topic, tracker: tracker.number });
-}
-
-/** `/auto` or `/auto off`, on a batch's tracking issue or on a member: the tracking issue's label, then the sweep. */
-function toggleAuto(issue: number, labels: readonly string[], on: boolean, known: number | null = null): Effect {
-  const topic = batchOf(labels);
-  if (!topic) return { add: [], remove: [], comment: '🎲 The autopilot is a batch\'s: `/batch <topic> auto` puts this issue in a batch with it on, or `/auto` on a batch\'s tracking issue.' };
-  // A tracking issue made a moment ago is not in the issue list yet (it lags): read it by itself.
-  const tracker = dry ? undefined : isTracker(labels) ? { number: issue, labels: [...labels] } : known ? { number: known, labels: labelsOf(known) } : trackerOf(topic, [issue]);
-  if (!dry && !tracker) return { add: [], remove: [], comment: `🎲 The batch \`${topic}\` has no open tracking issue.` };
+/** `/auto` or `/auto off` on an issue: its label, then the stop it waits at, if any, handed to the Game Designer. */
+function toggleAuto(issue: number, labels: readonly string[], on: boolean): void {
   for (const name of [AUTOPILOT, DECIDING]) {
     const l = LABELS.find((x) => x.name === name);
     if (l) write(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force']);
   }
-  const e = onAuto(on, tracker?.labels ?? [], topic);
-  const at = tracker?.number ?? issue;
-  apply(at, e);
-  if (on && !dry) sweep(topic, [at, issue]);
-  return at === issue ? { add: [], remove: [] } : { add: [], remove: [], comment: `🎲 Autopilot ${on ? 'on' : 'off'} for the batch \`${topic}\`: its tracking issue #${at} says what it does.` };
-}
-
-/** While a tracking issue's /go moves its members, their status updates leave the batch's table to the end. */
-let holdTables = false;
-
-/** The tracking issue's body is the batch's status (`trackerBody`): every member read by itself (labels, its ledger's cost). */
-function refreshTable(topic: string, touched: number): void {
-  if (dry) return console.log(`$ (the batch ${topic}'s table is rewritten)`);
-  try {
-    const all = batchIssues(topic, [touched]);
-    const tracker = all.find((i) => isTracker(i.labels));
-    if (!tracker) return console.log(`The batch ${topic} has no open tracking issue.`);
-    const ledger = (t: IssueText) => ledgerTotal(t.comments.find((c) => c.body.trimStart().startsWith(LEDGER_MARK))?.body ?? null);
-    // Where each member's run is: on a runner (its label alone says « running » either way).
-    const runs = liveRuns();
-    const members = all.filter((i) => !isTracker(i.labels));
-    const rows = members.map((m) => {
-      const t = issueText(m.number);
-      return { number: m.number, title: t.title, labels: t.labels, ...ledger(t), where: runWhere(m.number, runs) };
-    });
-    const own = issueText(tracker.number);
-    const at = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
-    const runners = runnersSection(runs, [tracker.number, ...members.map((m) => m.number)], Date.now());
-    gh(['issue', 'edit', String(tracker.number), '--body-file', bodyFile(trackerBody(topic, rows, { labels: own.labels, own: ledger(own), at, runners }))]);
-  } catch (e) {
-    console.log(`The batch's table was not updated: ${String(e)}`);
-  }
-}
-
-/** The pipeline's runs not finished, in both stage workflows (every one on a GitHub-hosted runner); [] when they cannot be read. */
-function liveRuns(): LiveRun[] {
-  try {
-    const row = (r: ListedRun): LiveRun => ({ title: r.displayTitle, status: r.status, createdAt: r.createdAt });
-    return [...runsOf(RUNNER, false), ...runsOf(HOSTED, false)].map(row);
-  } catch (e) {
-    console.log(`The runs were not read: ${String(e)}`);
-    return [];
-  }
-}
-
-/**
- * The poll workflow's refresh (every five minutes): each open batch's table is rewritten with the runs on its members. Running stages
- * keep their own heartbeat (progress.ts). Edits only: no notification.
- */
-function live(): void {
-  const trackers = board().filter((i) => isTracker(i.labels));
-  for (const t of trackers) {
-    const topic = batchOf(t.labels);
-    if (topic) refreshTable(topic, t.number);
-  }
-  console.log(`Live: ${trackers.length} batch table${trackers.length === 1 ? '' : 's'} rewritten.`);
-}
-
-/** Every open issue of a batch, its tracking issue included, each with its labels and title; the issues this run just edited
- * (`touched`) are read again one by one, since the list lags an edit (`withFresh`). */
-function batchIssues(topic: string, touched: readonly number[] = []): { number: number; title: string; labels: string[] }[] {
-  type Row = { number: number; title: string; labels: { name: string }[] };
-  const row = (i: Row) => ({ number: i.number, title: i.title, labels: i.labels.map((l) => l.name) });
-  const raw = JSON.parse(gh(['issue', 'list', '--state', 'open', '--label', batchLabel(topic), '--limit', '200', '--json', 'number,title,labels'])) as Row[];
-  const fresh = touched.map((n) => {
-    const i = JSON.parse(gh(['issue', 'view', String(n), '--json', 'number,title,labels,state'])) as Row & { state: string };
-    return { ...row(i), open: i.state === 'OPEN' };
-  });
-  return withFresh(raw.map(row), fresh, topic);
-}
-
-/** A batch's members (its tracking issue aside), for the state machine. */
-const membersOf = (topic: string | null): BoardIssue[] => (topic ? batchIssues(topic).filter((i) => !isTracker(i.labels)) : []);
-
-/** A batch's tracking issue moves when its members did: to its gate once they are all approved, back to waiting when one was sent back. */
-function settle(topic: string, touched: number): void {
-  if (dry) return console.log(`$ (the batch ${topic}'s tracking issue is settled)`);
-  const all = batchIssues(topic, [touched]);
-  const tracker = all.find((i) => isTracker(i.labels));
-  if (!tracker) return console.log(`The batch ${topic} has no open tracking issue.`);
-  const e = batchMove(tracker.number, tracker.labels, all.filter((i) => !isTracker(i.labels)));
-  // Its effect carries no batch of its own, so this never loops.
-  if (e) apply(tracker.number, e);
-}
-
-/** `/batch <topic>` or `/batch off` on an issue (#282): the labels, the tracking issue made the first time, its list of members. */
-function batch(said: { topic: string }, labels: readonly string[]): { effect: Effect; tracker: number | null } {
-  const topic = said.topic;
-  const old = batchOf(labels);
-  const name = topic === 'off' ? old : topic;
-  let tracker = name ? (dry ? undefined : batchIssues(name).find((i) => isTracker(i.labels))) : undefined;
-  if (topic !== 'off' && !isTracker(labels) && !tracker) {
-    // Labels made on the fly (`--force` updates one that exists), then the tracking issue, waiting for its members.
-    write(['label', 'create', batchLabel(topic), '--color', '5319e7', '--description', `Pipeline: the batch ${topic} (feat/${topic}, one version)`, '--force']);
-    const t = LABELS.find((l) => l.name === TRACKER);
-    if (t) write(['label', 'create', t.name, '--color', t.color, '--description', t.description, '--force']);
-    const b = LABELS.find((l) => l.name === BATCHING);
-    if (b) write(['label', 'create', b.name, '--color', b.color, '--description', b.description, '--force']);
-    console.log(`$ gh issue create --title "Batch: ${topic}" --label ${TRACKER} --label ${batchLabel(topic)} --label ${BATCHING}`);
-    if (!dry) {
-      const url = gh(['issue', 'create', '--title', `Batch: ${topic}`, '--label', TRACKER, '--label', batchLabel(topic), '--label', BATCHING, '--body-file', bodyFile(trackerBody(topic, []))]).trim();
-      const n = Number(/\/issues\/(\d+)\s*$/.exec(url)?.[1]);
-      if (Number.isInteger(n) && n > 0) tracker = { number: n, title: `Batch: ${topic}`, labels: [TRACKER, batchLabel(topic), BATCHING] };
-    }
-  }
-  return { effect: onBatch(topic, labels, tracker?.number ?? null), tracker: tracker?.number ?? null };
+  apply(issue, onAuto(on, labels));
+  if (on && !dry && stopOf(labels)) decide(issue, labels);
 }
 
 /** The status comment's « Now » line, after every move: where the issue is and who has the hand, in one place. */
@@ -510,11 +354,6 @@ function status(issue: number): void {
     const written = ledgerNow(existing?.body ?? null, now, statusBar(text.labels), text.labels, credit);
     if (existing) edit(existing.id, written);
     else post(issue, written);
-    // A batch's member or tracking issue moved: the batch's table follows.
-    const topic = batchOf(text.labels);
-    if (topic && !holdTables) refreshTable(topic, issue);
-    // The tracking issue's wait reaches its approved members too.
-    if (isTracker(text.labels)) mirrorToMembers(issue, ledgerSteps(written));
   } catch (e) {
     console.log(`The status comment was not updated: ${String(e)}`);
   }
@@ -560,32 +399,18 @@ function route(): void {
     if (ev.comment.user.login !== ev.repository?.owner.login) return console.log('Not the owner: ignored.');
     const on = `repos/{owner}/{repo}/issues/comments/${ev.comment.id}/reactions`;
     const body = commandText(ev.comment.body);
-    // `/auto`, `/auto off`: the batch's autopilot (the Game Designer decides its stops for the owner), on its tracking issue.
+    // `/auto`, `/auto off`: the issue's autopilot (the Game Designer decides its stops for the owner).
     const auto = parseAuto(body);
     if (auto) {
       react(on, 'eyes');
-      const e = toggleAuto(issue.number, labels, auto.on);
-      apply(issue.number, e);
-      return react(on, e.comment && !batchOf(labels) ? 'confused' : '+1');
+      toggleAuto(issue.number, labels, auto.on);
+      return react(on, !auto.on && !autopilotOf(labels) ? 'confused' : '+1');
     }
-    // `/batch <topic>`, `/batch off` (#282): in or out of a batch, the tracking issue made the first time.
-    const said = parseBatch(body);
-    if (said) {
+    // `/batch …`: batches are retired (the owner, 2026-12-01): answered once, nothing moves.
+    if (isBatchCommand(body)) {
       react(on, 'eyes');
-      if ('invalid' in said) {
-        apply(issue.number, { add: [], remove: [], comment: `📦 \`${said.invalid || '(nothing)'}\` is no batch name: \`/batch <topic>\` takes a branch's word (lower case letters, digits, hyphens), or \`/batch off\`.` });
-        return react(on, 'confused');
-      }
-      const old = batchOf(labels);
-      const { effect: e, tracker: made } = batch(said, labels);
-      apply(issue.number, e);
-      // The new batch's table followed the issue's status; the one it left is rewritten here.
-      if (old && old !== said.topic) refreshTable(old, issue.number);
-      // `/batch <topic> auto` switches the batch's autopilot on; joining a batch already on it hands this issue's stop over.
-      const joined = said.topic !== 'off' && e.add.includes(batchLabel(said.topic));
-      if (said.auto && said.topic !== 'off' && (joined || old === said.topic)) apply(issue.number, toggleAuto(issue.number, [...labels, batchLabel(said.topic)], true, made));
-      else if (joined) autopilot(issue.number);
-      return react(on, e.add.length + e.remove.length > 0 ? '+1' : 'confused');
+      post(issue.number, BATCH_RETIRED);
+      return react(on, 'confused');
     }
     // `/spike <question>`: the owner's own spike, on an issue in the pipeline; its report lands here and the issue stays where it is.
     const asked = parseSpikeCommand(body);
@@ -611,17 +436,16 @@ function route(): void {
     }
     const cmd = parseCommand(body, ev.comment.id);
     if (!cmd) {
-      // An answer with no command, at a stop of a batch on autopilot, goes to the Game Designer with the owner's words, who takes
+      // An answer with no command, at a stop on autopilot, goes to the Game Designer with the owner's words, who takes
       // the decision they ask for (#54, 2026-11-29: « Question 2: A, I accept Firemaw… » had no `/go`, and nothing moved for an
       // hour). Anywhere else a plain comment moves nothing.
-      const pilot = stopOf(labels) ? autopilotOf(issue.number, labels) : null;
-      if (!pilot) return console.log('Not a command: ignored.');
+      if (!stopOf(labels) || !autopilotOf(labels)) return console.log('Not a command: ignored.');
       react(on, 'eyes');
-      decide(issue.number, labels, pilot);
+      decide(issue.number, labels);
       return react(on, '+1');
     }
     // Eyes at once (seen), then what came of it, on the command's own comment.
-    const e = onCommand(cmd, issue.number, labels, board(), wip, membersOf(isTracker(labels) ? batchOf(labels) : null));
+    const e = onCommand(cmd, issue.number, labels, board(), wip);
     if (e) react(on, 'eyes');
     apply(issue.number, e);
     if (e && reactionOf(e) !== 'eyes') react(on, reactionOf(e));
@@ -667,13 +491,6 @@ function issueText(issue: number): IssueText & { labels: string[] } {
 
 const owner = (): string => process.env.GITHUB_REPOSITORY_OWNER || (JSON.parse(gh(['repo', 'view', '--json', 'owner'])) as { owner: { login: string } }).owner.login;
 
-/** A body goes to `gh` through a file: quotes, backticks and a leading slash survive every shell. */
-function bodyFile(text: string): string {
-  const file = join(mkdtempSync(join(tmpdir(), 'ga-pipe-')), 'body.md');
-  writeFileSync(file, text);
-  return file;
-}
-
 function stageArgs(cmd: string): { issue: number; stage: Stage } {
   const issue = Number(values.issue);
   if (!Number.isInteger(issue) || issue <= 0) fail(`${cmd}: --issue <n> is required.`);
@@ -704,17 +521,14 @@ function decideBrief(): void {
   const out = values.out ?? fail('brief: --out <file> is required.');
   const text = issueText(issue);
   const stop = (values.feedback || stopOf(text.labels.filter((l) => l !== DECIDING))) as Stop | null;
-  const topic = batchOf(text.labels);
-  if (!stop || !topic || !text.labels.includes(DECIDING)) {
+  if (!stop || !text.labels.includes(DECIDING)) {
     console.log(`#${issue} is no longer at a stop the Game Designer decides: nothing to brief.`);
     return output({ agent: '' });
   }
   const p = deciderOf(text.labels);
-  const all = batchIssues(topic, [issue]);
-  const members = all.filter((i) => !isTracker(i.labels)).map((i) => ({ number: i.number, title: i.title }));
   mkdirSync(dirname(file), { recursive: true });
   // The spikes run on the issue, and how to ask one (`DECISION: spike`), reach the advisors too: they weigh the same evidence.
-  const content = `${composeDecideBrief(text, stop, { owner: owner(), outFile: out, topic, tracker: all.find((i) => isTracker(i.labels))?.number ?? null, members }).trimEnd()}\n${spikeSection(text, 'decide').join('\n')}\n`;
+  const content = `${composeDecideBrief(text, stop, { owner: owner(), outFile: out }).trimEnd()}\n${spikeSection(text, 'decide').join('\n')}\n`;
   if (values.advisor) return adviseBrief('decide', issue, content, p.title, file);
   writeFileSync(file, withAdvice(content, 'decide'));
   console.log(`${p.title} (${p.model}, ${p.turns} turns) decides ${stop}: brief in ${file}.`);
@@ -803,8 +617,8 @@ function adviceRows(stage: Stage): string[] {
 }
 
 /**
- * A decision's end: its comment on the issue it moves (a gate's `redo #<member>`: on that member), the ledger's row, then the
- * command it stands for applied as the owner's. Dropped when the issue left its stop meanwhile (his own command won).
+ * A decision's end: its comment on the issue, the ledger's row, then the command it stands for applied as the owner's. Dropped when
+ * the issue left its stop meanwhile (his own command won).
  */
 function decideFinish(): void {
   const issue = issueArg('finish');
@@ -812,8 +626,6 @@ function decideFinish(): void {
   const text = issueText(issue);
   const p = deciderOf(text.labels);
   const content = existsSync(out) ? readFileSync(out, 'utf8').trim() : '';
-  const topic = batchOf(text.labels) ?? '?';
-  const tracker = isTracker(text.labels) ? issue : (trackerOf(topic, [issue])?.number ?? null);
   const stop = stopOf(text.labels.filter((l) => l !== DECIDING));
   if (!text.labels.includes(DECIDING) || !stop) {
     console.log(`#${issue} left its stop while the Game Designer decided: the decision is dropped.`);
@@ -821,18 +633,9 @@ function decideFinish(): void {
     if (text.labels.includes(DECIDING)) apply(issue, { add: [], remove: [DECIDING] });
     return;
   }
-  const members = isTracker(text.labels) ? batchIssues(topic, [issue]).filter((i) => !isTracker(i.labels)) : [];
   let d: Decision = decisionOf(content) ?? { verb: 'escalate' };
   let body = content || 'SUMMARY: The Game Designer wrote no decision: the stop is yours.';
   if (!decisionOf(content) && content) body = `${content}\n\n(The file opens with no \`DECISION:\` line: the pipeline hands the stop to the owner.)`;
-  // A gate's finding goes back to one member of the batch; anything else on a tracking issue's redo is the owner's.
-  if (isTracker(text.labels) && d.verb === 'redo' && (stop !== 'blocked:qa' || !members.some((m) => m.number === d.target))) {
-    body +=
-      stop !== 'blocked:qa'
-        ? "\n\n(A tracking issue takes no redo past its gate: the pipeline hands the stop to the owner.)"
-        : `\n\n(The decision names no member of the batch to send back${d.target ? ` (#${d.target} is not one)` : ''}: the pipeline hands the stop to the owner.)`;
-    d = { verb: 'escalate' };
-  }
   // A spike first: the decision is posted as such, the spike asked, and the stop decided again with its report (`afterSpike`).
   const question = d.verb === 'spike' ? spikeAsked(content) : null;
   if (d.verb === 'spike' && (!question || spikesAsked(text.comments) >= MAX_SPIKES)) {
@@ -840,28 +643,20 @@ function decideFinish(): void {
     d = { verb: 'escalate' };
   }
   if (d.verb === 'spike' && question) {
-    const asked = decisionComment(p, body, d, stop, { topic, tracker });
+    const asked = decisionComment(p, body, d, stop);
     console.log(`$ gh issue comment ${issue} (the decision: a spike first)`);
     const at = post(issue, asked);
     ledger(issue, 'refine', text, at, 'question', DECIDE_TITLE);
     requestSpike(issue, 'decide', question);
     return;
   }
-  const on = d.target && isTracker(text.labels) ? d.target : issue;
-  const comment = decisionComment(p, body, d, stop, { topic, tracker, ...(on !== issue ? { from: issue } : {}) });
-  console.log(`$ gh issue comment ${on} (the decision: ${d.verb}${d.target ? ` #${d.target}` : ''})`);
-  const link = post(on, comment);
+  const comment = decisionComment(p, body, d, stop);
+  console.log(`$ gh issue comment ${issue} (the decision: ${d.verb})`);
+  const link = post(issue, comment);
   const id = /issuecomment-(\d+)/.exec(link)?.[1] ?? '';
   ledger(issue, 'refine', text, link, d.verb === 'go' ? 'pass' : d.verb === 'redo' ? 'changes' : 'question', DECIDE_TITLE);
-  const here = onDecided(d, issue, text.labels, id, board(), wip, members);
-  if (on !== issue && here) {
-    apply(issue, { ...here, comment: `🎲 **Autopilot:** the Game Designer sends #${on} back to its builder for the gate's finding: [its decision](${link}). The gate runs again once every member is approved.` });
-    const target = issueText(on);
-    const e = onCommand({ verb: '/redo', commentId: id, said: true }, on, target.labels, board(), wip);
-    return apply(on, e && { ...e, batch: topic });
-  }
   // The decision's own comment says it all: the move posts nothing more (a queued plan, a « running » refusal are said).
-  apply(issue, here && { ...here, ...(topic !== '?' ? { batch: topic } : {}) });
+  apply(issue, onDecided(d, issue, text.labels, id, board(), wip));
 }
 
 /**
@@ -899,10 +694,7 @@ function brief(): void {
     return adviseBrief('plan', issue, withSpikes(composeBrief(stage, p, text, owner(), values.feedback ?? '', out, int('round') ?? 0), text), p.title, file);
   }
   // The status comment shows the hand-off's steps (#308); a hosted job has no history, so no ETA. A failure there stops nothing.
-  if (!dry) {
-    const topic = batchOf(text.labels);
-    begin(issue, stage, handoffSteps(p.title), topic ? batchLine(topic) : undefined, { hosted: true });
-  }
+  if (!dry) begin(issue, stage, handoffSteps(p.title), { hosted: true });
   mkdirSync(dirname(file), { recursive: true });
   if (p.kind === 'review') {
     // The reviewer has no shell: the change's whole diff is fetched for it, its files listed, the generated ones left out, the rest cut
@@ -910,7 +702,7 @@ function brief(): void {
     // It is GitHub's compare of the work from where it started (`reviewBase`), never the draft pull request's diff, which QA's gates
     // empty (#305).
     const work = `work/${workName(issue)}`;
-    const base = reviewBase(issue, work, featureBranch(null, latestMarked(text.comments.map((c) => c.body), 'plan'), issue, text.labels));
+    const base = reviewBase(issue, work, featureBranch(null, latestMarked(text.comments.map((c) => c.body), 'plan'), issue));
     const r = spawnSync('gh', ['api', `repos/{owner}/{repo}/compare/${base}...${work}`, '-H', 'Accept: application/vnd.github.diff'], { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024 });
     const raw = r.status === 0 ? r.stdout : '';
     const diff = reviewDiff(raw);
@@ -1052,7 +844,10 @@ function finish(): void {
   // The outcome: what the caller checked itself (the build), the review's own verdict line, or simply that a hand-off was written.
   const given = values.outcome as Outcome | undefined;
   if (given !== undefined && !OUTCOMES.includes(given)) fail(`finish: --outcome is one of ${OUTCOMES.join(', ')}.`);
-  const outcome: Outcome = given ?? (!content ? 'blocked' : p?.kind === 'review' ? verdictOf(content) : p?.kind === 'plan' ? planOutcome(content) : p?.kind === 'spec' ? specOutcome(content) : 'pass');
+  const reported: Outcome = given ?? (!content ? 'blocked' : p?.kind === 'review' ? verdictOf(content) : p?.kind === 'plan' ? planOutcome(content) : p?.kind === 'spec' ? specOutcome(content) : 'pass');
+  // A new plan with steps must state its level (the owner's one approval covers it): the only place a missing level blocks.
+  const fault = p?.kind === 'plan' && given === undefined && reported === 'pass' ? planLevelFault(content) : null;
+  const outcome: Outcome = fault ? 'blocked' : reported;
   // A planner that asks a spike instead of guessing (its file is `## Spike` alone): the spike runs, and the planner again with its
   // report (`afterSpike`). The issue stays at `pipe:plan`. With no spike left, its file is read as its questions, as before.
   const question = p?.kind === 'plan' && outcome === 'question' && !given ? spikeAsked(content) : null;
@@ -1063,9 +858,9 @@ function finish(): void {
     return;
   }
   // The board: a feature's spec goes on to its plan, or the queue when no slot is free.
-  // A lone issue's release: its plan's unticked `(local)` steps park it at `pipe:local` (a batch's members are parked by the release itself).
-  const local = stage === 'release' && !isTracker(text.labels) ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
-  const version = /v\d+\.\d+\.\d+|v\d+/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[0];
+  // The landing: its plan's unticked `(local)` steps park the issue at `pipe:local`, the note naming the landing's pull request.
+  const local = stage === 'land' ? localLeft(latestMarked(text.comments.map((c) => c.body), 'plan')) : [];
+  const landing = /pull request (#\d+)/.exec(content.split('\n').find((l) => l.startsWith('SUMMARY:')) ?? '')?.[1];
   // The subscription's credit limit (#155): a stage that stopped at it waits for the reset and restarts by itself, whatever its report
   // says (a file cut short by the limit is no spec, plan or review). It counts for no round and is no stop for the autopilot.
   const limit = creditStopOf({ execution: readExecution(values.execution), report: content, blocked: outcome === 'blocked' });
@@ -1079,7 +874,7 @@ function finish(): void {
         bodies: text.comments.map((c) => c.body),
       })
     : null;
-  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, version } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}), ...(fault ? { fault } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);
@@ -1087,19 +882,15 @@ function finish(): void {
   // One comment per stage run: the report, and at its foot what comes next (who has the hand, or why it is blocked) and the run.
   let link = '';
   if (p && content) {
-    // A stop in a batch on autopilot says that the Game Designer takes it (one more read, only at a stop).
+    // A stop on autopilot says that the Game Designer takes it.
     const waiting = e !== null && e.add.includes(CREDITS);
-    const auto = !dry && e !== null && !waiting && e.add.some((l) => STOP_LABELS.includes(l)) && autopilotOf(issue, text.labels) !== null;
-    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), tracker: isTracker(text.labels), credit: waiting, foot: footOf(e, undefined, { auto }) }));
+    const auto = !dry && e !== null && !waiting && e.add.some((l) => STOP_LABELS.includes(l)) && autopilotOf(text.labels);
+    link = post(issue, handoffComment(p, content, { stage, outcome, bug: text.labels.includes('bug'), credit: waiting, foot: [specLevelNote(p.kind, outcome, content), footOf(e, undefined, { auto })].filter(Boolean).join('\n\n') }));
   } else console.log(p ? `The ${p.title} wrote nothing to ${out}.` : `The \`${stage}\` stage has no persona yet.`);
   ledger(issue, stage, text, link, outcome);
   // With no report to carry it, what comes next is a comment of its own, and names the run.
-  // A batched issue's move may move its batch too: its tracking issue is settled after it (#282). The tracking issue's own end
-  // too: a member sent back while its gate ran takes it back to waiting. `settle` applies an effect with no batch: it never loops.
-  const topic = batchOf(text.labels);
-  const settleToo = topic ? { batch: topic } : {};
   if (!dry) settleSteps(issue);
-  apply(issue, e && { ...(p && content ? { ...e, comment: undefined } : e), ...settleToo });
+  apply(issue, e && (p && content ? { ...e, comment: undefined } : e));
   // The mock, once the issue is at `pipe:plan`; should it not start, the plan does, as it would have.
   if (mockFirst && !requestSpike(issue, 'refine', mockQuestion(content)) && moved?.dispatch) apply(issue, { add: [], remove: [], dispatch: moved.dispatch });
 }
@@ -1135,8 +926,7 @@ switch (positionals[0]) {
     if (!OUTCOMES.includes(outcome)) fail(`done: --outcome is one of ${OUTCOMES.join(', ')}.`);
     const now = labelsOf(issue);
     const e = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, now, stage === 'refine' ? board() : [], wip);
-    const topic = batchOf(now);
-    apply(issue, e && topic ? { ...e, batch: topic } : e);
+    apply(issue, e);
     break;
   }
   case 'promote':
@@ -1174,7 +964,7 @@ switch (positionals[0]) {
       });
       if (!on) continue;
       console.log(`#${i.number}: thumbs up on the ${kind}.`);
-      const e = onCommand({ verb: '/go', commentId: '' }, i.number, i.labels, board(), wip, membersOf(isTracker(i.labels) ? batchOf(i.labels) : null));
+      const e = onCommand({ verb: '/go', commentId: '' }, i.number, i.labels, board(), wip);
       apply(i.number, e);
       if (e) react(on, reactionOf(e));
     }
@@ -1193,13 +983,9 @@ switch (positionals[0]) {
     if (!STAGES.includes(stage)) fail(`died: --stage is one of ${STAGES.join(', ')}.`);
     const now = labelsOf(issue);
     const e = onDied(stage, now);
-    const topic = batchOf(now);
-    apply(issue, e && { ...e, ...(topic ? { batch: topic } : {}) });
+    apply(issue, e);
     break;
   }
-  case 'live':
-    live();
-    break;
   case 'board': {
     // Who has the hand on each issue, the oldest wait first, and what each has cost so far (the ledger, at list price).
     const raw = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title,labels,comments'])) as {
@@ -1233,9 +1019,13 @@ switch (positionals[0]) {
     console.log(`${n} issue${n === 1 ? '' : 's'} adopted at ${WAIT.spec}.`);
     break;
   }
-  case 'labels':
+  case 'labels': {
     for (const l of LABELS) write(['label', 'create', l.name, '--color', l.color, '--description', l.description, '--force']);
+    // The retired batches' labels go (the owner, 2026-12-01): the open issues that carry one keep their other labels.
+    const names = (JSON.parse(gh(['label', 'list', '--limit', '1000', '--json', 'name'])) as { name: string }[]).map((l) => l.name);
+    for (const name of retiredLabels(names)) write(['label', 'delete', name, '--yes']);
     break;
+  }
   default:
-    fail('Usage: npm run pipeline -- route | brief … | finish … | done --issue n --stage s --outcome o | poll | stuck | live | promote | board | adopt | labels [--dry-run]');
+    fail('Usage: npm run pipeline -- route | brief … | finish … | done --issue n --stage s --outcome o | poll | stuck | promote | board | adopt | labels [--dry-run]');
 }

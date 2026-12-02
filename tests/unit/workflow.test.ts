@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -21,9 +21,13 @@ import {
   lanesOf,
   lockVerdict,
   lockWaitLine,
+  ancestorsFor,
+  mainBeforeGradeLines,
   mainBeforeMissingLines,
+  mainBeforeNotes,
+  mainBeforePick,
+  mainBeforePicks,
   mainBeforeName, mainBeforeSets,
-  mainBeforesOf,
   missingMainBefores,
   nextVersion,
   parseMainBefore,
@@ -40,6 +44,7 @@ import {
 } from '../../tools/workflow/lib.ts';
 import { attempt, checksVerdict, excludeLines, followNote, staleMainBefores } from '../../tools/workflow/lib.ts';
 import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { mainSideOf } from '../../tools/workflow/gate-run.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
 
@@ -128,64 +133,137 @@ describe('workflow: paths, worktrees and ports', () => {
     expect(p).toBeGreaterThanOrEqual(45125);
   });
 
-  it("names the base's balance run by version and blocks, and finds a version's, the fewest blocks first (#170)", () => {
-    expect(mainBeforeName('0.147.0', ['climb'])).toBe('main-v0.147.0-climb.json');
-    expect(mainBeforeName('0.147.0', ['climb', 'pvp'])).toBe('main-v0.147.0-climb+pvp.json');
-    expect(parseMainBefore('main-v0.147.0-climb+pvp.json')).toEqual({ version: '0.147.0', blocks: ['climb', 'pvp'] });
-    expect(parseMainBefore('main-v0.147.0-climb.json.part')).toBeNull();
+  const SHA_A = 'aaaaaaaaaa1111111111111111111111111111aa';
+  const SHA_B = 'bbbbbbbbbb2222222222222222222222222222bb';
+  const SHA_C = 'cccccccccc3333333333333333333333333333cc';
+  /** Ancestors newest first, the merge-base first: `touching` names the shas whose paths call for the block. */
+  const chain = (touching: string[] = [], ...shas: string[]) => (): { sha: string; touches: boolean }[] => shas.map((sha) => ({ sha, touches: touching.includes(sha) }));
+  const nameA = mainBeforeName('0.193.0', SHA_A, ['climb']);
+  const nameB = mainBeforeName('0.193.0', SHA_B, ['climb']);
+
+  it("names the base's balance run by version, commit and blocks (#170)", () => {
+    expect(nameA).toBe('main-v0.193.0@aaaaaaaaaa-climb.json');
+    expect(mainBeforeName('0.193.0', SHA_A, ['climb', 'pvp'])).toBe('main-v0.193.0@aaaaaaaaaa-climb+pvp.json');
+    expect(parseMainBefore('main-v0.193.0@aaaaaaaaaa-climb+pvp.json')).toEqual({ version: '0.193.0', sha: 'aaaaaaaaaa', blocks: ['climb', 'pvp'] });
+    expect(parseMainBefore('main-v0.193.0@aaaaaaaaaa-climb.json.part')).toBeNull();
     expect(parseMainBefore('talent-catchup-before.json')).toBeNull();
-    const files = ['main-v0.146.0-climb.json', 'main-v0.147.0-climb+pvp.json', 'main-v0.147.0-climb.json', 'aide-hint-7427a23.json', 'main-v0.147.0-climb.json.part'];
-    expect(mainBeforesOf(files, '0.147.0')).toEqual(['main-v0.147.0-climb.json', 'main-v0.147.0-climb+pvp.json']);
-    expect(mainBeforesOf(files, '0.148.0')).toEqual([]);
-    // 0.147.1 is a version of its own: a base run of 0.147.0 is not its.
-    expect(mainBeforesOf(files, '0.147.1')).toEqual([]);
+    // A full run of a cut is no base: its own name, never parsed here.
+    expect(parseMainBefore('full-v0.194.0.json')).toBeNull();
+    // The file of one commit and block set, whichever others sit beside it.
+    expect(mainBeforeFile([nameB, 'main-v0.193.0@aaaaaaaaaa-climb+pvp.json', nameA], SHA_A, ['climb'])).toBe(nameA);
+    expect(mainBeforeFile([nameB], SHA_A, ['climb'])).toBeNull();
+    expect(mainBeforeFile(['main-v0.193.0-climb.json'], SHA_A, ['climb'])).toBeNull();
   });
 
-  it('still reads a base run named the legacy way, main-vNN-<blocks>.json, as the version 0.NN.0', () => {
-    expect(parseMainBefore('main-v176-climb.json')).toEqual({ version: '0.176.0', blocks: ['climb'] });
-    expect(parseMainBefore('main-v176-routes.json')).toEqual({ version: '0.176.0', blocks: ['routes'] });
-    expect(parseMainBefore('main-v147-climb+pvp.json')).toEqual({ version: '0.147.0', blocks: ['climb', 'pvp'] });
-    const files = ['main-v176-climb.json', 'main-v176-routes.json', 'main-v0.177.0-climb.json'];
-    expect(mainBeforesOf(files, '0.176.0')).toEqual(['main-v176-climb.json', 'main-v176-routes.json']);
-    expect(mainBeforesOf(files, '0.177.0')).toEqual(['main-v0.177.0-climb.json']);
-    expect(mainBeforeFile(files, '0.176.0', ['climb'])).toBe('main-v176-climb.json');
-    expect(mainBeforeFile(files, '0.177.0', ['climb'])).toBe('main-v0.177.0-climb.json');
-    expect(mainBeforeFile(files, '0.177.0', ['routes'])).toBeNull();
-    // The current base (v176, legacy-named) is complete: nothing is reported missing for it.
-    expect(missingMainBefores(['main-v176-climb.json', 'main-v176-routes.json'], '0.176.0', ['climb', 'routes'])).toEqual([]);
-    // New files are written with the semver name.
-    expect(mainBeforeName('0.176.0', ['climb'])).toBe('main-v0.176.0-climb.json');
+  it('still reads the legacy names (no commit) as sha null: main-v<X.Y.Z>-<blocks>.json and main-vNN-<blocks>.json as 0.NN.0', () => {
+    expect(parseMainBefore('main-v0.148.0-climb.json')).toEqual({ version: '0.148.0', sha: null, blocks: ['climb'] });
+    expect(parseMainBefore('main-v176-climb.json')).toEqual({ version: '0.176.0', sha: null, blocks: ['climb'] });
+    expect(parseMainBefore('main-v176-routes.json')).toEqual({ version: '0.176.0', sha: null, blocks: ['routes'] });
+    expect(parseMainBefore('main-v147-climb+pvp.json')).toEqual({ version: '0.147.0', sha: null, blocks: ['climb', 'pvp'] });
   });
 
-  it("says when the base's run of the climb is missing for the version, and names the command (#178)", () => {
-    const files = ['main-v0.147.0-climb.json', 'main-v0.148.0-pvp.json', 'aide-hint-7427a23.json'];
-    expect(missingMainBefores(files, '0.147.0', ['zone', 'climb'])).toEqual([]);
-    expect(missingMainBefores(files, '0.148.0', ['zone', 'climb'])).toEqual(['climb']);
+  it("picks the base run of the branch's own merge-base: exact, stale with a count, legacy, or none", () => {
+    const touching = [SHA_A]; // the merge-base itself touches the block: its own file still includes it, so it is exact
+    // exact: the first ancestor has a file.
+    expect(mainBeforePick([nameA, nameB], chain(touching, SHA_A, SHA_B)(), 'climb', '0.193.0')).toEqual({ file: nameA, grade: 'exact', sha: 'aaaaaaaaaa', touching: 0 });
+    // exact: a commit before the file's that does not touch the block does not make it stale.
+    expect(mainBeforePick([nameB], chain([], SHA_A, SHA_B)(), 'climb', '0.193.0')).toMatchObject({ file: nameB, grade: 'exact', touching: 0 });
+    // stale: a commit that touches the block lies between the merge-base and the file's commit.
+    expect(mainBeforePick([nameB], chain([SHA_A], SHA_A, SHA_B)(), 'climb', '0.193.0')).toEqual({ file: nameB, grade: 'stale', sha: 'bbbbbbbbbb', touching: 1 });
+    expect(mainBeforePick([mainBeforeName('0.193.0', SHA_C, ['climb'])], chain([SHA_A, SHA_B], SHA_A, SHA_B, SHA_C)(), 'climb', '0.193.0')).toMatchObject({ grade: 'stale', touching: 2 });
+    // the newest file wins over an older one, whatever the order of the directory listing.
+    expect(mainBeforePick([nameB, nameA], chain([], SHA_A, SHA_B)(), 'climb', '0.193.0')?.file).toBe(nameA);
+    // a file that holds more blocks serves, the one with the fewest first.
+    const both = mainBeforeName('0.193.0', SHA_A, ['climb', 'routes']);
+    expect(mainBeforePick([both], chain([], SHA_A)(), 'routes', '0.193.0')?.file).toBe(both);
+    expect(mainBeforePick([both, nameA], chain([], SHA_A)(), 'climb', '0.193.0')?.file).toBe(nameA);
+    // a file of a commit not among the ancestors (another branch's base, a later main) is not the branch's.
+    expect(mainBeforePick([nameB], chain([], SHA_A, SHA_C)(), 'climb', '0.193.0')).toBeNull();
+    // legacy: a commit-less file of the current version, only when no commit-named file serves; never another version's.
+    expect(mainBeforePick(['main-v0.193.0-climb.json'], chain([], SHA_A)(), 'climb', '0.193.0')).toEqual({ file: 'main-v0.193.0-climb.json', grade: 'legacy', sha: null, touching: 0 });
+    expect(mainBeforePick(['main-v0.193.0-climb.json'], chain([], SHA_A)(), 'climb', '0.194.0')).toBeNull();
+    expect(mainBeforePick(['main-v0.193.0-climb.json', nameB], chain([], SHA_A, SHA_B)(), 'climb', '0.193.0')?.grade).toBe('exact');
+    // none, and no ancestors at all (no origin/main): the committed refs then.
+    expect(mainBeforePick([], chain([], SHA_A)(), 'climb', '0.193.0')).toBeNull();
+    expect(mainBeforePick([nameA], [], 'climb', '0.193.0')).toBeNull();
+  });
+
+  it('marks the ancestors a block cares about by scopeOf, and says what a stale or legacy base costs', () => {
+    const commits = [
+      { sha: SHA_A, paths: ['docs/sim.md'] },
+      { sha: SHA_B, paths: ['src/sim/loot.ts'] },
+    ];
+    expect(ancestorsFor(commits, 'climb')).toEqual([{ sha: SHA_A, touches: false }, { sha: SHA_B, touches: true }]);
+    expect(ancestorsFor(commits, 'routes')).toEqual([{ sha: SHA_A, touches: false }, { sha: SHA_B, touches: false }]);
+    const picks = mainBeforePicks([mainBeforeName('0.193.0', SHA_C, ['climb']), 'main-v0.193.0-routes.json'], (b) => ancestorsFor([...commits, { sha: SHA_C, paths: [] }], b), '0.193.0', ['climb', 'routes']);
+    expect(picks.map((p) => p.pick?.grade)).toEqual(['stale', 'legacy']);
+    const lines = mainBeforeGradeLines(picks).join('\n');
+    expect(lines).toContain('base run of climb');
+    expect(lines).toContain('predates 1 commit of main that touches it');
+    expect(lines).toContain('base run of routes');
+    expect(lines).toContain('no commit in its name');
+    expect(mainBeforeGradeLines([{ block: 'climb', pick: { file: nameA, grade: 'exact', sha: 'aaaaaaaaaa', touching: 0 } }, { block: 'zone', pick: null }])).toEqual([]);
+  });
+
+  it("says when the base's run of the climb is missing for the merge-base, and names the command (#178)", () => {
+    const one = chain([], SHA_A);
+    const files = [nameA, mainBeforeName('0.193.0', SHA_B, ['pvp']), 'aide-hint-7427a23.json'];
+    expect(missingMainBefores(files, one, '0.193.0', ['zone', 'climb'])).toEqual([]);
+    expect(missingMainBefores([mainBeforeName('0.193.0', SHA_B, ['climb'])], one, '0.193.0', ['zone', 'climb'])).toEqual(['climb']);
     // Only what balance:main makes by default: a light block never asks for a base run.
-    expect(missingMainBefores(files, '0.148.0', ['zone', 'combat'])).toEqual([]);
-    expect(mainBeforeMissingLines('0.147.0', [])).toEqual([]);
-    const text = mainBeforeMissingLines('0.148.0', ['climb']).join('\n');
-    expect(text).toContain('local/workflow/main-v0.148.0-climb.json is missing');
+    expect(missingMainBefores(files, one, '0.193.0', ['zone', 'combat'])).toEqual([]);
+    expect(missingMainBefores(files, one, '0.193.0', ['routes', 'climb'])).toEqual(['routes']);
+    expect(mainBeforeMissingLines('0.193.0', SHA_A, [])).toEqual([]);
+    const text = mainBeforeMissingLines('0.193.0', SHA_A, ['climb']).join('\n');
+    expect(text).toContain('local/workflow/main-v0.193.0@aaaaaaaaaa-climb.json is missing');
     expect(text).toContain('`npm run balance:main`');
     expect(text).not.toContain('--blocks');
     // The routes are a default block too, in a file of their own: a bare balance:main makes each one missing.
-    expect(missingMainBefores(files, '0.147.0', ['routes', 'climb'])).toEqual(['routes']);
-    const both = mainBeforeMissingLines('0.148.0', ['climb', 'routes']).join('\n');
-    expect(both).toContain('local/workflow/main-v0.148.0-climb.json, local/workflow/main-v0.148.0-routes.json are missing');
+    const both = mainBeforeMissingLines('0.193.0', SHA_A, ['climb', 'routes']).join('\n');
+    expect(both).toContain('local/workflow/main-v0.193.0@aaaaaaaaaa-climb.json, local/workflow/main-v0.193.0@aaaaaaaaaa-routes.json are missing');
     expect(both).toContain('`npm run balance:main` makes them');
+    // One list for a gate: the stale ones first, then what is missing.
+    const notes = mainBeforeNotes([mainBeforeName('0.193.0', SHA_B, ['climb'])], chain([SHA_A], SHA_A, SHA_B), '0.193.0', SHA_A, ['climb', 'routes']);
+    expect(notes[0]).toContain('predates 1 commit');
+    expect(notes.join('\n')).toContain('main-v0.193.0@aaaaaaaaaa-routes.json is missing');
   });
 
-  it("names the base's files the batch gate makes itself: what no run holds, the default blocks each in its own file (#54)", () => {
+  it("names the base's files a gate makes itself: what no exact run holds, the default blocks each in its own file (#54)", () => {
     const blocks = ['zone', 'combat', 'climb', 'bosses', 'routes'];
-    expect(mainBeforeSets([], '0.177.0', blocks)).toEqual([['climb'], ['routes'], ['zone', 'combat', 'bosses']]);
-    expect(mainBeforeSets(['pipeline-progress.json', 'main-v0.176.0-climb.json'], '0.177.0', ['climb'])).toEqual([['climb']]);
+    const one = chain([], SHA_A);
+    expect(mainBeforeSets([], one, '0.193.0', blocks)).toEqual([['climb'], ['routes'], ['zone', 'combat', 'bosses']]);
+    expect(mainBeforeSets(['pipeline-progress.json', nameB], one, '0.193.0', ['climb'])).toEqual([['climb']]);
     // A base that is there is not made again, whichever file holds the block.
-    const held = ['main-v0.177.0-climb.json', 'main-v0.177.0-zone+combat.json'];
-    expect(mainBeforeSets(held, '0.177.0', blocks)).toEqual([['routes'], ['bosses']]);
-    expect(mainBeforeSets([...held, 'main-v0.177.0-routes.json', 'main-v0.177.0-bosses.json'], '0.177.0', blocks)).toEqual([]);
+    const held = [nameA, mainBeforeName('0.193.0', SHA_A, ['zone', 'combat'])];
+    expect(mainBeforeSets(held, one, '0.193.0', blocks)).toEqual([['routes'], ['bosses']]);
+    expect(mainBeforeSets([...held, mainBeforeName('0.193.0', SHA_A, ['routes']), mainBeforeName('0.193.0', SHA_A, ['bosses'])], one, '0.193.0', blocks)).toEqual([]);
+    // A stale base is measured again on main's head, and a legacy one too.
+    expect(mainBeforeSets([nameB], chain([SHA_A], SHA_A, SHA_B), '0.193.0', ['climb'])).toEqual([['climb']]);
+    expect(mainBeforeSets(['main-v0.193.0-climb.json'], one, '0.193.0', ['climb'])).toEqual([['climb']]);
     // The file it writes is read back as the base of its blocks.
-    const name = mainBeforeName('0.177.0', ['zone', 'combat', 'bosses']);
-    expect(mainBeforeSets([name], '0.177.0', ['zone', 'combat', 'bosses'])).toEqual([]);
+    const name = mainBeforeName('0.193.0', SHA_A, ['zone', 'combat', 'bosses']);
+    expect(mainBeforeSets([name], one, '0.193.0', ['zone', 'combat', 'bosses'])).toEqual([]);
+  });
+
+  it("measures main beside a lone issue's gate when no exact base serves its blocks, and only then (#54)", () => {
+    const one = chain([], SHA_A);
+    const sets = mainBeforeSets([], one, '0.193.0', ['climb', 'zone', 'combat']);
+    const side = mainSideOf(sets, SHA_A, '0.193.0');
+    expect(side).toMatchObject({ name: 'main', sha: SHA_A });
+    // The climb on a runner of its own, the light blocks together, all under main's label and the seeds the gate's own blocks play.
+    expect(side?.parts.map((p) => p.args)).toEqual([['climb'], ['zone', 'combat']]);
+    expect(side?.parts.every((p) => p.kind === 'balance' && p.label === 'main v0.193.0')).toBe(true);
+    // Every block has its exact base, no block to run, or no commit to measure: no side.
+    expect(mainSideOf(mainBeforeSets([nameA], one, '0.193.0', ['climb']), SHA_A, '0.193.0')).toBeNull();
+    expect(mainSideOf([], SHA_A, '0.193.0')).toBeNull();
+    expect(mainSideOf(sets, '', '0.193.0')).toBeNull();
+    // The gate runs the change and main in one fan-out, keeps main's runs as the base the comparison reads, and fails only on its own.
+    const gate = readFileSync('tools/workflow/gate-run.ts', 'utf8');
+    expect(gate).toContain("const sides: Side[] = [{ name: 'head', sha: treeOf(dir), parts }];");
+    expect(gate).toContain('results = runSides(sides,');
+    expect(gate).toContain("takeSnapshot(of, set, join(baseDir, mainBeforeName(version, baseSha, set)))");
+    expect(gate).toContain("return own().every((r) => r.ok) ? 0 : 1;");
+    expect(gate.indexOf('mainBeforeName(version, baseSha, set)')).toBeLessThan(gate.indexOf('if (takeSnapshot(own(), plan.blocks, snapshot, dir)) compare();'));
   });
 
   it('writes an empty fragment for a new worktree, and keeps the one its base branch already holds (#173)', () => {
@@ -623,7 +701,8 @@ describe('workflow: a pull request merges on its checks, not on the watch (#44)'
   });
 
   it('is what --land reads after the watch, whatever the watch said', () => {
-    const code = readFileSync('tools/workflow/release.ts', 'utf8');
+    // The watch and the merge live in landing.ts, which release.ts and land.ts share.
+    const code = readFileSync('tools/workflow/landing.ts', 'utf8');
     const land = code.slice(code.indexOf("'checks', String(pr.number), '--watch'"));
     expect(land).toContain("'--json', 'name,bucket,link'");
     expect(land.indexOf('checksVerdict(checks)')).toBeLessThan(land.indexOf("'pr', 'merge'"));
@@ -783,23 +862,34 @@ describe("workflow: a gate's parts on GitHub's runners (#46)", () => {
     expect(text).not.toContain('PIPELINE_TOKEN');
   });
 
-  it('is what integrate, the batch gate, release --finish and balance:main use in a GitHub job', () => {
-    for (const f of ['tools/workflow/integrate.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts', 'tools/pipeline/gate.ts']) {
+  it('is what integrate, release --finish and balance:main use in a GitHub job', () => {
+    // integrate's gate lives in gate-run.ts since the land step shares it.
+    for (const f of ['tools/workflow/gate-run.ts', 'tools/workflow/release.ts', 'tools/workflow/main-before.ts']) {
       const code = readFileSync(f, 'utf8');
       expect(code, f).toContain('fanOut()');
-      // The batch gate runs two trees in one run when main has no base (the batch, and origin/main).
-      expect(code, f).toContain(f.endsWith('gate.ts') ? 'runSides(' : 'runParts(');
+      if (f.endsWith('gate-run.ts')) expect(readFileSync('tools/workflow/integrate.ts', 'utf8')).toContain('await runGate(');
+      // The gate and the cut run two trees in one run when main has no base: the change's own, and main's.
+      expect(code, f).toContain(f.endsWith('main-before.ts') ? 'runParts(' : 'runSides(');
     }
+    expect(existsSync('tools/pipeline/gate.ts')).toBe(false);
   });
 });
 
-describe("workflow: the cache keeps the newest versions' base climb (#46)", () => {
-  it('names the bases of every version but the two newest, legacy names included', () => {
-    const files = ['main-v0.177.0-climb.json', 'main-v0.177.0-routes.json', 'main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json', 'pipeline-progress.json', 'fanout-abc1234.json'];
-    expect(staleMainBefores(files)).toEqual(['main-v175-climb.json', 'main-v0.174.0-routes.json']);
-    expect(staleMainBefores(files, 1)).toEqual(['main-v176-climb.json', 'main-v175-climb.json', 'main-v0.174.0-routes.json']);
-    expect(staleMainBefores(['main-v0.177.0-climb.json', 'pipeline-progress.json'])).toEqual([]);
+describe("workflow: the cache keeps the newest measured commits' base runs (#46)", () => {
+  it('names the bases of every commit but the two newest of each block set, legacy names included, and leaves a full run alone', () => {
+    const f = (name: string, mtime: number) => ({ name, mtime });
+    const a = 'main-v0.193.0@aaaaaaaaaa-climb.json';
+    const b = 'main-v0.193.0@bbbbbbbbbb-climb.json';
+    const c = 'main-v0.192.0@cccccccccc-climb.json';
+    const files = [f(c, 10), f(a, 30), f('main-v176-climb.json', 5), f(b, 20), f('main-v0.193.0@aaaaaaaaaa-routes.json', 30), f('full-v0.193.0.json', 1), f('pipeline-progress.json', 1), f('fanout-abc1234.json', 1)];
+    expect(staleMainBefores(files)).toEqual([c, 'main-v176-climb.json']);
+    expect(staleMainBefores(files, 1)).toEqual([b, c, 'main-v176-climb.json']);
+    // Two commits of one version: the later measured stays first.
+    expect(staleMainBefores([f(a, 1), f(b, 2), f('main-v0.193.0@dddddddddd-climb.json', 3)])).toEqual([a]);
+    expect(staleMainBefores([f(a, 1), f('pipeline-progress.json', 1)])).toEqual([]);
     expect(readFileSync('.github/workflows/pipeline-runner.yml', 'utf8')).toContain('main-before.ts --prune');
+    // The cache keeps the full runs of the cuts beside the bases.
+    expect(readFileSync('.github/workflows/pipeline-runner.yml', 'utf8')).toContain('local/workflow/full-v*.json');
   });
 
   it('says a failed step instead of throwing it (the main checkout that cannot fast-forward, #43)', () => {
@@ -817,14 +907,14 @@ describe("workflow: the cache keeps the newest versions' base climb (#46)", () =
   });
 
   it('--land follows main inside attempt(): a dirty main checkout is said, not fatal (#43)', () => {
-    const src = readFileSync('tools/workflow/release.ts', 'utf8');
+    const src = readFileSync('tools/workflow/landing.ts', 'utf8');
     expect(src).toMatch(/attempt\(\(\) => \{[^}]*\n[^}]*git\(\['pull', '--ff-only'\], main\)/);
   });
 });
 
 /* ---------- renumbering a stale version in place at the landing (#156) ---------- */
 
-import { bumpFromVersion, renumberEntry, renumberRerunsE2e, renumberSubject } from '../../tools/workflow/lib.ts';
+import { bumpFromVersion } from '../../tools/workflow/lib.ts';
 import { freeArgs, LAND_LOCK_REF, LAND_LOCK_TTL_MS, landLockDecision, landLockWaitLine, lockMessage, parseLockMessage, parseLsRemote, replaceArgs, takeArgs, type LandHolder } from '../../tools/workflow/land-lock.ts';
 import { touchesGame } from '../../tools/pipeline/lib.ts';
 
@@ -836,47 +926,10 @@ describe('the bump comes from the version (#156)', () => {
     expect(bumpFromVersion('1.0.0')).toBe('major');
     expect(() => bumpFromVersion('nope')).toThrow();
   });
-  it('a renumbered fix stays a fix, a minor a minor, a major a major', () => {
+  it('a version keeps the kind of bump it took, for the cut\'s guard', () => {
     expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('0.185.1') }).next).toBe('0.186.1');
     expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('0.186.0') }).next).toBe('0.187.0');
     expect(nextVersion({ tags: ['v0.186.0'], changelogTop: '0.186.0', bump: bumpFromVersion('1.0.0') }).next).toBe('1.0.0');
-  });
-});
-
-describe('a stale entry is renumbered, its text kept (#156)', () => {
-  const entry = changelogEntry({ version: '0.186.0', date: '2026-11-30', title: "Le titre d'une mise à jour", sections: [{ head: 'Changements', items: ["Une ligne d'exemple."] }] });
-  const older = changelogEntry({ version: '0.185.0', date: '2026-11-29', title: 'Avant', sections: [{ head: 'Corrections', items: ['Ancienne.'] }] });
-  const file = `export const CHANGELOG: readonly Release[] = [\n${entry}\n${older}\n];\n`;
-
-  it("rewrites only the top entry's version and date", () => {
-    const out = renumberEntry(file, '0.186.0', '0.187.0', '2026-12-01');
-    const top = changelogTop(out);
-    expect(top).toMatchObject({ version: '0.187.0', date: '2026-12-01', title: "Le titre d'une mise à jour" });
-    expect(top.sections).toEqual([{ head: 'Changements', items: ["Une ligne d'exemple."] }]);
-    expect(out).toContain("version: '0.185.0'");
-    expect(out).toContain("date: '2026-11-29'");
-    expect(out.replace('0.187.0', '0.186.0').replace('2026-12-01', '2026-11-30')).toBe(file);
-  });
-  it('refuses an entry that is not the one expected, and keeps CRLF files', () => {
-    expect(() => renumberEntry(file, '0.185.0', '0.187.0', '2026-12-01')).toThrow(/0\.186\.0/);
-    const crlf = file.replace(/\n/g, '\r\n');
-    expect(changelogTop(renumberEntry(crlf, '0.186.0', '0.188.0', '2026-12-01')).version).toBe('0.188.0');
-  });
-  it("renumbers the release commit's subject and keeps its body", () => {
-    expect(renumberSubject('v0.186.0: Zone roads\n\nBody line\nCo-Authored-By: X', '0.186.0', '0.187.0')).toBe('v0.187.0: Zone roads\n\nBody line\nCo-Authored-By: X');
-    expect(renumberSubject('v0.186.0: Zone roads', '0.186.0', '0.187.0')).toBe('v0.187.0: Zone roads');
-    expect(renumberSubject('v0.185.0: Zone roads', '0.186.0', '0.187.0')).toBeNull();
-    expect(renumberSubject('feat: not a release', '0.186.0', '0.187.0')).toBeNull();
-  });
-});
-
-describe("the e2e after a renumber's rebase (#156)", () => {
-  it('runs only when what main gained touches game code, or is unknown', () => {
-    expect(renumberRerunsE2e(['docs/commands/workflow.md', 'tools/pipeline/lib.ts', 'tests/unit/a.test.ts', 'release/next/x/notes.md'], touchesGame)).toBe(false);
-    expect(renumberRerunsE2e(['docs/x.md', 'src/sim/config/scale.ts'], touchesGame)).toBe(true);
-    expect(renumberRerunsE2e(['tests/e2e/a.spec.ts'], touchesGame)).toBe(true);
-    expect(renumberRerunsE2e([], touchesGame)).toBe(false);
-    expect(renumberRerunsE2e(null, touchesGame)).toBe(true);
   });
 });
 
@@ -930,25 +983,512 @@ describe('the land lock (#156)', () => {
   });
 });
 
-describe('release.ts renumbers instead of refusing (#156)', () => {
+describe('release.ts cuts and never renumbers', () => {
   const src = readFileSync('tools/workflow/release.ts', 'utf8');
-  it('no longer tells the session to redo its stages, and reads the bump from the version, not the state file', () => {
-    expect(src).not.toContain('redo the release');
-    expect(src).not.toMatch(/readState\(\)\.bump/);
-    expect(src).toContain('bumpFromVersion(');
+  it('has no renumbering left: no flag, no stale exit, no amended release commit', () => {
+    for (const gone of ['renumber', 'stale-exit', 'STALE_EXIT', 'amendRelease', 'renumberLocal']) expect(src.toLowerCase(), gone).not.toContain(gone.toLowerCase());
+    expect(src).not.toContain('--renumber');
   });
-  it('holds the land lock from the still-next check through the merge, and frees it on any exit but the stale one', () => {
+  it('deletes only the folders it folded, never the whole fragment root', () => {
+    expect(src).toContain("state.folded.map((f) => `${FRAGMENT_ROOT}/${f}`)");
+    expect(src).not.toMatch(/'--cached'/);
+    expect(src).not.toMatch(/rmSync\(join\(top, FRAGMENT_ROOT\)/);
+    expect(src).toContain('pruneEmptyDirs(');
+    // « Already committed » is cutCommitted, not the root's absence.
+    expect(src).toContain('cutCommitted(');
+    expect(src).not.toMatch(/existsSync\(join\(top, FRAGMENT_ROOT\)\)/);
+  });
+  it('never writes Closes: its body is cutBody, which says Carried', () => {
+    expect(src).not.toContain('closedIssues');
+    expect(src).not.toMatch(/Closes #/);
+    expect(src).toContain('cutBody(');
+    expect(src).toContain('parseCarried(pr.body)');
+  });
+  it('takes the land lock before it merges, and holds it through the tag and the carried issues', () => {
     expect(src.indexOf('await takeLandLock(branch)')).toBeGreaterThan(0);
-    expect(src.indexOf('await takeLandLock(branch)')).toBeLessThan(src.indexOf('const mergeArgs'));
-    expect(src).toMatch(/process\.on\('exit', \(code\) => \{\s*if \(heldLandLock && code !== STALE_EXIT\)/);
+    expect(src.indexOf('await takeLandLock(branch)')).toBeLessThan(src.indexOf('mergePr(pr)'));
+    expect(src.indexOf('mergePr(pr)')).toBeLessThan(src.indexOf("git(['fetch', '--tags', 'origin'], main)"));
+    expect(src.indexOf("git(['fetch', '--tags', 'origin'], main)")).toBeLessThan(src.indexOf('parseCarried(pr.body)'));
+    // No unlock before the process exits (landing.ts frees it on exit, whatever the code).
+    expect(src).not.toContain('freeLandLock');
   });
-  it('never renames the old milestone: it makes or reuses vNEW and moves the pull request', () => {
-    expect(src).not.toMatch(/'-f', 'title=\$\{ms/);
-    expect(src).toContain("'--milestone', `v${to}`");
+  it('fails hard on a stale version and catches up with a main that moved', () => {
+    expect(src).toContain('staleCut(');
+    expect(src).toContain('withLanded(');
+    expect(src).toContain('mainGainedGame(gained, touchesGame)');
+    expect(src).toContain('process.exit(REBASE_EXIT)');
+    expect(src).toContain('MOVED_ROUNDS');
   });
-  it("keeps the owner's token for the push, the retitle and the merge: the local half never pushes", () => {
-    const local = src.slice(src.indexOf('async function renumberLocal'), src.indexOf('/** The whole e2e again'));
-    expect(local.length).toBeGreaterThan(500);
-    expect(local).not.toMatch(/'push'|remote\(/);
+  it('shows a carried issue failure and goes on: the writes to issues are tryGh, never remote()', () => {
+    expect(src).toContain("tryGh(['issue', 'edit'");
+    expect(src).toContain('postComment(n, shippedComment(version, pr.url)');
+    expect(src).not.toMatch(/remote\('gh', \['issue'/);
+  });
+  it('runs the full balance report as information: only the unit and e2e parts can fail the cut', () => {
+    expect(src).toContain("resultsOf(results, 'head').filter((r) => r.part.kind !== 'balance').every((r) => r.ok)");
+    expect(src).toContain("'--no-lock'");
+    expect(src).toContain('--no-balance');
+    expect(src).toContain('knownBlocks(top)');
+  });
+});
+
+describe('tag.yml tags per commit', () => {
+  it('has one concurrency group per commit and cancels none', () => {
+    const text = readFileSync('.github/workflows/tag.yml', 'utf8');
+    expect(text).toMatch(/concurrency:\r?\n\s+group: tag-\$\{\{ github\.sha \}\}\r?\n\s+cancel-in-progress: false/);
+    expect(text).not.toContain('tag-version');
+  });
+});
+
+/* ---------- landing and cutting: the pure helpers ---------- */
+
+import {
+  carriedIssues,
+  cutCommitted,
+  fragmentCollisions,
+  fragmentLevel,
+  IMPORT_PATHS,
+  landProblems,
+  type LandInput,
+  mainGainedGame,
+  majorRefused,
+  ownFragmentNames,
+} from '../../tools/workflow/lib.ts';
+
+describe('which fragments a landing owns', () => {
+  const diff = ['A\trelease/next/mine/changelog.md', 'A\trelease/next/mine/notes.md', 'A\trelease/next/other-new/notes.md', 'M\trelease/next/theirs/changelog.md', 'A\trelease/next/theirs/extra.md', 'D\trelease/next/gone/notes.md', 'R100\trelease/next/old/notes.md\trelease/next/renamed/notes.md', 'M\tsrc/sim/a.ts', ''].join('\n');
+
+  it('reads the folders it added, whole', () => {
+    expect(ownFragmentNames(diff)).toEqual(['mine', 'other-new']);
+    expect(ownFragmentNames('')).toEqual([]);
+    expect(ownFragmentNames('M\tsrc/x.ts\nA\tdocs/y.md')).toEqual([]);
+    // CRLF output, and a Windows separator, read alike.
+    expect(ownFragmentNames('A\trelease/next/a/changelog.md\r\nA\trelease\\next\\b\\notes.md\r\n')).toEqual(['a', 'b']);
+  });
+
+  it('names the folders it modifies, deletes or renames as collisions', () => {
+    expect(fragmentCollisions(diff)).toEqual(['gone', 'old', 'renamed', 'theirs']);
+    expect(fragmentCollisions('A\trelease/next/a/changelog.md')).toEqual([]);
+  });
+});
+
+describe('the level of a set of fragments, and the bump that follows', () => {
+  const fix = { name: 'a', changelog: '## Corrections\n- Un bug.\n' };
+  const minor = { name: 'b', changelog: '## Changements\n- Neuf.\n' };
+  const none = { name: 'c', changelog: '' };
+
+  it('is none without a player line, fix when all are corrections, minor otherwise', () => {
+    expect(fragmentLevel([])).toBe('none');
+    expect(fragmentLevel([none])).toBe('none');
+    expect(fragmentLevel([none, fix])).toBe('fix');
+    expect(fragmentLevel([fix, minor])).toBe('minor');
+    expect(fragmentLevel([{ name: 'd', changelog: '- Sans titre.\n' }])).toBe('minor');
+  });
+
+  it('is the rule bumpOf reads', () => {
+    for (const set of [[none], [fix], [minor], [fix, minor]]) {
+      const level = fragmentLevel(set);
+      expect(bumpOf(foldFragments(set))).toBe(level === 'fix' ? 'fix' : 'minor');
+    }
+  });
+});
+
+describe('the issues a set of fragments carries', () => {
+  it('reads Closes, Fixes, Resolves and Refs from the notes, once each, ascending', () => {
+    const notes = (n: string) => ({ notes: n });
+    expect(carriedIssues([notes('## Summary\n- x\n\nCloses #12\nRefs #3'), notes('fixes #12, resolved #40\nrefs #7')])).toEqual([3, 7, 12, 40]);
+    expect(carriedIssues([notes('see #99, no keyword'), notes('')])).toEqual([]);
+    // Refs is carried, never closed.
+    expect(closedIssues(['Refs #3'])).toEqual([]);
+  });
+});
+
+describe('a major is refused before 1.0', () => {
+  it('needs --launch on 0.x, and --launch is the 1.0.0 launch only', () => {
+    expect(majorRefused('0.196.0', {})).toBeNull();
+    expect(majorRefused('0.196.0', { major: true })).toContain('nothing is major before 1.0');
+    expect(majorRefused('0.196.0', { major: true, launch: true })).toBeNull();
+    expect(majorRefused('0.196.0', { launch: true })).toContain('goes with --major');
+    expect(majorRefused('1.0.0', { major: true, launch: true })).toContain('already');
+    expect(majorRefused('1.4.2', { major: true })).toBeNull();
+    expect(majorRefused('1.4.2', {})).toBeNull();
+  });
+});
+
+describe('what main gained since a landing', () => {
+  it('reruns the e2e for game code, and not for a cut that only wrote the changelog', () => {
+    expect(mainGainedGame(['src/ui/changelog.ts', 'release/next/a/notes.md'], touchesGame)).toBe(false);
+    expect(mainGainedGame(['src/ui/changelog.ts', 'src/sim/config/scale.ts'], touchesGame)).toBe(true);
+    expect(mainGainedGame(['tools/workflow/lib.ts'], touchesGame)).toBe(false);
+    expect(mainGainedGame([], touchesGame)).toBe(false);
+    expect(mainGainedGame(null, touchesGame)).toBe(true);
+  });
+});
+
+describe('the reasons a landing is refused', () => {
+  const ok: LandInput = {
+    branch: 'feat/thing',
+    clean: true,
+    containsMain: true,
+    changelogTouched: false,
+    title: 'Add the thing',
+    ownFragments: ['thing'],
+    collisions: [],
+    fragmentProblems: [],
+    levelAsked: null,
+    levelFound: 'minor',
+    touchesImport: false,
+    importLockHeld: false,
+  };
+
+  it('lets a clean landing go', () => {
+    expect(landProblems(ok)).toEqual([]);
+    expect(landProblems({ ...ok, levelAsked: 'minor' })).toEqual([]);
+    expect(landProblems({ ...ok, touchesImport: true, importLockHeld: true })).toEqual([]);
+  });
+
+  it('refuses each fault with its own sentence', () => {
+    const one = (patch: Partial<LandInput>) => landProblems({ ...ok, ...patch });
+    expect(one({ branch: 'work/x' })[0]).toContain('feat/<topic>');
+    expect(one({ clean: false })[0]).toContain('not clean');
+    expect(one({ containsMain: false })[0]).toContain('rebase');
+    expect(one({ changelogTouched: true })[0]).toContain('only a cut writes it');
+    expect(one({ title: '  ' })[0]).toContain('--title');
+    expect(one({ title: 'v0.197.0: A thing' })[0]).toContain('takes no version');
+    expect(one({ title: 'Le héros' })[0]).toContain('accented');
+    expect(one({ ownFragments: [] })[0]).toContain('adds no fragment');
+    expect(one({ fragmentProblems: ['release/next/thing/changelog.md: line 1: an empty item'] })[0]).toContain('malformed');
+    expect(one({ levelAsked: 'fix', levelFound: 'minor' })[0]).toContain('--level fix');
+    expect(one({ touchesImport: true })[0]).toContain('import lock');
+    expect(IMPORT_PATHS).toEqual(['src/content/world.json', 'assets.lock.json']);
+  });
+
+  it('tells the git mv a collision needs', () => {
+    const [p] = landProblems({ ...ok, collisions: ['issue-36'] });
+    expect(p).toContain('git mv release/next/issue-36 release/next/thing-issue-36');
+  });
+
+  it('lists every fault, not only the first', () => {
+    expect(landProblems({ ...ok, clean: false, title: '', ownFragments: [] })).toHaveLength(3);
+  });
+});
+
+describe('whether a cut is already committed', () => {
+  const base = { head: 'v0.197.0: A cut', expected: 'v0.197.0: A cut', clean: true, folded: ['a', 'b'], present: ['late'] };
+  it('wants the subject, a clean tree and every folded folder gone', () => {
+    expect(cutCommitted(base)).toBe(true);
+    expect(cutCommitted({ ...base, head: 'something else' })).toBe(false);
+    expect(cutCommitted({ ...base, clean: false })).toBe(false);
+    // A work commit with the title as subject and the fragments still there is not the cut.
+    expect(cutCommitted({ ...base, present: ['a', 'late'] })).toBe(false);
+  });
+});
+
+/* ---------- land.ts, the import lock and the worktree's fragment name ---------- */
+
+import { fragmentFolderFor } from '../../tools/workflow/lib.ts';
+import { IMPORT_LOCK_REF, importLockDecision, importLockLine } from '../../tools/workflow/land-lock.ts';
+
+describe('the lock args take the ref they are given', () => {
+  const mine = 'b'.repeat(40);
+  const seen = 'a'.repeat(40);
+  it('keeps the land lock as the default and writes the import lock on its own ref', () => {
+    expect(IMPORT_LOCK_REF).toBe('refs/locks/import');
+    expect(IMPORT_LOCK_REF).not.toBe(LAND_LOCK_REF);
+    expect(takeArgs(mine, IMPORT_LOCK_REF)).toEqual(['push', 'origin', `${mine}:refs/locks/import`, '--force-with-lease=refs/locks/import:']);
+    expect(replaceArgs(mine, seen, IMPORT_LOCK_REF)).toEqual(['push', 'origin', `${mine}:refs/locks/import`, `--force-with-lease=refs/locks/import:${seen}`]);
+    expect(freeArgs(mine, IMPORT_LOCK_REF)).toEqual(['push', 'origin', `--force-with-lease=refs/locks/import:${mine}`, ':refs/locks/import']);
+    expect(takeArgs(mine)).toEqual(takeArgs(mine, LAND_LOCK_REF));
+    expect(freeArgs(mine)).toEqual(freeArgs(mine, LAND_LOCK_REF));
+  });
+  it('reads a lock under its own ref only', () => {
+    expect(parseLsRemote(`${seen}\t${IMPORT_LOCK_REF}\n`, IMPORT_LOCK_REF)).toBe(seen);
+    expect(parseLsRemote(`${seen}\t${IMPORT_LOCK_REF}\n`)).toBeNull();
+  });
+});
+
+describe('the import lock never times out', () => {
+  const sha = 'c'.repeat(40);
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const held = (branch: string, ago: number): LandHolder => ({ branch, issue: '', run: '', since: now - ago });
+  const me = { branch: 'feat/import-zones' };
+  it('takes a free lock, renews its own, and refuses another branch however old its lock', () => {
+    expect(importLockDecision(null, null, me)).toEqual({ do: 'take' });
+    expect(importLockDecision(sha, held(me.branch, 9 * 86_400_000), me)).toMatchObject({ do: 'renew' });
+    // The land lock would take this over after 45 min; the import lock waits for days.
+    for (const ago of [60_000, LAND_LOCK_TTL_MS + 1, 30 * 86_400_000]) expect(importLockDecision(sha, held('feat/other', ago), me)).toEqual({ do: 'refuse', holder: held('feat/other', ago) });
+    expect(importLockDecision(sha, null, me)).toEqual({ do: 'refuse', holder: null });
+  });
+  it('says who holds it and since when, and the explicit override', () => {
+    const line = importLockLine(held('feat/other', 2 * 86_400_000 + 3 * 3_600_000), now);
+    expect(line).toContain('feat/other');
+    expect(line).toContain('2 d 3 h');
+    expect(line).toContain('free --force');
+    expect(importLockLine(null, now)).toContain('nobody can read');
+  });
+  it('is a script that has no takeover, and a `free` that needs the holder or --force', () => {
+    const src = readFileSync('tools/workflow/import-lock.ts', 'utf8');
+    expect(src).not.toMatch(/landLockDecision|'takeover'/);
+    expect(src).toContain("holder?.branch !== branch && !values.force");
+    expect(readFileSync('package.json', 'utf8')).toContain('"import:lock": "node tools/workflow/import-lock.ts"');
+  });
+});
+
+describe("a new worktree's fragment name", () => {
+  it('is its own name, unless origin/main holds that fragment already', () => {
+    expect(fragmentFolderFor('issue-36', 'feat/combat', false)).toBe('issue-36');
+    expect(fragmentFolderFor('issue-36', 'feat/combat-details', true)).toBe('combat-details-issue-36');
+    // A base that is not a feat/ branch, or a topic that is the name itself, still gives a distinct folder.
+    expect(fragmentFolderFor('tweak', 'work/x y', true)).toBe('work-x-y-tweak');
+    expect(fragmentFolderFor('tweak', 'feat/tweak', true)).toBe('tweak-2');
+  });
+  it('keeps the base feature\'s own fragment (the resume case), and never one main holds', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ga-fragment-name-'));
+    try {
+      // The feature's own fragment is in the worktree: not main's, so the folder is its name and ensureFragment keeps it.
+      mkdirSync(join(dir, 'release', 'next', 'topic'), { recursive: true });
+      writeFileSync(join(dir, 'release', 'next', 'topic', 'changelog.md'), '- Une ligne.\n');
+      expect(ensureFragment(dir, fragmentFolderFor('topic', 'feat/topic', false))).toBe('kept');
+      // The same name held by main (a landed issue's, present in the tree through the base): another folder is made beside it.
+      const folder = fragmentFolderFor('topic', 'feat/topic', true);
+      expect(ensureFragment(dir, folder)).toBe('created');
+      expect(readFileSync(join(dir, 'release', 'next', 'topic', 'changelog.md'), 'utf8')).toBe('- Une ligne.\n');
+      expect(readFileSync(join(dir, 'release', 'next', folder, 'changelog.md'), 'utf8')).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('is chosen from origin/main by worktree:new and cleaned up by worktree:remove', () => {
+    const src = readFileSync('tools/workflow/worktree.ts', 'utf8');
+    expect(src).toContain('origin/main:release/next/${name}');
+    expect(src).toContain('fragmentFolderFor(name, base, mainHolds)');
+    expect(src).toContain('info?.fragment ?? name');
+  });
+});
+
+describe('land.ts writes only what a landing may', () => {
+  const src = readFileSync('tools/workflow/land.ts', 'utf8');
+  /** A function's text, from its declaration to the next top-level section comment. */
+  const part = (from: string, to: string): string => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+
+  it('takes the land lock before it merges', () => {
+    const merge = part('async function mergeHalf', '/* ---------- main');
+    expect(merge.indexOf('await takeLandLock(branch)')).toBeGreaterThan(0);
+    expect(merge.indexOf('await takeLandLock(branch)')).toBeLessThan(merge.indexOf('mergePr(pr)'));
+    expect(merge.indexOf('guardStop()')).toBeLessThan(merge.indexOf('mergePr(pr)'));
+    // The moved-main exit keeps the lock it holds; a failure or a stop frees it (landing.ts).
+    expect(src).toContain('keepLockOnExit: MOVED_EXIT');
+    expect(merge.indexOf('process.exit(MOVED_EXIT)')).toBeGreaterThan(merge.indexOf('await takeLandLock(branch)'));
+  });
+
+  it('has a gate half and a catch-up half that push nothing and call no gh write', () => {
+    for (const [from, to] of [['async function gate(', '/* ---------- the push'], ['async function catchUp', '/* ---------- the merge']] as const) {
+      const code = part(from, to);
+      expect(code.length, from).toBeGreaterThan(300);
+      expect(code, from).not.toMatch(/remote\(|'push'|ensureLaneLabels|mergePr|takeLandLock|'gh'/);
+    }
+    // The halves are told apart before any write: gate-only runs checks and the gate, nothing else.
+    expect(src).toMatch(/half === 'gate-only'\) \{\s*const f = checks\([^\n]*\n\s*await gate\(f\.changed\);\s*\}/);
+  });
+
+  it('makes no commit and no milestone, and no tag', () => {
+    expect(src).not.toMatch(/'commit'|git commit|--amend/);
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    expect(code).not.toMatch(/milestone/i);
+    expect(code).not.toMatch(/--tags|wait for the tag/);
+  });
+
+  it("reads its own fragments only: the unfiltered readFragments never reaches the body, the level or the Closes lines", () => {
+    expect(src).toContain('readFragments(top).filter((f) => names.includes(f.name))');
+    // The only call of readFragments is the filtered one.
+    expect(src.match(/readFragments\(/g)).toHaveLength(1);
+    expect(src).toContain('prBody({ sections: foldFragments(f.own), notes: foldNotes(f.own), closes })');
+    expect(src).not.toMatch(/prBody\(\{[^}]*readFragments/);
+    expect(src).toContain('fragmentLevel(own)');
+  });
+
+  it('asks the import lock only when the diff touches the imported files, and frees it once merged', () => {
+    expect(src).toContain('importLockHeld: touchesImport && readLockRef(IMPORT_LOCK_REF, top).holder?.branch === branch');
+    const merge = part('async function mergeHalf', '/* ---------- main');
+    expect(merge.indexOf('freeArgs(lock.sha, IMPORT_LOCK_REF)')).toBeGreaterThan(merge.indexOf('followMain()'));
+  });
+
+  it('is an npm script, and its messages say what to rerun for a landing', () => {
+    expect(readFileSync('package.json', 'utf8')).toContain('"land": "node tools/workflow/land.ts"');
+    expect(src).toContain("rerun: 'rerun --merge'");
+    expect(readFileSync('tools/workflow/landing.ts', 'utf8')).toContain("ctx.rerun ?? 'rerun --land'");
+  });
+});
+
+/* ---------- the cut: the pure helpers ---------- */
+
+import {
+  cutBody,
+  cutMeasured,
+  cutPositionalRefusal,
+  cutProblems,
+  type CutInput,
+  neutralizeCloses,
+  newCutState,
+  parseCarried,
+  parseLanded,
+  previousFullRun,
+  releaseBranchesOf,
+  shippedComment,
+  staleCut,
+  tagOfVersion,
+  usableParts,
+  withLanded,
+} from '../../tools/workflow/lib.ts';
+
+describe('stage 1 of a cut refuses', () => {
+  const ok: CutInput = { atOriginMain: true, clean: true, releaseBranches: [], draftPresent: false, fragments: ['a', 'b'], fragmentProblems: [], level: 'minor', majorRefusal: null };
+  const one = (over: Partial<CutInput>) => cutProblems({ ...ok, ...over });
+
+  it('lets a clean origin/main with a player line go', () => {
+    expect(one({})).toEqual([]);
+    expect(one({ level: 'fix' })).toEqual([]);
+  });
+  it('reads the cut in flight from the release/v* branches origin holds', () => {
+    const ls = `${'a'.repeat(40)}\trefs/heads/release/v0.197.0\n${'b'.repeat(40)}\trefs/heads/release/v0.196.1\n`;
+    expect(releaseBranchesOf(ls)).toEqual(['release/v0.196.1', 'release/v0.197.0']);
+    expect(releaseBranchesOf('')).toEqual([]);
+    expect(releaseBranchesOf(`${'a'.repeat(40)}\trefs/heads/feat/release/v1\n`)).toEqual([]);
+    const p = one({ releaseBranches: ['release/v0.197.0'] });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('release/v0.197.0');
+    expect(p[0]).toContain('git push origin --delete');
+  });
+  it('refuses nothing to cut: no fragment, or no player line in any', () => {
+    expect(one({ fragments: [], level: 'none' })[0]).toContain('main holds no fragment');
+    expect(one({ level: 'none' })[0]).toContain('a line for the player');
+    expect(one({ level: 'none' })).toHaveLength(1);
+  });
+  it('refuses a checkout that is not a clean origin/main, a draft already there and malformed fragments', () => {
+    expect(one({ atOriginMain: false })[0]).toContain("origin/main's head");
+    expect(one({ clean: false })[0]).toContain('not clean');
+    expect(one({ draftPresent: true })[0]).toContain(TITLE_MARKER);
+    expect(one({ fragmentProblems: ['release/next/x/changelog.md: line 1: an empty item'] })[0]).toContain('malformed');
+  });
+  it('refuses a major before 1.0, through majorRefused', () => {
+    expect(one({ majorRefusal: majorRefused('0.196.0', { major: true }) })[0]).toContain('nothing is major before 1.0');
+    expect(one({ majorRefusal: majorRefused('0.196.0', { major: true, launch: true }) })).toEqual([]);
+  });
+  it('tells every reason at once', () => {
+    expect(one({ atOriginMain: false, clean: false, releaseBranches: ['release/v1.0.0'], fragments: [], level: 'none' }).length).toBeGreaterThanOrEqual(4);
+  });
+  it('takes no branch: a feat/ argument points at npm run land', () => {
+    expect(cutPositionalRefusal(undefined)).toBeNull();
+    expect(cutPositionalRefusal('feat/zone-road')).toContain('npm run land -- feat/zone-road');
+    expect(cutPositionalRefusal('whatever')).toContain('takes no argument');
+  });
+});
+
+describe("the cut's state", () => {
+  it('names the branch, the folded folders (all of them, sorted) and the issues they carry', () => {
+    const fragments = [
+      { name: 'zone-road', notes: '## Summary\n- x\n\nCloses #12\nRefs #3' },
+      { name: 'combat-details', notes: 'Fixes #40' },
+      { name: 'tooling', notes: '' },
+    ];
+    expect(newCutState({ version: '0.197.0', bump: 'minor', fragments })).toEqual({ branch: 'release/v0.197.0', version: '0.197.0', bump: 'minor', folded: ['combat-details', 'tooling', 'zone-road'], carried: [3, 12, 40] });
+  });
+  it('finds the tag of a version, the legacy vNN included, and the previous full run among the files', () => {
+    expect(tagOfVersion(['v175', 'v0.196.0', 'nope'], '0.175.0')).toBe('v175');
+    expect(tagOfVersion(['v175', 'v0.196.0'], '0.196.0')).toBe('v0.196.0');
+    expect(tagOfVersion(['v175'], '0.196.0')).toBeNull();
+    const files = ['full-v0.195.0.json', 'main-v0.196.0@aaaaaaaaaa-climb.json', 'full-v0.196.0.json'];
+    expect(previousFullRun(files, '0.196.0')).toBe('full-v0.196.0.json');
+    expect(previousFullRun(files, '0.194.0')).toBeNull();
+    expect(previousFullRun([], '0.196.0')).toBeNull();
+  });
+  it("a crashed balance part is left out, and so are the other shards of its block", () => {
+    const r = (id: string, ok: boolean, shard?: string, block = id) => ({ ok, part: { id, shard, args: [block] } });
+    const results = [r('balance-climb', true, undefined, 'climb'), r('raid-1', true, '1/4', 'raid'), r('raid-2', false, '2/4', 'raid'), r('raid-3', true, '3/4', 'raid'), r('balance-routes', false, undefined, 'routes')];
+    expect(usableParts(results).map((x) => x.part.id)).toEqual(['balance-climb']);
+    expect(usableParts([r('a', true), r('b', true, '1/2', 'raid'), r('c', true, '2/2', 'raid')])).toHaveLength(3);
+  });
+});
+
+describe("the cut's pull request body", () => {
+  const notes = [
+    { head: 'Summary', body: '- Adds the thing.\n\nCloses #12' },
+    { head: 'Decisions', body: 'This fixes #40 for good, and closes #41 too.\nResolves #42' },
+    { head: 'Measured', body: 'The climb: 100 h.' },
+  ];
+  const sections = [{ head: 'Changements', items: ['Une ligne.'] }];
+
+  it('turns a closing word into see, anywhere in a line', () => {
+    expect(neutralizeCloses('fixes #3, Closed #4 and resolved #5; refs #6')).toBe('see #3, see #4 and see #5; refs #6');
+    expect(neutralizeCloses('no number: closes soon')).toBe('no number: closes soon');
+  });
+  it('carries the issues, never closes one, and merges the fragments\' measures with the cut\'s', () => {
+    const body = cutBody({ sections, notes, carried: [12, 40, 41, 42], measured: 'The full balance report: nothing moved.' });
+    expect(body).not.toMatch(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d+/i);
+    expect(body).toContain('Carried: #12, #40, #41, #42');
+    expect(body).toContain('## Summary\n\n- Adds the thing.');
+    expect(body.indexOf('Carried:')).toBeLessThan(body.indexOf('## Measured'));
+    expect(body.match(/## Measured/g)).toHaveLength(1);
+    expect(body).toContain('The climb: 100 h.\n\nThe full balance report: nothing moved.');
+    expect(body).toContain('see #40');
+  });
+  it('has no Carried line when nothing is carried, and no Measured when nothing was measured', () => {
+    const body = cutBody({ sections, notes: [{ head: 'Summary', body: '- x' }], carried: [], measured: null });
+    expect(body).not.toContain('Carried');
+    expect(body).not.toContain('## Measured');
+  });
+  it('reads the carried issues back from a body', () => {
+    const body = cutBody({ sections, notes, carried: [41, 12, 40], measured: null });
+    expect(parseCarried(body)).toEqual([12, 40, 41]);
+    expect(parseCarried('## Summary\n\nNothing carried.')).toEqual([]);
+    expect(parseCarried('Carried: #7, #7, #3\r\nmore')).toEqual([3, 7]);
+  });
+  it('says what the balance report did: skipped, compared, crashed', () => {
+    expect(cutMeasured({ skipped: true, baseline: null, lines: [], crashed: [] })).toContain('--no-balance');
+    const text = cutMeasured({ skipped: false, baseline: "v0.196.0's full run", lines: ['climb: 12 metrics compared, 0 moved beyond the noise.', '    xp: 1 → 2'], crashed: ['raid'] });
+    expect(text).toContain("against v0.196.0's full run");
+    expect(text).toContain('- climb: 12 metrics');
+    expect(text).toContain('\n    xp: 1 → 2');
+    expect(text).toContain('Crashed, so not in the comparison: raid.');
+    expect(cutMeasured({ skipped: false, baseline: null, lines: [], crashed: [] })).toContain('could not be compared');
+    expect(cutMeasured({ skipped: false, baseline: null, lines: ['a'], crashed: [] })).toContain('the committed refs');
+  });
+});
+
+describe('what landed during a cut', () => {
+  const log = `${'a'.repeat(40)}\tAdd the road\n${'b'.repeat(40)}\tFix the bar\n\n`;
+  it('reads the subjects of the commits main gained', () => {
+    expect(parseLanded(log)).toEqual([
+      { sha: 'a'.repeat(40), subject: 'Add the road' },
+      { sha: 'b'.repeat(40), subject: 'Fix the bar' },
+    ]);
+    expect(parseLanded('')).toEqual([]);
+  });
+  it('lists them oldest first under « Landed during the cut: », a second round adding to the first', () => {
+    const body = '## Summary\n\n- x\n\nCarried: #3\n';
+    const first = withLanded(body, [
+      { sha: 'a', subject: 'Add the road', pr: 12 },
+      { sha: 'b', subject: 'Fix the bar', pr: null },
+    ]);
+    expect(first).toBe('## Summary\n\n- x\n\nCarried: #3\n\nLanded during the cut:\n- Fix the bar\n- Add the road (#12)\n');
+    const second = withLanded(first, [{ sha: 'c', subject: 'Tune the climb', pr: 14 }]);
+    expect(second).toContain('Landed during the cut:\n- Fix the bar\n- Add the road (#12)\n- Tune the climb (#14)\n');
+    expect(second.match(/Landed during the cut:/g)).toHaveLength(1);
+    expect(second.startsWith(body.trimEnd())).toBe(true);
+    // The same landing twice is listed once; nothing landed leaves the body alone.
+    expect(withLanded(second, [{ sha: 'c', subject: 'Tune the climb', pr: 14 }])).toBe(second);
+    expect(withLanded(body, [])).toBe(body);
+  });
+});
+
+describe('a stale cut fails, it is never renumbered', () => {
+  it('names the tag that exists, or the version that is next now', () => {
+    expect(staleCut({ version: '0.197.0', tags: ['v0.196.0'], next: '0.197.0' })).toBeNull();
+    expect(staleCut({ version: '0.197.0', tags: ['v0.196.0', 'v0.197.0'], next: '0.198.0' })).toContain('The tag v0.197.0 exists already');
+    expect(staleCut({ version: '0.197.0', tags: ['v0.196.0'], next: '0.196.1' })).toContain('v0.196.1 is');
+    expect(staleCut({ version: '0.197.0', tags: ['v196'], next: '0.198.0' })).toContain('no longer the next version');
+  });
+  it('comments on a carried issue with the version and the pull request', () => {
+    expect(shippedComment('0.197.0', 'https://github.com/o/r/pull/9')).toBe('Shipped in v0.197.0: https://github.com/o/r/pull/9');
   });
 });

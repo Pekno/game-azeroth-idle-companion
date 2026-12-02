@@ -18,11 +18,12 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fanOut } from '../workflow/fanout.ts';
+import { fragmentLevel } from '../workflow/lib.ts';
 import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure, runMeasure } from './measure.ts';
-import { batchWhere, claudeAgent, homeDir, hosted, openWork, ownEnv, readableRef, SHELL_TOOLS } from './pc.ts';
+import { claudeAgent, homeDir, hosted, openWork, ownEnv, SHELL_TOOLS } from './pc.ts';
 import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { batchLabel, batchOf, branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, TRACKER, workName } from './lib.ts';
+import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -167,7 +168,6 @@ if (planComment && steps.length === 0 && !feedback) {
 
 // The status comment shows these as they go (#287).
 const building = step ? `builder on plan step ${step.n}/${steps.length}: ${step.title.slice(0, 80)}` : feedback ? `builder on a fix round (${feedback})` : 'builder on the issue (no plan)';
-const batched = batchOf(labels);
 // The plan's steps are the list, the build's own steps nested under the current one (#308); with no plan the steps stand alone.
 const frame = buildFrame(steps, step?.n ?? null, Number(values.round), Number(values['qa-round']), feedback);
 begin(
@@ -179,16 +179,15 @@ begin(
     { key: 'checks', label: 'checks: a commit, a clean tree, `npm run check`' },
     { key: 'push', label: 'plan step ticked, branch pushed' },
   ],
-  batched ? batchWhere(batched, issue, home) : undefined,
   { frame },
 );
 
 // 1. The branch and the worktree.
 phase = 'setup';
 must('git fetch', git(['fetch', 'origin']));
-// A batched issue's branch is its batch's, whatever its plan names (#282). The first run of the issue makes the feature and the
-// work branch; every later run is another machine, which restores both from origin (what the runs before pushed).
-const branch = branchOf(planComment?.body ?? null, issue, labels);
+// The first run of the issue makes the feature and the work branch; every later run is another machine, which restores both from
+// origin (what the runs before pushed).
+const branch = branchOf(planComment?.body ?? null, issue);
 if (!existsSync(worktree)) {
   const opened = openWork(home, issue, branch, true);
   if (opened.error) {
@@ -271,7 +270,7 @@ for (let round = 0; ; round++) {
   } else {
     at(issue, 1, `measuring ${parsed.request.blocks.join(', ')} on ${2 + parsed.request.variants.length} sides`);
     console.log(`Measure ${round + 1}: ${parsed.request.blocks.join(', ')}${parsed.request.variants.length ? `, ${parsed.request.variants.length} variant(s)` : ''}.`);
-    // The default base: where the work left its feature (the batch's branch, or the plan's), as origin holds it.
+    // The default base: where the work left its feature (the plan's), as origin holds it.
     const feature = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], worktree).code === 0 ? `origin/${branch}` : 'origin/main';
     const fork = git(['merge-base', 'HEAD', feature], worktree).out.trim() || feature;
     report = runMeasure(worktree, parsed.request, fork, round + 1, more).report;
@@ -312,6 +311,24 @@ at(issue, 3);
 // 5. The work on GitHub after every run (the next run, a QA, a review are other machines: what is not pushed is lost), then the plan's
 // step ticked (after the push, so a push that fails leaves the step to do again, not ticked and lost); with none left, the draft pull request.
 must('git push', git(['push', '--force-with-lease', '-u', 'origin', `work/${work}`], worktree));
+// The level (the owner's: his /go on the plan approved it): after the last step and after a fix round, the fragment's headings must give
+// the level the plan states. After the push, so a stop leaves the work on GitHub for the fix round; before the tick, so a /go runs the step again.
+// No level stated (a plan approved before levels existed): nothing to compare, and nothing blocks.
+if (!step || steps.filter((s) => !s.done && !isLocalStep(s) && s.n !== step.n).length === 0) {
+  const inForce = levelInForce(text.comments.map((c) => c.body));
+  if (inForce === null) {
+    appendFileSync(handoff, `
+## Pipeline
+
+- No level stated: the fragment's headings decide.
+`);
+  } else {
+    const file = join(worktree, 'release', 'next', work, 'changelog.md');
+    const found = fragmentLevel([{ name: work, changelog: existsSync(file) ? readFileSync(file, 'utf8') : '' }]);
+    const wrong = levelStop(inForce, found);
+    if (wrong) stop(wrong);
+  }
+}
 if (step && planComment) {
   const edited = editComment(String(planComment.id), tickStep(planComment.body, step.n));
   must('ticking the step', { code: edited.ok ? 0 : 1, out: '', err: edited.error });
@@ -319,12 +336,11 @@ if (step && planComment) {
 const left = step ? steps.filter((s) => !s.done && !isLocalStep(s) && s.n !== step.n).length : 0;
 if (left === 0) {
   const recorded = join(worktree, '.worktree.json');
-  const feature = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, planComment?.body ?? null, issue, labels);
+  const feature = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, planComment?.body ?? null, issue);
   if (gh(['pr', 'view', `work/${work}`, '--json', 'number']).code !== 0) {
     const body = join(mkdtempSync(join(tmpdir(), 'ga-pipe-')), 'pr.md');
-    writeFileSync(body, `Built by the pipeline for #${issue}, for its review and its tests.\n\nA draft, not for merging: the release makes the version's own pull request.\n`);
-    // It targets the feature when the feature is on GitHub, so its diff (the review's) is this issue's work alone, not a batch's
-    // other issues too (#282); else main, as before.
+    writeFileSync(body, `Built by the pipeline for #${issue}, for its review and its tests.\n\nA draft, not for merging: the landing opens the pull request that merges it.\n`);
+    // It targets the feature when the feature is on GitHub, so its diff (the review's) is this issue's work alone; else main.
     git(['fetch', 'origin', feature]);
     const base = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${feature}`]).code === 0 ? feature : 'main';
     // The job's token on a hosted runner: a repository may refuse pull requests from it (Settings > Actions > « Allow GitHub Actions
@@ -337,19 +353,9 @@ if (left === 0) {
       appendFileSync(handoff, `\n## Pipeline\n\n- The draft pull request of \`work/${work}\` was not opened (\`gh pr create\`: ${opened.err.trim().slice(0, 200)}). The branch is pushed; the review reads it from there.\n`);
     }
   }
-  // The early warning (#282), no model: would this work merge with the feature, and with each other work of its batch? A conflict
-  // predicted here is resolved by the merge agent at QA's gates; it is said now so the owner sees it coming.
+  // The early warning (#282), no model: would this work merge with the feature? A conflict predicted here is resolved by the merge
+  // agent at QA's gates; it is said now so the owner sees it coming.
   const against = [feature];
-  const topic = batchOf(labels);
-  if (topic) {
-    const others = gh(['issue', 'list', '--state', 'open', '--label', batchLabel(topic), '--limit', '200', '--json', 'number,labels']);
-    const list = others.code === 0 ? (JSON.parse(others.out) as { number: number; labels: { name: string }[] }[]) : [];
-    for (const o of list) {
-      // Another issue's work is on this runner only as origin's copy.
-      const w = readableRef(home, `work/${workName(o.number)}`);
-      if (o.number !== issue && !o.labels.some((l) => l.name === TRACKER) && git(['rev-parse', '--verify', '--quiet', w]).code === 0) against.push(w);
-    }
-  }
   const predicted: string[] = [];
   for (const other of against) {
     const t = git(['merge-tree', '--write-tree', '--name-only', '--no-messages', other, `work/${work}`]);
@@ -358,7 +364,7 @@ if (left === 0) {
   if (predicted.length > 0) appendFileSync(handoff, `\n## A conflict ahead\n\n\`git merge-tree\` predicts a conflict, which the merge agent resolves at QA's gates:\n${predicted.join('\n')}\n`);
 }
 
-// The local steps are the owner's: the report lists them (the release parks the issue at pipe:local).
+// The local steps are the owner's: the report lists them (the landing parks the issue at pipe:local).
 if (left === 0) {
   const localSteps = localLeft(planComment?.body ?? null).filter((s) => !step || s.n !== step.n);
   if (localSteps.length > 0) appendFileSync(handoff, localSection(localSteps));

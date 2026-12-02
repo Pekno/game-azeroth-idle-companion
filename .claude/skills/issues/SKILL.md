@@ -1,6 +1,6 @@
 ---
 name: issues
-description: How to create and manage GitHub issues of Pekno/game-azeroth-idle-companion - the label flow (decision, decided, task, bug), the body of a task or a question, permalinks to the repo, recording the owner's answer on the issue and in docs/design/decisions, and the decisions audit. Use when filing a bug or a question, turning an answer into a task, or cleaning the board. Not for driving the pipeline's stops and its `pipe:*` labels (`manager`), nor for a version's `Closes` lines and pull request (`release`).
+description: How to create and manage GitHub issues of Pekno/game-azeroth-idle-companion - the label flow (decision, decided, task, bug), the body of a task or a question, permalinks to the repo, recording the owner's answer on the issue and in docs/design/decisions, and the decisions audit. Use when filing a bug or a question, turning an answer into a task, or cleaning the board. Not for driving the pipeline's stops and its `pipe:*` labels (`manager`), nor for a landing's `Closes` lines and pull request (`land`).
 ---
 
 # Issues of Pekno/game-azeroth-idle-companion
@@ -54,7 +54,8 @@ Don't quote « **Decided (the owner** » in a comment that isn't his answer (a m
 
 ## Closing and merging
 
-- Shipped: the version closes it through `Closes #n` in the fragment's `notes.md`.
+- Landed: the landing's pull request closes it through `Closes #n` in the fragment's `notes.md` (once, under `## Summary`; the pipeline adds it when the builder left it out). An issue with a hand step due (`(local)`) stays open at `pipe:local`, with `Refs #n`.
+- Shipped in a version: the cut sets the milestone `vX.Y.Z` on the issue and comments « Shipped in », a cut closing none (`release`).
 - Parked: `gh issue close <n> --reason "not planned"` with a comment saying what it waits for.
 - A duplicate: `gh issue close <n> --duplicate-of <m>`, after copying what the kept one lacks.
 

@@ -1,5 +1,5 @@
 # The pipeline's text-only stages, on a GitHub-hosted runner (docs/commands/pipeline.md): refining a feature (the game designer),
-# the plan (the planner), the review (the reviewer), and a batch's autopilot (`decide`: the game designer decides a stop for the owner,
+# the plan (the planner), the review (the reviewer), and the autopilot (`decide`: the game designer decides a stop for the owner,
 # tools/pipeline/autopilot.ts). Dispatched by the router or by a stage that ended, never by hand in normal use.
 # The agent reads a brief a script wrote and writes one file; scripts post it, keep the ledger and move the issue. The agent has no
 # shell and no GitHub tool. It runs on the subscription (CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`).

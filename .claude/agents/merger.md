@@ -1,6 +1,6 @@
 ---
 name: merger
-description: The merge agent of Azeroth Idle Companion's GitHub pipeline. Started by a script when a rebase stops on a conflict (QA's gates, a batch's gate, the release's catch-up with main) - resolves it so both sides keep what their issues meant, finishes the rebase, checks it, and reports each resolution; a clash of intent is a question for the owner. Run on the PC; it never pushes and never touches GitHub.
+description: The merge agent of Azeroth Idle Companion's GitHub pipeline. Started by a script when a rebase stops on a conflict (QA's gates, the landing's catch-up with main) - resolves it so both sides keep what their issues meant, finishes the rebase, checks it, and reports each resolution; a clash of intent is a question for the owner. Run on the PC; it never pushes and never touches GitHub.
 model: sonnet
 disallowedTools: Agent
 ---

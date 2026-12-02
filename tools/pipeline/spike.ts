@@ -62,7 +62,7 @@ const branch = spikeBranch(issue, ask.k);
 if (git(['fetch', 'origin']).code !== 0) failed('`git fetch` failed');
 const planComment = text.comments.findLast((c) => c.body.trimStart().startsWith(mark('plan')));
 const work = readableRef(home, `work/${workName(issue)}`);
-const feature = branchOf(planComment?.body ?? null, issue, labels);
+const feature = branchOf(planComment?.body ?? null, issue);
 // A mock comes before any build: a work branch left by an earlier, stopped one is not the window as it is (#53's was), so a mock
 // starts from the feature or main.
 const onWork = !mock && git(['rev-parse', '--verify', '--quiet', work]).code === 0;

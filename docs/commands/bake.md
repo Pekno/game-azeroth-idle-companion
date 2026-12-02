@@ -5,6 +5,7 @@ Part of the commands' docs (docs/commands.md).
 ## `npm run bake:models`
 
 `node tools/bake-models/index.ts`: **local only.**
+A bake changes the pictures' lock, so its branch holds the import lock (`npm run import:lock -- take`), lands first with `npm run land` and is never handed to the pipeline (`docs/commands/assets.md`, `docs/commands/workflow.md`).
 Bakes the client's 3D models, glTF exported by `bake:export` into `local/client/`, into the sprite sheets the game draws, committed in `src/assets/sheets/`: `heroes/<race>.<Class>.<g>.png` (the 80 of `tools/bake-models/heroes.json`, 15 rows in `POSES` order with `POSE_FRAMES` frames, the ghost row tinted) and `monsters/<displayId>.png` (every CreatureDisplayInfo id `world.json` uses, its mobs' `display`, its bosses' and packs' `look.display` and each pack creature's own `display`, and the druid forms of `base.json`: idle, walk, attack, hit, dead × 4);
 `steeds/<displayId>.png` (the races' mounts and the world's flyers alone: idle, move × 4) `objects/<displayId>.png` (the game objects of `base.json`'s `objectDisplays`, the road chest: `closed`, `open` × 4, `opened`, standing on its origin at scale 1) and `npcs/<role>[.<n>].<race>.<g>.png` (the game's people, 216 keys: the Town's eight roles, the quest giver's three variants and the escortee, × the nine character races × 2 genders, `src/assets/npc-sheets.ts`;
 looks in `tools/bake-models/npcs.json`;

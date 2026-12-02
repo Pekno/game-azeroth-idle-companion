@@ -72,15 +72,15 @@ export function scoreOf(a: Advisor, labels: readonly string[], text: string): nu
 }
 
 /**
- * Who advises, by the question's kind and weight. A build or a release that stopped is the pipeline's own trouble: the runners'
+ * Who advises, by the question's kind and weight. A build or a landing that stopped is the pipeline's own trouble: the runners'
  * advisor alone (#11, 2026-11-29: a build that could not reach the pictures' store was rerun as a flake). A feature's plan, or a
  * decision on a feature's spec or plan, always hears the game loop. Otherwise the advisors the material calls (a score of 2 or more),
- * strongest first, at most MAX_ADVISORS. A bug's own fix and a tracking issue's gate hear no game loop of their own.
+ * strongest first, at most MAX_ADVISORS. A bug's own fix hears no game loop of its own.
  */
 export function advisorsFor(p: PanelInput): Advisor[] {
-  if (p.stage === 'decide' && (p.stop === 'blocked:build' || p.stop === 'blocked:release')) return ADVISORS.filter((a) => a.id === 'runners');
-  // A feature of the game (not a bug, not a tracking issue, not the tooling) being designed always hears the game loop.
-  const feature = !p.labels.includes('bug') && !p.labels.includes('batch') && !p.labels.includes('area: tooling');
+  if (p.stage === 'decide' && (p.stop === 'blocked:build' || p.stop === 'blocked:land')) return ADVISORS.filter((a) => a.id === 'runners');
+  // A feature of the game (not a bug, not the tooling) being designed always hears the game loop.
+  const feature = !p.labels.includes('bug') && !p.labels.includes('area: tooling');
   const designing = p.stage === 'plan' || p.stop === 'spec' || p.stop === 'plan' || p.stop === 'blocked:plan' || p.stop === 'blocked:refine';
   const scored = ADVISORS.map((a) => ({ a, s: scoreOf(a, p.labels, p.text) + (a.id === 'game-loop' && feature && designing ? CALL_SCORE : 0) }))
     .filter((x) => x.s >= CALL_SCORE)
@@ -97,7 +97,7 @@ export function panelText(issue: IssueText, stage: 'plan' | 'decide', owner = ''
   const words = owner ? issue.comments.filter((c) => c.author === owner).map((c) => c.body) : [];
   const parts = [issue.title, issue.body, latestMarked(bodies, 'spec') ?? '', ...words];
   if (stage === 'decide') {
-    const marks = (['spec', 'plan', 'build', 'review', 'qa', 'merge', 'release'] as const).map(mark);
+    const marks = (['spec', 'plan', 'build', 'review', 'qa', 'merge', 'land'] as const).map(mark);
     const last = [...bodies].reverse().find((b) => marks.some((m) => b.trimStart().startsWith(m)));
     parts.push(latestMarked(bodies, 'plan') ?? '', last ?? '');
   }

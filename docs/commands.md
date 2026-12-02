@@ -14,7 +14,7 @@ This layer's detail is a folder of topic pages (docs/commands/); read the page o
 - `docs/commands/gear-weights.md`: gear:weights, the stat weights measured by simulation.
 - `docs/commands/bake.md`: bake:models, bake:characters, bake:export, fx:sync and fx:reference.
 - `docs/commands/dashboard-build.md`: the local dashboard and the build.
-- `docs/commands/workflow.md`: worktree:new, worktree:remove, integrate, release and decisions:audit.
+- `docs/commands/workflow.md`: worktree:new, worktree:remove, integrate, land, release (the cut), import:lock and decisions:audit.
 - `docs/commands/agents.md`: the manager conversation, the pipeline's personas, the skills, and the lessons of earlier waves.
 - `docs/commands/pipeline.md`: the GitHub pipeline: its stages, labels and commands, the router, `npm run pipeline`.
 - `docs/commands/habits.md`: what to run after changes, the fonts, the imports' rules.

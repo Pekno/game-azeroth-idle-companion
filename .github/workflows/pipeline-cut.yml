@@ -1,0 +1,139 @@
+# Cuts a version (docs/commands/pipeline.md, « The cut »): every fragment the landings left on main (release/next/) is folded into ONE
+# version, one pull request `vX.Y.Z: <English title>`, squash-merged and tagged by tag.yml. The owner starts it by hand when he wants a
+# version; no issue carries it, so its report is the job summary. Its set-up is the runner workflow's job (a fresh clone, the pictures from the private store, the cache of `local/workflow/`, the `claude` CLI for the
+# release editor), and the same token split. The job's own token does every write but two: the pull request's push and the merge run as
+# the owner's PIPELINE_TOKEN (an event caused by the job's token starts no CI and no tag). Only the Cut step gets that secret, and the
+# script takes it out of its environment at once and hands it to those two calls alone.
+#
+# The workflow only starts on workflow_dispatch, which takes write access to this repository; never add pull_request,
+# pull_request_target or another event anyone else can cause. One cut at a time: a second run waits for the first (it would find its
+# `release/v*` branch on origin and stop otherwise).
+name: Cut a version
+run-name: cut a version
+
+on:
+  workflow_dispatch:
+    inputs:
+      major:
+        description: A major version (X + 1), the owner's call; none before 1.0 unless `launch` is set
+        required: false
+        default: false
+        type: boolean
+      launch:
+        description: With `major`, the launch of 1.0.0
+        required: false
+        default: false
+        type: boolean
+      dry_run:
+        description: Print what each stage would write, commit or send; do none of it (the summary holds what each printed)
+        required: false
+        default: false
+        type: boolean
+      no_balance:
+        description: Skip the full balance report (information only); the pull request says so
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  # The job's own writes (the milestones and comments on the carried issues, the gate's throwaway branches); the owner's token pushes the
+  # release branch and merges.
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: pipeline-cut
+  cancel-in-progress: false
+
+jobs:
+  cut:
+    if: vars.PIPELINE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    # The full gate on GitHub's runners (the unit tests, the full e2e, every balance block) takes about two hours of wall clock, then CI and the lock.
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PIPELINE_REF: ${{ github.ref_name }}
+      # The pipeline's own checkout: the workspace (the scripts also fall back to the folder they run in).
+      PIPELINE_HOME: ${{ github.workspace }}
+      CUT_MAJOR: ${{ inputs.major }}
+      CUT_LAUNCH: ${{ inputs.launch }}
+      CUT_DRY_RUN: ${{ inputs.dry_run }}
+      CUT_NO_BALANCE: ${{ inputs.no_balance }}
+      # Git asks GitHub for a password through this helper, which reads GH_TOKEN of the process that runs git.
+      GIT_TERMINAL_PROMPT: '0'
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: credential.https://github.com.helper
+      GIT_CONFIG_VALUE_0: '!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f'
+    steps:
+      # The whole history and the tags: the cut reads the version tags and origin/main's head.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # `local/` holds only `workflow/` on a runner: the base runs, the previous version's full balance run (the cut compares with it) and
+      # the durations come back from the last jobs' cache under the newest key; this job saves its own, unique to the run.
+      - name: local/workflow from the cache
+        run: mkdir -p local/workflow
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            local/workflow/main-v*.json
+            local/workflow/full-v*.json
+            local/workflow/pipeline-progress.json
+          key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: pipeline-workflow-
+      # A lock file a killed job left behind names a process of another machine: never taken from the cache (it is not in its paths).
+      - name: No gate lock from an earlier job
+        run: rm -f local/workflow/gate.lock
+
+      - name: The client's pictures, from the private store
+        if: hashFiles('assets.lock.json') != ''
+        uses: ./.github/actions/assets
+        with:
+          key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      - name: The claude CLI
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+
+      - name: Git identity of the commits the scripts make
+        run: |
+          git config --global user.name 'github-actions[bot]'
+          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      # The release editor's login (the subscription) and the owner's token are used in this step alone.
+      - name: Cut
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
+        run: node tools/pipeline/cut.ts
+
+      - name: Only the newest versions' base climb
+        if: always()
+        run: node tools/workflow/main-before.ts --prune || true
+
+      # Saved even when the cut failed: the full balance run of the new version is what the next cut compares with.
+      - name: local/workflow to the cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            local/workflow/main-v*.json
+            local/workflow/full-v*.json
+            local/workflow/pipeline-progress.json
+          key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}

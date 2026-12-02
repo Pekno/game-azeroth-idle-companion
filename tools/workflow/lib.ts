@@ -7,6 +7,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { basename, dirname, join, resolve } from 'node:path';
+import { scopeOf } from './scope.ts';
 import { bumpVersion, compareSemver, compareVersions, formatVersion, highestVersion, normalizeVersion, parseVersion, type Bump } from '../../src/version.ts';
 
 export type { Bump };
@@ -192,6 +193,8 @@ export interface WorktreeInfo {
   main: string;
   /** The branch the worktree's was cut from (worktree:remove deletes `work/<name>` once merged into it). */
   base?: string;
+  /** The `release/next/<folder>/` the worktree started with (its name, or `<topic>-<name>` when main held that name: `fragmentFolderFor`). */
+  fragment?: string;
 }
 
 export function readWorktreeInfo(dir: string): WorktreeInfo | null {
@@ -329,8 +332,25 @@ export function sameText(a: string, b: string): boolean {
  */
 export function bumpOf(sections: readonly Section[], major = false): Bump {
   if (major) return 'major';
+  return sectionsLevel(sections) === 'fix' ? 'fix' : 'minor';
+}
+
+/** What a set of fragments says to a player: nothing, a repair, or something new or changed. */
+export type FragmentLevel = 'none' | 'fix' | 'minor';
+
+/**
+ * The level of some folded sections, the one rule (bumpOf and a landing's check read it): `none` with no player line, `fix` when
+ * every player line sits under « Corrections », `minor` otherwise (« Changements », or no heading).
+ */
+export function sectionsLevel(sections: readonly Section[]): FragmentLevel {
   const lines = sections.filter((s) => s.items.length > 0);
-  return lines.length > 0 && lines.every((s) => s.head === 'Corrections') ? 'fix' : 'minor';
+  if (lines.length === 0) return 'none';
+  return lines.every((s) => s.head === 'Corrections') ? 'fix' : 'minor';
+}
+
+/** The level of a set of parsed fragments (their changelog.md lines folded). */
+export function fragmentLevel(fragments: readonly { name: string; changelog: string }[]): FragmentLevel {
+  return sectionsLevel(foldFragments(fragments));
 }
 
 /** The tags that are versions: `vX.Y.Z` and the legacy `vNN` (read as 0.NN.0), as canonical `X.Y.Z`. */
@@ -351,7 +371,7 @@ export function nextVersion(src: { tags: readonly string[]; changelogTop: string
 
 /**
  * The bump a version took, read from the version itself (a release in another checkout has no state file): `X.Y.Z` with Z >= 1 is a
- * fix, with Z = 0 and Y >= 1 a minor, with Y = Z = 0 a major (the owner's `--major` survives a renumber so).
+ * fix, with Z = 0 and Y >= 1 a minor, with Y = Z = 0 a major (the cut's guard reads the bump its version took).
  */
 export function bumpFromVersion(version: string): Bump {
   const v = parseVersion(version);
@@ -359,39 +379,16 @@ export function bumpFromVersion(version: string): Bump {
   return v.patch >= 1 ? 'fix' : v.minor >= 1 ? 'minor' : 'major';
 }
 
-/**
- * `src/ui/changelog.ts` with its top entry renumbered (issue #156): only `version` and `date` change, the French title and lines stay.
- * Throws when the top entry is not the version expected.
- */
-export function renumberEntry(source: string, from: string, to: string, date: string): string {
-  const top = changelogTop(source);
-  if (top.version !== from) throw new Error(`The top entry of src/ui/changelog.ts is v${top.version}, not v${from}.`);
-  const m = CHANGELOG_OPEN.exec(source)!;
-  const at = m.index + m[0].length;
-  const head = source.slice(0, at);
-  const rest = source.slice(at);
-  const end = rest.search(/\r?\n {2}\},/);
-  const block = end < 0 ? rest : rest.slice(0, end);
-  const out = block.replace(/(version:\s*)'?(?:\d+\.\d+\.\d+|\d+)'?(\s*,)/, `$1${q(to)}$2`).replace(/(date:\s*)'[^']*'/, `$1${q(date)}`);
-  return `${head}${out}${end < 0 ? '' : rest.slice(end)}`;
-}
-
-/** A release commit's message with its subject renumbered (`vOLD: <title>` to `vNEW: <title>`), the body kept; null when the subject is not `vOLD: …`. */
-export function renumberSubject(message: string, from: string, to: string): string | null {
-  const nl = message.search(/\r?\n/);
-  const subject = nl < 0 ? message : message.slice(0, nl);
-  const m = parseVersionSubject(subject);
-  if (!m || m.version !== from) return null;
-  return `v${to}: ${m.title}${nl < 0 ? '' : message.slice(nl)}`;
-}
+/** The changelog a cut writes: its commit moves no code, so it never makes a landing rerun its e2e. */
+const CHANGELOG_FILE = 'src/ui/changelog.ts';
 
 /**
- * Whether a renumber's rebase must rerun the e2e (the owner, 2026-11-30): only when the commits `origin/main` gained since the
- * release's base changed code the game runs (`touchesGame`); each of those was e2e-gated already. `null`: the paths are unknown,
- * so the e2e runs.
+ * Whether what `origin/main` gained since a branch's base is game code its e2e has not seen (so the landing, or the cut, rebases and
+ * reruns its e2e): the paths touch what the game runs (`touchesGame`), `src/ui/changelog.ts` apart, which a cut edits and nothing
+ * else of `src/`. Each of those commits was e2e-gated already. `null`: the paths are unknown, so yes.
  */
-export function renumberRerunsE2e(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
-  return gained === null || touchesGame(gained);
+export function mainGainedGame(gained: readonly string[] | null, touchesGame: (paths: readonly string[]) => boolean): boolean {
+  return gained === null || touchesGame(gained.filter((p) => p !== CHANGELOG_FILE));
 }
 
 /**
@@ -611,11 +608,30 @@ export function fragmentProblems(fragments: readonly Fragment[]): string[] {
   ]);
 }
 
+/** The words GitHub reads as « this closes the issue »: the one pattern closedIssues, carriedIssues and stripCloses share. */
+const CLOSING_WORDS = 'close[sd]?|fix(?:e[sd])?|resolve[sd]?';
+
+/** The issue numbers some texts name after one of `words` (a regex alternation), once each, ascending. */
+function issuesNamed(texts: readonly string[], words: string): number[] {
+  const set = new Set<number>();
+  for (const t of texts) for (const m of t.matchAll(new RegExp(`\\b(?:${words})\\s+#(\\d+)`, 'gi'))) set.add(Number(m[1]));
+  return [...set].sort((a, b) => a - b);
+}
+
 /** The `Closes #n` / `Fixes #n` / `Resolves #n` of some texts, once each, ascending. */
 export function closedIssues(texts: readonly string[]): number[] {
-  const set = new Set<number>();
-  for (const t of texts) for (const m of t.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/gi)) set.add(Number(m[1]));
-  return [...set].sort((a, b) => a - b);
+  return issuesNamed(texts, CLOSING_WORDS);
+}
+
+/**
+ * The issues a set of fragments carries, from their notes: `Closes|Fixes|Resolves|Refs #n`, once each, ascending. A cut names
+ * them as carried (never `Closes`: the landing's pull request closed them already, and a tooling issue only has a `Refs`).
+ */
+export function carriedIssues(fragments: readonly { notes: string }[]): number[] {
+  return issuesNamed(
+    fragments.map((f) => f.notes),
+    `${CLOSING_WORDS}|refs?`,
+  );
 }
 
 /* ---------- the gate lock (lock.ts) ---------- */
@@ -654,10 +670,18 @@ export function lockWaitLine(lock: GateLock, now: number): string {
 export function stripCloses(body: string): string {
   return body
     .split(/\r?\n/)
-    .filter((l) => !/^\s*(?:[-*]\s+)?(?:(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#\d+\s*(?:,|;|and)?\s*)+\.?\s*$/i.test(l))
+    .filter((l) => !new RegExp(`^\\s*(?:[-*]\\s+)?(?:(?:${CLOSING_WORDS})\\s+#\\d+\\s*(?:,|;|and)?\\s*)+\\.?\\s*$`, 'i').test(l))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/**
+ * A text with every closing keyword before an issue number turned into `see` (`closes #12` becomes `see #12`): a cut's pull request
+ * merges what the landings already closed, and a keyword anywhere in its body would close an issue a second time, or one it only mentions.
+ */
+export function neutralizeCloses(text: string): string {
+  return text.replace(new RegExp(`\\b(?:${CLOSING_WORDS})\\s+#(\\d+)`, 'gi'), 'see #$1');
 }
 
 /* ---------- the decided issues (decisions.ts) ---------- */
@@ -810,79 +834,172 @@ export function worktreePath(main: string, name: string): string {
  */
 export const MAIN_BEFORE_BLOCKS: readonly string[] = ['climb', 'routes'];
 
-/** `main-v0.177.0-climb.json`: the snapshot of `blocks` run once on `main` at version `version` (`X.Y.Z`), in the shared `local/workflow/`. */
-export function mainBeforeName(version: string, blocks: readonly string[]): string {
-  return `main-v${version}-${blocks.join('+')}.json`;
+/**
+ * `main-v0.177.0@1a2b3c4d5e-climb.json`: the snapshot of `blocks` run once on `main` at commit `sha` (the first 10 hex), whose
+ * changelog top is `version` (`X.Y.Z`), in the shared `local/workflow/`. `main` gains commits between versions, so a base names
+ * the commit it measured, not only the version.
+ */
+export function mainBeforeName(version: string, sha: string, blocks: readonly string[]): string {
+  return `main-v${version}@${sha.slice(0, 10)}-${blocks.join('+')}.json`;
 }
 
 /**
- * The version (as `X.Y.Z`) and the blocks a `main-v<X.Y.Z>-<blocks>.json` holds; null for any other file. The legacy
- * `main-vNN-<blocks>.json` (up to v176) is the version 0.NN.0.
+ * The version (as `X.Y.Z`), the commit (its hex prefix, null for a legacy name) and the blocks a `main-v<X.Y.Z>@<sha>-<blocks>.json`
+ * holds; null for any other file. The legacy `main-v<X.Y.Z>-<blocks>.json` and `main-vNN-<blocks>.json` (up to v176, the version
+ * 0.NN.0) have no commit.
  */
-export function parseMainBefore(file: string): { version: string; blocks: string[] } | null {
-  const m = /^main-v(\d+\.\d+\.\d+|\d+)-([a-z0-9+-]+)\.json$/i.exec(file);
-  return m ? { version: normalizeVersion(m[1])!, blocks: m[2].split('+').filter(Boolean) } : null;
+export function parseMainBefore(file: string): { version: string; sha: string | null; blocks: string[] } | null {
+  const m = /^main-v(\d+\.\d+\.\d+|\d+)(?:@([0-9a-f]{7,40}))?-([a-z0-9+-]+)\.json$/i.exec(file);
+  return m ? { version: normalizeVersion(m[1])!, sha: m[2]?.toLowerCase() ?? null, blocks: m[3].split('+').filter(Boolean) } : null;
 }
 
-/** Among `files` (names in `local/workflow/`), the base's snapshots of `version`, the one with the fewest blocks first. */
-export function mainBeforesOf(files: readonly string[], version: string): string[] {
-  return files
-    .map((f) => ({ f, p: parseMainBefore(f) }))
-    .filter((x) => x.p?.version === version)
-    .sort((a, b) => a.p!.blocks.length - b.p!.blocks.length || (a.f < b.f ? -1 : 1))
-    .map((x) => x.f);
+/** One first-parent commit of `main` before a branch's merge-base, with the paths it changed (`git log --name-only`). */
+export interface BaseCommit {
+  sha: string;
+  paths: string[];
 }
 
-/** The file among `files` that holds exactly `blocks` of `version`, under its semver name or the legacy `main-vNN-…` one; null when none. */
-export function mainBeforeFile(files: readonly string[], version: string, blocks: readonly string[]): string | null {
+/** A commit of `main`, newest first in a list, and whether its changed paths call for the block being looked up (scopeOf). */
+export interface BaseAncestor {
+  sha: string;
+  touches: boolean;
+}
+
+/** `commits` as the ancestors of `block`: a commit touches it when scopeOf maps its paths to it (a heavy block too: it is still moved). */
+export function ancestorsFor(commits: readonly BaseCommit[], block: string): BaseAncestor[] {
+  return commits.map((c) => {
+    const s = scopeOf(c.paths);
+    return { sha: c.sha, touches: s.blocks.includes(block) || s.heavySkipped.includes(block) };
+  });
+}
+
+/**
+ * How good a base run is for a branch: `exact` (measured on the first ancestor that has a file, no commit touching the block
+ * between it and the merge-base), `stale` (a commit touching the block lies between: the run is still the closest, and said so),
+ * `legacy` (a file of the current version named without a commit: nothing says what it measured).
+ */
+export type BaseGrade = 'exact' | 'stale' | 'legacy';
+
+export interface BasePick {
+  file: string;
+  grade: BaseGrade;
+  /** The commit the file measured (null for a legacy name). */
+  sha: string | null;
+  /** How many commits touching the block lie between the merge-base and the file's commit (0 unless `stale`). */
+  touching: number;
+}
+
+/**
+ * The base file of `files` to compare `block` with, for a branch whose merge-base's first-parent ancestors are `ancestors`
+ * (newest first, the merge-base itself first): the file of the first ancestor that holds the block, graded by whether a commit
+ * touching the block lies before it; else a legacy file of `version`; else null (the committed refs then). A file holding more
+ * blocks than asked for does serve, the one with the fewest first.
+ */
+export function mainBeforePick(files: readonly string[], ancestors: readonly BaseAncestor[], block: string, version: string): BasePick | null {
+  const held = files.map((f) => ({ f, p: parseMainBefore(f) })).filter((x) => x.p?.blocks.includes(block));
+  const fewest = (xs: typeof held) => xs.sort((a, b) => a.p!.blocks.length - b.p!.blocks.length || (a.f < b.f ? -1 : 1))[0];
+  let touching = 0;
+  for (const a of ancestors) {
+    const hit = fewest(held.filter((x) => x.p!.sha !== null && a.sha.toLowerCase().startsWith(x.p!.sha)));
+    if (hit) return { file: hit.f, grade: touching > 0 ? 'stale' : 'exact', sha: hit.p!.sha, touching };
+    if (a.touches) touching++;
+  }
+  const legacy = fewest(held.filter((x) => x.p!.sha === null && x.p!.version === version));
+  return legacy ? { file: legacy.f, grade: 'legacy', sha: null, touching: 0 } : null;
+}
+
+/** The base files `blocks` compare with, one pick a block (a file serving two blocks once): `ancestorsOf` gives each block's ancestors. */
+export function mainBeforePicks(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, blocks: readonly string[]): { block: string; pick: BasePick | null }[] {
+  return blocks.map((block) => ({ block, pick: mainBeforePick(files, ancestorsOf(block), block, version) }));
+}
+
+/** The warning lines of the picks that are not exact: a stale base (a commit touching the block came after it) or a legacy name. */
+export function mainBeforeGradeLines(picks: readonly { block: string; pick: BasePick | null }[]): string[] {
+  const out: string[] = [];
+  for (const { block, pick } of picks) {
+    if (pick?.grade === 'stale') out.push(`  !! the base run of ${block} (${pick.file}) predates ${pick.touching} commit${pick.touching === 1 ? '' : 's'} of main that touch${pick.touching === 1 ? 'es' : ''} it: the comparison includes their effect. \`npm run balance:main\` measures main's head.`);
+    else if (pick?.grade === 'legacy') out.push(`  !! the base run of ${block} (${pick.file}) has no commit in its name: nothing says what it measured, read the comparison with care.`);
+  }
+  return out;
+}
+
+/** The file among `files` that holds exactly `blocks` of the commit `sha`; null when none. */
+export function mainBeforeFile(files: readonly string[], sha: string, blocks: readonly string[]): string | null {
   const want = blocks.join('+');
-  return mainBeforesOf(files, version).find((f) => parseMainBefore(f)!.blocks.join('+') === want) ?? null;
+  return files.find((f) => {
+    const p = parseMainBefore(f);
+    return p?.sha != null && sha.toLowerCase().startsWith(p.sha) && p.blocks.join('+') === want;
+  }) ?? null;
 }
 
 /**
- * The base's snapshots among `files` of every version but the `keep` newest: what `balance:main --prune` deletes. A job's
- * `local/workflow/` comes from a cache that would otherwise carry every version's base for ever (#46); the one before the
- * newest stays for a feature not yet caught up with `main`.
+ * The base's snapshots among `files` (a name and its modification time, the order of the measures) that `balance:main --prune`
+ * deletes: of each block set, all but the `keep` newest measured commits (by version, then time; a legacy name counts as a
+ * commit of its version). A job's `local/workflow/` comes from a cache that would otherwise carry every commit's base for ever
+ * (#46); the one before the newest stays for a feature not yet caught up with `main`. `full-v*.json` is no base: never listed.
  */
-export function staleMainBefores(files: readonly string[], keep = 2): string[] {
-  const held = files.map((f) => ({ f, p: parseMainBefore(f) })).filter((x) => x.p !== null);
-  const versions = [...new Set(held.map((x) => x.p!.version))].sort((a, b) => compareVersions(b, a)).slice(0, keep);
-  return held.filter((x) => !versions.includes(x.p!.version)).map((x) => x.f);
+export function staleMainBefores(files: readonly { name: string; mtime: number }[], keep = 2): string[] {
+  const sets = new Map<string, { name: string; version: string; mtime: number }[]>();
+  for (const f of files) {
+    const p = parseMainBefore(f.name);
+    if (!p) continue;
+    const key = p.blocks.join('+');
+    sets.set(key, [...(sets.get(key) ?? []), { name: f.name, version: p.version, mtime: f.mtime }]);
+  }
+  return [...sets.values()].flatMap((set) => set.sort((a, b) => compareVersions(b.version, a.version) || b.mtime - a.mtime).slice(keep).map((x) => x.name));
 }
 
 /**
- * The blocks of `blocks` that `npm run balance:main` makes by default (MAIN_BEFORE_BLOCKS) and that no base run of
- * `version` among `files` holds: integrate then has no true « before » for them (issue #178).
+ * The blocks of `blocks` that `npm run balance:main` makes by default (MAIN_BEFORE_BLOCKS) and that no base run among `files`
+ * serves (mainBeforePick finds none): integrate then has no true « before » for them (issue #178).
  */
-export function missingMainBefores(files: readonly string[], version: string, blocks: readonly string[]): string[] {
-  const held = new Set(mainBeforesOf(files, version).flatMap((f) => parseMainBefore(f)!.blocks));
-  return blocks.filter((b) => MAIN_BEFORE_BLOCKS.includes(b) && !held.has(b));
+export function missingMainBefores(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, blocks: readonly string[]): string[] {
+  return blocks.filter((b) => MAIN_BEFORE_BLOCKS.includes(b) && mainBeforePick(files, ancestorsOf(b), b, version) === null);
 }
 
 /**
- * The base's files a gate makes itself for `blocks` (the batch gate in a GitHub job, #54), as lists of blocks, one a file: only the
- * blocks no base run of `version` among `files` holds, each default block (MAIN_BEFORE_BLOCKS) in the file of its own that
- * `balance:main` and the workshop look for, the others together.
+ * The base's files a gate makes itself for `blocks` (in a GitHub job, #54), as lists of blocks, one a file: the blocks no exact
+ * base run serves (none, or a stale or legacy one: main's head is measured instead), each default block (MAIN_BEFORE_BLOCKS)
+ * in the file of its own that `balance:main` and the workshop look for, the others together.
  */
-export function mainBeforeSets(files: readonly string[], version: string, blocks: readonly string[]): string[][] {
-  const held = new Set(mainBeforesOf(files, version).flatMap((f) => parseMainBefore(f)!.blocks));
-  const want = blocks.filter((b) => !held.has(b));
+export function mainBeforeSets(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, blocks: readonly string[]): string[][] {
+  const want = blocks.filter((b) => mainBeforePick(files, ancestorsOf(b), b, version)?.grade !== 'exact');
   const rest = want.filter((b) => !MAIN_BEFORE_BLOCKS.includes(b));
   return [...want.filter((b) => MAIN_BEFORE_BLOCKS.includes(b)).map((b) => [b]), ...(rest.length ? [rest] : [])];
 }
 
 /**
- * What integrate prints when the base's run of `missing` is not there for `version`: which files (a default block is one
- * file each), and the command that makes them (a bare `balance:main` makes every default block's file that is missing).
+ * Everything a gate says about the base runs of `blocks`: the picks that are stale or legacy, then the default blocks no base
+ * run serves (named for the merge-base `sha`). Empty when every block has an exact base or is not one `balance:main` makes.
  */
-export function mainBeforeMissingLines(version: string, missing: readonly string[]): string[] {
+export function mainBeforeNotes(files: readonly string[], ancestorsOf: (block: string) => readonly BaseAncestor[], version: string, sha: string, blocks: readonly string[]): string[] {
+  return [...mainBeforeGradeLines(mainBeforePicks(files, ancestorsOf, version, blocks)), ...mainBeforeMissingLines(version, sha, missingMainBefores(files, ancestorsOf, version, blocks))];
+}
+
+/**
+ * What integrate prints when no base run serves `missing`: which files (a default block is one file each, named for the
+ * merge-base `sha`), and the command that makes them (a bare `balance:main` makes every default block's file that is missing).
+ */
+export function mainBeforeMissingLines(version: string, sha: string, missing: readonly string[]): string[] {
   if (!missing.length) return [];
-  const files = missing.map((b) => `local/workflow/${mainBeforeName(version, [b])}`).join(', ');
+  const files = missing.map((b) => `local/workflow/${mainBeforeName(version, sha || '<sha>', [b])}`).join(', ');
   const cmd = `npm run balance:main${missing.every((b) => MAIN_BEFORE_BLOCKS.includes(b)) ? '' : ` -- --blocks ${missing.join(',')}`}`;
   return [
-    `  !! no base run of v${version} for ${missing.join(', ')}: ${files} ${missing.length === 1 ? 'is' : 'are'} missing, so ${missing.length === 1 ? 'it is' : 'they are'} compared with the committed refs only (several versions old: read it as noise).`,
-    `  !! \`${cmd}\` makes ${missing.length === 1 ? 'it' : 'them'} once for every branch on v${version} (about 7 min; it runs on origin/main, so catch up first if main is past v${version}).`,
+    `  !! no base run for ${missing.join(', ')} at this branch's base (${sha.slice(0, 7)}, v${version}): ${files} ${missing.length === 1 ? 'is' : 'are'} missing, so ${missing.length === 1 ? 'it is' : 'they are'} compared with the committed refs only (several versions old: read it as noise).`,
+    `  !! \`${cmd}\` makes ${missing.length === 1 ? 'it' : 'them'} once for every branch on that commit (about 7 min; it runs on origin/main, so catch up first if main is past it).`,
   ];
+}
+
+/**
+ * The fragment folder a new worktree writes in. Its own name, unless `origin/main` already holds `release/next/<name>/` (an issue
+ * landed with that fragment and no cut folded it yet): that one belongs to the landed issue, so the new work takes
+ * `<topic>-<name>` (the base branch less `feat/`) and a landing never modifies another's. The base FEATURE's own fragment is not
+ * main's: it is kept by `ensureFragment` (the resume case of #173).
+ */
+export function fragmentFolderFor(name: string, base: string, mainHolds: boolean): string {
+  if (!mainHolds) return name;
+  const topic = base.replace(/^feat\//, '').replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '');
+  return topic && topic !== name ? `${topic}-${name}` : `${name}-2`;
 }
 
 /**
@@ -896,4 +1013,289 @@ export function ensureFragment(worktree: string, name: string): 'created' | 'kep
   mkdirSync(frag, { recursive: true });
   writeFileSync(file, '');
   return 'created';
+}
+
+/* ---------- landing and cutting (land.ts, release.ts) ---------- */
+
+/** What a landing's diff against the import lock is about: the world and the pictures' lock, which two branches must not both change. */
+export const IMPORT_PATHS: readonly string[] = ['src/content/world.json', 'assets.lock.json'];
+
+/** The fragment folder a path of `release/next/` belongs to, or null for a path elsewhere (or a file directly in the root). */
+function fragmentFolderOf(path: string): string | null {
+  const m = new RegExp(`^${FRAGMENT_ROOT}/([^/]+)/`).exec(path.replace(/\\/g, '/'));
+  return m ? m[1] : null;
+}
+
+/** Each fragment folder's statuses in the text of `git diff --name-status` (a rename counts under both of its paths). */
+function fragmentStatuses(nameStatus: string): Map<string, Set<string>> {
+  const by = new Map<string, Set<string>>();
+  for (const line of nameStatus.split(/\r?\n/)) {
+    const [status, ...paths] = line.split('\t');
+    if (!status || !paths.length) continue;
+    for (const p of paths) {
+      const folder = fragmentFolderOf(p);
+      if (folder === null) continue;
+      if (!by.has(folder)) by.set(folder, new Set());
+      by.get(folder)!.add(status[0]);
+    }
+  }
+  return by;
+}
+
+/**
+ * The fragment folders this branch ADDED, from `git diff --name-status <merge-base>..HEAD -- release/next` (every path of the folder
+ * is `A`). `main` holds other issues' fragments now, so a landing reads only its own, never every folder of the tree.
+ */
+export function ownFragmentNames(nameStatus: string): string[] {
+  return [...fragmentStatuses(nameStatus)].filter(([, s]) => [...s].every((x) => x === 'A')).map(([n]) => n).sort();
+}
+
+/**
+ * The fragment folders the branch touches in any other way than adding (modifies, deletes, renames): a fragment `main` already
+ * holds, which belongs to another landing. A landing refuses them (`landProblems` says the `git mv`).
+ */
+export function fragmentCollisions(nameStatus: string): string[] {
+  return [...fragmentStatuses(nameStatus)].filter(([, s]) => [...s].some((x) => x !== 'A')).map(([n]) => n).sort();
+}
+
+/**
+ * Why `--major` or `--launch` is refused, or null. Before 1.0 nothing is major: `--major` while the highest version is `0.x` needs
+ * `--launch`, the 1.0.0 launch, which is itself refused once a version is >= 1.0.0 and goes with `--major` only.
+ */
+export function majorRefused(highest: string, flags: { major?: boolean; launch?: boolean }): string | null {
+  const v = parseVersion(highest);
+  if (!v) throw new Error(`« ${highest} » is not a version.`);
+  if (flags.launch && !flags.major) return '--launch is the 1.0.0 launch: it goes with --major.';
+  if (flags.launch && v.major >= 1) return `--launch is the 1.0.0 launch, and the highest version is already v${highest}.`;
+  if (flags.major && !flags.launch && v.major === 0) return `--major is refused while the highest version is v${highest}: nothing is major before 1.0. The launch is \`--major --launch\`.`;
+  return null;
+}
+
+/** What a landing's checks are made from: plain data, so the refusals are tested without git. */
+export interface LandInput {
+  branch: string;
+  clean: boolean;
+  /** Whether the branch contains origin/main's head. */
+  containsMain: boolean;
+  /** Whether the branch's diff against origin/main touches src/ui/changelog.ts. */
+  changelogTouched: boolean;
+  title: string;
+  /** The fragment folders this branch added (`ownFragmentNames`). */
+  ownFragments: readonly string[];
+  /** The folders it touches without adding (`fragmentCollisions`). */
+  collisions: readonly string[];
+  /** `fragmentProblems` of its own fragments. */
+  fragmentProblems: readonly string[];
+  /** The level `--level` asked, if any. */
+  levelAsked: FragmentLevel | null;
+  /** The level `fragmentLevel` found in the own fragments. */
+  levelFound: FragmentLevel;
+  /** Whether the diff touches `IMPORT_PATHS`. */
+  touchesImport: boolean;
+  /** Whether this branch holds the import lock. */
+  importLockHeld: boolean;
+}
+
+/** The reasons a landing is refused (empty: it may go), in the order the checks are told. */
+export function landProblems(i: LandInput): string[] {
+  const out: string[] = [];
+  const topic = i.branch.replace(/^feat\//, '');
+  if (!/^feat\//.test(i.branch)) out.push(`${i.branch}: a landing is a feat/<topic> branch.`);
+  if (!i.clean) out.push('The working tree is not clean: commit your work first.');
+  if (!i.containsMain) out.push(`${i.branch} does not contain origin/main's head: rebase it (git rebase origin/main) or merge main first.`);
+  if (i.changelogTouched) out.push('The branch changes src/ui/changelog.ts: only a cut writes it, a line for the player belongs in a fragment (release/next/<name>/changelog.md).');
+  const title = i.title.trim();
+  if (!title) out.push('A landing needs its English title: --title "<English title>".');
+  else {
+    if (/^v\d+(\.\d+\.\d+)?:/i.test(title)) out.push('A landing takes no version: its title cannot start with « vX.Y.Z: » (only a cut does).');
+    if (/[À-ÿŒœ]/.test(title)) out.push(`The title « ${title} » has accented letters: the pull request and the squash commit are in English, so give an English title.`);
+  }
+  if (!i.ownFragments.length) out.push('The branch adds no fragment: write release/next/<name>/changelog.md (empty when a player sees nothing) and notes.md.');
+  for (const name of i.collisions) {
+    out.push(`${FRAGMENT_ROOT}/${name}/ is a fragment main already holds (or the branch changes one): a landing only adds its own. Rename it: git mv ${FRAGMENT_ROOT}/${name} ${FRAGMENT_ROOT}/${topic}-${name}`);
+  }
+  out.push(...i.fragmentProblems.map((p) => `The fragments are malformed: ${p}`));
+  if (i.levelAsked && i.levelAsked !== i.levelFound) out.push(`--level ${i.levelAsked} but the branch's fragments say « ${i.levelFound} » (no player line: none; only « Corrections »: fix; else minor): fix the fragments or the level.`);
+  if (i.touchesImport && !i.importLockHeld) out.push(`The branch changes ${IMPORT_PATHS.join(' or ')}: take the import lock first (npm run import:lock -- take), one import in flight at a time.`);
+  return out;
+}
+
+/**
+ * Whether a cut's commit is already made (a rerun of `--finish` then only pushes): HEAD's subject is the expected
+ * `vX.Y.Z: <title>`, the tree is clean and none of the folders the cut folded is still under `release/next/`. A work commit that
+ * happens to carry the title as its subject, with the fragments still there, is not it.
+ */
+export function cutCommitted(i: { head: string; expected: string; clean: boolean; folded: readonly string[]; present: readonly string[] }): boolean {
+  return i.clean && i.head === i.expected && i.folded.every((f) => !i.present.includes(f));
+}
+
+/* ---------- the cut (release.ts) ---------- */
+
+/** The `release/vX.Y.Z` branches of `git ls-remote --heads origin 'refs/heads/release/v*'`'s text: one cut at a time, so any of them is a cut in flight. */
+export function releaseBranchesOf(lsRemote: string): string[] {
+  return lsRemote
+    .split(/\r?\n/)
+    .map((l) => /\trefs\/heads\/(release\/v\S+)\s*$/.exec(l)?.[1])
+    .filter((b): b is string => !!b)
+    .sort();
+}
+
+/** What stage 1 of a cut is made from: plain data, so its refusals are tested without git. */
+export interface CutInput {
+  /** HEAD is origin/main's head. */
+  atOriginMain: boolean;
+  clean: boolean;
+  /** The `release/v*` branches origin holds (`releaseBranchesOf`). */
+  releaseBranches: readonly string[];
+  /** Whether a changelog draft (`TITLE_MARKER`) is already in src/ui/changelog.ts. */
+  draftPresent: boolean;
+  /** The fragment folders main holds. */
+  fragments: readonly string[];
+  /** `fragmentProblems` of them. */
+  fragmentProblems: readonly string[];
+  /** `fragmentLevel` of all of them. */
+  level: FragmentLevel;
+  /** `majorRefused`'s answer. */
+  majorRefusal: string | null;
+}
+
+/** The reasons a cut may not start (empty: it may), in the order they are told. */
+export function cutProblems(i: CutInput): string[] {
+  const out: string[] = [];
+  if (!i.atOriginMain) out.push("HEAD is not origin/main's head: a cut folds what landed, so run it from a clean checkout of origin/main (git switch --detach origin/main).");
+  if (!i.clean) out.push('The working tree is not clean: commit or stash your work first.');
+  if (i.releaseBranches.length) {
+    out.push(`A cut is already in flight: ${i.releaseBranches.join(', ')} on origin (one cut at a time). Finish it with \`npm run release -- --land\`, or drop a dead one: git push origin --delete ${i.releaseBranches[0]}.`);
+  }
+  if (i.draftPresent) out.push(`src/ui/changelog.ts already holds a draft (${TITLE_MARKER}).`);
+  if (!i.fragments.length) out.push(`Nothing to cut: main holds no fragment (${FRAGMENT_ROOT}/ is empty): land something first (npm run land).`);
+  else if (i.level === 'none') out.push(`Nothing to cut: no fragment on main has a line for the player (${i.fragments.length} held), and a version is a game change.`);
+  out.push(...i.fragmentProblems.map((p) => `The fragments are malformed: ${p}`));
+  if (i.majorRefusal) out.push(i.majorRefusal);
+  return out;
+}
+
+/** The release's state (`.git/ga-release.json`) a cut keeps between its stages. */
+export interface CutState {
+  branch: string;
+  version: string;
+  bump: Bump;
+  /** The fragment folders the cut took: its commit deletes these and no other. */
+  folded: string[];
+  /** The issues those fragments name (`carriedIssues`): the cut sets their milestone, it closes none. */
+  carried: number[];
+  /** The English title of the version, given to the first --finish. */
+  title?: string;
+  /** The full balance report's comparison, kept for the pull request's `## Measured`. */
+  measured?: string;
+}
+
+/** The state stage 1 writes: the branch `release/vX.Y.Z`, what it folded and what that carries. */
+export function newCutState(o: { version: string; bump: Bump; fragments: readonly { name: string; notes: string }[] }): CutState {
+  return { branch: `release/v${o.version}`, version: o.version, bump: o.bump, folded: o.fragments.map((f) => f.name).sort(), carried: carriedIssues(o.fragments) };
+}
+
+/** The tag a version has among `tags` (`vX.Y.Z`, or the legacy `vNN`), or null. */
+export function tagOfVersion(tags: readonly string[], version: string): string | null {
+  return tags.find((t) => versionTags([t])[0] === version) ?? null;
+}
+
+/** The previous version's full balance run among the files of local/workflow/, or null (then the previous tag is measured, or the refs serve). */
+export function previousFullRun(files: readonly string[], previous: string): string | null {
+  const name = `full-v${previous}.json`;
+  return files.includes(name) ? name : null;
+}
+
+/**
+ * The parts that can be trusted: the ones that succeeded, minus every shard of a block when one of its shards failed (the raws of the
+ * others would render a run with units missing). Structural, so it takes `PartResult`s without importing them.
+ */
+export function usableParts<T extends { ok: boolean; part: { shard?: string; args: readonly string[] } }>(results: readonly T[]): T[] {
+  const broken = new Set(results.filter((r) => !r.ok && r.part.shard).map((r) => r.part.args.join(',')));
+  return results.filter((r) => r.ok && !(r.part.shard && broken.has(r.part.args.join(','))));
+}
+
+/** What a cut's pull request says of its balance report (information, read next to the fragments' own measures). */
+export function cutMeasured(o: { skipped: boolean; baseline: string | null; lines: readonly string[]; crashed: readonly string[] }): string {
+  if (o.skipped) return '_The full balance report was skipped (`--no-balance`): this cut has no numbers of its own._';
+  const parts: string[] = [];
+  if (o.lines.length) parts.push(`The full balance report (every block, the heavy ones included) against ${o.baseline ?? 'the committed refs'}:\n\n${o.lines.map((l) => (l.startsWith(' ') ? l : `- ${l}`)).join('\n')}`);
+  else parts.push('The full balance report ran, and could not be compared with anything.');
+  if (o.crashed.length) parts.push(`Crashed, so not in the comparison: ${o.crashed.join(', ')}.`);
+  return parts.join('\n\n');
+}
+
+/**
+ * A cut's pull request body, all English: the folded fragments' notes as a landing's (`prBody`), with every closing keyword
+ * neutralized (the landings closed their issues; the cut never writes a closing word), then `Carried: #a, #b`, then `## Measured`:
+ * the fragments' own measures, then the cut's balance report.
+ */
+export function cutBody(o: { sections: readonly Section[]; notes: readonly NoteSection[]; carried: readonly number[]; measured: string | null }): string {
+  const notes = o.notes.map((n) => ({ head: n.head, body: neutralizeCloses(stripCloses(n.body)) })).filter((n) => n.body);
+  const own = notes.find((n) => n.head === 'Measured');
+  const parts = [prBody({ sections: o.sections, notes: notes.filter((n) => n.head !== 'Measured'), closes: [] }).trimEnd()];
+  if (o.carried.length) parts.push(`Carried: ${o.carried.map((n) => `#${n}`).join(', ')}`);
+  const measured = [own?.body, o.measured].filter((x): x is string => !!x);
+  if (measured.length) parts.push(`## Measured\n\n${measured.join('\n\n')}`);
+  return `${parts.join('\n\n')}\n`;
+}
+
+/** The issues a cut's pull request body says it carried (its `Carried: #a, #b` line), ascending: read back so a fresh clone can finish the cut. */
+export function parseCarried(body: string): number[] {
+  const line = /^Carried:[ \t]*(.+)$/m.exec(body);
+  if (!line) return [];
+  return [...new Set([...line[1].matchAll(/#(\d+)/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+}
+
+/** One landing that reached main during a cut. */
+export interface Landing {
+  sha: string;
+  subject: string;
+  /** The pull request it merged (`gh api commits/<sha>/pulls`), when known. */
+  pr: number | null;
+}
+
+/** The commits of a `git log --format=%H%x09%s` text, newest first as git prints them. */
+export function parseLanded(log: string): { sha: string; subject: string }[] {
+  return log
+    .split(/\r?\n/)
+    .map((l) => /^([0-9a-f]{7,40})\t(.+)$/.exec(l))
+    .filter((m): m is RegExpExecArray => !!m)
+    .map((m) => ({ sha: m[1], subject: m[2].trim() }));
+}
+
+const LANDED_HEAD = 'Landed during the cut:';
+
+/** The body with its « Landed during the cut: » list holding `landings` and the ones it already listed (a second round adds, never forgets), oldest first. */
+export function withLanded(body: string, landings: readonly Landing[]): string {
+  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const at = lines.findIndex((l) => l.trim() === LANDED_HEAD);
+  const before = at < 0 ? lines : lines.slice(0, at);
+  const had = at < 0 ? [] : lines.slice(at + 1).filter((l) => /^- /.test(l));
+  const added = [...landings].reverse().map((l) => `- ${l.subject}${l.pr ? ` (#${l.pr})` : ''}`);
+  const all = [...new Set([...had, ...added])];
+  if (!all.length) return body;
+  return `${before.join('\n').trimEnd()}\n\n${LANDED_HEAD}\n${all.join('\n')}\n`;
+}
+
+/**
+ * Why a cut's version cannot be tagged any more, or null: its tag exists already, or it is no longer the version its bump would take.
+ * Cuts are serialized by their `release/v*` branch, so this is a guard, never a path: nothing is renumbered.
+ */
+export function staleCut(o: { version: string; tags: readonly string[]; next: string }): string | null {
+  if (tagOfVersion(o.tags, o.version)) return `The tag v${o.version} exists already: this cut's version was taken by another. Nothing is renumbered: drop this cut (close its pull request, delete its branch) and start again.`;
+  if (o.next !== o.version) return `v${o.version} is no longer the next version (v${o.next} is): another cut landed first. Nothing is renumbered: drop this cut (close its pull request, delete its branch) and start again.`;
+  return null;
+}
+
+/** The comment a carried issue gets once its version is tagged. */
+export function shippedComment(version: string, prUrl: string): string {
+  return `Shipped in v${version}: ${prUrl}`;
+}
+
+/** Why `npm run release` refuses an argument: a cut takes no branch any more (a landing is `npm run land`), or null. */
+export function cutPositionalRefusal(arg: string | undefined): string | null {
+  if (arg === undefined) return null;
+  if (/^(feat|work)\//.test(arg)) return `${arg}: a release no longer takes a branch. Land it with \`npm run land -- ${arg} --title "<English title>"\`; \`npm run release\` then cuts a version from what main holds.`;
+  return `\`${arg}\`: a cut takes no argument (flags only: --major [--launch], --dry-run).`;
 }

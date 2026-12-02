@@ -1,14 +1,14 @@
-# The pipeline's stages that run scripts (docs/commands/pipeline.md): the build (the builder), QA and its gates, the batch gate, the release,
+# The pipeline's stages that run scripts (docs/commands/pipeline.md): the build (the builder), QA and its gates, the landing,
 # and a bug's refine (QA). They run on a GitHub-hosted runner (the repository is public, so its minutes are free; issue #46, the owner,
 # 2026-11-28: « There won't be any runner on PC now, everything will be on github »). A job starts from a fresh clone: the scripts restore
 # what the stage before pushed (the feature branch, the work branch) from origin, and `local/workflow/` (the base climb of each version,
 # the stages' durations) comes back from the Actions cache. The personas run on the subscription (CLAUDE_CODE_OAUTH_TOKEN) with the
 # `claude` CLI and have no way to GitHub: scripts do every write.
 #
-# Tokens: every step uses the job's own token (GH_TOKEN), except the release's pull request push and merge, which run as the owner's
+# Tokens: every step uses the job's own token (GH_TOKEN), except the landing's pull request push and merge, which run as the owner's
 # PIPELINE_TOKEN (a fine-grained token: contents, pull requests and issues, read and write), because an event caused by the job's token
-# starts no workflow (not CI on the pull request, not the tag after the merge). Only the release step gets that secret, and the script
-# takes it out of its environment at once and hands it to those two calls alone. Git pushes go through a credential helper that reads
+# starts no workflow (not CI on the pull request). Only the land step gets that secret, and the script
+# takes it out of its environment at once and hands it to those two calls alone (the cut, a version's own workflow, has its own). Git pushes go through a credential helper that reads
 # GH_TOKEN from the environment: no token is written into the checkout, and a persona (whose environment has no GH_TOKEN) cannot push.
 #
 # The router dispatches this workflow by name (`RUNNER` in tools/pipeline/lib.ts). Its only trigger is workflow_dispatch, which takes
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: refine, plan, build, qa, release, or spike
+        description: refine, plan, build, qa, land, or spike
         required: true
         type: string
       issue:
@@ -51,7 +51,7 @@ jobs:
   stage:
     if: vars.PIPELINE_ENABLED == 'true'
     runs-on: ubuntu-latest
-    # The unit tests take 15 to 20 minutes on 4 cores, the full e2e about 25, the base climb about an hour: the release is the longest.
+    # The unit tests take 15 to 20 minutes on 4 cores, the full e2e about 25, the base climb about an hour: the landing is the longest.
     # A build whose builder asks for two measures is three builder runs and two measures (85 + 90 + 45 + 90 + 45 minutes at the worst).
     timeout-minutes: 360
     env:
@@ -91,6 +91,7 @@ jobs:
         with:
           path: |
             local/workflow/main-v*.json
+            local/workflow/full-v*.json
             local/workflow/pipeline-progress.json
           key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: pipeline-workflow-
@@ -125,7 +126,7 @@ jobs:
 
       - run: npm ci
 
-      # QA's gates and the release play the e2e.
+      # QA's gates and the landing play the e2e.
       - run: npx playwright install --with-deps chromium
 
       - name: The claude CLI
@@ -152,14 +153,14 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: node tools/pipeline/qa.ts
 
-      # `npm run release`'s three stages, after the owner's `/go` on QA's report: the version, its gate, its pull request, the merge.
+      # `npm run land`'s halves, started by a green QA: the check, the pull request, the merge into main with no version.
       # PIPELINE_TOKEN is the only place that secret is used: the script takes it out of its environment at once.
-      - name: Release
-        if: inputs.stage == 'release'
+      - name: Land
+        if: inputs.stage == 'land'
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           PIPELINE_TOKEN: ${{ secrets.PIPELINE_TOKEN }}
-        run: node tools/pipeline/release.ts
+        run: node tools/pipeline/land.ts
 
       # A spike (tools/pipeline/spike.ts): one question answered by building, on its own branch `spike/<issue>-<k>`, its screenshots
       # pushed there for the issue to show; the planner, the Game Designer or the owner asked it (the ask comment's id is `feedback`).
@@ -183,12 +184,13 @@ jobs:
         if: always()
         run: node tools/workflow/main-before.ts --prune || true
 
-      # Saved even when the stage failed: the durations and, after a release, the new base climb are what later jobs read.
+      # Saved even when the stage failed: the durations and, after a landing, the new base run are what later jobs read.
       - name: local/workflow to the cache
         if: always()
         uses: actions/cache/save@v4
         with:
           path: |
             local/workflow/main-v*.json
+            local/workflow/full-v*.json
             local/workflow/pipeline-progress.json
           key: pipeline-workflow-${{ github.run_id }}-${{ github.run_attempt }}

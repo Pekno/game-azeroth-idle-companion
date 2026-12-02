@@ -138,7 +138,7 @@ export function creditMarker(m: CreditMark): string {
   return `<!-- pipe:credit-stop at=${iso(m.at)} retry=${iso(m.retry)} reset=${m.reset === null ? 'none' : iso(m.reset)} stage=${m.stage} round=${m.round} qa=${m.qaRound} fb=${m.feedback} -->`;
 }
 
-const STAGE_NAMES = ['refine', 'plan', 'build', 'review', 'qa', 'release'];
+const STAGE_NAMES = ['refine', 'plan', 'build', 'review', 'qa', 'land'];
 
 /** The credit stop a comment records, or null (no marker, or one that does not read). */
 export function creditMarkOf(body: string): CreditMark | null {

@@ -24,7 +24,7 @@ npm run bake:export -- --only <a,b>       # exports the models from wow.export i
 
 ## What gets committed
 
-The sheets are pictures of the private store, never tracked here: after the bake, `npm run assets:push` sends them and rewrites `assets.lock.json`, and the lock is what you commit (`docs/commands/assets.md`). The glTF exports stay in `local/client/`. Say in `notes.md` which displays were baked and from which models.
+The sheets are pictures of the private store, never tracked here: after the bake, `npm run assets:push` sends them and rewrites `assets.lock.json`, and the lock is what you commit (`docs/commands/assets.md`). Take the import lock before you start (`npm run import:lock -- take`): one bake or import in flight at a time, and `npm run land` refuses a branch that changes the lock without it. It lands first, then the features in flight catch up (the `land` skill). The glTF exports stay in `local/client/`. Say in `notes.md` which displays were baked and from which models.
 
 ## Trying a model before a plan
 

@@ -1879,7 +1879,7 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     if (main) {
       const m = main.result;
       parts.push(el('div', 'dg-simmain', `Main v${main.version}${m.level !== r.level ? ` (at level ${m.level})` : ''}, ${m.runs} runs of the world’s route: ${outcome(m)}`));
-    } else if (shown) parts.push(el('div', 'dg-simnote', 'No run of main to compare with: npm run balance:main plays every route on main (local/workflow/main-vNN-routes.json).'));
+    } else if (shown) parts.push(el('div', 'dg-simnote', 'No run of main to compare with: npm run balance:main plays every route on main (local/workflow/main-v<version>@<commit>-routes.json).'));
 
     // The stops where either wiped, matched by their place in the route and their name.
     const key = (s: SimStop) => `${s.i}|${s.name}`;

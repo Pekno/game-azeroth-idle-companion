@@ -6,7 +6,7 @@ import { extraSeats } from '../../src/sim/queue.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { createRun } from '../../src/sim/run.ts';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BLOCKS, collector } from '../../tools/balance/blocks.ts';
@@ -195,6 +195,18 @@ describe('the routes balance block and the workshop’s runs kept', () => {
       writeFileSync(join(dir, 'main-v0.168.1-routes.json'), JSON.stringify(render(run)));
       expect(mainRoutesFile(dir)).toBe(join(dir, 'main-v0.168.1-routes.json'));
       rmSync(join(dir, 'main-v0.168.1-routes.json'));
+      // Two commits of one version: the one measured last wins, and a later version wins over both.
+      const older = join(dir, 'main-v0.168.1@aaaaaaaaaa-routes.json');
+      const newer = join(dir, 'main-v0.168.1@bbbbbbbbbb-routes.json');
+      writeFileSync(older, JSON.stringify(render(run)));
+      writeFileSync(newer, JSON.stringify(render(run)));
+      utimesSync(older, new Date('2026-11-30T10:00:00Z'), new Date('2026-11-30T10:00:00Z'));
+      utimesSync(newer, new Date('2026-11-30T11:00:00Z'), new Date('2026-11-30T11:00:00Z'));
+      expect(mainRoutesFile(dir)).toBe(newer);
+      utimesSync(older, new Date('2026-11-30T12:00:00Z'), new Date('2026-11-30T12:00:00Z'));
+      expect(mainRoutesFile(dir)).toBe(older);
+      rmSync(older);
+      rmSync(newer);
 
       const file = join(dir, 'sims', 'sims.json');
       expect(historyOf(file, 'dungeon:230')).toEqual([]);

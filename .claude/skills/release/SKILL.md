@@ -1,82 +1,81 @@
 ---
 name: release
-description: How to release a finished feature of Azeroth Idle Companion as one version - checking the fragment, the three stages of npm run release, the French changelog entry, curating the pull request's description, landing, and cleaning up. Used by a session that built a feature by hand, and by the manager when the pipeline's release stage stopped; one release at a time, after the owner's OK. Not for bringing the branch up to date first (`catch-up`), a gate that goes red (`gate`), or a pipeline issue whose own release stage is running (`manager`).
+description: How to cut a version of Azeroth Idle Companion from what has landed on main - when to cut, the three stages of npm run release (or the « Cut a version » workflow), the French changelog entry and the English title, the full balance report in the pull request, resuming a cut that stopped, and a landing that arrives during a cut. Used by a session on the owner's command, or by the manager when the cut workflow stopped; one cut at a time. Not for landing a branch (`land`), bringing a branch up to date (`catch-up`), or a gate that goes red (`gate`).
 ---
 
-# Releasing a version
+# Cutting a version
 
-A version is a finished feature: one pull request `vX.Y.Z: <English title>`, squash-merged, tagged by the Action. `docs/commands/workflow.md` describes the tool in full. One release at a time: the second catches up with `origin/main` first and takes the next version. A version is `X.Y.Z` (the old `vNN` is `v0.NN.0`).
+A cut folds every fragment `main` holds (`release/next/`, left there by each landing) into **one version**: one pull request `vX.Y.Z: <English title>` on a branch `release/vX.Y.Z`, squash-merged and tagged by the Action. The landings already closed their issues, so the cut closes none: it sets the milestone `vX.Y.Z` on the issues it carried and comments « Shipped in » on each. `docs/commands/workflow.md` (« `npm run release`: the cut ») describes the tool in full, `docs/commands/pipeline.md` (« The cut ») the workflow. A version is `X.Y.Z` (the old `vNN` is `v0.NN.0`).
 
-## Before
+## When
 
-- The owner said yes to **this** release (the changelog lines, the titles, the measured numbers).
-- `git fetch`. The feature holds `origin/main`'s head; if not, catch up and integrate again first (the `catch-up` skill).
-- Read every fragment under `release/next/`: `changelog.md` in French (what a player sees; Classic's names in English; nothing claimed that the game doesn't do; empty when players see nothing), `notes.md` in English under its five headings.
-- `git status` in the **main checkout**: `--land` switches it to `main` and pulls. It must be clean and not serving the owner's dev server on another branch.
+- **The owner says so**, never inferred. Before, show him what the cut would take: `git fetch`, then `npm run release -- --dry-run` from a clean detached checkout of `origin/main` prints the version and its bump, the folded fragments, the carried issues and the draft entry, and writes nothing. A cut is refused when no fragment has a line for the player: a version is a game change.
+- The bump follows the fragments' headings (a fix when every player line is under `## Corrections`, a minor otherwise). A major is `--major`, **his call**, refused on 0.x; `--major --launch` makes 1.0.0. Ask, never guess.
 
-## Where to run it
+## The workflow (the usual way)
 
-The tool runs from any checkout that has `feat/<topic>` checked out. Use a release worktree when the main checkout is busy or dirty:
+`gh workflow run pipeline-cut.yml`, with `-f dry_run=true` first the first time and whenever in doubt: every stage prints what it would write and nothing is done, and the job summary says what each printed. The inputs are `major`, `launch`, `dry_run` and `no_balance` (the full balance report skipped, said in the pull request). It does the three stages below, with the release editor writing the French entry and the English title, as the owner's token for the push and the merge. One at a time; the full gate takes about two hours of wall clock. A run that stopped is run again: it resumes from what GitHub holds (an open pull request goes straight to the landing).
+
+## By hand
+
+Run it from a clean **detached** checkout of `origin/main`: a worktree beside the main checkout when that is busy.
 
 ```
-git worktree add ..\<checkout>-release-<topic> feat/<topic>
+git worktree add --detach ..\<checkout>-cut origin/main
 # junctions, from PowerShell only (the Bash tool eats the backslashes):
-cmd /c mklink /J ..\<checkout>-release-<topic>\node_modules C:\…\<checkout>\node_modules
-cmd /c mklink /J ..\<checkout>-release-<topic>\local C:\…\<checkout>\local
+cmd /c mklink /J ..\<checkout>-cut\node_modules C:\…\<checkout>\node_modules
+cmd /c mklink /J ..\<checkout>-cut\local C:\…\<checkout>\local
 ```
 
-## The three stages
-
-1. **`npm run release -- feat/<topic> [--major]`** takes the next version and writes a draft entry titled `<<TITLE>>` on top of `src/ui/changelog.ts`. The bump follows the fragments: every player line under `## Corrections` is a fix (Z + 1), anything else a minor (Y + 1, Z = 0); a major (X + 1) only with `--major`, which is the owner's call (ask, never guess). It prints the bump it took: check it is the one you expected.
-   Rewrite it for the player: a French title and French lines, what they will see, not how the code changed. A branch with nothing visible to a player takes **no version** (the owner, 2026-11-21): stage 1 writes no entry and says so, and the pull request is titled with the English title alone; no tag, no milestone.
-2. **`npm run release -- --finish --title "<English title>" --push`** runs the full local gate (check, all the unit tests, the full e2e), commits, pushes and opens the pull request.
-   - It waits for the machine's gate lock on its own (the `gate` skill); `--workers 4` on a busy machine.
-   - `--skip-e2e` only for a version that touches no code the e2e plays (docs, tooling). A fix to the tools and not the game always takes it, with no balance block before or after (the owner, 2026-11-21: « don't run the balance, etc. »); check and the unit tests are its gate.
-   - A failed gate commits nothing: fix or rerun, then run `--finish` again. Rerun after the commit and it only pushes.
-3. **Check the pull request's description** before landing: it becomes the squash commit's body, so `git log` carries it.
-   - `gh pr view <n> --json body -q .body`. The summary says what the version does; decisions carry their reason; the measured table is the final one (lanes' notes go stale); each issue is closed once; it ends with the attribution line this session was given.
-   - Fix it with `gh pr edit <n> --body-file <file>`.
-4. **`npm run release -- --land`** waits for CI (check and the unit tests), re-checks that its version is still next, squash-merges, fast-forwards the local `main`, waits for the tag and closes the milestone.
+1. **`npm run release [-- --major [--launch]]`** takes the next version, makes `release/vX.Y.Z` and writes a draft entry titled `<<TITLE>>` on top of `src/ui/changelog.ts`. It prints the bump: check it is the one you expected. Rewrite the entry for the player: a French title and French lines, what they will see, not how the code changed, Classic's names in English, nothing the fragments do not say; keep the headings (they are the bump) and merge the lines two fragments share. Pick the English title for the commit, the pull request and the tag: what the version is as a whole, no accent.
+2. **`npm run release -- --finish --title "<English title>" --push`** runs the full gate (check, all the unit tests, the whole e2e) and the full balance report, heavy blocks included, **as information** (`local/workflow/full-vX.Y.Z.json`, compared with the previous version's; only a crashed block is listed), deletes only the folded fragments, commits and opens the pull request with the milestone.
+   - It waits for the machine's gate lock (the `gate` skill) and takes hours: start it in the background; `--workers 4` on a busy machine.
+   - `--no-balance` skips the report, loudly. `--skip-e2e` only for a cut that touches no code the e2e plays, and only with the owner's word: a cut has player lines, so it almost never does.
+   - A failed gate commits nothing: fix it on `main` by a landing, drop this cut, start again. Rerun after the commit and it only pushes.
+3. **Read the pull request's description** before landing it: it becomes the squash commit's body. `Carried: #…` lists the issues (never a `Closes`), `## Measured` holds the balance comparison, « Landed during the cut: » lists what reached `main` meanwhile. `gh pr edit <n> --body-file <file>` fixes it.
+4. **`npm run release -- --land`** waits for CI (check and the unit tests), takes the land lock, merges, waits for the tag, then sets the milestone and comments on each carried issue and closes the milestone.
 
 `--dry-run` on any stage prints every write and every GitHub call instead of doing it.
 
-## If the main checkout can't be touched
+## A cut that stopped
 
-Land by hand: `gh pr checks <n> --watch`, `gh pr merge <n> --squash --subject "vX.Y.Z: <title>" --body-file <file> --delete-branch`, `git fetch origin main:main` (only when `main` isn't checked out anywhere), wait for the tag `vX.Y.Z`, close the milestone.
+- **By the workflow:** its summary says where and how to resume; run it again. To drop the cut: `git push origin --delete release/vX.Y.Z`, close its pull request, run it again.
+- **The gate or CI went red:** a flake reruns (`gh run rerun`); a real failure is `main`'s and is fixed by a landing, after which the cut is dropped and started again, since its fragments changed.
+- **`--land` exits 11** (the rebase on a `main` that moved stopped on a conflict, often the changelog or a fragment): resolve it by hand on the branch (the `catch-up` skill), `git rebase --continue`, rerun `--land`. The workflow has no merge agent for it.
+- **`v… is no longer the next version`** (someone tagged by hand): nothing is renumbered. Drop the cut and start again.
+- **A landing arrives during the cut** and is not blocked. Its code is in the tagged commit, its player lines wait for the next version, and its fragment stays on `main`: the cut deleted only the folders it folded.
 
 ## After
 
-- Remove the release worktree: unlink its junctions first (`cmd /c rmdir ..\<checkout>-release-<topic>\node_modules`, the same for `local`; never a recursive delete through a junction), then `git worktree remove --force`, then `git branch -D feat/<topic>` (squash-merged, so git doesn't see it as merged).
-- `git worktree list` and `git branch --list 'feat/*' 'work/*'`: nothing of the feature is left.
-- Another feature in flight (a session's branch, the pipeline's issue) must catch up with the new version: say so to the owner, and what the version touched.
-- Start `npm run balance:main` in the background (it waits for the gate lock): the climb's « before » of every branch on that version, `local/workflow/main-vX.Y.Z-climb.json` (the `balance-ab` skill), and every route played, `main-vX.Y.Z-routes.json` (the workshop's « Simulate » compares with it). Since issue #178 every `integrate` of a sim change runs the climb and compares it with that file: skip it only when no branch on this version touches the sim. A change that landed with no version (tooling, docs) never starts it: the last version's base still holds.
-- A sim change: the balance ref is measured on `main` after the release, and pinned only when the owner says so (`vX.Y.Z: pin the … ref` is the one kind of commit made on `main`).
+- Remove the cut's worktree: unlink its junctions first (`cmd /c rmdir ..\<checkout>-cut\node_modules`, the same for `local`; never a recursive delete through a junction), then `git worktree remove --force`, then `git branch -D release/vX.Y.Z` (squash-merged, so git does not see it as merged).
+- A sim change in the version: the balance ref is measured on `main` after the cut and pinned only when the owner says so (`vX.Y.Z: pin the … ref` is the one kind of commit made on `main`).
 - A deploy is separate: the owner promotes a tag (Actions > Deploy to Netlify).
 
 ## Gotchas
 
-- **`release` refuses the feature** → it does not hold `origin/main`'s head: another version landed. Catch up and integrate again (the `catch-up` skill).
-- **The bump is not the one you expected** → it follows the fragments' headings: a line outside `## Corrections` makes a minor. Fix the fragment, not the version.
-- **`Closes #n` appears twice in the pull request** → `notes.md` lists it in two places. Once, under `## Summary`.
-- **`--land` stops after the merge** → the main checkout was dirty or on another branch and could not fast-forward. When the pull request is MERGED on GitHub it did not fail: finish the clean-up, never open a second landing.
-- **The gate goes red and nothing is committed** → as designed. Fix or rerun, then `--finish` again; rerun after the commit and it only pushes.
+- **`HEAD is not origin/main's head`** → a cut runs from a clean checkout of `origin/main`, not from a feature branch: `git switch --detach origin/main`.
+- **`A cut is already in flight`** → a `release/v*` branch is on origin. Finish it with `--land`, or drop a dead one (`git push origin --delete <branch>`).
+- **`Nothing to cut`** → no fragment on `main` has a player line. Landings with none wait for one.
+- **The bump is not the one you expected** → it follows the headings of the fragments on `main`: a line outside `## Corrections` makes a minor. The fix is a landing before the cut, not an edit on the cut's branch.
+- **`--land` stops after the merge** → the main checkout was dirty or on another branch and could not fast-forward. When the pull request is MERGED on GitHub it did not fail: finish the clean-up, never open a second cut.
+- **The workflow does not start from a branch** → a workflow file that is not on the default branch cannot be dispatched. Land it first; the first run is a dry run.
 - **A junction made from the Bash tool points nowhere** → Bash ate the backslashes. `cmd /c mklink /J` from PowerShell only (the `windows-shell` skill).
-- **Removing the release worktree emptied `node_modules` or `local`** → a recursive delete went through a junction. Unlink the junctions with `cmd /c rmdir` first, always.
-- **`git branch -d feat/<topic>` refuses** → the branch was squash-merged, so git does not see it as merged. `-D`, once the pull request shows MERGED.
+- **Removing the cut's worktree emptied `node_modules` or `local`** → a recursive delete went through a junction. Unlink the junctions with `cmd /c rmdir` first, always.
 - **A file was written in the main checkout, not the worktree** → a relative path resolved against the process's folder. Absolute paths.
-- **A tooling change started `balance:main`, or a version was cut for it** → a branch with no player line takes no version and no balance run: check the fragment is empty before stage 1.
 
 ## Check
 
-1. `gh pr view <n> --json state,mergedAt,title`: `MERGED`, titled `vX.Y.Z: <English title>` (the title alone when there is no version).
-2. `git fetch --tags`, then `git log -1 origin/main` is that commit and `git tag -l vX.Y.Z` prints the tag (no tag when there is no version).
-3. The milestone `vX.Y.Z` is closed, and each issue the version closes is closed once.
-4. `git worktree list` and `git branch --list 'feat/*' 'work/*'` show nothing of the feature; `node_modules` and `local` of the main checkout are still full.
+1. `gh pr view <n> --json state,mergedAt,title`: `MERGED`, titled `vX.Y.Z: <English title>`.
+2. `git fetch --tags`, then `git tag -l vX.Y.Z` prints the tag and `git log --oneline origin/main` holds the cut's squash commit.
+3. The milestone `vX.Y.Z` is closed, and each issue the pull request carried has it and a « Shipped in vX.Y.Z » comment.
+4. `release/next/` on `main` holds only what landed during or after the cut.
 5. The top entry of `src/ui/changelog.ts` on `main` is the version, in French, with no `<<TITLE>>` left.
+6. `git worktree list` and `git branch --list 'release/*'` show nothing of the cut; `node_modules` and `local` of the main checkout are still full.
 
 ## Version notes
 
-Last checked: 2026-11-30.
+Last checked: 2026-12-01.
 
-- CI on the pull request (check and the unit tests) takes about 10 min.
+- The full gate on runners takes about two hours of wall clock, then CI (about 10 minutes) and the land lock; the workflow's limit is 360 minutes.
+- The « Cut a version » workflow had not been dispatched on 2026-12-01: its first run is `dry_run=true`.
 - A version is `X.Y.Z` since 2026-11-28; a legacy `vNN` is `v0.NN.0`.

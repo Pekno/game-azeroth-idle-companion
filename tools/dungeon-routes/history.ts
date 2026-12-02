@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { compareVersions, normalizeVersion } from '../../src/version.ts';
 import type { Snapshot } from '../balance/report.ts';
@@ -9,7 +9,7 @@ import type { SimResult } from './simulate.ts';
  * What the workshop's « Simulate » shows besides the run it just played (the owner, 2026-11-24: « why don't I see previous
  * simulation »): the runs played before, kept per instance in local/dungeon-routes/sims.json (newest first, HISTORY_MAX an
  * instance), and the same route as main plays it, read from the balance report's `routes` block in the newest
- * local/workflow/main-v<X.Y.Z>-routes.json (`npm run balance:main`; the legacy main-vNN-routes.json is read as 0.NN.0).
+ * local/workflow/main-v<X.Y.Z>@<sha>-routes.json (`npm run balance:main`; the legacy main-v<X.Y.Z>-routes.json and main-vNN-routes.json, read as 0.NN.0, have no commit).
  */
 
 /** One simulation kept: when, whether it played the route being edited (else the world's), and its result. */
@@ -51,13 +51,14 @@ export function addHistory(file: string, entry: SimEntry): void {
   writeFileSync(file, `${JSON.stringify(all)}\n`);
 }
 
-/** The newest main-v<version>-*.json of `dir` holding the `routes` block (the highest version, then the fewest blocks). */
+/** The newest main-v<version>*.json of `dir` holding the `routes` block (the highest version, then the latest measured, then the fewest blocks). */
 export function mainRoutesFile(dir: string): string | null {
   if (!existsSync(dir)) return null;
   const best = readdirSync(dir)
     .map((f) => ({ f, p: parseMainBefore(f) }))
     .filter((x) => x.p?.blocks.includes('routes'))
-    .sort((a, b) => compareVersions(b.p!.version, a.p!.version) || a.p!.blocks.length - b.p!.blocks.length)[0];
+    .map((x) => ({ ...x, at: statSync(join(dir, x.f)).mtimeMs }))
+    .sort((a, b) => compareVersions(b.p!.version, a.p!.version) || b.at - a.at || a.p!.blocks.length - b.p!.blocks.length)[0];
   return best ? join(dir, best.f) : null;
 }
 

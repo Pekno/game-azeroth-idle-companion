@@ -190,7 +190,7 @@ export const reportBranch = (body: string): string | null => /<!-- spike-branch:
 /** A comment that moves an issue on: a hand-off of any stage, a decision, or a command of the owner's. */
 function moves(c: IssueComment, owner: string): boolean {
   const b = c.body.trimStart();
-  if (/^<!-- pipe:(spec|plan|build|review|qa|release|merge|decide) -->/.test(b)) return true;
+  if (/^<!-- pipe:(spec|plan|build|review|qa|land|release|merge|decide) -->/.test(b)) return true;
   return c.author === owner && /^\/(go|redo|stop)\b/.test(b);
 }
 

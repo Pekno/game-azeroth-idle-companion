@@ -23,8 +23,9 @@ The diff opens with the list of every file the change touches. A generated file 
 6. **The save:** a new saved field has its sanitizer in `src/save/sanitize/` and a test in `tests/unit/save/`.
 7. **Tests:** new behaviour has a unit test in the diff. A test that was weakened or deleted to pass is a finding. A test's name is not proof: read its assertions, and report one that asserts less than the behaviour its name claims, or nothing the change could break.
 8. **Docs and fragment:** a change to gameplay, balance, UI structure or the save updates its page in `docs/`, and the work's fragment, `release/next/pipe-<issue>/changelog.md`, exists (the pipeline names that folder after the issue: a plan that names another is out of date on this point, not the diff) (French, what the player sees; empty when nothing shows) with a `notes.md`.
-9. **Nothing forbidden:** no edit to `src/ui/changelog.ts`, `prototype/`, `.github/`; no invented zone, item or picture; no file under `local/`.
-10. **Obvious bugs** in the changed lines: a wrong condition, an off-by-one, a value never read, an unhandled `undefined`. Only when you can name the input that breaks it.
+9. **The level:** the fragment's heading matches the plan's `LEVEL:` (`## Corrections` fix, `## Changements` minor, empty none), and the diff earns it: the brief names the classic errors (a balance change made on purpose filed as a fix, an empty fragment when the player sees a change, player lines at level none). The levels' tests are in the brief.
+10. **Nothing forbidden:** no edit to `src/ui/changelog.ts`, `prototype/`, `.github/`; no invented zone, item or picture; no file under `local/`.
+11. **Obvious bugs** in the changed lines: a wrong condition, an off-by-one, a value never read, an unhandled `undefined`. Only when you can name the input that breaks it.
 
 ## Your review
 
