@@ -88,6 +88,7 @@ export const SCOPE: readonly ScopeRule[] = [
       'src/ui/hud.ts',
       'src/ui/kit.ts',
       'src/ui/menubar.ts',
+      'src/ui/cast-end.ts',
       'src/ui/types.ts',
       'src/ui/windows.ts',
       'src/ui/frame.ts',

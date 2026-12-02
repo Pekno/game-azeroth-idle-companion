@@ -78,7 +78,7 @@ describe('a partner eats from their own stock', () => {
   it('a resumed save starts every partner full and does not throw', () => {
     const { g } = zoneGroup();
     const again = new Game({ content: CONTENT, seed: 3, save: toSave(g.player, outingSave(g)) });
-    for (const m of again.group) expect(m.stock).toBeUndefined();
+    for (const m of again.group) expect(mateStock(m)).toEqual({ food: CONFIG.supplies.max, drink: CONFIG.supplies.max });
     expect(() => simulate(again, 5 * MIN, OFFLINE_PILOT)).not.toThrow();
   });
 

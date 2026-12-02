@@ -11,6 +11,7 @@
 ## Open
 
 - Steps 3, 4 and 8 (the rez lines' import, the crit tables) and the docs for them.
+- A party fighter already faces their own unit's target (`ownFoe` in `render/combat.ts` reads `Unit.target`), so no change was needed there.
 - A party member's cast pose is not cut by an interrupt, and the hero's zone casts (posture, conjuring) show no end flash: only fight casts do.
 
 ## Measured
