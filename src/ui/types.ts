@@ -1,3 +1,4 @@
+import type { TipState } from './tips-model.ts';
 import type { BookTab } from './spellbook-model.ts';
 import type { SortState } from './sort.ts';
 import type { CraftId, QuestDef } from '../content/types.ts';
@@ -199,6 +200,8 @@ export interface App {
   game: Game;
   ui: UiState;
   view: ViewState;
+  /** The tutorial tips' scheduler (ui/tips-model.ts). */
+  tips: TipState;
   /** The only way the UI changes the game. */
   send: (c: Command) => unknown;
 }
