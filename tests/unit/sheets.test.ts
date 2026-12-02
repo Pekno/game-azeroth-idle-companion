@@ -6,6 +6,7 @@ import { npcRaceIds, npcSheetKeys } from '../../src/assets/npc-sheets.ts';
 import { GZ, LW, STAGE_W } from '../../src/render/stage.ts';
 import { LANDMARK_MID } from '../../src/render/scene.ts';
 import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraInfo, glueSceneOf, heroSheetKey, initSheets, initGlueInfo, riderSheetKey, type GlueInfo, type TownInfo } from '../../src/assets/sheets.ts';
+import { glueInfoOf, type GlueScene } from '../../tools/bake-models/glues.ts';
 import { scaleMarks } from '../../tools/bake-models/town.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
@@ -635,6 +636,18 @@ describe('glue sheets', () => {
   const files = (existsSync(join(DIR, 'glues')) ? readdirSync(join(DIR, 'glues')) : []).filter((f) => f.endsWith('.png')).sort();
   const sheet = JSON.parse(readFileSync(join(DIR, 'glues.json'), 'utf8')) as { races: Record<string, string>; scenes: Record<string, GlueInfo> };
   const config = JSON.parse(readFileSync(join('tools', 'bake-models', 'glues.json'), 'utf8')) as { races: Record<string, string>; scenes: Record<string, { m2: string; marks: Record<string, unknown> }> };
+
+  it('glueInfoOf gives the size, the marks and the hero point of a scene’s config', () => {
+    const scenes = JSON.parse(readFileSync(join('tools', 'bake-models', 'glues.json'), 'utf8')).scenes as Record<string, GlueScene>;
+    for (const [name, def] of Object.entries(scenes)) {
+      const info = glueInfoOf(def);
+      expect(info.w, name).toBe(504);
+      expect(info.h, name).toBe(216);
+      expect(info.marks, name).toEqual(def.marks);
+      expect('hero' in info, name).toBe(!!def.hero);
+      if (def.hero) expect(info.hero, name).toEqual(def.hero);
+    }
+  });
 
   it('are exactly the scenes of glues.json and of the bake’s config, with the names the game loads', () => {
     for (const f of files) expect(f, f).toMatch(/^(mainmenu|ui_[a-z]+)\.png$/);
