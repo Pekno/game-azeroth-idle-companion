@@ -28,6 +28,21 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.196.1',
+    date: '2026-12-02',
+    title: 'Les nouveautés de la 0.196.0 enfin en jeu : Peur, patrouilles, armes et quêtes',
+    sections: [
+      {
+        head: 'Corrections',
+        items: [
+          'Les nouveautés annoncées en 0.196.0 sont maintenant vraiment en jeu : la Peur du démoniste (niveaux 8, 32 et 56), les vraies patrouilles des donjons et des raids sur leur chemin, les monstres avec leurs armes en main et les quêtes de Classic revenues.',
+          'Tactical Mastery (guerrier) et Spirit of Redemption (prêtre) ont maintenant leur effet.',
+          'Ragnaros lance Elemental Fire et Onyxia ses souffles en vol.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.196.0',
     date: '2026-12-01',
     title: 'Monstres en fuite, Peur du démoniste et vraies patrouilles',
