@@ -360,6 +360,18 @@ describe('town sheets', () => {
     }
   });
 
+  it('keep the trainers and registrars that were too wide within a scene canvas (504 px), as baked', () => {
+    // #22: the dwarf barracks (756 px), the tauren shaman tent (616) and druid tent (724) were swapped for smaller client buildings.
+    for (const key of ['dwarf.trainer', 'dwarfWet.trainer', 'tauren.trainer', 'tauren.registrar']) expect(info[key].w, key).toBeLessThanOrEqual(504);
+  });
+
+  it('give the Horde styles a flight master’s perch of their own, not one model for all three', () => {
+    // #22: Orgrimmar's wind rider tower for the orc, the Barrens' roost for the tauren, a wind rider's nest for the goblin.
+    const pieces = config.styles as unknown as Record<string, Record<string, { m2?: string; wmo?: string }>>;
+    const model = (style: string) => pieces[style].flight.m2 ?? pieces[style].flight.wmo;
+    expect(new Set(['orc', 'tauren', 'goblin'].map(model)).size).toBe(3);
+  });
+
   it('scaleMarks multiplies a piece’s marks by its own scale', () => {
     const marks = { door: [11, 21, 12, 20], perch: [31, 11], windows: [[5, 6, 4, 3], [9, 9, 1, 1]], custom: [7, 7] };
     expect(scaleMarks(marks, 1)).toEqual(marks);
