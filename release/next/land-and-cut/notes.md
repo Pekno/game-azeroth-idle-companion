@@ -29,5 +29,6 @@
 
 ## Measured
 
-- Unit suite: 5,711 tests in 345 files: 5,709 pass and 2 fail, the 2 of `tests/unit/dungeon-routes.test.ts` (Ragefire Chasm) that already fail on `origin/main`; `npm run check` passes.
+- The gate, on GitHub's runners (`GATE_FANOUT=1 npm run integrate`, 2026-12-02): check, 4 shards of the unit tests and 3 of the whole e2e, all green, in 431 s.
+- On the owner's PC the unit suite is 5,709 of 5,711: the 2 that fail are the Ragefire Chasm tests of `tests/unit/dungeon-routes.test.ts`, which compare the committed `world.json` with what the importer builds from the dump. They fail on `origin/main` too: v0.196.0's importer gives creatures their weapons (`equip`) and the world's re-import is still a hand step (#139, #37, #19, #9). A runner has no dump and skips them. Until that import, a local `integrate` stops on them: run its gate on the runners (`GATE_FANOUT=1`).
 - Lines of the eight code steps (`git diff --shortstat origin/main..ce3ae59`): 51 files changed, 4381 insertions(+), 3118 deletions(-) (the new code and its tests included).
