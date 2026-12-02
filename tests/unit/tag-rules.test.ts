@@ -210,6 +210,8 @@ describe('a greedy one', () => {
     const pl = g.rolls[0].plan.find((p) => p.name === 'Gratteux')!;
     expect(pl.greedy).toBe(true);
     expect(pl.usable).toBe(true);
+    // (The draw that Needs whatever their mastery: a piece that is no upgrade is Needed only as often as they know no better, loot.ts.)
+    pl.u = 0;
     g.rolls[0].t = pl.at;
     g.takeEvents();
     rollsStep(g, 0);

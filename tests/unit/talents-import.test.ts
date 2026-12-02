@@ -82,7 +82,8 @@ describe('the talent trees of the world', () => {
 
   it('mark what the game has no mechanic for, and the unwritten ones as « other »', () => {
     expect(named('Voleur', 'Improved Sap')).toMatchObject({ fx: [], none: ['noSpell'] });
-    expect(named('Guerrier', 'Tactical Mastery')).toMatchObject({ fx: [], none: ['other'] });
+    expect(named('Guerrier', 'Tactical Mastery')).toMatchObject({ fx: [{ k: 'script', id: 'warrior.tacticalMastery', v: [5, 10, 15, 20, 25] }] });
+    expect(named('Prêtre', 'Spirit of Redemption')).toMatchObject({ fx: [{ k: 'script', id: 'priest.spiritOfRedemption', v: [1] }] });
     const codes = new Set(talents.flatMap((t) => t.none ?? []));
     expect([...codes].sort()).toEqual(['dispelResist', 'moveSpeed', 'noSpell', 'other', 'pushback', 'radius', 'range', 'stealth']);
   });
@@ -184,9 +185,9 @@ describe('the talent trees of the world', () => {
   });
 
   it('leave an active talent the strict parse cannot play as a pending one, without a line', () => {
-    // (The class lanes gave nearly all of them a line, Moonkin Form since the talent data: the two left are marked with their reason.)
+    // (The class lanes gave nearly all of them a line, Moonkin Form since the talent data: the one left is marked with its reason.)
     const left = talents.filter((t) => !t.line && t.ranks.length === 1 && CONTENT.spells[t.ranks[0]] === undefined && t.none?.includes('other')).map((t) => t.name);
-    expect(left.sort()).toEqual(['Lightwell', 'Spirit of Redemption']);
+    expect(left.sort()).toEqual(['Lightwell']);
   });
 });
 

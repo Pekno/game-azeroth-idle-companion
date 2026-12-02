@@ -529,11 +529,6 @@
           "why": "a phase by time with summons and an untargetable state, done through code"
         },
         {
-          "what": "Elemental Fire aura (procs on melee damage) and Melt Weapon aura applied at reset",
-          "spell": 20563,
-          "why": "auras applied at reset by code"
-        },
-        {
           "what": "Sons of Flame cast Double Attack and Lava Shield; Flames of Ragnaros cast Intense Heat",
           "spell": 21155,
           "why": "spells cast by other creatures of the fight"
@@ -551,6 +546,18 @@
           "what": "Lava Burst Randomizer (21908): first at 20-20 s, then every 5-25 s, on self",
           "spell": 21908,
           "why": "models nothing the fight plays (the importer refused it); upper bound is a guess by the script author. After each emerge the first cast is 5-25 s"
+        }
+      ],
+      "scripted": [
+        {
+          "spell": 20563,
+          "name": "Elemental Fire",
+          "why": "the Elemental Fire aura that procs on melee damage, applied at reset by code (boss_ragnaros.cpp)"
+        },
+        {
+          "spell": 20564,
+          "name": "Elemental Fire",
+          "why": "the Elemental Fire aura that procs on melee damage, applied at reset by code (boss_ragnaros.cpp)"
         }
       ]
     },

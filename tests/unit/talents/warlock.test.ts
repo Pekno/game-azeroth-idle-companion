@@ -485,14 +485,16 @@ describe('the suggested builds', () => {
       expect(bar.length, `variant ${v}`).toBeLessThanOrEqual(10);
       expect(bar[bar.length - 1], `variant ${v}`).toBe('Shadow Bolt');
       // (Banish took the slot of Dark Pact in the first build and of Demon Skin in the two others: the bar holds ten lines, the owner's loose adds, 2026-11-24.)
-      for (const line of ['Corruption', 'Curse of Agony', 'Life Tap', 'Drain Life', 'Death Coil', 'Create Soulstone', 'Banish', ...(v === 0 ? ['Demon Skin'] : [])]) expect(bar, `variant ${v}`).toContain(line);
+      // (Fear took Death Coil's slot, issue #139: Death Coil is each build's eleventh line, which the bar cuts.)
+      expect(bar, `variant ${v}`).not.toContain('Death Coil');
+      for (const line of ['Corruption', 'Curse of Agony', 'Life Tap', 'Drain Life', 'Fear', 'Create Soulstone', 'Banish', ...(v === 0 ? ['Demon Skin'] : [])]) expect(bar, `variant ${v}`).toContain(line);
     });
     // The talents' lines come in with their talent, in the order of the bar.
     const v0: Record<number, number> = {};
     for (const id of buildPoints(CONTENT, CLS, 'dps', 0)) v0[id] = (v0[id] ?? 0) + 1;
     expect(buildLines(CONTENT, CLS, 'dps', v0, 0).slice(0, 6)).toEqual(['Create Soulstone', 'Demon Skin', 'Banish', 'Life Tap', 'Curse of Agony', 'Siphon Life']);
-    // A warlock with no talent line plays the nine lines of before the trees and Banish, in their order.
-    expect(rotationOf(CONTENT, CLS, 'dps')).toEqual(['Create Soulstone', 'Demon Skin', 'Banish', 'Life Tap', 'Curse of Agony', 'Corruption', 'Immolate', 'Death Coil', 'Drain Life', 'Shadow Bolt']);
+    // A warlock with no talent line plays the nine lines of before the trees and Banish, in their order, Fear in Death Coil's place (issue #139).
+    expect(rotationOf(CONTENT, CLS, 'dps')).toEqual(['Create Soulstone', 'Demon Skin', 'Banish', 'Life Tap', 'Curse of Agony', 'Corruption', 'Immolate', 'Fear', 'Drain Life', 'Shadow Bolt']);
     expect(rotationOf(CONTENT, CLS, 'dps')).not.toContain('Siphon Life');
   });
 

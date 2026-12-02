@@ -56,7 +56,13 @@ test('sprite workshop', async ({ page }) => {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/11-workshop-assets.png` });
   await page.fill('#tab-assets .as-q', 'npc:46');
-  await expect(page.locator('#tab-assets .as-grid .cell')).toHaveCount(1);
+  // One creature, a cell for each of its looks (its models, in its weapons: issue #19).
+  const looks = page.locator('#tab-assets .as-grid .cell');
+  await expect.poll(() => looks.count()).toBeLessThan(10);
+  await expect(looks.first()).toBeVisible();
+  const names = await looks.allTextContents();
+  expect(names.length).toBeLessThan(10);
+  for (const t of names) expect(t).toContain('Murloc Forager');
   await page.fill('#tab-assets .as-q', 'copper vein');
   await expect(page.locator('#tab-assets .as-grid .cell').first()).toBeVisible();
 

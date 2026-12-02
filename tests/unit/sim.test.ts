@@ -451,13 +451,13 @@ describe('dungeon', () => {
     expect(g.player.rep).toBeGreaterThan(rep + CONFIG.dungeon.clearRep - 0.3);
   });
 
-  it('the Deadmines follow their stored map: a start, eight bosses and forty-seven packs, the chest after the last boss, every node on one of its floors', () => {
+  it('the Deadmines follow their stored map: a start, eight bosses and forty-four packs, the chest after the last boss, every node on one of its floors', () => {
     const m = layoutOf(DEADMINES, 1);
     // Stored: the seed only paints the map's noise.
     expect(layoutOf(DEADMINES, 99).route).toEqual(m.route);
     const count = (t: string) => m.route.filter((n) => n.t === t).length;
-    // The owner's hand-drawn route (issue #231): 8 bosses and 50 packs, 47 since Mr. Smite, Captain Greenskin and Edwin VanCleef fight beside the monsters CMaNGOS links to them (their steps hold nothing else).
-    expect([count('start'), count('pack'), count('boss'), count('chest')]).toEqual([1, 47, 8, 1]);
+    // The owner's hand-drawn route (issue #231): 8 bosses and 50 packs, 47 since Mr. Smite, Captain Greenskin and Edwin VanCleef fight beside the monsters CMaNGOS links to them (their steps hold nothing else), 44 since the real patrols (issue #37, re-import of 2026-12-02) walk their paths and no step pulls them.
+    expect([count('start'), count('pack'), count('boss'), count('chest')]).toEqual([1, 44, 8, 1]);
     expect(m.route[0].t).toBe('start');
     expect(m.route[m.route.length - 1].t).toBe('chest');
     expect(m.route[m.route.length - 2]).toMatchObject({ t: 'boss', last: true });

@@ -4,7 +4,8 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { contentWith } from './helpers/area.ts';
 import { conditionOf, creatureUnit, focusFoe, pickTarget, type Fight, type Resolved, type Unit } from '../../src/sim/combat/index.ts';
 import { creatureNamed, fightOf, hero, mate, rankOf } from './helpers/combat.ts';
-import { CONTENT, saveWith } from './helpers/content.ts';
+import { CONTENT, saveWith, trainedSave } from './helpers/content.ts';
+import { barSlots, rotationOf } from '../../src/sim/bar.ts';
 import { Game } from '../../src/sim/game.ts';
 import { simulate } from '../../src/sim/headless.ts';
 
@@ -299,4 +300,38 @@ describe('a feared monster never runs forever', () => {
     const r = run(7, 3_600_000);
     expect(r.stuck).toEqual([]);
   }, 60_000);
+});
+
+describe('Fear in the world (the import of #139)', () => {
+  const lines = CONTENT.classSpells['Démoniste']!.lines;
+  const fearLine = lines.find((l) => l.line === 'Fear')!;
+
+  it('has the three ranks of the dump, at levels 8, 32 and 56', () => {
+    expect(fearLine.ranks.map((r) => [r.id, r.level])).toEqual([[5782, 8], [6213, 32], [6215, 56]]);
+  });
+
+  it('gives the real Fear the fear condition', () => {
+    expect(conditionOf(CONTENT.spells[5782])).toBe('fear');
+    expect(conditionOf(CONTENT.spells[6215])).toBe('fear');
+  });
+
+  it('puts Fear in the place Death Coil had on the default warlock bar, and no Death Coil in the ten', () => {
+    const rot = rotationOf(CONTENT, 'Démoniste', 'dps');
+    expect(rot).toContain('Fear');
+    expect(rot).not.toContain('Death Coil');
+    expect(rot.indexOf('Fear')).toBe(rot.indexOf('Drain Life') - 1);
+  });
+
+  it('greys the Fear slot at level 7 and learns it at 8', () => {
+    const at = (level: number) => barSlots(CONTENT, 'Démoniste', 'dps', level).find((x) => x.line.line === 'Fear')!;
+    expect(at(7).learned).toBe(false);
+    expect(at(7).learnLevel).toBe(8);
+    expect(at(8).learned).toBe(true);
+  });
+
+  it('leaves a hand-arranged bar as the player made it', () => {
+    const bar = ['Shadow Bolt', 'Death Coil', null, 'Corruption'];
+    const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Démoniste' }), level: 40, bar } });
+    expect(g.player.bar).toEqual(bar);
+  });
 });

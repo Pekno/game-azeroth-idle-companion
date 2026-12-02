@@ -361,7 +361,8 @@ describe('a disarmed player fights with their fists, a disarmed creature waits',
     const u = mate('Guerrier', 60, 'dps', 'W');
     const main = u.stats.mainHand!;
     const off = u.stats.offHand;
-    expect(main.speedMs).not.toBe(CONFIG.combat.unarmed.speed * 1000);
+    // (The weapon is no fist: its damage, since the weapon the world draws them may swing at the fists' speed.)
+    expect(main).not.toEqual({ min: CONFIG.combat.unarmed.min, max: CONFIG.combat.unarmed.max, speedMs: CONFIG.combat.unarmed.speed * 1000 });
     u.auras.push({ kind: 'disarm', amount: 0, stacks: 1, until: 6000, spell: drop } as Unit['auras'][number]);
     recompute(u);
     expect(u.stats.mainHand).toEqual({ min: CONFIG.combat.unarmed.min, max: CONFIG.combat.unarmed.max, speedMs: CONFIG.combat.unarmed.speed * 1000 });

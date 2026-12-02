@@ -9,8 +9,6 @@ export const PENDING_TALENTS: ReadonlySet<string> = new Set<string>();
 
 /** The reason of a talent whose code is `other`, in the sentence that finishes « Sans effet dans ce jeu : … ». */
 export const TALENT_WHY: Readonly<Record<string, string>> = {
-  'Tactical Mastery': 'la rage n’est jamais vidée quand tu changes de posture',
-  'Spirit of Redemption': 'il n’y a pas d’esprit après la mort : un personnage qui tombe est hors du combat',
   'Lightwell': 'le combat n’a pas d’objet sur lequel le groupe puisse cliquer',
 };
 
@@ -55,10 +53,8 @@ export const TALENT_WHAT: Readonly<Record<string, string>> = {
   'Pathfinding': 'Augmente la vitesse que te donnent les Aspects du guépard et de la meute.',
   'Pursuit of Justice': 'Augmente ta vitesse de déplacement.',
   'Shadow Reach': 'Augmente la portée de tes sorts d’Ombre.',
-  'Spirit of Redemption': 'Quand tu meurs, tu prends la forme d’un esprit pendant quelques secondes : tu peux soigner sans dépenser de mana.',
   'Spiritual Focus': 'Te donne une chance de ne pas être retardé quand tu subis des dégâts en lançant Éclair lumineux ou Lumière sacrée.',
   'Storm Reach': 'Augmente la portée d’Éclair et de Chaîne d’éclairs.',
-  'Tactical Mastery': 'Tu conserves une partie de ta rage quand tu changes de posture.',
   'Totemic Mastery': 'Tes totems agissent sur une zone plus large.',
   'Trap Mastery': 'Réduit les chances que tes pièges soient résistés.',
 };

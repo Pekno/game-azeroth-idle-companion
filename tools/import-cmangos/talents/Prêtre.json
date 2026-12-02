@@ -8,6 +8,6 @@
   "14901:1": {"name":"Spiritual Guidance","fx":[{"k":"script","id":"priest.spiritualGuidanceHealing","v":"e1"}]},
   "15259:2": {"name":"Darkness","none":"noSpell","why":"the modifier of op 0 (damage) over family 6 mask 524288 meets no spell line of Prêtre"},
   "18551:0": {"name":"Mental Strength","fx":[{"k":"script","id":"priest.mentalStrength","v":"e0"}]},
-  "20711:0": {"name":"Spirit of Redemption","none":"other","why":"a dying priest keeps healing for 15 s as a spirit: the fight has no ghost state, a unit that falls is out"},
+  "20711:0": {"name":"Spirit of Redemption","fx":[{"k":"script","id":"priest.spiritOfRedemption","v":[1]}]},
   "27811:0": {"name":"Blessed Recovery","fx":[{"k":"script","id":"priest.blessedRecovery","v":"e0","spell":[27813,27817,27818]}]}
 }

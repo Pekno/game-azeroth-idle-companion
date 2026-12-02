@@ -25,7 +25,7 @@ const BEFORE: Record<string, Record<string, string[]>> = {
   Paladin: { tank: ['Righteous Fury', 'Blessing of Might', 'Seal of Righteousness', 'Lay on Hands', 'Blessing of Protection', 'Holy Light', 'Judgement', 'Hammer of Justice', 'Flash of Light'], dps: ['Blessing of Might', 'Seal of Righteousness', 'Lay on Hands', 'Blessing of Protection', 'Hammer of Wrath', 'Judgement', 'Hammer of Justice', 'Flash of Light'] },
   Voleur: { dps: ['Garrote', 'Cheap Shot', 'Slice and Dice', 'Evasion', 'Eviscerate', 'Rupture', 'Kick', 'Kidney Shot', 'Sinister Strike', 'Feint'] },
   Mage: { dps: ['Arcane Intellect', 'Evocation', 'Polymorph', 'Counterspell', 'Frost Nova', 'Cone of Cold', 'Blizzard', 'Arcane Explosion', 'Fire Blast', 'Frostbolt'] },
-  Démoniste: { dps: ['Create Soulstone', 'Demon Skin', 'Banish', 'Life Tap', 'Curse of Agony', 'Corruption', 'Immolate', 'Death Coil', 'Drain Life', 'Shadow Bolt'] },
+  Démoniste: { dps: ['Create Soulstone', 'Demon Skin', 'Banish', 'Life Tap', 'Curse of Agony', 'Corruption', 'Immolate', 'Fear', 'Drain Life', 'Shadow Bolt'] },
 };
 
 const ranksAt = (cls: ClassId, role: Role, variant: number, points: number): Record<number, number> => {
@@ -195,7 +195,7 @@ describe('who plays what', () => {
       const lock = full('Démoniste', 'dps', v);
       expect(lock[0]).toBe('Create Soulstone');
       expect(lock[lock.length - 1]).toBe('Shadow Bolt');
-      expect(lock).toContain('Death Coil');
+      expect(lock).toContain('Fear');
     }
     for (const v of [0, 1]) expect(full('Voleur', 'dps', v)).toContain('Sinister Strike');
     expect(full('Guerrier', 'dps', 0)).toContain('Mortal Strike');

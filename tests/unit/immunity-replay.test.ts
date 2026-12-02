@@ -17,7 +17,15 @@ const bare = (name: string): CreatureDef => {
   const { mechImmune: _m, schoolImmune: _s, ...rest } = creatureNamed(name);
   return rest as CreatureDef;
 };
-const foe = (name: string, level: number, id: string): Unit => creatureUnit(CONTENT, bare(name), level, { id });
+/**
+ * `noFlight` also takes off its flight: a creature that flees (CreatureDef.flee, at 15 % life for most) is `away` while it runs, and an away unit is
+ * immune to everything (damageImmune), so a fight that reaches the flight records `immune` for the blows that land on it. Cookie of the Deadmines
+ * reaches it since the re-import of 2026-12-02 moved the mates' gear (the world has 39 more items); the other fights never flee, and keep theirs.
+ */
+const foe = (name: string, level: number, id: string, noFlight = false): Unit => {
+  const { flee: _f, ...unflying } = bare(name);
+  return creatureUnit(CONTENT, noFlight ? (unflying as CreatureDef) : bare(name), level, { id });
+};
 const group = (level: number, n: number): Unit[] => {
   const kinds: Array<[string, 'tank' | 'heal' | 'dps']> = [['Guerrier', 'tank'], ['Prêtre', 'heal'], ['Mage', 'dps'], ['Voleur', 'dps'], ['Chasseur', 'dps'], ['Démoniste', 'dps'], ['Paladin', 'heal'], ['Chaman', 'heal']];
   return Array.from({ length: n }, (_, i) => mate(kinds[i % kinds.length][0], level, kinds[i % kinds.length][1], `p${i}`));
@@ -32,7 +40,7 @@ interface Setup { name: string; seed: number; ms: number; build(): { party: Unit
 
 const SETUPS: Setup[] = [
   { name: 'zone: a Guerrier and a Mage against two Defias Pillagers', seed: 11, ms: 120_000, build: () => ({ party: [hero('Guerrier', 14), mate('Mage', 14, 'dps', 'Zed')], foes: [foe('Defias Pillager', 14, 'f0'), foe('Defias Pillager', 14, 'f1')] }) },
-  { name: "Deadmines: five against Rhahk'Zor and Cookie", seed: 12, ms: 180_000, build: () => ({ party: group(20, 5), foes: [foe("Rhahk'Zor", 19, 'f0'), foe('Cookie', 20, 'f1')] }) },
+  { name: "Deadmines: five against Rhahk'Zor and Cookie", seed: 12, ms: 180_000, build: () => ({ party: group(20, 5), foes: [foe("Rhahk'Zor", 19, 'f0'), foe('Cookie', 20, 'f1', true)] }) },
   // (In the two raid fights a priest heals in the paladin's seat: the paladin's Blessing of Protection, a real immunity since the talent data, would land on a
   // hurt friend, and a druid's Faerie Fire lays the core's dispel immunities on its target.)
   { name: 'Molten Core: twelve against Baron Geddon', seed: 13, ms: 120_000, build: () => ({ party: noPaladin(group(60, 12)), foes: [foe('Baron Geddon', 63, 'f0')] }) },
@@ -52,9 +60,10 @@ const SETUPS: Setup[] = [
 // (Moved on 2026-11-15, the raid walls, issues #14 and #156: a creature's melee counts its attack power once, so the Pillager fights deal other blows on the same stream; the druid's cat plays its form's passive; the three boss fights also follow the forms' passives, the areas' reach and the cones' angles.)
 const PINNED: Record<string, [number, number, number]> = {
   'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
-  "Deadmines: five against Rhahk'Zor and Cookie": [413, 3862235609, -237281379],
-  'Molten Core: twelve against Baron Geddon': [1394, 2997147806, -159102287],
-  "Zul'Gurub: ten against Bloodlord Mandokir": [1145, 1252256219, 390308790],
+  // (Moved on 2026-12-02, the re-import of the world (39 more items, 51 more creatures, the patrols, Elemental Fire and Onyxia's breaths as scripted spells): the mates' gear and the raid fights moved with it (the raids again once the patrols had real paths); the zone and the nine class fights did not. The Deadmines' Cookie no longer flees in it: see `foe`.)
+  "Deadmines: five against Rhahk'Zor and Cookie": [424, 4283582917, -805175852],
+  'Molten Core: twelve against Baron Geddon': [1318, 467251231, 1048204156],
+  "Zul'Gurub: ten against Bloodlord Mandokir": [1262, 3105717462, -561232865],
   'Guerrier at 30 against a Defias Pillager': [33, 3063778354, 376070902],
   'Mage at 30 against a Defias Pillager': [25, 3558936484, 440012100],
   'Prêtre at 30 against a Defias Pillager': [21, 2824800972, 440012101],

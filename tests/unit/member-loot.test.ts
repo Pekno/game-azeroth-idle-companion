@@ -194,7 +194,7 @@ describe('the curve of a member’s item level', () => {
   });
 
   it('a member who levels fast catches up, and a night away is caught up too', () => {
-    const g = guildOnly([dressedMember('Bond', 'dps', 'Voleur', { level: 30 }), dressedMember('Absent', 'dps', 'Mage', { level: 30 })], 7); // (seed 7: the v120 world's quest gear moved the draws, and the authored dungeon routes' items (issue #231) again; at 5 and 6 the absent one was already ahead of the curve)
+    const g = guildOnly([dressedMember('Bond', 'dps', 'Voleur', { level: 30 }), dressedMember('Absent', 'dps', 'Mage', { level: 30 })], 9); // (seed 9 since the 2026-12-02 re-import, whose 39 more items moved the draws: at 7 and 8 the absent one was already ahead of the curve; seed 7 before: the v120 world's quest gear moved the draws, and the authored dungeon routes' items (issue #231) again; at 5 and 6 the absent one was already ahead of the curve)
     const [a, b] = [g.member('Bond')!, g.member('Absent')!];
     live(g, 4 * H);
     expect(ratio(a)).toBeGreaterThan(0.8);

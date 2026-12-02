@@ -1255,8 +1255,7 @@ describe('the class-dedicated lines of the committed config, and the weapon pois
     expect(lineOf('Chasseur', 'Feign Death')).toEqual(['Feign Death', 'Feindre la mort']);
     expect(lineOf('Mage', 'Polymorph')).toEqual(['Polymorph', 'Métamorphose']);
     expect(lineOf('Druide', 'Innervate')).toEqual(['Innervate', 'Innervation']);
-    const all = Object.values(REAL.classSpells!).flat().map((l) => l[0]);
-    expect(all).not.toContain('Fear');
+    expect(lineOf('Démoniste', 'Fear')).toEqual(['Fear', 'Peur']);
     // The rogue's other three trainer poisons (#11): from the trainer through the chain, no pin.
     expect(lineOf('Voleur', 'Crippling Poison')).toEqual(['Crippling Poison', 'Poison affaiblissant']);
     expect(lineOf('Voleur', 'Mind-numbing Poison')).toEqual(['Mind-numbing Poison', 'Poison de distraction mentale']);

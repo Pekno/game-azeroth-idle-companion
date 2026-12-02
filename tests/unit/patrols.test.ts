@@ -196,8 +196,11 @@ describe('a real patrol in a run', () => {
 
   it('a dungeon with no patrols never plans one, and a group with no trait gets its slots as a disconnection on a boss', () => {
     let seen = 0;
+    // (The real Deadmines have 25 patrols since the re-import of 2026-12-02: the copy has none.)
+    const content = cloneContent();
+    dungeonById(content, DEADMINES).patrols = [];
     for (let seed = 0; seed < 120; seed++) {
-      const { r } = groupOf(CONTENT, seed);
+      const { r } = groupOf(content, seed);
       for (const x of r.incidents) {
         seen++;
         expect(x.inc).toBe('dc');
@@ -349,7 +352,9 @@ describe('an incident slot whose kind no longer fits', () => {
   });
 
   it('leaves no played slot behind when nothing fits', () => {
-    const { g, r } = groupOf(cloneContent(), 3);
+    const content = cloneContent();
+    dungeonById(content, DEADMINES).patrols = []; // (the real Deadmines' patrols would fit)
+    const { g, r } = groupOf(content, 3);
     for (const m of r.mates) m.traits = [];
     planGear(r);
     r.mates = r.mates.filter((m) => m.me);

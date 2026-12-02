@@ -305,8 +305,14 @@ describe('the sentences: what the game does not play', () => {
     expect(text('Moonkin Form', 1)).toContain('Forme de sélénien');
   });
 
+  it('Tactical Mastery and Spirit of Redemption play a script now: no grey line, their own sentences', () => {
+    expect(noMechanicLine(named('Tactical Mastery'))).toBeNull();
+    expect(noMechanicLine(named('Spirit of Redemption'))).toBeNull();
+    expect(text('Tactical Mastery', 5)).toContain('Tu conserves jusqu’à 25 points de rage');
+    expect(text('Spirit of Redemption', 1)).toContain('tu deviens un esprit pendant 15 s');
+  });
+
   it('the reasons of the talents coded « other » are their own', () => {
-    expect(noMechanicLine(named('Tactical Mastery'))).toBe('Sans effet dans ce jeu : la rage n’est jamais vidée quand tu changes de posture.');
-    expect(noMechanicLine(named('Spirit of Redemption'))).toContain('un personnage qui tombe est hors du combat');
+    expect(noMechanicLine(named('Lightwell'))).toContain('le combat n’a pas d’objet');
   });
 });

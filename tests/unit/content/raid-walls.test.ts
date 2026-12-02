@@ -69,7 +69,7 @@ describe('the forms’ passive spells', () => {
 
 describe('the power drains and burns', () => {
   it('the Obsidian Nullifier starts empty, nobody else does', () => {
-    expect(Object.values(CONTENT.creatures).filter((c) => c.startMana !== undefined).map((c) => [c.id, c.startMana])).toEqual([['npc:15312', 0]]);
+    expect(Object.values(CONTENT.creatures).filter((c) => c.startMana !== undefined).map((c) => [c.id, c.startMana]).sort()).toEqual([['npc:15262', 0], ['npc:15312', 0]]); // the Obsidian Eradicator (a real patrol of the Temple of Ahn'Qiraj since the re-import of 2026-12-02) starts empty too, as its Nullifier kin
   });
 
   it('the scripted drains are the drain of their spell on the script’s area: 500 mana (250 for the Destroyer’s), twice that to the caster', () => {
@@ -80,8 +80,13 @@ describe('the power drains and burns', () => {
   });
 
   it('the casts that were dropped for them are back: the Eradicator’s and Nullifier’s Drain Mana, Moam’s, Heigan’s Mana Burn, Razuvious’s Shout', () => {
-    // (The Obsidian Eradicator, Skeram's old add, has left the world: its only tie to him was a link that keeps trash from respawning, no aggro link.)
-    expect(CONTENT.creatures['npc:15262']).toBeUndefined();
+    // (The Obsidian Eradicator is no add of Skeram's: its only tie to him is a link that keeps trash from respawning, no aggro link. It left the world with the authored routes (issue #231) and is back since the real patrols (issue #37, re-import of 2026-12-02): three of them walk the Temple of Ahn'Qiraj, and no pack nor boss has it.)
+    expect(CONTENT.creatures['npc:15262']).toBeDefined();
+    const tempQ = CONTENT.raids.find((r) => r.id === 'raid:531')!;
+    expect(tempQ.packs.flatMap((p) => p.mobs).some((m) => m.id === 'npc:15262')).toBe(false);
+    expect(tempQ.bosses.some((b) => (b.adds ?? []).some((m) => m.id === 'npc:15262'))).toBe(false);
+    expect((tempQ.patrols ?? []).filter((p) => p.mobs.some((m) => m.id === 'npc:15262'))).toHaveLength(3);
+    expect(castOf(15262, 26559)).toBeDefined();
     expect(castOf(15312, 26559)).toBeDefined();
     expect(castOf(15340, 25676)).toMatchObject({ initial: [6000, 6000], repeat: [6000, 6000], target: 'self' });
     expect(castOf(15936, 29310)).toMatchObject({ initial: [5000, 5000], repeat: [10000, 10000] });
@@ -90,9 +95,11 @@ describe('the power drains and burns', () => {
     expect(spell(29107).effects).toMatchObject([{ kind: 'powerBurn', min: 4050, max: 4950, gain: 2 }]);
   });
 
-  it('every burn and drain is of the mana but Wilt’s three (mana, rage, energy), and Dark Pact stays the pet’s tap', () => {
-    for (const s of Object.values(CONTENT.spells)) for (const e of s.effects) if ((e.kind === 'powerDrain' || e.kind === 'powerBurn') && s.id !== 23772) expect(e.power, `${s.id} ${s.name}`).toBe('mana');
+  it('every burn and drain is of the mana but Wilt’s three (mana, rage, energy) and System Shock’s two (mana, rage), and Dark Pact stays the pet’s tap', () => {
+    for (const s of Object.values(CONTENT.spells)) for (const e of s.effects) if ((e.kind === 'powerDrain' || e.kind === 'powerBurn') && s.id !== 23772 && s.id !== 23774) expect(e.power, `${s.id} ${s.name}`).toBe('mana');
     expect(spell(23772).effects.map((e) => e.kind === 'powerBurn' && e.power)).toEqual(['mana', 'rage', 'energy']);
+    // System Shock (23774, Emissary Roman'khan's, in the world since the re-import of 2026-12-02): a leeching nature hit that drains the victim's mana and 10 rage.
+    expect(spell(23774).effects.map((e) => e.kind === 'powerDrain' && e.power)).toEqual([false, 'mana', 'rage']);
     expect(spell(18220).effects[0].kind).toBe('petTap');
   });
 });
