@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
 import { HELP_NOTE, helpSections } from '../../src/ui/help-text.ts';
+import { tipsPage } from '../../src/ui/help.ts';
 import { MICRO } from '../../src/ui/menubar.ts';
 import { MODAL_TIPS, TIP_IDS, HINT_TIPS, LINE_TIPS } from '../../src/save/sanitize/tips.ts';
 import { tipTexts } from '../../src/ui/tip-text.ts';
@@ -76,7 +77,7 @@ function literals(src: string): string[] {
 }
 
 const SOURCE = readFileSync(new URL('../../src/ui/help-text.ts', import.meta.url), 'utf8');
-const TITLES = ['Débuter', 'Les sorties', 'La ville', 'Le combat', 'Les quêtes', 'Butin et sacs', 'Groupes et donjons', 'La guilde', 'Métiers', `Le niveau ${CONFIG.levels.max}`, 'Ton absence', 'Où trouver quoi'];
+const TITLES = ['Débuter', 'Les sorties', 'La ville', 'Le combat', 'Les quêtes', 'Butin et sacs', 'Groupes et donjons', 'La guilde', 'Métiers', `Le niveau ${CONFIG.levels.max}`, 'Ton absence', 'Où trouver quoi', 'Conseils'];
 const textOf = (title: string): string => {
   const s = helpSections(CONTENT).find((x) => x.title === title);
   // The figures keep their spaces in one piece (no-break spaces): read as plain ones here.
@@ -84,10 +85,10 @@ const textOf = (title: string): string => {
 };
 
 describe('the Aide window’s sections', () => {
-  it('are the twelve of the decision, in order, each a page of sub-titled paragraphs with an example', () => {
+  it('are the thirteen, in order, each a page of sub-titled paragraphs with an example', () => {
     const sections = helpSections(CONTENT);
     expect(sections.map((s) => s.title)).toEqual(TITLES);
-    for (const s of sections) {
+    for (const s of sections.filter((x) => x.kind !== 'tips')) {
       expect(s.parts.length, s.title).toBeGreaterThanOrEqual(2);
       expect(s.parts.some((p) => p.head), `${s.title}: a sub-title`).toBe(true);
       expect(s.parts.some((p) => p.body.startsWith('Exemple : ')), `${s.title}: an example`).toBe(true);
@@ -99,9 +100,16 @@ describe('the Aide window’s sections', () => {
     }
   });
 
+  it('end on « Conseils », a page of the tutorial tips', () => {
+    const sections = helpSections(CONTENT);
+    const last = sections[sections.length - 1];
+    expect(last.title).toBe('Conseils');
+    expect(last.kind).toBe('tips');
+  });
+
   it('close on the prototype’s note, and open on its intro', () => {
     const sections = helpSections(CONTENT);
-    expect(sections[sections.length - 1].parts.some((p) => p.body === HELP_NOTE)).toBe(true);
+    expect(sections[sections.length - 2].parts.some((p) => p.body === HELP_NOTE)).toBe(true);
     expect(sections[0].parts[0].body).toContain('Prototype d’idle MMO');
   });
 
@@ -214,5 +222,25 @@ describe('the tutorial tips’ texts (ui/tip-text.ts, issue #161)', () => {
       const [kind, name] = (url as string).split(':');
       expect(kind === 'art' ? client.art[name] : client.spells[name], `${id}: ${url}`).toBeTruthy();
     }
+  });
+});
+
+describe('the « Conseils » page', () => {
+  const texts = tipTexts(CONTENT);
+  const html = (seen: string[], off: boolean): string => tipsPage(texts, new Set(seen), off);
+
+  it('lists the three kinds and every tip, dimming the unseen ones', () => {
+    const page = html([MODAL_TIPS[0]], false);
+    for (const h of ['Au moment clé', 'Dans le fil de discussion', 'Dans les fenêtres']) expect(page).toContain(h);
+    for (const id of TIP_IDS) expect(page, id).toContain(texts[id].title);
+    expect((page.match(/tipun/g) ?? []).length).toBe(TIP_IDS.length - 1);
+    expect((page.match(/pas encore vu/g) ?? []).length).toBe(TIP_IDS.length - 1);
+    expect(MODAL_TIPS.length + LINE_TIPS.length + HINT_TIPS.length).toBe(TIP_IDS.length);
+  });
+
+  it('reflects the switch in its checkbox', () => {
+    expect(html([], false)).toContain('aria-checked="true"');
+    expect(html([], true)).toContain('aria-checked="false"');
+    expect(html([], true)).toContain('Réinitialiser les conseils');
   });
 });
