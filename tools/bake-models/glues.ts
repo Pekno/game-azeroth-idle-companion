@@ -81,6 +81,11 @@ export interface GlueInfo {
   hero?: [number, number];
 }
 
+/** A scene's entry of src/assets/sheets/glues.json, from its config: the size, the marks and the hero's foot point. */
+export function glueInfoOf(def: GlueScene): GlueInfo {
+  return { w: GLUE_W, h: GLUE_H, marks: def.marks, ...(def.hero ? { hero: def.hero } : {}) };
+}
+
 /** What src/assets/sheets/glues.json holds: the race map and, per baked scene, its size, marks and hero's foot point. */
 export interface GlueSheet {
   races: Record<string, string>;
