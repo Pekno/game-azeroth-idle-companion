@@ -21,12 +21,15 @@ import { commaSegs, msg } from '../text.ts';
 import { type MealKind, type Mate } from '../types.ts';
 import { mateTalents } from '../talents.ts';
 import { type EatRefusal, type OutingNode, type ZoneCast, type ZoneGather } from './types.ts';
-import { objectiveEvent, lower } from './quests.ts';
+import { objectiveEvent } from './quests.ts';
 import { heroDrop, lootDone } from './loot.ts';
 import { stepDone, markStep, afterStep } from './step.ts';
 import { startInn } from './inn.ts';
 
 const Z = CONFIG.zone;
+
+/** « posture défensive » from « Posture défensive »: a French name as it reads inside a sentence. */
+const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 /**
  * How much of the walk to the next step a group that stood `stood` game ms at a loot window skips: that much of it,
