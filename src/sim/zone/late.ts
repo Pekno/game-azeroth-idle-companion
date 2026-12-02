@@ -6,7 +6,6 @@ import type { Game } from '../game.ts';
  */
 export const late = {} as {
   stepDone: (g: Game) => void;
-  setOff: (g: Game, fromTown?: boolean) => void;
   afterStep: (g: Game, stood?: number) => void;
   markStep: (g: Game) => void;
 };
