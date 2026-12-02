@@ -34,3 +34,6 @@
 - Quests: 1,650 before, 1,677 after.
 - Patrols: 541 in the world, 407 with at least one fight near their path. Ragefire Chasm has 7 walkers, each alone, all near a fight; the Deadmines 25 patrols and 44 packs (47 before).
 - Sheets: 3,814 looks over 3,445 displays (×1.11, under #19's 4,500 stop); 2,508 baked, 1,257 pruned; the store went from 3,825 files (139 MB) to 5,074 (148 MB).
+- Climb (10 seeds, against `main-v0.196.0@8be0c52b3f-climb`): 249 metrics compared, 1 beyond the noise (`climb.mount.gain` -0.03 → -0.04 share). The 1→60 pace does not move.
+- Routes (against `main-v0.196.0@8be0c52b3f-routes`): 32 of 331 metrics beyond the noise, all shorter runs, as the patrollers left their packs and join a fight only when their path passes it: Dire Maul West 24.8 → 19.9 min, Deadmines 35.5 → 29.2, Razorfen Kraul 25.2 → 22.2, Maraudon 26.0 → 23.0, Shadowfang Keep 23.0 → 20.5; Ruins of Ahn'Qiraj 41.9 → 35.2, Onyxia's Lair 6.63 → 5.67, Naxxramas 28.9 → 25.3.
+- The gate: check, 5,726 unit tests, the full e2e (95 specs), the light balance blocks. The other blocks were compared with the 124 ref only, which predates too much to read.
