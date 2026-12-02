@@ -189,9 +189,13 @@ Part of the design docs (docs/design.md).
 - The outing bar draws a quest as a stretch of road, the arrow walking it by the count, with no ring on the pin and no wandering arrow.
   Why: the bar and the scene then tell the same story, with the one count the sim already holds.
   29 Nov 2026 (Game Designer, autopilot, #55).
+- The CSS slices sit in folders: `src/styles/main/common/` for a slice shared by several windows and one folder for each window or HUD piece, basenames unchanged, never merged and never reordered (`main.css`'s list is the cascade and keeps its order line for line; a folder does not mean contiguous rules). A new window gets `main/<window>/<window>.css`.
+  The owner, 2026-11-27: « common for reused component, and then specific if used once » and « Don't merge into a single file ». Issue #21. Proof: the built CSS is byte-identical before and after.
 
 ## Rejected
 
+- Merging a window's CSS slices into one file.
+  Why: the slices are cut in the cascade's order and a window's rules sit far apart in it; a merge moves rules across the cascade and needs a computed-style proof, while folders keep the built CSS byte-identical. The owner, 2026-11-27: « Don't merge into a single file ». Issue #21.
 - Replacing the frames of the Wrath-era client the game has no use for (death knight, vehicles, glyphs; the calendar has its use since issue #7, see `raids-and-endgame.md`).
   Why: out of the inventory of 22 Oct 2026 (the plan the owner validated listed what the exported interface could replace, and what could wait: spellbook, talents, merchant, auction house, guild bank, flight paths, raid frames, pet bar, help).
 - A real "Abandon quest" command.

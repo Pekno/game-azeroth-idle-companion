@@ -22,7 +22,7 @@ Grouped by theme; each line is a result, not a version.
 - **The endgame at 60**: the Dungeon Set and wishlist, the zones' factions and mounts, the weekly raid with master looter or DKP, rares and collections (v22 to v25, v88).
 - **Absence**: the 8 h catch-up, a quarter of it in random dungeons, « À faire maintenant » on the return (v27, v111, v113).
 - **Look and feel**: the client's frames and main bar, pixelfx spell effects, level-up, baked 3D models for heroes, creatures, the Town, vegetation and the instances' scenes, a widescreen layout (v51 to v54, v64, v69, v73 to v74, v89, v119).
-- **Process**: branches, worktrees and releases by pull request (v123), shorter checks (v124).
+- **Process**: branches, worktrees and releases by pull request (v123), shorter checks (v124); the two refactors noted after v123 are done (issue #21): `src/sim/zone.ts` is an index over `src/sim/zone/<part>.ts`, and the CSS slices sit in `src/styles/main/<folder>/`, with the same cascade.
 
 Never done and not planned soon (see `docs/design/vision.md`): the whole online layer, BC, an animated boss chest, active emergency cooldowns, a blacklist.
 

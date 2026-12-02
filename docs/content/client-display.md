@@ -25,7 +25,7 @@ Part of the world and the client's pictures docs (docs/content.md).
     - **XP bar:** the text (« XP : 8 225 / 23 200 ») shows on hover.
     - **Room above:** `--hud-bottom` (the bar's height, on `#screen`) moves the speed line, the loot rolls and the bag window up, and `chatFloor()` lifts the chat.
       `--xp-right` and `--xp-w` (the XP bar's right end and width) place the outing bar over the XP bar's right half;
-      while it shows, `--trip-up` (its height, a `:has` rule in `styles/main/outing.css`) lifts the bag, the purse and the durability figure above it, and « lecture » sits over the speed buttons, not beside them.
+      while it shows, `--trip-up` (its height, a `:has` rule in `styles/main/outing/outing.css`) lifts the bag, the purse and the durability figure above it, and « lecture » sits over the speed buttons, not beside them.
   - The quest log (`renderQuestLog(app, el)`, `framedHTML` in `ui/quests.ts`) is the `questLog` frame (`.win.qframed`, right of the hero's frame), with the game's controls:
     - the book behind the ring, the × (`closeButton`, `closeButtonDown` while pressed), the −/+ of the headers and of « Tout »;
     - the list and the text clip to `list` and `detail` (native scroll bars hidden); `barHTML` puts the game's scroll bar in each well (`syncBars`: greyed arrows at the ends, the knob in step; `bindBars`: half a page per arrow, a page per track click, the knob drags);
