@@ -111,7 +111,7 @@ export let GLUE_CROP_X = 0;
 /* ---------- the Town (relative to the Town window, which stands at the screen's left edge) ---------- */
 
 /**
- * The Town window's left edge, in screen pixels (styles/main/town.css: `.win.town{left:8px}`, at every screen width, issue #67), and
+ * The Town window's left edge, in screen pixels (styles/main/town/town.css: `.win.town{left:8px}`, at every screen width, issue #67), and
  * its frame's width in canvas pixels (the client's merchant frame, ui/town.ts townFramed: 540 screen pixels at `SCREEN_PER_PX`).
  * The scene is drawn `SCREEN_PER_PX` screen pixels to a canvas pixel at every width (ui/screen.ts), so the window's right edge
  * on the canvas is the same whatever the view's width.
