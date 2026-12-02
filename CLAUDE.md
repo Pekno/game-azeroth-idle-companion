@@ -253,7 +253,8 @@ src/save      schema, migrations, storage    src/main.ts  boot: fetches the worl
   The JS is typed at one boundary (`render/pixelfx/api.ts`, `types.d.ts`).
   Detail: `docs/ui/fx-and-scenes.md`.
 - **The windows sit on the client's frames** (`ui/frame.ts`: `frameArt(id)` throws naming the areas a frame lacks, `FRAME_AREAS` in `assets/frames.ts`), with the client's controls as CSS variables (`ui/skin.ts`).
-- **CSS** (`src/styles/main.css` is the ordered `@import` index of `src/styles/main/<slice>.css`, 83 slices cut in the cascade's order, which is the order of the list, not the alphabet;
+- **CSS** (`src/styles/main.css` is the ordered `@import` index of `src/styles/main/<folder>/<slice>.css`, 87 slices cut in the cascade's order, which is the order of the list, not the alphabet;
+  a slice shared by several windows goes in `main/common/`, a slice of one window or HUD piece in that window's folder (`main/<window>/<window>.css` for a new one), and a folder does not mean contiguous rules: its slices can sit far apart in the list, on purpose;
   a new window's file is imported in the « new windows (alphabetical) » group at the end, and a new rule that must beat an old one raises its specificity rather than reorder the list): `[hidden]{display:none!important}` is required (several overlays set `display:flex`).
   Single dark look, explicit colors.
   One weight per font and no italics (`font-synthesis:none`).

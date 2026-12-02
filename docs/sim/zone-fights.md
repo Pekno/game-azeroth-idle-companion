@@ -2,6 +2,9 @@
 
 Part of the simulation's docs (docs/sim.md).
 
+- **`zone.ts` and its parts** (issue #21): `src/sim/zone.ts` is only an index: a header and `export { … } from './zone/<part>.ts'` blocks by name, so its importers are unchanged and a pinned test (`zone-index.test.ts`) holds its surface. The parts, which import each other directly and never the index:
+  `types.ts` (the types, `NODE_KINDS`, `TOWN_PAGES`, `noRewards`), `quests.ts` (the plan and goals, the rewards, taking and turning in), `trip.ts` (the inn and travel legs, the hearthstone, the ghost), `mobs.ts` (who is met: levels, weights, rares, the quest hunt, the skull block), `track.ts` (the zone's creation, the outing's track and nodes), `fight.ts` (PvE and PvP fights, falling and death), `loot.ts` (drops, rolls, corpse loot, coin), `cast.ts` (postures, gathering, meals), `events.ts` (strangers and events), `invite.ts` (offers and invitations), `inn.ts` (the Town's errands and shops), `travel.ts` (flights, the purse, auto travel, the way home), `step.ts` (`zoneStep` and the step's bookkeeping).
+  The split moved code only: no number, no draw (`game.rng.*`, `Rng.branch`, `run.rng`) and no module state changed place but `poorSaid`, which lives in `travel.ts`; the same seeds give the same results. A part's top-level code never reads a value of another part (the parts form import cycles).
 - **Zones** (`zone.ts`, `levels.ts`, `loot-table.ts`):
 - **Random suffixes:** `instantiate(content, id, rng?)` (`loot-table.ts`) copies a template;
   given an Rng, one with a `suffixPool` (« of the Monkey ») picks one of `content.suffixPools[pool]` by weight (one draw), resolves it in `content.suffixes`, names the item `<name> <suffix>`, adds the suffix's stats (summed per stat) and effect lines.
