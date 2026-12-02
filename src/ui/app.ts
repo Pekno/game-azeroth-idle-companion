@@ -51,6 +51,7 @@ import { notesOpen } from './notes.ts';
 import { closeGameMenu, gameMenuOpen, initGameMenu, toggleGameMenu } from './game-menu.ts';
 import { holdOver, readingHold } from './hold.ts';
 import { closeTipModal, showTipModal, tipModalOpen } from './tip-modal.ts';
+import { hideHint } from './tip-hints.ts';
 import { LINE_TIPS, MODAL_TIPS, provenTips, talentStart, type TipId } from '../save/sanitize/tips.ts';
 import { afterAbsence, closeModal, meet, newTipState, stepModal, TIP_IDLE_CLOSE_MS, TIP_PRESENT_MS, tipsFromEvent, tipsFromState } from './tips-model.ts';
 import { tipTexts } from './tip-text.ts';
@@ -265,6 +266,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     tipDiscard = false;
   }
   function openTipModal(ids: TipId[]): void {
+    hideHint(false);
     showTipModal($('screen'), app, ids, (off) => {
       if (tipDiscard) return;
       closeModal(tips);
