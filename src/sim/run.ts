@@ -35,7 +35,7 @@ import { bossDown, stat } from './stats.ts';
 import { doorProgress } from './attunement.ts';
 import { incidentSlots, startPatience } from './rep.ts';
 import { stonePockets } from './stones.ts';
-import { eatSupplies, mealBite, noMeal, potionPocket, supplyKinds, usesMana, type Meal } from './road.ts';
+import { eatSupplies, mateBite, mateEats, mealBite, noMeal, potionPocket, supplyKinds, usesMana, type Meal } from './road.ts';
 import { killsRep } from './reputation.ts';
 import { buffsFor, drinkAtStart } from './buffs.ts';
 import { kitBuffs, preparedKit } from './prepared.ts';
@@ -1479,6 +1479,8 @@ function startRest(g: Game, between = false): void {
   const thirsty = drinks && (!between || at.drink < CONFIG.zone.rest.eatBelow);
   const { meal, eaten } = eatSupplies(g, { food: hungry && p.supplies.food > 0, drink: thirsty && p.supplies.drink > 0 }, at);
   r.meal = meal;
+  // The others sit down by the same rules, from their own stock (everyone after a wipe: they stand at rezAt).
+  for (const m of seats) if (!m.me && !m.gone) mateEats(g, m, between ? CONFIG.zone.rest.eatBelow : 101);
   r.mode = 'rest';
   r.t = 0;
   r.restBetween = between;
@@ -1534,7 +1536,7 @@ function finishUtility(g: Game): void {
 /**
  * The rest after a wipe: the hero recovers what they ate at its rate and the natural rest always (the racial speeds
  * both, as on the road: zone.ts), the healers' own heals (rest-heals.ts) come first;
- * the others bring their own (rest.perSecond), the pets heal as on the road. Nobody pulls until all are full.
+ * the others eat from their own stock (road.ts mateBite), the pets heal (rest.perSecond) as on the road. Nobody pulls until all are full.
  */
 function restStep(g: Game, dt: number): void {
   const r = g.run!;
@@ -1552,9 +1554,9 @@ function restStep(g: Game, dt: number): void {
   const life = food + slow + cannibalizeHp(g, dt, seats.find((m) => m.me)?.hp ?? 100);
   const mana = (heroCasts ? 0 : mealBite(r.meal, 'drink', perk, s)) + slow;
   for (const m of seats) {
-    const own = m.me ? life : casting(m) ? 0 : fast;
-    m.hp = Math.min(100, m.hp + own);
-    m.mana = Math.min(100, m.mana + (m.me ? mana : casting(m) ? 0 : fast));
+    const bite = m.me ? { hp: life, mana } : casting(m) ? { hp: 0, mana: 0 } : mateBite(g, m, s);
+    m.hp = Math.min(100, m.hp + bite.hp);
+    m.mana = Math.min(100, m.mana + bite.mana);
   }
   petHeal(g, life, fast);
   // The hero's utility under way: the rest does not end before it does (the next one is looked for as it lands).
@@ -1566,6 +1568,7 @@ function restStep(g: Game, dt: number): void {
   if (r.cast || r.mends.length || !seats.every((m) => m.gone || (m.hp >= to && m.mana >= to)) || !petsOf(g).every((p) => p.hp <= 0 || (p.hp >= to && p.mana >= to))) return;
   r.meal = noMeal();
   r.mends = [];
+  for (const m of seats) delete m.meal;
   g.touch('tracker');
   // A break between two pulls: the group goes on (the quitters and tryharders decide after a wipe, not here).
   if (r.restBetween) {

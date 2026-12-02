@@ -15,7 +15,7 @@ import { lowestHp, petsOf, revivePet } from '../pet.ts';
 import { applyPoison, poisonsChanged } from '../poisons.ts';
 import { applyPosture, beastFormSpell, formOfSpell, holdMsOf, postureChanged, postureDef, postureSpell, queuePostureCast, wantedPosture } from '../posture.ts';
 import { castCostPct, nextUtility, utilityOf, UTILITIES, type UtilityPick } from '../uses.ts';
-import { restFloor, carriedTier, eatSupplies, noMeal, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds } from '../road.ts';
+import { restFloor, carriedTier, eatSupplies, mateEats, noMeal, supplyCost, supplyRate, supplyShare, tierRef, supplyKinds } from '../road.ts';
 import { hasMana } from '../scale.ts';
 import { commaSegs, msg } from '../text.ts';
 import { type MealKind, type Mate } from '../types.ts';
@@ -357,6 +357,8 @@ export function startMeal(g: Game, below: number, lead: string, only?: MealKind)
   // A partner druid who drinks leaves their form too, and pays for it again when the rest ends.
   for (const m of g.group) if (!m.me && m.mana < below && beastFormSpell(g.content, m.cls, m.role, m.level ?? p.level, mateTalents(g, m))) m.drank = true;
   z.meal = meal;
+  // The partners sit down by the same rules, from their own stock.
+  for (const m of g.group) if (!m.me) mateEats(g, m, below);
   z.phase = 'rest';
   z.t = 0;
   z.walkFrom = 0;
