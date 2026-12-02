@@ -32,14 +32,12 @@ import { creatureName, nextLine, giveUp, questKills, cap } from './quests.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
 import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
 import { zoneMate } from './track.ts';
-import { zoneLeave, corpseLoot, coinShare } from '../zone.ts';
+import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
+import { zoneLeave } from '../zone.ts';
 
 const Z = CONFIG.zone;
 const O = Z.objectives;
-const learn: typeof late.learn = (...a) => late.learn(...a);
-const lootDone: typeof late.lootDone = (...a) => late.lootDone(...a);
 const markStep: typeof late.markStep = (...a) => late.markStep(...a);
-const mobDrops: typeof late.mobDrops = (...a) => late.mobDrops(...a);
 
 /** What a pull is, rolled: the monster, its pack, the incident and the group's units (packRoll). Nothing of it has touched the game yet. */
 export interface PackRoll {
