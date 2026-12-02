@@ -16,7 +16,7 @@ import { deliverOrders } from '../artisans.ts';
 import { innSale, type InnSale } from '../player.ts';
 import { bestTier, mealBill, noMeal, mealKinds, potionReserve, adoptPotions, isPotionKind, restock, supplyKinds, supplyNews, type SupplyBought } from '../road.ts';
 import type { SupplyKind } from '../types.ts';
-import { late } from './late.ts';
+import { setOff } from './travel.ts';
 import { cap } from './quests.ts';
 import { homeMs, hearthLeftMs, flightMarksOf, landed } from './trip.ts';
 import { newOuting } from './track.ts';
@@ -24,7 +24,6 @@ import { dropShift } from './cast.ts';
 import type { InnWhy } from './types.ts';
 
 const Z = CONFIG.zone;
-const setOff: typeof late.setOff = (...a) => late.setOff(...a);
 
 /** The hearthstones cast home, as the chat says it: the hero's alone, or the group's. */
 export const stonesText = (g: Game): string => (g.group.length > 1 ? 'le groupe utilise ses pierres de foyer' : 'tu utilises ta pierre de foyer');
