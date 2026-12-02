@@ -9,6 +9,5 @@
 
 - The baked scenes' cameras: no re-bake, only the dwarf's hero point moves.
 - The hero at ×3: kept, as in the zones; ×4 widens the pixel mismatch with the backdrop and pushes the head into the door.
-- A true logout without a page reload: not done; the reload stays.
 
 Refs #20
