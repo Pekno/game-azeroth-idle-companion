@@ -18,7 +18,8 @@ import { questLevelK, questXpBase, roundQuestXp } from '../scale.ts';
 import { money, msg, thousands } from '../text.ts';
 import { type Item, type MealKind } from '../types.ts';
 import { type OutingNode, type QuestPlan, type ZoneTask } from './types.ts';
-import { zoneLeave, partnerQuest, startEvent, eventEnd } from '../zone.ts';
+import { zoneLeave, partnerQuest } from './invite.ts';
+import { startEvent, eventEnd } from './events.ts';
 
 const Z = CONFIG.zone;
 const O = CONFIG.zone.objectives;

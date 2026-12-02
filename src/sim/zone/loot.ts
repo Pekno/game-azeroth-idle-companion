@@ -19,7 +19,7 @@ import { late } from './late.ts';
 import { nextLine, questItemsSaid, startTurnIn } from './quests.ts';
 import type { Pickup } from './types.ts';
 import { startGather, restOrWait } from './cast.ts';
-import { zoneLeave } from '../zone.ts';
+import { zoneLeave } from './invite.ts';
 
 const Z = CONFIG.zone;
 const afterStep: typeof late.afterStep = (...a) => late.afterStep(...a);
