@@ -104,7 +104,7 @@ describe('workflow scope: examples', () => {
   });
 
   it('replays the guild steps and the other guilds for the guild window', () => {
-    const s = scopeOf(['src/ui/guild.ts', 'src/styles/main/guild.css']);
+    const s = scopeOf(['src/ui/guild.ts', 'src/styles/main/guild/guild.css']);
     expect(s.e2e).toEqual(['rival-guilds', 'story-guild']);
     expect(s.blocks).toEqual([]);
   });
