@@ -31,7 +31,7 @@ Part of the UI and rendering docs (docs/ui.md).
     `prefers-reduced-motion`: no typing.
     The « Mémoriser le nom de compte » checkbox is cosmetic.
     A boot that fails while the login is up brings `#boot` back (`bootFailed`).
-  - **Select** (`#charselect`): the picked hero's race scene (`glueSceneOf`) behind them, standing on the scene's `hero` point in their saved gear (`heroSpec`), `drawActor` at scale 3;
+  - **Select** (`#charselect`): the picked hero's race scene (`glueSceneOf`) behind them, standing on the scene's `hero` point (per scene: the dwarf's, shown for the gnome too, at x 280 so the hero clears the gate's door, the others at 252) in their saved gear (`heroSpec`), `drawActor` at scale 3;
     the sheets only look sideways, so the two arrows (`#csRotL`, `#csRotR`) turn them a half turn, squeezing the sprite through nothing and out mirrored.
     The client's info panel (`infoPanel`, its black fill at .78 opacity) lists the heroes, `.csrow[data-id]`: name (gold), « Niveau N Classe » (gendered), the zone, and for the hero who is `roster.last` « Absence : 3 h 12 » (since `roster.savedAt`, capped like the catch-up, when over `CONFIG.offline.minMs`), the picked row on `charSelectHi` (additive).
     Under it `#csCreate` (disabled at `CONFIG.roster.max`) and `#csDelete`, bottom centre `#csEnter` « Entrer dans le monde » on the big button with its glow, bottom left `#csBack` (the login plays again, nothing to wait for).
