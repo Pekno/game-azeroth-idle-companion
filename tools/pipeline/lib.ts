@@ -39,15 +39,42 @@ export const LOCAL = 'pipe:local';
 /** The labels a move sets when the issue stops for the owner: a hand-off to approve, or a stage that stopped. */
 export const STOP_LABELS: readonly string[] = [WAIT.spec, WAIT.planned, WAIT.ready, BLOCKED];
 /**
- * The label of a refine or plan that needs `local/`'s raw exports (the CMaNGOS dump, the client's export), which exist only on the
- * owner's PC and are never uploaded: no runner can serve it, so its stage stops at once with a message saying it is session work
- * (issue #46, the owner, 2026-11-28: « There won't be any runner on PC now, everything will be on github »).
+ * The label of an issue whose work needs `local/`'s raw exports (the CMaNGOS dump, the client's export), which exist only on the
+ * owner's PC and are never uploaded: no runner can serve it, so every stage but the landing stops at once with a message saying it is
+ * session work, for a feature and a bug alike (issue #46, the owner, 2026-11-28: « There won't be any runner on PC now, everything will
+ * be on github »; issue #184). The pipeline sets it (a body marker, a `needs-local: yes` line) and never removes it.
  */
 export const NEEDS_LOCAL = 'needs: local';
 
-/** The comment of a stage that `needs: local` stops at: the owner's own session answers it. */
-export const NEEDS_LOCAL_NOTE =
-  '⛔ **This needs the owner\'s own session.** The issue is labelled `needs: local`: its refine or plan reads `local/` (the CMaNGOS dump, the client\'s export), which exists only on the owner\'s PC and is never uploaded, and no pipeline runner is on the PC any more. Answer it in a session (the `researcher` agent reads `local/`), post the answer on the issue, then remove the label and `/go`; or `/stop`.';
+/** The comment of a stage that `needs: local` stops at: the owner's own session answers it. `why` names the step that needs the PC. */
+export function needsLocalNote(why = ''): string {
+  return [
+    '⛔ **This needs the owner\'s own session.** The issue is labelled `needs: local`: this issue\'s work reads `local/` (an import, a bake, `client:pixelize`, `dungeon-maps`, the CMaNGOS dump or the client\'s export), which exists only on the owner\'s PC and is never uploaded, and no pipeline runner is on the PC any more.',
+    ...(why ? [`🖥️ **Why:** ${why}`] : []),
+    'Answer it or do it in a session (the `researcher` agent reads `local/`), post the answer on the issue, then remove the label and `/go`; or `/stop`.',
+  ].join('\n');
+}
+
+const MARKER_LINE = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?[ \t]*(?:local[ \t]*:|importer lane)/i;
+
+/** The first line of an issue body that is a local marker (`Local: <step>` or `Importer lane`, at the start of a line after spaces, a
+ * bullet or `**`, any case), trimmed and cut to 120 characters; null when none. A mention mid-line or in a `>` quote does not count. */
+export function localMarker(body: string): string | null {
+  for (const line of body.split(/\r?\n/)) {
+    if (MARKER_LINE.test(line)) return line.trim().slice(0, 120);
+  }
+  return null;
+}
+
+const NEEDS_LOCAL_LINE = /^[ \t>*_]*needs-local[*_]*[ \t]*:[*_]*[ \t]*(yes|no)\b[ \t]*(.*)$/im;
+
+/** The `needs-local: yes|no <reason>` line of a hand-off (any case, `**`, `_` and `>` tolerated), or null when it is missing or
+ * its value is neither yes nor no. */
+export function needsLocalLine(text: string): { yes: boolean; reason: string } | null {
+  const m = NEEDS_LOCAL_LINE.exec(text);
+  if (!m) return null;
+  return { yes: m[1].toLowerCase() === 'yes', reason: m[2].replace(/^[ \t]*(?:[—:,(-][ \t]*)?/, '').replace(/[*_]+[ \t]*$/, '').trim() };
+}
 
 /** The subject of the commit that opens an issue's work (the build makes it first). */
 export const fragmentSubject = (issue: number): string => `The fragment of #${issue}'s work`;
@@ -441,9 +468,10 @@ export function workflowOf(stage: Stage, labels: readonly string[]): typeof HOST
   return RUNNER;
 }
 
-/** Whether the stage reads `local/`, which no runner has: a feature's refine or plan labelled `needs: local`. */
+/** Whether the stage reads `local/`, which no runner has: any stage but the landing of an issue labelled `needs: local`, a feature or a
+ * bug (the landing stays open: an issue only reaches it once its build and QA ran, and it is the way into `pipe:local`). */
 export function needsLocal(stage: Stage, labels: readonly string[]): boolean {
-  return (stage === 'refine' || stage === 'plan') && labels.includes(NEEDS_LOCAL);
+  return stage !== 'land' && labels.includes(NEEDS_LOCAL);
 }
 
 interface Rounds {
@@ -454,7 +482,7 @@ interface Rounds {
 
 function start(stage: Stage, issue: number, labels: readonly string[], r: Rounds = {}): Effect {
   // No runner has `local/`: the stage stops where it is, blocked, with the note, and nothing is dispatched.
-  if (needsLocal(stage, labels)) return { ...setState(labels, [stageLabel(stage), BLOCKED]), comment: NEEDS_LOCAL_NOTE };
+  if (needsLocal(stage, labels)) return { ...setState(labels, [stageLabel(stage), BLOCKED]), comment: needsLocalNote() };
   return {
     ...setState(labels, [stageLabel(stage)]),
     dispatch: { workflow: workflowOf(stage, labels), stage, issue, round: r.round ?? 0, qaRound: r.qaRound ?? 0, feedback: r.feedback ?? '' },

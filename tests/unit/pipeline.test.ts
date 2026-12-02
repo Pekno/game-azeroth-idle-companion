@@ -47,7 +47,9 @@ import {
   ledgerWith,
   RUNNER,
   needsLocal,
-  NEEDS_LOCAL_NOTE,
+  needsLocalNote,
+  localMarker,
+  needsLocalLine,
   fragmentMessage,
   featureOfMessage,
   fragmentSubject,
@@ -463,21 +465,49 @@ describe('the pipeline: where a stage runs', () => {
     expect(workflowOf('refine', [NEEDS_LOCAL])).toBe(HOSTED);
     expect(needsLocal('plan', [NEEDS_LOCAL])).toBe(true);
     expect(needsLocal('refine', [NEEDS_LOCAL, 'bug'])).toBe(true);
-    expect(needsLocal('build', [NEEDS_LOCAL])).toBe(false);
+    for (const st of ['refine', 'plan', 'build', 'review', 'qa'] as const) expect(needsLocal(st, [NEEDS_LOCAL]), st).toBe(true);
+    expect(needsLocal('land', [NEEDS_LOCAL])).toBe(false);
+    expect(needsLocal('build', [])).toBe(false);
     expect(needsLocal('plan', [])).toBe(false);
   });
 
   it('stops a refine or a plan that needs local/ at once, blocked, with the note and no dispatch', () => {
     const entered = onLabeled('pipe:refine', 7, ['feature', 'pipe:refine', NEEDS_LOCAL], [], 1);
     expect(entered?.dispatch).toBeUndefined();
-    expect(entered?.comment).toBe(NEEDS_LOCAL_NOTE);
+    expect(entered?.comment).toBe(needsLocalNote());
     expect(entered?.add).toContain(BLOCKED);
-    expect(NEEDS_LOCAL_NOTE).toContain('owner');
+    expect(needsLocalNote()).toContain('owner');
     // Its /go while the label is on stops it again; with the label gone it runs.
     const again = onCommand({ verb: '/go', commentId: '' }, 7, ['pipe:plan', BLOCKED, NEEDS_LOCAL], [], 1);
     expect(again?.dispatch).toBeUndefined();
-    expect(again?.comment).toBe(NEEDS_LOCAL_NOTE);
+    expect(again?.comment).toBe(needsLocalNote());
     expect(onCommand({ verb: '/go', commentId: '' }, 7, ['pipe:plan', BLOCKED], [], 1)?.dispatch).toMatchObject({ workflow: HOSTED, stage: 'plan' });
+  });
+});
+
+describe('the needs: local parsers', () => {
+  it('names the reason in the note', () => {
+    expect(needsLocalNote('the importer')).toContain('the importer');
+    expect(needsLocalNote('the importer')).toContain('owner');
+    expect(needsLocalNote('/go now').split('\n').some((l) => l.startsWith('/'))).toBe(false);
+  });
+
+  it('reads a marker only at the start of a line', () => {
+    expect(localMarker('Intro\nLocal: bake')).toBe('Local: bake');
+    expect(localMarker('- Importer lane')).toBe('- Importer lane');
+    expect(localMarker('**Local:** import')).toBe('**Local:** import');
+    expect(localMarker('local: x')).toBe('local: x');
+    expect(localMarker('a `Local:` line, or « Importer lane » in a sentence')).toBeNull();
+    expect(localMarker('> Local: quoted')).toBeNull();
+    expect(localMarker('')).toBeNull();
+  });
+
+  it('parses the needs-local line', () => {
+    expect(needsLocalLine('needs-local: yes — the importer reads local/cmangos')).toEqual({ yes: true, reason: 'the importer reads local/cmangos' });
+    expect(needsLocalLine('**needs-local:** no')).toEqual({ yes: false, reason: '' });
+    expect(needsLocalLine('NEEDS-LOCAL: Yes (bake)')).toEqual({ yes: true, reason: 'bake)' });
+    expect(needsLocalLine('SUMMARY: x')).toBeNull();
+    expect(needsLocalLine('needs-local: maybe')).toBeNull();
   });
 });
 
