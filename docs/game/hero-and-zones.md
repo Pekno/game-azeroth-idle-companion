@@ -3,6 +3,9 @@
 Part of the features' docs (docs/game.md).
 
 - On the first visit the player creates the hero: race (the 8 WoW Classic races under Alliance and Horde, each race with its Classic racials), gender (the face, and class and race names that agree: Guerrière, Naine, Orque…), class (9, Classic's with the Shaman; each race only plays its Classic classes, so no Horde paladin or Alliance shaman; each class with its roles, starting gear, spells and solo style) and name.
+- **Tutorial tips** (issue #161): the interface is whole from level 1, so the first time something happens one tip says what it is and where to look, once, per player (`docs/ui/tips.md`).
+  Three key moments (the first fight, the first death, the first level with a talent point) open a dialog that holds the game until « Compris »; the first time one of 8 windows opens, a bubble points at one of its controls; the other first times print one « Conseil » line in the chat.
+  They are read again, switched off or reset in Aide › « Conseils ». A tip explains and never hides or locks a mechanic; a returning roster is not taught again.
 - **The races' racials and class pairs** (`base.json` `races` for the French texts, `world.racials` for the spells, issue #5): each race carries Classic's real racials, read from the dump's `spell_template` (29 in all; the same rules for every fighter, hero, partner, guild member, stranger and enemy player: `docs/sim/hero-and-finder.md`).
   The warrior is the only class every race plays; the paladin is Alliance only and the shaman Horde only, as in Classic.
   The sim does not check the pair (a test can make a dwarf mage): the creation screen enforces it.

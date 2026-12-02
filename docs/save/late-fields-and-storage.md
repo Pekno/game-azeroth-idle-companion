@@ -4,6 +4,11 @@ Part of the save's docs (docs/save.md).
 
 - `notesSeen` (on the roster, not a hero: the game version whose release notes the player last read, the version number of `ui/changelog.ts`) was added to v5 without a bump (2026-11-10): `sanitizeRoster` keeps a whole number > 0, drops anything else (a string of v116's `'0.7.0'` too; missing: a roster from before the notes, which gets the latest notes once).
   `setNotesSeen` (`storage.ts`) writes it when the notes close on the character select and when a hero enters the world (`docs/ui.md`).
+- `tipsSeen` and `tipsOff` (on the roster, not a hero: the tutorial tips met and the switch, issue #161, `docs/ui/tips.md`) were added to v5 without a bump:
+  `sanitizeTips` (`save/sanitize/tips.ts`, called by `sanitizeRoster` after the heroes) keeps the known `TIP_IDS` once each in their order, and `tipsOff` only when it is the literal `true`.
+  A roster **without** `tipsSeen` (saved before the tips) is seeded from what its heroes' saves prove (`provenTips`: level, kills, quests, outings, groups, professions, deaths, dungeons, the talent level, the cap; every window hint once any hero is past level 1), `[]` when it has no hero; a present `tipsSeen: []` stays empty.
+  `emptyRoster()` writes both, so a new roster never looks like an old one; `storedTips`, `markTipsSeen` (writes nothing when no id is new) and `setTips` (`storage.ts`) read and write them.
+  `tests/unit/save/tips.test.ts` checks them.
 - No save at all (an empty roster) means a first visit: `main.ts` shows the creation screen, then adds the hero to the roster and writes it right away.
   Boot: the roster's `last` hero (else the first) is joined (`joinSave`) and played, with the catch-up measured from the roster's `savedAt`; `startApp(game, debug, fresh, offline, heroId)` passes the hero's id to every `writeSave`.
 - **Mastery, tags seen, trainings, renown, contacts and applicants (2026-11-06, the bosses, mastery and renown rework: `docs/sim/zone-fights.md` « The skill », « The tags », `docs/sim/guild.md` « The guild's renown »).** Added to v4 without a bump, each sanitized field by field in `sanitizeV4`:
