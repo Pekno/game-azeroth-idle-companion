@@ -1,6 +1,6 @@
 ## Summary
 - `src/sim/zone.ts` is now an index over `src/sim/zone/{types,quests,trip,mobs,track,fight,loot,cast,events,invite,inn,travel,step}.ts`: code moved, no number and no draw changed, every importer unchanged.
-- The 87 CSS slices of `src/styles/main/` moved into `common/` (shared) and one folder per window; `main.css` keeps its `@import` order line for line, `tools/workflow/scope.ts` is repointed.
+- The 89 CSS slices of `src/styles/main/` moved into `common/` (shared) and one folder per window; `main.css` keeps its `@import` order line for line, `tools/workflow/scope.ts` is repointed. (`calendar.css` went to `guild/` and `trade-orders.css` to `trade-skill/`; the plan's table does not name them.)
 - Closes #21
 
 ## Decisions

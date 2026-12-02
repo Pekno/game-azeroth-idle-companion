@@ -324,9 +324,6 @@ export function objectiveEvent(g: Game, n: OutingNode | undefined): { kind: 'gat
   return goal.kind === 'gather' || goal.kind === 'use' ? { kind: 'gather', goal: i } : goal.kind === 'explore' ? { kind: 'explore', goal: i } : null;
 }
 
-/** « posture défensive » from « Posture défensive »: a French name as it reads inside a sentence. */
-export const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
-
 /**
  * The quest is taken: its task, its given item in the bag (and the vendor's bought), it leaves the put-off list. The caller checked
  * the room and the gold (takeBlock).
