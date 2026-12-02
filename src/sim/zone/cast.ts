@@ -24,12 +24,12 @@ import { type EatRefusal, type OutingNode, type ZoneCast, type ZoneGather } from
 import { objectiveEvent, lower } from './quests.ts';
 import { heroDrop, lootDone } from './loot.ts';
 import { late } from './late.ts';
+import { startInn } from './inn.ts';
 
 const Z = CONFIG.zone;
 const stepDone: typeof late.stepDone = (...a) => late.stepDone(...a);
 const markStep: typeof late.markStep = (...a) => late.markStep(...a);
 const afterStep: typeof late.afterStep = (...a) => late.afterStep(...a);
-const startInn: typeof late.startInn = (...a) => late.startInn(...a);
 
 /**
  * How much of the walk to the next step a group that stood `stood` game ms at a loot window skips: that much of it,

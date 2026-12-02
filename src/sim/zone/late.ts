@@ -1,5 +1,4 @@
 import type { Game } from '../game.ts';
-import type { InnWhy } from './types.ts';
 
 /**
  * TEMPORARY (the split of zone.ts, removed by step 11): the helpers of the parts not moved yet that a moved part calls. They stay
@@ -7,7 +6,7 @@ import type { InnWhy } from './types.ts';
  */
 export const late = {} as {
   stepDone: (g: Game) => void;
-  startInn: (g: Game, why?: InnWhy) => void;
+  setOff: (g: Game, fromTown?: boolean) => void;
   afterStep: (g: Game, stood?: number) => void;
   markStep: (g: Game) => void;
 };
