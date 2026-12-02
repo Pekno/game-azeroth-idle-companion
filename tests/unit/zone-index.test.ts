@@ -100,8 +100,14 @@ const EXPECTED = [
   'zoneStep',
 ];
 
+/**
+ * TEMPORARY, removed in step 11: while the split is under way, functions still in zone.ts that a part calls are exported for it
+ * (`../zone.ts`), and leave when their own part takes them. They are not part of the surface and are ignored here.
+ */
+const SHARED_WHILE_SPLITTING = new Set(['zoneLeave', 'partnerQuest', 'startEvent', 'eventEnd']);
+
 describe('zone.ts index', () => {
   it('exports exactly the pinned names (nothing lost, nothing leaked from the parts)', () => {
-    expect(Object.keys(Z).sort()).toEqual(EXPECTED);
+    expect(Object.keys(Z).filter((k) => !SHARED_WHILE_SPLITTING.has(k)).sort()).toEqual(EXPECTED);
   });
 });
