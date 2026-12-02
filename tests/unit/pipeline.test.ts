@@ -120,7 +120,7 @@ import {
   toolLine,
 } from '../../tools/pipeline/lib.ts';
 import { foreignIssue, latestMarked as latestMarkedOf, mark as markOf, trustedAuthor, trustedComments } from '../../tools/pipeline/lib.ts';
-import { MEASURE_RULE, onDied, RELEASE_EDITOR, sumRuns } from '../../tools/pipeline/lib.ts';
+import { ALREADY_DONE_RULE, MEASURE_RULE, onDied, RELEASE_EDITOR, sumRuns } from '../../tools/pipeline/lib.ts';
 import { MAX_VARIANTS, measuredReport, parseMeasure, sidesOf } from '../../tools/pipeline/measure.ts';
 import {
   autopilotOf,
@@ -854,6 +854,18 @@ describe('the pipeline: the build and the review', () => {
     const job = { step: planSteps(withLocal)[2], feedback: '', worktree: 'w', outFile: 'o' };
     expect(composeBuildBrief(at(withLocal), job)).toContain(`Step(s) 2 are the owner's, on his machine`);
     expect(composeBuildBrief(at('<!-- pipe:plan -->\n- [ ] 1. Code\n'), job)).not.toContain("on his machine");
+  });
+
+  it('tells a plain step\'s builder how to say it is already done, and not a fix round\'s', () => {
+    const plain = composeBuildBrief(issue, { step: planSteps(plan)[1], feedback: '', worktree: 'w', outFile: 'o' });
+    expect(plain).toContain(ALREADY_DONE_RULE);
+    expect(composeBuildBrief(issue, { step: null, feedback: 'review', worktree: 'w', outFile: 'o' })).not.toContain(ALREADY_DONE_RULE);
+    const root = join(import.meta.dirname, '..', '..');
+    const build = readFileSync(join(root, 'tools', 'pipeline', 'build.ts'), 'utf8');
+    expect(build.indexOf('alreadyDone(')).toBeGreaterThan(0);
+    expect(build.indexOf('alreadyDone(')).toBeLessThan(build.indexOf("['run', 'check']"));
+    expect(build).not.toContain('stop(feedback ?');
+    expect(readFileSync(join(root, '.claude', 'agents', 'builder.md'), 'utf8')).toContain(ALREADY_DONE_RULE);
   });
 
   it("gives the builder the owner's words since the plan, the /redo it already quotes aside", () => {

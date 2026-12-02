@@ -1659,6 +1659,10 @@ export interface BuildJob {
 export const MEASURE_RULE =
   'To have balance blocks measured (any block, the `raid` and the `climb` included), do not run them: write `.pipeline/measure.json` in your worktree, `{ "blocks": ["raid"], "why": "<one line>" }`, commit your work and end your run. The pipeline measures this branch and its base side by side on its own runners, then starts you again with the comparison. Optional: `"base": "<a branch or commit of your worktree>"` when the base needs a fix to run at all, and `"variants": [{ "label": "<a few words>", "ref": "<a branch or commit>" }]` (at most three) to try candidate values, each committed on a branch of its own in your worktree.';
 
+/** What a builder does when its step is already on the branch (#174). The same words in its definition. */
+export const ALREADY_DONE_RULE =
+  "If this step's work is already on your branch (an earlier step, a rerun or another issue committed it), commit nothing and put a line `ALREADY DONE: <the commits or files that hold it>` in your report: the pipeline checks the step's files are on the branch, the tree is clean and `npm run check` passes, then ticks it.";
+
 /** A run's JSON results as one, for the ledger's row of a stage that ran its persona several times: the turns, the tokens and the cost added up. */
 export function sumRuns(results: readonly string[]): string {
   const read = results.flatMap((raw) => {
@@ -1712,6 +1716,7 @@ export function composeBuildBrief(issue: IssueText, job: BuildJob): string {
     '',
     '## Your job this run',
     task,
+    ...(job.step && !found && !redo ? [ALREADY_DONE_RULE] : []),
     ...(job.measured
       ? [
           '',
