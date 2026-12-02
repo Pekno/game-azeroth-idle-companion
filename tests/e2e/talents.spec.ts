@@ -198,10 +198,6 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await page.evaluate(() => (window as any).__ga.toggleWin('wTalent'));
   await shot(page, '64-talents-learned');
 
-  // A talent the game does not play says so, in grey, under what it would do.
-  await node(page, 'Tactical Mastery').hover();
-  await expect(tip).toContainText('Sans effet dans ce jeu');
-  await page.screenshot({ path: `${SHOTS}/65-talents-no-mechanic.png` });
 
   // The tabs: another tree, its own background, its own counts; the choice is kept while the window is closed and opened again.
   const bgArms = await win.locator('.tbg').getAttribute('src');
@@ -211,6 +207,11 @@ test('the window: open on N and by the button, hover, click, right click, cancel
   await expect(node(page, 'Cruelty')).toBeVisible();
   await expect(node(page, 'Improved Heroic Strike')).toHaveCount(0);
   await shot(page, '66-talents-fury');
+
+  // A talent the game does not play says so, in grey, under what it would do (Improved Intercept, the warrior's last one since Tactical Mastery plays, issue #28).
+  await node(page, 'Improved Intercept').hover();
+  await expect(tip).toContainText('Sans effet dans ce jeu');
+  await page.screenshot({ path: `${SHOTS}/65-talents-no-mechanic.png` });
   await page.keyboard.press('n');
   await expect(win).toBeHidden();
   await page.keyboard.press('n');

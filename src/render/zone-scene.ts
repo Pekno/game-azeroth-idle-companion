@@ -286,8 +286,8 @@ function fightIn(game: Game, f: ZoneFight, party: readonly Fighter[], mobX: numb
     afk: f.inc === 'afk' ? f.who : null,
     big: f.elite,
     // Enemy players are characters: the melee's reach and the height of an actor, not of a display.
-    reach: f.mob ? reachOf({ display: f.mob.display }) : PVP_REACH,
-    height: f.mob ? () => foeHeight({ display: f.mob!.display }) : (i) => pvpHeight(game, f, i),
+    reach: f.mob ? reachOf(zoneFoeSpec(game, f.mob, 0, f)) : PVP_REACH,
+    height: f.mob ? (i) => foeHeight(zoneFoeSpec(game, f.mob!, i, f)) : (i) => pvpHeight(game, f, i),
     victim: (id) => f.combat.units.get(id)?.target ?? null,
     closeMs: CONFIG.combat.closeMs,
     morph: morphLook(game),
