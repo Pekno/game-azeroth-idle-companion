@@ -36,15 +36,15 @@ export const HELP_INTRO = 'Prototype d’idle MMO : ton héros fait ses quêtes,
 const Z = CONFIG.zone;
 
 /** A no-break space for the spaces of a figure: « 1 h 30 », « 10 pa », « 15 % » stay in one piece at the end of a line. */
-const nb = (s: string): string => s.replace(/ /g, String.fromCharCode(160));
+export const nb = (s: string): string => s.replace(/ /g, String.fromCharCode(160));
 /** « 15 % » from a share (0.15), and from a percentage. */
-const pc = (x: number): string => nb(`${Math.round(x * 100)} %`);
+export const pc = (x: number): string => nb(`${Math.round(x * 100)} %`);
 const pct = (n: number): string => nb(`${n} %`);
 /** « 5,7 s » from game milliseconds. */
 const secs = (ms: number): string => nb(`${String(Math.round(ms / 100) / 10).replace('.', ',')} s`);
 /** « 1 h 30 » from game milliseconds; « 90 po » from copper. */
 const dur = (ms: number): string => nb(durationText(ms));
-const money = (c: number): string => nb(copper(c));
+export const money = (c: number): string => nb(copper(c));
 /** A number the French way (0,5). */
 const dec = (x: number): string => String(Math.round(x * 100) / 100).replace('.', ',');
 /** A share with its decimals (« 1,5 % »): what a step adds to the monsters’ damage is a few thousandths. */

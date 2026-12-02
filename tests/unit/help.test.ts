@@ -1,9 +1,18 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
 import { HELP_NOTE, helpSections } from '../../src/ui/help-text.ts';
 import { MICRO } from '../../src/ui/menubar.ts';
-import { CONTENT } from './helpers/content.ts';
+import { MODAL_TIPS, TIP_IDS, HINT_TIPS, LINE_TIPS } from '../../src/save/sanitize/tips.ts';
+import { tipTexts } from '../../src/ui/tip-text.ts';
+import type { App } from '../../src/ui/types.ts';
+import { CLIENT, CONTENT, game } from './helpers/content.ts';
+
+// The pictures are drawn on canvases the node run has none of: the icons' ids are what is checked, against the client's own data.
+vi.mock('../../src/assets/index.ts', () => ({
+  spellIcon: (s: { icon: string }) => `spell:${s.icon}`,
+  art: (id: string) => ({ url: `art:${id}` }),
+}));
 
 /*
  * The Aide window's text (ui/help-text.ts, issue #110): twelve sections, each a page with an example, and no number typed in it: every figure
@@ -153,5 +162,57 @@ describe('the Aide window’s numbers', () => {
     expect(textOf('La guilde')).toContain(
       'Exemple : un membre à 20 de loyauté fait Besoin et perd le jet contre toi : −12, il tombe à 8, sous 10 : il quitte la guilde à son prochain passage. À 22, il serait resté.',
     );
+  });
+});
+
+describe('the tutorial tips’ texts (ui/tip-text.ts, issue #161)', () => {
+  const TIPS = tipTexts(CONTENT);
+  const SRC = readFileSync(new URL('../../src/ui/tip-text.ts', import.meta.url), 'utf8');
+  const plain = (s: string): string => s.replace(/\u00a0/g, ' ');
+
+  it('are none typed: no digit in any string or template text of tip-text.ts', () => {
+    const found = literals(SRC);
+    expect(found.length).toBeGreaterThan(20);
+    expect(found.filter((t) => /\d/.test(t))).toEqual([]);
+  });
+
+  it('name the keys as the micro menu has them', () => {
+    const all = TIP_IDS.map((id) => `${TIPS[id].title}\n${TIPS[id].body}`).join('\n');
+    for (const [, label, key] of MICRO) if (key) for (const m of all.matchAll(new RegExp(`${label} \\((.)\\)`, 'g'))) expect(m[1], label).toBe(key);
+    expect(TIPS['hint.wSpell'].title).toBe('Livre de sorts (K)');
+    expect(TIPS['hint.wGuild'].title).toBe('Guilde (O)');
+  });
+
+  it('give every tip a title of at most 32 characters, and a body within its kind’s cap', () => {
+    expect(Object.keys(TIPS).sort()).toEqual([...TIP_IDS].sort());
+    for (const id of TIP_IDS) expect(TIPS[id].title.length, id).toBeLessThanOrEqual(32);
+    for (const id of MODAL_TIPS) {
+      expect(plain(TIPS[id].body).length, id).toBeLessThanOrEqual(260);
+      for (const line of TIPS[id].body.split('\n')) expect(line.length, id).toBeLessThanOrEqual(130);
+    }
+    for (const id of LINE_TIPS) expect(plain(TIPS[id].body).length, id).toBeLessThanOrEqual(200);
+    for (const id of HINT_TIPS) expect(plain(TIPS[id].body).length, id).toBeLessThanOrEqual(140);
+  });
+
+  it('light a gold term that occurs in each modal’s body, and read the wear and the guild’s audit from CONFIG', () => {
+    for (const id of MODAL_TIPS) {
+      const gold = TIPS[id].gold;
+      expect(gold, id).toBeTruthy();
+      expect(TIPS[id].body, id).toContain(gold);
+    }
+    expect(plain(TIPS.death.body)).toContain(`${Math.round(CONFIG.wear.death * 100)} %`);
+    expect(TIPS['hint.wGuild'].body).toContain(`${CONFIG.guild.audit.slots} membres`);
+    expect(TIPS.cap.title).toBe(`Le niveau ${CONFIG.levels.max}`);
+  });
+
+  it('give each modal a client icon the game has', () => {
+    const app = { game: game(3) } as unknown as App;
+    const client = CLIENT as { art: Record<string, unknown>; spells: Record<string, unknown> };
+    for (const id of MODAL_TIPS) {
+      const url = TIPS[id].icon?.(app);
+      expect(url, id).toBeTruthy();
+      const [kind, name] = (url as string).split(':');
+      expect(kind === 'art' ? client.art[name] : client.spells[name], `${id}: ${url}`).toBeTruthy();
+    }
   });
 });
