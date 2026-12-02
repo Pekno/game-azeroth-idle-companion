@@ -1,0 +1,597 @@
+import { fill, innOf } from '../../content/index.ts';
+import { isEliteRank, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../../content/types.ts';
+import type { ZoneFight, Pickup, PackLook } from './types.ts';
+import { CONFIG } from '../config.ts';
+import { checkAch } from '../achievements.ts';
+import { buffsFor } from '../buffs.ts';
+import { stat } from '../stats.ts';
+import { creatureUnitOf, fightCost, newFight, ttk, type Unit } from '../combat/index.ts';
+import { rezOptions, stoneGone } from '../battle-rez.ts';
+import { buildParty, clearPower, enemyPets, enemyUnits, foeId, HERO_ID } from '../combat-party.ts';
+import type { Game } from '../game.ts';
+import { grayTop, leaveChance, sharedXp, stays, xpSplit } from '../guild.ts';
+import { blowHook, deathWear } from '../forge.ts';
+import { className, otherSide } from '../hero.ts';
+import { deSide, honorable, isSkull, type PvpEnemy } from '../pvp.ts';
+import { groupedFor } from '../quest-group.ts';
+import { factionOfZone, gainReputation, killRep } from '../reputation.ts';
+import { lootRound } from '../loot-conditions.ts';
+import { openLoot } from '../loot-window.ts';
+import { know } from '../members.ts';
+import { gainXP } from '../player.ts';
+import { isHeroPet, ofOwner, petsSet } from '../pet.ts';
+import { stonePockets } from '../stones.ts';
+import { isRareRank, rareKilled, rareUp } from '../rares.ts';
+import { foeCost, heroKeyPinned, potionPocket, zonePull } from '../road.ts';
+import { Rng } from '../rng.ts';
+import { mobXp } from '../scale.ts';
+import { clamp, msg, thousands, type Seg } from '../text.ts';
+import { type Mate, type Role } from '../types.ts';
+import { markStep } from './step.ts';
+import { creatureName, nextLine, giveUp, questKills, cap } from './quests.ts';
+import { stepSeen, farDamage, rezzer } from './trip.ts';
+import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
+import { zoneMate } from './track.ts';
+import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
+import { zoneLeave } from './invite.ts';
+
+const Z = CONFIG.zone;
+const O = Z.objectives;
+
+/** What a pull is, rolled: the monster, its pack, the incident and the group's units (packRoll). Nothing of it has touched the game yet. */
+export interface PackRoll {
+  pick: MobDef;
+  elite: boolean;
+  mobs: number;
+  obj: QuestGoalKind | null;
+  line: number;
+  rareNode: boolean;
+  label: string;
+  inc: ZoneFight['inc'];
+  who: Mate | null;
+  level: number;
+  rank: MobRank;
+  ambush: boolean;
+  /** The group's fighters (built once: the pull cut priced them, the fight is made of them). */
+  party: Unit[];
+  units: Map<string, Mate>;
+}
+
+/**
+ * The pack the next pull is, drawn on `r`: fightStart's pick, its incidents' rolls, the monsters' level and the pull cut, with
+ * no effect on the game besides `r`'s draws (no `know`, `learn`, `say`, the quest's ambush flag stays; the group's gear, made
+ * once for a mate who has none, is its only write). Called on `g.rng.zone` by fightStart; `foreseePack` calls it on a copy.
+ */
+export function packRoll(g: Game, r: Rng): PackRoll {
+  const L = g.player.level;
+  const tank = zoneMate(g, 'tank');
+  const heal = zoneMate(g, 'heal');
+  const me = g.group[0];
+  const tankLike = tank ?? (g.hero.style === 'tank' ? me : null);
+  const z = g.zone;
+  const node = z.track[z.outing];
+  const task = node?.kind === 'objective' ? z.task : null;
+  const ambush = !!task?.ambush;
+  const line = task && !ambush ? nextLine(g, task) : -1;
+  const goal = line >= 0 ? task!.plan.goals[line] : null;
+  const obj: QuestGoalKind | null = ambush ? 'gather' : goal && (goal.kind === 'kill' || goal.kind === 'loot' || goal.kind === 'escort') ? goal.kind : null;
+  const huntedAll = task && (obj === 'kill' || obj === 'loot') ? questTargets(g, task) : [];
+  const huntedFair = huntedAll.filter((m) => !skullFoe(g, m));
+  const hunted = huntedFair.length ? huntedFair : huntedAll;
+  const rareNode = node?.kind === 'rare' && !!node.mob && rareUp(g.player, node.mob) && foeCost(g, node.mob.id, meetLevel(node.mob, L)) <= O.maxCost * O.skull;
+  const wild = eligibleMobs(g.zoneDef(), L, false, g.player);
+  const fair = wild.filter((m) => foeCost(g, m.id, meetLevel(m, L)) <= O.maxCost * O.skull);
+  const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(fair.length ? fair : cheapest(g, wild), (m) => encounterWeight(m, L));
+  const elite = isEliteRank(pick.rank);
+  let mobs = elite ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
+  const label = obj === 'escort' || obj === 'gather' ? 'Embuscade' : '';
+  let inc: ZoneFight['inc'] = null;
+  let who: Mate | null = null;
+  const lee = g.group.find((m) => m.traits.includes('leeroy'));
+  const afk = heal && heal.traits.includes('afk') ? heal : null;
+  const underGear = g.group.find((m) => !m.me && m.role === 'tank' && m.traits.includes('gear')) ?? null;
+  if (!elite && lee && r.chance(Z.incidents.leeroy)) {
+    inc = 'leeroy';
+    who = lee;
+    mobs++;
+  } else if (afk && r.chance(Z.incidents.afk)) {
+    inc = 'afk';
+    who = afk;
+  } else if (underGear && r.chance(Z.incidents.gear)) {
+    inc = 'gear';
+    who = underGear;
+  }
+  const mob = pick;
+  const level = rollLevel(r, mob, L);
+  const rank = mob.rank ?? 'normal';
+  if (isRareRank(rank)) mobs = 1;
+  const { party, units } = buildParty(g, inc === 'afk' ? who : null);
+  if (inc === 'gear') {
+    const u = party.find((x) => units.get(x.id) === who);
+    if (u) {
+      u.base.armor *= CONFIG.dungeon.incidents.gear.armorK;
+      u.base.hpMax = Math.max(1, Math.round(u.base.hpMax * CONFIG.dungeon.incidents.gear.hpK));
+      u.hp = Math.min(u.hp, u.base.hpMax);
+    }
+  }
+  if (!isRareRank(rank)) {
+    let take = mobs - (inc === 'leeroy' ? 1 : 0);
+    while (take > 1 && fightCost(party, Array.from({ length: take }, (_, i) => creatureUnitOf(g.content, mob.id, level, { id: foeId(i) })), HERO_ID) > O.maxCost) take--;
+    mobs = take + (inc === 'leeroy' ? 1 : 0);
+  }
+  return { pick, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, ambush, party, units };
+}
+
+/**
+ * The next fight: a monster of the zone by weight (a tank pulls two), or the current quest
+ * objective's: its pack, elite, rare, wave, ambush or collecting target. The elite needs no tank.
+ */
+export function fightStart(g: Game): void {
+  const pvp = g.zone.track[g.zone.outing];
+  if (pvp?.kind === 'pvp' && pvp.pvp) return pvpFightStart(g, pvp.pvp);
+  const r = g.rng.zone;
+  const z = g.zone;
+  const b = g.content.barks;
+  const node = z.track[z.outing];
+  const task = node?.kind === 'objective' ? z.task : null;
+  const roll = packRoll(g, r);
+  // The quest's ambush is spent once the pack is rolled (packRoll reads it, and leaves it).
+  if (task) task.ambush = false;
+  const { pick: mob, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, party, units } = roll;
+  // A pro or a carry in the group (a carry lifts the party: CONFIG.combat.mods; a pro is found out on their first fight, a carry on arrival).
+  for (const m of g.group.filter((m) => m.traits.includes('pro'))) know(g, m, 'pro');
+  if (inc === 'leeroy') {
+    know(g, who!, 'leeroy');
+    g.say(`[Groupe] ${who!.name} : ${b.leeroyZone}`, 'party');
+  } else if (inc === 'afk') {
+    know(g, who!, 'afk');
+    g.say(`[Groupe] ${who!.name} : ${b.afk}`, 'party');
+  } else if (inc === 'gear') {
+    // The under-geared tank (as in a dungeon, run.ts): armor and life short for this fight.
+    learn(g, who!, 'gear');
+    g.say(fill(b.gearShame, { who: who!.name }), 'gold');
+  }
+  // The further from the inn, the harder they hit (CONFIG.zone.far.damage).
+  const farK = (farDamage(z) - 1) * 100;
+  const foes: Unit[] = [];
+  for (let i = 0; i < mobs; i++) {
+    const u = creatureUnitOf(g.content, mob.id, level, { id: foeId(i), name: mob.name });
+    if (farK) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + farK;
+    foes.push(u);
+  }
+  const combat = newFight({
+    content: g.content,
+    rng: r.fork(),
+    party,
+    foes,
+    log: g.combat.logOn,
+    logMax: CONFIG.combat.logMax,
+    potion: potionPocket(g),
+    manaPotion: potionPocket(g, 'mana'),
+    stones: stonePockets(g),
+    buffs: buffsFor(g, HERO_ID),
+    onBlow: blowHook(g),
+    onFall: (u) => {
+      stoneGone(g, u);
+      const m = units.get(u.id);
+      if (m) fall(g, zf, m);
+    },
+    // A fleer that got away comes back with n of its kind (CONFIG.combat.creature.reinforce): they count as the pack's.
+    onReinforce: (fleer, n) => {
+      for (let i = 0; i < n; i++) {
+        const u = creatureUnitOf(g.content, mob.id, fleer.level, { id: foeId(zf.foeIds.length), name: mob.name });
+        if (farK) u.base.damageDone.all = (u.base.damageDone.all ?? 0) + farK;
+        zf.combat.addFoe(u);
+        zf.foeIds.push(u.id);
+        g.combat.names.set(u.id, u.name);
+      }
+      zf.mobs += n;
+      zf.ttkMs = Math.min(CONFIG.combat.maxMs, Math.round(1000 * ttk(party, zf.combat.foes.filter((u) => u.alive))));
+      g.say(`${mob.name} revient avec du renfort (${n}).`, 'faint');
+    },
+    ...rezOptions(g, units),
+  });
+  const zf: ZoneFight = {
+    combat, t: 0, mobs, elite, obj, line, rareNode, label, inc, who, target: null, units, foeIds: foes.map((u) => u.id),
+    ttkMs: Math.min(CONFIG.combat.maxMs, Math.round(1000 * ttk(party, foes))), seq: 0,
+    mob, pvp: null, level, rank, shape: mob.shape ?? 'beast', name: mob.name, color: mob.color,
+  };
+  z.fight = zf;
+  zf.target = frontTarget(zf);
+  // The names the combat log's ids stand for (the hero is « Toi »).
+  const names = g.combat.names;
+  names.clear();
+  for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
+  const you = g.group.length > 1 ? 'vous' : 'toi';
+  const summon = task && line >= 0 ? summonOf(task.plan.goals[line], mob.id) : undefined;
+  if (summon) g.say(summonLine(g, g.zoneDef(), summon, mob.name), 'dim');
+  if (rareNode) g.say(`Un monstre rare rôde : ${mob.name}${elite ? ' (élite)' : ''} !`, 'gold');
+  else if (elite) g.say(`${mob.name} se dresse devant ${you} : un élite !`, 'gold');
+  else if (isRareRank(rank)) g.say(`Un monstre rare rôde : ${mob.name} !`, 'gold');
+  else if (obj === 'escort') g.say(`Embuscade ! ${cap(task!.plan.names[line])} se met à l’abri.`, 'dim');
+  else if (obj === 'gather') g.say(`Embuscade pendant la cueillette : ${mob.name} !`, 'dim');
+  g.emit({ type: 'fight' });
+}
+
+/** What brings the creature a goal's line hunts, when it has no spawn point of its own (`summon`): null for an ordinary foe. */
+function summonOf(goal: QuestGoal | undefined, mobId: string): QuestSummon | undefined {
+  if (goal?.kind === 'kill') return goal.target === mobId ? goal.summon : undefined;
+  if (goal?.kind === 'loot') return goal.from.find((f) => f.mob === mobId)?.summon;
+  return undefined;
+}
+
+/** The chat line just before a summoned creature's fight (no delay, no draw: the pull plays as any other). */
+function summonLine(g: Game, zd: ZoneDef, s: QuestSummon, name: string): Seg[] {
+  if (s.by === 'quest') return [`${name} surgit.`];
+  if (s.by === 'mob') return [`${s.id ? creatureName(g, zd, s.id) : 'Un monstre'} appelle ${name}.`];
+  if (s.by === 'object') return [`${(s.id && g.content.objects[s.id]?.name) || 'Un objet'} : ${name} apparaît.`];
+  const it = s.id ? g.content.items[s.id] : undefined;
+  return it ? msg`Tu utilises ${it} : ${name} apparaît.` : [`Tu utilises un objet : ${name} apparaît.`];
+}
+
+/**
+ * The pack the walk now under way leads to, as nextStep would start it for the current step (null: the step is no pull, or
+ * nextStep turns it into something else: a failed step, a node, an event, no target, a quest put off, a quest not taken, an ambush).
+ * It draws nothing from the game: packRoll runs on a copy of the zone stream's state (the pull itself draws the same
+ * numbers, as long as nothing moves in between), so the render can place the pack on the road before it comes.
+ */
+export function foreseePack(g: Game): PackLook | null {
+  const z = g.zone;
+  if (z.phase !== 'wait' && z.phase !== 'loot' && z.phase !== 'rest' && z.phase !== 'cast') return null;
+  const node = z.track[z.outing];
+  if (!node || node.failed) return null;
+  if (node.kind === 'pvp') return node.pvp ? { kind: 'pvp', enemies: node.pvp } : null;
+  if (node.kind === 'objective') {
+    const t = z.task;
+    if (!t || t.done || t.ambush || t.turns >= Z.quest.maxTurns) return null;
+    const i = nextLine(g, t);
+    if (i < 0) return null;
+    const goal = t.plan.goals[i];
+    if (goal.kind !== 'kill' && goal.kind !== 'loot' && goal.kind !== 'escort') return null;
+    if (goal.kind !== 'escort') {
+      if (!questTargets(g, t).length) return null;
+      if (!groupedFor(g, t.plan.quest) && !questTargets(g, t).some((m) => !skullFoe(g, m))) return null;
+    }
+  } else if (node.kind !== 'fight' && node.kind !== 'rare') return null;
+  // (buildParty makes the partners' gear when they have none: the forecast takes it back, the real pull makes it again.)
+  const bare = g.group.filter((m) => !m.gear);
+  let roll: PackRoll;
+  try {
+    roll = heroKeyPinned(g, () => packRoll(g, new Rng(g.rng.zone.state)));
+  } finally {
+    for (const m of bare) delete m.gear;
+  }
+  return { kind: 'mob', display: roll.pick.display, mob: roll.pick.id, mobs: roll.mobs, elite: roll.elite };
+}
+
+/** The faction the road's enemy players fight for: the other than the hero's. */
+const enemySide = (g: Game): string => otherSide(g.content, g.player.race);
+
+/**
+ * A PvP step's fight (CONFIG.pvp): the group's units against the enemy players' (combat-party.ts enemyUnits), healer first,
+ * on a fork of the pvp stream. No leeroy or AFK incident, no far-from-the-inn damage, no pull cut. Each enemy killed who isn't
+ * gray to the hero is an honorable kill (the statistic, the achievements); the win gives no XP, coins or loot (pvpEnd).
+ */
+export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
+  const z = g.zone;
+  const L = g.player.level;
+  const ordered = [...enemies].sort((a, b) => Number(b.role === 'heal') - Number(a.role === 'heal'));
+  const { party, units } = buildParty(g, null);
+  const foes = enemyUnits(g, ordered);
+  // A fall in the engine's opening blows (a ganker's first cast) waits until the fight exists.
+  let live = false;
+  let opening = 0;
+  const early: Mate[] = [];
+  const combat = newFight({
+    content: g.content,
+    rng: g.rng.pvp.fork(),
+    party,
+    foes,
+    minding: false,
+    log: g.combat.logOn,
+    logMax: CONFIG.combat.logMax,
+    potion: potionPocket(g),
+    manaPotion: potionPocket(g, 'mana'),
+    stones: stonePockets(g),
+    buffs: buffsFor(g, HERO_ID),
+    onBlow: blowHook(g),
+    ...rezOptions(g, units),
+    onFall: (u) => {
+      stoneGone(g, u);
+      const m = units.get(u.id);
+      if (!m) return;
+      if (live) fall(g, zf, m);
+      else early.push(m);
+    },
+    onKill: (u) => {
+      // (A pet is no honorable kill.)
+      if (u.kind === 'pet') return;
+      if (!honorable(L, u.level)) return g.say(`${u.name} meurt (gris pour toi : aucune victoire honorable).`, 'faint');
+      if (live) zf.honor = (zf.honor ?? 0) + 1;
+      else opening++;
+      stat(g, 'honorKills');
+      g.say(`${u.name} meurt : victoire honorable.`, 'gold');
+      checkAch(g, 'hk');
+    },
+  });
+  const zf: ZoneFight = {
+    combat, t: 0, mobs: foes.length, elite: false, obj: null, line: -1, rareNode: false, label: '', inc: null, who: null, target: null, units,
+    foeIds: foes.map((u) => u.id), ttkMs: Math.min(CONFIG.combat.maxMs, Math.round(1000 * ttk(party, foes))), seq: 0,
+    mob: null, pvp: ordered, pvpPets: enemyPets(g, ordered), level: Math.max(...ordered.map((e) => e.level)), rank: 'normal', shape: 'humanoid', name: ordered[0].name, color: '#c0392b',
+  };
+  z.phase = 'come';
+  z.t = 0;
+  z.mobX = Z.pace.mobStartX;
+  z.fight = zf;
+  zf.target = frontTarget(zf);
+  if (opening) zf.honor = opening;
+  const names = g.combat.names;
+  names.clear();
+  for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
+  stat(g, 'pvpFights');
+  const you = g.group.length > 1 ? 'vous' : 'toi';
+  const [e] = ordered;
+  if (e.ganker) g.say(`${e.name} (${className(g.content, e.cls, e.gender)} ${isSkull(L, e.level) ? '??' : e.level}) fond sur ${you} : bien plus fort que ${you} !`, 'red');
+  else if (ordered.length > 1) g.say(`Des joueurs ${deSide(enemySide(g))} attaquent !`, 'red');
+  else g.say(`Un joueur ${deSide(enemySide(g))} attaque !`, 'red');
+  g.emit({ type: 'fight' });
+  live = true;
+  for (const m of early) fall(g, zf, m);
+}
+
+/**
+ * A PvP fight is over, won (the enemies fell) or `fled` (the survivors rode off after CONFIG.pvp.fleeMs): the step counts as
+ * passed, with no XP, reputation, coins, loot or skinning; the honorable kills were counted as the enemies fell.
+ */
+export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
+  const z = g.zone;
+  closeFight(g, f);
+  stat(g, 'pvpWins');
+  const n = f.honor ?? 0;
+  const kills = n ? `${n} victoire${n > 1 ? 's' : ''} honorable${n > 1 ? 's' : ''}` : 'aucune victoire honorable';
+  if (!fled) g.say(`${f.pvp!.length > 1 ? `Les joueurs ${deSide(enemySide(g))} sont vaincus` : `Le joueur ${deSide(enemySide(g))} est vaincu`}. Aucune XP ni butin : ${kills}.`, 'gold');
+  z.t = 0;
+  g.touch('tracker', 'hud');
+  markStep(g);
+  if (g.group.some((m) => m.hp <= 0)) {
+    z.phase = 'fallen';
+    z.t = 0;
+    fallenLine(g);
+    g.touch('party');
+    return;
+  }
+  lootDone(g);
+}
+
+/** The enemy players ride off after CONFIG.pvp.fleeMs (no healer stalemate): the step counts as won, with no more honor. */
+export function pvpFlee(g: Game, f: ZoneFight): void {
+  g.say(`Les joueurs ${deSide(enemySide(g))} prennent la fuite.`, 'gold');
+  // The fight is over for the hero, though the engine did not end it (potion.ts inFight reads `over`).
+  f.combat.over = 'win';
+  pvpEnd(g, f, true);
+}
+
+/**
+ * A PvP step that came within view (CONFIG.zone.outing.seen steps ahead) is announced once, in red: the player who spots it can
+ * hearth home before it. Read every tick, so a new outing, a stretched one and a reloaded one all say it (`revealed` is saved).
+ */
+export function revealPvp(g: Game): void {
+  const z = g.zone;
+  for (let i = z.outing; i < z.track.length && stepSeen(z, i); i++) {
+    const n = z.track[i];
+    if (n.kind !== 'pvp' || n.revealed || n.done || n.failed) continue;
+    n.revealed = true;
+    const k = i - z.outing;
+    const who = deSide(enemySide(g));
+    g.say(k <= 0 ? `Des joueurs ${who} t’attendent sur la route.` : `Des joueurs ${who} rôdent sur la route (dans ${k} étape${k > 1 ? 's' : ''}).`, 'red');
+    g.touch('tracker', 'save');
+  }
+}
+
+/** A member's role in the fight: the hero's is their solo style, a partner's their role. */
+export const roleOf = (g: Game, m: Mate): Role => (m.me ? g.hero.style : m.role);
+
+/**
+ * Whom the front monster hits now (the engine's threat decides): the Mate its current target stands for, else the one it
+ * hit last while they stand, else the first of the group on their feet. Null when nobody stands.
+ */
+export function frontTarget(f: ZoneFight): Mate | null {
+  for (const id of f.foeIds) {
+    const foe = f.combat.units.get(id);
+    if (!foe?.alive || !foe.target) continue;
+    const m = f.units.get(foe.target);
+    if (m && m.hp > 0) return m;
+  }
+  if (f.target && f.target.hp > 0) return f.target;
+  for (const m of f.units.values()) if (!m.pet && m.hp > 0) return m;
+  return null;
+}
+
+/** The fight is over (won or lost): its meters are the last fight's, and nobody keeps its rage. */
+export function closeFight(g: Game, f: ZoneFight): void {
+  g.combat.fightMeters = new Map([...f.combat.units].map(([id, u]) => [id, u.meter]));
+  clearPower(f.units);
+}
+
+/**
+ * A member falls mid-fight (the engine's `onFall`). The hero's death costs the gear its 10 % here; the fight goes on
+ * with the rest. Nobody left on their feet (the pets don't count): the wipe.
+ */
+export function fall(g: Game, f: ZoneFight, m: Mate): void {
+  m.hp = 0;
+  g.touch('party');
+  if (m.pet && m.creature) g.say(isHeroPet(g, m) ? 'Ton démon est mort.' : `${m.name} est mort.`, 'red');
+  else if (m.pet) g.say(isHeroPet(g, m) ? 'Ton familier est mort.' : `Le familier ${ofOwner(m.owner!)} est mort.`, 'red');
+  else if (m.me) {
+    g.say('Tu es mort.', 'red');
+    g.emit({ type: 'death' });
+    stat(g, 'deaths');
+    // The price of death: the Forge's bill (CONFIG.wear.death), once per death; a player's kill wears nothing (Classic's rule).
+    if (f.pvp) {
+      stat(g, 'pvpDeaths');
+      g.say('Tué par un joueur : ton équipement ne s’use pas.', 'faint');
+    } else deathWear(g);
+  } else g.say(`${m.name} est ${m.gender === 'f' ? 'morte' : 'mort'}.`, 'red');
+  f.target = frontTarget(f);
+  if (!f.combat.party.some((u) => u.alive && u.kind !== 'pet')) death(g);
+}
+
+/** The wipe: nobody stands. The group's ghosts run back from the inn. */
+export function death(g: Game): void {
+  const z = g.zone;
+  if (z.fight) closeFight(g, z.fight);
+  z.phase = 'dead';
+  z.t = 0;
+  g.group.forEach((m) => (m.hp = 0));
+  petsSet(g, 0);
+  if (g.group.length > 1) g.say('Le groupe a été vaincu.', 'red');
+  ghostLine(g);
+  // Killed by players: they ride off, and the step is lost (the ghost run reads the outing's step: it doesn't move).
+  if (z.fight?.pvp) {
+    const node = z.track[z.outing];
+    if (node) node.failed = true;
+    g.say(`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
+    g.touch('tracker', 'save');
+  }
+  // Dying on a quest objective: start it over after the resurrection, or give it up.
+  const t = z.fight?.obj ? z.task : null;
+  if (!t) return;
+  t.tries++;
+  t.ready = false;
+  // An escort starts over: its ambushes are fought again.
+  const line = z.fight!.line;
+  if (line >= 0 && t.plan.goals[line].kind === 'escort') t.got[line] = 0;
+  if (t.tries >= Z.quest.maxTries) giveUp(g, t, `${z.fight!.name} est trop fort pour ${g.group.length > 1 ? 'ton groupe' : 'toi'}`);
+  g.touch('tracker');
+}
+
+/** The hero's ghost sets off from the inn. */
+export function ghostLine(g: Game): void {
+  const k = g.zone.outing;
+  g.say(`Ton fantôme repart de ${innOf(g.zoneDef())} : ${k ? `${k} étape${k > 1 ? 's' : ''} de route jusqu’à ton corps…` : 'ton corps est tout près.'}`, 'faint');
+}
+
+/** « A, B et C ». */
+const andList = (names: string[]): string => (names.length > 1 ? `${names.slice(0, -1).join(', ')} et ${names[names.length - 1]}` : names[0]);
+
+/** The fight is won with someone down: who resurrects them, or whose ghost runs back. */
+export function fallenLine(g: Game): void {
+  const others = g.group.filter((m) => m.hp <= 0 && !m.me).map((m) => m.name);
+  const meDead = g.group[0].hp <= 0;
+  const rez = rezzer(g);
+  if (rez) {
+    if (rez.me) g.say(`Tu ressuscites ${andList(others)}.`, 'faint');
+    else if (meDead) g.say(`${rez.name} te ressuscite${others.length ? `, ainsi que ${andList(others)}` : ''}.`, 'faint');
+    else g.say(`${rez.name} ressuscite ${andList(others)}.`, 'faint');
+  } else if (meDead) ghostLine(g);
+  else g.say(others.length > 1 ? `Les fantômes de ${andList(others)} repartent de l’auberge : le groupe les attend.` : `Le fantôme de ${others[0]} repart de l’auberge : le groupe l’attend.`, 'faint');
+}
+
+/**
+ * The group has fallen (a wipe: its ghost run is over, zoneStep 'dead'; a won fight with someone down is no wipe, as in a dungeon): the
+ * dungeon's wipe moments on the road, one lever each, on the zone stream. A toxic partner looks for someone to blame (their line; the guild member walking along who
+ * isn't toxic loses `toxic.wipeLoyalty`); a quitter tank may leave (`quitter.leaveOnWipe`, dead or alive); at most one tryharder, the
+ * first whose roll succeeds (`tryhard.leaveOnWipe`). A loyal or a casual one stays (`stays`); a guild member's chance is `memberLeaveK` of
+ * it. A road partner (`temp`) and the companion (`comp`) both leave: the companion loses loyalty and sulks (guild.ts memberLeftRoad).
+ */
+export function groupFell(g: Game): void {
+  const r = g.rng.zone;
+  const R = CONFIG.tags.rules;
+  const b = g.content.barks;
+  for (const t of g.group.filter((m) => !m.me && m.traits.includes('toxic'))) {
+    learn(g, t, 'toxic', true);
+    g.say(`[Groupe] ${t.name} : ${r.pick(b.toxicWipe)}`, 'party');
+    for (const m of g.group) {
+      const gm = m !== t && !m.me && !m.traits.includes('toxic') && (m.guild || m.comp) ? g.member(m.name) : undefined;
+      if (gm) gm.loyalty = clamp(gm.loyalty + (R.toxic.wipeLoyalty ?? 0), 0, 100);
+    }
+    g.touch('guild');
+  }
+  const quitter = g.group.find((m) => (m.temp || m.comp) && m.role === 'tank' && m.traits.includes('quitter') && !stays(m, true));
+  if (quitter && r.chance(leaveChance(g, quitter, R.quitter.leaveOnWipe ?? 0))) {
+    learn(g, quitter, 'quitter', true);
+    zoneLeave(g, quitter, b.quitterLeaves);
+  }
+  for (const m of [...g.group]) {
+    if (!(m.temp || m.comp) || !m.traits.includes('tryhard') || stays(m, true)) continue;
+    if (!r.chance(leaveChance(g, m, R.tryhard.leaveOnWipe ?? 0))) continue;
+    learn(g, m, 'tryhard', true);
+    g.say(`[Groupe] ${m.name} : ${r.pick(b.tryhardLeaves)}`, 'party');
+    zoneLeave(g, m, 'a quitté le groupe.');
+    break;
+  }
+}
+
+export function fightEnd(g: Game): void {
+  const z = g.zone;
+  const r = g.rng.zone;
+  const f = z.fight!;
+  if (f.pvp) return pvpEnd(g, f);
+  closeFight(g, f);
+  const mob = f.mob!;
+  const L = g.player.level;
+  // At the level cap, no XP: the kill says its reputation instead, when the zone has a faction.
+  const capped = L >= CONFIG.levels.max;
+  // A hero lying dead at the kill gets no XP (the genre's rule); the quest and the loot are theirs still.
+  const down = g.group[0].hp <= 0;
+  // Gray to the group's highest member standing: the others earn half (Classic's rule, guild.ts grayTop).
+  const standing = g.group.filter((m) => m.hp > 0);
+  const top = grayTop(L, standing, f.level);
+  const half = top ? CONFIG.levels.grayGroup : 1;
+  // Shared by the standing members' levels (Classic's group XP, CONFIG.zone.xpGroupRate); a hero down has no share. The kill is
+  // CMaNGOS's XP::Gain: BaseGain × 2 for an elite × the creature's ExperienceMultiplier (xpK); no bonus for a rare, none for the distance.
+  const rate = Z.xpGroupRate[standing.length] ?? Z.xpGroupRate[Z.xpGroupRate.length - 1];
+  const xpK = g.content.creatures[mob.id]?.xpK ?? 1;
+  const killXp = (level: number) =>
+    Math.round(mobXp(level, f.level, f.elite, xpK) * f.mobs * rate * (xpSplit(L, standing, level) / Math.max(1, standing.length)) * half);
+  const xp = capped || down ? 0 : killXp(L);
+  const fac = factionOfZone(g);
+  const rep = fac ? gainReputation(g, fac.id, killRep(g, f)) : 0;
+  // Coins: the monster's own range (beasts carry none), the hero's share of them. They wait in the loot window.
+  const range = mob.gold;
+  const coins = coinShare(g, Math.round((range[0] + r.int(range[1] - range[0] + 1)) * f.mobs));
+  const what = f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : `${f.name} meurt`}.`;
+  const halved = top ? ` (moitié : gris pour ${top.name})` : '';
+  gainXP(g, xp, `${what} ${xp ? `+${thousands(xp)} XP${halved}` : capped && rep ? `+${thousands(rep)} réputation` : down ? 'Tu étais mort : aucune XP' : 'Aucune XP'}.`);
+  // A member standing at the kill earns it at their level (gray to them: nothing).
+  sharedXp(g, standing, killXp);
+  const pickup: Pickup = [];
+  const round = lootRound();
+  for (let k = 0; k < f.mobs; k++) corpseLoot(g, mobDrops(g, { mob }, round), pickup);
+  // The quest in hand counts the kills (its targets and their credits), wherever the pull came from.
+  if (z.task && !z.task.done) questKills(g, z.task, mob.id, f.mobs);
+  // A rare (a rare step's, a rare quest's, or met in an ordinary fight) is away for its respawn, and counts in the collection.
+  stat(g, 'kills', f.mobs);
+  if (f.elite) stat(g, 'elites', f.mobs);
+  if (isRareRank(f.rank)) rareKilled(g, mob);
+  if (f.inc === 'leeroy' && f.who) f.who.affinity = (f.who.affinity ?? Z.affinity.start) + Z.affinity.leeroy;
+  z.t = 0;
+  g.touch('tracker', 'hud');
+  // The step's bookkeeping at once (the objective's progress, the step counted); what comes next waits for the loot
+  // window (lootDone), which reads the bag for the items a quest asks and finds the objective met. An objective met
+  // waits for its turn-in (the reward frame, after the loot window), which counts the step.
+  const t = f.obj ? z.task : null;
+  if (t) {
+    t.turns++;
+    if (f.obj === 'escort' && f.line >= 0) t.got[f.line] = (t.got[f.line] ?? 0) + 1;
+    // The kills and ambushes may have met the objective already (its items, if any, are read once the loot window is closed: lootDone).
+    if (nextLine(g, t) < 0) t.done = true;
+  } else markStep(g);
+  // The group stands at the bodies while the loot window is open (nothing to loot: on at once).
+  const opened = openLoot(g, f.name, 'kill', coins, pickup);
+  // Someone lies dead: the loot waits on the corpse until the resurrection or the ghost run is over (zoneStep 'fallen').
+  if (g.group.some((m) => m.hp <= 0)) {
+    if (opened && g.loot) g.loot.held = true;
+    z.phase = 'fallen';
+    z.t = 0;
+    fallenLine(g);
+    g.touch('party');
+    return;
+  }
+  if (opened) {
+    z.phase = 'loot';
+    z.t = 0;
+    return;
+  }
+  lootDone(g);
+}

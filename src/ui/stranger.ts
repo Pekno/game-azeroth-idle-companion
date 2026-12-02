@@ -19,7 +19,7 @@ import type { App } from './types.ts';
 /*
  * « Profil » in the unit menu (ui/unit-menu.ts): the member pane's blocks for someone of the group who is not of the guild, a road
  * partner or a dungeon stranger, in a small window `#wProfile` beside Inspect (ui/inspect.ts), so both can be open together.
- * It is drawn on the tooltip's own bordered dialog (the client's unit popup look, styles/main/stranger-profile.css): the game has
+ * It is drawn on the tooltip's own bordered dialog (the client's unit popup look, styles/main/stranger-profile/stranger-profile.css): the game has
  * no 256-px social frame to put it on. Read-only, like Inspect: it sends nothing, shows no mastery (« ? » and what they say of
  * themselves) and follows the group (the `party` change flag, every quarter second): it closes when the person has left.
  * On a guild member « Profil » opens the guild window on their row instead (`showMember`).
@@ -101,7 +101,7 @@ export function closeProfile(): void {
 /** Whether the window is open. */
 export const profileOpen = (): boolean => shown !== null;
 
-/** Inspect's left (styles/main/framed-windows.css) and its width when it isn't open to be measured. */
+/** Inspect's left (styles/main/common/framed-windows.css) and its width when it isn't open to be measured. */
 const INSPECT_LEFT = 785;
 const INSPECT_W = 351;
 const PROFILE_W = 256;

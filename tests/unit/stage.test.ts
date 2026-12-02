@@ -109,7 +109,7 @@ describe('the Town anchors', () => {
     // ... which is the merchant frame's own width (client.json's art) at the Town window's scale, and the CSS's left edge.
     const frame = (CLIENT as { art: Record<string, ClientPicture> }).art.merchantFrame;
     expect(S.TOWN_WIN_W).toBe(pictureSize(frame)[0]);
-    const css = readFileSync(join('src', 'styles', 'main', 'town.css'), 'utf8');
+    const css = readFileSync(join('src', 'styles', 'main', 'town', 'town.css'), 'utf8');
     expect(S.TOWN_WIN_LEFT).toBe(Number(/\.win\.town\{left:(\d+)px/.exec(css)![1]));
     // ... just right of the player frame (issue #183): the frame's 8 px left, its own width at 3 screen px a frame px, an 8 px gap.
     const player = (CLIENT as { art: Record<string, ClientPicture> }).art.playerFrame;

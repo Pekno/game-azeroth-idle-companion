@@ -104,9 +104,15 @@ describe('workflow scope: examples', () => {
   });
 
   it('replays the guild steps and the other guilds for the guild window', () => {
-    const s = scopeOf(['src/ui/guild.ts', 'src/styles/main/guild.css']);
+    const s = scopeOf(['src/ui/guild.ts', 'src/styles/main/guild/guild.css']);
     expect(s.e2e).toEqual(['rival-guilds', 'story-guild']);
     expect(s.blocks).toEqual([]);
+  });
+
+  it('names the zone parts as zone play (src/sim/zone/**)', () => {
+    const s = scopeOf(['src/sim/zone/quests.ts']);
+    expect(s.blocks).toEqual(expect.arrayContaining(['climb', 'zone', 'zone-grouped', 'outing-length', 'zones']));
+    expect(s.e2e).toEqual(expect.arrayContaining(['story-zone', 'story-town', 'quest-group']));
   });
 
   it('replays rolls and dungeons for the loot sim', () => {

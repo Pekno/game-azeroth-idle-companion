@@ -1,0 +1,224 @@
+import { innOf } from '../../content/index.ts';
+import { CONFIG } from '../config.ts';
+import { autoBuyBag, bagsNews } from '../bags.ts';
+import { craftReady } from '../crafting.ts';
+import { stopDummy } from '../dummy.ts';
+import { recipeNews } from '../goods.ts';
+import { stat } from '../stats.ts';
+import { petFull, petHeal } from '../pet.ts';
+import { autoTrain, type TrainResult } from '../trainer.ts';
+import type { Game } from '../game.ts';
+import { registrarNews } from '../guild.ts';
+import { repairBill, repairGear, type RepairResult } from '../forge.ts';
+import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
+import { emissaryNews } from '../reputation.ts';
+import { deliverOrders } from '../artisans.ts';
+import { innSale, type InnSale } from '../player.ts';
+import { bestTier, mealBill, noMeal, mealKinds, potionReserve, adoptPotions, isPotionKind, restock, supplyKinds, supplyNews, type SupplyBought } from '../road.ts';
+import type { SupplyKind } from '../types.ts';
+import { setOff } from './travel.ts';
+import { cap } from './quests.ts';
+import { homeMs, hearthLeftMs, flightMarksOf, landed } from './trip.ts';
+import { newOuting } from './track.ts';
+import { dropShift } from './cast.ts';
+import type { InnWhy } from './types.ts';
+
+const Z = CONFIG.zone;
+
+/** The hearthstones cast home, as the chat says it: the hero's alone, or the group's. */
+export const stonesText = (g: Game): string => (g.group.length > 1 ? 'le groupe utilise ses pierres de foyer' : 'tu utilises ta pierre de foyer');
+
+/**
+ * Back to the inn for the night: after the outing's last step, by the hearthstone, or with nothing
+ * left to eat. The group casts its hearthstones there (zoneStep plays the legs); `outing` stays
+ * where it was until dawn.
+ */
+export function startInn(g: Game, why: InnWhy = 'end'): void {
+  const z = g.zone;
+  // The way home is walked at the mount's pace (a road shift is cast at a step's walk, not on these legs).
+  dropShift(g);
+  z.phase = 'inn';
+  z.t = 0;
+  z.task = null;
+  z.hearth = false;
+  z.rezzed = false;
+  z.shopDone = false;
+  z.meal = noMeal();
+  const inn = innOf(g.zoneDef());
+  const stones = stonesText(g);
+  const at = `étape ${z.outing}/${z.track.length}`;
+  // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls
+  // (#42; shorter on a mount: homeWalkMs); a cast starts the cooldown. A long enough outing always ends on a ready stone.
+  if (hearthLeftMs(g) > 0) {
+    z.walk = homeWalkMs(g);
+    const mins = Math.ceil(hearthLeftMs(g) / 60_000);
+    const group = g.group.length > 1;
+    const lead = why === 'end' ? 'Fin de la sortie' : why === 'out' ? 'Plus de provisions' : why === 'full' ? 'Sac plein' : why === 'worn' ? 'Équipement abîmé' : 'Retour';
+    g.say(
+      `${lead} : la pierre de foyer n’est pas prête (${mins} min), ${group ? 'le groupe rentre' : 'tu rentres'} à pied à ${inn} (${at}).`,
+      why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
+    );
+    g.emit({ type: 'inn', leg: 'walk' });
+    stat(g, 'walksHome');
+    g.touch('tracker', 'inventory');
+    return;
+  }
+  z.walk = 0;
+  g.player.hearthCd = g.content.hearthstone.cooldownMs;
+  g.say(
+    why === 'end' ? `Fin de la sortie : ${stones} pour rentrer à ${inn}.`
+    : why === 'out' ? `Plus de provisions : ${stones} pour rentrer à ${inn} (${at}).`
+    : why === 'full' ? `Sac plein : ${stones} pour rentrer à ${inn} (${at}).`
+    : why === 'worn' ? `Équipement abîmé : ${stones} pour rentrer à ${inn} et passer à la forge (${at}).`
+    : `${cap(stones)} pour rentrer à ${inn} (${at}).`,
+    why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
+  );
+  g.emit({ type: 'inn', leg: 'hearth' });
+  stat(g, 'hearths');
+  g.touch('tracker', 'inventory');
+}
+
+/**
+ * The night's business at the Town, in this order: a better potion in the bag than the one carried takes over the stack (the
+ * lower tier sold back: road.ts adoptPotions); the loot sold (what it sells for pays for the supplies, then for the repairs); the
+ * food and the drink (what it bought, `bought`, for `spent`); the Forge with « Réparer automatiquement » (before the food and the
+ * drink when the gold can't pay both its bill and theirs, road.ts mealBill: the food took a poor hero's last copper and the gear
+ * went unpaid for dozens of nights, issue #187); the potions, healing and
+ * mana, with what is left over a reserve (road.ts potionReserve: a luxury next to the gear, bought after the repairs: the potions
+ * of the 50s ate the Forge's gold and the gear broke); the trainer; and last the bag, « Acheter chaque nuit un plus grand sac »
+ * (bags.ts autoBuyBag), with what the potions' reserve leaves. A potion short of gold doesn't open the Town window.
+ */
+function errands(g: Game): { sold: InnSale; short: boolean; bought: SupplyBought; spent: number; fix: RepairResult | false | null; train: TrainResult } {
+  g.zone.shopDone = true;
+  adoptPotions(g);
+  const sold = innSale(g);
+  deliverOrders(g);
+  // Short of gold for both (the owner, 2026-11-16): the Forge first; else the provisions first (22 Oct 2026).
+  const forgeFirst = g.player.autoRepair && g.player.gold < repairBill(g) + mealBill(g);
+  const early = forgeFirst ? repairGear(g, true) : null;
+  const meals = restock(g, mealKinds(g));
+  const fix = forgeFirst ? early : g.player.autoRepair ? repairGear(g, true) : null;
+  const potions = restock(g, supplyKinds(g).filter(isPotionKind), potionReserve(g));
+  // The trainer, then the bag: what is left of the gold buys the new ranks (trainer.ts autoTrain), then the biggest bag it can pay.
+  const train = autoTrain(g);
+  autoBuyBag(g, potionReserve(g));
+  return { sold, short: meals.short, bought: { ...meals.bought, ...potions.bought }, spent: meals.spent + potions.spent, fix, train };
+}
+
+/**
+ * Called into a dungeon on the way to the Town (the hearthstone cast, the night not begun: dungeon after dungeon, a
+ * trip home for worn gear), or landed at another zone's Town before its window opened: the group still does its
+ * business there first, the window left shut. Not on the way to the flight master: the departure has no errands.
+ */
+export function townErrands(g: Game): void {
+  if ((g.zone.phase === 'inn' || landed(g)) && !g.zone.shopDone) errands(g);
+}
+
+/**
+ * In at the Town: the innkeeper buys back the junk and restocks the supplies, then the blacksmith repairs the gear
+ * (« Réparer automatiquement chaque nuit », as far as the gold goes); the Town window opens when the restock or the
+ * repair fell short for lack of gold, or every night with « Ouvrir la boutique chaque nuit »; landed at another zone's
+ * Town (`always`), every time.
+ */
+export function openShop(g: Game, always = false): void {
+  const z = g.zone;
+  // The news (the innkeeper's new food or drink; the charter, a place, a tier, a faction's good, a mount or a bag the hero can
+  // now afford), once a session each.
+  const fresh = (news: string | null): boolean => {
+    if (!news || z.registrar.includes(news)) return false;
+    z.registrar.push(news);
+    return true;
+  };
+  // Before the restock: with « Toujours la meilleure », it takes the new tier tonight.
+  const news = supplyNews(g).filter(fresh);
+  const supplies = news.map((n) => n.split(':')[1] as SupplyKind);
+  // (The innkeeper's food and drink, the merchant's potions: each said by its seller.)
+  for (const [who, kinds] of [['L’aubergiste', supplies.filter((k) => !isPotionKind(k))], ['Le marchand', supplies.filter(isPotionKind)]] as const) {
+    if (kinds.length) g.say(`${who} a du nouveau à ton niveau : ${kinds.map((k) => bestTier(g.content, k, g.player.level).name).join(', ')}.`, 'gold', 'loot');
+  }
+  const { sold, short, bought, spent, fix, train } = errands(g);
+  const repairShort = !!fix && fix.short;
+  const repaired = fix ? fix.spent : 0;
+  // What the night cost, every night the group spends at the Town (the title card says it when the window stays shut).
+  g.emit({ type: 'errands', sold, bought, spent, repaired, short, repairShort, trained: train.trained.length, trainSpent: train.spent, trainShort: train.short });
+  const registrar = fresh(registrarNews(g));
+  // The emissary's tabard, then its recipes (a new rank that opens one is news again), each marked once.
+  const tabardNews = fresh(emissaryNews(g));
+  const recipes = fresh(recipeNews(g));
+  const emissary = tabardNews || recipes;
+  const stables = fresh(stablesNews(g));
+  const merchant = fresh(bagsNews(g));
+  // A craft waiting in the queue plays at the Town: the window opens for it (crafting.ts).
+  const crafting = craftReady(g);
+  // The player came for a tab (goTown): this night's window is theirs, and the ask is spent.
+  const asked = z.townAsk;
+  z.townAsk = null;
+  if (!always && !asked && !g.settings.innShop && !short && !repairShort && !train.short && !registrar && !emissary && !stables && !merchant && !crafting && !supplies.length) return;
+  z.shop = { t: 0, sold, short, repairShort, trainShort: train.short, trained: train.trained.length, trainSpent: train.spent, repaired, bought, spent, registrar, emissary, stables, merchant, crafting, supplies, ...(asked ? { asked } : {}) };
+  g.emit({ type: 'shop' });
+  // The bag too: its « Vendre » works while the window is open.
+  g.touch('shop', 'tracker', 'inventory');
+}
+
+/** « Repartir », or the shop's timer: the night goes on. */
+export function closeShop(g: Game): void {
+  const z = g.zone;
+  if (!z.shop) return;
+  z.shop = null;
+  // A cast under way is dropped: nothing was spent (crafting.ts). The training dummy is in the window: it stops, its meters are kept (dummy.ts).
+  g.craftCast = null;
+  stopDummy(g);
+  // The arrival window of a flight: a mount bought there shortens the flight's marks under the frozen clock, so the
+  // landing goes on from the window's moment, not from wherever the new marks put `t` (the walk out, then in).
+  if (z.phase === 'travel' && landed(g)) {
+    const at = flightMarksOf(g).land + Z.flight.landMs * Z.flight.shopAt;
+    if (z.t > at + CONFIG.tickMs) z.t = at;
+  }
+  g.touch('shop', 'tracker', 'inventory');
+}
+
+export function innStep(g: Game, dt: number): void {
+  const z = g.zone;
+  const I = Z.inn;
+  const night = homeMs(z);
+  const dawn = night + I.stayMs;
+  const crossed = (at: number) => z.t >= at && z.t - dt < at;
+  const group = g.group.length > 1;
+  if (crossed(night)) {
+    g.say(`${group ? 'Le groupe passe' : 'Tu passes'} la nuit à ${innOf(g.zoneDef())}.`, 'faint');
+    g.emit({ type: 'inn', leg: 'stay' });
+  }
+  // Inside: the innkeeper, before going up to sleep.
+  if (!z.shopDone && z.t >= night + I.stayMs * I.shopAt) openShop(g);
+  if (z.t >= night && z.t < dawn) {
+    // A night's sleep: everyone is full by dawn, whatever they came in with.
+    const k = (dt * 100) / I.stayMs;
+    g.group.forEach((m) => {
+      m.hp = Math.min(100, m.hp + k);
+      m.mana = Math.min(100, m.mana + k);
+    });
+    petHeal(g, k);
+  }
+  if (crossed(dawn)) {
+    g.group.forEach((m) => {
+      m.hp = 100;
+      m.mana = 100;
+    });
+    petFull(g);
+    // A trip asked during the night: from the inn's door to the flight master, no second hearthstone and no walk back
+    // (the landing rolls the new outing).
+    if (z.travel) {
+      setOff(g, true);
+      return;
+    }
+    newOuting(g);
+    g.say(`Bien reposé, ${group ? 'le groupe repart' : 'tu repars'} en chasse.`, 'faint');
+    g.emit({ type: 'inn', leg: 'back' });
+    g.touch('tracker');
+  }
+  if (z.t >= dawn + walkBackMs(g)) {
+    z.phase = 'wait';
+    z.t = 0;
+    z.walk = 0;
+  }
+}
