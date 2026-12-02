@@ -20,11 +20,12 @@ import { DING_MS } from '../render/ding-fx.ts';
 import { showDing } from './ding.ts';
 import { POP_MS } from '../render/events.ts';
 import { dungeonBackdrop, drawZone, hideFlightMap } from '../render/zone-scene.ts';
-import { clearSaveLost, onSaveLost, ownsSave, writeSave } from '../save/storage.ts';
+import { markTipsSeen, setTips, storedTips, clearSaveLost, onSaveLost, ownsSave, writeSave } from '../save/storage.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Change, SimEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { beginCatchUp, catchUpBlock, endCatchUp, type OfflineReport } from '../sim/offline.ts';
+import { bagFull } from '../sim/player.ts';
 import { money } from '../sim/text.ts';
 import { toastAch } from './ach-toast.ts';
 import { recordsSince } from '../sim/combat-log.ts';
@@ -46,10 +47,13 @@ import { aspectOfLine } from '../render/spell-fx.ts';
 import { initStanceBar, stanceFrame } from './stancebar.ts';
 import { renderOuting } from './outing.ts';
 import { bindGiver, giverGo, renderGiver, updateGiverBar } from './giver.ts';
+import { notesOpen } from './notes.ts';
 import { closeGameMenu, gameMenuOpen, initGameMenu, toggleGameMenu } from './game-menu.ts';
 import { holdOver, readingHold } from './hold.ts';
-import { showTipModal, tipModalOpen } from './tip-modal.ts';
-import type { TipId } from '../save/sanitize/tips.ts';
+import { closeTipModal, showTipModal, tipModalOpen } from './tip-modal.ts';
+import { LINE_TIPS, MODAL_TIPS, provenTips, talentStart, type TipId } from '../save/sanitize/tips.ts';
+import { afterAbsence, closeModal, meet, newTipState, stepModal, TIP_IDLE_CLOSE_MS, TIP_PRESENT_MS, tipsFromEvent, tipsFromState } from './tips-model.ts';
+import { tipTexts } from './tip-text.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showProposal, updateProposal } from './queue-indicator.ts';
@@ -147,10 +151,18 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0,
     choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
+  const stored = storedTips(game.content);
+  /** The session's tips are off without being saved: `?tips=0`, or an automated browser (every Playwright spec) unless `?tips=1`. */
+  const sessionOff = ((): boolean => {
+    const q = new URLSearchParams(location.search).get('tips');
+    return q === '0' || (q !== '1' && navigator.webdriver === true);
+  })();
+  const tips = newTipState(stored.seen, stored.off || sessionOff);
   const app: App = {
     game,
     ui,
     view,
+    tips,
     send: (c) => {
       const result = game.dispatch(c);
       flush();
@@ -186,6 +198,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   function playedElsewhere(): void {
     elsewhere = true;
     busy = true;
+    closeTipsDialog(true);
     hideTip();
     const v = $('veil');
     v.innerHTML = `<div class="prop offl" id="elsewhere"><div class="h" style="text-align:center;font-size:20px">Partie ouverte ailleurs</div><div class="osub">Ton aventure continue dans un autre onglet : celui-ci s’est arrêté pour ne pas écraser ta sauvegarde.</div><div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="playhere">Jouer ici</button></div></div>`;
@@ -196,11 +209,93 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   /** The last catch-up's report (the debug hook's `offline`). */
   let lastOffline: OfflineReport | null = offline;
 
+  /* ---------- the tutorial tips (ui/tips-model.ts, ui/tip-modal.ts) ---------- */
+
+  /** Chat lines met during an absence wait for its summary to close. */
+  let heldLines: TipId[] = [];
+  let absence = false;
+  /** A logout or another tab: the modal closes without saving. */
+  let tipDiscard = false;
+  /** The player's last input (performance.now): a modal opens only for a present player. */
+  let lastInputAt = performance.now();
+
+  /** Saves the tips met (never in a session whose tips are off by the URL or the browser). */
+  function saveTips(ids: readonly TipId[]): void {
+    if (!sessionOff && ids.length) markTipsSeen(ids, game.content);
+  }
+  /** Prints each tip as a gold « Conseil » line and saves it; during an absence the lines wait for the summary. */
+  function printTips(ids: readonly TipId[]): void {
+    if (!ids.length) return;
+    if (busy || absence) {
+      heldLines.push(...ids);
+      return;
+    }
+    const texts = tipTexts(game.content);
+    for (const id of ids) appendChat([`Conseil — ${texts[id].title} : ${texts[id].body.replace(/\n/g, ' ')} (Aide › Conseils)`], 'gold');
+    saveTips(ids);
+  }
+  function metTips(ids: readonly TipId[]): void {
+    printTips(meet(tips, ids).lines);
+  }
+  /** The state shows tips too: an invite, a full bag, a profession, the cap. */
+  function tipsOfState(): void {
+    metTips(tipsFromState(game.player, { bagFull: bagFull(game), invited: !!game.zone.invite }, game.content));
+  }
+  /** What the absence made the hero meet (its events went to the report): proven by the hero's record. */
+  function tipsOfAbsence(): void {
+    absence = true;
+    const proven = provenTips(game.player, game.content).filter((id) => (MODAL_TIPS as readonly string[]).includes(id) || (LINE_TIPS as readonly string[]).includes(id));
+    metTips(proven);
+    tipsOfState();
+  }
+  /** The summary closed: at most one modal (the others stay in Aide), then the lines met meanwhile. */
+  function afterSummary(): void {
+    if (!absence) return;
+    absence = false;
+    afterAbsence(tips);
+    const lines = heldLines;
+    heldLines = [];
+    printTips(lines);
+    saveTips([...tips.seen]);
+  }
+  function closeTipsDialog(discard: boolean): void {
+    if (!tipModalOpen()) return;
+    tipDiscard = discard;
+    closeTipModal();
+    tipDiscard = false;
+  }
+  function openTipModal(ids: TipId[]): void {
+    showTipModal($('screen'), app, ids, (off) => {
+      if (tipDiscard) return;
+      closeModal(tips);
+      if (off) tips.off = true;
+      if (!sessionOff) setTips([...tips.seen], tips.off, game.content);
+    });
+  }
+  /** Is anything holding the game's attention (a fight, the loot, a window, a proposal, an absence)? A modal waits for none of them. */
+  function tipsCalm(): boolean {
+    return !(
+      busy || document.visibilityState === 'hidden' || ui.win || ui.bag || inspectOpen() || game.zone.shop || !$('lootw').hidden ||
+      game.rolls.length || !$('veil').hidden || notesOpen() || gameMenuOpen() || game.mode !== 'zone' || game.zone.phase === 'fight'
+    );
+  }
+  /** The tips' step of a frame: the downgraded ones print, a modal opens, an idle one closes. */
+  function tipsFrame(now: number, rdt: number): void {
+    if (tipModalOpen() && now - lastInputAt > TIP_IDLE_CLOSE_MS) closeTipsDialog(false);
+    const r = stepModal(tips, rdt, { calm: tipsCalm(), present: now - lastInputAt < TIP_PRESENT_MS });
+    if (r.downgraded.length) printTips(r.downgraded);
+    if (r.openNow) openTipModal(r.openNow);
+  }
+
   /** The summary of an absence, and its one gold line in the chat. */
   function offlineDone(r: OfflineReport): void {
     lastOffline = r;
     appendChat(offlineChat(r, game.content), 'gold');
-    showOfflineSummary(app, r, hideVeil);
+    tipsOfAbsence();
+    showOfflineSummary(app, r, () => {
+      hideVeil();
+      afterSummary();
+    });
     veil = 'offline';
   }
 
@@ -218,6 +313,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (!run) return null;
     const zoneWas = game.player.zone;
     busy = true;
+    // The tips met meanwhile wait for the summary to close (afterSummary).
+    absence = true;
     hideTip();
     try {
       await playWithProgress(run);
@@ -299,6 +396,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   }
 
   function handle(e: SimEvent): void {
+    metTips(tipsFromEvent(e, talentStart(game.content)));
     switch (e.type) {
       case 'chat':
         appendChat(e.segs, e.tone, e.cat);
@@ -467,6 +565,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     const events = game.takeEvents();
     applyChanges(changes);
     events.forEach(handle);
+    if (!busy && !absence) tipsOfState();
   }
 
   function syncProposal(): void {
@@ -610,6 +709,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     const tipHeld = tipModalOpen();
     if ($('tipHold').hidden === tipHeld) $('tipHold').hidden = !tipHeld;
     const dt = play(now, reading || tipHeld);
+    tipsFrame(now, rdt);
     pumpCombat();
     view.shift = Math.max(0, view.shift - dt);
     view.achFx = Math.max(0, view.achFx - rdt);
@@ -714,6 +814,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     busy = true;
     for (const t of timers) clearInterval(t);
     clearSaveLost();
+    closeTipsDialog(true);
     hideTip();
     endLife($('screen'));
     delete (window as unknown as { __ga?: unknown }).__ga;
@@ -756,6 +857,14 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   initItemCard(app);
   $('mm').addEventListener('click', () => toggleWin(app, 'wMap'));
   const signal = lifeSignal();
+  const present = (): void => {
+    lastInputAt = performance.now();
+  };
+  addEventListener('pointerdown', present, { signal, capture: true });
+  addEventListener('keydown', present, { signal, capture: true });
+  addEventListener('pointermove', (e) => {
+    if (e.movementX || e.movementY) present();
+  }, { signal, capture: true });
   document.addEventListener('keydown', (e) => {
     if (busy) return;
     const tag = (e.target as Element | null)?.tagName;
@@ -810,6 +919,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   let hiddenAt = document.visibilityState === 'hidden' && !inRun() ? Date.now() : 0;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      closeTipsDialog(false);
       saveNow();
       hiddenAt = inRun() ? 0 : Date.now();
       return;
@@ -884,7 +994,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     /** Catches up `ms` of absence on the live game, as a hidden tab coming back does. */
     catchUp: (ms: number) => catchUpNow(ms),
     /** Opens the tips' modal on demand (the e2e). */
-    tip: (ids: TipId[]) => showTipModal($('screen'), app, ids, () => {}),
+    tip: (ids: TipId[]) => openTipModal(ids),
     /** Dev only (the native-resolution UI trial, assets/native.ts): stores the look and reloads into it; a build ignores it. */
     ...debug,
   };
