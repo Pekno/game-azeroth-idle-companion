@@ -10,7 +10,7 @@ describe('patrolGroups', () => {
     expect(g).toEqual([{ leader: 1, guids: [1], path }]);
   });
   it('a linked follower joins its walker, an unrelated link does not', () => {
-    const input = { paths: { byGuid: new Map([[1, path]]), byEntry: new Map() }, links: [{ guid: 2, master: 1, flag: 1 }, { guid: 3, master: 1, flag: 0x40 }, { guid: 4, master: 1, flag: 0x80 }] };
+    const input = { paths: { byGuid: new Map([[1, path]]), byEntry: new Map() }, links: [{ guid: 2, master: 1, flag: 1 }, { guid: 3, master: 1, flag: 0x200 }, { guid: 4, master: 1, flag: 0x40 }] };
     const g = patrolGroups([sp(1, 100, 2), sp(2, 101), sp(3, 102), sp(4, 103)], input);
     expect(g.map((x) => x.guids)).toEqual([[1, 2, 3]]);
   });
@@ -28,7 +28,7 @@ describe('patrolGroups', () => {
     expect(patrolGroups([sp(1, 100, 2)], { paths: { byGuid: new Map([[1, still]]), byEntry: new Map([[100, path]]) } })[0].path).toBe(path);
   });
   it('a walker linked to another walker is a follower', () => {
-    const input = { paths: { byGuid: new Map([[1, path], [2, path]]), byEntry: new Map() }, links: [{ guid: 2, master: 1, flag: 0x40 }] };
+    const input = { paths: { byGuid: new Map([[1, path], [2, path]]), byEntry: new Map() }, links: [{ guid: 2, master: 1, flag: 0x200 }] };
     expect(patrolGroups([sp(1, 100, 2), sp(2, 101, 2)], input).map((x) => x.guids)).toEqual([[1, 2]]);
   });
   it('a boss and a boss add are never walkers', () => {

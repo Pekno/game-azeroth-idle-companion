@@ -3,11 +3,10 @@ import { AGGRO_LINK } from './dungeons.ts';
 import type { DungeonInput, InstSpawn, P3 } from './dungeons.ts';
 
 /**
- * creature_linking flag `LINKING_FLAG_FOLLOW` (0x40, CreatureLinkingMgr.h of CMaNGOS): the slave walks behind its master.
- * Unverified: written from memory of the header, not read from the dump. A wrong value shows as empty or too large groups, which the
- * import's per-instance counts (Ragefire Chasm: 7 walkers) catch.
+ * creature_linking flag `FLAG_FOLLOW` (0x200, CreatureLinkingMgr.h of CMaNGOS, line 74): the slave walks behind its master.
+ * (0x40, written here from memory until 2026-12-02, is `FLAG_RESPAWN_ON_DEATH`.)
  */
-export const FOLLOW = 0x40;
+export const FOLLOW = 0x200;
 
 /** A patrol: the walker (`leader`, its guid), the spawns the dump links to it, and the walker's path. */
 export interface PatrolGroup {
