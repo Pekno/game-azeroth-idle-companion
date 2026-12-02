@@ -85,6 +85,10 @@ export function initSkin(): void {
   s.setProperty('--menubg', `url("${artTinted('menuBg', '#171730')}")`);
   pictures(s, { menuhl: 'menuHighlight' }, 8);
   pictures(s, { bf: 'barFill', bb: 'barBorder' }, 2);
+  // The guild calendar's grid (ui/calendar.ts), stretched over its cells: the day's parchment in its four tiles (--calday0…3), the
+  // weekday row's two strips (--calweek0, 1), today's metal frame (--caltoday) and the picked day's gold glow (--calsel).
+  pictures(s, { calday0: 'cal:day0', calday1: 'cal:day1', calday2: 'cal:day2', calday3: 'cal:day3' });
+  pictures(s, { calweek0: 'cal:week0', calweek1: 'cal:week1', caltoday: 'cal:today', calsel: 'cal:sel' });
   pictures(s, { div: 'dialogDivider' }, 2);
   // The achievements window's stretched backgrounds, 3-sliced: the rows (earned, not, the hover glow), the category
   // buttons (and their glow), the progress bar's border, a stat row, the metal strips.

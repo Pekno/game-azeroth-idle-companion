@@ -2,21 +2,31 @@
 .gframed .caltoday{padding:2px 6px;color:#fff}
 .calmonth{display:flex;align-items:center;justify-content:space-between;padding:2px 6px;color:var(--gold);font-size:13px}
 .calmonth .btn{padding:0 10px;font-size:14px;line-height:18px}
-.calweek,.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 4px}
-.calweek span{text-align:center;color:var(--muted);font-size:11px}
-.calc{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;height:31px;padding:1px 3px;border:1px solid var(--line);border-radius:3px;background:rgba(0,0,0,.25);color:#fff;font:inherit;font-size:11px;line-height:1.2;cursor:pointer;overflow:hidden}
-.calc:hover{border-color:var(--gold);background:rgba(255,255,255,.08)}
-.calc .cd{font-style:normal;color:#cfd6e6}
-.calc .ci{color:var(--gold);font-size:11px}
-.calc .cm{position:absolute;right:3px;bottom:1px;text-decoration:none;font-size:12px}
-.calc.out{opacity:.45}
-.calc.past,.calc.past-done,.calc.past-missed,.calc.beyond{opacity:.55}
+/* The grid in the client's Calendar textures (ui/skin.ts): the weekday strips, the day's parchment (its four tiles, `t0`…`t3`), a raid
+   night's picture over it (--calraid, set on the cell), today's metal frame and the picked day's gold glow, all stretched to the cell.
+   The tiles carry their own grooves, so the cells touch, as the client's do. */
+.calweek,.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:0;padding:0 4px}
+.calweek span{text-align:center;color:#fff;font-size:11px;line-height:14px;background:var(--calweek0) 0 0/100% 100%;image-rendering:pixelated;text-shadow:0 1px 0 #000,0 0 2px #000}
+.calweek span:nth-child(even){background-image:var(--calweek1)}
+.calc{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;height:31px;padding:2px 4px;border:0;border-radius:0;background:var(--calday0) 0 0/100% 100%;image-rendering:pixelated;color:#fff;font:inherit;font-size:11px;line-height:1.2;cursor:pointer;overflow:hidden;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
+.calc.t1{background-image:var(--calday1)}
+.calc.t2{background-image:var(--calday2)}
+.calc.t3{background-image:var(--calday3)}
+.calc.ev{background:var(--calraid) center/cover}
+.calc::before,.calc::after{content:"";position:absolute;inset:0;pointer-events:none;image-rendering:pixelated;background:0 0/100% 100% no-repeat}
+.calc:hover::before{background-image:var(--calsel);mix-blend-mode:screen;opacity:.55}
+.calc.sel::before{background-image:var(--calsel);mix-blend-mode:screen;opacity:1}
+.calc.today::after{background-image:var(--caltoday)}
+.calc .cd{position:relative;font-style:normal;color:#fff}
+.calc .ci{position:relative;color:var(--gold);font-size:11px}
+.calc .cm{position:absolute;right:4px;bottom:2px;text-decoration:none;font-size:12px}
+.calc.out{filter:brightness(.45)}
+.calc.past,.calc.past-done,.calc.past-missed,.calc.beyond{filter:brightness(.6)}
 .calc.past-missed .ci{text-decoration:line-through}
 .calc.past-missed .cm{color:#ff7a6e}
 .calc.past-done .cm{color:#4cc75a}
-.calc.night{border-color:#4cc75a}
-.calc.today{box-shadow:inset 0 0 0 2px var(--gold)}
-.calc.sel{background:rgba(255,211,107,.18);border-color:var(--gold)}
+/* The raid night's green outline, over today's frame (a night is always today). */
+.calc.night::after{box-shadow:inset 0 0 0 2px #4cc75a}
 .calpane .calfoot{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:8px}
 .calpane .calfoot .rrule{margin-top:0;flex-direction:column;align-items:flex-start;gap:2px}
 .calpane .rgo .btn{padding:3px 8px;font-size:12px}

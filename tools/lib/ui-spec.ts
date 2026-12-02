@@ -605,6 +605,33 @@ const LFGD: Record<string, FrameSlice> = {
   'lfgd:coin': { file: 'icons/inv_misc_coin_02.png', rect: [5, 5, 54, 54], size: 10, colors: 16, crop: 0, transparent: false, areas: {} },
 };
 
+/**
+ * The guild calendar's grid (ui/calendar.ts), in the client's Calendar textures, each 15 pixels wide (a day cell's width at
+ * FRAME_K): the day's parchment (CalendarBackground's four 90-texel tiles, which the client varies from day to day), the
+ * weekday row's strip (its two 90-texel strips under the tiles), today's metal frame (CurrentDay's left frame, to its edges)
+ * and the gold highlight (Highlights' left square) of the picked day. A raid night's day shows the raid's picture, its LFGIcon,
+ * as the client's calendar shows a dungeon's or a raid's in an event's day (by the raid's map id, the number of `raid:<map>`;
+ * Onyxia's is the client's « OnyxiaEncounter », 128 texels where the others have 64).
+ */
+const CAL_RAIDS: Record<string, readonly [string, number]> = {
+  249: ['onyxiaencounter', 128], 409: ['moltencore', 64], 309: ['zulgurub', 64], 469: ['blackwinglair', 64],
+  509: ['aqruins', 64], 531: ['aqtemple', 64], 533: ['naxxramas', 64],
+};
+const calPiece = (file: string, rect: Rect, colors: number, transparent = true): FrameSlice => ({ ...piece(`calendar/${file}`, rect, colors), size: 15, transparent });
+const CAL: Record<string, FrameSlice> = {
+  ...Object.fromEntries(([[0, 0], [90, 0], [0, 90], [90, 90]] as const).map(([x, y], i) => [`cal:day${i}`, calPiece('calendarbackground.png', [x, y, 90, 90], 16, false)])),
+  'cal:week0': calPiece('calendarbackground.png', [0, 180, 90, 29], 12, false),
+  'cal:week1': calPiece('calendarbackground.png', [90, 180, 90, 29], 12, false),
+  'cal:today': calPiece('currentday.png', [25, 29, 99, 99], 12),
+  'cal:sel': calPiece('highlights.png', [0, 0, 88, 88], 12),
+  ...Object.fromEntries(
+    Object.entries(CAL_RAIDS).map(([map, [name, side]]) => [
+      `cal:raid:${map}`,
+      { file: `lfgframe/lfgicon-${name}.png`, rect: [0, 0, side, side] as const, size: 15, colors: 24, crop: 0, transparent: false, areas: {} },
+    ]),
+  ),
+};
+
 /** The paper doll's empty slot textures, by slot (the game's shirt and tabard too: the sheet has their wells). */
 const SLOT_FILES: Record<string, string> = {
   head: 'head', neck: 'neck', shoulders: 'shoulder', back: 'rear', chest: 'chest', shirt: 'shirt', tabard: 'tabard', wrist: 'wrists',
@@ -1018,6 +1045,8 @@ export const DEFAULT_UI: UiSpec = {
     readyWait: sticker('raidframe/readycheck-waiting.png'),
     // The dungeon ready dialog's background, role icons and reward ring (LFGD above).
     ...LFGD,
+    // The guild calendar's day cells, weekday strips, today's frame, the picked day's glow and the raids' pictures (CAL above).
+    ...CAL,
     // The group loot frame's (and the proposal's) gold trimmings, its item slot, and its timer: the skills bar,
     // stretched and tinted, in its border (3-sliced).
     // The corner lit like the gold dialog's rim it sits on (backdrops below).

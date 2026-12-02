@@ -110,6 +110,12 @@ describe('the assets', () => {
     expect(ids.filter((id) => !client.art[id])).toEqual([]);
   });
 
+  it('the guild calendar has its day tiles, weekday strips, today’s frame, the picked day’s glow and every raid its picture', () => {
+    // ui/calendar.ts: a raid night's day shows `cal:raid:<map>`, the number of the raid's `raid:<map>`.
+    const ids = ['cal:day0', 'cal:day1', 'cal:day2', 'cal:day3', 'cal:week0', 'cal:week1', 'cal:today', 'cal:sel', ...CONTENT.raids.map((r) => `cal:raid:${r.id.split(':')[1]}`)];
+    expect(ids.filter((id) => !client.art[id])).toEqual([]);
+  });
+
   it('every zone has its scene and its map picture, the world map its picture', () => {
     for (const z of CONTENT.zones) {
       expect(client.scenes[z.id], z.id).toBeDefined();

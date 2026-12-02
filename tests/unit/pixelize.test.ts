@@ -533,8 +533,12 @@ describe('quest log', () => {
     const FINE = ['dialogHeader', 'dropDown', 'inputBox', 'barBorder', ...GLUE_FINE];
     const OWN = ['checkBox', 'checkBoxCheck', 'checkBoxCheckOff', 'checkBoxHighlight', 'slotHighlight', 'slotChecked', 'debuffBorder', 'comboShine', 'stanceBarMiddle', 'stanceBarEnds', 'stanceWell', 'lfgPortrait', 'guildPortrait', 'lootSkull', 'rowHighlight', 'readyYes', 'readyWait', 'barFill', 'durabilityFigure', 'cursor', 'minimapClock', 'minimapBorder', 'bagSlotEmpty', 'glueCheckBox', 'glueCheckBoxCheck', 'glueCheckBoxDown', 'glueCheckBoxHi', 'charSelectHi', 'wowLogo', 'glueTooltipBg', 'menuBg', 'menuHighlight'];
     for (const [id, s] of [...Object.entries(Q), ...Object.entries(W_)]) {
-      if (!s.file.startsWith('icons/') && !OWN.includes(id) && !id.startsWith('slot:') && !id.startsWith('achf:') && !id.startsWith('lfgd:')) expect(s.size! * (FINE.includes(id) ? 4 : 3), id).toBe(s.rect[2]);
+      if (!s.file.startsWith('icons/') && !OWN.includes(id) && !id.startsWith('slot:') && !id.startsWith('achf:') && !id.startsWith('lfgd:') && !id.startsWith('cal:')) expect(s.size! * (FINE.includes(id) ? 4 : 3), id).toBe(s.rect[2]);
     }
+    // The guild calendar's pieces are stretched over a day cell: each is a cell's width (15 pixels), whatever its texture's.
+    const cal = Object.entries(W_).filter(([id]) => id.startsWith('cal:'));
+    expect(cal.map(([id]) => id)).toEqual(expect.arrayContaining(['cal:day0', 'cal:day3', 'cal:week1', 'cal:today', 'cal:sel', 'cal:raid:249', 'cal:raid:533']));
+    for (const [id, s] of cal) expect(s.size, id).toBe(15);
     // The achievements window's pieces (ach() in ui-spec.ts): 3 texture pixels per pixel, the small ones 2 and the big
     // backgrounds and the thin border 4, always a whole number of texture pixels in each pixel (the glows and the
     // sparkles of other folders aside).
