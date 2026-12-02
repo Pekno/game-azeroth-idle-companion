@@ -520,11 +520,32 @@ function afterSpecMove(issue: number, labels: readonly string[], board: readonly
   return start(labels.includes('bug') ? 'build' : 'plan', issue, labels);
 }
 
-/** A human set an entry label: `pipe:refine` (the forms do), or `pipe:plan` on an issue that needs no refining. */
-export function onLabeled(label: string, issue: number, labels: readonly string[], board: readonly BoardIssue[], wip: number): Effect | null {
-  if (label === 'pipe:refine') return start('refine', issue, labels);
-  if (label === 'pipe:plan') return afterSpec(issue, labels, board, wip);
-  return null;
+/** The line that says why the pipeline labelled an issue `needs: local`. It starts with an emoji: a reason that begins with `/go` is never a command. */
+export const localFlagLine = (why: string): string => `🖥️ **Labelled \`needs: local\`:** ${why}`;
+
+/**
+ * Adds `needs: local` to an effect and says why in its comment, so the owner knows the step that needs his PC. Unchanged when there is
+ * no effect or the issue has the label already: the label is never set twice and never removed by the pipeline.
+ */
+export function flagLocal(e: Effect | null, labels: readonly string[], why: string): Effect | null {
+  if (!e || labels.includes(NEEDS_LOCAL)) return e;
+  const flagged: Effect = { ...e, add: [...e.add, NEEDS_LOCAL] };
+  if (e.comment === needsLocalNote()) flagged.comment = needsLocalNote(why);
+  else if (e.comment) flagged.comment = `${localFlagLine(why)}\n\n${e.comment}`;
+  else flagged.comment = `${localFlagLine(why)}\n\n${footOf(e, '')}`;
+  return flagged;
+}
+
+/**
+ * A human set an entry label: `pipe:refine` (the forms do), or `pipe:plan` on an issue that needs no refining. The issue's body is read
+ * for a local marker first: the move is computed as if the label were set, so `start` blocks at once and dispatches nothing.
+ */
+export function onLabeled(label: string, issue: number, labels: readonly string[], board: readonly BoardIssue[], wip: number, body = ''): Effect | null {
+  if (label !== 'pipe:refine' && label !== 'pipe:plan') return null;
+  const marker = labels.includes(NEEDS_LOCAL) ? null : localMarker(body);
+  const seen = marker ? [...labels, NEEDS_LOCAL] : labels;
+  const move = label === 'pipe:refine' ? start('refine', issue, seen) : afterSpec(issue, seen, board, wip);
+  return marker ? flagLocal(move, labels, `the issue body says « ${marker} »`) : move;
 }
 
 export interface Command {

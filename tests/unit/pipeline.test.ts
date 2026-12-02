@@ -59,6 +59,8 @@ import {
   onCommand,
   onDone,
   onLabeled,
+  flagLocal,
+  localFlagLine,
   ownerSince,
   parseCommand,
   parseWip,
@@ -524,6 +526,57 @@ describe('the pipeline: entering', () => {
     const bug = onLabeled('pipe:plan', 7, ['bug', 'pipe:plan'], [], 1);
     expect(bug?.dispatch?.stage).toBe('build');
     expect(after(['bug', 'pipe:plan'], bug)).toEqual(['bug', 'pipe:build']);
+  });
+
+  describe('a local marker in the body (#184)', () => {
+    const bodyLocal = 'Local: import:cmangos -- build';
+    it('blocks the refine, with no dispatch, and says why', () => {
+      const e = onLabeled('pipe:refine', 7, ['pipe:refine'], [], 1, bodyLocal);
+      expect(e?.dispatch).toBeUndefined();
+      expect(e?.add).toEqual(expect.arrayContaining([BLOCKED, NEEDS_LOCAL]));
+      expect(e?.comment).toContain(bodyLocal);
+      expect(e?.comment).toContain('owner');
+    });
+    it('blocks the plan of a task and the build of a bug', () => {
+      const task = onLabeled('pipe:plan', 7, ['task', 'pipe:plan'], [], 1, 'Importer lane');
+      expect(task?.dispatch).toBeUndefined();
+      expect(after(['task', 'pipe:plan'], task)).toEqual(expect.arrayContaining(['pipe:plan', BLOCKED, NEEDS_LOCAL]));
+      const bug = onLabeled('pipe:plan', 7, ['bug', 'pipe:plan'], [], 1, '- Importer lane');
+      expect(bug?.dispatch).toBeUndefined();
+      expect(after(['bug', 'pipe:plan'], bug)).toEqual(expect.arrayContaining(['pipe:build', BLOCKED, NEEDS_LOCAL]));
+    });
+    it('queues on a full board with the label, and the promotion then blocks it', () => {
+      const busy: BoardIssue[] = [{ number: 3, labels: ['pipe:build'] }];
+      const e = onLabeled('pipe:plan', 7, ['task', 'pipe:plan'], busy, 1, bodyLocal);
+      expect(e?.dispatch).toBeUndefined();
+      expect(e?.add).toEqual(expect.arrayContaining([QUEUED, NEEDS_LOCAL]));
+      const p = promote([{ number: 7, labels: ['task', QUEUED, NEEDS_LOCAL] }], 1);
+      expect(p?.effect.dispatch).toBeUndefined();
+      expect(p?.effect.add).toContain(BLOCKED);
+    });
+    it('dispatches as before with no marker, and never sets the label twice', () => {
+      expect(onLabeled('pipe:refine', 7, ['pipe:refine'], [], 1, 'a plain body')?.dispatch?.stage).toBe('refine');
+      const twice = onLabeled('pipe:refine', 7, ['pipe:refine', NEEDS_LOCAL], [], 1, bodyLocal);
+      expect(twice?.add.filter((l) => l === NEEDS_LOCAL)).toEqual([]);
+      expect(twice?.add).toContain(BLOCKED);
+    });
+    it('keeps the « Your turn » foot of a flagged effect, and a reason that starts with /go is no command', () => {
+      const planned = { add: [WAIT.planned], remove: [] as string[] };
+      const f = flagLocal(planned, ['task'], '/go the importer');
+      expect(f?.add).toContain(NEEDS_LOCAL);
+      expect(f?.comment).toContain('Your turn');
+      for (const line of (f?.comment ?? '').split('\n')) expect(line.startsWith('/')).toBe(false);
+      expect(localFlagLine('/go x').startsWith('/')).toBe(false);
+      expect(flagLocal(null, [], 'x')).toBeNull();
+      expect(flagLocal(planned, [NEEDS_LOCAL], 'x')).toBe(planned);
+    });
+    it('resumes the blocked build on the owner\'s /go, not the plan', () => {
+      const blocked = onLabeled('pipe:plan', 7, ['bug', 'pipe:plan'], [], 1, bodyLocal);
+      const now = after(['bug', 'pipe:plan'], blocked);
+      expect(now).toContain(BLOCKED);
+      const resumed = onCommand(go, 7, now.filter((l) => l !== NEEDS_LOCAL), [], 1);
+      expect(resumed?.dispatch?.stage).toBe('build');
+    });
   });
 
   it('ignores any other label', () => {

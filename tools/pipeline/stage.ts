@@ -368,7 +368,7 @@ function promoteNext(): void {
 interface RouterEvent {
   action?: string;
   label?: { name: string };
-  issue?: { number: number; labels: { name: string }[]; pull_request?: unknown; user?: { login: string } };
+  issue?: { number: number; labels: { name: string }[]; body?: string | null; pull_request?: unknown; user?: { login: string } };
   comment?: { id: number; body: string; user: { login: string } };
   repository?: { owner: { login: string } };
   sender?: { type: string };
@@ -453,7 +453,7 @@ function route(): void {
   }
   if (ev.action === 'labeled' && ev.label) {
     if (ev.sender?.type === 'Bot') return console.log('Labelled by a bot: ignored.');
-    const e = onLabeled(ev.label.name, issue.number, labels, board(), wip);
+    const e = onLabeled(ev.label.name, issue.number, labels, board(), wip, issue.body ?? '');
     apply(issue.number, e);
     if (e) react(`repos/{owner}/{repo}/issues/${issue.number}/reactions`, reactionOf(e));
     return;
