@@ -2918,3 +2918,29 @@ describe('every change states its level, from the spec to the fragment (the owne
     }
   });
 });
+
+describe('the pipeline: a step already done', () => {
+  const line = '**The decision, pure, in `src/sim/config/town.ts`** — see tests/unit/pipeline.test.ts, `release/next/pipe-174/`, `src/<feature>/x.ts`, `tools/pipeline/lib.ts#L10`, `tools/pipeline/lib.ts`.';
+  const base = { feedback: '', report: 'SUMMARY: x\nALREADY DONE: commit abc', paths: ['a/b.ts'], present: () => true, changed: [] as string[], clean: true };
+  it('reads the claim', () => {
+    expect(lib.alreadyDoneClaim('SUMMARY: x\nALREADY DONE:  commit abc \n')).toBe('commit abc');
+    expect(lib.alreadyDoneClaim('ALREADY DONE: files x\r\nmore')).toBe('files x');
+    expect(lib.alreadyDoneClaim('SUMMARY: x')).toBeNull();
+    expect(lib.alreadyDoneClaim('ALREADY DONE:   \n')).toBeNull();
+    expect(lib.alreadyDoneClaim(null)).toBeNull();
+  });
+  it('finds the paths a step names', () => {
+    expect(lib.stepPaths(line)).toEqual(['src/sim/config/town.ts', 'tools/pipeline/lib.ts', 'tests/unit/pipeline.test.ts']);
+  });
+  it('decides', () => {
+    expect(lib.alreadyDone(base)).toMatchObject({ ok: true });
+    expect(lib.alreadyDone({ ...base, present: () => false, changed: ['a/b.ts'] })).toMatchObject({ ok: true });
+    expect(lib.alreadyDone({ ...base, present: () => false, changed: ['a/b.ts/c'] })).toMatchObject({ ok: true });
+    expect(lib.alreadyDone({ ...base, present: () => false })).toMatchObject({ ok: false, why: expect.stringContaining('a/b.ts') });
+    expect(lib.alreadyDone({ ...base, report: 'SUMMARY: x' })).toEqual({ ok: false, why: 'the builder made no commit.' });
+    expect(lib.alreadyDone({ ...base, paths: [] })).toMatchObject({ ok: false, why: expect.stringContaining('names no file') });
+    expect(lib.alreadyDone({ ...base, clean: false })).toMatchObject({ ok: false, why: expect.stringContaining('uncommitted') });
+    expect(lib.alreadyDone({ ...base, feedback: 'review' })).toEqual({ ok: false, why: lib.FIX_ROUND_UNCHANGED });
+    expect(lib.alreadyDone({ ...base, present: () => false, mergeBaseKnown: false })).toMatchObject({ ok: false, why: expect.stringContaining('merge-base') });
+  });
+});
