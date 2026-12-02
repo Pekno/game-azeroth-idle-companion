@@ -38,6 +38,13 @@ export interface RosterV5 {
    * read as `0.NN.0` (sanitizeRoster). Added without a version bump, like the rest of v4.
    */
   notesSeen?: string;
+  /**
+   * The tutorial tips the player has met (ids of save/sanitize/tips.ts, TIP_IDS order): seen once per player, not per hero. Missing
+   * on a roster from before the tips: sanitizeRoster seeds it from what its heroes' saves prove. Added to v5 without a version bump.
+   */
+  tipsSeen?: string[];
+  /** The player switched the tips off (Aide › Conseils, or « Ne plus afficher les conseils »). Added to v5 without a version bump. */
+  tipsOff?: boolean;
 }
 
 /** What the heroes of one faction share: their guild and the finder reputation (`rep`, 0..100). */
