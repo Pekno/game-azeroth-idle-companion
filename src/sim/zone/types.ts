@@ -1,0 +1,344 @@
+import type { MobDef, MobRank, MobShape, NodeDef, ProfessionId, QuestDef, QuestGoal, QuestGoalKind, QuestReward } from '../../content/types.ts';
+import { QUALITIES } from '../../content/types.ts';
+import type { enemyPets } from '../combat-party.ts';
+import type { Fight } from '../combat/index.ts';
+import type { InnLeg } from '../events.ts';
+import type { LootDrop } from '../loot-window.ts';
+import type { RoadShift } from '../mount.ts';
+import type { InnSale } from '../player.ts';
+import type { Meal, SupplyBought } from '../road.ts';
+import type { PoisonHand } from '../poisons.ts';
+import type { PvpEnemy } from '../pvp.ts';
+import type { Mate, Quality, SupplyKind } from '../types.ts';
+
+
+/** `loot`: the group stands at the corpse (or the chest) while its loot window is open (sim/loot-window.ts). */
+export type ZonePhase = 'wait' | 'come' | 'fight' | 'die' | 'loot' | 'rest' | 'dead' | 'fallen' | 'travel' | 'inn' | 'event' | 'cast';
+
+/**
+ * Why someone casts out of a fight: a posture picked, the demon summoned again after its fall, the druid's form again after a
+ * drink, a utility (Conjure Food, Life Tap, Evocation); a partner who joined takes their posture (`join`); the hero shifts into a road
+ * spell for the walk (`shift`) and casts their fight posture again on arrival (`unshift`); or a gatherer works a resource node (`gather`) or the corpses (`skin`).
+ */
+export type CastWhy = 'pick' | 'resummon' | 'reshift' | 'utility' | 'join' | 'shift' | 'unshift' | 'gather' | 'skin' | 'poison';
+
+/**
+ * A gathering under way on the cast phase (sim/professions.ts): who gathers (the hero, else a partner), what the node asks
+ * (`req`), the uses left (one cast each, the client's way), what the hero has gathered so far (`pickup`, for the loot window
+ * once the last use is done), the node (a node step's), the name the pile bears and where it lies, its loot table.
+ */
+export interface ZoneGather {
+  prof: ProfessionId;
+  who: Mate;
+  req: number;
+  left: number;
+  pickup: Pickup;
+  node?: NodeDef;
+  name: string;
+  src: 'node' | 'skin';
+  loot: string;
+  /** Uses the gatherer did so far (the `gather` event's). */
+  uses: number;
+}
+
+/**
+ * A cast the hero will make (or is making, phase 'cast') when the group is next walking: the posture line or the utility's line,
+ * the spell, how long it holds the hero (`ms`, the cast bar), `from` the walk time to go on from, `chain` the utilities already
+ * played in a row at this rest (the guard of CONFIG.combat.utility.maxPerRest). Runtime: a reload drops it.
+ */
+export interface ZoneCast {
+  line: string | null;
+  spell: number;
+  ms: number;
+  why: CastWhy;
+  from: number;
+  chain?: number;
+  /** A partner's cast: their posture when they join, or their demon summoned again, the group waiting (pet.ts queueMateCast). */
+  who?: Mate;
+  /** A poison's (why 'poison'): the hand it goes on (sim/poisons.ts). */
+  hand?: PoisonHand;
+  /** A gathering's (why 'gather' or 'skin'): its state; the cast is its current use. */
+  gather?: ZoneGather;
+}
+
+/** A step of the outing track: a fight, a quest giver then its objective, a chest, a stranger on the road, a rare monster far out, a resource node (Mining, Herbalism). */
+export const NODE_KINDS = ['fight', 'quest', 'objective', 'chest', 'adventurer', 'rare', 'node', 'pvp'] as const;
+export type NodeKind = (typeof NODE_KINDS)[number];
+
+/**
+ * A quest as planned on the track (v121): the dump's own goals (QuestDef.goals), in order, with the names the lines show. A plan
+ * is rebuilt from its def (planQuest), so the save keeps its entry alone (sim/resume.ts).
+ */
+export interface QuestPlan {
+  name: string;
+  /** Its def's quest entry (the dump's; −1 for a def with no id, as tests build them): its giver and its texts are read back from there (questDef). */
+  quest: number;
+  /** What it gives besides XP, money and reputation (its def's: Classic's rewards). */
+  reward: QuestReward;
+  level: number | undefined;
+  /** The def it was made from (the zone's, or a test's own). */
+  def: QuestDef;
+  /** What it asks, line by line: empty (or only `bring` lines, the items it gave): go and see the ender. */
+  goals: QuestGoal[];
+  /** The name each line shows, by goal: the creature, the item, the object, the place, the escortee, the faction. */
+  names: string[];
+  /** Who it is turned in to: the dump's ender, else the giver. */
+  ender: string;
+  /** The quest's own XP and money (Classic's), else the genre's for its level. */
+  xp?: number;
+  money?: number;
+  /** Its own reputation, by faction (Classic's; none without). */
+  rep?: Record<string, number>;
+}
+
+export interface OutingNode {
+  kind: NodeKind;
+  /** The quest a giver hands out, and its objective. */
+  plan?: QuestPlan;
+  /** The rare monster a `rare` step holds (rolled with the track). */
+  mob?: MobDef;
+  /** The resource node a `node` step holds (rolled with the track). */
+  node?: NodeDef;
+  /** The enemy players a `pvp` step holds (rolled with the track on game.rng.pvp: 1-3, or a lone ganker). */
+  pvp?: PvpEnemy[];
+  /** A `pvp` step the chat has announced (once, when it came within view). */
+  revealed?: boolean;
+  /** The group got ready for its rare or its PvP step (a meal first, once). */
+  ready?: boolean;
+  /** Meals (eating, drinking or resting) on the way to this step or at it (startMeal): the outing bar's marks. */
+  meals?: number;
+  done?: boolean;
+  /** An objective given up after too many deaths. */
+  failed?: boolean;
+}
+
+/** The quest being done: picked up at its giver, completed by its objective. */
+export interface ZoneTask {
+  plan: QuestPlan;
+  /**
+   * Progress by goal: the kills of a `kill` line, the uses of a `use`, 1 once a place is discovered, the ambushes fought of an
+   * `escort`; the items of a `loot` or `gather` line as last said in the chat (the count itself is what the bag holds: goalGot).
+   */
+  got: number[];
+  /** Deaths on the objective. */
+  tries: number;
+  /** Pulls and events spent on the objective: a line that drags past CONFIG.zone.quest.maxTurns is given up. */
+  turns: number;
+  /** Eaten to full before starting (again). */
+  ready: boolean;
+  /** The owners of the place came for the gatherer: an ambush is the next fight (not saved). */
+  ambush?: boolean;
+  /** Its objective is met: the turn-in waits (the reward frame, a `turnin` event; a reload or a dungeon brings it back). */
+  done?: boolean;
+}
+
+/**
+ * `offer`: the giver's frame, once they walked up (`quest`): the task is set when it ends (« Accepter », or its time).
+ * `turnin`: the reward frame, once the objective is met: the quest is done when it ends (« Terminer la quête », or its time).
+ */
+export type EventKind = 'quest' | 'offer' | 'turnin' | 'chest' | 'adventurer' | 'gather' | 'deliver' | 'explore';
+
+/** Something that comes to the group on the road (phase 'event', timed by z.t). */
+export interface ZoneEvent {
+  kind: EventKind;
+  dur: number;
+  /** The adventurer met. */
+  mate: Mate | null;
+  /** A `gather` (an object to open or use) or `explore` event: the goal of the quest it plays. */
+  goal?: number;
+  /** A `gather` event's object (`object:<entry>`, drawn when it starts), or the creature a `use` is cast on (`npc:<entry>@<zone>`). */
+  object?: string;
+}
+
+export interface ZoneFight {
+  /** The fight engine's fight (sim/combat): the party's units and the foes', its clock, its meters and its records. */
+  combat: Fight;
+  /** The fight's clock in game ms (the engine plays up to it each tick). */
+  t: number;
+  mobs: number;
+  elite: boolean;
+  /** The kind of quest goal this fight is for, if any (`gather`: the ambush of a gathering). */
+  obj: QuestGoalKind | null;
+  /** The goal's index in the plan (−1: none, or an ambush). */
+  line: number;
+  /** A `rare` step's monster: a sure item when it falls. */
+  rareNode: boolean;
+  /** Shown in the target frame (« Vague 2/3 », « Embuscade »), or ''. */
+  label: string;
+  inc: 'leeroy' | 'afk' | 'gear' | null;
+  who: Mate | null;
+  /** Whom the front monster hits now, mirrored from the engine (combat-party.ts frontTarget): null before the first blow. */
+  target: Mate | null;
+  /** Unit id → the Mate it stands for (the group's and the pets': a hunter's beast, a warlock's demon): the units' life is written onto them every tick. */
+  units: Map<string, Mate>;
+  /** The foes' unit ids, in pull order (`foe0`…). */
+  foeIds: string[];
+  /** The party's expected time to kill the foes (estimate.ttk), ms: what a screen without the engine's clock would take the fight to last. */
+  ttkMs: number;
+  /** The engine's records pulled onto the game's ring so far (combat-log.ts pullRecords). */
+  seq: number;
+  /** The monster fought; null in a PvP fight (`pvp`: the enemy players, healer first, in the order of `foeIds`). */
+  mob: MobDef | null;
+  pvp: PvpEnemy[] | null;
+  /** The enemy players' pets, in the order of `foeIds` after the players (combat-party.ts enemyPets). */
+  pvpPets?: ReturnType<typeof enemyPets>;
+  /** A PvP fight's honorable kills so far (the enemies killed who weren't gray to the hero). */
+  honor?: number;
+  /** Level rolled for this encounter (a PvP fight: the highest of the enemies'). */
+  level: number;
+  rank: MobRank;
+  shape: MobShape;
+  /** The corpses were looked at for a skinning (once, after the loot window: lootDone). */
+  skinned?: boolean;
+  name: string;
+  color: string;
+}
+
+export interface ZoneInvite {
+  mate: Mate;
+  quest: string;
+  t: number;
+  dur: number;
+}
+
+export interface ZoneState {
+  phase: ZonePhase;
+  t: number;
+  /** The class's posture in effect (a line of sim/posture.ts, or null for none): set when its cast ends, kept between fights and across a dungeon. */
+  posture: string | null;
+  /** The poison spell applied to each hand of the hero's weapons (sim/poisons.ts): set when its cast ends, kept between fights; null: bare. */
+  poisons: { main: number | null; off: number | null };
+  /** The cast waiting for the group to walk (a pick, a utility…) or under way (phase 'cast'), else null (sim/posture.ts, uses.ts). */
+  cast: ZoneCast | null;
+  /** The hero's demon fell and waits to be summoned again (pet.ts revivePet): no demon stands until the cast ends, or the night. */
+  demonGone: boolean;
+  /**
+   * The road shift the hero has taken for this walk (a Travel Form or an Aspect of the Cheetah cast at its start, paid in mana and its global
+   * cooldown) until the next step begins, else null: the walk goes at this speed (mount.ts roadK). Runtime.
+   */
+  shift: RoadShift | null;
+  /** The step (`outing`) the shift was last decided for, taken or skipped: one decision per walk (queueShift). Runtime. */
+  shiftFor: number;
+  /** x of the incoming mob on the 320 px scene (the "come" phase walks it in). */
+  mobX: number;
+  fight: ZoneFight | null;
+  /** This outing's steps, rolled when the group sets off from the inn (CONFIG.zone.outing). */
+  track: OutingNode[];
+  /** Steps done since the group left the inn: the index of the current one. */
+  outing: number;
+  /** The quest picked up on the track, until its objective is won or given up. */
+  task: ZoneTask | null;
+  event: ZoneEvent | null;
+  /** Quests done this session (all zones). */
+  quests: number;
+  /** What the quests done this session gave (questReward): items by quality, food and drink (the balance script's tally, not saved). */
+  rewards: QuestRewards;
+  invite: ZoneInvite | null;
+  /** A partner who just left and could be invited into the guild. */
+  offer: Mate | null;
+  /**
+   * A trip asked on the world map (or taken by itself, `auto`: the zone was outgrown): it starts once the current fight
+   * is over (phase 'travel', the flight). `to` is the hero's zone once landed, until the walk into the zone ends (landed).
+   */
+  travel: { to: string; auto?: boolean } | null;
+  /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
+  rezzed: boolean;
+  /** The hearthstone was used: the group goes back to the inn once the current fight is over. */
+  hearth: boolean;
+  /**
+   * The way home is on foot (the Hearthstone was on its cooldown when the trip began): the ms of its first leg (the road walked out,
+   * `walked`, on the hero's mount: homeWalkMs), else 0 (the stone's cast, inn.hearthMs). Read by innLeg while the phase is 'inn'.
+   */
+  walk: number;
+  /**
+   * The road walked out since the outing began, in ms of a walk on foot (every walk between two pulls or steps, the share a loot window
+   * stood counted too: the group covered that road): the way home on foot walks it back (#42). Saved with the outing; a new outing starts at 0.
+   */
+  walked: number;
+  /** A meal eaten by hand on the walk (the `eat` command) stopped the walk here: the meal over, the walk goes on from it (runtime). */
+  walkFrom: number;
+  /** What the hero eats and drinks at the current meal: per kind, the points still to come and their rate (zeros: nothing). */
+  meal: Meal;
+  /**
+   * The Town window is open (the innkeeper and the blacksmith): the night waits; `t` is the time since the player's
+   * last action, `sold` what the innkeeper bought back on arrival, `short` and `repairShort` whether the night's
+   * restock and repair fell short for lack of gold, `repaired` what the night's repair cost, `bought` and `spent` what
+   * the night's restock bought (per kind) and paid (the Town window's receipt).
+   */
+  shop: {
+    t: number;
+    sold?: InnSale;
+    short?: boolean;
+    repairShort?: boolean;
+    /** The night's training fell short for lack of gold (trainer.ts autoTrain): the window opens on the trainer's tab. */
+    trainShort?: boolean;
+    /** The ranks the night's training taught, and what they cost (copper): the receipt's « sorts ». */
+    trained?: number;
+    trainSpent?: number;
+    repaired?: number;
+    bought?: SupplyBought;
+    spent?: number;
+    registrar?: boolean;
+    emissary?: boolean;
+    stables?: boolean;
+    /** The goods vendor has a bag the hero can pay and would wear (bags.ts bagsNews): the window opens on his tab. */
+    merchant?: boolean;
+    /** The craft queue has a cast to play (crafting.ts craftReady): the window opens on the trainer of the professions and stays open while it runs. */
+    crafting?: boolean;
+    supplies?: SupplyKind[];
+    /** The player came for this tab (the `goTown` command): the window opens on it. */
+    asked?: TownPage;
+  } | null;
+  /** The tab the player asked the next night's Town window to open on (goTown), whatever the night has to say; runtime, not saved. */
+  townAsk: TownPage | null;
+  /**
+   * The offers already shown this session (the registrar's, guild.ts registrarNews; the emissary's, reputation.ts
+   * emissaryNews; the stables', mount.ts stablesNews; the goods vendor's, bags.ts bagsNews): the window opened for each once.
+   */
+  registrar: string[];
+  /** This night's shop has been (or the restock done, when the window is off). */
+  shopDone: boolean;
+  /** Copper spent on food and drink this session (and on potions: the merchant's). */
+  spent: number;
+  /** Copper spent on bags this session (the vendor's: bags.ts purchase, by hand or by the night's rule). */
+  bagsSpent: number;
+  /** Copper paid at the Forge this session. */
+  repaired: number;
+}
+
+/** The quests' rewards got: items by quality, food and drink added to the supplies. */
+export interface QuestRewards {
+  items: Record<Quality, number>;
+  food: number;
+  drink: number;
+}
+
+export const noRewards = (): QuestRewards => ({ items: Object.fromEntries(QUALITIES.map((q) => [q, 0])) as Record<Quality, number>, food: 0, drink: 0 });
+
+/** The Town window's pages: the innkeeper, the blacksmith, the goods vendor, the guild registrar, the faction's emissary, the stables, the class trainer, the professions'. */
+export const TOWN_PAGES = ['inn', 'forge', 'merchant', 'guild', 'emissary', 'stables', 'trainer', 'professions', 'dummy'] as const;
+export type TownPage = (typeof TOWN_PAGES)[number];
+
+/** Why the group goes back to the inn: the end of the outing, the hearthstone, nothing left to eat, a full bag, or worn-out gear. */
+export type InnWhy = 'end' | 'hearth' | 'out' | 'full' | 'worn';
+
+/**
+ * A leg of the flight to another zone (phase 'travel'): the hearthstone home, the Town's street to the flight master's
+ * perch, the flight itself, the landing Town (its window), the walk into the zone. With the stone on its cooldown, the first leg is
+ * the walk home along the road (`walk`: the same as the inn's, z.walk) instead of the stone's cast.
+ */
+export type TravelLeg = 'hearth' | 'walk' | 'town' | 'fly' | 'land' | 'back';
+/** A leg of either trip, the inn's or the flight's (what the views read: legOf). */
+export type TripLeg = InnLeg | TravelLeg;
+
+/** What the render needs of a pack before it comes: a monster's picture and count, or the enemy players (foreseePack). */
+export type PackLook = { kind: 'mob'; display: number; mob: string; mobs: number; elite: boolean } | { kind: 'pvp'; enemies: readonly PvpEnemy[] };
+
+/**
+ * What waits in the loot window for the hero (sim/loot-window.ts): loot nobody keeps (grays, trade goods, what no one in
+ * the group can use), for the innkeeper, and the hero's share of usable gear (`won`).
+ */
+export type Pickup = LootDrop[];
+
+/** Why a meal by hand is refused (eatBlock), in one French line. */
+export type EatRefusal = 'none' | 'dead' | 'dungeon' | 'busy' | 'full' | 'eating';
