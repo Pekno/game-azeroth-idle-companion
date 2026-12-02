@@ -3,7 +3,7 @@ import { CONTENT, cloneContent, dj } from './helpers/content.ts';
 import { crushRun, easyFight } from './helpers/fight.ts';
 import { dollOf } from './helpers/gear.ts';
 import { assertContent, creatureOf, dungeonById } from '../../src/content/index.ts';
-import { instanceDisplays } from '../../src/content/displays.ts';
+import { instanceDisplays, looksOf } from '../../src/content/displays.ts';
 import { foeNameAt, foeSpecAt } from '../../src/render/run-foes.ts';
 import type { Content } from '../../src/content/types.ts';
 import type { PackDef } from '../../src/content/types.ts';
@@ -147,7 +147,10 @@ describe('what a pull is', () => {
     const f = r.fight!;
     const shown = f.foeIds.map((id, i) => {
       const c = f.combat.units.get(id)!.creature!;
-      expect(foeSpecAt(r, i)).toEqual({ display: c.display, look: String(c.display) });
+      // A look is `display[.mainhand.offhand]`: one of the creature's own looks (its models, in its own weapons).
+      const spec = foeSpecAt(r, i);
+      expect(spec.display).toBe(c.display);
+      expect(looksOf(c)).toContain(spec.look);
       expect(foeNameAt(r, i)).toBe(c.name);
       return c.display;
     });
@@ -158,7 +161,9 @@ describe('what a pull is', () => {
     const boss = r.map.route.find((n) => n.t === 'boss')!;
     r.fight = null;
     easyFight(g, boss);
-    expect(foeSpecAt(r, 0)).toEqual({ display: boss.def!.look.display, look: String(boss.def!.look.display) });
+    const bossSpec = foeSpecAt(r, 0);
+    expect(bossSpec.display).toBe(boss.def!.look.display);
+    expect(looksOf(boss.def!.look)).toContain(bossSpec.look);
     expect(foeNameAt(r, 0)).toBe(boss.name);
   });
 
@@ -458,8 +463,8 @@ function easyFight2(r: Run): void {
 
 describe('the incidents are events of the fight', () => {
   /** The run's first pack followed by another pack, a leeroy's, with the incident planned on it. */
-  function planned(inc: Incident, trait?: 'leeroy' | 'gear' | 'afk', seed = 7): { g: Game; r: Run; at: number } {
-    const { g, r } = groupOf(seed);
+  function planned(inc: Incident, trait?: 'leeroy' | 'gear' | 'afk', seed = 7, content: Content = CONTENT): { g: Game; r: Run; at: number } {
+    const { g, r } = groupOf(seed, undefined, undefined, undefined, content);
     const at = r.map.route.findIndex((n) => n.t === 'pack');
     // (The Deadmines' route has no pack right before another: the next node is made one, as some dungeons' are.)
     const second = r.map.route.findIndex((n, i) => i > at && n.t === 'pack');
@@ -473,7 +478,10 @@ describe('the incidents are events of the fight', () => {
   }
 
   it('a slot planned as a patrol with no real patrol to join plays no incident, and says nothing of one (the invented patrol is gone)', () => {
-    const { g, r } = planned('patrol');
+    // (The real Deadmines have 25 patrols since the re-import of 2026-12-02: the copy has none.)
+    const content = cloneContent();
+    dungeonById(content, DEADMINES.id).patrols = [];
+    const { g, r } = planned('patrol', undefined, 7, content);
     const chat: string[] = [];
     until(g, () => r.mode === 'fight');
     for (const e of g.takeEvents()) if (e.type === 'chat') chat.push(JSON.stringify(e));

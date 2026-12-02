@@ -322,7 +322,8 @@ describe('the rules sort every class’s lines into families', () => {
 
   it('a stun that names the creature its victim becomes is a transform: every Polymorph and Hex of the world, no other stun', () => {
     const morphs = Object.values(CONTENT.spells).filter((s) => s.morph);
-    expect(morphs.length).toBe(12);
+    // 12 before the re-import of 2026-12-02, which adds Greater Polymorph (22274, a squirrel: npc:1412).
+    expect(morphs.length).toBe(13);
     for (const s of morphs) expect(spellFx(s, { kind: 'cast' }, caster('cast'), lookup), `${s.name} ${s.id}`).toMatchObject({ family: 'afflict', mark: 'morph' });
     // The mage's four ranks turn their victim into the Polymorphed Sheep, display 856 (the dump's TRANSFORM aura 16372).
     const poly = CONTENT.classSpells.Mage.lines.find((l) => l.line === 'Polymorph')!;
@@ -696,8 +697,15 @@ describe('the priest’s lines carry the flags the director draws them by (a cla
 
   it('a fear is a mark of its own: Psychic Scream (a shout), the warlock’s Fear, the warrior’s Intimidating Shout and the roars; not Turn Undead, not a bolt', () => {
     expect(lineOf('Psychic Scream')).toMatchObject({ family: 'nova', shout: true, mark: 'fear' });
-    // (The warlock's Fear is no line of the book; the monsters' of the name are, and every one that is no shout is an `afflict`.)
-    expect(monster('Fear').filter((fx) => fx.family === 'afflict').map((fx) => fx.mark)).toEqual(['fear', 'fear', 'fear', 'fear']);
+    // The warlock's Fear is a line of the book since issue #139 (three ranks: 5782, 6213, 6215); the monsters' of the name are the four spells with no line, and every one that is no shout is an `afflict`.
+    const fears = named('Fear');
+    expect(fears.filter((s) => s.line === 'Fear').map((s) => s.id)).toEqual([5782, 6213, 6215]);
+    expect(line('Démoniste', 'Fear').id).toBe(5782);
+    expect(fears.filter((s) => !s.line)).toHaveLength(6);
+    const afflictMarks = (list: SpellDef[]) => list.map((s) => spellFx(s, { kind: 'cast' }, caster('cast'), lookup2)).filter((fx) => fx.family === 'afflict').map((fx) => fx.mark);
+    expect(afflictMarks(fears.filter((s) => s.line === 'Fear'))).toEqual(['fear', 'fear', 'fear']);
+    expect(afflictMarks(fears.filter((s) => !s.line))).toEqual(['fear', 'fear', 'fear']);
+    expect(monster('Fear').filter((fx) => fx.family === 'afflict').map((fx) => fx.mark)).toEqual(['fear', 'fear', 'fear', 'fear', 'fear', 'fear']);
     expect(spellFx(CONTENT.spells[5246], { kind: 'cast' }, caster('cast'), lookup2)).toMatchObject({ family: 'nova', shout: true, mark: 'fear' });
     for (const s of monster('Terrifying Roar')) expect(s.mark).toBe('fear');
     expect(spellFx(CONTENT.spells[19725], { kind: 'cast' }, caster('cast'), lookup2).mark).not.toBe('fear');
@@ -736,7 +744,9 @@ describe('the priest’s lines carry the flags the director draws them by (a cla
     expect(lineOf('Mind Flay')).toMatchObject({ family: 'stream', stream: 'flay', school: 'shadow' });
     const flays = Object.values(CONTENT.spells).filter((s) => { const fx = spellFx(s, { kind: 'cast' }, caster('cast'), lookup2); return fx.family === 'stream' && fx.stream === 'flay' && fx.school === 'shadow'; });
     expect(flays.length).toBeGreaterThan(5);
-    for (const s of flays) expect(s.name, String(s.id)).toBe('Mind Flay');
+    // (Soul Tap, 24619: the Zul'Gurub Soulflayer's 12 s shadow channel, which the 2026-12-02 re-import brought and nothing of the world casts, is drawn the same.)
+    for (const s of flays) expect(['Mind Flay', 'Soul Tap'], String(s.id)).toContain(s.name);
+    expect(flays.filter((s) => s.name === 'Soul Tap').map((s) => s.id)).toEqual([24619]);
   });
 
   it('a priest’s cast gathers the client’s own at the hand; another class’s or a monster’s keeps its school’s', () => {

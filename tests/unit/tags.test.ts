@@ -105,6 +105,7 @@ describe('a stranger with the tags', () => {
 });
 
 describe('a run without the new tags draws as before', () => {
+  // Re-recorded on 2026-12-02 (the re-import of the world, issue #37's real patrols and the others: the Deadmines' route has 44 packs, not 47, the three walkers being patrols no step pulls, so the run's fights, its stream, who is replaced and the print move in the four runs; the summary and the two wipes are the same. Seed 4q's run moved once more when the patrols got their real paths (the Deadmines' 25 patrols have `near` entries, a run can plan one at a fight near it); the other three are as before).
   // Re-recorded again on 2026-12-01 (issue #5, the racials played: every hero and mate carries its race's racials, Human Spirit's +5 % spirit, the weapon skills, Endurance's life…, so the fights' numbers move): the four prints only; the summary, wipes, stream and mates are the same.
   // Re-recorded on 2026-12-01 (issue #5, the racials: the invented rest trait is gone, so the default hero's rests last as a race without it): the four prints only; the summary, wipes, stream and mates are the same.
   // Re-recorded on 2026-11-30 (issue #37, real patrols: the invented patrol is gone and a slot is placed only on a fight that has a kind to play, so a run's incident draws move): seeds 1 and 4q's prints (seed 1's again after the review: a slot that plays nothing leaves the run's incidents), and 4q's stream and who is replaced; the summary and the two wipes are the same in the four runs.

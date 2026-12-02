@@ -1,6 +1,6 @@
 import { BASE } from '../../src/content/index.ts';
 import { RACE_OF_CHR } from '../lib/races.ts';
-import type { School, LootRow, LootTable, MobDef, MobRank, MobShape, NodeDef, ObjectDef, QuestDef, QuestReward, QuestText, ReputationDef, SupplyTier, World, WorldMap, ZoneDef } from '../../src/content/types.ts';
+import type { School, LootRow, LootTable, MobDef, MobRank, MobShape, NodeDef, ObjectDef, QuestDef, QuestReward, QuestSummon, QuestText, ReputationDef, SupplyTier, World, WorldMap, ZoneDef } from '../../src/content/types.ts';
 import { durabilityKey } from '../../src/sim/items.ts';
 import { questOpensAt } from '../../src/sim/levels.ts';
 import type { Hand, Item, ItemKind, MealKind, Quality, SlotKey } from '../../src/sim/types.ts';
@@ -1488,15 +1488,25 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       }
       questObjects[id] = def;
     };
+    // What summons a goal's creature is of the world too: the object used, the item, the creature spoken to.
+    const summoner = (s: QuestSummon | undefined) => {
+      if (s?.by === 'object') object(s.id!);
+      else if (s?.by === 'item') item(s.id!);
+      else if (s?.by === 'mob') mob(s.id!);
+    };
     for (const q of z.quests) {
       if (q.give) item(q.give.item);
       for (const g of q.goals ?? []) {
+        if (g.kind === 'kill' || g.kind === 'use') summoner(g.summon);
         if (g.kind === 'kill') {
           mob(g.target);
           g.credit?.forEach(mob);
         } else if (g.kind === 'loot') {
           item(g.item);
-          g.from.forEach((f) => mob(f.mob));
+          g.from.forEach((f) => {
+            mob(f.mob);
+            summoner(f.summon);
+          });
         } else if (g.kind === 'gather') {
           item(g.item);
           g.from.forEach((f) => object(f.object));
@@ -1686,11 +1696,14 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   // The dungeons' patrol paths: creature_movement by spawn guid, creature_movement_template by entry (pathId 0), each ordered by point.
   const pathsOf = (t: Cols, key: string, pathCol?: string): Map<number, Array<{ x: number; y: number; z: number }>> => {
     const rows = new Map<number, Array<{ point: number; x: number; y: number; z: number }>>();
+    // A column the table lacks reads as 0, which put every point of every path on one spot: name the gap instead.
+    const lacking = [key, 'Point', 'PositionX', 'PositionY', 'PositionZ'].filter((c) => !t.has(c));
+    if (t.rows.length && lacking.length) throw new Error(`the waypoint table keyed by ${key} has no ${lacking.join(', ')} column`);
     for (const r of t.rows) {
       if (pathCol && t.has(pathCol) && t.num(r, pathCol) !== 0) continue;
       const k = t.num(r, key);
       const list = rows.get(k) ?? [];
-      list.push({ point: t.num(r, 'point'), x: t.num(r, 'position_x'), y: t.num(r, 'position_y'), z: t.num(r, 'position_z') });
+      list.push({ point: t.num(r, 'Point'), x: t.num(r, 'PositionX'), y: t.num(r, 'PositionY'), z: t.num(r, 'PositionZ') });
       rows.set(k, list);
     }
     return new Map([...rows].map(([k, l]) => [k, l.sort((a, b) => a.point - b.point).map(({ x, y, z }) => ({ x, y, z }))] as const));

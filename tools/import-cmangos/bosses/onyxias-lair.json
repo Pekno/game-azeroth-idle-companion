@@ -250,6 +250,48 @@
           "what": "Yells at the pull, the phase changes, kills and lure",
           "why": "yells"
         }
+      ],
+      "scripted": [
+        {
+          "spell": 17086,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (North to South, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18351,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (South to North, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18564,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (South-East to North-West, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18576,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (East to West, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18584,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (North-West to South-East, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18596,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (South-West to North-East, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18609,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (West to East, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        },
+        {
+          "spell": 18617,
+          "name": "Breath",
+          "why": "Onyxia's air-phase breath along one of eight lines (North-East to South-West, boss_onyxia.cpp): the encounter script casts it when the draw of 3 picks a breath; the spell chains its own trigger spells"
+        }
       ]
     }
   ]

@@ -105,7 +105,8 @@ describe('recipes and the reachability closure', () => {
     const molten = CONTENT.raids.find((r) => r.id === 'raid:409')!;
     const looted = (root: string): Set<number> => lootedItems(CONTENT.lootTables, [root]).plain;
     // Core Leather (17012) from Magmadar (11982) and the Ancient Core Hounds (11673); the Scale of Onyxia (15410) from Onyxia (10184).
-    const coreHound = molten.packs.flatMap((p) => p.mobs).find((m) => m.id === 'npc:11673')!;
+    // (Since the re-import of 2026-12-02 the Hounds are real patrols, issue #37: their spawns walk a path and are no pack's.)
+    const coreHound = [...molten.packs, ...(molten.patrols ?? [])].flatMap((p) => p.mobs).find((m) => m.id === 'npc:11673')!;
     expect(coreHound.skin).toBeDefined();
     expect(looted(coreHound.skin!).has(17012)).toBe(true);
     const onyxia = CONTENT.raids.find((r) => r.id === 'raid:249')!.bosses.find((b) => b.id === 'npc:10184')!;

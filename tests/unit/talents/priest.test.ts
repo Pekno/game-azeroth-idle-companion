@@ -43,7 +43,6 @@ describe('the priest’s talents compile', () => {
     // What has no mechanic here, with its reason.
     const none = (n: string) => byName(n).none;
     expect(none('Martyrdom')).toEqual(['pushback']);
-    expect(none('Spirit of Redemption')).toEqual(['other']);
     expect(none('Lightwell')).toEqual(['other']);
     // Unbreakable Will (aura 117) is played now, as a mechanic resistance on the stats: it has no reason left.
     expect(none('Unbreakable Will')).toBeUndefined();

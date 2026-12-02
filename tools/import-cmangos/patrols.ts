@@ -18,9 +18,12 @@ export interface PatrolGroup {
 
 /**
  * The patrols among an instance's fighters: every spawn on a waypoint path (MovementType 2 and a path of 2 points or more,
- * its own first, else its entry's) plus the fighters linked to it (aggro or follow). A walker that is itself linked to another
+ * its own first, else its entry's; a path whose points are all one spot is none) plus the fighters linked to it (aggro or follow). A walker that is itself linked to another
  * walker is a follower, not a group. `exclude` (the boss entries and the guids of a boss's adds) are never walkers.
  */
+/** Whether a path goes anywhere: a creature whose points are all one spot stands there and plays a script (Maraudon's Celebrian Dryad, Naxxramas's Deathknights), it is no patroller. */
+const walks = (p: readonly P3[]): boolean => p.some((q) => q.x !== p[0].x || q.y !== p[0].y || q.z !== p[0].z);
+
 export function patrolGroups(
   fighters: ReadonlyArray<Pick<InstSpawn, 'guid' | 'entry' | 'move'>>,
   input: Pick<DungeonInput, 'paths' | 'links'>,
@@ -28,7 +31,7 @@ export function patrolGroups(
 ): PatrolGroup[] {
   const barred = (s: { guid: number; entry: number }) => exclude.entries?.has(s.entry) || exclude.guids?.has(s.guid);
   const pathOf = (s: { guid: number; entry: number }): P3[] | undefined => {
-    for (const p of [input.paths?.byGuid.get(s.guid), input.paths?.byEntry.get(s.entry)]) if (p && p.length >= 2) return p;
+    for (const p of [input.paths?.byGuid.get(s.guid), input.paths?.byEntry.get(s.entry)]) if (p && p.length >= 2 && walks(p)) return p;
     return undefined;
   };
   const byGuid = new Map(fighters.map((s) => [s.guid, s] as const));

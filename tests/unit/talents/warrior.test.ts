@@ -37,8 +37,8 @@ describe('the warrior’s talents compile', () => {
     expect(CONTENT.talentTabs.filter((t) => t.cls === 'Guerrier').map((t) => t.name)).toEqual(['Arms', 'Fury', 'Protection']);
     expect(warriorTalents).toHaveLength(52);
     const others = warriorTalents.filter((t) => t.none?.includes('other')).map((t) => t.name).sort();
-    // (The one talent with a part the game lacks, with its reason in the hand table.)
-    expect(others).toEqual(['Tactical Mastery']);
+    // (Tactical Mastery was the one left; its script is wired now.)
+    expect(others).toEqual([]);
   });
 
   it('every talent compiles alone at every rank', () => {
@@ -49,8 +49,7 @@ describe('the warrior’s talents compile', () => {
 
   it('every script the hand table names is written, and has its French sentence', () => {
     const ids = new Set(warriorTalents.flatMap((t) => t.fx.flatMap((f) => (f.k === 'script' ? [f.id] : []))));
-    // (Tactical Mastery's script is written before the import wires it: its sentence waits in TEXT.)
-    expect([...ids].sort()).toEqual(Object.keys(TEXT).filter((k) => k !== 'warrior.tacticalMastery').sort());
+    expect([...ids].sort()).toEqual(Object.keys(TEXT).sort());
     for (const id of ids) {
       expect(SCRIPTS[id], id).toBeDefined();
       expect(TEXT[id](5, 0), id).toMatch(/\S/);

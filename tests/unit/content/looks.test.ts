@@ -57,8 +57,20 @@ describe('looks', () => {
     expect(validateContent(d).join('\n')).toMatch(/bosses\[0\]\.look\.displays/);
   });
 
-  it('on today’s world, the looks are the displays', () => {
-    expect(worldLooks(CONTENT)).toEqual(worldDisplays(CONTENT).map(String));
-    expect(creatureLooks(CONTENT)).toEqual(creatureDisplays(CONTENT).map(String));
+  it('on today’s world, the looks are the displays in the weapons their creatures hold (one sheet per look, issue #19)', () => {
+    for (const [looks, displays] of [[worldLooks(CONTENT), worldDisplays(CONTENT)], [creatureLooks(CONTENT), creatureDisplays(CONTENT)]] as const) {
+      // One distinct key per look, each a well-formed key.
+      expect(new Set(looks).size).toBe(looks.length);
+      const parsed = looks.map((k) => parseLookKey(k));
+      for (const [i, k] of looks.entries()) expect(lookKey(parsed[i].display, parsed[i].equip), k).toBe(k);
+      // Every display is worn by at least one look. (The looks may name more displays than `worldDisplays`, which lists only each creature's main model: a creature with `displays` wears several, and each is a sheet.)
+      const worn = new Set(parsed.map((p) => p.display));
+      for (const d of displays) expect(worn.has(d), `display ${d}`).toBe(true);
+      expect(worn.size).toBeGreaterThanOrEqual(displays.length);
+      // The re-import of 2026-12-02 gives the creatures that hold weapons their own looks: there are more looks than displays, and some are bare.
+      expect(looks.length).toBeGreaterThan(displays.length);
+      expect(looks.some((k) => !k.includes('.'))).toBe(true);
+      expect(looks.some((k) => k.includes('.'))).toBe(true);
+    }
   });
 });

@@ -96,10 +96,10 @@ describe('the class-dedicated data of the world (the one rebuild of phase 0)', (
 
   it('brings every transform’s creature into the world, with its type and mechanic immunities, and its look into the displays', () => {
     const morphs = Object.values(CONTENT.spells).filter((s) => s.morph);
-    expect(new Set(morphs.map((s) => s.morph)).size).toBe(5); // 6 before the authored instance routes (issue #231): the Squirrel (npc:1412, display 134) left the world, so Greater Polymorph (22274) no longer carries a morph
+    expect(new Set(morphs.map((s) => s.morph)).size).toBe(6); // 5 between the authored instance routes (issue #231: the Squirrel (npc:1412, display 134) left the world, so Greater Polymorph (22274) carried no morph) and the re-import of 2026-12-02 (the Squirrel is back with the quests' summoned creatures and the patrols' casts)
     for (const s of morphs) expect(CONTENT.creatures[s.morph!], `${s.id} ${s.name}`).toBeTruthy();
     expect(CONTENT.creatures['npc:16372']).toMatchObject({ name: 'Polymorphed Sheep', display: 856, ctype: 8 });
-    expect(morphDisplays(CONTENT)).toEqual([304, 856, 1206, 6297]);
+    expect(morphDisplays(CONTENT)).toEqual([134, 304, 856, 1206, 6297]); // 134: the Squirrel
     for (const d of morphDisplays(CONTENT)) expect(creatureDisplays(CONTENT)).toContain(d);
     // Every creature has its CreatureType; the mechanic mask is there where the dump gives one.
     expect(Object.values(CONTENT.creatures).filter((c) => c.ctype).length).toBeGreaterThan(3000);
