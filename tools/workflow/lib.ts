@@ -70,7 +70,7 @@ export function checksVerdict(checks: readonly PrCheck[]): { ok: boolean; lines:
 
 /** The line said when the main checkout could not follow the merged main (null when it did): the merge stands, the checkout is the user's to fix. */
 export function followNote(main: string, failure: string | null): string | null {
-  return failure === null ? null : `The version is merged, but ${main} could not follow main (${failure}): commit or stash its changes there, then git pull --ff-only.`;
+  return failure === null ? null : `The merge is done, but ${main} could not follow main (${failure}): commit or stash its changes there, then git pull --ff-only.`;
 }
 
 /** Runs `fn`; null when it worked, else the reason it threw (said by the caller, never fatal). */
