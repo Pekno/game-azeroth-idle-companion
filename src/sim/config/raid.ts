@@ -123,6 +123,12 @@ export const raid = {
    */
   onyxia: { breathFail: 0.2 },
   /**
+   * Ragnaros (issue #200, boss-scripts/ragnaros.ts): Might of Ragnaros is played as a threat drop (#32, the owner, 2026-11-30), on the player with the most mana
+   * (the owner's rule: the script's own pick is a random mana user).
+   * - `mightThreatPct`: the change of that player's threat on him, in percent (CMaNGOS modifyThreatPercent; -100 clears it).
+   */
+  ragnaros: { mightThreatPct: -100 },
+  /**
    * Naxxramas's three scripted encounters (2026-11-25, « Naxxramas's mechanics are scripted from CMaNGOS », boss-scripts/thaddius.ts, loatheb.ts, sapphiron.ts):
    * the numbers the fight has no position to read, each one a share that a person's `mastery` (0..100, 50 for a unit with none) lowers, linearly to nothing at 100.
    * - `thaddius.wrongSide`: the chance, at mastery 0, that a player whose charge changed with Polarity Shift stays on the platform of the other charge (the fight
