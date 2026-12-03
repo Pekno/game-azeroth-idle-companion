@@ -20,6 +20,9 @@ export type TipId = (typeof TIP_IDS)[number];
 /** The first level that gives a talent point (read from the world's table). */
 export const talentStart = (c: Content): number => Math.max(0, c.talentPoints.findIndex((n) => n > 0));
 
+/** True below the first talent level: the Talents window stays shut. A world with no point gives 0, so it is never locked. */
+export const talentsLocked = (c: Content, level: number): boolean => level < talentStart(c);
+
 /** What a hero's record shows of their past: a `Player` or a `CharSave` fits. */
 export interface TipFacts {
   level: number;

@@ -156,7 +156,7 @@ describe('the Aide window’s numbers', () => {
   });
 
   it('read the world: the first talent point, the potions’ shared cooldown and the Hearthstone’s', () => {
-    expect(textOf('Débuter')).toContain(`À partir du niveau ${CONTENT.talentPoints.findIndex((n) => n > 0)}, tu gagnes un point de talent`);
+    expect(textOf('Débuter')).toContain(`s’ouvre au niveau ${CONTENT.talentPoints.findIndex((n) => n > 0)}, avec ton premier point`);
     expect(textOf('Les sorties')).toContain('1 h à se recharger');
     expect(textOf('Le combat')).toContain('2 min');
   });

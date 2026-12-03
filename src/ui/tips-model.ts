@@ -1,7 +1,7 @@
 import type { Content } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { SimEvent } from '../sim/events.ts';
-import { HINT_TIPS, MODAL_TIPS, type TipFacts, type TipId, talentStart } from '../save/sanitize/tips.ts';
+import { HINT_TIPS, MODAL_TIPS, type TipFacts, type TipId, talentStart, talentsLocked } from '../save/sanitize/tips.ts';
 import type { WinId } from './types.ts';
 
 /*
@@ -10,7 +10,7 @@ import type { WinId } from './types.ts';
  * Its timings are the UI's, not balance: they stay here and never go in sim/config.
  */
 
-/** Played ms between two modals: a modal due sooner is printed as its chat line instead (a safety net, the three come hours apart). */
+/** Played ms between two modals: a modal due sooner is printed as its chat line instead (a safety net, the three come hours apart), except the KEPT_TIPS, which wait. */
 export const TIP_MODAL_GAP_MS = 120_000;
 /** Calm ms (no fight, loot, roll, frame or summary up) before a modal opens, so it fires within 3 s after a wait ends. */
 export const TIP_SETTLE_MS = 1_500;
@@ -20,6 +20,9 @@ export const TIP_PRESENT_MS = 60_000;
 export const TIP_IDLE_CLOSE_MS = 180_000;
 /** The order of the modals after an absence and within a merged modal. */
 export const MODAL_ORDER: readonly TipId[] = ['death', 'talents', 'combat'];
+
+/** The modals never downgraded nor dropped: the lock leaves the player no other sign that the talent tree opened. */
+export const KEPT_TIPS: readonly TipId[] = ['talents'];
 
 export interface TipState {
   seen: Set<TipId>;
@@ -85,11 +88,13 @@ export function stepModal(s: TipState, ms: number, w: { calm: boolean; present: 
   s.sinceModal += ms;
   if (s.open || !s.due.length || s.calmFor < TIP_SETTLE_MS || !w.present) return none;
   const ids = byOrder(s.due);
-  s.due = [];
   if (s.sinceModal < TIP_MODAL_GAP_MS) {
-    for (const id of ids) s.seen.add(id);
-    return { openNow: null, downgraded: ids };
+    const down = ids.filter((id) => !KEPT_TIPS.includes(id));
+    for (const id of down) s.seen.add(id);
+    s.due = ids.filter((id) => KEPT_TIPS.includes(id));
+    return { openNow: null, downgraded: down };
   }
+  s.due = [];
   s.open = ids;
   return { openNow: ids, downgraded: [] };
 }
@@ -104,15 +109,16 @@ export function closeModal(s: TipState): TipId[] {
   return ids;
 }
 
-/** After an absence's summary: keep the first of MODAL_ORDER that is due, mark the rest seen. Returns the modal ids to open now (none or one). */
+/** After an absence's summary: keep the first of MODAL_ORDER that is due and every KEPT_TIPS id, mark the rest seen. Returns the modal ids to open now (they open as one merged dialog). */
 export function afterAbsence(s: TipState, modalIds: readonly TipId[] = s.due): TipId[] {
   const ids = byOrder([...new Set([...modalIds, ...s.due])].filter((id) => !s.seen.has(id)));
   s.due = [];
   if (s.off || !ids.length) { for (const id of ids) s.seen.add(id); return []; }
   const [first, ...rest] = ids;
-  for (const id of rest) s.seen.add(id);
-  s.due = [first];
-  return [first];
+  const kept = rest.filter((id) => KEPT_TIPS.includes(id));
+  for (const id of rest) if (!kept.includes(id)) s.seen.add(id);
+  s.due = [first, ...kept];
+  return [...s.due];
 }
 
 /** The hint of a window, when it has one that is unseen and the tips are on. */
@@ -122,4 +128,4 @@ export function hintDue(s: TipState, win: WinId): TipId | null {
   return hit && !s.off && !s.seen.has(hit) ? hit : null;
 }
 
-export { talentStart };
+export { talentStart, talentsLocked };

@@ -97,7 +97,7 @@ function begin(c: Content): HelpSection {
       },
       {
         head: 'Les talents',
-        body: `À partir du niveau ${first}, tu gagnes un point de talent par niveau. Clic gauche sur un talent pour y mettre un point, clic droit pour le reprendre, puis « Apprendre » pour valider. Chez l’entraîneur de ta classe, tu peux tout reprendre : ${money(respec[0])} la première fois, ${money(respec[1])} la suivante, puis ${money(respec[2] - respec[1])} de plus à chaque fois, jusqu’à ${money(respec[respec.length - 1])}.`,
+        body: `La fenêtre Talents (N) s’ouvre au niveau ${first}, avec ton premier point ; ensuite tu gagnes un point de talent par niveau. Clic gauche sur un talent pour y mettre un point, clic droit pour le reprendre, puis « Apprendre » pour valider. Chez l’entraîneur de ta classe, tu peux tout reprendre : ${money(respec[0])} la première fois, ${money(respec[1])} la suivante, puis ${money(respec[2] - respec[1])} de plus à chaque fois, jusqu’à ${money(respec[respec.length - 1])}.`,
       },
       { head: '', body: `Exemple : au niveau ${at}, tu as gagné ${c.talentPoints[at] ?? 0} points de talent en tout.` },
     ],
