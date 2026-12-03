@@ -16,7 +16,7 @@ Issues are in English. An open question lives only on GitHub: no page of `docs/`
 | `task` | Ready to implement. A `decided` issue becomes one when the owner says so, and loses `decided`. | A session. |
 | `bug` | A bug. | A session. |
 
-Beside them: `model: fable` (the spec and the plan are made with Claude Fable), `area: …`, `lane:…`, and the pipeline's own `pipe:*` state label `needs: local` (a refine or plan that reads `local/`, blocks) and `pipe:local` (shipped, waits for the owner's machine, then `/done`) (`docs/commands/pipeline.md`): never set or remove a `pipe:*` label by hand except the two entries, `pipe:refine` (a new issue to refine) and `pipe:plan` (a `task` ready to plan). An issue carries **one** of `decision`, `decided`, `task`.
+Beside them: `model: fable` (the spec and the plan are made with Claude Fable), `area: …`, `lane:…`, and the pipeline's own `pipe:*` state label `needs: local` (work that reads `local/`; the pipeline sets it itself from a `Local: <the step>` or `Importer lane` line at the start of a line of the body, or from a `needs-local: yes` line of a refine or plan, and it blocks every stage but the landing; never removed by the pipeline; a task filed for the owner's PC carries such a line) and `pipe:local` (shipped, waits for the owner's machine, then `/done`) (`docs/commands/pipeline.md`): never set or remove a `pipe:*` label by hand except the two entries, `pipe:refine` (a new issue to refine) and `pipe:plan` (a `task` ready to plan). An issue carries **one** of `decision`, `decided`, `task`.
 
 ## Writing one
 
@@ -77,3 +77,7 @@ Don't quote « **Decided (the owner** » in a comment that isn't his answer (a m
 2. Every repo path in the body is a link at the full sha, with its lines; open one and see it land on the passage.
 3. After an answer: the « **Decided (the owner, …)** » comment is there, the rule is on its topic's page under `## Decided`, and `npm run decisions:audit` exits 0.
 4. A duplicate search was made before filing.
+
+## Version notes
+
+- 2026-12-02 (#184): the pipeline sets `needs: local` itself; a task filed for the owner's PC carries a `Local: <the step>` line (or `Importer lane`) at the start of a line of its body.
