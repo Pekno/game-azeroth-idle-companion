@@ -124,7 +124,7 @@ import {
   toolLine,
 } from '../../tools/pipeline/lib.ts';
 import { foreignIssue, latestMarked as latestMarkedOf, mark as markOf, trustedAuthor, trustedComments } from '../../tools/pipeline/lib.ts';
-import { MEASURE_RULE, onDied, RELEASE_EDITOR, sumRuns } from '../../tools/pipeline/lib.ts';
+import { ALREADY_DONE_RULE, MEASURE_RULE, onDied, RELEASE_EDITOR, sumRuns } from '../../tools/pipeline/lib.ts';
 import { MAX_VARIANTS, measuredReport, parseMeasure, sidesOf } from '../../tools/pipeline/measure.ts';
 import {
   autopilotOf,
@@ -937,6 +937,18 @@ describe('the pipeline: the build and the review', () => {
     const job = { step: planSteps(withLocal)[2], feedback: '', worktree: 'w', outFile: 'o' };
     expect(composeBuildBrief(at(withLocal), job)).toContain(`Step(s) 2 are the owner's, on his machine`);
     expect(composeBuildBrief(at('<!-- pipe:plan -->\n- [ ] 1. Code\n'), job)).not.toContain("on his machine");
+  });
+
+  it('tells a plain step\'s builder how to say it is already done, and not a fix round\'s', () => {
+    const plain = composeBuildBrief(issue, { step: planSteps(plan)[1], feedback: '', worktree: 'w', outFile: 'o' });
+    expect(plain).toContain(ALREADY_DONE_RULE);
+    expect(composeBuildBrief(issue, { step: null, feedback: 'review', worktree: 'w', outFile: 'o' })).not.toContain(ALREADY_DONE_RULE);
+    const root = join(import.meta.dirname, '..', '..');
+    const build = readFileSync(join(root, 'tools', 'pipeline', 'build.ts'), 'utf8');
+    expect(build.indexOf('alreadyDone(')).toBeGreaterThan(0);
+    expect(build.indexOf('alreadyDone(')).toBeLessThan(build.indexOf("['run', 'check']"));
+    expect(build).not.toContain('stop(feedback ?');
+    expect(readFileSync(join(root, '.claude', 'agents', 'builder.md'), 'utf8')).toContain(ALREADY_DONE_RULE);
   });
 
   it("gives the builder the owner's words since the plan, the /redo it already quotes aside", () => {
@@ -3066,5 +3078,31 @@ describe('needs: local at the end of a stage, and its hand-off line (#184)', () 
     expect(onDone({ stage: 'qa', outcome: 'pass' }, 7, L('pipe:qa'))?.dispatch?.stage).toBe('land');
     const parked = onDone({ stage: 'land', outcome: 'pass', local: [{ n: 2, done: false, title: '(local) Re-import' }], landing: '#5' }, 7, L('task', 'pipe:land'));
     expect(parked?.add).toContain('pipe:local');
+  });
+});
+
+describe('the pipeline: a step already done', () => {
+  const line = '**The decision, pure, in `src/sim/config/town.ts`** — see tests/unit/pipeline.test.ts, `release/next/pipe-174/`, `src/<feature>/x.ts`, `tools/pipeline/lib.ts#L10`, `tools/pipeline/lib.ts`.';
+  const base = { feedback: '', report: 'SUMMARY: x\nALREADY DONE: commit abc', paths: ['a/b.ts'], present: () => true, changed: [] as string[], clean: true };
+  it('reads the claim', () => {
+    expect(lib.alreadyDoneClaim('SUMMARY: x\nALREADY DONE:  commit abc \n')).toBe('commit abc');
+    expect(lib.alreadyDoneClaim('ALREADY DONE: files x\r\nmore')).toBe('files x');
+    expect(lib.alreadyDoneClaim('SUMMARY: x')).toBeNull();
+    expect(lib.alreadyDoneClaim('ALREADY DONE:   \n')).toBeNull();
+    expect(lib.alreadyDoneClaim(null)).toBeNull();
+  });
+  it('finds the paths a step names', () => {
+    expect(lib.stepPaths(line)).toEqual(['src/sim/config/town.ts', 'tools/pipeline/lib.ts', 'tests/unit/pipeline.test.ts']);
+  });
+  it('decides', () => {
+    expect(lib.alreadyDone(base)).toMatchObject({ ok: true });
+    expect(lib.alreadyDone({ ...base, present: () => false, changed: ['a/b.ts'] })).toMatchObject({ ok: true });
+    expect(lib.alreadyDone({ ...base, present: () => false, changed: ['a/b.ts/c'] })).toMatchObject({ ok: true });
+    expect(lib.alreadyDone({ ...base, present: () => false })).toMatchObject({ ok: false, why: expect.stringContaining('a/b.ts') });
+    expect(lib.alreadyDone({ ...base, report: 'SUMMARY: x' })).toEqual({ ok: false, why: 'the builder made no commit.' });
+    expect(lib.alreadyDone({ ...base, paths: [] })).toMatchObject({ ok: false, why: expect.stringContaining('names no file') });
+    expect(lib.alreadyDone({ ...base, clean: false })).toMatchObject({ ok: false, why: expect.stringContaining('uncommitted') });
+    expect(lib.alreadyDone({ ...base, feedback: 'review' })).toEqual({ ok: false, why: lib.FIX_ROUND_UNCHANGED });
+    expect(lib.alreadyDone({ ...base, present: () => false, mergeBaseKnown: false })).toMatchObject({ ok: false, why: expect.stringContaining('merge-base') });
   });
 });

@@ -23,7 +23,7 @@ import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure,
 import { claudeAgent, homeDir, hosted, npmLive, openWork, ownEnv, SHELL_TOOLS } from './pc.ts';
 import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
+import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, alreadyDone, stepPaths, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -170,7 +170,7 @@ begin(
   [
     { key: 'worktree', label: 'branch and worktree' },
     { key: 'builder', label: frame ? 'builder at work' : building },
-    { key: 'checks', label: 'checks: a commit, a clean tree, `npm run check`' },
+    { key: 'checks', label: 'checks: a commit (or a step already done), a clean tree, `npm run check`' },
     { key: 'push', label: 'plan step ticked, branch pushed' },
   ],
   { frame },
@@ -278,7 +278,26 @@ at(issue, 2);
 // 4. What no model checks for itself.
 const notes: string[] = [];
 const after = must('git rev-parse', git(['rev-parse', 'HEAD'], worktree));
-if (after === before) stop(feedback ? 'the builder changed nothing in this fix round: its report above says why, and it is the owner\'s to settle (`/redo <what to do>`, or `/go` to rerun).' : 'the builder made no commit.');
+// A builder that made no commit: stop, unless its report says the step is already on the branch and the branch bears it out (#174).
+const noCommit = after === before;
+let doneNote = '';
+if (noCommit) {
+  const report = existsSync(handoff) ? readFileSync(handoff, 'utf8') : null;
+  const fork = git(['merge-base', 'HEAD', 'origin/main'], worktree);
+  const mergeBase = fork.code === 0 ? fork.out.trim() : '';
+  const changed = mergeBase ? git(['diff', '--name-only', mergeBase, 'HEAD'], worktree).out.split('\n').map((f) => f.trim()).filter(Boolean) : [];
+  const verdict = alreadyDone({
+    feedback,
+    report,
+    paths: step ? stepPaths(step.title) : [],
+    present: (p) => git(['cat-file', '-e', `HEAD:${p}`], worktree).code === 0,
+    changed,
+    clean: must('git status', git(['status', '--porcelain'], worktree)) === '',
+    mergeBaseKnown: mergeBase !== '',
+  });
+  if (!verdict.ok) stop(verdict.why);
+  else doneNote = `it reports the step already on the branch (${verdict.reason.slice(0, 300)}). Verified: ${verdict.verified.join(', ')}, a clean tree, \`npm run check\`.`;
+}
 // `.pipeline/` is the pipeline's and gitignored: a force-added file there (the report) would leave every later gate on a dirty tree. Taken out of the index in a commit of the pipeline's own.
 const strayed = pipelineTracked(must('git ls-files', git(['ls-files', '.pipeline'], worktree)));
 if (strayed.length > 0) {
@@ -287,9 +306,14 @@ if (strayed.length > 0) {
   console.log(`Took out of the branch: ${strayed.join(', ')}.`);
   notes.push(`The builder committed ${strayed.map((f) => `\`${f}\``).join(', ')}, which belongs to the pipeline: taken out in a commit of the pipeline's own (\`git rm --cached\`).`);
 }
+if (doneNote) {
+  // HEAD moved after the decision only by the stage's own cleanup commit: then it is not « no commit ».
+  const moved = must('git rev-parse', git(['rev-parse', 'HEAD'], worktree)) !== after;
+  notes.push(`Step ${step?.n} was ticked ${moved ? "on the builder's report, with only the stage's cleanup commit" : "with no commit of the builder's"}: ${doneNote}`);
+}
 if (must('git status', git(['status', '--porcelain'], worktree)) !== '') stop('the builder left changes uncommitted in its worktree.');
 const check = npmLive('check (tsc, both configs)', ['run', 'check'], worktree, 15);
-if (check.code !== 0) stop(`\`npm run check\` fails after the builder's commit:\n\n~~~~~\n${(check.out + check.err).trim().slice(-1500)}\n~~~~~`);
+if (check.code !== 0) stop(`\`npm run check\` fails ${noCommit ? 'on a step reported already done' : "after the builder's commit"}:\n\n~~~~~\n${(check.out + check.err).trim().slice(-1500)}\n~~~~~`);
 if (!existsSync(handoff)) writeFileSync(handoff, 'SUMMARY: The builder committed its work and wrote no report.\n');
 if (refused) notes.push(`The builder asked for a measure after its ${MEASURE_ROUNDS} of this run: not run.`);
 // What the pipeline measured, as the builder read it (the issue shows it under the builder's own report).
