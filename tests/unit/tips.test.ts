@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { toSave } from '../../src/save/migrate.ts';
-import { HINT_TIPS, talentStart } from '../../src/save/sanitize/tips.ts';
+import { HINT_TIPS, talentStart, talentsLocked } from '../../src/save/sanitize/tips.ts';
 import {
-  MODAL_ORDER, TIP_MODAL_GAP_MS, TIP_SETTLE_MS, afterAbsence, closeModal, hintDue, meet, newTipState, stepModal, tipsFromEvent, tipsFromState,
+  KEPT_TIPS, MODAL_ORDER, TIP_MODAL_GAP_MS, TIP_SETTLE_MS, afterAbsence, closeModal, hintDue, meet, newTipState, stepModal, tipsFromEvent, tipsFromState,
 } from '../../src/ui/tips-model.ts';
 import { HINTS, HINT_W, hintSide } from '../../src/ui/tip-hints.ts';
 import { tipModalHTML } from '../../src/ui/tip-modal.ts';
 import { tipTexts } from '../../src/ui/tip-text.ts';
-import { CONTENT, game } from './helpers/content.ts';
+import { CONTENT, cloneContent, game } from './helpers/content.ts';
 
 const calm = { calm: true, present: true };
 const settle = (s: ReturnType<typeof newTipState>, w = calm) => stepModal(s, TIP_SETTLE_MS, w);
@@ -62,12 +62,44 @@ describe('tips-model', () => {
     expect(settle(o).openNow).toBeNull();
     expect(hintDue(o, 'wSpell')).toBeNull();
   });
-  it('afterAbsence keeps one modal and marks the rest seen', () => {
+  it('afterAbsence keeps one modal and the kept talents, and marks the rest seen', () => {
     const s = newTipState();
     meet(s, ['combat', 'talents', 'death']);
-    expect(afterAbsence(s)).toEqual(['death']);
-    expect(s.due).toEqual(['death']);
-    expect(s.seen.has('talents') && s.seen.has('combat')).toBe(true);
+    expect(afterAbsence(s)).toEqual(['death', 'talents']);
+    expect(s.due).toEqual(['death', 'talents']);
+    expect(s.seen.has('talents')).toBe(false);
+    expect(s.seen.has('combat')).toBe(true);
+  });
+  it('afterAbsence keeps the talents modal beside the first one', () => {
+    const s = newTipState();
+    meet(s, ['death', 'talents']);
+    expect(afterAbsence(s)).toEqual(['death', 'talents']);
+    expect(s.due).toEqual(['death', 'talents']);
+    expect(s.seen.has('death') || s.seen.has('talents')).toBe(false);
+    const t = newTipState();
+    meet(t, ['death', 'combat']);
+    expect(afterAbsence(t)).toEqual(['death']);
+    expect(t.seen.has('combat')).toBe(true);
+  });
+  it('the talents modal is never downgraded by the gap: it waits, then opens', () => {
+    expect(KEPT_TIPS).toEqual(['talents']);
+    const s = newTipState();
+    s.sinceModal = 0;
+    meet(s, ['combat', 'talents']);
+    const r = settle(s);
+    expect(r.openNow).toBeNull();
+    expect(r.downgraded).toEqual(['combat']);
+    expect(s.due).toEqual(['talents']);
+    expect(s.seen.has('talents')).toBe(false);
+    expect(s.seen.has('combat')).toBe(true);
+    expect(stepModal(s, TIP_MODAL_GAP_MS, calm).openNow).toEqual(['talents']);
+  });
+  it('talentsLocked is true below the first talent level only, never in a world with no point', () => {
+    expect(talentsLocked(CONTENT, talentStart(CONTENT) - 1)).toBe(true);
+    expect(talentsLocked(CONTENT, talentStart(CONTENT))).toBe(false);
+    const c = cloneContent();
+    c.talentPoints = c.talentPoints.map(() => 0);
+    expect(talentsLocked(c, 1)).toBe(false);
   });
   it('hintDue gives the listed unseen windows only', () => {
     const s = newTipState();
