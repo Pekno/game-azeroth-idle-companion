@@ -49,6 +49,7 @@ Part of the save's docs (docs/save.md).
 - If you change the shape of `SaveV4`, `Player` or the roster, bump the version and key, add a migration and extend `tests/unit/save/` (`migrations.test.ts` for a bump).
 - Every storage access is wrapped in try/catch (`storage.ts`).
   The UI saves on the `save` change flag and on `pagehide`.
+- **The reset** (`resetSave()` in `save/storage.ts`, from the select's Escape menu, issue #215): removes `SAVE_KEY` and every `LEGACY_KEYS` value (the loader falls back to them, so removing only the current key would bring an old save back), does nothing in a tab that lost the claim (returns false), and drops the cached roster.
 - **One tab writes the save** (2026-10-25: with the game open in two tabs, each wrote its own hero over the other's, and a reload read whichever wrote last, the other tab's zone): `main.ts` calls `claimSave()` before it reads the save, which posts a claim on a `BroadcastChannel` named after `SAVE_KEY`;
   every other tab of the game, on that claim, writes its last state once (`onSaveLost`, set by `ui/app.ts`), then `writeSave` writes nothing more there (`ownsSave()` false: `pagehide` and the change flags too), its frame loop and keys stop, and the veil says « Partie ouverte ailleurs » (`#elsewhere`) with « Jouer ici » (`#playhere`, a reload: that tab claims it back).
   A tab claimed while it booted (the world loading, the creation screen) shows it at once.
