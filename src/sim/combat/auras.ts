@@ -1,7 +1,7 @@
 import type { AuraKind, Content, School, SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { FORM_BITS } from './spells.ts';
-import { copyStats, critLevelK } from './stats.ts';
+import { copyStats, critRatio } from './stats.ts';
 import type { Aura, Unit, UnitStats } from './types.ts';
 
 /* Auras on a unit: stacking rules, and the stats a unit has with them (recomputed when the set changes). */
@@ -210,7 +210,8 @@ function statDelta(s: Unit['stats'], cls: string | undefined, level: number, key
   s[key] += d;
   const k = cls ? CONFIG.combat.classes[cls as keyof typeof CONFIG.combat.classes] : undefined;
   if (!k) return;
-  const L60 = critLevelK(level);
+  const L60 = critRatio(cls, level, 'melee');
+  const S60 = critRatio(cls, level, 'spell');
   if (key === 'str') { s.ap += k.apPerStr * d; s.blockValue += d / 20; }
   else if (key === 'agi') {
     s.ap += k.apPerAgi * d;
@@ -221,7 +222,7 @@ function statDelta(s: Unit['stats'], cls: string | undefined, level: number, key
   } else if (key === 'sta') s.hpMax += d * 10;
   else if (key === 'int') {
     if (s.manaMax > 0) s.manaMax += d * 15;
-    if (k.intPerSpellCrit > 0) s.spellCrit += d / (k.intPerSpellCrit * L60);
+    if (k.intPerSpellCrit > 0) s.spellCrit += d / (k.intPerSpellCrit * S60);
   }
 }
 

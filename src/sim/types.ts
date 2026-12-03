@@ -717,6 +717,13 @@ export interface Mate {
    * syncMates): a warrior's rage, a rogue's energy, a druid's in its form. Absent for a mana class and out of a fight.
    */
   power?: { kind: 'rage' | 'energy'; v: number };
+  /**
+   * A partner's own food and drink, in units (CONFIG.supplies.max of each at their level's tier, made full the first time they eat; road.ts
+   * mateStock): they eat and drink by the hero's rules, from this stock, and the inn fills it again. Runtime, never saved (a resumed group starts full).
+   */
+  stock?: Record<MealKind, number>;
+  /** The meal a partner has sat down to at this rest (road.ts mateEats), as the hero's `zone.meal`. Runtime, not saved. */
+  meal?: Record<MealKind, { left: number; rate: number }>;
   /** A partner druid who drank at this rest: out of their form, they pay for it when it ends (zone.ts). Not saved. */
   drank?: boolean;
   /** A partner warlock's demon fell on the road and waits to be summoned again (pet.ts revivePet): as the zone's `demonGone` is for the hero. Not saved. */

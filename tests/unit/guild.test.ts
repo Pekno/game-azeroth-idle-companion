@@ -683,7 +683,8 @@ describe('partial deaths in the zone', () => {
     for (const [traits, role, roll, leaves] of [
       [['quitter'], 'tank', false, false], [['quitter'], 'tank', true, true], [['quitter', 'casual'], 'tank', true, false], [['quitter', 'loyal'], 'tank', true, false], [['quitter'], 'dps', true, false],
     ] as Array<[Trait[], Role, boolean, boolean]>) {
-      const { g } = fightWith([[role, 'Fuyard', { traits }], ['heal', 'Lumina']]);
+      // (A warrior: a partner mage casts Fireball from level 1 and would kill the monster before the blows that fell the group.)
+      const { g } = fightWith([[role, 'Fuyard', { traits, cls: 'Guerrier' }], ['heal', 'Lumina']]);
       vi.spyOn(g.rng.zone, 'chance').mockReturnValue(roll);
       reset(g);
       const m = g.group[1];

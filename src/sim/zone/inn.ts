@@ -203,6 +203,8 @@ export function innStep(g: Game, dt: number): void {
     g.group.forEach((m) => {
       m.hp = 100;
       m.mana = 100;
+      // The innkeeper fills the partners' stock again (free: they are not the hero's purse).
+      delete m.stock;
     });
     petFull(g);
     // A trip asked during the night: from the inn's door to the flight master, no second hearthstone and no walk back

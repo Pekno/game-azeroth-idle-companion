@@ -1,7 +1,7 @@
 import { STAT_KEYS, type Content, type CreatureCast, type CreatureDef, type PowerType, type School, type SpellDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import { enchantOf } from '../enchant.ts';
-import { broken, curve, damageOf, heroSheet, type Wearer } from '../scale.ts';
+import { broken, damageOf, heroSheet, type Wearer } from '../scale.ts';
 import type { ClassId, Item, ItemCombat, Role, SlotKey } from '../types.ts';
 import { creatureOf, lineOf } from '../../content/index.ts';
 import { ofOwner } from '../text.ts';
@@ -158,18 +158,23 @@ export function applyForm(u: Unit, form: Form, passives?: readonly SpellDef[]): 
   if (u.stats.hpMax !== before && u.hp > 0) u.hp = Math.max(1, Math.min(u.stats.hpMax, share * u.stats.hpMax));
 }
 
-/** The share of the level-60 agility / intellect per 1 % that a level needs (CONFIG.combat.critLevelK). */
-export const critLevelK = (level: number): number => curve(C.critLevelK, level);
+/** The share of the level-60 agility (melee: crit, dodge) / intellect (spell: spell crit) per 1 % that a class needs at a level (CONFIG.crit). */
+export const critRatio = (cls: string | undefined, level: number, kind: 'melee' | 'spell'): number => {
+  const t = (CONFIG.crit[kind] as Record<string, readonly number[]>)[cls ?? ''];
+  if (!t) throw new Error(`No crit table for the class "${cls}"`);
+  return t[Math.max(1, Math.min(60, Math.round(level))) - 1];
+};
 
 const lvlOf = (level: number): number => Math.max(1, Math.min(60, Math.round(level)));
 
 /** The class's attack power, ranged attack power, crit, spell crit, dodge and parry from primary stats (percent points). */
-function derive(st: UnitStats, k: ClassConst, level: number, weapon: boolean): void {
-  const K = critLevelK(level);
+function derive(st: UnitStats, k: ClassConst, cls: string, level: number, weapon: boolean): void {
+  const K = critRatio(cls, level, 'melee');
+  const KS = critRatio(cls, level, 'spell');
   st.ap = Math.max(0, k.apPerLevel * level + k.apPerStr * st.str + k.apPerAgi * st.agi + k.apBase) + st.ap;
   st.rap = k.rapPerLevel + k.rapPerAgi > 0 ? Math.max(0, k.rapPerLevel * level + k.rapPerAgi * st.agi - 10) + st.rap : st.rap;
   st.crit += st.agi / (k.agiPerCrit * K);
-  if (k.intPerSpellCrit > 0) st.spellCrit += k.spellCritBase + st.int / (k.intPerSpellCrit * K);
+  if (k.intPerSpellCrit > 0) st.spellCrit += k.spellCritBase + st.int / (k.intPerSpellCrit * KS);
   st.dodge += Math.max(0, k.dodgeBase + st.agi / (k.agiPerDodge * K));
   if (weapon) st.parry += k.parry;
   st.defense += 5 * level;
@@ -261,7 +266,7 @@ export function heroUnit(content: Content, player: Wearer & { name: string }, he
   st.defense = g.defense; st.resist = { ...g.resist };
   const shield = eq.offhand && eq.offhand.kind === 'shield' && !broken(eq.offhand) ? eq.offhand : null;
   if (shield) { st.block = 5 + g.block; st.blockValue = (shield.block ?? 0) + g.blockValue + st.str / 20; }
-  derive(st, k, L, !!main);
+  derive(st, k, player.cls, L, !!main);
   st.hpMax = sheet.life;
   st.manaMax = sheet.mana ?? 0;
   st.armor = sheet.armor + g.armor;

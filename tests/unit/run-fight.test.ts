@@ -212,17 +212,20 @@ describe('a clean group at 18 in greens', () => {
       if (held < 6) { p.mobs[0].n += 6 - held; p.mobs[0].at = Array.from({ length: p.mobs[0].n }, (): [number, number, number] => [10, 10, 0]); }
     }
     const sixAtOnce = assertContent(open);
-    const total = (roles: readonly Role[]) => {
+    // The rate, wipes per fight won: a group with a healer goes much deeper (partners and the hero rest at full after a wipe), so the raw count mostly measures how far a run got.
+    const rate = (roles: readonly Role[]) => {
       let wipes = 0;
+      let won = 0;
       for (let seed = 1; seed <= 12; seed++) {
         const { g, r } = groupOf(seed, roles, undefined, undefined, sixAtOnce);
         finish(g, r);
         wipes += r.wipes;
+        won += cleared(r).length;
       }
-      return wipes;
+      return wipes / Math.max(1, won);
     };
-    const without = total(['tank', 'dps', 'dps', 'dps']);
-    const withHealer = total(['tank', 'heal', 'dps', 'dps']);
+    const without = rate(['tank', 'dps', 'dps', 'dps']);
+    const withHealer = rate(['tank', 'heal', 'dps', 'dps']);
     Object.assign(D.pull, was);
     expect(without).toBeGreaterThan(withHealer);
   }, 60_000);

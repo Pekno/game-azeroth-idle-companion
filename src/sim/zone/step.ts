@@ -15,7 +15,7 @@ import { dressCommission, wearWaiting } from '../player.ts';
 import { anyBelow, petFull, petHeal, petsFull, petsSet, queueMateCast } from '../pet.ts';
 import { approachK } from '../posture.ts';
 import { rareUp } from '../rares.ts';
-import { mealBite, noMeal } from '../road.ts';
+import { mateBite, mealBite, noMeal } from '../road.ts';
 import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
@@ -290,8 +290,8 @@ export function zoneStep(g: Game, dt: number): void {
       if (!g.loot) lootDone(g);
       break;
     case 'rest': {
-      // Partners eat their own; the hero recovers what the units eaten still have, at their rate, and the natural rest
-      // always (the racial speeds both, not the points).
+      // Everyone recovers what the units they ate still have, at their tier's rate, and the natural rest always (the racials
+      // speed the hero's, not the points); a partner out of stock recovers at the natural rest alone. The pets heal at `fast`.
       const s = dt / 1000;
       const fast = s * Z.rest.perSecond;
       const perk = restK(g);
@@ -305,8 +305,9 @@ export function zoneStep(g: Game, dt: number): void {
           m.hp = Math.min(100, m.hp + food + slow + cannibalizeHp(g, dt, m.hp));
           m.mana = Math.min(100, m.mana + take('drink') + slow);
         } else {
-          m.hp = Math.min(100, m.hp + fast);
-          m.mana = Math.min(100, m.mana + fast);
+          const bite = mateBite(g, m, s);
+          m.hp = Math.min(100, m.hp + bite.hp);
+          m.mana = Math.min(100, m.mana + bite.mana);
         }
       });
       if (g.group.every((m) => m.hp >= 99.5 && m.mana >= 99.5) && petsFull(g)) {
@@ -315,6 +316,7 @@ export function zoneStep(g: Game, dt: number): void {
         z.t = z.walkFrom;
         z.walkFrom = 0;
         z.meal = noMeal();
+        for (const m of g.group) delete m.meal;
         for (const m of g.group) {
           if (!m.drank) continue;
           delete m.drank;

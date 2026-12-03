@@ -2,7 +2,7 @@
 
 Part of the simulation's docs (docs/sim.md).
 
-- **The trainer** (Phase 3A, `sim/trainer.ts`): `Player.spells` (the ids of the class's lines' ranks the hero knows; a new hero knows `classSpells[cls].start`; a save that lists none of the class's gets the start and every rank up to its level for free, `knownSpells`, with « Tes sorts jusqu’au niveau N te sont acquis. » at the boot) and `settings.autoTrain` (default on).
+- **The trainer** (Phase 3A, `sim/trainer.ts`): `Player.spells` (the ids of the class's lines' ranks the hero knows; a new hero knows `classSpells[cls].start`, and a partner with no strike or heal in their rotation falls back to them (`mateRotation`, so a level-1 mage partner casts Fireball too); a save that lists none of the class's gets the start and every rank up to its level for free, `knownSpells`, with « Tes sorts jusqu’au niveau N te sont acquis. » at the boot) and `settings.autoTrain` (default on).
   `learnable(g)` = the ranks of the class's lines with `level ≤ player.level`, not known, whose previous rank is known, by level then price (the rank's `price`, copper, the dump's trainer);
   `train { spell }` (`trainSpell`: the Town window open and the gold; « Tu apprends Boule de feu (rang 4) pour 1 po 80 pa. ») and the night's `autoTrain(g)` (in `errands`, after the repair: every learnable rank in order as far as the gold goes, a rank opening the next of its line, stopping at the first the gold doesn't pay; « Le maître des mages t’enseigne : … (2 po 50 pa). » and « Pas assez d’or pour apprendre … »).
   The `errands` event carries `trained`, `trainSpent`, `trainShort`; a short training opens the Town window like a short repair (`shop.trainShort`).
@@ -122,7 +122,7 @@ Part of the simulation's docs (docs/sim.md).
   its fall (« Ton familier est mort. » for the hero's, « Le familier de X est mort. » for a partner's) leaves the monsters on the next in their threat.
   A wipe takes it down too; after the ghost run it stands at `death.rezAt` with the hero.
   After a won fight `restOrWait` revives every fallen pet (`revivePet`, « Tu ranimes ton familier. » for the hero's, silent for partners') at `CONFIG.pet.reviveHp` before the rest decision.
-  The rest counts them: the group is tired when a pet is under `rest.hpBelow` (`anyBelow`), a meal is judged on the lower of the hero's and the hero's pet's life (`lowestHp`: Feed Pet, the pet eats from the hero's food; partners bring their own), the hero's pet's life comes back with the hero's (food and natural rest, the flight's rest, the inn's night), a partner's pet's at its owner's rate (`petHeal(g, pct, partner)`, the partners' `fast`), and the rest ends only when all are full (`petsFull`);
+  The rest counts them: the group is tired when a pet is under `rest.hpBelow` (`anyBelow`), a meal is judged on the lower of the hero's and the hero's pet's life (`lowestHp`: Feed Pet, the pet eats from the hero's food; partners eat from a stock of their own), the hero's pet's life comes back with the hero's (food and natural rest, the flight's rest, the inn's night), a partner's pet's at its owner's rate (`petHeal(g, pct, partner)`, the partners' `fast`), and the rest ends only when all are full (`petsFull`);
   the inn's dawn and a return from a dungeon fill it.
   `lifeOf` answers for it (the hero's × `pet.life`).
   `tameLine` says the taming at level 10 in `gainXP`.

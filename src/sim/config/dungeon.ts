@@ -13,14 +13,15 @@ export const dungeon = {
    * A hero who finds nothing to eat (or drink, for a caster) at a break is not prepared enough: `unprepared.rep` of finder
    * reputation, once a run (the owner, issue #29). The scale: a clear earns `clearRep` 0.8, a Need on an unusable item costs 8,
    * a kick 15 (loot.rep): coming unprepared costs a little more than a clear earns, never a Need's price. The other members
-   * bring their own food, unmetered (no stock of theirs is simulated: issue #63).
+   * eat and drink from a stock of their own (Mate.stock: CONFIG.supplies.max of each at the best tier of their level, free, made full when
+   * they join and at the inn), by the same rules as the hero (issue #16, the owner: « a non player should act as a player, with same
+   * costs and no non player specific rules »).
    *
    * After a wipe (the owner, 2026-11-03; run.ts startRest, a raid's too) the group sits down before it tries again: everyone
    * stands at `rezAt` percent, life and mana, and nobody pulls until all are full. The hero eats and drinks from their bag,
-   * by a meal's rules (zone.rest: their tier's rate, `natural` on top; the others bring their own at `perSecond`). The group's
+   * by a meal's rules (zone.rest: their tier's rate, `natural` on top; the others from their own stock, the same way). The group's
    * healers first heal whoever is under the break's floor (`restTo`, 99.5 after a wipe), the lowest first, with their own
-   * spells and their real mana (the owner, 2026-11-29, issue #52), then drink; with no healer, only the meal, `perSecond`
-   * and `natural` are left.
+   * spells and their real mana (the owner, 2026-11-29, issue #52), then drink; with no healer, only the meal and `natural` are left.
    */
   tries: 3,
   /**

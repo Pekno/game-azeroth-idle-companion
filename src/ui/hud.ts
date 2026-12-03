@@ -32,7 +32,7 @@ import { frameArt } from './frame.ts';
 import { chainOf, planLines } from './quest-lines.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
-import { placeCombo } from './combo.ts';
+import { heroFoeIndex, placeCombo } from './combo.ts';
 import { playerHpText } from './frame-text.ts';
 import { raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
 import { runTracker } from './run-tracker.ts';
@@ -696,13 +696,16 @@ export function renderTarget(app: App): void {
     const level = boss ? null : nodeLevel(f.node);
     // The monster in front as the side view draws it (render/arena.ts): a boss, or the pack's member by its place, in its own look and name.
     const front = app.view.choreo.front;
-    const i = front && front.i < f.foeIds.length ? front.i : 0;
+    // The hero's own target when they have one (the frame turns as they do), else the one in front.
+    const own = heroFoeIndex(g, f.foeIds);
+    const i = own ?? (front && front.i < f.foeIds.length ? front.i : 0);
+    const unit = f.combat.units.get(f.foeIds[i]);
     t = {
       n: foeNameAt(r, i),
       level,
       rank: boss ? 'boss' : 'elite',
       lvCol: level === null ? '' : CON_COLOR[conOf(g.player.level, level)],
-      hp: 100 * (front && front.i < f.foeIds.length ? front.hp : f.combat.over ? 0 : 1),
+      hp: own !== null && own !== front?.i ? (unit && unit.alive ? (100 * unit.hp) / unit.stats.hpMax : 0) : 100 * (front && front.i < f.foeIds.length ? front.hp : f.combat.over ? 0 : 1),
       kind: boss ? 'boss' : 'mob',
       spec: foeSpecAt(r, i),
       label: boss ? 'Boss' : 'Élite',

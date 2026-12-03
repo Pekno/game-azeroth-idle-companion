@@ -245,15 +245,6 @@ export const combat = {
    */
   pull: { tank: 1, tankWithHealer: 2 },
   /**
-   * The agility for 1 % crit and dodge and the intellect for 1 % spell crit (CONFIG.combat.classes, the level-60 values of
-   * wowsims/classic sim/core/base_stats.go CritPerAgiAtLevel / CritPerIntAtLevel / DodgePerAgiAtLevel) are × this by level:
-   * Classic's gtChanceToMeleeCrit / gtChanceToSpellCrit tables give a low-level hero far more crit per point than a level 60
-   * (the wowsims repo keeps only the level-60 constants, its parser reads the game tables at build time and they are not on
-   * disk here), so the ratio falls from ≈ 0.4 of the level-60 one at level 1 (a level-1 mage with 35 agility: ≈ 4 % crit with
-   * its base, not 66 %) to 1 at 60. The curve's shape is the game table's, taken from the known vanilla anchors.
-   */
-  critLevelK: [[1, 0.4], [10, 0.5], [20, 0.65], [30, 0.78], [40, 0.88], [50, 0.95], [60, 1]] as ReadonlyArray<readonly [number, number]>,
-  /**
    * Regeneration out of combat, Classic 1.12's: life per 2 s tick = `a × spirit + b` by class (the vanilla health-regen
    * table, the "OCT" regen of CMaNGOS Player::Regenerate; the client's gtOCTRegenHP / gtRegenHPPerSpt are GameTables text files,
    * not on disk, so these are the known coefficients), mana per 2 s tick = the class's spirit regen in `classes[cls].regen`
