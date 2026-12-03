@@ -57,3 +57,7 @@ Name the screenshots you looked at and what you saw in each, including what is w
 2. Each was opened with the Read tool, and each line of the checklist was answered from the picture, not from the DOM.
 3. Your report names every screenshot looked at and what it shows, and says which width or state you could not see.
 4. What a still cannot show (an animation, a hover, a drag): ask the owner to open the window on the worktree's dev server and report what he sees.
+
+## Gotcha: short-lived states
+
+An e2e spec awaits a state that lasts under a few hundred ms (`dead`, `ghost`, `rez`, a cast bar, a toast) inside the page (one `page.evaluate` that watches), never by `expect.poll` on a 20 to 50 ms interval (`docs/commands/e2e.md`).
