@@ -287,7 +287,7 @@ export function askHome(g: Game): boolean {
   z.hearth = !z.hearth;
   g.touch('tracker', 'inventory');
   if (!z.hearth) g.say('Tu ranges ta pierre de foyer.', 'faint');
-  else if (z.phase === 'dead' || z.phase === 'fallen') g.say(`Tu utiliseras ta pierre de foyer dès que tu seras ressuscité.`, 'dim');
+  else if (z.phase === 'dead' || z.phase === 'mourn' || z.phase === 'fallen') g.say(`Tu utiliseras ta pierre de foyer dès que tu seras ressuscité.`, 'dim');
   else if (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die') g.say(`Tu utiliseras ta pierre de foyer après ce combat.`, 'dim');
   else if (z.phase === 'event' || z.phase === 'loot') g.say(`Tu utiliseras ta pierre de foyer dans un instant.`, 'dim');
   return true;

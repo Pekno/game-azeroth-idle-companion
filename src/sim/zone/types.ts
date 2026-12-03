@@ -13,7 +13,7 @@ import type { Mate, Quality, SupplyKind } from '../types.ts';
 
 
 /** `loot`: the group stands at the corpse (or the chest) while its loot window is open (sim/loot-window.ts). */
-export type ZonePhase = 'wait' | 'come' | 'fight' | 'die' | 'loot' | 'rest' | 'dead' | 'fallen' | 'travel' | 'inn' | 'event' | 'cast';
+export type ZonePhase = 'wait' | 'come' | 'fight' | 'die' | 'loot' | 'rest' | 'dead' | 'mourn' | 'fallen' | 'travel' | 'inn' | 'event' | 'cast';
 
 /**
  * Why someone casts out of a fight: a posture picked, the demon summoned again after its fall, the druid's form again after a

@@ -37,7 +37,7 @@ export function drinkPotion(g: Game, kind: PotionKind = 'potion'): void {
   const p = g.player;
   const me = g.group[0];
   if (p.supplies[kind] <= 0) return void g.say(refusal(g, 'none', kind), 'red');
-  if (me.hp <= 0 || g.zone.phase === 'dead') return void g.say(refusal(g, 'dead', kind), 'red');
+  if (me.hp <= 0 || g.zone.phase === 'dead' || g.zone.phase === 'mourn') return void g.say(refusal(g, 'dead', kind), 'red');
   if (p.potionCd > 0) return void g.say(refusal(g, 'cooldown', kind), 'red');
   const fight = fightNow(g);
   if (fight) {
