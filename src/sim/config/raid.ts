@@ -104,6 +104,7 @@ export const raid = {
     { name: 'Garr', bosses: ['npc:12057'], script: 'garr', loot: 'each' },
     { name: 'Majordomo Executus', bosses: ['npc:12018'], script: 'majordomo', loot: 'each' },
     { name: 'Onyxia', bosses: ['npc:10184'], script: 'onyxia', loot: 'each' },
+    { name: 'Ragnaros', bosses: ['npc:11502'], script: 'ragnaros', loot: 'each' },
     { name: 'Nefarian', bosses: ['npc:11583'], script: 'nefarian', loot: 'each' },
     { name: 'Grand Widow Faerlina', bosses: ['npc:15953'], script: 'faerlina', loot: 'each' },
     { name: 'Instructor Razuvious', bosses: ['npc:16061'], script: 'razuvious', loot: 'each' },
