@@ -15,6 +15,7 @@ Closes #161
 - The absence gets no tip of its own: after the summary at most one modal opens (death, then talents, then combat), the other modal tips are marked seen, and the chat lines met are printed once.
 - Spike 161-1 (timing): the first talent-point level is 10, about 2.5 h in, so the three modals fall at about minute 1, 2.5 h and 2.7 h. Spike 161-2: the spec's « ? » alert and its box landed on the chat. Spike 161-3: the 440 px modal fits at 1152 and 1512, with a tightened header.
 - No « show less at the start »: the micro-menu stays whole.
+- The guild hint anchors on a `<span data-eval>` around the « Évaluer » label, not on the plan's `[data-audit]`: `data-audit` exists only with a member selected.
 
 ## Rejected
 
