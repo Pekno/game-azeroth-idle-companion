@@ -26,7 +26,7 @@ A landing puts a finished `feat/<topic>` branch on `main` as **one squash commit
 
 ## When `main` moves, or a landing stops
 
-- `main` gained **game code** while CI ran: the tool rebases the branch, plays the gate again (check, the unit tests, the scoped e2e, no balance block), force-pushes with a lease and waits for CI again, three rounds at most. Docs and tooling that landed meanwhile need none of it.
+- `main` gained **game code** while CI ran, or **conflicts** with the branch (any path): the tool rebases the branch, plays the gate again (check, the unit tests, the scoped e2e, no balance block), force-pushes with a lease and waits for CI again, three rounds at most. Docs and tooling that landed meanwhile need none of it.
 - **A conflict** in that rebase exits 11 with the rebase left in progress: resolve it (the `catch-up` skill), `git rebase --continue`, then `npm run land -- feat/<topic> --merge` (the title is kept in the git dir's `ga-land.json`).
 - **CI red** on the pull request: fix on the branch, push, `npm run land -- feat/<topic> --merge`.
 - **A stopped landing holding the land lock**: `npm run land -- feat/<topic> --unlock` frees it when this branch holds it; a lock older than 45 minutes is taken over by the next landing.

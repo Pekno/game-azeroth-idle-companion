@@ -392,6 +392,15 @@ export function mainGainedGame(gained: readonly string[] | null, touchesGame: (p
 }
 
 /**
+ * Whether `ours` and `theirs` cannot be merged as they are (`git merge-tree`, which touches no file: exit 1 is a conflict). GitHub
+ * refuses such a pull request, and starts no CI on it, whatever the paths: a landing then catches up even though `main` gained no
+ * game code (#174). Any other failure reads as no conflict, and the merge itself says what is wrong.
+ */
+export function mergeConflicts(ours: string, theirs: string, cwd?: string): boolean {
+  return spawnSync('git', ['merge-tree', '--write-tree', ours, theirs], { cwd, stdio: 'ignore' }).status === 1;
+}
+
+/**
  * A version commit's subject (or a pull request's title): `vX.Y.Z: <English title>`, or the legacy `vNN: <English title>` of the
  * versions up to v176. `version` is the canonical `X.Y.Z`, `tag` the tag the commit takes (as written: vNN stays vNN).
  */

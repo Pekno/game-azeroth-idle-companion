@@ -23,6 +23,7 @@ import {
   mainCheckout,
   mainGainedGame,
   MAIN_BEFORE_BLOCKS,
+  mergeConflicts,
   NODE_STEPS,
   ownFragmentNames,
   prBody,
@@ -50,10 +51,10 @@ import { RELEASE_REBASE_EXIT, touchesGame } from '../pipeline/lib.ts';
  *     --push              the checks, the branch pushed and the pull request opened (a pushed one updated)    (owner's token)
  *     --merge [--moved-exit]
  *                         CI, the land lock, the moved-main rule, the squash-merge, the main checkout follows (owner's token);
- *                         with --moved-exit a main that gained game code exits MOVED_EXIT, the lock kept
+ *                         with --moved-exit a main to catch up with exits MOVED_EXIT, the lock kept
  *     --catch-up          rebase on origin/main and rerun the scoped e2e here; pushes nothing                  (job token)
  *     --unlock            frees the land lock when this branch holds it
- *   A moved main, in halves: `--merge --moved-exit` exits 10, then `--catch-up`, `--push`, `--merge --moved-exit` again.
+ *   A moved main (game code gained, or a conflict), in halves: `--merge --moved-exit` exits 10, then `--catch-up`, `--push`, `--merge --moved-exit` again.
  *   The title is kept in .git/ga-land.json (as release.ts keeps its own), so `--push` and `--merge` reruns need not repeat it.
  *   --dry-run prints every write (push, gh, lock, merge) and runs no gate.
  */
@@ -63,7 +64,7 @@ const USAGE = `Usage:
                   [--blocks none|a,b] [--workers n] [--no-lock] [--no-balance-main] [--dry-run]
   npm run land -- feat/<topic> --gate-only | --push | --merge [--moved-exit] | --catch-up | --unlock   (the halves)`;
 
-/** `--merge --moved-exit` exits with this when main gained game code: the caller then runs `--catch-up`, `--push` and `--merge` again. The land lock is kept. */
+/** `--merge --moved-exit` exits with this when main gained game code or conflicts with the branch: the caller then runs `--catch-up`, `--push` and `--merge` again. The land lock is kept. */
 const MOVED_EXIT = 10;
 /** A rebase that stops on a conflict exits with this (left in progress: resolve it, then rerun), as release.ts does. */
 const REBASE_EXIT = RELEASE_REBASE_EXIT;
@@ -296,17 +297,24 @@ async function mergeHalf(title: string, f: Facts): Promise<void> {
   }
   console.log(`PR #${pr.number} ${pr.title}\n${pr.url}`);
 
-  // CI, then the land lock (every landing takes it), then « did main gain game code since the branch's base? » up to the merge.
+  // CI, then the land lock (every landing takes it), then « must the branch catch up? » up to the merge: it conflicts with main (any
+  // path), or main gained game code since its base. A conflict is also read before CI, which GitHub does not start on such a branch.
+  const conflict = (): string | null => (mergeConflicts('HEAD', 'origin/main', top) ? 'The branch conflicts with origin/main' : null);
   for (let round = 0; ; round++) {
-    waitChecks(pr);
-    await takeLandLock(branch);
     git(['fetch', 'origin'], top);
-    const base = git(['merge-base', 'HEAD', 'origin/main'], top);
-    const gained = git(['diff', '--name-only', base, 'origin/main'], top).split(/\r?\n/).filter(Boolean);
-    if (!mainGainedGame(gained, touchesGame)) break;
-    console.log(`origin/main gained game code since the branch's base (${gained.length} paths): the branch must catch up before it lands.`);
+    let why = conflict();
+    if (!why) {
+      waitChecks(pr);
+      await takeLandLock(branch);
+      git(['fetch', 'origin'], top);
+      const base = git(['merge-base', 'HEAD', 'origin/main'], top);
+      const gained = git(['diff', '--name-only', base, 'origin/main'], top).split(/\r?\n/).filter(Boolean);
+      why = conflict() ?? (mainGainedGame(gained, touchesGame) ? `origin/main gained game code since the branch's base (${gained.length} paths)` : null);
+    }
+    if (!why) break;
+    console.log(`${why}: the branch must catch up before it lands.`);
     if (values['moved-exit'] && !dry) {
-      console.log(`Catching up is left to \`--catch-up\`, \`--push\` and \`--merge\` again: exit ${MOVED_EXIT}, the land lock kept.`);
+      console.log(`Catching up is left to \`--catch-up\`, \`--push\` and \`--merge\` again: exit ${MOVED_EXIT}, the land lock kept if taken.`);
       process.exit(MOVED_EXIT);
     }
     if (round >= MOVED_ROUNDS) fail(`main moved ${MOVED_ROUNDS} times under ${branch}: rerun --merge when it is quieter.`);

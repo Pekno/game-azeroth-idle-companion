@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -1051,6 +1052,7 @@ import {
   landProblems,
   type LandInput,
   mainGainedGame,
+  mergeConflicts,
   majorRefused,
   ownFragmentNames,
 } from '../../tools/workflow/lib.ts';
@@ -1263,6 +1265,41 @@ describe("a new worktree's fragment name", () => {
     expect(src).toContain('origin/main:release/next/${name}');
     expect(src).toContain('fragmentFolderFor(name, base, mainHolds)');
     expect(src).toContain('info?.fragment ?? name');
+  });
+});
+
+describe('a landing whose branch conflicts with main (#174)', () => {
+  it('sees a conflict whatever the path, and none when the two sides merge', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ga-conflict-'));
+    const g = (...args: string[]): void => {
+      const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd: dir });
+      expect(r.status, args.join(' ')).toBe(0);
+    };
+    const commit = (file: string, text: string): void => {
+      writeFileSync(join(dir, file), text);
+      g('add', file);
+      g('commit', '-m', file);
+    };
+    try {
+      g('init', '-b', 'main');
+      commit('a.test.ts', 'base\n');
+      g('checkout', '-b', 'feat');
+      commit('a.test.ts', 'ours\n');
+      g('checkout', 'main');
+      commit('other.md', 'x\n');
+      expect(mergeConflicts('feat', 'main', dir)).toBe(false);
+      commit('a.test.ts', 'theirs\n');
+      expect(mergeConflicts('feat', 'main', dir)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('catches up before CI and before the merge, and the pipeline pushes the rebased branch of an open pull request', () => {
+    const merge = readFileSync('tools/workflow/land.ts', 'utf8');
+    expect(merge.indexOf('let why = conflict()')).toBeLessThan(merge.indexOf('waitChecks(pr);'));
+    expect(merge).toContain('why = conflict() ??');
+    expect(readFileSync('tools/pipeline/land.ts', 'utf8')).toContain('if (!prNumber || stale) {');
   });
 });
 
