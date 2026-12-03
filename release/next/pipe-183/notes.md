@@ -1,5 +1,5 @@
 ## Summary
-- The cut (`release` stage 1) refuses a fragment whose `notes.md` says a `(local)` step is still pending (`localPending` in `tools/workflow/lib.ts`).
+- The cut (`release` stage 1) refuses a fragment whose `notes.md` says a local step is unfinished (`localPending` in `tools/workflow/lib.ts`).
 - Rule on short-lived states in e2e specs: `docs/commands/e2e.md`, the `ui-review` skill and the reviewer's checklist (item 11).
 
 ## Open

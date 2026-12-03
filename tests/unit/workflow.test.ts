@@ -1399,6 +1399,10 @@ describe('stage 1 of a cut refuses', () => {
     expect(p).toHaveLength(2);
     expect(p[0]).toContain('release/next/a/notes.md');
   });
+  it('finds no pending local step in the fragments release/next holds', async () => {
+    const { readFragments } = await import('../../tools/workflow/lib.ts');
+    expect(localPending(readFragments(resolve(import.meta.dirname, '..', '..')))).toEqual([]);
+  });
   it('reads the cut in flight from the release/v* branches origin holds', () => {
     const ls = `${'a'.repeat(40)}\trefs/heads/release/v0.197.0\n${'b'.repeat(40)}\trefs/heads/release/v0.196.1\n`;
     expect(releaseBranchesOf(ls)).toEqual(['release/v0.196.1', 'release/v0.197.0']);
