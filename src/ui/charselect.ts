@@ -4,7 +4,7 @@ import type { Content } from '../content/types.ts';
 import { heroSpec } from '../render/actor.ts';
 import { GlueScene } from '../render/glue-scene.ts';
 import { H, W } from '../render/pixel.ts';
-import { readRoster, deleteStoredHero, setNotesSeen } from '../save/storage.ts';
+import { readRoster, deleteStoredHero, resetSave, setNotesSeen } from '../save/storage.ts';
 import type { CharSave, RosterV5 } from '../save/schema.ts';
 import { CONFIG } from '../sim/config.ts';
 import { className } from '../sim/hero.ts';
@@ -13,13 +13,13 @@ import { $, esc, frameImg } from './kit.ts';
 import { unseenReleases } from './changelog.ts';
 import { showNotes } from './notes.ts';
 import { absence, hm } from './offline.ts';
-import { GAME } from './version.ts';
+import { GAME, versionLine } from './version.ts';
 
 /*
  * The character select (1.12's GlueXML CharacterSelect), after the login and after a logout: the race's glue scene behind the
  * hero standing in their saved gear, the client's info panel on the right listing the heroes (name, « Niveau N Classe », zone,
  * the picked row on the client's highlight), « Créer » and « Supprimer » under it, « Entrer dans le monde » at the bottom
- * and « Retour » (the login) at its left, the arrows turning the hero. Everything is the client's glue pictures (ui/skin.ts):
+ * and « Retour » (the login, its button only) at its left, the arrows turning the hero. Escape is the menu (the whole save's reset). Everything is the client's glue pictures (ui/skin.ts):
  * no panel, button or border is drawn in CSS. The hero who was in the world when the page was left (`roster.last`) is picked
  * and shows the time away; only they get the offline catch-up (main.ts enterWorld). The notes of the versions the player hasn't
  * read (roster.notesSeen) open over it by themselves; « Nouveautés », above « Retour », opens the latest ones (ui/notes.ts).
@@ -54,6 +54,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
 <div class="cspanel" id="csPanel"></div>
 <button class="gbtn" id="csCreate">Créer un personnage</button>
 <button class="gbtn" id="csDelete">Supprimer le personnage</button>
+<button class="gbtn" id="csMenu">Menu</button>
 <button class="gbtn" id="csNotes">Nouveautés</button>
 <button class="gbtn" id="csBack">Retour</button>
 <button class="gbig" id="csEnter">Entrer dans le monde</button>
@@ -146,11 +147,86 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
       input.focus();
     }
 
+    /** The select's menu, in the Game Menu's look: its one action is the reset of the whole save. */
+    function openMenu(): void {
+      if (root.querySelector('#csMenuVeil')) return;
+      const veil = document.createElement('div');
+      veil.className = 'gmveil';
+      veil.id = 'csMenuVeil';
+      veil.innerHTML = `<div class="pop gmdlg" role="dialog" aria-label="Menu"><div class="wt"><span class="wtt">Menu</span></div><button class="btn" id="csmReset">Réinitialiser la sauvegarde</button><button class="btn" id="csmClose">Fermer</button><div class="gmver">${esc(versionLine())}</div></div>`;
+      root.appendChild(veil);
+      veil.addEventListener('pointerdown', (e) => {
+        if (e.target === veil) closeMenu();
+      });
+      $('csmClose').onclick = closeMenu;
+      $('csmReset').onclick = () => {
+        veil.remove();
+        askReset();
+      };
+      $('csmReset').focus();
+    }
+    function closeMenu(): void {
+      root.querySelector('#csMenuVeil')?.remove();
+      $('csEnter').focus();
+    }
+
+    /** « Réinitialiser la sauvegarde »: the whole roster erased once SUPPRIMER is typed, then the creation screen. */
+    function askReset(): void {
+      if (root.querySelector('#csResetVeil')) return;
+      const veil = document.createElement('div');
+      veil.className = 'csveil';
+      veil.id = 'csResetVeil';
+      veil.innerHTML = `<div class="pop csdlg" id="csResetDialog" role="alertdialog" aria-label="Réinitialiser la sauvegarde"><div class="wt"><span class="wtt">Réinitialiser la sauvegarde</span></div><p>Tous les personnages, les guildes, les amis et la réputation de la recherche de groupe des deux factions seront perdus définitivement.</p><p>Tapez <b>SUPPRIMER</b> pour confirmer.</p><input class="geb" id="csResetInput" autocomplete="off" spellcheck="false" aria-label="Confirmation"><div class="csdbtn"><button class="btn" id="csResetGo" disabled>Réinitialiser</button><button class="btn" id="csResetCancel">Annuler</button></div></div>`;
+      root.appendChild(veil);
+      const input = $<HTMLInputElement>('csResetInput');
+      const go = $<HTMLButtonElement>('csResetGo');
+      const cancel = () => {
+        veil.remove();
+        openMenu();
+      };
+      const ok = () => input.value.trim().toLowerCase() === 'supprimer';
+      input.addEventListener('input', () => (go.disabled = !ok()));
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') cancel();
+        else if (e.key === 'Enter' && ok()) go.click();
+      });
+      $('csResetCancel').onclick = cancel;
+      go.onclick = () => {
+        if (!ok()) return;
+        if (resetSave()) {
+          veil.remove();
+          return done({ kind: 'create' });
+        }
+        if (!veil.querySelector('.csderr')) {
+          const err = document.createElement('p');
+          err.className = 'csderr';
+          err.textContent = "La sauvegarde n'a pas pu être effacée (un autre onglet joue).";
+          veil.querySelector('.csdbtn')!.before(err);
+        }
+      };
+      input.focus();
+    }
+
     function onKey(e: KeyboardEvent): void {
       if (root.querySelector('#csDelVeil')) {
         if (e.key === 'Escape') {
           e.preventDefault();
           $('csDelCancel').click();
+        }
+        return;
+      }
+      if (root.querySelector('#csResetVeil')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          $('csResetCancel').click();
+        }
+        return;
+      }
+      if (root.querySelector('#csMenuVeil')) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeMenu();
         }
         return;
       }
@@ -164,7 +240,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
         done({ kind: 'enter', id: sel });
       } else if (e.key === 'Escape') {
         e.preventDefault();
-        done({ kind: 'back' });
+        openMenu();
       }
     }
     document.addEventListener('keydown', onKey);
@@ -181,6 +257,7 @@ export function showCharSelect(content: Content, first: RosterV5): Promise<Selec
     $('csCreate').onclick = () => done({ kind: 'create' });
     $('csBack').onclick = () => done({ kind: 'back' });
     $('csDelete').onclick = askDelete;
+    $('csMenu').onclick = openMenu;
     $('csRotL').onclick = () => scene.turn(-1);
     $('csRotR').onclick = () => scene.turn(1);
     $('csNotes').onclick = () => showNotes(root, undefined, () => $('csEnter').focus());
