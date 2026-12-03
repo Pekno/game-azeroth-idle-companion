@@ -97,7 +97,7 @@ test('Alchemy and the timed buffs: the trade tab, the emissary’s food, the she
   await expect(icons.locator('..').locator(`[data-aura="11405"]`)).toBeVisible();
   await expect(page.locator('#buffs [data-aura="18125"]')).toBeVisible();
   expect(await icons.count()).toBeGreaterThanOrEqual(2);
-  await expect(page.locator('#buffs [data-aura="11405"] .bt')).toHaveText(/^(1 h|60 m|59 m)$/);
+  await expect(page.locator('#buffs [data-aura="11405"] .bt')).toHaveText(/^(1 h|59 m)$/);
   await expect(page.locator('#buffs [data-aura="18125"] .bt')).toHaveText(/^(10|9) m$/);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/14-buffs-dungeon.png` });
