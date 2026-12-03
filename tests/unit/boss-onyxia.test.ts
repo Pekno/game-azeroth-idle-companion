@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, openDoors } from './helpers/content.ts';
+import { CONTENT, cloneContent, openDoors } from './helpers/content.ts';
 import type { BossDef } from '../../src/content/types.ts';
 import { foeOf } from '../../src/sim/combat/rotation.ts';
 import { atRange } from '../../src/sim/combat/range.ts';
@@ -23,8 +23,8 @@ const member = (name: string, role: Role): GuildMember => ({
 });
 
 /** A raid of Onyxia's Lair on her node, the fight built (the script's onPull run), the raid's hands still and its life out of reach. */
-function onyxiaFight(mastery?: number, seed = 1, live = false): { f: Fight; boss: Unit; players: Unit[] } {
-  const g = new Game({ seed, content: CONTENT, save: { ...defaultSave(CONTENT), level: 60 }, combatLog: true });
+function onyxiaFight(mastery?: number, seed = 1, live = false, content: typeof CONTENT = CONTENT): { f: Fight; boss: Unit; players: Unit[] } {
+  const g = new Game({ seed, content, save: { ...defaultSave(content), level: 60 }, combatLog: true });
   const p = g.player;
   p.role = 'dps';
   g.refreshHero();
@@ -165,5 +165,61 @@ describe('Onyxia', () => {
 
   it('is in the raid encounters', () => {
     expect(CONFIG.raid.encounters.some((e) => e.script === 'onyxia' && e.bosses.includes(ONYXIA))).toBe(true);
+  });
+});
+
+const WHELP = 'npc:11262';
+/** The world with a whelp, a copy of a dragonkin of the world with its id and name replaced (the real one comes with the re-import). */
+function withWhelp(): typeof CONTENT {
+  const c = cloneContent();
+  const model = Object.values(c.creatures).find((x) => /drak|dragon/i.test(x.name)) ?? Object.values(c.creatures)[0];
+  c.creatures[WHELP] = { ...model, id: WHELP, name: 'Onyxian Whelp', level: [model.level[0], model.level[0]] } as typeof model;
+  return c;
+}
+const whelps = (f: Fight) => f.foes.filter((u) => u.creature?.id === WHELP);
+const runTo = (f: Fight, to: number, each?: () => void) => { while (f.now < to && !f.over) { f.advance(Math.min(to, f.now + 250)); each?.(); } };
+
+describe('Onyxia\'s whelps', () => {
+  it('none come in phase 1', () => {
+    const { f } = onyxiaFight(undefined, 1, false, withWhelp());
+    runTo(f, 60_000);
+    expect(whelps(f).length).toBe(0);
+  });
+
+  it('the first 20 come in pairs, then a wave of 4-10 after 90 - 3n s', () => {
+    const { f, boss } = onyxiaFight(undefined, 3, false, withWhelp());
+    at(f, boss, 0.64);
+    const lift = f.now;
+    const times: number[] = [];
+    let seen = 0;
+    runTo(f, lift + 60_000, () => { const n = whelps(f).length; if (n > seen) { times.push(f.now - lift); seen = n; } });
+    expect(seen).toBe(20);
+    expect(whelps(f).every((u) => u.creature?.id === WHELP)).toBe(true);
+    const last = times[times.length - 1];
+    const gaps = times.slice(1).map((t, i) => t - times[i]);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1_000);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(2_750);
+    // The next wave.
+    let next = 0;
+    let first = 0;
+    runTo(f, lift + last + 100_000, () => { const n = whelps(f).length; if (n > 20 && !first) first = f.now - lift; next = n - 20; });
+    expect(next).toBeGreaterThanOrEqual(4);
+    expect(next).toBeLessThanOrEqual(10);
+    expect(first - last).toBeGreaterThanOrEqual(90_000 - 3_000 * 10 - 250);
+    expect(first - last).toBeLessThanOrEqual(90_000 - 3_000 * 4 + 250);
+  });
+
+  it('none come after landing, nor when one blow goes straight to phase 3', () => {
+    const a = onyxiaFight(undefined, 3, false, withWhelp());
+    at(a.f, a.boss, 0.64);
+    runTo(a.f, a.f.now + 5_000);
+    at(a.f, a.boss, 0.39);
+    const n = whelps(a.f).length;
+    runTo(a.f, a.f.now + 120_000);
+    expect(whelps(a.f).length).toBe(n);
+    const b = onyxiaFight(undefined, 3, false, withWhelp());
+    at(b.f, b.boss, 0.3);
+    runTo(b.f, b.f.now + 120_000);
+    expect(whelps(b.f).length).toBe(0);
   });
 });
