@@ -38,7 +38,7 @@ const dirt = (cwd: string): string => must('git status', run('git', ['status', '
 
 if (stage !== 'qa') {
   // A hand-off written on the runner from the pipeline's own checkout, read-only: a bug's refine (QA, who reads the code and runs
-  // what reproduces it). A feature's refine and plan are the hosted workflow's, text only (a `needs: local` one stops at the router's effect).
+  // what reproduces it). A feature's refine and plan are the hosted workflow's, text only (an issue labelled `needs: local` stops at the router's effect, whatever the stage).
   const isQa = persona.agent === 'qa';
   const dir = join(home, '.pipeline');
   const handoff = join(dir, `handoff-${issue}.md`);
