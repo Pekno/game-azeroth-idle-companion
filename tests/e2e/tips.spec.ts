@@ -229,24 +229,88 @@ test('an old roster with a level 20 hero meets no modal and no hint', async ({ p
   expect(errors).toEqual([]);
 });
 
-test('an absence: no dialog while it plays, at most one after its summary closes', async ({ page }) => {
+test('a tip due while the loot window or the Town is up waits for it to go, then opens', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': heroSave() }, Q);
+  await inZone(page);
+  // The character window holds the first fight's tip until we have set the loot window and the Town up as the wait.
+  await page.keyboard.press('c');
+  await expect(page.locator('#wChar')).toBeVisible();
+  await setSpeed(page, 8);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.player.stats.kills as number), { timeout: 150_000, intervals: [500] }).toBeGreaterThanOrEqual(1);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.zone.phase), { timeout: 60_000, intervals: [300] }).not.toBe('fight');
+  // Both waits are raised in the page at once (the loot window shown, a Town visit set), then the character window closes.
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    (window as any).__shopWas = ga.game.zone.shop;
+    // The UI re-hides the loot window on any loot flag, and the sim may take the Town visit: both are held up every 20 ms.
+    (window as any).__hold = { shop: true, loot: true };
+    (window as any).__holdIv = setInterval(() => {
+      const h = (window as any).__hold;
+      if (h.shop) ga.game.zone.shop = { t: 0 };
+      if (h.loot) document.getElementById('lootw')!.hidden = false;
+    }, 20);
+  });
+  await setSpeed(page, 1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#wChar')).toBeHidden();
+  const wait = async () => {
+    for (let i = 0; i < 6; i++) {
+      await present(page);
+      await page.waitForTimeout(500);
+      await expect(page.locator('#tipDialog')).toHaveCount(0);
+    }
+  };
+  // The loot window and the Town are both up: nothing opens. The loot window goes: the Town still holds it.
+  await wait();
+  await page.evaluate(() => {
+    (window as any).__hold.loot = false;
+    document.getElementById('lootw')!.hidden = true;
+  });
+  await wait();
+  // The Town goes too: the dialog opens within the settle, the fight permitting.
+  await page.evaluate(() => {
+    (window as any).__hold.shop = false;
+    clearInterval((window as any).__holdIv);
+    (window as any).__ga.game.zone.shop = (window as any).__shopWas ?? null;
+  });
+  await expect(async () => {
+    await present(page);
+    await expect(page.locator('#tipDialog')).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 25_000, intervals: [300] });
+  expect(errors).toEqual([]);
+});
+
+test('an absence: no dialog while it plays or its summary is up, exactly one after it closes', async ({ page }) => {
   test.setTimeout(180_000);
   const errors = watchErrors(page);
   await boot(page, { 'groupe-aleatoire-v4': heroSave() }, Q);
   await inZone(page);
   await setSpeed(page, 1);
-  const away = page.evaluate(() => (window as any).__ga.catchUp(30 * 60_000));
-  await expect(page.locator('#tipDialog')).toHaveCount(0);
-  await away;
-  await expect(page.locator('#tipDialog')).toHaveCount(0);
+  // Watched from inside the page: the most dialogs seen at any moment of the run.
+  const seen = await page.evaluate(async () => {
+    let max = 0;
+    const iv = setInterval(() => { max = Math.max(max, document.querySelectorAll('#tipDialog').length); }, 5);
+    await (window as any).__ga.catchUp(30 * 60_000);
+    clearInterval(iv);
+    return max;
+  });
+  expect(seen).toBe(0);
   const go = page.locator('#offgo');
-  if (await go.isVisible()) await go.click();
-  await expect(page.locator('#offsum')).toHaveCount(0);
-  for (let i = 0; i < 8; i++) {
+  await expect(go).toBeVisible();
+  // The summary is up and the player present: still no dialog.
+  for (let i = 0; i < 6; i++) {
     await present(page);
     await page.waitForTimeout(500);
-    expect(await page.locator('#tipDialog').count()).toBeLessThanOrEqual(1);
+    await expect(page.locator('#tipDialog')).toHaveCount(0);
   }
+  await go.click();
+  await expect(page.locator('#offsum')).toHaveCount(0);
+  await expect(async () => {
+    await present(page);
+    await expect(page.locator('#tipDialog')).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 25_000, intervals: [300] });
+  await expect(page.locator('#tipDialog .tsec')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
-
