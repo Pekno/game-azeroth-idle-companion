@@ -10,8 +10,8 @@
  *      the commit QA's gates passed at, which QA records at the end of its report);
  *   3. `land --push` as the owner's token: the pull request, whose title is the issue's own (no model writes it); the pull request's
  *      body then closes the issue (`Refs` while hand steps are due) and lists the autopilot's decisions;
- *   4. `land --merge --moved-exit` as the owner's token: CI, the land lock, the squash-merge. A main that gained game code meanwhile
- *      exits 10 with the lock kept: `land --catch-up` (the job's token: it runs the branch's code), `--push`, `--merge` again, at most
+ *   4. `land --merge --moved-exit` as the owner's token: CI, the land lock, the squash-merge. A main that gained game code meanwhile, or
+ *      conflicts with the branch, exits 10 with the lock kept: `land --catch-up` (the job's token: it runs the branch's code), `--push`, `--merge` again, at most
  *      three rounds; a stop frees the lock (`--unlock`);
  *   5. the clean-up (the worktrees, the work and feature branches, the draft pull request) and the base run (`balance:main`) when the
  *      landing's plan held a block it measures;
@@ -156,11 +156,15 @@ if (!straightToCleanup) {
     return r.code === 0 && /^\d+$/.test(r.out.trim()) ? r.out.trim() : null;
   };
   let prNumber = openPr();
+  // An open pull request whose branch the rebase above rewrote (a conflict the merge agent resolved) goes up again: without it GitHub
+  // would be asked to merge the old, conflicting branch (#174).
+  const onOrigin = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]);
+  const stale = onOrigin.code !== 0 || onOrigin.out.trim() !== headAfter;
 
   // 2. The checks, and the gate when QA's does not cover what lands. QA records the commit its gates passed at in its report; without
   // a record (a QA from before it did), or when main gained game code, the whole gate runs here.
   at(issue, 1);
-  if (!prNumber) {
+  if (!prNumber || stale) {
     const gated = gatedSha({ qa: gatedOf(text.comments.map((c) => c.body)), headBefore, headAfter, mainGainedGame: gainedGame });
     steps.push(gated ? `QA's gates cover ${gated.slice(0, 10)}: check only` : "QA's gates do not cover the branch: the whole gate runs");
     if (stoppedByOwner()) halt(null);
@@ -171,7 +175,7 @@ if (!straightToCleanup) {
     at(issue, 2);
     const pushed = tool(['--push'], 10, pushEnv!);
     if (pushed.code !== 0) stop('`land --push` failed: the push or the pull request did.', pushed);
-    prNumber = /https:\/\/github\.com\/\S+\/pull\/(\d+)/.exec(pushed.out)?.[1] ?? openPr();
+    prNumber ??= /https:\/\/github\.com\/\S+\/pull\/(\d+)/.exec(pushed.out)?.[1] ?? openPr();
   }
   pr = prNumber;
   steps.push(`pull request ${pr ? `#${pr}` : 'opened'}`);
@@ -223,7 +227,7 @@ if (!straightToCleanup) {
   const MERGE = ['--merge', '--moved-exit', '--no-balance-main'];
   let landed = tool(MERGE, mergeMin, mergeEnv);
   mergeOut += landed.out;
-  // Exit 10: main gained game code while CI ran, and the lock is kept. The branch catches up (the job's token: it runs the branch's code
+  // Exit 10: main gained game code while CI ran, or conflicts with the branch (the lock, if taken, is kept). The branch catches up (the job's token: it runs the branch's code
   // and plays the scoped e2e again), goes up again as the owner, and the merge is asked again.
   for (let moved = 0; landed.code === 10 && moved < 3; moved++) {
     steps.push(`main moved under the branch (round ${moved + 1}): caught up and checked again`);
@@ -240,7 +244,7 @@ if (!straightToCleanup) {
     landed = tool(MERGE, mergeMin, mergeEnv);
     mergeOut += landed.out;
   }
-  if (landed.code === 10) stop('`main` kept gaining game code under the branch: three catch-ups were not enough.', landed);
+  if (landed.code === 10) stop('`main` kept moving under the branch: three catch-ups were not enough.', landed);
   // Stopped during CI: the guard refused the merge (`--merge` failed, nothing merged).
   if (landed.code !== 0 && stoppedByOwner() && mergedView(pr ? Number(pr) : undefined) === null) halt(pr);
   // `--merge` may fail after the merge (the main checkout, the import lock): GitHub says what landed, not the exit code (#43).
