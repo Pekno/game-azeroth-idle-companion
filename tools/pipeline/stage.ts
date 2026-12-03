@@ -74,6 +74,9 @@ import {
   onCommand,
   onDone,
   onLabeled,
+  flagLocal,
+  localOfHandoff,
+  NEEDS_LOCAL,
   commandText,
   onDoneCommand,
   parseCommand,
@@ -874,7 +877,13 @@ function finish(): void {
         bodies: text.comments.map((c) => c.body),
       })
     : null;
-  const moved = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}), ...(fault ? { fault } : {}) }, issue, text.labels, stage === 'refine' ? board() : [], wip);
+  // A spec's or a plan's `needs-local: yes` (#184): the issue is labelled and the next stage stops at it; a `no` never touches the label.
+  const loc = !limit && p ? localOfHandoff(p.kind, outcome, content) : null;
+  if (loc?.logged) console.log(loc.logged);
+  const flag = loc?.yes === true && !text.labels.includes(NEEDS_LOCAL);
+  const seen = flag ? [...text.labels, NEEDS_LOCAL] : text.labels;
+  const done = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}), ...(fault ? { fault } : {}) }, issue, seen, stage === 'refine' ? board() : [], wip);
+  const moved = flag && p ? flagLocal(done, text.labels, `the ${p.title}'s hand-off: ${loc.reason}`) : done;
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
   const mockFirst = moved?.dispatch?.stage === 'plan' && p?.kind === 'spec' && mockWanted(content, text.labels) && !mockAsked(text.comments);
