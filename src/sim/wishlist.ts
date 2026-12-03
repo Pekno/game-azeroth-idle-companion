@@ -14,11 +14,41 @@ import type { Item } from './types.ts';
  */
 
 /**
+ * The chance a run meets each of the dungeon's patrols (by index in `patrols`): the run's one incident slot (CONFIG.dungeon.incidentPerRun)
+ * lands on a fight of the route that can have an incident, uniformly, takes the patrol kind among that fight's kinds (the patrol, and a
+ * disconnection on a boss; the group's traits, which add more, are not known here), and draws the patroller among those near the fight.
+ * Only a patrol with a non-empty `near` can be met; the extra slots of a bad rank or a raid are not counted.
+ */
+function patrolOdds(dj: DungeonDef): number[] {
+  const patrols = dj.patrols ?? [];
+  const reach = CONFIG.dungeon.incidents.patrol.reach;
+  const fights = dj.layout.route.filter((n) => (n.t === 'pack' || n.t === 'boss') && n.ref != null);
+  const near = (n: (typeof fights)[number]) => patrols.flatMap((p, k) => (p.near.some((x) => x.t === n.t && x.ref === n.ref && x.yd <= reach) ? [k] : []));
+  const nears = fights.map(near);
+  const open = nears.filter((ks) => ks.length > 0).length;
+  const odds = patrols.map(() => 0);
+  if (!open) return odds;
+  fights.forEach((n, j) => {
+    const ks = nears[j];
+    if (!ks.length) return;
+    const kinds = n.t === 'boss' ? 2 : 1;
+    for (const k of ks) odds[k] += (CONFIG.dungeon.incidentPerRun / open / kinds) / ks.length;
+  });
+  return odds;
+}
+
+/**
  * The tables a run of the dungeon rolls, and how many times: on its stored map, each pack's kinds n times (one roll
- * per monster) and each boss's once (the route meets each once).
+ * per monster), each boss's once (the route meets each once), and each patrol's kinds n times weighted by the chance
+ * the run meets it (at most one joins a fight, each once per run).
  */
 export function runTables(dj: DungeonDef): Array<{ loot: string; rolls: number }> {
-  return [...dj.packs.flatMap((p) => p.mobs.map((m) => ({ loot: m.loot, rolls: m.n }))), ...dj.bosses.map((b, i) => ({ loot: b.loot, rolls: bossShare(dj, i) }))];
+  const odds = patrolOdds(dj);
+  return [
+    ...dj.packs.flatMap((p) => p.mobs.map((m) => ({ loot: m.loot, rolls: m.n }))),
+    ...dj.bosses.map((b, i) => ({ loot: b.loot, rolls: bossShare(dj, i) })),
+    ...(dj.patrols ?? []).flatMap((p, k) => (odds[k] > 0 ? p.mobs.map((m) => ({ loot: m.loot, rolls: m.n * odds[k] })) : [])),
+  ];
 }
 
 const memo = new WeakMap<Content, WeakMap<DungeonDef, Map<string, number>>>();
