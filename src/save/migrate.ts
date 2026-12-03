@@ -9,6 +9,7 @@ import { LEGACY_KEYS, SAVE_KEY } from './schema.ts';
 import { addHero, emptyRoster, freeId, sideKey } from './roster.ts';
 import { KINDS, QUALITIES, isObj, list, masteryValue, nonNull, num, oneOf, str, strList, type Obj } from './sanitize/shared.ts';
 import { sanitizeV4 } from './sanitize/index.ts';
+import { sanitizeTips } from './sanitize/tips.ts';
 import { normalizeVersion } from '../version.ts';
 
 export { sanitizeV4 };
@@ -203,8 +204,10 @@ export function sanitizeRoster(raw: unknown, content: Content): RosterV5 {
   }
   // The version read last: `X.Y.Z`, or what a build before v0.177.0 wrote (a number, or its text): 117 is 0.117.0.
   const notesSeen = normalizeVersion(o.notesSeen) ?? undefined;
+  const tips = sanitizeTips(o, out.chars, content);
   return {
     ...out,
+    ...tips,
     last: typeof o.last === 'string' && out.chars.some((c) => c.id === o.last) ? o.last : null,
     savedAt: Math.round(num(o.savedAt, 0, 0)),
     ...(notesSeen ? { notesSeen } : {}),
@@ -230,7 +233,8 @@ export function loadRoster(read: (key: string) => string | null, nowMs: number, 
   const { save, from } = loadSave(read, nowMs, defaultSave(content), content);
   if (!save) return { roster: emptyRoster(), from: null };
   const roster = addHero(emptyRoster(), save, 'h1', content);
-  return { roster: { ...roster, last: 'h1', savedAt: save.savedAt }, from };
+  // A save from before the roster has never recorded a tip: what the hero's record proves they met is seen (a returning player is not taught again).
+  return { roster: { ...roster, ...sanitizeTips({}, roster.chars, content), last: 'h1', savedAt: save.savedAt }, from };
 }
 
 /** A member as saved: no presence, no own run under way, no warning said, no looks (they come from the name). */

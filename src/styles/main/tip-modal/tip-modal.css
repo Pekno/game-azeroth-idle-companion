@@ -1,0 +1,21 @@
+/* the tutorial tips' modal (ui/tip-modal.ts): the client's dialog over the dimmed scene; the game holds while it is up */
+.tveil{position:absolute;inset:0;box-sizing:border-box;padding-bottom:215px;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4)}
+.tdlg{width:440px;gap:8px;padding:16px 20px 12px;font-size:14px;text-shadow:0 1px 0 #000}
+.tdlg .wt{height:22px}
+.tdlg .tbody{display:flex;flex-direction:column;gap:10px;padding-top:6px}
+.tdlg .tsec{display:flex;gap:10px;align-items:flex-start}
+.tdlg .tico{flex:none;width:44px;height:44px;display:block;border:1px solid #4a3a1a;background:#000}
+.tdlg .tico img{display:block;width:100%;height:100%;image-rendering:pixelated}
+.tdlg .ttxt{flex:1 1 auto;min-width:0}
+.tdlg .ttitle{color:var(--gold);font-size:15px;margin-bottom:2px}
+.tdlg .ttxt p{margin:0 0 3px;line-height:1.3;color:#e8dcc0}
+.tdlg .tgold{color:var(--gold)}
+.tdlg .tfoot{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-top:8px;border-top:1px solid #4a3a1a}
+.tdlg .tfoot .dr{flex:1 1 100%;display:flex;align-items:center;gap:6px;cursor:pointer}
+.tdlg .tmuted{flex:1 1 auto;color:var(--muted);font-size:13px}
+.tdlg .tfoot .btn{min-width:110px}
+
+/* Aide › « Conseils »: a tip not met yet is dimmed (still readable on the parchment). */
+.tipun{color:#5a4a36}
+.tipi p{margin:0 0 3px}
+.tiprs{margin:4px 0 6px}

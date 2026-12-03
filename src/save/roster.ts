@@ -12,7 +12,7 @@ import type { CharSave, RosterV5, SaveV4, SideSave } from './schema.ts';
  */
 
 /** A roster with no hero: the first visit. */
-export const emptyRoster = (): RosterV5 => ({ v: 5, chars: [], sides: {}, last: null, savedAt: 0 });
+export const emptyRoster = (): RosterV5 => ({ v: 5, chars: [], sides: {}, last: null, savedAt: 0, tipsSeen: [], tipsOff: false });
 
 /**
  * The side a race plays on: its faction id in the content ('alliance', 'horde'). A race the content lacks (an old save's) takes

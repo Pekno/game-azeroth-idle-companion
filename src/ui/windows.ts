@@ -39,6 +39,7 @@ import { bindTrade, tradeClick, tradeFramed } from './trade.ts';
 import { openGuildTab } from './trade-orders.ts';
 import type { CraftId } from '../content/types.ts';
 import { hideTip, placeTip, showTip } from './tooltip.ts';
+import { hideHint, refreshHint, showHint } from './tip-hints.ts';
 import { nextSort } from './sort.ts';
 import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.ts';
 import { bindMap, MAP_K, mapFramed, pickZone } from './worldmap.ts';
@@ -74,7 +75,10 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
     return;
   }
   const was = ui.win;
-  if (was) $(was).hidden = true;
+  if (was) {
+    $(was).hidden = true;
+    hideHint(true);
+  }
   // The talent points chosen and not validated are the window's: gone with it.
   if (was === 'wTalent') dropPending(app);
   ui.win = was === id ? null : id;
@@ -86,6 +90,7 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
     if (ui.win === 'wAdv') ui.advTab = tab ?? (app.game.mode === 'dungeon' ? 'loot' : ui.advTab);
     $(ui.win).hidden = false;
     renderWin(app, ui.win);
+    showHint(app, ui.win);
   }
   markMicro(app);
 }
@@ -96,6 +101,7 @@ export function closeWin(app: App, id: WinId): void {
     return;
   }
   $(id).hidden = true;
+  hideHint(true);
   if (id === 'wTalent') dropPending(app);
   if (app.ui.win === id) app.ui.win = null;
   markMicro(app);
@@ -104,6 +110,7 @@ export function closeWin(app: App, id: WinId): void {
 export function closeAll(app: App): void {
   if (app.ui.win === 'wTalent') dropPending(app);
   if (app.ui.win) $(app.ui.win).hidden = true;
+  hideHint(true);
   // The quest giver's frame too (a teleport); the game runs on (its own time ends it, or the return: sim zoneReset).
   $('wGiver').hidden = true;
   letGo();
@@ -315,6 +322,11 @@ export function showWin(app: App, id: WinId): void {
 }
 
 export function renderWin(app: App, id: WinId): void {
+  renderWinBody(app, id);
+  refreshHint();
+}
+
+function renderWinBody(app: App, id: WinId): void {
   const el = $(id);
   if (id === 'wQuest') {
     renderQuestLog(app, el);

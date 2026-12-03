@@ -5,6 +5,7 @@ import { outingSave } from '../sim/resume.ts';
 import { loadRoster, toSave } from './migrate.ts';
 import { addHero, deleteHero, freeId, splitSave } from './roster.ts';
 import { SAVE_KEY, type RosterV5, type SaveSource, type SaveV4 } from './schema.ts';
+import { TIP_IDS, type TipId } from './sanitize/tips.ts';
 
 /* Browser persistence. Every storage access is wrapped: private windows and blocked storage must not break the game. */
 
@@ -116,6 +117,26 @@ export function setNotesSeen(version: string, content: Content): boolean {
   const { roster } = readRoster(content);
   if (roster.notesSeen === version) return true;
   return writeRoster({ ...roster, notesSeen: version });
+}
+
+/** The tips met and the off switch of the stored roster. */
+export function storedTips(content: Content): { seen: TipId[]; off: boolean } {
+  const { roster } = readRoster(content);
+  return { seen: (roster.tipsSeen ?? []) as TipId[], off: roster.tipsOff === true };
+}
+
+/** Marks tips as met (a union; nothing is written when none is new). */
+export function markTipsSeen(ids: readonly TipId[], content: Content): boolean {
+  const { roster } = readRoster(content);
+  const have = new Set(roster.tipsSeen ?? []);
+  if (ids.every((id) => have.has(id))) return true;
+  return writeRoster({ ...roster, tipsSeen: TIP_IDS.filter((id) => have.has(id) || ids.includes(id)) });
+}
+
+/** Sets the tips met and the off switch together (Aide › Conseils). */
+export function setTips(seen: readonly TipId[], off: boolean, content: Content): boolean {
+  const { roster } = readRoster(content);
+  return writeRoster({ ...roster, tipsSeen: TIP_IDS.filter((id) => seen.includes(id)), tipsOff: off });
 }
 
 /** Makes the hero `id` the one the character select opens on. */

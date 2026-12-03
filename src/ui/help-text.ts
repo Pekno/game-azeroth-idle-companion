@@ -3,9 +3,10 @@ import { ROTATION_SLOTS } from '../sim/bar.ts';
 import { CONFIG } from '../sim/config.ts';
 import { grayLevel } from '../sim/levels.ts';
 import { durationText, money as copper, thousands } from '../sim/text.ts';
+import { talentStart } from '../save/sanitize/tips.ts';
 
 /*
- * The how-to of the « Aide » window (ui/help.ts, opened by the micro menu's last button): twelve sections, each a page of sub-titles and
+ * The how-to of the « Aide » window (ui/help.ts, opened by the micro menu's last button): thirteen sections, each a page of sub-titles and
  * short paragraphs with an « Exemple : … » of its own.
  *
  * No number is typed in the text (the owner, 2026-11-15, issue #110): every figure is read from CONFIG or from the world (the sections that
@@ -24,6 +25,8 @@ export interface HelpPart {
 export interface HelpSection {
   title: string;
   parts: HelpPart[];
+  /** `'tips'`: the page is the tutorial tips' (ui/help.ts tipsPage), not these parts. */
+  kind?: 'tips';
 }
 
 /** The page's closing line (« Prototype d’après World of Warcraft Classic… »), for the foot of the last section. */
@@ -35,15 +38,15 @@ export const HELP_INTRO = 'Prototype d’idle MMO : ton héros fait ses quêtes,
 const Z = CONFIG.zone;
 
 /** A no-break space for the spaces of a figure: « 1 h 30 », « 10 pa », « 15 % » stay in one piece at the end of a line. */
-const nb = (s: string): string => s.replace(/ /g, String.fromCharCode(160));
+export const nb = (s: string): string => s.replace(/ /g, String.fromCharCode(160));
 /** « 15 % » from a share (0.15), and from a percentage. */
-const pc = (x: number): string => nb(`${Math.round(x * 100)} %`);
+export const pc = (x: number): string => nb(`${Math.round(x * 100)} %`);
 const pct = (n: number): string => nb(`${n} %`);
 /** « 5,7 s » from game milliseconds. */
 const secs = (ms: number): string => nb(`${String(Math.round(ms / 100) / 10).replace('.', ',')} s`);
 /** « 1 h 30 » from game milliseconds; « 90 po » from copper. */
 const dur = (ms: number): string => nb(durationText(ms));
-const money = (c: number): string => nb(copper(c));
+export const money = (c: number): string => nb(copper(c));
 /** A number the French way (0,5). */
 const dec = (x: number): string => String(Math.round(x * 100) / 100).replace('.', ',');
 /** A share with its decimals (« 1,5 % »): what a step adds to the monsters’ damage is a few thousandths. */
@@ -61,8 +64,6 @@ const EXAMPLE_DURABILITY = 100;
 const EXAMPLE_BOSSES = 8;
 const EXAMPLE_BAG_CELLS = 12;
 
-/** The first level that gives a talent point (read from the world's table). */
-const talentStart = (c: Content): number => Math.max(0, c.talentPoints.findIndex((n) => n > 0));
 
 function begin(c: Content): HelpSection {
   const respec = CONFIG.respec.costs;
@@ -443,7 +444,7 @@ function whereToFind(): HelpSection {
   };
 }
 
-/** The twelve sections of the Aide window, in the order of its list (what the game plays: the world and CONFIG are read here). */
+/** The thirteen sections of the Aide window, in the order of its list (what the game plays: the world and CONFIG are read here). */
 export function helpSections(c: Content): HelpSection[] {
-  return [begin(c), outings(c), town(), fight(c), quests(), loot(), groups(), guild(), trades(), capLevel(), away(), whereToFind()];
+  return [begin(c), outings(c), town(), fight(c), quests(), loot(), groups(), guild(), trades(), capLevel(), away(), whereToFind(), { title: 'Conseils', parts: [], kind: 'tips' }];
 }
