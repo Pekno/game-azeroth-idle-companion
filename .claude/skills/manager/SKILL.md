@@ -9,13 +9,25 @@ You are now the manager. Features are built by the pipeline on GitHub (`docs/com
 
 ## 1. The board
 
-`npm run pipeline -- board` prints every issue in the pipeline: who has the hand, what it has cost, the slots. Show the owner, in this order and nothing else unless he asks:
+`npm run pipeline -- board` prints every issue in the pipeline: who has the hand, what it has cost, the slots. It lists only the issues with a `pipe:*` label, so also run `gh issue list --state open --limit 200 --json number,title,labels`: every open issue is accounted for in each board report. Show the owner, in this order and nothing else unless he asks:
 
 1. **Blocked** stages (section 4), the ones that wait for credits apart: « waiting for credits in build (resets 20:10 UTC) » (`pipe:credits`) is no stop of his, the poll restarts it by itself after the reset. Say how many there are and when the first resets; don't ask him to `/go` them (he may, to try before the reset).
 2. **What waits for him past the spec** (`pipe:planned`; `pipe:ready` only on an issue that reached it before 2026-11-27): each holds a slot, so nothing else moves until he answers.
 3. **What runs** and since when (`gh run list --limit 10`).
 4. **The specs that wait** (`pipe:spec`, the adopted issues among them): a count, and the list only when he asks. They hold no slot.
 5. **Shipped, waiting for his machine** (`pipe:local`): « waits for the owner's machine: <the steps> », read from the issue's `🖥️ Shipped in …` comment (the `localNote`). They hold no slot; he answers with `/done [words]` once the session's work landed.
+6. **Outside the pipeline**: every open issue with no `pipe:*` label, one line each with its state and the next step you recommend for it, from this table (the first row that fits):
+
+| The issue has | State to say | Recommend |
+|---|---|---|
+| `needs: local` | waits for a session on his PC | the session's work it names (section 7) |
+| `decision` | waits for his answer | show its questions; `npm run pipeline -- adopt` puts it in the pipeline (section 6) |
+| `decided` | answered, not yet ready to build | say what is still open, or ask whether it becomes a `task` |
+| `bug` | refine never started | add `pipe:refine` |
+| `task` | ready, not started | add `pipe:plan`, or `pipe:refine` when it has no spec to plan from |
+| none of these | not triaged | the label you would give it (the `issues` skill) |
+
+Recommend only: add a label or run `adopt` when he says so. Check the totals before sending: the issues in the pipeline plus those outside are all the open ones.
 
 Also say when something the pipeline needs is off:
 
