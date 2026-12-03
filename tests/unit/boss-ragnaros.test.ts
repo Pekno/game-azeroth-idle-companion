@@ -93,10 +93,13 @@ describe('Ragnaros', () => {
   it('Might drops the threat of the unit with the most mana, the hero included', () => {
     for (const hero of [false, true]) {
       const { f, boss, players } = ragnarosFight(1, withSon());
+      if (hero) f.party[0].power = 'mana';
       const casters = players.filter((u) => u.power === 'mana');
       expect(casters.length).toBeGreaterThan(1);
       for (const u of casters) { u.mana = 100; boss.threat.set(u.id, 400); }
-      const top = hero ? casters.find((u) => u.id === f.party[0].id) ?? casters[0] : casters[casters.length - 1];
+      const heroCaster = casters.find((u) => u.id === f.party[0].id);
+      if (hero) expect(heroCaster).toBeDefined();
+      const top = hero ? heroCaster! : casters[casters.length - 1];
       top.mana = 5_000;
       run(f, 11_100);
       expect(boss.threat.get(top.id) ?? 0).toBe(0);
