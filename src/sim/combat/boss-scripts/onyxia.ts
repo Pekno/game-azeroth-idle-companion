@@ -14,7 +14,11 @@ import type { BossScript } from './index.ts';
  *   `CONFIG.raid.onyxia.breathFail` by Maitrise (a stand-in for being in the breath's line: the fight has no positions); who fails takes the three blows of the chain.
  * - Phase 3, under 40 %: she lands, her melee is back (`Fight.meleeOn`) and the list's phase 3 casts follow her life by themselves. A blow that crosses
  *   both thresholds goes straight to phase 3.
- * - Left out: the Onyxian Whelps and the directional breaths (not in the world: tools/import-cmangos/bosses/onyxias-lair.json), Fireball's threat clear, Heated Ground,
+ * - The Onyxian Whelps (npc:11262, the config's `scriptSummons`; the `left` note of tools/import-cmangos/bosses/onyxias-lair.json, decided 2026-11-30, issue #200):
+ *   from lift-off a first wave of 20, summoned two at a time every 1-2.5 s; then waves of 4-10 (n), each beginning 90 s - 3 s x n after the last whelp of the wave before,
+ *   in pairs the same way. The waves stop when she lands (a whelp not yet summoned never comes; those out keep fighting). The counts are the note's reading, not
+ *   boss_onyxia.cpp's literals. A world with no whelp plays none.
+ * - Left out: the directional breaths (not in the world: tools/import-cmangos/bosses/onyxias-lair.json), Fireball's threat clear, Heated Ground,
  *   the out-of-room Breath and the yells.
  */
 
@@ -27,12 +31,25 @@ const BREATH_EVERY_MS = 25_000;
 const MOVE_MS: readonly [number, number] = [15_000, 25_000];
 const DRAW = 1;
 const LAND = 2;
+const WHELP = 3;
+const WAVE = 4;
+
+const WHELP_ID = 'npc:11262';
+const FIRST_WAVE = 20;
+const WAVE_SIZE: readonly [number, number] = [4, 10];
+const WAVE_EVERY_MS = 90_000;
+const WAVE_LESS_MS = 3_000;
+const PAIR_MS: readonly [number, number] = [1_000, 2_500];
 
 interface State {
   /** The chain (first spell id) in flight. */
   chain: number;
   /** 1 on the ground, 2 in the air, 3 landed. */
   phase: 1 | 2 | 3;
+  /** The whelps left to summon in the current wave. */
+  whelpsLeft?: number;
+  /** The size of the next wave, drawn when the current one is out. */
+  nextWave?: number;
 }
 
 const stateOf = (fight: Fight): State => fight.encounter!.state as unknown as State;
@@ -71,6 +88,10 @@ export const ONYXIA: Record<string, BossScript> = {
         s.phase = 2;
         fight.meleeOff(boss);
         fight.encounterAt(fight.now + FIRST_MS, DRAW, boss);
+        if (fight.content.creatures[WHELP_ID]) {
+          s.whelpsLeft = FIRST_WAVE;
+          fight.encounterAt(fight.now + between(fight, PAIR_MS), WHELP, boss);
+        }
       }
       if (s.phase === 2 && hpShare <= DOWN_AT) {
         s.phase = 3;
@@ -81,6 +102,21 @@ export const ONYXIA: Record<string, BossScript> = {
     onTimer(fight, key, boss) {
       const s = stateOf(fight);
       if (!boss.alive || s.phase !== 2) return;
+      if (key === WAVE) {
+        s.whelpsLeft = s.nextWave ?? 0;
+        return fight.encounterAt(fight.now, WHELP, boss);
+      }
+      if (key === WHELP) {
+        const left = s.whelpsLeft ?? 0;
+        if (left <= 0) return;
+        const n = Math.min(2, left);
+        fight.summon(boss, WHELP_ID, n, fight.content.creatures[WHELP_ID].level[0]);
+        s.whelpsLeft = left - n;
+        if (s.whelpsLeft > 0) return fight.encounterAt(fight.now + between(fight, PAIR_MS), WHELP, boss);
+        const size = between(fight, WAVE_SIZE);
+        s.nextWave = size;
+        return fight.encounterAt(fight.now + WAVE_EVERY_MS - WAVE_LESS_MS * size, WAVE, boss);
+      }
       if (key === DRAW) {
         if (fight.procRng.int(3) !== 0) return fight.encounterAt(fight.now + between(fight, MOVE_MS), DRAW, boss);
         s.chain = BREATHS[fight.procRng.int(BREATHS.length)];
