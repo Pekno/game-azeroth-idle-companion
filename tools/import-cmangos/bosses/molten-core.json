@@ -526,7 +526,7 @@
         {
           "what": "Submerges every 3 minutes: casts Submerge visual/effect, becomes untargetable, summons 8 Sons of Flame (Summon Sons of Flame), stops all spells and melee; after about 90 s he emerges (or 1 s after the last Son dies) and his timers restart (Wrath 20 s, Might 11-30 s, Magma Blast 3 s, Lava Burst 5-25 s)",
           "spell": 21108,
-          "why": "a phase by time with summons and an untargetable state, done through code"
+          "why": "played by the encounter script (boss-scripts/ragnaros.ts); the Sons are the config's scriptSummons"
         },
         {
           "what": "Sons of Flame cast Double Attack and Lava Shield; Flames of Ragnaros cast Intense Heat",
@@ -540,7 +540,7 @@
         {
           "what": "Might of Ragnaros (21154): first at 11-11 s, then every 11-30 s, on random",
           "spell": 21154,
-          "why": "models nothing the fight plays (the importer refused it); random target that uses mana (SELECT_FLAG_POWER_MANA). After each emerge the first cast is 11-30 s"
+          "why": "played by ragnaros.ts as the decided threat drop on the player with the most mana (#32), not the script's random mana user (SELECT_FLAG_POWER_MANA). After each emerge the first cast is 11-30 s"
         },
         {
           "what": "Lava Burst Randomizer (21908): first at 20-20 s, then every 5-25 s, on self",

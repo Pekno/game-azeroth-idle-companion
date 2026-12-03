@@ -304,6 +304,11 @@ export interface ImportConfig {
    */
   summonedAdds?: Record<string, Array<[number, number]>>;
   /**
+   * The creatures a boss's encounter script summons during the fight (src/sim/combat/boss-scripts), which no spawn and no parsed spell brings:
+   * boss entry → creature entries. Creatures of the world, never adds at the pull (the script summons them when Classic does).
+   */
+  scriptSummons?: Record<string, number[]>;
+  /**
    * How near its boss (yards, 3D, to the nearest spawn of the boss) an aggro-linked monster must stand to fight beside it as an add, by guid or
    * template link alike (the owner, 2026-11-24): CMaNGOS pulls a linked slave only if it is still alive, and groups clear the far ones as trash first.
    */
