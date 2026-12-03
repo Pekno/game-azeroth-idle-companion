@@ -193,7 +193,8 @@ Part of the design docs (docs/design.md).
   - The Breath chains the world has (18351, 18564) land on each player who fails a roll of `CONFIG.raid.onyxia.breathFail` (0.2 at Maitrise 0, linear to 0 at 100, on `procRng`), a stand-in for the line the fight has no positions for.
   - Nothing is tuned for the harder fight; a wall is measured and becomes a follow-up issue, never a softened `breathFail` or reach rule. The whelps (not in the world) come in the next wave.
   - Ragnaros, built in the next wave once the import brings the Sons of Flame and his spells: the whole raid kills the eight Sons; he returns after 90 s, or 1 s after the last Son dies; Might of Ragnaros hits the player with the most mana and is played as a threat drop.
-  26-30 Nov 2026 (#32).
+  - Built in #200: Might's target is kept as decided (the most mana, which differs from the script's random mana user); the whelps follow the `left` note's waves (20, then 4-10 every 90 s less 3 s per whelp); the Sons and the whelps are script summons (`scriptSummons`), not adds at the pull; a wall is a follow-up issue, nothing is softened.
+  26-30 Nov 2026 (#32), 3 Dec 2026 (#200).
   « Which wave of the raid encounters? »
 
 
