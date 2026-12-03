@@ -18,6 +18,7 @@ import {
   foldFragments,
   foldNotes,
   fragmentLevel,
+  localPending,
   fragmentProblems,
   freePort,
   git,
@@ -180,6 +181,7 @@ function stage1(): void {
     fragmentProblems: fragmentProblems(fragments),
     level: fragmentLevel(fragments),
     majorRefusal: majorRefused(highest, flags),
+    localPending: localPending(fragments),
   });
   if (problems.length) fail(`No cut:\n${problems.map((p) => `- ${p}`).join('\n')}`);
 

@@ -1364,6 +1364,7 @@ import {
   cutMeasured,
   cutPositionalRefusal,
   cutProblems,
+  localPending,
   type CutInput,
   neutralizeCloses,
   newCutState,
@@ -1385,6 +1386,22 @@ describe('stage 1 of a cut refuses', () => {
   it('lets a clean origin/main with a player line go', () => {
     expect(one({})).toEqual([]);
     expect(one({ level: 'fix' })).toEqual([]);
+  });
+  it('refuses a fragment whose notes say a (local) step is still pending', () => {
+    const frag = (name: string, notes: string) => ({ name, changelog: '', notes, hasVault: false });
+    const names = localPending([
+      frag('a', '## Open\n- Step 10 (local): the import is pending.'),
+      frag('b', '## Summary\n- Refs #5, step 10 (local) done.'),
+      frag('c', '- import not done (local)'),
+    ]);
+    expect(names).toEqual(['a', 'c']);
+    const p = one({ localPending: names });
+    expect(p).toHaveLength(2);
+    expect(p[0]).toContain('release/next/a/notes.md');
+  });
+  it('finds no pending local step in the fragments release/next holds', async () => {
+    const { readFragments } = await import('../../tools/workflow/lib.ts');
+    expect(localPending(readFragments(resolve(import.meta.dirname, '..', '..')))).toEqual([]);
   });
   it('reads the cut in flight from the release/v* branches origin holds', () => {
     const ls = `${'a'.repeat(40)}\trefs/heads/release/v0.197.0\n${'b'.repeat(40)}\trefs/heads/release/v0.196.1\n`;
