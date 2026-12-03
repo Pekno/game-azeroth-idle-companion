@@ -128,7 +128,8 @@ export const fallenMs = (g: Game): number => (rezzer(g) ? Z.death.rezCastMs : gh
 export function waitLeftMs(g: Game): number {
   const z = g.zone;
   let left = 0;
-  if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
+  if (z.phase === 'mourn') left = Z.death.lieMs + Z.death.releaseMs - z.t;
+  else if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
   else if (z.phase === 'fallen') left = rezzer(g) ? Z.death.rezCastMs * g.group.filter((m) => m.hp <= 0).length - z.t : ghostRunMs(g) - z.t;
   return Math.max(0, left);
 }

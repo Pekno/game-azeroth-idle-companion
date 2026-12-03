@@ -34,6 +34,7 @@ import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, chea
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
+import { startMourn } from './mourn.ts';
 
 const Z = CONFIG.zone;
 const O = Z.objectives;
@@ -354,6 +355,10 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
   g.touch('tracker', 'hud');
   markStep(g);
   if (g.group.some((m) => m.hp <= 0)) {
+    if (g.group[0].hp <= 0 && !rezzer(g)) {
+      startMourn(g);
+      return;
+    }
     z.phase = 'fallen';
     z.t = 0;
     fallenLine(g);
@@ -440,12 +445,10 @@ export function fall(g: Game, f: ZoneFight, m: Mate): void {
 export function death(g: Game): void {
   const z = g.zone;
   if (z.fight) closeFight(g, z.fight);
-  z.phase = 'dead';
-  z.t = 0;
   g.group.forEach((m) => (m.hp = 0));
   petsSet(g, 0);
   if (g.group.length > 1) g.say('Le groupe a été vaincu.', 'red');
-  ghostLine(g);
+  startMourn(g);
   // Killed by players: they ride off, and the step is lost (the ghost run reads the outing's step: it doesn't move).
   if (z.fight?.pvp) {
     const node = z.track[z.outing];
@@ -582,6 +585,10 @@ export function fightEnd(g: Game): void {
   // Someone lies dead: the loot waits on the corpse until the resurrection or the ghost run is over (zoneStep 'fallen').
   if (g.group.some((m) => m.hp <= 0)) {
     if (opened && g.loot) g.loot.held = true;
+    if (g.group[0].hp <= 0 && !rezzer(g)) {
+      startMourn(g);
+      return;
+    }
     z.phase = 'fallen';
     z.t = 0;
     fallenLine(g);

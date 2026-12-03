@@ -30,5 +30,6 @@ export { corpseLoot, coinShare } from './zone/loot.ts';
 export { foreseeStranger, startEvent, eventEnd } from './zone/events.ts';
 export { travelTo, setAutoTravel, poor, useHearth, goTown, hearthBlocked, homeFull, homeWorn } from './zone/travel.ts';
 export { zoneLeave, partnerQuest, acceptInvite, declineInvite, recruitOffer, dismissOffer } from './zone/invite.ts';
+export { startMourn, releaseSpirit, mourning } from './zone/mourn.ts';
 export { zoneReset, zoneStep } from './zone/step.ts';
 export { currentQuest, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress } from './quests.ts';

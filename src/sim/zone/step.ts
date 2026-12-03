@@ -27,6 +27,7 @@ import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from
 import { startInn, closeShop, innStep } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
+import { releaseSpirit } from './mourn.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
 import { setOff, arrive, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
@@ -355,6 +356,9 @@ export function zoneStep(g: Game, dt: number): void {
           z.t = 0;
         } else lootDone(g);
       }
+      break;
+    case 'mourn':
+      if (z.t >= Z.death.lieMs + Z.death.releaseMs) releaseSpirit(g);
       break;
     case 'dead':
       if (z.t > ghostRunMs(g)) {
