@@ -2553,6 +2553,14 @@ class FightImpl implements Fight {
     if (foe.alive && !isPlayerFoe(foe)) retarget(foe, this);
   }
 
+  /** `Fight.scaleThreat`: `unit`'s threat on `foe` changes by `pct` percent (CMaNGOS modifyThreatPercent; -100 clears it), the foe picks its victim again. */
+  scaleThreat(foe: Unit, unit: Unit, pct: number): void {
+    const t = foe.threat.get(unit.id);
+    if (t === undefined) return;
+    foe.threat.set(unit.id, Math.max(0, t * (1 + pct / 100)));
+    if (foe.alive && !isPlayerFoe(foe)) retarget(foe, this);
+  }
+
   /** `Fight.setLife`: a script's life with no blow; at 0 the unit falls. */
   setLife(u: Unit, hp: number, by: Unit | null): void {
     if (!u.alive || this.over) return;
