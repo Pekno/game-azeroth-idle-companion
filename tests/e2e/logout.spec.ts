@@ -137,5 +137,6 @@ test("the select's Escape menu resets the whole save, legacy keys included, to a
   await skipLogin(page);
   await expect(page.locator('#create')).toBeVisible();
   await expect(page.locator('#charselect')).toHaveCount(0);
+  await expect(page.locator('.offl')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
