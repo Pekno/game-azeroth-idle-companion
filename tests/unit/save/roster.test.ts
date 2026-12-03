@@ -74,6 +74,35 @@ describe('the roster', () => {
     }
   });
 
+  it('resetSave leaves no key, legacy ones included, and fails soft', async () => {
+    const v5 = { ...addHero(emptyRoster(), hero('Neuf', 'orc'), 'a', CONTENT), last: 'a' };
+    const mem: Record<string, string> = {
+      [SAVE_KEY]: JSON.stringify(v5),
+      [LEGACY_KEYS.v5]: JSON.stringify(v5),
+      [LEGACY_KEYS.v4]: JSON.stringify(hero('Vieux', 'humain')),
+      [LEGACY_KEYS.v3]: JSON.stringify({ ...DEFAULTS, v: 3 }),
+      [LEGACY_KEYS.v2]: JSON.stringify(V2),
+      [LEGACY_KEYS.v1]: JSON.stringify({ lvl: 40 }),
+    };
+    vi.stubGlobal('localStorage', { getItem: (k: string) => mem[k] ?? null, setItem: (k: string, v: string) => (mem[k] = v), removeItem: (k: string) => { delete mem[k]; } });
+    try {
+      const { readRoster, resetSave } = await import('../../../src/save/storage.ts');
+      expect(readRoster(CONTENT).roster.chars.length).toBeGreaterThan(0);
+      expect(resetSave()).toBe(true);
+      expect(Object.keys(mem)).toEqual([]);
+      expect(readRoster(CONTENT)).toEqual({ roster: emptyRoster(), from: null });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => { throw new Error('denied'); } });
+    try {
+      const { resetSave } = await import('../../../src/save/storage.ts');
+      expect(resetSave()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('split then join gives the same save back', () => {
     const save = guilded('Rond', 'nain');
     const roster = splitSave(emptyRoster(), 'x', save, CONTENT);

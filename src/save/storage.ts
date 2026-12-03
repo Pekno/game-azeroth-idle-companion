@@ -4,7 +4,7 @@ import { CONFIG } from '../sim/config.ts';
 import { outingSave } from '../sim/resume.ts';
 import { loadRoster, toSave } from './migrate.ts';
 import { addHero, deleteHero, freeId, splitSave } from './roster.ts';
-import { SAVE_KEY, type RosterV5, type SaveSource, type SaveV4 } from './schema.ts';
+import { LEGACY_KEYS, SAVE_KEY, type RosterV5, type SaveSource, type SaveV4 } from './schema.ts';
 import { TIP_IDS, type TipId } from './sanitize/tips.ts';
 
 /* Browser persistence. Every storage access is wrapped: private windows and blocked storage must not break the game. */
@@ -110,6 +110,25 @@ export function addStoredHero(save: SaveV4, content: Content, savedAt: number = 
 /** Removes a hero from the stored roster (their side keeps its guild). */
 export function deleteStoredHero(id: string, content: Content): boolean {
   return writeRoster(deleteHero(readRoster(content).roster, id));
+}
+
+/**
+ * Erases the whole roster (every hero, both sides' guilds, friends and finder reputation) under the current key and every legacy key:
+ * loadRoster (migrate.ts) falls back to the legacy ones and would otherwise bring an old save back. Nothing once another tab has
+ * claimed the save. True only when every removal went through.
+ */
+export function resetSave(): boolean {
+  if (!owner) return false;
+  let ok = true;
+  for (const key of [SAVE_KEY, ...Object.values(LEGACY_KEYS)]) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      ok = false;
+    }
+  }
+  current = null;
+  return ok;
 }
 
 /** The notes of `version` were read (or the hero started on it): the character select shows only later ones (ui/notes.ts). */
