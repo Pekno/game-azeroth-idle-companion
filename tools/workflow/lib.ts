@@ -1166,6 +1166,17 @@ export interface CutInput {
   level: FragmentLevel;
   /** `majorRefused`'s answer. */
   majorRefusal: string | null;
+  /** `localPending`'s answer: the fragments whose notes say a `(local)` step is still due. */
+  localPending?: readonly string[];
+}
+
+/**
+ * The fragments whose `notes.md` says a `(local)` step (an import, `client:pixelize`, `assets:push`) is still pending: a line that
+ * holds « (local) » and « pending », « not done » or « still due ». A cut refuses them: the work is not finished (#183).
+ */
+export function localPending(fragments: readonly Fragment[]): string[] {
+  const re = /\(local\)[^\n]*\b(?:pending|not done|still due)\b|\b(?:pending|not done|still due)\b[^\n]*\(local\)/i;
+  return fragments.filter((f) => re.test(f.notes)).map((f) => f.name);
 }
 
 /** The reasons a cut may not start (empty: it may), in the order they are told. */
@@ -1180,6 +1191,7 @@ export function cutProblems(i: CutInput): string[] {
   if (!i.fragments.length) out.push(`Nothing to cut: main holds no fragment (${FRAGMENT_ROOT}/ is empty): land something first (npm run land).`);
   else if (i.level === 'none') out.push(`Nothing to cut: no fragment on main has a line for the player (${i.fragments.length} held), and a version is a game change.`);
   out.push(...i.fragmentProblems.map((p) => `The fragments are malformed: ${p}`));
+  for (const n of i.localPending ?? []) out.push(`${FRAGMENT_ROOT}/${n}/notes.md says a (local) step is still pending: do it on the owner's PC and commit it before the cut.`);
   if (i.majorRefusal) out.push(i.majorRefusal);
   return out;
 }
