@@ -44,7 +44,7 @@ import {
   worktreePath,
 } from '../../tools/workflow/lib.ts';
 import { attempt, checksVerdict, excludeLines, followNote, staleMainBefores } from '../../tools/workflow/lib.ts';
-import { balanceParts, e2eParts, fanOut, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
+import { balanceParts, e2eParts, fanOut, flakyOfGate, flakyTests, GATE_WORKFLOW, mergeSnapshots, parsePart, partCommand, readResults, resultLines, resultsOf, shardGroups, SHARDED, sideParts, unitParts, type Part } from '../../tools/workflow/fanout.ts';
 import { mainSideOf } from '../../tools/workflow/gate-run.ts';
 import { inShard, parseShard, readRaws, writeRaws } from '../../tools/balance/run.ts';
 import type { Snapshot } from '../../tools/balance/report.ts';
@@ -1544,5 +1544,26 @@ describe('a stale cut fails, it is never renumbered', () => {
   });
   it('comments on a carried issue with the version and the pull request', () => {
     expect(shippedComment('0.197.0', 'https://github.com/o/r/pull/9')).toBe('Shipped in v0.197.0: https://github.com/o/r/pull/9');
+  });
+});
+
+describe('flaky e2e tests', () => {
+  const log = [
+    '  1 flaky',
+    '    [chromium] › tests/e2e/alchemy.spec.ts:4:1 › Alchemy and the timed buffs ─────',
+    '  1 failed',
+    '    [chromium] › tests/e2e/story-dungeon.spec.ts:13:1 › story: a dungeon ',
+    '  30 passed (8.2m)',
+  ].join('\n');
+
+  it('names the tests that passed on a retry, not the failed ones', () => {
+    expect(flakyTests(log)).toEqual(['tests/e2e/alchemy.spec.ts › Alchemy and the timed buffs']);
+    expect(flakyTests('  30 passed (8.2m)')).toEqual([]);
+  });
+
+  it('reaches QA through what the gate prints, a green part included', () => {
+    const part: Part = { id: 'e2e', kind: 'e2e', args: [] };
+    const out = resultLines([{ part, ok: true, seconds: 1, log, dir: null }]).join('\n');
+    expect(flakyOfGate(out)).toEqual(['tests/e2e/alchemy.spec.ts › Alchemy and the timed buffs']);
   });
 });

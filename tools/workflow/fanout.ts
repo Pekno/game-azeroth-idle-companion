@@ -376,9 +376,35 @@ export function takeSnapshot(results: readonly PartResult[], order: readonly str
   return true;
 }
 
-/** What a gate prints of its parts: one line each, then the end of every red one's output. */
+/** What opens the line a gate prints for a flaky test; QA reads those lines back (`flakyOfGate`). */
+const FLAKY_MARK = '  FLAKY  ';
+
+/**
+ * The tests Playwright lists as flaky in a run's output (failed, then passed on its retry): the file and the title, without the
+ * line and column, so a test keeps one name when its file moves around it.
+ */
+export function flakyTests(log: string): string[] {
+  const found: string[] = [];
+  let inside = false;
+  for (const line of log.replace(/\u001b\[[0-9;]*m/g, '').split(/\r?\n/)) {
+    if (/^\s*\d+ flaky\s*$/.test(line)) {
+      inside = true;
+      continue;
+    }
+    const test = inside ? /^\s+(?:\[[^\]]+\] › )?(\S+?):\d+:\d+ › (.+?)[\s─]*$/.exec(line) : null;
+    if (test) found.push(`${test[1]} › ${test[2]}`);
+    else inside = false;
+  }
+  return found;
+}
+
+/** The flaky tests a gate's output names (`resultLines`), each once. */
+export const flakyOfGate = (out: string): string[] => [...new Set(out.split(/\r?\n/).filter((l) => l.startsWith(FLAKY_MARK)).map((l) => l.slice(FLAKY_MARK.length).trim()))];
+
+/** What a gate prints of its parts: one line each, the flaky tests, then the end of every red one's output. */
 export function resultLines(results: readonly PartResult[], tailChars = 5000): string[] {
   const lines = results.map((r) => `  ${r.ok ? 'green' : 'RED  '}  ${r.part.id.padEnd(18)} ${r.seconds ? secs(r.seconds * 1000) : '—'}${r.part.kind === 'balance' ? `  (${r.part.args.join(', ')})` : ''}`);
+  for (const r of results.filter((x) => x.part.kind === 'e2e')) lines.push(...flakyTests(r.log).map((t) => `${FLAKY_MARK}${t}`));
   for (const r of results.filter((x) => !x.ok)) lines.push('', `--- ${r.part.id}: the end of its output ---`, r.log.slice(-tailChars));
   return lines;
 }

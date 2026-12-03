@@ -193,6 +193,9 @@ Part of the design docs (docs/design.md).
   **Not a fix loop, not a decision:** a credit stop advances no review or QA round and the restart keeps the rounds it had (an owner's `/go` starts at round 0); the autopilot has no stop for it, as nothing there is a decision.
   **No tight loop:** never sooner than ten minutes after the stop, a fixed hour (doubling, six at most) when the reset cannot be read, and four stops in twelve hours leave a plain block for the owner.
 
+- A flaky e2e test is retried on the runners instead of costing a fix round (3 Dec 2026; the owner approved the plan after #161). #161's one QA fix round went to a timing race in a spec its branch did not touch, and the next red, another test, stopped the issue. One retry in CI, the flaky test listed and filed as a `bug`, and two QA fix rounds instead of one.
+  The cost, accepted: a bug that shows only sometimes can pass the gate; its issue is what is left of it. Rejected: raising the rounds alone (more builder runs spent on flakes), rerunning whole shards (the same, slower).
+
 ## Rejected
 
 - Feature leads as background sessions of their own (`claude --bg --agent`), 15 Nov 2026: they survive the manager closing, but their questions and permission prompts show in the agents view, not in the manager conversation, so there would still be two places to watch.

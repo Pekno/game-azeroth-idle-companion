@@ -38,6 +38,8 @@ Known load-sensitive tests: `sheets.test.ts` (20 s limit), `combat-perf` (2 s bu
 
 - `integrate --e2e none`, `land --e2e none` or `release --finish --skip-e2e` on a change that touches `src/` or `tests/e2e/` (it is for docs and tooling only; the tool prints a loud line).
 - Raising a timeout, skipping or deleting a test, or marking one flaky.
+
+On GitHub's runners a failed e2e test is retried once (`playwright.config.ts`); one that passes then is printed as `FLAKY` and QA files a `bug` issue for it. That retry is no reason to loosen the test.
 - Stopping any of the owner's processes (the WoW client, his own `wow.export.exe`, his dev server). Other sessions' processes are not yours to stop either.
 
 Say in `notes.md` when a gate ran in an unusual way (fewer workers, a rerun), and why.

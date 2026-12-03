@@ -806,7 +806,7 @@ describe('the pipeline: a stage ends', () => {
 
   it('gives a failed QA one fix round, then blocks', () => {
     expect(onDone({ stage: 'qa', outcome: 'fail' }, 7, ['pipe:qa'])?.dispatch).toMatchObject({ stage: 'build', qaRound: 1, feedback: 'qa' });
-    const again = onDone({ stage: 'qa', outcome: 'fail', qaRound: 1 }, 7, ['pipe:qa']);
+    const again = onDone({ stage: 'qa', outcome: 'fail', qaRound: 2 }, 7, ['pipe:qa']);
     expect(again?.dispatch).toBeUndefined();
     expect(again?.add).toEqual([BLOCKED]);
   });
@@ -1147,7 +1147,7 @@ describe('the pipeline: QA', () => {
 
   it('sends red gates or a QA finding back to the builder once, and a pass to its landing', () => {
     expect(onDone({ stage: 'qa', outcome: 'fail' }, 114, ['pipe:qa'])?.dispatch).toMatchObject({ stage: 'build', feedback: 'qa', qaRound: 1 });
-    expect(onDone({ stage: 'qa', outcome: 'fail', qaRound: 1 }, 114, ['pipe:qa'])?.add).toEqual([BLOCKED]);
+    expect(onDone({ stage: 'qa', outcome: 'fail', qaRound: 2 }, 114, ['pipe:qa'])?.add).toEqual([BLOCKED]);
     expect(onDone({ stage: 'qa', outcome: 'pass' }, 114, ['pipe:qa'])?.add).toEqual(['pipe:land']);
     // The builder's fix round reads QA's report.
     const withQa: IssueText = { ...issue, comments: [...issue.comments, { id: '3', author: 'github-actions', body: `${mark('qa')}\nVERDICT: changes\nthe tab overflows` }] };

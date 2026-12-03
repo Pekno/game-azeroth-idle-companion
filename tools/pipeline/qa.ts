@@ -16,7 +16,9 @@
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { answerOf, gatedMark, handoffSteps, composeBrief, composeQaBrief, featureBranch, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
+import { flakyOfGate } from '../workflow/fanout.ts';
+import { postComment } from './comment.ts';
+import { answerOf, gatedMark, handoffSteps, composeBrief, composeQaBrief, featureBranch, flakySection, flakyTitle, latestMarked, personaOf, shotsOf, tail, verdictOf, withShots, workName } from './lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
 import { claudeAgent, homeDir, hosted, inputs, loadIssue, type MergeResult, mergeSection, mergeSide, must, npmLive, openWork, rebaseStopped, recordedWorktree, resolveRebase, run, stageFinish, worktreeOf } from './pc.ts';
 
@@ -119,8 +121,28 @@ if (gates.code !== 0 && rebaseStopped(worktree)) {
 }
 writeFileSync(gatesLog, `${gates.out}\n${gates.err}`);
 console.log(tail(gates.out, 3000));
+
+/** A `bug` issue for a flaky test, or a comment on the open one. Its failure never stops the stage: the report names the test anyway. */
+function fileFlaky(test: string): number | null {
+  if (!hosted()) return null;
+  const title = flakyTitle(test);
+  const seen = `Failed, then passed on a retry, in QA's gates of #${issue}.`;
+  const list = run('gh', ['issue', 'list', '--state', 'open', '--label', 'bug', '--limit', '500', '--json', 'number,title'], home);
+  if (list.code !== 0) return null;
+  const open = (JSON.parse(list.out) as { number: number; title: string }[]).find((i) => i.title === title);
+  if (open) {
+    postComment(open.number, seen, { cwd: home });
+    return open.number;
+  }
+  const made = run('gh', ['issue', 'create', '--title', title, '--label', 'bug', '--body', `${seen}\n\nFind why it is not stable: the test, or what it plays.`], home);
+  if (made.code !== 0) console.log(`No issue was filed for a flaky test: ${made.err.trim().slice(0, 200)}`);
+  const n = /\/issues\/(\d+)/.exec(made.out);
+  return n ? Number(n[1]) : null;
+}
+const flaky = flakyOfGate(gates.out);
+const flakyReport = flakySection(flaky, flaky.map(fileFlaky));
 if (gates.code !== 0) {
-  writeFileSync(handoff, `VERDICT: changes\nSUMMARY: The gates went red (\`integrate\` exit ${gates.code}), so nothing was looked at on screen.\n\n## The gates failed\n\`npm run integrate -- work/${work} --into ${branch}\` ended red (exit ${gates.code}). The end of its output:\n\n~~~~~\n${tail(`${gates.out}\n${gates.err}`, 6000)}\n~~~~~\n${merged ? mergeSection(merged) : ''}`);
+  writeFileSync(handoff, `VERDICT: changes\nSUMMARY: The gates went red (\`integrate\` exit ${gates.code}), so nothing was looked at on screen.\n\n## The gates failed\n\`npm run integrate -- work/${work} --into ${branch}\` ended red (exit ${gates.code}). The end of its output:\n\n~~~~~\n${tail(`${gates.out}\n${gates.err}`, 6000)}\n~~~~~\n${merged ? mergeSection(merged) : ''}${flakyReport}`);
   finish('fail');
 }
 at(issue, 1);
@@ -183,6 +205,11 @@ if (shots.length > 0) {
 // The merge agent's work is part of this stage's one report.
 if (merged) {
   report += mergeSection(merged);
+  writeFileSync(handoff, report);
+}
+
+if (flakyReport) {
+  report = `${report.trimEnd()}\n${flakyReport}`;
   writeFileSync(handoff, report);
 }
 
