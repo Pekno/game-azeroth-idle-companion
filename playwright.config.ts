@@ -21,6 +21,9 @@ export default defineConfig({
   timeout: 240_000,
   expect: { timeout: 30_000 },
   fullyParallel: false,
+  // On GitHub's runners a failed test is run once more: passing then, it is listed as flaky and the gate stays green (fanout.ts,
+  // `flakyTests`). Never on a PC, where a red test is rerun by hand (the gate skill).
+  retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,

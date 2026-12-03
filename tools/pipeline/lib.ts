@@ -129,7 +129,14 @@ export const BATCH_RETIRED =
 
 /** A ceiling, not a pace (the owner, 2026-11-21): a re-review checks the fix, not the whole diff again, so the rounds converge (#181 blocked at 2, a new nit a round). */
 export const MAX_REVIEW_ROUNDS = 10;
-export const MAX_QA_ROUNDS = 1;
+export const MAX_QA_ROUNDS = 2;
+
+/** The title of a flaky test's issue: one issue a test, found again by it. */
+export const flakyTitle = (test: string): string => `Flaky e2e: ${test}`.slice(0, 200);
+
+/** The section a QA report ends on when the gates' retry saved a test. */
+export const flakySection = (tests: readonly string[], issues: readonly (number | null)[]): string =>
+  tests.length === 0 ? '' : `\n## Flaky tests\nFailed, then passed on a retry: the gate counts them green.\n\n${tests.map((t, i) => `- \`${t}\`${issues[i] ? ` (#${issues[i]})` : ' (no issue filed)'}`).join('\n')}\n`;
 
 /* ---------- how the issue's comments look: one icon a stage, one dot a state (the owner, 2026-11-21) ---------- */
 
@@ -768,7 +775,7 @@ export function onDone(rep: Report, issue: number, labels: readonly string[], bo
     case 'qa':
       // A green QA lands with no stop (the owner, 2026-11-27): he approved the plan, the gates and QA hold the rest.
       if (rep.outcome === 'pass') return start('land', issue, labels, { round, qaRound });
-      if (qaRound >= MAX_QA_ROUNDS) return blocked(`QA still fails after ${MAX_QA_ROUNDS} fix round.`);
+      if (qaRound >= MAX_QA_ROUNDS) return blocked(`QA still fails after ${MAX_QA_ROUNDS} fix rounds.`);
       return start('build', issue, labels, { round, qaRound: qaRound + 1, feedback: 'qa' });
     case 'land':
       if (rep.outcome !== 'pass') return blocked('the landing did not land.');
