@@ -15,8 +15,10 @@ import type { Item } from './types.ts';
 
 /**
  * The chance a run meets each of the dungeon's patrols (by index in `patrols`): the run's one incident slot (CONFIG.dungeon.incidentPerRun)
- * lands on a fight of the route that can have an incident, uniformly, takes the patrol kind among that fight's kinds (the patrol, and a
- * disconnection on a boss; the group's traits, which add more, are not known here), and draws the patroller among those near the fight.
+ * lands on a fight of the route that has a kind to play (a boss always has one, the disconnection; a pack only with a patrol near it), uniformly,
+ * takes the patrol kind among that fight's kinds (the patrol, plus the disconnection on a boss), and draws the patroller among those near
+ * the fight, as planIncidents does. The group's traits (leeroy x3, AFK, gear), which add kinds on a pack and a boss, are not known here and
+ * left out: the odds are slightly over-counted when the group has them.
  * Only a patrol with a non-empty `near` can be met; the extra slots of a bad rank or a raid are not counted.
  */
 function patrolOdds(dj: DungeonDef): number[] {
@@ -25,13 +27,13 @@ function patrolOdds(dj: DungeonDef): number[] {
   const fights = dj.layout.route.filter((n) => (n.t === 'pack' || n.t === 'boss') && n.ref != null);
   const near = (n: (typeof fights)[number]) => patrols.flatMap((p, k) => (p.near.some((x) => x.t === n.t && x.ref === n.ref && x.yd <= reach) ? [k] : []));
   const nears = fights.map(near);
-  const open = nears.filter((ks) => ks.length > 0).length;
+  const open = fights.filter((n, j) => n.t === 'boss' || nears[j].length > 0).length;
   const odds = patrols.map(() => 0);
   if (!open) return odds;
   fights.forEach((n, j) => {
     const ks = nears[j];
     if (!ks.length) return;
-    const kinds = n.t === 'boss' ? 2 : 1;
+    const kinds = n.t === 'boss' ? 2 : 1; // the patrol, plus a boss's disconnection
     for (const k of ks) odds[k] += (CONFIG.dungeon.incidentPerRun / open / kinds) / ks.length;
   });
   return odds;

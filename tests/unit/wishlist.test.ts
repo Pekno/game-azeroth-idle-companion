@@ -105,7 +105,7 @@ describe('the wishlist', () => {
     // Every dungeon that drops the gloves, the likeliest first.
     expect(dropsOf(CONTENT, GLOVES.id!).map((x) => x.dungeon.id)).toEqual([UBRS, LBRS, STRAT]);
     // A pack rolls its kinds once per monster: the gloves are likelier in Blackrock's two halves than off Stratholme (0.2 a kill). The authored routes (issue #231) dropped the trash no step reaches, so the two Blackrock chances are lower than the automatic layouts' (0.899, 0.8022); the routes at their entry radius (2026-11-24) then trimmed lowered the lower half's again (0.5204 to 0.4334), so the upper half (0.4966) now comes first.
-    expect(dropsOf(CONTENT, GLOVES.id!).map((x) => x.chance)).toEqual([expect.closeTo(0.4252, 3), expect.closeTo(0.4162, 3), expect.closeTo(0.2, 4)]); // (0.4966 and 0.4334 until the 2026-12-02 re-import: Blackrock's two halves lost 2 and 4 packs to their real patrols, issue #37, whose drops the chance now counts, each patrol weighted by the chance a run meets it: 0.4202 and 0.4124 without them)
+    expect(dropsOf(CONTENT, GLOVES.id!).map((x) => x.chance)).toEqual([expect.closeTo(0.4239, 3), expect.closeTo(0.4151, 3), expect.closeTo(0.2, 4)]); // (0.4966 and 0.4334 until the 2026-12-02 re-import: Blackrock's two halves lost 2 and 4 packs to their real patrols, issue #37, whose drops the chance now counts, each patrol weighted by the chance a run meets it: 0.4202 and 0.4124 without them)
     const g = game();
     g.dispatch({ type: 'wish', item: BOOTS.id! });
     g.dispatch({ type: 'wish', item: HELM.id! });
