@@ -1,4 +1,5 @@
 import { BASE } from '../../src/content/index.ts';
+import { scriptSummonEntries } from './script-summons.ts';
 import { RACE_OF_CHR } from '../lib/races.ts';
 import type { School, LootRow, LootTable, MobDef, MobRank, MobShape, NodeDef, ObjectDef, QuestDef, QuestReward, QuestSummon, QuestText, ReputationDef, SupplyTier, World, WorldMap, ZoneDef } from '../../src/content/types.ts';
 import { durabilityKey } from '../../src/sim/items.ts';
@@ -2160,6 +2161,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     entries: [
       ...zones.flatMap((z) => [...z.mobs, ...(z.questMobs ?? [])].map((m) => entryOf(m.id))),
       ...questCreatures,
+      ...scriptSummonEntries(cfg.scriptSummons, new Set([...dj.dungeons, ...dj.raids].flatMap((d) => d.bosses.map((b) => entryOf(b.id)))), (e) => { const row = templates.get(e); return !!row && !!displayOf(row); }),
       ...[...dj.dungeons, ...dj.raids].flatMap((d) => [...d.bosses.map((b) => entryOf(b.id)), ...d.bosses.flatMap((b) => (b.adds ?? []).map((m) => entryOf(m.id))), ...[...d.packs, ...(d.patrols ?? [])].flatMap((p) => p.mobs.map((m) => entryOf(m.id)))]),
     ],
     of: { name: (entry, row) => creatureNames.get(entry) ?? ct.str(row, 'Name'), display: displayOf, looks: (r) => { const { display: _x, ...rest } = looksOf(r); return rest; } },
