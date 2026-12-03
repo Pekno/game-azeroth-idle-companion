@@ -280,6 +280,7 @@ const notes: string[] = [];
 const after = must('git rev-parse', git(['rev-parse', 'HEAD'], worktree));
 // A builder that made no commit: stop, unless its report says the step is already on the branch and the branch bears it out (#174).
 const noCommit = after === before;
+let doneNote = '';
 if (noCommit) {
   const report = existsSync(handoff) ? readFileSync(handoff, 'utf8') : null;
   const fork = git(['merge-base', 'HEAD', 'origin/main'], worktree);
@@ -295,7 +296,7 @@ if (noCommit) {
     mergeBaseKnown: mergeBase !== '',
   });
   if (!verdict.ok) stop(verdict.why);
-  else notes.push(`Step ${step?.n} was ticked with no commit of the builder's: it reports the step already on the branch (${verdict.reason.slice(0, 300)}). Verified: ${verdict.verified.join(', ')}, a clean tree, \`npm run check\`.`);
+  else doneNote = `it reports the step already on the branch (${verdict.reason.slice(0, 300)}). Verified: ${verdict.verified.join(', ')}, a clean tree, \`npm run check\`.`;
 }
 // `.pipeline/` is the pipeline's and gitignored: a force-added file there (the report) would leave every later gate on a dirty tree. Taken out of the index in a commit of the pipeline's own.
 const strayed = pipelineTracked(must('git ls-files', git(['ls-files', '.pipeline'], worktree)));
@@ -304,6 +305,11 @@ if (strayed.length > 0) {
   must('git commit', git(['commit', '-m', `Take .pipeline/ out of the branch\n\nThe builder committed ${strayed.join(', ')}; the folder is the pipeline's and is never committed.`], worktree));
   console.log(`Took out of the branch: ${strayed.join(', ')}.`);
   notes.push(`The builder committed ${strayed.map((f) => `\`${f}\``).join(', ')}, which belongs to the pipeline: taken out in a commit of the pipeline's own (\`git rm --cached\`).`);
+}
+if (doneNote) {
+  // HEAD moved after the decision only by the stage's own cleanup commit: then it is not « no commit ».
+  const moved = must('git rev-parse', git(['rev-parse', 'HEAD'], worktree)) !== after;
+  notes.push(`Step ${step?.n} was ticked ${moved ? "on the builder's report, with only the stage's cleanup commit" : "with no commit of the builder's"}: ${doneNote}`);
 }
 if (must('git status', git(['status', '--porcelain'], worktree)) !== '') stop('the builder left changes uncommitted in its worktree.');
 const check = npmLive('check (tsc, both configs)', ['run', 'check'], worktree, 15);
