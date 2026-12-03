@@ -16,6 +16,7 @@
 #csCreate{top:calc(var(--sh,648px) - 126px)}
 #csDelete{top:calc(var(--sh,648px) - 84px)}
 #csBack,#cback{left:24px;top:calc(var(--sh,648px) - 54px);width:170px}
+#csMenu{left:24px;top:calc(var(--sh,648px) - 138px);width:170px}
 #csNotes{left:24px;top:calc(var(--sh,648px) - 96px);width:170px}
 #csEnter,#cgo{left:calc(50% - 135px);top:calc(var(--sh,648px) - 62px);width:270px}
 .csrot{width:var(--rot-w);height:var(--rot-h);padding:0;border:0;background:var(--rot) 0 0/100% 100% no-repeat;image-rendering:pixelated;cursor:pointer;top:calc(var(--sh,648px) - 130px);left:calc(50% + 106px)}
@@ -27,6 +28,7 @@
 .csdlg{width:380px;align-items:stretch;gap:10px;padding:22px 20px 16px;font-size:14px;text-shadow:0 1px 0 #000}
 .csdlg p{margin:0;text-align:center}
 .csdlg .csname{color:#ffd100}
+.csdlg .csderr{color:#ff4040}
 .csdlg .geb{height:36px;width:100%}
 .csdbtn{display:flex;justify-content:center;gap:12px}
 .csdbtn .btn{min-width:110px}

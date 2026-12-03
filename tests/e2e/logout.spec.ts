@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { watchErrors, boot, awaySave, inZone, SHOTS, setSpeed, closeOpen } from './playthrough/fixture.ts';
+import { watchErrors, boot, skipLogin, awaySave, inZone, SHOTS, setSpeed, closeOpen } from './playthrough/fixture.ts';
 
 test('Déconnexion goes back to the character select without reloading the page, and the hero can enter again', async ({ page }) => {
   const errors = watchErrors(page);
@@ -67,5 +67,76 @@ test('Déconnexion goes back to the character select without reloading the page,
   await page.locator('#gmLogout').click();
   await expect(page.locator('#charselect')).toBeVisible({ timeout: 90_000 });
   expect(await page.evaluate(() => (window as any).__stay)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("the select's Escape menu resets the whole save, legacy keys included, to a first visit", async ({ page }) => {
+  const errors = watchErrors(page);
+  // Seeded by hand: `boot` with a storage would enter the world, and this test stays on the select.
+  const seed = {
+    'groupe-aleatoire-v4': { ...awaySave(0), name: 'Ancienne', level: 12 },
+    'groupe-aleatoire-v3': { ...awaySave(0), v: 3, name: 'Vieille' },
+  };
+  await page.addInitScript((items) => {
+    if (sessionStorage.getItem('e2e-seeded')) return;
+    localStorage.clear();
+    for (const [k, v] of Object.entries(items)) localStorage.setItem(k, JSON.stringify(v));
+    sessionStorage.setItem('e2e-seeded', '1');
+  }, seed);
+  await page.goto('/?seed=42');
+  await skipLogin(page);
+  await expect(page.locator('#charselect')).toBeVisible();
+  if (await page.locator('#notesVeil').isVisible()) await page.keyboard.press('Escape');
+  await expect(page.locator('.csrow')).toHaveCount(1);
+
+  // Escape opens the menu and does not go back to the login; a second one closes it.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#csMenuVeil')).toBeVisible();
+  await expect(page.locator('#login')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/select-menu.png` });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#csMenuVeil')).toHaveCount(0);
+  await expect(page.locator('#charselect')).toBeVisible();
+  // The visible entry point.
+  await page.locator('#csMenu').click();
+  await expect(page.locator('#csMenuVeil')).toBeVisible();
+
+  // The confirmation guards the reset.
+  await page.locator('#csmReset').click();
+  await expect(page.locator('#csResetDialog')).toBeVisible();
+  await expect(page.locator('#csResetGo')).toBeDisabled();
+  await page.locator('#csResetInput').press('Enter');
+  await expect(page.locator('#csResetDialog')).toBeVisible();
+  await expect(page.locator('.csrow')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#csMenuVeil')).toBeVisible();
+  await expect(page.locator('#csResetDialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#csMenuVeil')).toHaveCount(0);
+  await expect(page.locator('#charselect')).toBeVisible();
+  await expect(page.locator('.csrow')).toHaveCount(1);
+
+  // The reset itself.
+  await page.keyboard.press('Escape');
+  await page.locator('#csmReset').click();
+  await page.locator('#csResetInput').fill('supprim');
+  await expect(page.locator('#csResetGo')).toBeDisabled();
+  await page.locator('#csResetInput').fill('SUPPRIMER');
+  await expect(page.locator('#csResetGo')).toBeEnabled();
+  await page.screenshot({ path: `${SHOTS}/select-reset.png` });
+  await page.locator('#csResetGo').click();
+  await expect(page.locator('#create')).toBeVisible();
+  await expect(page.locator('#charselect')).toHaveCount(0);
+
+  // Every key is gone, and a reload is a first visit.
+  const left = await page.evaluate(() =>
+    ['azeroth-idle-v5', 'groupe-aleatoire-v1', 'groupe-aleatoire-v2', 'groupe-aleatoire-v3', 'groupe-aleatoire-v4', 'groupe-aleatoire-v5']
+      .filter((k) => localStorage.getItem(k) !== null));
+  expect(left).toEqual([]);
+  await page.reload();
+  await skipLogin(page);
+  await expect(page.locator('#create')).toBeVisible();
+  await expect(page.locator('#charselect')).toHaveCount(0);
+  await expect(page.locator('.offl')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
