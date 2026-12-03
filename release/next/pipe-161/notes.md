@@ -28,3 +28,4 @@ Closes #161
 
 - Per-hero class tips (talents, spells).
 - The client's `tutorialframe` art is not used: it would need a mapping in `tools/lib/ui-spec.ts` and a `client:pixelize` on the owner's machine.
+- A flake seen once at the gate: `alchemy.spec.ts` expects a fresh 1 h elixir to read « 1 h » or « 59 m », but `timeText` rounds up, so its first second can read « 60 m ». Not touched here; to file as its own issue.
