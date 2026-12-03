@@ -1176,7 +1176,8 @@ export interface CutInput {
  */
 export function localPending(fragments: readonly Fragment[]): string[] {
   const re = /\(local\)[^\n]*\b(?:pending|not done|still due)\b|\b(?:pending|not done|still due)\b[^\n]*\(local\)/i;
-  return fragments.filter((f) => re.test(f.notes)).map((f) => f.name);
+  const done = /\b(?:nothing|no\s+\w+)\s+(?:pending|still due)\b/gi;
+  return fragments.filter((f) => re.test(f.notes.replace(done, ''))).map((f) => f.name);
 }
 
 /** The reasons a cut may not start (empty: it may), in the order they are told. */
