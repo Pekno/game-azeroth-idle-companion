@@ -693,6 +693,8 @@ export interface Fight {
   encounterAt(at: number, key: number, unit: Unit): void;
   /** Every unit's threat on the foe `foe` goes to 0 (CMaNGOS DoResetThreat, modifyAllThreatPercent(-100)); the foe picks its victim again. */
   wipeThreat(foe: Unit): void;
+  /** `unit`'s threat on `foe` changes by `pct` percent (CMaNGOS modifyThreatPercent; -100 clears it), the foe picks its victim again. */
+  scaleThreat(foe: Unit, unit: Unit, pct: number): void;
   /**
    * Sets `u`'s life to `hp` (kept to its maximum) with no blow: a script's link between bosses (the Twins' shared life), a Full Heal.
    * At 0 or under the unit falls, `by` its killer (no record of a blow; the 'kill' record names `by`).

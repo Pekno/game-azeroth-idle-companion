@@ -104,6 +104,7 @@ export const raid = {
     { name: 'Garr', bosses: ['npc:12057'], script: 'garr', loot: 'each' },
     { name: 'Majordomo Executus', bosses: ['npc:12018'], script: 'majordomo', loot: 'each' },
     { name: 'Onyxia', bosses: ['npc:10184'], script: 'onyxia', loot: 'each' },
+    { name: 'Ragnaros', bosses: ['npc:11502'], script: 'ragnaros', loot: 'each' },
     { name: 'Nefarian', bosses: ['npc:11583'], script: 'nefarian', loot: 'each' },
     { name: 'Grand Widow Faerlina', bosses: ['npc:15953'], script: 'faerlina', loot: 'each' },
     { name: 'Instructor Razuvious', bosses: ['npc:16061'], script: 'razuvious', loot: 'each' },
@@ -122,6 +123,12 @@ export const raid = {
    * - `breathFail`: the chance, at mastery 0, that a player is in the line of the Breath (falling linearly to 0 at mastery 100, as sapphiron.hideFail).
    */
   onyxia: { breathFail: 0.2 },
+  /**
+   * Ragnaros (issue #200, boss-scripts/ragnaros.ts): Might of Ragnaros is played as a threat drop (#32, the owner, 2026-11-30), on the player with the most mana
+   * (the owner's rule: the script's own pick is a random mana user).
+   * - `mightThreatPct`: the change of that player's threat on him, in percent (CMaNGOS modifyThreatPercent; -100 clears it).
+   */
+  ragnaros: { mightThreatPct: -100 },
   /**
    * Naxxramas's three scripted encounters (2026-11-25, « Naxxramas's mechanics are scripted from CMaNGOS », boss-scripts/thaddius.ts, loatheb.ts, sapphiron.ts):
    * the numbers the fight has no position to read, each one a share that a person's `mastery` (0..100, 50 for a unit with none) lowers, linearly to nothing at 100.

@@ -180,7 +180,7 @@ The committed refs:
 - **The note's older sections quote old numbers** (51 h climb, 21 % XP share, wipes per run of v19–v21). Prefer a ref.
 - **Reputation hours are extrapolated**: the old `rep` block read 3 h of quests and extrapolated; the 48 h `reputation` block reads Exalted with Argent Dawn in 17.4 h in dungeons and 70.1 h (extrapolated) in Eastern Plaguelands, the Thorium 169 h (extrapolated) with mining and turn-ins, in ref v124 (the v110 note said 18.5, 64.6 and 630 h; see « Reputation, the epic mount, rares and bags »).
 - **A climb that reaches the 300 h cap is a stuck rule, not a result**: look for a loop (as in v121) before reading the hours.
-
+- **`CONFIG.raid.ragnaros.mightThreatPct`** (-100, #200, on #32's decision): Might of Ragnaros's threat drop on the player with the most mana (-100 clears it, CMaNGOS modifyThreatPercent); nothing is tuned for the harder fight.
 - **`CONFIG.raid.onyxia.breathFail`** (0.2, #32, 2026-11-30): the chance at Maitrise 0 that a player is in the line of Onyxia's Breath, linear to nothing at 100, next to Sapphiron's `naxx.sapphiron.hideFail`: a stand-in for the positions the fight lacks, kept as measured (nothing is tuned for the harder fight).
 
 ## The guild calendar's numbers (`config/calendar.ts`, #7)
