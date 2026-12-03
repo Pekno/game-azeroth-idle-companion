@@ -187,7 +187,8 @@ describe('the length of the break', () => {
     // No healer keeps today's length: the foodless hero waits on the natural rest alone.
     const natural = ((99.5 - CONFIG.dungeon.rezAt) / CONFIG.zone.rest.natural) * 1000;
     expect(Math.abs(out.aloneNone - natural)).toBeLessThan(0.15 * natural + 2000);
-    expect(out.healNone).toBeLessThanOrEqual(out.aloneNone);
+    // A healer pays its own mana and drinks it back, and the partners eat from their own stock (#16): a break with a healer can run a little longer than a foodless hero's alone (14.5 s against 12.4 s measured), no more.
+    expect(out.healNone).toBeLessThanOrEqual(out.aloneNone + 2500);
   });
 
   it('a break between two pulls from 60 %', () => {
