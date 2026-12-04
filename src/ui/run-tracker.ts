@@ -39,8 +39,8 @@ function runTrackerTips(g: Game, r: Run) {
     pack: 'Les monstres d’un pack se combattent par vagues, et chaque tank en prend un. Après un wipe, ceux qui sont tombés le restent et les vagues suivantes sont plus petites.',
     rest: `Après un wipe, tout le ${who} se relève à ${CONFIG.dungeon.rezAt} %, et personne ne repart avant d’avoir fait le plein de vie et de mana.`,
     wipes: rr
-      ? `Un wipe : tout le raid est à terre, et ton équipement s’use comme à une mort. ${CONFIG.raid.tries} wipes sur un même boss, ou ${CONFIG.dungeon.tries} sur un même pack, arrêtent le raid pour la semaine ; les boss vaincus le restent.`
-      : `Un wipe : tout le groupe est à terre, et ton équipement s’use comme à une mort. ${CONFIG.dungeon.tries} wipes d’affilée sur un même combat et le groupe renonce : pas de coffre, pas de prime, et pas de malus de déserteur.`,
+      ? `Un wipe : tout le raid est à terre, l’esprit se libère (bouton ou compte à rebours), et ton équipement s’use comme à une mort. ${CONFIG.raid.tries} wipes sur un même boss, ou ${CONFIG.dungeon.tries} sur un même pack, arrêtent le raid pour la semaine ; les boss vaincus le restent.`
+      : `Un wipe : tout le groupe est à terre, l’esprit se libère (bouton ou compte à rebours), et ton équipement s’use comme à une mort. ${CONFIG.dungeon.tries} wipes d’affilée sur un même combat et le groupe renonce : pas de coffre, pas de prime, et pas de malus de déserteur.`,
     readiness: rr ? `La part des places tenues par ta guilde à l’équipement conseillé, au lancement du raid (un tank compte triple, un soigneur double). Ici, ${rr.readiness.guild} de ta guilde et ${n} inconnu${n > 1 ? 's' : ''}.${unknown} C’est un repère : le combat ne lit pas ce score, mais l’équipement et le rôle de chacun.` : '',
     rule: rr ? `${lootRuleTip(rr.rule)} La règle se choisit dans le panneau Raid de la guilde.` : '',
     patience: `La patience du ${who}, de 0 à 100. Sous ${P.patience.voteBelow}, il vote pour t’exclure.${rr ? '' : ` Un Besoin abusif la fait baisser, laisser un objet à qui en a besoin la fait remonter.`}`,

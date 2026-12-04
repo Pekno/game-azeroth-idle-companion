@@ -193,7 +193,7 @@ function fight(c: Content): HelpSection {
       },
       {
         head: 'La mort',
-        body: `Après un combat gagné, un soigneur du groupe relève les morts un par un, ${Z.death.rezCastMs / 1000} s chacun, à ${pct(Z.death.rezAt)} de vie. Ce n’est un wipe que si plus personne ne tient debout : les fantômes courent alors jusqu’à leur corps. Tu ne perds pas d’XP, mais ton équipement s’use de ${pc(CONFIG.wear.death)}.`,
+        body: `Quand ton héros tombe, il reste étendu ${Z.death.lieMs / 1000} s, puis la fenêtre « Libérer l’esprit » s’ouvre avec un compte à rebours de ${Z.death.releaseMs / 1000} s : clique pour partir en fantôme tout de suite, sinon l’esprit se libère seul. « Récapitulatif » liste les derniers coups reçus. Après un combat gagné, un soigneur du groupe relève les morts un par un, ${Z.death.rezCastMs / 1000} s chacun, à ${pct(Z.death.rezAt)} de vie ; pendant son incantation, tu peux l’attendre ou libérer ton esprit. Ce n’est un wipe que si plus personne ne tient debout : les fantômes courent alors jusqu’à leur corps. Tu ne perds pas d’XP, mais ton équipement s’use de ${pc(CONFIG.wear.death)}.`,
       },
       { head: '', body: `Exemple : le tank tombe mais le groupe gagne le combat. Son soigneur le relève à ${pct(Z.death.rezAt)} de vie. Sans soigneur, le groupe attend que le fantôme du tank ait couru jusqu’à son corps.` },
       {
