@@ -70,7 +70,7 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await expect(page.locator('#tip')).not.toContainText('Prix de vente');
   await page.screenshot({ path: `${SHOTS}/04-dungeon-inspect.png` });
   // The Talents tab under the frame: their build, read-only, with the talent tooltip on hover.
-  await expect(inspect.locator('.cstats .cs')).toHaveCount(12);
+  await expect(inspect.locator('.cstats .cs')).toHaveCount(13);
   await inspect.locator('[data-itab="talents"]').click();
   await expect(inspect.locator('.ttree')).toBeVisible();
   await expect(inspect.locator('.tpts')).toContainText('Talents :');
