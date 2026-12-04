@@ -1528,6 +1528,8 @@ export interface ClimbSeed {
   roster: number[];
   /** By bracket (BRACKETS' rows): what the road's enemy players cost and gave (CONFIG.pvp), and the minutes the hero spent in the bracket. */
   pvp: PvpBracket[];
+  /** The hero's JcJ Maîtrise (CONFIG.mastery) at the end of the run. */
+  pvpMastery: number;
   /** What the hero wore when each of DOLL_LEVELS came. */
   doll: Record<number, DollAt>;
   /** With professions: the skill of each when every tenth level came. */
@@ -1753,7 +1755,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // The bracket the climb ended in (60 reached, or the cap): its quests left too.
   const last = bracket(g.player.level);
   if (!left[last]) left[last] = questsLeftIn(g, BRACKETS[last][0], BRACKETS[last][1]);
-  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, doll, skills, nodes, side: g.hero.race.faction, xp, quests, homes, left, runs, stuck, brokeNights };
+  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, homes, left, runs, stuck, brokeNights };
 }
 
 /**
@@ -1798,6 +1800,7 @@ export function climbAgg(seeds: ClimbSeed[]) {
     mountAt: seeds.map((x) => x.bought),
     roster: seeds.map((x) => x.roster),
     pvp: seeds.map((x) => x.pvp),
+    pvpMastery: seeds.map((x) => x.pvpMastery),
     earned: seeds.map((x) => x.sinks.map((b) => b.earned)),
     skills: seeds.map((x) => x.skills),
     nodes: seeds.map((x) => x.nodes),

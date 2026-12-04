@@ -1942,6 +1942,7 @@ export const BLOCKS: BlockDef[] = [
             out.metric('pvp.climb.fightShare', 'The climb: share of the time in a PvP fight', share((x) => x.fightS), { unit: 'share', col: 'time in fights', headline: true });
             out.metric('pvp.climb.ghostShare', 'The climb: share of the time in a ghost run after a PvP death', share((x) => x.ghostS), { unit: 'share', col: 'time as a ghost', headline: true });
             out.metric('pvp.climb.steps', 'The climb: PvP steps', tot((x) => x.fights), { col: 'PvP steps' });
+            out.metric('pvp.climb.pvpMastery', 'The climb: the hero\'s JcJ Maîtrise at the end', sim.pvpMastery, { col: 'JcJ Maîtrise' });
             out.metric('pvp.climb.deaths', 'The climb: deaths to players', tot((x) => x.deaths), { col: 'deaths' });
             out.metric('pvp.climb.hk', 'The climb: honorable kills', tot((x) => x.hk), { col: 'honorable kills' });
           });
