@@ -73,3 +73,5 @@ Tips are off for a session, unsaved, when the URL says `?tips=0`, or when `navig
 ## Returning players
 
 A roster saved without `tipsSeen` is seeded from what its heroes' saves prove (`provenTips`: level, statistics, professions); every window hint counts as seen once any hero is past level 1, as no save proves a window was opened. A returning player gets no flood.
+
+**The death tip and the release popup** (issue #224): the first-death modal waits on `mourning(game)` (`tipsCalm` in `ui/app.ts`), so it opens after the release, never over the popup, and still opens when the death was released away or in a hidden tab.

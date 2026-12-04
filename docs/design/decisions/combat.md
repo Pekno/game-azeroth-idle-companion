@@ -220,6 +220,13 @@ Part of the design docs (docs/design.md).
   Death punishes more: the way back to the body is slower (issue #68), and a healer who survives the fight resurrects the dead in place instead, at Classic's price: a 10 s cast a body, one at a time (Resurrection, Redemption and Ancestral Spirit; it was 1.5 s for all at once), `rezAt` 50 %, flat (no mana, no mastery). The druid's out-of-combat rez is the owner's difference with Classic, kept. No cap (`min(rezCastMs, ghostRunMs)` would be an invented gate) and no ×1.25 ghost speed (#68 decided the walking pace).
   11 Nov 2026 (issue #20 of the earlier repository, #6 here), built 30 Nov 2026 (the Game Designer on autopilot approved the plan).
   « having to play with a Healer would be nice because instead of releasing comming back to your body, you can just be resurected in place if the healer survives ».
+- The death waits on the player: a release-spirit popup, then the ghost run (issue #224, the owner, 2026-12-04: « add more time to your death animation, instead of just respawning as a ghost instantly, have the popup asking to release spirit … with proper timer so the user can click on the button or check the death recap »; the Game Designer on autopilot approved the plan).
+  - The hero lies dead 2 s, then a 15 s game-time countdown runs and the spirit is released by itself at its end. Classic's is about 6 min: a departure, for an idle game's pace (the countdown keeps running while the recap is open).
+  - The death recap (the last 10 hits: who, which spell, how much, life left) is retail's feature, asked by the owner; Classic has none, so it carries no invented data: it is read from the fight's own records.
+  - A dungeon or raid wipe uses the same single beat (`deadMs` retired): one ghost for the group, so the group waits on the hero's release.
+  - A healer raising the hero shows its cast and never releases by itself; « Libérer l'esprit » still works there.
+  - A hidden tab releases at once, and so does the autopilot (away, headless, balance): « an idle game never stalls », and the climb pays one tick, not the 17 s a watching player pays.
+  - The popup sits in the client's StaticPopup slot (top centre), the recap pane below it, off the quest tracker.
 - A fleeing monster may come back with reinforcements, by chance: positions are not modelled, so a roll decides whether it returns with none, one or more monsters.
   A fleer killed before it leaves the visible battlefield rolls nothing: the time it takes to walk off screen is the window to kill it.
   The Warlock's Fear comes after, on top of it.
