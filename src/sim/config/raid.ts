@@ -106,6 +106,7 @@ export const raid = {
     { name: 'Onyxia', bosses: ['npc:10184'], script: 'onyxia', loot: 'each' },
     { name: 'Ragnaros', bosses: ['npc:11502'], script: 'ragnaros', loot: 'each' },
     { name: 'Nefarian', bosses: ['npc:11583'], script: 'nefarian', loot: 'each' },
+    { name: 'Firemaw', bosses: ['npc:11983'], script: 'firemaw', loot: 'each' },
     { name: 'Grand Widow Faerlina', bosses: ['npc:15953'], script: 'faerlina', loot: 'each' },
     { name: 'Instructor Razuvious', bosses: ['npc:16061'], script: 'razuvious', loot: 'each' },
     { name: 'Patchwerk', bosses: ['npc:16028'], script: 'patchwerk', loot: 'each' },
@@ -129,6 +130,14 @@ export const raid = {
    * - `mightThreatPct`: the change of that player's threat on him, in percent (CMaNGOS modifyThreatPercent; -100 clears it).
    */
   ragnaros: { mightThreatPct: -100 },
+  /**
+   * Firemaw (issue #76, the owner, 2026-12-03, option A: the tanks swap; line of sight is not built, boss-scripts/firemaw.ts):
+   * - `swapAt`: the holder's Flame Buffet stacks at which it hands Firemaw over (Classic's raids swapped at a few stacks);
+   * - `tanks`: how many of the raid's tanks take turns, the holder and the spares.
+   * Kept at 5 / 3 after the `bosses` block measured 5/3, 3/3, 3/4 and 4/4 (2026-12-04): none moved Firemaw's wins (0/5 at mastery 50, skilled 1/5 against 0/5 for
+   * 3/3), and the smaller thresholds only lengthened the fights (+10 to +25 %); the wall left is probably the raid's own stacks, which a tank swap does not answer (no fight log was read: unverified).
+   */
+  firemaw: { swapAt: 5, tanks: 3 },
   /**
    * Naxxramas's three scripted encounters (2026-11-25, « Naxxramas's mechanics are scripted from CMaNGOS », boss-scripts/thaddius.ts, loatheb.ts, sapphiron.ts):
    * the numbers the fight has no position to read, each one a share that a person's `mastery` (0..100, 50 for a unit with none) lowers, linearly to nothing at 100.

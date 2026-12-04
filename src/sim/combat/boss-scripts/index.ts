@@ -1,6 +1,7 @@
 import type { School, SpellDef } from '../../../content/types.ts';
 import type { Fight, Unit } from '../types.ts';
 import { FAERLINA } from './faerlina.ts';
+import { FIREMAW } from './firemaw.ts';
 import { GARR } from './garr.ts';
 import { GOTHIK } from './gothik.ts';
 import { HORSEMEN } from './horsemen.ts';
@@ -103,7 +104,7 @@ function merge(...maps: Array<Record<string, BossScript>>): Record<string, BossS
 }
 
 /** Every encounter script by its id (CONFIG.raid.encounters[].script). */
-export const BOSS_SCRIPTS: Record<string, BossScript> = merge(TWINS, TRIO, HORSEMEN, GARR, MAJORDOMO, NEFARIAN, ONYXIA, OSSIRIAN, FAERLINA, VISCIDUS, PATCHWERK, RAZUVIOUS, THADDIUS, LOATHEB, SAPPHIRON, KELTHUZAD, GOTHIK, NOTH, RAGNAROS);
+export const BOSS_SCRIPTS: Record<string, BossScript> = merge(TWINS, TRIO, HORSEMEN, GARR, MAJORDOMO, NEFARIAN, ONYXIA, OSSIRIAN, FAERLINA, VISCIDUS, PATCHWERK, RAZUVIOUS, THADDIUS, LOATHEB, SAPPHIRON, KELTHUZAD, GOTHIK, NOTH, RAGNAROS, FIREMAW);
 
 /** The script of an id; throws for an unknown one (a config that names a script nobody wrote). */
 export function bossScript(id: string): BossScript {
