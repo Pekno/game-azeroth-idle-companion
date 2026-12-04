@@ -184,6 +184,8 @@ export interface ZoneFight {
   pvpPets?: ReturnType<typeof enemyPets>;
   /** A PvP fight's honorable kills so far (the enemies killed who weren't gray to the hero). */
   honor?: number;
+  /** The honor those kills paid, summed. */
+  honorPts?: number;
   /** Level rolled for this encounter (a PvP fight: the highest of the enemies'). */
   level: number;
   rank: MobRank;

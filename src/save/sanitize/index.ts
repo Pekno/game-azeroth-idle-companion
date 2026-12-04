@@ -10,6 +10,7 @@ import { sanitizeDummy } from './dummy.ts';
 import { sanitizeFactions } from './factions.ts';
 import { sanitizeCompanion, sanitizeGuild } from './guild.ts';
 import { sanitizeHabit } from './habit.ts';
+import { sanitizeHonor } from './honor.ts';
 import { sanitizeIdentity } from './identity.ts';
 import { sanitizeJournal } from './journal.ts';
 import { sanitizeLoot } from './loot.ts';
@@ -64,6 +65,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeCalendar(c),
     ...sanitizeDummy(c),
     ...sanitizeHabit(c),
+    ...sanitizeHonor(c),
     ...sanitizeTalents(c),
     ...sanitizeOuting(c),
   };

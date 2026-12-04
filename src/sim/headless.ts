@@ -82,6 +82,8 @@ export interface PilotOptions {
    * script runs several weeks with a shorter one).
    */
   raid?: { id?: string; weekMs?: number };
+  /** The honor week: send `week` with the game time over `weekMs` (CONFIG.raid.weekMs by default) whenever it differs from the saved one. Off by default (the climb); the offline pilot never sets it. */
+  week?: { weekMs?: number };
   /**
    * At the faction's emissary, whenever the Town window is open: buy the raids' attunements (CONFIG.reputation.attune) as soon as the standing
    * and the gold allow. Without it a raid behind a door is skipped silently (raidBlock refuses), and so is the `raid` option for it.
@@ -398,6 +400,10 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
     if (o.turnIns && g.zone.shop) turnInPilot(g, send);
     if (o.away && g.zone.shop && g.player.craftQueue.length) send({ type: 'closeShop' });
     if (g.zone.shop && o.shop === 'close') send({ type: 'closeShop' });
+    if (o.week) {
+      const wk = gameWeek(g.time, o.week.weekMs);
+      if (wk !== g.player.honor.week) send({ type: 'week', weekId: wk });
+    }
     if (o.raid && !g.queue) {
       const wk = gameWeek(g.time, o.raid.weekMs);
       const raid = o.raid.id ? g.content.raids.find((x) => x.id === o.raid!.id) : nextRaid(g, wk);

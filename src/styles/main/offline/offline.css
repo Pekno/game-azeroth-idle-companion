@@ -12,3 +12,4 @@
 .offl .ohl{display:grid;gap:3px;font-size:13px;color:var(--gold);margin-top:4px}
 .offl .obest{cursor:help}
 .offl .stats .onw{white-space:nowrap}
+.offl .ohonor{color:var(--gold)}

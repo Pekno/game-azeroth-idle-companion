@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
 import { morphDisplays } from '../../src/content/displays.ts';
-import { enemyFormOf, fightSpec, formOf, tradePose, lyingFrame, mateSpec } from '../../src/render/actor.ts';
+import { guildPlate, enemyFormOf, fightSpec, formOf, tradePose, lyingFrame, mateSpec } from '../../src/render/actor.ts';
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import type { FightFrame, FightIn, FoeAct } from '../../src/render/combat.ts';
 import type { CombatRecord } from '../../src/sim/combat/types.ts';
@@ -18,6 +18,8 @@ import type { Mate } from '../../src/sim/types.ts';
 import { Choreo, pvpMode } from '../../src/render/combat.ts';
 import { FLED_MS, leaveBehind, newWalk, pvpPose, stepWalk } from '../../src/render/walk.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { heroRank, personRank, rankTitle } from '../../src/sim/honor.ts';
+import { heroSide } from '../../src/sim/loot-conditions.ts';
 import { Game } from '../../src/sim/game.ts';
 import { autopilot } from '../../src/sim/headless.ts';
 import { canPlay, otherSide } from '../../src/sim/hero.ts';
@@ -419,5 +421,24 @@ describe('a member’s Blizzard is one storm too', () => {
       for (const a of fr.areas) ids.add(a.id);
     }
     expect(ids.size).toBe(1);
+  });
+});
+
+describe('the rank title on a plate', () => {
+  const g = hero(9, ELWYNN, 60);
+  const mate = (name: string): Mate => ({ name, cls: 'Guerrier', level: 60 }) as unknown as Mate;
+  const names = Array.from({ length: 400 }, (_, i) => `Joueur${i}`);
+  it('a person whose name gives a rank has a titled plate, one without has none', () => {
+    const ranked = names.find((n) => personRank(n, 60) > 0)!;
+    const bare = names.find((n) => personRank(n, 60) === 0)!;
+    expect(guildPlate(g, mate(ranked)).title).toBe(rankTitle(heroSide(g), personRank(ranked, 60)));
+    expect(guildPlate(g, mate(bare)).title).toBeUndefined();
+  });
+  it('the hero’s plate carries their own rank', () => {
+    const me = { ...mate('Moi'), me: true } as Mate;
+    expect(guildPlate(g, me).title).toBeUndefined();
+    g.player.honor.rp = 5000;
+    expect(guildPlate(g, me).title).toBe(rankTitle(heroSide(g), heroRank(g.player)));
+    expect(guildPlate(g, me).title).toBeTruthy();
   });
 });

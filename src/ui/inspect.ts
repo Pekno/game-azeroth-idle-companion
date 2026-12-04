@@ -24,6 +24,8 @@ import { DOLL_SLOTS } from '../sim/types.ts';
 import { dollSlot } from './character.ts';
 import { contactMate } from './profile.ts';
 import { traitTags } from './overlays.ts';
+import { personRank, rankTitle } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
 import { frameArt, frameTitle, frameX, ringImg, setFramed } from './frame.ts';
 import { $, artImg, at, esc, frameImg, FRAME_K, gsColor, masteryShown, modelSprite, POWER_NAME, RL } from './kit.ts';
 import { hideTip, placeTip, tipHTML } from './tooltip.ts';
@@ -44,6 +46,8 @@ import { onLifeEnd } from './life.ts';
 /** Everything the window needs to know of someone. */
 interface Person {
   name: string;
+  /** Their honor rank's title (« Sergeant »), none without a rank. */
+  title?: string;
   cls: ClassId;
   race: string;
   gender: Gender;
@@ -82,6 +86,12 @@ const memberTag = (g: Game): string => (g.player.guild.founded ? 'Membre de ta g
 
 /** Someone by name: in the group (a pet, the hero and those who left are nobody), else a member of the hero's. */
 function personOf(g: Game, name: string): Person | null {
+  const p = personBare(g, name);
+  if (p) p.title = rankTitle(heroSide(g), personRank(p.name, p.level)) || undefined;
+  return p;
+}
+
+function personBare(g: Game, name: string): Person | null {
   const m = groupOf(g).find((x) => x.name === name && !x.me && !x.pet && !x.gone);
   if (m) {
     const tag = m.guild ? memberTag(g) : '';
@@ -153,7 +163,7 @@ function inspectFramed(app: App, p: Person, build: Build): string {
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, esc(p.name)) +
+    frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
     frameX('data-inspect-close aria-label="Fermer"', A.close) +
     `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(className(g.content, p.cls, p.gender))}</span>&nbsp;${race ? esc(raceName(race, p.gender).toLowerCase()) : ''} de niveau ${p.level}</div>` +
     slots +
@@ -184,7 +194,7 @@ function talentsFramed(app: App, p: Person, build: Build): string {
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, esc(p.name)) +
+    frameTitle(A.title, esc(p.title ? `${p.title} ${p.name}` : p.name)) +
     frameX('data-inspect-close aria-label="Fermer"', A.close) +
     tree +
     `<div class="ttabs" role="tablist" style="left:${A.tree[0] * FRAME_K}px;top:calc(${A.tree[1] * FRAME_K}px - var(--ttab-h) + 4px);width:${A.tree[2] * FRAME_K}px">${build.tabs.map(top).join('')}</div>` +
@@ -227,7 +237,7 @@ export function refreshInspect(app: App): void {
   }
   const build = personBuild(app.game.content, p);
   const tree = page === 'talents' ? shownTree(build)?.id : 0;
-  const sig = `${page}|${tree}|${p.name}|${p.level}|${p.tag}|${p.guild}|${p.mastery}|${p.pvpMastery}|${p.known.length}|${DOLL_SLOTS.map((k) => p.gear[k] ?? '').join(',')}`;
+  const sig = `${page}|${tree}|${p.title}|${p.name}|${p.level}|${p.tag}|${p.guild}|${p.mastery}|${p.pvpMastery}|${p.known.length}|${DOLL_SLOTS.map((k) => p.gear[k] ?? '').join(',')}`;
   if (sig === drawn) return;
   drawn = sig;
   const el = $('wInspect');

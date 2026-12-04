@@ -25,6 +25,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Change, SimEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { beginCatchUp, catchUpBlock, endCatchUp, type OfflineReport } from '../sim/offline.ts';
+import { thisWeek } from './raid.ts';
 import { bagFull } from '../sim/player.ts';
 import { money } from '../sim/text.ts';
 import { toastAch } from './ach-toast.ts';
@@ -70,7 +71,9 @@ import { renderTown, updateTownBar } from './town.ts';
 import { updateTradeBar } from './trade.ts';
 import { closeConfirm } from './confirm.ts';
 import { closeItemCard, initItemCard } from './item-card.ts';
-import { hideTip } from './tooltip.ts';
+import { hideTip, placeTip } from './tooltip.ts';
+import { heroRank, titled } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
 import type { App, UiState, ViewState, WinId } from './types.ts';
 import { initSheetTips } from './sheet-tips.ts';
 import { bindInspect, inspectOpen, refreshInspect } from './inspect.ts';
@@ -119,6 +122,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     recruitSel: null,
     recruitSort: null,
     advTab: 'rules',
+    charTab: 'doll',
     achTab: 'ach',
     achView: 'sum',
     achStat: 'perso',
@@ -312,7 +316,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     flush();
     const block = catchUpBlock(game, away);
     if (block === 'dungeon') appendChat(['Ton groupe t’a attendu : pas de rattrapage pendant un donjon ou un raid.'], 'faint');
-    const run = block ? null : beginCatchUp(game, away, { since: Date.now() - away });
+    const run = block ? null : beginCatchUp(game, away, { since: Date.now() - away, weekId: thisWeek() });
     if (!run) return null;
     const zoneWas = game.player.zone;
     busy = true;
@@ -367,6 +371,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('guild') && ui.win === 'wGuild' && document.activeElement?.id !== 'gname' && !document.activeElement?.classList.contains('gnote')) renderWin(app, 'wGuild');
     // The raid tab's readiness follows who is online.
     if (ch.has('guild') && ui.win === 'wLfg' && ui.cat === 'raid') renderWin(app, 'wLfg');
+    if (ch.has('honor') && ui.win === 'wChar') renderWin(app, 'wChar');
     if (ch.has('lootLog') && ui.win === 'wAdv' && ui.advTab === 'loot') renderWin(app, 'wAdv');
     if (ch.has('achievements') && ui.win === 'wAch') renderWin(app, 'wAch');
     if (ch.has('queue')) {
@@ -956,6 +961,13 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   $<HTMLImageElement>('upor').src = heroFace(content, p);
   $('uname').textContent = p.name;
   $('uname').style.color = col;
+  // The rank's title, as the tooltip of the hero's name (none without a rank).
+  const uname = $('uname');
+  uname.addEventListener('mouseover', () => {
+    const rank = heroRank(game.player);
+    if (rank > 0) placeTip(`<b>${esc(titled(heroSide(game), rank, game.player.name))}</b>`, uname);
+  });
+  uname.addEventListener('mouseout', hideTip);
   const zone = game.zoneDef();
   $('loc').textContent = zone.name;
   placeChat();
@@ -1008,7 +1020,18 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
 
   // The wall clock for the achievements' dates (the sim never reads it): at boot, then every minute.
   app.send({ type: 'clock', now: Date.now() });
-  timers.push(setInterval(() => app.send({ type: 'clock', now: Date.now() }), 60_000));
+  app.send({ type: 'week', weekId: thisWeek() });
+  // The honor week turns with the raid's (a no-op while the id is the same).
+  let weekSeen = thisWeek();
+  timers.push(
+    setInterval(() => {
+      app.send({ type: 'clock', now: Date.now() });
+      if (thisWeek() !== weekSeen) {
+        weekSeen = thisWeek();
+        app.send({ type: 'week', weekId: weekSeen });
+      }
+    }, 60_000),
+  );
   if (offline) offlineDone(offline);
   // Taken by another tab while this one booted (the world loading, the creation screen): it never plays.
   if (!ownsSave()) playedElsewhere();

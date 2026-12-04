@@ -7,6 +7,7 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { canPlay, otherSide, racesOfSide } from '../../src/sim/hero.ts';
 import { ghostSpeedK } from '../../src/sim/racial-world.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
+import { killHonor, personRank } from '../../src/sim/honor.ts';
 import { honorable, isSkull, pvpChance, rollPvp, territory, territoryLabel, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { buildParty, enemyUnits, HERO_ID } from '../../src/sim/combat-party.ts';
 import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
@@ -260,10 +261,15 @@ describe('a PvP fight', () => {
     expect(statOf(g, 'pvpFights')).toBe(1);
     expect(statOf(g, 'pvpWins')).toBe(1);
     expect(statOf(g, 'honorKills')).toBe(1);
-    expect(lines).toContain('Frappeur meurt : victoire honorable.');
+    const pts = killHonor(20, 14, personRank('Frappeur', 14), 1);
+    expect(lines).toContain(`Frappeur meurt : victoire honorable (+${pts} honneur).`);
+    // Only the non-gray kill pays: the gray healer adds nothing.
+    expect(g.player.honor.kills).toBe(1);
+    expect(g.player.honor.points).toBe(pts);
+    expect(g.zone.fight!.honorPts).toBe(pts);
     expect(lines.some((l) => l.startsWith('Soigneur meurt (gris pour toi'))).toBe(true);
     expect(lines.some((l) => l.startsWith('Des joueurs de l’Alliance attaquent'))).toBe(true);
-    expect(lines.some((l) => l.includes('Aucune XP ni butin : 1 victoire honorable.'))).toBe(true);
+    expect(lines.some((l) => l.includes(`Aucune XP ni butin : 1 victoire honorable (+${pts} honneur).`))).toBe(true);
     // The healer stands first in the fight.
     expect(g.zone.fight!.pvp![0].name).toBe('Soigneur');
     expect(g.zone.fight!.foeIds[0]).toBe('foe0');
@@ -289,6 +295,37 @@ describe('a PvP fight', () => {
     pvpStep(w, [enemy({ name: 'Grumak', cls: 'Voleur', level: 32, gs: 1.5, ganker: true })]);
     runUntil(w, () => w.zone.phase === 'dead');
     expect(w.player.pvpMastery - bw).toBeCloseTo((CONFIG.mastery.growth.pvpFight * CONFIG.mastery.growth.wipe * (100 - bw)) / 50, 2);
+  });
+
+  it('a bigger honor rate changes only the honor, not the fight’s draws', () => {
+    const cfg = CONFIG.honor.kill as { perFactor: number };
+    const saved = cfg.perFactor;
+    const states: number[] = [];
+    const points: number[] = [];
+    try {
+      for (const f of [saved, saved * 2]) {
+        cfg.perFactor = f;
+        const g = hero(12, ELWYNN, 20);
+        pvpStep(g, [enemy({ level: 14 })]);
+        runUntil(g, () => g.zone.outing > 3);
+        states.push(g.rng.zone.state);
+        points.push(g.player.honor.points);
+      }
+    } finally {
+      cfg.perFactor = saved;
+    }
+    expect(points[1]).toBeGreaterThan(points[0]!);
+    expect(states[1]).toBe(states[0]);
+  });
+
+  it('a step lost after one kill keeps that kill’s honor', () => {
+    const g = hero(15, ELWYNN, 20);
+    pvpStep(g, [enemy({ name: 'Faible', level: 14, gs: 0 }), enemy({ name: 'Grumak', cls: 'Voleur', level: 22, gs: 1.5 })]);
+    runUntil(g, () => g.zone.phase === 'dead' || g.zone.outing > 3);
+    expect(g.zone.phase).toBe('dead');
+    expect(g.zone.track[3].failed).toBe(true);
+    expect(g.player.honor.kills).toBe(1);
+    expect(g.player.honor.points).toBe(killHonor(20, 14, personRank('Faible', 14), 1));
   });
 
   it('a lone player: a singular line; the first honorable kill earns the achievement', () => {
@@ -357,6 +394,7 @@ describe('a PvP fight', () => {
       expect(g.zone.track[3].done).toBe(true);
       expect(statOf(g, 'pvpWins')).toBe(1);
       expect(statOf(g, 'honorKills')).toBe(0);
+      expect(g.player.honor.points).toBe(0);
     } finally {
       cfg.fleeMs = saved;
     }

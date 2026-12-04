@@ -1,3 +1,4 @@
+import { settleWeek } from './honor.ts';
 import { buyBag, setAutoBag } from './bags.ts';
 import { calendarClock, cancelEvent, planEvent } from './calendar.ts';
 import { repairGear, setAutoRepair } from './forge.ts';
@@ -270,14 +271,19 @@ export type Command =
    * Not the player's either: the wall clock in ms (a whole number ≥ 0), told by the UI at boot, every minute, and by the
    * offline catch-up before each slice. The sim never reads the clock: this is how the achievements get their dates.
    */
-  | { type: 'clock'; now: number };
+  | { type: 'clock'; now: number }
+  /**
+   * Not the player's either: the game's week id (the raid lockout's: the UI's ISO week, a number headless), told by the UI at boot, when
+   * the week turns and by the offline catch-up before it starts. It settles the honor week that ended (sim/honor.ts settleWeek).
+   */
+  | { type: 'week'; weekId: string };
 
 /** A craft that takes a slot of its own (a command's field is data: the ids are checked). */
 const isCraft = (id: unknown): id is CraftSkillId => (CRAFTS as readonly unknown[]).includes(id) && id !== 'smelting';
 
 export function applyCommand(g: Game, c: Command): unknown {
   // At the innkeeper's, any action restarts the window's countdown (the player's: not the catch-up's guildAway, nor the clock).
-  if (g.zone.shop && c.type !== 'closeShop' && c.type !== 'guildAway' && c.type !== 'clock') g.zone.shop.t = 0;
+  if (g.zone.shop && c.type !== 'closeShop' && c.type !== 'guildAway' && c.type !== 'clock' && c.type !== 'week') g.zone.shop.t = 0;
   switch (c.type) {
     case 'acceptInvite': return acceptInvite(g);
     case 'releaseSpirit': return releaseSpirit(g) || runRelease(g);
@@ -429,6 +435,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'acceptQuest': return acceptQuest(g);
     case 'completeQuest': return completeQuest(g);
     case 'guildAway': return offlineMembers(g, c.hours);
+    case 'week': return settleWeek(g, c.weekId);
     case 'clock':
       if (Number.isFinite(c.now) && c.now >= 0) {
         g.clock = Math.floor(c.now);
