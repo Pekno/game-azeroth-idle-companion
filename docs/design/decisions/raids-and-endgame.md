@@ -196,7 +196,8 @@ Part of the design docs (docs/design.md).
   - Built in #200: Might's target is kept as decided (the most mana, which differs from the script's random mana user); the whelps follow the `left` note's waves (20, then 4-10 every 90 s less 3 s per whelp); the Sons and the whelps are script summons (`scriptSummons`), not adds at the pull; a wall is a follow-up issue, nothing is softened.
   26-30 Nov 2026 (#32), 3 Dec 2026 (#200).
   « Which wave of the raid encounters? »
-
+- Firemaw: the raid's tanks swap against Flame Buffet's stacks (issue #76, the owner, 2026-12-03: « For 76 do A as recommended »): a boss script hands him over by taunt at `raid.firemaw.swapAt` stacks. Line of sight (options B and C) is not built.
+  Why: the smaller change, and the sim has no notion of sight in a boss room. 3 Dec 2026 (#76).
 
 ## Rejected
 
@@ -212,3 +213,5 @@ Part of the design docs (docs/design.md).
   Why: the report already dresses them in dungeon blues, by tier progression (25 Nov); the references measure, they don't gate. 27 Nov 2026 (#149).
 - The flat 70 % of slots at every stage with no enchants as the report's raid measure (options 2 and 3 of #260: keep both, or only the enchants).
   Why: too conservative at a tier's late bosses; kept only as `--raidGear flat`. 28 Nov 2026 (#260).
+- Line of sight in a boss room (options B and C of #76), and a general taunt rotation in the raid's AI.
+  Why: the sim has no sight, and the repo's swap scripts are each written for their boss; not built for #76. 3 Dec 2026 (#76).
