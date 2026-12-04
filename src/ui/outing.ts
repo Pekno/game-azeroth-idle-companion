@@ -485,6 +485,8 @@ export function renderOuting(app: App, time: number): void {
   const dead = heroGhost(g);
   // A fight won with someone down and the hero not a ghost: a rez under way, or the group waiting for a partner's ghost.
   const fallen = z.phase === 'fallen' && !dead ? (rezzer(g) ? 'Résurrection' : 'Le groupe attend un fantôme') : '';
+  // The hero lies dead before the release popup's countdown ends: no ghost run to show yet.
+  const mourn = z.phase === 'mourn' ? 'Tu es mort' : '';
   const fighting = z.phase === 'come' || z.phase === 'fight' || z.phase === 'die';
   const p = g.player;
   // The + and −: greyed at the inn, in flight and at the bounds of the outing under way (stretchRange).
@@ -492,7 +494,7 @@ export function renderOuting(app: App, time: number): void {
   const step = Z.outing.step;
   const minusOff = !range || N - step < range.lo;
   const plusOff = !range || N + step > range.hi;
-  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${dead}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${minusOff ? 1 : 0}${plusOff ? 1 : 0}`;
+  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${minusOff ? 1 : 0}${plusOff ? 1 : 0}`;
   if (next !== key || z.track !== shownTrack) {
     T.hidden = false;
     parts ??= build(app, T);
@@ -517,11 +519,13 @@ export function renderOuting(app: App, time: number): void {
     const label = trip
       ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'stay' ? (z.shop ? `Chez l’aubergiste et le forgeron, à ${townOf(g.zoneDef())}` : `Une nuit à ${inn}`) : 'Retour à la chasse'
       : dead ? `Ton fantôme revient de ${inn}`
+        : mourn ? `${mourn}. Libère ton esprit pour partir en fantôme`
         : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content) : ''}` +
         (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '') + `. ${holdsText(g)}`;
     const now = trip
       ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${inn}`) : 'Retour à la chasse'
       : dead ? 'Ton fantôme revient'
+        : mourn ? mourn
         : fallen ? fallen
           : z.hearth ? 'étapes · retour après ce combat'
             : 'étapes';
