@@ -393,3 +393,55 @@ describe('the former members and the notes (2026-11-15, no version bump)', () =>
     expect(Object.values(sanitizeRoster(JSON.parse(JSON.stringify(roster)), CONTENT).sides)[0]?.guild.former).toEqual(s.guild.former);
   });
 });
+
+describe('the JcJ Maîtrise in the save (issue #238, no version bump)', () => {
+  const member = (name: string, over: Record<string, unknown> = {}) => ({ name, cls: 'Guerrier', role: 'tank' as const, level: 20, loyalty: 50, xp: 0, traits: ['pro'], dkp: 0, pace: 1, ...over });
+  const guilded = (members: unknown[], g: Record<string, unknown> = {}): unknown => ({ ...DEFAULTS, guild: { ...DEFAULTS.guild, founded: true, members, ...g } });
+
+  it('the hero’s round-trips; missing or junk is the start', () => {
+    const s = sanitizeV4({ ...DEFAULTS, pvpMastery: 71.456 }, DEFAULTS, CONTENT);
+    expect(s.pvpMastery).toBe(71.456);
+    expect(sanitizeV4({ ...DEFAULTS, pvpMastery: 'x' }, DEFAULTS, CONTENT).pvpMastery).toBe(CONFIG.mastery.start);
+    expect(sanitizeV4({ ...DEFAULTS, pvpMastery: undefined }, DEFAULTS, CONTENT).pvpMastery).toBe(CONFIG.mastery.start);
+    expect(sanitizeV4({ ...DEFAULTS, pvpMastery: 400 }, DEFAULTS, CONTENT).pvpMastery).toBe(100);
+    expect(toSave(createPlayer(CONTENT, s)).pvpMastery).toBe(71.456);
+  });
+
+  it('a hero and a member at 97.6 still gain a road fight\'s tiny step after a reload', () => {
+    const s = sanitizeV4({ ...DEFAULTS, pvpMastery: 97.6048 }, DEFAULTS, CONTENT);
+    expect(s.pvpMastery).toBe(97.6048);
+    const m = sanitizeV4({ ...DEFAULTS, guild: { ...DEFAULTS.guild, members: [member('A', { pvpMastery: 97.6048 })] } }, DEFAULTS, CONTENT);
+    expect(m.guild.members[0].pvpMastery).toBe(97.6048);
+  });
+
+  it('a member’s pvpMastery, insightPvp and training kind round-trip; junk is coerced and a missing one stays absent', () => {
+    const raw = guilded([
+      member('A', { pvpMastery: 44.5, insightPvp: 33.333, train: { left: 600_000, gain: 3, kind: 'pvp' } }),
+      member('B', { pvpMastery: 'x', insightPvp: -3, train: { left: 600_000, gain: 3, kind: 'pve' } }),
+      member('C', { pvpMastery: 150, insightPvp: 999 }),
+      member('D'),
+    ]);
+    const s = sanitizeV4(raw, DEFAULTS, CONTENT);
+    const [a, b, c, d] = s.guild.members;
+    expect(a).toMatchObject({ pvpMastery: 44.5, insightPvp: 33.33, train: { left: 600_000, gain: 3, kind: 'pvp' } });
+    expect(b).not.toHaveProperty('pvpMastery');
+    expect(b).not.toHaveProperty('insightPvp');
+    expect(b.train).toEqual({ left: 600_000, gain: 3 });
+    expect(c).toMatchObject({ pvpMastery: 100, insightPvp: 100 });
+    expect(d).not.toHaveProperty('pvpMastery');
+    const back = toSave(createPlayer(CONTENT, s));
+    expect(back.guild.members[0]).toMatchObject({ pvpMastery: 44.5, insightPvp: 33.33, train: { kind: 'pvp' } });
+    expect(back.guild.members[3]).not.toHaveProperty('pvpMastery');
+    expect(toSave(createPlayer(CONTENT, back)).guild.members).toEqual(back.guild.members);
+  });
+
+  it('a former member’s insightPvp round-trips and is coerced', () => {
+    const former = (name: string, insightPvp: unknown) => ({ name, cls: 'Mage', role: 'dps', level: 30, traits: ['noob'], known: ['noob'], insightPvp, left: 5, was: 'trial' });
+    const s = sanitizeV4(guilded([], { former: [former('Aa', 42.126), former('Bb', 'x'), former('Cc', 500)] }), DEFAULTS, CONTENT);
+    const [a, b, c] = s.guild.former!;
+    expect(a.insightPvp).toBe(42.13);
+    expect(b).not.toHaveProperty('insightPvp');
+    expect(c.insightPvp).toBe(100);
+    expect(toSave(createPlayer(CONTENT, s)).guild.former).toEqual(s.guild.former);
+  });
+});

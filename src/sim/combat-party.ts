@@ -16,7 +16,7 @@ import { heroTotemDrops, totemDrops } from './totems.ts';
 import { buildLines, heldLines, mateTalents, npcTalents, npcVariant, type Talents } from './talents.ts';
 import { enemyTraits, type PvpEnemy } from './pvp.ts';
 import { heroRotation, heroStealthRotation } from './trainer.ts';
-import { masteryOf, mateMastery, playPercents } from './mastery.ts';
+import { masteryOf, mateMastery, matePvpMastery, playPercents, pvpMasteryOf } from './mastery.ts';
 import type { MagicSchool, Mate, Role, Trait } from './types.ts';
 
 /*
@@ -131,7 +131,8 @@ export function enemyUnits(g: Game, enemies: readonly PvpEnemy[]): Unit[] {
     tagged.push({ u, traits: tags });
     mateInPosture(g, u, e.cls, e.role, e.level, true);
     // Same rules for everyone: an enemy player plays at the skill their name and their tags give (pvp.ts enemyTraits).
-    applySkill(u, mastery, tags);
+    // (Their gear keeps the PvE value; they play on their JcJ Maîtrise.)
+    applySkill(u, pvpMasteryOf(e.name), tags);
     const shift = beastFormSpell(g.content, e.cls, e.role, e.level, npcTalents(g.content, e.cls, e.role, e.name, e.level));
     if (shift) u.mana = Math.max(0, u.mana - cost(u, shift));
     const drops = totemDrops(g.content, e.cls, e.role, null, e.level, true, undefined, npcTalents(g.content, e.cls, e.role, e.name, e.level));
@@ -256,7 +257,7 @@ function inPosture(content: Content, u: Unit, spell: SpellDef | null, hides: boo
  * (road.ts fightDamage) and the zone fight's own hero unit. In a `seat` that is not their spec (a dungeon's off-spec
  * hero) they play the class's default rotation of that role, and their gear gives CONFIG.offSpec.statK of its power (1: all of it).
  */
-export function heroUnitOf(g: Game, me?: Mate, seat?: Role, grouped = false): Unit {
+export function heroUnitOf(g: Game, me?: Mate, seat?: Role, grouped = false, pvp = false): Unit {
   const off = !!seat && seat !== g.hero.role;
   // In their posture: the one in effect, or the seat's default when they play a seat that is not their spec.
   // (In a group, the automatic pick is the grouped one: the warrior tank's Defensive Stance.)
@@ -276,7 +277,7 @@ export function heroUnitOf(g: Game, me?: Mate, seat?: Role, grouped = false): Un
     u.hp = u.stats.hpMax;
   }
   inPosture(g.content, u, posture, true);
-  applySkill(u, g.player.mastery, []);
+  applySkill(u, pvp ? g.player.pvpMastery : g.player.mastery, []);
   if (form === 'prowl' || (form === 'stealth' && !off)) u.stealthRotation = heroStealthRotation(g, form);
   // The totems it plants at the pull (their picks, or the seat's defaults off-spec; the grouped ones in a group).
   const drops = heroTotemDrops(g, seat, grouped);
@@ -320,6 +321,8 @@ export interface PartyOpts {
   asTank?: ReadonlySet<Mate>;
   /** A dungeon's or a raid's fight (a hero's unit built for the run). */
   run?: boolean;
+  /** A PvP step's fight: the hero and the partners play on their JcJ Maîtrise (the road's enemy players: enemyUnits). */
+  pvp?: boolean;
 }
 
 /**
@@ -340,7 +343,7 @@ export function buildParty(g: Game, afk: Mate | null, opts: PartyOpts = {}): Par
   const addMate = (m: Mate) => {
     let u: Unit;
     if (m.me) {
-      u = heroUnitOf(g, m, opts.seat, !!opts.run || roster.length > 1);
+      u = heroUnitOf(g, m, opts.seat, !!opts.run || roster.length > 1, !!opts.pvp);
       hero = u;
     } else {
       const level = m.level ?? g.player.level;
@@ -353,7 +356,7 @@ export function buildParty(g: Game, afk: Mate | null, opts: PartyOpts = {}): Par
       u = personUnit(g.content, { id, name: m.name, cls: m.cls, race: m.race, role, level, rotation: mateRotation(g, { cls: m.cls, role, name: m.name }, level) }, gear);
       // (A partner who joined and has not cast their posture yet fights out of it; a raid's other seats never joined, and the encounter's tanks are in their stance for it.)
       mateInPosture(g, u, m.cls, role, level, m !== afk, !g.unposed.has(m.name) || !!opts.extra?.includes(m) || !!opts.asTank?.has(m));
-      applySkill(u, mateMastery(g, m), m.traits);
+      applySkill(u, opts.pvp ? matePvpMastery(g, m) : mateMastery(g, m), m.traits);
       // A partner shaman plants their role's defaults at their level, a raid's extra seat too (the grouped defaults, as the hero's in a raid; they have no pet).
       const drops = totemDrops(g.content, m.cls, role, null, level, true, undefined, mateTalents(g, m));
       if (drops.length) u.totemDrops = drops;

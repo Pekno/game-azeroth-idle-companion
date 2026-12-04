@@ -45,6 +45,7 @@ Part of the features' docs (docs/game.md).
   Zul'Gurub's 20-man walls at Mandokir for most guilds;
   Blackwing Lair, Ahn'Qiraj and Naxxramas are the real walls (1.0, 0.7 and 0 bosses a week);
   the 60s' dungeons wipe about once a run (0.73 before) because their bosses cast now.
+- **Two Maîtrises, JcE and JcJ** (2026-12-04, #238, the owner): everyone has a second skill, « Maîtrise JcJ », from their name alone and independent of the first (so good at both is rare); the one above is the « Maîtrise JcE ». Players fight on the JcJ one on the road (the hero, the partner and the enemy players), it grows and is found out by fighting enemy players with the person, and a member can be trained in either. A person reads « JcJ », « JcE » or « hybride » by which is higher, once both are known to the hero; there is no flat penalty.
 - **The skill, « Maîtrise »** (2026-11-06): every person has a skill from 0 to 100 that comes from their name (the same player every time);
   it weighs on the damage and the healing they do, on a tank's mitigation and threat, on how often they move out of an area spell, on the gear a stranger arrives with and on how fast a member finds new pieces.
   The hero's starts at 50 (which plays exactly as before) and grows with the bosses fought in dungeons and raids; the members in the fight learn the same way.

@@ -775,7 +775,7 @@ export function bindWindowClicks(app: App): void {
     }
     const tr = target.closest<HTMLElement>('[data-train]');
     if (tr) {
-      app.send({ type: 'trainMember', name: tr.dataset.train! });
+      app.send({ type: 'trainMember', name: tr.dataset.train!, ...(tr.dataset.kind === 'pvp' ? { kind: 'pvp' as const } : {}) });
       return;
     }
     const au = target.closest<HTMLElement>('[data-audit]');

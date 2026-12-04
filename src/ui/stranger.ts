@@ -8,7 +8,7 @@ import { gearScoreOf, peekGear } from '../sim/mate-gear.ts';
 import type { ContactSave, Mate } from '../sim/types.ts';
 import { block, dim, GS_TIP, identity, professionsShort, star, stat, tagList } from './profile.ts';
 import { openInspect, groupOf } from './inspect.ts';
-import { $, claimLine, esc, gsColor, MASTERY_TIP } from './kit.ts';
+import { $, claimLine, esc, gsColor, MASTERY_PVP_TIP, MASTERY_TIP } from './kit.ts';
 import { onLifeEnd } from './life.ts';
 import { screenW } from './screen.ts';
 import { xButton } from './frame.ts';
@@ -77,8 +77,9 @@ function profileHTML(g: Game, m: Mate): string {
     `</div>` +
     block('', stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec}`) +
       // Nobody outside the guild is read: « ? » and what they say of themselves.
-      `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">?</b></div>` +
+      `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise JcE</span><b class="pword">?</b></div>` +
       dim(esc(claimLine(g, { name: m.name, traits: m.traits, gender: look.gender }))) +
+      `<div class="pstat" title="${esc(MASTERY_PVP_TIP)}"><span class="plab">Maîtrise JcJ</span><b class="pword">?</b></div>` +
       (jobs ? dim(`Métiers : ${esc(jobs)}`) : '')) +
     (mine ? block('Avec toi', mine) : '') +
     block('Recrutement', verdict(g, m)) +

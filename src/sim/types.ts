@@ -325,7 +325,10 @@ export interface MemberSave {
    */
   mastery?: number;
   known?: Trait[];
-  train?: { left: number; gain: number };
+  train?: { left: number; gain: number; kind?: 'pvp' };
+  /** Their JcJ Maîtrise (sim/mastery.ts): absent until it is saved, then it comes from the name (pvpMasteryOf). `insightPvp`: how well the hero knows it, like `insight`. `train.kind`: absent = the JcE one. */
+  pvpMastery?: number;
+  insightPvp?: number;
   sulk?: number;
   /**
    * The guild crafters (sim/artisans.ts, issue #2, no bump): `crafts` their saved skill in each craft that is theirs (the name's hash picks which, `personCrafts`;
@@ -436,6 +439,7 @@ export interface ContactSave {
 export interface FormerSave extends ContactSave {
   note?: string;
   insight?: number;
+  insightPvp?: number;
   left: number;
   was: 'trial' | 'recruit';
 }
@@ -508,6 +512,8 @@ export interface Player {
   level: number;
   /** How well the hero plays, 0..100 (sim/mastery.ts; CONFIG.mastery). Per hero. Added to v4 without a bump (2026-11-06). */
   mastery: number;
+  /** The hero's JcJ Maîtrise, 0..100, read by the road's PvP fights. Added to v4 without a bump (2026-12-04, issue #238). */
+  pvpMastery: number;
   /** Fraction of the current level, 0..1. */
   xp: number;
   /** Copper. */

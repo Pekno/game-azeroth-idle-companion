@@ -138,10 +138,10 @@ export const guild = {
   /**
    * The evaluation (guild.ts toggleAudit, gainInsight): a member's mastery is hidden until the hero has played with them.
    * At most `slots` are evaluated at once; their `insight` (0..100) grows `roadPerMin` per minute of game time walking with the hero
-   * in the zone, `dungeonBoss` / `raidBoss` per boss fought together (× `wipe` on a wipe) and ends at 100 (the number is shown from
+   * in the zone, `dungeonBoss` / `raidBoss` per boss fought together (× `wipe` on a wipe), `pvpFight` per road PvP fight for the JcJ evaluation (× `wipe` on a loss; an invented number, like the bosses') and ends at 100 (the number is shown from
    * then on). The knowledge shows in steps: nothing, the word from `word`, a range of `rangeWidth` points from `range`, the number.
    */
-  audit: { slots: 4, roadPerMin: 1.5, dungeonBoss: 10, raidBoss: 20, wipe: 0.5, word: 25, range: 60, rangeWidth: 15 },
+  audit: { slots: 4, roadPerMin: 1.5, dungeonBoss: 10, raidBoss: 20, wipe: 0.5, pvpFight: 10, word: 25, range: 60, rangeWidth: 15 },
   /**
    * Excluding a titularised member costs renown (guild.ts kickCost): `base` × 2^floor(heat) points, `max` at most, the guild's heat
    * (Guild.kickHeat) +1 per exclusion and decaying by 1 per `decayMs` of game time. Free when one of the `freeTags` has been seen

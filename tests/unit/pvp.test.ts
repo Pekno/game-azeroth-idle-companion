@@ -8,6 +8,9 @@ import { canPlay, otherSide, racesOfSide } from '../../src/sim/hero.ts';
 import { ghostSpeedK } from '../../src/sim/racial-world.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
 import { honorable, isSkull, pvpChance, rollPvp, territory, territoryLabel, type PvpEnemy } from '../../src/sim/pvp.ts';
+import { buildParty, enemyUnits, HERO_ID } from '../../src/sim/combat-party.ts';
+import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
+import type { GuildMember, Mate } from '../../src/sim/types.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { ghostRunMs, rollTrack, suggestZone, stepSeen } from '../../src/sim/zone.ts';
@@ -266,6 +269,28 @@ describe('a PvP fight', () => {
     expect(g.zone.fight!.foeIds[0]).toBe('foe0');
   });
 
+  it('a win teaches the hero JcJ Maîtrise; a fight of gray enemies teaches nothing; a loss teaches half', () => {
+    const g = hero(5, ELWYNN, 20);
+    const before = g.player.pvpMastery;
+    pvpStep(g, [enemy({ name: 'Frappeur', level: 14 })]);
+    runUntil(g, () => g.zone.outing > 3);
+    const gain = g.player.pvpMastery - before;
+    expect(gain).toBeCloseTo((CONFIG.mastery.growth.pvpFight * (100 - before)) / 50, 2);
+    expect(g.player.mastery).toBe(CONFIG.mastery.start);
+
+    const h = hero(5, ELWYNN, 20);
+    const b = h.player.pvpMastery;
+    pvpStep(h, [enemy({ name: 'Gris', level: grayLevel(20) })]);
+    runUntil(h, () => h.zone.outing > 3);
+    expect(h.player.pvpMastery).toBe(b);
+
+    const w = hero(7, ELWYNN, 20);
+    const bw = w.player.pvpMastery;
+    pvpStep(w, [enemy({ name: 'Grumak', cls: 'Voleur', level: 32, gs: 1.5, ganker: true })]);
+    runUntil(w, () => w.zone.phase === 'dead');
+    expect(w.player.pvpMastery - bw).toBeCloseTo((CONFIG.mastery.growth.pvpFight * CONFIG.mastery.growth.wipe * (100 - bw)) / 50, 2);
+  });
+
   it('a lone player: a singular line; the first honorable kill earns the achievement', () => {
     const g = hero(6, ELWYNN, 20);
     pvpStep(g, [enemy()]);
@@ -395,5 +420,43 @@ describe('the save and the replay', () => {
     const fights = statOf(g, 'pvpFights');
     expect(fights).toBeGreaterThanOrEqual(0);
     expect(fingerprint(replay(init, g.journal, g.tick))).toBe(fingerprint(g));
+  });
+});
+
+describe('the JcJ Maîtrise of a PvP step', () => {
+  const mate = (name: string, over: Partial<Mate> = {}): Mate => ({ name, cls: 'Mage', race: 'humain', gender: 'm', role: 'dps', traits: [], known: [], hp: 1, mana: 1, ...over });
+  const setup = () => {
+    const g = hero(5, REDRIDGE, 30);
+    g.player.mastery = 80;
+    g.player.pvpMastery = 30;
+    const saved = { ...mate('Amie', { comp: true }), mastery: 20, pvpMastery: 90 } as unknown as GuildMember;
+    g.player.guild.members.push(saved);
+    const heroMate = g.group.find((m) => m.me)!;
+    const friend = mate('Amie', { comp: true });
+    const stranger = mate('Passant');
+    return { g, roster: [heroMate, friend, stranger] };
+  };
+
+  it('the hero, the partners and the enemies carry their JcJ value; a monster fight and a run keep the PvE one', () => {
+    const { g, roster } = setup();
+    const pvp = buildParty(g, null, { mates: roster, pvp: true });
+    expect(pvp.hero.mastery).toBe(30);
+    expect(pvp.party.find((u) => u.name === 'Amie')!.mastery).toBe(90);
+    expect(pvp.party.find((u) => u.name === 'Passant')!.mastery).toBe(pvpMasteryOf('Passant'));
+    for (const opts of [{}, { run: true }]) {
+      const pve = buildParty(g, null, { mates: roster, ...opts });
+      expect(pve.hero.mastery).toBe(80);
+      expect(pve.party.find((u) => u.name === 'Amie')!.mastery).toBe(20);
+      expect(pve.party.find((u) => u.name === 'Passant')!.mastery).toBe(masteryOf('Passant', []));
+    }
+    const foes = enemyUnits(g, [enemy({ name: 'Ganker' }), enemy({ name: 'Soigneur', role: 'heal' })]);
+    for (const u of foes.filter((x) => !x.id.includes("pet"))) expect(u.mastery).toBe(pvpMasteryOf(u.name));
+  });
+
+  it('a PvP step’s fight starts on the JcJ values', () => {
+    const { g } = setup();
+    pvpStep(g, [enemy()]);
+    runUntil(g, () => !!g.zone.fight?.pvp);
+    expect(g.zone.fight!.combat.units.get(HERO_ID)!.mastery).toBe(30);
   });
 });

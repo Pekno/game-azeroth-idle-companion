@@ -6,7 +6,7 @@ import type { Trait } from '../types.ts';
  * healing done, and for a tank the damage taken (the other way) and the threat. `gear`: a stranger's gear, how much of the
  * per-person gear factor follows the mastery (the rest stays the name's own draw) and the points from 50 that make the full
  * spread. `find`: a member's road finds at ±50 points, the rate and the item-level target. `growth`: points per boss fought, ×
- * (100 − mastery) / 50: a dungeon's, a raid's, a first kill's multiplier, a wipe's share. `start`: the hero's at creation.
+ * (100 − mastery) / 50: a dungeon's, a raid's, a first kill's multiplier, a wipe's share, `pvpFight` the JcJ Maîtrise's points per road PvP fight (× (100 − JcJ) / 50, × `wipe` on a loss; an invented number, like the bosses'). `start`: the hero's at creation.
  * All starting points, to be tuned.
  */
 export const mastery = {
@@ -14,7 +14,7 @@ export const mastery = {
   play: { damage: 0.8, heal: 0.8, tankTaken: 0.2, tankThreat: 0.4 },
   gear: { weight: 0.6, span: 35 },
   find: { rate: 0.3, target: 0.08 },
-  growth: { dungeonBoss: 0.15, raidBoss: 0.4, firstKill: 3, wipe: 0.5 },
+  growth: { dungeonBoss: 0.15, raidBoss: 0.4, firstKill: 3, wipe: 0.5, pvpFight: 0.1 },
   start: 50,
   /**
    * The five bands of a mastery (débutant, moyen, correct, bon, excellent): the lower bound of each band after the first (mastery.ts

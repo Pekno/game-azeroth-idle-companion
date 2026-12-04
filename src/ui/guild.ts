@@ -3,7 +3,7 @@ import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
-import { auditBlock, auditing, charterPrice, companionBlock, inTraining, kickCost, MAX_PLACES, nextRank, renownRank, rosterSize, trainBlock, trainSlots } from '../sim/guild.ts';
+import { auditBlock, auditing, charterPrice, companionBlock, inTraining, kickCost, MAX_PLACES, nextRank, renownRank, rosterSize, trainSlots } from '../sim/guild.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { guildTiers, ranking, weeksSince } from '../sim/rivals.ts';
@@ -188,14 +188,13 @@ function rosterBody(app: App, f: Art, M: readonly GuildMember[]): { body: string
     [
       [sel && p.companion === sel.name ? 'Laisser' : 'Emmener', sel ? `data-comp="${n}"` : '', sel ? (companionBlock(g, sel.name) ?? '') : why],
       [`<span data-eval>${evalLabel}</span>`, sel ? `data-audit="${n}"` : '', sel ? (auditBlock(g, sel.name) ?? '') : why],
-      ['Entraîner', sel ? `data-train="${n}"` : '', sel ? (trainBlock(g, sel.name) ?? '') : why],
       ['Inspecter', sel ? `data-inspect="${n}"` : '', why],
       [trial ? 'Rejeter' : founded ? 'Exclure' : 'Retirer', sel ? `data-kick="${n}"` : '', sel ? '' : why, kickTip],
       ['Fermer', 'data-close="wGuild"'],
     ],
-    6,
+    5,
     // « Arrêter l’évaluation » is the longest label of the strip.
-    [1, 1.5, 1, 1, 1, 0.8],
+    [1, 1.5, 1, 1, 0.8],
   );
   const body =
     columnHeads(A.cols, heads) +

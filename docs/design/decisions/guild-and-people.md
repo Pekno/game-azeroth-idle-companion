@@ -133,6 +133,10 @@ Part of the design docs (docs/design.md).
   The autopilot's answers: both halves are built; « Lui parler » gives +10 loyalty for 5 po; the hero's count is the real count of distinct raid bosses killed; the rivals' clock is the weeks since the hero's guild was founded; the suggested pace; no flag for « Première »; the courtship is saved and played while away (at most one per catch-up, with a summary line, the pilot talking); no tag on a poached member.
   The plan's choices: the fields live on the guild (`courtship` is one record, since one runs at a time), with one helper sanitizer; poaching draws on its own stream `rng.rivals`, forked last; a rival at place `i` kills `top / (1 + i / mid)` bosses a week with a ±15 % jitter from its name's hash, never fewer as weeks pass; « Le laisser » is cut (the timer already ends it); a rival has no member count (no rule backs it); a tie ranks by the earlier week, then a rival first; the end bar is `max(leaveBelow, leaveFloor)`, so a `loyal` member is never courted.
   Rivals have no attunement, no members and no doors: what they kill is flavour, and the hero never courts theirs (an asymmetry kept as flavour).
+- Two Maîtrises, JcE and JcJ, 4 Dec 2026 (issue #238, the owner: « maybe it would make sense to have each non-player both mastery, so both in PvP and PvE, and they just have one better than the other, but the two can grow on their own. This way there wouldn't be like a flat value that lowers one or the other. They can both grow at the same time by doing specific events. » and « having people that do PvP and PvE and are proficient in both is quite rare, so it's good »): the JcE one is today's (the raids' balance does not move), the JcJ one starts from the name's hash drawn independently, the hero follows the same rule.
+  The plan's choices: (1) the tags move the JcE one only; (2) « hybride » when both reach « bon » (65), else the higher, a tie reading JcE; (3) no PvP claim until #240; (4) one « Évaluer » button and the same four slots; (5) +0.1 × (100 − JcJ) / 50 and +10 % of evaluation per road PvP fight, half on a loss, nothing when every enemy is gray (both in config, invented); (6) the roster's column stays the JcE one.
+  **The slot rule** (a departure from the spec's « on until both are known », to be approved): the slot frees at JcE 100 as before and the JcJ evaluation goes on without it for a member under evaluation or whose JcE is known, since the road gives about 1.5 PvP steps an hour and none in a raid or dungeon, so a held slot would stay held for ever.
+  Training takes a kind (the price reads the value trained); « Entraîner » moved from the foot strip to the pane's « Entraînement » block.
 
 ## Rejected
 
@@ -154,5 +158,9 @@ Part of the design docs (docs/design.md).
   Why: hidden, revealed by playing together; kicking and recruiting must not be a trick. 7 Nov 2026.
 - A pro's group bonus of +11 % damage.
   Why: a pro is a better player. 6 Nov 2026.
+- A flat penalty on one Maîtrise for the other, or an orientation field (PvP-minded / PvE-minded as stored data).
+  Why: the owner wants two independent values that grow on their own; the mind is read from which is higher. 4 Dec 2026 (#238).
+- One evaluation slot held until both Maîtrises are known.
+  Why: the PvP half needs fights the road gives about 1.5 of an hour, so the slot would never free. 4 Dec 2026 (#238).
 - No more invitations in a zone with no quests left, to free a stuck partner.
   Why: a partner who arrived when one quest was left, or who saw an abandoned one, stayed stuck anyway; he finishes his own quests instead. 25 Oct 2026.

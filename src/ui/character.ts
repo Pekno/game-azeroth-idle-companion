@@ -19,7 +19,8 @@ import { DOLL_SLOTS } from '../sim/types.ts';
 import { frameClose, frameTitle, ringImg } from './frame.ts';
 import { CONFIG } from '../sim/config.ts';
 import { repRank } from '../sim/rep.ts';
-import { artImg, at, cap, cbx, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, gsColor, MASTERY_TIP, modelSprite, POWER_HOW, POWER_NAME, QC, rankPerks, repBar, RL, SLOT_LABEL, standingText, tier, wearCls } from './kit.ts';
+import { masteryMind } from '../sim/mastery.ts';
+import { artImg, at, cap, cbx, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, gsColor, MASTERY_PVP_TIP, MASTERY_TIP, mindLine, modelSprite, POWER_HOW, POWER_NAME, QC, rankPerks, repBar, RL, SLOT_LABEL, standingText, tier, wearCls } from './kit.ts';
 import { mountName } from '../sim/mount.ts';
 import { exaltedWith, factionById, factionPoints, knownFactions, ofName, reputationRank, tabardName } from '../sim/reputation.ts';
 import { collectionOf, collectionZones, type Collection } from '../sim/rares.ts';
@@ -107,12 +108,17 @@ const comma = (n: number) => n.toFixed(2).replace('.', ',');
  * The gear score against what the hero's level asks for (what a hero wears by then), gold once reached; red far under it
  * only where gear weighs, past level 20 (levels.ts underRecommended).
  */
+function masteryCell(label: string, value: number, tip: string, mind: string): string {
+  return `<div class="cs" data-ctip="${esc(`${tip} Toi : ${mind}.`)}"><span>${label}</span><b>${Math.round(value)}</b></div>`;
+}
+
 function scoreRow(g: Game): string {
   const gs = g.gearScore();
   const L = g.player.level;
   const rec = recommendedGs(L);
+  const mind = mindLine(masteryMind(g.player.mastery, g.player.pvpMastery));
   const tip = `Score d’équipement. Conseillé à ton niveau : ${rec} (ce qu’un héros porte d’ordinaire à ce niveau). ${SCORE_HINT}`;
-  return `<div class="cs" data-ctip="${esc(tip)}"><span>Score</span><b style="color:${gsColor(gs, rec, underRecommended(gs, L))}">${gs}</b></div><div class="cs" data-ctip="${esc(MASTERY_TIP)}"><span>Maîtrise</span><b>${Math.round(g.player.mastery)}</b></div>`;
+  return `<div class="cs" data-ctip="${esc(tip)}"><span>Score</span><b style="color:${gsColor(gs, rec, underRecommended(gs, L))}">${gs}</b></div>${masteryCell('Maîtrise JcE', g.player.mastery, MASTERY_TIP, mind)}${masteryCell('Maîtrise JcJ', g.player.pvpMastery, MASTERY_PVP_TIP, mind)}`;
 }
 
 /**

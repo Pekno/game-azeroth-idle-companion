@@ -538,7 +538,8 @@ function memberTip(app: App, m: Mate): string {
   // Their mastery as far as the hero's evaluation goes (a member of the guild: the word, the range, the number), « ? » and their own words for anyone else.
   if (!m.me && !m.pet) {
     const saved = m.guild || m.comp ? g.member(m.name) : undefined;
-    h += line(saved ? `Maîtrise : ${esc(masteryShown(saved, saved.insight ?? 0).text)}` : `Maîtrise : ? · « ${esc(claimPhrase(c, m.name, m.traits, mateMastery(g, m)))} »`, 'var(--muted)');
+    h += line(saved ? `Maîtrise JcE : ${esc(masteryShown(saved, saved.insight ?? 0).text)}` : `Maîtrise JcE : ? · « ${esc(claimPhrase(c, m.name, m.traits, mateMastery(g, m)))} »`, 'var(--muted)');
+    h += line(saved ? `Maîtrise JcJ : ${esc(masteryShown(saved, saved.insightPvp ?? 0, 'pvp').text)}` : 'Maîtrise JcJ : ?', 'var(--muted)');
   }
   const traits = traitTags(g, m.known);
   if (traits) h += line(traits);

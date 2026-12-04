@@ -550,7 +550,7 @@ describe('the training', () => {
     expect(m.train).toBeUndefined();
     expect(m.mastery).toBe(50 + trainGain({ ...m, mastery: 50 }));
     const lines = chat(g);
-    expect(lines.some((l) => /\[Guilde\] M02 revient de l’entraînement : maîtrise 55 \(\+5,2\)\./.test(l))).toBe(true);
+    expect(lines.some((l) => /\[Guilde\] M02 revient de l’entraînement : maîtrise JcE 55 \(\+5,2\)\./.test(l))).toBe(true);
     expect(m.known).toContain('tryhard');
     // Capped at 99.
     m.mastery = 98.9;
@@ -617,6 +617,38 @@ describe('the training', () => {
     expect(a.train).toBeUndefined();
     expect(b.train).toBeUndefined();
     expect(a.mastery).toBe(54);
+  });
+
+  it('a JcJ training needs the JcJ insight, prices and gains from the JcJ value, leaves the JcE one alone, ends offline too', () => {
+    const T = CONFIG.guild.training;
+    const g = guildGame(4);
+    g.player.gold = 1_000_000;
+    const m = g.members[2];
+    m.mastery = 30;
+    m.pvpMastery = 80;
+    m.insightPvp = 0;
+    // JcE is known (insight 100) but the JcJ one is not: refused, however the JcE insight stands.
+    expect(trainBlock(g, m.name)).toBeNull();
+    expect(trainBlock(g, m.name, 'pvp')).toMatch(/JcJ/);
+    expect(g.dispatch({ type: 'trainMember', name: m.name, kind: 'pvp' })).toBe(false);
+    m.insightPvp = 100;
+    expect(trainBlock(g, m.name, 'pvp')).toBeNull();
+    const raw = Math.round(T.price.base * T.price.k ** ((80 - T.price.at) / T.price.per));
+    expect(trainPrice(g, m, 'pvp')).toBe(pricedFor(g, raw));
+    expect(trainPrice(g, m, 'pvp')).toBeGreaterThan(trainPrice(g, m));
+    expect(trainGain(m, 'pvp')).toBeLessThan(trainGain(m));
+    const gold = g.player.gold;
+    expect(g.dispatch({ type: 'trainMember', name: m.name, kind: 'pvp' })).toBe(true);
+    expect(g.player.gold).toBe(gold - trainPrice(g, m, 'pvp'));
+    expect(m.train?.kind).toBe('pvp');
+    expect(train(g, m.name)).toBe(false); // one training at a time
+    offlineMembers(g, 2);
+    expect(m.train).toBeUndefined();
+    expect(m.mastery).toBe(30);
+    expect(m.pvpMastery).toBeGreaterThan(80);
+    // A command without a kind is the JcE training, as before.
+    expect(train(g, m.name)).toBe(true);
+    expect(m.train?.kind).toBeUndefined();
   });
 
   it('two trainings with one slot: the second is refused until the first is back', () => {

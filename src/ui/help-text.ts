@@ -322,7 +322,7 @@ function guild(): HelpSection {
       },
       {
         head: 'L’essai, la maîtrise, la loyauté',
-        body: `Un nouveau membre est à l’essai : « Titulariser » lui donne +${G.trial.promoteLoyalty} de loyauté, « Rejeter » le renvoie sans frais. Sous ${G.warnBelowLoyalty} de loyauté, un membre le dit ; sous ${lo}, il part à son prochain passage. La loyauté bouge avec un donjon terminé (+${CONFIG.dungeon.clearLoyalty}), avec ta réputation de recherche de groupe, et chaque fois que tu remportes par Besoin un objet dont un membre avait besoin. « Évaluer » (${pl(G.audit.slots, 'membre')} à la fois) révèle la maîtrise d’un membre ; « Entraîner » la fait monter, contre de l’or et ${dur(G.training.ms)} d’absence.`,
+        body: `Un nouveau membre est à l’essai : « Titulariser » lui donne +${G.trial.promoteLoyalty} de loyauté, « Rejeter » le renvoie sans frais. Sous ${G.warnBelowLoyalty} de loyauté, un membre le dit ; sous ${lo}, il part à son prochain passage. La loyauté bouge avec un donjon terminé (+${CONFIG.dungeon.clearLoyalty}), avec ta réputation de recherche de groupe, et chaque fois que tu remportes par Besoin un objet dont un membre avait besoin. « Évaluer » (${pl(G.audit.slots, 'membre')} à la fois) révèle la maîtrise JcE d’un membre (la JcJ se découvre en combattant des joueurs avec lui sur la route) ; « Entraîner » fait monter la JcE ou la JcJ, au choix, contre de l’or et ${dur(G.training.ms)} d’absence.`,
       },
       {
         head: '',

@@ -85,6 +85,7 @@ export function defaultSave(content: Content): SaveV4 {
     cls: H.defaultClass,
     level: H.startLevel ?? P.startLevel,
     mastery: CONFIG.mastery.start,
+    pvpMastery: CONFIG.mastery.start,
     xp: P.startXp,
     gold: P.startGold,
     rep: P.startRep,
@@ -503,6 +504,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     level: s.level,
     // A hand-made save may lack it (sanitizeV4 fills it in for a loaded one).
     mastery: s.mastery ?? CONFIG.mastery.start,
+    pvpMastery: s.pvpMastery ?? CONFIG.mastery.start,
     xp: s.xp,
     gold: s.gold,
     rep: s.rep,

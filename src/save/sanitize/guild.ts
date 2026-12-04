@@ -5,7 +5,7 @@ import type { SaveV4 } from '../schema.ts';
 import type { Ctx } from './context.ts';
 import { memberCraftsV4 } from './artisans.ts';
 import { guildRivalsV4 } from './rivals.ts';
-import { isObj, list, masteryValue, num, oneOf, str, strList } from './shared.ts';
+import { isObj, list, masteryValue, pvpMasteryValue, num, oneOf, str, strList } from './shared.ts';
 
 /* The guild, its members (the recruits of the guild-to-be too) and the contacts. */
 
@@ -27,7 +27,7 @@ export function memberV3(raw: unknown, level: number): MemberSave | null {
   const known = Array.isArray(raw.known) ? strList(raw.known).filter((t, i, all): t is Trait => mates.includes(t as Trait) && all.indexOf(t) === i) : null;
   // A training under way: whole game ms left (1 ms to 8 h) and the points it will give (0..10, two decimals).
   const train = isObj(raw.train) && typeof raw.train.left === 'number' && Number.isFinite(raw.train.left) && typeof raw.train.gain === 'number' && Number.isFinite(raw.train.gain)
-    ? { left: Math.round(raw.train.left), gain: Math.round(Math.min(10, Math.max(0, raw.train.gain)) * 100) / 100 }
+    ? { left: Math.round(raw.train.left), gain: Math.round(Math.min(10, Math.max(0, raw.train.gain)) * 100) / 100, ...(raw.train.kind === 'pvp' ? { kind: 'pvp' as const } : {}) }
     : null;
   const got = strList(raw.got).filter((id, i, all) => id && id.length <= 40 && all.lastIndexOf(id) === i).slice(-CONFIG.loot.gotMax);
   const gear: Gear = {};
@@ -51,6 +51,7 @@ export function memberV3(raw: unknown, level: number): MemberSave | null {
     pace: Math.round(num(raw.pace, 1, 0.5, 1.5) * 100) / 100,
     ...(got.length ? { got } : {}),
     ...(typeof raw.mastery === 'number' && Number.isFinite(raw.mastery) ? { mastery: masteryValue(raw.mastery, 0) } : {}),
+    ...(typeof raw.pvpMastery === 'number' && Number.isFinite(raw.pvpMastery) ? { pvpMastery: pvpMasteryValue(raw.pvpMastery, 0) } : {}),
     ...(known ? { known } : {}),
     ...(train && train.left >= 1 && train.left <= 8 * 3_600_000 ? { train } : {}),
     // A sulk (issue #33): whole game ms left, 1..roadSulkMs, absent for none.
@@ -60,6 +61,7 @@ export function memberV3(raw: unknown, level: number): MemberSave | null {
     ...(raw.trial === true ? { trial: true as const } : {}),
     ...(raw.audit === true ? { audit: true as const } : {}),
     ...(typeof raw.insight === 'number' && Number.isFinite(raw.insight) && raw.insight > 0 ? { insight: Math.round(num(raw.insight, 0, 0, 100) * 100) / 100 } : {}),
+    ...(typeof raw.insightPvp === 'number' && Number.isFinite(raw.insightPvp) && raw.insightPvp > 0 ? { insightPvp: Math.round(num(raw.insightPvp, 0, 0, 100) * 100) / 100 } : {}),
     ...noteV4(raw.note),
     ...memberCraftsV4(raw),
   };
@@ -132,7 +134,8 @@ export function formerV4(raw: unknown, max: number, taken: readonly string[]): F
     if (!c || !isObj(r) || (r.was !== 'trial' && r.was !== 'recruit')) continue;
     if (taken.includes(c.name) || out.some((x) => x.name === c.name)) continue;
     const insight = typeof r.insight === 'number' && Number.isFinite(r.insight) && r.insight > 0 ? { insight: Math.round(num(r.insight, 0, 0, 100) * 100) / 100 } : {};
-    out.push({ ...c, ...noteV4(r.note), ...insight, left: Math.round(num(r.left, 0, 0, 1e14)), was: r.was });
+    const insightPvp = typeof r.insightPvp === 'number' && Number.isFinite(r.insightPvp) && r.insightPvp > 0 ? { insightPvp: Math.round(num(r.insightPvp, 0, 0, 100) * 100) / 100 } : {};
+    out.push({ ...c, ...noteV4(r.note), ...insight, ...insightPvp, left: Math.round(num(r.left, 0, 0, 1e14)), was: r.was });
   }
   return out;
 }

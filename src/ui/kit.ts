@@ -6,7 +6,7 @@ import type { Content, PowerKind, QuestGoalKind } from '../content/types.ts';
 import { className } from '../sim/hero.ts';
 import { conOf, type Con } from '../sim/levels.ts';
 import { CONFIG } from '../sim/config.ts';
-import { claimPhrase, insightStage, masteryBand, masteryOf, masteryRange, type InsightStage } from '../sim/mastery.ts';
+import { claimPhrase, insightStage, masteryBand, masteryOf, masteryRange, pvpMasteryOf, type InsightStage, type MasteryKind } from '../sim/mastery.ts';
 import { repRank, type RepRank, type RepRankId } from '../sim/rep.ts';
 import { nextRank, rankProgress, reputationRank, type FactionRankId } from '../sim/reputation.ts';
 import { broken, durOf, durPoints, hasDurability } from '../sim/scale.ts';
@@ -280,7 +280,15 @@ export const OBJ: Record<QuestGoalKind | 'talk', { n: string; ic: string }> = {
 export const objOf = (p: { goals: ReadonlyArray<{ kind: QuestGoalKind }> }): { n: string; ic: string } => OBJ[p.goals.find((x) => x.kind !== 'bring')?.kind ?? (p.goals.length ? 'bring' : 'talk')];
 
 /** What the mastery is, for the tooltips of its column and rows (guild, character sheet, inspect). */
-export const MASTERY_TIP = 'Maîtrise : comment ils jouent, de 0 à 100. Elle monte avec les boss combattus et à l’entraînement.';
+export const MASTERY_TIP = 'Maîtrise JcE : comment ils jouent en donjon et en raid, de 0 à 100. Elle monte avec les boss combattus et à l’entraînement.';
+
+/** The same for the JcJ one: how they play against other players. */
+export const MASTERY_PVP_TIP = 'Maîtrise JcJ : comment ils jouent contre d’autres joueurs, de 0 à 100. Elle monte avec les combats JcJ et à l’entraînement.';
+
+/** The word of a person's mind (sim/mastery.ts masteryMind), as a line of the tags' block. */
+export function mindLine(mind: 'pve' | 'pvp' | 'hybrid'): string {
+  return mind === 'hybrid' ? 'hybride — bon en JcE comme en JcJ' : mind === 'pvp' ? 'JcJ — joue mieux contre les joueurs que contre les monstres' : 'JcE — joue mieux contre les monstres que contre les joueurs';
+}
 
 /** A contact's mastery in a word, once a boss was fought together (« débutant » … « excellent »). */
 export const masteryWord = (v: number): string => MASTERY_WORDS[masteryBand(v)];
@@ -306,13 +314,13 @@ export interface MasteryShown {
  * The one place a person's mastery reaches the screen, for everyone but the hero: `insight` is how much the hero knows of them
  * (a member's own; 0 for a contact, an applicant or a stranger). `mastery` is the saved one, else from the name.
  */
-export function masteryShown(person: { name: string; traits: readonly Trait[]; mastery?: number }, insight: number): MasteryShown {
+export function masteryShown(person: { name: string; traits: readonly Trait[]; mastery?: number; pvpMastery?: number }, insight: number, kind: MasteryKind = 'pve'): MasteryShown {
   const stage = insightStage(insight);
   if (stage === 'unknown') return { stage, cell: '?', text: '?', value: null, sort: null };
-  const v = person.mastery ?? masteryOf(person.name, person.traits);
+  const v = kind === 'pvp' ? person.pvpMastery ?? pvpMasteryOf(person.name) : person.mastery ?? masteryOf(person.name, person.traits);
   const word = masteryWord(v);
   if (stage === 'known') return { stage, cell: String(Math.round(v)), text: String(Math.round(v)), value: v, sort: v };
-  const [lo, hi] = masteryRange(person.name, v);
+  const [lo, hi] = masteryRange(person.name, v, kind);
   return { stage, cell: word, text: stage === 'range' ? `${word} · ${lo}–${hi}` : word, value: null, sort: BAND_FLOOR[masteryBand(v)] };
 }
 

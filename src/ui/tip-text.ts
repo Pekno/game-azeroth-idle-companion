@@ -84,7 +84,7 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
     },
     'hint.wGuild': {
       title: 'Guilde (O)',
-      body: `La maîtrise dit comment un membre joue. « Évaluer » la révèle peu à peu, ${G.audit.slots} membres à la fois.`,
+      body: `Deux maîtrises : JcE et JcJ. « Évaluer » révèle la JcE, ${G.audit.slots} membres à la fois ; la JcJ, en combattant des joueurs avec eux.`,
     },
     'hint.wTalent': {
       title: 'Talents (N)',

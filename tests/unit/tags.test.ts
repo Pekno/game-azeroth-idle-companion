@@ -159,10 +159,10 @@ describe('the tags’ lines (base.json tagLines)', () => {
   const sign = (n: number): string => `${n < 0 ? '−' : '+'}${fr(n)}`;
   // [tag, rule key, how the line writes the rule's value]
   const QUOTED: ReadonlyArray<[Trait, keyof TagRule, (v: number) => string]> = [
-    ['pro', 'mastery', (v) => `${sign(v)} de maîtrise`],
-    ['noob', 'mastery', (v) => `${sign(v)} de maîtrise`],
-    ['boosted', 'mastery', (v) => `${sign(v)} de maîtrise`],
-    ['reroll', 'mastery', (v) => `(${sign(v)})`],
+    ['pro', 'mastery', (v) => `${sign(v)} de maîtrise JcE`],
+    ['noob', 'mastery', (v) => `${sign(v)} de maîtrise JcE`],
+    ['boosted', 'mastery', (v) => `${sign(v)} de maîtrise JcE`],
+    ['reroll', 'mastery', (v) => `(${sign(v)} de maîtrise JcE)`],
     ['tunnel', 'play', (v) => `${sign(v)} de jeu`],
     ['careful', 'play', (v) => `${sign(v)} de jeu`],
     ['careful', 'avoid', (v) => `(${sign(v)})`],

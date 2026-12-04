@@ -4,7 +4,7 @@ import { veteranSave } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { auditBlock, auditing, guildStep, toggleAudit, trainBlock } from '../../src/sim/guild.ts';
-import { claimBand, claimPhrase, gainInsight, insightStage, learnFromBoss, masteryBand, masteryKnown, masteryOf, masteryRange } from '../../src/sim/mastery.ts';
+import { claimBand, claimPhrase, gainInsight, insightStage, learnFromBoss, learnFromPvp, masteryBand, masteryKnown, masteryOf, masteryRange } from '../../src/sim/mastery.ts';
 import { companionMate, guildMate, meMate } from '../../src/sim/members.ts';
 import type { ClassId, GuildMember, Mate, Role, Trait } from '../../src/sim/types.ts';
 
@@ -64,7 +64,7 @@ describe('the slots and the blocks', () => {
     const g = guildGame(2);
     expect(auditBlock(g, 'Nobody')).toMatch(/pas un membre/);
     g.members[0].insight = 100;
-    expect(auditBlock(g, 'M00')).toBe('Tu connais déjà sa maîtrise.');
+    expect(auditBlock(g, 'M00')).toBe('Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec lui.');
     expect(masteryKnown(g.members[0])).toBe(true);
   });
 
@@ -120,10 +120,27 @@ describe('the gains', () => {
     expect(g.members[0].insight).toBe(100);
     expect(g.members[0].audit).toBeUndefined();
     expect(auditing(g)).toHaveLength(0);
-    expect(chat(g)).toContain('[Guilde] Tu connais maintenant la maîtrise de M00 : 62.');
+    expect(chat(g)).toContain('[Guilde] Tu connais maintenant la maîtrise JcE de M00 : 62.');
     // No more gain once known.
     gainInsight(g, g.members[0], 5);
     expect(g.members[0].insight).toBe(100);
+  });
+
+  it('a PvE-only member brought to JcE 100 frees the slot, and a PvP fight still adds to the JcJ half', () => {
+    const g = guildGame(2);
+    toggleAudit(g, 'M00');
+    g.members[0].insight = 95;
+    gainInsight(g, g.members[0], 20);
+    expect(g.members[0].insight).toBe(100);
+    expect(g.members[0].audit).toBeUndefined();
+    expect(g.members[0].insightPvp ?? 0).toBe(0);
+    expect(auditing(g)).toHaveLength(0);
+    const seats: Mate[] = [meMate(g, 'dps'), guildMate(g.members[0], false)];
+    learnFromPvp(g, seats);
+    expect(g.members[0].insightPvp).toBe(A.pvpFight);
+    learnFromPvp(g, seats, { wipe: true });
+    expect(g.members[0].insightPvp).toBe(A.pvpFight * (1 + A.wipe));
+    expect(g.members[0].audit).toBeUndefined();
   });
 
   it('nothing for someone not under evaluation', () => {
@@ -214,7 +231,7 @@ describe('the training waits for the evaluation', () => {
     const g = guildGame(3);
     g.player.gold = 1e9;
     expect(trainBlock(g, 'Nobody')).toMatch(/pas un membre/);
-    expect(trainBlock(g, 'M02')).toBe('Évalue d’abord M02 : il faut au moins une fourchette de sa maîtrise pour choisir son entraînement.');
+    expect(trainBlock(g, 'M02')).toBe('Évalue d’abord M02 : il faut au moins une fourchette de sa maîtrise JcE pour choisir son entraînement.');
     g.members[2].insight = CONFIG.guild.audit.range - 1;
     expect(trainBlock(g, 'M02')).toMatch(/Évalue d’abord/);
     // From the range on, they can train (the price and the gain are reckoned at the range's middle: guild-former.test.ts).

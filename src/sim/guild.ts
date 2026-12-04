@@ -9,7 +9,7 @@ import { grayLevel } from './levels.ts';
 import { rollLoot } from './loot-table.ts';
 import { heroSide, sideLooter } from './loot-conditions.ts';
 import { mateLook, raceById, sideClasses } from './hero.ts';
-import { gainInsight, hashTags, insightStage, masteryKnown, masteryOf, masteryRange, mateMastery, tagProduct } from './mastery.ts';
+import { gainInsight, hashTags, insightStage, masteryKnown, masteryOf, masteryRange, mateMastery, pvpMasteryOf, tagProduct, type MasteryKind } from './mastery.ts';
 import { companionMate, pickName } from './members.ts';
 import { ME } from './player.ts';
 import { ensureGear, findGear, itemOf, memberGear, memberStanding, refreshGs, wearOn } from './mate-gear.ts';
@@ -671,6 +671,7 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
   if (back) {
     if (back.note) gm.note = back.note;
     if (back.insight) gm.insight = back.insight;
+    if (back.insightPvp) gm.insightPvp = back.insightPvp;
     p.guild.former = p.guild.former.filter((f) => f !== back);
   }
   stat(g, 'recruits');
@@ -948,27 +949,31 @@ const trainLever = (m: Pick<GuildMember, 'traits'>, lever: 'trainTime' | 'trainG
 };
 
 /** A member's true mastery (the saved one, else the name's). */
-const masteryOfMember = (m: GuildMember): number => m.mastery ?? masteryOf(m.name, m.traits);
+const masteryOfMember = (m: GuildMember, kind: MasteryKind = 'pve'): number =>
+  kind === 'pvp' ? m.pvpMastery ?? pvpMasteryOf(m.name) : m.mastery ?? masteryOf(m.name, m.traits);
+
+/** The French name of a Maîtrise, for the lines. */
+const kindWord = (kind: MasteryKind): string => (kind === 'pvp' ? 'JcJ' : 'JcE');
 
 /**
  * The mastery the hero reckons a member at (training's price and gain): the true one once known, else the middle of the range they
  * are told (masteryRange, whole), so neither gives the hidden value away.
  */
-export function reckonedMastery(m: GuildMember): number {
-  const v = masteryOfMember(m);
-  if (masteryKnown(m)) return v;
-  const [lo, hi] = masteryRange(m.name, v);
+export function reckonedMastery(m: GuildMember, kind: MasteryKind = 'pve'): number {
+  const v = masteryOfMember(m, kind);
+  if (masteryKnown(m, kind)) return v;
+  const [lo, hi] = masteryRange(m.name, v, kind);
   return Math.round((lo + hi) / 2);
 }
 
 /** The training's price in copper: base × k^((mastery − at) / per), at the hero's rank's rate (rep.ts pricedFor, as the registrar's). */
-export const trainPrice = (g: Game, m: GuildMember): number => pricedFor(g, Math.round(TR.price.base * TR.price.k ** ((reckonedMastery(m) - TR.price.at) / TR.price.per)));
+export const trainPrice = (g: Game, m: GuildMember, kind: MasteryKind = 'pve'): number => pricedFor(g, Math.round(TR.price.base * TR.price.k ** ((reckonedMastery(m, kind) - TR.price.at) / TR.price.per)));
 
 /** The game ms a training takes them (CONFIG.guild.training.ms × their tags' trainTime). */
 export const trainMs = (m: GuildMember): number => Math.round(TR.ms * trainLever(m, 'trainTime'));
 
 /** The points it will give them: gain × (100 − mastery) / 50 × their tags' trainGain, to one decimal. */
-export const trainGain = (m: GuildMember): number => round1(((TR.gain * (100 - reckonedMastery(m))) / 50) * trainLever(m, 'trainGain'));
+export const trainGain = (m: GuildMember, kind: MasteryKind = 'pve'): number => round1(((TR.gain * (100 - reckonedMastery(m, kind))) / 50) * trainLever(m, 'trainGain'));
 
 /** The trainings at once the guild's tier allows (CONFIG.guild.training.slots). */
 export const trainSlots = (g: Game): number => TR.slots[clamp(g.player.guild.tier, 0, TR.slots.length - 1)];
@@ -977,32 +982,32 @@ export const trainSlots = (g: Game): number => TR.slots[clamp(g.player.guild.tie
 export const inTraining = (g: Game): GuildMember[] => g.members.filter((m) => m.train);
 
 /** Why a member can't be sent to train now (null: they can). */
-export function trainBlock(g: Game, name: string): string | null {
+export function trainBlock(g: Game, name: string, kind: MasteryKind = 'pve'): string | null {
   const m = g.member(name);
   if (!m) return 'Ce n’est pas un membre de ta guilde.';
   if (!g.player.guild.founded) return 'Fonde d’abord ta guilde.';
-  if (['unknown', 'word'].includes(insightStage(m.insight ?? 0))) return `Évalue d’abord ${m.name} : il faut au moins une fourchette de sa maîtrise pour choisir son entraînement.`;
+  if (['unknown', 'word'].includes(insightStage((kind === 'pvp' ? m.insightPvp : m.insight) ?? 0))) return `Évalue d’abord ${m.name} : il faut au moins une fourchette de sa maîtrise ${kindWord(kind)} pour choisir son entraînement.`;
   if (m.train) return `${m.name} est déjà à l’entraînement.`;
   if (seated(g, m.name)) return `${m.name} est avec toi : il ne peut pas partir s’entraîner.`;
   if (m.busy) return `${m.name} est en donjon (${m.busy.what}) : il ne peut pas partir s’entraîner.`;
   if (walking(g, m)) return `${m.name} marche avec toi : laisse-le derrière toi d’abord.`;
   if (inTraining(g).length >= trainSlots(g)) return `Les ${trainSlots(g)} places d’entraînement de ta guilde sont prises.`;
-  const price = trainPrice(g, m);
+  const price = trainPrice(g, m, kind);
   if (g.player.gold < price) return `Il te faut ${money(price)} pour entraîner ${m.name}.`;
   return null;
 }
 
 /** « Entraîner » (the `trainMember` command): pays, and the member is away for trainMs. Returns whether it began. */
-export function trainMember(g: Game, name: string): boolean {
-  const why = trainBlock(g, name);
+export function trainMember(g: Game, name: string, kind: MasteryKind = 'pve'): boolean {
+  const why = trainBlock(g, name, kind);
   if (why) {
     g.say(why, 'red', 'guild');
     return false;
   }
   const m = g.member(name)!;
-  const price = trainPrice(g, m);
+  const price = trainPrice(g, m, kind);
   g.player.gold -= price;
-  m.train = { left: trainMs(m), gain: trainGain(m) };
+  m.train = { left: trainMs(m), gain: trainGain(m, kind), ...(kind === 'pvp' ? { kind } : {}) };
   g.say(`[Guilde] ${m.name} part à l’entraînement (${money(price)}).`, 'guild', 'guild');
   g.touch('guild', 'save', 'hud', 'queue');
   return true;
@@ -1012,17 +1017,20 @@ export function trainMember(g: Game, name: string): boolean {
 function finishTraining(g: Game, m: GuildMember, say: boolean): void {
   const t = m.train;
   if (!t) return;
-  const before = masteryOfMember(m);
+  const kind: MasteryKind = t.kind === 'pvp' ? 'pvp' : 'pve';
+  const before = masteryOfMember(m, kind);
   // Said with its number only when the hero knows it (a member away walks with nobody: the insight cannot have grown since they left).
-  const knew = masteryKnown(m);
-  m.mastery = Math.min(99, round2(before + t.gain));
+  const knew = masteryKnown(m, kind);
+  const after = Math.min(99, round2(before + t.gain));
+  if (kind === 'pvp') m.pvpMastery = after;
+  else m.mastery = after;
   delete m.train;
   m.trained = (m.trained ?? 0) + 1;
-  const got = round2(m.mastery - before);
+  const got = round2(after - before);
   if (say) {
     g.say(knew
-      ? `[Guilde] ${m.name} revient de l’entraînement : maîtrise ${Math.floor(m.mastery)} (+${String(got).replace('.', ',')}).`
-      : `[Guilde] ${m.name} revient de l’entraînement : sa maîtrise a progressé.`, 'guild', 'guild');
+      ? `[Guilde] ${m.name} revient de l’entraînement : maîtrise ${kindWord(kind)} ${Math.floor(after)} (+${String(got).replace('.', ',')}).`
+      : `[Guilde] ${m.name} revient de l’entraînement : sa maîtrise ${kindWord(kind)} a progressé.`, 'guild', 'guild');
   }
   for (const tag of ['tryhard', 'slacker'] as const) knowMember(g, m, tag, say);
   g.touch('guild', 'save', 'queue');
@@ -1331,7 +1339,7 @@ function remember(g: Game, m: GuildMember, was: FormerSave['was']): void {
   gd.former = gd.former.filter((f) => f.name !== m.name);
   gd.former.unshift({
     name: m.name, cls: m.cls, role: m.role, level: m.level, traits: [...m.traits], known: [...(m.known ?? m.traits)],
-    ...(m.note ? { note: m.note } : {}), ...(m.insight ? { insight: m.insight } : {}),
+    ...(m.note ? { note: m.note } : {}), ...(m.insight ? { insight: m.insight } : {}), ...(m.insightPvp ? { insightPvp: m.insightPvp } : {}),
     left: g.clock, was,
   });
   gd.former.length = Math.min(gd.former.length, G.former.max);
@@ -1406,7 +1414,7 @@ export function auditBlock(g: Game, name: string): string | null {
   const m = g.member(name);
   if (!m) return 'Ce n’est pas un membre de ta guilde.';
   if (m.audit) return null;
-  if (masteryKnown(m)) return 'Tu connais déjà sa maîtrise.';
+  if (masteryKnown(m)) return `Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec ${m.gender === 'f' ? 'elle' : 'lui'}.`;
   if (auditing(g).length >= AU.slots) return `Les ${AU.slots} évaluations sont prises.`;
   return null;
 }

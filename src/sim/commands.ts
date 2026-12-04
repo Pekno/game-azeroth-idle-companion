@@ -78,7 +78,7 @@ export type Command =
   /** « Inviter » on a contact or an applicant of the guild (guild.ts inviteContact), « Oublier » on one, and « Entraîner » a member (guild.ts trainMember). */
   | { type: 'inviteContact'; name: string }
   | { type: 'forgetContact'; name: string }
-  | { type: 'trainMember'; name: string }
+  | { type: 'trainMember'; name: string; kind?: 'pvp' }
   /** « Titulariser » / « Rejeter » a trial, and « Évaluer » / « Arrêter l’évaluation » a member (guild.ts). */
   | { type: 'titularise'; name: string }
   | { type: 'rejectTrial'; name: string }
@@ -307,7 +307,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'renameGuild': return renameGuild(g, c.name);
     case 'inviteContact': return inviteContact(g, c.name);
     case 'forgetContact': return forgetContact(g, c.name);
-    case 'trainMember': return trainMember(g, c.name);
+    case 'trainMember': return trainMember(g, c.name, c.kind === 'pvp' ? 'pvp' : 'pve');
     case 'titularise': return titularise(g, c.name);
     case 'rejectTrial': return rejectTrial(g, c.name);
     case 'talkCourted': return void talkCourted(g);

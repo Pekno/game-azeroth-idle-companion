@@ -7,7 +7,7 @@ import { ROLES, SLOTS } from '../sim/types.ts';
 import type { ItemV2, MemberV2, OutingSave, RosterV5, SaveSource, SaveV1, SaveV2, SaveV3, SaveV4, SideSave } from './schema.ts';
 import { LEGACY_KEYS, SAVE_KEY } from './schema.ts';
 import { addHero, emptyRoster, freeId, sideKey } from './roster.ts';
-import { KINDS, QUALITIES, isObj, list, masteryValue, nonNull, num, oneOf, str, strList, type Obj } from './sanitize/shared.ts';
+import { KINDS, QUALITIES, isObj, list, masteryValue, pvpMasteryValue, nonNull, num, oneOf, str, strList, type Obj } from './sanitize/shared.ts';
 import { sanitizeV4 } from './sanitize/index.ts';
 import { sanitizeTips } from './sanitize/tips.ts';
 import { normalizeVersion } from '../version.ts';
@@ -238,9 +238,11 @@ export function loadRoster(read: (key: string) => string | null, nowMs: number, 
 }
 
 /** A member as saved: no presence, no own run under way, no warning said, no looks (they come from the name). */
-const memberSave = ({ name, cls, role, level, loyalty, gear, xp, traits, dkp, pace, got, mastery, known, train, sulk, since, runs, raids, bosses, trained, trial, audit, insight, note, crafts, recipes, craftCds }: MemberSave): MemberSave => ({
+const memberSave = ({ name, cls, role, level, loyalty, gear, xp, traits, dkp, pace, got, mastery, pvpMastery, insightPvp, known, train, sulk, since, runs, raids, bosses, trained, trial, audit, insight, note, crafts, recipes, craftCds }: MemberSave): MemberSave => ({
   name, cls, role, level, loyalty, ...(gear && Object.keys(gear).length ? { gear: { ...gear } } : {}), xp, traits: [...traits], dkp, pace: pace ?? 1, ...(got?.length ? { got: [...got] } : {}),
   ...(mastery !== undefined ? { mastery: masteryValue(mastery, CONFIG.mastery.start) } : {}),
+  ...(pvpMastery !== undefined ? { pvpMastery: pvpMasteryValue(pvpMastery, CONFIG.mastery.start) } : {}),
+  ...(insightPvp ? { insightPvp } : {}),
   // An empty list of tags seen is kept when they have tags (it says none seen, where a missing one says all).
   ...(known && (known.length || traits.length) ? { known: [...known] } : {}),
   ...(train ? { train: { ...train } } : {}),
@@ -263,7 +265,7 @@ const contactSave = (c: ContactSave): ContactSave => ({
 
 /** A former member as saved: a contact, plus the note, the insight and when and how they left. */
 const formerSave = (f: FormerSave): FormerSave => ({
-  ...contactSave(f), ...(f.note ? { note: f.note } : {}), ...(f.insight ? { insight: f.insight } : {}), left: f.left, was: f.was,
+  ...contactSave(f), ...(f.note ? { note: f.note } : {}), ...(f.insight ? { insight: f.insight } : {}), ...(f.insightPvp ? { insightPvp: f.insightPvp } : {}), left: f.left, was: f.was,
 });
 
 /**
@@ -279,6 +281,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     cls: p.cls,
     level: p.level,
     mastery: p.mastery,
+    pvpMastery: p.pvpMastery,
     xp: p.xp,
     gold: p.gold,
     rep: p.rep,

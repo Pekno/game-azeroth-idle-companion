@@ -48,7 +48,7 @@
 .pname .gev{vertical-align:0;margin-left:3px}
 .pdot{display:inline-block;width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1px #000;vertical-align:0}
 .pstat{display:flex;align-items:center;gap:5px}
-.pstat .plab{flex:none;width:60px;color:#ffd100}
+.pstat .plab{flex:none;width:70px;white-space:nowrap;color:#ffd100}
 .pstat .pafter{flex:none;min-width:34px;color:#a8a8a8}
 .pstat b{flex:none;min-width:28px;font-weight:400;font-variant-numeric:tabular-nums}
 .gbar{display:block;flex:1;min-width:20px;height:6px;background:#05070b;box-shadow:0 0 0 1px #1c1a14;overflow:hidden}

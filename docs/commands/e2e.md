@@ -149,3 +149,5 @@ In CI a failed test is run once more; passing then, it is listed as flaky and th
 ## Short-lived states are awaited inside the page
 
 A spec never samples a short-lived sim state from outside the page. A state that lasts less than a few hundred ms of real time at the spec's speed (`dead`, `ghost`, `rez`, a cast bar, a toast) is awaited inside the page: one `page.evaluate` that sets the situation up and watches for the state (as `wipe-rest.spec.ts` does with `__modes`), never `expect.poll` on a 20 to 50 ms interval, which steps over it under load (#183: `dead` lasts ≈ 150 ms on a branch, and the poll saw only the next fight). `grep -rn "intervals: \[20\]\|intervals: \[50\]" tests/e2e` lists the polls to look at; the ones that watch `fight` or a stable state are fine. The reviewer's checklist (item 11) and the `ui-review` skill carry the rule.
+
+The second Maîtrise (2026-12-04, #238): the guild steps (`15-guild-window`, `16-guild-raid-and-trial`), `13-dungeon-queue` and `party-frames.spec.ts` read « Maîtrise JcE » and `[data-train][data-kind="pve"]`; step 15 also checks that « Maîtrise JcJ » shows « ? » for a member not yet fought with.
