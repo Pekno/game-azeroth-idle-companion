@@ -37,7 +37,7 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
     death: {
       title: 'La mort',
       gold: 'usure',
-      body: `À ta mort, ton héros reste étendu : « Libérer l’esprit » (ou le compte à rebours) envoie son fantôme vers son corps. Un soigneur peut encore le relever : tu peux l’attendre. « Récapitulatif » liste les derniers coups reçus.\nTu ne perds pas d’XP, mais l’équipement s’use de ${pc(CONFIG.wear.death)} : c’est l’usure. Le forgeron de la ville le répare.`,
+      body: `À ta mort, « Libérer l’esprit » (ou le compte à rebours) envoie ton fantôme vers son corps.\nUn soigneur peut encore te relever. « Récapitulatif » liste les derniers coups.\nL’équipement s’use de ${pc(CONFIG.wear.death)} : c’est l’usure, réparée en ville.`,
       icon: () => art('durabilityFigure').url,
     },
     talents: {
