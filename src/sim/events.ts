@@ -87,4 +87,4 @@ export type SimEvent =
  * Coarse "this part of the state changed" flags, so views re-render only what moved. `talents`: the hero's talent ranks (or the spec
  * label they give) changed: the talent window redraws on it.
  */
-export type Change = 'party' | 'pops' | 'inventory' | 'guild' | 'lootLog' | 'queue' | 'hud' | 'tracker' | 'save' | 'zone' | 'shop' | 'loot' | 'achievements' | 'talents';
+export type Change = 'party' | 'pops' | 'inventory' | 'guild' | 'lootLog' | 'queue' | 'hud' | 'tracker' | 'save' | 'zone' | 'shop' | 'loot' | 'achievements' | 'talents' | 'honor';

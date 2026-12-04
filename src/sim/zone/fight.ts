@@ -12,6 +12,7 @@ import type { Game } from '../game.ts';
 import { grayTop, leaveChance, sharedXp, stays, xpSplit } from '../guild.ts';
 import { blowHook, deathWear } from '../forge.ts';
 import { className, otherSide } from '../hero.ts';
+import { killHonor, personRank } from '../honor.ts';
 import { deSide, honorable, isSkull, type PvpEnemy } from '../pvp.ts';
 import { groupedFor } from '../quest-group.ts';
 import { factionOfZone, gainReputation, killRep } from '../reputation.ts';
@@ -284,6 +285,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   // A fall in the engine's opening blows (a ganker's first cast) waits until the fight exists.
   let live = false;
   let opening = 0;
+  let openingPts = 0;
   const early: Mate[] = [];
   const combat = newFight({
     content: g.content,
@@ -310,10 +312,19 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
       // (A pet is no honorable kill.)
       if (u.kind === 'pet') return;
       if (!honorable(L, u.level)) return g.say(`${u.name} meurt (gris pour toi : aucune victoire honorable).`, 'faint');
-      if (live) zf.honor = (zf.honor ?? 0) + 1;
-      else opening++;
+      const pts = killHonor(L, u.level, personRank(u.name, u.level), g.group.filter((m) => !m.pet).length);
+      if (live) {
+        zf.honor = (zf.honor ?? 0) + 1;
+        zf.honorPts = (zf.honorPts ?? 0) + pts;
+      } else {
+        opening++;
+        openingPts += pts;
+      }
+      g.player.honor.kills += 1;
+      g.player.honor.points += pts;
       stat(g, 'honorKills');
-      g.say(`${u.name} meurt : victoire honorable.`, 'gold');
+      g.say(`${u.name} meurt : victoire honorable (+${pts} honneur).`, 'gold');
+      g.touch('save', 'honor');
       checkAch(g, 'hk');
     },
   });
@@ -328,7 +339,10 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   z.fight = zf;
   g.deathRecap = null;
   zf.target = frontTarget(zf);
-  if (opening) zf.honor = opening;
+  if (opening) {
+    zf.honor = opening;
+    zf.honorPts = openingPts;
+  }
   const names = g.combat.names;
   names.clear();
   for (const u of [...party, ...foes, ...combat.totems]) names.set(u.id, units.get(u.id)?.name ?? u.name);
@@ -352,7 +366,7 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
   closeFight(g, f);
   stat(g, 'pvpWins');
   const n = f.honor ?? 0;
-  const kills = n ? `${n} victoire${n > 1 ? 's' : ''} honorable${n > 1 ? 's' : ''}` : 'aucune victoire honorable';
+  const kills = n ? `${n} victoire${n > 1 ? 's' : ''} honorable${n > 1 ? 's' : ''} (+${f.honorPts ?? 0} honneur)` : 'aucune victoire honorable';
   if (!fled) g.say(`${f.pvp!.length > 1 ? `Les joueurs ${deSide(enemySide(g))} sont vaincus` : `Le joueur ${deSide(enemySide(g))} est vaincu`}. Aucune XP ni butin : ${kills}.`, 'gold');
   z.t = 0;
   g.touch('tracker', 'hud');
