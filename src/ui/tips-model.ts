@@ -80,7 +80,7 @@ export function meet(s: TipState, ids: readonly TipId[]): { lines: TipId[] } {
   return { lines };
 }
 
-/** One step of `ms` played ms: `calm` is false while any wait holds; `present` is a recent input with the tab visible. */
+/** One step of `ms` played ms: `calm` is false while any wait holds; `present` is a recent input with the tab visible. A modal due inside the gap after the last one is marked seen and downgraded to a chat line, except the `KEPT_TIPS`, which stay in `due`, unseen, until the gap has passed. */
 export function stepModal(s: TipState, ms: number, w: { calm: boolean; present: boolean }): { openNow: TipId[] | null; downgraded: TipId[] } {
   const none = { openNow: null, downgraded: [] as TipId[] };
   if (!w.calm) { s.calmFor = 0; return none; }
