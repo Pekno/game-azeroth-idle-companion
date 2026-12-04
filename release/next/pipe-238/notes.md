@@ -12,6 +12,7 @@ Closes #238
 - Numbers (invented, in config): +0.1 × (100 − JcJ) / 50 per road PvP fight, +10 % of evaluation per fight, half on a loss, nothing when every enemy is gray.
 - **Slot rule, a departure from the spec to approve:** the evaluation slot frees at JcE 100 as today, and the JcJ evaluation goes on without a slot for a member under evaluation or whose JcE is known, because the road gives about 1.5 PvP steps an hour and none in a raid or dungeon.
 - « Entraîner » moved from the foot strip to the pane's « Entraînement » block (one button per kind).
+- In the guild pane, the professions and the order button now sit below « Avec toi » (the plan's fallback), so « Avec toi » stays visible without a scroll once the two Maîtrise rows are in; step 15's fold check is kept.
 
 ## Open
 

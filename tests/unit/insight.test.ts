@@ -4,7 +4,7 @@ import { veteranSave } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { auditBlock, auditing, guildStep, toggleAudit, trainBlock } from '../../src/sim/guild.ts';
-import { claimBand, claimPhrase, gainInsight, insightStage, learnFromBoss, masteryBand, masteryKnown, masteryOf, masteryRange } from '../../src/sim/mastery.ts';
+import { claimBand, claimPhrase, gainInsight, insightStage, learnFromBoss, learnFromPvp, masteryBand, masteryKnown, masteryOf, masteryRange } from '../../src/sim/mastery.ts';
 import { companionMate, guildMate, meMate } from '../../src/sim/members.ts';
 import type { ClassId, GuildMember, Mate, Role, Trait } from '../../src/sim/types.ts';
 
@@ -124,6 +124,23 @@ describe('the gains', () => {
     // No more gain once known.
     gainInsight(g, g.members[0], 5);
     expect(g.members[0].insight).toBe(100);
+  });
+
+  it('a PvE-only member brought to JcE 100 frees the slot, and a PvP fight still adds to the JcJ half', () => {
+    const g = guildGame(2);
+    toggleAudit(g, 'M00');
+    g.members[0].insight = 95;
+    gainInsight(g, g.members[0], 20);
+    expect(g.members[0].insight).toBe(100);
+    expect(g.members[0].audit).toBeUndefined();
+    expect(g.members[0].insightPvp ?? 0).toBe(0);
+    expect(auditing(g)).toHaveLength(0);
+    const seats: Mate[] = [meMate(g, 'dps'), guildMate(g.members[0], false)];
+    learnFromPvp(g, seats);
+    expect(g.members[0].insightPvp).toBe(A.pvpFight);
+    learnFromPvp(g, seats, { wipe: true });
+    expect(g.members[0].insightPvp).toBe(A.pvpFight * (1 + A.wipe));
+    expect(g.members[0].audit).toBeUndefined();
   });
 
   it('nothing for someone not under evaluation', () => {

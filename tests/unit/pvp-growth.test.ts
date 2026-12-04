@@ -34,7 +34,7 @@ describe('learnFromPvp', () => {
     expect(g.member('M01')!.pvpMastery).toBeCloseTo(50.1, 5);
     expect(g.member('M01')!.mastery).toBe(62);
     learnFromPvp(g, seats, { wipe: true });
-    expect(g.player.pvpMastery).toBeCloseTo(50.15, 5);
+    expect(g.player.pvpMastery).toBeCloseTo(50.15, 3);
     expect(g.player.mastery).toBe(CONFIG.mastery.start);
   });
 
@@ -62,6 +62,15 @@ describe('learnFromPvp', () => {
     expect(said).toContain('[Guilde] Tu connais maintenant la maîtrise JcJ de M00 : 50.');
     gainInsight(g, m, 5, 'pvp');
     expect(m.insightPvp).toBe(100);
+  });
+
+  it('keeps rising near the cap: a hero at 98 and a member at 98 still gain from a fight', () => {
+    const { g, seats } = setup();
+    g.player.pvpMastery = 98;
+    g.member('M01')!.pvpMastery = 98;
+    learnFromPvp(g, seats);
+    expect(g.player.pvpMastery).toBeGreaterThan(98);
+    expect(g.member('M01')!.pvpMastery).toBeGreaterThan(98);
   });
 
   it('a stranger learns nothing and the caps hold', () => {

@@ -313,7 +313,7 @@ export function learnFromPvp(g: Game, seats: readonly Mate[], opts: { wipe?: boo
     if (m.me) {
       const p = g.player;
       const before = p.pvpMastery;
-      const after = Math.min(100, round2(before + gain(before) * teach));
+      const after = Math.min(100, before + gain(before) * teach);
       if (after === before) continue;
       p.pvpMastery = after;
       if (Math.floor(after) !== Math.floor(before)) g.say(`Ta maîtrise JcJ passe à ${Math.floor(after)}.`, 'gold');
@@ -325,7 +325,7 @@ export function learnFromPvp(g: Game, seats: readonly Mate[], opts: { wipe?: boo
     if (!saved) continue;
     gainInsight(g, saved, A.pvpFight * (opts.wipe ? A.wipe : 1), 'pvp');
     const before = saved.pvpMastery ?? pvpMasteryOf(saved.name);
-    const after = Math.min(99, round2(before + gain(before) * tagProduct(saved.traits, 'growth') * teach));
+    const after = Math.min(99, before + gain(before) * tagProduct(saved.traits, 'growth') * teach);
     if (after === before) continue;
     saved.pvpMastery = after;
     g.touch('save', 'guild');
