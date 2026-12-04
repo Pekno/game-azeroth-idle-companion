@@ -68,7 +68,7 @@ describe('Firemaw: the tanks swap against Flame Buffet', () => {
 
   it('(b)-(e) over four minutes: stacks stay at the threshold, swaps happen, the waiting never draw him nor a stack', () => {
     const { f, boss, pool } = pull();
-    const st = f.encounter!.state as { swaps: Array<[number, string, string]> };
+    const st = f.encounter!.state as { swaps: Array<[number, string, string, number, number]> };
     const stacksAt = new Map<string, number>();
     const restedAt = new Set<string>();
     for (let s = 1; s <= 240; s++) {
@@ -86,11 +86,13 @@ describe('Firemaw: the tanks swap against Flame Buffet', () => {
       if (tgt) expect(tgt.rests).toBeFalsy(); // (d)
     }
     expect(st.swaps.length).toBeGreaterThanOrEqual(2);
+    for (const [, , , from, to] of st.swaps) expect(to).toBeLessThan(from); // (c) the spare carries fewer stacks than the holder it replaces
     expect(holders(f, boss, pool).length).toBe(1);
   });
 
   it('(f) the numbers let the stacks drop', () => {
-    expect((R.tanks - 1) * R.swapAt * 5_000).toBeGreaterThanOrEqual(CONTENT.spells[23341].durationMs);
+    expect((R.tanks - 1) * R.swapAt * 5_000) // FlameBuffetRepeat, 5 s (tools/import-cmangos/bosses/blackwing-lair.json)
+      .toBeGreaterThanOrEqual(CONTENT.spells[23341].durationMs);
   });
 
   it('(g) with one tank only nothing swaps and the fight runs', () => {
@@ -99,7 +101,9 @@ describe('Firemaw: the tanks swap against Flame Buffet', () => {
     for (const u of pool.slice(1)) u.idle = true;
     f.advance(60_000);
     expect(st.swaps.length).toBe(0);
-    expect(f.now).toBeGreaterThan(0);
-    expect(boss).toBeTruthy();
+    expect(f.now).toBeGreaterThanOrEqual(60_000);
+    expect(boss.alive).toBe(true);
+    expect(holders(f, boss, pool).length).toBe(1);
+    expect(buffetStacks(f, holders(f, boss, pool)[0])).toBeGreaterThan(0);
   });
 });

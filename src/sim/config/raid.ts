@@ -135,7 +135,7 @@ export const raid = {
    * - `swapAt`: the holder's Flame Buffet stacks at which it hands Firemaw over (Classic's raids swapped at a few stacks);
    * - `tanks`: how many of the raid's tanks take turns, the holder and the spares.
    * Kept at 5 / 3 after the `bosses` block measured 5/3, 3/3, 3/4 and 4/4 (2026-12-04): none moved Firemaw's wins (0/5 at mastery 50, skilled 1/5 against 0/5 for
-   * 3/3), and the smaller thresholds only lengthened the fights (+10 to +25 %); the wall left is the raid's own stacks, which a tank swap does not answer.
+   * 3/3), and the smaller thresholds only lengthened the fights (+10 to +25 %); the wall left is probably the raid's own stacks, which a tank swap does not answer (no fight log was read: unverified).
    */
   firemaw: { swapAt: 5, tanks: 3 },
   /**

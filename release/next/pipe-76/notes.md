@@ -13,7 +13,7 @@ Closes #76
 - A general taunt rotation in the raid's AI: the repo's swap scripts are each written for their boss.
 
 ## Measured
-`npm run balance -- --blocks bosses` on the pipeline's runners, 5 fights per boss, base `4acc774` (main) against this branch and three variants (wins out of 1 = 5/5; `won` at mastery 50, `skilled` at mastery 80):
+`npm run balance -- --blocks bosses` on the pipeline's runners, 5 fights per boss, base `4acc774` (main) against this branch and three variants (cells are wins out of 5 fights; `won` at mastery 50, `skilled` at mastery 80):
 
 | Boss | Base (main) | 5 / 3 (kept) | 3 / 3 | 3 / 4 | 4 / 4 |
 |---|---|---|---|---|---|
@@ -23,7 +23,7 @@ Closes #76
 | Ragnaros (MC) | 5/5, skilled 5/5 | same | same | same | same |
 | Majordomo (MC) | 3/5, skilled 5/5 | same | same | same | same |
 
-- The target (at least 3/5 at mastery 50) is not reached by any setting: the script frees the tanks only, and Flame Buffet is an area from the boss, so the damage dealers and healers keep stacking under it. The rest of the wall is the raid's own stacks, which option A does not answer (line of sight, not built).
+- The target (at least 3/5 at mastery 50) is not reached by any setting: the script frees the tanks only, and Flame Buffet is an area from the boss, so the damage dealers and healers keep stacking under it. The likely cause of the rest of the wall is the raid's own stacks (the area reaches the damage dealers and healers), which option A does not answer (line of sight, not built); this is unverified.
 - Smaller thresholds only lengthened Firemaw's fight, so `swapAt` 5 / `tanks` 3 is kept. Molten Core's lines did not move.
 - I did not read a fight log to see who dies.
 

@@ -28,8 +28,8 @@ interface State {
   pool: string[];
   /** When each waiting tank began to wait. */
   since: Map<string, number>;
-  /** The hand-overs made: [time, from the tank ('' when it had fallen and left the boss), to the tank] (a test's). */
-  swaps: Array<[number, string, string]>;
+  /** The hand-overs made: [time, from the tank ('' when it had fallen and left the boss), to the tank, the stacks the old holder carried, the stacks the new one carries] (a test's). */
+  swaps: Array<[number, string, string, number, number]>;
 }
 
 const stateOf = (fight: Fight): State => fight.encounter!.state as unknown as State;
@@ -74,7 +74,7 @@ function swap(fight: Fight, st: State, boss: Unit): void {
     rest(fight, st, holder);
     dropThreat(boss, holder, fight);
   }
-  st.swaps.push([now, holder?.id ?? '', next.id]);
+  st.swaps.push([now, holder?.id ?? '', next.id, have, spare.n]);
 }
 
 export const FIREMAW: Record<string, BossScript> = {
