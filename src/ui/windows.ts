@@ -4,6 +4,7 @@ import type { Rect } from '../assets/types.ts';
 import { bagLayout } from '../sim/bag-cells.ts';
 import { wornBags } from '../sim/bags.ts';
 import { countOf } from '../sim/player.ts';
+import { talentsLocked, talentStart } from '../save/sanitize/tips.ts';
 import { roadCells, type RoadCell } from '../sim/road.ts';
 import { LOOT_RULES, type Item, type LootRule } from '../sim/types.ts';
 import { achClick, achWin, scrollList, takeScroll } from './achievements.ts';
@@ -72,6 +73,10 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
   }
   if (id === 'wLfg' && app.game.mode !== 'zone') {
     uiSay('Tu es déjà dans un donjon.');
+    return;
+  }
+  if (id === 'wTalent' && ui.win !== 'wTalent' && talentsLocked(app.game.content, app.game.player.level)) {
+    uiSay(`Talents : débloqués au niveau ${talentStart(app.game.content)}.`);
     return;
   }
   const was = ui.win;

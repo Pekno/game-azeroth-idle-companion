@@ -265,27 +265,54 @@ test('closing the window drops the points waiting; an active talent comes to the
   expect(errors).toEqual([]);
 });
 
-test('a hero under level 10 has no point yet; the character sheet names the spec and the split', async ({ page }) => {
+async function lockedCheck(page: Page, shotName: string): Promise<void> {
+  const btn = page.locator('#micro .mbtn[data-w="wTalent"]');
+  const win = page.locator('#wTalent');
+  await expect(btn).toHaveClass(/locked/);
+  await expect(btn.locator('.mbadge')).toHaveCount(0);
+  await expect(btn).toHaveAttribute('title', 'Talents (N) : débloqués au niveau 10');
+  await page.keyboard.press('n');
+  await expect(win).toBeHidden();
+  // aria-disabled: Playwright would wait for it to enable, so the press is forced.
+  await btn.click({ force: true });
+  await expect(win).toBeHidden();
+  await page.evaluate(() => (window as any).__ga.toggleWin('wTalent'));
+  await expect(win).toBeHidden();
+  await expect(page.locator('#chatbox')).toContainText('Talents : débloqués au niveau 10.');
+  await btn.hover();
+  await shot(page, shotName);
+}
+
+test('below level 10 the Talents button is locked; it unlocks at the level-up; the character sheet names the spec and the split', async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await enter(page, 'Mage', 9);
-  await expect(page.locator('#micro .mbtn[data-w="wTalent"] .mbadge')).toHaveCount(0);
+  await lockedCheck(page, '68-talents-locked');
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    g.player.level = 10;
+    g.touch('hud');
+  });
+  const btn = page.locator('#micro .mbtn[data-w="wTalent"]');
+  await expect(btn).not.toHaveClass(/locked/);
+  await expect(btn.locator('.mbadge')).toHaveText('1');
   await page.keyboard.press('n');
-  const win = page.locator('#wTalent');
-  await expect(win).toBeVisible();
-  await expect(points(page)).toContainText('Les talents s’ouvrent au niveau 10.');
-  await expect(win.locator('.ftab')).toHaveText(['Arcane 0', 'Fire 0', 'Frost 0']);
-  await expect(win.locator('.tnode').first()).toBeVisible();
-  await expect(win.locator('.qpb.off')).toHaveCount(2);
-  await node(page, 'Arcane Focus').click();
-  await expect(count(page, 'Arcane Focus')).toHaveCount(0);
-  await shot(page, '68-talents-level-9');
+  await expect(page.locator('#wTalent')).toBeVisible();
   await page.keyboard.press('n');
   // The sheet's role line: the role, then the spec and the points in each tree (« DPS · Givre 0 / 0 / 0 »).
   await page.keyboard.press('c');
   await expect(page.locator('#wChar .csrole')).toHaveText(/DPS · \S+ \d+ \/ \d+ \/ \d+/);
   await shot(page, '69-talents-sheet');
+  expect(errors).toEqual([]);
+});
+
+test('the locked Talents button at 1512 wide', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await enter(page, 'Mage', 9, 1512);
+  await lockedCheck(page, '68-talents-locked-wide');
   expect(errors).toEqual([]);
 });
 

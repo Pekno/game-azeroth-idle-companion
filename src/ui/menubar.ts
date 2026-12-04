@@ -29,6 +29,7 @@ import { onScreenResize, screenH, screenW } from './screen.ts';
 import { cooldownOf } from './spell-text.ts';
 import { bagCooldowns, sweepEl } from './sweep.ts';
 import type { App, WinId } from './types.ts';
+import { talentsLocked, talentStart } from '../save/sanitize/tips.ts';
 import { bagSlotCell, hookTips } from './windows.ts';
 import { onLifeEnd } from './life.ts';
 
@@ -332,13 +333,24 @@ export const WINDOWS: Array<[id: WinId, label: string, key: string]> = [
   ['wTrade', 'Fabrication', 'T'],
 ];
 
-/** The free talent points on the Talents button, a gold number in its corner while there are some (and none for a world without trees). */
+/**
+ * The Talents button: locked (greyed, no badge, a title saying from which level it opens) below the world's first talent level,
+ * then the free points as a gold number in its corner while there are some (and none for a world without trees).
+ */
 function talentBadge(app: App): void {
   const b = document.querySelector<HTMLElement>('.mbtn[data-w="wTalent"]');
   if (!b) return;
   const g = app.game;
   const n = freePoints(g.content, g.player.level, g.player.talents);
   let d = b.querySelector<HTMLElement>('.mbadge');
+  const locked = talentsLocked(g.content, g.player.level);
+  b.classList.toggle('locked', locked);
+  b.setAttribute('aria-disabled', String(locked));
+  if (locked) {
+    d?.remove();
+    b.title = `Talents (N) : débloqués au niveau ${talentStart(g.content)}`;
+    return;
+  }
   if (!n) {
     d?.remove();
     b.title = 'Talents (N)';
