@@ -90,6 +90,14 @@ Part of the design docs (docs/design.md).
   6-7 Nov 2026.
 - The guild has a Renown (« Renommée », apart from the finder reputation), earned in a dungeon with 4 of 5 from the guild and in raids, which decides who accepts to join; it falls a little after a failed guild dungeon or raid and when a member leaves angry; a recruit waits for a renown rank (« Respectée » for a pro), even a friend before the charter.
   6-7 Nov 2026.
+- Everyone has two Maîtrises, a PvE one (today's, unchanged) and a PvP one, read wherever players fight players; each is found out, and grows, by playing its kind of event, and the hero follows the same rule.
+  The PvP one starts from the name's hash, drawn independently, so someone good at both is rare; a person is PvP-minded, PvE-minded or hybrid by the higher of the two, with no separate orientation and no flat value lowering either.
+  4 Dec 2026 (issue #238, to build).
+  « they just have one better than the other, but the two can grow on their own. This way there wouldn't be like a flat value that lowers one or the other. »
+- A guild has a kind, PvP, PvE or hybrid, which is its members': « having more PvP player in your guild makes you have a PvP guild ».
+  A PvP event pays renown to any guild, more to a PvP guild; a raid pays more renown to a PvE guild than to a PvP one.
+  Renown never helps to win a match: « It rather allow you to access better and more involved guild members that are aimed at PvP events »; the renown rank's ceiling applies to a person's better Maîtrise.
+  4 Dec 2026 (issue #244, to build).
 - Mastery is hidden for everyone but the hero: contacts, candidates, strangers and members (« adding them, revealing, then kicking is bad and kind of a trick »).
   Every recruit enters « À l'essai » (Classic's Initiate) and is then made titular or rejected, one single recruitment path; a trial is a member in everything (roster place, loyalty, gear, companion, guild places, raid night).
   A common « Évaluer » button on any member reveals his mastery by playing with him (4 at a time, the group of five less the hero; knowledge 0-100 rises only with the hero: 1.5 per minute on the road, +10 per dungeon boss, +20 per raid boss, half on a wipe; shown by tiers: `?`, the word (25), a 15-wide range not centred (60), the number (100)).

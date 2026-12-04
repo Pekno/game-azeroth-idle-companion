@@ -89,6 +89,17 @@ Part of the design docs (docs/design.md).
   It is planned in depth first.
   10 Nov 2026 (issue #2, to plan).
   « This would need in-depth planning to do it ».
+  **The design, 4 Dec 2026 (issue #1, the parent, and its sub-issues #237 to #245, to build):**
+  - World PvP is the road's encounters, which pay honor, and nothing else: « only road encounters that pays honor » (#239).
+  - Honor is « Classic's weekly standing against a simulated realm with decay »: the week's honor gives a standing, the standing rank points, which decay, and the 14 ranks can be lost; the rank's title shows on the hero; the honorable kills already made are not converted (#239).
+  - Battlegrounds are Arathi Basin and Warsong Gulch, from Classic's own levels and in its brackets; Alterac Valley is for later (#236): « Limit yourself to easier battlegrounds ».
+    A match lasts what it lasts in Classic, with twinks in the low brackets on both sides.
+    The fight where the hero stands is a real fight, the rest of the map is resolved by numbers; everyone picks an objective by their own PvP Maîtrise and the player's click overrides the hero's choice (#240, #241, #242).
+  - The queue is a « Champs de bataille » tab of the group finder; the team is strangers and the guildmates who are online, never picked by the player (#241).
+  - The rewards are Classic's three layers, nothing invented: the rank gear at the PvP quartermasters, the battlegrounds' reputations through the emissaries, the Marks of Honor and their turn-ins (#243).
+  - The import they need (the battlegrounds, the vendors and rank gear, the factions, the marks, the two maps) is a session on the owner's PC, after the plans (#237).
+  - It is built as sub-issues, in three waves, and not as one piece: « create multiple sub-issues that will be tackled either in parallel or one by one ».
+  The two Maîtrises and the guild's kind are in `guild-and-people.md`, the battleground nights in `raids-and-endgame.md`.
 - The zone title banner shows on the walk into the zone at the first arrival, not after the flight, where the Town window cut it.
   11 Nov 2026 (issue #34, built).
   « move it to the walk into the zone when you arrive first ».
@@ -147,3 +158,9 @@ Part of the design docs (docs/design.md).
   Why: WoW's rituals get a real pause; a compensation would be an invented boost. 13 Nov 2026 (issue #70).
 - Making PvP harder through `CONFIG.pvp.gs`.
   Why: a weak lever, and the even 1v1 is already won 70-85 %. 13 Nov 2026 (issue #60).
+- Lifetime honor points, with no weekly standing and no decay.
+  Why: not Classic's rule; the owner chose the weekly standing against a simulated realm. 4 Dec 2026 (issue #1).
+- A flat bonus to a battleground's or an event's outcome when the player is present.
+  Why: « Yes, no flat presence bonus. We don't need this. »; presence pays through the player's own orders. 4 Dec 2026 (issue #1).
+- An invented PvP currency.
+  Why: Classic had none, and the project invents no item. 4 Dec 2026 (issue #1).
