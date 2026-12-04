@@ -212,18 +212,31 @@ export function claimPhrase(content: Pick<Content, 'claims'>, name: string, trai
 }
 
 /**
- * The hero learns `pts` points of a member's mastery, if they are under evaluation (`audit`): capped at 100, where the
- * evaluation ends by itself (the slot frees) and the guild's chat says the number. Not rounded (a tick of the road is ≈ 5e-4 of a
- * point; the save rounds); the UI is told only when the whole number moves.
+ * The hero learns `pts` points of a member's mastery of a `kind`: JcE (the default) while they are under evaluation (`audit`), JcJ
+ * while they are under evaluation or their JcE is already known (the slot is not needed once it is: the road's PvP fights are rare).
+ * Capped at 100, where the JcE evaluation ends by itself (the slot frees) and the guild's chat says the number; the JcJ one never
+ * touches `audit`. Not rounded (a tick of the road is ≈ 5e-4 of a point; the save rounds); the UI is told only when the whole number moves.
  */
-export function gainInsight(g: Game, m: GuildMember, pts: number): void {
-  if (!m.audit || !(pts > 0)) return;
+export function gainInsight(g: Game, m: GuildMember, pts: number, kind: MasteryKind = 'pve'): void {
+  if (!(pts > 0)) return;
+  if (kind === 'pvp') {
+    if (!m.audit && !masteryKnown(m)) return;
+    const before = m.insightPvp ?? 0;
+    const after = Math.min(100, before + pts);
+    m.insightPvp = after;
+    if (after >= 100 && before < 100) {
+      g.say(`[Guilde] Tu connais maintenant la maîtrise JcJ de ${m.name} : ${Math.floor(m.pvpMastery ?? pvpMasteryOf(m.name))}.`, 'guild', 'guild');
+      g.touch('guild', 'save', 'party');
+    } else if (Math.floor(after) !== Math.floor(before)) g.touch('guild', 'save');
+    return;
+  }
+  if (!m.audit) return;
   const before = m.insight ?? 0;
   const after = Math.min(100, before + pts);
   m.insight = after;
   if (after >= 100) {
     delete m.audit;
-    g.say(`[Guilde] Tu connais maintenant la maîtrise de ${m.name} : ${Math.floor(m.mastery ?? masteryOf(m.name, m.traits))}.`, 'guild', 'guild');
+    g.say(`[Guilde] Tu connais maintenant la maîtrise JcE de ${m.name} : ${Math.floor(m.mastery ?? masteryOf(m.name, m.traits))}.`, 'guild', 'guild');
     g.touch('guild', 'save', 'party');
   } else if (Math.floor(after) !== Math.floor(before)) g.touch('guild', 'save');
 }
@@ -259,7 +272,7 @@ export function learnFromBoss(g: Game, seats: readonly Mate[], kind: 'dungeon' |
       const after = Math.min(100, round2(before + bossGain(before, kind, opts) * teach));
       if (after === before) continue;
       p.mastery = after;
-      if (Math.floor(after) !== Math.floor(before)) g.say(`Ta maîtrise passe à ${Math.floor(after)}.`, 'gold');
+      if (Math.floor(after) !== Math.floor(before)) g.say(`Ta maîtrise JcE passe à ${Math.floor(after)}.`, 'gold');
       g.touch('save');
       continue;
     }
@@ -275,6 +288,46 @@ export function learnFromBoss(g: Game, seats: readonly Mate[], kind: 'dungeon' |
     if (after === before) continue;
     saved.mastery = after;
     m.mastery = after;
+    g.touch('save', 'guild');
+  }
+}
+
+/* ---------- learning from the road's PvP fights ---------- */
+
+/**
+ * A road PvP fight is over (a win, the flight included, or a loss at the share CONFIG.mastery.growth.wipe): the hero and the members in
+ * the group gain JcJ Maîtrise, `growth.pvpFight × (100 − JcJ) / 50`, × the tags' `growth` and a mentor's `groupGrowth`, as `learnFromBoss`
+ * does; a saved member's JcJ evaluation moves by `audit.pvpFight`. Strangers learn nothing; `bosses` is not touched; no stream is drawn.
+ * The caller says whether any enemy was worth honor (a fight of gray enemies teaches nothing).
+ */
+export function learnFromPvp(g: Game, seats: readonly Mate[], opts: { wipe?: boolean } = {}): void {
+  const rules: Readonly<Record<Trait, TagRule>> = CONFIG.tags.rules;
+  const G = CONFIG.mastery.growth;
+  const A = CONFIG.guild.audit;
+  const share = opts.wipe ? G.wipe : 1;
+  const present = seats.filter((m) => !m.gone && !m.pet);
+  for (const m of present) {
+    let teach = 1;
+    for (const o of present) if (o !== m && o.traits.includes('mentor')) teach = Math.max(teach, rules.mentor.groupGrowth ?? 1);
+    const gain = (v: number): number => (G.pvpFight * share * (100 - v)) / 50;
+    if (m.me) {
+      const p = g.player;
+      const before = p.pvpMastery;
+      const after = Math.min(100, round2(before + gain(before) * teach));
+      if (after === before) continue;
+      p.pvpMastery = after;
+      if (Math.floor(after) !== Math.floor(before)) g.say(`Ta maîtrise JcJ passe à ${Math.floor(after)}.`, 'gold');
+      g.touch('save');
+      continue;
+    }
+    if (!(m.guild || m.comp)) continue;
+    const saved = g.member(m.name);
+    if (!saved) continue;
+    gainInsight(g, saved, A.pvpFight * (opts.wipe ? A.wipe : 1), 'pvp');
+    const before = saved.pvpMastery ?? pvpMasteryOf(saved.name);
+    const after = Math.min(99, round2(before + gain(before) * tagProduct(saved.traits, 'growth') * teach));
+    if (after === before) continue;
+    saved.pvpMastery = after;
     g.touch('save', 'guild');
   }
 }

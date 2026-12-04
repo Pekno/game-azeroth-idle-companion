@@ -125,7 +125,7 @@ describe('learning from bosses', () => {
     g.takeEvents();
     learnFromBoss(g, seats, 'dungeon');
     const lines = g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : '')).join('')] : []));
-    expect(lines).toContain('Ta maîtrise passe à 51.');
+    expect(lines).toContain('Ta maîtrise JcE passe à 51.');
   });
 });
 

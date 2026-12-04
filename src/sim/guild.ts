@@ -1407,7 +1407,7 @@ export function auditBlock(g: Game, name: string): string | null {
   const m = g.member(name);
   if (!m) return 'Ce n’est pas un membre de ta guilde.';
   if (m.audit) return null;
-  if (masteryKnown(m)) return 'Tu connais déjà sa maîtrise.';
+  if (masteryKnown(m)) return `Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec ${m.gender === 'f' ? 'elle' : 'lui'}.`;
   if (auditing(g).length >= AU.slots) return `Les ${AU.slots} évaluations sont prises.`;
   return null;
 }

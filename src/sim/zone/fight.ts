@@ -12,6 +12,7 @@ import type { Game } from '../game.ts';
 import { grayTop, leaveChance, sharedXp, stays, xpSplit } from '../guild.ts';
 import { blowHook, deathWear } from '../forge.ts';
 import { className, otherSide } from '../hero.ts';
+import { learnFromPvp } from '../mastery.ts';
 import { deSide, honorable, isSkull, type PvpEnemy } from '../pvp.ts';
 import { groupedFor } from '../quest-group.ts';
 import { factionOfZone, gainReputation, killRep } from '../reputation.ts';
@@ -343,6 +344,12 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   for (const m of early) fall(g, zf, m);
 }
 
+/** A road PvP fight taught its group JcJ Maîtrise (mastery.ts learnFromPvp), when any enemy was not gray to the hero. */
+function teachPvp(g: Game, f: ZoneFight, wipe = false): void {
+  if (!f.pvp?.some((e) => honorable(g.player.level, e.level))) return;
+  learnFromPvp(g, g.group, { wipe });
+}
+
 /**
  * A PvP fight is over, won (the enemies fell) or `fled` (the survivors rode off after CONFIG.pvp.fleeMs): the step counts as
  * passed, with no XP, reputation, coins, loot or skinning; the honorable kills were counted as the enemies fell.
@@ -351,6 +358,7 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
   const z = g.zone;
   closeFight(g, f);
   stat(g, 'pvpWins');
+  teachPvp(g, f);
   const n = f.honor ?? 0;
   const kills = n ? `${n} victoire${n > 1 ? 's' : ''} honorable${n > 1 ? 's' : ''}` : 'aucune victoire honorable';
   if (!fled) g.say(`${f.pvp!.length > 1 ? `Les joueurs ${deSide(enemySide(g))} sont vaincus` : `Le joueur ${deSide(enemySide(g))} est vaincu`}. Aucune XP ni butin : ${kills}.`, 'gold');
@@ -448,6 +456,7 @@ export function fall(g: Game, f: ZoneFight, m: Mate): void {
 /** The wipe: nobody stands. The group's ghosts run back from the inn. */
 export function death(g: Game): void {
   const z = g.zone;
+  if (z.fight?.pvp) teachPvp(g, z.fight, true);
   if (z.fight) closeFight(g, z.fight);
   g.group.forEach((m) => (m.hp = 0));
   petsSet(g, 0);

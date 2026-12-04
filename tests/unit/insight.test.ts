@@ -64,7 +64,7 @@ describe('the slots and the blocks', () => {
     const g = guildGame(2);
     expect(auditBlock(g, 'Nobody')).toMatch(/pas un membre/);
     g.members[0].insight = 100;
-    expect(auditBlock(g, 'M00')).toBe('Tu connais déjà sa maîtrise.');
+    expect(auditBlock(g, 'M00')).toBe('Tu connais déjà sa maîtrise JcE : sa maîtrise JcJ se découvre en combattant des joueurs avec lui.');
     expect(masteryKnown(g.members[0])).toBe(true);
   });
 
@@ -120,7 +120,7 @@ describe('the gains', () => {
     expect(g.members[0].insight).toBe(100);
     expect(g.members[0].audit).toBeUndefined();
     expect(auditing(g)).toHaveLength(0);
-    expect(chat(g)).toContain('[Guilde] Tu connais maintenant la maîtrise de M00 : 62.');
+    expect(chat(g)).toContain('[Guilde] Tu connais maintenant la maîtrise JcE de M00 : 62.');
     // No more gain once known.
     gainInsight(g, g.members[0], 5);
     expect(g.members[0].insight).toBe(100);
