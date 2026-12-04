@@ -25,6 +25,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Change, SimEvent } from '../sim/events.ts';
 import type { Game } from '../sim/game.ts';
 import { beginCatchUp, catchUpBlock, endCatchUp, type OfflineReport } from '../sim/offline.ts';
+import { thisWeek } from './raid.ts';
 import { bagFull } from '../sim/player.ts';
 import { money } from '../sim/text.ts';
 import { toastAch } from './ach-toast.ts';
@@ -312,7 +313,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     flush();
     const block = catchUpBlock(game, away);
     if (block === 'dungeon') appendChat(['Ton groupe t’a attendu : pas de rattrapage pendant un donjon ou un raid.'], 'faint');
-    const run = block ? null : beginCatchUp(game, away, { since: Date.now() - away });
+    const run = block ? null : beginCatchUp(game, away, { since: Date.now() - away, weekId: thisWeek() });
     if (!run) return null;
     const zoneWas = game.player.zone;
     busy = true;
@@ -1008,7 +1009,18 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
 
   // The wall clock for the achievements' dates (the sim never reads it): at boot, then every minute.
   app.send({ type: 'clock', now: Date.now() });
-  timers.push(setInterval(() => app.send({ type: 'clock', now: Date.now() }), 60_000));
+  app.send({ type: 'week', weekId: thisWeek() });
+  // The honor week turns with the raid's (a no-op while the id is the same).
+  let weekSeen = thisWeek();
+  timers.push(
+    setInterval(() => {
+      app.send({ type: 'clock', now: Date.now() });
+      if (thisWeek() !== weekSeen) {
+        weekSeen = thisWeek();
+        app.send({ type: 'week', weekId: weekSeen });
+      }
+    }, 60_000),
+  );
   if (offline) offlineDone(offline);
   // Taken by another tab while this one booted (the world loading, the creation screen): it never plays.
   if (!ownsSave()) playedElsewhere();

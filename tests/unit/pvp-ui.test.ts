@@ -40,8 +40,9 @@ describe('the JcJ achievements’ tab', () => {
 });
 
 describe('the absence’s PvP line', () => {
-  const r = (fights: number, hks: number, deaths: number) => ({ pvp: { fights, hks, deaths } }) as OfflineReport;
+  const r = (fights: number, hks: number, deaths: number, honor = 0) => ({ pvp: { fights, hks, deaths, honor } }) as OfflineReport;
   it('counts the fights, the honorable wins and the deaths, in the right plural', () => {
+    expect(pvpText(r(3, 2, 1, 124))).toBe('JcJ : 3 combats · 2 victoires honorables · 124 honneur · 1 mort');
     expect(pvpText(r(3, 2, 1))).toBe('JcJ : 3 combats · 2 victoires honorables · 1 mort');
     expect(pvpText(r(1, 1, 0))).toBe('JcJ : 1 combat · 1 victoire honorable');
     expect(pvpText(r(2, 0, 2))).toBe('JcJ : 2 combats · aucune victoire honorable · 2 morts');

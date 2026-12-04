@@ -70,7 +70,9 @@ export interface OfflineReport {
   outings: number;
   deaths: number;
   /** The road's PvP steps (CONFIG.pvp): the fights played, the deaths in them (counted in `deaths` too) and the honorable kills. */
-  pvp: { fights: number; deaths: number; hks: number };
+  pvp: { fights: number; deaths: number; hks: number; honor: number };
+  /** The gold lines the week's settle said on return (honor.ts settleWeek: the standing, a rank gained or lost), empty when no week turned or no `weekId` was given. */
+  settled: string[];
   /** The items the hero got and kept, by quality: worn at the end, or in the bag and not for the innkeeper. */
   items: Record<Quality, number>;
   /** The best of them (quality, then score). */
@@ -118,7 +120,7 @@ interface Snapshot {
   spent: number;
   repaired: number;
   quests: number;
-  pvp: { fights: number; deaths: number; hks: number };
+  pvp: { fights: number; deaths: number; hks: number; honor: number };
   rares: Record<string, number>;
   reputations: Record<string, number>;
   levels: Map<string, number>;
@@ -151,6 +153,8 @@ export interface CatchUpRun {
   readonly leftQueue: boolean;
   readonly poached: OfflineReport['poached'];
   readonly before: Snapshot;
+  /** The lines the week's settle said before the catch-up (OfflineReport.settled). */
+  readonly settled: string[];
   readonly got: Item[];
   deaths: number;
   outings: number;
@@ -181,7 +185,7 @@ function snapshot(g: Game): Snapshot {
     spent: g.zone.spent,
     repaired: g.zone.repaired,
     quests: g.zone.quests,
-    pvp: { fights: statOf(g, 'pvpFights'), deaths: statOf(g, 'pvpDeaths'), hks: statOf(g, 'honorKills') },
+    pvp: { fights: statOf(g, 'pvpFights'), deaths: statOf(g, 'pvpDeaths'), hks: statOf(g, 'honorKills'), honor: p.honor.points },
     rares: { ...p.rares },
     reputations: { ...p.reputations },
     levels: new Map(g.members.map((m) => [m.name, m.level])),
@@ -212,6 +216,8 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   const cap = opts.capMs ?? O.capMs;
   const total = Math.floor(Math.min(absentMs, cap) / CONFIG.tickMs) * CONFIG.tickMs;
   g.takeEvents();
+  // The week turned while away settles first, before the snapshot: the absence's honor counts whole in the week of the return, never split.
+  const settled = opts.weekId ? (g.dispatch({ type: 'week', weekId: opts.weekId }) as string[]) : [];
   g.missed = [];
   const leftQueue = !!g.queue;
   if (leftQueue) g.dispatch({ type: 'leaveQueue' });
@@ -219,7 +225,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -409,7 +415,8 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     quests: g.zone.quests - b.quests,
     outings: run.outings,
     deaths: run.deaths,
-    pvp: { fights: statOf(g, 'pvpFights') - b.pvp.fights, deaths: statOf(g, 'pvpDeaths') - b.pvp.deaths, hks: statOf(g, 'honorKills') - b.pvp.hks },
+    pvp: { fights: statOf(g, 'pvpFights') - b.pvp.fights, deaths: statOf(g, 'pvpDeaths') - b.pvp.deaths, hks: statOf(g, 'honorKills') - b.pvp.hks, honor: p.honor.points - b.pvp.honor },
+    settled: [...run.settled],
     items,
     best,
     rares,
@@ -441,6 +448,8 @@ export interface CatchUpOptions {
   since?: number;
   /** The share of the absence played in random dungeons (default: the player's habit, habit.ts, when the hero's « Donjons en mon absence » is on, else 0). */
   dungeonShare?: number;
+  /** The game's week now (the raid lockout's, ui/raid.ts thisWeek): a `week` command settles the honor week that ended before the absence is played. */
+  weekId?: string;
 }
 
 /** The whole catch-up at once: null when catchUpBlock says no (too short, or in a dungeon). */

@@ -444,7 +444,7 @@ describe('PvP in absence', () => {
   it('none in the hero’s own territory: the report counts zero', () => {
     const save = { ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:130', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false };
     const g = new Game({ content: CONTENT, seed: 4, save });
-    expect(catchUp(g, 2 * H)!.pvp).toEqual({ fights: 0, deaths: 0, hks: 0 });
+    expect(catchUp(g, 2 * H)!.pvp).toEqual({ fights: 0, deaths: 0, hks: 0, honor: 0 });
   });
 });
 
@@ -666,4 +666,27 @@ describe('the calendar nights missed in absence', () => {
     const g = founded();
     expect(catchUp(g, 2 * H, { since })!.missed).toEqual([]);
   });
+});
+
+describe('the honor week in absence', () => {
+  const hero = () => ({ ...zoneOnly(defaultSave(CONTENT)), race: 'orc', cls: 'Guerrier', level: 20, zone: 'zone:40', equipment: dollOf(CONTENT, 'Guerrier', 20, 'blue'), autoEquip: false, outingSteps: 20 });
+  it('a catch-up one week later settles first: the old week is in `last`, the absence’s honor in the new week, the report says both', () => {
+    const g = new Game({ content: CONTENT, seed: 4, save: hero() });
+    Object.assign(g.player.honor, { week: '2026-W10', kills: 20, points: 3000 });
+    const r = catchUp(g, 3 * H, { weekId: '2026-W11' })!;
+    expect(g.player.honor.week).toBe('2026-W11');
+    expect(g.player.honor.last).toMatchObject({ week: '2026-W10', kills: 20, points: 3000 });
+    expect(r.settled.length).toBeGreaterThan(0);
+    expect(r.pvp.honor).toBe(g.player.honor.points);
+    expect(g.player.honor.kills).toBe(r.pvp.hks);
+  }, 60_000);
+  it('with no week turned, or no id, nothing is settled', () => {
+    const g = new Game({ content: CONTENT, seed: 4, save: hero() });
+    Object.assign(g.player.honor, { week: '2026-W11', kills: 3, points: 100 });
+    const r = catchUp(g, 3 * H, { weekId: '2026-W11' })!;
+    expect(r.settled).toEqual([]);
+    expect(g.player.honor.last).toBeNull();
+    expect(g.player.honor.points - 100).toBe(r.pvp.honor);
+    expect(catchUp(new Game({ content: CONTENT, seed: 4, save: hero() }), 3 * H)!.settled).toEqual([]);
+  }, 60_000);
 });
