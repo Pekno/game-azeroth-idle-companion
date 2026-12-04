@@ -71,7 +71,9 @@ import { renderTown, updateTownBar } from './town.ts';
 import { updateTradeBar } from './trade.ts';
 import { closeConfirm } from './confirm.ts';
 import { closeItemCard, initItemCard } from './item-card.ts';
-import { hideTip } from './tooltip.ts';
+import { hideTip, placeTip } from './tooltip.ts';
+import { heroRank, titled } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
 import type { App, UiState, ViewState, WinId } from './types.ts';
 import { initSheetTips } from './sheet-tips.ts';
 import { bindInspect, inspectOpen, refreshInspect } from './inspect.ts';
@@ -957,6 +959,13 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   $<HTMLImageElement>('upor').src = heroFace(content, p);
   $('uname').textContent = p.name;
   $('uname').style.color = col;
+  // The rank's title, as the tooltip of the hero's name (none without a rank).
+  const uname = $('uname');
+  uname.addEventListener('mouseover', () => {
+    const rank = heroRank(game.player);
+    if (rank > 0) placeTip(`<b>${esc(titled(heroSide(game), rank, game.player.name))}</b>`, uname);
+  });
+  uname.addEventListener('mouseout', hideTip);
   const zone = game.zoneDef();
   $('loc').textContent = zone.name;
   placeChat();

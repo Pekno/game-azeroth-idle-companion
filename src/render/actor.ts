@@ -5,6 +5,8 @@ import { classColor, petLines } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { guildTagOf } from '../sim/guild.ts';
+import { heroRank, personRank, rankTitle } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
 import { raceById, startOutfit } from '../sim/hero.ts';
 import { knownSpell } from '../sim/known.ts';
 import { mountK, roadByLevel, roadK } from '../sim/mount.ts';
@@ -379,6 +381,8 @@ export interface Plate {
   /** The guild they wear, under the name as « <name> » (the hero's own: `guildOwn`, in green). */
   guild?: string;
   guildOwn?: boolean;
+  /** Their honor rank's title, before the name (« Sergeant »); none without a rank. */
+  title?: string;
   /** A word under the name (« AFK »). */
   tag?: string;
   /** Whose party frame lights up with it: the index in the group, -1 for the hero's pet frame. */
@@ -386,7 +390,11 @@ export interface Plate {
 }
 
 /** What a plate says of someone's guild (sim/guild.ts guildTagOf). */
-export const guildPlate = (game: Game, m: Mate): Pick<Plate, 'guild' | 'guildOwn'> => ({ guild: guildTagOf(game, m), guildOwn: !!(m.me || m.guild) });
+export const guildPlate = (game: Game, m: Mate): Pick<Plate, 'guild' | 'guildOwn' | 'title'> => {
+  const side = heroSide(game);
+  const rank = m.me ? heroRank(game.player) : personRank(m.name, m.level ?? game.player.level);
+  return { guild: guildTagOf(game, m), guildOwn: !!(m.me || m.guild), title: rankTitle(side, rank) || undefined };
+};
 
 /** The top of a character in a pose (its first frame; lying, the body on the ground), feet on `feet`: where their name goes. */
 export const poseTop = (spec: ActorSpec, pose: Pose, feet: number): number => feet - actorSprite(spec, pose, pose === 'lying' ? LYING_HELD : 0).ay;

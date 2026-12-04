@@ -16,6 +16,8 @@ import { classTabs, spentIn } from '../sim/talents.ts';
 import { specName } from '../sim/trainer.ts';
 import type { SlotKey } from '../sim/types.ts';
 import { DOLL_SLOTS } from '../sim/types.ts';
+import { heroRank, titled } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
 import { frameClose, frameTitle, ringImg } from './frame.ts';
 import { CONFIG } from '../sim/config.ts';
 import { repRank } from '../sim/rep.ts';
@@ -286,7 +288,7 @@ export function charFramed(app: App, f: Art): string {
   return (
     ringImg(heroFace(g.content, p), A.portrait) +
     frameImg(f) +
-    frameTitle(A.title, esc(p.name)) +
+    frameTitle(A.title, esc(titled(heroSide(g), heroRank(p), p.name))) +
     frameClose('wChar', A.close) +
     `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>` +
     slots +
