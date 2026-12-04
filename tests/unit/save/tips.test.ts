@@ -30,6 +30,12 @@ describe('sanitizeTips', () => {
     expect(seen).not.toContain('cap');
     expect(seen).not.toContain('dungeon');
   });
+  it('an old roster past the talent level has both the modal and the window hint seen', () => {
+    const lvl = talentStart(CONTENT) + 2;
+    const r = sanitizeRoster(old(rosterOf(hero('Vieux', { level: lvl }))), CONTENT);
+    expect(r.tipsSeen).toContain('hint.wTalent');
+    expect(r.tipsSeen).toContain('talents');
+  });
   it('a level 60 hero gets cap', () => {
     const seen = sanitizeRoster(old(rosterOf(hero('Max', { level: CONFIG.levels.max }))), CONTENT).tipsSeen!;
     expect(seen).toContain('cap');

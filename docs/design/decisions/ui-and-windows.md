@@ -104,6 +104,7 @@ Part of the design docs (docs/design.md).
   10 Nov 2026.
   « We could use a more recent version of WoW ui, Recherche de groupe, Haut faits should be as micro menu, but fabrication could be a round minimap button (with 1 per profession with proper icon) ».
   (On 13 Nov 2026, issue #57: the Talents button comes with the talent window, no greyed button before.)
+  (On 4 Dec 2026, issue #227: the Talents button, N and `toggleWin` are locked below the first talent level, `talentStart`: greyed, a tooltip saying the level, a red chat line when pressed, unlocked at the level-up. The owner: « lock the talent tree until level 10 when you get your first point, and add proper help popup if not already done ». The « Les talents » modal is never downgraded or dropped, being the lock's one sign.)
 - The gryphons sit against the bars as the client has them, their head on the XP bar's end, wrapping the bar (27 px of overlap); the bag strip's dark panel continues under the four bags.
   10 Nov 2026.
   « they should be stuck to the side, wrapping the xp bar ».

@@ -31,7 +31,7 @@ The ids, the sanitizer and what a returning roster proves are in `save/sanitize/
   So it fires within 3 s after a wait ends.
 - **The presence rule.** The player's last input (`pointerdown`, `keydown`, a real `pointermove`) must be under `TIP_PRESENT_MS` (60 s) old: a forgotten tab never freezes the hero. While it is open, `TIP_IDLE_CLOSE_MS` (3 min) without input, or the tab hiding, closes it as « Compris ».
   A logout or `playedElsewhere()` closes it without saving.
-- **The merge and the 2-minute gap.** Modal tips due together open as one dialog, one section each, in the order death, talents, combat (`MODAL_ORDER`). A modal due less than `TIP_MODAL_GAP_MS` (2 min) of played time after the last one closed is **downgraded to its chat line**, never dropped. The tips are marked seen when « Compris » is pressed.
+- **The merge and the 2-minute gap.** Modal tips due together open as one dialog, one section each, in the order death, talents, combat (`MODAL_ORDER`). A modal due less than `TIP_MODAL_GAP_MS` (2 min) of played time after the last one closed is **downgraded to its chat line**, never dropped, except `talents` (`KEPT_TIPS`): the Talents button is locked until its level, so the modal is the player's only sign that the tree opened. It stays in `due`, unseen, and opens at the next calm moment once the gap has passed. The tips are marked seen when « Compris » is pressed.
 
 ## The window hints (`ui/tip-hints.ts`, `styles/main/tip-hints.css`)
 
@@ -59,7 +59,7 @@ The other first times print one gold line, « Conseil — <title> : <text> (Aide
 ## The absence
 
 The tips never show while a catch-up plays or the tab is hidden, and the absence itself gets no tip (its summary teaches it).
-After the catch-up the state it left is fed to the scheduler; once the summary closes, **at most one modal opens** (the most important that is due: death, then talents, then combat, `afterAbsence`), and the other modal tips are marked seen (they stay readable in Aide). The chat lines met during the absence are printed once, after the summary. A hint is never shown mid-absence.
+After the catch-up the state it left is fed to the scheduler; once the summary closes, **one modal opens** (the most important that is due: death, then talents, then combat, `afterAbsence`), merged with `talents` when that one is due too (never marked seen without being shown), and the other modal tips are marked seen (they stay readable in Aide). The chat lines met during the absence are printed once, after the summary. A hint is never shown mid-absence.
 
 ## Aide › « Conseils » (`ui/help.ts`)
 
@@ -73,3 +73,7 @@ Tips are off for a session, unsaved, when the URL says `?tips=0`, or when `navig
 ## Returning players
 
 A roster saved without `tipsSeen` is seeded from what its heroes' saves prove (`provenTips`: level, statistics, professions); every window hint counts as seen once any hero is past level 1, as no save proves a window was opened. A returning player gets no flood.
+
+## The talents tip and the lock
+
+The « Les talents » modal's text speaks of a tree that has just unlocked (« Tes talents sont débloqués… »), also for a hero already past the level who never saw it. Since the Talents window cannot open below `talentStart`, its one-time hint (`hint.wTalent`) can no longer be spent before there is a point to place.

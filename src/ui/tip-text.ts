@@ -43,7 +43,7 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
     talents: {
       title: 'Les talents',
       gold: 'Talents (N)',
-      body: 'Dès ce niveau, chaque niveau donne un point à placer dans Talents (N).\nClique pour mettre un point, puis « Apprendre » pour valider. L’entraîneur de la ville te les fait reprendre contre de l’or.',
+      body: 'Tes talents sont débloqués : à partir de ce niveau, chaque niveau te donne un point à placer.\nOuvre Talents (N), clique sur un talent pour y mettre un point, puis « Apprendre » pour valider.\nL’entraîneur de la ville te les fait reprendre contre de l’or.',
       icon: (app) => {
         const tab = classTabs(app.game.content, app.game.player.cls)[0];
         if (!tab) throw new Error(`The class "${app.game.player.cls}" has no talent tree`);
