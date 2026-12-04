@@ -38,7 +38,7 @@ Part of the UI and rendering docs (docs/ui.md).
     |---|---|---|---|---|
     | 1 | Personnage | C | `wChar` | `micro:wChar` |
     | 2 | Livre de sorts | K (and P) | `wSpell` | `micro:wSpell` |
-    | 3 | Talents | N | `wTalent`, with a gold count badge (`.mbadge`, `talentBadge` in `menubar.ts`) while the hero has free points (the button's title adds « : 21 points à dépenser »); a button carrying a badge is raised (`z-index:2`) above its later neighbours so the badge, which hangs out of its corner, is never covered | `micro:wTalent` (the client's Talents button) |
+    | 3 | Talents | N | `wTalent` from the first talent level (`talentStart`, 10), locked below it (see under the table), with a gold count badge (`.mbadge`, `talentBadge` in `menubar.ts`) while the hero has free points (the button's title adds « : 21 points à dépenser »); a button carrying a badge is raised (`z-index:2`) above its later neighbours so the badge, which hangs out of its corner, is never covered | `micro:wTalent` (the client's Talents button) |
     | 4 | Hauts faits | Y | `wAch` | `micro:wAch` |
     | 5 | Quêtes | L | `wQuest` | `micro:wQuest` |
     | 6 | Guilde | O | `wGuild` | `micro:wGuild` |
@@ -47,7 +47,11 @@ Part of the UI and rendering docs (docs/ui.md).
     | 9 | Menu du jeu | Échap | the Game Menu (`toggleGameMenu`, `data-menu`) | `micro:menu` |
     | 10 | Aide | none | `wHelp` | `micro:wHelp` |
 
-    The Talents button has no greyed state any more (the `GREYED` table and `micro:talentsOff` are gone): it opens the talent window (`ui/talents.ts`, `docs/ui/windows.md`).
+    **The Talents button is locked below the first talent level** (issue #227, 2026-12-04): `talentsLocked(content, level)` (`save/sanitize/tips.ts`, `level < talentStart`, never true in a world with no point) greys it with the class `locked` (`aria-disabled`; a CSS filter on the client's own picture, grayscale and darker, kept on `:hover`, a stand-in for the client's `-Disabled` texture that a later `client:pixelize` could bring), removes its badge and sets its title to « Talents (N) : débloqués au niveau 10 » (the level read from the world).
+    This reverses the 2026-11-13 line « no greyed state any more »: that button was a placeholder for a window that did not exist yet; this one is a level lock.
+    The one gate is in `toggleWin` (the button, N, `openWin` and `__ga.toggleWin` all go through it): a locked press opens nothing and prints the red system line « Talents : débloqués au niveau 10. ».
+    The unlock needs no hook: `talentBadge` runs from `microDots`, which `renderHUD` calls on every level-up and after a catch-up, and a switch of hero reloads the page.
+    The talent window (`ui/talents.ts`, `docs/ui/windows.md`) is not otherwise changed; others' trees (Inspecter, the sheet's « Talents » tab) are not locked.
     No keyring and no latency bar.
   - **The bag strip** (`renderBagStrip`, called by `refreshWins` on the `inventory` flag and by `initMenuBar`): the client's strip of four bag wells and the backpack's larger one (`bagStrip`, each well with its empty bag drawn in), the backpack's icon in the larger (`.bagpack`, a `.mbtn`, key B, the dot) and, over each of the four wells, the cell `bagSlotCell` draws, the only place the bags worn show (the bag window had a bar of its own with the same cells until 2026-11-10): a worn bag's icon with the item's tooltip, an empty slot's tooltip saying where to find a bag, the game's glows on hover.
     A click on the backpack or on any cell toggles `wBag` (`data-w="wBag"`).
