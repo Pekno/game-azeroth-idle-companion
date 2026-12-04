@@ -337,6 +337,7 @@ export function zoneStep(g: Game, dt: number): void {
       // The healer left mid-wait: nobody raises the hero any more, and they get the release's popup.
       if (g.group[0].hp <= 0 && !z.released && !rezzer(g)) {
         startMourn(g);
+        z.t = Z.death.lieMs; // the hero already lay dead: the popup opens at once with the full countdown
         break;
       }
       if (z.t > fallenMs(g)) {

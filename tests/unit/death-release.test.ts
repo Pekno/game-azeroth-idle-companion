@@ -126,7 +126,8 @@ describe('releasing during a resurrection', () => {
     g.group.splice(1, 1);
     g.step();
     expect(g.zone.phase).toBe('mourn');
-    expect(mourning(g)?.kind).toBe('release');
+    expect(g.zone.t).toBe(D.lieMs);
+    expect(mourning(g)).toMatchObject({ kind: 'release', leftMs: D.releaseMs });
   });
 });
 

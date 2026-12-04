@@ -41,10 +41,12 @@ async function fell(page: Page, healer: boolean): Promise<void> {
   });
 }
 
+const TIPS_Q = '?seed=42&tips=1';
+
 test('a zone wipe opens the release popup and its recap, the button sends the ghost', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': hero() }, Q);
+  await boot(page, { 'groupe-aleatoire-v4': hero() }, TIPS_Q);
   await inZone(page);
   await setSpeed(page, 1);
   await fell(page, false);
@@ -55,18 +57,28 @@ test('a zone wipe opens the release popup and its recap, the button sends the gh
   await pop.getByText('Récapitulatif').click();
   await expect(page.locator('#recapPop')).toBeVisible();
   await expect(page.locator('#recapPop tbody tr').first()).toBeVisible();
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SHOTS}/death-release.png` });
-  const size = page.viewportSize()!;
-  await page.setViewportSize({ width: 1680, height: 720 });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${SHOTS}/death-release-wide.png` });
-  await page.setViewportSize(size);
+  // The first-death tip waits for the release: it stays shut while the popup counts down.
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#tipDialog')).toHaveCount(0);
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/death-release-${label}.png` });
+  }
 
   await pop.getByText('Libérer l’esprit').click();
   await expect(pop).toBeHidden();
   expect(await phase(page)).toBe('dead');
   await expect(page.locator('#ghostRecap')).toBeVisible();
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/death-release-ghost-${label}.png` });
+  }
+  // The death tip comes once the release is made: as its modal, or as a chat line when the first-fight modal is still inside the gap.
+  await expect
+    .poll(async () => (await page.locator('#tipDialog').count()) > 0 || (await page.locator('#chat').innerText()).includes('Conseil — La mort'), { timeout: 30_000 })
+    .toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -92,6 +104,10 @@ test('a partner healer’s resurrection shows her cast, and the hero may still r
   await fell(page, true);
   const pop = page.locator('#releasePop');
   await expect(pop).toContainText('te ressuscite', { timeout: 30_000 });
-  await page.screenshot({ path: `${SHOTS}/death-release-rez.png` });
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/death-release-rez-${label}.png` });
+  }
   expect(errors).toEqual([]);
 });
