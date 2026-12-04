@@ -40,4 +40,4 @@ The new light block `honor` (a level 60 in the green doll, 5 game hours, 6 seeds
 
 ## Open
 
-- A road-only level 60 does not reach the 15 kills a week in the contested zone, even at 10 h a week, and holds no rank. In enemy territory it reaches 15 kills in part of the 10 h weeks and rank 1 at best (3 at the highest seed). The spec's starting floors ship unscaled, as the plan says; the owner may rescale them knowing that nearly all honor is meant to come from #240's battlegrounds.
+- A road-only level 60 does not reach the 15 kills a week in the contested zone, even at 10 h a week, and holds no rank. In enemy territory it reaches 15 kills in part of the 10 h weeks and rank 1 on most seeds (3 at the highest seed). The spec's starting floors ship unscaled, as the plan says; the owner may rescale them knowing that nearly all honor is meant to come from #240's battlegrounds.

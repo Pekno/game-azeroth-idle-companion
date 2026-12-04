@@ -39,7 +39,7 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
   await page.waitForTimeout(1200);
   // forced: the pin never holds still (Playwright waits for a stable box).
   await pin.hover({ force: true });
-  await expect(page.getByText('Ni XP ni butin : des victoires honorables.')).toBeVisible();
+  await expect(page.getByText('Ni XP ni butin : de l’honneur.')).toBeVisible();
   await expect(page.getByText('Grumak (Orc, Guerrier')).toBeVisible();
   await expect(page.getByText('Zogra (Orque, Chasseresse')).toBeVisible();
   await expect(page.getByText('Ta pierre de foyer te ramène à l’auberge avant.')).toBeVisible();

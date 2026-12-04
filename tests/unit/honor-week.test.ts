@@ -77,9 +77,12 @@ describe('the week command', () => {
     expect(g.player.honor.last!.was).toBe(3);
   });
   it('says « Tu restes » when a ranked week keeps the rank', () => {
-    const g = played(30, realmFloors(side(played(0, 0)), '5')[13]! * 2, H.ranks[2]!.min + 1000);
+    // Rank 3 at 8,000 rp: the week's decay is 1,600 and the third floor earns 2,000, so the rank points hold.
+    const g = played(30, realmFloors(side(played(0, 0)), '5')[2]!, H.ranks[2]!.min + 1000);
     const lines = week(g, '6');
-    expect(lines.some((l) => l.startsWith('Tu es maintenant') || l.startsWith('Tu restes'))).toBe(true);
+    expect(heroRank(g.player)).toBe(3);
+    expect(lines.some((l) => l.startsWith('Tu restes'))).toBe(true);
+    expect(lines.some((l) => l.startsWith('Tu es maintenant') || l.startsWith('Tu redescends'))).toBe(false);
   });
   it('is journaled: a replay rebuilds the same honor', () => {
     const a = played(20, 12_000, 3000);

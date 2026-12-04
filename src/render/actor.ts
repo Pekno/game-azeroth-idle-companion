@@ -392,7 +392,8 @@ export interface Plate {
 /** What a plate says of someone's guild (sim/guild.ts guildTagOf). */
 export const guildPlate = (game: Game, m: Mate): Pick<Plate, 'guild' | 'guildOwn' | 'title'> => {
   const side = heroSide(game);
-  const rank = m.me ? heroRank(game.player) : personRank(m.name, m.level ?? game.player.level);
+  // A pet is no person: no rank title.
+  const rank = m.pet ? 0 : m.me ? heroRank(game.player) : personRank(m.name, m.level ?? game.player.level);
   return { guild: guildTagOf(game, m), guildOwn: !!(m.me || m.guild), title: rankTitle(side, rank) || undefined };
 };
 

@@ -297,6 +297,37 @@ describe('a PvP fight', () => {
     expect(w.player.pvpMastery - bw).toBeCloseTo((CONFIG.mastery.growth.pvpFight * CONFIG.mastery.growth.wipe * (100 - bw)) / 50, 2);
   });
 
+  it('the payment does not touch the zone stream: another honor rate, the same draws', () => {
+    const cfg = CONFIG.honor.kill as { perFactor: number };
+    const saved = cfg.perFactor;
+    const states: number[] = [];
+    const points: number[] = [];
+    try {
+      for (const f of [saved, saved * 2]) {
+        cfg.perFactor = f;
+        const g = hero(12, ELWYNN, 20);
+        pvpStep(g, [enemy({ level: 14 })]);
+        runUntil(g, () => g.zone.outing > 3);
+        states.push(g.rng.zone.state);
+        points.push(g.player.honor.points);
+      }
+    } finally {
+      cfg.perFactor = saved;
+    }
+    expect(points[1]).toBeGreaterThan(points[0]!);
+    expect(states[1]).toBe(states[0]);
+  });
+
+  it('a step lost after one kill keeps that kill’s honor', () => {
+    const g = hero(15, ELWYNN, 20);
+    pvpStep(g, [enemy({ name: 'Faible', level: 14, gs: 0 }), enemy({ name: 'Grumak', cls: 'Voleur', level: 22, gs: 1.5 })]);
+    runUntil(g, () => g.zone.phase === 'dead' || g.zone.outing > 3);
+    expect(g.zone.phase).toBe('dead');
+    expect(g.zone.track[3].failed).toBe(true);
+    expect(g.player.honor.kills).toBe(1);
+    expect(g.player.honor.points).toBe(killHonor(20, 14, personRank('Faible', 14), 1));
+  });
+
   it('a lone player: a singular line; the first honorable kill earns the achievement', () => {
     const g = hero(6, ELWYNN, 20);
     pvpStep(g, [enemy()]);
