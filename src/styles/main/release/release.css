@@ -1,0 +1,7 @@
+/* The « Libérer l'esprit » popup (ui/release.ts): the confirmation popup's place, wide enough for both buttons on one line; the scene is dimmed, not veiled. */
+.pop.release{position:absolute;left:calc(50% - 190px);top:74px;width:380px;z-index:41;gap:8px;padding:10px 12px;text-align:center;font-size:14px}
+.pop.release .h{font-size:16px}
+.pop.release .rl{color:var(--muted)}
+.pop.release .bar{height:6px}
+.pop.release .bar>i{transition:none}
+canvas.world.dim{filter:brightness(.65)}

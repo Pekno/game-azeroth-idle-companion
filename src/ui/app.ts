@@ -60,7 +60,8 @@ import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } fro
 import { bindQueueIndicator, renderQueueIndicator, showProposal, updateProposal } from './queue-indicator.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
-import { legOf } from '../sim/zone.ts';
+import { legOf, mourning } from '../sim/zone.ts';
+import { syncReleasePop } from './release.ts';
 import { formOfSpell, postureSpell } from '../sim/posture.ts';
 import { endLife, lifeSignal } from './life.ts';
 import { initScreen, onScreenResize } from './screen.ts';
@@ -278,7 +279,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   function tipsCalm(): boolean {
     return !(
       busy || document.visibilityState === 'hidden' || ui.win || ui.bag || inspectOpen() || game.zone.shop || !$('lootw').hidden ||
-      game.rolls.length || !$('veil').hidden || notesOpen() || gameMenuOpen() || game.mode !== 'zone' || game.zone.phase === 'fight'
+      game.rolls.length || !$('veil').hidden || notesOpen() || gameMenuOpen() || game.mode !== 'zone' || game.zone.phase === 'fight' || !!mourning(game)
     );
   }
   /** The tips' step of a frame: the downgraded ones print, a modal opens, an idle one closes. */
@@ -799,6 +800,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       updateDummy(app);
       renderClock(app);
       syncNightPop(app);
+      syncReleasePop(app);
       if (game.queue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
     }
@@ -922,6 +924,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       closeTipsDialog(false);
+      // A tab nobody watches never waits for the countdown (journaled, as a click would be).
+      if (mourning(game)?.kind === 'release') app.send({ type: 'releaseSpirit' });
       saveNow();
       hiddenAt = inRun() ? 0 : Date.now();
       return;
@@ -942,6 +946,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       $('tp').hidden = true;
       app.send({ type: 'enterDungeon' });
     }
+    if (mourning(game)?.kind === 'release') app.send({ type: 'releaseSpirit' });
     play(performance.now(), tipModalOpen());
   }, 1000));
 
