@@ -184,7 +184,7 @@ describe('the training from the range', () => {
     const a = G.audit;
     for (const insight of [0, a.word, a.range - 1]) {
       const { g, m } = trainee(insight);
-      expect(trainBlock(g, m.name), String(insight)).toBe(`Évalue d’abord ${m.name} : il faut au moins une fourchette de sa maîtrise pour choisir son entraînement.`);
+      expect(trainBlock(g, m.name), String(insight)).toBe(`Évalue d’abord ${m.name} : il faut au moins une fourchette de sa maîtrise JcE pour choisir son entraînement.`);
     }
     for (const insight of [a.range, 99, 100]) {
       const { g, m } = trainee(insight);
@@ -218,7 +218,7 @@ describe('the training from the range', () => {
     expect(m.train).toBeUndefined();
     expect(m.mastery).toBe(Math.round((52 + gain) * 100) / 100);
     const line = chat(g).find((l) => l.includes('revient de l’entraînement'))!;
-    expect(line).toBe(`[Guilde] ${m.name} revient de l’entraînement : sa maîtrise a progressé.`);
+    expect(line).toBe(`[Guilde] ${m.name} revient de l’entraînement : sa maîtrise JcE a progressé.`);
     expect(line).not.toMatch(/maîtrise \d|\(\+/);
     // Known: the number.
     const k = trainee(100, 52);
@@ -227,6 +227,6 @@ describe('the training from the range', () => {
     trainMember(k.g, k.m.name);
     k.m.train!.left = 1;
     guildStep(k.g, 20);
-    expect(chat(k.g).find((l) => l.includes('revient de l’entraînement'))).toMatch(/maîtrise 5\d \(\+/);
+    expect(chat(k.g).find((l) => l.includes('revient de l’entraînement'))).toMatch(/maîtrise JcE 5\d \(\+/);
   });
 });
