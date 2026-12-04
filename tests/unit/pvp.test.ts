@@ -272,7 +272,7 @@ describe('a PvP fight', () => {
     expect(g.zone.fight!.foeIds[0]).toBe('foe0');
   });
 
-  it('the payment does not touch the zone stream: another honor rate, the same draws', () => {
+  it('a bigger honor rate changes only the honor, not the fight’s draws', () => {
     const cfg = CONFIG.honor.kill as { perFactor: number };
     const saved = cfg.perFactor;
     const states: number[] = [];
