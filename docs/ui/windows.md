@@ -137,3 +137,11 @@ Part of the UI and rendering docs (docs/ui.md).
 
 - **The racials in the creation screen and the character window** (issue #5): the pure `ui/racial-rows.ts` `racialRows(content, race)` gives `[{ name, short, text, icon, active }]` from `racialsOf` and the base's French texts, `[]` while the world has none (then nothing is drawn, no empty block).
   The creation screen's `info()` has one `.cracial` row per racial: the 16 px icon, the English name in bold and the French line, two lines at most. The character window has a `.cracials` row of cells, each the 16 px icon over its `short` label (ellipsis), the full « Name : text » in `data-ctip`; `MODEL_TEXT` holds that block, the role line and the checkbox.
+
+## The « Libérer l'esprit » popup and the death recap (2026-12-04, issue #224)
+
+`ui/release.ts` draws `#releasePop` every frame from the sim's `mourning(game)`, in the slot of `#confirmPop` (the client's StaticPopup, top centre; `closeConfirm()` on open): « Tu es mort. », a countdown line and bar (`releaseView` in `ui/release-model.ts`, game seconds), and two buttons on one line, « Libérer l'esprit » (the `releaseSpirit` command; Enter and Space work unless the focus is in the chat or another field, Escape leaves it open) and « Récapitulatif ».
+A rez under way shows the healer's name and the cast bar instead of the countdown, and « Libérer l'esprit » still works there.
+No veil: the scene is dimmed with a filter and nothing blocks the HUD. The recap pane (`#recapPop`, opaque) stacks just below the popup, off the quest tracker: the last hits taken as columns (who, spell, damage, « Vie » as `left / max`; a long spell name ends with « … »); Classic's creature and spell names stay English, only the headers and « Mêlée » are French. The countdown keeps running while it is open.
+After the release the ghost run's line in the outing bar carries a « Récapitulatif » button for the same pane. A hidden tab dispatches `releaseSpirit` at once, so a tab nobody watches never sits on the timer.
+

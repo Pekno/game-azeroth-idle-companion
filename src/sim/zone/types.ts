@@ -13,7 +13,7 @@ import type { Mate, Quality, SupplyKind } from '../types.ts';
 
 
 /** `loot`: the group stands at the corpse (or the chest) while its loot window is open (sim/loot-window.ts). */
-export type ZonePhase = 'wait' | 'come' | 'fight' | 'die' | 'loot' | 'rest' | 'dead' | 'fallen' | 'travel' | 'inn' | 'event' | 'cast';
+export type ZonePhase = 'wait' | 'come' | 'fight' | 'die' | 'loot' | 'rest' | 'dead' | 'mourn' | 'fallen' | 'travel' | 'inn' | 'event' | 'cast';
 
 /**
  * Why someone casts out of a fight: a posture picked, the demon summoned again after its fall, the druid's form again after a
@@ -243,6 +243,8 @@ export interface ZoneState {
   travel: { to: string; auto?: boolean } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
+  /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (saved with the outing while in 'fallen'). */
+  released: boolean;
   /** The hearthstone was used: the group goes back to the inn once the current fight is over. */
   hearth: boolean;
   /**

@@ -387,7 +387,7 @@ export function eatBlock(g: Game, kind: MealKind): EatRefusal | null {
   const me = g.group[0];
   if (g.player.supplies[kind] <= 0 || (kind === 'drink' && !supplyKinds(g).includes('drink'))) return 'none';
   if (g.mode !== 'zone') return 'dungeon';
-  if (!me || me.hp <= 0 || z.phase === 'dead') return 'dead';
+  if (!me || me.hp <= 0 || z.phase === 'dead' || z.phase === 'mourn') return 'dead';
   if (z.phase !== 'wait' && z.phase !== 'rest') return 'busy';
   if (z.phase === 'rest' && z.meal[kind].left > 0) return 'eating';
   if ((kind === 'food' ? lowestHp(g) : me.mana) >= 99.5) return 'full';

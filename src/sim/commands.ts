@@ -26,6 +26,7 @@ import { destroyItem } from './quest-items.ts';
 import { buyAttunement } from './attunement.ts';
 import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
+import { runRelease } from './run.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
 import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setOutingSteps, setRestock } from './road.ts';
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
@@ -34,7 +35,7 @@ import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 import { setWishFirst, unwish, wish } from './wishlist.ts';
 import { resetDummy, setDummyLevel, startDummy, stopDummy } from './dummy.ts';
-import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, setAutoTravel, stretchOuting, travelTo, useHearth, type TownPage } from './zone.ts';
+import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, releaseSpirit, setAutoTravel, stretchOuting, travelTo, useHearth, type TownPage } from './zone.ts';
 
 /**
  * Every player action, as data. The UI only changes the game through these,
@@ -42,6 +43,7 @@ import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dis
  */
 export type Command =
   | { type: 'acceptInvite' }
+  | { type: 'releaseSpirit' }
   | { type: 'declineInvite' }
   | { type: 'recruitOffer' }
   | { type: 'dismissOffer' }
@@ -278,6 +280,7 @@ export function applyCommand(g: Game, c: Command): unknown {
   if (g.zone.shop && c.type !== 'closeShop' && c.type !== 'guildAway' && c.type !== 'clock') g.zone.shop.t = 0;
   switch (c.type) {
     case 'acceptInvite': return acceptInvite(g);
+    case 'releaseSpirit': return releaseSpirit(g) || runRelease(g);
     case 'declineInvite': return declineInvite(g);
     case 'recruitOffer': return recruitOffer(g);
     case 'dismissOffer': return dismissOffer(g);

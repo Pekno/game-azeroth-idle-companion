@@ -37,7 +37,7 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
     death: {
       title: 'La mort',
       gold: 'usure',
-      body: `Après un combat gagné, un soigneur relève les morts ; sinon le fantôme court jusqu’à son corps.\nTu ne perds pas d’XP, mais l’équipement s’use de ${pc(CONFIG.wear.death)} : c’est l’usure. Le forgeron de la ville le répare.`,
+      body: `« Libérer l’esprit » renvoie au corps, sauf rez d’un soigneur ; « Récapitulatif » : derniers coups.\nL’équipement s’use de ${pc(CONFIG.wear.death)} : c’est l’usure, réparée en ville.`,
       icon: () => art('durabilityFigure').url,
     },
     talents: {

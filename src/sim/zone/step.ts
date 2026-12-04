@@ -20,13 +20,14 @@ import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask, takePlan, startTurnIn } from './quests.ts';
-import { homeMs, ghostRunMs, rezBody, fallenMs } from './trip.ts';
+import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
 import { fightStart, revealPvp, frontTarget, pvpFlee, fightEnd, groupFell } from './fight.ts';
 import { startInn, closeShop, innStep } from './inn.ts';
 import { restOrWait, queueShift, queueArrival, dropShift, beginCast, finishCast, startNode, startMeal } from './cast.ts';
 import { lootDone } from './loot.ts';
+import { releaseSpirit, startMourn } from './mourn.ts';
 import { startEvent, eventEnd, meetAdventurer } from './events.ts';
 import { zoneLeave, partnerQuest, declineInvite } from './invite.ts';
 import { setOff, arrive, travelStep, autoTravel, poorLine, homeFull, homeWorn } from './travel.ts';
@@ -178,7 +179,7 @@ export function zoneReset(g: Game): void {
   g.loot = null;
   g.craftCast = null;
   stopDummy(g);
-  Object.assign(z, { phase: 'wait', t: 0, walk: 0, fight: null, event: null, invite: null, offer: null, shop: null, shopDone: false, meal: noMeal(), rezzed: false, shift: null, shiftFor: -1 });
+  Object.assign(z, { phase: 'wait', t: 0, walk: 0, fight: null, event: null, invite: null, offer: null, shop: null, shopDone: false, meal: noMeal(), rezzed: false, released: false, shift: null, shiftFor: -1 });
   if (home) newOuting(g);
   if (z.travel) arrive(g);
   g.touch('party', 'pops', 'tracker');
@@ -333,6 +334,12 @@ export function zoneStep(g: Game, dt: number): void {
       if (!shopping) innStep(g, dt);
       break;
     case 'fallen':
+      // The healer left mid-wait: nobody raises the hero any more, and they get the release's popup.
+      if (g.group[0].hp <= 0 && !z.released && !rezzer(g)) {
+        startMourn(g);
+        z.t = Z.death.lieMs; // the hero already lay dead: the popup opens at once with the full countdown
+        break;
+      }
       if (z.t > fallenMs(g)) {
         // A rezzer raises one body a cast; the next cast starts while someone still lies. Without one, the ghost run raises every dead
         // (an invitation accepted meanwhile adds a mate at full life). A won fight is no wipe: groupFell waits for the group's fall.
@@ -347,6 +354,7 @@ export function zoneStep(g: Game, dt: number): void {
           break;
         }
         z.rezzed = true;
+        z.released = false;
         // The pile waits no more: the loot window opens (or the step goes on without one).
         if (g.loot?.held) {
           g.loot.held = false;
@@ -356,8 +364,12 @@ export function zoneStep(g: Game, dt: number): void {
         } else lootDone(g);
       }
       break;
+    case 'mourn':
+      if (z.t >= Z.death.lieMs + Z.death.releaseMs) releaseSpirit(g);
+      break;
     case 'dead':
       if (z.t > ghostRunMs(g)) {
+        z.released = false;
         g.group.forEach((m) => {
           m.hp = Z.death.rezAt;
           m.mana = Z.death.rezAt;

@@ -111,8 +111,10 @@ export const zone = {
    * Resurrection, Redemption and Ancestral Spirit are 10 s casts, one body a cast (it was 1.5 s for all the dead at once
    * until issue #6); the cast is flat (no mastery, no haste, no mana). rezAt 50 is kept from before that issue: one value
    * for the ghost run and the rez. Without a healer, the group waits for the ghost run.
+   * `lieMs` is how long the hero lies dead before the « Libérer l'esprit » popup; `releaseMs` is its countdown in game time (Classic's
+   * 6 min, shortened for an idle pace: a departure); `recapMax` is the number of hits the death recap keeps.
    */
-  death: { rezAt: 50, rezCastMs: 10000 },
+  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a

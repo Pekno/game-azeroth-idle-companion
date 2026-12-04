@@ -119,19 +119,20 @@ export function rezzer(g: Game): Mate | null {
 }
 
 /** The body the rezzer casts on: the first of the group lying dead (the hero first; pets are not in g.group). */
-export const rezBody = (g: Game): Mate | null => (rezzer(g) ? (g.group.find((m) => m.hp <= 0) ?? null) : null);
+export const rezBody = (g: Game): Mate | null => (rezzer(g) ? (g.group.find((m) => m.hp <= 0 && !(m.me && g.zone.released)) ?? null) : null);
 
 /** How long a wait of phase 'fallen' lasts: the cast under way (one body's) with a rezzer, else the ghost run. */
-export const fallenMs = (g: Game): number => (rezzer(g) ? Z.death.rezCastMs : ghostRunMs(g));
+export const fallenMs = (g: Game): number => (rezBody(g) ? Z.death.rezCastMs : ghostRunMs(g));
 
 /** The game time left before the group moves again (a ghost run, or every cast to come), floored at 0. */
 export function waitLeftMs(g: Game): number {
   const z = g.zone;
   let left = 0;
-  if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
-  else if (z.phase === 'fallen') left = rezzer(g) ? Z.death.rezCastMs * g.group.filter((m) => m.hp <= 0).length - z.t : ghostRunMs(g) - z.t;
+  if (z.phase === 'mourn') left = Z.death.lieMs + Z.death.releaseMs - z.t;
+  else if (z.phase === 'dead') left = ghostRunMs(g) - z.t;
+  else if (z.phase === 'fallen') left = rezBody(g) ? Z.death.rezCastMs * g.group.filter((m) => m.hp <= 0 && !(m.me && z.released)).length - z.t : ghostRunMs(g) - z.t;
   return Math.max(0, left);
 }
 
 /** The hero is a ghost: the wipe's run, or a won fight with the hero down and nobody to resurrect them. */
-export const heroGhost = (g: Game): boolean => g.zone.phase === 'dead' || (g.zone.phase === 'fallen' && g.group[0].hp <= 0 && !rezzer(g));
+export const heroGhost = (g: Game): boolean => g.zone.phase === 'dead' || (g.zone.phase === 'fallen' && g.group[0].hp <= 0 && (!rezzer(g) || g.zone.released));

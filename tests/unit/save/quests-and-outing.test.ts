@@ -13,8 +13,26 @@ import { DEFAULTS } from './shared.ts';
 describe('the outing’s states in the save', () => {
   it('knows every state, fallen included, and falls back to the road for the rest', () => {
     const state = (v: string) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: v } }, DEFAULTS).outing!.state;
-    for (const s of ['road', 'rest', 'dead', 'inn', 'travel', 'loot', 'fallen']) expect(state(s)).toBe(s);
+    for (const s of ['road', 'rest', 'dead', 'inn', 'travel', 'loot', 'fallen', 'mourn']) expect(state(s)).toBe(s);
     expect(state('asleep')).toBe('road');
+  });
+});
+
+describe('the death recap and the release in the outing (2026-12-04, no bump)', () => {
+  const outing = (extra: object) => ({ zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: 'mourn', ...extra });
+  const read = (extra: object) => sanitizeV4({ outing: outing(extra) }, DEFAULTS).outing!;
+  const hit = { ago: 120.4, by: 'Loup', spell: 'Morsure', amount: 30, over: 2, left: 0 };
+
+  it('keeps a good recap and a true released, whole numbers, names cut', () => {
+    expect(read({ released: true }).released).toBe(true);
+    expect(read({ released: 'yes' }).released).toBeUndefined();
+    expect(read({ recap: { max: 100, hits: [hit, { ...hit, by: 'x'.repeat(200) }] } }).recap).toEqual({ max: 100, hits: [{ ...hit, ago: 120 }, { ...hit, ago: 120, by: 'x'.repeat(80) }] });
+    const many = Array.from({ length: 40 }, () => hit);
+    expect(read({ recap: { max: 100, hits: many } }).recap!.hits).toHaveLength(CONFIG.zone.death.recapMax);
+  });
+
+  it('drops a bad one', () => {
+    for (const recap of [null, 3, {}, { max: 0, hits: [] }, { max: NaN, hits: [] }, { max: 'x', hits: [] }, { max: 100, hits: 'x' }]) expect(read({ recap }).recap).toBeUndefined();
   });
 });
 

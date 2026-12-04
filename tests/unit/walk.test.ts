@@ -72,7 +72,7 @@ describe('the walk on the road', () => {
     expect(at('wait')).toBe(ROAD_SPEED);
     // At a loot window too: the group stands at the bodies. On a flight, the hearthstone is cast on the spot and the
     // walk into the new zone is drawn from game time, like the walk back from the inn.
-    for (const p of ['fight', 'die', 'loot', 'rest', 'dead', 'fallen', 'inn', 'travel'] as const) expect(at(p), p).toBe(0);
+    for (const p of ['fight', 'die', 'loot', 'rest', 'dead', 'fallen', 'mourn', 'inn', 'travel'] as const) expect(at(p), p).toBe(0);
   });
 
   it('a monster that comes at a group standing still is an ambush: it charges from the start', () => {

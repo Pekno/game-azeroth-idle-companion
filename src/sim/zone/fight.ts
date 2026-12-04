@@ -34,6 +34,8 @@ import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, chea
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
+import { keepRecap } from '../death-recap.ts';
+import { startMourn } from './mourn.ts';
 
 const Z = CONFIG.zone;
 const O = Z.objectives;
@@ -197,6 +199,7 @@ export function fightStart(g: Game): void {
     mob, pvp: null, level, rank, shape: mob.shape ?? 'beast', name: mob.name, color: mob.color,
   };
   z.fight = zf;
+  g.deathRecap = null;
   zf.target = frontTarget(zf);
   // The names the combat log's ids stand for (the hero is « Toi »).
   const names = g.combat.names;
@@ -323,6 +326,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   z.t = 0;
   z.mobX = Z.pace.mobStartX;
   z.fight = zf;
+  g.deathRecap = null;
   zf.target = frontTarget(zf);
   if (opening) zf.honor = opening;
   const names = g.combat.names;
@@ -354,6 +358,10 @@ export function pvpEnd(g: Game, f: ZoneFight, fled = false): void {
   g.touch('tracker', 'hud');
   markStep(g);
   if (g.group.some((m) => m.hp <= 0)) {
+    if (g.group[0].hp <= 0 && !rezzer(g)) {
+      startMourn(g);
+      return;
+    }
     z.phase = 'fallen';
     z.t = 0;
     fallenLine(g);
@@ -410,6 +418,7 @@ export function frontTarget(f: ZoneFight): Mate | null {
 /** The fight is over (won or lost): its meters are the last fight's, and nobody keeps its rage. */
 export function closeFight(g: Game, f: ZoneFight): void {
   g.combat.fightMeters = new Map([...f.combat.units].map(([id, u]) => [id, u.meter]));
+  keepRecap(g, f.combat, HERO_ID);
   clearPower(f.units);
 }
 
@@ -440,12 +449,10 @@ export function fall(g: Game, f: ZoneFight, m: Mate): void {
 export function death(g: Game): void {
   const z = g.zone;
   if (z.fight) closeFight(g, z.fight);
-  z.phase = 'dead';
-  z.t = 0;
   g.group.forEach((m) => (m.hp = 0));
   petsSet(g, 0);
   if (g.group.length > 1) g.say('Le groupe a été vaincu.', 'red');
-  ghostLine(g);
+  startMourn(g);
   // Killed by players: they ride off, and the step is lost (the ghost run reads the outing's step: it doesn't move).
   if (z.fight?.pvp) {
     const node = z.track[z.outing];
@@ -582,6 +589,10 @@ export function fightEnd(g: Game): void {
   // Someone lies dead: the loot waits on the corpse until the resurrection or the ghost run is over (zoneStep 'fallen').
   if (g.group.some((m) => m.hp <= 0)) {
     if (opened && g.loot) g.loot.held = true;
+    if (g.group[0].hp <= 0 && !rezzer(g)) {
+      startMourn(g);
+      return;
+    }
     z.phase = 'fallen';
     z.t = 0;
     fallenLine(g);

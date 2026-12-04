@@ -45,6 +45,7 @@ import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands } from './
 import type { SpellDef } from '../content/types.ts';
 import type { Item, MagicSchool, Mate, Quality, Role, Trait } from './types.ts';
 import { zoneReset } from './zone.ts';
+import { keepRecap } from './death-recap.ts';
 
 const D = CONFIG.dungeon;
 
@@ -837,6 +838,7 @@ export function startFight(g: Game, node: RouteNode): void {
     }
   }
   r.fight = f;
+  g.deathRecap = null;
   r.mends = [];
   // The names the combat log's ids stand for (the hero is « Toi »).
   const names = g.combat.names;
@@ -949,6 +951,7 @@ export function runMeters(r: Run): Map<string, Meter> {
 function closeFight(g: Game, f: RunFight): void {
   foldMeters(g.run!, f);
   g.combat.fightMeters = new Map([...f.combat.units].map(([id, u]) => [id, u.meter]));
+  keepRecap(g, f.combat, HERO_ID);
   clearPower(f.units);
 }
 
@@ -1361,6 +1364,20 @@ function seeGrowth(g: Game, r: Run): void {
     if (m.me || !savedOf(g, m)) continue;
     for (const t of ['tryhard', 'slacker', 'nolife'] as const) learnTag(g, m, t);
   }
+}
+
+/** The group's ghost run starts: the hero let go of their body (the button, or the countdown's end). False outside a run's 'dead' beat. */
+export function runRelease(g: Game): boolean {
+  const r = g.run;
+  if (g.mode === 'zone' || !r || r.mode !== 'dead') return false;
+  r.ghost = { pts: [r.map.graveyard, r.map.route[0], ...r.map.route.slice(1, r.i + 1)], k: 1 };
+  r.x = r.map.graveyard.x;
+  r.y = r.map.graveyard.y;
+  r.f = r.map.graveyard.f;
+  r.mode = 'ghost';
+  g.say('Course de fantôme depuis le cimetière…', 'faint');
+  g.touch('hud', 'tracker', 'save');
+  return true;
 }
 
 function wipe(g: Game): void {
@@ -1787,14 +1804,7 @@ export function runStep(g: Game, dt: number): void {
       break;
     }
     case 'dead':
-      if (r.t > T.deadMs) {
-        r.ghost = { pts: [r.map.graveyard, r.map.route[0], ...r.map.route.slice(1, r.i + 1)], k: 1 };
-        r.x = r.map.graveyard.x;
-        r.y = r.map.graveyard.y;
-        r.f = r.map.graveyard.f;
-        r.mode = 'ghost';
-        g.say('Course de fantôme depuis le cimetière…', 'faint');
-      }
+      if (r.t >= CONFIG.zone.death.lieMs + CONFIG.zone.death.releaseMs) runRelease(g);
       break;
     case 'ghost': {
       const G = r.ghost!;

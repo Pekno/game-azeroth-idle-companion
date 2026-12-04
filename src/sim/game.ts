@@ -27,6 +27,7 @@ import { lootStep, type LootPile } from './loot-window.ts';
 import { runStep, type Run } from './run.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
 import type { GuildMember, Mate, MissedNight, Player, Role, Settings } from './types.ts';
+import type { DeathRecap } from './death-recap.ts';
 import { createZone, zoneGroupInit, zoneStep, type ZoneState } from './zone.ts';
 
 export interface GameInit {
@@ -107,6 +108,8 @@ export class Game {
   readonly unposed = new Set<string>();
   queue: QueueState | null = null;
   run: Run | null = null;
+  /** The last blows the hero took before falling (death-recap.ts), read from the fight's records; null until a death, and after the next fight starts. */
+  deathRecap: DeathRecap | null = null;
   rolls: Roll[] = [];
   /** The loot window open at a corpse, a chest, or a dungeon's pack or boss (sim/loot-window.ts), else null. */
   loot: LootPile | null = null;

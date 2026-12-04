@@ -11,7 +11,7 @@ import { demonOf, postureChanged, postureDef, queuePostureCast, wantedPosture } 
 import { questOfEntry } from './quests.ts';
 import { clamp } from './text.ts';
 import type { Mate } from './types.ts';
-import { planQuest, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
+import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
 
 /*
  * The outing under way, in the save: a reload goes on from where the group stood (the step reached, the quest in hand,
@@ -24,7 +24,7 @@ import { planQuest, type OutingNode, type QuestPlan, type ZoneState, type ZoneTa
  * dropped, the posture in effect is the wanted one at load, free) starts its step over. At a
  * corpse, the loot window's pile is saved with it (a dungeon's isn't: the run isn't saved).
  */
-const stateOf = (z: ZoneState): OutingState => (z.phase === 'rest' || z.phase === 'dead' || z.phase === 'inn' || z.phase === 'travel' || z.phase === 'loot' || z.phase === 'fallen' ? z.phase : 'road');
+const stateOf = (z: ZoneState): OutingState => (z.phase === 'rest' || z.phase === 'dead' || z.phase === 'inn' || z.phase === 'travel' || z.phase === 'loot' || z.phase === 'fallen' || z.phase === 'mourn' ? z.phase : 'road');
 
 /** The road's loot window open, if any (not a dungeon's). */
 const roadPile = (g: Game): LootPile | null => (g.mode === 'zone' && g.loot && g.loot.src !== 'run' ? g.loot : null);
@@ -59,7 +59,7 @@ export function outingSave(g: Game): OutingSave {
   const t = z.task;
   const task = t ? { plan: planIndex(t.plan), got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) } : null;
   const state = stateOf(z);
-  const pile = state === 'loot' || state === 'fallen' ? roadPile(g) : null;
+  const pile = state === 'loot' || state === 'fallen' || state === 'mourn' ? roadPile(g) : null;
   return {
     zone: g.player.zone,
     plans: plans.map(planSave),
@@ -78,6 +78,9 @@ export function outingSave(g: Game): OutingSave {
     // The posture in effect and a demon fallen and waiting: a cast pending at the save is lost, what is in effect is not (resumeOuting).
     posture: z.posture,
     ...(z.demonGone ? { demonGone: true as const } : {}),
+    // The hero let go of their body during a resurrection wait, and the death's recap (the last blows taken).
+    ...(z.released && state === 'fallen' ? { released: true as const } : {}),
+    ...(g.deathRecap ? { recap: { max: round2(g.deathRecap.max), hits: g.deathRecap.hits.map((h) => ({ ...h })) } } : {}),
     ...(z.walk > 0 ? { walk: Math.round(z.walk) } : {}),
     ...(z.walked > 0 ? { walked: Math.round(z.walked) } : {}),
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
@@ -187,7 +190,9 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   // A member saved at 0 outside the fallen wait or the ghost run (a save after a fall mid-fight, a pagehide) stands again at
   // rezAt: the fight starts over anyway, and a meal could never end with someone down.
   const fallen = s.state === 'fallen' && !!read && g.group.some((m) => m.hp <= 0);
-  if (s.state !== 'dead' && !fallen) {
+  // In the mourn (the hero lying dead, the release to come) the hero stays at 0 too.
+  const mourn = s.state === 'mourn' && !!read && g.group.some((m) => m.hp <= 0);
+  if (s.state !== 'dead' && !fallen && !mourn) {
     for (const m of [...g.group, ...petsOf(g)]) {
       if (m.hp > 0) continue;
       m.hp = CONFIG.zone.death.rezAt;
@@ -238,6 +243,21 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       if (!fallen) break;
       z.phase = 'fallen';
       z.t = s.t;
+      // Released during the wait (saved), or down with nobody to raise them (an old save's ghost run).
+      z.released = g.group[0].hp <= 0 && (s.released === true || !rezzer(g));
+      const pile = s.loot ? lootFromSave(g, s.loot, 0) : null;
+      if (pile) {
+        pile.held = true;
+        g.loot = pile;
+        g.touch('loot');
+      }
+      break;
+    }
+    case 'mourn': {
+      // The hero lying dead or the popup's countdown (t is game time: past its end, the first tick releases); the pile still held on the corpse.
+      if (!mourn) break;
+      z.phase = 'mourn';
+      z.t = s.t;
       const pile = s.loot ? lootFromSave(g, s.loot, 0) : null;
       if (pile) {
         pile.held = true;
@@ -257,5 +277,6 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       break;
     }
   }
+  g.deathRecap = s.recap ? { max: s.recap.max, hits: s.recap.hits.map((h) => ({ ...h })) } : null;
   g.touch('party', 'tracker');
 }
