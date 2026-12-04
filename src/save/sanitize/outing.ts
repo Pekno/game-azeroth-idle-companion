@@ -91,6 +91,8 @@ export function outingV4(raw: unknown): OutingSave | null {
     // The posture in effect: a line's name (the resume checks it against the hero's class and spells) or none; missing, the wanted one at load.
     ...(raw.posture === null ? { posture: null } : typeof raw.posture === 'string' && raw.posture.length > 0 && raw.posture.length <= 60 ? { posture: raw.posture } : {}),
     ...(raw.demonGone === true ? { demonGone: true as const } : {}),
+    ...(raw.released === true ? { released: true as const } : {}),
+    ...(recapV4(raw.recap) ? { recap: recapV4(raw.recap)! } : {}),
     // (Ten hours at most: the way home walks back the road walked out, every walk between two pulls, #42.)
     ...(num(raw.walk, 0, 0, 36_000_000) > 0 ? { walk: Math.round(num(raw.walk, 0, 0, 36_000_000)) } : {}),
     ...(num(raw.walked, 0, 0, 36_000_000) > 0 ? { walked: Math.round(num(raw.walked, 0, 0, 36_000_000)) } : {}),
@@ -99,6 +101,15 @@ export function outingV4(raw: unknown): OutingSave | null {
     life: life.slice(0, 10).map((l) => ({ name: l.name as string, hp: num(l.hp, 100, 0, 100), mana: num(l.mana, 100, 0, 100) })),
     loot: lootV4(raw.loot),
   };
+}
+
+/** The death recap: its rows (at most `recapMax`, names cut, numbers whole and finite); anything else drops it. */
+function recapV4(raw: unknown): OutingSave['recap'] | null {
+  if (!isObj(raw) || typeof raw.max !== 'number' || !Number.isFinite(raw.max) || raw.max <= 0 || !Array.isArray(raw.hits)) return null;
+  const str = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 80) : '');
+  const n = (v: unknown): number => Math.round(num(v, 0, 0, 1e9));
+  const hits = raw.hits.filter(isObj).slice(-CONFIG.zone.death.recapMax).map((h) => ({ ago: n(h.ago), by: str(h.by), spell: str(h.spell), amount: n(h.amount), over: n(h.over), left: n(h.left) }));
+  return { max: Math.round(Math.min(raw.max, 1e9)), hits };
 }
 
 export const sanitizeOuting = ({ o }: Ctx): Pick<SaveV4, 'outing' | 'savedAt'> => ({

@@ -341,9 +341,9 @@ export interface SaveV4 {
 
 /**
  * Where the group stood: on the road (the step being played starts over), at a meal, a ghost, on the way to the inn or to
- * another zone, or at a corpse with its loot window open (`loot`, 2026-10-24: the pile in OutingSave.loot), or waiting on a fallen member's rez or ghost run (`fallen`, the pile held).
+ * another zone, or at a corpse with its loot window open (`loot`, 2026-10-24: the pile in OutingSave.loot), or waiting on a fallen member's rez or ghost run (`fallen`, the pile held), or the hero lying dead before the spirit's release (`mourn`, the pile held, `t` the time waited).
  */
-export const OUTING_STATES = ['road', 'rest', 'dead', 'inn', 'travel', 'loot', 'fallen'] as const;
+export const OUTING_STATES = ['road', 'rest', 'dead', 'inn', 'travel', 'loot', 'fallen', 'mourn'] as const;
 export type OutingState = (typeof OUTING_STATES)[number];
 
 /**
@@ -401,6 +401,10 @@ export interface OutingSave {
    */
   posture?: string | null;
   demonGone?: true;
+  /** The hero let go of their body while a healer was raising them (state `fallen`): their ghost run goes on. 2026-12-04, no bump; missing: false. */
+  released?: true;
+  /** The death recap (sim/death-recap.ts): the last blows taken, oldest first, shown from the release popup and the ghost run. 2026-12-04, no bump; missing: none. */
+  recap?: { max: number; hits: { ago: number; by: string; spell: string; amount: number; over: number; left: number }[] };
   /** The way home under way is on foot (the stone was on cooldown): the ms of that first leg (zone.ts innLeg 'walk'); 0 or missing: the stone's cast. v121, no bump. */
   walk?: number;
   /** The road walked out since the outing began, in ms of a walk on foot (zone.ts `walked`: the way home walks it back, #42); missing: 0. No bump. */
