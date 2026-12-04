@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
-import { decayOf, killHonor, rankOfRp, rpEarned, settleRp } from '../../src/sim/honor.ts';
+import { decayOf, heroRank, killHonor, personRank, rankOfRp, rankTitle, realmFloors, rpEarned, settleRp, titled, weekResult } from '../../src/sim/honor.ts';
 
 /* The honor formulas, pinned to MaNGOS::Honor (Formulas.h) as config/honor.ts transcribes them. */
 
@@ -86,5 +86,67 @@ describe('rankOfRp', () => {
   it('has 14 ranks with the two sides named', () => {
     expect(H.ranks).toHaveLength(14);
     expect(H.ranks[13]).toMatchObject({ alliance: 'Grand Marshal', horde: 'High Warlord' });
+  });
+});
+
+describe('personRank', () => {
+  const share = (n: number) => {
+    const c = new Array(15).fill(0);
+    for (let i = 0; i < n; i++) c[personRank(`Person${i}x`, 60)]++;
+    return c.map((x: number) => x / n);
+  };
+  it('follows the table at 60 within a point', () => {
+    const s = share(20_000);
+    H.people.share.forEach((p, i) => expect(Math.abs(s[i + 1]! - p)).toBeLessThan(0.01));
+  });
+  it('caps by level: none under 10, 1 at 10, 2 at 14, 6 at 30', () => {
+    let m = [0, 0, 0, 0];
+    for (let i = 0; i < 20_000; i++) {
+      const n = `P${i}q`;
+      expect(personRank(n, 9)).toBe(0);
+      m = [Math.max(m[0]!, personRank(n, 10)), Math.max(m[1]!, personRank(n, 14)), Math.max(m[2]!, personRank(n, 30)), 0];
+    }
+    expect(m.slice(0, 3)).toEqual([1, 2, 6]);
+  });
+  it('is the same for the same name', () => {
+    expect(personRank('Pekno', 60)).toBe(personRank('Pekno', 60));
+  });
+});
+
+describe('titles', () => {
+  it('names both sides and nothing at 0', () => {
+    expect(rankTitle('alliance', 0)).toBe('');
+    expect(titled('alliance', 3, 'Pekno')).toBe('Sergeant Pekno');
+    expect(titled('horde', 14, 'Pekno')).toBe('High Warlord Pekno');
+    expect(titled('horde', 0, 'Pekno')).toBe('Pekno');
+  });
+  it('heroRank is at least 1 with rank points or a ranked last week', () => {
+    const h = { week: '', kills: 0, points: 0, rp: 0, best: 0, last: null as null | { kills: number } };
+    expect(heroRank({ honor: h } as never)).toBe(0);
+    expect(heroRank({ honor: { ...h, rp: 5 } } as never)).toBe(1);
+    expect(heroRank({ honor: { ...h, last: { kills: 15 } } } as never)).toBe(1);
+    expect(heroRank({ honor: { ...h, rp: 12_000 } } as never)).toBe(4);
+  });
+});
+
+describe('realm', () => {
+  it('has increasing floors for 50 weeks on both sides', () => {
+    for (const side of ['alliance', 'horde'] as const)
+      for (let w = 1; w <= 50; w++) {
+        const f = realmFloors(side, String(w));
+        expect(f).toHaveLength(14);
+        for (let i = 1; i < 14; i++) expect(f[i]!).toBeGreaterThan(f[i - 1]!);
+      }
+  });
+  it('is deterministic and gives no standing under 15 kills', () => {
+    expect(weekResult('horde', '7', 20, 30_000)).toEqual(weekResult('horde', '7', 20, 30_000));
+    expect(weekResult('horde', '7', 14, 900_000)).toEqual({ bracket: 0, standing: 0, earned: 0 });
+  });
+  it('places a bigger week higher', () => {
+    const a = weekResult('alliance', '3', 20, 10_000);
+    const b = weekResult('alliance', '3', 20, 100_000);
+    expect(b.standing).toBeLessThan(a.standing);
+    expect(b.earned).toBeGreaterThan(a.earned);
+    expect(weekResult('alliance', '3', 20, 10 ** 8)).toMatchObject({ bracket: 14, standing: 1, earned: 13_000 });
   });
 });
