@@ -100,6 +100,7 @@ Part of the design docs (docs/design.md).
   - The import they need (the battlegrounds, the vendors and rank gear, the factions, the marks, the two maps) is a session on the owner's PC, after the plans (#237).
   - It is built as sub-issues, in three waves, and not as one piece: « create multiple sub-issues that will be tackled either in parallel or one by one ».
   The two Maîtrises and the guild's kind are in `guild-and-people.md`, the battleground nights in `raids-and-endgame.md`.
+  4 Dec 2026 (issue #239, to build). 4 Dec 2026 (issue #240, to build). 4 Dec 2026 (issue #241, to build). 4 Dec 2026 (issue #242, to build). 4 Dec 2026 (issue #243, to build). 4 Dec 2026 (issue #236, to plan).
 - The zone title banner shows on the walk into the zone at the first arrival, not after the flight, where the Town window cut it.
   11 Nov 2026 (issue #34, built).
   « move it to the walk into the zone when you arrive first ».
