@@ -81,6 +81,6 @@ export const dungeon = {
   clearRep: 0.8,
   clearLoyalty: 6,
   speed: { move: 20, ghost: 34 },
-  timing: { firstArrival: 600, betweenArrivals: 300, afterArrivals: 900, deadMs: 1200, rezMs: 900, summaryMs: 1500 },
+  timing: { firstArrival: 600, betweenArrivals: 300, afterArrivals: 900, rezMs: 900, summaryMs: 1500 },
   quitter: { replaceMs: 5000, waitMs: 5400 },
 } as const;
