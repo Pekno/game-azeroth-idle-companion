@@ -227,8 +227,11 @@ describe('a reload', () => {
     f.mob = { ...f.mob!, gold: [50, 50] };
     // The hero (a healer, but down: nobody to resurrect them) falls in a fight the tank wins.
     fell(g, g.group[0]);
-    runUntil(g, () => g.zone.phase === 'fallen');
+    // The hero lies in the popup's mourn first; they let go of the body, and the ghost run is the wait.
+    runUntil(g, () => g.zone.phase === 'mourn');
+    expect(g.dispatch({ type: 'releaseSpirit' })).toBe(true);
     for (let i = 0; i < 20; i++) g.step();
+    expect(g.zone.phase).toBe('fallen');
     expect(g.loot?.held).toBe(true);
     const t = g.zone.t;
     const again = reload(g);

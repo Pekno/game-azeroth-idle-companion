@@ -341,7 +341,7 @@ export function spendBuild(g: Game, variant?: number): void {
 export function autopilot(g: Game, o: PilotOptions = {}): void {
   const send = (c: Command) => g.dispatch(c);
   // Nobody clicks the popup: away, headless and balance games release the spirit at once (journaled, so a replay holds).
-  if (mourning(g)) send({ type: 'releaseSpirit' });
+  if (mourning(g)?.kind === 'release') send({ type: 'releaseSpirit' });
   // The consumables are the pilot's only when asked (buffs option): else the hero plays as before them, nothing kept, nothing drunk.
   if (!o.buffs && g.player.autoBuffs) send({ type: 'setAutoBuffs', on: false });
   // The turn-ins option keeps the materials of its faction, as a player who farms it would (the list is the game's own opt-in).

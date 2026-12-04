@@ -11,7 +11,7 @@ import { demonOf, postureChanged, postureDef, queuePostureCast, wantedPosture } 
 import { questOfEntry } from './quests.ts';
 import { clamp } from './text.ts';
 import type { Mate } from './types.ts';
-import { planQuest, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
+import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
 
 /*
  * The outing under way, in the save: a reload goes on from where the group stood (the step reached, the quest in hand,
@@ -238,6 +238,8 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       if (!fallen) break;
       z.phase = 'fallen';
       z.t = s.t;
+      // Down with nobody to raise them: the ghost run, which is the hero's own release (the flag is not saved).
+      z.released = g.group[0].hp <= 0 && !rezzer(g);
       const pile = s.loot ? lootFromSave(g, s.loot, 0) : null;
       if (pile) {
         pile.held = true;

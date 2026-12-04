@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { fallenLine, ghostLine } from './fight.ts';
+import { rezzer } from './trip.ts';
 
 const D = CONFIG.zone.death;
 
@@ -9,6 +10,7 @@ export function startMourn(g: Game): void {
   const z = g.zone;
   z.phase = 'mourn';
   z.t = 0;
+  z.released = false;
   g.touch('party', 'save');
 }
 
@@ -18,6 +20,14 @@ export function startMourn(g: Game): void {
  */
 export function releaseSpirit(g: Game): boolean {
   const z = g.zone;
+  // A resurrection under way on the hero: they let go of the body, and the ghost run starts beside the cast on the others.
+  if (z.phase === 'fallen' && g.group[0].hp <= 0 && !z.released && rezzer(g)) {
+    z.released = true;
+    z.t = 0;
+    ghostLine(g);
+    g.touch('party', 'tracker', 'save');
+    return true;
+  }
   if (z.phase !== 'mourn') return false;
   z.t = 0;
   if (!g.group.some((m) => m.hp > 0)) {
@@ -25,6 +35,7 @@ export function releaseSpirit(g: Game): boolean {
     ghostLine(g);
   } else {
     z.phase = 'fallen';
+    z.released = true;
     fallenLine(g);
   }
   g.touch('party', 'tracker', 'save');
@@ -32,8 +43,12 @@ export function releaseSpirit(g: Game): boolean {
 }
 
 /** What the popup and the pilot read while the hero mourns: the game time left before the release by itself. */
-export function mourning(g: Game): { kind: 'release'; t: number; leftMs: number } | null {
+export function mourning(g: Game): { kind: 'release'; t: number; leftMs: number } | { kind: 'rez'; who: string; t: number; castMs: number } | null {
   const z = g.zone;
+  if (z.phase === 'fallen' && g.group[0].hp <= 0 && !z.released) {
+    const who = rezzer(g);
+    if (who) return { kind: 'rez', who: who.name, t: z.t, castMs: D.rezCastMs };
+  }
   if (z.phase !== 'mourn') return null;
   return { kind: 'release', t: z.t, leftMs: Math.max(0, D.lieMs + D.releaseMs - z.t) };
 }
