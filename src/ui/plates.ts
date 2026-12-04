@@ -49,14 +49,14 @@ export function syncPlates(plates: readonly Plate[]): void {
       box.appendChild(el);
       els.set(p.key, el);
     }
-    const sig = [p.name, p.col, p.kind, p.me, p.guild, p.guildOwn, p.tag, p.elite, p.rare, p.skull, p.hp !== undefined, p.frame].join('|');
+    const sig = [p.name, p.col, p.kind, p.me, p.guild, p.guildOwn, p.title, p.tag, p.elite, p.rare, p.skull, p.hp !== undefined, p.frame].join('|');
     if (el.dataset.sig !== sig) {
       el.dataset.sig = sig;
       el.dataset.frame = p.frame === undefined ? '' : String(p.frame);
       el.className = `plate ${p.kind}${p.me ? ' me' : ''}${p.elite ? ' elite' : ''}${p.name ? '' : ' bare'}`;
       const d = plateDragon(p);
       el.innerHTML =
-        (p.name ? `<b style="color:${p.col}">${esc(p.name)}</b>` : '') +
+        (p.name ? `<b style="color:${p.col}">${esc(p.title ? `${p.title} ${p.name}` : p.name)}</b>` : '') +
         (p.guild ? `<small${p.guildOwn ? ' class="gown"' : ''}>${esc(`<${p.guild}>`)}</small>` : '') +
         (p.tag ? `<small>${esc(p.tag)}</small>` : '') +
         (p.hp !== undefined ? `<span class="prow"><span class="php"><i></i></span>${p.skull ? imPx('plateSkull', 1, 'pskull') : ''}${d === 'rareNameplate' ? imPx('rareNameplate', 1, 'pdragon') : d === 'eliteNameplate' ? imPx('eliteNameplate', 1, 'pdragon') : ''}</span>` : '');

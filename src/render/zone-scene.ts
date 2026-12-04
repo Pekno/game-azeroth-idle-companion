@@ -18,6 +18,8 @@ import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
 import { raceById } from '../sim/hero.ts';
 import { flyerOf } from '../sim/mount.ts';
+import { personRank, rankTitle } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
@@ -967,6 +969,7 @@ export function forecastSource(game: Game, look: Extract<PackLook, { kind: 'pvp'
 export function pvpFoes(g: Ctx2D, game: Game, now: number, S: PvpSource, w: WalkView, mobX: number, frame: FightFrame | null, charging: boolean, emerge: number, list: Array<{ feet: number; draw: () => void }>, plates: Plate[] | null): void {
   const { specs, fight: F } = S;
   const L = game.player.level;
+  const otherSide = heroSide(game) === 'horde' ? 'alliance' : 'horde';
   foeSpots(mobX, { elite: false, mobs: S.enemies.length + S.pets.length }).forEach(([spotX, feet], i) => {
     const spec = specs[i];
     const e = S.enemies[i];
@@ -1008,7 +1011,7 @@ export function pvpFoes(g: Ctx2D, game: Game, now: number, S: PvpSource, w: Walk
         g.globalAlpha = 1;
         if (pose === 'lying' || pose === 'dead') return;
         const top = ride ? feet - ride.ay - 2 : form ? formTop(form, feet) : headTop(spec, feet);
-        if (plates && emerge > 0.6) plates.push({ key: `foe:${i}`, name: e.name, col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, guild: enemyGuild(game, e), skull: marked });
+        if (plates && emerge > 0.6) plates.push({ key: `foe:${i}`, name: e.name, col: '#ff6a5a', kind: 'foe', x: x + dx, y: top, hp: fa ? fa.hp : 1, guild: enemyGuild(game, e), title: rankTitle(otherSide, personRank(e.name, e.level)) || undefined, skull: marked });
       },
     });
   });

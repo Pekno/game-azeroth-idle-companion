@@ -150,3 +150,11 @@ describe('realm', () => {
     expect(weekResult('alliance', '3', 20, 10 ** 8)).toMatchObject({ bracket: 14, standing: 1, earned: 13_000 });
   });
 });
+
+describe('titled', () => {
+  it('puts the side’s title before the name, and nothing at rank 0', () => {
+    expect(titled('alliance', 1, 'Pekno')).toBe(`${H.ranks[0]!.alliance} Pekno`);
+    expect(titled('horde', 1, 'Pekno')).toBe(`${H.ranks[0]!.horde} Pekno`);
+    expect(titled('horde', 0, 'Pekno')).toBe('Pekno');
+  });
+});
