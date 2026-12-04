@@ -193,6 +193,7 @@ function arrived(z: ZoneState, w: WalkView): boolean {
     case 'fight':
     case 'die':
     case 'dead':
+    case 'mourn':
       return true;
     case 'come':
       return !w.pull || z.mobX <= HALT_X;

@@ -235,7 +235,7 @@ const TAIL_MAX_MS = 1500;
 function drainTail(game: Game, choreo: Choreo): number | null {
   const z = game.zone;
   const F = z.fight;
-  if (!F || F.combat.over !== 'win' || F.pvp || z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || z.phase === 'dead' || z.phase === 'fallen') return null;
+  if (!F || F.combat.over !== 'win' || F.pvp || z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || z.phase === 'dead' || z.phase === 'fallen' || z.phase === 'mourn') return null;
   if (!choreo.follows(F)) return null;
   let from = drained.get(F);
   if (from === undefined) {
@@ -582,14 +582,15 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The hunter shoots until the monsters have closed on them (the sim's dead zone), then fights with the melee weapon.
   const party = fighters(game, order, F && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || tail !== null) ? F : null);
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
-  const down = z.phase === 'dead' || z.phase === 'fallen';
+  const down = z.phase === 'dead' || z.phase === 'fallen' || z.phase === 'mourn';
   stepMoves(v.moves, game, w, order, slotsOf(game, order), (m, k) => joinFrom(game, w, m, k), down);
   // The ghost's run has no spells: what was flying when the group fell is gone.
   if (z.phase === 'dead') {
     v.fx.clear();
     return drawGhostRun(g, game, party, road, back, now);
   }
-  if (z.phase === 'fallen') return drawFallen(g, game, party, w, now, v);
+  // The mourn: the bodies lie where they fell, no ghost yet and no rez cast (drawFallen draws a body lying, and a cast only with a rezzer).
+  if (z.phase === 'fallen' || z.phase === 'mourn') return drawFallen(g, game, party, w, now, v);
   const fighting = !!F && (z.phase === 'fight' || z.phase === 'die' || tail !== null);
   const frame: FightFrame | null = fighting && F ? v.choreo.step(fightIn(game, F, party, mobX, v.choreo, tail)) : null;
   if (!frame) v.choreo.idle();

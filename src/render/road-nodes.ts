@@ -116,6 +116,7 @@ export function roadLeft(g: Game, w: WalkView): number {
     case 'die':
     case 'dead':
     case 'fallen':
+    case 'mourn':
       return slide + more;
     case 'cast':
       return z.cast?.gather?.src === 'node' ? slide : slide + stepPx(g, n);
