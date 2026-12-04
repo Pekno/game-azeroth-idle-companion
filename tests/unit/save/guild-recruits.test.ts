@@ -400,11 +400,18 @@ describe('the JcJ Maîtrise in the save (issue #238, no version bump)', () => {
 
   it('the hero’s round-trips; missing or junk is the start', () => {
     const s = sanitizeV4({ ...DEFAULTS, pvpMastery: 71.456 }, DEFAULTS, CONTENT);
-    expect(s.pvpMastery).toBe(71.46);
+    expect(s.pvpMastery).toBe(71.456);
     expect(sanitizeV4({ ...DEFAULTS, pvpMastery: 'x' }, DEFAULTS, CONTENT).pvpMastery).toBe(CONFIG.mastery.start);
     expect(sanitizeV4({ ...DEFAULTS, pvpMastery: undefined }, DEFAULTS, CONTENT).pvpMastery).toBe(CONFIG.mastery.start);
     expect(sanitizeV4({ ...DEFAULTS, pvpMastery: 400 }, DEFAULTS, CONTENT).pvpMastery).toBe(100);
-    expect(toSave(createPlayer(CONTENT, s)).pvpMastery).toBe(71.46);
+    expect(toSave(createPlayer(CONTENT, s)).pvpMastery).toBe(71.456);
+  });
+
+  it('a hero and a member at 97.6 still gain a road fight\'s tiny step after a reload', () => {
+    const s = sanitizeV4({ ...DEFAULTS, pvpMastery: 97.6048 }, DEFAULTS, CONTENT);
+    expect(s.pvpMastery).toBe(97.6048);
+    const m = sanitizeV4({ ...DEFAULTS, guild: { ...DEFAULTS.guild, members: [member('A', { pvpMastery: 97.6048 })] } }, DEFAULTS, CONTENT);
+    expect(m.guild.members[0].pvpMastery).toBe(97.6048);
   });
 
   it('a member’s pvpMastery, insightPvp and training kind round-trip; junk is coerced and a missing one stays absent', () => {

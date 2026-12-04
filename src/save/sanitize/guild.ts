@@ -5,7 +5,7 @@ import type { SaveV4 } from '../schema.ts';
 import type { Ctx } from './context.ts';
 import { memberCraftsV4 } from './artisans.ts';
 import { guildRivalsV4 } from './rivals.ts';
-import { isObj, list, masteryValue, num, oneOf, str, strList } from './shared.ts';
+import { isObj, list, masteryValue, pvpMasteryValue, num, oneOf, str, strList } from './shared.ts';
 
 /* The guild, its members (the recruits of the guild-to-be too) and the contacts. */
 
@@ -51,7 +51,7 @@ export function memberV3(raw: unknown, level: number): MemberSave | null {
     pace: Math.round(num(raw.pace, 1, 0.5, 1.5) * 100) / 100,
     ...(got.length ? { got } : {}),
     ...(typeof raw.mastery === 'number' && Number.isFinite(raw.mastery) ? { mastery: masteryValue(raw.mastery, 0) } : {}),
-    ...(typeof raw.pvpMastery === 'number' && Number.isFinite(raw.pvpMastery) ? { pvpMastery: masteryValue(raw.pvpMastery, 0) } : {}),
+    ...(typeof raw.pvpMastery === 'number' && Number.isFinite(raw.pvpMastery) ? { pvpMastery: pvpMasteryValue(raw.pvpMastery, 0) } : {}),
     ...(known ? { known } : {}),
     ...(train && train.left >= 1 && train.left <= 8 * 3_600_000 ? { train } : {}),
     // A sulk (issue #33): whole game ms left, 1..roadSulkMs, absent for none.

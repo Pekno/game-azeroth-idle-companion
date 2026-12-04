@@ -23,3 +23,8 @@ export const nonNull = <T>(v: T | null): v is T => v !== null;
 export function masteryValue(v: unknown, d: number): number {
   return Math.round(num(v, d, 0, 100) * 100) / 100;
 }
+
+/** A JcJ mastery as saved: 0..100, four decimals, so a road fight's tiny gain near the cap survives a reload. */
+export function pvpMasteryValue(v: unknown, d: number): number {
+  return Math.round(num(v, d, 0, 100) * 10000) / 10000;
+}
