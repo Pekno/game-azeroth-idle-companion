@@ -1,4 +1,5 @@
 import { clockText } from './buffs-model.ts';
+import { recapState } from './release.ts';
 import { art, im } from '../assets/index.ts';
 import { innOf, townOf } from '../content/index.ts';
 import { reduced } from '../fx/anim.ts';
@@ -494,7 +495,7 @@ export function renderOuting(app: App, time: number): void {
   const step = Z.outing.step;
   const minusOff = !range || N - step < range.lo;
   const plusOff = !range || N + step > range.hi;
-  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${minusOff ? 1 : 0}${plusOff ? 1 : 0}`;
+  const next = `${k}|${trip?.leg ?? ''}|${z.phase === 'fallen' ? fallen : ''}|${mourn}|${dead}${dead && g.deathRecap ? 'r' : ''}|${fighting}|${stateKey(z)}|${p.zone}|${z.hearth}|${z.shop ? 1 : 0}|${safeSteps(g)}|${minusOff ? 1 : 0}${plusOff ? 1 : 0}`;
   if (next !== key || z.track !== shownTrack) {
     T.hidden = false;
     parts ??= build(app, T);
@@ -531,8 +532,10 @@ export function renderOuting(app: App, time: number): void {
             : 'étapes';
     const timed = dead || !!fallen;
     if (timed) {
-      P.caption.innerHTML = `<b class="tn">${k}/${N}</b><span class="tcw">· ${esc(now)}</span><span class="tct"></span>`;
+      P.caption.innerHTML = `<b class="tn">${k}/${N}</b><span class="tcw">· ${esc(now)}</span><span class="tct"></span>${dead && g.deathRecap ? '<button class="btn tcrecap" id="ghostRecap">Récapitulatif</button>' : ''}`;
       countEl = P.caption.querySelector<HTMLElement>('.tct');
+      const gr = P.caption.querySelector<HTMLButtonElement>('#ghostRecap');
+      if (gr) gr.onclick = () => { recapState.open = true; };
     } else {
       P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip ? '· ' : ''}${esc(now)}`;
       countEl = null;
