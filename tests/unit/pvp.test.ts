@@ -7,6 +7,7 @@ import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { canPlay, otherSide, racesOfSide } from '../../src/sim/hero.ts';
 import { ghostSpeedK } from '../../src/sim/racial-world.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
+import { killHonor, personRank } from '../../src/sim/honor.ts';
 import { honorable, isSkull, pvpChance, rollPvp, territory, territoryLabel, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { buildParty, enemyUnits, HERO_ID } from '../../src/sim/combat-party.ts';
 import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
@@ -260,10 +261,15 @@ describe('a PvP fight', () => {
     expect(statOf(g, 'pvpFights')).toBe(1);
     expect(statOf(g, 'pvpWins')).toBe(1);
     expect(statOf(g, 'honorKills')).toBe(1);
-    expect(lines).toContain('Frappeur meurt : victoire honorable.');
+    const pts = killHonor(20, 14, personRank('Frappeur', 14), 1);
+    expect(lines).toContain(`Frappeur meurt : victoire honorable (+${pts} honneur).`);
+    // Only the non-gray kill pays: the gray healer adds nothing.
+    expect(g.player.honor.kills).toBe(1);
+    expect(g.player.honor.points).toBe(pts);
+    expect(g.zone.fight!.honorPts).toBe(pts);
     expect(lines.some((l) => l.startsWith('Soigneur meurt (gris pour toi'))).toBe(true);
     expect(lines.some((l) => l.startsWith('Des joueurs de l’Alliance attaquent'))).toBe(true);
-    expect(lines.some((l) => l.includes('Aucune XP ni butin : 1 victoire honorable.'))).toBe(true);
+    expect(lines.some((l) => l.includes(`Aucune XP ni butin : 1 victoire honorable (+${pts} honneur).`))).toBe(true);
     // The healer stands first in the fight.
     expect(g.zone.fight!.pvp![0].name).toBe('Soigneur');
     expect(g.zone.fight!.foeIds[0]).toBe('foe0');
@@ -357,6 +363,7 @@ describe('a PvP fight', () => {
       expect(g.zone.track[3].done).toBe(true);
       expect(statOf(g, 'pvpWins')).toBe(1);
       expect(statOf(g, 'honorKills')).toBe(0);
+      expect(g.player.honor.points).toBe(0);
     } finally {
       cfg.fleeMs = saved;
     }

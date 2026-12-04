@@ -320,7 +320,7 @@ function pvpTip(g: Game, node: OutingNode): string {
     h += line(`${esc(e.name)} (${esc(enemyWho(g.content, e))} <span style="color:${col}">${lv}</span>)${skull ? ` : <span style="color:${TONE.red}">bien plus fort que toi</span>` : ''}`);
   }
   if (node.failed) return h + line('Perdu : les joueurs sont repartis.', TONE.red);
-  return h + line('Ni XP ni butin : des victoires honorables.') + line('Une mort ici n’use pas ton équipement.') + line('Ta pierre de foyer te ramène à l’auberge avant.', TONE.dim);
+  return h + line('Ni XP ni butin : de l’honneur.') + line('Une mort ici n’use pas ton équipement.') + line('Ta pierre de foyer te ramène à l’auberge avant.', TONE.dim);
 }
 
 /** A resource node's tooltip lines: what the profession gives, its sure item, and who can gather it. */

@@ -142,7 +142,7 @@ function outings(c: Content): HelpSection {
       },
       {
         head: 'Les joueurs de l’autre camp',
-        body: `À partir du niveau ${CONFIG.pvp.minLevel}, dans les zones de l’autre faction et dans les zones disputées, une étape peut être un combat contre des joueurs de l’autre camp. Une victoire ne donne que des victoires honorables : ni XP, ni butin.`,
+        body: `À partir du niveau ${CONFIG.pvp.minLevel}, dans les zones de l’autre faction et dans les zones disputées, une étape peut être un combat contre des joueurs de l’autre camp. Une victoire ne donne ni XP ni butin, mais de l’honneur, compté chaque semaine pour un grade.`,
       },
     ],
   };
