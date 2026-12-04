@@ -338,7 +338,7 @@ export function guildCard(g: Game, M: readonly GuildMember[]): string {
   }
   const on = M.filter((m) => m.online).length;
   // Only the members whose mastery the hero knows: an average of the rest would betray it.
-  const evaluated = M.filter(masteryKnown);
+  const evaluated = M.filter((m) => masteryKnown(m));
   const avgM = evaluated.length ? Math.round(evaluated.reduce((s, m) => s + (m.mastery ?? masteryOf(m.name, m.traits)), 0) / evaluated.length) : 0;
   const avgG = M.length ? Math.round(M.reduce((s, m) => s + m.gs, 0) / M.length) : 0;
   const raid = nextRaid(g, thisWeek());

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
-import { baseMastery, bossGain, learnFromBoss, masteryOf } from '../../src/sim/mastery.ts';
+import { baseMastery, bossGain, learnFromBoss, masteryMind, masteryOf, masteryRange, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { guildMate, meMate, newMember } from '../../src/sim/members.ts';
 import { playerName } from '../../src/sim/names.ts';
 import { TRAITS, type Mate, type Trait } from '../../src/sim/types.ts';
@@ -126,5 +126,53 @@ describe('learning from bosses', () => {
     learnFromBoss(g, seats, 'dungeon');
     const lines = g.takeEvents().flatMap((e) => (e.type === 'chat' ? [e.segs.map((s) => (typeof s === 'string' ? s : '')).join('')] : []));
     expect(lines).toContain('Ta maîtrise passe à 51.');
+  });
+});
+
+describe('the JcJ mastery of a name (issue #238)', () => {
+  const PVP = NAMES.map(pvpMasteryOf);
+
+  it('is in the base’s bounds and a bell around its mean', () => {
+    for (const v of PVP) expect(v).toBeGreaterThanOrEqual(CONFIG.mastery.base.min);
+    for (const v of PVP) expect(v).toBeLessThanOrEqual(CONFIG.mastery.base.max);
+    const mean = PVP.reduce((a, b) => a + b, 0) / PVP.length;
+    expect(Math.abs(mean - CONFIG.mastery.base.mean)).toBeLessThan(1);
+  });
+
+  it('is drawn apart from the JcE one: it differs for most names and the two are uncorrelated', () => {
+    expect(NAMES.slice(0, 200).filter((n) => pvpMasteryOf(n) !== baseMastery(n)).length).toBeGreaterThan(180);
+    const n = NAMES.length;
+    const ma = BASES.reduce((a, b) => a + b, 0) / n;
+    const mb = PVP.reduce((a, b) => a + b, 0) / n;
+    let cov = 0;
+    let va = 0;
+    let vb = 0;
+    for (let i = 0; i < n; i++) {
+      cov += (BASES[i] - ma) * (PVP[i] - mb);
+      va += (BASES[i] - ma) ** 2;
+      vb += (PVP[i] - mb) ** 2;
+    }
+    expect(Math.abs(cov / Math.sqrt(va * vb))).toBeLessThan(0.1);
+  });
+
+  it('the JcJ range always holds the value and is the JcE salt’s apart', () => {
+    for (const nm of NAMES.slice(0, 300)) {
+      const v = pvpMasteryOf(nm);
+      const [lo, hi] = masteryRange(nm, v, 'pvp');
+      expect(lo).toBeLessThanOrEqual(v);
+      expect(hi).toBeGreaterThanOrEqual(v);
+      expect(hi - lo).toBe(CONFIG.guild.audit.rangeWidth);
+    }
+    expect(NAMES.slice(0, 100).some((nm) => masteryRange(nm, 50, 'pvp')[0] !== masteryRange(nm, 50)[0])).toBe(true);
+  });
+});
+
+describe('what a person is by their two Maîtrises', () => {
+  it('hybrid when both are « bon » (65+), else the higher, a tie reading JcE', () => {
+    expect(masteryMind(70, 66)).toBe('hybrid');
+    expect(masteryMind(90, 64)).toBe('pve');
+    expect(masteryMind(40, 64)).toBe('pvp');
+    expect(masteryMind(30, 30)).toBe('pve');
+    expect(masteryMind(65, 65)).toBe('hybrid');
   });
 });

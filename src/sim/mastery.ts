@@ -17,12 +17,23 @@ const unit = (s: string): number => fnv1a(s) / 2 ** 32;
  * and standard deviation of CONFIG.mastery.base, rounded and clamped to its [min, max].
  */
 export function baseMastery(name: string): number {
+  return bell(name, 'mastery');
+}
+
+/** The bell of a name on a salt word: three uniforms hashed from `a:<word>:`, `b:<word>:`, `c:<word>:` + the name, clamped to CONFIG.mastery.base. */
+function bell(name: string, word: string): number {
   const B = CONFIG.mastery.base;
-  const sum = unit(`a:mastery:${name}`) + unit(`b:mastery:${name}`) + unit(`c:mastery:${name}`);
+  const sum = unit(`a:${word}:${name}`) + unit(`b:${word}:${name}`) + unit(`c:${word}:${name}`);
   // Three uniforms: mean 1.5, variance 3/12 = 1/4, so a standard deviation of 1/2.
   const z = (sum - 1.5) / 0.5;
   return Math.min(B.max, Math.max(B.min, Math.round(B.mean + B.sd * z)));
 }
+
+/**
+ * The JcJ Maîtrise a name is born with: the same bell as `baseMastery` on its own salts (`a:pvp:`, `b:pvp:`, `c:pvp:`), so drawn
+ * independently of the JcE one, and no tag moves it. No stream, nothing to save for a stranger.
+ */
+export const pvpMasteryOf = (name: string): number => bell(name, 'pvp');
 
 /** A person's mastery: the name's base plus each tag's `mastery` offset (CONFIG.tags.rules), kept to 1..99. */
 export function masteryOf(name: string, traits: readonly Trait[]): number {
@@ -113,6 +124,28 @@ export function mateMastery(g: Game, m: Pick<Mate, 'name' | 'traits' | 'mastery'
   return m.mastery ?? masteryOf(m.name, m.traits);
 }
 
+/**
+ * A person's JcJ Maîtrise, the twin of `mateMastery`: the hero's own (saved), a member's or companion's saved one, else what their name
+ * gives. A stranger never carries one (`m.mastery` is the JcE value): it is always the name's.
+ */
+export function matePvpMastery(g: Game, m: Pick<Mate, 'name' | 'me' | 'guild' | 'comp'>): number {
+  if (m.me) return g.player.pvpMastery;
+  if (m.guild || m.comp) return g.member(m.name)?.pvpMastery ?? pvpMasteryOf(m.name);
+  return pvpMasteryOf(m.name);
+}
+
+/** The two Maîtrises: JcE (PvE, today's) and JcJ (PvP). */
+export type MasteryKind = 'pve' | 'pvp';
+
+/**
+ * What a person is, by which of their two Maîtrises is higher: `hybrid` when both reach the band « bon » (masteryBand ≥ 3), else
+ * `pvp` when the JcJ one is higher, else `pve` (a tie reads JcE).
+ */
+export function masteryMind(pve: number, pvp: number): 'pve' | 'pvp' | 'hybrid' {
+  if (masteryBand(pve) >= 3 && masteryBand(pvp) >= 3) return 'hybrid';
+  return pvp > pve ? 'pvp' : 'pve';
+}
+
 /* ---------- what the hero knows of a mastery: bands, the evaluation's stages, the claim ---------- */
 
 /** The band of a mastery, 0..4 (débutant, moyen, correct, bon, excellent): the number of CONFIG.mastery.bands it reaches. */
@@ -135,15 +168,15 @@ export function insightStage(insight: number): InsightStage {
 }
 
 /** Whether the hero knows this member's mastery exactly (their evaluation reached 100). */
-export const masteryKnown = (m: { insight?: number }): boolean => (m.insight ?? 0) >= 100;
+export const masteryKnown = (m: { insight?: number; insightPvp?: number }, kind: MasteryKind = 'pve'): boolean => (kind === 'pvp' ? m.insightPvp ?? 0 : m.insight ?? 0) >= 100;
 
 /**
  * The range the hero is told at the `range` stage: audit.rangeWidth points wide, always holding the value, its offset hashed from the
  * name so the value is usually not the centre (it sits 1..width-1 points from the bottom); moved, not shrunk, to stay in 0..100.
  */
-export function masteryRange(name: string, value: number): [number, number] {
+export function masteryRange(name: string, value: number, kind: MasteryKind = 'pve'): [number, number] {
   const W = CONFIG.guild.audit.rangeWidth;
-  const off = 1 + Math.floor(unit(`range:${name}`) * (W - 1));
+  const off = 1 + Math.floor(unit(`${kind === 'pvp' ? 'pvprange' : 'range'}:${name}`) * (W - 1));
   const lo = Math.min(100 - W, Math.max(0, Math.floor(value - off)));
   return [lo, lo + W];
 }

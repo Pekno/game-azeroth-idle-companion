@@ -671,6 +671,7 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
   if (back) {
     if (back.note) gm.note = back.note;
     if (back.insight) gm.insight = back.insight;
+    if (back.insightPvp) gm.insightPvp = back.insightPvp;
     p.guild.former = p.guild.former.filter((f) => f !== back);
   }
   stat(g, 'recruits');
@@ -1331,7 +1332,7 @@ function remember(g: Game, m: GuildMember, was: FormerSave['was']): void {
   gd.former = gd.former.filter((f) => f.name !== m.name);
   gd.former.unshift({
     name: m.name, cls: m.cls, role: m.role, level: m.level, traits: [...m.traits], known: [...(m.known ?? m.traits)],
-    ...(m.note ? { note: m.note } : {}), ...(m.insight ? { insight: m.insight } : {}),
+    ...(m.note ? { note: m.note } : {}), ...(m.insight ? { insight: m.insight } : {}), ...(m.insightPvp ? { insightPvp: m.insightPvp } : {}),
     left: g.clock, was,
   });
   gd.former.length = Math.min(gd.former.length, G.former.max);

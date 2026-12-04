@@ -77,6 +77,12 @@ export interface SaveV4 {
    * a missing or junk one CONFIG.mastery.start.
    */
   mastery: number;
+  /**
+   * The hero's JcJ Maîtrise (sim/mastery.ts), 0..100, two decimals. Added to v4 without a version bump (2026-12-04, issue #238); sanitizeV4
+   * makes a missing or junk one CONFIG.mastery.start. The members' `pvpMastery` and `insightPvp` (MemberSave), the former members'
+   * `insightPvp` (FormerSave) and a training's `kind` (`train.kind`, 'pvp' only) came with it the same way.
+   */
+  pvpMastery: number;
   xp: number;
   gold: number;
   rep: number;
