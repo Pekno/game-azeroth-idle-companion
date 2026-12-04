@@ -45,6 +45,7 @@ import { clamp, commaSegs, listSegs, money, msg, ROLE_NOUN, thousands } from './
 import type { SpellDef } from '../content/types.ts';
 import type { Item, MagicSchool, Mate, Quality, Role, Trait } from './types.ts';
 import { zoneReset } from './zone.ts';
+import { keepRecap } from './death-recap.ts';
 
 const D = CONFIG.dungeon;
 
@@ -837,6 +838,7 @@ export function startFight(g: Game, node: RouteNode): void {
     }
   }
   r.fight = f;
+  g.deathRecap = null;
   r.mends = [];
   // The names the combat log's ids stand for (the hero is « Toi »).
   const names = g.combat.names;
@@ -949,6 +951,7 @@ export function runMeters(r: Run): Map<string, Meter> {
 function closeFight(g: Game, f: RunFight): void {
   foldMeters(g.run!, f);
   g.combat.fightMeters = new Map([...f.combat.units].map(([id, u]) => [id, u.meter]));
+  keepRecap(g, f.combat, HERO_ID);
   clearPower(f.units);
 }
 
