@@ -18,6 +18,7 @@ import { explore } from './config/explore.ts';
 import { gear } from './config/gear.ts';
 import { guild } from './config/guild.ts';
 import { heroName } from './config/heroName.ts';
+import { honor } from './config/honor.ts';
 import { levels } from './config/levels.ts';
 import { loot } from './config/loot.ts';
 import { mastery } from './config/mastery.ts';
@@ -64,6 +65,7 @@ export const CONFIG = {
   gear,
   guild,
   heroName,
+  honor,
   levels,
   loot,
   mastery,
