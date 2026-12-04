@@ -31,6 +31,7 @@ import { gameSet, gameWish, setOf } from '../sim/sets.ts';
 import type { Item } from '../sim/types.ts';
 import { racialRows } from './racial-rows.ts';
 import { setBlock } from './wishlist.ts';
+import { charTabsBar, honorPanel } from './honor.ts';
 
 /*
  * The character window (C), on the client's paper doll frame: the hero's face in the ring, the name in the title bar
@@ -281,20 +282,26 @@ export function charFramed(app: App, f: Art): string {
   const A = f.areas;
   const col = classColor(g.content, p.cls);
   const glow = artImg(art('slotHighlight'), 'bhl');
+  const head =
+    ringImg(heroFace(g.content, p), A.portrait) +
+    frameImg(f) +
+    frameTitle(A.title, esc(titled(heroSide(g), heroRank(p), p.name))) +
+    frameClose('wChar', A.close) +
+    `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>`;
+  // The Dungeon Set (from 60, `showsSet`) and the reputations beside the sheet, in the dialog's border: the frame has no room for them.
+  const side = `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${factionsBlock(g, collectionLine(g))}${buffsBlock(g)}</div>`;
+  // « Honneur »: the honor panel in place of the slots, the model and the stats; the rest of the window stays as it is.
+  if (app.ui.charTab === 'honor') return head + honorPanel(app, f) + side + charTabsBar(app, f);
   const slots = DOLL_SLOTS.map((k) => (k === 'tabard' && !p.equipment.tabard && p.tabard ? repTabardSlot(g, p.tabard, A[k], glow) : dollSlot(g, k, A[k], glow))).join('');
   // The hero as the scenes draw them, zoomed, where the game shows its model, over the racial's lines and the checkbox.
   const hero = actorSprite(heroSpec(g.content, p), 'idle', 0, { front: true }).c;
   const sprite = modelSprite(hero, A.model, MODEL_TEXT);
   return (
-    ringImg(heroFace(g.content, p), A.portrait) +
-    frameImg(f) +
-    frameTitle(A.title, esc(titled(heroSide(g), heroRank(p), p.name))) +
-    frameClose('wChar', A.close) +
-    `<div class="clevel" style="${at(A.level)}"><span style="color:${col}">${esc(g.hero.clsName)}</span>&nbsp;${esc(g.hero.raceName.toLowerCase())} de niveau ${p.level}</div>` +
+    head +
     slots +
     `<div class="cmodel" style="${at(A.model)}">${crestOf(g)}${titleLines(g)}${sprite}${racialsBlock(g)}${roleLine(g)}${autoEquip(g, true)}</div>` +
     `<div class="cstats" style="${at(A.stats)}">${statsBlock(g)}</div>` +
-    // The Dungeon Set (from 60, `showsSet`) and the reputations beside the sheet, in the dialog's border: the frame has no room for them.
-    `<div class="csidep" style="left:${f.width * FRAME_K + 8}px">${combatBlock(g)}${setBlock(g)}${factionsBlock(g, collectionLine(g))}${buffsBlock(g)}</div>`
+    side +
+    charTabsBar(app, f)
   );
 }

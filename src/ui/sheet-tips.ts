@@ -10,7 +10,7 @@ import { lifeSignal } from './life.ts';
  */
 
 /** A cell the tooltip is for: a stat of the sheet, or the role line of the model's area. */
-const CELL = '.cstats .cs, .cmodel .csrole';
+const CELL = '.cstats .cs, .cmodel .csrole, .chonor .cs, .chonor .hname';
 
 const GOLD = '#ffd100';
 

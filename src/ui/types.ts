@@ -24,6 +24,8 @@ import type { QuestPlan, TownPage } from '../sim/zone.ts';
 
 /** The Aventure window's tabs: the standing rules, the loot history. */
 export type AdvTab = 'rules' | 'loot';
+/** The character window's tab: the paper doll, or the honor panel. */
+export type CharTab = 'doll' | 'honor';
 /** The achievements window's tabs (Guilde is greyed: the guild's achievements are not in the game). */
 export type AchTab = 'ach' | 'stats';
 /** What its left panel shows: the summary, a category, or one of exploration's continents (« Exploration » opens the first). */
@@ -96,6 +98,8 @@ export interface UiState {
   recruitSort: RecruitSort | null;
   /** The Aventure window's tab: the standing rules, or the loot history. */
   advTab: AdvTab;
+  /** The character window's tab, kept while the window closes. */
+  charTab: CharTab;
   /** The achievements window: its tab, the left panel's pick (the statistics' category in `achStat`), the row opened (an achievement's id). */
   achTab: AchTab;
   achView: AchView;
