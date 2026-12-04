@@ -19,3 +19,7 @@ From the plan (Game Designer, autopilot, #224):
 
 ## Measured
 Not measured by this run: the balance blocks (`climb`, `dungeons`, …) are measured by the pipeline's gate. The autopilot releases at once, so these blocks cannot see the up to 17 s a watching player pays per wipe; a move there is recorded and explained, never tuned away.
+
+## Open
+- QA saw moves in the climb (31-40, 41-50), the routes (Ossirian fightS +42 %), dungeons-high repairs and a few zones' questsH. They are band- and seed-level (few seeds) and nothing the plan changes explains them (the autopilot releases on the first tick); a follow-up can compare them with the base on more seeds.
+- « Vie » in the recap reads the fight hero unit's `hpMax`, the same maximum as the fight's own frame; QA's `0 / 187` came from the spec forcing `hp`.
