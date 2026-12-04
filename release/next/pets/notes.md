@@ -27,4 +27,5 @@
 ## Measured
 
 - The rebuilt world differs from `main`'s only by: 45 spells added (the new lines' ranks, Boar Charge's stun 25999, and #200's Lava Shield 21857 / 21858), Furious Howl rank 1 (24604) named as a line, 528 creatures with `tame`, the two #200 creatures, and `hunterPets`.
-- No sim code reads the hunter pet data. #200's whelps and Sons of Flame do play now, in Onyxia's and Ragnaros's fights: what the gate's scoped balance blocks measure is below if they moved; the heavy `raid` block is the cut's.
+- No sim code reads the hunter pet data. #200's whelps and Sons of Flame do play now, in Onyxia's and Ragnaros's fights; the heavy `raid` block is the cut's.
+- The integrate gate (check, all unit tests, the full e2e, the zone, combat, dungeons, zones, bosses, routes, rares and climb blocks) passed in 13 min. Its routes and climb comparisons ran against `main`'s runs of b70de5cd60, 4 to 6 commits of `main` older, whose CONFIG differs in 46 values: the climb moved only at 31-40 and 41-50 (+7.9 %, +7.4 % min/level), the routes in 29 of 367 metrics, which this branch cannot explain (no sim code reads its data); `npm run balance:main` after the landing measures the new base.
