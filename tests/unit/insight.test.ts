@@ -214,7 +214,7 @@ describe('the training waits for the evaluation', () => {
     const g = guildGame(3);
     g.player.gold = 1e9;
     expect(trainBlock(g, 'Nobody')).toMatch(/pas un membre/);
-    expect(trainBlock(g, 'M02')).toBe('Évalue d’abord M02 : il faut au moins une fourchette de sa maîtrise pour choisir son entraînement.');
+    expect(trainBlock(g, 'M02')).toBe('Évalue d’abord M02 : il faut au moins une fourchette de sa maîtrise JcE pour choisir son entraînement.');
     g.members[2].insight = CONFIG.guild.audit.range - 1;
     expect(trainBlock(g, 'M02')).toMatch(/Évalue d’abord/);
     // From the range on, they can train (the price and the gain are reckoned at the range's middle: guild-former.test.ts).
