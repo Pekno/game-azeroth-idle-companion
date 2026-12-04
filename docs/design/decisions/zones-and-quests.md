@@ -4,6 +4,8 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- Honor: road PvP pays, a weekly standing against a simulated realm, 14 ranks that can be lost (issue #239, the owner, 2026-12-04; `docs/sim/honor.md`). « PvP sauvage » is the road's encounters only; no lifetime points; the title shows on the hero; the kills made before are not converted.
+  Departures, each with its reason: one weekly reset on the raid's week (an ISO week, Monday), not Classic's Tuesday, because the game has one week and not two; a live estimate of the week's standing and rank points in the window, because a week with no feedback would read as nothing happening; everyone else's rank is fixed by their name's hash against a table Classic does not have (Classic has their rank points), because the sim has no other players' history and draws nothing from a stream; that rank is capped by level (`floor((level − 10) / 4) + 1`) so a level 20 is not a Grand Marshal; the realm is 1,000 a side with a weekly jitter of 0.85 to 1.15, an invention sized for battlegrounds, measured by the `honor` block and left for the owner to rescale; no « Aujourd'hui » / « Hier » lines, the sim has no day; the diminishing return on a same-day victim stays with #240 (Classic's is per day, and a track never holds a name twice). The formula's numbers are CMaNGOS's, where the spec's were from memory: no cap of 2 on the level ratio, the source's shares.
 - Zones come before dungeons in the import: the first deliverable of the CMaNGOS import is playable zones.
   21 Oct 2026.
 - The starting zone depends on the race; a world map (bottom button and M) picks the next zone, with each zone's level, its difficulty colour (grey = 0 XP) and the progress in it.
