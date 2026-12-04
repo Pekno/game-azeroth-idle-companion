@@ -48,7 +48,7 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await frame.locator('.pfn').hover();
   await expect(page.locator('#tip')).toContainText('Clic droit : menu');
   // A stranger's mastery is hidden: « ? » and what they say of themselves.
-  await expect(page.locator('#tip')).toContainText(/Maîtrise : \? · «/);
+  await expect(page.locator('#tip')).toContainText(/Maîtrise JcE : \? · «/);
   await frame.locator('.pfn').click({ button: 'right' });
   // The client's unit popup: the name, Inspecter, Profil, the exclusion (a vote in a dungeon), Annuler.
   await expect(page.locator('#unitMenu')).toBeVisible();
@@ -92,7 +92,7 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await page.locator('#unitMenu .umi', { hasText: 'Profil' }).click();
   await expect(profile).toBeVisible();
   await expect(profile.locator('.strh')).toContainText(mateName);
-  await expect(profile.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(profile.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
   await expect(profile).toContainText(/Dit d(e lui|’elle)-même : «/);
   await expect(profile).toContainText('Avec toi');
   await expect(profile).toContainText('Recrutement');

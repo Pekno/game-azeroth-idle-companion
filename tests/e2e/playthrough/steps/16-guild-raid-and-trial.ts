@@ -58,7 +58,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(guildWin.locator('.ginfo')).toContainText('Prochain rang');
   // Nobody outside the guild is read: « ? » in the column and the pane, the claim in words.
   await expect(guildWin.locator('.grow .gl').filter({ hasText: /^\?$/ })).toHaveCount(3);
-  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
   await expect(guildWin.locator('.gpane')).toContainText(/Dit d(e lui|’elle)-même : «/);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-recruit.png` });
@@ -97,7 +97,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   const former = guildWin.locator('.gpane');
   await expect(former).toContainText('Ancien membre : rejeté à l’essai');
   await expect(former).toContainText('Équipement');
-  await expect(former.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(former.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
   await expect(former).toContainText('Verdict');
   await expect(guildWin.locator('[data-invite]')).toHaveText('Réinviter à l’essai');
   await expect(guildWin.locator('[data-forget]')).toHaveText('Oublier');
@@ -117,7 +117,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await page.locator('#unitMenu .umi', { hasText: 'Inspecter' }).click();
   await expect(page.locator('#wInspect')).toBeVisible();
   await expect(page.locator('#wInspect .cstats')).toContainText('Maîtrise');
-  await expect(page.locator('#wInspect .cstats .cs', { hasText: 'Maîtrise' }).locator('b')).toHaveText('?');
+  await expect(page.locator('#wInspect .cstats .cs', { hasText: 'Maîtrise JcE' }).locator('b')).toHaveText('?');
   await page.locator('#wInspect [data-inspect-close]').click();
 
   // The trial: a candidate invited once the guild is founded joins « à l'essai » (a mark in the list, a pane with the claim and

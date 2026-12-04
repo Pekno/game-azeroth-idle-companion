@@ -77,7 +77,7 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
   await expect(profile).toBeVisible();
   await expect(profile.locator('.strh')).toContainText('Soigne');
   await expect(profile).toContainText(/Encore \d quêtes? avec toi/);
-  await expect(profile.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(profile.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
   await expect(profile).toContainText('« ninja » vu');
   await expect(profile).toContainText('✗');
   await page.mouse.move(5, 5);

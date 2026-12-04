@@ -8,7 +8,7 @@ import { frameMates } from '../sim/auras.ts';
 import type { Game } from '../sim/game.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { guildTagOf } from '../sim/guild.ts';
-import { mateMastery } from '../sim/mastery.ts';
+import { mateMastery, matePvpMastery } from '../sim/mastery.ts';
 import { recommendedGs, underRecommended } from '../sim/levels.ts';
 import { averageItemLevel, gearScoreOf, peekGear, peekMemberGear, personUnit, wornItems, type Who } from '../sim/mate-gear.ts';
 import { raidGroups } from '../sim/raid.ts';
@@ -58,6 +58,8 @@ interface Person {
   guildOwn?: boolean;
   /** Their mastery as the window shows it: what the evaluation allows (a member: ui/kit.ts masteryShown), « ? » for anyone else. */
   mastery: string;
+  /** The same for their JcJ Maîtrise (by the evaluation's JcJ half). */
+  pvpMastery: string;
   /** The tags of theirs the hero has seen. */
   known: readonly Trait[];
 }
@@ -86,7 +88,8 @@ function personOf(g: Game, name: string): Person | null {
     // The hero's own people show what the evaluation allows (members), a stranger or a contact « ? ».
     const saved = m.guild || m.comp ? g.member(m.name) : undefined;
     const mastery = saved ? masteryShown({ name: saved.name, traits: saved.traits, mastery: mateMastery(g, m) }, saved.insight ?? 0).text : '?';
-    return { name: m.name, cls: m.cls, race: m.race, gender: m.gender, role: m.role, level: m.level ?? g.player.level, gear: peekGear(g, m), tag, guild: guildTagOf(g, m), guildOwn: !!m.guild, mastery, known: m.known ?? m.traits };
+    const pvpMastery = saved ? masteryShown({ name: saved.name, traits: saved.traits, pvpMastery: matePvpMastery(g, m) }, saved.insightPvp ?? 0, 'pvp').text : '?';
+    return { name: m.name, cls: m.cls, race: m.race, gender: m.gender, role: m.role, level: m.level ?? g.player.level, gear: peekGear(g, m), tag, guild: guildTagOf(g, m), guildOwn: !!m.guild, mastery, pvpMastery, known: m.known ?? m.traits };
   }
   const gm = g.member(name);
   if (!gm) {
@@ -97,10 +100,10 @@ function personOf(g: Game, name: string): Person | null {
     const applicant = g.player.guild.applicants.includes(c);
     const former = g.player.guild.former.find((x) => x === c);
     // A former member keeps the evaluation they had; a contact or an applicant is never read.
-    return { name: c.name, cls: c.cls, race: m.race, gender: m.gender, role: c.role, level: c.level, gear: peekGear(g, m), tag: applicant ? 'Candidat' : former ? 'Ancien membre' : 'Contact', mastery: former ? masteryShown(former, former.insight ?? 0).text : '?', known: c.known };
+    return { name: c.name, cls: c.cls, race: m.race, gender: m.gender, role: c.role, level: c.level, gear: peekGear(g, m), tag: applicant ? 'Candidat' : former ? 'Ancien membre' : 'Contact', mastery: former ? masteryShown(former, former.insight ?? 0).text : '?', pvpMastery: former ? masteryShown(former, former.insightPvp ?? 0, 'pvp').text : '?', known: c.known };
   }
   const tag = memberTag(g);
-  return { name: gm.name, cls: gm.cls, race: gm.race, gender: gm.gender, role: gm.role, level: gm.level, gear: peekMemberGear(g.content, gm), tag, guild: g.player.guild.founded ? g.player.guild.name : undefined, guildOwn: true, mastery: masteryShown(gm, gm.insight ?? 0).text, known: gm.known ?? gm.traits };
+  return { name: gm.name, cls: gm.cls, race: gm.race, gender: gm.gender, role: gm.role, level: gm.level, gear: peekMemberGear(g.content, gm), tag, guild: g.player.guild.founded ? g.player.guild.name : undefined, guildOwn: true, mastery: masteryShown(gm, gm.insight ?? 0).text, pvpMastery: masteryShown(gm, gm.insightPvp ?? 0, 'pvp').text, known: gm.known ?? gm.traits };
 }
 
 
@@ -122,7 +125,7 @@ function sheetBlock(g: Game, p: Person, who: Who): string {
   const rec = recommendedGs(p.level);
   const score = `<div class="cs"><span>Score</span><b style="color:${gsColor(gs, rec, underRecommended(gs, p.level))}">${gs}</b></div>`;
   const ilvl = averageItemLevel(c, p.gear);
-  const left = [...stats, row('Maîtrise', p.mastery)];
+  const left = [...stats, row('Maîtrise JcE', p.mastery), row('Maîtrise JcJ', p.pvpMastery)];
   const right = [
     row('Vie', thousands(u.hpMax)),
     power,
@@ -224,7 +227,7 @@ export function refreshInspect(app: App): void {
   }
   const build = personBuild(app.game.content, p);
   const tree = page === 'talents' ? shownTree(build)?.id : 0;
-  const sig = `${page}|${tree}|${p.name}|${p.level}|${p.tag}|${p.guild}|${p.mastery}|${p.known.length}|${DOLL_SLOTS.map((k) => p.gear[k] ?? '').join(',')}`;
+  const sig = `${page}|${tree}|${p.name}|${p.level}|${p.tag}|${p.guild}|${p.mastery}|${p.pvpMastery}|${p.known.length}|${DOLL_SLOTS.map((k) => p.gear[k] ?? '').join(',')}`;
   if (sig === drawn) return;
   drawn = sig;
   const el = $('wInspect');

@@ -466,8 +466,9 @@ export function contactProfile(g: Game, e: Entry): string {
     stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) +
     dim(`conseillé ${rec} (vu)`) +
     // Nobody outside the guild is read: only what they say of themselves.
-    `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">${masteryShown(c, 0).text}</b></div>` +
-    dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender })));
+    `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise JcE</span><b class="pword">${masteryShown(c, 0).text}</b></div>` +
+    dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender }))) +
+    `<div class="pstat" title="${esc(MASTERY_PVP_TIP)}"><span class="plab">Maîtrise JcJ</span><b class="pword">${masteryShown(c, 0, 'pvp').text}</b></div>`;
   const verdict = verdictLine(g, e, refusal);
 
   return (
@@ -494,10 +495,15 @@ export function formerProfile(g: Game, c: FormerSave): string {
   const ms = masteryShown(c, c.insight ?? 0);
   const mastery =
     ms.value !== null
-      ? stat('Maîtrise', Math.round(ms.value), ms.value, '#8fb4ff', MASTERY_TIP, esc(masteryWord(ms.value)))
-      : `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise</span><b class="pword">${esc(ms.text)}</b></div>`;
+      ? stat('Maîtrise JcE', Math.round(ms.value), ms.value, '#8fb4ff', MASTERY_TIP, esc(masteryWord(ms.value)))
+      : `<div class="pstat" title="${esc(MASTERY_TIP)}"><span class="plab">Maîtrise JcE</span><b class="pword">${esc(ms.text)}</b></div>`;
+  const ps = masteryShown(c, c.insightPvp ?? 0, 'pvp');
+  const mastery2 =
+    ps.value !== null
+      ? stat('Maîtrise JcJ', Math.round(ps.value), ps.value, '#8fb4ff', MASTERY_PVP_TIP, esc(masteryWord(ps.value)))
+      : `<div class="pstat" title="${esc(MASTERY_PVP_TIP)}"><span class="plab">Maîtrise JcJ</span><b class="pword">${esc(ps.text)}</b></div>`;
   const claim = ms.stage === 'unknown' ? dim(esc(claimLine(g, { name: c.name, traits: c.traits, gender: look.gender }))) : '';
-  const numbers = stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec} (vu)`) + mastery + claim;
+  const numbers = stat('Équipement', gs, (gs / rec) * 100, gsColor(gs, rec), GS_TIP) + dim(`conseillé ${rec} (vu)`) + mastery + claim + mastery2;
   return (
     `<div class="pblock">${identity(g, { name: c.name, cls: c.cls, race: look.race, gender: look.gender, level: c.level, role: c.role, star: star(g, c.known, c.traits) })}</div>` +
     block('', `<div>${esc(was)}</div>`) +
