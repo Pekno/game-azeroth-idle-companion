@@ -7,6 +7,7 @@
  * A new balance number goes in its block with `out.metric`; a new seed loop becomes a measure's units.
  */
 import { CONFIG } from '../../src/sim/config.ts';
+import { killHonor } from '../../src/sim/honor.ts';
 import { expectedDrops } from '../../src/sim/loot-table.ts';
 import { classRoles, playableClasses, soloStyle } from '../../src/sim/hero.ts';
 import { buildCount } from '../../src/sim/talents.ts';
@@ -26,7 +27,7 @@ import { stats } from './report.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, CLIMB_CAP_H, FEAR_MS, NEW_TAGS, RAID_NOOB, RAID_SKILLED, SKILLED_GUILD, DOLLS, FARM_HOURS, GUILD_GEAR_EVERY, GUILD_GEAR_HOURS, PROF_ROWS, PVP_EVEN_LEVELS, PVP_GANKER_LEVELS, profHero, GEAR_LENGTHS, LENGTHS, MILESTONES, OFFSPEC_ARMS, OFFLINE_LEVEL, BRACKETS, CLASSIC_REF,
   avg, sum, halfwayLevel, classGearHero, classGearZone, climbRates, dungeonLines, gearClasses, guildPriceRows, gearHero, gearProbe, heroGame, raidGame, guildPrices, itemsAll, itemsText, lifeText, lowRaresZone, makeDoll, mealHero, milestoneText, minPerLevel, n, pct, perHour, raceFor, range, reachText, repText, rosterText, sinksText, tableZones,
-  type BossesResult, type CalendarNight, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
+  type BossesResult, type CalendarNight, type ClimbResult, type CombatCell, type PvpBracket, type PvpEvenResult, type PvpGankerResult, type HonorResult, HONOR_ARMS, HONOR_RANK_WEEKS, HONOR_SEEDS, HONOR_HOURS, HONOR_WEEK_HOURS, honorZone, type Ctx, type DungeonResult, type GaveUpTally, type GuildFarmResult, type GuildGearResult, type OfflineResult, type OfflineSide, type OffSpecResult, type ProfResult, type RaidWeek, type RaresResult, type RepResult, type SetResult, type TraitRank, type ZoneAtResult, type ZoneResult,
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
@@ -1930,6 +1931,7 @@ export const BLOCKS: BlockDef[] = [
               out.metric(`${p}.winRate`, `Levels ${a}-${b}: PvP steps won (the survivors fleeing count)`, sim.pvp.filter((s) => s[i].fights > 0).map((s) => s[i].wins / s[i].fights), { unit: 'share', col: 'won' });
               out.metric(`${p}.deathsH`, `Levels ${a}-${b}: deaths to players an hour`, rate(i, (x) => x.deaths, hours), { unit: 'deaths/h', col: 'deaths/h', headline: true });
               out.metric(`${p}.hkH`, `Levels ${a}-${b}: honorable kills an hour`, rate(i, (x) => x.hk, hours), { unit: 'HK/h', col: 'HK/h' });
+              out.metric(`${p}.honorH`, `Levels ${a}-${b}: honor an hour`, rate(i, (x) => x.honor, hours), { unit: 'honor/h', col: 'honor/h' });
               out.metric(`${p}.fightShare`, `Levels ${a}-${b}: share of the time in a PvP fight`, rate(i, (x) => x.fightS, (x) => x.min * 60), { unit: 'share', col: 'time in fights' });
               out.metric(`${p}.ghostShare`, `Levels ${a}-${b}: share of the time in a ghost run after a PvP death`, rate(i, (x) => x.ghostS, (x) => x.min * 60), { unit: 'share', col: 'time as a ghost' });
             });
@@ -1937,16 +1939,51 @@ export const BLOCKS: BlockDef[] = [
           const tot = (f: (x: PvpBracket) => number) => sim.pvp.map((s) => s.reduce((a, x) => a + f(x), 0));
           const time = tot((x) => x.min * 60);
           const share = (f: (x: PvpBracket) => number) => tot(f).map((v, k) => v / Math.max(1e-9, time[k]));
-          out.line(`  whole climb: ${pct(avg(share((x) => x.fightS)))} of the time in a PvP fight, ${pct(avg(share((x) => x.ghostS)))} in a ghost run after one, ${n(avg(tot((x) => x.fights)))} PvP steps and ${n(avg(tot((x) => x.hk)))} honorable kills a climb`);
+          out.line(`  whole climb: ${pct(avg(share((x) => x.fightS)))} of the time in a PvP fight, ${pct(avg(share((x) => x.ghostS)))} in a ghost run after one, ${n(avg(tot((x) => x.fights)))} PvP steps and ${n(avg(tot((x) => x.hk)))} honorable kills (${n(avg(tot((x) => x.honor)))} honor) a climb`);
           out.row(otherRef('all', 'The whole climb'), () => {
             out.metric('pvp.climb.fightShare', 'The climb: share of the time in a PvP fight', share((x) => x.fightS), { unit: 'share', col: 'time in fights', headline: true });
             out.metric('pvp.climb.ghostShare', 'The climb: share of the time in a ghost run after a PvP death', share((x) => x.ghostS), { unit: 'share', col: 'time as a ghost', headline: true });
             out.metric('pvp.climb.steps', 'The climb: PvP steps', tot((x) => x.fights), { col: 'PvP steps' });
             out.metric('pvp.climb.deaths', 'The climb: deaths to players', tot((x) => x.deaths), { col: 'deaths' });
             out.metric('pvp.climb.hk', 'The climb: honorable kills', tot((x) => x.hk), { col: 'honorable kills' });
+            out.metric('pvp.climb.honor', 'The climb: honor paid', tot((x) => x.honor), { col: 'honor' });
           });
         });
       }
+    },
+  },
+  {
+    id: 'honor',
+    title: 'Honor on the road',
+    flags: ['honor'],
+    needs: (c) => (c.honorOn ? HONOR_ARMS.map((a) => `honor:${a}`) : []),
+    render(c, raws, out) {
+      if (!c.honorOn) return;
+      const label = { contested: 'the highest contested zone', enemy: 'the highest enemy-territory zone' } as const;
+      out.line(`\nHonor on the road (a level ${CONFIG.levels.max} ${c.content.hero.defaultClass} in the green doll the pvp block builds, ${HONOR_HOURS} game hours with the pilot, ${HONOR_SEEDS} seeds; a week of 2 h or 10 h of that play, settled against the realm's curve (CONFIG.honor.realm) every week from no rank). A kill at 60 against a level 60 with no rank is ${n(killHonor(60, 60, 0, 1))} honor`);
+      for (const arm of HONOR_ARMS) {
+        const r = aggregate<HonorResult>(c, `honor:${arm}`, raws);
+        out.line(`  ${label[arm]} (${honorZone(c, arm).name}): ${n(avg(r.honorH))} honor/h · ${n(avg(r.hkH))} honorable kills/h`);
+        for (const [wi, h] of HONOR_WEEK_HOURS.entries()) {
+          const w = r.weeks[wi];
+          const m = (f: (x: (typeof w)[number]) => number) => avg(w.map(f));
+          out.line(`    ${String(h).padStart(2)} h a week: ${n(m((x) => x.kills))} kills (15 needed) · bracket ${n(m((x) => x.bracket))} · rank after ${HONOR_RANK_WEEKS.map((k) => `${k} wk ${n(m((x) => x.at[k]!))}`).join(' · ')}`);
+        }
+        out.group(`Honor, ${label[arm]}`, () => {
+          out.row(otherRef(arm, label[arm]), () => {
+            const p = `honor.${arm}`;
+            out.metric(`${p}.honorH`, `Honor an hour (${label[arm]})`, r.honorH, { unit: 'honor/h', col: 'honor/h', headline: true });
+            out.metric(`${p}.hkH`, `Honorable kills an hour (${label[arm]})`, r.hkH, { unit: 'HK/h', col: 'HK/h' });
+            for (const [wi, h] of HONOR_WEEK_HOURS.entries()) {
+              const w = r.weeks[wi];
+              out.metric(`${p}.w${h}.kills`, `Honorable kills in a ${h} h week (${label[arm]})`, w.map((x) => x.kills), { col: `${h} h: kills` });
+              out.metric(`${p}.w${h}.bracket`, `Bracket of a ${h} h week (${label[arm]}; 0: under 15 kills)`, w.map((x) => x.bracket), { col: `${h} h: bracket` });
+              for (const k of HONOR_RANK_WEEKS) out.metric(`${p}.w${h}.rank${k}`, `Rank after ${k} weeks of ${h} h (${label[arm]})`, w.map((x) => x.at[k]!), { col: `${h} h: rank ${k} wk` });
+            }
+          });
+        });
+      }
+      out.row(otherRef('kill60', 'A kill at 60'), () => out.metric('honor.kill60', 'Honor of a level 60 killing a level 60 with no rank, alone', [killHonor(60, 60, 0, 1)], { unit: 'honor', col: 'kill at 60' }));
     },
   },
 ];

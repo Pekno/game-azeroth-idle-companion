@@ -35,6 +35,7 @@ import { safeSteps, soloPull } from '../../src/sim/road.ts';
 import { buildParty, foeId } from '../../src/sim/combat-party.ts';
 import { creatureUnitOf, fightCost, newFight, ttk as estimateTtk, type CombatRecord, type Fight, type RecordKind, type Unit } from '../../src/sim/combat/index.ts';
 import { repRank } from '../../src/sim/rep.ts';
+import { killHonor, rankOfRp, settleRp, weekResult } from '../../src/sim/honor.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { hasDurability, itemRepairCost, xpToLevel } from '../../src/sim/scale.ts';
 import { clamp, money } from '../../src/sim/text.ts';
@@ -104,6 +105,7 @@ export interface Ctx {
   bagsOn: boolean;
   bagsMin: number;
   pvpOn: boolean;
+  honorOn: boolean;
   pvpSeeds: number;
   bossesOn: boolean;
   bossSeeds: number;
@@ -191,6 +193,7 @@ export function makeCtx(content: Content, args: Args): Ctx {
     bagsOn: a.bags !== '0',
     bagsMin: Math.max(1, Number(a.bagsMin)),
     pvpOn: a.pvp !== '0',
+    honorOn: a.honor !== '0',
     pvpSeeds: Math.max(1, Number(a.pvpSeeds)),
     bossesOn: a.bosses !== '0',
     bossSeeds: Math.max(1, Number(a.bossSeeds)),
@@ -1568,6 +1571,8 @@ export interface PvpBracket {
   wins: number;
   deaths: number;
   hk: number;
+  /** The honor those kills paid (the delta of `player.honor.points`; the climb sends no `week`, so it only grows). */
+  honor: number;
   /** Seconds in a PvP fight (the walk to the step, the fight), and in the ghost run after a PvP death. */
   fightS: number;
   ghostS: number;
@@ -1613,7 +1618,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   const nodes = BRACKETS.map(() => 0);
   const sinks = BRACKETS.map(() => ({ earned: 0, supplies: 0, repairs: 0, trainer: 0, bags: 0 }));
   let brokeNights = 0;
-  const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, fightS: 0, ghostS: 0 }));
+  const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, honor: 0, fightS: 0, ghostS: 0 }));
   const xp: ClimbSeed['xp'] = BRACKETS.map(() => ({ quest: 0, kill: 0, dungeon: 0 }));
   const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0 }));
   const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0 }));
@@ -1674,6 +1679,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     const b = sinks[bi];
     const pv = pvp[bi];
     const [f0, w0, d0, k0] = [statOf(g, 'pvpFights'), statOf(g, 'pvpWins'), statOf(g, 'pvpDeaths'), statOf(g, 'honorKills')];
+    const hp0 = g.player.honor.points;
     if (queue) {
       for (const d of content.dungeons) {
         if (g.player.level >= d.minLevel && !inRange.has(d.id)) {
@@ -1719,6 +1725,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     pv.wins += statOf(g, 'pvpWins') - w0;
     pv.deaths += statOf(g, 'pvpDeaths') - d0;
     pv.hk += statOf(g, 'honorKills') - k0;
+    pv.honor += g.player.honor.points - hp0;
     if (Number.isNaN(bought) && g.player.mount > 0) bought = g.player.level;
     for (const e of g.takeEvents()) {
       if (e.type === 'gather' && e.who === 'me' && e.prof !== 'skinning') nodes[bi]++;
@@ -3225,6 +3232,76 @@ export function pvpGankerSeed(c: Ctx, level: number, s: number): PvpGankerSeed {
 }
 export const pvpGankerAgg = (raws: PvpGankerSeed[]) => ({ death: raws.map((x) => x.death), win: raws.map((x) => x.win), s: raws.map((x) => x.s) });
 export type PvpGankerResult = ReturnType<typeof pvpGankerAgg>;
+
+/* ---------- the honor block: what the road pays a level 60 an hour, and the rank that makes after weeks ---------- */
+
+/** The hours of play a seed of the honor block holds, and the hours a week of play is cut to (a week's honor is the hourly rate times them). */
+export const HONOR_HOURS = 5;
+export const HONOR_WEEK_HOURS = [2, 10] as const;
+/** The weeks the rank is read at (a hero who plays the same hours every week, from no rank). */
+export const HONOR_RANK_WEEKS = [4, 8, 12] as const;
+export const HONOR_SEEDS = 6;
+
+/** The two arms of the block: the highest-level contested zone, and the highest-level enemy-territory one (the hero's side is the default race's). */
+export const HONOR_ARMS = ['contested', 'enemy'] as const;
+export type HonorArm = (typeof HONOR_ARMS)[number];
+
+export function honorZone(c: Ctx, arm: HonorArm): ZoneDef {
+  const faction = c.content.races.find((r) => r.id === raceFor(c, c.content.hero.defaultClass))!.faction;
+  const pool = c.content.zones.filter((z) => (arm === 'contested' ? !z.side : !!z.side && z.side !== faction));
+  if (!pool.length) throw new Error(`no ${arm} zone`);
+  return pool.reduce((a, z) => (z.maxLevel > a.maxLevel || (z.maxLevel === a.maxLevel && z.minLevel > a.minLevel) ? z : a));
+}
+
+/** One seed: a level 60 in the green doll `pvpPlay` builds plays HONOR_HOURS in the arm's zone with the pilot; what the road paid and what the kills were. */
+export interface HonorSeed {
+  hours: number;
+  kills: number;
+  honor: number;
+}
+
+export function honorSeed(c: Ctx, arm: HonorArm, s: number): HonorSeed {
+  const cls = c.content.hero.defaultClass;
+  const zone = honorZone(c, arm);
+  const level = CONFIG.levels.max;
+  const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
+  const g = heroGame({ seed: s, content: c.content, save: base });
+  g.settings.invitePolicy = 'none';
+  g.player.autoEquip = false;
+  g.takeEvents();
+  const k0 = statOf(g, 'honorKills');
+  const h0 = g.player.honor.points;
+  for (let t = 0; t < HONOR_HOURS * 60; t++) {
+    pilotRun(g, MIN, { build: BUILD });
+    g.takeEvents();
+    g.takeChanges();
+  }
+  return { hours: HONOR_HOURS, kills: statOf(g, 'honorKills') - k0, honor: g.player.honor.points - h0 };
+}
+
+export function honorAgg(c: Ctx, raws: HonorSeed[]) {
+  const side = c.content.races.find((r) => r.id === raceFor(c, c.content.hero.defaultClass))!.faction === 'horde' ? 'horde' : 'alliance';
+  const per = (f: (x: HonorSeed) => number) => raws.map((x) => f(x) / x.hours);
+  const weeks = HONOR_WEEK_HOURS.map((h) =>
+    raws.map((x) => {
+      const kills = Math.round((x.kills / x.hours) * h);
+      const points = Math.round((x.honor / x.hours) * h);
+      // A hero who plays these hours every week, from no rank: the settle of each week, week ids '1' to '12'.
+      let rp = 0;
+      let bracket = 0;
+      const at: Record<number, number> = {};
+      for (let w = 1; w <= Math.max(...HONOR_RANK_WEEKS); w++) {
+        const r = weekResult(side, String(w), kills, points);
+        if (w === 1) bracket = r.bracket;
+        rp = settleRp(rp, r.earned);
+        at[w] = rankOfRp(rp);
+      }
+      return { h, kills, bracket, at };
+    }),
+  );
+  return { kill60: killHonor(60, 60, 0, 1), honorH: per((x) => x.honor), hkH: per((x) => x.kills), weeks };
+}
+export type HonorResult = ReturnType<typeof honorAgg>;
 
 /* ---------- the reputation block: what earning a faction costs and what crafting buys ---------- */
 

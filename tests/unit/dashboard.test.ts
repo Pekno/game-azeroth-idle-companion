@@ -32,7 +32,7 @@ describe('the balance report’s registry (tools/balance)', () => {
   it('the blocks, in the report’s order, each shaped by known options', () => {
     expect(BLOCK_IDS).toEqual([
       'zone', 'zone-class', 'zone-race', 'zone-grouped', 'outing-length', 'gear', 'class-gear', 'combat', 'builds', 'meals', 'dungeons', 'rolls', 'guild',
-      'guild-run', 'traits', 'calendar', 'dungeons-high', 'set', 'plateau', 'rep', 'rares', 'raid', 'bosses', 'routes', 'offline', 'zones', 'climb', 'offspec', 'professions', 'reputation', 'bags', 'pvp',
+      'guild-run', 'traits', 'calendar', 'dungeons-high', 'set', 'plateau', 'rep', 'rares', 'raid', 'bosses', 'routes', 'offline', 'zones', 'climb', 'offspec', 'professions', 'reputation', 'bags', 'pvp', 'honor',
     ]);
     const names = new Set(OPTIONS.map((o) => o.name));
     for (const b of BLOCKS) for (const f of b.flags) expect(names, `${b.id} --${f}`).toContain(f);
