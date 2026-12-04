@@ -7,8 +7,8 @@ import type { App } from './types.ts';
 
 /*
  * The « Libérer l'esprit » popup (the client's StaticPopup for the death): « Tu es mort », the countdown line and bar, and two
- * buttons, « Libérer l'esprit » (the releaseSpirit command) and « Récapitulatif » (the recap pane, ui/recap.ts opens it through
- * `recapOpen`). Drawn every frame from the sim's `mourning`: the text is rebuilt only when it changes, the bar every frame.
+ * buttons, « Libérer l'esprit » (the releaseSpirit command) and « Récapitulatif » (the recap pane, opened through `recapState`
+ * below). Drawn every frame from the sim's `mourning`: the text is rebuilt only when it changes, the bar every frame.
  * No veil, nothing blocks the HUD: the scene is dimmed instead.
  */
 
