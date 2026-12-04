@@ -6,7 +6,9 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { heroGhost, mourning, releaseSpirit } from '../../src/sim/zone.ts';
-import { newMember } from '../../src/sim/members.ts';
+import { meMate, newMember } from '../../src/sim/members.ts';
+import { defaultSave } from '../../src/sim/player.ts';
+import { createRun } from '../../src/sim/run.ts';
 import { fell } from './helpers/fight.ts';
 
 const D = CONFIG.zone.death;
@@ -125,5 +127,47 @@ describe('releasing during a resurrection', () => {
     g.step();
     expect(g.zone.phase).toBe('mourn');
     expect(mourning(g)?.kind).toBe('release');
+  });
+});
+
+describe('a dungeon wipe holds on the release', () => {
+  /** A dungeon run at its first boss, its fight wiped: the run's 'dead' beat. */
+  function dungeonWipe(): Game {
+    const g = new Game({ seed: 3, content: CONTENT, save: { ...defaultSave(CONTENT), level: 60 } });
+    const mates = [meMate(g, g.hero.role), ...(['tank', 'heal', 'dps', 'dps'] as const).map((role) => newMember(g, g.rng.queue, role, true))];
+    for (const m of mates) if (!m.me) Object.assign(m, { traits: [], level: 60 });
+    g.run = createRun(g, CONTENT.dungeons.find((x) => x.id === 'dungeon:429:2')!, 41, mates, false);
+    g.mode = 'dungeon';
+    const r = g.run;
+    r.incidents = [];
+    const i = r.map.route.findIndex((n) => n.t === 'boss');
+    for (let k = 0; k < i; k++) r.map.route[k].cleared = true;
+    Object.assign(r, { i, x: r.map.route[i].x, y: r.map.route[i].y, f: r.map.route[i].f, arrived: r.mates.length, mode: 'wait', t: 1e9 });
+    for (let t = 0; t < 120000 && (r.mode as string) !== 'fight'; t += CONFIG.tickMs) g.step();
+    expect(r.mode).toBe('fight');
+    (r.fight!.combat as { over: unknown }).over = 'wipe';
+    g.step();
+    expect(r.mode).toBe('dead');
+    return g;
+  }
+
+  it('stays dead through the countdown, then the ghost runs', () => {
+    const g = dungeonWipe();
+    const r = g.run!;
+    expect(mourning(g)?.kind).toBe('release');
+    while (r.t < D.lieMs + D.releaseMs - CONFIG.tickMs * 2) g.step();
+    expect(r.mode).toBe('dead');
+    for (let i = 0; (r.mode as string) === 'dead'; i++) {
+      if (i > 20) throw new Error('never released');
+      g.step();
+    }
+    expect(r.mode).toBe('ghost');
+  });
+
+  it('releaseSpirit turns it to the ghost at once', () => {
+    const g = dungeonWipe();
+    expect(g.dispatch({ type: 'releaseSpirit' })).toBe(true);
+    expect(g.run!.mode).toBe('ghost');
+    expect(mourning(g)).toBeNull();
   });
 });

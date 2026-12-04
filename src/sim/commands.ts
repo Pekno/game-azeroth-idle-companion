@@ -26,6 +26,7 @@ import { destroyItem } from './quest-items.ts';
 import { buyAttunement } from './attunement.ts';
 import { exchange } from './exchange.ts';
 import { setKeepFor, turnIn } from './turnin.ts';
+import { runRelease } from './run.ts';
 import { acceptProposal, enterDungeon, leaveQueue, startQueue, type QueueRequest } from './queue.ts';
 import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop, setOutingSteps, setRestock } from './road.ts';
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
@@ -279,7 +280,7 @@ export function applyCommand(g: Game, c: Command): unknown {
   if (g.zone.shop && c.type !== 'closeShop' && c.type !== 'guildAway' && c.type !== 'clock') g.zone.shop.t = 0;
   switch (c.type) {
     case 'acceptInvite': return acceptInvite(g);
-    case 'releaseSpirit': return releaseSpirit(g);
+    case 'releaseSpirit': return releaseSpirit(g) || runRelease(g);
     case 'declineInvite': return declineInvite(g);
     case 'recruitOffer': return recruitOffer(g);
     case 'dismissOffer': return dismissOffer(g);

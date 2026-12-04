@@ -1363,6 +1363,20 @@ function seeGrowth(g: Game, r: Run): void {
   }
 }
 
+/** The group's ghost run starts: the hero let go of their body (the button, or the countdown's end). False outside a run's 'dead' beat. */
+export function runRelease(g: Game): boolean {
+  const r = g.run;
+  if (g.mode === 'zone' || !r || r.mode !== 'dead') return false;
+  r.ghost = { pts: [r.map.graveyard, r.map.route[0], ...r.map.route.slice(1, r.i + 1)], k: 1 };
+  r.x = r.map.graveyard.x;
+  r.y = r.map.graveyard.y;
+  r.f = r.map.graveyard.f;
+  r.mode = 'ghost';
+  g.say('Course de fantôme depuis le cimetière…', 'faint');
+  g.touch('hud', 'tracker', 'save');
+  return true;
+}
+
 function wipe(g: Game): void {
   const r = g.run!;
   const rng = r.rng;
@@ -1787,14 +1801,7 @@ export function runStep(g: Game, dt: number): void {
       break;
     }
     case 'dead':
-      if (r.t > T.deadMs) {
-        r.ghost = { pts: [r.map.graveyard, r.map.route[0], ...r.map.route.slice(1, r.i + 1)], k: 1 };
-        r.x = r.map.graveyard.x;
-        r.y = r.map.graveyard.y;
-        r.f = r.map.graveyard.f;
-        r.mode = 'ghost';
-        g.say('Course de fantôme depuis le cimetière…', 'faint');
-      }
+      if (r.t >= CONFIG.zone.death.lieMs + CONFIG.zone.death.releaseMs) runRelease(g);
       break;
     case 'ghost': {
       const G = r.ghost!;

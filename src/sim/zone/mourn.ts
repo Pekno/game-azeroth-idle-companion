@@ -49,6 +49,8 @@ export function mourning(g: Game): { kind: 'release'; t: number; leftMs: number 
     const who = rezzer(g);
     if (who) return { kind: 'rez', who: who.name, t: z.t, castMs: D.rezCastMs };
   }
+  // A dungeon or raid wipe: the run's 'dead' beat is the same mourn.
+  if (g.mode !== 'zone' && g.run?.mode === 'dead') return { kind: 'release', t: g.run.t, leftMs: Math.max(0, D.lieMs + D.releaseMs - g.run.t) };
   if (z.phase !== 'mourn') return null;
   return { kind: 'release', t: z.t, leftMs: Math.max(0, D.lieMs + D.releaseMs - z.t) };
 }
