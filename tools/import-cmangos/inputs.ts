@@ -100,6 +100,8 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     durabilityQuality: csv('DurabilityQuality.csv'),
     startOutfit: csv('CharStartOutfit.csv'),
     skillAbilities: csv('SkillLineAbility.csv'),
+    creatureFamilies: csv('CreatureFamily.csv'),
+    creatureSpellData: csv('CreatureSpellData.csv'),
     spellFocus: csv('SpellFocusObject.csv'),
     spellMisc: spells.misc,
     castTimes: spells.castTimes,

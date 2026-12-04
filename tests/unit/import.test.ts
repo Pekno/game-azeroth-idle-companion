@@ -164,6 +164,8 @@ const contentOf = (o: World): Content =>
     // The racials are the real world's (the base's racial texts name them; the mini dump has no racial spells).
     racials: CONTENT.racials,
     petStats: CONTENT.petStats,
+    // The hunter pets are the real world's (its creatures carry `tame`; the mini dump has no client tables for them).
+    hunterPets: CONTENT.hunterPets,
     // The lines name real talents: the trees come with them.
     talentTabs: CONTENT.talentTabs,
     talents: CONTENT.talents,

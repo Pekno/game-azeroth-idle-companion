@@ -6,6 +6,7 @@ import { classSpells, creatureSpells, expandSpells, petSpells, SpellParser, type
 import { applySummonCounts, loadBossLists, type BossFile } from './boss-lists.ts';
 import { eventAiCasts, eventAiMainEntries, eventAiModes, eventAiStartMana, eventAiStartPhases, type AiModes } from './eventai.ts';
 import type { Value } from './sql.ts';
+import { buildHunterPets, markTameable, type HunterPetsReport } from './hunter-pets.ts';
 import { buildRacials, formatRacialReport, type RacialConfig, type RacialHandEntry } from './racials.ts';
 import { classifyTalents, formatTalentReport, planTalents, type HandTable, type TalentReport, type TalentSources } from './talents.ts';
 
@@ -266,6 +267,8 @@ export interface CombatReport {
   scriptTargeted: string[];
   /** The hunter pets with no pet_levelstats row of their own, given the default hunter pet's (creature 1). */
   petFallbacks: string[];
+  /** The hunter pets (hunter-pets.ts): absent when the world has none. */
+  hunterPets?: HunterPetsReport;
   /** Class spells whose client coefficient differs from the expected one by more than 10 %. */
   deviations: Array<{ id: number; name: string; rank: number; client: number; expected: number; source: string }>;
   /** The talent trees (talents.ts): what each talent came to, and the totals. */
@@ -308,9 +311,11 @@ export interface CombatInput {
   };
   /** The racials' config and hand table (racials.ts): absent, the world has none. Read with the talents' sources (the same gate). */
   racials?: { config: Record<string, RacialConfig | string>; hand: Record<string, RacialHandEntry | string> };
+  /** The hunter pets' client tables (hunter-pets.ts), read with the config's `hunterPets`: absent, the world has none. */
+  hunterPets?: { families: ClientTable; abilities: ClientTable; spellData: ClientTable };
 }
 
-export type CombatSections = Pick<World, 'spells' | 'creatures' | 'classSpells' | 'petSpells' | 'classLevels' | 'raceStats' | 'petStats' | 'talentTabs' | 'talents' | 'talentPoints' | 'racials'>;
+export type CombatSections = Pick<World, 'spells' | 'creatures' | 'classSpells' | 'petSpells' | 'classLevels' | 'raceStats' | 'petStats' | 'talentTabs' | 'talents' | 'talentPoints' | 'racials' | 'hunterPets'>;
 
 const emptyCasts = (): CastReport => ({
   creatures: { file: 0, list: 0, listOther: 0, ai: 0 }, casts: { file: 0, list: 0, listOther: 0, ai: 0 }, left: [], phaseMasks: [], silent: [], noSource: [], failures: [],
@@ -422,8 +427,18 @@ export function buildCombat(input: CombatInput): { sections: CombatSections; rep
   const demons = petSpells({ parser, lines: cfg.petSpells ?? {}, own: (entry) => ownSpells.get(entry) ?? [] });
   sections.petSpells = demons.pets;
   report.pets = demons.report.map((p) => ({ ...p, name: input.ct.str(input.templates.get(Number(p.creature.slice(4)))!, 'Name') }));
+  // Classic's hunter pets: the families, their lines (parsed strict here, with the demons'), the one growth.
+  const hunter = cfg.hunterPets && input.hunterPets
+    ? buildHunterPets({ cfg: cfg.hunterPets, parser, spells: T('spell_template'), petStats: T('pet_levelstats'), client: input.hunterPets })
+    : null;
+  if (cfg.hunterPets && !input.hunterPets) throw new Error('config hunterPets: the client tables CreatureFamily.csv, CreatureSpellData.csv and SkillLineAbility.csv are missing');
+  if (hunter) {
+    sections.hunterPets = hunter.pets;
+    report.hunterPets = hunter.report;
+  }
+  const hunterLines = hunter ? [{ lines: hunter.pets.general }, ...Object.values(hunter.pets.families)] : [];
   const petDefs: SpellDef[] = [];
-  for (const p of Object.values(demons.pets)) {
+  for (const p of [...Object.values(demons.pets), ...hunterLines]) {
     for (const l of p.lines) {
       for (const rk of l.ranks) {
         const d = parser.parsed.get(rk.id)!;
@@ -712,6 +727,7 @@ export function buildCombat(input: CombatInput): { sections: CombatSections; rep
   for (const [entry, mana] of [...startMana].sort((a, b) => a[0] - b[0])) report.startMana.push({ entry, name: name(entry), mana });
   sections.creatures = creatures;
   report.creatures = cr;
+  if (hunter && input.hunterPets) report.hunterPets!.tameable = markTameable(creatures, hunter.pets, input.ct, input.templates, input.hunterPets.spellData);
   report.casts = rep;
   report.noRadius = [...new Set(parser.noRadius)];
   report.scriptTargeted = [...parser.scriptTargeted].map(([id, n]) => `${id} ${n}`);

@@ -422,6 +422,12 @@ export interface CreatureDef {
   repOnKill?: Array<{ faction: string; value: number; cap: number }>;
   /** The share of the normal XP its death pays (ExperienceMultiplier; absent when 1; 0 for a creature that gives none: CREATURE_EXTRA_FLAG_NO_XP_AT_KILL). */
   xpK?: number;
+  /**
+   * A beast a hunter can tame (CMaNGOS `CreatureInfo::isTameable`: CreatureType 1, a Family, CreatureTypeFlags & 1 TAMEABLE), of a family of
+   * the world's `hunterPets`: `family` its creature_template.Family; `spells` the hunter pet abilities it knows (the client's CreatureSpellData
+   * row its PetSpellDataId names, only the ranks of its family's lines: what Classic's Beast Training learns from it), absent when none.
+   */
+  tame?: { family: number; spells?: number[] };
 }
 
 /** One rank of a class spell line: its spell, its rank, the level a trainer teaches it at and its price in copper. */
@@ -443,6 +449,45 @@ export interface ClassSpellLine {
   races?: string[];
   /** The `TalentTab.id` the client files the line under (`SkillLineAbility`); absent: « Général ». Filled by a later import. */
   tree?: number;
+}
+
+/**
+ * A hunter pet family of Classic (the client's CreatureFamily row, its SkillLine's abilities in SkillLineAbility, its « Tamed Pet Passive (DND) »
+ * modifiers): what every beast of the family gets once tamed, whatever the creature.
+ */
+export interface HunterPetFamily {
+  /** creature_template.Family (1 Wolf, 2 Cat … 27 Wind Serpent). */
+  id: number;
+  /** The client's English name (« Wind Serpent »). */
+  name: string;
+  /** Classic's French name (the importer's config: « Serpent des vents »). */
+  fr: string;
+  /** CreatureFamily.SkillLine: the family's own skill line (Pet - Wolf, 208). */
+  skill: number;
+  /**
+   * The family's « Tamed Pet Passive (DND) » spell (learned by CMaNGOS `Pet::LearnPetPassives`) and its three percent modifiers: damage done
+   * (aura 79), armor (aura 142 on armor) and max health (aura 133), each EffectBasePoints + 1 (the Cat's +10 % damage, −2 % health).
+   */
+  passive: number;
+  dmgPct: number;
+  armorPct: number;
+  hpPct: number;
+  /** CreatureFamily.PetFoodMask: a bit per ItemPetFood id − 1 (1 Meat, 2 Fish, 3 Cheese, 4 Bread, 5 Fungus, 6 Fruit, 7 Raw Meat, 8 Raw Fish). */
+  food: number;
+  /** CreatureFamily's scale: `min` at level `minLevel` to `max` at `maxLevel` (CMaNGOS Pet::InitStatsForLevel interpolates between). */
+  scale: { min: number; minLevel: number; max: number; maxLevel: number };
+  /** The family's own active abilities by rank (its skill line's), in the config's order; the general ones are `HunterPets.general`. */
+  lines: ClassSpellLine[];
+}
+
+/** The hunter pets of Classic (the importer's `hunterPets`): one growth for all, the general abilities, and the families. */
+export interface HunterPets {
+  /** pet_levelstats of creature 1, the one row every hunter pet grows by (CMaNGOS `Pet::InitStatsForLevel`, HUNTER_PET): index = level − 1. */
+  stats: PetLevel[];
+  /** The abilities every family learns (skill line 270, Pet - General: Growl, Cower), by rank. */
+  general: ClassSpellLine[];
+  /** The tameable families by `String(id)`. */
+  families: Record<string, HunterPetFamily>;
 }
 
 /** A demon's ability lines by rank (the importer's `petSpells`): in rotation priority order. */

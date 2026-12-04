@@ -1,4 +1,4 @@
-import type { AuraKind, SpellModOp, DispelMechanic, DispelType, ClassSpells, PetSpells, CreatureCast, PowerType, School, ShapeshiftForm, SpellArea, SpellDef, SpellEffectDef, SpellTarget, SupplyTier } from '../../src/content/types.ts';
+import type { AuraKind, SpellModOp, DispelMechanic, DispelType, ClassSpellLine, ClassSpells, PetSpells, CreatureCast, PowerType, School, ShapeshiftForm, SpellArea, SpellDef, SpellEffectDef, SpellTarget, SupplyTier } from '../../src/content/types.ts';
 import type { Table as ClientTable } from '../lib/item-icons.ts';
 import type { SpellLineConfig } from './config.ts';
 import type { Cols } from './cols.ts';
@@ -1762,7 +1762,7 @@ export class SpellParser {
 /* ---------- the classes' curated lines ---------- */
 
 /** One rank the resolution found, before it is parsed. */
-interface Found {
+export interface Found {
   id: number;
   level: number;
   price: number;
@@ -1907,37 +1907,50 @@ export function petSpells(input: PetInput): { pets: Record<string, PetSpells>; r
     for (const id of input.own(entry)) if (parser.has(id) && !pool.has(id)) pool.set(id, { id, level: parser.baseLevel(id), price: 0, from: 'pet' });
     const out: PetSpells = { lines: [] };
     const rep: PetReport = { creature, lines: [] };
-    for (const [en, fr, opts] of lines) {
-      const names = new Set([en, ...(opts?.also ?? [])]);
-      const hits = new Map<number, Found>();
-      for (const f of pool.values()) if (names.has(parser.name(f.id))) hits.set(f.id, f);
-      for (const id of opts?.pin ?? []) {
-        if (!parser.has(id)) throw new Error(`${creature}: the pinned spell ${id} of the line "${en}" is not in spell_template`);
-        if (!hits.has(id)) hits.set(id, pool.get(id) ?? { id, level: parser.baseLevel(id), price: 0, from: 'pin' });
-      }
-      if (!hits.size) throw new Error(`${creature}: the line "${en}" resolves to nothing: no pet ability of that name (rename it in config.json petSpells, or pin its spell id)`);
-      // Pet spells have no spell_chain: the call keeps the class resolution's shape and is a no-op here.
-      const firsts = new Set<number>();
-      for (const id of hits.keys()) {
-        const c = parser.chainOf(id);
-        if (c) firsts.add(c.first);
-      }
-      for (const id of parser.chainMembers(firsts)) if (!hits.has(id)) hits.set(id, pool.get(id) ?? { id, level: parser.baseLevel(id), price: 0, from: 'chain' });
-      const ranks = [...hits.values()].map((f) => ({ f, def: parser.parse(f.id, { strict: true, icon: true })! }));
-      ranks.sort((a, b) => a.def.rank - b.def.rank || a.f.level - b.f.level);
-      for (let i = 1; i < ranks.length; i++) {
-        if (ranks[i].def.rank === ranks[i - 1].def.rank) {
-          throw new Error(`${creature}: the line "${en}" has two spells of rank ${ranks[i].def.rank}: ${ranks[i - 1].def.id} and ${ranks[i].def.id} (pin the right ones or rename the line)`);
-        }
-      }
-      for (const { def } of ranks) def.line = en;
-      out.lines.push({ line: en, fr, ranks: ranks.map(({ f, def }) => ({ id: f.id, rank: def.rank, level: f.level, price: f.price })) });
-      rep.lines.push({ line: en, ranks: ranks.map(({ f, def }) => ({ id: f.id, rank: def.rank, level: f.level, price: f.price, from: f.from })) });
+    for (const cfg of lines) {
+      const r = petLine(parser, pool, creature, cfg);
+      out.lines.push(r.line);
+      rep.lines.push(r.report);
     }
     pets[creature] = out;
     report.push(rep);
   }
   return { pets, report };
+}
+
+/**
+ * One configured pet line (`[en, fr, opts]`) resolved in a pool of spells: the pool's spells of that English name (plus `pin`s), every rank
+ * parsed STRICT with its icon required, ordered by the Rank1 text; two spells of one rank are an error. `owner` names the pet in the errors.
+ * The demons' lines (petSpells) and the hunter pets' (hunter-pets.ts) both resolve here.
+ */
+export function petLine(parser: SpellParser, pool: ReadonlyMap<number, Found>, owner: string, [en, fr, opts]: SpellLineConfig): { line: ClassSpellLine; report: ClassReport['lines'][number] } {
+  const names = new Set([en, ...(opts?.also ?? [])]);
+  const hits = new Map<number, Found>();
+  for (const f of pool.values()) if (names.has(parser.name(f.id))) hits.set(f.id, f);
+  for (const id of opts?.pin ?? []) {
+    if (!parser.has(id)) throw new Error(`${owner}: the pinned spell ${id} of the line "${en}" is not in spell_template`);
+    if (!hits.has(id)) hits.set(id, pool.get(id) ?? { id, level: parser.baseLevel(id), price: 0, from: 'pin' });
+  }
+  if (!hits.size) throw new Error(`${owner}: the line "${en}" resolves to nothing: no pet ability of that name (rename it in config.json, or pin its spell id)`);
+  // Pet spells have no spell_chain: the call keeps the class resolution's shape and is a no-op here.
+  const firsts = new Set<number>();
+  for (const id of hits.keys()) {
+    const c = parser.chainOf(id);
+    if (c) firsts.add(c.first);
+  }
+  for (const id of parser.chainMembers(firsts)) if (!hits.has(id)) hits.set(id, pool.get(id) ?? { id, level: parser.baseLevel(id), price: 0, from: 'chain' });
+  const ranks = [...hits.values()].map((f) => ({ f, def: parser.parse(f.id, { strict: true, icon: true })! }));
+  ranks.sort((a, b) => a.def.rank - b.def.rank || a.f.level - b.f.level);
+  for (let i = 1; i < ranks.length; i++) {
+    if (ranks[i].def.rank === ranks[i - 1].def.rank) {
+      throw new Error(`${owner}: the line "${en}" has two spells of rank ${ranks[i].def.rank}: ${ranks[i - 1].def.id} and ${ranks[i].def.id} (pin the right ones or rename the line)`);
+    }
+  }
+  for (const { def } of ranks) def.line = en;
+  return {
+    line: { line: en, fr, ranks: ranks.map(({ f, def }) => ({ id: f.id, rank: def.rank, level: f.level, price: f.price })) },
+    report: { line: en, ranks: ranks.map(({ f, def }) => ({ id: f.id, rank: def.rank, level: f.level, price: f.price, from: f.from })) },
+  };
 }
 
 /* ---------- what the parsed spells bring along ---------- */

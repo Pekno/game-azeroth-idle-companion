@@ -37,6 +37,10 @@ Part of the design docs (docs/design.md).
   « Add them all ».
   A linked monster fights beside its boss only when it stands within 45 yards of it; a farther one stays trash on the route, pulled before the boss, as Classic groups cleared it (CMaNGOS pulls a whole-map linked slave only while it lives): measured, 95 of 144 adds stand within 15 yards, but Tendris's 8 Ironbark Protectors stood 143-269 yards away (Dire Maul West fell to 0 of 20 cleared with them), Vek'lor's Defenders 166-385, Ukorz's Abominations 49-52.
   « Within 45 yd ».
+- The hunter pets' import carries Classic's 17 tameable families whole before their spec is written: each family's lines by rank, its Tamed Pet Passive modifiers, the one growth of creature 1, and `tame` on every tameable creature with what it teaches.
+  4 Dec 2026 (issue #225, the owner's session that ran its `needs: local` step; the issue's design questions, taming or a choice, the stable, the partners' and old hunters' pets, are its spec's).
+  Why: no runner can read the dump, so whatever the spec picks must already be in the world; the data covers both a Classic taming and a simpler choice.
+  Left out: the pet trainer's passives (Great Stamina, Natural Armor, the resistances), Cobra Reflexes (a modern client's Raptor ability no 1.12 creature carries), happiness and loyalty. The families' French names are typed from Classic's frFR, which no exported table holds.
 
 ## Rejected
 

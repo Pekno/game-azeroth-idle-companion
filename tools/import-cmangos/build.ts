@@ -360,6 +360,9 @@ export interface ImportClient {
   startOutfit: ClientTable;
   /** SkillLineAbility.csv (which craft spell belongs to which skill line) and SpellFocusObject.csv (the stations' names). */
   skillAbilities?: ClientTable;
+  /** CreatureFamily.csv and CreatureSpellData.csv: the hunter pet families and what each tameable beast knows (hunter-pets.ts). */
+  creatureFamilies?: ClientTable;
+  creatureSpellData?: ClientTable;
   spellFocus?: ClientTable;
   spells?: SpellClient & { effects: ClientTable; hasIcon: (name: string) => boolean };
   /** Talent.csv, TalentTab.csv and NumTalentsAtLevel.csv: the classes' talent trees (talents.ts). Absent, the world has none. */
@@ -2170,6 +2173,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     client: client?.spells && { ...client.spells, conjured: conjuredResolver(T, it, itemRows, itemNames), soulstone: soulstoneResolver(it, itemRows, cfg.soulstones ?? {}), poison: poisonResolver(T('spell_template'), it, itemRows, client.enchantments), stone: stones ? (id: number) => { const s = stones(id); return s && { item: s.item, spells: s.spells }; } : undefined, healthstones: cfg.healthstones, enchantPpm: ppmLookup(T('spell_proc_item_enchant')) },
     talents: client?.talentTables && { ...client.talentTables, hand: readHandTables(opts.talentFiles ?? [], Object.values(cfg.classes)), onUnclassified: opts.onUnclassified },
     racials: client?.talentTables && cfg.racials ? { config: cfg.racials, hand: opts.racialHand ?? {} } : undefined,
+    hunterPets: client?.skillAbilities && client.creatureFamilies && client.creatureSpellData ? { families: client.creatureFamilies, abilities: client.skillAbilities, spellData: client.creatureSpellData } : undefined,
   });
   // What a boss's script says of its pull (BossDef.startHp, BossDef.awayMs), read from its written list.
   for (const d of [...dj.dungeons, ...dj.raids]) for (const b of d.bosses) Object.assign(b, combat.bossFields.get(entryOf(b.id)) ?? {});
