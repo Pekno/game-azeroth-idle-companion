@@ -249,6 +249,43 @@ describe('a reload', () => {
     expect(again.group[0].hp).toBe(CONFIG.zone.death.rezAt);
   });
 
+  it('in the mourn: the countdown goes on from where it was, with the recap; past its end, the first tick releases', () => {
+    const g = heroGame(9);
+    questTrack(g);
+    runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing === 2);
+    hurt(g, g.group[0], 0.01);
+    runUntil(g, () => g.zone.phase === 'mourn');
+    g.deathRecap = { max: 100, hits: [{ ago: 0, by: 'Loup', spell: '', amount: 30, over: 5, left: 0 }] };
+    g.zone.t = 5000;
+    const again = reload(g);
+    expect(again.zone).toMatchObject({ phase: 'mourn', outing: 2, t: 5000 });
+    expect(again.group[0].hp).toBe(0);
+    expect(again.deathRecap).toEqual(g.deathRecap);
+    // The countdown's end is game time: a save taken past it releases on the first tick.
+    g.zone.t = CONFIG.zone.death.lieMs + CONFIG.zone.death.releaseMs;
+    const late = reload(g);
+    expect(late.zone.phase).toBe('mourn');
+    late.step();
+    expect(late.zone.phase).toBe('dead');
+  });
+
+  it('a fallen hero who let go of the body keeps out of the rez across a reload', () => {
+    const g = heroGame(9, 'Druide');
+    const heal = { ...newMember(g, g.rng.zone, 'heal', true), temp: true, questsLeft: 9, traits: [] };
+    const tank = { ...newMember(g, g.rng.zone, 'tank', true), temp: true, questsLeft: 9, traits: [] };
+    g.group.push(heal, tank);
+    g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
+    runUntil(g, () => g.zone.phase === 'fight' && g.zone.outing === 2);
+    fell(g, g.group[0]);
+    runUntil(g, () => g.zone.phase === 'fallen');
+    expect(g.dispatch({ type: 'releaseSpirit' })).toBe(true);
+    expect(g.zone.released).toBe(true);
+    const saved = outingSave(g);
+    expect(saved.released).toBe(true);
+    const again = reload(g);
+    expect(again.zone).toMatchObject({ phase: 'fallen', released: true });
+  });
+
   it('a companion saved at 0 life (a save after a fall mid-fight) comes back at rezAt on the road', () => {
     const g = heroGame(9, 'Mage');
     g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
