@@ -682,6 +682,8 @@ export interface Player {
   rareBack: Record<string, number>;
   /** The player's habit of random dungeons while online (sim/habit.ts): the game ms played in the zone or a dungeon, and in a dungeon; the offline catch-up's share of dungeons follows it. */
   awayHabit: DungeonHabit;
+  /** The hero's honor (sim/honor.ts): this week's honorable kills and honor, the rank points, the best rank held, and last week's settle. */
+  honor: HonorState;
   /** The training dummy's archived tries, newest first, at most CONFIG.dummy.tries (sim/dummy.ts; saved since issue #69). */
   dummyTries: DummyTry[];
   /** The zones whose collection is complete (its purse and its faction's gift given, once each). */
@@ -805,6 +807,27 @@ export interface Settings {
 }
 
 /** A new hero's options. */
+/** What the last weekly settle said (`standing` 0: none; `was`: the rank before it). */
+export interface HonorLast {
+  week: string;
+  kills: number;
+  points: number;
+  standing: number;
+  earned: number;
+  decay: number;
+  was: number;
+}
+
+/** The hero's honor: the current week's kills and honor, the rank points, the best rank (0 to 14) and the last settle. */
+export interface HonorState {
+  week: string;
+  kills: number;
+  points: number;
+  rp: number;
+  best: number;
+  last: HonorLast | null;
+}
+
 /** The online time the player spent in the zone or a (non-raid) dungeon, and in a dungeon, in game ms (sim/habit.ts; forgets slowly). */
 export interface DungeonHabit {
   playMs: number;
