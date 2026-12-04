@@ -1,0 +1,116 @@
+import { test, expect, type Page } from '@playwright/test';
+import { watchErrors, boot, heroSave, inZone, setSpeed, SHOTS } from './playthrough/fixture.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+
+/*
+ * The « Honneur » tab of the character window and the rank's title: a hero with his honor set through window.__ga (rank 4 mid-week, then
+ * no rank at 9 kills, then rank 10), the rows' texts, no cell sticking out of its panel, the window's box the same on both tabs, no badge
+ * <img> while the client's picture is absent (`hasArt`; the (local) badge step turns this into « a badge »), a later `week` command's settle
+ * line in the chat and « Semaine dernière », and the title on the hero's plate. Screenshots at 1152 and 1512 wide.
+ */
+
+const R = CONFIG.honor.ranks;
+const name = (n: number): string => R[n - 1]!.alliance;
+
+/** Puts the honor on the hero (the week id the boot already settled on is kept) and redraws the window. */
+const setHonor = (page: Page, h: { kills: number; points: number; rp: number; best?: number; last?: unknown }) =>
+  page.evaluate((v) => {
+    const g = (window as any).__ga.game;
+    Object.assign(g.player.honor, { best: 0, last: null }, v);
+    g.touch('honor', 'save', 'hud');
+  }, h);
+
+/** The panel's cells against its own box: none sticks out of it. */
+const cellsFit = (page: Page) =>
+  page.evaluate(() => {
+    const p = document.querySelector<HTMLElement>('#wChar .chonor')!.getBoundingClientRect();
+    const bad: string[] = [];
+    for (const e of document.querySelectorAll<HTMLElement>('#wChar .chonor .cs, #wChar .chonor .hrank, #wChar .chonor .hbar, #wChar .chonor .hreset')) {
+      const r = e.getBoundingClientRect();
+      if (r.left < p.left - 1 || r.right > p.right + 1 || r.top < p.top - 1 || r.bottom > p.bottom + 1) bad.push(`${e.className} ${Math.round(r.left - p.left)},${Math.round(r.top - p.top)},${Math.round(r.right - p.left)},${Math.round(r.bottom - p.top)}`);
+      if (e.scrollWidth > e.clientWidth + 1) bad.push(`${e.className} overflows its width`);
+    }
+    return bad;
+  });
+
+const box = (page: Page) =>
+  page.evaluate(() => {
+    const r = document.querySelector<HTMLElement>('#wChar')!.getBoundingClientRect();
+    return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+  });
+
+for (const width of [1152, 1512]) {
+  test(`the character window’s « Honneur » tab at ${width} wide: the ranks, the week, the settle, the title on the plate`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.setViewportSize({ width: width === 1152 ? 1280 : 1680, height: 720 });
+    const errors = watchErrors(page);
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Pekno', race: 'humain', gender: 'm', cls: 'Guerrier', level: 20, zone: 'zone:12' }) });
+    await inZone(page);
+    await setSpeed(page, 0);
+    // The boot's `week` took the game's own week id: the settle below goes to a later one.
+    const week = await page.evaluate(() => (window as any).__ga.game.player.honor.week);
+    expect(week).toMatch(/^\d{4}-W\d{2}$/);
+
+    // Rank 4, mid-week.
+    await setHonor(page, { kills: 20, points: 5000, rp: R[3]!.min + 500, best: 4 });
+    await page.keyboard.press('c');
+    const win = page.locator('#wChar');
+    await expect(win.locator('.csprite')).toBeVisible();
+    const dollBox = await box(page);
+    await expect(win.locator('.ftabs [data-ctab="honor"]')).toBeVisible();
+    await win.locator('[data-ctab="honor"]').click();
+    const panel = win.locator('.chonor');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('.hname')).toContainText(`${name(4)} (Grade 4)`);
+    await expect(panel).toContainText(`Prochain grade : ${name(5)}`);
+    await expect(panel).toContainText('Cette semaine');
+    await expect(panel).toContainText('Classement estimé');
+    await expect(panel).toContainText('Remise à zéro : lundi');
+    await expect(win.locator('.csprite')).toHaveCount(0);
+    expect(await cellsFit(page)).toEqual([]);
+    expect(await box(page)).toEqual(dollBox);
+    // No badge until the client's pictures are mapped (step 11): no <img>, no hole.
+    await expect(panel.locator('.hbadge')).toHaveCount(0);
+    await page.screenshot({ path: `${SHOTS}/40-honor-rank4-${width}.png` });
+
+    // No rank, 9 kills.
+    await setHonor(page, { kills: 9, points: 800, rp: 0 });
+    await expect(panel.locator('.hname')).toHaveText('Aucun grade');
+    await expect(panel).toContainText('9/15');
+    await expect(panel).toContainText('15 victoires requises');
+    expect(await cellsFit(page)).toEqual([]);
+    expect(await box(page)).toEqual(dollBox);
+    await page.screenshot({ path: `${SHOTS}/41-honor-norank-${width}.png` });
+
+    // A later week settles: the chat says it, « Semaine dernière » shows it.
+    const lines = await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      g.dispatch({ type: 'week', weekId: '9999-W01' });
+      return g.player.honor.last;
+    });
+    expect(lines?.kills).toBe(9);
+    await expect(page.locator('#chat')).toContainText('Pas assez de victoires honorables (9/15) : aucun classement.');
+    await expect(panel).toContainText('Semaine dernière');
+    await expect(panel.locator('.hsec').nth(1)).toContainText('—');
+
+    // Rank 10, the longest titles.
+    await setHonor(page, { kills: 40, points: 90000, rp: R[9]!.min + 1000, best: 10 });
+    await expect(panel.locator('.hname')).toContainText(`${name(10)} (Grade 10)`);
+    expect(await cellsFit(page)).toEqual([]);
+    expect(await box(page)).toEqual(dollBox);
+    await page.screenshot({ path: `${SHOTS}/42-honor-rank10-${width}.png` });
+
+    // The doll again, the title in the frame's own title.
+    await win.locator('[data-ctab="doll"]').click();
+    await expect(win.locator('.csprite')).toBeVisible();
+    expect(await box(page)).toEqual(dollBox);
+    await expect(win).toContainText(`${name(10)} Pekno`);
+    await page.keyboard.press('c');
+
+    // On the road, the hero's plate reads the title.
+    await setSpeed(page, 2);
+    await expect(page.locator('#plates')).toContainText(`${name(10)} Pekno`, { timeout: 60_000 });
+    await page.screenshot({ path: `${SHOTS}/43-honor-plate-${width}.png` });
+    expect(errors).toEqual([]);
+  });
+}
