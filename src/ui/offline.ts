@@ -73,7 +73,7 @@ export async function playWithProgress(run: CatchUpRun): Promise<void> {
 export async function bootCatchUp(save: SaveV4, content: Content, seed: number, away: number): Promise<{ save: SaveV4; report: OfflineReport } | null> {
   if (away < CONFIG.offline.minMs) return null;
   const g = new Game({ seed: offlineSeed(seed), save, content });
-  const run = beginCatchUp(g, away, { since: save.savedAt });
+  const run = beginCatchUp(g, away, { since: save.savedAt, weekId: thisWeek() });
   if (!run) return null;
   hideBoot();
   await playWithProgress(run);
@@ -130,6 +130,7 @@ const zoneName = (app: App, id: string): string => zoneById(app.game.content, id
 /** « JcJ : 3 combats · 2 victoires honorables · 1 mort »: the road's player fights of the absence. */
 export function pvpText(r: OfflineReport): string {
   const parts = [plural(r.pvp.fights, 'combat', 'combats'), r.pvp.hks ? plural(r.pvp.hks, 'victoire honorable', 'victoires honorables') : 'aucune victoire honorable'];
+  if (r.pvp.honor) parts.push(`${thousands(r.pvp.honor)} honneur`);
   if (r.pvp.deaths) parts.push(plural(r.pvp.deaths, 'mort', 'morts'));
   return `JcJ : ${parts.join(' · ')}`;
 }
@@ -186,6 +187,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   for (const f of r.reputation) lines.push(`<div>Réputation : +${thousands(f.gained)} auprès ${esc(ofName(f.name))} (<b style="color:${f.up ? 'var(--gold)' : 'inherit'}">${esc(f.rank)}</b>)</div>`);
   if (r.professions.length) lines.push(`<div>Métiers : ${professionsText(r)}</div>`);
   if (r.orders.length) lines.push(`<div>Commandes : ${ordersText(g.content, r)}</div>`);
+  for (const l of r.settled) lines.push(`<div class="ohonor">${esc(l)}</div>`);
   if (r.pvp.fights > 0) lines.push(`<div>${pvpText(r)}</div>`);
   if (r.members.length) {
     const who = g.player.guild.founded ? 'Ta guilde' : 'Ta future guilde';
