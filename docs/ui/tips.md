@@ -77,3 +77,5 @@ A roster saved without `tipsSeen` is seeded from what its heroes' saves prove (`
 ## The talents tip and the lock
 
 The « Les talents » modal's text speaks of a tree that has just unlocked (« Tes talents sont débloqués… »), also for a hero already past the level who never saw it. Since the Talents window cannot open below `talentStart`, its one-time hint (`hint.wTalent`) can no longer be spent before there is a point to place.
+
+**The death tip and the release popup** (issue #224): the first-death modal waits on `mourning(game)` (`tipsCalm` in `ui/app.ts`), so it opens after the release, never over the popup, and still opens when the death was released away or in a hidden tab.

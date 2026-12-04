@@ -23,6 +23,7 @@ Part of the simulation's docs (docs/sim.md).
   Nothing is procedural there either.
   Every fight wears the gear and a wipe costs a death's wear (above); the summary shows the run's repairs under its gold.
   A wipe is the engine's (below).
+  A wipe holds the run's `dead` mode on the hero's release (2026-12-04, issue #224): `run.ts` runs the same mourn as the zone's (`lieMs` then the `releaseMs` countdown, `mourning(g)` reads `run.t`), the `releaseSpirit` command (`runRelease`) or the countdown's end starts the ghost run, and the old `CONFIG.dungeon.timing.deadMs` (1.2 s) is retired. The run has one ghost for the whole group, so it waits on the hero's release, 17 s at most; headless runs release on the first tick.
   Measured on the world (`npm run balance -- --blocks dungeons,dungeons-high`, 8 seeds, 2026-10-31, the par mates before Phase 5): at 18 in starter gear 0.82 wipes a run and 9.6 runs an hour with the timer's wipes (greens 0.53 and 10.6, 60 in greens 0.50 and 4.0 runs an hour, in blues 0.16);
   with the engine's fights 2.4 wipes per run that ended, the group giving up in 54 % of them and 3.1 runs completed an hour (greens 2.2 wipes), and at 60 in greens or blues 3.2 wipes per run, the group giving up every time (no run completed in the hour: three elites of a pull are more than five par mates deal with).
   A clean group of five at 18 in greens (a paladin DPS, a tank, a healer, two DPS; the probe over 8 seeds) wins ≈ 97 % of the Deadmines' fights at `pull.max` 3 (0.5 wipes a run; 0 at 1 or 2, 0.75 at 4);
