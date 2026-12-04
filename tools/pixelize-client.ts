@@ -357,12 +357,13 @@ for (const [id, b] of Object.entries(spec.backdrops)) {
 
 /* ---------- spell icons ---------- */
 
-// By icon name: the icon of every spell of every class line and of every demon's line of the world (`SpellDef.icon`, from the importer,
+// By icon name: the icon of every spell of every class line, of every demon's line and of every hunter pet family's line (and the general ones) of the world (`SpellDef.icon`, from the importer,
 // required), of every world spell with an aura effect (the buff frame shows them; one without an icon is tolerated and reported),
 // plus the rest spell's (the spec). Each is pixelized once, from the icon folder; a missing file is an error, like an item's.
 const content = loadContent();
 const spellIconNames = new Set<string>(Object.values(spec.spells).map((f) => f.toLowerCase()));
-const lineSets = [...Object.values(content.classSpells).map((c) => c.lines), ...Object.values(content.petSpells).map((p) => p.lines)];
+const hunterPets = content.hunterPets ? [content.hunterPets.general, ...Object.values(content.hunterPets.families).map((f) => f.lines)] : [];
+const lineSets = [...Object.values(content.classSpells).map((c) => c.lines), ...Object.values(content.petSpells).map((p) => p.lines), ...hunterPets];
 for (const lines of lineSets) {
   for (const line of lines) {
     for (const rank of line.ranks) {
@@ -420,7 +421,7 @@ for (const bg of talentBgs) {
   art[talentBgId(bg)] = picture('art', talentBgId(bg), img as Rgba, o, NATIVE_KEY.art(talentBgId(bg)));
 }
 uiReport.push(`  talents   ${talentBgs.length} tree backgrounds, ${content.talentTabs.length} tabs and ${Object.keys(content.talents).length} talents' icons among the spells`);
-uiReport.push(`  spells    ${String(Object.keys(spells).length).padStart(3)} icons, for ${Object.values(content.classSpells).reduce((n, c) => n + c.lines.length, 0)} class lines, ${Object.values(content.petSpells).reduce((n, p) => n + p.lines.length, 0)} demon lines and ${auraSpells} aura spells (${auraNoIcon.length} without an icon${auraNoIcon.length ? `: ${auraNoIcon.join(', ')}` : ''})`);
+uiReport.push(`  spells    ${String(Object.keys(spells).length).padStart(3)} icons, for ${Object.values(content.classSpells).reduce((n, c) => n + c.lines.length, 0)} class lines, ${Object.values(content.petSpells).reduce((n, p) => n + p.lines.length, 0)} demon lines, ${hunterPets.reduce((n, l) => n + l.length, 0)} hunter pet lines and ${auraSpells} aura spells (${auraNoIcon.length} without an icon${auraNoIcon.length ? `: ${auraNoIcon.join(', ')}` : ''})`);
 
 /* ---------- fonts ---------- */
 

@@ -287,6 +287,31 @@
     "npc:2956": [["Growl", "Grondement", { "pin": [2649, 14916, 14917, 14918, 14919, 14920, 14921] }], ["Bite", "Morsure", { "pin": [17253, 17255, 17256, 17257, 17258, 17259, 17260, 17261] }]],
     "npc:3123": [["Growl", "Grondement", { "pin": [2649, 14916, 14917, 14918, 14919, 14920, 14921] }], ["Bite", "Morsure", { "pin": [17253, 17255, 17256, 17257, 17258, 17259, 17260, 17261] }], ["Claw", "Griffe", { "pin": [16827, 16828, 16829, 16830, 16831, 16832, 3010, 3009] }]]
   },
+  "//hunterPets": "Classic's hunter pets (issue #225; tools/import-cmangos/hunter-pets.ts): the 17 tameable families of 1.12 by creature_template.Family id, each [its French name, its own active abilities in the order of the client's SkillLineAbility], and the general abilities every family learns (skill line 270, Pet - General). The importer reads the rest and checks both ways: each listed line must be an active ability of the family's skill line, and each active ability of the line must be listed or in `leave`. The family's modifiers are its own « Tamed Pet Passive (DND) » (CMaNGOS Pet::LearnPetPassives: damage, armor, health %); every hunter pet grows by pet_levelstats of creature 1 (Pet::InitStatsForLevel, HUNTER_PET). The pet trainer's passives (Great Stamina, Natural Armor, the five resistances, the old Pet Hardiness / Aggression / Recovery / Resistance) are passive spells of 270, and the modern client's Cobra Reflexes (25076, filed under the Raptor's line, carried by no creature of the 1.12 dump) a passive of 217: never lines here. The French names are Classic's frFR as remembered (no French table is exported): to check.",
+  "hunterPets": {
+    "statsEntry": 1,
+    "general": [["Growl", "Grondement"], ["Cower", "Dérobade"]],
+    "families": {
+      "1": ["Loup", [["Bite", "Morsure"], ["Dash", "Célérité"], ["Furious Howl", "Hurlement furieux"]]],
+      "2": ["Félin", [["Bite", "Morsure"], ["Claw", "Griffe"], ["Dash", "Célérité"], ["Prowl", "Rôder"]]],
+      "3": ["Araignée", [["Bite", "Morsure"]]],
+      "4": ["Ours", [["Bite", "Morsure"], ["Claw", "Griffe"]]],
+      "5": ["Sanglier", [["Bite", "Morsure"], ["Dash", "Célérité"], ["Charge", "Charge"]]],
+      "6": ["Crocilisque", [["Bite", "Morsure"]]],
+      "7": ["Charognard", [["Bite", "Morsure"], ["Claw", "Griffe"], ["Dive", "Plongeon"], ["Screech", "Cri perçant"]]],
+      "8": ["Crabe", [["Claw", "Griffe"]]],
+      "9": ["Gorille", [["Bite", "Morsure"], ["Thunderstomp", "Choc de tonnerre"]]],
+      "11": ["Raptor", [["Bite", "Morsure"], ["Claw", "Griffe"]]],
+      "12": ["Haut-trotteur", [["Bite", "Morsure"], ["Dash", "Célérité"]]],
+      "20": ["Scorpide", [["Claw", "Griffe"], ["Scorpid Poison", "Poison de scorpide"]]],
+      "21": ["Tortue", [["Bite", "Morsure"], ["Shell Shield", "Bouclier de carapace"]]],
+      "24": ["Chauve-souris", [["Bite", "Morsure"], ["Dive", "Plongeon"], ["Screech", "Cri perçant"]]],
+      "25": ["Hyène", [["Bite", "Morsure"], ["Dash", "Célérité"]]],
+      "26": ["Chouette", [["Claw", "Griffe"], ["Dive", "Plongeon"], ["Screech", "Cri perçant"]]],
+      "27": ["Serpent des vents", [["Bite", "Morsure"], ["Dive", "Plongeon"], ["Lightning Breath", "Souffle de foudre"]]]
+    },
+    "leave": [["Intimidation", "the hunter's Beast Mastery talent, filed under Pet - General: the hunter casts it, it is already a line of the hunter's own spells"]]
+  },
   "trainerTemplates": { "Guerrier": 11, "Paladin": 21, "Chasseur": 31, "Voleur": 41, "Prêtre": 51, "Chaman": 61, "Mage": 71, "Démoniste": 81, "Druide": 91 },
   "soulstones": { "20707": 3026, "20762": 20758, "20763": 20759, "20764": 20760, "20765": 20761 },
   "soulstones": { "20707": 3026, "20762": 20758, "20763": 20759, "20764": 20760, "20765": 20761 },

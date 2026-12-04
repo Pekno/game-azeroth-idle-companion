@@ -192,6 +192,18 @@ export interface SpellLineOpts {
 /** A curated line of a class's spells: [the first spell's English name, Classic's French name, options]. */
 export type SpellLineConfig = [string, string] | [string, string, SpellLineOpts];
 
+/**
+ * Classic's hunter pets (hunter-pets.ts): the families kept, by creature_template.Family id → [Classic's French name, the family's own
+ * active abilities as lines]; `general` the abilities every family learns (Pet - General); `leave` the active abilities of those skill
+ * lines left out on purpose, [English name, why]; `statsEntry` the pet_levelstats creature every hunter pet grows by (1).
+ */
+export interface HunterPetsConfig {
+  statsEntry: number;
+  general: SpellLineConfig[];
+  families: Record<string, [string, SpellLineConfig[]]>;
+  leave: Array<[string, string]>;
+}
+
 /** A gathering profession: its SkillLine, English name and icon, the trainer's learn spells and the gathering spells of its four ranks. */
 export interface ProfessionConfig {
   /** SkillLine id (186 Mining, 182 Herbalism, 393 Skinning): the trainer rows' `reqskill`. */
@@ -322,6 +334,8 @@ export interface ImportConfig {
    * options as classSpells). Resolved from the LEARN_PET_SPELL teach spells (Effect1 = 57) and the creature's own spells.
    */
   petSpells?: Record<string, SpellLineConfig[]>;
+  /** Classic's hunter pets: the families, their abilities, the one growth (HunterPetsConfig). Absent: the world has none. */
+  hunterPets?: HunterPetsConfig;
   /** Game class id → its trainers' npc_trainer_template entry (the dump numbers them 11, 21, … in class order). */
   trainerTemplates?: Record<string, number>;
   /**

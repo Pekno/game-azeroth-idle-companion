@@ -207,11 +207,14 @@ describe('the assets', () => {
     }
   });
 
-  it('every class spell, demon spell and aura spell of the world has its icon, by icon name, and every icon is one of theirs or the rest spell’s', () => {
+  it('every class spell, demon spell, hunter pet spell and aura spell of the world has its icon, by icon name, and every icon is one of theirs or the rest spell’s', () => {
     const icons = new Set<string>([REST_ICON]);
     const lines = [
       ...Object.entries(CONTENT.classSpells).map(([id, cs]) => [id, cs.lines] as const),
       ...Object.entries(CONTENT.petSpells).map(([id, p]) => [id, p.lines] as const),
+      // The hunter pets' lines (issue #225): the general ones and each family's.
+      ['hunterPets.general', CONTENT.hunterPets!.general] as const,
+      ...Object.values(CONTENT.hunterPets!.families).map((f) => [f.name, f.lines] as const),
     ];
     for (const [owner, ls] of lines) {
       for (const line of ls) {

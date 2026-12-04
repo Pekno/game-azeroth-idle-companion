@@ -86,7 +86,8 @@ describe('Onyxia', () => {
     const far = players.filter((u) => atRange(f, u) && u.alive);
     expect(near.length).toBeGreaterThan(0);
     expect(far.length).toBeGreaterThan(0);
-    for (const u of near) expect(foeOf(u, f)).toBeNull();
+    // The melee cannot reach her: they fight her whelps (in the world since the re-import of #225) or nothing, never her.
+    for (const u of near) { const foe = foeOf(u, f); expect(foe === null || foe.creature?.id === WHELP, u.id).toBe(true); }
     for (const u of far) expect(foeOf(u, f)).toBe(boss);
   });
 
@@ -169,7 +170,7 @@ describe('Onyxia', () => {
 });
 
 const WHELP = 'npc:11262';
-/** The world with a whelp, a copy of a dragonkin of the world with its id and name replaced (the real one comes with the re-import). */
+/** The world with a whelp, a copy of a dragonkin of the world with its id and name replaced (the tests below keep it: they ran before the re-import brought the real one). */
 function withWhelp(): typeof CONTENT {
   const c = cloneContent();
   const model = Object.values(c.creatures).find((x) => /drak|dragon/i.test(x.name)) ?? Object.values(c.creatures)[0];

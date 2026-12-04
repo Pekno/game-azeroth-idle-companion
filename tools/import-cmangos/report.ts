@@ -92,6 +92,15 @@ function spellReport(r: BuildReport, L: string[]): void {
   if (c.scriptTargeted.length) L.push(`  Script-target spells (implicit targets 7/8, landing on the creatures spell_script_target names): ${c.scriptTargeted.length}: ${c.scriptTargeted.join(', ')}`);
   if (c.noRadius.length) L.push(`  Area effects with no radius in the client's table (kept without an \`area\`): ${c.noRadius.length}: ${c.noRadius.slice(0, 8).join(', ')}`);
   if (c.petFallbacks.length) L.push(`Hunter pets with no pet_levelstats row of their own (the default hunter pet's, creature 1, are used): ${c.petFallbacks.join(', ')}.`);
+  if (c.hunterPets) {
+    const h = c.hunterPets;
+    const ranks = (l: { line: string; ranks: Array<{ rank: number; level: number }> }): string => `${l.line} ${l.ranks.map((r) => `${r.rank}@${r.level}`).join(' ')}`;
+    L.push('', `Hunter pets: ${h.families.length} families; every one learns ${h.general.map(ranks).join('; ')}.`);
+    for (const f of h.families) L.push(`- ${f.id} ${f.name} (passive ${f.passive}: damage ${f.dmgPct} %, armor ${f.armorPct} %, health ${f.hpPct} %): ${f.lines.map(ranks).join('; ')}`);
+    if (h.left.length) L.push(`Left out on purpose: ${h.left.join(', ')}.`);
+    if (h.absent.length) L.push(`Skill line spells the dump lacks (the modern client's): ${h.absent.join(', ')}.`);
+    if (h.tameable) L.push(`Tameable world creatures: ${h.tameable.total} (${Object.entries(h.tameable.byFamily).map(([k, n]) => `${k}: ${n}`).join(', ')}), ${h.tameable.withSpells} of them knowing abilities.`);
+  }
   L.push('', 'Effects and auras dropped from the lenient (creature) spells, by id (listed skips included), with examples:');
   const listed = (k: string): boolean => {
     const [type, id] = k.split(':');

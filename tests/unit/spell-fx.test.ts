@@ -514,7 +514,8 @@ describe('the rules sort every class’s lines into families', () => {
       expect(W('Bloodrage', 'cast')).toMatchObject({ family: 'buff', self: 'bloodrage' });
       expect(W('Berserker Rage', 'cast')).toMatchObject({ family: 'buff', self: 'bloodrage' });
       expect(W('Death Wish', 'cast')).toMatchObject({ family: 'buff', self: 'deathwish' });
-      expect(caught((fx) => fx.self === 'wall', 'cast').names).toEqual(["Blazerunner's Aura", 'Membrane of Viscidus', 'Shield Wall']);
+      // (The Turtle's Shell Shield, a hunter pet's line since issue #225, takes less damage as Shield Wall does: the same wall.)
+      expect(caught((fx) => fx.self === 'wall', 'cast').names).toEqual(["Blazerunner's Aura", 'Membrane of Viscidus', 'Shell Shield', 'Shield Wall']);
       expect(caught((fx) => fx.self === 'laststand', 'cast').names).toEqual(['Last Stand']);
       expect(caught((fx) => fx.self === 'sweeping', 'cast').names).toEqual(['Sweeping Strikes']);
       // The paladin's Holy Shield blocks in holy: not the shell.

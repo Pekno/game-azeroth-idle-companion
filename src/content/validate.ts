@@ -8,6 +8,7 @@ import { validateCrafting } from './validate/crafting.ts';
 import { combatSheets, creatureDefs } from './validate/creatures.ts';
 import { instances } from './validate/dungeons.ts';
 import { professions } from './validate/gathering.ts';
+import { hunterPets } from './validate/hunter-pets.ts';
 import { durability, equipEffects, itemBases, itemDefs, merchant, suffixes, supplies } from './validate/items.ts';
 import { itemSets } from './validate/item-sets.ts';
 import { creatureLooks } from './validate/looks.ts';
@@ -85,6 +86,7 @@ const VALIDATORS: readonly Validator[] = [
   validateTalents,
   racialDefs,
   creatureLooks,
+  hunterPets,
 ];
 
 export function validateContent(raw: unknown): string[] {
