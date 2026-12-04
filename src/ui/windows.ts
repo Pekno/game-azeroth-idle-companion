@@ -687,6 +687,12 @@ export function bindWindowClicks(app: App): void {
       openInspect(app, insp.dataset.inspect!);
       return;
     }
+    const ct = target.closest<HTMLElement>('[data-ctab]');
+    if (ct) {
+      app.ui.charTab = ct.dataset.ctab === 'honor' ? 'honor' : 'doll';
+      renderWin(app, 'wChar');
+      return;
+    }
     const ab = target.closest<HTMLElement>('[data-advtab]');
     if (ab) {
       app.ui.advTab = ab.dataset.advtab === 'loot' ? 'loot' : 'rules';

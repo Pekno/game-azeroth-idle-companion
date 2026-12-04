@@ -1,0 +1,16 @@
+/* the « Honneur » tab of the character window: an opaque panel over the paper doll's area */
+.chonor{position:absolute;box-sizing:border-box;padding:8px 10px;overflow:hidden;background:rgba(5,5,7,.98);font-size:12px;line-height:1.35;color:#ffd100;text-shadow:0 1px 0 #000;display:flex;flex-direction:column;gap:3px}
+.chonor b{color:#fff}
+.chonor .hrank{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;font-size:13px;color:#fff}
+.chonor .hname{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chonor .hbadge{flex:none;display:flex}
+.chonor .hbadgeimg{image-rendering:pixelated}
+.chonor .hbar{position:relative;height:14px;flex:none;border:1px solid #3a3a3a}
+.chonor .hbar i{position:absolute;left:0;top:0;height:100%;background:#8a1f8a}
+.chonor .hbar span{position:absolute;left:0;right:0;top:0;text-align:center;font-size:11px;line-height:12px;color:#fff;text-shadow:0 1px 0 #000}
+.chonor .hnext{text-align:center;color:#c8c8c8;font-size:11px}
+.chonor .hsec{margin-top:4px}
+.chonor .csh{color:#fff;font-size:12px;margin-bottom:1px}
+.chonor .cs{font-size:11px;line-height:14px}
+.chonor .hreset{margin-top:auto;text-align:center;color:#c8c8c8;font-size:11px}
+.cframed .ftabs .cat.ftab{position:relative}
