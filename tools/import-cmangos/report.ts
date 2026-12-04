@@ -573,6 +573,21 @@ function craftingReport(r: BuildReport, world: World, L: string[]): void {
   L.push(`Buffs: ${c.buffs.items} consumables lay a timed aura, ${c.buffs.playable} the engine plays, ${c.buffs.unplayable} not (aura kinds: ${c.buffs.kinds.map(([k, n]) => `${k} ${n}`).join(', ')}; unmodeled: ${c.buffs.unmodeled.map(([k, n]) => `${k} x${n}`).join(', ') || 'none'}).`);
 }
 
+/** Classic's PvP (pvp.ts): what the world holds of it and what was left out, with the reasons. */
+function pvpReport(r: BuildReport, world: World, L: string[]): void {
+  const p = r.pvp;
+  const w = world.pvp;
+  if (!p || !w) return;
+  L.push('', '== PvP ==');
+  for (const b of p.battlegrounds) L.push(`  ${pad(b.name, 16)} map ${b.map}, area ${b.area}: ${b.graveyards} graveyards, ${b.nodes} bases, ${b.flags} flags, ${b.buffs} buffs; mark ${b.marks}`);
+  L.push(`Rank gear a quartermaster sells: ${w.rankGoods.length} (${p.rankByClass.map(([k, n]) => `${k} ${n}`).join(', ')}), by rank (Alliance / Horde): ${p.rankByRank.map((x) => `${x.rank}: ${x.alliance}/${x.horde}`).join(', ')}.`);
+  L.push(`Battleground factions' goods: ${p.goods.map((g) => `${g.faction} (${g.side}, ${g.vendor}) ${g.goods}${g.byRank.length ? ` [${g.byRank.map(([k, n]) => `${k}: ${n}`).join(', ')}]` : ''}`).join('; ')}.`);
+  L.push(`Mark of Honor turn-ins: ${w.turnIns.length} (${p.turnIns.map((t) => `${t.battleground} ${t.side} ${t.n}, ${t.repeatable} repeatable`).join('; ')}).`);
+  L.push(`Vendors and quest enders: ${p.vendors}; each one's side (a faction template's group, else its spawn map's creatures): ${p.sideRule.map((s) => `${s.vendor} by ${s.by}`).join('; ')}.`);
+  L.push('Left out:');
+  for (const x of p.leftOut) L.push(`  ${lpad(x.n, 4)}  ${x.why}${x.sample.length ? ` (${x.sample.join(', ')}${x.n > x.sample.length ? ', …' : ''})` : ''}`);
+}
+
 /** The loot rows' conditions (loot-conditions.ts): what became of each row that carried one, and what the folding left without a source. */
 function conditionsReport(r: BuildReport, world: World, L: string[]): void {
   const c = r.conditions;
@@ -631,6 +646,7 @@ export function formatReport(r: BuildReport, world: World): string {
     for (const [k, n] of Object.entries(r.skipped).sort((a, b) => b[1] - a[1])) L.push(`  ${lpad(n, 6)}  ${k}`);
   }
   conditionsReport(r, world, L);
+  pvpReport(r, world, L);
   flyerReport(world, L);
   peopleReport(r, world, L);
   factionReport(r, world, L);

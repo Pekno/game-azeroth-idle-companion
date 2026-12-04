@@ -31,6 +31,7 @@ import type { Table, Value } from './sql.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
+import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
 
 /*
  * CMaNGOS world tables → the world (src/content/types.ts World, written to src/content/world.json, every section filled
@@ -64,6 +65,8 @@ export const TABLES = [
   'dbscripts_on_event', 'dbscripts_on_creature_death', 'dbscripts_on_go_use', 'dbscripts_on_go_template_use', 'dbscripts_on_spell', 'dbscripts_on_relay', 'dbscripts_on_creature_movement',
   // The dungeons' bosses (dungeons.ts `dungeonEncounters`): the creature whose kill credits each of the client's encounters.
   'instance_encounters',
+  // Classic's PvP (pvp.ts): the battlegrounds' templates, their events and the objects that belong to each event.
+  'battleground_template', 'battleground_events', 'gameobject_battleground',
 ] as const;
 
 /* ---------- report data ---------- */
@@ -176,6 +179,8 @@ export interface BuildReport {
   tables: number;
   /** The loot rows' conditions: counted by what became of them (loot-conditions.ts). */
   conditions: ConditionsReport;
+  /** Classic's PvP section (pvp.ts): its counts and what was left out. */
+  pvp?: PvpReport;
   missingZones: number[];
   /** Faction templates treated as friendly (deduced from service NPCs, plus the config's). */
   friendlyFactions: number[];
@@ -367,6 +372,8 @@ export interface ImportClient {
   spells?: SpellClient & { effects: ClientTable; hasIcon: (name: string) => boolean };
   /** Talent.csv, TalentTab.csv and NumTalentsAtLevel.csv: the classes' talent trees (talents.ts). Absent, the world has none. */
   talentTables?: { talents: ClientTable; tabs: ClientTable; numTalents: ClientTable };
+  /** The battlegrounds' client tables (pvp.ts). Absent, the world has no `pvp` section. */
+  pvp?: PvpClient;
 }
 
 /** What the build is told besides the dump: the written boss lists (index.ts reads the folder) and how strict the bosses' check is. */
@@ -2035,6 +2042,12 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   const questOnly = new Set([...questExtra].filter((e) => !usedItems.has(e)));
   const newQuestItems = questOnly.size;
   for (const e of questExtra) usedItems.add(e);
+  // Classic's PvP (pvp.ts): the rank gear, the battleground factions' goods and the marks. Their items join the world last, and like
+  // crafting's they are no sample of what a hero finds, so the durability tables leave them out.
+  const pvpBuilt = client?.pvp ? buildPvp({ T, it, itemRows, factionNames: cfg.factions, client: client.pvp }) : null;
+  const pvpOnly = new Set((pvpBuilt?.items ?? []).filter((e) => !usedItems.has(e)));
+  for (const e of pvpOnly) usedItems.add(e);
+  if (pvpBuilt) report.pvp = pvpBuilt.report;
   report.quests!.newItems = newQuestItems;
   const craftOnly = new Set([...extraItems].filter((e) => !baseItems.has(e)));
 
@@ -2268,7 +2281,8 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     // The procedural items wear like what drops: a starting outfit's points aren't theirs to take after.
     objects: questObjects,
     hearthstone: hearthstoneOf(it, itemRows, T('spell_template')),
-    durability: buildDurability(client, Object.fromEntries(Object.entries(items).filter(([id]) => !outfitOnly.has(Number(id.slice(5))) && !craftOnly.has(Number(id.slice(5))) && !questOnly.has(Number(id.slice(5))))), report.items.procMissing),
+    durability: buildDurability(client, Object.fromEntries(Object.entries(items).filter(([id]) => !outfitOnly.has(Number(id.slice(5))) && !craftOnly.has(Number(id.slice(5))) && !questOnly.has(Number(id.slice(5))) && !pvpOnly.has(Number(id.slice(5))))), report.items.procMissing),
+    ...(pvpBuilt ? { pvp: pvpBuilt.pvp } : {}),
   };
   report.combat = combat.report;
   /* --- the loot conditions, folded for the world as it stands: its items and its kept quests (#168) --- */
