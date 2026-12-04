@@ -371,7 +371,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('guild') && ui.win === 'wGuild' && document.activeElement?.id !== 'gname' && !document.activeElement?.classList.contains('gnote')) renderWin(app, 'wGuild');
     // The raid tab's readiness follows who is online.
     if (ch.has('guild') && ui.win === 'wLfg' && ui.cat === 'raid') renderWin(app, 'wLfg');
-    if (ch.has('honor') && ui.win === 'wChar' && ui.charTab === 'honor') renderWin(app, 'wChar');
+    if (ch.has('honor') && ui.win === 'wChar') renderWin(app, 'wChar');
     if (ch.has('lootLog') && ui.win === 'wAdv' && ui.advTab === 'loot') renderWin(app, 'wAdv');
     if (ch.has('achievements') && ui.win === 'wAch') renderWin(app, 'wAch');
     if (ch.has('queue')) {
