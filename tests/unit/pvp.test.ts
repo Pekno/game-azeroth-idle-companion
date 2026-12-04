@@ -8,6 +8,9 @@ import { canPlay, otherSide, racesOfSide } from '../../src/sim/hero.ts';
 import { ghostSpeedK } from '../../src/sim/racial-world.ts';
 import { grayLevel } from '../../src/sim/levels.ts';
 import { honorable, isSkull, pvpChance, rollPvp, territory, territoryLabel, type PvpEnemy } from '../../src/sim/pvp.ts';
+import { buildParty, enemyUnits, HERO_ID } from '../../src/sim/combat-party.ts';
+import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
+import type { GuildMember, Mate } from '../../src/sim/types.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { ghostRunMs, rollTrack, suggestZone, stepSeen } from '../../src/sim/zone.ts';
@@ -395,5 +398,43 @@ describe('the save and the replay', () => {
     const fights = statOf(g, 'pvpFights');
     expect(fights).toBeGreaterThanOrEqual(0);
     expect(fingerprint(replay(init, g.journal, g.tick))).toBe(fingerprint(g));
+  });
+});
+
+describe('the JcJ Maîtrise of a PvP step', () => {
+  const mate = (name: string, over: Partial<Mate> = {}): Mate => ({ name, cls: 'Mage', race: 'humain', gender: 'm', role: 'dps', traits: [], known: [], hp: 1, mana: 1, ...over });
+  const setup = () => {
+    const g = hero(5, REDRIDGE, 30);
+    g.player.mastery = 80;
+    g.player.pvpMastery = 30;
+    const saved = { ...mate('Amie', { comp: true }), mastery: 20, pvpMastery: 90 } as unknown as GuildMember;
+    g.player.guild.members.push(saved);
+    const heroMate = g.group.find((m) => m.me)!;
+    const friend = mate('Amie', { comp: true });
+    const stranger = mate('Passant');
+    return { g, roster: [heroMate, friend, stranger] };
+  };
+
+  it('the hero, the partners and the enemies carry their JcJ value; a monster fight and a run keep the PvE one', () => {
+    const { g, roster } = setup();
+    const pvp = buildParty(g, null, { mates: roster, pvp: true });
+    expect(pvp.hero.mastery).toBe(30);
+    expect(pvp.party.find((u) => u.name === 'Amie')!.mastery).toBe(90);
+    expect(pvp.party.find((u) => u.name === 'Passant')!.mastery).toBe(pvpMasteryOf('Passant'));
+    for (const opts of [{}, { run: true }]) {
+      const pve = buildParty(g, null, { mates: roster, ...opts });
+      expect(pve.hero.mastery).toBe(80);
+      expect(pve.party.find((u) => u.name === 'Amie')!.mastery).toBe(20);
+      expect(pve.party.find((u) => u.name === 'Passant')!.mastery).toBe(masteryOf('Passant', []));
+    }
+    const foes = enemyUnits(g, [enemy({ name: 'Ganker' }), enemy({ name: 'Soigneur', role: 'heal' })]);
+    for (const u of foes.filter((x) => !x.id.includes("pet"))) expect(u.mastery).toBe(pvpMasteryOf(u.name));
+  });
+
+  it('a PvP step’s fight starts on the JcJ values', () => {
+    const { g } = setup();
+    pvpStep(g, [enemy()]);
+    runUntil(g, () => !!g.zone.fight?.pvp);
+    expect(g.zone.fight!.combat.units.get(HERO_ID)!.mastery).toBe(30);
   });
 });

@@ -279,7 +279,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   const z = g.zone;
   const L = g.player.level;
   const ordered = [...enemies].sort((a, b) => Number(b.role === 'heal') - Number(a.role === 'heal'));
-  const { party, units } = buildParty(g, null);
+  const { party, units } = buildParty(g, null, { pvp: true });
   const foes = enemyUnits(g, ordered);
   // A fall in the engine's opening blows (a ganker's first cast) waits until the fight exists.
   let live = false;
