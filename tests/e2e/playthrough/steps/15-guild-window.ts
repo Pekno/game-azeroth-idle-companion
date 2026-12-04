@@ -111,9 +111,10 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   });
   expect(inPane).toEqual({ top: true, bottom: true });
   // « Équipement », « Évaluation » (the mastery is hidden until evaluated: « ? » and the claim) and « Loyauté » read on one line, the word after the bar, inside the pane.
-  await expect(guildWin.locator('.gpane .pafter')).toHaveCount(2);
+  await expect(guildWin.locator('.gpane .pafter')).toHaveCount(3);
   await expect(guildWin.locator('.gpane')).toContainText('Évaluation');
-  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
+  await expect(guildWin.locator('.gpane .pstat', { hasText: 'Maîtrise JcJ' })).toHaveText(/Maîtrise JcJ\s*\?/);
   await expect(guildWin.locator('.gpane')).toContainText(/Dit d(e lui|’elle)-même : «/);
   const inside = await guildWin.locator('.gpane .pafter').first().evaluate((e) => e.getBoundingClientRect().right <= e.closest('.gpane')!.getBoundingClientRect().right);
   expect(inside).toBe(true);

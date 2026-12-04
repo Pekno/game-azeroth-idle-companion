@@ -137,7 +137,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   const trialPane = guildWin.locator('.gpane');
   await expect(trialPane).toContainText('À l’essai');
   await expect(trialPane).toContainText('Dit d’elle-même : «');
-  await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*\?/);
+  await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*\?/);
   await expect(guildWin.locator('[data-kick]')).toHaveText('Rejeter');
   await expect(trialRow.locator('.gev')).toHaveCount(0);
   await expect(trialRow.locator('.gevb')).toHaveCount(0);
@@ -151,12 +151,12 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(trialPane.locator('.pname .gev')).toHaveCount(1);
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-evaluating.png` });
-  await expect(trialPane).toContainText('en route avec toi 1,5 %/min · boss de donjon +10 % · boss de raid +20 %');
+  await expect(trialPane).toContainText('route 1,5 %/min · boss +10 % · raid +20 % · combat JcJ +10 %');
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-trial.png` });
   // 70 % of knowledge: the word in the list, a range of 15 in the pane (the number only at 100).
   await page.evaluate(() => { const g = (window as any).__ga.game; g.member('Ysolde').insight = 70; g.touch('guild'); });
-  await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise' })).toHaveText(/Maîtrise\s*(débutant|moyen|correct|bon|excellent) · \d+–\d+/);
+  await expect(trialPane.locator('.pstat', { hasText: 'Maîtrise JcE' })).toHaveText(/Maîtrise JcE\s*(débutant|moyen|correct|bon|excellent) · \d+–\d+/);
   await expect(trialRow.locator('.gl').nth(2)).toHaveText(/^(débutant|moyen|correct|bon|excellent)$/);
   await expect(trialRow.locator('.gevb')).toHaveAttribute('title', 'Évaluation : 70 %');
   await expect(guildWin.locator('[data-train]')).toHaveCount(0);
@@ -179,10 +179,10 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   if (await guildWin.locator('.grow.on').count()) await guildWin.locator('.grow.on').click();
   for (let i = 0; i < (await memberRows.count()); i++) {
     await memberRows.nth(i).click();
-    if (await guildWin.locator('[data-train]').count()) break;
+    if (await guildWin.locator('[data-train][data-kind="pve"]').count()) break;
     await expect(guildWin.locator('.qpb.off').first()).toHaveAttribute('title', /.+/);
   }
-  await guildWin.locator('[data-train]').click();
+  await guildWin.locator('[data-train][data-kind="pve"]').click();
   await expect(guildWin.locator(`.grow.train`)).toHaveCount(1);
   await expect(guildWin.locator('.grow.train')).toHaveAttribute('title', /En entraînement : \d+ min/);
   await expect(guildWin).toContainText('Entraînement : 1/');
