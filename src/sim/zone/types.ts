@@ -243,6 +243,8 @@ export interface ZoneState {
   travel: { to: string; auto?: boolean } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
+  /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (runtime, not saved). */
+  released: boolean;
   /** The hearthstone was used: the group goes back to the inn once the current fight is over. */
   hearth: boolean;
   /**

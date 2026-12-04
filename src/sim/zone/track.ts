@@ -199,6 +199,7 @@ export function createZone(g: Game): ZoneState {
     offer: null,
     travel: null,
     rezzed: false,
+    released: false,
     hearth: false,
     walk: 0,
     walked: 0,
