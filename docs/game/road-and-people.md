@@ -10,7 +10,7 @@ Part of the features' docs (docs/game.md).
   He has only his level and his gear, no bonus: a hero in a full green doll falls to him nearly always up to 50, 78 % of the time at 55 and about one time in two at 60.
   The road shows a step only three steps ahead, so a player who sees one in time can use the hearthstone before it.
   They go for the healer first, then whoever hurt them most, then the hero.
-  A win gives **no XP, coins or loot**: each enemy killed who isn't gray to the hero is an honorable kill (a statistic and the « JcJ » achievements, from An Honorable Kill to 5000); if the fight drags on for 90 s the survivors ride off and the step counts as won.
+  A win gives **no XP, coins or loot**: each enemy killed who isn't gray to the hero is an honorable kill (a statistic, the « JcJ » achievements, from An Honorable Kill to 5000, and **honor**: counted each week against a simulated realm for rank points and the 14 ranks, whose title shows before the name and in the « Honneur » tab of the character window, `docs/sim/honor.md`); if the fight drags on for 90 s the survivors ride off and the step counts as won.
   A death is the usual ghost run but, as in Classic, wears no equipment, and the step counts as passed (the players leave).
   The absence plays them like any step and its summary counts them.
 - Each zone has its rares: a rare killed stays away for its respawn (hours, the server's own timers); at 60 a rare met on a long outing's far step drops its table once, like any monster, and killing every rare of a zone completes its collection (a purse, and a gift of its faction's reputation).
