@@ -297,7 +297,7 @@ describe('a PvP fight', () => {
     expect(w.player.pvpMastery - bw).toBeCloseTo((CONFIG.mastery.growth.pvpFight * CONFIG.mastery.growth.wipe * (100 - bw)) / 50, 2);
   });
 
-  it('the payment does not touch the zone stream: another honor rate, the same draws', () => {
+  it('a bigger honor rate changes only the honor, not the fight’s draws', () => {
     const cfg = CONFIG.honor.kill as { perFactor: number };
     const saved = cfg.perFactor;
     const states: number[] = [];
