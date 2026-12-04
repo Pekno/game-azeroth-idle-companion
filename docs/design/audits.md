@@ -98,7 +98,7 @@ Each of these was corrected in the notes at the time; they matter because they w
 | 4 | Keep the Blackwing Lair, Ahn'Qiraj and Naxxramas walls? | Kept (6 Nov.); passed by guildmates' best-in-slot dungeon runs (10 Nov.); issue #14 |
 | 5 | The emissary's procedural blue | Decided: removed (v110) |
 | 6 | Exalted at ≈ 69 h? | Decided: shortened by dungeons rather than kept (v110) |
-| 7 | Should PvP pay anything? | Decided: yes, world PvP and battlegrounds, to plan (10 Nov.); issue #2 |
+| 7 | Should PvP pay anything? | Decided: yes, world PvP and battlegrounds, to plan (10 Nov.); designed on 4 Dec. as issue #1 and its sub-issues #237 to #245 |
 | 8 | Drop the thin-margin constraint of 51–60? | Decided: dropped, Classic's numbers (10 Nov.); issue #3 |
 | 9 | Does honest rolling lower the finder reputation? | Decided: verify first, then make computer-run characters ninja-loot less (10 Nov.); issue #4 |
 

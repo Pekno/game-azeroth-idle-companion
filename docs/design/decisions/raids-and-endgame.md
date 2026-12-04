@@ -77,6 +77,9 @@ Part of the design docs (docs/design.md).
   11 Nov 2026 (issue #32, to plan).
   « you'd use the calendar to plan guild event ».
   **Decided for the build, 30 Nov 2026 (issue #7, the Game Designer on the owner's behalf), a departure from Classic's client (Classic Era has no calendar), asked by the owner on 11 Nov 2026:** real dates (the player's local time), the minimap's clock left on game time (it only opens the calendar), a 3 h window with 10 min of lead, sign-ups by weekly budget (by tag) and loyalty from the name's hash (no stream, no mastery), an event gives no reward of its own, the raid is launched by hand as before (the prompt only offers it), the lockout is unchanged, one event a day, up to 4 weeks ahead. The dungeon night is deferred (with issue #4).
+  **Battleground nights, 4 Dec 2026 (issue #245, to build):** the calendar gets a battleground night, whose signed-up guildmates are online and queue with the hero; PvP-minded members sign up for these and PvE-minded ones for raids, each on their weekly budget.
+  A planned night whose time falls in an absence is played by the simulation, with a report: « resolved by the simulation alone with the report on how your guild performed for the event ».
+  The same for a raid night is issue #235 (to plan: it reverses « never a raid in absence » for planned nights only).
 - DKP: a guild member has priority over a stranger, even at 0 DKP.
   12 Nov 2026 (issue #79, built).
   « Give the guild member priority. »
