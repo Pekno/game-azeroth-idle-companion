@@ -27,7 +27,7 @@ const DAMAGE: ReadonlySet<RecordKind> = new Set<RecordKind>(['hit', 'crit', 'gla
 /**
  * The recap of the hero's death, read from the fight's own records (`log`, on with `combatLog`): the last `CONFIG.zone.death.recapMax`
  * blows taken. The hero's life is rebuilt backwards from 0 at the killing blow (a blow took `amount − over`, a heal gave back
- * `amount − over`), so a heal between two blows is counted. Null when the log holds no blow on the hero (a headless game keeps none).
+ * `amount`, its overheal apart), so a heal between two blows is counted. Null when the log holds no blow on the hero (a headless game keeps none).
  * No second damage computation: the records are only read.
  */
 export function deathRecap(fight: Fight, heroId: string): DeathRecap | null {
@@ -57,7 +57,7 @@ export function deathRecap(fight: Fight, heroId: string): DeathRecap | null {
         });
       }
       life = Math.min(max || Infinity, life + amount - over);
-    } else life = Math.max(0, life - (amount - over));
+    } else life = Math.max(0, life - amount);
     if (rows.length >= CONFIG.zone.death.recapMax) break;
   }
   return { max: Math.round(max), hits: rows.reverse() };
