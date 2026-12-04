@@ -34,6 +34,7 @@ import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, chea
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
+import { keepRecap } from '../death-recap.ts';
 import { startMourn } from './mourn.ts';
 
 const Z = CONFIG.zone;
@@ -198,6 +199,7 @@ export function fightStart(g: Game): void {
     mob, pvp: null, level, rank, shape: mob.shape ?? 'beast', name: mob.name, color: mob.color,
   };
   z.fight = zf;
+  g.deathRecap = null;
   zf.target = frontTarget(zf);
   // The names the combat log's ids stand for (the hero is « Toi »).
   const names = g.combat.names;
@@ -324,6 +326,7 @@ export function pvpFightStart(g: Game, enemies: readonly PvpEnemy[]): void {
   z.t = 0;
   z.mobX = Z.pace.mobStartX;
   z.fight = zf;
+  g.deathRecap = null;
   zf.target = frontTarget(zf);
   if (opening) zf.honor = opening;
   const names = g.combat.names;
@@ -415,6 +418,7 @@ export function frontTarget(f: ZoneFight): Mate | null {
 /** The fight is over (won or lost): its meters are the last fight's, and nobody keeps its rage. */
 export function closeFight(g: Game, f: ZoneFight): void {
   g.combat.fightMeters = new Map([...f.combat.units].map(([id, u]) => [id, u.meter]));
+  keepRecap(g, f.combat, HERO_ID);
   clearPower(f.units);
 }
 
