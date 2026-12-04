@@ -6,6 +6,7 @@ import type { DungeonDef, RaidDef } from './dungeons.ts';
 import type { ProfessionDef } from './gathering.ts';
 import type { ItemSetDef } from './item-sets.ts';
 import type { ObjectDef } from './monsters.ts';
+import type { WorldPvp } from './pvp.ts';
 import type { HeroStart, ReputationDef } from './races.ts';
 import type { WorldRacials } from './racials.ts';
 import type { ClassLevel, ClassSpells, CreatureDef, HunterPets, LevelStats, PetLevel, PetSpells, SpellDef, SpellGroupDef } from './spells.ts';
@@ -94,4 +95,6 @@ export interface World {
   racials?: WorldRacials;
   /** Classic's hunter pets: the families, their abilities and modifiers, the one growth (the importer's `hunterPets`). Optional until the import has run, as a bare test dump has none. */
   hunterPets?: HunterPets;
+  /** Classic's PvP: the two battlegrounds, the rank gear, the battleground factions and the Marks' quests (data only, the importer's `pvp`, issue #237). Optional until the import has run, as a bare test dump has none. */
+  pvp?: WorldPvp;
 }

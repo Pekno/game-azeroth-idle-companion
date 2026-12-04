@@ -39,6 +39,11 @@ Part of the design docs (docs/design.md).
   « Within 45 yd ».
 - The hunter pets' import carries Classic's 17 tameable families whole before their spec is written: each family's lines by rank, its Tamed Pet Passive modifiers, the one growth of creature 1, and `tame` on every tameable creature with what it teaches.
   4 Dec 2026 (issue #225, the owner's session that ran its `needs: local` step; the issue's design questions, taming or a choice, the stable, the partners' and old hunters' pets, are its spec's).
+- The PvP import brings what the dump holds and nothing the sim plays yet: one optional `pvp` section of the world (the two battlegrounds with their spots on the zone pictures, the rank gear its quartermasters sell, the Arathi Basin factions' goods, the Marks of Honor turn-ins), kept out of `reputations`, `factionGoods` and `turnIns` so no emissary, good or turn-in appears before its feature.
+  Its 432 items join `items` (their icons come with them) and stay out of the peers a piece of gear is weighed against (`peersOf`), so the import moves no roll and no upgrade; issue #243 decides when the PvP gear counts.
+  Left out and counted in the report, never filled by hand: Alterac Valley (issue #236), the 165 rank items no vendor of the dump sells, the tabards and six Defilers pieces no vendor sells, the one-mark quests nobody gives or takes, the old Warsong mark.
+  The Warsong Outriders and the Silverwing Sentinels have no vendor and no gear in the dump: what Warsong Gulch's reputation pays is issue #243's to decide.
+  4 Dec 2026 (issue #237, built).
   Why: no runner can read the dump, so whatever the spec picks must already be in the world; the data covers both a Classic taming and a simpler choice.
   Left out: the pet trainer's passives (Great Stamina, Natural Armor, the resistances), Cobra Reflexes (a modern client's Raptor ability no 1.12 creature carries), happiness and loyalty. The families' French names are typed from Classic's frFR, which no exported table holds.
 
