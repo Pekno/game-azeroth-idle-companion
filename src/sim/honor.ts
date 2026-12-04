@@ -1,10 +1,14 @@
 import { CONFIG } from './config.ts';
+import type { Game } from './game.ts';
+import { heroSide } from './loot-conditions.ts';
 import { fnv1a } from './rng.ts';
+import { weeksSince } from './rivals.ts';
+import { thousands } from './text.ts';
 import type { Player } from './types.ts';
 
 /*
  * Honor (issue #239): the pure formulas, from CMaNGOS's MaNGOS::Honor (the numbers and where each was read: config/honor.ts).
- * No Game here: the week's settle and the titles come in later steps.
+ * `settleWeek` is the one function that reads a Game: the weekly settle the `week` command runs.
  */
 
 const H = CONFIG.honor;
@@ -118,4 +122,61 @@ export function weekResult(
     standing: Math.min(H.realm.size, Math.max(1, Math.floor(share * H.realm.size + 0.5))),
     earned: rpEarned(points, floors),
   };
+}
+
+/**
+ * The weekly settle (the `week` command): `weekId` is the game's week (the raid lockout's, an ISO week or the headless number). The first id
+ * a hero sees is only taken; an id that is not later (or of another format) changes nothing. Later by n ≥ 1 weeks: the saved week is
+ * ranked against the realm and settled into the rank points, written to `last`, then the n − 1 weeks after it, which earned nothing, only
+ * decay. Returns the chat lines it said.
+ */
+export function settleWeek(g: Game, weekId: string): string[] {
+  const id = String(weekId).trim().slice(0, 40);
+  const h = g.player.honor;
+  if (!id) return [];
+  if (h.week === '') {
+    h.week = id;
+    g.touch('honor', 'save');
+    return [];
+  }
+  const n = weeksSince(h.week, id);
+  if (n < 1) return [];
+  const side = heroSide(g);
+  const said: string[] = [];
+  const say = (t: string): void => {
+    said.push(t);
+    g.say(t, 'gold');
+  };
+  const was = heroRank(g.player);
+  const res = weekResult(side, h.week, h.kills, h.points);
+  const before = h.rp;
+  h.rp = settleRp(before, res.earned);
+  const decay = decayOf(before);
+  h.last = { week: h.week, kills: h.kills, points: h.points, standing: res.standing, earned: Math.round(res.earned), decay, was };
+  const now = heroRank(g.player);
+  h.best = Math.max(h.best, now);
+  if (res.standing > 0) {
+    say(`Semaine terminée : ${thousands(h.points)} honneur, ${thousands(res.standing)}e du royaume.`);
+  } else if (h.kills > 0) {
+    say(`Pas assez de victoires honorables (${h.kills}/${H.minKills}) : aucun classement.`);
+  }
+  if (now > was) say(`Tu es maintenant ${rankTitle(side, now)}.`);
+  else if (now < was) say(now > 0 ? `Tu redescends : ${rankTitle(side, now)}.` : 'Tu redescends : tu perds ton grade.');
+  else if (now > 0 && res.standing > 0) say(`Tu restes ${rankTitle(side, now)}.`);
+  let lost = 0;
+  for (let k = 1; k < n && h.rp > 0; k++) {
+    const next = settleRp(h.rp, 0);
+    lost += h.rp - next;
+    h.rp = next;
+  }
+  if (n > 1 && lost > 0) {
+    say(`${n - 1} semaine${n > 2 ? 's' : ''} sans combattre : −${thousands(lost)} points de grade.`);
+    const after = heroRank(g.player);
+    if (after < now) say(after > 0 ? `Tu redescends : ${rankTitle(side, after)}.` : 'Tu redescends : tu perds ton grade.');
+  }
+  h.kills = 0;
+  h.points = 0;
+  h.week = id;
+  g.touch('honor', 'save', 'hud');
+  return said;
 }
