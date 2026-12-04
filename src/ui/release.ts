@@ -1,6 +1,7 @@
 import { $ } from './kit.ts';
 import { closeConfirm } from './confirm.ts';
-import { releaseView } from './release-model.ts';
+import { recapRows, releaseView } from './release-model.ts';
+import type { DeathRecap } from '../sim/death-recap.ts';
 import { mourning } from '../sim/zone.ts';
 import type { App } from './types.ts';
 
@@ -15,6 +16,45 @@ import type { App } from './types.ts';
 export const recapState = { open: false };
 
 let key = '';
+let shownRecap: DeathRecap | null = null;
+let paneKey = '';
+
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** The recap pane (#recapPop): stacked under the popup, opaque; open until closed or until the recap changes. */
+function syncRecapPane(app: App): void {
+  const g = app.game;
+  const el = $('recapPop');
+  if (g.deathRecap !== shownRecap) {
+    shownRecap = g.deathRecap;
+    recapState.open = false;
+  }
+  const r = g.deathRecap;
+  if (!recapState.open || !r) {
+    if (!el.hidden) {
+      el.hidden = true;
+      el.innerHTML = '';
+      paneKey = '';
+    }
+    return;
+  }
+  if (el.hidden || paneKey !== 'on') {
+    paneKey = 'on';
+    const cell = (t: string) => `<td title="${esc(t)}">${esc(t)}</td>`;
+    el.innerHTML =
+      `<div class="h">Récapitulatif de mort<button class="rcx" id="recapX" aria-label="Fermer">×</button></div>` +
+      `<table class="rct"><thead><tr><th>Il y a</th><th>Source</th><th>Sort</th><th>Dégâts</th><th>Vie</th></tr></thead><tbody>` +
+      recapRows(r).map((w) => `<tr${w.last ? ' class="last"' : ''}>${cell(w.ago)}${cell(w.source)}${cell(w.spell)}${cell(w.damage)}${cell(w.life)}</tr>`).join('') +
+      `</tbody></table>`;
+    $('recapX').onclick = () => {
+      recapState.open = false;
+    };
+  }
+  const rel = $('releasePop');
+  const top = rel.hidden ? 74 : rel.offsetTop + rel.offsetHeight + 6;
+  el.style.top = `${top}px`;
+  el.hidden = false;
+}
 
 /** Called every frame: shows, updates or hides the popup. */
 export function syncReleasePop(app: App): void {
@@ -29,6 +69,7 @@ export function syncReleasePop(app: App): void {
       key = '';
     }
     sc?.classList.remove('dim');
+    syncRecapPane(app);
     return;
   }
   const k = `${v.kind}|${v.line}|${v.canRecap}`;
@@ -48,4 +89,5 @@ export function syncReleasePop(app: App): void {
   const bar = document.getElementById('relbar');
   if (bar) bar.style.width = `${v.pct}%`;
   sc?.classList.add('dim');
+  syncRecapPane(app);
 }

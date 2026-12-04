@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
-import { releaseView } from '../../src/ui/release-model.ts';
+import { releaseView, recapRows } from '../../src/ui/release-model.ts';
 
 const D = CONFIG.zone.death;
 
@@ -27,5 +27,25 @@ describe('releaseView', () => {
     expect(v.line).toBe(`Anna te ressuscite… ${Math.ceil(D.rezCastMs / 2000)} s`);
     expect(v.pct).toBe(50);
     expect(v.kind).toBe('rez');
+  });
+});
+
+describe('recapRows', () => {
+  const r = {
+    max: 1200,
+    hits: [
+      { ago: 4000, by: 'Defias Thug', spell: '', amount: 120, over: 0, left: 900 },
+      { ago: 1000, by: 'Defias Thug', spell: 'Fireball', amount: 1100, over: 800, left: 0 },
+    ],
+  };
+  it('lists the newest first, marks the killing blow, names a white blow « Mêlée » and shows the overkill', () => {
+    const rows = recapRows(r);
+    expect(rows.map((w) => w.ago)).toEqual(['1 s', '4 s']);
+    expect(rows[0].last).toBe(true);
+    expect(rows[1].last).toBe(false);
+    expect(rows[1].spell).toBe('Mêlée');
+    expect(rows[0].damage).toContain('(+800)');
+    expect(rows[1].damage).toBe('-120');
+    expect(rows[1].life).toContain('900');
   });
 });

@@ -1,5 +1,7 @@
 import { CONFIG } from '../sim/config.ts';
 import type { mourning } from '../sim/zone.ts';
+import type { DeathRecap } from '../sim/death-recap.ts';
+import { thousands } from '../sim/text.ts';
 
 /*
  * The « Libérer l'esprit » popup's content as plain data (ui/release.ts draws it): the title, the line under it, the bar's fill
@@ -39,4 +41,30 @@ export function releaseView(m: ReturnType<typeof mourning>, recap: boolean): Rel
     canRecap: recap,
     kind: 'release',
   };
+}
+
+export interface RecapRow {
+  /** « Il y a » : seconds before the death. */
+  ago: string;
+  source: string;
+  spell: string;
+  damage: string;
+  life: string;
+  /** The killing blow. */
+  last: boolean;
+}
+
+/** The recap's rows, newest first (the sim keeps them oldest first); the killing blow is marked. */
+export function recapRows(r: DeathRecap): RecapRow[] {
+  const n = r.hits.length;
+  return r.hits
+    .map((h, i) => ({
+      ago: `${Math.round(h.ago / 1000)} s`,
+      source: h.by,
+      spell: h.spell || 'Mêlée',
+      damage: `-${thousands(h.amount)}${h.over > 0 ? ` (+${thousands(h.over)})` : ''}`,
+      life: `${thousands(h.left)} / ${thousands(r.max)}`,
+      last: i === n - 1,
+    }))
+    .reverse();
 }
