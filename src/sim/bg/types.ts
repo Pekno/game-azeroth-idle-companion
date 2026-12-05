@@ -32,6 +32,11 @@ export interface BgPlayer extends PvpEnemy {
   target: string | null;
   /** The match time of his last choice. */
   pickedAt: number;
+  /** Killing blows, deaths, bases assaulted and defended in this match (counters only, no draw). */
+  kills: number;
+  deaths: number;
+  assaults: number;
+  defends: number;
 }
 
 /** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
@@ -43,6 +48,8 @@ export interface BgPlace {
   kind: 'base' | 'start';
   /** The graveyard of the place (a start's own, a base's follows its holder unless the data gives it a side), or null. */
   graveyard: { id: number; side?: PvpSide } | null;
+  /** The place on the battleground's picture (the data's `PvpSpot.map`, 0..1 from its left and top). */
+  map: [number, number];
 }
 
 /** The fight at one place (sim/bg/fights.ts): the engine's own fight, advanced with the map. */
@@ -114,6 +121,11 @@ export interface Match {
   bonus: number;
   /** The reputation ticks paid to the hero so far (one for each `rep.arathi.everyScore` of his side's resources, sim/bg/rewards.ts). */
   repTicks: number;
+  /** The honor points and kills the hero has been paid in this match. */
+  honorPts: number;
+  honorKills: number;
+  /** A side's score has reached `arathi.nearWin` (`bgNear` emitted once). */
+  near: Record<PvpSide, boolean>;
 }
 
 /** One battleground's rules, as data and functions: the engine knows none. */
@@ -138,6 +150,21 @@ export interface MatchView {
   hero: PvpSide;
   score: Record<PvpSide, number>;
   winner: PvpSide | null;
-  players: ReadonlyArray<{ name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean }>;
+  places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start'; map: [number, number] }>;
+  order: { place: string; attack: boolean } | null;
+  /** Ms until the gates open (0 once open). */
+  prepLeft: number;
+  /** Ms until the graveyards' next wave (0 before the gates open). */
+  nextWave: number;
+  honorPts: number;
+  honorKills: number;
+  players: ReadonlyArray<{
+    name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean;
+    cls: string; level: number; guild: boolean; kills: number; deaths: number; assaults: number; defends: number;
+    /** Map fractions: his place's, or the point on the line to `to` by the share of the walk done. */
+    pos: [number, number];
+    /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */
+    rise: string | null;
+  }>;
   bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
 }

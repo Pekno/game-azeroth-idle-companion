@@ -27,7 +27,7 @@
  * - `officers` (the world, #243): where each Arathi Basin faction's goods are sold, the zone (« Arathi Highlands ») whose emissary holds them.
  *   The three groups above are the planner's recall of mangos-classic, NOT re-read from its source.
  * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
- *   resources wins; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
+ *   resources wins; `nearWin` (the spec's reading, not re-read from the core): the score at which `bgNear` warns that a side is close; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
  */
 export const bg = {
   brackets: [[20, 29], [30, 39], [40, 49], [50, 59], [60, 60]] as ReadonlyArray<readonly [number, number]>,
@@ -50,6 +50,7 @@ export const bg = {
     captureMs: 10_000,
     contestMs: 60_000,
     win: 2000,
+    nearWin: 1800,
     tick: [[12_000, 10], [9000, 10], [6000, 10], [3000, 10], [1000, 30]] as ReadonlyArray<readonly [number, number]>,
   },
 } as const;

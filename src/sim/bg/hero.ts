@@ -3,7 +3,7 @@ import type { Game } from '../game.ts';
 import { changeRenown } from '../guild.ts';
 import { stat } from '../stats.ts';
 import { zoneReset } from '../zone.ts';
-import { orderTo, matchStep } from './engine.ts';
+import { orderTo, matchStep, matchView } from './engine.ts';
 import { scorePaid } from './honor.ts';
 import { marksPaid, repPaid } from './rewards.ts';
 import type { Match } from './types.ts';
@@ -31,7 +31,7 @@ export function bgEnd(g: Game, match: Match, quit: boolean): void {
   const won = !quit && match.winner === match.hero;
   if (won) stat(g, 'bgWins');
   const other = match.hero === 'alliance' ? 'horde' : 'alliance';
-  g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]] });
+  g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]], view: matchView(match) });
   if (!quit) g.player.bg.deserterMs = 0;
   // The guild's Renommée: a win or a desertion counts only with enough titularised members on the hero's team (a loss pays nothing).
   const seats = match.players.filter((p) => p.guild && p.team === match.hero && g.member(p.name) && !g.member(p.name)!.trial).length;

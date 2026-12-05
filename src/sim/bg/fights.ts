@@ -81,6 +81,7 @@ function seatNext(g: Game, match: Match, bf: BgFight, side: PvpSide): void {
 }
 
 function die(g: Game, match: Match, p: BgPlayer): void {
+  p.deaths++;
   p.state = 'dead';
   p.hp = 0;
   p.mana = 0;
@@ -109,10 +110,12 @@ function begin(g: Game, match: Match, place: string): void {
   const theirs = unitsOf(g, match, bf, pick(match.hero === 'alliance' ? 'horde' : 'alliance'));
   const early: BgPlayer[] = [];
   let live = false;
-  const fell = (u: Unit): void => {
+  const fell = (u: Unit, by?: Unit | null): void => {
     if (u.kind === 'pet') return;
     const p = ownerOf(bf, u);
     if (!p) return;
+    const killer = by ? ownerOf(bf, by) : undefined;
+    if (killer && killer !== p) killer.kills++;
     die(g, match, p);
     killPaid(g, match, bf, p);
     if (live) seatNext(g, match, bf, p.team);
@@ -169,7 +172,7 @@ export function fightsStep(g: Game, match: Match): void {
 }
 
 /** The graveyard a dead player is raised at: the nearest his side holds, else his start's. */
-function graveyardFor(match: Match, p: BgPlayer): BgPlace {
+export function graveyardFor(match: Match, p: BgPlayer): BgPlace {
   const from = placeById(match, p.place);
   const own = match.places.filter((pl) => pl.graveyard && match.rules.graveyardSide(match, pl) === p.team);
   const start = placeById(match, `start:${p.team}`);

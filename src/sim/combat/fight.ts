@@ -208,7 +208,7 @@ class FightImpl implements Fight {
   private standing = new Map<string, SpellDef>();
   private heap = new Heap();
   private evSeq = 0;
-  private onFall?: (u: Unit) => void;
+  private onFall?: (u: Unit, by?: Unit | null) => void;
   private onAdd?: (u: Unit) => void;
   onReinforce?: (fleer: Unit, n: number) => void;
   private onBlow?: (by: Unit, to: Unit) => void;
@@ -1730,7 +1730,7 @@ class FightImpl implements Fight {
       this.onKill?.(u, by && this.credit(by));
       // A raid encounter's script hears every foe's death before the fight is judged won (a death that summons keeps it going).
       this.encounter?.script.onDeath?.(this, u, by);
-    } else this.onFall?.(u);
+    } else this.onFall?.(u, by && this.credit(by));
     // (A side's pets do not hold it up, on either side: an enemy's pet with its owner dead is no fight.)
     if (!this.foes.some((f) => f.alive && f.kind !== 'pet')) this.over = 'win';
     else if (!this.party.some((p) => p.alive && p.kind !== 'pet')) this.over = 'wipe';
