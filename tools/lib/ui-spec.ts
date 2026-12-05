@@ -605,6 +605,11 @@ const LFGD: Record<string, FrameSlice> = {
   'lfgd:coin': { file: 'icons/inv_misc_coin_02.png', rect: [5, 5, 54, 54], size: 10, colors: 16, crop: 0, transparent: false, areas: {} },
 };
 
+/** The 14 honor ranks' badges (Interface/PvPRankBadges/PvPRank01…14, 32×32 each), at the 16 units the client's honor frame draws them (18 screen pixels). */
+const PVP_RANKS: Record<string, FrameSlice> = Object.fromEntries(
+  Array.from({ length: 14 }, (_, i) => [`pvpRank:${i + 1}`, { ...piece(`pvprankbadges/pvprank${String(i + 1).padStart(2, '0')}.png`, [0, 0, 32, 32], 16), size: 6 }]),
+);
+
 /**
  * The guild calendar's grid (ui/calendar.ts), in the client's Calendar textures, each 15 pixels wide (a day cell's width at
  * FRAME_K): the day's parchment (CalendarBackground's four 90-texel tiles, which the client varies from day to day), the
@@ -1045,6 +1050,8 @@ export const DEFAULT_UI: UiSpec = {
     readyWait: sticker('raidframe/readycheck-waiting.png'),
     // The dungeon ready dialog's background, role icons and reward ring (LFGD above).
     ...LFGD,
+    // The honor ranks' badges, beside the rank's name on the character window's « Honneur » tab (PVP_RANKS above).
+    ...PVP_RANKS,
     // The guild calendar's day cells, weekday strips, today's frame, the picked day's glow and the raids' pictures (CAL above).
     ...CAL,
     // The group loot frame's (and the proposal's) gold trimmings, its item slot, and its timer: the skills bar,

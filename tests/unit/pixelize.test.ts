@@ -528,12 +528,13 @@ describe('quest log', () => {
     // size, the bars stretched along a row are a few pixels tall, the durability figure is a HUD badge (18 pixels wide),
     // the cursor is about the game's (12 pixels wide, its fingertip at the top left), and the minimap's clock plate is at
     // the minimap's density (2 texture pixels a pixel).
+    // The honor ranks' badges are the 16 units of the client's honor frame (6 pixels from a 32-pixel texture).
     const W_ = DEFAULT_UI.widgets;
     const GLUE_FINE = ['gluePanelButton', 'gluePanelButtonDown', 'gluePanelButtonOff', 'gluePanelButtonHi', 'glueBigButton', 'glueBigButtonDown', 'glueBigButtonHi', 'glueBigButtonGlow', 'glueEditBox'];
     const FINE = ['dialogHeader', 'dropDown', 'inputBox', 'barBorder', ...GLUE_FINE];
     const OWN = ['checkBox', 'checkBoxCheck', 'checkBoxCheckOff', 'checkBoxHighlight', 'slotHighlight', 'slotChecked', 'debuffBorder', 'comboShine', 'stanceBarMiddle', 'stanceBarEnds', 'stanceWell', 'lfgPortrait', 'guildPortrait', 'lootSkull', 'rowHighlight', 'readyYes', 'readyWait', 'barFill', 'durabilityFigure', 'cursor', 'minimapClock', 'minimapBorder', 'bagSlotEmpty', 'glueCheckBox', 'glueCheckBoxCheck', 'glueCheckBoxDown', 'glueCheckBoxHi', 'charSelectHi', 'wowLogo', 'glueTooltipBg', 'menuBg', 'menuHighlight'];
     for (const [id, s] of [...Object.entries(Q), ...Object.entries(W_)]) {
-      if (!s.file.startsWith('icons/') && !OWN.includes(id) && !id.startsWith('slot:') && !id.startsWith('achf:') && !id.startsWith('lfgd:') && !id.startsWith('cal:')) expect(s.size! * (FINE.includes(id) ? 4 : 3), id).toBe(s.rect[2]);
+      if (!s.file.startsWith('icons/') && !OWN.includes(id) && !id.startsWith('slot:') && !id.startsWith('achf:') && !id.startsWith('lfgd:') && !id.startsWith('cal:') && !id.startsWith('pvpRank:')) expect(s.size! * (FINE.includes(id) ? 4 : 3), id).toBe(s.rect[2]);
     }
     // The guild calendar's pieces are stretched over a day cell: each is a cell's width (15 pixels), whatever its texture's.
     const cal = Object.entries(W_).filter(([id]) => id.startsWith('cal:'));

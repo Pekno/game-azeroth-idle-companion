@@ -4,8 +4,8 @@ import { CONFIG } from '../../src/sim/config.ts';
 
 /*
  * The « Honneur » tab of the character window and the rank's title: a hero with his honor set through window.__ga (rank 4 mid-week, then
- * no rank at 9 kills, then rank 10), the rows' texts, no cell sticking out of its panel, the window's box the same on both tabs, no badge
- * <img> while the client's picture is absent (`hasArt`; the (local) badge step turns this into « a badge »), a later `week` command's settle
+ * no rank at 9 kills, then rank 10), the rows' texts, no cell sticking out of its panel, the window's box the same on both tabs, the rank's
+ * badge beside its name (none without a rank), a later `week` command's settle
  * line in the chat and « Semaine dernière », and the title on the hero's plate. Screenshots at 1152 and 1512 wide.
  */
 
@@ -69,8 +69,8 @@ for (const width of [1152, 1512]) {
     await expect(win.locator('.csprite')).toHaveCount(0);
     expect(await cellsFit(page)).toEqual([]);
     expect(await box(page)).toEqual(dollBox);
-    // No badge until the client's pictures are mapped (step 11): no <img>, no hole.
-    await expect(panel.locator('.hbadge')).toHaveCount(0);
+    // The rank's badge, the client's own, beside its name.
+    await expect(panel.locator('.hbadge img')).toBeVisible();
     await page.screenshot({ path: `${SHOTS}/40-honor-rank4-${width}.png` });
 
     // No rank, 9 kills.
@@ -78,6 +78,7 @@ for (const width of [1152, 1512]) {
     await expect(panel.locator('.hname')).toHaveText('Aucun grade');
     await expect(panel).toContainText('9/15');
     await expect(panel).toContainText('15 victoires requises');
+    await expect(panel.locator('.hbadge')).toHaveCount(0);
     expect(await cellsFit(page)).toEqual([]);
     expect(await box(page)).toEqual(dollBox);
     await page.screenshot({ path: `${SHOTS}/41-honor-norank-${width}.png` });
