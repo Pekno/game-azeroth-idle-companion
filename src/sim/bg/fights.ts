@@ -152,7 +152,8 @@ function begin(g: Game, match: Match, place: string): void {
     const p = ownerOf(bf, u);
     if (!p) return;
     const killer = by ? ownerOf(bf, by) : undefined;
-    if (killer && killer !== p) killer.kills++;
+    // A kill of a teammate (a charmed player, a reflected blow) is no kill.
+    if (killer && killer.team !== p.team) killer.kills++;
     die(g, match, p);
     killPaid(g, match, bf, p);
     if (!live) early.push(p);
