@@ -45,7 +45,9 @@ export type RecruitSortCol = 'name' | 'cls' | 'level' | 'gs';
 export type RecruitSort = SortState<RecruitSortCol>;
 
 export interface UiState {
-  cat: 'dj' | 'raid';
+  cat: 'dj' | 'raid' | 'bg';
+  /** The battleground the finder's third tab has selected (its id; '' for the first). */
+  bgSel: string;
   type: 'random' | 'specific';
   roles: Set<Role>;
   /** Selected dungeon ids for "Donjons spécifiques". */

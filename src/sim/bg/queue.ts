@@ -8,6 +8,7 @@ import { createMatch } from './engine.ts';
 import { bgEnd } from './hero.ts';
 import { bracketOf, rollTeams, type GuildSeat } from './roster.ts';
 import { RULES } from './rules.ts';
+import type { GuildMember } from '../types.ts';
 
 /*
  * The battleground's queue, as the dungeon's: a command, a wait while the hero quests (CONFIG.bg.queue.waitMs, game time), then the match starts
@@ -75,11 +76,17 @@ export function bgQuit(g: Game): boolean {
 /** The hero is on the road, alive, with no fight under way (the zone keeps its last fight's record after it, so the phase says). */
 const free = (g: Game): boolean => g.mode === 'zone' && g.group[0]!.hp > 0 && !['come', 'fight', 'die', 'dead', 'mourn', 'fallen'].includes(g.zone.phase);
 
-/** The guild members who come: free, in the hero's bracket (their level now), at most the team less the hero, shuffled on `rng.bg`. */
-function guildSeats(g: Game, maxPlayers: number): GuildSeat[] {
+/** The guild members who could come: free, in the hero's bracket (their level now), none seated elsewhere (founded guild only). */
+export function guildCandidates(g: Game): GuildMember[] {
   if (!g.player.guild.founded) return [];
   const [lo, hi] = B.brackets[bracketOf(g.player.level)]!;
-  const ok = g.members.filter((m) => available(m) && !seated(g, m.name) && m.level >= lo && m.level <= hi);
+  return g.members.filter((m) => available(m) && !seated(g, m.name) && m.level >= lo && m.level <= hi);
+}
+
+/** The guild members who come: the candidates, at most the team less the hero, shuffled on `rng.bg`. */
+function guildSeats(g: Game, maxPlayers: number): GuildSeat[] {
+  if (!g.player.guild.founded) return [];
+  const ok = guildCandidates(g);
   return g.rng.bg.shuffle(ok).slice(0, maxPlayers - 1).map((m) => ({ name: m.name, race: m.race, cls: m.cls, gender: m.gender, role: m.role === 'heal' ? 'heal' : 'dps', level: m.level }));
 }
 

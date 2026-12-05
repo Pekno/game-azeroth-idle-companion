@@ -95,6 +95,7 @@ const ctx = (id: string) => $<HTMLCanvasElement>(id).getContext('2d')!;
 export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh = false, offline: OfflineReport | null = null, heroId = '', onLogout: () => void = () => undefined): App {
   const ui: UiState = {
     cat: 'dj',
+    bgSel: '',
     type: 'random',
     roles: new Set([game.hero.role]),
     sel: new Set(),
@@ -374,6 +375,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('honor') && ui.win === 'wChar') renderWin(app, 'wChar');
     if (ch.has('lootLog') && ui.win === 'wAdv' && ui.advTab === 'loot') renderWin(app, 'wAdv');
     if (ch.has('achievements') && ui.win === 'wAch') renderWin(app, 'wAch');
+    if (ch.has('bg') && ui.win === 'wLfg') renderWin(app, 'wLfg');
     if (ch.has('queue')) {
       renderQueueIndicator(app);
       if (ui.win === 'wLfg') renderWin(app, 'wLfg');
@@ -808,6 +810,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       syncReleasePop(app);
       if (game.queue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
+      if (ui.win === 'wLfg' && ui.cat === 'bg' && game.player.bg.deserterMs > 0) renderWin(app, 'wLfg');
     }
     requestAnimationFrame(frame);
   }
