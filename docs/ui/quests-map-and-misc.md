@@ -100,3 +100,5 @@ Part of the UI and rendering docs (docs/ui.md).
   The tight lists (column heads, the guild roster) take the client's small size, 10 and 11 px, as the game does; Skurri's figures are old-style (3, 4, 5, 7 and 9 descend, 6 and 8 rise), the reason the fight numbers are laid as text over the scene rather than drawn in a pixel font.
   A long item name in the loot window and in the group rolls wraps on two lines, as in the game, instead of being cut.
   One weight each and no italics: `font-synthesis:none` on the body, so a `font-weight` or `font-style` left in a rule changes nothing in them.
+
+- **The battleground proposal** (`ui/queue-indicator.ts` `showBgProposal`, #241): the same dialog as the dungeon's (`.prop.pready.lfgd`), with the battleground's zone map as its picture, no role row, « Entrer » and « Quitter la file ». The dungeon's proposal shows first when both are up. In a match the M key, the micro-button and the minimap's click toggle the battleground's map window instead of the world map (`docs/ui/battleground.md`).
