@@ -4,6 +4,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import type { Game } from '../../src/sim/game.ts';
 import { changeRenown, guildKind, guildLean, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
 import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
+import { renownCard } from '../../src/ui/profile.ts';
 import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
 
 /* The guild's lean (0 all JcE, 1 all JcJ), its word and the pay factors it gives the Renommée. */
@@ -162,5 +163,20 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
     const mean = (r: { names: string[] }, k: 'pve' | 'pvp'): number => r.names.reduce((a, n) => a + score(n, k), 0) / r.names.length;
     expect(mean(pvp, 'pvp')).toBeGreaterThanOrEqual(mean(pve, 'pvp'));
     expect(mean(pve, 'pve')).toBeGreaterThanOrEqual(mean(pvp, 'pve'));
+  });
+});
+
+describe('the guild card', () => {
+  it('reads the orientation and the pay of an all-JcE guild', () => {
+    const html = renownCard(guildOf('pve', 'pve'));
+    expect(html).toContain('Orientation : <b>JcE</b>');
+    expect(html).toContain('+5 par bataille');
+    expect(html).not.toMatch(/\d %/);
+  });
+  it('reads « hybride » and the full dungeon pay of an even guild', () => {
+    const html = renownCard(guildOf('hybrid', 'hybrid'));
+    expect(html).toContain('hybride');
+    expect(html).toContain('+10 par donjon');
+    expect(html).not.toMatch(/\d %/);
   });
 });
