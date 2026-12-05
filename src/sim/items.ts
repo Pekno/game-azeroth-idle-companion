@@ -173,13 +173,7 @@ function peersOf(content: Content): Map<string, Item[]> {
   let idx = peerIndex.get(content);
   if (idx) return idx;
   idx = new Map();
-  // The PvP gear (the world's `pvp` section, issue #237) is in `items` and nobody can get it yet: it stays out of the peers,
-  // or a piece's worth would be read against gear no source gives. Issue #243 decides when it joins them.
-  const pvp = new Set<string>();
-  for (const g of content.pvp?.rankGoods ?? []) pvp.add(g.item);
-  for (const f of Object.values(content.pvp?.factions ?? {})) for (const g of f.goods) pvp.add(g.item);
-  for (const [id, it] of Object.entries(content.items)) {
-    if (pvp.has(id)) continue;
+  for (const it of Object.values(content.items)) {
     if (!it.slot || isCosmetic(it) || it.quality === 'gray' || it.quality === 'white' && !it.stats.length) continue;
     const k = peerGroup(it);
     if (!idx.has(k)) idx.set(k, []);
