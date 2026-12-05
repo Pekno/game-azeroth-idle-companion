@@ -1,0 +1,240 @@
+import { test, expect, type Page } from '@playwright/test';
+import { watchErrors, boot, bgSave, inZone, setSpeed, SHOTS, screenBoxes, enterWorld, closeOpen } from './playthrough/fixture.ts';
+
+/*
+ * The battleground (#241) at ×8, seeded: the finder's tab, the queue (the eye and its pill), the proposal, the map window with an order,
+ * a base assaulted, the hero in a fight, the score board at the end, the way back to the road; a reload mid-match (the deserter); a level
+ * 19 save. Each screenshot is taken at a 1152 and at a 1512 px wide screen, and the windows' layout is checked at both.
+ */
+
+test.use({ actionTimeout: 30_000 });
+const VIEWS = [{ w: 1152, vp: { width: 1280, height: 720 } }, { w: 1512, vp: { width: 1680, height: 720 } }];
+const OTHERS = ['#party', '#chat', '#buffs', '#tracker', '.mini', '#bbar'];
+
+type Box = [string, number, number, number, number];
+const hit = (a: Box, b: Box) => a[1] < b[1] + b[3] && b[1] < a[1] + a[3] && a[2] < b[2] + b[4] && b[2] < a[2] + a[4];
+
+/** A window's boxes that overlap none of the others', as the screen's own pixels; `what` names the failures. */
+async function clear(page: Page, sel: string, others: string[]): Promise<string[]> {
+  const mine = await screenBoxes(page, sel);
+  const out: string[] = [];
+  for (const o of others) for (const b of await screenBoxes(page, o)) {
+    if (!b[3] || !b[4]) continue;
+    for (const m of mine) if (hit(m, b)) out.push(`${sel} over ${o}`);
+  }
+  return out;
+}
+
+/** The map window's layout at the current width: inside the screen, over none of the HUD. */
+async function mapFits(page: Page, withScore = false): Promise<void> {
+  const [box] = await screenBoxes(page, '#wBg');
+  const scr = await page.evaluate(() => { const e = document.getElementById('screen')!; return { w: e.offsetWidth, h: e.offsetHeight }; });
+  expect(box, '#wBg is shown').toBeTruthy();
+  expect(box[1]).toBeGreaterThanOrEqual(-1);
+  expect(box[2]).toBeGreaterThanOrEqual(-1);
+  expect(box[1] + box[3]).toBeLessThanOrEqual(scr.w + 1);
+  expect(box[2] + box[4]).toBeLessThanOrEqual(scr.h + 1);
+  expect(await clear(page, '#wBg', OTHERS)).toEqual([]);
+  if (withScore) expect(await clear(page, '#bgScore', ['#wBg', '#buffs'])).toEqual([]);
+}
+
+/** A screenshot at each width, the callback run at each (the viewport is put back at the first). */
+async function shoot(page: Page, name: string, check?: () => Promise<void>): Promise<void> {
+  for (const v of [...VIEWS].reverse()) {
+    await page.setViewportSize(v.vp);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => document.getElementById('screen')!.offsetWidth)).toBe(v.w);
+    if (check) await check();
+    await page.screenshot({ path: `${SHOTS}/bg-${name}-${v.w}.png` });
+  }
+  await page.setViewportSize(VIEWS[0].vp);
+  await page.waitForTimeout(300);
+}
+
+const mode = (page: Page) => page.evaluate(() => (window as any).__ga.game.mode as string);
+const labelsApart = (page: Page) =>
+  page.evaluate(() => {
+    const rs = [...document.querySelectorAll('#wBg .bml')].map((e) => e.getBoundingClientRect());
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+      const a = rs[i], b = rs[j];
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) return [i, j];
+    }
+    return null;
+  });
+const dotsAt = (page: Page) => page.evaluate(() => [...document.querySelectorAll('#wBg .bmdot')].map((e) => `${(e as HTMLElement).title}@${(e as HTMLElement).style.left},${(e as HTMLElement).style.top}`).join('|'));
+
+test('a battleground: the tab, the queue, the proposal, the map and its order, a base assaulted, a fight, the score board, the road again', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': bgSave() }, '?seed=7');
+  await inZone(page);
+  // Out of the inn and on the road before the queue (a match starts when the hero is free).
+  await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
+  await setSpeed(page, 8);
+
+  // The tab, then the queue: the eye and its pill.
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await expect(lfg).toContainText('Arathi Basin');
+  await expect(lfg.locator('#find')).toContainText('Rejoindre la file');
+  await page.mouse.move(5, 5);
+  await shoot(page, '1-tab');
+  await lfg.locator('#find').click();
+  await expect(page.locator('#qbtn')).toBeVisible();
+  await expect(page.locator('#qpill')).toContainText('Arathi Basin');
+  await expect(lfg.locator('#find')).toContainText('Quitter la file');
+  await closeOpen(page);
+  await expect(lfg).toBeHidden();
+
+  // The wait shortened: the proposal.
+  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
+  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#veil')).toContainText('Ton champ de bataille est prêt');
+  await setSpeed(page, 0);
+  await shoot(page, '2-proposal');
+  await setSpeed(page, 8);
+  await page.locator('#pin').click();
+
+  // The map, during the preparation: the score lines' third line (the countdown).
+  const map = page.locator('#wBg');
+  await expect(map).toBeVisible({ timeout: 60_000 });
+  expect(await mode(page)).toBe('bg');
+  await setSpeed(page, 0);
+  await expect(page.locator('#bgScore .bgsl.prep')).toBeVisible();
+  await expect(page.locator('#bgScore .bgsl')).toHaveCount(3);
+  await expect(map.locator('.bmbase')).toHaveCount(5);
+  await shoot(page, '3-prep', () => mapFits(page, true));
+
+  // A click on a base: the gold ring, the dashed line, « Ordre : attaquer … ».
+  await map.locator('.bmbase', { hasText: 'Gold Mine' }).locator('.bmname').click();
+  await expect(map.locator('.bmbase.ord')).toHaveCount(1);
+  await expect(map.locator('.bml1')).toContainText(/Ordre : (attaquer|défendre) /);
+  await expect(map.locator('svg.bmord line')).toHaveCount(1);
+  expect(await map.locator('.bml1').textContent()).toMatch(/^Ordre : attaquer /);
+  await expect(map.locator('[data-bgmap-cancel]')).toBeEnabled();
+  expect(await labelsApart(page)).toBeNull();
+  await page.mouse.move(5, 5);
+  await shoot(page, '4-order', () => mapFits(page, true));
+
+  // The gates open; until a base is assaulted (its bar visible).
+  await setSpeed(page, 8);
+  const d0 = await dotsAt(page);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.match?.open === true), { timeout: 240_000, intervals: [200] }).toBe(true);
+  await expect(map.locator('.bmbar').first()).toBeVisible({ timeout: 240_000 });
+  await page.waitForTimeout(3000);
+  expect(await dotsAt(page)).not.toBe(d0);
+  expect(await labelsApart(page)).toBeNull();
+  await setSpeed(page, 1);
+  await shoot(page, '5-assault', () => mapFits(page, true));
+
+  // The hero in a fight, the window open: the target frame is visible.
+  await setSpeed(page, 8);
+  await expect.poll(() => page.evaluate(() => !!(window as any).__ga.game.match?.fights.some((f: any) => f.scene)), { timeout: 300_000, intervals: [50] }).toBe(true);
+  await setSpeed(page, 1);
+  await expect(page.locator('#target')).toBeVisible();
+  await shoot(page, '6-fight', async () => {
+    await mapFits(page, true);
+    expect(await clear(page, '#wBg', ['#target', '#party', '#buffs'])).toEqual([]);
+  });
+
+  // The order cancelled; the scores during the match, then closed.
+  await map.locator('[data-bgmap-cancel]').click();
+  await expect(map.locator('.bml1')).not.toContainText('Ordre');
+  await expect(map.locator('[data-bgmap-cancel]')).toBeDisabled();
+  await setSpeed(page, 0);
+  await map.locator('[data-bgmap-scores]').click();
+  const board = page.locator('#veil .bgsb');
+  await expect(board).toBeVisible();
+  await expect(board).toContainText('Arathi Basin');
+  await expect(board.locator('#bgsclose')).toHaveText('Fermer');
+  await page.locator('#bgsclose').click();
+  await expect(board).toBeHidden();
+
+  // The match to its end, no order given at the end: the board.
+  await setSpeed(page, 8);
+  await expect(board).toBeVisible({ timeout: 600_000 });
+  await setSpeed(page, 0);
+  await expect(board.locator('#bgsclose')).toHaveText('Quitter le champ de bataille');
+  await expect(board).toContainText(/(L'Alliance|La Horde) gagne/);
+  await expect(board.locator('.bsfoot')).toContainText('Honneur gagné');
+  expect(await board.locator('.bsrow:not(.bshd)').count()).toBeGreaterThan(10);
+  expect(await board.locator('.bsrow.me').count()).toBe(1);
+  await expect(page.locator('#bgScore')).toBeHidden();
+  // (a modal veil: it lies over the HUD on purpose, and inside the screen.)
+  await shoot(page, '7-board', async () => {
+    const [b] = await screenBoxes(page, '#veil .bgsb');
+    const scr = await page.evaluate(() => ({ w: document.getElementById('screen')!.offsetWidth, h: document.getElementById('screen')!.offsetHeight }));
+    expect(b[1]).toBeGreaterThanOrEqual(0);
+    expect(b[2]).toBeGreaterThanOrEqual(0);
+    expect(b[1] + b[3]).toBeLessThanOrEqual(scr.w + 1);
+    expect(b[2] + b[4]).toBeLessThanOrEqual(scr.h + 1);
+  });
+  for (const [t, cls] of [['alliance', 'alliance'], ['horde', 'horde']] as const) {
+    await board.locator(`[data-bgtab="${t}"]`).click();
+    const names = board.locator('.bsrow:not(.bshd) .name');
+    expect(await names.count()).toBeGreaterThan(0);
+    for (const c of await names.evaluateAll((es) => es.map((e) => e.className))) expect(c).toContain(cls);
+  }
+  await board.locator('[data-bgtab="all"]').click();
+  await page.locator('#bgsclose').click();
+  await expect(board).toBeHidden();
+
+  // The road again.
+  await setSpeed(page, 4);
+  await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('zone');
+  await inZone(page);
+  await expect(map).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a reload mid-match: the deserter’s chat line and the greyed finder button', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': bgSave() }, '?seed=7');
+  await inZone(page);
+  // Out of the inn and on the road before the queue (a match starts when the hero is free).
+  await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
+  await setSpeed(page, 8);
+  await page.evaluate(() => { const g = (window as any).__ga.game; g.dispatch({ type: 'bgQueue', bg: g.content.pvp.battlegrounds.find((b: any) => b.name === 'Arathi Basin').id }); g.bgQueue.left = 0; });
+  await expect(page.locator('#pin')).toBeVisible({ timeout: 60_000 });
+  await page.locator('#pin').click();
+  await expect(page.locator('#wBg')).toBeVisible({ timeout: 60_000 });
+  await setSpeed(page, 1);
+  // The save of the match's start holds the deserter's wait; a reload ends the match.
+  await page.evaluate(() => (window as any).__ga.game.touch('save'));
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.waitForFunction(() => !!(window as any).__ga, null, { timeout: 60_000 }).catch(() => {});
+  await enterWorld(page);
+  await inZone(page);
+  // The absence's summary, if the reload is long enough to earn one.
+  const cont = page.getByRole('button', { name: 'Continuer' });
+  if (await cont.isVisible()) await cont.click();
+  await expect(page.locator('#chat')).toContainText('Tu as quitté le champ de bataille : match perdu. Déserteur pendant');
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  const find = lfg.locator('.qpb').first();
+  await expect(find).toContainText(/Déserteur : \d+:\d\d/);
+  await page.mouse.move(5, 5);
+  await shoot(page, '8-deserter');
+  expect(errors).toEqual([]);
+});
+
+test('a level 19 hero reads « Niveau 20 requis »', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': { ...bgSave(), level: 19 } }, '?seed=7');
+  await inZone(page);
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await expect(lfg.locator('.qpb').first()).toContainText('Niveau 20 requis');
+  await page.mouse.move(5, 5);
+  await shoot(page, '9-level');
+  expect(errors).toEqual([]);
+});

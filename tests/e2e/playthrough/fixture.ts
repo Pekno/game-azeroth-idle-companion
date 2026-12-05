@@ -180,6 +180,9 @@ export async function bagWindowFits(page: Page, trip: boolean): Promise<number> 
 // In a doll of greens of its level: a hero in the starter's rags loses to two players of a lower level.
 export const pvpSave = () => ({ v: 4, name: 'Belliqueux', race: 'humain', gender: 'm', cls: 'Guerrier', level: 20, xp: 0.2, zone: 'zone:44', equipment: dollOf(CONTENT, 'Guerrier', 20, 'green'), savedAt: Date.now() });
 
+/** A human warrior of level 25 in Redridge Mountains, in a doll of blues: the battleground's finder tab (Arathi Basin from level 20), as `pvpSave`. */
+export const bgSave = () => ({ v: 4, name: 'Belliqueux', race: 'humain', gender: 'm', cls: 'Guerrier', level: 25, xp: 0.2, zone: 'zone:44', equipment: dollOf(CONTENT, 'Guerrier', 25, 'blue'), savedAt: Date.now() });
+
 /** A v4 save written `h` hours ago (sanitizeV4 fills in the rest): a human warrior of level 5 in Elwynn Forest, the humans' start zone. */
 // Automatic travel on: a warrior outgrows Elwynn in two hours, and a hero left on gray monsters with no gold dies at step 0 forever (no XP to measure).
 export const awaySave = (h: number) => ({ v: 4, name: 'Absente', race: 'humain', gender: 'f', cls: 'Guerrier', level: 5, xp: 0.2, zone: 'zone:12', settings: { autoTravel: true, awayDungeons: false }, savedAt: Date.now() - h * 3_600_000 });
