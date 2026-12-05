@@ -22,6 +22,7 @@ import { buffItemOfAura, keptBuff } from './buffs.ts';
 import { keptForQuest } from './quest-items.ts';
 import { carriedCommission, commissionPlace, wornCommission } from './commission.ts';
 import { heldByConditions } from './loot-conditions.ts';
+import { isMark } from './honor.ts';
 import { masteryOf } from './mastery.ts';
 import { achIndex, checkAch } from './achievements.ts';
 import { STAT_IDS, stat } from './stats.ts';
@@ -1017,6 +1018,7 @@ export function isJunk(g: Game, it: Item): boolean {
   // them up (quest-items.ts keptForQuest); a copy past the count is judged below like any item (#164).
   if (keptForQuest(g, it)) return false;
   if (it.id && heldByConditions(g.content).has(it.id)) return false;
+  if (isMark(g.content, it.id)) return false; // a Mark of Honor waits for the quartermaster's quests (#243)
   if (isBag(it)) return !bagUp(g, it);
   // A potion of a better tier than the one carried waits in the bag to take over the stack at the night (road.ts adoptPotions): never junk.
   if (it.kind === 'potion' && betterPotion(g, it)) return false;

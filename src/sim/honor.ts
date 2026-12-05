@@ -1,3 +1,4 @@
+import type { Content } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { heroSide } from './loot-conditions.ts';
@@ -12,6 +13,18 @@ import type { Player } from './types.ts';
  */
 
 const H = CONFIG.honor;
+/** The Marks of Honor of the world's battlegrounds, per content: never junk for the bag (sim/player.ts isJunk). */
+const MARKS = new WeakMap<object, ReadonlySet<string>>();
+export function isMark(content: Content, id: string | undefined): boolean {
+  if (!id) return false;
+  let set = MARKS.get(content);
+  if (!set) {
+    set = new Set((content.pvp?.battlegrounds ?? []).map((b) => b.mark));
+    MARKS.set(content, set);
+  }
+  return set.has(id);
+}
+
 const unit = (s: string): number => fnv1a(s) / 2 ** 32;
 
 /** The honor of a kill (HonorableKillPoints): the killer's and the victim's levels, the victim's rank (0 none), the group's size; whole, at least 1. */
