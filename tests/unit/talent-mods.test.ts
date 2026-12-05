@@ -776,8 +776,8 @@ describe('a fight with no talent replays record for record', () => {
   const PINNED: Record<string, [number, number, number]> = {
     'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
     "Deadmines: five against Rhahk'Zor and Cookie": [446, 1992354182, 394554291],
-    'Molten Core: twelve against Baron Geddon': [1578, 2016382581, 664556974],
-    "Zul'Gurub: ten against Bloodlord Mandokir": [1250, 4093247874, -625174062],
+    'Molten Core: twelve against Baron Geddon': [1706, 728565708, 209392295],
+    "Zul'Gurub: ten against Bloodlord Mandokir": [1147, 307561880, -1369739526],
     'Guerrier/1': [48, 3530788821, 248188489], 'Guerrier/2': [39, 4205644995, 943965357], 'Guerrier/3': [36, 1445613033, 1575801028],
     'Mage/1': [25, 1742062630, 440012080], 'Mage/2': [28, 362034554, 440012081], 'Mage/3': [28, 1217305776, 440012082],
     'Prêtre/1': [20, 3646809474, 1071847750], 'Prêtre/2': [21, 3616832518, 440012081], 'Prêtre/3': [21, 1311672546, 440012082],

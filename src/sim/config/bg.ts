@@ -20,6 +20,12 @@
  * - `queue.waitMs` (invented): the wait, uniform [least, most], game time.
  * - `deserterMs` (Classic): 15 min without queueing for a battleground after leaving one.
  * - `honor` (spec): every `everyScore` resources of a side pay the hero a kill's honor; a victim killed again in the match pays `sameVictimK` of the last.
+ * - `marks` (Classic, recalled, #243): the Marks of Honor of a match's end, `win` for the winners and `loss` for the losers (CMaNGOS `BattleGround::EndBattleGround`).
+ * - `rep` (Classic, recalled, #243): `arathi` pays `value` reputation with the hero's side's faction every `everyScore` resources
+ *   (`BattleGroundAB` reputation ticks, `RewardReputationToTeam(509, 510, 10, team)`; the holiday weekend's rates are not played);
+ *   `capture` the reputation of a flag captured (Warsong Gulch, 35, called by #242).
+ * - `officers` (the world, #243): where each Arathi Basin faction's goods are sold, the zone (« Arathi Highlands ») whose emissary holds them.
+ *   The three groups above are the planner's recall of mangos-classic, NOT re-read from its source.
  * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
  *   resources wins; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
  */
@@ -37,6 +43,9 @@ export const bg = {
   queue: { waitMs: [60_000, 300_000] as readonly [number, number] },
   deserterMs: 900_000,
   honor: { everyScore: 330, sameVictimK: 0.9 },
+  marks: { win: 3, loss: 1 },
+  rep: { arathi: { everyScore: 200, value: 10 }, capture: 35 },
+  officers: { 'faction:509': 'zone:45', 'faction:510': 'zone:45' } as Readonly<Record<string, string>>,
   arathi: {
     captureMs: 10_000,
     contestMs: 60_000,

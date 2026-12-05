@@ -42,6 +42,9 @@ import { mountBlock, mountDiscount, mountName, mountPrice } from '../sim/mount.t
 import { repRank } from '../sim/rep.ts';
 import { attuneBlock, attunePrice, attuneTerms, doorOf } from '../sim/attunement.ts';
 import { factionById, factionOfZone, factionPoints, goodBlock, goodPrice, goodRank, ofName, reached, reputationRank, tabardName } from '../sim/reputation.ts';
+import { heroRank, rankTitle } from '../sim/honor.ts';
+import { heroSide } from '../sim/loot-conditions.ts';
+import { marksHeld, quartermasterNews } from '../sim/quartermaster.ts';
 import { exchangeAsk, exchangeBlock, exchangeOffered, exchangesOf } from '../sim/exchange.ts';
 import { turnInAsk, turnInBlock, turnInHeld, turnInOffered, turnInPays, turnInsOf } from '../sim/turnin.ts';
 import { bestTier, buyBackValue, carriedTier, isPotionKind, mealKinds, mealSeconds, pickedTier, safeSteps, soldTiers, supplyBlock, supplyCost, supplyKinds, tierItem, tiersOf, type RoadCell } from '../sim/road.ts';
@@ -321,6 +324,7 @@ const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
   ['merchant', 'Fournitures'],
   ['guild', 'Registre'],
   ['emissary', 'Émissaire'],
+  ['quartermaster', 'Intendant'],
   ['stables', 'Écuries'],
   ['trainer', 'Entraîneur'],
   ['professions', 'Métiers'],
@@ -330,14 +334,14 @@ const TOWN_TABS: ReadonlyArray<readonly [TownTab, string]> = [
 /** A tab whose news opened the window tonight: the innkeeper's new tier, the goods vendor's bag, the registrar's, the emissary's or the stables' offer. */
 function tabNews(g: Game, tab: TownTab): boolean {
   const s = g.zone.shop;
-  return tab === 'inn' ? !!s?.supplies?.some((k) => !isPotionKind(k)) : tab === 'merchant' ? !!s?.merchant : tab === 'guild' ? !!s?.registrar : tab === 'emissary' ? !!s?.emissary : tab === 'stables' ? !!s?.stables : tab === 'trainer' ? learnable(g).some((l) => l.price <= g.player.gold) : tab === 'professions' ? PROFESSIONS.some((id) => !learnBlock(g, id)) || learnableCrafts(g).some((id) => !craftLearnBlock(g, id)) || craftsOf(g).some((c) => trainable(g, c).some((r) => !trainRecipeBlock(g, r.id))) : false;
+  return tab === 'inn' ? !!s?.supplies?.some((k) => !isPotionKind(k)) : tab === 'merchant' ? !!s?.merchant : tab === 'guild' ? !!s?.registrar : tab === 'emissary' ? !!s?.emissary : tab === 'quartermaster' ? !!s?.quartermaster : tab === 'stables' ? !!s?.stables : tab === 'trainer' ? learnable(g).some((l) => l.price <= g.player.gold) : tab === 'professions' ? PROFESSIONS.some((id) => !learnBlock(g, id)) || learnableCrafts(g).some((id) => !craftLearnBlock(g, id)) || craftsOf(g).some((c) => trainable(g, c).some((r) => !trainRecipeBlock(g, r.id))) : false;
 }
 
 /** The dot on each tab under the merchant frame: red on the Forge's when an item is nearly broken, gold on a tab whose news opened the window. */
 function tabDots(g: Game): Record<TownTab, string> {
   const worn = damagedItems(g).some(([, it]) => durOf(it) < CONFIG.repair.warnBelow);
   const gold = (t: TownTab) => (tabNews(g, t) ? '<i class="tdot gold"></i>' : '');
-  return { inn: gold('inn'), forge: worn ? '<i class="tdot"></i>' : '', merchant: gold('merchant'), guild: gold('guild'), emissary: gold('emissary'), stables: gold('stables'), trainer: gold('trainer'), professions: gold('professions'), dummy: '' };
+  return { inn: gold('inn'), forge: worn ? '<i class="tdot"></i>' : '', merchant: gold('merchant'), guild: gold('guild'), emissary: gold('emissary'), quartermaster: gold('quartermaster'), stables: gold('stables'), trainer: gold('trainer'), professions: gold('professions'), dummy: '' };
 }
 
 /** A door's tone: red (something is wrong or missing), gold (news, or something the hero can buy now), dim (nothing here). */
@@ -395,6 +399,11 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
       if (!f) return { lines: ['Pas d’émissaire ici'], tone: 'dim' };
       const buy = !goodBlock(g, 'tabard') || turnInsOf(g, f.id).some((t) => turnInOffered(g, t) && turnInHeld(g, t) > 0 && !turnInBlock(g, t.id)) || emissaryRecipes(g, f.id).some((x) => !emissaryRecipeBlock(g, x.good.item));
       return { lines: [bareName(f.name), reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
+    }
+    case 'quartermaster': {
+      const rank = heroRank(p);
+      const marks = marksHeld(g);
+      return { lines: [rank ? `${rankTitle(heroSide(g), rank)} (${rank})` : 'Aucun grade', `${marks} marque${marks > 1 ? 's' : ''}`], tone: quartermasterNews(g) ? 'gold' : '' };
     }
     case 'trainer': {
       const lessons = learnable(g);
@@ -1362,10 +1371,17 @@ function rankPrice(g: Game): { say: string; tag: string; color: string } | null 
   };
 }
 
+/** The quartermaster's page (a placeholder until the « Intendant » tab is drawn). */
+function quartermasterBody(app: App): string {
+  const g = app.game;
+  const rank = heroRank(g.player);
+  return `<div class="tsec">${rank ? `Ton grade : ${esc(rankTitle(heroSide(g), rank))} (${rank})` : 'Aucun grade'}</div>`;
+}
+
 /** A tab's page on the frame's body, but the innkeeper's (her goods are the merchant's items): the Forge, the goods vendor, the registrar, the emissary, the stables, the trainers. */
 function tabPage(app: App): string {
   const tab = app.ui.townTab;
-  return tab === 'forge' ? forgeBody(app) : tab === 'merchant' ? merchantBody(app) : tab === 'guild' ? registrarBody(app) : tab === 'emissary' ? emissaryBody(app) : tab === 'trainer' ? trainerBody(app) : tab === 'professions' ? professionsBody(app) : tab === 'dummy' ? dummyBody(app) : stablesBody(app);
+  return tab === 'forge' ? forgeBody(app) : tab === 'merchant' ? merchantBody(app) : tab === 'guild' ? registrarBody(app) : tab === 'emissary' ? emissaryBody(app) : tab === 'quartermaster' ? quartermasterBody(app) : tab === 'trainer' ? trainerBody(app) : tab === 'professions' ? professionsBody(app) : tab === 'dummy' ? dummyBody(app) : stablesBody(app);
 }
 
 /* ---------- the Town window on the client's merchant frame ---------- */
@@ -1553,7 +1569,7 @@ export function renderTown(app: App): void {
     $('zone').getAnimations().forEach((a) => a.cancel());
     // Opened for the repairs alone: the Forge's tab; for the registrar's, the stables', the emissary's or the goods vendor's news alone: theirs.
     // The player came for a tab (a goal of the absence summary): that one.
-    app.ui.townTab = s.asked ? s.asked : s.short || s.supplies?.length ? 'inn' : s.repairShort ? 'forge' : s.registrar ? 'guild' : s.stables ? 'stables' : s.emissary ? 'emissary' : s.merchant ? 'merchant' : s.crafting ? 'professions' : 'inn';
+    app.ui.townTab = s.asked ? s.asked : s.short || s.supplies?.length ? 'inn' : s.repairShort ? 'forge' : s.registrar ? 'guild' : s.stables ? 'stables' : s.emissary ? 'emissary' : s.quartermaster ? 'quartermaster' : s.merchant ? 'merchant' : s.crafting ? 'professions' : 'inn';
   }
   el.hidden = false;
   const f = frameArt('merchantFrame');
@@ -1701,7 +1717,7 @@ export function roadAct(app: App, a: HTMLElement): boolean {
     case 'townTab': {
       app.send({ type: 'shopTouch' });
       const t = a.dataset.tab;
-      app.ui.townTab = t === 'forge' || t === 'merchant' || t === 'guild' || t === 'emissary' || t === 'stables' || t === 'trainer' || t === 'professions' || t === 'dummy' ? t : 'inn';
+      app.ui.townTab = t === 'forge' || t === 'merchant' || t === 'guild' || t === 'emissary' || t === 'quartermaster' || t === 'stables' || t === 'trainer' || t === 'professions' || t === 'dummy' ? t : 'inn';
       renderTown(app);
       break;
     }

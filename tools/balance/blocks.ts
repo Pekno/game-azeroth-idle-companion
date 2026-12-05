@@ -2039,6 +2039,8 @@ function renderBg(c: Ctx, raws: Raws, out: Out, levels: readonly number[], class
           out.metric(`${p}.lengthMin.p10`, `Length of a match, p10 (${cls}, ${level})`, r.lengthP10, { unit: 'min', col: 'p10' });
           out.metric(`${p}.lengthMin.p90`, `Length of a match, p90 (${cls}, ${level})`, r.lengthP90, { unit: 'min', col: 'p90' });
           out.metric(`${p}.honorH`, `Honor an hour, queue and road included (${cls}, ${level})`, r.honorH, { unit: 'honor/h', col: 'honor/h' });
+          out.metric(`${p}.marksH`, `Marks of Honor an hour, queue and road included (${cls}, ${level})`, r.marksH, { unit: 'marks/h', col: 'marks/h' });
+          out.metric(`${p}.repH`, `Battleground reputation an hour, queue and road included (${cls}, ${level})`, r.repH, { unit: 'rep/h', col: 'rep/h' });
           out.metric(`${p}.deaths`, `The hero's deaths a match (${cls}, ${level})`, r.deaths, { col: 'deaths' });
           out.metric(`${p}.kills`, `The hero's honorable kills a match (${cls}, ${level})`, r.kills, { col: 'kills' });
           out.metric(`${p}.fightShare`, `Share of the match seated in a fight (${cls}, ${level})`, r.fightShare, { col: 'in a fight' });

@@ -184,7 +184,7 @@ export interface ViewState {
    * The Town window's tab while it is open (null: shut), set each frame: the Town's street (the night's, and the flight's
    * arrival at the new zone's Town, whose window opens every time) brings that one beside the window.
    */
-  townTab: TownTab | null;
+  townTab: Exclude<TownTab, 'quartermaster'> | null;
   /**
    * The Town's street: its view's offset, the hero's place on it, the last frame's real time. The night's, and the
    * flight's two Town legs (the walk to the flight master's perch, the landing and its window).

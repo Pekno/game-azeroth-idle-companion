@@ -12,6 +12,7 @@ import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
 import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
 import { emissaryNews } from '../reputation.ts';
+import { quartermasterNews } from '../quartermaster.ts';
 import { deliverOrders } from '../artisans.ts';
 import { innSale, type InnSale } from '../player.ts';
 import { bestTier, mealBill, noMeal, mealKinds, potionReserve, adoptPotions, isPotionKind, restock, supplyKinds, supplyNews, type SupplyBought } from '../road.ts';
@@ -146,6 +147,7 @@ export function openShop(g: Game, always = false): void {
   const tabardNews = fresh(emissaryNews(g));
   const recipes = fresh(recipeNews(g));
   const emissary = tabardNews || recipes;
+  const quartermaster = fresh(quartermasterNews(g));
   const stables = fresh(stablesNews(g));
   const merchant = fresh(bagsNews(g));
   // A craft waiting in the queue plays at the Town: the window opens for it (crafting.ts).
@@ -153,8 +155,8 @@ export function openShop(g: Game, always = false): void {
   // The player came for a tab (goTown): this night's window is theirs, and the ask is spent.
   const asked = z.townAsk;
   z.townAsk = null;
-  if (!always && !asked && !g.settings.innShop && !short && !repairShort && !train.short && !registrar && !emissary && !stables && !merchant && !crafting && !supplies.length) return;
-  z.shop = { t: 0, sold, short, repairShort, trainShort: train.short, trained: train.trained.length, trainSpent: train.spent, repaired, bought, spent, registrar, emissary, stables, merchant, crafting, supplies, ...(asked ? { asked } : {}) };
+  if (!always && !asked && !g.settings.innShop && !short && !repairShort && !train.short && !registrar && !emissary && !quartermaster && !stables && !merchant && !crafting && !supplies.length) return;
+  z.shop = { t: 0, sold, short, repairShort, trainShort: train.short, trained: train.trained.length, trainSpent: train.spent, repaired, bought, spent, registrar, emissary, quartermaster, stables, merchant, crafting, supplies, ...(asked ? { asked } : {}) };
   g.emit({ type: 'shop' });
   // The bag too: its « Vendre » works while the window is open.
   g.touch('shop', 'tracker', 'inventory');

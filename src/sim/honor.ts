@@ -1,3 +1,4 @@
+import type { Content } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { heroSide } from './loot-conditions.ts';
@@ -12,6 +13,18 @@ import type { Player } from './types.ts';
  */
 
 const H = CONFIG.honor;
+/** The Marks of Honor of the world's battlegrounds, per content: never junk for the bag (sim/player.ts isJunk). */
+const MARKS = new WeakMap<object, ReadonlySet<string>>();
+export function isMark(content: Content, id: string | undefined): boolean {
+  if (!id) return false;
+  let set = MARKS.get(content);
+  if (!set) {
+    set = new Set((content.pvp?.battlegrounds ?? []).map((b) => b.mark));
+    MARKS.set(content, set);
+  }
+  return set.has(id);
+}
+
 const unit = (s: string): number => fnv1a(s) / 2 ** 32;
 
 /** The honor of a kill (HonorableKillPoints): the killer's and the victim's levels, the victim's rank (0 none), the group's size; whole, at least 1. */
@@ -180,3 +193,22 @@ export function settleWeek(g: Game, weekId: string): string[] {
   g.touch('honor', 'save', 'hud');
   return said;
 }
+
+/** The lowest rank a world item asks (`content.pvp.rankGoods`, the dump's requiredhonorrank less 4), per content; 0 for an item no quartermaster sells. */
+const ITEM_RANKS = new WeakMap<object, ReadonlyMap<string, number>>();
+export function itemRank(content: Content, itemId: string | undefined): number {
+  if (!itemId) return 0;
+  let m = ITEM_RANKS.get(content);
+  if (!m) {
+    const built = new Map<string, number>();
+    for (const rg of content.pvp?.rankGoods ?? []) built.set(rg.item, Math.min(built.get(rg.item) ?? Infinity, rg.rank));
+    ITEM_RANKS.set(content, (m = built));
+  }
+  return m.get(itemId) ?? 0;
+}
+
+/**
+ * Whether the hero's rank lets them put the item on: the CURRENT rank is asked at each equip (planner's recall of CMaNGOS's Player::CanUseItem, not re-read
+ * from the source: if it asks the highest rank, compare with `player.honor.best` instead). A piece already worn is never taken off by a lost rank.
+ */
+export const rankAllows = (g: Pick<Game, 'content' | 'player'>, it: { id?: string }): boolean => heroRank(g.player) >= itemRank(g.content, it.id);

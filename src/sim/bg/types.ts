@@ -112,6 +112,8 @@ export interface Match {
   kills: Record<string, number>;
   /** The resource bonuses of honor paid to the hero so far (one for each `honor.everyScore` of his side's). */
   bonus: number;
+  /** The reputation ticks paid to the hero so far (one for each `rep.arathi.everyScore` of his side's resources, sim/bg/rewards.ts). */
+  repTicks: number;
 }
 
 /** One battleground's rules, as data and functions: the engine knows none. */

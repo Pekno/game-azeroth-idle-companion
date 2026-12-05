@@ -5,6 +5,7 @@ import { stat } from '../stats.ts';
 import { zoneReset } from '../zone.ts';
 import { orderTo, matchStep } from './engine.ts';
 import { scorePaid } from './honor.ts';
+import { marksPaid, repPaid } from './rewards.ts';
 import type { Match } from './types.ts';
 
 /*
@@ -18,6 +19,7 @@ export function bgStep(g: Game, dt: number): void {
   if (!match) return;
   matchStep(g, match, dt);
   scorePaid(g, match);
+  repPaid(g, match);
   const o = match.order;
   if (o && o.attack && match.bases[o.place]?.holder === match.hero) match.order = null;
   if (match.winner) bgEnd(g, match, false);
@@ -40,6 +42,7 @@ export function bgEnd(g: Game, match: Match, quit: boolean): void {
   g.match = null;
   g.mode = 'zone';
   zoneReset(g);
+  if (!quit) marksPaid(g, match, won);
   g.touch('save', 'bg', 'hud', 'tracker');
 }
 

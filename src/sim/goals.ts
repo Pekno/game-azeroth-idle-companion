@@ -9,6 +9,7 @@ import { recipeNews } from './goods.ts';
 import { mountName, mountPrice, stablesNews } from './mount.ts';
 import { learnNeed, nextRank, professionOf, profName } from './professions.ts';
 import { lockFor, nextRaid, raidBlock } from './raid.ts';
+import { markAsk, rankOffers, turnInOffers } from './quartermaster.ts';
 import { emissaryNews, factionOfZone, ofName } from './reputation.ts';
 import { gameWish, showsSet, wishCount } from './sets.ts';
 import { money } from './text.ts';
@@ -27,7 +28,7 @@ import type { ProfessionId } from '../content/types.ts';
 export type GoalTarget = { kind: 'town'; tab: TownPage } | { kind: 'guild'; tab: 'roster' | 'calendar' } | { kind: 'character' } | { kind: 'finder' };
 
 export interface Goal {
-  id: 'raid' | 'door' | 'mount' | 'spells' | 'registrar' | 'trial' | 'rank' | 'emissary' | 'bag' | 'set';
+  id: 'raid' | 'door' | 'mount' | 'spells' | 'registrar' | 'trial' | 'rank' | 'emissary' | 'quartermaster' | 'bag' | 'set';
   /** The fact, in full: nothing is left to a tooltip. */
   text: string;
   /** The button's words. */
@@ -130,6 +131,16 @@ function emissaryGoal(g: Game): Goal | null {
   return null;
 }
 
+/** One line for the PvP quartermaster: a rank good in reach, then a Marks' quest the bags can pay. */
+function quartermasterGoal(g: Game): Goal | null {
+  const line = (text: string): Goal => town('quartermaster', text, 'Aller à l’intendant', 'quartermaster');
+  const buy = rankOffers(g)[0];
+  if (buy) return line(`Intendant : ${buy.item.name} est à ta portée (grade ${buy.rank}).`);
+  const turn = turnInOffers(g)[0];
+  if (turn) return line(`Intendant : tu as de quoi remettre ${markAsk(g, turn)}.`);
+  return null;
+}
+
 function bagGoal(g: Game): Goal | null {
   const news = bagsNews(g);
   if (!news) return null;
@@ -150,7 +161,7 @@ function setGoal(g: Game): Goal | null {
 
 /** What the hero can do now, most pressing first, at most MAX_GOALS. `weekId` is the UI's this week (the raids' lockouts: the sim has no clock). */
 export function nextGoals(g: Game, weekId: string): Goal[] {
-  return [raidGoal(g, weekId), doorGoal(g), mountGoal(g), spellsGoal(g), registrarGoal(g), trialGoal(g), rankGoal(g), emissaryGoal(g), bagGoal(g), setGoal(g)]
+  return [raidGoal(g, weekId), doorGoal(g), mountGoal(g), spellsGoal(g), registrarGoal(g), trialGoal(g), rankGoal(g), emissaryGoal(g), quartermasterGoal(g), bagGoal(g), setGoal(g)]
     .filter((x): x is Goal => !!x)
     .slice(0, MAX_GOALS);
 }

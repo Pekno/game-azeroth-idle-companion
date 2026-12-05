@@ -692,6 +692,8 @@ export interface Player {
   honor: HonorState;
   /** The battlegrounds' state (sim/bg/): the deserter's wait left, game ms. */
   bg: BgState;
+  /** The non-repeatable Marks' turn-ins handed in (ids of `pvp.turnIns`; sim/quartermaster.ts). */
+  marksDone: string[];
   /** The training dummy's archived tries, newest first, at most CONFIG.dummy.tries (sim/dummy.ts; saved since issue #69). */
   dummyTries: DummyTry[];
   /** The zones whose collection is complete (its purse and its faction's gift given, once each). */

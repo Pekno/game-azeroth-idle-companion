@@ -156,7 +156,7 @@ export const worth = (it: Item | null | undefined, cls: ClassId, role: Role, lev
   it && !isCosmetic(it) ? itemValue(it, cls, role, level, ctx) : 0;
 
 /** The slots of the doll that count in the group an item's worth is compared in (a ring is a ring, a two-hander is its own): the key of its peers. */
-function peerGroup(it: Item): string {
+export function peerGroup(it: Item): string {
   const slot = it.slot === 'ring2' ? 'ring' : it.slot === 'trinket2' ? 'trinket' : it.slot;
   return `${slot}${it.hand === 'two' ? ':2h' : ''}${it.kind === 'shield' ? ':shield' : ''}`;
 }
@@ -169,17 +169,11 @@ const wearablePeers = new WeakMap<Content, Map<string, Item[]>>();
 const peerRatios = new WeakMap<Content, Map<string, Map<number, Float64Array>>>();
 
 /** The world's wearable items by peer group (every slot of the doll), each group by item level. */
-function peersOf(content: Content): Map<string, Item[]> {
+export function peersOf(content: Content): Map<string, Item[]> {
   let idx = peerIndex.get(content);
   if (idx) return idx;
   idx = new Map();
-  // The PvP gear (the world's `pvp` section, issue #237) is in `items` and nobody can get it yet: it stays out of the peers,
-  // or a piece's worth would be read against gear no source gives. Issue #243 decides when it joins them.
-  const pvp = new Set<string>();
-  for (const g of content.pvp?.rankGoods ?? []) pvp.add(g.item);
-  for (const f of Object.values(content.pvp?.factions ?? {})) for (const g of f.goods) pvp.add(g.item);
-  for (const [id, it] of Object.entries(content.items)) {
-    if (pvp.has(id)) continue;
+  for (const it of Object.values(content.items)) {
     if (!it.slot || isCosmetic(it) || it.quality === 'gray' || it.quality === 'white' && !it.stats.length) continue;
     const k = peerGroup(it);
     if (!idx.has(k)) idx.set(k, []);

@@ -13,6 +13,7 @@ import { pricedFor } from '../../src/sim/rep.ts';
 import {
   factionClosed, factionOfZone, gainReputation, goodBlock, goodPrice, killRep, knownFactions, nextRank, ofName, questReps, rankProgress, reputationRank, standing,
 } from '../../src/sim/reputation.ts';
+import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { createRun } from '../../src/sim/run.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { ghostRunMs, innLeg, innLegOf, questsFor, questsLeft, questsOpen, questsWaitRep, zoneProgress } from '../../src/sim/zone.ts';
@@ -437,5 +438,35 @@ describe('determinism', () => {
     expect(live.journal.some((j) => j.cmd.type === 'buyMount')).toBe(true);
     const again = replay({ seed: 31, content: CONTENT, save }, live.journal, live.tick);
     expect(fingerprint(again)).toBe(fingerprint(live));
+  });
+});
+
+describe('the battlegrounds’ factions in the hero’s reputations (#243)', () => {
+  const LEAGUE = 'faction:509';
+  const DEFILERS = 'faction:510';
+  it('pays the own side’s faction and says the rank, the other side’s pays nothing', () => {
+    const g = hero(60);
+    expect(factionClosed(g, LEAGUE)).toBe(false);
+    expect(factionClosed(g, DEFILERS)).toBe(true);
+    expect(gainReputation(g, LEAGUE, 3000)).toBe(3000);
+    expect(g.player.reputations[LEAGUE]).toBe(3000);
+    expect(gainReputation(g, DEFILERS, 3000)).toBe(0);
+    expect(g.player.reputations[DEFILERS]).toBeUndefined();
+  });
+  it('lists the faction once it is earned, after the world’s', () => {
+    const g = hero(60);
+    expect(knownFactions(g).some((f) => f.id === LEAGUE)).toBe(false);
+    gainReputation(g, LEAGUE, 100);
+    expect(knownFactions(g).filter((f) => f.id === LEAGUE)).toHaveLength(1);
+    expect(knownFactions(g).at(-1)!.name).toBe('League of Arathor');
+  });
+  it('keeps the points through a save', () => {
+    const g = hero(60);
+    gainReputation(g, LEAGUE, 500);
+    const save = sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player))), defaultSave(CONTENT), CONTENT);
+    expect(save.reputations[LEAGUE]).toBe(500);
+    const g2 = new Game({ content: CONTENT, seed: 3, save });
+    expect(g2.player.reputations[LEAGUE]).toBe(500);
+    expect(knownFactions(g2).some((f) => f.id === LEAGUE)).toBe(true);
   });
 });

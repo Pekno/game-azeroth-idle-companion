@@ -292,7 +292,7 @@ describe('Overpower and Revenge (the reactive windows)', () => {
     expect(t.length).toBeGreaterThan(3);
     for (const at of t) expect(dodges.some((d) => at >= d && at < d + C.reactiveMs + 1), `Revenge at ${at}`).toBe(true);
     // Without any avoided blow it is never cast.
-    const v = warrior('Autre', 'tank', 'defensive', ['Revenge']);
+    const v = warrior('Autre2', 'tank', 'defensive', ['Revenge']); // (the name picks the gear drawn: the PvP gear in the peers, #243, gave 'Autre' a dodge)
     v.stats.dodge = 0; v.stats.parry = 0; v.stats.block = 0;
     const g = fightOf([v], [dummy(L, { id: 'foe0', dmg: [0, 0] })], 5, true);
     g.advance(20_000);
