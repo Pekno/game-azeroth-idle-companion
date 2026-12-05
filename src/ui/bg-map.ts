@@ -1,8 +1,10 @@
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { matchView } from '../sim/bg/engine.ts';
+import { CONFIG } from '../sim/config.ts';
 import { fmtT } from '../sim/text.ts';
 import { classColor } from '../content/index.ts';
 import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, type BgMapBase, type BgMapDot } from './bg-model.ts';
+import { askConfirm } from './confirm.ts';
 import { xButton } from './frame.ts';
 import { $, esc, pvpIcon } from './kit.ts';
 import { onScreenResize, screenW } from './screen.ts';
@@ -12,6 +14,8 @@ import type { App } from './types.ts';
  * The battleground's map window (#241): a top view of the match, on the zone's own picture cropped to the bases: each living player a dot
  * in its side's colour, each base its holder's emblem with who stands there. It is its own element, like `#wProfile` (not a `WinId` of
  * `ui.win`), so the bag or the character sheet open beside it. It opens by itself at the match's start and closes at its end or by its ×.
+ * Clicking a base orders the hero there (and clicking the ordered base again cancels): that gesture is this game's own invention, the
+ * client's battlefield map has none. The sim decides whether the order is to attack or to defend, and may drop it; the mark follows `view.order`.
  */
 
 const WIN_W = 400;
@@ -33,7 +37,9 @@ function place(el: HTMLElement): void {
 
 const shell = (): string =>
   `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
-  `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><div class="bmbases"></div></div>`;
+  `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_MAP_BOX.w}" height="${BG_MAP_BOX.h}"></svg><div class="bmbases"></div></div>` +
+  `<div class="bml1"></div><div class="bml2"></div>` +
+  `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
 
 const baseHTML = (b: BgMapBase, hero: string): string => {
   const ring = b.emblem ? pvpIcon(b.emblem, 22, b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
@@ -108,6 +114,15 @@ export function renderBgMap(app: App): void {
   }
   const model = bgMapModel(view);
   syncDots(box.querySelector<HTMLElement>('.bmdots')!, model.dots, app);
+  const svg = box.querySelector<SVGElement>('.bmord')!;
+  const o = model.order;
+  svg.innerHTML = o ? `<line x1="${o.from[0]}" y1="${o.from[1]}" x2="${o.to[0]}" y2="${o.to[1]}" stroke="#ffd100" stroke-width="2" stroke-dasharray="6 4"/>` : '';
+  for (const [sel, text] of [['.bml1', model.orderLine], ['.bml2', model.heroLine]] as const) {
+    const line = el.querySelector<HTMLElement>(sel)!;
+    if (line.textContent !== text) line.textContent = text;
+    line.title = text;
+  }
+  el.querySelector<HTMLButtonElement>('[data-bgmap-cancel]')!.disabled = !view.order;
   const html = model.bases.map((b) => baseHTML(b, view.hero)).join('') + model.starts.map(startHTML).join('');
   if (html !== baseHtml) {
     box.querySelector<HTMLElement>('.bmbases')!.innerHTML = html;
@@ -142,7 +157,22 @@ export function toggleBgMap(app: App): void {
 /** The × closes the window; it stays inside the screen when the screen resizes. */
 export function bindBgMap(app: App): void {
   $('wBg').addEventListener('click', (e) => {
-    if ((e.target as Element).closest('[data-bgmap-close]')) closeBgMap(app);
+    const t = e.target as Element;
+    if (t.closest('[data-bgmap-close]')) return closeBgMap(app);
+    if (t.closest('[data-bgmap-cancel]')) {
+      app.game.dispatch({ type: 'bgOrder', place: null });
+      return renderBgMap(app);
+    }
+    if (t.closest('[data-bgmap-quit]')) {
+      const min = Math.round(CONFIG.bg.deserterMs / 60_000);
+      return askConfirm(`Quitter le champ de bataille ? Tu seras déserteur pendant ${min} min.`, () => app.game.dispatch({ type: 'bgQuit' }));
+    }
+    const base = t.closest<HTMLElement>('[data-base]');
+    if (base) {
+      // A click on the ordered base again cancels the order.
+      app.game.dispatch({ type: 'bgOrder', place: base.classList.contains('ord') ? null : base.dataset.base! });
+      renderBgMap(app);
+    }
   });
   onScreenResize(() => {
     if (app.ui.bgMap) place($('wBg'));

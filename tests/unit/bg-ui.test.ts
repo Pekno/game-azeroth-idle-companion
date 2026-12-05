@@ -214,6 +214,22 @@ describe('the map window', () => {
     expect(at.size).toBeGreaterThan(2);
   });
 
+  it('marks the ordered base and the line from the hero’s dot to it, or from his start when he is dead', () => {
+    const v = inMatch();
+    const base = v.places.find((p) => p.kind === 'base')!;
+    expect(bgMapModel(v).order).toBeNull();
+    const w: MatchView = { ...v, order: { place: base.id, attack: true } };
+    const m = bgMapModel(w);
+    const b = m.bases.find((q) => q.id === base.id)!;
+    const me = m.dots.find((d) => d.me)!;
+    expect(m.bases.filter((q) => q.ordered).map((q) => q.id)).toEqual([base.id]);
+    expect(m.order).toEqual({ place: base.id, attack: true, from: [me.x, me.y], to: [b.x, b.y] });
+    expect(m.orderLine).toBe(`Ordre : attaquer ${base.name}`);
+    const dead: MatchView = { ...w, players: w.players.map((p) => (p.me ? { ...p, state: 'dead' as const } : p)) };
+    const s = bgMapModel(dead).starts.find((q) => q.side === v.hero)!;
+    expect(bgMapModel(dead).order!.from).toEqual([s.x, s.y]);
+  });
+
   it('leaves the dead without a dot and lists them at their graveyard', () => {
     const v = inMatch();
     const mine = v.players.filter((p) => p.team === v.hero && !p.me).slice(0, 3);
