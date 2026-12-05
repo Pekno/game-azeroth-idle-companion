@@ -854,6 +854,7 @@ export const BLOCKS: BlockDef[] = [
         out.line(`  renown (ANOTHER run of the same ${c.guildHours} h with the pilot's recruiting and training ON, for this block only: it invites the applicants and the contacts the renown admits, and sends the lowest member to the trainer; the runs above leave both off)`);
         out.line(`    renown earned     ${n(avg(rn.renownH))} points an hour · ${ranks.slice(1).map((r, i) => `${r.name} (${r.at}): ${reached(i).length ? `${reached(i).length}/${rn.rankHour.length} seeds, after ${avg(reached(i)).toFixed(1)} h` : `never in ${c.guildHours} h`}`).join(' · ')}`);
         out.line(`    people            ${n(avg(rn.invitedApplicantsH))} applicants and ${n(avg(rn.invitedContactsH))} contacts invited an hour · ${n(avg(rn.contactsH))} contacts kept an hour · ${n(avg(rn.trainedH))} members sent to train an hour · ${rosterText(rn)}`);
+        out.line(`    orientation       lean ${n(avg(rn.lean))} (0 JcE, 1 JcJ) · ${n(avg(rn.applicantsKept))} applicants held after a renewal`);
         out.group('Renown (recruiting and training on)', () => {
           out.row(otherRef('renown', 'Renown'), () => {
             out.metric('guild.renown.perHour', 'Renown earned an hour (recruiting and training on)', rn.renownH, { unit: 'points/h', col: 'renown/h', headline: true });
@@ -861,6 +862,8 @@ export const BLOCKS: BlockDef[] = [
             out.metric('guild.renown.invitedContactsH', 'Contacts invited an hour', rn.invitedContactsH, { unit: '/h', col: 'contacts invited/h' });
             out.metric('guild.renown.contactsH', 'Contacts kept an hour', rn.contactsH, { unit: '/h', col: 'contacts kept/h' });
             out.metric('guild.renown.trainedH', 'Members sent to train an hour', rn.trainedH, { unit: '/h', col: 'trained/h' });
+            out.metric('guild.renown.lean', 'The guild\'s lean at the end (0 all JcE, 1 all JcJ)', rn.lean, { unit: 'share', col: 'lean' });
+            out.metric('guild.renown.applicantsKept', 'Applicants held after each renewal (mean per seed)', rn.applicantsKept, { col: 'applicants held' });
             out.metric('guild.renown.members', 'The guild after the hours (recruiting and training on): members', rn.roster.map((x) => x.members), { col: 'members' });
           });
           ranks.slice(1).forEach((r, i) => {

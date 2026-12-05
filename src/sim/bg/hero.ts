@@ -1,4 +1,6 @@
+import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
+import { changeRenown } from '../guild.ts';
 import { stat } from '../stats.ts';
 import { zoneReset } from '../zone.ts';
 import { orderTo, matchStep } from './engine.ts';
@@ -29,6 +31,12 @@ export function bgEnd(g: Game, match: Match, quit: boolean): void {
   const other = match.hero === 'alliance' ? 'horde' : 'alliance';
   g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]] });
   if (!quit) g.player.bg.deserterMs = 0;
+  // The guild's Renommée: a win or a desertion counts only with enough titularised members on the hero's team (a loss pays nothing).
+  const seats = match.players.filter((p) => p.guild && p.team === match.hero && g.member(p.name) && !g.member(p.name)!.trial).length;
+  if (seats >= CONFIG.guild.renown.bgSeats) {
+    if (quit) changeRenown(g, CONFIG.guild.renown.gaveUp, 'champ de bataille abandonné');
+    else if (won) changeRenown(g, CONFIG.guild.renown.bgWin, 'champ de bataille gagné', 'pvp');
+  }
   g.match = null;
   g.mode = 'zone';
   zoneReset(g);

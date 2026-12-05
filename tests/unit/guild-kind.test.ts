@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import { game } from './helpers/content.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import type { Game } from '../../src/sim/game.ts';
+import { changeRenown, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
+import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
+import { renownCard } from '../../src/ui/profile.ts';
+import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
+
+/* The guild's lean (0 all JcE, 1 all JcJ), its word and the pay factors it gives the Renommée. */
+
+const R = CONFIG.guild.renown;
+const MINDS = { pve: [90, 20], pvp: [20, 90], hybrid: [90, 90] } as const;
+
+const member = (name: string, mind: keyof typeof MINDS, over: Partial<GuildMember> = {}): GuildMember => ({
+  name, cls: 'Guerrier', race: 'humain', gender: 'm', role: 'dps', level: 18, loyalty: 60, gs: 150, xp: 0, traits: [],
+  online: true, nextToggle: 1e12, dkp: 0, pace: 1, insight: 100, mastery: MINDS[mind][0], pvpMastery: MINDS[mind][1], ...over,
+});
+
+/** A guild whose hero is JcE and whose members are of the minds given. */
+function guildOf(...minds: (keyof typeof MINDS)[]): Game {
+  const g = game(1);
+  g.player.mastery = 90;
+  g.player.pvpMastery = 20;
+  g.player.guild.founded = true;
+  minds.forEach((k, i) => g.player.guild.members.push(member(`M${i}`, k)));
+  return g;
+}
+
+describe('the lean', () => {
+  it('is 0 for an all-JcE guild and 1 for an all-JcJ one', () => {
+    expect(guildLean(guildOf('pve', 'pve', 'pve'))).toBe(0);
+    const g = guildOf('pvp', 'pvp', 'pvp');
+    g.player.mastery = 20;
+    g.player.pvpMastery = 90;
+    expect(guildLean(g)).toBe(1);
+  });
+  it('is the mean of the minds, a hybrid counting half', () => {
+    expect(guildLean(guildOf('pvp'))).toBe(0.5);
+    expect(guildLean(guildOf('hybrid'))).toBe(0.25);
+    expect(guildLean(guildOf('pvp', 'pvp', 'pve'))).toBe(0.5);
+  });
+  it('does not count a member on trial, and counts a recruit before the charter', () => {
+    const g = guildOf('pvp');
+    g.player.guild.members.push(member('T', 'pvp', { trial: true }));
+    expect(guildLean(g)).toBe(0.5);
+    g.player.guild.founded = false;
+    g.player.guild.members.push(member('R', 'pvp'));
+    expect(guildLean(g)).toBeCloseTo(2 / 3, 5);
+  });
+  it('reads as a word at the two cuts', () => {
+    expect(guildKind(0)).toBe('pve');
+    expect(guildKind(R.kind.words[0] - 0.01)).toBe('pve');
+    expect(guildKind(R.kind.words[0])).toBe('hybrid');
+    expect(guildKind(R.kind.words[1])).toBe('hybrid');
+    expect(guildKind(R.kind.words[1] + 0.01)).toBe('pvp');
+  });
+});
+
+describe('the pay', () => {
+  const guildAt = (s: number): Game => {
+    // the hero is JcE (0): `k` JcJ members of `n` + 1 seats give s = k / (n + 1)
+    const g = guildOf();
+    const total = 4;
+    const k = Math.round(s * total);
+    if (s === 1) { g.player.mastery = 20; g.player.pvpMastery = 90; }
+    for (let i = 0; i < total - 1; i++) g.player.guild.members.push(member(`P${i}`, s === 1 || i < k ? 'pvp' : 'pve'));
+    return g;
+  };
+  it('pays every gain whole and never under 1, at every lean', () => {
+    for (const s of [0, 0.5, 0.75, 1]) {
+      const g = guildAt(s);
+      for (const base of [R.dungeon, R.raidBoss, R.raidClear, R.bgWin]) for (const kind of ['pve', 'pvp'] as const) {
+        const v = renownPay(g, base, kind);
+        expect(Number.isInteger(v)).toBe(true);
+        expect(v).toBeGreaterThanOrEqual(1);
+        expect(v).toBeLessThanOrEqual(base);
+      }
+    }
+  });
+  it('pays a JcE gain in full up to an even guild and half at all-JcJ', () => {
+    const even = guildOf('pvp');
+    expect(guildLean(even)).toBe(0.5);
+    expect(renownFactor(even, 'pve')).toBe(1);
+    expect(renownPay(even, R.dungeon, 'pve')).toBe(10);
+    const pve = guildOf('pve');
+    expect(renownFactor(pve, 'pve')).toBe(1);
+    expect(renownPay(pve, R.bgWin, 'pvp')).toBe(5);
+    const pvp = guildOf('pvp', 'pvp', 'pvp');
+    pvp.player.mastery = 20;
+    pvp.player.pvpMastery = 90;
+    expect(renownPay(pvp, R.raidClear, 'pve')).toBe(20);
+    expect(renownPay(pvp, R.raidBoss, 'pve')).toBe(4);
+    expect(renownPay(pvp, R.bgWin, 'pvp')).toBe(10);
+  });
+  it('lets a loss ignore the lean, and a call without a kind too', () => {
+    const g = guildOf('pvp', 'pvp', 'pvp');
+    g.player.guild.renown = 100;
+    changeRenown(g, R.raidLost, 'perdu', 'pve');
+    expect(g.player.guild.renown).toBe(100 + R.raidLost);
+    changeRenown(g, 8, 'sans genre');
+    expect(g.player.guild.renown).toBe(100 + R.raidLost + 8);
+  });
+  it('says +10 for a dungeon at an even lean or under', () => {
+    const g = guildOf('pve');
+    g.player.guild.renown = 0;
+    changeRenown(g, R.dungeon, 'donjon de guilde', 'pve');
+    expect(g.player.guild.renown).toBe(10);
+  });
+});
+
+describe('the ceiling and the applicants on the better Maîtrise', () => {
+  const ceiling = (g: Game): number => renownRank(g).mastery;
+  const streams = (g: Game): Record<string, number> => Object.fromEntries(Object.entries(g.rng).map(([k, r]) => [k, r.state]));
+
+  it('refuses a contact whose JcJ is over the ceiling though the JcE is under, and admits at a higher rank', () => {
+    const g = guildOf();
+    const c = ceiling(g);
+    let name = '';
+    for (let i = 0; i < 5000 && !name; i++) {
+      const n = `Nom${i}`;
+      if (masteryOf(n, []) <= c && pvpMasteryOf(n) > c) name = n;
+    }
+    expect(name).not.toBe('');
+    const who: ContactSave = { name, cls: 'Guerrier', role: 'dps', level: 18, traits: [], known: [] };
+    expect(renownRefusal(g, who)).not.toBeNull();
+    g.player.guild.renown = 1e6;
+    expect(renownRefusal(g, who)).toBeNull();
+  });
+
+  it('draws the same social numbers whatever the lean, and moves no other stream', () => {
+    const run = (mind: keyof typeof MINDS): Record<string, number> => {
+      const g = guildOf(mind, mind);
+      if (mind === 'pvp') g.player.mastery = 20, g.player.pvpMastery = 90;
+      g.player.guild.renown = 1e6;
+      const before = streams(g);
+      refreshApplicants(g);
+      const after = streams(g);
+      for (const k of Object.keys(before)) if (k !== 'social') expect(after[k], k).toBe(before[k]);
+      return { social: after.social - before.social };
+    };
+    expect(run('pvp')).toEqual(run('pve'));
+  });
+
+  it('leaves the social stream where the pre-lean code left it for the same seed (same 12 draws)', () => {
+    const g = game(1);
+    g.player.guild.founded = true;
+    g.player.guild.renown = 1e6;
+    refreshApplicants(g);
+    // Pinned from the code before #244 (the draws did not change).
+    expect(g.rng.social.state).toBe(-778680996);
+  });
+
+  it('keeps the best admitted candidates on the lean score: JcE at lean 0 (today\'s order), JcJ at lean 1', () => {
+    const A = CONFIG.guild.applicants as { max: number; window: number };
+    const names = (g: Game): string[] => g.player.guild.applicants.map((a) => a.name);
+    const apps = (g: Game): Array<{ name: string; role: string }> => g.player.guild.applicants;
+    const check = (mind: 'pve' | 'pvp'): void => {
+      const setup = (): Game => {
+        const g = guildOf(mind);
+        if (mind === 'pvp') g.player.mastery = 20, g.player.pvpMastery = 90;
+        g.player.guild.renown = 1e6;
+        return g;
+      };
+      const lean = mind === 'pvp' ? 1 : 0;
+      const ref = setup();
+      expect(guildLean(ref)).toBe(lean);
+      const ceil = ceiling(ref);
+      // Every admitted candidate of the same draws: the same game with room for all of them.
+      const keep = A.max;
+      A.max = 1000;
+      const all = setup();
+      refreshApplicants(all);
+      A.max = keep;
+      const pool = names(all);
+      const poolApps = apps(all);
+      expect(pool.length).toBeGreaterThan(keep);
+      const mastery = (n: string): number => masteryOf(n, hashTags(n, []));
+      const score = (n: string): number => (mind === 'pvp' ? pvpMasteryOf(n) : mastery(n));
+      for (const n of pool) expect(Math.max(mastery(n), pvpMasteryOf(n))).toBeLessThanOrEqual(ceil);
+      const near = (n: string): number => Number(score(n) >= ceil - A.window);
+      const expected = [...pool].sort((a, b) => near(b) - near(a) || score(b) - score(a)).slice(0, keep);
+      const g = setup();
+      const missing: string[] = missingRoles(g);
+      refreshApplicants(g);
+      // The same order as the code's: the best first, then the roles the roster lacks lead (a stable sort).
+      const roleOf = (n: string): string => poolApps.find((a) => a.name === n)?.role ?? '';
+      const inOrder = [...expected].sort((a, b) => Number(missing.includes(roleOf(b))) - Number(missing.includes(roleOf(a))));
+      if (mind === 'pve') expect(names(g)).toEqual(inOrder);
+      expect([...names(g)].sort()).toEqual([...expected].sort());
+      // A sort that ignored the lean would keep other names: the kept ones are no worse than any left out.
+      const left = pool.filter((n) => !names(g).includes(n));
+      for (const n of left) expect(Math.max(...names(g).map((k) => near(n) - near(k) || score(n) - score(k)))).toBeLessThanOrEqual(0);
+    };
+    check('pve');
+    check('pvp');
+  });
+});
+
+describe('the guild card', () => {
+  it('reads the orientation and the pay of an all-JcE guild', () => {
+    const html = renownCard(guildOf('pve', 'pve'));
+    expect(html).toContain('Orientation : <b>JcE</b>');
+    expect(html).toContain('+5 par bataille');
+    expect(html).not.toMatch(/\d %/);
+  });
+  it('reads « hybride » and the full dungeon pay of an even guild', () => {
+    const html = renownCard(guildOf('hybrid', 'hybrid'));
+    expect(html).toContain('hybride');
+    expect(html).toContain('+10 par donjon');
+    expect(html).not.toMatch(/\d %/);
+  });
+});

@@ -1678,7 +1678,7 @@ export function finishRun(g: Game): void {
   const P = CONFIG.loot.prime;
   if (r.patience >= P.patience && !r.abuses) grantPrime(g);
   // The guild's renown: a dungeon finished with enough of its own seats.
-  if (guildSeats(g, r.mates) >= CONFIG.guild.renown.dungeonSeats) changeRenown(g, CONFIG.guild.renown.dungeon, 'donjon de guilde');
+  if (guildSeats(g, r.mates) >= CONFIG.guild.renown.dungeonSeats) changeRenown(g, CONFIG.guild.renown.dungeon, 'donjon de guilde', 'pve');
   // « Recrutement »: the run's patience is settled, the summary is to come.
   policyRecruit(g);
   // Those who stay strangers are kept as contacts (guild.ts addContact), with the bosses killed while they were there.

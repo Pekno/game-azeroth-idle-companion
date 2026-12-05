@@ -20,7 +20,7 @@ import { Rng } from '../../src/sim/rng.ts';
 import { createRun, recruitable, type Run } from '../../src/sim/run.ts';
 import { durOf, xpToLevel } from '../../src/sim/scale.ts';
 import { fallenMs, ghostRunMs, heroGhost, zoneGroupInit, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
-import { masteryOf } from '../../src/sim/mastery.ts';
+import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { isGoodTrait, type ClassId, type GuildMember, type Item, type Mate, type RecruitPolicy, type Role, type Trait } from '../../src/sim/types.ts';
 
 /*
@@ -62,11 +62,18 @@ function runUntil(g: Game, done: () => boolean, limit = 3 * MIN): void {
   }
 }
 
+/** A new member the renown's ceiling admits by their JcJ Maîtrise too (the ceiling reads the better of the two). */
+function lowJcJ(g: Game, rng: Rng, role: Role): Mate {
+  let m = newMember(g, rng, role, true);
+  while (pvpMasteryOf(m.name) > 40) m = newMember(g, rng, role, true);
+  return m;
+}
+
 describe('recruits, before the charter', () => {
   it('a new hero has no guild: a recruit joins the guild-to-be, the first one walks along, and never queues', () => {
     const g = new Game({ content: CONTENT, seed: 3 });
     expect(g.player.guild.founded).toBe(false);
-    const m = newMember(g, g.rng.zone, 'heal', true);
+    const m = lowJcJ(g, g.rng.zone, 'heal');
     m.affinity = 70;
     g.zone.offer = m;
     g.player.rep = 100;
@@ -143,7 +150,7 @@ describe('« Recrutement »: the recruit policy', () => {
     g.player.rep = 100;
     g.dispatch({ type: 'setRecruitPolicy', policy: pol });
     setup?.(g);
-    const mate: Mate = { ...newMember(g, new Rng(5), 'dps', true), rivalGuild: undefined, traits, known: [], temp: true, questsLeft: 1 };
+    const mate: Mate = { ...lowJcJ(g, new Rng(5), 'dps'), rivalGuild: undefined, traits, known: [], temp: true, questsLeft: 1 };
     g.zone.invite = { mate, quest: 'Essai', t: 0, dur: 15_000 };
     g.dispatch({ type: 'acceptInvite' });
     g.takeEvents();
@@ -1009,7 +1016,7 @@ describe('the hero’s role and the traits in runs', () => {
       const g = new Game({ content: CONTENT, seed: 14, save: trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' }) });
       g.settings.invitePolicy = 'none';
       g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));
-      const mate: Mate = { ...newMember(g, new Rng(5), 'dps', true), traits, temp: true, questsLeft: traits.includes('carry') ? 1 : 3, level: 6 };
+      const mate: Mate = { ...lowJcJ(g, new Rng(5), 'dps'), traits, temp: true, questsLeft: traits.includes('carry') ? 1 : 3, level: 6 };
       g.zone.invite = { mate, quest: 'Essai', t: 0, dur: 15_000 };
       g.dispatch({ type: 'acceptInvite' });
       runUntil(g, () => g.zone.phase === 'fight');
@@ -1028,7 +1035,7 @@ describe('the hero’s role and the traits in runs', () => {
     const leaves = (traits: Trait[]) => {
       const g = new Game({ content: CONTENT, seed: 14, save: trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' }) });
       g.settings.invitePolicy = 'none';
-      const mate: Mate = { ...newMember(g, new Rng(5), 'dps', true), traits, temp: true, questsLeft: 1, level: 6 };
+      const mate: Mate = { ...lowJcJ(g, new Rng(5), 'dps'), traits, temp: true, questsLeft: 1, level: 6 };
       g.zone.invite = { mate, quest: 'Essai', t: 0, dur: 15_000 };
       g.dispatch({ type: 'acceptInvite' });
       runUntil(g, () => !g.group.includes(mate), 8 * MIN);
@@ -1046,7 +1053,7 @@ describe('the hero’s role and the traits in runs', () => {
       if (allDone) s.questsDone = CONTENT.zones.flatMap((z) => z.quests.map((q) => Number(q.id!.slice(6)))).sort((a, b) => a - b);
       const g = new Game({ content: CONTENT, seed: 14, save: s });
       g.settings.invitePolicy = 'none';
-      const mate: Mate = { ...newMember(g, new Rng(5), 'dps', true), traits: [], temp: true, questsLeft: 2 };
+      const mate: Mate = { ...lowJcJ(g, new Rng(5), 'dps'), traits: [], temp: true, questsLeft: 2 };
       g.zone.invite = { mate, quest: 'Essai', t: 0, dur: 15_000 };
       g.dispatch({ type: 'acceptInvite' });
       let steps = 0;

@@ -53,6 +53,7 @@ export async function guildWindow(ctx: Ctx): Promise<void> {
   });
   expect(clear.guild).toBeGreaterThanOrEqual(clear.party);
   // Nobody picked: the guild's card (the renown and how it moves, the roster in figures). Picking a member fills the pane with their profile.
+  await expect(guildWin.locator('.gpane')).toContainText('Orientation');
   await expect(guildWin.locator('.gpane')).toContainText('Comment elle bouge');
   await expect(guildWin.locator('.gpane')).toContainText('Choisis un membre pour le voir en détail.');
   await expect(guildWin.locator('.ghead')).toContainText('Renommée :');

@@ -8,7 +8,7 @@ import {
   refreshApplicants, renownAdmits, renownRank, renownRefusal, trainBlock, trainGain, trainMember, trainMs, trainPrice,
 } from '../../src/sim/guild.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
-import { learnFromBoss, masteryOf } from '../../src/sim/mastery.ts';
+import { learnFromBoss, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { guildMate, meMate, newMember } from '../../src/sim/members.ts';
 import { raidBossDown, raidClear, raidRec, raidStop } from '../../src/sim/raid.ts';
 import type { RouteNode } from '../../src/sim/map.ts';
@@ -323,7 +323,7 @@ describe('the contacts', () => {
   it('an invitation draws on the social stream only; a full roster is refused first', () => {
     const g = guildGame(2);
     g.player.rep = 100;
-    const m = stranger(g, 'dps', 40);
+    const m = stranger(g, 'dps', 40, [], (n) => pvpMasteryOf(n) <= 40);
     addContact(g, m, { bosses: 1 });
     const before = streams(g);
     inviteContact(g, m.name);

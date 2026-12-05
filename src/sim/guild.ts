@@ -9,7 +9,7 @@ import { grayLevel } from './levels.ts';
 import { rollLoot } from './loot-table.ts';
 import { heroSide, sideLooter } from './loot-conditions.ts';
 import { mateLook, raceById, sideClasses } from './hero.ts';
-import { gainInsight, hashTags, insightStage, masteryKnown, masteryOf, masteryRange, mateMastery, pvpMasteryOf, tagProduct, type MasteryKind } from './mastery.ts';
+import { gainInsight, masteryMind, hashTags, insightStage, masteryKnown, masteryOf, masteryRange, mateMastery, pvpMasteryOf, tagProduct, type MasteryKind } from './mastery.ts';
 import { companionMate, pickName } from './members.ts';
 import { ME } from './player.ts';
 import { ensureGear, findGear, itemOf, memberGear, memberStanding, refreshGs, wearOn } from './mate-gear.ts';
@@ -720,12 +720,49 @@ export function nextRank(g: Game): RenownRank | null {
 
 const rankIndex = (g: Game): number => RANKS.indexOf(renownRank(g));
 
+/** What a renown gain is: a JcE one (dungeon, raid) or a JcJ one (a battleground). */
+export type RenownKind = 'pve' | 'pvp';
+
+const MIND_SHARE = { pve: 0, hybrid: 0.5, pvp: 1 } as const;
+
+/**
+ * The guild's lean, 0 (all JcE) to 1 (all JcJ): the mean of the minds (masteryMind) of the hero and of every member who is not on
+ * trial (the recruits before the charter count). Derived, never saved.
+ */
+export function guildLean(g: Game): number {
+  const p = g.player;
+  let sum = MIND_SHARE[masteryMind(p.mastery, p.pvpMastery)];
+  let n = 1;
+  for (const m of p.guild.members) {
+    if (m.trial) continue;
+    sum += MIND_SHARE[masteryMind(masteryOfMember(m, 'pve'), masteryOfMember(m, 'pvp'))];
+    n++;
+  }
+  return sum / n;
+}
+
+/** The word of a lean: JcE, hybrid or JcJ. */
+export function guildKind(s: number): 'pve' | 'hybrid' | 'pvp' {
+  const w = RN.kind.words;
+  return s < w[0] ? 'pve' : s > w[1] ? 'pvp' : 'hybrid';
+}
+
+/** The share of a base gain the guild earns at its lean. */
+export function renownFactor(g: Game, kind: RenownKind): number {
+  const s = guildLean(g);
+  return kind === 'pve' ? Math.min(1, 1 + RN.kind.floor - s) : Math.min(1, RN.kind.floor + s);
+}
+
+/** A base gain at the guild's lean: whole, never under 1. */
+export const renownPay = (g: Game, base: number, kind: RenownKind): number => Math.max(1, Math.round(base * renownFactor(g, kind)));
+
 /**
  * The guild's renown moves (CONFIG.guild.renown), 0..max: a line in the guild's chat (« Renommée de la guilde : +10 (donjon de
  * guilde). »), and one in gold when the rank rises (a line when it falls). The recruits are the future guild: it counts before the
  * charter (« ta future guilde »).
  */
-export function changeRenown(g: Game, points: number, why: string): void {
+export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): void {
+  if (kind && points > 0) points = renownPay(g, points, kind);
   const gd = g.player.guild;
   const was = rankIndex(g);
   const before = gd.renown;
@@ -748,7 +785,8 @@ export const renownAdmits = (g: Game, mastery: number): boolean => mastery <= re
 /** Why the guild's renown does not admit this person (null: it does). Recruits before the charter and contacts are gated the same. */
 export function renownRefusal(g: Game, m: Mate | ContactSave): string | null {
   const mastery = 'mastery' in m && m.mastery !== undefined ? m.mastery : masteryOf(m.name, m.traits);
-  return renownAdmits(g, mastery) ? null : 'ta guilde n’est pas assez renommée';
+  const pvp = 'pvpMastery' in m && typeof m.pvpMastery === 'number' ? m.pvpMastery : pvpMasteryOf(m.name);
+  return renownAdmits(g, Math.max(mastery, pvp)) ? null : 'ta guilde n’est pas assez renommée';
 }
 
 /* ---------- contacts ---------- */
@@ -905,7 +943,7 @@ export function refreshApplicants(g: Game): void {
   for (const s of g.queue?.slots ?? []) if (s.who) used.add(s.who.name);
   for (const m of [...g.members, ...p.guild.contacts, ...p.guild.former]) used.add(m.name);
   const missing = missingRoles(g);
-  const cands: Array<ContactSave & { mastery: number }> = [];
+  const cands: Array<ContactSave & { mastery: number; pvp: number }> = [];
   for (let i = 0; i < APPLICANT_DRAWS; i++) {
     const role = missing.length && i < APPLICANT_DRAWS / 2 ? missing[i % missing.length] : r.pick(ROLE_LIST);
     const cls = r.pick(sideClasses(g.content, p.race, g.content.roleClasses[role]));
@@ -914,17 +952,19 @@ export function refreshApplicants(g: Game): void {
     if (rivalGuild(g.content, name, side, p.level)) continue;
     const traits = hashTags(name, []);
     if (traits.includes('ninja')) continue;
-    cands.push({ name, cls, role, level: p.level, traits, known: [], mastery: masteryOf(name, traits) });
+    cands.push({ name, cls, role, level: p.level, traits, known: [], mastery: masteryOf(name, traits), pvp: pvpMasteryOf(name) });
   }
   const ceiling = renownRank(g).mastery;
-  const near = (c: (typeof cands)[number]): number => Number(c.mastery >= ceiling - A.window);
+  const lean = guildLean(g);
+  const score = (c: (typeof cands)[number]): number => (1 - lean) * c.mastery + lean * c.pvp;
+  const near = (c: (typeof cands)[number]): number => Number(score(c) >= ceiling - A.window);
   // The best skill the rank admits (within the window first) stay; the roles the roster lacks lead the list (a stable sort).
   const kept = cands
-    .filter((c) => renownAdmits(g, c.mastery))
-    .sort((a, b) => near(b) - near(a) || b.mastery - a.mastery)
+    .filter((c) => renownAdmits(g, Math.max(c.mastery, c.pvp)))
+    .sort((a, b) => near(b) - near(a) || score(b) - score(a))
     .slice(0, A.max)
     .sort((a, b) => Number(missing.includes(b.role)) - Number(missing.includes(a.role)));
-  p.guild.applicants = kept.map(({ mastery: _m, ...c }) => c);
+  p.guild.applicants = kept.map(({ mastery: _m, pvp: _p, ...c }) => c);
   if (kept.length) g.say(`[Guilde] ${kept.length > 1 ? `${kept.length} joueurs cherchent` : 'Un joueur cherche'} une guilde : ${andList(kept.map((c) => c.name))}.`, 'guild', 'guild');
   g.touch('guild', 'save');
 }

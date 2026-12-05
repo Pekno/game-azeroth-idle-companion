@@ -9,6 +9,7 @@ import { guildStep, joinGuild, knowMember, leaveFloor, disloyal, memberLeftRun, 
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { rollsStep, spawnRoll } from '../../src/sim/loot.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
+import { pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { defaultSave, ME } from '../../src/sim/player.ts';
 import { backToZone, createRun, ragequit, startFight, type Run } from '../../src/sim/run.ts';
 import type { GuildMember, Item, Mate, Role, Trait } from '../../src/sim/types.ts';
@@ -502,7 +503,8 @@ describe('a hopper on the road', () => {
   it('says yes to the road partner’s offer joinK times as easily', () => {
     const asked = (traits: Trait[]): number => {
       const g = new Game({ content: CONTENT, seed: 4, save: { ...defaultSave(CONTENT), level: 18, zone: 'zone:40' } });
-      const m = newMember(g, g.rng.queue, 'dps', true);
+      let m = newMember(g, g.rng.queue, 'dps', true);
+      while (pvpMasteryOf(m.name) > 40) m = newMember(g, g.rng.queue, 'dps', true);
       m.traits = traits;
       g.zone.offer = m;
       let p = -1;

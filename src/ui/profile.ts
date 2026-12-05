@@ -4,7 +4,7 @@ import { classColor } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { craftName, specName } from '../sim/crafting.ts';
-import { charterPrice, contactChance, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
+import { charterPrice, contactChance, guildKind, guildLean, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownFactor, renownPay, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
 import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryMind, masteryOf, pvpMasteryOf, type MasteryKind } from '../sim/mastery.ts';
@@ -322,31 +322,59 @@ export function memberProfile(g: Game, m: GuildMember): string {
 
 /* ---------- the guild ---------- */
 
-/** What the renown moves with, from CONFIG.guild.renown. */
-function renownMoves(): string {
+/** What the renown moves with, from CONFIG.guild.renown, at the guild's lean. */
+function renownMoves(g: Game): string {
   const R = CONFIG.guild.renown;
   const sg = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
   return [
-    `${sg(R.dungeon)} par donjon fini à ${R.dungeonSeats} guildés`,
-    `${sg(R.raidBoss)} par boss de raid`,
-    `${sg(R.raidClear)} par raid vidé`,
-    `${sg(R.gaveUp)} donjon abandonné`,
+    `${sg(renownPay(g, R.dungeon, 'pve'))} par donjon fini à ${R.dungeonSeats} guildés`,
+    `${sg(renownPay(g, R.raidBoss, 'pve'))} par boss de raid`,
+    `${sg(renownPay(g, R.raidClear, 'pve'))} par raid vidé`,
+    `${sg(renownPay(g, R.bgWin, 'pvp'))} par bataille gagnée à ${R.bgSeats + 1} guildés`,
+    `${sg(R.gaveUp)} donjon ou bataille abandonnés`,
     `${sg(R.raidLost)} nuit de raid perdue`,
     `${sg(R.memberLeft)} départ en colère`,
   ].map((s) => `<div class="pmove">${s}</div>`).join('');
 }
 
-/** The renown's card: the rank, the bar, what the next rank admits and how it moves. */
-export function renownCard(g: Game): string {
+/** The two-colour bar of the guild's lean: JcE amber on the left, JcJ red on the right. */
+const leanBar = (pctPvp: number): string =>
+  `<span class="plean"><i class="pe" style="width:${100 - pctPvp}%"></i><i class="pj" style="width:${pctPvp}%"></i></span>`;
+
+/** The guild's orientation, in words, a bar and what it earns: nothing is tooltip-only. */
+function orientation(g: Game): string {
+  const s = guildLean(g);
+  const pj = Math.round(s * 100);
+  const word = { pve: 'JcE', hybrid: 'hybride', pvp: 'JcJ' }[guildKind(s)];
+  const pc = (f: number): string => `${Math.round(f * 100)}\u00a0%`;
+  return (
+    `<div class="pblock"><div>Orientation : <b>${word}</b></div>` +
+    `<div class="plr"><span style="color:#e6a23c">JcE ${100 - pj}\u00a0%</span>${leanBar(pj)}<span style="color:#d0473c">${pj}\u00a0% JcJ</span></div>` +
+    dim(g.player.guild.founded ? 'Selon tes membres titulaires et toi.' : 'Selon tes recrues et toi.') +
+    dim(`Raids et donjons ${pc(renownFactor(g, 'pve'))} · champs de bataille ${pc(renownFactor(g, 'pvp'))}`) +
+    '</div>'
+  );
+}
+
+/** The renown's head: the rank, the bar, what the next rank admits and the guild's orientation. */
+export function renownHead(g: Game): string {
   const pts = g.player.guild.renown;
   const r = renownRank(g);
   const n = nextRank(g);
   const pct = n ? ((pts - r.at) / (n.at - r.at)) * 100 : 100;
   return (
     `<div class="pblock"><div>Renommée : <b style="color:#ffd100">${esc(r.name)}</b> ${n ? `${Math.round(pts)} / ${n.at}` : Math.round(pts)}</div>${pbar(pct, '#e6a23c')}` +
-    dim(n ? `${esc(n.name)} à ${n.at} : attire des joueurs jusqu’à « ${ceilingWord(n.mastery)} »` : 'Rang le plus haut.') + '</div>' +
-    block('Comment elle bouge', renownMoves())
+    dim(n ? `${esc(n.name)} à ${n.at} : attire des joueurs jusqu’à « ${ceilingWord(n.mastery)} » (JcE ou JcJ)` : 'Rang le plus haut.') + '</div>' +
+    orientation(g)
   );
+}
+
+/** How the renown moves. */
+export const renownBlock = (g: Game): string => block('Comment elle bouge', renownMoves(g));
+
+/** The renown's card: its head and how it moves. */
+export function renownCard(g: Game): string {
+  return renownHead(g) + renownBlock(g);
 }
 
 /** The guild's card, when nobody is picked: the name and renown, the roster in figures, the next raid; before the charter, the recruits'. */
@@ -372,13 +400,14 @@ export function guildCard(g: Game, M: readonly GuildMember[]): string {
   const raid = nextRaid(g, thisWeek());
   return (
     `<div class="pblock"><b style="color:#ffd100">${esc(gd.name)}</b></div>` +
-    renownCard(g) +
+    renownHead(g) +
     block(
       'Ta guilde',
       `<div>${M.length}/${rosterSize(g)} membres · ${on} en ligne</div><div>${roles}</div>` +
         `<div>${evaluated.length ? `Maîtrise moyenne ${avgM} (${plural(evaluated.length, 'évalué')}) · ` : ''}${evaluated.length ? 'é' : 'É'}quipement moyen ${avgG}</div><div>En entraînement : ${inTraining(g).length}/${trainSlots(g)}</div>` +
         (raid ? `<div>Prochain raid : <a data-gtab="calendar">${esc(raid.name)}</a></div>` : ''),
     ) +
+    renownBlock(g) +
     `<div class="prule"></div><div class="pgrey">Choisis un membre pour le voir en détail.</div>`
   );
 }

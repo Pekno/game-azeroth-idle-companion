@@ -3,7 +3,7 @@ import { CONFIG } from '../../../src/sim/config.ts';
 import { createMatch } from '../../../src/sim/bg/engine.ts';
 import { arathi } from '../../../src/sim/bg/arathi.ts';
 import { fightsStep } from '../../../src/sim/bg/fights.ts';
-import { bgOrder, bgStep } from '../../../src/sim/bg/hero.ts';
+import { bgEnd, bgOrder, bgStep } from '../../../src/sim/bg/hero.ts';
 import { killPaid, scorePaid } from '../../../src/sim/bg/honor.ts';
 import { rollTeams } from '../../../src/sim/bg/roster.ts';
 import type { Match } from '../../../src/sim/bg/types.ts';
@@ -167,4 +167,63 @@ describe('the hero in a match', () => {
         expect(wins).toBeGreaterThanOrEqual(14);
     expect(wins).toBeLessThanOrEqual(26);
   }, 600_000);
+});
+
+describe('the battleground and the guild\'s Renommée', () => {
+  /** A guild (founded, `renown` 100, an all-JcE one) with `n` members seated in the hero's team, `trials` of them on trial. */
+  const seated = (n: number, trials = 0) => {
+    const { g, match } = enter(7);
+    const gd = g.player.guild;
+    gd.founded = true;
+    gd.renown = 100;
+    g.player.mastery = 90;
+    g.player.pvpMastery = 20;
+    const mates = match.players.filter((p) => p.team === match.hero && !p.me).slice(0, n);
+    mates.forEach((p, i) => {
+      p.guild = true;
+      p.name = `Guildé${i}`;
+      gd.members.push({
+        name: p.name, cls: 'Guerrier', race: 'humain', gender: 'm', role: 'dps', level: 60, loyalty: 60, gs: 150, xp: 0, traits: [],
+        online: true, nextToggle: 1e12, dkp: 0, pace: 1, insight: 100, mastery: 90, pvpMastery: 20, ...(i < trials ? { trial: true as const } : {}),
+      });
+    });
+    return { g, match, gd };
+  };
+  const end = (g: Game, match: Match, win: boolean, quit = false) => {
+    match.winner = win ? match.hero : other(match);
+    bgEnd(g, match, quit);
+  };
+
+  it('pays a win with the seats the JcJ factor of the guild (5 for an all-JcE one)', () => {
+    const { g, match, gd } = seated(CONFIG.guild.renown.bgSeats);
+    end(g, match, true);
+    expect(gd.renown).toBe(105);
+  });
+  it('pays nothing short of the seats, nor with a member on trial', () => {
+    const a = seated(CONFIG.guild.renown.bgSeats - 1);
+    end(a.g, a.match, true);
+    expect(a.gd.renown).toBe(100);
+    const b = seated(CONFIG.guild.renown.bgSeats, 1);
+    end(b.g, b.match, true);
+    expect(b.gd.renown).toBe(100);
+  });
+  it('pays a loss nothing and a desertion −3 only with the seats', () => {
+    const a = seated(CONFIG.guild.renown.bgSeats);
+    end(a.g, a.match, false);
+    expect(a.gd.renown).toBe(100);
+    const b = seated(CONFIG.guild.renown.bgSeats);
+    end(b.g, b.match, false, true);
+    expect(b.gd.renown).toBe(97);
+    const c = seated(1);
+    end(c.g, c.match, false, true);
+    expect(c.gd.renown).toBe(100);
+  });
+  it('draws on no stream of the guild or the social life', () => {
+    const { g, match } = seated(CONFIG.guild.renown.bgSeats);
+    const social = JSON.stringify(g.rng.social);
+    const guild = JSON.stringify(g.rng.guild);
+    end(g, match, true);
+    expect(JSON.stringify(g.rng.social)).toBe(social);
+    expect(JSON.stringify(g.rng.guild)).toBe(guild);
+  });
 });

@@ -97,7 +97,8 @@ Part of the design docs (docs/design.md).
 - A guild has a kind, PvP, PvE or hybrid, which is its members': « having more PvP player in your guild makes you have a PvP guild ».
   A PvP event pays renown to any guild, more to a PvP guild; a raid pays more renown to a PvE guild than to a PvP one.
   Renown never helps to win a match: « It rather allow you to access better and more involved guild members that are aimed at PvP events »; the renown rank's ceiling applies to a person's better Maîtrise.
-  4 Dec 2026 (issue #244, to build).
+  As built (#244, the plan's picks, to be approved): the lean is the mean mind of the hero and the titularised members, the pay continuous (JcE gains × `min(1, 1.5 − s)`, JcJ × `min(1, 0.5 + s)`), a battleground won with the hero and 4 titularised members on the team pays 10 × the JcJ factor, a lost one nothing (as in Classic) and leaving one with those seats −3, no cap on the battleground's pay (the rates are measured and left to the owner). The ceiling on the better Maîtrise admits fewer people at every rank for every guild, existing ones included (someone JcE 50 / JcJ 70 is no longer admitted at « Inconnue »); the pay moves for no guild up to an even lean.
+  4 Dec 2026 (issue #244).
 - Mastery is hidden for everyone but the hero: contacts, candidates, strangers and members (« adding them, revealing, then kicking is bad and kind of a trick »).
   Every recruit enters « À l'essai » (Classic's Initiate) and is then made titular or rejected, one single recruitment path; a trial is a member in everything (roster place, loyalty, gear, companion, guild places, raid night).
   A common « Évaluer » button on any member reveals his mastery by playing with him (4 at a time, the group of five less the hero; knowledge 0-100 rises only with the hero: 1.5 per minute on the road, +10 per dungeon boss, +20 per raid boss, half on a wipe; shown by tiers: `?`, the word (25), a 15-wide range not centred (60), the number (100)).
@@ -158,6 +159,8 @@ Part of the design docs (docs/design.md).
   Why: hidden, revealed by playing together; kicking and recruiting must not be a trick. 7 Nov 2026.
 - A pro's group bonus of +11 % damage.
   Why: a pro is a better player. 6 Nov 2026.
+- The guild's kind as a straight line of the lean, a share of the team instead of a seat count, a cost for a lost battleground (#244).
+  Why: a threshold one recruit flips is the opposite of the decided « more PvP players make a PvP guild »; a loss costs nothing in Classic; a seat count is how the dungeon's already works.
 - A flat penalty on one Maîtrise for the other, or an orientation field (PvP-minded / PvE-minded as stored data).
   Why: the owner wants two independent values that grow on their own; the mind is read from which is higher. 4 Dec 2026 (#238).
 - One evaluation slot held until both Maîtrises are known.
