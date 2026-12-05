@@ -915,16 +915,20 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     for (let k = 0; k < 1000 / CONFIG.tickMs; k++) {
       simulate(g, CONFIG.tickMs, pilot);
       watch.drain(g);
+      if (o.renown) {
+        // The clock resets upward when the applicants are renewed (the first time at once, applicantsIn starting at 0); read every tick,
+        // before the pilot's invitations empty the list.
+        const gd = g.player.guild;
+        if (gd.applicantsIn > clock) {
+          keptSum += gd.applicants.length;
+          renewals++;
+        }
+        clock = gd.applicantsIn;
+      }
     }
     if (o.each === 'keepOnline') keepOnline(g);
     if (o.renown) {
       const gd = g.player.guild;
-      // The clock resets upward when the applicants are renewed (the first time at once, applicantsIn starting at 0).
-      if (gd.applicantsIn > clock) {
-        keptSum += gd.applicants.length;
-        renewals++;
-      }
-      clock = gd.applicantsIn;
       for (const x of gd.applicants) applicantsSeen.add(x.name);
       for (const x of gd.contacts) contactsSeen.add(x.name);
       for (const m of g.members) {
