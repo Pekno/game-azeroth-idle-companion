@@ -112,18 +112,48 @@ describe('a whole match', () => {
 });
 
 describe('the per-player counters', () => {
-  it('counts, over a whole match, the kills of one side as the deaths of the other', () => {
+  it('counts, over a whole match, kills that never exceed the other side\'s deaths', () => {
     const g = game(1);
     g.player.level = 60;
     const match = createMatch(g, DEF, arathi, 1, rollTeams(g, new Rng(1), DEF));
     for (let i = 0; i < 45 * 60 && !match.winner; i++) matchStep(g, match, 1000);
     const sum = (side: PvpSide, k: 'kills' | 'deaths') => match.players.filter((p) => p.team === side).reduce((n, p) => n + p[k], 0);
     expect(sum('alliance', 'deaths') + sum('horde', 'deaths')).toBeGreaterThan(0);
-    // Every fall is a killing blow of the other side (a death with no killer, a pet's included, credits its owner).
+    // Not every fall has a killer (a damage over time whose caster is gone credits nobody), so the kills never exceed the other side's deaths.
     expect(sum('alliance', 'kills')).toBeLessThanOrEqual(sum('horde', 'deaths'));
     expect(sum('horde', 'kills')).toBeLessThanOrEqual(sum('alliance', 'deaths'));
     expect(sum('alliance', 'kills') + sum('horde', 'kills')).toBeGreaterThan(0);
   }, 300_000);
+});
+
+describe('a pet\'s killing blow', () => {
+  it('is credited to its owner, and a fall with no killer to nobody', () => {
+    // A fight of 5 against 5 on the first seed whose sides bring a pet.
+    for (let seed = 1; seed < 40; seed++) {
+      const { g, match } = make(seed);
+      const b = base(match, 0);
+      put(match, 'alliance', b, 5);
+      put(match, 'horde', b, 5);
+      step(g, match);
+      const f = match.fights[0]!;
+      const units = [...f.combat.units.values()];
+      const pet = units.find((u) => u.kind === 'pet' && u.owner && f.seats.has(u.owner) && u.alive);
+      if (!pet) continue;
+      const owner = f.seats.get(pet.owner!)!;
+      const victim = units.find((u) => u.kind !== 'pet' && u.alive && u.side !== pet.side)!;
+      const victimPlayer = f.seats.get(victim.id)!;
+      const kills = owner.kills;
+      const deaths = victimPlayer.deaths;
+      (f.combat as unknown as { fall(u: unknown, by: unknown): void }).fall(victim, pet);
+      expect(victimPlayer.deaths).toBe(deaths + 1);
+      expect(owner.kills).toBe(kills + 1);
+      // The pet's owner is not the victim's: nobody else was credited.
+      const other = [...f.seats.values()].filter((p) => p !== owner).reduce((n, p) => n + p.kills, 0);
+      expect(other).toBe(0);
+      return;
+    }
+    throw new Error('no seed in 1..39 seated a pet');
+  }, 120_000);
 });
 
 describe('the hero\'s fight as the screen reads it', () => {
