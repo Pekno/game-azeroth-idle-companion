@@ -325,7 +325,7 @@ describe('Windwall', () => {
   it('cuts a ranged blow by its points before the armor, and nothing else', () => {
     const run = (line: string | null) => {
       const s = shaman(line, 'air');
-      const tank = mate('Guerrier', 60, 'tank', 'Rempart');
+      const tank = mate('Guerrier', 60, 'tank', 'Bastion'); // (a name whose drawn gear the cut matches: the PvP gear in the peers, #243, moved the draw of 'Rempart')
       const foe = dummy(60, { dmg: [100, 100] });
       foe.cls = 'Chasseur';
       foe.autoMelee = false;
@@ -522,7 +522,7 @@ describe('determinism', () => {
       const c = shaman('Grounding Totem', 'air', 'Cle');
       const d = shaman('Stoneclaw Totem', 'earth', 'Dan');
       const e = shaman('Tremor Totem', 'earth', 'Eli');
-      const tank = mate('Guerrier', 60, 'tank', 'Rempart');
+      const tank = mate('Guerrier', 60, 'tank', 'Bastion'); // (a name whose drawn gear the cut matches: the PvP gear in the peers, #243, moved the draw of 'Rempart')
       const foe = dummy(60, { dmg: [150, 220] });
       const f = fightOf([a, b, c, d, e, tank, brute()], [foe], 11);
       f.castNow(foe, spellNamed(13375), tank);

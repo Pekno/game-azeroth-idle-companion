@@ -12,3 +12,9 @@ Step 3, the PvP gear (rank goods and factions' goods) joins the gear peers (`gea
 | `class-gear`: every class's GS and holds | same | same |
 
 The slots that moved are the level-45 greens (item levels around 40-50): the Druide's and the Mage's green dolls, whose peers now include the sold PvP goods; level 29 and the `class-gear` dolls (level 29) did not move. (The per-seed `::unit` timings differ run to run and are not a measure.)
+
+Unit tests moved only because the peers changed (each passes on the commit before this one, and with the new peers once re-recorded):
+- `tests/unit/immunity-replay.test.ts` and `tests/unit/talent-mods.test.ts`: the Molten Core and Zul'Gurub fight pins re-recorded (the mates' gear moved).
+- `tests/unit/member-loot.test.ts`: the seed 9 → 6 of « a member who levels fast catches up ».
+- `tests/unit/rotations.test.ts`: the name of the second warrior of the Revenge test ('Autre' → 'Autre2'); the name picks the gear drawn, and 'Autre' now got a dodge from it.
+- `tests/unit/totem-kinds.test.ts`: the Windwall tank's name ('Rempart' → 'Bastion'), same cause.
