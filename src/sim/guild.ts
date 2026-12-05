@@ -9,7 +9,7 @@ import { grayLevel } from './levels.ts';
 import { rollLoot } from './loot-table.ts';
 import { heroSide, sideLooter } from './loot-conditions.ts';
 import { mateLook, raceById, sideClasses } from './hero.ts';
-import { gainInsight, hashTags, insightStage, masteryKnown, masteryOf, masteryRange, mateMastery, pvpMasteryOf, tagProduct, type MasteryKind } from './mastery.ts';
+import { gainInsight, masteryMind, hashTags, insightStage, masteryKnown, masteryOf, masteryRange, mateMastery, pvpMasteryOf, tagProduct, type MasteryKind } from './mastery.ts';
 import { companionMate, pickName } from './members.ts';
 import { ME } from './player.ts';
 import { ensureGear, findGear, itemOf, memberGear, memberStanding, refreshGs, wearOn } from './mate-gear.ts';
@@ -720,12 +720,49 @@ export function nextRank(g: Game): RenownRank | null {
 
 const rankIndex = (g: Game): number => RANKS.indexOf(renownRank(g));
 
+/** What a renown gain is: a JcE one (dungeon, raid) or a JcJ one (a battleground). */
+export type RenownKind = 'pve' | 'pvp';
+
+const MIND_SHARE = { pve: 0, hybrid: 0.5, pvp: 1 } as const;
+
+/**
+ * The guild's lean, 0 (all JcE) to 1 (all JcJ): the mean of the minds (masteryMind) of the hero and of every member who is not on
+ * trial (the recruits before the charter count). Derived, never saved.
+ */
+export function guildLean(g: Game): number {
+  const p = g.player;
+  let sum = MIND_SHARE[masteryMind(p.mastery, p.pvpMastery)];
+  let n = 1;
+  for (const m of p.guild.members) {
+    if (m.trial) continue;
+    sum += MIND_SHARE[masteryMind(masteryOfMember(m, 'pve'), masteryOfMember(m, 'pvp'))];
+    n++;
+  }
+  return sum / n;
+}
+
+/** The word of a lean: JcE, hybrid or JcJ. */
+export function guildKind(s: number): 'pve' | 'hybrid' | 'pvp' {
+  const w = RN.kind.words;
+  return s < w[0] ? 'pve' : s > w[1] ? 'pvp' : 'hybrid';
+}
+
+/** The share of a base gain the guild earns at its lean. */
+export function renownFactor(g: Game, kind: RenownKind): number {
+  const s = guildLean(g);
+  return kind === 'pve' ? Math.min(1, 1 + RN.kind.floor - s) : Math.min(1, RN.kind.floor + s);
+}
+
+/** A base gain at the guild's lean: whole, never under 1. */
+export const renownPay = (g: Game, base: number, kind: RenownKind): number => Math.max(1, Math.round(base * renownFactor(g, kind)));
+
 /**
  * The guild's renown moves (CONFIG.guild.renown), 0..max: a line in the guild's chat (« Renommée de la guilde : +10 (donjon de
  * guilde). »), and one in gold when the rank rises (a line when it falls). The recruits are the future guild: it counts before the
  * charter (« ta future guilde »).
  */
-export function changeRenown(g: Game, points: number, why: string): void {
+export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): void {
+  if (kind && points > 0) points = renownPay(g, points, kind);
   const gd = g.player.guild;
   const was = rankIndex(g);
   const before = gd.renown;
