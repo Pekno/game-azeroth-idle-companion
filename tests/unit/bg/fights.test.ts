@@ -6,8 +6,11 @@ import { fightsStep, wavesStep } from '../../../src/sim/bg/fights.ts';
 import { rollTeams } from '../../../src/sim/bg/roster.ts';
 import type { Match } from '../../../src/sim/bg/types.ts';
 import type { PvpSide } from '../../../src/content/types.ts';
+import { Game } from '../../../src/sim/game.ts';
+import { fingerprint } from '../../../src/sim/headless.ts';
+import { bgHero, bgHeroLife } from '../../../src/sim/bg/view.ts';
 import { Rng } from '../../../src/sim/rng.ts';
-import { CONTENT, game } from '../helpers/content.ts';
+import { CONTENT, game, saveWith } from '../helpers/content.ts';
 
 const DEF = CONTENT.pvp!.battlegrounds.find((b) => b.id === 'bg:3')!;
 const B = CONFIG.bg;
@@ -105,5 +108,126 @@ describe('a whole match', () => {
     expect(a.stalemates).toBe(0);
     const b = play();
     expect([b.score, b.time]).toEqual([a.score, a.time]);
+  }, 300_000);
+});
+
+describe('the per-player counters', () => {
+  it('counts, over a whole match, kills that never exceed the other side\'s deaths', () => {
+    const g = game(1);
+    g.player.level = 60;
+    const match = createMatch(g, DEF, arathi, 1, rollTeams(g, new Rng(1), DEF));
+    for (let i = 0; i < 45 * 60 && !match.winner; i++) matchStep(g, match, 1000);
+    const sum = (side: PvpSide, k: 'kills' | 'deaths') => match.players.filter((p) => p.team === side).reduce((n, p) => n + p[k], 0);
+    expect(sum('alliance', 'deaths') + sum('horde', 'deaths')).toBeGreaterThan(0);
+    // Not every fall has a killer (a damage over time whose caster is gone credits nobody), so the kills never exceed the other side's deaths.
+    expect(sum('alliance', 'kills')).toBeLessThanOrEqual(sum('horde', 'deaths'));
+    expect(sum('horde', 'kills')).toBeLessThanOrEqual(sum('alliance', 'deaths'));
+    expect(sum('alliance', 'kills') + sum('horde', 'kills')).toBeGreaterThan(0);
+  }, 300_000);
+});
+
+describe('a pet\'s killing blow', () => {
+  it('is credited to its owner, and a fall with no killer to nobody', () => {
+    // A fight of 5 against 5 on the first seed whose sides bring a pet.
+    for (let seed = 1; seed < 40; seed++) {
+      const { g, match } = make(seed);
+      const b = base(match, 0);
+      put(match, 'alliance', b, 5);
+      put(match, 'horde', b, 5);
+      step(g, match);
+      const f = match.fights[0]!;
+      const units = [...f.combat.units.values()];
+      const pet = units.find((u) => u.kind === 'pet' && u.owner && f.seats.has(u.owner) && u.alive);
+      if (!pet) continue;
+      const owner = f.seats.get(pet.owner!)!;
+      const victim = units.find((u) => u.kind !== 'pet' && u.alive && u.side !== pet.side)!;
+      const victimPlayer = f.seats.get(victim.id)!;
+      const kills = owner.kills;
+      const deaths = victimPlayer.deaths;
+      (f.combat as unknown as { fall(u: unknown, by: unknown): void }).fall(victim, pet);
+      expect(victimPlayer.deaths).toBe(deaths + 1);
+      expect(owner.kills).toBe(kills + 1);
+      // The pet's owner is not the victim's: nobody else was credited.
+      const other = [...f.seats.values()].filter((p) => p !== owner).reduce((n, p) => n + p.kills, 0);
+      expect(other).toBe(0);
+      return;
+    }
+    throw new Error('no seed in 1..39 seated a pet');
+  }, 120_000);
+});
+
+describe('the hero\'s fight as the screen reads it', () => {
+  /** A level 60 game in a match, with the combat log on or off. */
+  const inMatch = (log: boolean): Game => {
+    const g = new Game({ seed: 21, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: log });
+    g.dispatch({ type: 'bgQueue', bg: 'bg:3' });
+    for (let i = 0; i < 6 * 60 && g.mode !== 'bg'; i++) {
+      g.advance(1000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    return g;
+  };
+  it('fills the game\'s ring only while the hero fights with the log on, and never with it off', () => {
+    const run = (log: boolean) => {
+      const g = inMatch(log);
+      let fighting = 0;
+      let idle = 0;
+      let leaked = 0;
+      for (let i = 0; i < 6000 && g.match; i++) {
+        const had = !!bgHero(g)?.scene;
+        const before = g.combat.seq;
+        g.advance(100);
+        const now = !!bgHero(g)?.scene;
+        if (had && now) fighting += g.combat.seq - before;
+        else if (!had && !now) { idle++; leaked += g.combat.seq - before; }
+      }
+      return { fighting, idle, leaked, log: g.combat.log.length };
+    };
+    const on = run(true);
+    expect(on.fighting).toBeGreaterThan(0);
+    expect(on.leaked).toBe(0);
+    expect(on.idle).toBeGreaterThan(0);
+    const off = run(false);
+    expect(off).toMatchObject({ fighting: 0, leaked: 0, log: 0 });
+  }, 300_000);
+
+  it('holds the hero and the living enemy players in the scene, and a new key when a seat changes', () => {
+    const g = inMatch(true);
+    const keys = new Map<object, Set<object>>();
+    const bad: string[] = [];
+    for (let i = 0; i < 6000 && g.match; i++) {
+      g.advance(100);
+      const h = bgHero(g);
+      if (!h?.scene) continue;
+      const s = h.scene;
+      keys.set(h.fight!, (keys.get(h.fight!) ?? new Set()).add(s.key));
+      if (![...s.units.values()].some((m) => m.me)) bad.push('no hero');
+      if (s.pvp.length !== s.foeIds.length) bad.push('lengths');
+      if (s.pvp.some((p) => p.state !== 'fight')) bad.push('not living');
+      s.foeIds.forEach((id, k) => { if (h.fight!.seats.get(id) !== s.pvp[k]) bad.push('order'); });
+    }
+    expect(bad).toEqual([]);
+    // (A seat that changes in one fight is a new key in that same fight.)
+    expect(Math.max(0, ...[...keys.values()].map((k) => k.size))).toBeGreaterThan(1);
+    const h = bgHeroLife(g);
+    if (g.match) expect(h).not.toBeNull();
+  }, 300_000);
+
+  it('is null out of a match and for a fight the hero is not in', () => {
+    const g = game(3);
+    expect(bgHero(g)).toBeNull();
+    expect(bgHeroLife(g)).toBeNull();
+    const m = inMatch(true);
+    expect(bgHero(m)!.scene).toBeNull();
+    for (const bf of m.match!.fights) if (!bf.seats.size || ![...bf.seats.values()].some((p) => p.me)) expect(bf.scene).toBeNull();
+  });
+
+  it('plays the same match with the log on as with it off', () => {
+    const run = (log: boolean): string => {
+      const g = inMatch(log);
+      for (let i = 0; i < 1500 && g.match; i++) g.advance(1000);
+      return fingerprint(g);
+    };
+    expect(run(true)).toBe(run(false));
   }, 300_000);
 });

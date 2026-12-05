@@ -3,6 +3,7 @@ import type { Rng } from '../rng.ts';
 import type { Game } from '../game.ts';
 import type { Fight } from '../combat/index.ts';
 import type { PvpEnemy } from '../pvp.ts';
+import type { Mate } from '../types.ts';
 
 /** What a player of a match is doing. */
 export type BgState = 'prep' | 'idle' | 'walk' | 'fight' | 'dead';
@@ -32,6 +33,11 @@ export interface BgPlayer extends PvpEnemy {
   target: string | null;
   /** The match time of his last choice. */
   pickedAt: number;
+  /** Killing blows, deaths, bases assaulted and defended in this match (counters only, no draw). */
+  kills: number;
+  deaths: number;
+  assaults: number;
+  defends: number;
 }
 
 /** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
@@ -43,6 +49,21 @@ export interface BgPlace {
   kind: 'base' | 'start';
   /** The graveyard of the place (a start's own, a base's follows its holder unless the data gives it a side), or null. */
   graveyard: { id: number; side?: PvpSide } | null;
+  /** The place on the battleground's picture (the data's `PvpSpot.map`, 0..1 from its left and top). */
+  map: [number, number];
+}
+
+/**
+ * What the screen draws of the hero's fight (the living seated units only): rebuilt, with a new `key`, each time a unit is seated or falls,
+ * so the screen's choreography starts over.
+ */
+export interface BgScene {
+  key: object;
+  /** Each hero-side unit's id (the hero, his allies, their pets) to the Mate that shows it; a stranger's is made from his player. */
+  units: Map<string, Mate>;
+  /** The living seated enemy players and their unit ids, in the same order (their pets are left out). */
+  pvp: BgPlayer[];
+  foeIds: string[];
 }
 
 /** The fight at one place (sim/bg/fights.ts): the engine's own fight, advanced with the map. */
@@ -59,6 +80,12 @@ export interface BgFight {
   no: number;
   /** The match time the fight has been advanced to (the hero's fight moves every tick, the others every map step). */
   at: number;
+  /** The hero-side units' Mates, by unit id (the hero's and a guild member's own, their pets with them; a stranger's made from his player). */
+  mates: Map<string, Mate>;
+  /** The hero's fight as the screen reads it; null for any other fight, and while the hero is not seated. */
+  scene: BgScene | null;
+  /** The fight's records pulled onto the game's ring so far (combat-log.ts `pullRecords`). */
+  seq: number;
 }
 
 /** A base's state in a match (a battleground with no base has none). */
@@ -114,6 +141,11 @@ export interface Match {
   bonus: number;
   /** The reputation ticks paid to the hero so far (one for each `rep.arathi.everyScore` of his side's resources, sim/bg/rewards.ts). */
   repTicks: number;
+  /** The honor points and kills the hero has been paid in this match. */
+  honorPts: number;
+  honorKills: number;
+  /** A side's score has reached `arathi.nearWin` (`bgNear` emitted once). */
+  near: Record<PvpSide, boolean>;
 }
 
 /** One battleground's rules, as data and functions: the engine knows none. */
@@ -138,6 +170,21 @@ export interface MatchView {
   hero: PvpSide;
   score: Record<PvpSide, number>;
   winner: PvpSide | null;
-  players: ReadonlyArray<{ name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean }>;
+  places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start'; map: [number, number] }>;
+  order: { place: string; attack: boolean } | null;
+  /** Ms until the gates open (0 once open). */
+  prepLeft: number;
+  /** Ms until the graveyards' next wave (0 before the gates open). */
+  nextWave: number;
+  honorPts: number;
+  honorKills: number;
+  players: ReadonlyArray<{
+    name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean;
+    cls: string; level: number; guild: boolean; kills: number; deaths: number; assaults: number; defends: number;
+    /** Map fractions: his place's, or the point on the line to `to` by the share of the walk done. */
+    pos: [number, number];
+    /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */
+    rise: string | null;
+  }>;
   bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
 }

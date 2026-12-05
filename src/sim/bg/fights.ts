@@ -1,17 +1,18 @@
 import type { PvpSide } from '../../content/types.ts';
 import { newFight } from '../combat/index.ts';
 import type { Unit } from '../combat/index.ts';
-import { buildParty, enemyUnits, HERO_ID } from '../combat-party.ts';
+import { buildParty, enemyUnits, HERO_ID, syncMates } from '../combat-party.ts';
 import { buffsFor } from '../buffs.ts';
 import { guildMate, meMate } from '../members.ts';
 import { potionPocket } from '../road.ts';
 import { stonePockets } from '../stones.ts';
 import type { Mate } from '../types.ts';
+import { pullRecords } from '../combat-log.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { heroSeated, killPaid } from './honor.ts';
 import { travelMs } from './map.ts';
-import type { BgFight, BgPlace, BgPlayer, Match } from './types.ts';
+import type { BgFight, BgPlace, BgPlayer, BgScene, Match } from './types.ts';
 
 /*
  * The fights of a match: one real engine fight at each place where both sides stand (the hero's team as the party side, the other as the foes,
@@ -53,13 +54,18 @@ function unitsOf(g: Game, match: Match, bf: BgFight, players: readonly BgPlayer[
     const mates = own.map((o) => o.m);
     for (const u of built.party) {
       units.push(u);
+      if (side === 'party') bf.mates.set(u.id, built.units.get(u.id)!);
       if (u.kind !== 'pet') seat(u, own[mates.indexOf(built.units.get(u.id)!)]!.p);
     }
   }
   if (strangers.length) {
     const made = enemyUnits(g, strangers, { side, idOf: (i) => `bg${bf.no}:${side}${base + i}` });
     made.forEach((u, i) => {
-      if (u.kind !== 'pet') seat(u, strangers[i]!);
+      if (u.kind === 'pet') return;
+      const p = strangers[i]!;
+      seat(u, p);
+      // (A stranger on the hero's side is drawn from a Mate made from his player; his pet and the enemies' are not drawn.)
+      if (side === 'party') bf.mates.set(u.id, { name: p.name, cls: p.cls, race: p.race, gender: p.gender, role: p.role, level: p.level, traits: [], known: [], hp: p.hp, mana: p.mana, temp: true });
     });
     units.push(...made);
     bf.made += made.length;
@@ -72,15 +78,47 @@ const ownerOf = (bf: BgFight, u: Unit): BgPlayer | undefined => bf.seats.get(u.k
 /** The seated, living players of a side. */
 const seated = (bf: BgFight, side: 'party' | 'foe'): number => (side === 'party' ? bf.combat.party : bf.combat.foes).filter((u) => u.alive && u.kind !== 'pet').length;
 
-/** A waiting player of `side` comes in, healers first. */
-function seatNext(g: Game, match: Match, bf: BgFight, side: PvpSide): void {
+/**
+ * The scene of the hero's fight, made again (a new `key`) when he is seated in `bf` and null otherwise. The names the records show are the ones of
+ * the fight's units; when the hero is seated in a fight already under way the records are pulled from where it is.
+ */
+function rescene(g: Game, bf: BgFight): void {
+  if (!heroSeated(bf)) {
+    bf.scene = null;
+    return;
+  }
+  if (!bf.scene) bf.seq = bf.combat.seq;
+  const units = new Map<string, Mate>();
+  for (const u of bf.combat.party) {
+    const m = bf.mates.get(u.id);
+    if (u.alive && m) units.set(u.id, m);
+  }
+  const pvp: BgPlayer[] = [];
+  const foeIds: string[] = [];
+  for (const u of bf.combat.foes) {
+    const p = u.alive && u.kind !== 'pet' ? bf.seats.get(u.id) : undefined;
+    if (!p) continue;
+    pvp.push(p);
+    foeIds.push(u.id);
+  }
+  bf.scene = { key: {}, units, pvp, foeIds } satisfies BgScene;
+  const names = g.combat.names;
+  names.clear();
+  for (const u of [...bf.combat.party, ...bf.combat.foes, ...bf.combat.totems]) names.set(u.id, bf.mates.get(u.id)?.name ?? u.name);
+}
+
+/** A waiting player of `side` comes in, healers first; false when none waits. */
+function seatNext(g: Game, match: Match, bf: BgFight, side: PvpSide): boolean {
   const next = at(match, bf.place, side).sort(byNeed)[0];
-  if (!next) return;
+  if (!next) return false;
   const units = unitsOf(g, match, bf, [next]);
   for (const u of units) (side === match.hero ? bf.combat.addParty(u) : bf.combat.addFoe(u));
+  if (heroSeated(bf)) rescene(g, bf);
+  return true;
 }
 
 function die(g: Game, match: Match, p: BgPlayer): void {
+  p.deaths++;
   p.state = 'dead';
   p.hp = 0;
   p.mana = 0;
@@ -103,28 +141,37 @@ function end(match: Match, bf: BgFight): void {
 }
 
 function begin(g: Game, match: Match, place: string): void {
-  const bf: BgFight = { place, combat: undefined as never, t: 0, seats: new Map(), made: 0, no: match.fightsMade++, at: match.time };
+  const bf: BgFight = { place, combat: undefined as never, t: 0, seats: new Map(), made: 0, no: match.fightsMade++, at: match.time, mates: new Map(), scene: null, seq: 0 };
   const pick = (side: PvpSide) => at(match, place, side).sort(byNeed).slice(0, B.fight.max);
   const mine = unitsOf(g, match, bf, pick(match.hero));
   const theirs = unitsOf(g, match, bf, pick(match.hero === 'alliance' ? 'horde' : 'alliance'));
   const early: BgPlayer[] = [];
   let live = false;
-  const fell = (u: Unit): void => {
+  const fell = (u: Unit, by?: Unit | null): void => {
     if (u.kind === 'pet') return;
     const p = ownerOf(bf, u);
     if (!p) return;
+    const killer = by ? ownerOf(bf, by) : undefined;
+    // A kill of a teammate (a charmed player, a reflected blow) is no kill.
+    if (killer && killer.team !== p.team) killer.kills++;
     die(g, match, p);
     killPaid(g, match, bf, p);
-    if (live) seatNext(g, match, bf, p.team);
-    else early.push(p);
+    if (!live) early.push(p);
+    else {
+      seatNext(g, match, bf, p.team);
+      // (Whether or not a waiting player came in, the scene is made again: it is null once the hero himself has fallen.)
+      if (bf.scene || heroSeated(bf)) rescene(g, bf);
+    }
   };
   // The hero's own fight carries what he brings to the road's (potions, stones, elixirs), and neither the gear's wear nor a battle rez.
   const hero = mine.some((u) => u.id === HERO_ID)
     ? { potion: potionPocket(g), manaPotion: potionPocket(g, 'mana'), stones: stonePockets(g), buffs: buffsFor(g, HERO_ID) }
     : {};
-  bf.combat = newFight({ content: g.content, rng: match.rng.fork(), party: mine, foes: theirs, versus: true, minding: false, ...hero, onFall: fell, onKill: fell });
+  // The log is the game's (off in a headless game, so the balance blocks keep nothing), as the zone's fights make it.
+  bf.combat = newFight({ content: g.content, rng: match.rng.fork(), party: mine, foes: theirs, versus: true, minding: false, ...hero, log: g.combat.logOn, logMax: CONFIG.combat.logMax, onFall: fell, onKill: fell });
   live = true;
   for (const p of early) seatNext(g, match, bf, p.team);
+  rescene(g, bf);
   match.fights.push(bf);
 }
 
@@ -138,8 +185,16 @@ function advanceTo(bf: BgFight, to: number): void {
 
 /** The fight the living hero is seated in moves every tick, with the time the map has not yet counted. */
 export function heroFightStep(g: Game, match: Match): void {
-  void g;
-  for (const bf of match.fights) if (heroSeated(bf)) advanceTo(bf, match.time + match.acc);
+  for (const bf of match.fights) {
+    if (!heroSeated(bf)) continue;
+    const had = bf.scene;
+    advanceTo(bf, match.time + match.acc);
+    // (A fall in this advance may have taken the scene: the records and the Mates of what it showed are still read.)
+    const shown = bf.scene ?? had;
+    if (!shown) continue;
+    bf.seq = pullRecords(g.combat, bf.combat, bf.seq, (t) => g.say(t, 'dim'));
+    syncMates(shown.units, bf.combat);
+  }
 }
 
 /** One step of every fight and the places where a new one begins; the rest of the players recover. */
@@ -169,7 +224,7 @@ export function fightsStep(g: Game, match: Match): void {
 }
 
 /** The graveyard a dead player is raised at: the nearest his side holds, else his start's. */
-function graveyardFor(match: Match, p: BgPlayer): BgPlace {
+export function graveyardFor(match: Match, p: BgPlayer): BgPlace {
   const from = placeById(match, p.place);
   const own = match.places.filter((pl) => pl.graveyard && match.rules.graveyardSide(match, pl) === p.team);
   const start = placeById(match, `start:${p.team}`);

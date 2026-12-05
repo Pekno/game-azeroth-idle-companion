@@ -8,6 +8,7 @@ import { createMatch } from './engine.ts';
 import { bgEnd } from './hero.ts';
 import { bracketOf, rollTeams, type GuildSeat } from './roster.ts';
 import { RULES } from './rules.ts';
+import type { GuildMember } from '../types.ts';
 
 /*
  * The battleground's queue, as the dungeon's: a command, a wait while the hero quests (CONFIG.bg.queue.waitMs, game time), then the match starts
@@ -18,10 +19,13 @@ import { RULES } from './rules.ts';
 
 const B = CONFIG.bg;
 
-/** A queued battleground: its id and the wait left, in game ms. */
+/** A queued battleground: its id, the wait left (game ms), then the proposal (`pt` ms of it so far, `accepted` by the player or the auto-accept). */
 export interface BgQueueState {
   bg: string;
   left: number;
+  phase: 'wait' | 'prop';
+  pt: number;
+  accepted: boolean;
 }
 
 /** Why the hero cannot queue for `bg` now, or null. */
@@ -38,15 +42,26 @@ export function bgQueueBlock(g: Game, bg: string): string | null {
 /** The command: queues for `bg` (the wait drawn on `rng.bg`). False when refused (bgQueueBlock). */
 export function bgQueue(g: Game, bg: string): boolean {
   if (bgQueueBlock(g, bg)) return false;
-  g.bgQueue = { bg, left: Math.round(g.rng.bg.range(...B.queue.waitMs)) };
+  g.bgQueue = { bg, left: Math.round(g.rng.bg.range(...B.queue.waitMs)), phase: 'wait', pt: 0, accepted: false };
   g.touch('bg');
   return true;
 }
 
 /** The command: drops the queue (false when there was none). */
 export function bgLeave(g: Game): boolean {
-  if (!g.bgQueue) return false;
+  const q = g.bgQueue;
+  if (!q) return false;
   g.bgQueue = null;
+  if (q.phase === 'prop') g.emit({ type: 'bgDeclined', bg: q.bg, expired: false });
+  g.touch('bg');
+  return true;
+}
+
+/** The command: accepts the proposal (false when there is none, or it is already accepted). The match starts at the first tick the hero is free. */
+export function bgAccept(g: Game): boolean {
+  const q = g.bgQueue;
+  if (!q || q.phase !== 'prop' || q.accepted) return false;
+  q.accepted = true;
   g.touch('bg');
   return true;
 }
@@ -61,11 +76,17 @@ export function bgQuit(g: Game): boolean {
 /** The hero is on the road, alive, with no fight under way (the zone keeps its last fight's record after it, so the phase says). */
 const free = (g: Game): boolean => g.mode === 'zone' && g.group[0]!.hp > 0 && !['come', 'fight', 'die', 'dead', 'mourn', 'fallen'].includes(g.zone.phase);
 
-/** The guild members who come: free, in the hero's bracket (their level now), at most the team less the hero, shuffled on `rng.bg`. */
-function guildSeats(g: Game, maxPlayers: number): GuildSeat[] {
+/** The guild members who could come: free, in the hero's bracket (their level now), none seated elsewhere (founded guild only). */
+export function guildCandidates(g: Game): GuildMember[] {
   if (!g.player.guild.founded) return [];
   const [lo, hi] = B.brackets[bracketOf(g.player.level)]!;
-  const ok = g.members.filter((m) => available(m) && !seated(g, m.name) && m.level >= lo && m.level <= hi);
+  return g.members.filter((m) => available(m) && !seated(g, m.name) && m.level >= lo && m.level <= hi);
+}
+
+/** The guild members who come: the candidates, at most the team less the hero, shuffled on `rng.bg`. */
+function guildSeats(g: Game, maxPlayers: number): GuildSeat[] {
+  if (!g.player.guild.founded) return [];
+  const ok = guildCandidates(g);
   return g.rng.bg.shuffle(ok).slice(0, maxPlayers - 1).map((m) => ({ name: m.name, race: m.race, cls: m.cls, gender: m.gender, role: m.role === 'heal' ? 'heal' : 'dps', level: m.level }));
 }
 
@@ -87,10 +108,23 @@ export function startMatch(g: Game, bg: string): void {
   g.touch('bg', 'queue', 'save', 'hud', 'tracker', 'party', 'guild');
 }
 
-/** One tick of the wait; the match starts when it is over and the hero is free. */
+/** One tick: the wait, then the proposal (the match starts at the first tick it is accepted and the hero free, or it expires with no deserter). */
 export function bgQueueStep(g: Game, dt: number): void {
   const q = g.bgQueue;
   if (!q || g.mode !== 'zone') return;
-  q.left = Math.max(0, q.left - dt);
-  if (q.left <= 0 && free(g)) startMatch(g, q.bg);
+  if (q.phase === 'wait') {
+    q.left = Math.max(0, q.left - dt);
+    if (q.left > 0 || !free(g)) return;
+    q.phase = 'prop';
+    q.pt = 0;
+    q.accepted = g.settings.autoAccept;
+    g.emit({ type: 'bgProposal', bg: q.bg, auto: q.accepted });
+    g.touch('bg');
+  } else q.pt += dt;
+  if (q.accepted && free(g)) startMatch(g, q.bg);
+  else if (q.pt >= B.queue.proposalMs && !q.accepted) {
+    g.bgQueue = null;
+    g.emit({ type: 'bgDeclined', bg: q.bg, expired: true });
+    g.touch('bg');
+  }
 }

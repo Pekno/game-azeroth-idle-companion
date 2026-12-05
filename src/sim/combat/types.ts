@@ -547,7 +547,7 @@ export interface FightOptions {
   /** Keep the combat records (default false: meters only). */
   log?: boolean;
   logMax?: number;
-  onFall?: (u: Unit) => void;
+  onFall?: (u: Unit, by?: Unit | null) => void;
   /** A creature's summon joined the fight (a Frost Spectre, a Shardling): the run registers the unit it did not build. */
   onAdd?: (u: Unit) => void;
   /** A fleer came back with `n` reinforcements: the caller makes `n` units of the fleer's kind and `addFoe`s them, as `joinPatrol` does. */

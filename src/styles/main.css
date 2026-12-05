@@ -106,6 +106,7 @@
 @import './main/common/ui-resolution.css';
 
 /* new windows (alphabetical) */
+@import './main/bg/bg.css';
 @import './main/guild/calendar.css';
 @import './main/help/help.css';
 @import './main/honor/honor.css';

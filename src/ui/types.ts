@@ -45,7 +45,11 @@ export type RecruitSortCol = 'name' | 'cls' | 'level' | 'gs';
 export type RecruitSort = SortState<RecruitSortCol>;
 
 export interface UiState {
-  cat: 'dj' | 'raid';
+  cat: 'dj' | 'raid' | 'bg';
+  /** The battleground the finder's third tab has selected (its id; '' for the first). */
+  bgSel: string;
+  /** The battleground's map window is open (ui/bg-map.ts: its own element, not a `WinId`). */
+  bgMap: boolean;
   type: 'random' | 'specific';
   roles: Set<Role>;
   /** Selected dungeon ids for "Donjons spécifiques". */
@@ -198,6 +202,8 @@ export interface ViewState {
   /** Numbers, sparks, shake and hitstop of the blows that land. */
   juice: Juice;
   proposalId: number;
+  /** The battleground queue whose ready dialog is up (keyed on the object). */
+  bgProposal: object | null;
 }
 
 export interface App {

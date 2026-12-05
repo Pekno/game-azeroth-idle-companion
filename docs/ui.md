@@ -16,4 +16,5 @@ This layer's detail is a folder of topic pages (docs/ui/); read the page of the 
 - `docs/ui/hud-and-road.md`: the app loop, real time, the clock, the pet's frame, the DPS meter, the unit frames, the road in the UI.
 - `docs/ui/windows.md`: the item tooltip, the character window, the loot window, the raid frames, the Aventure window, achievements, the absence summary.
 - `docs/ui/tips.md`: the tutorial tips: the modal that holds the game, the window hints, the chat lines, the absence, Aide › « Conseils ».
+- `docs/ui/battleground.md`: the battleground windows: the finder's tab, the eye, the proposal, the score lines, the scene and frames of a match, the map window and its order, the score board.
 - `docs/ui/quests-map-and-misc.md`: the level-up, the quest log and giver, the dungeon ready dialog, the world map, the debug hook, the UI's resolution (the atlas), CSS.

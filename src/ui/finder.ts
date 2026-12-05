@@ -18,6 +18,7 @@ import type { App } from './types.ts';
 import { markMicro, renderWin } from './windows.ts';
 import { capLine, starOf, wishLines } from './wishlist.ts';
 import { raidList } from './raid.ts';
+import { bgBracketText, bgButton, bgGuildText, bgRows, type BgRow } from './bg-model.ts';
 
 /*
  * "Donjons et raids" (I), on the client's « looking for more » frame (lfgFramed): roles, type, the random dungeon or the
@@ -74,11 +75,23 @@ const bandText = (d: { minLevel: number; maxLevel: number }): string => `(${d.mi
 /** Where its entrance is: the zone's name. */
 const zoneName = (app: App, d: { zone?: string }): string | null => (d.zone ? (zoneById(app.game.content, d.zone)?.name ?? null) : null);
 
+/** The battlegrounds' rows, the selected one lit, each with its bracket and its wait on a dimmed line. */
+const bgSelected = (app: App, rows: BgRow[]): BgRow | undefined => rows.find((r) => r.id === app.ui.bgSel) ?? rows[0];
+
+function bgPanel(app: App): string {
+  const rows = bgRows(app.game);
+  const sel = bgSelected(app, rows);
+  return rows
+    .map((r) => `<div class="dr bgr${r === sel ? ' on' : ''}" data-bg="${esc(r.id)}" role="radio" aria-checked="${r === sel}"><span class="dnm">${esc(r.name)}<span class="dzn">${esc(r.sub)}</span></span><span class="bgl">${esc(r.levels)} · ${esc(r.teams)}</span></div>`)
+    .join('');
+}
+
 function panel(app: App): string {
   const g = app.game;
   const ui = app.ui;
   // The weekly raids (ui/raid.ts): each playable one with its lock, its readiness and « Lancer le raid ».
   if (ui.cat === 'raid') return raidList(app);
+  if (ui.cat === 'bg') return bgPanel(app);
   if (ui.type === 'random') {
     const gs = g.seatGearScore(seatOf(app));
     const rec = recommendedGs(g.player.level);
@@ -194,9 +207,14 @@ const findLabel = (app: App): string => {
 export function lfgFramed(app: App, f: Art): string {
   const A = f.areas;
   const raid = app.ui.cat === 'raid';
+  const bg = app.ui.cat === 'bg';
+  const sel = bg ? bgSelected(app, bgRows(app.game)) : undefined;
+  const bgBtn = sel ? bgButton(app.game, sel.id) : null;
   const eye = art('lfgPortrait');
-  const tab = (c: 'dj' | 'raid', label: string) => `<button class="cat ftab${app.ui.cat === c ? ' on' : ''}" data-c="${c}">${label}</button>`;
-  const head = raid
+  const tab = (c: 'dj' | 'raid' | 'bg', label: string) => `<button class="cat ftab${app.ui.cat === c ? ' on' : ''}" data-c="${c}">${label}</button>`;
+  const head = bg
+    ? `<div class="lhead raid"><div class="h" style="font-size:19px">Champs de bataille</div>${esc(bgBracketText(app.game))}</div>`
+    : raid
     ? `<div class="lhead raid"><div class="h" style="font-size:19px">Recherche de raid</div>${raidSizes(app)} joueurs, au niveau 60</div>`
     : `<div class="lhead"><div class="roles" id="roles">${roleButtons(app)}</div><div class="row ltype"><label for="ftype">Type :</label>${typeSelect(app)}</div></div>`;
   return (
@@ -205,11 +223,11 @@ export function lfgFramed(app: App, f: Art): string {
     frameTitle(A.title, 'Donjons et raids') +
     frameClose('wLfg', A.close) +
     `<div class="lband" style="${at(A.head)}">${head}</div>` +
-    scrollPart('lpanel', A.list, A.listBar, `<div id="fpanel">${panel(app)}</div>${raid ? '' : `<div class="lguild">${guildLine(app)}</div>`}`) +
+    scrollPart('lpanel', A.list, A.listBar, `<div id="fpanel">${panel(app)}</div>${raid ? '' : `<div class="lguild">${bg ? esc(bgGuildText(app.game)) : guildLine(app)}</div>`}`) +
     (raid ? '' : `<div class="lstrip" style="${at(A.strip)}">${autoAccept(app)}</div>`) +
-    (raid ? '' : wellButton(A.button2, findLabel(app), 'id="find"')) +
+    (raid ? '' : bg ? (bgBtn ? wellButton(A.button2, bgBtn.label, 'id="find"', bgBtn.disabled ? bgBtn.label : '') : '') : wellButton(A.button2, findLabel(app), 'id="find"')) +
     wellButton(A.button3, 'Fermer', 'data-close="wLfg"') +
-    `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tab('dj', 'Donjons')}${tab('raid', 'Raids')}</div>`
+    `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tab('dj', 'Donjons')}${tab('raid', 'Raids')}${tab('bg', 'Champs de bataille')}</div>`
   );
 }
 
@@ -231,7 +249,7 @@ export function bindLfg(app: App): void {
   const rerender = () => renderWin(app, 'wLfg');
   el.querySelectorAll<HTMLElement>('.cat').forEach((b) => {
     b.onclick = () => {
-      ui.cat = b.dataset.c as 'dj' | 'raid';
+      ui.cat = b.dataset.c as 'dj' | 'raid' | 'bg';
       rerender();
     };
   });
@@ -260,7 +278,22 @@ export function bindLfg(app: App): void {
     };
   }
   const find = document.getElementById('find');
-  if (find) {
+  if (find && ui.cat === 'bg') {
+    find.onclick = () => {
+      const id = bgSelected(app, bgRows(g))?.id;
+      if (!id) return;
+      if (g.bgQueue) {
+        app.send({ type: 'bgLeave' });
+        rerender();
+        renderQueueIndicator(app);
+      } else if (app.send({ type: 'bgQueue', bg: id })) {
+        $('wLfg').hidden = true;
+        ui.win = null;
+        markMicro(app);
+        renderQueueIndicator(app);
+      }
+    };
+  } else if (find) {
     find.onclick = () => {
       if (inQueue(g)) {
         app.send({ type: 'leaveQueue' });
@@ -280,6 +313,11 @@ export function bindLfg(app: App): void {
   if (fp) {
     fp.onclick = (e) => {
       const t = e.target as Element;
+      const bgRow = t.closest<HTMLElement>('.bgr[data-bg]');
+      if (bgRow) {
+        ui.bgSel = bgRow.dataset.bg!;
+        return rerender();
+      }
       if (t.closest('#wfcol')) {
         ui.collapsed = !ui.collapsed;
         return rerender();

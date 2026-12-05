@@ -1,0 +1,363 @@
+import type { Game } from '../sim/game.ts';
+import { CONFIG } from '../sim/config.ts';
+import { bgQueueBlock, guildCandidates } from '../sim/bg/queue.ts';
+import { bracketOf } from '../sim/bg/roster.ts';
+import { RULES } from '../sim/bg/rules.ts';
+import { fmtT } from '../sim/text.ts';
+import { placesOf } from '../sim/bg/map.ts';
+import { matchView } from '../sim/bg/engine.ts';
+import type { SimEvent } from '../sim/events.ts';
+import type { PvpSide } from '../content/types.ts';
+import type { MatchView } from '../sim/bg/types.ts';
+
+/*
+ * The texts of the battlegrounds' windows, as pure functions of the game (no DOM), so each has a unit test (tests/unit/bg-ui.test.ts).
+ */
+
+/** A row of the finder's « Champs de bataille » tab. */
+export interface BgRow {
+  id: string;
+  name: string;
+  /** « niv. 20-60 ». */
+  levels: string;
+  /** « 15 contre 15 ». */
+  teams: string;
+  /** « tranche 20-29 · attente 1 à 5 min »: the dimmed line under it. */
+  sub: string;
+}
+
+const minutes = (ms: number): number => Math.round(ms / 60_000);
+
+/** « 1 à 5 min »: the queue's wait, from the config. */
+export const bgWaitText = (): string => {
+  const [lo, hi] = CONFIG.bg.queue.waitMs;
+  return `${minutes(lo)} à ${minutes(hi)} min`;
+};
+
+/** « 20-29 »: the bracket the hero plays in. */
+export const bgBracketRange = (g: Game): string => {
+  const [lo, hi] = CONFIG.bg.brackets[bracketOf(g.player.level)]!;
+  return lo === hi ? `${lo}` : `${lo}-${hi}`;
+};
+
+/** The battlegrounds the game plays (the world's that have rules). */
+export function bgRows(g: Game): BgRow[] {
+  return (g.content.pvp?.battlegrounds ?? [])
+    .filter((b) => RULES[b.id])
+    .map((b) => ({
+      id: b.id,
+      name: b.name,
+      levels: `niv. ${b.minLevel}-${b.maxLevel}`,
+      teams: `${b.maxPlayers} contre ${b.maxPlayers}`,
+      sub: `tranche ${bgBracketRange(g)} · attente ${bgWaitText()}`,
+    }));
+}
+
+/** « Ta tranche : niveaux 20-29 ». */
+export const bgBracketText = (g: Game): string => `Ta tranche : niveaux ${bgBracketRange(g)}`;
+
+/** The guild members who will come along (free, in the hero's bracket, at most the team less the hero), or '' with no guild. */
+export function bgGuildText(g: Game): string {
+  const guild = g.player.guild;
+  if (!guild.founded) return '';
+  const max = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => b.maxPlayers - 1));
+  const n = Math.min(guildCandidates(g).length, max);
+  if (n === 0) return `Aucun membre de « ${guild.name} » en ligne dans ta tranche.`;
+  return `${n} membre${n > 1 ? 's' : ''} de « ${guild.name} » en ligne dans ta tranche ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
+}
+
+/** The finder's button for `bg`: its label, and whether it is greyed. */
+export function bgButton(g: Game, bg: string): { label: string; disabled: boolean } {
+  const block = bgQueueBlock(g, bg);
+  const def = g.content.pvp?.battlegrounds.find((b) => b.id === bg);
+  if (g.bgQueue?.bg === bg) return { label: 'Quitter la file', disabled: false };
+  if (block === 'level') return { label: `Niveau ${def!.minLevel} requis`, disabled: true };
+  if (block === 'deserter') return { label: `Déserteur : ${fmtT(g.player.bg.deserterMs)}`, disabled: true };
+  if (block) return { label: 'Rejoindre la file', disabled: true };
+  return { label: 'Rejoindre la file', disabled: false };
+}
+
+/** The queue popover's block and the pill's text for the battleground queue, or null with none. */
+export function bgQueueLines(g: Game): { pill: string; title: string; status: string } | null {
+  const q = g.bgQueue;
+  if (!q) return null;
+  const def = g.content.pvp?.battlegrounds.find((b) => b.id === q.bg);
+  const name = def?.name ?? q.bg;
+  return {
+    pill: name,
+    title: `${name} · tranche ${bgBracketRange(g)}`,
+    status: q.phase === 'prop' ? 'Proposition en cours…' : `En file · attente ${bgWaitText()}`,
+  };
+}
+
+/** The title of the battleground's ready dialog, two lines. */
+export const bgProposalTitle = (name: string): string => `Ton champ de bataille est prêt !<br>${name}`;
+
+const sideName = (s: PvpSide): string => (s === 'alliance' ? "L'Alliance" : 'La Horde');
+
+/** The chat line of a battleground event (the system tone), or null when it says nothing (a death, a wave). */
+export function bgChat(e: SimEvent, g: Game): string | null {
+  const bgName = (id: string): string => g.content.pvp?.battlegrounds.find((b) => b.id === id)?.name ?? id;
+  // The events are drained after the tick, when the match may be over: the names come from the content.
+  const placeName = (bg: string, id: string): string => {
+    const def = g.content.pvp?.battlegrounds.find((b) => b.id === bg);
+    return (def ? placesOf(def) : []).find((p) => p.id === id)?.name ?? id;
+  };
+  switch (e.type) {
+    case 'bgProposal':
+      return e.auto ? `Proposition acceptée automatiquement : ${bgName(e.bg)}.` : null;
+    case 'bgDeclined':
+      return e.expired ? `Proposition expirée : tu as quitté la file d'${bgName(e.bg)}.` : null;
+    case 'bgStart':
+      return `La bataille pour ${bgName(e.bg)} commence dans ${Math.round(CONFIG.bg.prepMs / 60_000)} minutes.`;
+    case 'bgGates':
+      return `La bataille pour ${bgName(e.bg)} a commencé !`;
+    case 'bgAssault': {
+      const min = Math.round(CONFIG.bg.arathi.contestMs / 60_000);
+      return `${sideName(e.side)} attaque ${placeName(e.bg, e.place)} ! Sans réaction, elle en prendra le contrôle dans ${min} minute${min > 1 ? 's' : ''}.`;
+    }
+    case 'bgTaken':
+      return `${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
+    case 'bgDefended':
+      return `${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
+    case 'bgNear':
+      return `${sideName(e.side)} est proche de la victoire !`;
+    case 'bgEnd':
+      if (e.quit) return `Tu as quitté le champ de bataille. Déserteur pendant ${Math.round(CONFIG.bg.deserterMs / 60_000)} min.`;
+      return e.view.winner ? `${sideName(e.view.winner)} gagne !` : null;
+    default:
+      return null;
+  }
+}
+
+/** The preparation's countdown lines: « … dans 1 minute. » once `prepLeft` crosses 60 s, « … dans 30 secondes. » at 30 s. `said` is the steps already written (2: the start's own line). */
+export function bgPrepStep(g: Game, said: number): { said: number; line: string | null } {
+  const m = g.match;
+  if (!m || g.mode !== 'bg') return { said, line: null };
+  const left = matchView(m).prepLeft;
+  const name = m.def.name;
+  if (left > 0 && left <= 30_000 && said > 0) return { said: 0, line: `La bataille pour ${name} commence dans 30 secondes.` };
+  if (left > 0 && left <= 60_000 && said > 1) return { said: 1, line: `La bataille pour ${name} commence dans 1 minute.` };
+  return { said, line: null };
+}
+
+/** The deserter's line at a load: a match left by a reload, with the wait still running. */
+export const bgReloadLine = (g: Game): string | null =>
+  g.player.bg.deserterMs > 0 && !g.match
+    ? `Tu as quitté le champ de bataille : match perdu. Déserteur pendant ${fmtT(g.player.bg.deserterMs)}.`
+    : null;
+
+/** One side's score line: its resources and the bases it holds. */
+export interface BgScoreLine {
+  side: PvpSide;
+  text: string;
+}
+
+/** The score lines of a match: the Alliance's then the Horde's, and during the preparation the gates' countdown (null once open). */
+export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: string | null } {
+  const win = CONFIG.bg.arathi.win;
+  const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
+    const held = view.bases.filter((b) => b.holder === side).length;
+    return { side, text: `Bases : ${held}  Ressources : ${view.score[side]}/${win}` };
+  });
+  return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}` };
+}
+
+const placeNameOf = (view: MatchView, id: string): string => view.places.find((p) => p.id === id)?.name ?? id;
+
+/** The tracker's order line: the standing order, or the hero's own choice when there is none. */
+export function bgOrderLine(view: MatchView): string {
+  const o = view.order;
+  if (!o) {
+    const me = view.players.find((p) => p.me);
+    return `Aucun ordre : ${me?.name ?? 'ton héros'} choisit seul`;
+  }
+  return `Ordre : ${o.attack ? 'attaquer' : 'défendre'} ${placeNameOf(view, o.place)}`;
+}
+
+/** The tracker's hero line: where the hero is and what he is doing. */
+export function bgHeroLine(view: MatchView): string {
+  const me = view.players.find((p) => p.me);
+  if (!me) return '';
+  if (me.state === 'dead') return `Mort : résurrection dans ${fmtT(view.nextWave)}`;
+  if (me.state === 'prep' || !view.open) return `Préparation : ouverture dans ${fmtT(view.prepLeft)}`;
+  if (me.state === 'walk' && me.to) return `En route vers ${placeNameOf(view, me.to)}`;
+  const here = view.players.filter((p) => p.place === me.place && (p.state === 'idle' || p.state === 'fight'));
+  if (me.state === 'fight') {
+    const mine = here.filter((p) => p.team === me.team).length;
+    return `Combat à ${placeNameOf(view, me.place)} : ${mine} contre ${here.length - mine}`;
+  }
+  return `À ${placeNameOf(view, me.place)}`;
+}
+
+/** The tracker's block of a match: the title with the clock, the order and the hero's line. */
+export function bgTrackerLines(view: MatchView, name: string): { title: string; order: string; hero: string } {
+  return { title: `${name} · ${fmtT(view.time)}`, order: bgOrderLine(view), hero: bgHeroLine(view) };
+}
+
+/* ---------- the map window (ui/bg-map.ts) ---------- */
+
+/** The picture's box in the window, in pixels. */
+export const BG_MAP_BOX = { w: 384, h: 278 } as const;
+/** The part of each battleground's picture the box shows: [left, top, right, bottom] as fractions of the picture (the bases and the two starts sit in it, or just outside: `bgMapPoint` clamps). */
+export const BG_MAP_CROP: Record<string, readonly [number, number, number, number]> = { 'bg:3': [0.22, 0.1, 0.78, 0.71] };
+/** How far from the box's edge a point is kept, in pixels. */
+const MAP_EDGE = 8;
+
+/** A `map` fraction of the picture as pixels of the box, clamped inside it. */
+export function bgMapPoint(crop: readonly [number, number, number, number], map: readonly [number, number]): [number, number] {
+  const [l, t, r, b] = crop;
+  const x = ((map[0] - l) / (r - l)) * BG_MAP_BOX.w;
+  const y = ((map[1] - t) / (b - t)) * BG_MAP_BOX.h;
+  const clamp = (v: number, max: number): number => Math.round(Math.min(max - MAP_EDGE, Math.max(MAP_EDGE, v)));
+  return [clamp(x, BG_MAP_BOX.w), clamp(y, BG_MAP_BOX.h)];
+}
+
+/** A base on the map window. */
+export interface BgMapBase {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  /** The emblem shown: the assaulter's while assaulted, else the holder's, null while neutral and quiet. */
+  emblem: PvpSide | null;
+  holder: PvpSide | null;
+  assault: PvpSide | null;
+  /** Living players of the hero's side there, then the enemy's. */
+  mine: number;
+  theirs: number;
+  /** The assault's countdown: the share of its time left (0..1) and its text, or null. */
+  bar: { share: number; text: string; side: PvpSide } | null;
+  /** The ✝ line (hero's side's dead waiting for this graveyard), or null. */
+  grave: string | null;
+  ordered: boolean;
+}
+
+/** A side's start on the map window. */
+export interface BgMapStart {
+  id: string;
+  side: PvpSide;
+  x: number;
+  y: number;
+  grave: string | null;
+}
+
+/** A living player's dot. */
+export interface BgMapDot {
+  name: string;
+  team: PvpSide;
+  cls: string;
+  me: boolean;
+  guild: boolean;
+  x: number;
+  y: number;
+}
+
+/** Radius, in pixels, of the circle players at one spot are spread on. */
+const SPREAD = 9;
+
+/** Everything the map window draws, from the match's view. */
+export function bgMapModel(view: MatchView): {
+  bases: BgMapBase[];
+  starts: BgMapStart[];
+  dots: BgMapDot[];
+  /** The standing order's mark: the base and the line's two ends (the hero's dot, or his start's spot when he has none), or null. */
+  order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null;
+  orderLine: string;
+  heroLine: string;
+} {
+  const crop = BG_MAP_CROP[view.bg];
+  if (!crop) throw new Error(`No map crop for the battleground "${view.bg}"`);
+  const foes: PvpSide = view.hero === 'alliance' ? 'horde' : 'alliance';
+  const here = (id: string, team: PvpSide): number =>
+    view.players.filter((p) => p.team === team && p.place === id && (p.state === 'idle' || p.state === 'fight')).length;
+  const grave = (id: string): string | null => {
+    const n = view.players.filter((p) => p.state === 'dead' && p.team === view.hero && p.rise === id).length;
+    return n > 0 ? `✝ ${n} · ${fmtT(view.nextWave)}` : null;
+  };
+  const contest = CONFIG.bg.arathi.contestMs;
+  const bases: BgMapBase[] = [];
+  const starts: BgMapStart[] = [];
+  for (const p of view.places) {
+    const [x, y] = bgMapPoint(crop, p.map);
+    if (p.kind === 'start') {
+      starts.push({ id: p.id, side: p.id.endsWith('horde') ? 'horde' : 'alliance', x, y, grave: grave(p.id) });
+      continue;
+    }
+    const b = view.bases.find((q) => q.place === p.id);
+    const holder = b?.holder ?? null;
+    const assault = b?.assault ?? null;
+    bases.push({
+      id: p.id, name: p.name, x, y, holder, assault,
+      emblem: assault ?? holder,
+      mine: here(p.id, view.hero), theirs: here(p.id, foes),
+      bar: assault && b ? { share: Math.max(0, Math.min(1, b.left / contest)), text: fmtT(b.left), side: assault } : null,
+      grave: grave(p.id),
+      ordered: view.order?.place === p.id,
+    });
+  }
+  const alive = view.players.filter((p) => p.state !== 'dead');
+  const key = (pos: readonly [number, number]): string => `${pos[0].toFixed(4)},${pos[1].toFixed(4)}`;
+  const groups = new Map<string, number>();
+  for (const p of alive) groups.set(key(p.pos), (groups.get(key(p.pos)) ?? 0) + 1);
+  const dots = alive.map((p): BgMapDot => {
+    const [x, y] = bgMapPoint(crop, p.pos);
+    // Players at one spot sit on a small circle, each at the angle its slot gives (the golden angle: neighbours never stack).
+    const a = p.slot * 2.399963;
+    const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
+    return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
+  });
+  let order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null = null;
+  const target = view.order ? bases.find((b) => b.id === view.order!.place) : undefined;
+  if (view.order && target) {
+    const meDot = dots.find((d) => d.me);
+    const start = starts.find((s) => s.side === view.hero);
+    const from: [number, number] | null = meDot ? [meDot.x, meDot.y] : start ? [start.x, start.y] : null;
+    if (from) order = { place: view.order.place, attack: view.order.attack, from, to: [target.x, target.y] };
+  }
+  return { bases, starts, dots, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view) };
+}
+
+/* ---------- the score board (ui/bg-score.ts) ---------- */
+
+export type BgScoreTab = 'all' | PvpSide;
+
+/** A player's row of the score board. */
+export interface BgScoreRow {
+  /** The name cut with « … » past `BG_SCORE_NAME`, and the full one for the `title`. */
+  name: string;
+  full: string;
+  team: PvpSide;
+  me: boolean;
+  kills: number;
+  deaths: number;
+  assaults: number;
+  defends: number;
+}
+
+/** The longest name shown whole, in characters. */
+export const BG_SCORE_NAME = 16;
+
+/** Every player of the tab, by killing blows, then fewer deaths, then name. */
+export function bgScoreRows(view: MatchView, tab: BgScoreTab): BgScoreRow[] {
+  return view.players
+    .filter((p) => tab === 'all' || p.team === tab)
+    .map((p): BgScoreRow => {
+      const full = `${p.name} (${p.team === 'alliance' ? 'A' : 'H'})`;
+      const cut = p.name.length > BG_SCORE_NAME ? `${p.name.slice(0, BG_SCORE_NAME - 1)}…` : p.name;
+      return {
+        name: `${cut} (${p.team === 'alliance' ? 'A' : 'H'})`,
+        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, assaults: p.assaults, defends: p.defends,
+      };
+    })
+    .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.full.localeCompare(b.full));
+}
+
+/** The board's texts: the title, the band under it and the hero's honor line. */
+export function bgScoreTexts(view: MatchView, name: string, final: boolean): { title: string; head: string; foot: string } {
+  return {
+    title: final && view.winner ? `${sideName(view.winner)} gagne !` : name,
+    head: `Alliance ${view.score.alliance} · Horde ${view.score.horde} · durée ${fmtT(view.time)}`,
+    foot: `Honneur gagné : ${view.honorPts} · Victoires honorables : ${view.honorKills}`,
+  };
+}

@@ -5,6 +5,8 @@ import { titleCard, pulse, slideIn } from '../fx/anim.ts';
 import { loadDungeonMaps } from '../assets/dungeon-maps.ts';
 import { createFog, drawRun, floorName, revealRun } from '../render/dungeon-map.ts';
 import { drawArena } from '../render/arena.ts';
+import { drawBg } from '../render/bg-scene.ts';
+import { bgHero } from '../sim/bg/view.ts';
 import { Choreo } from '../render/combat.ts';
 import { FxDirector, fxRate } from '../render/fx-director.ts';
 import { Juice } from '../render/juice.ts';
@@ -58,7 +60,11 @@ import { afterAbsence, closeModal, meet, newTipState, stepModal, TIP_IDLE_CLOSE_
 import { tipTexts } from './tip-text.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
-import { bindQueueIndicator, renderQueueIndicator, showProposal, updateProposal } from './queue-indicator.ts';
+import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal, updateBgProposal, updateProposal } from './queue-indicator.ts';
+import { renderBgScore } from './bg-hud.ts';
+import { hideBgScore, refreshBgScore, showBgScore } from './bg-score.ts';
+import { bgMapOpen, bindBgMap, closeBgMap, openBgMap, renderBgMap } from './bg-map.ts';
+import { bgChat, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
 import { legOf, mourning } from '../sim/zone.ts';
@@ -95,6 +101,8 @@ const ctx = (id: string) => $<HTMLCanvasElement>(id).getContext('2d')!;
 export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh = false, offline: OfflineReport | null = null, heroId = '', onLogout: () => void = () => undefined): App {
   const ui: UiState = {
     cat: 'dj',
+    bgSel: '',
+    bgMap: false,
     type: 'random',
     roles: new Set([game.hero.role]),
     sel: new Set(),
@@ -154,7 +162,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   };
   const view: ViewState = {
     ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, rings: [], fog: null, tp: null, tpEntered: false,
-    prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0,
+    prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0, bgProposal: null,
     choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
   const stored = storedTips(game.content);
@@ -374,6 +382,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('honor') && ui.win === 'wChar') renderWin(app, 'wChar');
     if (ch.has('lootLog') && ui.win === 'wAdv' && ui.advTab === 'loot') renderWin(app, 'wAdv');
     if (ch.has('achievements') && ui.win === 'wAch') renderWin(app, 'wAch');
+    if (ch.has('bg')) { renderQueueIndicator(app); renderBgScore(app); renderBgMap(app); }
+    if (ch.has('bg') && ui.win === 'wLfg') renderWin(app, 'wLfg');
     if (ch.has('queue')) {
       renderQueueIndicator(app);
       if (ui.win === 'wLfg') renderWin(app, 'wLfg');
@@ -395,6 +405,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('loot')) renderLoot(app);
     if (ch.has('tracker')) {
       renderTracker(app);
+      renderBgScore(app);
       renderMeter(app);
     }
     // The quest giver's frames: shown while their event lasts (its pick may change with the gear), hidden after.
@@ -409,6 +420,26 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'chat':
         appendChat(e.segs, e.tone, e.cat);
         break;
+      case 'bgProposal':
+      case 'bgStart':
+      case 'bgDeclined':
+      case 'bgGates':
+      case 'bgAssault':
+      case 'bgTaken':
+      case 'bgDefended':
+      case 'bgNear':
+      case 'bgEnd': {
+        if (e.type === 'bgStart') bgPrepSaid = 2;
+        if (e.type === 'bgStart') openBgMap(app);
+        if (e.type === 'bgEnd') {
+          closeBgMap(app);
+          if (e.quit) hideBgScore();
+          else showBgScore(app, e.view, true);
+        }
+        const line = bgChat(e, game);
+        if (line) appendChat([line], 'gold');
+        break;
+      }
       case 'questItem':
         // A gathering's things burst as they are picked (render/events.ts): no pop over them.
         if (e.by !== 'object') view.pop = POP_MS;
@@ -579,14 +610,25 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   function syncProposal(): void {
     const q = game.queue;
     const visible = !!q && q.phase === 'prop' && !q.autoAccepted;
+    const bq = game.bgQueue;
+    const bgVisible = !visible && !!bq && bq.phase === 'prop' && !bq.accepted;
     if (visible && view.proposalId !== q.proposalId) {
       view.proposalId = q.proposalId;
+      view.bgProposal = null;
       showProposal(app);
       veil = 'prop';
     } else if (visible) updateProposal(app);
-    else if (veil === 'prop') {
+    else if (bgVisible) {
+      if (view.bgProposal !== bq) {
+        view.bgProposal = bq;
+        view.proposalId = 0;
+        showBgProposal(app);
+        veil = 'prop';
+      } else updateBgProposal(app);
+    } else if (veil === 'prop') {
       hideVeil();
       view.proposalId = 0;
+      view.bgProposal = null;
     }
   }
 
@@ -696,6 +738,9 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
 
   let last = performance.now();
   let slow = 0;
+  let partySeat: object | null = null;
+  /** The preparation's countdown lines already written: 2 the start's, 1 the minute's, 0 the 30 seconds'. */
+  let bgPrepSaid = 2;
   let walkHold = 0;
   let wasWalking = false;
   function frame(now: number): void {
@@ -728,7 +773,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     view.rings = view.rings.filter((r) => (r.t += dt) < 420);
     view.juice.update(rdt);
     const arena = arenaView(now);
-    if (game.mode === 'zone' || arena) {
+    if (game.mode === 'zone' || game.mode === 'bg' || arena) {
       // A hitstop holds the last frame still; the sim runs on, and the next frame catches up.
       if (view.juice.hold > 0) {
         view.impacts.length = 0;
@@ -742,6 +787,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           // (The quartermaster has no spot in the street yet: his tab picks nobody.)
           view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab === 'quartermaster' ? null : ui.townTab) : null;
           drawZone(sc, game, now, view);
+        }
+        else if (game.mode === 'bg') {
+          // A match: the hero's fight or his walk on the battleground's zone (render/bg-scene.ts); the map window is the match's other view.
+          hideFlightMap();
+          drawBg(sc, game, now, view);
         }
         else {
           hideFlightMap();
@@ -762,7 +812,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     syncPlates(view.plates);
     // The numbers go over the names.
-    const fight = game.mode === 'zone' || arena;
+    const fight = game.mode === 'zone' || game.mode === 'bg' || arena;
     syncNumbers(fight ? view.juice.numbers() : []);
     // Rage and energy follow the blows that just landed.
     view.power.step(game);
@@ -773,6 +823,12 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     drawMinimap(mm, game, view.fog);
     syncRolls(app);
     teleportView(rdt);
+    // A match's party column follows the seats of the hero's fight: drawn again whenever its scene (its key) is another one.
+    const seat = game.mode === 'bg' ? (bgHero(game)?.scene?.key ?? null) : null;
+    if (seat !== partySeat) {
+      partySeat = seat;
+      renderParty(app);
+    }
     unitBars(app);
     renderPet(app);
     renderTarget(app);
@@ -803,12 +859,18 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       refreshProfile(app);
       renderTracker(app);
       renderMeter(app);
+      renderBgMap(app);
+      refreshBgScore(app);
+      const prep = bgPrepStep(game, bgPrepSaid);
+      bgPrepSaid = prep.said;
+      if (prep.line) appendChat([prep.line], 'gold');
       updateDummy(app);
       renderClock(app);
       syncNightPop(app);
       syncReleasePop(app);
-      if (game.queue) renderQueueIndicator(app);
+      if (game.queue || game.bgQueue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
+      if (ui.win === 'wLfg' && ui.cat === 'bg' && game.player.bg.deserterMs > 0) renderWin(app, 'wLfg');
     }
     requestAnimationFrame(frame);
   }
@@ -849,6 +911,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   bindBagDrag(app);
   bindInspect(app);
   bindProfile(app);
+  bindBgMap(app);
   initSheetTips();
   bindUnitMenu(app);
   bindQueueIndicator(app);
@@ -890,7 +953,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the
       // veil (a dungeon proposal, a summary) is answered by its own buttons: Escape leaves it be.
-      const open = !!ui.win || ui.bag || inspectOpen() || ui.qpOpen || !!ui.pick || !!game.zone.shop || !$('wGiver').hidden || !$('lootw').hidden;
+      const open = !!ui.win || ui.bag || inspectOpen() || bgMapOpen(app) || ui.qpOpen || !!ui.pick || !!game.zone.shop || !$('wGiver').hidden || !$('lootw').hidden;
       if (!open) {
         if ($('veil').hidden) toggleGameMenu();
         return;
@@ -924,7 +987,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   // A hidden tab gets no frames. In the zone its game stands still: back in view, the time it was away is caught up,
   // or under a minute played by the first frame. A run, which the catch-up doesn't play, goes on meanwhile (below):
   // the group doesn't wait for a player who looks elsewhere.
-  const inRun = () => game.mode === 'dungeon' || game.queue?.phase === 'go';
+  const inRun = () => game.mode === 'dungeon' || game.mode === 'bg' || game.queue?.phase === 'go' || (game.bgQueue?.phase === 'prop');
   /** When the zone's absence began (Date.now): 0 in view, or in a run. */
   let hiddenAt = document.visibilityState === 'hidden' && !inRun() ? Date.now() : 0;
   document.addEventListener('visibilitychange', () => {
@@ -984,6 +1047,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     appendChat([`Bienvenue, ${p.name} ! Ton aventure commence ici : ${zone.name}.`], 'gold');
     zoneTitle();
   } else appendChat([p.runs ? `Bon retour, ${p.name} ! Tu reprends tes quêtes : ${zone.name}.` : `${who}, en quête : ${zone.name}.`], 'faint');
+  const reload = bgReloadLine(game);
+  if (reload) appendChat([reload], 'gold');
   appendChat(['Le menu à droite de la barre d’action ouvre tes fenêtres : Personnage (C), Livre de sorts (K), Talents (N), Hauts faits (Y), Quêtes (L), Guilde (O), Recherche de groupe (I) et Carte du monde (M), pour changer de zone ; le sac (B) est tout à droite ; Aventure (A) règle tes sorties et garde l’historique de ton butin. Le bouton Aide explique le reste.'], 'faint');
 
   // Debug hook, same surface as the prototype's plus the game object.

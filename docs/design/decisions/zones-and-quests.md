@@ -96,7 +96,7 @@ Part of the design docs (docs/design.md).
   - Honor is « Classic's weekly standing against a simulated realm with decay »: the week's honor gives a standing, the standing rank points, which decay, and the 14 ranks can be lost; the rank's title shows on the hero; the honorable kills already made are not converted (#239).
   - Battlegrounds are Arathi Basin and Warsong Gulch, from Classic's own levels and in its brackets; Alterac Valley is for later (#236): « Limit yourself to easier battlegrounds ».
     A match lasts what it lasts in Classic, with twinks in the low brackets on both sides.
-    The fight where the hero stands is a real fight, the rest of the map is resolved by numbers; everyone picks an objective by their own PvP Maîtrise and the player's click overrides the hero's choice (#240, #241, #242).
+    The fight where the hero stands is a real fight, every fight of the map is a real fight, as #240 decided further down this page; everyone picks an objective by their own PvP Maîtrise and the player's click overrides the hero's choice (#240, #241, #242).
   - The queue is a « Champs de bataille » tab of the group finder; the team is strangers and the guildmates who are online, never picked by the player (#241).
   - The rewards are Classic's three layers, nothing invented: the rank gear at the PvP quartermasters, the battlegrounds' reputations through the emissaries, the Marks of Honor and their turn-ins (#243).
   - The import they need (the battlegrounds, the vendors and rank gear, the factions, the marks, the two maps) is a session on the owner's PC, after the plans (#237).
@@ -136,6 +136,15 @@ Part of the design docs (docs/design.md).
   30 Nov 2026 (Game Designer, autopilot, #9).
 
 - Battleground engine and Arathi Basin (#240, the simulation alone; the owner, 2026-11-10 and 2026-12-04, plan of 2026-12-05): 15 against 15 at Classic's real time, five bases, the first side to 2,000; the hero's brackets 20-29 to 60; twinks on both sides in the low brackets (15 / 10 / 5 % of the strangers' slots at 20-29 / 30-39 / 40-49); everyone, the hero included, picks an objective by their own PvP Maîtrise, no flat presence bonus, the player's order overrides the hero's choice; queue wait 1-5 min of game time while questing; Classic's 15 min deserter in its own field (a closed tab mid-match loses the match); a death is the graveyard's 30 s wave with no gear wear; honor in the fight the hero is seated in plus one share per 330 resources, the same-victim return counted by match. Departures and their reasons: `docs/sim/battlegrounds.md`.
+- Battleground windows (#241; the owner, 2026-11-10 and 2026-12-04, plan of 2026-12-05; `docs/ui/battleground.md`): six choices.
+  (1) The scene stays the hero's fight and run; the map is a window that opens by itself when the match starts and can be closed (no full-screen view).
+  (2) The queue has a proposal step the player accepts, or that expires after 12 s with no deserter; auto-accept starts the match in the same tick.
+  (3) Both teams' dots and a « 3 – 2 » count at each base, which departs from the client's own map (it shows the player's team only): « you'd see a "top view" of the map and dots corresponding to your and other team moving to point » (the owner, 2026-11-10).
+  (4) The order is a click on a base, and a click on it again or « Annuler l'ordre » cancels: **this game's own invention**, the client has no gesture on that map; « As a player you'd be able to target an objective that would move your towards it ».
+  (5) The score board's columns are the per-player counters kept in memory (killing blows, deaths, bases assaulted and defended), Classic's less its honor column; the hero's honor goes on a foot line and none is invented for the other 29.
+  (6) The map window wears the dialog border `#wProfile` wears, the atlas having no battlefield-minimap border.
+  The map is drawn cropped to the valley (spike 2 measured that the whole picture collides three labels), a graveyard's « ✝ » is a line of its base's label, and the bases wear the faction emblems until the client's POI icons are exported (a local step, #241's `Open`).
+  5 Dec 2026 (issue #241, to build).
 
 ## Rejected
 

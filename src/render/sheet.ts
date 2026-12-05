@@ -4,6 +4,7 @@ import { heroSheet, heroSheetKey, loadMonsterSheets, loadRiderSheets, monsterShe
 import { dummyDisplays, instanceDisplays, instanceLooks, morphDisplays, totemDisplays, zoneDisplays, zoneLooks } from '../content/displays.ts';
 import { zoneById } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
+import type { BgPlayer } from '../sim/bg/types.ts';
 import type { Game } from '../sim/game.ts';
 import { canPlay, raceById } from '../sim/hero.ts';
 import { flyerAt, roadByLevel } from '../sim/mount.ts';
@@ -283,14 +284,19 @@ export const riderClip =(heroKey: string, display: number, pose: SteedPose): Cli
 export const heroSheetOf = (content: Content, m: { cls: string; race: string; gender: Gender }): SheetRef | undefined =>
   canPlay(content, m.race, m.cls) ? { kind: 'hero', key: heroSheetKey(m.race, m.cls, m.gender) } : undefined;
 
-/** Who is in the scene: the group, and the run's party. The hero's race and gender are the player's (their Mate carries a look of its own). */
+/** The match's players on the hero's side (`mine`) or the other (a battleground's scene draws up to five of each at the hero's fight). */
+const matchSide = (game: Game, mine: boolean): BgPlayer[] => (game.mode === 'bg' && game.match ? game.match.players.filter((p) => (p.team === game.match!.hero) === mine) : []);
+
+/** Who is in the scene: the group, the run's party, and in a match the hero's team. The hero's race and gender are the player's (their Mate carries a look of its own). */
 function members(game: Game): Array<{ me: boolean; cls: string; race: string; gender: Gender; level: number }> {
   const p = game.player;
-  return [...new Set([...game.group, ...(game.run?.mates ?? [])])].map((m) => (m.me ? { me: true, cls: p.cls, race: p.race, gender: p.gender, level: p.level } : { me: false, cls: m.cls, race: m.race, gender: m.gender, level: m.level ?? p.level }));
+  const out = [...new Set([...game.group, ...(game.run?.mates ?? [])])].map((m) => (m.me ? { me: true, cls: p.cls, race: p.race, gender: p.gender, level: p.level } : { me: false, cls: m.cls, race: m.race, gender: m.gender, level: m.level ?? p.level }));
+  for (const m of matchSide(game, true)) out.push(m.me ? { me: true, cls: p.cls, race: p.race, gender: p.gender, level: p.level } : { me: false, cls: m.cls, race: m.race, gender: m.gender, level: m.level });
+  return out;
 }
 
-/** The enemy players on the road ahead, and the ones being fought. */
-const enemiesOf = (game: Game): PvpEnemy[] => [...game.zone.track.flatMap((n) => n.pvp ?? []), ...(game.zone.fight?.pvp ?? [])];
+/** The enemy players on the road ahead, and the ones being fought; in a match, the other team. */
+const enemiesOf = (game: Game): PvpEnemy[] => [...game.zone.track.flatMap((n) => n.pvp ?? []), ...(game.zone.fight?.pvp ?? []), ...matchSide(game, false)];
 
 /** The displays of the beast forms the party's druids can take (their races'), and the hero's travel form once learned. */
 function formsOf(game: Game): number[] {
@@ -309,7 +315,8 @@ function formsOf(game: Game): number[] {
 /** The beasts of the enemy druids (render/actor.ts enemyFormOf) and the enemies' pets: their sheets are in before they come on. */
 function enemyForms(game: Game): number[] {
   const out: number[] = [];
-  for (const e of enemiesOf(game)) {
+  // (A match's strangers on the hero's side wear the same: their pets and beasts are not in the group.)
+  for (const e of [...enemiesOf(game), ...matchSide(game, true)]) {
     const pet = strangerPet(game, e);
     if (pet) out.push(pet.display);
     if (!DRAWN.outfits[e.cls]?.forms) continue;

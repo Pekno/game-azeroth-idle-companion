@@ -16,11 +16,73 @@ const advance = (g: Game, ms: number): void => {
 };
 /** Runs until the match starts (its wait over and the hero free). */
 const untilMatch = (g: Game, max = 10 * 60_000): void => {
-  for (let t = 0; t < max && g.mode !== 'bg'; t += 1000) g.advance(1000);
+  for (let t = 0; t < max && g.mode !== 'bg'; t += 1000) {
+    g.advance(1000);
+    g.dispatch({ type: 'bgAccept' });
+  }
 };
 const member = (name: string, level: number, over: Partial<GuildMember> = {}): GuildMember => ({
   name, cls: 'Mage', race: 'humain', gender: 'm', role: 'dps', level, loyalty: 80, gs: 150, xp: 0, traits: [],
   online: true, nextToggle: 1e12, dkp: 0, pace: 1, ...over,
+});
+
+describe('the battleground proposal', () => {
+  /** Queues and runs to the tick the wait ends (the proposal stands, or the match began with the auto-accept). */
+  const toProposal = (g: Game): void => {
+    g.dispatch({ type: 'bgQueue', bg: BG });
+    g.bgQueue!.left = 1000;
+    for (let t = 0; t < 120_000 && g.bgQueue?.phase !== 'prop' && g.mode !== 'bg'; t += 20) g.advance(20);
+  };
+
+  it('auto-accept starts the match in the tick the wait ends', () => {
+    const g = sixty(11);
+    g.dispatch({ type: 'setAutoAccept', on: true });
+    g.dispatch({ type: 'bgQueue', bg: BG });
+    g.bgQueue!.left = 1000;
+    g.takeEvents();
+    for (let t = 0; t < 120_000 && g.mode !== 'bg'; t += 20) g.advance(20);
+    expect(g.mode).toBe('bg');
+    const ev = g.takeEvents().filter((e) => e.type === 'bgProposal' || e.type === 'bgStart');
+    expect(ev.map((e) => e.type)).toEqual(['bgProposal', 'bgStart']);
+    expect(ev[0]).toMatchObject({ auto: true });
+  });
+
+  it('without it the match waits for bgAccept, and bgAccept is false with no proposal', () => {
+    const g = sixty(12);
+    expect(g.dispatch({ type: 'bgAccept' })).toBe(false);
+    toProposal(g);
+    expect(g.bgQueue).toMatchObject({ phase: 'prop', accepted: false });
+    advance(g, 5000);
+    expect(g.mode).toBe('zone');
+    expect(g.dispatch({ type: 'bgAccept' })).toBe(true);
+    expect(g.dispatch({ type: 'bgAccept' })).toBe(false);
+    untilMatch(g, 60_000);
+    expect(g.mode).toBe('bg');
+  });
+
+  it('expires at proposalMs with no deserter and an empty queue', () => {
+    const g = sixty(13);
+    toProposal(g);
+    g.takeEvents();
+    expect(B.queue.proposalMs).toBe(12_000);
+    for (let t = 0; t < 11_000; t += 20) g.advance(20);
+    expect(g.bgQueue).not.toBeNull();
+    for (let t = 0; t < 2000 && g.bgQueue; t += 20) g.advance(20);
+    expect(g.bgQueue).toBeNull();
+    expect(g.mode).toBe('zone');
+    expect(g.player.bg.deserterMs).toBe(0);
+    expect(g.takeEvents().find((e) => e.type === 'bgDeclined')).toMatchObject({ expired: true });
+    expect(g.dispatch({ type: 'bgQueue', bg: BG })).toBe(true);
+  });
+
+  it('bgLeave during the proposal says it was left, not expired', () => {
+    const g = sixty(14);
+    toProposal(g);
+    g.takeEvents();
+    expect(g.dispatch({ type: 'bgLeave' })).toBe(true);
+    expect(g.takeEvents().find((e) => e.type === 'bgDeclined')).toMatchObject({ expired: false });
+    expect(g.player.bg.deserterMs).toBe(0);
+  });
 });
 
 describe('the battleground queue', () => {
@@ -99,6 +161,8 @@ describe('the battleground queue', () => {
     b.dispatch({ type: 'bgQueue', bg: BG });
     b.bgQueue!.left = 0;
     b.advance(1000);
+    b.dispatch({ type: 'bgAccept' });
+    b.advance(1000);
     expect(b.mode).toBe('bg');
     expect(b.queue).toBeNull();
   });
@@ -171,7 +235,10 @@ describe('the battleground queue', () => {
     const init = () => ({ content: CONTENT, seed: 9, save: structuredClone(saveWith({ level: 60 })) });
     const live = new Game(init());
     live.dispatch({ type: 'bgQueue', bg: BG });
-    simulate(live, 5 * 60_000 + 60_000, null);
+    for (let i = 0; i < 6 * 60 && live.mode !== 'bg'; i++) {
+      simulate(live, 1000, null);
+      live.dispatch({ type: 'bgAccept' });
+    }
     expect(live.mode).toBe('bg');
     simulate(live, 4 * 60_000, null);
     const base = live.match!.places.find((p) => p.kind === 'base')!.id;

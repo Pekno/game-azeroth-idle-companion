@@ -6,6 +6,8 @@ import { holdOver } from './hold.ts';
 import { $, artImg, esc, RL } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
+import { bgProposalTitle, bgQueueLines } from './bg-model.ts';
+import { CONFIG } from '../sim/config.ts';
 
 /* The discreet queue indicator (eye + role counters) and the proposal popup. */
 
@@ -26,18 +28,21 @@ function pips(app: App): string {
 
 export function renderQueueIndicator(app: App): void {
   const q = app.game.queue;
-  const on = inQueue(app.game);
+  const dj = inQueue(app.game) && !!q;
+  const bg = bgQueueLines(app.game);
+  const on = dj || !!bg;
   const eye = $('qbtn');
   const pill = $('qpill');
   eye.hidden = !on;
   pill.hidden = !on;
-  if (!on || !q) {
+  if (!on) {
     $('qp').hidden = true;
     app.ui.qpOpen = false;
     return;
   }
   if (!eye.innerHTML) eye.innerHTML = im('lfgEye', 16);
-  pill.innerHTML = pips(app);
+  const bgPill = bg ? `<span class="qpbgn">${esc(bg.pill)}</span>` : '';
+  pill.innerHTML = (dj ? pips(app) : '') + (dj && bg ? ' ' : '') + bgPill;
   const pop = $('qp');
   if (!app.ui.qpOpen) {
     pop.hidden = true;
@@ -46,11 +51,23 @@ export function renderQueueIndicator(app: App): void {
   pop.hidden = false;
   pop.style.right = `${QP_RIGHT}px`;
   pop.style.top = `${QP_TOP}px`;
-  pop.innerHTML = `<div class="h">${esc(q.label)}</div><div style="font-size:13px;color:var(--muted);margin:2px 0 6px">${q.phase === 'queue' ? `En file depuis ${fmtT(q.t)} · attente moyenne ${EST[q.myRole]}` : 'Proposition en cours…'}</div><div style="display:flex;gap:10px;margin-bottom:8px;font-size:13px">${pips(app)}</div><button class="btn red" id="qleave">Quitter la file</button>`;
-  $('qleave').onclick = () => {
-    app.send({ type: 'leaveQueue' });
-    renderQueueIndicator(app);
-  };
+  const djHtml = dj
+    ? `<div class="h">${esc(q.label)}</div><div style="font-size:13px;color:var(--muted);margin:2px 0 6px">${q.phase === 'queue' ? `En file depuis ${fmtT(q.t)} · attente moyenne ${EST[q.myRole]}` : 'Proposition en cours…'}</div><div style="display:flex;gap:10px;margin-bottom:8px;font-size:13px">${pips(app)}</div><button class="btn red" id="qleave">Quitter la file</button>`
+    : '';
+  const bgHtml = bg
+    ? `<div class="${dj ? 'qpbg' : ''}"><div class="h">${esc(bg.title)}</div><div class="qpbgs">${esc(bg.status)}</div><button class="btn red" id="qbgleave">Quitter la file</button></div>`
+    : '';
+  pop.innerHTML = djHtml + bgHtml;
+  if (dj)
+    $('qleave').onclick = () => {
+      app.send({ type: 'leaveQueue' });
+      renderQueueIndicator(app);
+    };
+  if (bg)
+    $('qbgleave').onclick = () => {
+      app.send({ type: 'bgLeave' });
+      renderQueueIndicator(app);
+    };
 }
 
 export function bindQueueIndicator(app: App): void {
@@ -118,6 +135,29 @@ export function updateProposal(app: App): void {
   foot.innerHTML = q.slots
     .map((s, i) => `<span class="lfgdmate" title="${ROLE_NAME[s.role]} : ${ready[i] ? 'prêt' : 'en attente'}">${artImg(art(`lfgd:mark:${s.role}`))}${artImg(art(ready[i] ? 'readyYes' : 'readyWait'), 'lfgdok')}</span>`)
     .join('');
+}
+
+/** The battleground's ready dialog: the same dialog as the dungeon's, with the battleground's picture and no role row. */
+export function showBgProposal(app: App): void {
+  const q = app.game.bgQueue;
+  const def = app.game.content.pvp?.battlegrounds.find((b) => b.id === q?.bg);
+  if (!q || !def) return;
+  const v = $('veil');
+  v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(`zoneMap:${def.area}`), 'lfgdbg lfgdbgm')}
+<div class="lfgdt">${bgProposalTitle(esc(def.name))}</div>
+<i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"><button class="btn red" id="pin">Entrer</button><button class="btn red" id="pout">Quitter la file</button></div></div>`;
+  v.hidden = false;
+  $('pin').onclick = () => app.send({ type: 'bgAccept' });
+  $('pout').onclick = () => app.send({ type: 'bgLeave' });
+  updateBgProposal(app);
+  holdOver(v.querySelector<HTMLElement>('.pready')!, () => !!app.game.bgQueue && app.game.bgQueue.phase === 'prop' && !app.game.bgQueue.accepted);
+}
+
+/** Per frame: the countdown along the picture's edge. */
+export function updateBgProposal(app: App): void {
+  const q = app.game.bgQueue;
+  const bar = document.getElementById('ptbar');
+  if (q && bar) bar.style.width = `${Math.max(0, 100 - (q.pt / CONFIG.bg.queue.proposalMs) * 100)}%`;
 }
 
 /** A logout tears the screen down (ui/life.ts): the next game starts from a fresh page's state. */

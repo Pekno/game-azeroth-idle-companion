@@ -1,6 +1,6 @@
 # Battlegrounds: the engine and Arathi Basin
 
-Part of the simulation's docs (docs/sim.md). Issue #240 (part of #1, honor and battlegrounds). `src/sim/bg/`, `src/sim/config/bg.ts` (`CONFIG.bg`). **Simulation only**: no window, no chat line, nothing a player reaches until #241; its only players are the headless pilot, the tests and the `bg` balance block. Warsong Gulch (#242), Alterac Valley (#236), the Marks (#243) are later.
+Part of the simulation's docs (docs/sim.md). Issue #240 (part of #1, honor and battlegrounds). `src/sim/bg/`, `src/sim/config/bg.ts` (`CONFIG.bg`). The windows are #241's (`docs/ui/battleground.md`): the finder's tab, the proposal, the map with its order, the score lines and the score board; the simulation says no chat line, the UI writes them from the events. Warsong Gulch (#242), Alterac Valley (#236), the Marks (#243) are later.
 
 ## The shape
 
@@ -77,4 +77,13 @@ Classic's numbers (`arathi`, `waveMs`, `prepMs`, `deserterMs`, the brackets) are
 
 ## Tests and the block
 
-`tests/unit/bg/` (`config`, `roster`, `versus`, `engine`, `arathi`, `fights`, `hero`, `queue`), `tests/unit/save/bg.test.ts` (`docs/commands/test.md`). The `bg` balance block (light) and `bg-full` (heavy): `docs/commands/balance.md`, `docs/dashboard/report-blocks.md`.
+`tests/unit/bg/` (`config`, `roster`, `versus`, `engine`, `arathi`, `fights`, `hero`, `queue`; #241 extended `engine`, `arathi`, `fights` and `queue`), `tests/unit/save/bg.test.ts` (`docs/commands/test.md`). The `bg` balance block (light) and `bg-full` (heavy): `docs/commands/balance.md`, `docs/dashboard/report-blocks.md`.
+
+## What #241 added to the simulation
+
+- **The proposal** (`queue.ts`): when the wait is over and the hero is free, the queue's `phase` turns `'prop'` (`pt` counts up, `accepted` starts at `settings.autoAccept`) and `bgProposal { bg, auto }` is emitted. The match starts at the first tick where it is accepted and the hero is free (the same tick when auto-accepted); the command `bgAccept` (journaled) accepts. At `CONFIG.bg.queue.proposalMs` (12 s, **invented**: the length of this game's dungeon proposal, not Classic's invitation) the queue is dropped with `bgDeclined { bg, expired: true }`; `bgLeave` during it emits `bgDeclined { expired: false }`. Neither is a deserter. The pilot sends `bgAccept` at once; no id is drawn.
+- **Counters** (`BgPlayer`): `kills` (killing blows: `onFall` of the fight engine gets the credited killer as a second, additive argument, a pet crediting its owner), `deaths` (in `die`), `assaults` and `defends` (every player of that side standing at the base at `bgAssault` / `bgDefended`: the capture is « alone for 10 s », so there is no single capper). None draws on a stream. `Match.honorPts` and `honorKills` add what `honor.ts` pays the hero.
+- **`bgNear { bg, side }`**: once a side, the first time its score reaches `CONFIG.bg.arathi.nearWin` (1,800: the spec's reading, not re-read from the core).
+- **A fuller `matchView`**: `places` (id, name, kind, `map` fractions), `order`, `prepLeft`, `nextWave`, `honorPts`, `honorKills`, and per player `cls`, `level`, `guild`, the four counters, `pos` (map fractions: the place's, or the point on the line to `to` by the share of `travelMs` done) and `rise` (the place whose graveyard raises a dead player, `graveyardFor`). `bgEnd` carries the final `view`.
+- **The hero's fight as the screen reads it** (`fights.ts`, `view.ts`): a match's fights are made with the game's combat log setting (off in a headless game, so the blocks keep nothing). `BgFight.scene` (`{ key, units, pvp, foeIds }`: the living seated units, a stranger of the hero's side as a display Mate; enemy pets and strangers' pets left out) is rebuilt with a new `key` each time a seat changes, and is null for any fight but the hero's; `heroFightStep` pulls the records (`seq`) and syncs the Mates. `bgHero(g)` and `bgHeroLife(g)` are the pure reads. Nothing is written to `g.group` or `g.zone`. The log on or off gives the same `fingerprint`.
+- **Not in the match's scene**: the hero's mount, the enemy pets and strangers' pets, the buff row's own set.

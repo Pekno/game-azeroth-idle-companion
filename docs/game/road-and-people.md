@@ -95,3 +95,7 @@ The game UI and all in-game text are in **French**; Classic's own names (zones, 
 Code, comments and repo docs are in English.
 
 - **Crafts in the guild** (issue #2): a guildmate's professions and the pace at which they improve count when promoting a recruit; see « Guild crafters » in `docs/game/crafting.md`.
+
+## Battlegrounds (#240, #241)
+
+From level 20 the hero queues for Arathi Basin in the group finder's « Champs de bataille » tab while he quests, gets a proposal like a dungeon's, and plays a 15 against 15 match in his bracket: the scene shows his fight or his run, a map window shows both teams as dots, the bases and the order the player gives by a click on a base (with none the hero chooses alone), and the match ends on the score board. A match pays honor only for now (the Marks and rank gear are #243). Leaving or reloading mid-match makes the hero a deserter for 15 min. No match is played in the absence. The rules: `docs/sim/battlegrounds.md`; the windows: `docs/ui/battleground.md`.

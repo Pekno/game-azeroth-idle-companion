@@ -32,6 +32,8 @@ export function killPaid(g: Game, match: Match, bf: BgFight, victim: BgPlayer): 
   const pts = Math.max(1, Math.floor(base * H.sameVictimK ** times));
   g.player.honor.kills += 1;
   g.player.honor.points += pts;
+  match.honorKills++;
+  match.honorPts += pts;
   stat(g, 'honorKills');
   g.touch('save', 'honor');
   checkAch(g, 'hk');
@@ -41,7 +43,9 @@ export function killPaid(g: Game, match: Match, bf: BgFight, victim: BgPlayer): 
 export function scorePaid(g: Game, match: Match): void {
   while (match.score[match.hero] >= (match.bonus + 1) * H.everyScore) {
     match.bonus++;
-    g.player.honor.points += killHonor(g.player.level, g.player.level, 0, 1);
+    const pts = killHonor(g.player.level, g.player.level, 0, 1);
+    g.player.honor.points += pts;
+    match.honorPts += pts;
     g.touch('save', 'honor');
   }
 }

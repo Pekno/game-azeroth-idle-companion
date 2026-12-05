@@ -27,6 +27,9 @@ import { clockStr, isNight, thousands } from '../sim/text.ts';
 import { SLOTS, type Mate } from '../sim/types.ts';
 import { heroGhost, hearthLeftMs, landed, objectiveText, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
 import { questsWaiting } from '../sim/quest-group.ts';
+import { bgTrackerLines } from './bg-model.ts';
+import { matchView } from '../sim/bg/engine.ts';
+import { bgHero, bgHeroLife } from '../sim/bg/view.ts';
 import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, objOf, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
 import { frameArt } from './frame.ts';
 import { chainOf, planLines } from './quest-lines.ts';
@@ -300,6 +303,21 @@ export function unitBars(app: App): void {
       if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, dead || sp);
     });
     partnerPetBars(app, r.mates, (m) => (dead ? 0 : C.shownHp(m)));
+  } else if (g.mode === 'bg') {
+    // A match: the life and mana of the hero's unit in the fight he is seated in (as the fight shows them), else his player's; « Mort » while dead.
+    const L = bgHeroLife(g);
+    dead = L?.dead ?? false;
+    hp = !L || dead ? 0 : (C.shownHp(me) ?? L.hp);
+    mana = !L || dead ? 0 : (C.shownMana(me) ?? L.mana);
+    down = dead;
+    dead = false;
+    bgMates(g).forEach((m, i) => {
+      const h = document.getElementById(`ph${i}`);
+      const k = document.getElementById(`pm${i}`);
+      syncPortrait(document.querySelector<HTMLImageElement>(`#pf${i} > img.por`), faceOf(app, m));
+      if (h) h.style.width = `${m.hp <= 0 ? 0 : Math.max(0, C.shownHp(m) ?? m.hp)}%`;
+      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, false);
+    });
   } else {
     // In a fight, the bars move when the blows and heals land (render/combat.ts), not between them.
     hp = me.hp <= 0 ? 0 : (C.shownHp(me) ?? me.hp);
@@ -597,9 +615,21 @@ function shownLevel(app: App, m: Mate): number {
   return m.level;
 }
 
+/** The party column in a match: the other players of the hero's side seated in his fight (no pets), at most four; none out of a fight. */
+export function bgMates(g: App['game']): Mate[] {
+  const scene = bgHero(g)?.scene;
+  if (!scene) return [];
+  return [...scene.units.values()].filter((m) => !m.pet && !m.me).slice(0, 4);
+}
+
 export function renderParty(app: App): void {
   const g = app.game;
   const el = $('party');
+  if (g.mode === 'bg') {
+    el.classList.remove('raid');
+    el.innerHTML = bgMates(g).map((m, i) => memberHTML(app, m, i, m.hp, m.mana, false)).join('');
+    return;
+  }
   if (g.mode === 'zone') {
     el.classList.remove('raid');
     el.innerHTML = g.group.map((m, i) => (m.me ? '' : memberHTML(app, m, i, m.hp, m.mana))).join('');
@@ -641,7 +671,37 @@ export function renderTarget(app: App): void {
   const T = $('target');
   let t: { n: string; level: number | null; rank: TargetRank; lvCol: string; hp: number; kind: 'mob' | 'boss'; spec: FoeSpec; label: string; pvp?: { side: string; face: string | null } } | null = null;
   const z = g.zone;
-  if (g.mode === 'zone' && z.fight && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die')) {
+  // A match: the hero's fight, read through the same branch as a zone's PvP fight (the scene's own fields, the fight's engine).
+  const bgS = g.mode === 'bg' ? bgHero(g) : null;
+  const bgF = bgS?.scene && bgS.fight ? { pvp: bgS.scene.pvp, foeIds: bgS.scene.foeIds, combat: bgS.fight.combat } : null;
+  if (bgF) {
+    const front = app.view.choreo.front;
+    const k = shownEnemy(bgF, front?.i, app.view.choreo.foesSeen);
+    if (k !== null) {
+      const e = bgF.pvp[k];
+      const fu = bgF.combat.units.get(bgF.foeIds[k]);
+      const own = fu && fu.alive ? (100 * fu.hp) / fu.stats.hpMax : 0;
+      const skull = isSkull(g.player.level, e.level);
+      const sp = mateSpec(g.content, e);
+      let face: string | null = null;
+      try {
+        face = sp.sheet ? npcPortrait(sp) : null;
+      } catch {
+        face = null;
+      }
+      t = {
+        n: e.name,
+        level: skull ? null : e.level,
+        rank: 'normal',
+        lvCol: skull ? '' : CON_COLOR[conOf(g.player.level, e.level)],
+        hp: front && k === front.i ? 100 * front.hp : own,
+        kind: 'mob',
+        spec: { display: 0 },
+        label: enemyWho(g.content, e).replace(', ', ' · '),
+        pvp: { side: enemySideOf(g.content, e), face },
+      };
+    }
+  } else if (g.mode === 'zone' && z.fight && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die')) {
     const f = z.fight;
     // The monster in front: its own name and life, dropping with the party's blows (the scene draws each of a pack).
     const front = app.view.choreo.front;
@@ -768,6 +828,12 @@ export function renderTracker(app: App): void {
     const { width, html } = runTracker(g, r);
     T.style.width = `${width}px`;
     T.innerHTML = html;
+    return;
+  }
+  if (g.mode === 'bg' && g.match) {
+    const b = bgTrackerLines(matchView(g.match), g.match.def.name);
+    T.style.width = '196px';
+    T.innerHTML = `<div class="h" style="font-size:14px">${esc(b.title)}</div><div class="ob" style="padding-left:0">${esc(b.order)}</div><div class="ob" style="padding-left:0">${esc(b.hero)}</div>`;
     return;
   }
   const z = g.zone;

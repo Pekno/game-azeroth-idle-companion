@@ -61,8 +61,8 @@ function viewsOf(g: Game, fight: Fight, auras: readonly Aura[], mine: 'party' | 
   return out;
 }
 
-/** The members the party frames stand for, by frame index (ui/hud.ts renderParty): the run's in a dungeon, else the zone's group. */
-export const frameMates = (g: Game): readonly Mate[] => (g.mode === 'dungeon' ? (g.run?.mates ?? []) : g.group);
+/** The members the party frames stand for, by frame index (ui/hud.ts renderParty): the run's in a dungeon, none in a match (its frames are the scene's, without auras), else the zone's group. */
+export const frameMates = (g: Game): readonly Mate[] => (g.mode === 'dungeon' ? (g.run?.mates ?? []) : g.mode === 'bg' ? [] : g.group);
 
 /** Who is there for the next pull: a run's arrived members who haven't left (the hero always), else the zone's group. */
 function standingRoster(g: Game): readonly Mate[] {

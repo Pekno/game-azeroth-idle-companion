@@ -17,7 +17,7 @@
  * - `stranger`: `healer` the odds a stranger heals; `levelWeight` [bottom, top] of a bracket (invented), rising linearly; `rankGs` the
  *   gear score a rank 14 adds at 60 (invented).
  * - `twink` (spec): at 20-49 a stranger slot, on both sides, is a twink at the bracket's top level and `gs` times a green doll's, by bracket's `share`.
- * - `queue.waitMs` (invented): the wait, uniform [least, most], game time.
+ * - `queue.waitMs` (invented): the wait, uniform [least, most], game time; `proposalMs` (invented): the proposal's length, that of this game's dungeon proposal (`CONFIG.queue.proposalMs`), not Classic's invitation.
  * - `deserterMs` (Classic): 15 min without queueing for a battleground after leaving one.
  * - `honor` (spec): every `everyScore` resources of a side pay the hero a kill's honor; a victim killed again in the match pays `sameVictimK` of the last.
  * - `marks` (Classic, recalled, #243): the Marks of Honor of a match's end, `win` for the winners and `loss` for the losers (CMaNGOS `BattleGround::EndBattleGround`).
@@ -27,7 +27,7 @@
  * - `officers` (the world, #243): where each Arathi Basin faction's goods are sold, the zone (« Arathi Highlands ») whose emissary holds them.
  *   The three groups above are the planner's recall of mangos-classic, NOT re-read from its source.
  * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
- *   resources wins; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
+ *   resources wins; `nearWin` (the spec's reading, not re-read from the core): the score at which `bgNear` warns that a side is close; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
  */
 export const bg = {
   brackets: [[20, 29], [30, 39], [40, 49], [50, 59], [60, 60]] as ReadonlyArray<readonly [number, number]>,
@@ -40,7 +40,7 @@ export const bg = {
   pick: { everyMs: 15_000 },
   stranger: { healer: 0.2, levelWeight: [1, 4] as readonly [number, number], rankGs: 0.05 },
   twink: { gs: 2, share: [0.15, 0.1, 0.05, 0, 0] as readonly number[] },
-  queue: { waitMs: [60_000, 300_000] as readonly [number, number] },
+  queue: { waitMs: [60_000, 300_000] as readonly [number, number], proposalMs: 12_000 },
   deserterMs: 900_000,
   honor: { everyScore: 330, sameVictimK: 0.9 },
   marks: { win: 3, loss: 1 },
@@ -50,6 +50,7 @@ export const bg = {
     captureMs: 10_000,
     contestMs: 60_000,
     win: 2000,
+    nearWin: 1800,
     tick: [[12_000, 10], [9000, 10], [6000, 10], [3000, 10], [1000, 30]] as ReadonlyArray<readonly [number, number]>,
   },
 } as const;
