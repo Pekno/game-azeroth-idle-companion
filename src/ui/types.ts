@@ -200,6 +200,8 @@ export interface ViewState {
   /** Numbers, sparks, shake and hitstop of the blows that land. */
   juice: Juice;
   proposalId: number;
+  /** The battleground queue whose ready dialog is up (keyed on the object). */
+  bgProposal: object | null;
 }
 
 export interface App {

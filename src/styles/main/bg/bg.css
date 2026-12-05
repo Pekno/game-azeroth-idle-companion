@@ -2,3 +2,6 @@
 .bgr{cursor:pointer}
 .bgr.on{background:rgba(255,209,0,.14);outline:1px solid #ffd100}
 .bgr .bgl{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffd100}
+.qpbg{margin:0 0 8px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12)}
+.qpbg .qpbgs{font-size:13px;color:var(--muted);margin:2px 0 6px}
+#qpill .qpbgn{color:#ffd100;white-space:nowrap}

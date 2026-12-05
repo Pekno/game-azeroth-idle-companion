@@ -58,7 +58,7 @@ import { afterAbsence, closeModal, meet, newTipState, stepModal, TIP_IDLE_CLOSE_
 import { tipTexts } from './tip-text.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
-import { bindQueueIndicator, renderQueueIndicator, showProposal, updateProposal } from './queue-indicator.ts';
+import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal, updateBgProposal, updateProposal } from './queue-indicator.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
 import { legOf, mourning } from '../sim/zone.ts';
@@ -155,7 +155,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   };
   const view: ViewState = {
     ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, rings: [], fog: null, tp: null, tpEntered: false,
-    prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0,
+    prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0, bgProposal: null,
     choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
   const stored = storedTips(game.content);
@@ -375,6 +375,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('honor') && ui.win === 'wChar') renderWin(app, 'wChar');
     if (ch.has('lootLog') && ui.win === 'wAdv' && ui.advTab === 'loot') renderWin(app, 'wAdv');
     if (ch.has('achievements') && ui.win === 'wAch') renderWin(app, 'wAch');
+    if (ch.has('bg')) renderQueueIndicator(app);
     if (ch.has('bg') && ui.win === 'wLfg') renderWin(app, 'wLfg');
     if (ch.has('queue')) {
       renderQueueIndicator(app);
@@ -581,14 +582,25 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   function syncProposal(): void {
     const q = game.queue;
     const visible = !!q && q.phase === 'prop' && !q.autoAccepted;
+    const bq = game.bgQueue;
+    const bgVisible = !visible && !!bq && bq.phase === 'prop' && !bq.accepted;
     if (visible && view.proposalId !== q.proposalId) {
       view.proposalId = q.proposalId;
+      view.bgProposal = null;
       showProposal(app);
       veil = 'prop';
     } else if (visible) updateProposal(app);
-    else if (veil === 'prop') {
+    else if (bgVisible) {
+      if (view.bgProposal !== bq) {
+        view.bgProposal = bq;
+        view.proposalId = 0;
+        showBgProposal(app);
+        veil = 'prop';
+      } else updateBgProposal(app);
+    } else if (veil === 'prop') {
       hideVeil();
       view.proposalId = 0;
+      view.bgProposal = null;
     }
   }
 
@@ -809,7 +821,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       renderClock(app);
       syncNightPop(app);
       syncReleasePop(app);
-      if (game.queue) renderQueueIndicator(app);
+      if (game.queue || game.bgQueue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
       if (ui.win === 'wLfg' && ui.cat === 'bg' && game.player.bg.deserterMs > 0) renderWin(app, 'wLfg');
     }
