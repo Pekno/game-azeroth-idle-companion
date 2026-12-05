@@ -43,15 +43,20 @@ describe('fights at a place', () => {
     expect(f.combat.party.filter((u) => u.kind !== 'pet')).toHaveLength(5);
     expect(f.combat.foes.filter((u) => u.kind !== 'pet')).toHaveLength(3);
     expect(match.players.filter((p) => p.state === 'fight')).toHaveLength(8);
+    // Wound the 2 who wait, then the seated: seats free up and the waiting come in.
+    for (const p of match.players) if (p.team === match.hero && p.state === 'fight') p.hp = 1;
+    for (const u of f.combat.party) if (u.kind !== 'pet') u.hp = Math.min(u.hp, 5);
     let deaths = 0;
+    const seated = new Set<string>(f.seats.keys());
     for (let i = 0; i < 400 && match.fights.length; i++) {
       step(g, match);
+      for (const id of f.seats.keys()) seated.add(id);
       deaths = match.players.filter((p) => p.state === 'dead').length;
     }
     expect(deaths).toBeGreaterThan(0);
     // the fight lasted longer than 5 players' worth: more than 5 of the hero's side took part, or the 3 fell
-    const ids = new Set(f.seats.keys());
-    expect(ids.size).toBeGreaterThanOrEqual(8);
+    expect([...f.seats.values()].filter((p) => p.team === match.hero).length).toBeGreaterThan(5);
+    expect(seated.size).toBeGreaterThan(8);
   });
 
   it('raises a dead player at a multiple of 30 s after the gates, at full life, at a graveyard of his side', () => {

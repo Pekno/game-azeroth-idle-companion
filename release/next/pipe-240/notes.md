@@ -22,7 +22,7 @@ Closes #240
 
 ## Measured
 
-`npm run balance -- --blocks bg` (12 seeds, 17.9 s of compute; 4 matches a row, so win rates move by 25 points a match: read the rows as a smoke test, not a rate):
+`npm run balance -- --blocks bg` (4 seeds a row, one match each, 17.9 s of compute; 4 matches a row, so win rates move by 25 points a match: read the rows as a smoke test, not a rate):
 
 | Hero | Won | Length, min (p10-p90) | Deaths | Kills | In a fight | Honor/h | CPU a match | CPU 20 min road |
 |---|---|---|---|---|---|---|---|---|

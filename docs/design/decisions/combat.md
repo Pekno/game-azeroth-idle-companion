@@ -347,3 +347,5 @@ Part of the design docs (docs/design.md).
   Rejected 3-4 Nov 2026.
 - A hunter pet that is only drawn, the hunter's life standing for both.
   Why: the owner chose a real tank in the simulation. 31 Oct 2026.
+- A rule by numbers for the fights away from the hero in a battleground (the kill-draws rule), a class × level table, or a flat side constant.
+  Why: spike 1 (#240): the kill-draws rule named the engine's winner in 67 % of skirmishes (76 % with a side fudge), under the 80 % bar; the table is ≈ 500 invented numbers; a 5 against 5 engine fight costs only 8-15 ms. Every fight is a real engine fight, at most 5 a side. 5 Dec 2026 (issue #240).
