@@ -22,4 +22,4 @@ Unit tests moved only because the peers changed (each passes on the commit befor
 ## Open
 
 - Step 6: the faction's six rations and bandages (Highlander's / Defiler's Field, Iron and Enriched Ration, Silk, Mageweave and Runecloth Bandage; 12 of the 134 goods of the two Arathi Basin factions) are not sold: the game has no buff for them. The lots are 1 (`CONFIG.reputation.lots` holds none for them, and no document gives the dump's BuyCount).
-- Step 5: honor on the Marks' quests is not paid (the dump holds none for them); the nine non-repeatable quests of a bracket are handed in once each, a bracket you pass is gone.
+- Step 5: honor on the Marks' quests is not paid (the dump holds none for them); a non-repeatable quest is handed in once.
