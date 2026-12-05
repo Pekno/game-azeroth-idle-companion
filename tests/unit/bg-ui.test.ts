@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bgBracketText, bgButton, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows } from '../../src/ui/bg-model.ts';
+import { bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { game } from './helpers/content.ts';
 import { placesOf } from '../../src/sim/bg/map.ts';
+import { matchView } from '../../src/sim/bg/engine.ts';
 import type { MatchView } from '../../src/sim/bg/types.ts';
 
 /* What the battlegrounds' windows say, from the game alone. */
@@ -121,5 +122,55 @@ describe('the chat of a match', () => {
     expect(bgReloadLine(r)).toBeNull();
     r.player.bg.deserterMs = 860_000;
     expect(bgReloadLine(r)).toBe('Tu as quitté le champ de bataille : match perdu. Déserteur pendant 14:20.');
+  });
+});
+
+describe('the score lines and the tracker block', () => {
+  const inMatch = () => {
+    const g = game(1, { level: 25 });
+    g.dispatch({ type: 'bgQueue', bg: BG });
+    for (let t = 0; t < 600_000 && g.mode !== 'bg'; t += 1000) {
+      g.advance(1000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    expect(g.mode).toBe('bg');
+    return g;
+  };
+
+  it('counts the preparation, then drops its line once the gates open', () => {
+    const g = inMatch();
+    const a = bgScoreLines(matchView(g.match!));
+    expect(a.lines.map((l) => l.text)).toEqual(['Bases : 0  Ressources : 0/2000', 'Bases : 0  Ressources : 0/2000']);
+    expect(a.lines.map((l) => l.side)).toEqual(['alliance', 'horde']);
+    expect(a.prep).toMatch(/^Ouverture des portes dans \d+:\d\d$/);
+    expect(bgHeroLine(matchView(g.match!))).toMatch(/^Préparation : ouverture dans /);
+    for (let t = 0; t < 130_000; t += 5000) g.advance(5000);
+    expect(bgScoreLines(matchView(g.match!)).prep).toBeNull();
+  });
+
+  it('reads the order and the hero’s line', () => {
+    const g = inMatch();
+    const v = matchView(g.match!);
+    expect(bgOrderLine(v)).toBe(`Aucun ordre : ${v.players.find((p) => p.me)!.name} choisit seul`);
+    const base = v.places.find((p) => p.kind === 'base')!;
+    expect(bgOrderLine({ ...v, order: { place: base.id, attack: true } })).toBe(`Ordre : attaquer ${base.name}`);
+    expect(bgOrderLine({ ...v, order: { place: base.id, attack: false } })).toBe(`Ordre : défendre ${base.name}`);
+    const me = v.players.findIndex((p) => p.me);
+    const as = (state: MatchView['players'][number]['state'], extra = {}): MatchView => ({
+      ...v, open: true, prepLeft: 0, nextWave: 18_000,
+      players: v.players.map((p, i) => (i === me ? { ...p, state, ...extra } : p)),
+    });
+    expect(bgHeroLine(as('dead'))).toBe('Mort : résurrection dans 0:18');
+    expect(bgHeroLine(as('walk', { to: base.id }))).toBe(`En route vers ${base.name}`);
+    expect(bgHeroLine(as('idle', { place: base.id }))).toBe(`À ${base.name}`);
+    expect(bgHeroLine(as('fight', { place: base.id }))).toMatch(new RegExp(`^Combat à ${base.name} : \\d+ contre \\d+$`));
+    expect(bgTrackerLines(v, 'Arathi Basin').title).toBe('Arathi Basin · 0:' + String(Math.floor(v.time / 1000) % 60).padStart(2, '0'));
+  });
+
+  it('counts the bases each side holds', () => {
+    const v = matchView(inMatch().match!);
+    const [b1, b2] = v.places.filter((p) => p.kind === 'base');
+    const w = { ...v, score: { alliance: 1240, horde: 10 }, bases: [{ place: b1!.id, holder: 'alliance' as const, assault: null, left: 0 }, { place: b2!.id, holder: 'alliance' as const, assault: null, left: 0 }] };
+    expect(bgScoreLines(w).lines.map((l) => l.text)).toEqual(['Bases : 2  Ressources : 1240/2000', 'Bases : 0  Ressources : 10/2000']);
   });
 });

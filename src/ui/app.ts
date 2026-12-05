@@ -59,6 +59,7 @@ import { tipTexts } from './tip-text.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal, updateBgProposal, updateProposal } from './queue-indicator.ts';
+import { renderBgScore } from './bg-hud.ts';
 import { bgChat, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
@@ -376,7 +377,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('honor') && ui.win === 'wChar') renderWin(app, 'wChar');
     if (ch.has('lootLog') && ui.win === 'wAdv' && ui.advTab === 'loot') renderWin(app, 'wAdv');
     if (ch.has('achievements') && ui.win === 'wAch') renderWin(app, 'wAch');
-    if (ch.has('bg')) renderQueueIndicator(app);
+    if (ch.has('bg')) { renderQueueIndicator(app); renderBgScore(app); }
     if (ch.has('bg') && ui.win === 'wLfg') renderWin(app, 'wLfg');
     if (ch.has('queue')) {
       renderQueueIndicator(app);
@@ -399,6 +400,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (ch.has('loot')) renderLoot(app);
     if (ch.has('tracker')) {
       renderTracker(app);
+      renderBgScore(app);
       renderMeter(app);
     }
     // The quest giver's frames: shown while their event lasts (its pick may change with the gear), hidden after.

@@ -5,3 +5,8 @@
 .qpbg{margin:0 0 8px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12)}
 .qpbg .qpbgs{font-size:13px;color:var(--muted);margin:2px 0 6px}
 #qpill .qpbgn{color:#ffd100;white-space:nowrap}
+/* the score lines at the top of the screen: above the map window (top 48), left of the buff row */
+.bgscore{position:absolute;left:50%;top:4px;transform:translateX(-50%);max-width:300px;max-height:44px;overflow:hidden;pointer-events:none;text-align:center;font-size:12px;line-height:13px;color:#fff;text-shadow:0 1px 2px #000;white-space:nowrap}
+.bgsl{height:13px}
+.bgsl img{vertical-align:-2px}
+.bgsl.prep{color:#ffd100}

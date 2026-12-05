@@ -8,6 +8,7 @@ import { placesOf } from '../sim/bg/map.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import type { SimEvent } from '../sim/events.ts';
 import type { PvpSide } from '../content/types.ts';
+import type { MatchView } from '../sim/bg/types.ts';
 
 /*
  * The texts of the battlegrounds' windows, as pure functions of the game (no DOM), so each has a unit test (tests/unit/bg-ui.test.ts).
@@ -145,3 +146,51 @@ export const bgReloadLine = (g: Game): string | null =>
   g.player.bg.deserterMs > 0 && !g.match
     ? `Tu as quitté le champ de bataille : match perdu. Déserteur pendant ${fmtT(g.player.bg.deserterMs)}.`
     : null;
+
+/** One side's score line: its resources and the bases it holds. */
+export interface BgScoreLine {
+  side: PvpSide;
+  text: string;
+}
+
+/** The score lines of a match: the Alliance's then the Horde's, and during the preparation the gates' countdown (null once open). */
+export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: string | null } {
+  const win = CONFIG.bg.arathi.win;
+  const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
+    const held = view.bases.filter((b) => b.holder === side).length;
+    return { side, text: `Bases : ${held}  Ressources : ${view.score[side]}/${win}` };
+  });
+  return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}` };
+}
+
+const placeNameOf = (view: MatchView, id: string): string => view.places.find((p) => p.id === id)?.name ?? id;
+
+/** The tracker's order line: the standing order, or the hero's own choice when there is none. */
+export function bgOrderLine(view: MatchView): string {
+  const o = view.order;
+  if (!o) {
+    const me = view.players.find((p) => p.me);
+    return `Aucun ordre : ${me?.name ?? 'ton héros'} choisit seul`;
+  }
+  return `Ordre : ${o.attack ? 'attaquer' : 'défendre'} ${placeNameOf(view, o.place)}`;
+}
+
+/** The tracker's hero line: where the hero is and what he is doing. */
+export function bgHeroLine(view: MatchView): string {
+  const me = view.players.find((p) => p.me);
+  if (!me) return '';
+  if (me.state === 'dead') return `Mort : résurrection dans ${fmtT(view.nextWave)}`;
+  if (me.state === 'prep' || !view.open) return `Préparation : ouverture dans ${fmtT(view.prepLeft)}`;
+  if (me.state === 'walk' && me.to) return `En route vers ${placeNameOf(view, me.to)}`;
+  const here = view.players.filter((p) => p.place === me.place && (p.state === 'idle' || p.state === 'fight'));
+  if (me.state === 'fight') {
+    const mine = here.filter((p) => p.team === me.team).length;
+    return `Combat à ${placeNameOf(view, me.place)} : ${mine} contre ${here.length - mine}`;
+  }
+  return `À ${placeNameOf(view, me.place)}`;
+}
+
+/** The tracker's block of a match: the title with the clock, the order and the hero's line. */
+export function bgTrackerLines(view: MatchView, name: string): { title: string; order: string; hero: string } {
+  return { title: `${name} · ${fmtT(view.time)}`, order: bgOrderLine(view), hero: bgHeroLine(view) };
+}
