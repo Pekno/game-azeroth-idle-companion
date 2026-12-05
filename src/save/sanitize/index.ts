@@ -15,6 +15,7 @@ import { sanitizeHonor } from './honor.ts';
 import { sanitizeIdentity } from './identity.ts';
 import { sanitizeJournal } from './journal.ts';
 import { sanitizeLoot } from './loot.ts';
+import { sanitizeMarks } from './marks.ts';
 import { sanitizeOuting } from './outing.ts';
 import { sanitizeProfessions } from './professions.ts';
 import { sanitizeQuests } from './quests.ts';
@@ -68,6 +69,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeDummy(c),
     ...sanitizeHabit(c),
     ...sanitizeHonor(c),
+    ...sanitizeMarks(c),
     ...sanitizeTalents(c),
     ...sanitizeOuting(c),
   };

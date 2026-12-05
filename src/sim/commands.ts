@@ -7,7 +7,7 @@ import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type Tote
 import { setAutoBuffs, useItem } from './buffs.ts';
 import { cancelOrder, giveRecipe, orderWant, placeOrder } from './artisans.ts';
 import { chooseSpec, craftAdd, craftCancel, disenchantAdd, learnCraft, learnRecipe, trainRecipe, unlearnCraft } from './crafting.ts';
-import { buyRank } from './quartermaster.ts';
+import { buyRank, markTurnIn } from './quartermaster.ts';
 import { buyEmissaryFood, buyEmissaryMantle, buyEmissaryRecipe, buyMerchantGood } from './goods.ts';
 import { talkCourted } from './rivals.ts';
 import { buyPlace, buyTier, forgetContact, foundGuild, inviteContact, kickMember, offlineMembers, rejectTrial, renameGuild, setMemberNote, titularise, toggleAudit, toggleCompanion, trainMember } from './guild.ts';
@@ -221,6 +221,8 @@ export type Command =
   /** « Acheter » one of the emissary's mantles (Argent Dawn's shoulder enchants, goods.ts), at the Town. */
   | { type: 'buyMantle'; item: string }
   | { type: 'buyRank'; item: string }
+  /** « Remettre » a Marks of Honor quest `n` times to the quartermaster (sim/quartermaster.ts), at the Town: the id of a `pvp.turnIns` entry. */
+  | { type: 'markTurnIn'; id: string; n: number }
   /**
    * The class trainer's spells and the rotation bar (sim/trainer.ts): learn a rank (the Town window open, the gold), « Apprendre
    * automatiquement », and the bar's slots (0..9): a line of the class put on a slot (a swap when it was on the bar), a slot
@@ -424,6 +426,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'buyFood': return buyEmissaryFood(g, c.item, c.n);
     case 'buyMantle': return buyEmissaryMantle(g, c.item);
     case 'buyRank': return buyRank(g, c.item);
+    case 'markTurnIn': return markTurnIn(g, c.id, c.n);
     case 'train': return trainSpell(g, c.spell);
     case 'setAutoTrain': return setAutoTrain(g, c.on);
     case 'setAwayDungeons':
