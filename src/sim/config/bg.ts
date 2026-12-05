@@ -17,7 +17,7 @@
  * - `stranger`: `healer` the odds a stranger heals; `levelWeight` [bottom, top] of a bracket (invented), rising linearly; `rankGs` the
  *   gear score a rank 14 adds at 60 (invented).
  * - `twink` (spec): at 20-49 a stranger slot, on both sides, is a twink at the bracket's top level and `gs` times a green doll's, by bracket's `share`.
- * - `queue.waitMs` (invented): the wait, uniform [least, most], game time.
+ * - `queue.waitMs` (invented): the wait, uniform [least, most], game time; `proposalMs` (invented): the proposal's length, that of this game's dungeon proposal (`CONFIG.queue.proposalMs`), not Classic's invitation.
  * - `deserterMs` (Classic): 15 min without queueing for a battleground after leaving one.
  * - `honor` (spec): every `everyScore` resources of a side pay the hero a kill's honor; a victim killed again in the match pays `sameVictimK` of the last.
  * - `marks` (Classic, recalled, #243): the Marks of Honor of a match's end, `win` for the winners and `loss` for the losers (CMaNGOS `BattleGround::EndBattleGround`).
@@ -40,7 +40,7 @@ export const bg = {
   pick: { everyMs: 15_000 },
   stranger: { healer: 0.2, levelWeight: [1, 4] as readonly [number, number], rankGs: 0.05 },
   twink: { gs: 2, share: [0.15, 0.1, 0.05, 0, 0] as readonly number[] },
-  queue: { waitMs: [60_000, 300_000] as readonly [number, number] },
+  queue: { waitMs: [60_000, 300_000] as readonly [number, number], proposalMs: 12_000 },
   deserterMs: 900_000,
   honor: { everyScore: 330, sameVictimK: 0.9 },
   marks: { win: 3, loss: 1 },
