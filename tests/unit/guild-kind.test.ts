@@ -142,27 +142,42 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
     expect(run('pvp')).toEqual(run('pve'));
   });
 
-  it('keeps the best JcE ones at lean 0 and the best JcJ ones at lean 1', () => {
-    const pick = (mind: keyof typeof MINDS): { names: string[]; g: Game } => {
-      const g = guildOf(mind);
-      if (mind === 'pvp') g.player.mastery = 20, g.player.pvpMastery = 90;
-      g.player.guild.members.length = 0;
-      g.player.guild.members.push(member('M0', mind));
-      g.player.guild.renown = 1e6;
+  it('keeps the best admitted candidates on the lean score: JcE at lean 0 (today\'s order), JcJ at lean 1', () => {
+    const A = CONFIG.guild.applicants;
+    const names = (g: Game): string[] => g.player.guild.applicants.map((a) => a.name);
+    const check = (mind: 'pve' | 'pvp'): void => {
+      const setup = (): Game => {
+        const g = guildOf(mind);
+        if (mind === 'pvp') g.player.mastery = 20, g.player.pvpMastery = 90;
+        g.player.guild.renown = 1e6;
+        return g;
+      };
+      const lean = mind === 'pvp' ? 1 : 0;
+      const ref = setup();
+      expect(guildLean(ref)).toBe(lean);
+      const ceil = ceiling(ref);
+      // Every admitted candidate of the same draws: the same game with room for all of them.
+      const keep = A.max;
+      A.max = 1000;
+      const all = setup();
+      refreshApplicants(all);
+      A.max = keep;
+      const pool = names(all);
+      expect(pool.length).toBeGreaterThan(keep);
+      const mastery = (n: string): number => masteryOf(n, hashTags(n, []));
+      const score = (n: string): number => (mind === 'pvp' ? pvpMasteryOf(n) : mastery(n));
+      for (const n of pool) expect(Math.max(mastery(n), pvpMasteryOf(n))).toBeLessThanOrEqual(ceil);
+      const near = (n: string): number => Number(score(n) >= ceil - A.window);
+      const expected = [...pool].sort((a, b) => near(b) - near(a) || score(b) - score(a)).slice(0, keep);
+      const g = setup();
       refreshApplicants(g);
-      return { names: g.player.guild.applicants.map((a) => a.name), g };
+      expect([...names(g)].sort()).toEqual([...expected].sort());
+      // A sort that ignored the lean would keep other names: the kept ones are no worse than any left out.
+      const left = pool.filter((n) => !names(g).includes(n));
+      for (const n of left) expect(Math.max(...names(g).map((k) => near(n) - near(k) || score(n) - score(k)))).toBeLessThanOrEqual(0);
     };
-    const pve = pick('pve');
-    const pvp = pick('pvp');
-    const score = (n: string, k: 'pve' | 'pvp'): number => (k === 'pvp' ? pvpMasteryOf(n) : masteryOf(n, hashTags(n, [])));
-    const min = (r: { names: string[] }, k: 'pve' | 'pvp'): number => Math.min(...r.names.map((n) => score(n, k)));
-    expect(pve.names.length).toBeGreaterThan(0);
-    expect(pvp.names.length).toBeGreaterThan(0);
-    expect(min(pve, 'pve')).toBeGreaterThanOrEqual(0);
-    // A JcJ guild's applicants are no worse on JcJ than a JcE guild's.
-    const mean = (r: { names: string[] }, k: 'pve' | 'pvp'): number => r.names.reduce((a, n) => a + score(n, k), 0) / r.names.length;
-    expect(mean(pvp, 'pvp')).toBeGreaterThanOrEqual(mean(pve, 'pvp'));
-    expect(mean(pve, 'pve')).toBeGreaterThanOrEqual(mean(pvp, 'pve'));
+    check('pve');
+    check('pvp');
   });
 });
 
