@@ -1371,7 +1371,6 @@ function rankPrice(g: Game): { say: string; tag: string; color: string } | null 
   };
 }
 
-/** A tab's page on the frame's body, but the innkeeper's (her goods are the merchant's items): the Forge, the goods vendor, the registrar, the emissary, the stables, the trainers. */
 /** The quartermaster's page (a placeholder until the « Intendant » tab is drawn). */
 function quartermasterBody(app: App): string {
   const g = app.game;
@@ -1379,6 +1378,7 @@ function quartermasterBody(app: App): string {
   return `<div class="tsec">${rank ? `Ton grade : ${esc(rankTitle(heroSide(g), rank))} (${rank})` : 'Aucun grade'}</div>`;
 }
 
+/** A tab's page on the frame's body, but the innkeeper's (her goods are the merchant's items): the Forge, the goods vendor, the registrar, the emissary, the stables, the trainers. */
 function tabPage(app: App): string {
   const tab = app.ui.townTab;
   return tab === 'forge' ? forgeBody(app) : tab === 'merchant' ? merchantBody(app) : tab === 'guild' ? registrarBody(app) : tab === 'emissary' ? emissaryBody(app) : tab === 'quartermaster' ? quartermasterBody(app) : tab === 'trainer' ? trainerBody(app) : tab === 'professions' ? professionsBody(app) : tab === 'dummy' ? dummyBody(app) : stablesBody(app);

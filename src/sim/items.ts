@@ -156,7 +156,7 @@ export const worth = (it: Item | null | undefined, cls: ClassId, role: Role, lev
   it && !isCosmetic(it) ? itemValue(it, cls, role, level, ctx) : 0;
 
 /** The slots of the doll that count in the group an item's worth is compared in (a ring is a ring, a two-hander is its own): the key of its peers. */
-function peerGroup(it: Item): string {
+export function peerGroup(it: Item): string {
   const slot = it.slot === 'ring2' ? 'ring' : it.slot === 'trinket2' ? 'trinket' : it.slot;
   return `${slot}${it.hand === 'two' ? ':2h' : ''}${it.kind === 'shield' ? ':shield' : ''}`;
 }
@@ -169,7 +169,7 @@ const wearablePeers = new WeakMap<Content, Map<string, Item[]>>();
 const peerRatios = new WeakMap<Content, Map<string, Map<number, Float64Array>>>();
 
 /** The world's wearable items by peer group (every slot of the doll), each group by item level. */
-function peersOf(content: Content): Map<string, Item[]> {
+export function peersOf(content: Content): Map<string, Item[]> {
   let idx = peerIndex.get(content);
   if (idx) return idx;
   idx = new Map();
