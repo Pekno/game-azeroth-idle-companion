@@ -22,7 +22,7 @@ export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed:
   for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100 });
   const match: Match = {
     def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {},
-    score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0,
+    ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0,
   };
   rules.setup(match);
   return match;

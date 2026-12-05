@@ -54,6 +54,8 @@ export interface BgBase {
   left: number;
   /** Ms a lone side has stood at it, towards the assault. */
   alone: number;
+  /** The side that `alone` counts for. */
+  aloneBy: PvpSide | null;
 }
 
 /** A match under way. Its own stream: a match never advances the game's (`Game.rng.zone`…). */
@@ -70,6 +72,8 @@ export interface Match {
   places: BgPlace[];
   players: BgPlayer[];
   bases: Record<string, BgBase>;
+  /** Ms accumulated towards the next score tick, by side (the rules' own clock). */
+  ticks: Record<PvpSide, number>;
   /** Resources by side. */
   score: Record<PvpSide, number>;
   /** The side the hero is on. */
