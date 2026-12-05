@@ -926,7 +926,7 @@ export function enemyUnseen(F: PvpFight, i: number, seen: ReadonlySet<number> | 
 }
 
 /** The enemy player the target frame shows: the one in front when seen, else the first one alive and seen, else null (none, or all unseen). */
-export function shownEnemy(F: ZoneFight, front: number | undefined, seen: ReadonlySet<number> | undefined): number | null {
+export function shownEnemy(F: PvpFight, front: number | undefined, seen: ReadonlySet<number> | undefined): number | null {
   const n = F.pvp?.length ?? 0;
   if (front !== undefined && front < n && !enemyUnseen(F, front, seen)) return front;
   for (let j = 0; j < n; j++) if (F.combat.units.get(F.foeIds[j])?.alive !== false && !enemyUnseen(F, j, seen)) return j;
