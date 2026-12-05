@@ -1,9 +1,15 @@
 import type { PvpSide } from '../../content/types.ts';
 import { newFight } from '../combat/index.ts';
 import type { Unit } from '../combat/index.ts';
-import { enemyUnits } from '../combat-party.ts';
+import { buildParty, enemyUnits, HERO_ID } from '../combat-party.ts';
+import { buffsFor } from '../buffs.ts';
+import { guildMate, meMate } from '../members.ts';
+import { potionPocket } from '../road.ts';
+import { stonePockets } from '../stones.ts';
+import type { Mate } from '../types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
+import { heroSeated, killPaid } from './honor.ts';
 import { travelMs } from './map.ts';
 import type { BgFight, BgPlace, BgPlayer, Match } from './types.ts';
 
@@ -18,24 +24,46 @@ const B = CONFIG.bg;
 const at = (match: Match, place: string, side: PvpSide): BgPlayer[] => match.players.filter((p) => p.place === place && p.state === 'idle' && p.team === side);
 const placeById = (match: Match, id: string): BgPlace => match.places.find((p) => p.id === id)!;
 
-/** Healers first, then by seat. */
-const byNeed = (a: BgPlayer, b: BgPlayer): number => Number(b.role === 'heal') - Number(a.role === 'heal') || a.slot - b.slot;
+/** The hero first, then healers, then by seat. */
+const byNeed = (a: BgPlayer, b: BgPlayer): number => Number(!!b.me) - Number(!!a.me) || Number(b.role === 'heal') - Number(a.role === 'heal') || a.slot - b.slot;
+
+/** The hero's or a guild member's own Mate (their real gear, bar and pet), or null for a stranger (and a guild seat the roster does not know). */
+function mateOf(g: Game, p: BgPlayer): Mate | null {
+  if (p.me) return meMate(g, g.hero.role);
+  const m = p.guild ? g.member(p.name) : undefined;
+  return m ? guildMate(m, false) : null;
+}
 
 /** Units for `players` on their side, ids unique in the match; their life and mana as the players carry them. */
 function unitsOf(g: Game, match: Match, bf: BgFight, players: readonly BgPlayer[]): Unit[] {
   const side = players[0]!.team === match.hero ? 'party' : 'foe';
   const base = bf.made;
-  const units = enemyUnits(g, players, { side, idOf: (i) => `bg${bf.no}:${side}${base + i}` });
-  bf.made += units.length;
-  const ordered = [...players].sort((a, b) => Number(b.role === 'heal') - Number(a.role === 'heal'));
-  units.forEach((u, i) => {
-    if (u.kind === 'pet') return;
-    const p = ordered[i]!;
+  const own = players.flatMap((p) => { const m = mateOf(g, p); return m ? [{ p, m }] : []; });
+  const strangers = players.filter((p) => !own.some((o) => o.p === p)).sort((a, b) => Number(b.role === 'heal') - Number(a.role === 'heal'));
+  const units: Unit[] = [];
+  const seat = (u: Unit, p: BgPlayer): void => {
     bf.seats.set(u.id, p);
     u.hp = Math.max(1, (u.stats.hpMax * p.hp) / 100);
     if (u.manaMax > 0) u.mana = (u.manaMax * p.mana) / 100;
     p.state = 'fight';
-  });
+  };
+  if (own.length) {
+    const built = buildParty(g, null, { mates: own.map((o) => o.m), pvp: true });
+    // (The units come in the roster's order, each pet after them all.)
+    const mates = own.map((o) => o.m);
+    for (const u of built.party) {
+      units.push(u);
+      if (u.kind !== 'pet') seat(u, own[mates.indexOf(built.units.get(u.id)!)]!.p);
+    }
+  }
+  if (strangers.length) {
+    const made = enemyUnits(g, strangers, { side, idOf: (i) => `bg${bf.no}:${side}${base + i}` });
+    made.forEach((u, i) => {
+      if (u.kind !== 'pet') seat(u, strangers[i]!);
+    });
+    units.push(...made);
+    bf.made += made.length;
+  }
   return units;
 }
 
@@ -75,7 +103,7 @@ function end(match: Match, bf: BgFight): void {
 }
 
 function begin(g: Game, match: Match, place: string): void {
-  const bf: BgFight = { place, combat: undefined as never, t: 0, seats: new Map(), made: 0, no: match.fightsMade++ };
+  const bf: BgFight = { place, combat: undefined as never, t: 0, seats: new Map(), made: 0, no: match.fightsMade++, at: match.time };
   const pick = (side: PvpSide) => at(match, place, side).sort(byNeed).slice(0, B.fight.max);
   const mine = unitsOf(g, match, bf, pick(match.hero));
   const theirs = unitsOf(g, match, bf, pick(match.hero === 'alliance' ? 'horde' : 'alliance'));
@@ -86,13 +114,32 @@ function begin(g: Game, match: Match, place: string): void {
     const p = ownerOf(bf, u);
     if (!p) return;
     die(g, match, p);
+    killPaid(g, match, bf, p);
     if (live) seatNext(g, match, bf, p.team);
     else early.push(p);
   };
-  bf.combat = newFight({ content: g.content, rng: match.rng.fork(), party: mine, foes: theirs, versus: true, minding: false, onFall: fell, onKill: fell });
+  // The hero's own fight carries what he brings to the road's (potions, stones, elixirs), and neither the gear's wear nor a battle rez.
+  const hero = mine.some((u) => u.id === HERO_ID)
+    ? { potion: potionPocket(g), manaPotion: potionPocket(g, 'mana'), stones: stonePockets(g), buffs: buffsFor(g, HERO_ID) }
+    : {};
+  bf.combat = newFight({ content: g.content, rng: match.rng.fork(), party: mine, foes: theirs, versus: true, minding: false, ...hero, onFall: fell, onKill: fell });
   live = true;
   for (const p of early) seatNext(g, match, bf, p.team);
   match.fights.push(bf);
+}
+
+/** Advances a fight to the match time `to` (the hero's every tick, the others every map step: what is done is not done twice). */
+function advanceTo(bf: BgFight, to: number): void {
+  if (to <= bf.at || bf.combat.over) return;
+  bf.t += to - bf.at;
+  bf.at = to;
+  bf.combat.advance(bf.t);
+}
+
+/** The fight the living hero is seated in moves every tick, with the time the map has not yet counted. */
+export function heroFightStep(g: Game, match: Match): void {
+  void g;
+  for (const bf of match.fights) if (heroSeated(bf)) advanceTo(bf, match.time + match.acc);
 }
 
 /** One step of every fight and the places where a new one begins; the rest of the players recover. */
@@ -102,8 +149,7 @@ export function fightsStep(g: Game, match: Match): void {
     for (const side of ['alliance', 'horde'] as const) {
       for (let n = seated(bf, side === match.hero ? 'party' : 'foe'); n < B.fight.max && at(match, bf.place, side).length; n++) seatNext(g, match, bf, side);
     }
-    bf.t += B.stepMs;
-    bf.combat.advance(bf.t);
+    advanceTo(bf, match.time);
     if (bf.combat.over) end(match, bf);
     else if (bf.t >= B.fight.maxMs) {
       match.stalemates++;

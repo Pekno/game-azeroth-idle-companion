@@ -3,7 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { matePvpMastery } from '../mastery.ts';
 import { Rng } from '../rng.ts';
-import { fightsStep, wavesStep } from './fights.ts';
+import { fightsStep, heroFightStep, wavesStep } from './fights.ts';
 import { placesOf, travelMs } from './map.ts';
 import type { BgPlace, BgPlayer, BgRules, Match, MatchView } from './types.ts';
 
@@ -23,7 +23,7 @@ export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed:
   for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100 });
   const match: Match = {
     def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {},
-    ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0,
+    ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0, order: null, kills: {}, bonus: 0,
   };
   rules.setup(match);
   return match;
@@ -62,6 +62,8 @@ function naiveMove(match: Match, p: BgPlayer): string {
 
 /** A player picks an objective: the rules' good move at his PvP Maîtrise's odds, else the naive one. */
 function pickTarget(g: Game, match: Match, p: BgPlayer): void {
+  // The hero's standing order replaces his own pick.
+  if (p.me && match.order) return orderTo(match, p, match.order.place);
   const skill = matePvpMastery(g, p);
   const to = match.rng.chance(skill / 100) ? match.rules.goodMove(match, p) : naiveMove(match, p);
   orderTo(match, p, to);
@@ -101,6 +103,7 @@ function mapStep(g: Game, match: Match): void {
 /** Advances a match by `dt` ms of game time, in steps of `stepMs`. */
 export function matchStep(g: Game, match: Match, dt: number): void {
   match.acc += dt;
+  heroFightStep(g, match);
   while (match.acc >= B.stepMs && !match.winner) {
     match.acc -= B.stepMs;
     mapStep(g, match);

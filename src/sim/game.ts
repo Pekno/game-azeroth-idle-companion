@@ -24,6 +24,7 @@ import { resumeOuting } from './resume.ts';
 import { Rng } from './rng.ts';
 import { rollsStep, type Roll } from './loot.ts';
 import { lootStep, type LootPile } from './loot-window.ts';
+import { bgStep } from './bg/hero.ts';
 import type { Match } from './bg/types.ts';
 import { runStep, type Run } from './run.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
@@ -211,8 +212,10 @@ export class Game {
     // The loot window's time, before the zone and the run: the tick it runs out, they move on (sim/loot-window.ts).
     lootStep(this, dt);
     if (this.mode === 'zone') zoneStep(this, dt);
+    // The road is suspended while a match runs, as a dungeon suspends it (sim/bg/hero.ts).
+    else if (this.mode === 'bg') bgStep(this, dt);
     // The dummy is in the Town: a dungeon or a raid ends the training (its meters are kept).
-    else if (this.dummy.fight) stopDummy(this);
+    if (this.mode !== 'zone' && this.dummy.fight) stopDummy(this);
     queueStep(this, dt);
     guildStep(this, dt);
     if (this.mode === 'dungeon' && this.run) {

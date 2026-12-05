@@ -57,6 +57,8 @@ export interface BgFight {
   made: number;
   /** The fight's number in its match, in the ids. */
   no: number;
+  /** The match time the fight has been advanced to (the hero's fight moves every tick, the others every map step). */
+  at: number;
 }
 
 /** A base's state in a match (a battleground with no base has none). */
@@ -104,6 +106,12 @@ export interface Match {
   fightsMade: number;
   /** The match time the gates opened (the dead's waves count from it). */
   openedAt: number;
+  /** The hero's standing order (`bgOrder`): the place, and whether it was an attack (dropped once his side holds it). */
+  order: { place: string; attack: boolean } | null;
+  /** The times the hero's fights killed each victim (by name): honor's diminishing return, counted by match. */
+  kills: Record<string, number>;
+  /** The resource bonuses of honor paid to the hero so far (one for each `honor.everyScore` of his side's). */
+  bonus: number;
 }
 
 /** One battleground's rules, as data and functions: the engine knows none. */
