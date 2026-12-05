@@ -8,6 +8,7 @@ import { askConfirm } from './confirm.ts';
 import { xButton } from './frame.ts';
 import { $, esc, pvpIcon } from './kit.ts';
 import { onScreenResize, screenW } from './screen.ts';
+import { showBgScore } from './bg-score.ts';
 import type { App } from './types.ts';
 
 /*
@@ -163,6 +164,7 @@ export function bindBgMap(app: App): void {
       app.game.dispatch({ type: 'bgOrder', place: null });
       return renderBgMap(app);
     }
+    if (t.closest('[data-bgmap-scores]')) return showBgScore(app, null, false);
     if (t.closest('[data-bgmap-quit]')) {
       const min = Math.round(CONFIG.bg.deserterMs / 60_000);
       return askConfirm(`Quitter le champ de bataille ? Tu seras déserteur pendant ${min} min.`, () => app.game.dispatch({ type: 'bgQuit' }));

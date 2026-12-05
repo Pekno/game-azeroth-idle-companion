@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows } from '../../src/ui/bg-model.ts';
+import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { game } from './helpers/content.ts';
@@ -269,5 +269,55 @@ describe('the map window', () => {
     expect(m.bases[1]!.bar).toBeNull();
     expect([m.bases[3]!.mine, m.bases[3]!.theirs]).toEqual([3, 2]);
     expect(m.bases.map((b) => b.ordered)).toEqual([false, false, false, true, false]);
+  });
+});
+
+describe('the score board', () => {
+  const view = (): MatchView => {
+    const g = game(1, { level: 25 });
+    g.dispatch({ type: 'bgQueue', bg: BG });
+    for (let t = 0; t < 600_000 && g.mode !== 'bg'; t += 1000) {
+      g.advance(1000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    const v = matchView(g.match!);
+    // Distinct counters, one tie on killing blows broken by deaths, one by name.
+    return {
+      ...v, honorPts: 412, honorKills: 9, time: 1182_000, score: { alliance: 2000, horde: 1430 }, winner: 'alliance',
+      players: v.players.map((p, i) => ({ ...p, kills: i === 0 ? 7 : i === 1 ? 7 : i === 2 ? 7 : i % 3, deaths: i === 0 ? 4 : i === 1 ? 2 : 2 })),
+    };
+  };
+
+  it('sorts by killing blows, then fewer deaths, then name, over three tabs', () => {
+    const v = view();
+    const all = bgScoreRows(v, 'all');
+    expect(all).toHaveLength(v.players.length);
+    for (let i = 1; i < all.length; i++) {
+      const a = all[i - 1]!, b = all[i]!;
+      expect(a.kills > b.kills || (a.kills === b.kills && (a.deaths < b.deaths || (a.deaths === b.deaths && a.full.localeCompare(b.full) <= 0)))).toBe(true);
+    }
+    const a = bgScoreRows(v, 'alliance');
+    const h = bgScoreRows(v, 'horde');
+    expect(a.length + h.length).toBe(all.length);
+    expect(a.every((r) => r.team === 'alliance' && r.full.endsWith('(A)'))).toBe(true);
+    expect(h.every((r) => r.team === 'horde' && r.full.endsWith('(H)'))).toBe(true);
+    expect(all.filter((r) => r.me)).toHaveLength(1);
+  });
+
+  it('cuts a long name with an ellipsis and keeps the whole one for the title', () => {
+    const v = view();
+    const long = { ...v, players: v.players.map((p, i) => (i === 0 ? { ...p, name: 'Abcdefghijklmnopqrstuvwxyz' } : p)) };
+    const r = bgScoreRows(long, 'all').find((x) => x.full.startsWith('Abcdefghijklmnopqrstuvwxyz'))!;
+    expect(r.name).toContain('…');
+    expect(r.name.length).toBeLessThan(r.full.length);
+  });
+
+  it('says the winner, both scores with the duration, and the honor line', () => {
+    const v = view();
+    expect(bgScoreTexts(v, 'Arathi Basin', true)).toEqual({
+      title: "L'Alliance gagne !", head: 'Alliance 2000 · Horde 1430 · durée 19:42', foot: 'Honneur gagné : 412 · Victoires honorables : 9',
+    });
+    expect(bgScoreTexts({ ...v, winner: 'horde' }, 'Arathi Basin', true).title).toBe('La Horde gagne !');
+    expect(bgScoreTexts(v, 'Arathi Basin', false).title).toBe('Arathi Basin');
   });
 });
