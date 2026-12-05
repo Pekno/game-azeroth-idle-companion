@@ -75,6 +75,8 @@ export interface Match {
   /** The side the hero is on. */
   hero: PvpSide;
   winner: PvpSide | null;
+  /** A base changed state since the last step: the idle players pick again (the engine clears it). */
+  dirty: boolean;
   /** Fights broken off as a draw (`fight.maxMs`). */
   stalemates: number;
 }
