@@ -150,6 +150,10 @@ Classic has no guild crafting, so `CONFIG.artisans` (`src/sim/config/artisans.ts
 - An order's cast also gives Classic's own skill-up draw (orange 100 %, yellow 75 %, green 25 %), on a branch of `rng.craft`.
 - No cap per recipe and no fee: cooldowns are per member, as in Classic, so a guild makes ≈ 3.5 Arcanite Bars a week of game time per alchemist who knows the transmute (a lone hero 3.5); the pilot places no order, so the blocks read as main's and the effect is arithmetic (see the version's notes).
 
+### Battlegrounds: the `bg` block is the reference (issue #240)
+
+`CONFIG.bg` (`src/sim/config/bg.ts`) mixes Classic's numbers (the spec's reading of CMaNGOS `BattleGroundAB`, not re-read from the source) and invented ones, each marked in its header. The `bg` block (`docs/commands/balance.md`) is what they are read against: the hero's win rate at 60 (a symmetric draw: near 50 %), the `versus` swap shares (near 50 %), a match's length (Classic: 15 to 25 min), honor an hour and the CPU of a match. No constant is tuned to a match length. First reading: `docs/design/decisions/zones-and-quests.md` and the fragment's `## Measured`.
+
 ## How each is produced
 
 | What | How | Where |

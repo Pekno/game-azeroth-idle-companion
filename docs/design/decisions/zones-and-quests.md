@@ -135,6 +135,8 @@ Part of the design docs (docs/design.md).
 - A quest whose item another kept quest of its zone hands out (or makes from) has that quest as a prerequisite (`needs` becomes `prev`): an ordering the sim needs because the hero must hold the item, not a Classic gate. Same zone only.
   30 Nov 2026 (Game Designer, autopilot, #9).
 
+- Battleground engine and Arathi Basin (#240, the simulation alone; the owner, 2026-11-10 and 2026-12-04, plan of 2026-12-05): 15 against 15 at Classic's real time, five bases, the first side to 2,000; the hero's brackets 20-29 to 60; twinks on both sides in the low brackets (15 / 10 / 5 % of the strangers' slots at 20-29 / 30-39 / 40-49); everyone, the hero included, picks an objective by their own PvP Maîtrise, no flat presence bonus, the player's order overrides the hero's choice; queue wait 1-5 min of game time while questing; Classic's 15 min deserter in its own field (a closed tab mid-match loses the match); a death is the graveyard's 30 s wave with no gear wear; honor in the fight the hero is seated in plus one share per 330 resources, the same-victim return counted by match. Departures and their reasons: `docs/sim/battlegrounds.md`.
+
 ## Rejected
 
 - Waking up at the inn after a death in the zone.
@@ -167,3 +169,5 @@ Part of the design docs (docs/design.md).
   Why: « Yes, no flat presence bonus. We don't need this. »; presence pays through the player's own orders. 4 Dec 2026 (issue #1).
 - An invented PvP currency.
   Why: Classic had none, and the project invents no item. 4 Dec 2026 (issue #1).
+- A rule by numbers, a table of numbers by class and level, or a flat side constant for the fights away from the hero in a battleground.
+  Why: spike 1 (#240): the « kill draws » rule named the engine's winner in 67 % of skirmishes (76 % with a side fudge), under the 80 % bar; the table is ≈ 500 invented numbers; a 5 against 5 engine fight costs only 8-15 ms. Every fight is a real fight, at most 5 a side. 5 Dec 2026.

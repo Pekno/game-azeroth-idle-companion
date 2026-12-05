@@ -321,6 +321,8 @@ Part of the design docs (docs/design.md).
   The druid learns Entangling Roots (« Sarments »); Nature's Grasp's French name, which held Entangling Roots', is « Emprise de la nature ».
   Measured on the climb: no move beyond the noise on pace, the warrior (-12.6 % kills at 29) and druid (-4.6 %) pay the Net of the Bluegill Raiders, the Classic rule working.
 
+- A battleground's fights are real engine fights under `versus`, for both sides (#240, plan of 2026-12-05): targeting by the enemy players' rule, threat tallied both ways, no battle rez, Soulstone or threat-shed. Why: spike 2 measured the party side winning 62-68 % of even 5 against 5 fights, the hero always on it (a hidden presence bonus, rejected); with `versus` 44-50 %. Off outside a match, so the road's PvP and the climb do not move. Open: Classic gives both sides battle rez and Soulstone; unmeasured, it could tip the fights.
+
 ## Rejected
 
 - Shatter on a wand blow: left as it is (spells only, the table asks for no spell for a wand's shot). The server's script (`ShatterMage`, `OnCritChanceCalculate`) is on disk but the code that calls it (`Unit.cpp`) is not, so whether the wand's shot, a spell of the dump, reads the +crit against a frozen target cannot be told from the source; nothing is invented. 14 Nov 2026 (issue #128). (Reversed by issue #138: `Unit.cpp` is on disk now, and the aura reaches only the spells of its `spell_affect` mask: a wand's shot, family 0, gets nothing, as the game already had it.)

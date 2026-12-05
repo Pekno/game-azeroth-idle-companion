@@ -20,6 +20,7 @@ This layer's detail is a folder of topic pages (docs/sim/); read the page of the
 - `docs/sim/loot-and-wear.md`: loot rolls and patience, reputation, durability and the Forge.
 - `docs/sim/scale-and-io.md`: the scale tables, the command inputs and the event outputs.
 - `docs/sim/honor.md`: honor, the weekly standing against a simulated realm, the rank points and the 14 ranks.
+- `docs/sim/battlegrounds.md`: the battleground engine and Arathi Basin: the map, teams and twinks, the picks, the fights and `versus`, death, the score, honor, the queue and the deserter, the departures from Classic.
 - `docs/sim/offline.md`: the absence caught up through `simulate()`, the goals of the return and `goTown`.
 - `docs/sim/stats.md`: statistics, exploration, achievements and where the balance numbers live.
 - `docs/sim/hero-and-finder.md`: the starting outfit, the hero, teammates' looks, character creation, the teleport, the finder, off-spec play, the class trainer.
