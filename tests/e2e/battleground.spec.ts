@@ -215,7 +215,6 @@ test('a reload mid-match: the deserter’s chat line and the greyed finder butto
   await page.evaluate(() => (window as any).__ga.game.touch('save'));
   await page.waitForTimeout(1500);
   await page.reload();
-  await page.waitForFunction(() => !!(window as any).__ga, null, { timeout: 60_000 });
   await enterWorld(page);
   await inZone(page);
   // The absence's summary, if the reload is long enough to earn one.
