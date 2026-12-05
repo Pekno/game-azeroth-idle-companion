@@ -1,0 +1,106 @@
+import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
+import type { Rng } from '../rng.ts';
+import type { Game } from '../game.ts';
+import type { PvpEnemy } from '../pvp.ts';
+
+/** What a player of a match is doing. */
+export type BgState = 'prep' | 'idle' | 'walk' | 'fight' | 'dead';
+
+/** A player of a match: a PvP enemy's make (race, class, level, role, gear score) with his side, his seat and where he is. */
+export interface BgPlayer extends PvpEnemy {
+  team: PvpSide;
+  /** His seat in his team, 0-based; the hero's team lists the hero first. */
+  slot: number;
+  /** The hero. */
+  me?: true;
+  /** One of the hero's guild's members. */
+  guild?: true;
+  /** A twink (sim/bg/roster.ts): the bracket's top level and a better gear score. */
+  twink?: true;
+  /** Life and mana, percent. */
+  hp: number;
+  mana: number;
+  /** The id of the place he stands at, or leaves from while walking. */
+  place: string;
+  /** The place he walks to (`state` 'walk'); null otherwise. */
+  to: string | null;
+  /** The match time he arrives at `to`. */
+  arriveAt: number;
+  state: BgState;
+  /** The place he has chosen to be at (his objective); null: none yet. */
+  target: string | null;
+  /** The match time of his last choice. */
+  pickedAt: number;
+}
+
+/** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
+export interface BgPlace {
+  id: string;
+  name: string;
+  /** Yards, the dump's map. */
+  at: [number, number];
+  kind: 'base' | 'start';
+  /** The graveyard of the place (a start's own, a base's follows its holder unless the data gives it a side), or null. */
+  graveyard: { id: number; side?: PvpSide } | null;
+}
+
+/** A base's state in a match (a battleground with no base has none). */
+export interface BgBase {
+  /** Who holds it, or null while neutral. */
+  holder: PvpSide | null;
+  /** The side assaulting it (or retaking it), or null. */
+  assault: PvpSide | null;
+  /** Ms of the current assault left until it is held. */
+  left: number;
+  /** Ms a lone side has stood at it, towards the assault. */
+  alone: number;
+}
+
+/** A match under way. Its own stream: a match never advances the game's (`Game.rng.zone`…). */
+export interface Match {
+  def: BattlegroundDef;
+  rules: BgRules;
+  rng: Rng;
+  /** Match time in ms, from its start (the preparation included). */
+  time: number;
+  /** Time not yet spent in a map step. */
+  acc: number;
+  /** The gates are open. */
+  open: boolean;
+  places: BgPlace[];
+  players: BgPlayer[];
+  bases: Record<string, BgBase>;
+  /** Resources by side. */
+  score: Record<PvpSide, number>;
+  /** The side the hero is on. */
+  hero: PvpSide;
+  winner: PvpSide | null;
+  /** Fights broken off as a draw (`fight.maxMs`). */
+  stalemates: number;
+}
+
+/** One battleground's rules, as data and functions: the engine knows none. */
+export interface BgRules {
+  /** Sets the bases and the score of a new match. */
+  setup(match: Match): void;
+  /** Advances the rules by `dt` ms of the map (the bases, the score). */
+  step(g: Game, match: Match, dt: number): void;
+  /** The place `p` should go to, by the game's sense of the objective. */
+  goodMove(match: Match, p: BgPlayer): string;
+  /** The winning side, or null while it goes on. */
+  winner(match: Match): PvpSide | null;
+  /** The side whose graveyard a place's is (a base's follows its holder). */
+  graveyardSide(match: Match, place: BgPlace): PvpSide | null;
+}
+
+/** What the window reads: a read-only snapshot of a match (sim/bg/engine.ts `matchView`). */
+export interface MatchView {
+  bg: string;
+  time: number;
+  open: boolean;
+  hero: PvpSide;
+  score: Record<PvpSide, number>;
+  winner: PvpSide | null;
+  players: ReadonlyArray<{ name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean }>;
+  bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
+}

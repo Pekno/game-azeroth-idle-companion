@@ -165,6 +165,7 @@ export function defaultSave(content: Content): SaveV4 {
     dummyTries: [],
     awayHabit: { playMs: 0, dungeonMs: 0 },
     honor: { week: '', kills: 0, points: 0, rp: 0, best: 0, last: null },
+    bg: { deserterMs: 0 },
     outing: null,
     savedAt: 0,
   };
@@ -609,6 +610,8 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     // The habit of random dungeons while online (a hand-made save may lack it; sanitizeV4 checks a loaded one's).
     awayHabit: { playMs: s.awayHabit?.playMs ?? 0, dungeonMs: s.awayHabit?.dungeonMs ?? 0 },
     honor: s.honor ? { ...s.honor, last: s.honor.last ? { ...s.honor.last } : null } : { week: '', kills: 0, points: 0, rp: 0, best: 0, last: null },
+    // The battlegrounds' deserter wait (a hand-made save may lack it; sanitizeV4 checks a loaded one's).
+    bg: { deserterMs: Math.min(CONFIG.bg.deserterMs, Math.max(0, s.bg?.deserterMs ?? 0)) },
     // The training dummy's tries (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     // The orders with guild crafters (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     craftOrders: (s.craftOrders ?? []).map((o) => ({ ...o, reagents: o.reagents.map((r) => ({ ...r })) })),

@@ -690,6 +690,8 @@ export interface Player {
   awayHabit: DungeonHabit;
   /** The hero's honor (sim/honor.ts): this week's honorable kills and honor, the rank points, the best rank held, and last week's settle. */
   honor: HonorState;
+  /** The battlegrounds' state (sim/bg/): the deserter's wait left, game ms. */
+  bg: BgState;
   /** The training dummy's archived tries, newest first, at most CONFIG.dummy.tries (sim/dummy.ts; saved since issue #69). */
   dummyTries: DummyTry[];
   /** The zones whose collection is complete (its purse and its faction's gift given, once each). */
@@ -822,6 +824,11 @@ export interface HonorLast {
   earned: number;
   decay: number;
   was: number;
+}
+
+/** The hero's battleground state: the ms left of the wait a deserter serves before queueing again (0: none). */
+export interface BgState {
+  deserterMs: number;
 }
 
 /** The hero's honor: the current week's kills and honor, the rank points, the best rank (0 to 14) and the last settle. */

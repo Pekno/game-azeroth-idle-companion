@@ -1,0 +1,46 @@
+/**
+ * Battlegrounds (sim/bg/, issue #240): one engine, a rule module per battleground; Arathi Basin first.
+ *
+ * WARNING: the numbers marked « Classic » are the spec's reading of CMaNGOS `BattleGroundAB` and of the client's brackets,
+ * NOT re-read from the core's source on this branch. The numbers marked « invented » are departures of this game, each with
+ * its reason in docs/sim/battlegrounds.md. A number is corrected in this one file.
+ *
+ * - `brackets` (Classic): the levels a match is played in, [from, to]; a hero plays in his own.
+ * - `prepMs` (Classic): the preparation, the two sides held at their start before the gates open.
+ * - `stepMs` (invented): the map's step; the fights seated advance on the game's own ticks.
+ * - `waveMs` (Classic): the graveyards raise their dead together, every 30 s from the gates' opening.
+ * - `fight` (invented): `max` players a side in one fight at a place (a real engine fight costs 8-15 ms of CPU at 5 against 5),
+ *   the others wait and come in as a slot opens; `maxMs` breaks off a fight that does not end (two healers) as a draw.
+ * - `restPctS` (invented): life and mana a player out of a fight regains, % a second.
+ * - `travel` (invented): yards × `roadK` ÷ speed; `footYdS` yards a second on foot, times the `mount` rows [from level, k] (a mount from 40, the epic one at 60).
+ * - `pick.everyMs` (invented): the least time between two choices of objective for one player.
+ * - `stranger`: `healer` the odds a stranger heals; `levelWeight` [bottom, top] of a bracket (invented), rising linearly; `rankGs` the
+ *   gear score a rank 14 adds at 60 (invented).
+ * - `twink` (spec): at 20-49 a stranger slot, on both sides, is a twink at the bracket's top level and `gs` times a green doll's, by bracket's `share`.
+ * - `queue.waitMs` (invented): the wait, uniform [least, most], game time.
+ * - `deserterMs` (Classic): 15 min without queueing for a battleground after leaving one.
+ * - `honor` (spec): every `everyScore` resources of a side pay the hero a kill's honor; a victim killed again in the match pays `sameVictimK` of the last.
+ * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
+ *   resources wins; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
+ */
+export const bg = {
+  brackets: [[20, 29], [30, 39], [40, 49], [50, 59], [60, 60]] as ReadonlyArray<readonly [number, number]>,
+  prepMs: 120_000,
+  stepMs: 1000,
+  waveMs: 30_000,
+  fight: { max: 5, maxMs: 180_000 },
+  restPctS: 3,
+  travel: { roadK: 1.2, footYdS: 7, mount: [[40, 1.6], [60, 2]] as ReadonlyArray<readonly [number, number]> },
+  pick: { everyMs: 15_000 },
+  stranger: { healer: 0.2, levelWeight: [1, 4] as readonly [number, number], rankGs: 0.05 },
+  twink: { gs: 2, share: [0.15, 0.1, 0.05, 0, 0] as readonly number[] },
+  queue: { waitMs: [60_000, 300_000] as readonly [number, number] },
+  deserterMs: 900_000,
+  honor: { everyScore: 330, sameVictimK: 0.9 },
+  arathi: {
+    captureMs: 10_000,
+    contestMs: 60_000,
+    win: 2000,
+    tick: [[12_000, 10], [9000, 10], [6000, 10], [3000, 10], [1000, 30]] as ReadonlyArray<readonly [number, number]>,
+  },
+} as const;
