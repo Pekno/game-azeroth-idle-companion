@@ -156,7 +156,11 @@ function begin(g: Game, match: Match, place: string): void {
     die(g, match, p);
     killPaid(g, match, bf, p);
     if (!live) early.push(p);
-    else if (!seatNext(g, match, bf, p.team) && (bf.scene || heroSeated(bf))) rescene(g, bf);
+    else {
+      seatNext(g, match, bf, p.team);
+      // (Whether or not a waiting player came in, the scene is made again: it is null once the hero himself has fallen.)
+      if (bf.scene || heroSeated(bf)) rescene(g, bf);
+    }
   };
   // The hero's own fight carries what he brings to the road's (potions, stones, elixirs), and neither the gear's wear nor a battle rez.
   const hero = mine.some((u) => u.id === HERO_ID)

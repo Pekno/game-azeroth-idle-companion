@@ -131,7 +131,16 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
 
   // The hero in a fight, the window open: the target frame is visible.
   await setSpeed(page, 8);
-  await expect.poll(() => page.evaluate(() => !!(window as any).__ga.game.match?.fights.some((f: any) => f.scene)), { timeout: 300_000, intervals: [50] }).toBe(true);
+  // (Waited for inside the page, which freezes the sim the frame a fight seats the hero: a poll from outside could miss a short fight.)
+  const seen = await page.evaluate(() => new Promise<boolean>((done) => {
+    const ga = (window as any).__ga;
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      if (ga.game.match?.fights.some((f: any) => f.scene)) { clearInterval(id); ga.setSpeed(0); done(true); }
+      else if (Date.now() - t0 > 300_000) { clearInterval(id); done(false); }
+    }, 5);
+  }));
+  expect(seen).toBe(true);
   await setSpeed(page, 1);
   await expect(page.locator('#target')).toBeVisible();
   await shoot(page, '6-fight', async () => {
@@ -206,7 +215,7 @@ test('a reload mid-match: the deserter’s chat line and the greyed finder butto
   await page.evaluate(() => (window as any).__ga.game.touch('save'));
   await page.waitForTimeout(1500);
   await page.reload();
-  await page.waitForFunction(() => !!(window as any).__ga, null, { timeout: 60_000 }).catch(() => {});
+  await page.waitForFunction(() => !!(window as any).__ga, null, { timeout: 60_000 });
   await enterWorld(page);
   await inZone(page);
   // The absence's summary, if the reload is long enough to earn one.
