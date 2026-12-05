@@ -44,3 +44,16 @@
 #wBg .bmbar i.alliance{background:#2a8cff}
 #wBg .bmbar i.horde{background:#ff2a1a}
 #wBg .bmgy{color:#e8e8e8}
+/* the score board (ui/bg-score.ts), on the score frame */
+.bgsb .bstabs{display:flex;gap:4px;margin-bottom:4px}
+.bgsb .bstabs .btn.on{outline:1px solid #ffd100;color:#ffd100}
+.bgsb .bsrow{display:grid;grid-template-columns:minmax(0,1fr) 88px 52px 74px 80px;gap:4px;height:18px;line-height:18px;margin-top:1px;font-size:13px;background:rgba(255,255,255,.05)}
+.bgsb .bsrow span{white-space:nowrap;overflow:hidden;text-align:right;padding-right:4px;color:#d9dce8;font-variant-numeric:tabular-nums}
+.bgsb .bsrow span.name{text-align:left;padding-left:4px;font-weight:700}
+.bgsb .bsrow span.name.alliance{color:#5aa0ff}
+.bgsb .bsrow span.name.horde{color:#ff6a5a}
+.bgsb .bsrow.me{background:rgba(255,209,0,.18)}
+.bgsb .bsrow.me span.name{color:var(--gold)}
+.bgsb .bshd span{color:var(--gold)}
+.bgsb .bsfoot{margin:8px 0 4px;font-size:14px;color:#ffd100;text-align:center}
+.bgsb .bsbtn{display:flex;justify-content:center;margin-top:6px}

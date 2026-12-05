@@ -317,3 +317,47 @@ export function bgMapModel(view: MatchView): {
   }
   return { bases, starts, dots, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view) };
 }
+
+/* ---------- the score board (ui/bg-score.ts) ---------- */
+
+export type BgScoreTab = 'all' | PvpSide;
+
+/** A player's row of the score board. */
+export interface BgScoreRow {
+  /** The name cut with « … » past `BG_SCORE_NAME`, and the full one for the `title`. */
+  name: string;
+  full: string;
+  team: PvpSide;
+  me: boolean;
+  kills: number;
+  deaths: number;
+  assaults: number;
+  defends: number;
+}
+
+/** The longest name shown whole, in characters. */
+export const BG_SCORE_NAME = 16;
+
+/** Every player of the tab, by killing blows, then fewer deaths, then name. */
+export function bgScoreRows(view: MatchView, tab: BgScoreTab): BgScoreRow[] {
+  return view.players
+    .filter((p) => tab === 'all' || p.team === tab)
+    .map((p): BgScoreRow => {
+      const full = `${p.name} (${p.team === 'alliance' ? 'A' : 'H'})`;
+      const cut = p.name.length > BG_SCORE_NAME ? `${p.name.slice(0, BG_SCORE_NAME - 1)}…` : p.name;
+      return {
+        name: `${cut} (${p.team === 'alliance' ? 'A' : 'H'})`,
+        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, assaults: p.assaults, defends: p.defends,
+      };
+    })
+    .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.full.localeCompare(b.full));
+}
+
+/** The board's texts: the title, the band under it and the hero's honor line. */
+export function bgScoreTexts(view: MatchView, name: string, final: boolean): { title: string; head: string; foot: string } {
+  return {
+    title: final && view.winner ? `${sideName(view.winner)} gagne !` : name,
+    head: `Alliance ${view.score.alliance} · Horde ${view.score.horde} · durée ${fmtT(view.time)}`,
+    foot: `Honneur gagné : ${view.honorPts} · Victoires honorables : ${view.honorKills}`,
+  };
+}

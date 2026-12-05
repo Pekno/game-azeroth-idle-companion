@@ -62,6 +62,7 @@ import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts'
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal, updateBgProposal, updateProposal } from './queue-indicator.ts';
 import { renderBgScore } from './bg-hud.ts';
+import { hideBgScore, refreshBgScore, showBgScore } from './bg-score.ts';
 import { bgMapOpen, bindBgMap, closeBgMap, openBgMap, renderBgMap } from './bg-map.ts';
 import { bgChat, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
@@ -430,7 +431,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'bgEnd': {
         if (e.type === 'bgStart') bgPrepSaid = 2;
         if (e.type === 'bgStart') openBgMap(app);
-        if (e.type === 'bgEnd') closeBgMap(app);
+        if (e.type === 'bgEnd') {
+          closeBgMap(app);
+          if (e.quit) hideBgScore();
+          else showBgScore(app, e.view, true);
+        }
         const line = bgChat(e, game);
         if (line) appendChat([line], 'gold');
         break;
@@ -854,6 +859,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       renderTracker(app);
       renderMeter(app);
       renderBgMap(app);
+      refreshBgScore(app);
       const prep = bgPrepStep(game, bgPrepSaid);
       bgPrepSaid = prep.said;
       if (prep.line) appendChat([prep.line], 'gold');
