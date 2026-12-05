@@ -73,7 +73,7 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
   // The world names no towns: the window is the inn's; the innkeeper's tab first.
   await expect(shop.locator('.ftitle')).toHaveText('L’auberge');
   const tab = (t: string) => shop.locator(`.ftabs .ftab[data-tab="${t}"]`);
-  await expect(shop.locator('.ftabs .ftab')).toHaveCount(9);
+  await expect(shop.locator('.ftabs .ftab')).toHaveCount(10);
   await expect(tab('inn')).toHaveClass(/\bon\b/);
   // Before any click: where the night's money went (the band under the title), what each door has tonight (its tab's
   // tooltip, previewed in the band while hovered), and when the window closes.
