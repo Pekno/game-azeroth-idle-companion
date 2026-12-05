@@ -1,6 +1,7 @@
 import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
 import type { Rng } from '../rng.ts';
 import type { Game } from '../game.ts';
+import type { Fight } from '../combat/index.ts';
 import type { PvpEnemy } from '../pvp.ts';
 
 /** What a player of a match is doing. */
@@ -44,6 +45,20 @@ export interface BgPlace {
   graveyard: { id: number; side?: PvpSide } | null;
 }
 
+/** The fight at one place (sim/bg/fights.ts): the engine's own fight, advanced with the map. */
+export interface BgFight {
+  place: string;
+  combat: Fight;
+  /** Fight time in ms. */
+  t: number;
+  /** The seated players by their unit's id (the pets resolve to their owner through `Unit.owner`). */
+  seats: Map<string, BgPlayer>;
+  /** Units made so far, for unique ids. */
+  made: number;
+  /** The fight's number in its match, in the ids. */
+  no: number;
+}
+
 /** A base's state in a match (a battleground with no base has none). */
 export interface BgBase {
   /** Who holds it, or null while neutral. */
@@ -83,6 +98,12 @@ export interface Match {
   dirty: boolean;
   /** Fights broken off as a draw (`fight.maxMs`). */
   stalemates: number;
+  /** The fights under way, one a place. */
+  fights: BgFight[];
+  /** Fights begun, for the units' ids. */
+  fightsMade: number;
+  /** The match time the gates opened (the dead's waves count from it). */
+  openedAt: number;
 }
 
 /** One battleground's rules, as data and functions: the engine knows none. */

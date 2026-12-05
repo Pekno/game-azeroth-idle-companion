@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { matePvpMastery } from '../mastery.ts';
 import { Rng } from '../rng.ts';
+import { fightsStep, wavesStep } from './fights.ts';
 import { placesOf, travelMs } from './map.ts';
 import type { BgPlace, BgPlayer, BgRules, Match, MatchView } from './types.ts';
 
@@ -22,7 +23,7 @@ export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed:
   for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100 });
   const match: Match = {
     def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {},
-    ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0,
+    ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0,
   };
   rules.setup(match);
   return match;
@@ -72,6 +73,7 @@ function mapStep(g: Game, match: Match): void {
   if (!match.open) {
     if (match.time < B.prepMs) return;
     match.open = true;
+    match.openedAt = match.time;
     for (const p of match.players) if (p.state === 'prep') p.state = 'idle';
     g.emit({ type: 'bgGates', bg: match.def.id });
   }
@@ -83,6 +85,8 @@ function mapStep(g: Game, match: Match): void {
       p.target = null; // arrived: to choose again
     }
   }
+  fightsStep(g, match);
+  wavesStep(g, match);
   match.rules.step(g, match, B.stepMs);
   if (match.dirty) {
     match.dirty = false;
