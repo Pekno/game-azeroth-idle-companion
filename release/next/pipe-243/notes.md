@@ -1,0 +1,14 @@
+## Measured
+
+Step 3, the PvP gear (rank goods and factions' goods) joins the gear peers (`gear`, `class-gear`, 12 seeds, before → after):
+
+| Row | Before | After |
+|---|---|---|
+| Druide 45 (Stranglethorn Vale) green: GS | 457 | 460 |
+| Druide 45 green: sinks | 51.8 % | 57.8 % |
+| Mage 45 green: GS, gearK | 401, ×1.25 | 367, ×1.23 |
+| Mage 45 blue: sinks | 1.3 % | 0.1 % |
+| `gear` block total GS rows, level 29 (Druide, Mage), every other level-45 row | same | same |
+| `class-gear`: every class's GS and holds | same | same |
+
+The slots that moved are the level-45 greens (item levels around 40-50): the Druide's and the Mage's green dolls, whose peers now include the sold PvP goods; level 29 and the `class-gear` dolls (level 29) did not move. (The per-seed `::unit` timings differ run to run and are not a measure.)
