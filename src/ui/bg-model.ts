@@ -257,7 +257,15 @@ export interface BgMapDot {
 const SPREAD = 9;
 
 /** Everything the map window draws, from the match's view. */
-export function bgMapModel(view: MatchView): { bases: BgMapBase[]; starts: BgMapStart[]; dots: BgMapDot[] } {
+export function bgMapModel(view: MatchView): {
+  bases: BgMapBase[];
+  starts: BgMapStart[];
+  dots: BgMapDot[];
+  /** The standing order's mark: the base and the line's two ends (the hero's dot, or his start's spot when he has none), or null. */
+  order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null;
+  orderLine: string;
+  heroLine: string;
+} {
   const crop = BG_MAP_CROP[view.bg];
   if (!crop) throw new Error(`No map crop for the battleground "${view.bg}"`);
   const foes: PvpSide = view.hero === 'alliance' ? 'horde' : 'alliance';
@@ -299,5 +307,13 @@ export function bgMapModel(view: MatchView): { bases: BgMapBase[]; starts: BgMap
     const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
     return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
   });
-  return { bases, starts, dots };
+  let order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null = null;
+  const target = view.order ? bases.find((b) => b.id === view.order!.place) : undefined;
+  if (view.order && target) {
+    const meDot = dots.find((d) => d.me);
+    const start = starts.find((s) => s.side === view.hero);
+    const from: [number, number] | null = meDot ? [meDot.x, meDot.y] : start ? [start.x, start.y] : null;
+    if (from) order = { place: view.order.place, attack: view.order.attack, from, to: [target.x, target.y] };
+  }
+  return { bases, starts, dots, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view) };
 }
