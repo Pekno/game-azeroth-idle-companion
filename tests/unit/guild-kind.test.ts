@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { game } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { Game } from '../../src/sim/game.ts';
-import { changeRenown, guildKind, guildLean, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
+import { changeRenown, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
 import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { renownCard } from '../../src/ui/profile.ts';
 import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
@@ -142,9 +142,19 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
     expect(run('pvp')).toEqual(run('pve'));
   });
 
+  it('leaves the social stream where the pre-lean code left it for the same seed (same 12 draws)', () => {
+    const g = game(1);
+    g.player.guild.founded = true;
+    g.player.guild.renown = 1e6;
+    refreshApplicants(g);
+    // Pinned from the code before #244 (the draws did not change).
+    expect(g.rng.social.state).toBe(-778680996);
+  });
+
   it('keeps the best admitted candidates on the lean score: JcE at lean 0 (today\'s order), JcJ at lean 1', () => {
     const A = CONFIG.guild.applicants as { max: number; window: number };
     const names = (g: Game): string[] => g.player.guild.applicants.map((a) => a.name);
+    const apps = (g: Game): Array<{ name: string; role: string }> => g.player.guild.applicants;
     const check = (mind: 'pve' | 'pvp'): void => {
       const setup = (): Game => {
         const g = guildOf(mind);
@@ -163,6 +173,7 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
       refreshApplicants(all);
       A.max = keep;
       const pool = names(all);
+      const poolApps = apps(all);
       expect(pool.length).toBeGreaterThan(keep);
       const mastery = (n: string): number => masteryOf(n, hashTags(n, []));
       const score = (n: string): number => (mind === 'pvp' ? pvpMasteryOf(n) : mastery(n));
@@ -170,7 +181,12 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
       const near = (n: string): number => Number(score(n) >= ceil - A.window);
       const expected = [...pool].sort((a, b) => near(b) - near(a) || score(b) - score(a)).slice(0, keep);
       const g = setup();
+      const missing: string[] = missingRoles(g);
       refreshApplicants(g);
+      // The same order as the code's: the best first, then the roles the roster lacks lead (a stable sort).
+      const roleOf = (n: string): string => poolApps.find((a) => a.name === n)?.role ?? '';
+      const inOrder = [...expected].sort((a, b) => Number(missing.includes(roleOf(b))) - Number(missing.includes(roleOf(a))));
+      if (mind === 'pve') expect(names(g)).toEqual(inOrder);
       expect([...names(g)].sort()).toEqual([...expected].sort());
       // A sort that ignored the lean would keep other names: the kept ones are no worse than any left out.
       const left = pool.filter((n) => !names(g).includes(n));
