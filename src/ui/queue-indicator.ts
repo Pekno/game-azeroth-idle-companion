@@ -143,7 +143,7 @@ export function showBgProposal(app: App): void {
   const def = app.game.content.pvp?.battlegrounds.find((b) => b.id === q?.bg);
   if (!q || !def) return;
   const v = $('veil');
-  v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(`zoneMap:${def.area}`), 'lfgdbg')}
+  v.innerHTML = `<div class="prop pready lfgd"><div class="lfgdart">${artImg(art(`zoneMap:${def.area}`), 'lfgdbg lfgdbgm')}
 <div class="lfgdt">${bgProposalTitle(esc(def.name))}</div>
 <i class="lfgdtime" id="ptbar"></i></div><div class="lfgdfoot" id="pfoot"><button class="btn red" id="pin">Entrer</button><button class="btn red" id="pout">Quitter la file</button></div></div>`;
   v.hidden = false;
