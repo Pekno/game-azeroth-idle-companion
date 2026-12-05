@@ -3,6 +3,7 @@ import type { Rng } from '../rng.ts';
 import type { Game } from '../game.ts';
 import type { Fight } from '../combat/index.ts';
 import type { PvpEnemy } from '../pvp.ts';
+import type { Mate } from '../types.ts';
 
 /** What a player of a match is doing. */
 export type BgState = 'prep' | 'idle' | 'walk' | 'fight' | 'dead';
@@ -52,6 +53,19 @@ export interface BgPlace {
   map: [number, number];
 }
 
+/**
+ * What the screen draws of the hero's fight (the living seated units only): rebuilt, with a new `key`, each time a unit is seated or falls,
+ * so the screen's choreography starts over.
+ */
+export interface BgScene {
+  key: object;
+  /** Each hero-side unit's id (the hero, his allies, their pets) to the Mate that shows it; a stranger's is made from his player. */
+  units: Map<string, Mate>;
+  /** The living seated enemy players and their unit ids, in the same order (their pets are left out). */
+  pvp: BgPlayer[];
+  foeIds: string[];
+}
+
 /** The fight at one place (sim/bg/fights.ts): the engine's own fight, advanced with the map. */
 export interface BgFight {
   place: string;
@@ -66,6 +80,12 @@ export interface BgFight {
   no: number;
   /** The match time the fight has been advanced to (the hero's fight moves every tick, the others every map step). */
   at: number;
+  /** The hero-side units' Mates, by unit id (the hero's and a guild member's own, their pets with them; a stranger's made from his player). */
+  mates: Map<string, Mate>;
+  /** The hero's fight as the screen reads it; null for any other fight, and while the hero is not seated. */
+  scene: BgScene | null;
+  /** The fight's records pulled onto the game's ring so far (combat-log.ts `pullRecords`). */
+  seq: number;
 }
 
 /** A base's state in a match (a battleground with no base has none). */
