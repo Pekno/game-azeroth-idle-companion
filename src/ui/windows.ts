@@ -19,6 +19,7 @@ import { guildFramed } from './guild.ts';
 import { bindHelp, helpFramed } from './help.ts';
 import { closeInspect, openInspect } from './inspect.ts';
 import { closeProfile } from './stranger.ts';
+import { closeBgMap, toggleBgMap } from './bg-map.ts';
 import { closeUnitMenu } from './unit-menu.ts';
 import { letGo } from './hold.ts';
 import { askConfirm } from './confirm.ts';
@@ -71,6 +72,11 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
     markMicro(app);
     return;
   }
+  // In a match the map's key opens the battleground's window instead of the world map.
+  if (id === 'wMap' && app.game.mode === 'bg') {
+    toggleBgMap(app);
+    return;
+  }
   if (id === 'wLfg' && app.game.mode !== 'zone') {
     uiSay(app.game.mode === 'bg' ? 'Tu es déjà dans un champ de bataille.' : 'Tu es déjà dans un donjon.');
     return;
@@ -121,6 +127,7 @@ export function closeAll(app: App): void {
   letGo();
   closeInspect();
   closeProfile();
+  closeBgMap(app);
   closeUnitMenu();
   app.ui.win = null;
   app.ui.bag = false;

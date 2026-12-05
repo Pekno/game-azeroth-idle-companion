@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows } from '../../src/ui/bg-model.ts';
+import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { game } from './helpers/content.ts';
@@ -172,5 +172,86 @@ describe('the score lines and the tracker block', () => {
     const [b1, b2] = v.places.filter((p) => p.kind === 'base');
     const w = { ...v, score: { alliance: 1240, horde: 10 }, bases: [{ place: b1!.id, holder: 'alliance' as const, assault: null, left: 0 }, { place: b2!.id, holder: 'alliance' as const, assault: null, left: 0 }] };
     expect(bgScoreLines(w).lines.map((l) => l.text)).toEqual(['Bases : 2  Ressources : 1240/2000', 'Bases : 0  Ressources : 10/2000']);
+  });
+});
+
+describe('the map window', () => {
+  const inMatch = () => {
+    const g = game(1, { level: 25 });
+    g.dispatch({ type: 'bgQueue', bg: BG });
+    for (let t = 0; t < 600_000 && g.mode !== 'bg'; t += 1000) {
+      g.advance(1000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    expect(g.mode).toBe('bg');
+    return matchView(g.match!);
+  };
+  const crop = BG_MAP_CROP[BG]!;
+
+  it('turns a map fraction into pixels of the box, kept 8 px inside it', () => {
+    const [x, y] = bgMapPoint(crop, [0.5, 0.4]);
+    expect(x).toBeGreaterThan(8);
+    expect(x).toBeLessThan(BG_MAP_BOX.w - 8);
+    expect(y).toBeGreaterThan(8);
+    expect(y).toBeLessThan(BG_MAP_BOX.h - 8);
+    expect(bgMapPoint(crop, [0, 0])).toEqual([8, 8]);
+    expect(bgMapPoint(crop, [1, 1])).toEqual([BG_MAP_BOX.w - 8, BG_MAP_BOX.h - 8]);
+  });
+
+  it('draws 5 bases, 2 starts and a dot for each of the 30 players, the hero’s and the guild’s marked', () => {
+    const v = inMatch();
+    const m = bgMapModel(v);
+    expect(m.bases).toHaveLength(5);
+    expect(m.starts.map((s) => s.side)).toEqual(['alliance', 'horde']);
+    expect(m.dots).toHaveLength(30);
+    const me = v.players.find((p) => p.me)!;
+    expect(m.dots.filter((d) => d.me).map((d) => d.cls)).toEqual([me.cls]);
+    expect(m.dots.find((d) => d.me)!.team).toBe(v.hero);
+    const gm = { ...v, players: v.players.map((p, i) => (i === 3 && !p.me ? { ...p, guild: true } : p)) };
+    expect(bgMapModel(gm).dots.filter((d) => d.guild)).toHaveLength(1);
+    // Players on one start are spread, not stacked.
+    const at = new Set(m.dots.map((d) => `${d.x},${d.y}`));
+    expect(at.size).toBeGreaterThan(2);
+  });
+
+  it('leaves the dead without a dot and lists them at their graveyard', () => {
+    const v = inMatch();
+    const mine = v.players.filter((p) => p.team === v.hero && !p.me).slice(0, 3);
+    const gy = v.places.find((p) => p.kind === 'base')!.id;
+    const w: MatchView = {
+      ...v, nextWave: 12_000,
+      players: v.players.map((p) => (mine.includes(p) ? { ...p, state: 'dead' as const, rise: gy } : p)),
+    };
+    const m = bgMapModel(w);
+    expect(m.dots).toHaveLength(27);
+    expect(m.bases.find((b) => b.id === gy)!.grave).toBe('✝ 3 · 0:12');
+    expect(m.bases.filter((b) => b.grave)).toHaveLength(1);
+  });
+
+  it('tells the five states of a base and counts who stands at it', () => {
+    const v = inMatch();
+    const ids = v.places.filter((p) => p.kind === 'base').map((p) => p.id);
+    const foe: 'alliance' | 'horde' = v.hero === 'alliance' ? 'horde' : 'alliance';
+    const bases: MatchView['bases'][number][] = [
+      { place: ids[0]!, holder: null, assault: null, left: 0 },
+      { place: ids[1]!, holder: v.hero, assault: null, left: 0 },
+      { place: ids[2]!, holder: foe, assault: null, left: 0 },
+      { place: ids[3]!, holder: null, assault: v.hero, left: 42_000 },
+      { place: ids[4]!, holder: foe, assault: v.hero, left: 15_000 },
+    ];
+    const here = (team: 'alliance' | 'horde', n: number) => v.players.filter((p) => p.team === team).slice(0, n).map((p) => p.name);
+    const mineAt = new Set(here(v.hero, 3));
+    const foesAt = new Set(here(foe, 2));
+    const w: MatchView = {
+      ...v, bases, order: { place: ids[3]!, attack: true },
+      players: v.players.map((p) => (mineAt.has(p.name) || foesAt.has(p.name) ? { ...p, state: 'idle' as const, place: ids[3]! } : p)),
+    };
+    const m = bgMapModel(w);
+    expect(m.bases.map((b) => b.emblem)).toEqual([null, v.hero, foe, v.hero, v.hero]);
+    expect(m.bases[3]!.bar).toEqual({ share: 0.7, text: '0:42', side: v.hero });
+    expect(m.bases[4]!.bar!.text).toBe('0:15');
+    expect(m.bases[1]!.bar).toBeNull();
+    expect([m.bases[3]!.mine, m.bases[3]!.theirs]).toEqual([3, 2]);
+    expect(m.bases.map((b) => b.ordered)).toEqual([false, false, false, true, false]);
   });
 });
