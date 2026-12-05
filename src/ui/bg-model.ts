@@ -4,6 +4,10 @@ import { bgQueueBlock, guildCandidates } from '../sim/bg/queue.ts';
 import { bracketOf } from '../sim/bg/roster.ts';
 import { RULES } from '../sim/bg/rules.ts';
 import { fmtT } from '../sim/text.ts';
+import { placesOf } from '../sim/bg/map.ts';
+import { matchView } from '../sim/bg/engine.ts';
+import type { SimEvent } from '../sim/events.ts';
+import type { PvpSide } from '../content/types.ts';
 
 /*
  * The texts of the battlegrounds' windows, as pure functions of the game (no DOM), so each has a unit test (tests/unit/bg-ui.test.ts).
@@ -87,3 +91,57 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
 
 /** The title of the battleground's ready dialog, two lines. */
 export const bgProposalTitle = (name: string): string => `Ton champ de bataille est prêt !<br>${name}`;
+
+const sideName = (s: PvpSide): string => (s === 'alliance' ? "L'Alliance" : 'La Horde');
+
+/** The chat line of a battleground event (the system tone), or null when it says nothing (a death, a wave). */
+export function bgChat(e: SimEvent, g: Game): string | null {
+  const bgName = (id: string): string => g.content.pvp?.battlegrounds.find((b) => b.id === id)?.name ?? id;
+  // The events are drained after the tick, when the match may be over: the names come from the content.
+  const placeName = (bg: string, id: string): string => {
+    const def = g.content.pvp?.battlegrounds.find((b) => b.id === bg);
+    return (def ? placesOf(def) : []).find((p) => p.id === id)?.name ?? id;
+  };
+  switch (e.type) {
+    case 'bgProposal':
+      return e.auto ? `Proposition acceptée automatiquement : ${bgName(e.bg)}.` : null;
+    case 'bgDeclined':
+      return e.expired ? `Proposition expirée : tu as quitté la file d'${bgName(e.bg)}.` : null;
+    case 'bgStart':
+      return `La bataille pour ${bgName(e.bg)} commence dans ${Math.round(CONFIG.bg.prepMs / 60_000)} minutes.`;
+    case 'bgGates':
+      return `La bataille pour ${bgName(e.bg)} a commencé !`;
+    case 'bgAssault': {
+      const min = Math.round(CONFIG.bg.arathi.contestMs / 60_000);
+      return `${sideName(e.side)} attaque ${placeName(e.bg, e.place)} ! Sans réaction, elle en prendra le contrôle dans ${min} minute${min > 1 ? 's' : ''}.`;
+    }
+    case 'bgTaken':
+      return `${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
+    case 'bgDefended':
+      return `${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
+    case 'bgNear':
+      return `${sideName(e.side)} est proche de la victoire !`;
+    case 'bgEnd':
+      if (e.quit) return `Tu as quitté le champ de bataille. Déserteur pendant ${Math.round(CONFIG.bg.deserterMs / 60_000)} min.`;
+      return e.view.winner ? `${sideName(e.view.winner)} gagne !` : null;
+    default:
+      return null;
+  }
+}
+
+/** The preparation's countdown lines: « … dans 1 minute. » once `prepLeft` crosses 60 s, « … dans 30 secondes. » at 30 s. `said` is the steps already written (2: the start's own line). */
+export function bgPrepStep(g: Game, said: number): { said: number; line: string | null } {
+  const m = g.match;
+  if (!m || g.mode !== 'bg') return { said, line: null };
+  const left = matchView(m).prepLeft;
+  const name = m.def.name;
+  if (left > 0 && left <= 30_000 && said > 0) return { said: 0, line: `La bataille pour ${name} commence dans 30 secondes.` };
+  if (left > 0 && left <= 60_000 && said > 1) return { said: 1, line: `La bataille pour ${name} commence dans 1 minute.` };
+  return { said, line: null };
+}
+
+/** The deserter's line at a load: a match left by a reload, with the wait still running. */
+export const bgReloadLine = (g: Game): string | null =>
+  g.player.bg.deserterMs > 0 && !g.match
+    ? `Tu as quitté le champ de bataille : match perdu. Déserteur pendant ${fmtT(g.player.bg.deserterMs)}.`
+    : null;

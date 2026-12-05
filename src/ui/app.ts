@@ -59,6 +59,7 @@ import { tipTexts } from './tip-text.ts';
 import { offlineChat, playWithProgress, showOfflineSummary } from './offline.ts';
 import { renderPops, showSummary, syncNightPop, syncRolls, updateInviteBar } from './overlays.ts';
 import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal, updateBgProposal, updateProposal } from './queue-indicator.ts';
+import { bgChat, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
 import { legOf, mourning } from '../sim/zone.ts';
@@ -412,6 +413,20 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'chat':
         appendChat(e.segs, e.tone, e.cat);
         break;
+      case 'bgProposal':
+      case 'bgStart':
+      case 'bgDeclined':
+      case 'bgGates':
+      case 'bgAssault':
+      case 'bgTaken':
+      case 'bgDefended':
+      case 'bgNear':
+      case 'bgEnd': {
+        if (e.type === 'bgStart') bgPrepSaid = 2;
+        const line = bgChat(e, game);
+        if (line) appendChat([line], 'gold');
+        break;
+      }
       case 'questItem':
         // A gathering's things burst as they are picked (render/events.ts): no pop over them.
         if (e.by !== 'object') view.pop = POP_MS;
@@ -710,6 +725,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
 
   let last = performance.now();
   let slow = 0;
+  /** The preparation's countdown lines already written: 2 the start's, 1 the minute's, 0 the 30 seconds'. */
+  let bgPrepSaid = 2;
   let walkHold = 0;
   let wasWalking = false;
   function frame(now: number): void {
@@ -817,6 +834,9 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       refreshProfile(app);
       renderTracker(app);
       renderMeter(app);
+      const prep = bgPrepStep(game, bgPrepSaid);
+      bgPrepSaid = prep.said;
+      if (prep.line) appendChat([prep.line], 'gold');
       updateDummy(app);
       renderClock(app);
       syncNightPop(app);
@@ -939,7 +959,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   // A hidden tab gets no frames. In the zone its game stands still: back in view, the time it was away is caught up,
   // or under a minute played by the first frame. A run, which the catch-up doesn't play, goes on meanwhile (below):
   // the group doesn't wait for a player who looks elsewhere.
-  const inRun = () => game.mode === 'dungeon' || game.queue?.phase === 'go';
+  const inRun = () => game.mode === 'dungeon' || game.mode === 'bg' || game.queue?.phase === 'go' || (game.bgQueue?.phase === 'prop');
   /** When the zone's absence began (Date.now): 0 in view, or in a run. */
   let hiddenAt = document.visibilityState === 'hidden' && !inRun() ? Date.now() : 0;
   document.addEventListener('visibilitychange', () => {
@@ -999,6 +1019,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     appendChat([`Bienvenue, ${p.name} ! Ton aventure commence ici : ${zone.name}.`], 'gold');
     zoneTitle();
   } else appendChat([p.runs ? `Bon retour, ${p.name} ! Tu reprends tes quêtes : ${zone.name}.` : `${who}, en quête : ${zone.name}.`], 'faint');
+  const reload = bgReloadLine(game);
+  if (reload) appendChat([reload], 'gold');
   appendChat(['Le menu à droite de la barre d’action ouvre tes fenêtres : Personnage (C), Livre de sorts (K), Talents (N), Hauts faits (Y), Quêtes (L), Guilde (O), Recherche de groupe (I) et Carte du monde (M), pour changer de zone ; le sac (B) est tout à droite ; Aventure (A) règle tes sorties et garde l’historique de ton butin. Le bouton Aide explique le reste.'], 'faint');
 
   // Debug hook, same surface as the prototype's plus the game object.
