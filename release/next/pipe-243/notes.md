@@ -18,3 +18,8 @@ Unit tests moved only because the peers changed (each passes on the commit befor
 - `tests/unit/member-loot.test.ts`: the seed 9 → 6 of « a member who levels fast catches up ».
 - `tests/unit/rotations.test.ts`: the name of the second warrior of the Revenge test ('Autre' → 'Autre2'); the name picks the gear drawn, and 'Autre' now got a dodge from it.
 - `tests/unit/totem-kinds.test.ts`: the Windwall tank's name ('Rempart' → 'Bastion'), same cause.
+
+## Open
+
+- Step 6: the faction's six rations and bandages (Highlander's / Defiler's Field, Iron and Enriched Ration, Silk, Mageweave and Runecloth Bandage; 12 of the 134 goods of the two Arathi Basin factions) are not sold: the game has no buff for them. The lots are 1 (`CONFIG.reputation.lots` holds none for them, and no document gives the dump's BuyCount).
+- Step 5: honor on the Marks' quests is not paid (the dump holds none for them); the nine non-repeatable quests of a bracket are handed in once each, a bracket you pass is gone.

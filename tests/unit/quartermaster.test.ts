@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { rankOfRp, itemRank } from '../../src/sim/honor.ts';
 import { equipAt, innSale } from '../../src/sim/player.ts';
 import { equipMember } from '../../src/sim/guild.ts';
-import { buyRank, markBlock, markHeld, markPays, markTurnIn, markTurnIns, quartermasterNews, rankBlock, rankShop } from '../../src/sim/quartermaster.ts';
+import { bgFactionHere, bgGoodBlock, bgGoods, buyBgGood, buyRank, markBlock, markHeld, markPays, markTurnIn, markTurnIns, quartermasterNews, rankBlock, rankShop } from '../../src/sim/quartermaster.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { CONTENT, game } from './helpers/content.ts';
@@ -13,6 +13,8 @@ import { autopilot } from '../../src/sim/headless.ts';
 import { openShop } from '../../src/sim/zone/inn.ts';
 import { factionPoints } from '../../src/sim/reputation.ts';
 import { itemCount } from '../../src/sim/player.ts';
+import { buffOf } from '../../src/sim/buffs.ts';
+import { pricedFor } from '../../src/sim/rep.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 
 /* The rank shop and the rank asked at each equip (issue #243, step 4). */
@@ -235,5 +237,78 @@ describe('the pilot', () => {
     autopilot(off, {});
     off.advance(100);
     expect(itemCount(off.player, AB)).toBe(3);
+  });
+});
+
+/* The Arathi Basin faction's goods at the emissary (step 6). */
+
+const LEAGUE = 'faction:509';
+const at = (zone: string, points: number, over: Record<string, unknown> = {}) => {
+  const g = game(7, { cls: 'Warrior', race: 'humain', level: 60, gold: 10_000_000, zone, ...over } as never);
+  g.player.reputations[LEAGUE] = points;
+  g.zone.shop = { t: 0 };
+  return g;
+};
+const HIGHLANDS = CONTENT.zones.find((z) => z.name === 'Arathi Highlands')!.id;
+const NEUTRAL = CONFIG.reputation.ranks[1].min;
+const EXALTED = CONFIG.reputation.max;
+
+describe('bgFactionHere and bgGoods', () => {
+  it('is the League of Arathor in the Arathi Highlands for an alliance hero, null elsewhere and for a Warsong faction', () => {
+    expect(bgFactionHere(at(HIGHLANDS, 0))?.id).toBe(LEAGUE);
+    expect(bgFactionHere(at(HIGHLANDS, 0, { race: 'orc' }))?.id).toBe('faction:510');
+    const other = CONTENT.zones.find((z) => z.id !== HIGHLANDS && z.name !== 'Arathi Highlands')!.id;
+    expect(bgFactionHere(at(other, 0))).toBeNull();
+    const wsg = CONTENT.pvp!.factions['faction:890']!;
+    expect(wsg.goods.length).toBe(0);
+    expect(Object.keys(CONFIG.bg.officers)).not.toContain(wsg.id);
+  });
+
+  it('lists the usable goods by rank, a piece of another class greyed', () => {
+    const g = at(HIGHLANDS, EXALTED);
+    const list = bgGoods(g, bgFactionHere(g)!);
+    expect(list.length).toBeGreaterThan(10);
+    for (let i = 1; i < list.length; i++) expect(list[i]!.good.rank >= list[i - 1]!.good.rank).toBe(true);
+    expect(list.every((x) => x.item.slot || buffOf(CONTENT, x.good.item))).toBe(true);
+    expect(list.some((x) => x.other)).toBe(true);
+    expect(list.some((x) => !x.other)).toBe(true);
+  });
+});
+
+describe('buyBgGood', () => {
+  const wearable = (g: ReturnType<typeof at>) => bgGoods(g, bgFactionHere(g)!).find((x) => x.item.slot && !x.other)!;
+
+  it('buys at the reputation rate with the standing, wearing an upgrade', () => {
+    const g = at(HIGHLANDS, EXALTED);
+    const row = wearable(g);
+    expect(row.price).toBe(pricedFor(g, row.good.price));
+    const gold = g.player.gold;
+    expect(bgGoodBlock(g, row.good.item)).toBeNull();
+    expect(g.dispatch({ type: 'buyBgGood', item: row.good.item, n: 1 })).toBe(true);
+    expect(gold - g.player.gold).toBe(row.price);
+    const owned = [...g.player.bag, ...Object.values(g.player.equipment)].some((i) => i?.id === row.good.item);
+    expect(owned).toBe(true);
+  });
+
+  it('is refused below the standing, away from the Town, for another class’s piece and with no gold', () => {
+    const g = at(HIGHLANDS, NEUTRAL);
+    const row = bgGoods(g, bgFactionHere(g)!).find((x) => x.item.slot && !x.other && x.rank !== 'amical' && x.rank !== 'neutre')!;
+    expect(bgGoodBlock(g, row.good.item)).toMatch(/^Il faut être .+ auprès de la League of Arathor\.$|^Il faut être .+ auprès /);
+    expect(buyBgGood(g, row.good.item)).toBe(false);
+    const rich = at(HIGHLANDS, EXALTED);
+    rich.zone.shop = null;
+    expect(bgGoodBlock(rich, row.good.item)).toMatch(/en ville/);
+    rich.zone.shop = { t: 0 };
+    const other = bgGoods(rich, bgFactionHere(rich)!).find((x) => x.other)!;
+    expect(bgGoodBlock(rich, other.good.item)).toBe('Ta classe ne peut pas porter cela.');
+    rich.player.gold = 0;
+    expect(bgGoodBlock(rich, row.good.item)).toMatch(/^Il te faut /);
+    expect(bgGoodBlock(rich, 'item:1')).toBe('L’émissaire ne vend pas cela.');
+  });
+
+  it('sells nothing in another zone', () => {
+    const other = CONTENT.zones.find((z) => z.id !== HIGHLANDS)!.id;
+    const g = at(other, EXALTED);
+    expect(bgGoodBlock(g, 'item:20226')).toMatch(/Aucune faction/);
   });
 });

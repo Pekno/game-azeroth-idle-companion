@@ -4,19 +4,24 @@ import { heroRank, isMark, rankAllows, rankTitle } from './honor.ts';
 import { canWear } from './items.ts';
 import { atUniqueLimit, heldCount, heroSide, UNIQUE_WHY } from './loot-conditions.ts';
 import { instantiate } from './loot-table.ts';
-import { addBag, addLoot, isUp, ME, itemCount, removeItems } from './player.ts';
+import { buffOf } from './buffs.ts';
+import { goodRankId, lotsFit } from './goods.ts';
+import { addBag, addLoot, isUp, ME, itemCount, removeItems, times } from './player.ts';
+import { pricedFor } from './rep.ts';
 import { diplomacyK } from './racial-world.ts';
-import { factionById, factionClosed, factionPoints, gainReputation, ofName } from './reputation.ts';
+import { factionById, factionClosed, factionPoints, gainReputation, ofName, reached, type FactionRankId } from './reputation.ts';
 import { bagRoom } from './road.ts';
 import { money, msg, thousands } from './text.ts';
 import type { Item } from './types.ts';
-import type { PvpTurnIn, RankGood } from '../content/types.ts';
+import type { FactionGood, PvpFactionDef, PvpTurnIn, RankGood } from '../content/types.ts';
 
 /*
  * The PvP quartermaster (issue #243): the rank gear of `content.pvp.rankGoods` for the dump's gold price (no discount, no honor spent, as in Classic before 2.0),
  * each piece at the rank the dump asks. The hero's CURRENT rank is asked at each purchase and each equip (honor.ts rankAllows): a rank lost leaves a worn piece
  * on, and a copy in the bag waits for the rank back. One quartermaster for the five of the dump, in every Town.
  */
+
+const R = CONFIG.reputation;
 
 /** One piece for sale: the dump's row, its item (a copy) and the rank it asks. */
 export interface RankRow {
@@ -175,3 +180,78 @@ export function turnInOffers(g: Game): PvpTurnIn[] {
 
 /** The Marks of Honor the bags hold, all battlegrounds together. */
 export const marksHeld = (g: Game): number => (g.content.pvp?.battlegrounds ?? []).reduce((n, b) => n + itemCount(g.player, b.mark), 0);
+
+/* ---------- the battleground factions' goods at the emissary ---------- */
+
+/** The battleground faction of the hero's side whose goods the emissary of this zone sells (CONFIG.bg.officers), or null. */
+export function bgFactionHere(g: Game): PvpFactionDef | null {
+  const side = heroSide(g);
+  const zone = g.zoneDef().id;
+  for (const f of Object.values(g.content.pvp?.factions ?? {})) {
+    if (f.side === side && CONFIG.bg.officers[f.id] === zone && f.goods.length) return f;
+  }
+  return null;
+}
+
+/** One of a battleground faction's goods: the dump's row, its item, its rank, a lot and the price the hero pays for it. */
+export interface BgGood {
+  good: FactionGood;
+  item: Item;
+  rank: FactionRankId;
+  /** Items in a lot (CONFIG.reputation.lots, 1 when the world and the docs give none). */
+  lot: number;
+  /** Copper a lot, at the hero's reputation rate. */
+  price: number;
+  /** A wearable piece the hero's class cannot wear (shown greyed, never sold to him). */
+  other: boolean;
+}
+
+/** What the faction's goods the game can use: a wearable piece (any class's) or an item with a buff; by rank then price then name. */
+export function bgGoods(g: Game, f: PvpFactionDef): BgGood[] {
+  const out: BgGood[] = [];
+  for (const good of f.goods) {
+    const item = g.content.items[good.item];
+    if (!item || (!item.slot && !buffOf(g.content, good.item))) continue;
+    const other = !!item.slot && !canWear(item, g.content, g.player.cls, CONFIG.levels.max, g.player.talents);
+    out.push({ good, item: { ...item }, rank: goodRankId(good.rank), lot: R.lots[good.item] ?? 1, price: pricedFor(g, good.price), other });
+  }
+  return out.sort((a, b) => a.good.rank - b.good.rank || a.good.price - b.good.price || (a.item.name < b.item.name ? -1 : a.item.name > b.item.name ? 1 : 0));
+}
+
+/** Why a battleground faction's good can't be bought now (null: it can): the faction here, the good, the class, the standing, the Town, the gold, Unique, the room. */
+export function bgGoodBlock(g: Game, itemId: string, n = 1): string | null {
+  const f = bgFactionHere(g);
+  if (!f) return 'Aucune faction de champ de bataille n’a d’émissaire ici.';
+  const bg = bgGoods(g, f).find((x) => x.good.item === itemId);
+  if (!bg) return 'L’émissaire ne vend pas cela.';
+  if (bg.other) return 'Ta classe ne peut pas porter cela.';
+  if (!reached(g, f.id, bg.rank)) return `Il faut être ${R.ranks.find((r) => r.id === bg.rank)!.name} auprès ${ofName(f.name)}.`;
+  if (!g.zone.shop) return 'L’émissaire de la faction est en ville : passe la nuit à l’auberge.';
+  if (g.player.gold < bg.price) return `Il te faut ${money(bg.price)}.`;
+  if (atUniqueLimit(g, itemId, bg.lot * Math.max(1, n))) return UNIQUE_WHY;
+  if (lotsFit(g, itemId, bg.lot) < 1) return 'Ton sac est plein.';
+  return null;
+}
+
+/** « Acheter » a battleground faction's good (the `buyBgGood` command, at the Town): `n` lots as far as the gold and the room go; a piece of gear goes to the bag and is worn when an upgrade. */
+export function buyBgGood(g: Game, itemId: string, n = 1): boolean {
+  const why = bgGoodBlock(g, itemId, n);
+  if (why) {
+    g.say(why, 'red');
+    return false;
+  }
+  const f = bgFactionHere(g)!;
+  const bg = bgGoods(g, f).find((x) => x.good.item === itemId)!;
+  const gear = !!bg.item.slot;
+  const want = gear ? 1 : Math.max(1, Math.floor(Number.isFinite(n) ? n : 1));
+  const left = bg.item.unique === undefined ? Infinity : Math.floor(Math.max(0, bg.item.unique - heldCount(g.player, itemId)) / bg.lot);
+  const lots = Math.max(1, Math.min(want, Math.floor(g.player.gold / bg.price), lotsFit(g, itemId, bg.lot), left));
+  const it = instantiate(g.content, itemId)!;
+  if (!gear) it.count = lots * bg.lot;
+  g.player.gold -= lots * bg.price;
+  g.say(msg`Tu achètes ${it}${times(it)} à l’émissaire ${ofName(f.name)} (${money(lots * bg.price)}).`, gear ? 'gold' : 'dim', 'loot');
+  addBag(g, it, !gear);
+  if (gear) addLoot(g, it, ME, 'Émissaire');
+  g.touch('inventory', 'hud', 'save', 'shop');
+  return true;
+}
