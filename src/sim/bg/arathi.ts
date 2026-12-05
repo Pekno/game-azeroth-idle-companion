@@ -50,12 +50,14 @@ function baseStep(g: Game, match: Match, id: string, b: BgBase, dt: number): voi
     b.left = 0;
     b.alone = 0;
     match.dirty = true;
+    for (const p of standing(match, id, side)) p.defends++;
     g.emit({ type: 'bgDefended', bg, place: id, side });
   } else if (b.holder !== side && b.assault !== side) {
     b.assault = side;
     b.left = A.contestMs;
     b.alone = 0;
     match.dirty = true;
+    for (const p of standing(match, id, side)) p.assaults++;
     g.emit({ type: 'bgAssault', bg, place: id, side });
   }
 }
@@ -116,6 +118,11 @@ export const arathi: BgRules = {
   step(g, match, dt) {
     for (const id of baseIds(match)) baseStep(g, match, id, match.bases[id]!, dt);
     scoreStep(match, dt);
+    for (const side of SIDES) {
+      if (match.near[side] || match.score[side] < A.nearWin) continue;
+      match.near[side] = true;
+      g.emit({ type: 'bgNear', bg: match.def.id, side });
+    }
   },
   goodMove: good,
   winner(match) {

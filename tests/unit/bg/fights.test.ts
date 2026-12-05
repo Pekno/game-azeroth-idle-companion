@@ -107,3 +107,18 @@ describe('a whole match', () => {
     expect([b.score, b.time]).toEqual([a.score, a.time]);
   }, 300_000);
 });
+
+describe('the per-player counters', () => {
+  it('counts, over a whole match, the kills of one side as the deaths of the other', () => {
+    const g = game(1);
+    g.player.level = 60;
+    const match = createMatch(g, DEF, arathi, 1, rollTeams(g, new Rng(1), DEF));
+    for (let i = 0; i < 45 * 60 && !match.winner; i++) matchStep(g, match, 1000);
+    const sum = (side: PvpSide, k: 'kills' | 'deaths') => match.players.filter((p) => p.team === side).reduce((n, p) => n + p[k], 0);
+    expect(sum('alliance', 'deaths') + sum('horde', 'deaths')).toBeGreaterThan(0);
+    // Every fall is a killing blow of the other side (a death with no killer, a pet's included, credits its owner).
+    expect(sum('alliance', 'kills')).toBeLessThanOrEqual(sum('horde', 'deaths'));
+    expect(sum('horde', 'kills')).toBeLessThanOrEqual(sum('alliance', 'deaths'));
+    expect(sum('alliance', 'kills') + sum('horde', 'kills')).toBeGreaterThan(0);
+  }, 300_000);
+});

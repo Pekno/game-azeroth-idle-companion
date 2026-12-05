@@ -3,6 +3,7 @@ import type { SupplyBought } from './road.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
 import type { ProfessionId, PvpSide, StatKey } from '../content/types.ts';
 import type { ClassId, Item } from './types.ts';
+import type { MatchView } from './bg/types.ts';
 
 export type InnLeg = 'hearth' | 'walk' | 'stay' | 'back';
 
@@ -100,8 +101,10 @@ export type SimEvent =
   | { type: 'bgDeath'; bg: string; name: string; me: boolean }
   /** The graveyards raised their dead. */
   | { type: 'bgWave'; bg: string }
+  /** A side's score first reached `arathi.nearWin`. */
+  | { type: 'bgNear'; bg: string; side: PvpSide }
   /** The match is over (`quit`: the hero left it; `score`: the hero's side and the other's). */
-  | { type: 'bgEnd'; bg: string; won: boolean; quit: boolean; score: [number, number] };
+  | { type: 'bgEnd'; bg: string; won: boolean; quit: boolean; score: [number, number]; view: MatchView };
 
 /**
  * Coarse "this part of the state changed" flags, so views re-render only what moved. `talents`: the hero's talent ranks (or the spec

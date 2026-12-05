@@ -17,8 +17,8 @@ const dist = (a: readonly [number, number], b: readonly [number, number]): numbe
 /** The seven places of `def` (the bases first, then the alliance's start and the horde's). Every graveyard is on the nearest one; a place keeps only the nearest of two. */
 export function placesOf(def: BattlegroundDef): BgPlace[] {
   const places: BgPlace[] = [
-    ...def.nodes.map((n): BgPlace => ({ id: nodeId(n.id), name: n.name, at: n.at, kind: 'base', graveyard: null })),
-    ...(['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? 'Alliance start' : 'Horde start', at: def.start[s].at, kind: 'start', graveyard: null })),
+    ...def.nodes.map((n): BgPlace => ({ id: nodeId(n.id), name: n.name, at: n.at, kind: 'base', graveyard: null, map: n.map })),
+    ...(['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? 'Alliance start' : 'Horde start', at: def.start[s].at, kind: 'start', graveyard: null, map: def.start[s].map })),
   ];
   const best = new Map<string, number>();
   for (const gy of def.graveyards) {

@@ -157,3 +157,37 @@ describe('Arathi Basin: the good move', () => {
     expect(arathi.graveyardSide(match, match.places.find((p) => p.id === 'start:alliance')!)).toBe('alliance');
   });
 });
+
+describe('Arathi Basin: counters and the near victory', () => {
+  it('credits the players standing at a base with its assault, and with its defence', () => {
+    const { g, match } = make();
+    const b = base(match, 0);
+    const here = place(match, 'alliance', b, 2);
+    run(g, match, A.captureMs);
+    expect(here.map((p) => p.assaults)).toEqual([1, 1]);
+    run(g, match, A.contestMs);
+    expect(match.bases[b]!.holder).toBe('alliance');
+    // The horde retakes it (an assault), then the holder alone defends it.
+    for (const p of here) p.state = 'dead';
+    const foes = place(match, 'horde', b);
+    run(g, match, A.captureMs);
+    expect(foes[0]!.assaults).toBe(1);
+    foes[0]!.state = 'dead';
+    const back = place(match, 'alliance', b);
+    run(g, match, A.captureMs);
+    expect(back[0]!.defends).toBe(1);
+    expect(match.players.filter((p) => p.defends > 0)).toEqual([back[0]]);
+  });
+  it('says bgNear once a side, the first time its score reaches nearWin', () => {
+    const { g, match } = make();
+    match.score.alliance = A.nearWin - 1;
+    run(g, match, 1000);
+    expect(g.takeEvents().filter((e) => e.type === 'bgNear')).toHaveLength(0);
+    match.score.alliance = A.nearWin;
+    run(g, match, 1000);
+    match.score.horde = A.nearWin + 5;
+    run(g, match, 3000);
+    const ev = g.takeEvents().filter((e) => e.type === 'bgNear');
+    expect(ev.map((e) => (e as { side: string }).side)).toEqual(['alliance', 'horde']);
+  });
+});

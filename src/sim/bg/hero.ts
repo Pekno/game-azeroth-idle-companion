@@ -1,7 +1,7 @@
 import type { Game } from '../game.ts';
 import { stat } from '../stats.ts';
 import { zoneReset } from '../zone.ts';
-import { orderTo, matchStep } from './engine.ts';
+import { orderTo, matchStep, matchView } from './engine.ts';
 import { scorePaid } from './honor.ts';
 import type { Match } from './types.ts';
 
@@ -27,7 +27,7 @@ export function bgEnd(g: Game, match: Match, quit: boolean): void {
   const won = !quit && match.winner === match.hero;
   if (won) stat(g, 'bgWins');
   const other = match.hero === 'alliance' ? 'horde' : 'alliance';
-  g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]] });
+  g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]], view: matchView(match) });
   if (!quit) g.player.bg.deserterMs = 0;
   g.match = null;
   g.mode = 'zone';
