@@ -161,6 +161,7 @@ type StonePocket = StoneOptions & { readyAt: number; used: boolean; taken0: numb
 class FightImpl implements Fight {
   now = 0;
   minding: boolean;
+  versus: boolean;
   over: null | 'win' | 'wipe' = null;
   units = new Map<string, Unit>();
   party: Unit[];
@@ -238,6 +239,7 @@ class FightImpl implements Fight {
     this.fleeRng = o.rng.branch(0x666c_6565);
     this.pickKey = o.pickKey;
     this.minding = o.minding ?? true;
+    this.versus = o.versus ?? false;
     this.party = o.party;
     this.foes = o.foes;
     this.logOn = !!o.log;
@@ -270,7 +272,7 @@ class FightImpl implements Fight {
     this.carry(o.carried);
     o.onStart?.(this.units);
     this.buffsOn(o.buffs);
-    this.prebuff(!o.prebuffOnly);
+    this.prebuff(!o.prebuffOnly && !this.versus);
     if (o.encounter) {
       const bosses = o.encounter.bosses.map((id) => this.units.get(id)).filter((u): u is Unit => !!u);
       this.encounter = { id: o.encounter.script, script: bossScript(o.encounter.script), bosses, state: {} };
@@ -311,7 +313,7 @@ class FightImpl implements Fight {
       }
       const left = carried.cooldowns.get(u.id);
       if (left) for (const r of u.rotation) if ((r.cond === 'rez' || r.cond === 'stone') && r.spell.category) u.catCds.set(r.spell.category, left);
-      const held = carried.stones.get(u.id);
+      const held = this.versus ? undefined : carried.stones.get(u.id);
       if (!held) continue;
       const spell = this.content.spells[held.spell];
       const effect = spell.effects.findIndex((e) => e.kind === 'aura' && e.aura === 'soulstone');
@@ -1497,6 +1499,8 @@ class FightImpl implements Fight {
       const sp = spellId ? this.content.spells[spellId] : undefined;
       addThreat(to, cr, threatOf(by, sp, gross, school));
     }
+    // Between two groups of players, the damage a party unit takes is tallied for its attackers' side to aim by, as the other way (rotation.ts versusFoe).
+    else if (this.versus && to.side === 'party' && by.side === 'foe') noteDamage(to, cr, dealt);
     // A Vampiric Embrace on the victim: the caster's shadow damage to it heals the caster's party (CMaNGOS: the damage × the aura's points / 100, on every member).
     if (by.alive && through > 0 && school === 'shadow') this.vampiricHeal(by, to, through);
     // A damage shield on the victim hurts a melee attacker.

@@ -208,12 +208,36 @@ function focusFor(unit: Unit, fight: Fight): Unit | null {
  * or, that one dead, a monster that has got loose on someone who is no tank, or the focus.
  */
 export function foeOf(unit: Unit, fight: Fight): Unit | null {
+  if (fight.versus && unit.side === 'party' && (unit.kind === 'mate' || unit.kind === 'hero' || unit.kind === 'pet')) return versusFoe(unit, fight);
   const foe = wantedFoe(unit, fight);
   const reach = fight.encounter?.script.reachable;
   if (!reach || !foe || reach(fight, unit, foe)) return foe;
   // (A script says the unit cannot act on that foe now: the first other living foe it can reach, else none.)
   for (const o of fight.foes) if (o !== foe && o.alive && !o.away && reach(fight, unit, o)) return o;
   return null;
+}
+
+/**
+ * Whom a party player fights in a versus fight, the enemy players' rule seen from the other side (threat.ts playerTarget): the foe's healer
+ * standing, else the foe who dealt this unit the most damage (a tie goes to the first in foe order), else the first foe standing. A pet follows its owner.
+ */
+export function versusFoe(unit: Unit, fight: Fight): Unit | null {
+  if (unit.kind === 'pet' && unit.owner) {
+    const owner = fight.units.get(unit.owner);
+    if (owner?.alive && owner.side === unit.side) return versusFoe(owner, fight);
+  }
+  const free = fight.foes.some((f) => f.alive && !f.away && !isHidden(f.form) && f.kind !== 'totem' && !crowdOf(f));
+  let first: Unit | null = null;
+  let best: Unit | null = null;
+  let bv = 0;
+  for (const f of fight.foes) {
+    if (!f.alive || f.away || isHidden(f.form) || f.kind === 'totem' || (free && crowdOf(f))) continue;
+    if (f.role === 'heal' && f.kind !== 'pet') return f;
+    first ??= f.kind === 'pet' ? null : f;
+    const v = unit.dmgFrom?.get(f.id) ?? 0;
+    if (v > bv) { bv = v; best = f; }
+  }
+  return best ?? first ?? fight.foes.find((f) => f.alive && !f.away && !isHidden(f.form) && f.kind !== 'totem') ?? null;
 }
 
 function wantedFoe(unit: Unit, fight: Fight): Unit | null {
@@ -835,7 +859,7 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     }
     // Devour Magic (CMaNGOS's DevourMagic::OnCheckCast: a magic aura to remove; PetAI casts it on the pet's victim): the foe it fights, while a buff its own side laid on it is dispellable.
     case 'devour': return foe && foe.auras.some((a) => a.spell.dispel === 'magic' && fight.units.get(a.by)?.side === foe.side) ? foe : null;
-    case 'shed': return unit.side === 'party' ? shedFrom(unit, fight, s.effects.some((e) => e.kind === 'dropThreat')) : null;
+    case 'shed': return unit.side === 'party' && !fight.versus ? shedFrom(unit, fight, s.effects.some((e) => e.kind === 'dropThreat')) : null;
     // A blow's outcome opened the window (Overpower: on the foe that dodged; Revenge: on the usual foe) and the person has noticed it (reactMs: their mastery).
     case 'reactive': {
       const w = reactiveWindow(unit, s, now);
@@ -857,8 +881,8 @@ function pick(unit: Unit, r: Resolved, fight: Fight, only?: Unit): Unit | null {
     }
     case 'energize': return unit.powMax > 0 && unit.pow < Cn.energizeBelow * unit.powMax ? unit : null;
     // A caster a living monster targets holds it: a tank druid keeps its form (and its Rebirth for later) under the boss.
-    case 'rez': return unit.side === 'party' && !foes.some((f) => f.alive && !f.away && f.target === unit.id) ? rezTarget(fight) : null;
-    case 'stone': return unit.side === 'party' ? stoneTarget(unit, fight) : null;
+    case 'rez': return unit.side === 'party' && !fight.versus && !foes.some((f) => f.alive && !f.away && f.target === unit.id) ? rezTarget(fight) : null;
+    case 'stone': return unit.side === 'party' && !fight.versus ? stoneTarget(unit, fight) : null;
     default: return null;
   }
 }
