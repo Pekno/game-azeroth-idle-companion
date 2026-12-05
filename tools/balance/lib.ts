@@ -20,7 +20,7 @@ import { rollPvp, type PvpEnemy } from '../../src/sim/pvp.ts';
 import { bestSlot, fitScore, fitSlots, isUpgrade, makeItem, wants, type GearQuality } from '../../src/sim/items.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { buffSuits } from '../../src/sim/buffs.ts';
-import { guildStep, initPresence, MAX_PLACES, offlineMembers, renownRank, rosterSize } from '../../src/sim/guild.ts';
+import { guildLean, guildStep, initPresence, MAX_PLACES, offlineMembers, renownRank, rosterSize } from '../../src/sim/guild.ts';
 import { calendarClock, draftEvent, planEvent, signCount } from '../../src/sim/calendar.ts';
 import { fullGreenGs, questOpensAt, recommendedGs, underRecommended } from '../../src/sim/levels.ts';
 import { generateGear, gearScoreOf, memberStanding, parK, refreshGs } from '../../src/sim/mate-gear.ts';
@@ -834,6 +834,9 @@ export interface DungeonSeed {
   invitedContacts: number;
   contactsKept: number;
   trained: number;
+  /** The guild's lean at the end of the run (guildLean: 0 all JcE, 1 all JcJ) and the mean of the applicants held after each renewal (renown run only). */
+  lean: number;
+  applicantsKept: number;
 }
 
 /**
@@ -879,6 +882,9 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
   let invitedApplicants = 0;
   let invitedContacts = 0;
   const trainedSeen = new Set<string>();
+  let keptSum = 0;
+  let renewals = 0;
+  let clock = g.player.guild.applicantsIn;
   const met0 = g.player.namesMet;
   g.settings.autoAccept = true;
   g.settings.invitePolicy = 'none';
@@ -913,6 +919,12 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     if (o.each === 'keepOnline') keepOnline(g);
     if (o.renown) {
       const gd = g.player.guild;
+      // The clock resets upward when the applicants are renewed (the first time at once, applicantsIn starting at 0).
+      if (gd.applicantsIn > clock) {
+        keptSum += gd.applicants.length;
+        renewals++;
+      }
+      clock = gd.applicantsIn;
       for (const x of gd.applicants) applicantsSeen.add(x.name);
       for (const x of gd.contacts) contactsSeen.add(x.name);
       for (const m of g.members) {
@@ -1033,6 +1045,8 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
     invitedContacts,
     contactsKept: contactsSeen.size,
     trained: trainedSeen.size,
+    lean: guildLean(g),
+    applicantsKept: renewals > 0 ? keptSum / renewals : 0,
   };
 }
 
@@ -1126,6 +1140,8 @@ export function dungeonAgg(seeds: DungeonSeed[], policy: RollPolicy, minutes: nu
     invitedContactsH: col((x) => x.invitedContacts / (minutes / 60)),
     contactsH: col((x) => x.contactsKept / (minutes / 60)),
     trainedH: col((x) => x.trained / (minutes / 60)),
+    lean: col((x) => x.lean),
+    applicantsKept: col((x) => x.applicantsKept),
   };
 }
 export type DungeonResult = ReturnType<typeof dungeonAgg>;
