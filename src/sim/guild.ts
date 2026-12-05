@@ -18,6 +18,7 @@ import type { Rng } from './rng.ts';
 import { poachStep, rivalGuild } from './rivals.ts';
 import { minutesPerLevel, xpToLevel } from './scale.ts';
 import { clamp, money, msg } from './text.ts';
+import { itemRank } from './honor.ts';
 import { isCosmetic } from './items.ts';
 import type { ContactSave, FormerSave, GuildMember, Item, Mate, Quality, RecruitPolicy, Role } from './types.ts';
 import type { Trait } from './types.ts';
@@ -276,6 +277,11 @@ const RANK: Readonly<Record<Quality, number>> = { gray: 0, white: 1, green: 2, b
  * copies of them in the hero's group, run or raid follow (syncLevels). Returns whether they did.
  */
 export function equipMember(g: Game, m: GuildMember, it: Item): boolean {
+  // Rank gear is bound to the hero's grade: a member never wears it (a member's gear is a stand-in score, they buy nothing at the quartermaster).
+  if (itemRank(g.content, it.id) > 0) {
+    g.say('Cet objet est lié à ton grade.', 'red');
+    return false;
+  }
   const who = { name: m.name, cls: m.cls, role: m.role, level: m.level };
   if (!wearOn(g.content, who, memberGear(g.content, m), it)) return false;
   refreshGs(g.content, m);
