@@ -13,6 +13,24 @@ describe('CONFIG.bg', () => {
   });
 });
 
+describe('CONFIG.bg rewards (#243)', () => {
+  it('has the marks and the reputation numbers', () => {
+    expect(CONFIG.bg.marks).toEqual({ win: 3, loss: 1 });
+    expect(CONFIG.bg.rep.arathi).toEqual({ everyScore: 200, value: 10 });
+    expect(CONFIG.bg.rep.capture).toBe(35);
+  });
+  it('names the Arathi Highlands for each Arathi Basin faction that has goods', () => {
+    const highlands = Object.values(CONTENT.zones).filter((z) => z.name === 'Arathi Highlands').map((z) => z.id);
+    expect(highlands).toHaveLength(1);
+    const keys = Object.keys(CONFIG.bg.officers);
+    expect(keys.sort()).toEqual(['faction:509', 'faction:510']);
+    for (const [id, zone] of Object.entries(CONFIG.bg.officers)) {
+      expect(CONTENT.pvp!.factions[id].goods.length).toBeGreaterThan(0);
+      expect(zone).toBe(highlands[0]);
+    }
+  });
+});
+
 describe('the bg stream is forked last', () => {
   it('leaves every older stream on the seed it had before bg was forked', () => {
     const names = ['zone', 'queue', 'guild', 'loot', 'explore', 'gather', 'wear', 'pvp', 'rez', 'social', 'craft', 'dummy', 'world', 'rivals'] as const;

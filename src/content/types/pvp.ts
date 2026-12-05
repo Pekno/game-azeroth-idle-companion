@@ -3,8 +3,8 @@ import type { FactionGood } from './world-data.ts';
 
 /*
  * Classic's PvP as the dump and the client hold it (issue #237): the two battlegrounds, the rank gear and who sells it, the
- * battlegrounds' factions and what they sell, the Marks of Honor and the quests that take them. Data only: the sim reads none of
- * it yet (honor is #239, the battleground engine #240, the rewards #243). Nothing here is in `reputations`, `factionGoods` or
+ * battlegrounds' factions and what they sell, the Marks of Honor and the quests that take them. Data: the sim reads it
+ * (honor is #239, the battleground engine #240, the rewards #243); the factions' standing through `sim/reputation.ts`. Nothing here is in `reputations`, `factionGoods` or
  * `turnIns`, which the sim plays: a battleground's faction gets its emissary only when #243 builds it.
  * What the dump does not hold is not here either: the honor of a kill, a match's score rules and its marks are the core's code.
  */
