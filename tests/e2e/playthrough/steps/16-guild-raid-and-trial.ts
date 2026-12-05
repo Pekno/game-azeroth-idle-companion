@@ -79,21 +79,21 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   // A former member: a trial rejected stays on this tab, « Anciens membres », with the hero's note and what they knew of them.
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    g.player.guild.applicants.push({ name: 'Brisemur', cls: 'Guerrier', role: 'tank', level: 14, traits: ['pro'], known: ['pro'] });
+    g.player.guild.applicants.push({ name: 'Bramur', cls: 'Guerrier', role: 'tank', level: 14, traits: ['pro'], known: ['pro'] });
     g.touch('guild');
   });
-  await guildWin.locator('[data-rsel="Brisemur"]').click();
+  await guildWin.locator('[data-rsel="Bramur"]').click();
   await guildWin.locator('[data-invite]').click();
   await guildWin.locator('[data-gtab="roster"]').click();
-  await expect(guildWin.locator('.grow[data-gsel="Brisemur"]')).toHaveClass(/trial/);
-  await guildWin.locator('.grow[data-gsel="Brisemur"]').click();
+  await expect(guildWin.locator('.grow[data-gsel="Bramur"]')).toHaveClass(/trial/);
+  await guildWin.locator('.grow[data-gsel="Bramur"]').click();
   await expect(guildWin.locator('[data-kick]')).toHaveText('Rejeter');
   await guildWin.locator('[data-kick]').click();
-  await expect(guildWin.locator('.grow[data-gsel="Brisemur"]')).toHaveCount(0);
+  await expect(guildWin.locator('.grow[data-gsel="Bramur"]')).toHaveCount(0);
   await guildWin.locator('[data-gtab="recruit"]').click();
   await expect(guildWin).toContainText('Anciens membres (1/10)');
   // The pick of the applicant stayed on his name: a click on a picked row unpicks it.
-  if (!(await guildWin.locator('[data-rsel="Brisemur"]').evaluate((e) => e.classList.contains('on')))) await guildWin.locator('[data-rsel="Brisemur"]').click();
+  if (!(await guildWin.locator('[data-rsel="Bramur"]').evaluate((e) => e.classList.contains('on')))) await guildWin.locator('[data-rsel="Bramur"]').click();
   const former = guildWin.locator('.gpane');
   await expect(former).toContainText('Ancien membre : rejeté à l’essai');
   await expect(former).toContainText('Équipement');
@@ -107,7 +107,7 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await page.mouse.move(5, 5);
   await page.screenshot({ path: `${SHOTS}/02-window-guild-former.png` });
   await guildWin.locator('[data-inspect]').click();
-  await expect(page.locator('#wInspect .ftitle')).toHaveText('Brisemur');
+  await expect(page.locator('#wInspect .ftitle')).toHaveText('Bramur');
   await expect(page.locator('#wInspect .cmodel')).toContainText('Ancien membre');
   await page.locator('#wInspect [data-inspect-close]').click();
   await guildWin.locator('[data-forget]').click();
