@@ -3,7 +3,7 @@ import type { Obj, Validator } from './context.ts';
 
 /*
  * Classic's PvP (the world's `pvp`, issue #237; optional until the import has run): the two battlegrounds, the rank gear and the creatures that
- * sell it, the battleground factions and their supply officers' goods, and the quests that take Marks of Honor. Data only: the sim reads none of it.
+ * sell it, the battleground factions and their supply officers' goods, and the quests that take Marks of Honor. The sim reads it only through `sim/reputation.ts` (the factions' standing, #243).
  * A battleground faction must not be in `reputations` (or `factionGoods`, `turnIns`): the sim plays those, and would hand out an emissary
  * for a standing nothing earns yet.
  */

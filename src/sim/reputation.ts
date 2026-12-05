@@ -61,7 +61,8 @@ export function ofName(name: string): string {
 }
 
 /** One of the other side's cities (FactionDef.reputations): the hero can have no standing with it. */
-export const factionClosed = (g: Game, id: string): boolean => g.content.factions.some((s) => s.id !== g.hero.race.faction && s.reputations.includes(id));
+export const factionClosed = (g: Game, id: string): boolean =>
+  g.content.factions.some((s) => s.id !== g.hero.race.faction && s.reputations.includes(id)) || (g.content.pvp?.factions[id] !== undefined && g.content.pvp.factions[id].side !== g.hero.race.faction);
 
 /** The faction a zone belongs to for the hero's side (null: none), from the world's. */
 export const factionOfZone = (g: Game, zone: ZoneDef = g.zoneDef()): ReputationDef | null => {
@@ -70,7 +71,20 @@ export const factionOfZone = (g: Game, zone: ZoneDef = g.zoneDef()): ReputationD
 };
 
 /** A faction of the world by id. */
-export const factionById = (g: Game, id: string): ReputationDef | null => g.content.reputations[id] ?? null;
+export const factionById = (g: Game, id: string): ReputationDef | null => g.content.reputations[id] ?? pvpFaction(g, id);
+
+/** The battlegrounds' factions as reputations (no zone), built once per content: they are not in `content.reputations`. */
+const PVP_REPS = new WeakMap<object, Map<string, ReputationDef>>();
+function pvpFaction(g: Game, id: string): ReputationDef | null {
+  const pvp = g.content.pvp;
+  const def = pvp?.factions[id];
+  if (!pvp || !def) return null;
+  let m = PVP_REPS.get(pvp);
+  if (!m) PVP_REPS.set(pvp, (m = new Map()));
+  let r = m.get(id);
+  if (!r) m.set(id, (r = { id: def.id, name: def.name, zones: [] }));
+  return r;
+}
 
 /** The hero's points with a faction (0 before any). */
 export const factionPoints = (g: Game, id: string): number => g.player.reputations[id] ?? 0;
@@ -81,7 +95,9 @@ export const reached = (g: Game, id: string, rank: FactionRankId): boolean => fa
 /** The factions the hero knows (some points, or their tabard, the other side's aside), in the world's order. */
 export function knownFactions(g: Game): ReputationDef[] {
   const p = g.player;
-  return Object.values(g.content.reputations).filter((f) => !factionClosed(g, f.id) && ((p.reputations[f.id] ?? 0) > 0 || p.tabards.includes(f.id)));
+  const own = Object.values(g.content.reputations).filter((f) => !factionClosed(g, f.id) && ((p.reputations[f.id] ?? 0) > 0 || p.tabards.includes(f.id)));
+  const bg = Object.keys(g.content.pvp?.factions ?? {}).flatMap((id) => (!factionClosed(g, id) && (p.reputations[id] ?? 0) > 0 ? [factionById(g, id)!] : []));
+  return [...own, ...bg];
 }
 
 /** The factions the hero is Exalté with (the character window's title lines). */
@@ -101,6 +117,7 @@ export function gainReputation(g: Game, id: string, n: number, cap?: number): nu
   const f = factionById(g, id);
   const add = Math.round(n);
   if (!f || add <= 0) return 0;
+  if (!g.content.reputations[id] && factionClosed(g, id)) return 0; // a battleground faction of the other side
   const p = g.player;
   const before = p.reputations[id] ?? 0;
   if (cap !== undefined && cmRank(before) > cap) return 0;
