@@ -25,6 +25,7 @@ import { Rng } from './rng.ts';
 import { rollsStep, type Roll } from './loot.ts';
 import { lootStep, type LootPile } from './loot-window.ts';
 import { bgStep } from './bg/hero.ts';
+import { bgQueueStep, type BgQueueState } from './bg/queue.ts';
 import type { Match } from './bg/types.ts';
 import { runStep, type Run } from './run.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
@@ -93,6 +94,8 @@ export class Game {
   mode: 'zone' | 'dungeon' | 'bg' = 'zone';
   /** The battleground match under way (sim/bg/), null on the road and in a dungeon. Not saved: a reload mid-match is a deserter. */
   match: Match | null = null;
+  /** The battleground queued for (sim/bg/queue.ts): its id and the wait left; null when none. Not saved. */
+  bgQueue: BgQueueState | null = null;
 
   readonly player: Player;
   /** The hero's race, class and spec (refreshHero rebuilds it when the spec changes). */
@@ -217,6 +220,7 @@ export class Game {
     // The dummy is in the Town: a dungeon or a raid ends the training (its meters are kept).
     if (this.mode !== 'zone' && this.dummy.fight) stopDummy(this);
     queueStep(this, dt);
+    bgQueueStep(this, dt);
     guildStep(this, dt);
     if (this.mode === 'dungeon' && this.run) {
       if (this.run.mode !== 'over') runStep(this, dt);

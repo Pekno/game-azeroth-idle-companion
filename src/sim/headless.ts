@@ -14,6 +14,7 @@ import { factionOfZone } from './reputation.ts';
 import { turnInBlock, turnInHeld, turnInsOf } from './turnin.ts';
 import { canMake, craftLearnBlock, craftsOf, knownRecipes, learnRecipeBlock, shadeOf, skillUpChance, specBlock, trainable, trainRecipeBlock, craftDef } from './crafting.ts';
 import { learnBlock } from './professions.ts';
+import { bgQueueBlock } from './bg/queue.ts';
 import { inQueue, type QueueRequest } from './queue.ts';
 import { gameWeek, lockedOut, nextRaid, raidBlock } from './raid.ts';
 import { recruitable } from './run.ts';
@@ -34,6 +35,8 @@ import { SLOTS } from './types.ts';
 export interface PilotOptions {
   /** Queue again whenever the hero is idle in the zone. */
   queue?: QueueRequest | null;
+  /** Queue for this battleground whenever the hero is on the road, of its level, not queued and not a deserter (sim/bg/queue.ts). Off by default. */
+  bg?: { id: string };
   /** Accept zone invitations (and try to recruit partners who leave). */
   acceptInvites?: boolean;
   /** Recruit every eligible stranger at the end of a run. */
@@ -410,6 +413,7 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
       if (raid && !lockedOut(g, raid, wk) && !raidBlock(g, raid, wk)) send({ type: 'startRaid', raidId: raid.id, weekId: wk });
     }
     if (o.queue && g.mode === 'zone' && !inQueue(g) && !g.queue && g.player.deserterMs <= 0) send({ type: 'startQueue', ...o.queue });
+    if (o.bg && !bgQueueBlock(g, o.bg.id)) send({ type: 'bgQueue', bg: o.bg.id });
     if (o.travel && !g.settings.autoTravel) send({ type: 'setAutoTravel', on: true });
   }
 }
@@ -458,6 +462,8 @@ export function fingerprint(g: Game): string {
     bag: p.bag.map((i) => `${i.name}×${i.count ?? 1}${i.enchant ? `:${i.enchant}` : ''}`),
     bags: p.bags.map((b) => b && `${b.name}:${b.slots}`),
     eq: Object.values(p.equipment).map((i) => i && `${i.name}:${i.dur ?? 1}${i.enchant ? `:${i.enchant}` : ''}`),
+    // The battleground: the deserter's wait, the queue and the match (only when there is one: the others' fingerprint is what it was).
+    ...(p.bg.deserterMs || g.bgQueue || g.match ? { bg: [p.bg.deserterMs, g.bgQueue && [g.bgQueue.bg, g.bgQueue.left], g.match && [g.match.time, g.match.score, g.match.winner, Object.entries(g.match.bases).map(([k, b]) => `${k}:${b.holder}:${b.assault}:${Math.round(b.left)}`), g.match.players.map((x) => `${x.place}:${x.state}:${Math.round(x.hp)}`), g.rng.bg.state]] } : {}),
     guild: [p.guild.name, p.guild.founded, p.guild.tier, p.guild.places, g.zone.registrar.join(','), ...(p.guild.foundedWeek ? [p.guild.foundedWeek] : []), ...(p.guild.founded ? [p.guild.poachIn, p.guild.courtship] : [])],
     members: p.guild.members.map((m) => `${m.name}:${m.loyalty}:${m.online}:${m.level}:${m.xp}:${m.gs}:${gearKey(m.gear)}:${m.traits.join('+')}:${m.dkp}:${m.pace}:${m.busy?.until ?? ''}:${memberExtras(m)}`),
     // The mastery of the hero, and the guild's renown, contacts and applicants (with the clock to the next).

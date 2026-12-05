@@ -224,10 +224,10 @@ export function startQueue(g: Game, req: QueueRequest): boolean {
   return true;
 }
 
-export function leaveQueue(g: Game, text = 'Tu as quitté la file.'): void {
+export function leaveQueue(g: Game, text: string | null = 'Tu as quitté la file.'): void {
   if (!g.queue) return;
   g.queue = null;
-  g.say(text, 'red');
+  if (text !== null) g.say(text, 'red');
   g.touch('queue');
 }
 
@@ -355,6 +355,8 @@ export function enterDungeon(g: Game): void {
   g.run = createRun(g, q.final.dungeon, seed, seats.slice(0, 5), q.dest.random, null, seats.slice(5));
   g.mode = 'dungeon';
   g.queue = null;
+  // The first queue to start cancels the other (sim/bg/queue.ts).
+  g.bgQueue = null;
   g.emit({ type: 'enterDungeon' });
   g.touch('queue', 'party', 'tracker');
 }
