@@ -19,7 +19,7 @@ test('the bags: the vendor’s news opens the Town on his tab, a purchase wears 
   await expect(shop).toBeVisible({ timeout: 90_000 });
   await setSpeed(page, 1);
   const tab = (t: string) => shop.locator(`.ftabs .ftab[data-tab="${t}"]`);
-  await expect(shop.locator('.ftabs .ftab')).toHaveCount(9);
+  await expect(shop.locator('.ftabs .ftab')).toHaveCount(10);
   await expect(tab('merchant')).toHaveClass(/\bon\b/);
   await expect(tab('merchant').locator('.tdot.gold')).toHaveCount(1);
   await expect(tab('merchant')).toHaveAttribute('title', 'Aucun sac · Nouveau : Heavy Brown Bag');
