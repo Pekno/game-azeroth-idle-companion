@@ -3941,6 +3941,10 @@ export interface BgSeed {
   matches: BgMatchRaw[];
   /** Honor an hour of game time, the queue and the road in between included. */
   honorH: number;
+  /** Marks of Honor gained an hour, the Marks held at the end (none are spent here). */
+  marksH: number;
+  /** Reputation points an hour with the hero's side's battleground factions. */
+  repH: number;
   /** CPU ms of 20 game minutes of the same hero's road. */
   roadCpuMs: number;
 }
@@ -4019,11 +4023,15 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
     g.takeChanges();
   }
   const honorH = (g.player.honor.points - h0) / Math.max(1 / 60, t / (60 * MIN));
+  const hours = Math.max(1 / 60, t / (60 * MIN));
+  const marks = c.content.pvp?.battlegrounds.find((b) => b.id === BG_ID)?.mark;
+  const marksH = g.player.bag.reduce((a, it) => a + (marks && it.id === marks ? (it.count ?? 1) : 0), 0) / hours;
+  const repH = Object.entries(g.player.reputations).reduce((a, [id, v]) => a + (c.content.pvp?.factions[id] ? v : 0), 0) / hours;
   const road = make(s);
   const r0 = performance.now();
   pilotRun(road, BG_ROAD_MIN * MIN, { build: BUILD });
   const roadCpuMs = performance.now() - r0;
-  return { matches, honorH, roadCpuMs };
+  return { matches, honorH, marksH, repH, roadCpuMs };
 }
 
 const median = (xs: number[]): number => {
@@ -4047,6 +4055,8 @@ export function bgAgg(raws: BgSeed[]) {
     lengthP10: quantile(lengths, 0.1),
     lengthP90: quantile(lengths, 0.9),
     honorH: raws.map((r) => r.honorH),
+    marksH: raws.map((r) => r.marksH),
+    repH: raws.map((r) => r.repH),
     deaths: per((m) => m.deaths),
     kills: per((m) => m.kills),
     fightShare: per((m) => m.fightShare),
