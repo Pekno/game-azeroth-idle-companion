@@ -27,6 +27,8 @@ import { clockStr, isNight, thousands } from '../sim/text.ts';
 import { SLOTS, type Mate } from '../sim/types.ts';
 import { heroGhost, hearthLeftMs, landed, objectiveText, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
 import { questsWaiting } from '../sim/quest-group.ts';
+import { bgTrackerLines } from './bg-model.ts';
+import { matchView } from '../sim/bg/engine.ts';
 import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, objOf, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
 import { frameArt } from './frame.ts';
 import { chainOf, planLines } from './quest-lines.ts';
@@ -768,6 +770,12 @@ export function renderTracker(app: App): void {
     const { width, html } = runTracker(g, r);
     T.style.width = `${width}px`;
     T.innerHTML = html;
+    return;
+  }
+  if (g.mode === 'bg' && g.match) {
+    const b = bgTrackerLines(matchView(g.match), g.match.def.name);
+    T.style.width = '196px';
+    T.innerHTML = `<div class="h" style="font-size:14px">${esc(b.title)}</div><div class="ob" style="padding-left:0">${esc(b.order)}</div><div class="ob" style="padding-left:0">${esc(b.hero)}</div>`;
     return;
   }
   const z = g.zone;
