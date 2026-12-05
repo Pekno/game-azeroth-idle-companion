@@ -24,6 +24,9 @@ import { resumeOuting } from './resume.ts';
 import { Rng } from './rng.ts';
 import { rollsStep, type Roll } from './loot.ts';
 import { lootStep, type LootPile } from './loot-window.ts';
+import { bgStep } from './bg/hero.ts';
+import { bgQueueStep, type BgQueueState } from './bg/queue.ts';
+import type { Match } from './bg/types.ts';
 import { runStep, type Run } from './run.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
 import type { GuildMember, Mate, MissedNight, Player, Role, Settings } from './types.ts';
@@ -66,7 +69,7 @@ export class Game {
    * Independent streams, so e.g. guild chatter never shifts zone fights. `loot` rolls zone drops:
    * the loot tables draw a varying number of times per kill. `gather` rolls the gathering professions' uses and skill-ups; `craft` the crafts' skill-ups and ranged products; `dummy` (forked last) the Town's training dummy fights (dummy.ts); `world` (forked after it) the other players of the world (rares.ts stepOthers); `rivals` (forked last) the rival guilds' courtships (guild.ts).
    */
-  readonly rng: { zone: Rng; queue: Rng; guild: Rng; loot: Rng; explore: Rng; gather: Rng; wear: Rng; pvp: Rng; rez: Rng; social: Rng; craft: Rng; dummy: Rng; world: Rng; rivals: Rng };
+  readonly rng: { zone: Rng; queue: Rng; guild: Rng; loot: Rng; explore: Rng; gather: Rng; wear: Rng; pvp: Rng; rez: Rng; social: Rng; craft: Rng; dummy: Rng; world: Rng; rivals: Rng; bg: Rng };
 
   /** Game time in ms (scaled by speed, starts at 0 each session). */
   time = 0;
@@ -88,7 +91,11 @@ export class Game {
   /** The events whose « ce soir » reminder was said this session (sim/calendar.ts `calendarClock`). Not saved. */
   reminded = new Set<number>();
   tick = 0;
-  mode: 'zone' | 'dungeon' = 'zone';
+  mode: 'zone' | 'dungeon' | 'bg' = 'zone';
+  /** The battleground match under way (sim/bg/), null on the road and in a dungeon. Not saved: a reload mid-match is a deserter. */
+  match: Match | null = null;
+  /** The battleground queued for (sim/bg/queue.ts): its id and the wait left; null when none. Not saved. */
+  bgQueue: BgQueueState | null = null;
 
   readonly player: Player;
   /** The hero's race, class and spec (refreshHero rebuilds it when the spec changes). */
@@ -144,7 +151,7 @@ export class Game {
     const root = new Rng(this.seed);
     // Forked last, so the first three streams keep their seeds (`explore` after `loot`, `gather` after `explore`, `wear` after
     // `gather`: the durability rolls of forge.ts blowWear, never the fight's own draws).
-    this.rng = { zone: root.fork(), queue: root.fork(), guild: root.fork(), loot: root.fork(), explore: root.fork(), gather: root.fork(), wear: root.fork(), pvp: root.fork(), rez: root.fork(), social: root.fork(), craft: root.fork(), dummy: root.fork(), world: root.fork(), rivals: root.fork() };
+    this.rng = { zone: root.fork(), queue: root.fork(), guild: root.fork(), loot: root.fork(), explore: root.fork(), gather: root.fork(), wear: root.fork(), pvp: root.fork(), rez: root.fork(), social: root.fork(), craft: root.fork(), dummy: root.fork(), world: root.fork(), rivals: root.fork(), bg: root.fork() };
     this.player = createPlayer(this.content, init.save ?? null);
     // The rares' return times are game times, read against this clock (rares.ts).
     bindRareClock(this.player, this);
@@ -198,6 +205,8 @@ export class Game {
     // The healing potions' shared cooldown runs down the same way (a fight starts with what is left of it).
     if (this.player.potionCd > 0) this.player.potionCd = Math.max(0, this.player.potionCd - dt);
     // So does the Hearthstone's (Classic's hour): ready or not decides whether the way home is a cast or a walk (zone.ts startInn).
+    // The deserter's wait runs down on the road, never during a match (sim/bg/).
+    if (this.player.bg.deserterMs > 0 && !this.match) this.player.bg.deserterMs = Math.max(0, this.player.bg.deserterMs - dt);
     if (this.player.hearthCd > 0) this.player.hearthCd = Math.max(0, this.player.hearthCd - dt);
     // The timed buffs (elixirs, flasks, Argent Dawn's food) run down the same way, in a fight or not (buffs.ts).
     stepBuffs(this, dt);
@@ -206,9 +215,12 @@ export class Game {
     // The loot window's time, before the zone and the run: the tick it runs out, they move on (sim/loot-window.ts).
     lootStep(this, dt);
     if (this.mode === 'zone') zoneStep(this, dt);
+    // The road is suspended while a match runs, as a dungeon suspends it (sim/bg/hero.ts).
+    else if (this.mode === 'bg') bgStep(this, dt);
     // The dummy is in the Town: a dungeon or a raid ends the training (its meters are kept).
-    else if (this.dummy.fight) stopDummy(this);
+    if (this.mode !== 'zone' && this.dummy.fight) stopDummy(this);
     queueStep(this, dt);
+    bgQueueStep(this, dt);
     guildStep(this, dt);
     if (this.mode === 'dungeon' && this.run) {
       if (this.run.mode !== 'over') runStep(this, dt);

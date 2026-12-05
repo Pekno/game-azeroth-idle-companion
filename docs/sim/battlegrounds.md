@@ -1,0 +1,79 @@
+# Battlegrounds: the engine and Arathi Basin
+
+Part of the simulation's docs (docs/sim.md). Issue #240 (part of #1, honor and battlegrounds). `src/sim/bg/`, `src/sim/config/bg.ts` (`CONFIG.bg`). **Simulation only**: no window, no chat line, nothing a player reaches until #241; its only players are the headless pilot, the tests and the `bg` balance block. Warsong Gulch (#242), Alterac Valley (#236), the Marks (#243) are later.
+
+## The shape
+
+The engine (`engine.ts`, `map.ts`, `fights.ts`, `roster.ts`, `honor.ts`, `hero.ts`, `queue.ts`) knows no battleground. A battleground is one `BgRules` (`types.ts`: `setup`, `step`, `goodMove`, `winner`, `graveyardSide`) registered in `rules.ts` (`RULES: { 'bg:3': arathi }`, Arathi Basin's id in the world's `pvp.battlegrounds`); a battleground with no entry cannot be queued for. A second rule set is one module and a row of `CONFIG.bg`.
+
+- `Game.match: Match | null` beside `g.run`; `Game.mode` is `'zone' | 'dungeon' | 'bg'` (the UI treats `'bg'` as the zone: no UI behaviour is added). `Game.bgQueue: { bg, left } | null`.
+- The match has its own stream (`match.rng = new Rng(seed)`, the seed drawn on `g.rng.bg`, forked **last**, after `rivals`, so the older streams' draws are unchanged). A match never advances `g.rng.zone` or any other stream.
+- `Game.step`: in mode `'bg'`, `bgStep` (`hero.ts`) runs `matchStep` instead of `zoneStep` (the outing is suspended as a dungeon suspends it). `Player.bg.deserterMs` counts down only while no match is under way.
+
+## The map
+
+`placesOf(def)`: the five `nodes` (bases) and the two `start` spots as `BgPlace`; every graveyard of the data goes to its nearest place (a graveyard with a `side` is that side's for good, the others follow their base's holder). `travelMs(a, b, level)` = the straight distance in yards × `travel.roadK` ÷ speed: 7 yd/s on foot, × 1.6 from level 40, × 2 at 60. Travel is symmetric; a level 60 crosses in half a level 20's time.
+
+## The clock and the picks
+
+`matchStep(g, match, dt)` accumulates time and runs `mapStep` every `stepMs` (1 s): the preparation at the starts until `prepMs` (120 s, nobody leaves), then `bgGates`; arrivals; the fights; the graveyards' waves; the rules' step; then every idle player without an objective picks one (when raised, when arrived with nothing to do, when his fight ends, when a base changes state, at most once every `pick.everyMs`, 15 s).
+
+A pick is by the person's own PvP Maîtrise (#238: the hero's `player.pvpMastery`, a guild member's `matePvpMastery`, a stranger's `pvpMasteryOf(name)`): with chance `mastery / 100` the rules' `goodMove`, else the naive move (the nearest place where both sides stand, else the base most of his side walks to). **No flat presence bonus**: the hero is a player like another (the owner: « Yes, no flat presence bonus. We don't need this. »). The hero's `bgOrder` replaces his own pick.
+
+## The teams
+
+`rollTeams(g, r, def, guildMates)` (`roster.ts`): the hero's side is the hero (`me`), the guildmates who come, then strangers up to `def.maxPlayers` (15); the other side is strangers. A side with no healer turns one stranger into one; no name twice. A stranger is rolled as the road's PvP enemy is (`rollPvp`'s `make`: the side's classes and races, `canPlay`, `pickName`), a healer at `stranger.healer` (20 %), a level in the hero's bracket weighted linearly from 1 at the bottom to 4 at the top, a gear score `CONFIG.pvp.gs` (+ `rankGs` × `personRank` at 60, capped at `CONFIG.gear.mate.kMax`).
+
+Brackets: 20-29, 30-39, 40-49, 50-59, 60 (`bracketOf`). **Twinks** (the owner: « same as encountering twinks that dominate the battleground »): a stranger slot, on both sides, is a twink at the bracket's share (15 % / 10 % / 5 % at 20-29 / 30-39 / 40-49, none at 50-59 and 60): the bracket's top level, gear score ×2. The numbers are not raised to be felt: one such player hardly decides a fight (spike 1).
+
+## The fights and `versus`
+
+A place where both sides have living players after the gates gets one `BgFight` (`fights.ts`): **a real engine fight**, the hero's team as the party side and the other as the foes (one rule for the whole match, so a fight is the same with or without the hero), at most `fight.max` (5) a side, healers first then by seat (the hero first), the others waiting at the place and coming in (`addParty` / `addFoe`) as a seat opens (a fall, or the fight's end). Units come from `enemyUnits` (strangers; with `{ side, idOf }`) and `buildParty(g, null, { mates, pvp: true })` (the hero's and the guildmates' real gear, bar and pet), at the life and mana their `BgPlayer` carries. The fight is advanced with the map (`combat.advance`): the one the living hero is seated in every 20 ms tick, the others every map step. When it is over, the survivors' life and mana go back to their players; if both sides still stand there, a new fight starts. A fight older than `fight.maxMs` (180 s: two healers) is broken off as a draw and counted in `match.stalemates`. Out of a fight, life and mana rise `restPctS` (3 %) a second.
+
+**`versus`** (`FightOptions.versus`, `src/sim/combat/`; off everywhere but a match): the engine used to favour its party side in an even PvP fight (spike 2: 62-68 % wins for the party side of an even 5 against 5, the hero always on it: a hidden presence bonus). Under `versus`: (a) `versusFoe` (`rotation.ts`): a party unit chooses its target by the enemy players' rule (the foe's healer standing, else the foe who dealt it the most damage, else the first standing; a pet follows its owner); (b) a foe's damage on a party unit is tallied with `noteDamage` as the other way is; (c) the rotation's `rez`, `stone` and `shed` return null for both sides, `prebuff` lays no Soulstone and `carried.stones` are not applied. With it the party side wins 44-50 % of even fights (spike 2) and `tests/unit/bg/versus.test.ts` holds the swapped fights to 40-60 % at 5 against 5. The road's PvP and the climb are byte for byte unchanged.
+
+## Death
+
+A fall makes the player `dead` (`bgDeath`); he is raised at full life and mana by the next wave of the nearest graveyard his side holds (`rules.graveyardSide`; the start's always), every `waveMs` (30 s) from the gates' opening (`bgWave`). Losing a base moves its graveyard to the next wave of another. **No gear wear and no rest** (as the road's PvP death: no `onBlow` is passed).
+
+## Arathi Basin (`arathi.ts`)
+
+A base is neutral, assaulted by a side or held. A side with a living player at the base and none of the enemy there for `captureMs` (10 s) assaults it (`bgAssault`); after `contestMs` (60 s) it holds it (`bgTaken`); the side that held it and stands alone there for `captureMs` while it is contested holds it again at once (`bgDefended`). Every change lets the players pick again. Resources by bases held, `arathi.tick` (10 every 12 s / 9 s / 6 s / 3 s for 1 to 4 bases, 30 every second at five); the first side to 2,000 wins. The tests check the spec's reading: 3 bases against 2 ends in 19-21 min, 4 against 1 in 9-11 min.
+
+`goodMove`, in the spec's order: defend an own base that is assaulted and that he reaches inside what is left of its 60 s; attack the enemy base with the fewest defenders while his side holds fewer than 3; else stay on or go to his side's base with the fewest defenders.
+
+## Honor (`honor.ts`)
+
+Only in the fight the living hero is seated in: a kill of an `honorable` victim pays `killHonor(L, victim.level, personRank, allies seated and alive)` into `honor.kills` / `honor.points` and the statistic `honorKills`, × `sameVictimK` (0.9) for each time the hero's fights already killed that victim in this match (at least 1). Each `everyScore` (330) resources of his side pays `killHonor(L, L, 0, 1)` into `honor.points`. A kill elsewhere on the map pays nothing. See `docs/sim/honor.md`.
+
+## The queue, the deserter and the absence
+
+- `bgQueue { bg }` (`queue.ts`) is refused in a dungeon or a match, when queued, under the battleground's `minLevel`, for a battleground with no rules, or while `player.bg.deserterMs > 0`. The wait is uniform in `queue.waitMs` (1 to 5 min of game time, on `g.rng.bg`) and counts down while the hero quests. `bgLeave` drops it. Both queues (dungeon and battleground) can run; the first to start cancels the other (`enterDungeon` drops `g.bgQueue`).
+- When the wait ends the match starts at the first tick the hero is alive with no fight on the road: the loot window is settled, the zone's invitation and offer cleared, the dungeon queue left, the guildmates who are `available` and in the hero's bracket take seats (they count as with the hero until the end, `docs/sim/guild.md`), `rollTeams`, `createMatch`, `deserterMs = 900,000`, mode `'bg'`, `bgStart`. The team is never picked by the player (premade groups stay rejected).
+- The end: `bgMatches`, `bgWins`, `bgEnd { won, quit: false, score }`, `deserterMs = 0`, then back to the road as a dungeon's `backToZone` does (`zoneReset`).
+- `bgQuit`: `bgEnd { won: false, quit: true }`, the kills' honor kept, the 15 min left running (**Classic's deserter**: its own field, the dungeon finder's 45 s is untouched).
+- **The save**: `SaveV4.bg = { deserterMs }` (`docs/save.md`). A save written mid-match holds no match and `deserterMs` at 15 min: the match is lost and a reload is a deserter on the road (#241 must show the countdown and « match lost »). The offline catch-up starts no battleground (`offline.ts` never sets the pilot's `bg`); the 15 min run down on its road.
+- The pilot (`headless.ts`): `PilotOptions.bg?: { id }` queues whenever the hero is on the road, of level, not queued and not a deserter; `fingerprint` holds the match and `player.bg`; `replay` rebuilds a whole match.
+
+## What the UI and #243 read
+
+`matchView(match)`: a read-only snapshot (`MatchView`: the clock, the gates, the score, the winner, each player's name, team, seat, state, place, destination and target, each base's holder, assault and time left). Events (`src/sim/events.ts`): `bgStart`, `bgGates`, `bgAssault`, `bgTaken`, `bgDefended`, `bgDeath`, `bgWave`, `bgEnd { bg, won, quit, score }`; the change flag `bg`. Commands: `bgQueue`, `bgLeave`, `bgQuit`, `bgOrder { place | null }` (an own base is to defend, another is to attack; it replaces the hero's pick until the base is taken, a new order, or `null`). Statistics `bgMatches`, `bgWins`.
+
+## Departures from Classic and the spec
+
+Classic's numbers (`arathi`, `waveMs`, `prepMs`, `deserterMs`, the brackets) are the spec's reading of CMaNGOS `BattleGroundAB`, **not re-read from the core's source** by the branch; the config's header says so, and one line corrects a number. The invented departures:
+
+- **No rule by numbers for the fights away from the hero** (the spec's preference): spike 1 measured a « kill draws » rule naming the engine's winner in 67 % of skirmishes (76 % with a side fudge), under the 80 % bar, and a 5 against 5 engine fight costs 8-15 ms of CPU. Every fight is a real fight, capped at 5 a side.
+- `travel.roadK` (1.2): the road is longer than the straight line; no pathing, no fight on the way, no ground buff (flags, buffs, the Stables' speed).
+- Mounts for all from level 40 (× 1.6, × 2 at 60): Classic's mount level is 40, with no riding-skill gate.
+- `stranger.levelWeight` [1, 4]: levels rise towards the bracket's top, as a queue's population does.
+- `pick.everyMs`: a person does not re-choose every second.
+- `restPctS` and `fight.maxMs`: invented (no resting at a graveyard, no spirit healer).
+- The capture is « alone for 10 s » (the spec's reading), not Classic's interrupted channel.
+- **No battle rez and no Soulstone** in a match (for both sides): Classic's truth gives them to both, but no spike measured it and it could tip the fights the other way; the graveyard's wave is the way back. An open note.
+- The same-victim diminishing return is counted by match, not by day (the sim has no day).
+- The twinks' shares, `queue.waitMs` and `rankGs` are invented.
+
+## Tests and the block
+
+`tests/unit/bg/` (`config`, `roster`, `versus`, `engine`, `arathi`, `fights`, `hero`, `queue`), `tests/unit/save/bg.test.ts` (`docs/commands/test.md`). The `bg` balance block (light) and `bg-full` (heavy): `docs/commands/balance.md`, `docs/dashboard/report-blocks.md`.

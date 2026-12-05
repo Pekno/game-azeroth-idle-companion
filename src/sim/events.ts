@@ -1,7 +1,7 @@
 import type { InnSale } from './player.ts';
 import type { SupplyBought } from './road.ts';
 import type { ChatCat, Seg, Tone } from './text.ts';
-import type { ProfessionId, StatKey } from '../content/types.ts';
+import type { ProfessionId, PvpSide, StatKey } from '../content/types.ts';
 import type { ClassId, Item } from './types.ts';
 
 export type InnLeg = 'hearth' | 'walk' | 'stay' | 'back';
@@ -81,10 +81,26 @@ export type SimEvent =
   /** An achievement was earned (sim/achievements.ts earn; never for the silent retro grant at load). */
   | { type: 'achievement'; id: string }
   /** A subzone of the zone was discovered (sim/explore.ts). */
-  | { type: 'discover'; zone: string; area: string };
+  | { type: 'discover'; zone: string; area: string }
+  /** A battleground match began (sim/bg/): the hero is in its preparation. */
+  | { type: 'bgStart'; bg: string }
+  /** The gates opened: the match is on. */
+  | { type: 'bgGates'; bg: string }
+  /** A side began to assault a base (`place`: its id), for `side`. */
+  | { type: 'bgAssault'; bg: string; place: string; side: PvpSide }
+  /** A base is held by `side`. */
+  | { type: 'bgTaken'; bg: string; place: string; side: PvpSide }
+  /** A base under assault was held again by its holder. */
+  | { type: 'bgDefended'; bg: string; place: string; side: PvpSide }
+  /** A player of the match fell (`me`: the hero). */
+  | { type: 'bgDeath'; bg: string; name: string; me: boolean }
+  /** The graveyards raised their dead. */
+  | { type: 'bgWave'; bg: string }
+  /** The match is over (`quit`: the hero left it; `score`: the hero's side and the other's). */
+  | { type: 'bgEnd'; bg: string; won: boolean; quit: boolean; score: [number, number] };
 
 /**
  * Coarse "this part of the state changed" flags, so views re-render only what moved. `talents`: the hero's talent ranks (or the spec
  * label they give) changed: the talent window redraws on it.
  */
-export type Change = 'party' | 'pops' | 'inventory' | 'guild' | 'lootLog' | 'queue' | 'hud' | 'tracker' | 'save' | 'zone' | 'shop' | 'loot' | 'achievements' | 'talents' | 'honor';
+export type Change = 'party' | 'pops' | 'inventory' | 'guild' | 'lootLog' | 'queue' | 'hud' | 'tracker' | 'save' | 'zone' | 'shop' | 'loot' | 'achievements' | 'talents' | 'honor' | 'bg';

@@ -65,11 +65,12 @@ export function onlineShare(g: Game, m: GuildMember): number {
 
 /**
  * Who is with the hero for now, so online until it ends: the guild members in the hero's queue, their run's mates still
- * there, the raid's seats.
+ * there, the raid's seats, the battleground's match.
  */
 export function seatedNames(g: Game): Set<string> {
   const out = new Set<string>();
   for (const s of g.queue?.slots ?? []) if (s.who && !s.who.me) out.add(s.who.name);
+  for (const p of g.match?.players ?? []) if (p.guild) out.add(p.name);
   const r = g.run;
   if (r) {
     for (const m of r.mates) if (!m.me && !m.gone) out.add(m.name);

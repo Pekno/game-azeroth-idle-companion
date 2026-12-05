@@ -1,0 +1,56 @@
+import type { Game } from '../game.ts';
+import { stat } from '../stats.ts';
+import { zoneReset } from '../zone.ts';
+import { orderTo, matchStep } from './engine.ts';
+import { scorePaid } from './honor.ts';
+import type { Match } from './types.ts';
+
+/*
+ * The hero in a match (mode 'bg'): the road is suspended while the match runs, as a dungeon suspends it. The match moves with the game's time; the fight
+ * the living hero is seated in every tick, the others every second (engine.ts). Its end, or the hero leaving it, sends him back to the road.
+ */
+
+/** One tick of a match: the map, the honor of the score, the standing order, the end. */
+export function bgStep(g: Game, dt: number): void {
+  const match = g.match;
+  if (!match) return;
+  matchStep(g, match, dt);
+  scorePaid(g, match);
+  const o = match.order;
+  if (o && o.attack && match.bases[o.place]?.holder === match.hero) match.order = null;
+  if (match.winner) bgEnd(g, match, false);
+}
+
+/** The match is over, won or left: the statistics, the event, the deserter's wait, and the hero is back on the road. */
+export function bgEnd(g: Game, match: Match, quit: boolean): void {
+  stat(g, 'bgMatches');
+  const won = !quit && match.winner === match.hero;
+  if (won) stat(g, 'bgWins');
+  const other = match.hero === 'alliance' ? 'horde' : 'alliance';
+  g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]] });
+  if (!quit) g.player.bg.deserterMs = 0;
+  g.match = null;
+  g.mode = 'zone';
+  zoneReset(g);
+  g.touch('save', 'bg', 'hud', 'tracker');
+}
+
+/**
+ * The hero's order: an own base is to defend, another is to attack; it replaces his own pick until the base is taken (an attack), a new order or
+ * `null`. Refused (false) with no match or for a place that is no base. The hero walks at once when he is free to.
+ */
+export function bgOrder(g: Game, place: string | null): boolean {
+  const match = g.match;
+  if (!match || g.mode !== 'bg') return false;
+  if (place === null) {
+    match.order = null;
+    return true;
+  }
+  const base = match.bases[place];
+  if (!base) return false;
+  match.order = { place, attack: base.holder !== match.hero };
+  const me = match.players.find((p) => p.me);
+  if (me && (me.state === 'idle' || me.state === 'walk')) orderTo(match, me, place);
+  g.touch('bg');
+  return true;
+}

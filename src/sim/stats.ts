@@ -59,6 +59,8 @@ export const STATS = [
   { id: 'nodesGathered', label: 'Nœuds récoltés', cat: 'professions' },
   { id: 'skinned', label: 'Créatures dépecées', cat: 'professions' },
   { id: 'honorKills', label: 'Victoires honorables', cat: 'pvp' },
+  { id: 'bgMatches', label: 'Champs de bataille disputés', cat: 'pvp' },
+  { id: 'bgWins', label: 'Champs de bataille gagnés', cat: 'pvp' },
   { id: 'pvpFights', label: 'Combats contre des joueurs', cat: 'pvp' },
   { id: 'pvpWins', label: 'Combats gagnés contre des joueurs', cat: 'pvp' },
   { id: 'pvpDeaths', label: 'Morts face à des joueurs', cat: 'pvp' },

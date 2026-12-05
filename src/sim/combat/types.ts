@@ -598,6 +598,12 @@ export interface FightOptions {
    */
   minding?: boolean;
   /**
+   * A fight between two groups of players with no favoured side (a battleground's, sim/bg): the party side's units pick their foe by the enemy
+   * players' rule (rotation.ts versusFoe), the foes' damage on a party unit is tallied for it (threat.ts noteDamage), and neither side casts a
+   * battle rez, lays a Soulstone or sheds threat. Default false: the road's PvP and every other fight are as they were.
+   */
+  versus?: boolean;
+  /**
    * What picks, among the casts of a creature that share a `pick` group, the one a fight plays (ai.ts setupAi): a hash of the
    * creature's id, the group and this key, so a raid can keep one choice for a whole week. Default: the fight's Rng state at the
    * set-up, read without advancing it.
@@ -614,6 +620,8 @@ export interface Fight {
   now: number;
   /** Whether the party's damage dealers mind their threat (FightOptions.minding). */
   minding: boolean;
+  /** Whether the fight is a versus one (FightOptions.versus). */
+  versus: boolean;
   over: null | 'win' | 'wipe';
   units: Map<string, Unit>;
   party: Unit[];

@@ -1,0 +1,45 @@
+import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
+import { CONFIG } from '../config.ts';
+import type { BgPlace } from './types.ts';
+
+/*
+ * A battleground's map as places and travel times (CONFIG.bg.travel): the bases (`def.nodes`) and the two starts, each carrying the
+ * graveyard nearest to it. Distances are the dump's yards; a player walks the straight line.
+ */
+
+const B = CONFIG.bg;
+
+export const startId = (side: PvpSide): string => `start:${side}`;
+export const nodeId = (id: number): string => `node:${id}`;
+
+const dist = (a: readonly [number, number], b: readonly [number, number]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** The seven places of `def` (the bases first, then the alliance's start and the horde's). Every graveyard is on the nearest one; a place keeps only the nearest of two. */
+export function placesOf(def: BattlegroundDef): BgPlace[] {
+  const places: BgPlace[] = [
+    ...def.nodes.map((n): BgPlace => ({ id: nodeId(n.id), name: n.name, at: n.at, kind: 'base', graveyard: null })),
+    ...(['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? 'Alliance start' : 'Horde start', at: def.start[s].at, kind: 'start', graveyard: null })),
+  ];
+  const best = new Map<string, number>();
+  for (const gy of def.graveyards) {
+    let to = places[0]!;
+    for (const p of places) if (dist(p.at, gy.at) < dist(to.at, gy.at)) to = p;
+    const d = dist(to.at, gy.at);
+    if (best.has(to.id) && best.get(to.id)! <= d) continue;
+    best.set(to.id, d);
+    to.graveyard = { id: gy.id, ...(gy.side ? { side: gy.side } : {}) };
+  }
+  return places;
+}
+
+/** A player's speed in yards a second: on foot, with a mount from the level of each `travel.mount` row. */
+export function speedAt(level: number): number {
+  let k = 1;
+  for (const [from, m] of B.travel.mount) if (level >= from) k = m;
+  return B.travel.footYdS * k;
+}
+
+/** Ms to walk from `a` to `b` at `level`: the distance × `roadK` ÷ speed. */
+export function travelMs(a: BgPlace, b: BgPlace, level: number): number {
+  return Math.round(((dist(a.at, b.at) * B.travel.roadK) / speedAt(level)) * 1000);
+}

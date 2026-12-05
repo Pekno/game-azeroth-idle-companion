@@ -7,6 +7,7 @@
 import { artisans } from './config/artisans.ts';
 import { bag } from './config/bag.ts';
 import { bags } from './config/bags.ts';
+import { bg } from './config/bg.ts';
 import { buffs } from './config/buffs.ts';
 import { calendar } from './config/calendar.ts';
 import { combat } from './config/combat.ts';
@@ -54,6 +55,7 @@ export const CONFIG = {
   artisans,
   bag,
   bags,
+  bg,
   buffs,
   calendar,
   combat,

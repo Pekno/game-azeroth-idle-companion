@@ -118,16 +118,16 @@ export function reshiftMate(g: Game, m: Mate): void {
  * The enemy players of a PvP step as the foe side's units (CONFIG.pvp): a partner's build (class, role, level, real items,
  * a rotation and a posture like a partner's, a rogue's or a feral druid's hidden until their opener, their totems and their pet) on the
  * foe side, at full life. A druid has just paid for their form. Ids `foeId(i)`, the healer first (the party focuses the first foe standing),
- * the pets after every player. Their gear share is a share of a green doll's at their level: the enemy's own (a ganker's) or CONFIG.pvp.gs.
+ * the pets after every player (`opts`: another side and ids, a battleground's own team; the pets follow their owner's side). Their gear share is a share of a green doll's at their level: the enemy's own (a ganker's) or CONFIG.pvp.gs.
  */
-export function enemyUnits(g: Game, enemies: readonly PvpEnemy[]): Unit[] {
+export function enemyUnits(g: Game, enemies: readonly PvpEnemy[], opts: { side: 'party' | 'foe'; idOf: (i: number) => string } = { side: 'foe', idOf: foeId }): Unit[] {
   const ordered = [...enemies].sort((a, b) => Number(b.role === 'heal') - Number(a.role === 'heal'));
   const tagged: Array<{ u: Unit; traits: readonly Trait[] }> = [];
   const players = ordered.map((e, i) => {
     const tags = enemyTraits(e);
     const mastery = masteryOf(e.name, tags);
     const who = { name: e.name, cls: e.cls, role: e.role, level: e.level, mastery, traits: tags };
-    const u = personUnit(g.content, { ...who, id: foeId(i), race: e.race, rotation: mateRotation(g, e, e.level), side: 'foe' }, generateGear(g.content, who, e.gs ?? CONFIG.pvp.gs));
+    const u = personUnit(g.content, { ...who, id: opts.idOf(i), race: e.race, rotation: mateRotation(g, e, e.level), side: opts.side }, generateGear(g.content, who, e.gs ?? CONFIG.pvp.gs));
     tagged.push({ u, traits: tags });
     mateInPosture(g, u, e.cls, e.role, e.level, true);
     // Same rules for everyone: an enemy player plays at the skill their name and their tags give (pvp.ts enemyTraits).
@@ -143,7 +143,7 @@ export function enemyUnits(g: Game, enemies: readonly PvpEnemy[]): Unit[] {
   applyCallers(tagged);
   const pets = enemyPets(g, ordered).map((p, k) => {
     const owner = players[p.owner];
-    const u = petUnit(g.content, owner, p.creature, owner.level, foeId(players.length + k), petRotation(g.content, p.creature, owner.level));
+    const u = petUnit(g.content, owner, p.creature, owner.level, opts.idOf(players.length + k), petRotation(g.content, p.creature, owner.level));
     u.role = p.role;
     u.name = p.name;
     return u;
