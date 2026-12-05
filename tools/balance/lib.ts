@@ -32,7 +32,8 @@ import { defaultSave, isJunk, ME, newSave, worth } from '../../src/sim/player.ts
 import { Rng } from '../../src/sim/rng.ts';
 import { repairBill } from '../../src/sim/forge.ts';
 import { safeSteps, soloPull } from '../../src/sim/road.ts';
-import { buildParty, foeId } from '../../src/sim/combat-party.ts';
+import { buildParty, enemyUnits, foeId } from '../../src/sim/combat-party.ts';
+import { rollTeams } from '../../src/sim/bg/roster.ts';
 import { creatureUnitOf, fightCost, newFight, ttk as estimateTtk, type CombatRecord, type Fight, type RecordKind, type Unit } from '../../src/sim/combat/index.ts';
 import { repRank } from '../../src/sim/rep.ts';
 import { killHonor, rankOfRp, settleRp, weekResult } from '../../src/sim/honor.ts';
@@ -106,6 +107,7 @@ export interface Ctx {
   bagsMin: number;
   pvpOn: boolean;
   honorOn: boolean;
+  bgOn: boolean;
   pvpSeeds: number;
   bossesOn: boolean;
   bossSeeds: number;
@@ -194,6 +196,7 @@ export function makeCtx(content: Content, args: Args): Ctx {
     bagsMin: Math.max(1, Number(a.bagsMin)),
     pvpOn: a.pvp !== '0',
     honorOn: a.honor !== '0',
+    bgOn: a.bg !== '0',
     pvpSeeds: Math.max(1, Number(a.pvpSeeds)),
     bossesOn: a.bosses !== '0',
     bossSeeds: Math.max(1, Number(a.bossSeeds)),
@@ -3873,3 +3876,190 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
   const e2 = g2.player.calendar.events.find((e) => e.at === thu)!;
   return { unplanned: a, planned: b, second: cc, signups: { first: signFirst, second: signCount(g2, e2), secondPlanned } };
 }
+
+/* ---------- the battleground block: a hero's matches at Arathi Basin, and the side-swap check of `versus` ---------- */
+
+/** The battleground the block plays (the only one with rules, sim/bg/rules.ts). */
+export const BG_ID = 'bg:3';
+/** The middle level of each bracket (CONFIG.bg.brackets), the levels the block plays. */
+export const BG_LEVELS = [25, 35, 45, 55, 60] as const;
+/** The light block: its brackets, its seeds (one match each) and the classes it plays (the default one, a healer, a caster). */
+export const BG_LIGHT_LEVELS = [25, 60] as const;
+export const BG_SEEDS = 4;
+export const BG_LIGHT_CLASSES = ['Druide', 'Prêtre', 'Mage'] as const;
+/** The full block: matches a seed. */
+export const BG_FULL_MATCHES = 2;
+/** The side-swap check: the seeds, the group sizes and the levels (the party side's share of the wins, of the same two groups fought twice). */
+export const BG_SWAP_SEEDS = 100;
+export const BG_SWAP_SIZES = [3, 5] as const;
+export const BG_SWAP_LEVELS = [25, 60] as const;
+/** The game minutes of road a CPU comparison is made over. */
+const BG_ROAD_MIN = 20;
+/** A seed ends here whatever its matches (a safety: a match is ~20 game minutes, a queue 1-5). */
+const BG_CAP_H = 6;
+
+/** What the CPU of a match is read against. */
+export const BG_ROAD_NOTE = `${BG_ROAD_MIN} game minutes of the same hero's road`;
+
+/** One match of the hero. */
+export interface BgMatchRaw {
+  won: boolean;
+  /** Game minutes the match lasted (the preparation included). */
+  lengthMin: number;
+  /** His side's resources less the other's at the end. */
+  margin: number;
+  deaths: number;
+  kills: number;
+  /** The share of the match's seconds he was seated in a fight. */
+  fightShare: number;
+  stalemates: number;
+  /** CPU ms the match's ticks cost. */
+  cpuMs: number;
+}
+
+export interface BgSeed {
+  matches: BgMatchRaw[];
+  /** Honor an hour of game time, the queue and the road in between included. */
+  honorH: number;
+  /** CPU ms of 20 game minutes of the same hero's road. */
+  roadCpuMs: number;
+}
+
+/** A road zone for a hero of `level`: the highest contested zone he can be in. */
+function bgRoadZone(c: Ctx, level: number): ZoneDef {
+  const pool = c.content.zones.filter((z) => !z.side && z.minLevel <= level && z.maxLevel >= level);
+  const any = pool.length ? pool : c.content.zones.filter((z) => !z.side);
+  return any.reduce((a, z) => (z.minLevel > a.minLevel ? z : a));
+}
+
+/**
+ * One seed: a hero of `cls` at `level`, in the green doll the pvp block builds, plays with the pilot `{ bg }` until `n` matches ended; what each
+ * match was from the events and the match; then 20 game minutes of the same hero's road (no queue) for the CPU to compare with.
+ */
+export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number): BgSeed {
+  const zone = bgRoadZone(c, level);
+  const make = (seed: number): Game => {
+    const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
+    const g = heroGame({ seed, content: c.content, save: base });
+    g.settings.invitePolicy = 'none';
+    g.player.autoEquip = false;
+    g.takeEvents();
+    return g;
+  };
+  const g = make(s);
+  const matches: BgMatchRaw[] = [];
+  const h0 = g.player.honor.points;
+  const tick = CONFIG.tickMs;
+  let cpu = 0;
+  let sec = 0;
+  let inFight = 0;
+  let deaths = 0;
+  let k0 = statOf(g, 'honorKills');
+  let last = { time: 0, stalemates: 0 };
+  let me: { state: string } | undefined;
+  let t = 0;
+  while (matches.length < n && t < BG_CAP_H * 60 * MIN) {
+    const m = g.mode === 'bg' ? g.match : null;
+    const t0 = performance.now();
+    pilotRun(g, tick, { build: BUILD, bg: { id: BG_ID } });
+    if (m || g.match) cpu += performance.now() - t0;
+    t += tick;
+    if (g.match) {
+      if (g.match !== m) {
+        // A match began on this tick.
+        me = g.match.players.find((p) => p.me);
+        sec = 0;
+        inFight = 0;
+        deaths = 0;
+        k0 = statOf(g, 'honorKills');
+      }
+      last = { time: g.match.time, stalemates: g.match.stalemates };
+      if (Math.round(t / tick) % Math.round(1000 / tick) === 0) {
+        sec++;
+        if (me?.state === 'fight') inFight++;
+      }
+    }
+    for (const e of g.takeEvents()) {
+      if (e.type === 'bgDeath' && e.me) deaths++;
+      if (e.type === 'bgEnd') {
+        matches.push({
+          won: e.won,
+          lengthMin: last.time / MIN,
+          margin: e.score[0] - e.score[1],
+          deaths,
+          kills: statOf(g, 'honorKills') - k0,
+          fightShare: sec ? inFight / sec : 0,
+          stalemates: last.stalemates,
+          cpuMs: cpu,
+        });
+        me = undefined;
+        cpu = 0;
+      }
+    }
+    g.takeChanges();
+  }
+  const honorH = (g.player.honor.points - h0) / Math.max(1 / 60, t / (60 * MIN));
+  const road = make(s);
+  const r0 = performance.now();
+  pilotRun(road, BG_ROAD_MIN * MIN, { build: BUILD });
+  const roadCpuMs = performance.now() - r0;
+  return { matches, honorH, roadCpuMs };
+}
+
+const median = (xs: number[]): number => {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length ? v[Math.floor((v.length - 1) / 2)]! : 0;
+};
+const quantile = (xs: number[], q: number): number => {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length ? v[Math.min(v.length - 1, Math.floor(q * v.length))]! : 0;
+};
+
+/** The seeds put together: one number or list a metric. */
+export function bgAgg(raws: BgSeed[]) {
+  const all = raws.flatMap((r) => r.matches);
+  const per = (f: (m: BgMatchRaw) => number) => all.map(f);
+  const lengths = per((m) => m.lengthMin);
+  return {
+    matches: all.length,
+    win: avg(per((m) => Number(m.won))),
+    lengthMin: median(lengths),
+    lengthP10: quantile(lengths, 0.1),
+    lengthP90: quantile(lengths, 0.9),
+    honorH: raws.map((r) => r.honorH),
+    deaths: per((m) => m.deaths),
+    kills: per((m) => m.kills),
+    fightShare: per((m) => m.fightShare),
+    margin: per((m) => m.margin),
+    cpuMs: per((m) => m.cpuMs),
+    stalemates: sum(per((m) => m.stalemates)),
+    roadCpuMs: raws.map((r) => r.roadCpuMs),
+  };
+}
+export type BgResult = ReturnType<typeof bgAgg>;
+
+/** One seed of the side-swap check: the same two groups of `size` fought twice with the sides swapped (versus on); the party side's wins and the fights. */
+export interface BgSwapSeed {
+  wins: number;
+  games: number;
+  timeouts: number;
+}
+
+export function bgSwapSeed(c: Ctx, size: number, level: number, s: number): BgSwapSeed {
+  const cls = c.content.hero.defaultClass;
+  const def = c.content.pvp!.battlegrounds.find((b) => b.id === BG_ID)!;
+  const g = heroGame({ seed: s, content: c.content, save: { ...heroSave(c, cls, raceFor(c, cls)), level, xp: 0 } });
+  const [a, b] = rollTeams(g, new Rng(s), def);
+  const group = (side: readonly PvpEnemy[]): PvpEnemy[] => {
+    const heal = side.find((p) => p.role === 'heal')!;
+    return [heal, ...side.filter((p) => p !== heal).slice(0, size - 1)];
+  };
+  const A = group(a.slice(1));
+  const B = group(b);
+  const play = (p: PvpEnemy[], f: PvpEnemy[], k: number): string =>
+    newFight({ content: g.content, rng: new Rng(s * 7 + k), party: enemyUnits(g, p, { side: 'party', idOf: (i) => `p${i}` }), foes: enemyUnits(g, f), versus: true, minding: false }).run(600_000);
+  const out = [play(A, B, 1), play(B, A, 2)];
+  return { wins: out.filter((o) => o === 'win').length, games: 2, timeouts: out.filter((o) => o === 'timeout').length };
+}
+export const bgSwapAgg = (raws: BgSwapSeed[]) => ({ share: sum(raws.map((r) => r.wins)) / Math.max(1, sum(raws.map((r) => r.games))), timeouts: sum(raws.map((r) => r.timeouts)) });
+export type BgSwapResult = ReturnType<typeof bgSwapAgg>;

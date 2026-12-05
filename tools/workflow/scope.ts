@@ -22,7 +22,7 @@
  * units; its slowest seed, one 1→60 climb, 306 s, sets the wall). Every sim rule that can move XP, gold, loot, fights or
  * zone play names it, and integrate compares it with the base's own run (local/workflow/main-vNN-climb.json).
  */
-export const HEAVY_BLOCKS: readonly string[] = ['set', 'plateau', 'raid', 'offline', 'professions', 'reputation', 'pvp'];
+export const HEAVY_BLOCKS: readonly string[] = ['set', 'plateau', 'raid', 'offline', 'professions', 'reputation', 'pvp', 'bg-full'];
 
 /** The blocks run when a sim file matches no rule: does the sim still produce sane zone, fight and dungeon numbers. */
 export const DEFAULT_SIM_BLOCKS: readonly string[] = ['zone', 'combat', 'dungeons'];
@@ -203,6 +203,7 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/sim/config/offSpec.ts', 'src/sim/config/respec.ts', 'src/sim/trainer.ts', 'src/sim/talents.ts'], e2e: ['story-town'], blocks: ['offspec', 'climb'], why: 'off-spec play, respec, the class trainer and the talents: the climb’s trainer bill and the points its hero spends' },
   { paths: ['src/sim/offline.ts', 'src/sim/habit.ts', 'src/sim/config/offline.ts'], e2e: ['offline', 'background-tab'], blocks: ['offline'], why: 'the offline catch-up (the block is heavy)' },
   { paths: ['src/sim/pvp.ts', 'src/sim/config/pvp.ts'], e2e: ['pvp', 'hidden-units', 'riders-and-partners'], blocks: ['pvp', 'climb'], why: 'world PvP, met on the climb’s roads (the pvp block is heavy)' },
+  { paths: ['src/sim/bg/**', 'src/sim/config/bg.ts'], blocks: ['bg', 'bg-full'], why: 'the battleground engine and Arathi Basin’s rules: the matches’ win rate, length, honor and CPU (the bg-full block is heavy)' },
   { paths: ['src/sim/honor.ts', 'src/sim/config/honor.ts'], e2e: ['pvp', 'honor', 'character-sheets', 'offline'], blocks: ['honor', 'pvp', 'climb'], why: 'honor: the road PvP’s pay, the weekly settle and the ranks (the pvp block is heavy)' },
   { paths: ['src/sim/professions.ts', 'src/sim/config/professions.ts'], e2e: ['gathering', 'trade-window'], blocks: ['professions'], why: 'gathering professions (the block is heavy)' },
   { paths: ['src/sim/artisans.ts', 'src/sim/config/artisans.ts', 'src/ui/trade-orders.ts'], e2e: [...TRADES, 'story-guild', 'offline'], blocks: ['guild', 'professions', 'reputation'], why: 'guild crafters: people’s crafts, the orders with them and their delivery (the professions and reputation blocks are heavy)' },

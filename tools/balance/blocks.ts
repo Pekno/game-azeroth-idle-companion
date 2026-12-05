@@ -31,6 +31,7 @@ import {
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
+  BG_FULL_MATCHES, BG_LEVELS, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
 } from './lib.ts';
 import type { PlateauResult } from './lib.ts';
 import { aggregate, BAG_ROWS, BAGS_LEVEL, BAGS_STEPS, STEP_HEROES, type Raws } from './measures.ts';
@@ -1987,7 +1988,79 @@ export const BLOCKS: BlockDef[] = [
       out.row(otherRef('kill60', 'A kill at 60'), () => out.metric('honor.kill60', 'Honor of a level 60 killing a level 60 with no rank, alone', [killHonor(60, 60, 0, 1)], { unit: 'honor', col: 'kill at 60' }));
     },
   },
+  {
+    id: 'bg',
+    title: 'Battlegrounds (Arathi Basin)',
+    flags: ['bg'],
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgSwapNeeds()] : []),
+    render(c, raws, out) {
+      if (!c.bgOn) return;
+      renderBg(c, raws, out, BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1, true);
+    },
+  },
+  {
+    id: 'bg-full',
+    title: 'Battlegrounds (Arathi Basin), every bracket and class',
+    flags: ['bg'],
+    needs: (c) => (c.bgOn ? bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES) : []),
+    render(c, raws, out) {
+      if (!c.bgOn) return;
+      renderBg(c, raws, out, BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES, false);
+    },
+  },
 ];
+
+const bgNeeds = (levels: readonly number[], classes: readonly string[], matches: number): string[] => levels.flatMap((l) => classes.map((k) => `bg:${l}:${k}:${matches}`));
+const bgSwapNeeds = (): string[] => BG_SWAP_SIZES.flatMap((z) => BG_SWAP_LEVELS.map((l) => `bgswap:${z}:${l}`));
+
+/** The battleground blocks' text and metrics: by bracket (its middle level) and class, then the side-swap check. */
+function renderBg(c: Ctx, raws: Raws, out: Out, levels: readonly number[], classes: readonly string[], matches: number, swap: boolean): void {
+  out.line(`\nArathi Basin: a hero in the green doll the pvp block builds plays with the pilot, ${matches} match${matches > 1 ? 'es' : ''} a seed (the queue's wait, the match, the way back), against ${BG_ROAD_NOTE}. Honor an hour counts the queue and the road in between.`);
+  let roadCpu = 0;
+  let roadN = 0;
+  let stalemates = 0;
+  for (const level of levels) {
+    for (const cls of classes) {
+      const r = aggregate<BgResult>(c, `bg:${level}:${cls}:${matches}`, raws);
+      const cpu = avg(r.cpuMs);
+      const road = avg(r.roadCpuMs);
+      roadCpu += road;
+      roadN++;
+      stalemates += r.stalemates;
+      out.line(`  level ${level} ${cls}: won ${pct(r.win)} of ${r.matches} · ${n(r.lengthMin)} min (p10 ${n(r.lengthP10)}, p90 ${n(r.lengthP90)}) · margin ${n(avg(r.margin))} · deaths ${n(avg(r.deaths))} · kills ${n(avg(r.kills))} · in a fight ${pct(avg(r.fightShare))} · ${n(avg(r.honorH))} honor/h · ${n(cpu)} ms of CPU a match against ${n(road)} ms of 20 min of road`);
+      out.group(`Level ${level}`, () => {
+        out.row(classRef(cls as ClassId), () => {
+          const p = `bg.${level}.${slug(cls)}`;
+          out.metric(`${p}.win`, `Matches won (${cls}, ${level})`, r.win, { unit: '%', col: 'won', headline: level === 60 && cls === c.content.hero.defaultClass });
+          out.metric(`${p}.lengthMin`, `Length of a match, median (${cls}, ${level})`, r.lengthMin, { unit: 'min', col: 'min' });
+          out.metric(`${p}.lengthMin.p10`, `Length of a match, p10 (${cls}, ${level})`, r.lengthP10, { unit: 'min', col: 'p10' });
+          out.metric(`${p}.lengthMin.p90`, `Length of a match, p90 (${cls}, ${level})`, r.lengthP90, { unit: 'min', col: 'p90' });
+          out.metric(`${p}.honorH`, `Honor an hour, queue and road included (${cls}, ${level})`, r.honorH, { unit: 'honor/h', col: 'honor/h' });
+          out.metric(`${p}.deaths`, `The hero's deaths a match (${cls}, ${level})`, r.deaths, { col: 'deaths' });
+          out.metric(`${p}.kills`, `The hero's honorable kills a match (${cls}, ${level})`, r.kills, { col: 'kills' });
+          out.metric(`${p}.fightShare`, `Share of the match seated in a fight (${cls}, ${level})`, r.fightShare, { col: 'in a fight' });
+          out.metric(`${p}.margin`, `Resources of his side less the other's at the end (${cls}, ${level})`, r.margin, { col: 'margin' });
+          out.metric(`${p}.cpuMs`, `CPU ms a match (${cls}, ${level})`, r.cpuMs, { unit: 'ms', col: 'CPU ms', noisy: true });
+        });
+      });
+    }
+  }
+  out.row(otherRef('bg.cost', 'The cost'), () => {
+    out.metric('bg.roadCpuMs', 'CPU ms of 20 game minutes of the same hero\'s road', roadN ? roadCpu / roadN : 0, { unit: 'ms', col: 'road CPU ms', noisy: true });
+    out.metric('bg.stalemates', 'Fights broken off as a draw (all matches)', stalemates, { col: 'stalemates' });
+  });
+  if (!swap) return;
+  out.line('  The side-swap check of `versus` (the same two groups fought twice, the sides swapped; the party side\'s share of the wins, 40-60 % at 5 a side, 38-62 % at 3):');
+  out.row(otherRef('bg.swap', 'Side swap'), () => {
+    for (const size of BG_SWAP_SIZES) {
+      for (const level of BG_SWAP_LEVELS) {
+        const r = aggregate<BgSwapResult>(c, `bgswap:${size}:${level}`, raws);
+        out.line(`    ${size} against ${size} at ${level}: ${pct(r.share)}${r.timeouts ? ` (${r.timeouts} timeouts)` : ''}`);
+        out.metric(`bg.swap.${size}v${size}@${level}`, `Party side's share of the wins, ${size} against ${size} at ${level}`, r.share, { unit: '%', col: `${size}v${size}@${level}` });
+      }
+    }
+  });
+}
 
 /** The block ids, in print order. */
 export const BLOCK_IDS = BLOCKS.map((b) => b.id);
