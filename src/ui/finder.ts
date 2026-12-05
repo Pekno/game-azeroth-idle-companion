@@ -79,6 +79,7 @@ function panel(app: App): string {
   const ui = app.ui;
   // The weekly raids (ui/raid.ts): each playable one with its lock, its readiness and « Lancer le raid ».
   if (ui.cat === 'raid') return raidList(app);
+  if ((ui.cat as string) === 'bg') return `<div class="h" style="font-size:19px;color:#fff">Champs de bataille</div><div style="margin-top:8px;padding:6px 8px;background:rgba(255,200,60,.12);border:1px solid #c9a227;display:flex;justify-content:space-between"><b style="color:#ffd100">▶ Arathi Basin</b><span>niv. 20-60</span><span>15 contre 15</span></div>`;
   if (ui.type === 'random') {
     const gs = g.seatGearScore(seatOf(app));
     const rec = recommendedGs(g.player.level);
@@ -194,9 +195,12 @@ const findLabel = (app: App): string => {
 export function lfgFramed(app: App, f: Art): string {
   const A = f.areas;
   const raid = app.ui.cat === 'raid';
+  const bg = (app.ui.cat as string) === 'bg';
   const eye = art('lfgPortrait');
-  const tab = (c: 'dj' | 'raid', label: string) => `<button class="cat ftab${app.ui.cat === c ? ' on' : ''}" data-c="${c}">${label}</button>`;
-  const head = raid
+  const tab = (c: 'dj' | 'raid' | 'bg', label: string) => `<button class="cat ftab${app.ui.cat === c ? ' on' : ''}" data-c="${c}">${label}</button>`;
+  const head = bg
+    ? `<div class="lhead raid"><div class="h" style="font-size:19px">Champs de bataille</div>Ta tranche : niveaux 20-29</div>`
+    : raid
     ? `<div class="lhead raid"><div class="h" style="font-size:19px">Recherche de raid</div>${raidSizes(app)} joueurs, au niveau 60</div>`
     : `<div class="lhead"><div class="roles" id="roles">${roleButtons(app)}</div><div class="row ltype"><label for="ftype">Type :</label>${typeSelect(app)}</div></div>`;
   return (
@@ -205,11 +209,11 @@ export function lfgFramed(app: App, f: Art): string {
     frameTitle(A.title, 'Donjons et raids') +
     frameClose('wLfg', A.close) +
     `<div class="lband" style="${at(A.head)}">${head}</div>` +
-    scrollPart('lpanel', A.list, A.listBar, `<div id="fpanel">${panel(app)}</div>${raid ? '' : `<div class="lguild">${guildLine(app)}</div>`}`) +
+    scrollPart('lpanel', A.list, A.listBar, `<div id="fpanel">${panel(app)}</div>${raid ? '' : bg ? `<div class="lguild">2 membres de « Guilde » en ligne dans ta tranche viendront avec toi.</div>` : `<div class="lguild">${guildLine(app)}</div>`}`) +
     (raid ? '' : `<div class="lstrip" style="${at(A.strip)}">${autoAccept(app)}</div>`) +
-    (raid ? '' : wellButton(A.button2, findLabel(app), 'id="find"')) +
+    (raid ? '' : wellButton(A.button2, bg ? 'Rejoindre la file' : findLabel(app), 'id="find"')) +
     wellButton(A.button3, 'Fermer', 'data-close="wLfg"') +
-    `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tab('dj', 'Donjons')}${tab('raid', 'Raids')}</div>`
+    `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tab('dj', 'Donjons')}${tab('raid', 'Raids')}${tab('bg', 'Champs de bataille')}</div>`
   );
 }
 
