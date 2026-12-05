@@ -143,7 +143,7 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
   });
 
   it('keeps the best admitted candidates on the lean score: JcE at lean 0 (today\'s order), JcJ at lean 1', () => {
-    const A = CONFIG.guild.applicants;
+    const A = CONFIG.guild.applicants as { max: number; window: number };
     const names = (g: Game): string[] => g.player.guild.applicants.map((a) => a.name);
     const check = (mind: 'pve' | 'pvp'): void => {
       const setup = (): Game => {
