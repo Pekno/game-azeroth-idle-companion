@@ -15,6 +15,7 @@ import { runDrops } from '../../src/sim/wishlist.ts';
 import { spawnRoll } from '../../src/sim/loot.ts';
 import { layoutOf } from '../../src/sim/map.ts';
 import { meMate, newMember } from '../../src/sim/members.ts';
+import { pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { addBag, createPlayer, defaultSave, usable } from '../../src/sim/player.ts';
 import { roadCells } from '../../src/sim/road.ts';
 import { createRun, nodeLevel, packCount, type Run } from '../../src/sim/run.ts';
@@ -991,7 +992,8 @@ describe('guild', () => {
     const g = new Game({ content: CONTENT, seed: 3 });
     // A guild already founded: the recruit joins it (before the charter they are a friend: guild.test.ts).
     g.player.guild.founded = true;
-    const m = newMember(g, g.rng.zone, 'heal', true);
+    let m = newMember(g, g.rng.zone, 'heal', true);
+    while (pvpMasteryOf(m.name) > 40) m = newMember(g, g.rng.zone, 'heal', true);
     m.affinity = 70;
     g.zone.offer = m;
     // Reputation 100 puts the recruit chance at its 95 % cap; seed 3 lands it.

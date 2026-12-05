@@ -20,7 +20,7 @@ import { gameWeek, lockedOut, nextRaid, raidBlock } from './raid.ts';
 import { recruitable } from './run.ts';
 import { gameWish, ownedOf } from './sets.ts';
 import { poisonsDef } from './poisons.ts';
-import { masteryKnown, masteryOf } from './mastery.ts';
+import { masteryKnown, masteryOf, pvpMasteryOf } from './mastery.ts';
 import { buildCount, buildPoints, canLearn, learnTalentsBlock, pointsAt } from './talents.ts';
 import { takeBlock } from './quest-items.ts';
 import { rareLeftAll } from './rares.ts';
@@ -255,7 +255,7 @@ function registrar(g: Game, send: (c: Command) => unknown): void {
 /** The invitations option: every applicant, then every contact the renown admits, while the roster has room. */
 function inviteContacts(g: Game, send: (c: Command) => unknown): void {
   const gd = g.player.guild;
-  for (const c of [...gd.applicants, ...gd.contacts.filter((x) => renownAdmits(g, masteryOf(x.name, x.traits)))]) {
+  for (const c of [...gd.applicants, ...gd.contacts.filter((x) => renownAdmits(g, Math.max(masteryOf(x.name, x.traits), pvpMasteryOf(x.name))))]) {
     if (recruitBlock(g)) return;
     send({ type: 'inviteContact', name: c.name });
   }

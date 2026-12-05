@@ -785,7 +785,8 @@ export const renownAdmits = (g: Game, mastery: number): boolean => mastery <= re
 /** Why the guild's renown does not admit this person (null: it does). Recruits before the charter and contacts are gated the same. */
 export function renownRefusal(g: Game, m: Mate | ContactSave): string | null {
   const mastery = 'mastery' in m && m.mastery !== undefined ? m.mastery : masteryOf(m.name, m.traits);
-  return renownAdmits(g, mastery) ? null : 'ta guilde n’est pas assez renommée';
+  const pvp = 'pvpMastery' in m && typeof m.pvpMastery === 'number' ? m.pvpMastery : pvpMasteryOf(m.name);
+  return renownAdmits(g, Math.max(mastery, pvp)) ? null : 'ta guilde n’est pas assez renommée';
 }
 
 /* ---------- contacts ---------- */
@@ -942,7 +943,7 @@ export function refreshApplicants(g: Game): void {
   for (const s of g.queue?.slots ?? []) if (s.who) used.add(s.who.name);
   for (const m of [...g.members, ...p.guild.contacts, ...p.guild.former]) used.add(m.name);
   const missing = missingRoles(g);
-  const cands: Array<ContactSave & { mastery: number }> = [];
+  const cands: Array<ContactSave & { mastery: number; pvp: number }> = [];
   for (let i = 0; i < APPLICANT_DRAWS; i++) {
     const role = missing.length && i < APPLICANT_DRAWS / 2 ? missing[i % missing.length] : r.pick(ROLE_LIST);
     const cls = r.pick(sideClasses(g.content, p.race, g.content.roleClasses[role]));
@@ -951,17 +952,19 @@ export function refreshApplicants(g: Game): void {
     if (rivalGuild(g.content, name, side, p.level)) continue;
     const traits = hashTags(name, []);
     if (traits.includes('ninja')) continue;
-    cands.push({ name, cls, role, level: p.level, traits, known: [], mastery: masteryOf(name, traits) });
+    cands.push({ name, cls, role, level: p.level, traits, known: [], mastery: masteryOf(name, traits), pvp: pvpMasteryOf(name) });
   }
   const ceiling = renownRank(g).mastery;
-  const near = (c: (typeof cands)[number]): number => Number(c.mastery >= ceiling - A.window);
+  const lean = guildLean(g);
+  const score = (c: (typeof cands)[number]): number => (1 - lean) * c.mastery + lean * c.pvp;
+  const near = (c: (typeof cands)[number]): number => Number(score(c) >= ceiling - A.window);
   // The best skill the rank admits (within the window first) stay; the roles the roster lacks lead the list (a stable sort).
   const kept = cands
-    .filter((c) => renownAdmits(g, c.mastery))
-    .sort((a, b) => near(b) - near(a) || b.mastery - a.mastery)
+    .filter((c) => renownAdmits(g, Math.max(c.mastery, c.pvp)))
+    .sort((a, b) => near(b) - near(a) || score(b) - score(a))
     .slice(0, A.max)
     .sort((a, b) => Number(missing.includes(b.role)) - Number(missing.includes(a.role)));
-  p.guild.applicants = kept.map(({ mastery: _m, ...c }) => c);
+  p.guild.applicants = kept.map(({ mastery: _m, pvp: _p, ...c }) => c);
   if (kept.length) g.say(`[Guilde] ${kept.length > 1 ? `${kept.length} joueurs cherchent` : 'Un joueur cherche'} une guilde : ${andList(kept.map((c) => c.name))}.`, 'guild', 'guild');
   g.touch('guild', 'save');
 }

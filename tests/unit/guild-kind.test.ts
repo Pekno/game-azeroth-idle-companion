@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { game } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { Game } from '../../src/sim/game.ts';
-import { changeRenown, guildKind, guildLean, renownFactor, renownPay } from '../../src/sim/guild.ts';
-import type { GuildMember } from '../../src/sim/types.ts';
+import { changeRenown, guildKind, guildLean, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
+import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
+import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
 
 /* The guild's lean (0 all JcE, 1 all JcJ), its word and the pay factors it gives the Renommée. */
 
@@ -104,5 +105,62 @@ describe('the pay', () => {
     g.player.guild.renown = 0;
     changeRenown(g, R.dungeon, 'donjon de guilde', 'pve');
     expect(g.player.guild.renown).toBe(10);
+  });
+});
+
+describe('the ceiling and the applicants on the better Maîtrise', () => {
+  const ceiling = (g: Game): number => renownRank(g).mastery;
+  const streams = (g: Game): Record<string, number> => Object.fromEntries(Object.entries(g.rng).map(([k, r]) => [k, r.state]));
+
+  it('refuses a contact whose JcJ is over the ceiling though the JcE is under, and admits at a higher rank', () => {
+    const g = guildOf();
+    const c = ceiling(g);
+    let name = '';
+    for (let i = 0; i < 5000 && !name; i++) {
+      const n = `Nom${i}`;
+      if (masteryOf(n, []) <= c && pvpMasteryOf(n) > c) name = n;
+    }
+    expect(name).not.toBe('');
+    const who: ContactSave = { name, cls: 'Guerrier', role: 'dps', level: 18, traits: [], known: [] };
+    expect(renownRefusal(g, who)).not.toBeNull();
+    g.player.guild.renown = 1e6;
+    expect(renownRefusal(g, who)).toBeNull();
+  });
+
+  it('draws the same social numbers whatever the lean, and moves no other stream', () => {
+    const run = (mind: keyof typeof MINDS): Record<string, number> => {
+      const g = guildOf(mind, mind);
+      if (mind === 'pvp') g.player.mastery = 20, g.player.pvpMastery = 90;
+      g.player.guild.renown = 1e6;
+      const before = streams(g);
+      refreshApplicants(g);
+      const after = streams(g);
+      for (const k of Object.keys(before)) if (k !== 'social') expect(after[k], k).toBe(before[k]);
+      return { social: after.social - before.social };
+    };
+    expect(run('pvp')).toEqual(run('pve'));
+  });
+
+  it('keeps the best JcE ones at lean 0 and the best JcJ ones at lean 1', () => {
+    const pick = (mind: keyof typeof MINDS): { names: string[]; g: Game } => {
+      const g = guildOf(mind);
+      if (mind === 'pvp') g.player.mastery = 20, g.player.pvpMastery = 90;
+      g.player.guild.members.length = 0;
+      g.player.guild.members.push(member('M0', mind));
+      g.player.guild.renown = 1e6;
+      refreshApplicants(g);
+      return { names: g.player.guild.applicants.map((a) => a.name), g };
+    };
+    const pve = pick('pve');
+    const pvp = pick('pvp');
+    const score = (n: string, k: 'pve' | 'pvp'): number => (k === 'pvp' ? pvpMasteryOf(n) : masteryOf(n, hashTags(n, [])));
+    const min = (r: { names: string[] }, k: 'pve' | 'pvp'): number => Math.min(...r.names.map((n) => score(n, k)));
+    expect(pve.names.length).toBeGreaterThan(0);
+    expect(pvp.names.length).toBeGreaterThan(0);
+    expect(min(pve, 'pve')).toBeGreaterThanOrEqual(0);
+    // A JcJ guild's applicants are no worse on JcJ than a JcE guild's.
+    const mean = (r: { names: string[] }, k: 'pve' | 'pvp'): number => r.names.reduce((a, n) => a + score(n, k), 0) / r.names.length;
+    expect(mean(pvp, 'pvp')).toBeGreaterThanOrEqual(mean(pve, 'pvp'));
+    expect(mean(pve, 'pve')).toBeGreaterThanOrEqual(mean(pvp, 'pve'));
   });
 });
