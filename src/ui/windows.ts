@@ -72,7 +72,7 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
     return;
   }
   if (id === 'wLfg' && app.game.mode !== 'zone') {
-    uiSay('Tu es déjà dans un donjon.');
+    uiSay(app.game.mode === 'bg' ? 'Tu es déjà dans un champ de bataille.' : 'Tu es déjà dans un donjon.');
     return;
   }
   if (id === 'wTalent' && ui.win !== 'wTalent' && talentsLocked(app.game.content, app.game.player.level)) {
