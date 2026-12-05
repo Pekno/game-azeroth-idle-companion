@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
 import { BG_SCENE, bgFightIn } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
+import { shownEnemy } from '../../src/render/zone-scene.ts';
 import { Game } from '../../src/sim/game.ts';
 import { bgHero } from '../../src/sim/bg/view.ts';
 import { CONTENT, saveWith } from './helpers/content.ts';
@@ -68,4 +69,18 @@ describe('the hero’s fight in the choreography', () => {
     // (A seat that changes is a new key: the choreography starts over, no throw.)
     expect(keys.size).toBeGreaterThan(1);
   }, 300_000);
+});
+
+describe('the target frame of a match', () => {
+  it('shows an enemy player of the hero’s fight, as a zone’s PvP fight does', () => {
+    const g = inMatch();
+    let h = bgHero(g);
+    for (let i = 0; i < 6000 && !h?.scene?.pvp.length; i++) { g.advance(100); h = bgHero(g); }
+    const scene = h?.scene;
+    expect(scene).toBeTruthy();
+    const F = { pvp: scene!.pvp, foeIds: scene!.foeIds, combat: h!.fight!.combat };
+    const k = shownEnemy(F, 0, new Set(F.pvp.keys()));
+    expect(k).not.toBeNull();
+    expect(F.pvp[k!].name).toBeTruthy();
+  });
 });
