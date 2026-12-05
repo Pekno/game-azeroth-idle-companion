@@ -284,6 +284,8 @@ export interface ZoneState {
     spent?: number;
     registrar?: boolean;
     emissary?: boolean;
+    /** The quartermaster has a rank good in reach or a Marks' quest the bags can pay (quartermaster.ts quartermasterNews): the window opens on his tab. */
+    quartermaster?: boolean;
     stables?: boolean;
     /** The goods vendor has a bag the hero can pay and would wear (bags.ts bagsNews): the window opens on his tab. */
     merchant?: boolean;
@@ -319,8 +321,8 @@ export interface QuestRewards {
 
 export const noRewards = (): QuestRewards => ({ items: Object.fromEntries(QUALITIES.map((q) => [q, 0])) as Record<Quality, number>, food: 0, drink: 0 });
 
-/** The Town window's pages: the innkeeper, the blacksmith, the goods vendor, the guild registrar, the faction's emissary, the stables, the class trainer, the professions'. */
-export const TOWN_PAGES = ['inn', 'forge', 'merchant', 'guild', 'emissary', 'stables', 'trainer', 'professions', 'dummy'] as const;
+/** The Town window's pages: the innkeeper, the blacksmith, the goods vendor, the guild registrar, the faction's emissary, the PvP quartermaster, the stables, the class trainer, the professions'. */
+export const TOWN_PAGES = ['inn', 'forge', 'merchant', 'guild', 'emissary', 'quartermaster', 'stables', 'trainer', 'professions', 'dummy'] as const;
 export type TownPage = (typeof TOWN_PAGES)[number];
 
 /** Why the group goes back to the inn: the end of the outing, the hearthstone, nothing left to eat, a full bag, or worn-out gear. */

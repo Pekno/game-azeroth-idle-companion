@@ -11,6 +11,7 @@ import { emissaryFood, emissaryFoodBlock } from './goods.ts';
 import { itemCount } from './player.ts';
 import { mourning } from './zone.ts';
 import { factionOfZone } from './reputation.ts';
+import { markBlock, markHeld, rankBlock, rankOffers, turnInOffers } from './quartermaster.ts';
 import { turnInBlock, turnInHeld, turnInsOf } from './turnin.ts';
 import { canMake, craftLearnBlock, craftsOf, knownRecipes, learnRecipeBlock, shadeOf, skillUpChance, specBlock, trainable, trainRecipeBlock, craftDef } from './crafting.ts';
 import { learnBlock } from './professions.ts';
@@ -125,6 +126,11 @@ export interface PilotOptions {
    * first turn-in the standing allows (the `turnIn` command, one a tick, the whole stack). Without it a hero keeps its materials and its standing as before.
    */
   turnIns?: boolean;
+  /**
+   * The PvP quartermaster (sim/quartermaster.ts), off by default: with the Town window open, hands in every Marks' quest the bags can pay (the whole of the Marks held) and buys each
+   * rank good that is an upgrade and affordable (one a tick). Without it the hero keeps his Marks and his gold as before.
+   */
+  quartermaster?: boolean;
   /** Away (the offline catch-up): nothing crafts, so a window opened for the queue is closed the tick it is open (a journaled `closeShop`). */
   away?: boolean;
   /**
@@ -172,6 +178,14 @@ function turnInPilot(g: Game, send: (c: Command) => unknown): void {
     send({ type: 'turnIn', id: t.id, n: turnInHeld(g, t) });
     return;
   }
+}
+
+/** The quartermaster's move this tick (the quartermaster option): a Marks' quest the bags can pay, else the first rank good that is an upgrade and affordable. */
+function quartermasterPilot(g: Game, send: (c: Command) => unknown): void {
+  const turn = turnInOffers(g).find((t) => !markBlock(g, t.id));
+  if (turn) return void send({ type: 'markTurnIn', id: turn.id, n: markHeld(g, turn) });
+  const buy = rankOffers(g).find((r) => !rankBlock(g, r.good.item));
+  if (buy) send({ type: 'buyRank', item: buy.good.item });
 }
 
 /** The profession trainer's lesson the pilot takes now (professions option): the first of its list the hero can learn or rank up. */
@@ -401,6 +415,7 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
     if (o.professions) professionTrainer(g, o.professions, send);
     if (o.crafts) crafter(g, o.crafts, send);
     if (o.turnIns && g.zone.shop) turnInPilot(g, send);
+    if (o.quartermaster && g.zone.shop) quartermasterPilot(g, send);
     if (o.away && g.zone.shop && g.player.craftQueue.length) send({ type: 'closeShop' });
     if (g.zone.shop && o.shop === 'close') send({ type: 'closeShop' });
     if (o.week) {

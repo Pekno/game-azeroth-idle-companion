@@ -2,12 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { rankOfRp, itemRank } from '../../src/sim/honor.ts';
 import { equipAt, innSale } from '../../src/sim/player.ts';
 import { equipMember } from '../../src/sim/guild.ts';
-import { buyRank, rankBlock, rankShop } from '../../src/sim/quartermaster.ts';
+import { buyRank, markBlock, markHeld, markPays, markTurnIn, markTurnIns, quartermasterNews, rankBlock, rankShop } from '../../src/sim/quartermaster.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { CONTENT, game } from './helpers/content.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
+import { nextGoals } from '../../src/sim/goals.ts';
+import { autopilot } from '../../src/sim/headless.ts';
+import { openShop } from '../../src/sim/zone/inn.ts';
+import { factionPoints } from '../../src/sim/reputation.ts';
+import { itemCount } from '../../src/sim/player.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 
 /* The rank shop and the rank asked at each equip (issue #243, step 4). */
@@ -101,5 +106,134 @@ describe('a guild member', () => {
     const it = instantiate(CONTENT, row.good.item)!;
     const m = { name: 'Thalorik', cls: 'Warrior', role: 'tank', level: 60 } as unknown as GuildMember;
     expect(equipMember(g, m, it)).toBe(false);
+  });
+});
+
+/* The Marks' turn-ins, the news and the goal (step 5). */
+
+const AB = 'item:20559';
+const WSG_MARK = 'item:20558';
+const withMarks = (n: number, over: Record<string, unknown> = {}) => {
+  const g = hero(0, over);
+  const it = instantiate(CONTENT, AB)!;
+  it.count = n;
+  g.player.bag.push(it);
+  return g;
+};
+const ONCE = 'pvpturnin:8396';
+const AGAIN = 'pvpturnin:8398';
+
+describe('markTurnIns', () => {
+  it('lists the level’s quests of the side, the Marks only, the dump’s copies once', () => {
+    const g = hero(0);
+    const ids = markTurnIns(g).map((t) => t.id);
+    expect(ids).toContain(ONCE);
+    expect(ids).toContain(AGAIN);
+    for (const t of markTurnIns(g)) {
+      expect(t.side).toBe('alliance');
+      expect(t.minLevel <= 60 && (t.maxLevel === undefined || t.maxLevel >= 60)).toBe(true);
+    }
+    const keys = markTurnIns(g).map((t) => JSON.stringify([t.items, t.rep, t.money ?? 0, t.repeatable]));
+    expect(new Set(keys).size).toBe(keys.length);
+    const low = game(7, { cls: 'Warrior', race: 'humain', level: 25 });
+    expect(markTurnIns(low).every((t) => t.minLevel <= 25 && (t.maxLevel ?? 99) >= 25)).toBe(true);
+  });
+
+  it('asks only the Marks a battleground of the world gives', () => {
+    const g = hero(0);
+    const own = CONTENT.pvp!.turnIns.find((t) => t.id === ONCE)!;
+    expect(markTurnIns(g)).toContain(own);
+    const saved = own.items;
+    try {
+      own.items = [{ item: 'item:1', count: 3 }];
+      expect(markTurnIns(g)).not.toContain(own);
+    } finally {
+      own.items = saved;
+    }
+    expect(CONTENT.pvp!.battlegrounds.map((b) => b.mark)).toContain(WSG_MARK);
+  });
+});
+
+describe('markTurnIn', () => {
+  it('pays the reputation and the money, a repeatable one as often as the Marks go with « Tout »', () => {
+    const g = withMarks(9);
+    const before = factionPoints(g, 'faction:509');
+    expect(markHeld(g, markTurnIns(g).find((t) => t.id === AGAIN)!)).toBe(3);
+    expect(markTurnIn(g, AGAIN, 99)).toBe(3);
+    expect(itemCount(g.player, AB)).toBe(0);
+    expect(factionPoints(g, 'faction:509') - before).toBe(markPays(g, markTurnIns(g).find((t) => t.id === AGAIN)!)[0]!.points * 3);
+    expect(markTurnIn(g, AGAIN, 1)).toBe(0);
+    expect(markBlock(g, AGAIN)).toBe('Il te manque 3 marques.');
+  });
+
+  it('a non-repeatable one is handed in once, pays its money, and stays gone after a reload', () => {
+    const g = withMarks(9);
+    const gold = g.player.gold;
+    expect(markTurnIn(g, ONCE, 5)).toBe(1);
+    expect(g.player.gold).toBe(gold + 9000);
+    expect(itemCount(g.player, AB)).toBe(6);
+    expect(g.player.marksDone).toEqual([ONCE]);
+    expect(markTurnIns(g).map((t) => t.id)).not.toContain(ONCE);
+    expect(markBlock(g, ONCE)).toBe('L’intendant ne prend pas cela.');
+    const again = game(7, sanitizeV4(JSON.parse(JSON.stringify(toSave(g.player))), defaultSave(CONTENT)));
+    expect(again.player.marksDone).toEqual([ONCE]);
+    expect(markTurnIns(again).map((t) => t.id)).not.toContain(ONCE);
+  });
+
+  it('refuses with a reason: the Marks, the Town, a faction already Exalté', () => {
+    const g = withMarks(2);
+    expect(markBlock(g, AGAIN)).toBe('Il te manque 1 marque.');
+    const full = withMarks(3);
+    expect(markBlock(full, AGAIN)).toBeNull();
+    full.zone.shop = null;
+    expect(markBlock(full, AGAIN)).toBe('L’intendant est en ville : passe la nuit à l’auberge.');
+    full.zone.shop = { t: 0 };
+    full.player.reputations['faction:509'] = CONFIG.reputation.max;
+    expect(markBlock(full, AGAIN)).toBe('Tu es déjà Exalté : rien à gagner ici.');
+    expect(markTurnIn(full, AGAIN, 1)).toBe(0);
+  });
+});
+
+describe('the news and the goal', () => {
+  it('names the buyable rank goods and the payable quests, null with neither', () => {
+    const none = hero(0, { gold: 0 });
+    expect(quartermasterNews(none)).toBeNull();
+    expect(nextGoals(none, 'w').find((x) => x.id === 'quartermaster')).toBeUndefined();
+    const marks = withMarks(3, { gold: 0 });
+    expect(quartermasterNews(marks)).toMatch(/^quartermaster:\|pvpturnin:/);
+    const rich = hero(RP[12]!);
+    expect(quartermasterNews(rich)).toMatch(/^quartermaster:item:/);
+  });
+
+  it('opens the Town window once a session for each key', () => {
+    const g = withMarks(3, { gold: 0 });
+    const shop = () => g.zone.shop;
+    openShop(g, true);
+    expect(shop()?.quartermaster).toBe(true);
+    g.zone.shop = null;
+    openShop(g, true);
+    expect(shop()?.quartermaster).toBeFalsy();
+  });
+
+  it('says one goal line for the tab', () => {
+    const g = withMarks(3, { gold: 0 });
+    const goal = nextGoals(g, 'w').find((x) => x.id === 'quartermaster');
+    expect(goal?.text).toMatch(/^Intendant : tu as de quoi remettre 3 × .*Mark of Honor\.$/);
+    expect(goal?.to).toEqual({ kind: 'town', tab: 'quartermaster' });
+    const rich = hero(RP[12]!);
+    expect(nextGoals(rich, 'w').find((x) => x.id === 'quartermaster')?.text).toMatch(/^Intendant : .* est à ta portée \(grade \d+\)\.$/);
+  });
+});
+
+describe('the pilot', () => {
+  it('with the option, hands in the Marks; off, nothing', () => {
+    const g = withMarks(3);
+    autopilot(g, { quartermaster: true });
+    g.advance(100);
+    expect(itemCount(g.player, AB)).toBe(0);
+    const off = withMarks(3);
+    autopilot(off, {});
+    off.advance(100);
+    expect(itemCount(off.player, AB)).toBe(3);
   });
 });
