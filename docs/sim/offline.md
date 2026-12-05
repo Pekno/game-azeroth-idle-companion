@@ -58,3 +58,7 @@ Part of the simulation's docs (docs/sim.md).
 ## The calendar's missed nights (#7)
 
 `catchUp` ends with the real moment of the return: one `clock` command at `since + absent`, the cap or not, rolls over every calendar night of the whole absence (no raid starts in the catch-up: the pilot never sends `startRaid`). The slices' own clocks also open the window of an event they pass over, so the signed-up members are online in those slices (bounded by the 3 h). `OfflineReport.missed` lists the nights that went by unplayed (`MissedNight` with the raid's name; a weekly series once, with its count), and the return summary says one line each.
+
+## No battleground in the absence (#241)
+
+The catch-up starts no match (`offline.ts` never sets the pilot's `bg`) and `catchUpBlock` refuses mode `'bg'`. A save written mid-match holds no match and a `deserterMs` of 15 min: the 15 min run down on the road, and the return writes « Tu as quitté le champ de bataille : match perdu. Déserteur pendant … » once in the chat (`docs/ui/battleground.md`). While a hidden tab holds a match or its proposal, the timer plays it on (`inRun()`).
