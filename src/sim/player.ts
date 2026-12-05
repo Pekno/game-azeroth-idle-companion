@@ -22,7 +22,7 @@ import { buffItemOfAura, keptBuff } from './buffs.ts';
 import { keptForQuest } from './quest-items.ts';
 import { carriedCommission, commissionPlace, wornCommission } from './commission.ts';
 import { heldByConditions } from './loot-conditions.ts';
-import { isMark } from './honor.ts';
+import { isMark, itemRank, rankAllows, rankTitle } from './honor.ts';
 import { masteryOf } from './mastery.ts';
 import { achIndex, checkAch } from './achievements.ts';
 import { STAT_IDS, stat } from './stats.ts';
@@ -691,7 +691,7 @@ const autoLocked = (g: Game): readonly SlotKey[] => {
   return slot ? [slot] : [];
 };
 
-export const isUp = (g: Game, it: Item): boolean => (isBag(it) ? bagUp(g, it) : isUpgrade(g.player, it, g.content, undefined, autoLocked(g)) || fillsSlot(g.player, it, g.content));
+export const isUp = (g: Game, it: Item): boolean => (!rankAllows(g, it) ? false : isBag(it) ? bagUp(g, it) : isUpgrade(g.player, it, g.content, undefined, autoLocked(g)) || fillsSlot(g.player, it, g.content));
 /** Fit score gained by equipping it where it fits best (negative if worse), or null if the spec has no use for it or it can't be worn yet. */
 export const upGain = (g: Game, it: Item): number | null => (usable(g, it) || fillsSlot(g.player, it, g.content) ? (bestSlot(g.player, it, g.content)?.gain ?? null) : null);
 
@@ -850,6 +850,11 @@ export function equip(g: Game, it: Item, silent = false, into?: SlotKey): boolea
     }
     wearBag(g, it, silent);
     return true;
+  }
+  if (!rankAllows(g, it)) {
+    const side = raceById(g.content, p.race)?.faction === 'horde' ? 'horde' : 'alliance';
+    g.say(`Grade ${itemRank(g.content, it.id)} requis (${rankTitle(side, itemRank(g.content, it.id))}).`, 'red');
+    return false;
   }
   const at = bestSlot(p, it, g.content);
   if (!at) {
@@ -1019,6 +1024,7 @@ export function isJunk(g: Game, it: Item): boolean {
   if (keptForQuest(g, it)) return false;
   if (it.id && heldByConditions(g.content).has(it.id)) return false;
   if (isMark(g.content, it.id)) return false; // a Mark of Honor waits for the quartermaster's quests (#243)
+  if (!rankAllows(g, it)) return false; // a rank piece waits for the rank, never sold (#243)
   if (isBag(it)) return !bagUp(g, it);
   // A potion of a better tier than the one carried waits in the bag to take over the stack at the night (road.ts adoptPotions): never junk.
   if (it.kind === 'potion' && betterPotion(g, it)) return false;

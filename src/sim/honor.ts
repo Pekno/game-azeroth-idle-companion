@@ -193,3 +193,22 @@ export function settleWeek(g: Game, weekId: string): string[] {
   g.touch('honor', 'save', 'hud');
   return said;
 }
+
+/** The lowest rank a world item asks (`content.pvp.rankGoods`, the dump's requiredhonorrank less 4), per content; 0 for an item no quartermaster sells. */
+const ITEM_RANKS = new WeakMap<object, ReadonlyMap<string, number>>();
+export function itemRank(content: Content, itemId: string | undefined): number {
+  if (!itemId) return 0;
+  let m = ITEM_RANKS.get(content);
+  if (!m) {
+    const built = new Map<string, number>();
+    for (const rg of content.pvp?.rankGoods ?? []) built.set(rg.item, Math.min(built.get(rg.item) ?? Infinity, rg.rank));
+    ITEM_RANKS.set(content, (m = built));
+  }
+  return m.get(itemId) ?? 0;
+}
+
+/**
+ * Whether the hero's rank lets them put the item on: the CURRENT rank is asked at each equip (planner's recall of CMaNGOS's Player::CanUseItem, not re-read
+ * from the source: if it asks the highest rank, compare with `player.honor.best` instead). A piece already worn is never taken off by a lost rank.
+ */
+export const rankAllows = (g: Pick<Game, 'content' | 'player'>, it: { id?: string }): boolean => heroRank(g.player) >= itemRank(g.content, it.id);
