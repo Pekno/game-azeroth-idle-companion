@@ -1,0 +1,150 @@
+import { zoneMapNative } from '../assets/zone-maps.ts';
+import { matchView } from '../sim/bg/engine.ts';
+import { fmtT } from '../sim/text.ts';
+import { classColor } from '../content/index.ts';
+import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, type BgMapBase, type BgMapDot } from './bg-model.ts';
+import { xButton } from './frame.ts';
+import { $, esc, pvpIcon } from './kit.ts';
+import { onScreenResize, screenW } from './screen.ts';
+import type { App } from './types.ts';
+
+/*
+ * The battleground's map window (#241): a top view of the match, on the zone's own picture cropped to the bases: each living player a dot
+ * in its side's colour, each base its holder's emblem with who stands there. It is its own element, like `#wProfile` (not a `WinId` of
+ * `ui.win`), so the bag or the character sheet open beside it. It opens by itself at the match's start and closes at its end or by its ×.
+ */
+
+const WIN_W = 400;
+/** Distance kept from the screen's right edge. */
+const MARGIN = 4;
+
+/** The dots by name, kept between renders so a CSS transition smooths each move. */
+const dotEls = new Map<string, HTMLElement>();
+let baseHtml = '';
+let built = false;
+
+export const bgMapOpen = (app: App): boolean => app.ui.bgMap;
+
+/** Where the window goes: the CSS's `left: calc(50% - 36px)`, pulled left when the screen is too narrow for it. */
+function place(el: HTMLElement): void {
+  const left = Math.max(0, Math.min(Math.round(screenW() / 2 - 36), screenW() - WIN_W - MARGIN));
+  el.style.left = `${left}px`;
+}
+
+const shell = (): string =>
+  `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
+  `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><div class="bmbases"></div></div>`;
+
+const baseHTML = (b: BgMapBase, hero: string): string => {
+  const ring = b.emblem ? pvpIcon(b.emblem, 22, b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
+  const count = `<span class="bmn"><span class="${hero}">${b.mine}</span> – <span class="${hero === 'alliance' ? 'horde' : 'alliance'}">${b.theirs}</span></span>`;
+  const bar = b.bar ? `<span class="bmbar"><i class="${b.bar.side}" style="width:${Math.round(b.bar.share * 100)}%"></i></span><span class="bmtime ${b.bar.side}">${esc(b.bar.text)}</span>` : '';
+  return (
+    `<div class="bmbase${b.ordered ? ' ord' : ''}" data-base="${esc(b.id)}" style="left:${b.x}px;top:${b.y}px">` +
+    `<span class="bmem">${ring}</span><span class="bml"><span class="bmname">${esc(b.name)}</span>${count}${bar}` +
+    (b.grave ? `<span class="bmgy">${esc(b.grave)}</span>` : '') +
+    `</span></div>`
+  );
+};
+
+const startHTML = (s: { id: string; side: string; x: number; y: number; grave: string | null }): string =>
+  `<div class="bmstart" data-start="${esc(s.id)}" style="left:${s.x}px;top:${s.y}px"><span class="bmem">${pvpIcon(s.side, 18)}</span>` +
+  (s.grave ? `<span class="bml"><span class="bmgy">${esc(s.grave)}</span></span>` : '') +
+  `</div>`;
+
+function syncDots(layer: HTMLElement, dots: BgMapDot[], app: App): void {
+  const names = new Set(dots.map((d) => d.name));
+  for (const [name, el] of dotEls) {
+    if (names.has(name)) continue;
+    el.remove();
+    dotEls.delete(name);
+  }
+  for (const d of dots) {
+    let el = dotEls.get(d.name);
+    if (!el) {
+      el = document.createElement('i');
+      layer.appendChild(el);
+      dotEls.set(d.name, el);
+    }
+    el.className = `bmdot ${d.team}${d.me ? ' me' : ''}${d.guild ? ' gld' : ''}`;
+    el.style.left = `${d.x}px`;
+    el.style.top = `${d.y}px`;
+    el.title = d.me ? d.name : `${d.name} · ${d.cls}`;
+    el.style.setProperty('--cc', classColor(app.game.content, d.cls));
+  }
+}
+
+/** Draws the window from the match: the shell once, then the title, the picture, the dots and the bases when they change. */
+export function renderBgMap(app: App): void {
+  const el = $('wBg');
+  const g = app.game;
+  if (!app.ui.bgMap || g.mode !== 'bg' || !g.match) {
+    if (!el.hidden) closeBgMap(app);
+    return;
+  }
+  const view = matchView(g.match);
+  if (!built) {
+    el.innerHTML = shell();
+    built = true;
+    dotEls.clear();
+    baseHtml = '';
+  }
+  el.hidden = false;
+  place(el);
+  el.querySelector<HTMLElement>('.bmt')!.textContent = `${g.match.def.name} · ${fmtT(view.time)}`;
+  const box = el.querySelector<HTMLElement>('.bmbox')!;
+  const crop = BG_MAP_CROP[view.bg];
+  if (!crop) throw new Error(`No map crop for the battleground "${view.bg}"`);
+  const pic = el.querySelector<HTMLElement>('.bmpic')!;
+  const img = zoneMapNative(`zoneMap:${g.match.def.area}`, () => renderBgMap(app));
+  if (img && !pic.dataset.src) {
+    const [l, t, r, b] = crop;
+    const w = BG_MAP_BOX.w / (r - l);
+    const h = BG_MAP_BOX.h / (b - t);
+    pic.dataset.src = img.src;
+    pic.style.backgroundImage = `url("${img.src}")`;
+    pic.style.backgroundSize = `${w}px ${h}px`;
+    pic.style.backgroundPosition = `${-l * w}px ${-t * h}px`;
+  }
+  const model = bgMapModel(view);
+  syncDots(box.querySelector<HTMLElement>('.bmdots')!, model.dots, app);
+  const html = model.bases.map((b) => baseHTML(b, view.hero)).join('') + model.starts.map(startHTML).join('');
+  if (html !== baseHtml) {
+    box.querySelector<HTMLElement>('.bmbases')!.innerHTML = html;
+    baseHtml = html;
+  }
+}
+
+/** Opens the window (at a match's start, or from the map's key). */
+export function openBgMap(app: App): void {
+  if (app.game.mode !== 'bg' || !app.game.match) return;
+  app.ui.bgMap = true;
+  renderBgMap(app);
+}
+
+/** Closes the window. */
+export function closeBgMap(app: App): void {
+  app.ui.bgMap = false;
+  const el = $('wBg');
+  el.hidden = true;
+  el.innerHTML = '';
+  built = false;
+  baseHtml = '';
+  dotEls.clear();
+}
+
+/** The map's key, the micro-button and the minimap's click toggle the window in a match. */
+export function toggleBgMap(app: App): void {
+  if (app.ui.bgMap) closeBgMap(app);
+  else openBgMap(app);
+}
+
+/** The × closes the window; it stays inside the screen when the screen resizes. */
+export function bindBgMap(app: App): void {
+  $('wBg').addEventListener('click', (e) => {
+    if ((e.target as Element).closest('[data-bgmap-close]')) closeBgMap(app);
+  });
+  onScreenResize(() => {
+    if (app.ui.bgMap) place($('wBg'));
+  });
+}

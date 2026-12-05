@@ -10,3 +10,31 @@
 .bgsl{height:13px}
 .bgsl img{vertical-align:-2px}
 .bgsl.prep{color:#ffd100}
+/* the map window (ui/bg-map.ts): the dialog border of #wProfile, 400 wide, over the scene right of the fight */
+#wBg{left:calc(50% - 36px);top:48px;z-index:19;box-sizing:border-box;width:400px;padding:3px 3px 4px;border:var(--tip-in) solid transparent;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:var(--menubg) padding-box;image-rendering:pixelated;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+#wBg .bmh{position:relative;display:flex;align-items:center;justify-content:center;height:22px;font-size:14px;color:#ffd100;text-shadow:0 1px 0 #000}
+#wBg .bmx{position:absolute;right:0;top:0}
+#wBg .bmbox{position:relative;overflow:hidden;margin:2px auto 0;background:#1a1812}
+#wBg .bmpic,#wBg .bmdots,#wBg .bmbases{position:absolute;inset:0}
+#wBg .bmpic{background-repeat:no-repeat;image-rendering:auto}
+#wBg .bmdots,#wBg .bmbases{pointer-events:none}
+#wBg .bmdot{position:absolute;width:7px;height:7px;margin:-3px 0 0 -3px;border-radius:50%;box-sizing:border-box;border:1px solid #000;transition:left 1s linear,top 1s linear}
+#wBg .bmdot.alliance{background:#2a8cff}
+#wBg .bmdot.horde{background:#ff2a1a}
+#wBg .bmdot.gld{box-shadow:0 0 0 2px #4cc75a}
+#wBg .bmdot.me{width:11px;height:11px;margin:-5px 0 0 -5px;background:#ffd100;box-shadow:0 0 0 1px #000}
+#wBg .bmbase,#wBg .bmstart{position:absolute;width:0;height:0}
+#wBg .bmem{position:absolute;left:-12px;top:-12px;width:24px;height:24px;display:flex;align-items:center;justify-content:center}
+#wBg .bmneutral{width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:3px solid #9a9a9a;background:rgba(0,0,0,.35)}
+#wBg .bmpulse{animation:bgpulse 1s ease-in-out infinite}
+@keyframes bgpulse{50%{transform:scale(1.25);filter:brightness(1.5)}}
+#wBg .bmbase.ord .bmem{border-radius:50%;box-shadow:0 0 0 2px #ffd100}
+#wBg .bml{position:absolute;left:0;top:13px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;min-width:76px;white-space:nowrap;font-size:11px;line-height:12px;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #000}
+#wBg .bmstart .bml{top:11px}
+#wBg .bmn .alliance,#wBg .bmtime.alliance{color:#6db3ff}
+#wBg .bmn .horde,#wBg .bmtime.horde{color:#ff6a5a}
+#wBg .bmbar{display:block;width:60px;height:4px;margin-top:1px;background:rgba(0,0,0,.7);border:1px solid #000;box-sizing:content-box}
+#wBg .bmbar i{display:block;height:100%}
+#wBg .bmbar i.alliance{background:#2a8cff}
+#wBg .bmbar i.horde{background:#ff2a1a}
+#wBg .bmgy{color:#e8e8e8}

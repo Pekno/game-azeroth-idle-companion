@@ -194,3 +194,110 @@ export function bgHeroLine(view: MatchView): string {
 export function bgTrackerLines(view: MatchView, name: string): { title: string; order: string; hero: string } {
   return { title: `${name} · ${fmtT(view.time)}`, order: bgOrderLine(view), hero: bgHeroLine(view) };
 }
+
+/* ---------- the map window (ui/bg-map.ts) ---------- */
+
+/** The picture's box in the window, in pixels. */
+export const BG_MAP_BOX = { w: 384, h: 278 } as const;
+/** The part of each battleground's picture the box shows: [left, top, right, bottom] as fractions of the picture (the bases and the two starts sit in it, or just outside: `bgMapPoint` clamps). */
+export const BG_MAP_CROP: Record<string, readonly [number, number, number, number]> = { 'bg:3': [0.22, 0.1, 0.78, 0.71] };
+/** How far from the box's edge a point is kept, in pixels. */
+const MAP_EDGE = 8;
+
+/** A `map` fraction of the picture as pixels of the box, clamped inside it. */
+export function bgMapPoint(crop: readonly [number, number, number, number], map: readonly [number, number]): [number, number] {
+  const [l, t, r, b] = crop;
+  const x = ((map[0] - l) / (r - l)) * BG_MAP_BOX.w;
+  const y = ((map[1] - t) / (b - t)) * BG_MAP_BOX.h;
+  const clamp = (v: number, max: number): number => Math.round(Math.min(max - MAP_EDGE, Math.max(MAP_EDGE, v)));
+  return [clamp(x, BG_MAP_BOX.w), clamp(y, BG_MAP_BOX.h)];
+}
+
+/** A base on the map window. */
+export interface BgMapBase {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  /** The emblem shown: the assaulter's while assaulted, else the holder's, null while neutral and quiet. */
+  emblem: PvpSide | null;
+  holder: PvpSide | null;
+  assault: PvpSide | null;
+  /** Living players of the hero's side there, then the enemy's. */
+  mine: number;
+  theirs: number;
+  /** The assault's countdown: the share of its time left (0..1) and its text, or null. */
+  bar: { share: number; text: string; side: PvpSide } | null;
+  /** The ✝ line (hero's side's dead waiting for this graveyard), or null. */
+  grave: string | null;
+  ordered: boolean;
+}
+
+/** A side's start on the map window. */
+export interface BgMapStart {
+  id: string;
+  side: PvpSide;
+  x: number;
+  y: number;
+  grave: string | null;
+}
+
+/** A living player's dot. */
+export interface BgMapDot {
+  name: string;
+  team: PvpSide;
+  cls: string;
+  me: boolean;
+  guild: boolean;
+  x: number;
+  y: number;
+}
+
+/** Radius, in pixels, of the circle players at one spot are spread on. */
+const SPREAD = 9;
+
+/** Everything the map window draws, from the match's view. */
+export function bgMapModel(view: MatchView): { bases: BgMapBase[]; starts: BgMapStart[]; dots: BgMapDot[] } {
+  const crop = BG_MAP_CROP[view.bg];
+  if (!crop) throw new Error(`No map crop for the battleground "${view.bg}"`);
+  const foes: PvpSide = view.hero === 'alliance' ? 'horde' : 'alliance';
+  const here = (id: string, team: PvpSide): number =>
+    view.players.filter((p) => p.team === team && p.place === id && (p.state === 'idle' || p.state === 'fight')).length;
+  const grave = (id: string): string | null => {
+    const n = view.players.filter((p) => p.state === 'dead' && p.team === view.hero && p.rise === id).length;
+    return n > 0 ? `✝ ${n} · ${fmtT(view.nextWave)}` : null;
+  };
+  const contest = CONFIG.bg.arathi.contestMs;
+  const bases: BgMapBase[] = [];
+  const starts: BgMapStart[] = [];
+  for (const p of view.places) {
+    const [x, y] = bgMapPoint(crop, p.map);
+    if (p.kind === 'start') {
+      starts.push({ id: p.id, side: p.id.endsWith('horde') ? 'horde' : 'alliance', x, y, grave: grave(p.id) });
+      continue;
+    }
+    const b = view.bases.find((q) => q.place === p.id);
+    const holder = b?.holder ?? null;
+    const assault = b?.assault ?? null;
+    bases.push({
+      id: p.id, name: p.name, x, y, holder, assault,
+      emblem: assault ?? holder,
+      mine: here(p.id, view.hero), theirs: here(p.id, foes),
+      bar: assault && b ? { share: Math.max(0, Math.min(1, b.left / contest)), text: fmtT(b.left), side: assault } : null,
+      grave: grave(p.id),
+      ordered: view.order?.place === p.id,
+    });
+  }
+  const alive = view.players.filter((p) => p.state !== 'dead');
+  const key = (pos: readonly [number, number]): string => `${pos[0].toFixed(4)},${pos[1].toFixed(4)}`;
+  const groups = new Map<string, number>();
+  for (const p of alive) groups.set(key(p.pos), (groups.get(key(p.pos)) ?? 0) + 1);
+  const dots = alive.map((p): BgMapDot => {
+    const [x, y] = bgMapPoint(crop, p.pos);
+    // Players at one spot sit on a small circle, each at the angle its slot gives (the golden angle: neighbours never stack).
+    const a = p.slot * 2.399963;
+    const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
+    return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
+  });
+  return { bases, starts, dots };
+}
