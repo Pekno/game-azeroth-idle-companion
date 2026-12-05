@@ -33,7 +33,7 @@ import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop,
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
 import { bgOrder } from './bg/hero.ts';
-import { bgLeave, bgQueue, bgQuit } from './bg/queue.ts';
+import { bgAccept, bgLeave, bgQueue, bgQuit } from './bg/queue.ts';
 import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 import { setWishFirst, unwish, wish } from './wishlist.ts';
@@ -70,6 +70,8 @@ export type Command =
   | { type: 'bgQueue'; bg: string }
   /** Leave the battleground's queue. */
   | { type: 'bgLeave' }
+  /** Accept the battleground's proposal (false when there is none). */
+  | { type: 'bgAccept' }
   /** Leave the match under way: a deserter for 15 min, the match lost. */
   | { type: 'bgQuit' }
   /** « Équiper » an item of the bag; with `slot`, the item was dropped on that slot of the doll and goes there if it can. */
@@ -315,6 +317,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'bgOrder': return bgOrder(g, c.place);
     case 'bgQueue': return bgQueue(g, c.bg);
     case 'bgLeave': return bgLeave(g);
+    case 'bgAccept': return bgAccept(g);
     case 'bgQuit': return bgQuit(g);
     case 'equip': return equipAt(g, c.bagIndex, DOLL_SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined);
     case 'unequip': return unequip(g, c.slot, c.cell);

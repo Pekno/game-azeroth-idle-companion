@@ -84,6 +84,10 @@ export type SimEvent =
   | { type: 'discover'; zone: string; area: string }
   /** A battleground match began (sim/bg/): the hero is in its preparation. */
   | { type: 'bgStart'; bg: string }
+  /** The battleground's wait is over: a proposal stands (`auto`: accepted by the setting). */
+  | { type: 'bgProposal'; bg: string; auto: boolean }
+  /** The proposal was left (`expired: false`) or ran out (`true`); no deserter. */
+  | { type: 'bgDeclined'; bg: string; expired: boolean }
   /** The gates opened: the match is on. */
   | { type: 'bgGates'; bg: string }
   /** A side began to assault a base (`place`: its id), for `side`. */
