@@ -23,3 +23,5 @@ Unit tests moved only because the peers changed (each passes on the commit befor
 
 - Step 6: the faction's six rations and bandages (Highlander's / Defiler's Field, Iron and Enriched Ration, Silk, Mageweave and Runecloth Bandage; 12 of the 134 goods of the two Arathi Basin factions) are not sold: the game has no buff for them. The lots are 1 (`CONFIG.reputation.lots` holds none for them, and no document gives the dump's BuyCount).
 - Step 5: honor on the Marks' quests is not paid (the dump holds none for them); a non-repeatable quest is handed in once.
+- Step 4: the rank rule (the current rank asked at each equip) was not re-read from CMaNGOS's `Player::CanUseItem`; if it asks the highest rank, `rankAllows` compares with `honor.best` instead (one line).
+- Step 2: a Mark lost to a full bag is left with an orange line (Classic mails it; the game has no mail).

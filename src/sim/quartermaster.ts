@@ -38,7 +38,8 @@ export function rankShop(g: Game): RankRow[] {
   const side = heroSide(g);
   const seen = new Set<string>();
   const out: RankRow[] = [];
-  for (const good of g.content.pvp?.rankGoods ?? []) {
+  // The lowest rank of an item first, as `itemRank` reads it.
+  for (const good of [...(g.content.pvp?.rankGoods ?? [])].sort((a, b) => a.rank - b.rank)) {
     const item = g.content.items[good.item];
     if (good.side !== side || seen.has(good.item) || !item?.slot) continue;
     if (!canWear(item, g.content, g.player.cls, CONFIG.levels.max, g.player.talents)) continue;
@@ -89,11 +90,14 @@ export function markTurnIns(g: Game): PvpTurnIn[] {
   const lv = g.player.level;
   const seen = new Set<string>();
   const out: PvpTurnIn[] = [];
-  for (const t of g.content.pvp?.turnIns ?? []) {
+  const all = g.content.pvp?.turnIns ?? [];
+  // A done offer stays done through its copies: the keys of what `marksDone` holds are skipped too.
+  const done = new Set(all.filter((t) => !t.repeatable && g.player.marksDone.includes(t.id)).map(sameOffer));
+  for (const t of all) {
     if (t.side !== side || lv < t.minLevel || (t.maxLevel !== undefined && lv > t.maxLevel)) continue;
     if (!t.items.length || !t.items.every((i) => isMark(g.content, i.item))) continue;
-    if (!t.repeatable && g.player.marksDone.includes(t.id)) continue;
     const key = sameOffer(t);
+    if (!t.repeatable && (g.player.marksDone.includes(t.id) || done.has(key))) continue;
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(t);

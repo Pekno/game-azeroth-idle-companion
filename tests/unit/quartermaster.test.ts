@@ -5,7 +5,8 @@ import { equipMember } from '../../src/sim/guild.ts';
 import { bgFactionHere, bgGoodBlock, bgGoods, buyBgGood, buyRank, markBlock, markHeld, markPays, markTurnIn, markTurnIns, quartermasterNews, rankBlock, rankShop } from '../../src/sim/quartermaster.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { CONTENT, game } from './helpers/content.ts';
+import { CONTENT, cloneContent, game, saveWith } from './helpers/content.ts';
+import { Game } from '../../src/sim/game.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { nextGoals } from '../../src/sim/goals.ts';
@@ -166,6 +167,15 @@ describe('markTurnIn', () => {
     expect(factionPoints(g, 'faction:509') - before).toBe(markPays(g, markTurnIns(g).find((t) => t.id === AGAIN)!)[0]!.points * 3);
     expect(markTurnIn(g, AGAIN, 1)).toBe(0);
     expect(markBlock(g, AGAIN)).toBe('Il te manque 3 marques.');
+  });
+
+  it('a non-repeatable offer handed in is gone through its dump copies too', () => {
+    const content = cloneContent();
+    const a = content.pvp!.turnIns.find((t) => t.id === ONCE)!;
+    content.pvp!.turnIns.push({ ...a, id: 'pvpturnin:copy' });
+    const g = new Game({ seed: 3, content, save: saveWith({ cls: 'Guerrier', level: 60 }) });
+    g.player.marksDone.push(ONCE);
+    expect(markTurnIns(g).map((t) => t.id)).not.toContain('pvpturnin:copy');
   });
 
   it('a non-repeatable one is handed in once, pays its money, and stays gone after a reload', () => {

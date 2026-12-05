@@ -6,7 +6,7 @@ import { equipMember } from '../../src/sim/guild.ts';
 import { instantiate } from '../../src/sim/loot-table.ts';
 import { gearScoreOf } from '../../src/sim/mate-gear.ts';
 import { classRoles, heroKit, playableClasses, soloStyle } from '../../src/sim/hero.ts';
-import { canWear, fitScore, gearScore, isUpgrade, makeItem, roleFit, valueFit, wants } from '../../src/sim/items.ts';
+import { canWear, fitScore, gearScore, isUpgrade, makeItem, peerGroup, peersOf, roleFit, valueFit, wants } from '../../src/sim/items.ts';
 import { choose, rollsStep, spawnRoll, type RollPlan } from '../../src/sim/loot.ts';
 import { companionMate, guildMate, meMate, newMember } from '../../src/sim/members.ts';
 import { addBag, isJunk, mateGot, mateWants, usable } from '../../src/sim/player.ts';
@@ -278,7 +278,7 @@ describe('the spec', () => {
 
 describe('the PvP gear in the peers (#243)', () => {
   // A rank good and a faction good are valued against their slot's peers, the other goods among them: a fit that is neither zero nor beyond the best of its kind.
-  const wearable = (ids: string[]) => ids.map((id) => CONTENT.items[id]).find((it) => it?.slot && canWear(it, CONTENT, 'Guerrier', 60, undefined) && valueFit(it, CONTENT, 'Guerrier', 'dps', 60) > 0);
+  const wearable = (ids: string[]) => ids.map((id) => CONTENT.items[id]).find((it) => it?.slot && it.quality !== 'white' && canWear(it, CONTENT, 'Guerrier', 60, undefined) && valueFit(it, CONTENT, 'Guerrier', 'dps', 60) > 0);
   const inRange = (it: Item) => {
     const f = valueFit(it, CONTENT, 'Guerrier', 'dps', 60);
     expect(f).toBeLessThanOrEqual(1);
@@ -288,10 +288,12 @@ describe('the PvP gear in the peers (#243)', () => {
     const it = wearable((CONTENT.pvp?.rankGoods ?? []).map((g) => g.item));
     expect(it).toBeTruthy();
     inRange(it!);
+    expect(peersOf(CONTENT).get(peerGroup(it!))).toContain(it);
   });
   it('a faction good has a fit within the peers', () => {
     const it = wearable(Object.values(CONTENT.pvp?.factions ?? {}).flatMap((f) => f.goods.map((g) => g.item)));
     expect(it).toBeTruthy();
     inRange(it!);
+    expect(peersOf(CONTENT).get(peerGroup(it!))).toContain(it);
   });
 });
