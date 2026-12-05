@@ -1,0 +1,262 @@
+import { classColor, zoneById } from '../content/index.ts';
+import { achSparkle } from './ach-fx.ts';
+import { dingWhite } from './ding-fx.ts';
+import { nearDrawables, drawScene } from './scene.ts';
+import { recordsSince } from '../sim/combat-log.ts';
+import { CONFIG } from '../sim/config.ts';
+import type { Game } from '../sim/game.ts';
+import { fightTotems, handOf } from './slots.ts';
+import { closed, shooter } from '../sim/combat/index.ts';
+import { barViewOf } from '../sim/bar-cells.ts';
+import { bgHero } from '../sim/bg/view.ts';
+import type { BgFight, BgScene } from '../sim/bg/types.ts';
+import { meMate } from '../sim/members.ts';
+import { memberHidden } from '../sim/trainer.ts';
+import type { Mate } from '../sim/types.ts';
+import { actFrame, drawActor, enemyFormOf, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
+import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
+import { frameByDistance } from './clock.ts';
+import { Choreo, pvpMode, type FightIn, type Fighter } from './combat.ts';
+import { drawFoe, foeBox, foeHeight } from './monsters.ts';
+import { H, W, type Ctx2D } from './pixel.ts';
+import { foeSpots } from './road-pack.ts';
+import { monsterClip } from './sheet.ts';
+import { strideOf, ROAD_SPEED, STRIDE_PX } from './walk.ts';
+import { ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X } from './stage.ts';
+import { drawPlanted } from './totem-fx.ts';
+import { enemyLurks, FORM_POSE, foeShadow, formDeadFrame, formFrame, formTop, frameOf, morphLook, nameOf, petFrame, petTop, pvpFoes, pvpSpecs, shadow, type PvpFight, type ZoneView } from './zone-scene.ts';
+
+/*
+ * A battleground's match in side view, on the model of the dungeon's arena (render/arena.ts): the backdrop is a zone's scene (BG_SCENE, the
+ * zone the battleground sits in, whose flora set paints the ground, the sky and the near grass); the hero's fight (sim/bg/view.ts bgHero) is the
+ * engine's own, played by the choreography from the game's ring; out of a fight the hero stands alone, walks with the ground going by, or lies
+ * with the colours drained. The map window (ui/bg-map.ts) is the match's other view: this scene is never the whole match.
+ */
+
+/** The zone whose scene a battleground is drawn on (by the battleground's id): Arathi Basin sits in the Arathi Highlands. */
+export const BG_SCENE: Record<string, string> = { 'bg:3': 'zone:45' };
+
+const FLOOR = ARENA_FLOOR;
+/** The arena's feet for its five slots, the front one first (render/arena.ts). */
+const FEET = [FLOOR, FLOOR - 4, FLOOR + 3, FLOOR - 2, FLOOR + 2];
+/** How far in front of its owner a pet stands, and its line (render/arena.ts). */
+const PET_AHEAD = 13;
+const PET_FEET = FLOOR + 6;
+/** The enemy players' reach in melee (px), as a zone's PvP fight has it. */
+const PVP_REACH = 15;
+/** The hero's slot when he is out of a fight: the arena's front one. */
+const ALONE = 0;
+
+/** What the enemy players' drawing reads of a scene, made once a scene (its key is the object that is new each time a seat changes). */
+const fights = new WeakMap<BgScene, PvpFight>();
+const pvpOf = (fight: BgFight, scene: BgScene): PvpFight => {
+  let hit = fights.get(scene);
+  if (!hit) fights.set(scene, (hit = { pvp: scene.pvp, foeIds: scene.foeIds, combat: fight.combat }));
+  return hit;
+};
+
+/** Each scene's first frame is read from the ring's end: the records before it were played by the scene it replaces. */
+const started = new WeakMap<object, number>();
+
+/** The hero's side in their slots: a partner tank in front, then the hero, then the others, each pet in front of its owner. */
+function lineUp(scene: BgScene): Mate[] {
+  const rank = (m: Mate) => (m.role === 'tank' && !m.me ? 0 : m.me ? 1 : 2);
+  const mates = [...scene.units.values()].filter((m) => !m.pet).sort((a, b) => rank(a) - rank(b));
+  const line: Mate[] = [...mates];
+  for (const pet of scene.units.values()) {
+    if (!pet.pet) continue;
+    const at = line.findIndex((m) => m.name === pet.owner);
+    if (at >= 0) line.splice(at, 0, pet);
+  }
+  return line;
+}
+
+/** The slot of a member of the line: the members in the arena's, a pet in the gap in front of its owner. */
+function slotOf(game: Game, line: readonly Mate[], m: Mate): readonly [number, number] {
+  const members = line.filter((x) => !x.pet);
+  const owner = m.pet ? members.find((o) => o.name === m.owner) : m;
+  const k = Math.max(0, owner ? members.indexOf(owner) : 0);
+  const x = ARENA_HOME[k] ?? ARENA_HOME[ARENA_HOME.length - 1] - 26 * (k - ARENA_HOME.length + 1);
+  const feet = FEET[k] ?? FLOOR;
+  return m.pet ? [x + (m.creature && isCaster(game, m) ? -PET_AHEAD : PET_AHEAD), PET_FEET] : [x, feet];
+}
+const isCaster = (game: Game, m: Mate): boolean => !!m.creature && handOf(game, m) !== undefined;
+
+/**
+ * (Exported for its test.) The hero's fight as the choreography reads it: the scene's seated units in the arena's slots, the enemy players
+ * where a zone's PvP fight has them, the records the game's ring holds since the scene's first frame. `party` is the hero's side as drawn.
+ */
+export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo): { fin: FightIn; party: Fighter[]; pf: PvpFight } {
+  const pf = pvpOf(fight, scene);
+  const comb = game.combat;
+  const unitOf = new Map<Mate, string>([...scene.units].map(([id, m]) => [m, id] as const));
+  const line = lineUp(scene);
+  const party: Fighter[] = line.map((m) => {
+    const u = fight.combat.units.get(unitOf.get(m) ?? '');
+    const close = !!u && shooter(u) && closed(fight.combat, u);
+    const [home, feet] = slotOf(game, line, m);
+    return { mate: m, spec: fightSpec(game, m, close, m.pet ? undefined : m.role), home, feet, spells: [], hand: handOf(game, m) };
+  });
+  // The places of the enemies, a pack's, where `pvpFoes` draws them.
+  const places = foeSpots(ARENA_PACK_X - 10, { elite: false, mobs: scene.pvp.length });
+  const specs = pvpSpecs(game, pf);
+  if (!started.has(scene.key)) started.set(scene.key, comb.seq);
+  const from = c.follows(scene.key) ? c.seq : started.get(scene.key)!;
+  const cells = barViewOf(game).cells;
+  const spells = game.content.spells;
+  const fin: FightIn = {
+    id: scene.key,
+    t: fight.t,
+    after: 0,
+    party,
+    foes: places,
+    records: recordsSince(comb, from),
+    seq: comb.seq,
+    units: scene.units,
+    totems: fightTotems(fight.combat, scene.units, party, new Map(scene.foeIds.map((id, i) => [id, places[i]] as const))).spots,
+    lurks: (i) => enemyLurks(pf, i),
+    foeUnits: new Map(scene.foeIds.map((id, i) => [id, i] as const)),
+    hp: (id) => {
+      const u = fight.combat.units.get(id);
+      return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
+    },
+    spell: (id) => spells[id],
+    slotOf: (id) => {
+      const l = spells[id]?.line;
+      const i = l ? cells.findIndex((x) => x.line.line === l) : -1;
+      return i >= 0 ? i : null;
+    },
+    leeroy: null,
+    afk: null,
+    big: false,
+    reach: PVP_REACH,
+    height: (i) => {
+      const e = scene.pvp[i];
+      const form = e ? enemyFormOf(game, e) : null;
+      if (form) return foeHeight(form);
+      const s = specs[i];
+      return s ? -headTop(s, 0) : undefined;
+    },
+    victim: (id) => fight.combat.units.get(id)?.target ?? null,
+    closeMs: CONFIG.combat.closeMs,
+    morph: morphLook(game),
+    mode: (id) => {
+      const u = fight.combat.units.get(id);
+      return u ? pvpMode(fight.combat, u) : null;
+    },
+  };
+  return { fin, party, pf };
+}
+
+/** The road the hero has walked in this match (px): it only grows while he walks, so the ground stands still when he does. */
+const roads = new WeakMap<object, { px: number; at: number }>();
+
+function roadOf(match: object, time: number, walking: boolean): number {
+  let r = roads.get(match);
+  if (!r) roads.set(match, (r = { px: 0, at: time }));
+  if (walking && time > r.at) r.px += (time - r.at) * ROAD_SPEED;
+  r.at = time;
+  return r.px;
+}
+
+/** Draws the match's scene and fills `v.plates`, `v.impacts` and `v.presses` as the zone's and the arena's do. */
+export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
+  v.plates.length = 0;
+  v.impacts.length = 0;
+  v.presses.length = 0;
+  const h = bgHero(game);
+  if (!h) throw new Error('drawBg is called in a match only');
+  const zoneId = BG_SCENE[game.match!.def.id];
+  if (!zoneId || !zoneById(game.content, zoneId)) throw new Error(`The battleground ${game.match!.def.id} has no zone to draw its scene on (render/bg-scene.ts BG_SCENE)`);
+  v.fx.begin(now, 'arena');
+  v.totems.begin(now, 'arena');
+  const match = game.match!;
+  const walking = !h.scene && h.me.state === 'walk';
+  const road = roadOf(match, match.time, walking);
+  drawScene(g, zoneId, now, road, undefined, v.fx.time);
+
+  let party: Fighter[];
+  let frame = null as ReturnType<Choreo['step']> | null;
+  let fin: FightIn | null = null;
+  if (h.scene && h.fight) {
+    ({ fin, party } = bgFightIn(game, h.fight, h.scene, v.choreo));
+    frame = v.choreo.step(fin);
+    v.impacts.push(...frame.impacts);
+    v.presses.push(...frame.presses);
+  } else {
+    // Alone: the hero's own Mate (the group stays what it was on the road), in the front slot.
+    const me = game.group.find((m) => m.me) ?? meMate(game, game.hero.role);
+    const [home, feet] = [ARENA_HOME[ALONE], FEET[ALONE]];
+    party = [{ mate: me, spec: fightSpec(game, me, false, me.role), home, feet, spells: [] }];
+    v.choreo.idle();
+  }
+  v.fx.step(frame, party);
+
+  const dead = !h.scene && h.me.state === 'dead';
+  const list: Array<{ feet: number; draw: () => void }> = [];
+  for (const d of nearDrawables(zoneId, road)) list.push({ feet: d.feet, draw: () => d.draw(g) });
+  party.forEach((p, k) => {
+    const m = p.mate;
+    const act = frame?.acts.get(m);
+    const fallen = dead && m.me ? true : act?.pose === 'lying';
+    const x = Math.round(fallen ? p.home : (act?.x ?? p.home));
+    const hidden = !fallen && !!frame && memberHidden(game, m) && !frame.seen?.has(m);
+    const sheep = !fallen && act?.morph !== undefined ? { display: act.morph } : null;
+    // A druid keeps their beast's form out of a fight too, as on the road.
+    const form = sheep ?? (m.pet || !fallen ? formOf(game, m, m.role) : null);
+    let pose: Pose = fallen ? 'lying' : (act?.pose ?? 'ready');
+    // Out of a fight: walking along the ground, or standing (the preparation, a wait at a base).
+    if (!act && !fallen) pose = walking ? 'walk' : 'idle';
+    const down = act?.pose === 'lying' ? act : undefined;
+    const fr = fallen ? (form ? formDeadFrame(form, down) : down ? actFrame(p.spec, down) : LYING_HELD)
+      : !act ? (walking ? (form ? frameByDistance(road, monsterClip(form.display, 'walk').px || STRIDE_PX, k) : frameByDistance(road, strideOf(p.spec.sheet), k, POSE_FRAMES.walk)) : 0)
+        : (m.pet || sheep) && form ? petFrame(form, act, now, k) : form ? formFrame(form, act, act.frame ?? 0) : actFrame(p.spec, act);
+    const veil = fallen ? undefined : frame?.veils?.get(m);
+    const worn: Tint = act?.tint ?? 'none';
+    const tint: Tint = veil?.shadow && worn === 'none' ? 'shadow' : worn;
+    if (m.me && !fallen) v.fx.levelUp(v.ding, x, p.feet);
+    if (fallen && frame?.rezzing.includes(m)) v.fx.rez(m.name, p.home, p.feet);
+    list.push({
+      feet: p.feet,
+      draw: () => {
+        if (form && !foeBox(form)) return;
+        shadow(g, x, p.feet, form ? foeShadow(form) : 12);
+        if (hidden) g.globalAlpha = HIDDEN_ALPHA;
+        if (veil) g.globalAlpha = Math.min(g.globalAlpha, veil.alpha);
+        const left = !fallen && !!act?.left;
+        if (form) drawFoe(g, form, FORM_POSE[pose] ?? 'idle', fr, x, p.feet, { tint: fin && fin.t < 160 && !m.pet && !hidden ? 'white' : tint, right: !left, lit: v.hover === m.name });
+        else drawActor(g, p.spec, pose, fr, x, p.feet, { tint: m.me && dingWhite(v.ding) ? 'white' : tint, lit: v.hover === m.name, left });
+        g.globalAlpha = 1;
+        if (m.me && !fallen) achSparkle(g, x, p.feet, v.achFx);
+      },
+    });
+    if (!fallen) {
+      const top = m.pet && form ? petTop(form, p.feet, false) : form ? formTop(form, p.feet) : headTop(p.spec, p.feet);
+      v.plates.push({ key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x, y: top, me: !!m.me, frame: frameOf(m, party.map((q) => q.mate)), ...guildPlate(game, m) });
+    }
+  });
+  // The enemy players, as a zone's PvP fight draws them (no pets: they are left out of a match's scene).
+  if (h.scene && h.fight && fin) {
+    const pf = pvpOf(h.fight, h.scene);
+    pvpFoes(g, game, now, { enemies: h.scene.pvp, pets: [], specs: pvpSpecs(game, pf), fight: pf }, v.walk, ARENA_PACK_X - 10, frame, false, 1, list, v.plates);
+    const T = fightTotems(h.fight.combat, fin.units, party);
+    v.totems.sync(h.fight.combat, T.standing, T.spots, game.time, 0);
+  }
+  v.totems.step(game.time, 0);
+  for (const p of v.totems.list) {
+    const at = v.totems.place(p, 0, game.time);
+    list.push({ feet: p.feet, draw: () => drawPlanted(g, p, at.x, at.alpha, now, game.time, v.choreo.totemPulse(p.id)) });
+  }
+  v.fx.draw(g, 'back');
+  list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
+  v.fx.draw(g, 'front');
+  if (dead) {
+    // The hero lies and waits for his graveyard's wave: the colours drain out, as in the arena's wipe.
+    g.globalCompositeOperation = 'saturation';
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(60,90,140,0.3)';
+    g.fillRect(0, 0, W, H);
+  }
+}

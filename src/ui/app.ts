@@ -5,6 +5,7 @@ import { titleCard, pulse, slideIn } from '../fx/anim.ts';
 import { loadDungeonMaps } from '../assets/dungeon-maps.ts';
 import { createFog, drawRun, floorName, revealRun } from '../render/dungeon-map.ts';
 import { drawArena } from '../render/arena.ts';
+import { drawBg } from '../render/bg-scene.ts';
 import { Choreo } from '../render/combat.ts';
 import { FxDirector, fxRate } from '../render/fx-director.ts';
 import { Juice } from '../render/juice.ts';
@@ -761,7 +762,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     view.rings = view.rings.filter((r) => (r.t += dt) < 420);
     view.juice.update(rdt);
     const arena = arenaView(now);
-    if (game.mode === 'zone' || arena) {
+    if (game.mode === 'zone' || game.mode === 'bg' || arena) {
       // A hitstop holds the last frame still; the sim runs on, and the next frame catches up.
       if (view.juice.hold > 0) {
         view.impacts.length = 0;
@@ -775,6 +776,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           // (The quartermaster has no spot in the street yet: his tab picks nobody.)
           view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab === 'quartermaster' ? null : ui.townTab) : null;
           drawZone(sc, game, now, view);
+        }
+        else if (game.mode === 'bg') {
+          // A match: the hero's fight or his walk on the battleground's zone (render/bg-scene.ts); the map window is the match's other view.
+          hideFlightMap();
+          drawBg(sc, game, now, view);
         }
         else {
           hideFlightMap();
@@ -795,7 +801,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     syncPlates(view.plates);
     // The numbers go over the names.
-    const fight = game.mode === 'zone' || arena;
+    const fight = game.mode === 'zone' || game.mode === 'bg' || arena;
     syncNumbers(fight ? view.juice.numbers() : []);
     // Rage and energy follow the blows that just landed.
     view.power.step(game);
