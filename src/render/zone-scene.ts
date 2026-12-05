@@ -903,22 +903,25 @@ type Corpse = Extract<BehindWhat, { kind: 'corpse' }>;
 /** How far in front of an enemy player the melee stop (px): the party's own reach (render/combat.ts' default). */
 const PVP_REACH = 15;
 
-const pvpSpecCache = new WeakMap<ZoneFight, ActorSpec[]>();
+/** What the enemy players' drawing reads of a fight: the zone's own, or a battleground's scene (render/bg-scene.ts). */
+export type PvpFight = Pick<ZoneFight, 'pvp' | 'foeIds' | 'combat'>;
+
+const pvpSpecCache = new WeakMap<PvpFight, ActorSpec[]>();
 
 /** The enemy players of a PvP fight as drawn characters (their class's kit, their race's sheet), built once a fight. */
-export function pvpSpecs(game: Game, f: ZoneFight): ActorSpec[] {
+export function pvpSpecs(game: Game, f: PvpFight): ActorSpec[] {
   let list = pvpSpecCache.get(f);
   if (!list) pvpSpecCache.set(f, (list = (f.pvp ?? []).map((e) => mateSpec(game.content, e))));
   return list;
 }
 
 /** Whether enemy player `i` of a fight came on hidden (Stealth, Prowl); a pet never does. */
-export function enemyLurks(F: ZoneFight, i: number): boolean {
+export function enemyLurks(F: PvpFight, i: number): boolean {
   return !!F.pvp && i < F.pvp.length && startsHidden(F.combat.units.get(F.foeIds[i])?.posture);
 }
 
 /** Whether enemy player `i` is still unseen: hidden, alive and not yet in the choreography's `foeSeen` (no opener yet). */
-export function enemyUnseen(F: ZoneFight, i: number, seen: ReadonlySet<number> | undefined): boolean {
+export function enemyUnseen(F: PvpFight, i: number, seen: ReadonlySet<number> | undefined): boolean {
   return enemyLurks(F, i) && F.combat.units.get(F.foeIds[i])?.alive !== false && !seen?.has(i);
 }
 
@@ -941,7 +944,7 @@ const pvpHeight = (game: Game, f: ZoneFight, i: number): number | undefined => {
 };
 
 /** What `pvpFoes` draws: a fight's enemy players, or the forecast's standing on the road ahead (`fight` null: no frame, nobody hidden yet). */
-interface PvpSource { enemies: readonly PvpEnemy[]; pets: ReadonlyArray<{ name: string; display: number; owner: number }>; specs: ActorSpec[]; fight: ZoneFight | null; /** The forecast's enemies who start hidden (no fight to ask): not drawn before the pull. */ lurks?: ReadonlySet<number> }
+interface PvpSource { enemies: readonly PvpEnemy[]; pets: ReadonlyArray<{ name: string; display: number; owner: number }>; specs: ActorSpec[]; fight: PvpFight | null; /** The forecast's enemies who start hidden (no fight to ask): not drawn before the pull. */ lurks?: ReadonlySet<number> }
 
 const forecasts = new WeakMap<readonly PvpEnemy[], PvpSource>();
 
