@@ -71,3 +71,19 @@ export function bgButton(g: Game, bg: string): { label: string; disabled: boolea
   if (block) return { label: 'Rejoindre la file', disabled: true };
   return { label: 'Rejoindre la file', disabled: false };
 }
+
+/** The queue popover's block and the pill's text for the battleground queue, or null with none. */
+export function bgQueueLines(g: Game): { pill: string; title: string; status: string } | null {
+  const q = g.bgQueue;
+  if (!q) return null;
+  const def = g.content.pvp?.battlegrounds.find((b) => b.id === q.bg);
+  const name = def?.name ?? q.bg;
+  return {
+    pill: name,
+    title: `${name} · tranche ${bgBracketRange(g)}`,
+    status: q.phase === 'prop' ? 'Proposition en cours…' : `En file · attente ${bgWaitText()}`,
+  };
+}
+
+/** The title of the battleground's ready dialog, two lines. */
+export const bgProposalTitle = (name: string): string => `Ton champ de bataille est prêt !<br>${name}`;

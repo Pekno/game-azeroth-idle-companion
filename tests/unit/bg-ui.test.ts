@@ -53,3 +53,16 @@ describe('the finder’s battleground tab', () => {
     expect(bgGuildText(g)).toBe('2 membres de « Les Rats » en ligne dans ta tranche viendront avec toi.');
   });
 });
+
+describe('the queue indicator’s battleground lines', () => {
+  it('says nothing with no queue, then names the battleground and its wait', async () => {
+    const { bgQueueLines, bgProposalTitle } = await import('../../src/ui/bg-model.ts');
+    const g = game(1, { level: 25 });
+    expect(bgQueueLines(g)).toBeNull();
+    g.dispatch({ type: 'bgQueue', bg: BG });
+    expect(bgQueueLines(g)).toEqual({ pill: 'Arathi Basin', title: 'Arathi Basin · tranche 20-29', status: 'En file · attente 1 à 5 min' });
+    g.bgQueue!.phase = 'prop';
+    expect(bgQueueLines(g)!.status).toBe('Proposition en cours…');
+    expect(bgProposalTitle('Arathi Basin')).toBe('Ton champ de bataille est prêt !<br>Arathi Basin');
+  });
+});
