@@ -327,10 +327,11 @@ function renownMoves(): string {
   const R = CONFIG.guild.renown;
   const sg = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
   return [
-    `${sg(R.dungeon)} par donjon fini à ${R.dungeonSeats} guildés`,
+    `${sg(R.dungeon)} par donjon de guilde`,
     `${sg(R.raidBoss)} par boss de raid`,
     `${sg(R.raidClear)} par raid vidé`,
-    `${sg(R.gaveUp)} donjon abandonné`,
+    `+9 par champ de bataille gagné<br>&nbsp;&nbsp;&nbsp;(toi et 4 membres titulaires)`,
+    `${sg(R.gaveUp)} donjon ou champ de bataille<br>&nbsp;&nbsp;&nbsp;abandonné`,
     `${sg(R.raidLost)} nuit de raid perdue`,
     `${sg(R.memberLeft)} départ en colère`,
   ].map((s) => `<div class="pmove">${s}</div>`).join('');
@@ -345,6 +346,9 @@ export function renownCard(g: Game): string {
   return (
     `<div class="pblock"><div>Renommée : <b style="color:#ffd100">${esc(r.name)}</b> ${n ? `${Math.round(pts)} / ${n.at}` : Math.round(pts)}</div>${pbar(pct, '#e6a23c')}` +
     dim(n ? `${esc(n.name)} à ${n.at} : attire des joueurs jusqu’à « ${ceilingWord(n.mastery)} »` : 'Rang le plus haut.') + '</div>' +
+    block('Orientation : hybride', `<span class="gbar"><i style="width:42%;background:#e6a23c"></i></span>` +
+      `<div style="display:flex;justify-content:space-between"><span style="color:#e6a23c">JcE</span><span style="color:#e04a3a">JcJ</span></div>` +
+      dim('58 % JcE · 42 % JcJ, selon tes membres titulaires et toi.') + dim('Les raids et donjons rapportent 100 %, les champs de bataille 92 %.')) +
     block('Comment elle bouge', renownMoves())
   );
 }
