@@ -16,6 +16,7 @@ import type { Quality } from '../sim/types.ts';
 import { hideBoot } from './boot.ts';
 import { $, coins, esc, link, QC, segsHtml } from './kit.ts';
 import { thisWeek } from './raid.ts';
+import { nightFeatWords } from './calendar-model.ts';
 import { bindTip, hideTip } from './tooltip.ts';
 import { renderTown } from './town.ts';
 import type { App } from './types.ts';
@@ -163,7 +164,7 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
     `Soirée JcJ : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
     `${plural(r.matches, 'match', 'matchs')} · ${plural(r.wins, 'victoire', 'victoires')}, ${plural(lost, 'défaite', 'défaites')}`,
     `Honneur ${thousands(r.honor)} · ${plural(r.hks, 'victoire honorable', 'victoires honorables')} · ${plural(r.marks, 'marque', 'marques')}`,
-    `Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · Bases : ${top(tops.bases)}`,
+    `Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · ${nightFeatWords(n.bg)[0]} : ${top(tops.bases)}`,
     ...(r.came.length ? [`Présents (${r.came.length}) : ${names}${r.came.length > CAME_SHOWN ? '…' : ''}`] : []),
   ];
 }

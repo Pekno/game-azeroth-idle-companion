@@ -92,8 +92,8 @@ function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
   if (st === 'past-done') {
     const r = ev.result;
     if (!r) return `${head}<div class="rline calok">Soirée jouée.</div>${pin(foot(app))}`;
-    const lines = nightReportLines(r, { heroName: g.player.name }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
-    const rows = cameRows(r);
+    const lines = nightReportLines(r, { heroName: g.player.name, bg: ev.bg }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    const rows = cameRows(r, ev.bg);
     const came = `<div class="rline"><b>Présents (${rows.length})</b></div><div class="calcame">${rows.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
     return `${head}${lines}${came}${pin(foot(app))}`;
   }

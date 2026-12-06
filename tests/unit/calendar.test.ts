@@ -222,7 +222,7 @@ describe('battleground nights (issue #245): planning and sign-ups by kind', () =
   it('refuses an unknown battleground, a hero under its level, and the common reasons', () => {
     const g = guildOf(10);
     expect(planBlock(g, draftBg(g, 1, 'bg:nope'))).toBe('Ce champ de bataille n’existe pas.');
-    expect(planBlock(g, draftBg(g, 1, 'bg:2'))).toBe('Ce champ de bataille n’existe pas.'); // no rules yet
+    expect(planBlock(g, draftBg(g, 1, 'bg:1'))).toBe('Ce champ de bataille n’existe pas.'); // Alterac Valley: no rules yet
     g.player.level = 10;
     expect(planBlock(g, draftBg(g, 1))).toMatch(/^Niveau \d+ requis\.$/);
     g.player.level = 60;
