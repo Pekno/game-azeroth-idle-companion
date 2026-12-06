@@ -4,9 +4,10 @@ import { nightOf } from '../../../src/sim/calendar.ts';
 import { Game } from '../../../src/sim/game.ts';
 import { fingerprint } from '../../../src/sim/headless.ts';
 import { bgEnd } from '../../../src/sim/bg/hero.ts';
-import { nightOn } from '../../../src/sim/bg/night.ts';
+import { nightOn, nightTops } from '../../../src/sim/bg/night.ts';
 import { defaultSave } from '../../../src/sim/player.ts';
-import type { GuildMember } from '../../../src/sim/types.ts';
+import { bgQueue } from '../../../src/sim/bg/queue.ts';
+import type { GuildMember, NightResult } from '../../../src/sim/types.ts';
 import { CONTENT } from '../helpers/content.ts';
 
 const NOW = Date.UTC(2026, 10, 30, 12);
@@ -152,5 +153,93 @@ describe('the battleground night', () => {
       return fingerprint(g);
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe("a night's result", () => {
+  it('adds matches up and records what the match paid', () => {
+    const g = night();
+    clockTo(g, AT);
+    until(g, () => g.mode === 'bg');
+    const m1 = g.match!;
+    m1.winner = m1.hero;
+    m1.honorPts = 40;
+    m1.honorKills = 3;
+    endMatch(g);
+    const r = ev(g).result!;
+    expect(r.matches).toBe(1);
+    expect(r.wins).toBe(1);
+    expect(r.honor).toBe(40);
+    expect(r.hks).toBe(3);
+    expect(r.marks).toBe(CONFIG.bg.marks.win);
+    g.player.bg.deserterMs = 0;
+    until(g, () => g.mode === 'bg');
+    const m2 = g.match!;
+    m2.winner = m2.hero === 'alliance' ? 'horde' : 'alliance';
+    m2.honorPts = 10;
+    endMatch(g);
+    expect(r.matches).toBe(2);
+    expect(r.wins).toBe(1);
+    expect(r.honor).toBe(50);
+    expect(r.marks).toBe(CONFIG.bg.marks.win + CONFIG.bg.marks.loss);
+    expect(r.away).toBeUndefined();
+  });
+
+  it('a member who came twice is one row, and a stranger is none', () => {
+    const g = night();
+    clockTo(g, AT);
+    for (let k = 0; k < 2; k++) {
+      g.player.bg.deserterMs = 0;
+      until(g, () => g.mode === 'bg');
+      const mates = g.match!.players.filter((p) => p.guild && !p.me && p.team === g.match!.hero);
+      expect(mates.length).toBeGreaterThan(0);
+      mates[0]!.kills = 2;
+      mates[0]!.assaults = 1;
+      mates[0]!.defends = 1;
+      g.match!.players.find((p) => p.me)!.kills = 5;
+      endMatch(g);
+    }
+    const r = ev(g).result!;
+    const names = r.came.map((c) => c.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.every((n) => g.member(n))).toBe(true);
+    expect(r.me.kills).toBe(10);
+    expect(r.came.reduce((n, c) => n + c.kills, 0)).toBeGreaterThanOrEqual(2);
+  });
+
+  it("pays what the same match pays when queued by hand", () => {
+    const play = (byNight: boolean) => {
+      const g = night(7);
+      if (byNight) {
+        clockTo(g, AT);
+        until(g, () => g.mode === 'bg');
+      } else {
+        g.settings.autoAccept = true;
+        g.player.guild.members.forEach((m) => (m.online = true));
+        bgQueue(g, BG);
+        until(g, () => g.mode === 'bg');
+      }
+      const m = g.match!;
+      const before = g.player.guild.renown;
+      m.winner = m.hero;
+      m.honorPts = 25;
+      bgEnd(g, m, false);
+      const bag = g.player.bag.reduce((n, it) => n + (it && it.id === m.def.mark ? (it.count ?? 1) : 0), 0);
+      return { renown: g.player.guild.renown - before, marks: bag, night: ev(g).result };
+    };
+    const a = play(true);
+    const b = play(false);
+    expect(a.marks).toBe(b.marks);
+    expect(a.marks).toBe(CONFIG.bg.marks.win);
+    expect(a.night!.marks).toBe(a.marks);
+    expect(a.night!.renown).toBe(Math.max(0, a.renown));
+    expect(b.night).toBeUndefined();
+  });
+
+  it('nightTops names the best, null for a zero, ties to the first by name', () => {
+    const none: NightResult = { matches: 1, wins: 0, honor: 0, hks: 0, marks: 0, renown: 0, me: { kills: 0, bases: 0 }, came: [{ name: 'Zed', kills: 0, bases: 0 }] };
+    expect(nightTops(none, 'Hero')).toEqual({ kills: null, bases: null });
+    const r: NightResult = { ...none, me: { kills: 3, bases: 0 }, came: [{ name: 'Zed', kills: 3, bases: 2 }, { name: 'Abe', kills: 3, bases: 2 }] };
+    expect(nightTops(r, 'Hero')).toEqual({ kills: { name: 'Abe', n: 3 }, bases: { name: 'Abe', n: 2 } });
   });
 });

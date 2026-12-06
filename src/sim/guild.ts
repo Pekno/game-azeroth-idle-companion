@@ -770,16 +770,16 @@ export const renownPay = (g: Game, base: number, kind: RenownKind): number => Ma
 /**
  * The guild's renown moves (CONFIG.guild.renown), 0..max: a line in the guild's chat (« Renommée de la guilde : +10 (donjon de
  * guilde). »), and one in gold when the rank rises (a line when it falls). The recruits are the future guild: it counts before the
- * charter (« ta future guilde »).
+ * charter (« ta future guilde »). Returns the points really applied.
  */
-export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): void {
+export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): number {
   if (kind && points > 0) points = renownPay(g, points, kind);
   const gd = g.player.guild;
   const was = rankIndex(g);
   const before = gd.renown;
   gd.renown = clamp(before + points, 0, RN.max);
   const d = gd.renown - before;
-  if (!d) return;
+  if (!d) return 0;
   g.say(`Renommée de ${gd.founded ? 'la guilde' : 'ta future guilde'} : ${d > 0 ? '+' : '−'}${Math.abs(d)} (${why}).`, 'guild', 'guild');
   const now = rankIndex(g);
   if (now !== was) {
@@ -788,6 +788,7 @@ export function changeRenown(g: Game, points: number, why: string, kind?: Renown
     g.say(now > was ? `${who} est maintenant ${name}.` : `${who} n’est plus que ${name}.`, now > was ? 'gold' : 'red', 'guild');
   }
   g.touch('guild', 'save');
+  return d;
 }
 
 /** Whether the current rank admits someone of that mastery (up to the rank's ceiling). */
