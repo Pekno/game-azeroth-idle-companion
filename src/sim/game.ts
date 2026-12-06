@@ -25,6 +25,7 @@ import { Rng } from './rng.ts';
 import { rollsStep, type Roll } from './loot.ts';
 import { lootStep, type LootPile } from './loot-window.ts';
 import { bgStep } from './bg/hero.ts';
+import { bgNightStep } from './bg/night.ts';
 import { bgQueueStep, type BgQueueState } from './bg/queue.ts';
 import type { Match } from './bg/types.ts';
 import { runStep, type Run } from './run.ts';
@@ -222,6 +223,7 @@ export class Game {
     // The dummy is in the Town: a dungeon or a raid ends the training (its meters are kept).
     if (this.mode !== 'zone' && this.dummy.fight) stopDummy(this);
     queueStep(this, dt);
+    bgNightStep(this);
     bgQueueStep(this, dt);
     guildStep(this, dt);
     if (this.mode === 'dungeon' && this.run) {
