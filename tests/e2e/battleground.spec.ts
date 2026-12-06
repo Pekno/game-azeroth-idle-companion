@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { isoWeekAt } from '../../src/sim/calendar.ts';
 import { watchErrors, boot, bgSave, inZone, setSpeed, SHOTS, screenBoxes, enterWorld, closeOpen } from './playthrough/fixture.ts';
 
 /*
@@ -247,5 +248,35 @@ test('a level 19 hero reads « Niveau 20 requis »', async ({ page }) => {
   await expect(lfg.locator('.qpb').first()).toContainText('Niveau 20 requis');
   await page.mouse.move(5, 5);
   await shoot(page, '9-level');
+  expect(errors).toEqual([]);
+});
+
+test('a Soirée JcJ under way: the finder’s tab offers « Arrêter la soirée » and names who comes along', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors = watchErrors(page);
+  // A guild of 12 and a night that began a minute ago, written in the save (the sim's clock follows the real one at boot).
+  const at = Date.now() - 60_000;
+  const members = Array.from({ length: 12 }, (_, i) => ({
+    name: `Mate${String(i).padStart(2, '0')}`, cls: 'Mage', race: 'humain', gender: 'm', role: i < 3 ? 'tank' : 'dps', level: 25, loyalty: 100,
+    gs: 0, xp: 0, traits: [], dkp: 0, pace: 1, online: false, nextToggle: 1e12,
+  }));
+  const save = { ...bgSave(), guild: { founded: true, tier: 3, members }, calendar: { nextId: 2, events: [{ id: 1, kind: 'bg', raidId: '', bg: 'bg:3', at, tz: 0, weekId: isoWeekAt(at, 0) }] } };
+  await boot(page, { 'groupe-aleatoire-v4': save }, '?seed=7');
+  await inZone(page);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.night?.kind ?? null), { timeout: 90_000 }).toBe('bg');
+  await expect(page.locator('#bgScore .night')).toContainText('Soirée JcJ', { timeout: 90_000 });
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await expect(lfg).toContainText('Arathi Basin');
+  await expect(lfg.locator('#find')).toContainText('Arrêter la soirée');
+  await expect(lfg).toContainText(/Soirée JcJ en cours : \d+ inscrits? en ligne viendr/);
+  await page.mouse.move(5, 5);
+  await shoot(page, '10-night-tab');
+  await lfg.locator('#find').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.player.calendar.events[0].result?.stopped === true)).toBe(true);
+  await expect(page.locator('#bgScore')).toBeHidden();
+  expect(await page.evaluate(() => (window as any).__ga.game.bgQueue)).toBeNull();
   expect(errors).toEqual([]);
 });
