@@ -216,3 +216,109 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
 
   expect(errors).toEqual([]);
 });
+
+test('the guild calendar: a Soirée JcJ is planned, its pane, the pop, the strip and its stop, the report of a past night', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await enter(page);
+  await foundGuild(page);
+  const t0 = Date.now();
+  await steer(page, t0);
+
+  await page.locator('#clock').click();
+  const win = page.locator('#wGuild');
+  await expect(win).toBeVisible();
+  const plan = await dayIn(page, 2);
+  await pickDay(page, plan.key);
+  await win.locator('[data-calplan]').click();
+
+  // The type switch: the raid's form (« /40 »), then the night's (« /15 », the bracket, the shared budget).
+  await expect(win.locator('#calraid')).toBeVisible();
+  await expect(win.locator('.calpane')).toContainText('/40');
+  await win.locator('#calkind').selectOption('bg');
+  await expect(win.locator('#calbg')).toBeVisible();
+  await expect(win.locator('#calraid')).toHaveCount(0);
+  await win.locator('#calbg').selectOption({ label: 'Arathi Basin' });
+  await win.locator('#calhour').selectOption('21:00');
+  await expect(win.locator('.calpane')).toContainText(/Inscrits attendus :\s*≈ \d+\/15/);
+  await expect(win.locator('.calpane')).not.toContainText('/40');
+  await expect(win.locator('.calpane')).toContainText('Ta tranche : niveaux 60');
+  await expect(win.locator('.calpane')).toContainText('Budget commun');
+  await expect(win.locator('[data-calgo]')).toBeEnabled();
+  await shots(page, 'bg-form', paneHolds);
+  await win.locator('[data-calgo]').click();
+
+  // The pane before the window.
+  await expect(win.locator(`.calc[data-calday="${plan.key}"] .ci`)).toHaveText('AB');
+  await expect(win.locator('.calpane')).toContainText('Soirée JcJ · Arathi Basin');
+  await expect(win.locator('.calpane')).toContainText('(heure réelle)');
+  await expect(win.locator('.calpane')).toContainText(/Inscrits : ≈ \d+\/15/);
+  await expect(win.locator('.calpane')).toContainText('même en ton absence');
+  await expect(win.locator('.calpane [data-calcancel]')).toBeVisible();
+  await expect(win.locator('.calpane [data-raidgo]')).toHaveCount(0);
+  await shots(page, 'bg-event', paneHolds);
+
+  // The window opens: the pop (the window closed), then the strip with its stop button.
+  await win.locator('[data-close="wGuild"]').first().click();
+  await expect(win).toBeHidden();
+  const ev = await page.evaluate(() => { const e = (window as any).__ga.game.player.calendar.events[0]; return { id: e.id as number, at: e.at as number, kind: e.kind as string }; });
+  expect(ev.kind).toBe('bg');
+  await steer(page, ev.at + 60_000);
+  await expect(page.locator('#pops .nightpop')).toContainText('Soirée JcJ · Arathi Basin', { timeout: 90_000 });
+  await expect(page.locator('#nightstopnow')).toBeVisible();
+  await shots(page, 'bg-pop');
+  await page.locator('#nightok').click();
+  await expect(page.locator('#pops .nightpop')).toHaveCount(0);
+  await expect(page.locator('#bgScore .night')).toContainText('Soirée JcJ', { timeout: 90_000 });
+  const stop = page.locator('#nightstop');
+  await expect(stop).toBeVisible();
+  await expect(stop).toHaveText('Arrêter la soirée');
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(250);
+    const b = (await stop.boundingBox())!;
+    const hit = await page.evaluate(({ x, y }) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest('#nightstop') !== null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    expect(hit, `the stop button takes the click at ${label}`).toBe(true);
+    await page.screenshot({ path: `${SHOTS}/31-calendar-bg-strip-${label}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The pane in the window, then the stop.
+  await page.locator('#clock').click();
+  await pickDay(page, plan.key);
+  await expect(win.locator('.calpane')).toContainText('inscrits en ligne');
+  await expect(win.locator('.calpane [data-nightstop]')).toBeVisible();
+  await shots(page, 'bg-night', paneHolds);
+  await stop.click();
+  await expect(win.locator('.calpane')).toContainText('Soirée arrêtée.');
+  await expect(win.locator('.calpane [data-nightstop]')).toHaveCount(0);
+  await expect(page.locator('#bgScore')).toBeHidden();
+
+  // A past day with a report: seeded, the « Présents » list scrolls in its own box.
+  await win.locator('[data-close="wGuild"]').first().click();
+  await page.evaluate(({ id }) => {
+    const g = (window as any).__ga.game;
+    const e = g.player.calendar.events.find((x: any) => x.id === id);
+    e.done = true;
+    e.missed = false;
+    e.result = {
+      matches: 6, wins: 4, honor: 1840, hks: 37, marks: 14, renown: 32, me: { kills: 9, bases: 3 }, away: true,
+      came: Array.from({ length: 9 }, (_, i) => ({ name: `Membre${i}`, kills: 21 - i, bases: i === 2 ? 11 : 4 })),
+    };
+  }, { id: ev.id });
+  await steer(page, ev.at + 3 * HOUR + 60_000);
+  await page.locator('#clock').click();
+  await pickDay(page, plan.key);
+  await expect(win.locator(`.calc[data-calday="${plan.key}"] .cm`)).toHaveText('✓');
+  await expect(win.locator('.calpane')).toContainText('Jouée en ton absence');
+  await expect(win.locator('.calpane')).toContainText('Matchs : 6 · 4 victoires, 2 défaites');
+  await expect(win.locator('.calpane')).toContainText('Honneur : 1 840');
+  await expect(win.locator('.calpane')).toContainText('Présents (9)');
+  await expect(win.locator('.calpane .calcame > div')).toHaveCount(9);
+  const box = await win.locator('.calpane .calcame').evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+  expect(box.sh, 'nine rows scroll inside the list').toBeGreaterThan(box.ch);
+  await shots(page, 'bg-report', paneHolds);
+
+  expect(errors).toEqual([]);
+});

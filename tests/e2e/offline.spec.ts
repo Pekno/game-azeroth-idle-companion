@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, awaySave, H, SHOTS, inZone, savedHero, setSpeed } from './playthrough/fixture.ts';
+import { dollOf } from '../unit/helpers/gear.ts';
+import { CONTENT } from '../unit/helpers/content.ts';
+import { isoWeekAt } from '../../src/sim/calendar.ts';
 
 test('catches up the time away: at boot, then when a hidden tab comes back', async ({ page }) => {
   const errors = watchErrors(page);
@@ -153,5 +156,45 @@ test('the summary says what to do now, and a Town goal takes the hero there', as
   await expect(town).toHaveAttribute('data-tab', 'stables');
   await setSpeed(page, 0);
   await page.screenshot({ path: `${SHOTS}/12-offline-goal-town.png` });
+  expect(errors).toEqual([]);
+});
+
+test('plays battleground nights in the absence: one inside the cap, two past it, the summary holds a block each with its footer in view', async ({ page }) => {
+  test.setTimeout(420_000);
+  const errors = watchErrors(page);
+  // A level 60 warrior with a guild of 20, away 52 h: a night an hour in, one at hour 26 and one at hour 50, all past the 8 h road but for the first.
+  const savedAt = Date.now() - 52 * H;
+  const members = Array.from({ length: 20 }, (_, i) => ({
+    name: `Mate${String(i).padStart(2, '0')}`, cls: 'Mage', race: 'humain', gender: 'm', role: i < 4 ? 'tank' : 'dps', level: 60, loyalty: 100,
+    gs: 0, xp: 0, traits: [], dkp: 0, pace: 1, online: false, nextToggle: 1e12,
+  }));
+  const events = [1, 26, 50].map((h, i) => {
+    const at = savedAt + h * H;
+    return { id: i + 1, kind: 'bg', raidId: '', bg: 'bg:3', at, tz: 0, weekId: isoWeekAt(at, 0) };
+  });
+  const save = {
+    ...awaySave(52), level: 60, zone: 'zone:12', equipment: dollOf(CONTENT, 'Guerrier', 60, 'blue'), savedAt,
+    guild: { founded: true, tier: 3, members }, calendar: { nextId: 4, events },
+  };
+  await boot(page, { 'groupe-aleatoire-v4': save });
+  const sum = page.locator('#offsum');
+  await expect(sum).toBeVisible({ timeout: 360_000 });
+  await setSpeed(page, 0);
+  await expect(sum).toContainText('Pendant ton absence (2 j 4 h)');
+  const report = await page.evaluate(() => (window as any).__ga.offline);
+  expect(report.nights.length, JSON.stringify(report.nights.map((n: any) => n.at))).toBe(3);
+  expect(report.played).toBe(8 * H);
+  await expect(sum.locator('.onight')).toHaveCount(3);
+  await expect(sum.locator('.onight').first()).toContainText('Soirée JcJ : Arathi Basin');
+  await expect(sum.locator('.onight').first()).toContainText('matchs');
+  await expect(page.locator('#chat')).toContainText('3 soirées JcJ');
+  // The footer stays in view however many blocks the report holds.
+  await expect(sum.locator('.ofoot')).toBeInViewport();
+  await expect(page.locator('#offgo')).toBeInViewport();
+  await sum.locator('.onight').last().scrollIntoViewIfNeeded();
+  await expect(page.locator('#offgo')).toBeInViewport();
+  await page.screenshot({ path: `${SHOTS}/12-offline-nights.png` });
+  await page.locator('#offgo').click();
+  await expect(sum).toHaveCount(0);
   expect(errors).toEqual([]);
 });
