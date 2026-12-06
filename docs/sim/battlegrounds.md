@@ -1,6 +1,6 @@
 # Battlegrounds: the engine and Arathi Basin
 
-Part of the simulation's docs (docs/sim.md). Issue #240 (part of #1, honor and battlegrounds). `src/sim/bg/`, `src/sim/config/bg.ts` (`CONFIG.bg`). The windows are #241's (`docs/ui/battleground.md`): the finder's tab, the proposal, the map with its order, the score lines and the score board; the simulation says no chat line, the UI writes them from the events. The Marks of Honor and the battlegrounds' reputation are #243's (« Marks and reputation » below); Warsong Gulch (#242) and Alterac Valley (#236) are later.
+Part of the simulation's docs (docs/sim.md). Issue #240 (part of #1, honor and battlegrounds). `src/sim/bg/`, `src/sim/config/bg.ts` (`CONFIG.bg`). The windows are #241's (`docs/ui/battleground.md`): the finder's tab, the proposal, the map with its order, the score lines and the score board; the simulation says no chat line, the UI writes them from the events. The Marks of Honor and the battlegrounds' reputation are #243's (« Marks and reputation » below); Warsong Gulch (#242) is the second rule set (its section below); Alterac Valley (#236) is later.
 
 ## The shape
 
@@ -103,3 +103,34 @@ Classic's numbers (`arathi`, `waveMs`, `prepMs`, `deserterMs`, the brackets) are
 ## The calendar night's queue (#245)
 
 `bgNightStep` (`sim/bg/night.ts`) queues the hero for a `bg` event's battleground by itself during its window (`bgQueue` as for a hand queue, then `g.bgQueue.night = <event id>`); the proposal is accepted by itself (`q.accepted = autoAccept || q.night !== undefined`), `Match.night` carries the id, the `bgStart` and `bgEnd` events say it, and the end of each match writes its result on the event (`nightResult`: the same honor, Marks and renown code as a hand-queued match, so a night pays what the same matches pay by hand). `bgForfeit` is a command for the catch-up: a match that outlasted the overrun ends lost, counted as a loss, with no deserter wait and no renown cost. The pilot never sends it outside a night. Detail: `docs/sim/endgame.md`, « A battleground night ».
+
+## What #242 added to the engine (Warsong Gulch)
+
+A second rule set (`warsong.ts`, registered as `'bg:2'`) on the same engine, which gained these hooks (Arathi Basin's matches are held byte for byte by `tests/unit/bg/arathi-pin.test.ts`, written before the refactor):
+
+- **Brackets from 10**: `CONFIG.bg.brackets` starts at `[10, 19]` and `twink.share` has six entries (the 10-19 one reuses 20-29's 0.15, invented).
+- **`places(def)`** (the rules give the places; `placesOf` is Arathi's, `withGraveyards` the shared nearest-place loop), place kinds `'base' | 'start' | 'flag' | 'mid'`.
+- **Routes and walkers**: `route(match, from, to)` names the places walked through, `BgPlayer.path` holds the legs left. A walker stops at a place where living enemies stand (a fight starts there), then resumes his aim; `onFoot` drops the mount's speed.
+- **Aims that move**: `locate(match, p, aim)` turns an aim id such as `flag:horde` into the place it stands for now (the flag's room, its carrier's destination, the drop place); a walker re-routes at each place, an idle player with an aim located elsewhere walks at once. The `bgOrder` command carries `flag?: PvpSide` for such an aim.
+- **`forced(match, p)`**: a place the player must go to before any pick (no draw is made).
+- **`feats`**: the two counters' ids (`assaults`/`defends`, `captures`/`returns`); the UI's heads come from `bgScoreHeads`.
+- **`paid(g, match)`**: what the score pays the hero, called each tick; **`canOrder` / `orderDone`**: which orders the rules take and when one is dropped.
+- **`winner`** may return `'draw'` (paid as a loss: 1 Mark, `won: false`).
+- **`first(match, p)`**: the rules put one player first; his seat is taken before the hero and the healers (one seat past `fight.max`) and `Unit.prey` makes both sides' players target him first in a `versus` fight (nothing sets it outside a match, so every other fight is unchanged).
+
+### Warsong Gulch
+
+10 against 10 (`maxPlayers` of the world's `bg:2`), from level 10, capture the flag, the first to `warsong.win` (3) captures. The map is **three places in a line** between the starts: the two flag rooms (Silverwing Hold, Warsong Lumber Mill, at the data's `flags`) and a middle computed as the midpoint of the rooms (not in the data). Backdrop: Ashenvale.
+
+- **Flags** (`Match.flags`, each `home | carried | dropped | back`): an idle enemy in a flag's room takes it at once (the lowest seat); a carrier idle in his own room with his own flag at home captures (`score++`, his `captures`; the captured flag is `back`, out of play, for `respawnMs` 23 s). A carrier's fall drops it where he fell (`bgFlagDropped`); a drop left alone goes home after `dropMs` 10 s (`bgFlagReturned`, `by: null`); an idle player at a dropped flag returns it (its side first, then the lowest seat) or takes it, instantly.
+- **A contested drop**: when living players of both sides are in a fight at the place, one draw on `match.rng` (`own / (own + other)`) returns it to its side (the lowest living seat, his `returns`) or hands it to the other's lowest seat.
+- **The carrier** is `forced` home, on foot (`onFoot`: no mount), and `first`: seated before the others and focused first by both sides.
+- **The picks** (`goodMove`, the spec's four rules in order): the own flag when it is carried, or dropped and reached inside its `left`; the enemy's flag when his side carries it and fewer than `escorts` (2) teammates aim at it (a healer whenever his side carries); the own room while fewer than `defenders` (3) of his side stand in or walk to it; else the enemy's flag. The naive move is the engine's.
+- **The order**: `flag:alliance`, `flag:horde` (the enemy's is an attack) and `mid`; never done on its own (it stays until cancelled or replaced); the hero carrying is moved by `forced` and the order resumes after the capture or his death.
+- **The pay** (`paid`): each capture of the hero's side, once: `CONFIG.bg.rep.capture` (35) reputation (`captureRep`) and `captureKills` (2) kills' honor of his level (`capturePaid`).
+- **The end**: three captures; with no timer (patch 1.12), a safety cap at `capMs` (2 h, **invented**): more captures wins, equal is a draw paid as a loss. `bgNear` once at `nearWin` (2).
+- **Events**: `bgFlagTaken { bg, flag, by }`, `bgFlagDropped`, `bgFlagReturned { by: string | null }`, `bgCapture { bg, flag, side, by }` (`flag`: whose flag it is). `matchView.flags` adds each flag's position.
+
+Departures (on top of the list above): the three-place line and its computed middle (no real paths, no ground buff, no speed or berserk buffs); the take and the return are instant (no channel); the contested drop is a weighted draw, not a fight's outcome; the carrier walks home whatever his Maîtrise and is focused first (the spec's rule); the 2 h cap and the draw are invented (Classic has no cap); the 10-19 twink share is 20-29's. `win` 3, `dropMs`, `respawnMs` and `captureKills` are **recalled from CMaNGOS `BattleGroundWS`, not re-read** (no runner has the core's source); `capMs`, `longMs`, `nearWin`, `escorts` and `defenders` are invented. A correction is one line of `config/bg.ts`.
+
+Tests: `tests/unit/bg/warsong.test.ts` (the map, the take, the carrier's walk, the capture and the flag's return, a drop and its clocks, the contested draw, the picks, the orders, the pay, whole matches on three seeds), with `engine`, `fights`, `hero`, `versus`, `roster`, `config` extended and the pin `arathi-pin.test.ts`.
