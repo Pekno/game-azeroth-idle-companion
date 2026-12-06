@@ -370,6 +370,8 @@ export interface Unit {
   threat: Map<string, number>;
   /** For an enemy player (a foe-side `mate`): the damage each party unit has dealt it, by unit id, a plain tally (threat.ts playerTarget). */
   dmgFrom?: Map<string, number>;
+  /** In a versus fight, the unit both sides' players go for first (before the healer rule); set by a battleground's rules (a flag carrier), never elsewhere. */
+  prey?: boolean;
   target: string | null;
   /** A creature with `ranged` (range.ts): the mode it fights in now (`undefined`: melee, the plain monster's) and since when. */
   mode?: 'ranged' | 'melee';

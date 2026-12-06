@@ -31,6 +31,8 @@ export function playerTarget(foe: Unit, fight: Fight): Unit | null {
   let bv = 0;
   // (A member held as a sheep is left alone while another stands, as the party does for a foe: `focusFoe`.)
   const free = fight.party.some((u) => u.alive && !isHidden(u.form) && u.kind !== 'totem' && !crowdOf(u));
+  // (A unit the rules put first, in a versus fight, before the healer rule.)
+  if (fight.versus) for (const u of fight.party) if (u.prey && u.kind !== 'pet' && u.alive && !isHidden(u.form) && u.kind !== 'totem' && !(free && crowdOf(u))) return u;
   for (const u of fight.party) {
     if (!u.alive || isHidden(u.form) || u.kind === 'totem' || (free && crowdOf(u))) continue;
     if (u.role === 'heal' && u.kind !== 'pet') return u;

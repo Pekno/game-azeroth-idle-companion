@@ -231,3 +231,26 @@ describe('the hero\'s fight as the screen reads it', () => {
     expect(run(true)).toBe(run(false));
   }, 300_000);
 });
+
+describe('a player the rules put first', () => {
+  it('is seated in a full fight, in one extra seat, and marked prey', () => {
+    const { g, match } = make();
+    const b = base(match, 0);
+    const mine = put(match, match.hero, b, 6);
+    put(match, match.hero === 'alliance' ? 'horde' : 'alliance', b, 5);
+    const last = mine[5]!;
+    match.rules = { ...match.rules, first: (_m, p) => p === last };
+    step(g, match);
+    const f = match.fights[0]!;
+    expect(f.combat.party.filter((u) => u.kind !== 'pet')).toHaveLength(5);
+    expect(last.state).toBe('fight');
+    // Another waits: the first one comes in only past the seats.
+    const late = put(match, match.hero, b, 1)[0]!;
+    match.rules = { ...match.rules, first: (_m, p) => p === late };
+    step(g, match);
+    expect(late.state).toBe('fight');
+    expect([...f.seats].find(([, p]) => p === late)).toBeTruthy();
+    const unit = f.combat.units.get([...f.seats].find(([, p]) => p === late)![0])!;
+    expect(unit.prey).toBe(true);
+  });
+});

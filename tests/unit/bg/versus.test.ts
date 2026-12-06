@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newFight } from '../../../src/sim/combat/index.ts';
+import { newFight, playerTarget } from '../../../src/sim/combat/index.ts';
+import { versusFoe } from '../../../src/sim/combat/rotation.ts';
 import { buildParty, enemyUnits } from '../../../src/sim/combat-party.ts';
 import { rollTeams } from '../../../src/sim/bg/roster.ts';
 import { Rng } from '../../../src/sim/rng.ts';
@@ -78,3 +79,40 @@ describe('a fight without versus', () => {
 });
 
 const PINNED: Array<[string, number]> = [['wipe', 9900], ['wipe', 9900], ['wipe', 9981.50269491598]];
+
+describe('prey', () => {
+  const fightOf = (versus: boolean) => {
+    const g = game(5);
+    g.player.level = 40;
+    const [a, b] = rollTeams(g, new Rng(5), DEF);
+    return newFight({
+      content: g.content, rng: new Rng(9), versus, minding: false,
+      party: enemyUnits(g, group(a.slice(1), 5), { side: 'party', idOf: (i) => `p${i}` }),
+      foes: enemyUnits(g, group(b, 5)),
+    });
+  };
+  const mark = (f: ReturnType<typeof fightOf>) => {
+    const pick = (us: typeof f.party) => us.find((u) => u.kind !== 'pet' && u.role !== 'heal')!;
+    const mine = pick(f.party);
+    const theirs = pick(f.foes);
+    mine.prey = true;
+    theirs.prey = true;
+    return { mine, theirs };
+  };
+
+  it('is the first target of every enemy player and of versusFoe, on both sides', () => {
+    const f = fightOf(true);
+    expect(f.party.some((u) => u.role === 'heal') && f.foes.some((u) => u.role === 'heal')).toBe(true);
+    const { mine, theirs } = mark(f);
+    for (const foe of f.foes) if (foe.kind !== 'pet') expect(playerTarget(foe, f)).toBe(mine);
+    for (const u of f.party) if (u.kind !== 'pet') expect(versusFoe(u, f)).toBe(theirs);
+  });
+
+  it('changes nothing with no prey, nor outside a versus fight', () => {
+    const f = fightOf(true);
+    for (const foe of f.foes) if (foe.kind !== 'pet') expect(playerTarget(foe, f)?.role).toBe('heal');
+    const plain = fightOf(false);
+    const { mine } = mark(plain);
+    for (const foe of plain.foes) if (foe.kind !== 'pet') expect(playerTarget(foe, plain)).not.toBe(mine);
+  });
+});
