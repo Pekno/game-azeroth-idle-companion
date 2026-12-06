@@ -13,11 +13,14 @@ const goods = (g: ReturnType<typeof hero>) => Object.values(g.player.equipment).
 
 describe('wearRankGear', () => {
   it('dresses a level-60 warrior at rank 13 in at least five rank goods, none above 13', () => {
-    const g = hero('Warrior');
+    const g = hero('Guerrier');
     const worn = wearRankGear(g, 13);
     expect(heroRank(g.player)).toBe(13);
     expect(worn.length).toBeGreaterThanOrEqual(5);
     expect(goods(g).length).toBeGreaterThanOrEqual(5);
+    // The warrior's own set: plate, not another class's (an unknown class id falls back to the default class).
+    expect(g.player.cls).toBe('Guerrier');
+    expect(goods(g).some((it) => it!.type === 'Plaques')).toBe(true);
     for (const it of goods(g)) expect(itemRank(CONTENT, it!.id)).toBeLessThanOrEqual(13);
     for (const w of worn) {
       expect(w.rank).toBeLessThanOrEqual(13);
@@ -26,7 +29,7 @@ describe('wearRankGear', () => {
   });
 
   it('wears nothing above the rank asked', () => {
-    const g = hero('Warrior');
+    const g = hero('Guerrier');
     wearRankGear(g, 10);
     expect(heroRank(g.player)).toBe(10);
     for (const it of goods(g)) expect(itemRank(CONTENT, it!.id)).toBeLessThanOrEqual(10);
@@ -34,7 +37,7 @@ describe('wearRankGear', () => {
   });
 
   it('at rank 0 leaves the save as it was', () => {
-    const g = hero('Warrior');
+    const g = hero('Guerrier');
     const before = fingerprint(g);
     expect(wearRankGear(g, 0)).toEqual([]);
     expect(fingerprint(g)).toBe(before);
