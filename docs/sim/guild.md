@@ -150,3 +150,4 @@ Part of the simulation's docs (docs/sim.md).
 
 `presence()` keeps online the seated (`seatedNames`) and the busy; beside them it keeps the members of the night's set (`g.night.names`, `sim/calendar.ts`): the members signed up for the event whose window is open (`g.night` is null with no event, so a headless run, whose `g.clock` is 0, plays tick for tick as before).
 No random stream is drawn: the set is a pure function of the roster and the event (`docs/sim/endgame.md`, « The guild calendar »).
+- **The mind of a member** (#245, `memberMind`, `guild.ts`): 0 JcE, 0.5 hybrid, 1 JcJ, from the member's two Maîtrises read through `masteryMind` (the name's hash, no stream); `guildLean` is its mean over the hero and the titularised members. The calendar leans each sign-up by it (`docs/sim/endgame.md`). For a battleground night, `presence()` keeps online the night's signed-up set exactly as for a raid night (`g.night.names`, `g.night.kind`).

@@ -76,3 +76,5 @@ Part of the dashboard's docs (docs/dashboard.md).
 - **The sandbox** (`sandbox.ts`): `--index` (the classes with their roles and races, the races, zones and dungeons, the defaults, as JSON);
   `--mode zone|dungeon --cls --race --level --zone <id|auto> --gear none|white|green|blue|purple --role --steps --restock --invites --rolls --minutes --seeds --jobs --json --label` (a dungeon run queues for random dungeons, the zone being where the hero waits between runs; without `--race`, the default race when it plays the class, else the first that does).
   It writes a `sandbox` snapshot with one block, `sandbox`, through the same runner and protocol.
+
+  - **`calendar`, battleground night rows (#245)**: `calendar.signups.bg` (players), and the `Battleground night` row: `calendar.bgNight.matches`, `.seats` (guild members a match on the hero's team), `.honorH` (honor an hour) and `.cpuMs` (the catch-up's CPU, noisy).
