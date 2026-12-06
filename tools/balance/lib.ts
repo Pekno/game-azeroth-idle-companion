@@ -51,6 +51,7 @@ import { strangerClasses } from '../../src/sim/raid-comp.ts';
 import { collectionOf, isRareRank, respawnMs, zoneRares } from '../../src/sim/rares.ts';
 import { DEFAULTS } from './options.ts';
 import { dressForRaid } from './tier-gear.ts';
+import { wearRankGear } from './rank-gear.ts';
 import { enchantedContent } from './tier-enchants.ts';
 
 export const MIN = 60_000;
@@ -113,6 +114,8 @@ export interface Ctx {
   bossSeeds: number;
   /** The raid measures' gear: 'tier' (each raid's guild in the epics of the raids before it) or 'blues' (dungeon blues everywhere). */
   raidGear: 'tier' | 'flat' | 'blues';
+  /** The PvP rank the set and raid blocks' level-60 hero is dressed at (0: none; tools/balance/rank-gear.ts). */
+  rank: number;
   /** The routes block: runs of each dungeon's route and of each raid's (0: none). */
   routeRuns: number;
   routeRaidRuns: number;
@@ -201,6 +204,7 @@ export function makeCtx(content: Content, args: Args): Ctx {
     bossesOn: a.bosses !== '0',
     bossSeeds: Math.max(1, Number(a.bossSeeds)),
     raidGear: a.raidGear === 'blues' || a.raidGear === 'flat' ? a.raidGear : 'tier',
+    rank: Math.min(14, Math.max(0, Math.round(Number(a.rank)) || 0)),
     routeRuns: Math.max(0, Math.round(Number(a.routes)) || 0),
     routeRaidRuns: Math.max(0, Math.round(Number(a.routeRaidRuns)) || 0),
     tagMin: Math.max(1, Number(a.tagMin)),
@@ -1931,6 +1935,7 @@ export function setSeed(c: Ctx, wish: boolean, s: number): SetSeed | null {
   let hits = 0;
   const done: SetSeed['done'] = [];
   const g = heroGame({ seed: 3000 + s, content: c.content, save: save() });
+  if (c.rank > 0) wearRankGear(g, c.rank);
   g.settings.autoAccept = true;
   g.settings.invitePolicy = 'none';
   dpsSpec(g);
@@ -2433,11 +2438,14 @@ export function raidGame(c: Ctx, half: boolean, rule: 'dkp' | 'master', s: numbe
   }
   // (The reputation block's what-ifs: a test-only override of who wears what and carries what, applied once the guild stands. Absent: nothing moves.)
   opts.setup?.(g);
+  if (opts.rank) wearRankGear(g, opts.rank);
   return g;
 }
 
 /** The raid block's test-only overrides (the reputation block): a few weeks instead of c.raidWeeks, the hero's pilot buffs, and a set-up that dresses or stocks the game. */
 export interface RaidOpts {
+  /** The PvP rank the hero is dressed at (the raid block's `--rank`; tools/balance/rank-gear.ts); absent or 0: nothing is called. */
+  rank?: number;
   /** The raid the guild is dressed for (tier-gear.ts TIER_LOOT); absent: dungeon blues. */
   raidId?: string;
   /** A boss of that raid whose stage the guild wears (tier-gear.ts NAXX_WINGS: the bosses before it in its wing and the wings cleared before); absent: the raid's tier alone. */

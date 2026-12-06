@@ -1025,7 +1025,7 @@ export const BLOCKS: BlockDef[] = [
   {
     id: 'set',
     title: 'The Dungeon Set at the cap',
-    flags: ['set', 'setHours', 'setCap', 'seeds'],
+    flags: ['set', 'setHours', 'setCap', 'rank', 'seeds'],
     needs: (c) => (c.setOn ? ['set:wish', 'set:nowish'] : []),
     render(c, raws, out) {
       if (!c.setOn) return;
@@ -1033,7 +1033,7 @@ export const BLOCKS: BlockDef[] = [
       const without = aggregate<SetResult | null>(c, 'set:nowish', raws);
       if (!withW || !without) return;
       const S = withW.set;
-      out.line(`The Dungeon Set at level ${CONFIG.levels.max} (${c.content.hero.defaultClass}: ${S.name}, ${S.pieces.length} pieces, ${withW.goal} with a source), a full doll of greens of that level, random dungeons as DPS, fair rolls (${c.seeds} seeds, each until the set is whole or ${c.setCap} h):`);
+      out.line(`The Dungeon Set at level ${CONFIG.levels.max} (${c.content.hero.defaultClass}: ${S.name}, ${S.pieces.length} pieces, ${withW.goal} with a source), a full doll of greens of that level${c.rank > 0 ? ` and the quartermaster's rank ${c.rank} gear on (--rank)` : ''}, random dungeons as DPS, fair rolls (${c.seeds} seeds, each until the set is whole or ${c.setCap} h):`);
       for (const [name, key, r] of [['with the wishlist', 'wish', withW], ['without it', 'nowish', without]] as const) {
         const over = r.at.map((xs, h) => `${h + 1} h ${n(avg(xs))}`).join(', ');
         const done = r.full.filter((x) => !Number.isNaN(x));
@@ -1183,7 +1183,7 @@ export const BLOCKS: BlockDef[] = [
   {
     id: 'raid',
     title: 'Weekly raid at the cap',
-    flags: ['raid', 'raidWeeks', 'raidWeekH', 'raidId', 'raidGear', 'seeds'],
+    flags: ['raid', 'raidWeeks', 'raidWeekH', 'raidId', 'raidGear', 'rank', 'seeds'],
     needs: (c) => (c.raidOn && c.raid ? ['raid:full', 'raid:noob', 'raid:skilled', 'raid:half', 'raid:master', ...c.content.raids.filter((r) => r !== c.raid).map((r) => `raid:all:${r.id}`)] : []),
     render(c, raws, out) {
       if (!c.raidOn || !c.raid) return;
@@ -1239,7 +1239,7 @@ export const BLOCKS: BlockDef[] = [
         }));
         out.series({ key: `raid.${v}.bossesByWeek`, label: `Bosses down by week, ${name}`, unit: 'bosses', xLabel: 'week', x: Array.from({ length: WEEKS }, (_, k) => k + 1), y: week(ws, (w) => w.down) });
       };
-      out.line(`Weekly raid at level ${CONFIG.levels.max}: ${R.name} (${R.size}, ${R.bosses.length} bosses), ${WEEKS} weeks of one attempt each (${n(c.raidWeekMs / 60 / 60_000)} h weeks of game time), the ${c.content.hero.defaultClass} in a full blue doll, fair calls, ${c.seeds} seeds`);
+      out.line(`Weekly raid at level ${CONFIG.levels.max}: ${R.name} (${R.size}, ${R.bosses.length} bosses), ${WEEKS} weeks of one attempt each (${n(c.raidWeekMs / 60 / 60_000)} h weeks of game time), the ${c.content.hero.defaultClass} in a full blue doll${c.rank > 0 ? ` and the quartermaster's rank ${c.rank} gear on (--rank)` : ''}, fair calls, ${c.seeds} seeds`);
       out.line(`  the guild's gear: ${tierLabel(c.content, c.raidGear !== 'blues' ? R.id : undefined, { share: c.raidGear === 'flat' ? TIER_SHARE : stageShare(c.content, R.id, undefined), enchanted: c.raidGear === 'tier' })}`);
       line('a full guild (40 members at 0.9-1.1 × the recommended gear, always online), DKP', 'full', raidFull);
       line(`a noob full guild (every member at mastery ${RAID_NOOB}), DKP`, 'noob', raidNoob);
