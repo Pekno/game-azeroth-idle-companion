@@ -860,6 +860,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       renderTracker(app);
       renderMeter(app);
       renderBgMap(app);
+      // The score lines follow the match's clock (the gates' countdown, the resources), which no change flag announces.
+      renderBgScore(app);
       refreshBgScore(app);
       const prep = bgPrepStep(game, bgPrepSaid);
       bgPrepSaid = prep.said;

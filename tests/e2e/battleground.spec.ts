@@ -127,6 +127,9 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   expect(await dotsAt(page)).not.toBe(d0);
   expect(await labelsApart(page)).toBeNull();
   await setSpeed(page, 1);
+  // The score lines follow the match: the gates' line is gone once they are open.
+  await expect(page.locator('#bgScore .bgsl.prep')).toHaveCount(0);
+  await expect(page.locator('#bgScore .bgsl')).toHaveCount(2);
   await shoot(page, '5-assault', () => mapFits(page, true));
 
   // The hero in a fight, the window open: the target frame is visible.
