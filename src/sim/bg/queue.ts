@@ -77,6 +77,13 @@ export function bgQuit(g: Game): boolean {
   return true;
 }
 
+/** The command: the catch-up's overrun ends a match that outlasted it: lost, counted as a loss, no deserter wait and no renown cost. */
+export function bgForfeit(g: Game): boolean {
+  if (!g.match || g.mode !== 'bg') return false;
+  bgEnd(g, g.match, false, true);
+  return true;
+}
+
 /** The hero is on the road, alive, with no fight under way (the zone keeps its last fight's record after it, so the phase says). */
 const free = (g: Game): boolean => g.mode === 'zone' && g.group[0]!.hp > 0 && !['come', 'fight', 'die', 'dead', 'mourn', 'fallen'].includes(g.zone.phase);
 

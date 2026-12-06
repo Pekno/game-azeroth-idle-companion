@@ -9,6 +9,7 @@ import { habitShare } from './habit.ts';
 import { itemScore } from './items.ts';
 import { grayLevel } from './levels.ts';
 import { isJunk } from './player.ts';
+import { nightOn } from './bg/night.ts';
 import { firstDungeonLevel } from './queue.ts';
 import { recipeById } from './crafting.ts';
 import { profName } from './professions.ts';
@@ -17,7 +18,7 @@ import { fnv1a } from './rng.ts';
 import { statOf } from './stats.ts';
 import { xpToLevel } from './scale.ts';
 import type { Seg } from './text.ts';
-import type { DungeonHabit, Item, MissedNight, Quality } from './types.ts';
+import type { DungeonHabit, Item, MissedNight, NightResult, Quality } from './types.ts';
 
 /*
  * The offline catch-up (the roadmap's step 4, Poke'Catch's): the time the player was away, measured by the UI (the save's
@@ -111,6 +112,8 @@ export interface OfflineReport {
   highlights: Seg[][];
   /** The calendar nights missed in the whole absence (a weekly series once, with its count), the raid's name resolved. */
   missed: Array<MissedNight & { name: string }>;
+  /** The calendar nights played in the absence (a match of each ended), in date order, with a copy of their result. */
+  nights: Array<{ id: number; kind: 'raid' | 'bg'; bg: string; name: string; at: number; tz: number; result: NightResult }>;
 }
 
 /** The player as the report compares it. */
@@ -146,6 +149,9 @@ export interface CatchUpRun {
   readonly habit: DungeonHabit;
   /** The game ms the hero spent in a run, and the ms played past the end to finish a run (the overrun). */
   dungeonMs: number;
+  /** The game ms a battleground night was on (the dungeons' share is read against the time outside it), and the ids of the nights a match of which ended. */
+  nightMs: number;
+  readonly nightIds: Set<number>;
   over: number;
   /** The game ms spent in a zone grey to the hero, and the last one (OfflineReport.grey). */
   readonly grey: { ms: number; zone: string };
@@ -216,6 +222,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   stopDummy(g);
   const cap = opts.capMs ?? O.capMs;
   const total = Math.floor(Math.min(absentMs, cap) / CONFIG.tickMs) * CONFIG.tickMs;
+  g.away = true;
   g.takeEvents();
   // The week turned while away settles first, before the snapshot: the absence's honor counts whole in the week of the return, never split.
   const settled = opts.weekId ? (g.dispatch({ type: 'week', weekId: opts.weekId }) as string[]) : [];
@@ -226,7 +233,7 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
@@ -260,6 +267,9 @@ function count(run: CatchUpRun, e: SimEvent): void {
       else d.names.push({ name: e.dungeon, n: 1 });
       break;
     }
+    case 'bgEnd':
+      if (e.night !== undefined) run.nightIds.add(e.night);
+      break;
     case 'poach':
       run.poached.push({ name: e.name, guild: e.guild, outcome: e.outcome });
       break;
@@ -287,8 +297,12 @@ function playSlice(run: CatchUpRun, ms: number, queueing: boolean): void {
   for (let i = 0; i < ticks; i++) {
     if (!queueing && settled(g)) return;
     const now = run.played + i * CONFIG.tickMs;
-    autopilot(g, open && g.player.level >= run.firstDungeon && run.dungeonMs < run.share * now && run.total - now >= D.minLeftMs ? queuePilot : OFFLINE_PILOT);
+    // A battleground night (or its match) is the hero's own time: no dungeon queue, and its time counts neither way in the share.
+    const night = nightOn(g) || g.mode === 'bg';
+    if (night && g.queue && g.queue.phase !== 'go') g.dispatch({ type: 'leaveQueue' });
+    autopilot(g, !night && open && g.player.level >= run.firstDungeon && run.dungeonMs < run.share * (now - run.nightMs) && run.total - now >= D.minLeftMs ? queuePilot : OFFLINE_PILOT);
     g.step(CONFIG.tickMs);
+    if (night) run.nightMs += CONFIG.tickMs;
     if (g.mode === 'dungeon') run.dungeonMs += CONFIG.tickMs;
     else if (greyZone(g)) {
       run.grey.ms += CONFIG.tickMs;
@@ -311,6 +325,7 @@ function playOverrun(run: CatchUpRun): void {
   const g = run.game;
   if (g.queue && g.mode === 'zone' && (g.queue.phase !== 'go' || run.over >= O.dungeons.overrunMs)) g.dispatch({ type: 'leaveQueue' });
   if (g.run && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'giveUpRun' });
+  if (g.match && g.mode === 'bg' && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'bgForfeit' });
   if (settled(g)) return;
   if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.played });
   playSlice(run, SLICE_MS, false);
@@ -349,6 +364,11 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
   const b = run.before;
   g.dispatch({ type: 'poachCap', left: null });
   g.dispatch({ type: 'guildAway', hours: run.played / 3_600_000 });
+  // The nights played, copied before the return's clock rolls the calendar over.
+  const nights: OfflineReport['nights'] = p.calendar.events
+    .filter((e) => run.nightIds.has(e.id) && e.result)
+    .sort((a, b) => a.at - b.at)
+    .map((e) => ({ id: e.id, kind: e.kind, bg: e.bg ?? '', name: eventName(g, e), at: e.at, tz: e.tz, result: JSON.parse(JSON.stringify(e.result)) as NightResult }));
   // The real moment of the return: every calendar night of the whole absence is rolled over, the cap or not (no raid is started).
   if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.absent });
   // A weekly series rolled over in two clocks (a slice's, then the return's) is one entry: its counts add up, from its first night.
@@ -358,6 +378,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     if (same) { same.n += m.n; same.at = Math.min(same.at, m.at); } else missed.push({ ...m, name: eventName(g, m) });
   }
   g.missed = [];
+  g.away = false;
   p.awayHabit = { ...run.habit };
   g.takeEvents();
   // What the hero got and still has: worn (a bag too), or in the bag and not for the innkeeper. The bag holds copies (player.ts
@@ -435,6 +456,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     orders,
     highlights,
     missed,
+    nights,
   };
 }
 

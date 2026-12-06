@@ -26,10 +26,10 @@ export function bgStep(g: Game, dt: number): void {
   if (match.winner) bgEnd(g, match, false);
 }
 
-/** The match is over, won or left: the statistics, the event, the deserter's wait, and the hero is back on the road. */
-export function bgEnd(g: Game, match: Match, quit: boolean): void {
+/** The match is over, won, left (`quit`: the deserter) or given up by the absence's overrun (`forfeit`: lost, no deserter, no renown cost): the statistics, the event, the deserter's wait, and the hero is back on the road. */
+export function bgEnd(g: Game, match: Match, quit: boolean, forfeit = false): void {
   stat(g, 'bgMatches');
-  const won = !quit && match.winner === match.hero;
+  const won = !quit && !forfeit && match.winner === match.hero;
   if (won) stat(g, 'bgWins');
   const other = match.hero === 'alliance' ? 'horde' : 'alliance';
   g.emit({ type: 'bgEnd', bg: match.def.id, ...(match.night !== undefined ? { night: match.night } : {}), won, quit, score: [match.score[match.hero], match.score[other]], view: matchView(match) });
