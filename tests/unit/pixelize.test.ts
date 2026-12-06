@@ -534,7 +534,7 @@ describe('quest log', () => {
     const FINE = ['dialogHeader', 'dropDown', 'inputBox', 'barBorder', ...GLUE_FINE];
     const OWN = ['checkBox', 'checkBoxCheck', 'checkBoxCheckOff', 'checkBoxHighlight', 'slotHighlight', 'slotChecked', 'debuffBorder', 'comboShine', 'stanceBarMiddle', 'stanceBarEnds', 'stanceWell', 'lfgPortrait', 'guildPortrait', 'lootSkull', 'rowHighlight', 'readyYes', 'readyWait', 'barFill', 'durabilityFigure', 'cursor', 'minimapClock', 'minimapBorder', 'bagSlotEmpty', 'glueCheckBox', 'glueCheckBoxCheck', 'glueCheckBoxDown', 'glueCheckBoxHi', 'charSelectHi', 'wowLogo', 'glueTooltipBg', 'menuBg', 'menuHighlight'];
     for (const [id, s] of [...Object.entries(Q), ...Object.entries(W_)]) {
-      if (!s.file.startsWith('icons/') && !OWN.includes(id) && !id.startsWith('slot:') && !id.startsWith('achf:') && !id.startsWith('lfgd:') && !id.startsWith('cal:') && !id.startsWith('pvpRank:')) expect(s.size! * (FINE.includes(id) ? 4 : 3), id).toBe(s.rect[2]);
+      if (!s.file.startsWith('icons/') && !OWN.includes(id) && !id.startsWith('slot:') && !id.startsWith('achf:') && !id.startsWith('lfgd:') && !id.startsWith('cal:') && !id.startsWith('pvpRank:') && !id.startsWith('bgPoi:')) expect(s.size! * (FINE.includes(id) ? 4 : 3), id).toBe(s.rect[2]);
     }
     // The guild calendar's pieces are stretched over a day cell: each is a cell's width (15 pixels), whatever its texture's.
     const cal = Object.entries(W_).filter(([id]) => id.startsWith('cal:'));

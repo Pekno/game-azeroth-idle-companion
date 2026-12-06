@@ -1,3 +1,4 @@
+import { art } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -6,7 +7,7 @@ import { classColor } from '../content/index.ts';
 import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, type BgMapBase, type BgMapDot } from './bg-model.ts';
 import { askConfirm } from './confirm.ts';
 import { xButton } from './frame.ts';
-import { $, esc, pvpIcon } from './kit.ts';
+import { $, artImg, esc, pvpIcon } from './kit.ts';
 import { onScreenResize, screenW } from './screen.ts';
 import { showBgScore } from './bg-score.ts';
 import type { App } from './types.ts';
@@ -43,7 +44,12 @@ const shell = (): string =>
   `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
 
 const baseHTML = (b: BgMapBase, hero: string): string => {
-  const ring = b.emblem ? pvpIcon(b.emblem, 22, b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
+  // An Arathi base (a world node) wears the client's own map icon in its state (tools/lib/ui-spec.ts BG_POI), at its 16 pixels;
+  // any other place keeps its holder's emblem, a grey ring while neutral.
+  const node = b.id.startsWith('node:') ? b.id.slice('node:'.length) : null;
+  const ring = node !== null
+    ? artImg(art(`bgPoi:${node}:${b.assault ? `${b.assault}Assault` : (b.holder ?? 'neutral')}`), b.assault ? 'px bmpulse' : 'px', '', 1)
+    : b.emblem ? pvpIcon(b.emblem, 22, b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
   const count = `<span class="bmn"><span class="${hero}">${b.mine}</span> – <span class="${hero === 'alliance' ? 'horde' : 'alliance'}">${b.theirs}</span></span>`;
   const bar = b.bar ? `<span class="bmbar"><i class="${b.bar.side}" style="width:${Math.round(b.bar.share * 100)}%"></i></span><span class="bmtime ${b.bar.side}">${esc(b.bar.text)}</span>` : '';
   return (

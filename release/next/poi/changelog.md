@@ -1,0 +1,1 @@
+- Sur la carte d'Arathi Basin, chaque base porte l'icône de la carte du jeu (écurie, forge, ferme, scierie, mine), grise quand elle est neutre, à la couleur de son camp quand elle est tenue, à moitié grise pendant un assaut.
