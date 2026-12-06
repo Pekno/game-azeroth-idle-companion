@@ -22,7 +22,7 @@ import * as thunderclap from './pixelfx/fx/classic/thunderclap.js';
  * No randomness: each module takes its own fixed seed.
  */
 
-/** Where the hero stands, in the showcase's own world (1× coordinates): x and feet, whether they face left, and their height. */
+/** Where the hero stands, in the showcase's own small frame (the canvas ÷ 3, `smallOf`): x and feet, whether they face left, and their height `h` in sprite pixels. */
 export interface ShowAt {
   x: number;
   feet: number;

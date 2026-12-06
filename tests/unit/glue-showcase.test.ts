@@ -62,15 +62,22 @@ describe('the creation screen\'s class showcase', () => {
   });
 
   it('(e) a second play cuts the first', () => {
+    const own = new GlueShowcase();
+    own.play('Guerrier', AT);
+    for (let i = 0; i < 20; i++) own.step(16); // 320 ms
+    const guerrierSize = own.size;
     const s = new GlueShowcase();
     const names: string[] = [];
     s.onSpawn = (n) => names.push(n);
     s.play('Mage', AT);
-    for (let i = 0; i < 7; i++) s.step(16); // 112 ms
+    for (let i = 0; i < 20; i++) s.step(16); // 320 ms: past the Mage's `at`, an effect is live
+    expect(names).toEqual([SHOWCASE.Mage.mod.meta.name]);
+    expect(s.size).toBeGreaterThan(0);
     s.play('Guerrier', AT);
-    for (let i = 0; i < 120; i++) s.step(16);
-    expect(names).toEqual([SHOWCASE.Guerrier.mod.meta.name]);
-    expect(s.size).toBeLessThanOrEqual(1);
+    expect(s.size).toBe(0); // the Mage's effect is cut at once
+    for (let i = 0; i < 20; i++) s.step(16); // the Guerrier's own 320 ms
+    expect(names).toEqual([SHOWCASE.Mage.mod.meta.name, SHOWCASE.Guerrier.mod.meta.name]);
+    expect(s.size).toBe(guerrierSize);
   });
 
   it('(f) a turned hero mirrors the Paladin\'s and the Rogue\'s effect', () => {

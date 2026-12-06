@@ -14,6 +14,8 @@ Closes #277
 - The 3× scale applies to the glue canvas only: the fights' own modules, drawn at a third of the resolution and enlarged. The table is « iconic » spells, not a level-1 kit (Arcane Explosion, Thunder Clap and Aspect of the Hawk are learned later in Classic).
 - The Hunter's Aspect of the Hawk is the one row outside a rotation (the fights play aspects through their own lane); test (b) exempts it by name.
 
+- The Mage's Arcane Explosion `reach` is 28, not the 38 of `ARCANE_REACH`: tuned down within the plan's floor of 24 so the disc does not cover the panels at 3× (the `-fx` shots of the creation e2e).
+
 ## Rejected
 - A really small projectile flying toward the scene's far side.
 - The first plan's scripted `Choreo` fight.
