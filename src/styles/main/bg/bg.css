@@ -60,6 +60,8 @@
 .bgsb .bsrow.me{background:rgba(255,209,0,.18)}
 .bgsb .bsrow.me span.name{color:var(--gold)}
 .bgsb .bshd span{color:var(--gold)}
+.bgsb .bshd{height:auto;align-items:end}
+.bgsb .bshd span{white-space:normal;line-height:13px;font-size:12px;overflow:visible;padding-bottom:2px}
 .bgsb .bsfoot{margin:8px 0 4px;font-size:14px;color:#ffd100;text-align:center}
 .bgsb .bsbtn{display:flex;justify-content:center;margin-top:6px}
 /* The proposal's picture is the zone's native map (900 x 600): cropped to the dialog's 384 x 156, not drawn at its own size over the buttons. */
