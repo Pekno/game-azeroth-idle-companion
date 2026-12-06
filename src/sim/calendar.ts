@@ -161,7 +161,7 @@ export function calendarClock(g: Game): void {
   const news: CalendarEvent[] = [];
   for (const ev of ended) {
     if (!ev.repeat) {
-      const m: MissedNight = { raidId: ev.raidId, at: ev.at, tz: ev.tz, n: 1, repeat: false };
+      const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at, tz: ev.tz, n: 1, repeat: false };
       g.missed.push(m);
       g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
       continue;
@@ -172,7 +172,7 @@ export function calendarClock(g: Game): void {
     while (ev.at + k * 7 * DAY + C.windowMs <= now) k++;
     const n = ev.done ? k - 1 : k;
     if (n > 0) {
-      const m: MissedNight = { raidId: ev.raidId, at: ev.done ? ev.at + 7 * DAY : ev.at, tz: ev.tz, n, repeat: true };
+      const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.done ? ev.at + 7 * DAY : ev.at, tz: ev.tz, n, repeat: true };
       g.missed.push(m);
       g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
     }
@@ -217,7 +217,7 @@ export function calendarClock(g: Game): void {
   }
   if (was?.id === live.id) return;
   const names = new Set(signedUp(g, live).map((m) => m.name));
-  g.night = { id: live.id, raidId: live.raidId, names };
+  g.night = { id: live.id, kind: live.kind, raidId: live.raidId, ...(live.bg ? { bg: live.bg } : {}), names };
   const raid = raidOf(g, live.raidId)!;
   g.say(`[Guilde] ${names.size} inscrit${names.size > 1 ? 's' : ''} se connecte${names.size > 1 ? 'nt' : ''} pour ${raid.name}, ${hourText(live.at, live.tz)} (heure réelle).`, 'gold');
   g.touch('guild');

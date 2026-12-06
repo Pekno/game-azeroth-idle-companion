@@ -455,8 +455,11 @@ export const LOOT_RULES: readonly LootRule[] = ['dkp', 'master'];
 /** One event of the guild calendar (sim/calendar.ts): a raid night at an instant, with the local offset it was planned in. */
 export interface CalendarEvent {
   id: number;
-  kind: 'raid';
+  kind: 'raid' | 'bg';
+  /** The raid's id; `''` for a `bg` night. */
   raidId: string;
+  /** The battleground's id (`bg:3`) of a `bg` night. */
+  bg?: string;
   /** The event's instant, ms (the wall clock the UI read, carried by the `planEvent` command). */
   at: number;
   /** The local offset in minutes when planned (the sim never learns the zone by itself). */
@@ -466,11 +469,35 @@ export interface CalendarEvent {
   repeat?: true;
   done?: true;
   missed?: true;
+  /** What the night played, written as it goes (a raid night's fields are issue #235's to add). */
+  result?: NightResult;
+}
+
+/** What a battleground night played (CalendarEvent.result): losses are `matches − wins`. */
+export interface NightResult {
+  matches: number;
+  wins: number;
+  honor: number;
+  hks: number;
+  marks: number;
+  renown: number;
+  /** The hero's own killing blows and bases (assaults + defends). */
+  me: { kills: number; bases: number };
+  /** The guildmates who played a match of the night. */
+  came: Array<{ name: string; kills: number; bases: number }>;
+  /** Played by the offline catch-up. */
+  away?: true;
+  /** The player stopped the night. */
+  stopped?: true;
+  /** The last reason the queue was blocked while no match has started. */
+  block?: string;
 }
 
 /** A night (or a weekly series of them) that passed unplayed: the chat's gold line and the return summary's (transient, Game.missed). */
 export interface MissedNight {
+  kind: 'raid' | 'bg';
   raidId: string;
+  bg?: string;
   /** The first missed occurrence's instant and offset. */
   at: number;
   tz: number;

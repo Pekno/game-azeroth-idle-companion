@@ -85,7 +85,9 @@ export class Game {
    */
   clock = 0;
   /** The raid night under way (sim/calendar.ts `calendarClock`): its event, its raid and the members who signed up, who are online. Not saved. */
-  night: { id: number; raidId: string; names: ReadonlySet<string> } | null = null;
+  night: { id: number; kind: 'raid' | 'bg'; raidId: string; bg?: string; names: ReadonlySet<string> } | null = null;
+  /** True while an offline catch-up plays (sim/offline.ts). Not saved. */
+  away = false;
   /** The nights that passed unplayed since the catch-up began (the return summary reads them). Not saved. */
   missed: MissedNight[] = [];
   /** The events whose « ce soir » reminder was said this session (sim/calendar.ts `calendarClock`). Not saved. */

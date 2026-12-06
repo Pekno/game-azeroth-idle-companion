@@ -1,5 +1,5 @@
 import { CONFIG } from '../../sim/config.ts';
-import type { CalendarEvent } from '../../sim/types.ts';
+import type { CalendarEvent, NightResult } from '../../sim/types.ts';
 import type { SaveV4 } from '../schema.ts';
 import type { Ctx } from './context.ts';
 import { isObj, list, nonNull } from './shared.ts';
@@ -10,16 +10,47 @@ function eventV4({ raw, content }: { raw: unknown; content: Ctx['content'] }): C
   if (!isObj(raw)) return null;
   const { id, kind, raidId, at, tz, weekId } = raw;
   if (typeof id !== 'number' || !Number.isInteger(id) || id < 1) return null;
-  if (kind !== 'raid' || typeof raidId !== 'string' || !raidId) return null;
-  if (content && !content.raids.some((r) => r.id === raidId)) return null;
+  const bg = raw.bg;
+  if (kind === 'bg') {
+    if (typeof bg !== 'string' || !bg) return null;
+    if (content && !(content.pvp?.battlegrounds ?? []).some((b) => b.id === bg)) return null;
+  } else {
+    if ((kind !== undefined && kind !== 'raid') || typeof raidId !== 'string' || !raidId) return null;
+    if (content && !content.raids.some((r) => r.id === raidId)) return null;
+  }
   if (typeof at !== 'number' || !Number.isInteger(at) || at < 0) return null;
   if (typeof tz !== 'number' || !Number.isInteger(tz) || Math.abs(tz) > 900) return null;
   if (typeof weekId !== 'string' || !weekId || weekId.length > 40) return null;
-  const e: CalendarEvent = { id, kind: 'raid', raidId, at, tz, weekId };
+  const e: CalendarEvent = kind === 'bg'
+    ? { id, kind: 'bg', raidId: '', bg: bg as string, at, tz, weekId }
+    : { id, kind: 'raid', raidId: raidId as string, at, tz, weekId };
   if (raw.repeat === true) e.repeat = true;
   if (raw.done === true) e.done = true;
   if (raw.missed === true) e.missed = true;
+  const result = resultV4(raw.result);
+  if (result) e.result = result;
   return e;
+}
+
+const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+/** A night's result, field by field; a bad one is dropped (not its event). */
+function resultV4(raw: unknown): NightResult | null {
+  if (!isObj(raw)) return null;
+  const { matches, wins, honor, hks, marks, renown, me } = raw;
+  if (!count(matches) || !count(wins) || wins > matches || !count(honor) || !count(hks) || !count(marks) || !count(renown)) return null;
+  if (!isObj(me) || !count(me.kills) || !count(me.bases)) return null;
+  const came: NightResult['came'] = [];
+  for (const c of list(raw.came)) {
+    if (came.length >= CONFIG.calendar.cameMax) break;
+    if (!isObj(c) || typeof c.name !== 'string' || !c.name || c.name.length > 40 || !count(c.kills) || !count(c.bases)) continue;
+    came.push({ name: c.name, kills: c.kills, bases: c.bases });
+  }
+  const r: NightResult = { matches, wins, honor, hks, marks, renown, me: { kills: me.kills, bases: me.bases }, came };
+  if (raw.away === true) r.away = true;
+  if (raw.stopped === true) r.stopped = true;
+  if (typeof raw.block === 'string' && raw.block && raw.block.length <= 80) r.block = raw.block;
+  return r;
 }
 
 /** `calendar`: the well-formed events (whole unique ids, the content's own raids), at most CONFIG.calendar.maxEvents, by instant; `nextId` above every id. Missing or bad: none. */
