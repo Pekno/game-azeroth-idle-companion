@@ -3,6 +3,7 @@
 - Closes #242
 - Warsong Gulch (`bg:2`) as a second rule set on the battleground engine: 10 against 10, two flags, first to three captures, from level 10 (a 10-19 bracket); orders by a click on a flag or the middle; windows, balance rows and e2e.
 - The engine gained rule-given places, routes, moving aims, counters' names, pay, orders, draws and a first-seated player; Arathi Basin's matches are held by a pinned test written before the refactor.
+- Caught up with the battleground nights (#245, landed first): a night's report adds up the rules' two counters (`feats`), and a Warsong Gulch night, which can now be planned, reads « Drapeaux » where an Arathi Basin one reads « Bases » (`nightFeatWords`, `src/ui/calendar-model.ts`).
 - No save change, no import.
 
 ## Decisions
