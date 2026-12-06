@@ -15,10 +15,11 @@
 #wBg .bmh{position:relative;display:flex;align-items:center;justify-content:center;height:22px;font-size:14px;color:#ffd100;text-shadow:0 1px 0 #000}
 #wBg .bmx{position:absolute;right:0;top:0}
 #wBg .bmbox{position:relative;overflow:hidden;margin:2px auto 0;background:#1a1812}
-#wBg .bmpic,#wBg .bmdots,#wBg .bmbases{position:absolute;inset:0}
+#wBg .bmpic,#wBg .bmdots,#wBg .bmbases,#wBg .bmflags{position:absolute;inset:0}
 #wBg .bmpic{background-repeat:no-repeat;image-rendering:auto}
-#wBg .bmdots,#wBg .bmbases{pointer-events:none}
+#wBg .bmdots,#wBg .bmbases,#wBg .bmflags{pointer-events:none}
 #wBg .bmbase{pointer-events:auto;cursor:pointer}
+#wBg .bmbase.room{pointer-events:none;cursor:default}
 #wBg .bmord{position:absolute;left:0;top:0;pointer-events:none}
 #wBg .bml1,#wBg .bml2{margin:3px 4px 0;height:15px;line-height:15px;font-size:12px;color:#e8e8e8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #wBg .bml1{color:#ffd100}
@@ -59,3 +60,13 @@
 .bgsb .bsbtn{display:flex;justify-content:center;margin-top:6px}
 /* The proposal's picture is the zone's native map (900 x 600): cropped to the dialog's 384 x 156, not drawn at its own size over the buttons. */
 .lfgdart .lfgdbgm{width:100%;height:100%;object-fit:cover}
+/* the flags (Warsong Gulch): a glyph in its side's colour on its room, its carrier's dot or the ground; the dots' transition */
+#wBg .bmflag{position:absolute;width:0;height:0;pointer-events:auto;cursor:pointer;transition:left 1s linear,top 1s linear}
+#wBg .bmfg{position:absolute;left:-8px;top:-24px;width:16px;height:16px;line-height:16px;text-align:center;font-size:16px;text-shadow:0 1px 2px #000,0 0 3px #000}
+#wBg .bmflag.alliance .bmfg{color:#6db3ff}
+#wBg .bmflag.horde .bmfg{color:#ff6a5a}
+#wBg .bmflag.back{opacity:.45}
+#wBg .bmflag.ord .bmfg{border-radius:50%;box-shadow:0 0 0 2px #ffd100}
+#wBg .bmflag .bmbar{position:absolute;left:-30px;top:-6px}
+#wBg .bmflag .bmtime{position:absolute;left:-30px;width:60px;top:3px;text-align:center;font-size:11px;line-height:12px;text-shadow:0 1px 2px #000,0 0 3px #000}
+#wBg.carry .bml2{color:#9a9a9a}
