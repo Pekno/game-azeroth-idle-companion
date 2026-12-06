@@ -5,7 +5,7 @@ import { Game } from '../../src/sim/game.ts';
 import { guildStep } from '../../src/sim/guild.ts';
 import { fingerprint } from '../../src/sim/headless.ts';
 import { defaultSave } from '../../src/sim/player.ts';
-import { raidBlock, raidReadiness } from '../../src/sim/raid.ts';
+import { lockedOut, raidBlock, raidReadiness } from '../../src/sim/raid.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 
 const NOW = Date.UTC(2026, 10, 30, 12);
@@ -170,6 +170,8 @@ describe('a battleground night (issue #245)', () => {
 
   it('a bg night under a raid’s lockout is still live: no lockout test', () => {
     const g = guildOf();
+    g.player.raidLocks[MC] = { weekId: '2026-W49', down: [], ended: true };
+    expect(lockedOut(g, raid, '2026-W49')).toBe(true);
     expect(planBg(g, 1)).toBe(true);
     clock(g, at(1) + 60_000);
     expect(nightOf(g)?.kind).toBe('bg');

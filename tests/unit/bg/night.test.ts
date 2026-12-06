@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../../src/sim/config.ts';
 import { nightOf } from '../../../src/sim/calendar.ts';
 import { Game } from '../../../src/sim/game.ts';
-import { fingerprint } from '../../../src/sim/headless.ts';
+import { fingerprint, replay } from '../../../src/sim/headless.ts';
 import { bgEnd } from '../../../src/sim/bg/hero.ts';
 import { nightOn, nightTops } from '../../../src/sim/bg/night.ts';
 import { defaultSave } from '../../../src/sim/player.ts';
@@ -20,10 +20,16 @@ const mate = (i: number): GuildMember => ({
   gs: 0, xp: 0, traits: [], dkp: 0, pace: 1, online: false, nextToggle: 1e12,
 });
 
+/** The save of a night's hero: a founded guild of twenty. */
+function nightInit(seed: number, level: number) {
+  const save = { ...defaultSave(CONTENT), level };
+  Object.assign(save.guild, { founded: true, tier: 3 });
+  for (let i = 0; i < 20; i++) save.guild.members.push(mate(i));
+  return { seed, content: CONTENT, save };
+}
+
 function night(seed = 1, level = 60): Game {
-  const g = new Game({ seed, content: CONTENT, save: { ...defaultSave(CONTENT), level } });
-  Object.assign(g.player.guild, { founded: true, tier: 3 });
-  for (let i = 0; i < 20; i++) g.player.guild.members.push(mate(i));
+  const g = new Game(nightInit(seed, level));
   g.dispatch({ type: 'clock', now: NOW });
   g.dispatch({ type: 'planEvent', kind: 'bg', bg: BG, at: AT, tz: 0, repeat: false });
   return g;
@@ -144,15 +150,15 @@ describe('the battleground night', () => {
     expect(nightOf(g)).toBe(ev(g));
   });
 
-  it('a replay of the same commands gives the same fingerprint', () => {
-    const run = (): string => {
-      const g = night(5);
-      clockTo(g, AT);
-      until(g, () => g.mode === 'bg');
-      for (let i = 0; i < 120; i++) g.advance(1000);
-      return fingerprint(g);
-    };
-    expect(run()).toBe(run());
+  it('a replay of seed + save + journal gives the same fingerprint', () => {
+    const g = night(5);
+    clockTo(g, AT);
+    until(g, () => g.mode === 'bg');
+    for (let i = 0; i < 120; i++) g.advance(1000);
+    expect(g.journal.length).toBeGreaterThan(2);
+    const again = replay(nightInit(5, 60), g.journal, g.tick);
+    expect(again.mode).toBe('bg');
+    expect(fingerprint(again)).toBe(fingerprint(g));
   });
 });
 
@@ -221,15 +227,19 @@ describe("a night's result", () => {
       }
       const m = g.match!;
       const before = g.player.guild.renown;
+      const honor0 = g.player.honor.points;
       m.winner = m.hero;
       m.honorPts = 25;
       bgEnd(g, m, false);
+      const honorPaid = g.player.honor.points - honor0;
       const bag = g.player.bag.reduce((n, it) => n + (it && it.id === m.def.mark ? (it.count ?? 1) : 0), 0);
-      return { renown: g.player.guild.renown - before, marks: bag, night: ev(g).result };
+      return { renown: g.player.guild.renown - before, marks: bag, honorPaid, night: ev(g).result };
     };
     const a = play(true);
     const b = play(false);
     expect(a.marks).toBe(b.marks);
+    expect(a.honorPaid).toBe(b.honorPaid);
+    expect(a.night!.honor).toBe(25);
     expect(a.marks).toBe(CONFIG.bg.marks.win);
     expect(a.night!.marks).toBe(a.marks);
     expect(a.night!.renown).toBe(Math.max(0, a.renown));

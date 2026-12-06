@@ -313,7 +313,7 @@ function playSlice(run: CatchUpRun, ms: number, queueing: boolean, stop: (g: Gam
     const now = run.played + i * CONFIG.tickMs;
     // A battleground night (or its match) is the hero's own time: no dungeon queue, and its time counts neither way in the share.
     const night = nightOn(g) || g.mode === 'bg';
-    if (night && g.queue && g.queue.phase !== 'go') g.dispatch({ type: 'leaveQueue' });
+    if (night && g.queue) g.dispatch({ type: 'leaveQueue' });
     autopilot(g, !night && open && g.player.level >= run.firstDungeon && run.dungeonMs < run.share * (now - run.nightMs) && run.total - now >= D.minLeftMs ? queuePilot : OFFLINE_PILOT);
     g.step(CONFIG.tickMs);
     if (night) run.nightMs += CONFIG.tickMs;

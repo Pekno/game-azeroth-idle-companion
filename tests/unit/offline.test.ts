@@ -747,11 +747,23 @@ describe('a battleground night in absence', () => {
 
   it('a match outlasting the end is forfeited past the overrun, so the catch-up ends', () => {
     const g = nightGame();
-    const run = beginCatchUp(g, 2 * H, { since, dungeonShare: 0 })!;
-    // The night's window runs past the end of a 2 h absence: a match is under way (or queued) when it ends.
-    playCatchUp(run);
+    // The night opens an hour in: the absence ends ten minutes into its first match; the overrun is cut to a minute so the
+    // match is still going when it is out.
+    const was = O.dungeons.overrunMs;
+    (O.dungeons as { overrunMs: number }).overrunMs = 60_000;
+    const run = beginCatchUp(g, H + 10 * 60_000, { since, dungeonShare: 0 })!;
+    try {
+      playCatchUp(run);
+    } finally {
+      (O.dungeons as { overrunMs: number }).overrunMs = was;
+    }
+    expect(g.journal.some((j) => j.cmd.type === 'bgForfeit')).toBe(true);
     expect(g.mode).toBe('zone');
     expect(g.match).toBeNull();
+    // A match did start in the window, and the forfeit past the overrun lost it.
+    const r = g.player.calendar.events[0]!.result!;
+    expect(r.matches).toBe(1);
+    expect(r.wins).toBe(0);
     endCatchUp(run);
   });
 
