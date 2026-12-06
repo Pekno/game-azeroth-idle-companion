@@ -33,7 +33,20 @@ Closes #245
 | Sign-ups, a battleground night alone in its week | 15.0 of 15 |
 | Raid sign-ups with the minds' factor (first / second event, at the night's open) | 21.0 / 23.0 |
 
-The raid sign-ups' value **before** the factor was not measured (no base run in this step): the pipeline's comparison of `calendar.signups.first` against the base is the number to read. The night's honor an hour is above the hand-queued one because the night has no road gap between matches and its guild seats are full; the absence's dungeons were not run beside it.
+The pipeline's side-by-side run of `calendar` and `bg` (same seeds, base `c285398` against this branch):
+
+| Row | Base | This branch |
+|---|---|---|
+| `calendar.signups.first` (raid, players) | 29.0 | 21.2 (-27.0 %) |
+| `calendar.signups.second` | 31.0 | 23.2 (-25.3 %) |
+| `calendar.signups.secondPlanned` | 19.6 | 14.7 (-25.1 %) |
+| `calendar.second.strangers` (seats) | 0.89 | 2.18 (+143.5 %) |
+| `calendar.planned.strangers` (seats) | 1.08 | 2.58 (+139.5 %) |
+| `bg` block | 78 metrics, none moved beyond the noise | |
+
+The raid sign-ups fall by about a quarter with the minds' factor (choice 3), more than the plan's « a little »: the sign factor for a raid night is `min(1, 1 + base − s)`, so only JcE-minded members keep their full chance. Recorded, not tuned; the `raid` block at the cut shows the effect on the raid itself. The `bg` block is unchanged, as expected (a headless game has no clock, so no night).
+
+The absent night's honor was not measured beside the absence's dungeons: the `offline` block that holds them is heavy and no run of both was made. The night's honor an hour (5,245) stands beside the hand-queued `bg.60.*.honorH` above.
 
 ## Open
 
