@@ -36,4 +36,18 @@ Closes #243
 
 ## Measured
 
-(the heavy read of step 10 is added by the session)
+The heavy read (step 10): `set` and `raid`, the same seeds, on the commit before #260 (`25efcd0`) and on the landed code with `--rank 0`, `10` and `13`.
+
+| Metric | Before #260 | Rank 0 (the peers' move) | Rank 10 | Rank 13 |
+|---|---|---|---|---|
+| Dungeon Set with the wishlist, hours (12 seeds, sd 29) | 78.8 | 83.1 | 93.1 | 88.9 |
+| Dungeon Set without, hours (sd 15) | 136 | 142 | 130 | 139 |
+| Raid, a full guild: bosses a week | 10.0 | 10.0 | 10.0 | 10.0 |
+| Raid, a new guild: bosses a week (sd 0.9) | 7.63 | 7.56 | 7.72 | 7.82 |
+| Raid, half a guild: bosses a week (sd 1.5) | 8.00 | 8.01 | 8.53 | 8.86 |
+| Onyxia / Molten Core / Blackwing Lair / Zul'Gurub: bosses a week | 1 / 10 / 3 / 5 | same | same | same |
+| Temple of Ahn'Qiraj: bosses a week (sd 0.2) | 11.94 | 12.00 | 11.96 | 11.90 |
+| Naxxramas: bosses a week (sd 0.3) | 1.54 | 1.53 | 1.60 | 1.79 |
+
+No raid wall moves at any rank (the hero is one of forty), and the Dungeon Set's hours stay inside the seeds' spread: nothing was opened as a decision.
+Step 3's own table (the `gear` and `class-gear` blocks) is in `release/next/pipe-243/notes.md`.
