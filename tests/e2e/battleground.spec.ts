@@ -5,7 +5,7 @@ import { watchErrors, boot, bgSave, inZone, setSpeed, SHOTS, screenBoxes, enterW
 /*
  * The battleground (#241) at ×8, seeded: the finder's tab, the queue (the eye and its pill), the proposal, the map window with an order,
  * a base assaulted, the hero in a fight, the score board at the end, the way back to the road; a reload mid-match (the deserter); a level
- * 19 save. Each screenshot is taken at a 1152 and at a 1512 px wide screen, and the windows' layout is checked at both.
+ * 19 save; Warsong Gulch (#242) at level 15. Each screenshot is taken at a 1152 and at a 1512 px wide screen, and the windows' layout is checked at both.
  */
 
 test.use({ actionTimeout: 30_000 });
@@ -245,7 +245,10 @@ test('a level 19 hero reads « Niveau 20 requis »', async ({ page }) => {
   const lfg = page.locator('#wLfg');
   await expect(lfg).toBeVisible();
   await lfg.locator('.cat[data-c="bg"]').click();
-  await expect(lfg.locator('.qpb').first()).toContainText('Niveau 20 requis');
+  // Warsong Gulch (level 10) is the selected row; Arathi Basin (level 20) is the one the hero cannot join.
+  await expect(lfg.locator('.qpb').first()).toContainText('Rejoindre la file');
+  await lfg.locator('.bgr', { hasText: 'Arathi Basin' }).click();
+  await expect(lfg.locator('.qpb.off')).toContainText('Niveau 20 requis');
   await page.mouse.move(5, 5);
   await shoot(page, '9-level');
   expect(errors).toEqual([]);
@@ -278,5 +281,111 @@ test('a Soirée JcJ under way: the finder’s tab offers « Arrêter la soirée 
   await expect.poll(() => page.evaluate(() => (window as any).__ga.game.player.calendar.events[0].result?.stopped === true)).toBe(true);
   await expect(page.locator('#bgScore')).toBeHidden();
   expect(await page.evaluate(() => (window as any).__ga.game.bgQueue)).toBeNull();
+  expect(errors).toEqual([]);
+});
+
+test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, the order on a flag, the board, the way out', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': { ...bgSave(), level: 15 } }, '?seed=7');
+  await inZone(page);
+  await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
+  await setSpeed(page, 8);
+
+  // The tab: both rows, the bracket 10-19, Arathi's level gate.
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await expect(lfg).toContainText('Ta tranche : niveaux 10-19');
+  const wsg = lfg.locator('.bgr', { hasText: 'Warsong Gulch' });
+  await expect(wsg).toContainText('niv. 10-60 · 10 contre 10');
+  await expect(lfg.locator('.bgr', { hasText: 'Arathi Basin' })).toBeVisible();
+  await expect(lfg.locator('.qpb').first()).toBeVisible();
+  await wsg.click();
+  await expect(lfg.locator('#find')).toContainText('Rejoindre la file');
+  await page.mouse.move(5, 5);
+  await shoot(page, 'w1-tab');
+  await lfg.locator('.bgr', { hasText: 'Arathi Basin' }).click();
+  await expect(lfg.locator('.qpb.off')).toContainText('Niveau 20 requis');
+  await wsg.click();
+  await lfg.locator('#find').click();
+  await expect(page.locator('#qpill')).toContainText('Warsong Gulch');
+  await closeOpen(page);
+
+  // The proposal, then the map in preparation.
+  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
+  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
+  await setSpeed(page, 8);
+  await page.locator('#pin').click();
+  const map = page.locator('#wBg');
+  await expect(map).toBeVisible({ timeout: 60_000 });
+  expect(await mode(page)).toBe('bg');
+  await setSpeed(page, 0);
+  await expect(page.locator('#bgScore .bgsl.prep')).toBeVisible();
+  await expect(map.locator('.bmflag')).toHaveCount(2);
+  await shoot(page, 'w2-prep', () => mapFits(page, true));
+
+  // The gates open; a click on the enemy flag.
+  await setSpeed(page, 8);
+  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.match?.open === true), { timeout: 240_000, intervals: [200] }).toBe(true);
+  await setSpeed(page, 0);
+  const sides = await page.evaluate(() => { const m = (window as any).__ga.game.match; return { me: m.hero as string, enemy: m.hero === 'alliance' ? 'horde' : 'alliance' }; });
+  const enemyFlag = map.locator(`.bmflag.${sides.enemy}`);
+  await enemyFlag.locator('.bmfg').click();
+  await expect(enemyFlag).toHaveClass(/ord/);
+  await expect(map.locator('.bml1')).toContainText('Ordre : ');
+  await expect(map.locator('svg.bmord line')).toHaveCount(1);
+  await page.mouse.move(5, 5);
+  await shoot(page, 'w3-order', () => mapFits(page, true));
+
+  // Each flag state set by hand, the sim frozen.
+  const setFlag = (flag: object) => page.evaluate(([s, f]) => {
+    const ga = (window as any).__ga;
+    Object.assign(ga.game.match.flags[s as string], f);
+    ga.game.touch('bg');
+  }, [sides.enemy, flag] as const);
+  const ally = await page.evaluate(() => { const m = (window as any).__ga.game.match; return m.players.find((p: any) => p.team === m.hero && !p.me).name as string; });
+  const heroName = await page.evaluate(() => { const m = (window as any).__ga.game.match; return m.players.find((p: any) => p.me).name as string; });
+  await setFlag({ state: 'carried', carrier: ally, left: 0 });
+  await expect(page.locator('#bgScore')).toContainText('drapeau pris par');
+  await expect(enemyFlag).toHaveClass(/carried/);
+  await shoot(page, 'w4-carried', () => mapFits(page, true));
+  await setFlag({ state: 'dropped', carrier: null, left: 7000 });
+  await expect(page.locator('#bgScore')).toContainText('drapeau au sol');
+  await expect(enemyFlag.locator('.bmbar')).toBeVisible();
+  await shoot(page, 'w5-dropped', () => mapFits(page, true));
+  await setFlag({ state: 'back', carrier: null, left: 18000 });
+  await expect(page.locator('#bgScore')).toContainText('drapeau de retour dans');
+  await shoot(page, 'w6-back', () => mapFits(page, true));
+  await setFlag({ state: 'carried', carrier: heroName, left: 0 });
+  await expect(map.locator('.bml1')).toContainText('Tu portes le drapeau');
+  await shoot(page, 'w7-hero-carries', () => mapFits(page, true));
+  await setFlag({ state: 'home', carrier: null, left: 0 });
+
+  // « Quitter… » asks for the deserter's confirm; « Non » stays in.
+  await map.locator('[data-bgmap-quit]').click();
+  await expect(page.locator('#confirmPop')).toContainText('Quitter le champ de bataille ? Tu seras déserteur pendant');
+  await page.locator('#cfNo').click();
+  await expect(page.locator('#confirmPop')).toBeHidden();
+
+  // The match won by hand: the board and its two heads.
+  await page.evaluate(() => {
+    const m = (window as any).__ga.game.match;
+    m.score[m.hero] = 3;
+    const me = m.players.find((p: any) => p.me);
+    me.feats = [2, 1];
+  });
+  await setSpeed(page, 8);
+  const board = page.locator('#veil .bgsb');
+  await expect(board).toBeVisible({ timeout: 120_000 });
+  await setSpeed(page, 0);
+  await expect(board).toContainText('Drapeaux capturés');
+  await expect(board).toContainText('Drapeaux ramenés');
+  await shoot(page, 'w8-board');
+  await page.locator('#bgsclose').click();
+  await expect(board).toBeHidden();
+  await setSpeed(page, 4);
+  await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('zone');
   expect(errors).toEqual([]);
 });
