@@ -4,6 +4,8 @@ import { bgQueueBlock, guildCandidates } from '../sim/bg/queue.ts';
 import { bracketOf } from '../sim/bg/roster.ts';
 import { RULES } from '../sim/bg/rules.ts';
 import { fmtT } from '../sim/text.ts';
+import { hourText, signCount } from '../sim/calendar.ts';
+import { nightEvent, nightOn } from '../sim/bg/night.ts';
 import { placesOf } from '../sim/bg/map.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import type { SimEvent } from '../sim/events.ts';
@@ -56,8 +58,23 @@ export function bgRows(g: Game): BgRow[] {
 /** « Ta tranche : niveaux 20-29 ». */
 export const bgBracketText = (g: Game): string => `Ta tranche : niveaux ${bgBracketRange(g)}`;
 
+/** The night's strip line (« Soirée JcJ · match 3 · fin 00:00 », « … · en file · … » between two matches), or null with no night on. */
+export function bgNightLine(g: Game): string | null {
+  const ev = nightEvent(g);
+  if (!ev) return null;
+  const end = hourText(ev.at + CONFIG.calendar.windowMs, ev.tz);
+  const inMatch = g.mode === 'bg' && g.match?.night === ev.id;
+  const n = (ev.result?.matches ?? 0) + 1;
+  return `Soirée JcJ · ${inMatch ? `match ${n}` : 'en file'} · fin ${end}`;
+}
+
 /** The guild members who will come along (free, in the hero's bracket, at most the team less the hero), or '' with no guild. */
 export function bgGuildText(g: Game): string {
+  const night = nightEvent(g);
+  if (night) {
+    const n = signCount(g, night);
+    return `Soirée JcJ en cours : ${n} inscrit${n > 1 ? 's' : ''} en ligne ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
+  }
   const guild = g.player.guild;
   if (!guild.founded) return '';
   const max = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => b.maxPlayers - 1));
@@ -68,6 +85,7 @@ export function bgGuildText(g: Game): string {
 
 /** The finder's button for `bg`: its label, and whether it is greyed. */
 export function bgButton(g: Game, bg: string): { label: string; disabled: boolean } {
+  if (nightOn(g)) return { label: 'Arrêter la soirée', disabled: false };
   const block = bgQueueBlock(g, bg);
   const def = g.content.pvp?.battlegrounds.find((b) => b.id === bg);
   if (g.bgQueue?.bg === bg) return { label: 'Quitter la file', disabled: false };

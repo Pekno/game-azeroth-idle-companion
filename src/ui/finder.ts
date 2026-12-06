@@ -18,6 +18,7 @@ import type { App } from './types.ts';
 import { markMicro, renderWin } from './windows.ts';
 import { capLine, starOf, wishLines } from './wishlist.ts';
 import { raidList } from './raid.ts';
+import { nightOn } from '../sim/bg/night.ts';
 import { bgBracketText, bgButton, bgGuildText, bgRows, type BgRow } from './bg-model.ts';
 
 /*
@@ -282,7 +283,11 @@ export function bindLfg(app: App): void {
     find.onclick = () => {
       const id = bgSelected(app, bgRows(g))?.id;
       if (!id) return;
-      if (g.bgQueue) {
+      if (nightOn(g)) {
+        app.send({ type: 'nightStop' });
+        rerender();
+        renderQueueIndicator(app);
+      } else if (g.bgQueue) {
         app.send({ type: 'bgLeave' });
         rerender();
         renderQueueIndicator(app);
