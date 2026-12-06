@@ -8,11 +8,13 @@ import type { ClassId } from '../../../src/sim/types.ts';
 import { planQuest, type OutingNode, type QuestPlan } from '../../../src/sim/zone.ts';
 import { dollOf } from './gear.ts';
 import { trainedSave } from './content.ts';
+import { onlyQuest } from './quests.ts';
 
 /*
  * A real quest of the world played on a track of its own (v121): the hero is made for it (its zone, a level, a doll), everything it
  * asks to be open is marked done, its giver and its objective are the steps 1 and 2 of a track, and the game runs with the pilot
- * until the quest is done (or the time is up). What happened is recorded: the events, the fights, the chat.
+ * until the quest is done (or the time is up). The giver comes twice (steps 1 and 3: the quest log hands a quest in at the next giver, 2026-12-06), the zone's
+ * other quests are skipped (`onlyQuest`). What happened is recorded: the events, the fights, the chat.
  */
 
 export interface Played {
@@ -69,9 +71,10 @@ export function playQuest(content: Content, zone: string, entry: number, o: Play
   const g = new Game({ seed: o.seed ?? 5, content, save });
   g.settings.invitePolicy = 'none';
   doneBeforeChain(g, def);
+  onlyQuest(g, def);
   const plan = planQuest(g, def);
   const fights = (n: number): OutingNode[] => Array.from({ length: n }, () => ({ kind: 'fight' }));
-  Object.assign(g.zone, { track: [{ kind: 'fight' }, { kind: 'quest', plan }, { kind: 'objective', plan }, ...fights(7)], outing: 0, task: null, phase: 'wait', t: 0, event: null });
+  Object.assign(g.zone, { track: [{ kind: 'fight' }, { kind: 'quest', plan }, { kind: 'objective', plan }, { kind: 'quest', plan }, ...fights(6)], outing: 0, task: null, phase: 'wait', t: 0, event: null });
   o.before?.(g, plan);
   const out: Played = { g, plan, def, events: [], fights: [], chat: [], done: false };
   const pilot: PilotOptions = o.pilot ?? { quests: 'now', loot: 'take' };

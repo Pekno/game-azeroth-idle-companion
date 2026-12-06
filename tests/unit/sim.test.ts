@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CONTENT, cloneContent, dj as djOf, trainedSave } from './helpers/content.ts';
 import { crushRun, hurt } from './helpers/fight.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
-import { asKill, doneBefore, entries, normalMob } from './helpers/quests.ts';
+import { asKill, doneBefore, entries, holdTask, normalMob, taskOf } from './helpers/quests.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import type { QuestDef } from '../../src/content/types.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -176,7 +176,9 @@ describe('zone', () => {
     expect(g.zone.outing).toBe(giver + 1);
     expect(g.zone.task!.plan.name).toBe(first.name);
     runUntil(g, () => !g.zone.task);
-    expect(g.player.questsDone).toEqual([questEntry(first)]);
+    // (Met, the quest is ready: its giver takes it at the next giver's step, or at the outing's end.)
+    expect(g.zone.log.find((t) => t.plan.name === first.name)?.done).toBe(true);
+    runUntil(g, () => g.player.questsDone.includes(questEntry(first)));
     expect(g.zone.track[giver + 1].done).toBe(true);
   });
 
@@ -189,6 +191,7 @@ describe('zone', () => {
     const quest = currentQuest(g, zd)!;
     const plan = planQuest(g, asKill(quest, normalMob(zd)));
     Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }], outing: 0, task: null });
+    holdTask(g, taskOf(plan, [], { ready: false }), false);
     const die = () => {
       runUntil(g, () => g.zone.phase === 'fight');
       hurt(g, g.group[0], 0.001);
@@ -221,6 +224,8 @@ describe('zone', () => {
     const second = mine.find((q) => plain(q) && q !== last)!;
     doneBefore(g, zd, mine.filter((q) => q !== last && q !== second), n);
     g.player.questsGiven = [questEntry(second)];
+    // (The two are grey to a hero who outlevelled the list: they are taken by hand.)
+    for (const q of [last, second]) g.player.questChoice[questEntry(q)] = 'take';
     expect(entries(questsLeft(g))).toEqual([questEntry(last), questEntry(second)]);
     expect(zoneProgress(g, zd)).toEqual([n - 2, n]);
     expect(currentQuest(g)!.name).toBe(last.name);
@@ -229,9 +234,12 @@ describe('zone', () => {
     // Played (a pack each, to be quick): the list's end, then the one given up.
     const play = (q: QuestDef) => {
       const plan = planQuest(g, asKill(q, normalMob(zd)));
-      Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }], outing: 0, task: null });
+      Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }, { kind: 'quest', plan }], outing: 0, task: null, phase: 'wait', t: 0, event: null });
+      holdTask(g, taskOf(plan, [], { ready: false }), false);
       runUntil(g, () => !!g.zone.task);
       runUntil(g, () => !g.zone.task);
+      // (Met, the quest is ready: the giver at the track's end takes it.)
+      runUntil(g, () => g.player.questsDone.includes(questEntry(q)));
     };
     play(last);
     expect(g.player.questsDone).toContain(questEntry(last));
@@ -328,9 +336,12 @@ describe('zone', () => {
     const mine = questsFor(g, zd);
     const k = mine.findIndex((q, i) => i >= 3 && !q.exclusive && !q.breadcrumbFor && !q.minRep);
     doneBefore(g, zd, mine, k);
+    // (Grey to the hero a level on, it is taken by hand: the test is about where a quest given up waits.)
+    g.player.questChoice[questEntry(mine[k])] = 'take';
     const giveUp = () => {
       const plan = planQuest(g, asKill(mine[k], normalMob(zd)));
       Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }], outing: 0, task: null });
+      holdTask(g, taskOf(plan, [], { ready: false }), false);
       for (let d = 0; d < CONFIG.zone.quest.maxTries; d++) {
         runUntil(g, () => g.zone.phase === 'fight');
         hurt(g, g.group[0], 0.001);

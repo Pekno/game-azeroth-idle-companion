@@ -148,8 +148,9 @@ describe('sanitizeV4', () => {
     const quests = [3, -1, 1.5, -4, 'x', undefined].map((quest) => ({ name: 'Q', quest }));
     const task = (done: unknown) => sanitizeV4({ outing: { zone: 'zone:12', plans: quests, track: [{ kind: 'fight' }], at: 0, task: { plan: 0, got: [1, 2, 'x', -3, 1e6], tries: 0, ready: true, done } } }, DEFAULTS).outing!;
     expect(task(true).plans.map((p) => p.quest)).toEqual([3, -1, -1, -1, -1, -1]);
-    expect(task(true).task).toEqual({ plan: 0, got: [1, 2, 0, 0, 999], tries: 0, turns: 0, ready: true, done: true });
-    for (const no of [false, 'yes', 1, undefined]) expect(task(no).task, String(no)).toEqual({ plan: 0, got: [1, 2, 0, 0, 999], tries: 0, turns: 0, ready: true });
+    // (An older save's single `task` loads as a log of one, its quest read from the plan it points at: 2026-12-06.)
+    expect(task(true).log).toEqual([{ quest: 3, name: 'Q', got: [1, 2, 0, 0, 999], tries: 0, turns: 0, ready: true, done: true }]);
+    for (const no of [false, 'yes', 1, undefined]) expect(task(no).log, String(no)).toEqual([{ quest: 3, name: 'Q', got: [1, 2, 0, 0, 999], tries: 0, turns: 0, ready: true }]);
     // A plan of before v121 (a rolled objective, `obj`) is no outing: a new one from the inn.
     expect(sanitizeV4({ outing: { zone: 'zone:12', plans: [{ name: 'Q', obj: 'pack', target: 'loup', need: 1, item: '', npc: 'x', quest: 3 }], track: [{ kind: 'fight' }], at: 0, task: null } }, DEFAULTS).outing).toBeNull();
   });

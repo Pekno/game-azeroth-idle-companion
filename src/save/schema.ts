@@ -135,6 +135,8 @@ export interface SaveV4 {
   questGot: Record<string, number[]>;
   /** v121: the hero's level when each quest in `questsGiven` was given up, by quest entry: it comes back only once they have gained a level since. Added without a version bump; missing: back at once. */
   questsGaveAt: Record<string, number>;
+  /** The player's choice on a quest, by quest entry: `skip` (never offered by itself) or `take` (offered even if grey). Added without a version bump; missing: none. */
+  questChoice: Record<string, 'skip' | 'take'>;
   /**
    * How far an outing goes, the food and drink carried, what the inn restocks, and the return when
    * they run out. Added to v4 without a version bump, like `zone` (the owner, 2026-10-22: nothing is
@@ -378,6 +380,21 @@ export interface QuestPlanSave {
 }
 
 /**
+ * A quest of the log as saved: its dump entry and name (the plan is rebuilt from the world's def, in the quest's own zone: sim/resume.ts),
+ * its progress by goal (kills, uses, places, ambushes; the bag holds the items), the deaths and the turns spent, `ready`: the meal before its
+ * objective was eaten, `done`: its objective is met and it waits to be handed in.
+ */
+export interface QuestLogSave {
+  quest: number;
+  name: string;
+  got: number[];
+  tries: number;
+  turns?: number;
+  ready: boolean;
+  done?: true;
+}
+
+/**
  * A step of the track: its quest by index in `plans` (a giver and its objective share one), a rare by its monster's id;
  * `meals`, the meals on the way to it (added without a version bump, 2026-10-28; missing: none).
  */
@@ -404,8 +421,13 @@ export interface OutingSave {
   plans: QuestPlanSave[];
   track: OutingNodeSave[];
   at: number;
-  /** The quest in hand: its progress by goal (kills, uses, places, ambushes; the bag holds the items), `done`: its objective met, the turn-in waiting (added without a version bump, 2026-10-24; reshaped for the world's goals in v121). */
-  task: { plan: number; got: number[]; tries: number; turns?: number; ready: boolean; done?: true } | null;
+  /**
+   * The quest log (2026-12-06, no bump): every quest the hero holds, in the order taken, whatever its zone. It replaced `task` (the one quest in
+   * hand): an older save's `task` loads as a log of one (sanitize/outing.ts). A save with no outing for this zone keeps its log all the same.
+   */
+  log: QuestLogSave[];
+  /** The quest being worked, as an index of `log`, when an objective step was under way. */
+  active?: number;
   state: OutingState;
   /** Game ms into that state: the ghost run, the inn's legs, the trip (0 on the road). */
   t: number;
@@ -466,7 +488,7 @@ export interface LootEntrySave {
 
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
-  | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
+  | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
   | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'bg' | 'marksDone' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */

@@ -36,6 +36,19 @@ export function questGotV4(raw: unknown, done: ReadonlySet<number>): Record<stri
   return out;
 }
 
+/** The player's choice on each quest (Player.questChoice): `skip` or `take`, by whole quest entry not done, at most 2,000. */
+export function questChoiceV4(raw: unknown, done: ReadonlySet<number>): Record<string, 'skip' | 'take'> {
+  const out: Record<string, 'skip' | 'take'> = {};
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(raw)) {
+    const e = Number(k);
+    if (Object.keys(out).length >= 2000) break;
+    if (!Number.isInteger(e) || e < 1 || e > QUEST_ENTRY_MAX || done.has(e) || (v !== 'skip' && v !== 'take')) continue;
+    out[String(e)] = v;
+  }
+  return out;
+}
+
 /** A list of quest entries (whole numbers 1..QUEST_ENTRY_MAX) once each, bounded: sorted for the done ones, in order for the given up. */
 export function entries(raw: unknown, sorted: boolean): number[] {
   const seen = new Set<number>();
@@ -47,7 +60,7 @@ export function entries(raw: unknown, sorted: boolean): number[] {
   return sorted ? out.sort((a, b) => a - b) : out;
 }
 
-export const sanitizeQuests = ({ o, d, done, questsDone }: Ctx): Pick<SaveV4, 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt'> => ({
+export const sanitizeQuests = ({ o, d, done, questsDone }: Ctx): Pick<SaveV4, 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice'> => ({
   // Zone ids are checked against the content in createPlayer, like race and class.
   zone: str(o.zone, d.zone),
   // (v120: the pointer `zoneQuests` and `zoneFailed` of an earlier save are dropped, nothing was live: the quests start over.)
@@ -56,4 +69,5 @@ export const sanitizeQuests = ({ o, d, done, questsDone }: Ctx): Pick<SaveV4, 'z
   questsLater: entries(o.questsLater, false).filter((e) => !done.has(e)),
   questGot: questGotV4(o.questGot, done),
   questsGaveAt: questsGaveAtV4(o.questsGaveAt, entries(o.questsGiven, false).filter((e) => !done.has(e))),
+  questChoice: questChoiceV4(o.questChoice, done),
 });

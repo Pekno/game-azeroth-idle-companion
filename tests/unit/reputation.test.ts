@@ -158,7 +158,10 @@ describe('earning it', () => {
     // (Level 60 in a doll of blues, a hunter: the engine's fights are the monsters' own, and a warrior pulling two dies.)
     const cap = CONFIG.levels.max;
     const geared = { cls: 'Chasseur', equipment: dollOf(CONTENT, 'Chasseur', cap, 'blue') };
-    const lines = said(hero(cap, { zone: 'zone:11', ...geared }), 10 * MIN);
+    // (A quest grey to the hero is not taken by itself: they take the zone's by hand.)
+    const wet = hero(cap, { zone: 'zone:11', ...geared });
+    for (const q of wet.zoneDef().quests) wet.player.questChoice[questEntry(q)] = 'take';
+    const lines = said(wet, 10 * MIN);
     expect(lines.some((l) => /meurt\. Aucune XP/.test(l))).toBe(true);
     expect(lines.some((l) => /^Quête terminée : .*\+\d+ réputation auprès d’Ironforge/.test(l))).toBe(true);
     expect(lines.some((l) => /\+\d+ XP/.test(l))).toBe(false);
@@ -393,6 +396,8 @@ describe('the two sides: Classic\'s reputation', () => {
     expect(zoneProgress(horde, zd)).toEqual([mineH, mineH]);
     const alliance = of('nain', 'Wetlands', { questsDone: done });
     const mineA = questsFor(alliance, zd).length;
+    // (Grey to the hero, it is left to them to take: by hand.)
+    alliance.player.questChoice[questEntry(last)] = 'take';
     expect(questsLeft(alliance)).toEqual([last]);
     expect(questsOpen(alliance)).toEqual([]);
     expect(questsWaitRep(alliance)).toBe('d’être Honoré auprès d’Ironforge');

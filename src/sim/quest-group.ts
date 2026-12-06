@@ -115,15 +115,15 @@ export function seekGroup(g: Game, entry: number): boolean {
   g.say(`${joined.join(' et ')} ${joined.length > 1 ? 'te rejoignent' : 'te rejoint'} pour « ${def.name} ».`, 'gold');
   g.touch('party', 'pops', 'tracker', 'guild');
   const z = g.zone;
-  const here = z.track[z.outing];
-  if (z.event?.kind === 'offer' && here?.plan?.quest === entry) acceptQuest(g);
-  else if (z.task?.plan.quest !== entry && !z.track.some((n, i) => i >= z.outing && n.kind === 'quest' && n.plan?.quest === entry && !n.done && !n.failed)) placeGiver(g, def);
+  // A giver's frame on it: taken at once. Else a giver ahead offers it (every giver offers all the quests open), or one is placed.
+  if (z.event?.kind === 'offer' && z.event.plan?.quest === entry) acceptQuest(g);
+  else if (!z.log.some((t) => t.plan.quest === entry) && !z.track.some((n, i) => i >= z.outing && n.kind === 'quest' && !n.done && !n.failed)) placeGiver(g, def);
   return true;
 }
 
 /**
- * The quest's giver on the next two free steps (two fights in a row past the step reached, and past the objective of a giver whose offer
- * is under way), its objective after it; with none free, at the end of the track.
+ * A giver on the next two free steps (two fights in a row past the step reached, and past the giver whose offer is under way), the quest's
+ * objective after it (the objective step works the quest a group was called in for first); with none free, at the end of the track.
  */
 function placeGiver(g: Game, def: QuestDef): void {
   const z = g.zone;

@@ -722,7 +722,7 @@ describe('the cooldowns from a fight to the next, in a run', () => {
 
 describe('the battle rez on the road', () => {
   /** A hero with a partner of that class on the road, a fight under way against monsters that never die. */
-  function zone(partner: string) {
+  function zone(partner: string, withTank = false) {
     const save = { ...defaultSave(CONTENT), level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
     const g = new Game({ content: CONTENT, seed: 3, save: save as never });
     g.settings.invitePolicy = 'none';
@@ -732,6 +732,14 @@ describe('the battle rez on the road', () => {
     m.traits = [];
     m.level = 30;
     g.group.push(m);
+    // (A tank beside the partner: the monsters turn to them, as a druid holding a monster does not cast Rebirth; a group of two leaves the druid the one they strike.)
+    if (withTank) {
+      const tank = newMember(g, g.rng.queue, 'tank', true);
+      tank.cls = 'Guerrier';
+      tank.traits = [];
+      tank.level = 30;
+      g.group.push(tank);
+    }
     g.battleRez.ready.set(`m:${m.name}`, 0);
     for (let t = 0; t < 180_000 && g.zone.phase !== 'fight'; t += CONFIG.tickMs) g.step();
     expect(g.zone.phase).toBe('fight');
@@ -744,10 +752,11 @@ describe('the battle rez on the road', () => {
   }
 
   it('a partner druid brings the hero back in the middle of a zone’s fight, and is on cooldown for the next', () => {
-    const { g, m, f } = zone('Druide');
+    const { g, m, f } = zone('Druide', true);
     const hero = f.combat.units.get('hero')!;
     g.step();
     g.takeEvents();
+    turnTo(f.combat, [...f.combat.units.values()].find((u) => u.id.startsWith('m:') && u.id !== `m:${m.name}`)!);
     kill(f.combat, hero);
     for (let t = 0; t < 20_000 && !hero.alive; t += CONFIG.tickMs) g.step();
     expect(hero.alive).toBe(true);

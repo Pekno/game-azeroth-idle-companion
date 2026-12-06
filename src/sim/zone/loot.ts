@@ -16,7 +16,7 @@ import { mateTalents } from '../talents.ts';
 import { listSegs, msg } from '../text.ts';
 import type { Item, Mate, Trait } from '../types.ts';
 import { afterStep } from './step.ts';
-import { nextLine, questItemsSaid, startTurnIn } from './quests.ts';
+import { finishObjective, refreshLog } from './log.ts';
 import type { Pickup } from './types.ts';
 import { startGather, restOrWait } from './cast.ts';
 import { zoneLeave } from './invite.ts';
@@ -176,12 +176,10 @@ export function lootDone(g: Game): void {
   // The group stood out of combat at the corpse and regenerated as in Classic, counted here once: the walk then skips that much of itself (walkSkipped) and regenerates only what it still walks.
   if (stood > 0) walkRegen(g, stood);
   const t = z.task;
-  // What the bag holds is what the quest counts: said now, and the objective met when every line is (an ambush first, if the gathering drew one).
-  if (t && z.track[z.outing]?.kind === 'objective' && !t.done) {
-    questItemsSaid(g, t);
-    if (!t.ambush && nextLine(g, t) < 0) t.done = true;
-  }
-  if (t?.done) return startTurnIn(g);
+  // What the bag holds is what the quests count: said now for every quest of the log, and each one met is ready (an ambush first, if the gathering drew one).
+  refreshLog(g);
+  // The quest this step works is met: the step is over.
+  if (t?.done && z.track[z.outing]?.kind === 'objective') return finishObjective(g, t, stood);
   // The next pull, ambush or event comes at once, unless the hero is under what it costs (restOrWait: the meal's floor).
   if (t) return restOrWait(g, stood);
   afterStep(g, stood);

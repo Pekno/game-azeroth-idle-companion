@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, cloneContent, saveWith, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
-import { asKill, eliteMob, normalMob } from './helpers/quests.ts';
+import { asKill, eliteMob, normalMob, onlyQuest } from './helpers/quests.ts';
 import type { Content, MobDef, QuestDef } from '../../src/content/types.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -42,6 +42,7 @@ const eliteQuest = (): QuestDef => asKill(zoneOf().quests[0], eliteMob(zoneOf())
 
 /** The track: the giver, the objective, then fights. */
 function onTrack(g: Game, def: QuestDef): void {
+  onlyQuest(g, def);
   const plan = planQuest(g, def);
   const fights = Array.from({ length: 8 }, () => ({ kind: 'fight' as const }));
   Object.assign(g.zone, { track: [{ kind: 'quest', plan }, { kind: 'objective', plan }, ...fights], outing: 0, task: null, phase: 'wait', t: 0, event: null });
@@ -52,6 +53,7 @@ describe('a quest given up', () => {
     const g = hero(1, 5);
     const q = zoneOf().quests.find((x) => !x.prev?.length && !x.minRep && !x.exclusive && !x.breadcrumbFor && (x.level ?? 1) <= 5)!;
     const entry = questEntry(q);
+    g.player.questChoice[entry] = 'take'; // (a level on, the quest is grey: taken by hand all the same)
     expect(questsLeft(g)).toContain(q);
     questOver(g, entry, true);
     expect(g.player.questsGiven).toEqual([entry]);

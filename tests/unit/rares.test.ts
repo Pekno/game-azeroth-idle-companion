@@ -11,7 +11,7 @@ import { collectionGold, collectionOf, rareKilled, rareLeft, rareUp, respawnMs, 
 import { questMoney } from '../../src/sim/scale.ts';
 import { durationText, money, thousands } from '../../src/sim/text.ts';
 import { eligibleMobs, planQuest, questTargets, rareMobs, rollTrack } from '../../src/sim/zone.ts';
-import { taskOf } from './helpers/quests.ts';
+import { holdTask, taskOf } from './helpers/quests.ts';
 
 /*
  * The rares and their collections (sim/rares.ts): a rare killed is away for its respawn, then back; a rare step finds
@@ -166,7 +166,8 @@ describe('up or down', () => {
       plain(g);
       g.zone.track[1] = { kind: 'objective', plan };
       g.zone.outing = 1;
-      g.zone.task = taskOf(plan);
+      g.zone.log = [];
+      holdTask(g, taskOf(plan));
     };
     const plan = planQuest(g, HUNT);
     expect(questTargets(g, taskOf(plan)).map((m) => m.id)).toEqual([RARE]);

@@ -11,7 +11,7 @@ import { defaultSave } from '../../src/sim/player.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import type { QuestDef } from '../../src/content/types.ts';
 import { questById } from '../../src/sim/quests.ts';
-import { questNamed } from './helpers/quests.ts';
+import { onlyQuest, questNamed } from './helpers/quests.ts';
 import { createRun } from '../../src/sim/run.ts';
 import type { ClassId } from '../../src/sim/types.ts';
 import { fallenMs, ghostRunMs, landed, planQuest, townErrands, travelLegOf, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
@@ -45,7 +45,7 @@ function runUntil(g: Game, done: () => boolean, max = 3 * MIN): void {
 
 /**
  * A real quest of the zone that asks kills (Elwynn's Kobold Camp Cleanup: ten Kobold Vermin), its chain done before, as the objective of a
- * track of 10: the giver at step 1, the objective at step 2. The plan a reload makes again is the world's own.
+ * track of 10: the giver at step 1, the objective at step 2, the giver again at step 3 (where the quest is handed in); it is the zone's only quest on offer (`onlyQuest`). The plan a reload makes again is the world's own.
  */
 function questTrack(g: Game): QuestPlan {
   const zd = g.zoneDef();
@@ -64,9 +64,10 @@ function questTrack(g: Game): QuestPlan {
   };
   before(def);
   g.player.questsDone = [...done].sort((a, b) => a - b);
+  onlyQuest(g, def);
   const plan: QuestPlan = planQuest(g, def);
   const fights = (n: number): OutingNode[] => Array.from({ length: n }, () => ({ kind: 'fight' }));
-  g.zone.track = [{ kind: 'fight' }, { kind: 'quest', plan }, { kind: 'objective', plan }, ...fights(7)];
+  g.zone.track = [{ kind: 'fight' }, { kind: 'quest', plan }, { kind: 'objective', plan }, { kind: 'quest', plan }, ...fights(6)];
   return plan;
 }
 
@@ -103,7 +104,7 @@ describe('back from a dungeon', () => {
     expect(g.zone.task).toBe(task);
     expect(g.group[0].hp).toBe(100);
     // The objective is fought again, and the quest is done there.
-    runUntil(g, () => g.zone.outing === 3);
+    runUntil(g, () => g.zone.outing === 4);
     expect(track[2].done).toBe(true);
     expect(g.player.questsDone).toHaveLength(quests + 1);
   });
@@ -160,7 +161,7 @@ describe('a reload', () => {
     expect(again.group[0].mana).toBeCloseTo(mana, 1);
     // The objective is fought again from there, and the quest is done.
     const quests = again.player.questsDone.length;
-    runUntil(again, () => again.zone.outing === 3);
+    runUntil(again, () => again.zone.outing === 4);
     expect(again.player.questsDone).toHaveLength(quests + 1);
   }));
 
@@ -483,7 +484,7 @@ describe('the outing in the save', () => {
     const s = sanitizeV4({ ...toSave(g.player), outing: raw }, defaultSave(CONTENT)).outing!;
     expect(s.track).toHaveLength(CONFIG.zone.outing.max);
     expect(s.track[0]).toEqual({ kind: 'fight' });
-    expect(s).toMatchObject({ at: CONFIG.zone.outing.max, state: 'road', t: 0, task: null, life: [{ name: 'Toi', hp: 100, mana: 0 }], loot: null });
+    expect(s).toMatchObject({ at: CONFIG.zone.outing.max, state: 'road', t: 0, log: [], life: [{ name: 'Toi', hp: 100, mana: 0 }], loot: null });
     // At a corpse (the loot window's state, 2026-10-24): its pile, sanitized (sim/loot-window.ts; loot-window.test.ts).
     expect(out.loot).toBeNull();
     const pile = { name: 'Loup', src: 'kill', rows: [{ kind: 'coins', copper: 12 }, { kind: 'item', it: { name: 'Croc', quality: 'gray', kind: 'junk', use: [], level: 0, price: 3, stats: [] }, count: 2 }] };

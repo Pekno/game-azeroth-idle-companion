@@ -19,7 +19,7 @@ import { money, thousands } from '../../src/sim/text.ts';
 import { DEFAULT_SETTINGS, DOLL_SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import type { Unit } from '../../src/sim/combat/index.ts';
 import { currentQuest, questGold, questsFor, questsOpen, farDamage, homeWorn, planQuest, typicalFoe, questXp, rollTrack, stepSeen, stretchOuting, stretchRange, townErrands, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
-import { killPlan, normalMob } from './helpers/quests.ts';
+import { holdTask, killPlan, normalMob, taskOf } from './helpers/quests.ts';
 import { creatureUnitOf, fightCost } from '../../src/sim/combat/index.ts';
 import { foeId, heroUnitOf } from '../../src/sim/combat-party.ts';
 import { dollOf } from './helpers/gear.ts';
@@ -55,13 +55,13 @@ const chat = (g: Game): string[] => g.takeEvents().flatMap((e) => (e.type === 'c
 const shape = (track: OutingNode[]) => track.map((n) => [n.kind, n.plan?.name, n.plan?.quest, n.mob?.id, !!n.done, !!n.failed, !!n.ready]);
 
 describe('outing length', () => {
-  it('rolls the same track for a seed (the draws on the zone stream are pinned: the resource nodes come after the rares, so a track is the same but for fights turned into nodes; the next one is shifted by their draws; re-recorded when the quests came with their sides and chains, v120, and again when done-ness went by quest entry: the givers are the hero’s open quests, in the zone’s order; and again in v121, when a quest’s objective stopped being rolled: planQuest draws nothing, and the plan is named by its entry)', () => {
+  it('rolls the same track for a seed (the draws on the zone stream are pinned: the resource nodes come after the rares, so a track is the same but for fights turned into nodes; the next one is shifted by their draws; re-recorded when the quests came with their sides and chains, v120, and again when done-ness went by quest entry: the givers are the hero’s open quests, in the zone’s order; and again in v121, when a quest’s objective stopped being rolled: planQuest draws nothing, and the plan is named by its entry; and again with the quest log, 2026-12-06: a giver names the hero’s first quest that is open and not grey, so the quests move, the steps and their draws do not)', () => {
     const word = (n: OutingNode) => `${n.kind}${n.plan ? `:${n.plan.name}@${n.plan.quest}` : ''}${n.mob ? `:${n.mob.id}` : ''}`;
     const out = [1, 2, 3].map((seed) => rollTrack(heroGame(seed, 'Druide', 'zone:40', { outingSteps: 30 })).map(word).join('|'));
     expect(out).toEqual([
-      'fight|fight|quest:Furlbrow\'s Deed@184|objective:Furlbrow\'s Deed@184|fight|fight|fight|quest:Westfall Stew@36|objective:Westfall Stew@36|fight|chest|quest:The People\'s Militia@12|objective:The People\'s Militia@12|adventurer|quest:Goretusk Liver Pie@22|objective:Goretusk Liver Pie@22|fight|quest:The Forgotten Heirloom@64|objective:The Forgotten Heirloom@64|rare:npc:506@40|fight|rare:npc:519@40|fight|quest:A Swift Message@6181|objective:A Swift Message@6181|adventurer|rare:npc:506@40|rare:npc:1424@40|chest|fight',
-      'fight|chest|quest:Furlbrow\'s Deed@184|objective:Furlbrow\'s Deed@184|fight|quest:Westfall Stew@36|objective:Westfall Stew@36|fight|chest|fight|quest:The People\'s Militia@12|objective:The People\'s Militia@12|node|fight|fight|quest:Goretusk Liver Pie@22|objective:Goretusk Liver Pie@22|quest:The Forgotten Heirloom@64|objective:The Forgotten Heirloom@64|fight|fight|node|rare:npc:506@40|quest:A Swift Message@6181|objective:A Swift Message@6181|fight|fight|adventurer|fight|fight',
-      'fight|fight|adventurer|quest:Furlbrow\'s Deed@184|objective:Furlbrow\'s Deed@184|fight|quest:Westfall Stew@36|objective:Westfall Stew@36|fight|quest:The People\'s Militia@12|objective:The People\'s Militia@12|node|node|fight|quest:Goretusk Liver Pie@22|objective:Goretusk Liver Pie@22|fight|adventurer|rare:npc:599@40|quest:The Forgotten Heirloom@64|objective:The Forgotten Heirloom@64|rare:npc:573@40|quest:A Swift Message@6181|objective:A Swift Message@6181|fight|fight|adventurer|node|chest|fight',
+      'fight|fight|quest:Patrolling Westfall@102|objective:Patrolling Westfall@102|fight|fight|fight|quest:Poor Old Blanchy@151|objective:Poor Old Blanchy@151|fight|chest|quest:The Killing Fields@9|objective:The Killing Fields@9|adventurer|quest:Thunderbrew Lager@117|objective:Thunderbrew Lager@117|fight|quest:Red Leather Bandanas@153|objective:Red Leather Bandanas@153|rare:npc:506@40|fight|rare:npc:519@40|fight|quest:Keeper of the Flame@103|objective:Keeper of the Flame@103|adventurer|rare:npc:506@40|rare:npc:1424@40|chest|fight',
+      'fight|chest|quest:Patrolling Westfall@102|objective:Patrolling Westfall@102|fight|quest:Poor Old Blanchy@151|objective:Poor Old Blanchy@151|fight|chest|fight|quest:The Killing Fields@9|objective:The Killing Fields@9|node|fight|fight|quest:Thunderbrew Lager@117|objective:Thunderbrew Lager@117|quest:Red Leather Bandanas@153|objective:Red Leather Bandanas@153|fight|fight|node|rare:npc:506@40|quest:Keeper of the Flame@103|objective:Keeper of the Flame@103|fight|fight|adventurer|fight|fight',
+      'fight|fight|adventurer|quest:Patrolling Westfall@102|objective:Patrolling Westfall@102|fight|quest:Poor Old Blanchy@151|objective:Poor Old Blanchy@151|fight|quest:The Killing Fields@9|objective:The Killing Fields@9|node|node|fight|quest:Thunderbrew Lager@117|objective:Thunderbrew Lager@117|fight|adventurer|rare:npc:599@40|quest:Red Leather Bandanas@153|objective:Red Leather Bandanas@153|rare:npc:573@40|quest:Keeper of the Flame@103|objective:Keeper of the Flame@103|fight|fight|adventurer|node|chest|fight',
     ]);
   });
 
@@ -161,6 +161,7 @@ describe('distance from the inn', () => {
     expect(questXp(g, plan, 7)).toBe(questXp(g, plan, 0));
     expect(questXp(g, plan, 7) % 5).toBe(0);
     Object.assign(g.zone, { track: [{ kind: 'fight' }, { kind: 'fight' }, { kind: 'fight' }, { kind: 'objective', plan }, { kind: 'fight' }], outing: 3, task: null });
+    holdTask(g, taskOf(plan), false);
     const before = xpPoints(g.player);
     const expected = questXp(g, plan, 3);
     // (A quest pays the dump's own money and nothing else: this one is given a purse.)
@@ -394,6 +395,7 @@ describe('meals and supplies', () => {
     const g = heroGame(7, 'Druide', 'zone:40');
     const plan = killPlan(g, normalMob(g.zoneDef()));
     Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }], outing: 0, task: null });
+    holdTask(g, taskOf(plan, [], { ready: false }), false);
     // (Under the meal's floor of the objective: the walk's regeneration brings a 95 % hero back to full on its own.)
     g.group[0].hp = 60;
     const food = g.player.supplies.food;
@@ -1476,7 +1478,8 @@ describe('stretching the outing', () => {
     let rares = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const g = heroGame(seed, 'Druide', 'zone:40');
-      runUntil(g, () => g.zone.outing === 3);
+      // (Three steps in, taken as laid: the point is the track the stretch adds, not whether this seed's hero survives the three.)
+      g.zone.outing = 3;
       stretchOuting(g, 30);
       expect(g.zone.track).toHaveLength(30);
       g.zone.track.forEach((n, i) => {

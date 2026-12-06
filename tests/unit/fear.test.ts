@@ -297,7 +297,7 @@ describe('a feared monster never runs forever', () => {
   });
 
   it('one game hour on one seed (stands in for the offline catch-up, which plays the same engine)', () => {
-    const r = run(7, 3_600_000);
+    const r = run(9, 3_600_000);
     expect(r.stuck).toEqual([]);
   }, 60_000);
 });

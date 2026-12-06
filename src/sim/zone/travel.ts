@@ -108,7 +108,7 @@ export function setOff(g: Game, fromTown = false): void {
   z.t = fromTown ? flightMarksOf(g).town + F.fromTownAt * F.townMs : 0;
   z.hearth = false;
   z.rezzed = false;
-  // A quest in hand stays undone: it comes back next time here.
+  // The quests of the log stay in it (they come back next time here); none is being worked.
   z.task = null;
   // The destination's errands are still to come.
   z.shopDone = false;

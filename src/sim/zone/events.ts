@@ -12,7 +12,8 @@ import type { Mate } from '../types.ts';
 import { stepDone, markStep, afterStep } from './step.ts';
 import { acceptInvite } from './invite.ts';
 import { eligibleMobs, encounterWeight } from './mobs.ts';
-import { putOff, putOffTask, questDone, startTurnIn, objectDone, takeQuest } from './quests.ts';
+import { putOff, putOffTask, questDone, objectDone, takeQuest } from './quests.ts';
+import { finishObjective, hubNext, logDrop, logTask } from './log.ts';
 import { corpseLoot, coinShare, heroDrop, mobDrops } from './loot.ts';
 import type { EventKind, Pickup } from './types.ts';
 
@@ -88,34 +89,30 @@ export function eventEnd(g: Game): void {
   const z = g.zone;
   const ev = z.event!;
   z.event = null;
-  const node = z.track[z.outing];
   switch (ev.kind) {
-    // The giver walked up: their frame (the quest's text and reward) waits for « Accepter », or its time.
+    // The giver walked up: the quests to hand in, then each quest to offer (sim/zone/log.ts hubNext).
     case 'quest':
-      startEvent(g, 'offer');
-      g.emit({ type: 'questOffer' });
-      return;
+      return hubNext(g);
+    // The giver's frame (the quest's text and reward) waited for « Accepter », or its time: the quest is taken, or put off with no room or no gold; then the next frame.
     case 'offer': {
-      const plan = node.plan!;
+      const plan = ev.plan!;
       const why = takeBlock(g, plan.def);
       if (!why) takeQuest(g, plan);
-      else {
-        // Its time ran out with no room or no gold: put off, its objective step skipped.
-        putOff(g, plan, why);
-        const next = z.track[z.outing + 1];
-        if (next?.kind === 'objective' && next.plan === plan) next.failed = true;
-      }
-      return stepDone(g);
+      else putOff(g, plan, why);
+      return hubNext(g);
     }
-    // « Terminer la quête », or its time: XP, money, reputation and the quest's own reward; the objective's step is done.
+    // « Terminer la quête », or its time: XP, money, reputation and the quest's own reward; then the next frame.
     case 'turnin': {
-      const t = z.task;
+      const t = ev.plan ? logTask(g, ev.plan) : undefined;
       // A Unique reward the hero holds is refused (Classic's client): the quest is put off with its progress, as for a full bag.
       const why = t && rewardBlock(g, t.plan.def);
-      if (t && why) return putOffTask(g, t, why), stepDone(g);
-      if (t) questDone(g, t.plan);
-      z.task = null;
-      return stepDone(g);
+      if (t && why) putOffTask(g, t, why);
+      else if (t) {
+        questDone(g, t.plan);
+        logDrop(g, t);
+        z.tally.handedIn++;
+      }
+      return hubNext(g);
     }
     case 'chest': {
       const C = Z.chest;
@@ -146,7 +143,9 @@ export function eventEnd(g: Game): void {
     // A gathering or a use of the quest: the object is opened (its own loot table rolls the quest item, while the quest asks for it), and
     // the owners of the place may come for the gatherer.
     case 'gather': {
-      const t = z.task!;
+      const t = z.task;
+      // (The quest was skipped while its event ran: the step is over.)
+      if (!t) return stepDone(g);
       const i = ev.goal ?? -1;
       const goal = t.plan.goals[i];
       t.turns++;
@@ -180,7 +179,8 @@ export function eventEnd(g: Game): void {
     }
     // A place discovered: the quest's line is done.
     case 'explore': {
-      const t = z.task!;
+      const t = z.task;
+      if (!t) return stepDone(g);
       const i = ev.goal ?? -1;
       t.turns++;
       if (i >= 0) t.got[i] = 1;
@@ -190,9 +190,9 @@ export function eventEnd(g: Game): void {
     }
     // The ender walked onto the road: the quest is handed in to them (the reward frame names them).
     case 'deliver': {
-      const t = z.task!;
-      t.done = true;
-      return startTurnIn(g);
+      const t = z.task;
+      if (!t) return stepDone(g);
+      return finishObjective(g, t);
     }
   }
 }

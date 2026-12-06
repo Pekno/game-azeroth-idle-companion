@@ -1,6 +1,7 @@
 import type { Game } from '../game.ts';
 import { noRewards, type NodeKind, type OutingNode, type ZoneState } from './types.ts';
 import { planQuest } from './quests.ts';
+import { logStale } from './log.ts';
 import { encounterWeight, rareMobs } from './mobs.ts';
 import { PROFESSIONS, type ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -161,7 +162,7 @@ export function stretchOuting(g: Game, n: number): boolean {
   return true;
 }
 
-/** A new outing: a fresh track from the first step, no quest in hand, the hearthstone put away. */
+/** A new outing: a fresh track from the first step, no quest being worked (the log is kept), the hearthstone put away. */
 export function newOuting(g: Game): void {
   const z = g.zone;
   g.player.trips++;
@@ -172,6 +173,8 @@ export function newOuting(g: Game): void {
   z.hearth = false;
   z.rezzed = false;
   z.shiftFor = -1;
+  // The quests of a zone the hero outgrew leave the log (the zone they arrive in is already theirs: landing).
+  logStale(g);
   z.track = rollTrack(g);
   g.touch('tracker');
 }
@@ -191,7 +194,9 @@ export function createZone(g: Game): ZoneState {
     fight: null,
     track: rollTrack(g),
     outing: 0,
+    log: [],
     task: null,
+    tally: { hubs: 0, handedIn: 0, credited: 0, shared: 0 },
     event: null,
     quests: 0,
     rewards: noRewards(),

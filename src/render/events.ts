@@ -256,9 +256,9 @@ export function giverSpec(game: Game, plan: QuestPlan | undefined, ender = ender
 }
 
 /** The plan of the quest giver on the road now: the quest being offered, or (at the turn-in) the one just done. */
-export function giverPlan(game: Game, kind: VisitKind | undefined = game.zone.event?.kind as VisitKind | undefined): QuestPlan | undefined {
+export function giverPlan(game: Game, _kind: VisitKind | undefined = game.zone.event?.kind as VisitKind | undefined): QuestPlan | undefined {
   const z = game.zone;
-  return kind === 'turnin' ? (z.task?.plan ?? z.track[z.outing]?.plan) : z.track[z.outing]?.plan;
+  return z.event?.plan ?? z.track[z.outing]?.plan;
 }
 
 /** Who the visitor on the road is, as the scene draws them and leaves them behind. */

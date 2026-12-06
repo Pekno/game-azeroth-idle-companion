@@ -3,6 +3,7 @@
  * directly, never this file). The split moved code only: no number, no draw.
  *  - types.ts: the zone's types and the node and Town page lists.
  *  - quests.ts: the plan and goals of a quest, its rewards, taking it and turning it in, giving it up.
+ *  - log.ts: the quest log: what a giver hands in and offers, the quest an objective step works, the player's skip and take-back.
  *  - trip.ts: the inn and travel legs, the hearthstone, the ghost run and the rez.
  *  - mobs.ts: who the group can meet (levels, rares, a quest's targets, skulls).
  *  - track.ts: the outing's track, its nodes, the zone's creation and the group's start.
@@ -20,6 +21,7 @@ export { approachK } from './posture.ts';
 export { NODE_KINDS, TOWN_PAGES } from './zone/types.ts';
 export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingNode, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
 export { zoneMob, planQuest, questDef, goalNeed, goalGot, lineMet, nextLine, deliverOnly, objectiveText, goalLine, objectiveLines, questXp, questGold, questPick, rewardSupplies, giveUp, objectiveEvent, acceptQuest, completeQuest } from './zone/quests.ts';
+export { logFull, logReady, logTask, logWork, nextOffer, skipQuest, takeQuestBack } from './zone/log.ts';
 export { stepSeen, farDamage, HEARTH_JUMP, homeMs, innLeg, hearthLeftMs, walkHome, innLegOf, flightMarks, flightMarksOf, travelLeg, travelLegOf, legOf, riding, landed, ghostRoadMs, ghostRunMs, rezzer, rezBody, fallenMs, waitLeftMs, heroGhost } from './zone/trip.ts';
 export { eligibleMobs, encounterWeight, typicalFoe, rareMobs, questTargets, skullFoe, skullBlock } from './zone/mobs.ts';
 export { suggestZone, rollNodes, nodeShare, rollTrack, stretchRange, stretchOuting, createZone, zoneGroupInit, zoneMate } from './zone/track.ts';
@@ -32,4 +34,4 @@ export { travelTo, setAutoTravel, poor, useHearth, goTown, hearthBlocked, homeFu
 export { zoneLeave, partnerQuest, acceptInvite, declineInvite, recruitOffer, dismissOffer } from './zone/invite.ts';
 export { startMourn, releaseSpirit, mourning } from './zone/mourn.ts';
 export { zoneReset, zoneStep } from './zone/step.ts';
-export { currentQuest, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, repOpen, zoneProgress } from './quests.ts';
+export { currentQuest, questGrey, questLogged, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, questWanted, repOpen, zoneProgress } from './quests.ts';

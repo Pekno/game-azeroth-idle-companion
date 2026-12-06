@@ -83,7 +83,8 @@ describe('taking a quest needs room', () => {
     expect(g.player.questsLater).toEqual([WOLVES]);
     expect(g.player.stats.questsPutOff).toBe(1);
     expect(chat(g).some((l) => l.startsWith('« Wolves Across the Border » attendra : Ton sac est plein'))).toBe(true);
-    expect(g.zone.track[2].failed).toBe(true);
+    // (Its objective step finds nothing to work and is passed: the quest is no longer in the log.)
+    expect(g.zone.log).toEqual([]);
     runTo(g, () => g.zone.outing === 3);
     expect(g.player.questsDone).not.toContain(WOLVES);
     expect(g.player.questsGiven).toEqual([]);
@@ -125,7 +126,7 @@ describe('taking a quest needs room', () => {
     expect(g.dispatch({ type: 'destroyItem', bagIndex: 99 })).toBe(false);
     expect(takeBlock(g, questNamed(CONTENT, ELWYNN, 'Wolves Across the Border'))).toBeNull();
     expect(g.dispatch({ type: 'acceptQuest' })).toBe(true);
-    expect(g.zone.task?.plan.name).toBe('Wolves Across the Border');
+    expect(g.zone.log[0]?.plan.name).toBe('Wolves Across the Border');
     expect(g.journal.some((j) => j.cmd.type === 'destroyItem')).toBe(true);
     // The pilot, with a full bag, only waits: no item is destroyed.
     let h!: Game;

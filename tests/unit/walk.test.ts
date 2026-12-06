@@ -207,7 +207,8 @@ describe('the walk on the road', () => {
     for (let t = 0; t < 4 * MIN; t += CONFIG.tickMs) {
       tick(g, w);
       const z = g.zone;
-      if (z.track !== track || z.phase === 'inn' || z.phase === 'dead' || z.phase === 'travel') {
+      // (Past the last step the ready quests are handed in, at the inn: the arrow has no step to be on, as at the inn itself.)
+      if (z.track !== track || z.outing >= z.track.length || z.phase === 'inn' || z.phase === 'dead' || z.phase === 'travel') {
         track = z.track;
         last = pos();
         continue;

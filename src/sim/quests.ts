@@ -1,7 +1,7 @@
 import type { Content } from '../content/index.ts';
 import type { QuestDef, ZoneDef } from '../content/types.ts';
 import type { Game } from './game.ts';
-import { questOpensAt } from './levels.ts';
+import { conOf, questOpensAt, zoneLevel } from './levels.ts';
 import { factionById, factionClosed, factionPoints, ofName, reputationRank } from './reputation.ts';
 import { takeBlock } from './quest-items.ts';
 import { stat } from './stats.ts';
@@ -12,8 +12,9 @@ import { stat } from './stats.ts';
  * - it belongs to the hero (their side and race: questFits) and its standing isn't the other side's (repBarred);
  * - open: not done, every `prev` done, one of the `prevOne` done, no other member of its `exclusive` group done, not a
  *   breadcrumb whose target is done (questBlocked: those are skipped, the list goes on past them);
- * - then the level (levels.ts questOpensAt) and the standing (repOpen) cut the list at the first quest above the hero
- *   (« waits at the first one above the hero »), as before.
+ * - wanted: the player did not skip it, and it is not grey to the hero unless they asked for it or it is already in their log (questWanted);
+ * - then the level (levels.ts questOpensAt) and the standing (repOpen) judge each quest on its own: one the hero doesn't reach yet waits,
+ *   and the quests behind it are still open (2026-12-06: they used to wait behind the first one above the hero).
  * The zone's order is kept (the importer's: level, then prerequisites first); the quests given up come back after the rest,
  * and the ones that ask a standing last.
  */
@@ -31,6 +32,8 @@ function entryOfId(id: string): number {
 
 interface World {
   byId: Map<string, QuestDef>;
+  /** « quest:123 » → the zone whose list holds it. */
+  zoneOf: Map<string, ZoneDef>;
   /** « x:<group> » → the entries of its members. */
   groups: Map<string, number[]>;
 }
@@ -40,10 +43,13 @@ const worlds = new WeakMap<Content, World>();
 function worldOf(content: Content): World {
   let w = worlds.get(content);
   if (w) return w;
-  w = { byId: new Map(), groups: new Map() };
+  w = { byId: new Map(), zoneOf: new Map(), groups: new Map() };
   for (const z of content.zones) {
     for (const q of z.quests) {
-      if (q.id) w.byId.set(q.id, q);
+      if (q.id) {
+        w.byId.set(q.id, q);
+        w.zoneOf.set(q.id, z);
+      }
       if (q.exclusive) w.groups.set(q.exclusive, [...(w.groups.get(q.exclusive) ?? []), questEntry(q)]);
     }
   }
@@ -53,6 +59,9 @@ function worldOf(content: Content): World {
 
 /** A quest of the world by its « quest:<entry> » id. */
 export const questById = (content: Content, id: string): QuestDef | undefined => worldOf(content).byId.get(id);
+
+/** The zone whose list holds a quest of the world (by its dump entry), or undefined. */
+export const questZone = (content: Content, entry: number): ZoneDef | undefined => (entry < 0 ? undefined : worldOf(content).zoneOf.get(`quest:${entry}`));
 
 /** The def of a quest entry in a zone's list, or null. */
 export const questOfEntry = (zone: ZoneDef, entry: number): QuestDef | null => (entry < 0 ? null : (zone.quests.find((q) => questEntry(q) === entry) ?? null));
@@ -113,8 +122,25 @@ function questBlocked(g: Game, q: QuestDef, done: Set<number>): boolean {
 /** The hero's standing reaches what a quest's giver asks (QuestDef.minRep; true when it asks none). */
 export const repOpen = (g: Game, q: QuestDef): boolean => !q.minRep || factionPoints(g, q.minRep.faction) >= q.minRep.min;
 
-/** A quest's giver doesn't offer it yet: a higher level (levels.ts questOpensAt) or a standing (repOpen). */
+/** A quest's giver doesn't offer it yet: a higher level (levels.ts questOpensAt) or a standing (repOpen). Each quest is judged on its own: one behind a shut one is open. */
 const questShut = (g: Game, q: QuestDef): boolean => g.player.level < questOpensAt(q) || !repOpen(g, q);
+
+/** The quest is in the hero's log (sim/zone/log.ts). Safe while the zone state is being made (no log yet). */
+export const questLogged = (g: Game, entry: number): boolean => entry >= 0 && !!g.zone?.log.some((t) => t.plan.quest === entry);
+
+/** The quest is grey to the hero: its level (its zone's band held to the hero, if it has none) is at or under levels.ts grayLevel, the colour the quest log gives it. */
+export const questGrey = (g: Game, q: QuestDef, zone: ZoneDef): boolean => conOf(g.player.level, q.level ?? zoneLevel(g.player.level, zone)) === 'gray';
+
+/**
+ * Whether a giver offers the quest by itself, whatever its level: the player's choice first (`skip`: never, `take`: always), then the rule: a
+ * grey quest is not taken by itself, and one already in the log stays in it.
+ */
+export function questWanted(g: Game, q: QuestDef, zone: ZoneDef): boolean {
+  const entry = questEntry(q);
+  const c = g.player.questChoice[entry];
+  if (c) return c === 'take';
+  return questLogged(g, entry) || !questGrey(g, q, zone);
+}
 
 /**
  * The quests a zone still has for the hero, in order: the zone's list (those not done, not blocked by a prerequisite or an
@@ -125,7 +151,8 @@ const questShut = (g: Game, q: QuestDef): boolean => g.player.level < questOpens
 export function questsLeft(g: Game, zone: ZoneDef = g.zoneDef()): QuestDef[] {
   const done = doneSet(g);
   const given = g.player.questsGiven;
-  const rest = questsFor(g, zone).filter((q) => !done.has(questEntry(q)) && !questBlocked(g, q, done));
+  // (A quest the player skipped, and a grey one not taken by hand, are not in the list: questWanted. They still block the quests that need them: they are not done.)
+  const rest = questsFor(g, zone).filter((q) => !done.has(questEntry(q)) && !questBlocked(g, q, done) && questWanted(g, q, zone));
   // A quest put off for want of room or gold waits behind the rest of the list until the hero can take it (takeBlock), then is back in its place.
   const later = g.player.questsLater;
   const waits = (q: QuestDef): boolean => later.includes(questEntry(q)) && takeBlock(g, q, zone) !== null;
@@ -138,14 +165,11 @@ export function questsLeft(g: Game, zone: ZoneDef = g.zoneDef()): QuestDef[] {
 }
 
 /**
- * The quests a zone offers the hero now: the ones left (questsLeft) up to the first that asks a higher level
- * (levels.ts questOpensAt; the list runs in that order) or a standing not reached (repOpen). The list waits there for
- * them, as it did when it moved on in order.
+ * The quests a zone offers the hero now: the ones left (questsLeft) whose level (levels.ts questOpensAt) and standing (repOpen) the hero
+ * reaches, each judged on its own (2026-12-06: the list no longer stops at the first quest that is shut), in the list's order.
  */
 export function questsOpen(g: Game, zone: ZoneDef = g.zoneDef()): QuestDef[] {
-  const left = questsLeft(g, zone);
-  const k = left.findIndex((q) => questShut(g, q));
-  return k < 0 ? left : left.slice(0, k);
+  return questsLeft(g, zone).filter((q) => !questShut(g, q));
 }
 
 /**
@@ -159,34 +183,21 @@ export function questsReady(g: Game, zone: ZoneDef = g.zoneDef()): QuestDef[] {
 
 /**
  * Whether questsReady has a quest, without making the lists (zone.ts autoTravel asks it on every tick of a walk, issue #170).
- * The same walk as questsLeft, questsOpen and questsReady, in their order, stopping at the first answer: the list runs main, put,
- * back, tail (questsLeft); it is cut at the first quest that waits for a level or a standing (questsOpen); a quest of it is ready
- * unless it is put off and still can't be taken (questsReady), which every quest of `put` is and none of `main`.
+ * The same test as questsLeft, questsOpen and questsReady, quest by quest and with no list: each of the zone's quests is the hero's, not done,
+ * not blocked, wanted (questWanted), in the list (not one given up that isn't back: questBack), open (not shut), and not put off with the
+ * room, the gold or the fair target still missing (takeBlock). Every quest is judged on its own, so the order of the list doesn't matter.
  */
 export function questsAnyReady(g: Game, zone: ZoneDef = g.zoneDef()): boolean {
   const done = doneSet(g);
   const given = g.player.questsGiven;
   const later = g.player.questsLater;
-  const rest = questsFor(g, zone).filter((q) => !done.has(questEntry(q)) && !questBlocked(g, q, done));
-  const waits = (q: QuestDef): boolean => later.includes(questEntry(q)) && takeBlock(g, q, zone) !== null;
-  // main: its first quest decides (every quest of main is ready).
-  for (const q of rest) if (!q.minRep && !given.includes(questEntry(q)) && !waits(q)) return !questShut(g, q);
-  // put (main is empty): never ready, but one that waits for a level cuts the list there.
-  for (const e of later) for (const q of rest) if (questEntry(q) === e && !q.minRep && !given.includes(e) && waits(q) && questShut(g, q)) return false;
-  // back, then tail: the first that waits cuts the list, the first ready answers.
-  const ready = (q: QuestDef): boolean => !later.includes(questEntry(q)) || takeBlock(g, q, zone) === null;
-  for (const e of given) {
-    if (!questBack(g, e)) continue;
-    for (const q of rest) {
-      if (questEntry(q) !== e) continue;
-      if (questShut(g, q)) return false;
-      if (ready(q)) return true;
-    }
-  }
-  for (const q of rest) {
-    if (!q.minRep || given.includes(questEntry(q))) continue;
-    if (questShut(g, q)) return false;
-    if (ready(q)) return true;
+  for (const q of zone.quests) {
+    const e = questEntry(q);
+    if (done.has(e) || !questFits(g, q) || repBarred(g, q) || questBlocked(g, q, done) || !questWanted(g, q, zone)) continue;
+    if (given.includes(e) && !questBack(g, e)) continue;
+    if (questShut(g, q)) continue;
+    if (later.includes(e) && takeBlock(g, q, zone) !== null) continue;
+    return true;
   }
   return false;
 }
@@ -243,6 +254,8 @@ export function questOver(g: Game, entry: number, gaveUp: boolean): void {
     p.questsGaveAt[entry] = p.level;
     return;
   }
+  // Done, a quest has no say left to keep.
+  delete p.questChoice[entry];
   if (p.questsDone.includes(entry)) return;
   // Sorted, and a new array: doneSet's cache follows its length.
   p.questsDone.push(entry);

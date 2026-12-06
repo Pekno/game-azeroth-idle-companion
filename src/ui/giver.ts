@@ -40,7 +40,7 @@ export function giverKind(g: Game): GiverKind | null {
 function shownQuest(g: Game, kind: GiverKind): { plan: QuestPlan; at: number } | null {
   const z = g.zone;
   // The offer stands on the giver's step, the objective the next one; the turn-in on the objective's.
-  const plan = kind === 'turnin' ? (z.task?.plan ?? z.track[z.outing]?.plan) : z.track[z.outing]?.plan;
+  const plan = z.event?.plan ?? z.track[z.outing]?.plan;
   return plan ? { plan, at: kind === 'offer' ? z.outing + 1 : z.outing } : null;
 }
 

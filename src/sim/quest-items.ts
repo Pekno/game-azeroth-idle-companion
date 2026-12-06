@@ -125,9 +125,8 @@ export function giveUpItems(g: Game, def: QuestDef): void {
  * `pending` already counts, this fight's drops not in the bag yet) holds fewer than the line asks.
  */
 export function wantsQuestItem(g: Game, item: string, pending: number = 0): boolean {
-  const goals = g.zone.task?.plan.goals;
-  if (!goals) return false;
-  return goals.some((goal) => (goal.kind === 'loot' || goal.kind === 'gather') && goal.item === item && itemCount(g.player, item) + pending < goal.count);
+  // Every quest of the log counts: a drop serves them all (the bag's count is what each reads).
+  return g.zone.log.some((t) => !t.done && t.plan.goals.some((goal) => (goal.kind === 'loot' || goal.kind === 'gather') && goal.item === item && itemCount(g.player, item) + pending < goal.count));
 }
 
 /**
@@ -181,11 +180,15 @@ function usersOf(g: Game): Map<string, Array<{ entry: number; n: number }>> {
  */
 export function questKeep(g: Game, id: string): number {
   const p = g.player;
-  const t = g.zone.task;
-  const held = t ? t.plan.quest : null;
-  let n = t ? askOf(t.plan.def, t.plan.goals, id) : 0;
+  // The quests of the log, whatever their zone, hold what they ask (a quest of the log not in the dump's list, a hand-made one, counts too).
+  const held = new Set<number>();
+  let n = 0;
+  for (const t of g.zone.log) {
+    n += askOf(t.plan.def, t.plan.goals, id);
+    held.add(t.plan.quest);
+  }
   for (const u of usersOf(g).get(id) ?? []) {
-    if (u.entry === held) continue;
+    if (held.has(u.entry)) continue;
     // A quest given up holds what was collected only once it can be taken again (a level gained: questBack): until then its items are
     // ordinary ones, sold at the inn like any (Classic drops an abandoned quest's items), or the bag of a hero stuck at a level fills with them.
     const taken = p.questsGiven.includes(u.entry) ? questBack(g, u.entry) : p.questsLater.includes(u.entry) || String(u.entry) in p.questGot;

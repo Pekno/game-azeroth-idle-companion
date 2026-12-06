@@ -19,7 +19,8 @@ import { mateBite, mealBite, noMeal } from '../road.ts';
 import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
-import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask, takePlan, startTurnIn } from './quests.ts';
+import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
+import { endOuting, finishObjective, hubStart, logWork } from './log.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
@@ -45,6 +46,8 @@ export function markStep(g: Game): void {
   const z = g.zone;
   const node = z.track[z.outing];
   if (node) node.done = true;
+  // The step's quest is no longer worked (a met quest waits in the log, ready).
+  z.task = null;
   z.outing++;
   // The first step of an outing is a new one out (the statistics), and the road may show a subzone (explore.ts).
   if (z.outing === 1) stat(g, 'outings');
@@ -68,7 +71,7 @@ export function markStep(g: Game): void {
 /** After a step: back to the inn after the last one, else a meal or the walk to the next (`stood`: restOrWait). */
 export function afterStep(g: Game, stood = 0): void {
   const z = g.zone;
-  if (z.outing >= z.track.length) startInn(g);
+  if (z.outing >= z.track.length) endOuting(g);
   else restOrWait(g, stood);
 }
 
@@ -78,7 +81,7 @@ export function nextStep(g: Game): void {
   const z = g.zone;
   dropShift(g);
   const node = z.track[z.outing];
-  if (!node) return startInn(g);
+  if (!node) return endOuting(g);
   // A quest given up after its deaths: move on.
   if (node.failed) return stepDone(g);
   if (node.kind === 'fight') return startFight(g);
@@ -100,12 +103,16 @@ export function nextStep(g: Game): void {
     return startFight(g);
   }
   if (node.kind === 'node') return startNode(g, node);
+  if (node.kind === 'quest') return hubStart(g);
   if (node.kind !== 'objective') return startEvent(g, node.kind);
-  // Picked up from its giver; a giver skipped (travel, dungeon) leaves the objective to pick it up here (and a quest the bag or the purse can't take is put off).
-  const t = z.task ?? takePlan(g, node.plan!);
-  if (!t) return stepDone(g);
-  // Its objective met before a reload or a dungeon called (the reward frame then open): the turn-in again.
-  if (t.done) return startTurnIn(g);
+  // The quest this step works: the first of the zone's log not met yet (a log with none leaves the step with nothing to do).
+  const t = logWork(g);
+  if (!t) {
+    z.task = null;
+    return stepDone(g);
+  }
+  z.task = t;
+  node.plan = t.plan;
   if (!t.ready) {
     t.ready = true;
     // A meal before the objective, if anyone is down a bit: it may use up supplies too.
@@ -118,11 +125,10 @@ export function nextStep(g: Game): void {
   if (t.turns >= Z.quest.maxTurns) return giveUp(g, t, 'cela dure trop longtemps');
   if (t.ambush) return startFight(g);
   const i = nextLine(g, t);
-  // Every line met: the ender comes (a quest with nothing else to do), or the reward frame opens where the group stands.
+  // Every line met: the ender comes (a quest with nothing else to do), or the quest is ready (the step is over: a giver takes it later).
   if (i < 0) {
     if (deliverOnly(t.plan)) return startEvent(g, 'deliver');
-    t.done = true;
-    return startTurnIn(g);
+    return finishObjective(g, t);
   }
   const goal = t.plan.goals[i];
   switch (goal.kind) {
@@ -132,8 +138,11 @@ export function nextStep(g: Game): void {
     default:
       // kill, loot: its monsters; none up (a rare killed, not back yet): a turn spent, and the quest is given up after `maxTries`.
       if (!questTargets(g, t).length) return noTarget(g, t);
-      // What is left of it is all skulls (it was fair when taken, or the gear broke): put off, its progress kept, until the hero can.
-      if (!groupedFor(g, t.plan.quest) && !questTargets(g, t).some((m) => !skullFoe(g, m))) return putOffTask(g, t, skullBlock(g, t.plan.def)!);
+      // What is left of it is all skulls (it was fair when taken, or the gear broke): put off, its progress kept, until the hero can; the step works the log's next.
+      if (!groupedFor(g, t.plan.quest) && !questTargets(g, t).some((m) => !skullFoe(g, m))) {
+        putOffTask(g, t, skullBlock(g, t.plan.def)!);
+        return nextStep(g);
+      }
       startFight(g);
   }
 }
