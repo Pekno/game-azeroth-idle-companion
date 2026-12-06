@@ -130,7 +130,7 @@ describe('planning', () => {
   it('expectedSignups(draft) equals signCount of the event once planned', () => {
     const g = guildOf(40, (i) => ({ traits: i % 3 ? [] : ['casual'] }));
     plan(g, 1);
-    const draft = draftEvent(g, MC, at(2), 0, false);
+    const draft = draftEvent(g, { kind: 'raid', raidId: MC }, at(2), 0, false);
     const expected = expectedSignups(g, draft);
     expect(plan(g, 2)).toBe(true);
     expect(signCount(g, g.player.calendar.events[1])).toBe(expected);
@@ -141,7 +141,7 @@ describe('planning', () => {
   it('refuses a week the raid has ended, a past hour, a taken day, a day beyond 28, an unknown raid and no guild', () => {
     const g = guildOf(10);
     const raid = CONTENT.raids.find((r) => r.id === MC)!;
-    const draft = draftEvent(g, MC, at(3), 0, false);
+    const draft = draftEvent(g, { kind: 'raid', raidId: MC }, at(3), 0, false);
     g.player.raidLocks[MC] = { weekId: draft.weekId, down: [], ended: true };
     expect(planBlock(g, draft)).toBe(`${raid.name} est verrouillé cette semaine-là.`);
     expect(plan(g, 3)).toBe(false);
@@ -194,5 +194,95 @@ describe('planning', () => {
     expect(h.player.calendar).toEqual(g.player.calendar);
     expect(h.player.calendar.events.map((e) => signedUp(h, e).map((m) => m.name))).toEqual(g.player.calendar.events.map((e) => signedUp(g, e).map((m) => m.name)));
     expect(fingerprint(h)).toBe(fingerprint(g));
+  });
+});
+
+describe('battleground nights (issue #245): planning and sign-ups by kind', () => {
+  const BG = 'bg:3';
+  const planBg = (g: Game, d: number, bg = BG): boolean => g.dispatch({ type: 'planEvent', kind: 'bg', bg, at: at(d), tz: 0, repeat: false }) as boolean;
+  const draftBg = (g: Game, d: number, bg = BG) => draftEvent(g, { kind: 'bg', bg }, at(d), 0, false);
+  const MINDS = {
+    pve: { mastery: 95, pvpMastery: 5 },
+    hybrid: { mastery: 95, pvpMastery: 95 },
+    pvp: { mastery: 5, pvpMastery: 95 },
+  } as const;
+  const minded = (mind: keyof typeof MINDS): Game => guildOf(200, () => ({ ...MINDS[mind], loyalty: 100 }));
+  const share = (g: Game, kind: 'raid' | 'bg'): number => {
+    const ev = draftEvent(g, kind === 'bg' ? { kind: 'bg', bg: BG } : { kind: 'raid', raidId: MC }, at(1), 0, false);
+    return g.player.guild.members.filter((m) => wouldSign(m, ev)).length / g.player.guild.members.length;
+  };
+
+  it('plans a battleground night, with no raid in it', () => {
+    const g = guildOf(10);
+    expect(planBg(g, 1)).toBe(true);
+    const ev = g.player.calendar.events[0];
+    expect(ev).toMatchObject({ kind: 'bg', bg: BG, raidId: '' });
+  });
+
+  it('refuses an unknown battleground, a hero under its level, and the common reasons', () => {
+    const g = guildOf(10);
+    expect(planBlock(g, draftBg(g, 1, 'bg:nope'))).toBe('Ce champ de bataille n’existe pas.');
+    expect(planBlock(g, draftBg(g, 1, 'bg:2'))).toBe('Ce champ de bataille n’existe pas.'); // no rules yet
+    g.player.level = 10;
+    expect(planBlock(g, draftBg(g, 1))).toMatch(/^Niveau \d+ requis\.$/);
+    g.player.level = 60;
+    expect(planBlock(g, draftBg(g, 1))).toBeNull();
+    g.player.guild.founded = false;
+    expect(planBlock(g, draftBg(g, 1))).toBe('Tu n’as pas de guilde.');
+    g.player.guild.founded = true;
+    expect(planBlock(g, draftEvent(g, { kind: 'bg', bg: BG }, NOW - 1, 0, false))).toBe('Cette heure est passée.');
+    expect(planBlock(g, draftBg(g, 40))).toMatch(/plus de 28 jours/);
+  });
+
+  it('one event a day whatever the kinds', () => {
+    const g = guildOf(10);
+    expect(plan(g, 2)).toBe(true);
+    expect(planBg(g, 2)).toBe(false);
+    expect(planBlock(g, draftBg(g, 2))).toBe('Il y a déjà un événement ce jour-là.');
+    expect(planBg(g, 3)).toBe(true);
+    expect(plan(g, 3)).toBe(false);
+  });
+
+  it('a PvP-minded member signs for a raid at about half the chance, a hybrid for both at full', () => {
+    const pvp = minded('pvp');
+    const hybrid = minded('hybrid');
+    const pve = minded('pve');
+    // loyalty 100: the base chance is the config's max (0.95)
+    expect(share(pvp, 'bg')).toBeGreaterThan(0.85);
+    expect(share(pvp, 'raid')).toBeGreaterThan(0.35);
+    expect(share(pvp, 'raid')).toBeLessThan(0.6);
+    expect(share(hybrid, 'raid')).toBeGreaterThan(0.85);
+    expect(share(hybrid, 'bg')).toBeGreaterThan(0.85);
+    expect(share(pve, 'raid')).toBeGreaterThan(0.85);
+    expect(share(pve, 'bg')).toBeGreaterThan(0.35);
+    expect(share(pve, 'bg')).toBeLessThan(0.6);
+  });
+
+  it('a budget of 2 is spent by a raid then a battleground night, in date order', () => {
+    const g = guildOf(60, () => ({ ...MINDS.hybrid, loyalty: 100, pace: 1 }));
+    expect(budgetOf(g.player.guild.members[0])).toBe(2);
+    expect(plan(g, 1)).toBe(true);
+    expect(planBg(g, 2)).toBe(true);
+    expect(plan(g, 3)).toBe(true);
+    const [a, b, c] = g.player.calendar.events;
+    const inA = new Set(signedUp(g, a).map((m) => m.name));
+    const inB = new Set(signedUp(g, b).map((m) => m.name));
+    const inC = signedUp(g, c).map((m) => m.name);
+    expect(inA.size).toBeGreaterThan(30);
+    expect(inB.size).toBeGreaterThan(30);
+    // the third one's signers had budget left: nobody who signed both earlier ones
+    for (const n of inC) expect(inA.has(n) && inB.has(n)).toBe(false);
+  });
+
+  it('signCount of a battleground night counts the hero’s bracket only', () => {
+    const g = guildOf(0);
+    for (let i = 0; i < 30; i++) g.player.guild.members.push(mate(i, { level: i < 15 ? 60 : 30, loyalty: 100, ...MINDS.pvp }));
+    expect(planBg(g, 1)).toBe(true);
+    const ev = g.player.calendar.events[0];
+    const inBracket = signedUp(g, ev).filter((m) => m.level === 60).length;
+    expect(inBracket).toBeGreaterThan(0);
+    expect(signCount(g, ev)).toBe(Math.min(CONTENT.pvp!.battlegrounds.find((b) => b.id === BG)!.maxPlayers, 1 + inBracket));
+    expect(signedUp(g, ev).some((m) => m.level === 30)).toBe(true);
+    expect(signCount(g, ev)).toBeLessThanOrEqual(1 + 15);
   });
 });
