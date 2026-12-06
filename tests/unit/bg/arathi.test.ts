@@ -164,19 +164,19 @@ describe('Arathi Basin: counters and the near victory', () => {
     const b = base(match, 0);
     const here = place(match, 'alliance', b, 2);
     run(g, match, A.captureMs);
-    expect(here.map((p) => p.assaults)).toEqual([1, 1]);
+    expect(here.map((p) => p.feats[0])).toEqual([1, 1]);
     run(g, match, A.contestMs);
     expect(match.bases[b]!.holder).toBe('alliance');
     // The horde retakes it (an assault), then the holder alone defends it.
     for (const p of here) p.state = 'dead';
     const foes = place(match, 'horde', b);
     run(g, match, A.captureMs);
-    expect(foes[0]!.assaults).toBe(1);
+    expect(foes[0]!.feats[0]).toBe(1);
     foes[0]!.state = 'dead';
     const back = place(match, 'alliance', b);
     run(g, match, A.captureMs);
-    expect(back[0]!.defends).toBe(1);
-    expect(match.players.filter((p) => p.defends > 0)).toEqual([back[0]]);
+    expect(back[0]!.feats[1]).toBe(1);
+    expect(match.players.filter((p) => p.feats[1] > 0)).toEqual([back[0]]);
   });
   it('says bgNear once a side, the first time its score reaches nearWin', () => {
     const { g, match } = make();

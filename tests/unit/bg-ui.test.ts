@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
+import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { game } from './helpers/content.ts';
@@ -316,6 +316,18 @@ describe('the score board', () => {
     const r = bgScoreRows(long, 'all').find((x) => x.full.startsWith('Abcdefghijklmnopqrstuvwxyz'))!;
     expect(r.name).toContain('…');
     expect(r.name.length).toBeLessThan(r.full.length);
+  });
+
+  it('names the two counter columns by the rules\' ids', () => {
+    expect(bgScoreHeads({ feats: ['assaults', 'defends'] })).toEqual(['Attaquées', 'Défendues']);
+    expect(bgScoreHeads({ feats: ['captures', 'returns'] })).toEqual(['Drapeaux capturés', 'Drapeaux ramenés']);
+    expect(() => bgScoreHeads({ feats: ['nope', 'defends'] })).toThrow();
+  });
+
+  it('says a draw', () => {
+    const v = view();
+    expect(bgScoreTexts({ ...v, winner: 'draw' }, 'Warsong Gulch', true).title).toBe('Match nul');
+    expect(bgChat({ type: 'bgEnd', bg: BG, won: false, quit: false, score: [2, 2], view: { ...v, winner: 'draw' } }, game(1))).toBe("Match nul : aucun camp ne l'emporte.");
   });
 
   it('says the winner, both scores with the duration, and the honor line', () => {

@@ -32,7 +32,7 @@ const pin = (seed: number, level: number): string => {
   }
   expect(g.match).toBeNull();
   parts.push(match.time, match.score, match.winner, match.stalemates);
-  for (const p of match.players) parts.push([p.name, p.kills, p.deaths, p.assaults, p.defends]);
+  for (const p of match.players) parts.push([p.name, p.kills, p.deaths, p.feats[0], p.feats[1]]);
   return hash(JSON.stringify(parts));
 };
 

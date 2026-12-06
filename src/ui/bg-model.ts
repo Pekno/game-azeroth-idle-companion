@@ -123,6 +123,7 @@ export function bgChat(e: SimEvent, g: Game): string | null {
       return `${sideName(e.side)} est proche de la victoire !`;
     case 'bgEnd':
       if (e.quit) return `Tu as quitté le champ de bataille. Déserteur pendant ${Math.round(CONFIG.bg.deserterMs / 60_000)} min.`;
+      if (e.view.winner === 'draw') return 'Match nul : aucun camp ne l\'emporte.';
       return e.view.winner ? `${sideName(e.view.winner)} gagne !` : null;
     default:
       return null;
@@ -330,8 +331,8 @@ export interface BgScoreRow {
   me: boolean;
   kills: number;
   deaths: number;
-  assaults: number;
-  defends: number;
+  /** The two counters of the rules (`bgScoreHeads` names them). */
+  feats: [number, number];
 }
 
 /** The longest name shown whole, in characters. */
@@ -346,16 +347,28 @@ export function bgScoreRows(view: MatchView, tab: BgScoreTab): BgScoreRow[] {
       const cut = p.name.length > BG_SCORE_NAME ? `${p.name.slice(0, BG_SCORE_NAME - 1)}…` : p.name;
       return {
         name: `${cut} (${p.team === 'alliance' ? 'A' : 'H'})`,
-        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, assaults: p.assaults, defends: p.defends,
+        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, feats: [p.feats[0], p.feats[1]],
       };
     })
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.full.localeCompare(b.full));
 }
 
+const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Drapeaux capturés', returns: 'Drapeaux ramenés' };
+
+/** The French heads of the two counter columns, by the rules' ids (`MatchView.feats`). */
+export function bgScoreHeads(view: Pick<MatchView, 'feats'>): [string, string] {
+  const head = (id: string): string => {
+    const h = FEAT_HEADS[id];
+    if (!h) throw new Error(`bgScoreHeads: no head for the counter « ${id} »`);
+    return h;
+  };
+  return [head(view.feats[0]), head(view.feats[1])];
+}
+
 /** The board's texts: the title, the band under it and the hero's honor line. */
 export function bgScoreTexts(view: MatchView, name: string, final: boolean): { title: string; head: string; foot: string } {
   return {
-    title: final && view.winner ? `${sideName(view.winner)} gagne !` : name,
+    title: final && view.winner ? (view.winner === 'draw' ? 'Match nul' : `${sideName(view.winner)} gagne !`) : name,
     head: `Alliance ${view.score.alliance} · Horde ${view.score.horde} · durée ${fmtT(view.time)}`,
     foot: `Honneur gagné : ${view.honorPts} · Victoires honorables : ${view.honorKills}`,
   };

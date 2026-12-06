@@ -20,7 +20,7 @@ export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed:
   void g;
   const places = rules.places(def);
   const players = teams.flat().map((p) => ({ ...p }));
-  for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100, kills: 0, deaths: 0, assaults: 0, defends: 0 });
+  for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100, kills: 0, deaths: 0, feats: [0, 0] });
   const match: Match = {
     def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {},
     ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0, order: null, kills: {}, bonus: 0, repTicks: 0, honorPts: 0, honorKills: 0, near: { alliance: false, horde: false },
@@ -178,6 +178,7 @@ export function matchView(match: Match): MatchView {
     hero: match.hero,
     score: { ...match.score },
     winner: match.winner,
+    feats: match.rules.feats,
     places: match.places.map((pl) => ({ id: pl.id, name: pl.name, kind: pl.kind, map: [pl.map[0], pl.map[1]] })),
     order: match.order ? { ...match.order } : null,
     prepLeft: match.open ? 0 : Math.max(0, B.prepMs - match.time),
@@ -186,7 +187,7 @@ export function matchView(match: Match): MatchView {
     honorKills: match.honorKills,
     players: match.players.map((p) => ({
       name: p.name, team: p.team, slot: p.slot, state: p.state, place: p.place, to: p.to, target: p.target, me: !!p.me,
-      cls: p.cls, level: p.level, guild: !!p.guild, kills: p.kills, deaths: p.deaths, assaults: p.assaults, defends: p.defends,
+      cls: p.cls, level: p.level, guild: !!p.guild, kills: p.kills, deaths: p.deaths, feats: [p.feats[0], p.feats[1]],
       pos: posOf(match, p),
       rise: p.state === 'dead' ? graveyardFor(match, p).id : null,
     })),

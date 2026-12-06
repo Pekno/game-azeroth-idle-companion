@@ -5,7 +5,6 @@ import { instantiate } from '../loot-table.ts';
 import { bagPut, times } from '../player.ts';
 import { diplomacyK } from '../racial-world.ts';
 import { msg } from '../text.ts';
-import { arathi } from './arathi.ts';
 import type { Match } from './types.ts';
 
 /*
@@ -22,7 +21,6 @@ function pay(g: Game, match: Match, n: number): void {
 
 /** The reputation owed to the hero's side for the resources scored (Arathi Basin's rules only), paid. */
 export function repPaid(g: Game, match: Match): void {
-  if (match.rules !== arathi) return;
   while (match.score[match.hero] >= (match.repTicks + 1) * R.arathi.everyScore) {
     match.repTicks++;
     pay(g, match, R.arathi.value);

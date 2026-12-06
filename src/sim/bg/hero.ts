@@ -4,8 +4,7 @@ import { changeRenown } from '../guild.ts';
 import { stat } from '../stats.ts';
 import { zoneReset } from '../zone.ts';
 import { orderTo, matchStep, matchView } from './engine.ts';
-import { scorePaid } from './honor.ts';
-import { marksPaid, repPaid } from './rewards.ts';
+import { marksPaid } from './rewards.ts';
 import type { Match } from './types.ts';
 
 /*
@@ -18,10 +17,8 @@ export function bgStep(g: Game, dt: number): void {
   const match = g.match;
   if (!match) return;
   matchStep(g, match, dt);
-  scorePaid(g, match);
-  repPaid(g, match);
-  const o = match.order;
-  if (o && o.attack && match.bases[o.place]?.holder === match.hero) match.order = null;
+  match.rules.paid(g, match);
+  if (match.order && match.rules.orderDone(match, match.order)) match.order = null;
   if (match.winner) bgEnd(g, match, false);
 }
 
@@ -48,7 +45,7 @@ export function bgEnd(g: Game, match: Match, quit: boolean): void {
 
 /**
  * The hero's order: an own base is to defend, another is to attack; it replaces his own pick until the base is taken (an attack), a new order or
- * `null`. Refused (false) with no match or for a place that is no base. The hero walks at once when he is free to.
+ * `null`. Refused (false) with no match or for an aim the rules do not take (for Arathi Basin, a place that is no base). The hero walks at once when he is free to.
  */
 export function bgOrder(g: Game, place: string | null): boolean {
   const match = g.match;
@@ -57,9 +54,9 @@ export function bgOrder(g: Game, place: string | null): boolean {
     match.order = null;
     return true;
   }
-  const base = match.bases[place];
-  if (!base) return false;
-  match.order = { place, attack: base.holder !== match.hero };
+  const can = match.rules.canOrder(match, place);
+  if (!can) return false;
+  match.order = { place, attack: can.attack };
   const me = match.players.find((p) => p.me);
   if (me && (me.state === 'idle' || me.state === 'walk')) orderTo(match, me, place);
   g.touch('bg');

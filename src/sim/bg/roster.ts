@@ -32,8 +32,8 @@ export interface GuildSeat {
   level: number;
 }
 
-const blank = (e: Omit<BgPlayer, 'hp' | 'mana' | 'place' | 'to' | 'arriveAt' | 'state' | 'path' | 'target' | 'pickedAt' | 'kills' | 'deaths' | 'assaults' | 'defends'>): BgPlayer =>
-  ({ ...e, hp: 100, mana: 100, place: '', to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, kills: 0, deaths: 0, assaults: 0, defends: 0 });
+const blank = (e: Omit<BgPlayer, 'hp' | 'mana' | 'place' | 'to' | 'arriveAt' | 'state' | 'path' | 'target' | 'pickedAt' | 'kills' | 'deaths' | 'feats'>): BgPlayer =>
+  ({ ...e, hp: 100, mana: 100, place: '', to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, kills: 0, deaths: 0, feats: [0, 0] });
 
 /**
  * One stranger of `team` in a bracket, with `role` (default: a healer at `stranger.healer` odds): a class of a role that his side can play,

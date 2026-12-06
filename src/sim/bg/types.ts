@@ -35,11 +35,11 @@ export interface BgPlayer extends PvpEnemy {
   target: string | null;
   /** The match time of his last choice. */
   pickedAt: number;
-  /** Killing blows, deaths, bases assaulted and defended in this match (counters only, no draw). */
+  /** Killing blows and deaths in this match (counters only, no draw). */
   kills: number;
   deaths: number;
-  assaults: number;
-  defends: number;
+  /** The rules' two counters, named by `BgRules.feats` (Arathi Basin: bases assaulted and defended); counters only, no draw. */
+  feats: [number, number];
 }
 
 /** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
@@ -124,7 +124,7 @@ export interface Match {
   score: Record<PvpSide, number>;
   /** The side the hero is on. */
   hero: PvpSide;
-  winner: PvpSide | null;
+  winner: PvpSide | 'draw' | null;
   /** A base changed state since the last step: the idle players pick again (the engine clears it). */
   dirty: boolean;
   /** Fights broken off as a draw (`fight.maxMs`). */
@@ -168,8 +168,16 @@ export interface BgRules {
   step(g: Game, match: Match, dt: number): void;
   /** The place `p` should go to, by the game's sense of the objective. */
   goodMove(match: Match, p: BgPlayer): string;
-  /** The winning side, or null while it goes on. */
-  winner(match: Match): PvpSide | null;
+  /** The winning side, 'draw' for a match the rules end with no winner, or null while it goes on. */
+  winner(match: Match): PvpSide | 'draw' | null;
+  /** The ids of the two counters of `BgPlayer.feats` (the window names them). */
+  readonly feats: readonly [string, string];
+  /** What the score pays the hero (honor, reputation), called each tick. */
+  paid(g: Game, match: Match): void;
+  /** Whether an order on `aim` (a place id, or an aim such as `flag:horde`) is allowed, and whether it is an attack; null: refused. */
+  canOrder(match: Match, aim: string): { attack: boolean } | null;
+  /** Whether the standing order is done (dropped by the engine). */
+  orderDone(match: Match, order: { place: string; attack: boolean }): boolean;
   /** The side whose graveyard a place's is (a base's follows its holder). */
   graveyardSide(match: Match, place: BgPlace): PvpSide | null;
 }
@@ -181,7 +189,9 @@ export interface MatchView {
   open: boolean;
   hero: PvpSide;
   score: Record<PvpSide, number>;
-  winner: PvpSide | null;
+  winner: PvpSide | 'draw' | null;
+  /** The ids of the two counters of each player's `feats`. */
+  feats: readonly [string, string];
   places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start' | 'flag' | 'mid'; map: [number, number] }>;
   order: { place: string; attack: boolean } | null;
   /** Ms until the gates open (0 once open). */
@@ -192,7 +202,7 @@ export interface MatchView {
   honorKills: number;
   players: ReadonlyArray<{
     name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean;
-    cls: string; level: number; guild: boolean; kills: number; deaths: number; assaults: number; defends: number;
+    cls: string; level: number; guild: boolean; kills: number; deaths: number; feats: [number, number];
     /** Map fractions: his place's, or the point on the line to `to` by the share of the walk done. */
     pos: [number, number];
     /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */

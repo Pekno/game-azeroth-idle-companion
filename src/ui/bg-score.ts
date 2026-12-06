@@ -1,5 +1,5 @@
 import { matchView } from '../sim/bg/engine.ts';
-import { bgScoreRows, bgScoreTexts, type BgScoreTab } from './bg-model.ts';
+import { bgScoreHeads, bgScoreRows, bgScoreTexts, type BgScoreTab } from './bg-model.ts';
 import { bindBars, frameArt, frameTitle, frameX, scrollPart, scrollWidth, syncBars } from './frame.ts';
 import { $, at, esc, FRAME_K, frameImg } from './kit.ts';
 import { hideTip } from './tooltip.ts';
@@ -11,7 +11,10 @@ import type { MatchView } from '../sim/bg/types.ts';
  * shown by a match's end (from the event's view, the match is already gone) and by the map window's « Scores » during the match.
  */
 
-const COLS: ReadonlyArray<[string, string]> = [['Nom', 'name'], ['Coups fatals', 'kills'], ['Morts', 'deaths'], ['Attaquées', 'assaults'], ['Défendues', 'defends']];
+const cols = (view: MatchView): ReadonlyArray<[string, string]> => {
+  const [a, b] = bgScoreHeads(view);
+  return [['Nom', 'name'], ['Coups fatals', 'kills'], ['Morts', 'deaths'], [a, 'feat0'], [b, 'feat1']];
+};
 const TABS: ReadonlyArray<[BgScoreTab, string]> = [['all', 'Tous'], ['alliance', 'Alliance'], ['horde', 'Horde']];
 
 let shown: { name: string; final: boolean; view: MatchView | null } | null = null;
@@ -33,9 +36,9 @@ function draw(app: App): void {
   const rows = bgScoreRows(view, tab);
   const body =
     `<div class="bstabs">${TABS.map(([id, label]) => `<button class="btn${id === tab ? ' on' : ''}" data-bgtab="${id}">${label}</button>`).join('')}</div>` +
-    `<div class="bsrow bshd">${COLS.map(([l, k]) => `<span class="${k}">${l}</span>`).join('')}</div>` +
+    `<div class="bsrow bshd">${cols(view).map(([l, k]) => `<span class="${k}">${l}</span>`).join('')}</div>` +
     rows.map((r) =>
-      `<div class="bsrow${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${r.assaults}</span><span>${r.defends}</span></div>`,
+      `<div class="bsrow${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${r.feats[0]}</span><span>${r.feats[1]}</span></div>`,
     ).join('') +
     `<div class="bsfoot">${esc(t.foot)}</div>` +
     `<div class="bsbtn"><button class="btn red" id="bgsclose">${shown.final ? 'Quitter le champ de bataille' : 'Fermer'}</button></div>`;

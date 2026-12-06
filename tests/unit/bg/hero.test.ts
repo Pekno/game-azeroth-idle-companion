@@ -126,6 +126,29 @@ describe('the hero in a match', () => {
     expect(g.player.honor.points).toBe(pts0 + 2 * bonus);
   });
 
+  it('bgStep asks the rules what the score pays, in place of the engine', () => {
+    const { g, match } = enter(5);
+    let calls = 0;
+    match.rules = { ...arathi, paid: () => { calls++; } };
+    match.score[match.hero] = 700;
+    const pts0 = g.player.honor.points;
+    bgStep(g, 20);
+    expect(calls).toBe(1);
+    expect(g.player.honor.points).toBe(pts0);
+  });
+
+  it('ends a match the rules call a draw with no win and the loser\'s one Mark', () => {
+    const { g, match } = enter(6);
+    match.rules = { ...arathi, winner: () => 'draw' };
+    const mark = () => g.player.bag.filter((it) => it.id === match.def.mark).reduce((a, it) => a + (it.count ?? 1), 0);
+    const m0 = mark();
+    bgStep(g, B.prepMs + 10_000);
+    const end = g.takeEvents().find((e) => e.type === 'bgEnd');
+    expect(end).toMatchObject({ type: 'bgEnd', won: false, quit: false });
+    expect(g.match).toBeNull();
+    expect(mark() - m0).toBe(CONFIG.bg.marks.loss);
+  });
+
   it('sends the hero to the base he is ordered to, and drops an attack once the base is taken', () => {
     const { g, match } = enter(7);
     open(match);

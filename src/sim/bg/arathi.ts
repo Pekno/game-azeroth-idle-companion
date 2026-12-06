@@ -1,8 +1,10 @@
 import type { PvpSide } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
+import { scorePaid } from './honor.ts';
 import { placeOf, standing } from './engine.ts';
 import { placesOf, travelMs } from './map.ts';
+import { repPaid } from './rewards.ts';
 import type { BgBase, BgPlayer, BgRules, Match } from './types.ts';
 
 /*
@@ -50,14 +52,14 @@ function baseStep(g: Game, match: Match, id: string, b: BgBase, dt: number): voi
     b.left = 0;
     b.alone = 0;
     match.dirty = true;
-    for (const p of standing(match, id, side)) p.defends++;
+    for (const p of standing(match, id, side)) p.feats[1]++;
     g.emit({ type: 'bgDefended', bg, place: id, side });
   } else if (b.holder !== side && b.assault !== side) {
     b.assault = side;
     b.left = A.contestMs;
     b.alone = 0;
     match.dirty = true;
-    for (const p of standing(match, id, side)) p.assaults++;
+    for (const p of standing(match, id, side)) p.feats[0]++;
     g.emit({ type: 'bgAssault', bg, place: id, side });
   }
 }
@@ -126,6 +128,13 @@ export const arathi: BgRules = {
     }
   },
   goodMove: good,
+  feats: ['assaults', 'defends'],
+  paid(g, match) {
+    scorePaid(g, match);
+    repPaid(g, match);
+  },
+  canOrder: (match, aim) => (match.bases[aim] ? { attack: match.bases[aim]!.holder !== match.hero } : null),
+  orderDone: (match, order) => order.attack && match.bases[order.place]?.holder === match.hero,
   winner(match) {
     const [a, h] = [match.score.alliance, match.score.horde];
     if (a < A.win && h < A.win) return null;
