@@ -235,7 +235,7 @@ export function createBakeTab(): Tab {
     const [race, cls, g] = (names.includes('troll.Mage.m') ? 'troll.Mage.m' : names[0]).split('.');
     const cur: Record<string, string> = { who: 'heroes', race, cls, g, role: 'innkeeper', variant: '1' };
     const WHO: Array<[string, string]> = [['heroes', 'Heroes'], ['town', 'Town people'], ['questGiver', 'Quest giver'], ['escortee', 'Escortee']];
-    const TOWN: NpcRole[] = ['innkeeper', 'blacksmith', 'registrar', 'emissary', 'stableMaster', 'flightMaster'];
+    const TOWN: NpcRole[] = ['innkeeper', 'blacksmith', 'registrar', 'emissary', 'quartermaster', 'stableMaster', 'flightMaster'];
     const pick = () => {
       const sel = (label: string, key: string, values: Array<[string, string]>) =>
         `<label>${label}<select data-k="${key}">${values.map(([v, n]) => `<option value="${v}"${cur[key] === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;

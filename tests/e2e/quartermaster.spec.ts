@@ -68,6 +68,8 @@ test('the quartermaster: both sections for a Knight with Marks, a purchase, the 
   const open = panel.locator('[data-act="buyRank"]:not([disabled])').first();
   await expect(open).toBeVisible();
   await onStage(page);
+  // The quartermaster stands in the street (no building of his own, beside the emissary's tent): his plate shows while his tab is open.
+  await expect(page.locator('#plates .plate b', { hasText: 'Intendante' }).or(page.locator('#plates .plate b', { hasText: 'Intendant' })).first()).toBeVisible();
   await shots(page, 'quartermaster');
   const item = (await open.getAttribute('data-item'))!;
   const gold = await page.evaluate(() => (window as any).__ga.game.player.gold);

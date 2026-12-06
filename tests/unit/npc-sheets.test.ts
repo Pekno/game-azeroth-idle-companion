@@ -19,7 +19,8 @@ describe('npc sheet keys', () => {
     expect(keys).toEqual([...keys].sort());
     expect(new Set(keys).size).toBe(keys.length);
     for (const k of keys) expect(k).toMatch(NPC_KEY_RE);
-    expect(keys).toHaveLength(216);
+    expect(keys).toHaveLength(234);
+    expect(keys.filter((k) => k.startsWith('quartermaster.'))).toHaveLength(18);
     expect(keys.filter((k) => k.startsWith('professionTrainer.'))).toHaveLength(18);
     expect(keys.filter((k) => k.startsWith('merchant.'))).toHaveLength(18);
   });

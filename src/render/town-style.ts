@@ -22,8 +22,8 @@ const GROUND_ROW = FEET - 1;
  * hero's class's, the professions' master the gathering trades', the merchant sells the bags; the flight master has no tab
  * (nothing to buy), only a front. The training dummy (the Mannequin tab) is nobody's and has no building: a yard by the trainer's hall.
  */
-export type TownSpot = 'inn' | 'forge' | 'merchant' | 'guild' | 'emissary' | 'stables' | 'trainer' | 'dummy' | 'professions' | 'flight';
-export const SPOT_ORDER: readonly TownSpot[] = ['professions', 'trainer', 'dummy', 'stables', 'forge', 'inn', 'merchant', 'guild', 'emissary', 'flight'];
+export type TownSpot = 'inn' | 'forge' | 'merchant' | 'guild' | 'emissary' | 'quartermaster' | 'stables' | 'trainer' | 'dummy' | 'professions' | 'flight';
+export const SPOT_ORDER: readonly TownSpot[] = ['professions', 'trainer', 'dummy', 'stables', 'forge', 'inn', 'merchant', 'guild', 'emissary', 'quartermaster', 'flight'];
 
 /**
  * The pieces of a style: the nine services' (the guild's is the registrar), the street's dressing, the forge's anvil and the
@@ -40,13 +40,13 @@ export type TownPiece = (typeof TOWN_PIECES)[number];
  */
 export const TOWN_BANNER_PIECES = { trainer: 'bannerTrainer', guild: 'bannerGuild', emissary: 'bannerEmissary' } as const;
 export const TOWN_BANNERS_NONE: ReadonlySet<string> = new Set(['human', 'dwarf', 'dwarfWet', 'nightelf', 'orc', 'tauren', 'abandoned', 'goblin']);
-/** The building each service sign hangs on (the stables and the emissary's tent have none). */
+/** The building each service sign hangs on (the stables and the emissary's tent have none, nor the quartermaster, who has no building). */
 export const SIGN_ON: Readonly<Record<(typeof SERVICE_SIGNS)[number], TownPiece>> = {
   signInn: 'inn', signForge: 'forge', signMerchant: 'merchant', signRegistrar: 'registrar', signProfessions: 'professions', signFlight: 'flight',
 };
 /** The piece of the sign of a class's trainer: `sign` and the class's id without its accents (Prêtre: signPretre). */
 export const classSign = (cls: string): string => `sign${cls.normalize('NFD').replace(/[̀-ͯ]/g, '')}`;
-export const SERVICE_PIECE: Readonly<Record<Exclude<TownSpot, 'dummy'>, TownPiece>> = {
+export const SERVICE_PIECE: Readonly<Record<Exclude<TownSpot, 'dummy' | 'quartermaster'>, TownPiece>> = {
   professions: 'professions', trainer: 'trainer', stables: 'stables', forge: 'forge', inn: 'inn', merchant: 'merchant', guild: 'registrar', emissary: 'emissary', flight: 'flight',
 };
 
@@ -145,6 +145,9 @@ const GAP_PLAIN = 28;
 const START = 60;
 const END = 80;
 /** Where the inn's keeper and the flight master stand against their pieces' door marks. */
+/** The quartermaster stands this far east of the emissary (the hero a GAP to its left, between the two), with QM_CLEAR of room east of him before the street goes on. */
+const QM_DX = 44;
+const QM_CLEAR = 20;
 const SHIFT: Readonly<Partial<Record<TownSpot, number>>> = { inn: -20, flight: -22 };
 /** How far in front of the blacksmith (left of him) the anvil's face is. */
 const ANVIL_DX = 18;
@@ -214,7 +217,10 @@ export function townLayout(style: string): TownLayout {
   between(false);
   put('registrar');
   between(false);
-  put('emissary');
+  const emissary = put('emissary');
+  // The quartermaster has no building: he stands beside the emissary's tent, which the street makes room for when it is narrower than that.
+  const emDoor = emissary.info.marks.door;
+  if (emDoor) x = Math.max(x, Math.round(emissary.x + emDoor[0] + emDoor[2] / 2) + QM_DX + QM_CLEAR);
   between(true);
   put('flight');
   x += END;
@@ -231,6 +237,10 @@ export function townLayout(style: string): TownLayout {
   for (const spot of SPOT_ORDER) {
     if (spot === 'dummy') {
       spots.dummy = yard + YARD_DUMMY;
+      continue;
+    }
+    if (spot === 'quartermaster') {
+      spots.quartermaster = spots.emissary + QM_DX;
       continue;
     }
     const d = doorOf(SERVICE_PIECE[spot]);

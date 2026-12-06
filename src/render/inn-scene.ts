@@ -6,6 +6,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { canPlay, className, factionOf, mateLook, raceById, zoneRace } from '../sim/hero.ts';
 import { flyerMasters, flyerOf } from '../sim/mount.ts';
+import { bgFactionHere } from '../sim/quartermaster.ts';
 import { factionOfZone } from '../sim/reputation.ts';
 import { fnv1a, Rng } from '../sim/rng.ts';
 import { clamp } from '../sim/text.ts';
@@ -32,7 +33,7 @@ import { classSign, FEET, pieceKey, SPOT_ORDER, TOWN_BANNER_PIECES, TOWN_BANNERS
  * above the top of the picture) under the zone's own sky at night (its far silhouettes darkened behind them),
  * someone at work before each: the hero's class trainer at the far west (in the class's outfit, under its banner), the stable master by a saddled mount, the blacksmith hammering at the anvil, the
  * innkeeper by the inn's door, the guild registrar at a desk under the side's banner, the zone faction's emissary under
- * its banner (no faction, no emissary: a bare stand), and the flight master by the perch at the street's east end, the
+ * its banner (no faction, no emissary: a bare stand; a battleground's faction counts), the PvP quartermaster beside his tent (always there, no building), and the flight master by the perch at the street's east end, the
  * zone's flyer on it (render/sheet.ts). Each is of the hero's side, a face of their own in every Town (sim/hero.ts
  * sideRace). The street is painted in pieces the flight's two Town legs use too (render/town-flight.ts): drawStreet,
  * townPeople, townBeasts. The night: the group lands by hearthstone, walks to the inn's door and lines up there; while
@@ -60,9 +61,9 @@ export const OX_MIN = 0;
 export type { TownSpot };
 
 /** How far left of them the hero stands to talk to them (the anvil stands between the blacksmith and the hero). */
-const GAP: Readonly<Record<TownSpot, number>> = { professions: 22, trainer: 22, stables: 22, forge: 34, dummy: 40, inn: 22, merchant: 22, guild: 22, emissary: 22, flight: 22 };
+const GAP: Readonly<Record<TownSpot, number>> = { professions: 22, trainer: 22, stables: 22, forge: 34, dummy: 40, inn: 22, merchant: 22, guild: 22, emissary: 22, quartermaster: 22, flight: 22 };
 const NPC: Readonly<Record<Exclude<TownSpot, 'dummy'>, string>> = {
-  inn: 'innkeeper', forge: 'blacksmith', merchant: 'merchant', guild: 'registrar', emissary: 'emissary', stables: 'stableMaster', trainer: 'trainer', professions: 'professionTrainer', flight: 'flightMaster',
+  inn: 'innkeeper', forge: 'blacksmith', merchant: 'merchant', guild: 'registrar', emissary: 'emissary', quartermaster: 'quartermaster', stables: 'stableMaster', trainer: 'trainer', professions: 'professionTrainer', flight: 'flightMaster',
 };
 /** Their titles over their heads, for a man and for a woman (the flight master's by the zone's flyer: townTitle). */
 const TITLE: Readonly<Record<Exclude<TownSpot, 'flight' | 'dummy'>, readonly [string, string]>> = {
@@ -72,6 +73,7 @@ const TITLE: Readonly<Record<Exclude<TownSpot, 'flight' | 'dummy'>, readonly [st
   merchant: ['Fournitures générales', 'Fournitures générales'],
   guild: ['Greffier', 'Greffière'],
   emissary: ['Émissaire', 'Émissaire'],
+  quartermaster: ['Intendant', 'Intendante'],
   stables: ['Maître d’écurie', 'Maîtresse d’écurie'],
   trainer: ['Maître', 'Maîtresse'],
   professions: ['Maître des métiers', 'Maîtresse des métiers'],
@@ -302,7 +304,7 @@ const streets = new Map<string, Street>();
 function street(game: Game, zoneId: string, sc: ZoneScene, L: TownLayout): Street {
   const cls = game.player.cls;
   const side = factionOf(game.content, game.hero.race)?.id ?? '';
-  const rep = factionOfZone(game)?.id ?? '';
+  const rep = (factionOfZone(game) ?? bgFactionHere(game))?.id ?? '';
   const key = [zoneId, L.style, side, rep, cls].join('|');
   const hit = streets.get(key);
   if (hit?.sc === sc) return hit;
@@ -549,10 +551,10 @@ export function townPeople(
 ): void {
   const X = (wx: number) => Math.round(wx) - ox;
   const L = townOf(game, zoneId);
-  const rep = factionOfZone(game);
+  const rep = factionOfZone(game) ?? bgFactionHere(game);
   const masters = flyerMasters(game);
   for (const spot of SPOT_ORDER) {
-    // A zone without a faction has no emissary.
+    // A zone without a faction (a reputation's, or a battleground's: sim/quartermaster.ts) has no emissary.
     if (spot === 'emissary' && !rep) continue;
     // The dummy is nobody's (the yard draws it: render/dummy-yard.ts).
     if (spot === 'dummy') continue;

@@ -331,7 +331,7 @@ describe('npc sheets', () => {
   it('are exactly the role × race × gender the world expects (and the bake’s list), with NFC names', () => {
     for (const f of files) expect(f, f).toBe(f.normalize('NFC'));
     const want = npcSheetKeys(npcRaceIds(CONTENT)).map((k) => `${k}.png`).sort();
-    expect(want).toHaveLength(216);
+    expect(want).toHaveLength(234);
     expect(files).toEqual(want);
     const baked = Object.keys(JSON.parse(readFileSync(join('tools', 'bake-models', 'npcs.json'), 'utf8')) as Record<string, unknown>).map((k) => `${k.normalize('NFC')}.png`).sort();
     expect(files).toEqual(baked);
