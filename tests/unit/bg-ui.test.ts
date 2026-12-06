@@ -420,7 +420,7 @@ describe('Warsong Gulch’s texts', () => {
     const carry = withFlags({ ...v, hero: me.team }, { [foe]: { state: 'carried', carrier: me.name } });
     expect(bgHeroLine(carry)).toBe(`Tu portes le drapeau de ${foe === 'horde' ? 'la Horde' : "l'Alliance"}`);
     const at = { ...v, open: true, players: v.players.map((p) => (p.me ? { ...p, state: 'idle' as const, place: 'mid' } : p)) };
-    expect(bgHeroLine(at)).toBe('À Le milieu');
+    expect(bgHeroLine(at)).toBe('Au milieu');
   });
 
   it('says the four flag events in the chat', () => {
