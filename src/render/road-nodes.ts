@@ -4,7 +4,7 @@ import { roadK, stepWaitMs } from '../sim/mount.ts';
 import { anyBelow } from '../sim/pet.ts';
 import { gathererFor } from '../sim/professions.ts';
 import { rareUp } from '../sim/rares.ts';
-import { goalNeed, nextLine, objectiveEvent, type OutingNode } from '../sim/zone.ts';
+import { goalNeed, logWork, nextLine, objectiveEvent, type OutingNode, type ZoneTask } from '../sim/zone.ts';
 import { CHEST_FEET, CHEST_X } from './events.ts';
 import { sight, sightAlpha } from './road-ahead.ts';
 import { GLUE_PIC_W } from './stage.ts';
@@ -41,18 +41,22 @@ const Z = CONFIG.zone;
 export const WALK_PX = Z.pace.waitMs * ROAD_SPEED;
 const FIGHT_PX = WALK_PX + COME_PX;
 
+/** The quest the current objective step works, or will when it begins (the sim's pick: `logWork`, the road's forecast); null for another step. */
+const workedBy = (g: Game, n: OutingNode): ZoneTask | null => (n === g.zone.track[g.zone.outing] ? (g.zone.task ?? logWork(g)) : null);
+
 /**
  * The objective's fights still to come, the one under way included (Infinity: not known yet, a kill or a collection's drops). The
  * current step's counts the escort's ambushes won; an event (a gathering, a place, the ender) has no fight but its ambush, which
  * comes at a group standing still (no road).
  */
 function objectiveFights(g: Game, n: OutingNode): number {
-  const t = n === g.zone.track[g.zone.outing] ? g.zone.task : null;
-  if (t?.done || !n.plan) return 0;
+  const t = workedBy(g, n);
+  const plan = t?.plan ?? n.plan;
+  if (t?.done || !plan) return 0;
   if (objectiveEvent(g, n)) return 0;
-  const i = t ? nextLine(g, t) : n.plan.goals.findIndex((x) => x.kind !== 'bring' && x.kind !== 'standing');
+  const i = t ? nextLine(g, t) : plan.goals.findIndex((x) => x.kind !== 'bring' && x.kind !== 'standing');
   if (i < 0) return 0;
-  const goal = n.plan.goals[i];
+  const goal = plan.goals[i];
   switch (goal.kind) {
     case 'kill':
     case 'loot':
@@ -78,14 +82,14 @@ export function prepPx(g: Game, n: OutingNode): number {
   // The PvP step: a meal before the enemies, once (the sim's nextStep), when anyone is down a bit.
   if (n.kind === 'pvp') return !n.ready && down && !!n.pvp ? WALK_PX : 0;
   if (n.kind !== 'objective') return 0;
-  const t = n === z.track[z.outing] ? z.task : null;
+  const t = workedBy(g, n);
   return t?.ready || !down ? 0 : WALK_PX;
 }
 
 /** The road of a step from the stop before it to its own: the walks, the monsters' approaches, the visitor's. */
 function stepPx(g: Game, n: OutingNode): number {
   if (n.kind !== 'objective') return prepPx(g, n) + WALK_PX + approachPx(g, n);
-  const t = n === g.zone.track[g.zone.outing] ? g.zone.task : null;
+  const t = workedBy(g, n);
   // Met: its turn-in, where the group stands.
   if (t?.done) return 0;
   const gather = objectiveEvent(g, n) ? WALK_PX : 0;

@@ -11,7 +11,58 @@ Part of #24 (sim and save half; the UI is a separate branch).
 - A quest past `maxTurns` leaves the log (given up) at the next objective step; a giver with a quest to offer and a full log puts off the oldest quest of another zone; `suggestZone` no longer keeps a hero in a geared zone with nothing left to do while a zone of their band has quests.
 - The climb reports the log's average and peak size, quests handed in per giver step, the share of kills paying two or more quests, and the hero's deaths an hour.
 
+**The interface (the UI half of the same branch).** The windows as they read after, at 1152 wide (the screenshots are in `local/quest-log/screens/`):
+
+```
+Tracker (196 px, under the minimap; five quests at most, the one worked has a gold bar)
+┌───────────────────────────────────┐
+│ Quêtes                            │
+│▌? [7] The Admiral's Orders        │  <- worked: gold bar, gold title
+│▌  Porter [Admiral …] à Gar'Thok   │
+│▌  Chaîne : étape 1/2              │
+│ ⚔ [7] Vanquish the Betrayers      │  <- met: title green when compacted,
+│   Objectif atteint : à rendre     │     this line when there is room
+│ [7] Carry Your Weight             │
+│   Canvas Scraps : 0/8             │
+│ [7] Flawed Power Stone  (Barrens) │  <- another zone: its name, no lines
+│ + 12 autres quêtes · Journal (L)  │  <- the rest of the log
+│ ! Donneur de quête dans 2 étapes  │  <- a giver in view (no name: it offers all)
+│ Durotar · 0/38 quêtes de la Horde │
+│ Éloignement … / Provisions …      │
+└───────────────────────────────────┘
+(the box is measured against the outing bar under it: the quests not worked shrink to their titles, then drop out from the last, so it never overlaps)
+
+Quest log (L)                    Journal de quêtes                  [x]
+┌ Tout ───────────────────  Quêtes : 17/20 ┐   « n/20 » = the log, all zones
+│ − Durotar                           2/38 │   hero's zone first, zone progress
+│   Vanquish the Betrayers      (À rendre) │   met
+│   The Admiral's Orders        (En cours) │   worked now
+│   Carry Your Weight                      │
+│   Report to Orgnil                (1/6)  │   place in a chain
+│ − The Barrens                            │   other zones, in the order met
+│   Flawed Power Stone                     │
+│ − En attente (1)    − Terminées (3)      │   put off / handed in (as before)
+│ − Passées (36)                           │   passed by hand: « Reprendre »
+│ − Trop faciles (4)                       │   grey, not offered by itself: « Reprendre »
+├──────────────────────────────────────────┤
+│ The Admiral's Orders  (parchment: Classic's text, the counted lines, rewards)   │
+├──────────────────────────────────────────┤
+│ [Abandonner]  [Partager]   [Fermer]      │   Abandonner -> popup « Abandonner la quête « X » ? » Oui / Non
+│ [Reprendre]   [Partager]   [Fermer]      │   (on a row of « Passées » or « Trop faciles »)
+└──────────────────────────────────────────┘
+
+Giver's frame (offer)            [ Accepter ]  [ bar ]  [ Refuser ]     « Refuser » -> skipQuest, the hub goes on
+```
+
+Before, for the record: the tracker showed the one quest in hand (title, objective sentence, lines, chain) or the next giver's preview name; the log listed this outing's two or three quests under the zone with « (À venir) » for the giver steps ahead, « Abandonner » greyed, « Refuser » greyed.
+
 ## Decisions
+
+- UI (decided in the build, none was in the brief): a quest met is tagged « (À rendre) » in the list and « Objectif atteint : à rendre » in the tracker, not « (Terminée) », because « Terminées (N) » is the section of the quests handed in and the same word for two states would confuse; the one worked is « (En cours) » in the list and has a gold bar in the tracker (no new picture).
+- UI: « Reprendre » is the first well's button when a row of « Passées » or « Trop faciles » is picked, not a button inside each row (a row is a button, and the client has no such list); « Abandonner » asks the client's confirm popup, « Refuser » on the giver's frame does not (the client asks none for a decline).
+- UI: the track's preview plans are never listed in the log (they promise nothing now that a giver offers several quests and the objective works the log's easiest); the one exception is a group quest a group was called in for, whose giver is placed on the road: it shows « (Groupe) » until offered. The outing bar says « Donneur de quête, puis un objectif de ton journal » for steps ahead and names the quest only once the objective step is under way.
+- UI: the tracker is capped at five quests (the client's own limit for watched quests) and fits the room above the outing bar by measure, not by a line budget, because titles wrap differently at every width.
+- UI: « Trop faciles » lists the hero's zone only (the grey quests of the zones in the log are not scanned), and only quests nothing blocks (no prerequisite left undone), so that « Reprendre » always leads to an offer. A hand take of a grey quest in another zone, or of a quest whose prerequisite is not done, is accepted by the sim and does nothing until its giver can offer it (see the report; no UI offers it).
 
 - The owner, 2026-12-06 (issue #24): « Abandon quest » is a real command (the 22 Oct 2026 rejection is lifted), each quest is judged on its own level (changes the 26 Oct 2026 cut), a grey quest is not taken by itself but can be taken by hand.
 - A grey quest of another zone that was not met is dropped when a new outing starts or a giver is reached, so the log does not fill with outgrown quests.

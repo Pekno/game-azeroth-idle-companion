@@ -45,3 +45,5 @@
 .qic img{image-rendering:pixelated}
 .qin{flex:none;width:156px;min-height:34px;margin-left:-8px;display:flex;align-items:center;padding:2px 8px 2px 16px;background:rgba(0,0,0,.33);border-radius:7px;color:#2fe04a;font-size:12px;line-height:1.2}
 :is(.qdet,.gvtext) .money{color:#fff;text-shadow:1px 1px 0 #000,-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000}
+/* the quest log's own sections under the zones: the quests the player passed and the grey ones no giver offers by itself */
+.qh.qpasshead,.qh.qeasyhead{color:#c8ccd8}

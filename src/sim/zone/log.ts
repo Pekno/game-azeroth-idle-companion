@@ -1,8 +1,8 @@
 import { zoneById } from '../../content/index.ts';
-import type { QuestDef } from '../../content/types.ts';
+import type { QuestDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { questDone as questIsDone, questById, questEntry, questFits, questGrey, questLogged, questZone, questsReady } from '../quests.ts';
+import { questDone as questIsDone, questById, questEntry, questFits, questGrey, questLogged, questUnblocked, questZone, questsFor, questsReady } from '../quests.ts';
 import { giveUpItems } from '../quest-items.ts';
 import { groupedFor, questGroupEnd } from '../quest-group.ts';
 import { zoneLevel } from '../levels.ts';
@@ -280,4 +280,25 @@ export function takeQuestBack(g: Game, entry: number): boolean {
   g.say(`« ${c.def.name} » te sera proposée au prochain donneur de quêtes.`, 'faint');
   g.touch('tracker', 'save');
   return true;
+}
+
+/* ---------- what the quest log window lists beside the log (read-only) ---------- */
+
+/** The quests the player passed by hand (`questChoice` `skip`) and could take back: theirs (side, race), not done, in the dump's order of entry. */
+export function questsPassed(g: Game): { def: QuestDef; zone: ZoneDef }[] {
+  return Object.entries(g.player.questChoice).flatMap(([e, c]) => {
+    const entry = Number(e);
+    const def = c === 'skip' ? questById(g.content, `quest:${entry}`) : undefined;
+    const zone = def ? questZone(g.content, entry) : undefined;
+    return def && zone && questFits(g, def) && !questIsDone(g, def) ? [{ def, zone }] : [];
+  });
+}
+
+/**
+ * The quests of the hero's zone that are grey to them and that no giver offers by itself (questWanted), so that « Reprendre » (`takeQuestBack`)
+ * would do something: theirs, not done, not in the log, no word from the player yet, not waiting for a prerequisite.
+ */
+export function questsEasy(g: Game): QuestDef[] {
+  const zd = g.zoneDef();
+  return questsFor(g, zd).filter((q) => !g.player.questChoice[questEntry(q)] && !questLogged(g, questEntry(q)) && !questIsDone(g, q) && questGrey(g, q, zd) && questUnblocked(g, q));
 }

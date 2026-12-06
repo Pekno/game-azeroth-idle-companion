@@ -46,9 +46,14 @@ describe('stretchFraction', () => {
     const { g } = setup(two, [6, 0]);
     expect(stretchFraction(g)).toBeCloseTo(0.5);
   });
-  it('is null for another plan, a failed objective, the giver or a trip', () => {
+  it('follows the quest the step works, not the plan the pair was drawn with', () => {
     const a = setup(two, [6, 0]);
-    a.g.zone.task = { ...a.g.zone.task!, plan: plan(two) };
+    a.g.zone.task = { ...a.g.zone.task!, plan: plan(two), got: [2, 0] };
+    expect(stretchFraction(a.g)).toBeCloseTo(2 / 12);
+  });
+  it('is null with no quest in hand, a failed objective, the giver or a trip', () => {
+    const a = setup(two, [6, 0]);
+    a.g.zone.task = null;
     expect(stretchFraction(a.g)).toBeNull();
     const b = setup(two, [6, 0]);
     b.track[1].failed = true;
@@ -74,10 +79,17 @@ describe('keepForward', () => {
 });
 
 describe('stepTip counts', () => {
-  it('lists each counted line on the giver of the quest in hand', () => {
+  it('lists each counted line on the objective step working the quest', () => {
+    const { g } = setup(two, [6, 0]);
+    const tip = stepTip(g, 1);
+    for (let j = 0; j < 2; j++) expect(tip).toContain(goalLine(g, g.zone.task!, j));
+  });
+  it("says nothing of one quest on a giver or an objective ahead: the hub offers several, the objective works the log's easiest", () => {
     const { g } = setup(two, [6, 0]);
     g.zone.outing = 0;
-    const tip = stepTip(g, 0);
-    for (let j = 0; j < 2; j++) expect(tip).toContain(goalLine(g, g.zone.task!, j));
+    g.zone.task = null;
+    expect(stepTip(g, 0)).toContain('journal : 0/');
+    expect(stepTip(g, 1)).toContain('quête de ton journal');
+    expect(stepTip(g, 1)).not.toContain('N0');
   });
 });

@@ -85,6 +85,7 @@ Part of the features' docs (docs/game.md).
   the hero eats and drinks from their bag, and the healers of a dungeon's group heal the hurt first);
   three wipes on the same pack or boss and the group gives up (« Le groupe renonce »: no chest, no deserter).
   A DPS meter under the run's tracker shows each member's damage and healing, and the summary ends with the same table.
+- **The quest log** (2026-12-06, issue #24; the rules in `docs/sim/quests.md`): the hero holds up to 20 quests, from every zone, in a journal (L) that lists them by zone, the one being worked and the ones to hand in marked; the tracker under the minimap watches five of them. « Abandonner » (with the client's confirmation) and « Refuser » on a giver's frame pass a quest for good, listed under « Passées » with « Reprendre » to have it offered again; grey quests no giver offers by itself are listed under « Trop faciles », taken back by hand the same way.
 - **Quests given up and quests too strong** (v121): a quest the hero gave up (two deaths on it) comes back only after they have gained a level, as one returns to a quest once outlevelled;
   a quest whose targets are all beyond what the hero can fight (« X est trop fort pour toi : il faudrait un groupe. ») is not taken but put off, like a quest without room in the bag, and comes back when they can;
   a zone with only such quests left is finished for the hero, and with « Voyager quand la zone devient trop facile » they move on.

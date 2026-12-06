@@ -119,6 +119,9 @@ function questBlocked(g: Game, q: QuestDef, done: Set<number>): boolean {
   return questClosed(g, q, done);
 }
 
+/** The quest is not blocked for the hero (no prerequisite left undone, not closed for good): the quest log lists a grey one only when taking it back would do something. */
+export const questUnblocked = (g: Game, q: QuestDef): boolean => !questBlocked(g, q, doneSet(g));
+
 /** The hero's standing reaches what a quest's giver asks (QuestDef.minRep; true when it asks none). */
 export const repOpen = (g: Game, q: QuestDef): boolean => !q.minRep || factionPoints(g, q.minRep.faction) >= q.minRep.min;
 

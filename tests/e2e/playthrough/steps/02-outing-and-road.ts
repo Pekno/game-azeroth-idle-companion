@@ -15,7 +15,7 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
   await expect(trip).toBeVisible();
   await expect(trip.locator('.tn')).toHaveText(/^\d+\/\d+$/);
   // Only the first steps are known (CONFIG.zone.outing.seen): the first giver is in view, the second is still fog.
-  await expect(trip.locator('.tk.q[aria-label^="Quête « "]')).toHaveCount(1);
+  await expect(trip.locator('.tk.q[aria-label^="Donneur de quête"]')).toHaveCount(1);
   expect(await trip.locator('.td.fog').count()).toBeGreaterThan(0);
   // A fog canvas lies over them (render/road-fog.ts): some of its pixels are drawn.
   const fogA = await trip.locator('canvas.tfog').evaluate((c) => {

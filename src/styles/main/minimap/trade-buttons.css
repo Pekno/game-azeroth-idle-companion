@@ -12,4 +12,8 @@
 .tracker{position:absolute;right:8px;top:168px;width:196px;padding:2px 4px;text-shadow:none;border:var(--tip-in) solid transparent;border-radius:0;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:rgba(9,9,26,.8) padding-box;image-rendering:pixelated}
 .tracker .ti{font-size:12px;color:#d9dce8}
 .tracker .ob{font-size:12px;color:var(--muted);padding-left:8px}
+/* a quest of the log (ui/quest-tracker.ts): the one the objective step works has a gold bar and a gold title */
+.tracker .tkq{margin:1px 0;padding-left:3px;border-left:2px solid transparent}
+.tracker .tkq.cur{border-left-color:var(--gold)}
+.tracker .tkq.cur .ti{color:#ffd36b}
 .tracker [data-stip]{cursor:help}
