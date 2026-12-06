@@ -31,7 +31,7 @@ import {
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
-  BG_FULL_MATCHES, BG_LEVELS, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
+  BG_FULL_MATCHES, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
 } from './lib.ts';
 import type { PlateauResult } from './lib.ts';
 import { aggregate, BAG_ROWS, BAGS_LEVEL, BAGS_STEPS, STEP_HEROES, type Raws } from './measures.ts';
@@ -2004,25 +2004,32 @@ export const BLOCKS: BlockDef[] = [
     id: 'bg',
     title: 'Battlegrounds (Arathi Basin)',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgSwapNeeds()] : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1, true);
+      renderWsg(c, raws, out, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1);
     },
   },
   {
     id: 'bg-full',
     title: 'Battlegrounds (Arathi Basin), every bracket and class',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES) : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...wsgNeeds(c, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES, false);
+      renderWsg(c, raws, out, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES);
     },
   },
 ];
 
 const bgNeeds = (levels: readonly number[], classes: readonly string[], matches: number): string[] => levels.flatMap((l) => classes.map((k) => `bg:${l}:${k}:${matches}`));
+/** Warsong Gulch's needs: the levels × classes, and the default class at 60 with a low and a high pvp Maîtrise. */
+const wsgNeeds = (c: Ctx, levels: readonly number[], classes: readonly string[], matches: number): string[] => [
+  ...levels.flatMap((l) => classes.map((k) => `wsg:${l}:${k}:${matches}`)),
+  ...WSG_MASTERIES.map((m) => `wsg:60:${c.content.hero.defaultClass}:${matches}:m${m}`),
+];
 const bgSwapNeeds = (): string[] => BG_SWAP_SIZES.flatMap((z) => BG_SWAP_LEVELS.map((l) => `bgswap:${z}:${l}`));
 
 /** The battleground blocks' text and metrics: by bracket (its middle level) and class, then the side-swap check. */
@@ -2074,6 +2081,39 @@ function renderBg(c: Ctx, raws: Raws, out: Out, levels: readonly number[], class
       }
     }
   });
+}
+
+/** Warsong Gulch's rows of the battleground blocks, under their own group: the same metrics as Arathi's, plus the flags and the length's tails. */
+function renderWsg(c: Ctx, raws: Raws, out: Out, levels: readonly number[], classes: readonly string[], matches: number): void {
+  out.line(`\nWarsong Gulch: the same hero and pilot, ${matches} match${matches > 1 ? 'es' : ''} a seed (the 2 h cap ends a match with the leader, or a draw). Honor an hour counts the queue and the road in between; « captures » is the part the flags paid.`);
+  const rows: Array<{ level: number; cls: string; key: string; tag: string }> = levels.flatMap((level) => classes.map((cls) => ({ level, cls, key: `wsg:${level}:${cls}:${matches}`, tag: '' })));
+  const dc = c.content.hero.defaultClass;
+  for (const m of WSG_MASTERIES) rows.push({ level: 60, cls: dc, key: `wsg:60:${dc}:${matches}:m${m}`, tag: `.m${m}` });
+  for (const { level, cls, key, tag } of rows) {
+    out.group(`Warsong Gulch, level ${level}${tag ? `, pvp Maîtrise ${tag.slice(2)}` : ''}`, () => {
+      const r = aggregate<BgResult>(c, key, raws);
+      const label = `${cls}, ${level}${tag ? `, Maîtrise ${tag.slice(2)}` : ''}`;
+      out.line(`  level ${level} ${cls}${tag ? ` (pvp Maîtrise ${tag.slice(2)})` : ''}: won ${pct(r.win)} of ${r.matches} · ${n(r.lengthMin)} min (p90 ${n(r.lengthP90)}) · past 30 min ${pct(r.lengthOver30)}, past 60 ${pct(r.lengthOver60)}, capped ${pct(r.capped)} · captures ${n(avg(r.captures))}, returns ${n(avg(r.returns))} · ${n(avg(r.honorH))} honor/h · ${n(avg(r.cpuMs))} ms of CPU a match`);
+      out.row(classRef(cls as ClassId), () => {
+        const p = `bg.wsg.${level}.${slug(cls)}${tag}`;
+        out.metric(`${p}.win`, `Warsong matches won (${label})`, r.win, { unit: '%', col: 'won' });
+        out.metric(`${p}.lengthMin`, `Length of a Warsong match, median (${label})`, r.lengthMin, { unit: 'min', col: 'min' });
+        out.metric(`${p}.lengthMin.p90`, `Length of a Warsong match, p90 (${label})`, r.lengthP90, { unit: 'min', col: 'p90' });
+        out.metric(`${p}.over30`, `Share of Warsong matches past 30 min (${label})`, r.lengthOver30, { unit: '%', col: '>30 min' });
+        out.metric(`${p}.over60`, `Share of Warsong matches past 60 min (${label})`, r.lengthOver60, { unit: '%', col: '>60 min' });
+        out.metric(`${p}.capped`, `Share of Warsong matches ended by the cap (${label})`, r.capped, { unit: '%', col: 'capped' });
+        out.metric(`${p}.draw`, `Share of Warsong matches drawn (${label})`, r.draw, { unit: '%', col: 'draws' });
+        out.metric(`${p}.captures`, `Flags his side captured a match (${label})`, r.captures, { col: 'captures' });
+        out.metric(`${p}.returns`, `Flags of his side returned a match (${label})`, r.returns, { col: 'returns' });
+        out.metric(`${p}.stalemates`, `Fights broken off as a draw (${label})`, r.stalemates, { col: 'stalemates' });
+        out.metric(`${p}.honorH`, `Honor an hour, queue and road included (${label})`, r.honorH, { unit: 'honor/h', col: 'honor/h' });
+        out.metric(`${p}.captureHonorH`, `The captures' part of the honor an hour (${label})`, r.captureHonorH, { unit: 'honor/h', col: 'captures honor/h' });
+        out.metric(`${p}.marksH`, `Marks of Honor an hour (${label})`, r.marksH, { unit: 'marks/h', col: 'marks/h' });
+        out.metric(`${p}.repH`, `Battleground reputation an hour (${label})`, r.repH, { unit: 'rep/h', col: 'rep/h' });
+        out.metric(`${p}.cpuMs`, `CPU ms a Warsong match (${label})`, r.cpuMs, { unit: 'ms', col: 'CPU ms', noisy: true });
+      });
+    });
+  }
 }
 
 /** The block ids, in print order. */
