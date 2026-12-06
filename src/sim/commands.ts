@@ -34,7 +34,8 @@ import { buySupply, pickSupply, setHearthWhenFull, setHearthWhenOut, setInnShop,
 import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
 import { bgOrder } from './bg/hero.ts';
-import { bgAccept, bgLeave, bgQueue, bgQuit } from './bg/queue.ts';
+import { stopNight } from './bg/night.ts';
+import { bgAccept, bgForfeit, bgLeave, bgQueue, bgQuit } from './bg/queue.ts';
 import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 import { setWishFirst, unwish, wish } from './wishlist.ts';
@@ -75,6 +76,10 @@ export type Command =
   | { type: 'bgAccept' }
   /** Leave the match under way: a deserter for 15 min, the match lost. */
   | { type: 'bgQuit' }
+  /** The catch-up's overrun ends a match that outlasted it: lost, no deserter wait, no renown cost. */
+  | { type: 'bgForfeit' }
+  /** « Arrêter la soirée »: the battleground night under way is over for the hero (a match under way plays on). */
+  | { type: 'nightStop' }
   /** « Équiper » an item of the bag; with `slot`, the item was dropped on that slot of the doll and goes there if it can. */
   | { type: 'equip'; bagIndex: number; slot?: SlotKey }
   /** A worn piece dragged out of the character window into the bag: into `cell` (bag-cells.ts) or the first free one; onto a bag item that goes in that slot, the two swap (player.ts unequip). */
@@ -263,7 +268,7 @@ export type Command =
    */
   | { type: 'startRaid'; raidId: string; weekId: string }
   /** The guild calendar (sim/calendar.ts): `at` the event's instant (ms), `tz` the local offset (minutes) the UI read for that date. */
-  | { type: 'planEvent'; kind: 'raid'; raidId: string; at: number; tz: number; repeat: boolean }
+  | { type: 'planEvent'; kind: 'raid' | 'bg'; raidId?: string; bg?: string; at: number; tz: number; repeat: boolean }
   | { type: 'cancelEvent'; id: number }
   | { type: 'raidLoot'; rollId: number; take: boolean }
   | { type: 'setLootRule'; rule: LootRule }
@@ -325,6 +330,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'bgLeave': return bgLeave(g);
     case 'bgAccept': return bgAccept(g);
     case 'bgQuit': return bgQuit(g);
+    case 'bgForfeit': return bgForfeit(g);
+    case 'nightStop': return stopNight(g);
     case 'equip': return equipAt(g, c.bagIndex, DOLL_SLOTS.includes(c.slot as SlotKey) ? c.slot : undefined);
     case 'unequip': return unequip(g, c.slot, c.cell);
     case 'moveWorn': return moveWorn(g, c.from, c.to);
@@ -450,8 +457,10 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setTotem': return TOTEM_ELEMENTS.includes(c.element) ? setTotem(g, c.element, typeof c.line === 'string' ? c.line : null) : false;
     case 'startRaid': return startRaid(g, c.raidId, c.weekId);
     case 'planEvent':
-      return c.kind === 'raid' && typeof c.raidId === 'string' && Number.isSafeInteger(c.at) && Number.isSafeInteger(c.tz) && Math.abs(c.tz) <= 900
-        ? planEvent(g, c.raidId, c.at, c.tz, !!c.repeat) : false;
+      if (!Number.isSafeInteger(c.at) || !Number.isSafeInteger(c.tz) || Math.abs(c.tz) > 900) return false;
+      if (c.kind === 'raid' && typeof c.raidId === 'string') return planEvent(g, { kind: 'raid', raidId: c.raidId }, c.at, c.tz, !!c.repeat);
+      if (c.kind === 'bg' && typeof c.bg === 'string') return planEvent(g, { kind: 'bg', bg: c.bg }, c.at, c.tz, !!c.repeat);
+      return false;
     case 'cancelEvent': return Number.isSafeInteger(c.id) ? cancelEvent(g, c.id) : false;
     case 'raidLoot': return raidChoose(g, c.rollId, c.take);
     case 'setLootRule': return setLootRule(g, c.rule);

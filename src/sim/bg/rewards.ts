@@ -34,13 +34,14 @@ export function captureRep(g: Game, match: Match): void {
   pay(g, match, R.capture);
 }
 
-/** The Marks of a match that ended (not quit): `win` of them for the winners, `loss` for the losers, into the bag, said. */
-export function marksPaid(g: Game, match: Match, won: boolean): void {
+/** The Marks of a match that ended (not quit): `win` of them for the winners, `loss` for the losers, into the bag, said. Returns the number that reached the bag. */
+export function marksPaid(g: Game, match: Match, won: boolean): number {
   const count = won ? CONFIG.bg.marks.win : CONFIG.bg.marks.loss;
   const it = instantiate(g.content, match.def.mark);
-  if (!it) return;
+  if (!it) return 0;
   it.count = count;
   const left = bagPut(g, it, count);
   const got = count - left;
   if (got > 0) g.say(msg`Tu reçois : ${it}${times(it, got)}.`, 'gold', 'loot');
+  return got;
 }

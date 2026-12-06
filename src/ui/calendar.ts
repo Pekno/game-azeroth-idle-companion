@@ -1,11 +1,14 @@
 import { art } from '../assets/index.ts';
 import { foughtBosses } from '../sim/draws.ts';
-import { draftEvent, expectedSignups, hourText, planBlock, signCount } from '../sim/calendar.ts';
+import { bracketOf } from '../sim/bg/roster.ts';
+import { RULES } from '../sim/bg/rules.ts';
+import { draftEvent, eventName, expectedSignups, hourText, planBlock, signCount } from '../sim/calendar.ts';
 import { CONFIG } from '../sim/config.ts';
 import { raidBlock } from '../sim/raid.ts';
+import type { BattlegroundDef } from '../content/types.ts';
 import type { CalendarEvent } from '../sim/types.ts';
 import { cbx, esc } from './kit.ts';
-import { cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, monthGrid, monthTitle, type DayState } from './calendar-model.ts';
+import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, thousands, type DayState } from './calendar-model.ts';
 import { doorLines, dkpPane, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
 import type { App } from './types.ts';
 
@@ -32,7 +35,10 @@ function view(app: App): { now: number; tz: number; day: string; month: { y: num
 /** The month the grid shows. */
 export const shownMonth = (app: App): { y: number; m: number } => view(app).month;
 
-const MARK: Partial<Record<DayState, string>> = { 'past-done': '✓', 'past-missed': '✗', beyond: '·' };
+const bgDef = (g: App['game'], id: string | undefined): BattlegroundDef | undefined => g.content.pvp?.battlegrounds.find((b) => b.id === id);
+
+/** The battlegrounds a night can be planned in (the ones the sim has rules for). */
+const playable = (g: App['game']): BattlegroundDef[] => (g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]);
 
 /** The grid's header (today, real time), the month's line with its arrows, the weekday row and the 42 days. */
 export function calendarList(app: App): string {
@@ -47,15 +53,18 @@ export function calendarList(app: App): string {
     .map((c, i) => {
       const st = dayState(events, c.key, now, tz);
       const ev = cellOf(events, c.key);
-      const raid = ev ? g.content.raids.find((r) => r.id === ev.raidId) : undefined;
-      // The parchment's tile (the client varies its four from day to day), and a raid night's picture over it.
-      const cls = ['calc', `t${i % 4}`, st, c.inMonth ? '' : 'out', c.key === today ? 'today' : '', c.key === day ? 'sel' : '', raid ? 'ev' : ''].filter(Boolean).join(' ');
-      const pic = raid ? ` style="--calraid:url(&quot;${art(`cal:raid:${raid.id.split(':')[1]}`).url}&quot;)"` : '';
-      const mark = MARK[st] ?? '';
-      const label = `${dayTitle(c.key)} ${c.y}${raid ? ` : ${raid.name}` : ''}`;
+      const raid = ev?.kind === 'raid' ? g.content.raids.find((r) => r.id === ev.raidId) : undefined;
+      const bg = ev?.kind === 'bg' ? bgDef(g, ev.bg) : undefined;
+      const name = raid?.name ?? bg?.name;
+      const { mark } = cellMark(ev, st, now);
+      // The parchment's tile (the client varies its four from day to day), and the event's picture over it: a raid's, or the battleground's own map.
+      const cls = ['calc', `t${i % 4}`, st, c.inMonth ? '' : 'out', c.key === today ? 'today' : '', c.key === day ? 'sel' : '', name ? 'ev' : ''].filter(Boolean).join(' ');
+      const picId = raid ? `cal:raid:${raid.id.split(':')[1]}` : bg ? `zoneMap:${bg.area}` : '';
+      const pic = picId ? ` style="--calraid:url(&quot;${art(picId).url}&quot;)"` : '';
+      const label = `${dayTitle(c.key)} ${c.y}${name ? ` : ${name}` : ''}`;
       return (
         `<button class="${cls}" data-calday="${c.key}" title="${esc(label)}"${pic}${c.key === today ? ' aria-current="date"' : ''}>` +
-        `<i class="cd">${c.d}</i>${raid ? `<b class="ci">${esc(initials(raid.name))}</b>` : ''}${mark ? `<s class="cm">${mark}</s>` : ''}</button>`
+        `<i class="cd">${c.d}</i>${name ? `<b class="ci">${esc(initials(name))}</b>` : ''}${mark ? `<s class="cm">${mark}</s>` : ''}</button>`
       );
     })
     .join('');
@@ -72,8 +81,48 @@ const foot = (app: App): string => `<div class="calfoot">${lootRuleSelect(app)}<
 /** The action rows and the foot, pinned to the pane's bottom edge (sticky in its scroll part): only the lines above them scroll. */
 const pin = (html: string): string => `<div class="calpin">${html}</div>`;
 
+/** The pane of a battleground night: before its window, in it (the count online, the score, « Arrêter la soirée »), and the report once it passed. */
+function bgPane(app: App, ev: CalendarEvent, st: DayState): string {
+  const g = app.game;
+  const def = bgDef(g, ev.bg);
+  const now = g.clock;
+  const end = ev.at + CONFIG.calendar.windowMs;
+  const name = eventName(g, ev);
+  const head = `<div class="rhead"><b>Soirée JcJ · ${esc(name)}</b></div><div class="rline">${esc(hourText(ev.at, ev.tz))} – ${esc(hourText(end, ev.tz))} ${REAL}</div>`;
+  if (st === 'past-done') {
+    const r = ev.result;
+    if (!r) return `${head}<div class="rline calok">Soirée jouée.</div>${pin(foot(app))}`;
+    const lines = nightReportLines(r, { heroName: g.player.name }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    const rows = cameRows(r);
+    const came = `<div class="rline"><b>Présents (${rows.length})</b></div><div class="calcame">${rows.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+    return `${head}${lines}${came}${pin(foot(app))}`;
+  }
+  if (st === 'past-missed') return `${head}<div class="rline calko">Manquée : ${esc(missReason(ev.result, def?.minLevel ?? 0))}.</div>${pin(foot(app))}`;
+  const night = st === 'night';
+  const n = signCount(g, ev);
+  const max = def?.maxPlayers ?? 0;
+  if (night && now >= ev.at) {
+    const r = ev.result;
+    const online = g.night?.id === ev.id ? g.night.names.size : Math.max(0, n - 1);
+    const lines = r?.stopped
+      ? '<div class="rline">Soirée arrêtée.</div>'
+      : `<div class="rline">${online} inscrit${online > 1 ? 's' : ''} en ligne · fin ${esc(hourText(end, ev.tz))}</div>`;
+    const score = r ? `<div class="rline">Matchs : ${r.matches} · Victoires : ${r.wins}</div><div class="rline">Honneur : ${thousands(r.honor)}</div>` : '';
+    const stop = r?.stopped ? '' : `<div class="rgo"><button class="btn red" data-nightstop>Arrêter la soirée</button></div>`;
+    return `${head}${lines}${score}${pin(`${stop}${foot(app)}`)}`;
+  }
+  const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">Annuler</button></div>`;
+  return (
+    `${head}<div class="rline">${night ? `Commence dans ${countdown(ev.at, now).slice(5)}` : countdown(ev.at, now)}</div>` +
+    `<div class="rline">Inscrits : <b>${night ? '' : '≈ '}${n}/${max}</b></div>` +
+    '<div class="rline">Les matchs s’enchaînent tout seuls, même en ton absence.</div>' +
+    `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${pin(`${cancel}${foot(app)}`)}`
+  );
+}
+
 /** The pane of an event: its raid, its state, who signed up, the lock and the door, and « Lancer le raid » during its window. */
 function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
+  if (ev.kind === 'bg') return bgPane(app, ev, st);
   const g = app.game;
   const raid = g.content.raids.find((r) => r.id === ev.raidId);
   if (!raid) return `<div class="rline">${esc(ev.raidId)}</div>`;
@@ -100,10 +149,12 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   );
 }
 
-/** The creation form's three values, the raid defaulting to the content's first. */
-export function calForm(app: App): { raid: string; hour: string; repeat: boolean } {
+/** The creation form's values: the kind, the raid or the battleground (each defaulting to the content's first), the hour, the repeat. */
+export function calForm(app: App): { kind: 'raid' | 'bg'; raid: string; bg: string; hour: string; repeat: boolean } {
   const f = app.ui.calForm;
   if (!app.game.content.raids.some((r) => r.id === f.raid)) f.raid = app.game.content.raids[0]?.id ?? '';
+  if (!playable(app.game).some((b) => b.id === f.bg)) f.bg = playable(app.game)[0]?.id ?? '';
+  if (f.kind === 'bg' && !f.bg) f.kind = 'raid';
   return f;
 }
 
@@ -111,32 +162,41 @@ export function calForm(app: App): { raid: string; hour: string; repeat: boolean
 function formDraft(app: App, day: string): CalendarEvent {
   const f = calForm(app);
   const { at, tz } = formAt(day, f.hour);
-  return draftEvent(app.game, f.raid, at, tz, f.repeat);
+  return draftEvent(app.game, f.kind === 'bg' ? { kind: 'bg', bg: f.bg } : { kind: 'raid', raidId: f.raid }, at, tz, f.repeat);
 }
 
-/** What « Planifier » sends: the form's raid, instant, zone and repeat for the picked day (the only place the tab reads the machine's zone, with `tzAt`). */
-export const formPlan = (app: App): { raidId: string; at: number; tz: number; repeat: boolean } => {
+/** What « Planifier » sends: the form's kind, raid or battleground, instant, zone and repeat for the picked day (the only place the tab reads the machine's zone, with `tzAt`). */
+export const formPlan = (app: App): { kind: 'raid' | 'bg'; raidId?: string; bg?: string; at: number; tz: number; repeat: boolean } => {
   const d = formDraft(app, view(app).day);
-  return { raidId: d.raidId, at: d.at, tz: d.tz, repeat: !!d.repeat };
+  return { kind: d.kind, ...(d.kind === 'bg' ? { bg: d.bg } : { raidId: d.raidId }), at: d.at, tz: d.tz, repeat: !!d.repeat };
 };
 
-/** The creation form: raid, hour, weekly repeat, the sign-ups the event would get now, the refusal in red when there is one. */
+/** The creation form: type, raid or place, hour, weekly repeat, the sign-ups the event would get now, the refusal in red when there is one. */
 function formPane(app: App, day: string): string {
   const g = app.game;
   const f = calForm(app);
   const draft = formDraft(app, day);
-  const raid = g.content.raids.find((r) => r.id === f.raid);
+  const raid = f.kind === 'raid' ? g.content.raids.find((r) => r.id === f.raid) : undefined;
+  const def = f.kind === 'bg' ? bgDef(g, f.bg) : undefined;
   const why = planBlock(g, draft);
   const raids = g.content.raids.map((r) => `<option value="${esc(r.id)}"${r.id === f.raid ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
+  const bgs = playable(g).map((b) => `<option value="${esc(b.id)}"${b.id === f.bg ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
   const hs = hours().map((h) => `<option value="${h}"${h === f.hour ? ' selected' : ''}>${h}</option>`).join('');
+  const kinds = `<option value="raid"${f.kind === 'raid' ? ' selected' : ''}>Raid</option>${playable(g).length ? `<option value="bg"${f.kind === 'bg' ? ' selected' : ''}>Soirée JcJ</option>` : ''}`;
+  const size = raid?.size ?? def?.maxPlayers;
+  const [lo, hi] = CONFIG.bg.brackets[bracketOf(g.player.level)]!;
   return (
     `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement ${REAL}</b></div>` +
-    (raid ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${raid.size}</b></div>` : '') +
-    `<div class="rline">Type : Raid</div>` +
-    `<div class="rline"><label>Raid : <select class="sel" id="calraid">${raids}</select></label></div>` +
+    (size ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${size}</b></div>` : '') +
+    '<div class="rline">Budget commun : chaque membre partage ses soirées de la semaine entre raids et JcJ.</div>' +
+    `<div class="rline"><label>Type : <select class="sel" id="calkind">${kinds}</select></label></div>` +
+    (f.kind === 'bg'
+      ? `<div class="rline"><label>Lieu : <select class="sel" id="calbg">${bgs}</select></label></div>`
+      : `<div class="rline"><label>Raid : <select class="sel" id="calraid">${raids}</select></label></div>`) +
     `<div class="rline"><label>Heure : <select class="sel" id="calhour">${hs}</select></label></div>` +
     `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>Répéter chaque semaine</span></div>` +
     (raid ? `<div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
+    (def ? `<div class="rline">Ta tranche : niveaux ${lo}-${hi}</div>` : '') +
     (why ? `<div class="rwhy" role="alert">${esc(why)}</div>` : '') +
     pin(
       `<div class="rgo"><button class="btn red" data-calgo${why ? ' disabled' : ''}>Planifier</button><button class="btn" data-calback>Retour</button></div>` +

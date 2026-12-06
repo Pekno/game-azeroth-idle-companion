@@ -156,3 +156,5 @@ A spec never samples a short-lived sim state from outside the page. A state that
 The second Maîtrise (2026-12-04, #238): the guild steps (`15-guild-window`, `16-guild-raid-and-trial`), `13-dungeon-queue` and `party-frames.spec.ts` read « Maîtrise JcE » and `[data-train][data-kind="pve"]`; step 15 also checks that « Maîtrise JcJ » shows « ? » for a member not yet fought with.
 
 `honor.spec.ts` (issue #239): the character window's « Honneur » tab through `window.__ga` (rank 4 mid-week, no rank at 9 kills, rank 10), its rows' texts, no cell sticking out of its panel, the window's box the same on both tabs, no badge `<img>` while the client's picture is absent, a later `week` command's settle line in the chat and « Semaine dernière », and the title on the hero's plate; screenshots at 1152 and 1512 wide.
+
+- #245: `calendar.spec.ts` plans a « Soirée JcJ » and plays its pop and strip; `offline.spec.ts` returns from an absence with a night inside it and two past the cap (the summary's blocks, « À faire maintenant » in view at 1152); `battleground.spec.ts` the finder's tab during a night.

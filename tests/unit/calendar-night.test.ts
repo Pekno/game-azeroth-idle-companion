@@ -5,7 +5,7 @@ import { Game } from '../../src/sim/game.ts';
 import { guildStep } from '../../src/sim/guild.ts';
 import { fingerprint } from '../../src/sim/headless.ts';
 import { defaultSave } from '../../src/sim/player.ts';
-import { raidBlock, raidReadiness } from '../../src/sim/raid.ts';
+import { lockedOut, raidBlock, raidReadiness } from '../../src/sim/raid.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 
 const NOW = Date.UTC(2026, 10, 30, 12);
@@ -148,5 +148,44 @@ describe('the day’s reminder', () => {
     expect(first[0]).toContain('Molten Core ce soir à 21:00');
     clock(g, NOW + 60_000);
     expect(said(g)).toHaveLength(0);
+  });
+});
+
+describe('a battleground night (issue #245)', () => {
+  const BG = 'bg:3';
+  const planBg = (g: Game, d: number, repeat = false): boolean => g.dispatch({ type: 'planEvent', kind: 'bg', bg: BG, at: at(d), tz: 0, repeat }) as boolean;
+
+  it('opens g.night as a bg night with its names, and says it with the battleground’s name', () => {
+    const g = guildOf();
+    expect(planBg(g, 1)).toBe(true);
+    g.takeEvents();
+    clock(g, at(1) - 5 * 60_000);
+    expect(g.night).toMatchObject({ kind: 'bg', bg: BG, raidId: '' });
+    expect(g.night!.names.size).toBeGreaterThan(5);
+    const lines = g.takeEvents().filter((e) => e.type === 'chat').map((e) => JSON.stringify((e as { segs: unknown }).segs));
+    expect(lines.filter((l) => l.includes('se connect') && l.includes('Arathi Basin'))).toHaveLength(1);
+    clock(g, at(1) + 3 * 3_600_000);
+    expect(g.night).toBeNull();
+  });
+
+  it('a bg night under a raid’s lockout is still live: no lockout test', () => {
+    const g = guildOf();
+    g.player.raidLocks[MC] = { weekId: '2026-W49', down: [], ended: true };
+    expect(lockedOut(g, raid, '2026-W49')).toBe(true);
+    expect(planBg(g, 1)).toBe(true);
+    clock(g, at(1) + 60_000);
+    expect(nightOf(g)?.kind).toBe('bg');
+  });
+
+  it('a missed bg night is told by its name; a weekly series rolls over as bg', () => {
+    const g = guildOf();
+    expect(planBg(g, 1, true)).toBe(true);
+    clock(g, at(1) + 4 * 3_600_000);
+    const ev = g.player.calendar.events.find((e) => e.at === at(1))!;
+    expect(ev.missed).toBe(true);
+    expect(g.missed[0]).toMatchObject({ kind: 'bg', bg: BG });
+    const next = g.player.calendar.events.find((e) => e.at === at(8))!;
+    expect(next).toMatchObject({ kind: 'bg', bg: BG, raidId: '', repeat: true });
+    expect(g.player.calendar.events.filter((e) => e.at === at(8))).toHaveLength(1);
   });
 });

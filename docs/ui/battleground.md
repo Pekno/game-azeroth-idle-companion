@@ -40,3 +40,7 @@ Two lines at the top centre (`#bgScore`, at most 300 × 44 px, above the map win
 | `close` | back to the zone (`backToZone`) | hides the board |
 
 The rows (`bgScoreRows`) are every player sorted by killing blows, then fewer deaths, then name, in his side's colour with « (A) » or « (H) », cut with « … » and a `title`, the hero's lit; the columns are Nom, Coups fatals, Morts, Attaquées, Défendues (Classic's, less its honor column: no honor is invented for the other 29). The foot reads « Honneur gagné : 412 · Victoires honorables : 9 », the tabs « Tous », « Alliance », « Horde », and « Quitter le champ de bataille » at the end or « Fermer » during the match. It opens on `bgEnd` (also with the tab hidden) and from the map's « Scores », refreshed on the slow tick while open.
+
+## The night's tab and proposal (#245)
+
+During a calendar night (`docs/sim/endgame.md`) the finder's « Champs de bataille » well button reads « Arrêter la soirée » (`bgButton`, `ui/bg-model.ts`, never disabled) and the guild line counts the night's signed-up members online. The proposal is accepted **with no click**, even with the finder's auto-accept off: the night is the player's own « go » given on the calendar, so a 12 s proposal he may not be at the screen for would only make it fail (the same reason serves the absence, where nobody clicks). The way out is « Arrêter la soirée » (the strip, the tab or the calendar's pane); quitting a match by hand (`bgQuit`) also stops the night.

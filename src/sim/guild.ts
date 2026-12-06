@@ -731,6 +731,11 @@ export type RenownKind = 'pve' | 'pvp';
 
 const MIND_SHARE = { pve: 0, hybrid: 0.5, pvp: 1 } as const;
 
+/** A member's mind as a share, 0 (JcE) to 1 (JcJ): their two Maîtrises read through masteryMind. */
+export function memberMind(m: Pick<GuildMember, 'name' | 'traits' | 'mastery' | 'pvpMastery'>): number {
+  return MIND_SHARE[masteryMind(masteryOfMember(m, 'pve'), masteryOfMember(m, 'pvp'))];
+}
+
 /**
  * The guild's lean, 0 (all JcE) to 1 (all JcJ): the mean of the minds (masteryMind) of the hero and of every member who is not on
  * trial (the recruits before the charter count). Derived, never saved.
@@ -741,7 +746,7 @@ export function guildLean(g: Game): number {
   let n = 1;
   for (const m of p.guild.members) {
     if (m.trial) continue;
-    sum += MIND_SHARE[masteryMind(masteryOfMember(m, 'pve'), masteryOfMember(m, 'pvp'))];
+    sum += memberMind(m);
     n++;
   }
   return sum / n;
@@ -765,16 +770,16 @@ export const renownPay = (g: Game, base: number, kind: RenownKind): number => Ma
 /**
  * The guild's renown moves (CONFIG.guild.renown), 0..max: a line in the guild's chat (« Renommée de la guilde : +10 (donjon de
  * guilde). »), and one in gold when the rank rises (a line when it falls). The recruits are the future guild: it counts before the
- * charter (« ta future guilde »).
+ * charter (« ta future guilde »). Returns the points really applied.
  */
-export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): void {
+export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): number {
   if (kind && points > 0) points = renownPay(g, points, kind);
   const gd = g.player.guild;
   const was = rankIndex(g);
   const before = gd.renown;
   gd.renown = clamp(before + points, 0, RN.max);
   const d = gd.renown - before;
-  if (!d) return;
+  if (!d) return 0;
   g.say(`Renommée de ${gd.founded ? 'la guilde' : 'ta future guilde'} : ${d > 0 ? '+' : '−'}${Math.abs(d)} (${why}).`, 'guild', 'guild');
   const now = rankIndex(g);
   if (now !== was) {
@@ -783,6 +788,7 @@ export function changeRenown(g: Game, points: number, why: string, kind?: Renown
     g.say(now > was ? `${who} est maintenant ${name}.` : `${who} n’est plus que ${name}.`, now > was ? 'gold' : 'red', 'guild');
   }
   g.touch('guild', 'save');
+  return d;
 }
 
 /** Whether the current rank admits someone of that mastery (up to the rank's ceiling). */
@@ -996,7 +1002,7 @@ const trainLever = (m: Pick<GuildMember, 'traits'>, lever: 'trainTime' | 'trainG
 };
 
 /** A member's true mastery (the saved one, else the name's). */
-const masteryOfMember = (m: GuildMember, kind: MasteryKind = 'pve'): number =>
+const masteryOfMember = (m: Pick<GuildMember, 'name' | 'traits' | 'mastery' | 'pvpMastery'>, kind: MasteryKind = 'pve'): number =>
   kind === 'pvp' ? m.pvpMastery ?? pvpMasteryOf(m.name) : m.mastery ?? masteryOf(m.name, m.traits);
 
 /** The French name of a Maîtrise, for the lines. */

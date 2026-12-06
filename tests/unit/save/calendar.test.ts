@@ -50,4 +50,26 @@ describe('the guild calendar in the save', () => {
     const roster = addHero(emptyRoster(), { ...DEFAULTS, calendar: cal }, 'a', CONTENT);
     expect(joinSave(roster, 'a', CONTENT).calendar).toEqual(cal);
   });
+
+  it('a battleground night is kept, an unknown battleground dropped, an event with no kind reads as a raid', () => {
+    const bg = CONTENT.pvp!.battlegrounds[0].id;
+    const night = (id: number, extra: Record<string, unknown> = {}) => ({ id, kind: 'bg', bg, raidId: '', at: 1000 * id, tz: 60, weekId: '2026-W49', ...extra });
+    const old: Record<string, unknown> = { ...ev(3, 3000) };
+    delete old.kind;
+    const s = sanitizeV4({ ...DEFAULTS, calendar: { nextId: 1, events: [night(1), night(2, { bg: 'bg:nowhere' }), old] } }, DEFAULTS, CONTENT);
+    expect(s.calendar.events).toEqual([night(1), ev(3, 3000)]);
+  });
+
+  it('a bad result is dropped and a good one kept', () => {
+    const bg = CONTENT.pvp!.battlegrounds[0].id;
+    const good = { matches: 3, wins: 2, honor: 400, hks: 12, marks: 6, renown: 30, me: { kills: 4, bases: 2 }, came: [{ name: 'Aria', kills: 3, bases: 1 }], away: true };
+    const night = (id: number, result: unknown) => ({ id, kind: 'bg', bg, raidId: '', at: 1000 * id, tz: 60, weekId: '2026-W49', result });
+    const s = sanitizeV4({ ...DEFAULTS, calendar: { nextId: 1, events: [night(1, good), night(2, { ...good, wins: 9 }), night(3, { ...good, honor: -1 }), night(4, { ...good, came: [{ name: '', kills: 1, bases: 1 }, ...good.came], stopped: 1 })] } }, DEFAULTS, CONTENT);
+    const [a, b, c, d] = s.calendar.events;
+    expect(a.result).toEqual(good);
+    expect(b.result).toBeUndefined();
+    expect(c.result).toBeUndefined();
+    expect(d.result).toEqual(good);
+    expect(s.calendar.events).toHaveLength(4);
+  });
 });

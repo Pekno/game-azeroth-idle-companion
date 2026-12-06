@@ -20,4 +20,12 @@ export const calendar = {
   budget: { casual: 1, low: 1, base: 2, high: 3, tryhard: 3, nolife: 4, paceLow: 0.8, paceHigh: 1.2 },
   /** The chance a member with budget left signs: `base` + `perLoyalty` × loyalty, at most `max` (0.8 at loyalty 60, ≈ 31 of 40). */
   sign: { base: 0.4, perLoyalty: 1 / 150, max: 0.95 },
+  /** The mind's factor on the sign chance (invented): a battleground night × min(1, base + s), a raid night × min(1, 1 + base − s), s = 0 PvE, 0.5 hybrid, 1 PvP. */
+  mind: { base: 0.5 },
+  /** The most nights past the 8 h cap an absence plays (invented). */
+  awayNights: 3,
+  /** The bar a night's catch-up is read against in the report, ms (invented; no code gates on it). */
+  awayBarMs: 10_000,
+  /** The most guildmates kept in a night's result (invented). */
+  cameMax: 40,
 } as const;

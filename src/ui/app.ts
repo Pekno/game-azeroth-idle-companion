@@ -124,7 +124,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     calDay: null,
     calView: 'day',
     nightAsked: null,
-    calForm: { raid: '', hour: '21:00', repeat: false },
+    calForm: { kind: 'raid', raid: '', bg: '', hour: '21:00', repeat: false },
     guildSort: null,
     guildProf: null,
     recruitSel: null,
@@ -430,6 +430,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'bgNear':
       case 'bgEnd': {
         if (e.type === 'bgStart') bgPrepSaid = 2;
+        // A night's next match: the last one's score board goes.
+        if (e.type === 'bgStart' && e.night !== undefined) hideBgScore();
         if (e.type === 'bgStart') openBgMap(app);
         if (e.type === 'bgEnd') {
           closeBgMap(app);
@@ -863,6 +865,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       // The score lines follow the match's clock (the gates' countdown, the resources), which no change flag announces.
       renderBgScore(app);
       refreshBgScore(app);
+      renderBgScore(app);
       const prep = bgPrepStep(game, bgPrepSaid);
       bgPrepSaid = prep.said;
       if (prep.line) appendChat([prep.line], 'gold');
@@ -1010,8 +1013,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   }, { signal });
   // The run in a hidden tab: a timer plays it (the browser wakes it once a second, once a minute after a while), and
   // the teleport nobody watches is skipped: the hero goes in at once, as headless.
+  let nightRun = false;
   timers.push(setInterval(() => {
     if (document.visibilityState !== 'hidden' || hiddenAt || busy) return;
+    nightRun = inRun() && game.match?.night !== undefined;
     if (game.queue?.phase === 'go') {
       view.tp = null;
       $('tp').hidden = true;
@@ -1019,6 +1024,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     }
     if (mourning(game)?.kind === 'release') app.send({ type: 'releaseSpirit' });
     play(performance.now(), tipModalOpen());
+    // A night's match that ended in a hidden tab starts the absence: the rest of the window is caught up on return.
+    if (nightRun && !inRun()) hiddenAt = Date.now();
   }, 1000));
 
   const content = game.content;

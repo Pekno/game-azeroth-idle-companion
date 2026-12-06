@@ -5,6 +5,7 @@ import { stat } from '../stats.ts';
 import { zoneReset } from '../zone.ts';
 import { orderTo, matchStep, matchView } from './engine.ts';
 import { scorePaid } from './honor.ts';
+import { nightResult } from './night.ts';
 import { marksPaid, repPaid } from './rewards.ts';
 import type { Match } from './types.ts';
 
@@ -25,24 +26,27 @@ export function bgStep(g: Game, dt: number): void {
   if (match.winner) bgEnd(g, match, false);
 }
 
-/** The match is over, won or left: the statistics, the event, the deserter's wait, and the hero is back on the road. */
-export function bgEnd(g: Game, match: Match, quit: boolean): void {
+/** The match is over, won, left (`quit`: the deserter) or given up by the absence's overrun (`forfeit`: lost, no deserter, no renown cost): the statistics, the event, the deserter's wait, and the hero is back on the road. */
+export function bgEnd(g: Game, match: Match, quit: boolean, forfeit = false): void {
   stat(g, 'bgMatches');
-  const won = !quit && match.winner === match.hero;
+  const won = !quit && !forfeit && match.winner === match.hero;
   if (won) stat(g, 'bgWins');
   const other = match.hero === 'alliance' ? 'horde' : 'alliance';
-  g.emit({ type: 'bgEnd', bg: match.def.id, won, quit, score: [match.score[match.hero], match.score[other]], view: matchView(match) });
+  g.emit({ type: 'bgEnd', bg: match.def.id, ...(match.night !== undefined ? { night: match.night } : {}), won, quit, score: [match.score[match.hero], match.score[other]], view: matchView(match) });
   if (!quit) g.player.bg.deserterMs = 0;
   // The guild's Renommée: a win or a desertion counts only with enough titularised members on the hero's team (a loss pays nothing).
   const seats = match.players.filter((p) => p.guild && p.team === match.hero && g.member(p.name) && !g.member(p.name)!.trial).length;
+  let renown = 0;
   if (seats >= CONFIG.guild.renown.bgSeats) {
-    if (quit) changeRenown(g, CONFIG.guild.renown.gaveUp, 'champ de bataille abandonné');
-    else if (won) changeRenown(g, CONFIG.guild.renown.bgWin, 'champ de bataille gagné', 'pvp');
+    if (quit) renown = changeRenown(g, CONFIG.guild.renown.gaveUp, 'champ de bataille abandonné');
+    else if (won) renown = changeRenown(g, CONFIG.guild.renown.bgWin, 'champ de bataille gagné', 'pvp');
   }
   g.match = null;
   g.mode = 'zone';
   zoneReset(g);
-  if (!quit) marksPaid(g, match, won);
+  const marks = quit ? 0 : marksPaid(g, match, won);
+  const ev = match.night === undefined ? undefined : g.player.calendar.events.find((e) => e.id === match.night);
+  if (ev) nightResult(g, ev, match, { won, marks, renown });
   g.touch('save', 'bg', 'hud', 'tracker');
 }
 

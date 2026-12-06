@@ -9,7 +9,8 @@ import { needCost } from '../sim/loot.ts';
 import { repRank } from '../sim/rep.ts';
 import { recruitBlock } from '../sim/guild.ts';
 import { raidBlock, raidTally, type RaidLoot } from '../sim/raid.ts';
-import { hourText, nightOf, signCount } from '../sim/calendar.ts';
+import { eventName, hourText, nightOf, signCount } from '../sim/calendar.ts';
+import { nightEvent } from '../sim/bg/night.ts';
 import { startRaidFromUi, thisWeek } from './raid.ts';
 import { professionsShort } from './profile.ts';
 import { recruitable, repText, type Run } from '../sim/run.ts';
@@ -50,6 +51,8 @@ function nightWanted(app: App): number | null {
   const ev = nightOf(g);
   if (!ev) return (nightShown = null);
   if (app.ui.nightAsked === ev.id || g.mode !== 'zone') return null;
+  // A battleground night: the notice shows from the hour and goes when its first match starts (the event is then `done`).
+  if (ev.kind === 'bg') return nightEvent(g) === ev && !ev.done ? ev.id : null;
   if (nightShown === ev.id) return ev.id;
   const z = g.zone;
   return z.phase === 'wait' || z.phase === 'rest' || z.shop ? (nightShown = ev.id) : null;
@@ -58,7 +61,7 @@ function nightWanted(app: App): number | null {
 /** Called every frame: draws the pops again when the raid night's prompt has to appear or go. */
 export function syncNightPop(app: App): void {
   const want = nightWanted(app);
-  const up = !!document.getElementById('nightgo');
+  const up = !!document.querySelector('#pops .nightpop');
   if ((want !== null) !== up) renderPops(app);
 }
 
@@ -87,11 +90,26 @@ export function renderPops(app: App): void {
   const nid = nightWanted(app);
   const nev = nid === null ? null : nightOf(g);
   const nraid = nev ? g.content.raids.find((r) => r.id === nev.raidId) : undefined;
+  const nbg = nev?.kind === 'bg' ? nev : null;
+  if (nbg) {
+    h += `<div class="pop nightpop"><div><b>Soirée JcJ · ${esc(eventName(g, nbg))}</b> · ${hourText(nbg.at, nbg.tz)} (heure réelle) — ${((n) => (n === 0 ? 'aucun guildien inscrit n’est en ligne' : `${n} guildien${n > 1 ? 's' : ''} inscrit${n > 1 ? 's' : ''} en ligne`))(Math.max(0, signCount(g, nbg) - 1))}. Tu rejoins la file.</div><div class="row" style="justify-content:center"><button class="btn" id="nightok">D’accord</button><button class="btn red" id="nightstopnow">Pas ce soir</button></div></div>`;
+  }
   if (nev && nraid) {
     const why = raidBlock(g, nraid, thisWeek());
     h += `<div class="pop nightpop"><div><b>${esc(nraid.name)}</b> · ${hourText(nev.at, nev.tz)} (heure réelle) — ${signCount(g, nev)}/${nraid.size} inscrits sont en ligne. Lancer le raid ?</div>${why ? `<div class="rwhy">${esc(why)}</div>` : ''}<div class="row" style="justify-content:center"><button class="btn red" id="nightgo"${why ? ` disabled title="${esc(why)}"` : ''}>Lancer le raid</button><button class="btn" id="nightlater">Plus tard</button></div></div>`;
   }
   el.innerHTML = h;
+  if (nbg) {
+    $('nightok').onclick = () => {
+      app.ui.nightAsked = nbg.id;
+      renderPops(app);
+    };
+    $('nightstopnow').onclick = () => {
+      app.ui.nightAsked = nbg.id;
+      app.send({ type: 'nightStop' });
+      renderPops(app);
+    };
+  }
   if (nev && nraid) {
     $('nightgo').onclick = () => {
       app.ui.nightAsked = nev.id;

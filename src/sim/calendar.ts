@@ -1,7 +1,10 @@
-import type { RaidDef } from '../content/types.ts';
+import type { BattlegroundDef, RaidDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
-import { paceOf } from './guild.ts';
+import { bgLeave } from './bg/queue.ts';
+import { bracketOf } from './bg/roster.ts';
+import { RULES } from './bg/rules.ts';
+import { memberMind, paceOf } from './guild.ts';
 import { lockedOut } from './raid.ts';
 import { fnv1a } from './rng.ts';
 import type { CalendarEvent, GuildMember, MissedNight } from './types.ts';
@@ -36,8 +39,12 @@ export function budgetOf(m: Pick<GuildMember, 'traits' | 'pace'>): number {
 }
 
 /** Whether the member would sign for this event (their own roll, from the name's hash: no stream is drawn). */
-export function wouldSign(m: Pick<GuildMember, 'name' | 'loyalty'>, ev: Pick<CalendarEvent, 'id'>): boolean {
-  return fnv1a(`signup:${m.name}:${ev.id}`) / 2 ** 32 < clamp(C.sign.base + m.loyalty * C.sign.perLoyalty, 0, C.sign.max);
+export function wouldSign(m: Pick<GuildMember, 'name' | 'loyalty' | 'traits' | 'mastery' | 'pvpMastery'>, ev: Pick<CalendarEvent, 'id' | 'kind'>): boolean {
+  // The mind's factor (CONFIG.calendar.mind): a PvP-minded member leans to the battleground night, a PvE-minded one to the raid.
+  const s = memberMind(m);
+  const factor = Math.min(1, ev.kind === 'bg' ? C.mind.base + s : 1 + C.mind.base - s);
+  const chance = clamp(C.sign.base + m.loyalty * C.sign.perLoyalty, 0, C.sign.max) * factor;
+  return fnv1a(`signup:${m.name}:${ev.id}`) / 2 ** 32 < chance;
 }
 
 const before = (a: CalendarEvent, b: CalendarEvent): boolean => a.at < b.at || (a.at === b.at && a.id < b.id);
@@ -55,16 +62,39 @@ export function signedUp(g: Game, ev: CalendarEvent, events: readonly CalendarEv
 
 const raidOf = (g: Game, id: string): RaidDef | undefined => g.content.raids.find((r) => r.id === id);
 
-/** The raid's count for this event: the hero and the signed-up members of its level, at most its size. */
+const bgOf = (g: Game, id: string | undefined): BattlegroundDef | undefined => g.content.pvp?.battlegrounds.find((b) => b.id === id);
+
+/** The event's name: its raid's or its battleground's (the id when the content has none). */
+export function eventName(g: Game, ev: Pick<CalendarEvent, 'kind' | 'raidId' | 'bg'>): string {
+  return ev.kind === 'bg' ? bgOf(g, ev.bg)?.name ?? ev.bg ?? '' : raidOf(g, ev.raidId)?.name ?? ev.raidId;
+}
+
+/**
+ * The count for this event: the hero and the signed-up members of a raid's level, at most its size; for a battleground night the
+ * members inside the hero's bracket, at most a team.
+ */
 export function signCount(g: Game, ev: CalendarEvent, events?: readonly CalendarEvent[]): number {
+  if (ev.kind === 'bg') {
+    const def = bgOf(g, ev.bg);
+    if (!def) return 0;
+    const [lo, hi] = CONFIG.bg.brackets[bracketOf(g.player.level)]!;
+    return Math.min(def.maxPlayers, 1 + signedUp(g, ev, events).filter((m) => m.level >= lo && m.level <= hi).length);
+  }
   const raid = raidOf(g, ev.raidId);
   if (!raid) return 0;
   return Math.min(raid.size, 1 + signedUp(g, ev, events).filter((m) => m.level >= raid.minLevel).length);
 }
 
+/** What an event is for: a raid, or a battleground night. */
+export type EventTarget = { kind: 'raid'; raidId: string } | { kind: 'bg'; bg: string };
+
 /** The event `planEvent` would add. */
-export function draftEvent(g: Game, raidId: string, at: number, tz: number, repeat: boolean): CalendarEvent {
-  const ev: CalendarEvent = { id: g.player.calendar.nextId, kind: 'raid', raidId, at, tz, weekId: isoWeekAt(at, tz) };
+export function draftEvent(g: Game, target: EventTarget, at: number, tz: number, repeat: boolean): CalendarEvent {
+  const id = g.player.calendar.nextId;
+  const weekId = isoWeekAt(at, tz);
+  const ev: CalendarEvent = target.kind === 'bg'
+    ? { id, kind: 'bg', raidId: '', bg: target.bg, at, tz, weekId }
+    : { id, kind: 'raid', raidId: target.raidId, at, tz, weekId };
   if (repeat) ev.repeat = true;
   return ev;
 }
@@ -78,22 +108,25 @@ const localDay = (ev: Pick<CalendarEvent, 'at' | 'tz'>): number => Math.floor((e
 
 /** Why the draft can't be planned (null: it can). */
 export function planBlock(g: Game, draft: CalendarEvent): string | null {
-  const raid = raidOf(g, draft.raidId);
+  const bg = draft.kind === 'bg';
+  const raid = bg ? undefined : raidOf(g, draft.raidId);
+  const def = bg ? bgOf(g, draft.bg) : undefined;
   const cal = g.player.calendar;
   if (!g.player.guild.founded) return 'Tu n’as pas de guilde.';
   if (g.clock === 0) return 'L’heure réelle n’est pas connue.';
-  if (!raid) return 'Ce raid n’existe pas.';
+  if (bg ? !def || !RULES[def.id] : !raid) return bg ? 'Ce champ de bataille n’existe pas.' : 'Ce raid n’existe pas.';
   if (draft.at <= g.clock) return 'Cette heure est passée.';
   if (draft.at > g.clock + C.aheadDays * DAY) return `On ne planifie pas à plus de ${C.aheadDays} jours.`;
   if (cal.events.some((e) => localDay(e) === localDay(draft))) return 'Il y a déjà un événement ce jour-là.';
   if (cal.events.length >= C.maxEvents) return 'Le calendrier est plein.';
-  if (lockedOut(g, raid, draft.weekId)) return `${raid.name} est verrouillé cette semaine-là.`;
+  if (def && g.player.level < def.minLevel) return `Niveau ${def.minLevel} requis.`;
+  if (raid && lockedOut(g, raid, draft.weekId)) return `${raid.name} est verrouillé cette semaine-là.`;
   return null;
 }
 
 /** Adds the event unless it is blocked. */
-export function planEvent(g: Game, raidId: string, at: number, tz: number, repeat: boolean): boolean {
-  const draft = draftEvent(g, raidId, at, tz, repeat);
+export function planEvent(g: Game, target: EventTarget, at: number, tz: number, repeat: boolean): boolean {
+  const draft = draftEvent(g, target, at, tz, repeat);
   if (planBlock(g, draft)) return false;
   const cal = g.player.calendar;
   cal.events.push(draft);
@@ -137,7 +170,7 @@ export function weekdayText(at: number, tz: number): string {
 
 /** The line of a missed night or series, said in the chat and in the return summary (without the « Calendrier : » lead). */
 export function missedText(g: Game, m: MissedNight): string {
-  const name = raidOf(g, m.raidId)?.name ?? m.raidId;
+  const name = eventName(g, m);
   if (m.repeat && m.n > 1) return `${name}, chaque ${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué ×${m.n}`;
   return `${name}, ${dateText(m.at, m.tz)} ${hourText(m.at, m.tz)}, manqué`;
 }
@@ -161,7 +194,7 @@ export function calendarClock(g: Game): void {
   const news: CalendarEvent[] = [];
   for (const ev of ended) {
     if (!ev.repeat) {
-      const m: MissedNight = { raidId: ev.raidId, at: ev.at, tz: ev.tz, n: 1, repeat: false };
+      const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at, tz: ev.tz, n: 1, repeat: false };
       g.missed.push(m);
       g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
       continue;
@@ -172,16 +205,16 @@ export function calendarClock(g: Game): void {
     while (ev.at + k * 7 * DAY + C.windowMs <= now) k++;
     const n = ev.done ? k - 1 : k;
     if (n > 0) {
-      const m: MissedNight = { raidId: ev.raidId, at: ev.done ? ev.at + 7 * DAY : ev.at, tz: ev.tz, n, repeat: true };
+      const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.done ? ev.at + 7 * DAY : ev.at, tz: ev.tz, n, repeat: true };
       g.missed.push(m);
       g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
     }
-    const next: CalendarEvent = { id: cal.nextId, kind: 'raid', raidId: ev.raidId, at: ev.at + k * 7 * DAY, tz: ev.tz, weekId: '', repeat: true };
+    const next: CalendarEvent = { id: cal.nextId, kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at + k * 7 * DAY, tz: ev.tz, weekId: '', repeat: true };
     next.weekId = isoWeekAt(next.at, next.tz);
-    const raid = raidOf(g, ev.raidId);
+    const known = ev.kind === 'bg' ? !!bgOf(g, ev.bg) : !!raidOf(g, ev.raidId);
     const taken = [...cal.events, ...news].some((e) => localDay(e) === localDay(next));
-    if (!raid || taken || cal.events.length + news.length >= C.maxEvents) {
-      g.say(`Calendrier : la série ${raid?.name ?? ev.raidId} s’arrête.`, 'gold');
+    if (!known || taken || cal.events.length + news.length >= C.maxEvents) {
+      g.say(`Calendrier : la série ${eventName(g, ev)} s’arrête.`, 'gold');
       continue;
     }
     cal.nextId++;
@@ -203,13 +236,17 @@ export function calendarClock(g: Game): void {
     if (e.missed || e.done || e.at <= now || g.reminded.has(e.id) || g.night?.id === e.id) continue;
     if (localDay(e) !== Math.floor((now + e.tz * 60_000) / DAY)) continue;
     g.reminded.add(e.id);
-    g.say(`Calendrier : ${raidOf(g, e.raidId)?.name ?? e.raidId} ce soir à ${hourText(e.at, e.tz)} (heure réelle).`, 'gold');
+    g.say(`Calendrier : ${eventName(g, e)} ce soir à ${hourText(e.at, e.tz)} (heure réelle).`, 'gold');
   }
   // (d) the night
   const live = cal.events.find((e) => {
+    if (e.missed || e.at - C.leadMs > now || now >= e.at + C.windowMs) return false;
+    if (e.kind === 'bg') return !!bgOf(g, e.bg);
     const raid = raidOf(g, e.raidId);
-    return !!raid && !e.missed && e.at - C.leadMs <= now && now < e.at + C.windowMs && !lockedOut(g, raid, e.weekId);
+    return !!raid && !lockedOut(g, raid, e.weekId);
   });
+  // No match starts after the window: a night's queue still waiting goes with it (a match under way plays to its end).
+  if (g.bgQueue?.night !== undefined && g.bgQueue.night !== live?.id) bgLeave(g);
   const was = g.night;
   if (!live) {
     if (was) { g.night = null; g.touch('guild'); }
@@ -217,9 +254,8 @@ export function calendarClock(g: Game): void {
   }
   if (was?.id === live.id) return;
   const names = new Set(signedUp(g, live).map((m) => m.name));
-  g.night = { id: live.id, raidId: live.raidId, names };
-  const raid = raidOf(g, live.raidId)!;
-  g.say(`[Guilde] ${names.size} inscrit${names.size > 1 ? 's' : ''} se connecte${names.size > 1 ? 'nt' : ''} pour ${raid.name}, ${hourText(live.at, live.tz)} (heure réelle).`, 'gold');
+  g.night = { id: live.id, kind: live.kind, raidId: live.raidId, ...(live.bg ? { bg: live.bg } : {}), names };
+  g.say(`[Guilde] ${names.size} inscrit${names.size > 1 ? 's' : ''} se connecte${names.size > 1 ? 'nt' : ''} pour ${eventName(g, live)}, ${hourText(live.at, live.tz)} (heure réelle).`, 'gold');
   g.touch('guild');
 }
 

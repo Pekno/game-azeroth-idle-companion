@@ -1,6 +1,7 @@
 import type { DungeonDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
+import { stopNight } from './bg/night.ts';
 import { MAX_PLACES, queueable } from './guild.ts';
 import { bandGs, grayLevel } from './levels.ts';
 import { guildMate, meMate, newMember, strangerLevel } from './members.ts';
@@ -357,6 +358,8 @@ export function enterDungeon(g: Game): void {
   g.queue = null;
   // The first queue to start cancels the other (sim/bg/queue.ts).
   g.bgQueue = null;
+  // A dungeon the hero enters ends the night's evening (sim/bg/night.ts).
+  stopNight(g);
   g.emit({ type: 'enterDungeon' });
   g.touch('queue', 'party', 'tracker');
 }

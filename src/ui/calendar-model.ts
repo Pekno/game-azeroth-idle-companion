@@ -1,6 +1,7 @@
 import { CONFIG } from '../sim/config.ts';
+import { nightTops } from '../sim/bg/night.ts';
 import { dateText, hourText } from '../sim/calendar.ts';
-import type { CalendarEvent } from '../sim/types.ts';
+import type { CalendarEvent, NightResult } from '../sim/types.ts';
 
 /*
  * The calendar tab's model (pure, no DOM, like spellbook-model.ts): the month's grid, a day's key and state, the lines of dates.
@@ -116,4 +117,57 @@ export function formAt(day: string, hhmm: string): { at: number; tz: number } {
   const [hh, mm] = hhmm.split(':').map(Number);
   const at = new Date(y, m - 1, d, hh, mm).getTime();
   return { at, tz: -new Date(at).getTimezoneOffset() };
+}
+
+/** A whole number with a no-break space between the thousands: « 1 840 ». */
+export const thousands = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
+
+/**
+ * The lines of a played night's report (plain text, French): « Jouée en ton absence » only when the catch-up played it, the matches
+ * and their wins, honor and honorable kills, Marks, renown, then the two tops (« — » when nobody scored).
+ */
+export function nightReportLines(result: NightResult, opts: { heroName: string }): string[] {
+  const tops = nightTops(result, opts.heroName);
+  const top = (t: { name: string; n: number } | null): string => (t ? `${t.name} (${thousands(t.n)})` : '—');
+  const lost = result.matches - result.wins;
+  return [
+    ...(result.away ? ['Jouée en ton absence'] : []),
+    `Matchs : ${result.matches} · ${plural(result.wins, 'victoire', 'victoires')}, ${plural(lost, 'défaite', 'défaites')}`,
+    `Honneur : ${thousands(result.honor)} · Victoires honorables : ${thousands(result.hks)}`,
+    `Marques : ${thousands(result.marks)}`,
+    `Renommée : ${result.renown > 0 ? '+' : ''}${thousands(result.renown)}`,
+    `Coups fatals : ${top(tops.kills)}`,
+    `Bases : ${top(tops.bases)}`,
+  ];
+}
+
+/** The « Présents » list: one row a member who came, « Ysolde · 21 coups fatals · 4 bases ». */
+export const cameRows = (result: NightResult): string[] =>
+  result.came.map((c) => `${c.name} · ${plural(c.kills, 'coup fatal', 'coups fatals')} · ${plural(c.bases, 'base', 'bases')}`);
+
+/** Why a battleground night that passed has no match (one reason, lower case, after « Manquée : »). `minLevel` is the battleground's. */
+export function missReason(result: NightResult | undefined, minLevel: number): string {
+  if (result?.stopped) return 'tu as arrêté la soirée';
+  switch (result?.block) {
+    case 'level':
+      return `niveau ${minLevel} requis`;
+    case 'deserter':
+      return 'déserteur';
+    default:
+      return 'aucun match n’a pu commencer';
+  }
+}
+
+/** Whether `now` is inside the event's window (the night under way, not its lead). */
+export const inWindow = (ev: Pick<CalendarEvent, 'at'>, now: number): boolean => now >= ev.at && now < ev.at + C.windowMs;
+
+/** What a cell shows of its event: the mark (✓ done, ✗ missed, ▶ the window under way) and whether the cell is « night ». */
+export function cellMark(ev: CalendarEvent | undefined, st: DayState, now: number): { mark: string; night: boolean } {
+  if (st === 'past-done') return { mark: '✓', night: false };
+  if (st === 'past-missed') return { mark: '✗', night: false };
+  if (st === 'beyond') return { mark: '·', night: false };
+  const night = st === 'night';
+  return { mark: night && ev && inWindow(ev, now) ? '▶' : '', night };
 }

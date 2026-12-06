@@ -970,12 +970,21 @@ export const BLOCKS: BlockDef[] = [
           out.metric(`calendar.${key}.score`, `Raid night, ${name}: readiness score`, score, { unit: 'share', col: 'score' });
         });
       }
-      const first = avg(nights.map((n) => n.signups.first)), second = avg(nights.map((n) => n.signups.second)), planned = avg(nights.map((n) => n.signups.secondPlanned));
-      out.line(`  sign-ups (the raid's count: the hero and the signed-up members): first event ${first.toFixed(1)} · second event ${second.toFixed(1)} when its night opens (${planned.toFixed(1)} counted when it is planned, the first one still ahead)`);
+      const signBg = avg(nights.map((n) => n.signups.bg)), first = avg(nights.map((n) => n.signups.first)), second = avg(nights.map((n) => n.signups.second)), planned = avg(nights.map((n) => n.signups.secondPlanned));
+      out.line(`  sign-ups (the raid's count: the hero and the signed-up members): a battleground night alone ${signBg.toFixed(1)} of 15 · first event ${first.toFixed(1)} · second event ${second.toFixed(1)} when its night opens (${planned.toFixed(1)} counted when it is planned, the first one still ahead)`);
       out.row(otherRef('signups', 'Sign-ups'), () => {
         out.metric('calendar.signups.first', 'Sign-ups of the week\'s first event', first, { unit: 'players', col: 'first event' });
         out.metric('calendar.signups.second', 'Sign-ups of the week\'s second event, when its night opens', second, { unit: 'players', col: 'second event' });
         out.metric('calendar.signups.secondPlanned', 'Sign-ups of the week\'s second event, as counted when it is planned', planned, { unit: 'players', col: 'second, planned' });
+        out.metric('calendar.signups.bg', 'Sign-ups of a battleground night alone in its week (the hero and the signed-up members in his bracket)', signBg, { unit: 'players', col: 'bg night' });
+      });
+      const bgm = avg(nights.map((n) => n.bgNight.matches)), seats = avg(nights.map((n) => n.bgNight.seats)), honorH = avg(nights.map((n) => n.bgNight.honorH)), cpuMs = avg(nights.map((n) => n.bgNight.cpuMs));
+      out.line(`  a battleground night played away (Arathi Basin, ${nights.length} seeds, one catch-up each): ${bgm.toFixed(1)} matches · ${seats.toFixed(1)} guild members a match on the hero's team · honor ${honorH.toFixed(0)} an hour · ${(cpuMs / 1000).toFixed(1)} s of CPU (the bar: ${CONFIG.calendar.awayBarMs / 1000} s)`);
+      out.row(otherRef('bgNight', 'Battleground night'), () => {
+        out.metric('calendar.bgNight.matches', 'Matches of an absent battleground night', bgm, { unit: 'matches', col: 'matches' });
+        out.metric('calendar.bgNight.seats', 'Guild members a match on the hero\'s team, in an absent night', seats, { unit: 'seats', col: 'guild seats' });
+        out.metric('calendar.bgNight.honorH', 'Honor an hour of an absent battleground night', honorH, { unit: 'honor/h', col: 'honor/h' });
+        out.metric('calendar.bgNight.cpuMs', 'CPU of an absent battleground night\'s catch-up', cpuMs, { unit: 'ms', col: 'CPU', noisy: true });
       });
     },
   },

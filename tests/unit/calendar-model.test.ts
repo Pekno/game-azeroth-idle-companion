@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cellOf, countdown, dateLine, dayKey, dayState, defaultDay, formAt, hours, initials, monthGrid } from '../../src/ui/calendar-model.ts';
-import type { CalendarEvent } from '../../src/sim/types.ts';
+import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, defaultDay, formAt, hours, initials, missReason, monthGrid, nightReportLines, thousands } from '../../src/ui/calendar-model.ts';
+import type { CalendarEvent, NightResult } from '../../src/sim/types.ts';
 import { CONTENT } from './helpers/content.ts';
 
 const HOUR = 3_600_000;
@@ -79,4 +79,48 @@ describe('calendar form helpers', () => {
     expect(tz).toBe(-d.getTimezoneOffset());
     expect(dayKey(at, tz)).toBe('2026-12-03');
   });
+});
+
+describe('a battleground night in the calendar', () => {
+  const result = (extra: Partial<NightResult> = {}): NightResult => ({
+    matches: 6, wins: 4, honor: 1840, hks: 37, marks: 14, renown: 32, me: { kills: 3, bases: 1 },
+    came: [{ name: 'Ysolde', kills: 21, bases: 4 }, { name: 'Kargan', kills: 5, bases: 11 }], ...extra,
+  });
+  it('writes the report with the two tops and no « absence » line when the hero was there', () => {
+    expect(nightReportLines(result(), { heroName: 'Moi' })).toEqual([
+      'Matchs : 6 · 4 victoires, 2 défaites',
+      'Honneur : 1\u00a0840 · Victoires honorables : 37',
+      'Marques : 14',
+      'Renommée : +32',
+      'Coups fatals : Ysolde (21)',
+      'Bases : Kargan (11)',
+    ]);
+  });
+  it('starts with « Jouée en ton absence » only for a night the catch-up played, and says « — » when nobody scored', () => {
+    const l = nightReportLines(result({ away: true, matches: 1, wins: 1, renown: 0, me: { kills: 0, bases: 0 }, came: [] }), { heroName: 'Moi' });
+    expect(l[0]).toBe('Jouée en ton absence');
+    expect(l).toContain('Matchs : 1 · 1 victoire, 0 défaite');
+    expect(l).toContain('Renommée : 0');
+    expect(l.slice(-2)).toEqual(['Coups fatals : —', 'Bases : —']);
+  });
+  it('lists the members who came, one a row', () => {
+    expect(cameRows(result())).toEqual(['Ysolde · 21 coups fatals · 4 bases', 'Kargan · 5 coups fatals · 11 bases']);
+    expect(cameRows(result({ came: [{ name: 'Odo', kills: 1, bases: 1 }] }))).toEqual(['Odo · 1 coup fatal · 1 base']);
+  });
+  it('gives one reason for a missed night', () => {
+    expect(missReason(result({ stopped: true }), 20)).toBe('tu as arrêté la soirée');
+    expect(missReason({ ...result({ block: 'level' }) }, 20)).toBe('niveau 20 requis');
+    expect(missReason(result({ block: 'deserter' }), 20)).toBe('déserteur');
+    expect(missReason(undefined, 20)).toBe('aucun match n’a pu commencer');
+    expect(missReason(result({ block: 'dungeon' }), 20)).toBe('aucun match n’a pu commencer');
+  });
+  it('marks the cell ▶ in the window and not in the lead, ✓ and ✗ once it passed', () => {
+    const e = ev(1, NOW, { kind: 'bg', raidId: '', bg: 'bg:3' });
+    expect(cellMark(e, dayState([e], dayKey(NOW, 0), NOW - HOUR / 12, 0), NOW - HOUR / 12)).toEqual({ mark: '', night: true });
+    expect(cellMark(e, dayState([e], dayKey(NOW, 0), NOW + HOUR, 0), NOW + HOUR)).toEqual({ mark: '▶', night: true });
+    expect(cellMark({ ...e, done: true }, 'past-done', NOW + 5 * HOUR).mark).toBe('✓');
+    expect(cellMark({ ...e, missed: true }, 'past-missed', NOW + 5 * HOUR).mark).toBe('✗');
+    expect(cellMark(undefined, 'free', NOW).mark).toBe('');
+  });
+  it('spaces the thousands', () => expect(thousands(1234567)).toBe('1\u00a0234\u00a0567'));
 });

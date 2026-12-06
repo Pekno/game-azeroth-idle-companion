@@ -105,6 +105,8 @@ export interface BgBase {
 /** A match under way. Its own stream: a match never advances the game's (`Game.rng.zone`…). */
 export interface Match {
   def: BattlegroundDef;
+  /** The calendar night whose queue started it (sim/bg/night.ts), if any. */
+  night?: number;
   rules: BgRules;
   rng: Rng;
   /** Match time in ms, from its start (the preparation included). */

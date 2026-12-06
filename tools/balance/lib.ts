@@ -3837,7 +3837,9 @@ export interface CalendarNight {
   planned: NightPhase;
   second: NightPhase;
   /** The signed-up count (signCount) of the week's first and second event, the second as it stands when its night opens. */
-  signups: { first: number; second: number; secondPlanned: number };
+  signups: { first: number; second: number; secondPlanned: number; bg: number };
+  /** One absent battleground night played by `catchUp` (a `bg` event alone in its week): the matches, the guild members seated a match, the honor an hour of its window, the CPU of the catch-up. */
+  bgNight: { matches: number; seats: number; honorH: number; cpuMs: number };
 }
 
 /**
@@ -3877,7 +3879,7 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
     return g;
   };
   const planBoth = (g: Game): void => {
-    if (!planEvent(g, raid.id, wed, 0, false) || !planEvent(g, raid.id, thu, 0, false)) throw new Error('the calendar block could not plan its events');
+    if (!planEvent(g, { kind: 'raid', raidId: raid.id }, wed, 0, false) || !planEvent(g, { kind: 'raid', raidId: raid.id }, thu, 0, false)) throw new Error('the calendar block could not plan its events');
   };
   const unplanned = make();
   initPresence(unplanned);
@@ -3887,7 +3889,7 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
   planBoth(g1);
   const first = g1.player.calendar.events[0];
   const second = g1.player.calendar.events[1];
-  const secondPlanned = signCount(g1, draftEvent(g1, raid.id, thu, 0, false), [...g1.player.calendar.events.slice(0, 1), draftEvent(g1, raid.id, thu, 0, false)]);
+  const secondPlanned = signCount(g1, draftEvent(g1, { kind: 'raid', raidId: raid.id }, thu, 0, false), [...g1.player.calendar.events.slice(0, 1), draftEvent(g1, { kind: 'raid', raidId: raid.id }, thu, 0, false)]);
   const start1 = first.at - K.leadMs;
   g1.dispatch({ type: 'clock', now: start1 });
   initPresence(g1);
@@ -3902,7 +3904,35 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
   initPresence(g2);
   const cc = phase(g2, start2);
   const e2 = g2.player.calendar.events.find((e) => e.at === thu)!;
-  return { unplanned: a, planned: b, second: cc, signups: { first: signFirst, second: signCount(g2, e2), secondPlanned } };
+  // A battleground night alone in its week: its sign-ups, then the night played away (the hero 5 min before the hour, the window and its overrun).
+  const gb = make();
+  const bgLead = 5 * 60_000;
+  if (!planEvent(gb, { kind: 'bg', bg: BG_ID }, wed, 0, false)) throw new Error('the calendar block could not plan its battleground night');
+  const signBg = signCount(gb, gb.player.calendar.events[0]!);
+  const since = wed - bgLead;
+  gb.dispatch({ type: 'clock', now: since });
+  const t0 = performance.now();
+  const run = beginCatchUp(gb, K.windowMs + 2 * bgLead, { since, dungeonShare: 0 });
+  if (!run) throw new Error('the calendar block could not start its absence');
+  const seen = new Set<object>();
+  let seats = 0;
+  for (let done = false; !done;) {
+    done = playCatchUp(run, 60_000);
+    const m = gb.match;
+    if (m && !seen.has(m)) {
+      seen.add(m);
+      seats += m.players.filter((p) => p.guild && p.team === m.hero).length;
+    }
+  }
+  const rep = endCatchUp(run);
+  const cpuMs = performance.now() - t0;
+  const res = rep.nights[0]?.result;
+  const matches = res?.matches ?? 0;
+  return {
+    unplanned: a, planned: b, second: cc,
+    signups: { first: signFirst, second: signCount(g2, e2), secondPlanned, bg: signBg },
+    bgNight: { matches, seats: seen.size ? seats / seen.size : 0, honorH: res ? res.honor / (K.windowMs / 3_600_000) : 0, cpuMs },
+  };
 }
 
 /* ---------- the battleground block: a hero's matches at Arathi Basin, and the side-swap check of `versus` ---------- */

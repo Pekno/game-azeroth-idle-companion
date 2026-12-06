@@ -30,7 +30,7 @@ import { microDots, renderBagStrip, renderBar } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
 import { calForm, formPlan, shownMonth } from './calendar.ts';
-import { dateText } from '../sim/calendar.ts';
+import { dateText, eventName } from '../sim/calendar.ts';
 import { startRaidFromUi } from './raid.ts';
 import { rel, screenH, screenW } from './screen.ts';
 import { bookClick, spellbookFramed } from './spellbook.ts';
@@ -436,6 +436,11 @@ function renderWinBody(app: App, id: WinId): void {
   if (id === 'wGuild') {
     const cr = document.getElementById('calraid') as HTMLSelectElement | null;
     const ch = document.getElementById('calhour') as HTMLSelectElement | null;
+    const ck = document.getElementById('calkind') as HTMLSelectElement | null;
+    const cb = document.getElementById('calbg') as HTMLSelectElement | null;
+    // Changing the type resets the second select (the pane redraws with the other kind's count).
+    if (ck) ck.onchange = () => ((calForm(app).kind = ck.value === 'bg' ? 'bg' : 'raid'), (app.ui.calForm.raid = ''), (app.ui.calForm.bg = ''), renderGuild(app, true));
+    if (cb) cb.onchange = () => ((calForm(app).bg = cb.value), renderGuild(app, true));
     if (cr) cr.onchange = () => ((calForm(app).raid = cr.value), renderGuild(app, true));
     if (ch) ch.onchange = () => ((calForm(app).hour = ch.value), renderGuild(app, true));
   }
@@ -734,23 +739,24 @@ export function bindWindowClicks(app: App): void {
       return;
     }
     // The calendar's pane: the form, « Planifier », « Annuler » (asks first), the DKP view and « Retour ».
-    const calAct = target.closest<HTMLElement>('[data-calplan],[data-calrep],[data-calgo],[data-calback],[data-calcancel],[data-caldkp]');
+    const calAct = target.closest<HTMLElement>('[data-calplan],[data-calrep],[data-calgo],[data-calback],[data-calcancel],[data-caldkp],[data-nightstop]');
     if (calAct) {
       const d = calAct.dataset;
       if (d.calplan !== undefined) app.ui.calView = 'form';
       else if (d.calrep !== undefined) calForm(app).repeat = !calForm(app).repeat;
       else if (d.caldkp !== undefined) app.ui.calView = 'dkp';
+      else if (d.nightstop !== undefined) app.send({ type: 'nightStop' });
       else if (d.calback !== undefined) app.ui.calView = 'day';
       else if (d.calgo !== undefined) {
         if ((calAct as HTMLButtonElement).disabled) return;
         const f = formPlan(app);
-        app.send({ type: 'planEvent', kind: 'raid', raidId: f.raidId, at: f.at, tz: f.tz, repeat: f.repeat });
+        app.send({ type: 'planEvent', kind: f.kind, ...(f.kind === 'bg' ? { bg: f.bg } : { raidId: f.raidId }), at: f.at, tz: f.tz, repeat: f.repeat });
         app.ui.calView = 'day';
       } else if (d.calcancel !== undefined) {
         const ev = app.game.player.calendar.events.find((e) => e.id === Number(d.calcancel));
-        const raid = ev && app.game.content.raids.find((r) => r.id === ev.raidId);
-        if (!ev || !raid) return;
-        askConfirm(`Annuler ${esc(raid.name)} du ${esc(dateText(ev.at, ev.tz))} ?`, () => app.send({ type: 'cancelEvent', id: ev.id }));
+        const label = ev && (ev.kind === 'bg' ? `la soirée JcJ ${eventName(app.game, ev)}` : eventName(app.game, ev));
+        if (!ev || !label) return;
+        askConfirm(`Annuler ${esc(label)} du ${esc(dateText(ev.at, ev.tz))} ?`, () => app.send({ type: 'cancelEvent', id: ev.id }));
         return;
       }
       renderGuild(app, true);
