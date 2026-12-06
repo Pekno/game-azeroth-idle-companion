@@ -13,3 +13,6 @@
 .offl .obest{cursor:help}
 .offl .stats .onw{white-space:nowrap}
 .offl .ohonor{color:var(--gold)}
+.offl .onight{display:grid;gap:1px;border-top:1px solid var(--line,#3a3326);padding-top:4px}
+.offl .onight b{color:var(--gold)}
+.offl .onight span{padding-left:12px}

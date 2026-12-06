@@ -5,6 +5,7 @@ import type { SaveV4 } from '../save/schema.ts';
 import { CONFIG } from '../sim/config.ts';
 import { Game } from '../sim/game.ts';
 import { hourText, weekdayText } from '../sim/calendar.ts';
+import { nightTops } from '../sim/bg/night.ts';
 import { beginCatchUp, endCatchUp, offlineSeed, playCatchUp, type CatchUpRun, type OfflineReport } from '../sim/offline.ts';
 import { nextGoals, type Goal } from '../sim/goals.ts';
 import { recipeById } from '../sim/crafting.ts';
@@ -45,8 +46,10 @@ export function hm(ms: number): string {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
-const progressText = (run: CatchUpRun): string => `Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
-const progressPct = (run: CatchUpRun): string => `${((run.played / Math.max(1, run.total)) * 100).toFixed(1)}%`;
+/** « Soirée JcJ : Arathi Basin (2/3) » during the nights phase, the road's clock before. */
+export const progressText = (run: CatchUpRun): string =>
+  run.phase === 'nights' && run.nightNow ? `Soirée JcJ : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})` : `Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
+export const progressPct = (run: CatchUpRun): string => (run.phase === 'nights' ? '100%' : `${((run.played / Math.max(1, run.total)) * 100).toFixed(1)}%`);
 
 /** Plays the catch-up to its end, a budget of compute at a time, with its progress bar in the veil (left on screen). */
 export async function playWithProgress(run: CatchUpRun): Promise<void> {
@@ -143,6 +146,28 @@ export function dungeonsText(r: OfflineReport): { head: string; names: string } 
   return { head: `${runs.join(', ')}${d.wipes ? ` · ${plural(d.wipes, 'wipe', 'wipes')}` : ''}`, names };
 }
 
+/** The names a night's summary cuts its « Présents » list at. */
+const CAME_SHOWN = 6;
+
+/**
+ * A night of the report as the summary's block (plain text, French, one string a line): its title, the matches, the honor, the renown with
+ * the two tops, the members who came (cut at six, the whole list is on the calendar's past day).
+ */
+export function nightBlockLines(n: OfflineReport['nights'][number], heroName: string): string[] {
+  const r = n.result;
+  const tops = nightTops(r, heroName);
+  const top = (t: { name: string; n: number } | null): string => (t ? `${t.name} (${thousands(t.n)})` : '—');
+  const lost = r.matches - r.wins;
+  const names = r.came.slice(0, CAME_SHOWN).map((c) => c.name).join(', ');
+  return [
+    `Soirée JcJ : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
+    `${plural(r.matches, 'match', 'matchs')} · ${plural(r.wins, 'victoire', 'victoires')}, ${plural(lost, 'défaite', 'défaites')}`,
+    `Honneur ${thousands(r.honor)} · ${plural(r.hks, 'victoire honorable', 'victoires honorables')} · ${plural(r.marks, 'marque', 'marques')}`,
+    `Renommée ${r.renown > 0 ? '+' : ''}${thousands(r.renown)} · Coups fatals : ${top(tops.kills)} · Bases : ${top(tops.bases)}`,
+    ...(r.came.length ? [`Présents (${r.came.length}) : ${names}${r.came.length > CAME_SHOWN ? '…' : ''}`] : []),
+  ];
+}
+
 /** The chat's one gold line about the absence. */
 export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   const kills = r.rares.reduce((s, x) => s + x.kills, 0);
@@ -153,6 +178,7 @@ export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
     r.quests ? plural(r.quests, 'quête', 'quêtes') : '',
     kills ? plural(kills, 'rare', 'rares') : '',
     r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
+    r.nights.length ? plural(r.nights.length, 'soirée JcJ', 'soirées JcJ') : '',
   ].filter(Boolean);
   const capped = r.capped ? ` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
   const lines = [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
@@ -200,6 +226,10 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
   if (r.leftQueue && r.dungeons.runs === 0) lines.push('<div class="omut">Tu as quitté la file d’attente : pas de donjon en ton absence.</div>');
+  for (const n of r.nights) {
+    const [head, ...rest] = nightBlockLines(n, g.player.name).map(esc);
+    lines.push(`<div class="onight"><b>${head}</b>${rest.map((l) => `<span>${l}</span>`).join('')}</div>`);
+  }
   const hl = r.highlights.length ? `<div class="h">Moments forts</div><div class="ohl">${r.highlights.map((s) => `<div>${segsHtml(s)}</div>`).join('')}</div>` : '';
   const capLine = r.capped ? `<div class="ocap">Rattrapage plafonné à ${capText} : ton aventure n’a continué que ${capText} sur les ${durationText(r.absent)} de ton absence.</div>` : '';
   const goals = nextGoals(g, thisWeek());
