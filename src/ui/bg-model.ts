@@ -93,6 +93,8 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
 export const bgProposalTitle = (name: string): string => `Ton champ de bataille est prêt !<br>${name}`;
 
 const sideName = (s: PvpSide): string => (s === 'alliance' ? "L'Alliance" : 'La Horde');
+/** « le drapeau de la Horde »: the flag of `s`'s side. */
+const flagOf = (s: PvpSide): string => (s === 'alliance' ? "le drapeau de l'Alliance" : 'le drapeau de la Horde');
 
 /** The chat line of a battleground event (the system tone), or null when it says nothing (a death, a wave). */
 export function bgChat(e: SimEvent, g: Game): string | null {
@@ -119,6 +121,14 @@ export function bgChat(e: SimEvent, g: Game): string | null {
       return `${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
     case 'bgDefended':
       return `${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
+    case 'bgFlagTaken':
+      return `${e.by} a pris ${flagOf(e.flag)} !`;
+    case 'bgFlagDropped':
+      return `${flagOf(e.flag)[0].toUpperCase()}${flagOf(e.flag).slice(1)} a été lâché par ${e.by} !`;
+    case 'bgFlagReturned':
+      return e.by ? `${e.by} a ramené ${flagOf(e.flag)} à sa base !` : `${flagOf(e.flag)[0].toUpperCase()}${flagOf(e.flag).slice(1)} est retourné à sa base.`;
+    case 'bgCapture':
+      return `${e.by} a capturé ${flagOf(e.flag)} !`;
     case 'bgNear':
       return `${sideName(e.side)} est proche de la victoire !`;
     case 'bgEnd':
@@ -153,24 +163,74 @@ export interface BgScoreLine {
   text: string;
 }
 
-/** The score lines of a match: the Alliance's then the Horde's, and during the preparation the gates' countdown (null once open). */
-export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: string | null } {
-  const win = CONFIG.bg.arathi.win;
+/** The longest carrier's name shown whole on a score line, in characters. */
+const FLAG_NAME = 12;
+
+/** The state of one side's own flag, for its score line. */
+function flagText(f: NonNullable<MatchView['flags']>[PvpSide]): string {
+  switch (f.state) {
+    case 'home':
+      return 'drapeau à la base';
+    case 'carried': {
+      const n = f.carrier ?? '';
+      return `drapeau pris par ${n.length > FLAG_NAME ? `${n.slice(0, FLAG_NAME - 1)}…` : n}`;
+    }
+    case 'dropped':
+      return `drapeau au sol ${fmtT(f.left)}`;
+    case 'back':
+      return `drapeau de retour dans ${fmtT(f.left)}`;
+  }
+}
+
+/**
+ * The score lines of a match: the Alliance's then the Horde's, during the preparation the gates' countdown (null once open), and
+ * `long` (a battleground with a cap, once its match passes `warsong.longMs`: the minutes left to the forced end).
+ */
+export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: string | null; long: string | null } {
+  const flags = view.flags;
+  const win = flags ? CONFIG.bg.warsong.win : CONFIG.bg.arathi.win;
   const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
+    if (flags) return { side, text: `Drapeaux : ${view.score[side]}/${win} · ${flagText(flags[side])}` };
     const held = view.bases.filter((b) => b.holder === side).length;
     return { side, text: `Bases : ${held}  Ressources : ${view.score[side]}/${win}` };
   });
-  return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}` };
+  const long = flags && view.open && !view.winner && view.time >= CONFIG.bg.warsong.longMs
+    ? `Match long : fin forcée dans ${Math.max(1, Math.ceil((CONFIG.bg.warsong.capMs - view.time) / 60_000))} min`
+    : null;
+  return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}`, long };
 }
 
-const placeNameOf = (view: MatchView, id: string): string => view.places.find((p) => p.id === id)?.name ?? id;
+const placeNameOf = (view: MatchView, id: string): string => {
+  const p = view.places.find((q) => q.id === id);
+  return p?.kind === 'mid' ? 'Le milieu' : (p?.name ?? id);
+};
+
+const foeOf = (s: PvpSide): PvpSide => (s === 'alliance' ? 'horde' : 'alliance');
+
+/** The side whose flag the hero carries (the enemy's), or null. */
+const heroCarries = (view: MatchView): PvpSide | null => {
+  const me = view.players.find((p) => p.me);
+  const foe = foeOf(view.hero);
+  return me && view.flags?.[foe].state === 'carried' && view.flags[foe].carrier === me.name ? foe : null;
+};
 
 /** The tracker's order line: the standing order, or the hero's own choice when there is none. */
 export function bgOrderLine(view: MatchView): string {
   const o = view.order;
-  if (!o) {
-    const me = view.players.find((p) => p.me);
-    return `Aucun ordre : ${me?.name ?? 'ton héros'} choisit seul`;
+  const me = view.players.find((p) => p.me);
+  if (!o) return `Aucun ordre : ${me?.name ?? 'ton héros'} choisit seul`;
+  if (view.flags && (o.place.startsWith('flag:') || o.place === 'mid')) {
+    if (o.place === 'mid') return 'Ordre : tenir le milieu';
+    const side = o.place.slice(5) as PvpSide;
+    const f = view.flags[side];
+    if (heroCarries(view)) return 'Ordre : ramener le drapeau';
+    if (f.state === 'dropped') return 'Ordre : ramasser le drapeau';
+    if (side !== view.hero) {
+      if (f.state === 'carried') return `Ordre : escorter ${f.carrier} (${flagOf(side).slice(3)})`;
+      return `Ordre : prendre ${flagOf(side)}`;
+    }
+    if (f.state === 'carried') return `Ordre : poursuivre ${f.carrier}`;
+    return `Ordre : défendre ${placeNameOf(view, `room:${side}`)}`;
   }
   return `Ordre : ${o.attack ? 'attaquer' : 'défendre'} ${placeNameOf(view, o.place)}`;
 }
@@ -180,6 +240,8 @@ export function bgHeroLine(view: MatchView): string {
   const me = view.players.find((p) => p.me);
   if (!me) return '';
   if (me.state === 'dead') return `Mort : résurrection dans ${fmtT(view.nextWave)}`;
+  const carried = heroCarries(view);
+  if (carried) return `Tu portes ${flagOf(carried)}`;
   if (me.state === 'prep' || !view.open) return `Préparation : ouverture dans ${fmtT(view.prepLeft)}`;
   if (me.state === 'walk' && me.to) return `En route vers ${placeNameOf(view, me.to)}`;
   const here = view.players.filter((p) => p.place === me.place && (p.state === 'idle' || p.state === 'fight'));
@@ -200,7 +262,12 @@ export function bgTrackerLines(view: MatchView, name: string): { title: string; 
 /** The picture's box in the window, in pixels. */
 export const BG_MAP_BOX = { w: 384, h: 278 } as const;
 /** The part of each battleground's picture the box shows: [left, top, right, bottom] as fractions of the picture (the bases and the two starts sit in it, or just outside: `bgMapPoint` clamps). */
-export const BG_MAP_CROP: Record<string, readonly [number, number, number, number]> = { 'bg:3': [0.22, 0.1, 0.78, 0.71] };
+export const BG_MAP_CROP: Record<string, readonly [number, number, number, number]> = {
+  'bg:3': [0.22, 0.1, 0.78, 0.71],
+  // Warsong Gulch: the two rooms sit far apart on the picture's height (0.113 and 0.929), so the box shows a little more than the
+  // picture (the dark ground shows past its edges), undistorted (width ÷ height 0.918), the rooms 34 px from the top and 58 from the bottom.
+  'bg:2': [-0.05, -0.036, 1.07, 1.184],
+};
 /** How far from the box's edge a point is kept, in pixels. */
 const MAP_EDGE = 8;
 

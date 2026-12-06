@@ -428,6 +428,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       case 'bgTaken':
       case 'bgDefended':
       case 'bgNear':
+      case 'bgFlagTaken':
+      case 'bgFlagDropped':
+      case 'bgFlagReturned':
+      case 'bgCapture':
       case 'bgEnd': {
         if (e.type === 'bgStart') bgPrepSaid = 2;
         if (e.type === 'bgStart') openBgMap(app);
