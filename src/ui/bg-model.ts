@@ -37,8 +37,8 @@ export const bgWaitText = (): string => {
 };
 
 /** « 20-29 »: the bracket the hero plays in. */
-export const bgBracketRange = (g: Game): string => {
-  const [lo, hi] = CONFIG.bg.brackets[bracketOf(g.player.level)]!;
+export const bgBracketRange = (g: Game, minLevel = 0): string => {
+  const [lo, hi] = CONFIG.bg.brackets[bracketOf(Math.max(g.player.level, minLevel))]!;
   return lo === hi ? `${lo}` : `${lo}-${hi}`;
 };
 
@@ -51,7 +51,7 @@ export function bgRows(g: Game): BgRow[] {
       name: b.name,
       levels: `niv. ${b.minLevel}-${b.maxLevel}`,
       teams: `${b.maxPlayers} contre ${b.maxPlayers}`,
-      sub: `tranche ${bgBracketRange(g)} · attente ${bgWaitText()}`,
+      sub: `tranche ${bgBracketRange(g, b.minLevel)} · attente ${bgWaitText()}`,
     }));
 }
 
@@ -104,7 +104,7 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
   const name = def?.name ?? q.bg;
   return {
     pill: name,
-    title: `${name} · tranche ${bgBracketRange(g)}`,
+    title: `${name} · tranche ${bgBracketRange(g, def?.minLevel ?? 0)}`,
     status: q.phase === 'prop' ? 'Proposition en cours…' : `En file · attente ${bgWaitText()}`,
   };
 }

@@ -18,11 +18,18 @@ const teams = (seed: number, level: number) => {
 
 describe('bracketOf', () => {
   it('maps a level to its bracket', () => {
-    expect([20, 29, 30, 49, 50, 59, 60].map(bracketOf)).toEqual([0, 0, 1, 2, 3, 3, 4]);
+    expect([10, 19, 20, 29, 30, 49, 50, 59, 60].map(bracketOf)).toEqual([0, 0, 1, 1, 2, 3, 4, 4, 5]);
   });
 });
 
 describe('rollTeams', () => {
+  it('rolls strangers of level 10-19 for a level 15 hero', () => {
+    const { t } = teams(5, 15);
+    for (const p of t.flat().filter((x) => x.slot !== undefined && x.name !== undefined && x.level !== 15)) {
+      expect(p.level).toBeGreaterThanOrEqual(10);
+      expect(p.level).toBeLessThanOrEqual(19);
+    }
+  });
   it('seats 15 a side, a healer on each, all names different', () => {
     for (let seed = 1; seed <= 30; seed++) {
       for (const level of [25, 60]) {

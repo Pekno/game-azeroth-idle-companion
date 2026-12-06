@@ -5,7 +5,7 @@
  * NOT re-read from the core's source on this branch. The numbers marked « invented » are departures of this game, each with
  * its reason in docs/sim/battlegrounds.md. A number is corrected in this one file.
  *
- * - `brackets` (Classic): the levels a match is played in, [from, to]; a hero plays in his own.
+ * - `brackets` (Classic): the levels a match is played in, [from, to]; a hero plays in his own. 10-19 is Warsong Gulch's first.
  * - `prepMs` (Classic): the preparation, the two sides held at their start before the gates open.
  * - `stepMs` (invented): the map's step; the fights seated advance on the game's own ticks.
  * - `waveMs` (Classic): the graveyards raise their dead together, every 30 s from the gates' opening.
@@ -17,6 +17,9 @@
  * - `stranger`: `healer` the odds a stranger heals; `levelWeight` [bottom, top] of a bracket (invented), rising linearly; `rankGs` the
  *   gear score a rank 14 adds at 60 (invented).
  * - `twink` (spec): at 20-49 a stranger slot, on both sides, is a twink at the bracket's top level and `gs` times a green doll's, by bracket's `share`.
+ * - The 10-19 twink share (0.15) reuses the 20-29 bracket's number (invented, reused).
+ * - `warsong`: `win`, `dropMs`, `respawnMs` (Classic, recalled from CMaNGOS `BattleGroundWS`, NOT re-read): captures to win, a dropped flag's life, the captured flag's return; `captureKills` (recalled, not re-read): kills' honor a capture pays;
+ *   `capMs` (invented): the match's safety cap, 2 h, more captures wins, equal is a draw; `longMs` (invented): the UI's « long match » cue; `nearWin`, `escorts`, `defenders` (invented): the score warning, the escorts and defenders the picks want.
  * - `queue.waitMs` (invented): the wait, uniform [least, most], game time; `proposalMs` (invented): the proposal's length, that of this game's dungeon proposal (`CONFIG.queue.proposalMs`), not Classic's invitation.
  * - `deserterMs` (Classic): 15 min without queueing for a battleground after leaving one.
  * - `honor` (spec): every `everyScore` resources of a side pay the hero a kill's honor; a victim killed again in the match pays `sameVictimK` of the last.
@@ -30,7 +33,7 @@
  *   resources wins; `nearWin` (the spec's reading, not re-read from the core): the score at which `bgNear` warns that a side is close; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
  */
 export const bg = {
-  brackets: [[20, 29], [30, 39], [40, 49], [50, 59], [60, 60]] as ReadonlyArray<readonly [number, number]>,
+  brackets: [[10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 60]] as ReadonlyArray<readonly [number, number]>,
   prepMs: 120_000,
   stepMs: 1000,
   waveMs: 30_000,
@@ -39,13 +42,14 @@ export const bg = {
   travel: { roadK: 1.2, footYdS: 7, mount: [[40, 1.6], [60, 2]] as ReadonlyArray<readonly [number, number]> },
   pick: { everyMs: 15_000 },
   stranger: { healer: 0.2, levelWeight: [1, 4] as readonly [number, number], rankGs: 0.05 },
-  twink: { gs: 2, share: [0.15, 0.1, 0.05, 0, 0] as readonly number[] },
+  twink: { gs: 2, share: [0.15, 0.15, 0.1, 0.05, 0, 0] as readonly number[] },
   queue: { waitMs: [60_000, 300_000] as readonly [number, number], proposalMs: 12_000 },
   deserterMs: 900_000,
   honor: { everyScore: 330, sameVictimK: 0.9 },
   marks: { win: 3, loss: 1 },
   rep: { arathi: { everyScore: 200, value: 10 }, capture: 35 },
   officers: { 'faction:509': 'zone:45', 'faction:510': 'zone:45' } as Readonly<Record<string, string>>,
+  warsong: { win: 3, nearWin: 2, dropMs: 10_000, respawnMs: 23_000, capMs: 7_200_000, longMs: 1_800_000, captureKills: 2, escorts: 2, defenders: 3 },
   arathi: {
     captureMs: 10_000,
     contestMs: 60_000,
