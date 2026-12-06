@@ -49,3 +49,11 @@ export function scorePaid(g: Game, match: Match): void {
     g.touch('save', 'honor');
   }
 }
+
+/** A flag captured by the hero's side (Warsong Gulch): `warsong.captureKills` kills' honor of his level (recalled, not re-read from the core). */
+export function capturePaid(g: Game, match: Match): void {
+  const pts = killHonor(g.player.level, g.player.level, 0, 1) * CONFIG.bg.warsong.captureKills;
+  g.player.honor.points += pts;
+  match.honorPts += pts;
+  g.touch('save', 'honor');
+}

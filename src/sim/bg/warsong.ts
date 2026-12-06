@@ -1,7 +1,9 @@
 import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { startsOf, withGraveyards } from './map.ts';
+import { capturePaid } from './honor.ts';
+import { startsOf, travelMs, withGraveyards } from './map.ts';
+import { captureRep } from './rewards.ts';
 import type { BgFlag, BgPlace, BgPlayer, BgRules, Match } from './types.ts';
 
 /*
@@ -85,6 +87,29 @@ function groundStep(g: Game, match: Match, side: PvpSide): void {
   if (foe) take(g, match, side, foe);
 }
 
+/** The place `p` should go to (the spec's four rules, in order): the own flag, an escort, the room, the enemy's flag. */
+function good(match: Match, p: BgPlayer): string {
+  const me = p.team, foe = other(me);
+  const own = match.flags![me], theirs = match.flags![foe];
+  const places = match.places;
+  const at = (id: string) => places.find((x) => x.id === id)!;
+  // 1. Take back the own flag: carried by the enemy, or on the ground and reached before it goes home.
+  if (own.state === 'carried') return `flag:${me}`;
+  if (own.state === 'dropped' && travelMs(at(p.place), at(own.place), p.level) < own.left) return `flag:${me}`;
+  const mates = match.players.filter((o) => o !== p && o.team === me && o.state !== 'dead');
+  // 2. Escort his side's carrier: a healer whenever his side carries, others while fewer than `escorts` aim at him.
+  if (theirs.state === 'carried' && theirs.carrier !== p.name) {
+    const escorts = mates.filter((o) => o.target === `flag:${foe}` && o.name !== theirs.carrier).length;
+    if (p.role === 'heal' || escorts < W.escorts) return `flag:${foe}`;
+  }
+  // 3. Defend the own room while fewer than `defenders` of his side stand in or walk to it.
+  const room = roomId(me);
+  const guarding = mates.filter((o) => (o.state === 'walk' ? (o.path[o.path.length - 1] ?? o.to) === room : o.place === room)).length;
+  if (guarding < W.defenders) return room;
+  // 4. Go for the enemy's flag.
+  return `flag:${foe}`;
+}
+
 export const warsong: BgRules = {
   places,
   route(_match, from, to) {
@@ -146,11 +171,18 @@ export const warsong: BgRules = {
       g.emit({ type: 'bgNear', bg: match.def.id, side: s });
     }
   },
-  goodMove: (_match, p) => `flag:${other(p.team)}`,
+  goodMove: good,
   feats: ['captures', 'returns'],
-  paid() {},
-  canOrder: () => null,
-  orderDone: () => false,
+  paid(g, match) {
+    // Each capture of the hero's side, once: the flag's reputation and two kills' honor (`match.bonus` counts the ones paid).
+    while (match.score[match.hero] > match.bonus) {
+      match.bonus++;
+      captureRep(g, match);
+      capturePaid(g, match);
+    }
+  },
+  canOrder: (_match, aim) => (aim === 'flag:alliance' || aim === 'flag:horde' ? { attack: aim === `flag:${other(_match.hero)}` } : aim === 'mid' ? { attack: false } : null),
+  orderDone: () => false, // an order stays until cancelled or replaced
   winner(match) {
     const [a, h] = [match.score.alliance, match.score.horde];
     if (a >= W.win || h >= W.win) return a > h ? 'alliance' : h > a ? 'horde' : 'draw';
