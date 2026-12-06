@@ -1572,6 +1572,11 @@ export interface ClimbSeed {
   xp: Array<{ quest: number; kill: number; dungeon: number }>;
   /** By bracket: quests completed, quests given up, the given-up ones by objective kind, and the quests put off (no room in the bag, or no gold for the cost). */
   quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number }>;
+  /**
+   * By bracket (the quest log, 2026-12-06): the seconds played in the zone, the sum of the log's size each of them (the average is sum / sec), its peak, the giver steps that did something, the quests handed in,
+   * the kills that paid a quest and the kills that paid two or more.
+   */
+  log: Array<{ sec: number; sum: number; peak: number; hubs: number; handedIn: number; credited: number; shared: number }>;
   /** By bracket: the outings that ended (the way home began) and those of them that walked home, the Hearthstone being on its cooldown (v121). */
   homes: Array<{ outings: number; walks: number }>;
   /** By bracket, at the end of it: the zones of the bracket with a quest left that opened within it, and those quests. */
@@ -1650,6 +1655,8 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, honor: 0, fightS: 0, ghostS: 0 }));
   const xp: ClimbSeed['xp'] = BRACKETS.map(() => ({ quest: 0, kill: 0, dungeon: 0 }));
   const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0 }));
+  const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
+  let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
   const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0 }));
   const left: ClimbSeed['left'] = BRACKETS.map(() => undefined);
   const runs = BRACKETS.map(() => 0);
@@ -1746,6 +1753,15 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       const task = g.zone.task;
       if (task) lastObj = task.plan.goals.find((x) => !(x.kind === 'bring' && x.via === 'given'))?.kind ?? 'deliver';
       const z = g.zone;
+      // The quest log: its size each second in the zone, and what its tally gained (the zone's state is new after a flight: a lower count starts again).
+      const lg = logs[bi];
+      if (g.mode === 'zone') {
+        lg.sec++;
+        lg.sum += z.log.length;
+        lg.peak = Math.max(lg.peak, z.log.length);
+      }
+      for (const key of ['hubs', 'handedIn', 'credited', 'shared'] as const) lg[key] += z.tally[key] >= tally[key] ? z.tally[key] - tally[key] : z.tally[key];
+      tally = { ...z.tally };
       if (z.fight?.pvp && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die')) pv.fightS++;
       if (z.phase === 'dead' && z.fight?.pvp) pv.ghostS++;
     }
@@ -1789,7 +1805,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // The bracket the climb ended in (60 reached, or the cap): its quests left too.
   const last = bracket(g.player.level);
   if (!left[last]) left[last] = questsLeftIn(g, BRACKETS[last][0], BRACKETS[last][1]);
-  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, homes, left, runs, stuck, brokeNights };
+  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, log: logs, homes, left, runs, stuck, brokeNights };
 }
 
 /**
@@ -1842,6 +1858,7 @@ export function climbAgg(seeds: ClimbSeed[]) {
     side: seeds.map((x) => x.side),
     xp: seeds.map((x) => x.xp),
     quests: seeds.map((x) => x.quests),
+    log: seeds.map((x) => x.log),
     homes: seeds.map((x) => x.homes),
     left: seeds.map((x) => x.left),
     runs: seeds.map((x) => x.runs),

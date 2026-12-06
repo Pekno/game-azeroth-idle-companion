@@ -337,7 +337,12 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
       const kinds = [...new Set(r.quests.flatMap((q) => Object.keys(q[bi].gaveUpBy)))].sort();
       const walks = r.homes.flatMap((x) => (x[bi].outings > 0 ? [x[bi].walks / x[bi].outings] : []));
       const putOff = r.quests.map((q) => q[bi].putOff);
-      out.line(`  ${`${a}-${b}`.padEnd(6)} ${questShare.length ? pct(avg(questShare)) : '—'} · ${questsH.length ? n(avg(questsH)) : '—'}/h · ${n(avg(gaveUp))} given up${kinds.length ? ` (${kinds.map((k) => `${k} ${n(avg(r.quests.map((q) => q[bi].gaveUpBy[k] ?? 0)))}`).join(', ')})` : ''} · ${n(avg(putOff))} put off · ${walks.length ? pct(avg(walks)) : '—'} walk home${r === dj ? ` · ${dungeonShare.length ? pct(avg(dungeonShare)) : '—'} · ${runsH.length ? n(avg(runsH)) : '—'}/h` : ''}`);
+      // The quest log: its average and peak size, the quests handed in per giver step that did something, the share of the kills that paid two or more quests.
+      const logAvg = r.log.flatMap((l) => (l[bi].sec > 0 ? [l[bi].sum / l[bi].sec] : []));
+      const logPeak = r.log.flatMap((l) => (l[bi].sec > 0 ? [l[bi].peak] : []));
+      const handedPerHub = r.log.flatMap((l) => (l[bi].hubs > 0 ? [l[bi].handedIn / l[bi].hubs] : []));
+      const sharedKills = r.log.flatMap((l) => (l[bi].credited > 0 ? [l[bi].shared / l[bi].credited] : []));
+      out.line(`  ${`${a}-${b}`.padEnd(6)} ${questShare.length ? pct(avg(questShare)) : '—'} · ${questsH.length ? n(avg(questsH)) : '—'}/h · ${n(avg(gaveUp))} given up${kinds.length ? ` (${kinds.map((k) => `${k} ${n(avg(r.quests.map((q) => q[bi].gaveUpBy[k] ?? 0)))}`).join(', ')})` : ''} · ${n(avg(putOff))} put off · ${walks.length ? pct(avg(walks)) : '—'} walk home · log ${logAvg.length ? n(avg(logAvg)) : '—'} (peak ${logPeak.length ? n(avg(logPeak)) : '—'}) · ${handedPerHub.length ? n(avg(handedPerHub)) : '—'} handed in a giver step · ${sharedKills.length ? pct(avg(sharedKills)) : '—'} of the paying kills pay 2+${r === dj ? ` · ${dungeonShare.length ? pct(avg(dungeonShare)) : '—'} · ${runsH.length ? n(avg(runsH)) : '—'}/h` : ''}`);
       out.group('Quests by bracket', () => out.row({ kind: 'level', id: `${a}-${b}`, label: `Levels ${a}-${b}` }, () => {
         const k = `${p}.bracket.${a}-${b}`;
         out.metric(`${k}.questXpShare`, `Levels ${a}-${b}: share of the XP that quests gave (${what})`, questShare.length ? questShare : NaN, { unit: 'share', col: 'XP from quests' });
@@ -347,6 +352,11 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.putOff`, `Levels ${a}-${b}: quests put off, no room in the bag or no gold for their cost (${what})`, r.quests.map((q) => q[bi].putOff), { unit: 'quests', col: 'put off' });
         // The way home (v121): the share of the bracket's outings that ended on foot, the Hearthstone being on its hour's cooldown.
         out.metric(`${k}.walksHome`, `Levels ${a}-${b}: share of the outings that walked home, the Hearthstone on its cooldown (${what})`, walks.length ? walks : NaN, { unit: 'share', col: 'walk home' });
+        // The quest log (2026-12-06): how full it is, what a giver step hands in, and the kills that pay several quests at once.
+        out.metric(`${k}.logAvg`, `Levels ${a}-${b}: quests held in the log, average over the time in the zone (${what})`, logAvg.length ? logAvg : NaN, { unit: 'quests', col: 'log size' });
+        out.metric(`${k}.logPeak`, `Levels ${a}-${b}: quests held in the log, peak (${what})`, logPeak.length ? logPeak : NaN, { unit: 'quests', col: 'log peak' });
+        out.metric(`${k}.handedPerHub`, `Levels ${a}-${b}: quests handed in per giver step that did something (${what})`, handedPerHub.length ? handedPerHub : NaN, { unit: 'quests', col: 'handed in/giver step' });
+        out.metric(`${k}.sharedKills`, `Levels ${a}-${b}: share of the kills that paid a quest that paid two or more (${what})`, sharedKills.length ? sharedKills : NaN, { unit: 'share', col: 'kills paying 2+ quests' });
         if (r === dj) {
           out.metric(`${k}.dungeonXpShare`, `Levels ${a}-${b}: share of the XP that dungeon runs gave (${what})`, dungeonShare.length ? dungeonShare : NaN, { unit: 'share', col: 'XP from runs' });
           out.metric(`${k}.runsH`, `Levels ${a}-${b}: dungeon runs finished per hour (${what})`, runsH.length ? runsH : NaN, { unit: 'runs/h', col: 'runs/h' });
