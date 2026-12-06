@@ -2,6 +2,7 @@ import { CONFIG } from '../config.ts';
 import { nightOf } from '../calendar.ts';
 import type { Game } from '../game.ts';
 import type { CalendarEvent, NightResult } from '../types.ts';
+import type { Match } from './types.ts';
 import { bgLeave, bgQueue, bgQueueBlock } from './queue.ts';
 
 /*
@@ -51,4 +52,48 @@ export function stopNight(g: Game): boolean {
   if (g.bgQueue?.night === ev.id) bgLeave(g);
   g.touch('save', 'guild');
   return true;
+}
+
+/**
+ * A match of the night ended: it is added to the event's result. Only reads what the match paid (honor, Marks and renown are
+ * paid by the same code as a hand-queued match); `came` is the hero's guildmates of his team, added up by name across the matches.
+ */
+export function nightResult(g: Game, ev: CalendarEvent, match: Match, paid: { won: boolean; marks: number; renown: number }): void {
+  const r = resultOf(ev);
+  r.matches++;
+  if (paid.won) r.wins++;
+  r.honor += Math.round(match.honorPts);
+  r.hks += match.honorKills;
+  r.marks += paid.marks;
+  r.renown += Math.max(0, paid.renown);
+  delete r.block;
+  const me = match.players.find((p) => p.me);
+  if (me) {
+    r.me.kills += me.kills;
+    r.me.bases += me.assaults + me.defends;
+  }
+  for (const p of match.players) {
+    if (!p.guild || p.me || p.team !== match.hero || !g.member(p.name)) continue;
+    let row = r.came.find((c) => c.name === p.name);
+    if (!row) {
+      if (r.came.length >= CONFIG.calendar.cameMax) continue;
+      row = { name: p.name, kills: 0, bases: 0 };
+      r.came.push(row);
+    }
+    row.kills += p.kills;
+    row.bases += p.assaults + p.defends;
+  }
+  if (g.away) r.away = true;
+  g.touch('save', 'guild');
+}
+
+/** The two names of the report: the most killing blows and the most bases among the hero and those who came; null for a zero. Ties go to the first by name. */
+export function nightTops(result: NightResult, heroName: string): { kills: { name: string; n: number } | null; bases: { name: string; n: number } | null } {
+  const rows = [{ name: heroName, kills: result.me.kills, bases: result.me.bases }, ...result.came].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const top = (f: 'kills' | 'bases') => {
+    let best: { name: string; n: number } | null = null;
+    for (const r of rows) if (r[f] > 0 && (!best || r[f] > best.n)) best = { name: r.name, n: r[f] };
+    return best;
+  };
+  return { kills: top('kills'), bases: top('bases') };
 }
