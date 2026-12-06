@@ -79,6 +79,8 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   await expect(lfg).toBeVisible();
   await lfg.locator('.cat[data-c="bg"]').click();
   await expect(lfg).toContainText('Arathi Basin');
+  // Warsong Gulch (#242) is the first row; this test plays Arathi Basin.
+  await lfg.locator('.bgr', { hasText: 'Arathi Basin' }).click();
   await expect(lfg.locator('#find')).toContainText('Rejoindre la file');
   await page.mouse.move(5, 5);
   await shoot(page, '1-tab');
