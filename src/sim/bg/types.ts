@@ -104,6 +104,19 @@ export interface BgBase {
   aloneBy: PvpSide | null;
 }
 
+/** A flag's state in a match (Warsong Gulch; a battleground with no flag has none). `home`: on its stand; `carried` by an enemy player; `dropped` where its carrier fell; `back`: just captured, off its stand until it respawns. */
+export interface BgFlag {
+  state: 'home' | 'carried' | 'dropped' | 'back';
+  /** The carrier's name while `carried`, else null. */
+  carrier: string | null;
+  /** The place it stands at: its room, or while dropped where it fell (while carried, the last place its carrier stood at). */
+  place: string;
+  /** Ms left of the drop (`dropped`) or of the respawn (`back`); 0 otherwise. */
+  left: number;
+  /** The carrier's deaths when he took it: a death since means he fell (the wave may have raised him within the same step). */
+  deaths: number;
+}
+
 /** A match under way. Its own stream: a match never advances the game's (`Game.rng.zone`…). */
 export interface Match {
   def: BattlegroundDef;
@@ -122,7 +135,9 @@ export interface Match {
   bases: Record<string, BgBase>;
   /** Ms accumulated towards the next score tick, by side (the rules' own clock). */
   ticks: Record<PvpSide, number>;
-  /** Resources by side. */
+  /** Each side's flag (the rules' `setup` sets them); null for a battleground with none. */
+  flags: Record<PvpSide, BgFlag> | null;
+  /** Resources by side (a battleground's captures count as its score). */
   score: Record<PvpSide, number>;
   /** The side the hero is on. */
   hero: PvpSide;
@@ -212,5 +227,7 @@ export interface MatchView {
     /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */
     rise: string | null;
   }>;
+  /** Each side's flag and where it is drawn (the room's, the carrier's, the drop's); null when the battleground has none. */
+  flags: Record<PvpSide, { state: BgFlag['state']; carrier: string | null; place: string; left: number; pos: [number, number] }> | null;
   bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
 }
