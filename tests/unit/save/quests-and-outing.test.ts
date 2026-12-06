@@ -162,3 +162,58 @@ describe('the posture in effect and a fallen demon (2026-11-16, no version bump)
     expect(petOf(back)).toMatchObject({ hp: 100 });
   });
 });
+
+describe('the quest log and the player\'s choices (2026-12-06, no version bump)', () => {
+  const CAP = CONFIG.zone.quest.logMax;
+  const hero = () => new Game({ content: CONTENT, seed: 1, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), zone: 'zone:12', level: 8 } });
+  const entry = (quest: number) => ({ quest, name: `Q${quest}`, got: [0], tries: 0, ready: false });
+
+  it('questChoice: skip and take for whole open entries, the done ones forgotten, junk dropped, missing is none', () => {
+    expect(DEFAULTS.questChoice).toEqual({});
+    const s = sanitizeV4({ ...DEFAULTS, questsDone: [5], questChoice: { 3: 'skip', 4: 'take', 5: 'skip', 6: 'maybe', x: 'skip', 0: 'take', 1e9: 'skip' } }, DEFAULTS);
+    expect(s.questChoice).toEqual({ 3: 'skip', 4: 'take' });
+    expect(sanitizeV4({ ...DEFAULTS, questChoice: [1, 2] }, DEFAULTS).questChoice).toEqual({});
+    const g = new Game({ content: CONTENT, seed: 1, save: s });
+    expect(g.player.questChoice).toEqual({ 3: 'skip', 4: 'take' });
+    expect(JSON.parse(JSON.stringify(toSave(g.player))).questChoice).toEqual({ 3: 'skip', 4: 'take' });
+  });
+
+  it('the outing keeps the whole log and the active quest; entries are whole, once each, at most the log\'s size', () => {
+    const g = hero();
+    const out = outingSave(g);
+    const raw = { ...out, log: [entry(100), entry(100), { ...entry(101), done: true }, { quest: 0, name: 'x' }, { quest: 7.5, name: 'y' }, ...Array.from({ length: CAP + 5 }, (_, i) => entry(200 + i))], active: 1 };
+    const s = sanitizeV4({ ...toSave(g.player), outing: raw }, DEFAULTS).outing!;
+    expect(s.log).toHaveLength(CAP);
+    expect(s.log.slice(0, 2).map((e) => [e.quest, !!e.done])).toEqual([[100, false], [101, true]]);
+    expect(s.active).toBe(1);
+    expect(sanitizeV4({ ...toSave(g.player), outing: { ...raw, active: CAP } }, DEFAULTS).outing!.active).toBeUndefined();
+    expect(sanitizeV4({ ...toSave(g.player), outing: { ...raw, log: 'x', active: 0 } }, DEFAULTS).outing!.log).toEqual([]);
+  });
+
+  it('an older save\'s single task loads as a log of one, the quest being worked; a task with no plan is none', () => {
+    const g = hero();
+    const out = outingSave(g);
+    const old = (task: unknown) => {
+      const o: Record<string, unknown> = { ...out, plans: [{ name: 'Goldtooth', quest: 87 }], track: [{ kind: 'quest', plan: 0 }, { kind: 'objective', plan: 0 }, { kind: 'fight' }], at: 2, task };
+      delete o.log;
+      delete o.active;
+      return sanitizeV4({ ...toSave(g.player), outing: o }, DEFAULTS).outing!;
+    };
+    const one = old({ plan: 0, got: [1, 2], tries: 1, turns: 4, ready: true, done: true });
+    expect(one.log).toEqual([{ quest: 87, name: 'Goldtooth', got: [1, 2], tries: 1, turns: 4, ready: true, done: true }]);
+    expect(one.active).toBe(0);
+    expect(old(null).log).toEqual([]);
+    expect(old({ plan: 9 }).log).toEqual([]);
+  });
+
+  it('a reload gives the log back in the world: counts shared with questGot, a lost or renamed quest dropped', () => {
+    const g = hero();
+    const goldtooth = g.zoneDef().quests.find((q) => q.name === 'Goldtooth')!;
+    const out = outingSave(g);
+    const raw = { ...out, log: [{ quest: 87, name: 'Goldtooth', got: [3], tries: 1, turns: 2, ready: true }, entry(99_999_999), { quest: 87, name: 'Renamed', got: [0], tries: 0, ready: false }, { quest: 66, name: 'Not its name', got: [0], tries: 0, ready: false }], active: 0 };
+    const back = new Game({ content: CONTENT, seed: 2, save: sanitizeV4({ ...toSave(g.player), outing: raw }, DEFAULTS) });
+    expect(goldtooth.id).toBe('quest:87');
+    expect(back.zone.log.map((t) => [t.plan.quest, t.zone, t.got])).toEqual([[87, 'zone:12', [3]]]);
+    expect(back.player.questGot[87]).toBe(back.zone.log[0].got);
+  });
+});
