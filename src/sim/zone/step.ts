@@ -20,7 +20,7 @@ import { stepWaitMs, roadK } from '../mount.ts';
 import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
-import { endOuting, finishObjective, hubStart, logWork } from './log.ts';
+import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
@@ -105,7 +105,8 @@ export function nextStep(g: Game): void {
   if (node.kind === 'node') return startNode(g, node);
   if (node.kind === 'quest') return hubStart(g);
   if (node.kind !== 'objective') return startEvent(g, node.kind);
-  // The quest this step works: the first of the zone's log not met yet (a log with none leaves the step with nothing to do).
+  // The quest this step works: the easiest of the zone's log not met yet (a log with none leaves the step with nothing to do).
+  logExpire(g);
   const t = logWork(g);
   if (!t) {
     z.task = null;

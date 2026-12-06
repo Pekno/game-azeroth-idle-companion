@@ -325,7 +325,7 @@ function paceOnly(out: Out): Out {
 function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
   const arms: Array<[prefix: string, what: string, r: ClimbResult]> = [['climb', 'simulated climb', sim], ...(dj ? ([['climb.dungeons', 'simulated climb that queues for dungeons', dj]] as Array<[string, string, ClimbResult]>) : [])];
   for (const [p, what, r] of arms) {
-    out.line(`Quests in the ${what}, by bracket: share of the XP from quests · quests an hour · given up · put off · outings that walk home${dj && r === dj ? ' · share of the XP from dungeon runs · runs an hour' : ''}`);
+    out.line(`Quests in the ${what}, by bracket: share of the XP from quests · quests an hour · given up · put off · deaths an hour · outings that walk home${dj && r === dj ? ' · share of the XP from dungeon runs · runs an hour' : ''}`);
     for (const [bi, [a, b]] of BRACKETS.entries()) {
       const hours = r.pvp.map((x) => x[bi].min / 60);
       const share = (pick: (x: ClimbResult['xp'][number][number]) => number) => r.xp.flatMap((x) => (x[bi].quest + x[bi].kill + x[bi].dungeon > 0 ? [pick(x[bi]) / (x[bi].quest + x[bi].kill + x[bi].dungeon)] : []));
@@ -337,12 +337,13 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
       const kinds = [...new Set(r.quests.flatMap((q) => Object.keys(q[bi].gaveUpBy)))].sort();
       const walks = r.homes.flatMap((x) => (x[bi].outings > 0 ? [x[bi].walks / x[bi].outings] : []));
       const putOff = r.quests.map((q) => q[bi].putOff);
+      const deathsH = r.quests.flatMap((q, k) => (hours[k] > 0 ? [q[bi].deaths / hours[k]] : []));
       // The quest log: its average and peak size, the quests handed in per giver step that did something, the share of the kills that paid two or more quests.
       const logAvg = r.log.flatMap((l) => (l[bi].sec > 0 ? [l[bi].sum / l[bi].sec] : []));
       const logPeak = r.log.flatMap((l) => (l[bi].sec > 0 ? [l[bi].peak] : []));
       const handedPerHub = r.log.flatMap((l) => (l[bi].hubs > 0 ? [l[bi].handedIn / l[bi].hubs] : []));
       const sharedKills = r.log.flatMap((l) => (l[bi].credited > 0 ? [l[bi].shared / l[bi].credited] : []));
-      out.line(`  ${`${a}-${b}`.padEnd(6)} ${questShare.length ? pct(avg(questShare)) : '—'} · ${questsH.length ? n(avg(questsH)) : '—'}/h · ${n(avg(gaveUp))} given up${kinds.length ? ` (${kinds.map((k) => `${k} ${n(avg(r.quests.map((q) => q[bi].gaveUpBy[k] ?? 0)))}`).join(', ')})` : ''} · ${n(avg(putOff))} put off · ${walks.length ? pct(avg(walks)) : '—'} walk home · log ${logAvg.length ? n(avg(logAvg)) : '—'} (peak ${logPeak.length ? n(avg(logPeak)) : '—'}) · ${handedPerHub.length ? n(avg(handedPerHub)) : '—'} handed in a giver step · ${sharedKills.length ? pct(avg(sharedKills)) : '—'} of the paying kills pay 2+${r === dj ? ` · ${dungeonShare.length ? pct(avg(dungeonShare)) : '—'} · ${runsH.length ? n(avg(runsH)) : '—'}/h` : ''}`);
+      out.line(`  ${`${a}-${b}`.padEnd(6)} ${questShare.length ? pct(avg(questShare)) : '—'} · ${questsH.length ? n(avg(questsH)) : '—'}/h · ${n(avg(gaveUp))} given up${kinds.length ? ` (${kinds.map((k) => `${k} ${n(avg(r.quests.map((q) => q[bi].gaveUpBy[k] ?? 0)))}`).join(', ')})` : ''} · ${n(avg(putOff))} put off · ${deathsH.length ? n(avg(deathsH)) : '—'} deaths/h · ${walks.length ? pct(avg(walks)) : '—'} walk home · log ${logAvg.length ? n(avg(logAvg)) : '—'} (peak ${logPeak.length ? n(avg(logPeak)) : '—'}) · ${handedPerHub.length ? n(avg(handedPerHub)) : '—'} handed in a giver step · ${sharedKills.length ? pct(avg(sharedKills)) : '—'} of the paying kills pay 2+${r === dj ? ` · ${dungeonShare.length ? pct(avg(dungeonShare)) : '—'} · ${runsH.length ? n(avg(runsH)) : '—'}/h` : ''}`);
       out.group('Quests by bracket', () => out.row({ kind: 'level', id: `${a}-${b}`, label: `Levels ${a}-${b}` }, () => {
         const k = `${p}.bracket.${a}-${b}`;
         out.metric(`${k}.questXpShare`, `Levels ${a}-${b}: share of the XP that quests gave (${what})`, questShare.length ? questShare : NaN, { unit: 'share', col: 'XP from quests' });
@@ -350,6 +351,7 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.gaveUp`, `Levels ${a}-${b}: quests given up (${what})`, gaveUp, { unit: 'quests', col: 'given up' });
         for (const kind of kinds) out.metric(`${k}.gaveUp.${kind}`, `Levels ${a}-${b}: quests given up, objective ${kind} (${what})`, r.quests.map((q) => q[bi].gaveUpBy[kind] ?? 0), { unit: 'quests', col: `given up: ${kind}` });
         out.metric(`${k}.putOff`, `Levels ${a}-${b}: quests put off, no room in the bag or no gold for their cost (${what})`, r.quests.map((q) => q[bi].putOff), { unit: 'quests', col: 'put off' });
+        out.metric(`${k}.deathsH`, `Levels ${a}-${b}: the hero's deaths per hour, every fight (${what})`, deathsH.length ? deathsH : NaN, { unit: 'deaths/h', col: 'deaths/h' });
         // The way home (v121): the share of the bracket's outings that ended on foot, the Hearthstone being on its hour's cooldown.
         out.metric(`${k}.walksHome`, `Levels ${a}-${b}: share of the outings that walked home, the Hearthstone on its cooldown (${what})`, walks.length ? walks : NaN, { unit: 'share', col: 'walk home' });
         // The quest log (2026-12-06): how full it is, what a giver step hands in, and the kills that pay several quests at once.

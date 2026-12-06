@@ -5,7 +5,9 @@ import type { Game } from '../game.ts';
 import { questDone as questIsDone, questById, questEntry, questFits, questGrey, questLogged, questZone, questsReady } from '../quests.ts';
 import { giveUpItems } from '../quest-items.ts';
 import { groupedFor, questGroupEnd } from '../quest-group.ts';
-import { deliverOnly, nextLine, planQuest, questItemsSaid, startTurnIn } from './quests.ts';
+import { zoneLevel } from '../levels.ts';
+import { deliverOnly, giveUp, nextLine, planQuest, putOffTask, questItemsSaid, startTurnIn } from './quests.ts';
+import { questTargets, skullFoe } from './mobs.ts';
 import { startEvent } from './events.ts';
 import { afterStep, markStep, stepDone } from './step.ts';
 import { startInn } from './inn.ts';
@@ -42,16 +44,57 @@ export function logDrop(g: Game, t: ZoneTask): void {
   g.touch('tracker', 'save');
 }
 
+/** The level a quest of the log counts at: its own, else its zone's band held to the hero (the one the quest's colour is read by). */
+const taskLevel = (g: Game, t: ZoneTask): number => {
+  if (t.plan.level !== undefined) return t.plan.level;
+  const zd = zoneById(g.content, t.zone);
+  return zd ? zoneLevel(g.player.level, zd) : g.player.level;
+};
+
 /**
- * The quest the objective step now works, or null: the one already being worked while it is valid, else the first of the zone's log not done
- * yet, in log order (the one a group was called in for first). It changes nothing in the game (the road's forecast asks it before the step begins).
+ * What is left of the quest is all skulls for the hero (every monster it hunts, `skullFoe`): the pull would be one it can't beat. Not a quest a group was
+ * called in for, nor one whose next line is not a kill or a loot, nor one with no target up (that one waits, `noTarget`).
+ */
+export function skulled(g: Game, t: ZoneTask): boolean {
+  if (t.ambush || groupedFor(g, t.plan.quest)) return false;
+  const i = nextLine(g, t);
+  const kind = i < 0 ? '' : t.plan.goals[i].kind;
+  if (kind !== 'kill' && kind !== 'loot') return false;
+  const hunt = questTargets(g, t);
+  return hunt.length > 0 && !hunt.some((m) => !skullFoe(g, m));
+}
+
+/** A quest of the log that the hero can do something about here and now: it is of the zone, and met (to hand in) or not skulled. */
+export const logWorkable = (g: Game, t: ZoneTask): boolean => here(g, t) && (t.done || !skulled(g, t));
+
+/**
+ * The quest the objective step now works, or null. A quest a group was called in for goes first; else the one already being worked while it is
+ * valid; else the easiest for the hero: the lowest quest level among the zone's log not met yet, the log's order breaking a tie. A quest whose
+ * every target is a skull is passed over while another can be worked (the step puts it off only when nothing else is left). It changes nothing in
+ * the game (the road's forecast asks it before the step begins).
  */
 export function logWork(g: Game): ZoneTask | null {
   const z = g.zone;
-  const cur = z.task;
-  if (cur && !cur.done && z.log.includes(cur) && here(g, cur)) return cur;
   const open = z.log.filter((t) => !t.done && here(g, t));
-  return open.find((t) => groupedFor(g, t.plan.quest)) ?? open[0] ?? null;
+  if (!open.length) return null;
+  const grouped = open.find((t) => groupedFor(g, t.plan.quest));
+  if (grouped) return grouped;
+  const cur = z.task;
+  const fair = open.filter((t) => !skulled(g, t));
+  if (cur && fair.includes(cur)) return cur;
+  if (!fair.length) return cur && open.includes(cur) ? cur : open[0];
+  let best = fair[0];
+  let bestLevel = taskLevel(g, best);
+  for (const t of fair) {
+    const l = taskLevel(g, t);
+    if (l < bestLevel) [best, bestLevel] = [t, l];
+  }
+  return best;
+}
+
+/** A quest of the zone past CONFIG.zone.quest.maxTurns leaves the log whether or not it is worked next: given up (a quest met is ready already). */
+export function logExpire(g: Game): void {
+  for (const t of [...g.zone.log]) if (!t.done && here(g, t) && t.turns >= Z.quest.maxTurns) giveUp(g, t, 'cela dure trop longtemps');
 }
 
 /** A quest's objective is met: it is ready, and waits in the log to be handed in. */
@@ -90,14 +133,28 @@ export function finishObjective(g: Game, t: ZoneTask, stood = 0): void {
  * hold and this visit didn't offer yet; null when none.
  */
 export function nextOffer(g: Game, hub: OutingNode | undefined): QuestPlan | null {
-  if (!hub || logFull(g)) return null;
+  if (!hub) return null;
   const zd = g.zoneDef();
   const ready = questsReady(g, zd);
   const held = (def: QuestDef, entry: number): boolean => questLogged(g, entry) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
   const own = hub.plan;
-  if (own && !held(own.def, own.quest) && (own.quest < 0 || ready.some((q) => questEntry(q) === own.quest))) return own;
-  for (const q of ready) if (!held(q, questEntry(q))) return planQuest(g, q, zd);
-  return null;
+  const pick = own && !held(own.def, own.quest) && (own.quest < 0 || ready.some((q) => questEntry(q) === own.quest)) ? own : null;
+  const def = pick ? null : ready.find((q) => !held(q, questEntry(q)));
+  if (!pick && !def) return null;
+  // A full log of quests that can't be worked here doesn't shut out one that can: the oldest of the other zones' is put off to make room.
+  if (logFull(g) && !logMakeRoom(g)) return null;
+  return pick ?? planQuest(g, def!, zd);
+}
+
+/**
+ * A giver has a quest to offer and the log is full: the oldest quest of another zone, not met and with no group called in for it, is put off (its
+ * progress kept, offered again when the hero is back in its zone) to make room. False when every quest held is of this zone or met.
+ */
+function logMakeRoom(g: Game): boolean {
+  const t = g.zone.log.find((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest));
+  if (!t) return false;
+  putOffTask(g, t, 'le journal est plein');
+  return true;
 }
 
 /**

@@ -1570,8 +1570,8 @@ export interface ClimbSeed {
   side: string;
   /** By bracket: the XP points that came from a quest's turn-in, from the zone's kills and other sources, and from a dungeon run. */
   xp: Array<{ quest: number; kill: number; dungeon: number }>;
-  /** By bracket: quests completed, quests given up, the given-up ones by objective kind, and the quests put off (no room in the bag, or no gold for the cost). */
-  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number }>;
+  /** By bracket: quests completed, quests given up, the given-up ones by objective kind, the quests put off (no room in the bag, no gold for the cost, a skull) and the hero's deaths (stat `deaths`, every fight). */
+  quests: Array<{ done: number; gaveUp: number; gaveUpBy: Record<string, number>; putOff: number; deaths: number }>;
   /**
    * By bracket (the quest log, 2026-12-06): the seconds played in the zone, the sum of the log's size each of them (the average is sum / sec), its peak, the giver steps that did something, the quests handed in,
    * the kills that paid a quest and the kills that paid two or more.
@@ -1654,7 +1654,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   let brokeNights = 0;
   const pvp: PvpBracket[] = BRACKETS.map(() => ({ min: 0, fights: 0, wins: 0, deaths: 0, hk: 0, honor: 0, fightS: 0, ghostS: 0 }));
   const xp: ClimbSeed['xp'] = BRACKETS.map(() => ({ quest: 0, kill: 0, dungeon: 0 }));
-  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0 }));
+  const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
   const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0 }));
@@ -1729,7 +1729,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     // One second at a time: the time in a PvP fight, and in the ghost run a PvP death caused, is read off the phase.
     for (let k = 0; k < 5; k++) {
       const [q0, u0, r0, x0, inRun0] = [statOf(g, 'questsDone'), statOf(g, 'questsGivenUp'), statOf(g, 'dungeonsDone'), totalXp(g.player.level, g.player.xp), g.mode !== 'zone'];
-      const [po0, h0, wh0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome')];
+      const [po0, h0, wh0, de0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths')];
       simulate(g, 1000, pilot);
       // The XP of the second goes to the quest turned in during it, else to a dungeon run, else to the zone's kills (a kill and a turn-in
       // in the same second count as the quest's: a second is short against a quest's reward).
@@ -1745,6 +1745,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
         quests[bi].gaveUpBy[lastObj] = (quests[bi].gaveUpBy[lastObj] ?? 0) + gave;
       }
       quests[bi].putOff += statOf(g, 'questsPutOff') - po0;
+      quests[bi].deaths += statOf(g, 'deaths') - de0;
       // The way home of an outing: the stone cast (stat `hearths`) or the walk, the stone being on its cooldown (stat `walksHome`).
       const walked = statOf(g, 'walksHome') - wh0;
       homes[bi].walks += walked;

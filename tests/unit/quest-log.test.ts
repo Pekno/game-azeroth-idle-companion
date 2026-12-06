@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
-import { holdTask, killPlan, normalMob, onlyQuest, questNamed, taskOf } from './helpers/quests.ts';
+import { holdTask, killDef, killPlan, normalMob, onlyQuest, questNamed, taskOf } from './helpers/quests.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { questChoiceV4 } from '../../src/save/sanitize/quests.ts';
 import type { SaveV4 } from '../../src/save/schema.ts';
@@ -13,6 +13,9 @@ import { takeBlock } from '../../src/sim/quest-items.ts';
 import { questEntry, questGrey, questWanted, questsAnyReady, questsReady } from '../../src/sim/quests.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import type { ClassId } from '../../src/sim/types.ts';
+import { eliteMob } from './helpers/quests.ts';
+import { logExpire, logWork, logWorkable, skulled } from '../../src/sim/zone/log.ts';
+import { suggestZone } from '../../src/sim/zone.ts';
 import { giveUp, logFull, logReady, nextOffer, planQuest, type OutingNode, type ZoneTask } from '../../src/sim/zone.ts';
 
 /*
@@ -90,9 +93,9 @@ describe('rule 2: a giver offers every open quest the log does not hold', () => 
     expect(g.zone.log.map((t) => t.plan.quest)).toEqual(offered.filter((e) => !g.player.questsLater.includes(e)));
   });
 
-  it('stops when the log is full: the cap counts the quests of every zone', () => {
+  it("stops when the log is full of the zone's own quests", () => {
     const g = hero(3, 8);
-    for (let i = 0; i < MAX; i++) killTask(g, `Essai ${i}`, 1, i % 2 ? { zone: WESTFALL } : {});
+    for (let i = 0; i < MAX; i++) killTask(g, `Essai ${i}`);
     expect(logFull(g)).toBe(true);
     expect(nextOffer(g, { kind: 'quest' })).toBeNull();
     lay(g, [{ kind: 'quest' }, ...fights(2)]);
@@ -453,5 +456,121 @@ describe('the save', () => {
     const s = sanitizeV4({ ...toSave(g.player), outing: old }, defaultSave(CONTENT)).outing!;
     expect(s.log).toEqual([expect.objectContaining({ quest: plan.quest, name: plan.name, got: [1], tries: 1, ready: true })]);
     expect(s.active).toBe(0);
+  });
+});
+
+describe('the order an objective step works the log in (2026-12-06, the fix of the first run)', () => {
+  /** A made-up kill quest at `level`, in the log (not the one being worked), of the zone's normal mob or its elite. */
+  const leveled = (g: Game, name: string, level: number, mob = normalMob(g.zoneDef())): ZoneTask => holdTask(g, taskOf(planQuest(g, { ...killDef(mob, 3, name), level }), [], { ready: false }), false);
+  /** A mage of `level` in a green doll: the Elwynn elite is a skull for them at 2. */
+  const mage = (seed: number, level: number): Game => hero(seed, level, ELWYNN, 'Mage', { equipment: dollOf(CONTENT, 'Mage', level, 'green') });
+
+  it('works the quest of the lowest level first, the log order breaking a tie', () => {
+    const g = hero(11, 8);
+    const a = leveled(g, 'Neuf', 9);
+    const b = leveled(g, 'Trois', 3);
+    const c = leveled(g, 'Trois bis', 3);
+    expect(logWork(g)).toBe(b);
+    g.zone.log.splice(g.zone.log.indexOf(b), 1);
+    expect(logWork(g)).toBe(c);
+    g.zone.log.splice(g.zone.log.indexOf(c), 1);
+    expect(logWork(g)).toBe(a);
+  });
+
+  it('keeps the quest being worked while it is valid, even if an easier one comes', () => {
+    const g = hero(12, 8);
+    const hard = leveled(g, 'Dur', 11);
+    g.zone.task = hard;
+    leveled(g, 'Facile', 2);
+    expect(logWork(g)).toBe(hard);
+    g.zone.task = null;
+    expect(logWork(g)!.plan.name).toBe('Facile');
+  });
+
+  it('passes over a quest whose every target is a skull while another can be worked, and works it when nothing else is left', () => {
+    const g = mage(13, 2);
+    const elite = leveled(g, 'Elite', 1, eliteMob(g.zoneDef()));
+    const fair = leveled(g, 'Juste', 6);
+    expect(skulled(g, elite)).toBe(true);
+    expect(skulled(g, fair)).toBe(false);
+    expect(logWorkable(g, elite)).toBe(false);
+    expect(logWorkable(g, fair)).toBe(true);
+    expect(logWork(g)).toBe(fair);
+    g.zone.task = elite;
+    expect(logWork(g)).toBe(fair);
+    g.zone.log.splice(g.zone.log.indexOf(fair), 1);
+    g.zone.task = null;
+    expect(logWork(g)).toBe(elite);
+  });
+
+  it('an objective step with a skull quest first and a fair one after works the fair one and does not put the skull off', () => {
+    const g = mage(14, 2);
+    const elite = leveled(g, 'Elite', 1, eliteMob(g.zoneDef()));
+    const fair = leveled(g, 'Juste', 6);
+    lay(g, [{ kind: 'objective' }, ...fights(3)]);
+    runUntil(g, () => g.zone.task !== null || g.zone.outing >= 1, MIN, { quests: 'now', loot: 'take' });
+    expect(g.zone.task).toBe(fair);
+    expect(g.zone.log).toContain(elite);
+    expect(g.player.questsLater).toEqual([]);
+  });
+
+  it('a quest past its turns leaves the log when the next objective step begins, given up, whichever quest the step works', () => {
+    const g = hero(15, 8);
+    const worn = leveled(g, 'Usée', 9);
+    worn.turns = CONFIG.zone.quest.maxTurns;
+    const easy = leveled(g, 'Facile', 2);
+    const before = g.zone.quests;
+    logExpire(g);
+    expect(g.zone.log).toEqual([easy]);
+    expect(g.player.questsGiven).toEqual([]); // (a made-up quest has no entry: nothing to remember)
+    expect(g.zone.quests).toBe(before);
+    // ... and through the step itself.
+    const g2 = hero(16, 8);
+    const w2 = leveled(g2, 'Usée', 9);
+    w2.turns = CONFIG.zone.quest.maxTurns;
+    const e2 = leveled(g2, 'Facile', 2);
+    lay(g2, [{ kind: 'objective' }, ...fights(2)]);
+    runUntil(g2, () => g2.zone.task !== null || g2.zone.outing >= 1, MIN);
+    expect(g2.zone.log).not.toContain(w2);
+    expect(g2.zone.log).toContain(e2);
+  });
+
+  it('a full log of the other zones quests does not shut out a workable one: the oldest is put off to make room', () => {
+    const g = hero(17, 8);
+    const first = killTask(g, 'Essai 0', 1, { zone: WESTFALL });
+    for (let i = 1; i < MAX; i++) killTask(g, `Essai ${i}`, 1, { zone: WESTFALL });
+    expect(logFull(g)).toBe(true);
+    const plan = nextOffer(g, { kind: 'quest' });
+    expect(plan).not.toBeNull();
+    expect(g.zone.log).toHaveLength(MAX - 1);
+    expect(g.zone.log).not.toContain(first);
+    lay(g, [{ kind: 'quest' }, ...fights(2)]);
+    runUntil(g, () => g.zone.outing >= 1 && g.zone.phase !== 'event', 3 * MIN);
+    expect(g.zone.log.length).toBeLessThanOrEqual(MAX);
+    expect(g.zone.log.some((t) => t.zone === ELWYNN)).toBe(true);
+    expect(g.zone.log.some((t) => t.zone === WESTFALL)).toBe(true);
+  });
+
+  it('a log full of the zones own quests, or of met ones, is never emptied to make room', () => {
+    const g = hero(18, 8);
+    for (let i = 0; i < MAX; i++) killTask(g, `Essai ${i}`, 1, i % 2 ? { zone: WESTFALL, done: true } : {});
+    expect(nextOffer(g, { kind: 'quest' })).toBeNull();
+    expect(g.zone.log).toHaveLength(MAX);
+  });
+});
+
+describe('the zone logic with a dry zone (2026-12-06, the stuck seed of the first fix)', () => {
+  it('a geared zone with no quest left is not where suggestZone keeps the hero while another zone of the band has quests', () => {
+    // An empty doll: only the lower bands (middle at or under 20) are within the gear's reach, so the one the hero is in is the only geared zone.
+    const g = hero(23, 22, 'zone:44', 'Guerrier', { equipment: {} });
+    const zd = g.zoneDef();
+    expect(questsReady(g, zd).length).toBeGreaterThan(0);
+    expect(suggestZone(g).id).toBe('zone:44');
+    // Its quests all done: dry; the hero is sent where a quest waits, the easier ground first.
+    g.player.questsDone = [...g.player.questsDone, ...zd.quests.map(questEntry)].sort((x, y) => x - y);
+    expect(questsReady(g, zd)).toEqual([]);
+    const next = suggestZone(g);
+    expect(next.id).not.toBe('zone:44');
+    expect(questsReady(g, next).length).toBeGreaterThan(0);
   });
 });

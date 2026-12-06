@@ -15,6 +15,7 @@ import { petHeal } from '../pet.ts';
 import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
+import { logWorkable } from './log.ts';
 import { hearthLeftMs, flightMarksOf, landed } from './trip.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
@@ -218,7 +219,7 @@ export function autoTravelTo(g: Game): string | null {
   // Within the band with a quest ready here, nobody sets off: the zone that suits them isn't asked. It lists the quests of
   // every zone of the band, and this runs every tick of a walk (the balance climb spent 90 % of its time there, issue #170).
   // (A quest of the log that is of this zone, met or not, keeps them here: it is worked and handed in here, 2026-12-06.)
-  const ready = !over && (questsAnyReady(g, zd) || g.zone.log.some((t) => t.zone === zd.id));
+  const ready = !over && (questsAnyReady(g, zd) || g.zone.log.some((t) => t.zone === zd.id && logWorkable(g, t)));
   if (ready) return null;
   // Dry here and within the band: they leave only for another zone of the band, not the other side's, with a quest ready. When
   // there is none, suggestZone's answer can't send them anywhere: it isn't asked.
