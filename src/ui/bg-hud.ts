@@ -20,10 +20,11 @@ export function renderBgScore(app: App): void {
   let html = '';
   if (night) html += `<div class="bgsl night"><span>${esc(night)}</span> <button class="btn" id="nightstop">Arrêter la soirée</button></div>`;
   if (inMatch) {
-    const { lines, prep } = bgScoreLines(matchView(g.match!));
+    const { lines, prep, long } = bgScoreLines(matchView(g.match!));
     html +=
       lines.map((l) => `<div class="bgsl ${l.side}">${pvpIcon(l.side, 12)} ${esc(l.text)}</div>`).join('') +
-      (prep ? `<div class="bgsl prep">${esc(prep)}</div>` : '');
+      (prep ? `<div class="bgsl prep">${esc(prep)}</div>` : '') +
+      (long ? `<div class="bgsl prep">${esc(long)}</div>` : '');
   }
   if (html !== last) {
     el.innerHTML = html;

@@ -37,6 +37,7 @@ describe('the backdrop of a match', () => {
       expect(() => floraOf(zone), zone).not.toThrow();
     }
     expect(Object.keys(BG_SCENE)).toContain('bg:3');
+    expect(BG_SCENE['bg:2']).toBe('zone:331');
   });
 });
 
