@@ -6,6 +6,7 @@ import { leaveQueue } from '../queue.ts';
 import { newSeed, Rng } from '../rng.ts';
 import { createMatch } from './engine.ts';
 import { bgEnd } from './hero.ts';
+import { resultOf, stopNight } from './night.ts';
 import { bracketOf, rollTeams, type GuildSeat } from './roster.ts';
 import { RULES } from './rules.ts';
 import type { GuildMember } from '../types.ts';
@@ -26,6 +27,8 @@ export interface BgQueueState {
   phase: 'wait' | 'prop';
   pt: number;
   accepted: boolean;
+  /** The calendar night that queued (sim/bg/night.ts): its proposal is accepted by itself and its match carries the id. */
+  night?: number;
 }
 
 /** Why the hero cannot queue for `bg` now, or null. */
@@ -69,6 +72,7 @@ export function bgAccept(g: Game): boolean {
 /** The command: the hero leaves the match he is in, a deserter: the match is lost, the honor of his kills kept, the 15 min left running. */
 export function bgQuit(g: Game): boolean {
   if (!g.match || g.mode !== 'bg') return false;
+  stopNight(g);
   bgEnd(g, g.match, true);
   return true;
 }
@@ -97,14 +101,23 @@ export function startMatch(g: Game, bg: string): void {
   g.zone.invite = null;
   g.zone.offer = null;
   leaveQueue(g, null);
+  const night = g.bgQueue?.night;
   g.bgQueue = null;
   const seats = guildSeats(g, def.maxPlayers);
   const seed = newSeed(g.rng.bg);
   const teams = rollTeams(g, new Rng(seed).fork(), def, seats);
   g.match = createMatch(g, def, RULES[bg]!, seed, teams);
+  if (night !== undefined) {
+    g.match.night = night;
+    const ev = g.player.calendar.events.find((e) => e.id === night);
+    if (ev) {
+      ev.done = true;
+      delete resultOf(ev).block;
+    }
+  }
   g.player.bg.deserterMs = B.deserterMs;
   g.mode = 'bg';
-  g.emit({ type: 'bgStart', bg });
+  g.emit({ type: 'bgStart', bg, ...(night !== undefined ? { night } : {}) });
   g.touch('bg', 'queue', 'save', 'hud', 'tracker', 'party', 'guild');
 }
 
@@ -117,7 +130,7 @@ export function bgQueueStep(g: Game, dt: number): void {
     if (q.left > 0 || !free(g)) return;
     q.phase = 'prop';
     q.pt = 0;
-    q.accepted = g.settings.autoAccept;
+    q.accepted = g.settings.autoAccept || q.night !== undefined;
     g.emit({ type: 'bgProposal', bg: q.bg, auto: q.accepted });
     g.touch('bg');
   } else q.pt += dt;

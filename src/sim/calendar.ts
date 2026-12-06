@@ -1,6 +1,7 @@
 import type { BattlegroundDef, RaidDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
+import { bgLeave } from './bg/queue.ts';
 import { bracketOf } from './bg/roster.ts';
 import { RULES } from './bg/rules.ts';
 import { memberMind, paceOf } from './guild.ts';
@@ -244,6 +245,8 @@ export function calendarClock(g: Game): void {
     const raid = raidOf(g, e.raidId);
     return !!raid && !lockedOut(g, raid, e.weekId);
   });
+  // No match starts after the window: a night's queue still waiting goes with it (a match under way plays to its end).
+  if (g.bgQueue?.night !== undefined && g.bgQueue.night !== live?.id) bgLeave(g);
   const was = g.night;
   if (!live) {
     if (was) { g.night = null; g.touch('guild'); }

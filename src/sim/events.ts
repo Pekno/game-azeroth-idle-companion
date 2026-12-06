@@ -84,7 +84,7 @@ export type SimEvent =
   /** A subzone of the zone was discovered (sim/explore.ts). */
   | { type: 'discover'; zone: string; area: string }
   /** A battleground match began (sim/bg/): the hero is in its preparation. */
-  | { type: 'bgStart'; bg: string }
+  | { type: 'bgStart'; bg: string; night?: number }
   /** The battleground's wait is over: a proposal stands (`auto`: accepted by the setting). */
   | { type: 'bgProposal'; bg: string; auto: boolean }
   /** The proposal was left (`expired: false`) or ran out (`true`); no deserter. */
@@ -104,7 +104,7 @@ export type SimEvent =
   /** A side's score first reached `arathi.nearWin`. */
   | { type: 'bgNear'; bg: string; side: PvpSide }
   /** The match is over (`quit`: the hero left it; `score`: the hero's side and the other's). */
-  | { type: 'bgEnd'; bg: string; won: boolean; quit: boolean; score: [number, number]; view: MatchView };
+  | { type: 'bgEnd'; bg: string; night?: number; won: boolean; quit: boolean; score: [number, number]; view: MatchView };
 
 /**
  * Coarse "this part of the state changed" flags, so views re-render only what moved. `talents`: the hero's talent ranks (or the spec
