@@ -199,6 +199,7 @@ Every number is invented (Classic Era has no calendar), and judgment calls for t
 - **Window 3 h**: a Classic raid night's length. **Lead 10 min**: the time the invites take.
 - **Budget by tag** (`nolife` 4, `tryhard` 3, `casual` 1, else 1 / 2 / 3 by pace): how many nights a week a member gives, so a second event of the week fills less than the first.
 - **Sign chance 0.4 + loyalty / 150, at most 0.95**: 0.8 at loyalty 60, so ≈ 31 of 40 sign, against ≈ 24 online at a random time (≈ 60 %). Loyalty rewards the guild's care; no mastery in it (skill is not attendance).
+- **Battleground nights (#245, invented)**: the mind's factor on the sign chance (`mind.base` 0.5: a battleground night × min(1, 0.5 + s), a raid night × min(1, 1.5 − s), s = 0 PvE, 0.5 hybrid, 1 PvP), at most 3 nights played past the 8 h cap (`awayNights`), 10 s the bar a night's catch-up is read against (`awayBarMs`), 40 guildmates kept in a result (`cameMax`).
 - Recorded by the `calendar` block (`unplanned`, `planned`, `second`), read against `raid:full` and `raid:half`; not tuned.
 
 ## The racials (`config/racials.ts`, issue #5)
