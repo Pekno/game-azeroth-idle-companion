@@ -92,8 +92,8 @@ export interface UiState {
   guildProf: string | null;
   /** The raid night whose prompt was answered (« Lancer le raid » or « Plus tard »), null at boot: the prompt shows once per event and session. */
   nightAsked: number | null;
-  /** The creation form's three values (the raid's id, « hh:mm », weekly): kept across re-renders so the expected sign-ups stay live. */
-  calForm: { raid: string; hour: string; repeat: boolean };
+  /** The creation form's values (the kind, the raid's id, the battleground's id, « hh:mm », weekly): kept across re-renders so the expected sign-ups stay live. */
+  calForm: { kind: 'raid' | 'bg'; raid: string; bg: string; hour: string; repeat: boolean };
   /** The roster's sort (a click on a column header: ui/guild.ts), null for the roster's own order. */
   guildSort: GuildSort | null;
   /** Contact or applicant picked in the guild's « Recrutement » tab (by name). */

@@ -49,3 +49,7 @@
 .calpane .rline{display:block;white-space:normal}
 .calpane .rline.dr{display:flex}
 .calpane .calpin .calfoot{margin-top:4px}
+
+/* A battleground night's report: « Présents » is a list of four rows with its own scroll, so the pane keeps its action rows in view. */
+.calpane .calcame{max-height:68px;overflow-y:auto;padding:0 6px;font-size:12px;line-height:17px;color:#fff}
+.calpane .calcame div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
