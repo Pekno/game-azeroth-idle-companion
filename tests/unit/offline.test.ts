@@ -768,4 +768,58 @@ describe('a battleground night in absence', () => {
     expect(r.wins).toBe(0);
     expect(r.renown).toBe(0);
   });
+
+  describe('the nights after the cap', () => {
+    const day = 24 * H;
+    const plan = (g: Game, at: number): void => {
+      expect(g.dispatch({ type: 'planEvent', kind: 'bg', bg: BG, at, tz: 0, repeat: false })).toBe(true);
+    };
+
+    it('a 30 h absence plays the night at hour 20, the played time staying the cap', () => {
+      const g = nightGame(60, 5, since + 20 * H);
+      const r = catchUp(g, 30 * H, { since, dungeonShare: 0, capMs: 2 * H })!;
+      expect(r.capped).toBe(true);
+      expect(r.played).toBe(2 * H);
+      expect(r.nights).toHaveLength(1);
+      expect(r.nights[0]!.result.matches).toBeGreaterThanOrEqual(1);
+      expect(r.nights[0]!.result.away).toBe(true);
+      expect(r.missed).toEqual([]);
+      expect(g.away).toBe(false);
+    }, 120_000);
+
+    it('four nights past the cap: three are played, the fourth is missed', () => {
+      const g = nightGame(60, 5, since + 2 * H);
+      for (let k = 1; k < 4; k++) plan(g, since + 2 * H + k * day);
+      const run = beginCatchUp(g, 3 * day + 6 * H, { since, dungeonShare: 0, capMs: H })!;
+      const seen: string[] = [];
+      while (!playCatchUp(run, 60_000)) if (run.nightNow) seen.push(`${run.nightNow.i}/${run.nightNow.n}`);
+      expect(run.phase).toBe('nights');
+      expect(run.nightNow).toBeNull();
+      expect(new Set(seen)).toEqual(new Set(['1/3', '2/3', '3/3']));
+      const r = endCatchUp(run);
+      expect(r.nights).toHaveLength(CONFIG.calendar.awayNights);
+      expect(r.missed).toHaveLength(1);
+      expect(r.missed[0]).toMatchObject({ kind: 'bg', at: since + 2 * H + 3 * day });
+    }, 240_000);
+
+    it('an absence ending inside a window leaves the event done, not stopped, the window still open', () => {
+      const g = nightGame(60, 5, since + 4 * H);
+      const r = catchUp(g, 5 * H, { since, dungeonShare: 0, capMs: H })!;
+      const ev = g.player.calendar.events[0]!;
+      expect(r.nights).toHaveLength(1);
+      expect(ev.done).toBe(true);
+      expect(ev.missed).toBeFalsy();
+      expect(ev.result?.stopped).toBeFalsy();
+      expect(g.clock).toBe(since + 5 * H);
+      expect(g.mode).toBe('zone');
+    }, 120_000);
+
+    it('without the absence\'s start there is no nights phase', () => {
+      const g = nightGame(60, 5, since + 20 * H);
+      const run = beginCatchUp(g, 30 * H, { dungeonShare: 0, capMs: H })!;
+      playCatchUp(run);
+      expect(run.phase).toBe('road');
+      endCatchUp(run);
+    }, 120_000);
+  });
 });
