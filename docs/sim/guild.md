@@ -150,3 +150,7 @@ Part of the simulation's docs (docs/sim.md).
 
 `presence()` keeps online the seated (`seatedNames`) and the busy; beside them it keeps the members of the night's set (`g.night.names`, `sim/calendar.ts`): the members signed up for the event whose window is open (`g.night` is null with no event, so a headless run, whose `g.clock` is 0, plays tick for tick as before).
 No random stream is drawn: the set is a pure function of the roster and the event (`docs/sim/endgame.md`, « The guild calendar »).
+
+## No rank gear for a member
+
+The PvP quartermaster's goods (#243, `docs/sim/honor.md`) are the hero's alone: his rank pays for them. `equipMember` (`guild.ts`) refuses any item whose `itemRank` is above 0 with the red line « Cet objet est lié à ton grade. », and a member buys nothing at the Town. A member's gear score stays what it was, a stand-in for his own gear.

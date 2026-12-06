@@ -99,6 +99,16 @@ describe('townLayout', () => {
     expect(L.perchX2).toBeLessThan(L.perchX);
     expect(L.perch.top).toBeLessThan(FEET);
   });
+
+  it('stands the quartermaster east of the emissary, with no building of his own, and the flight master clear of him', () => {
+    expect(SPOT_ORDER.indexOf('quartermaster')).toBe(SPOT_ORDER.indexOf('emissary') + 1);
+    expect(TOWN_PIECES as readonly string[]).not.toContain('quartermaster');
+    for (const style of Object.keys(INFO).map((k) => k.split('.')[0]).filter((s, i, a) => a.indexOf(s) === i)) {
+      const S = townLayout(style);
+      expect(S.spots.quartermaster - S.spots.emissary, style).toBe(44);
+      expect(S.spots.flight - S.spots.quartermaster, style).toBeGreaterThanOrEqual(40);
+    }
+  });
 });
 
 describe('the banners’ marks', () => {

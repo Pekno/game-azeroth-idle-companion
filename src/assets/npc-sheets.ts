@@ -17,6 +17,8 @@ export const NPC_ROLES = [
   'registrar',
   /** The Town's emissary (the zones' factions: reputation). */
   'emissary',
+  /** The Town's PvP quartermaster, the side's officer (the battlegrounds' rewards: the Intendant tab). */
+  'quartermaster',
   /** The Town's stable master (the mounts). */
   'stableMaster',
   /** The Town's flight master (the flights). */
@@ -34,7 +36,7 @@ export type NpcRole = (typeof NPC_ROLES)[number];
 
 /** How many outfits a role has: the quest giver's three, one for the others. */
 export const NPC_VARIANTS: Record<NpcRole, number> = {
-  innkeeper: 1, blacksmith: 1, registrar: 1, emissary: 1, stableMaster: 1, flightMaster: 1, questGiver: 3, escortee: 1,
+  innkeeper: 1, blacksmith: 1, registrar: 1, emissary: 1, quartermaster: 1, stableMaster: 1, flightMaster: 1, questGiver: 3, escortee: 1,
   professionTrainer: 1, merchant: 1,
 };
 

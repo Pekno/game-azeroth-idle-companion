@@ -785,7 +785,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         if (game.mode === 'zone') {
           // The street stays at the training dummy while its fight runs, whatever page the window shows.
           // (The quartermaster has no spot in the street yet: his tab picks nobody.)
-          view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab === 'quartermaster' ? null : ui.townTab) : null;
+          view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab) : null;
           drawZone(sc, game, now, view);
         }
         else if (game.mode === 'bg') {

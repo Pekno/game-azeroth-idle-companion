@@ -26,6 +26,17 @@ export const OUTFITS: Record<NpcRole, Outfit[]> = {
     alliance: { 19: 15198 /* Knight's Colors: the Tabard of Stormwind (11364) has no appearance in the client */ },
     horde: { 19: 15199 /* Stone Guard's Herald */ },
   }],
+  // An officer of the side's army, the PvP quartermaster (`--outfit-of` read the dump's rank-gear vendors: Captain Dirgehammer 12777 of the Champions' Hall,
+  // Captain O'Neal 12782, Sergeant Ba'sha 12799 of the Hall of Legends; most of their pieces show a display no item of the client wears, so the kit is
+  // theirs where an item shows it, completed by the rank gear the quartermasters sell, which the client has an appearance for).
+  // Common: Dirgehammer's breastplate, belt, sword and kite shield, O'Neal's leggings and boots.
+  quartermaster: [{
+    equipment: { 5: 10118 /* Ornate Breastplate */, 6: 8088 /* Platemail Belt */, 7: 10244 /* Heavy Lamellar Leggings */, 8: 17688 /* Jungle Boots */, 16: 5305 /* Monster - Sword, Broadsword Silver Hilt */, 17: 1984 /* Monster - Shield, Kite Metal */ },
+    // The Alliance's rank plate (Knight-Captain's and Knight-Lieutenant's), under Samuel Hawke's (15127) tabard.
+    alliance: { 5: 23300 /* Knight-Captain's Plate Hauberk */, 7: 23301 /* Knight-Captain's Plate Leggings */, 8: 23287 /* Knight-Lieutenant's Plate Greaves */, 10: 23286 /* Knight-Lieutenant's Plate Gauntlets */, 19: 20132 /* Arathor Battle Tabard */ },
+    // The Horde's (Legionnaire's and Blood Guard's), Sergeant Ba'sha's girdle and axe, Rutherford Twing's (15126) tabard.
+    horde: { 5: 22872 /* Legionnaire's Plate Hauberk */, 6: 15480 /* War Torn Girdle */, 7: 22873 /* Legionnaire's Plate Leggings */, 8: 22858 /* Blood Guard's Plate Greaves */, 10: 22868 /* Blood Guard's Plate Gauntlets */, 16: 10612 /* Monster - Axe, Horde Badass 02 */, 17: 0, 19: 20131 /* Battle Tabard of the Defilers */ },
+  }],
   stableMaster: [{
     equipment: { 3: 15116 /* Rigid Shoulders */, 5: 3585 /* Camouflaged Tunic */, 6: 15110 /* Rigid Belt */, 7: 798 /* Rough Leather Pants */, 8: 796 /* Rough Leather Boots */, 16: 3362 /* Monster - Item, Broom */ },
   }],

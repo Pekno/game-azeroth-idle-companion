@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { watchErrors, boot, dawnSave, inZone, setSpeed, onStage, SHOTS, thoriumSave } from './playthrough/fixture.ts';
+import { CONFIG } from '../../src/sim/config.ts';
 
 test('the Argent Dawn’s emissary: its recipes, the turn-ins, the Naxxramas door and the goods, in that order, and the tab scrolls', async ({ page }) => {
   test.setTimeout(240_000);
@@ -105,5 +106,41 @@ test('the Thorium Brotherhood’s emissary: more than twenty rows, and the page 
   await page.screenshot({ path: `${SHOTS}/13-emissary-thorium-end.png` });
   await body.evaluate((e) => (e.scrollTop = 0));
   await page.screenshot({ path: `${SHOTS}/13-emissary-thorium.png` });
+  expect(errors).toEqual([]);
+});
+
+test('the Arathi Highlands’ emissary ends on « Champs de bataille »: the League of Arathor’s goods by standing, one bought (#243)', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = watchErrors(page);
+  // A level-60 human warrior in the Arathi Highlands, Honored with the League of Arathor (the zone has no faction of its own for the Alliance).
+  await boot(page, { 'groupe-aleatoire-v4': { v: 4, name: 'Highlander', race: 'humain', gender: 'm', cls: 'Guerrier', level: 60, xp: 0.2, zone: 'zone:45', savedAt: Date.now(), gold: 5_000_000, reputations: { 'faction:509': CONFIG.reputation.ranks[3]!.min + 100 } } });
+  await inZone(page);
+  await setSpeed(page, 8);
+  await page.evaluate(() => ((g) => { g.player.hearthCd = 0; return g.dispatch({ type: 'hearth' }); })((window as any).__ga.game));
+  const shop = page.locator('#wTown');
+  await expect(shop).toBeVisible({ timeout: 120_000 });
+  await setSpeed(page, 1);
+  await shop.locator('.ftabs .ftab[data-tab="emissary"]').click();
+  const panel = shop.locator('.qscroll.tbody .mpanel');
+  const sections = await panel.locator('.tsec').allTextContents();
+  expect(sections[sections.length - 1]).toBe('Champs de bataille');
+  expect(await panel.locator('[data-act="buyBgGood"]').count()).toBeGreaterThan(3);
+  // A good above the standing is greyed and says so on its row.
+  await expect(panel.locator('.rrow .rwhy', { hasText: /^Il faut être/ }).first()).toBeAttached();
+  await panel.locator('.tsec', { hasText: 'Champs de bataille' }).scrollIntoViewIfNeeded();
+  await onStage(page);
+  for (const [w, label] of [[1280, '1152'], [1680, '1512']] as const) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(300);
+    await page.mouse.move(5, 5);
+    await page.screenshot({ path: `${SHOTS}/13-emissary-battlegrounds-${label}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.waitForTimeout(300);
+  const open = panel.locator('[data-act="buyBgGood"]:not([disabled])').first();
+  const item = (await open.getAttribute('data-item'))!;
+  await open.click();
+  await expect(page.locator('#chat')).toContainText('à l’émissaire');
+  expect(await page.evaluate((id) => ((g) => [...g.player.bag, ...Object.values(g.player.equipment)].some((i: any) => i?.id === id))((window as any).__ga.game), item)).toBe(true);
   expect(errors).toEqual([]);
 });

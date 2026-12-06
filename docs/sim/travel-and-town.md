@@ -69,3 +69,9 @@ Part of the simulation's docs (docs/sim.md).
   a flight's landing rolls the new zone's own outing.
 
 - The goods vendor refuses a Unique item the hero already holds, bag and worn, and clamps the lots to the count (`buyMerchantGood`, `UNIQUE_WHY`, #181).
+- **The Town's pages** (`TOWN_PAGES`, `sim/zone/types.ts`): the innkeeper, the blacksmith, the goods vendor, the guild registrar, the faction's emissary, **the PvP quartermaster** (#243, the tenth, after the emissary), the stables, the class trainer, the professions' and the mannequin.
+  The quartermaster stands in **every** Town (the capitals have no Town in this game, and the owner's rule is Classic's three layers with nothing invented: one quartermaster for the dump's five a side, a departure).
+  His news (`quartermasterNews(g)`, `sim/quartermaster.ts`) is a key naming the rank goods the hero can buy now (rank reached, gold, room, not held, an upgrade) and the Marks' quests the bags can pay; `openShop` opens the window on his tab once a session for each key (`fresh(...)`, `z.shop.quartermaster`, after the registrar's and the emissary's), and the tab's gold dot reads the same news.
+  The tracker has a goal line for it (`goals.ts`, `quartermaster`, after the emissary's): « Intendant : <piece> est à ta portée (grade N). » or « Intendant : tu as de quoi remettre 3 × … . » with « Aller à l’intendant ».
+  **He stands in the street** (`quartermaster`, a `TownSpot` after the emissary's, the baked `quartermaster` NPC role: an officer of the side's army, `docs/ui/guild-and-town-people.md`): with his tab open the hero walks to him and his plate « Intendant » / « Intendante » is gold.
+  The pilot's `quartermaster` option (off by default, so every fingerprint is unchanged) hands in the Marks' quests and buys each affordable rank upgrade when the Town is open.

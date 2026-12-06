@@ -284,7 +284,7 @@ function build(c: Ctx, id: string): Resolved {
       const def = a[0] === 'all' ? c.content.raids.find((r) => r.id === a.slice(1).join(':')) : c.raid;
       if (!def) throw new Error(`unknown raid for ${id}`);
       const rule = a[0] === 'master' ? 'master' : 'dkp';
-      return perSeed(c, (s) => raidSeed(c, def, a[0] === 'half', rule, s, a[0] === 'skilled' ? RAID_SKILLED : a[0] === 'noob' ? RAID_NOOB : undefined), (raws) => raws);
+      return perSeed(c, (s) => raidSeed(c, def, a[0] === 'half', rule, s, a[0] === 'skilled' ? RAID_SKILLED : a[0] === 'noob' ? RAID_NOOB : undefined, c.rank > 0 ? { rank: c.rank } : {}), (raws) => raws);
     }
     case 'offline': {
       const seeds = seedKeys(c);

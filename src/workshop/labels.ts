@@ -37,6 +37,7 @@ export const NPC_ROLE_EN: Readonly<Record<NpcRole, string>> = {
   blacksmith: 'Blacksmith',
   registrar: 'Registrar',
   emissary: 'Emissary',
+  quartermaster: 'Quartermaster',
   stableMaster: 'Stable Master',
   flightMaster: 'Flight Master',
   questGiver: 'Quest Giver',

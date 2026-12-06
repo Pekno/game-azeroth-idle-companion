@@ -90,6 +90,8 @@ describe('character sprites', () => {
   });
 
   it('the Town’s titles agree with the gender, and the flight master’s name the side’s flyer', () => {
+    expect(townTitle('quartermaster', 'm', 'gryphons')).toBe('Intendant');
+    expect(townTitle('quartermaster', 'f', 'gryphons')).toBe('Intendante');
     expect(townTitle('forge', 'm', 'gryphons')).toBe('Forgeron');
     expect(townTitle('forge', 'f', 'gryphons')).toBe('Forgeronne');
     expect(townTitle('professions', 'm', 'gryphons')).toBe('Maître des métiers');

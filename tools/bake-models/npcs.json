@@ -1619,6 +1619,282 @@
       "16": 2901
     }
   },
+  "quartermaster.elfe-de-la-nuit.f": {
+    "race_id": 4,
+    "model_id": 8,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.elfe-de-la-nuit.m": {
+    "race_id": 4,
+    "model_id": 7,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.gnome.f": {
+    "race_id": 7,
+    "model_id": 14,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.gnome.m": {
+    "race_id": 7,
+    "model_id": 13,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.gobelin.f": {
+    "race_id": 9,
+    "model_id": 18,
+    "choices": [],
+    "equipment": {
+      "5": 10118,
+      "6": 8088,
+      "7": 10244,
+      "8": 17688,
+      "16": 5305,
+      "17": 1984
+    }
+  },
+  "quartermaster.gobelin.m": {
+    "race_id": 9,
+    "model_id": 17,
+    "choices": [],
+    "equipment": {
+      "5": 10118,
+      "6": 8088,
+      "7": 10244,
+      "8": 17688,
+      "16": 5305,
+      "17": 1984
+    }
+  },
+  "quartermaster.humain.f": {
+    "race_id": 1,
+    "model_id": 2,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.humain.m": {
+    "race_id": 1,
+    "model_id": 1,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.mort-vivant.f": {
+    "race_id": 5,
+    "model_id": 10,
+    "choices": [],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.mort-vivant.m": {
+    "race_id": 5,
+    "model_id": 9,
+    "choices": [],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.nain.f": {
+    "race_id": 3,
+    "model_id": 6,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.nain.m": {
+    "race_id": 3,
+    "model_id": 5,
+    "choices": [],
+    "equipment": {
+      "5": 23300,
+      "6": 8088,
+      "7": 23301,
+      "8": 23287,
+      "10": 23286,
+      "16": 5305,
+      "17": 1984,
+      "19": 20132
+    }
+  },
+  "quartermaster.orc.f": {
+    "race_id": 2,
+    "model_id": 4,
+    "choices": [],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.orc.m": {
+    "race_id": 2,
+    "model_id": 3,
+    "choices": [],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.tauren.f": {
+    "race_id": 6,
+    "model_id": 12,
+    "choices": [],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.tauren.m": {
+    "race_id": 6,
+    "model_id": 11,
+    "choices": [],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.troll.f": {
+    "race_id": 8,
+    "model_id": 16,
+    "choices": [
+      {
+        "optionID": 97,
+        "choiceID": 17878
+      },
+      {
+        "optionID": 99,
+        "choiceID": 17897
+      }
+    ],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
+  "quartermaster.troll.m": {
+    "race_id": 8,
+    "model_id": 15,
+    "choices": [
+      {
+        "optionID": 92,
+        "choiceID": 17833
+      },
+      {
+        "optionID": 94,
+        "choiceID": 17852
+      }
+    ],
+    "equipment": {
+      "5": 22872,
+      "6": 15480,
+      "7": 22873,
+      "8": 22858,
+      "10": 22868,
+      "16": 10612,
+      "19": 20131
+    }
+  },
   "questGiver.1.elfe-de-la-nuit.f": {
     "race_id": 4,
     "model_id": 8,
