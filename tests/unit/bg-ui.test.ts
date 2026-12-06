@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
+import { bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { game } from './helpers/content.ts';
@@ -319,5 +319,39 @@ describe('the score board', () => {
     });
     expect(bgScoreTexts({ ...v, winner: 'horde' }, 'Arathi Basin', true).title).toBe('La Horde gagne !');
     expect(bgScoreTexts(v, 'Arathi Basin', false).title).toBe('Arathi Basin');
+  });
+});
+
+describe('a battleground night on the HUD', () => {
+  const AT = Date.UTC(2026, 11, 1, 21);
+  const nightGame = () => {
+    const g = game(3, { level: 60 });
+    Object.assign(g.player.guild, { founded: true, name: 'Les Rats', tier: 3 });
+    for (let i = 0; i < 20; i++) g.player.guild.members.push({ ...member(`Mate${String(i).padStart(2, '0')}`, 60), role: i < 4 ? 'tank' : 'dps' });
+    g.dispatch({ type: 'clock', now: Date.UTC(2026, 10, 30, 12) });
+    g.dispatch({ type: 'planEvent', kind: 'bg', bg: BG, at: AT, tz: 0, repeat: false });
+    for (let t = g.clock; t < AT + 60_000; t += 60_000) g.dispatch({ type: 'clock', now: Math.min(AT + 60_000, t + 60_000) });
+    return g;
+  };
+
+  it('has no night line out of a window', () => {
+    expect(bgNightLine(game(1, { level: 60 }))).toBeNull();
+  });
+
+  it('says « en file » between two matches, then the match number, with the end of the window', () => {
+    const g = nightGame();
+    expect(bgNightLine(g)).toBe('Soirée JcJ · en file · fin 00:00');
+    for (let t = 0; t < 30 * 60_000 && g.mode !== 'bg'; t += 1000) g.advance(1000);
+    expect(g.mode).toBe('bg');
+    expect(bgNightLine(g)).toBe('Soirée JcJ · match 1 · fin 00:00');
+  });
+
+  it('turns the finder’s button and guild line into the night’s stop', () => {
+    const g = nightGame();
+    expect(bgButton(g, BG)).toEqual({ label: 'Arrêter la soirée', disabled: false });
+    expect(bgGuildText(g)).toMatch(/^Soirée JcJ en cours : \d+ inscrits en ligne viendront avec toi\.$/);
+    expect(g.dispatch({ type: 'nightStop' })).toBe(true);
+    expect(bgNightLine(g)).toBeNull();
+    expect(bgButton(g, BG).label).not.toBe('Arrêter la soirée');
   });
 });
