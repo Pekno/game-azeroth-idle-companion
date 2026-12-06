@@ -109,9 +109,5 @@ describe('what a match pays', () => {
     const m2 = { ...match, def: ws, rules: { ...arathi } } as Match;
     captureRep(g, m2);
     expect(g.player.reputations[ws.factions[m2.hero]]).toBe(Math.round(B.rep.capture * diplomacyK(g)));
-    // repPaid pays nothing for rules that are not Arathi's
-    m2.score[m2.hero] = 2000;
-    repPaid(g, m2);
-    expect(m2.repTicks).toBe(0);
   });
 });

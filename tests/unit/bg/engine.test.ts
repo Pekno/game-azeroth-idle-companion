@@ -16,6 +16,10 @@ const STUB: BgRules = {
   goodMove: (m, p) => m.places.find((pl) => pl.kind === 'base' && pl.id !== p.place)!.id,
   winner: () => null,
   graveyardSide: () => null,
+  feats: ['assaults', 'defends'],
+  paid: () => {},
+  canOrder: () => null,
+  orderDone: () => false,
 };
 const make = (seed: number, level = 60) => {
   const g = game(seed);
@@ -85,7 +89,7 @@ describe('the engine', () => {
     expect(v0.nextWave).toBe(0);
     expect(v0.order).toBeNull();
     const me0 = v0.players.find((p) => p.me)!;
-    expect([me0.kills, me0.deaths, me0.assaults, me0.defends, me0.rise]).toEqual([0, 0, 0, 0, null]);
+    expect([me0.kills, me0.deaths, ...me0.feats, me0.rise]).toEqual([0, 0, 0, 0, null]);
     matchStep(g, match, CONFIG.bg.prepMs);
     expect(matchView(match).prepLeft).toBe(0);
     expect(matchView(match).nextWave).toBeGreaterThan(0);
