@@ -1,7 +1,8 @@
 import { glueInfo, glueSheet } from '../assets/sheets.ts';
-import { clockAt, drawActor, type ActorSpec } from './actor.ts';
+import { clockAt, drawActor, headTop, type ActorSpec } from './actor.ts';
 import type { Pose } from './body.ts';
 import { GlueAmbient } from './glue-ambient.ts';
+import { smallOf, type GlueShowcase } from './glue-showcase.ts';
 import { fxRng, type Ctx2D } from './pixel.ts';
 import { CENTER_X, GLUE_CROP_X, H, W } from './stage.ts';
 
@@ -16,13 +17,6 @@ import { CENTER_X, GLUE_CROP_X, H, W } from './stage.ts';
 const TURN_MS = 380;
 /** How long the hero stays white when the creation's choice changes them (ms). */
 const FLASH_MS = 140;
-
-/** The class's move, shown for a moment when the class changes: [pose, frame, until ms]. */
-const SHOW: Record<ActorSpec['look']['attack'], ReadonlyArray<[Pose, number, number]>> = {
-  melee: [['windup', 0, 260], ['strike', 0, 620], ['ready', 0, 1000]],
-  shoot: [['shoot', 0, 620], ['shoot', 1, 900], ['ready', 0, 1100]],
-  cast: [['cast', 0, 300], ['cast', 1, 600], ['cast', 0, 900], ['cast', 1, 1200]],
-};
 
 interface Spark {
   x: number;
@@ -46,8 +40,8 @@ export class GlueScene {
   private raf = 0;
   private last = 0;
   private flash = 0;
-  /** Time since the class changed (its move plays), or -1. */
-  private move = -1;
+  /** The class's move and its effect (the creation sets one), or null. */
+  private show_: GlueShowcase | null = null;
   private sparks: Spark[] = [];
   private readonly g: Ctx2D;
 
@@ -74,12 +68,22 @@ export class GlueScene {
     this.goal += dir * Math.PI;
   }
 
-  /** The hero just changed (the creation): a white flash and a burst in the class color; `move` plays the class's move. */
-  pulse(col: string, move = false): void {
+  /** The creation's class showcase (null: none, the other screens'). */
+  setShowcase(s: GlueShowcase | null): void {
+    this.show_?.clear();
+    this.show_ = s;
+  }
+
+  /** The hero just changed (the creation): a white flash and a burst in the class color; `cls` also plays that class's move. */
+  pulse(col: string, cls?: string): void {
     if (!this.scene) return;
     const [x, y] = this.feet();
     this.flash = FLASH_MS;
-    if (move) this.move = 0;
+    if (cls && this.show_ && this.hero) {
+      const [sx, sy] = [smallOf(x, y).sx, smallOf(x, y).sy];
+      const h = y - headTop(this.hero, y);
+      this.show_.play(cls, { x: sx, feet: sy, left: Math.cos(this.goal) < 0, h });
+    }
     for (let i = 0; i < 26; i++) {
       const a = -Math.PI * (0.1 + fxRng.next() * 0.8);
       const v = 0.03 + fxRng.next() * 0.07;
@@ -106,6 +110,7 @@ export class GlueScene {
     this.raf = 0;
     this.ambient = null;
     this.scene = '';
+    this.show_?.clear();
   }
 
   /** Where the hero stands in the scene shown. */
@@ -130,17 +135,15 @@ export class GlueScene {
       return;
     }
     const [x, y] = this.feet();
+    const sh = this.show_;
+    sh?.step(dt);
+    sh?.draw(g, 'back', [x, y]);
     const step = (Math.PI * dt) / TURN_MS;
     this.yaw = this.goal > this.yaw ? Math.min(this.goal, this.yaw + step) : Math.max(this.goal, this.yaw - step);
     let pose: Pose = 'idle';
     let frame = clockAt(this.hero, 'idle', now);
-    if (this.move >= 0) {
-      const at = SHOW[this.hero.look.attack].find(([, , until]) => this.move < until);
-      if (at) {
-        [pose, frame] = at;
-        this.move += dt;
-      } else this.move = -1;
-    }
+    const mv = sh?.pose();
+    if (mv) ({ pose, frame } = mv);
     // A turn squeezes the hero's width through nothing and out the other way, mirrored (the sheets have no front or back view).
     const c = Math.cos(this.yaw);
     g.save();
@@ -149,6 +152,7 @@ export class GlueScene {
     drawActor(g, this.hero, pose, frame, 0, y, { scale: 3, front: true, left: c < 0, tint: this.flash > 0 ? 'white' : 'none' });
     g.restore();
     this.flash = Math.max(0, this.flash - dt);
+    sh?.draw(g, 'front', [x, y]);
     this.ambient?.draw(g, 'front');
     this.sparks = this.sparks.filter((p) => (p.t += dt) < p.life);
     for (const p of this.sparks) {

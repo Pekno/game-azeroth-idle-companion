@@ -4,6 +4,9 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- Creation screen: a class pick makes the hero strike a pose with one of the class's own fight effects on them, drawn at 3× like the sprite, rather than casting a spell at something (2026-12-06, the owner, #277: « more a pose with effect rather than casting a spell … arcane burst (needs to be scale x3 like the sprite) »).
+  A race, gender or role pick keeps the pulse alone, and nothing plays when the screen opens (the Game Designer, autopilot, #277).
+
 - The character select's Escape opens its own menu, whose one action is resetting the whole save behind the typed SUPPRIMER; Escape no longer goes back to the login, « Retour » stays a button; the reset is never in the in-game Game Menu (the owner, 2026-12-03, issue #215).
 - The minimap's clock runs on game time 1:1 (`clockStr`, `isNight` read `game.time`: one clock minute is 60 s of ticks, like the hearthstone's cooldown and the spells), starting at 09:00 each session (`game.time` 0, so the sim stays pure and `?seed=` replays the same); the digits stay and there is no fast day, so the sun and moon seldom swap in a session, as in Classic. `Game.clock` (the wall-clock stamp) is untouched.
   The owner, 2026-11-29: « the hearthstone and other time like spells are using proper time, yet the timer near the minimap is not, which is weird, all should use real "ticks" from the simulation ». The two choices (real minutes, 09:00 at the start) are the Game Designer's, on autopilot (#56).
@@ -211,6 +214,9 @@ Part of the design docs (docs/design.md).
   Why: it would go against that decision and needs the owner's word. 2 Dec 2026 (issue #161).
 
 ## Rejected
+
+- A projectile flying across the creation scene for a class pick, a scripted fight there, or a racial's effect on a race pick (#277, 2026-12-06).
+  Why: the owner asked for a pose with an effect on the hero at 3×; no effect is new or retouched.
 
 - Merging a window's CSS slices into one file.
   Why: the slices are cut in the cascade's order and a window's rules sit far apart in it; a merge moves rules across the cascade and needs a computed-style proof, while folders keep the built CSS byte-identical. The owner, 2026-11-27: « Don't merge into a single file ». Issue #21.
