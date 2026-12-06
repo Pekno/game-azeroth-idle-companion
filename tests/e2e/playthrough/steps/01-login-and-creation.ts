@@ -72,6 +72,9 @@ export async function loginAndCreation(ctx: Ctx): Promise<void> {
   const roleBtn = (r: string) => cinfo.locator(`.crole[data-role="${r}"]`);
   await page.locator('[data-race="humain"]').click();
   await page.locator('[data-cls="Paladin"]').click();
+  // Mid-move: the hammer of Judgement is down (the class showcase, glue-showcase.ts).
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${SHOTS}/00-create-paladin-fx.png` });
   await expect(roleBtn('dps')).toHaveAttribute('aria-checked', 'true');
   await expect(cinfo).toContainText(`DPS (${specName('Paladin', 'dps')})`);
   await expect(cinfo).toContainText('abat les monstres plus vite');
@@ -83,12 +86,18 @@ export async function loginAndCreation(ctx: Ctx): Promise<void> {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/00-create-paladin.png` });
   await page.locator('[data-cls="Guerrier"]').click();
+  // Mid-move: Thunder Clap is under way.
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/00-create-warrior-fx.png` });
   await expect(roleBtn('dps')).toHaveAttribute('aria-checked', 'true');
   await expect(cinfo).toContainText(specName('Guerrier', 'dps'));
   await expect(cinfo.locator('.crole.off')).toHaveCount(1);
   await expect(cinfo.locator('button.crole[data-role="heal"]')).toHaveCount(0);
   await page.locator('[data-race="troll"]').click();
   await page.locator('[data-cls="Mage"]').click();
+  // Mid-move: the Troll mage's Arcane Explosion.
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${SHOTS}/00-create-mage-fx.png` });
   await expect(page.locator('[data-cls="Mage"]')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('#cinfo')).toContainText('Sombrelance');
   await expect(page.locator('#cinfo')).toContainText('Horde');

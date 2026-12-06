@@ -1,5 +1,5 @@
 import type { Pose } from './body.ts';
-import { ARCANE_REACH, handsOf } from './fx-director.ts';
+import { handsOf } from './fx-director.ts';
 import { clearFrame, composite, createFrame, createFx } from './pixelfx/core/index.js';
 import { canvas, type Ctx2D } from './pixel.ts';
 import { H, W } from './stage.ts';
@@ -84,7 +84,8 @@ export const SHOWCASE: Readonly<Record<string, ShowRow>> = {
     poses: [['cast', 0, 300], ['cast', 1, 900], ['ready', 0, 1200]],
     at: 300,
     mod: arcaneExplosion,
-    opts: (o) => ({ x: o.x, y: o.feet, reach: ARCANE_REACH, seed: 3 }),
+    // Narrower than the fights' ARCANE_REACH (38): at 3x the dome would run under the creation panels.
+    opts: (o) => ({ x: o.x, y: o.feet, reach: 28, seed: 3 }),
   },
   Prêtre: {
     line: 'Power Word: Fortitude',
