@@ -611,6 +611,22 @@ const PVP_RANKS: Record<string, FrameSlice> = Object.fromEntries(
 );
 
 /**
+ * Arathi Basin's bases on the battleground map (ui/bg-map.ts): the client's own map icons (Interface/Minimap/POIIcons, 16×16 cells,
+ * eight a row), kept at their 16 pixels as the client's map draws them. A base's five cells follow each other: neutral, assaulted by
+ * the Alliance, held by it, assaulted by the Horde, held by it. Keyed by the world's node id (0 Stables … 4 Gold Mine).
+ */
+const BG_POI_FIRST: Record<number, number> = { 0: 36, 1: 26, 2: 31, 3: 21, 4: 16 };
+const BG_POI_STATES = ['neutral', 'allianceAssault', 'alliance', 'hordeAssault', 'horde'] as const;
+const BG_POI: Record<string, FrameSlice> = Object.fromEntries(
+  Object.entries(BG_POI_FIRST).flatMap(([node, first]) =>
+    BG_POI_STATES.map((state, i) => {
+      const cell = first + i;
+      return [`bgPoi:${node}:${state}`, { ...piece('minimap/poiicons.png', [(cell % 8) * 16, Math.floor(cell / 8) * 16, 16, 16], 16), size: 16 }];
+    }),
+  ),
+);
+
+/**
  * The guild calendar's grid (ui/calendar.ts), in the client's Calendar textures, each 15 pixels wide (a day cell's width at
  * FRAME_K): the day's parchment (CalendarBackground's four 90-texel tiles, which the client varies from day to day), the
  * weekday row's strip (its two 90-texel strips under the tiles), today's metal frame (CurrentDay's left frame, to its edges)
@@ -1052,6 +1068,8 @@ export const DEFAULT_UI: UiSpec = {
     ...LFGD,
     // The honor ranks' badges, beside the rank's name on the character window's « Honneur » tab (PVP_RANKS above).
     ...PVP_RANKS,
+    // Arathi Basin's bases on the battleground map, in the client's map icons (BG_POI above).
+    ...BG_POI,
     // The guild calendar's day cells, weekday strips, today's frame, the picked day's glow and the raids' pictures (CAL above).
     ...CAL,
     // The group loot frame's (and the proposal's) gold trimmings, its item slot, and its timer: the skills bar,
