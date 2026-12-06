@@ -162,6 +162,8 @@ export interface BgRules {
   forced?(match: Match, p: BgPlayer): string | null;
   /** Whether the player walks on foot, with no mount. */
   onFoot?(match: Match, p: BgPlayer): boolean;
+  /** Whether the rules put `p` first: seated before the hero and the healers, even past `fight.max`, and gone for first by both sides (`Unit.prey`). */
+  first?(match: Match, p: BgPlayer): boolean;
   /** Sets the bases and the score of a new match. */
   setup(match: Match): void;
   /** Advances the rules by `dt` ms of the map (the bases, the score). */

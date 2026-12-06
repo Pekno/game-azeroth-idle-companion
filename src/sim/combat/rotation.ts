@@ -230,6 +230,8 @@ export function versusFoe(unit: Unit, fight: Fight): Unit | null {
   let first: Unit | null = null;
   let best: Unit | null = null;
   let bv = 0;
+  // (A unit the rules put first, in a versus fight, before the healer rule.)
+  if (fight.versus) for (const f of fight.foes) if (f.prey && f.kind !== 'pet' && f.alive && !f.away && !isHidden(f.form) && f.kind !== 'totem' && !(free && crowdOf(f))) return f;
   for (const f of fight.foes) {
     if (!f.alive || f.away || isHidden(f.form) || f.kind === 'totem' || (free && crowdOf(f))) continue;
     if (f.role === 'heal' && f.kind !== 'pet') return f;
