@@ -466,4 +466,35 @@ describe('Warsong Gulch’s texts', () => {
     expect(say({ type: 'bgFlagReturned', flag: 'horde', by: null })).toBe('Le drapeau de la Horde est retourné à sa base.');
     expect(say({ type: 'bgCapture', flag: 'horde', side: 'alliance', by: 'Elwyna' })).toBe('Elwyna a capturé le drapeau de la Horde !');
   });
+
+  it('puts the flags on the map: on its room, on its carrier, on the ground with a bar, and the order follows', () => {
+    const v = wview();
+    const me = hero(v);
+    const own = me.team;
+    const foe = own === 'alliance' ? 'horde' : 'alliance';
+    const crop = BG_MAP_CROP[W]!;
+    const room = (s: string) => bgMapPoint(crop, v.places.find((p) => p.id === `room:${s}`)!.map);
+    const at = (s: string) => ({ pos: v.places.find((p) => p.id === `room:${s}`)!.map as [number, number] });
+    // Home: each flag sits on its room; the rooms wear their side's emblem; the middle is a grey ring named « Le milieu ».
+    const m0 = bgMapModel(withFlags(v, { alliance: at('alliance'), horde: at('horde') }));
+    expect(m0.flags.map((f) => [f.side, f.x, f.y])).toEqual([['alliance', ...room('alliance')], ['horde', ...room('horde')]]);
+    expect(m0.bases.find((b) => b.id === `room:${own}`)).toMatchObject({ kind: 'flag', holder: own, emblem: own, bar: null });
+    expect(m0.bases.find((b) => b.id === 'mid')).toMatchObject({ kind: 'mid', name: 'Le milieu', emblem: null });
+    // Carried by an ally: on his dot (his pos); the order on the flag ends at the flag, and follows the carrier.
+    const ally = v.players.find((p) => p.team === own && !p.me)!;
+    const carried = withFlags({ ...v, hero: own, order: { place: `flag:${foe}`, attack: true } }, { [foe]: { state: 'carried', carrier: ally.name, pos: ally.pos as [number, number] } });
+    const mc = bgMapModel(carried);
+    const f = mc.flags.find((q) => q.side === foe)!;
+    expect(f).toMatchObject({ state: 'carried', text: ally.name, bar: null, ordered: true });
+    expect(mc.order!.to).toEqual([f.x, f.y]);
+    expect(mc.carryLine).toBeNull();
+    // Dropped: the bar is the share of the drop's time left; coming back: the clock, no bar.
+    const md = bgMapModel(withFlags(v, { [foe]: { state: 'dropped', left: CONFIG.bg.warsong.dropMs / 2, pos: [0.5, 0.5] } }));
+    expect(md.flags.find((q) => q.side === foe)).toMatchObject({ state: 'dropped', bar: 0.5, text: '0:05' });
+    const mb = bgMapModel(withFlags(v, { [foe]: { state: 'back', left: 18_000 } }));
+    expect(mb.flags.find((q) => q.side === foe)).toMatchObject({ state: 'back', bar: null, text: '0:18' });
+    // The hero carries: the way home leads.
+    const hc = bgMapModel(withFlags({ ...v, hero: own }, { [foe]: { state: 'carried', carrier: me.name } }));
+    expect(hc.carryLine).toBe(`Tu portes le drapeau : retour à ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
+  });
 });

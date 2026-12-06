@@ -302,6 +302,8 @@ export function bgMapPoint(crop: readonly [number, number, number, number], map:
 /** A base on the map window. */
 export interface BgMapBase {
   id: string;
+  /** `base`: Arathi's; `flag`: a flag room (its emblem is its side's, not clickable: the order goes on its flag); `mid`: the middle (the grey ring). */
+  kind: 'base' | 'flag' | 'mid';
   name: string;
   x: number;
   y: number;
@@ -316,6 +318,20 @@ export interface BgMapBase {
   bar: { share: number; text: string; side: PvpSide } | null;
   /** The ✝ line (hero's side's dead waiting for this graveyard), or null. */
   grave: string | null;
+  ordered: boolean;
+}
+
+/** A flag on the map window. */
+export interface BgMapFlag {
+  /** Whose flag it is. */
+  side: PvpSide;
+  state: 'home' | 'carried' | 'dropped' | 'back';
+  x: number;
+  y: number;
+  /** The carrier's name, or the clock of a dropped or returning flag; '' at home. */
+  text: string;
+  /** The share of the drop's time left (0..1) while dropped, else null. */
+  bar: number | null;
   ordered: boolean;
 }
 
@@ -347,10 +363,13 @@ export function bgMapModel(view: MatchView): {
   bases: BgMapBase[];
   starts: BgMapStart[];
   dots: BgMapDot[];
+  flags: BgMapFlag[];
   /** The standing order's mark: the base and the line's two ends (the hero's dot, or his start's spot when he has none), or null. */
   order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null;
   orderLine: string;
   heroLine: string;
+  /** « Tu portes le drapeau : retour à Silverwing Hold » while the hero carries, else null (the order's line then goes under it). */
+  carryLine: string | null;
 } {
   const crop = BG_MAP_CROP[view.bg];
   if (!crop) throw new Error(`No map crop for the battleground "${view.bg}"`);
@@ -373,9 +392,12 @@ export function bgMapModel(view: MatchView): {
     const b = view.bases.find((q) => q.place === p.id);
     const holder = b?.holder ?? null;
     const assault = b?.assault ?? null;
+    const kind = p.kind === 'flag' || p.kind === 'mid' ? p.kind : 'base';
+    const roomSide: PvpSide | null = kind === 'flag' ? (p.id.endsWith('horde') ? 'horde' : 'alliance') : null;
     bases.push({
-      id: p.id, name: p.name, x, y, holder, assault,
-      emblem: assault ?? holder,
+      id: p.id, kind, name: kind === 'mid' ? 'Le milieu' : p.name, x, y,
+      holder: roomSide ?? holder, assault,
+      emblem: roomSide ?? assault ?? holder,
       mine: here(p.id, view.hero), theirs: here(p.id, foes),
       bar: assault && b ? { share: Math.max(0, Math.min(1, b.left / contest)), text: fmtT(b.left), side: assault } : null,
       grave: grave(p.id),
@@ -393,15 +415,31 @@ export function bgMapModel(view: MatchView): {
     const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
     return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
   });
+  const dropMs = CONFIG.bg.warsong.dropMs;
+  const flags: BgMapFlag[] = [];
+  for (const side of ['alliance', 'horde'] as const) {
+    const f = view.flags?.[side];
+    if (!f) continue;
+    const [x, y] = bgMapPoint(crop, f.pos);
+    flags.push({
+      side, state: f.state, x, y,
+      text: f.state === 'carried' ? (f.carrier ?? '') : f.state === 'dropped' || f.state === 'back' ? fmtT(f.left) : '',
+      bar: f.state === 'dropped' ? Math.max(0, Math.min(1, f.left / dropMs)) : null,
+      ordered: view.order?.place === `flag:${side}`,
+    });
+  }
   let order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null = null;
-  const target = view.order ? bases.find((b) => b.id === view.order!.place) : undefined;
+  const aimFlag = view.order?.place.startsWith('flag:') ? flags.find((f) => `flag:${f.side}` === view.order!.place) : undefined;
+  const target = aimFlag ?? (view.order ? bases.find((b) => b.id === view.order!.place) : undefined);
   if (view.order && target) {
     const meDot = dots.find((d) => d.me);
     const start = starts.find((s) => s.side === view.hero);
     const from: [number, number] | null = meDot ? [meDot.x, meDot.y] : start ? [start.x, start.y] : null;
     if (from) order = { place: view.order.place, attack: view.order.attack, from, to: [target.x, target.y] };
   }
-  return { bases, starts, dots, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view) };
+  const carried = heroCarries(view);
+  const carryLine = carried ? `Tu portes le drapeau : retour à ${placeNameOf(view, `room:${view.hero}`)}` : null;
+  return { bases, starts, dots, flags, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view), carryLine };
 }
 
 /* ---------- the score board (ui/bg-score.ts) ---------- */
