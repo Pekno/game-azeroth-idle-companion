@@ -690,3 +690,82 @@ describe('the honor week in absence', () => {
     expect(catchUp(new Game({ content: CONTENT, seed: 4, save: hero() }), 3 * H)!.settled).toEqual([]);
   }, 60_000);
 });
+
+describe('a battleground night in absence', () => {
+  const BG = 'bg:3';
+  const since = Date.UTC(2026, 10, 30, 12);
+  const mate = (i: number): GuildMember => ({
+    name: `Mate${String(i).padStart(2, '0')}`, cls: 'Mage', race: 'humain', gender: 'm', role: i < 4 ? 'tank' : 'dps', level: 60, loyalty: 100,
+    gs: 0, xp: 0, traits: [], dkp: 0, pace: 1, online: false, nextToggle: 1e12,
+  });
+  const nightGame = (level = 60, seed = 5, at = since + H): Game => {
+    const g = new Game({ content: CONTENT, seed, save: defaultSave(CONTENT) });
+    g.player.level = 60;
+    Object.assign(g.player.guild, { founded: true, tier: 3 });
+    for (let i = 0; i < 20; i++) g.player.guild.members.push(mate(i));
+    g.dispatch({ type: 'clock', now: since });
+    expect(g.dispatch({ type: 'planEvent', kind: 'bg', bg: BG, at, tz: 0, repeat: false })).toBe(true);
+    g.player.level = level;
+    g.takeEvents();
+    return g;
+  };
+
+  it('plays the night inside the absence: matches, a report, never « missed »', () => {
+    const g = nightGame();
+    const r = catchUp(g, 4 * H, { since, dungeonShare: 0 })!;
+    expect(r.nights).toHaveLength(1);
+    const n = r.nights[0]!;
+    expect(n).toMatchObject({ kind: 'bg', bg: BG, at: since + H });
+    expect(n.result.matches).toBeGreaterThanOrEqual(2);
+    expect(n.result.away).toBe(true);
+    expect(n.result.honor).toBeGreaterThan(0);
+    expect(r.missed).toEqual([]);
+    expect(g.player.calendar.events[0]!.done).toBe(true);
+    expect(g.away).toBe(false);
+  });
+
+  it('a hero under the battleground\'s level misses it', () => {
+    const g = nightGame(1, 5, since + 10 * 60_000);
+    const r = catchUp(g, 4 * H, { since, dungeonShare: 0 })!;
+    expect(r.nights).toEqual([]);
+    expect(r.missed).toHaveLength(1);
+    expect(r.missed[0]).toMatchObject({ kind: 'bg', bg: BG });
+  });
+
+  it('no dungeon is played inside the window, and its time is out of the share', () => {
+    const g = nightGame();
+    const run = beginCatchUp(g, 4 * H, { since, dungeonShare: 0.25 })!;
+    let inWindow = 0;
+    while (!playCatchUp(run, 60_000)) {
+      const t = g.clock - since;
+      if (g.mode === 'dungeon' && t > H + 60_000 && t < H + CONFIG.calendar.windowMs) inWindow++;
+    }
+    endCatchUp(run);
+    expect(inWindow).toBe(0);
+    expect(run.nightMs).toBeGreaterThan(H);
+  });
+
+  it('a match outlasting the end is forfeited past the overrun, so the catch-up ends', () => {
+    const g = nightGame();
+    const run = beginCatchUp(g, 2 * H, { since, dungeonShare: 0 })!;
+    // The night's window runs past the end of a 2 h absence: a match is under way (or queued) when it ends.
+    playCatchUp(run);
+    expect(g.mode).toBe('zone');
+    expect(g.match).toBeNull();
+    endCatchUp(run);
+  });
+
+  it('bgForfeit loses the match with no deserter and no renown cost', () => {
+    const g = nightGame();
+    g.dispatch({ type: 'clock', now: since + H });
+    for (let t = 0; t < 40 * 60_000 && g.mode !== 'bg'; t += 1000) g.advance(1000);
+    expect(g.mode).toBe('bg');
+    expect(g.dispatch({ type: 'bgForfeit' })).toBe(true);
+    expect(g.mode).toBe('zone');
+    expect(g.player.bg.deserterMs).toBe(0);
+    const r = g.player.calendar.events[0]!.result!;
+    expect(r.matches).toBe(1);
+    expect(r.wins).toBe(0);
+    expect(r.renown).toBe(0);
+  });
+});
