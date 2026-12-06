@@ -4,6 +4,7 @@ import { classColor } from '../content/index.ts';
 import type { Content } from '../content/types.ts';
 import { heroSpec, starterEquipment, type ActorSpec } from '../render/actor.ts';
 import { GlueScene } from '../render/glue-scene.ts';
+import { GlueShowcase } from '../render/glue-showcase.ts';
 import { H, W } from '../render/stage.ts';
 import { canPlay, raceClasses } from '../sim/hero.ts';
 import { heroLabel, raceLabel } from './labels.ts';
@@ -122,12 +123,13 @@ export const scenesTab: Tab = (() => {
           <div class="sc-facts"></div>
         </div>`;
       glue = new GlueScene(q<HTMLCanvasElement>('.sc-cv'));
+      glue.setShowcase(new GlueShowcase());
       const act: Record<string, () => void> = {
         left: () => glue.turn(-1),
         right: () => glue.turn(1),
         pulse: () => {
           const h = heroOf(name);
-          if (h) glue.pulse(classColor(content, h.cls), true);
+          if (h) glue.pulse(classColor(content, h.cls), h.cls);
         },
         hero: () => {
           heroOn = !heroOn;

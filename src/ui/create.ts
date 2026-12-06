@@ -7,6 +7,7 @@ import type { RosterV5 } from '../save/schema.ts';
 import type { Content, RaceDef } from '../content/types.ts';
 import { heroSpec, starterEquipment } from '../render/actor.ts';
 import { GlueScene } from '../render/glue-scene.ts';
+import { GlueShowcase } from '../render/glue-showcase.ts';
 import { H, W } from '../render/pixel.ts';
 import { barSlots } from '../sim/bar.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -118,6 +119,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
   bindBars(panel);
 
   const scene = new GlueScene($<HTMLCanvasElement>('cc'));
+  scene.setShowcase(new GlueShowcase());
   const input = $<HTMLInputElement>('cname');
   const heroLook = () => heroSpec(content, { cls: state.cls, race: state.race, gender: state.gender, equipment: starterEquipment(content, state.cls, state.race) });
 
@@ -189,7 +191,7 @@ ${roster.chars.length ? '<button class="gbtn" id="cback">Retour</button>' : ''}<
     change();
     if (state.cls !== cls) state.role = defaultRole(state.cls);
     render();
-    scene.pulse(classColor(content, state.cls), state.cls !== cls);
+    scene.pulse(classColor(content, state.cls), state.cls !== cls ? state.cls : undefined);
   }
 
   root.querySelectorAll<HTMLElement>('.crace').forEach(
