@@ -224,6 +224,11 @@ const placeNameOf = (view: MatchView, id: string): string => {
   return p?.kind === 'mid' ? 'Le milieu' : (p?.name ?? id);
 };
 
+const isMid = (view: MatchView, id: string): boolean => view.places.find((q) => q.id === id)?.kind === 'mid';
+
+/** « à Silverwing Hold », « au milieu »: a place with its preposition. */
+const placeAt = (view: MatchView, id: string): string => (isMid(view, id) ? 'au milieu' : `à ${placeNameOf(view, id)}`);
+
 const foeOf = (s: PvpSide): PvpSide => (s === 'alliance' ? 'horde' : 'alliance');
 
 /** The side whose flag the hero carries (the enemy's), or null. */
@@ -262,13 +267,14 @@ export function bgHeroLine(view: MatchView): string {
   const carried = heroCarries(view);
   if (carried) return `Tu portes ${flagOf(carried)}`;
   if (me.state === 'prep' || !view.open) return `Préparation : ouverture dans ${fmtT(view.prepLeft)}`;
-  if (me.state === 'walk' && me.to) return `En route vers ${placeNameOf(view, me.to)}`;
+  if (me.state === 'walk' && me.to) return `En route vers ${isMid(view, me.to) ? 'le milieu' : placeNameOf(view, me.to)}`;
   const here = view.players.filter((p) => p.place === me.place && (p.state === 'idle' || p.state === 'fight'));
   if (me.state === 'fight') {
     const mine = here.filter((p) => p.team === me.team).length;
-    return `Combat à ${placeNameOf(view, me.place)} : ${mine} contre ${here.length - mine}`;
+    return `Combat ${placeAt(view, me.place)} : ${mine} contre ${here.length - mine}`;
   }
-  return `À ${placeNameOf(view, me.place)}`;
+  const at = placeAt(view, me.place);
+  return `${at[0].toUpperCase()}${at.slice(1)}`;
 }
 
 /** The tracker's block of a match: the title with the clock, the order and the hero's line. */
