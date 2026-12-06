@@ -73,6 +73,8 @@ Part of the design docs (docs/design.md).
 - A quest waits for the hero's level: its `MinLevel` and not while it is red (5 levels above); the zone list is ordered as its quests open and stops at the first one too high; its rewards need no level, as in Classic.
   Why: 8 hours of catch-up walked the list down to quests 15 levels above the hero and wore their rewards at once.
   26 Oct 2026 (v38).
+  Changed 2026-12-06 (issue #24): each quest is judged on its own level (`questShut`), not by the list's first quest above the hero; a quest after a shut one is offered. The quest log holds the open ones (`docs/sim/quests.md`).
+- A grey quest (its level is gray to the hero) is not taken by itself, but can be taken by hand (`takeQuestBack`); a quest already in the log stays held when it turns grey. The owner, 2026-12-06 (issue #24).
 - Quests that need a reputation wait for it (end of list); the import leaves out quests the hero could never take (a faction no zone holds, an exclusive group already taken, a repeatable gear exchange).
   27 Oct 2026 (v44).
 - A zone that is grey for the hero (its top level at or under the hero's grey level) is for farming: its whole population up to the top of the window, each by spawn weight, chests at the zone's level at most; not "facing enemies of your level".
