@@ -348,8 +348,8 @@ test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, t
   const board = page.locator('#veil .bgsb');
   await expect(board).toBeVisible({ timeout: 120_000 });
   await setSpeed(page, 0);
-  await expect(board).toContainText('Captures');
-  await expect(board).toContainText('Retours');
+  await expect(board).toContainText('Drapeaux capturés');
+  await expect(board).toContainText('Drapeaux ramenés');
   await shoot(page, 'w8-board');
   await page.locator('#bgsclose').click();
   await expect(board).toBeHidden();
