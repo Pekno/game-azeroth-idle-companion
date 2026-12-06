@@ -22,7 +22,7 @@ export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed:
   const players = teams.flat().map((p) => ({ ...p }));
   for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100, kills: 0, deaths: 0, feats: [0, 0] });
   const match: Match = {
-    def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {},
+    def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {}, flags: null,
     ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0, order: null, kills: {}, bonus: 0, repTicks: 0, honorPts: 0, honorKills: 0, near: { alliance: false, horde: false },
   };
   rules.setup(match);
@@ -169,6 +169,14 @@ function posOf(match: Match, p: BgPlayer): [number, number] {
   return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k];
 }
 
+/** One flag as the window reads it: where it is drawn is its room's, its carrier's or the drop's. */
+function flagView(match: Match, side: PvpSide): NonNullable<MatchView['flags']>[PvpSide] {
+  const f = match.flags![side];
+  const carrier = f.state === 'carried' ? match.players.find((p) => p.name === f.carrier) : undefined;
+  const at = placeOf(match, f.place).map;
+  return { state: f.state, carrier: f.carrier, place: f.place, left: f.left, pos: carrier ? posOf(match, carrier) : [at[0], at[1]] };
+}
+
 /** The read-only snapshot of a match (what #241's window reads). */
 export function matchView(match: Match): MatchView {
   return {
@@ -191,6 +199,10 @@ export function matchView(match: Match): MatchView {
       pos: posOf(match, p),
       rise: p.state === 'dead' ? graveyardFor(match, p).id : null,
     })),
+    flags: match.flags && {
+      alliance: flagView(match, 'alliance'),
+      horde: flagView(match, 'horde'),
+    },
     bases: match.places.filter((pl) => match.bases[pl.id]).map((pl) => ({ place: pl.id, holder: match.bases[pl.id]!.holder, assault: match.bases[pl.id]!.assault, left: match.bases[pl.id]!.left })),
   };
 }

@@ -103,6 +103,14 @@ export type SimEvent =
   | { type: 'bgWave'; bg: string }
   /** A side's score first reached `arathi.nearWin`. */
   | { type: 'bgNear'; bg: string; side: PvpSide }
+  /** A player took `flag`'s side's flag (Warsong Gulch): `by` is his name. */
+  | { type: 'bgFlagTaken'; bg: string; flag: PvpSide; by: string }
+  /** The carrier of `flag`'s side's flag fell: it lies where he did. */
+  | { type: 'bgFlagDropped'; bg: string; flag: PvpSide; by: string }
+  /** `flag`'s side's flag is back on its stand: returned by a player of its side, or (`by` null) after its time on the ground. */
+  | { type: 'bgFlagReturned'; bg: string; flag: PvpSide; by: string | null }
+  /** `by` of `side` captured the flag of `flag`'s side. */
+  | { type: 'bgCapture'; bg: string; flag: PvpSide; side: PvpSide; by: string }
   /** The match is over (`quit`: the hero left it; `score`: the hero's side and the other's). */
   | { type: 'bgEnd'; bg: string; won: boolean; quit: boolean; score: [number, number]; view: MatchView };
 
