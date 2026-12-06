@@ -1,7 +1,9 @@
 import type { Pose } from './body.ts';
 import { ARCANE_REACH, handsOf } from './fx-director.ts';
-import { createFx } from './pixelfx/core/index.js';
-import type { FxInstance, FxModule, FxOptions } from './pixelfx/api.ts';
+import { clearFrame, composite, createFrame, createFx } from './pixelfx/core/index.js';
+import { canvas, type Ctx2D } from './pixel.ts';
+import { H, W } from './stage.ts';
+import type { FxFrame, FxInstance, FxModule, FxOptions } from './pixelfx/api.ts';
 import * as arcaneExplosion from './pixelfx/fx/classic/arcane-explosion.js';
 import * as aspect from './pixelfx/fx/classic/aspect.js';
 import * as fortitude from './pixelfx/fx/classic/fortitude.js';
@@ -114,6 +116,19 @@ export const SHOWCASE: Readonly<Record<string, ShowRow>> = {
   },
 };
 
+/** The enlargement of the effects on the glue canvas: the hero sprite's own scale. */
+const K = 3;
+
+/**
+ * The small frame's cell of a canvas point: `sx`, `sy` is the point in the frame's world (the canvas divided by 3, floored) and
+ * `dx`, `dy` where the enlarged frame is drawn on the canvas, so that 3·sx + dx + 3 === x: the point lands on the 3× pixel grid.
+ */
+export function smallOf(x: number, y: number): { sx: number; sy: number; dx: number; dy: number } {
+  const sx = Math.floor(x / K);
+  const sy = Math.floor(y / K);
+  return { sx, sy, dx: x - K * sx - K, dy: y - K * sy - K };
+}
+
 /** An effect alive: its instance and whether it has a back layer. */
 interface Live {
   fx: FxInstance;
@@ -128,6 +143,9 @@ export class GlueShowcase {
   private where: ShowAt | null = null;
   private clock = 0;
   private started = false;
+  private frame: FxFrame | null = null;
+  private small: HTMLCanvasElement | null = null;
+  private sctx: Ctx2D | null = null;
 
   /** Plays a class's move, cutting any under way. A class with no row is an error. */
   play(cls: string, at: ShowAt): void {
@@ -168,6 +186,48 @@ export class GlueShowcase {
   /** The live effects, for the drawing. */
   get effects(): ReadonlyArray<Live> {
     return this.live;
+  }
+
+  /**
+   * Draws a layer of the live effects, each pass into a frame at a third of the canvas's resolution, enlarged 3× without
+   * smoothing: the colour as it is, then the light added (`lighter`). The context is never scaled. Nothing live: nothing done.
+   */
+  draw(g: CanvasRenderingContext2D, layer: 'back' | 'front', feet: readonly [number, number]): void {
+    const lives = this.live.filter((l) => layer === 'front' || l.back);
+    if (!lives.length) return;
+    const w = Math.ceil(W / K) + 2;
+    const h = Math.ceil(H / K) + 2;
+    if (!this.frame || this.frame.w !== w || this.frame.h !== h) {
+      this.frame = createFrame(w, h);
+      [this.small, this.sctx] = canvas(w, h);
+    }
+    const f = this.frame;
+    const small = this.small!;
+    const sctx = this.sctx!;
+    const { dx, dy } = smallOf(feet[0], feet[1]);
+    for (const pass of ['color', 'light'] as const) {
+      clearFrame(f);
+      f.ox = -1;
+      f.oy = -1;
+      // The effects were started at the feet's small-frame cell (`smallOf`, by the scene), so the frame's world is the canvas / 3.
+      for (const l of lives) l.fx.draw(f, layer);
+      const img = sctx.createImageData(w, h);
+      if (pass === 'color') {
+        f.light.fill(0);
+        composite(f, img.data, null);
+      } else {
+        f.color.fill(0);
+        composite(f, img.data, 0xff000000);
+      }
+      sctx.putImageData(img, 0, 0);
+      const prev = g.globalCompositeOperation;
+      const smooth = g.imageSmoothingEnabled;
+      g.imageSmoothingEnabled = false;
+      g.globalCompositeOperation = pass === 'light' ? 'lighter' : 'source-over';
+      g.drawImage(small, dx, dy, w * K, h * K);
+      g.globalCompositeOperation = prev;
+      g.imageSmoothingEnabled = smooth;
+    }
   }
 
   clear(): void {

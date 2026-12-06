@@ -90,3 +90,16 @@ describe('the creation screen\'s class showcase', () => {
     expect(s.pose()).toBeNull();
   });
 });
+
+describe('smallOf', () => {
+  it('lands every canvas point on the 3× pixel grid', async () => {
+    const { smallOf } = await import('../../src/render/glue-showcase.ts');
+    for (let x = 0; x <= 5; x++) {
+      for (let y = 0; y <= 5; y++) {
+        const o = smallOf(x, y);
+        expect(3 * o.sx + o.dx + 3).toBe(x);
+        expect(3 * o.sy + o.dy + 3).toBe(y);
+      }
+    }
+  });
+});
