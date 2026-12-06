@@ -3869,7 +3869,7 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
     return g;
   };
   const planBoth = (g: Game): void => {
-    if (!planEvent(g, raid.id, wed, 0, false) || !planEvent(g, raid.id, thu, 0, false)) throw new Error('the calendar block could not plan its events');
+    if (!planEvent(g, { kind: 'raid', raidId: raid.id }, wed, 0, false) || !planEvent(g, { kind: 'raid', raidId: raid.id }, thu, 0, false)) throw new Error('the calendar block could not plan its events');
   };
   const unplanned = make();
   initPresence(unplanned);
@@ -3879,7 +3879,7 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
   planBoth(g1);
   const first = g1.player.calendar.events[0];
   const second = g1.player.calendar.events[1];
-  const secondPlanned = signCount(g1, draftEvent(g1, raid.id, thu, 0, false), [...g1.player.calendar.events.slice(0, 1), draftEvent(g1, raid.id, thu, 0, false)]);
+  const secondPlanned = signCount(g1, draftEvent(g1, { kind: 'raid', raidId: raid.id }, thu, 0, false), [...g1.player.calendar.events.slice(0, 1), draftEvent(g1, { kind: 'raid', raidId: raid.id }, thu, 0, false)]);
   const start1 = first.at - K.leadMs;
   g1.dispatch({ type: 'clock', now: start1 });
   initPresence(g1);

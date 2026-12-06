@@ -111,7 +111,7 @@ export function calForm(app: App): { raid: string; hour: string; repeat: boolean
 function formDraft(app: App, day: string): CalendarEvent {
   const f = calForm(app);
   const { at, tz } = formAt(day, f.hour);
-  return draftEvent(app.game, f.raid, at, tz, f.repeat);
+  return draftEvent(app.game, { kind: 'raid', raidId: f.raid }, at, tz, f.repeat);
 }
 
 /** What « Planifier » sends: the form's raid, instant, zone and repeat for the picked day (the only place the tab reads the machine's zone, with `tzAt`). */

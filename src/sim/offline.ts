@@ -1,5 +1,6 @@
 import { PROFESSIONS, QUALITIES, type ProfessionId } from '../content/types.ts';
 import { CONFIG } from './config.ts';
+import { eventName } from './calendar.ts';
 import type { SimEvent } from './events.ts';
 import type { Game } from './game.ts';
 import { stopDummy } from './dummy.ts';
@@ -353,8 +354,8 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
   // A weekly series rolled over in two clocks (a slice's, then the return's) is one entry: its counts add up, from its first night.
   const missed: OfflineReport['missed'] = [];
   for (const m of g.missed) {
-    const same = m.repeat ? missed.find((x) => x.repeat && x.raidId === m.raidId && x.tz === m.tz && (m.at - x.at) % (7 * 86_400_000) === 0) : undefined;
-    if (same) { same.n += m.n; same.at = Math.min(same.at, m.at); } else missed.push({ ...m, name: g.content.raids.find((r) => r.id === m.raidId)?.name ?? m.raidId });
+    const same = m.repeat ? missed.find((x) => x.repeat && x.kind === m.kind && x.raidId === m.raidId && x.bg === m.bg && x.tz === m.tz && (m.at - x.at) % (7 * 86_400_000) === 0) : undefined;
+    if (same) { same.n += m.n; same.at = Math.min(same.at, m.at); } else missed.push({ ...m, name: eventName(g, m) });
   }
   g.missed = [];
   p.awayHabit = { ...run.habit };

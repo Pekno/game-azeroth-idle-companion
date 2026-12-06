@@ -731,6 +731,11 @@ export type RenownKind = 'pve' | 'pvp';
 
 const MIND_SHARE = { pve: 0, hybrid: 0.5, pvp: 1 } as const;
 
+/** A member's mind as a share, 0 (JcE) to 1 (JcJ): their two Maîtrises read through masteryMind. */
+export function memberMind(m: Pick<GuildMember, 'name' | 'traits' | 'mastery' | 'pvpMastery'>): number {
+  return MIND_SHARE[masteryMind(masteryOfMember(m, 'pve'), masteryOfMember(m, 'pvp'))];
+}
+
 /**
  * The guild's lean, 0 (all JcE) to 1 (all JcJ): the mean of the minds (masteryMind) of the hero and of every member who is not on
  * trial (the recruits before the charter count). Derived, never saved.
@@ -741,7 +746,7 @@ export function guildLean(g: Game): number {
   let n = 1;
   for (const m of p.guild.members) {
     if (m.trial) continue;
-    sum += MIND_SHARE[masteryMind(masteryOfMember(m, 'pve'), masteryOfMember(m, 'pvp'))];
+    sum += memberMind(m);
     n++;
   }
   return sum / n;
@@ -996,7 +1001,7 @@ const trainLever = (m: Pick<GuildMember, 'traits'>, lever: 'trainTime' | 'trainG
 };
 
 /** A member's true mastery (the saved one, else the name's). */
-const masteryOfMember = (m: GuildMember, kind: MasteryKind = 'pve'): number =>
+const masteryOfMember = (m: Pick<GuildMember, 'name' | 'traits' | 'mastery' | 'pvpMastery'>, kind: MasteryKind = 'pve'): number =>
   kind === 'pvp' ? m.pvpMastery ?? pvpMasteryOf(m.name) : m.mastery ?? masteryOf(m.name, m.traits);
 
 /** The French name of a Maîtrise, for the lines. */
