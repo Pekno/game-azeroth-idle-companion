@@ -14,7 +14,7 @@ const E2E = join(ROOT, 'tests', 'e2e');
 const BLOCK_IDS = BLOCKS.map((b) => b.id);
 
 /** Specs the table may name before they exist in every branch (a split under way). Empty otherwise: a wrong name fails here. */
-const EXPECTED_SOON: string[] = ['quartermaster']; // #243 step 7 writes the spec
+const EXPECTED_SOON: string[] = [];
 
 const specsOnDisk = readdirSync(E2E).filter((f) => f.endsWith('.spec.ts')).map((f) => f.replace(/\.spec\.ts$/, ''));
 const namedSpecs = new Set(SCOPE.flatMap((r) => (Array.isArray(r.e2e) ? (r.e2e as string[]) : [])));

@@ -16,7 +16,13 @@ vi.mock('../../src/sim/road.ts', async (importOriginal) => {
   return { ...real, supplyKinds: (g: Parameters<typeof real.supplyKinds>[0]): SupplyKind[] => (withMana && !real.supplyKinds(g).includes('mana') ? [...real.supplyKinds(g), 'mana'] : real.supplyKinds(g)) };
 });
 
-const { doorStatus, goodCells, innGoods, keepTip, potionText, potionViews } = await import('../../src/ui/town.ts');
+// The pictures are the UI atlas's (a page the unit tests don't decode): the rows' markup is what is read here.
+vi.mock('../../src/assets/index.ts', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../src/assets/index.ts')>()), itemIcon: () => 'icon.png', im: () => '<img>', crest: () => null, uiIcon: () => 'icon.png' }));
+
+const { bgSectionHtml, doorStatus, goodCells, innGoods, keepTip, potionText, potionViews, quartermasterHtml } = await import('../../src/ui/town.ts');
+const { bgFactionHere, rankShop } = await import('../../src/sim/quartermaster.ts');
+const { CONFIG } = await import('../../src/sim/config.ts');
+const { instantiate } = await import('../../src/sim/loot-table.ts');
 
 beforeEach(() => {
   withMana = false;
@@ -102,5 +108,116 @@ describe('a potion in words', () => {
 
   it('says the mana potion’s: what it restores, when it is drunk, the shared cooldown', () => {
     expect(potionText(lesserMana, 'mana')).toBe('Rend 280 à 360 points de mana. Bue d’elle-même sous 20 % de mana quand elle manquerait avant la fin du combat, ou à la main d’un clic droit (une toutes les 2 min, partagée avec les potions de soins).');
+  });
+});
+
+/* The quartermaster's tab and the emissary's « Champs de bataille » (issue #243, steps 7 and 8). */
+
+const RANK6 = CONFIG.honor.ranks[5]!.min;
+const AB_MARK = 'item:20559';
+const HIGHLANDS = CONTENT.zones.find((z) => z.name === 'Arathi Highlands')!.id;
+const knight = (rp: number, marks = 0, over: Record<string, unknown> = {}) => {
+  const g = game(7, { cls: 'Warrior', race: 'humain', level: 60, gold: 10_000_000, honor: { week: '', kills: 0, points: 0, rp, best: 0, last: null }, ...over } as never);
+  g.zone.shop = { t: 0 };
+  if (marks) {
+    const it = instantiate(CONTENT, AB_MARK)!;
+    it.count = marks;
+    g.player.bag.push(it);
+  }
+  return g;
+};
+
+describe('the quartermaster’s page', () => {
+  it('holds both sections, the hero’s rank and gold, a row a rank good with its pill', () => {
+    const g = knight(RANK6, 7);
+    const html = quartermasterHtml(g);
+    expect(html).toContain('>Équipement de grade<');
+    expect(html).toContain('>Marques d’honneur<');
+    expect(html).toContain('Ton grade : ');
+    expect((html.match(/data-act="buyRank"/g) ?? []).length).toBeGreaterThan(3);
+    expect(html).toContain('Grade 2');
+    expect(html).toContain('data-act="markTurnIn"');
+    expect(html).toContain('(7 en sac)');
+  });
+
+  it('greys a row above the rank, with its reason written under it, and leaves the reachable ones open', () => {
+    const g = knight(RANK6);
+    const shop = rankShop(g);
+    const high = shop.find((r) => r.rank > 6)!;
+    const low = shop.find((r) => r.rank <= 6)!;
+    const row = (id: string) => quartermasterHtml(g).split('<div class="rrow">').find((r) => r.includes(`data-item="${id}"`))!;
+    expect(row(high.good.item)).toMatch(/<button class="btn" data-act="buyRank"[^>]*disabled/);
+    expect(row(high.good.item)).toMatch(/<div class="snote rwhy">Grade \d+ requis \(/);
+    expect(row(low.good.item)).not.toContain('disabled');
+  });
+
+  it('says why a hand-in is greyed (no Mark) and says something at rank 0 with no Mark', () => {
+    const html = quartermasterHtml(knight(0));
+    expect(html).toContain('Aucun grade');
+    expect(html).toMatch(/<div class="snote rwhy">Il te manque \d+ marques?\./);
+    expect(html).toMatch(/data-act="markTurnIn"[^>]*disabled/);
+  });
+
+  it('says « Porté » for a worn piece, with no button', () => {
+    const g = knight(RANK6);
+    const row = rankShop(g).find((r) => r.rank <= 6)!;
+    g.player.equipment[row.item.slot!] = instantiate(CONTENT, row.good.item)!;
+    const html = quartermasterHtml(g).split('<div class="rrow">').find((r) => r.includes(`data-mtip="${row.good.item}"`))!;
+    expect(html).toContain('Porté');
+    expect(html).not.toContain('data-act="buyRank"');
+  });
+
+  it('shows the hint for the Arathi Basin goods only once the hero has a standing with its faction', () => {
+    const g = knight(RANK6);
+    expect(quartermasterHtml(g)).not.toContain('Biens de ');
+    g.player.reputations['faction:509'] = 100;
+    expect(quartermasterHtml(g)).toContain('Biens de League of Arathor');
+  });
+
+  it('is the tenth tab’s door: the rank and the Marks, gold with news', () => {
+    const g = knight(RANK6, 3);
+    const st = doorStatus(g, 'quartermaster');
+    expect(st.lines[1]).toBe('3 marques');
+    expect(st.tone).toBe('gold');
+  });
+});
+
+describe('the emissary’s « Champs de bataille »', () => {
+  const at = (zone: string, race = 'humain') => {
+    const g = game(7, { cls: 'Warrior', race, level: 60, gold: 10_000_000, zone } as never);
+    g.player.reputations[race === 'humain' ? 'faction:509' : 'faction:510'] = CONFIG.reputation.ranks[3]!.min;
+    g.zone.shop = { t: 0 };
+    return g;
+  };
+
+  it('is the League of Arathor’s goods in the Arathi Highlands for the Alliance and the Defilers’ for the Horde', () => {
+    for (const [race, id] of [['humain', 'faction:509'], ['orc', 'faction:510']] as const) {
+      const g = at(HIGHLANDS, race);
+      const f = bgFactionHere(g)!;
+      expect(f.id).toBe(id);
+      const html = bgSectionHtml(g, f);
+      expect(html).toContain('>Champs de bataille<');
+      expect(html).toContain('data-act="buyBgGood"');
+      expect(html).toMatch(/Dès (Amical|Honoré|Révéré|Exalté)/);
+    }
+  });
+
+  it('greys a good above the standing with its reason written under it', () => {
+    const g = at(HIGHLANDS);
+    g.player.reputations['faction:509'] = 0;
+    const html = bgSectionHtml(g, bgFactionHere(g)!);
+    expect(html).toMatch(/data-act="buyBgGood"[^>]*disabled/);
+    expect(html).toMatch(/<div class="snote rwhy">Il faut être /);
+  });
+
+  it('is absent from any other zone and for a Warsong faction', () => {
+    const other = CONTENT.zones.find((z) => z.id !== HIGHLANDS)!.id;
+    expect(bgFactionHere(at(other))).toBeNull();
+    expect(Object.keys(CONFIG.bg.officers)).not.toContain('faction:890');
+  });
+
+  it('leaves the zone’s own faction at the door, the section being added to its page', () => {
+    const g = at(HIGHLANDS);
+    expect(doorStatus(g, 'emissary').lines[0]).toBe('Stormwind');
   });
 });

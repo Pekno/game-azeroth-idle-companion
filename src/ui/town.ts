@@ -8,6 +8,7 @@ import { bagBlock, bagCells, bagGain, bagsNews, bagUp, merchantBags, wornBags } 
 import { CONFIG } from '../sim/config.ts';
 import { damagedItems, repairBill, repairPrice } from '../sim/forge.ts';
 import type { Game } from '../sim/game.ts';
+import type { PvpFactionDef } from '../content/types.ts';
 import { charterBlock, charterPrice, MAX_PLACES, nextTier, placeBlock, placePrice, rosterSize, tierBlock } from '../sim/guild.ts';
 import { itemCount, worth } from '../sim/player.ts';
 import { learnBlock, nextRank, professionOf, profName, rankIndex, rankName } from '../sim/professions.ts';
@@ -44,7 +45,7 @@ import { attuneBlock, attunePrice, attuneTerms, doorOf } from '../sim/attunement
 import { factionById, factionOfZone, factionPoints, goodBlock, goodPrice, goodRank, ofName, reached, reputationRank, tabardName } from '../sim/reputation.ts';
 import { heroRank, rankTitle } from '../sim/honor.ts';
 import { heroSide } from '../sim/loot-conditions.ts';
-import { marksHeld, quartermasterNews } from '../sim/quartermaster.ts';
+import { bgFactionHere, bgGoodBlock, bgGoods, markAsk, markBlock, markHeld, markPays, markTurnIns, marksHeld, quartermasterNews, rankBlock, rankShop } from '../sim/quartermaster.ts';
 import { exchangeAsk, exchangeBlock, exchangeOffered, exchangesOf } from '../sim/exchange.ts';
 import { turnInAsk, turnInBlock, turnInHeld, turnInOffered, turnInPays, turnInsOf } from '../sim/turnin.ts';
 import { bestTier, buyBackValue, carriedTier, isPotionKind, mealKinds, mealSeconds, pickedTier, safeSteps, soldTiers, supplyBlock, supplyCost, supplyKinds, tierItem, tiersOf, type RoadCell } from '../sim/road.ts';
@@ -56,7 +57,7 @@ import { learnable, upcoming, resetBlock, respecPrice, roleBlock, specName, trai
 import { SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type Role, type SupplyKind } from '../sim/types.ts';
 import { farDamage, hearthBlocked } from '../sim/zone.ts';
 import { bindBars, frameArt, frameTitle, frameX, ringImg, scrollPart, scrollWidth, setFramed, syncBars } from './frame.ts';
-import { $, artImg, at, cap, cbx, coins, durText, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, linkAttr, QC, RANK_COLOR, repBar, RL, standingText, TONE, wearCls } from './kit.ts';
+import { $, artImg, at, cap, cbx, coins, durText, esc, FACTION_COLOR, factionCrest, FRAME_K, frameImg, linkAttr, QC, RANK_COLOR, repBar, RL, slotLine, standingText, TONE, wearCls } from './kit.ts';
 import { dummyBody, dummyDoor } from './dummy.ts';
 import { dummyRunning } from '../sim/dummy.ts';
 import { effectSummary } from './spell-text.ts';
@@ -396,6 +397,8 @@ export function doorStatus(g: Game, tab: TownTab): DoorStatus {
     }
     case 'emissary': {
       const f = factionOfZone(g);
+      const bgf = bgFactionHere(g);
+      if (!f && bgf) return { lines: [bareName(bgf.name), reputationRank(factionPoints(g, bgf.id)).name], tone: bgGoods(g, bgf).some((x) => !bgGoodBlock(g, x.good.item)) ? 'gold' : '' };
       if (!f) return { lines: ['Pas d’émissaire ici'], tone: 'dim' };
       const buy = !goodBlock(g, 'tabard') || turnInsOf(g, f.id).some((t) => turnInOffered(g, t) && turnInHeld(g, t) > 0 && !turnInBlock(g, t.id)) || emissaryRecipes(g, f.id).some((x) => !emissaryRecipeBlock(g, x.good.item));
       return { lines: [bareName(f.name), reputationRank(factionPoints(g, f.id)).name], tone: buy ? 'gold' : '' };
@@ -927,6 +930,8 @@ function emissaryBody(app: App): string {
   const g = app.game;
   const p = g.player;
   const f = factionOfZone(g);
+  const bgf = bgFactionHere(g);
+  if (!f && bgf) return `<div class="shopq">« L’émissaire ${esc(ofName(bgf.name))} te salue : ses champs de bataille font ta réputation. »</div>${bgSectionHtml(g, bgf)}`;
   if (!f) return `<div class="shopq">« Aucune faction n’a d’émissaire ici. Ses quêtes et ses monstres ne valent de réputation à personne. »</div>`;
   const pts = factionPoints(g, f.id);
   const disc = goodRank('discount');
@@ -962,7 +967,8 @@ function emissaryBody(app: App): string {
       what: reached(g, f.id, disc.id) ? 'Aux écuries de cette ville.' : 'Aux écuries de ses villes.',
       price: null,
       block: null,
-    })
+    }) +
+    (bgf ? bgSectionHtml(g, bgf) : '')
   );
 }
 
@@ -1371,11 +1377,107 @@ function rankPrice(g: Game): { say: string; tag: string; color: string } | null 
   };
 }
 
-/** The quartermaster's page (a placeholder until the « Intendant » tab is drawn). */
-function quartermasterBody(app: App): string {
-  const g = app.game;
+/**
+ * The quartermaster's « Équipement de grade »: a row a piece of `rankShop` (the hero's side's, his class's), the pill « Grade N » (green once reached), the dump's
+ * price and « Acheter », « Porté » for a piece worn; a refusal (the rank, the gold, the room) is written under the row, never in a tooltip alone.
+ */
+function rankRows(g: Game): string {
+  const worn = new Set(Object.values(g.player.equipment).map((i) => i?.id));
+  return rankShop(g)
+    .map((r) => {
+      const ok = heroRank(g.player) >= r.rank;
+      const mine = worn.has(r.good.item);
+      return townRow({
+        icon: `<img class="px" data-mtip="${r.good.item}" style="width:32px;height:32px" src="${itemIcon(r.item)}" alt="">`,
+        title: `${esc(r.item.name)} <span class="tpill${ok ? ' ok' : ''}">Grade ${r.rank}</span>${mine ? ' <span class="tpill ok">Porté</span>' : ''}`,
+        what: `${esc(slotLine(r.item))}${r.item.level ? ` · niveau d’objet ${r.item.level}` : ''}${itemCount(g.player, r.good.item) > (mine ? 1 : 0) ? ` · ${itemCount(g.player, r.good.item)} en sac` : ''}.`,
+        price: mine ? null : r.price,
+        act: 'buyRank',
+        attrs: ` data-item="${r.good.item}"`,
+        block: mine ? null : rankBlock(g, r.good.item),
+      });
+    })
+    .join('');
+}
+
+/** The quartermaster's « Marques d’honneur »: a row a quest of `markTurnIns`, what it asks and pays, how many Marks the bags hold, « Remettre » and « Tout », greyed with its reason said under it. */
+function markRows(g: Game): string {
+  return markTurnIns(g)
+    .map((t) => {
+      const held = markHeld(g, t);
+      const block = markBlock(g, t.id);
+      const off = block ? ` disabled title="${esc(block)}"` : '';
+      const first = g.content.items[t.items[0].item];
+      const pays = [
+        ...markPays(g, t).map((p) => `+${thousands(p.points)} ${esc(factionById(g, p.faction)?.name ?? '')}`),
+        ...(t.money ? [money(t.money)] : []),
+      ].join(' · ');
+      const have = t.items.map((i) => `${thousands(itemCount(g.player, i.item))} en sac`).join(' · ');
+      return (
+        `<div class="rrow"><div class="srow"><span class="ric"><img class="px" data-mtip="${t.items[0].item}" style="width:32px;height:32px" src="${itemIcon(first)}" alt=""></span>` +
+        `<div class="sname">${esc(t.name)}</div>` +
+        `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="1"${off}>Remettre</button>` +
+        `<button class="btn" data-act="markTurnIn" data-id="${t.id}" data-n="all"${off}>Tout${held > 1 ? ` (${held})` : ''}</button></div>` +
+        `<div class="snote">${esc(markAsk(g, t))} (${esc(have)}) · <span style="color:${held > 0 ? '#4cc75a' : 'inherit'}">${pays || 'Rien'}</span>${held > 1 ? ` · ${held} remises possibles` : ''}${t.repeatable ? '' : ' · une seule fois'}</div>` +
+        `${block ? `<div class="snote rwhy">${esc(block)}</div>` : ''}</div>`
+      );
+    })
+    .join('');
+}
+
+/** The quartermaster's page as HTML (the tab's body; exported for the tests). */
+export function quartermasterHtml(g: Game): string {
   const rank = heroRank(g.player);
-  return `<div class="tsec">${rank ? `Ton grade : ${esc(rankTitle(heroSide(g), rank))} (${rank})` : 'Aucun grade'}</div>`;
+  const side = heroSide(g);
+  const bg = Object.values(g.content.pvp?.factions ?? {}).find((f) => f.side === side && f.goods.length > 0 && CONFIG.bg.officers[f.id] && factionPoints(g, f.id) > 0);
+  const zoneName = bg ? (g.content.zones.find((z) => z.id === CONFIG.bg.officers[bg.id])?.name ?? 'de sa zone') : '';
+  const hint = bg ? `<div class="snote">Biens de ${esc(bg.name)} : chez l’émissaire (${esc(zoneName)}).</div>` : '';
+  const ranks = rankRows(g);
+  const marks = markRows(g);
+  return (
+    `<div class="shopq">« Du grade, des marques, de l’or : l’intendant tient les comptes de la guerre. »</div>` +
+    `<div class="srow erow"><div class="sname"><div>${rank ? `Ton grade : ${esc(rankTitle(side, rank))} (${rank})` : 'Aucun grade'}</div>` +
+    `<div class="sprice">${coins(g.player.gold)}</div></div></div>${hint}` +
+    `<div class="tsec">Équipement de grade</div>` +
+    (ranks || `<div class="snote">L’intendant n’a rien pour ta classe.</div>`) +
+    `<div class="tsec">Marques d’honneur</div>` +
+    (marks || `<div class="snote">Aucune quête de marques pour ton niveau.</div>`)
+  );
+}
+
+function quartermasterBody(app: App): string {
+  return quartermasterHtml(app.game);
+}
+
+/**
+ * The emissary's « Champs de bataille »: the goods of the hero's side's Arathi Basin faction (sim/quartermaster.ts, sold in the Arathi Highlands): its crest, name
+ * and standing as the zone's faction's head, then a row a good with the rank pill, the lot, the price and « Acheter », greyed with its reason said under it.
+ */
+export function bgSectionHtml(g: Game, f: PvpFactionDef): string {
+  const pts = factionPoints(g, f.id);
+  const rows = bgGoods(g, f)
+    .map((x) => {
+      const rank = RP.ranks.find((r) => r.id === x.rank)!;
+      const ok = reached(g, f.id, x.rank);
+      const def = buffOf(g.content, x.good.item);
+      const what = x.item.slot ? `${esc(slotLine(x.item))}${x.item.level ? ` · niveau d’objet ${x.item.level}` : ''}.` : def ? `${esc(cap(buffText(g.content, def)))}.` : '';
+      return townRow({
+        icon: `<img class="px" data-mtip="${x.good.item}" style="width:32px;height:32px" src="${itemIcon(x.item)}" alt="">`,
+        title: `${esc(x.item.name)} <span class="tpill${ok ? ' ok' : ''}">Dès ${esc(rank.name)}</span>${x.lot > 1 ? ` <span class="tpill">${x.lot} par lot</span>` : ''}`,
+        what: `${what}${itemCount(g.player, x.good.item) ? ` ${itemCount(g.player, x.good.item)} en sac.` : ''}`,
+        price: x.price,
+        act: 'buyBgGood',
+        attrs: ` data-item="${x.good.item}" data-n="1"`,
+        label: x.lot > 1 ? `Acheter (${x.lot})` : 'Acheter',
+        block: bgGoodBlock(g, x.good.item),
+      });
+    })
+    .join('');
+  return (
+    `<div class="tsec">Champs de bataille</div>` +
+    `<div class="srow erow"><span class="ric">${factionCrest(f.id, 24)}</span><div class="sname"><div>${esc(cap(f.name))}</div>` +
+    `<div class="sprice" style="color:${FACTION_COLOR[reputationRank(pts).id]}">${esc(standingText(pts))}</div>${repBar(pts)}</div></div>${rows}`
+  );
 }
 
 /** A tab's page on the frame's body, but the innkeeper's (her goods are the merchant's items): the Forge, the goods vendor, the registrar, the emissary, the stables, the trainers. */
@@ -1704,6 +1806,9 @@ export function roadAct(app: App, a: HTMLElement): boolean {
     case 'trainRecipe': app.send({ type: 'trainRecipe', recipe: a.dataset.recipe! }); break;
     case 'buyRecipe': app.send({ type: 'buyRecipe', item: a.dataset.item! }); break;
     case 'buyFood': app.send({ type: 'buyFood', item: a.dataset.item!, n: Number(a.dataset.n ?? 1) }); break;
+    case 'buyRank': app.send({ type: 'buyRank', item: a.dataset.item! }); break;
+    case 'markTurnIn': app.send({ type: 'markTurnIn', id: a.dataset.id!, n: a.dataset.n === 'all' ? 9999 : Number(a.dataset.n ?? 1) }); break;
+    case 'buyBgGood': app.send({ type: 'buyBgGood', item: a.dataset.item!, n: Number(a.dataset.n ?? 1) }); break;
     case 'buyMantle': app.send({ type: 'buyMantle', item: a.dataset.item! }); break;
     case 'buyGood': app.send({ type: 'buyGood', item: a.dataset.item!, n: Number(a.dataset.n ?? 1) }); break;
     case 'craftCancelAll': app.send({ type: 'craftCancel', index: null }); break;
