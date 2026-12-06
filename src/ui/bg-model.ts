@@ -464,7 +464,7 @@ export function bgScoreRows(view: MatchView, tab: BgScoreTab): BgScoreRow[] {
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.full.localeCompare(b.full));
 }
 
-const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Drapeaux capturés', returns: 'Drapeaux ramenés' };
+const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Captures', returns: 'Retours' };
 
 /** The French heads of the two counter columns, by the rules' ids (`MatchView.feats`). */
 export function bgScoreHeads(view: Pick<MatchView, 'feats'>): [string, string] {

@@ -321,7 +321,7 @@ describe('the score board', () => {
 
   it('names the two counter columns by the rules\' ids', () => {
     expect(bgScoreHeads({ feats: ['assaults', 'defends'] })).toEqual(['Attaquées', 'Défendues']);
-    expect(bgScoreHeads({ feats: ['captures', 'returns'] })).toEqual(['Drapeaux capturés', 'Drapeaux ramenés']);
+    expect(bgScoreHeads({ feats: ['captures', 'returns'] })).toEqual(['Captures', 'Retours']);
     expect(() => bgScoreHeads({ feats: ['nope', 'defends'] })).toThrow();
   });
 
