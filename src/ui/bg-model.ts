@@ -72,7 +72,8 @@ export function bgNightLine(g: Game): string | null {
 export function bgGuildText(g: Game): string {
   const night = nightEvent(g);
   if (night) {
-    const n = signCount(g, night);
+    const n = Math.max(0, signCount(g, night) - 1);
+    if (n === 0) return 'Soirée JcJ en cours : aucun inscrit en ligne ne vient avec toi.';
     return `Soirée JcJ en cours : ${n} inscrit${n > 1 ? 's' : ''} en ligne ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
   }
   const guild = g.player.guild;

@@ -92,7 +92,7 @@ export function renderPops(app: App): void {
   const nraid = nev ? g.content.raids.find((r) => r.id === nev.raidId) : undefined;
   const nbg = nev?.kind === 'bg' ? nev : null;
   if (nbg) {
-    h += `<div class="pop nightpop"><div><b>Soirée JcJ · ${esc(eventName(g, nbg))}</b> · ${hourText(nbg.at, nbg.tz)} (heure réelle) — ${signCount(g, nbg)} inscrits sont en ligne. Tu rejoins la file.</div><div class="row" style="justify-content:center"><button class="btn" id="nightok">D’accord</button><button class="btn red" id="nightstopnow">Pas ce soir</button></div></div>`;
+    h += `<div class="pop nightpop"><div><b>Soirée JcJ · ${esc(eventName(g, nbg))}</b> · ${hourText(nbg.at, nbg.tz)} (heure réelle) — ${((n) => (n === 0 ? 'aucun guildien inscrit n’est en ligne' : `${n} guildien${n > 1 ? 's' : ''} inscrit${n > 1 ? 's' : ''} en ligne`))(Math.max(0, signCount(g, nbg) - 1))}. Tu rejoins la file.</div><div class="row" style="justify-content:center"><button class="btn" id="nightok">D’accord</button><button class="btn red" id="nightstopnow">Pas ce soir</button></div></div>`;
   }
   if (nev && nraid) {
     const why = raidBlock(g, nraid, thisWeek());

@@ -268,7 +268,7 @@ test('a Soirée JcJ under way: the finder’s tab offers « Arrêter la soirée 
   await lfg.locator('.cat[data-c="bg"]').click();
   await expect(lfg).toContainText('Arathi Basin');
   await expect(lfg.locator('#find')).toContainText('Arrêter la soirée');
-  await expect(lfg).toContainText(/Soirée JcJ en cours : \d+ inscrits? en ligne viendr/);
+  await expect(lfg).toContainText(/Soirée JcJ en cours : (\d+ inscrits? en ligne viendr|aucun inscrit en ligne ne vient)/);
   await page.mouse.move(5, 5);
   await shoot(page, '10-night-tab');
   await lfg.locator('#find').click();

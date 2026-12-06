@@ -349,7 +349,7 @@ describe('a battleground night on the HUD', () => {
   it('turns the finder’s button and guild line into the night’s stop', () => {
     const g = nightGame();
     expect(bgButton(g, BG)).toEqual({ label: 'Arrêter la soirée', disabled: false });
-    expect(bgGuildText(g)).toMatch(/^Soirée JcJ en cours : \d+ inscrits en ligne viendront avec toi\.$/);
+    expect(bgGuildText(g)).toMatch(/^Soirée JcJ en cours : (\d+ inscrits? en ligne viendr(ont|a)|aucun inscrit en ligne ne vient) avec toi\.$/);
     expect(g.dispatch({ type: 'nightStop' })).toBe(true);
     expect(bgNightLine(g)).toBeNull();
     expect(bgButton(g, BG).label).not.toBe('Arrêter la soirée');
