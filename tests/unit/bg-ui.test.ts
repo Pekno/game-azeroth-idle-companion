@@ -30,6 +30,12 @@ describe('the finder’s battleground tab', () => {
     expect(bgBracketText(game(1, { level: 45 }))).toBe('Ta tranche : niveaux 40-49');
   });
 
+  it('reads the hero’s own bracket from level 10, and Arathi’s row stays at its own', () => {
+    const g = game(1, { level: 15 });
+    expect(bgBracketText(g)).toBe('Ta tranche : niveaux 10-19');
+    expect(bgRows(g).find((r) => r.id === BG)!.sub).toBe('tranche 20-29 · attente 1 à 5 min');
+    expect(bgButton(g, BG)).toEqual({ label: 'Niveau 20 requis', disabled: true });
+  });
   it('greys the button under level 20 and with a deserter’s wait', () => {
     expect(bgButton(game(1, { level: 19 }), BG)).toEqual({ label: 'Niveau 20 requis', disabled: true });
     expect(bgButton(game(1, { level: 25 }), BG)).toEqual({ label: 'Rejoindre la file', disabled: false });
