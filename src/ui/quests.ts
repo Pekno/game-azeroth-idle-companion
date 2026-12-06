@@ -1,4 +1,5 @@
 import { art, artTinted, im, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
+import type { Rect } from '../assets/types.ts';
 import { zoneById } from '../content/index.ts';
 import type { QuestDef, QuestGoalKind, ZoneDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -17,7 +18,7 @@ import {
 } from '../sim/zone.ts';
 import { askConfirm } from './confirm.ts';
 import { bindBars, frameArt, frameClose, frameTitle, ringImg, scrollPart, setFramed, syncBars, wellButton } from './frame.ts';
-import { artImg, at, cap, coins, CON_COLOR, esc, frameImg, linkAttr, plural, QC } from './kit.ts';
+import { artImg, at, cap, FRAME_K, coins, CON_COLOR, esc, frameImg, linkAttr, plural, QC } from './kit.ts';
 import { chainOf, linesHTML, planLines } from './quest-lines.ts';
 import type { App } from './types.ts';
 import { hookTips } from './windows.ts';
@@ -170,9 +171,9 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
       : r.state === 'failed' ? 'Échec'
       : r.state === 'passed' ? (r.zone.id === zd.id ? '' : r.zone.name)
       : def?.group && r.state !== 'done' ? 'Groupe'
-      : c ? `${c.step}/${c.of}` : '';
+      : c ? `étape ${c.step}/${c.of}` : '';
     const color = CON_COLOR[conOf(g.player.level, r.level)];
-    const title = `Niveau ${r.level}${r.state === 'waiting' ? ` · en attente : ${r.why}` : r.state === 'failed' ? ' · abandonnée après ' + Z.quest.maxTries + ' morts' : ''}`;
+    const title = `Niveau ${r.level}${c && !['waiting', 'ready', 'doing', 'failed', 'passed'].includes(r.state) ? ` · étape ${c.step} sur ${c.of} de la chaîne « ${c.first} »` : ''}${r.state === 'waiting' ? ` · en attente : ${r.why}` : r.state === 'failed' ? ' · abandonnée après ' + Z.quest.maxTries + ' morts' : ''}`;
     // The game lights the picked row (and the one under the mouse) with its highlight, tinted in the quest's color.
     return (
       `<button class="qr${on ? ' on' : ''}${r.state === 'done' ? ' qdone' : ''}" data-qsel="${r.key}" style="--c:${color}" title="${esc(title)}"${on ? ' aria-current="true"' : ''}>` +
@@ -184,7 +185,7 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
   const zones = ls.zones.map(({ zone, rows }) => {
     const shut = folded.has(zone.id);
     const here = zone.id === zd.id;
-    const head = `<button class="qh" data-qfold="${esc(zone.id)}" aria-expanded="${!shut}" title="Zone de niveau ${zone.minLevel} à ${zone.maxLevel}">${fold(shut)}<span class="qn">${esc(zone.name)}</span>${here ? `<span class="qtag">${did}/${all}</span>` : ''}</button>`;
+    const head = `<button class="qh" data-qfold="${esc(zone.id)}" aria-expanded="${!shut}" title="Zone de niveau ${zone.minLevel} à ${zone.maxLevel}${here ? ` · ${did} quêtes faites sur ${all}` : ''}">${fold(shut)}<span class="qn">${esc(zone.name)}</span>${here ? `<span class="qtag">${did}/${all} faites</span>` : ''}</button>`;
     if (shut) return head;
     return head + (rows.length ? rows.map(row).join('') : `<div class="qnone">${here ? 'Aucune quête dans ton journal.' : ''}</div>`);
   });
@@ -373,6 +374,9 @@ function wells(g: Game, A: Art['areas'], sel: Row | null): string {
   );
 }
 
+/** The client's list shows six rows of 16 px: the frame's black is 94 px tall, 2 short of them, so the last row would be cut. */
+const listRect = (r: Rect): Rect => [r[0], r[1], r[2], Math.max(r[3], 96 / FRAME_K)];
+
 function framedHTML(app: App, f: Art, list: string, detail: string, count: string, sel: Row | null): string {
   const A = f.areas;
   const tab = art('questTab');
@@ -384,7 +388,7 @@ function framedHTML(app: App, f: Art, list: string, detail: string, count: strin
     `<img class="qtabi" src="${tab.url}" alt="" style="${at([A.tab[0], A.tab[1], tab.width, tab.height])}">` +
     `<button class="qtab" data-qfoldall aria-label="Tout replier ou déplier" style="${at(A.tab)}">${fold(app.ui.questFold)}Tout</button>` +
     `<div class="qcount" style="${at(A.count)}">${count}</div>` +
-    scrollPart('qlist', A.list, A.listBar, list) +
+    scrollPart('qlist', listRect(A.list), A.listBar, list) +
     scrollPart('qdet', A.detail, A.detailBar, detail) +
     wells(app.game, A, sel)
   );

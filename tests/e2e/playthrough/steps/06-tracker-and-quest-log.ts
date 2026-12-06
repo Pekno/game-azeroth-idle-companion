@@ -40,7 +40,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   await expect(log).toHaveClass(/\bqframed\b/);
   await expect(log.locator('.ftitle')).toHaveText('Journal de quêtes');
   await expect(log.locator('.qh').first()).toContainText('Durotar');
-  await expect(log.locator('.qh').first().locator('.qtag')).toHaveText(/^\d+\/\d+$/);
+  await expect(log.locator('.qh').first().locator('.qtag')).toHaveText(/^\d+\/\d+ faites$/);
   await expect(log.locator('.qcount')).toHaveText('Quêtes : 2/20');
   const peon = log.locator('.qr', { hasText: 'A Peon' });
   // (A log row's key starts with `l`: another quest of the world has the same name, Sarkoth's, and sits in « Passées ».)
@@ -114,7 +114,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
     g.touch('tracker');
     return { ...back, free1: free[1], choice };
   });
-  await expect(log.locator('.qh').first().locator('.qtag')).toHaveText(/^1\/\d+$/);
+  await expect(log.locator('.qh').first().locator('.qtag')).toHaveText(/^1\/\d+ faites$/);
   await expect(log.locator('.qr', { hasText: '(Échec)' })).toHaveCount(1);
   // The finished ones have their own section, greyed.
   const done = log.locator('.qr.qdone');
