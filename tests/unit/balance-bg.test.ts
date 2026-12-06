@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS, collector, slug } from '../../tools/balance/blocks.ts';
-import { BG_SWAP_LEVELS, BG_SWAP_SIZES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
+import { BG_SWAP_LEVELS, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
+import type { BgMatchRaw } from '../../tools/balance/lib.ts';
 import type { Raws } from '../../tools/balance/measures.ts';
 import { DEFAULTS } from '../../tools/balance/options.ts';
 import { HEAVY_BLOCKS } from '../../tools/workflow/scope.ts';
@@ -43,6 +44,50 @@ describe('the bg block', () => {
     expect(keys).toContain('bg.stalemates');
     for (const m of col.metrics) expect(Number.isFinite(m.value), m.key).toBe(true);
   }, 120_000);
+
+  it('plays Warsong Gulch with the flags counted and the Maîtrise set', () => {
+    const seed = bgSeed(c, 15, 'Mage', 1, 1, WSG_ID, 80);
+    expect(seed.matches).toHaveLength(1);
+    const r = bgAgg([seed]);
+    for (const [k, v] of Object.entries(r)) for (const x of Array.isArray(v) ? v : [v]) expect(Number.isFinite(x), `${k}`).toBe(true);
+    expect(r.captures[0]).toBeGreaterThanOrEqual(0);
+    expect(r.captureHonorH[0]).toBeGreaterThanOrEqual(0);
+  }, 300_000);
+
+  it('aggregates hand-made Warsong matches', () => {
+    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, cpuMs: 1, ...o });
+    const r = bgAgg([{ matches: [m({ lengthMin: 20, captures: 3, returns: 2, won: true }), m({ lengthMin: 40 }), m({ lengthMin: 120, capped: true, draw: true }), m({ lengthMin: 70 })], honorH: 1, captureHonorH: 0.5, marksH: 1, repH: 1, roadCpuMs: 1 }]);
+    expect(r.lengthOver30).toBe(0.75);
+    expect(r.lengthOver60).toBe(0.5);
+    expect(r.capped).toBe(0.25);
+    expect(r.draw).toBe(0.25);
+    expect(r.captures).toEqual([3, 0, 0, 0]);
+    expect(r.captureHonorH).toEqual([0.5]);
+  });
+
+  it('names Warsong\'s needs and metric ids, and leaves Arathi\'s alone', () => {
+    const light = BLOCKS.find((b) => b.id === 'bg')!;
+    const full = BLOCKS.find((b) => b.id === 'bg-full')!;
+    const dc = c.content.hero.defaultClass;
+    const needs = light.needs(c);
+    for (const l of WSG_LIGHT_LEVELS) expect(needs).toContain(`wsg:${l}:Mage:1`);
+    for (const mm of WSG_MASTERIES) expect(needs).toContain(`wsg:60:${dc}:1:m${mm}`);
+    expect(needs).toContain('bg:25:Mage:1');
+    expect(needs.filter((x) => x.startsWith('bg:'))).toHaveLength(6);
+    expect(full.needs(c).filter((x) => x.startsWith('wsg:') && !x.includes(':m'))).toHaveLength(WSG_LEVELS.length * 9);
+    const seed = bgSeed(c, 15, 'Mage', 1, 1, WSG_ID);
+    const raws: Raws = {};
+    for (const id of needs) raws[id] = id.startsWith('bgswap:') ? [bgSwapSeed(c, 3, 25, 1)] : [seed];
+    const col = collector();
+    light.render(c, raws, col.out);
+    const keys = col.metrics.map((m) => m.key);
+    for (const m of ['win', 'lengthMin', 'lengthMin.p90', 'over30', 'over60', 'capped', 'captures', 'returns', 'stalemates', 'honorH', 'captureHonorH', 'marksH', 'repH', 'cpuMs']) {
+      expect(keys).toContain(`bg.wsg.15.${slug('Mage')}.${m}`);
+      expect(keys).toContain(`bg.wsg.60.${slug(dc)}.m20.${m}`);
+    }
+    expect(keys).toContain('bg.25.mage.win');
+    for (const m of col.metrics) expect(Number.isFinite(m.value), m.key).toBe(true);
+  }, 600_000);
 
   it('keeps the full block heavy and the light one out of it', () => {
     expect(HEAVY_BLOCKS).toContain('bg-full');

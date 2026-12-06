@@ -13,7 +13,7 @@ import { simulateWith, type SimResult } from '../dungeon-routes/simulate.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, GEAR_LENGTHS, OFFSPEC_ARMS,
   bossAgg, bossSeed, classGearHero, CLIMB_CAP_H, climbAgg, climbSeed, dungeonAgg, dungeonSeed, gearHero, guildFarmAgg, guildFarmSeed, guildGearAgg, guildGearSeed, makeDoll, mealHero, RAID_SKILLED, RAID_NOOB, SKILLED_GUILD, memo, offSpecAgg, offSpecSeed, offlineAgg, offlineFresh, offlineGuild, offlineRunSeed, offlineSeed, offlineSeriesSeed,
-  combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, honorAgg, honorSeed, bgAgg, bgSeed, bgSwapAgg, bgSwapSeed, BG_SEEDS, BG_SWAP_SEEDS, HONOR_ARMS, HONOR_SEEDS, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
+  combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, honorAgg, honorSeed, bgAgg, bgSeed, bgSwapAgg, bgSwapSeed, BG_SEEDS, BG_SWAP_SEEDS, WSG_ID, HONOR_ARMS, HONOR_SEEDS, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
   calendarNight, type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildFarmSeed, type GuildGearSeed, type PlateauSeed, type BgSeed, type BgSwapSeed, type PvpEvenSeed, type PvpGankerSeed, type HonorArm, type HonorSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
 } from './lib.ts';
 
@@ -325,6 +325,9 @@ function build(c: Ctx, id: string): Resolved {
     // The battleground block: a hero's matches (bg:<level>:<class>:<matches>, a seed a unit) and the side-swap check (bgswap:<size>:<level>).
     case 'bg':
       return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
+    // Warsong Gulch's rows: wsg:<level>:<class>:<matches>[:m<pvp Maîtrise>], the same seed on the other battleground.
+    case 'wsg':
+      return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s, WSG_ID, a[3] ? Number(a[3].slice(1)) : undefined), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
     case 'bgswap':
       return perSeed(c, (s) => bgSwapSeed(c, Number(a[0]), Number(a[1]), s), (raws) => bgSwapAgg(raws as BgSwapSeed[]), BG_SWAP_SEEDS);
     // The bosses block: one fight of every boss, a unit an instance and a seed (« <instance id>|<seed> »).

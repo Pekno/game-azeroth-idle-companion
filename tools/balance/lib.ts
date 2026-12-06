@@ -3899,8 +3899,13 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
 
 /* ---------- the battleground block: a hero's matches at Arathi Basin, and the side-swap check of `versus` ---------- */
 
-/** The battleground the block plays (the only one with rules, sim/bg/rules.ts). */
+/** The battlegrounds the blocks play (the ones with rules, sim/bg/rules.ts): Arathi Basin's, the block's default, and Warsong Gulch's. */
 export const BG_ID = 'bg:3';
+export const WSG_ID = 'bg:2';
+/** Warsong Gulch's rows: the brackets' middle levels (10-19 included), the light block's levels and the Maîtrise rows (the low and the high one, at 60). */
+export const WSG_LEVELS = [15, 25, 35, 45, 55, 60] as const;
+export const WSG_LIGHT_LEVELS = [15, 60] as const;
+export const WSG_MASTERIES = [20, 80] as const;
 /** The middle level of each bracket (CONFIG.bg.brackets), the levels the block plays. */
 export const BG_LEVELS = [25, 35, 45, 55, 60] as const;
 /** The light block: its brackets, its seeds (one match each) and the classes it plays (the default one, a healer, a caster). */
@@ -3933,6 +3938,12 @@ export interface BgMatchRaw {
   /** The share of the match's seconds he was seated in a fight. */
   fightShare: number;
   stalemates: number;
+  /** Flags his side captured and of its own flag returned (Warsong Gulch; 0 where the rules have none). */
+  captures: number;
+  returns: number;
+  /** The match ended at `warsong.capMs`, and ended with no winner. */
+  capped: boolean;
+  draw: boolean;
   /** CPU ms the match's ticks cost. */
   cpuMs: number;
 }
@@ -3941,6 +3952,8 @@ export interface BgSeed {
   matches: BgMatchRaw[];
   /** Honor an hour of game time, the queue and the road in between included. */
   honorH: number;
+  /** The part of the honor an hour the captures paid (captures × `warsong.captureKills` kills' honor of his level). */
+  captureHonorH: number;
   /** Marks of Honor gained an hour, the Marks held at the end (none are spent here). */
   marksH: number;
   /** Reputation points an hour with the hero's side's battleground factions. */
@@ -3960,17 +3973,21 @@ function bgRoadZone(c: Ctx, level: number): ZoneDef {
  * One seed: a hero of `cls` at `level`, in the green doll the pvp block builds, plays with the pilot `{ bg }` until `n` matches ended; what each
  * match was from the events and the match; then 20 game minutes of the same hero's road (no queue) for the CPU to compare with.
  */
-export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number): BgSeed {
+export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number): BgSeed {
   const zone = bgRoadZone(c, level);
   const make = (seed: number): Game => {
     const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
     const g = heroGame({ seed, content: c.content, save: base });
     g.settings.invitePolicy = 'none';
     g.player.autoEquip = false;
+    if (pvpMastery !== undefined) g.player.pvpMastery = pvpMastery;
     g.takeEvents();
     return g;
   };
   const g = make(s);
+  const capMs = bgId === WSG_ID ? CONFIG.bg.warsong.capMs : Infinity;
+  // A seed's own cap: n matches at the rules' cap and a queue each, never under the safety hours.
+  const capT = Math.max(BG_CAP_H * 60 * MIN, n * (Math.min(capMs, 4 * 3600_000) + 15 * MIN));
   const matches: BgMatchRaw[] = [];
   const h0 = g.player.honor.points;
   const tick = CONFIG.tickMs;
@@ -3980,12 +3997,16 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   let deaths = 0;
   let k0 = statOf(g, 'honorKills');
   let last = { time: 0, stalemates: 0 };
+  let heroSide = '';
+  let captures = 0;
+  let returns = 0;
+  let captureHonor = 0;
   let me: { state: string } | undefined;
   let t = 0;
-  while (matches.length < n && t < BG_CAP_H * 60 * MIN) {
+  while (matches.length < n && t < capT) {
     const m = g.mode === 'bg' ? g.match : null;
     const t0 = performance.now();
-    pilotRun(g, tick, { build: BUILD, bg: { id: BG_ID } });
+    pilotRun(g, tick, { build: BUILD, bg: { id: bgId } });
     if (m || g.match) cpu += performance.now() - t0;
     t += tick;
     if (g.match) {
@@ -3995,6 +4016,9 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
         sec = 0;
         inFight = 0;
         deaths = 0;
+        captures = 0;
+        returns = 0;
+        heroSide = g.match.hero;
         k0 = statOf(g, 'honorKills');
       }
       last = { time: g.match.time, stalemates: g.match.stalemates };
@@ -4005,6 +4029,11 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
     }
     for (const e of g.takeEvents()) {
       if (e.type === 'bgDeath' && e.me) deaths++;
+      if (e.type === 'bgCapture' && e.side === heroSide) {
+        captures++;
+        captureHonor += killHonor(g.player.level, g.player.level, 0, 1) * CONFIG.bg.warsong.captureKills;
+      }
+      if (e.type === 'bgFlagReturned' && e.flag === heroSide) returns++;
       if (e.type === 'bgEnd') {
         matches.push({
           won: e.won,
@@ -4014,6 +4043,10 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
           kills: statOf(g, 'honorKills') - k0,
           fightShare: sec ? inFight / sec : 0,
           stalemates: last.stalemates,
+          captures,
+          returns,
+          capped: last.time >= capMs,
+          draw: !e.quit && e.score[0] === e.score[1] && !e.won,
           cpuMs: cpu,
         });
         me = undefined;
@@ -4024,14 +4057,15 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   }
   const honorH = (g.player.honor.points - h0) / Math.max(1 / 60, t / (60 * MIN));
   const hours = Math.max(1 / 60, t / (60 * MIN));
-  const marks = c.content.pvp?.battlegrounds.find((b) => b.id === BG_ID)?.mark;
+  const marks = c.content.pvp?.battlegrounds.find((b) => b.id === bgId)?.mark;
   const marksH = g.player.bag.reduce((a, it) => a + (marks && it.id === marks ? (it.count ?? 1) : 0), 0) / hours;
   const repH = Object.entries(g.player.reputations).reduce((a, [id, v]) => a + (c.content.pvp?.factions[id] ? v : 0), 0) / hours;
+  const captureHonorH = captureHonor / hours;
   const road = make(s);
   const r0 = performance.now();
   pilotRun(road, BG_ROAD_MIN * MIN, { build: BUILD });
   const roadCpuMs = performance.now() - r0;
-  return { matches, honorH, marksH, repH, roadCpuMs };
+  return { matches, honorH, captureHonorH, marksH, repH, roadCpuMs };
 }
 
 const median = (xs: number[]): number => {
@@ -4054,7 +4088,14 @@ export function bgAgg(raws: BgSeed[]) {
     lengthMin: median(lengths),
     lengthP10: quantile(lengths, 0.1),
     lengthP90: quantile(lengths, 0.9),
+    lengthOver30: avg(lengths.map((x) => Number(x > 30))),
+    lengthOver60: avg(lengths.map((x) => Number(x > 60))),
+    capped: avg(per((m) => Number(m.capped))),
+    draw: avg(per((m) => Number(m.draw))),
+    captures: per((m) => m.captures),
+    returns: per((m) => m.returns),
     honorH: raws.map((r) => r.honorH),
+    captureHonorH: raws.map((r) => r.captureHonorH),
     marksH: raws.map((r) => r.marksH),
     repH: raws.map((r) => r.repH),
     deaths: per((m) => m.deaths),
