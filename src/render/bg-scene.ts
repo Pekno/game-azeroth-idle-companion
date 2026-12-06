@@ -33,8 +33,8 @@ import { enemyLurks, FORM_POSE, foeShadow, formDeadFrame, formFrame, formTop, fr
  * with the colours drained. The map window (ui/bg-map.ts) is the match's other view: this scene is never the whole match.
  */
 
-/** The zone whose scene a battleground is drawn on (by the battleground's id): Arathi Basin sits in the Arathi Highlands. */
-export const BG_SCENE: Record<string, string> = { 'bg:3': 'zone:45' };
+/** The zone whose scene a battleground is drawn on (by the battleground's id): Arathi Basin sits in the Arathi Highlands, Warsong Gulch is drawn on Ashenvale (the gulch is Ashenvale's own). */
+export const BG_SCENE: Record<string, string> = { 'bg:2': 'zone:331', 'bg:3': 'zone:45' };
 
 const FLOOR = ARENA_FLOOR;
 /** The arena's feet for its five slots, the front one first (render/arena.ts). */

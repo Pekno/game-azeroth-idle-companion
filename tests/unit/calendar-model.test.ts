@@ -107,6 +107,11 @@ describe('a battleground night in the calendar', () => {
     expect(cameRows(result())).toEqual(['Ysolde · 21 coups fatals · 4 bases', 'Kargan · 5 coups fatals · 11 bases']);
     expect(cameRows(result({ came: [{ name: 'Odo', kills: 1, bases: 1 }] }))).toEqual(['Odo · 1 coup fatal · 1 base']);
   });
+  it('counts flags, not bases, for a Warsong Gulch night', () => {
+    expect(nightReportLines(result(), { heroName: 'Moi', bg: 'bg:2' }).at(-1)).toMatch(/^Drapeaux : /);
+    expect(nightReportLines(result(), { heroName: 'Moi', bg: 'bg:3' }).at(-1)).toMatch(/^Bases : /);
+    expect(cameRows(result({ came: [{ name: 'Odo', kills: 1, bases: 2 }] }), 'bg:2')).toEqual(['Odo · 1 coup fatal · 2 drapeaux']);
+  });
   it('gives one reason for a missed night', () => {
     expect(missReason(result({ stopped: true }), 20)).toBe('tu as arrêté la soirée');
     expect(missReason({ ...result({ block: 'level' }) }, 20)).toBe('niveau 20 requis');

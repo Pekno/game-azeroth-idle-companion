@@ -26,6 +26,8 @@ export interface BgPlayer extends PvpEnemy {
   place: string;
   /** The place he walks to (`state` 'walk'); null otherwise. */
   to: string | null;
+  /** The places he walks through after `to`, the last one his destination ([] when `to` is the last leg). */
+  path: string[];
   /** The match time he arrives at `to`. */
   arriveAt: number;
   state: BgState;
@@ -33,11 +35,11 @@ export interface BgPlayer extends PvpEnemy {
   target: string | null;
   /** The match time of his last choice. */
   pickedAt: number;
-  /** Killing blows, deaths, bases assaulted and defended in this match (counters only, no draw). */
+  /** Killing blows and deaths in this match (counters only, no draw). */
   kills: number;
   deaths: number;
-  assaults: number;
-  defends: number;
+  /** The rules' two counters, named by `BgRules.feats` (Arathi Basin: bases assaulted and defended); counters only, no draw. */
+  feats: [number, number];
 }
 
 /** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
@@ -46,7 +48,7 @@ export interface BgPlace {
   name: string;
   /** Yards, the dump's map. */
   at: [number, number];
-  kind: 'base' | 'start';
+  kind: 'base' | 'start' | 'flag' | 'mid';
   /** The graveyard of the place (a start's own, a base's follows its holder unless the data gives it a side), or null. */
   graveyard: { id: number; side?: PvpSide } | null;
   /** The place on the battleground's picture (the data's `PvpSpot.map`, 0..1 from its left and top). */
@@ -102,6 +104,19 @@ export interface BgBase {
   aloneBy: PvpSide | null;
 }
 
+/** A flag's state in a match (Warsong Gulch; a battleground with no flag has none). `home`: on its stand; `carried` by an enemy player; `dropped` where its carrier fell; `back`: just captured, off its stand until it respawns. */
+export interface BgFlag {
+  state: 'home' | 'carried' | 'dropped' | 'back';
+  /** The carrier's name while `carried`, else null. */
+  carrier: string | null;
+  /** The place it stands at: its room, or while dropped where it fell (while carried, the last place its carrier stood at). */
+  place: string;
+  /** Ms left of the drop (`dropped`) or of the respawn (`back`); 0 otherwise. */
+  left: number;
+  /** The carrier's deaths when he took it: a death since means he fell (the wave may have raised him within the same step). */
+  deaths: number;
+}
+
 /** A match under way. Its own stream: a match never advances the game's (`Game.rng.zone`…). */
 export interface Match {
   def: BattlegroundDef;
@@ -120,11 +135,13 @@ export interface Match {
   bases: Record<string, BgBase>;
   /** Ms accumulated towards the next score tick, by side (the rules' own clock). */
   ticks: Record<PvpSide, number>;
-  /** Resources by side. */
+  /** Each side's flag (the rules' `setup` sets them); null for a battleground with none. */
+  flags: Record<PvpSide, BgFlag> | null;
+  /** Resources by side (a battleground's captures count as its score). */
   score: Record<PvpSide, number>;
   /** The side the hero is on. */
   hero: PvpSide;
-  winner: PvpSide | null;
+  winner: PvpSide | 'draw' | null;
   /** A base changed state since the last step: the idle players pick again (the engine clears it). */
   dirty: boolean;
   /** Fights broken off as a draw (`fight.maxMs`). */
@@ -152,14 +169,34 @@ export interface Match {
 
 /** One battleground's rules, as data and functions: the engine knows none. */
 export interface BgRules {
+  /** The places of the map for `def` (the engine knows none: see map.ts `withGraveyards`). */
+  places(def: BattlegroundDef): BgPlace[];
+  /** The place ids walked through from `from` to `to`, ending with `to`; absent: the straight line `[to]`. */
+  route?(match: Match, from: string, to: string): string[];
+  /** The place an aim id (an objective that moves, such as `flag:horde`) stands for now; null: `aim` is a plain place id. */
+  locate?(match: Match, p: BgPlayer, aim: string): string | null;
+  /** A place the player must go to, before any pick; null: none. */
+  forced?(match: Match, p: BgPlayer): string | null;
+  /** Whether the player walks on foot, with no mount. */
+  onFoot?(match: Match, p: BgPlayer): boolean;
+  /** Whether the rules put `p` first: seated before the hero and the healers, even past `fight.max`, and gone for first by both sides (`Unit.prey`). */
+  first?(match: Match, p: BgPlayer): boolean;
   /** Sets the bases and the score of a new match. */
   setup(match: Match): void;
   /** Advances the rules by `dt` ms of the map (the bases, the score). */
   step(g: Game, match: Match, dt: number): void;
   /** The place `p` should go to, by the game's sense of the objective. */
   goodMove(match: Match, p: BgPlayer): string;
-  /** The winning side, or null while it goes on. */
-  winner(match: Match): PvpSide | null;
+  /** The winning side, 'draw' for a match the rules end with no winner, or null while it goes on. */
+  winner(match: Match): PvpSide | 'draw' | null;
+  /** The ids of the two counters of `BgPlayer.feats` (the window names them). */
+  readonly feats: readonly [string, string];
+  /** What the score pays the hero (honor, reputation), called each tick. */
+  paid(g: Game, match: Match): void;
+  /** Whether an order on `aim` (a place id, or an aim such as `flag:horde`) is allowed, and whether it is an attack; null: refused. */
+  canOrder(match: Match, aim: string): { attack: boolean } | null;
+  /** Whether the standing order is done (dropped by the engine). */
+  orderDone(match: Match, order: { place: string; attack: boolean }): boolean;
   /** The side whose graveyard a place's is (a base's follows its holder). */
   graveyardSide(match: Match, place: BgPlace): PvpSide | null;
 }
@@ -171,8 +208,10 @@ export interface MatchView {
   open: boolean;
   hero: PvpSide;
   score: Record<PvpSide, number>;
-  winner: PvpSide | null;
-  places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start'; map: [number, number] }>;
+  winner: PvpSide | 'draw' | null;
+  /** The ids of the two counters of each player's `feats`. */
+  feats: readonly [string, string];
+  places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start' | 'flag' | 'mid'; map: [number, number] }>;
   order: { place: string; attack: boolean } | null;
   /** Ms until the gates open (0 once open). */
   prepLeft: number;
@@ -182,11 +221,13 @@ export interface MatchView {
   honorKills: number;
   players: ReadonlyArray<{
     name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean;
-    cls: string; level: number; guild: boolean; kills: number; deaths: number; assaults: number; defends: number;
+    cls: string; level: number; guild: boolean; kills: number; deaths: number; feats: [number, number];
     /** Map fractions: his place's, or the point on the line to `to` by the share of the walk done. */
     pos: [number, number];
     /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */
     rise: string | null;
   }>;
+  /** Each side's flag and where it is drawn (the room's, the carrier's, the drop's); null when the battleground has none. */
+  flags: Record<PvpSide, { state: BgFlag['state']; carrier: string | null; place: string; left: number; pos: [number, number] }> | null;
   bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
 }

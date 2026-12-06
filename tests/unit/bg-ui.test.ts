@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
+import { bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
+import { CONFIG } from '../../src/sim/config.ts';
 import { game } from './helpers/content.ts';
 import { placesOf } from '../../src/sim/bg/map.ts';
 import { matchView } from '../../src/sim/bg/engine.ts';
@@ -30,6 +31,12 @@ describe('the finder’s battleground tab', () => {
     expect(bgBracketText(game(1, { level: 45 }))).toBe('Ta tranche : niveaux 40-49');
   });
 
+  it('reads the hero’s own bracket from level 10, and Arathi’s row stays at its own', () => {
+    const g = game(1, { level: 15 });
+    expect(bgBracketText(g)).toBe('Ta tranche : niveaux 10-19');
+    expect(bgRows(g).find((r) => r.id === BG)!.sub).toBe('tranche 20-29 · attente 1 à 5 min');
+    expect(bgButton(g, BG)).toEqual({ label: 'Niveau 20 requis', disabled: true });
+  });
   it('greys the button under level 20 and with a deserter’s wait', () => {
     expect(bgButton(game(1, { level: 19 }), BG)).toEqual({ label: 'Niveau 20 requis', disabled: true });
     expect(bgButton(game(1, { level: 25 }), BG)).toEqual({ label: 'Rejoindre la file', disabled: false });
@@ -312,6 +319,18 @@ describe('the score board', () => {
     expect(r.name.length).toBeLessThan(r.full.length);
   });
 
+  it('names the two counter columns by the rules\' ids', () => {
+    expect(bgScoreHeads({ feats: ['assaults', 'defends'] })).toEqual(['Attaquées', 'Défendues']);
+    expect(bgScoreHeads({ feats: ['captures', 'returns'] })).toEqual(['Drapeaux capturés', 'Drapeaux ramenés']);
+    expect(() => bgScoreHeads({ feats: ['nope', 'defends'] })).toThrow();
+  });
+
+  it('says a draw', () => {
+    const v = view();
+    expect(bgScoreTexts({ ...v, winner: 'draw' }, 'Warsong Gulch', true).title).toBe('Match nul');
+    expect(bgChat({ type: 'bgEnd', bg: BG, won: false, quit: false, score: [2, 2], view: { ...v, winner: 'draw' } }, game(1))).toBe("Match nul : aucun camp ne l'emporte.");
+  });
+
   it('says the winner, both scores with the duration, and the honor line', () => {
     const v = view();
     expect(bgScoreTexts(v, 'Arathi Basin', true)).toEqual({
@@ -353,5 +372,129 @@ describe('a battleground night on the HUD', () => {
     expect(g.dispatch({ type: 'nightStop' })).toBe(true);
     expect(bgNightLine(g)).toBeNull();
     expect(bgButton(g, BG).label).not.toBe('Arrêter la soirée');
+  });
+});
+
+describe('Warsong Gulch’s texts', () => {
+  const W = 'bg:2';
+  const wview = (): MatchView => {
+    const g = game(4);
+    g.player.level = 60;
+    g.dispatch({ type: 'bgQueue', bg: W });
+    for (let i = 0; i < 6 * 60 && g.mode !== 'bg'; i++) {
+      g.advance(10_000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    expect(g.mode).toBe('bg');
+    return matchView(g.match!);
+  };
+  const home = { state: 'home', carrier: null, place: '', left: 0, pos: [0, 0] } as const;
+  const withFlags = (v: MatchView, flags: Partial<Record<'alliance' | 'horde', Partial<NonNullable<MatchView['flags']>['horde']>>>, over: Partial<MatchView> = {}): MatchView =>
+    ({ ...v, open: true, ...over, flags: { alliance: { ...home, ...flags.alliance }, horde: { ...home, ...flags.horde } } }) as MatchView;
+  const hero = (v: MatchView) => v.players.find((p) => p.me)!;
+
+  it('has the rows, the crop margins and the scene', () => {
+    const v = wview();
+    expect(v.bg).toBe(W);
+    const crop = BG_MAP_CROP[W]!;
+    const [a, h] = [v.places.find((p) => p.id === 'room:alliance')!, v.places.find((p) => p.id === 'room:horde')!];
+    const [ax, ay] = bgMapPoint(crop, a.map);
+    const [hx, hy] = bgMapPoint(crop, h.map);
+    for (const x of [ax, hx]) {
+      expect(x).toBeGreaterThanOrEqual(60);
+      expect(BG_MAP_BOX.w - x).toBeGreaterThanOrEqual(60);
+    }
+    expect(ay).toBeGreaterThanOrEqual(30);
+    expect(BG_MAP_BOX.h - hy).toBeGreaterThanOrEqual(56);
+    // Undistorted: the box's ratio against the crop's, as the picture's own (Arathi's 0.56 ÷ 0.61).
+    const ratio = (c: readonly number[]) => (c[2]! - c[0]!) / (c[3]! - c[1]!);
+    expect(ratio(crop)).toBeCloseTo(ratio(BG_MAP_CROP['bg:3']!), 1);
+  });
+
+  it('writes each side’s score line with its own flag’s state, and cuts a long carrier’s name', () => {
+    const v = wview();
+    const lines = (f: Parameters<typeof withFlags>[1], over?: Partial<MatchView>) => bgScoreLines(withFlags({ ...v, score: { alliance: 1, horde: 0 } }, f, over)).lines.map((l) => l.text);
+    expect(lines({})).toEqual(['Drapeaux : 1/3 · drapeau à la base', 'Drapeaux : 0/3 · drapeau à la base']);
+    expect(lines({ horde: { state: 'carried', carrier: 'Elwyna' } })[1]).toBe('Drapeaux : 0/3 · drapeau pris par Elwyna');
+    expect(lines({ horde: { state: 'carried', carrier: 'Abcdefghijklmnopqrstuvwxyz' } })[1]).toBe('Drapeaux : 0/3 · drapeau pris par Abcdefghijk…');
+    expect(lines({ alliance: { state: 'dropped', left: 7000 } })[0]).toBe('Drapeaux : 1/3 · drapeau au sol 0:07');
+    expect(lines({ alliance: { state: 'back', left: 18_000 } })[0]).toBe('Drapeaux : 1/3 · drapeau de retour dans 0:18');
+  });
+
+  it('says « Match long » past the cue, and only there', () => {
+    const v = wview();
+    const long = (time: number) => bgScoreLines(withFlags(v, {}, { time })).long;
+    expect(long(CONFIG.bg.warsong.longMs - 1)).toBeNull();
+    expect(long(CONFIG.bg.warsong.longMs + 1000)).toBe('Match long : fin forcée dans 90 min');
+    expect(long(CONFIG.bg.warsong.capMs - 1000)).toBe('Match long : fin forcée dans 1 min');
+    expect(bgScoreLines({ ...v, flags: null, time: CONFIG.bg.warsong.longMs + 1000 }).long).toBeNull();
+  });
+
+  it('writes the order by its aim and the flag’s state', () => {
+    const v = wview();
+    const me = hero(v);
+    const foe = me.team === 'alliance' ? 'horde' : 'alliance';
+    const own = me.team;
+    const foeWord = foe === 'horde' ? 'la Horde' : "l'Alliance";
+    const ord = (place: string, flags: Parameters<typeof withFlags>[1], players?: MatchView['players']) =>
+      bgOrderLine(withFlags({ ...v, hero: own, ...(players ? { players } : {}), order: { place, attack: place === `flag:${foe}` } }, flags));
+    expect(ord(`flag:${foe}`, {})).toBe(`Ordre : prendre le drapeau de ${foeWord}`);
+    expect(ord(`flag:${foe}`, { [foe]: { state: 'carried', carrier: 'Elwyna' } })).toBe(`Ordre : escorter Elwyna (drapeau de ${foeWord})`);
+    expect(ord(`flag:${foe}`, { [foe]: { state: 'dropped', left: 5000 } })).toBe('Ordre : ramasser le drapeau');
+    expect(ord(`flag:${own}`, {})).toBe(`Ordre : défendre ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
+    expect(ord(`flag:${own}`, { [own]: { state: 'carried', carrier: 'Grukk' } })).toBe('Ordre : poursuivre Grukk');
+    expect(ord(`flag:${foe}`, { [foe]: { state: 'carried', carrier: me.name } })).toBe('Ordre : ramener le drapeau');
+    expect(ord('mid', {})).toBe('Ordre : tenir le milieu');
+  });
+
+  it('says the hero carries, and names the middle', () => {
+    const v = wview();
+    const me = hero(v);
+    const foe = me.team === 'alliance' ? 'horde' : 'alliance';
+    const carry = withFlags({ ...v, hero: me.team }, { [foe]: { state: 'carried', carrier: me.name } });
+    expect(bgHeroLine(carry)).toBe(`Tu portes le drapeau de ${foe === 'horde' ? 'la Horde' : "l'Alliance"}`);
+    const at = { ...v, open: true, players: v.players.map((p) => (p.me ? { ...p, state: 'idle' as const, place: 'mid' } : p)) };
+    expect(bgHeroLine(at)).toBe('Au milieu');
+  });
+
+  it('says the four flag events in the chat', () => {
+    const g = game(1);
+    const say = (e: object) => bgChat({ bg: W, ...e } as never, g);
+    expect(say({ type: 'bgFlagTaken', flag: 'horde', by: 'Elwyna' })).toBe('Elwyna a pris le drapeau de la Horde !');
+    expect(say({ type: 'bgFlagDropped', flag: 'horde', by: 'Elwyna' })).toBe('Le drapeau de la Horde a été lâché par Elwyna !');
+    expect(say({ type: 'bgFlagReturned', flag: 'alliance', by: 'Grukk' })).toBe("Grukk a ramené le drapeau de l'Alliance à sa base !");
+    expect(say({ type: 'bgFlagReturned', flag: 'horde', by: null })).toBe('Le drapeau de la Horde est retourné à sa base.');
+    expect(say({ type: 'bgCapture', flag: 'horde', side: 'alliance', by: 'Elwyna' })).toBe('Elwyna a capturé le drapeau de la Horde !');
+  });
+
+  it('puts the flags on the map: on its room, on its carrier, on the ground with a bar, and the order follows', () => {
+    const v = wview();
+    const me = hero(v);
+    const own = me.team;
+    const foe = own === 'alliance' ? 'horde' : 'alliance';
+    const crop = BG_MAP_CROP[W]!;
+    const room = (s: string) => bgMapPoint(crop, v.places.find((p) => p.id === `room:${s}`)!.map);
+    const at = (s: string) => ({ pos: v.places.find((p) => p.id === `room:${s}`)!.map as [number, number] });
+    // Home: each flag sits on its room; the rooms wear their side's emblem; the middle is a grey ring named « Le milieu ».
+    const m0 = bgMapModel(withFlags(v, { alliance: at('alliance'), horde: at('horde') }));
+    expect(m0.flags.map((f) => [f.side, f.x, f.y])).toEqual([['alliance', ...room('alliance')], ['horde', ...room('horde')]]);
+    expect(m0.bases.find((b) => b.id === `room:${own}`)).toMatchObject({ kind: 'flag', holder: own, emblem: own, bar: null });
+    expect(m0.bases.find((b) => b.id === 'mid')).toMatchObject({ kind: 'mid', name: 'Le milieu', emblem: null });
+    // Carried by an ally: on his dot (his pos); the order on the flag ends at the flag, and follows the carrier.
+    const ally = v.players.find((p) => p.team === own && !p.me)!;
+    const carried = withFlags({ ...v, hero: own, order: { place: `flag:${foe}`, attack: true } }, { [foe]: { state: 'carried', carrier: ally.name, pos: ally.pos as [number, number] } });
+    const mc = bgMapModel(carried);
+    const f = mc.flags.find((q) => q.side === foe)!;
+    expect(f).toMatchObject({ state: 'carried', text: ally.name, bar: null, ordered: true });
+    expect(mc.order!.to).toEqual([f.x, f.y]);
+    expect(mc.carryLine).toBeNull();
+    // Dropped: the bar is the share of the drop's time left; coming back: the clock, no bar.
+    const md = bgMapModel(withFlags(v, { [foe]: { state: 'dropped', left: CONFIG.bg.warsong.dropMs / 2, pos: [0.5, 0.5] } }));
+    expect(md.flags.find((q) => q.side === foe)).toMatchObject({ state: 'dropped', bar: 0.5, text: '0:05' });
+    const mb = bgMapModel(withFlags(v, { [foe]: { state: 'back', left: 18_000 } }));
+    expect(mb.flags.find((q) => q.side === foe)).toMatchObject({ state: 'back', bar: null, text: '0:18' });
+    // The hero carries: the way home leads.
+    const hc = bgMapModel(withFlags({ ...v, hero: own }, { [foe]: { state: 'carried', carrier: me.name } }));
+    expect(hc.carryLine).toBe(`Tu portes le drapeau : retour à ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
   });
 });

@@ -200,8 +200,8 @@ describe("a night's result", () => {
       const mates = g.match!.players.filter((p) => p.guild && !p.me && p.team === g.match!.hero);
       expect(mates.length).toBeGreaterThan(0);
       mates[0]!.kills = 2;
-      mates[0]!.assaults = 1;
-      mates[0]!.defends = 1;
+      mates[0]!.feats[0] = 1;
+      mates[0]!.feats[1] = 1;
       g.match!.players.find((p) => p.me)!.kills = 5;
       endMatch(g);
     }

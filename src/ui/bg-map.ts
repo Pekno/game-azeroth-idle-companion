@@ -4,7 +4,7 @@ import { matchView } from '../sim/bg/engine.ts';
 import { CONFIG } from '../sim/config.ts';
 import { fmtT } from '../sim/text.ts';
 import { classColor } from '../content/index.ts';
-import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, type BgMapBase, type BgMapDot } from './bg-model.ts';
+import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, type BgMapBase, type BgMapDot, type BgMapFlag } from './bg-model.ts';
 import { askConfirm } from './confirm.ts';
 import { xButton } from './frame.ts';
 import { $, artImg, esc, pvpIcon } from './kit.ts';
@@ -26,6 +26,8 @@ const MARGIN = 4;
 
 /** The dots by name, kept between renders so a CSS transition smooths each move. */
 const dotEls = new Map<string, HTMLElement>();
+/** The flags by side, kept for the same reason. */
+const flagEls = new Map<string, HTMLElement>();
 let baseHtml = '';
 let built = false;
 
@@ -39,7 +41,7 @@ function place(el: HTMLElement): void {
 
 const shell = (): string =>
   `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
-  `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_MAP_BOX.w}" height="${BG_MAP_BOX.h}"></svg><div class="bmbases"></div></div>` +
+  `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_MAP_BOX.w}" height="${BG_MAP_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
   `<div class="bml1"></div><div class="bml2"></div>` +
   `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
 
@@ -53,7 +55,7 @@ const baseHTML = (b: BgMapBase, hero: string): string => {
   const count = `<span class="bmn"><span class="${hero}">${b.mine}</span> – <span class="${hero === 'alliance' ? 'horde' : 'alliance'}">${b.theirs}</span></span>`;
   const bar = b.bar ? `<span class="bmbar"><i class="${b.bar.side}" style="width:${Math.round(b.bar.share * 100)}%"></i></span><span class="bmtime ${b.bar.side}">${esc(b.bar.text)}</span>` : '';
   return (
-    `<div class="bmbase${b.ordered ? ' ord' : ''}" data-base="${esc(b.id)}" style="left:${b.x}px;top:${b.y}px">` +
+    `<div class="bmbase${b.ordered ? ' ord' : ''}${b.kind === 'flag' ? ' room' : ''}"${b.kind === 'flag' ? '' : ` data-base="${esc(b.id)}"`} style="left:${b.x}px;top:${b.y}px">` +
     `<span class="bmem">${ring}</span><span class="bml"><span class="bmname">${esc(b.name)}</span>${count}${bar}` +
     (b.grave ? `<span class="bmgy">${esc(b.grave)}</span>` : '') +
     `</span></div>`
@@ -64,6 +66,30 @@ const startHTML = (s: { id: string; side: string; x: number; y: number; grave: s
   `<div class="bmstart" data-start="${esc(s.id)}" style="left:${s.x}px;top:${s.y}px"><span class="bmem">${pvpIcon(s.side, 18)}</span>` +
   (s.grave ? `<span class="bml"><span class="bmgy">${esc(s.grave)}</span></span>` : '') +
   `</div>`;
+
+function syncFlags(layer: HTMLElement, flags: BgMapFlag[]): void {
+  for (const f of flags) {
+    let el = flagEls.get(f.side);
+    if (!el) {
+      el = document.createElement('div');
+      el.dataset.flag = f.side;
+      layer.appendChild(el);
+      flagEls.set(f.side, el);
+    }
+    el.className = `bmflag ${f.side} ${f.state}${f.ordered ? ' ord' : ''}`;
+    el.style.left = `${f.x}px`;
+    el.style.top = `${f.y}px`;
+    const bar = f.bar === null ? '' : `<span class="bmbar"><i class="${f.side}" style="width:${Math.round(f.bar * 100)}%"></i></span>`;
+    const html = `<span class="bmfg">⚑</span>${bar}${f.text && f.state !== 'carried' ? `<span class="bmtime ${f.side}">${esc(f.text)}</span>` : ''}`;
+    if (el.innerHTML !== html) el.innerHTML = html;
+    el.title = f.state === 'carried' ? `Drapeau ${f.side === 'alliance' ? "de l'Alliance" : 'de la Horde'} · ${f.text}` : `Drapeau ${f.side === 'alliance' ? "de l'Alliance" : 'de la Horde'}`;
+  }
+  for (const [side, el] of flagEls) {
+    if (flags.some((f) => f.side === side)) continue;
+    el.remove();
+    flagEls.delete(side);
+  }
+}
 
 function syncDots(layer: HTMLElement, dots: BgMapDot[], app: App): void {
   const names = new Set(dots.map((d) => d.name));
@@ -100,6 +126,7 @@ export function renderBgMap(app: App): void {
     el.innerHTML = shell();
     built = true;
     dotEls.clear();
+    flagEls.clear();
     baseHtml = '';
   }
   el.hidden = false;
@@ -121,10 +148,14 @@ export function renderBgMap(app: App): void {
   }
   const model = bgMapModel(view);
   syncDots(box.querySelector<HTMLElement>('.bmdots')!, model.dots, app);
+  syncFlags(box.querySelector<HTMLElement>('.bmflags')!, model.flags);
   const svg = box.querySelector<SVGElement>('.bmord')!;
   const o = model.order;
   svg.innerHTML = o ? `<line x1="${o.from[0]}" y1="${o.from[1]}" x2="${o.to[0]}" y2="${o.to[1]}" stroke="#ffd100" stroke-width="2" stroke-dasharray="6 4"/>` : '';
-  for (const [sel, text] of [['.bml1', model.orderLine], ['.bml2', model.heroLine]] as const) {
+  // While the hero carries, his way home leads and the order's line is dimmed under it.
+  const lines = model.carryLine ? [['.bml1', model.carryLine], ['.bml2', model.orderLine]] as const : [['.bml1', model.orderLine], ['.bml2', model.heroLine]] as const;
+  el.classList.toggle('carry', !!model.carryLine);
+  for (const [sel, text] of lines) {
     const line = el.querySelector<HTMLElement>(sel)!;
     if (line.textContent !== text) line.textContent = text;
     line.title = text;
@@ -153,6 +184,7 @@ export function closeBgMap(app: App): void {
   built = false;
   baseHtml = '';
   dotEls.clear();
+  flagEls.clear();
 }
 
 /** The map's key, the micro-button and the minimap's click toggle the window in a match. */
@@ -174,6 +206,12 @@ export function bindBgMap(app: App): void {
     if (t.closest('[data-bgmap-quit]')) {
       const min = Math.round(CONFIG.bg.deserterMs / 60_000);
       return askConfirm(`Quitter le champ de bataille ? Tu seras déserteur pendant ${min} min.`, () => app.game.dispatch({ type: 'bgQuit' }));
+    }
+    const flag = t.closest<HTMLElement>('[data-flag]');
+    if (flag) {
+      // A click on the ordered flag again cancels the order.
+      app.game.dispatch(flag.classList.contains('ord') ? { type: 'bgOrder', place: null } : { type: 'bgOrder', place: null, flag: flag.dataset.flag as 'alliance' | 'horde' });
+      return renderBgMap(app);
     }
     const base = t.closest<HTMLElement>('[data-base]');
     if (base) {

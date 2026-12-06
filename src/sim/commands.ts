@@ -3,7 +3,7 @@ import { buyBag, setAutoBag } from './bags.ts';
 import { calendarClock, cancelEvent, planEvent } from './calendar.ts';
 import { repairGear, setAutoRepair } from './forge.ts';
 import type { Game } from './game.ts';
-import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type ProfessionId, type TotemElement } from '../content/types.ts';
+import { CRAFTS, TOTEM_ELEMENTS, type CraftSkillId, type PvpSide, type ProfessionId, type TotemElement } from '../content/types.ts';
 import { setAutoBuffs, useItem } from './buffs.ts';
 import { cancelOrder, giveRecipe, orderWant, placeOrder } from './artisans.ts';
 import { chooseSpec, craftAdd, craftCancel, disenchantAdd, learnCraft, learnRecipe, trainRecipe, unlearnCraft } from './crafting.ts';
@@ -67,7 +67,7 @@ export type Command =
   | { type: 'recruitMate'; name: string }
   | { type: 'backToZone' }
   /** In a battleground: send the hero to defend an own base or attack another (null: back to his own pick). */
-  | { type: 'bgOrder'; place: string | null }
+  | { type: 'bgOrder'; place: string | null; flag?: PvpSide }
   /** Queue for a battleground (its id, `bg:3`): the match starts after the wait, while the hero quests. Refused in a dungeon or a match, queued, under its level, a deserter. */
   | { type: 'bgQueue'; bg: string }
   /** Leave the battleground's queue. */
@@ -325,7 +325,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'seekGroup': return seekGroup(g, c.quest);
     case 'recruitMate': return recruitMate(g, c.name);
     case 'backToZone': return backToZone(g);
-    case 'bgOrder': return bgOrder(g, c.place);
+    case 'bgOrder': return bgOrder(g, c.flag ? `flag:${c.flag}` : c.place);
     case 'bgQueue': return bgQueue(g, c.bg);
     case 'bgLeave': return bgLeave(g);
     case 'bgAccept': return bgAccept(g);

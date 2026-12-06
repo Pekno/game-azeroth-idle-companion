@@ -1,5 +1,6 @@
 import { CONFIG } from '../sim/config.ts';
 import { nightTops } from '../sim/bg/night.ts';
+import { RULES } from '../sim/bg/rules.ts';
 import { dateText, hourText } from '../sim/calendar.ts';
 import type { CalendarEvent, NightResult } from '../sim/types.ts';
 
@@ -125,10 +126,17 @@ export const thousands = (n: number): string => String(Math.round(n)).replace(/\
 const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ? many : one}`;
 
 /**
+ * What a night's second count is called (the head, one, many): the battleground's two counters added up, bases assaulted and defended
+ * at Arathi Basin, flags captured and returned where the rules count captures (Warsong Gulch).
+ */
+export const nightFeatWords = (bg?: string): readonly [string, string, string] =>
+  RULES[bg ?? '']?.feats[0] === 'captures' ? ['Drapeaux', 'drapeau', 'drapeaux'] : ['Bases', 'base', 'bases'];
+
+/**
  * The lines of a played night's report (plain text, French): « Jouée en ton absence » only when the catch-up played it, the matches
  * and their wins, honor and honorable kills, Marks, renown, then the two tops (« — » when nobody scored).
  */
-export function nightReportLines(result: NightResult, opts: { heroName: string }): string[] {
+export function nightReportLines(result: NightResult, opts: { heroName: string; bg?: string }): string[] {
   const tops = nightTops(result, opts.heroName);
   const top = (t: { name: string; n: number } | null): string => (t ? `${t.name} (${thousands(t.n)})` : '—');
   const lost = result.matches - result.wins;
@@ -139,13 +147,15 @@ export function nightReportLines(result: NightResult, opts: { heroName: string }
     `Marques : ${thousands(result.marks)}`,
     `Renommée : ${result.renown > 0 ? '+' : ''}${thousands(result.renown)}`,
     `Coups fatals : ${top(tops.kills)}`,
-    `Bases : ${top(tops.bases)}`,
+    `${nightFeatWords(opts.bg)[0]} : ${top(tops.bases)}`,
   ];
 }
 
 /** The « Présents » list: one row a member who came, « Ysolde · 21 coups fatals · 4 bases ». */
-export const cameRows = (result: NightResult): string[] =>
-  result.came.map((c) => `${c.name} · ${plural(c.kills, 'coup fatal', 'coups fatals')} · ${plural(c.bases, 'base', 'bases')}`);
+export const cameRows = (result: NightResult, bg?: string): string[] => {
+  const [, one, many] = nightFeatWords(bg);
+  return result.came.map((c) => `${c.name} · ${plural(c.kills, 'coup fatal', 'coups fatals')} · ${plural(c.bases, one, many)}`);
+};
 
 /** Why a battleground night that passed has no match (one reason, lower case, after « Manquée : »). `minLevel` is the battleground's. */
 export function missReason(result: NightResult | undefined, minLevel: number): string {

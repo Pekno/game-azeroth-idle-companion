@@ -70,7 +70,7 @@ export function nightResult(g: Game, ev: CalendarEvent, match: Match, paid: { wo
   const me = match.players.find((p) => p.me);
   if (me) {
     r.me.kills += me.kills;
-    r.me.bases += me.assaults + me.defends;
+    r.me.bases += me.feats[0] + me.feats[1];
   }
   for (const p of match.players) {
     if (!p.guild || p.me || p.team !== match.hero || !g.member(p.name)) continue;
@@ -81,7 +81,7 @@ export function nightResult(g: Game, ev: CalendarEvent, match: Match, paid: { wo
       r.came.push(row);
     }
     row.kills += p.kills;
-    row.bases += p.assaults + p.defends;
+    row.bases += p.feats[0] + p.feats[1];
   }
   if (g.away) r.away = true;
   g.touch('save', 'guild');

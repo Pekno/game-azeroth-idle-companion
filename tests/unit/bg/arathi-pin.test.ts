@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { createMatch } from '../../../src/sim/bg/engine.ts';
+import { arathi } from '../../../src/sim/bg/arathi.ts';
+import { rollTeams } from '../../../src/sim/bg/roster.ts';
+import type { Match } from '../../../src/sim/bg/types.ts';
+import { Rng } from '../../../src/sim/rng.ts';
+import { CONTENT, game } from '../helpers/content.ts';
+
+const DEF = CONTENT.pvp!.battlegrounds.find((b) => b.id === 'bg:3')!;
+
+/** A small string hash (FNV-1a, 32 bits), hex. */
+const hash = (s: string): string => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+  return h.toString(16).padStart(8, '0');
+};
+
+/** Arathi Basin played to its end: its `bg*` events (but the end's), its final state and every player's counters, as one hash. */
+const pin = (seed: number, level: number): string => {
+  const g = game(seed);
+  g.player.level = level;
+  const match: Match = createMatch(g, DEF, arathi, seed, rollTeams(g, new Rng(seed), DEF));
+  g.match = match;
+  g.mode = 'bg';
+  const parts: unknown[] = [];
+  for (let i = 0; i < 100_000 && g.match; i++) {
+    g.advance(10_000);
+    for (const e of g.takeEvents() as Array<Record<string, unknown>>) {
+      const t = String(e.type);
+      if (t.startsWith('bg') && t !== 'bgEnd') parts.push([t, e.place, e.side, e.name]);
+    }
+  }
+  expect(g.match).toBeNull();
+  parts.push(match.time, match.score, match.winner, match.stalemates);
+  for (const p of match.players) parts.push([p.name, p.kills, p.deaths, p.feats[0], p.feats[1]]);
+  return hash(JSON.stringify(parts));
+};
+
+describe('Arathi Basin, pinned before the engine changes', () => {
+  it('seed 1, level 25', () => { expect(pin(1, 25)).toMatchInlineSnapshot(`"3a915624"`); }, 600_000);
+  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"c422ec2c"`); }, 600_000);
+  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"46a6534f"`); }, 600_000);
+  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"82327e2e"`); }, 600_000);
+  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"25ea6643"`); }, 600_000);
+  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"35c68a1f"`); }, 600_000);
+});
