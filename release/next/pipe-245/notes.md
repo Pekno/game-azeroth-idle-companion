@@ -46,8 +46,9 @@ The pipeline's side-by-side run of `calendar` and `bg` (same seeds, base `c28539
 
 The raid sign-ups fall by about a quarter with the minds' factor (choice 3), more than the plan's « a little »: the sign factor for a raid night is `min(1, 1 + base − s)`, so only JcE-minded members keep their full chance. Recorded, not tuned; the `raid` block at the cut shows the effect on the raid itself. The `bg` block is unchanged, as expected (a headless game has no clock, so no night).
 
-The absent night's honor was not measured beside the absence's dungeons: the `offline` block that holds them is heavy and no run of both was made. The night's honor an hour (5,245) stands beside the hand-queued `bg.60.*.honorH` above.
+The night's honor an hour (5,245) stands beside the hand-queued `bg.60.*.honorH` above.
 
 ## Open
 
 - The catch-up of an absent night costs 12.9 s of CPU on this run, above the spec's 10 s bar (the #240 figures said 4 to 9 s); a long absence with three such nights could take about 40 s. No cap is built (the spec says never numbers, and the builder invents none). The lever would be to play only the first part of an absent window: for the owner to judge, as a new issue if wanted. The figure comes from a shared runner and four seeds, so it is noisy.
+- The absent night's honor was not measured beside the absence's dungeons: the `offline` block that holds them is heavy and no run of both was made, so the comparison is open. A measure of the `offline` block on this branch against its base would settle it; for the owner to ask if wanted.
