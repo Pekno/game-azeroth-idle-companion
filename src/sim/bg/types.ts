@@ -26,6 +26,8 @@ export interface BgPlayer extends PvpEnemy {
   place: string;
   /** The place he walks to (`state` 'walk'); null otherwise. */
   to: string | null;
+  /** The places he walks through after `to`, the last one his destination ([] when `to` is the last leg). */
+  path: string[];
   /** The match time he arrives at `to`. */
   arriveAt: number;
   state: BgState;
@@ -46,7 +48,7 @@ export interface BgPlace {
   name: string;
   /** Yards, the dump's map. */
   at: [number, number];
-  kind: 'base' | 'start';
+  kind: 'base' | 'start' | 'flag' | 'mid';
   /** The graveyard of the place (a start's own, a base's follows its holder unless the data gives it a side), or null. */
   graveyard: { id: number; side?: PvpSide } | null;
   /** The place on the battleground's picture (the data's `PvpSpot.map`, 0..1 from its left and top). */
@@ -150,6 +152,16 @@ export interface Match {
 
 /** One battleground's rules, as data and functions: the engine knows none. */
 export interface BgRules {
+  /** The places of the map for `def` (the engine knows none: see map.ts `withGraveyards`). */
+  places(def: BattlegroundDef): BgPlace[];
+  /** The place ids walked through from `from` to `to`, ending with `to`; absent: the straight line `[to]`. */
+  route?(match: Match, from: string, to: string): string[];
+  /** The place an aim id (an objective that moves, such as `flag:horde`) stands for now; null: `aim` is a plain place id. */
+  locate?(match: Match, p: BgPlayer, aim: string): string | null;
+  /** A place the player must go to, before any pick; null: none. */
+  forced?(match: Match, p: BgPlayer): string | null;
+  /** Whether the player walks on foot, with no mount. */
+  onFoot?(match: Match, p: BgPlayer): boolean;
   /** Sets the bases and the score of a new match. */
   setup(match: Match): void;
   /** Advances the rules by `dt` ms of the map (the bases, the score). */
@@ -170,7 +182,7 @@ export interface MatchView {
   hero: PvpSide;
   score: Record<PvpSide, number>;
   winner: PvpSide | null;
-  places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start'; map: [number, number] }>;
+  places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start' | 'flag' | 'mid'; map: [number, number] }>;
   order: { place: string; attack: boolean } | null;
   /** Ms until the gates open (0 once open). */
   prepLeft: number;

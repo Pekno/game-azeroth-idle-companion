@@ -123,6 +123,7 @@ function die(g: Game, match: Match, p: BgPlayer): void {
   p.hp = 0;
   p.mana = 0;
   p.to = null;
+  p.path = [];
   p.target = null;
   g.emit({ type: 'bgDeath', bg: match.def.id, name: p.name, me: !!p.me });
 }

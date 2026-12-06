@@ -2,7 +2,7 @@ import type { PvpSide } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { placeOf, standing } from './engine.ts';
-import { travelMs } from './map.ts';
+import { placesOf, travelMs } from './map.ts';
 import type { BgBase, BgPlayer, BgRules, Match } from './types.ts';
 
 /*
@@ -112,6 +112,7 @@ function good(match: Match, p: BgPlayer): string {
 }
 
 export const arathi: BgRules = {
+  places: placesOf,
   setup(match) {
     for (const id of baseIds(match)) match.bases[id] = { holder: null, assault: null, left: 0, alone: 0, aloneBy: null };
   },
