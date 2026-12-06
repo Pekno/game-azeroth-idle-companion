@@ -6,7 +6,6 @@ import { RULES } from '../sim/bg/rules.ts';
 import { fmtT } from '../sim/text.ts';
 import { hourText, signCount } from '../sim/calendar.ts';
 import { nightEvent, nightOn } from '../sim/bg/night.ts';
-import { placesOf } from '../sim/bg/map.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import type { SimEvent } from '../sim/events.ts';
 import type { PvpSide } from '../content/types.ts';
@@ -120,7 +119,7 @@ export function bgChat(e: SimEvent, g: Game): string | null {
   // The events are drained after the tick, when the match may be over: the names come from the content.
   const placeName = (bg: string, id: string): string => {
     const def = g.content.pvp?.battlegrounds.find((b) => b.id === bg);
-    return (def ? placesOf(def) : []).find((p) => p.id === id)?.name ?? id;
+    return (def ? RULES[bg]?.places(def) ?? [] : []).find((p) => p.id === id)?.name ?? id;
   };
   switch (e.type) {
     case 'bgProposal':

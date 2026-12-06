@@ -16,10 +16,18 @@ const dist = (a: readonly [number, number], b: readonly [number, number]): numbe
 
 /** The seven places of `def` (the bases first, then the alliance's start and the horde's). Every graveyard is on the nearest one; a place keeps only the nearest of two. */
 export function placesOf(def: BattlegroundDef): BgPlace[] {
-  const places: BgPlace[] = [
+  return withGraveyards([
     ...def.nodes.map((n): BgPlace => ({ id: nodeId(n.id), name: n.name, at: n.at, kind: 'base', graveyard: null, map: n.map })),
-    ...(['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? 'Alliance start' : 'Horde start', at: def.start[s].at, kind: 'start', graveyard: null, map: def.start[s].map })),
-  ];
+    ...startsOf(def),
+  ], def);
+}
+
+/** The two starts of `def`, the alliance's first. */
+export const startsOf = (def: BattlegroundDef): BgPlace[] =>
+  (['alliance', 'horde'] as const).map((s): BgPlace => ({ id: startId(s), name: s === 'alliance' ? 'Alliance start' : 'Horde start', at: def.start[s].at, kind: 'start', graveyard: null, map: def.start[s].map }));
+
+/** Puts every graveyard of `def` on the nearest of `places` (a place keeps only the nearest of two); returns `places`. */
+export function withGraveyards(places: BgPlace[], def: BattlegroundDef): BgPlace[] {
   const best = new Map<string, number>();
   for (const gy of def.graveyards) {
     let to = places[0]!;
@@ -39,7 +47,7 @@ export function speedAt(level: number): number {
   return B.travel.footYdS * k;
 }
 
-/** Ms to walk from `a` to `b` at `level`: the distance × `roadK` ÷ speed. */
-export function travelMs(a: BgPlace, b: BgPlace, level: number): number {
-  return Math.round(((dist(a.at, b.at) * B.travel.roadK) / speedAt(level)) * 1000);
+/** Ms to walk from `a` to `b` at `level`: the distance × `roadK` ÷ speed (`onFoot`: the foot's, whatever his mount). */
+export function travelMs(a: BgPlace, b: BgPlace, level: number, onFoot = false): number {
+  return Math.round(((dist(a.at, b.at) * B.travel.roadK) / (onFoot ? B.travel.footYdS : speedAt(level))) * 1000);
 }
