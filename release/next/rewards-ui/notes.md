@@ -7,6 +7,9 @@
 - Docs: the sim, UI, save, content, game, commands and decisions pages of the topics above.
 - The sim landed in pull request #260 (steps 1-6), the UI in the next commit (steps 7-8), the balance flag `--rank` on its own branch (step 9).
 
+- The quartermaster stands in the street, 44 px east of the emissary, with no building: 18 new sheets `npcs/quartermaster.<race>.<g>.png` baked from the character models in the outfit of `tools/bake-models/npc-outfits.ts` (rank plate of the side, the Arathi Basin tabard, the dump's officers' weapons); the pictures' lock moves.
+- The balance report takes `--rank <0..14>`: the `set` and `raid` blocks' hero dressed in the rank gear he can wear.
+
 Closes #243
 
 ## Decisions
