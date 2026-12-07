@@ -34,6 +34,7 @@ export const places: Validator = (ctx) => {
   if (!placed) {
     // Nothing is placed: no quest, goal or node may carry a position either.
     zones.forEach((z, i) => {
+      for (const m of Array.isArray(z.mobs) ? z.mobs.filter(isObj) : []) if (m.at !== undefined) err(`zones[${i}].mobs`, `"${String(m.id)}" has positions in a world with no zone extent`);
       for (const n of Array.isArray(z.nodes) ? z.nodes.filter(isObj) : []) if (n.at !== undefined) err(`zones[${i}].nodes`, `"${String(n.id)}" has positions in a world with no zone extent`);
       for (const q of Array.isArray(z.quests) ? z.quests.filter(isObj) : []) if (q.at !== undefined) err(`zones[${i}].quests`, `"${String(q.id)}" has positions in a world with no zone extent`);
     });
@@ -78,9 +79,9 @@ export const places: Validator = (ctx) => {
     if (!boxes.has(id)) return;
     /* --- the landmarks --- */
     const pl = z.places;
-    if (!isObj(pl)) err(`${at}.places`, 'expected { inns, flights, vendors }');
+    if (!isObj(pl)) err(`${at}.places`, 'expected { inns, flights, vendors, graveyards }');
     else {
-      for (const kind of ['inns', 'flights', 'vendors']) {
+      for (const kind of ['inns', 'flights', 'vendors', 'graveyards']) {
         const list = (pl as Obj)[kind];
         if (!Array.isArray(list)) {
           err(`${at}.places.${kind}`, 'expected a list');
@@ -90,9 +91,16 @@ export const places: Validator = (ctx) => {
           const a = `${at}.places.${kind}[${k}]`;
           if (!isObj(m) || !whole(m.entry) || !isStr(m.name) || !Array.isArray(m.at) || m.at.length !== 2 || !m.at.every(whole)) return err(a, 'expected { entry, name, at: [x, y] }');
           if (m.side !== undefined && m.side !== 'alliance' && m.side !== 'horde') err(`${a}.side`, `expected alliance or horde (got ${String(m.side)})`);
-          if (!inside(id, m.at[0] as number, m.at[1] as number)) err(a, `${m.name} (${m.at.join(', ')}) lies outside the extent of ${id}`);
+          // (A graveyard may stand outside the zone's box: it is where a ghost wakes.)
+          if (kind !== 'graveyards' && !inside(id, m.at[0] as number, m.at[1] as number)) err(a, `${m.name} (${m.at.join(', ')}) lies outside the extent of ${id}`);
         });
       }
+    }
+    /* --- the monsters --- */
+    for (const m of Array.isArray(z.mobs) ? z.mobs.filter(isObj) : []) {
+      if (m.at === undefined) continue;
+      if (!Array.isArray(m.at) || !m.at.length) err(`${at}.mobs`, `"${String(m.id)}".at: expected a non-empty list of spots`);
+      else m.at.forEach((s, k) => spot(`${at}.mobs "${String(m.id)}".at[${k}]`, s, id));
     }
     /* --- the nodes --- */
     for (const n of Array.isArray(z.nodes) ? z.nodes.filter(isObj) : []) {

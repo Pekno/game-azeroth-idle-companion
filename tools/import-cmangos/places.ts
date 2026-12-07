@@ -64,8 +64,12 @@ export interface PlacesReport {
   /** Spawn points read for the spots, and the clusters they became. */
   points: number;
   spots: number;
-  landmarks: { inns: number; flights: number; vendors: number };
+  landmarks: { inns: number; flights: number; vendors: number; graveyards: number };
+  /** Graveyards the dump links to a zone but that stand on another continent than the zone's picture (left out). */
+  graveyardsOffMap: number;
   nodes: { total: number; placed: number; spots: number };
+  /** The zones' ordinary monsters (`ZoneDef.mobs`): how many have spots, how many have none (no spawn point inside the zone's box), and the spots they became. */
+  mobs: { total: number; placed: number; spots: number; unplaced: string[] };
   quests: Record<'alliance' | 'horde', SideTally>;
   /** `quest-places.txt`'s lines and `quest-places-missing.txt`'s. */
   summary: string[];
@@ -216,8 +220,10 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     spawns: { total: 0, kept: 0, moved: 0, outside: 0 },
     points: 0,
     spots: 0,
-    landmarks: { inns: 0, flights: 0, vendors: 0 },
+    landmarks: { inns: 0, flights: 0, vendors: 0, graveyards: 0 },
+    graveyardsOffMap: 0,
     nodes: { total: 0, placed: 0, spots: 0 },
+    mobs: { total: 0, placed: 0, spots: 0, unplaced: [] },
     quests: { alliance: tally(), horde: tally() },
     summary: [],
     missing: [],
@@ -382,7 +388,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
 
   /* --- the zones' service NPCs --- */
   const zoneIndex = new Map(zones.map((z) => [Number(z.id.slice('zone:'.length)), z] as const));
-  for (const z of zones) z.places = { inns: [], flights: [], vendors: [] };
+  for (const z of zones) z.places = { inns: [], flights: [], vendors: [], graveyards: [] };
   const flag = (r: Value[], bit: number): boolean => (ct.num(r, 'NpcFlags') & bit) !== 0;
   for (const s of input.creatures) {
     const l = creatureAt.get(s)!;
@@ -404,7 +410,32 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       }
     }
   }
-  for (const z of zones) for (const k of ['inns', 'flights', 'vendors'] as const) z.places![k].sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
+  // The graveyards: game_graveyard_zone says which safe locations (world_safe_locs) serve a zone (`ghost_loc` is the zone's area id; `faction` 469
+  // Alliance, 67 Horde, 0 both); one on another continent than the zone's picture is left out. A graveyard may stand outside the zone's box (it is
+  // where the ghost wakes, not part of the zone), so its position is not checked against the box.
+  {
+    const gz = T('game_graveyard_zone');
+    const wsl = T('world_safe_locs');
+    const safe = new Map<number, Value[]>(wsl.rows.map((r) => [wsl.num(r, 'id'), r]));
+    const SIDE_OF: Record<number, 'alliance' | 'horde'> = { 469: 'alliance', 67: 'horde' };
+    for (const r of gz.rows) {
+      const zone = zoneIndex.get(gz.num(r, 'ghost_loc'));
+      const row = safe.get(gz.num(r, 'id'));
+      if (!zone || !row) continue;
+      if (wsl.num(row, 'map') !== zone.extent!.map) {
+        report.graveyardsOffMap++;
+        continue;
+      }
+      // (The dump keeps a test row of the game masters' own: « TEST for GM Client Only - Do Not Bug ».)
+      if (/^TEST/.test(wsl.str(row, 'name').trim())) continue;
+      const mark: Landmark = { entry: wsl.num(row, 'id'), name: wsl.str(row, 'name').trim(), at: [Math.round(wsl.num(row, 'x')), Math.round(wsl.num(row, 'y'))] };
+      const side = SIDE_OF[gz.num(r, 'faction')];
+      if (side) mark.side = side;
+      zone.places!.graveyards.push(mark);
+      report.landmarks.graveyards++;
+    }
+  }
+  for (const z of zones) for (const k of ['inns', 'flights', 'vendors', 'graveyards'] as const) z.places![k].sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
 
   /* --- the resource nodes --- */
   for (const z of zones) {
@@ -418,6 +449,22 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       n.at = cluster(g.pts);
       report.nodes.placed++;
       report.nodes.spots += n.at.length;
+    }
+  }
+
+  /* --- the zones' ordinary monsters: where each stands (the pulls of a zone's fights are drawn from the spots near the hero) --- */
+  for (const z of zones) {
+    const zid = Number(z.id.slice('zone:'.length));
+    for (const m of z.mobs) {
+      report.mobs.total++;
+      const g = grouped([entryOf(m.id)], 'creature').get(`z${zid}`);
+      if (!g) {
+        report.mobs.unplaced.push(`${z.name} | ${m.id} ${m.name}`);
+        continue;
+      }
+      m.at = cluster(g.pts);
+      report.mobs.placed++;
+      report.mobs.spots += m.at.length;
     }
   }
 
@@ -558,6 +605,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
   function tallies(q: QuestDef): SideTally[] {
     return q.side ? [report.quests[q.side]] : [report.quests.alliance, report.quests.horde];
   }
+  for (const u of report.mobs.unplaced) report.missing.push(`monster no spawn point inside its zone's box: ${u}`);
   report.summary = formatPlaces(report);
   return report;
 }
@@ -570,7 +618,7 @@ export function formatPlaces(r: PlacesReport): string[] {
   const sort = (m: Record<string, number>) => Object.entries(m).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(', ');
   L.push(`Quest places: ${r.zones} zones; ${r.points} spawn points became ${r.spots} spots.`);
   L.push(`Creature spawn points: ${r.spawns.total}; ${r.spawns.kept} in the zone the build labelled them, ${r.spawns.moved} in another zone's box than their label, ${r.spawns.outside} in no zone's box (capitals' streets and the like: their spots name a map).`);
-  L.push(`Landmarks: ${r.landmarks.inns} innkeepers, ${r.landmarks.flights} flight masters, ${r.landmarks.vendors} food or drink vendors. Nodes: ${r.nodes.placed} of ${r.nodes.total} with spots (${r.nodes.spots} spots).`);
+  L.push(`Landmarks: ${r.landmarks.inns} innkeepers, ${r.landmarks.flights} flight masters, ${r.landmarks.vendors} food or drink vendors, ${r.landmarks.graveyards} graveyards (${r.graveyardsOffMap} more on another continent than the zone's picture, left out). Monsters: ${r.mobs.placed} of ${r.mobs.total} with spots (${r.mobs.spots} spots; the others have no spawn point inside their zone's box, listed in quest-places-missing.txt). Nodes: ${r.nodes.placed} of ${r.nodes.total} with spots (${r.nodes.spots} spots).`);
   for (const s of ['alliance', 'horde'] as const) {
     const t = r.quests[s];
     L.push(`${SIDE_NAME[s]} (its own quests and the ones for both sides): ${t.quests} quests, ${t.complete} with every position (giver, ender, objectives), ${t.some} with some, ${t.none} with none.`);
