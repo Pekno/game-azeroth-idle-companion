@@ -1,6 +1,8 @@
 ## Summary
 
-Part of #24 (sim and save half; the UI is a separate branch).
+Closes #283
+
+The first of the four sub-issues of #24 (the hero moving over the zone's map): the quest log, with today's walk. The positions (#284), the real walks (#285) and the walkable grid (#286) follow.
 
 - A log of up to `CONFIG.zone.quest.logMax` (20) quests (`ZoneState.log`, `src/sim/zone/log.ts`) that outlives outings, nights, dungeons, flights and reloads; quests of other zones stay in it and are worked only in their own zone.
 - A giver step is a hub: it hands in the ready quests of its zone, then offers every open quest the log lacks. An objective step is unbound and works the easiest quest of the zone not met yet (lowest quest level, the log's order breaking a tie; a quest whose every target is a skull is passed over while another can be worked); kills and drops credit every quest of the log.
@@ -109,4 +111,4 @@ The move is the rules' (more quests held and handed in, the grey ones left out, 
 
 ## Open
 
-- The quests given up rose 2 to 4 times in the 31-60 brackets, with the two-death rule unchanged (see above). Whether a quest that killed the hero once should wait for a level (as a given-up one does) is the owner's call; not changed here.
+- The quests given up rose 2 to 4 times in the 31-60 brackets, with the two-death rule unchanged (see above). Whether a quest that killed the hero once should wait for a level (as a given-up one does) is the owner's call (#281); not changed here.
