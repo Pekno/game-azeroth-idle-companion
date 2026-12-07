@@ -1,5 +1,6 @@
 import type { NodeDef } from './gathering.ts';
 import type { MobDef } from './monsters.ts';
+import type { ZoneExtent, ZonePlaces } from './places.ts';
 import type { QuestDef } from './quests.ts';
 
 /** A subzone of a zone's map (the client's WorldMapOverlay → AreaTable): what « Explore <zone> » asks to discover. */
@@ -27,6 +28,10 @@ export interface ZoneDef {
   town?: string;
   /** Asset id of the zone's map picture (world map zoom, minimap, travels); none: drawn ones. */
   map?: string;
+  /** Where its map picture lies in the world, in yards (the client's UiMapAssignment; `types/places.ts`). Optional until the import has run (a bare test dump has none). */
+  extent?: ZoneExtent;
+  /** Its innkeepers, flight masters and food and drink vendors, where they stand (`types/places.ts`). Optional until the import has run. */
+  places?: ZonePlaces;
   /**
    * Whose territory the zone is (a FactionDef id of the base): the client's AreaTable FactionGroupMask, 2 Alliance, 4 Horde.
    * Missing: contested (the mask's 0 and 6). PvP steps on the road are frequent in the other side's zones, rarer in

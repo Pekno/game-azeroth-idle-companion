@@ -1,3 +1,5 @@
+import type { Spot } from './places.ts';
+
 /** The gathering professions (the Classic client's SkillLines Mining 186, Herbalism 182, Skinning 393). */
 export const PROFESSIONS = ['mining', 'herbalism', 'skinning'] as const;
 export type ProfessionId = (typeof PROFESSIONS)[number];
@@ -49,4 +51,6 @@ export interface NodeDef {
   weight: number;
   /** How many times it can be gathered: [min, max]. */
   uses: [number, number];
+  /** Where it grows in its zone: the clusters of its spawn points (every template merged into it; `types/places.ts`). Missing: the importer found none inside the zone's extent. */
+  at?: Spot[];
 }

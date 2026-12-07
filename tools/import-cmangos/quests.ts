@@ -91,7 +91,7 @@ const byEntry = (t: Cols, key = 'entry'): Rows => {
 const num = (n: number): number => Math.round(n * 10000) / 10000;
 
 /** A loot table's items with the chance one roll of it gives at least one of each (references followed, groups shared). */
-class LootChances {
+export class LootChances {
   private memo = new Map<string, Map<number, number>>();
   private t: Cols;
   private rows: Rows;
