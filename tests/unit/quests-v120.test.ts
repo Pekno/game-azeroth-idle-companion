@@ -16,6 +16,8 @@ const zone = (id: number): ZoneDef => CONTENT.zones.find((z) => z.id === `zone:$
 const all = CONTENT.zones.flatMap((z) => z.quests.map((q) => ({ q, z })));
 const byId = new Map(all.map((x) => [x.q.id!, x]));
 const named = (z: ZoneDef, name: string): QuestDef[] => z.quests.filter((q) => q.name === name);
+/** A quest's goals as the planner wrote them, without the positions the import adds afterwards (t, tests/unit/content/quest-places.test.ts). */
+const planned = (goals: QuestDef['goals']): unknown[] => (goals ?? []).map((g) => { const { at: _at, ...rest } = g as typeof g & { at?: unknown }; return rest; });
 
 describe('RequiredRaces → a side and its races', () => {
   it('reads the masks: 0 and both sides are everyone, a side, a strict subset of it', () => {
@@ -65,10 +67,10 @@ describe('the zones’ quests', () => {
     }
     // Wolves Across the Border: 8 Tough Wolf Meat, dropped by the wolves of Elwynn at 80 %.
     const wolves = byId.get('quest:33')!.q;
-    expect(wolves.goals).toEqual([{ kind: 'loot', item: 'item:750', count: 8, from: [{ mob: 'npc:69@12', chance: 0.8 }, { mob: 'npc:299@12', chance: 0.8 }] }]);
+    expect(planned(wolves.goals)).toEqual([{ kind: 'loot', item: 'item:750', count: 8, from: [{ mob: 'npc:69@12', chance: 0.8 }, { mob: 'npc:299@12', chance: 0.8 }] }]);
     expect(CONTENT.items['item:750'].kind).toBe('quest');
     // Kobold Camp Cleanup: 10 Kobold Vermin.
-    expect(byId.get('quest:7')!.q.goals).toEqual([{ kind: 'kill', target: 'npc:6@12', count: 10 }]);
+    expect(planned(byId.get('quest:7')!.q.goals)).toEqual([{ kind: 'kill', target: 'npc:6@12', count: 10 }]);
     // Every kind of goal appears somewhere, and the quests with none are talk quests with an ender or the giver to see.
     const kinds = new Set(all.flatMap(({ q }) => (q.goals ?? []).map((g) => g.kind)));
     for (const k of ['kill', 'loot', 'gather', 'use', 'bring', 'explore', 'escort', 'standing']) expect(kinds.has(k as never), k).toBe(true);
@@ -120,9 +122,9 @@ describe('the zones’ quests', () => {
   });
 
   it('have an escort, a place to find, a cost, a different ender, a group flag', () => {
-    expect(byId.get('quest:945')!.q.goals).toEqual([{ kind: 'escort', npc: 'npc:3584' }]);
+    expect(planned(byId.get('quest:945')!.q.goals)).toEqual([{ kind: 'escort', npc: 'npc:3584' }]);
     expect(CONTENT.creatures['npc:3584']).toBeDefined();
-    expect(byId.get('quest:62')!.q.goals).toEqual([{ kind: 'explore', name: 'Scout through the Fargodeep Mine' }]);
+    expect(planned(byId.get('quest:62')!.q.goals)).toEqual([{ kind: 'explore', name: 'Scout through the Fargodeep Mine' }]);
     expect(byId.get('quest:5514')!.q.cost).toBe(150000);
     expect(all.filter(({ q }) => q.ender).length).toBeGreaterThan(300);
     for (const { q } of all) if (q.ender) expect(q.giver === q.ender, q.name).toBe(false);

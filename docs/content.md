@@ -11,6 +11,7 @@ This layer's detail is a folder of topic pages (docs/content/); read the page of
 - `docs/content/overview.md`: what is committed (the world, `client.json`, the UI atlas `ui-atlas.png`), the raw inputs and when to regenerate.
 - `docs/content/content-model.md`: how the content is put together and checked, the base, the world, supplies, bags and the merchant.
 - `docs/content/content-zones-quests.md`: zones, quests (v120), professions, crafting and turn-ins, achievements, dungeons, item sets.
+- `docs/content/quest-places.md`: where things are (issue #284): each zone's extent in yards, its inns, flight masters and food or drink vendors, the nodes' spots and each quest's giver, ender and objective spots, the rules for the quests with none, the clustering and the validation.
 - `docs/content/importer.md`: the CMaNGOS importer: reading the dump, building, dungeons and raids, gathering, class locks.
 - `docs/content/importer-spells.md`: spells, creatures' combat sheets and level tables, class-dedicated data, wands, casts and areas, stacking.
 - `docs/content/importer-items-and-world.md`: suffixes and effect lines, durability, item sets, the world map, flyers, people, client tables and achievements, the fixture, the report and the config.
