@@ -111,6 +111,8 @@ export function outingV4(raw: unknown): OutingSave | null {
     // (Ten hours at most: the way home walks back the road walked out, every walk between two pulls, #42.)
     ...(num(raw.walk, 0, 0, 36_000_000) > 0 ? { walk: Math.round(num(raw.walk, 0, 0, 36_000_000)) } : {}),
     ...(num(raw.walked, 0, 0, 36_000_000) > 0 ? { walked: Math.round(num(raw.walked, 0, 0, 36_000_000)) } : {}),
+    // (Where the group stands in the zone, yards of the world, real walks #285: two finite numbers within the world's span, else none: the zone's inn or flight master.)
+    ...(Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 20_000) ? { pos: [Math.round(raw.pos[0] as number), Math.round(raw.pos[1] as number)] as [number, number] } : {}),
     shopDone: raw.shopDone === true,
     travel: trip ? { to: trip.to as string, ...(trip.auto === true ? { auto: true } : {}) } : null,
     life: life.slice(0, 10).map((l) => ({ name: l.name as string, hp: num(l.hp, 100, 0, 100), mana: num(l.mana, 100, 0, 100) })),

@@ -98,7 +98,7 @@ export function standAt(g: Game, at: Pt): void {
  */
 export function placeSpots(g: Game, places: readonly Place[] | undefined): Spot[] {
   const out: Spot[] = [];
-  for (const p of places ?? []) if (p.zone === undefined || p.zone === g.player.zone) out.push(...p.at);
+  for (const p of places ?? []) if (p.zone === undefined ? p.map === undefined : p.zone === g.player.zone) out.push(...p.at);
   return out;
 }
 
