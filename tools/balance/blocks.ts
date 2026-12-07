@@ -359,6 +359,18 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.logPeak`, `Levels ${a}-${b}: quests held in the log, peak (${what})`, logPeak.length ? logPeak : NaN, { unit: 'quests', col: 'log peak' });
         out.metric(`${k}.handedPerHub`, `Levels ${a}-${b}: quests handed in per giver step that did something (${what})`, handedPerHub.length ? handedPerHub : NaN, { unit: 'quests', col: 'handed in/giver step' });
         out.metric(`${k}.sharedKills`, `Levels ${a}-${b}: share of the kills that paid a quest that paid two or more (${what})`, sharedKills.length ? sharedKills : NaN, { unit: 'share', col: 'kills paying 2+ quests' });
+        // The walks (issue #285, sim/zone/walk.ts): where the zone's time went by bracket, the yards of a walk by kind and the trips home by reason (a run with `--walks 0` has the flat walk's, 40 yards each).
+        const wk = r.walks.map((x) => x[bi]);
+        const hOf = (w: ClimbResult['walks'][number][number], key: string): number => (w.ms[key] ?? 0) / 3_600_000;
+        const totalH = wk.map((w) => Object.values(w.ms).reduce((a, v) => a + v, 0) / 3_600_000);
+        for (const kind of ['giver', 'objective', 'handin', 'fight', 'home', 'ghost']) {
+          out.metric(`${k}.walk.h.${kind}`, `Levels ${a}-${b}: hours of the zone's time walking, ${kind} (${what})`, wk.map((w) => hOf(w, `walk:${kind}`)), { unit: 'h', col: `walk h: ${kind}` });
+          out.metric(`${k}.walk.yd.${kind}`, `Levels ${a}-${b}: yards of a ${kind} walk, average (${what})`, wk.flatMap((w) => (w.legs[kind]?.n ? [w.legs[kind].yd / w.legs[kind].n] : [])), { unit: 'yd', col: `yd/walk: ${kind}` });
+        }
+        out.metric(`${k}.walk.share`, `Levels ${a}-${b}: share of the zone's time spent walking, every kind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [Object.keys(w.ms).filter((x) => x.startsWith('walk:')).reduce((acc, x) => acc + hOf(w, x), 0) / totalH[i]] : [])), { unit: 'share', col: 'time walking' });
+        out.metric(`${k}.walk.grindShare`, `Levels ${a}-${b}: share of the zone's time in fights that pay no quest, the grind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'fight:grind') / totalH[i]] : [])), { unit: 'share', col: 'grind' });
+        const whys = [...new Set(wk.flatMap((w) => Object.keys(w.homes)))].sort();
+        for (const why of whys) out.metric(`${k}.walk.home.${why}`, `Levels ${a}-${b}: trips home for this reason (${why}: end of the outing, out of provisions, vendor, flight...) (${what})`, wk.map((w) => w.homes[why]?.n ?? 0), { unit: 'trips', col: `home: ${why}` });
         if (r === dj) {
           out.metric(`${k}.dungeonXpShare`, `Levels ${a}-${b}: share of the XP that dungeon runs gave (${what})`, dungeonShare.length ? dungeonShare : NaN, { unit: 'share', col: 'XP from runs' });
           out.metric(`${k}.runsH`, `Levels ${a}-${b}: dungeon runs finished per hour (${what})`, runsH.length ? runsH : NaN, { unit: 'runs/h', col: 'runs/h' });
@@ -1483,7 +1495,7 @@ export const BLOCKS: BlockDef[] = [
   {
     id: 'climb',
     title: 'Climbing from 1 to 60',
-    flags: ['climb', 'only', 'level', 'zone', 'seeds'],
+    flags: ['climb', 'only', 'level', 'zone', 'seeds', 'walks', 'walkHome'],
     needs: (c) => (tableZones(c).length ? [...tableZones(c).map((z) => `zoneAt:${z.id}`), ...(c.climbSeeds > 0 ? ['climb:plain', 'climb:mount', 'climb:dungeons'] : [])] : []),
     render(c, raws, whole) {
       const out = paceOnly(whole);

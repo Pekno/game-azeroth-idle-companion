@@ -36,7 +36,7 @@ function runUntil(g: Game, done: () => boolean, max = 10 * 60_000): void {
 const walkTo = (g: Game, kind: 'fight' | 'rare'): ReturnType<typeof ensureLeg> => {
   runUntil(g, () => g.zone.phase === 'wait');
   g.zone.track[g.zone.outing] = { kind } as (typeof g.zone.track)[number];
-  g.zone.leg = undefined;
+  g.zone.leg = null;
   return ensureLeg(g);
 };
 

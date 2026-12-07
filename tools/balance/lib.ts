@@ -153,6 +153,10 @@ export function makeCtx(content: Content, args: Args): Ctx {
   const a: Record<string, string | undefined> = { ...DEFAULTS };
   for (const [k, v] of Object.entries(args)) if (v !== undefined) a[k] = v;
   BUILD = Math.max(0, Math.round(Number(a.build ?? 0)) || 0);
+  // The walks of the run (#285), set on the one CONFIG of this process (each worker thread makes its own Ctx): the real distances or the flat walk, and the way home.
+  const walk = CONFIG.zone.walk as { real: boolean; home: string };
+  walk.real = a.walks !== '0';
+  if (a.walkHome === 'inn' || a.walkHome === 'vendor' || a.walkHome === 'vendor+hearth') walk.home = a.walkHome;
   const raidId = a.raidId || undefined;
   const raid: RaidDef | null = (() => {
     const all = content.raids;
