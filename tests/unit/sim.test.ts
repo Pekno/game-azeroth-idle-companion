@@ -28,6 +28,10 @@ import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 const MIN = 60_000;
 /** How long the tests give a run to go from the queue to the summary: the engine's fights last (a clean Deadmines run is 15-40 min of game time). */

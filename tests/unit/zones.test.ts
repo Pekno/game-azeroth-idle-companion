@@ -18,6 +18,10 @@ import type { Item } from '../../src/sim/types.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 const MIN = 60_000;
 /** Elwynn Forest (1-10), the human's start zone; Westfall (10-20) next to it; Darkshore (10-20) next to Teldrassil. */

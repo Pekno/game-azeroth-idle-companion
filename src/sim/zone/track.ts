@@ -10,6 +10,7 @@ import { roadReady } from '../guild.ts';
 import { pvpChance, rollPvp, territory } from '../pvp.ts';
 import { bandMid, underGeared } from '../levels.ts';
 import { questEntry, questsReady } from '../quests.ts';
+import { homeSpot, realWalks, standAt } from './walk.ts';
 import { companionMate, meMate } from '../members.ts';
 import { bootPoisons } from '../poisons.ts';
 import { wantedPosture } from '../posture.ts';
@@ -178,6 +179,9 @@ export function newOuting(g: Game): void {
   z.hearth = false;
   z.rezzed = false;
   z.shiftFor = -1;
+  z.leg = null;
+  // The night's over, or a flight landed: the group stands at its inn (or flight master) to set off, the nearest one to where it slept.
+  if (realWalks(g)) standAt(g, homeSpot(g, z.atZone === g.player.zone ? z.at : null).at);
   // The quests of a zone the hero outgrew leave the log (the zone they arrive in is already theirs: landing).
   logStale(g);
   z.track = rollTrack(g);
@@ -195,6 +199,9 @@ export function createZone(g: Game): ZoneState {
     demonGone: false,
     shift: null,
     shiftFor: -1,
+    at: null,
+    atZone: null,
+    leg: null,
     mobX: Z.pace.mobStartX,
     fight: null,
     track: rollTrack(g),

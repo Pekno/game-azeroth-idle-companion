@@ -11,6 +11,10 @@ import { createPlayer } from '../../src/sim/player.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { hearthBlocked, hearthLeftMs, homeMs, innLeg, innLegOf, walkHome } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The way home (v121): the Hearthstone has Classic's hour of cooldown (world.hearthstone.cooldownMs, laid when it is cast); with it

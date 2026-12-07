@@ -7,6 +7,10 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { autopilot } from '../../src/sim/headless.ts';
 import { Game } from '../../src/sim/game.ts';
 import type { ZoneFight } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The monster pack on the road ahead (render/road-pack.ts): the walk that leads to a pull stands the pack on the ground past

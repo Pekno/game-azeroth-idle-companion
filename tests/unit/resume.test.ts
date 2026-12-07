@@ -15,6 +15,10 @@ import { onlyQuest, questNamed } from './helpers/quests.ts';
 import { createRun } from '../../src/sim/run.ts';
 import type { ClassId } from '../../src/sim/types.ts';
 import { fallenMs, ghostRunMs, landed, planQuest, townErrands, travelLegOf, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 const off = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/sim/regen.ts', async (orig) => {

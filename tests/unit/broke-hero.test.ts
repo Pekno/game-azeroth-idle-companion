@@ -7,6 +7,10 @@ import { fingerprint } from '../../src/sim/headless.ts';
 import { repairBill } from '../../src/sim/forge.ts';
 import type { Item } from '../../src/sim/types.ts';
 import { poor, suggestZone } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The broke hero's way out (issue #66, point 5): worn gear broken and no gold (nor junk) to pay the Forge. With « Voyager

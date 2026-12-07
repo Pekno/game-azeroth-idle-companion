@@ -24,7 +24,7 @@ import { type EatRefusal, type OutingNode, type ZoneCast, type ZoneGather } from
 import { objectiveEvent } from './quests.ts';
 import { heroDrop, lootDone } from './loot.ts';
 import { stepDone, markStep, afterStep } from './step.ts';
-import { startInn } from './inn.ts';
+import { ensureLeg, provisionsOut } from './walk.ts';
 
 const Z = CONFIG.zone;
 
@@ -40,6 +40,8 @@ export function walkSkipped(g: Game, stood: number): number {
   const z = g.zone;
   const n = z.track[z.outing];
   if (!n || n.kind === 'chest' || n.kind === 'node' || objectiveEvent(g, n) !== null) return 0;
+  // (The walk to the next step is planned now, once the step is the next one: restOrWait puts the phase on `wait` before it asks.)
+  if (z.phase === 'wait') ensureLeg(g);
   return Math.min(stood, stepWaitMs(g));
 }
 
@@ -348,7 +350,7 @@ export function startMeal(g: Game, below: number, lead: string, only?: MealKind)
   // Home for provisions only if the purse can pay for some (a broke hero walks home to buy nothing, and out again after one step: they hunt on and rest as they can).
   const lacks = (k: MealKind): boolean => want[k] && !has[k];
   const canBuy = (['food', 'drink'] as const).some((k) => lacks(k) && p.gold >= supplyCost(g, k, carriedTier(g, k)));
-  if (p.hearthWhenOut && (lacks('food') || lacks('drink')) && canBuy) return startInn(g, 'out');
+  if (p.hearthWhenOut && (lacks('food') || lacks('drink')) && canBuy) return provisionsOut(g);
   const { meal, eaten } = eatSupplies(g, has, { food: hp, drink: me.mana });
   // The hero sits down: a road shift is over (the walk goes on at the normal pace).
   dropShift(g);

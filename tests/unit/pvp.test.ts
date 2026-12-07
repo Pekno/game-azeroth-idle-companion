@@ -19,6 +19,10 @@ import { outingSave } from '../../src/sim/resume.ts';
 import { sanitizeV4 } from '../../src/save/migrate.ts';
 import { toSave } from '../../src/save/migrate.ts';
 import { defaultSave } from '../../src/sim/player.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * PvP on the road (sim/pvp.ts, CONFIG.pvp): the territory, the rolls with the track on their own stream, the fight of a PvP

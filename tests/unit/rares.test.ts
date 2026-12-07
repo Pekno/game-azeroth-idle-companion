@@ -12,6 +12,10 @@ import { questMoney } from '../../src/sim/scale.ts';
 import { durationText, money, thousands } from '../../src/sim/text.ts';
 import { eligibleMobs, planQuest, questTargets, rareMobs, rollTrack } from '../../src/sim/zone.ts';
 import { holdTask, taskOf } from './helpers/quests.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The rares and their collections (sim/rares.ts): a rare killed is away for its respawn, then back; a rare step finds

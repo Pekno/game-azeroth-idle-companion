@@ -1,0 +1,360 @@
+import type { Landmark, MobDef, Place, Spot, ZoneDef } from '../../content/types.ts';
+import { CONFIG } from '../config.ts';
+import type { Game } from '../game.ts';
+import { factionOf } from '../hero.ts';
+import { mealKinds, restock } from '../road.ts';
+import { Rng } from '../rng.ts';
+import { roadK } from '../mount.ts';
+import { encounterWeight, pullPool } from './mobs.ts';
+import { hubSpots, logWork, taskSpots } from './log.ts';
+import { dropShift, restOrWait } from './cast.ts';
+import { startInn } from './inn.ts';
+import { hearthLeftMs } from './trip.ts';
+import type { OutingNode, WalkKind, WalkLeg } from './types.ts';
+
+const W = CONFIG.zone.walk;
+const P = CONFIG.zone.pace;
+
+/*
+ * The real walks (issue #285). The hero has a place in its zone (`ZoneState.at`, yards of the world: x north, y west) and every walk of the outing costs the
+ * straight-line distance from it to where the next step happens, at Classic's run speed (`pace.runYps`, divided by the mount or road spell: mount.ts roadK), in
+ * place of the flat 40 yards of #105. A walk is a `WalkLeg` planned once, when the group starts to walk (`ensureLeg`, on the `wait` phase), and finished when
+ * the walk ends (`finishLeg`: the hero stands at its `to`). Nothing here draws from a stream: the pull of an ordinary fight is read on a copy of the zone
+ * stream (as foreseePack does), so that the monster the walk leads to is the one the pull then draws.
+ * A step with no place (a quest or an objective the dump gives none for, a chest, a stranger, a PvP fight, a world with no positions) is walked as before, in place.
+ */
+
+export type Pt = [number, number];
+
+const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const sideOf = (g: Game): 'alliance' | 'horde' => (factionOf(g.content, g.hero.race)?.id === 'alliance' ? 'alliance' : 'horde');
+
+/** The walks are real in this game: the switch is on and the zone's world has positions (`ZoneDef.extent`). */
+export const realWalks = (g: Game): boolean => W.real && !!g.zoneDef().extent;
+
+/* ---------- where things are ---------- */
+
+/** A landmark the hero's side may use (a neutral one, or the side's own). */
+const usable = (g: Game) => (l: Landmark): boolean => !l.side || l.side === sideOf(g);
+
+/** The nearest landmark of a list to `from` (the first of the list when `from` is null), or null when it is empty. */
+function nearestMark(list: readonly Landmark[], from: Pt | null): Landmark | null {
+  let best: Landmark | null = null;
+  let bd = Infinity;
+  for (const l of list) {
+    const d = from ? dist(from, l.at) : 0;
+    if (d < bd) [best, bd] = [l, d];
+  }
+  return best;
+}
+
+/**
+ * Where the hero's trips home end in a zone: the nearest inn their side may use, else the nearest flight master, else the nearest graveyard, else the middle
+ * of the zone's picture (a zone with none of them: the importer's counts say which). `from` null: the first of the list (a hero arriving).
+ */
+export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): { at: Pt; src: 'inn' | 'flight' | 'graveyard' | 'centre'; name: string } {
+  const pl = zd.places;
+  const ok = usable(g);
+  for (const [src, list] of [['inn', pl?.inns], ['flight', pl?.flights], ['graveyard', pl?.graveyards]] as const) {
+    const m = nearestMark((list ?? []).filter(ok), from);
+    if (m) return { at: [m.at[0], m.at[1]], src, name: m.name };
+  }
+  const b = zd.extent!.box;
+  return { at: [Math.round((b[0] + b[2]) / 2), Math.round((b[1] + b[3]) / 2)], src: 'centre', name: zd.name };
+}
+
+/** The nearest vendor of food or drink the hero's side may use in the zone, from `from`, or null. */
+export function vendorSpot(g: Game, from: Pt, zd: ZoneDef = g.zoneDef()): Landmark | null {
+  return nearestMark((zd.places?.vendors ?? []).filter(usable(g)), from);
+}
+
+/** The nearest graveyard the hero's side may use, from `from`, else the zone's home. */
+export function graveyardSpot(g: Game, from: Pt, zd: ZoneDef = g.zoneDef()): Pt {
+  const m = nearestMark((zd.places?.graveyards ?? []).filter(usable(g)), from);
+  return m ? [m.at[0], m.at[1]] : homeSpot(g, from, zd).at;
+}
+
+/** Where the group stands: `ZoneState.at`, put at the zone's inn or flight master when it has none yet or belongs to another zone (an old save, a new zone). */
+export function heroAt(g: Game): Pt {
+  const z = g.zone;
+  if (!z.at || z.atZone !== g.player.zone) {
+    z.at = homeSpot(g).at;
+    z.atZone = g.player.zone;
+  }
+  return z.at;
+}
+
+/** The group stands at this place now (a trip home done, a flight landed, a new outing from the inn). */
+export function standAt(g: Game, at: Pt): void {
+  g.zone.at = [at[0], at[1]];
+  g.zone.atZone = g.player.zone;
+}
+
+/**
+ * The spots of a list of places that stand in the hero's zone (a place with no `zone` is the quest's own, which is the hero's: the log holds only the zone's
+ * quests here). A place in another zone, or in a capital outside every zone, is not walked to: crossing a zone is the flight's and the Town's, not a walk of the
+ * outing (a straight line of 6,000 yards through other zones is no road), so a quest line or a hand-in there is played where the hero stands, as one the dump
+ * gives no spot for (issue #285, 2026-12-07; the capitals' errands wait for the travel of #282 and the paths of #286).
+ */
+export function placeSpots(g: Game, places: readonly Place[] | undefined): Spot[] {
+  const out: Spot[] = [];
+  for (const p of places ?? []) if (p.zone === undefined || p.zone === g.player.zone) out.push(...p.at);
+  return out;
+}
+
+/** The nearest of the spots from `p`: the yards to walk to its edge (a camp is entered, not walked to its middle), and where one stops. Null: no spots. */
+export function nearestSpot(p: Pt, spots: readonly Spot[]): { d: number; at: Pt } | null {
+  let best: { d: number; s: Spot; full: number } | null = null;
+  for (const s of spots) {
+    const full = dist(p, s);
+    const d = Math.max(0, full - s[2]);
+    if (!best || d < best.d) best = { d, s, full };
+  }
+  if (!best) return null;
+  if (best.d <= 0) return { d: 0, at: p };
+  const k = best.d / best.full;
+  return { d: best.d, at: [Math.round(p[0] + (best.s[0] - p[0]) * k), Math.round(p[1] + (best.s[1] - p[1]) * k)] };
+}
+
+/** The yards from the hero to the nearest of the spots (their edge): Infinity with none. */
+export const yardsTo = (g: Game, spots: readonly Spot[]): number => nearestSpot(heroAt(g), spots)?.d ?? Infinity;
+
+/** The hero stands within a hub's reach of one of the spots, or the thing has no spot at all (it is done where they stand). */
+export const nearHere = (g: Game, spots: readonly Spot[]): boolean => !realWalks(g) || !spots.length || yardsTo(g, spots) <= W.hubRadius;
+
+/* ---------- the legs ---------- */
+
+const flat = (g: Game, kind: WalkKind, step: number): WalkLeg => {
+  const at = (realWalks(g) ? heroAt(g) : g.zone.at ?? [0, 0]) as Pt;
+  return { kind, from: at, to: at, yd: P.walkYards, step, flat: true };
+};
+
+/** A walk to the nearest of the spots, of at least `minYd` yards (the next pull of a camp is a few steps away; a giver's hub may be where the hero stands). */
+function legTo(g: Game, kind: WalkKind, step: number, spots: readonly Spot[], minYd: number, extra: Partial<WalkLeg> = {}): WalkLeg | null {
+  const from = heroAt(g);
+  const n = nearestSpot(from, spots);
+  if (!n) return null;
+  return n.d >= minYd ? { kind, from, to: n.at, yd: n.d, step, ...extra } : { kind, from, to: from, yd: minYd, step, ...extra };
+}
+
+/** A walk the group does not make (an event of an objective played at once: `objectDone`, a node passed without stopping). */
+export function skipWalk(g: Game): void {
+  const z = g.zone;
+  const at = realWalks(g) ? heroAt(g) : (z.at ?? [0, 0]);
+  z.leg = { kind: 'objective', from: at, to: at, yd: 0, step: z.outing, flat: true };
+  z.t = 0;
+}
+
+/**
+ * The monster an ordinary fight draws and where it stands (`pullPool`: the zone's monsters the hero can fight, those that are not skulls): among the
+ * ones with a spot within `pullRadius` yards of the hero (the nearest ones when none is), by the same weights as before, on a copy of the zone stream.
+ */
+function pullFrom(g: Game, from: Pt): { mob: MobDef; spots: readonly Spot[] } | null {
+  const placed = pullPool(g).filter((m) => m.at?.length);
+  if (!placed.length) return null;
+  const reach = placed.map((m) => nearestSpot(from, m.at!)!.d);
+  const limit = Math.max(W.pullRadius, Math.min(...reach) + W.pullRadius);
+  const near = placed.filter((_, i) => reach[i] <= limit);
+  const mob = new Rng(g.rng.zone.state).weighted(near, (m) => encounterWeight(m, g.player.level));
+  return { mob, spots: mob.at! };
+}
+
+/** The walk to the next step, as `nextStep` will play it: where it happens, and what it is (`flat`: no place, the walk of old, in place). */
+function planLeg(g: Game): WalkLeg {
+  const z = g.zone;
+  const step = z.outing;
+  if (!realWalks(g)) return flat(g, 'fight', step);
+  const node: OutingNode | undefined = z.track[step];
+  const from = heroAt(g);
+  if (!node || node.failed) return flat(g, 'fight', step);
+  switch (node.kind) {
+    case 'fight': {
+      const pull = pullFrom(g, from);
+      return (pull && legTo(g, 'fight', step, pull.spots, P.walkYards, { mob: pull.mob })) ?? flat(g, 'fight', step);
+    }
+    case 'rare': return (node.mob?.at && legTo(g, 'fight', step, node.mob.at, P.walkYards)) || flat(g, 'fight', step);
+    case 'node': return (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
+    case 'quest': {
+      const spots = hubSpots(g, node);
+      return (spots && legTo(g, 'giver', step, spots, 0)) || flat(g, 'giver', step);
+    }
+    case 'objective': {
+      // The quest the step will work (nextStep asks logWork the same), if it is played at a place: a pull, a gathering, a use, an exploration, the ender's visit.
+      const t = logWork(g);
+      const work = t && !t.ambush && t.turns < CONFIG.zone.quest.maxTurns ? taskSpots(g, t) : null;
+      if (!work) return flat(g, 'objective', step);
+      return legTo(g, work.hand ? 'handin' : 'objective', step, work.spots, work.hand ? 0 : P.walkYards) ?? flat(g, 'objective', step);
+    }
+    default: return flat(g, 'fight', step);
+  }
+}
+
+/** The walk under way, planned if the group has none for this step yet (the `wait` phase asks it each tick). */
+export function ensureLeg(g: Game): WalkLeg {
+  const z = g.zone;
+  if (z.leg && !z.leg.done && z.leg.step === z.outing) return z.leg;
+  return (z.leg = planLeg(g));
+}
+
+/** The walk's end: the hero stands where it led (the tally counts it); what the walk was for (`then`) is returned for the step to do. */
+export function finishLeg(g: Game): WalkLeg['then'] {
+  const leg = ensureLeg(g);
+  leg.done = true;
+  if (!leg.flat) standAt(g, leg.to);
+  noteLeg(g, leg);
+  return leg.then;
+}
+
+/** How far the walk under way has gone, 0 to 1 (the hero's place is the line from `from` to `to`: the views read it). */
+export function legProgress(g: Game): number {
+  const z = g.zone;
+  const leg = z.leg;
+  if (!leg || leg.yd <= 0) return 1;
+  const ms = (leg.yd / P.runYps) * 1000 / roadK(g);
+  return Math.max(0, Math.min(1, z.t / ms));
+}
+
+/** Where the hero is now, yards: on the line of the walk under way, else where they stand. Null: no position (a world with none). */
+export function heroNow(g: Game): Pt | null {
+  if (!realWalks(g)) return null;
+  const z = g.zone;
+  const leg = z.leg;
+  const at = heroAt(g);
+  if (!leg || leg.done || leg.flat || z.phase !== 'wait') return at;
+  const k = legProgress(g);
+  return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
+}
+
+/* ---------- the errands: hand in, restock ---------- */
+
+/** Walk to where a ready quest is handed in (the outing's end, a giver's step reaches the ones at its hub), and hand in there (`then`). */
+export function startHandIn(g: Game, spots: readonly Spot[]): void {
+  const z = g.zone;
+  const leg = legTo(g, 'handin', z.outing, spots, 0, { then: 'handin' });
+  z.phase = 'wait';
+  z.t = 0;
+  z.leg = leg ?? flat(g, 'handin', z.outing);
+  if (!leg) z.leg.then = 'handin';
+  g.touch('tracker');
+}
+
+/**
+ * The provisions ran out (cast.ts startMeal): where the hero restocks, by `walk.home`. `inn`: the inn (by the hearthstone when it is ready, else on foot).
+ * `vendor`: on foot to the nearest vendor of food and drink their side may use (none in the zone: the inn). `vendor+hearth`: the stone to the inn when it is ready,
+ * else on foot to the vendor.
+ */
+export function provisionsOut(g: Game): void {
+  const z = g.zone;
+  const mode = W.home;
+  if (mode === 'inn' || !realWalks(g) || (mode === 'vendor+hearth' && hearthLeftMs(g) <= 0)) return startInn(g, 'out');
+  const v = vendorSpot(g, heroAt(g));
+  if (!v) return startInn(g, 'out');
+  const from = heroAt(g);
+  const to: Pt = [v.at[0], v.at[1]];
+  dropShift(g);
+  z.phase = 'wait';
+  z.t = 0;
+  z.leg = { kind: 'home', from, to, yd: dist(from, to), step: z.outing, then: 'vendor', vendor: v.name };
+  z.meal = { food: { left: 0, rate: 0 }, drink: { left: 0, rate: 0 } };
+  noteHome(g, 'vendor', z.leg.yd);
+  g.say(`Plus de provisions : tu vas chez ${v.name}, le marchand le plus proche (${Math.round(z.leg.yd)} yards).`, 'orange');
+  g.touch('tracker', 'inventory');
+}
+
+/** The hero reached the vendor: the food and the drink are restocked at the hero's price, then the outing goes on. */
+export function vendorStop(g: Game): void {
+  const leg = g.zone.leg;
+  restock(g, mealKinds(g), 0, `à ${leg?.vendor ?? 'le marchand'}`);
+  g.touch('inventory', 'save', 'tracker');
+  restOrWait(g, 0);
+}
+
+/* ---------- the way home and the ghost run ---------- */
+
+/** The yards of the walk home on foot from where the hero stands: to the inn (or flight master) of the zone; null when the walks are not real. */
+export function homeYards(g: Game): number | null {
+  if (!realWalks(g)) return null;
+  return dist(heroAt(g), homeSpot(g, heroAt(g)).at);
+}
+
+/** The way home on foot, in ms at the hero's pace now: a leg of its own, at least 1 ms. */
+export function homeWalk(g: Game, legacy: number): number {
+  const yd = homeYards(g);
+  return yd === null ? legacy : Math.max(1, Math.round(((yd / P.runYps) * 1000) / roadK(g)));
+}
+
+/**
+ * The hero goes home (the inn's phase begins): they stand at the inn at once for the next outing, the leg to read by the views is kept (`z.leg`, kind `home`, from
+ * where they were: the walk of `z.walk` ms when the stone is on cooldown).
+ */
+export function goHome(g: Game, why: string): void {
+  const z = g.zone;
+  if (!realWalks(g)) return;
+  const from = heroAt(g);
+  const to = homeSpot(g, from).at;
+  z.leg = { kind: 'home', from, to, yd: dist(from, to), step: z.outing, done: true };
+  noteHome(g, why, z.walk > 0 ? z.leg.yd : 0);
+  standAt(g, to);
+}
+
+/** The ghost's run, in yards: from the graveyard the hero's side may use nearest to the body to the body where the group fell (the hero's place). */
+export function ghostYards(g: Game): number | null {
+  if (!realWalks(g)) return null;
+  const body = heroAt(g);
+  return dist(graveyardSpot(g, body), body);
+}
+
+/* ---------- the tally (the balance report's, never saved) ---------- */
+
+/** What a level's play was made of: seconds by use of the time, the legs walked by kind, the trips home by reason. */
+export interface WalkTally {
+  ms: Record<string, number>;
+  legs: Record<string, { n: number; yd: number }>;
+  homes: Record<string, { n: number; yd: number }>;
+}
+const tallies = new WeakMap<Game, Map<number, WalkTally>>();
+
+/** The tally by hero level (the climb adds levels into its brackets). */
+export function walkTally(g: Game): Map<number, WalkTally> {
+  let m = tallies.get(g);
+  if (!m) tallies.set(g, (m = new Map()));
+  return m;
+}
+const tallyOf = (g: Game): WalkTally => {
+  const m = walkTally(g);
+  const l = g.player.level;
+  let t = m.get(l);
+  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {} }));
+  return t;
+};
+
+function noteLeg(g: Game, leg: WalkLeg): void {
+  const e = (tallyOf(g).legs[leg.kind] ??= { n: 0, yd: 0 });
+  e.n++;
+  e.yd += leg.yd;
+}
+
+/** A trip to restock or sleep: why (end, out, full, worn, hearth, vendor...), and the yards walked home (0 by the stone). */
+export function noteHome(g: Game, why: string, yd: number): void {
+  const e = (tallyOf(g).homes[why] ??= { n: 0, yd: 0 });
+  e.n++;
+  e.yd += yd;
+}
+
+/** Where `dt` ms of the zone's play went: a walk by kind, a fight for a quest or a grind, a rest, an event, the town, a cast, a ghost run. */
+export function tallyTime(g: Game, dt: number): void {
+  if (g.mode !== 'zone') return;
+  const z = g.zone;
+  const node = z.track[z.outing];
+  let key: string;
+  switch (z.phase) {
+    case 'wait': key = `walk:${z.leg && !z.leg.done && z.leg.step === z.outing ? z.leg.kind : 'fight'}`; break;
+    case 'come': case 'fight': case 'die': case 'loot': key = node?.kind === 'objective' ? 'fight:quest' : 'fight:grind'; break;
+    case 'dead': key = 'walk:ghost'; break;
+    case 'rest': case 'cast': case 'event': key = z.phase; break;
+    case 'inn': case 'travel': key = 'town'; break;
+    default: key = 'death';
+  }
+  const t = tallyOf(g);
+  t.ms[key] = (t.ms[key] ?? 0) + dt;
+}

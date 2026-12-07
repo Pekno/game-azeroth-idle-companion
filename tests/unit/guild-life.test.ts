@@ -19,6 +19,10 @@ import { createRun, nodeLevel, type Run } from '../../src/sim/run.ts';
 import { minutesPerLevel, xpToLevel } from '../../src/sim/scale.ts';
 import type { ClassId, GuildMember, Item, Mate, MemberSave, Role } from '../../src/sim/types.ts';
 import { planQuest, questXp, zoneGroupInit, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The guild lives without the hero (2026-10-24, CONFIG.guild): sessions at each member's pace (the companion too, between

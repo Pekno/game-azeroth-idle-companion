@@ -11,6 +11,10 @@ import { Game } from '../../src/sim/game.ts';
 import { ghostRoadMs, ghostRunMs, rezzer } from '../../src/sim/zone.ts';
 
 import type { ZoneFight, ZonePhase } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The group's walk along the road (render/walk.ts): the scene's layers go by with it, the monster

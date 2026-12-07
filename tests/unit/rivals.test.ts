@@ -15,6 +15,10 @@ import { createRun } from '../../src/sim/run.ts';
 import { curve } from '../../src/sim/scale.ts';
 import type { GuildMember, Mate } from '../../src/sim/types.ts';
 import { cloneContent, CONTENT, dj, game, trainedSave } from './helpers/content.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /* The world's other guilds (sim/rivals.ts): some players already belong to one, and those can't be recruited. */
 

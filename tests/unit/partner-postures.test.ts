@@ -11,6 +11,10 @@ import { createRun, runStep } from '../../src/sim/run.ts';
 import { castCostPct, nextUtility } from '../../src/sim/uses.ts';
 import type { ClassId, Mate, Role } from '../../src/sim/types.ts';
 import { acceptInvite } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * A non-player acts as a player, with the same costs (#61, #55): a partner who joins casts their posture for real, the group waiting,

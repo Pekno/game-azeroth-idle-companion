@@ -17,6 +17,10 @@ import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { createRun } from '../../src/sim/run.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { ghostRunMs, innLeg, innLegOf, questsFor, questsLeft, questsOpen, questsWaitRep, zoneProgress } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The endgame's second and fourth pillars: the zones' reputation factions (points per quest and kill, the ladder, the

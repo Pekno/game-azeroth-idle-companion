@@ -19,6 +19,10 @@ import { Rng } from '../../src/sim/rng.ts';
 import { money } from '../../src/sim/text.ts';
 import type { Mate } from '../../src/sim/types.ts';
 import { nodeShare, rollTrack, type OutingNode } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The gathering professions (sim/professions.ts, and zone.ts for the node step and the skinning): the ranks, the skill-ups,

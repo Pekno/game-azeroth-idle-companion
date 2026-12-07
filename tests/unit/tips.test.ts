@@ -9,6 +9,10 @@ import { HINTS, HINT_W, hintSide } from '../../src/ui/tip-hints.ts';
 import { tipModalHTML } from '../../src/ui/tip-modal.ts';
 import { tipTexts } from '../../src/ui/tip-text.ts';
 import { CONTENT, cloneContent, game } from './helpers/content.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 const calm = { calm: true, present: true };
 const settle = (s: ReturnType<typeof newTipState>, w = calm) => stepModal(s, TIP_SETTLE_MS, w);

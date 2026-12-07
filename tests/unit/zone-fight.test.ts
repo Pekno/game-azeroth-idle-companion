@@ -11,6 +11,10 @@ import { newMember } from '../../src/sim/members.ts';
 import { mateId } from '../../src/sim/combat-party.ts';
 import { playPercents } from '../../src/sim/mastery.ts';
 import type { ClassId, Mate } from '../../src/sim/types.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The zone's fights on the engine (sim/zone.ts fightStart, sim/combat-party.ts): the group's Mates are units, their life

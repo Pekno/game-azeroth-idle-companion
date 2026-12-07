@@ -12,6 +12,10 @@ import type { Game } from '../../src/sim/game.ts';
 import { autopilot } from '../../src/sim/headless.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import type { OutingNode } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The resource nodes on the road (render/road-nodes.ts): they come into view with the road, stand on their spot on the

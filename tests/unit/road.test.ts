@@ -24,6 +24,10 @@ import { creatureUnitOf, fightCost } from '../../src/sim/combat/index.ts';
 import { foeId, heroUnitOf } from '../../src/sim/combat-party.ts';
 import { dollOf } from './helpers/gear.ts';
 import { fell } from './helpers/fight.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The road: how far an outing goes, the hearthstone, the distance bonus, meals with supplies and

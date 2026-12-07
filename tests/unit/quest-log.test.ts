@@ -17,6 +17,10 @@ import { eliteMob } from './helpers/quests.ts';
 import { logExpire, logWork, logWorkable, skulled } from '../../src/sim/zone/log.ts';
 import { suggestZone } from '../../src/sim/zone.ts';
 import { giveUp, logFull, logReady, nextOffer, planQuest, type OutingNode, type ZoneTask } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The quest log (issue #24, 2026-12-06): up to CONFIG.zone.quest.logMax quests held across outings, nights, dungeons and reloads; a giver offers every

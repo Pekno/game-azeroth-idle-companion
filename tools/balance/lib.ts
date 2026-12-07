@@ -42,6 +42,7 @@ import { hasDurability, itemRepairCost, xpToLevel } from '../../src/sim/scale.ts
 import { clamp, money } from '../../src/sim/text.ts';
 import { isGoodTrait, KEPT_TRAITS, SLOTS, TRAITS, type ClassId, type GuildMember, type InvitePolicy, type Item, type Mate, type Player, type Quality, type Role, type RollPolicy, type SlotKey, type Trait } from '../../src/sim/types.ts';
 import { eligibleMobs, encounterWeight, rareMobs, suggestZone, typicalFoe } from '../../src/sim/zone.ts';
+import { walkTally } from '../../src/sim/zone/walk.ts';
 import { gameSet, gameWish, ownedOf } from '../../src/sim/sets.ts';
 import { factionOfZone } from '../../src/sim/reputation.ts';
 import { runChance, wishedIn } from '../../src/sim/wishlist.ts';
@@ -1583,6 +1584,8 @@ export interface ClimbSeed {
   left: Array<{ zones: number; quests: number } | undefined>;
   /** Dungeon runs finished, by bracket (the climb that queues). */
   runs: number[];
+  /** By bracket: where the zone's time went (ms by use: `walk:<kind>`, `fight:quest`, `fight:grind`, `rest`, `event`, `cast`, `town`, `death`), the legs walked by kind (count, yards) and the trips home by reason (sim/zone/walk.ts WalkTally). */
+  walks: Array<{ ms: Record<string, number>; legs: Record<string, { n: number; yd: number }>; homes: Record<string, { n: number; yd: number }> }>;
   /** Stopped for want of a level in --stuckH hours (Ctx.stuckH), short of 60 and of the cap. */
   stuck: boolean;
 }
@@ -1806,7 +1809,22 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // The bracket the climb ended in (60 reached, or the cap): its quests left too.
   const last = bracket(g.player.level);
   if (!left[last]) left[last] = questsLeftIn(g, BRACKETS[last][0], BRACKETS[last][1]);
-  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, log: logs, homes, left, runs, stuck, brokeNights };
+  const walks: ClimbSeed['walks'] = BRACKETS.map(() => ({ ms: {}, legs: {}, homes: {} }));
+  for (const [lv, t] of walkTally(g)) {
+    const w = walks[bracket(lv)];
+    for (const [k, v] of Object.entries(t.ms)) w.ms[k] = (w.ms[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(t.legs)) {
+      const e = (w.legs[k] ??= { n: 0, yd: 0 });
+      e.n += v.n;
+      e.yd += v.yd;
+    }
+    for (const [k, v] of Object.entries(t.homes)) {
+      const e = (w.homes[k] ??= { n: 0, yd: 0 });
+      e.n += v.n;
+      e.yd += v.yd;
+    }
+  }
+  return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, log: logs, homes, left, runs, walks, stuck, brokeNights };
 }
 
 /**
@@ -1863,6 +1881,7 @@ export function climbAgg(seeds: ClimbSeed[]) {
     homes: seeds.map((x) => x.homes),
     left: seeds.map((x) => x.left),
     runs: seeds.map((x) => x.runs),
+    walks: seeds.map((x) => x.walks),
     stuck: seeds.map((x) => x.stuck),
     brokeNights: seeds.map((x) => x.brokeNights),
     doll: Object.fromEntries(DOLL_LEVELS.map((l) => [l, seeds.flatMap((x) => (x.doll[l] ? [x.doll[l]] : []))])) as Record<number, DollAt[]>,

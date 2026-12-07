@@ -22,6 +22,10 @@ import { durOf, xpToLevel } from '../../src/sim/scale.ts';
 import { fallenMs, ghostRunMs, heroGhost, zoneGroupInit, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
 import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { isGoodTrait, type ClassId, type GuildMember, type Item, type Mate, type RecruitPolicy, type Role, type Trait } from '../../src/sim/types.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * Phase E (the guild as a money sink and a roster: the recruits of the guild-to-be, the charter, the tiers, the places, members who progress)

@@ -8,6 +8,10 @@ import { CONTENT, saveWith, trainedSave } from './helpers/content.ts';
 import { barSlots, rotationOf } from '../../src/sim/bar.ts';
 import { Game } from '../../src/sim/game.ts';
 import { simulate } from '../../src/sim/headless.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The `fear` condition (#139): Fear goes to the strongest foe that is not the focus, with two foes or more, no tank in the caster's

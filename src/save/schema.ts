@@ -452,6 +452,8 @@ export interface OutingSave {
   walk?: number;
   /** The road walked out since the outing began, in ms of a walk on foot (zone.ts `walked`: the way home walks it back, #42); missing: 0. No bump. */
   walked?: number;
+  /** Where the group stands in the zone, in yards of the world (`[x, y]`, zone.ts `at`: real walks, #285); missing: the zone's inn or flight master. 2026-12-07, no bump. */
+  pos?: [number, number];
   /** The night's errands are done (the Town window shut), or a landed flight's at its Town. */
   shopDone: boolean;
   /** The trip asked or under way; `to` is the hero's zone once landed (state `travel`: at its Town, or walking in). */

@@ -20,9 +20,9 @@ import { type Item, type MealKind } from '../types.ts';
 import { type OutingNode, type QuestPlan, type ZoneTask } from './types.ts';
 import { zoneLeave, partnerQuest } from './invite.ts';
 import { startEvent, eventEnd } from './events.ts';
+import { skipWalk } from './walk.ts';
 import { finishObjective, logDrop, logTask, logWork, refreshLog } from './log.ts';
 
-const Z = CONFIG.zone;
 const O = CONFIG.zone.objectives;
 
 /** A monster or quest monster of a zone by id (`npc:<entry>@<zone>`). */
@@ -423,7 +423,8 @@ export function objectDone(g: Game, t: ZoneTask): void {
   refreshLog(g);
   if (t.done && !t.ambush) return finishObjective(g, t);
   z.phase = 'wait';
-  z.t = Z.pace.waitMs;
+  // The walk to the next turn is skipped: the event was played where the group stands.
+  skipWalk(g);
 }
 
 /** What the hero could pay the Forge with at the inn now: their gold and the junk the innkeeper buys (innSale), in copper. */

@@ -6,6 +6,10 @@ import { Game } from '../../src/sim/game.ts';
 import { simulate } from '../../src/sim/headless.ts';
 import { roadK } from '../../src/sim/mount.ts';
 import { flightMarks, flightMarksOf, hearthLeftMs, homeMs, travelLeg, travelLegOf, type ZoneState } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * Flying to another zone starts from the Town by Hearthstone, which is the same stone as the inn's: it casts only when ready, starts its

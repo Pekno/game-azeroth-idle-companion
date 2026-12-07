@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { rareUp, zoneRares } from '../../src/sim/rares.ts';
 import { CONTENT, game, saveWith } from './helpers/content.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 2 game hours of the autopilot,

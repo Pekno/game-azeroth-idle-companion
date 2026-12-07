@@ -24,6 +24,10 @@ import { xpToLevel } from '../../src/sim/scale.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import type { ClassId, GuildMember, Item, Quality, Role } from '../../src/sim/types.ts';
 import { questEntry, questOfEntry } from '../../src/sim/quests.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The offline catch-up (sim/offline.ts): the absence played as the zone would have played it, capped at 8 h, no dungeon

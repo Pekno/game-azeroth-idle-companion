@@ -33,7 +33,7 @@ import { markStep } from './step.ts';
 import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
 import { logWork, refreshLog } from './log.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
-import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
+import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
@@ -85,10 +85,13 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const huntedFair = huntedAll.filter((m) => !skullFoe(g, m));
   const hunted = huntedFair.length ? huntedFair : huntedAll;
   const rareNode = node?.kind === 'rare' && !!node.mob && rareUp(g.player, node.mob) && foeCost(g, node.mob.id, meetLevel(node.mob, L)) <= O.maxCost * O.skull;
-  const wild = eligibleMobs(g.zoneDef(), L, false, g.player);
-  const fair = wild.filter((m) => foeCost(g, m.id, meetLevel(m, L)) <= O.maxCost * O.skull);
-  const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(fair.length ? fair : cheapest(g, wild), (m) => encounterWeight(m, L));
-  const elite = isEliteRank(pick.rank);
+  // An ordinary pull: the monster the walk to it led to (walk.ts planLeg: drawn on a copy of this stream among the monsters near the hero, the same draw), else the zone's by weight.
+  const leg = z.leg;
+  const walked = !hunted.length && !rareNode && leg && leg.mob && leg.step === z.outing && node?.kind === 'fight' ? leg.mob : null;
+  // (The draw is made either way, one number of the stream, so the pulls after it are the same with or without a walk to read.)
+  const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(pullPool(g), (m) => encounterWeight(m, L));
+  const pickMob = walked ?? pick;
+  const elite = isEliteRank(pickMob.rank);
   let mobs = elite ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
   const label = obj === 'escort' || obj === 'gather' ? 'Embuscade' : '';
   let inc: ZoneFight['inc'] = null;
@@ -107,7 +110,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
     inc = 'gear';
     who = underGear;
   }
-  const mob = pick;
+  const mob = pickMob;
   const level = rollLevel(r, mob, L);
   const rank = mob.rank ?? 'normal';
   if (isRareRank(rank)) mobs = 1;
@@ -125,7 +128,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
     while (take > 1 && fightCost(party, Array.from({ length: take }, (_, i) => creatureUnitOf(g.content, mob.id, level, { id: foeId(i) })), HERO_ID) > O.maxCost) take--;
     mobs = take + (inc === 'leeroy' ? 1 : 0);
   }
-  return { pick, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, ambush, party, units };
+  return { pick: pickMob, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, ambush, party, units };
 }
 
 /**

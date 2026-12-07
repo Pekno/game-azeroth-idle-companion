@@ -10,6 +10,10 @@ import { foeCost } from '../../src/sim/road.ts';
 import { takeBlock } from '../../src/sim/quest-items.ts';
 import { questBack, questEntry, questOver, questsLeft } from '../../src/sim/quests.ts';
 import { eligibleMobs, planQuest, questsReady, skullBlock, skullFoe, suggestZone, type ZoneFight } from '../../src/sim/zone.ts';
+import { flatWalks } from './helpers/flat-walks.ts';
+
+// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
+flatWalks();
 
 /*
  * The give-up loop and the skull filter (v121): a quest given up comes back once the hero has gained a level; a quest whose targets are

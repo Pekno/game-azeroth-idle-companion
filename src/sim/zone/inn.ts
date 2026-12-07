@@ -11,6 +11,7 @@ import type { Game } from '../game.ts';
 import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
 import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
+import { goHome, homeWalk } from './walk.ts';
 import { emissaryNews } from '../reputation.ts';
 import { quartermasterNews } from '../quartermaster.ts';
 import { deliverOrders } from '../artisans.ts';
@@ -51,7 +52,8 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
   // The Hearthstone is on its hour's cooldown (Classic's): the group walks back the road it walked out, every walk between two pulls
   // (#42; shorter on a mount: homeWalkMs); a cast starts the cooldown. A long enough outing always ends on a ready stone.
   if (hearthLeftMs(g) > 0) {
-    z.walk = homeWalkMs(g);
+    z.walk = homeWalk(g, homeWalkMs(g));
+    goHome(g, why);
     const mins = Math.ceil(hearthLeftMs(g) / 60_000);
     const group = g.group.length > 1;
     const lead = why === 'end' ? 'Fin de la sortie' : why === 'out' ? 'Plus de provisions' : why === 'full' ? 'Sac plein' : why === 'worn' ? 'Équipement abîmé' : 'Retour';
@@ -65,6 +67,7 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
     return;
   }
   z.walk = 0;
+  goHome(g, why === 'end' ? 'end-stone' : `${why}-stone`);
   g.player.hearthCd = g.content.hearthstone.cooldownMs;
   g.say(
     why === 'end' ? `Fin de la sortie : ${stones} pour rentrer à ${inn}.`
