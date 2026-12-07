@@ -1,0 +1,208 @@
+import type { Landmark, QuestGoalKind } from '../content/types.ts';
+import type { Game } from '../sim/game.ts';
+import { ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, usableMark, type LegLeft } from '../sim/zone.ts';
+
+/*
+ * Where things are on a zone's picture (issue #285, the views of the real walks): the world point of a place (`[x, y]` yards, x north, y west) on the zone's map
+ * picture, the hero's place now (with the trips and the ghost's run that the sim does not walk as legs), and the marks the minimap and the world map show:
+ * the zone's inns, flight masters, food vendors and graveyards, and the log's quests where they are (the givers' « ! », the enders' « ? », the objectives' areas).
+ * Pure: no DOM, no picture (the callers draw the client's icons by id).
+ */
+
+export type Pt = [number, number];
+
+/** The French client's unit for a distance: a yard is 0.9144 metres. */
+const YARD_M = 0.9144;
+
+/** A distance in yards, as the French client writes it: « 273 m », « 1 230 m » (a no-break space between the thousands). */
+export function metresText(yd: number): string {
+  const m = Math.max(0, Math.round(yd * YARD_M));
+  return `${String(m).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} m`;
+}
+
+/** A point of the world on its zone's picture, as fractions of its width and height (0 to 1 inside the box: the extent's formula, docs/content/quest-places.md). */
+export function placeOn(box: readonly number[], at: readonly number[]): Pt {
+  return [(box[3] - at[1]) / (box[3] - box[1]), (box[2] - at[0]) / (box[2] - box[0])];
+}
+
+/** A step in the world (`dx` north, `dy` west) as a step on the zone's picture, in the picture's own pixels (`w` × `h`): north is up, west is left. */
+export function pictureStep(box: readonly number[], dx: number, dy: number, w: number, h: number): Pt {
+  return [(-dy * w) / (box[3] - box[1]), (-dx * h) / (box[2] - box[0])];
+}
+
+/** Where the hero is shown now, and the way it heads (a world step), when it walks. */
+export interface HeroPlace {
+  at: Pt;
+  heading: Pt | null;
+  /** The hearthstone is being cast: the blue glow under the arrow. */
+  casting: boolean;
+  ghost: boolean;
+}
+
+const lerp = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+const delta = (a: Pt, b: Pt): Pt => [b[0] - a[0], b[1] - a[1]];
+
+/**
+ * The hero's place on its zone: the line of the leg under way (`heroNow`), the ghost's run from the graveyard to the body, the way home on foot, and the hearthstone's
+ * jump (the leg of that trip is kept by the sim: `goHome`). Null when the zone has no extent.
+ */
+export function heroPlace(g: Game): HeroPlace | null {
+  if (!g.zoneDef().extent) return null;
+  const z = g.zone;
+  const leg = z.leg;
+  const body = heroAt(g);
+  if (heroGhost(g)) {
+    const from = graveyardSpot(g, body);
+    return { at: lerp(from, body, Math.min(1, z.t / ghostRunMs(g))), heading: delta(from, body), casting: false, ghost: true };
+  }
+  const trip = legOf(g);
+  if (trip && leg?.kind === 'home' && leg.done) {
+    if (trip.leg === 'hearth') {
+      const casting = trip.p < HEARTH_JUMP;
+      return { at: casting ? leg.from : leg.to, heading: null, casting, ghost: false };
+    }
+    if (trip.leg === 'walk') return { at: lerp(leg.from, leg.to, trip.p), heading: delta(leg.from, leg.to), casting: false, ghost: false };
+  }
+  const walking = leg && !leg.done && !leg.flat && leg.step === z.outing && z.phase === 'wait';
+  return { at: heroNow(g) ?? body, heading: walking ? delta(leg.from, leg.to) : null, casting: false, ghost: false };
+}
+
+/** What a mark is: a landmark of the zone or a place of the log's quests. */
+export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'objective';
+
+export interface MapMark {
+  kind: MarkKind;
+  /** The client's icon (a UI icon id), null for what the client's pictures lack (the graveyard). */
+  ic: string | null;
+  at: Pt;
+  /** The mark's tooltip: a title, then its lines (French, plain text). */
+  title: string;
+  lines: string[];
+}
+
+/** The word for each kind, in the legend and the tooltips. */
+export const MARK_NAME: Record<MarkKind, string> = {
+  inn: 'Auberge',
+  flight: 'Maître de vol',
+  vendor: 'Marchand de vivres',
+  graveyard: 'Cimetière',
+  giver: 'Quête à prendre',
+  ender: 'Quête à rendre',
+  objective: 'Objectif',
+};
+
+const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', objective: null };
+
+/** The icon of an objective's line, by the kind of goal (the same pictures as the tracker's and the log's). */
+const GOAL_IC: Record<QuestGoalKind, string> = {
+  kill: 'objPack', loot: 'objCollect', gather: 'objGather', use: 'objUse', bring: 'objBring', explore: 'objExplore', escort: 'objEscort', standing: 'townEmissary',
+};
+
+/** Marks closer than this (yards) are one: a town's three innkeepers, a hub's quests. */
+const MERGE_YD = 45;
+/** The spots an objective line marks: its biggest clusters. */
+const SPOTS_PER_LINE = 2;
+/** The most lines a tooltip lists of a merged mark. */
+const MAX_LINES = 6;
+
+interface Raw {
+  kind: MarkKind;
+  ic: string | null;
+  at: Pt;
+  title: string;
+  line: string;
+}
+
+/** Marks of one kind and one picture within `MERGE_YD` of each other become one, its lines in order (the first title names it, « et n autres » past the cap). */
+function merge(raws: readonly Raw[]): MapMark[] {
+  const out: { raw: Raw; lines: string[] }[] = [];
+  for (const r of raws) {
+    const into = out.find((m) => m.raw.kind === r.kind && m.raw.ic === r.ic && Math.hypot(m.raw.at[0] - r.at[0], m.raw.at[1] - r.at[1]) <= MERGE_YD);
+    if (into) {
+      if (!into.lines.includes(r.line)) into.lines.push(r.line);
+    } else out.push({ raw: r, lines: [r.line] });
+  }
+  return out.map(({ raw, lines }) => ({
+    kind: raw.kind,
+    ic: raw.ic,
+    at: raw.at,
+    title: lines.length > 1 && raw.kind !== 'inn' && raw.kind !== 'flight' && raw.kind !== 'vendor' && raw.kind !== 'graveyard' ? `${MARK_NAME[raw.kind]} (${lines.length})` : raw.title,
+    lines: lines.length > MAX_LINES ? [...lines.slice(0, MAX_LINES), `… et ${lines.length - MAX_LINES} autres`] : lines,
+  }));
+}
+
+/** The zone's marks, computed from the sim: its landmarks (the hero's side's), the log's quests where they happen, the quests a giver would offer. */
+function build(g: Game): MapMark[] {
+  const zd = g.zoneDef();
+  const ok = usableMark(g);
+  const raws: Raw[] = [];
+  const landmark = (kind: MarkKind, list: readonly Landmark[] | undefined): void => {
+    for (const l of list ?? []) if (ok(l)) raws.push({ kind, ic: KIND_IC[kind], at: [l.at[0], l.at[1]], title: l.name, line: MARK_NAME[kind] });
+  };
+  landmark('inn', zd.places?.inns);
+  landmark('flight', zd.places?.flights);
+  landmark('vendor', zd.places?.vendors);
+  landmark('graveyard', zd.places?.graveyards);
+  for (const q of questMarks(g)) {
+    if (q.kind === 'objective') {
+      for (const s of q.spots.slice(0, SPOTS_PER_LINE)) raws.push({ kind: 'objective', ic: GOAL_IC[q.goal ?? 'kill'], at: [s[0], s[1]], title: MARK_NAME.objective, line: `« ${q.name} » : ${q.text}` });
+    } else {
+      for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}` });
+    }
+  }
+  return merge(raws);
+}
+
+const cache = new WeakMap<Game, { at: number; key: string; marks: MapMark[] }>();
+
+/**
+ * The marks of the hero's zone, kept for a second (the quest lists are not free and change by events): rebuilt at once when the zone, the log or a quest's
+ * state differs from the last build.
+ */
+export function zoneMapMarks(g: Game, now: number = typeof performance === 'undefined' ? 0 : performance.now()): MapMark[] {
+  const z = g.zone;
+  const key = `${g.player.zone}|${g.player.level}|${z.log.map((t) => (t.done ? 'd' : t.got.join('.'))).join(',')}`;
+  const c = cache.get(g);
+  if (c && c.key === key && now - c.at < 1000) return c.marks;
+  const marks = build(g);
+  cache.set(g, { at: now, key, marks });
+  return marks;
+}
+
+/** What the walk under way leads to, for the maps: the place, the client's icon where it has one, and the text of the legend. */
+export interface Destination {
+  at: Pt;
+  ic: string | null;
+  walk: LegLeft;
+}
+
+/** The destination of the leg under way, null when the group does not walk to a place (a fight, a rest, a walk in place). */
+export function destination(g: Game): Destination | null {
+  const walk = legLeft(g);
+  const z = g.zone;
+  if (!walk) return null;
+  if (walk.kind === 'ghost') return { at: heroAt(g), ic: null, walk };
+  const leg = z.leg;
+  if (!leg || leg.flat) return null;
+  const ic = walk.kind === 'giver' ? 'questAvailable' : walk.kind === 'handin' ? 'questComplete' : walk.kind === 'objective' ? 'objPack' : walk.kind === 'home' ? (walk.then === 'vendor' ? 'roadMeal' : 'townInn') : null;
+  return { at: [leg.to[0], leg.to[1]], ic, walk };
+}
+
+/** The walk's words (French), the way the outing bar and the tracker say it. */
+export function walkWords(w: LegLeft): string {
+  switch (w.kind) {
+    case 'giver': return 'En route vers le donneur de quête';
+    case 'objective': return 'En route vers l’objectif';
+    case 'handin': return 'En route pour rendre une quête';
+    case 'fight': return 'En route vers le prochain combat';
+    case 'home': return w.then === 'vendor' ? `Retour au marchand${w.vendor ? ` (${w.vendor})` : ''}` : 'Retour à l’auberge';
+    case 'ghost': return 'Retour au corps';
+  }
+}
+
+/** The whole line: the words, the yards left in metres and, when `withTime`, the time left (game time at the hero's pace now: « 24 s », « 1 min 05 s »). */
+export function walkLine(w: LegLeft, withTime = true): string {
+  const s = Math.ceil(w.ms / 1000);
+  const t = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
+  return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}`;
+}

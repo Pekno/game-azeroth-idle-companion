@@ -19,6 +19,44 @@ What changed in the track: the draws are the same (nothing draws from a stream i
 - `suggestZone` is unchanged: it already takes the zone with the most quests left and leaves a geared zone that is dry (2026-12-06), so step 5 of the plan needed no new rule.
 - Tests that pin the flat walk of #105 (25 files) play it with `walk.real` off (`flatWalks()`, one comment each); none is deleted. The new rules are in `tests/unit/real-walks.test.ts`.
 
+- **The views (the interface half of #285; UI decisions the brief did not dictate):**
+  - The placement formula of `docs/content/quest-places.md` was checked by eye on five zones (Elwynn, Westfall, Durotar, Teldrassil, Tirisfal): the inns, flight masters and graveyards sit on their towns; it needed no change. Graveyards of other zones' boxes (Bulwark) fall slightly off the picture and are not drawn.
+  - **The graveyard has no client picture** in `client.json` or the atlas, so it is not drawn on either map: it is in the world map's legend as text (« Cimetière 305 m »). Likewise the client's objective *areas* (the gold blobs): no picture, so an objective is its goal's own icon (`objPack`, `objCollect`, `objGather`...) at the two biggest spots of its line, no drawn disc. The dotted line to the destination is plain geometry like the flight's trail.
+  - **The minimap** keeps its round window and its arrow: the picture scrolls with the hero's real place (`heroPlace`), the arrow turns the way it walks, and the client's icons stand on it (inn, flight master, food vendor, « ! », « ? »), the destination at the end of a dotted line held at the rim. The old random wander and the fixed inn spot are gone.
+  - **The world map** gets the hero, its destination and the marks only on the hero's own zone, zoomed; a legend of four short lines in the panel (a fact is never only a tooltip), live. It takes about 65 px from the zone list (4 rows to 3 at 1152 wide).
+  - **The outing bar's caption** says the walk (words, metres, game seconds left); the tracker has the same line without the time. Per-quest distances on the tracker were built and dropped: at 196 px a title wraps to two lines and the five quests no longer fit.
+  - Chat: the vendor line says metres, the ghost's line says it runs from the graveyard, the way home on foot says the metres; the Aide's « Rentrer » says a straight line.
+  - A walk's time left is game time at the hero's pace, like the other countdowns of the bar (at ×8 it runs eight times as fast).
+- **Mocks** (1152 wide; `→` marks what changed).
+  Outing bar, before: `[ 2/10 étapes ]` centred over the road. After:
+  ```
+  +----------------------------------------------------------+
+  | 2/10 étapes · En route vers le donneur de quête · 141 m · 22 s   (-)(+)(gear) |
+  |  [inn]---.--.--(o)--------?----------!---------[inn]       |
+  +----------------------------------------------------------+
+  ```
+  Tracker, before / after (one gold line added under the quests):
+  ```
+  Quêtes                          Quêtes
+  ! Un donneur de quête t'attend  ! Un donneur de quête t'attend
+  Westfall · 0/30 quêtes          → En route vers le donneur de quête · 136 m
+  Éloignement : étape 2 ...       Westfall · 0/30 quêtes ...
+  ```
+  World map panel (hero's zone, zoomed), after:
+  ```
+  Elwynn Forest
+  Niveau 1 à 10 · À ton niveau.
+  Équipement conseillé ...  Quêtes faites ...  Faction ...
+  -------------------------------------------
+  → [!] En route vers le donneur de quête · 136 m · 22 s
+  → [!] 15 à prendre  [?] 2 à rendre  [obj] 3 objectifs
+  → [inn] Auberge 141 m        [vol] Maître de vol 850 m
+  → [food] Marchand 138 m      Cimetière 305 m
+  Monstres : ...        [ ] Voyager quand la zone devient trop facile
+  ```
+  and over the picture: `[!]` `[?]` `[obj]` `[inn]` `[vol]` `[food]` icons, the hero's arrow, a dotted line to the destination's icon.
+  Minimap, after: the round picture scrolls under the arrow; `[inn]` `[!]` `[food]` icons on it; a dotted line toward the destination.
+
 ## Measured
 
 The climb, 8 seeds, from `local/workflow/real-walks-*-climb.json`, against the base `main-v0.196.1@8639f48104` (mean 144.9 h). Per-seed values are not in the report, the range is (min-max).

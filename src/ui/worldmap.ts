@@ -4,6 +4,7 @@ import { isEliteRank, type ZoneDef } from '../content/types.ts';
 import { zoneById } from '../content/index.ts';
 import { zoomFrom } from '../fx/anim.ts';
 import { drawWorldMap, drawZoneMap, zoneAt, zoneCenters } from '../render/world-map.ts';
+import { bindMapMarks } from './map-marks.ts';
 import { gearDamageVs } from '../sim/items.ts';
 import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
 import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
@@ -219,6 +220,8 @@ function zoneDetail(app: App): string {
     gearLine(app, sel) +
     `<div class="mzi">Quêtes faites : ${done}/${all}${raresLine(app, sel)}</div>` +
     factionLine(app, sel) +
+    // Where the hero is going and what stands round it, live (ui/map-marks.ts legendHTML): only on the hero's own zone.
+    (sel.id === g.player.zone ? '<div class="mzleg" id="wmleg"></div>' : '') +
     `<div class="mzs">Monstres : ${mobNames(normal, 6)}${special.length ? ` · Élites : ${mobNames(special, 4)}` : ''}</div>${autoTravelBox(app)}</div>` +
     `<div class="row mza">${action}</div></div>`
   );
@@ -265,6 +268,8 @@ export function mapFramed(app: App, f: Art): string {
     closeButton('wMap', '', close) +
     `<div class="mband" style="${at(A.band, k)}">${captionHTML(app)}</div>` +
     `<canvas id="wmapc" style="${at(A.map, k)}"></canvas>` +
+    // The hero's zone, when zoomed on: its marks, the hero and its walk over the picture (ui/map-marks.ts).
+    `<div id="wmmk" class="wmmk" style="left:${A.map[0] * k}px;top:${A.map[1] * k}px" hidden></div>` +
     `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k}px">` +
     scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
     `<div class="mdiv"></div>${zoneDetail(app)}</div>`
@@ -312,7 +317,11 @@ export function bindMap(app: App, onSelect: () => void): void {
       app.ui.mapZoom = false;
       onSelect();
     });
-    if (zoomOrigin) zoomFrom(cv, ...zoomOrigin);
+    const layer = bindMapMarks(app, cv);
+    if (zoomOrigin) {
+      zoomFrom(cv, ...zoomOrigin);
+      if (layer && !layer.hidden) zoomFrom(layer, ...zoomOrigin);
+    }
     zoomOrigin = null;
     return;
   }

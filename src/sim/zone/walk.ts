@@ -1,4 +1,4 @@
-import type { Landmark, MobDef, Place, Spot, ZoneDef } from '../../content/types.ts';
+import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { factionOf } from '../hero.ts';
@@ -6,10 +6,12 @@ import { mealKinds, restock } from '../road.ts';
 import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
-import { hubSpots, logWork, taskSpots } from './log.ts';
+import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
+import { questsReady } from '../quests.ts';
+import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
-import { hearthLeftMs } from './trip.ts';
+import { ghostRunMs, hearthLeftMs, heroGhost, walkHome } from './trip.ts';
 import type { OutingNode, WalkKind, WalkLeg } from './types.ts';
 
 const W = CONFIG.zone.walk;
@@ -26,6 +28,9 @@ const P = CONFIG.zone.pace;
 
 export type Pt = [number, number];
 
+/** Yards as the French client says distances: metres (a yard is 0.9144 m), for the chat. */
+export const metresOf = (yd: number): number => Math.round(yd * 0.9144);
+
 const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const sideOf = (g: Game): 'alliance' | 'horde' => (factionOf(g.content, g.hero.race)?.id === 'alliance' ? 'alliance' : 'horde');
 
@@ -35,7 +40,7 @@ export const realWalks = (g: Game): boolean => W.real && !!g.zoneDef().extent;
 /* ---------- where things are ---------- */
 
 /** A landmark the hero's side may use (a neutral one, or the side's own). */
-const usable = (g: Game) => (l: Landmark): boolean => !l.side || l.side === sideOf(g);
+export const usable = (g: Game) => (l: Landmark): boolean => !l.side || l.side === sideOf(g);
 
 /** The nearest landmark of a list to `from` (the first of the list when `from` is null), or null when it is empty. */
 function nearestMark(list: readonly Landmark[], from: Pt | null): Landmark | null {
@@ -225,6 +230,77 @@ export function heroNow(g: Game): Pt | null {
   return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
 }
 
+/** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
+export interface QuestMark {
+  kind: 'giver' | 'ender' | 'objective';
+  /** The quest's name. */
+  name: string;
+  /** What is done there, in French: « Donnée par X », « À rendre à X », the objective's line with its count. */
+  text: string;
+  /** The kind of the line (an `objective` mark's). */
+  goal?: QuestGoal['kind'];
+  spots: Spot[];
+}
+
+/**
+ * The quests of the hero's zone where they happen: the ready ones at their enders, the open ones at the spots of each line still to do, and the quests
+ * the log lacks and a giver would offer (`questsReady`) at their givers. A quest the dump gives no spot for, or whose spot is in another zone or a capital
+ * (`placeSpots`), has no mark: it is played where the hero stands. Empty when the walks are not real.
+ */
+export function questMarks(g: Game): QuestMark[] {
+  const out: QuestMark[] = [];
+  if (!realWalks(g)) return out;
+  const zone = g.player.zone;
+  for (const t of g.zone.log) {
+    if (t.zone !== zone) continue;
+    if (t.done || deliverOnly(t.plan)) {
+      const spots = enderSpots(g, t.plan.def);
+      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      continue;
+    }
+    t.plan.goals.forEach((goal, i) => {
+      if (lineMet(g, t, i)) return;
+      const spots = placeSpots(g, (goal as { at?: Place[] }).at);
+      if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
+    });
+  }
+  const held = new Set(g.zone.log.map((t) => t.plan.def));
+  for (const def of questsReady(g, g.zoneDef())) {
+    if (held.has(def)) continue;
+    const spots = giverSpots(g, def);
+    if (spots.length) out.push({ kind: 'giver', name: def.name, text: def.giver ? `Donnée par ${def.giver}` : 'À prendre ici', spots });
+  }
+  return out;
+}
+
+/** The walk the group is on, for the views: its kind, the yards and the game ms left (at the hero's pace now), and what its end does. Null when the group does not walk (a fight, a rest, the town, a world with no positions). */
+export interface LegLeft {
+  kind: WalkKind;
+  yd: number;
+  ms: number;
+  then?: 'handin' | 'vendor';
+  vendor?: string;
+}
+
+/** The walk under way: a leg of the outing, the way home on foot (the stone on its cooldown) or the ghost's run, read from the state the sim keeps. */
+export function legLeft(g: Game): LegLeft | null {
+  if (!realWalks(g)) return null;
+  const z = g.zone;
+  const leg = z.leg;
+  if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
+    const rest = 1 - legProgress(g);
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, ((leg.yd / P.runYps) * 1000 * rest) / roadK(g)), then: leg.then, vendor: leg.vendor };
+  }
+  if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
+    const total = ghostRunMs(g);
+    const yd = ghostYards(g) ?? 0;
+    return { kind: 'ghost', yd: yd * Math.max(0, 1 - z.t / total), ms: Math.max(0, total - z.t) };
+  }
+  const home = walkHome(g);
+  if (home && leg?.kind === 'home' && z.walk > 0) return { kind: 'home', yd: leg.yd * (home.leftMs / z.walk), ms: home.leftMs };
+  return null;
+}
+
 /* ---------- the errands: hand in, restock ---------- */
 
 /** Walk to where a ready quest is handed in (the outing's end, a giver's step reaches the ones at its hub), and hand in there (`then`). */
@@ -257,7 +333,7 @@ export function provisionsOut(g: Game): void {
   z.leg = { kind: 'home', from, to, yd: dist(from, to), step: z.outing, then: 'vendor', vendor: v.name };
   z.meal = { food: { left: 0, rate: 0 }, drink: { left: 0, rate: 0 } };
   noteHome(g, 'vendor', z.leg.yd);
-  g.say(`Plus de provisions : tu vas chez ${v.name}, le marchand le plus proche (${Math.round(z.leg.yd)} yards).`, 'orange');
+  g.say(`Plus de provisions : tu vas chez ${v.name}, le marchand le plus proche (${metresOf(z.leg.yd)} m).`, 'orange');
   g.touch('tracker', 'inventory');
 }
 

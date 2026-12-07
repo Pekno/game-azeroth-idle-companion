@@ -6,6 +6,7 @@ import { reduced } from '../fx/anim.ts';
 import type { Ctx2D } from '../render/pixel.ts';
 import { drawRoadFog } from '../render/road-fog.ts';
 import { approach } from '../render/walk.ts';
+import { metresText, walkLine } from '../render/zone-marks.ts';
 import { CONFIG } from '../sim/config.ts';
 import { conOf } from '../sim/levels.ts';
 import { deSide, isSkull } from '../sim/pvp.ts';
@@ -14,7 +15,7 @@ import type { Game } from '../sim/game.ts';
 import { gathererFor, heroShort, profName } from '../sim/professions.ts';
 import { farDamageAt, safeSteps } from '../sim/road.ts';
 import {
-  ghostRunMs, waitLeftMs, hearthLeftMs, walkHome, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
+  ghostRunMs, waitLeftMs, hearthLeftMs, legLeft, goalGot, goalLine, goalNeed, nextLine, type QuestPlan, HEARTH_JUMP, heroGhost, innLegOf, objectiveText, rezzer, stepSeen, stretchRange, type OutingNode, type ZoneState, type ZoneTask,
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
@@ -78,6 +79,11 @@ let barLabel = '';
 /** The caption's seconds (written by textContent when the second changes, never in the rebuild's signature). */
 let countEl: HTMLElement | null = null;
 let shownSec = -1;
+/** The caption's live walk (« · En route vers l’objectif · 273 m · 24 s »): written when the seconds left change, never in the rebuild's signature. */
+let walkEl: HTMLElement | null = null;
+let shownWalk = '';
+/** The ghost's run shows its yards in the countdown's line (« · 0:23 · 312 m »). */
+let ghostRun = false;
 /** Road x (px in the road row) of the first inn, of each step, of the last inn. */
 let spots = { innL: 0, steps: [] as number[], innR: 0 };
 /** The arrow's best place on the quest stretch it is on (keepForward). */
@@ -187,11 +193,9 @@ export function keepForward(mem: { track: OutingNode[] | null; k: number; f: num
   return mem.f;
 }
 
-/** The way home on foot, the stone on its cooldown: « Retour à pied · 4 étapes · pierre de foyer 23 min ». */
+/** The way home on foot, the stone on its cooldown: « Retour à l’auberge à pied · pierre de foyer 23 min » (the metres and the time left follow, live: `walkEl`). */
 function walkText(g: Game): string {
-  const w = walkHome(g);
-  const n = w?.steps ?? g.zone.outing;
-  return `Retour à pied · ${n} étape${n > 1 ? 's' : ''} · pierre de foyer ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min`;
+  return `Retour à l’auberge à pied · pierre de foyer ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min`;
 }
 
 /** The meals of the outing so far. */
@@ -556,13 +560,16 @@ export function renderOuting(app: App, time: number): void {
     if (timed) {
       P.caption.innerHTML = `<b class="tn">${k}/${N}</b><span class="tcw">· ${esc(now)}</span><span class="tct"></span>${dead && g.deathRecap ? '<button class="btn tcrecap" id="ghostRecap">Récapitulatif</button>' : ''}`;
       countEl = P.caption.querySelector<HTMLElement>('.tct');
+      walkEl = null;
       const gr = P.caption.querySelector<HTMLButtonElement>('#ghostRecap');
       if (gr) gr.onclick = () => { recapState.open = true; };
     } else {
-      P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip ? '· ' : ''}${esc(now)}`;
+      P.caption.innerHTML = `<b class="tn">${k}/${N}</b> ${trip ? '· ' : ''}${esc(now)}<span class="tcm"></span>`;
       countEl = null;
+      walkEl = P.caption.querySelector<HTMLElement>('.tcm');
     }
     shownSec = -1;
+    shownWalk = '';
     P.caption.classList.toggle('timed', timed);
     const { dots, pins, stretches } = marks(app, k, !!trip, fighting, W);
     const xs = spreadPins(pins.map((m) => m.x), pins.map((m) => m.w), W);
@@ -601,11 +608,22 @@ export function renderOuting(app: App, time: number): void {
     P.line.style.width = `${spots.innR - spots.innL}px`;
   }
   const P = parts!;
+  const walk = legLeft(g);
   if (countEl) {
     const sec = Math.ceil(waitLeftMs(g) / 1000);
-    if (sec !== shownSec) {
+    const run = walk?.kind === 'ghost';
+    if (sec !== shownSec || run !== ghostRun) {
       shownSec = sec;
-      countEl.textContent = `· ${clockText(sec * 1000)}`;
+      ghostRun = run;
+      countEl.textContent = `· ${clockText(sec * 1000)}${run ? ` · ${metresText(walk.yd)}` : ''}`;
+    }
+  }
+  if (walkEl) {
+    // The walk under way, in words, in metres and in time (sim/zone/walk.ts legLeft); the way home on foot has its words in the caption already.
+    const sig = `${walk?.kind ?? ''}${walk?.then ?? ''}|${walk ? Math.ceil(walk.ms / 1000) : -1}`;
+    if (sig !== shownWalk) {
+      shownWalk = sig;
+      walkEl.textContent = !walk ? '' : trip?.leg === 'walk' ? ` ${walkLine(walk).split(' · ').slice(1).join(' · ').replace(/^/, '· ')}` : ` · ${walkLine(walk)}`;
     }
   }
   // -1 is the first inn, N the last one. A quest pair has two spots: its giver's tick (at(i)) and its pin (at(i+1)), the stretch between.
@@ -642,6 +660,9 @@ export function renderOuting(app: App, time: number): void {
 onLifeEnd(() => {
   key = '';
   shownTrack = null;
+  walkEl = null;
+  shownWalk = '';
+  ghostRun = false;
   parts = null;
   fogX = null;
   fogAt = 0;

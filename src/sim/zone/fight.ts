@@ -1,6 +1,7 @@
 import { fill, innOf } from '../../content/index.ts';
 import { isEliteRank, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../../content/types.ts';
 import type { ZoneFight, Pickup, PackLook } from './types.ts';
+import { ghostYards, metresOf } from './walk.ts';
 import { CONFIG } from '../config.ts';
 import { checkAch } from '../achievements.ts';
 import { buffsFor } from '../buffs.ts';
@@ -503,7 +504,10 @@ export function death(g: Game): void {
 /** The hero's ghost sets off from the inn. */
 export function ghostLine(g: Game): void {
   const k = g.zone.outing;
-  g.say(`Ton fantôme repart de ${innOf(g.zoneDef())} : ${k ? `${k} étape${k > 1 ? 's' : ''} de route jusqu’à ton corps…` : 'ton corps est tout près.'}`, 'faint');
+  const yd = ghostYards(g);
+  // The real walks: the ghost runs from the graveyard nearest the body (Classic's), the yards are the straight line.
+  if (yd !== null) g.say(`Ton fantôme repart du cimetière : ${metresOf(yd)} m jusqu’à ton corps…`, 'faint');
+  else g.say(`Ton fantôme repart de ${innOf(g.zoneDef())} : ${k ? `${k} étape${k > 1 ? 's' : ''} de route jusqu’à ton corps…` : 'ton corps est tout près.'}`, 'faint');
 }
 
 /** « A, B et C ». */

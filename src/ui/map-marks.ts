@@ -1,0 +1,208 @@
+import { art } from '../assets/index.ts';
+import { destination, heroPlace, metresText, pictureStep, placeOn, walkLine, zoneMapMarks, type MapMark, type MarkKind } from '../render/zone-marks.ts';
+import type { App } from './types.ts';
+import { esc, imTall, imWhole, TONE } from './kit.ts';
+import { hideTip, placeTip } from './tooltip.ts';
+import { onLifeEnd } from './life.ts';
+
+/*
+ * The hero's zone on the world map window (issue #285): over the zone's picture, when the map is zoomed on it, the client's icons where things are (the zone's inns,
+ * flight masters, food vendors; the log's quests: the « ! » to take, the « ? » to hand in, the objective's icon where it is worked), the hero's arrow at its
+ * place turned the way it walks, and the walk's destination at the end of a dotted line. Hovering a mark names it in the game's tooltip; the same facts are
+ * written in the window's legend (`legendHTML`), since a fact is never only a tooltip. The graveyard has no picture in the client's files we have: it is in the legend only.
+ * `renderMapLive` moves the arrow and the line every frame the window is open; the marks are rebuilt when they change.
+ */
+
+/** Each kind's height on the picture (screen pixels). */
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 14, vendor: 12, graveyard: 0, giver: 18, ender: 18, objective: 14 };
+/** The destination's icon, a little bigger than the marks it may sit on. */
+const DEST_PX = 18;
+
+let shown = '';
+let lastHeading = 0;
+let legendAt = 0;
+
+/** A mark's own « ! » and « ? » stand taller than wide, the others are square: each at its own height, its width following. */
+const icon = (id: string, px: number): string => (id === 'questAvailable' || id === 'questComplete' ? imTall(id, px) : imWhole(id, px));
+
+/** The tooltip of a mark: its title, its lines, and how far it is from the hero. */
+function markTip(app: App, m: MapMark): string {
+  const here = heroPlace(app.game)?.at;
+  const d = here ? Math.hypot(here[0] - m.at[0], here[1] - m.at[1]) : null;
+  return (
+    `<div style="color:${TONE.gold};font-weight:700;font-size:14px">${esc(m.title)}</div>` +
+    m.lines.map((l) => `<div>${esc(l)}</div>`).join('') +
+    (d === null ? '' : `<div style="color:${TONE.dim}">À ${metresText(d)} de toi</div>`)
+  );
+}
+
+/** The overlay's marks, as HTML (placed by fractions of the picture, centred on their point), and a signature of what they say. */
+function marksHTML(app: App): { html: string; sig: string; marks: MapMark[] } {
+  const g = app.game;
+  const box = g.zoneDef().extent!.box;
+  const marks = zoneMapMarks(g).filter((m) => m.ic);
+  const html = marks
+    .map((m, i) => {
+      const [u, v] = placeOn(box, m.at);
+      const outside = u < 0 || u > 1 || v < 0 || v > 1;
+      return outside ? '' : `<i class="wmk ${m.kind}" data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
+    })
+    .join('');
+  return { html, sig: marks.map((m) => `${m.kind}${m.at}${m.lines.join('|')}`).join(';'), marks };
+}
+
+/** The picture-sized layer over the zone's map: the marks, the line to the destination, the destination and the hero's arrow. */
+function build(app: App, layer: HTMLElement): void {
+  const arrow = art('mapArrow');
+  const { html, sig } = marksHTML(app);
+  shown = sig;
+  layer.innerHTML =
+    `<svg class="wmline" width="100%" height="100%"><line class="wml" x1="0" y1="0" x2="0" y2="0" hidden></line></svg>` +
+    `<div class="wmmarks">${html}</div>` +
+    `<i class="wmk wmdest" hidden></i>` +
+    `<img class="wmhero" src="${arrow.url}" width="${arrow.width * 2}" height="${arrow.height * 2}" alt="">`;
+  layer.onpointerover = (e) => {
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('.wmk[data-mk]') : null;
+    if (!el) return;
+    const m = zoneMapMarks(app.game).filter((x) => x.ic)[Number(el.dataset.mk)];
+    if (m) placeTip(markTip(app, m), el);
+  };
+  layer.onpointerout = (e) => {
+    if (e.target instanceof Element && e.target.closest('.wmk')) hideTip();
+  };
+}
+
+/**
+ * Fills the layer over the zoomed picture of the hero's zone (`bindMap` calls it once the canvas is sized): empty for any other zone, a zone with no extent or a
+ * game in a dungeon. The layer takes the canvas's displayed box.
+ */
+export function bindMapMarks(app: App, cv: HTMLCanvasElement): HTMLElement | null {
+  const layer = document.getElementById('wmmk');
+  if (!layer) return null;
+  const g = app.game;
+  const on = g.mode === 'zone' && !!g.zoneDef().extent && app.ui.mapZoom && (app.ui.mapSel ?? g.player.zone) === g.player.zone;
+  layer.hidden = !on;
+  layer.style.width = cv.style.width;
+  layer.style.height = cv.style.height;
+  if (!on) {
+    layer.innerHTML = '';
+    shown = '';
+    renderMapLive(app);
+    return layer;
+  }
+  build(app, layer);
+  renderMapLive(app);
+  return layer;
+}
+
+/** The arrow, the dotted line and the destination follow the hero (called each frame; nothing while the window is shut or on another zone). */
+export function renderMapLive(app: App): void {
+  // The legend under the zone's facts: rewritten when its words change (the yards left change with each step: four times a second at most).
+  const leg = document.getElementById('wmleg');
+  const now = performance.now();
+  if (leg && (!leg.dataset.h || now - legendAt > 250)) {
+    legendAt = now;
+    const html = legendHTML(app);
+    if (leg.dataset.h !== html) {
+      leg.dataset.h = html;
+      leg.innerHTML = html;
+    }
+  }
+  const layer = document.getElementById('wmmk');
+  if (!layer || layer.hidden || !layer.firstChild) return;
+  const g = app.game;
+  const ex = g.zoneDef().extent;
+  const place = heroPlace(g);
+  if (!ex || !place) return;
+  const { sig } = marksHTML(app);
+  if (sig !== shown) build(app, layer);
+
+  const W = layer.clientWidth;
+  const H = layer.clientHeight;
+  const [u, v] = placeOn(ex.box, place.at);
+  const hero = layer.querySelector<HTMLElement>('.wmhero')!;
+  if (place.heading) {
+    const [px, py] = pictureStep(ex.box, place.heading[0], place.heading[1], W, H);
+    if (Math.hypot(px, py) > 0.01) lastHeading = Math.atan2(px, -py);
+  }
+  hero.style.left = `${(u * W).toFixed(1)}px`;
+  hero.style.top = `${(v * H).toFixed(1)}px`;
+  hero.style.transform = `translate(-50%,-50%) rotate(${lastHeading}rad)`;
+  hero.classList.toggle('ghost', place.ghost);
+  const dest = destination(g);
+  const line = layer.querySelector<SVGLineElement>('.wml')!;
+  const mark = layer.querySelector<HTMLElement>('.wmdest')!;
+  if (!dest) {
+    line.setAttribute('hidden', '');
+    mark.hidden = true;
+    return;
+  }
+  const [du, dv] = placeOn(ex.box, dest.at);
+  line.removeAttribute('hidden');
+  line.setAttribute('x1', String(u * W));
+  line.setAttribute('y1', String(v * H));
+  line.setAttribute('x2', String(du * W));
+  line.setAttribute('y2', String(dv * H));
+  mark.hidden = !dest.ic;
+  if (dest.ic) {
+    if (mark.dataset.ic !== dest.ic) {
+      mark.dataset.ic = dest.ic;
+      mark.innerHTML = icon(dest.ic, DEST_PX);
+    }
+    mark.style.left = `${(du * 100).toFixed(2)}%`;
+    mark.style.top = `${(dv * 100).toFixed(2)}%`;
+  }
+}
+
+/** One legend line: the client's icon (or none) and its words. */
+const row = (ic: string | null, text: string, color?: string): string =>
+  `<div class="mzl2"${color ? ` style="color:${color}"` : ''}><span class="mzic">${ic ? icon(ic, 12) : ''}</span><span>${esc(text)}</span></div>`;
+
+/** The nearest mark of a kind to the hero, with its distance: « Auberge 141 m ». */
+function nearest(marks: readonly MapMark[], kind: MarkKind, from: readonly number[]): string | null {
+  let bd = Infinity;
+  for (const m of marks) if (m.kind === kind) bd = Math.min(bd, Math.hypot(m.at[0] - from[0], m.at[1] - from[1]));
+  return bd < Infinity ? `${SHORT[kind]} ${metresText(bd)}` : null;
+}
+
+/** The legend's short words for the places round the hero. */
+const SHORT: Partial<Record<MarkKind, string>> = { inn: 'Auberge', flight: 'Maître de vol', vendor: 'Marchand', graveyard: 'Cimetière' };
+const KIND_IC: Partial<Record<MarkKind, string>> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal' };
+
+/**
+ * The window's legend for the hero's zone, readable with no hover: where the hero is going and how far, how many quests are to take, to hand in and to work
+ * (each with its own icon), the nearest inn, flight master, food vendor and graveyard from where the hero stands. '' for another zone, a dungeon or a world with no positions.
+ */
+export function legendHTML(app: App): string {
+  const g = app.game;
+  const ex = g.zoneDef().extent;
+  const place = ex && g.mode === 'zone' ? heroPlace(g) : null;
+  if (!place) return '';
+  const marks = zoneMapMarks(g);
+  const count = (k: MarkKind): number => new Set(marks.filter((m) => m.kind === k).flatMap((m) => m.lines)).size;
+  const dest = destination(g);
+  const lines: string[] = [];
+  lines.push(row(dest?.ic ?? null, dest ? walkLine(dest.walk) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim));
+  const quests: string[] = [];
+  const part = (ic: string, text: string): number => quests.push(`<span class="mzn2">${icon(ic, 12)}${esc(text)}</span>`);
+  if (count('giver')) part('questAvailable', `${count('giver')} à prendre`);
+  if (count('ender')) part('questComplete', `${count('ender')} à rendre`);
+  if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
+  lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
+  // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
+  const near: [MarkKind, string][] = [];
+  for (const k of ['inn', 'flight', 'vendor', 'graveyard'] as const) {
+    const t = nearest(marks, k, place.at);
+    if (t) near.push([k, t]);
+  }
+  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([k, t]) => `<span class="mzn2">${KIND_IC[k] ? icon(KIND_IC[k]!, 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
+  return lines.join('');
+}
+
+/** A logout tears the screen down (ui/life.ts). */
+onLifeEnd(() => {
+  shown = '';
+  lastHeading = 0;
+  legendAt = 0;
+});
+

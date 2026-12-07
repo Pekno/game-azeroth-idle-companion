@@ -130,7 +130,7 @@ function outings(c: Content): HelpSection {
       },
       {
         head: 'Rentrer',
-        body: `La pierre de foyer ramène le groupe à l’auberge ; elle met ${dur(c.hearthstone.cooldownMs)} à se recharger. Pendant ce temps, le groupe rentre à pied par la route qu’il a prise pour partir. Dans Aventure, « Rentrer s’il n’y a plus rien » (activé par défaut) et « Rentrer quand le sac est plein » (désactivé par défaut) le renvoient à l’auberge plus tôt.`,
+        body: `La pierre de foyer ramène le groupe à l’auberge ; elle met ${dur(c.hearthstone.cooldownMs)} à se recharger. Pendant ce temps, le groupe rentre à pied, en ligne droite jusqu’à l’auberge (la distance est affichée en mètres sur la barre de sortie). Dans Aventure, « Rentrer s’il n’y a plus rien » (activé par défaut) et « Rentrer quand le sac est plein » (désactivé par défaut) le renvoient à l’auberge plus tôt.`,
       },
       {
         head: 'Les montures',

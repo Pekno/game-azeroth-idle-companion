@@ -48,6 +48,7 @@ import { barViewOf } from '../sim/bar-cells.ts';
 import { abilityPress, barFrame, dropPick, flashSlot, initMenuBar, microDots, placeChat, renderRestCount, WINDOWS } from './menubar.ts';
 import { aspectOfLine } from '../render/spell-fx.ts';
 import { initStanceBar, stanceFrame } from './stancebar.ts';
+import { renderMapLive } from './map-marks.ts';
 import { renderOuting } from './outing.ts';
 import { bindGiver, giverGo, renderGiver, updateGiverBar } from './giver.ts';
 import { notesOpen } from './notes.ts';
@@ -841,6 +842,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     renderBuffs(app);
     renderCombo(app);
     renderOuting(app, now);
+    renderMapLive(app);
     syncProposal();
     updateInviteBar(app);
     updateLootBar(app);

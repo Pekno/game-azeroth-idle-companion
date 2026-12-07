@@ -11,7 +11,7 @@ import type { Game } from '../game.ts';
 import { registrarNews } from '../guild.ts';
 import { repairBill, repairGear, type RepairResult } from '../forge.ts';
 import { homeWalkMs, stablesNews, walkBackMs } from '../mount.ts';
-import { goHome, homeWalk } from './walk.ts';
+import { goHome, homeWalk, metresOf } from './walk.ts';
 import { emissaryNews } from '../reputation.ts';
 import { quartermasterNews } from '../quartermaster.ts';
 import { deliverOrders } from '../artisans.ts';
@@ -58,7 +58,7 @@ export function startInn(g: Game, why: InnWhy = 'end'): void {
     const group = g.group.length > 1;
     const lead = why === 'end' ? 'Fin de la sortie' : why === 'out' ? 'Plus de provisions' : why === 'full' ? 'Sac plein' : why === 'worn' ? 'Équipement abîmé' : 'Retour';
     g.say(
-      `${lead} : la pierre de foyer n’est pas prête (${mins} min), ${group ? 'le groupe rentre' : 'tu rentres'} à pied à ${inn} (${at}).`,
+      `${lead} : la pierre de foyer n’est pas prête (${mins} min), ${group ? 'le groupe rentre' : 'tu rentres'} à pied à ${inn} (${at}${z.leg?.kind === 'home' && z.leg.yd > 0 ? ` · ${metresOf(z.leg.yd)} m` : ''}).`,
       why === 'out' || why === 'full' || why === 'worn' ? 'orange' : 'dim',
     );
     g.emit({ type: 'inn', leg: 'walk' });

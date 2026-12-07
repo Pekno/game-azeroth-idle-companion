@@ -3,6 +3,7 @@ import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
 import { shownEnemy } from '../render/zone-scene.ts';
 import { frameForm, mateSpec } from '../render/actor.ts';
 import { walking } from '../render/walk.ts';
+import { walkLine } from '../render/zone-marks.ts';
 import { foeKey, foePortrait, heroFace, npcPortrait, type FoeSpec } from '../render/monsters.ts';
 import { zoneFoeSpec } from '../render/foe-looks.ts';
 import { POWER_MAX } from '../render/power.ts';
@@ -25,7 +26,7 @@ import { averageDur, broken, heroSheet, wornOut } from '../sim/scale.ts';
 import { claimPhrase, mateMastery } from '../sim/mastery.ts';
 import { clockStr, isNight, thousands } from '../sim/text.ts';
 import { SLOTS, type Mate } from '../sim/types.ts';
-import { heroGhost, hearthLeftMs, landed, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { heroGhost, hearthLeftMs, landed, legLeft, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
 import { questsWaiting } from '../sim/quest-group.ts';
 import { bgTrackerLines } from './bg-model.ts';
 import { matchView } from '../sim/bg/engine.ts';
@@ -847,6 +848,7 @@ export function renderTracker(app: App): void {
   const i = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'quest' && stepSeen(z, j));
   const n = i - z.outing;
   const giver = i < 0 ? '' : n ? `Donneur de quête dans ${n} étape${n > 1 ? 's' : ''}` : 'Un donneur de quête t’attend';
+  const walkNow = z.phase === 'travel' ? null : legLeft(g);
   const paint = (cap: number, compact: boolean): void => {
     const held = questsHTML(g, cap, compact);
     let quest: string;
@@ -885,6 +887,8 @@ export function renderTracker(app: App): void {
         : quest +
           (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : '') +
           (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
+      // The walk under way, in words and metres (the real walks; the outing bar says the time left too).
+      (walkNow ? `<div class="ob tkwalk" style="padding-left:0;color:#ffd36b">${esc(walkLine(walkNow, false))}</div>` : '') +
       `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
       factionTrack(app) +
       (far ? `<div class="ob" style="padding-left:0">Éloignement : ${esc(far)}</div>` : '') +
