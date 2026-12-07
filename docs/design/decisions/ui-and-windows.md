@@ -80,7 +80,7 @@ Part of the design docs (docs/design.md).
   « Escape should be bound to go back to "logout" and change character or create a new one ».
 - At each load the login types the account name then the password (in `*`) into the client's login frame, then « Connexion » and the progress bar while the world loads; a click or key skips it; login and select are made of the client's glue textures, with the client's 3D glue scenes baked as backdrops (Dark Portal for login, the hero's race scene for the select: gnome to dwarf, troll to orc, as in 1.12), animated by pixelfx loops.
   3 Nov 2026.
-- The dwarf glue scene's hero foot point moves right to x 280 (from 252) so the hero no longer hides the Ironforge gate's door; the camera is not re-baked and the other scenes keep their point.
+- The dwarf glue scene's hero foot point moves right to x 280 (from 252) so the hero no longer hides the Ironforge gate's door; the camera is not re-baked and the other scenes keep their point. Superseded 2026-12-07: x 280 left the hero off the screen's middle with the gate beside him, so the point is back at 252 and the dwarf's camera is re-baked, panned so the gate stands in the middle behind the hero (the owner: it was not centred).
   30 Nov 2026 (issue #20).
 - The hero stays drawn at ×3 on the select and the creation screen, the same as in the game; a finer hero baked for the select is dropped: ×4 widens the mismatch with the backdrop's pixels (4:1 instead of 3:1) and pushes the head into the door.
   30 Nov 2026 (issue #20).
