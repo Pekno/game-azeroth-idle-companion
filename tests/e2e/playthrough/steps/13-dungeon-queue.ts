@@ -21,12 +21,8 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   const dmap = page.locator('#mapf');
   await expect(async () => {
     if (await pin.isVisible() && (await pin.textContent()) === 'Entrer') {
-      // The proposal lasts 12 s of game time, 1.5 s of real time at x8: a screenshot or a slow frame on a loaded runner let it lapse
-      // (« inscription annulée », the queue over, the map never coming). The clock runs at the game's own pace while it waits.
-      await page.evaluate(() => (window as any).__ga.setSpeed(1));
       await page.screenshot({ path: `${SHOTS}/03-proposal.png` });
       await pin.click();
-      await page.evaluate(() => (window as any).__ga.setSpeed(8));
     }
     await expect(dmap).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 180_000, intervals: [250] }); // sized for a loaded runner: the queue's wait and a refusal's re-queue run at game speed
