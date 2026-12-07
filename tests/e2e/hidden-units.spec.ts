@@ -15,6 +15,11 @@ for (const [race, cls, line, level, zone] of [['humain', 'Voleur', 'Stealth', 20
       const mate = (name: string, cls: string, race: string) => ({ name, cls, race, gender: 'f', role: 'dps', traits: [], known: [], hp: 100, mana: 100, level: 40 });
       g.group.push(mate('Dague', 'Voleur', g.player.race === 'tauren' ? 'orc' : 'humain'), mate('Griffe', 'Druide', 'tauren'), mate('Glace', 'Mage', g.player.race === 'tauren' ? 'mort-vivant' : 'humain'));
       g.touch('party');
+      // Fights all the way: a short outing ends (the hero goes back to town) before the phases below come, which timed the test out.
+      const z = g.zone;
+      g.dispatch({ type: 'stretchOuting', steps: z.track.length + 10 });
+      z.track.forEach((n: any, i: number) => { if (i >= z.outing && n.kind !== 'fight') z.track[i] = { kind: 'fight' }; });
+      g.touch('tracker');
     });
     // (The chat would cover the partners' slots.)
     await page.addStyleTag({ content: '#chatbox{visibility:hidden}' });
