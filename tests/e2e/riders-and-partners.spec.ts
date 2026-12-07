@@ -127,9 +127,11 @@ test('enemy players ride in, with their pets and totems, and ride off', async ({
   await setSpeed(page, 4);
   await page.waitForFunction(() => {
     const z = (window as any).__ga.game.zone;
-    return !!z.fight?.pvp && z.phase === 'come' && z.mobX < 314;
+    return !!z.fight?.pvp && z.phase === 'come';
   }, undefined, { polling: 16, timeout: 120_000 });
   await setSpeed(page, 0);
+  // Close to the hero, set rather than waited for: the approach's last 10 px last ~140 ms of game time, which a loaded runner's frame at ×4 steps over.
+  await page.evaluate(() => { const z = (window as any).__ga.game.zone; z.mobX = Math.min(z.mobX, 312); });
   await page.waitForTimeout(200);
   await page.screenshot({ path: `${SHOTS}/02-pvp-riding-in.png` });
   // The hero holds out long enough to see the fight.
