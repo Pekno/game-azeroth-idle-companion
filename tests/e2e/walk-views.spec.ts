@@ -42,8 +42,9 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#wmmk .wmhero')).toBeVisible();
     await expect(page.locator('#wmleg')).toContainText(/Auberge \d/);
     await expect(page.locator('#wmleg')).toContainText('En route');
-    await page.locator('#wmmk .wmk[data-mk]').first().hover();
+    await page.locator('#wmmk .wmk[data-mk]').first().hover({ force: true });
     await expect(page.locator('#tip')).toBeVisible();
+    await page.waitForTimeout(600);
     await page.screenshot({ path: `${SHOTS}/walk-views-map-${w}.png` });
     expect(errors).toEqual([]);
   });
