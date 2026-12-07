@@ -20,6 +20,8 @@ const entry = (id: string): number => Number(id.slice(6));
 const hero = (race: string, cls: string, zoneId: string, level = 60): Game => {
   const g = new Game({ seed: 1, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls }), zone: zoneId, level } });
   g.settings.invitePolicy = 'none';
+  // (A level-60 hero finds every quest grey, and takes none by itself: these tests are about what opens a quest, so they are all taken by hand.)
+  for (const q of all) g.player.questChoice[questEntry(q)] = 'take';
   return g;
 };
 

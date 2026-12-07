@@ -6,7 +6,7 @@ import type { Game } from '../game.ts';
 import { sharedXp } from '../guild.ts';
 import { bestSlot } from '../items.ts';
 import { zoneLevel } from '../levels.ts';
-import { questEntry, questOfEntry, questOver, zoneProgress } from '../quests.ts';
+import { questEntry, questOfEntry, questOver, questZone, zoneProgress } from '../quests.ts';
 import { giveUpItems, takeBlock, takeItems, turnInItems } from '../quest-items.ts';
 import { questGroupEnd } from '../quest-group.ts';
 import { factionById, gainReputation, ofName, questReps } from '../reputation.ts';
@@ -20,6 +20,7 @@ import { type Item, type MealKind } from '../types.ts';
 import { type OutingNode, type QuestPlan, type ZoneTask } from './types.ts';
 import { zoneLeave, partnerQuest } from './invite.ts';
 import { startEvent, eventEnd } from './events.ts';
+import { finishObjective, logDrop, logTask, logWork, refreshLog } from './log.ts';
 
 const Z = CONFIG.zone;
 const O = CONFIG.zone.objectives;
@@ -35,8 +36,7 @@ export const creatureName = (g: Game, zd: ZoneDef, id: string): string => zoneMo
  * Nothing is rolled: the dump decides what is asked. Creatures, objects and items are named in English, as Classic's dump has
  * them (the dump's ObjectiveText names a kill or a use when it has one: « Peons Awoken »).
  */
-export function planQuest(g: Game, def: QuestDef): QuestPlan {
-  const zd = g.zoneDef();
+export function planQuest(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): QuestPlan {
   const goals = def.goals ?? [];
   // ObjectiveText1-4 go with the creature-or-object slots, in order (kill and use lines), when there is one for each.
   const slots = goals.filter((x) => x.kind === 'kill' || (x.kind === 'use' && (x.object || x.target)));
@@ -141,7 +141,7 @@ export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * The quest in hand is given up: said, put behind the zone's others (questOver), what was collected kept in the bag and its given item
- * gone (quest-items.ts giveUpItems), its step lost.
+ * gone (quest-items.ts giveUpItems), it leaves the log, its objective step lost.
  */
 export function giveUp(g: Game, t: ZoneTask, why: string): void {
   const z = g.zone;
@@ -150,8 +150,8 @@ export function giveUp(g: Game, t: ZoneTask, why: string): void {
   giveUpItems(g, t.plan.def);
   questGroupEnd(g, t.plan.quest);
   const node = z.track[z.outing];
-  if (node) node.failed = true;
-  z.task = null;
+  if (node?.kind === 'objective') node.failed = true;
+  logDrop(g, t);
   g.touch('save', 'tracker', 'inventory');
 }
 
@@ -281,17 +281,32 @@ export function questDone(g: Game, plan: QuestPlan): void {
   questGroupEnd(g, plan.quest);
 }
 
-/** The kills of a fight count on the quest in hand: every monster of the pull is a kill of its target or a credit (a kill line's count, capped). */
-export function questKills(g: Game, t: ZoneTask, mobId: string, n: number): void {
+/**
+ * The kills of a fight count on a quest: every monster of the pull is a kill of its target or a credit (a kill line's count, capped).
+ * Returns whether any line of the quest moved.
+ */
+export function questKills(g: Game, t: ZoneTask, mobId: string, n: number): boolean {
+  let moved = false;
   t.plan.goals.forEach((goal, i) => {
     if (goal.kind !== 'kill' || !(goal.target === mobId || goal.credit?.includes(mobId))) return;
     const before = t.got[i] ?? 0;
     t.got[i] = Math.min(goal.count, before + n);
     if (t.got[i] === before) return;
+    moved = true;
     g.say(`${t.plan.names[i]} : ${t.got[i]}/${goal.count}`, 'dim', 'loot');
     g.emit({ type: 'questItem', by: 'kill' });
     g.touch('tracker');
   });
+  return moved;
+}
+
+/** A fight's kills count for every quest of the log that hunts the monster, not only the one being worked (the quest log's tally counts the kills that paid two or more). */
+export function creditKills(g: Game, mobId: string, n: number): void {
+  const z = g.zone;
+  let paid = 0;
+  for (const t of [...z.log]) if (!t.done && questKills(g, t, mobId, n)) paid++;
+  if (paid >= 1) z.tally.credited++;
+  if (paid >= 2) z.tally.shared++;
 }
 
 /** What the bag holds of the quest's item lines is said when it grows (« Tough Wolf Meat : 5/8 »), once the loot is in. */
@@ -314,30 +329,35 @@ export function questItemsSaid(g: Game, t: ZoneTask): void {
  */
 export function objectiveEvent(g: Game, n: OutingNode | undefined): { kind: 'gather' | 'explore' | 'deliver'; goal: number } | null {
   const z = g.zone;
-  if (!n || n.kind !== 'objective' || !n.plan) return null;
-  // The quest in hand when the step is the current one; else (not taken yet) the first line it will ask.
-  const t = n === z.track[z.outing] ? z.task : null;
+  if (!n || n.kind !== 'objective') return null;
+  // The quest being worked when the step is the current one (the log's next, before the step has begun); else the plan the step was rolled with, its first line.
+  const t = n === z.track[z.outing] ? logWork(g) : null;
+  const plan = t?.plan ?? n.plan;
+  if (!plan) return null;
   if (t && (t.done || t.ambush)) return null;
-  const i = t ? nextLine(g, t) : n.plan.goals.findIndex((x) => x.kind !== 'bring' && x.kind !== 'standing');
-  if (i < 0) return deliverOnly(n.plan) ? { kind: 'deliver', goal: -1 } : null;
-  const goal = n.plan.goals[i];
+  const i = t ? nextLine(g, t) : plan.goals.findIndex((x) => x.kind !== 'bring' && x.kind !== 'standing');
+  if (i < 0) return deliverOnly(plan) ? { kind: 'deliver', goal: -1 } : null;
+  const goal = plan.goals[i];
   return goal.kind === 'gather' || goal.kind === 'use' ? { kind: 'gather', goal: i } : goal.kind === 'explore' ? { kind: 'explore', goal: i } : null;
 }
 
 /**
- * The quest is taken: its task, its given item in the bag (and the vendor's bought), it leaves the put-off list. The caller checked
- * the room and the gold (takeBlock).
+ * The quest is taken: it enters the log (the end of it), its given item in the bag (and the vendor's bought), it leaves the put-off list. The
+ * caller checked the room in the log, the bag and the gold (takeBlock). A quest already in the log is returned as it is.
  */
 export function takeQuest(g: Game, plan: QuestPlan): ZoneTask {
   const z = g.zone;
+  const held = logTask(g, plan);
+  if (held) return held;
   takeItems(g, plan.def);
   g.player.questsLater = g.player.questsLater.filter((e) => e !== plan.quest);
   // What the quest counted on an earlier outing is still counted (Player.questGot: the task shares its array, so it is kept as it grows).
   const before = plan.quest >= 0 ? g.player.questGot[plan.quest] : undefined;
   const got = plan.goals.map((_, i) => before?.[i] ?? 0);
   if (plan.quest >= 0) g.player.questGot[plan.quest] = got;
-  const t: ZoneTask = { plan, got, tries: 0, turns: 0, ready: false };
-  z.task = t;
+  const zone = questZone(g.content, plan.quest)?.id ?? g.player.zone;
+  const t: ZoneTask = { plan, zone, got, tries: 0, turns: 0, ready: false };
+  z.log.push(t);
   // (What the bag already holds of its items is said as it is.)
   t.plan.goals.forEach((goal, i) => {
     if (goal.kind === 'loot' || goal.kind === 'gather') t.got[i] = goalGot(g, t, i);
@@ -360,27 +380,17 @@ export function putOff(g: Game, plan: QuestPlan, why: string): void {
   g.touch('tracker', 'save');
 }
 
-/** The quest in hand is put off (its progress kept in Player.questGot): it goes behind the zone's others and comes back once the hero can take it (quest-items.ts takeBlock). */
+/** A quest of the log is put off (its progress kept in Player.questGot): it leaves the log, goes behind the zone's others and comes back once the hero can take it (quest-items.ts takeBlock). The caller moves on. */
 export function putOffTask(g: Game, t: ZoneTask, why: string): void {
-  const z = g.zone;
   putOff(g, t.plan, why);
-  const node = z.track[z.outing];
-  if (node) node.failed = true;
-  z.task = null;
+  logDrop(g, t);
   g.touch('save', 'tracker', 'inventory');
 }
 
-/** Takes the objective's quest when its giver was skipped (travel, dungeon), or puts it off; null when put off. */
-export function takePlan(g: Game, plan: QuestPlan): ZoneTask | null {
-  const why = takeBlock(g, plan.def);
-  if (!why) return takeQuest(g, plan);
-  putOff(g, plan, why);
-  return null;
-}
-
-/** The objective is met: the giver's reward frame (the quest is done when it ends). */
-export function startTurnIn(g: Game): void {
+/** A ready quest's reward frame at a giver (or at the inn): the quest is done when it ends (« Terminer la quête », or its time). */
+export function startTurnIn(g: Game, plan: QuestPlan): void {
   startEvent(g, 'turnin');
+  g.zone.event!.plan = plan;
   g.emit({ type: 'questTurnIn' });
 }
 
@@ -389,7 +399,7 @@ export function acceptQuest(g: Game): boolean {
   const z = g.zone;
   if (g.mode !== 'zone' || z.phase !== 'event' || z.event?.kind !== 'offer') return false;
   // No room in the bag, or no gold for it: the frame stays up (« Accepter » is greyed), and the quest is put off when its time runs out.
-  const plan = z.track[z.outing]?.plan;
+  const plan = z.event.plan;
   const why = plan ? takeBlock(g, plan.def) : null;
   if (why) {
     g.say(why, 'red');
@@ -407,12 +417,11 @@ export function completeQuest(g: Game): boolean {
   return true;
 }
 
-/** An event of the objective is over (no loot window open): the turn-in if every line is met, else the next turn at once (the walk is skipped). */
+/** An event of the objective is over (no loot window open): the quest is ready if every line is met (the step is over), else the next turn at once (the walk is skipped). */
 export function objectDone(g: Game, t: ZoneTask): void {
   const z = g.zone;
-  questItemsSaid(g, t);
-  if (!t.ambush && nextLine(g, t) < 0) t.done = true;
-  if (t.done) return startTurnIn(g);
+  refreshLog(g);
+  if (t.done && !t.ambush) return finishObjective(g, t);
   z.phase = 'wait';
   z.t = Z.pace.waitMs;
 }

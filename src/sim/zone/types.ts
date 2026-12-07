@@ -110,11 +110,18 @@ export interface OutingNode {
   done?: boolean;
   /** An objective given up after too many deaths. */
   failed?: boolean;
+  /** A giver's step: the quests already offered at it, so one put off or refused is not offered twice in a visit. Runtime. */
+  offered?: QuestDef[];
 }
 
-/** The quest being done: picked up at its giver, completed by its objective. */
+/**
+ * A quest of the hero's log (`ZoneState.log`): picked up at a giver, worked at an objective step, handed in at a later giver step or at the inn.
+ * `z.task` is the one being worked now (an entry of the log), null off an objective step.
+ */
 export interface ZoneTask {
   plan: QuestPlan;
+  /** The zone the quest belongs to (its def's): it is worked only there; elsewhere it waits in the log and counts toward its cap. */
+  zone: string;
   /**
    * Progress by goal: the kills of a `kill` line, the uses of a `use`, 1 once a place is discovered, the ambushes fought of an
    * `escort`; the items of a `loot` or `gather` line as last said in the chat (the count itself is what the bag holds: goalGot).
@@ -128,13 +135,15 @@ export interface ZoneTask {
   ready: boolean;
   /** The owners of the place came for the gatherer: an ambush is the next fight (not saved). */
   ambush?: boolean;
-  /** Its objective is met: the turn-in waits (the reward frame, a `turnin` event; a reload or a dungeon brings it back). */
+  /** Its objective is met: the quest is ready, and waits in the log to be handed in (the next giver step, or the outing's end at the inn: a `turnin` event). */
   done?: boolean;
 }
 
 /**
- * `offer`: the giver's frame, once they walked up (`quest`): the task is set when it ends (« Accepter », or its time).
- * `turnin`: the reward frame, once the objective is met: the quest is done when it ends (« Terminer la quête », or its time).
+ * `quest`: a giver's step begins, the giver walks up. Then, one after the other: a `turnin` for each ready quest of the zone, then an `offer`
+ * for each quest open to the hero and not in the log, until it is full.
+ * `offer`: the giver's frame for the quest in `ZoneEvent.plan`: it is taken when the frame ends (« Accepter », or its time).
+ * `turnin`: the reward frame for the ready quest in `ZoneEvent.plan`: the quest is done when it ends (« Terminer la quête », or its time).
  */
 export type EventKind = 'quest' | 'offer' | 'turnin' | 'chest' | 'adventurer' | 'gather' | 'deliver' | 'explore';
 
@@ -142,6 +151,8 @@ export type EventKind = 'quest' | 'offer' | 'turnin' | 'chest' | 'adventurer' | 
 export interface ZoneEvent {
   kind: EventKind;
   dur: number;
+  /** An `offer` or `turnin` event's quest: the plan the frame shows (the giver's step keeps it as `node.plan` for the road too). */
+  plan?: QuestPlan;
   /** The adventurer met. */
   mate: Mate | null;
   /** A `gather` (an object to open or use) or `explore` event: the goal of the quest it plays. */
@@ -228,8 +239,20 @@ export interface ZoneState {
   track: OutingNode[];
   /** Steps done since the group left the inn: the index of the current one. */
   outing: number;
-  /** The quest picked up on the track, until its objective is won or given up. */
+  /**
+   * The quest log (sim/zone/log.ts): the quests the hero holds, at most CONFIG.zone.quest.logMax, in the order they were taken. It persists
+   * across outings, nights, dungeons, flights and reloads (the outing's save). Each entry is `ZoneTask.zone`'s: only those of the hero's zone are
+   * worked (the first one not `done`, in this order, at each objective step: logWork); a `done` one is ready and waits for a giver step or the
+   * inn; the others of the log are of another zone and wait there. A quest leaves the log when it is handed in, given up, put off or skipped.
+   */
+  log: ZoneTask[];
+  /**
+   * The quest being worked: an entry of `log` while an objective step is under way (its fights, its events), else null. Kills and drops
+   * count for every quest of the log that wants them, not only this one.
+   */
   task: ZoneTask | null;
+  /** The quest log's own tally this session, for the balance report (not saved): giver steps played, quests handed in, kills that paid a quest, kills that paid two or more. */
+  tally: { hubs: number; handedIn: number; credited: number; shared: number };
   event: ZoneEvent | null;
   /** Quests done this session (all zones). */
   quests: number;

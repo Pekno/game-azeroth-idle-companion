@@ -12,8 +12,8 @@ import { poor } from './zone.ts';
  * The question is asked on every tick the hero waits on the road, and it walks the quest lists of every zone of the world: the
  * balance climb spent half its time there. It reads, and the key below holds:
  * - poor() as a bit (broken gear and the purse), and the zone, level, gold and gear score (suggestZone, underGeared, takeBlock's gold);
- * - the quests: done (its length, as quests.ts doneSet assumes: the list only grows), given up and when, put off, and the counts
- *   of the ones taken (questGot, skullBlock's questHunt);
+ * - the quests: done (its length, as quests.ts doneSet assumes: the list only grows), given up and when, put off, the counts
+ *   of the ones taken (questGot, skullBlock's questHunt), the player's own choices (questChoice) and the quests the log holds (questWanted);
  * - the standings, as one bit per distinct {faction, min} a quest asks (repOpen), not the points, which decay every tick;
  * - the bag (takeBlock's room and itemCount, Unique limits, questHunt's loot lines) and the worn bags (bagRoom, heldCount);
  * - the hero's key (road.ts heroKeyOf: level, role, spells, bar, posture, gear, totems, pet), what foeCost prices a fight by;
@@ -84,9 +84,14 @@ function travelKey(g: Game): string {
   for (const id in p.questsGaveAt) gaveAt += `${id}:${p.questsGaveAt[id]},`;
   let got = '';
   for (const id in p.questGot) got += `${id}:${p.questGot[id].join('.')},`;
+  // The player's own say on the quests and the quests the log holds (questWanted reads both).
+  let choice = '';
+  for (const id in p.questChoice) choice += `${id}:${p.questChoice[id]},`;
+  let held = '';
+  for (const t of g.zone.log) held += `${t.plan.quest},`;
   return [
     poor(g) ? 1 : 0, p.zone, p.level, p.gold, gearScoreKept(g), p.questsDone.length, p.questsGiven.join(), p.questsLater.join(),
-    gaveAt, got, rep, itemsKey(p.bag), itemsKey(p.bags), forQuest, rareGen(p), heroKeyOf(g),
+    gaveAt, got, choice, held, rep, itemsKey(p.bag), itemsKey(p.bags), forQuest, rareGen(p), heroKeyOf(g),
   ].join('|');
 }
 

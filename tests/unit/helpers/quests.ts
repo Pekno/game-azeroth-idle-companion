@@ -44,8 +44,30 @@ export const killDef = (mob: string, count = 1, name = 'Essai'): QuestDef => que
 /** The plan of a hand-made quest to kill `count` of a monster. */
 export const killPlan = (g: Game, mob: string, count = 1, name = 'Essai'): QuestPlan => planQuest(g, killDef(mob, count, name));
 
-/** A task on a plan: its progress by goal (`got`), as if just taken. */
-export const taskOf = (plan: QuestPlan, got: number[] = [], over: Partial<ZoneTask> = {}): ZoneTask => ({ plan, got: plan.goals.map((_, i) => got[i] ?? 0), tries: 0, turns: 0, ready: true, ...over });
+/** A task on a plan: its progress by goal (`got`), as if just taken (in the zone `zone`, the hero's by default through `holdTask`). */
+export const taskOf = (plan: QuestPlan, got: number[] = [], over: Partial<ZoneTask> = {}): ZoneTask => ({ plan, zone: '', got: plan.goals.map((_, i) => got[i] ?? 0), tries: 0, turns: 0, ready: true, ...over });
+
+/** Puts a task in the hero's log, in the hero's zone unless it names one, and makes it the quest being worked (what a test that set `zone.task` by hand now needs). */
+export function holdTask(g: Game, t: ZoneTask, active = true): ZoneTask {
+  if (!t.zone) t.zone = g.player.zone;
+  if (!g.zone.log.includes(t)) g.zone.log.push(t);
+  if (t.plan.quest >= 0) g.player.questGot[t.plan.quest] = t.got;
+  if (active) g.zone.task = t;
+  return t;
+}
+
+/**
+ * The giver offers this quest alone: every other quest of the zone is skipped by the player (Player.questChoice), as a test that is about one
+ * quest wants. (A giver offers every quest open to the hero since the quest log, 2026-12-06.)
+ */
+export function onlyQuest(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): void {
+  for (const q of zd.quests) if (q.id && q !== def && q.id !== def.id) g.player.questChoice[questEntry(q)] = 'skip';
+  // (and the one wanted is taken though it be grey: a test's level is whatever suits its fights)
+  if (def.id) g.player.questChoice[questEntry(def)] = 'take';
+  // (its prerequisites done, so that it is open)
+  const prev = [...(def.prev ?? []), ...(def.prevOne ?? [])].map((id) => Number(id.slice(6))).filter((e) => !g.player.questsDone.includes(e));
+  if (prev.length) g.player.questsDone = [...g.player.questsDone, ...prev].sort((a, b) => a - b);
+}
 
 /** The zone of the content by id. */
 export const zoneOf = (content: Content, id: string): ZoneDef => content.zones.find((z) => z.id === id)!;

@@ -4,9 +4,10 @@ import { SHOTS, destroyByDrop, type Ctx, need } from '../fixture.ts';
 export async function questGiver(ctx: Ctx): Promise<void> {
   const { page, chat } = need(ctx, 'chat');
   // A quest giver walks up, and their frame opens (sim zone.ts, the `offer` event): the quest in its own words (Classic's),
-  // what it asks, its rewards, « Accepter » (« Refuser » greyed); the game holds while the pointer is over it. The next
-  // step is its objective, shown in the tracker: a real quest of the world (Durotar's Sarkoth: one Sarkoth's Mangled Claw, dropped
-  // by Sarkoth alone), put on the track in place of the one rolled; the reward frame comes after the kill.
+  // what it asks, its rewards, « Accepter » and « Refuser »; the game holds while the pointer is over it. A giver's step is a hub (sim
+  // zone/log.ts): one frame for each open quest of the zone the log lacks. The zone's quests are passed by hand but three, so that the hub
+  // offers three frames: Sarkoth (Durotar: one Sarkoth's Mangled Claw, dropped by Sarkoth alone), put on the track in place of the one rolled,
+  // which is taken; « Burning Blade Medallion », which is refused; « A Peon's Burden », which is taken. The reward frame comes after the kill.
   const quest = await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
@@ -22,6 +23,10 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     // (Sarkoth is a skull for a level-1 hero: the quest would be put off, « il faudrait un groupe » (zone.ts skullBlock). From the
     // second level he is fair, so the hero is raised to the third, which the night's step below sets them back to anyway.)
     if (g.player.level < 3) { g.player.level = 3; g.player.xp = 0; g.touch('hud', 'party', 'inventory', 'shop'); }
+    // Every other quest of the zone is passed by hand (what « Refuser » does, `questChoice`): the hub offers just the three.
+    const names = ['Burning Blade Medallion', 'A Peon\u2019s Burden', "A Peon's Burden"];
+    const keep = new Set([Number(def.id.slice(6)), ...zd.quests.filter((q: { name: string }) => names.includes(q.name)).map((q: { id: string }) => Number(q.id.slice(6)))]);
+    for (const q of zd.quests) if (!keep.has(Number(q.id.slice(6)))) g.player.questChoice[Number(q.id.slice(6))] = 'skip';
     z.track[i].plan = plan;
     z.track[i + 1].plan = plan;
     Object.assign(z, { outing: i, phase: 'wait', t: 0, fight: null, task: null, event: null });
@@ -31,6 +36,15 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     return { name: plan.name as string, giver: (def.giver ?? 'Donneur de quête') as string, thanks: words.slice(0, 30), item: g.content.items[goal.item].name as string };
   });
   const giver = quest.name;
+  // A hub's frames follow each other with a few game ms between them: at the story's speed one would run out before the next check, so
+  // every giver's frame is held open (its time stretched) until step 6 lets them go.
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    (window as any).__holdFrames = setInterval(() => {
+      const z = ga.game.zone;
+      if (z.phase === 'event' && (z.event?.kind === 'offer' || z.event?.kind === 'turnin')) z.event.dur = Math.max(z.event.dur, 600_000);
+    }, 4);
+  });
   await expect.poll(() => page.evaluate(() => {
     const z = (window as any).__ga.game.zone;
     return z.phase === 'event' && z.event.kind === 'quest' && z.t > z.event.dur * 0.6;
@@ -58,8 +72,9 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   await expect(gv.locator('.qline .qwhere')).toContainText('— sur ');
   await expect(gv.locator('.qwarn')).toHaveCount(0);
   await expect(gv).toContainText('Récompenses');
-  await expect(gv.getByRole('button', { name: 'Refuser' })).toHaveAttribute('aria-disabled', 'true');
-  await expect(gv.getByRole('button', { name: 'Refuser' })).toHaveClass(/\boff\b/);
+  // « Refuser » is live (it sends `skipQuest`), « Accepter » too.
+  await expect(gv.getByRole('button', { name: 'Refuser' })).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(gv.getByRole('button', { name: 'Accepter', exact: true })).not.toHaveAttribute('aria-disabled', 'true');
   await expect(gv.locator('#gvbar')).toBeAttached();
   // The bar sits in the middle well, on the wells' row like « Accepter » (centred on its own well), not below it.
   const barBox = (await gv.locator('.gvbar').boundingBox())!;
@@ -105,10 +120,30 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   await expect(page.locator('#wBag')).toBeHidden();
   await gv.getByRole('button', { name: 'Accepter', exact: true }).click();
   await page.mouse.move(4, 4);
-  await expect(gv).toBeHidden();
   await expect(page.locator('#reading')).toBeHidden();
   await expect(chat).toContainText(`Nouvelle quête : « ${giver} »`);
   await expect(page.locator('#tracker')).toContainText(giver);
+  // The hub's next frame: « Burning Blade Medallion », its own title and its own giver, not the quest just taken. « Refuser »: the quest is
+  // passed (never offered again by itself), the frame closes, and the giver goes on to the next one.
+  await frameOpen('offer');
+  await expect(gv.locator('.gvtext .qt')).toHaveText('Burning Blade Medallion');
+  await expect(gv.locator('.ftitle')).not.toHaveText(quest.giver);
+  await page.mouse.move(4, 4);
+  await page.screenshot({ path: `${SHOTS}/07-quest-refuse.png` });
+  await gv.getByRole('button', { name: 'Refuser' }).click();
+  await expect(chat).toContainText('Tu refuses la quête « Burning Blade Medallion »');
+  const refusedLog = await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const def = g.zoneDef().quests.find((q: { name: string }) => q.name === 'Burning Blade Medallion');
+    return { choice: g.player.questChoice[Number(def.id.slice(6))] as string, inLog: g.zone.log.some((t: { plan: { name: string } }) => t.plan.name === 'Burning Blade Medallion') };
+  });
+  expect(refusedLog).toEqual({ choice: 'skip', inLog: false });
+  // The third frame, the last one: taken.
+  await frameOpen('offer');
+  await expect(gv.locator('.gvtext .qt')).toHaveText(/^A Peon.s Burden$/);
+  await gv.getByRole('button', { name: 'Accepter', exact: true }).click();
+  await expect(gv).toBeHidden();
+  await expect(chat).toContainText('Nouvelle quête : « A Peon');
   ctx.quest = quest;
   ctx.giver = giver;
   ctx.frameOpen = frameOpen;

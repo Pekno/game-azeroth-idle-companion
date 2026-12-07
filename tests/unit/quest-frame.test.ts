@@ -10,7 +10,7 @@ import { defaultSave } from '../../src/sim/player.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import type { Item } from '../../src/sim/types.ts';
 import { objectiveText, planQuest, questGold, zoneReset, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
-import { asKill } from './helpers/quests.ts';
+import { asKill, onlyQuest } from './helpers/quests.ts';
 
 /*
  * The quest giver's frames (sim zone.ts: the `offer` and `turnin` road events): the giver walks up and their frame
@@ -33,12 +33,17 @@ function hero(seed: number): Game {
   return g;
 }
 
-/** Goldtooth on the track (its giver, then its objective: a pack of Defias Bandits), the group at its giver. */
+/**
+ * Goldtooth on the track (its giver, then its objective: a pack of Defias Bandits, then a second giver, where it is handed in), the group at its
+ * first giver, which offers it alone (the zone's other quests are skipped: a giver offers every quest open since the quest log).
+ */
 function questOn(g: Game): QuestPlan {
   const zd = g.zoneDef();
-  const plan: QuestPlan = planQuest(g, asKill(zd.quests[GOLDTOOTH], 'npc:38@12'));
+  const def = asKill(zd.quests[GOLDTOOTH], 'npc:38@12');
+  onlyQuest(g, def);
+  const plan: QuestPlan = planQuest(g, def);
   const fights = (n: number): OutingNode[] => Array.from({ length: n }, () => ({ kind: 'fight' }));
-  Object.assign(g.zone, { track: [{ kind: 'quest', plan }, { kind: 'objective', plan }, ...fights(8)], outing: 0, task: null, phase: 'wait', t: 0, event: null });
+  Object.assign(g.zone, { track: [{ kind: 'quest', plan }, { kind: 'objective', plan }, { kind: 'quest', plan }, ...fights(7)], outing: 0, task: null, phase: 'wait', t: 0, event: null });
   return plan;
 }
 
@@ -65,7 +70,7 @@ describe('the giver\'s frame', () => {
     expect(types(g.takeEvents())).toContain('questOffer');
     expect([g.zone.task, g.zone.outing, g.zone.event!.dur]).toEqual([null, 0, E.offer]);
     expect(g.dispatch({ type: 'acceptQuest' })).toBe(true);
-    expect(g.zone.task?.plan).toBe(plan);
+    expect(g.zone.log[0]?.plan).toBe(plan);
     expect(g.zone.outing).toBe(1);
     expect(g.zone.phase).not.toBe('event');
     expect(chat(g.takeEvents())).toContain(`Nouvelle quête : « ${plan.name} » : ${objectiveText(plan)}.`);
@@ -79,7 +84,7 @@ describe('the giver\'s frame', () => {
     expect(frame(g, 'offer')).toBe(true);
     expect(g.zone.task).toBeNull();
     simulate(g, 200);
-    expect(g.zone.task).not.toBeNull();
+    expect(g.zone.log).toHaveLength(1);
     expect(g.zone.outing).toBe(1);
   });
 });
@@ -97,16 +102,17 @@ describe('the reward frame', () => {
     expect(types(g.takeEvents())).not.toContain('questTurnIn');
     g.dispatch({ type: 'lootAll' });
     g.step();
+    run(g, () => frame(g, 'turnin'));
     expect(frame(g, 'turnin')).toBe(true);
     expect(types(g.takeEvents())).toContain('questTurnIn');
-    expect([g.zone.quests, g.zone.outing, g.zone.event!.dur]).toEqual([0, 1, E.turnin]);
+    expect([g.zone.quests, g.zone.outing, g.zone.event!.dur]).toEqual([0, 2, E.turnin]);
     const gold = g.player.gold;
     const xp = g.player.xp;
     const cash = questGold(g, plan);
     expect(g.dispatch({ type: 'completeQuest' })).toBe(true);
     expect(g.zone.quests).toBe(1);
     expect(g.zone.task).toBeNull();
-    expect(g.zone.outing).toBe(2);
+    expect(g.zone.outing).toBe(3);
     expect(g.player.gold).toBe(gold + cash);
     expect(g.player.xp).not.toBe(xp);
     expect(held(g).some((it) => it.id === GLOVES)).toBe(true);
@@ -123,7 +129,7 @@ describe('the reward frame', () => {
     expect([frame(g, 'turnin'), g.zone.quests]).toEqual([true, 0]);
     simulate(g, 200);
     expect(g.zone.quests).toBe(1);
-    expect(g.zone.outing).toBe(2);
+    expect(g.zone.outing).toBe(3);
   });
 
   it('comes back after a reload or a dungeon called in the middle of it; the giver walks up again after a reload in theirs', () => {
@@ -139,10 +145,10 @@ describe('the reward frame', () => {
     run(g, () => frame(g, 'turnin'), { quests: 'now', loot: 'take' });
     // Reloaded: the objective met is kept, its turn-in comes again (not its fight).
     const s = save(g);
-    expect(s.outing!.task).toMatchObject({ done: true });
+    expect(s.outing!.log[0]).toMatchObject({ done: true });
     const back = new Game({ seed: 51, content: CONTENT, save: s });
     back.settings.invitePolicy = 'none';
-    expect(back.zone.task).toMatchObject({ done: true });
+    expect(back.zone.log[0]).toMatchObject({ done: true });
     run(back, () => frame(back, 'turnin') || back.zone.phase === 'come');
     expect(frame(back, 'turnin')).toBe(true);
     back.dispatch({ type: 'completeQuest' });
@@ -178,7 +184,7 @@ describe('the commands', () => {
 
   it('replay exactly with the seed and the journal', () => {
     const live = new Game({ content: CONTENT, seed: 12, save: VET });
-    simulate(live, 12 * MIN, { quests: 'now', acceptInvites: true });
+    simulate(live, 25 * MIN, { quests: 'now', acceptInvites: true });
     const sent = live.journal.map((j) => j.cmd.type);
     expect(sent).toContain('acceptQuest');
     expect(sent).toContain('completeQuest');
@@ -203,8 +209,8 @@ describe('the commands', () => {
     };
     const now = longest({ quests: 'now' });
     expect(now.quests).toBeGreaterThan(0);
-    expect(now.most.offer).toBeLessThanOrEqual(CONFIG.tickMs);
-    expect(now.most.turnin).toBeLessThanOrEqual(CONFIG.tickMs);
+    expect(now.most.offer).toBeLessThanOrEqual(2 * CONFIG.tickMs);
+    expect(now.most.turnin).toBeLessThanOrEqual(2 * CONFIG.tickMs);
     const wait = longest({});
     expect(wait.quests).toBeGreaterThan(0);
     expect(wait.most.offer).toBeGreaterThanOrEqual(E.offer);

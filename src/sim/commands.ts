@@ -40,7 +40,7 @@ import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
 import { setWishFirst, unwish, wish } from './wishlist.ts';
 import { resetDummy, setDummyLevel, startDummy, stopDummy } from './dummy.ts';
-import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, releaseSpirit, setAutoTravel, stretchOuting, travelTo, useHearth, type TownPage } from './zone.ts';
+import { acceptInvite, acceptQuest, closeShop, completeQuest, declineInvite, dismissOffer, eatByHand, goTown, recruitOffer, releaseSpirit, setAutoTravel, skipQuest, stretchOuting, takeQuestBack, travelTo, useHearth, type TownPage } from './zone.ts';
 
 /**
  * Every player action, as data. The UI only changes the game through these,
@@ -64,6 +64,10 @@ export type Command =
   | { type: 'kickFromGroup'; name: string }
   /** « Chercher un groupe » on a group quest (the quest log, the giver's frame): partners join for that quest (sim/quest-group.ts). */
   | { type: 'seekGroup'; quest: number }
+  /** « Abandonner » / « Refuser » a quest (the quest log, the giver's frame): it leaves the log and is never offered by itself again, until `takeQuestBack` (sim/zone/log.ts skipQuest). */
+  | { type: 'skipQuest'; quest: number }
+  /** « Reprendre » a quest the player skipped, or a grey one: the next giver step offers it (sim/zone/log.ts takeQuestBack). */
+  | { type: 'takeQuestBack'; quest: number }
   | { type: 'recruitMate'; name: string }
   | { type: 'backToZone' }
   /** In a battleground: send the hero to defend an own base or attack another (null: back to his own pick). */
@@ -323,6 +327,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'dismissKick': return dismissKick(g);
     case 'kickFromGroup': return kickFromGroup(g, c.name);
     case 'seekGroup': return seekGroup(g, c.quest);
+    case 'skipQuest': return skipQuest(g, c.quest);
+    case 'takeQuestBack': return takeQuestBack(g, c.quest);
     case 'recruitMate': return recruitMate(g, c.name);
     case 'backToZone': return backToZone(g);
     case 'bgOrder': return bgOrder(g, c.flag ? `flag:${c.flag}` : c.place);

@@ -3,7 +3,7 @@ import type { PvpEnemy } from '../../sim/pvp.ts';
 import type { Gender } from '../../sim/types.ts';
 import { GENDERS } from '../../sim/types.ts';
 import { NODE_KINDS, type NodeKind } from '../../sim/zone.ts';
-import type { OutingNodeSave, OutingSave, QuestPlanSave, SaveV4 } from '../schema.ts';
+import type { OutingNodeSave, OutingSave, QuestLogSave, QuestPlanSave, SaveV4 } from '../schema.ts';
 import { OUTING_STATES } from '../schema.ts';
 import type { Ctx } from './context.ts';
 import { lootV4 } from './loot.ts';
@@ -48,7 +48,8 @@ export function outingV4(raw: unknown): OutingSave | null {
   for (const n of list(raw.track).slice(0, max)) {
     if (!isObj(n) || !NODE_KINDS.includes(n.kind as NodeKind)) return null;
     const node: OutingNodeSave = { kind: n.kind as NodeKind };
-    if (node.kind === 'quest' || node.kind === 'objective') {
+    // (A giver's or an objective's plan is the one it was rolled with, or the last it offered or worked: a preview, the log is the truth; none is allowed.)
+    if ((node.kind === 'quest' || node.kind === 'objective') && n.plan !== undefined) {
       const i = index(n.plan, plans.length);
       if (i === null) return null;
       node.plan = i;
@@ -71,8 +72,21 @@ export function outingV4(raw: unknown): OutingSave | null {
     track.push(node);
   }
   if (!track.length) return null;
-  const t = isObj(raw.task) ? raw.task : null;
-  const tp = t ? index(t.plan, plans.length) : null;
+  // The quest log: its entries (an older save's single `task` is a log of one, its quest read from the plan it pointed at).
+  const log: QuestLogSave[] = [];
+  const logEntry = (q: Obj, quest: unknown, name: unknown): void => {
+    if (typeof name !== 'string' || !Number.isInteger(quest) || (quest as number) < 1 || (quest as number) > QUEST_ENTRY_MAX) return;
+    if (log.length >= CONFIG.zone.quest.logMax || log.some((e) => e.quest === quest)) return;
+    log.push({ quest: quest as number, name, got: list(q.got).slice(0, 8).map((n) => whole(n, 999)), tries: whole(q.tries), turns: whole(q.turns, 9999), ready: q.ready === true, ...(q.done === true ? { done: true as const } : {}) });
+  };
+  if (Array.isArray(raw.log)) {
+    for (const e of raw.log) if (isObj(e)) logEntry(e, e.quest, e.name);
+  } else if (isObj(raw.task)) {
+    const p = index(raw.task.plan, plans.length);
+    if (p !== null && plans[p].quest >= 1) logEntry(raw.task, plans[p].quest, plans[p].name);
+  }
+  // The quest being worked: the saved index, or an older save's task (the only quest it held).
+  const active = Array.isArray(raw.log) ? (Number.isInteger(raw.active) && (raw.active as number) >= 0 && (raw.active as number) < log.length ? (raw.active as number) : -1) : log.length ? 0 : -1;
   // The meal under way: its pairs (an old save's booleans `fed` read as no meal).
   const meal: Obj = isObj(raw.meal) ? raw.meal : {};
   const part = (v: unknown) => (isObj(v) ? { left: num(v.left, 0, 0, 1000), rate: num(v.rate, 0, 0, 1000) } : { left: 0, rate: 0 });
@@ -83,7 +97,8 @@ export function outingV4(raw: unknown): OutingSave | null {
     plans,
     track,
     at: whole(raw.at, track.length),
-    task: t && tp !== null ? { plan: tp, got: list(t.got).slice(0, 8).map((n) => whole(n, 999)), tries: whole(t.tries), turns: whole(t.turns, 9999), ready: t.ready === true, ...(t.done === true ? { done: true as const } : {}) } : null,
+    log,
+    ...(active >= 0 ? { active } : {}),
     state: oneOf(raw.state, OUTING_STATES, 'road'),
     t: num(raw.t, 0, 0, 3_600_000),
     meal: { food: part(meal.food), drink: part(meal.drink) },

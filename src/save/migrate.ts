@@ -317,6 +317,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     questsLater: [...p.questsLater],
     questGot: Object.fromEntries(Object.entries(p.questGot).map(([k, v]) => [k, [...v]])),
     questsGaveAt: { ...p.questsGaveAt },
+    questChoice: { ...p.questChoice },
     outingSteps: p.outingSteps,
     supplies: { ...p.supplies },
     restock: { ...p.restock },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, dj } from './helpers/content.ts';
 import { veteranSave } from './helpers/gear.ts';
-import { asKill } from './helpers/quests.ts';
+import { asKill, onlyQuest } from './helpers/quests.ts';
 import type { DungeonDef } from '../../src/content/types.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -581,9 +581,11 @@ describe('members level on their own', () => {
       const g = guildGame([member('Bouclidur', 'dps', 'Mage', { level })], 'Bouclidur', 25);
       const zd = g.zoneDef();
       const target = zd.mobs.find((m) => (m.rank ?? 'normal') === 'normal' && m.level[0] <= 18 && m.level[1] >= 18)!;
-      const plan: QuestPlan = planQuest(g, asKill(zd.quests[0], target.id));
-      const fights: OutingNode[] = Array.from({ length: 8 }, () => ({ kind: 'fight' }));
-      Object.assign(g.zone, { track: [{ kind: 'quest', plan }, { kind: 'objective', plan }, ...fights], outing: 0, task: null, phase: 'wait', t: 0, event: null });
+      const def = asKill(zd.quests[0], target.id);
+      onlyQuest(g, def);
+      const plan: QuestPlan = planQuest(g, def);
+      const fights: OutingNode[] = Array.from({ length: 7 }, () => ({ kind: 'fight' }));
+      Object.assign(g.zone, { track: [{ kind: 'quest', plan }, { kind: 'objective', plan }, { kind: 'quest', plan }, ...fights], outing: 0, task: null, phase: 'wait', t: 0, event: null });
       runUntil(g, () => g.zone.phase === 'event' && g.zone.event?.kind === 'turnin');
       const m = g.member('Bouclidur')!;
       const was = { hero: g.player.xp, m: m.xp };

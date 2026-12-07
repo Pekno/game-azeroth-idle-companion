@@ -15,6 +15,7 @@ import { petHeal } from '../pet.ts';
 import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
+import { logWorkable } from './log.ts';
 import { hearthLeftMs, flightMarksOf, landed } from './trip.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
@@ -108,7 +109,7 @@ export function setOff(g: Game, fromTown = false): void {
   z.t = fromTown ? flightMarksOf(g).town + F.fromTownAt * F.townMs : 0;
   z.hearth = false;
   z.rezzed = false;
-  // A quest in hand stays undone: it comes back next time here.
+  // The quests of the log stay in it (they come back next time here); none is being worked.
   z.task = null;
   // The destination's errands are still to come.
   z.shopDone = false;
@@ -217,7 +218,8 @@ export function autoTravelTo(g: Game): string | null {
   const over = L > zd.maxLevel;
   // Within the band with a quest ready here, nobody sets off: the zone that suits them isn't asked. It lists the quests of
   // every zone of the band, and this runs every tick of a walk (the balance climb spent 90 % of its time there, issue #170).
-  const ready = !over && questsAnyReady(g, zd);
+  // (A quest of the log that is of this zone, met or not, keeps them here: it is worked and handed in here, 2026-12-06.)
+  const ready = !over && (questsAnyReady(g, zd) || g.zone.log.some((t) => t.zone === zd.id && logWorkable(g, t)));
   if (ready) return null;
   // Dry here and within the band: they leave only for another zone of the band, not the other side's, with a quest ready. When
   // there is none, suggestZone's answer can't send them anywhere: it isn't asked.

@@ -1,6 +1,7 @@
 import type { Game } from '../game.ts';
 import { noRewards, type NodeKind, type OutingNode, type ZoneState } from './types.ts';
 import { planQuest } from './quests.ts';
+import { logStale } from './log.ts';
 import { encounterWeight, rareMobs } from './mobs.ts';
 import { PROFESSIONS, type ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
@@ -37,6 +38,11 @@ export function suggestZone(g: Game, level: number = g.player.level): ZoneDef {
   const enemy = (z: ZoneDef) => (territory(g, z) === 'enemy' ? 1 : 0);
   const fit = zones.filter((z) => z.minLevel <= L && L <= z.maxLevel).sort((a, b) => enemy(a) - enemy(b) || left(b) - left(a) || a.maxLevel - b.maxLevel);
   const geared = fit.filter((z) => !underGeared(gs, z));
+  // (A geared zone that is dry, as the grey and the put-off quests leave it, is not a place to stay while another zone of the hero's band has quests: the easier ground among those, 2026-12-06. When their gear reaches none, the easiest zone stays the pick, quests or not.)
+  if (geared.length && !left(geared[0])) {
+    const busy = fit.filter((z) => left(z) > 0).sort((a, b) => enemy(a) - enemy(b) || bandMid(a) - bandMid(b) || left(b) - left(a));
+    if (busy.length) return busy[0];
+  }
   if (geared.length) return geared[0];
   if (fit.length) return [...fit].sort((a, b) => bandMid(a) - bandMid(b) || left(b) - left(a))[0];
   const above = zones.filter((z) => z.minLevel > L).sort((a, b) => a.minLevel - b.minLevel);
@@ -161,7 +167,7 @@ export function stretchOuting(g: Game, n: number): boolean {
   return true;
 }
 
-/** A new outing: a fresh track from the first step, no quest in hand, the hearthstone put away. */
+/** A new outing: a fresh track from the first step, no quest being worked (the log is kept), the hearthstone put away. */
 export function newOuting(g: Game): void {
   const z = g.zone;
   g.player.trips++;
@@ -172,6 +178,8 @@ export function newOuting(g: Game): void {
   z.hearth = false;
   z.rezzed = false;
   z.shiftFor = -1;
+  // The quests of a zone the hero outgrew leave the log (the zone they arrive in is already theirs: landing).
+  logStale(g);
   z.track = rollTrack(g);
   g.touch('tracker');
 }
@@ -191,7 +199,9 @@ export function createZone(g: Game): ZoneState {
     fight: null,
     track: rollTrack(g),
     outing: 0,
+    log: [],
     task: null,
+    tally: { hubs: 0, handedIn: 0, credited: 0, shared: 0 },
     event: null,
     quests: 0,
     rewards: noRewards(),

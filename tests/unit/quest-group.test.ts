@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cloneContent, trainedSave } from './helpers/content.ts';
 import { dollOf } from './helpers/gear.ts';
-import { asKill, eliteMob } from './helpers/quests.ts';
+import { asKill, eliteMob, onlyQuest } from './helpers/quests.ts';
 import type { Content, QuestDef } from '../../src/content/types.ts';
 import { toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -42,6 +42,7 @@ const member = (name: string, level: number, over: Partial<GuildMember> = {}): G
 const contact = (name: string, level: number): ContactSave => ({ name, cls: 'Prêtre', role: 'heal', level, traits: [], known: [], aff: 90 });
 
 function onTrack(g: Game, def: QuestDef): void {
+  onlyQuest(g, def);
   const plan = planQuest(g, def);
   const fights = Array.from({ length: 8 }, () => ({ kind: 'fight' as const }));
   Object.assign(g.zone, { track: [{ kind: 'fight' }, { kind: 'quest', plan }, { kind: 'objective', plan }, ...fights], outing: 0, task: null, phase: 'wait', t: 0, event: null });
@@ -86,12 +87,12 @@ describe('Chercher un groupe', () => {
     expect(groupedFor(g, entry)).toBe(true);
     expect(skullBlock(g, def)).toBeNull();
     expect(takeBlock(g, def)).toBeNull();
-    expect(g.zone.task?.plan.quest).toBe(entry);
+    expect(g.zone.log[0]?.plan.quest).toBe(entry);
     expect(seekBlock(g, entry)).toBe('Ton groupe est là pour cette quête.');
     // Not saved: a reload starts without them.
     const back = new Game({ content, seed: 3, save: toSave(g.player) });
     expect(back.group.some((m) => m.forQuest != null)).toBe(false);
-    giveUp(g, g.zone.task!, 'test');
+    giveUp(g, g.zone.log[0], 'test');
     expect(g.group.some((m) => m.forQuest != null)).toBe(false);
     expect(g.group.length).toBe(1);
   });

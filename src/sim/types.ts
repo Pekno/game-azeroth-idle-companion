@@ -5,6 +5,9 @@ import type { LootEntry } from './player.ts';
 import { CONFIG } from './config.ts';
 
 export type Role = 'tank' | 'heal' | 'dps';
+
+/** The player's say on a quest (Player.questChoice): never offered by itself, or offered even when grey. */
+export type QuestChoice = 'skip' | 'take';
 export const ROLES: readonly Role[] = ['tank', 'heal', 'dps'];
 
 export type Quality = 'gray' | 'white' | 'green' | 'blue' | 'purple';
@@ -578,6 +581,11 @@ export interface Player {
   questGot: Record<string, number[]>;
   /** The hero's level when each quest of `questsGiven` was given up (by entry): the quest comes back once they have gained a level (quests.ts questsLeft). */
   questsGaveAt: Record<string, number>;
+  /**
+   * The player's own say on a quest, by entry: `skip` (never offered by itself, until taken back) or `take` (offered at the next giver step, even
+   * grey: quests.ts questWanted). Cleared when the quest is done. Quests with no entry here follow the rule (a grey one is not taken by itself).
+   */
+  questChoice: Record<string, QuestChoice>;
   /** Steps of an outing before the hearthstone home (CONFIG.zone.outing, min..max by step). */
   outingSteps: number;
   /** Food, drink and healing potions carried. Not items: they take no bag slot. */

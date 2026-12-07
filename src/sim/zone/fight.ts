@@ -30,7 +30,8 @@ import { mobXp } from '../scale.ts';
 import { clamp, msg, thousands, type Seg } from '../text.ts';
 import { type Mate, type Role } from '../types.ts';
 import { markStep } from './step.ts';
-import { creatureName, nextLine, giveUp, questKills, cap } from './quests.ts';
+import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
+import { logWork, refreshLog } from './log.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
 import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
 import { zoneMate } from './track.ts';
@@ -74,7 +75,8 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const tankLike = tank ?? (g.hero.style === 'tank' ? me : null);
   const z = g.zone;
   const node = z.track[z.outing];
-  const task = node?.kind === 'objective' ? z.task : null;
+  // The quest an objective step works (logWork: the same one nextStep picks, so the forecast draws what the pull will).
+  const task = node?.kind === 'objective' ? logWork(g) : null;
   const ambush = !!task?.ambush;
   const line = task && !ambush ? nextLine(g, task) : -1;
   const goal = line >= 0 ? task!.plan.goals[line] : null;
@@ -137,7 +139,7 @@ export function fightStart(g: Game): void {
   const z = g.zone;
   const b = g.content.barks;
   const node = z.track[z.outing];
-  const task = node?.kind === 'objective' ? z.task : null;
+  const task = node?.kind === 'objective' ? logWork(g) : null;
   const roll = packRoll(g, r);
   // The quest's ambush is spent once the pack is rolled (packRoll reads it, and leaves it).
   if (task) task.ambush = false;
@@ -247,7 +249,7 @@ export function foreseePack(g: Game): PackLook | null {
   if (!node || node.failed) return null;
   if (node.kind === 'pvp') return node.pvp ? { kind: 'pvp', enemies: node.pvp } : null;
   if (node.kind === 'objective') {
-    const t = z.task;
+    const t = logWork(g);
     if (!t || t.done || t.ambush || t.turns >= Z.quest.maxTurns) return null;
     const i = nextLine(g, t);
     if (i < 0) return null;
@@ -588,8 +590,10 @@ export function fightEnd(g: Game): void {
   const pickup: Pickup = [];
   const round = lootRound();
   for (let k = 0; k < f.mobs; k++) corpseLoot(g, mobDrops(g, { mob }, round), pickup);
-  // The quest in hand counts the kills (its targets and their credits), wherever the pull came from.
-  if (z.task && !z.task.done) questKills(g, z.task, mob.id, f.mobs);
+  // Every quest of the log that hunts it counts the kills (its targets and their credits), wherever the pull came from.
+  creditKills(g, mob.id, f.mobs);
+  // (A quest the kills met is ready now; one with items waits for the loot window to close: lootDone reads the bag.)
+  refreshLog(g);
   // A rare (a rare step's, a rare quest's, or met in an ordinary fight) is away for its respawn, and counts in the collection.
   stat(g, 'kills', f.mobs);
   if (f.elite) stat(g, 'elites', f.mobs);
@@ -604,8 +608,7 @@ export function fightEnd(g: Game): void {
   if (t) {
     t.turns++;
     if (f.obj === 'escort' && f.line >= 0) t.got[f.line] = (t.got[f.line] ?? 0) + 1;
-    // The kills and ambushes may have met the objective already (its items, if any, are read once the loot window is closed: lootDone).
-    if (nextLine(g, t) < 0) t.done = true;
+    // (The kills and ambushes may have met the objective already: its items, if any, are read once the loot window is closed, and the quest is made ready there: lootDone.)
   } else markStep(g);
   // The group stands at the bodies while the loot window is open (nothing to loot: on at once).
   const opened = openLoot(g, f.name, 'kill', coins, pickup);

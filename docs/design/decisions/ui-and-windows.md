@@ -32,7 +32,8 @@ Part of the design docs (docs/design.md).
 - Money is shown only in the bag, in coins as in WoW's money frame; other amounts in the UI are coins too, the chat keeps « po / pa / pc ».
   22 Oct 2026.
   « l'argent ne s'affiche que dans le sac ».
-- The quest log takes WoW's layout, with the client's frame and controls; « Abandonner » and « Partager » are greyed, without any gameplay change.
+- The quest log takes WoW's layout, with the client's frame and controls; « Partager » is greyed, without any gameplay change.
+- « Abandonner » is a real command (`skipQuest`), and « Reprendre » its twin (`takeQuestBack`): the rejection of « A real "Abandon quest" command » (22 Oct 2026, « a new gameplay command; deferred ») is lifted, since the log holds up to 20 quests and the player must be able to refuse or drop one. The giver's « Refuser » sends the same command. The owner, 2026-12-06 (issue #24); `docs/sim/quests.md`, « The quest log ».
   22 Oct 2026.
   Upcoming quests of the outing stay listed as « (À venir) » (later hidden beyond the fog horizon, 25 Oct).
 - The action bar is 12 slots on the client's main bar: Recherche de groupe takes the green eye, the loot (K at the time) the achievements shield, the XP bar sits over the bar and shows its text on hover only.
@@ -222,8 +223,6 @@ Part of the design docs (docs/design.md).
   Why: the slices are cut in the cascade's order and a window's rules sit far apart in it; a merge moves rules across the cascade and needs a computed-style proof, while folders keep the built CSS byte-identical. The owner, 2026-11-27: « Don't merge into a single file ». Issue #21.
 - Replacing the frames of the Wrath-era client the game has no use for (death knight, vehicles, glyphs; the calendar has its use since issue #7, see `raids-and-endgame.md`).
   Why: out of the inventory of 22 Oct 2026 (the plan the owner validated listed what the exported interface could replace, and what could wait: spellbook, talents, merchant, auction house, guild bank, flight paths, raid frames, pet bar, help).
-- A real "Abandon quest" command.
-  Why: it would be a new gameplay command; deferred. 22 Oct 2026.
 - A drawer unfolding in place from the outing bar.
   Why: the bar is hidden in a dungeon, in flight and in front of the town window; rules must be settable everywhere. 25 Oct 2026.
 - The provisions as real bag items.

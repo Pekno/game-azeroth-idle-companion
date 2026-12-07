@@ -401,7 +401,7 @@ export function autopilot(g: Game, o: PilotOptions = {}): void {
   if (g.mode === 'zone') {
     const ev = g.zone.phase === 'event' ? g.zone.event?.kind : undefined;
     // (The pilot never destroys an item: a quest the bag or the purse can't take is left to run out and be put off, quest-items.ts.)
-    const offered = ev === 'offer' ? g.zone.track[g.zone.outing]?.plan : undefined;
+    const offered = ev === 'offer' ? g.zone.event?.plan : undefined;
     if (o.quests === 'now' && offered && !takeBlock(g, offered.def)) send({ type: 'acceptQuest' });
     if (o.quests === 'now' && ev === 'turnin') send({ type: 'completeQuest' });
     if (g.zone.invite) send({ type: o.acceptInvites ? 'acceptInvite' : 'declineInvite' });
@@ -515,7 +515,7 @@ export function fingerprint(g: Game): string {
     record: [p.achievements, p.stats, p.explored, p.bossKills],
     // The weekly raid: its lockouts, the hero's DKP, the guild's loot rule, and the raid under way.
     raids: [p.raidLocks, p.dkp, p.guild.lootRule, g.run?.raid && [g.run.raid.weekId, g.run.raid.down, g.run.raid.killed, g.run.raid.epics.map((e) => `${e.item.id ?? e.item.name}>${e.who}`), g.run.raid.dkp, g.run.raid.ended, g.run.raid.others.length]],
-    zone: [p.zone, p.questsDone.length, p.questsGiven, g.zone.travel?.to, g.zone.phase, g.zone.outing, g.zone.track.map((n) => n.kind[0] + (n.done ? 1 : 0)).join(''), g.zone.task && [g.zone.task.plan.name, g.zone.task.got.join(), g.zone.task.tries, g.zone.task.turns], g.zone.quests, g.group.map((m) => `${m.name}:${m.hp.toFixed(2)}`)],
+    zone: [p.zone, p.questsDone.length, p.questsGiven, g.zone.travel?.to, g.zone.phase, g.zone.outing, g.zone.track.map((n) => n.kind[0] + (n.done ? 1 : 0)).join(''), g.zone.log.map((t) => [t.plan.name, t.got.join(), t.tries, t.turns, t.done ? 1 : 0, t.zone]), g.zone.task?.plan.name ?? null, g.zone.quests, g.group.map((m) => `${m.name}:${m.hp.toFixed(2)}`)],
     run: g.run && [g.run.seed, g.run.mode, g.run.i, g.run.patience, g.run.wipes, g.run.rng.state, g.run.won.map((i) => i.id ?? i.name), g.run.incidents.map((x) => `${x.at}:${x.inc}:${x.played}`), g.run.abuses, g.run.offSpec, g.run.inspected, g.run.blame?.state ?? null, g.run.prime && [g.run.prime.rep, g.run.prime.item?.name ?? null], null /* the removed faction potion's slot: the pinned hashes stay */, g.run.att, g.run.gaveUp, [...g.run.meters].map(([n, m]) => `${n}:${m.dealt.toFixed(1)}/${m.healed.toFixed(1)}/${m.activeMs}`), g.run.fight && [g.run.fight.t, g.run.fight.foeIds.length, g.run.fight.combat.rng.state, g.run.fight.combat.now, [...g.run.fight.combat.party].map((u) => `${u.id}:${u.hp.toFixed(1)}`)]],
     // The reputation (above) and the roll policy decide prices, rolls and the strangers' Needs.
     rolls: g.settings.rollPolicy,

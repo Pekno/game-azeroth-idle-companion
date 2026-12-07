@@ -8,7 +8,7 @@ import { clamp } from '../sim/text.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
-import { deliverOnly, foreseeStranger, nextLine, questDef, type QuestPlan, type ZoneEvent } from '../sim/zone.ts';
+import { deliverOnly, foreseeStranger, logReady, nextLine, questDef, type QuestPlan, type ZoneEvent } from '../sim/zone.ts';
 import { clockAt, drawActor, frameAt, guildPlate, headTop, mateSpec, npcSpec, type ActorSpec, type Plate } from './actor.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
 import type { FxDirector } from './fx-director.ts';
@@ -256,9 +256,10 @@ export function giverSpec(game: Game, plan: QuestPlan | undefined, ender = ender
 }
 
 /** The plan of the quest giver on the road now: the quest being offered, or (at the turn-in) the one just done. */
-export function giverPlan(game: Game, kind: VisitKind | undefined = game.zone.event?.kind as VisitKind | undefined): QuestPlan | undefined {
+export function giverPlan(game: Game, _kind: VisitKind | undefined = game.zone.event?.kind as VisitKind | undefined): QuestPlan | undefined {
   const z = game.zone;
-  return kind === 'turnin' ? (z.task?.plan ?? z.track[z.outing]?.plan) : z.track[z.outing]?.plan;
+  // A giver's step opens with the giver walking up (`quest`): they are the first frame's, the first quest handed in, else the one the step was rolled with.
+  return z.event?.plan ?? (z.event?.kind === 'quest' ? logReady(game)[0]?.plan : undefined) ?? z.track[z.outing]?.plan;
 }
 
 /** Who the visitor on the road is, as the scene draws them and leaves them behind. */

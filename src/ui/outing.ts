@@ -85,12 +85,15 @@ const stretchMem: { track: OutingNode[] | null; k: number; f: number } = { track
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.max(0, Math.min(1, t));
 
-/** A step, in words (tooltips). */
-export function nodeTitle(n: OutingNode, content?: Content): string {
-  const p = n.plan;
+/**
+ * A step, in words (tooltips). A giver's step and an objective step are not bound to one quest (sim/zone/log.ts): `worked` is the quest an
+ * objective step works (the sim's pick, `z.task`), and `ahead` a step not begun, whose plan is only the track's preview, said in general terms.
+ */
+export function nodeTitle(n: OutingNode, content?: Content, mode: { ahead?: boolean; worked?: QuestPlan | null } = {}): string {
+  const p = (n.kind === 'objective' && mode.worked) || n.plan;
   const what =
-    n.kind === 'quest' ? `Quête « ${p!.name} »`
-      : n.kind === 'objective' ? `${objOf(p!).n} : ${objectiveText(p!)}`
+    n.kind === 'quest' ? (mode.ahead || !p ? 'Un donneur de quête' : `Quête « ${p.name} »`)
+      : n.kind === 'objective' ? (mode.ahead || !p ? 'Un objectif de ton journal' : `${objOf(p).n} : ${objectiveText(p)}`)
         : n.kind === 'chest' ? 'Un coffre au bord du chemin'
           : n.kind === 'adventurer' ? 'Un aventurier sur la route'
             : n.kind === 'rare' ? `Un monstre rare${n.mob ? ` : ${n.mob.name}` : ''}`
@@ -99,6 +102,12 @@ export function nodeTitle(n: OutingNode, content?: Content): string {
                   : 'Combat';
   return n.failed ? (n.kind === 'pvp' ? `${what} (perdu)` : `${what} (abandonnée)`) : what;
 }
+
+/** The quest an objective step is working now (the sim's pick), when it is the current step; else null. */
+const workedAt = (z: ZoneState, i: number): QuestPlan | null => (i === z.outing && z.track[i]?.kind === 'objective' ? (z.task?.plan ?? null) : null);
+
+/** A step the group has not reached and that is not done: its plan is the track's preview, no promise. */
+const aheadStep = (z: ZoneState, i: number): boolean => i > z.outing && !z.track[i].done && !z.track[i].failed;
 
 /** « Joueurs de la Horde » / « Un joueur de l’Alliance ». */
 function pvpTitle(n: OutingNode, content?: Content): string {
@@ -130,14 +139,15 @@ export function spreadPins(xs: readonly number[], ws: readonly number[], width: 
 }
 
 /** Fight, objective done or failed, the meals: what the current step looks like right now. */
-const stateKey = (z: ZoneState) => z.track.map((n, i) => (n.failed ? 'x' : n.done ? '1' : '0') + (n.meals ?? '') + (n.kind === 'pvp' && stepSeen(z, i) ? 's' : '')).join(',') + (z.task ? `${z.task.got.join('.')}` : '');
+const stateKey = (z: ZoneState) => z.track.map((n, i) => (n.failed ? 'x' : n.done ? '1' : '0') + (n.meals ?? '') + (n.kind === 'pvp' && stepSeen(z, i) ? 's' : '')).join(',') + (z.task ? `${z.task.plan.name}:${z.task.got.join('.')}` : '');
 
-/** The quest in hand's count under its pin (« 7/10 »): its first counted line still to do; '' for a place, an item to take or a met objective. */
-function progress(g: Game, plan: QuestPlan): string {
-  const t = g.zone.task;
-  if (!t || t.plan !== plan || t.done) return '';
+/** The count under the pin of the objective step under way (« 7/10 »): the first counted line still to do of the quest it works; '' for a place, an item to take, a met objective or another step. */
+function progress(g: Game): string {
+  const z = g.zone;
+  const t = z.task;
+  if (!t || t.done || z.track[z.outing]?.kind !== 'objective') return '';
   const i = nextLine(g, t);
-  const goal = i >= 0 ? plan.goals[i] : undefined;
+  const goal = i >= 0 ? t.plan.goals[i] : undefined;
   return goal && (goal.kind === 'kill' || goal.kind === 'loot' || goal.kind === 'gather' || goal.kind === 'use') ? `${goalGot(g, t, i)}/${goalNeed(goal)}` : '';
 }
 
@@ -163,9 +173,10 @@ export function stretchFraction(g: Game): number | null {
   const k = z.outing;
   const o = z.track[k];
   const q = z.track[k - 1];
-  if (!o || !q || o.kind !== 'objective' || q.kind !== 'quest' || o.plan !== q.plan || o.failed) return null;
+  // The objective step right after a giver's: it works the log's quest the sim picked (`z.task`), not necessarily the one the giver's pin was drawn with.
+  if (!o || !q || o.kind !== 'objective' || q.kind !== 'quest' || o.failed) return null;
   const t = z.task;
-  if (!t || t.plan !== o.plan) return null;
+  if (!t) return null;
   return questFraction(g, t);
 }
 
@@ -271,27 +282,34 @@ export function stepTip(g: Game, i: number): string {
   const node = z.track[i];
   if (!node) return '';
   // A giver's pin stands for its objective too (marks): the pair's state is its last step's.
-  const pair = node.kind === 'quest' && z.track[i + 1]?.kind === 'objective' && z.track[i + 1].plan === node.plan;
+  const pair = node.kind === 'quest' && z.track[i + 1]?.kind === 'objective';
   const last = pair ? i + 1 : i;
   const lastNode = z.track[last];
   const passed = last < z.outing || !!lastNode.done;
   if (!stepSeen(z, i) && !passed) {
     return head(`Étape ${i + 1}/${N} · Encore inconnue`) + line(`Tu verras ce qui t’attend en approchant (${Z.outing.seen} étapes devant toi).`);
   }
-  let h = head(`Étape ${i + 1}/${N} · ${nodeTitle(node, g.content)}`);
-  const p = node.plan;
-  const giver = z.track[i - 1]?.kind === 'quest' && z.track[i - 1].plan === p;
+  const ahead = aheadStep(z, i);
+  const worked = workedAt(z, i);
+  let h = head(`Étape ${i + 1}/${N} · ${nodeTitle(node, g.content, { ahead, worked })}`);
+  const p = (node.kind === 'objective' && worked) || node.plan;
   if (node.kind === 'fight') h += line('Un combat ordinaire contre les monstres de la zone.');
-  else if (node.kind === 'quest' && p) {
-    h += line(`Un donneur de quête : tu acceptes (ou pas), puis son objectif juste après : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}${p.level ? ` (niveau ${p.level})` : ''}.`);
+  else if (node.kind === 'quest') {
+    // The giver hands in the quests met and offers the ones the log lacks (several of each); the objective after it works one quest of the log.
+    h += line(`Un donneur de quête : il prend les quêtes terminées de la zone et te propose celles qui te manquent (journal : ${z.log.length}/${Z.quest.logMax}), tu acceptes ou refuses chacune. L’objectif vient juste après.`);
+    if (!ahead && p) h += line(`Dernière quête proposée : « ${esc(p.name)} ».`);
+  } else if (node.kind === 'objective') {
+    h += line(
+      p && !ahead
+        ? `Objectif à faire : « ${esc(p.name)} », ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.`
+        : 'Un objectif d’une quête de ton journal : la plus facile de la zone qui reste à faire, et chaque monstre tué compte pour toutes celles qui le demandent.',
+    );
     const t = z.task;
-    if (pair && t && t.plan === p && !t.done) {
-      const counts = p.goals.map((gl, j) => (COUNTED.has(gl.kind) ? goalLine(g, t, j) : '')).filter(Boolean);
+    if (worked && t && !t.done) {
+      const counts = worked.goals.map((gl, j) => (COUNTED.has(gl.kind) ? goalLine(g, t, j) : '')).filter(Boolean);
       if (counts.length) h += line(counts.map(esc).join(' · '));
     }
     h += line(`${Z.quest.maxTries} morts sur l’objectif et la quête est abandonnée.`, TONE.dim);
-  } else if (node.kind === 'objective' && p) {
-    h += line(giver ? `L’objectif de la quête : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.` : `Objectif à faire : ${esc(objOf(p).n)} : ${esc(objectiveText(p))}.`);
   } else if (node.kind === 'chest') h += line('Des pièces, parfois un objet.');
   else if (node.kind === 'node' && node.node) h += nodeTip(g, node.node);
   else if (node.kind === 'adventurer') h += line('Il peut te proposer de faire équipe (selon tes règles d’invitation).');
@@ -393,7 +411,7 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
       continue;
     }
     // A quest: its giver and the objective right after it share one pin, « ! » until the group reaches it.
-    const both = node.kind === 'quest' && z.track[i + 1]?.kind === 'objective' && z.track[i + 1].plan === node.plan;
+    const both = node.kind === 'quest' && z.track[i + 1]?.kind === 'objective';
     const n = both ? 2 : 1;
     const last = z.track[i + n - 1];
     const c = cur(i, n);
@@ -405,12 +423,16 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
       !quest ? (node.kind === 'chest' ? 'roadChest' : node.kind === 'rare' ? 'objRare' : node.kind === 'node' && node.node ? NODE_PIN[node.node.prof].ic : node.kind === 'pvp' && side ? (side === 'horde' ? 'pvpHorde' : 'pvpAlliance') : 'roadStranger')
         : node.kind === 'quest' && !c && k < i ? 'roadQuest'
           : objOf(node.plan!).ic;
-    const p = node.plan;
-    const prog = quest && c ? progress(g, p!) : '';
+    // The pair's pin names the quest the objective works once the step has begun (the sim's pick), else the track's preview, said in general terms.
+    const worked = workedAt(z, i + n - 1);
+    const p = worked ?? last.plan ?? node.plan;
+    const prog = quest && c ? progress(g) : '';
     // `i` moves past a pair's objective below: the pin's tooltip is its first step's.
     const i0 = i;
     const title = quest
-      ? `Quête « ${p!.name} » — ${objOf(p!).n} : ${objectiveText(p!)}${failed ? ' (abandonnée)' : done ? ' (terminée)' : ''}`
+      ? aheadStep(z, i + n - 1) && !worked
+        ? 'Donneur de quête, puis un objectif de ton journal'
+        : `Quête « ${p!.name} » — ${objOf(p!).n} : ${objectiveText(p!)}${failed ? ' (abandonnée)' : done ? ' (terminée)' : ''}`
       : cap(nodeTitle(node, g.content));
     // Behind the group, a quest leaves its mark (done or given up), a chest, a node or a stranger a step passed.
     const mark = failed ? 'roadFailed' : done && quest ? 'roadDone' : '';
@@ -521,7 +543,7 @@ export function renderOuting(app: App, time: number): void {
       ? trip.leg === 'hearth' ? `Pierre de foyer : retour à ${inn}` : trip.leg === 'walk' ? `${walkText(g)} jusqu’à ${inn}` : trip.leg === 'stay' ? (z.shop ? `Chez l’aubergiste et le forgeron, à ${townOf(g.zoneDef())}` : `Une nuit à ${inn}`) : 'Retour à la chasse'
       : dead ? `Ton fantôme revient de ${inn}`
         : mourn ? `${mourn}. Libère ton esprit pour partir en fantôme`
-        : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content) : ''}` +
+        : `${fallen ? `${rezzer(g) ? 'Résurrection en cours' : 'Le groupe attend un fantôme'}. ` : ''}Encore ${left} étape${left > 1 ? 's' : ''} avant ${inn}. Maintenant : ${z.track[k] ? nodeTitle(z.track[k], g.content, { worked: workedAt(z, k) }) : ''}` +
         (dist ? `. Éloignement : ${dist}` : '') + (meals ? `. Pauses : ${meals}` : '') + (z.hearth ? '. Pierre de foyer : retour après ce combat' : '') + `. ${holdsText(g)}`;
     const now = trip
       ? trip.leg === 'hearth' ? 'Pierre de foyer' : trip.leg === 'walk' ? walkText(g) : trip.leg === 'stay' ? (z.shop ? 'En ville' : `Une nuit à ${inn}`) : 'Retour à la chasse'

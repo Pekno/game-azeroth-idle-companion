@@ -41,6 +41,11 @@ export const zone = {
     maxTries: 2,
     /** Pulls and events one quest may spend on its objective: a line that drags past it (a drop that never comes) is given up. */
     maxTurns: 400,
+    /**
+     * The quests the hero holds at once (the quest log, `ZoneState.log`): Classic's cap of 20. A quest of another zone stays in it and
+     * counts; a giver offers the quests open to the hero until it is full.
+     */
+    logMax: 20,
   },
   /** How the quests' goals play (sim/zone.ts, `QuestGoal`). */
   objectives: {

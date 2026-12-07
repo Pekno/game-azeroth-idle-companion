@@ -97,6 +97,9 @@ test('the giver’s frame: a group quest too strong alone offers « Chercher un 
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     g.group = g.group.filter((m: any) => m.forQuest == null);
+    // The quest is no longer one put off: its giver meets the hero alone and offers it for the first time (a quest put off and still too strong is not
+    // offered again by a giver, `questsReady`).
+    g.player.questsLater = [];
     g.touch('party');
     (window as any).__ga.setSpeed(4);
   });
@@ -109,12 +112,14 @@ test('the giver’s frame: a group quest too strong alone offers « Chercher un 
   await expect(frame.locator('.qwarn')).toContainText('il faudrait un groupe');
   await page.screenshot({ path: `${SHOTS}/35-quest-group-giver.png` });
   await seek.click();
-  await expect(frame).toBeHidden();
+  // The quest is taken (it is in the log), and the giver's hub goes on to its next frame: another quest's, not this one's again.
+  await expect(frame.locator('.gvtext .qt')).not.toHaveText(`${name} (Groupe)`);
   const state = await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    return { task: g.zone.task?.plan.name, group: g.group.filter((m: any) => m.forQuest != null).length };
+    return { inLog: g.zone.log.map((t: any) => t.plan.name), group: g.group.filter((m: any) => m.forQuest != null).length };
   });
-  expect(state).toEqual({ task: name, group: 2 });
+  expect(state.inLog).toContain(name);
+  expect(state.group).toBe(2);
   await expect(page.locator('#tracker')).toContainText(`${name} (Groupe)`);
   // They walk in from town (the left), as the companion does.
   await page.evaluate(() => (window as any).__ga.setSpeed(1));

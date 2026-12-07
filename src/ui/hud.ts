@@ -12,7 +12,7 @@ import { frameMates, isSpirit } from '../sim/auras.ts';
 import { CONFIG } from '../sim/config.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { deSide, isSkull } from '../sim/pvp.ts';
-import { conOf, zoneLevel } from '../sim/levels.ts';
+import { conOf } from '../sim/levels.ts';
 import { supplyKinds } from '../sim/road.ts';
 import { creatureOf, petOf, petsOf } from '../sim/pet.ts';
 import { othersOf } from '../sim/raid.ts';
@@ -25,14 +25,14 @@ import { averageDur, broken, heroSheet, wornOut } from '../sim/scale.ts';
 import { claimPhrase, mateMastery } from '../sim/mastery.ts';
 import { clockStr, isNight, thousands } from '../sim/text.ts';
 import { SLOTS, type Mate } from '../sim/types.ts';
-import { heroGhost, hearthLeftMs, landed, objectiveText, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { heroGhost, hearthLeftMs, landed, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
 import { questsWaiting } from '../sim/quest-group.ts';
 import { bgTrackerLines } from './bg-model.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import { bgHero, bgHeroLife } from '../sim/bg/view.ts';
-import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, objOf, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
+import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
 import { frameArt } from './frame.ts';
-import { chainOf, planLines } from './quest-lines.ts';
+import { questsHTML, TRACKED_MAX } from './quest-tracker.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
 import { heroFoeIndex, placeCombo } from './combo.ts';
@@ -842,63 +842,65 @@ export function renderTracker(app: App): void {
   const [done, all] = zoneProgress(g, zd);
   // The zone the hero is headed for, until the flight lands there (then the new zone's own block shows).
   const road = z.travel && !landed(g) ? zoneById(g.content, z.travel.to)?.name : undefined;
-  const t = z.task;
-  let quest: string;
-  if (t) {
-    const pr = planLines(g, t.plan, t);
-    const chain = chainOf(g, t.plan.def);
-    quest =
-      `<div class="ti">${imWhole(objOf(t.plan).ic, 12)} [${conLevel(p.level, t.plan.level ?? zoneLevel(p.level, zd))}] ${esc(t.plan.name)}${t.plan.def.group ? ' (Groupe)' : ''}</div>` +
-      `<div class="ob">${esc(cap(objectiveText(t.plan)))}</div>` +
-      pr.map((l) => `<div class="ob" style="color:${l.met ? '#4cc75a' : '#ffd36b'}">${esc(l.text)}${l.met ? '&nbsp;✓' : ''}</div>`).join('') +
-      (chain ? `<div class="ob" style="color:#9aa4b0">Chaîne : étape ${chain.step}/${chain.of}</div>` : '') +
-      // The objective met: the giver's reward frame (sim zone.ts, the `turnin` event).
-      (t.done ? `<div class="ob" style="color:#4cc75a">Objectif atteint : à rendre</div>` : '') +
-      (t.tries ? `<div class="ob" style="color:#ff9a7a">Échecs : ${t.tries}/${CONFIG.zone.quest.maxTries}</div>` : '');
-  } else {
-    // No quest in hand: the next giver on the track, within the outing bar's horizon (the rest is fog).
-    const i = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'quest' && stepSeen(z, j));
-    const n = i - z.outing;
-    // None open to the hero yet (sim zone.ts questsOpen): the level the zone's next ones ask, or the standing.
-    const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
-    const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
-    quest =
-      i < 0 ? `<div class="ob" style="padding-left:0">${wait ? `Prochaines quêtes de la zone au niveau ${wait}.` : rep ? `Les prochaines quêtes de la zone demandent ${esc(rep)}.` : questsLeft(g, zd).length ? 'Pas de donneur de quête en vue.' : 'Toutes les quêtes de la zone sont faites.'}</div>`
-      : `<div class="ti">${imWhole('roadQuest', 12)} ${esc(z.track[i].plan!.name)}${z.track[i].plan!.def.group ? ' (Groupe)' : ''}</div><div class="ob">${n ? `Donneur de quête dans ${n} étape${n > 1 ? 's' : ''}` : 'Un donneur de quête t’attend'}</div>`;
-  }
-  // The quests put off that still wait (the quest log's « En attente »): how many, and how many of them could be done with a group.
-  const waiting = questsWaiting(g);
-  if (waiting.length && z.phase !== 'travel') {
-    const grp = waiting.filter((w) => w.def.group).length;
-    quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">En attente : ${waiting.length} quête${waiting.length > 1 ? 's' : ''}${grp ? ` (dont ${grp} de groupe)` : ''} · Quêtes (L)</div>`;
-  }
-  // The next PvP step in view, as a red line: the « see it coming » hook (the pin on the outing bar pulses the same way).
-  const pj = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'pvp' && !n.done && !n.failed && stepSeen(z, j));
-  const pn = pj < 0 ? null : z.track[pj];
-  if (pn?.pvp?.[0] && z.phase !== 'travel') {
-    const side = enemySideOf(g.content, pn.pvp[0]);
-    const d = pj - z.outing;
-    const who = `${pn.pvp.length > 1 ? 'Joueurs' : 'Un joueur'} ${deSide(side)}`;
-    quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(`${pn.pvp.length > 1 ? 'Des joueurs' : 'Un joueur'} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? 'à la prochaine étape' : `dans ${d} étapes`}`)}</div>`;
-  }
-  // How far from the inn, and the food and drink left (in red when there is none).
-  const far = distanceText(g);
-  const kit = supplyKinds(g).map((k) => `<span${p.supplies[k] ? '' : ' style="color:#ff7a6e"'}>${supplyImg(g, k, 10)} ${p.supplies[k]}</span>`).join(' · ');
-  T.style.width = '196px';
-  T.innerHTML =
-    `<div class="h" style="font-size:14px">Quêtes</div>` +
-    (z.phase === 'travel' && road
-      ? flightTrack(app, road)
-      : quest +
-        (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : '') +
-        (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
-    `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
-    factionTrack(app) +
-    (far ? `<div class="ob" style="padding-left:0">Éloignement : ${esc(far)}</div>` : '') +
-    // The stone is on its hour's cooldown (Classic's): the way home will be on foot.
-    (hearthLeftMs(g) > 0 ? `<div class="ob" style="padding-left:0;color:#8fd0ff">Pierre de foyer : ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min (retour à pied)</div>` : '') +
-    `<div class="ob tkit" style="padding-left:0">Provisions : ${kit}</div>` +
-    `<div class="ob" style="padding-left:0">${rateText(app)}</div>`;
+  // The quests of the log (sim/zone/log.ts), as the client's tracker lists them (ui/quest-tracker.ts), and the next giver in view under them
+  // (the outing bar's horizon: the rest is fog).
+  const i = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'quest' && stepSeen(z, j));
+  const n = i - z.outing;
+  const giver = i < 0 ? '' : n ? `Donneur de quête dans ${n} étape${n > 1 ? 's' : ''}` : 'Un donneur de quête t’attend';
+  const paint = (cap: number, compact: boolean): void => {
+    const held = questsHTML(g, cap, compact);
+    let quest: string;
+    if (held) quest = held + (giver ? `<div class="ob" style="padding-left:0;color:#c8ccd8">${imWhole('roadQuest', 12)} ${esc(giver)}</div>` : '');
+    else {
+      // No quest in the log: the next giver, or why none is in view (sim zone.ts questsOpen: the level the zone's next ones ask, or the standing).
+      const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
+      const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
+      quest = giver
+        ? `<div class="ti">${imWhole('roadQuest', 12)} ${esc(giver)}</div>`
+        : `<div class="ob" style="padding-left:0">${wait ? `Prochaines quêtes de la zone au niveau ${wait}.` : rep ? `Les prochaines quêtes de la zone demandent ${esc(rep)}.` : questsLeft(g, zd).length ? 'Pas de donneur de quête en vue.' : 'Toutes les quêtes de la zone sont faites.'}</div>`;
+    }
+    // The quests put off that still wait (the quest log's « En attente »): how many, and how many of them could be done with a group.
+    const waiting = questsWaiting(g);
+    if (waiting.length && z.phase !== 'travel') {
+      const grp = waiting.filter((w) => w.def.group).length;
+      quest += `<div class="ob" style="padding-left:0;color:#c8ccd8">En attente : ${waiting.length} quête${waiting.length > 1 ? 's' : ''}${grp ? ` (dont ${grp} de groupe)` : ''} · Quêtes (L)</div>`;
+    }
+    // The next PvP step in view, as a red line: the « see it coming » hook (the pin on the outing bar pulses the same way).
+    const pj = z.track.findIndex((n, j) => j >= z.outing && n.kind === 'pvp' && !n.done && !n.failed && stepSeen(z, j));
+    const pn = pj < 0 ? null : z.track[pj];
+    if (pn?.pvp?.[0] && z.phase !== 'travel') {
+      const side = enemySideOf(g.content, pn.pvp[0]);
+      const d = pj - z.outing;
+      const who = `${pn.pvp.length > 1 ? 'Joueurs' : 'Un joueur'} ${deSide(side)}`;
+      quest += `<div class="ob pvpl" style="padding-left:0;color:${TONE.red}"><span class="pvpic pulse ${side}">${pvpIcon(side, 12)}</span> ${d <= 0 ? esc(`${pn.pvp.length > 1 ? 'Des joueurs' : 'Un joueur'} ${deSide(side)} attaque${pn.pvp.length > 1 ? 'nt' : ''}`) : esc(`${who} ${d === 1 ? 'à la prochaine étape' : `dans ${d} étapes`}`)}</div>`;
+    }
+    // How far from the inn, and the food and drink left (in red when there is none).
+    const far = distanceText(g);
+    const kit = supplyKinds(g).map((k) => `<span${p.supplies[k] ? '' : ' style="color:#ff7a6e"'}>${supplyImg(g, k, 10)} ${p.supplies[k]}</span>`).join(' · ');
+    T.style.width = '196px';
+    T.innerHTML =
+      `<div class="h" style="font-size:14px">Quêtes</div>` +
+      (z.phase === 'travel' && road
+        ? flightTrack(app, road)
+        : quest +
+          (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : '') +
+          (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
+      `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
+      factionTrack(app) +
+      (far ? `<div class="ob" style="padding-left:0">Éloignement : ${esc(far)}</div>` : '') +
+      // The stone is on its hour's cooldown (Classic's): the way home will be on foot.
+      (hearthLeftMs(g) > 0 ? `<div class="ob" style="padding-left:0;color:#8fd0ff">Pierre de foyer : ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min (retour à pied)</div>` : '') +
+      `<div class="ob tkit" style="padding-left:0">Provisions : ${kit}</div>` +
+      `<div class="ob" style="padding-left:0">${rateText(app)}</div>`;
+  };
+  // The box may not run down over the outing bar under it: first the quests not worked shrink to their titles, then they drop out from the last
+  // (« + n autres quêtes ») until it fits.
+  let cap = TRACKED_MAX;
+  paint(cap, false);
+  const trip = document.getElementById('trip');
+  const over = (): boolean => !!trip && !trip.hidden && T.offsetTop + T.offsetHeight > trip.offsetTop - 4;
+  if (over()) paint(cap, true);
+  while (cap > 1 && over()) paint(--cap, true);
 }
 
 /**

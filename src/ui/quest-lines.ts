@@ -102,7 +102,7 @@ export interface QuestLine {
  */
 export function planLines(g: Game, plan: QuestPlan, task: ZoneTask | null = null, full = false): QuestLine[] {
   if (!plan.goals.length) return [{ text: `Parler à ${plan.ender}`, met: full, where: '' }];
-  const t: ZoneTask = task && task.plan === plan ? task : { plan, got: plan.goals.map(() => 0), tries: 0, turns: 0, ready: false };
+  const t: ZoneTask = task && task.plan === plan ? task : { plan, zone: g.player.zone, got: plan.goals.map(() => 0), tries: 0, turns: 0, ready: false };
   return plan.goals.map((goal, i): QuestLine => {
     const need = goalNeed(goal);
     const met = full || (goal.kind !== 'bring' && lineMet(g, t, i));
@@ -122,7 +122,7 @@ export function planLines(g: Game, plan: QuestPlan, task: ZoneTask | null = null
 export function offerBlock(g: Game): string | null {
   const z = g.zone;
   if (g.mode !== 'zone' || z.phase !== 'event' || z.event?.kind !== 'offer') return null;
-  const plan = z.track[z.outing]?.plan;
+  const plan = z.event.plan;
   return plan ? takeBlock(g, plan.def) : null;
 }
 

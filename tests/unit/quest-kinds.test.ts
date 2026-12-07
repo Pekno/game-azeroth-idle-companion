@@ -43,8 +43,8 @@ describe('kill: the targets, their count', () => {
 
 describe('loot: the quest row of the real loot table, only while the quest is held', () => {
   it('Wolves Across the Border: the wolves drop Tough Wolf Meat into the bag until eight, it is handed in with the quest', () => {
-    const p = playQuest(CONTENT, ELWYNN, 33, { level: 8, until: (g) => !!g.zone.task && itemCount(g.player, 'item:750') >= 8 });
-    expect(p.g.zone.task).not.toBeNull();
+    const p = playQuest(CONTENT, ELWYNN, 33, { level: 8, until: (g) => g.zone.log.length > 0 && itemCount(g.player, 'item:750') >= 8 });
+    expect(p.g.zone.log).toHaveLength(1);
     expect(itemCount(p.g.player, 'item:750')).toBeGreaterThanOrEqual(8);
     expect(CONTENT.items['item:750'].kind).toBe('quest');
     // The fights were against the wolves of the line's list.
@@ -85,11 +85,11 @@ describe('bring: the item given at the start, handed to the ender', () => {
       before: (g) => void (held = itemCount(g.player, 'item:745')),
     });
     expect(held).toBe(0);
-    expect(p.events).toEqual(['quest', 'offer', 'deliver', 'turnin']);
+    expect(p.events).toEqual(['quest', 'offer', 'deliver', 'quest', 'turnin']);
     expect(itemCount(p.g.player, 'item:745')).toBe(1);
     expect(p.fights.filter((f) => f.obj !== null)).toEqual([]);
     expect(objectiveText(p.plan)).toBe('porter [Marshal McBride\'s Documents] à Marshal Dughan');
-    expect(objectiveLines(p.g, p.g.zone.task!)).toEqual(['Porter [Marshal McBride\'s Documents] à Marshal Dughan']);
+    expect(objectiveLines(p.g, p.g.zone.log[0])).toEqual(['Porter [Marshal McBride\'s Documents] à Marshal Dughan']);
     // The deliver event is the ender walking up: its own length.
     expect(E.deliver).toBe(1500);
     const done = playQuest(CONTENT, ELWYNN, 54, { level: 6 });
@@ -103,7 +103,7 @@ describe('bring: the item given at the start, handed to the ender', () => {
     expect(p.done).toBe(true);
     expect(p.plan.goals).toEqual([]);
     expect(objectiveText(p.plan)).toBe('parler à Marshal McBride');
-    expect(p.events).toEqual(['quest', 'offer', 'deliver', 'turnin']);
+    expect(p.events).toEqual(['quest', 'offer', 'deliver', 'quest', 'turnin']);
   });
 });
 
@@ -111,7 +111,7 @@ describe('explore: a place to discover', () => {
   it('The Fargodeep Mine: a walk event, « Découverte : … », then the turn-in', () => {
     const p = playQuest(CONTENT, ELWYNN, 62, { level: 7 });
     expect(p.done).toBe(true);
-    expect(p.events).toEqual(['quest', 'offer', 'explore', 'turnin']);
+    expect(p.events).toEqual(['quest', 'offer', 'explore', 'quest', 'turnin']);
     expect(p.chat).toContain('Découverte : Scout through the Fargodeep Mine');
     expect(E.explore).toBe(2000);
     expect(p.fights.filter((f) => f.obj !== null)).toEqual([]);
@@ -133,7 +133,7 @@ describe('escort: the escortee, two ambushes', () => {
 
 describe('gather and use: an object, one at a time', () => {
   it('Milly’s Harvest: the object is opened (a gather event each), its table gives the item into the bag, eight of them; the turn-in takes them', () => {
-    const p = playQuest(CONTENT, ELWYNN, 3904, { level: 6, until: (g) => !!g.zone.task && itemCount(g.player, 'item:11119') >= 8 });
+    const p = playQuest(CONTENT, ELWYNN, 3904, { level: 6, until: (g) => g.zone.log.length > 0 && itemCount(g.player, 'item:11119') >= 8 });
     expect(itemCount(p.g.player, 'item:11119')).toBeGreaterThanOrEqual(8);
     expect(p.events.filter((e) => e === 'gather').length).toBeGreaterThanOrEqual(8);
     // Nothing is fought but the owners’ ambushes (35 % of the gatherings).
@@ -147,7 +147,7 @@ describe('gather and use: an object, one at a time', () => {
   it('Marla’s Last Wish: an object to use once: a gather event, no item, the turn-in', () => {
     const p = playQuest(CONTENT, 'zone:85', 6395, { race: 'mort-vivant', level: 6 });
     expect(p.done).toBe(true);
-    expect(p.events).toEqual(['quest', 'offer', 'gather', 'turnin']);
+    expect(p.events).toEqual(['quest', 'offer', 'gather', 'quest', 'turnin']);
     expect(p.chat.some((l) => l.startsWith('Samuel\'s Remains Buried 1/1'))).toBe(true);
   });
 });
@@ -165,7 +165,7 @@ describe('bring from a vendor', () => {
     expect(gold - p.g.player.gold).toBe(5);
     expect(itemCount(p.g.player, 'item:159')).toBeGreaterThanOrEqual(1);
     expect(p.chat.some((l) => l.startsWith('Tu achètes (5 pc) Refreshing Spring Water'))).toBe(true);
-    expect(p.events).toEqual(['quest', 'offer', 'deliver', 'turnin']);
+    expect(p.events).toEqual(['quest', 'offer', 'deliver', 'quest', 'turnin']);
   });
 });
 

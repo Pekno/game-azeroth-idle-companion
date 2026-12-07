@@ -1,6 +1,6 @@
 import { zoneById } from '../content/index.ts';
 import type { MobDef, ZoneDef } from '../content/types.ts';
-import type { OutingNodeSave, OutingSave, OutingState, QuestPlanSave } from '../save/schema.ts';
+import type { OutingNodeSave, OutingSave, OutingState, QuestLogSave, QuestPlanSave } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { canPlay } from './hero.ts';
@@ -8,7 +8,7 @@ import { lootFromSave, lootSave, type LootPile } from './loot-window.ts';
 import { knownSpell } from './known.ts';
 import { petsOf } from './pet.ts';
 import { demonOf, postureChanged, postureDef, queuePostureCast, wantedPosture } from './posture.ts';
-import { questOfEntry } from './quests.ts';
+import { questById, questOfEntry, questZone } from './quests.ts';
 import { clamp } from './text.ts';
 import type { Mate } from './types.ts';
 import { planQuest, rezzer, type OutingNode, type QuestPlan, type ZoneState, type ZoneTask } from './zone.ts';
@@ -56,8 +56,10 @@ export function outingSave(g: Game): OutingSave {
     if (n.failed) s.failed = true;
     return s;
   });
-  const t = z.task;
-  const task = t ? { plan: planIndex(t.plan), got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) } : null;
+  // The log: every quest the hero holds, by its dump entry (a quest with none, a hand-made one, is not saved), and which is being worked.
+  const kept = z.log.filter((t) => t.plan.quest >= 1);
+  const log = kept.map((t): QuestLogSave => ({ quest: t.plan.quest, name: t.plan.name, got: [...t.got], tries: t.tries, turns: t.turns, ready: t.ready, ...(t.done ? { done: true as const } : {}) }));
+  const active = z.task ? kept.indexOf(z.task) : -1;
   const state = stateOf(z);
   const pile = state === 'loot' || state === 'fallen' || state === 'mourn' ? roadPile(g) : null;
   return {
@@ -65,7 +67,8 @@ export function outingSave(g: Game): OutingSave {
     plans: plans.map(planSave),
     track,
     at: z.outing,
-    task,
+    log,
+    ...(active >= 0 ? { active } : {}),
     state,
     // At a corpse, the time its loot window has been open (and the group stood there); fallen: the time waited (the held pile doesn't tick).
     t: state === 'road' ? 0 : state === 'loot' && pile ? pile.t : z.t,
@@ -99,7 +102,7 @@ const lifeRoster = (g: Game): Mate[] => {
 };
 
 /** The saved track in this zone, its monsters found again by id; null when one is gone (another world, the zone changed). */
-function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[]; task: ZoneTask | null } | null {
+function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[] } | null {
   const content = g.content;
   const mob = (id: string): MobDef | undefined => zd.mobs.find((m) => m.id === id);
   const plans: QuestPlan[] = [];
@@ -139,11 +142,30 @@ function trackOf(g: Game, zd: ZoneDef, s: OutingSave): { track: OutingNode[]; ta
     if (n.failed) node.failed = true;
     track.push(node);
   }
-  const t = s.task;
-  const task: ZoneTask | null = t && plans[t.plan] ? { plan: plans[t.plan], got: plans[t.plan].goals.map((_, i) => t.got[i] ?? 0), tries: t.tries, turns: t.turns ?? 0, ready: t.ready, ...(t.done ? { done: true } : {}) } : null;
-  // The quest in hand shares its counts with the player's (kept from one outing to the next).
-  if (task && task.plan.quest >= 0) g.player.questGot[task.plan.quest] = task.got;
-  return { track, task };
+  return { track };
+}
+
+/**
+ * The saved quest log, in the world again: each quest by its entry, in its own zone, when it is still the one of that name (one the world
+ * lost is dropped). Its counts are shared with the player's (kept from one outing to the next). A log never read with the outing's track: it
+ * outlives the zone's, a flight, a dungeon.
+ */
+function logOf(g: Game, s: OutingSave): { log: ZoneTask[]; active: ZoneTask | null } {
+  const log: ZoneTask[] = [];
+  let active: ZoneTask | null = null;
+  (s.log ?? []).forEach((e, k) => {
+    if (log.length >= CONFIG.zone.quest.logMax || log.some((t) => t.plan.quest === e.quest)) return;
+    const def = questById(g.content, `quest:${e.quest}`);
+    const zd = questZone(g.content, e.quest);
+    if (!def || !zd || def.name !== e.name) return;
+    const plan = planQuest(g, def, zd);
+    const got = plan.goals.map((_, i) => e.got[i] ?? 0);
+    g.player.questGot[e.quest] = got;
+    const t: ZoneTask = { plan, zone: zd.id, got, tries: e.tries, turns: e.turns ?? 0, ready: e.ready, ...(e.done ? { done: true } : {}) };
+    log.push(t);
+    if (s.active === k) active = t;
+  });
+  return { log, active };
 }
 
 /**
@@ -199,10 +221,15 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
       m.mana = CONFIG.zone.death.rezAt;
     }
   }
+  // The log comes back whatever the track did (the hero may be in another zone than the one the outing was rolled in).
+  const { log, active } = logOf(g, s);
+  z.log = log;
   if (read) {
     z.track = read.track;
+    // (A giver or an objective step of a quest in the log shares its plan, as before the reload.)
+    for (const n of z.track) if (n.plan) n.plan = log.find((t) => t.plan.quest === n.plan!.quest && n.plan!.quest >= 1)?.plan ?? n.plan;
     z.outing = clamp(Math.round(s.at), 0, read.track.length);
-    z.task = read.task;
+    z.task = active && active.zone === g.player.zone && !active.done ? active : null;
     z.hearth = s.hearth;
     z.walked = s.walked ?? 0;
   }

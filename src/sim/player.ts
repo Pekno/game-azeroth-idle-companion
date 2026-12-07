@@ -112,6 +112,7 @@ export function defaultSave(content: Content): SaveV4 {
     questsLater: [],
     questGot: {},
     questsGaveAt: {},
+    questChoice: {},
     outingSteps: CONFIG.zone.outing.nodes,
     supplies: { ...CONFIG.supplies.restock },
     restock: { ...CONFIG.supplies.restock },
@@ -551,6 +552,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     questsLater: [...(s.questsLater ?? [])],
     questGot: Object.fromEntries(Object.entries(s.questGot ?? {}).map(([k, v]) => [k, [...v]])),
     questsGaveAt: { ...(s.questsGaveAt ?? {}) },
+    questChoice: { ...(s.questChoice ?? {}) },
     outingSteps: s.outingSteps,
     // (A hand-made save may lack the potion's key, like a save from before it: none carried, the default restock; sanitizeV4 does as much for a loaded one.)
     supplies: { ...s.supplies, potion: s.supplies.potion ?? 0, mana: s.supplies.mana ?? 0 },
