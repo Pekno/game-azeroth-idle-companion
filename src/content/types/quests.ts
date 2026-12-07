@@ -1,3 +1,5 @@
+import type { Place, QuestAt } from './places.ts';
+
 /**
  * What a quest gives besides XP, money and reputation (from the dump: Classic's own rewards):
  * gear, a choice of gear, food and drink.
@@ -42,19 +44,19 @@ export interface QuestSummon {
  */
 export type QuestGoal =
   /** Kill `count` of `target` (ReqCreatureOrGOId > 0); `credit`: other creatures of the zone whose death counts too (KillCredit1/2). */
-  | { kind: 'kill'; target: string; count: number; credit?: string[]; summon?: QuestSummon }
+  | { kind: 'kill'; target: string; count: number; credit?: string[]; summon?: QuestSummon; at?: Place[] }
   /** Loot `count` of an item that zone creatures drop, each at its quest-row chance (0..1: the |ChanceOrQuestChance| of the real loot table, references resolved). */
-  | { kind: 'loot'; item: string; count: number; from: { mob: string; chance: number; summon?: QuestSummon }[] }
+  | { kind: 'loot'; item: string; count: number; from: { mob: string; chance: number; summon?: QuestSummon }[]; at?: Place[] }
   /** Gather `count` of an item from the loot of objects spawned in the zone. */
-  | { kind: 'gather'; item: string; count: number; from: { object: string; chance: number }[] }
+  | { kind: 'gather'; item: string; count: number; from: { object: string; chance: number }[]; at?: Place[] }
   /** Use `count` objects (ReqCreatureOrGOId < 0), or cast a spell (ReqSpellCast) on a creature or an object, or alone. */
-  | { kind: 'use'; count: number; object?: string; target?: string; summon?: QuestSummon }
+  | { kind: 'use'; count: number; object?: string; target?: string; summon?: QuestSummon; at?: Place[] }
   /** Bring `count` of an item: given at start (`given`), made by a spell from a given item (`made`), the reward of an earlier part of the chain (`chain`) or sold by a vendor (`vendor`, `price` copper a unit). */
   | { kind: 'bring'; item: string; count: number; via: 'given' | 'made' | 'chain' | 'vendor'; price?: number }
   /** Discover a place (areatrigger_involvedrelation): its name. */
-  | { kind: 'explore'; name: string }
+  | { kind: 'explore'; name: string; at?: Place[] }
   /** Escort a creature (`npc:<entry>`, a creature of the world) along its path. */
-  | { kind: 'escort'; npc: string }
+  | { kind: 'escort'; npc: string; at?: Place[] }
   /** Reach a standing with a faction of the world's `reputations` (RepObjectiveFaction / RepObjectiveValue, CONFIG.reputation's scale). */
   | { kind: 'standing'; faction: string; min: number };
 
@@ -120,4 +122,6 @@ export interface QuestDef {
   moneyMax?: number;
   /** The dump's ObjectiveText1-4, the non-empty ones. */
   lines?: string[];
+  /** Where it starts and ends (	ypes/places.ts). Optional until the import has run. */
+  at?: QuestAt;
 }

@@ -158,6 +158,13 @@ if (cmd === 'inspect') {
     writeFileSync(posix.join(diag, 'quests-excluded.txt'), `${lines.join('\n')}\n`);
     written.push(posix.join(diag, 'quests-excluded.txt'));
   }
+  // Where the quests happen: the counts, and every quest or objective with no position, with the reason.
+  if (report.places) {
+    writeFileSync(posix.join(diag, 'quest-places.txt'), `${report.places.summary.join('\n')}\n`);
+    writeFileSync(posix.join(diag, 'quest-places-missing.txt'), `${report.places.missing.join('\n')}\n`);
+    written.push(posix.join(diag, 'quest-places.txt'), posix.join(diag, 'quest-places-missing.txt'));
+    console.log(report.places.summary.join('\n'));
+  }
   if (art && report.worldMap?.mode === 'art') {
     // The fit, to check by eye: zone borders and spawn points over the picture.
     const img = checkImage(art, world.worldMap.rows, report.worldMap.dots);

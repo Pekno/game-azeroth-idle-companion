@@ -31,6 +31,7 @@ import type { Table, Value } from './sql.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
+import { planPlaces, type PlacesReport } from './places.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
 
 /*
@@ -181,6 +182,8 @@ export interface BuildReport {
   conditions: ConditionsReport;
   /** Classic's PvP section (pvp.ts): its counts and what was left out. */
   pvp?: PvpReport;
+  /** Where the quests happen (places.ts): the counts and the lists of what has no position. */
+  places?: PlacesReport;
   missingZones: number[];
   /** Faction templates treated as friendly (deduced from service NPCs, plus the config's). */
   friendlyFactions: number[];
@@ -374,6 +377,8 @@ export interface ImportClient {
   talentTables?: { talents: ClientTable; tabs: ClientTable; numTalents: ClientTable };
   /** The battlegrounds' client tables (pvp.ts). Absent, the world has no `pvp` section. */
   pvp?: PvpClient;
+  /** The client's tables for where things are (places.ts): the zones' picture boxes and the area triggers' positions. Absent, the world has no positions. */
+  places?: { uiMapAssignments: ClientTable; areaTriggers: ClientTable };
 }
 
 /** What the build is told besides the dump: the written boss lists (index.ts reads the folder) and how strict the bosses' check is. */
@@ -963,6 +968,8 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   const usedSkin = new Set<number>();
   const zoneName = (z: ZoneConfig) => (z.name?.trim() ? z.name.trim() : `Zone ${z.id}`);
   const zones: ZoneDef[] = [];
+  /** Each node of the world → every template entry merged into it (places.ts writes where it grows). */
+  const nodeEntries = new Map<string, number[]>();
   const qt = T('quest_template');
   /** A quest's zone: its ZoneOrSort, or the zone the config's questZones puts that subzone in (a starting valley's). */
   const questZoneOf = (r: Value[]): number => {
@@ -1389,6 +1396,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       const t = m.tpl;
       const node: NodeDef = { id: `node:${t.entry}@${zc.id}`, name: t.name, prof: t.prof, display: t.display, size: t.size, skill: t.skill, loot: `gobject:${t.loot}`, weight: Math.round(m.weight * 1000) / 1000 || 0.001, uses: t.uses };
       zone.nodes.push(node);
+      nodeEntries.set(node.id, m.entries);
       usedNodeLoot.add(t.loot);
       nodeLines.push({ entry: t.entry, name: t.name, prof: t.prof, skill: t.skill, weight: m.weight, uses: t.uses, loot: node.loot, points: m.points });
     }
@@ -2167,6 +2175,46 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       z.townRaces = { alliance: sorted(t?.alliance), horde: sorted(t?.horde) };
     }
     report.people = { skipped: tally.skipped, counted: tally.counted };
+  }
+  // Where the quests happen, the zones' service NPCs and nodes (places.ts): positions in yards, from the labelled spawn points.
+  if (client?.places) {
+    if (!cfg.positions) throw new Error('config.positions is missing: places.ts needs clusterRadius and maxClusters');
+    const goods = new Map<number, number[]>();
+    for (const name of ['npc_vendor', 'npc_vendor_template']) {
+      const t = T(name);
+      for (const r of t.rows) pushTo(goods, (name === 'npc_vendor' ? 1 : -1) * t.num(r, 'entry'), t.num(r, 'item'));
+    }
+    const supplyItem = (id: number): boolean => {
+      const row = itemRows.get(id);
+      return !!row && it.num(row, 'class') === 0 && !!SUPPLY_CATEGORY[it.num(row, 'spellcategory_1')];
+    };
+    report.places = planPlaces({
+      cfg: cfg.positions,
+      zones,
+      uiMapAssignments: client.places.uiMapAssignments,
+      areaTriggers: client.places.areaTriggers,
+      factions: client.factions,
+      T,
+      ct,
+      it,
+      got,
+      creatures: spawns,
+      objectSpawnsOf: (wanted) => {
+        const out: Spawn[] = [];
+        readSpawns(go, 'object', goSpawnEntries, goEventOnly, objectPools, out, (entries) => entries.some(([e]) => wanted.has(e)));
+        labelByNeighbours(out, out.length ? seeds() : [], cfg, { neighbours: 0, unlabeled: 0 }, () => null);
+        return out;
+      },
+      nodeEntries,
+      seasonal: new Set([...seasonal, ...neverMet]),
+      nameOf: (e) => (creatureNames.get(e) ?? (templates.has(e) ? ct.str(templates.get(e)!, 'Name') : '')).trim(),
+      sellsSupplies: (e) => {
+        const row = templates.get(e);
+        if (!row) return false;
+        const tpl = ct.num(row, 'VendorTemplateId');
+        return [...(goods.get(e) ?? []), ...(tpl ? (goods.get(-tpl) ?? []) : [])].some(supplyItem);
+      },
+    });
   }
   // The spells, the creatures' combat sheets, the class spells and the level tables.
   const combat = buildCombat({

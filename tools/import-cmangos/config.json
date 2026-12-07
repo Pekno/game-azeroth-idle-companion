@@ -117,6 +117,7 @@
   "refRespawnSec": 300,
   "label": { "k": 7, "radius": 700, "anchorReach": 1200 },
   "strayGap": 10,
+  "positions": { "//": "Where the quests happen (places.ts): spawn points within clusterRadius yards of a cluster centre join it (a pack stands within about 40 yards, a quest hub within 60); an objective keeps at most maxClusters clusters (past it the radius grows by half until it fits: the sim walks to a place, never to a spawn point).", "clusterRadius": 50, "maxClusters": 20 },
   "worldMap": { "cols": 160, "rows": 100, "radius": 220 },
   "worldMapArt": { "id": "worldMap", "root": "local/client", "cols": 300, "rows": 200, "radius": 300, "bounds": {} },
   "professions": {

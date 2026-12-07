@@ -265,6 +265,12 @@ export interface ImportConfig {
    * labeled to the wrong zone) and is left out of the zone's monsters; a quest can still ask for it. Absent: none.
    */
   strayGap?: number;
+  /**
+   * Where the quests happen (places.ts, issue #284): clusterRadius yards, the size of a camp (a pack stands within about 40 yards, a quest hub within
+   * 60), is how far a spawn point may lie from a cluster's centre to join it; maxClusters is the most clusters one objective keeps (a monster spread
+   * over a whole zone is one list of that many wide spots, not 400 points: the sim walks to a place, never to a spawn point). Absent: the build writes no positions.
+   */
+  positions?: { clusterRadius: number; maxClusters: number };
   /** World map grid, both continents side by side (when worldMapArt is null or can't be used). */
   worldMap: { cols: number; rows: number; radius: number };
   /**
