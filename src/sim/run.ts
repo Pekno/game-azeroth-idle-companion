@@ -23,6 +23,7 @@ import { layoutOf, type MapLayout, type RouteNode, type Spot } from './map.ts';
 import { learnFromBoss, mateMastery } from './mastery.ts';
 import { know, newMember, strangerLevel } from './members.ts';
 import { mountK } from './mount.ts';
+import { petGainXP } from './hunter-pet.ts';
 import { ME, addBag, addLoot, bagPut, gainXP, mateGot, usable, dressCommission, wearWaiting } from './player.ts';
 import { isHeroPet, matePostureCast, ofOwner, petHeal, petsOf, petsSet, revivePet } from './pet.ts';
 import { castCostPct, heroMate, nextUtility, UTILITIES, type UtilityPick } from './uses.ts';
@@ -1233,6 +1234,7 @@ function win(g: Game): void {
   const xp = r.raid ? 0 : killXp(p.level);
   r.xp += xp;
   gainXP(g, xp, xp ? `+${thousands(xp)} XP${top ? ` (moitié : gris pour ${top.name})` : ''}.` : undefined, 'faint');
+  petGainXP(g, xp);
   if (!r.raid) sharedXp(g, group, killXp);
   // The dump's reputation for what fell (creature_onkill_reputation), the hero's alone: the node's creatures, and a leeroy's extra pack.
   killsRep(g, [...(f.encounter ? f.encounter.nodes.flatMap((nd) => fallen(nd)) : fallen(n, f.taken)), ...(f.inc === 'leeroy' ? fallen(r.map.route[r.i + 1], f.takenNext) : []), ...patrol.mobs]);

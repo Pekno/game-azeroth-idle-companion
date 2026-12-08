@@ -22,6 +22,7 @@ import { lootRound } from '../loot-conditions.ts';
 import { openLoot } from '../loot-window.ts';
 import { know } from '../members.ts';
 import { gainXP } from '../player.ts';
+import { petGainXP } from '../hunter-pet.ts';
 import { isHeroPet, ofOwner, petsSet } from '../pet.ts';
 import { stonePockets } from '../stones.ts';
 import { isRareRank, rareKilled, rareUp } from '../rares.ts';
@@ -592,6 +593,7 @@ export function fightEnd(g: Game): void {
   const what = f.elite ? `${f.name} tombe !` : `${f.mobs > 1 ? `${f.mobs} × ${f.name} vaincus` : `${f.name} meurt`}.`;
   const halved = top ? ` (moitié : gris pour ${top.name})` : '';
   gainXP(g, xp, `${what} ${xp ? `+${thousands(xp)} XP${halved}` : capped && rep ? `+${thousands(rep)} réputation` : down ? 'Tu étais mort : aucune XP' : 'Aucune XP'}.`);
+  petGainXP(g, xp);
   // A member standing at the kill earns it at their level (gray to them: nothing).
   sharedXp(g, standing, killXp);
   const pickup: Pickup = [];

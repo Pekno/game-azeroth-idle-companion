@@ -12,6 +12,8 @@ export const pet = {
    * (Spell.dbc 1515); the world's dump has no row for it (a test checks that, and compares the length if a later import adds it): to check in the dump.
    */
   tame: { ms: 20_000 }, reviveHp: 30,
+  /** CMaNGOS's PET_XP_FACTOR: a tamed pet's level costs this share of the genre's XP for that level (Pet::GetXPForPetLevel); to check in the dump. */
+  xpFactor: 0.05,
   life: 1,
   demonTanks: ['npc:1860'] as readonly string[],
 } as const;

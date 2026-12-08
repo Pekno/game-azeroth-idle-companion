@@ -7,8 +7,11 @@ import { petUnit } from '../../src/sim/combat/stats.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { replay } from '../../src/sim/headless.ts';
-import { TAME_SPELL, familyOf, heroBeast, newFamilyHere, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
+import { replay, simulate } from '../../src/sim/headless.ts';
+import { OFFLINE_PILOT, catchUp } from '../../src/sim/offline.ts';
+import { gainXP } from '../../src/sim/player.ts';
+import { xpToLevel } from '../../src/sim/scale.ts';
+import { TAME_SPELL, petGainXP, familyOf, heroBeast, newFamilyHere, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
 import { newMember } from '../../src/sim/members.ts';
 import { creatureOf, petOf, petsOf } from '../../src/sim/pet.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -190,5 +193,64 @@ describe('the new-family marker', () => {
     // No family is new once every one on offer is the active one.
     const only = list.filter((c) => c.tame!.family === a.tame!.family);
     expect(only.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the pet’s XP', () => {
+  const zone = CONTENT.zones.find((z) => z.id === 'zone:12') ?? CONTENT.zones.find((z) => zoneTameables(CONTENT, z.id, 20).length > 0)!;
+  const zoneLevel = Math.round((Math.min(...zone.mobs.map((m) => m.level[0])) + Math.max(...zone.mobs.map((m) => m.level[1]))) / 2);
+  // A hero at `level` (the zone's own when 0: a grey zone gives no XP) with a tamed pet at `petLevel`.
+  const tamed = (level: number, petLevel: number): Game => {
+    const lvl = level || Math.max(12, zoneLevel);
+    return hunter(lvl, 'nain', { zone: zone.id, hunterPet: { creature: zoneTameables(CONTENT, zone.id, 60)[0].id, level: petLevel || lvl - 6, xp: 0 } });
+  };
+
+  it('a kill gives the pet the kill’s XP, and a level costs 5 % of the genre’s', () => {
+    const g = tamed(30, 12);
+    const need = CONFIG.pet.xpFactor * xpToLevel(12);
+    expect(CONFIG.pet.xpFactor).toBe(0.05);
+    petGainXP(g, need / 2);
+    expect(g.player.hunterPet!.level).toBe(12);
+    expect(g.player.hunterPet!.xp).toBeCloseTo(0.5, 5);
+    petGainXP(g, need / 2 + 1);
+    expect(g.player.hunterPet!.level).toBe(13);
+    expect(g.takeEvents().filter((e) => e.type === 'petLevel')).toEqual([{ type: 'petLevel', level: 13 }]);
+  });
+
+  it('a real kill feeds it, a quest’s XP does not', () => {
+    const g = tamed(0, 0);
+    const start = g.player.hunterPet!.level;
+    simulate(g, 600_000, OFFLINE_PILOT);
+    expect(g.player.hunterPet!.xp > 0 || g.player.hunterPet!.level > start).toBe(true);
+    const h = tamed(30, 12);
+    gainXP(h, 100_000);
+    expect(h.player.hunterPet).toMatchObject({ level: 12, xp: 0 });
+  });
+
+  it('stops at the hero’s level, keeping nothing', () => {
+    const g = tamed(14, 12);
+    petGainXP(g, 1e9);
+    expect(g.player.hunterPet).toMatchObject({ level: 14, xp: 0 });
+  });
+
+  it('the race beast has none', () => {
+    const g = hunter(20);
+    petGainXP(g, 1e6);
+    expect(g.player.hunterPet).toBeNull();
+  });
+
+  it('a catch-up raises the pet as far as the same time played live, within a level', () => {
+    const hours = 2 * 3_600_000;
+    const live = tamed(0, 0);
+    simulate(live, hours, OFFLINE_PILOT);
+    const away = tamed(0, 0);
+    const r = catchUp(away, hours);
+    expect(r).not.toBeNull();
+    const a = live.player.hunterPet!.level;
+    const b = away.player.hunterPet!.level;
+    const start = away.player.hunterPet!.level < 0 ? 0 : Math.max(12, zoneLevel) - 6;
+    expect(b).toBeGreaterThan(start);
+    expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
+    expect(r!.pet).toEqual({ from: start, to: b });
   });
 });
