@@ -63,7 +63,7 @@ describe("the hunter's pet", () => {
     g.takeEvents();
     gainXP(g, xpToLevel(9) * 1.1);
     expect(g.player.level).toBe(10);
-    expect(said(g)).toContain('Tu apprivoises Ice Claw Bear : il se bat désormais à tes côtés.');
+    expect(said(g)).toContain('Tu apprivoises Ice Claw Bear : il se bat désormais à tes côtés. Ouvre « Familier » (clic sur son cadre) pour en apprivoiser un autre.');
     expect(petOf(g)).not.toBeNull();
   });
 
