@@ -31,7 +31,7 @@ export type AchTab = 'ach' | 'stats';
 /** What its left panel shows: the summary, a category, or one of exploration's continents (« Exploration » opens the first). */
 export type AchView = 'sum' | 'general' | 'quests' | 'ek' | 'kalimdor' | 'dungeons' | 'reputation' | 'pvp';
 /** The windows: the micro menu's (and the bag strip's), the Aventure window (A, the outing bar), the Fabrication window (T, the minimap's profession buttons). */
-export type WinId = 'wChar' | 'wQuest' | 'wGuild' | 'wLfg' | 'wBag' | 'wMap' | 'wAch' | 'wAdv' | 'wSpell' | 'wTalent' | 'wTrade' | 'wHelp';
+export type WinId = 'wChar' | 'wQuest' | 'wGuild' | 'wLfg' | 'wBag' | 'wMap' | 'wAch' | 'wAdv' | 'wSpell' | 'wTalent' | 'wTrade' | 'wHelp' | 'wPet';
 
 /** The Town window's tabs: the innkeeper, the blacksmith, the goods vendor (« Fournitures »: the bags), the guild registrar (« Registre »), the faction's emissary, the stables, the class trainer, the professions'. */
 export type TownTab = TownPage;
@@ -130,6 +130,8 @@ export interface UiState {
   tradeCrafter: string | null;
   /** « Plans à confier »: the member picked for a bag cell's recipe item. */
   giveTo: Record<number, string>;
+  /** The « Familier » window's picked row: a tameable creature's id, or the active pet. */
+  petSel: string | null;
   tradeSel: string | null;
   tradeFilter: 'all' | Category;
   tradeMakeable: boolean;
