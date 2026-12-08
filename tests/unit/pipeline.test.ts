@@ -205,6 +205,9 @@ describe('the pipeline: the personas and their brief', () => {
     expect(personaOf('refine', [])).toMatchObject({ agent: 'game-designer', model: 'sonnet', kind: 'spec' });
     expect(personaOf('plan', [])).toMatchObject({ agent: 'planner', model: 'opus', kind: 'plan' });
     expect(personaOf('plan', ['bug'])?.agent).toBe('planner');
+    // A wide feature's plan needs the room to read before it writes (#225 ran out of 40 turns twice), and the planner is told to write early.
+    expect(personaOf('plan', [])?.turns).toBe(80);
+    expect(readFileSync(join(import.meta.dirname, '..', '..', '.claude', 'agents', 'planner.md'), 'utf8')).toContain('write the plan as soon as you know its steps');
     expect(personaOf('refine', [FABLE_LABEL])?.model).toBe('claude-fable-5-2');
     expect(personaOf('plan', [FABLE_LABEL])?.model).toBe('claude-fable-5-2');
     // A bug is refined by QA, and QA tests what was built; both on Sonnet.
