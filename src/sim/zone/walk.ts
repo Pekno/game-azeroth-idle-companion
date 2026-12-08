@@ -1,6 +1,7 @@
 import type { Landmark, MobDef, Place, QuestGoal, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
+import { startZoneFor } from '../../content/index.ts';
 import { factionOf } from '../hero.ts';
 import { mealKinds, restock } from '../road.ts';
 import { Rng } from '../rng.ts';
@@ -57,7 +58,10 @@ function nearestMark(list: readonly Landmark[], from: Pt | null): Landmark | nul
  * Where the hero's trips home end in a zone: the nearest inn their side may use, else the nearest flight master, else the nearest graveyard, else the middle
  * of the zone's picture (a zone with none of them: the importer's counts say which). `from` null: the first of the list (a hero arriving).
  */
-export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): { at: Pt; src: 'inn' | 'flight' | 'graveyard' | 'centre'; name: string } {
+export function homeSpot(g: Game, from: Pt | null = null, zd: ZoneDef = g.zoneDef()): { at: Pt; src: 'start' | 'inn' | 'flight' | 'graveyard' | 'centre'; name: string } {
+  // A new hero's home is where its race starts, in its starting zone, until it first stands at an inn (`standAt`): Classic binds the Hearthstone to the starting location.
+  const bind = g.player.startBind;
+  if (bind && zd.id === g.player.zone && zd.id === startZoneFor(g.content, g.hero.race.id)) return { at: [bind[0], bind[1]], src: 'start', name: zd.name };
   const pl = zd.places;
   const ok = usable(g);
   for (const [src, list] of [['inn', pl?.inns], ['flight', pl?.flights], ['graveyard', pl?.graveyards]] as const) {
@@ -79,10 +83,14 @@ export function graveyardSpot(g: Game, from: Pt, zd: ZoneDef = g.zoneDef()): Pt 
   return m ? [m.at[0], m.at[1]] : homeSpot(g, from, zd).at;
 }
 
-/** Where the group stands: `ZoneState.at`, put at the zone's inn or flight master when it has none yet or belongs to another zone (an old save, a new zone). */
+/**
+ * Where the group stands: `ZoneState.at`, put at the hero's home when it has none yet or belongs to another zone: a new hero's starting spot (`startBind`), else the
+ * zone's inn or flight master (an old save, a zone entered). A zone other than the starting one ends the starting home.
+ */
 export function heroAt(g: Game): Pt {
   const z = g.zone;
   if (!z.at || z.atZone !== g.player.zone) {
+    if (g.player.startBind && g.player.zone !== startZoneFor(g.content, g.hero.race.id)) g.player.startBind = null;
     z.at = homeSpot(g).at;
     z.atZone = g.player.zone;
   }
@@ -93,6 +101,11 @@ export function heroAt(g: Game): Pt {
 export function standAt(g: Game, at: Pt): void {
   g.zone.at = [at[0], at[1]];
   g.zone.atZone = g.player.zone;
+  // The first time the hero stands at an inn of its side, it binds there (Classic's innkeeper): the starting spot is its home no more.
+  if (g.player.startBind && (g.zoneDef().places?.inns ?? []).some((i) => usable(g)(i) && dist(at, i.at) <= W.hubRadius)) {
+    g.player.startBind = null;
+    g.touch('save');
+  }
 }
 
 /**

@@ -266,7 +266,8 @@ describe('the validation', () => {
       const g = zs[0].quests.flatMap((q) => q.goals ?? []).find((x) => x.kind === 'kill' && (x as { at?: Place[] }).at) as { at: Place[] };
       g.at[0].zone = zs[1].id;
     })[0]).toMatch(/an objective is done in its own zone/);
-    expect(broken((zs) => delete zs[3].extent)[0]).toMatch(/zones\[3\]\.extent: expected \{ map: 0 \| 1, box/);
+    // (The race that starts in that zone also loses its start spot's extent: the zone's own message is among the errors.)
+    expect(broken((zs) => delete zs[3].extent).join('\n')).toMatch(/zones\[3\]\.extent: expected \{ map: 0 \| 1, box/);
   });
 
   it('allows a tolerance of a yard past the box, never more', () => {

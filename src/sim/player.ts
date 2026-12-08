@@ -1,6 +1,6 @@
 import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
-import { startZoneFor, zoneById } from '../content/index.ts';
+import { startAtFor, startZoneFor, zoneById } from '../content/index.ts';
 import { PROFESSIONS, STAT_KEYS, TOTEM_ELEMENTS, type Content, type CraftSkillId } from '../content/types.ts';
 import type { SaveV4 } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
@@ -183,6 +183,8 @@ export const newSave = (content: Content, { role, ...hero }: HeroChoice): SaveV4
   ...hero,
   ...(role ? { role } : {}),
   zone: startZoneFor(content, hero.race),
+  // A new hero stands where its race starts (the dump's playercreateinfo), and that is its home until it first reaches an inn.
+  ...(startAtFor(content, hero.race, hero.cls) ? { startBind: [...startAtFor(content, hero.race, hero.cls)!] as [number, number] } : {}),
   // A new hero knows what the class starts with; the rest is for the trainer.
   spells: [...(content.classSpells[hero.cls]?.start ?? [])],
 });
@@ -605,6 +607,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     spellCds: savedCds(content, s.spellCds),
     potionCd: Math.max(0, Math.round(s.potionCd ?? 0)),
     hearthCd: Math.max(0, Math.round(s.hearthCd ?? 0)),
+    startBind: s.startBind ? [s.startBind[0], s.startBind[1]] : null,
     // The timed buffs and their rule (a hand-made save may lack them; sanitizeV4 checks a loaded one's): only the world's auras stay.
     buffs: (s.buffs ?? []).filter((b) => buffItemOfAura(content, b.spell)).map((b) => ({ spell: b.spell, left: Math.max(1, Math.round(b.left)) })),
     autoBuffs: s.autoBuffs !== false,

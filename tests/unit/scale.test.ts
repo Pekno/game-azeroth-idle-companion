@@ -270,7 +270,8 @@ describe('items', () => {
 
 /** Hits dealt by the hero and blows taken, from the records of a real zone fight at that level (the engine's, on the screen's ring). */
 function realBlows(cls: string, level: number): { hits: number[]; taken: number[] } {
-  const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls }), level };
+  // (A hero of level 10 or 40 is no new hero: it plays from the zone's inn, not from the valley's starting spot where only level 1 monsters stand, #285, 2026-12-08.)
+  const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls }), startBind: null, level };
   const g = new Game({ content: CONTENT, seed: 5, save, combatLog: true });
   g.settings.invitePolicy = 'none';
   const hits: number[] = [];

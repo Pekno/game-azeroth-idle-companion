@@ -306,6 +306,12 @@ export interface SaveV4 {
    */
   hearthCd: number;
   /**
+   * Where a new hero stands, `[x, y]` in yards, until it first stands at an inn: its race's starting spot (`hero.startAt`), which is also its home (Classic binds a
+   * character's Hearthstone to its starting location). Written by `newSave`, cleared at the first inn or in another zone (sim/zone/walk.ts), added to v4 without a
+   * version bump (2026-12-08). sanitizeV4 keeps a pair of finite numbers within 20,000 yards, whole; missing: none (an old save: the inn).
+   */
+  startBind?: [number, number] | null;
+  /**
    * The timed buffs on the hero (sim/buffs.ts), the aura spell of each consumable used and the game ms it has left (Player.buffs, ticked down by
    * Game.step), added to v4 without a version bump (2026-11-09). sanitizeV4 keeps up to 16 entries of a whole spell id with 1 ms to 4 h left;
    * createPlayer drops the ones whose aura is not a buff of the world. Missing: none.

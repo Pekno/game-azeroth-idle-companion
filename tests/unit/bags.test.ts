@@ -520,7 +520,8 @@ describe('the night buys a bigger bag by itself (issue #27)', () => {
   });
 
   it('replays exactly: a night’s purchase is the same in the live game and in its replay', () => {
-    const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), gold: 300_000, settings: { ...defaultSave(CONTENT).settings, innShop: false } };
+    // (The hero starts at the inn: this test plays the first outings of the zone from there, not from the starting valley's spot of a hero made now, whose first quests and first nights come in another order, #285, 2026-12-08.)
+    const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Guerrier' }), startBind: null, gold: 300_000, settings: { ...defaultSave(CONTENT).settings, innShop: false } };
     const live = new Game({ content: CONTENT, seed: 33, save });
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     // (Issue #10: a fleer is off screen for 7 s of its run, so the first night, and the bag bought in it, comes later than in 30 min.)
