@@ -128,6 +128,14 @@ describe('the combat log in words', () => {
     expect(spellName(CONTENT, undefined)).toBe('');
   });
 
+  it('names a hunter pet family line by its French name', () => {
+    const hp = CONTENT.hunterPets!;
+    const line = Object.values(hp.families).flatMap((f) => f.lines).find((l) => l.line === 'Screech')!;
+    const spell = CONTENT.spells[line.ranks[0].id];
+    expect(line.fr).not.toBe('Screech');
+    expect(spellName(CONTENT, spell)).toBe(line.fr);
+  });
+
   it('says a spent Fear Ward: the fear it absorbed, on whom', () => {
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'm:Bouclidur', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur sur Bouclidur.', tone: 'aura' });
     expect(say({ kind: 'ward', by: 'm:Lumina', to: 'hero', spell: 6346, school: 'holy' })).toEqual({ text: 'Gardien de peur absorbe la peur.', tone: 'aura' });
