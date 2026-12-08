@@ -155,6 +155,14 @@ describe('the tame command', () => {
     g.zone.phase = 'wait';
     const far = Object.values(CONTENT.creatures).find((c) => c.tame && !zoneTameables(CONTENT, g.player.zone, 12).some((t) => t.id === c.id))!;
     expect(tameBlock(g, far.id)).toMatch(/pas apprivoisable/);
+    // A creature the zone lists, but only above the hero's level.
+    const zid = CONTENT.zones.find((z) => zoneTameables(CONTENT, z.id, 12).length > 0 && zoneTameables(CONTENT, z.id, 60).length > zoneTameables(CONTENT, z.id, 12).length)!.id;
+    const hi = hunter(12, 'nain', { zone: zid });
+    for (let i = 0; i < 3000 && hi.zone.phase !== 'wait'; i++) hi.step(CONFIG.tickMs);
+    const low = new Set(zoneTameables(CONTENT, zid, 12).map((t) => t.id));
+    const above = zoneTameables(CONTENT, zid, 60).find((t) => !low.has(t.id))!;
+    expect(tameBlock(hi, above.id)).toMatch(/pas apprivoisable/);
+    expect(tameBlock(hi, [...low][0])).toBeNull();
     g.player.level = 9;
     expect(tameBlock(g, id)).toMatch(/niveau 10/);
     g.player.level = 12;
@@ -170,6 +178,7 @@ describe('the tame command', () => {
     const a = replay(init, journal, 3000 + CONFIG.pet.tame.ms / CONFIG.tickMs);
     const b = replay(init, journal, 3000 + CONFIG.pet.tame.ms / CONFIG.tickMs);
     expect(base.player.hunterPet).toBeNull();
+    expect(a.player.hunterPet).toMatchObject({ creature: id });
     expect(a.player.hunterPet).toEqual(b.player.hunterPet);
   });
 
@@ -193,6 +202,13 @@ describe('the new-family marker', () => {
     // No family is new once every one on offer is the active one.
     const only = list.filter((c) => c.tame!.family === a.tame!.family);
     expect(only.length).toBeGreaterThan(0);
+    // A zone with one family on offer, which is the active pet's: nothing is new.
+    const zone = CONTENT.zones.find((z) => new Set(zoneTameables(CONTENT, z.id, 60).map((c) => c.tame!.family)).size === 1)!;
+    expect(zone).toBeTruthy();
+    const mono = zoneTameables(CONTENT, zone.id, 60)[0];
+    const lvl = Math.max(10, Math.max(...zone.mobs.map((m) => m.level[0])));
+    expect(newFamilyHere(hunter(lvl, 'orc', { zone: zone.id, hunterPet: { creature: mono.id, level: 10, xp: 0 } }))).toBe(false);
+    expect(newFamilyHere(hunter(lvl, 'orc', { zone: zone.id, hunterPet: { creature: catId(), level: 10, xp: 0 } }))).toBe(familyOf(CONTENT, catId())!.name !== familyOf(CONTENT, mono.id)!.name);
   });
 });
 

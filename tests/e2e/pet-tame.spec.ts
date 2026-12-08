@@ -41,8 +41,19 @@ test('a hunter tames a creature of the zone from the Familier window, and the zo
   const name = (await page.locator('#wPet .ppname').textContent())!;
   // Between two fights: the button works once the group is not fighting.
   await setSpeed(page, 1);
-  await page.waitForFunction(() => ['wait', 'come'].includes((window as any).__ga.game.zone.phase), undefined, { polling: 16, timeout: 120_000 });
-  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+  // The check and the freeze are one task, so the phase cannot turn to a fight in between (« come » refuses the tame as a fight does).
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const t = setInterval(() => {
+          const ga = (window as any).__ga;
+          if (ga.game.zone.phase !== 'wait') return;
+          ga.setSpeed(0);
+          clearInterval(t);
+          resolve();
+        }, 0);
+      }),
+  );
   const btn = page.locator('#wPet .qpb[data-act="petTame"]');
   await btn.click();
   await expect(page.locator('#wPet .ppwhy')).toContainText('Apprivoisement en cours');
