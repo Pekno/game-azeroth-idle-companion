@@ -105,6 +105,9 @@ export const zoneById = (content: Content, id: string): ZoneDef | undefined => c
 /** Where a new hero of that race starts (the validation gives every race one). */
 export const startZoneFor = (content: Content, race: string): string => content.hero.startZone[race];
 
+/** Where a new hero of this race and class stands: the dump's starting spot, or null in a world with no positions. */
+export const startAtFor = (content: Content, race: string, cls: string): [number, number] | null => content.hero.startAtClass?.[race]?.[cls] ?? content.hero.startAt?.[race] ?? null;
+
 /** The zone's inn, as it reads after « à » (« l’auberge du Moulin »). */
 export const innOf = (zone: ZoneDef): string => zone.inn ?? 'l’auberge';
 

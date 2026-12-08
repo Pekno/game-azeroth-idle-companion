@@ -12,6 +12,8 @@ import { cloneContent, saveWith } from './content.ts';
  */
 function strip(): Content {
   const c = cloneContent();
+  delete c.hero.startAt;
+  delete c.hero.startAtClass;
   for (const z of c.zones) {
     delete z.extent;
     delete z.places;

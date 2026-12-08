@@ -58,4 +58,11 @@ export interface HeroStart {
   startLevel?: number;
   /** Zone id where each race starts, for every race. */
   startZone: Record<string, string>;
+  /**
+   * Where each race stands the first time it enters the world, `[x, y]` in yards (x north, y west; the dump's `playercreateinfo`, docs/content/quest-places.md): its starting
+   * valley's own spot, inside `startZone`'s extent, not the zone's inn. Missing in a world with no positions.
+   */
+  startAt?: Record<string, [number, number]>;
+  /** The classes whose spot differs from their race's, race id → class id → `[x, y]` (empty in Classic: every class of a race starts together). */
+  startAtClass?: Record<string, Record<string, [number, number]>>;
 }

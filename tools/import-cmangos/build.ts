@@ -32,6 +32,7 @@ import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
 import { planPlaces, type PlacesReport } from './places.ts';
+import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
 
 /*
@@ -58,7 +59,7 @@ export const TABLES = [
   'quest_poi', 'quest_poi_points', 'game_graveyard_zone', 'world_safe_locs', 'game_tele',
   'locales_creature', 'locales_item', 'locales_quest', 'locales_gameobject',
   'instance_template', 'areatrigger_teleport', 'conditions', 'spell_template', 'item_enchantment_template',
-  'spell_chain', 'spell_bonus_data', 'spell_threat', 'spell_affect', 'spell_cone', 'spell_scripts', 'spell_script_target', 'spell_proc_event', 'spell_proc_item_enchant', 'spell_pet_auras', 'npc_trainer_template', 'playercreateinfo_spell', 'player_classlevelstats',
+  'spell_chain', 'spell_bonus_data', 'spell_threat', 'spell_affect', 'spell_cone', 'spell_scripts', 'spell_script_target', 'spell_proc_event', 'spell_proc_item_enchant', 'spell_pet_auras', 'npc_trainer_template', 'playercreateinfo_spell', 'playercreateinfo', 'player_classlevelstats',
   'player_levelstats', 'pet_levelstats', 'creature_template_spells', 'creature_spell_list', 'creature_spell_list_entry',
   'creature_spell_targeting', 'creature_ai_scripts', 'item_loot_template', 'disenchant_loot_template', 'creature_onkill_reputation', 'creature_immunities', 'dbscripts_on_gossip', 'dbscripts_on_quest_end', 'dbscripts_on_quest_start', 'gossip_menu_option',
   // The quests' objectives (quests.ts): who ends them, the places to find, the creatures with a path, the scripts that finish an event, the odd places an item is found.
@@ -2297,9 +2298,12 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   for (const [id, d] of [...(craft?.disenchantEntries ?? [])].sort((a, b) => a[0] - b[0])) disenchant[`item:${id}`] = { table: `disenchant:${d.entry}`, skill: d.skill };
   const openables: World['openables'] = {};
   for (const e of [...(craft?.openEntries.keys() ?? [])].sort((a, b) => a - b)) openables[`item:${e}`] = `item:${e}`;
+  // Where each race starts (starts.ts): the dump's playercreateinfo, once the zones have their extents (a build with no client export has none: no start spot).
+  const starts = zones.some((z) => z.extent) ? planStarts({ table: T('playercreateinfo'), raceIds: cfg.raceIds, classes: cfg.classes, startZone, zones }) : null;
+  if (starts?.problems.length) throw new Error(starts.problems.join('\n'));
   // Every section, empty ones included (a dump without a raid instance has `raids: []`).
   const world: World = {
-    hero: cfg.startLevel ? { startZone, startLevel: cfg.startLevel } : { startZone },
+    hero: { startZone, ...(cfg.startLevel ? { startLevel: cfg.startLevel } : {}), ...(starts ? { startAt: starts.startAt, ...(Object.keys(starts.startAtClass).length ? { startAtClass: starts.startAtClass } : {}) } : {}) },
     startOutfits: Object.fromEntries(Object.entries(outfits.byPair).map(([race, by]) => [race, Object.fromEntries(Object.entries(by).map(([cls, ids]) => [cls, ids.map((e) => `item:${e}`)]))])),
     zones,
     lootTables,

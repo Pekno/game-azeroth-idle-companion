@@ -1,6 +1,6 @@
 import { DOLL_SLOTS } from '../../sim/types.ts';
 import { isObj, isStr, isNum, isStrList } from './context.ts';
-import type { Obj, Validator } from './context.ts';
+import type { Ctx, Obj, Validator } from './context.ts';
 
 export const factions: Validator = (ctx) => {
   const { err, p } = ctx;
@@ -124,6 +124,46 @@ export const heroStart: Validator = (ctx) => {
       }
       // Every race starts somewhere.
       for (const race of raceIds) if (!(race in h.startZone)) err(`hero.startZone.${race}`, 'missing: every race needs a start zone');
+      startSpots(ctx, h);
     }
   }
 };
+
+/**
+ * Where each race starts (`hero.startAt`, the dump's playercreateinfo): in a world with positions a race may have a spot, inside its start zone's extent, and a
+ * class's own spot (`startAtClass`) is too; a world with no positions has none.
+ */
+function startSpots(ctx: Ctx, h: Obj): void {
+  const { err, p, raceIds, classIds } = ctx;
+  const zones = Array.isArray(p.zones) ? p.zones.filter(isObj) : [];
+  const placed = zones.some((z) => z.extent !== undefined);
+  if (!placed) {
+    if (h.startAt !== undefined || h.startAtClass !== undefined) err('hero.startAt', 'a world with no zone extent has no start spots');
+    return;
+  }
+  const inside = (path: string, race: string, v: unknown): void => {
+    if (!Array.isArray(v) || v.length !== 2 || !v.every(isNum)) return err(path, 'expected [x, y]');
+    const zone = zones.find((z) => z.id === (h.startZone as Obj)[race]);
+    const e = zone?.extent;
+    if (!isObj(e) || !Array.isArray(e.box)) return err(path, `the start zone "${String((h.startZone as Obj)[race])}" has no extent`);
+    const b = e.box as number[];
+    if (v[0] < b[0] || v[0] > b[2] || v[1] < b[1] || v[1] > b[3]) err(path, `[${v.join(', ')}] lies outside the start zone's extent (${b.join(', ')})`);
+  };
+  // (Optional: a world imported before the spots has none, the heroes then start at their zone's inn; the unit test of the real world asks for all of them.)
+  if (h.startAt === undefined) return;
+  if (!isObj(h.startAt)) return err('hero.startAt', 'expected { race id: [x, y] }');
+  for (const [race, v] of Object.entries(h.startAt)) {
+    if (!raceIds.has(race)) err(`hero.startAt.${race}`, 'unknown race');
+    else inside(`hero.startAt.${race}`, race, v);
+  }
+  if (h.startAtClass !== undefined) {
+    if (!isObj(h.startAtClass)) return err('hero.startAtClass', 'expected { race id: { class id: [x, y] } }');
+    for (const [race, by] of Object.entries(h.startAtClass)) {
+      if (!raceIds.has(race) || !isObj(by)) { err(`hero.startAtClass.${race}`, 'unknown race, or not { class id: [x, y] }'); continue; }
+      for (const [cls, v] of Object.entries(by)) {
+        if (!classIds.has(cls)) err(`hero.startAtClass.${race}.${cls}`, 'unknown class');
+        else inside(`hero.startAtClass.${race}.${cls}`, race, v);
+      }
+    }
+  }
+}
