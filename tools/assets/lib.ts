@@ -18,6 +18,7 @@ export const MANAGED: readonly string[] = [
   'src/assets/sheets/',
   'src/assets/zone-maps/',
   'src/assets/dungeon-maps/',
+  'src/assets/walk-grids.bin.gz',
   'tools/dungeon-maps/overrides/',
 ];
 
