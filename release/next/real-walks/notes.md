@@ -15,6 +15,7 @@ What changed in the track: the draws are the same (nothing draws from a stream i
 
 - **The walk home (issue #282, built here, the owner, 7 Dec 2026: « go with your recommendation for #282 »)**: options 2 and 3 together, `vendor+hearth` is the default; `inn` and `vendor` are kept and measured.
 - A place in another zone or in a capital is not walked to: the quest line or hand-in is played where the hero stands (the first run walked 6,000 to 9,000 yards to a giver in another zone, 40 to 68 % of the yards in the middle zones, and left the hero stuck far from its quests). Crossing zones is the flight's; the capitals' errands wait for #282's travel and #286's paths. This is a departure from the brief's « real distance » and the owner may want it otherwise.
+- A hub placed for a group quest walks to that quest's own giver, not to the zone's nearest one (found by `quest-group.spec.ts`: the nearest giver offered another quest first). The climb did not move: 221.5 h (205.7 to 245.5) on the final code against 221.7 h.
 - `pullRadius` 150 yards is the spike's value, not Classic's; `hubRadius` 60 yards is the importer's measure of a hub; `ghostK` 1.25 is Classic's Ghost aura.
 - `suggestZone` is unchanged: it already takes the zone with the most quests left and leaves a geared zone that is dry (2026-12-06), so step 5 of the plan needed no new rule.
 - Tests that pin the flat walk of #105 (25 files) play it with `walk.real` off (`flatWalks()`, one comment each); none is deleted. The new rules are in `tests/unit/real-walks.test.ts`.
