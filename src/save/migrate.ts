@@ -373,6 +373,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     dummyTries: p.dummyTries.map((t) => ({ ...t })),
     awayHabit: { playMs: Math.round(p.awayHabit.playMs), dungeonMs: Math.round(p.awayHabit.dungeonMs) },
     honor: { ...p.honor, last: p.honor.last ? { ...p.honor.last } : null },
+    hunterPet: p.hunterPet ? { ...p.hunterPet } : null,
     bg: { deserterMs: Math.round(p.bg.deserterMs) },
     marksDone: [...p.marksDone],
     talents: { ...p.talents },
