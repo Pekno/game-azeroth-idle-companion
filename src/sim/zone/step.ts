@@ -21,6 +21,7 @@ import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
 import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
+import { ensureLeg, finishLeg, tallyTime, vendorStop } from './walk.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
 import { newOuting, zoneGroupInit } from './track.ts';
@@ -201,6 +202,7 @@ export function zoneStep(g: Game, dt: number): void {
   wearWaiting(g);
   dressCommission(g);
   const P = Z.pace;
+  tallyTime(g, dt);
   // At the innkeeper's, the night waits for the player (or the window's timer).
   const shopping = z.shop !== null;
   if (z.shop) {
@@ -231,6 +233,8 @@ export function zoneStep(g: Game, dt: number): void {
   }
   switch (z.phase) {
     case 'wait':
+      // The walk to the next step: where it leads and how long it is (walk.ts).
+      ensureLeg(g);
       // A cast waiting (a posture picked, a partner's posture on joining, a demon to summon again, a utility) begins before the walk goes on (beginCast);
       // then the hero's road shift for the walk, once (queueShift).
       if (z.cast || queueMateCast(g) || queueShift(g)) {
@@ -248,7 +252,11 @@ export function zoneStep(g: Game, dt: number): void {
           beginCast(g);
           break;
         }
-        nextStep(g);
+        // The walk's end: the hero stands where it led; it was to hand in, to restock, or to play the step.
+        const then = finishLeg(g);
+        if (then === 'handin') endOuting(g);
+        else if (then === 'vendor') vendorStop(g);
+        else nextStep(g);
       }
       break;
     case 'event': {

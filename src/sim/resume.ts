@@ -86,6 +86,8 @@ export function outingSave(g: Game): OutingSave {
     ...(g.deathRecap ? { recap: { max: round2(g.deathRecap.max), hits: g.deathRecap.hits.map((h) => ({ ...h })) } } : {}),
     ...(z.walk > 0 ? { walk: Math.round(z.walk) } : {}),
     ...(z.walked > 0 ? { walked: Math.round(z.walked) } : {}),
+    // Where the group stands in the zone, yards (real walks, #285).
+    ...(z.at && z.atZone === g.player.zone ? { pos: [Math.round(z.at[0]), Math.round(z.at[1])] as [number, number] } : {}),
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
     shopDone: z.shopDone && !z.shop,
     travel: z.travel ? { ...z.travel } : null,
@@ -232,6 +234,11 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
     z.task = active && active.zone === g.player.zone && !active.done ? active : null;
     z.hearth = s.hearth;
     z.walked = s.walked ?? 0;
+    // The place the group stood (an old save has none: its inn or flight master, heroAt).
+    if (s.pos) {
+      z.at = [s.pos[0], s.pos[1]];
+      z.atZone = zd.id;
+    }
   }
   // A trip to a zone of the world; to the hero's own zone, only a flight landed there (at its Town, or walking in): a
   // trip asked to where the hero already is has nothing left to do.

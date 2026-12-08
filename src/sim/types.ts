@@ -708,6 +708,8 @@ export interface Player {
    * innLeg 'walk'). Added to v4 without a bump (v121).
    */
   hearthCd: number;
+  /** Where the hero stands until it first reaches an inn, and its home meanwhile (`SaveV4.startBind`): its race's starting spot; null: the zone's inn. */
+  startBind: [number, number] | null;
   /**
    * The timed buffs on the hero (sim/buffs.ts): the aura spell each consumable laid and the game ms it has left, ticked down by
    * Game.step like `potionCd` wherever the hero is, carried into every fight (combat/fight.ts). Added to v4 without a bump (2026-11-09).

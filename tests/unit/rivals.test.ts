@@ -14,7 +14,10 @@ import { Rng } from '../../src/sim/rng.ts';
 import { createRun } from '../../src/sim/run.ts';
 import { curve } from '../../src/sim/scale.ts';
 import type { GuildMember, Mate } from '../../src/sim/types.ts';
-import { cloneContent, CONTENT, dj, game, trainedSave } from './helpers/content.ts';
+import { dj, trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, flatGame as game, cloneFlat as cloneContent } from './helpers/no-positions.ts';
+
 
 /* The world's other guilds (sim/rivals.ts): some players already belong to one, and those can't be recruited. */
 

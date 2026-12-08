@@ -40,11 +40,16 @@ export interface Landmark {
   side?: 'alliance' | 'horde';
 }
 
-/** The service NPCs a zone's heroes walk to, each at its own spawn points: the innkeepers, the flight masters and the vendors that sell food or drink. */
+/**
+ * The places a zone's heroes walk to: the innkeepers, the flight masters and the vendors that sell food or drink (each at its own spawn points), and the
+ * graveyards the dump links to the zone (`game_graveyard_zone`, positions in `world_safe_locs`: a Landmark whose `entry` is the safe location's id, `name`
+ * its name, `side` the faction that may use it; one may stand outside the zone's box: it is where a ghost wakes).
+ */
 export interface ZonePlaces {
   inns: Landmark[];
   flights: Landmark[];
   vendors: Landmark[];
+  graveyards: Landmark[];
 }
 
 /**

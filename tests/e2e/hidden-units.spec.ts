@@ -24,7 +24,8 @@ for (const [race, cls, line, level, zone] of [['humain', 'Voleur', 'Stealth', 20
     // (The chat would cover the partners' slots.)
     await page.addStyleTag({ content: '#chatbox{visibility:hidden}' });
     const freezeAt = async (phases: string[]) => {
-      await setSpeed(page, 2);
+      // (×8: the walk to the first camp is the real one of #285, a minute or more of game time; the phase waited for lasts long enough to freeze on at this speed.)
+      await setSpeed(page, 8);
       await page.waitForFunction((ps) => ps.includes((window as any).__ga.game.zone.phase), phases, { polling: 16, timeout: 60_000 });
       await setSpeed(page, 0);
       await page.waitForTimeout(150);

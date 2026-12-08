@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { fell, hurt } from './helpers/fight.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import type { OutingSave, SaveV4 } from '../../src/save/schema.ts';
@@ -15,6 +17,7 @@ import { onlyQuest, questNamed } from './helpers/quests.ts';
 import { createRun } from '../../src/sim/run.ts';
 import type { ClassId } from '../../src/sim/types.ts';
 import { fallenMs, ghostRunMs, landed, planQuest, townErrands, travelLegOf, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
+
 
 const off = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/sim/regen.ts', async (orig) => {

@@ -55,6 +55,9 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
     z.track[n - 1] = { kind: 'fight' };
     Object.assign(z, { outing: n - 1, task: null });
     g.player.supplies.food = 1;
+    // The Hearthstone is ready: with it on its cooldown the way home is the walk on foot from where the group stands to the inn (#285), minutes of real distance,
+    // and this step looks at the night, not at the road (the walk home has its own tests: unit/real-walks.test.ts, unit/road-home.test.ts).
+    g.player.hearthCd = 0;
     // A new hero starts with nothing, as in the genre: a silver for the innkeeper, whatever the first kills paid (never the 5 pa that
     // would bring the goods vendor's news: the window opens on the innkeeper's tab; the bags test below has his night).
     g.player.gold = Math.min(Math.max(g.player.gold, 100), 400);

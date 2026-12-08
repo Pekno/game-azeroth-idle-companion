@@ -92,6 +92,27 @@ Objectives with no spot: 16 loot (every dropper summoned), 7 kill (4 summoned, 3
 Nodes: 340 of 344 have spots (the 4 others, three of Alterac Mountains and one of Felwood, have no spawn point inside their zone's box).
 The importer prints the counts (`quest-places.txt`) and lists every quest or objective with no spot and its reason (`quest-places-missing.txt`), both in `local/import/`.
 
-## What #285 will still need
+## The monsters and the graveyards (issue #285, the import of 2026-12-07)
 
-The walk between spots (the dump gives no path: straight lines or the roads), the zone's general monsters' spawn clusters (only the quests' targets are here), the graveyards and the Town's own buildings' places, and a rule for the quests whose giver or objective has no spot.
+The real walks need two more things the quests' own places did not give, both written by the same importer step (`places.ts`):
+
+- **`MobDef.at`**: every monster of a zone's `mobs` list carries the spawn clusters of its creature in that zone, in the same `Spot` shape and by the same clustering (50 yards, at most 20), so an ordinary fight can be drawn among the monsters that stand near the hero and the walk to the pull is the distance to the nearest cluster's edge.
+  2,589 of 2,617 monsters have spots (17,835 clusters); the 28 others have no spawn point inside their zone's box (an ordinary fight with none is played in place, as before).
+- **`ZoneDef.places.graveyards`**: the zone's graveyards, from `game_graveyard_zone` (`ghost_loc` is the zone's area id, `faction` 469 Alliance or 67 Horde, 0 both) and the spawn point of the safe location in `world_safe_locs`; the test graveyard is left out.
+  87 graveyards in the 39 zones, each with the `side` its faction names. A graveyard may stand outside the zone's own box (the box is the picture's, a graveyard serves the area), so the validation holds it to the continent only.
+
+The world changed by additions alone: a comparison of the old and the new `world.json` (every key walked) finds only the new `at` of monsters and the new `graveyards` of places.
+
+## Where a new hero starts (issue #285, the import of 2026-12-08)
+
+A new hero stands where Classic puts it, not at the zone's inn: the dump's `playercreateinfo` (race, class, map, zone, `position_x`, `position_y`) is written by `starts.ts` into `hero.startAt` (race id → `[x, y]`, x then y, rounded to a yard) and, only where the classes of a race differ in the dump, `hero.startAtClass` (race id → class id → `[x, y]`; empty in Classic: every class of a race starts together).
+The config's `raceIds` maps the base's races to the dump's numbers (1 human to 8 troll); `raceStart` still names the zone.
+The importer fails when a start lies outside its zone's picture (the map and the box); the validation holds the same (`startSpots` in `validate/races.ts`), and `tests/unit/start-spots.test.ts` reads the real world: a dwarf and a gnome start in Coldridge Valley, a human in Northshire, an orc and a troll in the Valley of Trials, a night elf in Shadowglen, an undead in Deathknell, a tauren in Camp Narache, each near its first giver.
+A world with no positions has none (`startAtFor` is null).
+The sim reads them in `docs/sim/outing.md`, « Where a new hero starts ».
+
+## What the sim reads (issue #285)
+
+The walks between the spots are straight lines (`docs/sim/outing.md`, « The real walks »): the dump gives no path, and the roads and the terrain are issue #286.
+A place in another zone (`Place.zone`) or in a capital outside every zone (`Place.map`) is not walked to: crossing a zone is the flight's (a 6,000-yard straight line through other zones is no road), so a quest line or a hand-in there is played where the hero stands, like a quest the dump gives no spot (37 quests, 26 objectives).
+The capitals' errands wait for the travel of #282 and the paths of #286.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from './helpers/content.ts';
+import { NO_POSITIONS } from './helpers/no-positions.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -24,6 +25,7 @@ import { xpToLevel } from '../../src/sim/scale.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import type { ClassId, GuildMember, Item, Quality, Role } from '../../src/sim/types.ts';
 import { questEntry, questOfEntry } from '../../src/sim/quests.ts';
+
 
 /*
  * The offline catch-up (sim/offline.ts): the absence played as the zone would have played it, capped at 8 h, no dungeon
@@ -135,8 +137,9 @@ describe('what runs in absence', () => {
   it('the zone at full yield: the same numbers as live play from the same seed', () => {
     // (A doll of greens that wears what is better: with the monsters' own drops alone, and no gear share, a hero in blues keeps nothing in two hours.)
     const save = { ...HARD, equipment: dollOf(CONTENT, 'Chasseur', 25, 'green'), autoEquip: true };
-    const live = new Game({ content: CONTENT, seed: 6, save });
-    const away = new Game({ content: CONTENT, seed: 6, save });
+    // (The numbers read below are the yield of the step with no spot, 40 yards where the hero stands: the catch-up and the live play are the same engine in the real walks too, the fingerprints below are equal there as well, but the real distances halve the outings and the loot of these two hours.)
+    const live = new Game({ content: NO_POSITIONS, seed: 6, save });
+    const away = new Game({ content: NO_POSITIONS, seed: 6, save });
     const counted = { deaths: 0, outings: 0, items: [] as Item[] };
     const tally = (es: SimEvent[]) => {
       for (const e of es) {

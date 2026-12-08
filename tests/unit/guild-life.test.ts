@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, dj } from './helpers/content.ts';
+import { dj } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { veteranSave } from './helpers/gear.ts';
 import { asKill, onlyQuest } from './helpers/quests.ts';
 import type { DungeonDef } from '../../src/content/types.ts';
@@ -19,6 +21,7 @@ import { createRun, nodeLevel, type Run } from '../../src/sim/run.ts';
 import { minutesPerLevel, xpToLevel } from '../../src/sim/scale.ts';
 import type { ClassId, GuildMember, Item, Mate, MemberSave, Role } from '../../src/sim/types.ts';
 import { planQuest, questXp, zoneGroupInit, type OutingNode, type QuestPlan } from '../../src/sim/zone.ts';
+
 
 /*
  * The guild lives without the hero (2026-10-24, CONFIG.guild): sessions at each member's pace (the companion too, between

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, cloneContent, dj, trainedSave } from './helpers/content.ts';
+import { dj, trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { validateContent } from '../../src/content/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -17,6 +19,7 @@ import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { createRun } from '../../src/sim/run.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { ghostRunMs, innLeg, innLegOf, questsFor, questsLeft, questsOpen, questsWaitRep, zoneProgress } from '../../src/sim/zone.ts';
+
 
 /*
  * The endgame's second and fourth pillars: the zones' reputation factions (points per quest and kill, the ladder, the

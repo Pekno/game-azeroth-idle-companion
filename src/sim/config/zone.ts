@@ -128,6 +128,24 @@ export const zone = {
    * mobStartX and mobStopX are x on the fight's 384-px stage (render/stage.ts): the start just past its right edge, 92 px of approach.
    */
   pace: { walkYards: 40, runYps: 7, waitMs: Math.round((40 / 7) * 1000), mobStartX: 396, mobStopX: 304, mobSpeed: 0.07, dieMs: 400 },
+  /**
+   * The real walks (issue #285, the third sub-issue of #24): the hero has a place in its zone (`ZoneState.at`, yards, the world's own) and a walk costs the
+   * straight-line distance to where the step happens, at `pace.runYps` (on foot, mounted or on a road spell: mount.ts roadK), in place of the flat `walkYards`.
+   * There is no switch: a step with no spot (a world or a zone with no positions, a quest the dump gives none for, a place in another zone) is played where the
+   * hero stands, for `pace.walkYards` (docs/sim/outing.md, « The real walks »).
+   * - `pullRadius` (150 yd): an ordinary fight is drawn among the monsters with a spot within this many yards of the hero (the edge of a cluster counts: `Spot`
+   *   `r`), the nearest ones when none is. It is the spike's value (2026-12-06), not Classic's: three camps (`positions.clusterRadius` 50, a pack standing within
+   *   about 40) is as far as a player's eye goes to pick the next pull; it moves where the hero grinds, not how long a walk costs.
+   * - `hubRadius` (60 yd): the quest givers and enders within this many yards of the hero's spot are one hub (the importer measures a quest hub within about 60 yards,
+   *   docs/content/quest-places.md): a giver's step hands in and offers what stands within it, the rest waits for the next hub or the outing's end.
+   * - `ghostK` (1.25): the ghost's run speed (Classic's Ghost aura, spell 8326: +25 % run speed); the mount's own factor still serves a hero who has one
+   *   (mount.ts: the older rule, the ghost on a mount), the faster of the two is used, not both.
+   * - `home`: what sends the hero to restock (the owner's answer to #282, 2026-12-07: « go with your recommendation », options 2 and 3 together, so `vendor+hearth` is the default; the other two are kept to measure what the choice costs). `inn`: the zone's inn (a flight master
+   *   when none serves the hero's side), by hearthstone when it is off cooldown, else on foot; `vendor`: when the provisions run out, on foot to the nearest vendor of
+   *   food or drink the hero's side can use, who restocks them there (the night's repairs, sales, potions and trainer still wait for the inn: the end of the outing,
+   *   a full bag, worn gear); `vendor+hearth`: the same, but the hearthstone takes the hero to its inn when it is off cooldown and the trip would be to the vendor.
+   */
+  walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth' },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },
   /**

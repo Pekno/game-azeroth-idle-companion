@@ -113,7 +113,8 @@ test('the giver’s frame: a group quest too strong alone offers « Chercher un 
   await page.screenshot({ path: `${SHOTS}/35-quest-group-giver.png` });
   await seek.click();
   // The quest is taken (it is in the log), and the giver's hub goes on to its next frame: another quest's, not this one's again.
-  await expect(frame.locator('.gvtext .qt')).not.toHaveText(`${name} (Groupe)`);
+  // (With the real walks a giver hands out only what stands within a hub's reach of the hero, #285: the frame goes on to another quest of the hub, or the step is done and the frame closes.)
+  await expect.poll(async () => ((await frame.isVisible()) ? await frame.locator('.gvtext .qt').textContent() : null)).not.toBe(`${name} (Groupe)`);
   const state = await page.evaluate(() => {
     const g = (window as any).__ga.game;
     return { inLog: g.zone.log.map((t: any) => t.plan.name), group: g.group.filter((m: any) => m.forQuest != null).length };

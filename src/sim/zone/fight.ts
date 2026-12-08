@@ -1,6 +1,7 @@
 import { fill, innOf } from '../../content/index.ts';
 import { isEliteRank, type MobDef, type MobRank, type QuestGoal, type QuestGoalKind, type QuestSummon, type ZoneDef } from '../../content/types.ts';
 import type { ZoneFight, Pickup, PackLook } from './types.ts';
+import { ghostYards, metresOf } from './walk.ts';
 import { CONFIG } from '../config.ts';
 import { checkAch } from '../achievements.ts';
 import { buffsFor } from '../buffs.ts';
@@ -33,7 +34,7 @@ import { markStep } from './step.ts';
 import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
 import { logWork, refreshLog } from './log.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
-import { meetLevel, eligibleMobs, rollLevel, encounterWeight, questTargets, cheapest, skullFoe } from './mobs.ts';
+import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
@@ -85,10 +86,13 @@ export function packRoll(g: Game, r: Rng): PackRoll {
   const huntedFair = huntedAll.filter((m) => !skullFoe(g, m));
   const hunted = huntedFair.length ? huntedFair : huntedAll;
   const rareNode = node?.kind === 'rare' && !!node.mob && rareUp(g.player, node.mob) && foeCost(g, node.mob.id, meetLevel(node.mob, L)) <= O.maxCost * O.skull;
-  const wild = eligibleMobs(g.zoneDef(), L, false, g.player);
-  const fair = wild.filter((m) => foeCost(g, m.id, meetLevel(m, L)) <= O.maxCost * O.skull);
-  const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(fair.length ? fair : cheapest(g, wild), (m) => encounterWeight(m, L));
-  const elite = isEliteRank(pick.rank);
+  // An ordinary pull: the monster the walk to it led to (walk.ts planLeg: drawn on a copy of this stream among the monsters near the hero, the same draw), else the zone's by weight.
+  const leg = z.leg;
+  const walked = !hunted.length && !rareNode && leg && leg.mob && leg.step === z.outing && node?.kind === 'fight' ? leg.mob : null;
+  // (The draw is made either way, one number of the stream, so the pulls after it are the same with or without a walk to read.)
+  const pick = hunted.length ? r.weighted(hunted, (m) => m.weight ?? 1) : rareNode ? node.mob! : r.weighted(pullPool(g), (m) => encounterWeight(m, L));
+  const pickMob = walked ?? pick;
+  const elite = isEliteRank(pickMob.rank);
   let mobs = elite ? 1 : obj === 'escort' || obj === 'gather' ? 1 : tankLike ? zonePull(g) : 1;
   const label = obj === 'escort' || obj === 'gather' ? 'Embuscade' : '';
   let inc: ZoneFight['inc'] = null;
@@ -107,7 +111,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
     inc = 'gear';
     who = underGear;
   }
-  const mob = pick;
+  const mob = pickMob;
   const level = rollLevel(r, mob, L);
   const rank = mob.rank ?? 'normal';
   if (isRareRank(rank)) mobs = 1;
@@ -125,7 +129,7 @@ export function packRoll(g: Game, r: Rng): PackRoll {
     while (take > 1 && fightCost(party, Array.from({ length: take }, (_, i) => creatureUnitOf(g.content, mob.id, level, { id: foeId(i) })), HERO_ID) > O.maxCost) take--;
     mobs = take + (inc === 'leeroy' ? 1 : 0);
   }
-  return { pick, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, ambush, party, units };
+  return { pick: pickMob, elite, mobs, obj, line, rareNode, label, inc, who, level, rank, ambush, party, units };
 }
 
 /**
@@ -500,7 +504,10 @@ export function death(g: Game): void {
 /** The hero's ghost sets off from the inn. */
 export function ghostLine(g: Game): void {
   const k = g.zone.outing;
-  g.say(`Ton fantôme repart de ${innOf(g.zoneDef())} : ${k ? `${k} étape${k > 1 ? 's' : ''} de route jusqu’à ton corps…` : 'ton corps est tout près.'}`, 'faint');
+  const yd = ghostYards(g);
+  // The real walks: the ghost runs from the graveyard nearest the body (Classic's), the yards are the straight line.
+  if (yd !== null) g.say(`Ton fantôme repart du cimetière : ${metresOf(yd)} m jusqu’à ton corps…`, 'faint');
+  else g.say(`Ton fantôme repart de ${innOf(g.zoneDef())} : ${k ? `${k} étape${k > 1 ? 's' : ''} de route jusqu’à ton corps…` : 'ton corps est tout près.'}`, 'faint');
 }
 
 /** « A, B et C ». */

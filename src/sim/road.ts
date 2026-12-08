@@ -469,7 +469,7 @@ export function supplyBlock(g: Game, kind: SupplyKind, tier: SupplyTier, n = 1):
  * by default; the night's errands buy the potions apart, after the Forge: zone.ts errands); `keep`: copper it leaves in
  * the purse (potionReserve). One chat line per seller (the innkeeper's, the merchant's).
  */
-export function restock(g: Game, kinds: readonly SupplyKind[] = supplyKinds(g), keep = 0): { spent: number; short: boolean; bought: SupplyBought } {
+export function restock(g: Game, kinds: readonly SupplyKind[] = supplyKinds(g), keep = 0, innWho = 'à l’aubergiste'): { spent: number; short: boolean; bought: SupplyBought } {
   const p = g.player;
   const lines: { inn: Seg[][]; shop: Seg[][] } = { inn: [], shop: [] };
   const spentBy = { inn: 0, shop: 0 };
@@ -518,7 +518,7 @@ export function restock(g: Game, kinds: readonly SupplyKind[] = supplyKinds(g), 
   g.zone.spent += spent;
   stat(g, 'goldSupplies', spent);
   for (const at of ['inn', 'shop'] as const) {
-    if (lines[at].length) g.say([`${shortBy[at] ? 'Pas assez d’argent pour tout : tu n’achètes que' : `Tu achètes ${at === 'inn' ? 'à l’aubergiste' : 'au marchand'} :`} `, ...commaSegs(lines[at]), ` (${money(spentBy[at])}).`], shortBy[at] ? 'orange' : 'dim', 'loot');
+    if (lines[at].length) g.say([`${shortBy[at] ? 'Pas assez d’argent pour tout : tu n’achètes que' : `Tu achètes ${at === 'inn' ? innWho : 'au marchand'} :`} `, ...commaSegs(lines[at]), ` (${money(spentBy[at])}).`], shortBy[at] ? 'orange' : 'dim', 'loot');
     else if (shortBy[at]) g.say(`Pas assez d’argent pour ${at === 'inn' ? 'tes provisions' : 'tes potions'}.`, 'red', 'loot');
   }
   if (spent) g.touch('inventory', 'hud', 'save', 'tracker', 'shop');

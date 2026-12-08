@@ -9,6 +9,7 @@ import { bandMid } from '../levels.ts';
 import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, questsAnyReady, questsReady, zoneProgress } from '../quests.ts';
 import { memoTravel } from '../travel-memo.ts';
 import { flyerName, homeWalkMs } from '../mount.ts';
+import { goHome, homeWalk } from './walk.ts';
 import { bagFull, isJunk } from '../player.ts';
 import { broken, durOf, hasDurability } from '../scale.ts';
 import { petHeal } from '../pet.ts';
@@ -104,7 +105,8 @@ export function setOff(g: Game, fromTown = false): void {
   // From the Town's door (a night asked): no stone, no walk. Else the Hearthstone takes the group to the Town and its hour starts; on its
   // cooldown the group walks home along the road first (the inn's way home on foot: the road walked out, homeWalkMs).
   const walked = !fromTown && hearthLeftMs(g) > 0;
-  z.walk = walked ? homeWalkMs(g) : 0;
+  z.walk = walked ? homeWalk(g, homeWalkMs(g)) : 0;
+  goHome(g, walked ? 'flight' : 'flight-stone');
   if (!fromTown && !walked) g.player.hearthCd = g.content.hearthstone.cooldownMs;
   z.t = fromTown ? flightMarksOf(g).town + F.fromTownAt * F.townMs : 0;
   z.hearth = false;

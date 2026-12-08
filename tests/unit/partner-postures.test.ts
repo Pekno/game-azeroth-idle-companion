@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { buildParty, mateCastPct } from '../../src/sim/combat-party.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -11,6 +13,7 @@ import { createRun, runStep } from '../../src/sim/run.ts';
 import { castCostPct, nextUtility } from '../../src/sim/uses.ts';
 import type { ClassId, Mate, Role } from '../../src/sim/types.ts';
 import { acceptInvite } from '../../src/sim/zone.ts';
+
 
 /*
  * A non-player acts as a player, with the same costs (#61, #55): a partner who joins casts their posture for real, the group waiting,

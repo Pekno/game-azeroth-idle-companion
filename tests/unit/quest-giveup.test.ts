@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, cloneContent, saveWith, trainedSave } from './helpers/content.ts';
+import { saveWith, trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { asKill, eliteMob, normalMob, onlyQuest } from './helpers/quests.ts';
 import type { Content, MobDef, QuestDef } from '../../src/content/types.ts';
@@ -10,6 +12,7 @@ import { foeCost } from '../../src/sim/road.ts';
 import { takeBlock } from '../../src/sim/quest-items.ts';
 import { questBack, questEntry, questOver, questsLeft } from '../../src/sim/quests.ts';
 import { eligibleMobs, planQuest, questsReady, skullBlock, skullFoe, suggestZone, type ZoneFight } from '../../src/sim/zone.ts';
+
 
 /*
  * The give-up loop and the skull filter (v121): a quest given up comes back once the hero has gained a level; a quest whose targets are

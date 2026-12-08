@@ -68,6 +68,8 @@ export function playQuest(content: Content, zone: string, entry: number, o: Play
   const level = o.level ?? 10;
   const cls = o.cls ?? 'Guerrier';
   const save = { ...trainedSave(content, { name: 'Testeur', race: o.race ?? 'humain', cls }), zone, level, equipment: dollOf(content, cls, level, 'blue'), ...o.over };
+  // (The helper's hero is no new hero: it stands at the zone's inn, not at its race's starting spot, so a quest of any zone starts from the same place, #285, 2026-12-08.)
+  if (!('startBind' in (o.over ?? {}))) save.startBind = null;
   const g = new Game({ seed: o.seed ?? 5, content, save });
   g.settings.invitePolicy = 'none';
   doneBeforeChain(g, def);

@@ -225,6 +225,8 @@ export interface ImportConfig {
   startLevel?: number;
   /** Race id (base.json) → zone id where it starts: every race of the base needs one, in a zone the world keeps. */
   raceStart: Record<string, number>;
+  /** Race id (base.json) → the dump's race number (`playercreateinfo.race`: Classic's 1 human to 8 troll), for where each race starts (starts.ts). */
+  raceIds: Record<string, number>;
   zones: ZoneConfig[];
   /**
    * Subzone id → zone id, as quest_template.ZoneOrSort names them: the quests of a subzone that is no zone of its own (a

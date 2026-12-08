@@ -91,6 +91,33 @@ export interface QuestPlan {
   rep?: Record<string, number>;
 }
 
+/** What a walk is for (the balance report's kinds): to a quest giver's hub, to an objective, to hand in, between ordinary steps, home, the ghost's run. */
+export const WALK_KINDS = ['giver', 'objective', 'handin', 'fight', 'home', 'ghost'] as const;
+export type WalkKind = (typeof WALK_KINDS)[number];
+
+/**
+ * A walk of the real walks (sim/zone/walk.ts, issue #285): from where the group stood (`from`) to where the step it leads to happens (`to`), `yd` yards in a
+ * straight line, planned when the group starts to walk and kept until the next one is planned (`done` once the group arrived: it then stands at `to`).
+ * Runtime, never saved: a reload plans it again from the place the group stood.
+ */
+export interface WalkLeg {
+  kind: WalkKind;
+  from: [number, number];
+  to: [number, number];
+  yd: number;
+  /** The step (`outing`) it was planned for. */
+  step: number;
+  /** No place for this step (or no positions in the world): the walk of old, 40 yards in place, `from` = `to` = where the group stands. */
+  flat?: true;
+  /** The monster an ordinary fight's walk leads to: the pull draws this one (fight.ts packRoll). */
+  mob?: MobDef;
+  /** What the walk's end does instead of starting the step: hand in what is ready where the group arrived, or restock at the vendor. */
+  then?: 'handin' | 'vendor';
+  /** The vendor's name (a `vendor` leg). */
+  vendor?: string;
+  done?: true;
+}
+
 export interface OutingNode {
   kind: NodeKind;
   /** The quest a giver hands out, and its objective. */
@@ -232,6 +259,13 @@ export interface ZoneState {
   shift: RoadShift | null;
   /** The step (`outing`) the shift was last decided for, taken or skipped: one decision per walk (queueShift). Runtime. */
   shiftFor: number;
+  /**
+   * Where the group stands in the zone, in yards of the world (`[x, y]`, x north, y west; saved with the outing): at its inn or flight master when it has
+   * none yet. `atZone` is the zone it belongs to (runtime: a position of another zone is not read). `leg`: the walk under way or the last one walked (WalkLeg).
+   */
+  at: [number, number] | null;
+  atZone: string | null;
+  leg: WalkLeg | null;
   /** x of the incoming mob on the 320 px scene (the "come" phase walks it in). */
   mobX: number;
   fight: ZoneFight | null;

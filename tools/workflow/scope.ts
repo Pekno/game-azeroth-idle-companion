@@ -142,9 +142,9 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/ui/finder.ts', 'src/styles/main/finder/finder*.css'], e2e: ['story-dungeon', 'story-windows', 'raid', 'save-migration'], why: 'the dungeon finder (the raid specs start from it)' },
   { paths: ['src/ui/chat.ts', 'src/styles/main/chat/chat.css'], e2e: ['story-zone', 'raid', 'wipe-rest', 'stancebar'], why: 'the chat, which the layout specs keep room for' },
   { paths: ['src/ui/overlays.ts', 'src/styles/main/group/overlays.css', 'src/styles/main/group/summary*.css', 'src/styles/main/loot/loot-rolls.css'], e2e: ['story-dungeon', 'raid', 'rival-guilds'], why: 'the group overlays: invitation, rolls, summary' },
-  { paths: ['src/ui/outing.ts', 'src/styles/main/outing/outing*.css'], e2e: ['story-zone', 'story-town', 'story-windows', 'pvp', 'bags-and-items'], why: 'the outing bar and its gear' },
+  { paths: ['src/ui/outing.ts', 'src/styles/main/outing/outing*.css'], e2e: ['story-zone', 'story-town', 'story-windows', 'pvp', 'bags-and-items', 'walk-views'], why: 'the outing bar and its gear' },
   { paths: ['src/ui/loot-window.ts', 'src/styles/main/loot/loot-window.css'], e2e: ['story-zone', 'gathering'], why: 'the loot window' },
-  { paths: ['src/ui/worldmap.ts', 'src/styles/main/world-map/world-map*.css', 'src/styles/main/world-map/map-frame.css', 'src/styles/main/minimap/minimap.css'], e2e: ['story-windows', 'bar', 'raid', 'wipe-rest'], why: 'the world map and the minimap' },
+  { paths: ['src/ui/worldmap.ts', 'src/ui/map-marks.ts', 'src/styles/main/world-map/world-map*.css', 'src/styles/main/world-map/map-frame.css', 'src/styles/main/minimap/minimap.css'], e2e: ['story-windows', 'bar', 'raid', 'wipe-rest', 'walk-views'], why: 'the world map and the minimap' },
   {
     paths: ['src/ui/quests.ts', 'src/ui/quest-lines.ts', 'src/ui/quest-tracker.ts', 'src/ui/giver.ts', 'src/ui/achievements.ts', 'src/ui/ach-toast.ts', 'src/ui/adventure.ts', 'src/ui/ding.ts', 'src/ui/dummy.ts', 'src/ui/combat-log.ts', 'src/ui/run-tracker.ts', 'src/ui/wishlist.ts', 'src/ui/hold.ts', 'src/ui/cursor.ts', 'src/ui/skin.ts', 'src/styles/main/quests/quest*.css', 'src/styles/main/achievements/achievement*.css', 'src/styles/main/adventure/adventure.css', 'src/styles/main/level-up/level-up.css', 'src/styles/main/common/zone-list.css', 'src/styles/main/common/money.css', 'src/styles/main/group/scoreboard.css', 'src/styles/main/loot/loot-history-title.css', 'src/styles/main/phone-hint/phone-hint.css'],
     e2e: ['story-zone', 'story-windows', 'level-up', 'quest-group'],
@@ -160,7 +160,7 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/render/dungeon-map.ts', 'src/render/instance-ambient.ts'], e2e: ['story-dungeon', 'raid', 'wipe-rest', 'wide'], why: 'dungeon and raid scenes' },
   { paths: ['src/render/town-*.ts', 'src/render/inn-scene.ts', 'src/render/dummy-yard.ts', 'src/render/flight.ts', 'src/render/teleport.ts'], e2e: ['story-town', 'story-windows', 'trade-window', 'wide', 'zone-title'], why: 'the Town street, flights and teleports' },
   { paths: ['src/render/glue-*.ts'], e2e: SELECT, why: 'the login and character-select scenes' },
-  { paths: ['src/render/minimap.ts', 'src/render/world-map.ts', 'src/render/clock.ts'], e2e: ['story-windows', 'bar'], why: 'the minimap, the world map and the clock' },
+  { paths: ['src/render/minimap.ts', 'src/render/world-map.ts', 'src/render/zone-marks.ts', 'src/render/clock.ts'], e2e: ['story-windows', 'bar', 'walk-views'], why: 'the minimap, the world map and the clock' },
   { paths: ['src/render/totem-*.ts'], e2e: ['riders-and-partners', 'pvp'], why: 'totems of partners and enemy players' },
   { paths: ['src/render/events.ts', 'src/render/pixel.ts', 'src/render/slots.ts'], e2e: ['story-zone', 'wide'], why: 'canvas plumbing every scene uses' },
 

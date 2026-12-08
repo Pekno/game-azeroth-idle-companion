@@ -366,6 +366,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     spellCds: Object.fromEntries(Object.entries(p.spellCds).filter(([, ms]) => ms >= 0.5).map(([id, ms]) => [id, Math.round(ms)])),
     potionCd: p.potionCd >= 0.5 ? Math.round(p.potionCd) : 0,
     hearthCd: p.hearthCd >= 0.5 ? Math.round(p.hearthCd) : 0,
+    ...(p.startBind ? { startBind: [p.startBind[0], p.startBind[1]] as [number, number] } : {}),
     buffs: p.buffs.filter((b) => b.left >= 0.5).map((b) => ({ spell: b.spell, left: Math.round(b.left) })),
     autoBuffs: p.autoBuffs,
     keepFor: [...p.keepFor],

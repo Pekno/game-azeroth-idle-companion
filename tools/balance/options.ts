@@ -20,6 +20,7 @@ export const OPTIONS: readonly OptionDef[] = [
   { name: 'level', help: "The per-zone table's hero level (held to each zone's band), instead of each zone's middle level.", group: 'report' },
   { name: 'climb', default: '8', help: 'Seeds of the simulated climb from level 1 (0: none).', group: 'report' },
   { name: 'stuckH', default: '48', help: 'Hours of game time without a level after which a simulated climb seed stops, counted as stuck (climb.stuck); 48 by default (issue #176), 0: never, a seed runs to the 300 h cap.', group: 'report' },
+  { name: 'walkHome', default: 'vendor+hearth', help: "Where the hero restocks when the provisions run out (`CONFIG.zone.walk.home`, #282): `inn` (the stone when ready, else on foot to the inn), `vendor` (on foot to the nearest vendor of food and drink) or `vendor+hearth` (the stone to the inn when ready, else on foot to the vendor).", group: 'report' },
   { name: 'combat', default: '1,10,20,29,45,58', help: "Hero levels of the « combat » block: every class in a full green doll against the zone's typical foe (0: none).", group: 'report' },
   { name: 'builds', default: '20,45,58', help: "Hero levels of the « builds » block: every build of every class and role (classes.<cls>.hero.builds), and the same hero with no talent, in a full green doll against the zone's typical foe (0: none).", group: 'report' },
   { name: 'combatSeeds', default: '16', help: "Fights a class plays per level in the combat block (the deaths per hour use --seeds zone runs, at most 3).", group: 'report' },

@@ -112,6 +112,17 @@ export function questTargets(g: Game, t: ZoneTask): MobDef[] {
   });
 }
 
+/**
+ * The monsters an ordinary pull draws among: the zone's monsters the hero's window reaches that are not skulls (the estimate prices them at most
+ * `maxCost × skull`), else the cheapest of them alone (cheapest). The pull's own draw and the walk to it read the same list (walk.ts).
+ */
+export function pullPool(g: Game): MobDef[] {
+  const L = g.player.level;
+  const wild = eligibleMobs(g.zoneDef(), L, false, g.player);
+  const fair = wild.filter((m) => foeCost(g, m.id, meetLevel(m, L)) <= O.maxCost * O.skull);
+  return fair.length ? fair : cheapest(g, wild);
+}
+
 /** When every monster is a skull: the cheapest of them alone (the group doesn't pull the worst of a zone it can't fight; ties stay, in the zone's order). */
 export function cheapest(g: Game, mobs: MobDef[]): MobDef[] {
   if (mobs.length < 2) return mobs;

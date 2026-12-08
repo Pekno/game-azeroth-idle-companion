@@ -158,6 +158,37 @@ describe('the quests\' positions', () => {
     expect(zoneByName('Elwynn Forest').places!.vendors.map((m) => m.name)).toContain('Brog Hamfist');
   });
 
+  it('gives every zone its graveyards, each a place for a ghost of either side to wake', () => {
+    for (const z of zones) {
+      const yards = z.places!.graveyards;
+      expect(yards.length, z.name).toBeGreaterThan(0);
+      for (const side of ['alliance', 'horde'] as const) expect(yards.some((y) => !y.side || y.side === side), `${z.name} ${side}`).toBe(true);
+      for (const y of yards) expect(y.name.length).toBeGreaterThan(0);
+    }
+    expect(zoneByName('Elwynn Forest').places!.graveyards.map((y) => y.name)).toContain('Elwynn Forest, Goldshire');
+    // The game masters' test row of the dump is not a place.
+    expect(zones.flatMap((z) => z.places!.graveyards).some((y) => /^TEST/.test(y.name))).toBe(false);
+  });
+
+  it('places the zones\' ordinary monsters: their spawn points inside the zone\'s box, as spots, the biggest first', () => {
+    let placed = 0;
+    for (const z of zones) {
+      for (const m of z.mobs) {
+        if (!m.at) continue;
+        placed++;
+        expect(m.at.length).toBeLessThanOrEqual(20);
+        for (const [x, y, r, n] of m.at) {
+          expect(inBox(z, x, y), `${z.name} ${m.name}`).toBe(true);
+          expect(r).toBeGreaterThanOrEqual(0);
+          expect(n).toBeGreaterThanOrEqual(1);
+        }
+        for (let i = 1; i < m.at.length; i++) expect(m.at[i][3]).toBeLessThanOrEqual(m.at[i - 1][3]);
+      }
+    }
+    // 2,589 of the 2,617 monsters have spawn points inside their zone's box (the others are the importer's label against the box: quest-places-missing.txt lists them).
+    expect(placed).toBe(2589);
+  });
+
   it('takes a giver in a neighbouring zone where he really stands, with that zone\'s id', () => {
     const q = questNamed('Dun Morogh', 'Stout to Kadrell');
     expect(q.at?.giver).toEqual([{ zone: 'zone:38', at: [[-5480, -2447, 0, 1]] }]);
@@ -235,7 +266,8 @@ describe('the validation', () => {
       const g = zs[0].quests.flatMap((q) => q.goals ?? []).find((x) => x.kind === 'kill' && (x as { at?: Place[] }).at) as { at: Place[] };
       g.at[0].zone = zs[1].id;
     })[0]).toMatch(/an objective is done in its own zone/);
-    expect(broken((zs) => delete zs[3].extent)[0]).toMatch(/zones\[3\]\.extent: expected \{ map: 0 \| 1, box/);
+    // (The race that starts in that zone also loses its start spot's extent: the zone's own message is among the errors.)
+    expect(broken((zs) => delete zs[3].extent).join('\n')).toMatch(/zones\[3\]\.extent: expected \{ map: 0 \| 1, box/);
   });
 
   it('allows a tolerance of a yard past the box, never more', () => {

@@ -15,3 +15,20 @@
 .wmzbar{display:flex;align-items:center;gap:8px}
 .wmzbar .btn{padding:1px 8px;font-size:12px}
 #mm{cursor:pointer}
+/* the hero's zone on the zoomed map (ui/map-marks.ts): the client's icons where things are, the hero's arrow, the line to where it walks, and the legend */
+.wmmk{position:absolute;overflow:visible;pointer-events:none}
+.wmmk .wmline{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.wml{stroke:#ffd36b;stroke-width:2;stroke-dasharray:6 5;opacity:.9}
+.wmmarks{position:absolute;inset:0}
+.wmk{position:absolute;display:block;line-height:0;transform:translate(-50%,-50%);pointer-events:auto;font-style:normal;filter:drop-shadow(0 0 2px #000)}
+.wmk img{display:block}
+.wmk.wmdest{pointer-events:none;z-index:2;filter:drop-shadow(0 0 3px #ffd36b)}
+.wmhero{position:absolute;z-index:3;pointer-events:none;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 3px rgba(255,211,107,.7))}
+.wmhero.ghost{filter:grayscale(1) sepia(1) hue-rotate(175deg) saturate(1.6) brightness(1.15) drop-shadow(0 0 1px #000)}
+.mzleg{margin-top:5px;padding-top:3px;border-top:1px solid rgba(255,255,255,.14)}
+.mzleg:empty{display:none}
+.mzl2{display:flex;align-items:center;gap:5px;font-size:11px;line-height:1.45;color:#c8ccd8;text-shadow:0 1px 0 #000}
+.mzl2>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mzn2{display:inline-flex;align-items:center;gap:3px;margin-right:10px;white-space:nowrap}
+.mzn2 .mzic{width:12px}
+.mzic{flex:none;display:flex;align-items:center;justify-content:center;width:14px;line-height:0}

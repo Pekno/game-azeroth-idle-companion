@@ -1,5 +1,6 @@
 {
   "//": "What the CMaNGOS importer reads (config.ts documents each key): the zones (AreaTable ids, continents, usual level bands, English names; a zone may add its `town`, the Town window's title, else the inn's name is shown) and the instances (map ids, levels, entrance zones, bosses and wings, with their names), the reputation factions the zones' quests reward (Faction.dbc ids, as quest_template.RewRepFaction1-5 names them, with their names), and the mapping rules. The names are the game's own: they end up in src/content/world.json anyway. worldMapArt.root is the folder the client's world map tiles were exported to (local/client, gitignored). --config <file> overrides any key of this one.",
+  "raceIds": { "humain": 1, "orc": 2, "nain": 3, "elfe-de-la-nuit": 4, "mort-vivant": 5, "tauren": 6, "gnome": 7, "troll": 8 },
   "raceStart": { "humain": 12, "nain": 1, "gnome": 1, "elfe-de-la-nuit": 141, "orc": 14, "mort-vivant": 85, "tauren": 215, "troll": 14 },
   "factions": {
     "21": "Booty Bay",

@@ -3,6 +3,7 @@ import type { InnLeg } from '../events.ts';
 import type { Game } from '../game.ts';
 import { mountK, travelMsOf, walkBackMs } from '../mount.ts';
 import { ghostSpeedK } from '../racial-world.ts';
+import { ghostYards, realWalks } from './walk.ts';
 import { farDamageAt } from '../road.ts';
 import type { Mate } from '../types.ts';
 import type { TravelLeg, TripLeg, ZoneState } from './types.ts';
@@ -101,13 +102,19 @@ export const landed = (g: Game): boolean => !!g.zone.travel && g.zone.travel.to 
  * The road from the inn to the body, in ms of a walk on foot: the walk out of the inn, then every walk to a step this
  * outing (`walked`, as `homeWalkMs` reads it).
  */
-export const ghostRoadMs = (g: Game): number => Z.inn.walkMs + g.zone.walked;
+export const ghostRoadMs = (g: Game): number => {
+  // Real walks (#285): the yards from the graveyard nearest the body to the body, at Classic's run speed on foot.
+  const yd = ghostYards(g);
+  return yd === null ? Z.inn.walkMs + g.zone.walked : Math.round((yd / CONFIG.zone.pace.runYps) * 1000);
+};
 
 /**
  * The ghost runs the road from the inn back to the body at the walk's pace (issue #68): the time of `ghostRoadMs`, shorter
  * for a race with the ghost trait, and on a mount (mount.ts mountK).
  */
-export const ghostRunMs = (g: Game): number => ghostRoadMs(g) / ghostSpeedK(g) / mountK(g);
+export const ghostRunMs = (g: Game): number =>
+  // A ghost runs at Classic's +25 % (CONFIG.zone.walk.ghostK); the mount's factor, the older rule, serves a hero who has one when it is faster (never both).
+  ghostRoadMs(g) / ghostSpeedK(g) / (realWalks(g) ? Math.max(CONFIG.zone.walk.ghostK, mountK(g)) : mountK(g));
 
 /**
  * Who resurrects the fallen out of combat: a living partner of role heal, else the hero when their style heals

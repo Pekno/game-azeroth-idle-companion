@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, cloneContent, game, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, flatGame as game, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { assertContent, validateContent } from '../../src/content/index.ts';
 import type { Content, LootTable, MobDef } from '../../src/content/types.ts';
@@ -18,6 +20,7 @@ import type { Item } from '../../src/sim/types.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
+
 
 const MIN = 60_000;
 /** Elwynn Forest (1-10), the human's start zone; Westfall (10-20) next to it; Darkshore (10-20) next to Teldrassil. */

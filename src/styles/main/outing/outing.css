@@ -8,6 +8,7 @@
 .screen:has(#trip:not([hidden])){--trip-up:calc(58px + 2 * var(--tip-in))}
 .thead{display:flex;align-items:center;gap:4px;height:16px}
 .tctl{display:flex;flex:none;align-items:center;gap:2px}
+.tcap .tcm{color:#ffd36b;font-variant-numeric:tabular-nums}
 .tgear{padding:0;border:0;background:none;line-height:0;cursor:pointer}
 .tgear:hover{filter:brightness(1.35) drop-shadow(0 0 3px rgba(255,211,107,.9))}
 .tgear:active{filter:brightness(.9)}

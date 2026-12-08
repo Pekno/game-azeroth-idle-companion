@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -19,6 +21,7 @@ import { outingSave } from '../../src/sim/resume.ts';
 import { sanitizeV4 } from '../../src/save/migrate.ts';
 import { toSave } from '../../src/save/migrate.ts';
 import { defaultSave } from '../../src/sim/player.ts';
+
 
 /*
  * PvP on the road (sim/pvp.ts, CONFIG.pvp): the territory, the rolls with the track on their own stream, the fight of a PvP

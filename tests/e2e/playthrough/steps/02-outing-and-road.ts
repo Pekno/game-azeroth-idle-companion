@@ -40,6 +40,14 @@ export async function outingAndRoad(ctx: Ctx): Promise<void> {
 
   // On the road: the scene goes by as the group walks up to the next monster, which stands on the ground until its charge.
   const road = () => page.evaluate(() => (window as any).__ga.view.walk.x as number);
+  // (The first walk is the real one of #285: from the inn to the nearest camp, a few hundred yards at 7 a second, over a minute at ×1. It is hurried at ×8 until
+  // the last seconds, then played at ×1: the approach of the monster, which this step looks at, lasts under a second.)
+  await page.evaluate(() => (window as any).__ga.setSpeed(8));
+  await expect.poll(() => page.evaluate(() => {
+    const z = (window as any).__ga.game.zone;
+    return z.phase !== 'wait' || !z.leg || z.t >= (z.leg.yd / 7) * 1000 - 2_000;
+  }), { timeout: 60_000, intervals: [20] }).toBe(true);
+  await page.evaluate(() => (window as any).__ga.setSpeed(1));
   await expect.poll(() => page.evaluate(() => {
     const ga = (window as any).__ga;
     return ga.game.zone.phase === 'come' && ga.game.zone.mobX > 344 && ga.view.walk.v > 0.05;

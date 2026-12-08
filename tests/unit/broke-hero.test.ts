@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -7,6 +9,7 @@ import { fingerprint } from '../../src/sim/headless.ts';
 import { repairBill } from '../../src/sim/forge.ts';
 import type { Item } from '../../src/sim/types.ts';
 import { poor, suggestZone } from '../../src/sim/zone.ts';
+
 
 /*
  * The broke hero's way out (issue #66, point 5): worn gear broken and no gold (nor junk) to pay the Forge. With « Voyager

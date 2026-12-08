@@ -18,7 +18,7 @@
  */
 export { approachK } from './posture.ts';
 
-export { NODE_KINDS, TOWN_PAGES } from './zone/types.ts';
+export { NODE_KINDS, TOWN_PAGES, WALK_KINDS } from './zone/types.ts';
 export type { CastWhy, EatRefusal, EventKind, InnWhy, NodeKind, OutingNode, PackLook, Pickup, QuestPlan, QuestRewards, TownPage, TravelLeg, TripLeg, ZoneCast, ZoneEvent, ZoneFight, ZoneGather, ZoneInvite, ZonePhase, ZoneState, ZoneTask } from './zone/types.ts';
 export { zoneMob, planQuest, questDef, goalNeed, goalGot, lineMet, nextLine, deliverOnly, objectiveText, goalLine, objectiveLines, questXp, questGold, questPick, rewardSupplies, giveUp, objectiveEvent, acceptQuest, completeQuest } from './zone/quests.ts';
 export { logFull, logReady, logTask, logWork, nextOffer, questsEasy, questsPassed, skipQuest, takeQuestBack } from './zone/log.ts';
@@ -34,4 +34,6 @@ export { travelTo, setAutoTravel, poor, useHearth, goTown, hearthBlocked, homeFu
 export { zoneLeave, partnerQuest, acceptInvite, declineInvite, recruitOffer, dismissOffer } from './zone/invite.ts';
 export { startMourn, releaseSpirit, mourning } from './zone/mourn.ts';
 export { zoneReset, zoneStep } from './zone/step.ts';
+export type { QuestMark, LegLeft } from './zone/walk.ts';
+export { heroAt, heroNow, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, walkTally } from './zone/walk.ts';
 export { currentQuest, questGrey, questLogged, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, questWanted, repOpen, zoneProgress } from './quests.ts';

@@ -1,3 +1,5 @@
+import type { Spot } from './places.ts';
+
 /** Elites wait for the elite quest (a tank); rares are rare spawns, tougher and worth more. */
 export type MobRank = 'normal' | 'rare' | 'elite' | 'rareElite';
 export const MOB_RANKS: readonly MobRank[] = ['normal', 'rare', 'elite', 'rareElite'];
@@ -48,6 +50,11 @@ export interface MobDef {
    * only ever a `use` target, never drawn, so no sheet is baked for it.
    */
   hidden?: true;
+  /**
+   * Where it stands in its zone: the clusters of its spawn points inside the zone's picture (`Spot` `[x, y, r, n]`, yards: types/places.ts, docs/content/quest-places.md),
+   * the biggest first. Missing: none of its spawn points lies inside the zone's box (the sim then plays its pulls where the hero stands). Zone monsters only.
+   */
+  at?: Spot[];
 }
 
 /** A game object a quest asks for (a crate, an altar, a book): where the importer found it in the zones. */

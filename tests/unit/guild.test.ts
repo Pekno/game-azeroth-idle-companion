@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CONTENT, dj, trainedSave, openDoors } from './helpers/content.ts';
+import { dj, trainedSave, openDoors } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { fell, hurt } from './helpers/fight.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
@@ -22,6 +24,7 @@ import { durOf, xpToLevel } from '../../src/sim/scale.ts';
 import { fallenMs, ghostRunMs, heroGhost, zoneGroupInit, waitLeftMs, type ZoneFight } from '../../src/sim/zone.ts';
 import { masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { isGoodTrait, type ClassId, type GuildMember, type Item, type Mate, type RecruitPolicy, type Role, type Trait } from '../../src/sim/types.ts';
+
 
 /*
  * Phase E (the guild as a money sink and a roster: the recruits of the guild-to-be, the charter, the tiers, the places, members who progress)
