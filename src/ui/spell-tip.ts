@@ -121,7 +121,8 @@ function auraTip(g: Game, who: AuraWho, id: number): string | null {
   const a = aurasOf(g, who).find((x) => x.spell.id === id);
   if (!a) return null;
   const s = a.spell;
-  const lines = [...Object.values(g.content.classSpells).flatMap((c) => c.lines), ...Object.values(g.content.petSpells).flatMap((p) => p.lines)];
+  const lines = [...Object.values(g.content.classSpells).flatMap((c) => c.lines), ...Object.values(g.content.petSpells).flatMap((p) => p.lines),
+    ...(g.content.hunterPets ? [...g.content.hunterPets.general, ...Object.values(g.content.hunterPets.families).flatMap((f) => f.lines)] : [])];
   const ranked = s.rank > 0 && (lines.find((l) => l.line === s.line)?.ranks.length ?? 0) > 1;
   let h = split(`<span style="color:#fff;font-weight:700;font-size:14px">${esc(spellName(g.content, s))}</span>`, ranked ? `<span style="color:#a8b0c8">Rang ${s.rank}</span>` : '');
   for (const t of describe(s, spellPreview(heroUnitOf(g), s))) h += `<div style="color:${GOLD}">${esc(t)}</div>`;
