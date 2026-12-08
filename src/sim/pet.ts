@@ -305,6 +305,6 @@ export function queueMateCast(g: Game): boolean {
 export function tameLine(g: Game): void {
   const pet = g.player.level === P.level ? petOf(g) : null;
   if (!pet) return;
-  g.say(`Tu apprivoises ${creatureOf(g, pet)!.name} : il se bat désormais à tes côtés.`, 'gold');
+  g.say(`Tu apprivoises ${creatureOf(g, pet)!.name} : il se bat désormais à tes côtés. Ouvre « Familier » (clic sur son cadre) pour en apprivoiser un autre.`, 'gold');
   g.touch('party');
 }

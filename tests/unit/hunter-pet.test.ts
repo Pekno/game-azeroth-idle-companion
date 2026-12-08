@@ -6,7 +6,9 @@ import { creatureOf as defOf } from '../../src/content/index.ts';
 import { petUnit } from '../../src/sim/combat/stats.ts';
 import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
-import { familyOf, heroBeast, raceBeast, strangerBeast, zoneTameables } from '../../src/sim/hunter-pet.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { replay } from '../../src/sim/headless.ts';
+import { TAME_SPELL, familyOf, heroBeast, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
 import { newMember } from '../../src/sim/members.ts';
 import { creatureOf, petOf, petsOf } from '../../src/sim/pet.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -99,5 +101,78 @@ describe('the builder', () => {
     expect(shown.size).toBeGreaterThan(10);
     const missing = [...shown].filter((d) => !existsSync(new URL(`../../src/assets/sheets/monsters/${d}.png`, import.meta.url)));
     expect(missing).toEqual([]);
+  });
+});
+
+describe('the tame command', () => {
+  const zoneWith = (level: number) => CONTENT.zones.find((z) => zoneTameables(CONTENT, z.id, level).length > 0 && z.mobs.some((m) => m.level[0] <= level))!;
+  const tameHunter = (level = 12): { g: Game; id: string } => {
+    const zone = zoneWith(level);
+    const g = hunter(level, 'nain', { zone: zone.id });
+    const id = zoneTameables(CONTENT, zone.id, level)[0].id;
+    // (The first ticks walk the hero out: tame between two fights.)
+    for (let i = 0; i < 3000 && g.zone.phase !== 'wait'; i++) g.step(CONFIG.tickMs);
+    return { g, id };
+  };
+  const said = (g: Game, text: string): boolean => g.takeEvents().some((e) => e.type === 'chat' && JSON.stringify(e).includes(text));
+
+  it('runs the channel, then the beast fights at full life and the zone goes on', () => {
+    const { g, id } = tameHunter();
+    expect(tameBlock(g, id)).toBeNull();
+    g.dispatch({ type: 'tame', creature: id });
+    expect(g.zone.cast?.why).toBe('tame');
+    for (let i = 0; i < 40 && g.zone.phase !== 'cast'; i++) g.step(CONFIG.tickMs);
+    expect(g.zone.phase).toBe('cast');
+    g.advance(CONFIG.pet.tame.ms / 2);
+    expect(g.player.hunterPet).toBeNull();
+    g.advance(CONFIG.pet.tame.ms);
+    expect(g.player.hunterPet).toMatchObject({ creature: id, xp: 0 });
+    expect(g.player.hunterPet!.level).toBeLessThanOrEqual(12);
+    expect(said(g, 'Vous apprivoisez')).toBe(true);
+    const pet = petOf(g)!;
+    expect(pet.beast).toBe(id);
+    expect(pet.hp).toBe(100);
+    expect(g.zone.phase).not.toBe('cast');
+    expect(g.zone.cast).toBeNull();
+    // The next step begins: the walk goes on to a fight.
+    const seen = new Set<string>();
+    for (let i = 0; i < 6000; i++) {
+      g.step(CONFIG.tickMs);
+      seen.add(g.zone.phase);
+    }
+    expect(seen.has('come') || seen.has('fight')).toBe(true);
+  });
+
+  it('is refused in a fight, below level 10, for a creature out of reach, and for a non-hunter', () => {
+    const { g, id } = tameHunter();
+    g.zone.phase = 'fight';
+    expect(tameBlock(g, id)).toMatch(/combat/);
+    g.dispatch({ type: 'tame', creature: id });
+    expect(g.zone.cast).toBeNull();
+    g.zone.phase = 'wait';
+    const far = Object.values(CONTENT.creatures).find((c) => c.tame && !zoneTameables(CONTENT, g.player.zone, 12).some((t) => t.id === c.id))!;
+    expect(tameBlock(g, far.id)).toMatch(/pas apprivoisable/);
+    g.player.level = 9;
+    expect(tameBlock(g, id)).toMatch(/niveau 10/);
+    g.player.level = 12;
+    g.player.cls = 'Guerrier';
+    expect(tameBlock(g, id)).toMatch(/chasseur/);
+  });
+
+  it('replays to the same pet', () => {
+    const { g, id } = tameHunter();
+    const init = { content: CONTENT, seed: 5, save: toSave(g.player) };
+    const base = new Game(init);
+    const journal = [{ tick: g.tick, cmd: { type: 'tame', creature: id } as const }];
+    const a = replay(init, journal, 3000 + CONFIG.pet.tame.ms / CONFIG.tickMs);
+    const b = replay(init, journal, 3000 + CONFIG.pet.tame.ms / CONFIG.tickMs);
+    expect(base.player.hunterPet).toBeNull();
+    expect(a.player.hunterPet).toEqual(b.player.hunterPet);
+  });
+
+  it('is a channel of the length Classic gives Tame Beast, whose spell the world does not carry', () => {
+    expect(CONFIG.pet.tame.ms).toBe(20_000);
+    const row = CONTENT.spells[TAME_SPELL];
+    if (row) expect(CONFIG.pet.tame.ms).toBe(row.castMs);
   });
 });

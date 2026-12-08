@@ -11,6 +11,7 @@ import { instantiate, rollLoot } from '../loot-table.ts';
 import { heroLooter } from '../loot-conditions.ts';
 import { openLoot } from '../loot-window.ts';
 import { mountK, roadK, roadShiftOf, stepWaitMs } from '../mount.ts';
+import { finishTame } from '../hunter-pet.ts';
 import { lowestHp, petsOf, revivePet } from '../pet.ts';
 import { applyPoison, poisonsChanged } from '../poisons.ts';
 import { applyPosture, beastFormSpell, formOfSpell, holdMsOf, postureChanged, postureDef, postureSpell, queuePostureCast, wantedPosture } from '../posture.ts';
@@ -165,6 +166,14 @@ export const dropShift = (g: Game): void => {
 export function beginCast(g: Game): void {
   const z = g.zone;
   const c = z.cast!;
+  // Classic's Tame Beast is no spell of the world (1515 is not in the dump): it costs no mana, has no cast event and its bar is the window's.
+  if (c.why === 'tame') {
+    c.from = z.t;
+    z.phase = 'cast';
+    z.t = 0;
+    g.touch('hud');
+    return;
+  }
   const spell = spellById(g.content, c.spell);
   const me = g.group[0];
   // A utility that waited through a night or a flight is judged again: its moment may be gone.
@@ -215,6 +224,11 @@ export function finishCast(g: Game): void {
   const c = z.cast!;
   if (c.gather) return gatherUse(g, c, c.gather);
   z.cast = null;
+  if (c.why === 'tame') {
+    z.phase = 'wait';
+    z.t = c.from;
+    return finishTame(g, c.tame!);
+  }
   const spell = spellById(g.content, c.spell);
   const me = g.group[0];
   if (c.who) {
