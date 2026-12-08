@@ -29,9 +29,15 @@ Stages 1-3 (family modifiers, tamed pets, pet XP), this branch (`717d717`) again
 
 Reading: the family modifiers and the shared growth make hunters stronger at 45 and 58 in `combat` (the race beasts' own `petStats` are replaced). The climb's pace did not move. Dungeons show no clear direction.
 
-Not measured: a race beast against a tamed pet at hero level - 5, and enemy hunters before and after. The pipeline's blocks do not cut those rows, and this step ran no code of its own (the plan forbids a before/after run by hand). I did not measure them.
+Not measured: a race beast against a tamed pet at hero level - 5, and enemy hunters before and after. No balance block cuts those rows (the `combat` block fields the hero's own pet, the enemy hunters sit inside the `pvp` and zone blocks' totals), so there was nothing to ask the pipeline to compare without writing a new block, which this fix round does not do. Both go to a follow-up issue below.
+
+CONFIG also differs in `pet.stable` (the stable's slots and prices, stage 4): no block fields it, since it costs gold in the Town only.
 
 ## Open
+
+- The Familier window has no first-open hint (`wTrade`'s `HintWin` / `HINT_TIPS` entry): a hunter reaches it by the pet frame's click and its new-family dot, and a new hint would need a tip text and a save field of its own. Not wired on purpose.
+- The stable is kept dense: « Mettre ton familier ici » on an empty slot puts the pet in the first free slot, not in the slot clicked (no data is lost).
+- The new-family marker on the pet frame is a `.pdot` (`pet.css`), not the Town's `.tdot`; its words are in the pet frame's tooltip.
 
 - The hunter's combat DPS rises 14-16 % at levels 45 and 58 with the family modifiers. This is the world's own numbers, not a tune, but it is a balance follow-up for the owner to judge.
 - The race beast against a tamed pet at hero level - 5, and enemy hunters' strength, are still to measure (a follow-up issue).
