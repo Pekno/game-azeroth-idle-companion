@@ -82,6 +82,8 @@ Hours walking by kind and the yards per walk by bracket and setting are in the r
 The slowdown (x1.53 to x1.59) is larger than the spike's (about x1.36). It is the real walking: about half of the zone's time is spent on foot in the first brackets. Nothing was tuned to bring it back; it is the owner's to accept. Reading it: the hero now walks to its quests (the old 40 yards a step paid for none of it), deaths per hour fall (less fighting per hour), the gold per hour falls with the quests per hour. `inn` costs 4 % more than `vendor+hearth` and leaves heroes broke more nights (2.6 against 0.4). The seeds' noise is about 10 % (the ranges), so `vendor` and `vendor+hearth` are not told apart.
 8 h of absence: 2.2 s of CPU before and after (flat and real, same machine, one hero).
 
+- **The flat-walk switch removed, the proof (2026-12-08):** the default climb rerun on the code without the switch (8 seeds, `local/workflow/real-walks-final-climb.json`) is 221.4 h (205.7 to 245.5), and every number of the climb block equals the v3 run of the vendor+hearth walk (`real-walks-vendor-hearth-v3-climb.json`), seed by seed: the walk the climb plays did not move, only the wall time of the run differs.
+
 ## Open
 
 - The first run of the climb, before the cross-zone rule, took 285 h on one seed (x2): the rule above is the one change made to the rules after a measure, from the data (long legs), not a tuned number.
