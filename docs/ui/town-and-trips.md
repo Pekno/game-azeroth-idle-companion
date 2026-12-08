@@ -107,3 +107,5 @@ Part of the UI and rendering docs (docs/ui.md).
   the creation sends it as `HeroChoice.role`.
   Changing the class plays its move on the scene (`SHOW` in `render/glue-scene.ts`).
   `ui/app.ts` starts after it.
+
+- **The « Écuries » tab holds the pet stable too** (issue #225; still ten tabs): two sub-headings, « Montures » and « Familiers ». Under « Familiers » the active pet and the 2 slots are `townRow` rows (`petPaneHTML`, price, button, written reason `.rwhy`): « Acheter un emplacement (5 pa) » then « (5 po) » send `buyStableSlot`, « Échanger » sends `stablePet`.

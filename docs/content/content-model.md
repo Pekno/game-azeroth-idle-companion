@@ -104,3 +104,4 @@ Part of the world and the client's pictures docs (docs/content.md).
     A talent has `fx`, `none` or both, except an active one.
   - `talentPoints`: points available at each level 0..60 (0 below 10, 1 at 10, 51 at 60).
   - `validate/talents.ts` (last in the list) checks all of it; `tests/unit/helpers/talents.ts` `withTalents()` gives a copy of the content with small trees for tests.
+  - **The race beast is the default only** (issue #225): `RaceDef.pet` is the pet of a hunter whose save has no `hunterPet`, and the stand-in of a partner's pet in a city; every hunter can tame the 17 families of `world.hunterPets` (`docs/sim/spells-and-rotation.md`).
