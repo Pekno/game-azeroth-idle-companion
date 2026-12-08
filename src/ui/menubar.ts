@@ -155,15 +155,16 @@ export function barFrame(app: App): void {
   const z = g.mode === 'zone' ? g.zone : null;
   // A partner's gathering or demon is theirs: the bar is the hero's, so it stays hidden then.
   if (z && z.phase === 'cast' && z.cast && !z.cast.who && !(z.cast.gather && !z.cast.gather.who.me)) {
-    const spell = spellById(g.content, z.cast.spell);
-    if (isInstantFor(hero, spell)) {
+    // Classic's Tame Beast is no spell of the world: its bar reads « Apprivoiser <creature> » (castFrame) and drains, as a channel does.
+    const spell = z.cast.why === 'tame' ? null : spellById(g.content, z.cast.spell);
+    if (spell && isInstantFor(hero, spell)) {
       castFrame(app, null, 0, null);
       sweeping = true;
       const left = z.cast.ms > 0 ? Math.min(1, Math.max(0, 1 - z.t / z.cast.ms)) : 0;
       for (let i = 0; i < ROTATION_SLOTS; i++) setSweep(i, left);
       return;
     }
-    castFrame(app, { spell, start: 0, until: z.cast.ms }, z.t, z.cast);
+    castFrame(app, { spell, start: 0, until: z.cast.ms, channel: !spell }, z.t, z.cast);
   } else castFrame(app, f && hero ? hero.casting : null, f?.now ?? 0, f ?? null);
   if (!f || !hero) {
     if (!sweeping) return;
@@ -193,7 +194,7 @@ const END_HOLD_MS = { done: 250, broken: 500 } as const;
  * When the cast goes away (`key`: the fight or the zone cast it ran in, its clock `now`), the bar holds its end: full and flashing for
  * 250 ms at its end, red and « Interrompu » for 500 ms when it was cut short.
  */
-function castFrame(app: App, c: { spell: SpellDef; until: number; start: number; channel?: boolean } | null, now: number, key: unknown = null): void {
+function castFrame(app: App, c: { spell: SpellDef | null; until: number; start: number; channel?: boolean } | null, now: number, key: unknown = null): void {
   const el = document.getElementById('castbar');
   if (!el) return;
   if (!c || c.until <= c.start) {
@@ -226,7 +227,8 @@ function castFrame(app: App, c: { spell: SpellDef; until: number; start: number;
   if (el.hidden) el.hidden = false;
   el.classList.toggle('channel', !!c.channel);
   $('castf').style.width = `${((c.channel ? 1 - p : p) * 100).toFixed(1)}%`;
-  const name = spellName(app.game.content, c.spell);
+  const tame = (key as { tame?: string } | null)?.tame;
+  const name = c.spell ? spellName(app.game.content, c.spell) : `Apprivoiser ${tame ? (app.game.content.creatures[tame]?.name ?? '') : ''}`.trim();
   const t = $('castt');
   if (t.textContent !== name) t.textContent = name;
 }

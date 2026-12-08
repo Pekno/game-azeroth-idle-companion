@@ -1,3 +1,4 @@
+import { petFramed, petClick } from './pet-window.ts';
 import { bagFrameId } from '../assets/frames.ts';
 import { art, itemIcon, itemIconSide, type Art } from '../assets/index.ts';
 import type { Rect } from '../assets/types.ts';
@@ -466,7 +467,7 @@ function renderGuild(app: App, paneOnly = false): void {
 }
 
 /** The windows on a frame of their own: the client's frame, their own class (main.css lays their parts out) and their content. */
-const FRAMED: Record<'wChar' | 'wGuild' | 'wLfg' | 'wSpell' | 'wTalent' | 'wTrade' | 'wHelp', [frame: string, cls: string, html: (app: App, f: Art) => string]> = {
+const FRAMED: Record<'wChar' | 'wGuild' | 'wLfg' | 'wSpell' | 'wTalent' | 'wTrade' | 'wHelp' | 'wPet', [frame: string, cls: string, html: (app: App, f: Art) => string]> = {
   wChar: ['charFrame', 'cframed', charFramed],
   wGuild: ['guildFrame', 'gframed', guildFramed],
   wLfg: ['lfgFrame', 'lframed', lfgFramed],
@@ -474,6 +475,7 @@ const FRAMED: Record<'wChar' | 'wGuild' | 'wLfg' | 'wSpell' | 'wTalent' | 'wTrad
   wTalent: ['talentFrame', 'tlframed', talentsFramed],
   wTrade: ['tradeFrame', 'trframed', tradeFramed],
   wHelp: ['questLog', 'hframed', helpFramed],
+  wPet: ['tradeFrame', 'pframed', petFramed],
 };
 
 /* ---------- tooltips inside windows ---------- */
@@ -578,6 +580,14 @@ export function bindWindowClicks(app: App): void {
     if (target.closest('#wTalent') && talentClick(app, target, () => renderWin(app, 'wTalent'))) return;
     // The trade-skill window's tabs, rows, quantity and buttons.
     if (target.closest('#wTrade') && tradeClick(app, target, () => renderWin(app, 'wTrade'))) return;
+    // The pet window's rows and its tame button.
+    if (target.closest('#wPet') && petClick(app, target, () => renderWin(app, 'wPet'))) return;
+    // The hero's pet frame opens the pet window (a hunter's: a warlock's demon has none).
+    if (target.closest('#petf') && g.player.cls === 'Chasseur') {
+      hideTip();
+      toggleWin(app, 'wPet');
+      return;
+    }
     // The achievements window's categories, tabs and rows.
     if (target.closest('#wAch') && achClick(app, target, () => renderWin(app, 'wAch'))) return;
     // The outing bar's gear alone opens the outing's rules (the Aventure window); its + and − (data-act) stretch or cut the

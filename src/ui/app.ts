@@ -142,6 +142,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     tradeGuildCraft: null,
     tradeCrafter: null,
     giveTo: {},
+    petSel: null,
     tradeSel: null,
     tradeFilter: 'all',
     tradeMakeable: false,
@@ -389,6 +390,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       renderQueueIndicator(app);
       if (ui.win === 'wLfg') renderWin(app, 'wLfg');
     }
+    if ((ch.has('hud') || ch.has('party')) && ui.win === 'wPet') renderWin(app, 'wPet');
     if (ch.has('hud')) {
       renderHUD(app);
       renderTradeButtons(app);

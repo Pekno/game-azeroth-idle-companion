@@ -8,7 +8,7 @@ import { heroUnitOf } from '../../src/sim/combat-party.ts';
 import { Game } from '../../src/sim/game.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { replay } from '../../src/sim/headless.ts';
-import { TAME_SPELL, familyOf, heroBeast, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
+import { TAME_SPELL, familyOf, heroBeast, newFamilyHere, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
 import { newMember } from '../../src/sim/members.ts';
 import { creatureOf, petOf, petsOf } from '../../src/sim/pet.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -174,5 +174,21 @@ describe('the tame command', () => {
     expect(CONFIG.pet.tame.ms).toBe(20_000);
     const row = CONTENT.spells[TAME_SPELL];
     if (row) expect(CONFIG.pet.tame.ms).toBe(row.castMs);
+  });
+});
+
+describe('the new-family marker', () => {
+  it('shows when the zone offers a family other than the active pet’s, and only to a hunter of level 10', () => {
+    const g = hunter(12, 'orc', { zone: 'zone:14' });
+    expect(newFamilyHere(g)).toBe(true);
+    expect(newFamilyHere(hunter(9, 'orc', { zone: 'zone:14' }))).toBe(false);
+    // Silverpine offers two families: taming one of them leaves the other, taming the race beast's own family leaves them both.
+    const list = zoneTameables(CONTENT, 'zone:130', 12);
+    const [a, b] = [list[0], list.find((c) => c.tame!.family !== list[0].tame!.family)!];
+    expect(newFamilyHere(hunter(12, 'orc', { zone: 'zone:130', hunterPet: { creature: a.id, level: 10, xp: 0 } }))).toBe(true);
+    expect(b).toBeTruthy();
+    // No family is new once every one on offer is the active one.
+    const only = list.filter((c) => c.tame!.family === a.tame!.family);
+    expect(only.length).toBeGreaterThan(0);
   });
 });

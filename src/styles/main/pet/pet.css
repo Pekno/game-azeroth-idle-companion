@@ -1,0 +1,28 @@
+/* the « Familier » window (ui/pet-window.ts, ui/pet-pane.ts): the trade-skill window's frame, a list of the pets and tameable creatures and the picked one's pane */
+#wPet.fwin{left:calc(50% - 330px);top:36px}
+.pframed .ufr{pointer-events:none}
+.pframed .plistin{padding:2px 0 6px}
+.pframed .psec{margin:5px 0 1px 6px;font-size:12px;color:var(--gold);text-shadow:0 1px 0 #000}
+.pframed .pfam{margin:3px 0 0 8px;font-size:11px;color:#c9c9c9;text-shadow:0 1px 0 #000}
+.pframed .pnew{font-style:normal;color:#ffd36b;margin-left:4px}
+.pframed .prow{padding-left:14px}
+.pframed .prow .pn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pframed .prow .pc{flex:none;color:#7c8394;font-variant-numeric:tabular-nums}
+.pframed .pslot{display:flex;padding:1px 6px 1px 14px;font-size:12px;line-height:16px;color:#7c8394}
+.pframed .pnone{padding:3px 8px;font-size:11px;color:#9d9d9d;line-height:1.35}
+.pframed .ppane{padding:5px 8px;font-size:11px;color:#fff;line-height:14px;text-shadow:0 1px 0 #000;background:rgba(10,10,12,.94)}
+.pframed .ppg{font-size:11px;color:var(--gold)}
+.pframed .pph{display:flex;gap:8px;align-items:center;margin:2px 0}
+.pframed .ppf{flex:none;width:48px;height:48px;image-rendering:pixelated}
+.pframed .ppc{flex:1;min-width:0}
+.pframed .ppname{font-weight:700;font-size:13px;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pframed .ppfam{color:#c9c9c9}
+.pframed .ppm{margin:3px 0 4px;color:#e8d9a0}
+.pframed .ppsub{margin:4px 0 1px;color:var(--gold)}
+.pframed .ppl{display:flex;justify-content:space-between;gap:6px;margin:1px 0}
+.pframed .ppl b{flex:none;color:#c9c9c9;font-weight:400}
+.pframed .ppwhy{margin-top:8px;color:#ff7a6e}
+.pframed .ppnote{margin-top:8px;color:var(--muted)}
+.pframed .ppnone{padding:8px;color:#c9c9c9}
+/* the dot on the hero's pet frame: the zone offers a family the hunter has not tamed */
+#petf .pdot{position:absolute;z-index:3;left:36px;top:2px;width:8px;height:8px;border-radius:50%;background:#ffd36b;border:1px solid #000;pointer-events:none}

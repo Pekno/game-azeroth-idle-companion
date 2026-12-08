@@ -16,6 +16,7 @@ import { deSide, isSkull } from '../sim/pvp.ts';
 import { conOf } from '../sim/levels.ts';
 import { supplyKinds } from '../sim/road.ts';
 import { creatureOf, petOf, petsOf } from '../sim/pet.ts';
+import { newFamilyHere } from '../sim/hunter-pet.ts';
 import { othersOf } from '../sim/raid.ts';
 import { nodeLevel } from '../sim/run.ts';
 import { repairBill } from '../sim/forge.ts';
@@ -391,13 +392,14 @@ export function renderPet(app: App): void {
     return;
   }
   const face = foePortrait({ display: def.display });
-  const sig = `${pet.name}|${face ? 1 : 0}`;
+  const fresh = newFamilyHere(g);
+  const sig = `${pet.name}|${face ? 1 : 0}|${fresh ? 1 : 0}`;
   if (el.dataset.sig !== sig) {
     el.dataset.sig = sig;
     const f = frameArt('petFrame');
     el.style.width = `${f.width * FRAME_K}px`;
     el.style.height = `${f.height * FRAME_K}px`;
-    el.innerHTML = petInner(g, pet, face, FRAME_K, 'peth');
+    el.innerHTML = petInner(g, pet, face, FRAME_K, 'peth') + (fresh ? '<i class="pdot"></i>' : '');
     el.hidden = false;
     layoutParty(true);
   }
@@ -479,7 +481,8 @@ function petTip(app: App, pet: Mate): void {
   placeTip(
     `<div style="color:${classColor(g.content, pet.cls)};font-weight:700;font-size:14px">${esc(pet.name)}</div><div>${esc(def.name)} (${esc(def.family)})</div>` +
       `<div style="color:${TONE.gold}">Vie : ${thousands((hp * max) / 100)} / ${thousands(max)}</div>` +
-      `<div style="color:var(--muted)">${note}</div>`,
+      `<div style="color:var(--muted)">${note}</div>` +
+      (mine && g.player.cls === 'Chasseur' ? `<div style="color:${TONE.gold}">Clic : la fenêtre « Familier »${newFamilyHere(g) ? ' (une nouvelle famille s’apprivoise ici)' : ''}.</div>` : ''),
     el,
   );
 }
