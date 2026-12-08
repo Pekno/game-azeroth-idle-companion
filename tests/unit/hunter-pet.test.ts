@@ -11,7 +11,7 @@ import { replay, simulate } from '../../src/sim/headless.ts';
 import { OFFLINE_PILOT, catchUp } from '../../src/sim/offline.ts';
 import { gainXP } from '../../src/sim/player.ts';
 import { xpToLevel } from '../../src/sim/scale.ts';
-import { TAME_SPELL, petGainXP, familyOf, heroBeast, newFamilyHere, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
+import { TAME_SPELL, stableBlock, petGainXP, familyOf, heroBeast, newFamilyHere, raceBeast, strangerBeast, tameBlock, zoneTameables } from '../../src/sim/hunter-pet.ts';
 import { newMember } from '../../src/sim/members.ts';
 import { creatureOf, petOf, petsOf } from '../../src/sim/pet.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -252,5 +252,69 @@ describe('the pet’s XP', () => {
     expect(b).toBeGreaterThan(start);
     expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
     expect(r!.pet).toEqual({ from: start, to: b });
+  });
+});
+
+describe('the stable', () => {
+  const town = (g: Game): Game => {
+    g.zone.shop = { t: 0 };
+    return g;
+  };
+
+  it('sells the slots 5 s then 5 g, and refuses a third', () => {
+    expect(CONFIG.pet.stable.prices).toEqual([500, 50_000]);
+    const g = town(hunter(12, 'nain', { gold: 60_000 }));
+    expect(g.dispatch({ type: 'buyStableSlot' })).toBe(true);
+    expect(g.player.gold).toBe(59_500);
+    expect(g.dispatch({ type: 'buyStableSlot' })).toBe(true);
+    expect(g.player.gold).toBe(9_500);
+    expect(g.player.stable.slots).toBe(2);
+    expect(g.dispatch({ type: 'buyStableSlot' })).toBe(false);
+    expect(g.player.gold).toBe(9_500);
+  });
+
+  it('refuses a slot the gold does not cover, and outside the Town', () => {
+    const poor = town(hunter(12, 'nain', { gold: 100 }));
+    expect(poor.dispatch({ type: 'buyStableSlot' })).toBe(false);
+    expect(poor.player.stable.slots).toBe(0);
+    const away = hunter(12, 'nain', { gold: 60_000 });
+    expect(away.dispatch({ type: 'buyStableSlot' })).toBe(false);
+    expect(stableBlock(away, 0)).toMatch(/ville/);
+  });
+
+  it('a swap keeps each pet’s level and XP, an empty slot takes the active pet, and the pet is rebuilt at full life', () => {
+    const id = catId();
+    const other = Object.values(CONTENT.creatures).find((c) => c.tame && c.id !== id)!.id;
+    const g = town(hunter(20, 'nain', { gold: 1000, hunterPet: { creature: id, level: 15, xp: 0.4 } }));
+    expect(stableBlock(g, 0)).toMatch(/pas acheté/);
+    g.dispatch({ type: 'buyStableSlot' });
+    expect(g.dispatch({ type: 'stablePet', slot: 0 })).toBe(true);
+    expect(g.player.hunterPet).toBeNull();
+    expect(heroBeast(g)!.creature).toBe(raceBeast(CONTENT, 'nain'));
+    expect(g.player.stable.pets).toEqual([{ creature: id, level: 15, xp: 0.4 }]);
+    // Nothing active and an empty slot: nothing to put away.
+    g.player.gold = 60_000;
+    g.dispatch({ type: 'buyStableSlot' });
+    expect(stableBlock(g, 1)).toMatch(/pas de familier/);
+    g.player.hunterPet = { creature: other, level: 9, xp: 0.1 };
+    expect(g.dispatch({ type: 'stablePet', slot: 0 })).toBe(true);
+    expect(g.player.hunterPet).toEqual({ creature: id, level: 15, xp: 0.4 });
+    expect(g.player.stable.pets).toEqual([{ creature: other, level: 9, xp: 0.1 }]);
+    expect(petOf(g)!.beast).toBe(id);
+  });
+
+  it('refuses a swap outside the Town and in a fight', () => {
+    const g = hunter(20, 'nain', { gold: 1000, stable: { slots: 1, pets: [] }, hunterPet: { creature: catId(), level: 15, xp: 0 } });
+    expect(g.dispatch({ type: 'stablePet', slot: 0 })).toBe(false);
+    expect(g.player.hunterPet).not.toBeNull();
+    g.zone.shop = { t: 0 };
+    g.zone.phase = 'fight';
+    expect(g.dispatch({ type: 'stablePet', slot: 0 })).toBe(false);
+  });
+
+  it('a save round-trip keeps the stable', () => {
+    const id = catId();
+    const g = hunter(20, 'nain', { stable: { slots: 2, pets: [{ creature: id, level: 7, xp: 0.2 }] } });
+    expect(toSave(g.player).stable).toEqual({ slots: 2, pets: [{ creature: id, level: 7, xp: 0.2 }] });
   });
 });

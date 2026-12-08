@@ -5,6 +5,7 @@ import { fnv1a } from './rng.ts';
 import type { Game } from './game.ts';
 import type { Mate } from './types.ts';
 import { xpToLevel } from './scale.ts';
+import { money } from './text.ts';
 
 /*
  * The hunter's pets (issue #225): one builder for the hero, the partners and the enemy players. A hunter's pet is a creature with
@@ -160,4 +161,75 @@ export function petGainXP(g: Game, points: number): void {
   }
   if (t.level >= cap) t.xp = 0;
   g.touch('save');
+}
+
+const TOWN = 'Les écuries sont en ville : passe la nuit à l’auberge.';
+
+/** Why the hero can't deal with the stable now (the Town's window open, out of a fight and a run), or null. */
+function stableGate(g: Game): string | null {
+  if (g.player.cls !== 'Chasseur') return 'Seul le chasseur a des familiers à l’écurie.';
+  if (g.mode !== 'zone' || g.run) return 'L’écurie n’est ouverte qu’en ville, hors d’un donjon.';
+  if (!g.zone.shop) return TOWN;
+  if (g.zone.phase === 'fight' || g.zone.phase === 'come' || g.zone.phase === 'die') return 'Tu ne peux pas aller aux écuries en plein combat.';
+  return null;
+}
+
+/** The price of the next stable slot in copper, or null when every slot is bought. */
+export function stableSlotPrice(g: Game): number | null {
+  return CONFIG.pet.stable.prices[g.player.stable.slots] ?? null;
+}
+
+/** Why the next slot can't be bought, in French for the Town's button, or null. */
+export function buyStableSlotBlock(g: Game): string | null {
+  const gate = stableGate(g);
+  if (gate) return gate;
+  const price = stableSlotPrice(g);
+  if (price === null || g.player.stable.slots >= CONFIG.pet.stable.slots) return 'Tous les emplacements sont achetés.';
+  if (g.player.gold < price) return `Il te faut ${money(price)}.`;
+  return null;
+}
+
+/** The `buyStableSlot` command: pays the next slot's price. */
+export function buyStableSlot(g: Game): boolean {
+  const why = buyStableSlotBlock(g);
+  if (why) return g.say(why, 'red'), false;
+  const p = g.player;
+  const price = stableSlotPrice(g)!;
+  p.gold -= price;
+  p.stable.slots++;
+  g.say(`Tu loues un emplacement à l’écurie : ${money(price)}.`, 'gold', 'loot');
+  g.touch('inventory', 'hud', 'party', 'save', 'shop');
+  return true;
+}
+
+/** Why the active pet can't be swapped with slot `slot`, or null. */
+export function stableBlock(g: Game, slot: number): string | null {
+  const gate = stableGate(g);
+  if (gate) return gate;
+  const st = g.player.stable;
+  if (!Number.isInteger(slot) || slot < 0 || slot >= st.slots) return 'Cet emplacement n’est pas acheté.';
+  if (!st.pets[slot] && !g.player.hunterPet) return 'Tu n’as pas de familier apprivoisé à mettre à l’écurie.';
+  return null;
+}
+
+/**
+ * The `stablePet` command: the active pet and the slot's swap places, each keeping its level and XP; an empty slot takes the active pet and leaves
+ * the race's beast active. The hero's pet is rebuilt, so it stands at full life.
+ */
+export function stablePet(g: Game, slot: number): boolean {
+  const why = stableBlock(g, slot);
+  if (why) return g.say(why, 'red'), false;
+  const p = g.player;
+  const st = p.stable;
+  const kept = st.pets[slot] ?? null;
+  const active = p.hunterPet;
+  // `pets` is dense (the filled slots first, in order): an empty slot takes the pet at the end, never leaving a hole.
+  if (kept && active) st.pets[slot] = active;
+  else if (kept) st.pets.splice(slot, 1);
+  else if (active) st.pets.push(active);
+  p.hunterPet = kept;
+  g.pets.delete(g.group[0].name);
+  g.say(kept ? 'Tu échanges ton familier avec celui de l’écurie.' : 'Tu laisses ton familier à l’écurie.', 'gold');
+  g.touch('party', 'hud', 'save', 'shop');
+  return true;
 }

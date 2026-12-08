@@ -168,6 +168,7 @@ export function defaultSave(content: Content): SaveV4 {
     awayHabit: { playMs: 0, dungeonMs: 0 },
     honor: { week: '', kills: 0, points: 0, rp: 0, best: 0, last: null },
     hunterPet: null,
+    stable: { slots: 0, pets: [] },
     bg: { deserterMs: 0 },
     marksDone: [],
     outing: null,
@@ -616,6 +617,7 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     awayHabit: { playMs: s.awayHabit?.playMs ?? 0, dungeonMs: s.awayHabit?.dungeonMs ?? 0 },
     honor: s.honor ? { ...s.honor, last: s.honor.last ? { ...s.honor.last } : null } : { week: '', kills: 0, points: 0, rp: 0, best: 0, last: null },
     hunterPet: s.hunterPet ? { ...s.hunterPet } : null,
+    stable: s.stable ? { slots: s.stable.slots, pets: s.stable.pets.map((x) => ({ ...x })) } : { slots: 0, pets: [] },
     // The battlegrounds' deserter wait (a hand-made save may lack it; sanitizeV4 checks a loaded one's).
     bg: { deserterMs: Math.min(CONFIG.bg.deserterMs, Math.max(0, s.bg?.deserterMs ?? 0)) },
     // The Marks' turn-ins done (a hand-made save may lack them; sanitizeV4 checks a loaded one's).

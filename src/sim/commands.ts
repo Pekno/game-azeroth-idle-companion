@@ -20,7 +20,7 @@ import { setPosture } from './posture.ts';
 import { drinkPotion } from './potion.ts';
 import { learn, unlearn } from './professions.ts';
 import { setPoison } from './poisons.ts';
-import { tame } from './hunter-pet.ts';
+import { buyStableSlot, stablePet, tame } from './hunter-pet.ts';
 import { setTotem } from './totems.ts';
 import { learnTalents, resetTalents, setRole } from './talents.ts';
 import { placeSpell, removeSlot, setAutoTrain, swapSlots, trainSpell } from './trainer.ts';
@@ -268,6 +268,10 @@ export type Command =
   | { type: 'setPoison'; hand: 'main' | 'off'; line: string | null }
   /** The hunter tames a creature of the zone (sim/hunter-pet.ts): Classic's Tame Beast, a channel out of a fight. Refused with a red line (tameBlock). */
   | { type: 'tame'; creature: string }
+  /** The stable at the Town (Écuries): buy the next slot (5 s, then 5 g). */
+  | { type: 'buyStableSlot' }
+  /** The stable at the Town: swap the active pet with slot `slot` (0-based); an empty slot takes it and leaves the race beast. */
+  | { type: 'stablePet'; slot: number }
   /**
    * The weekly raid (sim/raid.ts): « Lancer le raid » with the week it is (the UI's ISO week from the wall clock, which
    * the sim never reads; headless, the game time's), the hero's call on a raid item (DKP: bid or leave; master looter:
@@ -387,6 +391,8 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'hearth': return useHearth(g);
     case 'drinkPotion': return drinkPotion(g, c.kind === 'mana' ? 'mana' : 'potion');
     case 'eat': return c.kind === 'food' || c.kind === 'drink' ? eatByHand(g, c.kind) : undefined;
+    case 'buyStableSlot': return buyStableSlot(g);
+    case 'stablePet': return typeof c.slot === 'number' ? stablePet(g, c.slot) : undefined;
     case 'tame': return typeof c.creature === 'string' ? tame(g, c.creature) : undefined;
     case 'goTown': return goTown(g, c.tab);
     case 'setOutingSteps': return setOutingSteps(g, c.steps);

@@ -14,6 +14,11 @@ export const pet = {
   tame: { ms: 20_000 }, reviveHp: 30,
   /** CMaNGOS's PET_XP_FACTOR: a tamed pet's level costs this share of the genre's XP for that level (Pet::GetXPForPetLevel); to check in the dump. */
   xpFactor: 0.05,
+  /**
+   * The stable (Classic's, in the Town's « Écuries »): slots bought one after the other, 5 s then 5 g, in copper. The prices are Classic's
+   * StableSlotPrices table (the client's DBC, read by CMaNGOS in `Player::GetStableSlotPrice`): 5 s, then 5 g. The dump has no row for it, so a test pins the order only: to check in the dump.
+   */
+  stable: { slots: 2, prices: [500, 50_000] as readonly number[] },
   life: 1,
   demonTanks: ['npc:1860'] as readonly string[],
 } as const;
