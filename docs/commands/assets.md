@@ -18,6 +18,7 @@ Each regeneration also added its weight to this repository's history for good; t
 | `src/assets/zone-maps/` | the zone maps' native PNGs |
 | `src/assets/dungeon-maps/` | the instances' floors |
 | `tools/dungeon-maps/overrides/` | the floors redrawn by hand |
+| `src/assets/walk-grids.bin.gz` | the zones' walkable grids (`npm run walk-grids -- build`, `docs/content/walk-grids.md`) |
 
 The code beside them (`src/assets/*.ts`) stays tracked.
 
@@ -41,7 +42,7 @@ A change to the pictures is a change to this one file: it is what a pull request
   - It runs by itself before `npm run dev`, `check`, `test` and `e2e` (npm's pre-scripts), when a worktree is made (`worktree:new`, the pipeline's landing worktree, `balance:main`'s scratch one), after `integrate`'s rebase, before `land`'s and `release --finish`'s gate and after a merge moved the main checkout: git itself no longer switches the pictures with the branch.
   - `ASSETS_SKIP=1` skips it: for someone without access to the store, who built the pictures from their own client.
   - `ASSETS_URL` overrides the store's address.
-- **`npm run assets:push`** (`-- --message "<what changed>"`), after a `client:pixelize`, a bake or `dungeon-maps -- webp`: the files on disk become one commit of the store (blobs written as they are, a tree made from an index of its own, no working tree), pushed to its `main`, and the lock is rewritten to name it. Commit the lock with the change that needed the new pictures. Nothing is pushed when the disk is already the lock's tree.
+- **`npm run assets:push`** (`-- --message "<what changed>"`), after a `client:pixelize`, a bake, `dungeon-maps -- webp` or `walk-grids -- build`: the files on disk become one commit of the store (blobs written as they are, a tree made from an index of its own, no working tree), pushed to its `main`, and the lock is rewritten to name it. Commit the lock with the change that needed the new pictures. Nothing is pushed when the disk is already the lock's tree.
   - **One import at a time:** a branch that rewrites the lock (a pixelize, a bake, `dungeon-maps -- webp`, or an import, which also rewrites `world.json`) holds the import lock first (`npm run import:lock -- take`, `docs/commands/workflow.md`), and `npm run land` refuses it otherwise: two branches cannot both change the lock, and git cannot merge it, only regenerate it. It lands first, and the features in flight catch up with it. A manual session lands it with `npm run land` like any branch (the `land` skill); the pipeline never hands an import or a bake to a builder.
 - **`npm run assets:status`** prints both trees and lists what changed, is missing or is extra on disk; exits 1 when they differ.
 
