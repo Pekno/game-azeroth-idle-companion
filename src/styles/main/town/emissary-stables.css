@@ -23,3 +23,6 @@
 .sprice{font-size:12px}
 .snote{font-size:12px;color:var(--muted);margin-top:4px}
 .slot .cnt{right:2px;bottom:1px;font-size:11px;z-index:1}
+.tpets{padding:4px 0}
+.tpets .ppt,.tpets .ppab{min-width:0}
+.tpets .ppname{max-width:100%}
