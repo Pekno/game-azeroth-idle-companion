@@ -47,6 +47,7 @@ import {
   featureBranch,
   latestMarked,
   localLeft,
+  unbuiltFault,
   type ListedCommit,
   reviewDiff,
   workBase,
@@ -849,7 +850,8 @@ function finish(): void {
   if (given !== undefined && !OUTCOMES.includes(given)) fail(`finish: --outcome is one of ${OUTCOMES.join(', ')}.`);
   const reported: Outcome = given ?? (!content ? 'blocked' : p?.kind === 'review' ? verdictOf(content) : p?.kind === 'plan' ? planOutcome(content) : p?.kind === 'spec' ? specOutcome(content) : 'pass');
   // A new plan with steps must state its level (the owner's one approval covers it): the only place a missing level blocks.
-  const fault = p?.kind === 'plan' && given === undefined && reported === 'pass' ? planLevelFault(content) : null;
+  const unbuilt = stage === 'review' || stage === 'qa' || stage === 'land' ? unbuiltFault(latestMarked(text.comments.map((c) => c.body), 'plan')) : null;
+  const fault = p?.kind === 'plan' && given === undefined && reported === 'pass' ? planLevelFault(content) : unbuilt;
   const outcome: Outcome = fault ? 'blocked' : reported;
   // A planner that asks a spike instead of guessing (its file is `## Spike` alone): the spike runs, and the planner again with its
   // report (`afterSpike`). The issue stays at `pipe:plan`. With no spike left, its file is read as its questions, as before.

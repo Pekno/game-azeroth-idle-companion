@@ -351,7 +351,9 @@ if (step && planComment) {
   const edited = editComment(String(planComment.id), tickStep(planComment.body, step.n));
   must('ticking the step', { code: edited.ok ? 0 : 1, out: '', err: edited.error });
 }
-const left = step ? steps.filter((s) => !s.done && !isLocalStep(s) && s.n !== step.n).length : 0;
+// A fix round (the owner's /redo on a blocked build, a review's or QA's) builds no step, but the plan's unticked steps are still due: the
+// build goes on with them before the review (#266: a /redo mid-plan sent a branch with 4 of 12 steps to review and to the landing).
+const left = steps.filter((s) => !s.done && !isLocalStep(s) && s.n !== step?.n).length;
 if (left === 0) {
   const recorded = join(worktree, '.worktree.json');
   const feature = featureBranch(existsSync(recorded) ? readFileSync(recorded, 'utf8') : null, planComment?.body ?? null, issue);

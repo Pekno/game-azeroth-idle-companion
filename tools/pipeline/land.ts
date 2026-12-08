@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, dirname, join, resolve } from 'node:path';
 import { mainGainedGame, unlinkJunction } from '../workflow/lib.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { answerOf, baseRunDue, closingBody, commentBody, featureBranch, gatedOf, gatedSha, landOutcome, landStopped, landTitle, latestMarked, levelInForce, localLeft, mergedPr, personaOf, readRetrying, rerunOutcome, tail, touchesGame, workName } from './lib.ts';
+import { answerOf, baseRunDue, closingBody, commentBody, featureBranch, gatedOf, gatedSha, landOutcome, landStopped, landTitle, latestMarked, levelInForce, localLeft, unbuiltFault, mergedPr, personaOf, readRetrying, rerunOutcome, tail, touchesGame, workName } from './lib.ts';
 import { decisionsSection, withDecisions } from './autopilot.ts';
 import { homeDir, hosted, inputs, landWorktree, loadIssue, type MergeResult, mergeSection, mergeSide, must, npm, npmLive, ownEnv, type Ran, rebaseStopped, recordedWorktree, releaseEnv, resolveRebase, restoreBranch, run, runLive, stageFinish, takeReleaseToken, worktreeOf } from './pc.ts';
 
@@ -125,6 +125,8 @@ if (alreadyMerged) steps.push(`pull request #${alreadyMerged.number} found merge
 let pr: string | null = null;
 let mergeOut = '';
 if (!straightToCleanup) {
+  const unbuilt = unbuiltFault(planOf);
+  if (unbuilt) stop(unbuilt);
   if (!title) stop('the issue has no title the landing can use (no accent, no version prefix).');
   // 1. The landing's worktree, on the feature, holding origin/main.
   must('git fetch', git(['fetch', 'origin'], home));
