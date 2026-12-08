@@ -1,3 +1,18 @@
+## Summary
+
+Closes #225
+
+- A hunter from level 10 tames any `tame` creature of his zone at or below his level, through the « Familier » window (a 20 s channel out of a fight).
+- The 17 families bring their lines and `hpPct` / `armorPct` / `dmgPct` from the world; a tamed pet earns kill XP at CMaNGOS's `PET_XP_FACTOR` and never passes the hero.
+- A 2-slot stable (5 s, then 5 g) in the « Écuries » tab; partners' and enemies' pets are the name's hash over their zone's tameables.
+
+## Decisions
+
+- Classic's taming and the stable (Game Designer, autopilot, #225, confirmed by the owner: « The autopilot's answers (Classic's taming, the stable) override the spec's menu pick »).
+- Existing hunters keep their race beast at the hero's level; it earns no XP (named departure from Classic).
+- Partners and enemies press no button: their pet is `fnv1a('pet:' + name)` over their zone's tameables, at their own level, no stream drawn.
+- Rares and rare elites are never tameable (no baked sheet).
+
 ## Measured
 
 Stages 1-3 (family modifiers, tamed pets, pet XP), this branch (`717d717`) against its base `d8d659f`, same seeds, on the pipeline's runners. Only moves beyond the seeds' noise are listed. CONFIG differs in `pet.tame` and `pet.xpFactor` only.
@@ -20,3 +35,4 @@ Not measured: a race beast against a tamed pet at hero level - 5, and enemy hunt
 
 - The hunter's combat DPS rises 14-16 % at levels 45 and 58 with the family modifiers. This is the world's own numbers, not a tune, but it is a balance follow-up for the owner to judge.
 - The race beast against a tamed pet at hero level - 5, and enemy hunters' strength, are still to measure (a follow-up issue).
+- Beast Training (the creatures' `tame.spells`), happiness, loyalty and diet, the trainer's passives and Cobra Reflexes are not built: each a follow-up issue.

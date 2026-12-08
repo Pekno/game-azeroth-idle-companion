@@ -11,3 +11,4 @@ This layer's detail is a folder of topic pages (docs/save/); read the page of th
 - `docs/save/late-fields-and-storage.md`: `honor`, `bg` (the battleground's deserter wait), `marksDone` (the Marks' quests handed in), `notesSeen`, `tipsSeen` and `tipsOff`, the first visit, mastery and tags (the second Maîtrise's four fields: `pvpMastery` of the hero and of a member, `insightPvp`, `train.kind`), a bag item's cell, the migrations' rules, storage and the one tab that writes.
 
 - `calendar` (the guild calendar, #7): the hero's raid nights, sanitized by `sanitizeCalendar` (`docs/save/late-fields-and-storage.md`).
+- The hunter's pet and stable (`hunterPet`, `stable`, issue #225): `docs/save/late-fields-and-storage.md`.
