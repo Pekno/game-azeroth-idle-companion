@@ -1,5 +1,5 @@
 import type { CraftSkillId, ProfessionId, TotemElement } from '../content/types.ts';
-import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, BgState, DungeonHabit, FormBars, HonorState, HunterPetState, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
+import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, BgState, DungeonHabit, FormBars, HonorState, HunterPetState, StableState, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import type { NodeKind } from '../sim/zone.ts';
 
@@ -344,6 +344,11 @@ export interface SaveV4 {
    */
   hunterPet: HunterPetState | null;
   /**
+   * The hunter's stable (Player.stable, sim/hunter-pet.ts), added to v4 without a version bump (issue #225): the slots bought (0 to CONFIG.pet.stable.slots)
+   * and the pets kept in them (at most `slots`, each a creature with `tame`, a level and an xp as `hunterPet`). Missing or bad: no slot, no pet.
+   */
+  stable: StableState;
+  /**
    * The battlegrounds' state (Player.bg, sim/bg/), added to v4 without a version bump (issue #240): the deserter's wait left, in game ms.
    * sanitizeV4 keeps a number from 0 to CONFIG.bg.deserterMs, else 0. A save written mid-match holds the full wait. Missing: 0.
    */
@@ -503,7 +508,7 @@ export interface LootEntrySave {
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
   | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
-  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'bg' | 'marksDone' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
+  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */
 export type SaveV3 = Omit<SaveV4, 'v' | 'name' | 'race' | 'cls' | V4Late> & { v: 3 };

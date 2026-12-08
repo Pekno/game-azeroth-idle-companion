@@ -729,6 +729,8 @@ export interface Player {
   honor: HonorState;
   /** The hunter's tamed pet (sim/hunter-pet.ts), or null: the race's beast, at the hero's level. */
   hunterPet: HunterPetState | null;
+  /** The hunter's stable (sim/hunter-pet.ts): the slots bought and the pets kept in them (at most `slots`). */
+  stable: StableState;
   /** The battlegrounds' state (sim/bg/): the deserter's wait left, game ms. */
   bg: BgState;
   /** The non-repeatable Marks' turn-ins handed in (ids of `pvp.turnIns`; sim/quartermaster.ts). */
@@ -879,6 +881,12 @@ export interface HunterPetState {
   creature: string;
   level: number;
   xp: number;
+}
+
+/** The pet stable: the slots bought (0 to CONFIG.pet.stable.slots) and the pets kept, each with its own level and XP. */
+export interface StableState {
+  slots: number;
+  pets: HunterPetState[];
 }
 
 /** The hero's honor: the current week's kills and honor, the rank points, the best rank (0 to 14) and the last settle. */

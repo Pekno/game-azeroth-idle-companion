@@ -30,3 +30,18 @@ describe('the hunter’s pet in the save (no version bump)', () => {
     expect(sanitizeV4(old, DEFAULTS, CONTENT).hunterPet).toBeNull();
   });
 });
+
+describe('the stable in the save', () => {
+  const st = (stable: unknown) => sanitizeV4({ ...DEFAULTS, stable }, DEFAULTS, CONTENT).stable;
+  it('a new hero has no slot; a valid stable round-trips', () => {
+    expect(DEFAULTS.stable).toEqual({ slots: 0, pets: [] });
+    const v = { slots: 2, pets: [{ creature: tame, level: 12, xp: 0.5 }, { creature: tame, level: 3, xp: 0 }] };
+    expect(st(v)).toEqual(v);
+  });
+  it('clamps the slots, drops unknown pets and keeps at most `slots`', () => {
+    expect(st({ slots: 9, pets: [] })).toEqual({ slots: 2, pets: [] });
+    expect(st({ slots: -1, pets: [{ creature: tame, level: 5, xp: 0 }] })).toEqual({ slots: 0, pets: [] });
+    expect(st({ slots: 1, pets: [{ creature: 'npc:0', level: 5, xp: 0 }, { creature: tame, level: 5, xp: 0 }, { creature: tame, level: 6, xp: 0 }] }).pets).toEqual([{ creature: tame, level: 5, xp: 0 }]);
+    expect(st('x')).toEqual({ slots: 0, pets: [] });
+  });
+});
