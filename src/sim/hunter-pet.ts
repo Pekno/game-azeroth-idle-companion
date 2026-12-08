@@ -4,6 +4,7 @@ import { raceById } from './hero.ts';
 import { fnv1a } from './rng.ts';
 import type { Game } from './game.ts';
 import type { Mate } from './types.ts';
+import { xpToLevel } from './scale.ts';
 
 /*
  * The hunter's pets (issue #225): one builder for the hero, the partners and the enemy players. A hunter's pet is a creature with
@@ -128,4 +129,35 @@ export function newFamilyHere(g: Game): boolean {
   const have = heroBeast(g);
   const active = have ? g.content.creatures[have.creature]?.tame?.family : undefined;
   return zoneTameables(g.content, p.zone, p.level).some((c) => c.tame!.family !== active);
+}
+
+/**
+ * A kill's XP for the hero's tamed pet (Classic's Pet::GivePetXP: from kills only, never quests): the same points as the hero's, a level costing
+ * `CONFIG.pet.xpFactor` of the genre's. It stops at the hero's level, where nothing is kept. The race beast (no `hunterPet`) has none; a pet that fell gets none.
+ */
+export function petGainXP(g: Game, points: number): void {
+  const t = g.player.hunterPet;
+  if (!t || points <= 0) return;
+  const pet = g.pets.get(g.group[0].name);
+  if (pet && pet.hp <= 0) return;
+  if (g.group[0].hp <= 0) return;
+  const cap = Math.min(g.player.level, CONFIG.levels.max);
+  let left = points;
+  while (left > 0 && t.level < cap) {
+    const need = CONFIG.pet.xpFactor * xpToLevel(t.level);
+    const room = (1 - t.xp) * need;
+    if (left < room) {
+      t.xp += left / need;
+      left = 0;
+      break;
+    }
+    left -= room;
+    t.xp = 0;
+    t.level++;
+    g.say(`Ton familier atteint le niveau ${t.level}.`, 'gold');
+    g.emit({ type: 'petLevel', level: t.level });
+    g.touch('party', 'save');
+  }
+  if (t.level >= cap) t.xp = 0;
+  g.touch('save');
 }

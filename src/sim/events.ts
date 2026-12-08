@@ -29,6 +29,8 @@ export type ChatMark = 'level' | 'rank' | 'collection' | 'zone' | 'wish' | 'ach'
 export type SimEvent =
   | { type: 'chat'; segs: Seg[]; tone?: Tone; cat: ChatCat; mark?: ChatMark; of?: string }
   | { type: 'levelUp'; level: number; gains: LevelGains }
+  /** The hero's tamed pet reached `level` (hunter-pet.ts petGainXP). */
+  | { type: 'petLevel'; level: number }
   /** The hero died in the zone (the group may go on without them: a rez or a ghost run follows). */
   | { type: 'death' }
   /** The hero got an item to keep or to wear (player.ts addBag): loot, a roll won, a purchase. */
