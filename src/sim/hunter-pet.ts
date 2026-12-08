@@ -1,4 +1,5 @@
 import type { Content, CreatureDef, HunterPetFamily } from '../content/types.ts';
+import { CONFIG } from './config.ts';
 import { raceById } from './hero.ts';
 import { fnv1a } from './rng.ts';
 import type { Game } from './game.ts';
@@ -9,6 +10,9 @@ import type { Mate } from './types.ts';
  * `tame` (a family of the world's `hunterPets`): the hero's is the one they tamed (`Player.hunterPet`), or the race's beast at their
  * own level when they tamed none; a partner's or an enemy's is a tameable creature of the zone picked by their name's hash, at their level.
  */
+
+/** Classic's Tame Beast, the spell the channel is. */
+export const TAME_SPELL = 1515;
 
 const beasts = new WeakMap<Content, Map<string, string>>();
 
@@ -82,4 +86,37 @@ export function petLevelOf(g: Game, pet: Mate): number {
   const owner = pet.owner === g.group[0].name ? null : (g.run ? g.run.mates : g.group).find((m) => m.name === pet.owner);
   if (!owner) return heroBeast(g)?.level ?? g.player.level;
   return owner.level ?? g.player.level;
+}
+
+/** Why the hero can't tame `creature` now, in French for the chat and the window, or null: the command and the UI read it. */
+export function tameBlock(g: Game, creature: string): string | null {
+  const p = g.player;
+  const z = g.zone;
+  if (p.cls !== 'Chasseur') return 'Seul le chasseur apprivoise les bêtes.';
+  if (p.level < CONFIG.pet.level) return `Il faut être niveau ${CONFIG.pet.level} pour apprivoiser une bête.`;
+  if (g.mode !== 'zone' || g.run) return 'Tu ne peux apprivoiser qu’en zone, entre deux combats.';
+  if (z.phase === 'fight' || z.phase === 'come' || z.phase === 'die') return 'Tu ne peux pas apprivoiser en plein combat.';
+  if (z.phase === 'dead' || z.phase === 'mourn' || z.phase === 'fallen') return 'Tu ne peux pas apprivoiser : tu es mort.';
+  if (!zoneTameables(g.content, p.zone, p.level).some((c) => c.id === creature)) return 'Cette bête n’est pas apprivoisable ici, à ton niveau.';
+  if (z.cast) return 'Tu es déjà en train de lancer un sort.';
+  return null;
+}
+
+/** The `tame` command: the channel is queued as a zone cast and plays when the group next walks (zone/cast.ts); refused with a red line. */
+export function tame(g: Game, creature: string): void {
+  const why = tameBlock(g, creature);
+  if (why) return void g.say(why, 'red');
+  g.zone.cast = { line: null, spell: TAME_SPELL, ms: CONFIG.pet.tame.ms, why: 'tame', from: 0, tame: creature };
+  g.touch('hud', 'party');
+}
+
+/** The channel ends: the hero's pet is the creature, at the mob's top level capped at the hero's, with no XP; it stands at full life. */
+export function finishTame(g: Game, creature: string): void {
+  const p = g.player;
+  const zone = g.content.zones.find((x) => x.id === p.zone);
+  const top = Math.max(1, ...(zone?.mobs ?? []).filter((m) => m.id.replace(/@.*$/, '') === creature).map((m) => m.level[1]));
+  p.hunterPet = { creature, level: Math.min(top, p.level), xp: 0 };
+  g.pets.delete(g.group[0].name);
+  g.say(`Vous apprivoisez ${g.content.creatures[creature].name}.`, 'gold');
+  g.touch('party', 'hud', 'save');
 }
