@@ -1542,6 +1542,14 @@ export function climbRates(zones: ZoneAtResult[]): { perLevel: number[]; minutes
 /* ---------- the simulated climb ---------- */
 
 /** One seed of the simulated climb. */
+/** What walks add up to: how many, the yards of their paths (issue #286), the yards of the straight lines between their ends and the yards swum. */
+export interface WalkSum {
+  n: number;
+  yd: number;
+  straight: number;
+  water: number;
+}
+
 export interface ClimbSeed {
   /** The minutes spent at each level it left, in order. */
   levelMin: Array<[level: number, minutes: number]>;
@@ -1588,7 +1596,7 @@ export interface ClimbSeed {
   /** Dungeon runs finished, by bracket (the climb that queues). */
   runs: number[];
   /** By bracket: where the zone's time went (ms by use: `walk:<kind>`, `fight:quest`, `fight:grind`, `rest`, `event`, `cast`, `town`, `death`), the legs walked by kind (count, yards) and the trips home by reason (sim/zone/walk.ts WalkTally). */
-  walks: Array<{ ms: Record<string, number>; legs: Record<string, { n: number; yd: number }>; homes: Record<string, { n: number; yd: number }> }>;
+  walks: Array<{ ms: Record<string, number>; legs: Record<string, WalkSum>; homes: Record<string, WalkSum> }>;
   /** Stopped for want of a level in --stuckH hours (Ctx.stuckH), short of 60 and of the cap. */
   stuck: boolean;
 }
@@ -1817,14 +1825,18 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     const w = walks[bracket(lv)];
     for (const [k, v] of Object.entries(t.ms)) w.ms[k] = (w.ms[k] ?? 0) + v;
     for (const [k, v] of Object.entries(t.legs)) {
-      const e = (w.legs[k] ??= { n: 0, yd: 0 });
+      const e = (w.legs[k] ??= { n: 0, yd: 0, straight: 0, water: 0 });
       e.n += v.n;
       e.yd += v.yd;
+      e.straight += v.straight;
+      e.water += v.water;
     }
     for (const [k, v] of Object.entries(t.homes)) {
-      const e = (w.homes[k] ??= { n: 0, yd: 0 });
+      const e = (w.homes[k] ??= { n: 0, yd: 0, straight: 0, water: 0 });
       e.n += v.n;
       e.yd += v.yd;
+      e.straight += v.straight;
+      e.water += v.water;
     }
   }
   return { levelMin, reached: g.player.level, hours: g.time / 60 / MIN, sinks, saved: Array.from(saved), bought, roster: g.members.map((x) => x.level), pvp, pvpMastery: g.player.pvpMastery, doll, skills, nodes, side: g.hero.race.faction, xp, quests, log: logs, homes, left, runs, walks, stuck, brokeNights };

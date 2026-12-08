@@ -1,0 +1,421 @@
+import type { WalkGrid } from '../../content/types.ts';
+import { bit, WALK_CELL } from '../../content/walk-grids.ts';
+import { CONFIG } from '../config.ts';
+import type { Game } from '../game.ts';
+import type { WalkLeg } from './types.ts';
+
+/*
+ * The paths of the walks (issue #286, docs/content/walk-grids.md). A zone's walk grid (content.walkGrids) says which 4.17-yard cells can be stood on and which are
+ * swum; a path between two places of the zone is found on it and handed back as a polyline of yards with what each stretch is: land, water or a ride on a lift.
+ * Everything here is integer arithmetic on the grid, so that the same path comes out on every machine and whatever the order of the calls: the costs are
+ * integers (an orthogonal step 100, a diagonal 141, water 148 and 209), the heuristic is the octile distance, a tie is broken by (f, h, cell), the line-of-sight
+ * smoothing is Bresenham's, and a place is put on its cell by the squared distance with (distance, row, column) breaking a tie. The points of a route are whole
+ * yards. A world with no grid for the zone has no route: the walk is the straight line it was (`routeBetween` answers null: one rule, decided by the content).
+ */
+
+const Z = CONFIG.zone;
+const RUN = Z.pace.runYps;
+const SWIM = Z.walk.swimYps;
+const LO = 100;
+const LD = 141;
+/** Water costs the walk's speed over the swim's more: 148 and 209. */
+const WO = Math.round((LO * RUN) / SWIM);
+const WD = Math.round((LD * RUN) / SWIM);
+
+export type Pt = [number, number];
+
+/** A stretch of a route: `land` and `water` have a length in yards (`ms` 0), a `ride` has the lift's time in ms (`yd` is its straight length, not walked). */
+export interface RouteSeg {
+  kind: 'land' | 'water' | 'ride';
+  yd: number;
+  ms: number;
+}
+
+/**
+ * A walk's way: `pts` is the polyline in yards of the world (whole yards), `segs[i]` the stretch from `pts[i]` to `pts[i + 1]`. `yd` is what is walked (land and
+ * swum), `landYd` and `waterYd` its two parts, `rideMs` the lifts' time. Read-only: the sim and the maps read it, nothing writes it once made.
+ */
+export interface Route {
+  pts: Pt[];
+  segs: RouteSeg[];
+  yd: number;
+  landYd: number;
+  waterYd: number;
+  rideMs: number;
+}
+
+/** The time of a route at the pace of `k` times the run speed on land (a mount, a road spell); water is swum at the swim speed whatever `k`, a lift takes its own time. */
+export const routeMs = (r: Route, k: number): number => ((r.landYd / (RUN * k)) * 1000) + (r.waterYd / SWIM) * 1000 + r.rideMs;
+
+/** The time of a leg: its route's, else its straight yards at the run speed. */
+export const legMs = (leg: WalkLeg, k: number): number => (leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k);
+
+/** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the end when the time is past it. */
+export function routeAt(r: Route, ms: number, k: number): Pt {
+  let left = Math.max(0, ms);
+  for (let i = 0; i < r.segs.length; i++) {
+    const s = r.segs[i];
+    const t = s.kind === 'land' ? ((s.yd / (RUN * k)) * 1000) : s.kind === 'water' ? (s.yd / SWIM) * 1000 : s.ms;
+    if (left <= t && t > 0) {
+      const f = left / t;
+      const a = r.pts[i];
+      const b = r.pts[i + 1];
+      return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)];
+    }
+    left -= t;
+  }
+  return r.pts[r.pts.length - 1];
+}
+
+/* ---------- the grid, prepared ---------- */
+
+interface Prepared {
+  grid: WalkGrid;
+  /** The links by cell: where one leads, what it costs in the walk's units and its ride in ms. */
+  at: Map<number, Array<{ to: number; cost: number; ms: number }>>;
+  /** The nearest passable cell of a cell, remembered (a pure function of the cell: the cache never changes an answer). */
+  snaps: Map<number, number>;
+}
+const prepared = new WeakMap<WalkGrid, Prepared>();
+function prepare(grid: WalkGrid): Prepared {
+  let p = prepared.get(grid);
+  if (p) return p;
+  p = { grid, at: new Map(), snaps: new Map() };
+  for (const l of grid.links) {
+    // A ride in the cost's units: the yards the walk would cover in its time, in cells of 100.
+    const cost = Math.round(((l.ms / 1000) * RUN * LO) / WALK_CELL);
+    (p.at.get(l.a) ?? p.at.set(l.a, []).get(l.a)!).push({ to: l.b, cost, ms: l.ms });
+    (p.at.get(l.b) ?? p.at.set(l.b, []).get(l.b)!).push({ to: l.a, cost, ms: l.ms });
+  }
+  prepared.set(grid, p);
+  return p;
+}
+
+/* ---------- the search, on workspace arrays shared by every grid (a search is synchronous) ---------- */
+
+const ws = {
+  size: 0,
+  gs: new Int32Array(0),
+  from: new Int32Array(0),
+  stamp: new Uint32Array(0),
+  closed: new Uint32Array(0),
+  cur: 0,
+  hk: new Int32Array(1 << 12),
+  hf: new Int32Array(1 << 12),
+  hh: new Int32Array(1 << 12),
+  hn: 0,
+};
+function reserve(n: number): void {
+  if (ws.size >= n) return;
+  ws.size = n;
+  ws.gs = new Int32Array(n);
+  ws.from = new Int32Array(n);
+  ws.stamp = new Uint32Array(n);
+  ws.closed = new Uint32Array(n);
+  ws.cur = 0;
+}
+const less = (f1: number, h1: number, k1: number, f2: number, h2: number, k2: number): boolean => (f1 !== f2 ? f1 < f2 : h1 !== h2 ? h1 < h2 : k1 < k2);
+function push(k: number, f: number, h: number): void {
+  if (ws.hn >= ws.hk.length) {
+    const grow = (a: Int32Array<ArrayBuffer>): Int32Array<ArrayBuffer> => {
+      const b = new Int32Array(a.length * 2);
+      b.set(a);
+      return b;
+    };
+    ws.hk = grow(ws.hk);
+    ws.hf = grow(ws.hf);
+    ws.hh = grow(ws.hh);
+  }
+  let i = ws.hn++;
+  while (i > 0) {
+    const p = (i - 1) >> 1;
+    if (!less(f, h, k, ws.hf[p], ws.hh[p], ws.hk[p])) break;
+    ws.hk[i] = ws.hk[p];
+    ws.hf[i] = ws.hf[p];
+    ws.hh[i] = ws.hh[p];
+    i = p;
+  }
+  ws.hk[i] = k;
+  ws.hf[i] = f;
+  ws.hh[i] = h;
+}
+function pop(): number {
+  const k = ws.hk[0];
+  const n = --ws.hn;
+  const lk = ws.hk[n];
+  const lf = ws.hf[n];
+  const lh = ws.hh[n];
+  if (n > 0) {
+    let i = 0;
+    for (;;) {
+      let c = 2 * i + 1;
+      if (c >= n) break;
+      if (c + 1 < n && less(ws.hf[c + 1], ws.hh[c + 1], ws.hk[c + 1], ws.hf[c], ws.hh[c], ws.hk[c])) c++;
+      if (!less(ws.hf[c], ws.hh[c], ws.hk[c], lf, lh, lk)) break;
+      ws.hk[i] = ws.hk[c];
+      ws.hf[i] = ws.hf[c];
+      ws.hh[i] = ws.hh[c];
+      i = c;
+    }
+    ws.hk[i] = lk;
+    ws.hf[i] = lf;
+    ws.hh[i] = lh;
+  }
+  return k;
+}
+
+/** The cells of the cheapest way from cell `s` to cell `t`, or null when there is none (a path that does not exist cannot happen on a grid made by the tool: its passable cells are one land). */
+function search(p: Prepared, s: number, t: number): number[] | null {
+  const g = p.grid;
+  const W = g.cols;
+  const H = g.rows;
+  reserve(W * H);
+  const cur = ++ws.cur;
+  ws.hn = 0;
+  const tr = (t / W) | 0;
+  const tc = t - tr * W;
+  const heur = (r: number, c: number): number => {
+    const dr = Math.abs(r - tr);
+    const dc = Math.abs(c - tc);
+    const lo = dr < dc ? dr : dc;
+    return lo * LD + (dr + dc - 2 * lo) * LO;
+  };
+  const sr = (s / W) | 0;
+  ws.gs[s] = 0;
+  ws.stamp[s] = cur;
+  ws.from[s] = -1;
+  const h0 = heur(sr, s - sr * W);
+  push(s, h0, h0);
+  while (ws.hn) {
+    const k = pop();
+    if (ws.closed[k] === cur) continue;
+    ws.closed[k] = cur;
+    if (k === t) break;
+    const r = (k / W) | 0;
+    const c = k - r * W;
+    const gk = ws.gs[k];
+    const wk = bit(g.water, k);
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const rr = r + dr;
+        const cc = c + dc;
+        if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue;
+        const nk = rr * W + cc;
+        if (ws.closed[nk] === cur || !bit(g.pass, nk)) continue;
+        const diag = dr !== 0 && dc !== 0;
+        // No cutting a corner: a diagonal step needs both cells beside it.
+        if (diag && (!bit(g.pass, r * W + cc) || !bit(g.pass, rr * W + c))) continue;
+        const wet = bit(g.water, nk) | wk;
+        const ng = gk + (diag ? (wet ? WD : LD) : wet ? WO : LO);
+        if (ws.stamp[nk] !== cur || ng < ws.gs[nk]) {
+          ws.stamp[nk] = cur;
+          ws.gs[nk] = ng;
+          ws.from[nk] = k;
+          const h = heur(rr, cc);
+          push(nk, ng + h, h);
+        }
+      }
+    }
+    const rides = p.at.get(k);
+    if (rides) {
+      for (const l of rides) {
+        if (ws.closed[l.to] === cur) continue;
+        const ng = gk + l.cost;
+        if (ws.stamp[l.to] !== cur || ng < ws.gs[l.to]) {
+          ws.stamp[l.to] = cur;
+          ws.gs[l.to] = ng;
+          ws.from[l.to] = k;
+          const tr2 = (l.to / W) | 0;
+          const h = heur(tr2, l.to - tr2 * W);
+          push(l.to, ng + h, h);
+        }
+      }
+    }
+  }
+  if (ws.closed[t] !== cur) return null;
+  const cells: number[] = [];
+  for (let k = t; k !== -1; k = ws.from[k]) cells.push(k);
+  return cells.reverse();
+}
+
+/** Whether the straight line between two cells crosses only passable cells of one medium (all land, or all water), with no corner cut: Bresenham's, integers. */
+function clear(g: WalkGrid, a: number, b: number): boolean {
+  const W = g.cols;
+  const r0 = (a / W) | 0;
+  const c0 = a - r0 * W;
+  const r1 = (b / W) | 0;
+  const c1 = b - r1 * W;
+  const dr = Math.abs(r1 - r0);
+  const dc = Math.abs(c1 - c0);
+  const sr = r0 < r1 ? 1 : -1;
+  const sc = c0 < c1 ? 1 : -1;
+  const wet = bit(g.water, a);
+  let err = dc - dr;
+  let r = r0;
+  let c = c0;
+  while (r !== r1 || c !== c1) {
+    const e2 = 2 * err;
+    let nr = r;
+    let nc = c;
+    if (e2 > -dr) {
+      err -= dr;
+      nc += sc;
+    }
+    if (e2 < dc) {
+      err += dc;
+      nr += sr;
+    }
+    if (nr !== r && nc !== c && (!bit(g.pass, r * W + nc) || !bit(g.pass, nr * W + c) || bit(g.water, r * W + nc) !== wet || bit(g.water, nr * W + c) !== wet)) return false;
+    r = nr;
+    c = nc;
+    const k = r * W + c;
+    if (!bit(g.pass, k) || bit(g.water, k) !== wet) return false;
+  }
+  return true;
+}
+
+const centre = (g: WalkGrid, k: number): Pt => {
+  const r = Math.floor(k / g.cols);
+  return [Math.round(g.x0 - (r + 0.5) * WALK_CELL), Math.round(g.y0 - (k - r * g.cols + 0.5) * WALK_CELL)];
+};
+
+/** The cells of a search, smoothed: the line-of-sight shortcuts inside a medium, the lifts and each step between land and water kept as they are. */
+function smooth(p: Prepared, cells: number[]): number[] {
+  const g = p.grid;
+  const out = [cells[0]];
+  let a = 0;
+  while (a < cells.length - 1) {
+    let b = cells.length - 1;
+    // A hop (a lift) is never skipped over: the next cell after it is a step of its own.
+    const hop = (i: number): boolean => !!p.at.get(cells[i])?.some((l) => l.to === cells[i + 1]) && !adjacent(g, cells[i], cells[i + 1]);
+    while (b > a + 1) {
+      let ok = clear(g, cells[a], cells[b]);
+      for (let i = a; ok && i < b; i++) if (hop(i)) ok = false;
+      if (ok) break;
+      b--;
+    }
+    out.push(cells[b]);
+    a = b;
+  }
+  return out;
+}
+const adjacent = (g: WalkGrid, a: number, b: number): boolean => {
+  const ar = Math.floor(a / g.cols);
+  const br = Math.floor(b / g.cols);
+  return Math.abs(ar - br) <= 1 && Math.abs(a - ar * g.cols - (b - br * g.cols)) <= 1;
+};
+
+/** The nearest passable cell to a cell (by squared distance, then row, then column), searching ever wider: the grid's own passable cells are one land, so there is always one. */
+function snap(p: Prepared, r: number, c: number): number | null {
+  const g = p.grid;
+  const inGrid = r >= 0 && c >= 0 && r < g.rows && c < g.cols;
+  const key = r * g.cols + c;
+  if (inGrid) {
+    if (bit(g.pass, key)) return key;
+    const hit = p.snaps.get(key);
+    if (hit !== undefined) return hit;
+  }
+  const max = Math.max(g.rows, g.cols) + Math.max(Math.abs(r - g.rows / 2), Math.abs(c - g.cols / 2));
+  let best = -1;
+  let bd = 0;
+  for (let R = 1; R <= max; R++) {
+    if (best >= 0 && R * R > bd) break;
+    for (let dr = -R; dr <= R; dr++) {
+      const rr = r + dr;
+      if (rr < 0 || rr >= g.rows) continue;
+      const edge = Math.abs(dr) === R;
+      for (let dc = -R; dc <= R; dc += edge ? 1 : 2 * R) {
+        const cc = c + dc;
+        if (cc < 0 || cc >= g.cols) continue;
+        const k = rr * g.cols + cc;
+        if (!bit(g.pass, k)) continue;
+        const d2 = dr * dr + dc * dc;
+        if (best < 0 || d2 < bd || (d2 === bd && k < best)) {
+          best = k;
+          bd = d2;
+        }
+      }
+    }
+  }
+  if (best < 0) return null;
+  if (inGrid) p.snaps.set(key, best);
+  return best;
+}
+
+/* ---------- the routes ---------- */
+
+/** The routes between two cells already made in this game (a pure function of the cells: emptied when full, nothing is saved). */
+const caches = new WeakMap<Game, Map<string, { cells: Pt[]; segs: RouteSeg[] }>>();
+
+const dist = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
+
+/** The core between two cells: the smoothed polyline from the centre of the first to the centre of the second, with what each stretch is. */
+function core(p: Prepared, s: number, t: number): { cells: Pt[]; segs: RouteSeg[] } | null {
+  const g = p.grid;
+  const path = search(p, s, t);
+  if (!path) return null;
+  const keep = smooth(p, path);
+  const pts = keep.map((k) => centre(g, k));
+  const segs: RouteSeg[] = [];
+  for (let i = 0; i + 1 < keep.length; i++) {
+    const a = keep[i];
+    const b = keep[i + 1];
+    const yd = dist(pts[i], pts[i + 1]);
+    if (!adjacent(g, a, b) && p.at.get(a)?.some((l) => l.to === b)) segs.push({ kind: 'ride', yd, ms: p.at.get(a)!.find((l) => l.to === b)!.ms });
+    else segs.push({ kind: bit(g.water, a) || bit(g.water, b) ? 'water' : 'land', yd, ms: 0 });
+  }
+  return { cells: pts, segs };
+}
+
+/**
+ * The way from one place of the hero's zone to another: null when the content has no grid for the zone (the walk is the straight line). Each end is put on the
+ * nearest passable cell (a place the terrain does not hold, a cave or an upper floor, is reached by a straight stub of the real distance from that cell), the path
+ * between the two cells is the grid's (cached by the pair), and the stubs close the polyline.
+ */
+export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.zone): Route | null {
+  const grid = g.content.walkGrids?.[zone];
+  if (!grid) return null;
+  const p = prepare(grid);
+  const cell = (pt: Pt): [number, number] => [Math.floor((grid.x0 - pt[0]) / WALK_CELL), Math.floor((grid.y0 - pt[1]) / WALK_CELL)];
+  const [ar, ac] = cell(from);
+  const [br, bc] = cell(to);
+  const sa = snap(p, ar, ac);
+  const sb = snap(p, br, bc);
+  if (sa === null || sb === null) return null;
+  let cache = caches.get(g);
+  if (!cache) caches.set(g, (cache = new Map()));
+  const key = `${zone}|${sa}|${sb}`;
+  let mid = cache.get(key);
+  if (!mid) {
+    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb);
+    if (!made) return null;
+    if (cache.size >= Z.walk.path.cacheMax) cache.clear();
+    cache.set(key, (mid = made));
+  }
+  const pts: Pt[] = [];
+  const segs: RouteSeg[] = [];
+  const medium = (k: number): 'land' | 'water' => (bit(grid.water, k) ? 'water' : 'land');
+  const add = (pt: Pt, kind: RouteSeg['kind'], ms = 0): void => {
+    const last = pts[pts.length - 1];
+    if (last && last[0] === pt[0] && last[1] === pt[1]) return;
+    if (last) segs.push({ kind, yd: dist(last, pt), ms });
+    pts.push(pt);
+  };
+  const a: Pt = [Math.round(from[0]), Math.round(from[1])];
+  const b: Pt = [Math.round(to[0]), Math.round(to[1])];
+  pts.push(a);
+  // A stub is walked on land, unless the place stands on the very cell it was put on and that cell is water.
+  add(mid.cells[0], sa === ar * grid.cols + ac ? medium(sa) : 'land');
+  for (let i = 0; i < mid.segs.length; i++) add(mid.cells[i + 1], mid.segs[i].kind, mid.segs[i].ms);
+  add(b, sb === br * grid.cols + bc ? medium(sb) : 'land');
+  let landYd = 0;
+  let waterYd = 0;
+  let rideMs = 0;
+  for (const s of segs) {
+    if (s.kind === 'land') landYd += s.yd;
+    else if (s.kind === 'water') waterYd += s.yd;
+    else rideMs += s.ms;
+  }
+  return { pts, segs, yd: landYd + waterYd, landYd, waterYd, rideMs };
+}

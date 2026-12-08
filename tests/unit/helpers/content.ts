@@ -6,7 +6,7 @@ import { CONFIG } from '../../../src/sim/config.ts';
 import { Game } from '../../../src/sim/game.ts';
 import { defaultSave, newSave } from '../../../src/sim/player.ts';
 import type { Item } from '../../../src/sim/types.ts';
-import { loadClient, loadWorld } from '../../../tools/lib/content.ts';
+import { loadClient, loadWalkGrids, loadWorld } from '../../../tools/lib/content.ts';
 
 /*
  * The unit tests play the game's own content: the base (src/content/base.json) and the world (src/content/world.json,
@@ -21,8 +21,11 @@ export const WORLD: unknown = loadWorld();
 /** src/assets/client.json (the client's pictures), unchecked. */
 export const CLIENT: unknown = loadClient();
 
-/** The base and the world, validated: what the game plays. Shared by the whole file: never mutate it (cloneContent). */
-export const CONTENT: Content = assertContent(buildContent(BASE, WORLD));
+/** src/assets/walk-grids.bin.gz (the zones' walkable grids, issue #286), parsed. */
+export const GRIDS = loadWalkGrids();
+
+/** The base, the world and its walk grids, validated: what the game plays. Shared by the whole file: never mutate it (cloneContent). */
+export const CONTENT: Content = assertContent(buildContent(BASE, WORLD, GRIDS));
 
 /** The default save, with `over` laid on it. */
 export const saveWith = (over: Partial<SaveV4> = {}): SaveV4 => ({ ...defaultSave(CONTENT), ...over });
@@ -49,8 +52,11 @@ export const bagNamed = (name: string): Item => {
  */
 export const bigBags = (): Item[] => Array.from({ length: CONFIG.bags.slots }, () => bagNamed('Onyxia Hide Backpack'));
 
-/** A deep copy of the content, for the tests that change it (≈ 0.1 s each). */
-export const cloneContent = (): Content => structuredClone(CONTENT);
+/** A deep copy of the content, for the tests that change it (≈ 0.1 s each); the walk grids, which no test changes (30 MB of planes), stay shared. */
+export const cloneContent = (): Content => {
+  const { walkGrids, ...rest } = CONTENT;
+  return { ...structuredClone(rest), walkGrids } as Content;
+};
 
 /** A dungeon of the real content by id. */
 export const dj = (id: string): DungeonDef => dungeonById(CONTENT, id);

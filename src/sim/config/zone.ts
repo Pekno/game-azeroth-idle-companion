@@ -138,6 +138,8 @@ export const zone = {
    *   about 40) is as far as a player's eye goes to pick the next pull; it moves where the hero grinds, not how long a walk costs.
    * - `hubRadius` (60 yd): the quest givers and enders within this many yards of the hero's spot are one hub (the importer measures a quest hub within about 60 yards,
    *   docs/content/quest-places.md): a giver's step hands in and offers what stands within it, the rest waits for the next hub or the outing's end.
+   * - `swimYps` (4.72): the swimming speed of Classic's player (a yard a second: 4.722, the unmounted swim speed), for the walk across water; a mounted hero dismounts to swim, so the mount's factor never applies to it.
+   * - `path` (issue #286, the walk grids of docs/content/walk-grids.md): `snapYd` (25) is how far from a spot the path looks for the nearest passable cell before it widens the search (the stub to a place the terrain does not hold: a cave, a mine, an upper floor, is walked straight); `cacheMax` bounds the per-game cache of the paths between two cells, which is emptied when full (a cached and an uncached path are the same).
    * - `ghostK` (1.25): the ghost's run speed (Classic's Ghost aura, spell 8326: +25 % run speed); the mount's own factor still serves a hero who has one
    *   (mount.ts: the older rule, the ghost on a mount), the faster of the two is used, not both.
    * - `home`: what sends the hero to restock (the owner's answer to #282, 2026-12-07: « go with your recommendation », options 2 and 3 together, so `vendor+hearth` is the default; the other two are kept to measure what the choice costs). `inn`: the zone's inn (a flight master
@@ -145,7 +147,7 @@ export const zone = {
    *   food or drink the hero's side can use, who restocks them there (the night's repairs, sales, potions and trainer still wait for the inn: the end of the outing,
    *   a full bag, worn gear); `vendor+hearth`: the same, but the hearthstone takes the hero to its inn when it is off cooldown and the trip would be to the vendor.
    */
-  walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth' },
+  walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth', swimYps: 4.72, path: { snapYd: 25, cacheMax: 4096 } },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },
   /**

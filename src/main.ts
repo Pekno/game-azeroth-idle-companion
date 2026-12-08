@@ -10,6 +10,8 @@ import { FLORA_SHEET_URLS, GLUE_SHEET_URLS, HERO_SHEET_URLS, MONSTER_SHEET_URLS,
 import { initZoneMaps } from './assets/zone-maps.ts';
 import { initSheets, initFloraInfo, initGlueInfo, initSheetTiming, initTownInfo, loadFloraSheets, loadGlueSheets, loadHeroSheets, loadNodeSheets, loadNpcSheets, loadObjectSheets, loadSteedSheets, loadTownSheets } from './assets/sheets.ts';
 import worldUrl from './content/world.json?url';
+import walkGridsUrl from './assets/walk-grids.bin.gz?url';
+import { fetchWalkGrids } from './assets/walk-grids.ts';
 import { assertContent, BASE, buildContent } from './content/index.ts';
 import type { Content } from './content/types.ts';
 import { joinSave } from './save/roster.ts';
@@ -49,6 +51,8 @@ initZoneMaps(ZONE_MAP_URLS);
 // Everything starts downloading at once (Vite emits these beside the scripts: too big to bundle; the base comes with the code), but the
 // client's pictures, the glue scenes' and the fonts are awaited first: they are what the login screen and the loading bar are made of.
 const [clientP, gluesP, worldP, timingP, townP, floraP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl], 0, 0.7, 'Téléchargement du monde…');
+// The zones' walk grids (about 1 MB gzipped) come beside the world: the walks follow their paths.
+const gridsP = fetchWalkGrids(walkGridsUrl);
 
 try {
   initAssets(await clientP);
@@ -69,10 +73,10 @@ try {
 
 /** The rest of the boot: the world and its checks, the sheets the screens draw (the heroes, the steeds, the Town…). */
 async function loadRest(): Promise<Content> {
-  const [world, timing, town, flora] = await Promise.all([worldP, timingP, townP, floraP]);
+  const [world, walkGrids, timing, town, flora] = await Promise.all([worldP, gridsP, timingP, townP, floraP]);
   bootStage(0.7, 'Préparation du monde…');
   await painted();
-  const content = assertContent(buildContent(BASE, world));
+  const content = assertContent(buildContent(BASE, world, walkGrids));
   // Each row's own pace and stride (render/clock.ts reads them): the legs follow the road at the clip's.
   initSheetTiming(timing);
   initTownInfo(town);

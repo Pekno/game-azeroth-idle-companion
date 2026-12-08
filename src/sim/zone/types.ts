@@ -10,6 +10,7 @@ import type { Meal, SupplyBought } from '../road.ts';
 import type { PoisonHand } from '../poisons.ts';
 import type { PvpEnemy } from '../pvp.ts';
 import type { Mate, Quality, SupplyKind } from '../types.ts';
+import type { Route } from './path.ts';
 
 
 /** `loot`: the group stands at the corpse (or the chest) while its loot window is open (sim/loot-window.ts). */
@@ -105,6 +106,8 @@ export interface WalkLeg {
   from: [number, number];
   to: [number, number];
   yd: number;
+  /** The path over the zone's walk grid (sim/zone/path.ts): its polyline, its land and water yards and the lifts it rides; `yd` is its length. Missing: the straight line from `from` to `to` (a world with no grids, a flat leg). */
+  route?: Route;
   /** The step (`outing`) it was planned for. */
   step: number;
   /** No place for this step (or no positions in the world): the walk of old, 40 yards in place, `from` = `to` = where the group stands. */

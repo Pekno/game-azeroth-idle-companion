@@ -35,5 +35,7 @@ export { zoneLeave, partnerQuest, acceptInvite, declineInvite, recruitOffer, dis
 export { startMourn, releaseSpirit, mourning } from './zone/mourn.ts';
 export { zoneReset, zoneStep } from './zone/step.ts';
 export type { QuestMark, LegLeft } from './zone/walk.ts';
-export { heroAt, heroNow, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, walkTally } from './zone/walk.ts';
+export type { Route, RouteSeg } from './zone/path.ts';
+export { routeAt, routeBetween, routeMs } from './zone/path.ts';
+export { heroAt, heroNow, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, ghostRoute, legRoute, walkTally } from './zone/walk.ts';
 export { currentQuest, questGrey, questLogged, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, questWanted, repOpen, zoneProgress } from './quests.ts';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import type { Content } from '../../src/content/types.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -11,6 +12,8 @@ import { planQuest } from '../../src/sim/zone/quests.ts';
 import { ensureLeg, finishLeg, graveyardSpot, heroAt, heroNow, homeSpot, legProgress, nearestSpot, placeSpots, provisionsOut, realWalks, vendorSpot, walkTally } from '../../src/sim/zone/walk.ts';
 
 /*
+ * (The walks over the zones' grids, issue #286, are in walk-grids.test.ts. This file pins the straight line each walk is made of and every other rule of the real walks, on the real world with its grids taken off: the world with no grid for a zone walks the straight line, one rule decided by the content.)
+ *
  * The real walks (issue #285, sim/zone/walk.ts): the hero has a place in the zone and a walk costs the straight line from there to where the next step happens, at
  * Classic's run speed, on the real world (Westfall for an Alliance hero, Durotar for the Horde's). The step with no spot (40 yards where the hero stands) is pinned by the files that play in a world with no positions (`helpers/no-positions.ts`).
  */
@@ -18,9 +21,15 @@ import { ensureLeg, finishLeg, graveyardSpot, heroAt, heroNow, homeSpot, legProg
 const W = CONFIG.zone.walk as { pullRadius: number; hubRadius: number; ghostK: number; home: 'inn' | 'vendor' | 'vendor+hearth' };
 const RUN = CONFIG.zone.pace.runYps;
 
+/** The real world with no walk grids: every walk is the straight line it was in #285. */
+const STRAIGHT = ((): Content => {
+  const { walkGrids: _grids, ...rest } = CONTENT;
+  return rest;
+})();
+
 const heroGame = (seed: number, zone = 'zone:40', race = 'humain', cls = 'Druide', over: Record<string, unknown> = {}): Game => {
   const save = trainedSave(CONTENT, { name: 'Testeur', race, cls });
-  const g = new Game({ content: CONTENT, seed, save: { ...save, zone, level: 18, outingSteps: 8, ...over } });
+  const g = new Game({ content: STRAIGHT, seed, save: { ...save, zone, level: 18, outingSteps: 8, ...over } });
   g.settings.invitePolicy = 'none';
   return g;
 };
