@@ -872,7 +872,8 @@ export function personaOf(stage: Stage, labels: readonly string[]): Persona | nu
   if (stage === 'qa') return { agent: 'qa', title: 'QA', model: 'sonnet', turns: 40, kind: 'qa' };
   if (stage === 'land') return { agent: 'pipeline', title: 'Land', model: 'no model', turns: 0, kind: 'land' };
   if (stage === 'refine' && !labels.includes('bug')) return { agent: 'game-designer', title: 'Game Designer', model: fable ? FABLE : 'sonnet', turns: 25, kind: 'spec' };
-  if (stage === 'plan') return { agent: 'planner', title: 'Planner', model: fable ? FABLE : 'opus', turns: 40, kind: 'plan' };
+  // 80 turns: the plan of a wide feature (#225: taming, the stable, pet XP, a window, the save) ran out of 40 twice, before writing its file.
+  if (stage === 'plan') return { agent: 'planner', title: 'Planner', model: fable ? FABLE : 'opus', turns: 80, kind: 'plan' };
   if (stage === 'build') return { agent: 'builder', title: 'Builder', model: 'sonnet', turns: 120, kind: 'build' };
   // 30 turns: a fresh review of a large diff (#83: a dozen UI files more) ran out of 15 twice, before writing its report.
   if (stage === 'review') return { agent: 'reviewer', title: 'Reviewer', model: 'haiku', turns: 30, kind: 'review' };
