@@ -54,12 +54,18 @@ function listHTML(app: App, list: CreatureDef[], sel: string): string {
   const hb = heroBeast(g);
   const active = hb ? g.content.creatures[hb.creature] : undefined;
   const activeFam = hb ? familyOf(g.content, hb.creature) : undefined;
-  const slot = () => `<div class="prow pslot"><span class="pn">Emplacement verrouillé</span></div>`;
+  const st = g.player.stable;
+  const slot = (i: number) => {
+    const held = st.pets[i];
+    if (i >= st.slots) return `<div class="prow pslot"><span class="pn">Emplacement verrouillé</span></div>`;
+    const c = held ? g.content.creatures[held.creature] : undefined;
+    return `<div class="prow pslot"><span class="pn"${c ? ` data-stip="${esc(c.name)}"` : ''}>${c ? `${esc(familyOf(g.content, c.id)?.fr ?? '')} · ${esc(c.name)} (${held.level})` : 'Emplacement libre'}</span></div>`;
+  };
   let h = `<div class="psec">Actif</div>`;
   h += active
     ? `<button class="trow prow${sel === ACTIVE ? ' on' : ''}" data-psel="${ACTIVE}" data-stip="${esc(active.name)}"><span class="pn">${esc(activeFam?.fr ?? '')} · ${esc(active.name)}</span><span class="pc">${hb!.level}</span></button>`
     : '<div class="pnone">Aucun familier.</div>';
-  h += `<div class="psec">Écurie</div>${slot()}${slot()}`;
+  h += `<div class="psec">Écurie</div>${slot(0)}${slot(1)}<div class="pnone">Échanger à l’Écurie de la ville.</div>`;
   h += `<div class="psec">Apprivoisables ici</div>`;
   if (!list.length) h += '<div class="pnone">Aucune bête apprivoisable ici à ton niveau.</div>';
   let fam = -1;

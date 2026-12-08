@@ -52,6 +52,8 @@ import { bestTier, buyBackValue, carriedTier, isPotionKind, mealKinds, mealSecon
 import { heroSet } from '../sim/sets.ts';
 import { durOf, STAT_NAME, tierHeal, tierSeconds } from '../sim/scale.ts';
 import { money, thousands } from '../sim/text.ts';
+import { buyStableSlotBlock, heroBeast, stableBlock } from '../sim/hunter-pet.ts';
+import { petPaneHTML } from './pet-pane.ts';
 import { specLabel, spent } from '../sim/talents.ts';
 import { learnable, upcoming, resetBlock, respecPrice, roleBlock, specName, trainBlock, trainerName, type Learnable } from '../sim/trainer.ts';
 import { SUPPLY_KINDS, type Item, type MealKind, type PotionKind, type Role, type SupplyKind } from '../sim/types.ts';
@@ -1119,7 +1121,37 @@ function stablesBody(app: App): string {
     });
   };
   const now = p.mount ? `Ta monture : ${esc(mountName(g, p.mount))}.` : 'Tu vas encore à pied.';
-  return `<div class="shopq">« Une monture ? Plus vite sur la route, et plus vite revenu de l’auberge. ${now} »</div>` + row(1) + row(2);
+  const mounts = `<div class="shopq">« Une monture ? Plus vite sur la route, et plus vite revenu de l’auberge. ${now} »</div>` + row(1) + row(2);
+  return p.cls === 'Chasseur' && heroBeast(g) ? `<div class="tsec">Montures</div>${mounts}<div class="tsec">Familiers</div>${petStable(g)}` : mounts;
+}
+
+/**
+ * The stables' « Familiers » section (a hunter's): the active pet, then each of the stable's slots, the bought ones with the pet they hold (« Échanger » sends
+ * `stablePet`) and the others as a purchase row at their price (`buyStableSlot`). A greyed button writes its reason under the row, never in its tooltip alone.
+ */
+function petStable(g: Game): string {
+  const st = g.player.stable;
+  const hb = heroBeast(g)!;
+  const note = (s: string) => `<div class="snote rwhy">${esc(s)}</div>`;
+  let h = `<div class="rrow tpets">${petPaneHTML(g, { creature: hb.creature, level: hb.level, tag: 'Actif' })}</div>`;
+  for (let i = 0; i < CONFIG.pet.stable.slots; i++) {
+    const price = CONFIG.pet.stable.prices[i];
+    if (i < st.slots) {
+      const held = st.pets[i];
+      const why = stableBlock(g, i);
+      const off = why ? ` disabled title="${esc(why)}"` : '';
+      h +=
+        `<div class="rrow tpets"><div class="ppg">Emplacement ${i + 1}</div>` +
+        (held ? petPaneHTML(g, { creature: held.creature, level: held.level }) : '<div class="ppnone">Emplacement libre.</div>') +
+        `<div class="srow"><div class="sname"></div><button class="btn" data-act="stablePet" data-slot="${i}"${off}>${held ? 'Échanger' : 'Mettre ton familier ici'}</button></div>${why ? note(why) : ''}</div>`;
+    } else {
+      const label = `Acheter un emplacement (${money(price)})`;
+      // Only the next slot can be bought: a later one waits for the one before it.
+      const why = i === st.slots ? buyStableSlotBlock(g) : 'Achète d’abord l’emplacement précédent.';
+      h += townRow({ icon: im('mount', 18), title: `Emplacement ${i + 1}`, what: 'Garde un autre familier apprivoisé, à échanger ici avec le tien.', price, act: 'buyStableSlot', label, block: why });
+    }
+  }
+  return h;
 }
 
 /**
@@ -1814,6 +1846,8 @@ export function roadAct(app: App, a: HTMLElement): boolean {
     case 'craftCancelAll': app.send({ type: 'craftCancel', index: null }); break;
     case 'unlearnProfession': app.send({ type: 'unlearnProfession', prof: a.dataset.prof as ProfessionId }); break;
     case 'train': app.send({ type: 'train', spell: Number(a.dataset.spell) }); break;
+    case 'buyStableSlot': app.send({ type: 'buyStableSlot' }); break;
+    case 'stablePet': app.send({ type: 'stablePet', slot: Number(a.dataset.slot) }); break;
     case 'buyMount': app.send({ type: 'buyMount', tier: a.dataset.tier === '2' ? 2 : 1 }); break;
     case 'buyBag': app.send({ type: 'buyBag', item: a.dataset.item! }); break;
     // The character window's tabards: wear one, or put it away.
