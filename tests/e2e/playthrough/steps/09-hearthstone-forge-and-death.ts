@@ -10,7 +10,22 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
 
   // The hearthstone in mid-outing, by a right click as in the game: home once the current fight is over, from
   // the step the group is at. Clicked during a fight (between two steps it would leave at once, unlit).
-  await expect.poll(() => page.evaluate(() => (window as any).__ga.game.zone.phase), { timeout: 10_000 }).toMatch(/^(come|fight)$/);
+  // (With the real walks, #285, the pull is among the camps near the hero, and the night's inn is by level 6 boars: a level-3 staged hero would die to them, and this
+  // step looks at the stone, not at a death. The group is walked to the camp of the zone's lowest monsters, as the road would have led a level-3 hero, and the fight
+  // waited for is with a monster their level can meet.)
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const low = [...g.zoneDef().mobs].filter((m: { at?: number[][] }) => m.at?.length).sort((a: { level: number[] }, b: { level: number[] }) => a.level[0] - b.level[0])[0];
+    g.zone.at = [low.at[0][0], low.at[0][1]];
+    g.zone.leg = null;
+  });
+  await setSpeed(page, 8);
+  await expect.poll(() => page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const z = g.zone;
+    return (z.phase === 'come' || z.phase === 'fight') && (z.leg?.mob?.level?.[1] ?? 0) <= g.player.level + 1;
+  }), { timeout: 60_000, intervals: [20] }).toBe(true);
+  await setSpeed(page, 1);
   await page.evaluate(() => {
     const w = (window as any).__ga.game.player.equipment.weapon;
     w.dur = Math.round(w.maxDur * 0.25);
@@ -44,10 +59,15 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   await expect(shop).toBeHidden();
   await expect(trip.locator('.tn')).toHaveText(`0/${steps + 5}`, { timeout: 10_000 });
 
-  // A death deep in the outing: the ghost runs the whole road back from the inn, at the walk's pace, and it is a long way.
-  // The run is the inn's walk out (CONFIG.zone.inn.walkMs, 2500) plus the road walked out this outing (`walked`: six
-  // walks to a step of CONFIG.zone.pace.waitMs, 5714 each), a human on foot with no mount.
-  const RUN = 2500 + 6 * 5714;
+  // A death deep in the outing: the ghost runs back to its body from the graveyard nearest it, at Classic's run speed and the Ghost aura's +25 % (#285: the straight
+  // line from that graveyard to where the group fell, `CONFIG.zone.walk.ghostK`), a human on foot with no mount.
+  const RUN = await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const zd = g.zoneDef();
+    const at: number[] = g.zone.at ?? zd.places.inns[0].at;
+    const yards = Math.min(...zd.places.graveyards.filter((m: { side?: string }) => !m.side || m.side === 'horde').map((m: { at: number[] }) => Math.hypot(m.at[0] - at[0], m.at[1] - at[1])));
+    return (yards / 7) * 1000 / 1.25;
+  });
   await setSpeed(page, 8);
   await page.evaluate((walked) => {
     const g = (window as any).__ga.game;
@@ -58,7 +78,8 @@ export async function hearthstoneForgeAndDeath(ctx: Ctx): Promise<void> {
   // About 30 % of the run: the ghost walks, no body in view yet.
   await page.waitForFunction((run) => (window as any).__ga.game.zone.t >= run * 0.3, RUN, { timeout: 15_000 });
   await expect(trip).toHaveClass(/\bdead\b/);
-  await expect(page.locator('#trip .tct')).toHaveText(/^· \d:\d\d$/);
+  // (The bar adds the yards left of the walk, in metres, since the views of #285: « · 0:06 · 47 m ».)
+  await expect(page.locator('#trip .tct')).toHaveText(/^·\s\d:\d\d(\s·\s\d+\sm)?$/);
   await page.screenshot({ path: `${SHOTS}/01-ghost.png` });
   // About 90 %: the bodies scroll in under the ghost.
   await page.waitForFunction((run) => (window as any).__ga.game.zone.t >= run * 0.85, RUN, { timeout: 15_000 });

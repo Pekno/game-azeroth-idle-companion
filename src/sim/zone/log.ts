@@ -241,6 +241,12 @@ export const readyHere = (g: Game): ZoneTask[] => logReady(g).filter((t) => near
  * not walked to: it is offered or handed in at whatever hub the hero reaches. Null when no spot is left: the step is then played where the hero stands.
  */
 export function hubSpots(g: Game, hub: OutingNode): Spot[] | null {
+  // A hub placed for a group quest (quest-group.ts placeGiver) goes to that giver first, as nextOffer offers it first (the group quest goes first).
+  const own = hub.plan;
+  if (own && own.def.group && !hub.offered?.includes(own.def) && !g.zone.log.some((t) => t.plan.def === own.def)) {
+    const s = giverSpots(g, own.def);
+    if (s.length) return s;
+  }
   const ready = logReady(g);
   const spots = ready.flatMap((t) => enderSpots(g, t.plan.def));
   if (!logFull(g) || g.zone.log.some((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest))) {

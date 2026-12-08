@@ -15,7 +15,10 @@ test('story: the Town', async ({ page }) => {
   test.setTimeout(STORY_TIMEOUT);
   const ctx = await bootStory(page, townSave());
   // On the road, in the first fight of the outing: the night step below puts the group on the last step of the track under way.
+  // (The first walk is the real one of #285, from the inn to a camp, a minute or two at ×1: hurried at ×8, then back to ×1.)
+  await page.evaluate(() => (window as any).__ga.setSpeed(8));
   await page.waitForFunction(() => (window as any).__ga.game.zone.phase === 'fight', undefined, { timeout: 60_000 });
+  await page.evaluate(() => (window as any).__ga.setSpeed(1));
   await test.step('bag-and-town', () => bagAndTown(ctx));
   await test.step('trainers-and-food', () => trainersAndFood(ctx));
   await test.step('hearthstone-forge-and-death', () => hearthstoneForgeAndDeath(ctx));

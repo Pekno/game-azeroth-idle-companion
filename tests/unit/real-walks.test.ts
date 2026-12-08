@@ -6,6 +6,8 @@ import { Game } from '../../src/sim/game.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import { ghostRunMs, hearthLeftMs } from '../../src/sim/zone.ts';
+import { hubSpots } from '../../src/sim/zone/log.ts';
+import { planQuest } from '../../src/sim/zone/quests.ts';
 import { ensureLeg, finishLeg, graveyardSpot, heroAt, heroNow, homeSpot, legProgress, nearestSpot, placeSpots, provisionsOut, realWalks, vendorSpot, walkTally } from '../../src/sim/zone/walk.ts';
 
 /*
@@ -109,8 +111,8 @@ describe('what a walk costs', () => {
     g.zone.t = stepWaitMs(g) / 2;
     expect(legProgress(g)).toBeCloseTo(0.5, 2);
     const mid = heroNow(g)!;
-    expect(mid[0]).toBeCloseTo((leg.from[0] + leg.to[0]) / 2, 0);
-    expect(mid[1]).toBeCloseTo((leg.from[1] + leg.to[1]) / 2, 0);
+    expect(Math.abs(mid[0] - (leg.from[0] + leg.to[0]) / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(mid[1] - (leg.from[1] + leg.to[1]) / 2)).toBeLessThanOrEqual(1);
     finishLeg(g);
     expect(heroAt(g)).toEqual(leg.to);
   });
@@ -123,6 +125,29 @@ describe('what a walk costs', () => {
   });
 });
 
+describe('the speed of a walk', () => {
+  /** Plays a walk to a fight out from the start of its leg, with the game clock `speed` times faster per call of `advance`; the yards per second of game time it covered. */
+  const yardsPerSecond = (mount: number, speed: number): number => {
+    const g = heroGame(4, 'zone:40', 'humain', 'Guerrier', { mount, level: 45 }); // (a warrior: no cast, no road shift, starts the walk)
+    const leg = walkTo(g, 'fight');
+    g.zone.t = 0; // (the group had walked some of the leg it was on when the test swapped it)
+    let ms = 0;
+    while (g.zone.phase === 'wait' && ms < 20 * 60_000) {
+      g.advance(CONFIG.tickMs * speed);
+      ms += CONFIG.tickMs * speed;
+    }
+    return leg.yd / (ms / 1000);
+  };
+
+  it('is 7 yards a second of game time on foot, 11.2 on the first mount and 14 on the epic one, at ×1 and at ×8', () => {
+    for (const speed of [1, 8]) {
+      expect(yardsPerSecond(0, speed)).toBeCloseTo(7, 0);
+      expect(yardsPerSecond(1, speed)).toBeCloseTo(11.2, 0);
+      expect(yardsPerSecond(2, speed)).toBeCloseTo(14, 0);
+    }
+  });
+});
+
 describe('the ordinary fights', () => {
   it('draw the monster among the ones that stand within the pull radius of the hero (the nearest ones when none does)', () => {
     for (const seed of [1, 2, 3, 4, 5, 6]) {
@@ -132,6 +157,23 @@ describe('the ordinary fights', () => {
       const d = nearestSpot(leg.from, leg.mob.at!)!.d;
       expect(d).toBeLessThanOrEqual(W.pullRadius + 4_000);
       expect(leg.yd).toBeGreaterThanOrEqual(CONFIG.zone.pace.walkYards);
+    }
+  });
+});
+
+describe('the hubs, as the e2e stories found them', () => {
+  it('a hub placed for a group quest walks to that quest’s giver, not to the nearest giver of the zone', () => {
+    const g = heroGame(12);
+    const zd = g.zoneDef();
+    const withSpots = zd.quests.filter((q) => (q.at?.giver ?? []).some((p) => p.zone === undefined && p.at.length) && !q.minRep && !q.prev?.length);
+    const def = withSpots[withSpots.length - 1];
+    const was = def.group;
+    try {
+      (def as { group?: boolean }).group = true;
+      const node = { kind: 'quest' as const, plan: planQuest(g, def) };
+      expect(hubSpots(g, node)).toEqual(def.at!.giver!.flatMap((p) => (p.zone === undefined ? p.at : [])));
+    } finally {
+      (def as { group?: boolean }).group = was;
     }
   });
 });

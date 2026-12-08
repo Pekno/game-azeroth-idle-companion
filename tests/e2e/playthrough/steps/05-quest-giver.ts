@@ -36,6 +36,14 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     return { name: plan.name as string, giver: (def.giver ?? 'Donneur de quête') as string, thanks: words.slice(0, 30), item: g.content.items[goal.item].name as string };
   });
   const giver = quest.name;
+  // With the real walks (#285) a giver offers what stands within a hub's reach (60 yards) of the hero, and the zone's three givers stand 260 and 540 yards apart:
+  // the story walks the hero to the next one by hand (the place the sim keeps, `zone.at`) where the hub's next frame is looked at, as a second giver step would.
+  const standAtGiver = (name: string) => page.evaluate((n) => {
+    const g = (window as any).__ga.game;
+    const def = g.zoneDef().quests.find((q: { name: string }) => q.name.replace('’', "'") === n.replace('’', "'"));
+    const s = def.at.giver[0].at[0] as number[];
+    g.zone.at = [s[0], s[1]];
+  }, name);
   // A hub's frames follow each other with a few game ms between them: at the story's speed one would run out before the next check, so
   // every giver's frame is held open (its time stretched) until step 6 lets them go.
   await page.evaluate(() => {
@@ -45,6 +53,13 @@ export async function questGiver(ctx: Ctx): Promise<void> {
       if (z.phase === 'event' && (z.event?.kind === 'offer' || z.event?.kind === 'turnin')) z.event.dur = Math.max(z.event.dur, 600_000);
     }, 4);
   });
+  // (The walk to the giver is the real one of #285, hundreds of yards at 7 a second: hurried at ×8 up to its last seconds, then back to ×1 for the giver's walk up.)
+  await page.evaluate(() => (window as any).__ga.setSpeed(8));
+  await expect.poll(() => page.evaluate(() => {
+    const z = (window as any).__ga.game.zone;
+    return z.phase !== 'wait' || !z.leg || z.t >= (z.leg.yd / 7) * 1000 - 2_000;
+  }), { timeout: 60_000, intervals: [20] }).toBe(true);
+  await page.evaluate(() => (window as any).__ga.setSpeed(1));
   await expect.poll(() => page.evaluate(() => {
     const z = (window as any).__ga.game.zone;
     return z.phase === 'event' && z.event.kind === 'quest' && z.t > z.event.dur * 0.6;
@@ -118,6 +133,7 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   });
   await page.keyboard.press('b');
   await expect(page.locator('#wBag')).toBeHidden();
+  await standAtGiver('Burning Blade Medallion');
   await gv.getByRole('button', { name: 'Accepter', exact: true }).click();
   await page.mouse.move(4, 4);
   await expect(page.locator('#reading')).toBeHidden();
@@ -130,6 +146,7 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   await expect(gv.locator('.ftitle')).not.toHaveText(quest.giver);
   await page.mouse.move(4, 4);
   await page.screenshot({ path: `${SHOTS}/07-quest-refuse.png` });
+  await standAtGiver('A Peon’s Burden');
   await gv.getByRole('button', { name: 'Refuser' }).click();
   await expect(chat).toContainText('Tu refuses la quête « Burning Blade Medallion »');
   const refusedLog = await page.evaluate(() => {

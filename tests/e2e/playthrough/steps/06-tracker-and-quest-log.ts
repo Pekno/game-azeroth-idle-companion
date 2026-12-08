@@ -175,6 +175,12 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   // It opened under the pointer left on the quest log's row: no hold (the pointer must move over it), the game runs on.
   await expect(page.locator('#reading')).toBeHidden();
   await page.screenshot({ path: `${SHOTS}/07-quest-reward.png` });
+  // (With the real walks, #285, that giver stands 540 yards from the one just left, outside a hub's reach: the story walks the hero there by hand, as a second giver step would.)
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    const def = g.zoneDef().quests.find((q: { name: string }) => /^A Peon.s Burden$/.test(q.name));
+    g.zone.at = [...def.at.giver[0].at[0].slice(0, 2)];
+  });
   await gv.getByRole('button', { name: 'Terminer la quête' }).click();
   await expect(chat).toContainText(`Quête terminée : ${giver}.`);
   await expect(chat).toContainText(`Récompense : 5 × [${BREAD}].`);
