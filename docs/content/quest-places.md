@@ -103,6 +103,14 @@ The real walks need two more things the quests' own places did not give, both wr
 
 The world changed by additions alone: a comparison of the old and the new `world.json` (every key walked) finds only the new `at` of monsters and the new `graveyards` of places.
 
+## Where a new hero starts (issue #285, the import of 2026-12-08)
+
+A new hero stands where Classic puts it, not at the zone's inn: the dump's `playercreateinfo` (race, class, map, zone, `position_x`, `position_y`) is written by `starts.ts` into `hero.startAt` (race id → `[x, y]`, x then y, rounded to a yard) and, only where the classes of a race differ in the dump, `hero.startAtClass` (race id → class id → `[x, y]`; empty in Classic: every class of a race starts together).
+The config's `raceIds` maps the base's races to the dump's numbers (1 human to 8 troll); `raceStart` still names the zone.
+The importer fails when a start lies outside its zone's picture (the map and the box); the validation holds the same (`startSpots` in `validate/races.ts`), and `tests/unit/start-spots.test.ts` reads the real world: a dwarf and a gnome start in Coldridge Valley, a human in Northshire, an orc and a troll in the Valley of Trials, a night elf in Shadowglen, an undead in Deathknell, a tauren in Camp Narache, each near its first giver.
+A world with no positions has none (`startAtFor` is null).
+The sim reads them in `docs/sim/outing.md`, « Where a new hero starts ».
+
 ## What the sim reads (issue #285)
 
 The walks between the spots are straight lines (`docs/sim/outing.md`, « The real walks »): the dump gives no path, and the roads and the terrain are issue #286.
