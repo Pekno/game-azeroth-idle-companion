@@ -5,6 +5,7 @@ export { isCasterPet } from './combat/stats.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { raceById } from './hero.ts';
+import { familyOf, heroBeast, raceBeast, strangerBeast } from './hunter-pet.ts';
 import { ofOwner } from './text.ts';
 import { npcTalents } from './talents.ts';
 import { activePosture, demonOf, holdMsOf, postureSpell, queuePostureCast, resolvePosture } from './posture.ts';
@@ -27,25 +28,15 @@ const ownerLabel = (g: Game, m: PetOwner): string => (m.me ? g.player.name : m.n
 /** Who has a pet: the roster of the moment (a dungeon run's mates in a run, else the zone group). */
 const rosterOf = (g: Game): readonly Mate[] => (g.run ? g.run.mates.filter((m) => !m.gone) : g.group);
 
-const beasts = new WeakMap<Content, Map<string, string>>();
-
-/** The creature a hunter's pet is: its race's beast, found by name in the world (every hunter race's beast has its stats there). */
-export function beastId(content: Content, race: string): string | null {
-  let by = beasts.get(content);
-  if (!by) beasts.set(content, (by = new Map()));
-  const name = raceById(content, race)?.pet?.name;
-  if (!name) return null;
-  let id = by.get(name);
-  if (id === undefined) {
-    id = Object.values(content.creatures).find((c) => c.name === name && content.petStats[c.id])?.id ?? Object.values(content.creatures).find((c) => c.name === name)?.id ?? '';
-    by.set(name, id);
-  }
-  return id || null;
-}
+/** The creature a hunter's pet is by default: its race's beast (sim/hunter-pet.ts, where the rest of a hunter's pet is built). */
+export { raceBeast as beastId };
 
 /** What a member's pet is: the creature (a warlock's demon; a hunter's beast is its race's), its name, its role, its owner's class. */
 interface PetDef {
   creature?: string;
+  /** A hunter's beast (`npc:<entry>`, a creature with `tame`), at `level`. */
+  beast?: string;
+  level?: number;
   name: string;
   role: Role;
   cls: ClassId;
@@ -63,7 +54,9 @@ function petDefOf(g: Game, m: PetOwner): PetDef | null {
   const level = m.me ? g.player.level : (m.level ?? g.player.level);
   if (m.pet) return null;
   if (m.cls === 'Chasseur') {
-    return level >= P.level && raceById(g.content, m.race)?.pet ? { name: petName(ownerLabel(g, m)), role: 'tank', cls: 'Chasseur' } : null;
+    if (level < P.level || !raceById(g.content, m.race)?.pet) return null;
+    const b = m.me ? heroBeast(g) : strangerBeast(g.content, m.name, m.race, g.player.zone, level);
+    return b ? { name: petName(ownerLabel(g, m)), role: 'tank', cls: 'Chasseur', beast: b.creature, level: b.level } : null;
   }
   if (m.cls !== 'Démoniste') return null;
   let creature: string | null;
@@ -88,16 +81,18 @@ export interface StrangerPet {
   role: Role;
   /** Its picture: a hunter's race's beast, a warlock's demon. */
   display: number;
+  /** Its level: a hunter's beast's, else its owner's. */
+  level?: number;
 }
 
 /** The pet an enemy player fights beside, or null. */
 export function strangerPet(g: Game, e: Pick<Mate, 'name' | 'cls' | 'race' | 'role' | 'level'>): StrangerPet | null {
   const def = petDefOf(g, e);
-  const creature = def && (def.creature ?? beastId(g.content, e.race));
+  const creature = def && (def.creature ?? def.beast);
   if (!def || !creature) return null;
-  const display = def.creature ? g.content.creatures[creature]?.display : raceById(g.content, e.race)?.pet?.display;
+  const display = g.content.creatures[creature]?.display;
   if (!display) throw new Error(`The pet ${creature} of ${e.cls} ${e.name} has no display`);
-  return { creature, name: def.name, role: def.role, display };
+  return { creature, name: def.name, role: def.role, display, ...(def.level !== undefined ? { level: def.level } : {}) };
 }
 
 /** What a pet definition was resolved from: the memo of petDefOf (the same inputs give the same definition). */
@@ -114,6 +109,8 @@ interface PetKey {
   /** The hero's known spells (the demon's rank), 0 for a partner. */
   spells: number;
   pet: boolean;
+  /** The hunter's beast the pet is built from (the hero's tamed one, a stranger's by name hash), '' for any other. */
+  beast: string;
 }
 
 const petDefs = new WeakMap<Mate, { key: PetKey; def: PetDef | null }>();
@@ -130,13 +127,15 @@ function petDefCached(g: Game, m: Mate): PetDef | null {
     content: g.content, cls: m.cls, race: m.race, role: m.role, level: me ? p.level : (m.level ?? p.level), label: ownerLabel(g, m),
     line: me ? ((g.zone as Game['zone'] | undefined)?.posture ?? null) : null,
     gone: me ? !!(g.zone as Game['zone'] | undefined)?.demonGone : !!m.demonGone,
-    spells: me ? p.spells.length : 0, pet: !!m.pet,
+    spells: me ? p.spells.length : 0, pet: !!m.pet, beast: '',
   };
+  // (A hunter's beast follows the zone for a stranger and the tamed one for the hero: asked once, it is part of the key.)
+  if (m.cls === 'Chasseur' && !m.pet) key.beast = me ? `${p.hunterPet?.creature ?? ''}:${p.hunterPet?.level ?? 0}` : `${g.player.zone}`;
   const hit = petDefs.get(m);
   if (hit) {
     const k = hit.key;
     if (k.content === key.content && k.cls === key.cls && k.race === key.race && k.role === key.role && k.level === key.level && k.label === key.label
-      && k.line === key.line && k.gone === key.gone && k.spells === key.spells && k.pet === key.pet) return hit.def;
+      && k.line === key.line && k.gone === key.gone && k.spells === key.spells && k.pet === key.pet && k.beast === key.beast) return hit.def;
   }
   const def = petDefOf(g, m);
   petDefs.set(m, { key, def });
@@ -159,9 +158,10 @@ export function petsOf(g: Game): Mate[] {
     if (!def) continue;
     keep.add(m.name);
     let pet = g.pets.get(m.name);
-    if (!pet || pet.race !== m.race || pet.name !== def.name || pet.creature !== def.creature) {
+    if (!pet || pet.race !== m.race || pet.name !== def.name || pet.creature !== def.creature || pet.beast !== def.beast) {
       pet = { name: def.name, cls: def.cls, race: m.race, gender: 'm', role: def.role, traits: [], known: [], hp: 100, mana: 100, pet: true, owner: m.name };
       if (def.creature) pet.creature = def.creature;
+      if (def.beast) pet.beast = def.beast;
       g.pets.set(m.name, pet);
     }
     out.push(pet);
@@ -175,8 +175,13 @@ export function petOf(g: Game): Mate | null {
   return petsOf(g).find((p) => isHeroPet(g, p)) ?? null;
 }
 
-/** The creature a pet is: a hunter's is its race's beast, a warlock's the demon (its French name, « Démon », its display). */
+/** The creature a pet is: a hunter's is its beast (the tamed one, the race's, a stranger's), a warlock's the demon (its French name, « Démon », its display). */
 export function creatureOf(g: Game, pet: Mate): { name: string; family: string; display: number } | undefined {
+  if (pet.beast) {
+    const c = g.content.creatures[pet.beast];
+    const family = familyOf(g.content, pet.beast);
+    return c && family ? { name: c.name, family: family.fr, display: c.display } : raceById(g.content, pet.race)?.pet;
+  }
   if (!pet.creature) return raceById(g.content, pet.race)?.pet;
   const c = g.content.creatures[pet.creature];
   return c ? { name: minionName(g.content, pet.creature), family: 'Démon', display: c.display } : undefined;

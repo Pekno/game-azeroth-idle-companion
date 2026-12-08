@@ -6,8 +6,9 @@ import { stat } from './stats.ts';
 import type { Game } from './game.ts';
 import { restK } from './racial-world.ts';
 import { pricedFor, priceK } from './rep.ts';
-import { creatureUnitOf, fightCost, fightMana, petRotation, petUnit, type PotionOptions, type Unit } from './combat/index.ts';
-import { beastId, petOf } from './pet.ts';
+import { creatureUnitOf, fightCost, fightMana, hunterPetRotation, petUnit, type PotionOptions, type Unit } from './combat/index.ts';
+import { petLevelOf } from './hunter-pet.ts';
+import { petOf } from './pet.ts';
 import { heroShown } from './mate-gear.ts';
 import { activePosture } from './posture.ts';
 import { foeId, HERO_ID, heroUnitOf } from './combat-party.ts';
@@ -87,7 +88,7 @@ export function heroKeyOf(g: Game): string {
     gear += `${gear ? ',' : ''}${k}:${it?.id ?? it?.name}:${it && it.dur !== undefined && it.dur <= 0 ? 'x' : ''}`;
   }
   const pet = petOf(g);
-  return [p.level, p.role, p.spells.length, barsKey(p), activePosture(g) ?? '', gear, JSON.stringify(p.totems), pet ? pet.creature ?? beastId(g.content, pet.race) ?? '' : ''].join(';');
+  return [p.level, p.role, p.spells.length, barsKey(p), activePosture(g) ?? '', gear, JSON.stringify(p.totems), pet ? `${pet.creature ?? pet.beast ?? ''}:${petLevelOf(g, pet)}` : ''].join(';');
 }
 
 /**
@@ -97,9 +98,10 @@ export function heroKeyOf(g: Game): string {
 function heroParty(g: Game, hero: Unit): Unit[] {
   const party: Unit[] = [hero];
   const pet = petOf(g);
-  const creature = pet ? pet.creature ?? beastId(g.content, pet.race) : null;
+  const creature = pet ? pet.creature ?? pet.beast : null;
   if (pet && creature) {
-    const u = petUnit(g.content, hero, creature, hero.level, undefined, petRotation(g.content, creature, hero.level));
+    const level = pet.beast ? petLevelOf(g, pet) : hero.level;
+    const u = petUnit(g.content, hero, creature, level, undefined, hunterPetRotation(g.content, creature, level));
     u.role = pet.role;
     party.push(u);
   }
@@ -138,7 +140,7 @@ function soloCost(g: Game): { cost: number; mana: number } {
     gear += `${gear ? ',' : ''}${k}:${it?.id ?? it?.name}:${it && it.dur !== undefined && it.dur <= 0 ? 'x' : ''}`;
   }
   const pet = petOf(g);
-  const creature = pet ? pet.creature ?? beastId(g.content, pet.race) : null;
+  const creature = pet ? `${pet.creature ?? pet.beast ?? ''}:${petLevelOf(g, pet)}` : null;
   const key = [p.zone, p.level, p.role, p.spells.length, barsKey(p), activePosture(g) ?? '', soloPull(g), gear, creature ?? '', JSON.stringify(p.totems)].join(';');
   const hit = costs.get(g);
   if (hit && hit.key === key) return hit;

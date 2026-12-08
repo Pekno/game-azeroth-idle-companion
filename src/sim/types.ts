@@ -727,6 +727,8 @@ export interface Player {
   awayHabit: DungeonHabit;
   /** The hero's honor (sim/honor.ts): this week's honorable kills and honor, the rank points, the best rank held, and last week's settle. */
   honor: HonorState;
+  /** The hunter's tamed pet (sim/hunter-pet.ts), or null: the race's beast, at the hero's level. */
+  hunterPet: HunterPetState | null;
   /** The battlegrounds' state (sim/bg/): the deserter's wait left, game ms. */
   bg: BgState;
   /** The non-repeatable Marks' turn-ins handed in (ids of `pvp.turnIns`; sim/quartermaster.ts). */
@@ -782,6 +784,8 @@ export interface Mate {
   pet?: boolean;
   /** A warlock's demon: the creature it is (`npc:<entry>`, the posture's summon); a hunter's beast has none (its race's). */
   creature?: string;
+  /** A hunter's pet: the creature it is (`npc:<entry>`, sim/hunter-pet.ts: tamed, the race's, or a stranger's by name hash). `creature` stays the demon's alone. */
+  beast?: string;
   /** A pet's owner: the owner Mate's `name` ('Toi' for the hero). */
   owner?: string;
   guild?: boolean;
@@ -868,6 +872,13 @@ export interface HonorLast {
 /** The hero's battleground state: the ms left of the wait a deserter serves before queueing again (0: none). */
 export interface BgState {
   deserterMs: number;
+}
+
+/** A tamed beast: the creature (`npc:<entry>`, one with `tame`), its own level and its fraction of the XP of the next level, in [0, 1). */
+export interface HunterPetState {
+  creature: string;
+  level: number;
+  xp: number;
 }
 
 /** The hero's honor: the current week's kills and honor, the rank points, the best rank (0 to 14) and the last settle. */
