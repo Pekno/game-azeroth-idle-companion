@@ -359,7 +359,7 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.logPeak`, `Levels ${a}-${b}: quests held in the log, peak (${what})`, logPeak.length ? logPeak : NaN, { unit: 'quests', col: 'log peak' });
         out.metric(`${k}.handedPerHub`, `Levels ${a}-${b}: quests handed in per giver step that did something (${what})`, handedPerHub.length ? handedPerHub : NaN, { unit: 'quests', col: 'handed in/giver step' });
         out.metric(`${k}.sharedKills`, `Levels ${a}-${b}: share of the kills that paid a quest that paid two or more (${what})`, sharedKills.length ? sharedKills : NaN, { unit: 'share', col: 'kills paying 2+ quests' });
-        // The walks (issue #285, sim/zone/walk.ts): where the zone's time went by bracket, the yards of a walk by kind and the trips home by reason (a run with `--walks 0` has the flat walk's, 40 yards each).
+        // The walks (issue #285, sim/zone/walk.ts): where the zone's time went by bracket, the yards of a walk by kind and the trips home by reason.
         const wk = r.walks.map((x) => x[bi]);
         const hOf = (w: ClimbResult['walks'][number][number], key: string): number => (w.ms[key] ?? 0) / 3_600_000;
         const totalH = wk.map((w) => Object.values(w.ms).reduce((a, v) => a + v, 0) / 3_600_000);
@@ -1495,7 +1495,7 @@ export const BLOCKS: BlockDef[] = [
   {
     id: 'climb',
     title: 'Climbing from 1 to 60',
-    flags: ['climb', 'only', 'level', 'zone', 'seeds', 'walks', 'walkHome'],
+    flags: ['climb', 'only', 'level', 'zone', 'seeds', 'walkHome'],
     needs: (c) => (tableZones(c).length ? [...tableZones(c).map((z) => `zoneAt:${z.id}`), ...(c.climbSeeds > 0 ? ['climb:plain', 'climb:mount', 'climb:dungeons'] : [])] : []),
     render(c, raws, whole) {
       const out = paceOnly(whole);

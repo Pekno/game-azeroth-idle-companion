@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -11,10 +13,7 @@ import { newMember } from '../../src/sim/members.ts';
 import { mateId } from '../../src/sim/combat-party.ts';
 import { playPercents } from '../../src/sim/mastery.ts';
 import type { ClassId, Mate } from '../../src/sim/types.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The zone's fights on the engine (sim/zone.ts fightStart, sim/combat-party.ts): the group's Mates are units, their life

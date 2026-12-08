@@ -6,7 +6,7 @@ The hero's walks cost the real straight-line distance between the quests' spots 
 
 - Importer: spawn clusters of every zone monster (`MobDef.at`, 2,589 of 2,617) and the zones' graveyards (87); `world.json` changed by additions alone (checked by walking both files).
 - Sim: `src/sim/zone/walk.ts` (new) and hooks in `step`, `track`, `log`, `fight`, `mobs`, `cast`, `inn`, `trip`, `travel`, `mount`; config `CONFIG.zone.walk`; save `OutingSave.pos` (sanitized, no bump).
-- Balance report: the climb block's walk metrics by bracket; `--walks 0|1`, `--walkHome inn|vendor|vendor+hearth`.
+- Balance report: the climb block's walk metrics by bracket; `--walkHome inn|vendor|vendor+hearth`.
 - What the UI reads (read-only, `src/sim/zone.ts`): `heroNow`, `heroAt`, `legProgress`, `g.zone.leg`, `homeSpot`, `vendorSpot`, `graveyardSpot`, `nearestSpot`, `realWalks`, `walkTally`.
 
 What changed in the track: the draws are the same (nothing draws from a stream in a walk; an ordinary fight's monster is read on a copy of the zone stream and the pull takes it). The behaviour differs in: `logWork` (nearest quest, easiest breaks a tie), giver steps (walk to the nearest ready ender or open giver, hand in and offer only within 60 yards), the outing's end (a hand-in tour before the way home), the ordinary fight's monster (within 150 yards), the walk home on foot (the distance to the inn, not the road walked out), the ghost run.
@@ -18,7 +18,7 @@ What changed in the track: the draws are the same (nothing draws from a stream i
 - A hub placed for a group quest walks to that quest's own giver, not to the zone's nearest one (found by `quest-group.spec.ts`: the nearest giver offered another quest first). The climb did not move: 221.5 h (205.7 to 245.5) on the final code against 221.7 h.
 - `pullRadius` 150 yards is the spike's value, not Classic's; `hubRadius` 60 yards is the importer's measure of a hub; `ghostK` 1.25 is Classic's Ghost aura.
 - `suggestZone` is unchanged: it already takes the zone with the most quests left and leaves a geared zone that is dry (2026-12-06), so step 5 of the plan needed no new rule.
-- Tests that pin the flat walk of #105 (25 files) play it with `walk.real` off (`flatWalks()`, one comment each); none is deleted. The new rules are in `tests/unit/real-walks.test.ts`.
+- The flat-walk switch is gone (see the owner's answer below). The 25 test files that pinned the flat walk of #105 are re-pinned: `walk.test.ts` and `climb-replay.test.ts` on the real walk (new expected values, the replay's fingerprint re-recorded, seed 1), the others in a world with no positions (`tests/unit/helpers/no-positions.ts`), the test world of the one rule for a step with no spot. The new rules are in `tests/unit/real-walks.test.ts`.
 
 - **The views (the interface half of #285; UI decisions the brief did not dictate):**
   - The placement formula of `docs/content/quest-places.md` was checked by eye on five zones (Elwynn, Westfall, Durotar, Teldrassil, Tirisfal): the inns, flight masters and graveyards sit on their towns; it needed no change. Graveyards of other zones' boxes (Bulwark) fall slightly off the picture and are not drawn.
@@ -57,6 +57,8 @@ What changed in the track: the draws are the same (nothing draws from a stream i
   ```
   and over the picture: `[!]` `[?]` `[obj]` `[inn]` `[vol]` `[food]` icons, the hero's arrow, a dotted line to the destination's icon.
   Minimap, after: the round picture scrolls under the arrow; `[inn]` `[!]` `[food]` icons on it; a dotted line toward the destination.
+- **The owner, 2026-12-08, on the landing's three questions:** accepted the slower climb, 221.5 h against 144.9 h (« Okey for 1 »); keeps a step in another zone or a capital played where the hero stands for now, with a linked issue, #298 (« for 2 okey but create linked issue »); and had the flat-walk switch removed (« for 3 agree with recommandation remove »). The one rule left for a step with no spot (no `extent`, no place, another zone or a capital, a chest, a skipped walk) is played where the hero stands for 40 yards; it is chosen by the content and the step, never by a config value.
+- The render's road px (`render/walk.ts` `waitPx`, the loot window's skip) read the leg's real yards (`footMs`, `stepWaitMs` times `roadK`) instead of the flat `waitMs`: the outing bar's arrow jumped when a real walk was longer or shorter than 40 yards (found when `walk.test.ts` played on the real walk). A step with no spot gives the same px as before.
 
 ## Measured
 
@@ -83,5 +85,5 @@ The slowdown (x1.53 to x1.59) is larger than the spike's (about x1.36). It is th
 ## Open
 
 - The first run of the climb, before the cross-zone rule, took 285 h on one seed (x2): the rule above is the one change made to the rules after a measure, from the data (long legs), not a tuned number.
-- Not built here, waits for #282's travel and #286's paths: walks across zones, a capital's errands, roads and terrain.
+- Not built here, waits for #282's travel and #286's paths: walks across zones, a capital's errands, roads and terrain. The owner kept the in-place rule for now and asked for a linked issue: #298.
 - The 37 quests and 26 objectives with no spot, and every quest line or hand-in in another zone, are played where the hero stands, which is cheaper than a real hero's trip: a share of the slowdown is missing there.

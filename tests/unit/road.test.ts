@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, bigBags, cloneContent, trainedSave } from './helpers/content.ts';
+import { bigBags, trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { assertContent, type Content } from '../../src/content/index.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -24,10 +26,7 @@ import { creatureUnitOf, fightCost } from '../../src/sim/combat/index.ts';
 import { foeId, heroUnitOf } from '../../src/sim/combat-party.ts';
 import { dollOf } from './helpers/gear.ts';
 import { fell } from './helpers/fight.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The road: how far an outing goes, the hearthstone, the distance bonus, meals with supplies and

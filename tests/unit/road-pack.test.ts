@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// These tests pin the step with no spot (40 yards where the hero stands, the way home as the road walked out) and the road's geometry: they play in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { comingPack, packAlpha, trackPack, type RoadPack } from '../../src/render/road-pack.ts';
 import { OX, setViewWidth, STAGE_W } from '../../src/render/stage.ts';
 import { newWalk, stepWalk } from '../../src/render/walk.ts';
@@ -7,10 +9,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { autopilot } from '../../src/sim/headless.ts';
 import { Game } from '../../src/sim/game.ts';
 import type { ZoneFight } from '../../src/sim/zone.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The monster pack on the road ahead (render/road-pack.ts): the walk that leads to a pull stands the pack on the ground past

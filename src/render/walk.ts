@@ -255,7 +255,7 @@ export function stepWalk(w: WalkView, g: Game): void {
     if (z.phase === 'loot') {
       const k = walkSkipped(g, z.t) / stepWaitMs(g);
       w.from.x = w.x;
-      w.from.skip = k < 1 ? k * P.waitMs * ROAD_SPEED : waitPx(g);
+      w.from.skip = k < 1 ? k * footMs(g) * ROAD_SPEED : waitPx(g);
     }
     if (arrived(z, w)) w.reached = { track: z.track, k: z.outing };
   }
@@ -332,7 +332,9 @@ export function leaveBehind(w: WalkView, what: BehindWhat, x: number, feet: numb
  * The road walked before a monster comes (the speed's easing in takes a little of it: about the same road on a mount,
  * faster and shorter), and while it comes, before the halt.
  */
-const waitPx = (g: Game): number => (P.waitMs - EASE_MS * roadK(g)) * ROAD_SPEED;
+/** The walk to the step now, in ms on foot (the planned leg's yards at the run speed: sim/mount.ts stepWaitMs; 40 yards for a step with no spot). */
+const footMs = (g: Game): number => stepWaitMs(g) * roadK(g);
+const waitPx = (g: Game): number => (footMs(g) - EASE_MS * roadK(g)) * ROAD_SPEED;
 /** The road a monster's approach takes, from where it comes into view to the halt. */
 export const COME_PX = P.mobStartX - HALT_X;
 /** Closer than this (px) to where it stops, the group stands. */

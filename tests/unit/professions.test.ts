@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, game } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, flatGame as game } from './helpers/no-positions.ts';
 import { killPlan, taskOf } from './helpers/quests.ts';
 import { dollOf } from './helpers/gear.ts';
 import { PROFESSIONS, type NodeDef, type ProfessionId } from '../../src/content/types.ts';
@@ -19,10 +20,7 @@ import { Rng } from '../../src/sim/rng.ts';
 import { money } from '../../src/sim/text.ts';
 import type { Mate } from '../../src/sim/types.ts';
 import { nodeShare, rollTrack, type OutingNode } from '../../src/sim/zone.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The gathering professions (sim/professions.ts, and zone.ts for the node step and the skinning): the ranks, the skill-ups,

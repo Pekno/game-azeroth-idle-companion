@@ -8,13 +8,10 @@ import {
 import { corpseAlpha, CORPSE_FADE_MS, CORPSE_MS } from '../../src/render/monsters.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { ghostRoadMs, ghostRunMs, rezzer } from '../../src/sim/zone.ts';
+import { ghostRoadMs, ghostRunMs, ghostYards, rezzer } from '../../src/sim/zone.ts';
 
 import type { ZoneFight, ZonePhase } from '../../src/sim/zone.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The group's walk along the road (render/walk.ts): the scene's layers go by with it, the monster
@@ -208,9 +205,17 @@ describe('the walk on the road', () => {
     let last = pos();
     let steps = 0;
     let track = g.zone.track;
+    let step = g.zone.outing;
     for (let t = 0; t < 4 * MIN; t += CONFIG.tickMs) {
       tick(g, w);
       const z = g.zone;
+      // A step passed on during its walk (a real leg whose work is done already: the quest's objective was met on the way, #285) puts the face at the next step's start: no jump to read.
+      if (z.phase === 'wait' && z.outing !== step) {
+        step = z.outing;
+        last = pos();
+        continue;
+      }
+      step = z.outing;
       // (Past the last step the ready quests are handed in, at the inn: the arrow has no step to be on, as at the inn itself.)
       if (z.track !== track || z.outing >= z.track.length || z.phase === 'inn' || z.phase === 'dead' || z.phase === 'travel') {
         track = z.track;
@@ -280,7 +285,8 @@ describe('the walk on the road', () => {
 
 describe('the ghost run', () => {
   const Z = CONFIG.zone;
-  const walked = 6 * Z.pace.waitMs;
+  const walked = 6 * Z.pace.waitMs; // (the flat `walked` is no longer read: the ghost's road is the real yards from the graveyard to the body)
+  const ghostK = Z.walk.ghostK; // the real ghost runs 25 % faster than the walk (Classic's Ghost aura)
   // The real world holds no racials until its import: the night elf gets Wisp Spirit here.
   const content = { ...CONTENT, racials: { ...CONTENT.racials, 'elfe-de-la-nuit': [{ id: 20585, name: 'Wisp Spirit', icon: 'x', kind: 'passive' as const, world: { what: 'ghostSpeed' as const, v: 75 } }] } };
   const wiped = (race: string) => {
@@ -293,7 +299,8 @@ describe('the ghost run', () => {
 
   it('starts a whole walk away: the px the morning walk scrolls to that point', () => {
     const g = wiped('humain');
-    expect(ghostBackPx(g)).toBeCloseTo((Z.inn.walkMs + walked) * ROAD_SPEED, 6);
+    // Re-pinned on the real walk: the yards from the nearest graveyard to the body at the run speed.
+    expect(ghostBackPx(g)).toBeCloseTo(Math.round((ghostYards(g)! / Z.pace.runYps) * 1000) * ROAD_SPEED, 6);
   });
 
   for (const [race, k] of [['humain', 1], ['elfe-de-la-nuit', 1 / (1 + CONFIG.racials.wispSpirit.ghostSpeedPct / 100)]] as const) {
@@ -302,14 +309,14 @@ describe('the ghost run', () => {
         const g = wiped(race);
         const dist = ghostRoadMs(g) * ROAD_SPEED;
         const run = ghostRunMs(g);
-        expect(run).toBeCloseTo(ghostRoadMs(g) * k, 3);
+        expect(run).toBeCloseTo((ghostRoadMs(g) * k) / ghostK, 3);
         let guard = 0;
         while (g.zone.phase === 'dead' && guard++ < 100_000) {
           g.advance(chunk);
           if (g.zone.phase !== 'dead') break;
           const back = ghostBackPx(g);
           expect(back).toBeCloseTo(dist * (1 - g.zone.t / run), 3);
-          if (g.zone.t > 0) expect((dist - back) / g.zone.t).toBeCloseTo(ROAD_SPEED / k, 6);
+          if (g.zone.t > 0) expect((dist - back) / g.zone.t).toBeCloseTo((ROAD_SPEED * ghostK) / k, 6);
         }
         expect(g.zone.phase).not.toBe('dead');
         expect(ghostBackPx(g)).toBe(0);

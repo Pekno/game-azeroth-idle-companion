@@ -20,10 +20,10 @@ const P = CONFIG.zone.pace;
 /*
  * The real walks (issue #285). The hero has a place in its zone (`ZoneState.at`, yards of the world: x north, y west) and every walk of the outing costs the
  * straight-line distance from it to where the next step happens, at Classic's run speed (`pace.runYps`, divided by the mount or road spell: mount.ts roadK), in
- * place of the flat 40 yards of #105. A walk is a `WalkLeg` planned once, when the group starts to walk (`ensureLeg`, on the `wait` phase), and finished when
+ * place of the flat 40 yards the walks cost before (#105). A walk is a `WalkLeg` planned once, when the group starts to walk (`ensureLeg`, on the `wait` phase), and finished when
  * the walk ends (`finishLeg`: the hero stands at its `to`). Nothing here draws from a stream: the pull of an ordinary fight is read on a copy of the zone
  * stream (as foreseePack does), so that the monster the walk leads to is the one the pull then draws.
- * A step with no place (a quest or an objective the dump gives none for, a chest, a stranger, a PvP fight, a world with no positions) is walked as before, in place.
+ * A step with no place (a quest or an objective the dump gives none for, a chest, a stranger, a PvP fight, a world with no positions) is a step with no spot: the one rule, played where the hero stands for `pace.walkYards` (no switch selects it).
  */
 
 export type Pt = [number, number];
@@ -34,8 +34,8 @@ export const metresOf = (yd: number): number => Math.round(yd * 0.9144);
 const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const sideOf = (g: Game): 'alliance' | 'horde' => (factionOf(g.content, g.hero.race)?.id === 'alliance' ? 'alliance' : 'horde');
 
-/** The walks are real in this game: the switch is on and the zone's world has positions (`ZoneDef.extent`). */
-export const realWalks = (g: Game): boolean => W.real && !!g.zoneDef().extent;
+/** The zone has positions (`ZoneDef.extent`): its walks are the real distances. A zone with none (the synthetic test dump) plays every step where the hero stands, as a step with no spot. */
+export const realWalks = (g: Game): boolean => !!g.zoneDef().extent;
 
 /* ---------- where things are ---------- */
 

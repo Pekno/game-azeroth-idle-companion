@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// These tests pin the step with no spot (40 yards where the hero stands, the way home as the road walked out) and the road's geometry: they play in a world with no positions.
+import { NO_POSITIONS as CONTENT } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -11,10 +13,7 @@ import { createPlayer } from '../../src/sim/player.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import { hearthBlocked, hearthLeftMs, homeMs, innLeg, innLegOf, walkHome } from '../../src/sim/zone.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The way home (v121): the Hearthstone has Classic's hour of cooldown (world.hearthstone.cooldownMs, laid when it is cast); with it

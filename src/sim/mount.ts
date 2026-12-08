@@ -78,9 +78,9 @@ export function roadK(g: Game): number {
  * ≈ 5.7 s on foot, 3.6 s on the first mount, 2.9 s on the epic one; / roadK).
  */
 export const stepWaitMs = (g: Game): number => {
-  // The walk under way (sim/zone/walk.ts, issue #285): its yards at Classic's run speed; none planned yet, the flat walk of old.
+  // The walk under way (sim/zone/walk.ts, issue #285): its yards at Classic's run speed; none planned yet, the step with no spot (40 yards).
   const leg = (g.zone as Game['zone'] | undefined)?.leg;
-  // (The flat walk of old keeps its rounded `waitMs`; a walk the group skips is 0 yards.)
+  // (A step with no spot keeps its rounded `waitMs`; a walk the group skips is 0 yards.)
   return (leg && !(leg.flat && leg.yd === Z.pace.walkYards) ? (leg.yd / Z.pace.runYps) * 1000 : Z.pace.waitMs) / roadK(g);
 };
 

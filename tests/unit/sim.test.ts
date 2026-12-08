@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CONTENT, cloneContent, dj as djOf, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent, djFlat as djOf } from './helpers/no-positions.ts';
 import { crushRun, hurt } from './helpers/fight.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { asKill, doneBefore, entries, holdTask, normalMob, taskOf } from './helpers/quests.ts';
@@ -28,10 +30,7 @@ import { SLOTS, type ClassId, type Item } from '../../src/sim/types.ts';
 import { fullGreenGs } from '../../src/sim/levels.ts';
 import { currentQuest, ghostRunMs, planQuest, questsFor, questsLeft, questsOpen, questsWaitFor, questsWaitRep, repOpen, rollTrack, zoneProgress } from '../../src/sim/zone.ts';
 import { assertContent, dungeonById } from '../../src/content/index.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 const MIN = 60_000;
 /** How long the tests give a run to go from the queue to the summary: the engine's fights last (a clean Deadmines run is 15-40 min of game time). */

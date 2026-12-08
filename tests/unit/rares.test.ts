@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT, cloneContent, trainedSave } from './helpers/content.ts';
+import { trainedSave } from './helpers/content.ts';
+// This file pins the step with no spot (40 yards where the hero stands, the way home as the road walked out) or timings the real distances would move: it plays in a world with no positions.
+import { NO_POSITIONS as CONTENT, cloneFlat as cloneContent } from './helpers/no-positions.ts';
 import { dollOf } from './helpers/gear.ts';
 import type { Content, QuestDef } from '../../src/content/types.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -12,10 +14,7 @@ import { questMoney } from '../../src/sim/scale.ts';
 import { durationText, money, thousands } from '../../src/sim/text.ts';
 import { eligibleMobs, planQuest, questTargets, rareMobs, rollTrack } from '../../src/sim/zone.ts';
 import { holdTask, taskOf } from './helpers/quests.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * The rares and their collections (sim/rares.ts): a rare killed is away for its respawn, then back; a rare step finds

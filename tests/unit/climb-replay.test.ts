@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { rareUp, zoneRares } from '../../src/sim/rares.ts';
 import { CONTENT, game, saveWith } from './helpers/content.ts';
-import { flatWalks } from './helpers/flat-walks.ts';
 
-// These tests pin the flat 40-yard walk of #105 (the steps' timing and draws); the real walks of #285 are played in real-walks.test.ts.
-flatWalks();
 
 /*
  * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 2 game hours of the autopilot,
@@ -15,7 +12,8 @@ flatWalks();
  * bug of the optimisation, never a balance move.
  */
 
-const SEED = 7;
+// Seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+const SEED = 1;
 const START = 'zone:14';
 const HOURS = 2;
 const RARE_LEFT_MS = 5 * 60_000;
@@ -39,12 +37,13 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-08 on the real walks (issue #285, the flat walk removed: the hero walks the real distances, seed 1), the old record being: 9a5144abafb59b5ba9f665da1c686c7fb0f1c78f.
     // Re-recorded on 2026-12-06 with the quest log (issue #24): a giver offers every open quest, the hero works them in the log and hands them in at the next giver, a grey quest is not taken by itself; the old record being: e105b9dd55fb2420fcff7c8ebea5a5979da54eac.
     // Before the order fix of the same day (the easiest quest first, a skull passed over, a full log making room, a dry geared zone left), the record was 8c74708233347081cc9ea2e196ae6f45c09f0752.
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('9a5144abafb59b5ba9f665da1c686c7fb0f1c78f');
+    expect(hash(g)).toBe('f4590e3bf9c03f492abd2894577f5659597be37c');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

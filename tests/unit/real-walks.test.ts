@@ -12,11 +12,10 @@ import { ensureLeg, finishLeg, graveyardSpot, heroAt, heroNow, homeSpot, legProg
 
 /*
  * The real walks (issue #285, sim/zone/walk.ts): the hero has a place in the zone and a walk costs the straight line from there to where the next step happens, at
- * Classic's run speed, on the real world (Westfall for an Alliance hero, Durotar for the Horde's). The flat walk of #105 is pinned by the files that play it with
- * `flatWalks()`.
+ * Classic's run speed, on the real world (Westfall for an Alliance hero, Durotar for the Horde's). The step with no spot (40 yards where the hero stands) is pinned by the files that play in a world with no positions (`helpers/no-positions.ts`).
  */
 
-const W = CONFIG.zone.walk as { real: boolean; pullRadius: number; hubRadius: number; ghostK: number; home: 'inn' | 'vendor' | 'vendor+hearth' };
+const W = CONFIG.zone.walk as { pullRadius: number; hubRadius: number; ghostK: number; home: 'inn' | 'vendor' | 'vendor+hearth' };
 const RUN = CONFIG.zone.pace.runYps;
 
 const heroGame = (seed: number, zone = 'zone:40', race = 'humain', cls = 'Druide', over: Record<string, unknown> = {}): Game => {
