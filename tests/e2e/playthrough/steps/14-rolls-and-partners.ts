@@ -106,21 +106,16 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
     // At the game's own pace from here: the resurrection's phase is a few seconds long, and ×4 would pass it by.
     (window as any).__ga.setSpeed(1);
     const m = g.group.find((x: any) => !x.me);
-    // (The engine's unit holds the life: a hair of it, a mortal blow, and every monster on them.)
+    // (The engine's unit holds the life.)
     const f = g.zone.fight;
     const id = [...f.units].find(([, x]: any) => x === m)![0];
     const u = f.combat.units.get(id);
-    u.hp = 1e-6;
-    u.base.damageTaken.all = u.stats.damageTaken.all = 1e6;
+    // (Felled by the engine itself, now: a hair of life left to the foes' blows let the fight end first on a fast run, the partner standing and no frame ever dim.)
+    f.combat.setLife(u, 0, null);
     // (The hero stands, whatever the monsters then do: the group is only a wipe when nobody does.)
     const hero = f.combat.units.get('hero');
     hero.base.damageTaken.all = hero.stats.damageTaken.all = -95;
     hero.hp = hero.stats.hpMax;
-    for (const fid of f.foeIds) {
-      const foe = f.combat.units.get(fid);
-      foe.threat.set(id, 1e9);
-      foe.target = id;
-    }
   });
   await expect(page.locator('#party .pf.dead')).toHaveCount(1, { timeout: 5_000 });
   await page.screenshot({ path: `${SHOTS}/08-fallen-fight.png` });
