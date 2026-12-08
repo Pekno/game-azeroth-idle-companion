@@ -85,6 +85,8 @@ The slowdown (x1.53 to x1.59) is larger than the spike's (about x1.36). It is th
 
 - **The flat-walk switch removed, the proof (2026-12-08):** the default climb rerun on the code without the switch (8 seeds, `local/workflow/real-walks-final-climb.json`) is 221.4 h (205.7 to 245.5), and every number of the climb block equals the v3 run of the vendor+hearth walk (`real-walks-vendor-hearth-v3-climb.json`), seed by seed: the walk the climb plays did not move, only the wall time of the run differs.
 
+- **The real starting spot, measured (2026-12-08, `local/workflow/real-walks-start-climb.json` against `real-walks-final-climb.json`, the same 8 seeds):** hours to 60 235.2 h (206.0 to 261.8) against 221.4 h (205.7 to 245.5); minutes a level 1-10 27.9 against 30.0 (the first walks are short now, as expected), 11-20 105.5 against 97.4 (a start that changes every later draw moves the later brackets too: 51-60 415.5 against 402.5); with dungeons 168.1 h against 169.4 h. Whether the 11-20 move is the start or the seeds' own paths is not told by 8 seeds: the owner decides whether it needs more.
+
 ## Open
 
 - The first run of the climb, before the cross-zone rule, took 285 h on one seed (x2): the rule above is the one change made to the rules after a measure, from the data (long legs), not a tuned number.
