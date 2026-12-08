@@ -2582,6 +2582,16 @@ describe('the pipeline: the local state', () => {
     expect(lib.localLeft(plan).map((s) => s.n)).toEqual([3]);
     expect(lib.localLeft(null)).toEqual([]);
   });
+  it('unbuiltSteps counts what the build still owes: a /redo mid-plan leaves steps 5 to 12 (#266)', () => {
+    const mid = Array.from({ length: 12 }, (_, i) => `- [${i < 4 ? 'x' : ' '}] ${i + 1}. Step`).join('\n');
+    expect(lib.unbuiltSteps(mid).map((s) => s.n)).toEqual([5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(lib.unbuiltFault(mid)).toContain('5, 6, 7');
+    expect(lib.unbuiltSteps(plan).map((s) => s.n)).toEqual([2, 4]);
+    const localOnly = ['- [x] 1. Code', '- [ ] 2. (local) Import'].join('\n');
+    expect(lib.unbuiltSteps(localOnly)).toEqual([]);
+    expect(lib.unbuiltFault(localOnly)).toBeNull();
+    expect(lib.unbuiltFault(null)).toBeNull();
+  });
   it('closingBody closes the issue, and never a local one: its Closes turns into Refs', () => {
     expect(closingBody('Summary\n', 3)).toBe('Summary\n\nCloses #3\n');
     expect(closingBody('Summary\n\nCloses #3\n', 3)).toBe('Summary\n\nCloses #3\n');

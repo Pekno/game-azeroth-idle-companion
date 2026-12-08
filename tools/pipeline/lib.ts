@@ -1676,6 +1676,17 @@ export function localLeft(plan: string | null): PlanStep[] {
   return plan === null ? [] : planSteps(plan).filter((s) => !s.done && isLocalStep(s));
 }
 
+/** The unticked steps a builder must still build (not `(local)`), none for no plan: what review, QA and the landing refuse a branch for (#266). */
+export function unbuiltSteps(plan: string | null): PlanStep[] {
+  return plan === null ? [] : planSteps(plan).filter((s) => !s.done && !isLocalStep(s));
+}
+
+/** The reason review, QA or the landing refuse a branch whose plan still has steps to build; null when none is left. */
+export function unbuiltFault(plan: string | null): string | null {
+  const left = unbuiltSteps(plan);
+  return left.length === 0 ? null : `the plan still has step(s) ${left.map((s) => s.n).join(', ')} unbuilt: the build stage must take them before this stage (#266).`;
+}
+
 /** The plan's next step for a builder: the first unticked one that is not `(local)`; null when only local steps (or none) remain. */
 export function nextStep(steps: readonly PlanStep[]): PlanStep | null {
   return steps.find((s) => !s.done && !isLocalStep(s)) ?? null;
