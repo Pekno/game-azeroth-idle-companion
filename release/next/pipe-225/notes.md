@@ -15,7 +15,7 @@ Closes #225
 
 ## Measured
 
-Stages 1-3 (family modifiers, tamed pets, pet XP), this branch (`717d717`) against its base `d8d659f`, same seeds, on the pipeline's runners. Only moves beyond the seeds' noise are listed. CONFIG differs in `pet.tame` and `pet.xpFactor` only.
+Stages 1-3 (family modifiers, tamed pets, pet XP), this branch (`717d717`) against its base `d8d659f`, same seeds, on the pipeline's runners. Only moves beyond the seeds' noise are listed. CONFIG differs in `pet.tame` and `pet.xpFactor`.
 
 | Block | Metric | Base | Branch | Move |
 |---|---|---|---|---|
@@ -35,10 +35,9 @@ CONFIG also differs in `pet.stable` (the stable's slots and prices, stage 4): no
 
 ## Open
 
-- The Familier window has no first-open hint (`wTrade`'s `HintWin` / `HINT_TIPS` entry): a hunter reaches it by the pet frame's click and its new-family dot, and a new hint would need a tip text and a save field of its own. Not wired on purpose.
 - The stable is kept dense: « Mettre ton familier ici » on an empty slot puts the pet in the first free slot, not in the slot clicked (no data is lost).
 - The new-family marker on the pet frame is a `.pdot` (`pet.css`), not the Town's `.tdot`; its words are in the pet frame's tooltip.
 
 - The hunter's combat DPS rises 14-16 % at levels 45 and 58 with the family modifiers. This is the world's own numbers, not a tune, but it is a balance follow-up for the owner to judge.
-- The race beast against a tamed pet at hero level - 5, and enemy hunters' strength, are still to measure (a follow-up issue).
+- Follow-up (Game Designer, autopilot, #225: the references measure and don't gate): measure a race beast against a tamed pet at hero level - 5, and enemy hunters before and after. Risk watched: a tamed pet that lags the free, level-synced race beast would make taming pointless; enemy hunters now carry family modifiers. Neither was measured here, and the three pet-level rules were not checked for fairness: they stay named departures.
 - Beast Training (the creatures' `tame.spells`), happiness, loyalty and diet, the trainer's passives and Cobra Reflexes are not built: each a follow-up issue.

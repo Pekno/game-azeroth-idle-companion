@@ -107,7 +107,7 @@ describe('tips-model', () => {
     expect(hintDue(s, 'wChar')).toBeNull();
     s.seen.add('hint.wSpell');
     expect(hintDue(s, 'wSpell')).toBeNull();
-    expect(HINT_TIPS.length).toBe(8);
+    expect(HINT_TIPS.length).toBe(9);
   });
   it('tipsFromState reads the live flags and the record', () => {
     const f = { level: 1, stats: {}, professions: { mining: 1 }, questsDone: [], runs: 0 };
