@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { bit, WALK_CELL } from '../../src/content/walk-grids.ts';
 import { buildZone, SLOPE_LIMIT, type Place } from '../../tools/walk-grids/build.ts';
 import { BLOCKED, LAND, WATER, type Terrain } from '../../tools/walk-grids/terrain.ts';
+import { isGroundDoodad } from '../../tools/walk-grids/doodads.ts';
 import { isDeck, rasterize, toWorld, WORLD_HALF, type Placement } from '../../tools/walk-grids/wmos.ts';
 
 /*
@@ -87,6 +88,18 @@ describe('the decks of the client’s WMOs', () => {
 
   it('also the models an island\'s evidence named: the hives, the ogre mounds, the Plaguewood tunnel, Thunder Bluff\'s mesas, the Dire Maul compound and Blackrock\'s halls', () => {
     for (const f of ['world/wmo/dungeon/md_hive/exterior_piece05.wmo', 'world/wmo/dungeon/md_ogremound/md_brogremound.wmo', 'world/wmo/dungeon/md_stratholme_plaguewood_tunnel/md_stratholme_plaguewood_tunnel.wmo', 'world/wmo/kalimdor/thunderbluff/uppermesaa.wmo', 'world/wmo/dungeon/kl_diremaul/kl_diremaul.wmo', 'world/wmo/dungeon/az_blackrock/blackrock.wmo']) expect(isDeck(f), f).toBe(true);
+  });
+
+  it('the M2 doodads that are ground (#312): the hanging and rope bridges, docks, boardwalks, stairs and stepping stones; not rocks, trees, fences, logs or a bridge\'s lantern', () => {
+    for (const f of ['World/Kalimdor/ThousandNeedles/PassiveDoodads/Bridge/ThousandNeedlesBridge.m2', 'World/Azeroth/BurningSteppes/PassiveDoodads/Bridges/BurningRopeBridge.m2', 'World/Kalimdor/Darkshore/PassiveDoodads/Docks/DarkshoreDock01.m2', 'World/Lordaeron/Arathi/PassiveDoodads/Boardwalk/ArathiBoardwalk01.m2', 'World/Generic/NightElf/Passive Doodads/SteppingStones/SteppingStone01.m2']) expect(isGroundDoodad(f), f).toBe(true);
+    for (const f of ['World/Kalimdor/ThousandNeedles/PassiveDoodads/Rocks/ThousandRock14.m2', 'World/Kalimdor/Durotar/PassiveDoodads/Rocks/DurotarCliffRock01.m2', 'World/Kalimdor/Durotar/PassiveDoodads/Bridge/TaurenBridge01Lantern.m2', 'World/Azeroth/Stranglethorn/PassiveDoodads/Bridge/JaguarStatue.m2', 'World/Azeroth/Redridge/PassiveDoodads/DockPieces/RedridgeDocksBeam01.m2', 'World/Azeroth/Redridge/PassiveDoodads/Bricks/RedridgeBridgeBrick01.m2', 'World/Kalimdor/Darkshore/PassiveDoodads/DarkshoreLogs/DarkshoreLog01.m2']) expect(isGroundDoodad(f), f).toBe(false);
+  });
+
+  it('a placed doodad\'s floor lands where the placement says (the same frame as a deck\'s)', () => {
+    // A 4 x 2 yard plank at the model's origin, flat: at the placement's position, turned by nothing, in the tile's axes.
+    const p: Placement = { file: 'x.m2', uid: 1, position: [WORLD_HALF - 100, 50, WORLD_HALF - 200], rotation: [0, 90, 0], scale: 1024 };
+    const [x, y, h] = toWorld(p, [0, 0, 0]);
+    expect([x, y, h]).toEqual([200, 100, 50]);
   });
 
   it('every hand link of links.json says why it is real (the dump or the client shows it), and where it goes', () => {

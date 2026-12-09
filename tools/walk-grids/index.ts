@@ -11,6 +11,7 @@ import { buildZone, SLOPE_LIMIT, type HandLink, type ZoneReport } from './build.
 import { readLifts } from './lifts.ts';
 import { zonePlaces } from './places.ts';
 import { MAPS, readTerrain, tileFile, tilesOf } from './terrain.ts';
+import { doodadTris, GROUND_DEG, isGroundDoodad, readDoodads, readDoodadWalkable, writeDoodadWalkable, type Doodad } from './doodads.ts';
 import { isDeck, readPlacements, readWalkable, deckTris, writeWalkable, type Placement, type Tri } from './wmos.ts';
 
 /*
@@ -64,8 +65,12 @@ async function exportTiles(): Promise<void> {
   const decks = new Set((placed ? Object.values(placed).flat() : []).filter((p) => isDeck(p.file)).map((p) => p.file.toLowerCase()));
   const missingDecks = [...decks].filter((d) => !readWalkable(TERRAIN, d));
   console.log(`${wantPlaced ? 'the placed WMOs are to read' : `${Object.values(placed!).flat().length} placed WMOs known`}, ${missingDecks.length} of ${decks.size} decks to fetch`);
-  if (flag('--dry-run') || (!todo.length && !wantPlaced && !missingDecks.length)) return;
-  const { start, stop, exportRaw, mapWmos, wmoWalkable } = await import('../bake-models/wowexport.ts');
+  const doodads = readDoodads(TERRAIN);
+  const wantDoodads = flag('--doodads') || !doodads;
+  const missingGround = [...new Set((doodads ? Object.values(doodads).flat() : []).filter((p) => isGroundDoodad(p.file)).map((p) => p.file.toLowerCase()))].filter((d) => !readDoodadWalkable(TERRAIN, d));
+  console.log(`${wantDoodads ? 'the placed doodads are to read' : `${Object.values(doodads!).flat().length} placed doodads known`}, ${missingGround.length} ground models to fetch`);
+  if (flag('--dry-run') || (!todo.length && !wantPlaced && !missingDecks.length && !wantDoodads && !missingGround.length)) return;
+  const { start, stop, exportRaw, mapWmos, wmoWalkable, mapDoodads, m2Collision } = await import('../bake-models/wowexport.ts');
   await start();
   try {
     for (const t of todo) {
@@ -79,9 +84,42 @@ async function exportTiles(): Promise<void> {
     mkdirSync(TERRAIN, { recursive: true });
     writeFileSync(known, [...absent].sort().join('\n'));
     await exportWmos(wantPlaced, { mapWmos, wmoWalkable });
+    await exportDoodads(wantDoodads, { mapDoodads, m2Collision });
   } finally {
     await stop();
   }
+}
+
+/** The M2 doodads of the zones' tiles and the collision of the ground ones among them (doodads.ts), through the running wow.export. */
+async function exportDoodads(want: boolean, wx: Pick<typeof import('../bake-models/wowexport.ts'), 'mapDoodads' | 'm2Collision'>): Promise<void> {
+  let placed = readDoodads(TERRAIN);
+  if (want || !placed) {
+    const tiles: Record<string, Set<string>> = {};
+    for (const z of zones) {
+      if (!z.extent) continue;
+      const map = MAPS[z.extent.map];
+      const { x0, x1, y0, y1 } = tilesOf(z.extent.box);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) (tiles[map] ??= new Set()).add(`${x},${y}`);
+    }
+    const out: Record<string, Doodad[]> = {};
+    for (const [map, set] of Object.entries(tiles)) {
+      const list = [...set].map((s) => s.split(',').map(Number) as [number, number]);
+      out[map] = [];
+      // A request holds sixty tiles: the continent's placements are some hundred thousand.
+      for (let i = 0; i < list.length; i += 60) out[map].push(...(await wx.mapDoodads(map, list.slice(i, i + 60))).doodads);
+      console.log(`${map}: ${set.size} tiles, ${out[map].length} placed doodads`);
+    }
+    mkdirSync(TERRAIN, { recursive: true });
+    writeFileSync(join(TERRAIN, 'doodads.json'), JSON.stringify(out));
+    placed = out;
+  }
+  const files = [...new Set(Object.values(placed).flat().filter((p) => isGroundDoodad(p.file)).map((p) => p.file.toLowerCase()))].sort();
+  for (const file of files) {
+    if (readDoodadWalkable(TERRAIN, file)) continue;
+    const c = await wx.m2Collision(file, GROUND_DEG);
+    writeDoodadWalkable(TERRAIN, { file, groups: [{ index: 0, tris: c.tris }] });
+  }
+  console.log(`${files.length} ground doodad models`);
 }
 
 /** The WMOs of the zones' tiles and the floors of the decks among them, through the running wow.export. */
@@ -115,7 +153,7 @@ async function exportWmos(wantPlaced: boolean, wx: Pick<typeof import('../bake-m
 }
 
 const deckCache = new Map<string, Tri[]>();
-const decksOf = (map: string): Tri[] => deckCache.get(map) ?? (deckCache.set(map, deckTris(TERRAIN, map)), deckCache.get(map)!);
+const decksOf = (map: string): Tri[] => deckCache.get(map) ?? (deckCache.set(map, [...deckTris(TERRAIN, map), ...(flag('--no-doodads') ? [] : doodadTris(TERRAIN, map))]), deckCache.get(map)!);
 
 async function build(): Promise<void> {
   const only = opt('--only')?.split(',');

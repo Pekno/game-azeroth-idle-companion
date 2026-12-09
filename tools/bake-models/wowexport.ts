@@ -273,6 +273,20 @@ export const mapWmos = (map: string, tiles: Array<[number, number]>): Promise<{ 
 /** A WMO's triangles that could be stood on, by group: nine floats a triangle in the WMO's own frame (control.cjs wmoWalkable). */
 export const wmoWalkable = (path: string, maxDeg = 75): Promise<{ file: string; groups: Array<{ index: number; id?: number; tris?: number[]; error?: string }> }> => callLong('/wmo-walkable', { path, maxDeg });
 
+/** An M2 doodad an open-world map's tile places (control.cjs mapDoodads): position (ADT axes), rotation in degrees, scale / 1024. */
+export interface MapDoodad {
+  file: string;
+  uid: number;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: number;
+  flags: number;
+}
+/** The M2s the tiles [X, Y] of an open-world map place, each once, those whose lower-cased path matches `pattern`; `counts` is every model's number of placements. */
+export const mapDoodads = (map: string, tiles: Array<[number, number]>, pattern?: string): Promise<{ map: string; counts: Record<string, number>; doodads: MapDoodad[] }> => callLong('/map-doodads', { map, tiles, pattern });
+/** An M2's collision triangles within `maxDeg` of the vertical, in its own frame (control.cjs m2Collision). */
+export const m2Collision = (path: string, maxDeg = 75): Promise<{ file: string; all: number; box: unknown; tris: number[] }> => callLong('/m2-collision', { path, maxDeg });
+
 /** Retail's rows placing instance maps, each table's columns as wow.export's DB2 reader names them. */
 export interface RetailMaps {
   build: string | null;

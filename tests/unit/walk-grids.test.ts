@@ -345,9 +345,10 @@ describe('every place the walks go to', () => {
  * The quest spots, inns, flight masters and vendors more than 25 yards from a passable cell, as the world and the grids stand (2026-12-09, after the caves, tunnels
  * and bridges were put on the grid, #302, and the models the islands' evidence named: 22 with the first decks, 50 before): 6 quest spots (an upper floor, the inside of a building whose floor is a hole in the terrain) and 7 services
  * (Brill's innkeepers and vendors, indoors).
+ * 2026-12-09, #312: 9 once the M2 doodads' floors (the bridges' planks, the boardwalks, the stairs) were put on the grid too: Dun Morogh's two spots and Tirisfal's seven.
  * Each walks a straight stub of its real distance from the nearest land. A new import or grid that moves it moves this number on purpose.
  */
-const EXCEPTIONS = 13;
+const EXCEPTIONS = 9;
 
 describe('a leg of the outing', () => {
   const hero = (seed: number): Game => {
