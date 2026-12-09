@@ -3,7 +3,7 @@
 Part of the world and the client's pictures docs (docs/content.md).
 
 Issue #306 (the owner, 2026-12-09: « yes use real boats, and then real wait be added in 307, in the meantime it's instant boarding »): the crossing between continents is Classic's own boat or zeppelin.
-The importer writes them into `world.json` as `transports`; **nothing in `src/sim` reads them yet** (the trip to another zone, #298, will use the docks; the real wait is #307).
+The importer writes them into `world.json` as `transports`; the quest trips between continents read them (`src/sim/zone/transport.ts`, `docs/sim/outing.md`: the dock of a transport the hero's side may ride, its `rideMs`, a chain of two when shorter, boarding instant); the real wait is #307 (`boardWaitMs`). The trips walk to a dock's boarding point, a pier or deck within 30 yd of the stop that a dry route from the zone's flight master reaches (`boardingPoint`, `docs/sim/outing.md`: the owner's rule, a ship is boarded from its pier). The Feathermoon ferry is not read yet (its docks are in the channel, the grid has no pier).
 Code: `tools/import-cmangos/transports.ts` (pure; `build.ts` calls it once the zones have their extents), types in `src/content/types/transports.ts`, validation in `src/content/validate/transports.ts`, tests in `tests/unit/content/transports.test.ts`, diagnostics in `local/import/transports.txt`.
 
 ## What the dump and the client hold
@@ -25,7 +25,7 @@ Code: `tools/import-cmangos/transports.ts` (pure; `build.ts` calls it once the z
 **The cycle's origin is the transport's arrival at `docks[0]`** (`arriveMs` is 0 there), so within one cycle `0 = arrive0 < depart0 < arrive1 < depart1 <= periodMs`, and the crossings and the two stops fill the period exactly.
 The real server's origin is its own start, unknown to the game: the sim picks its epoch (a game clock of tick 0) and the cycle repeats every `periodMs` from it.
 A boarding with no wait (the first step, #298) rides `rideMs[i]` from the dock `i` it is at; the wait (#307) is the time to the next `arriveMs + k * periodMs` of that dock, boarding while the transport stands (`arriveMs` to `departMs`).
-`seaMs`, #298's flat 60 s crossing, is replaced by `rideMs` of the transport the trip takes.
+`seaMs`, #298's flat 60 s crossing, is gone: a trip rides `rideMs` of the transport it takes.
 
 ## How the times are computed
 
