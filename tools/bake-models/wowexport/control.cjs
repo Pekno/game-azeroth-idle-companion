@@ -702,6 +702,70 @@ async function mapWmos({ map, tiles }) {
 }
 
 /**
+ * The M2 doodads placed on some tiles of an open-world map (MDDF of each tile's object file, issue #312): `tiles` is a list of [X, Y]; one placed on several
+ * tiles is listed once (its uniqueId). `pattern`, a regular expression on the lower-cased path, keeps only the matching models (the placements of a whole
+ * continent are some hundred thousand trees and rocks). Each is [file, uid, position, rotation, scale] as the tile stores it (scale over 1024).
+ */
+async function mapDoodads({ map, tiles, pattern = null }) {
+	const dir = map.toLowerCase();
+	const re = pattern ? new RegExp(pattern) : null;
+	const seen = new Set();
+	const doodads = [];
+	const counts = {};
+	for (const [x, y] of tiles) {
+		const fdid = listfile.getByFilename(`world/maps/${dir}/${dir}_${x}_${y}_obj0.adt`);
+		if (!fdid) continue;
+		let adt;
+		try {
+			adt = new ADTLoader(await core.view.casc.getFile(fdid));
+			adt.loadObj();
+		} catch (e) {
+			log.write('map doodads: tile %d_%d: %s', x, y, e.message);
+			continue;
+		}
+		for (const m of adt.models ?? []) {
+			if (seen.has(m.uniqueId)) continue;
+			seen.add(m.uniqueId);
+			const name = adt.m2Names ? adt.m2Names[adt.m2Offsets[m.mmidEntry]] : listfile.getByID(m.mmidEntry);
+			if (!name) continue;
+			const file = clientPath(name);
+			counts[file] = (counts[file] ?? 0) + 1;
+			if (re && !re.test(file.toLowerCase())) continue;
+			doodads.push({ file, uid: m.uniqueId, position: m.position, rotation: m.rotation, scale: m.scale, flags: m.flags });
+		}
+	}
+	return { map, counts, doodads };
+}
+
+/**
+ * An M2's collision mesh (issue #312): the triangles the client collides with, in the model's own frame (x, y flat, z up, as the file stores it), nine floats a
+ * triangle, those whose normal is within `maxDeg` of the vertical; `all` counts every triangle, `box` is the collision box.
+ */
+async function m2Collision({ path: file, maxDeg = 75 }) {
+	const fdid = fdidOf(file);
+	const m2 = new M2Loader(await core.view.casc.getFile(fdid));
+	await m2.load();
+	const idx = m2.collisionIndices ?? [];
+	const v = m2.collisionPositions ?? [];
+	const minUp = Math.cos((maxDeg * Math.PI) / 180);
+	// The loader keeps a vertex as [x, z, -y] of the file's: back to the file's frame.
+	const at = (i) => [v[i * 3], -v[i * 3 + 2], v[i * 3 + 1]];
+	const tris = [];
+	for (let t = 0; t * 3 + 2 < idx.length; t++) {
+		const a = at(idx[t * 3]);
+		const b = at(idx[t * 3 + 1]);
+		const c = at(idx[t * 3 + 2]);
+		const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+		const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+		const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+		const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+		if (!len || Math.abs(nz) / len < minUp) continue;
+		tris.push(...a, ...b, ...c);
+	}
+	return { file, all: Math.floor(idx.length / 3), box: m2.collisionBox ?? null, tris };
+}
+
+/**
  * A WMO's triangles that could be stood on (issue #302): in the WMO's own frame (x, y flat, z up, as the file stores it), nine floats a triangle, the triangles
  * whose normal is within `maxDeg` of the vertical and that the client collides with, group by group: MOPY flag 0x08, the material 0xFF of a collision-only one, and a render face (0x20) that is not a detail (0x04), the rule of the client's own collision extraction (a bridge, a dock or a mesa has no face flagged 0x08: all 218 triangles of the Winterspring rock bridge are 0x20 or 0x60).
  */
@@ -788,6 +852,8 @@ const ROUTES = {
 	'/wmo-groups': wmoGroups,
 	'/map-wmos': mapWmos,
 	'/wmo-walkable': wmoWalkable,
+	'/map-doodads': mapDoodads,
+	'/m2-collision': m2Collision,
 	'/retail-maps': retailMaps,
 	'/raw': rawFile,
 	'/texture': exportTexture,

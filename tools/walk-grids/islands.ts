@@ -6,6 +6,7 @@ import { WALK_CELL } from '../../src/content/walk-grids.ts';
 import { cellOf, centreOf, components, nearestCell, type Frame } from './grid.ts';
 import { LAND, WATER, readTerrain, type Terrain } from './terrain.ts';
 import { SLOPE_LIMIT, type ZoneReport } from './build.ts';
+import { isGroundDoodad, readDoodads } from './doodads.ts';
 import { WORLD_HALF, type Placement, type Tri } from './wmos.ts';
 
 /*
@@ -25,6 +26,8 @@ interface Out {
   walk: { maxTri: number; yards: number; at: [number, number]; height: number } | null;
   /** The WMOs within 40 yards of the steepest triangle of that crossing and of the gap's two ends: file, distance in yards, its height range, the terrain's height there. */
   atWmos: string[];
+  /** The M2 doodads within 60 yards of those spots, by model (`*`: a ground kind). */
+  doodads: string[];
   swim: { maxTri: number; yards: number } | null;
   /** The same crossing over the gentlest triangle of each cell (a path of triangles the client would let one walk, whatever the other three of a cell are). */
   gentle: { maxTri: number; yards: number } | null;
@@ -140,6 +143,7 @@ const shade = (v: number): [number, number, number] => (v <= 50 ? [92, 140, 70] 
 export function islandEvidence(root: string, zones: ZoneDef[], reports: ZoneReport[], terrainDir: string, decks: (map: string) => Tri[], mapNames: Record<number, string>, only?: string[]): Out[] {
   const names = areaNames(root);
   const placements = JSON.parse(readFileSync(join(terrainDir, 'wmos.json'), 'utf8')) as Record<string, Array<Placement & { lower: number[]; upper: number[] }>>;
+  const doodads = readDoodads(terrainDir) ?? {};
   const shots = join(root, 'local/walk-grid/screens');
   mkdirSync(shots, { recursive: true });
   const outs: Out[] = [];
@@ -248,6 +252,17 @@ export function islandEvidence(root: string, zones: ZoneDef[], reports: ZoneRepo
           if (d <= 40) atWmos.push(`${lbl} h${Math.round(hz)} ${Math.round(d)}yd ${p.file.slice(10)} z${Math.round(p.lower[1])}..${Math.round(p.upper[1])}`);
         }
       }
+      // The M2 doodads within 60 yards of the crossing's bottleneck and the gap's two ends (issue #312): by model, a `*` marks a ground kind (doodads.ts) whose collision is on the grid.
+      const around: Record<string, number> = {};
+      for (const p of doodads[map] ?? []) {
+        const dx = WORLD_HALF - p.position[2];
+        const dy = WORLD_HALF - p.position[0];
+        if (spots.some(([, px0, py0]) => Math.hypot(dx - px0, dy - py0) <= 60)) {
+          const key = (isGroundDoodad(p.file) ? '*' : '') + p.file.replace(/^world\//i, '');
+          around[key] = (around[key] ?? 0) + 1;
+        }
+      }
+      const doodadsNear = Object.entries(around).sort((q, r) => q[0].localeCompare(r[0])).map(([k, v]) => `${v} ${k}`);
       // The picture, 3 px a cell: slope bands, water, the main land and the island tinted, the path, the spots, the WMO boxes.
       const S = 3;
       const W = (C1 - C0 + 1) * S;
@@ -304,6 +319,7 @@ export function islandEvidence(root: string, zones: ZoneDef[], reports: ZoneRepo
         wmos: near,
         walk: w ? { maxTri: w.max, yards: yardsOf(w.path), at: bottle(w), height: Math.round(t.height[cellOf(f, ...bottle(w))[0] * f.cols + cellOf(f, ...bottle(w))[1]]) } : null,
         atWmos,
+        doodads: doodadsNear,
         gentle: g ? { maxTri: g.max, yards: yardsOf(g.path) } : null,
         swim: s ? { maxTri: s.max, yards: yardsOf(s.path) } : null,
         gap: { yards: isl.yards, hole, fatigue: fat, steep },
