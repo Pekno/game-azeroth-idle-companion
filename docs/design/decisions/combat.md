@@ -322,6 +322,7 @@ Part of the design docs (docs/design.md).
   Measured on the climb: no move beyond the noise on pace, the warrior (-12.6 % kills at 29) and druid (-4.6 %) pay the Net of the Bluegill Raiders, the Classic rule working.
 
 - A battleground's fights are real engine fights under `versus`, for both sides (#240, plan of 2026-12-05): targeting by the enemy players' rule, threat tallied both ways, no battle rez, Soulstone or threat-shed. Why: spike 2 measured the party side winning 62-68 % of even 5 against 5 fights, the hero always on it (a hidden presence bonus, rejected); with `versus` 44-50 %. Off outside a match, so the road's PvP and the climb do not move. Open: Classic gives both sides battle rez and Soulstone; unmeasured, it could tip the fights.
+- **Hunter pets: Classic's taming and stable** (2026-12-08, issue #225): the Game Designer on the owner's behalf (autopilot), confirmed by the owner (« The autopilot's answers (Classic's taming, the stable) override the spec's menu pick »). A hunter from level 10 tames any `tame` creature of his zone at or below his level (a 20 s channel out of a fight), the 17 families bring their lines and modifiers from the world, a tamed pet earns kill XP at 0.05 of the hero's rate and never passes him, a 2-slot stable (5 s, then 5 g) sits in the existing « Écuries » tab with no eleventh tab, existing hunters keep their race beast, and partners' and enemies' pets are the name's hash over their zone's tameables at their own level. Nothing is tuned; the balance is measured (`docs/design/balance.md`).
 
 ## Rejected
 

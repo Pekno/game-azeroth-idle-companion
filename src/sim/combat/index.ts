@@ -8,7 +8,7 @@ export { absorb, armorReduction, coefficient, mitigate, pointsRange, spellDamage
 export { applyAura, recompute, refresh, removeAura } from './auras.ts';
 export { energyTick, focusTick, gain, manaTick, rageConversion, rageFromDamage, rageTaken, spend } from './power.ts';
 export { addThreat, isPlayerFoe, mindHold, playerTarget, retarget, taunt, threatOf, topThreat } from './threat.ts';
-export { compact, conditionHolds, conditionOf, directHeal, focusFoe, healWorth, petRotation, pickTarget, resolveRotation } from './rotation.ts';
+export { compact, conditionHolds, conditionOf, directHeal, focusFoe, healWorth, hunterPetRotation, petRotation, pickTarget, resolveRotation } from './rotation.ts';
 export { creatureTarget } from './ai.ts';
 export { lockEnd, lockSchool, lockTail, reactMs, spellLocked } from './lock.ts';
 export { closed, closesAt, foeMode, inReach, reaching, shooter, updateMode } from './range.ts';

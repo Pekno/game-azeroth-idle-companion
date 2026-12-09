@@ -21,7 +21,7 @@ export type ZonePhase = 'wait' | 'come' | 'fight' | 'die' | 'loot' | 'rest' | 'd
  * drink, a utility (Conjure Food, Life Tap, Evocation); a partner who joined takes their posture (`join`); the hero shifts into a road
  * spell for the walk (`shift`) and casts their fight posture again on arrival (`unshift`); or a gatherer works a resource node (`gather`) or the corpses (`skin`).
  */
-export type CastWhy = 'pick' | 'resummon' | 'reshift' | 'utility' | 'join' | 'shift' | 'unshift' | 'gather' | 'skin' | 'poison';
+export type CastWhy = 'pick' | 'resummon' | 'reshift' | 'utility' | 'join' | 'shift' | 'unshift' | 'gather' | 'skin' | 'poison' | 'tame';
 
 /**
  * A gathering under way on the cast phase (sim/professions.ts): who gathers (the hero, else a partner), what the node asks
@@ -58,6 +58,8 @@ export interface ZoneCast {
   who?: Mate;
   /** A poison's (why 'poison'): the hand it goes on (sim/poisons.ts). */
   hand?: PoisonHand;
+  /** A taming's (why 'tame'): the creature the hero tames (sim/hunter-pet.ts). */
+  tame?: string;
   /** A gathering's (why 'gather' or 'skin'): its state; the cast is its current use. */
   gather?: ZoneGather;
 }

@@ -12,7 +12,7 @@ export const MODAL_TIPS = ['combat', 'death', 'talents'] as const;
 /** The tips printed as one gold chat line. */
 export const LINE_TIPS = ['quests', 'town', 'group', 'bagFull', 'profession', 'dungeon', 'cap'] as const;
 /** The tips a window shows the first time it opens (a bubble beside it). */
-export const HINT_TIPS = ['hint.wSpell', 'hint.wGuild', 'hint.wTalent', 'hint.wLfg', 'hint.wAdv', 'hint.wQuest', 'hint.wMap', 'hint.wTrade'] as const;
+export const HINT_TIPS = ['hint.wSpell', 'hint.wGuild', 'hint.wTalent', 'hint.wLfg', 'hint.wAdv', 'hint.wQuest', 'hint.wMap', 'hint.wTrade', 'hint.wPet'] as const;
 /** Every tip, in the order the roster keeps them. */
 export const TIP_IDS = [...MODAL_TIPS, ...LINE_TIPS, ...HINT_TIPS] as const;
 export type TipId = (typeof TIP_IDS)[number];

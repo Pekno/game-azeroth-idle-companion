@@ -667,7 +667,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     else if (walked > 0 && walked < 1) [pose, fr] = ['walk', p.spec.sheet ? frameByDistance((1 - walked) * WALK, strideOf(p.spec.sheet), k) : frameAt('walk', now, 70, k)];
     // The hero casts their posture out of a fight (the cast bar), a partner their demon: standing, in the cast pose; an instant one (Life Tap) is a
     // flicker of it, then they stand while its global cooldown holds them.
-    else if (z.phase === 'cast' && ((z.cast?.gather?.who ?? z.cast?.who) ? (z.cast?.gather?.who ?? z.cast?.who) === m : m.me) && (!z.cast || !!z.cast.gather || !isInstant(spellById(game.content, z.cast.spell)) || z.t < INSTANT_POSE_MS)) {
+    else if (z.phase === 'cast' && ((z.cast?.gather?.who ?? z.cast?.who) ? (z.cast?.gather?.who ?? z.cast?.who) === m : m.me) && (!z.cast || !!z.cast.gather || z.cast.why === 'tame' || !isInstant(spellById(game.content, z.cast.spell)) || z.t < INSTANT_POSE_MS)) {
       // A gatherer works the client's way: the pick at a vein, the standing loop at an herb or a skinned corpse; any other cast is the cast pose.
       const trade = z.cast?.gather ? tradePose(z.cast.gather.prof) : 'cast';
       [pose, fr] = [trade, clockAt(p.spec, trade, now, 300, k)];

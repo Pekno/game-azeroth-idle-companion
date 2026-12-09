@@ -88,6 +88,8 @@ export interface OfflineReport {
   /** The courtships a rival guild's offer resolved during the absence (at most CONFIG.rivals.poach.awayMax start). */
   poached: Array<{ name: string; guild: string; outcome: 'left' | 'stayed' | 'kept' }>;
   memberLevels: number;
+  /** The hero's tamed pet's level before and after, when it rose (the `petLevel` events). */
+  pet?: { from: number; to: number };
   /**
    * The gathering professions the hero used or rose in (« Minage 37 → 52 »), each with what it gathered (`gathers`: the
    * nodes mined or picked, the corpses skinned); then the resource nodes the hero gathered and the corpses they skinned, in all.
@@ -188,6 +190,9 @@ export interface CatchUpRun {
   readonly dungeons: OfflineReport['dungeons'];
   /** The marked chat lines by what they are about (a later one replaces an earlier one there: the last level, a faction's last rank). */
   readonly highlights: Map<string, Seg[]>;
+  /** The tamed pet's level at the start (0: none) and the last one a `petLevel` event said. */
+  petFrom: number;
+  petTo: number;
 }
 
 /** XP points from level 1 to where the hero stands (player.xp is the fraction of the level). */
@@ -247,13 +252,16 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
   switch (e.type) {
     case 'death':
       run.deaths++;
+      break;
+    case 'petLevel':
+      run.petTo = e.level;
       break;
     case 'item':
     case 'bagWorn':
@@ -535,6 +543,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     professions,
     nodes: run.nodes,
     skins: run.skins,
+    ...(run.petTo > run.petFrom && run.petFrom ? { pet: { from: run.petFrom, to: run.petTo } } : {}),
     zone: { from: b.zone, to: p.zone },
     grey: { ...run.grey },
     poached: run.poached,

@@ -3,12 +3,13 @@ import type { Content, ShapeshiftForm, SpellDef } from '../content/types.ts';
 import { ROTATION_SLOTS, isHeal, isStrike } from './bar.ts';
 import { onBar } from './uses.ts';
 import { afterHiding, cost, isHidden } from './combat/spells.ts';
-import { applyForm, passivesFor, compact, heroUnit, recompute, highestKnown, petRotation, petUnit, resolveRotation, talentSetOf, type Fight, type Unit } from './combat/index.ts';
+import { applyForm, passivesFor, compact, heroUnit, recompute, highestKnown, hunterPetRotation, petUnit, resolveRotation, talentSetOf, type Fight, type Unit } from './combat/index.ts';
 import { CONFIG, type TagRule } from './config.ts';
 import type { Game } from './game.ts';
 import { ensureGear, generateGear, gsOf, personUnit } from './mate-gear.ts';
 import { wearResist } from './resist-gear.ts';
-import { beastId, petsOf, strangerPet, type StrangerPet } from './pet.ts';
+import { petLevelOf } from './hunter-pet.ts';
+import { petsOf, strangerPet, type StrangerPet } from './pet.ts';
 import { activePosture, beastFormSpell, formOfSpell, postureIsAuto, postureSpell, resolvePosture } from './posture.ts';
 import { knownSet } from './known.ts';
 import { appliedPoisons, autoPoisons, heroHands } from './poisons.ts';
@@ -143,7 +144,7 @@ export function enemyUnits(g: Game, enemies: readonly PvpEnemy[], opts: { side: 
   applyCallers(tagged);
   const pets = enemyPets(g, ordered).map((p, k) => {
     const owner = players[p.owner];
-    const u = petUnit(g.content, owner, p.creature, owner.level, opts.idOf(players.length + k), petRotation(g.content, p.creature, owner.level));
+    const u = petUnit(g.content, owner, p.creature, p.level ?? owner.level, opts.idOf(players.length + k), hunterPetRotation(g.content, p.creature, p.level ?? owner.level));
     u.role = p.role;
     u.name = p.name;
     return u;
@@ -378,9 +379,10 @@ export function buildParty(g: Game, afk: Mate | null, opts: PartyOpts = {}): Par
     if (pet.hp <= 0) continue;
     const owner = roster.find((m) => m.name === pet.owner);
     const ownerUnit = owner && unitOf.get(owner);
-    const creature = pet.creature ?? beastId(g.content, pet.race);
+    const creature = pet.creature ?? pet.beast;
     if (!ownerUnit || !creature) continue;
-    const u = petUnit(g.content, ownerUnit, creature, ownerUnit.level, mateId(pet), petRotation(g.content, creature, ownerUnit.level));
+    const level = pet.beast ? petLevelOf(g, pet) : ownerUnit.level;
+    const u = petUnit(g.content, ownerUnit, creature, level, mateId(pet), hunterPetRotation(g.content, creature, level));
     // A tank pet (the hunter's beast, the Voidwalker) growls; the others fight as damage dealers.
     u.role = pet.role;
     setLife(u, pet);

@@ -43,9 +43,10 @@ const fightWith = (g: Game, enemies: PvpEnemy[]) => {
 describe('an enemy player’s pet', () => {
   const g = hero();
 
-  it('a hunter has their race’s beast from the taming level, a warlock their demon, the others none', () => {
+  it('a hunter has a tameable beast of the zone (the race’s where it offers none) from the taming level, a warlock their demon, the others none', () => {
     const beast = strangerPet(g, enemy('Traque', 'Chasseur', 'nain'));
-    expect(beast).toMatchObject({ role: 'tank', display: CONTENT.races.find((r) => r.id === 'nain')!.pet!.display });
+    expect(beast).toMatchObject({ role: 'tank', display: CONTENT.creatures[beast!.creature].display });
+    expect(CONTENT.creatures[beast!.creature].tame).toBeTruthy();
     expect(beast!.name).toContain('Traque');
     expect(strangerPet(g, enemy('Jeune', 'Chasseur', 'nain', CONFIG.pet.level - 1))).toBeNull();
     expect(strangerPet(g, enemy('Sombre', 'Démoniste', 'humain'))?.name).toContain('Sombre');

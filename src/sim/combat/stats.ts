@@ -472,15 +472,19 @@ export const isCasterPet = (content: Content, creatureId: string): boolean => co
 /** The hunter's beast or the warlock's demon: `petStats` by level, the beast's dump damage, `ap = 2 × str − 20`, its Growl. */
 export function petUnit(content: Content, owner: Unit, creatureId: string, level: number, id?: string, rotation: Resolved[] = [], talents: TalentSet | undefined = owner.petTalents): Unit {
   const c = creatureOf(content, creatureId);
-  const rows = content.petStats[c.id] ?? content.petStats[C.pet.fallback] ?? Object.values(content.petStats)[0];
+  // A hunter's beast of a family of the world (Classic's taming): the one pet growth, and the family's passive modifiers (health, armor, damage).
+  const hunter = c.tame && content.hunterPets ? content.hunterPets : null;
+  const fam = hunter && c.tame ? hunter.families[String(c.tame.family)] : undefined;
+  const rows = hunter && fam ? hunter.stats : content.petStats[c.id] ?? content.petStats[C.pet.fallback] ?? Object.values(content.petStats)[0];
   const row = rows?.[lvlOf(level) - 1];
+  const pct = (v: number, p: number | undefined): number => (p ? v * (1 + p / 100) : v);
   const st = blankStats();
   const f = Math.max(1, level) / Math.max(1, c.level[1]);
-  st.hpMax = row?.hp ?? lerp(c.hp, c.level[0], c.level[1], level);
+  st.hpMax = pct(row?.hp ?? lerp(c.hp, c.level[0], c.level[1], level), fam?.hpPct);
   st.manaMax = row?.mana ?? 0;
   st.str = row?.str ?? 20; st.agi = row?.agi ?? 20; st.sta = row?.sta ?? 20; st.int = row?.int ?? 20; st.spi = row?.spi ?? 20;
-  st.armor = row?.armor ?? c.armor;
-  st.mainHand = { min: Math.max(1, Math.round(c.dmg[0] * f)), max: Math.max(2, Math.round(c.dmg[1] * f)), speedMs: c.speedMs || C.pet.swingMs };
+  st.armor = pct(row?.armor ?? c.armor, fam?.armorPct);
+  st.mainHand = { min: Math.max(1, Math.round(pct(c.dmg[0] * f, fam?.dmgPct))), max: Math.max(2, Math.round(pct(c.dmg[1] * f, fam?.dmgPct))), speedMs: c.speedMs || C.pet.swingMs };
   st.ap = Math.max(0, C.pet.apPerStr * st.str - 20);
   st.defense = 5 * level;
   st.weaponSkill = 5 * level;

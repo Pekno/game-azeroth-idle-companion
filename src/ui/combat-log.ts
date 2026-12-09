@@ -46,6 +46,8 @@ function frNames(content: Content): Map<string, string> {
     m = new Map();
     for (const cs of Object.values(content.classSpells)) for (const l of cs.lines) if (!m.has(l.line)) m.set(l.line, l.fr);
     for (const ps of Object.values(content.petSpells)) for (const l of ps.lines) if (!m.has(l.line)) m.set(l.line, l.fr);
+    const hp = content.hunterPets;
+    if (hp) for (const l of [...hp.general, ...Object.values(hp.families).flatMap((f) => f.lines)]) if (!m.has(l.line)) m.set(l.line, l.fr);
     // The gathering spells' line is the profession's English name; the cast bar reads the base's cast name (« Cueillette d’herbes »).
     for (const pr of content.professions) if (!m.has(pr.name)) m.set(pr.name, content.professionNames[pr.id].cast);
     FR.set(content, m);

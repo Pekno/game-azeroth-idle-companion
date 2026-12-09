@@ -216,3 +216,7 @@ Classic's racials replace the invented `perks`; the fight's numbers come from th
 | `conditions` | burst, interrupt, breakFree | the actives' rotation conditions (design, not Classic) |
 
 The pace moves per race (the old traits were small, the real ones are not) and is expected: nothing is tuned back. The human's +10 % is Classic's.
+
+## The hunter pet families (issue #225)
+
+Read from the world (CMaNGOS), never tuned, `hpPct` / `armorPct` / `dmgPct`: Wolf 0 / +5 / 0, Cat −2 / 0 / +10, Spider 0 / 0 / +7, Bear +8 / +5 / −9, Boar +4 / +9 / −10, Crocolisk −5 / +10 / 0, Carrion Bird 0 / +5 / 0, Crab −4 / +13 / −5, Gorilla +4 / 0 / +2, Raptor −5 / +3 / +10, Tallstrider +5 / 0 / 0, Scorpid 0 / +10 / −6, Turtle 0 / +13 / −10, Bat 0 / 0 / +7, Hyena 0 / +5 / 0, Owl 0 / 0 / +7, Wind Serpent 0 / 0 / +7. The shared growth replaces the race beasts' own `petStats`: the `combat` block moved the hunter's DPS by +14 to +16 % at levels 45 and 58, the climb's pace did not move (`release/next/pipe-225/notes.md`). The tamed pet's lag below the hero's level is Classic's cost, explained and not tuned.

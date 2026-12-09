@@ -16,6 +16,10 @@ describe('sanitizeTips', () => {
     const t = sanitizeTips({ tipsSeen: ['death', 'nope', 3, 'combat', 'death', null] }, [], CONTENT);
     expect(t.tipsSeen).toEqual(['combat', 'death']);
   });
+  it('keeps hint.wPet and drops an unknown hint key', () => {
+    const t = sanitizeTips({ tipsSeen: ['hint.wPet', 'hint.wNope'] }, [], CONTENT);
+    expect(t.tipsSeen).toEqual(['hint.wPet']);
+  });
   it('a missing or non-array field with no hero, or a level 1 hero, is empty', () => {
     expect(sanitizeTips({}, [], CONTENT).tipsSeen).toEqual([]);
     expect(sanitizeTips({ tipsSeen: 'x' }, [], CONTENT).tipsSeen).toEqual([]);
@@ -49,7 +53,7 @@ describe('sanitizeTips', () => {
     expect(r.tipsOff).toBe(true);
     expect(sanitizeRoster(JSON.parse(JSON.stringify(r)), CONTENT)).toEqual(r);
     expect(sanitizeRoster(emptyRoster(), CONTENT).tipsOff).toBe(false);
-    expect(TIP_IDS.length).toBe(18);
+    expect(TIP_IDS.length).toBe(19);
   });
 });
 

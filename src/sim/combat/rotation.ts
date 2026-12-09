@@ -132,6 +132,23 @@ export function petRotation(content: Content, creatureId: string, level: number)
   return out;
 }
 
+/**
+ * A hunter's beast's rotation (content.hunterPets): the general abilities (Growl, Cower), then its family's own, each at the highest rank
+ * its level allows, with its built-in condition.
+ */
+export function hunterPetRotation(content: Content, creatureId: string, level: number): Resolved[] {
+  const hp = content.hunterPets;
+  const tame = content.creatures[creatureId]?.tame;
+  const fam = tame ? hp?.families[String(tame.family)] : undefined;
+  if (!hp || !fam) return petRotation(content, creatureId, level);
+  const out: Resolved[] = [];
+  for (const line of [...hp.general, ...fam.lines]) {
+    const spell = highestRankOf(content, line, null, level);
+    if (spell) out.push({ line: line.line, spell, cond: conditionOf(spell) });
+  }
+  return out;
+}
+
 /** A rotation without the empty slots. */
 export const compact = (rot: ReadonlyArray<Resolved | null>): Resolved[] => rot.filter((r): r is Resolved => !!r);
 

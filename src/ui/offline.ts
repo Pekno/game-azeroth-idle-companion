@@ -216,6 +216,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   if (r.orders.length) lines.push(`<div>Commandes : ${ordersText(g.content, r)}</div>`);
   for (const l of r.settled) lines.push(`<div class="ohonor">${esc(l)}</div>`);
   if (r.pvp.fights > 0) lines.push(`<div>${pvpText(r)}</div>`);
+  if (r.pet && r.pet.to > r.pet.from) lines.push(`<div>Ton familier est passé du niveau ${r.pet.from} au niveau ${r.pet.to}.</div>`);
   if (r.members.length) {
     const who = g.player.guild.founded ? 'Ta guilde' : 'Ta future guilde';
     const shown = r.members.slice(0, 6).map((m) => `${esc(m.name)} ${m.from} → ${m.to}`).join(', ');
