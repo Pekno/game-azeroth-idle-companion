@@ -121,7 +121,9 @@ function prepare(grid: WalkGrid): Prepared {
     STEP_DIRS.forEach(([dr, dc], d) => {
       if (!(mask & (1 << d))) return;
       const ground = (r + dr) * grid.cols + c + dc;
-      const cost = dr && dc ? LD : LO;
+      // A step onto a swum cell is a swum step: at the land's price a walker would zigzag between a pier and the water under it for the same cost, and the route would call it swum.
+      const wet = bit(grid.water, ground);
+      const cost = dr && dc ? (wet ? WD : LD) : wet ? WO : LO;
       (p!.at.get(node) ?? p!.at.set(node, []).get(node)!).push({ to: ground, cost, ms: 0, step: true });
       (p!.at.get(ground) ?? p!.at.set(ground, []).get(ground)!).push({ to: node, cost, ms: 0, step: true });
     });
