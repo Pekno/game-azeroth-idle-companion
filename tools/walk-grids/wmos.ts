@@ -48,9 +48,10 @@ export function isDeck(file: string): boolean {
  * The placements the places prove are ground (issue #318, tools/walk-grids/ground-wmos.json): a town, a dock or a building whose floors a place of the zone (an
  * inn, a flight master, a vendor, a quest giver or ender) stands on, at the height of its spawn in the dump, while the terrain there is water, blocked, or a pocket
  * of land the road does not reach. `{ "<the placement's uid>": { file, why } }`: one placement, never every copy of the model (the same house stands in a dozen
- * villages); `why` is the evidence for the reader, the build reads the keys.
+ * villages); `why` is the evidence for the reader, the build reads the keys. `hand` marks an entry written by hand (a floor the client's data proves another way: Auberdine's inn, whose
+ * upper floor is where the pier meets the town), which `towns --write` keeps.
  */
-export const GROUND_PLACEMENTS: Record<string, { file: string; why: string }> = JSON.parse(readFileSync(new URL('./ground-wmos.json', import.meta.url), 'utf8'));
+export const GROUND_PLACEMENTS: Record<string, { file: string; why: string; hand?: boolean }> = JSON.parse(readFileSync(new URL('./ground-wmos.json', import.meta.url), 'utf8'));
 
 /** Whether a placement's floors are put on the grid: its model is a deck (`isDeck`), or the places prove this very placement is ground. */
 export const isDeckPlacement = (p: Placement): boolean => isDeck(p.file) || String(p.uid) in GROUND_PLACEMENTS;

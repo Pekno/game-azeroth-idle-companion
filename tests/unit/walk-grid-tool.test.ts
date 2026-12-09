@@ -8,7 +8,7 @@ import { buildZone, SLOPE_LIMIT, type Place } from '../../tools/walk-grids/build
 import { addLevel, BLOCKED, LAND, WATER, type Terrain } from '../../tools/walk-grids/terrain.ts';
 import { isGroundDoodad } from '../../tools/walk-grids/doodads.ts';
 import { GROUND_PLACEMENTS, isDeck, isDeckPlacement, rasterize, toWorld, WORLD_HALF, type Placement } from '../../tools/walk-grids/wmos.ts';
-import { groundPlacements, NOT_GROUND, STUB_YARDS, type TownPlace } from '../../tools/walk-grids/towns.ts';
+import { groundPlacements, NOT_GROUND, STUB_YARDS, withHandEntries, type TownPlace } from '../../tools/walk-grids/towns.ts';
 
 /*
  * The walk grids' tool (issue #302, docs/content/walk-grids.md): what it makes of a terrain, on small synthetic ones (the real terrain is local, a gitignored
@@ -146,6 +146,22 @@ describe('the placements the places prove are ground (#318)', () => {
     }
     // Booty Bay's own placement (uid 118213) is on the list: the town the inn stands in.
     expect(GROUND_PLACEMENTS['118213'].file).toBe('world/wmo/azeroth/buildings/stranglethorn_bootybay/bootybay.wmo');
+  });
+
+  it('two entries are by hand (#331), each with a fact of the client or the dump: Auberdine’s inn, where the pier meets the town, and Ratchet’s dock', () => {
+    const hand = Object.entries(GROUND_PLACEMENTS).filter(([, e]) => e.hand);
+    expect(hand.map(([uid, e]) => [uid, e.file])).toEqual([
+      ['292313', 'world/wmo/kalimdor/buildings/nightelfinn/dsnightelfinn.wmo'],
+      ['451823', 'world/wmo/azeroth/buildings/stranglethorn_bootybay/ratchet_dock.wmo'],
+    ]);
+    expect(GROUND_PLACEMENTS['292313'].why).toContain('Cerellean Whiteclaw');
+    expect(GROUND_PLACEMENTS['451823'].why).toContain('Dizzywig');
+  });
+
+  it('`towns --write` keeps the entries written by hand and drops a generated one the rows no longer prove', () => {
+    const existing = { '5': { file: 'b.wmo', why: 'generated, stale' }, '3': { file: 'a.wmo', why: 'by hand', hand: true } };
+    const rows = { '7': { file: 'a.wmo', why: 'proved' } };
+    expect(Object.entries(withHandEntries(rows, existing)).map(([k, e]) => [k, e.file])).toEqual([['3', 'a.wmo'], ['7', 'a.wmo']]);
   });
 });
 

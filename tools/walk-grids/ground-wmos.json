@@ -47,6 +47,11 @@
     "file": "world/wmo/kalimdor/buildings/nightelfdruidtower/dsnightelfdruidtower.wmo",
     "why": "2 places of Feralas stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (2 pocket); e.g. The Knife Revealed (ender, Feralas, -4396, 3187, pocket)"
   },
+  "292313": {
+    "file": "world/wmo/kalimdor/buildings/nightelfinn/dsnightelfinn.wmo",
+    "hand": true,
+    "why": "Auberdine's pier meets the town on this inn's upper floor, the only floor the client puts at its height. The pier (auberdinedock.wmo, uid 553740) ends as a slab whose top is 13.5 yards, over a beach at 0 to 3, with no stair or ramp in its own faces, none of the tiles' M2 or WMO placements within 100 yards of it at that height, and the shore's slope cutting it from the plateau (8 yards). The dump has Cerellean Whiteclaw, the giver and ender of quest 963 (For Love Eternal), standing on the pier at (6425, 600), z 9.7, and Auberdine Sentinels on its landward end at 13.3 to 13.8; the same dump has gameobjects on this inn's upper floor at 14.4 to 14.7 yards (a pumpkin at (6407, 539), a painting at (6411, 547)), where the terrain is 8: the floor at 14 to 15 yards, x 6408 to 6433, y 541 to 562, meets the deck's end within 1.5 yards. A player reaches Cerellean and the ships through this inn."
+  },
   "292314": {
     "file": "world/wmo/kalimdor/buildings/nightelfhunterslodge/dsnightelfhunterslodge.wmo",
     "why": "5 places of Darkshore stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (7 water); e.g. Bashal'Aran (giver, Darkshore, 6581, 492, water)"
@@ -58,6 +63,11 @@
   "324818": {
     "file": "world/wmo/dungeon/md_shipwreck/shipwreck_b.wmo",
     "why": "1 places of Westfall stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Captain Sander's Hidden Treasure (giver, Westfall, -9791, 1827, water)"
+  },
+  "451823": {
+    "file": "world/wmo/azeroth/buildings/stranglethorn_bootybay/ratchet_dock.wmo",
+    "hand": true,
+    "why": "Ratchet's dock, the pier of the Booty Bay ship. Wharfmaster Dizzywig, the ender of quest 1492 (Wharfmaster Dizzywig, the Barrens, level 11: Bring the Secure Crate to Wharfmaster Dizzywig in Ratchet), stands at (-986, -3797), z 5.2 in the dump, over water (0), and the placement's deck is under him at 5 to 7, and starts on the beach at (-957, -3754) at 3 to 5, the beach's own height; Grimble and three Ratchet Bruisers stand on it at 5.2 to 5.7 over water. The quest is labelled Durotar's by the importer's spawn label, which is why the places' proof did not see him."
   },
   "494999": {
     "file": "world/wmo/azeroth/buildings/stranglethorn_bootybay/ratchet_dock.wmo",
