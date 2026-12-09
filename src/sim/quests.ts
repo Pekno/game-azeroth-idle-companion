@@ -1,6 +1,7 @@
 import type { Content } from '../content/index.ts';
 import type { QuestDef, ZoneDef } from '../content/types.ts';
 import type { Game } from './game.ts';
+import { CONFIG } from './config.ts';
 import { conOf, questOpensAt, zoneLevel } from './levels.ts';
 import { factionById, factionClosed, factionPoints, ofName, reputationRank } from './reputation.ts';
 import { takeBlock } from './quest-items.ts';
@@ -89,7 +90,10 @@ export const questGivenUp = (g: Game, q: QuestDef): boolean => g.player.questsGi
  * A quest given up that the hero may take again: they have gained a level since (Player.questsGaveAt; Classic: a player comes back to a
  * quest once they have outlevelled it). One given up with no level on record (an older save, a hand-set list) is back at once.
  */
-export const questBack = (g: Game, entry: number): boolean => g.player.level > (g.player.questsGaveAt[entry] ?? 0);
+export const questBack = (g: Game, entry: number): boolean => {
+  const at = g.player.questsGaveAt[entry];
+  return at === undefined || g.player.level >= at + CONFIG.zone.quest.backLevels;
+};
 
 /** The quest is the hero's: their side's (or both) and their race's (or any of the side's). */
 export const questFits = (g: Game, q: QuestDef): boolean => (!q.side || q.side === g.hero.race.faction) && (!q.races || q.races.includes(g.hero.race.id));

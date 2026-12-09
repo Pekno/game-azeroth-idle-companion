@@ -60,7 +60,7 @@ Part of the save's docs (docs/save.md).
   anything else is dropped.
   An older save's `zoneQuests` / `zoneFailed` are **dropped on load, not converted** (the hero's quests start over; their gold, level and gear are kept).
   The outing's quest plans (`OutingSave.plans[].quest`) hold the quest entry too (−1 none); on resume the def is found by entry and name (`resume.ts trackOf`), so an older save's index reads as none.
-  `questsGaveAt` (v121, no bump): the hero's level when each quest of `questsGiven` was given up, by entry (`Player.questsGaveAt`); the quest comes back once the hero's level is higher.
+  `questsGaveAt` (v121, no bump): the hero's level when each quest of `questsGiven` was given up, by entry (`Player.questsGaveAt`); the quest comes back once the hero has gained `CONFIG.zone.quest.backLevels` levels (two).
   `sanitizeV4` keeps whole levels 1..60 for entries still in `questsGiven`; missing (an older save): none, and the quest is back at once.
 - **v121, the quests' own objectives** (no bump; old dev saves are disposable):
   - `questsLater` (the quests put off for want of room in the bag or of gold when their offer ran out, in order: `sim/quest-items.ts`, `questsLeft` puts them behind the rest until the hero can take them) and `questGot` (the progress of the quests taken and not finished, by quest entry → the counts of their goals, at most 8 each, whole numbers 0..999, at most 200 quests;

@@ -193,11 +193,11 @@ describe('what a quest item is in the bag', () => {
     expect(g.zone.task).toBeNull();
     expect(g.player.questsGiven).toEqual([WOLVES]);
     expect(itemCount(g.player, MEAT)).toBe(have);
-    // Until a level is gained the quest does not come back, and its items are the bag's ordinary ones (a stuck hero's bag does not fill with them);
+    // Until CONFIG.zone.quest.backLevels levels are gained the quest does not come back, and its items are the bag's ordinary ones (a stuck hero's bag does not fill with them);
     // once it is back, they are kept for it again: not junk, the quest being given up, not done.
     const meat = () => g.player.bag.find((it) => it.id === MEAT)!;
     expect(keptForQuest(g, meat())).toBe(false);
-    g.player.level++;
+    g.player.level += CONFIG.zone.quest.backLevels;
     expect(keptForQuest(g, meat())).toBe(true);
     expect(isJunk(g, meat())).toBe(false);
     // Taken again: the line starts where the bag is.
