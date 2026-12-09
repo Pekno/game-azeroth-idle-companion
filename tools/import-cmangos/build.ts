@@ -33,7 +33,7 @@ import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
 import { planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
-import { planTransports } from './transports.ts';
+import { dockZone, planTransports, type DockZone } from './transports.ts';
 import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
 
@@ -2230,9 +2230,9 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   // The boats and zeppelins (transports.ts, #306): the docks, their sides and the crossing times, from the dump's transports and the client's taxi paths.
   let transports: World['transports'];
   if (client?.places && client.transportPaths) {
-    const extents = new Map(zones.flatMap((z) => (z.extent ? [[Number(z.id.slice(5)), z.extent] as const] : [])));
-    const locator = new ZoneLocator(extents, spawns);
-    const planned = planTransports({ templates: T('gameobject_template'), transports: T('transports'), pathNodes: client.transportPaths, taxi: client.taxi, zoneOf: (map, x, y) => locator.of(map, x, y) });
+    // A dock's zone is the one whose own town stands nearest among the zones whose box holds it (the boxes overlap: Ratchet is the Barrens', inside Durotar's box).
+    const dockZones: DockZone[] = zones.flatMap((z) => (z.extent ? [{ id: Number(z.id.slice(5)), map: z.extent.map, box: z.extent.box, spots: [...(z.places?.inns ?? []), ...(z.places?.flights ?? []), ...(z.places?.vendors ?? []), ...(z.places?.graveyards ?? [])].map((p) => p.at) }] : []));
+    const planned = planTransports({ templates: T('gameobject_template'), transports: T('transports'), pathNodes: client.transportPaths, taxi: client.taxi, zoneOf: (map, x, y) => dockZone(dockZones, map, x, y) });
     transports = planned.transports;
     report.transports = planned.report.summary;
   }

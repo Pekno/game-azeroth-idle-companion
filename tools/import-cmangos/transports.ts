@@ -37,6 +37,30 @@ export interface TransportsInput {
   zoneOf: (map: number, x: number, y: number) => number | null;
 }
 
+/** A zone for the dock rule: its box and the places its towns stand at (inns, flight masters, vendors, graveyards). */
+export interface DockZone {
+  id: number;
+  map: number;
+  box: readonly [number, number, number, number];
+  spots: ReadonlyArray<readonly [number, number]>;
+}
+
+/**
+ * The zone a ship's stop lies in (#329). The boxes of the zones overlap (Durotar's holds Ratchet, which is the Barrens'), so a point in several of them is the zone whose
+ * own town stands nearest to it: the nearest of its inns, flight masters, vendors and graveyards (the dump's, put in the zone by the importer from the client's areas).
+ * The importer's spawn labels are no guide there: six creatures round Ratchet's dock carry Durotar's label, and the nearest one of them won the ordinary rule.
+ */
+export function dockZone(zones: readonly DockZone[], map: number, x: number, y: number): number | null {
+  const holds = zones.filter((z) => z.map === map && x >= z.box[0] && x <= z.box[2] && y >= z.box[1] && y <= z.box[3]);
+  if (holds.length <= 1) return holds[0]?.id ?? null;
+  let best: [number, number] | null = null;
+  for (const z of holds) for (const [sx, sy] of z.spots) {
+    const d = Math.hypot(sx - x, sy - y);
+    if (!best || d < best[1]) best = [z.id, d];
+  }
+  return best ? best[0] : holds[0].id;
+}
+
 export interface TransportsReport {
   /** One line each: what was kept, what was left out and why. */
   summary: string[];
