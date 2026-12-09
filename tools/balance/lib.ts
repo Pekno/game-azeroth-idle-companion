@@ -1548,6 +1548,8 @@ export interface WalkSum {
   yd: number;
   straight: number;
   water: number;
+  /** The quest trips' round-trip time (ms), summed; only the `trip` kind sets it. */
+  ms?: number;
 }
 
 export interface ClimbSeed {
@@ -1830,6 +1832,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       e.yd += v.yd;
       e.straight += v.straight;
       e.water += v.water;
+      if (v.ms) e.ms = (e.ms ?? 0) + v.ms;
     }
     for (const [k, v] of Object.entries(t.zones)) {
       const e = (w.zones[k] ??= { yd: 0, water: 0 });

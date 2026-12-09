@@ -13,6 +13,7 @@ import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
+import { nextErrand, tripLeg, tripLine } from './errand.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, walkHome } from './trip.ts';
 import type { OutingNode, WalkKind, WalkLeg } from './types.ts';
 
@@ -119,10 +120,21 @@ export function standAt(g: Game, at: Pt): void {
  * outing (a straight line of 6,000 yards through other zones is no road), so a quest line or a hand-in there is played where the hero stands, as one the dump
  * gives no spot for (issue #285, 2026-12-07; the capitals' errands wait for the travel of #282 and the paths of #286).
  */
-export function placeSpots(g: Game, places: readonly Place[] | undefined): Spot[] {
+export function placeSpots(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone): Spot[] {
   const out: Spot[] = [];
-  for (const p of places ?? []) if (p.zone === undefined ? p.map === undefined : p.zone === g.player.zone) out.push(...p.at);
+  for (const p of places ?? []) if (p.map === undefined && (p.zone ?? own) === g.player.zone) out.push(...p.at);
   return out;
+}
+
+/** The first place that is elsewhere (another zone, or a capital), only when none of the places is in the hero's zone: where an errand's trip goes (#298). */
+export function remotePlace(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone): { zone?: string; map?: number; at: Spot[] } | null {
+  if (placeSpots(g, places, own).length) return null;
+  for (const p of places ?? []) {
+    if (p.map !== undefined) return { map: p.map, at: p.at };
+    const zone = p.zone ?? own;
+    if (zone !== g.player.zone) return { zone, at: p.at };
+  }
+  return null;
 }
 
 /** The nearest of the spots from `p`: the yards to walk to its edge (a camp is entered, not walked to its middle), and where one stops. Null: no spots. */
@@ -201,7 +213,15 @@ function planLeg(g: Game): WalkLeg {
     case 'node': return (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
     case 'quest': {
       const spots = hubSpots(g, node);
-      return (spots && legTo(g, 'giver', step, spots, 0)) || flat(g, 'giver', step);
+      if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
+      // Nothing to do near: the errands of another zone or a capital are one trip (#298), else the step is played where the hero stands.
+      const grp = nextErrand(g);
+      const trip = grp && tripLeg(g, grp);
+      if (trip) {
+        g.say(tripLine(trip), 'gold');
+        return trip;
+      }
+      return flat(g, 'giver', step);
     }
     case 'objective': {
       // The quest the step will work (nextStep asks logWork the same), if it is played at a place: a pull, a gathering, a use, an exploration, the ender's visit.
@@ -255,6 +275,13 @@ export function heroNow(g: Game): Pt | null {
   if (!leg || leg.done || leg.flat || z.phase !== 'wait') return at;
   // On the path when the walk has one (the time into the route at the pace of now), else on the straight line.
   if (leg.route) return routeAt(leg.route, z.t, roadK(g));
+  // A trip's leg spans the whole round trip: the hero is on the line to the flight master for its first walk, then stands there (the flight and the far walk are off the map).
+  if (leg.trip) {
+    const d = Math.hypot(leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]);
+    const ms = (d / CONFIG.zone.pace.runYps) * 1000 / roadK(g);
+    const k = ms > 0 ? Math.min(1, z.t / ms) : 1;
+    return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
+  }
   const k = legProgress(g);
   return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
 }
@@ -304,7 +331,12 @@ export function questMarks(g: Game): QuestMark[] {
   if (!realWalks(g)) return out;
   const zone = g.player.zone;
   for (const t of g.zone.log) {
-    if (t.zone !== zone) continue;
+    if (t.zone !== zone) {
+      // A done quest of another zone whose ender stands here is handed in here.
+      const spots = t.done ? enderSpots(g, t.plan.def, t.zone) : [];
+      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      continue;
+    }
     if (t.done || deliverOnly(t.plan)) {
       const spots = enderSpots(g, t.plan.def);
       if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
@@ -333,8 +365,11 @@ export interface LegLeft {
   kind: WalkKind;
   yd: number;
   ms: number;
-  then?: 'handin' | 'vendor';
+  then?: 'handin' | 'vendor' | 'errand';
   vendor?: string;
+  /** A trip's destination (the zone's name or the continent's word) and the first errand's NPC. */
+  dest?: string;
+  npc?: string;
   /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
   seg?: RouteSeg['kind'];
 }
@@ -347,7 +382,7 @@ export function legLeft(g: Game): LegLeft | null {
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
     const seg = heroSeg(g);
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(seg ? { seg } : {}) };
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
@@ -472,7 +507,7 @@ export function ghostFootMs(g: Game): number | null {
 export interface WalkTally {
   ms: Record<string, number>;
   /** By kind: the walks, their yards (the path's), the yards of the straight lines between their ends and the yards swum. */
-  legs: Record<string, { n: number; yd: number; straight: number; water: number }>;
+  legs: Record<string, { n: number; yd: number; straight: number; water: number; ms?: number }>;
   homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
   /** By the zone the walk was in: the yards of the walks' paths and the yards swum (a vendor trip is a leg, counted once), to see where the water is crossed (issue #302). */
   zones: Record<string, { yd: number; water: number }>;
@@ -499,6 +534,7 @@ function noteLeg(g: Game, leg: WalkLeg): void {
   e.yd += leg.yd;
   e.straight += dist(leg.from, leg.to);
   e.water += leg.route?.waterYd ?? 0;
+  if (leg.trip) e.ms = (e.ms ?? 0) + leg.trip.ms;
   noteZone(g, leg.yd, leg.route?.waterYd ?? 0);
 }
 

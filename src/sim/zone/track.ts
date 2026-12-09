@@ -180,6 +180,8 @@ export function newOuting(g: Game): void {
   z.rezzed = false;
   z.shiftFor = -1;
   z.leg = null;
+  z.errand = null;
+  z.tripped = [];
   // The night's over, or a flight landed: the group stands at its inn (or flight master) to set off, the nearest one to where it slept.
   if (realWalks(g)) standAt(g, homeSpot(g, z.atZone === g.player.zone ? z.at : null).at);
   // The quests of a zone the hero outgrew leave the log (the zone they arrive in is already theirs: landing).
@@ -229,6 +231,8 @@ export function createZone(g: Game): ZoneState {
     bagsSpent: 0,
     repaired: 0,
     registrar: [],
+    errand: null,
+    tripped: [],
   };
 }
 

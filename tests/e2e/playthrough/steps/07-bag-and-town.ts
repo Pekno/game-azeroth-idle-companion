@@ -58,6 +58,8 @@ export async function bagAndTown(ctx: Ctx): Promise<void> {
     // The Hearthstone is ready: with it on its cooldown the way home is the walk on foot from where the group stands to the inn (#285), minutes of real distance,
     // and this step looks at the night, not at the road (the walk home has its own tests: unit/real-walks.test.ts, unit/road-home.test.ts).
     g.player.hearthCd = 0;
+    // Nor a quest trip (a remote giver or ender of the log): every destination counts as visited this outing, the night is what this step looks at.
+    z.tripped = [...g.content.zones.map((q: any) => `zone:${q.id}`), 'map:0', 'map:1'];
     // A new hero starts with nothing, as in the genre: a silver for the innkeeper, whatever the first kills paid (never the 5 pa that
     // would bring the goods vendor's news: the window opens on the innkeeper's tab; the bags test below has his night).
     g.player.gold = Math.min(Math.max(g.player.gold, 100), 400);
