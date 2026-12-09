@@ -2,7 +2,7 @@ import { artTinted, namedIcon, spellIcon } from '../assets/index.ts';
 import type { SpellDef } from '../content/types.ts';
 import { frameMates, heroAuras, mateAuras, targetAuras, type AuraView } from '../sim/auras.ts';
 import type { Game } from '../sim/game.ts';
-import { riding } from '../sim/zone.ts';
+import { heroSeg, riding } from '../sim/zone.ts';
 import { auraSignature, DEBUFF_COLOR, heroOrder, mountIconName, partyOrder, targetOrder, timeText } from './buffs-model.ts';
 import { $ } from './kit.ts';
 import type { App } from './types.ts';
@@ -53,9 +53,9 @@ function auraHTML(a: AuraView, who: AuraWho): string {
   );
 }
 
-/** The mount's buff while the hero rides: its tier (1 or 2) and the icon's name, null on foot. */
+/** The mount's buff while the hero rides: its tier (1 or 2) and the icon's name, null on foot and while they swim (the sim dismounts them in the water: the road scene draws them on foot there too). */
 export function mountBuff(g: Game): { tier: 1 | 2; icon: string } | null {
-  return riding(g) ? { tier: g.player.mount === 2 ? 2 : 1, icon: mountIconName(g.player.race, g.player.mount) } : null;
+  return riding(g) && heroSeg(g) !== 'water' ?{ tier: g.player.mount === 2 ? 2 : 1, icon: mountIconName(g.player.race, g.player.mount) } : null;
 }
 
 function mountHTML(m: { tier: 1 | 2; icon: string }): string {

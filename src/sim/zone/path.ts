@@ -51,7 +51,7 @@ export const routeMs = (r: Route, k: number): number => ((r.landYd / (RUN * k)) 
 export const legMs = (leg: WalkLeg, k: number): number => (leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k);
 
 /** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the stretch it is on (`seg`, the last one at the end) and its place on it. */
-export function routeCut(r: Route, ms: number, k: number): { seg: number; at: Pt } {
+export function routeCut(r: Route, ms: number, k: number): { seg: number; at: Pt; f: number } {
   let left = Math.max(0, ms);
   for (let i = 0; i < r.segs.length; i++) {
     const s = r.segs[i];
@@ -60,11 +60,27 @@ export function routeCut(r: Route, ms: number, k: number): { seg: number; at: Pt
       const f = left / t;
       const a = r.pts[i];
       const b = r.pts[i + 1];
-      return { seg: i, at: [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)] };
+      return { seg: i, at: [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)], f };
     }
     left -= t;
   }
-  return { seg: Math.max(0, r.segs.length - 1), at: r.pts[r.pts.length - 1] };
+  return { seg: Math.max(0, r.segs.length - 1), at: r.pts[r.pts.length - 1], f: 1 };
+}
+
+/**
+ * The lift a `ride` stretch is, for the views (read-only): the link of the zone's grid between the stretch's two ends, whether it is a lift of the dump (`lift`: a
+ * hand-made or an island's link is walked, not ridden) and whether the ride goes down. A lift's link is stored top first (`tools/walk-grids/build.ts`: `a` the top
+ * platform, `b` the bottom), so the ride from `a` to `b` goes down. Null when the grid has no such link.
+ */
+export function rideOf(grid: WalkGrid, from: Pt, to: Pt): { lift: boolean; down: boolean } | null {
+  const cell = (pt: Pt): number => Math.floor((grid.x0 - pt[0]) / WALK_CELL) * grid.cols + Math.floor((grid.y0 - pt[1]) / WALK_CELL);
+  const a = cell(from);
+  const b = cell(to);
+  for (const l of grid.links) {
+    if (l.a === a && l.b === b) return { lift: l.kind === 'lift', down: true };
+    if (l.a === b && l.b === a) return { lift: l.kind === 'lift', down: false };
+  }
+  return null;
 }
 
 /** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the end when the time is past it. */

@@ -23,8 +23,9 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, heroSeg, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
-import { actFrame, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { bodyRows, deckUp, drawLiftCar, drawWater, swimFeet } from './road-water.ts';
+import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { Choreo, pvpMode, type Act, type FightFrame, type FightIn, type Fighter, type FoeAct, type Impact } from './combat.ts';
@@ -626,6 +627,14 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const drift = (k: number) => Math.round(Math.sin(now / 1700 + k * 2.1) * DRIFT * Math.min(1, Math.abs(w.v) / ROAD_SPEED));
   // On the way home on foot (the stone on its cooldown) the group walks the road back: turned the other way, no hearthstone's flash.
   const homeward = trip?.leg === 'walk' && onRoad;
+  // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
+  const wet = w.swim > 0.02;
+  const lifting = w.lift.k > 0.02 && z.phase === 'wait';
+  const liftDy = w.lift.k > 0.01 ? Math.round(w.lift.dy - deckUp() * w.lift.k) : 0;
+  if (w.lift.k > 0.01 && party.length) {
+    const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
+    list.push({ feet: -1000, draw: () => drawLiftCar(g, cx, w.lift.dy, w.lift.k) });
+  }
   party.forEach((p, k) => {
     const m = p.mate;
     const act = frame?.acts.get(m);
@@ -635,7 +644,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     // In a fight, their spot follows them: the fight over, they walk back to their slot from where they stood.
     const held = act ? v.moves.spots.get(m.name) : undefined;
     if (held && act) [held.x, held.feet, held.dir] = [act.x, p.feet, 0];
-    const feet = Math.round(spot?.feet ?? p.feet);
+    // On a lift's car the group stands on its floor, which slides up or down with the ride (render/road-water.ts).
+    const feet = Math.round(spot?.feet ?? p.feet) + liftDy;
     const x = Math.round(act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k));
     // The level-up follows the hero; the hearthstone glows while it is cast.
     if (m.me) v.fx.levelUp(v.ding, x, feet);
@@ -685,9 +695,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     if (hearth >= HEARTH_JUMP && v.fx.hearthOut(m.name, x, feet)) return;
     // On the road everyone rides their mount (the rider, not the beast), or, from Travel Form's level with no faster mount,
     // is the cheetah: the hero what they own, a partner what their level gives them. One painted without a sheet has no rider.
-    // In the water (a stretch of the path swum, issue #286) everyone is on foot: the mount and the road shift are off, as the sim has them (the client has no swim row in the hero sheets: the run stays).
-    const swum = heroSeg(game) === 'water';
-    const walkingOn = !m.pet && !act && pose === 'walk' && !swum;
+    // In the water (a stretch of the path swum, issue #286) everyone is on foot: the mount and the road shift are off, as the sim has them. A hero or a partner with a baked
+    // sheet swims (its `swim` row, issue #301); one painted (a pair Classic lacks) keeps the walk. A druid in a beast's form keeps its form's walk (no swim row for forms).
+    const swimming = wet && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
+    if (swimming) [pose, fr] = ['swim', clockAt(p.spec, 'swim', now, 260, k)];
+    // On a lift's car a rider stays on its mount, standing (the car's floor carries them: render/road-water.ts).
+    const carried = lifting && !onRoad && pose === 'idle' && !act && !rest;
+    const walkingOn = !m.pet && !act && ((pose === 'walk' && !wet) || carried);
     const road = walkingOn && !m.me ? roadShapeOf(game, { cls: m.cls, race: m.race, level: m.level ?? game.player.level }) : null;
     const cheetah = walkingOn ? (m.me ? travelFormOf(game) : road?.beast ?? null) : null;
     const steed = walkingOn && !cheetah && p.spec.sheet ? (m.me ? mountOf(game) : road?.steed ?? null) : null;
@@ -718,28 +732,31 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const lit = v.hover === m.name;
     // The rider's legs follow the road walked (its mount's own stride); its sheet still loading, the hero is skipped like a foe.
     if (steed) {
-      const c = riderClip(p.spec.sheet!.key, steed, 'move');
-      fr = byRoad ? frameByDistance(w.x, c.px, k) : frameByTime(now, c.ms, k);
+      const c = riderClip(p.spec.sheet!.key, steed, carried ? 'idle' : 'move');
+      fr = byRoad && !carried ? frameByDistance(w.x, c.px, k) : frameByTime(now, c.ms, k);
     }
-    const ride = steed ? riderSheetSprite(p.spec.sheet!.key, steed, 'move', fr, { tint, lit, left: backward }) : null;
+    const ride = steed ? riderSheetSprite(p.spec.sheet!.key, steed, carried ? 'idle' : 'move', fr, { tint, lit, left: backward }) : null;
     if (steed && !ride) return;
+    // A swimmer's body sinks to the water's surface (it has no shadow: the water is over it).
+    const swimSprite = pose === 'swim' && !form ? actorSprite(p.spec, 'swim', fr) : null;
+    const dive = swimSprite ? swimFeet(swimSprite, feet, w.swim) : feet;
     list.push({
       feet,
       draw: () => {
         if (form && !foeBox(form)) return;
-        shadow(g, x, feet, form ? foeShadow(form) : ride ? Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))) : 12);
+        if (!swimSprite) shadow(g, x, feet, form ? foeShadow(form) : ride ? Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))) : 12);
         if (hidden) g.globalAlpha = HIDDEN_ALPHA;
         // Fade's and Shadowform's are the same see-through, and a blow does not end them.
         if (veil) g.globalAlpha = Math.min(g.globalAlpha, veil.alpha);
         if (form) drawFoe(g, form, FORM_POSE[pose] ?? 'idle', pose === 'lying' ? formDeadFrame(form, act) : fr, x, feet, { tint, right: act ? !act.left : !backward, lit });
         else if (ride) g.drawImage(ride.c, Math.round(x - ride.ax), Math.round(feet - ride.ay));
-        else drawActor(g, p.spec, pose, fr, x, feet, { tint, lit, left: act ? !!act.left : backward });
+        else drawActor(g, p.spec, pose, fr, x, dive, { tint, lit, left: act ? !!act.left : backward });
         g.globalAlpha = 1;
         if (m.me) achSparkle(g, x, feet, v.achFx);
       },
     });
     if (named) {
-      const top = beastWalk && form ? petTop(form, feet, lying) : lying ? poseTop(p.spec, 'lying', feet) : form ? formTop(form, feet) : ride ? feet - ride.ay - 2 : poseTop(p.spec, sitting ? pose : 'idle', feet);
+      const top = swimSprite ? dive - swimSprite.ay + bodyRows(swimSprite)[0] - 4 : beastWalk && form ? petTop(form, feet, lying) : lying ? poseTop(p.spec, 'lying', feet) : form ? formTop(form, feet) : ride ? feet - ride.ay - 2 : poseTop(p.spec, sitting ? pose : 'idle', feet);
       plates.push({
         key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x, y: top,
         me: !!m.me, tag: act?.tint === 'grey' ? 'AFK' : undefined, frame: frameOf(m, game.group), ...guildPlate(game, m),
@@ -884,6 +901,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // What the spells' effects lay on the ground goes behind the bodies, the rest over them (render/fx-director.ts).
   v.fx.draw(g, 'back');
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
+  // The band of water over the swimmers and the ground (render/road-water.ts).
+  drawWater(g, w.swim, now);
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');
   drawEvent(g, game, w, now, named ? plates : [], v.fx);

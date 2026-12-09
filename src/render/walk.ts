@@ -2,7 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
-import { approachK, ghostRoadMs, ghostRunMs, heroGhost, objectiveEvent, walkHome, walkSkipped, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { approachK, ghostRoadMs, ghostRunMs, heroGhost, heroRide, heroSeg, objectiveEvent, walkHome, walkSkipped, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
 import { lyingFrame, type ActorSpec } from './actor.ts';
@@ -121,6 +121,10 @@ export interface WalkView {
   stop: number | null;
   /** The visitor of the event under way, or the one the walk leads to (a quest giver, the ender, a stranger): where they stand on the ground (`gx`, their middle in the road's coordinates), placed on the road ahead (render/events.ts trackVisit). */
   visit: Visit | null;
+  /** How far into the water the group is, 0 (on land) to 1 (swimming): eased, so that it sinks in and climbs out rather than pops (`SWIM_EASE_MS`). */
+  swim: number;
+  /** The lift's car under the group: how present it is (0 to 1, eased), how far it stands over its lowest stop on the ground (px, 0 or negative: up) and whether it was going down. */
+  lift: { k: number; dy: number; down: boolean };
 }
 
 /** Who comes to the group: a quest giver (their offer too), a quest's ender (who walks onto the road, or comes up to the turn-in), a stranger. */
@@ -142,7 +146,15 @@ export type Visit = Sighted & {
   pad: number | null;
 };
 
-export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null });
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, lift: { k: 0, dy: 0, down: false } });
+
+/** The group sinks into the water and climbs out of it in this many game ms; the lift's car fades in and out in `LIFT_EASE_MS`. */
+export const SWIM_EASE_MS = 220;
+export const LIFT_EASE_MS = 260;
+/** How far a lift's ride lifts the car over its lowest stop, which rests on the ground (px): up from it, or down to it. */
+export const RIDE_PX = 20;
+
+const toward = (v: number, to: number, step: number): number => (v < to ? Math.min(to, v + step) : Math.max(to, v - step));
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
@@ -162,6 +174,17 @@ export function ghostBackPx(g: Game): number {
  */
 const visitor = (ev: ZoneEvent | null) => !!ev && (ev.kind === 'quest' || ev.kind === 'adventurer' || ev.kind === 'deliver');
 
+/**
+ * The road's pace between two steps, as a share of ROAD_SPEED (the walk on foot): the mount's or the road spell's `roadK`; in the water the swim's (the group is on foot and
+ * swims at Classic's 4.72 yards a second whatever it rides: sim/mount.ts), the scenery slower than the run; on a lift's car nothing (the car carries the group, the road stands).
+ */
+export function waitK(g: Game): number {
+  const seg = heroSeg(g);
+  if (seg === 'water') return Z.walk.swimYps / P.runYps;
+  if (seg === 'ride' && heroRide(g)) return 0;
+  return roadK(g);
+}
+
 /** How fast the road should go by now. */
 export function targetSpeed(g: Game, w: WalkView): number {
   if (g.mode !== 'zone') return 0;
@@ -172,7 +195,7 @@ export function targetSpeed(g: Game, w: WalkView): number {
     // flight to another zone stands still: the hearthstone is cast on the spot, and the walk into the new zone is
     // drawn from game time (render/zone-scene.ts), like the walk back from the inn.
     case 'wait':
-      return ROAD_SPEED * roadK(g);
+      return ROAD_SPEED * waitK(g);
     case 'come':
       // (A stealthed rogue walks up slower: posture.ts approachK.)
       return w.pull && z.mobX > HALT_X ? ROAD_SPEED * approachK(g) : 0;
@@ -225,13 +248,21 @@ export function stepWalk(w: WalkView, g: Game): void {
     w.fight = z.fight;
     w.pull = w.v > ROAD_SPEED / 2 || w.looted;
   }
+  // The water and the lift under the group (the sim's stretch of the path now): the views ease into them.
+  const seg = g.mode === 'zone' ? heroSeg(g) : null;
+  w.swim = toward(w.swim, seg === 'water' ? 1 : 0, dt / SWIM_EASE_MS);
+  const ride = g.mode === 'zone' ? heroRide(g) : null;
+  if (ride) {
+    const s = ride.p * ride.p * (3 - 2 * ride.p);
+    w.lift = { k: toward(w.lift.k, 1, dt / LIFT_EASE_MS), dy: -RIDE_PX * (ride.down ? 1 - s : s), down: ride.down };
+  } else w.lift = { k: toward(w.lift.k, 0, dt / LIFT_EASE_MS), dy: toward(w.lift.dy, 0, (RIDE_PX * dt) / (2 * LIFT_EASE_MS)), down: w.lift.down };
   let target = targetSpeed(g, w);
   // Up to a node to gather, the group stops by it: the walk slows down to stand there, or goes on into the cast while
   // the road there is longer than the sim's walk.
   const stop = g.mode === 'zone' ? w.stop : null;
   if (stop !== null) {
     const left = stop - w.x;
-    target = left > STOP_PX ? Math.min(Math.max(target, ROAD_SPEED * roadK(g)), left / EASE_MS) : 0;
+    target = left > STOP_PX ? Math.min(Math.max(target, ROAD_SPEED * waitK(g)), left / EASE_MS) : 0;
   }
   // Just done looting, the group sets off at once toward the next step (the walk before it was skipped): no easing in.
   if (w.looted && (z.phase === 'come' || z.phase === 'event') && target > w.v) w.v = target;

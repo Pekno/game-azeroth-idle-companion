@@ -46,6 +46,7 @@ const EXPECTED = [
   'heroAt',
   'heroGhost',
   'heroNow',
+  'heroRide',
   'heroSeg',
   'homeFull',
   'homeMs',
