@@ -110,5 +110,9 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
       title: 'Fabrication (T)',
       body: 'Choisis une recette et fabrique-la ; les matériaux viennent des gisements et des plantes de la route.',
     },
+    'hint.wPet': {
+      title: 'Familier',
+      body: 'Apprivoise une bête de la zone et gère tes familiers. Rouvre cette fenêtre d’un clic sur le cadre du familier.',
+    },
   };
 }

@@ -8,12 +8,12 @@ import { tipModalOpen } from './tip-modal.ts';
 import type { App, WinId } from './types.ts';
 
 /*
- * The tutorial tips' window hints (issue #161): the first time one of 8 windows opens, a small bubble sits beside it, outside its frame,
+ * The tutorial tips' window hints (issue #161): the first time one of 9 windows opens, a small bubble sits beside it, outside its frame,
  * and points at one control. It never pauses anything, stays until « Compris », a click on it or the window closing, and each of those
  * marks it seen. The text is in ui/tip-text.ts. A missing anchor skips the hint, with no error.
  */
 
-export type HintWin = 'wSpell' | 'wGuild' | 'wTalent' | 'wLfg' | 'wAdv' | 'wQuest' | 'wMap' | 'wTrade';
+export type HintWin = 'wSpell' | 'wGuild' | 'wTalent' | 'wLfg' | 'wAdv' | 'wQuest' | 'wMap' | 'wTrade' | 'wPet';
 
 /** The control each window's hint points at (a CSS selector inside the window). */
 export const HINTS: Record<HintWin, { anchor: string }> = {
@@ -25,6 +25,7 @@ export const HINTS: Record<HintWin, { anchor: string }> = {
   wQuest: { anchor: '.qr' },
   wMap: { anchor: '.mz' },
   wTrade: { anchor: '.trow[data-tsel]' },
+  wPet: { anchor: '.trow[data-psel]' },
 };
 
 /** The bubble's width and its gap to the window's frame, in screen pixels. */
