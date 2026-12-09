@@ -1,7 +1,7 @@
 import type { Art } from '../assets/index.ts';
 import type { CreatureDef } from '../content/types.ts';
 import { CONFIG } from '../sim/config.ts';
-import { familyOf, heroBeast, tameBlock, zoneTameables } from '../sim/hunter-pet.ts';
+import { familyOf, heldFamilies, heroBeast, tameBlock, zoneTameables } from '../sim/hunter-pet.ts';
 import { frameClose, frameTitle, ringImg, scrollPart, wellButton } from './frame.ts';
 import { at, esc, frameImg } from './kit.ts';
 import { foePortrait } from '../render/monsters.ts';
@@ -55,11 +55,12 @@ function listHTML(app: App, list: CreatureDef[], sel: string): string {
   const active = hb ? g.content.creatures[hb.creature] : undefined;
   const activeFam = hb ? familyOf(g.content, hb.creature) : undefined;
   const st = g.player.stable;
+  const held = heldFamilies(g);
   const slot = (i: number) => {
-    const held = st.pets[i];
+    const kept = st.pets[i];
     if (i >= st.slots) return `<div class="prow pslot"><span class="pn">Emplacement verrouillé</span></div>`;
-    const c = held ? g.content.creatures[held.creature] : undefined;
-    return `<div class="prow pslot"><span class="pn"${c ? ` data-stip="${esc(c.name)}"` : ''}>${c ? `${esc(familyOf(g.content, c.id)?.fr ?? '')} · ${esc(c.name)} (${held.level})` : 'Emplacement libre'}</span></div>`;
+    const c = kept ? g.content.creatures[kept.creature] : undefined;
+    return `<div class="prow pslot"><span class="pn"${c ? ` data-stip="${esc(c.name)}"` : ''}>${c ? `${esc(familyOf(g.content, c.id)?.fr ?? '')} · ${esc(c.name)} (${kept!.level})` : 'Emplacement libre'}</span></div>`;
   };
   let h = `<div class="psec">Actif</div>`;
   h += active
@@ -73,7 +74,7 @@ function listHTML(app: App, list: CreatureDef[], sel: string): string {
     const f = familyOf(g.content, c.id);
     if (c.tame!.family !== fam) {
       fam = c.tame!.family;
-      const fresh = f && f.id !== activeFam?.id;
+      const fresh = !held.has(c.tame!.family);
       h += `<div class="pfam">${esc(f?.fr ?? '')}${fresh ? ' <i class="pnew">Nouvelle famille ici</i>' : ''}</div>`;
     }
     h += `<button class="trow prow${sel === c.id ? ' on' : ''}" data-psel="${c.id}" data-stip="${esc(c.name)}"><span class="pn">${esc(c.name)}</span><span class="pc">${levels(g, c)}</span></button>`;

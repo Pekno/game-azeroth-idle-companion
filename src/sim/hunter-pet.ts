@@ -123,13 +123,24 @@ export function finishTame(g: Game, creature: string): void {
   g.touch('party', 'hud', 'save');
 }
 
-/** The zone offers a family that is not the hero's active pet's (the pet frame's dot and the window's « Nouvelle famille ici »). */
+/** The families the hero keeps: the active pet's and each stabled pet's (`tame.family` ids). */
+export function heldFamilies(g: Game): Set<number> {
+  const held = new Set<number>();
+  const have = heroBeast(g);
+  const ids = [have?.creature, ...g.player.stable.pets.map((s) => s?.creature)];
+  for (const id of ids) {
+    const f = id ? g.content.creatures[id]?.tame?.family : undefined;
+    if (f !== undefined) held.add(f);
+  }
+  return held;
+}
+
+/** The zone offers a family the hero neither has active nor stabled (the pet frame's dot and the window's « Nouvelle famille ici »). */
 export function newFamilyHere(g: Game): boolean {
   const p = g.player;
   if (p.cls !== 'Chasseur' || p.level < CONFIG.pet.level || g.mode !== 'zone') return false;
-  const have = heroBeast(g);
-  const active = have ? g.content.creatures[have.creature]?.tame?.family : undefined;
-  return zoneTameables(g.content, p.zone, p.level).some((c) => c.tame!.family !== active);
+  const held = heldFamilies(g);
+  return zoneTameables(g.content, p.zone, p.level).some((c) => !held.has(c.tame!.family));
 }
 
 /**
