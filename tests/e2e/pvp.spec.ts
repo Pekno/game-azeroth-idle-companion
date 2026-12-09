@@ -21,7 +21,7 @@ test('PvP on the road: the pin pulses in the Horde’s red, the fight, the honor
     const k = z.outing + 2;
     z.track.splice(k, 0, { kind: 'pvp', pvp: [
       { name: 'Grumak', race: 'orc', cls: 'Guerrier', gender: 'm', role: 'dps', level: 15, gs: 0.05 },
-      { name: 'Zogra', race: 'orc', cls: 'Chasseur', gender: 'f', role: 'dps', level: 14, gs: 0.05 },
+      { name: 'Zogra', race: 'orc', cls: 'Chasseur', gender: 'f', role: 'dps', level: 12, gs: 0.05 },
     ] });
     g.touch('tracker');
   });

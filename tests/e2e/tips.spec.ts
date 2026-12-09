@@ -176,7 +176,7 @@ test('the spellbook’s and the guild’s hints: beside the window, never pausin
   expect(errors).toEqual([]);
 });
 
-test('Aide › Conseils: 18 tips in three groups, the switch stops hints, the reset brings them back', async ({ page }) => {
+test('Aide › Conseils: 19 tips in three groups, the switch stops hints, the reset brings them back', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await boot(page, { 'groupe-aleatoire-v4': heroSave() }, Q);
@@ -187,9 +187,9 @@ test('Aide › Conseils: 18 tips in three groups, the switch stops hints, the re
   await expect(help).toBeVisible();
   await help.locator('[data-hsel]').last().click();
   await expect(help.locator('.hdet .qt')).toHaveText('Conseils');
-  await expect(help.locator('.hdet .tipi')).toHaveCount(18);
+  await expect(help.locator('.hdet .tipi')).toHaveCount(19);
   await expect(help.locator('.hdet .qhd')).toHaveText(['Au moment clé', 'Dans le fil de discussion', 'Dans les fenêtres']);
-  await expect(help.locator('.hdet .tipun')).toHaveCount(18);
+  await expect(help.locator('.hdet .tipun')).toHaveCount(19);
   await page.screenshot({ path: `${SHOTS}/tips-help.png` });
   // Switched off: the spellbook opens with no hint.
   await help.locator('#tipsOn').click();

@@ -7,7 +7,7 @@ Instead, **the first time something happens, one tip says what it is and where t
 The tips are the UI's alone: no sim event, no journal entry, no config number (their timings are in `ui/tips-model.ts`).
 The ids, the sanitizer and what a returning roster proves are in `save/sanitize/tips.ts`; the scheduler is pure (`ui/tips-model.ts`); the texts are `ui/tip-text.ts` (French, no digit typed: figures come from `CONFIG` and the world).
 
-## The three kinds (18 tips)
+## The three kinds (19 tips)
 
 | Kind | Ids | How it shows | Pauses the game |
 |---|---|---|---|
