@@ -55,7 +55,7 @@ interface PathNode {
 const round = (n: number): number => Math.round(n);
 
 /** The 3-D length of the Catmull-Rom spline through the points between control `k` and `k + 1` (the ends mirrored), as the core's own splines are. */
-function splineLength(p: readonly number[][], k: number): number {
+export function splineLength(p: readonly number[][], k: number): number {
   const at = (j: number): number[] => (j < 0 ? p[0].map((v, d) => 2 * v - p[1][d]) : j >= p.length ? p[p.length - 1].map((v, d) => 2 * v - p[p.length - 2][d]) : p[j]);
   const [p0, p1, p2, p3] = [at(k - 1), at(k), at(k + 1), at(k + 2)];
   const STEPS = 64;
@@ -285,4 +285,11 @@ export function planTransports(input: TransportsInput): { transports: TransportD
     );
   }
   return { transports: out, report: { summary } };
+}
+
+/** The length in yards of the Catmull-Rom spline through the points `from` to `to` inclusive of a path (the points before and after them are its control points, the path's own ends mirrored): the core's spline for a path of nodes. */
+export function splineLengthBetween(points: readonly number[][], from: number, to: number): number {
+  let len = 0;
+  for (let k = from; k < to; k++) len += splineLength(points, k);
+  return len;
 }

@@ -165,6 +165,12 @@ if (cmd === 'inspect') {
     written.push(posix.join(diag, 'quest-places.txt'), posix.join(diag, 'quest-places-missing.txt'));
     console.log(report.places.summary.join('\n'));
   }
+  // The flight network: the nodes and lines kept, what was left out, the components of each side.
+  if (report.flights) {
+    writeFileSync(posix.join(diag, 'flights.txt'), `${report.flights.join('\n')}\n`);
+    written.push(posix.join(diag, 'flights.txt'));
+    console.log(report.flights.join('\n'));
+  }
   // The boats and zeppelins: what was kept, the docks, the times and what was left out.
   if (report.transports) {
     writeFileSync(posix.join(diag, 'transports.txt'), `${report.transports.join('\n')}\n`);

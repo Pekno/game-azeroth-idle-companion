@@ -116,6 +116,8 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     places: { uiMapAssignments: csv('UiMapAssignment.csv'), areaTriggers: csv('AreaTrigger.csv') },
     // The transports' paths (transports.ts).
     transportPaths: csv('TaxiPathNode.csv'),
+    // The flight lines (flights.ts).
+    taxiPaths: csv('TaxiPath.csv'),
   };
   const options: BuildOptions = {
     // The written boss lists, one JSON file per instance; --lenient-bosses reports what fails instead of stopping.
