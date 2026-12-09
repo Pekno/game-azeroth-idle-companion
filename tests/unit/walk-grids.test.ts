@@ -346,9 +346,55 @@ describe('every place the walks go to', () => {
  * and bridges were put on the grid, #302, and the models the islands' evidence named: 22 with the first decks, 50 before): 6 quest spots (an upper floor, the inside of a building whose floor is a hole in the terrain) and 7 services
  * (Brill's innkeepers and vendors, indoors).
  * 2026-12-09, #312: 9 once the M2 doodads' floors (the bridges' planks, the boardwalks, the stairs) were put on the grid too: Dun Morogh's two spots and Tirisfal's seven.
+ * 2026-12-09, #318: 7 once Anvilmar's two spots stood on land (its placement is on the list of the places' proof): the Undercity's, below Tirisfal, stay (its floors are another level).
  * Each walks a straight stub of its real distance from the nearest land. A new import or grid that moves it moves this number on purpose.
  */
-const EXCEPTIONS = 9;
+const EXCEPTIONS = 7;
+
+describe('Booty Bay is joined to the road by land (#318)', () => {
+  /** The cells a flood fill over dry land (land and decks, the water a wall, 8 neighbours with no corner cut) from `from` reaches. */
+  const dryFlood = (g: WalkGrid, from: number): Set<number> => {
+    const dry = (k: number): boolean => bit(g.pass, k) === 1 && bit(g.water, k) === 0;
+    const seen = new Set<number>([from]);
+    const stack = [from];
+    while (stack.length) {
+      const k = stack.pop()!;
+      const r = Math.floor(k / g.cols);
+      const c = k - r * g.cols;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr;
+        const cc = c + dc;
+        if ((!dr && !dc) || rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols) continue;
+        const nk = rr * g.cols + cc;
+        if (seen.has(nk) || !dry(nk) || (dr && dc && (!dry(r * g.cols + cc) || !dry(rr * g.cols + c)))) continue;
+        seen.add(nk);
+        stack.push(nk);
+      }
+    }
+    return seen;
+  };
+  const z = CONTENT.zones.find((q) => q.id === 'zone:33') as ZoneDef;
+  const g = GRIDS['zone:33'];
+  const cellOfAt = (p: number[]): number => {
+    const [r, c] = cellAt(g, p as Pt);
+    return r * g.cols + c;
+  };
+
+  it('the inn, both flight masters and the vendors stand on dry land the Grom’gol flight master reaches on foot, no water crossed', () => {
+    const land = dryFlood(g, cellOfAt(z.places!.flights!.find((f) => f.name === 'Thysta')!.at));
+    const town = [...z.places!.inns!, ...z.places!.flights!.filter((f) => f.name !== 'Thysta'), ...z.places!.vendors!.filter((v) => ['Kelsey Yance', 'Nixxrax Fillamug', 'Wigcik'].includes(v.name))];
+    expect(town.map((p) => p.name).sort()).toEqual(['Gringer', 'Gyll', 'Innkeeper Skindle', 'Innkeeper Thulbek', 'Kelsey Yance', 'Nixxrax Fillamug', 'Wigcik'].sort());
+    for (const p of town) expect(land.has(cellOfAt(p.at)), p.name).toBe(true);
+  });
+
+  it('the walk from the inn to Grom’gol swims under 150 yards (466 before the town’s floors), and to the flight master next door none', () => {
+    const inn = z.places!.inns!.find((i) => i.name === 'Innkeeper Skindle')!.at as Pt;
+    const grom = z.places!.flights!.find((f) => f.name === 'Thysta')!.at as Pt;
+    expect(routeBetween(fake('zone:33'), inn, grom)!.waterYd).toBeLessThan(150);
+    const gringer = z.places!.flights!.find((f) => f.name === 'Gringer')!.at as Pt;
+    expect(routeBetween(fake('zone:33'), inn, gringer)!.waterYd).toBe(0);
+  });
+});
 
 describe('a leg of the outing', () => {
   const hero = (seed: number): Game => {

@@ -44,6 +44,17 @@ export function isDeck(file: string): boolean {
   return /(dungeon\/md_(hive|ogremound|stratholme_plaguewood_tunnel)\/|kalimdor\/thunderbluff\/|dungeon\/kl_diremaul\/kl_diremaul\.wmo|dungeon\/az_blackrock\/blackrock\.wmo)/.test(f);
 }
 
+/**
+ * The placements the places prove are ground (issue #318, tools/walk-grids/ground-wmos.json): a town, a dock or a building whose floors a place of the zone (an
+ * inn, a flight master, a vendor, a quest giver or ender) stands on, at the height of its spawn in the dump, while the terrain there is water, blocked, or a pocket
+ * of land the road does not reach. `{ "<the placement's uid>": { file, why } }`: one placement, never every copy of the model (the same house stands in a dozen
+ * villages); `why` is the evidence for the reader, the build reads the keys.
+ */
+export const GROUND_PLACEMENTS: Record<string, { file: string; why: string }> = JSON.parse(readFileSync(new URL('./ground-wmos.json', import.meta.url), 'utf8'));
+
+/** Whether a placement's floors are put on the grid: its model is a deck (`isDeck`), or the places prove this very placement is ground. */
+export const isDeckPlacement = (p: Placement): boolean => isDeck(p.file) || String(p.uid) in GROUND_PLACEMENTS;
+
 /** The file name a WMO's triangles are kept under. */
 export const walkableName = (file: string): string => file.toLowerCase().replace(/^world\/wmo\//, '').replace(/[^a-z0-9]+/g, '_').replace(/_wmo$/, '') + '.json';
 
@@ -128,14 +139,14 @@ export function rasterize(t: Tri, x0: number, y0: number, rows: number, cols: nu
   }
 }
 
-/** The world triangles of every deck placed on a map (those whose floors were fetched: a missing one is an error, `export` fetches it). */
-export function deckTris(dir: string, map: string): Tri[] {
+/** The world triangles of every deck placed on a map (those whose floors were fetched: a missing one is an error, `export` fetches it); `ground` false leaves out the placements the places prove (the build `towns` reads). */
+export function deckTris(dir: string, map: string, ground = true): Tri[] {
   const out: Tri[] = [];
   for (const p of readPlacements(dir)?.[map] ?? []) {
-    if (!isDeck(p.file)) continue;
+    if (!(ground ? isDeckPlacement(p) : isDeck(p.file))) continue;
     const w = readWalkable(dir, p.file.toLowerCase());
     if (!w) throw new Error(`${p.file}: its floors were not fetched (npm run walk-grids -- export)`);
-    out.push(...worldTris(p, w));
+    for (const t of worldTris(p, w)) out.push(t);
   }
   return out;
 }
