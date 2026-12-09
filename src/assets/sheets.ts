@@ -9,7 +9,8 @@ import { NPC_KEY_RE } from './npc-sheets.ts';
  * scene changes), and a game object per GameObjectDisplayInfo id (`<display>`: the road chest, loaded at boot with the
  * steeds), and a game person per role × race × gender (`<role>.<race>.<g>`, npc-sheets.ts: the Town's people, the
  * quest giver, the escortee, loaded at boot like the heroes) and a Town piece per style x piece (`<style>.<piece>`: a
- * building or a prop of the street, one still, loaded at boot, its size and marks in town.json) and a glue scene per name (`mainmenu`,
+ * building or a prop of the street, one still, loaded at boot, its size and marks in town.json) and a transport per display id (`<display>`: the
+ * boat's and the zeppelin's side-on pictures, loaded at boot, kind → display, size and marks in transports.json) and a glue scene per name (`mainmenu`,
  * `ui_<race>`: the login's and the character select's 320x200 backdrops, their marks and the race map in glues.json). main.ts and the workshop hand the registry their URLs (sheet-urls.ts); render/sheet.ts slices them.
  * Strict like the client's pictures: an unknown key, a name that is not a key or a load that failed is an error. A
  * creature's or a rider's sheet still loading is not: `monsterSheet` and `riderSheet` answer null and the scene waits a frame.
@@ -25,7 +26,7 @@ export const GLUE_KEY_RE = /^(mainmenu|ui_[a-z]+)$/;
 export const FLORA_KEY_RE = /^[a-z]+\.[a-z][a-z0-9_]*$/;
 export const FLORA_SET_RE = /^[a-z]+$/;
 
-export type SheetKind = 'hero' | 'monster' | 'steed' | 'rider' | 'object' | 'node' | 'npc' | 'town';
+export type SheetKind = 'hero' | 'monster' | 'steed' | 'rider' | 'object' | 'node' | 'npc' | 'town' | 'transport';
 
 interface Entry {
   url: string;
@@ -46,6 +47,7 @@ const objects = new Map<number, Entry>();
 const nodes = new Map<number, Entry>();
 const npcs = new Map<string, Entry>();
 const towns = new Map<string, Entry>();
+const transports = new Map<number, Entry>();
 const floras = new Map<string, Entry>();
 const glues = new Map<string, Entry>();
 /** The displays and rider keys the scene wants now: what a finished load keeps. */
@@ -64,10 +66,11 @@ export const heroSheetKey = (race: string, cls: string, gender: Gender): string 
 export const riderSheetKey = (heroKey: string, display: number): string => `${heroKey}.${display}`;
 
 /** Registers the files (path → URL, as the globs of sheet-urls.ts give them). Throws on a name that is no key. */
-export function initSheets(urls: { heroes: Record<string, string>; monsters: Record<string, string>; steeds?: Record<string, string>; riders?: Record<string, string>; objects?: Record<string, string>; nodes?: Record<string, string>; npcs?: Record<string, string>; town?: Record<string, string>; flora?: Record<string, string>; glues?: Record<string, string> }): void {
+export function initSheets(urls: { heroes: Record<string, string>; monsters: Record<string, string>; steeds?: Record<string, string>; riders?: Record<string, string>; objects?: Record<string, string>; nodes?: Record<string, string>; npcs?: Record<string, string>; town?: Record<string, string>; transports?: Record<string, string>; flora?: Record<string, string>; glues?: Record<string, string> }): void {
   objects.clear();
   glues.clear();
   towns.clear();
+  transports.clear();
   floras.clear();
   nodes.clear();
   npcs.clear();
@@ -111,6 +114,11 @@ export function initSheets(urls: { heroes: Record<string, string>; monsters: Rec
     const key = stem(path);
     if (!TOWN_KEY_RE.test(key)) throw new Error(`town sheet ${path}: the name is not <style>.<piece>`);
     towns.set(key, entry(url));
+  }
+  for (const [path, url] of Object.entries(urls.transports ?? {})) {
+    const key = stem(path);
+    if (!/^\d+$/.test(key)) throw new Error(`transport sheet ${path}: the name is not a display id`);
+    transports.set(Number(key), entry(url));
   }
   for (const [path, url] of Object.entries(urls.glues ?? {})) {
     const key = stem(path);
@@ -230,6 +238,12 @@ export async function loadTownSheets(): Promise<void> {
   await Promise.all([...towns].map(([k, e]) => fetchImage(e, `town sheet ${k}`)));
 }
 
+/** Loads every transport picture (the boats' and the zeppelins'). */
+export async function loadTransportSheets(): Promise<void> {
+  if (!transports.size) throw new Error('no transport sheet registered (initSheets)');
+  await Promise.all([...transports].map(([d, e]) => fetchImage(e, `transport sheet ${d}`)));
+}
+
 function riderEntry(key: string): Entry {
   const e = riders.get(key);
   if (!e) throw new Error(`no baked sheet for the rider ${key} (npm run bake:export)`);
@@ -317,6 +331,15 @@ export function townSheet(key: string): HTMLImageElement {
   return e.img;
 }
 
+/** A transport's picture (loaded at boot), by the display its entries wear (`transportDisplay(kind)`). Throws when the display is unknown, its load failed or it was not loaded. */
+export function transportSheet(display: number): HTMLImageElement {
+  const e = transports.get(display);
+  if (!e) throw new Error(`no baked picture for the transport ${display} (npm run bake:export -- --transports && npm run bake:models -- --transports)`);
+  if (e.state === 'failed') throw new Error(`transport sheet ${display} failed to load`);
+  if (!e.img) throw new Error(`transport sheet ${display} is not loaded (loadTransportSheets)`);
+  return e.img;
+}
+
 /** A glue scene's backdrop, 320x200 (loaded at boot). Throws when the scene is unknown, its load failed or it was not loaded. */
 export function glueSheet(scene: string): HTMLImageElement {
   const e = glues.get(scene);
@@ -349,7 +372,7 @@ export function floraSheet(key: string): HTMLImageElement {
 
 /** How many sheets are loading (the e2e waits for 0). */
 export const sheetsLoading = (): number =>
-  [...heroes.values(), ...monsters.values(), ...steeds.values(), ...riders.values(), ...objects.values(), ...nodes.values(), ...npcs.values(), ...towns.values(), ...floras.values(), ...glues.values()].filter((e) => e.state === 'loading').length;
+  [...heroes.values(), ...monsters.values(), ...steeds.values(), ...riders.values(), ...objects.values(), ...nodes.values(), ...npcs.values(), ...towns.values(), ...transports.values(), ...floras.values(), ...glues.values()].filter((e) => e.state === 'loading').length;
 
 /** The workshop's reload: the sheet read again from the disk, in place of the one held. */
 export function replaceSheet(kind: SheetKind, key: string | number, img: HTMLImageElement): void {
@@ -382,7 +405,7 @@ export function replaceSheet(kind: SheetKind, key: string | number, img: HTMLIma
       return;
     }
     const d = Number(key);
-    const map = kind === 'steed' ? steeds : kind === 'object' ? objects : nodes;
+    const map = kind === 'steed' ? steeds : kind === 'object' ? objects : kind === 'transport' ? transports : nodes;
     const e = map.get(d) ?? entry(img.src);
     Object.assign(e, { img, state: 'ready', done: Promise.resolve(), url: img.src, tok: null });
     map.set(d, e);
@@ -401,6 +424,7 @@ export const registeredObjectSheets = (): number[] => [...objects.keys()].sort((
 export const registeredNodeSheets = (): number[] => [...nodes.keys()].sort((a, b) => a - b);
 export const registeredNpcSheets = (): string[] => [...npcs.keys()].sort();
 export const registeredTownSheets = (): string[] => [...towns.keys()].sort();
+export const registeredTransportSheets = (): number[] => [...transports.keys()].sort((a, b) => a - b);
 export const registeredFloraSheets = (): string[] => [...floras.keys()].sort();
 export const registeredGlueSheets = (): string[] => [...glues.keys()].sort();
 
@@ -496,6 +520,61 @@ export function townInfo(key: string): TownInfo {
   if (!townInfos.size) throw new Error('no town info registered (initTownInfo)');
   const i = townInfos.get(key.normalize('NFC'));
   if (!i) throw new Error(`no town info for the piece ${key} (npm run bake:models -- --town --only ${key})`);
+  return i;
+}
+
+/*
+ * The transports' pictures (src/assets/sheets/transports.json, written by `bake:models -- --transports` from tools/bake-models/transports.json,
+ * issue #307): `kinds` says which display a world transport's `kind` (`ship`, `zeppelin`) wears, and `sheets` has, for each display, the picture's size,
+ * the x of the model's origin (`ax`), the y of its lowest row (`ground`: a ship's keel), the model's length in yards (`yards`) and its marks, in the
+ * picture's own px: `deck` [x0, x1, y] is the floor passengers stand on (its span, the y of its line: stand a hero's feet there) and `waterline` the y of
+ * the sea's surface on a ship's hull (a zeppelin flies, it has none). Both models face right, the way the heroes run.
+ */
+export interface TransportInfo {
+  w: number;
+  h: number;
+  ax: number;
+  ground: number;
+  yards: number;
+  marks: { deck: readonly [x0: number, x1: number, y: number]; waterline?: number };
+}
+
+let transportKinds = new Map<string, number>();
+let transportInfos = new Map<number, TransportInfo>();
+
+/** Registers the transports file's content. Throws on a malformed entry. */
+export function initTransportInfo(json: unknown): void {
+  const j = json as { kinds?: Record<string, number>; sheets?: Record<string, TransportInfo> } | null;
+  if (!j || typeof j !== 'object' || !j.kinds || !j.sheets) throw new Error('transport info: not { kinds, sheets }');
+  const infos = new Map<number, TransportInfo>();
+  for (const [key, i] of Object.entries(j.sheets)) {
+    if (!/^\d+$/.test(key)) throw new Error(`transport info ${key}: the key is not a display id`);
+    if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || !isNums(i.marks.deck, 3)) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
+    if (i.marks.waterline !== undefined && !Number.isFinite(i.marks.waterline)) throw new Error(`transport info ${key}: waterline is not a number`);
+    infos.set(Number(key), i);
+  }
+  const kinds = new Map<string, number>();
+  for (const [kind, d] of Object.entries(j.kinds)) {
+    if (!infos.has(d)) throw new Error(`transport info: the kind ${kind} wears the display ${d}, which has no entry`);
+    kinds.set(kind, d);
+  }
+  transportInfos = infos;
+  transportKinds = kinds;
+}
+
+/** The display a world transport of this kind (`TransportDef.kind`) wears. Throws when the kind is unknown. */
+export function transportDisplay(kind: string): number {
+  if (!transportKinds.size) throw new Error('no transport info registered (initTransportInfo)');
+  const d = transportKinds.get(kind);
+  if (d === undefined) throw new Error(`no transport display for the kind ${kind} (tools/bake-models/transports.json)`);
+  return d;
+}
+
+/** A transport picture's size and marks. Throws when the info was not loaded or has nothing for that display. */
+export function transportInfo(display: number): TransportInfo {
+  if (!transportInfos.size) throw new Error('no transport info registered (initTransportInfo)');
+  const i = transportInfos.get(display);
+  if (!i) throw new Error(`no transport info for the display ${display} (npm run bake:models -- --transports --only ${display})`);
   return i;
 }
 

@@ -7,6 +7,7 @@ import { BAKE_DIR, PICK, displayInfo, gltfIn, heldOf, HEROES_DIR, itemDir, listM
 import { floraEntries, floraModel, floraSetNames, floraTextureDir, floraTextures } from './flora.ts';
 import { glueEntries } from './glues.ts';
 import { townEntries } from './town.ts';
+import { transportEntries } from './transports.ts';
 import { exportCharacter, exportCreature, exportItem, exportM2, exportNpc, exportRaw, exportTexture, exportWmo, inspectInstance, readAttachments, readSequences, start, stop, type InstanceInspect } from './wowexport.ts';
 
 /*
@@ -30,6 +31,8 @@ import { exportCharacter, exportCreature, exportItem, exportM2, exportNpc, expor
  * steeds' riders baked with them), `--force` (export again),
  * `--town` (the Town's pieces of tools/bake-models/town.json instead of the models above: `--only <style>.<piece>|<style>`; a WMO
  * building with its doodads, an M2 prop, into local/client/town/<style>/<piece>/, nothing baked here),
+ * `--transports` (the boats' and zeppelins' WMOs of tools/bake-models/transports.json: `--only <displayId>`, each with its doodads into
+ * local/client/transports/<displayId>/, nothing baked here),
  * `--glues` (the login and character select scenes of tools/bake-models/glues.json, `--only <scene>`: each M2 into
  * local/client/glues-scenes/<scene>/, nothing baked here), `--flora` (the zones' vegetation of flora.json, likewise),
  * `--instances-inspect` (what each dungeon's and raid's map really places, into local/import/instances.json: nothing exported or baked; `--only <map id>,…`),
@@ -140,6 +143,28 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           } else if (e.def.m2) {
             console.log(`ok    ${e.key}  ${(await exportM2(e.def.m2, e.dir)).files.length} files  ${((Date.now() - t) / 1000).toFixed(1)} s`);
           } else throw new Error('neither a wmo nor an m2');
+        } catch (err) {
+          bad++;
+          console.log(`fail  ${e.key}  ${(err as Error).message}`);
+        }
+      }
+    } finally {
+      if (!flag('keep')) await stop();
+    }
+    process.exit(bad ? 1 : 0);
+  }
+  if (flag('transports')) {
+    // The transports' models of transports.json (`--only 3015`), each WMO with its doodads into local/client/transports/<displayId>/; the
+    // bake is `npm run bake:models -- --transports`.
+    const entries = transportEntries(only);
+    await start({ show: flag('show'), debug: flag('debug') });
+    let bad = 0;
+    try {
+      for (const e of entries) {
+        const t = Date.now();
+        try {
+          const r = await exportWmo(e.def.wmo, e.dir, e.def.doodadSet ?? 0);
+          console.log(`ok    ${e.key}  ${r.files.length} files, ${r.doodads} doodads (sets: ${r.sets.join(', ')})  ${((Date.now() - t) / 1000).toFixed(1)} s`);
         } catch (err) {
           bad++;
           console.log(`fail  ${e.key}  ${(err as Error).message}`);

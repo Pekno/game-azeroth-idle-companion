@@ -5,9 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { npcRaceIds, npcSheetKeys } from '../../src/assets/npc-sheets.ts';
 import { GZ, LW, STAGE_W } from '../../src/render/stage.ts';
 import { LANDMARK_MID } from '../../src/render/scene.ts';
-import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraInfo, glueSceneOf, heroSheetKey, initSheets, initGlueInfo, riderSheetKey, type GlueInfo, type TownInfo } from '../../src/assets/sheets.ts';
+import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraInfo, glueSceneOf, heroSheetKey, initSheets, initGlueInfo, initTransportInfo, riderSheetKey, transportDisplay, transportInfo, type GlueInfo, type TownInfo, type TransportInfo } from '../../src/assets/sheets.ts';
 import { glueInfoOf, type GlueScene } from '../../tools/bake-models/glues.ts';
 import { scaleMarks } from '../../tools/bake-models/town.ts';
+import { scaleTransportMarks } from '../../tools/bake-models/transports.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
 import { creatureLooks, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
@@ -696,5 +697,63 @@ describe('glue sheets', () => {
     expect(() => initGlueInfo({ races: { humain: 'ui_human' }, scenes: { ui_human: { w: 320, h: 200, marks: {} } } })).toThrow(/no hero point/);
     expect(() => initGlueInfo({ races: {}, scenes: { ui_human: { w: 320, h: 200, marks: { sky: [1, 2, 3] } } } })).toThrow(/mark sky/);
     initGlueInfo(sheet);
+  });
+});
+
+describe('transport sheets', () => {
+  const files = (existsSync(join(DIR, 'transports')) ? readdirSync(join(DIR, 'transports')) : []).filter((f) => f.endsWith('.png')).sort();
+  const sheet = JSON.parse(readFileSync(join(DIR, 'transports.json'), 'utf8')) as { kinds: Record<string, number>; sheets: Record<string, TransportInfo> };
+  const config = JSON.parse(readFileSync(join('tools', 'bake-models', 'transports.json'), 'utf8')) as { kinds: Record<string, number>; displays: Record<string, unknown> };
+
+  it('give every transport of the world a picture, by the display its kind wears (#307)', () => {
+    expect((CONTENT.transports ?? []).length).toBeGreaterThan(0);
+    initTransportInfo(sheet);
+    for (const t of CONTENT.transports ?? []) {
+      const display = transportDisplay(t.kind);
+      expect(files, `${t.id} (${t.kind}) wears ${display}`).toContain(`${display}.png`);
+      expect(transportInfo(display).w, t.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('are one indexed picture a display, and transports.json holds the config’s displays and kinds and no other', () => {
+    expect(sheet.kinds).toEqual(config.kinds);
+    expect(files.map((f) => f.replace('.png', ''))).toEqual(Object.keys(config.displays).sort((a, b) => Number(a) - Number(b)).map(String).sort());
+    expect(Object.keys(sheet.sheets).sort()).toEqual(Object.keys(config.displays).sort());
+    for (const f of files) {
+      const h = header(join(DIR, 'transports', f));
+      const i = sheet.sheets[f.replace('.png', '')];
+      expect([h.w, h.h], f).toEqual([i.w, i.h]);
+      expect(h.type, f).toBe(3);
+    }
+  });
+
+  it('fit a 504 px scene across and stand passengers on a deck inside the picture, the keel on the ground line', () => {
+    for (const [d, i] of Object.entries(sheet.sheets)) {
+      expect(i.w, d).toBeLessThanOrEqual(504);
+      const [x0, x1, y] = i.marks.deck;
+      expect(x0, d).toBeLessThan(x1);
+      expect(x0, d).toBeGreaterThanOrEqual(0);
+      expect(x1, d).toBeLessThan(i.w);
+      expect(y, d).toBeGreaterThan(0);
+      expect(y, d).toBeLessThan(i.ground);
+      expect(i.ax, d).toBeGreaterThan(0);
+      expect(i.ax, d).toBeLessThan(i.w);
+    }
+    // A ship has a sea to stand in, a zeppelin has none.
+    expect(sheet.sheets[sheet.kinds.ship].marks.waterline).toBeGreaterThan(sheet.sheets[sheet.kinds.ship].marks.deck[2]);
+    expect(sheet.sheets[sheet.kinds.zeppelin].marks.waterline).toBeUndefined();
+  });
+
+  it('scale the marks of the config like the picture, keeping the outline pixel', () => {
+    expect(scaleTransportMarks({ deck: [42, 743, 639], waterline: 711 }, 0.3)).toEqual({ deck: [13, 224, 192], waterline: 214 });
+    expect(scaleTransportMarks({ deck: [10, 20, 30] }, 1)).toEqual({ deck: [10, 20, 30] });
+  });
+
+  it('refuse a kind with no picture and a malformed entry', () => {
+    expect(() => initTransportInfo({ kinds: { ship: 1 }, sheets: {} })).toThrow(/no entry/);
+    expect(() => initTransportInfo({ kinds: {}, sheets: { 1: { w: 1, h: 1, ax: 0, ground: 0, yards: 1, marks: { deck: [1, 2] } } } })).toThrow(/not \{ w, h/);
+    initTransportInfo(sheet);
+    expect(() => transportDisplay('submarine')).toThrow(/no transport display/);
+    expect(() => transportInfo(1)).toThrow(/no transport info/);
   });
 });

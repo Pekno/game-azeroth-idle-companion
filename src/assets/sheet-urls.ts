@@ -11,6 +11,7 @@ export const NODE_SHEET_URLS = import.meta.glob('./sheets/nodes/*.png', { query:
 export const NPC_SHEET_URLS = import.meta.glob('./sheets/npcs/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 
 export const TOWN_SHEET_URLS = import.meta.glob('./sheets/town/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
+export const TRANSPORT_SHEET_URLS = import.meta.glob('./sheets/transports/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 export const GLUE_SHEET_URLS = import.meta.glob('./sheets/glues/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 export const FLORA_SHEET_URLS = import.meta.glob('./sheets/flora/*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 

@@ -16,6 +16,7 @@ import type { GlueJob, HeldJob, RiderJob, StillJob, StillShot } from './page.ts'
 import { downscaleTile, floorColorsOf, floraEntries, floraSetNames, floraTextureDir, floraTextures, packAtlas, reduceColors, variantsOf, writeFloraInfo, type FloraEntry, type FloraFloor, type FloraTilePart, type FloraVariantDef } from './flora.ts';
 import { GLUE_H, GLUE_W, glueEntries, glueInfoOf, writeGlueInfo, type GlueEntry } from './glues.ts';
 import { scaleMarks, townEntries, writeTownInfo, type TownEntry } from './town.ts';
+import { scaleTransportMarks, transportEntries, writeTransportsInfo, type TransportEntry } from './transports.ts';
 
 /*
  * `npm run bake:models`: bakes the WoW client's 3D models (the glTF wow.export wrote in local/client/, see export.ts) into
@@ -658,6 +659,24 @@ async function bakeTown(e: TownEntry, o: BakeOptions, page: BakePage, base: stri
   return true;
 }
 
+/**
+ * A transport's model (transports.json) into `src/assets/sheets/transports/<displayId>.png`: one side-on still at the heroes' scale (times its `scale`,
+ * 1 when left out: a boat is as long as its crossing's 504-px scene, see docs/content/baked-sheets.md), an outline pixel around it, the ground
+ * line on its lowest model row; its size, origin x, ground y, length in yards and marks into src/assets/sheets/transports.json.
+ */
+async function bakeTransport(e: TransportEntry, o: BakeOptions, page: BakePage, base: string): Promise<boolean> {
+  const model = stillModel(e.key, e.dir, e.def, base, `npm run bake:export -- --transports --only ${e.display}`);
+  if (!model) return false;
+  const { url, doodads } = model;
+  const scale = o.scale * (e.def.scale ?? 1);
+  const job: StillJob = { url, opaque: true, cut: e.def.cut ?? 0, hide: e.def.hide, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale, ss: STILL_SS };
+  const still = await bakeStillPiece(job, e.sheet, TOWN_COLORS, o, page);
+  const yards = Math.round(((still.w - 2) / scale) * 10) / 10;
+  writeTransportsInfo({ [e.display]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, yards, marks: scaleTransportMarks(e.def.marks, e.def.scale ?? 1) } });
+  console.log(`${e.key}: ${still.w}x${still.h} (${yards} yards long at ${Math.round(scale * 100) / 100} px a yard) ${doodads.length} doodads, ${(still.bytes / 1024).toFixed(1)} KB; ${still.colors} colours -> ${e.sheet}`);
+  return true;
+}
+
 /* ---------- the glue scenes ---------- */
 
 /** The supersampling of a glue scene: the render is 4 times the 320x200 picture, whose 4x4 blocks pixelize() averages. */
@@ -865,6 +884,12 @@ export class Baker {
     return bakeTown(e, options, this.page as unknown as BakePage, this.base);
   }
 
+  /** Bakes a transport's model into its picture; false when it has no export (reported, not thrown). */
+  async bakeTransport(e: TransportEntry, options: BakeOptions = this.options): Promise<boolean> {
+    await this.start();
+    return bakeTransport(e, options, this.page as unknown as BakePage, this.base);
+  }
+
   /** Bakes a glue scene into its backdrop; false when it has no export (reported, not thrown). */
   async bakeGlue(e: GlueEntry, options: BakeOptions = this.options): Promise<boolean> {
     await this.start();
@@ -904,6 +929,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         if (argv.includes('--pitch')) e.def.pitch = options.pitch;
         try {
           if (!(await baker.bakeTown(e))) skipped++;
+        } catch (err) {
+          console.log(`${e.key}: ${(err as Error).message}`);
+          skipped++;
+        }
+      }
+    } finally {
+      await baker.close();
+    }
+    process.exit(skipped ? 1 : 0);
+  }
+  if (argv.includes('--transports')) {
+    // The boats' and zeppelins' models of transports.json (`--only <displayId>`): their own yaw, pitch and scale, not the sheets' options.
+    const baker = new Baker(options);
+    let skipped = 0;
+    try {
+      for (const e of transportEntries(only || undefined)) {
+        if (argv.includes('--yaw')) e.def.yaw = options.yaw;
+        if (argv.includes('--pitch')) e.def.pitch = options.pitch;
+        try {
+          if (!(await baker.bakeTransport(e))) skipped++;
         } catch (err) {
           console.log(`${e.key}: ${(err as Error).message}`);
           skipped++;

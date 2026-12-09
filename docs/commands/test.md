@@ -112,6 +112,7 @@ the helpers `helpers/fight.ts` `hurt` / `fell` set a Mate's life on the fight's 
 
 `sheets.test.ts`, Node and pngjs: the Town bake's `scaleMarks` (rects, `windows` one by one, points, an unknown key copied, k = 1 the identity) and that every style's merchant door, times its `scale`, is at least 32 px (`TENT_DOOR_MIN`), that the dwarf, dwarfWet and tauren trainers and the tauren registrar are at most 504 px wide as baked, and that the orc, tauren and goblin perches are three models;
 `sheets.test.ts` also: the hero files exactly the 80 pairs `canPlay` allows, the monster files exactly the world's looks and the druids' forms, `creatureLooks` (and `monsters/123.45.0.png` accepted, `123.45.png` refused);
+`sheets.test.ts` also, the transport sheets (#307): every transport of the world has its sheet by the display its kind wears, the files are the config's two displays and `transports.json`'s, indexed and of the size it says, within a scene's width with a `deck` inside the picture and a ship's `waterline` under it, the bake's `scaleTransportMarks` (the outline pixel kept), and `initTransportInfo`'s refusals.
 the steed files exactly the races' mounts and the world's flyers, `steedDisplays`;
 the rider files exactly the 80 heroes on their race's two mounts and their side's flyers;
 `formOf` gives the race's display;
