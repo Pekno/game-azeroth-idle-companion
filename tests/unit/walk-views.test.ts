@@ -4,7 +4,9 @@ import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { heroSeg, legLeft, legOf, questMarks, routeMs, type Route } from '../../src/sim/zone.ts';
+import { heroRide, heroSeg, legLeft, legOf, questMarks, routeCut, routeMs, type Route } from '../../src/sim/zone.ts';
+import { rideOf } from '../../src/sim/zone/path.ts';
+import { WALK_CELL } from '../../src/content/walk-grids.ts';
 
 /*
  * What the views of the real walks read (issue #285): the placement of a world point on a zone's picture, the hero's place and walk, the marks of the maps, the words.
@@ -254,6 +256,42 @@ describe('the hero on a path', () => {
     z.t = 0;
     expect(heroSeg(g)).toBe('land');
     expect(legLeft(g)!.seg).toBe('land');
+  });
+
+  it('reads the lift under the hero (#301): its progress and its way, from the grid’s link stored top platform first; a hand-made link is no lift', () => {
+    const g = heroGame(5);
+    const grid = CONTENT.walkGrids!['zone:40'];
+    const cell = (p: [number, number]): number => Math.floor((grid.x0 - p[0]) / WALK_CELL) * grid.cols + Math.floor((grid.y0 - p[1]) / WALK_CELL);
+    const a: [number, number] = [grid.x0 - 400, grid.y0 - 400];
+    const b: [number, number] = [a[0], a[1] - 40];
+    const route: Route = { pts: [a, b], segs: [{ kind: 'ride', yd: 40, ms: 10_000 }], yd: 0, landYd: 0, waterYd: 0, rideMs: 10_000 };
+    const z = g.zone;
+    z.leg = { kind: 'objective', from: a, to: b, yd: 40, step: z.outing, route };
+    z.phase = 'wait';
+    z.t = 2500;
+    const links = grid.links.length;
+    try {
+      grid.links.push({ a: cell(a), b: cell(b), ms: 10_000, kind: 'hand' });
+      expect(heroSeg(g)).toBe('ride');
+      expect(heroRide(g)).toBeNull();
+      grid.links[links] = { a: cell(a), b: cell(b), ms: 10_000, kind: 'lift' };
+      expect(rideOf(grid, a, b)).toEqual({ lift: true, down: true });
+      expect(rideOf(grid, b, a)).toEqual({ lift: true, down: false });
+      expect(rideOf(grid, a, [a[0] + 300, a[1]])).toBeNull();
+      expect(routeCut(route, 2500, 1).f).toBeCloseTo(0.25, 5);
+      expect(heroRide(g)).toEqual({ p: 0.25, down: true });
+      // The same lift taken from the other end goes up.
+      z.leg = { ...z.leg!, route: { ...route, pts: [b, a] } };
+      expect(heroRide(g)).toEqual({ p: 0.25, down: false });
+      // Past its time the car holds the end of the ride until the leg is done; a walk with no ride has none.
+      z.t = 11_000;
+      expect(heroRide(g)).toEqual({ p: 1, down: false });
+      z.leg = { ...z.leg!, route: ROUTE };
+      z.t = 0;
+      expect(heroRide(g)).toBeNull();
+    } finally {
+      grid.links.length = links;
+    }
   });
 
   it('draws the way home on foot along its route, and the ghost along its own', () => {

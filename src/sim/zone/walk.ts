@@ -8,7 +8,7 @@ import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
-import { legMs, routeAt, routeBetween, routeCut, routeMs, type Route, type RouteSeg } from './path.ts';
+import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
@@ -265,6 +265,21 @@ export function heroSeg(g: Game): RouteSeg['kind'] | null {
   const leg = z.leg;
   if (!realWalks(g) || !leg?.route || leg.done || leg.flat || z.phase !== 'wait') return null;
   return leg.route.segs[routeCut(leg.route, z.t, roadK(g)).seg]?.kind ?? null;
+}
+
+/**
+ * The lift the hero is riding now, for the scene (read-only): `p` how far the ride has gone (0 to 1), `down` which way it goes. Null off a `ride` stretch or when the
+ * stretch is not a lift of the dump (a hand-made link is walked, not ridden). The direction is the grid's: a lift's link is stored top platform first (`rideOf`).
+ */
+export function heroRide(g: Game): { p: number; down: boolean } | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (heroSeg(g) !== 'ride' || !leg?.route) return null;
+  const grid = g.content.walkGrids?.[g.player.zone];
+  if (!grid) return null;
+  const cut = routeCut(leg.route, z.t, roadK(g));
+  const ride = rideOf(grid, leg.route.pts[cut.seg], leg.route.pts[cut.seg + 1]);
+  return ride?.lift ? { p: cut.f, down: ride.down } : null;
 }
 
 /** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
