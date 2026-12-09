@@ -187,7 +187,7 @@ describe('zone', () => {
 
   // (Each kind of the dump's goals plays out on a real quest of the world: quest-kinds.test.ts.)
 
-  it('dying on an objective starts it over; the second death gives the quest up', () => {
+  it('dying on an objective gives the quest up at the first death (CONFIG.zone.quest.maxDeaths, issue #281)', () => {
     const g = heroGame(5, 'Mage', 'humain', 'zone:40');
     g.settings.invitePolicy = 'none';
     const zd = g.zoneDef();
@@ -200,9 +200,7 @@ describe('zone', () => {
       hurt(g, g.group[0], 0.001);
       runUntil(g, () => g.zone.phase === 'dead');
     };
-    die();
-    expect(g.zone.task).toMatchObject({ tries: 1, ready: false });
-    runUntil(g, () => g.zone.phase !== 'dead');
+    expect(CONFIG.zone.quest.maxDeaths).toBe(1);
     die();
     expect(g.zone.task).toBeNull();
     expect(g.zone.track[0].failed).toBe(true);
@@ -345,7 +343,7 @@ describe('zone', () => {
       const plan = planQuest(g, asKill(mine[k], normalMob(zd)));
       Object.assign(g.zone, { track: [{ kind: 'objective', plan }, { kind: 'fight' }, { kind: 'fight' }], outing: 0, task: null });
       holdTask(g, taskOf(plan, [], { ready: false }), false);
-      for (let d = 0; d < CONFIG.zone.quest.maxTries; d++) {
+      for (let d = 0; d < CONFIG.zone.quest.maxDeaths; d++) {
         runUntil(g, () => g.zone.phase === 'fight');
         hurt(g, g.group[0], 0.001);
         runUntil(g, () => g.zone.phase === 'dead');
@@ -361,8 +359,10 @@ describe('zone', () => {
     expect(g.player.questsGiven).toEqual([questEntry(mine[k])]);
     expect(g.player.questsDone).not.toContain(questEntry(mine[k]));
     expect(zoneProgress(g, zd)[0]).toBe(k);
-    // It is not offered again before the hero has gained a level (Classic: one comes back to a quest once outlevelled): it waits behind the list then.
+    // It is not offered again before the hero has gained CONFIG.zone.quest.backLevels levels (Classic: one comes back to a quest once outlevelled): it waits behind the list then.
     expect(g.player.questsGaveAt[questEntry(mine[k])]).toBe(g.player.level);
+    expect(questsLeft(g)).not.toContain(mine[k]);
+    g.player.level += CONFIG.zone.quest.backLevels - 1;
     expect(questsLeft(g)).not.toContain(mine[k]);
     g.player.level++;
     expect(questsLeft(g).filter((q) => !q.minRep).at(-1)).toBe(mine[k]);

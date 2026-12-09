@@ -52,7 +52,7 @@ function onTrack(g: Game, def: QuestDef): void {
 }
 
 describe('a quest given up', () => {
-  it('comes back only once the hero has gained a level since', () => {
+  it('comes back only once the hero has gained CONFIG.zone.quest.backLevels levels since (two, issue #281)', () => {
     const g = hero(1, 5);
     const q = zoneOf().quests.find((x) => !x.prev?.length && !x.minRep && !x.exclusive && !x.breadcrumbFor && (x.level ?? 1) <= 5)!;
     const entry = questEntry(q);
@@ -64,13 +64,16 @@ describe('a quest given up', () => {
     expect(questBack(g, entry)).toBe(false);
     expect(questsLeft(g)).not.toContain(q);
     g.player.level = 6;
+    expect(questBack(g, entry)).toBe(false);
+    expect(questsLeft(g)).not.toContain(q);
+    g.player.level = 6 + CONFIG.zone.quest.backLevels - 1;
     expect(questBack(g, entry)).toBe(true);
     expect(questsLeft(g)).toContain(q);
-    // Given up again at 6: gone again; done: gone from both lists.
+    // Given up again at 7: gone again; done: gone from both lists.
     questOver(g, entry, true);
-    expect(g.player.questsGaveAt[entry]).toBe(6);
+    expect(g.player.questsGaveAt[entry]).toBe(7);
     expect(questsLeft(g)).not.toContain(q);
-    g.player.level = 7;
+    g.player.level = 8;
     questOver(g, entry, false);
     expect(g.player.questsGiven).toEqual([]);
     expect(g.player.questsGaveAt).toEqual({});

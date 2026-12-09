@@ -498,7 +498,7 @@ export function death(g: Game): void {
   // An escort starts over: its ambushes are fought again.
   const line = z.fight!.line;
   if (line >= 0 && t.plan.goals[line].kind === 'escort') t.got[line] = 0;
-  if (t.tries >= Z.quest.maxTries) giveUp(g, t, `${z.fight!.name} est trop fort pour ${g.group.length > 1 ? 'ton groupe' : 'toi'}`);
+  if (t.tries >= Z.quest.maxDeaths) giveUp(g, t, `${z.fight!.name} est trop fort pour ${g.group.length > 1 ? 'ton groupe' : 'toi'}`);
   g.touch('tracker');
 }
 

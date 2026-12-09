@@ -36,9 +36,16 @@ export const zone = {
    * one cast per thing: the group crosses the area and the chat names it).
    */
   eventMs: { quest: 1500, offer: 3500, turnin: 3500, chest: 1300, adventurer: 1500, gather: 1800, deliver: 1500, explore: 2000 },
-  /** An objective is given up after `maxTries` deaths (or turns at a line whose targets are all away: a rare killed, not back yet). A quest's XP and money are the dump's (no per-objective factor since v121). */
+  /**
+   * An objective is given up after `maxDeaths` deaths on it, or `maxTries` turns at a line whose targets are all away (a rare killed, not
+   * back yet). A quest given up comes back once the hero has gained `backLevels` levels (quests.ts questBack). One death and two levels since issue #281
+   * (the owner, 9 Dec 2026: « yes wait 1 level, if no improvment in the simulation test to wait 2 levels »; one level left a climb seed of eight stuck at 22, two gave fewer deaths an hour in every bracket): with the quest log most deaths fall on a quest, and the second try at the monster
+   * that just killed the hero was fought no stronger. A quest's XP and money are the dump's (no per-objective factor since v121).
+   */
   quest: {
+    maxDeaths: 1,
     maxTries: 2,
+    backLevels: 2,
     /** Pulls and events one quest may spend on its objective: a line that drags past it (a drop that never comes) is given up. */
     maxTurns: 400,
     /**
