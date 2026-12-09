@@ -433,7 +433,8 @@ export function ghostRoute(g: Game): { yd: number; route: Route | null } | null 
   if (!realWalks(g)) return null;
   const body = heroAt(g);
   const from = graveyardSpot(g, body);
-  const route = routeBetween(g, from, body);
+  // A ghost walks on the water as on the land, at the ghost's speed (Classic's Ghost aura; the owner, #302): its route has no swum stretch.
+  const route = routeBetween(g, from, body, g.player.zone, true);
   return { yd: route?.yd ?? dist(from, body), route };
 }
 
@@ -455,6 +456,8 @@ export interface WalkTally {
   /** By kind: the walks, their yards (the path's), the yards of the straight lines between their ends and the yards swum. */
   legs: Record<string, { n: number; yd: number; straight: number; water: number }>;
   homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
+  /** By the zone the walk was in: the yards of the walks' paths and the yards swum (a vendor trip is a leg, counted once), to see where the water is crossed (issue #302). */
+  zones: Record<string, { yd: number; water: number }>;
 }
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
 
@@ -468,7 +471,7 @@ const tallyOf = (g: Game): WalkTally => {
   const m = walkTally(g);
   const l = g.player.level;
   let t = m.get(l);
-  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {} }));
+  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {}, zones: {} }));
   return t;
 };
 
@@ -478,6 +481,13 @@ function noteLeg(g: Game, leg: WalkLeg): void {
   e.yd += leg.yd;
   e.straight += dist(leg.from, leg.to);
   e.water += leg.route?.waterYd ?? 0;
+  noteZone(g, leg.yd, leg.route?.waterYd ?? 0);
+}
+
+function noteZone(g: Game, yd: number, water: number): void {
+  const e = (tallyOf(g).zones[g.player.zone] ??= { yd: 0, water: 0 });
+  e.yd += yd;
+  e.water += water;
 }
 
 /** A trip to restock or sleep: why (end, out, full, worn, hearth, vendor...), and the yards walked home (0 by the stone). */
@@ -488,6 +498,8 @@ export function noteHome(g: Game, why: string, yd: number, leg: WalkLeg | null =
   if (leg && yd > 0) {
     e.straight += dist(leg.from, leg.to);
     e.water += leg.route?.waterYd ?? 0;
+    // (A vendor trip is a leg, noted when it ends.)
+    if (why !== 'vendor') noteZone(g, yd, leg.route?.waterYd ?? 0);
   }
 }
 

@@ -37,6 +37,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-09 on the decks' render faces (issue #302: the bridges' and mesas' floors on the grid, Durotar's caves joined), the old record being: b2bb94b04bb1fa0b36f1d6b02ed361a69685952e.
     // Re-recorded on 2026-12-09 on the one-death rule (issue #281: a quest that kills the hero is given up at once and comes back two levels on), the old record being: b2bb94b04bb1fa0b36f1d6b02ed361a69685952e.
     // Re-recorded on 2026-12-09 on the walk grids (issue #286: the walks follow the paths over the zone's grid, not the straight line), the old record being: f4590e3bf9c03f492abd2894577f5659597be37c.
     // Re-recorded on 2026-12-08 on the real walks (issue #285, the flat walk removed: the hero walks the real distances, seed 1), the old record being: 9a5144abafb59b5ba9f665da1c686c7fb0f1c78f.

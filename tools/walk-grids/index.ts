@@ -6,16 +6,20 @@ import { encodeWalkGrids } from '../../src/content/walk-grids.ts';
 import type { WalkGrids } from '../../src/content/types/walk.ts';
 import type { ZoneDef } from '../../src/content/types.ts';
 import { loadWorld } from '../lib/content.ts';
+import { islandEvidence } from './islands.ts';
 import { buildZone, SLOPE_LIMIT, type HandLink, type ZoneReport } from './build.ts';
 import { readLifts } from './lifts.ts';
 import { zonePlaces } from './places.ts';
 import { MAPS, readTerrain, tileFile, tilesOf } from './terrain.ts';
+import { isDeck, readPlacements, readWalkable, deckTris, writeWalkable, type Placement, type Tri } from './wmos.ts';
 
 /*
  * npm run walk-grids -- export [--dry-run]
  *   The terrain tiles the 39 zones' boxes cover (the client's map ADTs: world/maps/<map>/<map>_<X>_<Y>.adt), through the repo's own wow.export driver, into
  *   local/client/terrain/<map>/. A tile already there is not fetched again; a tile the client does not have (the open sea) is noted in missing.txt, so the next run
  *   does not ask for it again. Nothing to fetch: wow.export is not started.
+ *   Then the WMOs those tiles place (`wmos.json`) and, of the bridges, docks, caves and tunnels among them (wmos.ts `isDeck`), the triangles one can stand on
+ *   (`wmo-walkable/`), through the same wow.export; each is fetched once (`--wmos` reads the placements again).
  * npm run walk-grids -- build [--only zone:12,zone:1] [--slope 60] [--out <file>]
  *   Each zone's grid (build.ts) from those tiles, the lifts of the CMaNGOS dump in local/cmangos/ and the hand links of tools/walk-grids/links.json, written as one
  *   gzipped file to src/assets/walk-grids.bin.gz (a managed path of the pictures' store: `npm run assets:push` sends it) and the report to local/import/walk-grids.json.
@@ -55,8 +59,13 @@ async function exportTiles(): Promise<void> {
     }
   }
   console.log(`${seen.size} tiles cover the zones, ${todo.length} to fetch (${absent.size} known absent from the client)`);
-  if (flag('--dry-run') || !todo.length) return;
-  const { start, stop, exportRaw } = await import('../bake-models/wowexport.ts');
+  const placed = readPlacements(TERRAIN);
+  const wantPlaced = flag('--wmos') || !placed;
+  const decks = new Set((placed ? Object.values(placed).flat() : []).filter((p) => isDeck(p.file)).map((p) => p.file.toLowerCase()));
+  const missingDecks = [...decks].filter((d) => !readWalkable(TERRAIN, d));
+  console.log(`${wantPlaced ? 'the placed WMOs are to read' : `${Object.values(placed!).flat().length} placed WMOs known`}, ${missingDecks.length} of ${decks.size} decks to fetch`);
+  if (flag('--dry-run') || (!todo.length && !wantPlaced && !missingDecks.length)) return;
+  const { start, stop, exportRaw, mapWmos, wmoWalkable } = await import('../bake-models/wowexport.ts');
   await start();
   try {
     for (const t of todo) {
@@ -67,12 +76,46 @@ async function exportTiles(): Promise<void> {
         console.log(`no tile ${t.map}_${t.x}_${t.y}: ${(e as Error).message}`);
       }
     }
+    mkdirSync(TERRAIN, { recursive: true });
+    writeFileSync(known, [...absent].sort().join('\n'));
+    await exportWmos(wantPlaced, { mapWmos, wmoWalkable });
   } finally {
     await stop();
   }
-  mkdirSync(TERRAIN, { recursive: true });
-  writeFileSync(known, [...absent].sort().join('\n'));
 }
+
+/** The WMOs of the zones' tiles and the floors of the decks among them, through the running wow.export. */
+async function exportWmos(wantPlaced: boolean, wx: Pick<typeof import('../bake-models/wowexport.ts'), 'mapWmos' | 'wmoWalkable'>): Promise<void> {
+  let placed = readPlacements(TERRAIN);
+  if (wantPlaced || !placed) {
+    const tiles: Record<string, Set<string>> = {};
+    for (const z of zones) {
+      if (!z.extent) continue;
+      const map = MAPS[z.extent.map];
+      const { x0, x1, y0, y1 } = tilesOf(z.extent.box);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) (tiles[map] ??= new Set()).add(`${x},${y}`);
+    }
+    const out: Record<string, Placement[]> = {};
+    for (const [map, set] of Object.entries(tiles)) {
+      out[map] = (await wx.mapWmos(map, [...set].map((s) => s.split(',').map(Number) as [number, number]))).wmos;
+      console.log(`${map}: ${set.size} tiles, ${out[map].length} placed WMOs`);
+    }
+    mkdirSync(TERRAIN, { recursive: true });
+    writeFileSync(join(TERRAIN, 'wmos.json'), JSON.stringify(out));
+    placed = out;
+  }
+  const files = [...new Set(Object.values(placed).flat().filter((p) => isDeck(p.file)).map((p) => p.file.toLowerCase()))].sort();
+  for (const file of files) {
+    if (readWalkable(TERRAIN, file)) continue;
+    const w = await wx.wmoWalkable(file);
+    for (const g of w.groups) if (g.error) console.log(`${file}: group ${g.index}: ${g.error}`);
+    writeWalkable(TERRAIN, w);
+  }
+  console.log(`${files.length} deck WMOs`);
+}
+
+const deckCache = new Map<string, Tri[]>();
+const decksOf = (map: string): Tri[] => deckCache.get(map) ?? (deckCache.set(map, deckTris(TERRAIN, map)), deckCache.get(map)!);
 
 async function build(): Promise<void> {
   const only = opt('--only')?.split(',');
@@ -85,14 +128,14 @@ async function build(): Promise<void> {
   for (const z of zones) {
     if (!z.extent || (only && !only.includes(z.id))) continue;
     const t0 = Date.now();
-    const terrain = readTerrain(TERRAIN, MAPS[z.extent.map], z.extent.box);
+    const terrain = readTerrain(TERRAIN, MAPS[z.extent.map], z.extent.box, decksOf(MAPS[z.extent.map]));
     const [xmin, ymin, xmax, ymax] = z.extent.box;
     const mine = lifts.filter((l) => l.map === z.extent!.map && [l.top, l.bottom].every((p) => p[0] >= xmin && p[0] <= xmax && p[1] >= ymin && p[1] <= ymax));
     const { grid, report } = buildZone(z.id, terrain, zonePlaces(z), mine, handFile[z.id] ?? [], slope);
     grids[z.id] = grid;
     reports.push(report);
     const p = report.places;
-    console.log(`${z.name.padEnd(24)} ${report.rows}x${report.cols} pass ${report.passable} water ${report.water} | lifts ${report.lifts} hand ${report.hand} islands ${report.islands.length} | places ${p.total}: on ${p.onMain} <25yd ${p.within25} far ${p.far} (max ${p.farthest} yd) | ${Date.now() - t0} ms`);
+    console.log(`${z.name.padEnd(24)} ${report.rows}x${report.cols} pass ${report.passable} water ${report.water} | decks ${report.decked} lifts ${report.lifts} hand ${report.hand} islands ${report.islands.length} | places ${p.total}: on ${p.onMain} <25yd ${p.within25} far ${p.far} (max ${p.farthest} yd) | ${Date.now() - t0} ms`);
   }
   mkdirSync(dirname(REPORT), { recursive: true });
   writeFileSync(REPORT, JSON.stringify({ slope, zones: reports }, null, 1));
@@ -104,7 +147,13 @@ async function build(): Promise<void> {
 
 if (cmd === 'export') await exportTiles();
 else if (cmd === 'build') await build();
-else {
+else if (cmd === 'islands') {
+  const rep = JSON.parse(readFileSync(opt('--report') ?? REPORT, 'utf8')) as { zones: ZoneReport[] };
+  const out = islandEvidence(ROOT, zones, rep.zones, TERRAIN, decksOf, MAPS, opt('--only')?.split(','));
+  const file = join(ROOT, 'local/walk-grid/islands.json');
+  writeFileSync(file, JSON.stringify(out, null, 1));
+  console.log(`${out.length} islands: ${file}`);
+} else {
   console.log('npm run walk-grids -- export [--dry-run] | build [--only zone:12,zone:1] [--slope 60] [--out <file>]');
   process.exitCode = 1;
 }

@@ -671,6 +671,79 @@ async function wmoGroups({ map, global = null }) {
 }
 
 /**
+ * The WMOs placed on some tiles of an open-world map (Map.csv's Directory), as each tile's object file stores them (the walk grids' bridges and tunnels,
+ * issue #302): `tiles` is a list of [X, Y]; a WMO crossing tiles is listed once (its uniqueId). Nothing is read of the WMOs themselves.
+ */
+async function mapWmos({ map, tiles }) {
+	const dir = map.toLowerCase();
+	const seen = new Set();
+	const wmos = [];
+	for (const [x, y] of tiles) {
+		const fdid = listfile.getByFilename(`world/maps/${dir}/${dir}_${x}_${y}_obj0.adt`);
+		if (!fdid) continue;
+		let adt;
+		try {
+			adt = new ADTLoader(await core.view.casc.getFile(fdid));
+			adt.loadObj();
+		} catch (e) {
+			// A tile the listfile names and the root does not hold.
+			log.write('map WMOs: tile %d_%d: %s', x, y, e.message);
+			continue;
+		}
+		for (const m of adt.worldModels ?? []) {
+			if (seen.has(m.uniqueId)) continue;
+			seen.add(m.uniqueId);
+			const name = adt.wmoNames ? adt.wmoNames[adt.wmoOffsets[m.mwidEntry]] : listfile.getByID(m.mwidEntry);
+			if (!name) continue;
+			wmos.push({ file: clientPath(name), uid: m.uniqueId, position: m.position, rotation: m.rotation, scale: m.scale, flags: m.flags, doodadSet: m.doodadSet, lower: m.lowerBounds, upper: m.upperBounds });
+		}
+	}
+	return { map, wmos };
+}
+
+/**
+ * A WMO's triangles that could be stood on (issue #302): in the WMO's own frame (x, y flat, z up, as the file stores it), nine floats a triangle, the triangles
+ * whose normal is within `maxDeg` of the vertical and that the client collides with, group by group: MOPY flag 0x08, the material 0xFF of a collision-only one, and a render face (0x20) that is not a detail (0x04), the rule of the client's own collision extraction (a bridge, a dock or a mesa has no face flagged 0x08: all 218 triangles of the Winterspring rock bridge are 0x20 or 0x60).
+ */
+async function wmoWalkable({ path: file, maxDeg = 75 }) {
+	const fdid = fdidOf(file);
+	const wmo = new WMOLoader(await core.view.casc.getFile(fdid), fdid, true);
+	await wmo.load();
+	const minUp = Math.cos((maxDeg * Math.PI) / 180);
+	const groups = [];
+	for (let g = 0; g < wmo.groupCount; g++) {
+		let grp;
+		try {
+			grp = await wmo.getGroup(g);
+		} catch (e) {
+			groups.push({ index: g, error: e.message });
+			continue;
+		}
+		const v = grp.vertices ?? [];
+		const idx = grp.indices ?? [];
+		const info = grp.materialInfo ?? [];
+		// The loader keeps a vertex as [x, z, -y] of the file's: back to the file's frame.
+		const at = (i) => [v[i * 3], -v[i * 3 + 2], v[i * 3 + 1]];
+		const tris = [];
+		for (let t = 0; t * 3 + 2 < idx.length; t++) {
+			const i = info[t];
+			if (!i || !((i.flags & 0x08) || i.materialID === 0xff || ((i.flags & 0x20) && !(i.flags & 0x04)))) continue;
+			const a = at(idx[t * 3]);
+			const b = at(idx[t * 3 + 1]);
+			const c = at(idx[t * 3 + 2]);
+			const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+			const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+			const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+			const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+			if (!len || Math.abs(nz) / len < minUp) continue;
+			tris.push(...a, ...b, ...c);
+		}
+		groups.push({ index: g, id: grp.groupID, tris });
+	}
+	return { file, groups };
+}
+
+/**
  * Retail's map placement rows for the given instance map ids, read from Blizzard's CDN (wow.export's remote mode):
  * UiMapAssignment, UiMap, UiMapXMapArt, UiMapArtTile and UiMapGroupMember, only those maps' rows, and the Encounter Journal's JournalInstance and JournalEncounter of those instances. Opening the remote
  * build replaces the open install and its listfile: the instance is spent after it (every later call refused), and the
@@ -713,6 +786,8 @@ async function retailMaps({ maps, region = 'eu' }) {
 
 const ROUTES = {
 	'/wmo-groups': wmoGroups,
+	'/map-wmos': mapWmos,
+	'/wmo-walkable': wmoWalkable,
 	'/retail-maps': retailMaps,
 	'/raw': rawFile,
 	'/texture': exportTexture,

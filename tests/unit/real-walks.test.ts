@@ -273,6 +273,11 @@ describe('the whole of a session', () => {
     const t = [...walkTally(g).values()];
     const legs = t.reduce((n, x) => n + Object.values(x.legs).reduce((a, l) => a + l.n, 0), 0);
     expect(legs).toBeGreaterThan(20);
+    // The tally by zone (issue #302): the legs' yards and the ways home on foot, a vendor trip once, in the zone the walk was in.
+    const yd = (pick: (x: (typeof t)[number]) => number): number => t.reduce((n, x) => n + pick(x), 0);
+    const sum = (o: Record<string, { yd: number }>, skip = ''): number => Object.entries(o).reduce((n, [k, e]) => n + (k === skip ? 0 : e.yd), 0);
+    expect(yd((x) => sum(x.zones))).toBeCloseTo(yd((x) => sum(x.legs)) + yd((x) => sum(x.homes, 'vendor')), 3);
+    expect(Object.keys(t.reduce((o, x) => ({ ...o, ...x.zones }), {}))).toContain('zone:40');
   });
 
   it('replays from its seed: the same walks, the same fingerprint', () => {
