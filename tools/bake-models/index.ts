@@ -16,6 +16,7 @@ import type { GlueJob, HeldJob, RiderJob, StillJob, StillShot } from './page.ts'
 import { downscaleTile, floorColorsOf, floraEntries, floraSetNames, floraTextureDir, floraTextures, packAtlas, reduceColors, variantsOf, writeFloraInfo, type FloraEntry, type FloraFloor, type FloraTilePart, type FloraVariantDef } from './flora.ts';
 import { GLUE_H, GLUE_W, glueEntries, glueInfoOf, writeGlueInfo, type GlueEntry } from './glues.ts';
 import { scaleMarks, townEntries, writeTownInfo, type TownEntry } from './town.ts';
+import { scaleTransportMarks, transportEntries, writeTransportsInfo, type TransportEntry } from './transports.ts';
 
 /*
  * `npm run bake:models`: bakes the WoW client's 3D models (the glTF wow.export wrote in local/client/, see export.ts) into
@@ -162,13 +163,13 @@ function list(models: Model[], weapons: boolean): void {
 
 /* ---------- baking ---------- */
 
-type Frame = { clip: string; t: number; lift?: number; pick?: boolean };
+type Frame = { clip: string; t: number; lift?: number; pick?: boolean; away?: boolean };
 function framesOf(g: Gltf, rows: Row[]): Frame[] {
   const frames: Frame[] = [];
   for (const r of rows) {
     const clip = r.clips.map((c) => findClip(g, c)).find((c) => c !== undefined);
     if (!clip) throw new Error(`pose ${r.label}: no clip ${r.clips.join(' / ')}`);
-    for (const t of r.ts) frames.push(r.pick ? { clip, t, pick: true } : { clip, t });
+    for (const t of r.ts) frames.push(r.pick ? { clip, t, pick: true } : r.away ? { clip, t, away: true } : { clip, t });
   }
   return frames;
 }
@@ -550,6 +551,90 @@ async function bakeModel(m: Model, o: BakeOptions, page: BakePage, base: string)
   return true;
 }
 
+/**
+ * `--swim` (#301): the `swim` row of a hero's sheet baked alone and appended under the sheet's existing rows, which are kept to the pixel
+ * (the sheet's pixels read back, its rows copied, the palette of the file only extended: `quantize` numbers colours in order of first
+ * appearance, and the new row is last). The frames are rendered at the cell and the scale of the existing sheet, as a hero's sheet is
+ * (the `away` frames put the hero's own weapons away), a model that does not fit the sheet's cell is an error. The timing of the new
+ * row is added to the sheet's entry of timing.json, the others untouched. False when the sheet or its export is missing.
+ */
+async function bakeSwim(m: Model, o: BakeOptions, page: BakePage, base: string): Promise<boolean> {
+  const file = join(SHEETS_DIR, m.sheet);
+  const path = gltfIn(m.dir);
+  if (!existsSync(file) || !path) {
+    console.log(`${m.out}: no ${existsSync(file) ? 'export in ' + m.dir : 'sheet ' + m.sheet}, bake it first`);
+    return false;
+  }
+  const old = PNG.sync.read(readFileSync(file));
+  const oldCell = old.width / COLS;
+  const kept = POSES.length - 1;
+  if (!CELLS.includes(oldCell) || (old.height !== kept * oldCell && old.height !== (kept + 1) * oldCell)) throw new Error(`${m.out}: the sheet is ${old.width}x${old.height}, not ${kept} or ${kept + 1} rows of a cell`);
+  const g = readGltf(path);
+  const { weapons } = o;
+  for (const uri of visibleImages(g, weapons)) if (!existsSync(imagePath(path, uri))) throw new Error(`${m.out}: missing texture ${uri}`);
+  const row = HERO_ROWS.find((r) => r.label === 'swim')!;
+  const { items } = rowsAndFrames(m, g, weapons);
+  const frames = framesOf(g, [row]);
+  const scale = o.scale * m.scale;
+  const job = { url: `${base}/@fs/${path.replaceAll('\\', '/')}`, frames, yaw: o.yaw, pitch: o.pitch, light: o.light, scale, weapons, items, held: [] as HeldJob[], modelScale: m.modelScale };
+  const fit = await pickCell(job, page);
+  if (fit.scale < scale) throw new Error(`${m.out}: the swim only fits a ${fit.cell} px cell at ${((fit.scale / scale) * 100).toFixed(0)}% of the sheet's scale`);
+  // A swimmer wider than the sheet's cell (a tauren) takes the next one: the rows kept are set into the bigger cells as they are, the feet's
+  // middle on the same spot (cell / 2, cell - FEET), so each frame's box and anchor (sheet.ts anchorOf) come out the same.
+  const cell = Math.max(oldCell, fit.cell);
+  const shots = (await runPage(page, { ...job, size: cell, ax: cell / 2, ay: cell - FEET, ss: SS })) as string[];
+  const w = COLS * cell;
+  const big = cell * SS;
+  const atlas = new Uint8Array(w * SS * big * 4);
+  shots.forEach((b64, cx) => {
+    const rgba = Buffer.from(b64, 'base64');
+    for (let y = 0; y < big; y++) atlas.set(rgba.subarray(y * big * 4, (y + 1) * big * 4), (y * w * SS + cx * big) * 4);
+  });
+  const icon = pixelize({ width: w * SS, height: big, data: atlas }, { size: w, height: cell, crop: 0, transparent: true, colors: o.colors, dither: o.dither, saturation: 1.1, brightness: 1 });
+  const px = new Uint8Array(w * (kept + 1) * cell * 4);
+  if (cell === oldCell) px.set(old.data.subarray(0, w * kept * cell * 4));
+  else {
+    const dx = (cell - oldCell) / 2;
+    const dy = cell - oldCell;
+    for (let ry = 0; ry < kept; ry++) {
+      for (let cx = 0; cx < COLS; cx++) {
+        for (let y = 0; y < oldCell; y++) {
+          const from = ((ry * oldCell + y) * old.width + cx * oldCell) * 4;
+          px.set(old.data.subarray(from, from + oldCell * 4), ((ry * cell + y + dy) * w + cx * cell + dx) * 4);
+        }
+      }
+    }
+  }
+  const swim = new Uint8Array(w * cell * 4);
+  icon.bitmap.forEach((line, y) => {
+    for (let x = 0; x < w; x++) {
+      const c = line[x];
+      if (c === '.') continue;
+      const hex = icon.palette[c];
+      swim.set([parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), 255], (y * w + x) * 4);
+    }
+  });
+  outline(swim, w, cell, cell);
+  px.set(swim, w * kept * cell * 4);
+  const indexed = quantize(px, w, (kept + 1) * cell);
+  const bytes = encodeIndexed(indexed);
+  writeFileSync(file, bytes);
+  // The timing: the sheet's own rows kept, the swim's clip pace added.
+  const key = m.sheet.replace(/\.png$/, '');
+  const all: Record<string, Array<[number, number]>> = JSON.parse(readFileSync(TIMING_FILE, 'utf8'));
+  if (!all[key] || all[key].length < kept) throw new Error(`${m.out}: no timing of its ${kept} rows in timing.json`);
+  writeTiming({ [key]: [...all[key].slice(0, kept), ...timingOf(m, [row], frames, scale * (m.modelScale ?? 1))] });
+  let [x0, y0, x1, y1, over] = [cell, cell, -1, -1, 0];
+  for (let cx = 0; cx < COLS; cx++) {
+    let [a, b, c, d] = [cell, cell, -1, -1];
+    for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) if (swim[(y * w + cx * cell + x) * 4 + 3]) [a, b, c, d] = [Math.min(a, x), Math.min(b, y), Math.max(c, x), Math.max(d, y)];
+    if (c < 0 || a === 0 || b === 0 || c === cell - 1 || d === cell - 1) over++;
+    [x0, y0, x1, y1] = [Math.min(x0, a), Math.min(y0, b), Math.max(x1, c), Math.max(y1, d)];
+  }
+  console.log(`${m.out}: swim row added to ${m.sheet}: ${w}x${(kept + 1) * cell} (cell ${cell}${cell > oldCell ? `, was ${oldCell}` : ''}), ${(bytes.length / 1024).toFixed(1)} KB; the frames span x ${x0}-${x1}, y ${y0}-${y1}; ${indexed.palette.length} colours; overflow: ${over || 'none'}`);
+  return true;
+}
+
 /* ---------- the Town's pieces ---------- */
 
 /** The shades a Town piece keeps (a building has more to tell apart than a creature's 24). */
@@ -655,6 +740,24 @@ async function bakeTown(e: TownEntry, o: BakeOptions, page: BakePage, base: stri
   const still = await bakeStillPiece(job, e.sheet, TOWN_COLORS, o, page);
   writeTownInfo({ [e.key]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, marks: scaleMarks(e.def.marks, e.def.scale ?? 1) } });
   console.log(`${e.key}: ${still.w}x${still.h} ${doodads.length} doodads, ${(still.bytes / 1024).toFixed(1)} KB; ${still.colors} colours -> ${e.sheet}`);
+  return true;
+}
+
+/**
+ * A transport's model (transports.json) into `src/assets/sheets/transports/<displayId>.png`: one side-on still at the heroes' scale (times its `scale`,
+ * 1 when left out: a boat is as long as its crossing's 504-px scene, see docs/content/baked-sheets.md), an outline pixel around it, the ground
+ * line on its lowest model row; its size, origin x, ground y, length in yards and marks into src/assets/sheets/transports.json.
+ */
+async function bakeTransport(e: TransportEntry, o: BakeOptions, page: BakePage, base: string): Promise<boolean> {
+  const model = stillModel(e.key, e.dir, e.def, base, `npm run bake:export -- --transports --only ${e.display}`);
+  if (!model) return false;
+  const { url, doodads } = model;
+  const scale = o.scale * (e.def.scale ?? 1);
+  const job: StillJob = { url, opaque: !!e.def.wmo, cut: e.def.wmo ? (e.def.cut ?? 0) : undefined, hide: e.def.hide, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale, ss: STILL_SS };
+  const still = await bakeStillPiece(job, e.sheet, TOWN_COLORS, o, page);
+  const yards = Math.round(((still.w - 2) / scale) * 10) / 10;
+  writeTransportsInfo({ [e.display]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, yards, marks: scaleTransportMarks(e.def.marks, e.def.scale ?? 1) } });
+  console.log(`${e.key}: ${still.w}x${still.h} (${yards} yards long at ${Math.round(scale * 100) / 100} px a yard) ${doodads.length} doodads, ${(still.bytes / 1024).toFixed(1)} KB; ${still.colors} colours -> ${e.sheet}`);
   return true;
 }
 
@@ -859,10 +962,22 @@ export class Baker {
     return bakeModel(m, options, this.page as unknown as BakePage, this.base);
   }
 
+  /** Appends the `swim` row to a hero's sheet, its other rows kept to the pixel; false when it has no sheet or export (reported, not thrown). */
+  async bakeSwim(m: Model, options: BakeOptions = this.options): Promise<boolean> {
+    await this.start();
+    return bakeSwim(m, options, this.page as unknown as BakePage, this.base);
+  }
+
   /** Bakes a Town piece into its picture; false when it has no export (reported, not thrown). */
   async bakeTown(e: TownEntry, options: BakeOptions = this.options): Promise<boolean> {
     await this.start();
     return bakeTown(e, options, this.page as unknown as BakePage, this.base);
+  }
+
+  /** Bakes a transport's model into its picture; false when it has no export (reported, not thrown). */
+  async bakeTransport(e: TransportEntry, options: BakeOptions = this.options): Promise<boolean> {
+    await this.start();
+    return bakeTransport(e, options, this.page as unknown as BakePage, this.base);
   }
 
   /** Bakes a glue scene into its backdrop; false when it has no export (reported, not thrown). */
@@ -904,6 +1019,26 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         if (argv.includes('--pitch')) e.def.pitch = options.pitch;
         try {
           if (!(await baker.bakeTown(e))) skipped++;
+        } catch (err) {
+          console.log(`${e.key}: ${(err as Error).message}`);
+          skipped++;
+        }
+      }
+    } finally {
+      await baker.close();
+    }
+    process.exit(skipped ? 1 : 0);
+  }
+  if (argv.includes('--transports')) {
+    // The boats' and zeppelins' models of transports.json (`--only <displayId>`): their own yaw, pitch and scale, not the sheets' options.
+    const baker = new Baker(options);
+    let skipped = 0;
+    try {
+      for (const e of transportEntries(only || undefined)) {
+        if (argv.includes('--yaw')) e.def.yaw = options.yaw;
+        if (argv.includes('--pitch')) e.def.pitch = options.pitch;
+        try {
+          if (!(await baker.bakeTransport(e))) skipped++;
         } catch (err) {
           console.log(`${e.key}: ${(err as Error).message}`);
           skipped++;
@@ -980,6 +1115,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(0);
   }
   let models = listModels();
+
   if (argv.includes('--heroes')) models = models.filter((m) => m.kind === 'hero');
   if (argv.includes('--monsters')) models = models.filter((m) => m.kind === 'monster');
   if (argv.includes('--steeds')) models = models.filter((m) => m.kind === 'steed');
@@ -1003,6 +1139,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     list(models, options.weapons);
     process.exit(0);
   }
+  // `--swim`: only the heroes' `swim` row, appended to their baked sheets (bakeSwim).
+  const swimOnly = argv.includes('--swim');
+  if (swimOnly) models = models.filter((m) => m.kind === 'hero');
   const baker = new Baker(options);
   let skipped = 0;
   try {
@@ -1010,7 +1149,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // Without an export, quietly left out, unless it was asked for by name.
       if (!only && !gltfIn(m.dir)) continue;
       try {
-        if (!(await baker.bake(m))) skipped++;
+        if (!(await (swimOnly ? baker.bakeSwim(m) : baker.bake(m)))) skipped++;
       } catch (e) {
         console.log(`${m.out}: ${(e as Error).message}`);
         skipped++;

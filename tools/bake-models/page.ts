@@ -14,7 +14,7 @@ export interface BakeJob {
   /** URL of the .gltf as the dev server serves it. */
   url: string;
   /** Each frame's clip and time; `lift` raises the model (world units): a flyer's flight, which hangs below its origin. */
-  frames: Array<{ clip: string; t: number; lift?: number; pick?: boolean }>;
+  frames: Array<{ clip: string; t: number; lift?: number; pick?: boolean; away?: boolean }>;
   /** Degrees around the vertical axis; 0 is the pure side view, the model facing right. */
   yaw: number;
   /** Degrees the camera sits above the horizon. */
@@ -214,8 +214,12 @@ async function bake(j: BakeJob): Promise<Array<string | number[]>> {
     if (pick && j.pick) {
       // The pick in the hand for the mining frames, the weapons put away; the other frames as before.
       pick.visible = !!f.pick;
-      for (const o of weaponNodes) o.visible = !f.pick;
+      for (const o of weaponNodes) o.visible = !f.pick && !f.away;
       if (f.pick) pick.matrix.copy(pointFrame(gltf.scene, j.pick.point, 'the pick'));
+      scene.updateMatrixWorld(true);
+    } else if (j.frames.some((q) => q.away)) {
+      // The frames marked `away` (the swim) put the model's own held items away.
+      for (const o of weaponNodes) o.visible = !f.away;
       scene.updateMatrixWorld(true);
     }
     if (rider && j.rider) {

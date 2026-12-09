@@ -22,6 +22,7 @@ Part of the world and the client's pictures docs (docs/content.md).
   an NPC adds its Stand fallbacks).
   The walk has 4 frames: strides on 0 and 2 (one foot up), passing frames on 1 and 3 (feet together, the body and what it holds 1 px up); a monster walks in 2, a humanoid's being the strides.
   In the scenes the eyes look right (`side`); the creation screen looks ahead (`front`).
+  2026-12-09 (#301): **swim**, a 19th pose of the baked hero sheets (4 looped frames of the client's `Swim` clip, the body prone and the weapons put away; a painted body draws it as standing): `docs/content/baked-sheets.md`.
 - `actorSprite(spec, pose, frame, { left, tint, lit, front })` outlines, tints (`white`, `grey`, `ghost`), mirrors and caches; `drawActor` puts the feet's middle on a point.
   `ActorSpec` comes from `mateSpec` (the class's starting weapon, its bow for a shooter, a shield by the outfit's rule, a second blade), `heroSpec` (the hero's real main hand, off hand and ranged weapon; on the creation screen `starterEquipment`) or `npcSpec(id, { race, gender })` (the look's own race and gender unless overridden: the Town's people, `sideRace`).
 - `workshop.html` (built too; in English) is the sprite workshop, in tabs, each view in the URL hash (`#characters/troll.Mage.m/fx/Frostbolt`, `#assets/creature/478?q=murloc`, `#zones/zone:12/road`).

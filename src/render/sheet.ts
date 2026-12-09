@@ -16,7 +16,7 @@ import { totemsDef } from '../sim/totems.ts';
 import { clamp } from '../sim/text.ts';
 import type { Gender } from '../sim/types.ts';
 import type { Sprite, Tint } from './actor.ts';
-import { POSE_FRAMES, POSES, type Pose } from './body.ts';
+import { NPC_POSES, POSE_FRAMES, POSES, type Pose } from './body.ts';
 import type { Ctx2D } from './pixel.ts';
 
 /*
@@ -169,17 +169,17 @@ function crop(im: HTMLImageElement, rows: number, what: string, row: number, col
 }
 
 /** A frame of any hero-layout image (a row per pose, in POSES order): a hero's sheet and a game person's. */
-export function imageSheetSprite(im: HTMLImageElement, pose: Pose, frame: number, o: SheetOpts = {}, what = 'hero sheet'): Sprite {
+export function imageSheetSprite(im: HTMLImageElement, pose: Pose, frame: number, o: SheetOpts = {}, what = 'hero sheet', rows: readonly Pose[] = POSES): Sprite {
   // The ghost row comes tinted: never again.
   const tint: Tint = pose === 'ghost' ? 'none' : (o.tint ?? 'none');
-  return crop(im, POSES.length, what, POSES.indexOf(pose), frame % POSE_FRAMES[pose], o, tint);
+  return crop(im, rows.length, what, rows.indexOf(pose), frame % POSE_FRAMES[pose], o, tint);
 }
 
 /** A hero's frame (`frame` % the pose's frames); `front` has no view here, the sheets only look sideways. */
 export const heroSheetSprite = (key: string, pose: Pose, frame: number, o: SheetOpts = {}): Sprite => imageSheetSprite(heroSheet(key), pose, frame, o, `hero sheet ${key}`);
 
 /** A people-of-the-world character's frame (an innkeeper, a quest giver...): the hero layout, from its own sheet. Throws when the sheet is missing. */
-export const npcSheetSprite = (key: string, pose: Pose, frame: number, o: SheetOpts = {}): Sprite => imageSheetSprite(npcSheet(key), pose, frame, o, `npc sheet ${key}`);
+export const npcSheetSprite = (key: string, pose: Pose, frame: number, o: SheetOpts = {}): Sprite => imageSheetSprite(npcSheet(key), pose, frame, o, `npc sheet ${key}`, NPC_POSES);
 
 /** Which baked sheet a character is drawn from: a hero's (race × class × gender) or an NPC's (role × race × gender). */
 export type SheetRef = { kind: 'hero' | 'npc'; key: string };
@@ -270,7 +270,7 @@ const clip = (path: string, row: number): Clip => {
   return { ms: r[0], px: r[1] };
 };
 export const heroClip = (key: string, pose: Pose): Clip => clip(`heroes/${key}`, POSES.indexOf(pose));
-export const npcClip = (key: string, pose: Pose): Clip => clip(`npcs/${key}`, POSES.indexOf(pose));
+export const npcClip = (key: string, pose: Pose): Clip => clip(`npcs/${key}`, NPC_POSES.indexOf(pose));
 export const sheetClip = (ref: SheetRef, pose: Pose): Clip => (ref.kind === 'npc' ? npcClip(ref.key, pose) : heroClip(ref.key, pose));
 export const monsterClip = (display: MonsterKey, pose: MonsterPose): Clip => clip(`monsters/${display}`, MONSTER_POSES.indexOf(pose));
 export const steedClip = (display: number, pose: SteedPose): Clip => clip(`steeds/${display}`, STEED_POSES.indexOf(pose));

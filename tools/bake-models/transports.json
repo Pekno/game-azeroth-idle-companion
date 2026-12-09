@@ -1,0 +1,8 @@
+{
+  "kinds": {"ship": 3015, "zeppelin": 3031, "lift": 360},
+  "displays": {
+    "3015": {"wmo": "world/wmo/transports/transport_ship/transportship.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "scale": 0.3, "marks": {"deck": [42, 743, 639], "waterline": 711}},
+    "3031": {"wmo": "world/wmo/transports/transport_zeppelin/transport_zeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "scale": 0.3, "marks": {"deck": [239, 493, 566]}},
+    "360": {"m2": "world/kalimdor/mulgore/passivedoodads/thunderbluffelevator/elevatorcar.m2", "yaw": 180, "pitch": 0, "scale": 1, "marks": {"deck": [3, 114, 150]}}
+  }
+}

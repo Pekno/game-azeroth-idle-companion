@@ -793,6 +793,10 @@ export const DEFAULT_UI: UiSpec = {
     // v121: a goal each. Talking and handing in are the gossip frame's speech bubble and its « ? »; using, a gear; exploring, a map.
     objTalk: glyph('gossipframe/gossipgossipicon.png', [0, 0, 16, 16], 14, 8),
     objBring: glyph('gossipframe/activequesticon.png', [0, 0, 16, 16], 14, 8),
+    // #314: the grey « ? » of a quest held and not finished (the client's gossip frame icon, FileDataID 365195), as
+    // roadQuest is the yellow « ! ». The client has no grey « ! » texture for a quest above the hero's level: retail
+    // draws the yellow AvailableQuestIcon desaturated.
+    questIncomplete: glyph('gossipframe/incompletequesticon.png', [0, 0, 16, 16], 14, 8),
     objUse: itemLike('inv_misc_gear_01'),
     objExplore: itemLike('inv_misc_map_01'),
     objEscort: glyph(OBJECT_ICONS, [169, 306, 31, 31], 14),

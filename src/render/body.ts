@@ -13,12 +13,14 @@ import type { Gender, ItemKind } from '../sim/types.ts';
 export type Rect = [x: number, y: number, w: number, h: number, color: string];
 type R4 = [number, number, number, number];
 
-export const POSES = ['idle', 'walk', 'ready', 'windup', 'strike', 'shoot', 'cast', 'heal', 'hit', 'sit', 'eat', 'drink', 'wave', 'lying', 'ghost', 'mine', 'gather', 'craft'] as const;
+export const POSES = ['idle', 'walk', 'ready', 'windup', 'strike', 'shoot', 'cast', 'heal', 'hit', 'sit', 'eat', 'drink', 'wave', 'lying', 'ghost', 'mine', 'gather', 'craft', 'swim'] as const;
+/** The rows of a game person's sheet (the Town's people, the quest givers): the heroes' but the swim, which only a hero does (a person of the street never enters the water). */
+export const NPC_POSES = POSES.slice(0, -1);
 export type Pose = (typeof POSES)[number];
 
 /** How many frames each pose has; the caller picks one by time (the walk, by the road walked; lying, the fall played once). */
 export const POSE_FRAMES: Readonly<Record<Pose, number>> = {
-  idle: 1, walk: 4, ready: 1, windup: 1, strike: 1, shoot: 2, cast: 2, heal: 2, hit: 1, sit: 1, eat: 2, drink: 2, wave: 2, lying: 4, ghost: 2, mine: 4, gather: 4, craft: 4,
+  idle: 1, walk: 4, ready: 1, windup: 1, strike: 1, shoot: 2, cast: 2, heal: 2, hit: 1, sit: 1, eat: 2, drink: 2, wave: 2, lying: 4, ghost: 2, mine: 4, gather: 4, craft: 4, swim: 4,
 };
 /** The body on the ground: the fall's last frame (a painted body has the one, whatever the frame). */
 export const LYING_HELD = POSE_FRAMES.lying - 1;
