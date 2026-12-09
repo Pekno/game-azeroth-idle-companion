@@ -120,7 +120,7 @@ export function heroPlace(g: Game): HeroPlace | null {
 }
 
 /** What a mark is: a landmark of the zone or a place of the log's quests. */
-export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'objective';
+export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'incomplete' | 'objective';
 
 export interface MapMark {
   kind: MarkKind;
@@ -140,10 +140,11 @@ export const MARK_NAME: Record<MarkKind, string> = {
   graveyard: 'Cimetière',
   giver: 'Quête à prendre',
   ender: 'Quête à rendre',
+  incomplete: 'Quête en cours',
   objective: 'Objectif',
 };
 
-const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', objective: null };
+const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', incomplete: 'questIncomplete', objective: null };
 
 /** The icon of an objective's line, by the kind of goal (the same pictures as the tracker's and the log's). */
 const GOAL_IC: Record<QuestGoalKind, string> = {
@@ -202,7 +203,8 @@ function build(g: Game): MapMark[] {
       for (const s of q.spots) raws.push({ kind: q.kind, ic: KIND_IC[q.kind], at: [s[0], s[1]], title: MARK_NAME[q.kind], line: `« ${q.name} » : ${q.text}` });
     }
   }
-  return merge(raws);
+  // The grey « ? » first: drawn first, it stays under a yellow « ! » or « ? » at the same NPC (the world map layers its marks in this order).
+  return merge(raws).sort((a, b) => Number(b.kind === 'incomplete') - Number(a.kind === 'incomplete'));
 }
 
 const cache = new WeakMap<Game, { at: number; key: string; marks: MapMark[] }>();

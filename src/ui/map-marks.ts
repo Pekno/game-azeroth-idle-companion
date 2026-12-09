@@ -14,7 +14,7 @@ import { onLifeEnd } from './life.ts';
  */
 
 /** Each kind's height on the picture (screen pixels). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 14, vendor: 12, graveyard: 0, giver: 18, ender: 18, objective: 14 };
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 14, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 
@@ -26,7 +26,7 @@ let lastHeading = 0;
 let legendAt = 0;
 
 /** A mark's own « ! » and « ? » stand taller than wide, the others are square: each at its own height, its width following. */
-const icon = (id: string, px: number): string => (id === 'questAvailable' || id === 'questComplete' ? imTall(id, px) : imWhole(id, px));
+const icon = (id: string, px: number): string => (id === 'questAvailable' || id === 'questComplete' || id === 'questIncomplete' ? imTall(id, px) : imWhole(id, px));
 
 /** The tooltip of a mark: its title, its lines, and how far it is from the hero. */
 function markTip(app: App, m: MapMark): string {
@@ -207,6 +207,7 @@ export function legendHTML(app: App): string {
   const part = (ic: string, text: string): number => quests.push(`<span class="mzn2">${icon(ic, 12)}${esc(text)}</span>`);
   if (count('giver')) part('questAvailable', `${count('giver')} à prendre`);
   if (count('ender')) part('questComplete', `${count('ender')} à rendre`);
+  if (count('incomplete')) part('questIncomplete', `${count('incomplete')} en cours`);
   if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
