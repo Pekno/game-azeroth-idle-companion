@@ -25,6 +25,7 @@ Part of #307, #301 and #314. The pictures and their loading only: no scene and n
 - `SwimIdle` (treading water) is not baked: the sim never holds the group still in water. A druid's aquatic form is not baked either (the sim has no such rule: not added here).
 - **The lifts' platform**: `transports/360.png`, **117×183 px at the heroes' own scale** (9.6 × 15.1 yards: it fits a scene), the client's `elevatorcar.m2` (the Thunder Bluff elevator car, display 360, the one display of every « Mesa Elevator » pair of the walk grids: Thunder Bluff's and Thousand Needles'), `transportInfo(360)`: `ax` 57.9, `ground` 181, **`deck` `[3, 114, 150]`** (the floor's span and the y where feet go), no waterline; `transportDisplay('lift')` is 360. The car is a still: the scene slides it up and down. Not baked: the Undercity's elevators (displays 455/462, the grids drop them), Ironforge's (no spawn in the dump), the gnome elevator (single spawns, not a pair), the Deeprun Tram.
 
-## Weight added to the pictures' store
+## Measured
 
-(See the report of the session: the UI atlas and client.json, 3 transport sheets and the 80 hero sheets, the timing file.)
+- Added to the pictures' store (the managed tree, before the push): +4 files and **+101,472 bytes** (156,269,557 to 156,371,029): the three transport sheets (30,982 B) and `transports.json`, the 80 hero sheets (510,664 to 579,309 B, +68,645), `timing.json` (+955 B), `client.json` (+74 B), the UI atlas (the 14×14 icon). `assets.lock.json` is not updated here: `assets:push` rewrites it, and `assets-store.test.ts` fails until then.
+- The hero sheets before and after, per pixel: 80 of 80 identical on their 18 rows.
