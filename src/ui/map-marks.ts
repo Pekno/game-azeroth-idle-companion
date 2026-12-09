@@ -1,5 +1,5 @@
 import { art } from '../assets/index.ts';
-import { destination, heroPlace, metresText, pictureStep, placeOn, walkLine, zoneMapMarks, type MapMark, type MarkKind } from '../render/zone-marks.ts';
+import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
 import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
 import { hideTip, placeTip } from './tooltip.ts';
@@ -17,6 +17,9 @@ import { onLifeEnd } from './life.ts';
 const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 14, vendor: 12, graveyard: 0, giver: 18, ender: 18, objective: 14 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
+
+/** The three strokes of the path ahead, in the order the layer holds them. */
+const SEGS: SegKind[] = ['land', 'water', 'ride'];
 
 let shown = '';
 let lastHeading = 0;
@@ -57,7 +60,7 @@ function build(app: App, layer: HTMLElement): void {
   const { html, sig } = marksHTML(app);
   shown = sig;
   layer.innerHTML =
-    `<svg class="wmline" width="100%" height="100%"><line class="wml" x1="0" y1="0" x2="0" y2="0" hidden></line></svg>` +
+    `<svg class="wmline" width="100%" height="100%"><path class="wml land" d=""></path><path class="wml water" d=""></path><path class="wml ride" d=""></path></svg>` +
     `<div class="wmmarks">${html}</div>` +
     `<i class="wmk wmdest" hidden></i>` +
     `<img class="wmhero" src="${arrow.url}" width="${arrow.width * 2}" height="${arrow.height * 2}" alt="">`;
@@ -130,19 +133,32 @@ export function renderMapLive(app: App): void {
   hero.style.transform = `translate(-50%,-50%) rotate(${lastHeading}rad)`;
   hero.classList.toggle('ghost', place.ghost);
   const dest = destination(g);
-  const line = layer.querySelector<SVGLineElement>('.wml')!;
+  const paths = SEGS.map((k) => layer.querySelector<SVGPathElement>(`.wml.${k}`)!);
   const mark = layer.querySelector<HTMLElement>('.wmdest')!;
   if (!dest) {
-    line.setAttribute('hidden', '');
+    for (const p of paths) p.setAttribute('d', '');
     mark.hidden = true;
     return;
   }
   const [du, dv] = placeOn(ex.box, dest.at);
-  line.removeAttribute('hidden');
-  line.setAttribute('x1', String(u * W));
-  line.setAttribute('y1', String(v * H));
-  line.setAttribute('x2', String(du * W));
-  line.setAttribute('y2', String(dv * H));
+  // The path still to walk, a stretch of each kind in its own stroke; the walked part is not drawn (the arrow is where it is). No path: the line to the destination.
+  const pts = place.ahead ? place.ahead.pts : [place.at, dest.at];
+  const kinds: SegKind[] = place.ahead ? place.ahead.kinds : ['land'];
+  const d: Record<SegKind, string> = { land: '', water: '', ride: '' };
+  let pen: SegKind | null = null;
+  pts.forEach((p, i) => {
+    const [pu, pv] = placeOn(ex.box, p);
+    const xy = `${(pu * W).toFixed(1)} ${(pv * H).toFixed(1)}`;
+    if (i === 0) return;
+    const kind = kinds[i - 1] ?? 'land';
+    if (pen !== kind) {
+      const [qu, qv] = placeOn(ex.box, pts[i - 1]);
+      d[kind] += `M${(qu * W).toFixed(1)} ${(qv * H).toFixed(1)}`;
+      pen = kind;
+    }
+    d[kind] += `L${xy}`;
+  });
+  SEGS.forEach((k, i) => paths[i].setAttribute('d', d[k]));
   mark.hidden = !dest.ic;
   if (dest.ic) {
     if (mark.dataset.ic !== dest.ic) {
@@ -182,7 +198,11 @@ export function legendHTML(app: App): string {
   const count = (k: MarkKind): number => new Set(marks.filter((m) => m.kind === k).flatMap((m) => m.lines)).size;
   const dest = destination(g);
   const lines: string[] = [];
-  lines.push(row(dest?.ic ?? null, dest ? walkLine(dest.walk) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim));
+  // (The walk's line without the stretch under way: it would be cut at the panel's edge; the next line says it.)
+  lines.push(row(dest?.ic ?? null, dest ? walkLine({ ...dest.walk, seg: undefined }) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim));
+  // What the path is made of when it is not plain land, and what the hero is on now: a swim, a lift (the line's blue dots and long dashes on the map). It may take two lines.
+  const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' ? 'Dans l’ascenseur' : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
+  if (note) lines.push(row(null, note, TONE.gold).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   const quests: string[] = [];
   const part = (ic: string, text: string): number => quests.push(`<span class="mzn2">${icon(ic, 12)}${esc(text)}</span>`);
   if (count('giver')) part('questAvailable', `${count('giver')} à prendre`);

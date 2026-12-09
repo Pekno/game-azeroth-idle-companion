@@ -1,6 +1,7 @@
 import type { Landmark, QuestGoalKind } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
-import { ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, usableMark, type LegLeft } from '../sim/zone.ts';
+import { roadK } from '../sim/mount.ts';
+import { ghostRoute, ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, routeCut, routeMs, usableMark, type LegLeft, type Route, type RouteSeg } from '../sim/zone.ts';
 
 /*
  * Where things are on a zone's picture (issue #285, the views of the real walks): the world point of a place (`[x, y]` yards, x north, y west) on the zone's map
@@ -30,21 +31,54 @@ export function pictureStep(box: readonly number[], dx: number, dy: number, w: n
   return [(-dy * w) / (box[3] - box[1]), (-dx * h) / (box[2] - box[0])];
 }
 
+/** What a stretch of a path is: land, a swim, a lift's ride. */
+export type SegKind = RouteSeg['kind'];
+
+/** The path ahead of the hero: from where it stands to the walk's end, `kinds[i]` what the stretch from `pts[i]` to `pts[i + 1]` is. */
+export interface WalkPath {
+  pts: Pt[];
+  kinds: SegKind[];
+}
+
 /** Where the hero is shown now, and the way it heads (a world step), when it walks. */
 export interface HeroPlace {
   at: Pt;
+  /** The way of the stretch under way (along the path when the walk has one, else the line to its end). */
   heading: Pt | null;
   /** The hearthstone is being cast: the blue glow under the arrow. */
   casting: boolean;
   ghost: boolean;
+  /** What the hero is on now when the walk has a path. */
+  seg: SegKind | null;
+  /** The path still to walk (null: no path, the maps draw the straight line to the destination). */
+  ahead: WalkPath | null;
 }
 
 const lerp = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 const delta = (a: Pt, b: Pt): Pt => [b[0] - a[0], b[1] - a[1]];
 
 /**
- * The hero's place on its zone: the line of the leg under way (`heroNow`), the ghost's run from the graveyard to the body, the way home on foot, and the hearthstone's
- * jump (the leg of that trip is kept by the sim: `goHome`). Null when the zone has no extent.
+ * A walker `ms` ms into a route at the pace of `k` (sim/zone/path.ts routeCut): its place, the way of the stretch it is on (the next one when it stands on a
+ * corner), what that stretch is, and the path still to go (the cut point, then the route's points after it).
+ */
+export function onRoute(route: Route, ms: number, k: number): { at: Pt; heading: Pt | null; seg: SegKind; ahead: WalkPath } {
+  const { seg, at } = routeCut(route, ms, k);
+  const pts: Pt[] = [at, ...route.pts.slice(seg + 1)];
+  const kinds = route.segs.slice(seg).map((x) => x.kind);
+  // The way of the whole stretch (the part left of it is short and rounded to yards at its end: its own direction would jitter).
+  let heading: Pt | null = null;
+  for (let i = seg; i + 1 < route.pts.length; i++) {
+    if (route.pts[i][0] !== route.pts[i + 1][0] || route.pts[i][1] !== route.pts[i + 1][1]) {
+      heading = delta(route.pts[i], route.pts[i + 1]);
+      break;
+    }
+  }
+  return { at, heading, seg: route.segs[seg]?.kind ?? 'land', ahead: { pts, kinds } };
+}
+
+/**
+ * The hero's place on its zone: the path of the leg under way (or its line when it has no path), the ghost's run from the graveyard to the body, the way home on
+ * foot, and the hearthstone's jump (the leg of that trip is kept by the sim: `goHome`). Null when the zone has no extent.
  */
 export function heroPlace(g: Game): HeroPlace | null {
   if (!g.zoneDef().extent) return null;
@@ -53,18 +87,36 @@ export function heroPlace(g: Game): HeroPlace | null {
   const body = heroAt(g);
   if (heroGhost(g)) {
     const from = graveyardSpot(g, body);
-    return { at: lerp(from, body, Math.min(1, z.t / ghostRunMs(g))), heading: delta(from, body), casting: false, ghost: true };
+    const p = Math.min(1, z.t / ghostRunMs(g));
+    const route = ghostRoute(g)?.route;
+    if (route) {
+      const r = onRoute(route, p * routeMs(route, 1), 1);
+      return { at: r.at, heading: r.heading, casting: false, ghost: true, seg: r.seg, ahead: r.ahead };
+    }
+    return { at: lerp(from, body, p), heading: delta(from, body), casting: false, ghost: true, seg: null, ahead: null };
   }
   const trip = legOf(g);
   if (trip && leg?.kind === 'home' && leg.done) {
     if (trip.leg === 'hearth') {
       const casting = trip.p < HEARTH_JUMP;
-      return { at: casting ? leg.from : leg.to, heading: null, casting, ghost: false };
+      return { at: casting ? leg.from : leg.to, heading: null, casting, ghost: false, seg: null, ahead: null };
     }
-    if (trip.leg === 'walk') return { at: lerp(leg.from, leg.to, trip.p), heading: delta(leg.from, leg.to), casting: false, ghost: false };
+    if (trip.leg === 'walk') {
+      if (leg.route) {
+        const k = roadK(g);
+        const r = onRoute(leg.route, trip.p * routeMs(leg.route, k), k);
+        return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead };
+      }
+      return { at: lerp(leg.from, leg.to, trip.p), heading: delta(leg.from, leg.to), casting: false, ghost: false, seg: null, ahead: null };
+    }
   }
-  const walking = leg && !leg.done && !leg.flat && leg.step === z.outing && z.phase === 'wait';
-  return { at: heroNow(g) ?? body, heading: walking ? delta(leg.from, leg.to) : null, casting: false, ghost: false };
+  const walking = !!leg && !leg.done && !leg.flat && leg.step === z.outing && z.phase === 'wait';
+  if (walking && leg.route) {
+    const r = onRoute(leg.route, z.t, roadK(g));
+    return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead };
+  }
+  const at = heroNow(g) ?? body;
+  return { at, heading: walking ? delta(leg.from, leg.to) : null, casting: false, ghost: false, seg: null, ahead: null };
 }
 
 /** What a mark is: a landmark of the zone or a place of the log's quests. */
@@ -204,5 +256,23 @@ export function walkWords(w: LegLeft): string {
 export function walkLine(w: LegLeft, withTime = true): string {
   const s = Math.ceil(w.ms / 1000);
   const t = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
-  return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}`;
+  return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}${w.seg === 'water' ? ' · à la nage' : w.seg === 'ride' ? ' · dans l’ascenseur' : ''}`;
+}
+
+/** The yards of a polyline. */
+const pathYd = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** What the path still to walk is made of when it is not plain land (« dont 120 m à la nage · un ascenseur »), '' for land alone or no path. */
+export function pathNote(ahead: WalkPath | null): string {
+  if (!ahead) return '';
+  let water = 0;
+  let rides = 0;
+  ahead.kinds.forEach((k, i) => {
+    if (k === 'water') water += pathYd(ahead.pts[i], ahead.pts[i + 1]);
+    else if (k === 'ride') rides++;
+  });
+  const parts: string[] = [];
+  if (water >= 1) parts.push(`dont ${metresText(water)} à la nage`);
+  if (rides) parts.push(rides > 1 ? `${rides} ascenseurs` : 'un ascenseur');
+  return parts.join(' · ');
 }

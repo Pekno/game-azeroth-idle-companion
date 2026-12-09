@@ -23,7 +23,7 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, heroSeg, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { actFrame, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
@@ -685,7 +685,9 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     if (hearth >= HEARTH_JUMP && v.fx.hearthOut(m.name, x, feet)) return;
     // On the road everyone rides their mount (the rider, not the beast), or, from Travel Form's level with no faster mount,
     // is the cheetah: the hero what they own, a partner what their level gives them. One painted without a sheet has no rider.
-    const walkingOn = !m.pet && !act && pose === 'walk';
+    // In the water (a stretch of the path swum, issue #286) everyone is on foot: the mount and the road shift are off, as the sim has them (the client has no swim row in the hero sheets: the run stays).
+    const swum = heroSeg(game) === 'water';
+    const walkingOn = !m.pet && !act && pose === 'walk' && !swum;
     const road = walkingOn && !m.me ? roadShapeOf(game, { cls: m.cls, race: m.race, level: m.level ?? game.player.level }) : null;
     const cheetah = walkingOn ? (m.me ? travelFormOf(game) : road?.beast ?? null) : null;
     const steed = walkingOn && !cheetah && p.spec.sheet ? (m.me ? mountOf(game) : road?.steed ?? null) : null;
