@@ -94,7 +94,7 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
 }
 
 /** Each kind of mark's height in screen pixels on the minimap (the client's own icons, a little smaller than its tracking markers: the minimap here is 112 px). */
-const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 13, ender: 13, objective: 10, dest: 14 };
+const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, objective: 10, dest: 14 };
 
 /** An icon of the client's, centred on a canvas point, `h` screen pixels tall (a minimap pixel is 2 screen pixels: `k` canvas pixels the picture's pixel, `k / 2` a screen pixel). */
 function icon(c: Ctx2D, id: string, x: number, y: number, h: number, k: number): void {
@@ -157,6 +157,55 @@ function drawPath(c: Ctx2D, pts: readonly Pt[], kinds: readonly SegKind[], k: nu
   c.setLineDash([]);
 }
 
+/** A world point on the minimap canvas: the picture window's origin is `at` (the hero's place on the picture) minus 28 picture pixels. */
+function canvasPoint(box: readonly number[], at: [number, number], aw: number, ah: number, k: number): (p: readonly number[]) => [number, number] {
+  return (p) => {
+    const [u, v] = placeOn(box, p);
+    return [(u * aw - at[0] + 28) * k, (v * ah - at[1] + 28) * k];
+  };
+}
+
+/** The marks of the quests, drawn last (over the arrow and the other marks, so the hero never hides a « ! » or a « ? »). */
+const QUEST_KINDS: readonly string[] = ['giver', 'ender'];
+
+/**
+ * The quest marks outside the round map: of each kind (« ! » to take, « ? » to hand in) the nearest one past `inside` (canvas px from the middle) is held on
+ * the rim, in its own direction, as the client holds a tracked point. `items` are in canvas pixels, `mid` is the map's middle.
+ */
+export function rimPins<T extends { kind: string; x: number; y: number }>(items: readonly T[], mid: number, inside: number, rim: number): T[] {
+  const pins: T[] = [];
+  for (const kind of QUEST_KINDS) {
+    let best: T | null = null;
+    let bestD = Infinity;
+    for (const m of items) {
+      const d = Math.hypot(m.x - mid, m.y - mid);
+      if (m.kind === kind && d > inside && d < bestD) [best, bestD] = [m, d];
+    }
+    if (best) pins.push({ ...best, x: mid + ((best.x - mid) * rim) / bestD, y: mid + ((best.y - mid) * rim) / bestD });
+  }
+  return pins;
+}
+
+/** The « ! » of the quests to take and the « ? » of the ones to hand in, over the arrow, with a dark halo so they read on any ground; those beyond the round map are held on its rim. */
+function drawQuestMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, number], aw: number, ah: number, k: number): void {
+  const mid = 28 * k;
+  const to = canvasPoint(box, at, aw, ah, k);
+  const smooth = c.imageSmoothingEnabled;
+  c.imageSmoothingEnabled = true;
+  c.imageSmoothingQuality = 'high';
+  c.shadowColor = 'rgba(0,0,0,.95)';
+  c.shadowBlur = k;
+  const all = zoneMapMarks(game).filter((m) => m.ic && QUEST_KINDS.includes(m.kind)).map((m) => ({ kind: m.kind, ic: m.ic as string, x: to(m.at)[0], y: to(m.at)[1] }));
+  const inside = mid * 0.92;
+  const shown = [...all.filter((m) => Math.hypot(m.x - mid, m.y - mid) <= inside), ...rimPins(all, mid, inside, mid * 0.8)];
+  // The « ? » last: a hand-in outranks an offer where they stand together.
+  shown.sort((a, b) => Number(a.kind === 'ender') - Number(b.kind === 'ender'));
+  for (const m of shown) icon(c, m.ic, m.x, m.y, MARK_H[m.kind], k);
+  c.shadowColor = 'transparent';
+  c.shadowBlur = 0;
+  c.imageSmoothingEnabled = smooth;
+}
+
 /**
  * The zone's marks round the hero on the picture window: its inns, flight masters, food vendors and the log's quests (a « ! » to take, a « ? » to hand in), the
  * client's icons where they stand within the round map; and the walk's destination, a dotted line from the arrow to it with its icon (held at the rim when it lies beyond).
@@ -164,10 +213,7 @@ function drawPath(c: Ctx2D, pts: readonly Pt[], kinds: readonly SegKind[], k: nu
 function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, number], aw: number, ah: number, k: number, place: HeroPlace | null): void {
   const mid = 28 * k;
   const rim = mid * 0.8;
-  const to = (p: readonly number[]): [number, number] => {
-    const [u, v] = placeOn(box, p);
-    return [(u * aw - at[0] + 28) * k, (v * ah - at[1] + 28) * k];
-  };
+  const to = canvasPoint(box, at, aw, ah, k);
   const smooth = c.imageSmoothingEnabled;
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
@@ -191,7 +237,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     held = inside ? [dx, dy] : cut.pts[cut.pts.length - 1];
   }
   for (const m of zoneMapMarks(game)) {
-    if (!m.ic || m.kind === 'graveyard') continue;
+    if (!m.ic || m.kind === 'graveyard' || QUEST_KINDS.includes(m.kind)) continue;
     const [x, y] = to(m.at);
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
     icon(c, m.ic, x, y, MARK_H[m.kind], k);
@@ -228,6 +274,7 @@ function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number): vo
   last = null;
   if (place && ex) drawMarks(c, game, ex.box, [x, y], aw, ah, k, place);
   drawArrow(c, k, !!place?.ghost || heroGhost(game), !!place?.casting);
+  if (place && ex) drawQuestMarks(c, game, ex.box, [x, y], aw, ah, k);
 }
 
 /** How much of the floor the minimap shows round the party, in layout units (the picture is scaled down to the 56 px). */
