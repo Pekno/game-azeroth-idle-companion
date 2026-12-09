@@ -57,6 +57,8 @@ Climb, 8 seeds, against main's `8668388` run (`main-v0.196.1@8668388a57-climb.js
 
 ## Open
 
+The owner's questions are #302 (the swimming, the island links, the ghost on water); the swim animation, the buff row and the scroll speed in water are #301.
+
 - Revantusk Village is not cut off at 45° or 50° on the flight master's neighbourhood: the spike's claim for it did not reproduce; Coldridge's did.
 - The ghost swims (Classic's Ghost aura may walk on water: to check against the client).
 - The island links the build made, read them in `local/import/walk-grids.json`; the longest (Winterspring 651 and 312 yd, Azshara 165 and 147, Teldrassil's sea 112) want an owner's look and a better one in `tools/walk-grids/links.json`.
