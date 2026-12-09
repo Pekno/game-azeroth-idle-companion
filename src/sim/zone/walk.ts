@@ -8,7 +8,7 @@ import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
-import { legMs, routeAt, routeBetween, routeMs, type Route } from './path.ts';
+import { legMs, routeAt, routeBetween, routeCut, routeMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
@@ -259,6 +259,14 @@ export function heroNow(g: Game): Pt | null {
   return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
 }
 
+/** What the hero is on now along the walk under way (`land`, `water`, `ride`); null with no route under way (a flat leg, a world with no grid, a fight, a rest). */
+export function heroSeg(g: Game): RouteSeg['kind'] | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (!realWalks(g) || !leg?.route || leg.done || leg.flat || z.phase !== 'wait') return null;
+  return leg.route.segs[routeCut(leg.route, z.t, roadK(g)).seg]?.kind ?? null;
+}
+
 /** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
 export interface QuestMark {
   kind: 'giver' | 'ender' | 'objective';
@@ -309,6 +317,8 @@ export interface LegLeft {
   ms: number;
   then?: 'handin' | 'vendor';
   vendor?: string;
+  /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
+  seg?: RouteSeg['kind'];
 }
 
 /** The walk under way: a leg of the outing, the way home on foot (the stone on its cooldown) or the ghost's run, read from the state the sim keeps. */
@@ -318,15 +328,21 @@ export function legLeft(g: Game): LegLeft | null {
   const leg = z.leg;
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor };
+    const seg = heroSeg(g);
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
-    const yd = ghostYards(g) ?? 0;
-    return { kind: 'ghost', yd: yd * Math.max(0, 1 - z.t / total), ms: Math.max(0, total - z.t) };
+    const run = ghostRoute(g);
+    const yd = run?.yd ?? 0;
+    const seg = run?.route ? run.route.segs[routeCut(run.route, Math.min(1, z.t / total) * routeMs(run.route, 1), 1).seg]?.kind : undefined;
+    return { kind: 'ghost', yd: yd * Math.max(0, 1 - z.t / total), ms: Math.max(0, total - z.t), ...(seg ? { seg } : {}) };
   }
   const home = walkHome(g);
-  if (home && leg?.kind === 'home' && z.walk > 0) return { kind: 'home', yd: leg.yd * (home.leftMs / z.walk), ms: home.leftMs };
+  if (home && leg?.kind === 'home' && z.walk > 0) {
+    const seg = leg.route ? leg.route.segs[routeCut(leg.route, (1 - home.leftMs / z.walk) * routeMs(leg.route, roadK(g)), roadK(g)).seg]?.kind : undefined;
+    return { kind: 'home', yd: leg.yd * (home.leftMs / z.walk), ms: home.leftMs, ...(seg ? { seg } : {}) };
+  }
   return null;
 }
 

@@ -50,8 +50,8 @@ export const routeMs = (r: Route, k: number): number => ((r.landYd / (RUN * k)) 
 /** The time of a leg: its route's, else its straight yards at the run speed. */
 export const legMs = (leg: WalkLeg, k: number): number => (leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k);
 
-/** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the end when the time is past it. */
-export function routeAt(r: Route, ms: number, k: number): Pt {
+/** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the stretch it is on (`seg`, the last one at the end) and its place on it. */
+export function routeCut(r: Route, ms: number, k: number): { seg: number; at: Pt } {
   let left = Math.max(0, ms);
   for (let i = 0; i < r.segs.length; i++) {
     const s = r.segs[i];
@@ -60,12 +60,15 @@ export function routeAt(r: Route, ms: number, k: number): Pt {
       const f = left / t;
       const a = r.pts[i];
       const b = r.pts[i + 1];
-      return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)];
+      return { seg: i, at: [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f)] };
     }
     left -= t;
   }
-  return r.pts[r.pts.length - 1];
+  return { seg: Math.max(0, r.segs.length - 1), at: r.pts[r.pts.length - 1] };
 }
+
+/** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the end when the time is past it. */
+export const routeAt = (r: Route, ms: number, k: number): Pt => routeCut(r, ms, k).at;
 
 /* ---------- the grid, prepared ---------- */
 
