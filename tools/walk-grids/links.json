@@ -1,1 +1,29 @@
-{}
+{
+  "zone:141": [
+    {
+      "from": [
+        9947.48,
+        2630.04
+      ],
+      "to": [
+        8799.41,
+        969.79
+      ],
+      "ms": 0,
+      "why": "The Darnassus portal to Rut'theran Village (Vesprystus's village at the foot of the tree): the dump's areatrigger_teleport 527 (Teddrassil - Ruth Theran, target 8785.8, 967.0 on map 1), whose trigger the client's AreaTrigger table puts at 9947.5, 2630.0 in Darnassus, and 542 (Teddrassil - Darnassus, target 9946.3, 2613.0), whose trigger sits at 8799.4, 969.8 in Rut'theran. A teleport has no ride: 0 ms."
+    }
+  ],
+  "zone:14": [
+    {
+      "from": [
+        694,
+        -4390
+      ],
+      "to": [
+        698,
+        -4385
+      ],
+      "why": "Razorwind Canyon's western entrance: the wiki says the canyon is entered from the road north of Razor Hill and by two entrances on its west side, at Tor'kren Farm [46.4, 30.4] and at the Southfury Watershed [46.8, 34.2] (warcraft.wiki.gg, « Razorwind Canyon »). This link sits at about [46.5, 33.3] on the same map (Razor Hill, 52.0 and 43.5, is 340, -4686 in the dump; about 32 yards a percent), so it is inferred to be the Southfury Watershed entrance, a few yards of ground the 60 degree cell average cuts. The ride is the real distance, 6 yards at the run speed."
+    }
+  ]
+}

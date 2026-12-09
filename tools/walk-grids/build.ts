@@ -29,19 +29,20 @@ export interface Place {
   what: string;
 }
 
-/** A link of `links.json`, a zone's: two points of the world, with the ride in ms (missing: the distance at the walk's speed). */
+/** A link of `links.json`, a zone's: two points of the world, `why` (what the client or the dump shows joins them: a portal, a tunnel, a path) and the ride in ms (a teleport is 0; missing: the real distance at the walk's speed). */
 export interface HandLink {
   from: [number, number];
   to: [number, number];
   ms?: number;
-  note?: string;
+  why: string;
 }
 
 export interface Island {
   cells: number;
   places: number;
-  /** The first place on it. */
+  /** The first place on it, and the places on it (the first 40: kind, name, dump coordinates). */
   example: string;
+  spots: Array<{ kind: Place['kind']; what: string; x: number; y: number }>;
   /** The auto link: its two ends (world x, y) and the distance in yards. */
   from: [number, number];
   to: [number, number];
@@ -56,6 +57,10 @@ export interface ZoneReport {
   missingTiles: number;
   passable: number;
   water: number;
+  /** The water cells blocked for fatigue (the open sea). */
+  fatigue: number;
+  /** The cells of the main land that only a deck (a bridge, a dock, a cave, a tunnel) makes passable. */
+  decked: number;
   dropped: { pockets: number; cells: number };
   lifts: number;
   hand: number;
@@ -72,7 +77,8 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
   const f: Frame = { rows: t.rows, cols: t.cols, x0: t.x0, y0: t.y0 };
   const n = t.rows * t.cols;
   const pass = new Uint8Array(n);
-  for (let k = 0; k < n; k++) pass[k] = t.cls[k] === WATER || (t.cls[k] === LAND && t.slope[k] <= slope) ? 1 : 0;
+  const ground = (k: number): boolean => (t.cls[k] === WATER && !t.fatigue[k]) || (t.cls[k] === LAND && t.slope[k] <= slope);
+  for (let k = 0; k < n; k++) pass[k] = t.deck[k] || ground(k) ? 1 : 0;
 
   // The pockets.
   const { lab, sizes } = components(f, pass);
@@ -120,6 +126,7 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
   }
   let nHand = 0;
   for (const h of hand) {
+    if (!h.why) throw new Error(`${id}: a link of links.json (${h.from} to ${h.to}) says nothing of why it is real`);
     const a = cellNear(h.from[0], h.from[1], 12);
     const b = cellNear(h.to[0], h.to[1], 12);
     if (a === null || b === null) throw new Error(`${id}: a link of links.json (${h.from} to ${h.to}) has no passable cell within 50 yards of an end`);
@@ -137,15 +144,15 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
     const near = nearestCell(f, (k) => !!lab[k], r, c, NEAR_CELLS);
     const root = near ? find(lab[near.k]) : 0;
     if (root) votes.set(root, (votes.get(root) ?? 0) + 1);
-    return { p, root };
+    return { p, root, cell: near ? near.k : -1 };
   });
   const main = [...votes.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 0;
   if (!main) throw new Error(`${id}: no component holds a place`);
 
   // The islands that hold a place: one link each to the nearest main cell (a multi-source sweep from the main land, 8 neighbours).
   const islands: Island[] = [];
-  const holding = new Map<number, string[]>();
-  for (const { p, root } of placeAt) if (root && root !== main) (holding.get(root) ?? holding.set(root, []).get(root)!).push(p.what);
+  const holding = new Map<number, Place[]>();
+  for (const { p, root } of placeAt) if (root && root !== main) (holding.get(root) ?? holding.set(root, []).get(root)!).push(p);
   if (holding.size) {
     const dist = new Int32Array(n).fill(-1);
     const origin = new Int32Array(n);
@@ -180,21 +187,20 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
         cells++;
         if (dist[k] >= 0 && (best < 0 || dist[k] < dist[best])) best = k;
       }
+      const [ax, ay] = best < 0 ? [0, 0] : centreOf(f, best);
+      const [bx, by] = best < 0 ? [0, 0] : centreOf(f, origin[best]);
+      const yards = best < 0 ? Infinity : Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
       if (best < 0) continue;
-      const a = best;
-      const b = origin[best];
-      const [ax, ay] = centreOf(f, a);
-      const [bx, by] = centreOf(f, b);
-      const yards = Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
-      links.push({ a, b, ms: ridesAt(yards), kind: 'auto' });
+      links.push({ a: best, b: origin[best], ms: ridesAt(yards), kind: 'auto' });
       union(root, main);
-      islands.push({ cells, places: what.length, example: what[0], from: [Math.round(ax), Math.round(ay)], to: [Math.round(bx), Math.round(by)], yards: Math.round(yards) });
+      islands.push({ cells, places: what.length, example: what[0].what, spots: what.slice(0, 40).map((q) => ({ kind: q.kind, what: q.what, x: Math.round(q.x), y: Math.round(q.y) })), from: [Math.round(ax), Math.round(ay)], to: [Math.round(bx), Math.round(by)], yards: Math.round(yards) });
     }
   }
 
   // Only the main land stays passable (a cell the hero cannot walk to is a cell no path crosses).
   let kept = 0;
   let wet = 0;
+  let decked = 0;
   for (let k = 0; k < n; k++) {
     if (pass[k] && (!lab[k] || find(lab[k]) !== find(main))) {
       pass[k] = 0;
@@ -202,11 +208,12 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
     }
     if (pass[k]) {
       kept++;
-      if (t.cls[k] === WATER) wet++;
+      if (t.deck[k] && !ground(k)) decked++;
+      if (t.cls[k] === WATER && !t.deck[k]) wet++;
     }
   }
   const water = new Uint8Array(n);
-  for (let k = 0; k < n; k++) if (pass[k] && t.cls[k] === WATER) water[k] = 1;
+  for (let k = 0; k < n; k++) if (pass[k] && t.cls[k] === WATER && !t.deck[k]) water[k] = 1;
   // A link between two pieces of land the main land never reaches (a lift of the next zone, inside this one's box) leads nowhere: dropped.
   const live = links.filter((l) => pass[l.a] && pass[l.b]);
   nLifts = live.filter((l) => l.kind === 'lift').length;
@@ -231,5 +238,5 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
     }
   }
   const grid: WalkGrid = { rows: f.rows, cols: f.cols, x0: f.x0, y0: f.y0, pass: packPlane(pass), water: packPlane(water), links: live };
-  return { grid, report: { id, rows: f.rows, cols: f.cols, tiles: t.tiles, missingTiles: t.missing, passable: kept, water: wet, dropped: { pockets, cells: pocketCells }, lifts: nLifts, hand: nHand, islands, places: rep, quests: quest } };
+  return { grid, report: { id, rows: f.rows, cols: f.cols, tiles: t.tiles, missingTiles: t.missing, passable: kept, water: wet, fatigue: t.fatigue.reduce((n, v, k) => n + (v && t.cls[k] === WATER ? 1 : 0), 0), decked, dropped: { pockets, cells: pocketCells }, lifts: nLifts, hand: nHand, islands, places: rep, quests: quest } };
 }

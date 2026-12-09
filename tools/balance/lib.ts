@@ -1596,7 +1596,7 @@ export interface ClimbSeed {
   /** Dungeon runs finished, by bracket (the climb that queues). */
   runs: number[];
   /** By bracket: where the zone's time went (ms by use: `walk:<kind>`, `fight:quest`, `fight:grind`, `rest`, `event`, `cast`, `town`, `death`), the legs walked by kind (count, yards) and the trips home by reason (sim/zone/walk.ts WalkTally). */
-  walks: Array<{ ms: Record<string, number>; legs: Record<string, WalkSum>; homes: Record<string, WalkSum> }>;
+  walks: Array<{ ms: Record<string, number>; legs: Record<string, WalkSum>; homes: Record<string, WalkSum>; zones: Record<string, { yd: number; water: number }> }>;
   /** Stopped for want of a level in --stuckH hours (Ctx.stuckH), short of 60 and of the cap. */
   stuck: boolean;
 }
@@ -1820,7 +1820,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // The bracket the climb ended in (60 reached, or the cap): its quests left too.
   const last = bracket(g.player.level);
   if (!left[last]) left[last] = questsLeftIn(g, BRACKETS[last][0], BRACKETS[last][1]);
-  const walks: ClimbSeed['walks'] = BRACKETS.map(() => ({ ms: {}, legs: {}, homes: {} }));
+  const walks: ClimbSeed['walks'] = BRACKETS.map(() => ({ ms: {}, legs: {}, homes: {}, zones: {} }));
   for (const [lv, t] of walkTally(g)) {
     const w = walks[bracket(lv)];
     for (const [k, v] of Object.entries(t.ms)) w.ms[k] = (w.ms[k] ?? 0) + v;
@@ -1829,6 +1829,11 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       e.n += v.n;
       e.yd += v.yd;
       e.straight += v.straight;
+      e.water += v.water;
+    }
+    for (const [k, v] of Object.entries(t.zones)) {
+      const e = (w.zones[k] ??= { yd: 0, water: 0 });
+      e.yd += v.yd;
       e.water += v.water;
     }
     for (const [k, v] of Object.entries(t.homes)) {

@@ -76,31 +76,38 @@ describe('the paths', () => {
     expect(r.pts[r.pts.length - 1]).toEqual(b);
   });
 
-  it('Freewind Post is reached through its lift link, either way, and the ride is in the time', () => {
+  it('Freewind Post is reached on foot over the zone’s rope bridges (their floors are on the grid), either way, with no lift', () => {
     const post: Pt = [-5407, -2420];
     const low: Pt = [-4491, -778];
     for (const [a, b] of [[low, post], [post, low]] as const) {
       const r = routeBetween(fake('zone:400'), a, b)!;
-      expect(r.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
-      expect(r.rideMs).toBeGreaterThan(10_000);
-      expect(routeMs(r, 1)).toBeCloseTo((r.landYd / RUN) * 1000 + r.rideMs, 6);
-      // The lift is the only way: without its link the post stands on land the rest of the zone cannot reach.
-      const lifts = GRIDS['zone:400'].links.filter((l) => l.kind === 'lift');
-      expect(lifts.length).toBeGreaterThanOrEqual(2);
+      expect(r.segs.filter((s) => s.kind === 'ride')).toHaveLength(0);
+      expect(r.waterYd).toBe(0);
+      expect(r.yd).toBeLessThan(straight(a, b) * 3);
+      expect(routeMs(r, 1)).toBeCloseTo((r.landYd / RUN) * 1000, 6);
     }
+    // The decks joined the mesa to the lowland: the lift of the dump (two platforms of one land) is not a link of the zone any more.
+    expect(GRIDS['zone:400'].links.filter((l) => l.kind === 'lift')).toHaveLength(0);
   });
 
-  it('a spot the terrain does not hold (the Fargodeep Mine’s kobolds) is reached by a short straight stub from the nearest land', () => {
-    const spot: Pt = [-9818, 187];
-    const g = GRIDS['zone:12'];
-    const [r0, c0] = cellAt(g, spot);
-    expect(bit(g.pass, r0 * g.cols + c0)).toBe(0);
-    const r = routeBetween(fake('zone:12'), [-9463, 16], spot)!;
-    expect(r.pts[r.pts.length - 1]).toEqual(spot);
+  it('a spot the terrain does not hold (Brill’s innkeeper, indoors) is reached by a short straight stub from the nearest land', () => {
+    const g = GRIDS['zone:85'];
+    const z = CONTENT.zones.find((q) => q.id === 'zone:85')!;
+    const home = z.places!.inns![0].at as Pt;
+    // (The Fargodeep Mine’s kobolds, a cave of Elwynn, stood here until the caves’ floors were put on the grid: they are on it now, #302.)
+    const off = zonePlaces(z).filter((p) => {
+      const [r0, c0] = cellAt(g, [p.x, p.y]);
+      return !bit(g.pass, r0 * g.cols + c0);
+    });
+    expect(off.length).toBeGreaterThan(0);
+    const stubs = off.map((p) => routeBetween(fake('zone:85'), home, [p.x, p.y])!).filter((r) => {
+      const last = r.segs[r.segs.length - 1];
+      return last.yd > 1 && last.yd <= CONFIG.zone.walk.path.snapYd;
+    });
+    expect(stubs.length).toBeGreaterThan(0);
+    const r = stubs[0];
     const stub = r.segs[r.segs.length - 1];
     expect(stub.kind).toBe('land');
-    expect(stub.yd).toBeGreaterThan(1);
-    expect(stub.yd).toBeLessThanOrEqual(CONFIG.zone.walk.path.snapYd);
   });
 
   it('across Stonecairn Lake’s water it swims where that is quicker, and its time is its land yards on foot and its water yards at the swim speed', () => {
@@ -117,6 +124,21 @@ describe('the paths', () => {
     // Across the widest water it goes round when that is quicker: a lake of 700 yards is not swum.
     const wide = routeBetween(fake('zone:44'), [-9340, -1944], [-9340, -2673])!;
     expect(wide.waterYd).toBeLessThan(wide.landYd);
+  });
+
+  it('a ghost walks across the water as on the land (issue #302): no swum stretch, its time its yards at the run speed, never longer than the swimmer’s way', () => {
+    const a: Pt = [-9248, -2456];
+    const b: Pt = [-9248, -2540];
+    const swimmer = routeBetween(fake('zone:44'), a, b)!;
+    const ghost = routeBetween(fake('zone:44'), a, b, 'zone:44', true)!;
+    expect(swimmer.waterYd).toBeGreaterThan(40);
+    expect(ghost.waterYd).toBe(0);
+    expect(ghost.segs.every((s) => s.kind === 'land')).toBe(true);
+    expect(ghost.yd).toBeLessThanOrEqual(swimmer.yd + 1);
+    expect(routeMs(ghost, 1)).toBeCloseTo((ghost.yd / RUN) * 1000, 6);
+    expect(routeMs(ghost, 1)).toBeLessThan(routeMs(swimmer, 1));
+    // The ghost's route is cached apart from the swimmer's: the same pair answers each its own.
+    expect(routeBetween(fake('zone:44'), a, b)!.waterYd).toBe(swimmer.waterYd);
   });
 
   it('the hero’s place on a route follows it by time, and ends on its last point', () => {
@@ -320,11 +342,12 @@ describe('every place the walks go to', () => {
 });
 
 /**
- * The quest spots, inns, flight masters and vendors more than 25 yards from a passable cell, as the world and the grids stand (2026-12-09): 27 quest spots
- * (a cave, a mine, an upper floor, the inside of a building whose floor is a hole in the terrain) and 23 services (Brill's innkeeper and vendors, indoors).
+ * The quest spots, inns, flight masters and vendors more than 25 yards from a passable cell, as the world and the grids stand (2026-12-09, after the caves, tunnels
+ * and bridges were put on the grid, #302, and the models the islands' evidence named: 22 with the first decks, 50 before): 6 quest spots (an upper floor, the inside of a building whose floor is a hole in the terrain) and 7 services
+ * (Brill's innkeepers and vendors, indoors).
  * Each walks a straight stub of its real distance from the nearest land. A new import or grid that moves it moves this number on purpose.
  */
-const EXCEPTIONS = 50;
+const EXCEPTIONS = 13;
 
 describe('a leg of the outing', () => {
   const hero = (seed: number): Game => {

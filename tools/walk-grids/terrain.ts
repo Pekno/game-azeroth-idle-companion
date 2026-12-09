@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { WALK_CELL, WALK_TILE } from '../../src/content/walk-grids.ts';
+import { rasterize, type Tri } from './wmos.ts';
 
 /*
  * The client's terrain, read from the raw ADT map tiles `npm run walk-grids -- export` puts in local/client/terrain/<map>/<map>_<X>_<Y>.adt (wow.export's own
@@ -26,6 +27,15 @@ export const BLOCKED = 2;
 /** The depth of liquid over the ground from which a cell is swum, not waded (Classic's wading is knee-deep). */
 export const SWIM_DEPTH = 1.5;
 
+/**
+ * Where Classic's fatigue bar runs (issue #302): the open sea. The client's liquid chunks of the sea carry, beyond the shore's band, no attributes at all, where the ones
+ * along the coast carry the `fishable` mask (a band 0 to about 400 yards off the land: measured on Darkshore, Teldrassil, Azshara, the Barrens and Dustwallow, the
+ * attribute-less chunks start 17 to 100 yards off the land, a chunk being 33 yards wide, and reach the sea's far side); every attribute-less chunk of the world is ocean.
+ * The tiles the client lacks, and the cells with no height, are the world's edge: also fatigue. This is inferred from the data, not read from a flag named so: the
+ * client's tables have none (`AreaTable`'s sea areas, The Great Sea and the like, hold the coast's band too).
+ */
+export const FATIGUE = 1;
+
 export interface Terrain {
   rows: number;
   cols: number;
@@ -33,8 +43,17 @@ export interface Terrain {
   x0: number;
   y0: number;
   cls: Uint8Array;
+  /** 1 on a water cell where the fatigue bar would run (`FATIGUE`): the grid blocks it. */
+  fatigue: Uint8Array;
+  /** 1 on a cell a bridge, a dock, a cave or a tunnel puts a floor on (wmos.ts): passable, and walked, whatever the terrain under it is. */
+  deck: Uint8Array;
   /** The cell's average slope in degrees (the gradient of its four corners). */
   slope: Float32Array;
+  /** The steepest and the gentlest of the four triangles a cell is made of (the client's quad: the corners and its centre vertex), in degrees. The grid's slope limit reads `slope`; these are for the evidence of what the average cuts. */
+  /** The AreaTable id of the cell's chunk (0 where the client has no tile). */
+  area: Uint16Array;
+  triMax: Float32Array;
+  triMin: Float32Array;
   /** The cell's average ground height. */
   height: Float32Array;
   tiles: number;
@@ -45,15 +64,19 @@ const tag = (f: Buffer, p: number): string => f.subarray(p, p + 4).toString('lat
 
 interface Tile {
   H: Float32Array; // 129 × 129 corners
+  area: Uint16Array; // 128 × 128, the chunk's AreaTable id
+  M: Float32Array; // 128 × 128 cell-centre vertices (the client's four triangles a quad is made of)
   V: Uint8Array;
   hole: Uint8Array; // 128 × 128
   liq: Float32Array;
   liqType: Uint8Array;
+  /** 1 on a quad of a liquid chunk that has no attributes: the open sea (see `FATIGUE` below). */
+  open: Uint8Array;
 }
 
 const V = 129;
 function parseTile(f: Buffer): Tile {
-  const t: Tile = { H: new Float32Array(V * V), V: new Uint8Array(V * V), hole: new Uint8Array(128 * 128), liq: new Float32Array(128 * 128).fill(-1e9), liqType: new Uint8Array(128 * 128) };
+  const t: Tile = { H: new Float32Array(V * V), M: new Float32Array(128 * 128), area: new Uint16Array(128 * 128), V: new Uint8Array(V * V), hole: new Uint8Array(128 * 128), liq: new Float32Array(128 * 128).fill(-1e9), liqType: new Uint8Array(128 * 128), open: new Uint8Array(128 * 128) };
   let p = 0;
   let mh2o = -1;
   const mcnk: number[] = [];
@@ -70,6 +93,8 @@ function parseTile(f: Buffer): Tile {
     const flags = f.readUInt32LE(b);
     const ix = f.readUInt32LE(b + 4);
     const iy = f.readUInt32LE(b + 8);
+    const areaId = f.readUInt32LE(b + 0x34);
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) t.area[(iy * 8 + r) * 128 + ix * 8 + c] = areaId;
     const z = f.readFloatLE(b + 0x70);
     let q = b + 128;
     let mcvt = -1;
@@ -85,6 +110,7 @@ function parseTile(f: Buffer): Tile {
         t.V[k] = 1;
       }
     }
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) t.M[(iy * 8 + r) * 128 + ix * 8 + c] = z + f.readFloatLE(mcvt + (r * 17 + 9 + c) * 4);
     const setHole = (r: number, c: number): void => {
       t.hole[(iy * 8 + r) * 128 + ix * 8 + c] = 1;
     };
@@ -99,6 +125,8 @@ function parseTile(f: Buffer): Tile {
     const e = mh2o + n * 12;
     const ofsI = f.readUInt32LE(e);
     const nL = f.readUInt32LE(e + 4);
+    // A liquid chunk with no attributes (MH2O's third word, the offset of the `fishable` and `deep` masks) is the open sea: every one of them is ocean (liquid type 2).
+    if (nL && !f.readUInt32LE(e + 8)) for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) t.open[(iy * 8 + r) * 128 + ix * 8 + c] = 1;
     for (let l = 0; l < nL; l++) {
       const i = mh2o + ofsI + l * 24;
       const type = f.readUInt16LE(i);
@@ -150,9 +178,10 @@ function tileAt(dir: string, map: string, x: number, y: number): Tile | null {
 
 /**
  * The terrain of a box of a map, cut to the cells whose centre is inside it. A tile the client lacks (the open sea) and a cell with no height are water; a hole
- * and magma or slime are blocked; liquid more than `SWIM_DEPTH` over the ground is water.
+ * and magma or slime are blocked; liquid more than `SWIM_DEPTH` over the ground is water. `decks` are the world triangles of the bridges, docks, caves and tunnels
+ * (wmos.ts) whose floors are stamped on the cells they cover.
  */
-export function readTerrain(dir: string, map: string, box: readonly number[]): Terrain {
+export function readTerrain(dir: string, map: string, box: readonly number[], decks: readonly Tri[] = []): Terrain {
   const [xmin, ymin, xmax, ymax] = box;
   const { x0: X0, x1: X1, y0: Y0, y1: Y1 } = tilesOf(box);
   const cols = (X1 - X0 + 1) * 128;
@@ -166,7 +195,7 @@ export function readTerrain(dir: string, map: string, box: readonly number[]): T
   const c1 = Math.min(cols - 1, Math.floor((gy0 - ymin) / WALK_CELL - 0.5));
   const R = r1 - r0 + 1;
   const C = c1 - c0 + 1;
-  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), slope: new Float32Array(R * C), height: new Float32Array(R * C), tiles: 0, missing: 0 };
+  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), height: new Float32Array(R * C), tiles: 0, missing: 0 };
   const lim = (SWIM_DEPTH);
   for (let X = X0; X <= X1; X++) {
     for (let Y = Y0; Y <= Y1; Y++) {
@@ -181,6 +210,7 @@ export function readTerrain(dir: string, map: string, box: readonly number[]): T
           const v = r * V + c;
           if (!tile || !tile.V[v] || !tile.V[v + 1] || !tile.V[v + V] || !tile.V[v + V + 1]) {
             out.cls[k] = tile?.hole[r * 128 + c] ? BLOCKED : WATER;
+            out.fatigue[k] = FATIGUE;
             continue;
           }
           if (tile.hole[r * 128 + c]) {
@@ -194,15 +224,46 @@ export function readTerrain(dir: string, map: string, box: readonly number[]): T
           const gx = (b + e - a - d) / (2 * WALK_CELL);
           const gy = (d + e - a - b) / (2 * WALK_CELL);
           out.slope[k] = (Math.atan(Math.sqrt(gx * gx + gy * gy)) * 180) / Math.PI;
+          const m = tile.M[r * 128 + c];
+          let tMax = 0;
+          let tMin = 90;
+          const S = WALK_CELL;
+          // The four triangles (corner, next corner, centre) of the quad, corners at (0,0) a, (S,0) b, (S,S) e, (0,S) d; the centre at (S/2, S/2).
+          const cs: Array<[number, number, number]> = [[0, 0, a], [S, 0, b], [S, S, e], [0, S, d]];
+          for (let n = 0; n < 4; n++) {
+            const p = cs[n];
+            const q = cs[(n + 1) % 4];
+            const [x1, y1, z1] = [p[0] - S / 2, p[1] - S / 2, p[2] - m];
+            const [x2, y2, z2] = [q[0] - S / 2, q[1] - S / 2, q[2] - m];
+            const nx = y1 * z2 - z1 * y2;
+            const ny = z1 * x2 - x1 * z2;
+            const nz = x1 * y2 - y1 * x2;
+            const deg = (Math.acos(Math.abs(nz) / Math.sqrt(nx * nx + ny * ny + nz * nz)) * 180) / Math.PI;
+            tMax = Math.max(tMax, deg);
+            tMin = Math.min(tMin, deg);
+          }
+          out.area[k] = tile.area[r * 128 + c];
+          out.triMax[k] = tMax;
+          out.triMin[k] = tMin;
           const ground = (a + b + d + e) / 4;
           out.height[k] = ground;
           const lq = tile.liq[r * 128 + c];
           // Liquid types of the ADT: 3 magma, 4 slime (blocked), the others water.
-          if (lq > -1e8 && lq - ground > lim) out.cls[k] = tile.liqType[r * 128 + c] === 3 || tile.liqType[r * 128 + c] === 4 ? BLOCKED : WATER;
+          if (lq > -1e8 && lq - ground > lim) {
+            out.cls[k] = tile.liqType[r * 128 + c] === 3 || tile.liqType[r * 128 + c] === 4 ? BLOCKED : WATER;
+            if (tile.open[r * 128 + c]) out.fatigue[k] = FATIGUE;
+          }
           else out.cls[k] = LAND;
         }
       }
     }
+  }
+  const [bx0, bx1, by0, by1] = [Math.min(xmin, xmax), Math.max(xmin, xmax), Math.min(ymin, ymax), Math.max(ymin, ymax)];
+  for (const t of decks) {
+    if (Math.max(t[0], t[3], t[6]) < bx0 || Math.min(t[0], t[3], t[6]) > bx1 || Math.max(t[1], t[4], t[7]) < by0 || Math.min(t[1], t[4], t[7]) > by1) continue;
+    rasterize(t, out.x0, out.y0, R, C, (r, c) => {
+      out.deck[r * C + c] = 1;
+    });
   }
   return out;
 }

@@ -168,7 +168,7 @@ function pop(): number {
 }
 
 /** The cells of the cheapest way from cell `s` to cell `t`, or null when there is none (a path that does not exist cannot happen on a grid made by the tool: its passable cells are one land). */
-function search(p: Prepared, s: number, t: number): number[] | null {
+function search(p: Prepared, s: number, t: number, ghost: boolean): number[] | null {
   const g = p.grid;
   const W = g.cols;
   const H = g.rows;
@@ -209,7 +209,8 @@ function search(p: Prepared, s: number, t: number): number[] | null {
         const diag = dr !== 0 && dc !== 0;
         // No cutting a corner: a diagonal step needs both cells beside it.
         if (diag && (!bit(g.pass, r * W + cc) || !bit(g.pass, rr * W + c))) continue;
-        const wet = bit(g.water, nk) | wk;
+        // A ghost walks on the water as on the land (Classic's Ghost aura): no dearer step there.
+        const wet = ghost ? 0 : bit(g.water, nk) | wk;
         const ng = gk + (diag ? (wet ? WD : LD) : wet ? WO : LO);
         if (ws.stamp[nk] !== cur || ng < ws.gs[nk]) {
           ws.stamp[nk] = cur;
@@ -243,7 +244,7 @@ function search(p: Prepared, s: number, t: number): number[] | null {
 }
 
 /** Whether the straight line between two cells crosses only passable cells of one medium (all land, or all water), with no corner cut: Bresenham's, integers. */
-function clear(g: WalkGrid, a: number, b: number): boolean {
+function clear(g: WalkGrid, a: number, b: number, ghost: boolean): boolean {
   const W = g.cols;
   const r0 = (a / W) | 0;
   const c0 = a - r0 * W;
@@ -253,7 +254,7 @@ function clear(g: WalkGrid, a: number, b: number): boolean {
   const dc = Math.abs(c1 - c0);
   const sr = r0 < r1 ? 1 : -1;
   const sc = c0 < c1 ? 1 : -1;
-  const wet = bit(g.water, a);
+  const wet = ghost ? 0 : bit(g.water, a);
   let err = dc - dr;
   let r = r0;
   let c = c0;
@@ -269,11 +270,11 @@ function clear(g: WalkGrid, a: number, b: number): boolean {
       err += dc;
       nr += sr;
     }
-    if (nr !== r && nc !== c && (!bit(g.pass, r * W + nc) || !bit(g.pass, nr * W + c) || bit(g.water, r * W + nc) !== wet || bit(g.water, nr * W + c) !== wet)) return false;
+    if (nr !== r && nc !== c && (!bit(g.pass, r * W + nc) || !bit(g.pass, nr * W + c) || (!ghost && (bit(g.water, r * W + nc) !== wet || bit(g.water, nr * W + c) !== wet)))) return false;
     r = nr;
     c = nc;
     const k = r * W + c;
-    if (!bit(g.pass, k) || bit(g.water, k) !== wet) return false;
+    if (!bit(g.pass, k) || (!ghost && bit(g.water, k) !== wet)) return false;
   }
   return true;
 }
@@ -284,7 +285,7 @@ const centre = (g: WalkGrid, k: number): Pt => {
 };
 
 /** The cells of a search, smoothed: the line-of-sight shortcuts inside a medium, the lifts and each step between land and water kept as they are. */
-function smooth(p: Prepared, cells: number[]): number[] {
+function smooth(p: Prepared, cells: number[], ghost: boolean): number[] {
   const g = p.grid;
   const out = [cells[0]];
   let a = 0;
@@ -293,7 +294,7 @@ function smooth(p: Prepared, cells: number[]): number[] {
     // A hop (a lift) is never skipped over: the next cell after it is a step of its own.
     const hop = (i: number): boolean => !!p.at.get(cells[i])?.some((l) => l.to === cells[i + 1]) && !adjacent(g, cells[i], cells[i + 1]);
     while (b > a + 1) {
-      let ok = clear(g, cells[a], cells[b]);
+      let ok = clear(g, cells[a], cells[b], ghost);
       for (let i = a; ok && i < b; i++) if (hop(i)) ok = false;
       if (ok) break;
       b--;
@@ -354,11 +355,11 @@ const caches = new WeakMap<Game, Map<string, { cells: Pt[]; segs: RouteSeg[] }>>
 const dist = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 
 /** The core between two cells: the smoothed polyline from the centre of the first to the centre of the second, with what each stretch is. */
-function core(p: Prepared, s: number, t: number): { cells: Pt[]; segs: RouteSeg[] } | null {
+function core(p: Prepared, s: number, t: number, ghost: boolean): { cells: Pt[]; segs: RouteSeg[] } | null {
   const g = p.grid;
-  const path = search(p, s, t);
+  const path = search(p, s, t, ghost);
   if (!path) return null;
-  const keep = smooth(p, path);
+  const keep = smooth(p, path, ghost);
   const pts = keep.map((k) => centre(g, k));
   const segs: RouteSeg[] = [];
   for (let i = 0; i + 1 < keep.length; i++) {
@@ -366,7 +367,7 @@ function core(p: Prepared, s: number, t: number): { cells: Pt[]; segs: RouteSeg[
     const b = keep[i + 1];
     const yd = dist(pts[i], pts[i + 1]);
     if (!adjacent(g, a, b) && p.at.get(a)?.some((l) => l.to === b)) segs.push({ kind: 'ride', yd, ms: p.at.get(a)!.find((l) => l.to === b)!.ms });
-    else segs.push({ kind: bit(g.water, a) || bit(g.water, b) ? 'water' : 'land', yd, ms: 0 });
+    else segs.push({ kind: !ghost && (bit(g.water, a) || bit(g.water, b)) ? 'water' : 'land', yd, ms: 0 });
   }
   return { cells: pts, segs };
 }
@@ -374,9 +375,10 @@ function core(p: Prepared, s: number, t: number): { cells: Pt[]; segs: RouteSeg[
 /**
  * The way from one place of the hero's zone to another: null when the content has no grid for the zone (the walk is the straight line). Each end is put on the
  * nearest passable cell (a place the terrain does not hold, a cave or an upper floor, is reached by a straight stub of the real distance from that cell), the path
- * between the two cells is the grid's (cached by the pair), and the stubs close the polyline.
+ * between the two cells is the grid's (cached by the pair), and the stubs close the polyline. A `ghost` walks on the water as on the land (Classic's Ghost aura, issue
+ * #302): its water costs what land does, and its route has no `water` stretch (its time is its yards at the run speed).
  */
-export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.zone): Route | null {
+export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.zone, ghost = false): Route | null {
   const grid = g.content.walkGrids?.[zone];
   if (!grid) return null;
   const p = prepare(grid);
@@ -388,17 +390,17 @@ export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.
   if (sa === null || sb === null) return null;
   let cache = caches.get(g);
   if (!cache) caches.set(g, (cache = new Map()));
-  const key = `${zone}|${sa}|${sb}`;
+  const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}`;
   let mid = cache.get(key);
   if (!mid) {
-    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb);
+    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb, ghost);
     if (!made) return null;
     if (cache.size >= Z.walk.path.cacheMax) cache.clear();
     cache.set(key, (mid = made));
   }
   const pts: Pt[] = [];
   const segs: RouteSeg[] = [];
-  const medium = (k: number): 'land' | 'water' => (bit(grid.water, k) ? 'water' : 'land');
+  const medium = (k: number): 'land' | 'water' => (!ghost && bit(grid.water, k) ? 'water' : 'land');
   const add = (pt: Pt, kind: RouteSeg['kind'], ms = 0): void => {
     const last = pts[pts.length - 1];
     if (last && last[0] === pt[0] && last[1] === pt[1]) return;

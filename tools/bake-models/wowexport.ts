@@ -256,6 +256,23 @@ export interface PlacedWmo {
 /** Every WMO an instance's map places, by its Map.csv Directory, with its groups (control.cjs wmoGroups); `global` stands for its WDT's WMO. */
 export const wmoGroups = (map: string, global?: string): Promise<{ map: string; wmos: PlacedWmo[] }> => callLong('/wmo-groups', { map, global });
 
+/** A WMO an open-world map's tile places, as its object file stores it (control.cjs mapWmos): position (ADT axes), rotation in degrees, scale / 1024. */
+export interface MapWmo {
+  file: string;
+  uid: number;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: number;
+  flags: number;
+  doodadSet: number;
+  lower: [number, number, number];
+  upper: [number, number, number];
+}
+/** The WMOs the tiles [X, Y] of an open-world map (Map.csv's Directory) place, each once. */
+export const mapWmos = (map: string, tiles: Array<[number, number]>): Promise<{ map: string; wmos: MapWmo[] }> => callLong('/map-wmos', { map, tiles });
+/** A WMO's triangles that could be stood on, by group: nine floats a triangle in the WMO's own frame (control.cjs wmoWalkable). */
+export const wmoWalkable = (path: string, maxDeg = 75): Promise<{ file: string; groups: Array<{ index: number; id?: number; tris?: number[]; error?: string }> }> => callLong('/wmo-walkable', { path, maxDeg });
+
 /** Retail's rows placing instance maps, each table's columns as wow.export's DB2 reader names them. */
 export interface RetailMaps {
   build: string | null;

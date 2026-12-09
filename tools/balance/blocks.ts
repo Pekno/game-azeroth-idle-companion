@@ -377,6 +377,11 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         };
         out.metric(`${k}.walk.pathRatio`, `Levels ${a}-${b}: the yards walked over the straight lines between the ends of the walks (the paths of the walk grids, #286) (${what})`, wk.flatMap((w) => (sums(w).straight > 0 ? [sums(w).yd / sums(w).straight] : [])), { unit: 'x', col: 'path / straight' });
         out.metric(`${k}.walk.swum`, `Levels ${a}-${b}: yards swum (${what})`, wk.map((w) => sums(w).water), { unit: 'yd', col: 'yd swum' });
+        // The yards swum by the zone the walk was in (issue #302), the zones that had any: where the water is crossed, to judge its cost (1.48 x land) later.
+        for (const zone of [...new Set(wk.flatMap((w) => Object.keys(w.zones)))].sort()) {
+          if (!wk.some((w) => (w.zones[zone]?.water ?? 0) > 0)) continue;
+          out.metric(`${k}.walk.swum.zone.${zone}`, `Levels ${a}-${b}: yards swum in zone ${zone} (${what})`, wk.map((w) => w.zones[zone]?.water ?? 0), { unit: 'yd', col: `yd swum: ${zone}` });
+        }
         const whys = [...new Set(wk.flatMap((w) => Object.keys(w.homes)))].sort();
         for (const why of whys) out.metric(`${k}.walk.home.${why}`, `Levels ${a}-${b}: trips home for this reason (${why}: end of the outing, out of provisions, vendor, flight...) (${what})`, wk.map((w) => w.homes[why]?.n ?? 0), { unit: 'trips', col: `home: ${why}` });
         if (r === dj) {
