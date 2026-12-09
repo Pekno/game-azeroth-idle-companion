@@ -440,20 +440,21 @@ describe('the ships\' docks are reached from the flight master (#329)', () => {
   /**
    * From the zone's flight master to the stop of each ship (`world.transports`), the yards the route swims. A pier over water is a floor over a swum cell, and the search used to
    * charge a step between the two at the land's price, so that a walker zigzagged between the deck and the water under it and the route counted every other cell as swum
-   * (2026-12-09: Rut'theran 120, Theramore 66, Menethil 49, Auberdine 148). What is left is the last yards from a pier's end to the ship's stop on the water, a longer way round
-   * that the search prefers to swim (Booty Bay: 110 yards of the bay against a walk of 270 round the town's walkways), and Auberdine's pier, which the client's model does
-   * not join to the beach (its landward end is 11 yards over it, behind a wall: the ceiling pins what the grid says today, `release/next/grid-piers/notes.md`).
+   * (2026-12-09: Rut'theran 120, Theramore 66, Menethil 49, Auberdine 148). What is left is the last yards from a pier's end to the ship's stop on the water (10 to 14), and
+   * the stretches the search swims because they are quicker by its own costs, not because the land is cut: Booty Bay's bay (110 yards swum, a walk of about 290 round the
+   * walkways, 42 s against 37), and Auberdine's two ships, whose piers the town joins by the inn's upper floor (#331: 99 and 221 yards swum across the cove and the notch of
+   * the pier's L, against a walk of 410 and 400 yards, `release/next/pier-ends/notes.md`). Ratchet's dock is ground since #331 (94 yards swum before, 18 now).
    * [transport entry, dock, flight master, ceiling in yards swum]
    */
   const DOCKS: Array<[number, number, string, number]> = [
-    [20808, 0, 'Bragok', 110], // Ratchet (the Barrens since #329: it stood in Durotar's box)
-    [20808, 1, 'Gringer', 130], // Booty Bay
+    [20808, 0, 'Bragok', 20], // Ratchet (the Barrens since #329: it stood in Durotar's box; its dock is ground since #331)
+    [20808, 1, 'Gringer', 115], // Booty Bay (the bay crossing is the search's own cost: a dry way of about 290 yards)
     [176231, 0, 'Shellei Brondir', 30], // Menethil, the Theramore boat
     [176231, 1, 'Baldruc', 30], // Theramore
     [176244, 0, 'Vesprystus', 45], // Rut'theran
-    [176244, 1, 'Caylais Moonfeather', 120], // Auberdine
+    [176244, 1, 'Caylais Moonfeather', 105], // Auberdine
     [176310, 0, 'Shellei Brondir', 30], // Menethil, the Auberdine boat
-    [176310, 1, 'Caylais Moonfeather', 240], // Auberdine's second pier (open: cut off from the beach)
+    [176310, 1, 'Caylais Moonfeather', 225], // Auberdine's second pier
     [177233, 0, 'Fyldren Moonfeather', 30], // Feathermoon
     [177233, 1, 'Shyn', 30], // the Forgotten Coast
   ];
@@ -467,6 +468,64 @@ describe('the ships\' docks are reached from the flight master (#329)', () => {
       expect(r.waterYd).toBeLessThanOrEqual(ceiling);
     });
   }
+});
+
+describe('the ships’ stops are reached on dry land (#331)', () => {
+  /** The nodes a walk over dry land (land and floors, the water a wall) from `from` reaches, by steps and links. */
+  const dryFlood = (g: WalkGrid, from: number): Set<number> => {
+    const N = g.rows * g.cols;
+    return reach(g, from, (node) => node >= N || bit(g.water, node) === 0);
+  };
+  const DRY: Array<[number, number, string]> = [
+    [20808, 0, 'Bragok'], // Ratchet: its dock is ground (Wharfmaster Dizzywig's, the Barrens' quest 1492)
+    [20808, 1, 'Gringer'], // Booty Bay: the walkways round the bay
+    [176231, 0, 'Shellei Brondir'],
+    [176231, 1, 'Baldruc'],
+    [176244, 0, 'Vesprystus'],
+    [176244, 1, 'Caylais Moonfeather'], // Auberdine: the pier meets the town on the inn's upper floor
+    [176310, 0, 'Shellei Brondir'],
+    [176310, 1, 'Caylais Moonfeather'],
+    [177233, 0, 'Fyldren Moonfeather'],
+    [177233, 1, 'Shyn'],
+  ];
+  for (const [entry, k, fm] of DRY) {
+    const t = CONTENT.transports!.find((q) => q.id === `transport:${entry}`)!;
+    const d = t.docks[k];
+    it(`${t.name}: a walk from ${fm} that never swims gets within 15 yards of ${d.name}'s stop`, () => {
+      const z = CONTENT.zones.find((q) => q.id === d.zone)!;
+      const g = GRIDS[z.id];
+      const N = g.rows * g.cols;
+      const [fr, fc] = cellAt(g, z.places!.flights!.find((f) => f.name === fm)!.at as Pt);
+      // The flight master stands on the layer a floor or the ground gives its cell (a town's floors, Booty Bay's): the flood starts from each of them.
+      const flood = new Set<number>();
+      for (let layer = 0; layer <= (g.floors?.length ?? 0); layer++) {
+        const start = layer * N + fr * g.cols + fc;
+        if (bit(planeOf(g, layer), fr * g.cols + fc) && !flood.has(start)) for (const n of dryFlood(g, start)) flood.add(n);
+      }
+      let best = Infinity;
+      for (const node of flood) {
+        const cell = node % N;
+        const r = Math.floor(cell / g.cols);
+        const c = cell - r * g.cols;
+        best = Math.min(best, Math.hypot(g.x0 - (r + 0.5) * WALK_CELL - d.at[0], g.y0 - (c + 0.5) * WALK_CELL - d.at[1]));
+      }
+      expect(best).toBeLessThanOrEqual(15);
+    });
+  }
+
+  it('Auberdine: the pier’s quest giver (Cerellean Whiteclaw, For Love Eternal) is walked to from the inn, no water crossed', () => {
+    const z = CONTENT.zones.find((q) => q.id === 'zone:148')!;
+    const inn = z.places!.inns!.find((i) => i.name === 'Innkeeper Shaussiy')!.at as Pt;
+    const q = z.quests!.find((x) => x.name === 'For Love Eternal')!;
+    const at = (q.at!.giver as unknown as Array<{ at: number[][] }>)[0].at[0];
+    expect(routeBetween(fake('zone:148'), inn, [at[0], at[1]] as Pt)!.waterYd).toBe(0);
+  });
+
+  it('Ratchet: Wharfmaster Dizzywig (quest 1492’s ender, on the dock) is walked to from the flight master swimming at most 10 yards', () => {
+    const z = CONTENT.zones.find((q) => q.id === 'zone:17')!;
+    const from = z.places!.flights!.find((f) => f.name === 'Bragok')!.at as Pt;
+    expect(routeBetween(fake('zone:17'), from, [-986, -3797])!.waterYd).toBeLessThanOrEqual(10);
+  });
 });
 
 describe('a leg of the outing', () => {

@@ -7,14 +7,14 @@ import type { WalkGrids } from '../../src/content/types/walk.ts';
 import type { ZoneDef } from '../../src/content/types.ts';
 import { loadWorld } from '../lib/content.ts';
 import { islandEvidence } from './islands.ts';
-import { groundFile, groundPlacements, spawnHeights, townsEvidence, writeTowns } from './towns.ts';
+import { groundFile, groundPlacements, withHandEntries, spawnHeights, townsEvidence, writeTowns } from './towns.ts';
 import { buildZone, SLOPE_LIMIT, type HandLink, type ZoneReport } from './build.ts';
 import { readLifts } from './lifts.ts';
 import { picture } from './picture.ts';
 import { zonePlaces } from './places.ts';
 import { MAPS, readTerrain, tileFile, tilesOf } from './terrain.ts';
 import { doodadTris, GROUND_DEG, isGroundDoodad, readDoodads, readDoodadWalkable, writeDoodadWalkable, type Doodad } from './doodads.ts';
-import { isDeckPlacement, readPlacements, readWalkable, deckTris, writeWalkable, type Placement, type Tri } from './wmos.ts';
+import { GROUND_PLACEMENTS, isDeckPlacement, readPlacements, readWalkable, deckTris, writeWalkable, type Placement, type Tri } from './wmos.ts';
 
 /*
  * npm run walk-grids -- export [--dry-run]
@@ -185,7 +185,7 @@ async function towns(): Promise<void> {
   const file = join(ROOT, 'local/walk-grid/towns.json');
   mkdirSync(dirname(file), { recursive: true });
   writeTowns(file, ev.rows, ground);
-  if (flag('--write')) writeFileSync(groundFile(ROOT), JSON.stringify(ground, null, 2) + '\n');
+  if (flag('--write')) writeFileSync(groundFile(ROOT), JSON.stringify(withHandEntries(ground, GROUND_PLACEMENTS), null, 2) + '\n');
   const by: Record<string, number> = {};
   for (const r of ev.rows) by[r.state] = (by[r.state] ?? 0) + 1;
   console.log(`${ev.rows.length} places off the road's land (${Object.entries(by).map(([k, v]) => `${v} ${k}`).join(', ')}), ${Object.keys(ground).length} placements stood on${flag('--write') ? ' (written)' : ''}: ${file}`);

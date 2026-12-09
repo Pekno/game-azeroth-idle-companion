@@ -169,7 +169,7 @@ export function townsEvidence(zones: ZoneDef[], grids: WalkGrids, terrainDir: st
 }
 
 /** The placements the rows prove are ground: a place off the road's land (water, a pocket, or blocked and farther than `STUB_YARDS` from it) stands on their floors; a model that is already a deck or in `NOT_GROUND` is left out. */
-export function groundPlacements(rows: readonly TownPlace[]): Record<string, { file: string; why: string }> {
+export function groundPlacements(rows: readonly TownPlace[]): Record<string, { file: string; why: string; hand?: boolean }> {
   const by = new Map<number, { file: string; places: Set<string>; zones: Set<string>; states: Record<string, number>; example: string }>();
   for (const p of rows) {
     if (!(p.state === 'water' || p.state === 'pocket' || p.dist > STUB_YARDS)) continue;
@@ -182,11 +182,20 @@ export function groundPlacements(rows: readonly TownPlace[]): Record<string, { f
       by.set(f.uid, e);
     }
   }
-  const out: Record<string, { file: string; why: string }> = {};
+  const out: Record<string, { file: string; why: string; hand?: boolean }> = {};
   for (const [uid, e] of [...by].sort((a, b) => a[1].file.localeCompare(b[1].file) || a[0] - b[0])) {
     out[uid] = { file: e.file, why: `${e.places.size} places of ${[...e.zones].join(', ')} stand on its floor at their spawn's height (z within ${STAND_Z} yards) while the grid had them off the road's dry land (${Object.entries(e.states).map(([k, v]) => `${v} ${k}`).join(', ')}); e.g. ${e.example}` };
   }
   return out;
+}
+
+/**
+ * The list `towns --write` writes: the placements the rows prove, and the entries written by hand (`hand`: a floor the client's data proves another way than a place off the road's
+ * land, each with its `why`: Auberdine's inn, Ratchet's dock) that the file already holds, in the list's order (the model's file, then the placement).
+ */
+export function withHandEntries<E extends { file: string; hand?: boolean }>(ground: Record<string, E>, existing: Record<string, E>): Record<string, E> {
+  const kept = Object.entries(existing).filter(([, e]) => e.hand);
+  return Object.fromEntries(Object.entries({ ...ground, ...Object.fromEntries(kept) }).sort((a, b) => a[1].file.localeCompare(b[1].file) || Number(a[0]) - Number(b[0])));
 }
 
 export function writeTowns(file: string, rows: TownPlace[], ground: Record<string, unknown>): void {
