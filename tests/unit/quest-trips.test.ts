@@ -174,3 +174,67 @@ describe('hand-ins by a trip', () => {
     expect(heroAt(a)).toEqual(heroAt(b));
   });
 });
+
+import { nextOffer, hubNext } from '../../src/sim/zone/log.ts';
+import { questsReady } from '../../src/sim/quests.ts';
+
+/** A Dun Morogh hero with « The Lost Pilot » open, whose giver stands in Loch Modan (the others are held put off in `skip`). */
+function offering(seed: number) {
+  const g = game(seed, { zone: zoneByName('Dun Morogh').id, level: 10 });
+  const def = questNamed('Dun Morogh', 'The Lost Pilot');
+  return { g, def };
+}
+
+describe('offers by a trip', () => {
+  it('does not offer a remote giver\'s quest at a local hub', () => {
+    const { g, def } = offering(21);
+    expect(questsReady(g, g.zoneDef())).toContain(def);
+    for (const q of questsReady(g, g.zoneDef())) {
+      if (q !== def) g.zone.log.push({ plan: planQuest(g, q), zone: g.player.zone, done: false, turns: 0 } as never);
+    }
+    expect(nextOffer(g, { kind: 'quest' } as never)).toBeNull();
+  });
+
+  it('plans a trip at a giver step with nothing near, and offers the quest at its end', () => {
+    const { g, def } = offering(22);
+    // Every other open quest is held: only the remote giver's is left.
+    for (const q of questsReady(g, g.zoneDef())) {
+      if (q === def) continue;
+      g.zone.log.push({ plan: planQuest(g, q), zone: g.player.zone, done: false, turns: 0 } as never);
+    }
+    const errands = errandsOf(g);
+    expect(errands.some((e) => e.kind === 'offer' && e.def === def)).toBe(true);
+    const grp = nextErrand(g)!;
+    expect(grp.key).toBe(`zone:${zoneByName('Loch Modan').id}`);
+    g.zone.errand = { ...tripLeg(g, grp)!.trip!, offered: [] };
+    g.zone.tripped.push(grp.key);
+    // Under the errand the giver's quest is near; the same destination is then not planned again.
+    expect(nextOffer(g, undefined)?.def).toBe(def);
+    expect(nextErrand(g)).toBeNull();
+  });
+
+  it('plays the offer frame at the trip\'s end and takes the quest', () => {
+    const { g, def } = offering(23);
+    const grp = nextErrand(g)!;
+    expect(grp).not.toBeNull();
+    const leg = tripLeg(g, grp)!;
+    g.zone.leg = leg;
+    g.zone.phase = 'wait';
+    g.zone.t = 0;
+    runUntil(g, () => g.zone.phase === 'event' && g.zone.event?.kind === 'offer');
+    expect(g.zone.errand?.key).toBe(grp.key);
+    expect(g.zone.event?.kind).toBe('offer');
+    expect(g.zone.errand!.offered.length).toBeGreaterThan(0);
+    void hubNext; void def;
+  });
+
+  it('leaves the offer errand out when the log is full of this zone\'s quests', () => {
+    const { g, def } = offering(24);
+    for (const q of questsReady(g, g.zoneDef())) {
+      if (q === def) continue;
+      g.zone.log.push({ plan: planQuest(g, q), zone: g.player.zone, done: false, turns: 0 } as never);
+    }
+    while (g.zone.log.length < CONFIG.zone.quest.logMax) g.zone.log.push({ plan: planQuest(g, def), zone: g.player.zone, done: false, turns: 0 } as never);
+    expect(errandsOf(g).filter((e) => e.kind === 'offer')).toEqual([]);
+  });
+});

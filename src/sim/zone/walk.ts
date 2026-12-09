@@ -13,6 +13,7 @@ import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
+import { nextErrand, tripLeg, tripLine } from './errand.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, walkHome } from './trip.ts';
 import type { OutingNode, WalkKind, WalkLeg } from './types.ts';
 
@@ -212,7 +213,15 @@ function planLeg(g: Game): WalkLeg {
     case 'node': return (node.node?.at && legTo(g, 'fight', step, node.node.at, 0)) || flat(g, 'fight', step);
     case 'quest': {
       const spots = hubSpots(g, node);
-      return (spots && legTo(g, 'giver', step, spots, 0)) || flat(g, 'giver', step);
+      if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
+      // Nothing to do near: the errands of another zone or a capital are one trip (#298), else the step is played where the hero stands.
+      const grp = nextErrand(g);
+      const trip = grp && tripLeg(g, grp);
+      if (trip) {
+        g.say(tripLine(trip), 'gold');
+        return trip;
+      }
+      return flat(g, 'giver', step);
     }
     case 'objective': {
       // The quest the step will work (nextStep asks logWork the same), if it is played at a place: a pull, a gathering, a use, an exploration, the ender's visit.

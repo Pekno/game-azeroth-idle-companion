@@ -161,13 +161,21 @@ export function finishObjective(g: Game, t: ZoneTask, stood = 0): void {
  * hold and this visit didn't offer yet; null when none.
  */
 export function nextOffer(g: Game, hub: OutingNode | undefined): QuestPlan | null {
-  if (!hub) return null;
+  const errand = g.zone.errand;
+  if (!hub && !errand) return null;
   const zd = g.zoneDef();
   const ready = questsReady(g, zd);
-  const held = (def: QuestDef, entry: number): boolean => questLogged(g, entry) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
-  const own = hub.plan;
-  // (With real walks only what is given within the hub's reach is offered here: the giver's spot, `walk.hubRadius`; a quest with no spot is offered anywhere.)
-  const near = (def: QuestDef): boolean => nearHere(g, giverSpots(g, def));
+  const held = (def: QuestDef, entry: number): boolean =>
+    questLogged(g, entry) || g.zone.log.some((t) => t.plan.def === def) || !!hub?.offered?.includes(def) || !!errand?.offered.includes(def);
+  const own = hub?.plan;
+  // (With real walks only what is given within the hub's reach is offered here: the giver's spot, `walk.hubRadius`; a quest with no spot is offered anywhere,
+  // and one whose giver stands in another zone or a capital only under the trip just made to it, #298.)
+  const near = (def: QuestDef): boolean => {
+    const spots = giverSpots(g, def);
+    if (spots.length || !realWalks(g)) return nearHere(g, spots);
+    const remote = remotePlace(g, def.at?.giver);
+    return remote ? inErrand(g, remote) : true;
+  };
   const pick = own && !held(own.def, own.quest) && near(own.def) && (own.quest < 0 || ready.some((q) => questEntry(q) === own.quest)) ? own : null;
   const def = pick ? null : ready.find((q) => !held(q, questEntry(q)) && near(q));
   if (!pick && !def) return null;
@@ -213,9 +221,12 @@ export function hubNext(g: Game): void {
   const ready = readyHere(g)[0];
   if (ready) return startTurnIn(g, ready.plan);
   const plan = nextOffer(g, hub);
-  if (hub && plan) {
-    hub.plan = plan;
-    (hub.offered ??= []).push(plan.def);
+  if (plan && (hub || z.errand)) {
+    if (hub) {
+      hub.plan = plan;
+      (hub.offered ??= []).push(plan.def);
+    }
+    z.errand?.offered.push(plan.def);
     startEvent(g, 'offer');
     z.event!.plan = plan;
     g.emit({ type: 'questOffer' });
