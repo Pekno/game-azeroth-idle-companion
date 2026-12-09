@@ -478,7 +478,7 @@ export function ghostFootMs(g: Game): number | null {
 export interface WalkTally {
   ms: Record<string, number>;
   /** By kind: the walks, their yards (the path's), the yards of the straight lines between their ends and the yards swum. */
-  legs: Record<string, { n: number; yd: number; straight: number; water: number }>;
+  legs: Record<string, { n: number; yd: number; straight: number; water: number; ms?: number }>;
   homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
 }
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
@@ -503,6 +503,7 @@ function noteLeg(g: Game, leg: WalkLeg): void {
   e.yd += leg.yd;
   e.straight += dist(leg.from, leg.to);
   e.water += leg.route?.waterYd ?? 0;
+  if (leg.trip) e.ms = (e.ms ?? 0) + leg.trip.ms;
 }
 
 /** A trip to restock or sleep: why (end, out, full, worn, hearth, vendor...), and the yards walked home (0 by the stone). */

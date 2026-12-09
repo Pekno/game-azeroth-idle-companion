@@ -238,3 +238,20 @@ describe('offers by a trip', () => {
     expect(errandsOf(g).filter((e) => e.kind === 'offer')).toEqual([]);
   });
 });
+
+import { walkTally } from '../../src/sim/zone/walk.ts';
+
+describe('the trip tally', () => {
+  it('counts a trip leg once it is walked, with its yards and its planned round-trip ms', () => {
+    const { g } = holding(30, 'Dun Morogh', 'Stout to Kadrell');
+    endOuting(g);
+    const leg = g.zone.leg!;
+    expect(leg.kind).toBe('trip');
+    runUntil(g, () => leg.done === true);
+    const e = walkTally(g).get(g.player.level)!.legs.trip;
+    expect(e.n).toBe(1);
+    expect(e.ms).toBe(leg.trip!.ms);
+    expect(e.ms).toBeGreaterThan(0);
+    expect(e.yd).toBe(leg.yd);
+  });
+});
