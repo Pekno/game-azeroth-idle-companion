@@ -67,7 +67,7 @@ The target layout also names `net/` (Supabase: auth, save sync, RPC) and `tools/
 
 ## Content and pictures
 
-- **The content** is `src/content/base.json` (the engine's definitions, WoW's: classes, spells, races, mounts, sides, names, barks, traits, item bases) and `src/content/world.json` (the imported world), put together by `buildContent` and validated at boot by `assertContent`.
+- **The content** is `src/content/base.json` (the engine's definitions, WoW's: classes, spells, races, mounts, sides, names, barks, traits, item bases) and `src/content/world.json` (the imported world), put together by `buildContent` (with the zones' walk grids, `src/assets/walk-grids.bin.gz` of the pictures' store, `docs/content/walk-grids.md`: fetched at boot beside the world and handed to the sim in the content, so the headless runs, the replay and the absence have them synchronously) and validated at boot by `assertContent`.
   The validation is strict: a reference that does not resolve is an error.
 - **The pictures** are `src/assets/client.json` (the client's pixelized pictures and fonts) and `src/assets/drawn.ts` (what the game still draws), one `Assets` module; plus the baked sheets (`src/assets/sheets/`).
 - **Loading**: `main.ts` fetches the two big JSON files as Vite files (`?url`) so TypeScript never types them and the bundle stays small; tools and Node tests read them from disk.

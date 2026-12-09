@@ -1,0 +1,354 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { validateContent } from '../../src/content/index.ts';
+import type { Content, WalkGrid, WalkGrids, ZoneDef } from '../../src/content/types.ts';
+import { bit, encodeWalkGrids, packPlane, parseWalkGrids, WALK_CELL } from '../../src/content/walk-grids.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { Game } from '../../src/sim/game.ts';
+import { legMs, routeAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
+import { ensureLeg, finishLeg, heroAt, heroNow, legProgress } from '../../src/sim/zone/walk.ts';
+import { stepWaitMs } from '../../src/sim/mount.ts';
+import { zonePlaces } from '../../tools/walk-grids/places.ts';
+import { CONTENT, GRIDS, trainedSave } from './helpers/content.ts';
+
+/*
+ * The walk grids (issue #286, docs/content/walk-grids.md): the file in the pictures' store is the world's zones', the paths over it are deterministic, never cross a
+ * blocked cell, take a lift where the zone has one, swim where that is quicker, and every place the walks go to is on the land the hero's home is on or a short stub from it.
+ * The real grids are read from src/assets/walk-grids.bin.gz (`npm run assets:fetch`).
+ */
+
+const RUN = CONFIG.zone.pace.runYps;
+const SWIM = CONFIG.zone.walk.swimYps;
+const fake = (zone: string): Game => ({ content: CONTENT, player: { zone } }) as unknown as Game;
+const straight = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
+const cellAt = (g: WalkGrid, p: Pt): [number, number] => [Math.floor((g.x0 - p[0]) / WALK_CELL), Math.floor((g.y0 - p[1]) / WALK_CELL)];
+
+describe('the grids file', () => {
+  it('is the world’s zones: one grid for each zone with a picture, covering its box', () => {
+    const ids = CONTENT.zones.filter((z) => z.extent).map((z) => z.id).sort();
+    expect(Object.keys(GRIDS).sort()).toEqual(ids);
+    expect(ids.length).toBe(39);
+    // (The covering, the planes and the links are the content validator's: assertContent ran on this content.)
+    expect(validateContent(CONTENT)).toEqual([]);
+  });
+
+  it('is a gzip of the layout parseWalkGrids reads, and the layout round-trips', () => {
+    const raw = new Uint8Array(gunzipSync(readFileSync('src/assets/walk-grids.bin.gz')));
+    // Compared as buffers: a deep `toEqual` over 8 MB of bytes took 25 s on a CI runner and timed out.
+    expect(Buffer.from(encodeWalkGrids(parseWalkGrids(raw))).equals(Buffer.from(raw))).toBe(true);
+    const small: WalkGrids = { 'zone:1': { rows: 3, cols: 5, x0: 100.5, y0: -20, pass: packPlane(Uint8Array.from({ length: 15 }, (_, i) => (i % 3 ? 1 : 0))), water: packPlane(new Uint8Array(15)), links: [{ a: 1, b: 2, ms: 1234, kind: 'lift' }] } };
+    expect(parseWalkGrids(encodeWalkGrids(small))).toEqual(small);
+    expect(() => parseWalkGrids(new Uint8Array(12))).toThrow(/bad magic/);
+  });
+
+  it('the validator names a zone with no grid, a grid with no zone, a link to a blocked cell', () => {
+    const missing: Content = { ...CONTENT, walkGrids: { ...GRIDS } };
+    delete missing.walkGrids!['zone:12'];
+    expect(validateContent(missing)).toEqual(['walkGrids.zone:12: the zone has a picture and no walk grid']);
+    expect(validateContent({ ...CONTENT, walkGrids: { ...GRIDS, 'zone:nope': GRIDS['zone:12'] } })).toEqual(['walkGrids.zone:nope: no such zone']);
+    const g = GRIDS['zone:12'];
+    const blocked = (): number => {
+      for (let k = 0; ; k++) if (!bit(g.pass, k)) return k;
+    };
+    const bad = { ...GRIDS, 'zone:12': { ...g, links: [{ a: blocked(), b: 0, ms: 1, kind: 'hand' as const }] } };
+    expect(validateContent({ ...CONTENT, walkGrids: bad })[0]).toMatch(/^walkGrids\.zone:12\.links\[0\]/);
+  });
+
+  it('a world with no grids walks the straight line: no route, the content decides', () => {
+    const { walkGrids: _g, ...rest } = CONTENT;
+    expect(validateContent(rest as Content)).toEqual([]);
+    expect(routeBetween({ content: rest, player: { zone: 'zone:12' } } as unknown as Game, [-9463, 16], [-9455, -1385])).toBeNull();
+  });
+});
+
+describe('the paths', () => {
+  it('Goldshire to the Eastvale Logging Camp is between 1.0 and 1.2 times the straight line, over land', () => {
+    const a: Pt = [-9463, 16];
+    const b: Pt = [-9455, -1385];
+    const r = routeBetween(fake('zone:12'), a, b)!;
+    const ratio = r.yd / straight(a, b);
+    expect(ratio).toBeGreaterThanOrEqual(1);
+    expect(ratio).toBeLessThanOrEqual(1.2);
+    expect(r.waterYd).toBe(0);
+    expect(r.pts[0]).toEqual(a);
+    expect(r.pts[r.pts.length - 1]).toEqual(b);
+  });
+
+  it('Freewind Post is reached through its lift link, either way, and the ride is in the time', () => {
+    const post: Pt = [-5407, -2420];
+    const low: Pt = [-4491, -778];
+    for (const [a, b] of [[low, post], [post, low]] as const) {
+      const r = routeBetween(fake('zone:400'), a, b)!;
+      expect(r.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
+      expect(r.rideMs).toBeGreaterThan(10_000);
+      expect(routeMs(r, 1)).toBeCloseTo((r.landYd / RUN) * 1000 + r.rideMs, 6);
+      // The lift is the only way: without its link the post stands on land the rest of the zone cannot reach.
+      const lifts = GRIDS['zone:400'].links.filter((l) => l.kind === 'lift');
+      expect(lifts.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('a spot the terrain does not hold (the Fargodeep Mine’s kobolds) is reached by a short straight stub from the nearest land', () => {
+    const spot: Pt = [-9818, 187];
+    const g = GRIDS['zone:12'];
+    const [r0, c0] = cellAt(g, spot);
+    expect(bit(g.pass, r0 * g.cols + c0)).toBe(0);
+    const r = routeBetween(fake('zone:12'), [-9463, 16], spot)!;
+    expect(r.pts[r.pts.length - 1]).toEqual(spot);
+    const stub = r.segs[r.segs.length - 1];
+    expect(stub.kind).toBe('land');
+    expect(stub.yd).toBeGreaterThan(1);
+    expect(stub.yd).toBeLessThanOrEqual(CONFIG.zone.walk.path.snapYd);
+  });
+
+  it('across Stonecairn Lake’s water it swims where that is quicker, and its time is its land yards on foot and its water yards at the swim speed', () => {
+    const a: Pt = [-9248, -2456];
+    const b: Pt = [-9248, -2540];
+    const r = routeBetween(fake('zone:44'), a, b)!;
+    expect(r.waterYd).toBeGreaterThan(40);
+    expect(r.yd).toBeLessThan(straight(a, b) * 1.2);
+    // Quicker than going round on land: the same crossing walked all over land would be at least the straight line at the run speed.
+    expect(routeMs(r, 1)).toBeLessThan(((straight(a, b) * 2) / RUN) * 1000);
+    expect(routeMs(r, 1)).toBeCloseTo((r.landYd / RUN) * 1000 + (r.waterYd / SWIM) * 1000, 6);
+    // A mount shortens the land only: the swim is the swim's.
+    expect(routeMs(r, 2)).toBeCloseTo((r.landYd / (RUN * 2)) * 1000 + (r.waterYd / SWIM) * 1000, 6);
+    // Across the widest water it goes round when that is quicker: a lake of 700 yards is not swum.
+    const wide = routeBetween(fake('zone:44'), [-9340, -1944], [-9340, -2673])!;
+    expect(wide.waterYd).toBeLessThan(wide.landYd);
+  });
+
+  it('the hero’s place on a route follows it by time, and ends on its last point', () => {
+    const r = routeBetween(fake('zone:44'), [-9248, -2456], [-9248, -2540])!;
+    expect(routeAt(r, 0, 1)).toEqual(r.pts[0]);
+    expect(routeAt(r, routeMs(r, 1) + 1000, 1)).toEqual(r.pts[r.pts.length - 1]);
+    const mid = routeAt(r, routeMs(r, 1) / 2, 1);
+    expect(mid).not.toEqual(r.pts[0]);
+    // Every point of the route is a whole yard.
+    for (const p of r.pts) expect(p).toEqual([Math.round(p[0]), Math.round(p[1])]);
+  });
+
+  /** Pairs of places across the zones: the first inn to the quest spots (every 40th), a spread through each zone. */
+  const pairs = (): Array<{ zone: string; a: Pt; b: Pt }> => {
+    const out: Array<{ zone: string; a: Pt; b: Pt }> = [];
+    for (const id of ['zone:12', 'zone:40', 'zone:400', 'zone:1', 'zone:44', 'zone:141']) {
+      const z = CONTENT.zones.find((q) => q.id === id)!;
+      const spots = zonePlaces(z).filter((p) => p.kind === 'quest');
+      const home = (z.places!.inns?.[0] ?? z.places!.flights![0]).at as Pt;
+      for (let i = 0; i < spots.length; i += 12) out.push({ zone: id, a: home, b: [spots[i].x, spots[i].y] }, { zone: id, a: [spots[i].x, spots[i].y], b: [spots[(i + 7) % spots.length].x, spots[(i + 7) % spots.length].y] });
+    }
+    return out;
+  };
+  const hashOf = (list: Array<{ zone: string; a: Pt; b: Pt }>, g: Game): string => {
+    const h = createHash('sha256');
+    for (const p of list) {
+      const r = routeBetween(g, p.a, p.b, p.zone);
+      h.update(`${p.zone}|${p.a}|${p.b}|${r ? JSON.stringify([r.pts, r.segs]) : 'none'}\n`);
+    }
+    return h.digest('hex');
+  };
+
+  it('is the same path whatever the order of the calls, and cached or not', () => {
+    const list = pairs();
+    expect(list.length).toBeGreaterThan(100);
+    const forward = hashOf(list, fake('zone:12'));
+    // The other order, on a game with an empty cache; each path sorted back to the same list.
+    const g = fake('zone:12');
+    const back = new Map<string, string>();
+    for (const p of [...list].reverse()) back.set(`${p.zone}|${p.a}|${p.b}`, JSON.stringify(routeBetween(g, p.a, p.b, p.zone)));
+    const h = createHash('sha256');
+    for (const p of list) h.update(`${p.zone}|${p.a}|${p.b}|${back.get(`${p.zone}|${p.a}|${p.b}`) === 'null' ? 'none' : (() => { const r = JSON.parse(back.get(`${p.zone}|${p.a}|${p.b}`)!); return JSON.stringify([r.pts, r.segs]); })()}\n`);
+    expect(h.digest('hex')).toBe(forward);
+    // The second time over the same game is all cache: the same paths.
+    expect(hashOf(list, g)).toBe(forward);
+  });
+
+  it('the cache is bounded, emptied when full, and never changes an answer', () => {
+    const path = CONFIG.zone.walk.path as { cacheMax: number };
+    const was = path.cacheMax;
+    try {
+      path.cacheMax = 3;
+      const list = pairs().slice(0, 40).filter((p) => p.zone === 'zone:12');
+      const small = hashOf(list, fake('zone:12'));
+      path.cacheMax = was;
+      expect(hashOf(list, fake('zone:12'))).toBe(small);
+    } finally {
+      path.cacheMax = was;
+    }
+  });
+
+  it('never crosses a blocked cell: every stretch between two path cells runs over passable cells of one medium (the stubs at the ends apart)', () => {
+    let segments = 0;
+    const g0 = fake('zone:12');
+    for (const p of pairs()) {
+      const grid = GRIDS[p.zone];
+      const r = routeBetween(g0, p.a, p.b, p.zone)!;
+      // The stretches between the first and the last point of the path's cells: not the stub from the place to its cell, nor the one at the end, nor a lift's ride.
+      for (let i = 1; i < r.segs.length - 1; i++) {
+        if (r.segs[i].kind === 'ride') continue;
+        const [r0, c0] = cellAt(grid, r.pts[i]);
+        const [r1, c1] = cellAt(grid, r.pts[i + 1]);
+        const wet = r.segs[i].kind === 'water';
+        // The cells under Bresenham's line between the two (the same cells the search checked).
+        const dr = Math.abs(r1 - r0);
+        const dc = Math.abs(c1 - c0);
+        const sr = r0 < r1 ? 1 : -1;
+        const sc = c0 < c1 ? 1 : -1;
+        let err = dc - dr;
+        let rr = r0;
+        let cc = c0;
+        for (;;) {
+          const k = rr * grid.cols + cc;
+          expect(bit(grid.pass, k), `${p.zone} ${r.pts[i]}→${r.pts[i + 1]} at cell ${rr},${cc}`).toBe(1);
+          // Water is swum only on a water stretch (a stretch from land into water counts as water).
+          if (!wet) expect(bit(grid.water, k)).toBe(0);
+          if (rr === r1 && cc === c1) break;
+          const e2 = 2 * err;
+          if (e2 > -dr) {
+            err -= dr;
+            cc += sc;
+          }
+          if (e2 < dc) {
+            err += dc;
+            rr += sr;
+          }
+        }
+        segments++;
+      }
+    }
+    expect(segments).toBeGreaterThan(500);
+  });
+});
+
+describe('every place the walks go to', () => {
+  /** The cells reachable from a cell: the passable ones joined by a step or a link (a flood fill, in cells). */
+  const flood = (g: WalkGrid, from: number): number => {
+    const seen = new Uint8Array(g.rows * g.cols);
+    const stack = [from];
+    seen[from] = 1;
+    let n = 0;
+    const links = new Map<number, number[]>();
+    for (const l of g.links) {
+      (links.get(l.a) ?? links.set(l.a, []).get(l.a)!).push(l.b);
+      (links.get(l.b) ?? links.set(l.b, []).get(l.b)!).push(l.a);
+    }
+    while (stack.length) {
+      const k = stack.pop()!;
+      n++;
+      const r = Math.floor(k / g.cols);
+      const c = k - r * g.cols;
+      const go = (nk: number): void => {
+        if (!seen[nk]) {
+          seen[nk] = 1;
+          stack.push(nk);
+        }
+      };
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if ((!dr && !dc) || rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols) continue;
+          if (!bit(g.pass, rr * g.cols + cc)) continue;
+          if (dr && dc && (!bit(g.pass, r * g.cols + cc) || !bit(g.pass, rr * g.cols + c))) continue;
+          go(rr * g.cols + cc);
+        }
+      }
+      for (const nk of links.get(k) ?? []) go(nk);
+    }
+    return n;
+  };
+  const passable = (g: WalkGrid): number => {
+    let n = 0;
+    for (let k = 0; k < g.rows * g.cols; k++) n += bit(g.pass, k);
+    return n;
+  };
+  /** The yards to the nearest passable cell of a place, by rings. */
+  const stub = (g: WalkGrid, p: Pt): number => {
+    const [r, c] = cellAt(g, p);
+    let best = Infinity;
+    for (let R = 0; R < Math.max(g.rows, g.cols) && R * R * WALK_CELL * WALK_CELL <= best * best; R++) {
+      for (let dr = -R; dr <= R; dr++) {
+        for (let dc = -R; dc <= R; dc += Math.abs(dr) === R ? 1 : 2 * R || 1) {
+          const rr = r + dr;
+          const cc = c + dc;
+          if (rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols || !bit(g.pass, rr * g.cols + cc)) continue;
+          best = Math.min(best, Math.sqrt(dr * dr + dc * dc) * WALK_CELL);
+        }
+      }
+    }
+    return best;
+  };
+
+  it('the land is one: from a zone’s flight master or inn, every passable cell is reached by steps and links', () => {
+    for (const z of CONTENT.zones as ZoneDef[]) {
+      const g = GRIDS[z.id];
+      // (Alterac has no inn and no flight master: its graveyard is the home a hero there would take, homeSpot.)
+      const home = (z.places?.flights?.[0] ?? z.places?.inns?.[0] ?? z.places?.graveyards?.[0])?.at as Pt | undefined;
+      expect(home, z.name).toBeDefined();
+      const [r, c] = cellAt(g, home!);
+      let k = r * g.cols + c;
+      if (!bit(g.pass, k)) {
+        // (A service NPC may stand on a doorstep: its nearest passable cell.)
+        let best = -1;
+        for (let R = 1; R < 12 && best < 0; R++) for (let dr = -R; dr <= R; dr++) for (let dc = -R; dc <= R; dc++) if (best < 0 && r + dr >= 0 && c + dc >= 0 && r + dr < g.rows && c + dc < g.cols && bit(g.pass, (r + dr) * g.cols + c + dc)) best = (r + dr) * g.cols + c + dc;
+        k = best;
+      }
+      expect(flood(g, k), `${z.name}: the cells the home reaches`).toBe(passable(g));
+    }
+  });
+
+  it('every quest spot, inn, flight master and vendor is on that land or within 25 yards of it, but the pinned exceptions that walk a longer stub', () => {
+    let places = 0;
+    const far: string[] = [];
+    const kinds: Record<string, number> = {};
+    for (const z of CONTENT.zones as ZoneDef[]) {
+      const g = GRIDS[z.id];
+      for (const p of zonePlaces(z)) {
+        if (p.kind === 'mob' || p.kind === 'node') continue;
+        places++;
+        if (stub(g, [p.x, p.y]) > CONFIG.zone.walk.path.snapYd) {
+          far.push(`${z.name}: ${p.what}`);
+          kinds[p.kind] = (kinds[p.kind] ?? 0) + 1;
+        }
+      }
+    }
+    expect(places).toBeGreaterThan(14_000);
+    // The ones the terrain does not hold, a cave or an upper floor far from any ground: the walk is a straight stub of the real distance (docs/content/walk-grids.md).
+    expect(far.length, far.join('\n')).toBe(EXCEPTIONS);
+  });
+});
+
+/**
+ * The quest spots, inns, flight masters and vendors more than 25 yards from a passable cell, as the world and the grids stand (2026-12-09): 27 quest spots
+ * (a cave, a mine, an upper floor, the inside of a building whose floor is a hole in the terrain) and 23 services (Brill's innkeeper and vendors, indoors).
+ * Each walks a straight stub of its real distance from the nearest land. A new import or grid that moves it moves this number on purpose.
+ */
+const EXCEPTIONS = 50;
+
+describe('a leg of the outing', () => {
+  const hero = (seed: number): Game => {
+    const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' }), zone: 'zone:12', level: 8, outingSteps: 8 } });
+    g.settings.invitePolicy = 'none';
+    return g;
+  };
+
+  it('carries its path: the length is the route’s, the time its land and water, and the hero walks along it', () => {
+    const g = hero(3);
+    for (let t = 0; g.zone.phase !== 'wait'; t += CONFIG.tickMs) g.step();
+    g.zone.track[g.zone.outing] = { kind: 'fight' } as (typeof g.zone.track)[number];
+    g.zone.leg = null;
+    const leg = ensureLeg(g);
+    expect(leg.route).toBeDefined();
+    expect(leg.yd).toBe(leg.route!.yd);
+    expect(leg.yd).toBeGreaterThanOrEqual(straight(leg.from, leg.to) - 1);
+    expect(legMs(leg, 1)).toBeCloseTo(routeMs(leg.route!, 1), 6);
+    expect(stepWaitMs(g)).toBeCloseTo(routeMs(leg.route!, 1), 6);
+    expect(heroNow(g)).toEqual(leg.from);
+    g.zone.t = stepWaitMs(g) / 2;
+    expect(legProgress(g)).toBeCloseTo(0.5, 2);
+    expect(heroNow(g)).toEqual(routeAt(leg.route!, g.zone.t, 1));
+    finishLeg(g);
+    expect(heroAt(g)).toEqual(leg.to);
+  });
+});

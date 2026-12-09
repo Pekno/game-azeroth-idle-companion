@@ -1,5 +1,5 @@
 import base from './base.json' with { type: 'json' };
-import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, RacialDef, SpellDef, ZoneDef } from './types.ts';
+import type { Base, ClassSpellLine, Content, CreatureDef, DungeonDef, RacialDef, SpellDef, WalkGrids, ZoneDef } from './types.ts';
 
 export type { Base, Content, DungeonDef, FlyerNames, World, WorldFlyer, ZoneDef } from './types.ts';
 export { assertContent, validateContent } from './validate.ts';
@@ -7,7 +7,7 @@ export { assertContent, validateContent } from './validate.ts';
 /*
  * The content is the base (base.json, small, imported here) and the world (world.json, 9.5 MB, fetched at runtime by
  * main.ts and read from disk by tools/lib/content.ts: never imported by a module tsc checks), put together by
- * buildContent and validated once by assertContent.
+ * buildContent and validated once by assertContent. The walk grids (walk-grids.bin.gz, fetched beside the world: content/walk-grids.ts) join them the same way.
  */
 
 /** The base: the classes, races, item bases, names and barks (checked with the world, by assertContent). */
@@ -19,7 +19,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
  * The base and the world as one content, unchecked: the result still goes through assertContent. Pure. The world's own
  * `id` and `name`, if any, are left out.
  */
-export function buildContent(b: Base, world: unknown): unknown {
+export function buildContent(b: Base, world: unknown, walkGrids?: WalkGrids): unknown {
   if (!isObj(world)) return world;
   const { id: _id, name: _name, hero, ...w } = world;
   // world.json carries Classic's talent trees; the defaults only let a world built by hand (a fixture, a test's) go without them: a world with no trees is valid.
@@ -29,6 +29,7 @@ export function buildContent(b: Base, world: unknown): unknown {
   for (const r of b.races ?? []) if (!(r.id in racials)) racials[r.id] = [];
   out.racials = racials;
   out.racialLines = racialLinesOf(b, out);
+  if (walkGrids) out.walkGrids = walkGrids;
   return out;
 }
 

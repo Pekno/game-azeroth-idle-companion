@@ -18,7 +18,9 @@
 /* the hero's zone on the zoomed map (ui/map-marks.ts): the client's icons where things are, the hero's arrow, the line to where it walks, and the legend */
 .wmmk{position:absolute;overflow:visible;pointer-events:none}
 .wmmk .wmline{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
-.wml{stroke:#ffd36b;stroke-width:2;stroke-dasharray:6 5;opacity:.9}
+.wml{fill:none;stroke:#ffd36b;stroke-width:2;stroke-dasharray:6 5;stroke-linejoin:round;opacity:.95;filter:drop-shadow(0 0 1px #000)}
+.wml.water{stroke:#8fd3ff;stroke-width:3;stroke-dasharray:3 4}
+.wml.ride{stroke-width:3;stroke-dasharray:14 4}
 .wmmarks{position:absolute;inset:0}
 .wmk{position:absolute;display:block;line-height:0;transform:translate(-50%,-50%);pointer-events:auto;font-style:normal;filter:drop-shadow(0 0 2px #000)}
 .wmk img{display:block}
@@ -29,6 +31,8 @@
 .mzleg:empty{display:none}
 .mzl2{display:flex;align-items:center;gap:5px;font-size:11px;line-height:1.45;color:#c8ccd8;text-shadow:0 1px 0 #000}
 .mzl2>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mzl2.mzwrap{align-items:flex-start}
+.mzl2.mzwrap>span:last-child{white-space:normal;overflow:visible}
 .mzn2{display:inline-flex;align-items:center;gap:3px;margin-right:10px;white-space:nowrap}
 .mzn2 .mzic{width:12px}
 .mzic{flex:none;display:flex;align-items:center;justify-content:center;width:14px;line-height:0}

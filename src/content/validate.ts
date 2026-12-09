@@ -24,6 +24,7 @@ import { factions, hero, heroStart, races, startOutfits } from './validate/races
 import { reputations } from './validate/reputations.ts';
 import { spellDefs, spellGroups, spellLines } from './validate/spells.ts';
 import { validateTalents } from './validate/talents.ts';
+import { walkGrids } from './validate/walk.ts';
 import { flyers, townRaces, worldMap, zoneAreas, zones } from './validate/zones.ts';
 
 /*
@@ -91,6 +92,7 @@ const VALIDATORS: readonly Validator[] = [
   hunterPets,
   places,
   pvp,
+  walkGrids,
 ];
 
 export function validateContent(raw: unknown): string[] {

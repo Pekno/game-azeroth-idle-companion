@@ -25,6 +25,7 @@
     "dashboard": "vite --config tools/dashboard/vite.config.ts",
     "client:pixelize": "node tools/pixelize-client.ts",
     "dungeon-maps": "node tools/dungeon-maps/index.ts",
+    "walk-grids": "node tools/walk-grids/index.ts",
     "bake:models": "node tools/bake-models/index.ts",
     "bake:characters": "node tools/bake-models/characters.ts",
     "bake:export": "node tools/bake-models/export.ts",

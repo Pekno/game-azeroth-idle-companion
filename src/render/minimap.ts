@@ -5,7 +5,7 @@ import { heroGhost } from '../sim/zone.ts';
 import { dungeonMapImage } from '../assets/dungeon-maps.ts';
 import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
 import { type Ctx2D } from './pixel.ts';
-import { destination, heroPlace, pictureStep, placeOn, zoneMapMarks } from './zone-marks.ts';
+import { destination, heroPlace, pictureStep, placeOn, zoneMapMarks, type HeroPlace, type Pt, type SegKind } from './zone-marks.ts';
 
 /** The minimap canvas's side: 3 canvas pixels per minimap pixel (56 × 3), smoothed and shown in its 112-px box. */
 export const MINIMAP_PX = 168;
@@ -23,6 +23,14 @@ export function zoneWindow(x: number, y: number, k: number): [sx: number, sy: nu
 /** The arrow's turn: 0 up, clockwise; it holds its last value when the party hardly moved. */
 export function heading(dx: number, dy: number, prev: number): number {
   return Math.hypot(dx, dy) < 0.01 ? prev : Math.atan2(dx, -dy);
+}
+
+/** The arrow's turn eased toward the way the stretch under way heads (the shortest way round, a third of the gap a frame): a corner of the path turns it, never snaps it. */
+export function easeHeading(prev: number, target: number, share = 0.35): number {
+  let d = target - prev;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return prev + d * share;
 }
 
 let facing = 0;
@@ -96,12 +104,66 @@ function icon(c: Ctx2D, id: string, x: number, y: number, h: number, k: number):
   c.drawImage(img, x - w / 2, y - hh / 2, w, hh);
 }
 
+/** A path in canvas pixels cut where it first leaves the circle of radius `rim` round `mid` (the point on the rim added); `out` when it left. */
+export function clipToRim(pts: readonly Pt[], mid: number, rim: number): { pts: Pt[]; out: boolean } {
+  const out: Pt[] = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1];
+    const [bx, by] = pts[i];
+    if (Math.hypot(bx - mid, by - mid) <= rim) {
+      out.push(pts[i]);
+      continue;
+    }
+    // The first t in 0..1 where |a + t (b - a) - mid| = rim.
+    const dx = bx - ax;
+    const dy = by - ay;
+    const fx = ax - mid;
+    const fy = ay - mid;
+    const qa = dx * dx + dy * dy;
+    const qb = 2 * (fx * dx + fy * dy);
+    const qc = fx * fx + fy * fy - rim * rim;
+    const disc = Math.max(0, qb * qb - 4 * qa * qc);
+    const t = qa > 0 ? Math.min(1, Math.max(0, (-qb + Math.sqrt(disc)) / (2 * qa))) : 0;
+    out.push([ax + dx * t, ay + dy * t]);
+    return { pts: out, out: true };
+  }
+  return { pts: out, out: false };
+}
+
+/** The line's look by what the stretch is: gold dots on land, pale blue dots on water, long gold dashes up a lift. */
+const PATH_LOOK: Record<SegKind, { color: string; dash: [number, number] }> = {
+  land: { color: 'rgba(255,211,107,.9)', dash: [1.5, 1.5] },
+  water: { color: 'rgba(143,211,255,.95)', dash: [0.8, 1.2] },
+  ride: { color: 'rgba(255,211,107,.9)', dash: [4, 1.2] },
+};
+
+/** Draws the stretches of a path (`kinds[i]` from `pts[i]` to `pts[i + 1]`), a run of one kind as one stroke. */
+function drawPath(c: Ctx2D, pts: readonly Pt[], kinds: readonly SegKind[], k: number): void {
+  c.lineWidth = Math.max(1, k * 0.7);
+  let i = 0;
+  while (i + 1 < pts.length) {
+    const kind = kinds[i] ?? 'land';
+    let j = i + 1;
+    while (j + 1 < pts.length && (kinds[j] ?? 'land') === kind) j++;
+    const look = PATH_LOOK[kind];
+    c.strokeStyle = look.color;
+    c.setLineDash([look.dash[0] * k, look.dash[1] * k]);
+    c.beginPath();
+    c.moveTo(pts[i][0], pts[i][1]);
+    for (let n = i + 1; n <= j; n++) c.lineTo(pts[n][0], pts[n][1]);
+    c.stroke();
+    i = j;
+  }
+  c.setLineDash([]);
+}
+
 /**
  * The zone's marks round the hero on the picture window: its inns, flight masters, food vendors and the log's quests (a « ! » to take, a « ? » to hand in), the
  * client's icons where they stand within the round map; and the walk's destination, a dotted line from the arrow to it with its icon (held at the rim when it lies beyond).
  */
-function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, number], aw: number, ah: number, k: number): void {
+function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, number], aw: number, ah: number, k: number, place: HeroPlace | null): void {
   const mid = 28 * k;
+  const rim = mid * 0.8;
   const to = (p: readonly number[]): [number, number] => {
     const [u, v] = placeOn(box, p);
     return [(u * aw - at[0] + 28) * k, (v * ah - at[1] + 28) * k];
@@ -110,22 +172,23 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
   const dest = destination(game);
+  // The path ahead (the route's points; the straight line to the destination when the walk has no path), dotted, inside the round map: past the rim it stops
+  // (a destination beyond is held at the end of the line, on the rim), a destination within shows the whole path.
+  let held: [number, number] | null = null;
   if (dest) {
+    const pts = place?.ahead ? place.ahead.pts : [place?.at ?? dest.at, dest.at];
+    const kinds: SegKind[] = place?.ahead ? place.ahead.kinds : ['land'];
+    const px = pts.map((p) => to(p));
     const [dx, dy] = to(dest.at);
-    const far = Math.hypot(dx - mid, dy - mid);
-    const rim = mid * 0.8;
-    const f = far > rim ? rim / far : 1;
-    const ex = mid + (dx - mid) * f;
-    const ey = mid + (dy - mid) * f;
+    const inside = Math.hypot(dx - mid, dy - mid) <= rim;
+    const cut = inside ? { pts: px, out: false } : clipToRim(px, mid, rim);
     c.save();
-    c.strokeStyle = 'rgba(255,211,107,.85)';
-    c.lineWidth = Math.max(1, k * 0.7);
-    c.setLineDash([k * 1.5, k * 1.5]);
     c.beginPath();
-    c.moveTo(mid, mid);
-    c.lineTo(ex, ey);
-    c.stroke();
+    c.arc(mid, mid, rim, 0, Math.PI * 2);
+    c.clip();
+    drawPath(c, cut.pts, kinds, k);
     c.restore();
+    held = inside ? [dx, dy] : cut.pts[cut.pts.length - 1];
   }
   for (const m of zoneMapMarks(game)) {
     if (!m.ic || m.kind === 'graveyard') continue;
@@ -133,13 +196,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
     icon(c, m.ic, x, y, MARK_H[m.kind], k);
   }
-  if (dest?.ic) {
-    const [dx, dy] = to(dest.at);
-    const far = Math.hypot(dx - mid, dy - mid);
-    const rim = mid * 0.8;
-    const f = far > rim ? rim / far : 1;
-    icon(c, dest.ic, mid + (dx - mid) * f, mid + (dy - mid) * f, MARK_H.dest, k);
-  }
+  if (dest?.ic && held) icon(c, dest.ic, held[0], held[1], MARK_H.dest, k);
   c.imageSmoothingEnabled = smooth;
 }
 
@@ -160,7 +217,8 @@ function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number): vo
     [x, y] = [u * aw, v * ah];
     if (place.heading) {
       const [px, py] = pictureStep(ex.box, place.heading[0], place.heading[1], aw, ah);
-      facing = heading(px, py, facing);
+      const t = heading(px, py, NaN);
+      facing = Number.isNaN(t) ? facing : easeHeading(facing, t);
     }
   }
   c.imageSmoothingEnabled = true;
@@ -168,7 +226,7 @@ function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number): vo
   const [sx, sy, side] = zoneWindow(x, y, k);
   c.drawImage(pic, sx, sy, side, side, 0, 0, 56 * k, 56 * k);
   last = null;
-  if (place && ex) drawMarks(c, game, ex.box, [x, y], aw, ah, k);
+  if (place && ex) drawMarks(c, game, ex.box, [x, y], aw, ah, k, place);
   drawArrow(c, k, !!place?.ghost || heroGhost(game), !!place?.casting);
 }
 

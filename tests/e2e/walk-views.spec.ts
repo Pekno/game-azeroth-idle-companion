@@ -5,6 +5,9 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
  * The views of the real walks (issue #285): while the group walks, the outing bar and the tracker say what the walk is and how far, the minimap's picture
  * scrolls under the arrow with the zone's marks, and the world map shows the hero, its destination and the quests where they happen, with a legend and
  * a tooltip on each mark. A level-12 human warrior in Westfall at ×8, seeded; at 1152 and 1512 wide.
+ * The paths (issue #286): the minimap's and the map's dotted line follows the route's points; on a route forced through a swim and a lift (the real ones are
+ * wherever the zone's water is), the bar, the tracker and the map's legend say « à la nage » and « dans l'ascenseur », the map draws the water stretch in its
+ * own stroke, and a mounted hero is on foot in the water.
  */
 
 for (const w of [1152, 1512]) {
@@ -26,6 +29,29 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#trip .tcm')).toHaveText(/En route .* · \d[\d\s]*\sm · \d+ s/);
     // The tracker's line.
     await expect(page.locator('#tracker .tkwalk')).toHaveText(/En route .* · \d[\d\s]*\sm/);
+    // The world map on the hero's zone: marks, arrow, legend, tooltip.
+    await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+    await page.locator('[data-zone="zone:40"]').first().click();
+    await expect(page.locator('#wmmk .wmk[data-mk]').first()).toBeVisible();
+    await expect(page.locator('#wmmk .wmhero')).toBeVisible();
+    await expect(page.locator('#wmleg')).toContainText(/Auberge \d/);
+    await expect(page.locator('#wmleg')).toContainText('En route');
+    // The path ahead is drawn along the route's points (the land stroke has at least one stretch), and the walked part is not.
+    const d = await page.locator('#wmmk .wml.land').getAttribute('d');
+    expect(d).toMatch(/^M[\d. ]+L/);
+    // The path ahead starts at the arrow (what is walked is not drawn).
+    const [mx, my] = d!.slice(1).split('L')[0].split(' ').map(Number);
+    const at = await page.locator('#wmmk .wmhero').evaluate((el) => [parseFloat((el as HTMLElement).style.left), parseFloat((el as HTMLElement).style.top)]);
+    expect(Math.hypot(mx - at[0], my - at[1])).toBeLessThan(2);
+    // (The layer rebuilds its marks when their list changes: a hover that lands on a mark being replaced is made again.)
+    await expect(async () => {
+      await page.mouse.move(5, 5);
+      await page.locator('#wmmk .wmk[data-mk]').first().hover({ force: true });
+      await expect(page.locator('#tip')).toBeVisible({ timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/walk-views-map-${w}.png` });
+    await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
     // The minimap scrolls as the hero walks: its picture is not the same a few steps on.
     const snap = () => page.evaluate(() => (document.getElementById('mm') as HTMLCanvasElement).toDataURL());
     const before = await snap();
@@ -35,17 +61,63 @@ for (const w of [1152, 1512]) {
     await page.waitForTimeout(300);
     expect(await snap()).not.toBe(before);
     await page.screenshot({ path: `${SHOTS}/walk-views-${w}.png` });
-    // The world map on the hero's zone: marks, arrow, legend, tooltip.
+    expect(errors).toEqual([]);
+  });
+}
+
+for (const w of [1152, 1512]) {
+  test(`a walk through the water and up a lift is told by the bar, the tracker and the maps at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Nageur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
+    await inZone(page);
+    await page.evaluate(() => (window as any).__ga.setSpeed(8));
+    await page.waitForFunction(() => {
+      const g = (window as any).__ga.game;
+      const l = g.zone.leg;
+      return g.zone.phase === 'wait' && l && !l.done && !l.flat && l.yd > 60;
+    }, null, { timeout: 180_000, polling: 50 });
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    // The leg under way is replaced by a route of the same ends with a swum stretch and a lift in the middle (the sim's own `Route`: points in world yards, west is +y).
+    await page.evaluate(() => {
+      const ga = (window as any).__ga;
+      const g = ga.game;
+      const z = g.zone;
+      g.player.mount = 1;
+      const a = z.at as [number, number];
+      const P = (dy: number): [number, number] => [a[0], a[1] + dy];
+      const pts = [P(0), P(240), P(560), P(720), P(960)];
+      z.leg = {
+        kind: 'objective', from: pts[0], to: pts[4], yd: 800, step: z.outing, then: undefined,
+        route: { pts, segs: [{ kind: 'land', yd: 240, ms: 0 }, { kind: 'water', yd: 320, ms: 0 }, { kind: 'ride', yd: 160, ms: 8000 }, { kind: 'land', yd: 240, ms: 0 }], yd: 800, landYd: 480, waterYd: 320, rideMs: 8000 },
+      };
+      z.phase = 'wait';
+      // 240 yards of land at the mount's pace, then 80 yards into the swim.
+      z.t = ((240 / 7) * 1000) / 1.6 + (80 / 4.72) * 1000;
+      g.touch('tracker');
+    });
+    await page.waitForTimeout(500);
+    await expect(page.locator('#trip .tcm')).toContainText('à la nage');
+    await expect(page.locator('#tracker .tkwalk')).toContainText('à la nage');
+    await page.screenshot({ path: `${SHOTS}/walk-swim-${w}.png` });
     await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
     await page.locator('[data-zone="zone:40"]').first().click();
-    await expect(page.locator('#wmmk .wmk[data-mk]').first()).toBeVisible();
     await expect(page.locator('#wmmk .wmhero')).toBeVisible();
-    await expect(page.locator('#wmleg')).toContainText(/Auberge \d/);
-    await expect(page.locator('#wmleg')).toContainText('En route');
-    await page.locator('#wmmk .wmk[data-mk]').first().hover({ force: true });
-    await expect(page.locator('#tip')).toBeVisible();
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: `${SHOTS}/walk-views-map-${w}.png` });
+    await expect(page.locator('#wmleg')).toContainText('à la nage');
+    await expect(page.locator('#wmleg')).toContainText('ascenseur');
+    expect(await page.locator('#wmmk .wml.water').getAttribute('d')).toMatch(/^M/);
+    expect(await page.locator('#wmmk .wml.ride').getAttribute('d')).toMatch(/^M/);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/walk-swim-map-${w}.png` });
+    await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+    // Into the lift: the bar says so.
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      g.zone.t = ((240 / 7) * 1000) / 1.6 + (320 / 4.72) * 1000 + 3000;
+      g.touch('tracker');
+    });
+    await page.waitForTimeout(400);
+    await expect(page.locator('#trip .tcm')).toContainText('dans l’ascenseur');
     expect(errors).toEqual([]);
   });
 }

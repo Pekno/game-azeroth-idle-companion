@@ -78,7 +78,10 @@ describe('the starting spot is the hero’s home until it first stands at an inn
     // The hero is somewhere in the valley: the home is still the start spot.
     standAt(g, [START.nain[0] + 150, START.nain[1] + 20]);
     expect(g.player.startBind).toEqual(START.nain);
-    expect(homeYards(g)).toBeCloseTo(dist([START.nain[0] + 150, START.nain[1] + 20], START.nain), 0);
+    // (Over the zone's walk grid, issue #286: the path's yards, never less than the straight line and not far over it in an open valley.)
+    const straight = dist([START.nain[0] + 150, START.nain[1] + 20], START.nain);
+    expect(homeYards(g)).toBeGreaterThanOrEqual(straight - 1);
+    expect(homeYards(g)).toBeLessThanOrEqual(straight * 1.3 + 25);
   });
 
   it('ends at the first inn of its side the hero stands at: the inn is the home from then on', () => {

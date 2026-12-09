@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
-import { destination, heroPlace, metresText, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
+import { clipToRim, easeHeading } from '../../src/render/minimap.ts';
+import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { legLeft, questMarks } from '../../src/sim/zone.ts';
+import { heroSeg, legLeft, legOf, questMarks, routeMs, type Route } from '../../src/sim/zone.ts';
 
 /*
  * What the views of the real walks read (issue #285): the placement of a world point on a zone's picture, the hero's place and walk, the marks of the maps, the words.
@@ -66,7 +67,9 @@ describe('the hero on its walk', () => {
       expect(b.ms).toBeLessThan(a.ms);
     }
     const leg = g.zone.leg!;
-    expect(pa.heading).toEqual([leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]]);
+    // The way of the stretch it is on: the leg's line when the walk has no path, else along the path.
+    if (!leg.route) expect(pa.heading).toEqual([leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]]);
+    else expect(pa.heading).toBeTruthy();
     expect(Math.hypot(pa.at[0] - leg.from[0], pa.at[1] - leg.from[1])).toBeLessThanOrEqual(leg.yd + 1);
     expect(destination(g)?.at).toEqual(leg.to);
   });
@@ -94,5 +97,129 @@ describe('the quests on the map', () => {
       const marks = questMarks(g).filter((q) => q.name === t.plan.name);
       for (const q of marks) expect(['objective', 'ender']).toContain(q.kind);
     }
+  });
+});
+
+/* ---------- the paths (issue #286) ---------- */
+
+const RUN = CONFIG.zone.pace.runYps;
+const SWIM = CONFIG.zone.walk.swimYps;
+
+/** A synthetic route north along x: 100 yards of land, 50 of water, a lift's ride of 8 s, then 100 of land turning west. */
+const ROUTE: Route = {
+  pts: [[0, 0], [100, 0], [150, 0], [150, 20], [150, 120]],
+  segs: [
+    { kind: 'land', yd: 100, ms: 0 },
+    { kind: 'water', yd: 50, ms: 0 },
+    { kind: 'ride', yd: 20, ms: 8000 },
+    { kind: 'land', yd: 100, ms: 0 },
+  ],
+  yd: 250,
+  landYd: 200,
+  waterYd: 50,
+  rideMs: 8000,
+};
+
+describe('the hero on a path', () => {
+  it('says which stretch it is on, its way along that stretch, and the path left from where it stands', () => {
+    const landMs = (100 / RUN) * 1000;
+    const a = onRoute(ROUTE, landMs / 2, 1);
+    expect(a.seg).toBe('land');
+    expect(a.at).toEqual([50, 0]);
+    expect(a.heading).toEqual([100, 0]);
+    expect(a.ahead.pts).toEqual([[50, 0], [100, 0], [150, 0], [150, 20], [150, 120]]);
+    expect(a.ahead.kinds).toEqual(['land', 'water', 'ride', 'land']);
+    const b = onRoute(ROUTE, landMs + ((25 / SWIM) * 1000), 1);
+    expect(b.seg).toBe('water');
+    expect(b.at).toEqual([125, 0]);
+    expect(b.ahead.kinds).toEqual(['water', 'ride', 'land']);
+    const c = onRoute(ROUTE, landMs + (50 / SWIM) * 1000 + 4000, 1);
+    expect(c.seg).toBe('ride');
+    expect(c.heading![0]).toBe(0);
+    expect(c.heading![1]).toBeGreaterThan(0);
+    const end = onRoute(ROUTE, routeMs(ROUTE, 1) + 5000, 1);
+    expect(end.at).toEqual([150, 120]);
+    expect(end.ahead.pts.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps the swim at the swim speed whatever the mount: the same moment is on the water for a mounted hero', () => {
+    const k = 2;
+    const landMs = (100 / (RUN * k)) * 1000;
+    expect(onRoute(ROUTE, landMs + 1000, k).seg).toBe('water');
+    expect(routeMs(ROUTE, k)).toBeLessThan(routeMs(ROUTE, 1));
+  });
+
+  it('writes what the path is made of when it is not plain land, and the walk line says the swim and the lift while the hero is on them', () => {
+    const r = onRoute(ROUTE, 0, 1);
+    expect(pathNote(r.ahead)).toBe('dont 46 m à la nage · un ascenseur');
+    expect(pathNote({ pts: [[0, 0], [100, 0]], kinds: ['land'] })).toBe('');
+    expect(pathNote(null)).toBe('');
+    expect(pathNote({ pts: [[0, 0], [10, 0], [10, 10], [20, 10]], kinds: ['ride', 'land', 'ride'] })).toBe('2 ascenseurs');
+    expect(walkLine({ kind: 'objective', yd: 100, ms: 20_000, seg: 'water' })).toBe('En route vers l’objectif · 91 m · 20 s · à la nage');
+    expect(walkLine({ kind: 'giver', yd: 100, ms: 20_000, seg: 'ride' }, false)).toBe('En route vers le donneur de quête · 91 m · dans l’ascenseur');
+    expect(walkLine({ kind: 'giver', yd: 100, ms: 20_000, seg: 'land' }, false)).toBe('En route vers le donneur de quête · 91 m');
+  });
+
+  it('follows the leg’s route: its place on the path, its heading along the stretch under way, the path ahead ending at the destination; heroSeg reads the swim', () => {
+    const g = heroGame(5);
+    runUntil(g, () => !!legLeft(g) && legLeft(g)!.yd > 60);
+    const leg = g.zone.leg!;
+    expect(leg.route).toBeTruthy();
+    const p = heroPlace(g)!;
+    expect(p.ahead).toBeTruthy();
+    expect(p.ahead!.pts[0]).toEqual(p.at);
+    expect(p.ahead!.pts[p.ahead!.pts.length - 1]).toEqual(leg.route!.pts[leg.route!.pts.length - 1]);
+    expect(p.ahead!.kinds.length).toBe(p.ahead!.pts.length - 1);
+    const [h0, h1] = p.heading!;
+    const ends = leg.route!.pts;
+    expect(ends.some((q, i) => i + 1 < ends.length && ends[i + 1][0] - q[0] === h0 && ends[i + 1][1] - q[1] === h1)).toBe(true);
+    expect(heroSeg(g)).toBe(p.seg);
+    // A leg forced onto a swim: the hero is « à la nage », the legLeft says it, and the mounted hero is not on its mount.
+    const z = g.zone;
+    z.leg = { kind: 'objective', from: [0, 0], to: [150, 120], yd: 250, step: z.outing, route: ROUTE };
+    z.phase = 'wait';
+    z.t = (100 / RUN) * 1000 + 1000;
+    expect(heroSeg(g)).toBe('water');
+    expect(legLeft(g)!.seg).toBe('water');
+    expect(walkLine(legLeft(g)!, false)).toMatch(/à la nage$/);
+    z.t = 0;
+    expect(heroSeg(g)).toBe('land');
+    expect(legLeft(g)!.seg).toBe('land');
+  });
+
+  it('draws the way home on foot along its route, and the ghost along its own', () => {
+    const g = heroGame(8);
+    const z = g.zone;
+    z.phase = 'inn';
+    z.walk = 60_000;
+    z.t = 30_000;
+    z.leg = { kind: 'home', from: [0, 0], to: [150, 120], yd: 250, step: z.outing, done: true, route: ROUTE };
+    const trip = legOf(g);
+    if (trip?.leg === 'walk') {
+      const p = heroPlace(g)!;
+      expect(p.ahead).toBeTruthy();
+      expect(p.seg).not.toBeNull();
+    }
+  });
+});
+
+describe('the minimap’s path', () => {
+  it('stops the line where it leaves the round map, on the rim', () => {
+    const cut = clipToRim([[28, 28], [40, 28], [60, 28], [60, 60]], 28, 22);
+    expect(cut.out).toBe(true);
+    expect(cut.pts[cut.pts.length - 1][0]).toBeCloseTo(50, 5);
+    expect(cut.pts[cut.pts.length - 1][1]).toBeCloseTo(28, 5);
+    expect(cut.pts.length).toBe(3);
+    const inside = clipToRim([[28, 28], [30, 30], [35, 28]], 28, 22);
+    expect(inside.out).toBe(false);
+    expect(inside.pts.length).toBe(3);
+  });
+
+  it('turns the arrow a third of the way round each frame, by the shorter side, so a corner of the path never snaps it', () => {
+    expect(easeHeading(0, 1)).toBeCloseTo(0.35, 5);
+    expect(easeHeading(3, -3)).toBeGreaterThan(3);
+    let h = 0;
+    for (let i = 0; i < 30; i++) h = easeHeading(h, 2);
+    expect(h).toBeCloseTo(2, 3);
   });
 });

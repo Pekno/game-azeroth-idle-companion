@@ -7,6 +7,7 @@ import { knownSpell } from './known.ts';
 import { pricedFor } from './rep.ts';
 import { factionOfZone, ofName, reached } from './reputation.ts';
 import { money } from './text.ts';
+import { legMs } from './zone/path.ts';
 import type { MountTier } from './types.ts';
 import type { Content, FlyerNames, WorldFlyer, ZoneDef } from '../content/index.ts';
 import type { SpellDef } from '../content/types.ts';
@@ -81,7 +82,7 @@ export const stepWaitMs = (g: Game): number => {
   // The walk under way (sim/zone/walk.ts, issue #285): its yards at Classic's run speed; none planned yet, the step with no spot (40 yards).
   const leg = (g.zone as Game['zone'] | undefined)?.leg;
   // (A step with no spot keeps its rounded `waitMs`; a walk the group skips is 0 yards.)
-  return (leg && !(leg.flat && leg.yd === Z.pace.walkYards) ? (leg.yd / Z.pace.runYps) * 1000 : Z.pace.waitMs) / roadK(g);
+  return leg && !(leg.flat && leg.yd === Z.pace.walkYards) ? legMs(leg, roadK(g)) : Z.pace.waitMs / roadK(g);
 };
 
 /**

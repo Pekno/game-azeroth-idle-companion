@@ -369,6 +369,14 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         }
         out.metric(`${k}.walk.share`, `Levels ${a}-${b}: share of the zone's time spent walking, every kind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [Object.keys(w.ms).filter((x) => x.startsWith('walk:')).reduce((acc, x) => acc + hOf(w, x), 0) / totalH[i]] : [])), { unit: 'share', col: 'time walking' });
         out.metric(`${k}.walk.grindShare`, `Levels ${a}-${b}: share of the zone's time in fights that pay no quest, the grind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'fight:grind') / totalH[i]] : [])), { unit: 'share', col: 'grind' });
+        // The paths (issue #286): the yards walked over the yards of the straight lines between the walks' ends (the legs and the ways home), and the yards swum.
+        const sums = (w: (typeof wk)[number]): { yd: number; straight: number; water: number } => {
+          // (A vendor trip is a `home` leg already: its trip home is not added again.)
+          const all = [...Object.values(w.legs), ...Object.entries(w.homes).filter(([why]) => why !== 'vendor').map(([, e]) => e)];
+          return { yd: all.reduce((x, e) => x + e.yd, 0), straight: all.reduce((x, e) => x + e.straight, 0), water: all.reduce((x, e) => x + e.water, 0) };
+        };
+        out.metric(`${k}.walk.pathRatio`, `Levels ${a}-${b}: the yards walked over the straight lines between the ends of the walks (the paths of the walk grids, #286) (${what})`, wk.flatMap((w) => (sums(w).straight > 0 ? [sums(w).yd / sums(w).straight] : [])), { unit: 'x', col: 'path / straight' });
+        out.metric(`${k}.walk.swum`, `Levels ${a}-${b}: yards swum (${what})`, wk.map((w) => sums(w).water), { unit: 'yd', col: 'yd swum' });
         const whys = [...new Set(wk.flatMap((w) => Object.keys(w.homes)))].sort();
         for (const why of whys) out.metric(`${k}.walk.home.${why}`, `Levels ${a}-${b}: trips home for this reason (${why}: end of the outing, out of provisions, vendor, flight...) (${what})`, wk.map((w) => w.homes[why]?.n ?? 0), { unit: 'trips', col: `home: ${why}` });
         if (r === dj) {

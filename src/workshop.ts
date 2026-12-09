@@ -10,6 +10,8 @@ import { loadAtlas } from './assets/native.ts';
 import { initZoneMaps } from './assets/zone-maps.ts';
 import { initFloraInfo, initGlueInfo, initSheetTiming, initSheets, initTownInfo, loadFloraSheets, loadGlueSheets, loadHeroSheets, loadNodeSheets, loadNpcSheets, loadObjectSheets, loadSteedSheets, loadTownSheets, registeredNpcSheets } from './assets/sheets.ts';
 import worldUrl from './content/world.json?url';
+import walkGridsUrl from './assets/walk-grids.bin.gz?url';
+import { fetchWalkGrids } from './assets/walk-grids.ts';
 import { assertContent, BASE, buildContent } from './content/index.ts';
 import { assetsTab } from './workshop/assets.ts';
 import { createBakeTab, probeBake, startBakeEvents } from './workshop/bake.ts';
@@ -25,8 +27,9 @@ import { zonesTab } from './workshop/zones.ts';
  * are src/workshop/. It is the only workshop file that takes the JSON files' URLs and the sheets' URL list.
  */
 
-const [world, client, timing, town, flora, glues, bakeOn] = await Promise.all([
+const [world, walkGrids, client, timing, town, flora, glues, bakeOn] = await Promise.all([
   fetch(worldUrl).then((r) => r.json()),
+  fetchWalkGrids(walkGridsUrl),
   fetch(clientUrl).then((r) => r.json()),
   fetch(timingUrl).then((r) => r.json()),
   fetch(townUrl).then((r) => r.json()),
@@ -34,7 +37,7 @@ const [world, client, timing, town, flora, glues, bakeOn] = await Promise.all([
   fetch(gluesUrl).then((r) => r.json()),
   probeBake(),
 ]);
-const content = assertContent(buildContent(BASE, world));
+const content = assertContent(buildContent(BASE, world, walkGrids));
 initAssets(client);
 await loadAtlas(assets().atlas, UI_ATLAS_URLS['./ui-atlas.png']);
 initGlueInfo(glues);

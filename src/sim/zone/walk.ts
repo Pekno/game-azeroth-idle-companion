@@ -8,6 +8,7 @@ import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
+import { legMs, routeAt, routeBetween, routeCut, routeMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
@@ -24,6 +25,10 @@ const P = CONFIG.zone.pace;
  * place of the flat 40 yards the walks cost before (#105). A walk is a `WalkLeg` planned once, when the group starts to walk (`ensureLeg`, on the `wait` phase), and finished when
  * the walk ends (`finishLeg`: the hero stands at its `to`). Nothing here draws from a stream: the pull of an ordinary fight is read on a copy of the zone
  * stream (as foreseePack does), so that the monster the walk leads to is the one the pull then draws.
+ * The paths (issue #286): a walk is not the straight line but the way over the zone's walk grid (path.ts: around what cannot be crossed, swum where it is water, up a lift
+ * where the zone has one), the leg keeps it as `route`, its time is the route's (`legMs`) and the hero is drawn along it (`heroNow`). Where a monster, a pull or a
+ * place is *chosen* the distance stays the straight line (the pull's radius, the nearest vendor, the hub); only the walk to it is the path. A world with no grid for
+ * the zone walks the straight line, as before.
  * A step with no place (a quest or an objective the dump gives none for, a chest, a stranger, a PvP fight, a world with no positions) is a step with no spot: the one rule, played where the hero stands for `pace.walkYards` (no switch selects it).
  */
 
@@ -152,7 +157,9 @@ function legTo(g: Game, kind: WalkKind, step: number, spots: readonly Spot[], mi
   const from = heroAt(g);
   const n = nearestSpot(from, spots);
   if (!n) return null;
-  return n.d >= minYd ? { kind, from, to: n.at, yd: n.d, step, ...extra } : { kind, from, to: from, yd: minYd, step, ...extra };
+  if (n.d < minYd) return { kind, from, to: from, yd: minYd, step, ...extra };
+  const route = routeBetween(g, from, n.at);
+  return { kind, from, to: n.at, yd: route?.yd ?? n.d, step, ...(route ? { route } : {}), ...extra };
 }
 
 /** A walk the group does not make (an event of an objective played at once: `objectDone`, a node passed without stopping). */
@@ -228,9 +235,16 @@ export function legProgress(g: Game): number {
   const z = g.zone;
   const leg = z.leg;
   if (!leg || leg.yd <= 0) return 1;
-  const ms = (leg.yd / P.runYps) * 1000 / roadK(g);
-  return Math.max(0, Math.min(1, z.t / ms));
+  const ms = legMs(leg, roadK(g));
+  return Math.max(0, Math.min(1, ms > 0 ? z.t / ms : 1));
 }
+
+/**
+ * The path of the walk under way or the last one walked (read-only, for the maps: `pts` is the polyline in world yards, `segs` what each stretch is, land, water or a
+ * lift's ride); null when the leg has none (a flat leg, a world with no grid for the zone, no walk yet). The hero's place on it is `heroNow`, the share walked
+ * `legProgress`; the ghost's own way is `ghostRoute`.
+ */
+export const legRoute = (g: Game): Route | null => g.zone.leg?.route ?? null;
 
 /** Where the hero is now, yards: on the line of the walk under way, else where they stand. Null: no position (a world with none). */
 export function heroNow(g: Game): Pt | null {
@@ -239,8 +253,18 @@ export function heroNow(g: Game): Pt | null {
   const leg = z.leg;
   const at = heroAt(g);
   if (!leg || leg.done || leg.flat || z.phase !== 'wait') return at;
+  // On the path when the walk has one (the time into the route at the pace of now), else on the straight line.
+  if (leg.route) return routeAt(leg.route, z.t, roadK(g));
   const k = legProgress(g);
   return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
+}
+
+/** What the hero is on now along the walk under way (`land`, `water`, `ride`); null with no route under way (a flat leg, a world with no grid, a fight, a rest). */
+export function heroSeg(g: Game): RouteSeg['kind'] | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (!realWalks(g) || !leg?.route || leg.done || leg.flat || z.phase !== 'wait') return null;
+  return leg.route.segs[routeCut(leg.route, z.t, roadK(g)).seg]?.kind ?? null;
 }
 
 /** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
@@ -293,6 +317,8 @@ export interface LegLeft {
   ms: number;
   then?: 'handin' | 'vendor';
   vendor?: string;
+  /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
+  seg?: RouteSeg['kind'];
 }
 
 /** The walk under way: a leg of the outing, the way home on foot (the stone on its cooldown) or the ghost's run, read from the state the sim keeps. */
@@ -302,15 +328,21 @@ export function legLeft(g: Game): LegLeft | null {
   const leg = z.leg;
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, ((leg.yd / P.runYps) * 1000 * rest) / roadK(g)), then: leg.then, vendor: leg.vendor };
+    const seg = heroSeg(g);
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
-    const yd = ghostYards(g) ?? 0;
-    return { kind: 'ghost', yd: yd * Math.max(0, 1 - z.t / total), ms: Math.max(0, total - z.t) };
+    const run = ghostRoute(g);
+    const yd = run?.yd ?? 0;
+    const seg = run?.route ? run.route.segs[routeCut(run.route, Math.min(1, z.t / total) * routeMs(run.route, 1), 1).seg]?.kind : undefined;
+    return { kind: 'ghost', yd: yd * Math.max(0, 1 - z.t / total), ms: Math.max(0, total - z.t), ...(seg ? { seg } : {}) };
   }
   const home = walkHome(g);
-  if (home && leg?.kind === 'home' && z.walk > 0) return { kind: 'home', yd: leg.yd * (home.leftMs / z.walk), ms: home.leftMs };
+  if (home && leg?.kind === 'home' && z.walk > 0) {
+    const seg = leg.route ? leg.route.segs[routeCut(leg.route, (1 - home.leftMs / z.walk) * routeMs(leg.route, roadK(g)), roadK(g)).seg]?.kind : undefined;
+    return { kind: 'home', yd: leg.yd * (home.leftMs / z.walk), ms: home.leftMs, ...(seg ? { seg } : {}) };
+  }
   return null;
 }
 
@@ -340,12 +372,13 @@ export function provisionsOut(g: Game): void {
   if (!v) return startInn(g, 'out');
   const from = heroAt(g);
   const to: Pt = [v.at[0], v.at[1]];
+  const route = routeBetween(g, from, to);
   dropShift(g);
   z.phase = 'wait';
   z.t = 0;
-  z.leg = { kind: 'home', from, to, yd: dist(from, to), step: z.outing, then: 'vendor', vendor: v.name };
+  z.leg = { kind: 'home', from, to, yd: route?.yd ?? dist(from, to), step: z.outing, then: 'vendor', vendor: v.name, ...(route ? { route } : {}) };
   z.meal = { food: { left: 0, rate: 0 }, drink: { left: 0, rate: 0 } };
-  noteHome(g, 'vendor', z.leg.yd);
+  noteHome(g, 'vendor', z.leg.yd, z.leg);
   g.say(`Plus de provisions : tu vas chez ${v.name}, le marchand le plus proche (${metresOf(z.leg.yd)} m).`, 'orange');
   g.touch('tracker', 'inventory');
 }
@@ -360,16 +393,24 @@ export function vendorStop(g: Game): void {
 
 /* ---------- the way home and the ghost run ---------- */
 
-/** The yards of the walk home on foot from where the hero stands: to the inn (or flight master) of the zone; null when the walks are not real. */
-export function homeYards(g: Game): number | null {
+/** The way home on foot from where the hero stands: to the inn (or flight master) of the zone, as a route when the zone has a grid; null when the walks are not real. */
+function homeRoute(g: Game): { yd: number; route: Route | null } | null {
   if (!realWalks(g)) return null;
-  return dist(heroAt(g), homeSpot(g, heroAt(g)).at);
+  const from = heroAt(g);
+  const to = homeSpot(g, from).at;
+  const route = routeBetween(g, from, to);
+  return { yd: route?.yd ?? dist(from, to), route };
 }
+
+/** The yards of the walk home on foot from where the hero stands (the path's when the zone has a grid); null when the walks are not real. */
+export const homeYards = (g: Game): number | null => homeRoute(g)?.yd ?? null;
 
 /** The way home on foot, in ms at the hero's pace now: a leg of its own, at least 1 ms. */
 export function homeWalk(g: Game, legacy: number): number {
-  const yd = homeYards(g);
-  return yd === null ? legacy : Math.max(1, Math.round(((yd / P.runYps) * 1000) / roadK(g)));
+  const home = homeRoute(g);
+  if (!home) return legacy;
+  const k = roadK(g);
+  return Math.max(1, Math.round(home.route ? routeMs(home.route, k) : ((home.yd / P.runYps) * 1000) / k));
 }
 
 /**
@@ -381,16 +422,29 @@ export function goHome(g: Game, why: string): void {
   if (!realWalks(g)) return;
   const from = heroAt(g);
   const to = homeSpot(g, from).at;
-  z.leg = { kind: 'home', from, to, yd: dist(from, to), step: z.outing, done: true };
-  noteHome(g, why, z.walk > 0 ? z.leg.yd : 0);
+  const route = routeBetween(g, from, to);
+  z.leg = { kind: 'home', from, to, yd: route?.yd ?? dist(from, to), step: z.outing, done: true, ...(route ? { route } : {}) };
+  noteHome(g, why, z.walk > 0 ? z.leg.yd : 0, z.leg);
   standAt(g, to);
 }
 
-/** The ghost's run, in yards: from the graveyard the hero's side may use nearest to the body to the body where the group fell (the hero's place). */
-export function ghostYards(g: Game): number | null {
+/** The ghost's way: from the graveyard the hero's side may use nearest to the body (chosen by the straight line, as Classic's spirit healer is the nearest) to the body where the group fell (the hero's place). */
+export function ghostRoute(g: Game): { yd: number; route: Route | null } | null {
   if (!realWalks(g)) return null;
   const body = heroAt(g);
-  return dist(graveyardSpot(g, body), body);
+  const from = graveyardSpot(g, body);
+  const route = routeBetween(g, from, body);
+  return { yd: route?.yd ?? dist(from, body), route };
+}
+
+/** The ghost's run, in yards: the path's length from the graveyard to the body. */
+export const ghostYards = (g: Game): number | null => ghostRoute(g)?.yd ?? null;
+
+/** The ghost's run in ms at the run speed on foot (a lift's ride and the swim included; null when the walks are not real). */
+export function ghostFootMs(g: Game): number | null {
+  const run = ghostRoute(g);
+  if (!run) return null;
+  return Math.round(run.route ? routeMs(run.route, 1) : (run.yd / P.runYps) * 1000);
 }
 
 /* ---------- the tally (the balance report's, never saved) ---------- */
@@ -398,8 +452,9 @@ export function ghostYards(g: Game): number | null {
 /** What a level's play was made of: seconds by use of the time, the legs walked by kind, the trips home by reason. */
 export interface WalkTally {
   ms: Record<string, number>;
-  legs: Record<string, { n: number; yd: number }>;
-  homes: Record<string, { n: number; yd: number }>;
+  /** By kind: the walks, their yards (the path's), the yards of the straight lines between their ends and the yards swum. */
+  legs: Record<string, { n: number; yd: number; straight: number; water: number }>;
+  homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
 }
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
 
@@ -418,16 +473,22 @@ const tallyOf = (g: Game): WalkTally => {
 };
 
 function noteLeg(g: Game, leg: WalkLeg): void {
-  const e = (tallyOf(g).legs[leg.kind] ??= { n: 0, yd: 0 });
+  const e = (tallyOf(g).legs[leg.kind] ??= { n: 0, yd: 0, straight: 0, water: 0 });
   e.n++;
   e.yd += leg.yd;
+  e.straight += dist(leg.from, leg.to);
+  e.water += leg.route?.waterYd ?? 0;
 }
 
 /** A trip to restock or sleep: why (end, out, full, worn, hearth, vendor...), and the yards walked home (0 by the stone). */
-export function noteHome(g: Game, why: string, yd: number): void {
-  const e = (tallyOf(g).homes[why] ??= { n: 0, yd: 0 });
+export function noteHome(g: Game, why: string, yd: number, leg: WalkLeg | null = null): void {
+  const e = (tallyOf(g).homes[why] ??= { n: 0, yd: 0, straight: 0, water: 0 });
   e.n++;
   e.yd += yd;
+  if (leg && yd > 0) {
+    e.straight += dist(leg.from, leg.to);
+    e.water += leg.route?.waterYd ?? 0;
+  }
 }
 
 /** Where `dt` ms of the zone's play went: a walk by kind, a fight for a quest or a grind, a rest, an event, the town, a cast, a ghost run. */

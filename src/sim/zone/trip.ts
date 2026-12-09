@@ -3,7 +3,7 @@ import type { InnLeg } from '../events.ts';
 import type { Game } from '../game.ts';
 import { mountK, travelMsOf, walkBackMs } from '../mount.ts';
 import { ghostSpeedK } from '../racial-world.ts';
-import { ghostYards, realWalks } from './walk.ts';
+import { ghostFootMs, realWalks } from './walk.ts';
 import { farDamageAt } from '../road.ts';
 import type { Mate } from '../types.ts';
 import type { TravelLeg, TripLeg, ZoneState } from './types.ts';
@@ -103,9 +103,9 @@ export const landed = (g: Game): boolean => !!g.zone.travel && g.zone.travel.to 
  * outing (`walked`, as `homeWalkMs` reads it).
  */
 export const ghostRoadMs = (g: Game): number => {
-  // Real walks (#285): the yards from the graveyard nearest the body to the body, at Classic's run speed on foot.
-  const yd = ghostYards(g);
-  return yd === null ? Z.inn.walkMs + g.zone.walked : Math.round((yd / CONFIG.zone.pace.runYps) * 1000);
+  // Real walks (#285, the paths #286): the way from the graveyard nearest the body to the body, at Classic's run speed on foot (the swim and the lifts of the path included).
+  const ms = ghostFootMs(g);
+  return ms === null ? Z.inn.walkMs + g.zone.walked : ms;
 };
 
 /**
