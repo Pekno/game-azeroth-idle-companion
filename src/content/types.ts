@@ -15,6 +15,7 @@ export * from './types/racials.ts';
 export * from './types/races.ts';
 export * from './types/spells.ts';
 export * from './types/talents.ts';
+export * from './types/transports.ts';
 export * from './types/walk.ts';
 export * from './types/world.ts';
 export * from './types/world-data.ts';

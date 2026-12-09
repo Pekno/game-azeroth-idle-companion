@@ -165,6 +165,12 @@ if (cmd === 'inspect') {
     written.push(posix.join(diag, 'quest-places.txt'), posix.join(diag, 'quest-places-missing.txt'));
     console.log(report.places.summary.join('\n'));
   }
+  // The boats and zeppelins: what was kept, the docks, the times and what was left out.
+  if (report.transports) {
+    writeFileSync(posix.join(diag, 'transports.txt'), `${report.transports.join('\n')}\n`);
+    written.push(posix.join(diag, 'transports.txt'));
+    console.log(report.transports.join('\n'));
+  }
   if (art && report.worldMap?.mode === 'art') {
     // The fit, to check by eye: zone borders and spawn points over the picture.
     const img = checkImage(art, world.worldMap.rows, report.worldMap.dots);

@@ -114,6 +114,8 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     pvp: { factions: csv('FactionTemplate.csv'), battlemasters: csv('BattlemasterList.csv'), battlemasterMaps: csv('BattlemasterListXMap.csv'), uiMapAssignments: csv('UiMapAssignment.csv') },
     // Where things are (places.ts): the zones' picture boxes and the area triggers' positions.
     places: { uiMapAssignments: csv('UiMapAssignment.csv'), areaTriggers: csv('AreaTrigger.csv') },
+    // The transports' paths (transports.ts).
+    transportPaths: csv('TaxiPathNode.csv'),
   };
   const options: BuildOptions = {
     // The written boss lists, one JSON file per instance; --lenient-bosses reports what fails instead of stopping.

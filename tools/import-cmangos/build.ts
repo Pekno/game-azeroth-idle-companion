@@ -31,7 +31,8 @@ import type { Table, Value } from './sql.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
-import { planPlaces, type PlacesReport } from './places.ts';
+import { planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
+import { planTransports } from './transports.ts';
 import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
 
@@ -56,7 +57,7 @@ export const TABLES = [
   'gameobject', 'gameobject_spawn_entry', 'pool_gameobject', 'pool_gameobject_template', 'game_event_gameobject',
   'creature_loot_template', 'gameobject_loot_template', 'skinning_loot_template', 'reference_loot_template', 'item_template', 'npc_trainer', 'npc_vendor', 'npc_vendor_template',
   'quest_template', 'creature_questrelation', 'creature_involvedrelation', 'gameobject_questrelation', 'gameobject_template',
-  'quest_poi', 'quest_poi_points', 'game_graveyard_zone', 'world_safe_locs', 'game_tele',
+  'quest_poi', 'quest_poi_points', 'game_graveyard_zone', 'world_safe_locs', 'game_tele', 'transports',
   'locales_creature', 'locales_item', 'locales_quest', 'locales_gameobject',
   'instance_template', 'areatrigger_teleport', 'conditions', 'spell_template', 'item_enchantment_template',
   'spell_chain', 'spell_bonus_data', 'spell_threat', 'spell_affect', 'spell_cone', 'spell_scripts', 'spell_script_target', 'spell_proc_event', 'spell_proc_item_enchant', 'spell_pet_auras', 'npc_trainer_template', 'playercreateinfo_spell', 'playercreateinfo', 'player_classlevelstats',
@@ -185,6 +186,8 @@ export interface BuildReport {
   pvp?: PvpReport;
   /** Where the quests happen (places.ts): the counts and the lists of what has no position. */
   places?: PlacesReport;
+  /** The boats and zeppelins (transports.ts): one line each, and what was left out. */
+  transports?: string[];
   missingZones: number[];
   /** Faction templates treated as friendly (deduced from service NPCs, plus the config's). */
   friendlyFactions: number[];
@@ -380,6 +383,8 @@ export interface ImportClient {
   pvp?: PvpClient;
   /** The client's tables for where things are (places.ts): the zones' picture boxes and the area triggers' positions. Absent, the world has no positions. */
   places?: { uiMapAssignments: ClientTable; areaTriggers: ClientTable };
+  /** TaxiPathNode.csv: the transports' paths (transports.ts). Absent, the world has no transports. */
+  transportPaths?: ClientTable;
 }
 
 /** What the build is told besides the dump: the written boss lists (index.ts reads the folder) and how strict the bosses' check is. */
@@ -2217,6 +2222,15 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       },
     });
   }
+  // The boats and zeppelins (transports.ts, #306): the docks, their sides and the crossing times, from the dump's transports and the client's taxi paths.
+  let transports: World['transports'];
+  if (client?.places && client.transportPaths) {
+    const extents = new Map(zones.flatMap((z) => (z.extent ? [[Number(z.id.slice(5)), z.extent] as const] : [])));
+    const locator = new ZoneLocator(extents, spawns);
+    const planned = planTransports({ templates: T('gameobject_template'), transports: T('transports'), pathNodes: client.transportPaths, taxi: client.taxi, zoneOf: (map, x, y) => locator.of(map, x, y) });
+    transports = planned.transports;
+    report.transports = planned.report.summary;
+  }
   // The spells, the creatures' combat sheets, the class spells and the level tables.
   const combat = buildCombat({
     cfg,
@@ -2335,6 +2349,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     hearthstone: hearthstoneOf(it, itemRows, T('spell_template')),
     durability: buildDurability(client, Object.fromEntries(Object.entries(items).filter(([id]) => !outfitOnly.has(Number(id.slice(5))) && !craftOnly.has(Number(id.slice(5))) && !questOnly.has(Number(id.slice(5))) && !pvpOnly.has(Number(id.slice(5))))), report.items.procMissing),
     ...(pvpBuilt ? { pvp: pvpBuilt.pvp } : {}),
+    ...(transports ? { transports } : {}),
   };
   report.combat = combat.report;
   /* --- the loot conditions, folded for the world as it stands: its items and its kept quests (#168) --- */
