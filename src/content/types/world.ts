@@ -3,6 +3,7 @@ import type { AchievementDef } from './achievements.ts';
 import type { MerchantGoods, SupplyTier, WorldFlyer } from './base.ts';
 import type { CraftingData } from './crafting.ts';
 import type { DungeonDef, RaidDef } from './dungeons.ts';
+import type { FlightNetwork } from './flights.ts';
 import type { ProfessionDef } from './gathering.ts';
 import type { ItemSetDef } from './item-sets.ts';
 import type { ObjectDef } from './monsters.ts';
@@ -100,4 +101,6 @@ export interface World {
   pvp?: WorldPvp;
   /** Classic's boats and zeppelins between the continents and the zones: their docks, sides, crossing times and period (the importer's `transports`, issue #306). Data only. Optional until the import has run. */
   transports?: TransportDef[];
+  /** Classic's flight network: the flight masters and the lines between them, with their fares and real flight times (the importer's `flights`, issue #326). Data only. Optional until the import has run. */
+  flights?: FlightNetwork;
 }

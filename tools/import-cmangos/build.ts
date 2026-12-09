@@ -28,6 +28,7 @@ import { equipsOf, lookFields } from './looks.ts';
 import { summonedStandIn, summonersOf } from './summons.ts';
 import { CondFolder, commissionItems, emptyConditions, readConditions, rowItems, settleRows, staticEnv, undroppableGoals, unreferenced, type ConditionsReport } from './loot-conditions.ts';
 import type { Table, Value } from './sql.ts';
+import { planFlights } from './flights.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
@@ -188,6 +189,8 @@ export interface BuildReport {
   places?: PlacesReport;
   /** The boats and zeppelins (transports.ts): one line each, and what was left out. */
   transports?: string[];
+  /** The flight network (flights.ts): the nodes and lines kept, what was left out, the components of each side. */
+  flights?: string[];
   missingZones: number[];
   /** Faction templates treated as friendly (deduced from service NPCs, plus the config's). */
   friendlyFactions: number[];
@@ -385,6 +388,8 @@ export interface ImportClient {
   places?: { uiMapAssignments: ClientTable; areaTriggers: ClientTable };
   /** TaxiPathNode.csv: the transports' paths (transports.ts). Absent, the world has no transports. */
   transportPaths?: ClientTable;
+  /** TaxiPath.csv: the flight lines (flights.ts, with TaxiNodes and TaxiPathNode). Absent, the world has no flights. */
+  taxiPaths?: ClientTable;
 }
 
 /** What the build is told besides the dump: the written boss lists (index.ts reads the folder) and how strict the bosses' check is. */
@@ -2231,6 +2236,15 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     transports = planned.transports;
     report.transports = planned.report.summary;
   }
+  // The flight network (flights.ts, #326): the flight masters and the lines between them, from the client's taxi tables and the dump's flight masters.
+  let flights: World['flights'];
+  if (client?.places && client.transportPaths && client.taxiPaths) {
+    const extents = new Map(zones.flatMap((z) => (z.extent ? [[Number(z.id.slice(5)), z.extent] as const] : [])));
+    const locator = new ZoneLocator(extents, spawns);
+    const planned = planFlights({ taxi: client.taxi, paths: client.taxiPaths, pathNodes: client.transportPaths, factions: client.factions, templates: ct, creatures: T('creature'), spawnEntries: T('creature_spawn_entry'), objects: T('gameobject_template'), zoneOf: (map, x, y) => locator.of(map, x, y) });
+    flights = planned.flights;
+    report.flights = planned.report.summary;
+  }
   // The spells, the creatures' combat sheets, the class spells and the level tables.
   const combat = buildCombat({
     cfg,
@@ -2350,6 +2364,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     durability: buildDurability(client, Object.fromEntries(Object.entries(items).filter(([id]) => !outfitOnly.has(Number(id.slice(5))) && !craftOnly.has(Number(id.slice(5))) && !questOnly.has(Number(id.slice(5))) && !pvpOnly.has(Number(id.slice(5))))), report.items.procMissing),
     ...(pvpBuilt ? { pvp: pvpBuilt.pvp } : {}),
     ...(transports ? { transports } : {}),
+    ...(flights ? { flights } : {}),
   };
   report.combat = combat.report;
   /* --- the loot conditions, folded for the world as it stands: its items and its kept quests (#168) --- */

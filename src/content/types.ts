@@ -5,6 +5,7 @@ export * from './types/classes.ts';
 export * from './types/content.ts';
 export * from './types/crafting.ts';
 export * from './types/dungeons.ts';
+export * from './types/flights.ts';
 export * from './types/gathering.ts';
 export * from './types/item-sets.ts';
 export * from './types/monsters.ts';

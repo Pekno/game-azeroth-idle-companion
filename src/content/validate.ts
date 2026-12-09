@@ -7,6 +7,7 @@ import type { Validator } from './validate/context.ts';
 import { validateCrafting } from './validate/crafting.ts';
 import { combatSheets, creatureDefs } from './validate/creatures.ts';
 import { instances } from './validate/dungeons.ts';
+import { flights } from './validate/flights.ts';
 import { professions } from './validate/gathering.ts';
 import { hunterPets } from './validate/hunter-pets.ts';
 import { durability, equipEffects, itemBases, itemDefs, merchant, suffixes, supplies } from './validate/items.ts';
@@ -95,6 +96,7 @@ const VALIDATORS: readonly Validator[] = [
   pvp,
   walkGrids,
   transports,
+  flights,
 ];
 
 export function validateContent(raw: unknown): string[] {

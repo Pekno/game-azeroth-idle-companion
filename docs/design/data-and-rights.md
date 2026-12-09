@@ -40,7 +40,7 @@ Do not reintroduce a second content or a pack mechanism.
   Classic Era's tables don't place them, so `npm run dungeon-maps -- export` reads **retail's** UiMap tables (UiMapAssignment, UiMap, UiMapXMapArt, UiMapArtTile, UiMapGroupMember) from Blizzard's CDN through wow.export's remote mode: Blizzard's own client data, the rows of the 26 instances only, kept in the gitignored `local/client/dungeon-maps/` (the owner, 2026-11-22, issue #226).
   It is the one input not read from the owner's install, and only coordinates and floor names come from it.
 - **What the code draws itself** (`src/assets/drawn.ts`): what the client has no picture for, such as the dungeon themes and the dimmed icons' bases.
-- **The client's tables** (the Classic Era DB2 tables exported as CSV, about 330 files) are read before guessing or using Wowhead.
+- **The client's tables** (the Classic Era DB2 tables exported as CSV, about 330 files) are read before guessing or using Wowhead. The flight network reads `TaxiNodes`, `TaxiPath` and `TaxiPathNode` (the lines, fares and paths of Classic's flight masters: facts of the game, as the boats' paths are; issue #326).
 
 ## What is committed and what is not
 
