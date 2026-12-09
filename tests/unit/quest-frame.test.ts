@@ -5,6 +5,7 @@ import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { Game } from '../../src/sim/game.ts';
+import { takeBlock } from '../../src/sim/quest-items.ts';
 import { autopilot, fingerprint, replay, simulate, type PilotOptions } from '../../src/sim/headless.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { outingSave } from '../../src/sim/resume.ts';
@@ -203,6 +204,8 @@ describe('the commands', () => {
         autopilot(g, pilot);
         g.step();
         const k = g.zone.phase === 'event' ? g.zone.event?.kind : undefined;
+        // (An offer the bag or the purse can't take is left to run out, as the pilot never destroys an item: not counted.)
+        if (k === 'offer' && takeBlock(g, g.zone.event!.plan!.def)) continue;
         if (k === 'offer' || k === 'turnin') most[k] = Math.max(most[k], g.zone.t + CONFIG.tickMs);
       }
       return { most, quests: g.zone.quests };
