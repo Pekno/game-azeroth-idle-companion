@@ -1,5 +1,5 @@
 import type { WalkGrid } from '../../content/types.ts';
-import { bit, WALK_CELL } from '../../content/walk-grids.ts';
+import { bit, STEP_DIRS, WALK_CELL } from '../../content/walk-grids.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import type { WalkLeg } from './types.ts';
@@ -76,9 +76,13 @@ export function rideOf(grid: WalkGrid, from: Pt, to: Pt): { lift: boolean; down:
   const cell = (pt: Pt): number => Math.floor((grid.x0 - pt[0]) / WALK_CELL) * grid.cols + Math.floor((grid.y0 - pt[1]) / WALK_CELL);
   const a = cell(from);
   const b = cell(to);
+  // (A link's ends are nodes, `layer * rows * cells + cell` (#321): the cell is what the route's points say.)
+  const N = grid.rows * grid.cols;
   for (const l of grid.links) {
-    if (l.a === a && l.b === b) return { lift: l.kind === 'lift', down: true };
-    if (l.a === b && l.b === a) return { lift: l.kind === 'lift', down: false };
+    const la = l.a % N;
+    const lb = l.b % N;
+    if (la === a && lb === b) return { lift: l.kind === 'lift', down: true };
+    if (la === b && lb === a) return { lift: l.kind === 'lift', down: false };
   }
   return null;
 }
@@ -91,20 +95,36 @@ export const routeAt = (r: Route, ms: number, k: number): Pt => routeCut(r, ms, 
 interface Prepared {
   grid: WalkGrid;
   /** The links by cell: where one leads, what it costs in the walk's units and its ride in ms. */
-  at: Map<number, Array<{ to: number; cost: number; ms: number }>>;
+  at: Map<number, Array<{ to: number; cost: number; ms: number; step: boolean }>>;
   /** The nearest passable cell of a cell, remembered (a pure function of the cell: the cache never changes an answer). */
   snaps: Map<number, number>;
+  /** The layer a place found on a cell with several layers stands on (issue #321). */
+  prefs: Map<number, number>;
 }
 const prepared = new WeakMap<WalkGrid, Prepared>();
 function prepare(grid: WalkGrid): Prepared {
   let p = prepared.get(grid);
   if (p) return p;
-  p = { grid, at: new Map(), snaps: new Map() };
+  p = { grid, at: new Map(), snaps: new Map(), prefs: new Map((grid.prefs ?? []).map((q) => [q.cell, q.layer])) };
   for (const l of grid.links) {
     // A ride in the cost's units: the yards the walk would cover in its time, in cells of 100.
     const cost = Math.round(((l.ms / 1000) * RUN * LO) / WALK_CELL);
-    (p.at.get(l.a) ?? p.at.set(l.a, []).get(l.a)!).push({ to: l.b, cost, ms: l.ms });
-    (p.at.get(l.b) ?? p.at.set(l.b, []).get(l.b)!).push({ to: l.a, cost, ms: l.ms });
+    (p.at.get(l.a) ?? p.at.set(l.a, []).get(l.a)!).push({ to: l.b, cost, ms: l.ms, step: false });
+    (p.at.get(l.b) ?? p.at.set(l.b, []).get(l.b)!).push({ to: l.a, cost, ms: l.ms, step: false });
+  }
+  // The steps (issue #321): a floor node joins the ground cells beside it that its mask names, a step of the walk's own cost, walked as land.
+  const N = grid.rows * grid.cols;
+  for (const { node, mask } of grid.steps ?? []) {
+    const cell = node % N;
+    const r = Math.floor(cell / grid.cols);
+    const c = cell - r * grid.cols;
+    STEP_DIRS.forEach(([dr, dc], d) => {
+      if (!(mask & (1 << d))) return;
+      const ground = (r + dr) * grid.cols + c + dc;
+      const cost = dr && dc ? LD : LO;
+      (p!.at.get(node) ?? p!.at.set(node, []).get(node)!).push({ to: ground, cost, ms: 0, step: true });
+      (p!.at.get(ground) ?? p!.at.set(ground, []).get(ground)!).push({ to: node, cost, ms: 0, step: true });
+    });
   }
   prepared.set(grid, p);
   return p;
@@ -188,45 +208,54 @@ function search(p: Prepared, s: number, t: number, ghost: boolean): number[] | n
   const g = p.grid;
   const W = g.cols;
   const H = g.rows;
-  reserve(W * H);
+  const N = W * H;
+  reserve(N * (1 + (g.floors?.length ?? 0)));
   const cur = ++ws.cur;
   ws.hn = 0;
-  const tr = (t / W) | 0;
-  const tc = t - tr * W;
+  const tp = t % N;
+  const tr = (tp / W) | 0;
+  const tc = tp - tr * W;
   const heur = (r: number, c: number): number => {
     const dr = Math.abs(r - tr);
     const dc = Math.abs(c - tc);
     const lo = dr < dc ? dr : dc;
     return lo * LD + (dr + dc - 2 * lo) * LO;
   };
-  const sr = (s / W) | 0;
+  const sp = s % N;
+  const sr = (sp / W) | 0;
   ws.gs[s] = 0;
   ws.stamp[s] = cur;
   ws.from[s] = -1;
-  const h0 = heur(sr, s - sr * W);
+  const h0 = heur(sr, sp - sr * W);
   push(s, h0, h0);
   while (ws.hn) {
     const k = pop();
     if (ws.closed[k] === cur) continue;
     ws.closed[k] = cur;
     if (k === t) break;
-    const r = (k / W) | 0;
-    const c = k - r * W;
+    // A node is a cell of the ground's layer, or `N + cell` of the floors' (issue #321): a walker stays on its layer, the steps and the links change it.
+    const layer = (k / N) | 0;
+    const lay = layer * N;
+    const plane = layer ? g.floors![layer - 1] : g.pass;
+    const kp = k - lay;
+    const r = (kp / W) | 0;
+    const c = kp - r * W;
     const gk = ws.gs[k];
-    const wk = bit(g.water, k);
+    const wk = lay ? 0 : bit(g.water, kp);
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         if (!dr && !dc) continue;
         const rr = r + dr;
         const cc = c + dc;
         if (rr < 0 || cc < 0 || rr >= H || cc >= W) continue;
-        const nk = rr * W + cc;
-        if (ws.closed[nk] === cur || !bit(g.pass, nk)) continue;
+        const np = rr * W + cc;
+        const nk = np + lay;
+        if (ws.closed[nk] === cur || !bit(plane, np)) continue;
         const diag = dr !== 0 && dc !== 0;
         // No cutting a corner: a diagonal step needs both cells beside it.
-        if (diag && (!bit(g.pass, r * W + cc) || !bit(g.pass, rr * W + c))) continue;
+        if (diag && (!bit(plane, r * W + cc) || !bit(plane, rr * W + c))) continue;
         // A ghost walks on the water as on the land (Classic's Ghost aura): no dearer step there.
-        const wet = ghost ? 0 : bit(g.water, nk) | wk;
+        const wet = ghost ? 0 : (lay ? 0 : bit(g.water, np)) | wk;
         const ng = gk + (diag ? (wet ? WD : LD) : wet ? WO : LO);
         if (ws.stamp[nk] !== cur || ng < ws.gs[nk]) {
           ws.stamp[nk] = cur;
@@ -246,8 +275,9 @@ function search(p: Prepared, s: number, t: number, ghost: boolean): number[] | n
           ws.stamp[l.to] = cur;
           ws.gs[l.to] = ng;
           ws.from[l.to] = k;
-          const tr2 = (l.to / W) | 0;
-          const h = heur(tr2, l.to - tr2 * W);
+          const lp = l.to % N;
+          const tr2 = (lp / W) | 0;
+          const h = heur(tr2, lp - tr2 * W);
           push(l.to, ng + h, h);
         }
       }
@@ -260,8 +290,16 @@ function search(p: Prepared, s: number, t: number, ghost: boolean): number[] | n
 }
 
 /** Whether the straight line between two cells crosses only passable cells of one medium (all land, or all water), with no corner cut: Bresenham's, integers. */
-function clear(g: WalkGrid, a: number, b: number, ghost: boolean): boolean {
+function clear(g: WalkGrid, a0: number, b0: number, ghost: boolean): boolean {
   const W = g.cols;
+  const N = W * g.rows;
+  // Two nodes of different layers are never in sight of each other; the floors' layer has no water.
+  const layer = (a0 / N) | 0;
+  if (layer !== ((b0 / N) | 0)) return false;
+  const lay = layer * N;
+  const plane = layer ? g.floors![layer - 1] : g.pass;
+  const a = a0 - lay;
+  const b = b0 - lay;
   const r0 = (a / W) | 0;
   const c0 = a - r0 * W;
   const r1 = (b / W) | 0;
@@ -270,7 +308,8 @@ function clear(g: WalkGrid, a: number, b: number, ghost: boolean): boolean {
   const dc = Math.abs(c1 - c0);
   const sr = r0 < r1 ? 1 : -1;
   const sc = c0 < c1 ? 1 : -1;
-  const wet = ghost ? 0 : bit(g.water, a);
+  const bitw = (k: number): number => (lay ? 0 : bit(g.water, k));
+  const wet = ghost ? 0 : bitw(a);
   let err = dc - dr;
   let r = r0;
   let c = c0;
@@ -286,16 +325,17 @@ function clear(g: WalkGrid, a: number, b: number, ghost: boolean): boolean {
       err += dc;
       nr += sr;
     }
-    if (nr !== r && nc !== c && (!bit(g.pass, r * W + nc) || !bit(g.pass, nr * W + c) || (!ghost && (bit(g.water, r * W + nc) !== wet || bit(g.water, nr * W + c) !== wet)))) return false;
+    if (nr !== r && nc !== c && (!bit(plane, r * W + nc) || !bit(plane, nr * W + c) || (!ghost && (bitw(r * W + nc) !== wet || bitw(nr * W + c) !== wet)))) return false;
     r = nr;
     c = nc;
     const k = r * W + c;
-    if (!bit(g.pass, k) || (!ghost && bit(g.water, k) !== wet)) return false;
+    if (!bit(plane, k) || (!ghost && bitw(k) !== wet)) return false;
   }
   return true;
 }
 
-const centre = (g: WalkGrid, k: number): Pt => {
+const centre = (g: WalkGrid, node: number): Pt => {
+  const k = node % (g.rows * g.cols);
   const r = Math.floor(k / g.cols);
   return [Math.round(g.x0 - (r + 0.5) * WALK_CELL), Math.round(g.y0 - (k - r * g.cols + 0.5) * WALK_CELL)];
 };
@@ -303,12 +343,13 @@ const centre = (g: WalkGrid, k: number): Pt => {
 /** The cells of a search, smoothed: the line-of-sight shortcuts inside a medium, the lifts and each step between land and water kept as they are. */
 function smooth(p: Prepared, cells: number[], ghost: boolean): number[] {
   const g = p.grid;
+  const N = g.rows * g.cols;
   const out = [cells[0]];
   let a = 0;
   while (a < cells.length - 1) {
     let b = cells.length - 1;
     // A hop (a lift) is never skipped over: the next cell after it is a step of its own.
-    const hop = (i: number): boolean => !!p.at.get(cells[i])?.some((l) => l.to === cells[i + 1]) && !adjacent(g, cells[i], cells[i + 1]);
+    const hop = (i: number): boolean => !!p.at.get(cells[i])?.some((l) => l.to === cells[i + 1]) && (!adjacent(g, cells[i], cells[i + 1]) || ((cells[i] / N) | 0) !== ((cells[i + 1] / N) | 0));
     while (b > a + 1) {
       let ok = clear(g, cells[a], cells[b], ghost);
       for (let i = a; ok && i < b; i++) if (hop(i)) ok = false;
@@ -320,7 +361,10 @@ function smooth(p: Prepared, cells: number[], ghost: boolean): number[] {
   }
   return out;
 }
-const adjacent = (g: WalkGrid, a: number, b: number): boolean => {
+const adjacent = (g: WalkGrid, a0: number, b0: number): boolean => {
+  const N = g.rows * g.cols;
+  const a = a0 % N;
+  const b = b0 % N;
   const ar = Math.floor(a / g.cols);
   const br = Math.floor(b / g.cols);
   return Math.abs(ar - br) <= 1 && Math.abs(a - ar * g.cols - (b - br * g.cols)) <= 1;
@@ -329,10 +373,20 @@ const adjacent = (g: WalkGrid, a: number, b: number): boolean => {
 /** The nearest passable cell to a cell (by squared distance, then row, then column), searching ever wider: the grid's own passable cells are one land, so there is always one. */
 function snap(p: Prepared, r: number, c: number): number | null {
   const g = p.grid;
+  const N = g.rows * g.cols;
   const inGrid = r >= 0 && c >= 0 && r < g.rows && c < g.cols;
   const key = r * g.cols + c;
+  // A cell with one layer passable is that layer's node; one with both is the ground's, unless a place was found on its floor (the `top` plane, issue #321).
+  const any = (k: number): boolean => !!bit(g.pass, k) || (g.floors ?? []).some((f) => !!bit(f, k));
+  const node = (k: number): number => {
+    const want = p.prefs.get(k);
+    if (want !== undefined) return want * N + k;
+    if (bit(g.pass, k)) return k;
+    const l = (g.floors ?? []).findIndex((f) => !!bit(f, k));
+    return (l + 1) * N + k;
+  };
   if (inGrid) {
-    if (bit(g.pass, key)) return key;
+    if (any(key)) return node(key);
     const hit = p.snaps.get(key);
     if (hit !== undefined) return hit;
   }
@@ -349,7 +403,7 @@ function snap(p: Prepared, r: number, c: number): number | null {
         const cc = c + dc;
         if (cc < 0 || cc >= g.cols) continue;
         const k = rr * g.cols + cc;
-        if (!bit(g.pass, k)) continue;
+        if (!any(k)) continue;
         const d2 = dr * dr + dc * dc;
         if (best < 0 || d2 < bd || (d2 === bd && k < best)) {
           best = k;
@@ -359,8 +413,8 @@ function snap(p: Prepared, r: number, c: number): number | null {
     }
   }
   if (best < 0) return null;
-  if (inGrid) p.snaps.set(key, best);
-  return best;
+  if (inGrid) p.snaps.set(key, node(best));
+  return node(best);
 }
 
 /* ---------- the routes ---------- */
@@ -382,8 +436,10 @@ function core(p: Prepared, s: number, t: number, ghost: boolean): { cells: Pt[];
     const a = keep[i];
     const b = keep[i + 1];
     const yd = dist(pts[i], pts[i + 1]);
-    if (!adjacent(g, a, b) && p.at.get(a)?.some((l) => l.to === b)) segs.push({ kind: 'ride', yd, ms: p.at.get(a)!.find((l) => l.to === b)!.ms });
-    else segs.push({ kind: !ghost && (bit(g.water, a) || bit(g.water, b)) ? 'water' : 'land', yd, ms: 0 });
+    const link = p.at.get(a)?.find((l) => l.to === b);
+    const N = g.rows * g.cols;
+    if (link && !link.step && (!adjacent(g, a, b) || ((a / N) | 0) !== ((b / N) | 0))) segs.push({ kind: 'ride', yd, ms: link.ms });
+    else segs.push({ kind: !ghost && ((a < N && bit(g.water, a)) || (b < N && bit(g.water, b))) ? 'water' : 'land', yd, ms: 0 });
   }
   return { cells: pts, segs };
 }
@@ -416,10 +472,12 @@ export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.
   }
   const pts: Pt[] = [];
   const segs: RouteSeg[] = [];
-  const medium = (k: number): 'land' | 'water' => (!ghost && bit(grid.water, k) ? 'water' : 'land');
+  const N = grid.rows * grid.cols;
+  const medium = (k: number): 'land' | 'water' => (!ghost && k < N && bit(grid.water, k) ? 'water' : 'land');
   const add = (pt: Pt, kind: RouteSeg['kind'], ms = 0): void => {
     const last = pts[pts.length - 1];
-    if (last && last[0] === pt[0] && last[1] === pt[1]) return;
+    // (A lift between the two layers of one cell is a ride of no length: kept.)
+    if (last && last[0] === pt[0] && last[1] === pt[1] && kind !== 'ride') return;
     if (last) segs.push({ kind, yd: dist(last, pt), ms });
     pts.push(pt);
   };

@@ -43,10 +43,32 @@ export const walkGrids: Validator = (ctx) => {
       err(`${at}.links`, 'expected a list');
       continue;
     }
+    // The levels (issue #321): floor planes of the right length, steps and preferences on cells of them, links on passable nodes of a layer.
+    const floors = (g as { floors?: unknown }).floors;
+    const planes: Uint8Array[] = [];
+    if (floors !== undefined) {
+      if (!Array.isArray(floors) || !floors.every((f) => f instanceof Uint8Array && f.length === need)) {
+        err(`${at}.floors`, `expected planes of ${need} bytes`);
+        continue;
+      }
+      planes.push(...(floors as Uint8Array[]));
+    }
+    const cells = rows * cols;
+    const onNode = (c: unknown): boolean => whole(c) && c >= 0 && c < cells * (1 + planes.length) && bit(c < cells ? pass : planes[Math.floor(c / cells) - 1], c % cells) === 1;
+    const steps = (g as { steps?: unknown }).steps;
+    if (Array.isArray(steps)) steps.forEach((s, i) => {
+      const k = isObj(s) ? s : {};
+      if (!(onNode(k.node) && (k.node as number) >= cells && whole(k.mask) && k.mask > 0 && k.mask < 256)) err(`${at}.steps[${i}]`, 'expected a floor node and a mask of its ground neighbours');
+    });
+    const prefs = (g as { prefs?: unknown }).prefs;
+    if (Array.isArray(prefs)) prefs.forEach((q, i) => {
+      const k = isObj(q) ? q : {};
+      if (!(whole(k.cell) && k.cell < cells && whole(k.layer) && k.layer <= planes.length && (k.layer === 0 ? bit(pass, k.cell as number) : bit(planes[(k.layer as number) - 1], k.cell as number)) === 1)) err(`${at}.prefs[${i}]`, 'expected a cell and one of its layers');
+    });
     links.forEach((l, i) => {
       const k = isObj(l) ? l : {};
-      const ok = (c: unknown): boolean => whole(c) && c >= 0 && c < rows * cols && bit(pass, c) === 1;
-      if (!(ok(k.a) && ok(k.b) && whole(k.ms) && k.ms >= 0)) err(`${at}.links[${i}]`, 'expected two passable cells and a ride in ms');
+      const ok = onNode;
+      if (!(ok(k.a) && ok(k.b) && whole(k.ms) && k.ms >= 0)) err(`${at}.links[${i}]`, 'expected two passable nodes and a ride in ms');
     });
   }
 };

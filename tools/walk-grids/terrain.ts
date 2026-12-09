@@ -58,8 +58,30 @@ export interface Terrain {
   height: Float32Array;
   /** Where a walker stands: the ground's height, or the liquid's level on a wet cell (the evidence of what a floor is on, #318). */
   surface: Float32Array;
+  /** The heights of the floors over a deck cell (#321): per cell the levels, each `[lowest, highest]` height of the deck triangles that fall in it, floors within `LEVEL_GAP` yards of each other being one level. */
+  levels: Map<number, Array<[number, number]>>;
   tiles: number;
   missing: number;
+}
+
+/** Floors of one cell closer than this many yards are one level (a sloped deck across a cell spans a few yards; a second storey is farther). */
+export const LEVEL_GAP = 1.5;
+
+/** Puts a floor's height in a cell's levels, merging it into a level it lies within `LEVEL_GAP` of. */
+export function addLevel(levels: Map<number, Array<[number, number]>>, k: number, h: number): void {
+  const list = levels.get(k);
+  if (!list) {
+    levels.set(k, [[h, h]]);
+    return;
+  }
+  for (const l of list) {
+    if (h >= l[0] - LEVEL_GAP && h <= l[1] + LEVEL_GAP) {
+      if (h < l[0]) l[0] = h;
+      if (h > l[1]) l[1] = h;
+      return;
+    }
+  }
+  list.push([h, h]);
 }
 
 const tag = (f: Buffer, p: number): string => f.subarray(p, p + 4).toString('latin1').split('').reverse().join('');
@@ -197,7 +219,7 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
   const c1 = Math.min(cols - 1, Math.floor((gy0 - ymin) / WALK_CELL - 0.5));
   const R = r1 - r0 + 1;
   const C = c1 - c0 + 1;
-  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), height: new Float32Array(R * C), surface: new Float32Array(R * C), tiles: 0, missing: 0 };
+  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), height: new Float32Array(R * C), surface: new Float32Array(R * C), levels: new Map(), tiles: 0, missing: 0 };
   const lim = (SWIM_DEPTH);
   for (let X = X0; X <= X1; X++) {
     for (let Y = Y0; Y <= Y1; Y++) {
@@ -266,8 +288,10 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
   const [bx0, bx1, by0, by1] = [Math.min(xmin, xmax), Math.max(xmin, xmax), Math.min(ymin, ymax), Math.max(ymin, ymax)];
   for (const t of decks) {
     if (Math.max(t[0], t[3], t[6]) < bx0 || Math.min(t[0], t[3], t[6]) > bx1 || Math.max(t[1], t[4], t[7]) < by0 || Math.min(t[1], t[4], t[7]) > by1) continue;
-    rasterize(t, out.x0, out.y0, R, C, (r, c) => {
-      out.deck[r * C + c] = 1;
+    rasterize(t, out.x0, out.y0, R, C, (r, c, h) => {
+      const k = r * C + c;
+      out.deck[k] = 1;
+      addLevel(out.levels, k, h);
     });
   }
   return out;

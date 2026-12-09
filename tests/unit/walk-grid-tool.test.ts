@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { bit, WALK_CELL } from '../../src/content/walk-grids.ts';
+import { routeBetween } from '../../src/sim/zone/path.ts';
+import type { Game } from '../../src/sim/game.ts';
 import { buildZone, SLOPE_LIMIT, type Place } from '../../tools/walk-grids/build.ts';
-import { BLOCKED, LAND, WATER, type Terrain } from '../../tools/walk-grids/terrain.ts';
+import { addLevel, BLOCKED, LAND, WATER, type Terrain } from '../../tools/walk-grids/terrain.ts';
 import { isGroundDoodad } from '../../tools/walk-grids/doodads.ts';
 import { GROUND_PLACEMENTS, isDeck, isDeckPlacement, rasterize, toWorld, WORLD_HALF, type Placement } from '../../tools/walk-grids/wmos.ts';
 import { groundPlacements, NOT_GROUND, STUB_YARDS, type TownPlace } from '../../tools/walk-grids/towns.ts';
@@ -19,8 +21,13 @@ const COLS = 80;
 /** A flat land of ROWS x COLS cells with its north-west corner at the world's (0, 0); a cell's centre is (-(r + .5) * CELL, -(c + .5) * CELL). */
 function flat(): Terrain {
   const n = ROWS * COLS;
-  return { rows: ROWS, cols: COLS, x0: 0, y0: 0, cls: new Uint8Array(n).fill(LAND), fatigue: new Uint8Array(n), deck: new Uint8Array(n), slope: new Float32Array(n), area: new Uint16Array(n), triMax: new Float32Array(n), triMin: new Float32Array(n), height: new Float32Array(n), surface: new Float32Array(n), tiles: 1, missing: 0 };
+  return { rows: ROWS, cols: COLS, x0: 0, y0: 0, cls: new Uint8Array(n).fill(LAND), fatigue: new Uint8Array(n), deck: new Uint8Array(n), slope: new Float32Array(n), area: new Uint16Array(n), triMax: new Float32Array(n), triMin: new Float32Array(n), height: new Float32Array(n), surface: new Float32Array(n), levels: new Map(), tiles: 1, missing: 0 };
 }
+/** A floor over a cell at a height (default: the ground's, 0). */
+const stamp = (t: Terrain, r: number, c: number, h = 0): void => {
+  t.deck[at(t, r, c)] = 1;
+  addLevel(t.levels, at(t, r, c), h);
+};
 const centre = (r: number, c: number): [number, number] => [-(r + 0.5) * WALK_CELL, -(c + 0.5) * WALK_CELL];
 const place = (r: number, c: number, what: string): Place => ({ x: centre(r, c)[0], y: centre(r, c)[1], kind: 'quest', what });
 const at = (t: Terrain, r: number, c: number): number => r * t.cols + c;
@@ -61,7 +68,7 @@ describe('the grid tool', () => {
     const water = buildZone('zone:test', t, places(), [], [], SLOPE_LIMIT);
     expect(water.report.islands).toHaveLength(0);
     expect(bit(water.grid.water, at(t, 12, 50))).toBe(1);
-    for (let r = 11; r < 14; r++) for (let c = 38; c < 62; c++) t.deck[at(t, r, c)] = 1;
+    for (let r = 11; r < 14; r++) for (let c = 38; c < 62; c++) stamp(t, r, c);
     const decked = buildZone('zone:test', t, places(), [], [], SLOPE_LIMIT);
     expect(bit(decked.grid.pass, at(t, 12, 50))).toBe(1);
     expect(bit(decked.grid.water, at(t, 12, 50))).toBe(0);
@@ -102,7 +109,7 @@ describe('the dry land the road does not reach (#318)', () => {
 
   it('a floor over the bay joins the shores by land: no pocket, nobody wet but the place left on the water', () => {
     const t = bay();
-    for (let r = 9; r < 12; r++) for (let c = 28; c < 42; c++) t.deck[at(t, r, c)] = 1;
+    for (let r = 9; r < 12; r++) for (let c = 28; c < 42; c++) stamp(t, r, c);
     const { report, grid } = buildZone('zone:test', t, town(), [], [], SLOPE_LIMIT);
     expect(report.landPockets).toHaveLength(0);
     expect(bit(grid.water, at(t, 10, 35))).toBe(0);
@@ -198,5 +205,66 @@ describe('the decks of the client’s WMOs', () => {
     expect(Math.min(...rows)).toBe(0);
     expect(Math.max(...rows)).toBe(Math.floor(60 / WALK_CELL));
     for (let r = 0; r <= Math.max(...rows); r++) expect(cells.has(`${r},0`), `row ${r}`).toBe(true);
+  });
+});
+
+describe('the levels (#321)', () => {
+  const fake = (grid: unknown): Game => ({ content: { walkGrids: { 'zone:test': grid } }, player: { zone: 'zone:test' } }) as unknown as Game;
+  const stampRect = (t: Terrain, r0: number, r1: number, c0: number, c1: number, h: number): void => {
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) stamp(t, r, c, h);
+  };
+  const withZ = (p: Place, z: number): Place => ({ ...p, z });
+
+  it('a mesa over the plain is a layer of its own: the ground under it is walked too, nothing steps up, and the walk climbs it by its lift only', () => {
+    const t = flat();
+    stampRect(t, 5, 20, 30, 50, 100);
+    const around = [place(5, 5, 'a'), place(10, 8, 'b'), place(20, 6, 'c'), withZ(place(14, 34, 'top'), 100)];
+    const lift = { map: 1, name: 'lift', top: [...centre(14, 34), 100] as [number, number, number], bottom: [...centre(14, 26), 0] as [number, number, number] };
+    const { grid, report } = buildZone('zone:test', t, around, [lift], [], SLOPE_LIMIT);
+    expect(report.levels.layers).toBe(1);
+    expect(report.levels.both).toBe(300);
+    expect(report.levels.steps).toBe(0);
+    expect(grid.steps).toEqual([]);
+    expect(bit(grid.pass, at(t, 14, 34))).toBe(1);
+    expect(bit(grid.floors![0], at(t, 14, 34))).toBe(1);
+    expect(report.islands).toHaveLength(0);
+    expect(grid.links.map((l) => [l.kind, l.a >= ROWS * COLS, l.b < ROWS * COLS].join()).sort()).toEqual(['lift,true,true']);
+    // From the plain to the top: one ride; from the plain across the ground under the mesa: none.
+    const up = routeBetween(fake(grid), centre(5, 5), centre(14, 34))!;
+    expect(up.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
+    const under = routeBetween(fake(grid), centre(15, 25), centre(15, 55))!;
+    expect(under.segs.filter((s) => s.kind === 'ride')).toHaveLength(0);
+  });
+
+  it('without a lift the mesa is an island joined by one auto link, still never by its edge', () => {
+    const t = flat();
+    stampRect(t, 5, 20, 30, 50, 100);
+    const { grid, report } = buildZone('zone:test', t, [place(5, 5, 'a'), place(10, 8, 'b'), place(20, 6, 'c'), withZ(place(14, 34, 'top'), 100)], [], [], SLOPE_LIMIT);
+    expect(report.islands).toHaveLength(1);
+    expect(grid.steps).toEqual([]);
+    expect(grid.links.map((l) => l.kind)).toEqual(['auto']);
+  });
+
+  it('a rope bridge over a canyon is entered at its ends and not from the canyon floor', () => {
+    const t = flat();
+    // A plateau at 30 with a canyon of floor -20 across it (cells 21 to 28, walls at 20 and 29), the bridge at 30 over it, in rows 14 and 15.
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) t.surface[at(t, r, c)] = c >= 20 && c < 30 ? -20 : 30;
+      for (const c of [20, 29]) t.slope[at(t, r, c)] = 80;
+    }
+    stampRect(t, 14, 16, 18, 32, 30);
+    const { grid, report } = buildZone('zone:test', t, [place(5, 5, 'a'), place(10, 8, 'b'), place(20, 6, 'c'), place(5, 25, 'canyon floor')], [], [], SLOPE_LIMIT);
+    for (let c = 20; c < 30; c++) expect(bit(grid.floors![0], at(t, 14, c)), `bridge at ${c}`).toBe(1);
+    for (let c = 21; c < 29; c++) expect(bit(grid.pass, at(t, 14, c)), `canyon floor at ${c}`).toBe(1);
+    expect(bit(grid.floors![0], at(t, 14, 19))).toBe(0);
+    // The steps are at the two ends only: the span's cells next to the plateau.
+    expect([...new Set(grid.steps!.map((s) => (s.node % (ROWS * COLS)) % COLS))].sort((a, b) => a - b)).toEqual([20, 29]);
+    expect(report.levels.both).toBe(16);
+    // Across the canyon the walk takes the bridge and climbs nothing; the canyon floor is its own piece (one auto link, none under the bridge).
+    const across = routeBetween(fake(grid), centre(14, 10), centre(14, 40))!;
+    expect(across.yd).toBeLessThan(31 * WALK_CELL * 1.05);
+    expect(across.segs.every((s) => s.kind === 'land')).toBe(true);
+    expect(report.islands).toHaveLength(1);
+    expect(grid.links.map((l) => l.kind)).toEqual(['auto']);
   });
 });
