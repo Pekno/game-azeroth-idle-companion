@@ -194,7 +194,7 @@ describe('the commands', () => {
     expect(fingerprint(again)).toBe(fingerprint(live));
   });
 
-  it('the pilot answers the frames the tick they open (`now`), and lets them run their time by default', () => {
+  it('the pilot answers the frames it can take the tick they open (`now`; a refused offer is left to run out), and lets them run their time by default', () => {
     const longest = (pilot: PilotOptions) => {
       const g = new Game({ content: CONTENT, seed: 13, save: VET });
       g.settings.invitePolicy = 'none';
