@@ -48,7 +48,7 @@ export interface Route {
 export const routeMs = (r: Route, k: number): number => ((r.landYd / (RUN * k)) * 1000) + (r.waterYd / SWIM) * 1000 + r.rideMs;
 
 /** The time of a leg: its route's, else its straight yards at the run speed. */
-export const legMs = (leg: WalkLeg, k: number): number => (leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k);
+export const legMs = (leg: WalkLeg, k: number): number => leg.trip ? leg.trip.ms : leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k;
 
 /** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the stretch it is on (`seg`, the last one at the end) and its place on it. */
 export function routeCut(r: Route, ms: number, k: number): { seg: number; at: Pt } {
