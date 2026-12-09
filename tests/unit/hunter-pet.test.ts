@@ -199,6 +199,12 @@ describe('the new-family marker', () => {
     const [a, b] = [list[0], list.find((c) => c.tame!.family !== list[0].tame!.family)!];
     expect(newFamilyHere(hunter(12, 'orc', { zone: 'zone:130', hunterPet: { creature: a.id, level: 10, xp: 0 } }))).toBe(true);
     expect(b).toBeTruthy();
+    // A family kept in the stable is not new either: stabling a, with b active, leaves only a family neither holds.
+    const stabled = hunter(12, 'orc', { zone: 'zone:130', hunterPet: { creature: b.id, level: 10, xp: 0 } });
+    stabled.player.stable = { slots: 1, pets: [{ creature: a.id, level: 10, xp: 0 }] };
+    expect(newFamilyHere(stabled)).toBe(list.some((c) => ![a, b].some((k) => k.tame!.family === c.tame!.family)));
+    stabled.player.stable.pets = [];
+    expect(newFamilyHere(stabled)).toBe(list.some((c) => c.tame!.family !== b.tame!.family));
     // No family is new once every one on offer is the active one.
     const only = list.filter((c) => c.tame!.family === a.tame!.family);
     expect(only.length).toBeGreaterThan(0);
@@ -264,7 +270,7 @@ describe('the pet’s XP', () => {
     expect(r).not.toBeNull();
     const a = live.player.hunterPet!.level;
     const b = away.player.hunterPet!.level;
-    const start = away.player.hunterPet!.level < 0 ? 0 : Math.max(12, zoneLevel) - 6;
+    const start = Math.max(12, zoneLevel) - 6;
     expect(b).toBeGreaterThan(start);
     expect(Math.abs(a - b)).toBeLessThanOrEqual(1);
     expect(r!.pet).toEqual({ from: start, to: b });
