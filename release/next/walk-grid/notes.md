@@ -15,6 +15,33 @@ Closes #286
 - Interiors are not modelled: a stub of the real distance from the nearest passable cell; bridges are not modelled.
 - Choosing (the pull radius, the nearest vendor and graveyard) stays on the straight line; only the walk is the path.
 - The grids are generated on disk and never committed here; `assets:push` is the session's step.
+- The views (the UI half): the minimap's and the world map's dotted line is the path ahead (`heroPlace(g).ahead`: from the hero's place to the walk's end along the route's points), the arrow turns along the stretch under way (the whole stretch's direction, eased a third of the gap a frame so a corner turns it rather than snaps it), the way home on foot and the ghost's run use their routes too.
+- The walked stretch is **not drawn** (on the map and the minimap): the arrow marks where the hero is, a trail behind would double it and cross the marks the hero passed; what the player reads on a map is where the hero is going.
+- Water and lifts are told by the stroke, with no new picture: gold dots on land, thicker pale-blue dots in the water, thicker long gold dashes up a lift (on the map a stroke of its own each; on the minimap the dash of the canvas line), and by words: the bar and the tracker end the walk line with « · à la nage » or « · dans l’ascenseur » while the hero is on such a stretch (`LegLeft.seg`), and the map's legend gets a line of what the path is made of (« À la nage · dont 219 m à la nage · un ascenseur »), which may wrap to two lines, so no fact is cut at the panel's edge (the walk's first line no longer carries the stretch under way).
+- On the minimap a destination beyond the round map holds its icon where the path leaves the map (the rim), so the line and its icon meet; a destination inside shows the whole path.
+- The road scene while swimming: the hero sheets have no `swim` row (the bake's `walk` row is Run, Walk), so the hero keeps running, **on foot**: the mount and the cheetah form are off for everyone while `heroSeg` is `water` (the sim dismounts them). No picture was invented.
+
+Mocks, before (#285) and after, of the world map's legend and the minimap (the map's layer is the picture with the line, the arrow and the icons):
+
+```
+BEFORE  legend                                          AFTER  legend (path with a swim and a lift)
+ En route vers l'objectif · 495 m · 1 min 21 s           En route vers l'objectif · 495 m · 1 min 21 s
+ ! 12 à prendre                                          À la nage · dont 219 m à la nage · un ascenseur
+ Auberge 293 m   Maître de vol 411 m                     ! 12 à prendre
+ Marchand 293 m  Cimetière 281 m                         Auberge 293 m   Maître de vol 411 m
+                                                         Marchand 293 m  Cimetière 281 m
+
+BEFORE  map and minimap                     AFTER  map and minimap
+ arrow ->  . . . . . . . . [?]               arrow ->  . . . .  ~ ~ ~ ~ ~  = = = =  . . . [?]
+ (one straight dotted line to the            (the route's points: land dots, then blue dots in the
+  destination, the arrow turned along it)     water, long dashes up the lift; the walked part is not
+                                              drawn; the arrow turned along the stretch it is on)
+
+BEFORE  outing bar                                  AFTER  outing bar (in the water / in the lift)
+ 0/10 étapes · En route vers l'objectif · 495 m · 1 min 21 s        ... · 495 m · 1 min 21 s · à la nage
+                                                                    ... · 160 m · 9 s · dans l'ascenseur
+BEFORE/AFTER  tracker: the gold line « En route vers l'objectif · 495 m » takes the same « · à la nage ».
+```
 
 ## Measured
 
@@ -34,3 +61,6 @@ Climb, 8 seeds, against main's `8668388` run (`main-v0.196.1@8668388a57-climb.js
 - The ghost swims (Classic's Ghost aura may walk on water: to check against the client).
 - The island links the build made, read them in `local/import/walk-grids.json`; the longest (Winterspring 651 and 312 yd, Azshara 165 and 147, Teldrassil's sea 112) want an owner's look and a better one in `tools/walk-grids/links.json`.
 - Swimming takes about 4 h of a climb's brackets 31-40 and 41-50 each (68,000 to 74,000 yards), across coves and coasts where the swim is quicker than the way round: is it what the owner expects?
+- The hero sheets have no swim animation: the hero runs on the water (a bake of the client's Swim clip is out of scope here; the missing picture is a `swim` row of `HERO_ROWS`).
+- The buff row (`riding(g)` in `sim/zone/trip.ts`) still shows the mount while the hero swims; the road scene already draws it on foot.
+- The road's scroll speed does not change in the water (`targetSpeed`: the mount's factor), so a mounted hero's scene runs faster than its swim; the time and the distance are the path's.
