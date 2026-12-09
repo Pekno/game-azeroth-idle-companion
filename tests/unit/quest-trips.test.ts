@@ -255,3 +255,22 @@ describe('the trip tally', () => {
     expect(e.yd).toBe(leg.yd);
   });
 });
+
+import { legLeft } from '../../src/sim/zone.ts';
+import { destination, walkLine, walkWords } from '../../src/render/zone-marks.ts';
+
+describe('what the player reads of a trip', () => {
+  it('names the destination and the NPC in the walk line, and marks the flight master', () => {
+    const { g } = holding(30, 'Dun Morogh', 'Stout to Kadrell');
+    endOuting(g);
+    const w = legLeft(g)!;
+    expect(w.kind).toBe('trip');
+    expect(w.dest).toBe('Loch Modan');
+    expect(w.npc).toBeTruthy();
+    expect(walkWords(w)).toBe(`En voyage vers Loch Modan (${w.npc})`);
+    expect(walkLine(w)).toContain('En voyage vers Loch Modan');
+    const d = destination(g)!;
+    expect(d.at).toEqual([g.zone.leg!.to[0], g.zone.leg!.to[1]]);
+    expect(d.ic).toBeNull();
+  });
+});

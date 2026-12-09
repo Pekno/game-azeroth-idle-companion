@@ -342,6 +342,9 @@ export interface LegLeft {
   ms: number;
   then?: 'handin' | 'vendor' | 'errand';
   vendor?: string;
+  /** A trip's destination (the zone's name or the continent's word) and the first errand's NPC. */
+  dest?: string;
+  npc?: string;
   /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
   seg?: RouteSeg['kind'];
 }
@@ -354,7 +357,7 @@ export function legLeft(g: Game): LegLeft | null {
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
     const seg = heroSeg(g);
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(seg ? { seg } : {}) };
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
