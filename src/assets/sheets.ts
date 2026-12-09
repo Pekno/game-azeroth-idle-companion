@@ -438,7 +438,7 @@ export const registeredGlueSheets = (): string[] => [...glues.keys()].sort();
 export type SheetTiming = readonly (readonly [ms: number, px: number])[];
 
 /** How many rows each kind of sheet has (render/sheet.ts: POSES, MONSTER_POSES, STEED_POSES, OBJECT_POSES; a unit test keeps them equal). */
-export const SHEET_ROWS: Readonly<Record<'heroes' | 'monsters' | 'steeds' | 'riders' | 'objects' | 'nodes' | 'npcs', number>> = { heroes: 18, monsters: 7, steeds: 2, riders: 2, objects: 3, nodes: 1, npcs: 18 };
+export const SHEET_ROWS: Readonly<Record<'heroes' | 'monsters' | 'steeds' | 'riders' | 'objects' | 'nodes' | 'npcs', number>> = { heroes: 19, monsters: 7, steeds: 2, riders: 2, objects: 3, nodes: 1, npcs: 18 };
 
 let timings = new Map<string, SheetTiming>();
 

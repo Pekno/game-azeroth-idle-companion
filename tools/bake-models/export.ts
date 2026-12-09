@@ -163,8 +163,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       for (const e of entries) {
         const t = Date.now();
         try {
-          const r = await exportWmo(e.def.wmo, e.dir, e.def.doodadSet ?? 0);
-          console.log(`ok    ${e.key}  ${r.files.length} files, ${r.doodads} doodads (sets: ${r.sets.join(', ')})  ${((Date.now() - t) / 1000).toFixed(1)} s`);
+          if (e.def.wmo) {
+            const r = await exportWmo(e.def.wmo, e.dir, e.def.doodadSet ?? 0);
+            console.log(`ok    ${e.key}  ${r.files.length} files, ${r.doodads} doodads (sets: ${r.sets.join(', ')})  ${((Date.now() - t) / 1000).toFixed(1)} s`);
+          } else if (e.def.m2) {
+            console.log(`ok    ${e.key}  ${(await exportM2(e.def.m2, e.dir)).files.length} files  ${((Date.now() - t) / 1000).toFixed(1)} s`);
+          } else throw new Error('neither a wmo nor an m2');
         } catch (err) {
           bad++;
           console.log(`fail  ${e.key}  ${(err as Error).message}`);

@@ -7,7 +7,7 @@ import {
 } from '../assets/sheets.ts';
 import type { Content } from '../content/types.ts';
 import type { Sprite } from '../render/actor.ts';
-import { POSE_FRAMES, POSES, type Pose } from '../render/body.ts';
+import { NPC_POSES, POSE_FRAMES, POSES, type Pose } from '../render/body.ts';
 import { frameByTime } from '../render/clock.ts';
 import {
   heroClip, heroSheetSprite, MONSTER_POSES, monsterClip, monsterSheetSprite, nodeClip, nodeSheetSprite, NODE_FRAMES, npcClip, npcSheetSprite, objectClip, objectSheetSprite,
@@ -331,10 +331,12 @@ export const assetsTab: Tab = (() => {
 
   /** Every frame of a character sheet (hero or NPC) and the rows played at their pace. */
   function characterDetail(r: HTMLElement, host: CellHost, ref: SheetRef): void {
+    // A game person's sheet has no swim row.
+    const poses = ref.kind === 'npc' ? NPC_POSES : POSES;
     const memo = (): { w: number; h: number } => {
       let half = 0;
       let up = 0;
-      for (const pose of POSES) {
+      for (const pose of poses) {
         for (let f = 0; f < POSE_FRAMES[pose]; f++) {
           const sp = sheetSprite(ref, pose, f);
           half = Math.max(half, sp.ax, sp.c.width - sp.ax);
@@ -348,7 +350,7 @@ export const assetsTab: Tab = (() => {
     const anim = (now: number, pose: Pose): number => frameByTime(now, sheetClip(ref, pose).ms, 0, POSE_FRAMES[pose]);
     const strip = host.strip(r);
     const add = (label: string, draw: Draw, still = false) => host.cell(strip, { label, w: () => dims().w, h: () => dims().h, draw: safe(draw), still });
-    for (const pose of POSES) {
+    for (const pose of poses) {
       for (let f = 0; f < POSE_FRAMES[pose]; f++) add(`${pose}${POSE_FRAMES[pose] > 1 ? ` ${f + 1}` : ''}`, () => sheetSprite(ref, pose, f), true);
     }
     for (const pose of ['idle', 'walk', 'strike', 'cast'] as const) add(`${pose}, facing left`, (now) => sheetSprite(ref, pose, anim(now, pose), { left: true }));

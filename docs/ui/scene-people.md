@@ -9,7 +9,7 @@ Part of the UI and rendering docs (docs/ui.md).
   a creature at the client's `CreatureModelScale`, an elite or a boss at ×1 too: the plates' dragon and skull and the target frame say the rank).
   `frameBoxes` reads a sheet's pixels once and each frame is cropped to its opaque box, its anchor moving with it (`anchorOf`: the cell's feet are at (cell / 2, cell − 3)), so `ay` is still the head's height for the plates and the purse;
   mirrored for left, tinted with `actor.ts`'s formulas (white, grey, ghost; the hero's ghost row is baked already), `lit` turns the outline gold.
-  A hero's sheet is in `POSES` order (`POSE_FRAMES` frames each, `% frames`);
+  A hero's sheet is in `POSES` order (`POSE_FRAMES` frames each, `% frames`), `swim` last (#301: the 80 hero sheets have it, a game person's `npcs/` sheet (`NPC_POSES`) does not, and a scene never asks a person for it; no scene draws it yet);
   a creature's has five poses (`MONSTER_POSES`: idle, walk, attack, hit, dead) of 4 frames: idle on time (`foeIdleFrame`, a frame per its idle row's `ms`, each of a pack offset), walk on the ground it covers (`foeFrame`, its walk row's `px` a frame), attack across the blow's swing (`FoeAct.swing` in `render/combat.ts`), hit stays the white flash, dead plays at its row's `ms` a frame (`foeDeadFrame`, from `since`) and holds its last frame.
   **Each row's clock** (2026-10-31, the owner: « some animations (mostly moving) are run too fast »): a baked row's 4 frames (a hero's `POSE_FRAMES`) are evenly spaced over one full cycle of the client's clip, so the game plays them at the clip's own pace, read from `assets/sheets/timing.json` (`docs/content.md`;
   fetched at boot by `main.ts` and the workshop, `initSheetTiming`;

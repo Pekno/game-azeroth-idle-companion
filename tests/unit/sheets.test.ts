@@ -13,7 +13,7 @@ import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-mod
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
 import { creatureLooks, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
 import { formOf, heroSpec, mateSpec, starterEquipment } from '../../src/render/actor.ts';
-import { POSE_FRAMES, POSES } from '../../src/render/body.ts';
+import { NPC_POSES, POSE_FRAMES, POSES, type Pose } from '../../src/render/body.ts';
 import { anchorOf, CELLS, frameBoxes, MONSTER_FRAMES, MONSTER_POSES, OBJECT_FRAMES, NODE_FRAMES, NODE_POSES, OBJECT_POSES, STEED_POSES } from '../../src/render/sheet.ts';
 import { canPlay, factionOf, playableClasses } from '../../src/sim/hero.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -41,24 +41,24 @@ function header(file: string): { w: number; h: number; type: number; depth: numb
 const heroTriples = (): string[] =>
   CONTENT.races.flatMap((r) => playableClasses(CONTENT).flatMap((c) => (canPlay(CONTENT, r.id, c) ? GENDERS.map((g) => heroSheetKey(r.id, c, g)) : [])));
 
-/** A hero-layout sheet is 4 cells wide, 15 cells high, indexed. */
-function expectHeroLayout(kind: string, files: string[]): void {
+/** A hero-layout sheet is 4 cells wide, a row of cells for each of `poses`, indexed (a hero's has the swim last, a game person's has none). */
+function expectHeroLayout(kind: string, files: string[], poses: readonly Pose[] = POSES): void {
   for (const f of files) {
     const h = header(join(DIR, kind, f));
     const cell = h.w / 4;
     expect(CELLS, f).toContain(cell);
-    expect(h.h, f).toBe(POSES.length * cell);
+    expect(h.h, f).toBe(poses.length * cell);
     expect(h.type, f).toBe(3);
   }
 }
 
 /** Frames where POSE_FRAMES says and nothing after; the ghost row carries its own outline colour, never the baked #100c12. */
-function expectHeroFrames(kind: string, files: string[]): void {
+function expectHeroFrames(kind: string, files: string[], poses: readonly Pose[] = POSES): void {
   for (const f of files) {
     const png = PNG.sync.read(readFileSync(join(DIR, kind, f)));
     const cell = png.width / 4;
     const boxes = frameBoxes(png.data, png.width, png.height, cell);
-    POSES.forEach((pose, row) => {
+    poses.forEach((pose, row) => {
       boxes[row].forEach((b, col) => expect(!!b, `${f} ${pose} ${col}`).toBe(col < POSE_FRAMES[pose]));
     });
     const ghost = POSES.indexOf('ghost');
@@ -104,8 +104,19 @@ describe('hero sheets', () => {
     expect(files).toEqual(want);
   });
 
-  it('are indexed PNGs of 4 cells × 18 rows, cell 48 to 192', () => {
+  it('are indexed PNGs of 4 cells × 19 rows (the swim last, #301), cell 48 to 192', () => {
     expectHeroLayout('heroes', files);
+  });
+
+  it('end with a swim row of 4 frames, the body low, under the height of a standing hero', () => {
+    for (const f of files) {
+      const png = PNG.sync.read(readFileSync(join(DIR, 'heroes', f)));
+      const cell = png.width / 4;
+      const row = frameBoxes(png.data, png.width, png.height, cell)[POSES.indexOf('swim')];
+      expect(row.filter(Boolean), f).toHaveLength(POSE_FRAMES.swim);
+      const wide = row.filter((b) => b && b.x1 - b.x0 > b.y1 - b.y0).length;
+      expect(wide, f).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('hold a frame where the pose has one and nothing after, the ghost row pre-tinted', () => {
@@ -338,12 +349,12 @@ describe('npc sheets', () => {
     expect(files).toEqual(baked);
   });
 
-  it('are indexed PNGs of 4 cells × 18 rows, cell 48 to 192', () => {
-    expectHeroLayout('npcs', files);
+  it('are indexed PNGs of 4 cells × 18 rows (the heroes’ but the swim: a person of the street never swims), cell 48 to 192', () => {
+    expectHeroLayout('npcs', files, NPC_POSES);
   });
 
   it('hold a frame where the pose has one and nothing after, the ghost row pre-tinted', () => {
-    expectHeroFrames('npcs', files);
+    expectHeroFrames('npcs', files, NPC_POSES);
   });
 });
 
@@ -742,6 +753,10 @@ describe('transport sheets', () => {
     // A ship has a sea to stand in, a zeppelin has none.
     expect(sheet.sheets[sheet.kinds.ship].marks.waterline).toBeGreaterThan(sheet.sheets[sheet.kinds.ship].marks.deck[2]);
     expect(sheet.sheets[sheet.kinds.zeppelin].marks.waterline).toBeUndefined();
+    // The lifts' car (#301): one display for the dump's Mesa Elevators, at the heroes' own scale, a floor to stand on and no sea.
+    expect(sheet.kinds.lift).toBe(360);
+    expect(sheet.sheets[360].marks.waterline).toBeUndefined();
+    expect(sheet.sheets[360].yards).toBeCloseTo(9.6, 0);
   });
 
   it('scale the marks of the config like the picture, keeping the outline pixel', () => {

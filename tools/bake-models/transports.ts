@@ -4,8 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { SHEETS_DIR } from './models.ts';
 
 /*
- * The transports' pictures (tools/bake-models/transports.json, issue #307): each distinct model a world transport rides
- * (the dump's gameobject displays 3015, the boats', and 3031, the zeppelins'; a WMO of the client with its doodads), where
+ * The transports' pictures (tools/bake-models/transports.json, issues #307 and #301): each distinct model a world transport rides
+ * (the dump's gameobject displays 3015, the boats', and 3031, the zeppelins'; a WMO of the client with its doodads) and each lift's platform
+ * (the type-11 gameobjects the walk grids pair: display 360, the Mesa Elevator's car, an M2), where
  * its export is (local/client/transports/<displayId>/) and its picture (`src/assets/sheets/transports/<displayId>.png`,
  * one side-on still; its size, ground line and marks in `src/assets/sheets/transports.json`), baked like a Town building.
  */
@@ -16,8 +17,9 @@ export const TRANSPORTS_CONFIG = join(dirname(fileURLToPath(import.meta.url)), '
 export const TRANSPORTS_INFO = join(SHEETS_DIR, 'transports.json');
 
 export interface TransportPiece {
-  /** The WMO's client path (GameObjectDisplayInfo.csv's ModelName of the display). */
-  wmo: string;
+  /** The model's client path (GameObjectDisplayInfo.csv's ModelName of the display): a WMO (a ship, a zeppelin) or an M2 (a lift's car, its `.mdx` as `.m2`), one of the two. */
+  wmo?: string;
+  m2?: string;
   /** Degrees around the vertical axis; 0 is the model's front (+X forward in WoW) seen from the side, positive turns it toward the camera. */
   yaw: number;
   /** Degrees the camera sits above the horizon. */
@@ -34,7 +36,7 @@ export interface TransportPiece {
 }
 
 export interface TransportsConfig {
-  /** The kind of a world transport (`ship`, `zeppelin`) to the display its dump entries wear. */
+  /** The kind of a world transport (`ship`, `zeppelin`) or `lift` to the display its dump entries wear. */
   kinds: Record<string, number>;
   displays: Record<string, TransportPiece>;
 }

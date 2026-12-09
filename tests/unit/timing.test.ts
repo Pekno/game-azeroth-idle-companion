@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { initSheetTiming, SHEET_ROWS, sheetTiming } from '../../src/assets/sheets.ts';
-import { POSES } from '../../src/render/body.ts';
+import { NPC_POSES, POSES } from '../../src/render/body.ts';
 import { frameByDistance, frameByTime, frameOnce } from '../../src/render/clock.ts';
 import { heroClip, monsterClip, MONSTER_POSES, NODE_POSES, OBJECT_POSES, riderClip, steedClip, STEED_POSES } from '../../src/render/sheet.ts';
 import { STRIDE_PX, strideOf } from '../../src/render/walk.ts';
@@ -56,7 +56,7 @@ describe('timing.json', () => {
   beforeAll(() => initSheetTiming(JSON_TIMING));
 
   it('has the rows each kind of sheet is made of', () => {
-    expect(SHEET_ROWS).toEqual({ heroes: POSES.length, monsters: MONSTER_POSES.length, steeds: STEED_POSES.length, riders: STEED_POSES.length, objects: OBJECT_POSES.length, nodes: NODE_POSES.length, npcs: POSES.length });
+    expect(SHEET_ROWS).toEqual({ heroes: POSES.length, monsters: MONSTER_POSES.length, steeds: STEED_POSES.length, riders: STEED_POSES.length, objects: OBJECT_POSES.length, nodes: NODE_POSES.length, npcs: NPC_POSES.length });
   });
 
   it('is exactly the sheets there are, each with its row count, a positive ms per row and no negative px', () => {

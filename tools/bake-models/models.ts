@@ -482,10 +482,10 @@ export function lookCounts(looks: readonly string[], files: readonly string[]) {
 /* ---------- the sheets' rows ---------- */
 
 // Copied from src/render/body.ts (POSES, POSE_FRAMES): that module pulls the client's pictures in, not for a Node tool.
-export const POSES = ['idle', 'walk', 'ready', 'windup', 'strike', 'shoot', 'cast', 'heal', 'hit', 'sit', 'eat', 'drink', 'wave', 'lying', 'ghost', 'mine', 'gather', 'craft'] as const;
+export const POSES = ['idle', 'walk', 'ready', 'windup', 'strike', 'shoot', 'cast', 'heal', 'hit', 'sit', 'eat', 'drink', 'wave', 'lying', 'ghost', 'mine', 'gather', 'craft', 'swim'] as const;
 
 /** A sheet row: the clip it is taken from (the first that exists) and the fractions of its duration. */
-export type Row = { label: string; clips: string[]; ts: number[]; /** The mining pick in the right hand, the hero's own weapons put away (the client's Mining visual kit). */ pick?: boolean };
+export type Row = { label: string; clips: string[]; ts: number[]; /** The hero's own weapons put away (the swim: the client sheathes them in the water). */ away?: boolean; /** The mining pick in the right hand, the hero's own weapons put away (the client's Mining visual kit). */ pick?: boolean };
 export const HERO_ROWS: Row[] = [
   { label: 'idle', clips: ['Stand'], ts: [0] },
   // The group goes the road at WoW's running pace (≈ 6 yards a second): the hero runs.
@@ -513,6 +513,8 @@ export const HERO_ROWS: Row[] = [
   { label: 'mine', clips: ['EmoteWork', 'EmoteWorkNoSheathe', 'Attack1H'], ts: [0, 0.25, 0.5, 0.75], pick: true },
   { label: 'gather', clips: ['KneelLoop', 'Loot', 'SpellKneelLoop', 'UseStandingLoop', 'EmoteUseStanding'], ts: [0, 0.25, 0.5, 0.75] },
   { label: 'craft', clips: ['EmoteWorkNoSheathe', 'EmoteWork', 'UseStandingLoop', 'EmoteUseStanding'], ts: [0, 0.25, 0.5, 0.75] },
+  // The water stretches of a walk (#301): the client's Swim clip, the hero's own weapons put away as the client sheathes them. Only a hero swims: NPC_ROWS leaves it out.
+  { label: 'swim', clips: ['Swim'], ts: [0, 0.25, 0.5, 0.75], away: true },
 ];
 /**
  * An NPC's rows: the hero layout (the game slices them alike), each pose falling back down a list to Stand, as a
@@ -536,7 +538,7 @@ const NPC_FALLBACKS: Record<string, string[]> = {
   gather: ['EmoteTalk', 'Stand'],
   craft: ['UseStandingLoop', 'AttackUnarmed', 'Stand'],
 };
-export const NPC_ROWS: Row[] = HERO_ROWS.map((r) => ({ ...r, clips: [...r.clips, ...(NPC_FALLBACKS[r.label] ?? []).filter((c) => !r.clips.includes(c))] }));
+export const NPC_ROWS: Row[] = HERO_ROWS.filter((r) => r.label !== 'swim').map((r) => ({ ...r, clips: [...r.clips, ...(NPC_FALLBACKS[r.label] ?? []).filter((c) => !r.clips.includes(c))] }));
 export const MONSTER_ROWS: Row[] = [
   // Every creature needs a sheet (the game throws on a missing one), and some models lack a clip: each row falls back
   // to the nearest one the model has, the standing pose last.
