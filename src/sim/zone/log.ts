@@ -100,9 +100,9 @@ export function logWork(g: Game): ZoneTask | null {
 }
 
 /** The ender's spots of a quest on the hero's continent (where it is handed in), none when the dump gives none. */
-export const enderSpots = (g: Game, def: QuestDef): Spot[] => placeSpots(g, def.at?.ender);
+export const enderSpots = (g: Game, def: QuestDef, own?: string): Spot[] => placeSpots(g, def.at?.ender, own);
 /** The giver's spots of a quest on the hero's continent (where it is offered). */
-export const giverSpots = (g: Game, def: QuestDef): Spot[] => placeSpots(g, def.at?.giver);
+export const giverSpots = (g: Game, def: QuestDef, own?: string): Spot[] => placeSpots(g, def.at?.giver, own);
 
 /**
  * Where a quest of the log is played next: its next line's spots (a kill, a loot, a gathering, a use, an escort, an exploration: the quest's own `goal.at`), or its

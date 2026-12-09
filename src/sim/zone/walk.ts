@@ -119,10 +119,21 @@ export function standAt(g: Game, at: Pt): void {
  * outing (a straight line of 6,000 yards through other zones is no road), so a quest line or a hand-in there is played where the hero stands, as one the dump
  * gives no spot for (issue #285, 2026-12-07; the capitals' errands wait for the travel of #282 and the paths of #286).
  */
-export function placeSpots(g: Game, places: readonly Place[] | undefined): Spot[] {
+export function placeSpots(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone): Spot[] {
   const out: Spot[] = [];
-  for (const p of places ?? []) if (p.zone === undefined ? p.map === undefined : p.zone === g.player.zone) out.push(...p.at);
+  for (const p of places ?? []) if (p.map === undefined && (p.zone ?? own) === g.player.zone) out.push(...p.at);
   return out;
+}
+
+/** The first place that is elsewhere (another zone, or a capital), only when none of the places is in the hero's zone: where an errand's trip goes (#298). */
+export function remotePlace(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone): { zone?: string; map?: number; at: Spot[] } | null {
+  if (placeSpots(g, places, own).length) return null;
+  for (const p of places ?? []) {
+    if (p.map !== undefined) return { map: p.map, at: p.at };
+    const zone = p.zone ?? own;
+    if (zone !== g.player.zone) return { zone, at: p.at };
+  }
+  return null;
 }
 
 /** The nearest of the spots from `p`: the yards to walk to its edge (a camp is entered, not walked to its middle), and where one stops. Null: no spots. */
@@ -315,7 +326,7 @@ export interface LegLeft {
   kind: WalkKind;
   yd: number;
   ms: number;
-  then?: 'handin' | 'vendor';
+  then?: 'handin' | 'vendor' | 'errand';
   vendor?: string;
   /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
   seg?: RouteSeg['kind'];
