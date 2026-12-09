@@ -19,6 +19,7 @@ export const transports: Validator = (ctx) => {
     const e = z.extent;
     if (isObj(e) && Array.isArray(e.box)) boxes.set(String(z.id), { map: e.map as number, box: e.box as number[] });
   }
+  if (boxes.size === 0) return err('transports', 'a world with no zone extent has no transports (their docks are positions)');
   const ids = new Set<string>();
   list.forEach((t, i) => {
     const at = `transports[${i}]`;

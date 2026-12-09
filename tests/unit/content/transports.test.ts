@@ -111,6 +111,13 @@ describe('the validation', () => {
     expect(validateContent(cloneContent())).toEqual([]);
   });
 
+  it('refuses transports in a world with no zone extent, and a dock in a zone the world lacks', () => {
+    const c = cloneContent();
+    for (const z of c.zones) delete z.extent;
+    expect(validateContent(c).join('\n')).toMatch(/no zone extent has no transports/);
+    expect(broken((t) => { t[0].docks[0].zone = 'zone:99999'; }).join('\n')).toMatch(/unknown zone "zone:99999"/);
+  });
+
   it('refuses a dock outside its zone, a bad order of times, a wrong crossing, a duplicate and a bad side', () => {
     expect(broken((t) => { t[0].docks[0].zone = 'zone:12'; })).toEqual(expect.arrayContaining([expect.stringMatching(/transports\[0\]\.docks\[0\]/)]));
     expect(broken((t) => { t[0].docks[1].arriveMs = 1; }).join('\n')).toMatch(/arrive0 < depart0 < arrive1/);
