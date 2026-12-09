@@ -10,6 +10,7 @@ import { islandEvidence } from './islands.ts';
 import { groundFile, groundPlacements, spawnHeights, townsEvidence, writeTowns } from './towns.ts';
 import { buildZone, SLOPE_LIMIT, type HandLink, type ZoneReport } from './build.ts';
 import { readLifts } from './lifts.ts';
+import { picture } from './picture.ts';
 import { zonePlaces } from './places.ts';
 import { MAPS, readTerrain, tileFile, tilesOf } from './terrain.ts';
 import { doodadTris, GROUND_DEG, isGroundDoodad, readDoodads, readDoodadWalkable, writeDoodadWalkable, type Doodad } from './doodads.ts';
@@ -27,6 +28,8 @@ import { isDeckPlacement, readPlacements, readWalkable, deckTris, writeWalkable,
  *   dry land) and the WMOs whose floors they stand on at their spawn's height (towns.ts), to local/walk-grid/towns.json. A WMO over a place whose floors were not fetched is
  *   listed; `--fetch` fetches them through wow.export (the bake's: do not run it while a bake runs); `--write` writes tools/walk-grids/ground-wmos.json, the placements
  *   the next build puts on the grid (the grid it reads is a build `--no-ground`, the one without those placements: `build --no-ground --out <file>`, then `towns --grid <file> --write`, then the real build).
+ * npm run walk-grids -- picture <zone> <x> <y> <yards> [--grid <file>] [--from x,y --to x,y] [--out <png>]
+ *   A picture of the grid's levels around a point (picture.ts), with the route between two points: local/walk-grid/screens/levels-<zone>-<x>-<y>.png.
  * npm run walk-grids -- build [--only zone:12,zone:1] [--slope 60] [--out <file>] [--no-doodads] [--no-ground]
  *   Each zone's grid (build.ts) from those tiles, the lifts of the CMaNGOS dump in local/cmangos/ and the hand links of tools/walk-grids/links.json, written as one
  *   gzipped file to src/assets/walk-grids.bin.gz (a managed path of the pictures' store: `npm run assets:push` sends it) and the report to local/import/walk-grids.json.
@@ -190,13 +193,14 @@ async function towns(): Promise<void> {
 }
 
 const deckCache = new Map<string, Tri[]>();
-const decksOf = (map: string): Tri[] => deckCache.get(map) ?? (deckCache.set(map, [...deckTris(TERRAIN, map, !flag('--no-ground')), ...(flag('--no-doodads') ? [] : doodadTris(TERRAIN, map))]), deckCache.get(map)!);
+const decksOf = (map: string): Tri[] => deckCache.get(map) ?? (deckCache.set(map, flag('--no-decks') ? [] : [...deckTris(TERRAIN, map, !flag('--no-ground')), ...(flag('--no-doodads') ? [] : doodadTris(TERRAIN, map))]), deckCache.get(map)!);
 
 async function build(): Promise<void> {
   const only = opt('--only')?.split(',');
   const slope = Number(opt('--slope') ?? SLOPE_LIMIT);
   const out = opt('--out') ?? (only ? null : OUT);
   const lifts = await readLifts(join(ROOT, 'local/cmangos'));
+  const heights = await spawnHeights(join(ROOT, 'local/cmangos'));
   const handFile = JSON.parse(readFileSync(join(ROOT, 'tools/walk-grids/links.json'), 'utf8')) as Record<string, HandLink[]>;
   const grids: WalkGrids = {};
   const reports: ZoneReport[] = [];
@@ -206,7 +210,9 @@ async function build(): Promise<void> {
     const terrain = readTerrain(TERRAIN, MAPS[z.extent.map], z.extent.box, decksOf(MAPS[z.extent.map]));
     const [xmin, ymin, xmax, ymax] = z.extent.box;
     const mine = lifts.filter((l) => l.map === z.extent!.map && [l.top, l.bottom].every((p) => p[0] >= xmin && p[0] <= xmax && p[1] >= ymin && p[1] <= ymax));
-    const { grid, report } = buildZone(z.id, terrain, zonePlaces(z), mine, handFile[z.id] ?? [], slope);
+    // A place's height is its spawn's in the dump (by the rounded x, y; the first when several stand there), for which floor of a cell it is on (#321).
+    const placed = zonePlaces(z).map((p) => ({ ...p, z: heights.get(`${z.extent!.map}:${Math.round(p.x)},${Math.round(p.y)}`)?.[0] }));
+    const { grid, report } = buildZone(z.id, terrain, placed, mine, handFile[z.id] ?? [], slope);
     grids[z.id] = grid;
     reports.push(report);
     const p = report.places;
@@ -221,7 +227,11 @@ async function build(): Promise<void> {
   console.log(`${out}: ${(bytes.length / 1048576).toFixed(2)} MiB, ${Object.keys(grids).length} zones; the report is ${report}`);
 }
 
-if (cmd === 'export') await exportTiles();
+if (cmd === 'picture') {
+  const [zone, x, y, yards] = args;
+  const pt = (s?: string): [number, number] | undefined => (s ? (s.split(',').map(Number) as [number, number]) : undefined);
+  picture({ gridFile: opt('--grid') ?? OUT, zone, x: Number(x), y: Number(y), yards: Number(yards), out: opt('--out') ?? join(ROOT, 'local/walk-grid/screens', `levels-${zone.replace(':', '')}-${x}-${y}.png`), from: pt(opt('--from')), to: pt(opt('--to')) });
+} else if (cmd === 'export') await exportTiles();
 else if (cmd === 'build') await build();
 else if (cmd === 'towns') await towns();
 else if (cmd === 'islands') {

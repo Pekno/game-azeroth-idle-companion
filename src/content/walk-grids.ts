@@ -3,14 +3,18 @@ import type { WalkGrid, WalkGrids, WalkLink } from './types/walk.ts';
 /*
  * The walk grids' file (`src/assets/walk-grids.bin.gz`, gzip of this layout, little-endian), pure bytes in and out: the tool writes it (tools/walk-grids), the
  * boot and the tests read it (`parseWalkGrids`, after the gunzip each side has). Layout: magic u32, zone count u32, then per zone: id length u8 and the id, rows u32,
- * cols u32, x0 f64, y0 f64, link count u32, the links (a u32, b u32, ms u32, kind u8), the planes' byte length u32, the pass plane, the water plane.
+ * cols u32, x0 f64, y0 f64, link count u32, the links (a u32, b u32, ms u32, kind u8), the planes' byte length u32, the pass plane, the water plane, then the levels
+ * (issue #321): the number of floor layers u8 (0: none), their planes, the step count u32 and the steps (node u32, mask u8), the preference count u32 and the preferences (cell u32, layer u8).
  */
 
 /** The terrain's own vertex spacing: a map tile is 533.3333 yards of 128 cells (the ADT's 8 × 16 chunks), so a cell is 4.1667 yards. */
 export const WALK_TILE = 533.3333333;
 export const WALK_CELL = WALK_TILE / 128;
 
-const MAGIC = 0x31524757; // 'WGR1'
+const MAGIC = 0x32524757; // 'WGR2'
+/** The eight neighbours a step mask's bits stand for (issue #321): [row, column] offsets. */
+export const STEP_DIRS: ReadonlyArray<readonly [number, number]> = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+
 const KINDS: WalkLink['kind'][] = ['lift', 'hand', 'auto'];
 
 /** A plane's bit. */
@@ -28,7 +32,7 @@ export function encodeWalkGrids(grids: WalkGrids): Uint8Array {
   let size = 8;
   for (const id of ids) {
     const g = grids[id];
-    size += 1 + id.length + 4 + 4 + 8 + 8 + 4 + g.links.length * 13 + 4 + g.pass.length + g.water.length;
+    size += 1 + id.length + 4 + 4 + 8 + 8 + 4 + g.links.length * 13 + 4 + g.pass.length + g.water.length + 1 + (g.floors?.length ?? 0) * g.pass.length + 4 + (g.steps?.length ?? 0) * 5 + 4 + (g.prefs?.length ?? 0) * 5;
   }
   const out = new Uint8Array(size);
   const v = new DataView(out.buffer);
@@ -60,6 +64,25 @@ export function encodeWalkGrids(grids: WalkGrids): Uint8Array {
     p += g.pass.length;
     out.set(g.water, p);
     p += g.water.length;
+    out[p++] = g.floors?.length ?? 0;
+    for (const plane of g.floors ?? []) {
+      out.set(plane, p);
+      p += plane.length;
+    }
+    v.setUint32(p, g.steps?.length ?? 0, true);
+    p += 4;
+    for (const s of g.steps ?? []) {
+      v.setUint32(p, s.node, true);
+      out[p + 4] = s.mask;
+      p += 5;
+    }
+    v.setUint32(p, g.prefs?.length ?? 0, true);
+    p += 4;
+    for (const q of g.prefs ?? []) {
+      v.setUint32(p, q.cell, true);
+      out[p + 4] = q.layer;
+      p += 5;
+    }
   }
   return out;
 }
@@ -91,6 +114,28 @@ export function parseWalkGrids(bytes: Uint8Array): WalkGrids {
     if (len !== (rows * cols + 7) >> 3) throw new Error(`walk-grids: ${id}: a plane of ${len} bytes for ${rows} × ${cols} cells`);
     const g: WalkGrid = { rows, cols, x0, y0, pass: bytes.slice(p, p + len), water: bytes.slice(p + len, p + 2 * len), links };
     p += 2 * len;
+    const layers = bytes[p++];
+    if (layers) {
+      g.floors = [];
+      for (let i = 0; i < layers; i++) {
+        g.floors.push(bytes.slice(p, p + len));
+        p += len;
+      }
+    }
+    const ns = v.getUint32(p, true);
+    p += 4;
+    if (ns) g.steps = [];
+    for (let i = 0; i < ns; i++) {
+      g.steps!.push({ node: v.getUint32(p, true), mask: bytes[p + 4] });
+      p += 5;
+    }
+    const nq = v.getUint32(p, true);
+    p += 4;
+    if (nq) g.prefs = [];
+    for (let i = 0; i < nq; i++) {
+      g.prefs!.push({ cell: v.getUint32(p, true), layer: bytes[p + 4] });
+      p += 5;
+    }
     out[id] = g;
   }
   if (p !== bytes.length) throw new Error('walk-grids: trailing bytes');

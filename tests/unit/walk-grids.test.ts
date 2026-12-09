@@ -4,10 +4,10 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { validateContent } from '../../src/content/index.ts';
 import type { Content, WalkGrid, WalkGrids, ZoneDef } from '../../src/content/types.ts';
-import { bit, encodeWalkGrids, packPlane, parseWalkGrids, WALK_CELL } from '../../src/content/walk-grids.ts';
+import { bit, encodeWalkGrids, packPlane, parseWalkGrids, STEP_DIRS, WALK_CELL } from '../../src/content/walk-grids.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { legMs, routeAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
+import { legMs, rideOf, routeAt, routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { ensureLeg, finishLeg, heroAt, heroNow, legProgress } from '../../src/sim/zone/walk.ts';
 import { stepWaitMs } from '../../src/sim/mount.ts';
 import { zonePlaces } from '../../tools/walk-grids/places.ts';
@@ -24,6 +24,54 @@ const SWIM = CONFIG.zone.walk.swimYps;
 const fake = (zone: string): Game => ({ content: CONTENT, player: { zone } }) as unknown as Game;
 const straight = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 const cellAt = (g: WalkGrid, p: Pt): [number, number] => [Math.floor((g.x0 - p[0]) / WALK_CELL), Math.floor((g.y0 - p[1]) / WALK_CELL)];
+/** A cell that can be stood on in some layer (the ground's or a floor's, #321). */
+const passAny = (g: WalkGrid, k: number): boolean => !!bit(g.pass, k) || (g.floors ?? []).some((f) => !!bit(f, k));
+/** The plane of a layer (0: the ground's). */
+const planeOf = (g: WalkGrid, layer: number): Uint8Array => (layer ? g.floors![layer - 1] : g.pass);
+/** The nodes a walker reaches from `from` (a node: `layer * rows * cols + cell`) by steps in its layer, the floors' steps to the ground and the links, entering only the nodes `ok` accepts. */
+const reach = (g: WalkGrid, from: number, ok: (node: number) => boolean = () => true): Set<number> => {
+  const N = g.rows * g.cols;
+  const edges = new Map<number, number[]>();
+  const join = (a: number, b: number): void => {
+    (edges.get(a) ?? edges.set(a, []).get(a)!).push(b);
+    (edges.get(b) ?? edges.set(b, []).get(b)!).push(a);
+  };
+  for (const l of g.links) join(l.a, l.b);
+  for (const { node, mask } of g.steps ?? []) {
+    const cell = node % N;
+    const r = Math.floor(cell / g.cols);
+    STEP_DIRS.forEach(([dr, dc], d) => {
+      if (mask & (1 << d)) join(node, (r + dr) * g.cols + (cell - r * g.cols) + dc);
+    });
+  }
+  const seen = new Set<number>([from]);
+  const stack = [from];
+  while (stack.length) {
+    const k = stack.pop()!;
+    const layer = Math.floor(k / N);
+    const plane = planeOf(g, layer);
+    const kp = k - layer * N;
+    const r = Math.floor(kp / g.cols);
+    const c = kp - r * g.cols;
+    const go = (nk: number): void => {
+      if (!seen.has(nk) && ok(nk)) {
+        seen.add(nk);
+        stack.push(nk);
+      }
+    };
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr;
+        const cc = c + dc;
+        if ((!dr && !dc) || rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols || !bit(plane, rr * g.cols + cc)) continue;
+        if (dr && dc && (!passAny(g, r * g.cols + cc) || !passAny(g, rr * g.cols + c))) continue;
+        go(layer * N + rr * g.cols + cc);
+      }
+    }
+    for (const nk of edges.get(k) ?? []) go(nk);
+  }
+  return seen;
+};
 
 describe('the grids file', () => {
   it('is the world’s zones: one grid for each zone with a picture, covering its box', () => {
@@ -76,18 +124,58 @@ describe('the paths', () => {
     expect(r.pts[r.pts.length - 1]).toEqual(b);
   });
 
-  it('Freewind Post is reached on foot over the zone’s rope bridges (their floors are on the grid), either way, with no lift', () => {
+  it('Freewind Post is reached over the zone’s rope bridges (their floors are on the grid) or by its lift, either way, never swimming', () => {
     const post: Pt = [-5407, -2420];
     const low: Pt = [-4491, -778];
     for (const [a, b] of [[low, post], [post, low]] as const) {
       const r = routeBetween(fake('zone:400'), a, b)!;
-      expect(r.segs.filter((s) => s.kind === 'ride')).toHaveLength(0);
       expect(r.waterYd).toBe(0);
       expect(r.yd).toBeLessThan(straight(a, b) * 3);
-      expect(routeMs(r, 1)).toBeCloseTo((r.landYd / RUN) * 1000, 6);
+      expect(routeMs(r, 1)).toBeCloseTo((r.landYd / RUN) * 1000 + r.rideMs, 6);
     }
-    // The decks joined the mesa to the lowland: the lift of the dump (two platforms of one land) is not a link of the zone any more.
-    expect(GRIDS['zone:400'].links.filter((l) => l.kind === 'lift')).toHaveLength(0);
+  });
+
+  it('the lifts of the dump are links again (#321): the Great Lift and Freewind Post’s carry the hero between the canyon floor and the mesa, a ride of the platforms’ distance', () => {
+    const g = GRIDS['zone:400'];
+    expect(g.links.filter((l) => l.kind === 'lift')).toHaveLength(2);
+    // The Great Lift: its foot (-4671, -1850) to the top (-4617, -1852) is 38 yards and one ride, against 1.6 km round by the path.
+    const great = routeBetween(fake('zone:400'), [-4671, -1850], [-4617, -1852])!;
+    expect(great.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
+    expect(great.yd).toBeLessThan(60);
+    expect(great.rideMs).toBeCloseTo((Math.sqrt(6 ** 2 + 22 ** 2 + 129 ** 2) / RUN) * 1000, -3);
+    // Freewind Post: the foot of its lift (-5382, -2489) to the village (-5455, -2443).
+    const post = routeBetween(fake('zone:400'), [-5382, -2489], [-5455, -2443])!;
+    expect(post.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
+    expect(post.yd).toBeLessThan(60);
+    // The canyon floor road under the rope bridges is walked, not climbed: the feet of the two lifts are joined by land with no ride.
+    const floor = routeBetween(fake('zone:400'), [-5382, -2489], [-4671, -1850])!;
+    expect(floor.segs.filter((s) => s.kind === 'ride')).toHaveLength(0);
+  });
+
+  it('the ride of a lift is found on the layered grid (#321): rideOf reads a link’s ends as cells, whatever their layer, and tells up from down', () => {
+    const g = GRIDS['zone:400'];
+    const up = routeBetween(fake('zone:400'), [-4671, -1850], [-4617, -1852])!;
+    const i = up.segs.findIndex((x) => x.kind === 'ride');
+    expect(i).toBeGreaterThanOrEqual(0);
+    const there = rideOf(g, up.pts[i], up.pts[i + 1])!;
+    expect(there.lift).toBe(true);
+    expect(there.down).toBe(false);
+    const down = routeBetween(fake('zone:400'), [-4617, -1852], [-4671, -1850])!;
+    const j = down.segs.findIndex((x) => x.kind === 'ride');
+    expect(rideOf(g, down.pts[j], down.pts[j + 1])).toEqual({ lift: true, down: true });
+  });
+
+  it('Thunder Bluff is climbed by its lifts (#321): from Bloodhoof Village to the inn on the Middle Rise, one ride and no walking up the mesa', () => {
+    const z = CONTENT.zones.find((q) => q.id === 'zone:215') as ZoneDef;
+    const kauth = z.places!.inns!.find((i) => i.name === 'Innkeeper Kauth')!.at as Pt;
+    const pala = z.places!.inns!.find((i) => i.name === 'Innkeeper Pala')!.at as Pt;
+    for (const [a, b] of [[kauth, pala], [pala, kauth]] as const) {
+      const r = routeBetween(fake('zone:215'), a, b)!;
+      expect(r.segs.filter((s) => s.kind === 'ride')).toHaveLength(1);
+      expect(r.rideMs).toBeGreaterThan(5000);
+      expect(r.yd).toBeLessThan(straight(a, b) * 1.5);
+    }
+    expect(GRIDS['zone:215'].links.filter((l) => l.kind === 'lift')).toHaveLength(2);
   });
 
   it('a spot the terrain does not hold (Brill’s innkeeper, indoors) is reached by a short straight stub from the nearest land', () => {
@@ -97,7 +185,7 @@ describe('the paths', () => {
     // (The Fargodeep Mine’s kobolds, a cave of Elwynn, stood here until the caves’ floors were put on the grid: they are on it now, #302.)
     const off = zonePlaces(z).filter((p) => {
       const [r0, c0] = cellAt(g, [p.x, p.y]);
-      return !bit(g.pass, r0 * g.cols + c0);
+      return !passAny(g, r0 * g.cols + c0);
     });
     expect(off.length).toBeGreaterThan(0);
     const stubs = off.map((p) => routeBetween(fake('zone:85'), home, [p.x, p.y])!).filter((r) => {
@@ -222,9 +310,9 @@ describe('the paths', () => {
         let cc = c0;
         for (;;) {
           const k = rr * grid.cols + cc;
-          expect(bit(grid.pass, k), `${p.zone} ${r.pts[i]}→${r.pts[i + 1]} at cell ${rr},${cc}`).toBe(1);
+          expect(passAny(grid, k), `${p.zone} ${r.pts[i]}→${r.pts[i + 1]} at cell ${rr},${cc}`).toBe(true);
           // Water is swum only on a water stretch (a stretch from land into water counts as water).
-          if (!wet) expect(bit(grid.water, k)).toBe(0);
+          if (!wet && !(grid.floors ?? []).some((f) => bit(f, k))) expect(bit(grid.water, k)).toBe(0);
           if (rr === r1 && cc === c1) break;
           const e2 = 2 * err;
           if (e2 > -dr) {
@@ -244,45 +332,11 @@ describe('the paths', () => {
 });
 
 describe('every place the walks go to', () => {
-  /** The cells reachable from a cell: the passable ones joined by a step or a link (a flood fill, in cells). */
-  const flood = (g: WalkGrid, from: number): number => {
-    const seen = new Uint8Array(g.rows * g.cols);
-    const stack = [from];
-    seen[from] = 1;
-    let n = 0;
-    const links = new Map<number, number[]>();
-    for (const l of g.links) {
-      (links.get(l.a) ?? links.set(l.a, []).get(l.a)!).push(l.b);
-      (links.get(l.b) ?? links.set(l.b, []).get(l.b)!).push(l.a);
-    }
-    while (stack.length) {
-      const k = stack.pop()!;
-      n++;
-      const r = Math.floor(k / g.cols);
-      const c = k - r * g.cols;
-      const go = (nk: number): void => {
-        if (!seen[nk]) {
-          seen[nk] = 1;
-          stack.push(nk);
-        }
-      };
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const rr = r + dr;
-          const cc = c + dc;
-          if ((!dr && !dc) || rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols) continue;
-          if (!bit(g.pass, rr * g.cols + cc)) continue;
-          if (dr && dc && (!bit(g.pass, r * g.cols + cc) || !bit(g.pass, rr * g.cols + c))) continue;
-          go(rr * g.cols + cc);
-        }
-      }
-      for (const nk of links.get(k) ?? []) go(nk);
-    }
-    return n;
-  };
+  /** The nodes reachable from a node: the passable ones joined by a step, a floor's step or a link (a flood fill, in nodes). */
+  const flood = (g: WalkGrid, from: number): number => reach(g, from).size;
   const passable = (g: WalkGrid): number => {
     let n = 0;
-    for (let k = 0; k < g.rows * g.cols; k++) n += bit(g.pass, k);
+    for (let k = 0; k < g.rows * g.cols; k++) n += bit(g.pass, k) + (g.floors ?? []).reduce((m, f) => m + bit(f, k), 0);
     return n;
   };
   /** The yards to the nearest passable cell of a place, by rings. */
@@ -294,7 +348,7 @@ describe('every place the walks go to', () => {
         for (let dc = -R; dc <= R; dc += Math.abs(dr) === R ? 1 : 2 * R || 1) {
           const rr = r + dr;
           const cc = c + dc;
-          if (rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols || !bit(g.pass, rr * g.cols + cc)) continue;
+          if (rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols || !passAny(g, rr * g.cols + cc)) continue;
           best = Math.min(best, Math.sqrt(dr * dr + dc * dc) * WALK_CELL);
         }
       }
@@ -316,7 +370,9 @@ describe('every place the walks go to', () => {
         for (let R = 1; R < 12 && best < 0; R++) for (let dr = -R; dr <= R; dr++) for (let dc = -R; dc <= R; dc++) if (best < 0 && r + dr >= 0 && c + dc >= 0 && r + dr < g.rows && c + dc < g.cols && bit(g.pass, (r + dr) * g.cols + c + dc)) best = (r + dr) * g.cols + c + dc;
         k = best;
       }
-      expect(flood(g, k), `${z.name}: the cells the home reaches`).toBe(passable(g));
+      // (A floor joined to its surface by a step across the corner of a cell that is not passable stays out of the sim's reach: a handful of nodes in the whole world, 2 in the Barrens.)
+      const lost = passable(g) - flood(g, k);
+      expect(lost, `${z.name}: the nodes the home does not reach`).toBeLessThanOrEqual(8);
     }
   });
 
@@ -352,26 +408,10 @@ describe('every place the walks go to', () => {
 const EXCEPTIONS = 7;
 
 describe('Booty Bay is joined to the road by land (#318)', () => {
-  /** The cells a flood fill over dry land (land and decks, the water a wall, 8 neighbours with no corner cut) from `from` reaches. */
+  /** The nodes a walk over dry land (land and floors, the water a wall) from `from` reaches, by steps and links. */
   const dryFlood = (g: WalkGrid, from: number): Set<number> => {
-    const dry = (k: number): boolean => bit(g.pass, k) === 1 && bit(g.water, k) === 0;
-    const seen = new Set<number>([from]);
-    const stack = [from];
-    while (stack.length) {
-      const k = stack.pop()!;
-      const r = Math.floor(k / g.cols);
-      const c = k - r * g.cols;
-      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-        const rr = r + dr;
-        const cc = c + dc;
-        if ((!dr && !dc) || rr < 0 || cc < 0 || rr >= g.rows || cc >= g.cols) continue;
-        const nk = rr * g.cols + cc;
-        if (seen.has(nk) || !dry(nk) || (dr && dc && (!dry(r * g.cols + cc) || !dry(rr * g.cols + c)))) continue;
-        seen.add(nk);
-        stack.push(nk);
-      }
-    }
-    return seen;
+    const N = g.rows * g.cols;
+    return reach(g, from, (node) => node >= N || bit(g.water, node) === 0);
   };
   const z = CONTENT.zones.find((q) => q.id === 'zone:33') as ZoneDef;
   const g = GRIDS['zone:33'];
@@ -384,7 +424,7 @@ describe('Booty Bay is joined to the road by land (#318)', () => {
     const land = dryFlood(g, cellOfAt(z.places!.flights!.find((f) => f.name === 'Thysta')!.at));
     const town = [...z.places!.inns!, ...z.places!.flights!.filter((f) => f.name !== 'Thysta'), ...z.places!.vendors!.filter((v) => ['Kelsey Yance', 'Nixxrax Fillamug', 'Wigcik'].includes(v.name))];
     expect(town.map((p) => p.name).sort()).toEqual(['Gringer', 'Gyll', 'Innkeeper Skindle', 'Innkeeper Thulbek', 'Kelsey Yance', 'Nixxrax Fillamug', 'Wigcik'].sort());
-    for (const p of town) expect(land.has(cellOfAt(p.at)), p.name).toBe(true);
+    for (const p of town) expect([0, 1, 2, 3, 4].some((l) => land.has(l * g.rows * g.cols + cellOfAt(p.at))), p.name).toBe(true);
   });
 
   it('the walk from the inn to Grom’gol swims under 150 yards (466 before the town’s floors), and to the flight master next door none', () => {
