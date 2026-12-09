@@ -49,6 +49,14 @@ export interface Island {
   yards: number;
 }
 
+/** A component of dry land (land cells and decks, water a wall) that is not the zone's main dry land and holds a place. */
+export interface LandPocket {
+  cells: number;
+  places: number;
+  example: string;
+  spots: Array<{ kind: Place['kind']; what: string; x: number; y: number }>;
+}
+
 export interface ZoneReport {
   id: string;
   rows: number;
@@ -65,8 +73,10 @@ export interface ZoneReport {
   lifts: number;
   hand: number;
   islands: Island[];
-  /** Places on a passable cell of the main land / within 25 yards of one / farther (a stub of the real distance walks the rest). */
-  places: { total: number; onMain: number; within25: number; far: number; farthest: number };
+  /** Places on a passable cell of the main land / within 25 yards of one / farther (a stub of the real distance walks the rest); `wet`: of the first, those on a swum (water) cell. */
+  places: { total: number; onMain: number; within25: number; far: number; farthest: number; wet: number };
+  /** The pieces of dry land the main land's dry land does not reach (counting water as a wall, the way a walker does) that hold a place: the sign of a town or a building the grid lacks (#318). Those that are an island joined by a link are here too. */
+  landPockets: LandPocket[];
   /** The quest places alone, the same three. */
   quests: { total: number; onMain: number; within25: number; far: number };
 }
@@ -220,12 +230,13 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
   nHand = live.filter((l) => l.kind === 'hand').length;
 
   // Where the places stand, now: on a passable cell, within 25 yards of one, or farther.
-  const rep = { total: 0, onMain: 0, within25: 0, far: 0, farthest: 0 };
+  const rep = { total: 0, onMain: 0, within25: 0, far: 0, farthest: 0, wet: 0 };
   const quest = { total: 0, onMain: 0, within25: 0, far: 0 };
   const maxFar = Math.max(f.rows, f.cols);
   for (const { p } of placeAt) {
     const [r, c] = cellOf(f, p.x, p.y);
     const on = inside(f, r, c) && pass[r * f.cols + c] === 1;
+    if (on && water[r * f.cols + c]) rep.wet++;
     const near = on ? null : nearestCell(f, (k) => pass[k] === 1, r, c, NEAR_CELLS);
     const far = on || near ? null : nearestCell(f, (k) => pass[k] === 1, r, c, maxFar);
     const key = on ? 'onMain' : near ? 'within25' : 'far';
@@ -237,6 +248,21 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
       quest[key]++;
     }
   }
+  // The dry land's components (water a wall), counted apart from the passable ones: an inn's surroundings joined to the road by water only are one of them (#318).
+  const dry = new Uint8Array(n);
+  for (let k = 0; k < n; k++) dry[k] = pass[k] && !water[k] ? 1 : 0;
+  const dryLand = components(f, dry);
+  const dryVotes = new Map<number, Place[]>();
+  for (const { p } of placeAt) {
+    const [r, c] = cellOf(f, p.x, p.y);
+    const near = nearestCell(f, (k) => !!dryLand.lab[k], r, c, NEAR_CELLS);
+    if (near) (dryVotes.get(dryLand.lab[near.k]) ?? dryVotes.set(dryLand.lab[near.k], []).get(dryLand.lab[near.k])!).push(p);
+  }
+  const dryMain = [...dryVotes.entries()].sort((a, b) => b[1].length - a[1].length || a[0] - b[0])[0]?.[0] ?? 0;
+  const landPockets: LandPocket[] = [...dryVotes.entries()]
+    .filter(([l]) => l !== dryMain)
+    .sort((a, b) => b[1].length - a[1].length || a[0] - b[0])
+    .map(([l, what]) => ({ cells: dryLand.sizes[l], places: what.length, example: what[0].what, spots: what.slice(0, 10).map((q) => ({ kind: q.kind, what: q.what, x: Math.round(q.x), y: Math.round(q.y) })) }));
   const grid: WalkGrid = { rows: f.rows, cols: f.cols, x0: f.x0, y0: f.y0, pass: packPlane(pass), water: packPlane(water), links: live };
-  return { grid, report: { id, rows: f.rows, cols: f.cols, tiles: t.tiles, missingTiles: t.missing, passable: kept, water: wet, fatigue: t.fatigue.reduce((n, v, k) => n + (v && t.cls[k] === WATER ? 1 : 0), 0), decked, dropped: { pockets, cells: pocketCells }, lifts: nLifts, hand: nHand, islands, places: rep, quests: quest } };
+  return { grid, report: { id, rows: f.rows, cols: f.cols, tiles: t.tiles, missingTiles: t.missing, passable: kept, water: wet, fatigue: t.fatigue.reduce((n, v, k) => n + (v && t.cls[k] === WATER ? 1 : 0), 0), decked, dropped: { pockets, cells: pocketCells }, lifts: nLifts, hand: nHand, islands, places: rep, landPockets, quests: quest } };
 }

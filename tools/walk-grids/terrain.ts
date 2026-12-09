@@ -56,6 +56,8 @@ export interface Terrain {
   triMin: Float32Array;
   /** The cell's average ground height. */
   height: Float32Array;
+  /** Where a walker stands: the ground's height, or the liquid's level on a wet cell (the evidence of what a floor is on, #318). */
+  surface: Float32Array;
   tiles: number;
   missing: number;
 }
@@ -195,7 +197,7 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
   const c1 = Math.min(cols - 1, Math.floor((gy0 - ymin) / WALK_CELL - 0.5));
   const R = r1 - r0 + 1;
   const C = c1 - c0 + 1;
-  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), height: new Float32Array(R * C), tiles: 0, missing: 0 };
+  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), height: new Float32Array(R * C), surface: new Float32Array(R * C), tiles: 0, missing: 0 };
   const lim = (SWIM_DEPTH);
   for (let X = X0; X <= X1; X++) {
     for (let Y = Y0; Y <= Y1; Y++) {
@@ -215,6 +217,7 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
           }
           if (tile.hole[r * 128 + c]) {
             out.cls[k] = BLOCKED;
+            out.surface[k] = (tile.H[v] + tile.H[v + 1] + tile.H[v + V] + tile.H[v + V + 1]) / 4;
             continue;
           }
           const a = tile.H[v];
@@ -247,10 +250,12 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
           out.triMin[k] = tMin;
           const ground = (a + b + d + e) / 4;
           out.height[k] = ground;
+          out.surface[k] = ground;
           const lq = tile.liq[r * 128 + c];
           // Liquid types of the ADT: 3 magma, 4 slime (blocked), the others water.
           if (lq > -1e8 && lq - ground > lim) {
             out.cls[k] = tile.liqType[r * 128 + c] === 3 || tile.liqType[r * 128 + c] === 4 ? BLOCKED : WATER;
+            out.surface[k] = lq;
             if (tile.open[r * 128 + c]) out.fatigue[k] = FATIGUE;
           }
           else out.cls[k] = LAND;

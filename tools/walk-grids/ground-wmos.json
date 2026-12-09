@@ -1,0 +1,82 @@
+{
+  "10047": {
+    "file": "world/wmo/azeroth/buildings/stormwind/stormwind.wmo",
+    "why": "10 places of Elwynn Forest stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (11 pocket); e.g. Shipment to Stormwind (ender, Elwynn Forest, -8858, 625, pocket)"
+  },
+  "23937": {
+    "file": "world/wmo/kalimdor/collidabledoodads/darkshore/wreckedelvendestroyer/elvendestroyerwreckfront.wmo",
+    "why": "1 places of Westfall stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Captain Sander's Hidden Treasure (giver, Westfall, -10531, 2125, water)"
+  },
+  "118213": {
+    "file": "world/wmo/azeroth/buildings/stranglethorn_bootybay/bootybay.wmo",
+    "why": "44 places of Stranglethorn Vale stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (7 pocket, 60 water, 5 blocked); e.g. Supply and Demand (giver, Stranglethorn Vale, -14470, 415, pocket)"
+  },
+  "123909": {
+    "file": "world/wmo/azeroth/buildings/duskwood_barracks/duskwood_barracks.wmo",
+    "why": "4 places of Silverpine Forest stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (4 pocket); e.g. Resting in Pieces (giver, Silverpine Forest, 996, 704, pocket)"
+  },
+  "153873": {
+    "file": "world/wmo/azeroth/buildings/duskwoodabandoned_humantwostory/duskwoodabandoned_humantwostory.wmo",
+    "why": "1 places of Silverpine Forest stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 pocket); e.g. Resting in Pieces (giver, Silverpine Forest, 959, 605, pocket)"
+  },
+  "158740": {
+    "file": "world/wmo/khazmodan/buildings/anvilmar/anvilmar.wmo",
+    "why": "1 places of Dun Morogh stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (2 blocked); e.g. A Refugee's Quandary (giver, Dun Morogh, -6098, 396, blocked)"
+  },
+  "170212": {
+    "file": "world/wmo/kalimdor/buildings/nightelfhunterslodge/nightelfhunterslodge.wmo",
+    "why": "1 places of The Hinterlands stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Rin'ji is Trapped! (giver, The Hinterlands, 263, -2758, water)"
+  },
+  "171705": {
+    "file": "world/wmo/khazmodan/collidable doodads/lochmodan/dwarvendam/dwarvendam01.wmo",
+    "why": "1 places of Loch Modan stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (8 water); e.g. A Dark Threat Looms (giver, Loch Modan, -4738, -3264, water)"
+  },
+  "291957": {
+    "file": "world/wmo/kalimdor/buildings/nightelf2story/dsnightelf2story.wmo",
+    "why": "13 places of Feralas stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (15 pocket); e.g. The Missing Courier (ender, Feralas, -4458, 3227, pocket)"
+  },
+  "291958": {
+    "file": "world/wmo/kalimdor/buildings/nightelfinn/dsnightelfinn.wmo",
+    "why": "3 places of Feralas stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (4 pocket); e.g. Innkeeper Shyria (inns, Feralas, -4382, 3289, pocket)"
+  },
+  "291959": {
+    "file": "world/wmo/kalimdor/buildings/nightelfhunterslodge/dsnightelfhunterslodge.wmo",
+    "why": "11 places of Feralas stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (14 pocket); e.g. The Ruins of Solarsal (giver, Feralas, -4506, 3337, pocket)"
+  },
+  "291960": {
+    "file": "world/wmo/kalimdor/buildings/nightelfdruidtower/dsnightelfdruidtower.wmo",
+    "why": "2 places of Feralas stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (2 pocket); e.g. The Knife Revealed (ender, Feralas, -4396, 3187, pocket)"
+  },
+  "292314": {
+    "file": "world/wmo/kalimdor/buildings/nightelfhunterslodge/dsnightelfhunterslodge.wmo",
+    "why": "5 places of Darkshore stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (7 water); e.g. Bashal'Aran (giver, Darkshore, 6581, 492, water)"
+  },
+  "298611": {
+    "file": "world/wmo/kalimdor/buildings/classicalelfruins/azrclassicalelfruin09.wmo",
+    "why": "1 places of Azshara stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (4 pocket); e.g. The Name of the Beast (ender, Azshara, 3895, -7188, pocket)"
+  },
+  "324818": {
+    "file": "world/wmo/dungeon/md_shipwreck/shipwreck_b.wmo",
+    "why": "1 places of Westfall stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Captain Sander's Hidden Treasure (giver, Westfall, -9791, 1827, water)"
+  },
+  "494999": {
+    "file": "world/wmo/azeroth/buildings/stranglethorn_bootybay/ratchet_dock.wmo",
+    "why": "1 places of Desolace stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Thalon (flights, Desolace, -1770, 3262, water)"
+  },
+  "552250": {
+    "file": "world/wmo/dungeon/md_pirateship/pirateship_plank.wmo",
+    "why": "1 places of Stranglethorn Vale stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Cortello's Riddle (giver, Stranglethorn Vale, -14942, 351, water)"
+  },
+  "552251": {
+    "file": "world/wmo/dungeon/md_pirateship/pirateship_plank.wmo",
+    "why": "1 places of Stranglethorn Vale stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Cortello's Riddle (giver, Stranglethorn Vale, -15005, 264, water)"
+  },
+  "552256": {
+    "file": "world/wmo/dungeon/md_pirateship/pirateship_plank.wmo",
+    "why": "1 places of Stranglethorn Vale stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (1 water); e.g. Cortello's Riddle (giver, Stranglethorn Vale, -14920, 83, water)"
+  },
+  "594004": {
+    "file": "world/wmo/azeroth/buildings/stranglethorn_bootybay/ratchet_dock.wmo",
+    "why": "3 places of The Hinterlands stand on its floor at their spawn's height (z within 3 yards) while the grid had them off the road's dry land (5 water); e.g. Snapjaws, Mon! (giver, The Hinterlands, -626, -4668, water)"
+  }
+}
