@@ -114,5 +114,4 @@ The sim reads them in `docs/sim/outing.md`, « Where a new hero starts ».
 ## What the sim reads (issue #285)
 
 The walks between the spots are straight lines (`docs/sim/outing.md`, « The real walks »): the dump gives no path, and the roads and the terrain are issue #286.
-A place in another zone (`Place.zone`) or in a capital outside every zone (`Place.map`) is not walked to: crossing a zone is the flight's (a 6,000-yard straight line through other zones is no road), so a quest line or a hand-in there is played where the hero stands, like a quest the dump gives no spot (37 quests, 26 objectives).
-The capitals' errands wait for the travel of #282 and the paths of #286.
+A place in another zone (`Place.zone`) or in a capital outside every zone (`Place.map`) is not walked to in a straight line (a 6,000-yard line through other zones is no road): the sim prices it as a trip (flight master, flight, walk to the NPC and back; `docs/sim/outing.md`, issue #298). The capitals have no grid: their walk is a flat distance. A quest the dump gives no spot (37 quests, 26 objectives) is still played where the hero stands.
