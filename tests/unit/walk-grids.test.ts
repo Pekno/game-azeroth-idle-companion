@@ -36,7 +36,8 @@ describe('the grids file', () => {
 
   it('is a gzip of the layout parseWalkGrids reads, and the layout round-trips', () => {
     const raw = new Uint8Array(gunzipSync(readFileSync('src/assets/walk-grids.bin.gz')));
-    expect(encodeWalkGrids(parseWalkGrids(raw))).toEqual(raw);
+    // Compared as buffers: a deep `toEqual` over 8 MB of bytes took 25 s on a CI runner and timed out.
+    expect(Buffer.from(encodeWalkGrids(parseWalkGrids(raw))).equals(Buffer.from(raw))).toBe(true);
     const small: WalkGrids = { 'zone:1': { rows: 3, cols: 5, x0: 100.5, y0: -20, pass: packPlane(Uint8Array.from({ length: 15 }, (_, i) => (i % 3 ? 1 : 0))), water: packPlane(new Uint8Array(15)), links: [{ a: 1, b: 2, ms: 1234, kind: 'lift' }] } };
     expect(parseWalkGrids(encodeWalkGrids(small))).toEqual(small);
     expect(() => parseWalkGrids(new Uint8Array(12))).toThrow(/bad magic/);
