@@ -90,6 +90,38 @@ for (const w of [1152, 1512]) {
   });
 }
 
+// The grey « ? » (issue #314): a quest held and not finished wears it at its ender on the minimap and the world map, with « Quête en cours » on its tooltip
+// and « n en cours » in the legend. Looked at in `walk-views-incomplete-<w>.png` (minimap) and `walk-views-incomplete-map-<w>.png` (world map).
+for (const w of [1152, 1512]) {
+  test(`the grey « ? » of a quest in progress at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Marcheur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
+    await inZone(page);
+    await page.evaluate(() => (window as any).__ga.setSpeed(8));
+    await page.waitForFunction(() => {
+      const g = (window as any).__ga.game;
+      return g.zone.log.some((t: any) => !t.done && t.zone === g.player.zone && t.plan.goals.some((x: any) => x.kind === 'kill' || x.kind === 'loot'));
+    }, null, { timeout: 120_000, polling: 100 });
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    await page.waitForTimeout(1200);
+    await page.locator('#mm').screenshot({ path: `${SHOTS}/walk-views-incomplete-${w}.png` });
+    await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+    await page.locator('[data-zone="zone:40"]').first().click();
+    await expect(page.locator('#wmmk .wmk.incomplete').first()).toBeVisible();
+    await expect(page.locator('#wmleg')).toContainText(/\d+ en cours/);
+    await expect(async () => {
+      await page.mouse.move(5, 5);
+      // (The tooltip is asked of the mark itself: a grey « ? » may stand under the inn's icon at a hub, and a hover would reach the top one.)
+      await page.locator('#wmmk .wmk.incomplete').first().dispatchEvent('pointerover', { bubbles: true });
+      await expect(page.locator('#tip')).toContainText('Quête en cours', { timeout: 1500 });
+    }).toPass({ timeout: 15_000 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/walk-views-incomplete-map-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const w of [1152, 1512]) {
   test(`a walk through the water and up a lift is told by the bar, the tracker and the maps at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);

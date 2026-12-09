@@ -94,7 +94,7 @@ function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void 
 }
 
 /** Each kind of mark's height in screen pixels on the minimap (the client's own icons, a little smaller than its tracking markers: the minimap here is 112 px). */
-const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, objective: 10, dest: 14 };
+const MARK_H: Record<string, number> = { inn: 12, flight: 12, vendor: 10, giver: 16, ender: 16, incomplete: 16, objective: 10, dest: 14 };
 
 /** An icon of the client's, centred on a canvas point, `h` screen pixels tall (a minimap pixel is 2 screen pixels: `k` canvas pixels the picture's pixel, `k / 2` a screen pixel). */
 function icon(c: Ctx2D, id: string, x: number, y: number, h: number, k: number): void {
@@ -167,6 +167,8 @@ function canvasPoint(box: readonly number[], at: [number, number], aw: number, a
 
 /** The marks of the quests, drawn last (over the arrow and the other marks, so the hero never hides a « ! » or a « ? »). */
 const QUEST_KINDS: readonly string[] = ['giver', 'ender'];
+/** The grey « ? » of a quest held and not finished: drawn under the yellow marks, inside the round map only (the client tracks what is actionable, so none is held on the rim). */
+const GREY_KIND = 'incomplete';
 
 /**
  * The quest marks outside the round map: of each kind (« ! » to take, « ? » to hand in) the nearest one past `inside` (canvas px from the middle) is held on
@@ -195,11 +197,12 @@ function drawQuestMarks(c: Ctx2D, game: Game, box: readonly number[], at: [numbe
   c.imageSmoothingQuality = 'high';
   c.shadowColor = 'rgba(0,0,0,.95)';
   c.shadowBlur = k;
-  const all = zoneMapMarks(game).filter((m) => m.ic && QUEST_KINDS.includes(m.kind)).map((m) => ({ kind: m.kind, ic: m.ic as string, x: to(m.at)[0], y: to(m.at)[1] }));
+  const all = zoneMapMarks(game).filter((m) => m.ic && (QUEST_KINDS.includes(m.kind) || m.kind === GREY_KIND)).map((m) => ({ kind: m.kind, ic: m.ic as string, x: to(m.at)[0], y: to(m.at)[1] }));
   const inside = mid * 0.92;
   const shown = [...all.filter((m) => Math.hypot(m.x - mid, m.y - mid) <= inside), ...rimPins(all, mid, inside, mid * 0.8)];
-  // The « ? » last: a hand-in outranks an offer where they stand together.
-  shown.sort((a, b) => Number(a.kind === 'ender') - Number(b.kind === 'ender'));
+  // The grey « ? » first (under), the « ? » last: a hand-in outranks an offer, and both a quest still held, where they stand together.
+  const rank = (kind: string): number => (kind === GREY_KIND ? 0 : kind === 'giver' ? 1 : 2);
+  shown.sort((a, b) => rank(a.kind) - rank(b.kind));
   for (const m of shown) icon(c, m.ic, m.x, m.y, MARK_H[m.kind], k);
   c.shadowColor = 'transparent';
   c.shadowBlur = 0;
@@ -237,7 +240,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
     held = inside ? [dx, dy] : cut.pts[cut.pts.length - 1];
   }
   for (const m of zoneMapMarks(game)) {
-    if (!m.ic || m.kind === 'graveyard' || QUEST_KINDS.includes(m.kind)) continue;
+    if (!m.ic || m.kind === 'graveyard' || m.kind === GREY_KIND || QUEST_KINDS.includes(m.kind)) continue;
     const [x, y] = to(m.at);
     if (Math.hypot(x - mid, y - mid) > mid * 0.92) continue;
     icon(c, m.ic, x, y, MARK_H[m.kind], k);

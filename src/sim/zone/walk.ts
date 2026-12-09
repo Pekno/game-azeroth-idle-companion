@@ -269,10 +269,10 @@ export function heroSeg(g: Game): RouteSeg['kind'] | null {
 
 /** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
 export interface QuestMark {
-  kind: 'giver' | 'ender' | 'objective';
+  kind: 'giver' | 'ender' | 'incomplete' | 'objective';
   /** The quest's name. */
   name: string;
-  /** What is done there, in French: « Donnée par X », « À rendre à X », the objective's line with its count. */
+  /** What is done there, in French: « Donnée par X », « À rendre à X », « À rendre à X, quand elle sera faite » (`incomplete`), the objective's line with its count. */
   text: string;
   /** The kind of the line (an `objective` mark's). */
   goal?: QuestGoal['kind'];
@@ -280,7 +280,7 @@ export interface QuestMark {
 }
 
 /**
- * The quests of the hero's zone where they happen: the ready ones at their enders, the open ones at the spots of each line still to do, and the quests
+ * The quests of the hero's zone where they happen: the ready ones at their enders, the open ones at the spots of each line still to do and, grey, at their enders too (`incomplete`), and the quests
  * the log lacks and a giver would offer (`questsReady`) at their givers. A quest the dump gives no spot for, or whose spot is in another zone or a capital
  * (`placeSpots`), has no mark: it is played where the hero stands. Empty when the walks are not real.
  */
@@ -300,6 +300,9 @@ export function questMarks(g: Game): QuestMark[] {
       const spots = placeSpots(g, (goal as { at?: Place[] }).at);
       if (spots.length) out.push({ kind: 'objective', name: t.plan.name, text: goalLine(g, t, i), goal: goal.kind, spots });
     });
+    // The client's grey « ? » at the ender of a quest held and not finished.
+    const enders = enderSpots(g, t.plan.def);
+    if (enders.length) out.push({ kind: 'incomplete', name: t.plan.name, text: `À rendre à ${t.plan.ender}, quand elle sera faite`, spots: enders });
   }
   const held = new Set(g.zone.log.map((t) => t.plan.def));
   for (const def of questsReady(g, g.zoneDef())) {

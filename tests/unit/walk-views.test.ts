@@ -95,7 +95,7 @@ describe('the quests on the map', () => {
     const t = g.zone.log.find((x) => x.zone === g.player.zone);
     if (t) {
       const marks = questMarks(g).filter((q) => q.name === t.plan.name);
-      for (const q of marks) expect(['objective', 'ender']).toContain(q.kind);
+      for (const q of marks) expect(['objective', 'ender', 'incomplete']).toContain(q.kind);
     }
   });
 });
@@ -113,6 +113,39 @@ describe('the quest marks (issue #309)', () => {
     for (const m of enders) expect(m.ic).toBe('questComplete');
     // The objectives of a ready quest are no longer marked: only its ender.
     expect(zoneMapMarks(g, 10_000).filter((m) => m.kind === 'objective' && g.zone.log.some((t) => m.lines.some((l) => l.includes(t.plan.name))))).toEqual([]);
+  });
+});
+
+describe('the grey « ? » of a quest held and not finished (issue #314)', () => {
+  it('marks the ender of an unfinished quest with questIncomplete, under the yellow marks, and drops it once the quest is ready', () => {
+    const g = heroGame(7);
+    // (A quest that is only a delivery is ready from the start and wears the yellow « ? »: wait for one with objectives and a placed ender.)
+    runUntil(g, () => questMarks(g).some((q) => q.kind === 'incomplete'), 60 * 60_000);
+    const held = g.zone.log.filter((t) => t.zone === g.player.zone && !t.done);
+    expect(held.length).toBeGreaterThan(0);
+    const quest = questMarks(g).filter((q) => q.kind === 'incomplete');
+    expect(quest.length).toBeGreaterThan(0);
+    // An ender with no spot (or in another zone) gives none: every mark names a quest of the log, with its ender in the text.
+    for (const q of quest) {
+      const t = held.find((x) => x.plan.name === q.name)!;
+      expect(t).toBeTruthy();
+      expect(q.text).toContain(t.plan.ender);
+      expect(q.spots.length).toBeGreaterThan(0);
+    }
+    const marks = zoneMapMarks(g, 20_000);
+    const grey = marks.filter((m) => m.kind === 'incomplete');
+    expect(grey.length > 0).toBe(quest.length > 0);
+    for (const m of grey) {
+      expect(m.ic).toBe('questIncomplete');
+      expect(m.title.startsWith('Quête en cours')).toBe(true);
+    }
+    // Under: the grey marks come first in the list, so every renderer paints them before the yellow ones.
+    const firstOther = marks.findIndex((m) => m.kind !== 'incomplete');
+    expect(marks.slice(firstOther).some((m) => m.kind === 'incomplete')).toBe(false);
+    // A quest ready is the yellow « ? » only.
+    for (const t of g.zone.log) t.done = true;
+    const after = zoneMapMarks(g, 40_000);
+    expect(after.some((m) => m.kind === 'incomplete')).toBe(false);
   });
 });
 
