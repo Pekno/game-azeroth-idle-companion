@@ -436,6 +436,39 @@ describe('Booty Bay is joined to the road by land (#318)', () => {
   });
 });
 
+describe('the ships\' docks are reached from the flight master (#329)', () => {
+  /**
+   * From the zone's flight master to the stop of each ship (`world.transports`), the yards the route swims. A pier over water is a floor over a swum cell, and the search used to
+   * charge a step between the two at the land's price, so that a walker zigzagged between the deck and the water under it and the route counted every other cell as swum
+   * (2026-12-09: Rut'theran 120, Theramore 66, Menethil 49, Auberdine 148). What is left is the last yards from a pier's end to the ship's stop on the water, a longer way round
+   * that the search prefers to swim (Booty Bay: 110 yards of the bay against a walk of 270 round the town's walkways), and Auberdine's pier, which the client's model does
+   * not join to the beach (its landward end is 11 yards over it, behind a wall: the ceiling pins what the grid says today, `release/next/grid-piers/notes.md`).
+   * [transport entry, dock, flight master, ceiling in yards swum]
+   */
+  const DOCKS: Array<[number, number, string, number]> = [
+    [20808, 0, 'Bragok', 110], // Ratchet (the Barrens since #329: it stood in Durotar's box)
+    [20808, 1, 'Gringer', 130], // Booty Bay
+    [176231, 0, 'Shellei Brondir', 30], // Menethil, the Theramore boat
+    [176231, 1, 'Baldruc', 30], // Theramore
+    [176244, 0, 'Vesprystus', 45], // Rut'theran
+    [176244, 1, 'Caylais Moonfeather', 120], // Auberdine
+    [176310, 0, 'Shellei Brondir', 30], // Menethil, the Auberdine boat
+    [176310, 1, 'Caylais Moonfeather', 240], // Auberdine's second pier (open: cut off from the beach)
+    [177233, 0, 'Fyldren Moonfeather', 30], // Feathermoon
+    [177233, 1, 'Shyn', 30], // the Forgotten Coast
+  ];
+  for (const [entry, k, fm, ceiling] of DOCKS) {
+    const t = CONTENT.transports!.find((q) => q.id === `transport:${entry}`)!;
+    const d = t.docks[k];
+    it(`${t.name}: ${d.name}'s stop is reached swimming at most ${ceiling} yards from ${fm}`, () => {
+      const z = CONTENT.zones.find((q) => q.id === d.zone)!;
+      const from = z.places!.flights!.find((f) => f.name === fm)!.at as Pt;
+      const r = routeBetween(fake(z.id), from, d.at as Pt)!;
+      expect(r.waterYd).toBeLessThanOrEqual(ceiling);
+    });
+  }
+});
+
 describe('a leg of the outing', () => {
   const hero = (seed: number): Game => {
     const g = new Game({ content: CONTENT, seed, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Druide' }), zone: 'zone:12', level: 8, outingSteps: 8 } });

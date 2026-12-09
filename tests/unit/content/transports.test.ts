@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TransportDef } from '../../../src/content/types.ts';
 import { validateContent } from '../../../src/content/index.ts';
-import { pathTimeline, remainingSeconds, runSeconds } from '../../../tools/import-cmangos/transports.ts';
+import { dockZone, pathTimeline, remainingSeconds, runSeconds, type DockZone } from '../../../tools/import-cmangos/transports.ts';
 import { CONTENT, cloneContent } from '../helpers/content.ts';
 
 /*
@@ -58,6 +58,32 @@ describe('the world\'s transports', () => {
     expect(maps(176495)).toEqual([0, 0]); // Grom'gol, Undercity
     expect(byId(177233).docks.map((d) => d.name)).toEqual(['Feathermoon Stronghold', 'Forgotton Coast']);
     expect(byId(177233).docks[0].departMs - byId(177233).docks[0].arriveMs).toBe(60000);
+  });
+
+  it('files each dock in the zone whose own town stands nearest to it (#329): Ratchet is the Barrens\', though Durotar\'s box holds it', () => {
+    expect(byId(20808).docks[0].zone).toBe('zone:17');
+    expect(byId(164871).docks[0].zone).toBe('zone:14'); // Orgrimmar stays Durotar's
+    // The zone's own town: its nearest inn, flight master, vendor or graveyard is nearer than any other zone's whose box holds the stop.
+    for (const t of all) for (const d of t.docks) {
+      if (!d.zone) continue;
+      const holds = CONTENT.zones.filter((z) => z.extent && z.extent.map === d.map && d.at[0] >= z.extent.box[0] && d.at[0] <= z.extent.box[2] && d.at[1] >= z.extent.box[1] && d.at[1] <= z.extent.box[3]);
+      const nearest = (z: (typeof holds)[number]): number => Math.min(...[...(z.places?.inns ?? []), ...(z.places?.flights ?? []), ...(z.places?.vendors ?? []), ...(z.places?.graveyards ?? [])].map((p) => Math.hypot(p.at[0] - d.at[0], p.at[1] - d.at[1])));
+      if (holds.length > 1) expect(holds.sort((a, b) => nearest(a) - nearest(b))[0].id, `${t.id} ${d.name}`).toBe(d.zone);
+    }
+  });
+
+  it('dockZone: the only box that holds a stop, none, or the zone whose town is nearest among several', () => {
+    const zones: DockZone[] = [
+      { id: 1, map: 1, box: [0, 0, 100, 100], spots: [[90, 90]] },
+      { id: 2, map: 1, box: [50, 50, 300, 300], spots: [[60, 60], [280, 280]] },
+      { id: 3, map: 0, box: [0, 0, 100, 100], spots: [[10, 10]] },
+    ];
+    expect(dockZone(zones, 1, 20, 20)).toBe(1);
+    expect(dockZone(zones, 1, 200, 200)).toBe(2);
+    expect(dockZone(zones, 1, 500, 500)).toBeNull();
+    expect(dockZone(zones, 1, 70, 70)).toBe(2); // both hold it: the nearest town, (60, 60), is zone 2's
+    expect(dockZone(zones, 1, 95, 95)).toBe(1); // (90, 90) is zone 1's
+    expect(dockZone(zones, 0, 5, 5)).toBe(3); // another continent's box is not asked
   });
 
   it('keeps every dock inside the zone it names', () => {
