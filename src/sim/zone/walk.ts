@@ -275,6 +275,13 @@ export function heroNow(g: Game): Pt | null {
   if (!leg || leg.done || leg.flat || z.phase !== 'wait') return at;
   // On the path when the walk has one (the time into the route at the pace of now), else on the straight line.
   if (leg.route) return routeAt(leg.route, z.t, roadK(g));
+  // A trip's leg spans the whole round trip: the hero is on the line to the flight master for its first walk, then stands there (the flight and the far walk are off the map).
+  if (leg.trip) {
+    const d = Math.hypot(leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]);
+    const ms = (d / CONFIG.zone.pace.runYps) * 1000 / roadK(g);
+    const k = ms > 0 ? Math.min(1, z.t / ms) : 1;
+    return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
+  }
   const k = legProgress(g);
   return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
 }

@@ -14,4 +14,4 @@ Closes #298
 - Not followed from the advisors: trips in the offline report's summary (a later issue).
 
 ## Measured
-Not measured in this run: the climb against main's 241.7 h (trips and minutes per bracket, worst seed) is to be read from the gate's balance blocks.
+The climb against main's 241.7 h (trips, minutes and hours per bracket, the worst seed) is asked of the pipeline in this fix round (`.pipeline/measure.json`); the numbers go here once it answers.

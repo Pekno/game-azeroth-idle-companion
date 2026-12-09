@@ -40,7 +40,7 @@ export interface ErrandGroup {
 export const keyOf = (p: { zone?: string; map?: number }): string => (p.map !== undefined ? `map:${p.map}` : `zone:${p.zone}`);
 
 /** The continents' words for a trip's name (the capitals have no zone). */
-const CONTINENTS: Record<number, string> = { 0: 'les Royaumes de l\'Est', 1: 'Kalimdor' };
+const CONTINENTS: Record<number, string> = { 0: 'Eastern Kingdoms', 1: 'Kalimdor' };
 
 /**
  * The hero's zone's errands: the ready quests whose ender has no spot here and stands elsewhere, and the quests a giver elsewhere would offer (the log has room,
