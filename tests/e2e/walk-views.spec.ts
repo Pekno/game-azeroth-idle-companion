@@ -65,6 +65,31 @@ for (const w of [1152, 1512]) {
   });
 }
 
+// The quest marks on the minimap (issue #309): the « ? » of a ready quest at its ender and the « ! » of a giver, over the arrow with their halo, and the ones
+// beyond the round map held on its rim. Looked at in `walk-views-quests-<w>.png` (the hero moved a long way off its hub so both are on the rim).
+for (const w of [1152, 1512]) {
+  test(`the quest marks on the minimap at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Marcheur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
+    await inZone(page);
+    await page.evaluate(() => (window as any).__ga.setSpeed(8));
+    await page.waitForFunction(() => (window as any).__ga.game.zone.log.length > 0, null, { timeout: 120_000, polling: 100 });
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    const snap = () => page.evaluate(() => (document.getElementById('mm') as HTMLCanvasElement).toDataURL());
+    await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.log.forEach((t: any) => { t.done = true; }); g.touch('tracker'); });
+    await page.waitForTimeout(1200);
+    await page.locator('#mm').screenshot({ path: `${SHOTS}/walk-views-quests-${w}.png` });
+    const near = await snap();
+    // Far from its hub the marks are held on the rim: the picture is another one.
+    await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.leg = null; g.zone.at = [g.zone.at[0] - 330, g.zone.at[1] + 100]; g.touch('tracker'); });
+    await page.waitForTimeout(1200);
+    expect(await snap()).not.toBe(near);
+    await page.locator('#mm').screenshot({ path: `${SHOTS}/walk-views-quests-rim-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+}
+
 for (const w of [1152, 1512]) {
   test(`a walk through the water and up a lift is told by the bar, the tracker and the maps at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);

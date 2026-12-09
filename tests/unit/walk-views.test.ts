@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
-import { clipToRim, easeHeading } from '../../src/render/minimap.ts';
+import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -97,6 +97,42 @@ describe('the quests on the map', () => {
       const marks = questMarks(g).filter((q) => q.name === t.plan.name);
       for (const q of marks) expect(['objective', 'ender']).toContain(q.kind);
     }
+  });
+});
+
+describe('the quest marks (issue #309)', () => {
+  it('shows a « ! » (questAvailable) at each giver and a « ? » (questComplete) at the ender of a ready quest', () => {
+    const g = heroGame(7);
+    const givers = zoneMapMarks(g, 0).filter((m) => m.kind === 'giver');
+    expect(givers.length).toBeGreaterThan(0);
+    for (const m of givers) expect(m.ic).toBe('questAvailable');
+    runUntil(g, () => g.zone.log.some((t) => t.zone === g.player.zone), 20 * 60_000);
+    for (const t of g.zone.log) t.done = true;
+    const enders = zoneMapMarks(g, 10_000).filter((m) => m.kind === 'ender');
+    expect(enders.length).toBeGreaterThan(0);
+    for (const m of enders) expect(m.ic).toBe('questComplete');
+    // The objectives of a ready quest are no longer marked: only its ender.
+    expect(zoneMapMarks(g, 10_000).filter((m) => m.kind === 'objective' && g.zone.log.some((t) => m.lines.some((l) => l.includes(t.plan.name))))).toEqual([]);
+  });
+});
+
+describe('the quest marks held on the minimap’s rim (issue #309)', () => {
+  const mid = 84;
+  const mk = (kind: string, x: number, y: number) => ({ kind, x, y });
+  it('pins the nearest « ! » and the nearest « ? » beyond the round map to the rim, in their own direction', () => {
+    const items = [mk('giver', mid + 300, mid), mk('giver', mid, mid - 200), mk('ender', mid - 400, mid), mk('ender', mid - 150, mid), mk('inn', mid + 90, mid)];
+    const pins = rimPins(items, mid, mid * 0.92, mid * 0.8);
+    expect(pins.map((p) => p.kind)).toEqual(['giver', 'ender']);
+    const [g, e] = pins;
+    // The nearest giver is the one 200 up; the nearest ender the one 150 left.
+    expect(g.x).toBeCloseTo(mid, 5);
+    expect(g.y).toBeCloseTo(mid - mid * 0.8, 5);
+    expect(e.x).toBeCloseTo(mid - mid * 0.8, 5);
+    expect(e.y).toBeCloseTo(mid, 5);
+  });
+
+  it('pins nothing for the marks inside the round map and nothing of another kind', () => {
+    expect(rimPins([mk('giver', mid + 10, mid), mk('objective', mid + 500, mid)], mid, mid * 0.92, mid * 0.8)).toEqual([]);
   });
 });
 
