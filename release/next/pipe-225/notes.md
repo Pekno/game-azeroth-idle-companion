@@ -12,6 +12,7 @@ Closes #225
 - Existing hunters keep their race beast at the hero's level; it earns no XP (named departure from Classic).
 - Partners and enemies press no button: their pet is `fnv1a('pet:' + name)` over their zone's tameables, at their own level, no stream drawn.
 - Rares and rare elites are never tameable (no baked sheet).
+- Enemy hunters' pets now fight with their family's lines (`hunterPetRotation`: Growl, Cower, Bite, Furious Howl…) and the family modifiers, which changes the seeded fight of `pvp.spec.ts`. Its enemy hunter Zogra goes from level 14 to 12 so the hero's honorable kill holds as the spec intends. The cause is read from the rotation change, not proven by a run at level 14: the spec now tests a slightly weaker opponent.
 
 ## Measured
 
