@@ -11,6 +11,7 @@ import type { HeroStart, ReputationDef } from './races.ts';
 import type { WorldRacials } from './racials.ts';
 import type { ClassLevel, ClassSpells, CreatureDef, HunterPets, LevelStats, PetLevel, PetSpells, SpellDef, SpellGroupDef } from './spells.ts';
 import type { TalentDef, TalentTab } from './talents.ts';
+import type { TransportDef } from './transports.ts';
 import type { BuffDef, DurabilityDef, ExchangeDef, FactionGood, TurnInDef } from './world-data.ts';
 import type { LootCond, LootTable, WorldMap, ZoneDef } from './zones.ts';
 
@@ -97,4 +98,6 @@ export interface World {
   hunterPets?: HunterPets;
   /** Classic's PvP: the two battlegrounds, the rank gear, the battleground factions and the Marks' quests (data only, the importer's `pvp`, issue #237). Optional until the import has run, as a bare test dump has none. */
   pvp?: WorldPvp;
+  /** Classic's boats and zeppelins between the continents and the zones: their docks, sides, crossing times and period (the importer's `transports`, issue #306). Data only. Optional until the import has run. */
+  transports?: TransportDef[];
 }

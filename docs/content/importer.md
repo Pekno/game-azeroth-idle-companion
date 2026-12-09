@@ -10,6 +10,7 @@ Part of the world and the client's pictures docs (docs/content.md).
   The dump has no French locale (only Chinese and German), so the names of monsters, items, quests and the innkeepers' food stay English.
   **Which zones are imported:** the 39 of the config, which are the client's 49 zone maps (`local/client/zones/`) minus the 6 capitals, the 3 battlegrounds and Moonglade.
   The capitals have no monsters of their own (a trial that added them gave them only neighbours snatched by their quests, Orgrimmar even getting level-50 monsters), the battlegrounds are PvP instances and Moonglade has nothing to fight.
+- **Boats and zeppelins** (issue #306): the world's `transports` (the docks, their sides, the crossing times and the period), from the dump's `transports` and the client's `TaxiPathNode.csv`; data only: `docs/content/transports.md`.
 - **PvP** (issue #237): the world's `pvp` section (the two battlegrounds, the rank gear and its quartermasters, the battleground factions and the Marks' quests, from the dump and the client's tables; data only, Alterac Valley left out): its content and rules are in `docs/content/content-zones-quests.md`.
 - **Building:** `build.ts` turns spawn points into weights (pools, random entries, spawn groups, respawn damped by `refRespawnSec`; a rare's points count fully while it is up, the sim keeping it away once killed, and its `respawn` is the mean of their timers, in seconds).
   Friendly NPCs are told apart by faction: one where service NPCs are a real share is left out (`keepFactions` / `excludeFactions` adjust it).
