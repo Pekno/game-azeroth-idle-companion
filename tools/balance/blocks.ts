@@ -363,10 +363,13 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         const wk = r.walks.map((x) => x[bi]);
         const hOf = (w: ClimbResult['walks'][number][number], key: string): number => (w.ms[key] ?? 0) / 3_600_000;
         const totalH = wk.map((w) => Object.values(w.ms).reduce((a, v) => a + v, 0) / 3_600_000);
-        for (const kind of ['giver', 'objective', 'handin', 'fight', 'home', 'ghost']) {
+        for (const kind of ['giver', 'objective', 'handin', 'fight', 'home', 'ghost', 'trip']) {
           out.metric(`${k}.walk.h.${kind}`, `Levels ${a}-${b}: hours of the zone's time walking, ${kind} (${what})`, wk.map((w) => hOf(w, `walk:${kind}`)), { unit: 'h', col: `walk h: ${kind}` });
           out.metric(`${k}.walk.yd.${kind}`, `Levels ${a}-${b}: yards of a ${kind} walk, average (${what})`, wk.flatMap((w) => (w.legs[kind]?.n ? [w.legs[kind].yd / w.legs[kind].n] : [])), { unit: 'yd', col: `yd/walk: ${kind}` });
         }
+        // The quest trips (issue #298): how many a bracket took, and the minutes of their round trips.
+        out.metric(`${k}.walk.trip.n`, `Levels ${a}-${b}: quest trips to another zone or a capital (${what})`, wk.map((w) => w.legs.trip?.n ?? 0), { unit: 'trips', col: 'quest trips' });
+        out.metric(`${k}.walk.trip.min`, `Levels ${a}-${b}: minutes of the quest trips' round trips, as planned (${what})`, wk.map((w) => (w.legs.trip?.ms ?? 0) / 60_000), { unit: 'min', col: 'trip min' });
         out.metric(`${k}.walk.share`, `Levels ${a}-${b}: share of the zone's time spent walking, every kind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [Object.keys(w.ms).filter((x) => x.startsWith('walk:')).reduce((acc, x) => acc + hOf(w, x), 0) / totalH[i]] : [])), { unit: 'share', col: 'time walking' });
         out.metric(`${k}.walk.grindShare`, `Levels ${a}-${b}: share of the zone's time in fights that pay no quest, the grind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'fight:grind') / totalH[i]] : [])), { unit: 'share', col: 'grind' });
         // The paths (issue #286): the yards walked over the yards of the straight lines between the walks' ends (the legs and the ways home), and the yards swum.

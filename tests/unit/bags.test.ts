@@ -525,7 +525,8 @@ describe('the night buys a bigger bag by itself (issue #27)', () => {
     const live = new Game({ content: CONTENT, seed: 33, save });
     live.dispatch({ type: 'setInvitePolicy', policy: 'none' });
     // (Issue #10: a fleer is off screen for 7 s of its run, so the first night, and the bag bought in it, comes later than in 30 min.)
-    for (let t = 0; t < 120 * MIN && live.player.bags.every((b) => b === null); t += CONFIG.tickMs) live.step();
+    // (Issue #298: the quest trips shift this hero's quest order, and the bag, the reward of the level 7 « Carry Your Weight » in Durotar, which the hero worn at its hand-in, comes at about 250 min instead of 70: the window is 300 min, the loop stops at the first bag.)
+    for (let t = 0; t < 300 * MIN && live.player.bags.every((b) => b === null); t += CONFIG.tickMs) live.step();
     expect(live.player.bags.some((b) => b !== null)).toBe(true);
     simulate(live, 2 * MIN);
     const again = replay({ seed: 33, content: CONTENT, save }, live.journal, live.tick);

@@ -5,6 +5,7 @@ import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { SimEvent } from '../../src/sim/events.ts';
 import { Game } from '../../src/sim/game.ts';
+import { takeBlock } from '../../src/sim/quest-items.ts';
 import { autopilot, fingerprint, replay, simulate, type PilotOptions } from '../../src/sim/headless.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { outingSave } from '../../src/sim/resume.ts';
@@ -193,16 +194,18 @@ describe('the commands', () => {
     expect(fingerprint(again)).toBe(fingerprint(live));
   });
 
-  it('the pilot answers the frames the tick they open (`now`), and lets them run their time by default', () => {
+  it('the pilot answers the frames it can take the tick they open (`now`; a refused offer is left to run out), and lets them run their time by default', () => {
     const longest = (pilot: PilotOptions) => {
       const g = new Game({ content: CONTENT, seed: 13, save: VET });
       g.settings.invitePolicy = 'none';
       const most = { offer: 0, turnin: 0 };
-      // (15 minutes: the engine's fights run longer than the old formula's.)
-      for (let t = 0; t < 15 * MIN; t += CONFIG.tickMs) {
+      // (40 minutes: the engine's fights run longer than the old formula's, and a quest of another zone is handed in by a trip, #298.)
+      for (let t = 0; t < 40 * MIN; t += CONFIG.tickMs) {
         autopilot(g, pilot);
         g.step();
         const k = g.zone.phase === 'event' ? g.zone.event?.kind : undefined;
+        // (An offer the bag or the purse can't take is left to run out, as the pilot never destroys an item: not counted.)
+        if (k === 'offer' && takeBlock(g, g.zone.event!.plan!.def)) continue;
         if (k === 'offer' || k === 'turnin') most[k] = Math.max(most[k], g.zone.t + CONFIG.tickMs);
       }
       return { most, quests: g.zone.quests };

@@ -95,7 +95,7 @@ export interface QuestPlan {
 }
 
 /** What a walk is for (the balance report's kinds): to a quest giver's hub, to an objective, to hand in, between ordinary steps, home, the ghost's run. */
-export const WALK_KINDS = ['giver', 'objective', 'handin', 'fight', 'home', 'ghost'] as const;
+export const WALK_KINDS = ['giver', 'objective', 'handin', 'fight', 'home', 'ghost', 'trip'] as const;
 export type WalkKind = (typeof WALK_KINDS)[number];
 
 /**
@@ -117,10 +117,25 @@ export interface WalkLeg {
   /** The monster an ordinary fight's walk leads to: the pull draws this one (fight.ts packRoll). */
   mob?: MobDef;
   /** What the walk's end does instead of starting the step: hand in what is ready where the group arrived, or restock at the vendor. */
-  then?: 'handin' | 'vendor';
+  then?: 'handin' | 'vendor' | 'errand';
+  /** A `trip` leg: the round trip to an errand in another zone or a capital (sim/zone/errand.ts), priced at planning. */
+  trip?: TripInfo;
   /** The vendor's name (a `vendor` leg). */
   vendor?: string;
   done?: true;
+}
+
+/** A trip to the errands of one destination (another zone, or a capital's continent): `key` groups them, `at` is the spot walked to, `ms` the whole round trip at planning. */
+export interface TripInfo {
+  key: string;
+  zone?: string;
+  map?: number;
+  name: string;
+  npc: string;
+  at: [number, number];
+  ms: number;
+  hands: number;
+  offers: number;
 }
 
 export interface OutingNode {
@@ -364,6 +379,10 @@ export interface ZoneState {
    * emissaryNews; the stables', mount.ts stablesNews; the goods vendor's, bags.ts bagsNews): the window opened for each once.
    */
   registrar: string[];
+  /** The errands of the trip just made (its quests are handed in and offered here), else null. Runtime, never saved. */
+  errand: (TripInfo & { offered: QuestDef[] }) | null;
+  /** The destinations (`TripInfo.key`) already visited this outing. Runtime, emptied by `newOuting`. */
+  tripped: string[];
   /** This night's shop has been (or the restock done, when the window is off). */
   shopDone: boolean;
   /** Copper spent on food and drink this session (and on potions: the merchant's). */
