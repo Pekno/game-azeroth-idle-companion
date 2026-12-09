@@ -300,7 +300,12 @@ export function questMarks(g: Game): QuestMark[] {
   if (!realWalks(g)) return out;
   const zone = g.player.zone;
   for (const t of g.zone.log) {
-    if (t.zone !== zone) continue;
+    if (t.zone !== zone) {
+      // A done quest of another zone whose ender stands here is handed in here.
+      const spots = t.done ? enderSpots(g, t.plan.def, t.zone) : [];
+      if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });
+      continue;
+    }
     if (t.done || deliverOnly(t.plan)) {
       const spots = enderSpots(g, t.plan.def);
       if (spots.length) out.push({ kind: 'ender', name: t.plan.name, text: `À rendre à ${t.plan.ender}`, spots });

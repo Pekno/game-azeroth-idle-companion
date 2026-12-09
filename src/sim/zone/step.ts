@@ -21,6 +21,7 @@ import type { MealKind } from '../types.ts';
 import type { ZoneTask } from './types.ts';
 import { nextLine, deliverOnly, objectiveText, giveUp, putOffTask } from './quests.ts';
 import { endOuting, finishObjective, hubStart, logExpire, logWork } from './log.ts';
+import { errandArrive } from './errand.ts';
 import { ensureLeg, finishLeg, tallyTime, vendorStop } from './walk.ts';
 import { homeMs, ghostRunMs, rezBody, rezzer, fallenMs } from './trip.ts';
 import { questTargets, skullFoe, skullBlock } from './mobs.ts';
@@ -245,7 +246,7 @@ export function zoneStep(g: Game, dt: number): void {
       walkRegen(g, dt);
       // The road walked out, on foot's scale (the way home walks it back: homeWalkMs): this tick's share of the walk, so a whole walk
       // adds exactly zone.pace.waitMs.
-      z.walked += Math.max(0, Math.min(z.t, stepWaitMs(g)) - Math.max(0, z.t - dt)) * roadK(g);
+      if (!z.leg?.trip) z.walked += Math.max(0, Math.min(z.t, stepWaitMs(g)) - Math.max(0, z.t - dt)) * roadK(g);
       if (z.t > stepWaitMs(g)) {
         // The walk's end: the shift's fight posture is cast again first (queueArrival), then the step begins.
         if (queueArrival(g)) {
@@ -256,6 +257,7 @@ export function zoneStep(g: Game, dt: number): void {
         const then = finishLeg(g);
         if (then === 'handin') endOuting(g);
         else if (then === 'vendor') vendorStop(g);
+        else if (then === 'errand') errandArrive(g);
         else nextStep(g);
       }
       break;

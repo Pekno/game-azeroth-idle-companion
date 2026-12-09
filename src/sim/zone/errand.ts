@@ -5,7 +5,8 @@ import type { Game } from '../game.ts';
 import { mountK, roadK, travelMsOf } from '../mount.ts';
 import { questEntry, questLogged, questsReady } from '../quests.ts';
 import { groupedFor } from '../quest-group.ts';
-import { enderSpots, giverSpots, logFull, logReady } from './log.ts';
+import { enderSpots, giverSpots, hubNext, logFull, logReady } from './log.ts';
+import { dropShift } from './cast.ts';
 import { routeBetween, routeMs, type Route } from './path.ts';
 import { heroAt, homeSpot, nearestSpot, realWalks, remotePlace, usable, type Pt } from './walk.ts';
 import type { TripInfo, WalkLeg, ZoneTask } from './types.ts';
@@ -36,7 +37,7 @@ export interface ErrandGroup {
   at: Pt;
 }
 
-const keyOf = (p: { zone?: string; map?: number }): string => (p.map !== undefined ? `map:${p.map}` : `zone:${p.zone}`);
+export const keyOf = (p: { zone?: string; map?: number }): string => (p.map !== undefined ? `map:${p.map}` : `zone:${p.zone}`);
 
 /** The continents' words for a trip's name (the capitals have no zone). */
 const CONTINENTS: Record<number, string> = { 0: 'les Royaumes de l\'Est', 1: 'Kalimdor' };
@@ -49,8 +50,8 @@ export function errandsOf(g: Game): Errand[] {
   const out: Errand[] = [];
   if (!realWalks(g)) return out;
   for (const t of logReady(g)) {
-    if (enderSpots(g, t.plan.def).length) continue;
-    const place = remotePlace(g, t.plan.def.at?.ender);
+    if (enderSpots(g, t.plan.def, t.zone).length) continue;
+    const place = remotePlace(g, t.plan.def.at?.ender, t.zone);
     if (place) out.push({ kind: 'hand', def: t.plan.def, place });
   }
   const room = !logFull(g) || g.zone.log.some((x: ZoneTask) => !x.done && x.zone !== g.player.zone && !groupedFor(g, x.plan.quest));
@@ -148,4 +149,44 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
     offers: grp.errands.filter((e) => e.kind === 'offer').length,
   };
   return { kind: 'trip', from, to: fm, yd: ydA + 2 * ydB, step: g.zone.outing, ...(route ? { route } : {}), then: 'errand', trip };
+}
+
+/** A remote place is the destination of the trip just made (`ZoneState.errand`): the same key, within a hub's reach of the errand's spot. */
+export function inErrand(g: Game, place: { zone?: string; map?: number; at: Spot[] } | null): boolean {
+  const e = g.zone.errand;
+  return !!e && !!place && e.key === keyOf(place) && (nearestSpot(e.at, place.at)?.d ?? Infinity) <= W.hubRadius;
+}
+
+const minutes = (ms: number): string => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`;
+};
+
+/** The chat line a trip starts with. */
+export function tripLine(leg: WalkLeg): string {
+  const t = leg.trip!;
+  const what = [t.hands ? `${t.hands} quête${t.hands > 1 ? 's' : ''} à rendre` : '', t.offers ? `${t.offers} quête${t.offers > 1 ? 's' : ''} à prendre` : ''].filter(Boolean).join(', ');
+  return `Tu pars pour ${t.name} : ${what} (${t.npc}) · aller-retour ≈ ${minutes(t.ms)}.`;
+}
+
+/** Starts the trip: the hero walks to the flight master and the round trip plays as one leg. */
+export function startTrip(g: Game, leg: WalkLeg): void {
+  const z = g.zone;
+  dropShift(g);
+  z.shiftFor = z.outing;
+  z.phase = 'wait';
+  z.t = 0;
+  z.leg = leg;
+  g.say(tripLine(leg), 'gold');
+  g.touch('tracker');
+}
+
+/** The trip is over: the hero is back at the flight master, and the errands' frames play (hand-ins, then offers). */
+export function errandArrive(g: Game): void {
+  const z = g.zone;
+  const t = z.leg!.trip!;
+  z.errand = { ...t, offered: [] };
+  z.tripped.push(t.key);
+  g.say(`De retour de ${t.name}.`, 'faint');
+  hubNext(g);
 }

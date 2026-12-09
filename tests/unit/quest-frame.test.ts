@@ -198,8 +198,8 @@ describe('the commands', () => {
       const g = new Game({ content: CONTENT, seed: 13, save: VET });
       g.settings.invitePolicy = 'none';
       const most = { offer: 0, turnin: 0 };
-      // (15 minutes: the engine's fights run longer than the old formula's.)
-      for (let t = 0; t < 15 * MIN; t += CONFIG.tickMs) {
+      // (40 minutes: the engine's fights run longer than the old formula's, and a quest of another zone is handed in by a trip, #298.)
+      for (let t = 0; t < 40 * MIN; t += CONFIG.tickMs) {
         autopilot(g, pilot);
         g.step();
         const k = g.zone.phase === 'event' ? g.zone.event?.kind : undefined;

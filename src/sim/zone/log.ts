@@ -7,7 +7,8 @@ import { giveUpItems } from '../quest-items.ts';
 import { groupedFor, questGroupEnd } from '../quest-group.ts';
 import { zoneLevel } from '../levels.ts';
 import { deliverOnly, giveUp, nextLine, planQuest, putOffTask, questItemsSaid, startTurnIn } from './quests.ts';
-import { nearHere, placeSpots, realWalks, startHandIn, yardsTo } from './walk.ts';
+import { nearHere, placeSpots, realWalks, remotePlace, startHandIn, yardsTo } from './walk.ts';
+import { inErrand, nextErrand, startTrip, tripLeg } from './errand.ts';
 import { questTargets, skullFoe } from './mobs.ts';
 import { startEvent } from './events.ts';
 import { afterStep, markStep, stepDone } from './step.ts';
@@ -34,7 +35,10 @@ export const logTask = (g: Game, plan: QuestPlan): ZoneTask | undefined => g.zon
 const here = (g: Game, t: ZoneTask): boolean => t.zone === g.player.zone;
 
 /** The quests of the hero's zone that are met and wait to be handed in, in log order. */
-export const logReady = (g: Game): ZoneTask[] => g.zone.log.filter((t) => t.done && here(g, t));
+export const logReady = (g: Game): ZoneTask[] => g.zone.log.filter((t) => t.done && (here(g, t) || (t.zone !== g.player.zone && enderSpots(g, t.plan.def, t.zone).length > 0)));
+
+/** The ender's spots of a ready quest of the log, read in the quest's own zone (a quest of another zone is handed in here when its ender stands here). */
+const taskEnder = (g: Game, t: ZoneTask): Spot[] => enderSpots(g, t.plan.def, t.zone);
 
 /** A quest leaves the log (handed in, given up, put off, skipped); if it was being worked, nothing is. */
 export function logDrop(g: Game, t: ZoneTask): void {
@@ -217,6 +221,8 @@ export function hubNext(g: Game): void {
     g.emit({ type: 'questOffer' });
     return;
   }
+  // The trip's errands are done (or none is left): the hero is no longer « there ».
+  z.errand = null;
   if (hub) return stepDone(g);
   endOuting(g);
 }
@@ -227,13 +233,24 @@ export function endOuting(g: Game): void {
   const here = readyHere(g)[0];
   if (here) return startTurnIn(g, here.plan);
   // Quests still ready whose ender stands elsewhere (real walks): the group walks to the nearest one, hands in what is there, and so on, before it goes home.
-  const spots = logReady(g).flatMap((t) => enderSpots(g, t.plan.def));
+  const spots = logReady(g).flatMap((t) => taskEnder(g, t));
   if (spots.length) return startHandIn(g, spots);
+  // Quests whose ender stands in another zone or a capital: one trip for the destination with the most of them (#298).
+  const grp = nextErrand(g);
+  const leg = grp ? tripLeg(g, grp) : null;
+  if (leg) return startTrip(g, leg);
   startInn(g);
 }
 
 /** The quests of the zone met and waiting whose ender is within the hub's reach of the hero (or has no spot): what a giver's step, or the outing's end where the hero stands, hands in. */
-export const readyHere = (g: Game): ZoneTask[] => logReady(g).filter((t) => nearHere(g, enderSpots(g, t.plan.def)));
+export const readyHere = (g: Game): ZoneTask[] =>
+  logReady(g).filter((t) => {
+    const spots = taskEnder(g, t);
+    if (spots.length || !realWalks(g)) return nearHere(g, spots);
+    // An ender in another zone or a capital is reached by a trip only (the errand just made); one with no place at all is handed in anywhere.
+    const remote = remotePlace(g, t.plan.def.at?.ender, t.zone);
+    return remote ? inErrand(g, remote) : true;
+  });
 
 /**
  * Where a giver's step walks to: the nearest spot where a quest is ready to be handed in or one is to be offered (the quests open to the hero that the log
@@ -248,7 +265,7 @@ export function hubSpots(g: Game, hub: OutingNode): Spot[] | null {
     if (s.length) return s;
   }
   const ready = logReady(g);
-  const spots = ready.flatMap((t) => enderSpots(g, t.plan.def));
+  const spots = ready.flatMap((t) => taskEnder(g, t));
   if (!logFull(g) || g.zone.log.some((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest))) {
     const held = (def: QuestDef): boolean => questLogged(g, questEntry(def)) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
     for (const def of questsReady(g, g.zoneDef())) {

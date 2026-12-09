@@ -115,3 +115,62 @@ describe('the trip\'s price', () => {
     expect(errandsOf(g).every((e) => !!e.place)).toBe(true);
   });
 });
+
+/* Step 3: hand-ins, the trip is played. */
+import { endOuting, readyHere, logReady } from '../../src/sim/zone/log.ts';
+import { questMarks } from '../../src/sim/zone/walk.ts';
+
+/** Runs the sim until `stop` is true or `maxMs` of game time passes; the frames of the quest are accepted as they come. */
+function runUntil(g: ReturnType<typeof game>, stop: () => boolean, maxMs = 20 * 60_000): void {
+  for (let ms = 0; ms < maxMs && !stop(); ms += CONFIG.tickMs) g.advance(CONFIG.tickMs);
+}
+
+describe('hand-ins by a trip', () => {
+  it('does not hand a remote ready quest in at a local hub', () => {
+    const { g } = holding(7, 'Dun Morogh', 'Stout to Kadrell');
+    expect(logReady(g).length).toBe(1);
+    expect(readyHere(g)).toEqual([]);
+  });
+
+  it('starts one trip leg at the outing\'s end, and hands the quest in at its end, the hero back at the flight master', () => {
+    const { g } = holding(8, 'Dun Morogh', 'Stout to Kadrell');
+    endOuting(g);
+    expect(g.zone.phase).toBe('wait');
+    expect(g.zone.leg?.kind).toBe('trip');
+    const fm = g.zone.leg!.to;
+    runUntil(g, () => g.zone.phase === 'event' && g.zone.event?.kind === 'turnin');
+    expect(g.zone.event?.kind).toBe('turnin');
+    expect(g.zone.errand?.key).toBe(`zone:${zoneByName('Loch Modan').id}`);
+    expect(g.zone.tripped).toEqual([g.zone.errand!.key]);
+    expect(heroAt(g)).toEqual(fm);
+    runUntil(g, () => g.zone.log.length === 0 && g.zone.phase !== 'event');
+    expect(g.zone.log.length).toBe(0);
+    expect(g.zone.errand).toBeNull();
+    // The destination is not visited twice in an outing.
+    expect(nextErrand(g)).toBeNull();
+  });
+
+  it('hands a done quest of another zone in at a hub of the zone where its ender stands', () => {
+    const { g } = holding(9, 'Dun Morogh', 'Stout to Kadrell');
+    g.player.zone = zoneByName('Loch Modan').id;
+    expect(logReady(g).length).toBe(1);
+    expect(questMarks(g).some((m) => m.kind === 'ender')).toBe(true);
+    // Not handed in anywhere else.
+    g.player.zone = zoneByName('Elwynn Forest').id;
+    expect(logReady(g)).toEqual([]);
+  });
+
+  it('replays the same: two games with a trip have the same state', () => {
+    const run = () => {
+      const { g } = holding(10, 'Dun Morogh', 'Stout to Kadrell');
+      endOuting(g);
+      runUntil(g, () => g.zone.tripped.length > 0 && g.zone.log.length === 0, 30 * 60_000);
+      return g;
+    };
+    const a = run();
+    const b = run();
+    expect(a.player.xp).toBe(b.player.xp);
+    expect(a.player.gold).toBe(b.player.gold);
+    expect(heroAt(a)).toEqual(heroAt(b));
+  });
+});
