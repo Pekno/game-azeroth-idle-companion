@@ -171,11 +171,14 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
   if (map !== zd.extent!.map) {
     const ord = ordinaryOf(g);
     const start: Place = { map: zd.extent!.map, zone: zd.id, at: fm };
-    const out = crossing(g, start, target, ord);
-    const back = crossing(g, target, start, ord);
+    // The waits are the ones the hero will really have: the crossing starts when the walk to the flight master ends (a pure function of the clock, see `boardWaitMs`).
+    const t0 = g.time + walkA;
+    const out = crossing(g, start, target, ord, t0);
+    const back = out && crossing(g, target, start, ord, t0 + out.ms);
     if (!out || !back) return null;
     roundMs = out.ms + back.ms;
-    rides = [...out.rides.map((r) => ({ ...r, at: walkA + r.at })), ...back.rides.map((r) => ({ ...r, at: walkA + out.ms + r.at }))];
+    const shift = (r: TripRide, by: number): TripRide => ({ ...r, at: by + r.at, dockAt: by + r.dockAt });
+    rides = [...out.rides.map((r) => shift(r, walkA)), ...back.rides.map((r) => shift(r, walkA + out.ms))];
   }
   const first = grp.errands[0];
   const ms = walkA + roundMs;

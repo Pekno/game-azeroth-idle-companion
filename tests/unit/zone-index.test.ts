@@ -44,6 +44,7 @@ const EXPECTED = [
   'hearthBlocked',
   'hearthLeftMs',
   'heroAt',
+  'heroDock',
   'heroGhost',
   'heroNow',
   'heroRide',

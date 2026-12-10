@@ -140,13 +140,20 @@ export interface TripInfo {
   rides?: TripRide[];
 }
 
-/** One ride of a trip on one of Classic's transports: `at` ms from the leg's start, `ms` the crossing (the world's `rideMs`), the far dock's name (Classic's, English). */
+/**
+ * One ride of a trip on one of Classic's transports (#306, #307), every time in ms from the leg's start: the hero reaches the dock at `at - wait`, the transport stands there
+ * from `dockAt` (its arrival; the hero's own when it was docked already), it leaves at `at` and the crossing lasts `ms` (the world's `rideMs`). `dock` is the far dock's name,
+ * `from` the one boarded at (Classic's, English).
+ */
 export interface TripRide {
   at: number;
   ms: number;
   kind: 'ship' | 'zeppelin';
   dock: string;
+  from: string;
   transport: string;
+  wait: number;
+  dockAt: number;
 }
 
 export interface OutingNode {

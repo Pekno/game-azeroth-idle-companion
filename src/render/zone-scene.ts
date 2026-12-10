@@ -24,7 +24,7 @@ import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
-import { bodyRows, deckUp, drawLiftCar, drawWater, swimFeet } from './road-water.ts';
+import { bodyRows, deckRise, deckUp, deckWidth, dockSurface, drawLiftCar, drawSeaGround, drawTransport, drawWater, shipScale, swimFeet } from './road-water.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
@@ -39,7 +39,7 @@ import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
-import { drawNear, drawScene, GZ, nearDrawables } from './scene.ts';
+import { drawNear, drawScene, drawSceneSea, GZ, nearDrawables } from './scene.ts';
 import { CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
 import type { TotemField } from './totem-field.ts';
 import { drawPlanted } from './totem-fx.ts';
@@ -49,7 +49,7 @@ import { gatheredNode, nodeAlpha, NODE_VANISH_MS, nodeX, trackNodes } from './ro
 import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedSheetSprite, steedWidth } from './sheet.ts';
 import { drawFlightTown } from './town-flight.ts';
 import { YARD } from './dummy-yard.ts';
-import { ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
+import { DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
@@ -580,7 +580,16 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // A hero's ghost running back: the road scrolls from the inn, the bodies come in from the right.
   const back = ghostBackPx(game);
   const road = w.x - back;
-  drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
+  // A ship's dock and crossing (#307): the ground right of the shore is sea, from the horizon down (no trees, rocks or grass on it); the shore is just right of the group's leader
+  // while it waits and goes by to the left as the crossing begins. A zeppelin's has no sea.
+  const shipSea = w.dock.kind === 'ship' && w.dock.sea > 0.01;
+  const shoreBase = HOME[0] + 18;
+  const shoreNow = (w.dock.sailFrom === null ? shoreBase : shoreBase - (w.x - w.dock.sailFrom));
+  const shoreEff = shipSea ? shoreNow + (1 - w.dock.sea) * (W - shoreNow) : W;
+  if (shipSea) {
+    drawSceneSea(g, game.zoneDef().id, now, road, shoreEff, v.fx.time);
+    drawSeaGround(g, shoreEff, now);
+  } else drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
   const F = z.fight;
   // The hunter shoots until the monsters have closed on them (the sim's dead zone), then fights with the melee weapon.
   const party = fighters(game, order, F && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || tail !== null) ? F : null);
@@ -604,7 +613,9 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The spells' effects start and age with the frame (the level-up and the hearthstone ask for theirs below).
   v.fx.step(frame, party);
   const rest = z.phase === 'rest';
-  const onRoad = walking(w);
+  // (On a deck the group stands whatever the scenery does: the crossing's road goes by under a ship or a zeppelin.)
+  const aboard = w.dock.deck > 0.5 && w.dock.view?.phase !== 'away';
+  const onRoad = walking(w) && !aboard;
   // The group hearths to the inn (or to the Town's flight master): it glows on the spot, flashes white and vanishes in
   // a column of light. After the night (or the flight) it walks back in from the west (left), out of the dark.
   const hearth = trip?.leg === 'hearth' ? trip.p : -1;
@@ -617,14 +628,14 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // Everyone, drawn back to front.
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
-  for (const d of nearDrawables(game.zoneDef().id, w.x)) list.push({ feet: d.feet, draw: () => d.draw(g) });
+  for (const d of nearDrawables(game.zoneDef().id, w.x)) if (!shipSea || d.x < shoreEff) list.push({ feet: d.feet, draw: () => d.draw(g) });
   if (escorting(game)) {
     // Behind the group's last, but not behind the chat.
     const x = Math.max(CHAT_EDGE_X + 6, (party[party.length - 1]?.home ?? HOME[0]) - 22);
     list.push({ feet: GZ + 14, draw: () => drawEscortee(g, game, w, x, GZ + 14, named ? plates : []) });
   }
   // On the road, each one drifts a little about their slot, back on it as the group stops.
-  const drift = (k: number) => Math.round(Math.sin(now / 1700 + k * 2.1) * DRIFT * Math.min(1, Math.abs(w.v) / ROAD_SPEED));
+  const drift = (k: number) => (aboard ? 0 : Math.round(Math.sin(now / 1700 + k * 2.1) * DRIFT * Math.min(1, Math.abs(w.v) / ROAD_SPEED)));
   // On the way home on foot (the stone on its cooldown) the group walks the road back: turned the other way, no hearthstone's flash.
   const homeward = trip?.leg === 'walk' && onRoad;
   // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
@@ -635,6 +646,29 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
     list.push({ feet: -1000, draw: () => drawLiftCar(g, cx, w.lift.dy, w.lift.k) });
   }
+  // The dock and the crossing (#307): the transport's picture, arriving from the right while it comes in. A ship stops with its deck's left end at the shore and the group walks
+  // onto it (`boardDx`); a zeppelin hovers in over the group, whose deck rises with it.
+  let deckFeet = GZ + 14;
+  let boardDx = 0;
+  let shipS = 0.6;
+  const dockView = w.dock.view;
+  const dockRise = Math.round(deckRise(w.dock.kind) * w.dock.deck);
+  if ((dockView || w.dock.deck > 0.01) && party.length) {
+    const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
+    const kind = w.dock.kind;
+    deckFeet = Math.round(party.reduce((s, p) => s + p.feet, 0) / party.length);
+    shipS = kind === 'ship' ? shipScale(shoreBase) : 0.6;
+    // The deck's left end: the shore for a ship (the group's middle walks to the deck's), under the group for a zeppelin.
+    const deckX = kind === 'ship' ? shoreBase : cx - deckWidth(kind, shipS) / 2;
+    if (kind === 'ship') boardDx = Math.round(shoreBase + deckWidth(kind, shipS) / 2 - cx);
+    // Away: it is out of sight until the last seconds before it docks, then slides in with the speed easing off.
+    const near = dockView?.phase === 'away' ? Math.min(1, dockView.comesIn / DOCK_ARRIVE_MS) : 0;
+    const visible = dockView ? (dockView.phase === 'away' ? dockView.comesIn < DOCK_ARRIVE_MS : true) : false;
+    const slide = Math.round(near * near * (W - deckX + 200));
+    const bob = kind === 'zeppelin' ? Math.round(Math.sin(now / 900) * 1.5) : Math.round(Math.sin(now / 1300));
+    if (visible || w.dock.deck > 0.01) list.push({ feet: -1000, draw: () => drawTransport(g, kind, deckX, shipS, slide, bob, visible ? 1 : w.dock.deck, deckFeet) });
+  }
+  const boarding = w.dock.kind === 'ship' && w.dock.deck > 0.02 && w.dock.deck < 0.98;
   party.forEach((p, k) => {
     const m = p.mate;
     const act = frame?.acts.get(m);
@@ -645,8 +679,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const held = act ? v.moves.spots.get(m.name) : undefined;
     if (held && act) [held.x, held.feet, held.dir] = [act.x, p.feet, 0];
     // On a lift's car the group stands on its floor, which slides up or down with the ride (render/road-water.ts).
-    const feet = Math.round(spot?.feet ?? p.feet) + liftDy;
-    const x = Math.round(act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k));
+    const feet = Math.round(spot?.feet ?? p.feet) + liftDy - dockRise;
+    const x = Math.round(act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k) + boardDx * w.dock.deck);
     // The level-up follows the hero; the hearthstone glows while it is cast.
     if (m.me) v.fx.levelUp(v.ding, x, feet);
     // A stance the hero took on the road pops its icon over them as the shift lands (the posture event: ui/app.ts).
@@ -690,6 +724,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     else if (z.phase === 'event' && z.event?.kind === 'chest' && m.me && z.t >= z.event.dur * CHEST_LANDED) [pose, fr] = ['gather', clockAt(p.spec, 'gather', now, 300, k)];
     else if (rest) [pose, fr] = restPose(game, m, p.spec, now, k);
     else if (onRoad) [pose, fr, byRoad] = ['walk', walkFrame(w, k, strideOf(p.spec.sheet)), true];
+    // Walking from the shore onto the deck, or off it.
+    else if (boarding) [pose, fr] = ['walk', p.spec.sheet ? frameByDistance(boardDx * w.dock.deck, strideOf(p.spec.sheet), k) : frameAt('walk', now, 70, k)];
     else if (z.phase === 'come') pose = 'ready';
     // At the jump the body is white a moment into the flash, then gone.
     if (hearth >= HEARTH_JUMP && v.fx.hearthOut(m.name, x, feet)) return;
@@ -903,6 +939,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
   // The band of water over the swimmers and the ground (render/road-water.ts).
   drawWater(g, w.swim, now);
+  // The sea of a ship's pier and crossing (the surface is the ship's waterline).
+  if (w.dock.sea > 0.01) drawWater(g, w.dock.sea, now, dockSurface(deckFeet, shipS), Math.max(0, Math.round(shoreEff)));
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');
   drawEvent(g, game, w, now, named ? plates : [], v.fx);

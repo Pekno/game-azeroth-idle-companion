@@ -24,7 +24,7 @@ Code: `tools/import-cmangos/transports.ts` (pure; `build.ts` calls it once the z
 
 **The cycle's origin is the transport's arrival at `docks[0]`** (`arriveMs` is 0 there), so within one cycle `0 = arrive0 < depart0 < arrive1 < depart1 <= periodMs`, and the crossings and the two stops fill the period exactly.
 The real server's origin is its own start, unknown to the game: the sim picks its epoch (a game clock of tick 0) and the cycle repeats every `periodMs` from it.
-A boarding with no wait (the first step, #298) rides `rideMs[i]` from the dock `i` it is at; the wait (#307) is the time to the next `arriveMs + k * periodMs` of that dock, boarding while the transport stands (`arriveMs` to `departMs`).
+A hero at the dock `i` at game time `t` (`Game.time`; its tick 0 is the cycle's origin) is aboard when the transport stands (`arriveMs` to `departMs` of the cycle) and rides `rideMs[i]` from its next departure: the wait (#307, `boardWaitMs`) is the time to `departMs + k * periodMs`, in `[0, periodMs)`. Every transport is at its dock 0 at tick 0, and a session starts at tick 0, so the phases are fixed; the real server's is not known.
 `seaMs`, #298's flat 60 s crossing, is gone: a trip rides `rideMs` of the transport it takes.
 
 ## How the times are computed
@@ -64,6 +64,6 @@ The boat (display 3015) and the zeppelin (3031) are baked as side-on sheets, `sh
 
 ## Not determined
 
-- The real server's phase: the game's own epoch is the sim's to choose (#307).
+- The real server's phase: the game's own epoch is tick 0 of the game clock, the same for every transport (#307).
 - The spline length is numeric (64 steps a segment, the ends mirrored), not the core's, so a crossing may differ from the core's by a fraction of a second; the check against the period bounds the sum.
 - Heroes' real positions on the ship and on the dock: `at` is the transport's stop, not a pier.

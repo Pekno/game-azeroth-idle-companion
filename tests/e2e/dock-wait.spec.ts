@@ -1,0 +1,116 @@
+import { test, expect, type Page } from '@playwright/test';
+import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixture.ts';
+
+/*
+ * The wait at the dock and the crossing on the road scene (issue #307). A trip leg with one ride of a ship or a zeppelin is put on the hero through `window.__ga` (the leg's
+ * own times: the sim's `heroDock` reads them): at the pier's end with the transport away (the sea under a ship's pier, nothing in sight), the transport coming in, docked with
+ * the group aboard, and under way with the scenery sliding by (over water for the ship, in the sky for the zeppelin). The outing bar says the wait with its countdown, then the
+ * crossing with its time left. Looked at in `dock-<kind>-<state>-<w>.png` (the whole scene and a crop of the group).
+ */
+
+test.use({ deviceScaleFactor: 2 });
+
+type Kind = 'ship' | 'zeppelin';
+const DOCK = { ship: 'Auberdine', zeppelin: 'Undercity' } as const;
+/** The leg's own times, ms from its start: 60 s of wait (the transport docks 20 s before it leaves), a 90 s crossing, a long trip around them. */
+const RIDE = { wait: 60_000, stop: 20_000, ms: 90_000, from: 5_000 };
+
+async function toWalk(page: Page): Promise<void> {
+  await page.evaluate(() => (window as any).__ga.setSpeed(8));
+  await page.waitForFunction(() => {
+    const g = (window as any).__ga.game;
+    const l = g.zone.leg;
+    return g.zone.phase === 'wait' && l && !l.done && !l.flat && l.yd > 60;
+  }, null, { timeout: 180_000, polling: 50 });
+  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+}
+
+/** Puts the hero on a trip leg with a ride of this kind, `t` ms into the leg. */
+async function onTrip(page: Page, kind: Kind, t: number): Promise<void> {
+  await page.evaluate(([kind, dock, r, t]) => {
+    const g = (window as any).__ga.game;
+    const z = g.zone;
+    const at = r.from + r.wait;
+    z.leg = {
+      kind: 'trip', from: z.at, to: z.at, yd: 100, step: z.outing, then: 'errand',
+      trip: {
+        key: 'map:0', name: 'Eastern Kingdoms', npc: 'Test', at: z.at, ms: 1_000_000, hands: 1, offers: 0,
+        rides: [{ at, ms: r.ms, kind, dock, from: 'Test dock', transport: 'transport:test', wait: r.wait, dockAt: at - r.stop }],
+      },
+    };
+    z.phase = 'wait';
+    z.t = t;
+    g.touch('tracker');
+  }, [kind, DOCK[kind], RIDE, t] as const);
+}
+
+/** Lets a little game time pass (the pieces ease in and out over a few hundred ms of it), then freezes. */
+async function settle(page: Page, ms = 700): Promise<void> {
+  await page.evaluate(() => (window as any).__ga.setSpeed(1));
+  await page.waitForTimeout(ms);
+  await page.evaluate(() => (window as any).__ga.setSpeed(0));
+  await page.waitForTimeout(150);
+}
+
+const dock = (page: Page) => page.evaluate(() => { const w = (window as any).__ga.view.walk; return { phase: w.dock.view?.phase ?? null, sea: w.dock.sea, deck: w.dock.deck, v: w.v, kind: w.dock.kind }; });
+
+for (const kind of ['ship', 'zeppelin'] as const) {
+  for (const w of [1152, 1512]) {
+    test(`the group waits at the ${kind}'s dock, boards it and crosses, at ${w} wide`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.setViewportSize({ width: w, height: 648 });
+      await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Voyageur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
+      await inZone(page);
+      await toWalk(page);
+      const word = kind === 'ship' ? 'bateau' : 'zeppelin';
+      const shot = async (state: string): Promise<void> => {
+        await page.screenshot({ path: `${SHOTS}/dock-${kind}-${state}-${w}.png` });
+        await page.screenshot({ path: `${SHOTS}/dock-${kind}-${state}-zoom-${w}.png`, clip: { x: 0, y: 120, width: w, height: 400 } });
+      };
+      const start = RIDE.from;
+      // Waiting, the transport still away: the road stands, the sea is under a ship's pier, no deck yet; the bar counts down to the departure.
+      await onTrip(page, kind, start + 2000);
+      await settle(page, 900);
+      const away = await dock(page);
+      expect(away.phase).toBe('away');
+      expect(away.v).toBeLessThan(1e-3);
+      expect(away.deck).toBe(0);
+      expect(away.sea).toBe(kind === 'ship' ? 1 : 0);
+      await expect(page.locator('#trip .tcm')).toContainText(`En attente du ${word} pour ${DOCK[kind]}`);
+      await expect(page.locator('#trip .tcm')).toContainText(/\d+ s|\d+ min \d\d s/);
+      await shot('wait');
+      // Coming in: the transport slides in from the right.
+      await onTrip(page, kind, start + RIDE.wait - RIDE.stop - 2500);
+      await settle(page, 600);
+      await shot('arriving');
+      // Docked: the group is aboard, standing, the departure still counting down.
+      await onTrip(page, kind, start + RIDE.wait - RIDE.stop + 4000);
+      await settle(page, 2000);
+      const docked = await dock(page);
+      expect(docked.phase).toBe('docked');
+      expect(docked.deck).toBe(1);
+      expect(docked.v).toBeLessThan(1e-3);
+      await expect(page.locator('#trip .tcm')).toContainText(`En attente du ${word} pour ${DOCK[kind]}`);
+      await shot('docked');
+      // Under way: the scenery slides by under the standing group, the bar says the crossing with its time left.
+      await onTrip(page, kind, start + RIDE.wait + 30_000);
+      await settle(page, 3500);
+      const sail = await dock(page);
+      expect(sail.phase).toBe('sailing');
+      expect(sail.deck).toBe(1);
+      expect(sail.sea).toBe(kind === 'ship' ? 1 : 0);
+      expect(sail.v).toBeGreaterThan(0);
+      await expect(page.locator('#trip .tcm')).toContainText(`En ${kind === 'ship' ? 'bateau' : 'zeppelin'} vers ${DOCK[kind]}`);
+      await expect(page.locator('#trip .tcm')).toContainText(/\d+ s|\d+ min \d\d s/);
+      await shot('sailing');
+      // Off it: the transport goes and the group is on the ground again.
+      await onTrip(page, kind, start + RIDE.wait + RIDE.ms + 1000);
+      await settle(page, 2500);
+      const off = await dock(page);
+      expect(off.phase).toBeNull();
+      expect(off.deck).toBe(0);
+      expect(off.sea).toBe(0);
+      expect(errors).toEqual([]);
+    });
+  }
+}

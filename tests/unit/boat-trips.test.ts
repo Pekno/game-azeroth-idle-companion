@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import type { Game } from '../../src/sim/game.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { boardingPoint, crossing, ridable, boardWaitMs, type Ordinary, type Place } from '../../src/sim/zone/transport.ts';
+import { boardingPoint, crossing, ridable, type Ordinary, type Place } from '../../src/sim/zone/transport.ts';
 import { routeBetween, routeMs } from '../../src/sim/zone/path.ts';
 import { nextErrand, tripLeg } from '../../src/sim/zone/errand.ts';
 import { legLeft } from '../../src/sim/zone.ts';
@@ -96,13 +96,15 @@ describe('the crossing', () => {
     expect(c.rides.length).toBe(1);
     expect(c.rides[0]).toMatchObject({ kind: 'ship', dock: 'Auberdine', transport: 'transport:176310' });
     expect(c.rides[0].ms).toBe(byId(176310).rideMs[0]);
+    expect(c.ms).toBe(c.rides[0].wait + c.rides[0].ms + 12_000); // the walk to the dock, the wait, the ride, the way on from the far dock
   });
 
   it('takes the Horde\'s zeppelin and rides the far leg in the other direction\'s time', () => {
-    const out = crossing(horde, at(1, 'zone:14x'), at(0, 'zone:12x'), free)!;
+    // (Alone on its line: which transport is the quickest depends on the clock, the one place the wait is priced.)
+    const out = crossing(only(horde, [175080]), at(1, 'zone:14x'), at(0, 'zone:12x'), free, 0)!;
     expect(out.rides[0]).toMatchObject({ kind: 'zeppelin', dock: "Grom'Gol Base Camp" });
     expect(out.rides[0].ms).toBe(byId(175080).rideMs[1]);
-    const back = crossing(horde, at(0, 'zone:12x'), at(1, 'zone:14x'), free)!;
+    const back = crossing(only(horde, [175080]), at(0, 'zone:12x'), at(1, 'zone:14x'), free)!;
     expect(back.rides[0].ms).toBe(byId(175080).rideMs[0]);
     expect(back.rides[0].dock).toBe('Orgrimmar');
   });
@@ -124,12 +126,12 @@ describe('the crossing', () => {
     const c = crossing(g, from, at(0, 'zone:12x'), island)!;
     expect(c.rides.map((r) => r.dock)).toEqual(['Auberdine', 'Menethil Harbor']);
     expect(c.rides.map((r) => r.ms)).toEqual([byId(176244).rideMs[0], byId(176310).rideMs[1]]);
-    expect(c.ms).toBe(c.rides[0].ms + c.rides[1].ms + 6000); // the two rides, then the flight on from Menethil
+    // the two waits and rides, then the flight on from Menethil
+    expect(c.ms).toBe(c.rides[0].wait + c.rides[0].ms + c.rides[1].wait + c.rides[1].ms + 6000);
   });
 
-  it('is null when no transport serves the pair for the side, and boards at once', () => {
+  it('is null when no transport serves the pair for the side', () => {
     expect(crossing(only(alliance, [164871]), at(0, 'zone:12'), at(1, 'zone:14x'), free)).toBeNull();
-    expect(boardWaitMs(alliance, byId(20808), 0, 123_456)).toBe(0);
   });
 });
 
@@ -150,8 +152,8 @@ describe('the trip over the sea', () => {
       expect(r.ms).toBe(t.rideMs[t.docks[1].name === r.dock ? 0 : 1]);
     }
     expect(out.kind).toBe(T.find((x) => x.id === out.transport)!.kind);
-    expect(a.trip!.ms).toBeGreaterThan(out.ms + back.ms);
-    expect(back.at).toBeGreaterThan(out.at + out.ms);
+    expect(a.trip!.ms).toBeGreaterThan(out.wait + out.ms + back.wait + back.ms);
+    expect(back.at - back.wait).toBeGreaterThan(out.at + out.ms);
     expect(JSON.stringify(a.trip)).toBe(JSON.stringify(b.trip));
   });
 
@@ -164,7 +166,7 @@ describe('the trip over the sea', () => {
     const r = leg.trip!.rides![0];
     g.zone.t = r.at + 1;
     const w = legLeft(g);
-    expect(w?.ride).toEqual({ kind: r.kind, dock: r.dock });
+    expect(w?.ride).toEqual({ kind: r.kind, dock: r.dock, boarding: false, leftMs: r.at + r.ms - g.zone.t });
     expect(walkWords(w!)).toBe(`En ${r.kind === 'ship' ? 'bateau' : 'zeppelin'} vers ${r.dock}`);
     expect(walkLine(w!)).toContain(' vers ');
     g.zone.t = 1;

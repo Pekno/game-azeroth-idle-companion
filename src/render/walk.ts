@@ -2,7 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
-import { approachK, ghostRoadMs, ghostRunMs, heroGhost, heroRide, heroSeg, objectiveEvent, walkHome, walkSkipped, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, heroSeg, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
 import { lyingFrame, type ActorSpec } from './actor.ts';
@@ -125,6 +125,8 @@ export interface WalkView {
   swim: number;
   /** The lift's car under the group: how present it is (0 to 1, eased), how far it stands over its lowest stop on the ground (px, 0 or negative: up) and whether it was going down. */
   lift: { k: number; dy: number; down: boolean };
+  /** The dock and the crossing (#307): how present the sea is (a ship's: 0 to 1, eased), how far the group is on the deck (0 to 1, eased), the kind of the transport last at the dock and the sim's view of it now. */
+  dock: { sea: number; deck: number; kind: 'ship' | 'zeppelin'; view: DockView | null; sailFrom: number | null };
 }
 
 /** Who comes to the group: a quest giver (their offer too), a quest's ender (who walks onto the road, or comes up to the turn-in), a stranger. */
@@ -146,11 +148,18 @@ export type Visit = Sighted & {
   pad: number | null;
 };
 
-export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, lift: { k: 0, dy: 0, down: false } });
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, lift: { k: 0, dy: 0, down: false }, dock: { sea: 0, deck: 0, kind: 'ship', view: null, sailFrom: null } });
 
 /** The group sinks into the water and climbs out of it in this many game ms; the lift's car fades in and out in `LIFT_EASE_MS`. */
 export const SWIM_EASE_MS = 220;
 export const LIFT_EASE_MS = 260;
+/** The group boards and steps off a deck, and the sea comes and goes, in these game ms; the scenery's pace on a crossing, a share of the road's (#307). */
+export const DOCK_EASE_MS = 400;
+/** The group walks from the shore onto a ship's deck (and off it) in this many game ms. */
+export const BOARD_MS = 1400;
+/** The transport is in sight this long before it docks, sliding in (game ms). */
+export const DOCK_ARRIVE_MS = 5000;
+export const SAIL_K = { ship: 0.45, zeppelin: 1.1 } as const;
 /** How far a lift's ride lifts the car over its lowest stop, which rests on the ground (px): up from it, or down to it. */
 export const RIDE_PX = 20;
 
@@ -179,6 +188,9 @@ const visitor = (ev: ZoneEvent | null) => !!ev && (ev.kind === 'quest' || ev.kin
  * swims at Classic's 4.72 yards a second whatever it rides: sim/mount.ts), the scenery slower than the run; on a lift's car nothing (the car carries the group, the road stands).
  */
 export function waitK(g: Game): number {
+  // At a dock the road stands; on a crossing the scenery slides by, slower under a ship than under a zeppelin (#307).
+  const dock = heroDock(g);
+  if (dock) return dock.phase === 'sailing' ? SAIL_K[dock.kind] : 0;
   const seg = heroSeg(g);
   if (seg === 'water') return Z.walk.swimYps / P.runYps;
   if (seg === 'ride' && heroRide(g)) return 0;
@@ -256,6 +268,15 @@ export function stepWalk(w: WalkView, g: Game): void {
     const s = ride.p * ride.p * (3 - 2 * ride.p);
     w.lift = { k: toward(w.lift.k, 1, dt / LIFT_EASE_MS), dy: -RIDE_PX * (ride.down ? 1 - s : s), down: ride.down };
   } else w.lift = { k: toward(w.lift.k, 0, dt / LIFT_EASE_MS), dy: toward(w.lift.dy, 0, (RIDE_PX * dt) / (2 * LIFT_EASE_MS)), down: w.lift.down };
+  // The dock (#307): the sea under a ship's pier and crossing, and the group aboard from the arrival of the transport to the end of the crossing.
+  const dk = g.mode === 'zone' ? heroDock(g) : null;
+  if (dk) w.dock.kind = dk.kind;
+  w.dock.view = dk;
+  w.dock.sea = toward(w.dock.sea, dk && dk.kind === 'ship' ? 1 : 0, dt / DOCK_EASE_MS);
+  w.dock.deck = toward(w.dock.deck, dk && dk.phase !== 'away' ? 1 : 0, dt / (dk?.kind === 'zeppelin' || (!dk && w.dock.kind === 'zeppelin') ? DOCK_EASE_MS : BOARD_MS));
+  // Where the scenery stood as the crossing began: the shore goes by from there.
+  if (dk?.phase === 'sailing') w.dock.sailFrom ??= w.x;
+  else w.dock.sailFrom = null;
   let target = targetSpeed(g, w);
   // Up to a node to gather, the group stops by it: the walk slows down to stand there, or goes on into the cast while
   // the road there is longer than the sim's walk.

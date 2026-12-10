@@ -620,7 +620,7 @@ export function renderOuting(app: App, time: number): void {
   }
   if (walkEl) {
     // The walk under way, in words, in metres and in time (sim/zone/walk.ts legLeft); the way home on foot has its words in the caption already.
-    const sig = `${walk?.kind ?? ''}${walk?.then ?? ''}|${walk ? Math.ceil(walk.ms / 1000) : -1}`;
+    const sig = `${walk?.kind ?? ''}${walk?.then ?? ''}${walk?.ride ? `${walk.ride.dock}${walk.ride.boarding ? 'w' : 'r'}` : ''}|${walk ? Math.ceil(walk.ms / 1000) : -1}`;
     if (sig !== shownWalk) {
       shownWalk = sig;
       walkEl.textContent = !walk ? '' : trip?.leg === 'walk' ? ` ${walkLine(walk).split(' · ').slice(1).join(' · ').replace(/^/, '· ')}` : ` · ${walkLine(walk)}`;
