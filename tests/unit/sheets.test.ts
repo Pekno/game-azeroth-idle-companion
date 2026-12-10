@@ -757,16 +757,30 @@ describe('transport sheets', () => {
     expect(sheet.kinds.lift).toBe(360);
     expect(sheet.sheets[360].marks.waterline).toBeUndefined();
     expect(sheet.sheets[360].yards).toBeCloseTo(9.6, 0);
+    // The lifts' landing (#323): the Thousand Needles elevator's deck, ramp and base, at the same scale as the car (12 px a yard), with where the ramp meets the ground
+    // (`foot`), where it reaches the deck (`ramp`) and where the car's middle stands on it (`car`): the ramp climbs from the foot to the deck's level, the car is past it.
+    const landing = sheet.sheets[sheet.kinds.landing];
+    expect(landing.w / landing.yards).toBeCloseTo(sheet.sheets[360].w / sheet.sheets[360].yards, 0);
+    const { foot, ramp, car, deck } = landing.marks;
+    expect(foot![1]).toBeGreaterThan(deck[2]);
+    expect(foot![1]).toBeLessThan(landing.ground);
+    expect(ramp!).toBeGreaterThan(foot![0]);
+    expect(car!).toBeGreaterThan(ramp!);
+    expect(car!).toBeLessThan(landing.w);
+    // The car's floor stands level with the deck: the car's own `deck` row on the landing's.
+    expect(sheet.sheets[360].marks.deck[0]).toBeLessThan(sheet.sheets[360].marks.deck[1]);
   });
 
   it('scale the marks of the config like the picture, keeping the outline pixel', () => {
     expect(scaleTransportMarks({ deck: [42, 743, 639], waterline: 711 }, 0.3)).toEqual({ deck: [13, 224, 192], waterline: 214 });
     expect(scaleTransportMarks({ deck: [10, 20, 30] }, 1)).toEqual({ deck: [10, 20, 30] });
+    expect(scaleTransportMarks({ deck: [100, 300, 260], foot: [96, 366], ramp: 285, car: 385 }, 0.5)).toEqual({ deck: [51, 151, 131], foot: [49, 184], ramp: 143, car: 193 });
   });
 
   it('refuse a kind with no picture and a malformed entry', () => {
     expect(() => initTransportInfo({ kinds: { ship: 1 }, sheets: {} })).toThrow(/no entry/);
     expect(() => initTransportInfo({ kinds: {}, sheets: { 1: { w: 1, h: 1, ax: 0, ground: 0, yards: 1, marks: { deck: [1, 2] } } } })).toThrow(/not \{ w, h/);
+    expect(() => initTransportInfo({ kinds: {}, sheets: { 1: { w: 9, h: 9, ax: 0, ground: 5, yards: 1, marks: { deck: [1, 2, 3], foot: [1] } } } })).toThrow(/foot is not/);
     initTransportInfo(sheet);
     expect(() => transportDisplay('submarine')).toThrow(/no transport display/);
     expect(() => transportInfo(1)).toThrow(/no transport info/);

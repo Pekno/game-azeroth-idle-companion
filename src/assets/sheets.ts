@@ -528,7 +528,8 @@ export function townInfo(key: string): TownInfo {
  * issue #307): `kinds` says which display a world transport's `kind` (`ship`, `zeppelin`) wears, and `sheets` has, for each display, the picture's size,
  * the x of the model's origin (`ax`), the y of its lowest row (`ground`: a ship's keel), the model's length in yards (`yards`) and its marks, in the
  * picture's own px: `deck` [x0, x1, y] is the floor passengers stand on (its span, the y of its line: stand a hero's feet there) and `waterline` the y of
- * the sea's surface on a ship's hull (a zeppelin flies, it has none). Both models face right, the way the heroes run.
+ * the sea's surface on a ship's hull (a zeppelin flies, it has none). Both models face right, the way the heroes run. The lifts' landing (`kinds.landing`, a
+ * piece of the Thousand Needles elevator's WMO) adds `foot`, `ramp` and `car`.
  */
 export interface TransportInfo {
   w: number;
@@ -536,7 +537,14 @@ export interface TransportInfo {
   ax: number;
   ground: number;
   yards: number;
-  marks: { deck: readonly [x0: number, x1: number, y: number]; waterline?: number };
+  marks: {
+    deck: readonly [x0: number, x1: number, y: number];
+    waterline?: number;
+    /** A lift's landing (`kinds.landing`): where its ramp meets the ground, the x where the ramp reaches the deck, and the x of the car's middle on it. */
+    foot?: readonly [x: number, y: number];
+    ramp?: number;
+    car?: number;
+  };
 }
 
 let transportKinds = new Map<string, number>();
@@ -551,6 +559,8 @@ export function initTransportInfo(json: unknown): void {
     if (!/^\d+$/.test(key)) throw new Error(`transport info ${key}: the key is not a display id`);
     if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || !isNums(i.marks.deck, 3)) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
     if (i.marks.waterline !== undefined && !Number.isFinite(i.marks.waterline)) throw new Error(`transport info ${key}: waterline is not a number`);
+    if (i.marks.foot !== undefined && !isNums(i.marks.foot, 2)) throw new Error(`transport info ${key}: foot is not [x, y]`);
+    for (const m of ['ramp', 'car'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
     infos.set(Number(key), i);
   }
   const kinds = new Map<string, number>();

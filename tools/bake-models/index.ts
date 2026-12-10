@@ -753,7 +753,7 @@ async function bakeTransport(e: TransportEntry, o: BakeOptions, page: BakePage, 
   if (!model) return false;
   const { url, doodads } = model;
   const scale = o.scale * (e.def.scale ?? 1);
-  const job: StillJob = { url, opaque: !!e.def.wmo, cut: e.def.wmo ? (e.def.cut ?? 0) : undefined, hide: e.def.hide, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale, ss: STILL_SS };
+  const job: StillJob = { url, opaque: !!e.def.wmo, cut: e.def.wmo ? (e.def.cut ?? 0) : undefined, top: e.def.top, hide: e.def.hide, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale, ss: STILL_SS };
   const still = await bakeStillPiece(job, e.sheet, TOWN_COLORS, o, page);
   const yards = Math.round(((still.w - 2) / scale) * 10) / 10;
   writeTransportsInfo({ [e.display]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, yards, marks: scaleTransportMarks(e.def.marks, e.def.scale ?? 1) } });

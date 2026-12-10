@@ -8,7 +8,7 @@ import { Rng } from '../rng.ts';
 import { roadK } from '../mount.ts';
 import { encounterWeight, pullPool } from './mobs.ts';
 import { enderSpots, giverSpots, hubSpots, logWork, taskSpots } from './log.ts';
-import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, type Route, type RouteSeg } from './path.ts';
+import { legMs, rideOf, routeAt, routeBetween, routeCut, routeMs, segMs, type Route, type RouteSeg } from './path.ts';
 import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
@@ -295,10 +295,11 @@ export function heroSeg(g: Game): RouteSeg['kind'] | null {
 }
 
 /**
- * The lift the hero is riding now, for the scene (read-only): `p` how far the ride has gone (0 to 1), `down` which way it goes. Null off a `ride` stretch or when the
+ * The lift the hero is riding now, for the scene (read-only): `p` how far the ride has gone (0 to 1), `ms` how long the whole ride takes (the scene walks the group up
+ * the landing's ramp and down it in the ride's own time), `down` which way it goes. Null off a `ride` stretch or when the
  * stretch is not a lift of the dump (a hand-made link is walked, not ridden). The direction is the grid's: a lift's link is stored top platform first (`rideOf`).
  */
-export function heroRide(g: Game): { p: number; down: boolean } | null {
+export function heroRide(g: Game): { p: number; ms: number; down: boolean } | null {
   const z = g.zone;
   const leg = z.leg;
   if (heroSeg(g) !== 'ride' || !leg?.route) return null;
@@ -306,7 +307,26 @@ export function heroRide(g: Game): { p: number; down: boolean } | null {
   if (!grid) return null;
   const cut = routeCut(leg.route, z.t, roadK(g));
   const ride = rideOf(grid, leg.route.pts[cut.seg], leg.route.pts[cut.seg + 1]);
-  return ride?.lift ? { p: cut.f, down: ride.down } : null;
+  return ride?.lift ? { p: cut.f, ms: leg.route.segs[cut.seg].ms, down: ride.down } : null;
+}
+
+/**
+ * The lift the hero walks to now, for the scene (read-only): on a stretch of land whose next is a lift's ride going up, `lead` is the time left before the ride starts and `ms` the ride's
+ * duration, so that the landing's ramp comes up the road to meet the group. Null elsewhere (a ride going down starts at the top, which the scene does not draw).
+ */
+export function heroRideAhead(g: Game): { lead: number; ms: number } | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (heroSeg(g) !== 'land' || !leg?.route) return null;
+  const grid = g.content.walkGrids?.[g.player.zone];
+  if (!grid) return null;
+  const k = roadK(g);
+  const cut = routeCut(leg.route, z.t, k);
+  const next = leg.route.segs[cut.seg + 1];
+  if (next?.kind !== 'ride') return null;
+  const ride = rideOf(grid, leg.route.pts[cut.seg + 1], leg.route.pts[cut.seg + 2]);
+  if (!ride?.lift || ride.down) return null;
+  return { lead: (1 - cut.f) * segMs(leg.route.segs[cut.seg], k), ms: next.ms };
 }
 
 /**
