@@ -38,6 +38,8 @@ export type SegKind = RouteSeg['kind'];
 export interface WalkPath {
   pts: Pt[];
   kinds: SegKind[];
+  /** The stretches that are a ferry's crossing, not a lift's (`kinds` says `ride` for both): read the words and the note from it. */
+  boats?: boolean[];
 }
 
 /** Where the hero is shown now, and the way it heads (a world step), when it walks. */
@@ -52,6 +54,8 @@ export interface HeroPlace {
   seg: SegKind | null;
   /** The path still to walk (null: no path, the maps draw the straight line to the destination). */
   ahead: WalkPath | null;
+  /** The ferry the walk's path is on now (issue #24): where it lands, and whether the hero still waits at the pier. */
+  boat?: { kind: 'ship' | 'zeppelin'; dock: string; boarding: boolean } | null;
 }
 
 const lerp = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -61,10 +65,12 @@ const delta = (a: Pt, b: Pt): Pt => [b[0] - a[0], b[1] - a[1]];
  * A walker `ms` ms into a route at the pace of `k` (sim/zone/path.ts routeCut): its place, the way of the stretch it is on (the next one when it stands on a
  * corner), what that stretch is, and the path still to go (the cut point, then the route's points after it).
  */
-export function onRoute(route: Route, ms: number, k: number): { at: Pt; heading: Pt | null; seg: SegKind; ahead: WalkPath } {
-  const { seg, at } = routeCut(route, ms, k);
+export function onRoute(route: Route, ms: number, k: number): { at: Pt; heading: Pt | null; seg: SegKind; ahead: WalkPath; boat: HeroPlace['boat'] } {
+  const { seg, at, into } = routeCut(route, ms, k);
   const pts: Pt[] = [at, ...route.pts.slice(seg + 1)];
   const kinds = route.segs.slice(seg).map((x) => x.kind);
+  const boats = route.segs.slice(seg).map((x) => !!x.boat);
+  const b = route.segs[seg]?.boat;
   // The way of the whole stretch (the part left of it is short and rounded to yards at its end: its own direction would jitter).
   let heading: Pt | null = null;
   for (let i = seg; i + 1 < route.pts.length; i++) {
@@ -73,7 +79,7 @@ export function onRoute(route: Route, ms: number, k: number): { at: Pt; heading:
       break;
     }
   }
-  return { at, heading, seg: route.segs[seg]?.kind ?? 'land', ahead: { pts, kinds } };
+  return { at, heading, seg: route.segs[seg]?.kind ?? 'land', ahead: { pts, kinds, boats }, boat: b ? { kind: b.kind, dock: b.dock, boarding: into < b.wait } : null };
 }
 
 /**
@@ -91,7 +97,7 @@ export function heroPlace(g: Game): HeroPlace | null {
     const route = ghostRoute(g)?.route;
     if (route) {
       const r = onRoute(route, p * routeMs(route, 1), 1);
-      return { at: r.at, heading: r.heading, casting: false, ghost: true, seg: r.seg, ahead: r.ahead };
+      return { at: r.at, heading: r.heading, casting: false, ghost: true, seg: r.seg, ahead: r.ahead, boat: r.boat };
     }
     return { at: lerp(from, body, p), heading: delta(from, body), casting: false, ghost: true, seg: null, ahead: null };
   }
@@ -105,7 +111,7 @@ export function heroPlace(g: Game): HeroPlace | null {
       if (leg.route) {
         const k = roadK(g);
         const r = onRoute(leg.route, trip.p * routeMs(leg.route, k), k);
-        return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead };
+        return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead, boat: r.boat };
       }
       return { at: lerp(leg.from, leg.to, trip.p), heading: delta(leg.from, leg.to), casting: false, ghost: false, seg: null, ahead: null };
     }
@@ -113,7 +119,7 @@ export function heroPlace(g: Game): HeroPlace | null {
   const walking = !!leg && !leg.done && !leg.flat && leg.step === z.outing && z.phase === 'wait';
   if (walking && leg.route) {
     const r = onRoute(leg.route, z.t, roadK(g));
-    return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead };
+    return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead, boat: r.boat };
   }
   const at = heroNow(g) ?? body;
   return { at, heading: walking ? delta(leg.from, leg.to) : null, casting: false, ghost: false, seg: null, ahead: null };
@@ -244,6 +250,9 @@ export function destination(g: Game): Destination | null {
 
 /** The walk's words (French), the way the outing bar and the tracker say it. */
 export function walkWords(w: LegLeft): string {
+  // On a boat or a zeppelin (a trip's crossing, or a same-zone ferry's, issue #24), whatever the walk is for.
+  // The wait at the dock, then the crossing (#307).
+  if (w.ride) return w.ride.boarding ? `En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
   switch (w.kind) {
     case 'giver': return 'En route vers le donneur de quête';
     case 'objective': return 'En route vers l’objectif';
@@ -252,8 +261,6 @@ export function walkWords(w: LegLeft): string {
     case 'home': return w.then === 'vendor' ? `Retour au marchand${w.vendor ? ` (${w.vendor})` : ''}` : 'Retour à l’auberge';
     case 'ghost': return 'Retour au corps';
     case 'trip':
-      // The wait at the dock, then the crossing (#307).
-      if (w.ride) return w.ride.boarding ? `En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
       return `En voyage vers ${w.dest ?? 'une autre zone'}${w.npc ? ` (${w.npc})` : ''}`;
   }
 }
@@ -275,12 +282,17 @@ export function pathNote(ahead: WalkPath | null): string {
   if (!ahead) return '';
   let water = 0;
   let rides = 0;
+  let boats = 0;
   ahead.kinds.forEach((k, i) => {
     if (k === 'water') water += pathYd(ahead.pts[i], ahead.pts[i + 1]);
-    else if (k === 'ride') rides++;
+    else if (k === 'ride') {
+      if (ahead.boats?.[i]) boats++;
+      else rides++;
+    }
   });
   const parts: string[] = [];
   if (water >= 1) parts.push(`dont ${metresText(water)} à la nage`);
+  if (boats) parts.push(boats > 1 ? `${boats} traversées en bateau` : 'une traversée en bateau');
   if (rides) parts.push(rides > 1 ? `${rides} ascenseurs` : 'un ascenseur');
   return parts.join(' · ');
 }

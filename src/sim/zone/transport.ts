@@ -59,12 +59,10 @@ export function boardingPoint(g: Game, t: TransportDef, end: 0 | 1): Boarding | 
   if (grid) {
     out = null;
     const zd = zoneById(g.content, d.zone!);
-    let fm: [number, number] | null = null;
-    let fd = Infinity;
-    for (const l of zd?.places?.flights ?? []) {
-      const dd = Math.hypot(l.at[0] - d.at[0], l.at[1] - d.at[1]);
-      if (dd < fd) [fm, fd] = [[l.at[0], l.at[1]], dd];
-    }
+    // The zone's flight masters, the nearest first: a pier is dry-reachable from the one on its own land (the Forgotten Coast's from Camp Mojache's, not from the isle's, issue #24).
+    const fms = [...(zd?.places?.flights ?? [])]
+      .map((l) => ({ at: [l.at[0], l.at[1]] as [number, number], d: Math.hypot(l.at[0] - d.at[0], l.at[1] - d.at[1]) }))
+      .sort((x, y) => x.d - y.d);
     const r0 = Math.floor((grid.x0 - d.at[0]) / WALK_CELL);
     const c0 = Math.floor((grid.y0 - d.at[1]) / WALK_CELL);
     const max = Math.ceil(CONFIG.zone.walk.trip.dockReachYd / WALK_CELL);
@@ -84,13 +82,16 @@ export function boardingPoint(g: Game, t: TransportDef, end: 0 | 1): Boarding | 
       }
     }
     cands.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]);
-    for (const [, r, c, layer] of cands.slice(0, BOARDING_TRIES)) {
-      const at: [number, number] = [Math.round(grid.x0 - (r + 0.5) * WALK_CELL), Math.round(grid.y0 - (c + 0.5) * WALK_CELL)];
-      const way = fm ? routeBetween(g, fm, at, d.zone, false, true, [undefined, layer]) : null;
-      if (!fm || (way && way.waterYd === 0)) {
-        out = { at, layer };
-        break;
+    for (const fm of fms.length ? fms.map((f) => f.at) : [null]) {
+      for (const [, r, c, layer] of cands.slice(0, BOARDING_TRIES)) {
+        const at: [number, number] = [Math.round(grid.x0 - (r + 0.5) * WALK_CELL), Math.round(grid.y0 - (c + 0.5) * WALK_CELL)];
+        const way = fm ? routeBetween(g, fm, at, d.zone, false, true, [undefined, layer]) : null;
+        if (!fm || (way && way.waterYd === 0)) {
+          out = { at, layer };
+          break;
+        }
       }
+      if (out) break;
     }
   }
   memo.set(key, out);
@@ -101,11 +102,22 @@ const BOARDING_TRIES = 60;
 const boardings = new WeakMap<object, Map<string, Boarding | null>>();
 
 /** The transports the hero's side may ride: a transport with no `side` is for both (Booty Bay and Ratchet), in the world's order. */
-export const ridable = (g: Game): TransportDef[] => {
+const forSide = (g: Game): TransportDef[] => {
   const side = sideOf(g);
-  // (A ferry whose two docks are in one zone is a walk of that zone's grid, not a crossing of the trips: left out.)
-  return (g.content.transports ?? []).filter((t) => (!t.side || t.side === side) && t.docks[0].zone !== t.docks[1].zone);
+  return (g.content.transports ?? []).filter((t) => !t.side || t.side === side);
 };
+export const ridable = (g: Game): TransportDef[] =>
+  // (A ferry whose two docks are in one zone is a stretch of that zone's walks, `ferriesIn`, not a crossing of the trips: left out.)
+  forSide(g).filter((t) => t.docks[0].zone !== t.docks[1].zone);
+
+/** The ferries of the hero's side whose two docks are in `zone` (Feralas' Feathermoon ferry, issue #24): `routeBetween` rides one when it is quicker than the walk and the swim. */
+export function ferriesIn(g: Game, zone: string): TransportDef[] {
+  // (The zone's own ferries first: a route in a zone with none asks nothing of the hero, and a game with no hero has no side to ride for.)
+  const here = (g.content.transports ?? []).filter((t) => t.docks[0].zone === zone && t.docks[1].zone === zone);
+  if (!here.length || !g.hero) return [];
+  const side = sideOf(g);
+  return here.filter((t) => !t.side || t.side === side);
+}
 
 /** The transport at a dock end in its cycle, at a game time: docked (between its arrival and its departure) or away, and the time to the next of each. */
 export interface DockState {

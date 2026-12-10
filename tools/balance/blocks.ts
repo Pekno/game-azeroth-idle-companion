@@ -375,6 +375,10 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.walk.trip.boat.min`, `Levels ${a}-${b}: minutes ridden on boats and zeppelins (${what})`, wk.map((w) => (w.legs.trip?.rideMs ?? 0) / 60_000), { unit: 'min', col: 'boat min' });
         // The wait at the docks for the transport (issue #307): the minutes a bracket stood at a pier before the boat or the zeppelin left.
         out.metric(`${k}.walk.trip.boat.wait.min`, `Levels ${a}-${b}: minutes waited at the docks for boats and zeppelins (${what})`, wk.map((w) => (w.legs.trip?.waitMs ?? 0) / 60_000), { unit: 'min', col: 'boat wait min' });
+        // The same-zone ferry (issue #24: Feralas' Feathermoon ferry, ridden by the walks' routes): its crossings and their minutes, as ridden (not swum).
+        out.metric(`${k}.walk.ferry.n`, `Levels ${a}-${b}: ferry crossings of the walks inside a zone (${what})`, wk.map((w) => w.ferry.n), { unit: 'rides', col: 'ferry rides' });
+        out.metric(`${k}.walk.ferry.min`, `Levels ${a}-${b}: minutes ridden on the ferry inside a zone (${what})`, wk.map((w) => w.ferry.ms / 60_000), { unit: 'min', col: 'ferry min' });
+        out.metric(`${k}.walk.ferry.wait.min`, `Levels ${a}-${b}: minutes waited at the pier of the ferry inside a zone (${what})`, wk.map((w) => w.ferry.waitMs / 60_000), { unit: 'min', col: 'ferry wait min' });
         out.metric(`${k}.walk.share`, `Levels ${a}-${b}: share of the zone's time spent walking, every kind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [Object.keys(w.ms).filter((x) => x.startsWith('walk:')).reduce((acc, x) => acc + hOf(w, x), 0) / totalH[i]] : [])), { unit: 'share', col: 'time walking' });
         out.metric(`${k}.walk.grindShare`, `Levels ${a}-${b}: share of the zone's time in fights that pay no quest, the grind (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'fight:grind') / totalH[i]] : [])), { unit: 'share', col: 'grind' });
         // The paths (issue #286): the yards walked over the yards of the straight lines between the walks' ends (the legs and the ways home), and the yards swum.

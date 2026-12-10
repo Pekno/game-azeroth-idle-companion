@@ -138,6 +138,8 @@ export interface TripInfo {
   offers: number;
   /** The boats and zeppelins the trip rides (a trip that changes continent), in the order of the trip, each with its start counted from the start of the leg (#306). */
   rides?: TripRide[];
+  /** The yards swum on the far walk from the destination zone's flight master to the NPC, both ways (the tally's: the walk's own route is not kept), and the zone it is in. */
+  far?: { zone: string; waterYd: number };
 }
 
 /**
