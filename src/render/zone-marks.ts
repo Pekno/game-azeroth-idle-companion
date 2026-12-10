@@ -252,15 +252,18 @@ export function walkWords(w: LegLeft): string {
     case 'home': return w.then === 'vendor' ? `Retour au marchand${w.vendor ? ` (${w.vendor})` : ''}` : 'Retour à l’auberge';
     case 'ghost': return 'Retour au corps';
     case 'trip':
-      if (w.ride) return `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
+      // The wait at the dock, then the crossing (#307).
+      if (w.ride) return w.ride.boarding ? `En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
       return `En voyage vers ${w.dest ?? 'une autre zone'}${w.npc ? ` (${w.npc})` : ''}`;
   }
 }
 
 /** The whole line: the words, the yards left in metres and, when `withTime`, the time left (game time at the hero's pace now: « 24 s », « 1 min 05 s »). */
 export function walkLine(w: LegLeft, withTime = true): string {
-  const s = Math.ceil(w.ms / 1000);
+  // On a boat or at its dock the time left is the wait's or the crossing's, and there are no yards to walk.
+  const s = Math.ceil((w.ride ? w.ride.leftMs : w.ms) / 1000);
   const t = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
+  if (w.ride) return `${walkWords(w)}${withTime ? ` · ${t}` : ''}`;
   return `${walkWords(w)} · ${metresText(w.yd)}${withTime ? ` · ${t}` : ''}${w.seg === 'water' ? ' · à la nage' : w.seg === 'ride' ? ' · dans l’ascenseur' : ''}`;
 }
 

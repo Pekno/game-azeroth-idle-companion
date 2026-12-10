@@ -309,6 +309,30 @@ export function heroRide(g: Game): { p: number; down: boolean } | null {
   return ride?.lift ? { p: cut.f, down: ride.down } : null;
 }
 
+/**
+ * The transport the group is at the dock of, or riding, now (#307; read-only, for the scene): `away` the group waits at the pier and the transport is not there yet
+ * (`comesIn` ms to its arrival), `docked` it stands there, the group aboard, until it leaves (`leavesIn`), `sailing` the crossing (`p` how far, 0 to 1, `leftMs` the time left).
+ * All from the leg's own times, so the scene and the bar agree. Null with no trip, no ride in reach, or off the `wait` phase.
+ */
+export interface DockView {
+  kind: 'ship' | 'zeppelin';
+  dock: string;
+  phase: 'away' | 'docked' | 'sailing';
+  comesIn: number;
+  leavesIn: number;
+  p: number;
+  leftMs: number;
+}
+export function heroDock(g: Game): DockView | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (z.phase !== 'wait' || !leg?.trip?.rides || leg.done || leg.step !== z.outing) return null;
+  const r = leg.trip.rides.find((x) => z.t >= x.at - x.wait && z.t < x.at + x.ms);
+  if (!r) return null;
+  const phase = z.t < r.dockAt ? 'away' : z.t < r.at ? 'docked' : 'sailing';
+  return { kind: r.kind, dock: r.dock, phase, comesIn: Math.max(0, r.dockAt - z.t), leavesIn: Math.max(0, r.at - z.t), p: Math.max(0, Math.min(1, (z.t - r.at) / r.ms)), leftMs: Math.max(0, r.at + r.ms - z.t) };
+}
+
 /** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
 export interface QuestMark {
   kind: 'giver' | 'ender' | 'incomplete' | 'objective';
@@ -371,7 +395,7 @@ export interface LegLeft {
   dest?: string;
   npc?: string;
   /** The boat or zeppelin a trip is on now, and the dock it goes to (#306). */
-  ride?: { kind: 'ship' | 'zeppelin'; dock: string };
+  ride?: { kind: 'ship' | 'zeppelin'; dock: string; /** Still waiting for it (the countdown is to its departure) or on board (to its arrival). */ boarding: boolean; leftMs: number };
   /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
   seg?: RouteSeg['kind'];
 }
@@ -384,8 +408,9 @@ export function legLeft(g: Game): LegLeft | null {
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
     const seg = heroSeg(g);
-    const ride = leg.trip?.rides?.find((r) => z.t >= r.at && z.t < r.at + r.ms);
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(ride ? { ride: { kind: ride.kind, dock: ride.dock } } : {}), ...(seg ? { seg } : {}) };
+    const r = leg.trip?.rides?.find((x) => z.t >= x.at - x.wait && z.t < x.at + x.ms);
+    const ride = r ? { kind: r.kind, dock: r.dock, boarding: z.t < r.at, leftMs: Math.max(0, (z.t < r.at ? r.at : r.at + r.ms) - z.t) } : null;
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(ride ? { ride } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
@@ -510,7 +535,7 @@ export function ghostFootMs(g: Game): number | null {
 export interface WalkTally {
   ms: Record<string, number>;
   /** By kind: the walks, their yards (the path's), the yards of the straight lines between their ends and the yards swum. */
-  legs: Record<string, { n: number; yd: number; straight: number; water: number; ms?: number; rides?: number; rideMs?: number }>;
+  legs: Record<string, { n: number; yd: number; straight: number; water: number; ms?: number; rides?: number; rideMs?: number; waitMs?: number }>;
   homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
   /** By the zone the walk was in: the yards of the walks' paths and the yards swum (a vendor trip is a leg, counted once), to see where the water is crossed (issue #302). */
   zones: Record<string, { yd: number; water: number }>;
@@ -543,6 +568,7 @@ function noteLeg(g: Game, leg: WalkLeg): void {
     for (const r of leg.trip.rides ?? []) {
       e.rides = (e.rides ?? 0) + 1;
       e.rideMs = (e.rideMs ?? 0) + r.ms;
+      e.waitMs = (e.waitMs ?? 0) + r.wait;
     }
   }
   noteZone(g, leg.yd, leg.route?.waterYd ?? 0);

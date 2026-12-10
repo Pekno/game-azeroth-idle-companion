@@ -107,12 +107,35 @@ export const ridable = (g: Game): TransportDef[] => {
   return (g.content.transports ?? []).filter((t) => (!t.side || t.side === side) && t.docks[0].zone !== t.docks[1].zone);
 };
 
+/** The transport at a dock end in its cycle, at a game time: docked (between its arrival and its departure) or away, and the time to the next of each. */
+export interface DockState {
+  docked: boolean;
+  /** Game ms to the next arrival (0 while docked) and to the next departure (0 at the instant it leaves). */
+  toArriveMs: number;
+  toDepartMs: number;
+}
+
+const mod = (a: number, n: number): number => ((a % n) + n) % n;
+
 /**
- * The wait for the transport at a dock: none, the boarding is instant (the owner, 2026-12-09, issue #306). **The one place the real wait is added** (#307): the time from
- * `arrivalMs` (the game ms the hero stands at the dock `end` of `t`, counted from the start of the trip) to the transport's next `arriveMs + k * periodMs` there, boarding while it stands.
+ * Where a transport is at the dock `end` at game time `atMs` (`Game.time`, the cycle's origin is tick 0): a pure function of the time, the world's `periodMs` and the
+ * dock's `arriveMs` / `departMs`, so a replay and the offline catch-up see the same boat (#307, the owner, 2026-12-09: « timer to wait for it »).
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export const boardWaitMs = (_g: Game, _t: TransportDef, _end: 0 | 1, _arrivalMs: number): number => 0;
+export function dockState(t: TransportDef, end: 0 | 1, atMs: number): DockState {
+  const d = t.docks[end];
+  const since = mod(atMs - d.arriveMs, t.periodMs);
+  const stay = d.departMs - d.arriveMs;
+  const docked = since < stay;
+  return { docked, toArriveMs: docked ? 0 : t.periodMs - since, toDepartMs: mod(d.departMs - atMs, t.periodMs) };
+}
+
+/**
+ * The wait for the transport at a dock (#307, the owner, 2026-12-09: « Add a sub issues for boat bake and timer to wait for it »). **The one place the wait is added.**
+ * A hero standing at the dock `end` of `t` at game time `atMs` boards the next time the transport stands there (at once when it is docked: Classic's boat waits with its
+ * passengers aboard) and rides when it leaves: the wait is the time to its next departure, `departMs + k * periodMs`, in `[0, periodMs)`. No stream: the same time gives the
+ * same wait. (A hero reaching the dock while it stands waits out the stop: the ride is the world's `rideMs` from the departure, never shortened.)
+ */
+export const boardWaitMs = (t: TransportDef, end: 0 | 1, atMs: number): number => dockState(t, end, atMs).toDepartMs;
 
 interface Node {
   place: Place;
@@ -124,7 +147,7 @@ interface Node {
 interface Edge {
   from: number;
   ms: number;
-  ride?: { t: TransportDef; end: 0 | 1 };
+  ride?: { t: TransportDef; end: 0 | 1; wait: number };
 }
 
 /**
@@ -132,7 +155,7 @@ interface Edge {
  * the far dock the ordinary means to `to` or to the dock of another transport (a chain). The shortest total time wins, the world's order of the transports breaking a
  * tie. Null when no transport serves the pair for the side (the caller's trip is then not made: nothing is invented).
  */
-export function crossing(g: Game, from: Place, to: Place, ordinary: Ordinary): Crossing | null {
+export function crossing(g: Game, from: Place, to: Place, ordinary: Ordinary, startMs: number = g.time): Crossing | null {
   const nodes: Node[] = [{ place: from }, { place: to }];
   for (const t of ridable(g)) {
     const piers = [boardingPoint(g, t, 0), boardingPoint(g, t, 1)];
@@ -162,7 +185,9 @@ export function crossing(g: Game, from: Place, to: Place, ordinary: Ordinary): C
       // The ride: to the alighting node of the other end, for the crossing's own time in that direction.
       const { t, end } = a.board;
       const v = nodes.findIndex((n) => n.alight?.t === t && n.alight.end === 1 - end);
-      relax(v, boardWaitMs(g, t, end, best[u]) + t.rideMs[end], { t, end });
+      // The wait is the one the hero will really have at the time he reaches the dock (`startMs` + the way so far, a pure function of the clock: no mean needed).
+      const wait = boardWaitMs(t, end, startMs + best[u]);
+      relax(v, wait + t.rideMs[end], { t, end, wait });
       continue;
     }
     // From the start or a landing: on to the target, or to a dock of the same continent.
@@ -179,8 +204,10 @@ export function crossing(g: Game, from: Place, to: Place, ordinary: Ordinary): C
   let at = 0;
   for (const e of edges) {
     if (e.ride) {
-      const { t, end } = e.ride;
-      rides.push({ at, ms: e.ms, kind: t.kind, dock: t.docks[1 - end].name, transport: t.id });
+      const { t, end, wait } = e.ride;
+      // `at` is the departure (the wait ends there), the transport stands at the dock from `dockAt`: its arrival, or the hero's when it is already there.
+      const stay = t.docks[end].departMs - t.docks[end].arriveMs;
+      rides.push({ at: at + wait, ms: t.rideMs[end], kind: t.kind, dock: t.docks[1 - end].name, transport: t.id, wait, dockAt: at + wait - Math.min(wait, stay), from: t.docks[end].name });
     }
     at += e.ms;
   }

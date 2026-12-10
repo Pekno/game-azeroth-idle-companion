@@ -1553,6 +1553,8 @@ export interface WalkSum {
   /** The boats and zeppelins the trips rode (#306): how many, and their ms; only the `trip` kind sets them. */
   rides?: number;
   rideMs?: number;
+  /** The ms waited at the docks for the transports (#307). */
+  waitMs?: number;
 }
 
 export interface ClimbSeed {
@@ -1838,6 +1840,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       if (v.ms) e.ms = (e.ms ?? 0) + v.ms;
       if (v.rides) e.rides = (e.rides ?? 0) + v.rides;
       if (v.rideMs) e.rideMs = (e.rideMs ?? 0) + v.rideMs;
+      if (v.waitMs) e.waitMs = (e.waitMs ?? 0) + v.waitMs;
     }
     for (const [k, v] of Object.entries(t.zones)) {
       const e = (w.zones[k] ??= { yd: 0, water: 0 });
