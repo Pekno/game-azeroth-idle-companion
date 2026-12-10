@@ -94,7 +94,7 @@ describe('the trip\'s price', () => {
     expect(a.from).toEqual(heroAt(g));
   });
 
-  it('crosses the sea at the flat time between continents, and walks a capital\'s flat yards', () => {
+  it('crosses the sea on a real transport between continents, and walks a capital\'s flat yards', () => {
     const g = game(3, { zone: zoneByName('Durotar').id, race: 'orc', cls: 'Guerrier', level: 5 } as never);
     const grpOffers = nextErrand(g);
     expect(grpOffers?.key).toBe('map:1');
@@ -102,9 +102,11 @@ describe('the trip\'s price', () => {
     // Same continent (Kalimdor): the flight, then the capital's flat walk each way.
     expect(leg.trip!.map).toBe(1);
     const sameCont = leg.trip!.ms;
+    // The crossing to the other continent is a real transport's ride (tests/unit/boat-trips.test.ts), never the flat flight.
     const east = { ...grpOffers!, key: 'map:0', map: 0 };
-    const sea = tripLeg(g, east)!.trip!.ms;
-    expect(sea - sameCont).toBeCloseTo(2 * (CONFIG.zone.walk.trip.seaMs - CONFIG.zone.travelMs), 0);
+    const sea = tripLeg(g, east)!;
+    expect(sea.trip!.rides!.length).toBeGreaterThan(0);
+    expect(sea.trip!.ms).toBeGreaterThan(sameCont + 2 * 60_000);
     const walkB = (CONFIG.zone.walk.trip.capitalYd / CONFIG.zone.pace.runYps) * 1000;
     expect(sameCont).toBeGreaterThanOrEqual(2 * (CONFIG.zone.travelMs + walkB) - 1);
   });

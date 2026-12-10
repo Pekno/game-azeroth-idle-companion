@@ -9,7 +9,8 @@ import { enderSpots, giverSpots, hubNext, logFull, logReady } from './log.ts';
 import { dropShift } from './cast.ts';
 import { routeBetween, routeMs, type Route } from './path.ts';
 import { heroAt, homeSpot, nearestSpot, realWalks, remotePlace, usable, type Pt } from './walk.ts';
-import type { TripInfo, WalkLeg, ZoneTask } from './types.ts';
+import { crossing, type Ordinary, type Place } from './transport.ts';
+import type { TripInfo, TripRide, WalkLeg, ZoneTask } from './types.ts';
 
 const W = CONFIG.zone.walk;
 const RUN = CONFIG.zone.pace.runYps;
@@ -104,9 +105,36 @@ const walkMs = (route: Route | null, yd: number, k: number): number => (route ? 
 const npcOf = (e: Errand): string => (e.kind === 'hand' ? e.def.ender : e.def.giver) ?? '';
 
 /**
+ * The time between two places of one continent by the trip's ordinary means: the walk when both are in one zone, else the walk to the flight master of the first's
+ * zone (`from`'s own is the zone's flight master already: 0), the flight (`travelMsOf`, no fare) and the walk from the other zone's flight master. A capital has no
+ * zone: its walk is `walk.trip.capitalYd` flat. The walk from a flight master to a place is the same both ways (the route from the master), so a round trip is symmetric.
+ */
+function ordinaryOf(g: Game): Ordinary {
+  const k = mountK(g);
+  /** The walk between the flight master of the zone and a place: dry when the place is a boarding point (a pier is walked to dry, even where a swim is quicker). */
+  const toMaster = (p: Place): number => {
+    const zd = p.zone ? zoneById(g.content, p.zone) : undefined;
+    if (!zd?.extent) return walkMs(null, W.trip.capitalYd, k);
+    const fm = flightSpot(g, p.at, zd);
+    if (fm[0] === p.at[0] && fm[1] === p.at[1]) return 0;
+    const route = routeBetween(g, fm, p.at, zd.id, false, !!p.dock, [undefined, p.layer]);
+    return walkMs(route, route?.yd ?? Math.hypot(fm[0] - p.at[0], fm[1] - p.at[1]), k);
+  };
+  return (a, b) => {
+    if (a.zone && a.zone === b.zone) {
+      const route = routeBetween(g, a.at, b.at, a.zone, false, !!(a.dock || b.dock), [a.layer, b.layer]);
+      return walkMs(route, route?.yd ?? Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]), k);
+    }
+    return toMaster(a) + travelMsOf(g) + toMaster(b);
+  };
+}
+
+/**
  * The trip's leg, `then: 'errand'`: from where the hero stands to the zone's flight master (the leg's own walk), then the round trip priced in `trip.ms`: the flight
- * each way (`travelMsOf`, or `walk.trip.seaMs` across the sea), the walk from the landing to the NPC and back (the far zone's route at the mount's pace, or
- * `walk.trip.capitalYd` yards for a capital). Null for a world with no positions, or a destination zone the world lacks.
+ * each way (`travelMsOf`) and the walk from the landing to the NPC and back (the far zone's route at the mount's pace, or `walk.trip.capitalYd` yards for a capital).
+ * A trip to another continent takes the boat or the zeppelin instead of the flight over the sea (`crossing`, sim/zone/transport.ts: Classic's own transports the side
+ * may ride, for their real crossing times, the shortest way each direction), and has no leg at all (null: the step is played where the hero stands) when no transport
+ * serves the pair for the side. Null too for a world with no positions, or a destination zone the world lacks.
  */
 export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
   if (!realWalks(g)) return null;
@@ -119,11 +147,13 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
   let msB: number;
   let name: string;
   let map: number;
+  let target: Place;
   if (grp.map !== undefined) {
     ydB = W.trip.capitalYd;
     msB = walkMs(null, ydB, mountK(g));
     name = CONTINENTS[grp.map] ?? 'la capitale';
     map = grp.map;
+    target = { map, at: grp.at };
   } else {
     const zb = zoneById(g.content, grp.zone!);
     if (!zb?.extent) return null;
@@ -133,10 +163,22 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
     msB = walkMs(routeB, ydB, mountK(g));
     name = zb.name;
     map = zb.extent.map;
+    target = { map, zone: zb.id, at: grp.at };
   }
-  const flight = map !== zd.extent!.map ? W.trip.seaMs : travelMsOf(g);
+  const walkA = walkMs(route, ydA, roadK(g));
+  let roundMs = 2 * (travelMsOf(g) + msB);
+  let rides: TripRide[] = [];
+  if (map !== zd.extent!.map) {
+    const ord = ordinaryOf(g);
+    const start: Place = { map: zd.extent!.map, zone: zd.id, at: fm };
+    const out = crossing(g, start, target, ord);
+    const back = crossing(g, target, start, ord);
+    if (!out || !back) return null;
+    roundMs = out.ms + back.ms;
+    rides = [...out.rides.map((r) => ({ ...r, at: walkA + r.at })), ...back.rides.map((r) => ({ ...r, at: walkA + out.ms + r.at }))];
+  }
   const first = grp.errands[0];
-  const ms = walkMs(route, ydA, roadK(g)) + 2 * (flight + msB);
+  const ms = walkA + roundMs;
   const trip: TripInfo = {
     key: grp.key,
     ...(grp.zone ? { zone: grp.zone } : {}),
@@ -147,6 +189,7 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
     ms,
     hands: grp.errands.filter((e) => e.kind === 'hand').length,
     offers: grp.errands.filter((e) => e.kind === 'offer').length,
+    ...(rides.length ? { rides } : {}),
   };
   return { kind: 'trip', from, to: fm, yd: ydA + 2 * ydB, step: g.zone.outing, ...(route ? { route } : {}), then: 'errand', trip };
 }

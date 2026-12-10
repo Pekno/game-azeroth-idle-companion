@@ -136,6 +136,17 @@ export interface TripInfo {
   ms: number;
   hands: number;
   offers: number;
+  /** The boats and zeppelins the trip rides (a trip that changes continent), in the order of the trip, each with its start counted from the start of the leg (#306). */
+  rides?: TripRide[];
+}
+
+/** One ride of a trip on one of Classic's transports: `at` ms from the leg's start, `ms` the crossing (the world's `rideMs`), the far dock's name (Classic's, English). */
+export interface TripRide {
+  at: number;
+  ms: number;
+  kind: 'ship' | 'zeppelin';
+  dock: string;
+  transport: string;
 }
 
 export interface OutingNode {

@@ -206,7 +206,7 @@ function pop(): number {
 }
 
 /** The cells of the cheapest way from cell `s` to cell `t`, or null when there is none (a path that does not exist cannot happen on a grid made by the tool: its passable cells are one land). */
-function search(p: Prepared, s: number, t: number, ghost: boolean): number[] | null {
+function search(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean): number[] | null {
   const g = p.grid;
   const W = g.cols;
   const H = g.rows;
@@ -253,6 +253,8 @@ function search(p: Prepared, s: number, t: number, ghost: boolean): number[] | n
         const np = rr * W + cc;
         const nk = np + lay;
         if (ws.closed[nk] === cur || !bit(plane, np)) continue;
+        // A dry walk (the way to a ship's pier, issue #306) never enters a water cell of the ground's layer.
+        if (dry && !lay && bit(g.water, np)) continue;
         const diag = dr !== 0 && dc !== 0;
         // No cutting a corner: a diagonal step needs both cells beside it.
         if (diag && (!bit(plane, r * W + cc) || !bit(plane, rr * W + c))) continue;
@@ -427,9 +429,9 @@ const caches = new WeakMap<Game, Map<string, { cells: Pt[]; segs: RouteSeg[] }>>
 const dist = (a: Pt, b: Pt): number => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2);
 
 /** The core between two cells: the smoothed polyline from the centre of the first to the centre of the second, with what each stretch is. */
-function core(p: Prepared, s: number, t: number, ghost: boolean): { cells: Pt[]; segs: RouteSeg[] } | null {
+function core(p: Prepared, s: number, t: number, ghost: boolean, dry: boolean): { cells: Pt[]; segs: RouteSeg[] } | null {
   const g = p.grid;
-  const path = search(p, s, t, ghost);
+  const path = search(p, s, t, ghost, dry);
   if (!path) return null;
   const keep = smooth(p, path, ghost);
   const pts = keep.map((k) => centre(g, k));
@@ -450,31 +452,37 @@ function core(p: Prepared, s: number, t: number, ghost: boolean): { cells: Pt[];
  * The way from one place of the hero's zone to another: null when the content has no grid for the zone (the walk is the straight line). Each end is put on the
  * nearest passable cell (a place the terrain does not hold, a cave or an upper floor, is reached by a straight stub of the real distance from that cell), the path
  * between the two cells is the grid's (cached by the pair), and the stubs close the polyline. A `ghost` walks on the water as on the land (Classic's Ghost aura, issue
- * #302): its water costs what land does, and its route has no `water` stretch (its time is its yards at the run speed).
+ * #302): its water costs what land does, and its route has no `water` stretch (its time is its yards at the run speed). A `dry` route never swims (issue #306, the owner,
+ * 2026-12-09: a ship is boarded from its pier): it is null when no dry way leads there; the quicker swim is kept for every other route. `layers` names the layer a place
+ * stands on (a pier's deck is a floor over a water cell, which a place takes by x and y for the water): the node is that floor's when it holds the cell, else as usual.
  */
-export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.zone, ghost = false): Route | null {
+export function routeBetween(g: Game, from: Pt, to: Pt, zone: string = g.player.zone, ghost = false, dry = false, layers?: [from?: number, to?: number]): Route | null {
   const grid = g.content.walkGrids?.[zone];
   if (!grid) return null;
   const p = prepare(grid);
   const cell = (pt: Pt): [number, number] => [Math.floor((grid.x0 - pt[0]) / WALK_CELL), Math.floor((grid.y0 - pt[1]) / WALK_CELL)];
   const [ar, ac] = cell(from);
   const [br, bc] = cell(to);
-  const sa = snap(p, ar, ac);
-  const sb = snap(p, br, bc);
+  const N = grid.rows * grid.cols;
+  const onLayer = (r: number, c: number, l: number | undefined): number | null => {
+    const k = r * grid.cols + c;
+    return l && r >= 0 && c >= 0 && r < grid.rows && c < grid.cols && grid.floors?.[l - 1] && bit(grid.floors[l - 1], k) ? l * N + k : null;
+  };
+  const sa = onLayer(ar, ac, layers?.[0]) ?? snap(p, ar, ac);
+  const sb = onLayer(br, bc, layers?.[1]) ?? snap(p, br, bc);
   if (sa === null || sb === null) return null;
   let cache = caches.get(g);
   if (!cache) caches.set(g, (cache = new Map()));
-  const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}`;
+  const key = `${zone}|${sa}|${sb}${ghost ? '|g' : ''}${dry ? '|d' : ''}`;
   let mid = cache.get(key);
   if (!mid) {
-    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb, ghost);
+    const made = sa === sb ? { cells: [centre(grid, sa)], segs: [] } : core(p, sa, sb, ghost, dry);
     if (!made) return null;
     if (cache.size >= Z.walk.path.cacheMax) cache.clear();
     cache.set(key, (mid = made));
   }
   const pts: Pt[] = [];
   const segs: RouteSeg[] = [];
-  const N = grid.rows * grid.cols;
   const medium = (k: number): 'land' | 'water' => (!ghost && k < N && bit(grid.water, k) ? 'water' : 'land');
   const add = (pt: Pt, kind: RouteSeg['kind'], ms = 0): void => {
     const last = pts[pts.length - 1];

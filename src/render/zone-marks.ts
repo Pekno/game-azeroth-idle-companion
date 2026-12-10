@@ -251,7 +251,9 @@ export function walkWords(w: LegLeft): string {
     case 'fight': return 'En route vers le prochain combat';
     case 'home': return w.then === 'vendor' ? `Retour au marchand${w.vendor ? ` (${w.vendor})` : ''}` : 'Retour à l’auberge';
     case 'ghost': return 'Retour au corps';
-    case 'trip': return `En voyage vers ${w.dest ?? 'une autre zone'}${w.npc ? ` (${w.npc})` : ''}`;
+    case 'trip':
+      if (w.ride) return `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
+      return `En voyage vers ${w.dest ?? 'une autre zone'}${w.npc ? ` (${w.npc})` : ''}`;
   }
 }
 

@@ -39,7 +39,7 @@ export type Pt = [number, number];
 export const metresOf = (yd: number): number => Math.round(yd * 0.9144);
 
 const dist = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const sideOf = (g: Game): 'alliance' | 'horde' => (factionOf(g.content, g.hero.race)?.id === 'alliance' ? 'alliance' : 'horde');
+export const sideOf = (g: Game): 'alliance' | 'horde' => (factionOf(g.content, g.hero.race)?.id === 'alliance' ? 'alliance' : 'horde');
 
 /** The zone has positions (`ZoneDef.extent`): its walks are the real distances. A zone with none (the synthetic test dump) plays every step where the hero stands, as a step with no spot. */
 export const realWalks = (g: Game): boolean => !!g.zoneDef().extent;
@@ -370,6 +370,8 @@ export interface LegLeft {
   /** A trip's destination (the zone's name or the continent's word) and the first errand's NPC. */
   dest?: string;
   npc?: string;
+  /** The boat or zeppelin a trip is on now, and the dock it goes to (#306). */
+  ride?: { kind: 'ship' | 'zeppelin'; dock: string };
   /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
   seg?: RouteSeg['kind'];
 }
@@ -382,7 +384,8 @@ export function legLeft(g: Game): LegLeft | null {
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
     const seg = heroSeg(g);
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(seg ? { seg } : {}) };
+    const ride = leg.trip?.rides?.find((r) => z.t >= r.at && z.t < r.at + r.ms);
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(ride ? { ride: { kind: ride.kind, dock: ride.dock } } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
@@ -507,7 +510,7 @@ export function ghostFootMs(g: Game): number | null {
 export interface WalkTally {
   ms: Record<string, number>;
   /** By kind: the walks, their yards (the path's), the yards of the straight lines between their ends and the yards swum. */
-  legs: Record<string, { n: number; yd: number; straight: number; water: number; ms?: number }>;
+  legs: Record<string, { n: number; yd: number; straight: number; water: number; ms?: number; rides?: number; rideMs?: number }>;
   homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
   /** By the zone the walk was in: the yards of the walks' paths and the yards swum (a vendor trip is a leg, counted once), to see where the water is crossed (issue #302). */
   zones: Record<string, { yd: number; water: number }>;
@@ -534,7 +537,14 @@ function noteLeg(g: Game, leg: WalkLeg): void {
   e.yd += leg.yd;
   e.straight += dist(leg.from, leg.to);
   e.water += leg.route?.waterYd ?? 0;
-  if (leg.trip) e.ms = (e.ms ?? 0) + leg.trip.ms;
+  if (leg.trip) {
+    e.ms = (e.ms ?? 0) + leg.trip.ms;
+    // The boats and zeppelins ridden (#306): how many and their game ms, beside the trip's.
+    for (const r of leg.trip.rides ?? []) {
+      e.rides = (e.rides ?? 0) + 1;
+      e.rideMs = (e.rideMs ?? 0) + r.ms;
+    }
+  }
   noteZone(g, leg.yd, leg.route?.waterYd ?? 0);
 }
 
