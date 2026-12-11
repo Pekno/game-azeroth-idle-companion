@@ -323,9 +323,25 @@ export interface DockView {
   p: number;
   leftMs: number;
 }
+/** The ferry stretch of the walk's own route the hero is on (issue #24): the stretch, how long into it (the wait first) and its whole time. Null off one. */
+function ferryNow(g: Game): { boat: NonNullable<RouteSeg['boat']>; into: number; ms: number } | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (z.phase !== 'wait' || !leg?.route || leg.done || leg.flat || leg.step !== z.outing) return null;
+  const cut = routeCut(leg.route, z.t, roadK(g));
+  const sg = leg.route.segs[cut.seg];
+  return sg?.boat ? { boat: sg.boat, into: cut.into, ms: sg.ms } : null;
+}
+
 export function heroDock(g: Game): DockView | null {
   const z = g.zone;
   const leg = z.leg;
+  const fy = ferryNow(g);
+  if (fy) {
+    const b = fy.boat;
+    const phase = fy.into < b.dockAt ? 'away' : fy.into < b.wait ? 'docked' : 'sailing';
+    return { kind: b.kind, dock: b.dock, phase, comesIn: Math.max(0, b.dockAt - fy.into), leavesIn: Math.max(0, b.wait - fy.into), p: Math.max(0, Math.min(1, (fy.into - b.wait) / (fy.ms - b.wait))), leftMs: Math.max(0, fy.ms - fy.into) };
+  }
   if (z.phase !== 'wait' || !leg?.trip?.rides || leg.done || leg.step !== z.outing) return null;
   const r = leg.trip.rides.find((x) => z.t >= x.at - x.wait && z.t < x.at + x.ms);
   if (!r) return null;
@@ -409,7 +425,10 @@ export function legLeft(g: Game): LegLeft | null {
     const rest = 1 - legProgress(g);
     const seg = heroSeg(g);
     const r = leg.trip?.rides?.find((x) => z.t >= x.at - x.wait && z.t < x.at + x.ms);
-    const ride = r ? { kind: r.kind, dock: r.dock, boarding: z.t < r.at, leftMs: Math.max(0, (z.t < r.at ? r.at : r.at + r.ms) - z.t) } : null;
+    let ride: LegLeft['ride'] | null = r ? { kind: r.kind, dock: r.dock, boarding: z.t < r.at, leftMs: Math.max(0, (z.t < r.at ? r.at : r.at + r.ms) - z.t) } : null;
+    // The same-zone ferry the walk's own route rides now (issue #24): the wait at its pier, then the crossing.
+    const f = !ride && seg === 'ride' ? ferryNow(g) : null;
+    if (f) ride = { kind: f.boat.kind, dock: f.boat.dock, boarding: f.into < f.boat.wait, leftMs: f.into < f.boat.wait ? f.boat.wait - f.into : f.ms - f.into };
     return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(ride ? { ride } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
@@ -539,6 +558,8 @@ export interface WalkTally {
   homes: Record<string, { n: number; yd: number; straight: number; water: number }>;
   /** By the zone the walk was in: the yards of the walks' paths and the yards swum (a vendor trip is a leg, counted once), to see where the water is crossed (issue #302). */
   zones: Record<string, { yd: number; water: number }>;
+  /** The same-zone ferry's crossings the walks' routes rode (issue #24): how many and their game ms (a trip's boats are `legs.trip.rides`). */
+  ferry: { n: number; ms: number; waitMs: number };
 }
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
 
@@ -552,7 +573,7 @@ const tallyOf = (g: Game): WalkTally => {
   const m = walkTally(g);
   const l = g.player.level;
   let t = m.get(l);
-  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {}, zones: {} }));
+  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {}, zones: {}, ferry: { n: 0, ms: 0, waitMs: 0 } }));
   return t;
 };
 
@@ -561,7 +582,7 @@ function noteLeg(g: Game, leg: WalkLeg): void {
   e.n++;
   e.yd += leg.yd;
   e.straight += dist(leg.from, leg.to);
-  e.water += leg.route?.waterYd ?? 0;
+  e.water += (leg.route?.waterYd ?? 0) + (leg.trip?.far?.waterYd ?? 0);
   if (leg.trip) {
     e.ms = (e.ms ?? 0) + leg.trip.ms;
     // The boats and zeppelins ridden (#306): how many and their game ms, beside the trip's.
@@ -572,6 +593,23 @@ function noteLeg(g: Game, leg: WalkLeg): void {
     }
   }
   noteZone(g, leg.yd, leg.route?.waterYd ?? 0);
+  // A trip's far walk is in the destination zone: its swum yards are that zone's (the walk's yards stay with the hero's zone, whose leg it is).
+  if (leg.trip?.far) {
+    const z = (tallyOf(g).zones[leg.trip.far.zone] ??= { yd: 0, water: 0 });
+    z.water += leg.trip.far.waterYd;
+  }
+  noteFerry(g, leg.route);
+}
+
+/** The ferry crossings of a route walked (the tally's, never saved). */
+function noteFerry(g: Game, route: Route | undefined | null): void {
+  for (const s of route?.segs ?? []) {
+    if (!s.boat) continue;
+    const f = tallyOf(g).ferry;
+    f.n++;
+    f.ms += s.ms - (s.boat.wait ?? 0);
+    f.waitMs += s.boat.wait ?? 0;
+  }
 }
 
 function noteZone(g: Game, yd: number, water: number): void {
@@ -589,7 +627,10 @@ export function noteHome(g: Game, why: string, yd: number, leg: WalkLeg | null =
     e.straight += dist(leg.from, leg.to);
     e.water += leg.route?.waterYd ?? 0;
     // (A vendor trip is a leg, noted when it ends.)
-    if (why !== 'vendor') noteZone(g, yd, leg.route?.waterYd ?? 0);
+    if (why !== 'vendor') {
+      noteZone(g, yd, leg.route?.waterYd ?? 0);
+      noteFerry(g, leg.route);
+    }
   }
 }
 

@@ -148,6 +148,7 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
   let name: string;
   let map: number;
   let target: Place;
+  let far: TripInfo['far'];
   if (grp.map !== undefined) {
     ydB = W.trip.capitalYd;
     msB = walkMs(null, ydB, mountK(g));
@@ -160,6 +161,7 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
     const fmB = flightSpot(g, grp.at, zb);
     const routeB = routeBetween(g, fmB, grp.at, zb.id);
     ydB = routeB?.yd ?? Math.hypot(fmB[0] - grp.at[0], fmB[1] - grp.at[1]);
+    far = { zone: zb.id, waterYd: 2 * (routeB?.waterYd ?? 0) };
     msB = walkMs(routeB, ydB, mountK(g));
     name = zb.name;
     map = zb.extent.map;
@@ -193,6 +195,7 @@ export function tripLeg(g: Game, grp: ErrandGroup): WalkLeg | null {
     hands: grp.errands.filter((e) => e.kind === 'hand').length,
     offers: grp.errands.filter((e) => e.kind === 'offer').length,
     ...(rides.length ? { rides } : {}),
+    ...(far ? { far } : {}),
   };
   return { kind: 'trip', from, to: fm, yd: ydA + 2 * ydB, step: g.zone.outing, ...(route ? { route } : {}), then: 'errand', trip };
 }

@@ -201,7 +201,7 @@ export function legendHTML(app: App): string {
   // (The walk's line without the stretch under way: it would be cut at the panel's edge; the next line says it.)
   lines.push(row(dest?.ic ?? null, dest ? walkLine({ ...dest.walk, seg: undefined }) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim));
   // What the path is made of when it is not plain land, and what the hero is on now: a swim, a lift (the line's blue dots and long dashes on the map). It may take two lines.
-  const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' ? 'Dans l’ascenseur' : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
+  const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' ? (place.boat ? (place.boat.boarding ? `En attente du bateau pour ${place.boat.dock}` : `En bateau vers ${place.boat.dock}`) : 'Dans l’ascenseur') : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
   if (note) lines.push(row(null, note, TONE.gold).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   const quests: string[] = [];
   const part = (ic: string, text: string): number => quests.push(`<span class="mzn2">${icon(ic, 12)}${esc(text)}</span>`);
