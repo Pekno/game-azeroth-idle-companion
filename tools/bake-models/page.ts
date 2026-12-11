@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, AmbientLight, CanvasTexture, AnimationMixer, Color, MultiplyBlending, DoubleSide, DirectionalLight, Matrix4, OrthographicCamera, PerspectiveCamera, Plane, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType,
+  AdditiveBlending, Box3, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, AmbientLight, CanvasTexture, AnimationMixer, Color, MultiplyBlending, DoubleSide, DirectionalLight, Matrix4, OrthographicCamera, PerspectiveCamera, Plane, RGBAFormat, Scene, SRGBColorSpace, UnsignedByteType,
   Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import type { AnimationClip, Material, Mesh, MeshBasicMaterial, Object3D, SkinnedMesh } from 'three';
@@ -280,6 +280,8 @@ export interface StillJob {
   opaque: boolean;
   /** Everything under this height (the root's space, Y up) is cut away: a WMO's cellar and foundations below the ground. */
   cut?: number;
+  /** Everything over this height (the root's space, Y up) is cut away: the shaft's tall post over a landing. */
+  top?: number;
   /** The share (0-1) of the scene's height cut away from the bottom, for a model that stands sunk in the terrain (a cliff rock): what is under it is left out, and `fit` fits what remains. */
   cutFrac?: number;
   /** Meshes whose material's name contains one of these are left out of the root. */
@@ -339,12 +341,15 @@ async function bakeStill(j: StillJob): Promise<StillShot> {
     });
     floor = lo + (hi - lo) * j.cutFrac;
   }
-  if (floor !== undefined) {
-    const plane = new Plane(new Vector3(0, 1, 0), -floor);
+  const ceil = j.top;
+  if (floor !== undefined || ceil !== undefined) {
+    const planes: Plane[] = [];
+    if (floor !== undefined) planes.push(new Plane(new Vector3(0, 1, 0), -floor));
+    if (ceil !== undefined) planes.push(new Plane(new Vector3(0, -1, 0), ceil));
     renderer.localClippingEnabled = true;
     scene.traverse((o) => {
       const m = o as Mesh;
-      if (m.isMesh) (m.material as Material).clippingPlanes = [plane];
+      if (m.isMesh) (m.material as Material).clippingPlanes = planes;
     });
   }
 
@@ -355,6 +360,19 @@ async function bakeStill(j: StillJob): Promise<StillShot> {
   const lo = new Vector3(Infinity, Infinity, Infinity);
   const hi = new Vector3(-Infinity, -Infinity, -Infinity);
   const p = new Vector3();
+  // Under a ceiling, what is over it is taken down to it and in to the footprint of what is under it: a tall post's top stands at the ceiling, its far arm is no part of the picture.
+  const under = new Box3();
+  if (ceil !== undefined) {
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh) return;
+      const a = m.geometry.getAttribute('position');
+      for (let i = 0; i < a.count; i++) {
+        p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld);
+        if (p.y <= ceil) under.expandByPoint(p);
+      }
+    });
+  }
   const each = (f: (v: Vector3) => void) =>
     scene.traverse((o) => {
       const m = o as Mesh;
@@ -364,6 +382,7 @@ async function bakeStill(j: StillJob): Promise<StillShot> {
         p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld);
         // What is cut away is left out of the extent (a vertex under the cut is taken up to it).
         if (floor !== undefined) p.y = Math.max(p.y, floor);
+        if (ceil !== undefined && p.y > ceil) p.set(Math.min(Math.max(p.x, under.min.x), under.max.x), ceil, Math.min(Math.max(p.z, under.min.z), under.max.z));
         f(p);
       }
     });

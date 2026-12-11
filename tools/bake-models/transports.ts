@@ -27,6 +27,8 @@ export interface TransportPiece {
   doodadSet?: number;
   /** The WMO's ground, in its own units (Y up): what is under it is cut away. */
   cut?: number;
+  /** The WMO's ceiling, in its own units (Y up): what is over it is cut away (a lift's shaft over its landing). */
+  top?: number;
   /** Material names left out of the picture. */
   hide?: string[];
   /** A multiplier of the heroes' bake scale (12 px per world unit): 1 when left out. */
@@ -68,13 +70,15 @@ export function transportEntries(only?: string): TransportEntry[] {
 
 /**
  * A piece's marks (written in the picture's pixels at scale 1) at its own `scale` `k`: `deck` [x0, x1, y] is the floor passengers stand on
- * (its span, then the y of its line), `waterline` the y of the sea's surface on the hull (a ship's; a zeppelin flies); positions keep the outline pixel.
+ * (its span, then the y of its line), `waterline` the y of the sea's surface on the hull (a ship's; a zeppelin flies), and a lift landing's `foot` [x, y] (where its
+ * ramp meets the ground), `ramp` (the x where the ramp reaches the deck) and `car` (the x of the car's middle on it); positions keep the outline pixel.
  */
 export function scaleTransportMarks(marks: Record<string, unknown>, k: number): Record<string, unknown> {
   const pos = (v: number): number => (v <= 0 ? 0 : 1 + Math.round((v - 1) * k));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(marks)) {
-    if (key === 'deck' && Array.isArray(v)) out[key] = (v as number[]).map(pos);
+    if ((key === 'deck' || key === 'foot') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
+    else if ((key === 'ramp' || key === 'car') && typeof v === 'number') out[key] = pos(v);
     else if (key === 'waterline' && typeof v === 'number') out[key] = pos(v);
     else out[key] = v;
   }

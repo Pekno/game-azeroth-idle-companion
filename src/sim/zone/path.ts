@@ -63,12 +63,15 @@ export const routeMs = (r: Route, k: number): number => ((r.landYd / (RUN * k)) 
 /** The time of a leg: its route's, else its straight yards at the run speed. */
 export const legMs = (leg: WalkLeg, k: number): number => leg.trip ? leg.trip.ms : leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k;
 
+/** The time of one stretch at the pace of `k` (the same arithmetic as `routeMs`). */
+export const segMs = (s: RouteSeg, k: number): number => (s.kind === 'land' ? ((s.yd / (RUN * k)) * 1000) : s.kind === 'water' ? (s.yd / SWIM) * 1000 : s.ms);
+
 /** Where a walker is on a route after `ms` ms of game time (at the pace of `k`): the stretch it is on (`seg`, the last one at the end) and its place on it. */
 export function routeCut(r: Route, ms: number, k: number): { seg: number; at: Pt; f: number; into: number } {
   let left = Math.max(0, ms);
   for (let i = 0; i < r.segs.length; i++) {
     const s = r.segs[i];
-    const t = s.kind === 'land' ? ((s.yd / (RUN * k)) * 1000) : s.kind === 'water' ? (s.yd / SWIM) * 1000 : s.ms;
+    const t = segMs(s, k);
     if (left <= t && t > 0) {
       // A ferry's stretch: the hero stands at the pier for the wait, then crosses (`f` is the share of the crossing).
       const wait = s.boat?.wait ?? 0;

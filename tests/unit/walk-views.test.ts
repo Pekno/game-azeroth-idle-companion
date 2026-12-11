@@ -4,7 +4,7 @@ import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { heroRide, heroSeg, legLeft, legOf, questMarks, routeCut, routeMs, type Route } from '../../src/sim/zone.ts';
+import { heroRide, heroRideAhead, heroSeg, legLeft, legOf, questMarks, routeCut, routeMs, type Route } from '../../src/sim/zone.ts';
 import { rideOf } from '../../src/sim/zone/path.ts';
 import { WALK_CELL } from '../../src/content/walk-grids.ts';
 
@@ -279,16 +279,50 @@ describe('the hero on a path', () => {
       expect(rideOf(grid, b, a)).toEqual({ lift: true, down: false });
       expect(rideOf(grid, a, [a[0] + 300, a[1]])).toBeNull();
       expect(routeCut(route, 2500, 1).f).toBeCloseTo(0.25, 5);
-      expect(heroRide(g)).toEqual({ p: 0.25, down: true });
+      expect(heroRide(g)).toEqual({ p: 0.25, ms: 10_000, down: true });
       // The same lift taken from the other end goes up.
       z.leg = { ...z.leg!, route: { ...route, pts: [b, a] } };
-      expect(heroRide(g)).toEqual({ p: 0.25, down: false });
+      expect(heroRide(g)).toEqual({ p: 0.25, ms: 10_000, down: false });
       // Past its time the car holds the end of the ride until the leg is done; a walk with no ride has none.
       z.t = 11_000;
-      expect(heroRide(g)).toEqual({ p: 1, down: false });
+      expect(heroRide(g)).toEqual({ p: 1, ms: 10_000, down: false });
       z.leg = { ...z.leg!, route: ROUTE };
       z.t = 0;
       expect(heroRide(g)).toBeNull();
+    } finally {
+      grid.links.length = links;
+    }
+  });
+
+  it('tells the lift ahead of an ascent (#323): the time before its ride starts, on the land stretch before it, never for a ride down or a hand link', () => {
+    const g = heroGame(5);
+    const grid = CONTENT.walkGrids!['zone:40'];
+    const cell = (p: [number, number]): number => Math.floor((grid.x0 - p[0]) / WALK_CELL) * grid.cols + Math.floor((grid.y0 - p[1]) / WALK_CELL);
+    const a: [number, number] = [grid.x0 - 400, grid.y0 - 400];
+    const b: [number, number] = [a[0], a[1] - 70];
+    const c: [number, number] = [b[0], b[1] - 70];
+    // 70 yards of land (10 s at the run speed), then the lift's ride of 8 s, from the bottom `b` up to the top `c`.
+    const route: Route = { pts: [a, b, c], segs: [{ kind: 'land', yd: 70, ms: 0 }, { kind: 'ride', yd: 70, ms: 8000 }], yd: 70, landYd: 70, waterYd: 0, rideMs: 8000 };
+    const z = g.zone;
+    z.leg = { kind: 'objective', from: a, to: c, yd: 70, step: z.outing, route };
+    z.phase = 'wait';
+    const links = grid.links.length;
+    try {
+      grid.links.push({ a: cell(c), b: cell(b), ms: 8000, kind: 'lift' });
+      z.t = 0;
+      const at0 = heroRideAhead(g)!;
+      expect(at0.ms).toBe(8000);
+      expect(at0.lead).toBeGreaterThan(8000);
+      z.t = 2000;
+      expect(heroRideAhead(g)!.lead).toBeCloseTo(at0.lead - 2000, 0);
+      // On the ride itself there is no lead any more; a hand-made link or a ride down has none.
+      z.t = at0.lead + 100;
+      expect(heroRideAhead(g)).toBeNull();
+      z.t = 0;
+      grid.links[links] = { a: cell(b), b: cell(c), ms: 8000, kind: 'lift' };
+      expect(heroRideAhead(g)).toBeNull();
+      grid.links[links] = { a: cell(c), b: cell(b), ms: 8000, kind: 'hand' };
+      expect(heroRideAhead(g)).toBeNull();
     } finally {
       grid.links.length = links;
     }

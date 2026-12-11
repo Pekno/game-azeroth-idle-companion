@@ -4,13 +4,16 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
 /*
  * The road scene on a swum stretch and on a lift's ride (issue #301). The sim's path stretches are forced onto the leg under way (a route of the sim's own shape, as
  * walk-views.spec.ts does): a mounted hero swims on foot in a band of water (the baked `swim` row), the buff row drops the mount while they do, and the scenery slows to the
- * swim's pace; on a `ride` stretch of a lift (a link of kind `lift` put in the zone's walk grid: the committed grids hold none) the elevator's car stands under the group
- * and slides down or up for the ride, the scenery standing still, a mounted rider staying on its mount. Looked at in `road-swim-<w>.png`, `road-lift-down-<w>.png`,
- * `road-lift-up-<w>.png` and, for the three female tauren heroes (their sheets' cell was widened), `road-tauren-<class>-<state>.png`.
+ * swim's pace; on a `ride` stretch of a lift (a link of kind `lift` put in the zone's walk grid: the committed grids hold none) the client's landing (its deck on stilts and
+ * its ramp, #323) and the elevator's car at its deck's level come up under the group, which walks the ramp onto the car (up) or off it (down) and rides it up or down, the
+ * scenery standing still, a mounted rider staying on its mount. Looked at in `road-swim-<w>.png`, `road-lift-<phase>-<w>.png` (and `-zoom-`: `up-foot`, `up-ramp`,
+ * `up-car`, `down-car`, `down-ramp`) and, for the three female tauren heroes (their sheets' cell was widened), `road-tauren-<class>-<state>.png`.
  */
 
 /** The group's part of the screen, cropped for the screenshots to read the bodies (the 1152 wide layout's: the scene's middle). */
 const ZOOM = { x: 440, y: 340, width: 260, height: 180 };
+/** The lift's landing and car: the scene's lower two thirds, where the ramp, the deck and the car stand. */
+const LANDING = { x: 150, y: 150, width: 850, height: 420 };
 
 // Screenshots at twice the pixels, to read the bodies.
 test.use({ deviceScaleFactor: 2 });
@@ -35,6 +38,7 @@ async function onRoute(page: Page, mid: 'water' | 'lift', into: number, up = fal
     if (!water) {
       // A lift of the dump stores its top platform first: the ride from `a` to `b` goes down.
       const grid = g.content.walkGrids[g.player.zone];
+      grid.links = grid.links.filter((l: { kind: string }) => l.kind !== 'lift');
       const cell = (p: [number, number]) => Math.floor((grid.x0 - p[0]) / CELL) * grid.cols + Math.floor((grid.y0 - p[1]) / CELL);
       const [top, bottom] = up ? [cell(pts[2]), cell(pts[1])] : [cell(pts[1]), cell(pts[2])];
       grid.links.push({ a: top, b: bottom, ms: 8000, kind: 'lift' });
@@ -102,43 +106,86 @@ for (const w of [1152, 1512]) {
 }
 
 for (const w of [1152, 1512]) {
-  test(`the group rides a lift's car down and up, the scenery standing, at ${w} wide`, async ({ page }) => {
+  test(`the group walks up the lift's ramp, rides the car up and down, and walks down it, the scenery standing, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: w, height: 648 });
     await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Passager', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
     await inZone(page);
     await toWalk(page);
     await page.evaluate(() => { (window as any).__ga.game.player.mount = 1; (window as any).__ga.game.touch('hud'); });
-    // Down: half the ride, the car under the group, lower than the ground, the road standing, the mount still on the row.
-    await onRoute(page, 'lift', 2000, false, 1.6);
-    await settle(page, 900);
-    const down = await page.evaluate(() => ({ ...(window as any).__ga.view.walk.lift, v: (window as any).__ga.view.walk.v, swim: (window as any).__ga.view.walk.swim }));
-    expect(down.k).toBe(1);
-    expect(down.down).toBe(true);
-    expect(down.dy).toBeLessThan(-12);
-    expect(down.v).toBeLessThan(1e-3);
-    expect(down.swim).toBe(0);
-    await expect(page.locator('#buffs .bf[data-mount]')).toHaveCount(1);
+    const lift = () => page.evaluate(() => ({ ...(window as any).__ga.view.walk.lift, v: (window as any).__ga.view.walk.v, swim: (window as any).__ga.view.walk.swim }));
+    const shot = async (name: string): Promise<void> => {
+      await page.screenshot({ path: `${SHOTS}/road-lift-${name}-${w}.png` });
+      await page.screenshot({ path: `${SHOTS}/road-lift-${name}-zoom-${w}.png`, clip: LANDING });
+    };
+    const mountOn = () => expect(page.locator('#buffs .bf[data-mount]')).toHaveCount(1);
+    await page.mouse.move(2, 2);
+    // Up, from the lowest stop: the landing comes up the road to the group, its ramp then at the group's feet and the car on its deck.
+    await onRoute(page, 'lift', -5200, true, 1.6);
+    await settle(page, 250);
+    const lead = await lift();
+    expect(lead.ride).toBe(false);
+    expect(lead.ahead).toBeGreaterThan(20);
+    expect(lead.k).toBe(1);
+    expect(lead.v).toBeGreaterThan(0);
+    await shot('up-lead');
+    await onRoute(page, 'lift', 0, true, 1.6);
+    await settle(page, 400);
+    const foot = await lift();
+    expect(foot.ride).toBe(true);
+    expect(foot.down).toBe(false);
+    expect(foot.on).toBe(true);
+    expect(foot.walk).toBeLessThan(0.3);
+    expect(foot.swim).toBe(0);
+    await mountOn();
+    await shot('up-foot');
+    // Half way up the ramp: the group is on its slope, walking, the car on the deck.
+    await onRoute(page, 'lift', 1100, true, 1.6);
+    await settle(page, 350);
+    const ramp = await lift();
+    expect(ramp.moving).toBe(true);
+    expect(ramp.walk).toBeGreaterThan(0.3);
+    expect(ramp.walk).toBeLessThan(0.9);
+    // The walk of the ramp is the road going by.
+    expect(ramp.v).toBeGreaterThan(0.01);
     await expect(page.locator('#trip .tcm')).toContainText('dans l’ascenseur');
-    await page.screenshot({ path: `${SHOTS}/road-lift-down-${w}.png` });
-    await page.screenshot({ path: `${SHOTS}/road-lift-down-zoom-${w}.png`, clip: ZOOM });
-    // Up: the same lift the other way round slides the other way.
-    await page.evaluate(() => { const g = (window as any).__ga.game; const grid = g.content.walkGrids[g.player.zone]; grid.links.pop(); });
-    await onRoute(page, 'lift', 2000, true, 1.6);
-    await settle(page, 900);
-    const up = await page.evaluate(() => ({ ...(window as any).__ga.view.walk.lift }));
-    expect(up.k).toBe(1);
-    expect(up.down).toBe(false);
-    expect(up.dy).toBeLessThan(-1);
-    expect(up.dy).toBeGreaterThan(-8);
-    await page.screenshot({ path: `${SHOTS}/road-lift-up-${w}.png` });
-    await page.screenshot({ path: `${SHOTS}/road-lift-up-zoom-${w}.png`, clip: ZOOM });
-    // Off the lift: the car goes, the group is on the ground again.
+    await shot('up-ramp');
+    // On the car: the walk is done, the car stands level with the landing's deck, the group on its floor.
+    await onRoute(page, 'lift', 2800, true, 1.6);
+    await settle(page, 300);
+    const car = await lift();
+    expect(car.moving).toBe(false);
+    expect(car.walk).toBe(1);
+    expect(car.v).toBeLessThan(1e-3);
+    expect(car.dy).toBeLessThan(0);
+    expect(car.dy).toBeGreaterThan(-40);
+    await shot('up-car');
+    // Down: the car comes onto the landing with the group, turned about, the ramp leading the way the road goes.
+    await onRoute(page, 'lift', 3300, false, 1.6);
+    await settle(page, 300);
+    const lowered = await lift();
+    expect(lowered.down).toBe(true);
+    expect(lowered.on).toBe(true);
+    expect(lowered.moving).toBe(false);
+    expect(lowered.dy).toBeLessThan(0);
+    expect(lowered.k).toBeGreaterThan(0.3);
+    await shot('down-car');
+    await onRoute(page, 'lift', 7200, false, 1.6);
+    await settle(page, 400);
+    const down = await lift();
+    expect(down.moving).toBe(true);
+    expect(down.dy).toBe(0);
+    expect(down.walk).toBeGreaterThan(0.1);
+    expect(down.v).toBeGreaterThan(0.01);
+    await mountOn();
+    await shot('down-ramp');
+    // Off the lift: the landing goes, the group is on the road's ground again.
     await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + 1500; g.touch('tracker'); });
     await settle(page, 1500);
-    const off = await page.evaluate(() => ({ ...(window as any).__ga.view.walk.lift }));
+    const off = await lift();
+    expect(off.ride).toBe(false);
     expect(off.k).toBe(0);
-    expect(off.dy).toBe(0);
+    expect(off.on).toBe(false);
     expect(errors).toEqual([]);
   });
 }

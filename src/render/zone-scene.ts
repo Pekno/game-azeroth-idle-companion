@@ -24,7 +24,7 @@ import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
-import { bodyRows, deckRise, deckUp, deckWidth, dockSurface, drawLiftCar, drawSeaGround, drawTransport, drawWater, shipScale, swimFeet } from './road-water.ts';
+import { bodyRows, carCentre, deckRise, deckWidth, dockSurface, drawLanding, drawSeaGround, drawTransport, drawWater, landingRise, shipScale, swimFeet } from './road-water.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
@@ -640,12 +640,12 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const homeward = trip?.leg === 'walk' && onRoad;
   // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
   const wet = w.swim > 0.02;
-  const lifting = w.lift.k > 0.02 && z.phase === 'wait';
-  const liftDy = w.lift.k > 0.01 ? Math.round(w.lift.dy - deckUp() * w.lift.k) : 0;
-  if (w.lift.k > 0.01 && party.length) {
-    const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
-    list.push({ feet: -1000, draw: () => drawLiftCar(g, cx, w.lift.dy, w.lift.k) });
-  }
+  // The lift's landing and car (render/lift-ride.ts, road-water.ts): the group walks its ramp onto the car and the deck is a floor over the ground; once the ride is over the landing is left behind on the road.
+  const L = w.lift;
+  const lifting = L.ride && z.phase === 'wait';
+  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
+  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
+  if (L.k > 0.01 && party.length) list.push({ feet: -1000, draw: () => drawLanding(g, car, L.down, L.dy, L.k) });
   // The dock and the crossing (#307): the transport's picture, arriving from the right while it comes in. A ship stops with its deck's left end at the shore and the group walks
   // onto it (`boardDx`); a zeppelin hovers in over the group, whose deck rises with it.
   let deckFeet = GZ + 14;
@@ -678,9 +678,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     // In a fight, their spot follows them: the fight over, they walk back to their slot from where they stood.
     const held = act ? v.moves.spots.get(m.name) : undefined;
     if (held && act) [held.x, held.feet, held.dir] = [act.x, p.feet, 0];
-    // On a lift's car the group stands on its floor, which slides up or down with the ride (render/road-water.ts).
-    const feet = Math.round(spot?.feet ?? p.feet) + liftDy - dockRise;
+    // On a lift's landing the group walks the ramp and stands on the car's floor, which slides up or down with the ride (render/road-water.ts).
+    const ridden = lifting && L.on && !act;
     const x = Math.round(act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k) + boardDx * w.dock.deck);
+    const feet = Math.round(spot?.feet ?? p.feet) + (ridden ? L.dy - landingRise(x, car, L.down) : 0) - dockRise;
     // The level-up follows the hero; the hearthstone glows while it is cast.
     if (m.me) v.fx.levelUp(v.ding, x, feet);
     // A stance the hero took on the road pops its icon over them as the shift lands (the posture event: ui/app.ts).
@@ -736,7 +737,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const swimming = wet && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
     if (swimming) [pose, fr] = ['swim', clockAt(p.spec, 'swim', now, 260, k)];
     // On a lift's car a rider stays on its mount, standing (the car's floor carries them: render/road-water.ts).
-    const carried = lifting && !onRoad && pose === 'idle' && !act && !rest;
+    const carried = lifting && !L.moving && !onRoad && pose === 'idle' && !act && !rest;
     const walkingOn = !m.pet && !act && ((pose === 'walk' && !wet) || carried);
     const road = walkingOn && !m.me ? roadShapeOf(game, { cls: m.cls, race: m.race, level: m.level ?? game.player.level }) : null;
     const cheetah = walkingOn ? (m.me ? travelFormOf(game) : road?.beast ?? null) : null;
@@ -780,8 +781,11 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       feet,
       draw: () => {
         if (form && !foeBox(form)) return;
-        if (!swimSprite) shadow(g, x, feet, form ? foeShadow(form) : ride ? Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))) : 12);
-        if (hidden) g.globalAlpha = HIDDEN_ALPHA;
+        // The lift takes the group out of the scene and brings it back by a fade (render/lift-ride.ts; its shadow only while it is there).
+        const faded = lifting && L.alpha < 1;
+        if (!swimSprite && !(faded && L.alpha < 0.5)) shadow(g, x, feet, form ? foeShadow(form) : ride ? Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))) : 12);
+        if (faded) g.globalAlpha = L.alpha;
+        if (hidden) g.globalAlpha = Math.min(g.globalAlpha, HIDDEN_ALPHA);
         // Fade's and Shadowform's are the same see-through, and a blow does not end them.
         if (veil) g.globalAlpha = Math.min(g.globalAlpha, veil.alpha);
         if (form) drawFoe(g, form, FORM_POSE[pose] ?? 'idle', pose === 'lying' ? formDeadFrame(form, act) : fr, x, feet, { tint, right: act ? !act.left : !backward, lit });
@@ -791,7 +795,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
         if (m.me) achSparkle(g, x, feet, v.achFx);
       },
     });
-    if (named) {
+    if (named && !(lifting && L.alpha < 0.6)) {
       const top = swimSprite ? dive - swimSprite.ay + bodyRows(swimSprite)[0] - 4 : beastWalk && form ? petTop(form, feet, lying) : lying ? poseTop(p.spec, 'lying', feet) : form ? formTop(form, feet) : ride ? feet - ride.ay - 2 : poseTop(p.spec, sitting ? pose : 'idle', feet);
       plates.push({
         key: m.name, name: nameOf(game, m), col: classColor(game.content, m.cls), kind: 'mate', x, y: top,
