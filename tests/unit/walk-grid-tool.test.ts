@@ -5,6 +5,7 @@ import { bit, WALK_CELL } from '../../src/content/walk-grids.ts';
 import { routeBetween } from '../../src/sim/zone/path.ts';
 import type { Game } from '../../src/sim/game.ts';
 import { buildZone, SLOPE_LIMIT, type Place } from '../../tools/walk-grids/build.ts';
+import { crossing, WALK_TRI_DEG } from '../../tools/walk-grids/ramps.ts';
 import { addLevel, BLOCKED, LAND, WATER, type Terrain } from '../../tools/walk-grids/terrain.ts';
 import { isGroundDoodad } from '../../tools/walk-grids/doodads.ts';
 import { GROUND_PLACEMENTS, isDeck, isDeckPlacement, rasterize, toWorld, WORLD_HALF, type Placement } from '../../tools/walk-grids/wmos.ts';
@@ -21,7 +22,7 @@ const COLS = 80;
 /** A flat land of ROWS x COLS cells with its north-west corner at the world's (0, 0); a cell's centre is (-(r + .5) * CELL, -(c + .5) * CELL). */
 function flat(): Terrain {
   const n = ROWS * COLS;
-  return { rows: ROWS, cols: COLS, x0: 0, y0: 0, cls: new Uint8Array(n).fill(LAND), fatigue: new Uint8Array(n), deck: new Uint8Array(n), slope: new Float32Array(n), area: new Uint16Array(n), triMax: new Float32Array(n), triMin: new Float32Array(n), height: new Float32Array(n), surface: new Float32Array(n), levels: new Map(), tiles: 1, missing: 0 };
+  return { rows: ROWS, cols: COLS, x0: 0, y0: 0, cls: new Uint8Array(n).fill(LAND), fatigue: new Uint8Array(n), deck: new Uint8Array(n), slope: new Float32Array(n), area: new Uint16Array(n), triMax: new Float32Array(n), triMin: new Float32Array(n), ramp: new Uint8Array(n), height: new Float32Array(n), surface: new Float32Array(n), levels: new Map(), tiles: 1, missing: 0 };
 }
 /** A floor over a cell at a height (default: the ground's, 0). */
 const stamp = (t: Terrain, r: number, c: number, h = 0): void => {
@@ -85,6 +86,45 @@ describe('the grid tool', () => {
     expect(bit(grid.pass, at(t, 12, 45))).toBe(1);
     expect(bit(grid.water, at(t, 12, 45))).toBe(1);
     expect(bit(grid.pass, at(t, 12, 55))).toBe(0);
+  });
+});
+
+describe('the ramps narrower than a cell (#317)', () => {
+  /** A wall of three columns the average cuts, whose triangles hold a strip of one row at `deg` (the other triangles 80 degrees). */
+  function walled(deg: number): { t: Terrain; tri: Float32Array } {
+    const t = flat();
+    const tri = new Float32Array(ROWS * COLS * 4).fill(80);
+    for (let r = 0; r < ROWS; r++) for (let c = 40; c < 43; c++) t.slope[at(t, r, c)] = SLOPE_LIMIT + 5;
+    // Land cells outside the wall: every triangle is walkable. The strip: the right and left triangles of row 10 (edges 1 and 3), a chain across the cell's centre.
+    for (let k = 0; k < ROWS * COLS; k++) if (t.slope[k] === 0) tri.fill(10, k * 4, k * 4 + 4);
+    for (let c = 40; c < 43; c++) for (const e of [1, 3]) tri[at(t, 10, c) * 4 + e] = deg;
+    // The chain crosses the cell through its centre: the triangles on edges 3, 0 and 1 are joined, so the left, top and right ones are walkable.
+    for (let c = 40; c < 43; c++) tri[at(t, 10, c) * 4 + 0] = deg;
+    return { t, tri };
+  }
+
+  it('the gentlest chain of triangles within the client\'s 50 degrees opens the cells the average cut: the island is no island, no automatic link', () => {
+    const { t, tri } = walled(WALK_TRI_DEG - 2);
+    const [fx, fy] = centre(10, 45);
+    const [tx, ty] = centre(10, 38);
+    const c = crossing(t, tri, [fx, fy], [tx, ty], SLOPE_LIMIT)!;
+    expect(c.max).toBeLessThanOrEqual(WALK_TRI_DEG);
+    expect(c.cells.length).toBe(3);
+    const { grid, report } = buildZone('zone:test', t, places(), [], [], SLOPE_LIMIT, () => tri);
+    expect(report.islands).toHaveLength(0);
+    expect(report.ramps).toBe(3);
+    expect(grid.links).toHaveLength(0);
+    expect(bit(grid.pass, at(t, 10, 41))).toBe(1);
+    expect(bit(grid.pass, at(t, 3, 41))).toBe(0);
+  });
+
+  it('a cliff (no chain within 50 degrees) stays what it was: an island and its automatic link, no cell opened', () => {
+    const { t, tri } = walled(WALK_TRI_DEG + 15);
+    const { grid, report } = buildZone('zone:test', t, places(), [], [], SLOPE_LIMIT, () => tri);
+    expect(report.islands).toHaveLength(1);
+    expect(report.ramps).toBeUndefined();
+    expect(grid.links.map((l) => l.kind)).toEqual(['auto']);
+    expect(bit(grid.pass, at(t, 10, 41))).toBe(0);
   });
 });
 

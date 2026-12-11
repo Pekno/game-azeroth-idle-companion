@@ -407,6 +407,24 @@ describe('every place the walks go to', () => {
  */
 const EXCEPTIONS = 7;
 
+describe('the places the data lets a walker reach (#317)', () => {
+  const autos = (zone: string): number => GRIDS[zone].links.filter((l) => l.kind === 'auto').length;
+
+  it('Durotar’s Shrine of the Dormant Flame is walked to over the secret path, with no automatic link: the client’s triangles hold a chain within 50 degrees that the cells’ average cut', () => {
+    expect(autos('zone:14')).toBe(0);
+    const r = routeBetween(fake('zone:14'), [1676, -4313], [-246, -4010])!;
+    expect(r.segs.some((s) => s.kind === 'ride')).toBe(false);
+    expect(r.waterYd).toBe(0);
+    // The way is the path's, not the 12 yards of the old straight link: from the flight master it is a walk of 2,288 yards (2,129 with the link).
+    expect(r.yd).toBeGreaterThan(2200);
+  });
+
+  it('the automatic links left are the places the data does not settle: a count pinned on purpose, each one a place for the owner (#317)', () => {
+    const left = Object.keys(GRIDS).reduce((n, z) => n + autos(z), 0);
+    expect(left).toBe(12);
+  });
+});
+
 describe('Booty Bay is joined to the road by land (#318)', () => {
   /** The nodes a walk over dry land (land and floors, the water a wall) from `from` reaches, by steps and links. */
   const dryFlood = (g: WalkGrid, from: number): Set<number> => {

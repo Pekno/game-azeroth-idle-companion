@@ -273,6 +273,9 @@ export const mapWmos = (map: string, tiles: Array<[number, number]>): Promise<{ 
 /** A WMO's triangles that could be stood on, by group: nine floats a triangle in the WMO's own frame (control.cjs wmoWalkable). */
 export const wmoWalkable = (path: string, maxDeg = 75): Promise<{ file: string; groups: Array<{ index: number; id?: number; tris?: number[]; error?: string }> }> => callLong('/wmo-walkable', { path, maxDeg });
 
+/** The floor-like triangles of a WMO that `wmoWalkable` leaves out, with each one's MOPY flags and material id (control.cjs wmoDropped): evidence for a gap in a deck. */
+export const wmoDropped = (path: string, maxDeg = 75): Promise<{ file: string; groups: Array<{ index: number; id?: number; tris?: number[]; flags?: number[]; error?: string }> }> => callLong('/wmo-dropped', { path, maxDeg });
+
 /** An M2 doodad an open-world map's tile places (control.cjs mapDoodads): position (ADT axes), rotation in degrees, scale / 1024. */
 export interface MapDoodad {
   file: string;

@@ -807,6 +807,50 @@ async function wmoWalkable({ path: file, maxDeg = 75 }) {
 	return { file, groups };
 }
 
+
+/**
+ * The floor-like triangles of a WMO that `wmoWalkable` leaves out (evidence for a gap in a deck): per group the triangles whose normal is within `maxDeg` of the vertical and whose flags are none of
+ * the walkable rule's (MOPY 0x08, material 0xFF, render without detail), with their flags and material, nine floats a triangle in the file's frame.
+ */
+async function wmoDropped({ path: file, maxDeg = 75 }) {
+	const fdid = fdidOf(file);
+	const wmo = new WMOLoader(await core.view.casc.getFile(fdid), fdid, true);
+	await wmo.load();
+	const minUp = Math.cos((maxDeg * Math.PI) / 180);
+	const groups = [];
+	for (let g = 0; g < wmo.groupCount; g++) {
+		let grp;
+		try {
+			grp = await wmo.getGroup(g);
+		} catch (e) {
+			groups.push({ index: g, error: e.message });
+			continue;
+		}
+		const v = grp.vertices ?? [];
+		const idx = grp.indices ?? [];
+		const info = grp.materialInfo ?? [];
+		const at = (i) => [v[i * 3], -v[i * 3 + 2], v[i * 3 + 1]];
+		const tris = [];
+		const flags = [];
+		for (let t = 0; t * 3 + 2 < idx.length; t++) {
+			const i = info[t];
+			if (i && ((i.flags & 0x08) || i.materialID === 0xff || ((i.flags & 0x20) && !(i.flags & 0x04)))) continue;
+			const a = at(idx[t * 3]);
+			const b = at(idx[t * 3 + 1]);
+			const c = at(idx[t * 3 + 2]);
+			const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+			const wx = c[0] - a[0], wy = c[1] - a[1], wz = c[2] - a[2];
+			const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+			const len = Math.sqrt(nx * nx + ny * ny + nz * nz);
+			if (!len || Math.abs(nz) / len < minUp) continue;
+			tris.push(...a, ...b, ...c);
+			flags.push(i ? i.flags : -1, i ? i.materialID : -1);
+		}
+		groups.push({ index: g, id: grp.groupID, tris, flags });
+	}
+	return { file, groups };
+}
+
 /**
  * Retail's map placement rows for the given instance map ids, read from Blizzard's CDN (wow.export's remote mode):
  * UiMapAssignment, UiMap, UiMapXMapArt, UiMapArtTile and UiMapGroupMember, only those maps' rows, and the Encounter Journal's JournalInstance and JournalEncounter of those instances. Opening the remote
@@ -852,6 +896,7 @@ const ROUTES = {
 	'/wmo-groups': wmoGroups,
 	'/map-wmos': mapWmos,
 	'/wmo-walkable': wmoWalkable,
+	'/wmo-dropped': wmoDropped,
 	'/map-doodads': mapDoodads,
 	'/m2-collision': m2Collision,
 	'/retail-maps': retailMaps,
