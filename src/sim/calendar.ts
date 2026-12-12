@@ -194,7 +194,8 @@ export function calendarClock(g: Game): void {
   const news: CalendarEvent[] = [];
   for (const ev of ended) {
     if (!ev.repeat) {
-      const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at, tz: ev.tz, n: 1, repeat: false };
+      const block = ev.kind === 'raid' ? ev.result?.block : undefined;
+      const m: MissedNight = { kind: ev.kind, raidId: ev.raidId, ...(ev.bg ? { bg: ev.bg } : {}), at: ev.at, tz: ev.tz, n: 1, repeat: false, ...(block ? { block } : {}) };
       g.missed.push(m);
       g.say(`Calendrier : ${missedText(g, m)}.`, 'gold');
       continue;

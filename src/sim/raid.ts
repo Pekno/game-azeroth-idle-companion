@@ -229,6 +229,20 @@ export function raidBlock(g: Game, raid: RaidDef | undefined, weekId: string): s
   return null;
 }
 
+/** The kind of block `raidBlock` would say (null: none), the same tests in the same order, for code that needs a reason it can keep. */
+export function raidBlockKind(g: Game, raid: RaidDef | undefined, weekId: string): 'level' | 'door' | 'guild' | 'roster' | 'locked' | 'busy' | null {
+  if (!raid) return 'door';
+  const p = g.player;
+  if (p.level < raid.minLevel) return 'level';
+  if (doorBlock(g, raid.id)) return 'door';
+  if (!p.guild.founded) return 'guild';
+  const rd = raidReadiness(g, raid);
+  if (rd.guild < rd.min) return 'roster';
+  if (lockedOut(g, raid, weekId)) return 'locked';
+  if (g.mode === 'dungeon' || g.run || g.queue) return 'busy';
+  return null;
+}
+
 /* ---------- the raid run ---------- */
 
 /** What a run that is a raid holds (run.raid). */
