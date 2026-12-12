@@ -36,12 +36,12 @@ const pin = (seed: number, level: number): string => {
   return hash(JSON.stringify(parts));
 };
 
-// Re-recorded on 2026-12-08 (issue #225, the hunter's pet): a hunter on a team has a tameable beast of the zone, not the race's, so the match's counters move.
+// Re-recorded on 2026-12-12 (issue #275, the last one at an own base stays; before that 2026-12-08, #225, the hunter's pet): a hunter on a team has a tameable beast of the zone, not the race's, so the match's counters move.
 describe('Arathi Basin, pinned before the engine changes', () => {
-  it('seed 1, level 25', () => { expect(pin(1, 25)).toMatchInlineSnapshot(`"b6ebd941"`); }, 600_000);
-  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"0ca029ec"`); }, 600_000);
-  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"075fffa0"`); }, 600_000);
-  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"c5f32e92"`); }, 600_000);
-  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"96363091"`); }, 600_000);
-  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"b9aba040"`); }, 600_000);
+  it('seed 1, level 25', () => { expect(pin(1, 25)).toMatchInlineSnapshot(`"ecbe7e67"`); }, 600_000);
+  it('seed 2, level 25', () => { expect(pin(2, 25)).toMatchInlineSnapshot(`"659ec8e3"`); }, 600_000);
+  it('seed 3, level 25', () => { expect(pin(3, 25)).toMatchInlineSnapshot(`"bfdb1458"`); }, 600_000);
+  it('seed 1, level 60', () => { expect(pin(1, 60)).toMatchInlineSnapshot(`"13174064"`); }, 600_000);
+  it('seed 2, level 60', () => { expect(pin(2, 60)).toMatchInlineSnapshot(`"5a5752ea"`); }, 600_000);
+  it('seed 3, level 60', () => { expect(pin(3, 60)).toMatchInlineSnapshot(`"558babbd"`); }, 600_000);
 });
