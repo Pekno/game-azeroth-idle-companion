@@ -52,18 +52,73 @@ export interface TownPlace {
 
 /** The heights of the dump's creature and gameobject spawns, by `map:x,y` rounded to the yard. */
 export async function spawnHeights(dir: string): Promise<Map<string, number[]>> {
-  const dump = await readDump(dumpFiles(dir), new Set(['creature', 'gameobject']));
-  const out = new Map<string, number[]>();
-  for (const name of ['creature', 'gameobject']) {
+  return (await spawnTables(dir)).heights;
+}
+
+/** A spawn of the dump: where it stands (x, y), at what height, and the names of what spawns there (a creature's or an object's; an empty list when the dump names none). */
+export type SpawnPoint = [number, number, number, string[]];
+
+/**
+ * The dump's spawns: `heights` as `spawnHeights`, and `points` per map in 64-yard buckets (`bucketKey`), for the places that are the centre of a cluster of spawns
+ * (a pack, a node's cluster, a quest's goal) and so stand on no spawn of their own.
+ */
+export async function spawnTables(dir: string): Promise<{ heights: Map<string, number[]>; points: Map<string, SpawnPoint[]> }> {
+  const dump = await readDump(dumpFiles(dir), new Set(['creature', 'gameobject', 'creature_template', 'gameobject_template', 'creature_spawn_entry']));
+  const heights = new Map<string, number[]>();
+  const points = new Map<string, SpawnPoint[]>();
+  const cols = (t: { columns: string[] }): Record<string, number> => Object.fromEntries(t.columns.map((c, i) => [c.toLowerCase(), i]));
+  const table = (name: string) => {
     const t = dump.tables.get(name);
     if (!t) throw new Error(`The dump has no ${name} table`);
-    const m = Object.fromEntries(t.columns.map((c, i) => [c.toLowerCase(), i]));
+    return { t, m: cols(t) };
+  };
+  const names = { creature: new Map<number, string>(), gameobject: new Map<number, string>() };
+  for (const kind of ['creature', 'gameobject'] as const) {
+    const { t, m } = table(`${kind}_template`);
+    for (const r of t.rows) names[kind].set(Number(r[m.entry]), String(r[m.name]));
+  }
+  const entriesOf = new Map<number, number[]>();
+  {
+    const { t, m } = table('creature_spawn_entry');
+    for (const r of t.rows) (entriesOf.get(Number(r[m.guid])) ?? entriesOf.set(Number(r[m.guid]), []).get(Number(r[m.guid]))!).push(Number(r[m.entry]));
+  }
+  for (const kind of ['creature', 'gameobject'] as const) {
+    const { t, m } = table(kind);
     for (const r of t.rows) {
-      const key = `${Number(r[m.map])}:${Math.round(Number(r[m.position_x]))},${Math.round(Number(r[m.position_y]))}`;
-      (out.get(key) ?? out.set(key, []).get(key)!).push(Number(r[m.position_z]));
+      const x = Number(r[m.position_x]);
+      const y = Number(r[m.position_y]);
+      const z = Number(r[m.position_z]);
+      const key = `${Number(r[m.map])}:${Math.round(x)},${Math.round(y)}`;
+      (heights.get(key) ?? heights.set(key, []).get(key)!).push(z);
+      const ids = Number(r[m.id]) ? [Number(r[m.id])] : kind === 'creature' ? (entriesOf.get(Number(r[m.guid])) ?? []) : [];
+      const named = ids.map((id) => names[kind].get(id)).filter((n): n is string => n !== undefined);
+      const b = bucketKey(Number(r[m.map]), x, y);
+      (points.get(b) ?? points.set(b, []).get(b)!).push([x, y, z, named]);
     }
   }
-  return out;
+  return { heights, points };
+}
+
+const BUCKET = 64;
+const bucketKey = (map: number, x: number, y: number): string => `${map}:${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`;
+
+/** The spawn nearest (x, y) within `radius` yards (of the creature or object named `name` when given), or null. */
+export function nearestSpawn(points: ReadonlyMap<string, SpawnPoint[]>, map: number, x: number, y: number, radius: number, name?: string): SpawnPoint | null {
+  let best: SpawnPoint | null = null;
+  let bestD = radius * radius;
+  for (let bx = Math.floor((x - radius) / BUCKET); bx <= Math.floor((x + radius) / BUCKET); bx++) {
+    for (let by = Math.floor((y - radius) / BUCKET); by <= Math.floor((y + radius) / BUCKET); by++) {
+      for (const s of points.get(`${map}:${bx},${by}`) ?? []) {
+        if (name !== undefined && !s[3].includes(name)) continue;
+        const d = (s[0] - x) ** 2 + (s[1] - y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = s;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /** The height of a triangle's plane at (x, y) when (x, y) is on it, else null. */

@@ -7,9 +7,10 @@ import type { WalkGrids } from '../../src/content/types/walk.ts';
 import type { ZoneDef } from '../../src/content/types.ts';
 import { loadWorld } from '../lib/content.ts';
 import { islandEvidence } from './islands.ts';
-import { groundFile, groundPlacements, withHandEntries, spawnHeights, townsEvidence, writeTowns } from './towns.ts';
+import { groundFile, groundPlacements, withHandEntries, nearestSpawn, spawnHeights, spawnTables, townsEvidence, writeTowns } from './towns.ts';
 import { buildZone, SLOPE_LIMIT, type HandLink, type ZoneReport } from './build.ts';
 import { readLifts } from './lifts.ts';
+import { reachBox } from './reach.ts';
 import { picture } from './picture.ts';
 import { zonePlaces } from './places.ts';
 import { MAPS, readTerrain, readTriSlopes, tileFile, tilesOf } from './terrain.ts';
@@ -40,6 +41,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const TERRAIN = join(ROOT, 'local/client/terrain');
 const OUT = join(ROOT, 'src/assets/walk-grids.bin.gz');
 const REPORT = join(ROOT, 'local/import/walk-grids.json');
+
+/** How far a cluster's centre is from the spawns it was made of: the importer's `positions.clusterRadius` (tools/import-cmangos/config.json), 50 yards. */
+const CLUSTER_YARDS = 50;
+/** A monster's or a node's cluster reaches a little farther than the importer's radius: its centre is the mean of its spawns, and a cluster that outgrew `maxClusters` has its radius grown by half (config.json, `positions`). */
+const NAMED_YARDS = 60;
 
 const [cmd, ...args] = process.argv.slice(2);
 const flag = (f: string): boolean => args.includes(f);
@@ -200,19 +206,28 @@ async function build(): Promise<void> {
   const slope = Number(opt('--slope') ?? SLOPE_LIMIT);
   const out = opt('--out') ?? (only ? null : OUT);
   const lifts = await readLifts(join(ROOT, 'local/cmangos'));
-  const heights = await spawnHeights(join(ROOT, 'local/cmangos'));
+  const { heights, points } = await spawnTables(join(ROOT, 'local/cmangos'));
   const handFile = JSON.parse(readFileSync(join(ROOT, 'tools/walk-grids/links.json'), 'utf8')) as Record<string, HandLink[]>;
   const grids: WalkGrids = {};
   const reports: ZoneReport[] = [];
   for (const z of zones) {
     if (!z.extent || (only && !only.includes(z.id))) continue;
     const t0 = Date.now();
-    const terrain = readTerrain(TERRAIN, MAPS[z.extent.map], z.extent.box, decksOf(MAPS[z.extent.map]));
     const [xmin, ymin, xmax, ymax] = z.extent.box;
     const mine = lifts.filter((l) => l.map === z.extent!.map && [l.top, l.bottom].every((p) => p[0] >= xmin && p[0] <= xmax && p[1] >= ymin && p[1] <= ymax));
     // A place's height is its spawn's in the dump (by the rounded x, y; the first when several stand there), for which floor of a cell it is on (#321).
-    const placed = zonePlaces(z).map((p) => ({ ...p, z: heights.get(`${z.extent!.map}:${Math.round(p.x)},${Math.round(p.y)}`)?.[0] }));
-    const { grid, report } = buildZone(z.id, terrain, placed, mine, handFile[z.id] ?? [], slope, () => readTriSlopes(TERRAIN, MAPS[z.extent!.map], z.extent!.box, terrain));
+    const heightOf = (p: { x: number; y: number }): number | undefined => heights.get(`${z.extent!.map}:${Math.round(p.x)},${Math.round(p.y)}`)?.[0];
+    // A place that is the centre of a cluster stands on no spawn of its own: its nearest spawn within a cluster's radius is kept (a monster's or a node's of the same name), for the build to ask which piece it stands on (build.ts).
+    const placed = zonePlaces(z).map((p) => {
+      const zz = heightOf(p);
+      const named = p.kind === 'mob' || p.kind === 'node';
+      const near = zz === undefined ? nearestSpawn(points, z.extent!.map, p.x, p.y, named ? NAMED_YARDS : CLUSTER_YARDS, named ? p.what : undefined) : null;
+      return { ...p, z: zz, ...(near ? { spawn: { x: near[0], y: near[1], z: near[2] } } : {}) };
+    });
+    // The grid's box holds the caves and tunnels the zone's places stand in, to their mouths (reach.ts).
+    const box = flag('--no-reach') ? z.extent.box : reachBox(TERRAIN, MAPS[z.extent.map], z.extent.box, placed, (p) => p.z);
+    const terrain = readTerrain(TERRAIN, MAPS[z.extent.map], box, decksOf(MAPS[z.extent.map]));
+    const { grid, report } = buildZone(z.id, terrain, placed, mine, handFile[z.id] ?? [], slope, () => readTriSlopes(TERRAIN, MAPS[z.extent!.map], box, terrain));
     grids[z.id] = grid;
     reports.push(report);
     const p = report.places;

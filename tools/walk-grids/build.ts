@@ -24,6 +24,11 @@ export const NEAR_CELLS = 6;
 /** A lift's platform is looked for among the cells within this many cells (150 yards) whose height is within `LIFT_Z` of the platform's. */
 const LIFT_CELLS = 36;
 const LIFT_Z = 15;
+/**
+ * A place that is the centre of a cluster stands where its nearest spawn does when that spawn is more than this many yards under the terrain's surface (a hive, a tunnel,
+ * a cave: the spawns stand on the model's floor, and the cluster's centre falls on the hill above, a ground piece that no path reaches).
+ */
+export const UNDER = 20;
 
 /** A place the grid must serve: where it is and what it is, for the counts of the report and for choosing the main land. */
 export interface Place {
@@ -33,6 +38,8 @@ export interface Place {
   what: string;
   /** The height of its spawn in the dump when it has one (a quest giver, a vendor, a monster): which floor of a cell with two it stands on. */
   z?: number;
+  /** The dump's spawn nearest a place that is the centre of a cluster (it has no `z` of its own): where its monsters or objects really stand. */
+  spawn?: { x: number; y: number; z: number };
 }
 
 /** A link of `links.json`, a zone's: two points of the world, `why` (what the client or the dump shows joins them: a portal, a tunnel, a path) and the ride in ms (a teleport is 0; missing: the real distance at the walk's speed). */
@@ -226,9 +233,22 @@ function buildOnce(id: string, t: Terrain, places: readonly Place[], lifts: read
     return [ns.reduce((best, v) => (Math.abs(mid(v) - p.z!) < Math.abs(mid(best) - p.z!) ? v : best))];
   };
   const placeAt = places.map((p) => {
-    const [r, c] = cellOf(f, p.x, p.y);
-    const near = nearestCell(f, (k) => aliveAt(k).length > 0, r, c, NEAR_CELLS);
-    const nodes = near ? nodeFor(p, near.k) : [];
+    const centre = ((): number[] => {
+      const [r, c] = cellOf(f, p.x, p.y);
+      const near = nearestCell(f, (k) => aliveAt(k).length > 0, r, c, NEAR_CELLS);
+      return near ? nodeFor(p, near.k) : [];
+    })();
+    // A place that is the centre of a cluster of spawns stands on none of them: the pieces its nearest spawn stands on count as well, for a monster or a node (the cluster's
+    // own, of the same name) and for any other place when that spawn is more than `UNDER` yards under the terrain (a hive, a tunnel, a cave: the centre falls on the hill above).
+    const sp = p.spawn;
+    let nodes = centre;
+    if (sp && p.z === undefined) {
+      const [sr, sc] = cellOf(f, sp.x, sp.y);
+      if (inside(f, sr, sc) && (p.kind === 'mob' || p.kind === 'node' || t.surface[sr * f.cols + sc] - sp.z > UNDER)) {
+        const near = nearestCell(f, (k) => aliveAt(k).length > 0, sr, sc, NEAR_CELLS);
+        if (near) nodes = [...centre, ...nodeFor({ ...p, z: sp.z }, near.k)];
+      }
+    }
     const roots = [...new Set(nodes.map((v) => find(lv, v)))];
     for (const root of roots) votes.set(root, (votes.get(root) ?? 0) + 1);
     return { p, roots, nodes };
