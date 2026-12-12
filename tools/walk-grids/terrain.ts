@@ -54,6 +54,8 @@ export interface Terrain {
   area: Uint16Array;
   triMax: Float32Array;
   triMin: Float32Array;
+  /** 1 on a land cell over the slope limit on its average that a walker still crosses: its triangles within the client's 50 degrees hold a way from one open edge to another (`rampCells`). */
+  ramp: Uint8Array;
   /** The cell's average ground height. */
   height: Float32Array;
   /** Where a walker stands: the ground's height, or the liquid's level on a wet cell (the evidence of what a floor is on, #318). */
@@ -219,7 +221,7 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
   const c1 = Math.min(cols - 1, Math.floor((gy0 - ymin) / WALK_CELL - 0.5));
   const R = r1 - r0 + 1;
   const C = c1 - c0 + 1;
-  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), height: new Float32Array(R * C), surface: new Float32Array(R * C), levels: new Map(), tiles: 0, missing: 0 };
+  const out: Terrain = { rows: R, cols: C, x0: gx0 - r0 * WALK_CELL, y0: gy0 - c0 * WALK_CELL, cls: new Uint8Array(R * C), fatigue: new Uint8Array(R * C), deck: new Uint8Array(R * C), slope: new Float32Array(R * C), area: new Uint16Array(R * C), triMax: new Float32Array(R * C), triMin: new Float32Array(R * C), ramp: new Uint8Array(R * C), height: new Float32Array(R * C), surface: new Float32Array(R * C), levels: new Map(), tiles: 0, missing: 0 };
   const lim = (SWIM_DEPTH);
   for (let X = X0; X <= X1; X++) {
     for (let Y = Y0; Y <= Y1; Y++) {
@@ -293,6 +295,51 @@ export function readTerrain(dir: string, map: string, box: readonly number[], de
       out.deck[k] = 1;
       addLevel(out.levels, k, h);
     });
+  }
+  return out;
+}
+
+/**
+ * The slopes, in degrees, of the four triangles of each cell of a terrain (the client's quad: the corners and its centre vertex), 4 a cell in the order top (row r), right (column c + 1), bottom (row r + 1), left (column c)
+ * edge: triangle `e` of a cell has the cell's edge `e` as its outer side. Evidence only (`islands.ts`, `triangles.ts`): the build reads the cell's own `slope`. 90 where the cell has no height or is a hole.
+ */
+export function readTriSlopes(dir: string, map: string, box: readonly number[], t: Terrain): Float32Array {
+  const { x0: X0, x1: X1, y0: Y0, y1: Y1 } = tilesOf(box);
+  const gx0 = (32 - Y0) * WALK_TILE;
+  const gy0 = (32 - X0) * WALK_TILE;
+  const out = new Float32Array(t.rows * t.cols * 4).fill(90);
+  const S = WALK_CELL;
+  for (let X = X0; X <= X1; X++) {
+    for (let Y = Y0; Y <= Y1; Y++) {
+      const tile = tileAt(dir, map, X, Y);
+      if (!tile) continue;
+      for (let r = 0; r < 128; r++) {
+        for (let c = 0; c < 128; c++) {
+          // The cell's world position, then its index in the terrain.
+          const wr = (Y - Y0) * 128 + r;
+          const wc = (X - X0) * 128 + c;
+          const x = gx0 - (wr + 0.5) * S;
+          const y = gy0 - (wc + 0.5) * S;
+          const tr = Math.floor((t.x0 - x) / S);
+          const tc = Math.floor((t.y0 - y) / S);
+          if (tr < 0 || tc < 0 || tr >= t.rows || tc >= t.cols) continue;
+          const v = r * V + c;
+          if (!tile.V[v] || !tile.V[v + 1] || !tile.V[v + V] || !tile.V[v + V + 1] || tile.hole[r * 128 + c]) continue;
+          const cs: Array<[number, number, number]> = [[0, 0, tile.H[v]], [S, 0, tile.H[v + 1]], [S, S, tile.H[v + V + 1]], [0, S, tile.H[v + V]]];
+          const m = tile.M[r * 128 + c];
+          for (let n = 0; n < 4; n++) {
+            const p = cs[n];
+            const q = cs[(n + 1) % 4];
+            const [x1, y1, z1] = [p[0] - S / 2, p[1] - S / 2, p[2] - m];
+            const [x2, y2, z2] = [q[0] - S / 2, q[1] - S / 2, q[2] - m];
+            const nx = y1 * z2 - z1 * y2;
+            const ny = z1 * x2 - x1 * z2;
+            const nz = x1 * y2 - y1 * x2;
+            out[(tr * t.cols + tc) * 4 + n] = (Math.acos(Math.abs(nz) / Math.sqrt(nx * nx + ny * ny + nz * nz)) * 180) / Math.PI;
+          }
+        }
+      }
+    }
   }
   return out;
 }

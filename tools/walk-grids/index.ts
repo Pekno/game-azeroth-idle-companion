@@ -12,7 +12,7 @@ import { buildZone, SLOPE_LIMIT, type HandLink, type ZoneReport } from './build.
 import { readLifts } from './lifts.ts';
 import { picture } from './picture.ts';
 import { zonePlaces } from './places.ts';
-import { MAPS, readTerrain, tileFile, tilesOf } from './terrain.ts';
+import { MAPS, readTerrain, readTriSlopes, tileFile, tilesOf } from './terrain.ts';
 import { doodadTris, GROUND_DEG, isGroundDoodad, readDoodads, readDoodadWalkable, writeDoodadWalkable, type Doodad } from './doodads.ts';
 import { GROUND_PLACEMENTS, isDeckPlacement, readPlacements, readWalkable, deckTris, writeWalkable, type Placement, type Tri } from './wmos.ts';
 
@@ -212,7 +212,7 @@ async function build(): Promise<void> {
     const mine = lifts.filter((l) => l.map === z.extent!.map && [l.top, l.bottom].every((p) => p[0] >= xmin && p[0] <= xmax && p[1] >= ymin && p[1] <= ymax));
     // A place's height is its spawn's in the dump (by the rounded x, y; the first when several stand there), for which floor of a cell it is on (#321).
     const placed = zonePlaces(z).map((p) => ({ ...p, z: heights.get(`${z.extent!.map}:${Math.round(p.x)},${Math.round(p.y)}`)?.[0] }));
-    const { grid, report } = buildZone(z.id, terrain, placed, mine, handFile[z.id] ?? [], slope);
+    const { grid, report } = buildZone(z.id, terrain, placed, mine, handFile[z.id] ?? [], slope, () => readTriSlopes(TERRAIN, MAPS[z.extent!.map], z.extent!.box, terrain));
     grids[z.id] = grid;
     reports.push(report);
     const p = report.places;

@@ -4,6 +4,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { cellOf, centreOf, components, inside, nearestCell, type Frame } from './grid.ts';
 import { canStep, find, levelGraph, nodesOf, union } from './levels.ts';
 import type { Lift } from './lifts.ts';
+import { crossing, WALK_TRI_DEG } from './ramps.ts';
 import { LAND, WATER, type Terrain } from './terrain.ts';
 
 /*
@@ -84,6 +85,8 @@ export interface ZoneReport {
   landPockets: LandPocket[];
   /** The levels (#321): `floors` the floor nodes of the layers above the ground (a floor not at its ground's height, or with no ground), `layers` how many, `both` the cells with a floor over a ground that is walked too, `steps` the floor-to-ground steps, `dropped` the nodes of the surfaces the layers had no room for. */
   levels: { floors: number; layers: number; both: number; steps: number; dropped: number };
+  /** The cells of ramps narrower than a cell that were made passable (ramps.ts). */
+  ramps?: number;
   /** The quest places alone, the same three. */
   quests: { total: number; onMain: number; within25: number; far: number };
 }
@@ -94,12 +97,32 @@ const ridesAt = (yards: number): number => Math.round((yards / CONFIG.zone.pace.
  * One zone's grid. The corner rule of the graph reads the cells that are passable, and those are only known once the main land is chosen (a cell of a piece left out is
  * blocked in the file): the grid is made again with the cells it kept as the only ones passable until none changes, so that no step squeezes between two cells the file blocks.
  */
-export function buildZone(id: string, t: Terrain, places: readonly Place[], lifts: readonly Lift[], hand: readonly HandLink[], slope: number): { grid: WalkGrid; report: ZoneReport } {
+export function buildZone(id: string, t: Terrain, places: readonly Place[], lifts: readonly Lift[], hand: readonly HandLink[], slope: number, tri?: () => Float32Array): { grid: WalkGrid; report: ZoneReport } {
+  const first = buildRounds(id, t, places, lifts, hand, slope);
+  // The islands a plane gap separates (not a floor stacked over the ground) are looked at in the terrain's own triangles: a ramp narrower than a cell is made passable (ramps.ts).
+  let ramped = 0;
+  if (tri) {
+    const slopes = tri();
+    for (const isl of first.report.islands) {
+      if (!isl.yards) continue;
+      const c = crossing(t, slopes, isl.spots[0] ? [isl.spots[0].x, isl.spots[0].y] : isl.from, isl.to, slope);
+      if (!c || c.max > WALK_TRI_DEG) continue;
+      for (const k of c.cells) t.ramp[k] = 1;
+      ramped += c.cells.length;
+    }
+  }
+  if (!ramped) return first;
+  const again = buildRounds(id, t, places, lifts, hand, slope);
+  again.report.ramps = ramped;
+  return again;
+}
+
+function buildRounds(id: string, t: Terrain, places: readonly Place[], lifts: readonly Lift[], hand: readonly HandLink[], slope: number): { grid: WalkGrid; report: ZoneReport } {
   let seed: Uint8Array | undefined;
-  let first: ZoneReport | undefined;
+  let firstRep: ZoneReport | undefined;
   for (let round = 0; ; round++) {
     const built = buildOnce(id, t, places, lifts, hand, slope, seed);
-    first ??= built.report;
+    firstRep ??= built.report;
     const g = built.grid;
     const kept = new Uint8Array(t.rows * t.cols);
     let changed = false;
@@ -107,7 +130,7 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
       kept[k] = bit(g.pass, k) || (g.floors ?? []).some((fl) => bit(fl, k)) ? 1 : 0;
       if (seed && seed[k] !== kept[k]) changed = true;
     }
-    if (round >= 6 || (seed && !changed)) return { grid: g, report: { ...built.report, dropped: first.dropped } };
+    if (round >= 6 || (seed && !changed)) return { grid: g, report: { ...built.report, dropped: firstRep.dropped } };
     seed = kept;
   }
 }
@@ -116,7 +139,7 @@ function buildOnce(id: string, t: Terrain, places: readonly Place[], lifts: read
   const f: Frame = { rows: t.rows, cols: t.cols, x0: t.x0, y0: t.y0 };
   const n = t.rows * t.cols;
   const pass = new Uint8Array(n);
-  const ground = (k: number): boolean => (t.cls[k] === WATER && !t.fatigue[k]) || (t.cls[k] === LAND && t.slope[k] <= slope);
+  const ground = (k: number): boolean => (t.cls[k] === WATER && !t.fatigue[k]) || (t.cls[k] === LAND && (t.slope[k] <= slope || t.ramp[k] === 1));
   const grounded = new Uint8Array(n);
   for (let k = 0; k < n; k++) {
     grounded[k] = ground(k) ? 1 : 0;
