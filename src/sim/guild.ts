@@ -794,11 +794,21 @@ export function changeRenown(g: Game, points: number, why: string, kind?: Renown
 /** Whether the current rank admits someone of that mastery (up to the rank's ceiling). */
 export const renownAdmits = (g: Game, mastery: number): boolean => mastery <= renownRank(g).mastery;
 
-/** Why the guild's renown does not admit this person (null: it does). Recruits before the charter and contacts are gated the same. */
+/**
+ * The Maîtrise the rank's ceiling judges (#276): the one the guild leans to, by `guildKind(guildLean(g))`: JcE for a JcE guild,
+ * JcJ for a JcJ guild, the better of the two for a hybrid one. A guild with no member past trial has the hero's own lean.
+ * Derived when asked, nothing is stored; it draws nothing.
+ */
+export function admissionMastery(g: Game, pve: number, pvp: number): number {
+  const kind = guildKind(guildLean(g));
+  return kind === 'pve' ? pve : kind === 'pvp' ? pvp : Math.max(pve, pvp);
+}
+
+/** Why the guild's renown does not admit this person (null: it does), on the Maîtrise the guild leans to (admissionMastery). Recruits before the charter, contacts and applicants are gated the same. */
 export function renownRefusal(g: Game, m: Mate | ContactSave): string | null {
   const mastery = 'mastery' in m && m.mastery !== undefined ? m.mastery : masteryOf(m.name, m.traits);
   const pvp = 'pvpMastery' in m && typeof m.pvpMastery === 'number' ? m.pvpMastery : pvpMasteryOf(m.name);
-  return renownAdmits(g, Math.max(mastery, pvp)) ? null : 'ta guilde n’est pas assez renommée';
+  return renownAdmits(g, admissionMastery(g, mastery, pvp)) ? null : 'ta guilde n’est pas assez renommée';
 }
 
 /* ---------- contacts ---------- */
@@ -972,7 +982,7 @@ export function refreshApplicants(g: Game): void {
   const near = (c: (typeof cands)[number]): number => Number(score(c) >= ceiling - A.window);
   // The best skill the rank admits (within the window first) stay; the roles the roster lacks lead the list (a stable sort).
   const kept = cands
-    .filter((c) => renownAdmits(g, Math.max(c.mastery, c.pvp)))
+    .filter((c) => renownAdmits(g, admissionMastery(g, c.mastery, c.pvp)))
     .sort((a, b) => near(b) - near(a) || score(b) - score(a))
     .slice(0, A.max)
     .sort((a, b) => Number(missing.includes(b.role)) - Number(missing.includes(a.role)));

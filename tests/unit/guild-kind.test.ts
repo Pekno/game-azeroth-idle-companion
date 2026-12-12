@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { game } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { Game } from '../../src/sim/game.ts';
-import { changeRenown, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
+import { admissionMastery, changeRenown, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
 import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { renownCard } from '../../src/ui/profile.ts';
 import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
@@ -109,23 +109,90 @@ describe('the pay', () => {
   });
 });
 
-describe('the ceiling and the applicants on the better Maîtrise', () => {
+describe('the ceiling on the Maîtrise the guild leans to', () => {
   const ceiling = (g: Game): number => renownRank(g).mastery;
   const streams = (g: Game): Record<string, number> => Object.fromEntries(Object.entries(g.rng).map(([k, r]) => [k, r.state]));
 
-  it('refuses a contact whose JcJ is over the ceiling though the JcE is under, and admits at a higher rank', () => {
-    const g = guildOf();
-    const c = ceiling(g);
-    let name = '';
-    for (let i = 0; i < 5000 && !name; i++) {
+  /** A name whose JcE is under the ceiling and JcJ over it (over = 'pvp'), or the reverse (over = 'pve'). */
+  const findName = (c: number, over: 'pve' | 'pvp'): string => {
+    for (let i = 0; i < 20000; i++) {
       const n = `Nom${i}`;
-      if (masteryOf(n, []) <= c && pvpMasteryOf(n) > c) name = n;
+      const e = masteryOf(n, []);
+      const j = pvpMasteryOf(n);
+      if (over === 'pvp' ? e <= c && j > c : j <= c && e > c) return n;
     }
-    expect(name).not.toBe('');
-    const who: ContactSave = { name, cls: 'Guerrier', role: 'dps', level: 18, traits: [], known: [] };
-    expect(renownRefusal(g, who)).not.toBeNull();
-    g.player.guild.renown = 1e6;
-    expect(renownRefusal(g, who)).toBeNull();
+    throw new Error('no name');
+  };
+  const who = (name: string): ContactSave => ({ name, cls: 'Guerrier', role: 'dps', level: 18, traits: [], known: [] });
+  const jcjHero = (g: Game): Game => (g.player.mastery = 20, g.player.pvpMastery = 90, g);
+
+  it('a hero-only guild reads the hero\'s lean', () => {
+    const c = ceiling(guildOf());
+    const jcjOver = who(findName(c, 'pvp'));
+    const jceOver = who(findName(c, 'pve'));
+    const pve = guildOf();
+    expect(renownRefusal(pve, jcjOver)).toBeNull();
+    expect(renownRefusal(pve, jceOver)).not.toBeNull();
+    const pvp = jcjHero(guildOf());
+    expect(guildKind(guildLean(pvp))).toBe('pvp');
+    expect(renownRefusal(pvp, jcjOver)).not.toBeNull();
+    expect(renownRefusal(pvp, jceOver)).toBeNull();
+    const hyb = guildOf();
+    hyb.player.pvpMastery = 90;
+    expect(guildKind(guildLean(hyb))).toBe('hybrid');
+    expect(renownRefusal(hyb, jcjOver)).not.toBeNull();
+    expect(renownRefusal(hyb, jceOver)).not.toBeNull();
+    // A higher rank admits the refused one.
+    pve.player.guild.renown = 1e6;
+    pvp.player.guild.renown = 1e6;
+    expect(renownRefusal(pvp, jcjOver)).toBeNull();
+  });
+
+  it('a JcE guild, a JcJ guild and a hybrid guild', () => {
+    const c = ceiling(guildOf('pve', 'pve'));
+    const jcjOver = who(findName(c, 'pvp'));
+    const jceOver = who(findName(c, 'pve'));
+    const pve = guildOf('pve', 'pve');
+    expect(renownRefusal(pve, jcjOver)).toBeNull();
+    expect(renownRefusal(pve, jceOver)).not.toBeNull();
+    const pvp = jcjHero(guildOf('pvp', 'pvp'));
+    expect(guildKind(guildLean(pvp))).toBe('pvp');
+    expect(renownRefusal(pvp, jcjOver)).not.toBeNull();
+    expect(renownRefusal(pvp, jceOver)).toBeNull();
+    const hyb = guildOf('pvp');
+    expect(guildKind(guildLean(hyb))).toBe('hybrid');
+    expect(renownRefusal(hyb, jcjOver)).not.toBeNull();
+    expect(renownRefusal(hyb, jceOver)).not.toBeNull();
+  });
+
+  it('does not let members on trial move the lean', () => {
+    const g = guildOf();
+    for (let i = 0; i < 4; i++) g.player.guild.members.push(member(`T${i}`, 'pvp', { trial: true }));
+    expect(guildLean(g)).toBe(0);
+    expect(renownRefusal(g, who(findName(ceiling(g), 'pvp')))).toBeNull();
+  });
+
+  it('reads hybrid at exactly 1/3 and 2/3', () => {
+    const c = ceiling(guildOf());
+    const jcjOver = who(findName(c, 'pvp'));
+    const jceOver = who(findName(c, 'pve'));
+    for (const minds of [['pve', 'pvp'], ['pvp', 'pvp']] as const) {
+      const g = guildOf(...minds);
+      const lean = guildLean(g);
+      expect(lean).toBeCloseTo(minds[0] === 'pve' ? 1 / 3 : 2 / 3, 10);
+      expect(guildKind(lean)).toBe('hybrid');
+      expect(renownRefusal(g, jcjOver)).not.toBeNull();
+      expect(renownRefusal(g, jceOver)).not.toBeNull();
+    }
+  });
+
+  it('answers the same contact differently once the lean crosses an edge', () => {
+    const g = guildOf('pve');
+    const jcjOver = who(findName(ceiling(g), 'pvp'));
+    expect(renownRefusal(g, jcjOver)).toBeNull();
+    for (let i = 0; i < 5 && guildKind(guildLean(g)) === 'pve'; i++) g.player.guild.members.push(member(`P${i}`, 'pvp'));
+    expect(guildKind(guildLean(g))).toBe('hybrid');
+    expect(renownRefusal(g, jcjOver)).not.toBeNull();
   });
 
   it('draws the same social numbers whatever the lean, and moves no other stream', () => {
@@ -177,7 +244,7 @@ describe('the ceiling and the applicants on the better Maîtrise', () => {
       expect(pool.length).toBeGreaterThan(keep);
       const mastery = (n: string): number => masteryOf(n, hashTags(n, []));
       const score = (n: string): number => (mind === 'pvp' ? pvpMasteryOf(n) : mastery(n));
-      for (const n of pool) expect(Math.max(mastery(n), pvpMasteryOf(n))).toBeLessThanOrEqual(ceil);
+      for (const n of pool) expect(admissionMastery(ref, mastery(n), pvpMasteryOf(n))).toBeLessThanOrEqual(ceil);
       const near = (n: string): number => Number(score(n) >= ceil - A.window);
       const expected = [...pool].sort((a, b) => near(b) - near(a) || score(b) - score(a)).slice(0, keep);
       const g = setup();

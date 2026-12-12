@@ -4,7 +4,7 @@ import { CONFIG } from './config.ts';
 import { Game, type GameInit, type JournalEntry } from './game.ts';
 import { attuneBlock, doorOf } from './attunement.ts';
 import { bagBlock, merchantBags } from './bags.ts';
-import { auditBlock, charterBlock, placeBlock, recruitBlock, renownAdmits, rosterSize, tierBlock, trainBlock, trainPrice } from './guild.ts';
+import { admissionMastery, auditBlock, charterBlock, placeBlock, recruitBlock, renownAdmits, rosterSize, tierBlock, trainBlock, trainPrice } from './guild.ts';
 import { courtBar, talkBlock } from './rivals.ts';
 import { mountBlock, mountPrice } from './mount.ts';
 import { emissaryFood, emissaryFoodBlock } from './goods.ts';
@@ -269,7 +269,7 @@ function registrar(g: Game, send: (c: Command) => unknown): void {
 /** The invitations option: every applicant, then every contact the renown admits, while the roster has room. */
 function inviteContacts(g: Game, send: (c: Command) => unknown): void {
   const gd = g.player.guild;
-  for (const c of [...gd.applicants, ...gd.contacts.filter((x) => renownAdmits(g, Math.max(masteryOf(x.name, x.traits), pvpMasteryOf(x.name))))]) {
+  for (const c of [...gd.applicants, ...gd.contacts.filter((x) => renownAdmits(g, admissionMastery(g, masteryOf(x.name, x.traits), pvpMasteryOf(x.name))))]) {
     if (recruitBlock(g)) return;
     send({ type: 'inviteContact', name: c.name });
   }
