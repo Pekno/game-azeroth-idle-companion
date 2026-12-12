@@ -2,7 +2,7 @@
  * Battlegrounds (sim/bg/, issue #240): one engine, a rule module per battleground; Arathi Basin first.
  *
  * WARNING: the numbers marked « Classic » are the spec's reading of CMaNGOS `BattleGroundAB` and of the client's brackets,
- * NOT re-read from the core's source on this branch, except Warsong Gulch's numbers, which are marked « re-read » (#272). The numbers marked « invented » are departures of this game, each with
+ * NOT re-read from the core's source, except Warsong Gulch's numbers, which are marked « re-read » (#272). The numbers marked « invented » are departures of this game, each with
  * its reason in docs/sim/battlegrounds.md. A number is corrected in this one file.
  *
  * - `brackets` (Classic): the levels a match is played in, [from, to]; a hero plays in his own. 10-19 is Warsong Gulch's first.
