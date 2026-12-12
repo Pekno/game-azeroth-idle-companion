@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../../src/sim/config.ts';
 import { createMatch, matchStep, matchView } from '../../../src/sim/bg/engine.ts';
 import { fightsStep } from '../../../src/sim/bg/fights.ts';
-import { bgOrder } from '../../../src/sim/bg/hero.ts';
+import { bgEnd, bgOrder } from '../../../src/sim/bg/hero.ts';
 import { rollTeams } from '../../../src/sim/bg/roster.ts';
 import { travelMs } from '../../../src/sim/bg/map.ts';
 import type { BgPlayer, Match } from '../../../src/sim/bg/types.ts';
@@ -330,4 +330,33 @@ describe('Warsong Gulch: a whole match', () => {
       expect(end!.won).toBe(mine > theirs);
     }, 600_000);
   }
+});
+
+describe('Warsong Gulch: the win\'s honor', () => {
+  const one = killHonor(60, 60, 0, 1) * W.winKills;
+  const end = (win: 'hero' | 'foe' | 'draw', quit = false, forfeit = false) => {
+    const { g, match } = open();
+    match.winner = win === 'hero' ? match.hero : win === 'foe' ? foeOf(match) : 'draw';
+    const before = g.player.honor.points;
+    g.takeEvents();
+    bgEnd(g, match, quit, forfeit);
+    const e = g.takeEvents().find((x) => x.type === 'bgEnd') as { view: { honorPts: number } };
+    return { gain: g.player.honor.points - before, match, e };
+  };
+
+  it('pays a win one kill\'s honor of his level, in the event and the match\'s total', () => {
+    const { gain, match, e } = end('hero');
+    expect(one).toBeGreaterThan(0);
+    expect(gain).toBe(one);
+    expect(match.honorPts).toBe(one);
+    // the event's view and the night's result (nightResult reads match.honorPts) carry the win
+    expect(e.view.honorPts).toBe(match.honorPts);
+  });
+
+  it('pays a loss, a draw, a desertion and a forfeit nothing', () => {
+    expect(end('foe').gain).toBe(0);
+    expect(end('draw').gain).toBe(0);
+    expect(end('hero', true).gain).toBe(0);
+    expect(end('hero', false, true).gain).toBe(0);
+  });
 });

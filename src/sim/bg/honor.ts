@@ -50,7 +50,15 @@ export function scorePaid(g: Game, match: Match): void {
   }
 }
 
-/** A flag captured by the hero's side (Warsong Gulch): `warsong.captureKills` kills' honor of his level (recalled, not re-read from the core). */
+/** The win (Warsong Gulch): `warsong.winKills` kills' honor of his level, once at the end (mangos-classic `BattleGround::EndBattleGround`, `BG_WS_NORMAL_WIN_KILLS`, #272). */
+export function winPaid(g: Game, match: Match): void {
+  const pts = killHonor(g.player.level, g.player.level, 0, 1) * CONFIG.bg.warsong.winKills;
+  g.player.honor.points += pts;
+  match.honorPts += pts;
+  g.touch('save', 'honor');
+}
+
+/** A flag captured by the hero's side (Warsong Gulch): `warsong.captureKills` kills' honor of his level (re-read from mangos-classic `BattleGroundWS`, #272). */
 export function capturePaid(g: Game, match: Match): void {
   const pts = killHonor(g.player.level, g.player.level, 0, 1) * CONFIG.bg.warsong.captureKills;
   g.player.honor.points += pts;
