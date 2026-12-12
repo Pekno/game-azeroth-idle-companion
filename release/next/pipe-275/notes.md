@@ -15,12 +15,12 @@
 
 ## Measured
 
-The `bg` block's new guild rows (a guild of 20 at 60, always online; 12 matches each: 4 seeds × 3), on the pipeline's runners. The base has no such rows (they are new), so the « before » of the JcJ guild is the issue's own probe (8 seeds × 12 matches: 30 to 35 % wins); the two are different measures, so read the order, not the digits.
+The `bg` block's new guild rows (a guild of 20 at 60, always online; 12 matches each: 4 seeds × 3), on the pipeline's runners: before is this branch with `CONFIG.bg.arathi.hold` = 0 (rule 2 never applies: the old rule), after is hold 2. The base has no guild rows (they are new), so the hold-0 branch is the honest « before ».
 
-| Guild | Wins | Margin | Length | Rep/h |
+| Guild | Wins before → after | Margin | Length (min) | Rep/h |
 |---|---|---|---|---|
-| JcE (90/20) | 0.0 % | -1447.5 | 16.3 min | 75.3 |
-| Hybrid (60/60) | 33.3 % | -1.7 | 22.6 min | 199.2 |
-| JcJ (20/90) | 58.3 % | -50.0 | 19.5 min | 213.9 |
+| JcE (90/20) | 0.0 % → 0.0 % | -999.2 → -1447.5 | 19.5 → 16.3 | 118.5 → 75.3 |
+| Hybrid (60/60) | 33.3 % → 33.3 % | -320.8 → -1.7 | 21.8 → 22.6 | 171.6 → 199.2 |
+| JcJ (20/90) | 25.0 % → 58.3 % | -160.8 → -50.0 | 24.9 → 19.5 | 183.9 → 213.9 |
 
-Strangers' rows moved only within the seeds' noise or by the new picks (bg.60 Druide 80: 25 % wins before and after). A JcJ guild now wins more than a hybrid and a JcE one, as at Warsong Gulch.
+A JcJ guild now wins more than a hybrid and a JcE one, as at Warsong Gulch (12 matches a row: read the order, not the digits). The issue's own 8-seed probe (30 to 35 % for the JcJ guild, 43 % for strangers) is a different measure, kept as a note. Strangers' rows moved only within the seeds' noise or by the new picks (the pipeline's comparison of the base: 22 of 198 metrics beyond the noise, mostly bg.25 and bg.60 lengths and small win counts).
