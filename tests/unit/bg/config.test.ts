@@ -12,7 +12,7 @@ describe('CONFIG.bg', () => {
     expect(CONFIG.bg.brackets).toHaveLength(6);
     expect(CONFIG.bg.brackets[0]).toEqual([10, 19]);
     expect(CONFIG.bg.twink.share).toEqual([0.15, 0.15, 0.1, 0.05, 0, 0]);
-    expect(CONFIG.bg.warsong).toEqual({ win: 3, nearWin: 2, dropMs: 10_000, respawnMs: 23_000, capMs: 7_200_000, longMs: 1_800_000, captureKills: 2, escorts: 2, defenders: 3 });
+    expect(CONFIG.bg.warsong).toEqual({ win: 3, nearWin: 2, dropMs: 10_000, respawnMs: 23_000, capMs: 7_200_000, longMs: 1_800_000, captureKills: 2, winKills: 1, escorts: 2, defenders: 3 });
   });
   it('has a twink share for each bracket', () => {
     expect(CONFIG.bg.twink.share).toHaveLength(CONFIG.bg.brackets.length);

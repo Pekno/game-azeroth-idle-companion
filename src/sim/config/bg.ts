@@ -2,7 +2,7 @@
  * Battlegrounds (sim/bg/, issue #240): one engine, a rule module per battleground; Arathi Basin first.
  *
  * WARNING: the numbers marked « Classic » are the spec's reading of CMaNGOS `BattleGroundAB` and of the client's brackets,
- * NOT re-read from the core's source on this branch. The numbers marked « invented » are departures of this game, each with
+ * NOT re-read from the core's source on this branch (Warsong Gulch's, marked « re-read », are: #272). The numbers marked « invented » are departures of this game, each with
  * its reason in docs/sim/battlegrounds.md. A number is corrected in this one file.
  *
  * - `brackets` (Classic): the levels a match is played in, [from, to]; a hero plays in his own. 10-19 is Warsong Gulch's first.
@@ -18,7 +18,7 @@
  *   gear score a rank 14 adds at 60 (invented).
  * - `twink` (spec): at 20-49 a stranger slot, on both sides, is a twink at the bracket's top level and `gs` times a green doll's, by bracket's `share`.
  * - The 10-19 twink share (0.15) reuses the 20-29 bracket's number (invented, reused).
- * - `warsong`: `win`, `dropMs`, `respawnMs` (Classic, recalled from CMaNGOS `BattleGroundWS`, NOT re-read): captures to win, a dropped flag's life, the captured flag's return; `captureKills` (recalled, not re-read): kills' honor a capture pays;
+ * - `warsong`: `win` (3, `BG_WS_MAX_TEAM_SCORE`), `dropMs` (`BG_WS_FLAG_DROP_TIME`), `respawnMs` (`BG_WS_FLAG_RESPAWN_TIME`), `captureKills` (kills' honor of a capture) and `winKills` (`BG_WS_NORMAL_WIN_KILLS`: kills' honor of the win, paid by `BattleGround::EndBattleGround` through `RewardHonorToTeam(GetBonusHonorFromKill(m_honorWinKills), winner)`): Classic, re-read from mangos-classic `BattleGroundWS.h` / `.cpp` (#272);
  *   `capMs` (invented): the match's safety cap, 2 h, more captures wins, equal is a draw; `longMs` (invented): the UI's « long match » cue; `nearWin`, `escorts`, `defenders` (invented): the score warning, the escorts and defenders the picks want.
  * - `queue.waitMs` (invented): the wait, uniform [least, most], game time; `proposalMs` (invented): the proposal's length, that of this game's dungeon proposal (`CONFIG.queue.proposalMs`), not Classic's invitation.
  * - `deserterMs` (Classic): 15 min without queueing for a battleground after leaving one.
@@ -26,9 +26,9 @@
  * - `marks` (Classic, recalled, #243): the Marks of Honor of a match's end, `win` for the winners and `loss` for the losers (CMaNGOS `BattleGround::EndBattleGround`).
  * - `rep` (Classic, recalled, #243): `arathi` pays `value` reputation with the hero's side's faction every `everyScore` resources
  *   (`BattleGroundAB` reputation ticks, `RewardReputationToTeam(509, 510, 10, team)`; the holiday weekend's rates are not played);
- *   `capture` the reputation of a flag captured (Warsong Gulch, 35, called by #242).
+ *   `capture` the reputation of a flag captured (Warsong Gulch, 35, called by #242): Classic, re-read from `BattleGroundWS.h` (#272), the flag capture's reputation constant.
  * - `officers` (the world, #243): where each Arathi Basin faction's goods are sold, the zone (« Arathi Highlands ») whose emissary holds them.
- *   The three groups above are the planner's recall of mangos-classic, NOT re-read from its source.
+ *   `marks` and `rep.arathi` above are the planner's recall of mangos-classic, NOT re-read from its source.
  * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
  *   resources wins; `nearWin` (the spec's reading, not re-read from the core): the score at which `bgNear` warns that a side is close; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
  */
@@ -49,7 +49,7 @@ export const bg = {
   marks: { win: 3, loss: 1 },
   rep: { arathi: { everyScore: 200, value: 10 }, capture: 35 },
   officers: { 'faction:509': 'zone:45', 'faction:510': 'zone:45' } as Readonly<Record<string, string>>,
-  warsong: { win: 3, nearWin: 2, dropMs: 10_000, respawnMs: 23_000, capMs: 7_200_000, longMs: 1_800_000, captureKills: 2, escorts: 2, defenders: 3 },
+  warsong: { win: 3, nearWin: 2, dropMs: 10_000, respawnMs: 23_000, capMs: 7_200_000, longMs: 1_800_000, captureKills: 2, winKills: 1, escorts: 2, defenders: 3 },
   arathi: {
     captureMs: 10_000,
     contestMs: 60_000,
