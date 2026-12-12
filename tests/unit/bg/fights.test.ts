@@ -157,7 +157,7 @@ describe('a pet\'s killing blow', () => {
 });
 
 describe('the hero\'s fight as the screen reads it', () => {
-  /** A level 60 game in a match, with the combat log on or off. Seed 22, not 21: seed 21 reaches a one-tick state (the hero's party fallen, the scene still held) the strict invariant below sees; it is noted under `## Open` of release/next/pipe-275/notes.md, not covered here. */
+  /** A level 60 game in a match, with the combat log on or off. Seed 22, not 21: seed 21 reaches a one-tick state (the hero's party fallen, the scene still held) the strict invariant below sees; it is issue #345, not covered here. */
   const inMatch = (log: boolean): Game => {
     const g = new Game({ seed: 22, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: log });
     g.dispatch({ type: 'bgQueue', bg: 'bg:3' });
