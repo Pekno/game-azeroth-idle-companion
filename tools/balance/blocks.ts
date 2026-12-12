@@ -31,7 +31,7 @@ import {
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
-  BG_FULL_MATCHES, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
+  BG_FULL_MATCHES, BG_GUILDS, type BgGuildKind, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
 } from './lib.ts';
 import type { PlateauResult } from './lib.ts';
 import { aggregate, BAG_ROWS, BAGS_LEVEL, BAGS_STEPS, STEP_HEROES, type Raws } from './measures.ts';
@@ -2053,10 +2053,11 @@ export const BLOCKS: BlockDef[] = [
     id: 'bg',
     title: 'Battlegrounds (Arathi Basin)',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1)] : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgGuildNeeds(c), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1, true);
+      renderBgGuilds(c, raws, out);
       renderWsg(c, raws, out, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1);
     },
   },
@@ -2079,6 +2080,21 @@ const wsgNeeds = (c: Ctx, levels: readonly number[], classes: readonly string[],
   ...levels.flatMap((l) => classes.map((k) => `wsg:${l}:${k}:${matches}`)),
   ...WSG_MASTERIES.map((m) => `wsg:60:${c.content.hero.defaultClass}:${matches}:m${m}`),
 ];
+/** The guild rows: the default class at 60 with a guild of each kind (JcE, hybrid, JcJ), BG_GUILD_MATCHES a seed. */
+const BG_GUILD_MATCHES = 3;
+const bgGuildNeeds = (c: Ctx): string[] => (Object.keys(BG_GUILDS) as BgGuildKind[]).map((k) => `bg:60:${c.content.hero.defaultClass}:${BG_GUILD_MATCHES}:${k}`);
+function renderBgGuilds(c: Ctx, raws: Raws, out: Out): void {
+  out.line('\n  Arathi Basin with a guild of 20 at 60 (always online, the Maîtrise of its kind: JcE 90/20, hybrid 60/60, JcJ 20/90): the hero\'s side wins and holds as its players choose.');
+  out.row(otherRef('bg.guild', 'Guild kinds'), () => {
+    for (const kind of Object.keys(BG_GUILDS) as BgGuildKind[]) {
+      const r = aggregate<BgResult>(c, `bg:60:${c.content.hero.defaultClass}:${BG_GUILD_MATCHES}:${kind}`, raws);
+      out.line(`    ${kind}: won ${pct(r.win)} of ${r.matches} · margin ${n(avg(r.margin))} · ${n(r.lengthMin)} min · ${n(avg(r.repH))} rep/h`);
+      out.metric(`bg.guild.${kind}.win`, `Matches won with a ${kind} guild (60)`, r.win, { unit: '%', col: `${kind} won` });
+      out.metric(`bg.guild.${kind}.margin`, `Resources margin with a ${kind} guild (60)`, r.margin, { col: `${kind} margin` });
+      out.metric(`bg.guild.${kind}.repH`, `Battleground reputation an hour with a ${kind} guild (60)`, r.repH, { unit: 'rep/h', col: `${kind} rep/h` });
+    }
+  });
+}
 const bgSwapNeeds = (): string[] => BG_SWAP_SIZES.flatMap((z) => BG_SWAP_LEVELS.map((l) => `bgswap:${z}:${l}`));
 
 /** The battleground blocks' text and metrics: by bracket (its middle level) and class, then the side-swap check. */

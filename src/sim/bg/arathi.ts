@@ -91,9 +91,9 @@ function good(match: Match, p: BgPlayer): string {
     return b.holder === p.team && b.assault === foe && near(id) < b.left;
   });
   if (lost.length) return byNear(lost);
-  // 2. Never leave an own base (held or being assaulted by his side) empty: the last one standing there stays (else a side of one mind assaults and holds nothing).
+  // 2. Never leave an own base (held or being assaulted by his side) empty: the last `hold` (2) standing there stay (else a side of one mind assaults and holds nothing).
   const here = match.bases[p.place];
-  if (here && (here.holder === p.team || here.assault === p.team) && standing(match, p.place, p.team).every((o) => o === p)) return p.place;
+  if (here && (here.holder === p.team || here.assault === p.team) && standing(match, p.place, p.team).length <= A.hold) return p.place;
   // 3. Attack the base with the fewest defenders while his side holds fewer than 3.
   if (heldBy(match, p.team).length < 3) {
     const targets = bases.filter((id) => match.bases[id]!.holder !== p.team && match.bases[id]!.assault !== p.team);

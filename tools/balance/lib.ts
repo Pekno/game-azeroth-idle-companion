@@ -4071,6 +4071,25 @@ export interface BgSeed {
   roadCpuMs: number;
 }
 
+/** The kinds of guild the battleground rows play: its members' (JcE, JcJ) Maîtrise. */
+export const BG_GUILDS = { jce: [90, 20], hybrid: [60, 60], jcj: [20, 90] } as const;
+export type BgGuildKind = keyof typeof BG_GUILDS;
+
+/** A founded guild of 20 members at the hero's level, in the hero's bracket, always online, of one kind's Maîtrise (the hero keeps his own). */
+function bgGuild(g: Game, kind: BgGuildKind): void {
+  const [mastery, pvpMastery] = BG_GUILDS[kind];
+  const p = g.player;
+  p.guild.founded = true;
+  p.guild.places = MAX_PLACES;
+  const rng = new Rng(77);
+  const roles = ['tank', 'heal', 'dps', 'dps', 'dps'] as const;
+  for (let i = 0; i < 20; i++) {
+    const role = roles[i % roles.length]!;
+    const m = newMember(g, rng, role, true);
+    p.guild.members.push(guildMemberAt(g.content, { name: m.name, cls: m.cls, race: m.race, gender: m.gender, role, level: p.level, loyalty: 60, xp: 0, traits: [], online: true, nextToggle: 1e12, dkp: 0, pace: 1, mastery, pvpMastery }));
+  }
+}
+
 /** A road zone for a hero of `level`: the highest contested zone he can be in. */
 function bgRoadZone(c: Ctx, level: number): ZoneDef {
   const pool = c.content.zones.filter((z) => !z.side && z.minLevel <= level && z.maxLevel >= level);
@@ -4082,7 +4101,7 @@ function bgRoadZone(c: Ctx, level: number): ZoneDef {
  * One seed: a hero of `cls` at `level`, in the green doll the pvp block builds, plays with the pilot `{ bg }` until `n` matches ended; what each
  * match was from the events and the match; then 20 game minutes of the same hero's road (no queue) for the CPU to compare with.
  */
-export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number): BgSeed {
+export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number, guild?: BgGuildKind): BgSeed {
   const zone = bgRoadZone(c, level);
   const make = (seed: number): Game => {
     const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
@@ -4090,6 +4109,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
     g.settings.invitePolicy = 'none';
     g.player.autoEquip = false;
     if (pvpMastery !== undefined) g.player.pvpMastery = pvpMastery;
+    if (guild) bgGuild(g, guild);
     g.takeEvents();
     return g;
   };
@@ -4118,6 +4138,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
     pilotRun(g, tick, { build: BUILD, bg: { id: bgId } });
     if (m || g.match) cpu += performance.now() - t0;
     t += tick;
+    if (guild) keepOnline(g);
     if (g.match) {
       if (g.match !== m) {
         // A match began on this tick.
@@ -4243,3 +4264,4 @@ export function bgSwapSeed(c: Ctx, size: number, level: number, s: number): BgSw
 }
 export const bgSwapAgg = (raws: BgSwapSeed[]) => ({ share: sum(raws.map((r) => r.wins)) / Math.max(1, sum(raws.map((r) => r.games))), timeouts: sum(raws.map((r) => r.timeouts)) });
 export type BgSwapResult = ReturnType<typeof bgSwapAgg>;
+
