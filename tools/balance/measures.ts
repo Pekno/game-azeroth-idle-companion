@@ -324,7 +324,7 @@ function build(c: Ctx, id: string): Resolved {
     }
     // The battleground block: a hero's matches (bg:<level>:<class>:<matches>, a seed a unit) and the side-swap check (bgswap:<size>:<level>).
     case 'bg':
-      return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
+      return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s, undefined, undefined, a[3] as never), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
     // Warsong Gulch's rows: wsg:<level>:<class>:<matches>[:m<pvp Maîtrise>], the same seed on the other battleground.
     case 'wsg':
       return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s, WSG_ID, a[3] ? Number(a[3].slice(1)) : undefined), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
