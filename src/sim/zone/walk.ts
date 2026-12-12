@@ -14,8 +14,8 @@ import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
 import { nextErrand, tripLeg, tripLine } from './errand.ts';
-import { ghostRunMs, hearthLeftMs, heroGhost, walkHome } from './trip.ts';
-import type { OutingNode, WalkKind, WalkLeg } from './types.ts';
+import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
+import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
 
 const W = CONFIG.zone.walk;
 const P = CONFIG.zone.pace;
@@ -356,6 +356,13 @@ function ferryNow(g: Game): { boat: NonNullable<RouteSeg['boat']>; into: number;
 export function heroDock(g: Game): DockView | null {
   const z = g.zone;
   const leg = z.leg;
+  // A zone change's own route (#339, step 2): the wait at the pier and the crossing, read from the saved legs and the flight's clock.
+  const rn = routeNow(g);
+  if (rn && (rn.leg.kind === 'wait' || rn.leg.kind === 'ride') && rn.leg.by) {
+    const l = rn.leg;
+    if (l.kind === 'wait') return { kind: l.by!, dock: l.to, phase: rn.into < (l.dockAt ?? 0) ? 'away' : 'docked', comesIn: Math.max(0, (l.dockAt ?? 0) - rn.into), leavesIn: Math.max(0, l.ms - rn.into), p: 0, leftMs: 0 };
+    return { kind: l.by!, dock: l.to, phase: 'sailing', comesIn: 0, leavesIn: 0, p: rn.p, leftMs: Math.max(0, l.ms - rn.into) };
+  }
   const fy = ferryNow(g);
   if (fy) {
     const b = fy.boat;
@@ -580,7 +587,25 @@ export interface WalkTally {
   zones: Record<string, { yd: number; water: number }>;
   /** The same-zone ferry's crossings the walks' routes rode (issue #24): how many and their game ms (a trip's boats are `legs.trip.rides`). */
   ferry: { n: number; ms: number; waitMs: number };
+  /** The zone changes (#339, step 2): how many, as planned (their route's ms), the flights, boats and walks in them, the copper of the fares and the changes a hero could not pay a flight for. */
+  travel: TravelTally;
 }
+
+/** What the zone changes of a level add up to: the routes planned when the group set off (the balance report's, never saved). */
+export interface TravelTally {
+  n: number;
+  ms: number;
+  flights: number;
+  flightMs: number;
+  boats: number;
+  rideMs: number;
+  waitMs: number;
+  walkMs: number;
+  walkYd: number;
+  fare: number;
+  broke: number;
+}
+export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0 });
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
 
 /** The tally by hero level (the climb adds levels into its brackets). */
@@ -593,9 +618,31 @@ const tallyOf = (g: Game): WalkTally => {
   const m = walkTally(g);
   const l = g.player.level;
   let t = m.get(l);
-  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {}, zones: {}, ferry: { n: 0, ms: 0, waitMs: 0 } }));
+  if (!t) m.set(l, (t = { ms: {}, legs: {}, homes: {}, zones: {}, ferry: { n: 0, ms: 0, waitMs: 0 }, travel: noTravel() }));
   return t;
 };
+
+/** A zone change's route, planned (the tally counts it when the group sets off, as planned). */
+export function noteTravel(g: Game, route: TravelRoute): void {
+  const e = tallyOf(g).travel;
+  e.n++;
+  e.ms += route.ms;
+  e.fare += route.fare;
+  if (route.walkedFor) e.broke++;
+  for (const l of route.legs) {
+    if (l.kind === 'fly') {
+      e.flights++;
+      e.flightMs += l.ms;
+    } else if (l.kind === 'ride') {
+      e.boats++;
+      e.rideMs += l.ms;
+    } else if (l.kind === 'wait') e.waitMs += l.ms;
+    else {
+      e.walkMs += l.ms;
+      e.walkYd += l.yd ?? 0;
+    }
+  }
+}
 
 function noteLeg(g: Game, leg: WalkLeg): void {
   const e = (tallyOf(g).legs[leg.kind] ??= { n: 0, yd: 0, straight: 0, water: 0 });

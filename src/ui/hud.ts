@@ -34,6 +34,7 @@ import { matchView } from '../sim/bg/engine.ts';
 import { bgHero, bgHeroLife } from '../sim/bg/view.ts';
 import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
 import { frameArt } from './frame.ts';
+import { routeLine, routeState } from './route-text.ts';
 import { questsHTML, TRACKED_MAX } from './quest-tracker.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
@@ -922,7 +923,8 @@ function flightTrack(app: App, to: string): string {
   if (leg === 'walk')
     return `<div class="ti" style="color:#8fd0ff">La pierre de foyer n’est pas prête : retour en ville à pied…</div><div class="ob" style="color:#ffd36b">Ensuite : vol pour ${name}</div>`;
   if (leg === 'town') return `<div class="ti" style="color:#ffd36b">Au maître de vol, direction ${name}…</div>`;
-  return `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} En vol vers ${name}…</div>`;
+  const line = routeLine(app.game);
+  return `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} ${routeState(app.game) && routeState(app.game) !== 'En vol…' ? 'En route' : 'En vol'} vers ${name}…</div>` + (line ? `<div class="ob" style="color:#ffd36b">${esc(line)}</div>` : '');
 }
 
 /** At the level cap, the zone's faction and the hero's standing with it (« Argent Dawn · Honoré 12 340 / 21 000 »), on the tracker. */

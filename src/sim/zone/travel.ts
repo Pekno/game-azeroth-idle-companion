@@ -1,5 +1,6 @@
 import { innOf, zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
+import type { TravelRoute } from './types.ts';
 import { CONFIG } from '../config.ts';
 import { stat } from '../stats.ts';
 import type { Game } from '../game.ts';
@@ -10,6 +11,7 @@ import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, questsAnyReady, q
 import { memoTravel } from '../travel-memo.ts';
 import { flyerName, homeWalkMs } from '../mount.ts';
 import { goHome, homeWalk } from './walk.ts';
+import { money } from '../text.ts';
 import { bagFull, isJunk } from '../player.ts';
 import { broken, durOf, hasDurability } from '../scale.ts';
 import { petHeal } from '../pet.ts';
@@ -17,7 +19,9 @@ import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
 import { logWorkable } from './log.ts';
-import { hearthLeftMs, flightMarksOf, landed } from './trip.ts';
+import { hearthLeftMs, flightMarks, flightMarksOf, homeMs, landed, travelRoute } from './trip.ts';
+import { learnHere, learnNode, payFare } from './discover.ts';
+import { noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
@@ -52,8 +56,10 @@ export function travelTo(g: Game, zoneId: string): boolean {
       // Already here; else the Town window shuts and the group goes back to the flight master's perch.
       if (zoneId === g.player.zone) return false;
       closeShop(g);
-      z.travel = { to: zoneId };
       z.t = flightMarksOf(g).town;
+      z.travel = { to: zoneId };
+      // The route is planned from here, the Town the hero stands in, for the clock of now.
+      travelRoute(g);
       z.shopDone = false;
       g.say(`Tu repars : direction ${zd.name}.`, 'dim');
       g.touch('tracker', 'inventory', 'save');
@@ -65,7 +71,13 @@ export function travelTo(g: Game, zoneId: string): boolean {
       g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’atterrir.`, 'dim');
       return false;
     }
+    // In the air (or on the road, or at sea) the way is flown: the hero can change it only before he takes off.
+    if (z.t >= flightMarks(0, 0, homeMs(z)).fly) {
+      g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’arriver.`, 'dim');
+      return false;
+    }
     z.travel = { to: zoneId };
+    travelRoute(g);
     g.say(`Tu changes de route : direction ${zd.name}.`, 'dim');
     g.touch('tracker', 'save');
     return true;
@@ -108,7 +120,11 @@ export function setOff(g: Game, fromTown = false): void {
   z.walk = walked ? homeWalk(g, homeWalkMs(g)) : 0;
   goHome(g, walked ? 'flight' : 'flight-stone');
   if (!fromTown && !walked) g.player.hearthCd = g.content.hearthstone.cooldownMs;
-  z.t = fromTown ? flightMarksOf(g).town + F.fromTownAt * F.townMs : 0;
+  z.t = fromTown ? flightMarks(0, 0, homeMs(z)).town + F.fromTownAt * F.townMs : 0;
+  // The way between the two Towns, priced now for the clock it will be flown at (issue #339, step 2): the legs, their time and the fare, saved with the trip.
+  delete z.travel!.route;
+  const route = travelRoute(g);
+  if (route) noteTravel(g, route);
   z.hearth = false;
   z.rezzed = false;
   // The quests of the log stay in it (they come back next time here); none is being worked.
@@ -131,8 +147,35 @@ export function setOff(g: Game, fromTown = false): void {
 /** At the flight master's perch: the flyer takes off (the `fly` leg). */
 export function takeOff(g: Game): void {
   const to = zoneById(g.content, g.zone.travel!.to)!;
-  g.say(`${g.group.length > 1 ? 'Le groupe s’envole' : 'Tu t’envoles'} vers ${to.name} à dos de ${flyerName(g)}.`, 'faint');
-  g.touch('tracker');
+  const route = travelRoute(g);
+  const many = g.group.length > 1;
+  if (!route) g.say(`${many ? 'Le groupe s’envole' : 'Tu t’envoles'} vers ${to.name} à dos de ${flyerName(g)}.`, 'faint');
+  else {
+    // The fare is paid as the flyer takes off, once (a reload past it does not pay again); a hero who could not pay it was given a way on foot (`walkedFor`).
+    if (!route.paid) {
+      route.paid = true;
+      payFare(g, route.fare);
+    }
+    g.say(routeLine(g, route, to), 'faint');
+  }
+  g.touch('tracker', 'save');
+}
+
+/** The minutes of a route, as the chat says them (« 3 min 20 s »). */
+const minutes = (ms: number): string => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`;
+};
+
+/** What the hero sets off on, in the chat: the legs in order, the time and the fare (the names of Classic's masters and docks stay English). */
+export function routeLine(g: Game, route: TravelRoute, to: ZoneDef): string {
+  const say = route.legs.filter((l) => l.kind !== 'wait').map((l) => {
+    if (l.kind === 'fly') return `vol ${l.from} → ${l.to}`;
+    if (l.kind === 'ride') return `${l.by === 'zeppelin' ? 'zeppelin' : 'bateau'} ${l.from} → ${l.to}`;
+    return `à pied jusqu’à ${l.to}`;
+  });
+  const wait = route.legs.filter((l) => l.kind === 'wait').reduce((s, l) => s + l.ms, 0);
+  return `${g.group.length > 1 ? 'Le groupe part' : 'Tu pars'} pour ${to.name} : ${say.join(', ') || 'à pied'} (${minutes(route.ms)}${wait >= 5000 ? `, dont ${minutes(wait)} d’attente au quai` : ''}${route.fare ? `, ${money(route.fare)}` : ''}).`;
 }
 
 /**
@@ -144,6 +187,9 @@ export function landing(g: Game): void {
   g.player.zone = to;
   newOuting(g);
   const zd = g.zoneDef();
+  // The masters of the zone are learned on arrival (a flight master stands in its Town), and those a walk passed on the way.
+  learnHere(g);
+  for (const id of g.zone.travel?.route?.legs.flatMap((l) => l.learn ?? []) ?? []) learnNode(g, id);
   const [done, all] = zoneProgress(g, zd);
   const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
   const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);

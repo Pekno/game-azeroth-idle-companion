@@ -481,16 +481,20 @@ describe('travel', () => {
         for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
       }
     };
-    run(() => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
-    // In the air: the departure zone is refused (it would read as landed, with no landing), another zone is taken.
+    run(() => g.zone.phase === 'travel' && travelLegOf(g).leg === 'town');
+    // Before take-off: the departure zone is refused (it would read as landed, with no landing), another zone is taken (the route is planned again).
     expect(g.dispatch({ type: 'travel', zoneId: home })).toBe(false);
-    expect(g.zone.travel).toEqual({ to: DARKSHORE });
+    expect(g.zone.travel).toMatchObject({ to: DARKSHORE });
     for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
     expect(lines.at(-1)).toBe('Tu es déjà en route pour Darkshore : attends d’atterrir.');
     expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
     expect(g.dispatch({ type: 'travel', zoneId: WESTFALL })).toBe(true);
-    expect(g.zone.travel).toEqual({ to: WESTFALL });
-    expect(lines).toContain('Tu t’envoles vers Darkshore à dos de vouivre.');
+    expect(g.zone.travel).toMatchObject({ to: WESTFALL });
+    // On the way (the flyer is off, or the walk, the boat): the way is flown, it is not changed.
+    run(() => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
+    expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
+    for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
+    expect(lines.at(-1)).toBe('Tu es déjà en route pour Westfall : attends d’arriver.');
     // Landed: the destination's Town, the hearthstone still put away until the walk in ends.
     run(() => landed(g));
     expect(g.player.zone).toBe(WESTFALL);

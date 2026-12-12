@@ -2,6 +2,7 @@ import type { CraftSkillId, ProfessionId, TotemElement } from '../content/types.
 import type { CalendarSave, ContactSave, CraftEntry, CraftOrder, DummyTry, BgState, DungeonHabit, FormBars, HonorState, HunterPetState, StableState, FormerSave, Gender, Item, LootRule, MealKind, MemberSave, MountTier, RaidLock, Role, Settings, SlotKey, SupplyKind, TripKind } from '../sim/types.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import type { NodeKind } from '../sim/zone.ts';
+import type { TravelRoute } from '../sim/zone/types.ts';
 
 /*
  * Save format. Bump SAVE_VERSION and SAVE_KEY whenever the shape changes,
@@ -359,6 +360,11 @@ export interface SaveV4 {
    */
   marksDone: string[];
   /**
+   * The flight masters the hero has discovered (Player.taxi, sim/flights.ts), ids of `world.flights.nodes` of the hero's side, added to v4 without a version bump (issue #326, #339 step 2).
+   * sanitizeV4 keeps unique strings (80 at most; with content, only the world's nodes). Missing: none (createPlayer then gives the current zone's masters).
+   */
+  taxi: string[];
+  /**
    * The talent ranks (Player.talents, sim/talents.ts), by talent id, added to v4 without a version bump (2026-11-13, issue #1). sanitizeV4 keeps integer ids
    * with a rank 1..5 (the keys in order); createPlayer drops the ids that are not the class's and keeps `{}` when the set is not a legal spending for the level.
    * Missing: none.
@@ -474,7 +480,7 @@ export interface OutingSave {
   /** The night's errands are done (the Town window shut), or a landed flight's at its Town. */
   shopDone: boolean;
   /** The trip asked or under way; `to` is the hero's zone once landed (state `travel`: at its Town, or walking in). */
-  travel: { to: string; auto?: boolean } | null;
+  travel: { to: string; auto?: boolean; route?: TravelRoute } | null;
   /** The hero (`ME`) and the companion, and the hunters' pets (« Familier de X »), by name: life and mana, 0..100. Partners met on the road (and their pets) don't stay. */
   life: Array<{ name: string; hp: number; mana: number }>;
   /**
@@ -508,7 +514,7 @@ export interface LootEntrySave {
 /** Fields added to v4 without a version bump: older v4 saves lack them. */
 type V4Late =
   | 'gender' | 'zone' | 'questsDone' | 'questsGiven' | 'questsLater' | 'questGot' | 'questsGaveAt' | 'questChoice' | 'outingSteps' | 'supplies' | 'restock' | 'supplyLevel' | 'supplyPick' | 'hearthWhenOut' | 'hearthWhenFull' | 'autoRepair' | 'autoBag' | 'settings' | 'wishlist'
-  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
+  | 'reputations' | 'tabards' | 'tabard' | 'potions' | 'factionItems' | 'attuned' | 'mount' | 'raidLocks' | 'calendar' | 'dkp' | 'lootLog' | 'trips' | 'achievements' | 'stats' | 'explored' | 'bossKills' | 'role' | 'respecs' | 'talents' | 'professions' | 'crafts' | 'recipes' | 'craftCds' | 'craftQueue' | 'craftOrders' | 'orderWants' | 'orderSeq' | 'spells' | 'bar' | 'formBars' | 'rares' | 'rareDown' | 'awayHabit' | 'honor' | 'hunterPet' | 'stable' | 'bg' | 'marksDone' | 'taxi' | 'collections' | 'posture' | 'totems' | 'poisons' | 'spellCds' | 'potionCd' | 'buffs' | 'autoBuffs' | 'keepFor' | 'dummyTries' | 'outing' | 'savedAt' | 'bags';
 
 /** v5 before character creation: same fields, no hero (every hero was the content's default class). */
 export type SaveV3 = Omit<SaveV4, 'v' | 'name' | 'race' | 'cls' | V4Late> & { v: 3 };

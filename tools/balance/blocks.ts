@@ -375,6 +375,17 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         out.metric(`${k}.walk.trip.boat.min`, `Levels ${a}-${b}: minutes ridden on boats and zeppelins (${what})`, wk.map((w) => (w.legs.trip?.rideMs ?? 0) / 60_000), { unit: 'min', col: 'boat min' });
         // The wait at the docks for the transport (issue #307): the minutes a bracket stood at a pier before the boat or the zeppelin left.
         out.metric(`${k}.walk.trip.boat.wait.min`, `Levels ${a}-${b}: minutes waited at the docks for boats and zeppelins (${what})`, wk.map((w) => (w.legs.trip?.waitMs ?? 0) / 60_000), { unit: 'min', col: 'boat wait min' });
+        // The zone changes played as routes (issue #339, step 2): how many, the minutes each took in all, the flights, boats and fares paid, and the heroes who could not pay and walked.
+        const tv = (f: (t: (typeof wk)[number]['travel']) => number): number[] => wk.map((w) => f(w.travel));
+        out.metric(`${k}.travel.n`, `Levels ${a}-${b}: zone changes, each a route played (${what})`, tv((t) => t.n), { unit: 'changes', col: 'zone changes' });
+        out.metric(`${k}.travel.min`, `Levels ${a}-${b}: minutes of the zone changes' routes, as planned at take-off (${what})`, tv((t) => t.ms / 60_000), { unit: 'min', col: 'travel min' });
+        out.metric(`${k}.travel.flights`, `Levels ${a}-${b}: flights taken in the zone changes (${what})`, tv((t) => t.flights), { unit: 'flights', col: 'flights' });
+        out.metric(`${k}.travel.flight.min`, `Levels ${a}-${b}: minutes flown in the zone changes (${what})`, tv((t) => t.flightMs / 60_000), { unit: 'min', col: 'flight min' });
+        out.metric(`${k}.travel.boats`, `Levels ${a}-${b}: boat and zeppelin rides in the zone changes (${what})`, tv((t) => t.boats), { unit: 'rides', col: 'travel boats' });
+        out.metric(`${k}.travel.wait.min`, `Levels ${a}-${b}: minutes waited at the docks in the zone changes (${what})`, tv((t) => t.waitMs / 60_000), { unit: 'min', col: 'travel wait min' });
+        out.metric(`${k}.travel.walk.min`, `Levels ${a}-${b}: minutes walked between zones in the zone changes (${what})`, tv((t) => t.walkMs / 60_000), { unit: 'min', col: 'travel walk min' });
+        out.metric(`${k}.travel.fare`, `Levels ${a}-${b}: copper paid in fares to the flight masters (${what})`, tv((t) => t.fare), { unit: 'copper', col: 'fares' });
+        out.metric(`${k}.travel.broke`, `Levels ${a}-${b}: zone changes that walked for want of the fare (${what})`, tv((t) => t.broke), { unit: 'changes', col: 'walked broke' });
         // The same-zone ferry (issue #24: Feralas' Feathermoon ferry, ridden by the walks' routes): its crossings and their minutes, as ridden (not swum).
         out.metric(`${k}.walk.ferry.n`, `Levels ${a}-${b}: ferry crossings of the walks inside a zone (${what})`, wk.map((w) => w.ferry.n), { unit: 'rides', col: 'ferry rides' });
         out.metric(`${k}.walk.ferry.min`, `Levels ${a}-${b}: minutes ridden on the ferry inside a zone (${what})`, wk.map((w) => w.ferry.ms / 60_000), { unit: 'min', col: 'ferry min' });

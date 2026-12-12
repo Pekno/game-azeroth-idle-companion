@@ -1,6 +1,7 @@
 import { initCrafts } from './artisans.ts';
 import { DISENCHANT_ID, plainEnchant, recipeUsable } from '../content/enchants.ts';
 import { startAtFor, startZoneFor, zoneById } from '../content/index.ts';
+import { learned, nodeById } from './flights.ts';
 import { PROFESSIONS, STAT_KEYS, TOTEM_ELEMENTS, type Content, type CraftSkillId } from '../content/types.ts';
 import type { SaveV4 } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
@@ -171,6 +172,7 @@ export function defaultSave(content: Content): SaveV4 {
     stable: { slots: 0, pets: [] },
     bg: { deserterMs: 0 },
     marksDone: [],
+    taxi: [],
     outing: null,
     savedAt: 0,
   };
@@ -499,6 +501,15 @@ function knownCrafts(content: Content, s: SaveV4): Pick<Player, 'crafts' | 'reci
 }
 
 /** Builds the runtime player. Presence of guild members is rolled later (initPresence). */
+/** The flight masters a hero knows at load: the saved ones the world has for the hero's side, and the zone's own (a hero is at one's master the moment he is in the zone). */
+function knownMasters(content: Content, race: string, zone: string, saved: readonly string[] | undefined): string[] {
+  const r = raceById(content, race);
+  const side = r?.faction === 'alliance' ? 'alliance' : 'horde';
+  const keep = [...new Set(saved ?? [])].filter((id) => !!nodeById(content, id)?.sides.includes(side)).slice(0, 80);
+  const zd = zoneById(content, zone);
+  return zd ? learned(content, side, zd, keep) : keep;
+}
+
 export function createPlayer(content: Content, save: SaveV4 | null): Player {
   const s = clone(save ?? defaultSave(content));
   // Ids the content doesn't know (a save of an older world) fall back to the defaults; so does its zone (the race's start zone).
@@ -625,6 +636,8 @@ export function createPlayer(content: Content, save: SaveV4 | null): Player {
     bg: { deserterMs: Math.min(CONFIG.bg.deserterMs, Math.max(0, s.bg?.deserterMs ?? 0)) },
     // The Marks' turn-ins done (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     marksDone: [...new Set(s.marksDone ?? [])],
+    // The flight masters discovered (a hand-made save may lack them; sanitizeV4 checks a loaded one's): the world's, of the hero's side, and the zone's own.
+    taxi: knownMasters(content, race, zoneById(content, s.zone) ? s.zone : startZoneFor(content, race), s.taxi),
     // The training dummy's tries (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     // The orders with guild crafters (a hand-made save may lack them; sanitizeV4 checks a loaded one's).
     craftOrders: (s.craftOrders ?? []).map((o) => ({ ...o, reagents: o.reagents.map((r) => ({ ...r })) })),

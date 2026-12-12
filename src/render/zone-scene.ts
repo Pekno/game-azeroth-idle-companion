@@ -23,7 +23,7 @@ import { heroSide } from '../sim/loot-conditions.ts';
 import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
-import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { bodyRows, carCentre, deckRise, deckWidth, dockSurface, drawLanding, drawSeaGround, drawTransport, drawWater, landingRise, shipScale, swimFeet } from './road-water.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
@@ -562,11 +562,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       resetMoves(v.moves);
       return drawFlightTown(g, game, people, now, trip.p, v, trip.leg, YARD);
     }
-    if (trip.leg === 'fly') {
+    // A zone change's route (#339, step 2) plays leg by leg: the flyer over the map for a flight, the road for the walks and the dock and the crossing for a transport (below, as for a quest trip).
+    const rn = trip.leg === 'fly' ? routeNow(game) : null;
+    if (trip.leg === 'fly' && (!rn || rn.leg.kind === 'fly')) {
       resetMoves(v.moves);
       // Every zone has its native map (src/assets/zone-maps/, loaded on demand; the asset tests check it).
       const to = zoneById(game.content, z.travel.to);
-      if (to) return drawTravel(g, game, to, trip.p, now, people);
+      if (to) return drawTravel(g, game, to, rn ? rn.p : trip.p, now, people);
     }
   }
   hideFlightMap();

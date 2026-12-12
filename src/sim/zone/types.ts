@@ -339,7 +339,7 @@ export interface ZoneState {
    * A trip asked on the world map (or taken by itself, `auto`: the zone was outgrown): it starts once the current fight
    * is over (phase 'travel', the flight). `to` is the hero's zone once landed, until the walk into the zone ends (landed).
    */
-  travel: { to: string; auto?: boolean } | null;
+  travel: { to: string; auto?: boolean; route?: TravelRoute } | null;
   /** A member was just resurrected (phase 'fallen' ended): the next move is a meal, whoever is low (runtime, not saved). */
   rezzed: boolean;
   /** The hero let go of their body during a 'fallen' wait with a rezzer: their ghost run is under way (saved with the outing while in 'fallen'). */
@@ -428,6 +428,37 @@ export type TownPage = (typeof TOWN_PAGES)[number];
 
 /** Why the group goes back to the inn: the end of the outing, the hearthstone, nothing left to eat, a full bag, or worn-out gear. */
 export type InnWhy = 'end' | 'hearth' | 'out' | 'full' | 'worn';
+
+/**
+ * One stretch of the way between two zones (issue #339, step 2, sim/zone/route.ts), played during the flight's `fly` leg, one after the other, one way: on foot (`walk`: across a zone's
+ * grid or over the ground between zones), on a flyer over the lines the hero knows (`fly`), waiting at a dock for the transport (`wait`) and riding it (`ride`). `from` and `to` are Classic's names
+ * (masters, docks, zones), `ms` its game time (a `wait` is the hero's own, from the clock), `fare` the copper of a `fly` (paid at take-off with the rest), `learn` the masters a `walk` passes
+ * (learned on arrival).
+ */
+export interface RouteLeg {
+  kind: 'walk' | 'fly' | 'wait' | 'ride';
+  ms: number;
+  from: string;
+  to: string;
+  yd?: number;
+  fare?: number;
+  by?: 'ship' | 'zeppelin';
+  /** The transport (`wait`, `ride`): its id, and the stretch's own world numbers (`TripRide`'s): the transport stands at the dock from `dockAt` of the wait (ms into the leg). */
+  transport?: string;
+  dockAt?: number;
+  learn?: string[];
+}
+
+/** The way a trip to another zone takes, planned when the group sets off and saved with it (`ZoneState.travel.route`): the legs in order, their whole time and the fare. */
+export interface TravelRoute {
+  ms: number;
+  fare: number;
+  legs: RouteLeg[];
+  /** The fare is paid (at take-off: a reload after it must not pay twice). */
+  paid?: true;
+  /** A flight over the known masters would have been quicker, but the purse could not pay it: the hero walked (the tally's). */
+  walkedFor?: 'money';
+}
 
 /**
  * A leg of the flight to another zone (phase 'travel'): the hearthstone home, the Town's street to the flight master's

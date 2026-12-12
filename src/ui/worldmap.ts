@@ -16,6 +16,7 @@ import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './fr
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
+import { routeState } from './route-text.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -86,7 +87,7 @@ function roadState(app: App): string {
   const g = app.game;
   if (g.zone.phase !== 'travel') return 'En route…';
   const leg = travelLegOf(g).leg;
-  return leg === 'hearth' ? 'Pierre de foyer…' : leg === 'walk' ? 'Retour à pied…' : leg === 'town' ? 'Au maître de vol…' : leg === 'fly' ? 'En vol…' : 'En route…';
+  return leg === 'hearth' ? 'Pierre de foyer…' : leg === 'walk' ? 'Retour à pied…' : leg === 'town' ? 'Au maître de vol…' : leg === 'fly' ? (routeState(g) ?? 'En vol…') : 'En route…';
 }
 
 /** A zone's faction rank for the hero, in its color (« Honoré »), or « — » for a zone without a faction: the list's column. */

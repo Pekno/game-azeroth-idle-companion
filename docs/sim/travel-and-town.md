@@ -2,6 +2,7 @@
 
 Part of the simulation's docs (docs/sim.md).
 
+- **Since #339 step 2 the `fly` leg is a real route** (the owner, 2026-12-12): its length is the saved route's time, not a flat 6 s, and the group flies, waits at a dock, crosses or walks as `docs/sim/flights.md` says (flights between the masters the hero knows, the real fare at take-off, boats with their wait, ground between zones); `z.travel.route` is saved. The legs below are the skeleton; a world with no positions keeps the flat flight.
 - **Travel is WoW's flight from the Town** (the owner, 2026-10-25): the `travel` command (« Voyager ici » on the world map, `travelTo`) asks for a trip (`z.travel`), which sets off from `wait` or `rest` (after the current fight, event, meal or resurrection;
   before the hearthstone's own rules) by `setOff`: temp partners stay behind, an invitation is declined, a quest in hand is dropped (it comes back next time, its counts kept: `Player.questGot`), the meal stops, and the group is in phase `travel`, five legs read from `z.t` alone like the inn's (`travelLeg(z, flyMs, walkMs)` / `travelLegOf(g)`, their marks `flightMarks` / `flightMarksOf`, `CONFIG.zone.flight`): `hearth`, the hearthstones home to the Town (`inn.hearthMs`, 2.5 s);
   `town`, the street to the flight master's perch (`flight.townMs`, 3.5 s);
