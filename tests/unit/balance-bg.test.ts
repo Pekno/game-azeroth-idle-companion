@@ -73,7 +73,9 @@ describe('the bg block', () => {
     for (const l of WSG_LIGHT_LEVELS) expect(needs).toContain(`wsg:${l}:Mage:1`);
     for (const mm of WSG_MASTERIES) expect(needs).toContain(`wsg:60:${dc}:1:m${mm}`);
     expect(needs).toContain('bg:25:Mage:1');
-    expect(needs.filter((x) => x.startsWith('bg:'))).toHaveLength(6);
+    // Arathi's own rows (6) and the three guild rows (JcE, hybrid, JcJ), `bg:60:<class>:<matches>:<kind>`.
+    expect(needs.filter((x) => x.startsWith('bg:') && x.split(':').length === 4)).toHaveLength(6);
+    expect(needs.filter((x) => x.startsWith('bg:') && x.split(':').length === 5)).toHaveLength(3);
     expect(full.needs(c).filter((x) => x.startsWith('wsg:') && !x.includes(':m'))).toHaveLength(WSG_LEVELS.length * 9);
     const seed = bgSeed(c, 15, 'Mage', 1, 1, WSG_ID);
     const raws: Raws = {};
