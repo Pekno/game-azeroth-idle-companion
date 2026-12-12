@@ -186,6 +186,7 @@ Part of the design docs (docs/design.md).
   5 Dec 2026 (issue #241, to build).
 
 - Warsong Gulch (#242; the owner, 2026-12-04, plan of 2026-12-06): built with Arathi Basin's feature as a second rule set on the engine, 10 against 10, capture the flag, first to three captures, from level 10 in Classic's brackets; `docs/sim/battlegrounds.md`, `docs/ui/battleground.md`. Four choices: (1) a match has no timer (patch 1.12) but an **invented** safety cap at 2 h, more captures wins and an equal score is a draw paid as a loss (1 Mark); the block reports the share it ends; (2) the 10-19 twink share is 15 %, the 20-29 bracket's number; (3) a capture pays two kills' honor of the hero's level and 35 reputation (recalled, not re-read from the core); (4) the backdrop is Ashenvale for both sides. The order is a click on a flag, on a room's flag or on the middle.
+  **Decided (the owner, 2026-12-12, issue #272):** the plan's picks stay as built: the 2 h cap and the draw paid as a loss; the carrier on foot and focused first by both sides; the three-place map with its instant take and return is « enough for now », real paths (tunnel, ramp, graveyards) to be looked at again after Alterac Valley (#236). The drop, respawn and capture-honor numbers are still recalled, not re-read: #272 is that task.
 
 ## Rejected
 
