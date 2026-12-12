@@ -148,6 +148,22 @@ describe('Arathi Basin: the good move', () => {
     place(match, 'alliance', ids[1]!, 2);
     expect(arathi.goodMove(match, p!)).toBe(ids[2]);
   });
+  it('keeps the last one standing at an own held base there, while a second one is free to attack', () => {
+    const { match } = make();
+    const ids = match.places.filter((p) => p.kind === 'base').map((p) => p.id);
+    hold(match, 'alliance', [ids[0]!]);
+    const [p] = place(match, 'alliance', ids[0]!);
+    expect(arathi.goodMove(match, p!)).toBe(ids[0]);
+    const [q] = place(match, 'alliance', ids[0]!);
+    expect(arathi.goodMove(match, q!)).not.toBe(ids[0]);
+  });
+  it('keeps the last one standing at a base his side is assaulting there too', () => {
+    const { match } = make();
+    const ids = match.places.filter((p) => p.kind === 'base').map((p) => p.id);
+    Object.assign(match.bases[ids[0]!]!, { assault: 'alliance', left: 40_000 });
+    const [p] = place(match, 'alliance', ids[0]!);
+    expect(arathi.goodMove(match, p!)).toBe(ids[0]);
+  });
   it('raises the dead at the holder\'s graveyard', () => {
     const { match } = make();
     const b = match.places.find((p) => p.kind === 'base')!;

@@ -40,7 +40,7 @@ A fall makes the player `dead` (`bgDeath`); he is raised at full life and mana b
 
 A base is neutral, assaulted by a side or held. A side with a living player at the base and none of the enemy there for `captureMs` (10 s) assaults it (`bgAssault`); after `contestMs` (60 s) it holds it (`bgTaken`); the side that held it and stands alone there for `captureMs` while it is contested holds it again at once (`bgDefended`). Every change lets the players pick again. Resources by bases held, `arathi.tick` (10 every 12 s / 9 s / 6 s / 3 s for 1 to 4 bases, 30 every second at five); the first side to 2,000 wins. The tests check the spec's reading: 3 bases against 2 ends in 19-21 min, 4 against 1 in 9-11 min.
 
-`goodMove`, in the spec's order: defend an own base that is assaulted and that he reaches inside what is left of its 60 s; attack the enemy base with the fewest defenders while his side holds fewer than 3; else stay on or go to his side's base with the fewest defenders.
+`goodMove`, in the spec's order: defend an own base that is assaulted and that he reaches inside what is left of its 60 s; the last one standing at a base his side holds or is assaulting stays there (#275: a side of one mind, a JcJ guild, used to leave every base it was taking and held none: 30 % wins against 43 % for strangers; now 9, 12, 14 wins of 24 at Maîtrise 50, 70, 90); attack the enemy base with the fewest defenders while his side holds fewer than 3; else stay on or go to his side's base with the fewest defenders.
 
 ## Honor (`honor.ts`)
 
