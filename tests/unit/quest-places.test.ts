@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { questById } from '../../src/sim/quests.ts';
 import { planQuest } from '../../src/sim/zone/quests.ts';
-import { placeSpots, remotePlace } from '../../src/sim/zone/walk.ts';
-import { mapsOf, nextStepPlaces, placeCensus, questPlaces, reachOf, resolvePlaces, spotsIn, zonesOf, type StepPlaces } from '../../src/sim/zone/places.ts';
+import { placeSpots } from '../../src/sim/zone/walk.ts';
+import { mapsOf, nextStepPlaces, placeCensus, questPlaces, reachOf, spotsIn, zonesOf, type StepPlaces } from '../../src/sim/zone/places.ts';
 import type { Place } from '../../src/content/types.ts';
 import type { ZoneTask } from '../../src/sim/zone/types.ts';
 import { CONTENT, game } from './helpers/content.ts';
@@ -165,7 +165,7 @@ describe('where the next step of a quest is done', () => {
 });
 
 describe('the places layer agrees with the loop\'s own readers', () => {
-  it('placeSpots and remotePlace of a zone read what the layer reads, for every quest of the world', () => {
+  it('placeSpots of a zone reads what the layer reads, for every quest of the world', () => {
     const g = game(1);
     let checked = 0;
     for (const zd of CONTENT.zones) {
@@ -180,9 +180,6 @@ describe('the places layer agrees with the loop\'s own readers', () => {
           // Every zone the step names, and one it does not: the same spots as the loop's reader gives with that zone as the hero's.
           for (const z of [...zonesOf([step]), zd.id]) {
             expect(spotsIn([step], z)).toEqual(placeSpots(g, raw, zd.id, z));
-            const remote = remotePlace(g, raw, zd.id, z);
-            if (spotsIn([step], z).length) expect(remote).toBeNull();
-            else if (resolvePlaces(CONTENT, raw, zd.id).some((p) => p.zone !== z)) expect(remote).not.toBeNull();
             checked++;
           }
         }

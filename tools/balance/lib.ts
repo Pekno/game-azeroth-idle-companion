@@ -1666,7 +1666,7 @@ function questsLeftIn(g: Game, from: number, to: number): { zones: number; quest
  * next race (so every start zone and road is walked), with the base's default class when it can play it, else the
  * class every race plays. Minutes spent at each level. One seed. `opts.dungeons`: the climb that also queues for random dungeons.
  */
-export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false, opts: { gather?: readonly ProfessionId[]; innShop?: boolean; dungeons?: boolean } = {}): ClimbSeed {
+export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false, opts: { gather?: readonly ProfessionId[]; innShop?: boolean; dungeons?: boolean; watch?: (g: Game) => void } = {}): ClimbSeed {
   const content = c.content;
   const gather = opts.gather ?? [];
   const skills: ClimbSeed['skills'] = Object.fromEntries(gather.map((p) => [p, {}]));
@@ -1726,6 +1726,8 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // A seed that gains no level in --stuckH hours stops there, stuck (issue #170): the slowest seed sets a run's length.
   const stuckMs = c.stuckH > 0 ? c.stuckH * 60 * MIN : Infinity;
   let levelAt = g.time;
+  let xpAt = g.time;
+  const idleMs = BRACKETS.map(() => 0);
   let stuck = false;
   while (g.player.level < goal && g.time < capH * 60 * MIN) {
     if (g.time - levelAt >= stuckMs) {
@@ -1752,6 +1754,9 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       const [q0, u0, r0, x0, inRun0] = [statOf(g, 'questsDone'), statOf(g, 'questsGivenUp'), statOf(g, 'dungeonsDone'), totalXp(g.player.level, g.player.xp), g.mode !== 'zone'];
       const [po0, h0, wh0, de0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths')];
       simulate(g, 1000, pilot);
+      opts.watch?.(g);
+      if (totalXp(g.player.level, g.player.xp) > x0) xpAt = g.time;
+      else if (g.time - xpAt > 20 * MIN) idleMs[bi] += 1000;
       // The XP of the second goes to the quest turned in during it, else to a dungeon run, else to the zone's kills (a kill and a turn-in
       // in the same second count as the quest's: a second is short against a quest's reward).
       const dx = totalXp(g.player.level, g.player.xp) - x0;
@@ -1828,6 +1833,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   const last = bracket(g.player.level);
   if (!left[last]) left[last] = questsLeftIn(g, BRACKETS[last][0], BRACKETS[last][1]);
   const walks: ClimbSeed['walks'] = BRACKETS.map(() => ({ ms: {}, legs: {}, homes: {}, zones: {}, ferry: { n: 0, ms: 0, waitMs: 0 }, travel: noTravel() }));
+  walks.forEach((w, i) => (w.travel.idleMs = idleMs[i]));
   for (const [lv, t] of walkTally(g)) {
     const w = walks[bracket(lv)];
     for (const [k, v] of Object.entries(t.ms)) w.ms[k] = (w.ms[k] ?? 0) + v;

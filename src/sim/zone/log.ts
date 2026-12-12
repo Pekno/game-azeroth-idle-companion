@@ -2,13 +2,14 @@ import { zoneById } from '../../content/index.ts';
 import type { Place, QuestDef, Spot, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { questDone as questIsDone, questById, questEntry, questFits, questGrey, questLogged, questUnblocked, questZone, questsFor, questsReady } from '../quests.ts';
+import { questDone as questIsDone, questById, questEntry, questFits, questGrey, questLogged, questUnblocked, questZone, questsFor } from '../quests.ts';
 import { giveUpItems } from '../quest-items.ts';
 import { groupedFor, questGroupEnd } from '../quest-group.ts';
 import { zoneLevel } from '../levels.ts';
 import { deliverOnly, giveUp, nextLine, planQuest, putOffTask, questItemsSaid, startTurnIn } from './quests.ts';
-import { nearHere, placeSpots, realWalks, remotePlace, startHandIn, yardsTo } from './walk.ts';
-import { inErrand, nextErrand, startTrip, tripLeg } from './errand.ts';
+import { nearHere, placeSpots, realWalks, startHandIn, yardsTo } from './walk.ts';
+import { workable } from './danger.ts';
+import { enderHere, listedZone, offersAt } from './where.ts';
 import { questTargets, skullFoe } from './mobs.ts';
 import { startEvent } from './events.ts';
 import { afterStep, markStep, stepDone } from './step.ts';
@@ -34,8 +35,8 @@ export const logTask = (g: Game, plan: QuestPlan): ZoneTask | undefined => g.zon
 /** The quest belongs to the zone the hero is in: only those are worked and handed in here. */
 const here = (g: Game, t: ZoneTask): boolean => t.zone === g.player.zone;
 
-/** The quests of the hero's zone that are met and wait to be handed in, in log order. */
-export const logReady = (g: Game): ZoneTask[] => g.zone.log.filter((t) => t.done && (here(g, t) || (t.zone !== g.player.zone && enderSpots(g, t.plan.def, t.zone).length > 0)));
+/** The quests met and waiting to be handed in whose ender stands in the hero's zone (`where.ts`: a quest of another zone is handed in where its ender is; one whose ender stands elsewhere waits for the planner to bring the hero there), in log order. */
+export const logReady = (g: Game): ZoneTask[] => g.zone.log.filter((t) => t.done && enderHere(g, t.plan.def, t.zone));
 
 /** The ender's spots of a ready quest of the log, read in the quest's own zone (a quest of another zone is handed in here when its ender stands here). */
 const taskEnder = (g: Game, t: ZoneTask): Spot[] => enderSpots(g, t.plan.def, t.zone);
@@ -58,14 +59,15 @@ const taskLevel = (g: Game, t: ZoneTask): number => {
 
 /**
  * What is left of the quest is all skulls for the hero (every monster it hunts, `skullFoe`): the pull would be one it can't beat. Not a quest a group was
- * called in for, nor one whose next line is not a kill or a loot, nor one with no target up (that one waits, `noTarget`).
+ * called in for, nor one whose next line is not a kill or a loot, nor one with no target up (that one waits, `noTarget`). `zd`: the zone whose monsters it hunts (the hero's; the planner judges a quest of another
+ * zone by that zone's own, so a quest is skulled or not wherever he stands: read from the zone he is in only, two zones with a skulled quest each looked workable from afar and traded him back and forth, 80 times a seed).
  */
-export function skulled(g: Game, t: ZoneTask): boolean {
+export function skulled(g: Game, t: ZoneTask, zd: ZoneDef = g.zoneDef()): boolean {
   if (t.ambush || groupedFor(g, t.plan.quest)) return false;
   const i = nextLine(g, t);
   const kind = i < 0 ? '' : t.plan.goals[i].kind;
   if (kind !== 'kill' && kind !== 'loot') return false;
-  const hunt = questTargets(g, t);
+  const hunt = questTargets(g, t, zd);
   return hunt.length > 0 && !hunt.some((m) => !skullFoe(g, m));
 }
 
@@ -161,27 +163,20 @@ export function finishObjective(g: Game, t: ZoneTask, stood = 0): void {
  * hold and this visit didn't offer yet; null when none.
  */
 export function nextOffer(g: Game, hub: OutingNode | undefined): QuestPlan | null {
-  const errand = g.zone.errand;
-  if (!hub && !errand) return null;
+  if (!hub) return null;
   const zd = g.zoneDef();
-  const ready = questsReady(g, zd);
-  const held = (def: QuestDef, entry: number): boolean =>
-    questLogged(g, entry) || g.zone.log.some((t) => t.plan.def === def) || !!hub?.offered?.includes(def) || !!errand?.offered.includes(def);
-  const own = hub?.plan;
-  // (With real walks only what is given within the hub's reach is offered here: the giver's spot, `walk.hubRadius`; a quest with no spot is offered anywhere,
-  // and one whose giver stands in another zone or a capital only under the trip just made to it, #298.)
-  const near = (def: QuestDef): boolean => {
-    const spots = giverSpots(g, def);
-    if (spots.length || !realWalks(g)) return nearHere(g, spots);
-    const remote = remotePlace(g, def.at?.giver);
-    return remote ? inErrand(g, remote) : true;
-  };
-  const pick = own && !held(own.def, own.quest) && near(own.def) && (own.quest < 0 || ready.some((q) => questEntry(q) === own.quest)) ? own : null;
-  const def = pick ? null : ready.find((q) => !held(q, questEntry(q)) && near(q));
+  // The quests a giver standing here offers, whichever zone lists them (`offersAt`): a quest whose giver stands in another zone is offered there.
+  const ready = offersAt(g, zd);
+  const held = (def: QuestDef, entry: number): boolean => questLogged(g, entry) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
+  const own = hub.plan;
+  // (With real walks only what is given within the hub's reach is offered here: the giver's spot, `walk.hubRadius`; a quest with no spot is offered anywhere here.)
+  const near = (def: QuestDef): boolean => nearHere(g, giverSpots(g, def, (listedZone(g, def) ?? zd).id));
+  const pick = own && !held(own.def, own.quest) && near(own.def) && workable(g, own.def, zd) && (own.quest < 0 || ready.some((q) => questEntry(q) === own.quest)) ? own : null;
+  const def = pick ? null : ready.find((q) => !held(q, questEntry(q)) && near(q) && workable(g, q, zd));
   if (!pick && !def) return null;
   // A full log of quests that can't be worked here doesn't shut out one that can: the oldest of the other zones' is put off to make room.
   if (logFull(g) && !logMakeRoom(g)) return null;
-  return pick ?? planQuest(g, def!, zd);
+  return pick ?? planQuest(g, def!, listedZone(g, def!) ?? zd);
 }
 
 /**
@@ -203,7 +198,11 @@ export function hubStart(g: Game): void {
   const z = g.zone;
   logStale(g);
   refreshLog(g);
-  if (!readyHere(g).length && !nextOffer(g, z.track[z.outing])) return stepDone(g);
+  if (!readyHere(g).length && !nextOffer(g, z.track[z.outing])) {
+    // Nothing to hand in or to take at this giver: the hero asks where his work is (the planner, plan.ts).
+    z.decide = true;
+    return stepDone(g);
+  }
   z.tally.hubs++;
   startEvent(g, 'quest');
 }
@@ -221,47 +220,32 @@ export function hubNext(g: Game): void {
   const ready = readyHere(g)[0];
   if (ready) return startTurnIn(g, ready.plan);
   const plan = nextOffer(g, hub);
-  if (plan && (hub || z.errand)) {
-    if (hub) {
-      hub.plan = plan;
-      (hub.offered ??= []).push(plan.def);
-    }
-    z.errand?.offered.push(plan.def);
+  if (plan && hub) {
+    hub.plan = plan;
+    (hub.offered ??= []).push(plan.def);
     startEvent(g, 'offer');
     z.event!.plan = plan;
     g.emit({ type: 'questOffer' });
     return;
   }
-  // The trip's errands are done (or none is left): the hero is no longer « there ».
-  z.errand = null;
   if (hub) return stepDone(g);
   endOuting(g);
 }
 
 /** The outing's last step is done: the ready quests of the zone are handed in (the same frames), then the group goes home. */
 export function endOuting(g: Game): void {
+  g.zone.decide = true;
   refreshLog(g);
   const here = readyHere(g)[0];
   if (here) return startTurnIn(g, here.plan);
   // Quests still ready whose ender stands elsewhere (real walks): the group walks to the nearest one, hands in what is there, and so on, before it goes home.
   const spots = logReady(g).flatMap((t) => taskEnder(g, t));
   if (spots.length) return startHandIn(g, spots);
-  // Quests whose ender stands in another zone or a capital: one trip for the destination with the most of them (#298).
-  const grp = nextErrand(g);
-  const leg = grp ? tripLeg(g, grp) : null;
-  if (leg) return startTrip(g, leg);
   startInn(g);
 }
 
 /** The quests of the zone met and waiting whose ender is within the hub's reach of the hero (or has no spot): what a giver's step, or the outing's end where the hero stands, hands in. */
-export const readyHere = (g: Game): ZoneTask[] =>
-  logReady(g).filter((t) => {
-    const spots = taskEnder(g, t);
-    if (spots.length || !realWalks(g)) return nearHere(g, spots);
-    // An ender in another zone or a capital is reached by a trip only (the errand just made); one with no place at all is handed in anywhere.
-    const remote = remotePlace(g, t.plan.def.at?.ender, t.zone);
-    return remote ? inErrand(g, remote) : true;
-  });
+export const readyHere = (g: Game): ZoneTask[] => logReady(g).filter((t) => nearHere(g, taskEnder(g, t)));
 
 /**
  * Where a giver's step walks to: the nearest spot where a quest is ready to be handed in or one is to be offered (the quests open to the hero that the log
@@ -279,9 +263,9 @@ export function hubSpots(g: Game, hub: OutingNode): Spot[] | null {
   const spots = ready.flatMap((t) => taskEnder(g, t));
   if (!logFull(g) || g.zone.log.some((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest))) {
     const held = (def: QuestDef): boolean => questLogged(g, questEntry(def)) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
-    for (const def of questsReady(g, g.zoneDef())) {
-      if (held(def)) continue;
-      spots.push(...giverSpots(g, def));
+    for (const def of offersAt(g, g.zoneDef())) {
+      if (held(def) || !workable(g, def, g.zoneDef())) continue;
+      spots.push(...giverSpots(g, def, listedZone(g, def)?.id));
     }
   }
   return spots.length ? spots : null;

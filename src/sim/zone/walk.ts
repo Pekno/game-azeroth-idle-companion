@@ -13,7 +13,6 @@ import { questsReady } from '../quests.ts';
 import { deliverOnly, goalLine, lineMet } from './quests.ts';
 import { dropShift, restOrWait } from './cast.ts';
 import { startInn } from './inn.ts';
-import { nextErrand, tripLeg, tripLine } from './errand.ts';
 import { ghostRunMs, hearthLeftMs, heroGhost, routeNow, walkHome } from './trip.ts';
 import type { OutingNode, TravelRoute, WalkKind, WalkLeg } from './types.ts';
 
@@ -126,17 +125,6 @@ export function placeSpots(g: Game, places: readonly Place[] | undefined, own: s
   return out;
 }
 
-/** The first place that is elsewhere (another zone, or a capital), only when none of the places is in the hero's zone: where an errand's trip goes (#298). */
-export function remotePlace(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone, zone: string = g.player.zone): { zone?: string; map?: number; at: Spot[] } | null {
-  if (placeSpots(g, places, own, zone).length) return null;
-  for (const p of places ?? []) {
-    if (p.map !== undefined) return { map: p.map, at: p.at };
-    const placeZone = p.zone ?? own;
-    if (placeZone !== zone) return { zone: placeZone, at: p.at };
-  }
-  return null;
-}
-
 /** The nearest of the spots from `p`: the yards to walk to its edge (a camp is entered, not walked to its middle), and where one stops. Null: no spots. */
 export function nearestSpot(p: Pt, spots: readonly Spot[]): { d: number; at: Pt } | null {
   let best: { d: number; s: Spot; full: number } | null = null;
@@ -214,13 +202,7 @@ function planLeg(g: Game): WalkLeg {
     case 'quest': {
       const spots = hubSpots(g, node);
       if (spots) return legTo(g, 'giver', step, spots, 0) || flat(g, 'giver', step);
-      // Nothing to do near: the errands of another zone or a capital are one trip (#298), else the step is played where the hero stands.
-      const grp = nextErrand(g);
-      const trip = grp && tripLeg(g, grp);
-      if (trip) {
-        g.say(tripLine(trip), 'gold');
-        return trip;
-      }
+      // Nothing to do near: the step is played where the hero stands.
       return flat(g, 'giver', step);
     }
     case 'objective': {
@@ -275,13 +257,6 @@ export function heroNow(g: Game): Pt | null {
   if (!leg || leg.done || leg.flat || z.phase !== 'wait') return at;
   // On the path when the walk has one (the time into the route at the pace of now), else on the straight line.
   if (leg.route) return routeAt(leg.route, z.t, roadK(g));
-  // A trip's leg spans the whole round trip: the hero is on the line to the flight master for its first walk, then stands there (the flight and the far walk are off the map).
-  if (leg.trip) {
-    const d = Math.hypot(leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]);
-    const ms = (d / CONFIG.zone.pace.runYps) * 1000 / roadK(g);
-    const k = ms > 0 ? Math.min(1, z.t / ms) : 1;
-    return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
-  }
   const k = legProgress(g);
   return [Math.round(leg.from[0] + (leg.to[0] - leg.from[0]) * k), Math.round(leg.from[1] + (leg.to[1] - leg.from[1]) * k)];
 }
@@ -354,8 +329,6 @@ function ferryNow(g: Game): { boat: NonNullable<RouteSeg['boat']>; into: number;
 }
 
 export function heroDock(g: Game): DockView | null {
-  const z = g.zone;
-  const leg = z.leg;
   // A zone change's own route (#339, step 2): the wait at the pier and the crossing, read from the saved legs and the flight's clock.
   const rn = routeNow(g);
   if (rn && (rn.leg.kind === 'wait' || rn.leg.kind === 'ride') && rn.leg.by) {
@@ -369,11 +342,7 @@ export function heroDock(g: Game): DockView | null {
     const phase = fy.into < b.dockAt ? 'away' : fy.into < b.wait ? 'docked' : 'sailing';
     return { kind: b.kind, dock: b.dock, phase, comesIn: Math.max(0, b.dockAt - fy.into), leavesIn: Math.max(0, b.wait - fy.into), p: Math.max(0, Math.min(1, (fy.into - b.wait) / (fy.ms - b.wait))), leftMs: Math.max(0, fy.ms - fy.into) };
   }
-  if (z.phase !== 'wait' || !leg?.trip?.rides || leg.done || leg.step !== z.outing) return null;
-  const r = leg.trip.rides.find((x) => z.t >= x.at - x.wait && z.t < x.at + x.ms);
-  if (!r) return null;
-  const phase = z.t < r.dockAt ? 'away' : z.t < r.at ? 'docked' : 'sailing';
-  return { kind: r.kind, dock: r.dock, phase, comesIn: Math.max(0, r.dockAt - z.t), leavesIn: Math.max(0, r.at - z.t), p: Math.max(0, Math.min(1, (z.t - r.at) / r.ms)), leftMs: Math.max(0, r.at + r.ms - z.t) };
+  return null;
 }
 
 /** A quest's place on the hero's zone, for the maps (read-only): where it is offered (`giver`), handed in (`ender`) or worked (`objective`, one line of it). */
@@ -432,12 +401,9 @@ export interface LegLeft {
   kind: WalkKind;
   yd: number;
   ms: number;
-  then?: 'handin' | 'vendor' | 'errand';
+  then?: 'handin' | 'vendor';
   vendor?: string;
-  /** A trip's destination (the zone's name or the continent's word) and the first errand's NPC. */
-  dest?: string;
-  npc?: string;
-  /** The boat or zeppelin a trip is on now, and the dock it goes to (#306). */
+  /** The boat or zeppelin the walk's own route rides now, and the dock it goes to. */
   ride?: { kind: 'ship' | 'zeppelin'; dock: string; /** Still waiting for it (the countdown is to its departure) or on board (to its arrival). */ boarding: boolean; leftMs: number };
   /** What the group is on now when the walk has a path: land, a swim, a lift's ride (the views say « à la nage », « dans l'ascenseur »). */
   seg?: RouteSeg['kind'];
@@ -451,12 +417,11 @@ export function legLeft(g: Game): LegLeft | null {
   if (z.phase === 'wait' && leg && !leg.done && !leg.flat && leg.step === z.outing && leg.yd > 0) {
     const rest = 1 - legProgress(g);
     const seg = heroSeg(g);
-    const r = leg.trip?.rides?.find((x) => z.t >= x.at - x.wait && z.t < x.at + x.ms);
-    let ride: LegLeft['ride'] | null = r ? { kind: r.kind, dock: r.dock, boarding: z.t < r.at, leftMs: Math.max(0, (z.t < r.at ? r.at : r.at + r.ms) - z.t) } : null;
     // The same-zone ferry the walk's own route rides now (issue #24): the wait at its pier, then the crossing.
-    const f = !ride && seg === 'ride' ? ferryNow(g) : null;
+    const f = seg === 'ride' ? ferryNow(g) : null;
+    let ride: LegLeft['ride'] | null = null;
     if (f) ride = { kind: f.boat.kind, dock: f.boat.dock, boarding: f.into < f.boat.wait, leftMs: f.into < f.boat.wait ? f.boat.wait - f.into : f.ms - f.into };
-    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(leg.trip ? { dest: leg.trip.name, npc: leg.trip.npc } : {}), ...(ride ? { ride } : {}), ...(seg ? { seg } : {}) };
+    return { kind: leg.kind, yd: leg.yd * rest, ms: Math.max(0, legMs(leg, roadK(g)) * rest), then: leg.then, vendor: leg.vendor, ...(ride ? { ride } : {}), ...(seg ? { seg } : {}) };
   }
   if (heroGhost(g) && (z.phase === 'dead' || z.phase === 'fallen')) {
     const total = ghostRunMs(g);
@@ -604,8 +569,16 @@ export interface TravelTally {
   walkYd: number;
   fare: number;
   broke: number;
+  /** The planner's decisions (#339, step 3), and the game ms the hero went 20 min with no XP (the climb's own count, tools/balance/lib.ts). */
+  decisions: number;
+  idleMs: number;
 }
-export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0 });
+export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0, decisions: 0, idleMs: 0 });
+
+/** The planner decided (the balance report counts them). */
+export function noteDecision(g: Game): void {
+  tallyOf(g).travel.decisions++;
+}
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
 
 /** The tally by hero level (the climb adds levels into its brackets). */
@@ -649,22 +622,8 @@ function noteLeg(g: Game, leg: WalkLeg): void {
   e.n++;
   e.yd += leg.yd;
   e.straight += dist(leg.from, leg.to);
-  e.water += (leg.route?.waterYd ?? 0) + (leg.trip?.far?.waterYd ?? 0);
-  if (leg.trip) {
-    e.ms = (e.ms ?? 0) + leg.trip.ms;
-    // The boats and zeppelins ridden (#306): how many and their game ms, beside the trip's.
-    for (const r of leg.trip.rides ?? []) {
-      e.rides = (e.rides ?? 0) + 1;
-      e.rideMs = (e.rideMs ?? 0) + r.ms;
-      e.waitMs = (e.waitMs ?? 0) + r.wait;
-    }
-  }
+  e.water += leg.route?.waterYd ?? 0;
   noteZone(g, leg.yd, leg.route?.waterYd ?? 0);
-  // A trip's far walk is in the destination zone: its swum yards are that zone's (the walk's yards stay with the hero's zone, whose leg it is).
-  if (leg.trip?.far) {
-    const z = (tallyOf(g).zones[leg.trip.far.zone] ??= { yd: 0, water: 0 });
-    z.water += leg.trip.far.waterYd;
-  }
   noteFerry(g, leg.route);
 }
 

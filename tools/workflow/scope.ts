@@ -142,7 +142,7 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/ui/finder.ts', 'src/styles/main/finder/finder*.css'], e2e: ['story-dungeon', 'story-windows', 'raid', 'save-migration'], why: 'the dungeon finder (the raid specs start from it)' },
   { paths: ['src/ui/chat.ts', 'src/styles/main/chat/chat.css'], e2e: ['story-zone', 'raid', 'wipe-rest', 'stancebar'], why: 'the chat, which the layout specs keep room for' },
   { paths: ['src/ui/overlays.ts', 'src/styles/main/group/overlays.css', 'src/styles/main/group/summary*.css', 'src/styles/main/loot/loot-rolls.css'], e2e: ['story-dungeon', 'raid', 'rival-guilds'], why: 'the group overlays: invitation, rolls, summary' },
-  { paths: ['src/ui/outing.ts', 'src/styles/main/outing/outing*.css'], e2e: ['story-zone', 'story-town', 'story-windows', 'pvp', 'bags-and-items', 'walk-views'], why: 'the outing bar and its gear' },
+  { paths: ['src/ui/outing.ts', 'src/ui/route-text.ts', 'src/styles/main/outing/outing*.css'], e2e: ['story-zone', 'story-town', 'story-windows', 'pvp', 'bags-and-items', 'walk-views'], why: 'the outing bar and its gear' },
   { paths: ['src/ui/loot-window.ts', 'src/styles/main/loot/loot-window.css'], e2e: ['story-zone', 'gathering'], why: 'the loot window' },
   { paths: ['src/ui/worldmap.ts', 'src/ui/map-marks.ts', 'src/styles/main/world-map/world-map*.css', 'src/styles/main/world-map/map-frame.css', 'src/styles/main/minimap/minimap.css'], e2e: ['story-windows', 'bar', 'raid', 'wipe-rest', 'walk-views'], why: 'the world map and the minimap' },
   {
@@ -179,7 +179,7 @@ export const SCOPE: readonly ScopeRule[] = [
     why: 'the hero, the genre numbers (XP curve, levels, stats), classes and races: the 1→60 climb’s pace',
   },
   {
-    paths: ['src/sim/zone.ts', 'src/sim/zone/**', 'src/sim/road.ts', 'src/sim/explore.ts', 'src/sim/map.ts', 'src/sim/quests.ts', 'src/sim/quest-items.ts', 'src/sim/quest-group.ts', 'src/sim/travel-memo.ts', 'src/sim/quest-text.ts', 'src/sim/turnin.ts', 'src/sim/config/zone.ts', 'src/sim/config/explore.ts'],
+    paths: ['src/sim/zone.ts', 'src/sim/zone/**', 'src/sim/flights.ts', 'src/sim/road.ts', 'src/sim/explore.ts', 'src/sim/map.ts', 'src/sim/quests.ts', 'src/sim/quest-items.ts', 'src/sim/quest-group.ts', 'src/sim/quest-text.ts', 'src/sim/turnin.ts', 'src/sim/config/zone.ts', 'src/sim/config/explore.ts'],
     e2e: ['story-zone', 'story-town', 'quest-group'],
     blocks: ['zone', 'zone-grouped', 'outing-length', 'zones', 'climb'],
     why: 'zone play: the road, outings, quests and their turn-ins, what the 1→60 climb is made of',

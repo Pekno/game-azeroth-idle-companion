@@ -25,6 +25,6 @@ Part of the simulation's docs (docs/sim.md). Issue #326 (flight paths, the owner
 
 `travel.n`, `.min`, `.flights`, `.flight.min`, `.boats`, `.wait.min`, `.walk.min`, `.fare` (copper) and `.broke` by bracket (`WalkTally.travel`, `docs/dashboard/report-blocks.md`).
 
-## Left for step 3
+## The planner reads it (step 3)
 
-The errands' round trips are unchanged (`errand.ts`, `startTrip`); the quest's step places (`places.ts`) are priced by `tripTo` but no decision reads it yet.
+`tripTo` is the cost the planner (`docs/sim/plan.md`) puts on every zone but the one the hero stands in; the errands' round trips (`errand.ts`, `startTrip`, the `trip` leg) are gone: a zone change is the one-way route above, taken when the planner (or the player, « Voyager ici ») sends him, and the hero does what stands where he lands.

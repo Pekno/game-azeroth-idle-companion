@@ -5,10 +5,9 @@ import { CONFIG } from '../config.ts';
 import { stat } from '../stats.ts';
 import type { Game } from '../game.ts';
 import { repairBill } from '../forge.ts';
-import { territory } from '../pvp.ts';
 import { bandMid } from '../levels.ts';
-import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, questsAnyReady, questsReady, zoneProgress } from '../quests.ts';
-import { memoTravel } from '../travel-memo.ts';
+import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, zoneProgress } from '../quests.ts';
+import { planWork } from './plan.ts';
 import { flyerName, homeWalkMs } from '../mount.ts';
 import { goHome, homeWalk } from './walk.ts';
 import { money } from '../text.ts';
@@ -18,10 +17,9 @@ import { petHeal } from '../pet.ts';
 import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
-import { logWorkable } from './log.ts';
 import { hearthLeftMs, flightMarks, flightMarksOf, homeMs, landed, travelRoute } from './trip.ts';
 import { learnHere, learnNode, payFare } from './discover.ts';
-import { noteTravel } from './walk.ts';
+import { noteDecision, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
@@ -186,6 +184,9 @@ export function landing(g: Game): void {
   const to = g.zone.travel!.to;
   g.player.zone = to;
   newOuting(g);
+  // He came for the work that stands here: the planner is asked again when the work asks (a hand-in, a level, the outing's end), not on the quay. Asked there it prices the work left here from where he stands and
+  // the work elsewhere from its Town, and two zones with a little work each traded him back and forth across the sea (a trace of seed 3: 1,785 zone changes, 47 hours without a quest).
+  g.zone.decide = false;
   const zd = g.zoneDef();
   // The masters of the zone are learned on arrival (a flight master stands in its Town), and those a walk passed on the way.
   learnHere(g);
@@ -250,32 +251,24 @@ export function setAutoTravel(g: Game, on: boolean): void {
 export function autoTravel(g: Game): void {
   const z = g.zone;
   if (!g.settings.autoTravel || z.phase !== 'wait' || z.travel || g.mode !== 'zone' || g.queue?.phase === 'go') return;
-  // The question changes nothing: the hero's key for the fights' estimates is built once for all of it (road.ts heroKeyPinned).
-  const to = memoTravel(g, () => heroKeyPinned(g, () => autoTravelTo(g)));
+  // Asked at a decision point only (`ZoneState.decide`), and never per tick: the planner ranks every zone (plan.ts).
+  if (!z.decide) return;
+  z.decide = false;
+  const to = heroKeyPinned(g, () => autoTravelTo(g));
   if (to) z.travel = { to, auto: true };
 }
 
-/** Where autoTravel sends the hero now, or null: a question only, nothing in the game changes. */
+/**
+ * Where autoTravel sends the hero now, or null (he stays): the planner's answer (`plan.ts`: the zone where the XP an hour is highest, the way there in the cost). A question only, nothing in the game
+ * changes (the plan is kept for the trace, `ZoneState.lastPlan`). A broke hero (broken gear, nothing to pay the Forge: `poor`) keeps the old way out, an easier zone to earn it back: the planner's worth is XP,
+ * and what he lacks is gold; it is an override ahead of the planner, not one of its inputs.
+ */
 export function autoTravelTo(g: Game): string | null {
-  const zd = g.zoneDef();
-  // A broke hero (broken gear, nothing to pay the Forge): the usual rule waits, they go where they can earn it back (poor).
   if (poor(g)) return easierZone(g)?.id ?? null;
-  // Over the band: the zone that suits them. Within it, but with no quest open to them left here (the dump's chains and sides
-  // leave some zones empty for a hero): a zone of their level that has some, never the other side's.
-  const L = g.player.level;
-  const over = L > zd.maxLevel;
-  // Within the band with a quest ready here, nobody sets off: the zone that suits them isn't asked. It lists the quests of
-  // every zone of the band, and this runs every tick of a walk (the balance climb spent 90 % of its time there, issue #170).
-  // (A quest of the log that is of this zone, met or not, keeps them here: it is worked and handed in here, 2026-12-06.)
-  const ready = !over && (questsAnyReady(g, zd) || g.zone.log.some((t) => t.zone === zd.id && logWorkable(g, t)));
-  if (ready) return null;
-  // Dry here and within the band: they leave only for another zone of the band, not the other side's, with a quest ready. When
-  // there is none, suggestZone's answer can't send them anywhere: it isn't asked.
-  if (!over && !g.content.zones.some((z) => z.id !== zd.id && z.minLevel <= L && L <= z.maxLevel && territory(g, z) !== 'enemy' && questsAnyReady(g, z))) return null;
-  const next = suggestZone(g);
-  if (next.id === g.player.zone) return null;
-  const dry = !ready && next.minLevel <= L && L <= next.maxLevel && territory(g, next) !== 'enemy' && questsReady(g, next).length > 0;
-  return over || dry ? next.id : null;
+  const plan = planWork(g);
+  noteDecision(g);
+  g.zone.lastPlan = plan;
+  return plan.zone.id === g.player.zone ? null : plan.zone.id;
 }
 
 /**

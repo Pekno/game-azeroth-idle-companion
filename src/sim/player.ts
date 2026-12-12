@@ -773,6 +773,7 @@ export function gainXP(g: Game, points: number, text?: string | Seg[], tone: Ton
     const gains = levelGains(was, shownSheet(g));
     for (const line of gainLines(gains)) g.say(line);
     g.emit({ type: 'levelUp', level: p.level, gains });
+    g.zone.decide = true;
     trainerNews(g);
     tameLine(g);
     checkAch(g, 'level');

@@ -653,13 +653,14 @@ describe('travel', () => {
       go.step();
       for (const e of go.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
     }
-    // Of the 10-20 zones (and the Barrens, 10-25: the Horde's, so the last for a human: PvP steps are frequent there), the one with the most quests left.
-    expect(go.player.zone).toBe(suggestZone(go).id);
-    expect(go.player.zone).toBe('zone:40');
-    expect(lines).toContain('Elwynn Forest est trop facile pour toi : tu utilises ta pierre de foyer pour rejoindre le maître de vol, direction Westfall (niveau 10 à 20).');
+    // Where the planner sends him (plan.ts: the zone whose work pays most an hour, the way there priced) is a zone of his band, not Elwynn.
+    const dest = go.player.zone;
+    expect(dest).not.toBe(ELWYNN);
+    expect(CONTENT.zones.find((z) => z.id === dest)!.minLevel).toBeLessThanOrEqual(11);
+    expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi'))).toBe(true);
     // Within the band, it stays; and the journal replays the option.
     simulate(go, 2 * MIN);
-    expect(go.player.zone).toBe('zone:40');
+    expect(go.player.zone).toBe(dest);
     const init = { seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 } };
     expect(fingerprint(replay(init, go.journal, go.tick))).toBe(fingerprint(go));
   });

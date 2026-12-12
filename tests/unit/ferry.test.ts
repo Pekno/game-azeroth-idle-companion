@@ -3,8 +3,6 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 import { routeBetween, routeMs, type Pt } from '../../src/sim/zone/path.ts';
 import { boardingPoint, boardWaitMs, ferriesIn } from '../../src/sim/zone/transport.ts';
 import { heroDock, legLeft, walkTally } from '../../src/sim/zone.ts';
-import { finishLeg } from '../../src/sim/zone/walk.ts';
-import { nextErrand, tripLeg } from '../../src/sim/zone/errand.ts';
 import { onRoute, pathNote } from '../../src/render/zone-marks.ts';
 import { dockState } from '../../src/sim/zone/transport.ts';
 import { walkLine, walkWords } from '../../src/render/zone-marks.ts';
@@ -155,23 +153,6 @@ describe('the ferry inside Feralas', () => {
     expect(boats(r)).toHaveLength(1);
     expect(r.waterYd).toBe(0);
   });
-
-  it('counts a trip\'s far walk in the yards swum, by the destination zone', () => {
-    const g = game(3, { zone: CONTENT.zones.find((z) => z.name === 'Durotar')!.id, race: 'orc', cls: 'Guerrier', level: 5 } as never);
-    const errand = nextErrand(g)!;
-    // A trip to Feralas, to the isle's inn: the Horde has no ferry and swims the channel from Camp Mojache's flight master.
-    const grp = { ...errand, key: Z, zone: Z, map: undefined, at: ISLE_INN };
-    const leg = tripLeg(g, grp)!;
-    expect(leg.trip!.far!.zone).toBe(Z);
-    expect(leg.trip!.far!.waterYd).toBeGreaterThan(1000);
-    g.zone.leg = leg;
-    g.zone.phase = 'wait';
-    finishLeg(g);
-    const t = walkTally(g).get(g.player.level)!;
-    expect(t.legs.trip.water).toBeGreaterThanOrEqual(leg.trip!.far!.waterYd);
-    expect(t.zones[Z].water).toBe(leg.trip!.far!.waterYd);
-  });
-
   it('replays a session in Feralas to the same fingerprint, and counts the crossings as ridden, not swum', () => {
     const save = { zone: Z, level: 44 } as never;
     const live = game(21, save);

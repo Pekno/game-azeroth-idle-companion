@@ -11,6 +11,7 @@ import type { PoisonHand } from '../poisons.ts';
 import type { PvpEnemy } from '../pvp.ts';
 import type { Mate, Quality, SupplyKind } from '../types.ts';
 import type { Route } from './path.ts';
+import type { WorkPlan } from './plan.ts';
 
 
 /** `loot`: the group stands at the corpse (or the chest) while its loot window is open (sim/loot-window.ts). */
@@ -95,7 +96,7 @@ export interface QuestPlan {
 }
 
 /** What a walk is for (the balance report's kinds): to a quest giver's hub, to an objective, to hand in, between ordinary steps, home, the ghost's run. */
-export const WALK_KINDS = ['giver', 'objective', 'handin', 'fight', 'home', 'ghost', 'trip'] as const;
+export const WALK_KINDS = ['giver', 'objective', 'handin', 'fight', 'home', 'ghost'] as const;
 export type WalkKind = (typeof WALK_KINDS)[number];
 
 /**
@@ -117,46 +118,12 @@ export interface WalkLeg {
   /** The monster an ordinary fight's walk leads to: the pull draws this one (fight.ts packRoll). */
   mob?: MobDef;
   /** What the walk's end does instead of starting the step: hand in what is ready where the group arrived, or restock at the vendor. */
-  then?: 'handin' | 'vendor' | 'errand';
-  /** A `trip` leg: the round trip to an errand in another zone or a capital (sim/zone/errand.ts), priced at planning. */
-  trip?: TripInfo;
+  then?: 'handin' | 'vendor';
   /** The vendor's name (a `vendor` leg). */
   vendor?: string;
   done?: true;
 }
 
-/** A trip to the errands of one destination (another zone, or a capital's continent): `key` groups them, `at` is the spot walked to, `ms` the whole round trip at planning. */
-export interface TripInfo {
-  key: string;
-  zone?: string;
-  map?: number;
-  name: string;
-  npc: string;
-  at: [number, number];
-  ms: number;
-  hands: number;
-  offers: number;
-  /** The boats and zeppelins the trip rides (a trip that changes continent), in the order of the trip, each with its start counted from the start of the leg (#306). */
-  rides?: TripRide[];
-  /** The yards swum on the far walk from the destination zone's flight master to the NPC, both ways (the tally's: the walk's own route is not kept), and the zone it is in. */
-  far?: { zone: string; waterYd: number };
-}
-
-/**
- * One ride of a trip on one of Classic's transports (#306, #307), every time in ms from the leg's start: the hero reaches the dock at `at - wait`, the transport stands there
- * from `dockAt` (its arrival; the hero's own when it was docked already), it leaves at `at` and the crossing lasts `ms` (the world's `rideMs`). `dock` is the far dock's name,
- * `from` the one boarded at (Classic's, English).
- */
-export interface TripRide {
-  at: number;
-  ms: number;
-  kind: 'ship' | 'zeppelin';
-  dock: string;
-  from: string;
-  transport: string;
-  wait: number;
-  dockAt: number;
-}
 
 export interface OutingNode {
   kind: NodeKind;
@@ -399,12 +366,12 @@ export interface ZoneState {
    * emissaryNews; the stables', mount.ts stablesNews; the goods vendor's, bags.ts bagsNews): the window opened for each once.
    */
   registrar: string[];
-  /** The errands of the trip just made (its quests are handed in and offered here), else null. Runtime, never saved. */
-  errand: (TripInfo & { offered: QuestDef[] }) | null;
-  /** The destinations (`TripInfo.key`) already visited this outing. Runtime, emptied by `newOuting`. */
-  tripped: string[];
   /** This night's shop has been (or the restock done, when the window is off). */
   shopDone: boolean;
+  /** The planner is due (`plan.ts`): set at a decision point (a new outing, a hand-in, a level, an outing's end), cleared by the question. Runtime, never saved. */
+  decide: boolean;
+  /** The planner's last answer (the trace reads it). Runtime, never saved. */
+  lastPlan: WorkPlan | null;
   /** Copper spent on food and drink this session (and on potions: the merchant's). */
   spent: number;
   /** Copper spent on bags this session (the vendor's: bags.ts purchase, by hand or by the night's rule). */

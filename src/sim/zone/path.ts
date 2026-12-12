@@ -61,7 +61,7 @@ export interface Route {
 export const routeMs = (r: Route, k: number): number => ((r.landYd / (RUN * k)) * 1000) + (r.waterYd / SWIM) * 1000 + r.rideMs;
 
 /** The time of a leg: its route's, else its straight yards at the run speed. */
-export const legMs = (leg: WalkLeg, k: number): number => leg.trip ? leg.trip.ms : leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k;
+export const legMs = (leg: WalkLeg, k: number): number => leg.route ? routeMs(leg.route, k) : ((leg.yd / RUN) * 1000) / k;
 
 /** The time of one stretch at the pace of `k` (the same arithmetic as `routeMs`). */
 export const segMs = (s: RouteSeg, k: number): number => (s.kind === 'land' ? ((s.yd / (RUN * k)) * 1000) : s.kind === 'water' ? (s.yd / SWIM) * 1000 : s.ms);

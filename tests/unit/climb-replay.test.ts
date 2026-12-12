@@ -37,6 +37,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-12 on the planner (issue #339 step 3: one function, `bestWork`, says which zone the hero works in; the quests' round trips and the zone-change rule are gone, a zone is finished before it is left), the old record being: 20cd809410af2d7a5f3b83687daeeb2708cbb8a7.
     // Re-recorded on 2026-12-12 on the zone change as a played route (issue #339 step 2: real flights between the masters the hero knows, the fare paid, boats with their wait, discovery on landing), the old record being: a18ad03b31474e26187e403bd4e5e568530db4ad.
     // Re-recorded on 2026-12-09 on the quest trips caught up with main (issue #298 on top of the one-death rule and the swim and lift walks), the old record being: e118e2d2476d534a04faf33602d764e671496b90.
     // Re-recorded on 2026-12-09 on the one-death rule (issue #281: a quest that kills the hero is given up at once and comes back two levels on), the old record being: b2bb94b04bb1fa0b36f1d6b02ed361a69685952e.
@@ -49,7 +50,7 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('20cd809410af2d7a5f3b83687daeeb2708cbb8a7');
+    expect(hash(g)).toBe('1e4892b5931c3934dabfe7105cf0d6c7d3e61166');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {

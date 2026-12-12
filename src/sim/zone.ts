@@ -30,6 +30,8 @@ export { townErrands, closeShop } from './zone/inn.ts';
 export { walkSkipped, eatBlock, eatRefusal, eatByHand } from './zone/cast.ts';
 export { corpseLoot, coinShare } from './zone/loot.ts';
 export { foreseeStranger, startEvent, eventEnd } from './zone/events.ts';
+export { bestWork, planWork, questWorkMs, type Candidate, type WorkPlan } from './zone/plan.ts';
+export { offersAt, enderHere, giverHere } from './zone/where.ts';
 export { travelTo, setAutoTravel, poor, useHearth, goTown, hearthBlocked, homeFull, homeWorn } from './zone/travel.ts';
 export { zoneLeave, partnerQuest, acceptInvite, declineInvite, recruitOffer, dismissOffer } from './zone/invite.ts';
 export { startMourn, releaseSpirit, mourning } from './zone/mourn.ts';

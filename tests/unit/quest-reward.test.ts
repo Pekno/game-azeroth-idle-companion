@@ -230,13 +230,16 @@ describe('the reward of a quest done', () => {
     run(g, () => g.zone.task !== null);
     const die = () => {
       run(g, () => g.zone.phase === 'fight');
-      // (The fight's unit holds the life now: the Mate's percent is written from it every tick.)
-      g.zone.fight!.combat.units.get('hero')!.hp = 1;
-      run(g, () => g.zone.phase === 'dead');
+      // (The fight's unit holds the life now: the Mate's percent is written from it every tick; the hero is kept at one life each tick, a level-25 mage kills a grey monster before it lands a blow.)
+      run(g, () => {
+        const u = g.zone.fight?.combat.units.get('hero');
+        if (u && u.hp > 1) u.hp = 1;
+        return g.zone.phase === 'dead';
+      });
     };
     die();
     run(g, () => g.zone.phase !== 'dead');
-    die();
+    // (The first death gave the quest up, `quest.maxDeaths`: the second is on the next fight's step.)
     expect(g.zone.task).toBeNull();
     expect(g.zone.track[1].failed).toBe(true);
     run(g, () => g.zone.outing === 2);

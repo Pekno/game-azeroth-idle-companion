@@ -41,3 +41,26 @@ Per ten levels, zone changes a seed played as routes (mean of 8 seeds):
 | 51-60 | 26.5 | 347.4 | 40.1 | 195.6 | 19.4 | 51.0 | 66.6 | 58,310 | 0.0 |
 
 The climb is 12 % slower (+30 h): about 19 h of route time in all by level 60 and fares (the 41-60 hero pays 40-58 silver a bracket), the rest the slower quests per hour (the 31-60 bands read 2.0-2.1 quests an hour against 2.4). Information for step 3: one seed hit the 300 h cap at 59.
+
+### Step 3: the planner (#339)
+
+Decisions:
+- One planner, `bestWork(g)`: for each zone he can fight in, the XP of the hand-ins whose ender stands there, of the held quests worked there and of the offers a giver there makes, over the trip (`tripTo`, 0 where he stands) plus a work estimate. He stays while the work here holds, leaves only for a zone that pays 25 % more an hour, and goes to `suggestZone` when there is no work anywhere. The quests' round trips (`errand.ts`, the `trip` leg, `travel-memo.ts`) and the old zone-change rule are gone.
+- `fightable` is the level band and not having died out of the zone; the doll is not tested (a hero's gear sits at 0.4-0.65 of a green doll at 20-30 and he plays there at 1-2 deaths an hour; the first version tested it and held a level-22 hero in the Barrens for hours with seven quests he could not deliver).
+- Town hand-ins: in a zone he cannot fight in a hand-in counts when the ender stands within `walk.trip.capitalYd` (250 yd) of the flight master he lands at; nothing else of that zone counts.
+- A hero who keeps dying does not loop: `death.outingMax` (3 deaths in an outing) sends him home and loses the zone for 2 levels; `outing.dryMax` (3 outings in a row in a zone with no XP) does the same.
+- A landing clears the decision (he came for the work there); asked on the quay the planner priced the two zones from different places and traded him back and forth (1,785 zone changes in one seed).
+- `skulled` is judged from the quest's own zone, and a delivery whose ender is in another zone is met as it is taken (a trace: 22 hours in Alterac with a delivery for Dun Morogh counted as two minutes of work).
+- Estimate: `workK` 1.4 / 2.5 / 2.1 (levels 1-10 / 11-20 / 21+); measured played over estimated is 1.0, 1.0-1.4, 1.2-1.4 per bracket, a seed within about 30 % of its bracket's.
+
+Measured (the climb block, 8 seeds, three runs of step 3 against main v0.196.1 = 247.7 h, level 60 on every seed):
+- run 1 (before the dry-outing guard and the quest-zone `skulled`): level 38.6 (27-49) at 181 h, 7 seeds stuck (27 / 30 / 44).
+- run 2 (guards in): level 53.6 (46-59) at the 300 h cap, none stuck; traces of the slow seeds show 22-48 h of `stay` with a delivery held for another zone (fixed above).
+- run 3 (final): level 58.1 (53-60), 295.8 h mean (285-300 h), 0 stuck. Quests an hour by bracket 6.9 / 4.3 / 3.2 / 1.9 / 1.4 / 1.8 against main's 7.4 / 4.5 / 3.2 / 2.4 / 2.4 / 2.4; deaths an hour 1.6 / 1.5 / 1.2 / 1.4 / 1.1 / 0.5 against 1.6 / 3.4 / 1.2 / 1.8 / 1.5 / 1.1.
+- Zone changes a seed per bracket (11-20 ... 51-60): 32 / 51 / 70 / 82 / 91; flights 29 / 58 / 82 / 102 / 116, boats 13 / 18 / 27 / 37 / 43, decisions 168 / 248 / 400 / 482 / 364, idle hours 0.5 / 0.3 / 0.8 / 0.6 / 1.0. Against a guides' yardstick (about 15-18 flights per ten levels, 17-18 boats, 3-4 steps a flight) the loop flies four to six times as often from 21 on.
+- Where the hours go (a trace, seed 1, to 200 h): walking between steps 41 %, fights 21 %, flights and boats 17 % (7 % in the early traces), the inn 8 %, rest 4 %, dead 4 %.
+
+The 150-200 h target is not reached: the loop is 19 % slower than main, not faster.
+
+## Open
+- The late brackets (31-60) run at 1.4-1.9 quests an hour against main's 2.4, with 70-90 zone changes a bracket: the planner still moves him for quests worth little (a grey offer in a low zone scores high because its work is estimated at two minutes). Next: price a hand-in and an offer by the XP the level would pay now (a grey quest's XP is small), cap the zone changes of a bracket, and make the walk between steps (41 % of the time) shorter, which is the loop's biggest sink and not the planner's.

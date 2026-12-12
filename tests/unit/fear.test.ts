@@ -275,6 +275,8 @@ describe('a feared monster never runs forever', () => {
     const stuck: string[] = [];
     let fears = 0;
     const check = (c: Fight): void => {
+      // (a wipe ends the fight with the foes' fear still running: the check is for a fight that ends otherwise)
+      if (c.over === 'wipe') return;
       for (const u of [...c.party, ...c.foes]) if (u.alive && (u.fleeUntil ?? 0) > c.now) stuck.push(`${u.id}@${c.now} until ${u.fleeUntil} from ${u.fleeFrom} fled ${u.fled} alive ${u.alive} over ${c.over} fear ${u.auras.length}`);
     };
     for (let t = 0; t < ms; t += 500) {

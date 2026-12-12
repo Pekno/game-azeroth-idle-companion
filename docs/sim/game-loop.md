@@ -32,6 +32,7 @@ Part of the simulation's docs (docs/sim.md).
     Active loot rolls
   - `loot`
     The loot window open (`LootPile`, `sim/loot-window.ts`: its `rows`, coins and items, its `t` out of `dur`), at a corpse, a road chest or a dungeon's pack or boss; null otherwise
+- **Where the zone loop works** (`ZoneState.decide`, `ZoneState.lastPlan`): with « Voyager quand la zone devient trop facile » on, `autoTravel` asks the planner (`zone/plan.ts`, `docs/sim/plan.md`) only when `decide` is set (a new outing, a hand-in, a level, a giver with nothing to do, the outing's end; not on landing), once, and sends the hero to the zone it names. The plan is kept in `lastPlan` for the trace. The planner reads the log and the content and draws no stream.
 - **Time:** `advance(ms)` runs fixed `CONFIG.tickMs` (20 ms) ticks of game time; the UI passes real dt × speed (×1 or ×2, the game's top speed; the debug hook takes any).
   Delays use `game.after(ms, fn)` (game time), never `setTimeout`.
 - **Randomness:** only `Rng` (mulberry32).

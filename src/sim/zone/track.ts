@@ -1,6 +1,7 @@
 import type { Game } from '../game.ts';
 import { noRewards, type NodeKind, type OutingNode, type ZoneState } from './types.ts';
 import { planQuest } from './quests.ts';
+import { enderHere, listedZone, offersAt } from './where.ts';
 import { logStale } from './log.ts';
 import { encounterWeight, rareMobs } from './mobs.ts';
 import { PROFESSIONS, type ZoneDef } from '../../content/types.ts';
@@ -8,7 +9,8 @@ import { CONFIG } from '../config.ts';
 import { gatherNodes } from '../professions.ts';
 import { roadReady } from '../guild.ts';
 import { pvpChance, rollPvp, territory } from '../pvp.ts';
-import { bandMid, underGeared } from '../levels.ts';
+import { bandMid } from '../levels.ts';
+import { fightable, geared as gearedFor, startOuting } from './danger.ts';
 import { questEntry, questsReady } from '../quests.ts';
 import { homeSpot, realWalks, standAt } from './walk.ts';
 import { companionMate, meMate } from '../members.ts';
@@ -26,7 +28,6 @@ const Z = CONFIG.zone;
  */
 export function suggestZone(g: Game, level: number = g.player.level): ZoneDef {
   const L = level;
-  const gs = g.gearScore();
   const zones = g.content.zones;
   // Each zone's count once a call, not once per comparison of the sorts (the balance climb's cost, issue #170).
   const counts = new Map<string, number>();
@@ -38,7 +39,7 @@ export function suggestZone(g: Game, level: number = g.player.level): ZoneDef {
   // The other faction's territory comes last (PvP steps are frequent there): after the own and the contested zones, the order is unchanged.
   const enemy = (z: ZoneDef) => (territory(g, z) === 'enemy' ? 1 : 0);
   const fit = zones.filter((z) => z.minLevel <= L && L <= z.maxLevel).sort((a, b) => enemy(a) - enemy(b) || left(b) - left(a) || a.maxLevel - b.maxLevel);
-  const geared = fit.filter((z) => !underGeared(gs, z));
+  const geared = fit.filter((z) => fightable(g, z, L) && gearedFor(g, z));
   // (A geared zone that is dry, as the grey and the put-off quests leave it, is not a place to stay while another zone of the hero's band has quests: the easier ground among those, 2026-12-06. When their gear reaches none, the easiest zone stays the pick, quests or not.)
   if (geared.length && !left(geared[0])) {
     const busy = fit.filter((z) => left(z) > 0).sort((a, b) => enemy(a) - enemy(b) || bandMid(a) - bandMid(b) || left(b) - left(a));
@@ -64,12 +65,12 @@ export function rollNodes(g: Game, at: number, len: number, exclude: readonly nu
   const nodes: OutingNode[] = Array.from({ length: len }, () => ({ kind: 'fight' as NodeKind }));
   // The zone's quests not done yet and open to the hero, once each: none, no giver (the steps stay fights). A quest put off
   // (no room in the bag, or a skull: takeBlock) isn't offered again until the hero can take it (questsReady), as it says.
-  const left = questsReady(g, zd).filter((q) => !exclude.includes(questEntry(q)));
+  const left = offersAt(g, zd).filter((q) => !exclude.includes(questEntry(q)));
   const quests = Math.max(1, Math.floor(len / T.questEvery));
   const part = Math.floor((len - 1) / quests);
   for (let q = 0; q < Math.min(quests, left.length) && part >= 2; q++) {
     const i = 1 + q * part + r.int(part - 1);
-    const plan = planQuest(g, left[q]);
+    const plan = planQuest(g, left[q], listedZone(g, left[q]) ?? zd);
     nodes[i] = { kind: 'quest', plan };
     nodes[i + 1] = { kind: 'objective', plan };
   }
@@ -177,16 +178,18 @@ export function newOuting(g: Game): void {
   z.task = null;
   z.event = null;
   z.hearth = false;
+  startOuting(g);
   z.rezzed = false;
   z.shiftFor = -1;
   z.leg = null;
-  z.errand = null;
-  z.tripped = [];
+  z.decide = true;
   // The night's over, or a flight landed: the group stands at its inn (or flight master) to set off, the nearest one to where it slept.
   if (realWalks(g)) standAt(g, homeSpot(g, z.atZone === g.player.zone ? z.at : null).at);
   // The quests of a zone the hero outgrew leave the log (the zone they arrive in is already theirs: landing).
   logStale(g);
   z.track = rollTrack(g);
+  // A zone he cannot fight in (the planner sent him for the hand-ins of its Town, plan.ts): one giver's step, no pull. The hand-ins are made there, then he goes home and the planner sends him on.
+  if (!fightable(g, g.zoneDef()) && z.log.some((t) => t.done && enderHere(g, t.plan.def, t.zone))) z.track = [{ kind: 'quest' }];
   g.touch('tracker');
 }
 
@@ -227,12 +230,12 @@ export function createZone(g: Game): ZoneState {
     shop: null,
     townAsk: null,
     shopDone: false,
+    decide: true,
+    lastPlan: null,
     spent: 0,
     bagsSpent: 0,
     repaired: 0,
     registrar: [],
-    errand: null,
-    tripped: [],
   };
 }
 

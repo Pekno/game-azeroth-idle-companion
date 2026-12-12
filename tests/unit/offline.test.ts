@@ -24,7 +24,7 @@ import { outingSave } from '../../src/sim/resume.ts';
 import { xpToLevel } from '../../src/sim/scale.ts';
 import { statOf } from '../../src/sim/stats.ts';
 import type { ClassId, GuildMember, Item, Quality, Role } from '../../src/sim/types.ts';
-import { questEntry, questOfEntry } from '../../src/sim/quests.ts';
+import { questEntry, questOfEntry, questZone } from '../../src/sim/quests.ts';
 
 
 /*
@@ -241,7 +241,7 @@ describe('what runs in absence', () => {
     while (!done) {
       done = playCatchUp(run, 60_000);
       const L = g.player.level;
-      for (const n of g.zone.track) if (n.plan) expect(questOpensAt(questOfEntry(zd, n.plan.quest)!), n.plan.name).toBeLessThanOrEqual(L);
+      for (const n of g.zone.track) if (n.plan) expect(questOpensAt(questOfEntry(questZone(g.content, n.plan.quest) ?? zd, n.plan.quest)!), n.plan.name).toBeLessThanOrEqual(L);
       for (const it of Object.values(g.player.equipment)) if (it) expect(it.req ?? 0, it.name).toBeLessThanOrEqual(L);
     }
     endCatchUp(run);
@@ -414,11 +414,12 @@ describe('a zone grey to the hero (#97)', () => {
     expect(r.grey.ms).toBe(r.played);
   }, 60_000);
 
-  it('auto-travel on: the hero flies off at once, so the grey time is the minutes before the trip', () => {
+  it('auto-travel on: the hero sets off within minutes, so the grey time is the minutes before the trip and the trip', () => {
     const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: true } } });
     const r = catchUp(g, H)!;
     expect(r.zone.to).not.toBe('zone:12');
-    expect(r.grey.ms).toBeLessThan(10 * 60_000);
+    // (The minutes before the trip and the trip itself, played for real since #339 step 3: the hero is in Elwynn until he lands, 26 minutes by the road to Ashenvale.)
+    expect(r.grey.ms).toBeLessThan(45 * 60_000);
   }, 60_000);
 
   it('a zone of the hero’s level is not grey: nothing in the report', () => {

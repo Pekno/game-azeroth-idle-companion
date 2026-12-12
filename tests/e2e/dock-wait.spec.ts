@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixture.ts';
 
 /*
- * The wait at the dock and the crossing on the road scene (issue #307). A trip leg with one ride of a ship or a zeppelin is put on the hero through `window.__ga` (the leg's
+ * The wait at the dock and the crossing on the road scene (issue #307). A zone change whose route is a wait at the pier then the ride of a ship or a zeppelin is put on the hero through `window.__ga` (the route's
  * own times: the sim's `heroDock` reads them): at the pier's end with the transport away (the sea under a ship's pier, nothing in sight), the transport coming in, docked with
  * the group aboard, and under way with the scenery sliding by (over water for the ship, in the sky for the zeppelin). The outing bar says the wait with its countdown, then the
  * crossing with its time left. Looked at in `dock-<kind>-<state>-<w>.png` (the whole scene and a crop of the group).
@@ -12,8 +12,8 @@ test.use({ deviceScaleFactor: 2 });
 
 type Kind = 'ship' | 'zeppelin';
 const DOCK = { ship: 'Auberdine', zeppelin: 'Undercity' } as const;
-/** The leg's own times, ms from its start: 60 s of wait (the transport docks 20 s before it leaves), a 90 s crossing, a long trip around them. */
-const RIDE = { wait: 60_000, stop: 20_000, ms: 90_000, from: 5_000 };
+/** The route's own times, ms from the flight's start: 60 s of wait (the transport docks 20 s before it leaves), a 90 s crossing. */
+const RIDE = { wait: 60_000, stop: 20_000, ms: 90_000, from: 0 };
 
 async function toWalk(page: Page): Promise<void> {
   await page.evaluate(() => (window as any).__ga.setSpeed(8));
@@ -30,16 +30,21 @@ async function onTrip(page: Page, kind: Kind, t: number): Promise<void> {
   await page.evaluate(([kind, dock, r, t]) => {
     const g = (window as any).__ga.game;
     const z = g.zone;
-    const at = r.from + r.wait;
-    z.leg = {
-      kind: 'trip', from: z.at, to: z.at, yd: 100, step: z.outing, then: 'errand',
-      trip: {
-        key: 'map:0', name: 'Eastern Kingdoms', npc: 'Test', at: z.at, ms: 1_000_000, hands: 1, offers: 0,
-        rides: [{ at, ms: r.ms, kind, dock, from: 'Test dock', transport: 'transport:test', wait: r.wait, dockAt: at - r.stop }],
+    // A zone change on the sea (#339 step 2): the saved route's legs, the wait at the pier then the crossing, at the flight's own mark (the hearthstone's cast, then the Town's street).
+    const mark = 2500 + 3500;
+    z.travel = {
+      to: g.content.zones.find((q: any) => q.id !== g.player.zone).id,
+      route: {
+        ms: r.wait + r.ms, fare: 0, paid: true,
+        legs: [
+          { kind: 'wait', ms: r.wait, from: 'Test dock', to: dock, by: kind, transport: 'transport:test', dockAt: r.wait - r.stop },
+          { kind: 'ride', ms: r.ms, from: 'Test dock', to: dock, by: kind, transport: 'transport:test' },
+        ],
       },
     };
-    z.phase = 'wait';
-    z.t = t;
+    z.walk = 0;
+    z.phase = 'travel';
+    z.t = mark + t;
     g.touch('tracker');
   }, [kind, DOCK[kind], RIDE, t] as const);
 }
@@ -76,8 +81,8 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       expect(away.v).toBeLessThan(1e-3);
       expect(away.deck).toBe(0);
       expect(away.sea).toBe(kind === 'ship' ? 1 : 0);
-      await expect(page.locator('#trip .tcm')).toContainText(`En attente du ${word} pour ${DOCK[kind]}`);
-      await expect(page.locator('#trip .tcm')).toContainText(/\d+ s|\d+ min \d\d s/);
+      await expect(page.locator('body')).toContainText(new RegExp(`Au quai de .*${word} pour ${DOCK[kind]} dans`));
+      await expect(page.locator('body')).toContainText(/\(\d+ s\)|\d+ min \d\d s|dans \d+ s/);
       await shot('wait');
       // Coming in: the transport slides in from the right.
       await onTrip(page, kind, start + RIDE.wait - RIDE.stop - 2500);
@@ -90,7 +95,7 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       expect(docked.phase).toBe('docked');
       expect(docked.deck).toBe(1);
       expect(docked.v).toBeLessThan(1e-3);
-      await expect(page.locator('#trip .tcm')).toContainText(`En attente du ${word} pour ${DOCK[kind]}`);
+      await expect(page.locator('body')).toContainText(new RegExp(`Au quai de .*${word} pour ${DOCK[kind]} dans`));
       await shot('docked');
       // Under way: the scenery slides by under the standing group, the bar says the crossing with its time left.
       await onTrip(page, kind, start + RIDE.wait + 30_000);
@@ -100,8 +105,8 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       expect(sail.deck).toBe(1);
       expect(sail.sea).toBe(kind === 'ship' ? 1 : 0);
       expect(sail.v).toBeGreaterThan(0);
-      await expect(page.locator('#trip .tcm')).toContainText(`En ${kind === 'ship' ? 'bateau' : 'zeppelin'} vers ${DOCK[kind]}`);
-      await expect(page.locator('#trip .tcm')).toContainText(/\d+ s|\d+ min \d\d s/);
+      await expect(page.locator('body')).toContainText(new RegExp(`En ${kind === 'ship' ? 'bateau' : 'zeppelin'} : .*→ ${DOCK[kind]}`));
+      await expect(page.locator('body')).toContainText(/\(\d+ s\)|\d+ min \d\d s|dans \d+ s/);
       await shot('sailing');
       // Off it: the transport goes and the group is on the ground again.
       await onTrip(page, kind, start + RIDE.wait + RIDE.ms + 1000);

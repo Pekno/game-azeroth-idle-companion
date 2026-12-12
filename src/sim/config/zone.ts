@@ -8,6 +8,8 @@ export const zone = {
    * of it for the rest); fights fill the rest.
    */
   outing: { nodes: 10, min: 5, max: 30, step: 5, questEvery: 5, per: 10, chest: 0.6, adventurer: 0.8,
+    /** The outings in a row, in one zone, that gain no experience at all after which the zone is lost to the planner like one he died out of (#339 step 3, danger.ts `startOuting`): a stall, three outings are about ten minutes of play. */
+    dryMax: 3,
     /**
      * Resource nodes (Mining, Herbalism: sim/professions.ts) come from the zone's own numbers. For everyone, as scenery, a free
      * fight is a node at the zone's real share of nodes among what stands there (zone.ts nodeShare: no constant). A gatherer
@@ -135,8 +137,11 @@ export const zone = {
    * for the ghost run and the rez. Without a healer, the group waits for the ghost run.
    * `lieMs` is how long the hero lies dead before the « Libérer l'esprit » popup; `releaseMs` is its countdown in game time (Classic's
    * 6 min, shortened for an idle pace: a departure); `recapMax` is the number of hits the death recap keeps.
+   * `outingMax` (#339 step 3): the deaths of one outing after which the group stops it (the hearthstone's trip home, as a player gives up a bad evening) and the zone is lost to the planner until the hero has gained
+   * `quest.backLevels` levels (the same two as a quest given up, #281): a hero who dies again and again on the same ground has no fight a rule of the loop could price, and without this the loop itself would hold
+   * him there for as long as the planner said « stay » (a trace of the first planner: 24 hours of fight, rest, dead in Silverpine).
    */
-  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10 },
+  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a
@@ -166,6 +171,20 @@ export const zone = {
    *   a full bag, worn gear); `vendor+hearth`: the same, but the hearthstone takes the hero to its inn when it is off cooldown and the trip would be to the vendor.
    */
   walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth', swimYps: 4.72, trip: { capitalYd: 250, dockReachYd: 30 }, path: { snapYd: 25, cacheMax: 4096 } },
+  /**
+   * The planner (#339 step 3, `sim/zone/plan.ts`): where the hero's work is. For each zone the quests waiting there are worth their XP and cost their time; the hero goes where the XP an hour is highest,
+   * the way there included (`tripTo`). The work is estimated, not played: `killMs` the time of a kill or of one drop's chance in a fight that pays a quest, all the road's overhead in (the rests,
+   * the walks between pulls, the supplies: measured against the climb's own time a quest, `docs/sim/plan.md`), `gatherMs`, `useMs`, `exploreMs` and `escortMs` the other lines'; `questMs` the quest's own
+   * frames (the giver's walk, the offer, the ender's, the walk to it) and `turnMs` a hand-in at a giver already there. `carryK` (0.5): a quest taken in one zone and worked in another is worth half its XP at the giver
+   * (it must still be worked, and handed in: the other half is the work's). `margin` (0.25): the hero leaves a zone that still has work only for one that pays 25 % more an hour, so two near-equal zones never trade him
+   * back and forth (the trip is in the cost already; the margin is what noise and the estimate's error cannot beat). `minWorth` (share of a level's XP, 0.5 %): a zone whose whole work is under this is no work
+   * (the hero is sent where the level's own zone is, `suggestZone`, to grind and find offers). `workK` (level, factor): the lines' time above is the time of a kill or a drop in a fight; the quest takes the hero
+   * `workK` times that all in, the walks between pulls (45 % of the climb's time), the meals, the loot, the supplies. Measured on eight seeds of the climb (`tools/zone-trace.ts`: the hours of a bracket, less its flights, over the quests
+   * handed in, against the estimates): 1.4 times at levels 1 to 10, 2.3 to 2.6 at 11 to 20, 1.8 to 2.5 at 21 to 30 (three runs of the planner, which moves the zones a quest is worked in); a seed's own ratio is within ±30 % of its bracket's. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`): there is no work to be done where he dies. A zone he cannot fight in
+   * counts for the hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
+   */
+  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, carryK: 0.5, margin: 0.25, minWorth: 0.005,
+    workK: [[1, 1.4], [11, 2.5], [21, 2.1]] as ReadonlyArray<readonly [from: number, k: number]> },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },
   /**

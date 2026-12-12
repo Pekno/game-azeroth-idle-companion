@@ -16,6 +16,7 @@ This layer's detail is a folder of topic pages (docs/sim/); read the page of the
 - `docs/sim/outing.md`: the outing track, PvP on the road, distance, healing potions, meals, the cast phase, utilities in the rest.
 - `docs/sim/quests.md`: quests are the hero's own, done by quest entry (v120, v121).
 - `docs/sim/travel-and-town.md`: flight from the Town, the hearthstone, the way home, the Town and its inn.
+- `docs/sim/plan.md`: the planner (`bestWork`): where the hero's work is, worth over cost, a zone finished before it is left, where he can fight, the Town's hand-ins, the work estimate and its error, the trace.
 - `docs/sim/flights.md`: the flight paths, the price of any trip (`tripTo`) and the zone change played as a route: discovery, fares, boats, the ground between zones.
 - `docs/sim/gear.md`: the other players' gear, saved tracked members, and gear as the progression.
 - `docs/sim/loot-and-wear.md`: loot rolls and patience, reputation, durability and the Forge.
