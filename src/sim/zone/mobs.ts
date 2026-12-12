@@ -96,8 +96,7 @@ export function rareMobs(zone: ZoneDef, hero: number, up?: Pick<Player, 'rareBac
  * those of them the zone holds and that are up now (a rare killed is away for its respawn: sim/rares.ts), a hidden creature never.
  * Empty: nothing to pull, the objective waits (noTarget).
  */
-export function questTargets(g: Game, t: ZoneTask): MobDef[] {
-  const zd = g.zoneDef();
+export function questTargets(g: Game, t: ZoneTask, zd: ZoneDef = g.zoneDef()): MobDef[] {
   const ids = new Set<string>();
   t.plan.goals.forEach((goal, i) => {
     if (lineMet(g, t, i)) return;

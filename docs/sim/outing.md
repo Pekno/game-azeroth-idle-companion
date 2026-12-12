@@ -199,3 +199,46 @@ The walks of #285 are no longer the straight line: where the content has a walk 
 - **The tally** (the balance report's, not saved): each walk kind adds its path yards, the straight line between its ends and the yards swum, and each zone its own path yards and swum yards (`WalkTally.zones`, a vendor trip once; the ghost's run is not in it); the climb block reports `walk.pathRatio` (yards walked over the straight lines), `walk.swum` and `walk.swum.zone.<zone>` (the yards swum in each zone that had any, by bracket: where the water is crossed, to judge its cost, which stays the ratio of the two speeds, 1.48, until these are read: the owner, #302) by bracket.
 - **What the UI reads** (all read-only, `sim/zone.ts`): `heroRide(g)` the lift the hero rides (`p`, `ms`, `down`) and `heroRideAhead(g)` the time before an ascent's ride (`lead`, `ms`) on the land stretch before it, for the scene's landing (#323); `legRoute(g)` the route of the walk under way or the last one (`pts`, `segs`; null with none), `ghostRoute(g)` the ghost's way (`{ yd, route }`), `routeBetween`, `routeAt`, `routeMs`; `routeCut(route, ms, k)` (the stretch a walker is on and its place), `heroSeg(g)` (`land`, `water`, `ride` under the hero now, null with no route under way; `LegLeft.seg` says it for the legs, the ghost's run and the way home on foot), `heroRide(g)` (#301: the lift the hero is riding, `{ p, down }`, null off a ride or on a `hand` or `auto` link: `rideOf` finds the grid's link between the stretch's ends, a lift's stored top platform first so that `a` to `b` goes down; `routeCut` also gives `f`, the share of the stretch), with `heroNow(g)`, `legProgress(g)` and `g.zone.leg` as before (`from` and `to` stay the walk's ends: the maps draw the polyline between them).
 
+
+## Where a quest's steps stand (issue #339, step 1)
+
+A quest is listed under one zone (`questZone`: the zone whose list holds it) but its steps stand where the dump says: the giver, each goal and the ender each have their own places, in the listed zone, in another one, or outside every zone (a capital's street, a city of the other continent). `src/sim/zone/places.ts` reads them and does nothing else (a data layer: no stream, no state, no behaviour; the loop still plays a quest in its listed zone as before, and `tests/unit/climb-replay.test.ts` keeps its hash). The rework of #339 (one-way travel, a planner that prices real travel time) reads this layer.
+
+- **`questPlaces(content, def)`** gives a `QuestPlaces`: the `giver`, the `goals` (one per line, in order) and the `ender`, each a `StepPlaces` `{ role, kind, goal?, status, at }`. `at` is a list of `PlaceAt { zone, map, spots }`: `zone` the world's zone or `null` for a place outside every zone (the content's `Place.map`), `map` the continent (the zone's own `extent.map`, or the capital's), `spots` the dump's. A `Place` with no zone is the quest's own and is made explicit (`resolvePlaces`).
+- **`status`** is how the content answers: `placed` (spots, never empty), `unplaced` (the step has a place in the game, the dump gives none: a giver with no spawn, a kill with no spawn point, an escort; the loop plays it where the hero stands, as `taskSpots` does), `free` (no place by nature: a `bring` line, the items the quest gave are in the bag, and a `standing` line). Nothing is guessed.
+- **`kind`** says what stands there: the giver is a creature (`giver`), a game object (`giver-object`: a wanted poster, a book), an item that drops (`giver-drop`: the places it drops) or an escortee (`giver-escort`); the goals are `kill`, `drop` (a loot line), `object` (a gather line), `use`, `explore`, `escort`, `bring`, `standing`; then `ender`.
+- **`nextStepPlaces(g, quest)`**: a def not in the log is its giver; a task of the log in progress is its lines not met yet (`lineMet`: a `bring` and a `standing` line are met); a task ready (`done`) or with every line met (a delivery) is its ender. **`zonesOf(steps)`**, **`mapsOf(steps)`**, **`spotsIn(steps, zone)`** read a list of steps; **`reachOf(content, step, listedZone)`** says where a step stands against the quest's listed zone (`listed`, `otherZone` of the same continent, `otherZoneMap`, `capital` outside every zone on the listed zone's continent, `capitalMap`, `unplaced`, `free`).
+- **The loop's own readers are generalised, not replaced**: `placeSpots` and `remotePlace` (`walk.ts`) take the zone the spots are read for (`zone`, the hero's by default, so every caller reads what it did), `questTargets` (`mobs.ts`) takes the zone def whose monsters it reads (the hero's zone's by default), and `planQuest` already took one. A unit test (`tests/unit/quest-places.test.ts`) plays `placeSpots(g, raw, own, z)` and `remotePlace` against the layer for every step of every quest of the world and every zone each names: the same spots.
+
+**What the world holds** (`node tools/quest-places.ts [alliance|horde]`; the unit test pins the totals, a quest of no side counts for both). The steps of the quests of each side, by where they stand against the zone that lists the quest:
+
+| Alliance, 1,129 quests | listed | other zone | other continent's zone | capital, same continent | capital, other | unplaced | free |
+|---|---|---|---|---|---|---|---|
+| giver (creature) | 838 | 95 | 23 | 0 | 0 | 34 | |
+| giver (object) | 99 | 9 | 1 | 0 | 0 | 0 | |
+| giver (item that drops) | 29 | 1 | 0 | 0 | 0 | 0 | |
+| kill | 254 | 0 | 0 | 0 | 0 | 3 | |
+| drop (loot) | 383 | 0 | 0 | 0 | 0 | 9 | |
+| object (gather) | 111 | 0 | 0 | 0 | 0 | 0 | |
+| use | 20 | 0 | 0 | 0 | 0 | 1 | |
+| explore | 16 | 1 | 0 | 0 | 0 | 0 | |
+| escort | 19 | 0 | 0 | 0 | 0 | 3 | |
+| bring, standing | | | | | | | 354, 6 |
+| ender | 915 | 159 | 47 | 0 | 0 | 8 | |
+
+| Horde, 995 quests | listed | other zone | other continent's zone | capital, same continent | capital, other | unplaced | free |
+|---|---|---|---|---|---|---|---|
+| giver (creature) | 764 | 66 | 19 | 5 | 1 | 29 | |
+| giver (object) | 64 | 5 | 2 | 0 | 0 | 0 | |
+| giver (item that drops) | 40 | 0 | 0 | 0 | 0 | 0 | |
+| kill | 275 | 0 | 0 | 0 | 0 | 7 | |
+| drop (loot) | 428 | 0 | 0 | 0 | 0 | 16 | |
+| object (gather) | 97 | 0 | 0 | 0 | 0 | 0 | |
+| use | 29 | 0 | 0 | 0 | 0 | 1 | |
+| explore | 8 | 1 | 0 | 0 | 0 | 0 | |
+| escort | 20 | 0 | 0 | 0 | 0 | 1 | |
+| bring, standing | | | | | | | 288, 6 |
+| ender | 831 | 114 | 34 | 11 | 0 | 5 | |
+
+- **What it says for a planner**: the goal lines are worked in the quest's listed zone (every placed one but one: the explore line of quest 8286 is in zone 440), so a quest listed in a zone is worked there; it is the **giver** (118 alliance and 91 horde creatures stand in another zone or outside every zone) and above all the **ender** that stand elsewhere: 206 alliance enders (18 % of the quests) and 159 horde ones (16 %: 114 in another zone, 34 across the sea, 11 in a Kalimdor capital's street, outside every zone). In all, 266 alliance quests (24 %) and 213 horde quests (21 %) have a step outside their listed zone: given in one zone and handed in in another (554, 625), or across the sea (942). A step the dump gives no place for is rare: 53 alliance and 57 horde quests have one (34 and 29 givers, 8 and 5 enders, 16 and 25 goal lines), and the loop plays them where the hero stands, as a planner must too. Every place of the world has a continent, and every zone a place names is the world's.
+- **Not in the layer yet**: a place is never priced (no route, no flight), and the places of the hero's own side's landmarks (inns, flight masters, graveyards: `ZoneDef.places`) are read as before, from the zone.

@@ -120,19 +120,19 @@ export function standAt(g: Game, at: Pt): void {
  * outing (a straight line of 6,000 yards through other zones is no road), so a quest line or a hand-in there is played where the hero stands, as one the dump
  * gives no spot for (issue #285, 2026-12-07; the capitals' errands wait for the travel of #282 and the paths of #286).
  */
-export function placeSpots(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone): Spot[] {
+export function placeSpots(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone, zone: string = g.player.zone): Spot[] {
   const out: Spot[] = [];
-  for (const p of places ?? []) if (p.map === undefined && (p.zone ?? own) === g.player.zone) out.push(...p.at);
+  for (const p of places ?? []) if (p.map === undefined && (p.zone ?? own) === zone) out.push(...p.at);
   return out;
 }
 
 /** The first place that is elsewhere (another zone, or a capital), only when none of the places is in the hero's zone: where an errand's trip goes (#298). */
-export function remotePlace(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone): { zone?: string; map?: number; at: Spot[] } | null {
-  if (placeSpots(g, places, own).length) return null;
+export function remotePlace(g: Game, places: readonly Place[] | undefined, own: string = g.player.zone, zone: string = g.player.zone): { zone?: string; map?: number; at: Spot[] } | null {
+  if (placeSpots(g, places, own, zone).length) return null;
   for (const p of places ?? []) {
     if (p.map !== undefined) return { map: p.map, at: p.at };
-    const zone = p.zone ?? own;
-    if (zone !== g.player.zone) return { zone, at: p.at };
+    const placeZone = p.zone ?? own;
+    if (placeZone !== zone) return { zone: placeZone, at: p.at };
   }
   return null;
 }
