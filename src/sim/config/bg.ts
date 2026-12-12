@@ -2,7 +2,7 @@
  * Battlegrounds (sim/bg/, issue #240): one engine, a rule module per battleground; Arathi Basin first.
  *
  * WARNING: the numbers marked « Classic » are the spec's reading of CMaNGOS `BattleGroundAB` and of the client's brackets,
- * NOT re-read from the core's source on this branch (Warsong Gulch's, marked « re-read », are: #272). The numbers marked « invented » are departures of this game, each with
+ * NOT re-read from the core's source on this branch, except Warsong Gulch's numbers, which are marked « re-read » (#272). The numbers marked « invented » are departures of this game, each with
  * its reason in docs/sim/battlegrounds.md. A number is corrected in this one file.
  *
  * - `brackets` (Classic): the levels a match is played in, [from, to]; a hero plays in his own. 10-19 is Warsong Gulch's first.
@@ -26,7 +26,7 @@
  * - `marks` (Classic, recalled, #243): the Marks of Honor of a match's end, `win` for the winners and `loss` for the losers (CMaNGOS `BattleGround::EndBattleGround`).
  * - `rep` (Classic, recalled, #243): `arathi` pays `value` reputation with the hero's side's faction every `everyScore` resources
  *   (`BattleGroundAB` reputation ticks, `RewardReputationToTeam(509, 510, 10, team)`; the holiday weekend's rates are not played);
- *   `capture` the reputation of a flag captured (Warsong Gulch, 35, called by #242): Classic, re-read from `BattleGroundWS.h` (#272), the flag capture's reputation constant.
+ *   `capture` the reputation of a flag captured (Warsong Gulch, 35, called by #242): Classic, re-read from `BattleGroundWS.h` (#272): `BG_WS_NORMAL_FLAG_CAPTURE_REPUTATION`.
  * - `officers` (the world, #243): where each Arathi Basin faction's goods are sold, the zone (« Arathi Highlands ») whose emissary holds them.
  *   `marks` and `rep.arathi` above are the planner's recall of mangos-classic, NOT re-read from its source.
  * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
