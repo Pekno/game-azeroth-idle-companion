@@ -172,18 +172,17 @@ export const zone = {
    */
   walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth', swimYps: 4.72, trip: { capitalYd: 250, dockReachYd: 30 }, path: { snapYd: 25, cacheMax: 4096 } },
   /**
-   * The planner (#339 step 3, `sim/zone/plan.ts`): where the hero's work is. For each zone the quests waiting there are worth their XP and cost their time; the hero goes where the XP an hour is highest,
-   * the way there included (`tripTo`). The work is estimated, not played: `killMs` the time of a kill or of one drop's chance in a fight that pays a quest, all the road's overhead in (the rests,
-   * the walks between pulls, the supplies: measured against the climb's own time a quest, `docs/sim/plan.md`), `gatherMs`, `useMs`, `exploreMs` and `escortMs` the other lines'; `questMs` the quest's own
-   * frames (the giver's walk, the offer, the ender's, the walk to it) and `turnMs` a hand-in at a giver already there. `carryK` (0.5): a quest taken in one zone and worked in another is worth half its XP at the giver
-   * (it must still be worked, and handed in: the other half is the work's). `margin` (0.25): the hero leaves a zone that still has work only for one that pays 25 % more an hour, so two near-equal zones never trade him
-   * back and forth (the trip is in the cost already; the margin is what noise and the estimate's error cannot beat). `minWorth` (share of a level's XP, 0.5 %): a zone whose whole work is under this is no work
-   * (the hero is sent where the level's own zone is, `suggestZone`, to grind and find offers). `workK` (level, factor): the lines' time above is the time of a kill or a drop in a fight; the quest takes the hero
-   * `workK` times that all in, the walks between pulls (45 % of the climb's time), the meals, the loot, the supplies. Measured on eight seeds of the climb (`tools/zone-trace.ts`: the hours of a bracket, less its flights, over the quests
-   * handed in, against the estimates): 1.4 times at levels 1 to 10, 2.3 to 2.6 at 11 to 20, 1.8 to 2.5 at 21 to 30 (three runs of the planner, which moves the zones a quest is worked in); a seed's own ratio is within ±30 % of its bracket's. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`): there is no work to be done where he dies. A zone he cannot fight in
-   * counts for the hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
+   * The planner (#339 steps 3 and 5a, `sim/zone/plan.ts`): where the hero's work is. Plans are compared over one span, the horizon `horizonMs` (30 minutes: about two outings of play, as long as the work he
+   * could do in one zone before the next decision and short enough that a far zone's trip is a real share of it): going is nothing earned for the trip, then the zone's work at its pace, then the base pace
+   * for the rest; staying is the same with no trip. The work is estimated, not played: `killMs` the time of a kill or of one drop's chance in a fight that pays a quest, `gatherMs`, `useMs`, `exploreMs` and
+   * `escortMs` the other lines'; `questMs` the quest's own frames and `turnMs` a hand-in at a giver already there; `workK` (level, factor) brings the lines' time to what a quest takes all in (the walks between
+   * pulls, the meals, the loot, the supplies), measured on the climb's traces by bracket (`docs/sim/plan.md`, a seed's own ratio within ±30 % of its bracket's). `grindMs` (100 s): a kill of the zone's level every
+   * 100 s of play with no quest, the base pace (measured on the traces: 32 to 39 kills an hour of outing time at levels 11 to 50, the fight, its rest, the walk between pulls and the loot). `margin` (0.1): he leaves
+   * for a zone that earns 10 % more over the horizon, the least that keeps two equal zones from trading him (the trip is already time at nothing). `minWorth` (share of a level's XP, 0.5 %): a zone whose whole work is
+   * under this is no work. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`); a zone he cannot fight in counts for the
+   * hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
    */
-  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, carryK: 0.5, margin: 0.25, minWorth: 0.005,
+  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
     workK: [[1, 1.4], [11, 2.5], [21, 2.1]] as ReadonlyArray<readonly [from: number, k: number]> },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },

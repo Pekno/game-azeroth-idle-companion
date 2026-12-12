@@ -1597,7 +1597,7 @@ export interface ClimbSeed {
    */
   log: Array<{ sec: number; sum: number; peak: number; hubs: number; handedIn: number; credited: number; shared: number }>;
   /** By bracket: the outings that ended (the way home began) and those of them that walked home, the Hearthstone being on its cooldown (v121). */
-  homes: Array<{ outings: number; walks: number }>;
+  homes: Array<{ outings: number; walks: number; hearths: number }>;
   /** By bracket, at the end of it: the zones of the bracket with a quest left that opened within it, and those quests. */
   left: Array<{ zones: number; quests: number } | undefined>;
   /** Dungeon runs finished, by bracket (the climb that queues). */
@@ -1678,7 +1678,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
-  const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0 }));
+  const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0 }));
   const left: ClimbSeed['left'] = BRACKETS.map(() => undefined);
   const runs = BRACKETS.map(() => 0);
   const levelMin: ClimbSeed['levelMin'] = [];
@@ -1775,6 +1775,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       // The way home of an outing: the stone cast (stat `hearths`) or the walk, the stone being on its cooldown (stat `walksHome`).
       const walked = statOf(g, 'walksHome') - wh0;
       homes[bi].walks += walked;
+      homes[bi].hearths += statOf(g, 'hearths') - h0;
       homes[bi].outings += walked + (statOf(g, 'hearths') - h0);
       // The quest in hand: its main line's kind, the first goal that isn't a `bring` given by its giver (a quest with no other line is a « deliver »: go and see the ender).
       const task = g.zone.task;

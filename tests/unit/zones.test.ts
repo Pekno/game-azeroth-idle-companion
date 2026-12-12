@@ -19,7 +19,7 @@ import { createRun } from '../../src/sim/run.ts';
 import type { Item } from '../../src/sim/types.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { questEntry } from '../../src/sim/quests.ts';
-import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
+import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, planWork, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
 
 
 const MIN = 60_000;
@@ -648,6 +648,7 @@ describe('travel', () => {
     expect(stay.player.zone).toBe(ELWYNN);
     const go = outgrown(5);
     go.dispatch({ type: 'setAutoTravel', on: true });
+    const want = planWork(go).zone.id;
     const lines: string[] = [];
     for (let t = 0; t < 2 * MIN && go.player.zone === ELWYNN; t += CONFIG.tickMs) {
       go.step();
@@ -655,6 +656,7 @@ describe('travel', () => {
     }
     // Where the planner sends him (plan.ts: the zone whose work pays most an hour, the way there priced) is a zone of his band, not Elwynn.
     const dest = go.player.zone;
+    expect(dest).toBe(want);
     expect(dest).not.toBe(ELWYNN);
     expect(CONTENT.zones.find((z) => z.id === dest)!.minLevel).toBeLessThanOrEqual(11);
     expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi'))).toBe(true);

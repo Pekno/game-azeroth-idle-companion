@@ -4,7 +4,7 @@ import { Game } from '../../src/sim/game.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { questEntry, questsAnyReady, questsFor, questsReady } from '../../src/sim/quests.ts';
 import { territory } from '../../src/sim/pvp.ts';
-import { currentQuest, questsLeft, questsOpen, suggestZone, zoneProgress } from '../../src/sim/zone.ts';
+import { currentQuest, questsLeft, questsOpen, suggestZone, planWork, zoneProgress } from '../../src/sim/zone.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 
 /*
@@ -182,7 +182,8 @@ describe('where a hero is sent', () => {
     const g = make();
     expect(questsOpen(g, barrens)).toEqual([]);
     g.dispatch({ type: 'setAutoTravel', on: true });
-    const next = suggestZone(g);
+    // Where he is sent is the planner's answer (plan.ts: the zone that earns most over the horizon), a zone other than the one he has done with that has quests for him.
+    const next = planWork(g).zone;
     expect(next.id).not.toBe('zone:17');
     expect(questsOpen(g, next).length).toBeGreaterThan(0);
     let to: string | undefined;
@@ -190,9 +191,7 @@ describe('where a hero is sent', () => {
       g.step();
       to = g.zone.travel?.to;
     }
-    // The planner (plan.ts) picks where the work pays most per hour, not `suggestZone`'s zone: a zone of his level that has quests to give (its own, or another's whose giver stands there).
-    expect(to).toBeDefined();
-    expect(to).not.toBe('zone:17');
+    expect(to).toBe(next.id);
     // Off: it stays.
     const stay = make();
     for (let t = 0; t < 2 * 60_000; t += CONFIG.tickMs) stay.step();

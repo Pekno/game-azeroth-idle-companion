@@ -554,11 +554,17 @@ describe('the order an objective step works the log in (2026-12-06, the fix of t
     expect(g.zone.log.some((t) => t.zone === WESTFALL)).toBe(true);
   });
 
-  it('a log full of the zones own quests, or of met ones, is never emptied to make room', () => {
+  it('a log full of the zones own quests is never emptied to make room; a met quest of another zone, whose ender is not here, is (step 5a, 2026-12-12)', () => {
     const g = hero(18, 8);
-    for (let i = 0; i < MAX; i++) killTask(g, `Essai ${i}`, 1, i % 2 ? { zone: WESTFALL, done: true } : {});
+    for (let i = 0; i < MAX; i++) killTask(g, `Essai ${i}`, 1);
     expect(nextOffer(g, { kind: 'quest' })).toBeNull();
     expect(g.zone.log).toHaveLength(MAX);
+    // Met ones of another zone filled the log in trace after trace (grey XP, no hand-in worth the trip): the least worth goes, its progress kept.
+    const h = hero(18, 8);
+    for (let i = 0; i < MAX; i++) killTask(h, `Essai ${i}`, 1, { zone: WESTFALL, done: true });
+    expect(logFull(h)).toBe(true);
+    expect(nextOffer(h, { kind: 'quest' })).not.toBeNull();
+    expect(h.zone.log).toHaveLength(MAX - 1);
   });
 });
 

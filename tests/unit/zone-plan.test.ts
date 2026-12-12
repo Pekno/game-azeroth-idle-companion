@@ -56,7 +56,9 @@ describe('planWork', () => {
     for (const c of plan.ranked) {
       if (c.zone.id === g.player.zone) expect(c.tripMs).toBe(0);
       else expect(c.tripMs).toBeGreaterThan(0);
-      expect(c.worth).toBeGreaterThan(0);
+      expect(c.gain).toBeGreaterThanOrEqual(0);
+      // (A zone with no work is a candidate only as the one he stands in or the level's own, where he grinds.)
+      if (c.worth === 0) expect([g.player.zone, suggestZone(g).id]).toContain(c.zone.id);
     }
   });
 
@@ -160,8 +162,9 @@ describe('the decisions', () => {
     // Everything he could take here is done.
     g.player.questsDone = here.quests.map((q) => questEntry(q));
     const plan = planWork(g);
-    expect(plan.here?.worth ?? 0).toBeLessThan(P.minWorth * 1e9);
-    expect(plan.zone.id === here.id && plan.why === 'stay').toBe(false);
+    // Nothing here is work (he grinds here at the base pace, or goes where the work pays more over the horizon).
+    expect(plan.here?.worth ?? 0).toBe(0);
+    expect(plan.here?.hands ?? 0).toBe(0);
   });
 
   it('a delivery batch beats a lone offer: three hand-ins standing in one zone are the best place of work, the trip priced', () => {
@@ -178,20 +181,20 @@ describe('the decisions', () => {
     expect(plan.ranked[0].zone.id).toBe(target.id);
   });
 
-  it('two zones each with a little work are each visited once: the work of the first done, the other is what is left', () => {
+  it('two zones each with a good deal of work are each visited once: the work of the first done, the other is what is left', () => {
     const g0 = hero(14, 'humain', 12);
-    const zones = CONTENT.zones.filter((z) => z.id !== g0.player.zone && z.minLevel >= 8 && z.minLevel <= 12 && handIns(g0, z).length >= 1 && territoryOk(g0, z)).slice(0, 2);
+    const zones = CONTENT.zones.filter((z) => z.id !== g0.player.zone && z.minLevel >= 8 && z.minLevel <= 12 && handIns(g0, z).length >= 4 && territoryOk(g0, z)).slice(0, 2);
     expect(zones.length).toBe(2);
     const g = bareGame(22, []);
-    const tasks = zones.map((z) => doneTask(g, handIns(g0, z)[0], z));
+    const tasks = zones.map((z) => handIns(g0, z).slice(0, 4).map((d) => doneTask(g, d, z)));
     const first = planWork(g);
-    expect(zones.map((z) => z.id).sort()).toEqual(first.ranked.filter((c) => c.hands === 1).map((c) => c.zone.id).sort());
+    expect(zones.map((z) => z.id).sort()).toEqual(first.ranked.filter((c) => c.hands === 4).map((c) => c.zone.id).sort());
     // He goes to the first and hands in what stands there: it is no work any more, the other stays.
     g.player.zone = first.zone.id;
-    g.zone.log = g.zone.log.filter((t) => t !== tasks[zones.findIndex((z) => z.id === first.zone.id)]);
+    const done = tasks[zones.findIndex((z) => z.id === first.zone.id)];
+    g.zone.log = g.zone.log.filter((t) => !done.includes(t));
     const second = planWork(g);
     expect(second.zone.id).toBe(zones.find((z) => z.id !== first.zone.id)!.id);
-    expect(second.why).toBe('leave');
     g.player.zone = second.zone.id;
     g.zone.log = [];
     expect(planWork(g).why).toBe('none');
@@ -273,7 +276,9 @@ describe('the deaths of an outing', () => {
     noteOutingDeath(g);
     expect(g.zone.hearth).toBe(true);
     expect(fightable(g, zd)).toBe(false);
-    expect(planWork(g).ranked.some((c) => c.zone.id === zd.id)).toBe(false);
+    // He leaves it (no grind where he dies), and none of its work counts.
+    expect(planWork(g).zone.id).not.toBe(zd.id);
+    expect(planWork(g).ranked.find((c) => c.zone.id === zd.id)?.gain ?? 0).toBe(0);
     g.player.level += CONFIG.zone.quest.backLevels;
     expect(fightable(g, zd)).toBe(true);
   });

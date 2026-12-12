@@ -3,7 +3,8 @@ import type { QuestDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { questEntry, questLogged } from '../quests.ts';
-import { xpToLevel } from '../scale.ts';
+import { mobXp, xpToLevel } from '../scale.ts';
+import { zoneLevel } from '../levels.ts';
 import { territory } from '../pvp.ts';
 import { skulled } from './log.ts';
 import { goalGot, goalNeed, questXp, questXpOf } from './quests.ts';
@@ -22,13 +23,13 @@ const P = Z.plan;
 /*
  * The planner (issue #339, step 3): where the hero's work is. One function decides it, `bestWork(g)`, at the decision points of the loop (a new outing, a hand-in, a level, a quest
  * with nothing left to do here), never per tick. For each zone the hero could be in:
- * - its **worth** is the XP waiting there: the quests he holds that are done and handed in there (the XP is earned, only the turn-in is left), the ones he holds that are worked there (the XP not
- *   yet earned: what is left of their lines), and the quests a giver standing there would offer him that he would take and can hold (the log's room, Classic's 20): `questWanted`, level, standing,
- *   `takeBlock`, all `questReadyOne`'s. A quest offered in a zone other than the one that lists it is worth `carryK` of its XP at the giver (the rest is the work's, where it is listed). XP only: a quest's
- *   gold and its reputation are not counted (no rate converts them; the climb's gold is bought by the same quests whose XP is counted);
- * - its **cost** is the way there (`tripTo`: real time, 0 for the zone he stands in) and the work (`questWorkMs`: an estimate from what a quest asks and the sim already knows, no stream, no state);
- * - its **score** is the worth over the cost, in XP an hour. The zone he stands in has no trip, so the zone of the work is finished before it is left: another zone is taken only when it pays
- *   `margin` more an hour than the work that is left here, and a zone with no work at all (a worth under `minWorth` of a level) is left for the best one that has some.
+ * - its **worth** is the XP waiting there, at what the game pays him at his level (`questXp`, `questXpOf`: Classic's decay for a quest below him): the quests he holds that are done and handed in there, the ones
+ *   he holds that are worked there (what is left of their lines), and the quests a giver standing there would offer him that are listed there, that he would take and can hold (`questReadyOne`'s tests, the log's
+ *   room). An offer listed in another zone is worth nothing to this one: it is taken only for the zone that lists it when that zone is the next best (`workable`). XP only: gold and reputation are not counted;
+ * - its **cost** is the way there (`tripTo`: real time, 0 where he stands) and the work (`questWorkMs`: an estimate from what a quest asks, no stream, no state);
+ * - plans are compared over **the same span**, the horizon `H` (`plan.horizonMs`): going is nothing earned during the trip, then the zone's work at its own pace until it runs out or `H` does, and, all the time he is not travelling, the base
+ *   pace of the zone (`basePace`: what he earns killing monsters with no quest; a quest's kills pay it too); staying is the same with no trip. He goes when the best zone earns `margin` more over `H` than staying. A rate would rank a
+ *   zone by its best cheap morsel (two minutes of work after a five-minute trip reads as a fortune an hour, then the zone is empty and he flies again): over `H` the trip is time at nothing and a morsel is small.
  * With no work anywhere the hero goes where `suggestZone` sends a hero of his level and gear, to grind and to find offers: he is never left without a decision.
  */
 
@@ -42,7 +43,9 @@ export interface Candidate {
   /** The way there, ms (0 where he stands) and the fare in copper. */
   tripMs: number;
   fare: number;
-  /** XP an hour: worth over (trip + work). */
+  /** What he earns over the horizon by working here (the trip at nothing; the work at its pace; the base pace all the time not travelling), XP. */
+  gain: number;
+  /** The same gain in XP an hour (for the trace). */
   score: number;
   hands: number;
   held: number;
@@ -151,7 +154,7 @@ export function planWork(g: Game): WorkPlan {
   }
   const minWorth = P.minWorth * xpToLevel(L);
   const real = realWalks(g);
-  const ranked: Candidate[] = [];
+  const ranked: (Candidate & { reach: boolean })[] = [];
   const towns = open.filter((z) => !zones.includes(z) && parts.get(z.id)?.hands.some((t) => inTown(g, z, t)));
   for (const z of [...zones, ...towns]) {
     const p = parts.get(z.id);
@@ -168,33 +171,63 @@ export function planWork(g: Game): WorkPlan {
       worth += questXp(g, t.plan) * leftShare(g, t);
       workMs += questWorkMs(g, t.plan.def, t);
     }
-    // The offers a log with `room` places can hold, the richest first: each is taken, worked where it is listed (here, or elsewhere at `carryK` of its worth) and handed in.
+    // The offers a giver here makes that are listed here, the richest first, as many as the log has room for: each is taken, worked and handed in here. An offer listed in another zone is worth nothing to this one
+    // (it is worth what it adds to the zone that lists it, and only if that zone is the next best: `workable`).
     const offers = p.offers
-      .map((q) => ({ q, own: (listedZone(g, q) ?? z).id === z.id, xp: questXpOf(g, q, listedZone(g, q) ?? z) }))
-      .sort((a, b) => b.xp * (b.own ? 1 : P.carryK) - a.xp * (a.own ? 1 : P.carryK))
+      .filter((q) => (listedZone(g, q) ?? z).id === z.id)
+      .map((q) => ({ q, xp: questXpOf(g, q, listedZone(g, q) ?? z) }))
+      .sort((a, b) => b.xp - a.xp)
       .slice(0, room);
     for (const o of offers) {
-      worth += o.xp * (o.own ? 1 : P.carryK);
-      workMs += o.own ? questWorkMs(g, o.q) : P.turnMs;
+      worth += o.xp;
+      workMs += questWorkMs(g, o.q);
     }
     if (worth < minWorth && z.id !== cur.id) continue;
-    let tripMs = 0;
-    let fare = 0;
-    if (z.id !== cur.id) {
-      const trip = real ? tripTo(g, z) : null;
-      if (real && !trip) continue;
-      tripMs = trip ? trip.ms : Z.travelMs;
-      fare = trip?.fare ?? 0;
-    }
-    ranked.push({ zone: z, worth, workMs, tripMs, fare, score: worth / Math.max(0.05, (tripMs + workMs) / 3_600_000), hands: hands.length, held: town ? 0 : p.held.length, offers: offers.length });
+    ranked.push(candidate(g, z, town, worth, workMs, hands.length, town ? 0 : p.held.length, offers.length, real));
   }
-  ranked.sort((a, b) => b.score - a.score || (a.zone.id === cur.id ? -1 : 0));
-  const here = ranked.find((c) => c.zone.id === cur.id) ?? null;
-  const best = ranked.find((c) => c.worth >= minWorth) ?? null;
-  if (!best) return { zone: suggestZone(g), why: 'none', here, ranked };
-  if (!here || here.worth < minWorth) return { zone: best.zone, why: 'leave', here, ranked };
-  if (best === here || best.score <= here.score * (1 + P.margin)) return { zone: cur, why: 'stay', here, ranked };
-  return { zone: best.zone, why: 'go', here, ranked };
+  // Staying is always a plan, with no work or with some: the zone he stands in earns the base pace of its monsters over the horizon. And the zone of his level (`suggestZone`), where a hero with nothing to do is sent to grind and to find offers.
+  if (!ranked.some((c) => c.zone.id === cur.id)) ranked.push(candidate(g, cur, false, 0, 0, 0, 0, 0, real));
+  const grind = suggestZone(g);
+  if (!ranked.some((c) => c.zone.id === grind.id) && zones.some((z) => z.id === grind.id)) ranked.push(candidate(g, grind, false, 0, 0, 0, 0, 0, real));
+  const ok = ranked.filter((c) => c.reach);
+  ok.sort((a, b) => b.gain - a.gain || (a.zone.id === cur.id ? -1 : 0));
+  const here = ok.find((c) => c.zone.id === cur.id) ?? null;
+  const best = ok[0] ?? null;
+  const out: Candidate[] = ok;
+  if (!ok.some((c) => c.worth >= minWorth)) return { zone: best && (!here || best.gain > here.gain * (1 + P.margin)) ? best.zone : here ? cur : suggestZone(g), why: 'none', here, ranked: out };
+  if (!here) return { zone: best!.zone, why: 'leave', here, ranked: out };
+  if (best === here || best!.gain <= here.gain * (1 + P.margin)) return { zone: cur, why: 'stay', here, ranked: out };
+  return { zone: best!.zone, why: here.worth < minWorth ? 'leave' : 'go', here, ranked: out };
+}
+
+/**
+ * One zone's candidate: its work, and what the hero earns over the horizon `H` by working it (`gain`, XP). The trip is time at nothing; then the work at its own pace until it runs out or `H` does; the rest of
+ * `H`, and the base pace of the zone (`basePace`: the XP a hero earns killing with no quest) all the time he is not travelling. `score` is the same gain in XP an hour, for the trace.
+ */
+function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: number, hands: number, held: number, offers: number, real: boolean): Candidate & { reach: boolean } {
+  let tripMs = 0;
+  let fare = 0;
+  let reach = true;
+  if (z.id !== g.zoneDef().id) {
+    const trip = real ? tripTo(g, z) : null;
+    if (real && !trip) reach = false;
+    tripMs = trip ? trip.ms : Z.travelMs;
+    fare = trip?.fare ?? 0;
+  }
+  const H = P.horizonMs;
+  const left = Math.max(0, H - tripMs);
+  const worked = Math.min(workMs, left);
+  const earned = workMs > 0 ? worth * (worked / workMs) : 0;
+  // (A zone he cannot fight in earns no grind: he dies there.)
+  const base = town || !fightable(g, z) ? 0 : basePace(g, z);
+  // (The base pace runs all the time he is not travelling: a quest's kills are kills, and pay their own XP besides the quest's.)
+  const gain = earned + base * left;
+  return { zone: z, worth, workMs, tripMs, fare, gain, score: gain * (3_600_000 / H), hands, held, offers, reach };
+}
+
+/** What a hero earns grinding in the zone with no quest, XP a ms: a kill of the zone's level (`zoneLevel` of his, a grey zone pays him the gray factor) every `grindMs` of play (the fight, its rest, the walk and the loot between pulls). */
+export function basePace(g: Game, z: ZoneDef): number {
+  return mobXp(g.player.level, zoneLevel(g.player.level, z)) / P.grindMs;
 }
 
 /** The zone where the hero's work is now. */

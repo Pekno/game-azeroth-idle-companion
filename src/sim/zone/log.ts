@@ -6,7 +6,7 @@ import { questDone as questIsDone, questById, questEntry, questFits, questGrey, 
 import { giveUpItems } from '../quest-items.ts';
 import { groupedFor, questGroupEnd } from '../quest-group.ts';
 import { zoneLevel } from '../levels.ts';
-import { deliverOnly, giveUp, nextLine, planQuest, putOffTask, questItemsSaid, startTurnIn } from './quests.ts';
+import { deliverOnly, giveUp, nextLine, planQuest, putOffTask, questItemsSaid, questXp, startTurnIn } from './quests.ts';
 import { nearHere, placeSpots, realWalks, startHandIn, yardsTo } from './walk.ts';
 import { workable } from './danger.ts';
 import { enderHere, listedZone, offersAt } from './where.ts';
@@ -180,11 +180,20 @@ export function nextOffer(g: Game, hub: OutingNode | undefined): QuestPlan | nul
 }
 
 /**
- * A giver has a quest to offer and the log is full: the oldest quest of another zone, not met and with no group called in for it, is put off (its
- * progress kept, offered again when the hero is back in its zone) to make room. False when every quest held is of this zone or met.
+ * The quest the log can lose to make room for an offer: the oldest quest of another zone, not met and with no group called in for it, else the met quest of least XP whose ender stands elsewhere (a quest of a
+ * zone far below him, met long ago and worth next to nothing now, that no hand-in is worth the trip for: a trace showed 15 to 18 of them filling the log of a level-40 hero, so that no offer could be taken and
+ * he made 1.3 quests an hour for main's 2.4). It is put off, its progress kept: offered again when he is back in its zone, met at once and handed in.
  */
+function roomMaker(g: Game): ZoneTask | undefined {
+  const open = g.zone.log.find((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest));
+  if (open) return open;
+  const met = g.zone.log.filter((x) => x.done && !enderHere(g, x.plan.def, x.zone));
+  return met.sort((a, b) => questXp(g, a.plan) - questXp(g, b.plan))[0];
+}
+
+/** A giver has a quest to offer and the log is full: `roomMaker`'s quest is put off to make room. False when there is none. */
 function logMakeRoom(g: Game): boolean {
-  const t = g.zone.log.find((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest));
+  const t = roomMaker(g);
   if (!t) return false;
   putOffTask(g, t, 'le journal est plein');
   return true;
@@ -261,7 +270,7 @@ export function hubSpots(g: Game, hub: OutingNode): Spot[] | null {
   }
   const ready = logReady(g);
   const spots = ready.flatMap((t) => taskEnder(g, t));
-  if (!logFull(g) || g.zone.log.some((x) => !x.done && !here(g, x) && !groupedFor(g, x.plan.quest))) {
+  if (!logFull(g) || roomMaker(g)) {
     const held = (def: QuestDef): boolean => questLogged(g, questEntry(def)) || g.zone.log.some((t) => t.plan.def === def) || !!hub.offered?.includes(def);
     for (const def of offersAt(g, g.zoneDef())) {
       if (held(def) || !workable(g, def, g.zoneDef())) continue;

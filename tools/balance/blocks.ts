@@ -381,6 +381,13 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         // The planner (#339, step 3): its decisions, the hours with no XP for 20 minutes (a hero standing where nothing pays), the hand-ins a zone change carried and the time shares of the zone's hours.
         out.metric(`${k}.plan.decisions`, `Levels ${a}-${b}: decisions of the planner (${what})`, tv((t) => t.decisions), { unit: 'decisions', col: 'decisions' });
         out.metric(`${k}.plan.idleH`, `Levels ${a}-${b}: hours with no XP for 20 minutes (${what})`, tv((t) => t.idleMs / 3_600_000), { unit: 'h', col: 'idle h' });
+        out.metric(`${k}.plan.guard.deaths`, `Levels ${a}-${b}: outings ended by their deaths, the zone lost (the stall guard death.outingMax; ${what})`, tv((t) => t.guardDeaths), { unit: 'firings', col: 'guard deaths' });
+        out.metric(`${k}.plan.guard.dry`, `Levels ${a}-${b}: zones lost for outings with no XP (the stall guard outing.dryMax; ${what})`, tv((t) => t.guardDry), { unit: 'firings', col: 'guard dry' });
+        out.metric(`${k}.plan.guard.landing`, `Levels ${a}-${b}: landings that cleared the pending decision (the stall guard of the quay; ${what})`, tv((t) => t.guardLanding), { unit: 'firings', col: 'guard landing' });
+        out.metric(`${k}.plan.hearths`, `Levels ${a}-${b}: hearthstone uses (${what})`, r.homes.map((x) => x[bi].hearths), { unit: 'uses', col: 'hearths' });
+        out.metric(`${k}.plan.share.fight`, `Levels ${a}-${b}: share of the zone's time fighting, for a quest or not (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [(hOf(w, 'fight:quest') + hOf(w, 'fight:grind')) / totalH[i]] : [])), { unit: 'share', col: 'time fighting' });
+        out.metric(`${k}.plan.share.travel`, `Levels ${a}-${b}: share of the zone's time on the zone changes' routes (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'travel') / totalH[i]] : [])), { unit: 'share', col: 'time travelling' });
+        out.metric(`${k}.plan.share.inn`, `Levels ${a}-${b}: share of the zone's time at the inn (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'inn') / totalH[i]] : [])), { unit: 'share', col: 'time at the inn' });
         out.metric(`${k}.plan.handedPerChange`, `Levels ${a}-${b}: quests handed in per zone change (${what})`, wk.map((w, i) => (w.travel.n > 0 ? (r.quests[i]?.[bi]?.done ?? NaN) / w.travel.n : NaN)), { unit: 'quests', col: 'handed/change' });
         // The same-zone ferry (issue #24: Feralas' Feathermoon ferry, ridden by the walks' routes): its crossings and their minutes, as ridden (not swum).
         out.metric(`${k}.walk.ferry.n`, `Levels ${a}-${b}: ferry crossings of the walks inside a zone (${what})`, wk.map((w) => w.ferry.n), { unit: 'rides', col: 'ferry rides' });
@@ -1550,6 +1557,11 @@ export const BLOCKS: BlockDef[] = [
         out.group('The whole climb', () => {
           out.metric('climb.simH', "A new hero's climb, simulated: hours of game time at ×1", sim.hours, { unit: 'h', col: 'simulated hours', headline: true });
           out.metric('climb.simReached', 'The simulated climb: level reached', sim.reached, { unit: 'level', col: 'level reached' });
+          // Each seed on its own (the range alone hides which one is slow): its hours and its level, one metric each.
+          sim.hours.forEach((h, i) => {
+            out.metric(`climb.seed.${i + 1}.h`, `The simulated climb, seed ${i + 1}: hours of game time at ×1`, [h], { unit: 'h', col: `seed ${i + 1} hours` });
+            out.metric(`climb.seed.${i + 1}.level`, `The simulated climb, seed ${i + 1}: level reached`, [sim.reached[i]], { unit: 'level', col: `seed ${i + 1} level` });
+          });
           // The broke hero (issue #66's softlock): the nights the Forge left a worn item unpaid, per seed (the mean and the worst seed).
           out.metric('climb.brokeNights', 'The simulated climb: nights where the Forge left a worn item unpaid', sim.brokeNights, { unit: 'nights', col: 'broke nights' });
           // Only with --stuckH: without it a seed runs to the cap, and the report is as before the option (issue #170).

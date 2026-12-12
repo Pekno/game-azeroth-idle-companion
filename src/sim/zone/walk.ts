@@ -572,12 +572,21 @@ export interface TravelTally {
   /** The planner's decisions (#339, step 3), and the game ms the hero went 20 min with no XP (the climb's own count, tools/balance/lib.ts). */
   decisions: number;
   idleMs: number;
+  /** The stall guards' firings (danger.ts `noteOutingDeath`, `startOuting`, travel.ts `landing`): an outing ended by its deaths, a zone lost for outings with no XP, a landing that cleared the decision. */
+  guardDeaths: number;
+  guardDry: number;
+  guardLanding: number;
 }
-export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0, decisions: 0, idleMs: 0 });
+export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0, decisions: 0, idleMs: 0, guardDeaths: 0, guardDry: 0, guardLanding: 0 });
 
 /** The planner decided (the balance report counts them). */
 export function noteDecision(g: Game): void {
   tallyOf(g).travel.decisions++;
+}
+
+/** A stall guard fired (the balance report counts them). */
+export function noteGuard(g: Game, which: 'guardDeaths' | 'guardDry' | 'guardLanding'): void {
+  tallyOf(g).travel[which]++;
 }
 const tallies = new WeakMap<Game, Map<number, WalkTally>>();
 
@@ -671,7 +680,8 @@ export function tallyTime(g: Game, dt: number): void {
     case 'come': case 'fight': case 'die': case 'loot': key = node?.kind === 'objective' ? 'fight:quest' : 'fight:grind'; break;
     case 'dead': key = 'walk:ghost'; break;
     case 'rest': case 'cast': case 'event': key = z.phase; break;
-    case 'inn': case 'travel': key = 'town'; break;
+    case 'inn': key = 'inn'; break;
+    case 'travel': key = 'travel'; break;
     default: key = 'death';
   }
   const t = tallyOf(g);

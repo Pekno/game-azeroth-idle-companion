@@ -19,7 +19,7 @@ import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
 import { hearthLeftMs, flightMarks, flightMarksOf, homeMs, landed, travelRoute } from './trip.ts';
 import { learnHere, learnNode, payFare } from './discover.ts';
-import { noteDecision, noteTravel } from './walk.ts';
+import { noteDecision, noteGuard, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
@@ -186,6 +186,7 @@ export function landing(g: Game): void {
   newOuting(g);
   // He came for the work that stands here: the planner is asked again when the work asks (a hand-in, a level, the outing's end), not on the quay. Asked there it prices the work left here from where he stands and
   // the work elsewhere from its Town, and two zones with a little work each traded him back and forth across the sea (a trace of seed 3: 1,785 zone changes, 47 hours without a quest).
+  if (g.zone.decide) noteGuard(g, 'guardLanding');
   g.zone.decide = false;
   const zd = g.zoneDef();
   // The masters of the zone are learned on arrival (a flight master stands in its Town), and those a walk passed on the way.

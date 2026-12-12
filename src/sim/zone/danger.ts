@@ -3,6 +3,7 @@ import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { underGeared } from '../levels.ts';
 import { listedZone } from './where.ts';
+import { noteGuard } from './walk.ts';
 
 const Z = CONFIG.zone;
 
@@ -38,6 +39,7 @@ export function noteOutingDeath(g: Game): void {
   const s = scarOf(g);
   if (++s.outing < Z.death.outingMax) return;
   s.lost.set(g.player.zone, g.player.level);
+  if (s.outing === Z.death.outingMax) noteGuard(g, 'guardDeaths');
   if (g.zone.hearth) return;
   g.zone.hearth = true;
   g.say('Tu es mort trop souvent ici : tu rentres, et tu iras ailleurs.', 'orange');
@@ -57,6 +59,7 @@ export function startOuting(g: Game): void {
   if (zone !== s.zone || g.player.level >= CONFIG.levels.max || progress > s.progress + 1e-9) s.dry = 0;
   else if (++s.dry >= Z.outing.dryMax) {
     s.lost.set(zone, g.player.level);
+    noteGuard(g, 'guardDry');
     s.dry = 0;
   }
   s.zone = zone;
@@ -70,5 +73,9 @@ export function startOuting(g: Game): void {
 export function workable(g: Game, def: QuestDef, here: ZoneDef): boolean {
   const z = listedZone(g, def) ?? here;
   // (The zone he stands in is where he works, whatever the planner thought of it: it may be the fallback of a hero whose gear reaches no zone, and he still needs the quests there.)
-  return z.id === here.id || fightable(g, z);
+  if (z.id === here.id) return true;
+  if (!fightable(g, z)) return false;
+  // A quest worked in another zone than the giver's is taken only for the zone that is the planner's next best: it adds to that zone's plan and to no other's (carried for hours otherwise).
+  const next = g.zone.lastPlan?.ranked.find((c) => c.zone.id !== here.id);
+  return next?.zone.id === z.id;
 }

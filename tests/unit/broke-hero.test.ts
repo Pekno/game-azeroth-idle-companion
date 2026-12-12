@@ -105,8 +105,9 @@ describe('the broke hero with « Voyager automatiquement »', () => {
     g.player.gold = repairBill(g);
     expect(poor(g)).toBe(false);
     until(g, () => !!g.zone.travel || g.zone.phase === 'travel');
-    // (Where the planner sends them is the work's worth over its cost, `plan.ts`: in this world with no positions a trip costs a few seconds, so a quest of a lower zone can win; the test is that the way opens.)
     expect((g.zone.travel?.to ?? g.player.zone) !== STRANGLETHORN).toBe(true);
+    const to = g.zone.travel?.to;
+    if (to) expect(CONTENT.zones.find((z) => z.id === to)!.maxLevel).toBeGreaterThanOrEqual(50);
   });
 
   it('the Forge’s night pays the bill, and the hero goes back up', () => {
@@ -122,6 +123,7 @@ describe('the broke hero with « Voyager automatiquement »', () => {
     expect(g.player.equipment.chest!.dur).toBeUndefined();
     expect(poor(g)).toBe(false);
     until(g, () => g.player.zone !== STRANGLETHORN && g.zone.phase !== 'travel' && !g.zone.travel, 20 * 60_000);
+    expect(CONTENT.zones.find((z) => z.id === g.player.zone)!.maxLevel).toBeGreaterThanOrEqual(50);
   });
 
   it('is deterministic: a journal replays to the same game', () => {
