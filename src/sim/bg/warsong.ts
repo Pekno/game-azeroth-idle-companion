@@ -1,7 +1,7 @@
 import type { BattlegroundDef, PvpSide } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { capturePaid } from './honor.ts';
+import { capturePaid, winPaid } from './honor.ts';
 import { startsOf, travelMs, withGraveyards } from './map.ts';
 import { captureRep } from './rewards.ts';
 import type { BgFlag, BgPlace, BgPlayer, BgRules, Match } from './types.ts';
@@ -9,7 +9,7 @@ import type { BgFlag, BgPlace, BgPlayer, BgRules, Match } from './types.ts';
 /*
  * Warsong Gulch's rules: two flags, one in each side's room; a player takes the enemy's, carries it on foot to his own room and
  * captures it while his own flag is at home; the first side to `warsong.win` captures wins (the cap at `capMs` gives the leader, or a
- * draw). The map is three places in a line between the starts: the two rooms and a middle that is computed, not in the data.
+ * draw); the win pays one kill's honor at the end (`won`). The map is three places in a line between the starts: the two rooms and a middle that is computed, not in the data.
  * Numbers: CONFIG.bg.warsong. Part 1: the map and the flags; the picks, the order and the pay are part 2.
  */
 
@@ -112,6 +112,8 @@ function good(match: Match, p: BgPlayer): string {
 
 export const warsong: BgRules = {
   places,
+  // `BattleGround::EndBattleGround` rewards the winner's team with `BG_WS_NORMAL_WIN_KILLS` kills' honor.
+  won: winPaid,
   route(_match, from, to) {
     const a = LINE.indexOf(from), b = LINE.indexOf(to);
     if (a < 0 || b < 0 || a === b) return [to];
