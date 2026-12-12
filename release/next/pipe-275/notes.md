@@ -10,8 +10,8 @@
 
 ## Open
 
-- The scene of a fight whose whole party fell lingers one tick (seen on seed 21, match time 492 s): the hero's unit is dead, `me.state` still `fight`. Not fixed here.
-- The Renommée a JcJ guild earns at Arathi Basin (7 to 9 points an hour, half of Warsong Gulch's) is not re-measured here: the guild rows carry the reputation an hour (75 / 199 / 214 for JcE / hybrid / JcJ), not the guild's Renommée.
+- The scene of a fight whose whole party fell lingers one tick (seen on seed 21, match time 492 s): the hero's unit is dead, `me.state` still `fight`. Not fixed here, and no GitHub issue is opened yet (the builder has no way to `gh`): the owner or the pipeline should open one for it; the scene tests play seed 22 for this reason.
+- The Renommée a JcJ guild earns at Arathi Basin (7 to 9 points an hour, half of Warsong Gulch's) is not re-measured here, and no GitHub issue is opened yet (the builder has no way to `gh`; to open): the guild rows carry the reputation an hour (75 / 199 / 214 for JcE / hybrid / JcJ), not the guild's Renommée.
 
 ## Measured
 
