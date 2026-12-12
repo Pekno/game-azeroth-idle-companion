@@ -472,7 +472,7 @@ export interface CalendarEvent {
   repeat?: true;
   done?: true;
   missed?: true;
-  /** What the night played, written as it goes (a raid night's fields are issue #235's to add). */
+  /** What the night played, written as it goes (a battleground night's counts, a raid night's `raid` part). */
   result?: NightResult;
 }
 
@@ -494,6 +494,32 @@ export interface NightResult {
   stopped?: true;
   /** The last reason the queue was blocked while no match has started. */
   block?: string;
+  /** A raid night's report (issue #235), written by the raid itself as it goes. */
+  raid?: RaidNight;
+}
+
+/** What a planned raid night played (NightResult.raid): the week's lock and tonight's kills, the loot, who came. */
+export interface RaidNight {
+  id: string;
+  /** Bosses killed tonight; `down` and `bosses` are the week's count and the raid's. */
+  killed: number;
+  down: number;
+  bosses: number;
+  wipes: number;
+  why?: 'cleared' | 'wipes' | 'absence';
+  /** The boss it stopped on. */
+  boss?: string;
+  epics: number;
+  /** The item template ids of the hero's own epics. */
+  mine: string[];
+  /** The pieces the roll timer let go. */
+  lapsed: number;
+  dkp: number;
+  /** The guild members seated, by name. */
+  came: string[];
+  strangers: number;
+  /** The repair bill the night added, copper. */
+  repair: number;
 }
 
 /** A night (or a weekly series of them) that passed unplayed: the chat's gold line and the return summary's (transient, Game.missed). */
@@ -507,6 +533,8 @@ export interface MissedNight {
   /** How many occurrences were missed. */
   n: number;
   repeat: boolean;
+  /** Why a raid night could not start (a `raidBlockKind` code). */
+  block?: string;
 }
 
 /** The hero's calendar, saved (Player.calendar). */

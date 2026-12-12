@@ -69,7 +69,7 @@ export type SimEvent =
   | { type: 'enterDungeon' }
   | { type: 'arrived'; index: number }
   /** A run's summary: how it ended, the dungeon's name and the wipes the group suffered. */
-  | { type: 'summary'; kind: 'done' | 'kick' | 'gaveUp'; dungeon: string; wipes: number }
+  | { type: 'summary'; kind: 'done' | 'kick' | 'gaveUp'; dungeon: string; wipes: number; raid?: true }
   /** One of the hero's rolls ran out its time unanswered and passed (loot.ts: the « Jets automatiques » is « Je décide »). */
   | { type: 'rollLapsed' }
   | { type: 'backToZone' }

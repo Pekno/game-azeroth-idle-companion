@@ -1,5 +1,5 @@
 import { CONFIG } from '../../sim/config.ts';
-import type { CalendarEvent, NightResult } from '../../sim/types.ts';
+import type { CalendarEvent, NightResult, RaidNight } from '../../sim/types.ts';
 import type { SaveV4 } from '../schema.ts';
 import type { Ctx } from './context.ts';
 import { isObj, list, nonNull } from './shared.ts';
@@ -27,15 +27,38 @@ function eventV4({ raw, content }: { raw: unknown; content: Ctx['content'] }): C
   if (raw.repeat === true) e.repeat = true;
   if (raw.done === true) e.done = true;
   if (raw.missed === true) e.missed = true;
-  const result = resultV4(raw.result);
+  const result = resultV4(raw.result, content);
   if (result) e.result = result;
   return e;
 }
 
 const count = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
 
+const WHY = ['cleared', 'wipes', 'absence'];
+
+/** A raid night's report; a bad one is dropped alone. */
+function raidV4(raw: unknown, content: Ctx['content']): RaidNight | null {
+  if (!isObj(raw)) return null;
+  const { id, killed, down, bosses, wipes, epics, lapsed, dkp, strangers, repair } = raw;
+  if (typeof id !== 'string' || !id || (content && !content.raids.some((r) => r.id === id))) return null;
+  if (!count(killed) || !count(down) || !count(bosses) || killed > down || down > bosses) return null;
+  if (!count(wipes) || !count(epics) || !count(lapsed) || !count(dkp) || !count(strangers) || !count(repair)) return null;
+  const r: RaidNight = { id, killed, down, bosses, wipes, epics, mine: [], lapsed, dkp, came: [], strangers, repair };
+  for (const m of list(raw.mine)) {
+    if (r.mine.length >= 20) break;
+    if (typeof m === 'string' && m && m.length <= 40) r.mine.push(m);
+  }
+  for (const c of list(raw.came)) {
+    if (r.came.length >= CONFIG.calendar.cameMax) break;
+    if (typeof c === 'string' && c && c.length <= 40) r.came.push(c);
+  }
+  if (typeof raw.why === 'string' && WHY.includes(raw.why)) r.why = raw.why as RaidNight['why'];
+  if (typeof raw.boss === 'string' && raw.boss && raw.boss.length <= 80) r.boss = raw.boss;
+  return r;
+}
+
 /** A night's result, field by field; a bad one is dropped (not its event). */
-function resultV4(raw: unknown): NightResult | null {
+function resultV4(raw: unknown, content: Ctx['content']): NightResult | null {
   if (!isObj(raw)) return null;
   const { matches, wins, honor, hks, marks, renown, me } = raw;
   if (!count(matches) || !count(wins) || wins > matches || !count(honor) || !count(hks) || !count(marks) || !count(renown)) return null;
@@ -50,6 +73,8 @@ function resultV4(raw: unknown): NightResult | null {
   if (raw.away === true) r.away = true;
   if (raw.stopped === true) r.stopped = true;
   if (typeof raw.block === 'string' && raw.block && raw.block.length <= 80) r.block = raw.block;
+  const raid = raidV4(raw.raid, content);
+  if (raid) r.raid = raid;
   return r;
 }
 
