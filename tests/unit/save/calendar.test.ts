@@ -73,3 +73,21 @@ describe('the guild calendar in the save', () => {
     expect(s.calendar.events).toHaveLength(4);
   });
 });
+
+describe('a raid night\'s report', () => {
+  const raidId = CONTENT.raids[0].id;
+  const raid = { id: raidId, killed: 2, down: 3, bosses: 10, wipes: 1, why: 'wipes', boss: 'Garr', epics: 5, mine: ['i1'], lapsed: 1, dkp: 70, came: ['Aria'], strangers: 9, repair: 400 };
+  const night = (id: number, r: unknown) => ({ id, kind: 'raid', raidId, at: 1000 * id, tz: 60, weekId: '2026-W49', result: { matches: 0, wins: 0, honor: 0, hks: 0, marks: 0, renown: 0, me: { kills: 0, bases: 0 }, came: [], away: true, raid: r } });
+  it('a good part is kept, a bad one dropped alone, came cut at cameMax', () => {
+    const many = Array.from({ length: CONFIG.calendar.cameMax + 5 }, (_, i) => `m${i}`);
+    const evs = [night(1, raid), night(2, { ...raid, killed: 9 }), night(3, { ...raid, id: 'raid:nowhere' }), night(4, { ...raid, why: 'x', came: many })];
+    const s = sanitizeV4({ ...DEFAULTS, calendar: { nextId: 1, events: evs } }, DEFAULTS, CONTENT);
+    const [a, b, c, d] = s.calendar.events;
+    expect(a.result?.raid).toEqual(raid);
+    expect(b.result).toBeDefined();
+    expect(b.result?.raid).toBeUndefined();
+    expect(c.result?.raid).toBeUndefined();
+    expect(d.result?.raid?.why).toBeUndefined();
+    expect(d.result?.raid?.came).toHaveLength(CONFIG.calendar.cameMax);
+  });
+});

@@ -22,6 +22,7 @@ import type { ClassId, GuildMember, Item, LootRule, Mate, RaidLock, Role } from 
 import { LOOT_RULES, ROLES } from './types.ts';
 import { buildCount, buildVariant, mateTalents, talentIdByName, variantHolding } from './talents.ts';
 import { townErrands } from './zone.ts';
+import { repairBill } from './forge.ts';
 import { settleLoot } from './loot-window.ts';
 import { recordRaidFirst } from './rivals.ts';
 
@@ -253,6 +254,12 @@ export interface RaidRun {
   dkp: number;
   /** Why it ended: the last boss's chest, or CONFIG.raid.tries wipes on a boss (null while it runs, or voted out). */
   ended: 'clear' | 'tries' | null;
+  /** The calendar event this raid is the night of (set by the `raidNight` command only). */
+  night?: number;
+  /** The pieces the roll timer let go. */
+  lapsed: number;
+  /** The repair bill as the raid opened, copper. */
+  billFrom: number;
 }
 
 /**
@@ -356,7 +363,7 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
     others: [...seated, ...strangers].filter((m) => !group.includes(m)),
     members: seated.map((m) => m.name),
     strangers: strangers.length, readiness: rd, rule: g.player.guild.lootRule,
-    down: [...(lock?.down ?? [])], resumed: lock?.down.length ?? 0, killed: [], epics: [], dkp: 0, ended: null,
+    down: [...(lock?.down ?? [])], resumed: lock?.down.length ?? 0, killed: [], epics: [], dkp: 0, ended: null, lapsed: 0, billFrom: repairBill(g),
   };
   // The zone's partners stay behind, as for a dungeon.
   const temps = g.group.filter((m) => m.temp);

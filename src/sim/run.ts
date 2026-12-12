@@ -1837,7 +1837,7 @@ export function runStep(g: Game, dt: number): void {
     case 'done':
       if (r.t > T.summaryMs && !r.summary) {
         r.summary = r.gaveUp ? 'gaveUp' : 'done';
-        g.emit({ type: 'summary', kind: r.summary, dungeon: r.dungeon.name, wipes: r.wipes });
+        g.emit({ type: 'summary', kind: r.summary, dungeon: r.dungeon.name, wipes: r.wipes, ...(r.raid ? { raid: true as const } : {}) });
       }
       break;
   }
