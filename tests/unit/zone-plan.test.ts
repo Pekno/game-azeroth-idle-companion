@@ -264,6 +264,22 @@ describe('the decisions', () => {
   });
 });
 
+describe('a hero who has died out of every zone of his level', () => {
+  it('is given the zone he lost first back at the decision (step 5b: a level-17 seed stood 45 hours in a grey zone)', () => {
+    const g = hero(21, 'humain', 17);
+    const band = CONTENT.zones.filter((z) => territory(g, z) !== 'enemy' && z.minLevel <= 17 && z.maxLevel >= 17);
+    expect(band.length).toBeGreaterThan(2);
+    for (const z of band) {
+      g.player.zone = z.id;
+      for (let i = 0; i < CONFIG.zone.death.outingMax; i++) noteOutingDeath(g);
+    }
+    expect(band.every((z) => !fightable(g, z))).toBe(true);
+    const plan = planWork(g);
+    expect(band.filter((z) => fightable(g, z)).length).toBe(1);
+    expect(plan.ranked.some((c) => band.some((z) => z.id === c.zone.id) && c.gain > 0)).toBe(true);
+  });
+});
+
 describe('the deaths of an outing', () => {
   it('after the third the hero goes home and the zone is lost to the planner until he has gained two levels', () => {
     const g = hero(20, 'humain', 12);

@@ -1,7 +1,8 @@
 import { loadContent } from './lib/content.ts';
 import { climbSeed, makeCtx } from './balance/lib.ts';
 import { statOf } from '../src/sim/stats.ts';
-import { inTown, questWorkMs } from '../src/sim/zone/plan.ts';
+import { basePace, inTown, questWorkMs } from '../src/sim/zone/plan.ts';
+import { questXp } from '../src/sim/zone/quests.ts';
 import { fightable } from '../src/sim/zone/danger.ts';
 import { townStop, tripTo } from '../src/sim/zone/route.ts';
 import { questPlaces } from '../src/sim/zone/places.ts';
@@ -24,6 +25,11 @@ const seed = Number(arg('seed', '1'));
 const from = Number(arg('from', '0'));
 const to = Number(arg('to', '300'));
 const quiet = process.argv.includes('--quiet');
+/** `--horizons 30,60,120,240`: for each of the first `--decisions n` decisions of the window, what the choice would be at each horizon (minutes), and the hand-ins' XP it would go and collect. */
+const horizons = arg('horizons', '').split(',').filter(Boolean).map(Number);
+const maxDecisions = Number(arg('decisions', '10'));
+let shown = 0;
+const tally: Record<number, { go: number; xp: number; hands: number }> = {};
 const H = 3_600_000;
 
 const ctx = makeCtx(loadContent(), arg('class', '') ? { class: arg('class', '') } : {});
@@ -93,6 +99,30 @@ function watch(g: Game): void {
           console.log(`            log: ${t.done ? 'DONE' : 'held'} L${t.plan.def.level ?? '?'} ${t.plan.name.slice(0, 40)} (listed ${g.content.zones.find((x) => x.id === t.zone)?.name}) ender ${ends} [${why}]`);
         }
       }
+      if (p.why === 'none') console.log('          band: ' + g.content.zones.filter((x) => x.minLevel <= L && L <= x.maxLevel + 10).map((x) => `${x.name}${fightable(g, x) ? '' : ' (lost or above)'}`).join(', '));
+      if (horizons.length) {
+        shown++;
+        const here = p.ranked.find((c) => c.zone.id === g.zoneDef().id);
+        const line = horizons.map((h) => {
+          const H2 = h * 60_000;
+          const gainAt = (c: (typeof p.ranked)[number]): number => {
+            const left = Math.max(0, H2 - (c.zone.id === g.zoneDef().id ? 0 : c.tripMs));
+            const earned = c.workMs > 0 ? c.worth * (Math.min(c.workMs, left) / c.workMs) : 0;
+            const town = !g.content.zones.some((z) => z.id === c.zone.id) || !fightable(g, c.zone);
+            return earned + (town ? 0 : basePace(g, c.zone) * left);
+          };
+          const sorted = [...p.ranked].sort((x, y) => gainAt(y) - gainAt(x));
+          const best = sorted[0];
+          const goes = !!best && !!here && best !== here && gainAt(best) > gainAt(here) * 1.1;
+          const t = (tally[h] ??= { go: 0, xp: 0, hands: 0 });
+          if (goes) {
+            t.go++;
+            for (const q of g.zone.log) if (q.done && enderZones(g, q.plan.def, q.zone).includes(best.zone.id)) { t.hands++; t.xp += questXp(g, q.plan); }
+          }
+          return `${h}: ${goes ? `GO ${best.zone.name} (trip ${(best.tripMs / 60000).toFixed(0)}, work ${(best.workMs / 60000).toFixed(0)}, worth ${Math.round(best.worth)}, ${best.hands} hands)` : 'stay'}`;
+        }).join(' | ');
+        if (shown % 12 === 1 && shown <= maxDecisions * 12) console.log('          at H (min): ' + line);
+      }
       for (const c of p.ranked.slice(0, 5)) {
         console.log(`          ${c.zone.name.padEnd(24)} worth ${String(Math.round(c.worth)).padStart(6)} xp  hands ${c.hands} held ${c.held} offers ${c.offers}  trip ${(c.tripMs / 60000).toFixed(1)} min  work ${(c.workMs / 60000).toFixed(1)} min  score ${Math.round(c.score)} xp/h${c.zone.id === g.zoneDef().id ? '  <- here' : ''}`);
       }
@@ -112,6 +142,7 @@ function watch(g: Game): void {
 }
 
 const r = climbSeed(ctx, seed, to, false, { watch });
+for (const [h, t] of Object.entries(tally)) console.log(`H ${h} min: goes at ${t.go} of ${shown} decisions go; the met quests of the zones chosen: ${t.hands} hand-ins, ${Math.round(t.xp)} xp at their present value`);
 console.log(`\nseed ${seed}: level ${r.reached} at ${r.hours.toFixed(1)} h, stuck ${r.stuck}`);
 const by: Record<number, { n: number; est: number; worked: number; elapsed: number }> = {};
 for (const x of rows) {

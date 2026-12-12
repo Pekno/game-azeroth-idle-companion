@@ -8,7 +8,7 @@ import { zoneLevel } from '../levels.ts';
 import { territory } from '../pvp.ts';
 import { skulled } from './log.ts';
 import { goalGot, goalNeed, questXp, questXpOf } from './quests.ts';
-import { fightable, workable } from './danger.ts';
+import { fightable, pardonOldest, workable } from './danger.ts';
 import { questPlaces } from './places.ts';
 import { suggestZone } from './track.ts';
 import { townStop, tripTo } from './route.ts';
@@ -144,7 +144,12 @@ export function planWork(g: Game): WorkPlan {
   }
   // The zones he can fight in count whole; a zone he cannot fight in counts for the hand-ins that stand in its Town (below), nothing else.
   const open = g.content.zones.filter((z) => z.id === cur.id || territory(g, z) !== 'enemy');
-  const zones = open.filter((z) => fightable(g, z));
+  let zones = open.filter((z) => fightable(g, z));
+  // (A hero with no zone of his level left to fight in gets the first zone he lost back: the death rule must not leave him nowhere to level.)
+  if (!zones.some((z) => z.maxLevel >= L)) {
+    pardonOldest(g);
+    zones = open.filter((z) => fightable(g, z));
+  }
   const room = Math.max(0, Z.quest.logMax - g.zone.log.length);
   if (room > 0) {
     for (const z of zones) {
@@ -154,7 +159,7 @@ export function planWork(g: Game): WorkPlan {
   }
   const minWorth = P.minWorth * xpToLevel(L);
   const real = realWalks(g);
-  const ranked: (Candidate & { reach: boolean })[] = [];
+  const ranked: (Candidate & { reach: boolean; base: number })[] = [];
   const towns = open.filter((z) => !zones.includes(z) && parts.get(z.id)?.hands.some((t) => inTown(g, z, t)));
   for (const z of [...zones, ...towns]) {
     const p = parts.get(z.id);
@@ -190,6 +195,9 @@ export function planWork(g: Game): WorkPlan {
   const grind = suggestZone(g);
   if (!ranked.some((c) => c.zone.id === grind.id) && zones.some((z) => z.id === grind.id)) ranked.push(candidate(g, grind, false, 0, 0, 0, 0, 0, real));
   const ok = ranked.filter((c) => c.reach);
+  // Every candidate is priced over the same span, the horizon (tried longer and shorter in step 5b: 30 minutes is the best of 15, 30 and 120, see config/zone.ts).
+  const H = P.horizonMs;
+  for (const c of ok) price(c, H);
   ok.sort((a, b) => b.gain - a.gain || (a.zone.id === cur.id ? -1 : 0));
   const here = ok.find((c) => c.zone.id === cur.id) ?? null;
   const best = ok[0] ?? null;
@@ -204,7 +212,7 @@ export function planWork(g: Game): WorkPlan {
  * One zone's candidate: its work, and what the hero earns over the horizon `H` by working it (`gain`, XP). The trip is time at nothing; then the work at its own pace until it runs out or `H` does; the rest of
  * `H`, and the base pace of the zone (`basePace`: the XP a hero earns killing with no quest) all the time he is not travelling. `score` is the same gain in XP an hour, for the trace.
  */
-function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: number, hands: number, held: number, offers: number, real: boolean): Candidate & { reach: boolean } {
+function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: number, hands: number, held: number, offers: number, real: boolean): Candidate & { reach: boolean; base: number } {
   let tripMs = 0;
   let fare = 0;
   let reach = true;
@@ -214,15 +222,17 @@ function candidate(g: Game, z: ZoneDef, town: boolean, worth: number, workMs: nu
     tripMs = trip ? trip.ms : Z.travelMs;
     fare = trip?.fare ?? 0;
   }
-  const H = P.horizonMs;
-  const left = Math.max(0, H - tripMs);
-  const worked = Math.min(workMs, left);
-  const earned = workMs > 0 ? worth * (worked / workMs) : 0;
   // (A zone he cannot fight in earns no grind: he dies there.)
   const base = town || !fightable(g, z) ? 0 : basePace(g, z);
-  // (The base pace runs all the time he is not travelling: a quest's kills are kills, and pay their own XP besides the quest's.)
-  const gain = earned + base * left;
-  return { zone: z, worth, workMs, tripMs, fare, gain, score: gain * (3_600_000 / H), hands, held, offers, reach };
+  return { zone: z, worth, workMs, tripMs, fare, gain: 0, score: 0, hands, held, offers, reach, base };
+}
+
+/** The candidate priced over the span `H`: the trip is time at nothing, the work earns its worth at its own pace until it runs out or `H` does, and the base pace runs all the time he is not travelling (a quest's kills are kills, and pay their own XP besides the quest's). */
+function price(c: Candidate & { base: number }, H: number): void {
+  const left = Math.max(0, H - c.tripMs);
+  const earned = c.workMs > 0 ? c.worth * (Math.min(c.workMs, left) / c.workMs) : 0;
+  c.gain = earned + c.base * left;
+  c.score = c.gain * (3_600_000 / H);
 }
 
 /** What a hero earns grinding in the zone with no quest, XP a ms: a kill of the zone's level (`zoneLevel` of his, a grey zone pays him the gray factor) every `grindMs` of play (the fight, its rest, the walk and the loot between pulls). */

@@ -576,8 +576,11 @@ export interface TravelTally {
   guardDeaths: number;
   guardDry: number;
   guardLanding: number;
+  /** The met quests a full log put off (log.ts `roomMaker`), and their XP at the level he had: XP earned and not paid (#339, step 5b). */
+  putOffMet: number;
+  putOffXp: number;
 }
-export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0, decisions: 0, idleMs: 0, guardDeaths: 0, guardDry: 0, guardLanding: 0 });
+export const noTravel = (): TravelTally => ({ n: 0, ms: 0, flights: 0, flightMs: 0, boats: 0, rideMs: 0, waitMs: 0, walkMs: 0, walkYd: 0, fare: 0, broke: 0, decisions: 0, idleMs: 0, guardDeaths: 0, guardDry: 0, guardLanding: 0, putOffMet: 0, putOffXp: 0 });
 
 /** The planner decided (the balance report counts them). */
 export function noteDecision(g: Game): void {
@@ -596,7 +599,7 @@ export function walkTally(g: Game): Map<number, WalkTally> {
   if (!m) tallies.set(g, (m = new Map()));
   return m;
 }
-const tallyOf = (g: Game): WalkTally => {
+export const tallyOf = (g: Game): WalkTally => {
   const m = walkTally(g);
   const l = g.player.level;
   let t = m.get(l);

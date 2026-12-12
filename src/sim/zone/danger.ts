@@ -29,6 +29,17 @@ const lost = (g: Game, z: ZoneDef, level: number): boolean => level < (scarOf(g)
  * climb (the report's « worn at level »), under the 70 % that `underGeared` marks a zone orange for, and he plays those zones all the same, at one to two deaths an hour; what tells that a zone is too much for him is
  * his deaths there, not a threshold on the doll. `suggestZone` still prefers the zones his gear reaches (`geared`).
  */
+/**
+ * A hero who has died out of every zone his level can play (the own side's and the contested, up to his level) has nowhere to level: the zone he lost first is given back (#339 step 5b: a level-17 hero stood 45 hours in a
+ * grey Elwynn Forest with Westfall, Loch Modan, Darkshore, Redridge and Stonetalon all lost, and the band's other zones the enemy's). The same second chance a reload gives, once, at the planner's decision.
+ */
+export function pardonOldest(g: Game): void {
+  const lostMap = scarOf(g).lost;
+  let first: string | null = null;
+  for (const [id, at] of lostMap) if (first === null || at < lostMap.get(first)!) first = id;
+  if (first !== null) lostMap.delete(first);
+}
+
 export const fightable = (g: Game, z: ZoneDef, level: number = g.player.level): boolean => z.minLevel <= level && !lost(g, z, level);
 
 /** The zone's recommended gear is within his reach (levels.ts `underGeared`): what `suggestZone` prefers among the zones he can fight in. */

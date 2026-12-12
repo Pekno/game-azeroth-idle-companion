@@ -20,7 +20,7 @@ import { type Item, type MealKind } from '../types.ts';
 import { type OutingNode, type QuestPlan, type ZoneTask } from './types.ts';
 import { zoneLeave, partnerQuest } from './invite.ts';
 import { startEvent, eventEnd } from './events.ts';
-import { skipWalk } from './walk.ts';
+import { skipWalk, tallyOf } from './walk.ts';
 import { enderZones } from './where.ts';
 import { finishObjective, logDrop, logTask, logWork, refreshLog } from './log.ts';
 
@@ -393,6 +393,11 @@ export function putOff(g: Game, plan: QuestPlan, why: string): void {
 
 /** A quest of the log is put off (its progress kept in Player.questGot): it leaves the log, goes behind the zone's others and comes back once the hero can take it (quest-items.ts takeBlock). The caller moves on. */
 export function putOffTask(g: Game, t: ZoneTask, why: string): void {
+  if (t.done) {
+    const tl = tallyOf(g).travel;
+    tl.putOffMet++;
+    tl.putOffXp += questXp(g, t.plan);
+  }
   putOff(g, t.plan, why);
   logDrop(g, t);
   g.touch('save', 'tracker', 'inventory');

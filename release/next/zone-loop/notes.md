@@ -82,5 +82,31 @@ Measured (the climb block, `zone-loop-s5a.json`, 8 seeds, main = 247.7 h and lev
 
 The walking share (42-58 % of the time between steps), as facts, nothing changed: see the report to the coordinator.
 
+### Step 5b: the horizon's length (#339, tested and kept)
+
+The hypothesis: over 30 minutes a far zone's trip (10 to 23 minutes at 41-60) eats the span, so going never wins, the met quests wait for enders he never flies to, and `roomMaker` throws them out. Tested on seed 1 at levels 42-45 (`node tools/zone-trace.ts --seed 1 --from 120 --to 135 --horizons 30,60,120,240`, 117 decisions):
+
+| H (min) | decisions that go | note |
+|---|---|---|
+| 30 | 13 | |
+| 60 | 77 | the destination is Feralas (trip 11-23 min, work 98-157 min, worth 12-20k XP), almost never a met quest's ender: the zones chosen hold 9-14 hand-ins of 3-4k XP in all |
+| 120 | 91 | |
+| 240 | 94 | the answer no longer moves from 120 up |
+
+Confirmed on the choice, refuted on the play. A longer span does go more often, but it plays worse:
+
+| Rule | levels at 150 h, 8 seeds | note |
+|---|---|---|
+| H = 15 min | 42.8 | |
+| H = 30 min (5a) | 45.4 | kept |
+| H = 3 x the trip to the richest other zone, 30 to 120 min | 44.3 | climb 284.6 h (262.9 - 300.0), 6 of 8 at 60; zone changes 31.5 / 47.5 / 61.5 at 31-40 / 41-50 / 51-60 for 25.5 / 40 / 53.5 at 30 min |
+| H = 120 min flat | levels 11-30 about a tenth slower on the 100 h traces (trips of 2-8 min, whose work is short) and a level-17 seed that ended in a grey Elwynn Forest with every zone of its band lost | not run as a climb |
+
+So `horizonMs` stays 30 minutes, with its table in `config/zone.ts`. The hypothesis's second half is also small: the met quests a full log put off are 0 / 0 / 0 / 3.6 / 3.8 / 5.9 a seed per bracket (levels 1-10 ... 51-60), worth 0 / 0 / 0 / 794 / 642 / 1,909 XP at the hero's level then (metrics `plan.putoff.met`, `plan.putoff.xp`). A level at 41-50 is worth far more than a bracket's put-off XP: the quests thrown out are grey ones (their enders are in zones of levels 20-30), and a met quest already counts at its present XP (`questXp`) in the plan.
+
+What 5b added: `pardonOldest` (danger.ts), the first zone a hero lost is given back at the decision when none of his level's zones that is not the enemy's is left (the 100 h traces of the 120-minute rule found a level-17 seed with five zones lost, standing 45 hours in a grey Elwynn Forest; it never fires in the 5a climb); the metrics `plan.putoff.met`, `plan.putoff.xp`, `plan.travel.h`; `zone-trace --horizons a,b,c`.
+
+Climb 2 of 2 (`zone-loop-s5b2.json`, the final code) equals 5a seed for seed: 275.3 h (259.9 - 300.0), 59.8 levels. Hours on the zone changes' routes a seed, per bracket (1-10 ... 51-60): 0.26 / 1.29 / 2.52 / 3.18 / 5.22 / 8.22, 20.7 h in all, against a gap to main (247.7 h) of 27.6 h: three quarters of the gap is travel being real (main's change is a flat 6 s flight and its errands price a capital at 250 yd). By bracket the gap is 31-40 +2.4 h with 3.2 h of travel (the rest of the loop is slightly faster), 41-50 +14 h with 5.2 h, 51-60 +16 h with 8.2 h: travel explains about a third of the 41-50 gap and half of 51-60; the other half is quests per hour (1.4-1.7 against 2.4).
+
 ## Open
 - The late brackets (31-60) run at 1.4-1.9 quests an hour against main's 2.4, with 70-90 zone changes a bracket: the planner still moves him for quests worth little (a grey offer in a low zone scores high because its work is estimated at two minutes). Next: price a hand-in and an offer by the XP the level would pay now (a grey quest's XP is small), cap the zone changes of a bracket, and make the walk between steps (41 % of the time) shorter, which is the loop's biggest sink and not the planner's.

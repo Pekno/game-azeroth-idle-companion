@@ -172,8 +172,10 @@ export const zone = {
    */
   walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth', swimYps: 4.72, trip: { capitalYd: 250, dockReachYd: 30 }, path: { snapYd: 25, cacheMax: 4096 } },
   /**
-   * The planner (#339 steps 3 and 5a, `sim/zone/plan.ts`): where the hero's work is. Plans are compared over one span, the horizon `horizonMs` (30 minutes: about two outings of play, as long as the work he
-   * could do in one zone before the next decision and short enough that a far zone's trip is a real share of it): going is nothing earned for the trip, then the zone's work at its pace, then the base pace
+   * The planner (#339 steps 3 and 5a, `sim/zone/plan.ts`): where the hero's work is. Plans are compared over one span, the horizon `horizonMs` (30 minutes: about two outings of play. Step 5b (2026-12-12) tried the span the choice is really about, on the hypothesis that over 30 minutes a far zone's 10 to 23 minute trip eats the span and nothing is worth going to:
+   * the traced choices of a level-42 hero (`node tools/zone-trace.ts --horizons 30,60,120,240`) do go to another zone at 13 of 117 decisions over 30 minutes, 77 over 60, 91 over 120 and 94 over 240. But a longer span did not play better:
+   * levels at 150 h on eight seeds, 15 minutes 42.8, 30 minutes 45.4, a span following the trip (three times the trip to the richest other zone, 30 to 120 minutes) 44.3, and a climb of the last at 284.6 h against 275.3 for 30 minutes
+   * with more zone changes (47.5 and 61.5 a seed at 41-50 and 51-60, for 40 and 53.5). So 30 stays): going is nothing earned for the trip, then the zone's work at its pace, then the base pace
    * for the rest; staying is the same with no trip. The work is estimated, not played: `killMs` the time of a kill or of one drop's chance in a fight that pays a quest, `gatherMs`, `useMs`, `exploreMs` and
    * `escortMs` the other lines'; `questMs` the quest's own frames and `turnMs` a hand-in at a giver already there; `workK` (level, factor) brings the lines' time to what a quest takes all in (the walks between
    * pulls, the meals, the loot, the supplies), measured on the climb's traces by bracket (`docs/sim/plan.md`, a seed's own ratio within ±30 % of its bracket's). `grindMs` (100 s): a kill of the zone's level every
