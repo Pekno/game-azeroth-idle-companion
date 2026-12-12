@@ -193,6 +193,8 @@ export interface BgRules {
   readonly feats: readonly [string, string];
   /** What the score pays the hero (honor, reputation), called each tick. */
   paid(g: Game, match: Match): void;
+  /** What a win pays the hero at the match's end (called once by bgEnd, only for a win). */
+  won?(g: Game, match: Match): void;
   /** Whether an order on `aim` (a place id, or an aim such as `flag:horde`) is allowed, and whether it is an attack; null: refused. */
   canOrder(match: Match, aim: string): { attack: boolean } | null;
   /** Whether the standing order is done (dropped by the engine). */

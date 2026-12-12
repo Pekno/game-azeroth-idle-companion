@@ -28,6 +28,7 @@ export function bgEnd(g: Game, match: Match, quit: boolean, forfeit = false): vo
   stat(g, 'bgMatches');
   const won = !quit && !forfeit && match.winner === match.hero;
   if (won) stat(g, 'bgWins');
+  if (won) match.rules.won?.(g, match);
   const other = match.hero === 'alliance' ? 'horde' : 'alliance';
   g.emit({ type: 'bgEnd', bg: match.def.id, ...(match.night !== undefined ? { night: match.night } : {}), won, quit, score: [match.score[match.hero], match.score[other]], view: matchView(match) });
   if (!quit) g.player.bg.deserterMs = 0;
