@@ -421,7 +421,50 @@ describe('the places the data lets a walker reach (#317)', () => {
 
   it('the automatic links left are the places the data does not settle: a count pinned on purpose, each one a place for the owner (#317)', () => {
     const left = Object.keys(GRIDS).reduce((n, z) => n + autos(z), 0);
-    expect(left).toBe(12);
+    expect(left).toBe(7);
+  });
+
+  /** The cells of a zone's grid on which `at` stands within a few cells, any layer: whether a spawn of the dump has ground under it. */
+  const standsOn = (zone: string, at: Pt): boolean => {
+    const g = GRIDS[zone];
+    const [r0, c0] = cellAt(g, at);
+    for (let r = r0 - 2; r <= r0 + 2; r++) for (let c = c0 - 2; c <= c0 + 2; c++) if (r >= 0 && c >= 0 && r < g.rows && c < g.cols && passAny(g, r * g.cols + c)) return true;
+    return false;
+  };
+  const flightMaster = (zone: string): Pt => {
+    const z = CONTENT.zones.find((q) => q.id === zone)!;
+    return z.places!.flights![0].at as Pt;
+  };
+
+  it('a cluster’s centre that lies over its monsters is reached where they stand (#317): Silithus’s Hive’Regal Hive Lord is walked to in the hive, with no automatic link', () => {
+    expect(autos('zone:1377')).toBe(0);
+    // The two spawns of the dump (z -85 and -67) are in the hive, 100 yards apart; the centre of their cluster is on the hill above them.
+    expect(standsOn('zone:1377', [-8130, 748])).toBe(true);
+    const r = routeBetween(fake('zone:1377'), flightMaster('zone:1377'), [-8130, 748])!;
+    expect(r.segs.some((s) => s.kind === 'ride')).toBe(false);
+  });
+
+  it('Eastern Plaguelands’ Invader’s Scourgestones spot is in the Plaguewood tunnel, reached with no automatic link: the Crypt Fiends and Horrors stand on its floor 80 yards under the hill', () => {
+    expect(autos('zone:139')).toBe(0);
+    expect(standsOn('zone:139', [2816, -2548])).toBe(true);
+    const r = routeBetween(fake('zone:139'), flightMaster('zone:139'), [2816, -2548])!;
+    expect(r.segs.some((s) => s.kind === 'ride')).toBe(false);
+  });
+
+  it('Mulgore’s Copper Vein cluster is a centre of 345 spawns on a knoll: the veins themselves, on the land and in the cave, are walked to with no automatic link', () => {
+    expect(autos('zone:215')).toBe(0);
+    for (const at of [[-2266, 325], [-2299, 386], [-2126, 342]] as Pt[]) expect(standsOn('zone:215', at)).toBe(true);
+  });
+
+  it('Stranglethorn’s Mosh’Ogg Ogre Mound is entered by its mouth, which lies beyond the zone’s box: the grid reaches it (reach.ts) and the Splinter Fist ogres are walked to with no automatic link', () => {
+    const zone = CONTENT.zones.find((q) => q.id === 'zone:33')!;
+    const g = GRIDS['zone:33'];
+    // The box ends at x -11169; the mound’s mouth is at about (-11100, -90).
+    expect(g.x0).toBeGreaterThan(zone.extent!.box[2] + 40);
+    expect(autos('zone:33')).toBe(0);
+    expect(standsOn('zone:33', [-11179, -113])).toBe(true);
+    const r = routeBetween(fake('zone:33'), flightMaster('zone:33'), [-11179, -113])!;
+    expect(r.segs.some((s) => s.kind === 'ride')).toBe(false);
   });
 });
 
