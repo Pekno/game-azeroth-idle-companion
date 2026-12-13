@@ -705,7 +705,9 @@ export interface DungeonRun {
   /** Buy the charter, the places and the tiers as soon as the pilot can (headless `guild` option). Default on. */
   guild?: boolean;
   /** Once the game is made (a guild of four, say). */
-  setup?: 'fullGuild';
+  setup?: 'fullGuild' | 'bgGuild';
+  /** The kind of the `bgGuild` set-up (the battleground rows' guild of 20). */
+  guildKind?: BgGuildKind;
   /** After every simulated second (keep the members online, say). */
   each?: 'keepOnline';
   /** The seat the hero queues in (the sandbox's role: the hero's spec is whatever the save says); without it the block queues as DPS, spec included. */
@@ -899,6 +901,7 @@ export function dungeonSeed(c: Ctx, hero: DungeonHero, policy: RollPolicy, o: Du
   // The block queues as DPS: the hero's spec is DPS, so the seat is on-spec (the Druide's default spec heals).
   if (!o.seat) dpsSpec(g);
   if (o.setup === 'fullGuild') fullGuild(g);
+  if (o.setup === 'bgGuild') bgGuild(g, o.guildKind ?? 'hybrid');
   const had = milestonesOf(g.player);
   const when = new Map<Milestone, { runs: number; min: number }>();
   const l0 = g.player.level;
@@ -4058,6 +4061,8 @@ export const BG_LEVELS = [25, 35, 45, 55, 60] as const;
 /** The light block: its brackets, its seeds (one match each) and the classes it plays (the default one, a healer, a caster). */
 export const BG_LIGHT_LEVELS = [25, 60] as const;
 export const BG_SEEDS = 4;
+/** The game minutes of a guild's dungeon seed: about the hours of the battleground guild rows' seeds. */
+export const BG_DJ_MIN = 180;
 export const BG_LIGHT_CLASSES = ['Druide', 'Prêtre', 'Mage'] as const;
 /** The full block: matches a seed. */
 export const BG_FULL_MATCHES = 2;
@@ -4099,6 +4104,8 @@ export interface BgMatchRaw {
 
 export interface BgSeed {
   matches: BgMatchRaw[];
+  /** The seed's game hours. */
+  hours: number;
   /** Honor an hour of game time, the queue and the road in between included. */
   honorH: number;
   /** The part of the honor an hour the captures paid (captures × `warsong.captureKills` kills' honor of his level). */
@@ -4118,7 +4125,7 @@ export const BG_GUILDS = { jce: [90, 20], hybrid: [60, 60], jcj: [20, 90] } as c
 export type BgGuildKind = keyof typeof BG_GUILDS;
 
 /** A founded guild of 20 members at the hero's level, in the hero's bracket, always online, of one kind's Maîtrise (the hero keeps his own). */
-function bgGuild(g: Game, kind: BgGuildKind): void {
+export function bgGuild(g: Game, kind: BgGuildKind): void {
   const [mastery, pvpMastery] = BG_GUILDS[kind];
   const p = g.player;
   p.guild.founded = true;
@@ -4242,7 +4249,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   const r0 = performance.now();
   pilotRun(road, BG_ROAD_MIN * MIN, { build: BUILD });
   const roadCpuMs = performance.now() - r0;
-  return { matches, honorH, captureHonorH, marksH, repH, renownH, roadCpuMs };
+  return { matches, hours, honorH, captureHonorH, marksH, repH, renownH, roadCpuMs };
 }
 
 const median = (xs: number[]): number => {
@@ -4271,6 +4278,7 @@ export function bgAgg(raws: BgSeed[]) {
     draw: avg(per((m) => Number(m.draw))),
     captures: per((m) => m.captures),
     returns: per((m) => m.returns),
+    hours: raws.map((r) => r.hours),
     honorH: raws.map((r) => r.honorH),
     captureHonorH: raws.map((r) => r.captureHonorH),
     marksH: raws.map((r) => r.marksH),
