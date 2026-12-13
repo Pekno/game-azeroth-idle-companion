@@ -356,6 +356,7 @@ describe('every place the walks go to', () => {
     return best;
   };
 
+  // (Every zone is flooded from its home: about 25 s alone on the owner’s PC, more on a loaded machine or a runner, over the default 20 s.)
   it('the land is one: from a zone’s flight master or inn, every passable cell is reached by steps and links', () => {
     for (const z of CONTENT.zones as ZoneDef[]) {
       const g = GRIDS[z.id];
@@ -374,7 +375,7 @@ describe('every place the walks go to', () => {
       const lost = passable(g) - flood(g, k);
       expect(lost, `${z.name}: the nodes the home does not reach`).toBeLessThanOrEqual(8);
     }
-  });
+  }, 120_000);
 
   it('every quest spot, inn, flight master and vendor is on that land or within 25 yards of it, but the pinned exceptions that walk a longer stub', () => {
     let places = 0;
