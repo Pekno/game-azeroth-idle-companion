@@ -14,14 +14,14 @@ Closes #358
 
 | Kind | Dungeons renown/h (± SE, n=4) | Runs/h | Guild members a run | Arathi `bg.guild.<kind>.renownH` | Warsong `bg.wsg.guild.<kind>.renownH` | Span a seed |
 |---|---|---|---|---|---|---|
-| jce | 2.50 ± 1.60 | 0.44 | 4 | 0.00 ± 0.00 | 0.00 ± 0.00 | dungeons 3 h, Arathi 1.1 h |
-| hybrid | 3.33 ± 1.36 | 0.39 | 4 | 4.73 ± 2.13 | 2.62 ± 0.89 | same |
-| jcj | 1.42 ± 0.72 | 0.33 | 4 | 9.02 ± 3.76 | 11.28 ± 1.61 | same |
+| jce | 2.50 ± 1.60 | 1.33 | 4 | 0.00 ± 0.00 | 0.00 ± 0.00 | dungeons 3 h, Arathi 1.1 h |
+| hybrid | 3.33 ± 1.36 | 1.17 | 4 | 4.73 ± 2.13 | 2.62 ± 0.89 | same |
+| jcj | 1.42 ± 0.72 | 1.00 | 4 | 9.02 ± 3.76 | 11.28 ± 1.61 | same |
 
 - The finder picked Scholomance (13), Dire Maul – West (8), Dire Maul – North (6), Dire Maul – East (6), Blackrock Depths (6), Blackrock Spire – Lower (3).
 - Every group held 4 guild members besides the hero, so each run is a guild group that pays. No cap was hit, every kind finished runs, and all 20 members were still in at the end. The jcj kind gave up 12.5 % of its runs (a −3 loss each).
 - Both activities start at 0 and are floored there, so the jce rows' 0 at the battlegrounds is a floored loss, not an absence of play.
-- Reading: hybrid and jce are within the noise of both battlegrounds. The jcj guild earns about 1.4 points an hour in dungeons against 9.0 at Arathi (gap 7.6, 2 × SE of the difference 7.7: on the edge) and 11.3 at Warsong (gap 9.9, SE 1.8: beyond the noise).
+- Reading: hybrid and jce are within the noise of both battlegrounds. The jcj guild earns about 1.4 points an hour in dungeons against 9.0 at Arathi (gap 7.6, SE of the difference 3.8, so 2 × SE is 7.7: on the edge) and 11.3 at Warsong (gap 9.9, SE of the difference 1.8: beyond the noise).
 - Only 4 seeds, so the SEs are wide; a longer run (`--bg` more seeds) would settle the Arathi edge case.
 
 ## Open

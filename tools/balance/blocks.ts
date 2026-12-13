@@ -2159,7 +2159,7 @@ function renderBgDungeons(c: Ctx, raws: Raws, out: Out): void {
       const flags = (runs === 0 ? ' · no run' : '') + (runs === 0 && avg(r.renownH) !== 0 ? ' · renown moved without a run' : '');
       out.line(`    ${kind}: ${runs} runs · ${n(avg(r.renownH))} renown/h · ${n(r.guildIn)} guild members a run · gave up ${pct(avg(r.gaveUp))} · ${n(avg(r.roster.map((x) => x.members)))} members at the end · cap hit in ${capped}/${r.renownH.length} seeds${flags}`);
       out.metric(`bg.dungeon.guild.${kind}.renownH`, `Guild Renommée an hour in random dungeons at 60, queue and road included, with a ${kind} guild`, r.renownH, { unit: 'points/h', col: `${kind} renown/h` });
-      out.metric(`bg.dungeon.guild.${kind}.runsH`, `Completed dungeon runs an hour at 60 with a ${kind} guild`, r.runs.map((x) => x / (BG_DJ_MIN / 60)), { unit: 'runs/h', col: `${kind} runs` });
+      out.metric(`bg.dungeon.guild.${kind}.runsH`, `Completed dungeon runs an hour at 60 with a ${kind} guild`, r.runs, { unit: 'runs/h', col: `${kind} runs` });
       out.metric(`bg.dungeon.guild.${kind}.guildIn`, `Guild members in the hero's group a run at 60 with a ${kind} guild`, r.guildIn, { col: `${kind} guild in` });
       out.metric(`bg.dungeon.guild.${kind}.gaveUp`, `Share of runs given up at 60 with a ${kind} guild`, r.gaveUp, { unit: 'share', col: `${kind} gave up` });
     }
