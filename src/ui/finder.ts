@@ -214,7 +214,7 @@ export function lfgFramed(app: App, f: Art): string {
   const eye = art('lfgPortrait');
   const tab = (c: 'dj' | 'raid' | 'bg', label: string) => `<button class="cat ftab${app.ui.cat === c ? ' on' : ''}" data-c="${c}">${label}</button>`;
   const head = bg
-    ? `<div class="lhead raid"><div class="h" style="font-size:19px">Champs de bataille</div>${esc(bgBracketText(app.game))}</div>`
+    ? `<div class="lhead raid"><div class="h" style="font-size:19px">Champs de bataille</div>${esc(bgBracketText(app.game, sel?.id))}</div>`
     : raid
     ? `<div class="lhead raid"><div class="h" style="font-size:19px">Recherche de raid</div>${raidSizes(app)} joueurs, au niveau 60</div>`
     : `<div class="lhead"><div class="roles" id="roles">${roleButtons(app)}</div><div class="row ltype"><label for="ftype">Type :</label>${typeSelect(app)}</div></div>`;
