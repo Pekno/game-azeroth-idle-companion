@@ -25,7 +25,7 @@ It is a fan game with Nintendo's names and sprites, and its author's code is not
 | Daycare in real time | Professions and gathering; guild members who progress without you |
 | Trades between players | An auction house (target, Supabase) |
 | World feed replayed with ~16 min delay | A fake « Général » channel: « X obtained [Dawn Blade] » (target) |
-| No raid or legendary zone offline | Same rule: raids live only, zones and dungeons idle |
+| No raid or legendary zone offline | Same rule: raids live only, zones and dungeons idle (a planned raid night is played since #235) |
 
 ## Taken as is
 

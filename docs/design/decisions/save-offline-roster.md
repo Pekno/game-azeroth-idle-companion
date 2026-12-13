@@ -17,7 +17,7 @@ Part of the design docs (docs/design.md).
   26 Oct 2026 (v39).
   « Alt tabing seems to slow down even stop the game ».
   This is not the "reduced yield of dungeons in absence" of the vision: the page is open here.
-- Dungeons in absence (R4): "reduced yield" means a share of time (25 % to begin with), no multiplier; the player's own roll rules stay (the summary says how many were passed); a box « Donjons en mon absence », checked by default; the same rule at 60; never a raid; a run that overruns the end of the absence is carried to its end because a run is not in the save.
+- Dungeons in absence (R4): "reduced yield" means a share of time (25 % to begin with), no multiplier; the player's own roll rules stay (the summary says how many were passed); a box « Donjons en mon absence », checked by default; the same rule at 60; never a raid (reversed for a planned raid night only, issue #235, 2026-12-04: « resolved by the simulation alone with the report »); a run that overruns the end of the absence is carried to its end because a run is not in the save.
   9 Nov 2026 (v113).
   Settles the open question on offline caps: 8 h cap, the zone, 25 % of the time in random dungeons at full loot, no raid.
   Measured: from 41, level 60 reached in 19.9-21.4 h instead of 28.3 h, net gold x3 to x6; the median gap between frank rewards stays about 13 min, so R4 shortens the 41-60 desert without pacing it better.
