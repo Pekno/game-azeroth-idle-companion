@@ -631,7 +631,6 @@ describe('Alterac Valley’s texts', () => {
       expect(m0.rows.map((r) => r.id)).toEqual(['av:keep:alliance', 'av:gy:689', 'av:tower:8', 'av:tower:9', 'av:captain:alliance', 'av:tower:10', 'av:gy:169', 'av:gy:749', 'av:captain:horde', 'av:tower:12', 'av:gy:690', 'av:tower:13', 'av:keep:horde']);
       const row = (id: string) => m0.rows.find((r) => r.id === id)!;
       expect(row('av:gy:689').mark).toBe('[A]');
-      expect(row('av:gy:750' as string)).toBeUndefined();
       expect(row('av:keep:horde').subs.map((s) => s.text)).toContain('Général · 4 maîtres de guerre');
       expect(row('av:keep:alliance').subs.map((s) => s.text)).toContain('Général · 4 maréchaux');
       expect(row('av:tower:9').subs.map((s) => s.text)).toEqual(['Gardes : 4/4']);

@@ -32,6 +32,6 @@ Step 9, `npm run balance -- --blocks bg`, the Alterac Valley rows (the Druide at
 - Step 9: a match's `wipes` counts the fights begun at a general beyond the one that killed him, both sides' attempts together (the `bgGeneral` event fires at each begin): 38-55 a match. Whether that is attackers wiped or fights that only restart is for the owner to read from the real stats; `bossSeats` is the one line to move.
 - Step 9: the beaten general's marshals alive at his death read 0.0 on every match (the spike's finding: a side kills a general with no marshal left).
 - Step 9: a night's CPU is 10.9-13.6 s against the 10 s `awayBarMs` bar, which gates nothing: the bar is the owner's to move.
-- Step 9: no match passed 4 h (longest 171.7 min); no general stayed alive in a row. The sample is 2 seeds a side: the 50 % and 100 % win rates prove nothing yet.
+- Step 9: no match passed 4 h (longest 171.7 min); no general stayed alive in a row. The sample is 2 seeds a side. The Horde won 100 % of its own row and 3 of 4 matches overall (75 %), above the 70 % bar: the owner's call on whether it needs tuning (a larger sample first).
 - Step 11: an NPC of the hero's own side that fights beside him is not drawn in this build (as strangers' pets are not): the enemy NPCs are, with the name and life of the one in front on its plate. Whether allied NPCs should be drawn is for the owner.
 - The Horde's seller has 14 goods and Stormpike's 29: the dump gives 15 shared goods to Stormpike's standing only; the rewards read `pvp.factions` as they are, nothing changed.
