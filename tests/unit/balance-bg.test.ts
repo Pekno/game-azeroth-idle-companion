@@ -32,8 +32,9 @@ describe('the bg block', () => {
     const block = BLOCKS.find((b) => b.id === 'bg')!;
     const seed = bgSeed(c, 25, 'Mage', 1, 1);
     const swap = bgSwapSeed(c, 3, 25, 1);
+    const dj = dungeonSeed(c, { level: 60, doll: 'green' }, 'fair', { minutes: 10, recruit: false, guild: false, setup: 'bgGuild', guildKind: 'jcj', each: 'keepOnline' }, 1);
     const raws: Raws = {};
-    for (const id of block.needs(c)) raws[id] = id.startsWith('bgswap:') ? [swap] : [seed];
+    for (const id of block.needs(c)) raws[id] = id.startsWith('bgswap:') ? [swap] : id.startsWith('bgdj:') ? [dj] : [seed];
     const col = collector();
     block.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
@@ -98,8 +99,10 @@ describe('the bg block', () => {
     for (const k of ['jce', 'hybrid', 'jcj']) expect(needs).toContain(`wsg:60:${dc}:3:${k}`);
     expect(full.needs(c).filter((x) => x.startsWith('wsg:') && !x.includes(':m'))).toHaveLength(WSG_LEVELS.length * 9);
     const seed = bgSeed(c, 15, 'Mage', 1, 1, WSG_ID);
+    const dj = dungeonSeed(c, { level: 60, doll: 'green' }, 'fair', { minutes: 20, recruit: false, guild: false, setup: 'bgGuild', guildKind: 'hybrid', each: 'keepOnline' }, 1);
+    for (const k of ['jce', 'hybrid', 'jcj']) expect(needs).toContain(`bgdj:60:${k}`);
     const raws: Raws = {};
-    for (const id of needs) raws[id] = id.startsWith('bgswap:') ? [bgSwapSeed(c, 3, 25, 1)] : [seed];
+    for (const id of needs) raws[id] = id.startsWith('bgswap:') ? [bgSwapSeed(c, 3, 25, 1)] : id.startsWith('bgdj:') ? [dj] : [seed];
     const col = collector();
     light.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
@@ -111,6 +114,7 @@ describe('the bg block', () => {
     for (const k of ['jce', 'hybrid', 'jcj']) {
       expect(keys).toContain(`bg.guild.${k}.renownH`);
       for (const m of ['win', 'repH', 'renownH']) expect(keys).toContain(`bg.wsg.guild.${k}.${m}`);
+      for (const m of ['renownH', 'runsH', 'guildIn', 'gaveUp']) expect(keys).toContain(`bg.dungeon.guild.${k}.${m}`);
     }
     for (const m of col.metrics) expect(Number.isFinite(m.value), m.key).toBe(true);
   }, 600_000);
