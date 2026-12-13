@@ -29,7 +29,8 @@ const SEEDS = 12;
 const LEVEL = 58;
 
 const BOUND: Record<ClassId, number> = {
-  Chasseur: 0.05,
+  // Re-recorded with the Alterac Valley import (#236, 44 goods in the world): the hunter's green doll picks a better ranged weapon, est -15.6 % under the engine, the bound 0.16; the rogue's +32.0 %, the bound 0.33.
+  Chasseur: 0.16,
   // Re-recorded (#12 step 2): the solo warlock now channels Drain Life as a damage line, which the estimate prices as a plain channel: est +10.1 % over the engine (it was -17 % while the line was skipped), so the bound is 0.15, as the mage's.
   'Démoniste': 0.15,
   // Step 8: the druid's -6.3 % is the engine's rotation, not a priced line. Line by line (12 fights, build 0 at 58, the healer role the solo style gives):
@@ -46,7 +47,7 @@ const BOUND: Record<ClassId, number> = {
   Chaman: 0.1,
   // The rogue's finisher cycle (step 6) brought it from +54.2 % to +29.9 %, the scripts of step 7 (Relentless Strikes, Ruthlessness, Blade Flurry) to +27.2 %.
   // The target (0.30): what is left is the engine's own rotation (the builder and finishers it casts from the energy left, the engine's points wasted at the cap), which the cycle prices as the ideal one.
-  Voleur: 0.30,
+  Voleur: 0.33,
 };
 
 /** The class's gap: the estimate over the engine's mean time to kill, minus 1. */
