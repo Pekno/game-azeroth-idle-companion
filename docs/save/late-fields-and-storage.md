@@ -65,6 +65,8 @@ Part of the save's docs (docs/save.md).
 
 **The night's result (#245).** `result` is `NightResult` (`matches`, `wins`, `honor`, `hks`, `marks`, `renown`, `me { kills, bases }`, `came [{ name, kills, bases }]` at most `CONFIG.calendar.cameMax`, and the flags `away`, `stopped`, `block`), sanitized field by field (whole non-negative numbers, strings clipped, a bad `result` dropped with the event kept). `stopped` is saved so a night the player stopped stays stopped across a reload.
 
+**A raid night's part (#235).** `result.raid` (`RaidNight`: whole non-negative counts with `killed ≤ down ≤ bosses`, `id` a raid of the content, `why` one of `cleared | wipes | absence` or absent, `boss` a string ≤ 80, `mine` at most 20 ids ≤ 40, `came` at most `cameMax` names ≤ 40, `lapsed`, `dkp`, `strangers`, `repair`) is sanitized by `resultV4`; a bad `raid` part is dropped alone and the result kept (`tests/unit/save/calendar.test.ts`).
+
 ## The flight masters known (#339, step 2)
 
 `taxi: string[]` on `SaveV4` and `Player`: the ids of `world.flights.nodes` the hero discovered; v4, no bump, sanitized in `save/sanitize/taxi.ts` (unique strings of 40 characters at most, 80 at most, only the world's nodes when the content is given; missing or bad: none, and `createPlayer` seeds the zone's own masters). `docs/sim/flights.md`.

@@ -22,6 +22,8 @@ import type { ClassId, GuildMember, Item, LootRule, Mate, RaidLock, Role } from 
 import { LOOT_RULES, ROLES } from './types.ts';
 import { buildCount, buildVariant, mateTalents, talentIdByName, variantHolding } from './talents.ts';
 import { townErrands } from './zone.ts';
+import { repairBill } from './forge.ts';
+import { noteRaidNight } from './raid-night.ts';
 import { settleLoot } from './loot-window.ts';
 import { recordRaidFirst } from './rivals.ts';
 
@@ -228,6 +230,20 @@ export function raidBlock(g: Game, raid: RaidDef | undefined, weekId: string): s
   return null;
 }
 
+/** The kind of block `raidBlock` would say (null: none), the same tests in the same order, for code that needs a reason it can keep. */
+export function raidBlockKind(g: Game, raid: RaidDef | undefined, weekId: string): 'level' | 'door' | 'guild' | 'roster' | 'locked' | 'busy' | null {
+  if (!raid) return 'door';
+  const p = g.player;
+  if (p.level < raid.minLevel) return 'level';
+  if (doorBlock(g, raid.id)) return 'door';
+  if (!p.guild.founded) return 'guild';
+  const rd = raidReadiness(g, raid);
+  if (rd.guild < rd.min) return 'roster';
+  if (lockedOut(g, raid, weekId)) return 'locked';
+  if (g.mode === 'dungeon' || g.run || g.queue) return 'busy';
+  return null;
+}
+
 /* ---------- the raid run ---------- */
 
 /** What a run that is a raid holds (run.raid). */
@@ -253,6 +269,12 @@ export interface RaidRun {
   dkp: number;
   /** Why it ended: the last boss's chest, or CONFIG.raid.tries wipes on a boss (null while it runs, or voted out). */
   ended: 'clear' | 'tries' | null;
+  /** The calendar event this raid is the night of (set by the `raidNight` command only). */
+  night?: number;
+  /** The pieces the roll timer let go. */
+  lapsed: number;
+  /** The repair bill as the raid opened, copper. */
+  billFrom: number;
 }
 
 /**
@@ -356,7 +378,7 @@ export function startRaid(g: Game, raidId: string, weekId: string): boolean {
     others: [...seated, ...strangers].filter((m) => !group.includes(m)),
     members: seated.map((m) => m.name),
     strangers: strangers.length, readiness: rd, rule: g.player.guild.lootRule,
-    down: [...(lock?.down ?? [])], resumed: lock?.down.length ?? 0, killed: [], epics: [], dkp: 0, ended: null,
+    down: [...(lock?.down ?? [])], resumed: lock?.down.length ?? 0, killed: [], epics: [], dkp: 0, ended: null, lapsed: 0, billFrom: repairBill(g),
   };
   // The zone's partners stay behind, as for a dungeon.
   const temps = g.group.filter((m) => m.temp);
@@ -410,6 +432,7 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
     g.say(`[Raid] ${node.name ?? 'Le boss'} : +${P} DKP pour tous les membres présents (tu en as ${g.player.dkp}).`, 'guild', 'guild');
     aimItems(g);
   }
+  noteRaidNight(g);
   g.touch('save', 'guild');
 }
 
@@ -430,7 +453,7 @@ function endWeek(g: Game, why: 'clear' | 'tries'): void {
 }
 
 /** A member of the raid still in their seat (one who walked out, a tryharder, left it empty for the night). */
-function seatTaken(g: Game, name: string): boolean {
+export function seatTaken(g: Game, name: string): boolean {
   const r = g.run!;
   return ![...r.mates, ...r.raid!.others].some((m) => m.name === name && m.gone);
 }
@@ -445,6 +468,7 @@ export function raidStop(g: Game): void {
   g.say(`Le raid s’arrête là pour cette semaine : ${r.att} wipes sur ${r.fight?.node.name ?? 'ce boss'}. ${r.raid!.down.length}/${foughtBosses(r.raid!.def)} boss vaincus.`, 'red');
   r.mode = 'done';
   r.t = 0;
+  noteRaidNight(g, 'wipes');
   g.touch('hud', 'tracker');
 }
 
@@ -455,6 +479,7 @@ export function raidClear(g: Game): void {
   stat(g, 'raidsDone');
   changeRenown(g, CONFIG.guild.renown.raidClear, 'raid terminé', 'pve');
   g.say(`${rr.def.name} est nettoyé pour cette semaine (${rr.down.length}/${foughtBosses(rr.def)} boss) !`, 'gold');
+  noteRaidNight(g, 'cleared');
 }
 
 /* ---------- loot: DKP or the master looter ---------- */
@@ -589,7 +614,10 @@ export function raidRollStep(g: Game, roll: Roll, dt: number): void {
   roll.t += dt;
   if (roll.done) return;
   if (g.settings.rollPolicy !== 'manual' && roll.t > L.autoRollMs) settle(g, roll, policyTake(g, roll.item, rl), 'auto');
-  else if (roll.t >= roll.dur) settle(g, roll, rl.rule === 'master' && !rl.to, 'time');
+  else if (roll.t >= roll.dur) {
+    if (rl.can) g.run!.raid!.lapsed++;
+    settle(g, roll, rl.rule === 'master' && !rl.to, 'time');
+  }
 }
 
 /** The hero takes it. */

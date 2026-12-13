@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, defaultDay, formAt, hours, initials, missReason, monthGrid, nightReportLines, thousands } from '../../src/ui/calendar-model.ts';
-import type { CalendarEvent, NightResult } from '../../src/sim/types.ts';
+import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, defaultDay, formAt, hours, initials, missReason, monthGrid, nightReportLines, raidMissReason, raidReportLines, raidStopLine, thousands } from '../../src/ui/calendar-model.ts';
+import type { CalendarEvent, NightResult, RaidNight } from '../../src/sim/types.ts';
 import { CONTENT } from './helpers/content.ts';
 
 const HOUR = 3_600_000;
@@ -128,4 +128,31 @@ describe('a battleground night in the calendar', () => {
     expect(cellMark(undefined, 'free', NOW).mark).toBe('');
   });
   it('spaces the thousands', () => expect(thousands(1234567)).toBe('1\u00a0234\u00a0567'));
+
+  describe('raid night report', () => {
+    const raid = (extra: Partial<RaidNight> = {}): RaidNight => ({ id: 'raid:409', killed: 7, down: 7, bosses: 10, wipes: 4, epics: 16, mine: ['1'], lapsed: 0, dkp: 70, came: [], strangers: 0, repair: 0, ...extra });
+    const res = (r: RaidNight, away = true): NightResult => ({ matches: 0, wins: 0, honor: 0, hks: 0, marks: 0, renown: 0, me: { kills: 0, bases: 0 }, came: [], ...(away ? { away: true as const } : {}), raid: r });
+    it('says the three stops', () => {
+      expect(raidStopLine(raid({ why: 'cleared' }))).toBe('Raid terminé : tous les boss sont tombés');
+      expect(raidStopLine(raid({ why: 'wipes', wipes: 3, boss: 'Garr' }))).toBe('Arrêt : 3 wipes sur Garr');
+      expect(raidStopLine(raid({ why: 'wipes', wipes: 1, boss: 'Garr' }))).toBe('Arrêt : 1 wipe sur Garr');
+      expect(raidStopLine(raid({ why: 'absence' }))).toBe('Arrêt : ton retour (reprise possible cette semaine)');
+    });
+    it('lists the lines, with the plural forms and the optional ones', () => {
+      expect(raidReportLines(res(raid({ why: 'absence' })), { repair: '' })).toEqual([
+        'Jouée en ton absence', 'Boss vaincus : 7/10', 'Wipes : 4', 'Arrêt : ton retour (reprise possible cette semaine)', 'Butin : 16 épiques, dont 1 pour toi', 'DKP gagnés : 70',
+      ]);
+      const l = raidReportLines(res(raid({ why: 'cleared', epics: 1, mine: [], lapsed: 2, repair: 500 }), false), { repair: '5 pa' });
+      expect(l).toContain('Butin : 1 épique, dont 0 pour toi');
+      expect(l).toContain('2 pièces laissées (délai écoulé)');
+      expect(l).toContain('Réparations à prévoir : 5 pa');
+      expect(l).not.toContain('Jouée en ton absence');
+      expect(raidReportLines(res(raid({ lapsed: 1 })), { repair: '' })).toContain('1 pièce laissée (délai écoulé)');
+    });
+    it('gives each miss reason', () => {
+      expect(['level', 'door', 'guild', 'roster', 'locked', 'busy', undefined].map(raidMissReason)).toEqual([
+        'niveau requis', 'accès au raid manquant', 'pas de guilde', 'effectif insuffisant', 'raid verrouillé cette semaine', 'donjon en cours', 'le raid n’a pas été lancé',
+      ]);
+    });
+  });
 });

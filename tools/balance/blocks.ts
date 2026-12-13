@@ -1052,6 +1052,16 @@ export const BLOCKS: BlockDef[] = [
         out.metric('calendar.bgNight.honorH', 'Honor an hour of an absent battleground night', honorH, { unit: 'honor/h', col: 'honor/h' });
         out.metric('calendar.bgNight.cpuMs', 'CPU of an absent battleground night\'s catch-up', cpuMs, { unit: 'ms', col: 'CPU', noisy: true });
       });
+      const rn = (f: (n: CalendarNight['raidNight']) => number) => avg(nights.map((n) => f(n.raidNight)));
+      const rCpu = rn((r) => r.cpuMs), bAway = rn((r) => r.bossesAway), bLive = rn((r) => r.bossesLive), wAway = rn((r) => r.wipesAway), wLive = rn((r) => r.wipesLive);
+      out.line(`  a raid night played away (Molten Core, ${nights.length} seeds, one catch-up each) beside the same night present: bosses down ${bAway.toFixed(1)} away · ${bLive.toFixed(1)} present · wipes ${wAway.toFixed(1)} away · ${wLive.toFixed(1)} present · ${(rCpu / 1000).toFixed(1)} s of CPU away (the bar: ${CONFIG.calendar.awayBarMs / 1000} s)`);
+      out.row(otherRef('raidNight', 'Raid night'), () => {
+        out.metric('calendar.raidNight.cpuMs', `CPU of an absent raid night's catch-up (the bar: ${CONFIG.calendar.awayBarMs / 1000} s)`, rCpu, { unit: 'ms', col: 'CPU', noisy: true });
+        out.metric('calendar.raidNight.bossesAway', 'Bosses down in an absent raid night', bAway, { unit: 'bosses', col: 'bosses away' });
+        out.metric('calendar.raidNight.bossesLive', 'Bosses down in the same raid night, present', bLive, { unit: 'bosses', col: 'bosses present' });
+        out.metric('calendar.raidNight.wipesAway', 'Wipes in an absent raid night', wAway, { unit: 'wipes', col: 'wipes away' });
+        out.metric('calendar.raidNight.wipesLive', 'Wipes in the same raid night, present', wLive, { unit: 'wipes', col: 'wipes present' });
+      });
     },
   },
   {

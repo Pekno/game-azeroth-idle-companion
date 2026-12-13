@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTENT } from './helpers/content.ts';
+import { CONTENT, openDoors } from './helpers/content.ts';
 import { NO_POSITIONS } from './helpers/no-positions.ts';
 import { dollOf, veteranSave } from './helpers/gear.ts';
 import { toSave } from '../../src/save/migrate.ts';
@@ -19,6 +19,7 @@ import { playerName } from '../../src/sim/names.ts';
 import { sanitizeV4 } from '../../src/save/sanitize/index.ts';
 import { beginCatchUp, catchUp, catchUpBlock, endCatchUp, greyZone, OFFLINE_PILOT, offlineSeed, playCatchUp, xpTotal } from '../../src/sim/offline.ts';
 import { defaultSave } from '../../src/sim/player.ts';
+import { raidRec } from '../../src/sim/raid.ts';
 import { ofName } from '../../src/sim/reputation.ts';
 import { outingSave } from '../../src/sim/resume.ts';
 import { xpToLevel } from '../../src/sim/scale.ts';
@@ -704,7 +705,7 @@ describe('the calendar nights missed in absence', () => {
     expect(b.g.player.level).toBe(a.g.player.level);
     expect(b.g.player.gold).toBe(a.g.player.gold);
     expect(JSON.stringify(b.g.player.raidLocks)).toBe(JSON.stringify(a.g.player.raidLocks));
-  });
+  }, 60_000);
 
   it('no event: nothing missed', () => {
     const g = founded();
@@ -878,4 +879,115 @@ describe('a battleground night in absence', () => {
       endCatchUp(run);
     }, 120_000);
   });
+});
+
+describe('a raid night in absence', () => {
+  const RAID = 'raid:409';
+  const since = Date.UTC(2026, 10, 30, 12);
+  const mate = (i: number): GuildMember => ({
+    name: `Raider${String(i).padStart(2, '0')}`, cls: i < 6 ? 'Guerrier' : i < 16 ? 'Prêtre' : i % 2 ? 'Mage' : 'Voleur', race: 'humain', gender: 'm',
+    role: i < 6 ? 'tank' : i < 16 ? 'heal' : 'dps', level: 60, loyalty: 60, gs: 0, xp: 0, traits: [], dkp: 0, pace: 1, online: true, nextToggle: 1e12,
+  });
+  const raidGame = (n = 40, at = since + H, seed = 3): Game => {
+    const g = new Game({ content: CONTENT, seed, save: { ...defaultSave(CONTENT), level: 60 } });
+    g.player.role = 'dps';
+    g.refreshHero();
+    Object.assign(g.player.guild, { founded: true, tier: 3 });
+    for (let i = 0; i < n; i++) g.player.guild.members.push({ ...mate(i), gs: raidRec() });
+    g.settings.invitePolicy = 'none';
+    openDoors(g);
+    g.dispatch({ type: 'clock', now: since });
+    g.player.calendar.events.push({ id: 1, kind: 'raid', raidId: RAID, at, tz: 0, weekId: '2026-W49' });
+    g.player.calendar.nextId = 2;
+    g.takeEvents();
+    return g;
+  };
+  const sent = (g: Game, type: string): number => g.journal.filter((j) => j.cmd.type === type).length;
+
+  it('plays the raid inside the absence, with a report, not counted as a dungeon', () => {
+    const g = raidGame();
+    const run = beginCatchUp(g, 2 * H, { since, dungeonShare: 0 })!;
+    playCatchUp(run);
+    expect(run.dungeons.runs).toBe(0);
+    expect(run.nightMs).toBeGreaterThan(0);
+    const r = endCatchUp(run);
+    expect(sent(g, 'raidNight')).toBeGreaterThanOrEqual(1);
+    expect(r.nights).toHaveLength(1);
+    expect(r.nights[0]!.kind).toBe('raid');
+    expect(r.nights[0]!.result.raid).toBeDefined();
+    expect(r.nights[0]!.result.away).toBe(true);
+    expect(r.dungeons.runs).toBe(0);
+    expect(g.player.calendar.events[0]!.done).toBe(true);
+    expect(g.mode).toBe('zone');
+  }, 120_000);
+
+  it('an absence ending soon after the hour leaves the raid, back in the zone', () => {
+    const g = raidGame();
+    const was = O.dungeons.overrunMs;
+    (O.dungeons as { overrunMs: number }).overrunMs = 60_000;
+    const run = beginCatchUp(g, H + 5 * 60_000, { since, dungeonShare: 0 })!;
+    try {
+      expect(playCatchUp(run)).toBe(true);
+    } finally {
+      (O.dungeons as { overrunMs: number }).overrunMs = was;
+    }
+    const r = endCatchUp(run);
+    expect(sent(g, 'raidLeaveAway')).toBe(1);
+    expect(r.nights[0]!.result.raid!.why).toBe('absence');
+    expect(g.mode).toBe('zone');
+    expect(g.run).toBeNull();
+  }, 120_000);
+
+  it('a night past the cap is played in the nights phase', () => {
+    const g = raidGame(40, since + 20 * H);
+    const run = beginCatchUp(g, 30 * H, { since, dungeonShare: 0, capMs: 2 * H })!;
+    const was = O.dungeons.overrunMs;
+    (O.dungeons as { overrunMs: number }).overrunMs = 60_000;
+    try {
+      expect(playCatchUp(run)).toBe(true);
+    } finally {
+      (O.dungeons as { overrunMs: number }).overrunMs = was;
+    }
+    const r = endCatchUp(run);
+    expect(r.nights).toHaveLength(1);
+    expect(r.nights[0]!.result.raid).toBeDefined();
+    expect(g.run).toBeNull();
+  }, 240_000);
+
+  it('a guild too small misses the night with its reason, a few commands at most', () => {
+    const g = raidGame(5);
+    const r = catchUp(g, 4 * H, { since, dungeonShare: 0 })!;
+    expect(r.nights).toEqual([]);
+    expect(r.missed).toHaveLength(1);
+    expect(r.missed[0]!.block).toBe('roster');
+    expect(sent(g, 'raidNight')).toBeLessThan(10);
+  }, 120_000);
+
+  it('seed + save + journal replay the night', () => {
+    const save = JSON.parse(JSON.stringify(toSave(raidGame(40, since + 10 * 60_000).player))) as ReturnType<typeof defaultSave>;
+    const mk = (): Game => {
+      const x = new Game({ content: CONTENT, seed: 3, save });
+      x.settings.invitePolicy = 'none';
+      return x;
+    };
+    const g = mk();
+    g.dispatch({ type: 'clock', now: since });
+    catchUp(g, H, { since, dungeonShare: 0 });
+    expect(sent(g, 'raidNight')).toBeGreaterThanOrEqual(1);
+    // A replay does not set `away` (the catch-up does, unjournaled): the same loop with it on until the guild's last command.
+    const back = mk();
+    back.away = true;
+    let j = 0;
+    for (let t = 0; t < g.tick; t++) {
+      while (j < g.journal.length && g.journal[j]!.tick === back.tick) {
+        const c = g.journal[j++]!.cmd;
+        if (c.type === 'guildAway') back.away = false;
+        back.dispatch(c);
+      }
+      back.step(CONFIG.tickMs);
+    }
+    back.away = false;
+    while (j < g.journal.length) back.dispatch(g.journal[j++]!.cmd);
+    expect(fingerprint(back)).toBe(fingerprint(g));
+  }, 240_000);
 });

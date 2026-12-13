@@ -5,10 +5,11 @@ import { RULES } from '../sim/bg/rules.ts';
 import { draftEvent, eventName, expectedSignups, hourText, planBlock, signCount } from '../sim/calendar.ts';
 import { CONFIG } from '../sim/config.ts';
 import { raidBlock } from '../sim/raid.ts';
+import { money } from '../sim/text.ts';
 import type { BattlegroundDef } from '../content/types.ts';
 import type { CalendarEvent } from '../sim/types.ts';
 import { cbx, esc } from './kit.ts';
-import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, thousands, type DayState } from './calendar-model.ts';
+import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, raidMissReason, raidReportLines, thousands, type DayState } from './calendar-model.ts';
 import { doorLines, dkpPane, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
 import type { App } from './types.ts';
 
@@ -129,9 +130,15 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   const now = g.clock;
   const end = ev.at + CONFIG.calendar.windowMs;
   const head = `<div class="rhead"><b>${esc(dateLine(ev.at, ev.tz))} ${REAL}</b></div><div class="rline"><b>${esc(raid.name)}</b> · ${raid.size} joueurs · ${foughtBosses(raid)} boss</div>`;
-  if (st === 'past-missed' || st === 'past-done') {
-    return `${head}<div class="rline ${st === 'past-done' ? 'calok' : 'calko'}">${st === 'past-done' ? 'Fait : raid lancé pendant l’événement.' : 'Manqué : le raid n’a pas été lancé.'}</div>${pin(foot(app))}`;
+  if (st === 'past-done') {
+    const r = ev.result;
+    if (!r?.raid) return `${head}<div class="rline calok">Fait : raid lancé pendant l’événement.</div>${pin(foot(app))}`;
+    const lines = raidReportLines(r, { repair: money(r.raid.repair) }).map((l) => `<div class="rline${l === 'Jouée en ton absence' ? ' calok' : ''}">${esc(l)}</div>`).join('');
+    const came = `<div class="rline"><b>Présents (${r.raid.came.length})</b></div><div class="calcame">${r.raid.came.map((x) => `<div>${esc(x)}</div>`).join('')}</div>`;
+    const strangers = `<div class="rline">Inconnus : ${r.raid.strangers}</div>`;
+    return `${head}${lines}${came}${strangers}${pin(foot(app))}`;
   }
+  if (st === 'past-missed') return `${head}<div class="rline calko">Manquée : ${esc(raidMissReason(ev.result?.block))}.</div>${pin(foot(app))}`;
   const night = st === 'night';
   const n = signCount(g, ev);
   const state = night ? (now < ev.at ? `Commence dans ${countdown(ev.at, now).slice(5)}` : `En cours jusqu’à ${hourText(end, ev.tz)}`) : countdown(ev.at, now);
@@ -143,7 +150,7 @@ function eventPane(app: App, ev: CalendarEvent, st: DayState): string {
   const cancel = `<div class="rgo"><button class="btn" data-calcancel="${ev.id}">Annuler</button></div>`;
   return (
     `${head}<div class="rline">${state}</div>${signs}` +
-    (night ? readinessLines(g, raid) : '') +
+    (night ? readinessLines(g, raid) : '<div class="rline">En ton absence, le raid se joue tout seul : verrou, usure et butin comme en direct.</div>') +
     `<div class="rline">${lockLine(g, raid, ev.weekId)}</div>${doorLines(g, raid)}` +
     `<div class="rline">Chaque semaine : ${ev.repeat ? 'oui' : 'non'}</div>${pin(`${go}${cancel}${foot(app)}`)}`
   );
