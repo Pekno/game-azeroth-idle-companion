@@ -8,6 +8,7 @@
   - Captains: Balinda Stonehearth 11949, level 61, elite, life 100600, 6 casts, ranged; Galvangar 11947, level 61, elite, life 125760, 4 casts.
   - Generals: Vanndar Stormpike 11948 and Drek'Thar 11946, level 62, elite, life 161850, 4 and 3 casts.
   - Looks: bowmen and marshals have 4 displays each (13390-13393, 13398-13401, 14793-14796, 14797-14800), marshals and generals and captains hold weapons, so the sheets are `<display>.<mh>.<oh>` keys; they enter `worldLooks` / `worldDisplays`, so `sheets.test.ts` waits for their bake.
+- Pictures (the store, `assets.lock.json`): the 20 looks baked from the client's models with their sequences (`bake:export`: Vanndar `11896.12883.14880`, Drek'Thar `11894.11019.13718`, Balinda `12823.14618.0`, Galvangar `11895.14879.0`, the marshals `14793`-`14796.14533.1984`, the warmasters `14797`-`14800.17463.0`, the bowmen `13390`-`13393` and `13398`-`13401`), the 44 new items' icons (`client:pixelize`), and the map's tower and graveyard icons, `bgPoi:tower:*` and `bgPoi:graveyard:*` (the client's `Minimap/POIIcons` cells, `tools/lib/ui-spec.ts`).
 - The generals' and captains' casts come from the dump's EventAI (`creature_ai_scripts` has timers for all 14): no `bosses/*.json` was needed, nothing was transcribed from the core's scripts.
 
 ## Decisions

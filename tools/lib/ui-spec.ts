@@ -625,6 +625,16 @@ const BG_POI: Record<string, FrameSlice> = Object.fromEntries(
     }),
   ),
 );
+/**
+ * Alterac Valley's towers and graveyards on its map (#236), the same texture's cells: a tower held by a side, assaulted by one
+ * (half its colour) or destroyed (the grey one); a graveyard held, neutral (Snowfall at the start) or assaulted.
+ */
+const BG_POI_AV: Record<string, number> = {
+  'tower:alliance': 10, 'tower:horde': 9, 'tower:assault-alliance': 8, 'tower:assault-horde': 11, 'tower:destroyed': 5,
+  'graveyard:alliance': 14, 'graveyard:horde': 12, 'graveyard:neutral': 7, 'graveyard:assault-alliance': 3, 'graveyard:assault-horde': 13,
+};
+for (const [id, cell] of Object.entries(BG_POI_AV))
+  BG_POI[`bgPoi:${id}`] = { ...piece('minimap/poiicons.png', [(cell % 8) * 16, Math.floor(cell / 8) * 16, 16, 16], 16), size: 16 };
 
 /**
  * The guild calendar's grid (ui/calendar.ts), in the client's Calendar textures, each 15 pixels wide (a day cell's width at
