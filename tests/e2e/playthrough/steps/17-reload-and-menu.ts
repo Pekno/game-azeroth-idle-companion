@@ -19,7 +19,7 @@ export async function reloadAndMenu(ctx: Ctx): Promise<void> {
   // The game saved in the v5 roster, with the hero and their side.
   await expect.poll(async () => (await savedHero(page))?.autoRepair).toBe(false);
   const saved = await savedHero(page);
-  expect(saved).toMatchObject({ name: 'Zéphyrin', race: 'troll', gender: 'f', cls: 'Mage', zone: 'zone:14', autoRepair: false, settings: { innShop: true, autoTravel: false, rollPolicy: 'manual' }, guild: { founded: false, places: 1, members: [] } });
+  expect(saved).toMatchObject({ name: 'Zéphyrin', race: 'troll', gender: 'f', cls: 'Mage', zone: 'zone:14', autoRepair: false, settings: { innShop: true, autoTravel: true, rollPolicy: 'manual' }, guild: { founded: false, places: 1, members: [] } });
   // The rares killed came along.
   expect(Object.keys(saved.rares).length).toBe(rares);
 

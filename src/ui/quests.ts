@@ -20,14 +20,16 @@ import { askConfirm } from './confirm.ts';
 import { bindBars, frameArt, frameClose, frameTitle, ringImg, scrollPart, setFramed, syncBars, wellButton } from './frame.ts';
 import { artImg, at, cap, FRAME_K, coins, CON_COLOR, esc, frameImg, linkAttr, plural, QC } from './kit.ts';
 import { chainOf, linesHTML, planLines } from './quest-lines.ts';
+import { whereOf, type Where } from './quest-where.ts';
 import type { App } from './types.ts';
 import { hookTips } from './windows.ts';
 import { onLifeEnd } from './life.ts';
 
 /*
  * The quest log (L), on the client's quest log frame at FRAME_K screen pixels per pixel (the game's own size): the hero's log
- * (sim/zone/log.ts, up to CONFIG.zone.quest.logMax quests, « n/20 » in the corner) listed under the zone each quest belongs to as the
- * game does (the zone the hero is in first, a header each, the quests in the order taken), then the picked one's text: what it asks
+ * (sim/zone/log.ts, up to CONFIG.zone.quest.logMax quests, « n/20 » in the corner) listed under the zone where each quest's next step is worked
+ * (ui/quest-where.ts, issue #339 step 4: the zone the hero is in first, then the others by name, a header each, the quests in the order taken;
+ * a step the dump gives no place for is under the zone that lists the quest and tagged « Lieu inconnu »), then the picked one's text: what it asks
  * in its own words (Classic's Objectives) and how far along it is, its description (Classic's Details), how it plays, and its reward
  * (rewardsHTML, shared with the giver's frames: ui/giver.ts). The game's controls: the book in its ring, the list on the black, the
  * text clipped to the light part of the parchment, each with the game's scroll bar in its well, the rows lit by the game's highlight
@@ -69,6 +71,8 @@ export interface Row {
   entry: number;
   /** Why it waits (state 'waiting': quest-items.ts takeBlock). */
   why?: string;
+  /** Where its next step is worked (a quest of the log: ui/quest-where.ts); the list files it under that zone. */
+  where?: Where;
 }
 
 /** What the list shows: a block a zone (the hero's first), then the sections. */
@@ -94,9 +98,11 @@ export function questListing(g: Game): Listing {
     const zone = zoneById(g.content, t.zone) ?? zd;
     const p = t.plan;
     const state: QuestState = t.done ? 'ready' : z.task === t ? 'doing' : 'open';
-    const r: Row = { key: `l${i}`, plan: p, def: questDef(zone, p) ?? p.def, name: p.name, level: p.level ?? p.def.level ?? zoneLevel(L, zone), state, task: t, zone, entry: p.quest };
-    if (!blocks.has(zone.id)) blocks.set(zone.id, { zone, rows: [] });
-    blocks.get(zone.id)!.rows.push(r);
+    const where = whereOf(g, t);
+    const r: Row = { key: `l${i}`, plan: p, def: questDef(zone, p) ?? p.def, name: p.name, level: p.level ?? p.def.level ?? zoneLevel(L, zone), state, task: t, zone, entry: p.quest, where };
+    const at = zoneById(g.content, where.zone) ?? zone;
+    if (!blocks.has(at.id)) blocks.set(at.id, { zone: at, rows: [] });
+    blocks.get(at.id)!.rows.push(r);
   });
   const logged = new Set(z.log.map((t) => t.plan.quest));
   const mine = questsFor(g, zd);
@@ -119,7 +125,7 @@ export function questListing(g: Game): Listing {
   for (const b of blocks.values()) b.rows = b.rows.filter((r) => !waits.has(r.def!));
   const passed = questsPassed(g).filter(({ def }) => !logged.has(questEntry(def))).map(({ def, zone }) => row(`p${questEntry(def)}`, def, zone, 'passed'));
   const easy = questsEasy(g).map((def) => row(`e${questEntry(def)}`, def, zd, 'easy'));
-  return { zones: [...blocks.values()].sort((a, b) => Number(here(b.zone)) - Number(here(a.zone))), waiting, done, passed, easy };
+  return { zones: [...blocks.values()].sort((a, b) => Number(here(b.zone)) - Number(here(a.zone)) || (here(a.zone) ? 0 : a.zone.name.localeCompare(b.zone.name))), waiting, done, passed, easy };
 }
 
 /** Every row of the listing, in the order it is drawn. */
@@ -169,6 +175,7 @@ function listHTML(app: App, ls: Listing, sel: Row | null): string {
       : r.state === 'ready' ? 'À rendre'
       : r.state === 'doing' ? 'En cours'
       : r.state === 'failed' ? 'Échec'
+      : r.where?.unknown ? 'Lieu inconnu'
       : r.state === 'passed' ? (r.zone.id === zd.id ? '' : r.zone.name)
       : def?.group && r.state !== 'done' ? 'Groupe'
       : c ? `étape ${c.step}/${c.of}` : '';
@@ -208,11 +215,13 @@ const HOW: Record<QuestGoalKind, (p: QuestPlan, i: number) => string> = {
 
 
 function stateLine(g: Game, r: Row): string {
-  const away = r.zone.id !== g.zoneDef().id;
+  const away = r.where ? !r.where.here : r.zone.id !== g.zoneDef().id;
+  const at = r.where?.name ?? r.zone.name;
+  const unknown = r.where?.unknown ? ' Le jeu ne donne pas de lieu pour cette étape : elle se joue là où tu es, dans la zone qui la compte.' : '';
   switch (r.state) {
     case 'doing': return `En cours${r.task!.tries ? ` · échecs : ${r.task!.tries}/${Z.quest.maxTries}` : ''}.`;
-    case 'open': return away ? `Dans ton journal : elle se fait dans ${r.zone.name}, où elle attend ton retour.` : 'Dans ton journal : elle se fait à l’un des prochains objectifs, les quêtes les plus faciles d’abord.';
-    case 'ready': return `Objectif atteint : à rendre à ${r.plan!.ender}${away ? `, dans ${r.zone.name}` : ''}.`;
+    case 'open': return (away ? `Dans ton journal : sa prochaine étape se fait dans ${at}, où le groupe ira quand le travail d’ici sera fini.` : 'Dans ton journal : elle se fait à l’un des prochains objectifs, les quêtes les plus faciles d’abord.') + unknown;
+    case 'ready': return `Objectif atteint : à rendre à ${r.plan!.ender}${away ? `, dans ${at}` : ''}.${unknown}`;
     case 'done': return 'Terminée : récompense reçue.';
     case 'failed': return `Abandonnée après ${Z.quest.maxTries} morts. Elle reviendra quand tu auras gagné un niveau.`;
     case 'waiting': return `En attente : ${r.why ?? ''}`;

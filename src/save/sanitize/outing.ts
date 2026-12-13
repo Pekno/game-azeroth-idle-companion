@@ -3,6 +3,7 @@ import type { PvpEnemy } from '../../sim/pvp.ts';
 import type { Gender } from '../../sim/types.ts';
 import { GENDERS } from '../../sim/types.ts';
 import { NODE_KINDS, type NodeKind } from '../../sim/zone.ts';
+import type { RouteLeg, TravelRoute } from '../../sim/zone/types.ts';
 import type { OutingNodeSave, OutingSave, QuestLogSave, QuestPlanSave, SaveV4 } from '../schema.ts';
 import { OUTING_STATES } from '../schema.ts';
 import type { Ctx } from './context.ts';
@@ -114,9 +115,40 @@ export function outingV4(raw: unknown): OutingSave | null {
     // (Where the group stands in the zone, yards of the world, real walks #285: two finite numbers within the world's span, else none: the zone's inn or flight master.)
     ...(Array.isArray(raw.pos) && raw.pos.length === 2 && raw.pos.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 20_000) ? { pos: [Math.round(raw.pos[0] as number), Math.round(raw.pos[1] as number)] as [number, number] } : {}),
     shopDone: raw.shopDone === true,
-    travel: trip ? { to: trip.to as string, ...(trip.auto === true ? { auto: true } : {}) } : null,
+    travel: trip ? { to: trip.to as string, ...(trip.auto === true ? { auto: true } : {}), ...(routeV4(trip.route) ? { route: routeV4(trip.route)! } : {}) } : null,
     life: life.slice(0, 10).map((l) => ({ name: l.name as string, hp: num(l.hp, 100, 0, 100), mana: num(l.mana, 100, 0, 100) })),
     loot: lootV4(raw.loot),
+  };
+}
+
+/** The legs of a zone change's route (issue #339, step 2): at most 24 legs of the four kinds, whole times and a fare; anything else drops the route (the flat flight plays). */
+const ROUTE_KINDS = ['walk', 'fly', 'wait', 'ride'] as const;
+function routeV4(raw: unknown): TravelRoute | null {
+  if (!isObj(raw)) return null;
+  const legs: RouteLeg[] = [];
+  for (const l of list(raw.legs).slice(0, 24)) {
+    if (!isObj(l) || !ROUTE_KINDS.includes(l.kind as (typeof ROUTE_KINDS)[number]) || typeof l.from !== 'string' || typeof l.to !== 'string') return null;
+    const learn = list(l.learn).filter((v): v is string => typeof v === 'string' && v.length <= 40).slice(0, 20);
+    legs.push({
+      kind: l.kind as RouteLeg['kind'],
+      ms: Math.round(num(l.ms, 0, 0, 36_000_000)),
+      from: l.from.slice(0, 80),
+      to: l.to.slice(0, 80),
+      ...(num(l.yd, 0, 0, 100_000) > 0 ? { yd: Math.round(num(l.yd, 0, 0, 100_000)) } : {}),
+      ...(num(l.fare, 0, 0, 10_000_000) > 0 ? { fare: Math.round(num(l.fare, 0, 0, 10_000_000)) } : {}),
+      ...(l.by === 'ship' || l.by === 'zeppelin' ? { by: l.by } : {}),
+      ...(typeof l.transport === 'string' && l.transport.length <= 40 ? { transport: l.transport } : {}),
+      ...(num(l.dockAt, -1, 0, 36_000_000) >= 0 ? { dockAt: Math.round(num(l.dockAt, 0, 0, 36_000_000)) } : {}),
+      ...(learn.length ? { learn } : {}),
+    });
+  }
+  if (!legs.length) return null;
+  return {
+    ms: legs.reduce((s, l) => s + l.ms, 0),
+    fare: Math.round(num(raw.fare, 0, 0, 100_000_000)),
+    legs,
+    ...(raw.paid === true ? { paid: true as const } : {}),
+    ...(raw.walkedFor === 'money' ? { walkedFor: 'money' as const } : {}),
   };
 }
 

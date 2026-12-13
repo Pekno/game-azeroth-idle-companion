@@ -570,7 +570,7 @@ describe('the warlock’s Soulstone in a fight', () => {
 describe('the cooldowns from a fight to the next, in a run', () => {
   /** A level-30 run of the Deadmines: the hero (a warrior tank) and four others of these classes, no incident. */
   function run(classes: [string, string, string, string], seed = 1) {
-    const save = { ...defaultSave(CONTENT), level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
+    const save = { ...defaultSave(CONTENT), settings: { ...defaultSave(CONTENT).settings, autoTravel: false }, level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
     const g = new Game({ content: CONTENT, seed, save: save as never });
     const mates: Mate[] = [meMate(g, 'tank'), newMember(g, g.rng.queue, 'heal', true), newMember(g, g.rng.queue, 'dps', true), newMember(g, g.rng.queue, 'dps', true), newMember(g, g.rng.queue, 'dps', true)];
     for (const m of mates) {
@@ -723,7 +723,7 @@ describe('the cooldowns from a fight to the next, in a run', () => {
 describe('the battle rez on the road', () => {
   /** A hero with a partner of that class on the road, a fight under way against monsters that never die. */
   function zone(partner: string, withTank = false) {
-    const save = { ...defaultSave(CONTENT), level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
+    const save = { ...defaultSave(CONTENT), settings: { ...defaultSave(CONTENT).settings, autoTravel: false }, level: 30, zone: 'zone:40', cls: 'Guerrier', role: 'tank', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green', 'tank') };
     const g = new Game({ content: CONTENT, seed: 3, save: save as never });
     g.settings.invitePolicy = 'none';
     g.zone.track = g.zone.track.map(() => ({ kind: 'fight' as const }));

@@ -23,9 +23,10 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   });
   await expect(map.locator('.mzrare')).toContainText(`Rares : ${rares}/${rares}, collection complète`);
   await expect(map.locator('.mzrare')).toHaveAttribute('title', new RegExp(`${lit(away)} \\(absent, de retour dans ≈ 1 h 30\\)`));
-  // « Voyager quand la zone devient trop facile »: off by default, a saved option.
+  // « Voyager quand la zone devient trop facile »: on by default (#339, the owner, 2026-12-13), a saved option.
   const autoTravel = map.locator('[data-act="autoTravel"]');
-  await expect(autoTravel.locator('.cbx')).not.toHaveClass(/\bon\b/);
+  await expect(autoTravel.locator('.cbx')).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(true);
   // The window is not rebuilt by a flag that changes nothing it shows (a kill or a loot touch the tracker flag all the time): the box stays
   // the same node under the pointer, or a click landing between a mousedown and a mouseup would be lost (issue #48).
   // The sim is frozen from here to the second click: a quest done at ×8 really redraws the map (its count), and the
@@ -36,10 +37,13 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await page.evaluate(() => { for (let i = 0; i < 20; i++) (window as any).__ga.game.touch('tracker', 'inventory', 'hud'); });
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => document.querySelector('#wMap [data-act="autoTravel"]') === (window as any).__mapBox)).toBe(true);
-  await autoTravel.click();
-  await expect(map.locator('[data-act="autoTravel"] .cbx')).toHaveClass(/\bon\b/);
-  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/02-world-map.png` });
+  await autoTravel.click();
+  await expect(map.locator('[data-act="autoTravel"] .cbx')).not.toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(false);
+  // Ticked again and unticked once more: the story's hero stays where the steps put them from here on.
+  await map.locator('[data-act="autoTravel"]').click();
+  await expect(map.locator('[data-act="autoTravel"] .cbx')).toHaveClass(/\bon\b/);
   await map.locator('[data-act="autoTravel"]').click();
   await expect(map.locator('[data-act="autoTravel"] .cbx')).not.toHaveClass(/\bon\b/);
   await setSpeed(page, speed);
@@ -47,7 +51,13 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   // home, the hero walks to the flight master's perch, flies out on the zone's flyer for the side (a troll in Durotar: the wind rider, « coursiers du vent ») over the
   // destination's map, and lands at its Town, whose window opens every time (the errands there).
   // (The stone is ready: on its cooldown the group would walk home along the road instead of casting it, and the legs below start at the Town.)
-  await page.evaluate(() => ((window as any).__ga.game.player.hearthCd = 0));
+  // He has seen every master of the Horde and can pay the fare: the zone change flies (a hero who knows none at the destination walks, and the route says so).
+  await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    g.player.hearthCd = 0;
+    g.player.gold = Math.max(g.player.gold, 1_000_000);
+    g.player.taxi = g.content.flights.nodes.filter((n: { sides: string[] }) => n.sides.includes('horde')).map((n: { id: string }) => n.id);
+  });
   await map.locator('[data-travel="zone:17"]').click();
   await expect(map).toBeHidden();
   // The flight sets off after the current fight (or meal, or night): the sim frozen the frame it does (the loop still
@@ -64,18 +74,27 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   })).toEqual(['zone:17', 'zone:14']);
   await expect(chat).toContainText(/maître de vol[ ,:]+direction The Barrens/);
   const FLIGHT = CONFIG.zone.flight;
+  // The first flight of the route: where it starts in the leg's own time, and how long it lasts (the route is planned at take-off).
+  const hop = await page.evaluate(() => {
+    const legs = (window as any).__ga.game.zone.travel.route.legs as Array<{ kind: string; ms: number }>;
+    const i = legs.findIndex((l) => l.kind === 'fly');
+    return { at: legs.slice(0, i).reduce((a, l) => a + l.ms, 0), ms: legs[i].ms, all: legs.reduce((a, l) => a + l.ms, 0) };
+  });
   const flightAt = (t: number) => page.evaluate((v) => ((window as any).__ga.game.zone.t = v), t);
   // The departure: the street's east end, the hero before the flight master (their title in gold), the wyvern perched.
   await flightAt(CONFIG.zone.inn.hearthMs + 0.55 * FLIGHT.townMs);
   await page.waitForTimeout(150);
   await expect(page.locator('#plates')).toContainText(/Maîtr(e|esse) des coursiers du vent/);
   await expect(page.locator('#plates')).toContainText('Zéphyrin');
-  await expect(page.locator('#tracker')).toContainText('Au maître de vol, direction The Barrens');
+  // (The tracker lists the route's legs since #339: the title, then the leg under way, « Au maître de vol ».)
+  await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Au maître de vol');
   await page.screenshot({ path: `${SHOTS}/02-flight-town.png` });
   // Halfway through the flight (travelMs on foot): the wyvern over the destination's map, on the trail.
-  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + CONFIG.zone.travelMs / 2);
+  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + hop.at + hop.ms / 2);
   await page.waitForTimeout(150);
-  await expect(page.locator('#tracker')).toContainText('En vol vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Vol : Orgrimmar, Durotar');
   await page.screenshot({ path: `${SHOTS}/02-flight-map.png` });
   // The group over the map: the hero alone, then with one and four mates, at the screens of 1152 and 1512 wide.
   const viewport = page.viewportSize();
@@ -96,7 +115,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
     }
   }
   // The five near the end of the trail, where the formation is tightest against the picture's edge.
-  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + 0.95 * CONFIG.zone.travelMs);
+  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + hop.at + 0.95 * hop.ms);
   for (const [vw, name] of [[1280, 1152], [1680, 1512]] as const) {
     await page.setViewportSize({ width: vw, height: 720 });
     await page.waitForTimeout(200);

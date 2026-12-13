@@ -176,7 +176,7 @@ describe('earning it', () => {
     const content = cloneContent();
     const z = content.zones.find((x) => x.id === 'zone:11')!;
     for (const m of z.mobs) m.level = [60, 60];
-    const high = new Game({ seed: 3, content: content, save: { ...defaultSave(content), cls: 'Chasseur', race: 'nain', level: 60, zone: z.id, equipment: dollOf(content, 'Chasseur', 60, 'blue') } });
+    const high = new Game({ seed: 3, content: content, save: { ...defaultSave(content), settings: { ...defaultSave(content).settings, autoTravel: false }, cls: 'Chasseur', race: 'nain', level: 60, zone: z.id, equipment: dollOf(content, 'Chasseur', 60, 'blue') } });
     expect(said(high, 3 * MIN).some((l) => /(meurt|vaincus|tombe !)\. \+\d+ réputation/.test(l))).toBe(true);
     expect(high.player.reputations[IRONFORGE]).toBeGreaterThan(0);
   });
@@ -424,7 +424,7 @@ describe('determinism', () => {
     const save = {
       ...trainedSave(CONTENT, { name: 'Testeur', race: 'tauren', gender: 'f', cls: 'Guerrier' }),
       level: 60, gold: 20_000_000, reputations: { [THUNDER_BLUFF]: 42_000 },
-      settings: { ...defaultSave(CONTENT).settings, innShop: true },
+      settings: { ...defaultSave(CONTENT).settings, innShop: true, autoTravel: false },
     };
     const live = new Game({ content: CONTENT, seed: 31, save });
     let done = false;

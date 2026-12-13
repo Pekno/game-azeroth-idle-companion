@@ -28,6 +28,7 @@ import { sanitizeSpells } from './spells.ts';
 import { sanitizeStart } from './start.ts';
 import { sanitizeSupplies } from './supplies.ts';
 import { sanitizeTalents } from './talents.ts';
+import { sanitizeTaxi } from './taxi.ts';
 import { sanitizeWishlist } from './wishlist.ts';
 
 /**
@@ -75,6 +76,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeMarks(c),
     ...sanitizeStart(c),
     ...sanitizeTalents(c),
+    ...sanitizeTaxi(c),
     ...sanitizeOuting(c),
   };
 }

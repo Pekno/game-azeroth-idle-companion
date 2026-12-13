@@ -61,7 +61,8 @@ export function holdTask(g: Game, t: ZoneTask, active = true): ZoneTask {
  * quest wants. (A giver offers every quest open to the hero since the quest log, 2026-12-06.)
  */
 export function onlyQuest(g: Game, def: QuestDef, zd: ZoneDef = g.zoneDef()): void {
-  for (const q of zd.quests) if (q.id && q !== def && q.id !== def.id) g.player.questChoice[questEntry(q)] = 'skip';
+  // (every zone's: a giver here also offers the quests other zones list whose giver stands here, `offersAt`)
+  for (const z of new Set([zd, ...g.content.zones])) for (const q of z.quests) if (q.id && q !== def && q.id !== def.id) g.player.questChoice[questEntry(q)] = 'skip';
   // (and the one wanted is taken though it be grey: a test's level is whatever suits its fights)
   if (def.id) g.player.questChoice[questEntry(def)] = 'take';
   // (its prerequisites done, so that it is open)

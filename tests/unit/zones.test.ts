@@ -16,10 +16,10 @@ import { meMate, newMember } from '../../src/sim/members.ts';
 import { createPlayer, defaultSave, gainXP } from '../../src/sim/player.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { createRun } from '../../src/sim/run.ts';
-import type { Item } from '../../src/sim/types.ts';
+import { DEFAULT_SETTINGS, type Item } from '../../src/sim/types.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { questEntry } from '../../src/sim/quests.ts';
-import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
+import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, planWork, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
 
 
 const MIN = 60_000;
@@ -481,16 +481,20 @@ describe('travel', () => {
         for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
       }
     };
-    run(() => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
-    // In the air: the departure zone is refused (it would read as landed, with no landing), another zone is taken.
+    run(() => g.zone.phase === 'travel' && travelLegOf(g).leg === 'town');
+    // Before take-off: the departure zone is refused (it would read as landed, with no landing), another zone is taken (the route is planned again).
     expect(g.dispatch({ type: 'travel', zoneId: home })).toBe(false);
-    expect(g.zone.travel).toEqual({ to: DARKSHORE });
+    expect(g.zone.travel).toMatchObject({ to: DARKSHORE });
     for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
     expect(lines.at(-1)).toBe('Tu es déjà en route pour Darkshore : attends d’atterrir.');
     expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
     expect(g.dispatch({ type: 'travel', zoneId: WESTFALL })).toBe(true);
-    expect(g.zone.travel).toEqual({ to: WESTFALL });
-    expect(lines).toContain('Tu t’envoles vers Darkshore à dos de vouivre.');
+    expect(g.zone.travel).toMatchObject({ to: WESTFALL });
+    // On the way (the flyer is off, or the walk, the boat): the way is flown, it is not changed.
+    run(() => g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly');
+    expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
+    for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
+    expect(lines.at(-1)).toBe('Tu es déjà en route pour Westfall : attends d’arriver.');
     // Landed: the destination's Town, the hearthstone still put away until the walk in ends.
     run(() => landed(g));
     expect(g.player.zone).toBe(WESTFALL);
@@ -631,31 +635,38 @@ describe('travel', () => {
     expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
   });
 
-  it('« Voyager quand la zone devient trop facile »: off by default; on, the hero sets off by themselves once over the band', () => {
+  it('« Voyager quand la zone devient trop facile »: on by default (#339); off, the hero stays; on, they set off by themselves once over the band', () => {
     const outgrown = (seed: number) => {
       const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 };
       const g = new Game({ content: CONTENT, seed, save });
       g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
       return g;
     };
+    // The helper's hero stays put; a new hero's own default is on (the owner, 2026-12-13).
+    expect(DEFAULT_SETTINGS.autoTravel).toBe(true);
+    expect(new Game({ content: CONTENT, seed: 5 }).settings.autoTravel).toBe(true);
     const stay = outgrown(5);
+    stay.dispatch({ type: 'setAutoTravel', on: false });
     expect(stay.settings.autoTravel).toBe(false);
     simulate(stay, MIN);
     expect(stay.player.zone).toBe(ELWYNN);
     const go = outgrown(5);
     go.dispatch({ type: 'setAutoTravel', on: true });
+    const want = planWork(go).zone.id;
     const lines: string[] = [];
     for (let t = 0; t < 2 * MIN && go.player.zone === ELWYNN; t += CONFIG.tickMs) {
       go.step();
       for (const e of go.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
     }
-    // Of the 10-20 zones (and the Barrens, 10-25: the Horde's, so the last for a human: PvP steps are frequent there), the one with the most quests left.
-    expect(go.player.zone).toBe(suggestZone(go).id);
-    expect(go.player.zone).toBe('zone:40');
-    expect(lines).toContain('Elwynn Forest est trop facile pour toi : tu utilises ta pierre de foyer pour rejoindre le maître de vol, direction Westfall (niveau 10 à 20).');
+    // Where the planner sends him (plan.ts: the zone whose work pays most an hour, the way there priced) is a zone of his band, not Elwynn.
+    const dest = go.player.zone;
+    expect(dest).toBe(want);
+    expect(dest).not.toBe(ELWYNN);
+    expect(CONTENT.zones.find((z) => z.id === dest)!.minLevel).toBeLessThanOrEqual(11);
+    expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi'))).toBe(true);
     // Within the band, it stays; and the journal replays the option.
     simulate(go, 2 * MIN);
-    expect(go.player.zone).toBe('zone:40');
+    expect(go.player.zone).toBe(dest);
     const init = { seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 } };
     expect(fingerprint(replay(init, go.journal, go.tick))).toBe(fingerprint(go));
   });

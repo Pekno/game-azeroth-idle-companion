@@ -1,4 +1,8 @@
 import { art } from '../assets/index.ts';
+import { zoneById } from '../content/index.ts';
+import type { ZoneDef } from '../content/types.ts';
+import { sideNodes } from '../sim/flights.ts';
+import { sideOf } from '../sim/zone/walk.ts';
 import { destination, heroPlace, metresText, pathNote, pictureStep, placeOn, walkLine, zoneMapMarks, type MapMark, type MarkKind, type SegKind } from '../render/zone-marks.ts';
 import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
@@ -12,6 +16,43 @@ import { onLifeEnd } from './life.ts';
  * written in the window's legend (`legendHTML`), since a fact is never only a tooltip. The graveyard has no picture in the client's files we have: it is in the legend only.
  * `renderMapLive` moves the arrow and the line every frame the window is open; the marks are rebuilt when they change.
  */
+
+/** A mark of the layer: the flight masters carry whether the hero knows them (the client's winged boot, in colour when learned and greyed when not). */
+type LayerMark = MapMark & { known?: boolean };
+
+/**
+ * The flight masters of a zone's picture, the hero's side's (issue #339 step 4): each is `known` once the hero has learned it (`Player.taxi`: a zone's masters on landing there, the ones a walk passes),
+ * and the way to learn the others is in its tooltip and in the zone's panel (`flightsLine`).
+ */
+export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean; id: string })[] {
+  const g = app.game;
+  const ex = zd.extent;
+  if (!ex || !g.content.flights) return [];
+  return sideNodes(g.content, sideOf(g), ex.map)
+    .filter((n) => {
+      const [u, v] = placeOn(ex.box, n.at);
+      return u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    })
+    .map((n) => {
+      const known = g.player.taxi.includes(n.id);
+      return {
+        kind: 'flight' as const,
+        ic: 'townFlight',
+        at: [n.at[0], n.at[1]] as [number, number],
+        title: n.name,
+        lines: [known ? 'Maître de vol connu : le groupe peut y voler.' : 'Maître de vol pas encore découvert : le groupe l’apprend en arrivant dans sa zone ou en passant près de lui.'],
+        known,
+        id: n.id,
+      };
+    });
+}
+
+/** The marks the layer draws over a zone's picture: the hero's own zone, its landmarks and quests (the flight masters are the nodes', known or not); any other zone, its flight masters alone. */
+function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
+  const g = app.game;
+  const own = zd.id === g.player.zone && g.mode === 'zone';
+  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...zoneFlights(app, zd)];
+}
 
 /** Each kind's height on the picture (screen pixels). */
 const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 14, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14 };
@@ -40,19 +81,22 @@ function markTip(app: App, m: MapMark): string {
 }
 
 /** The overlay's marks, as HTML (placed by fractions of the picture, centred on their point), and a signature of what they say. */
-function marksHTML(app: App): { html: string; sig: string; marks: MapMark[] } {
-  const g = app.game;
-  const box = g.zoneDef().extent!.box;
-  const marks = zoneMapMarks(g).filter((m) => m.ic);
+function marksHTML(app: App): { html: string; sig: string; marks: LayerMark[] } {
+  const zd = shownZone(app);
+  const box = zd.extent!.box;
+  const marks = layerMarks(app, zd);
   const html = marks
     .map((m, i) => {
       const [u, v] = placeOn(box, m.at);
       const outside = u < 0 || u > 1 || v < 0 || v > 1;
-      return outside ? '' : `<i class="wmk ${m.kind}" data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
+      return outside ? '' : `<i class="wmk ${m.kind}${m.kind === 'flight' ? (m.known ? ' known' : ' unknown') : ''}" data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
     })
     .join('');
-  return { html, sig: marks.map((m) => `${m.kind}${m.at}${m.lines.join('|')}`).join(';'), marks };
+  return { html, sig: `${zd.id}|` + marks.map((m) => `${m.kind}${m.at}${m.known ?? ''}${m.lines.join('|')}`).join(';'), marks };
 }
+
+/** The zone whose picture the layer is over: the picked one. */
+const shownZone = (app: App): ZoneDef => zoneById(app.game.content, app.ui.mapSel ?? '') ?? app.game.zoneDef();
 
 /** The picture-sized layer over the zone's map: the marks, the line to the destination, the destination and the hero's arrow. */
 function build(app: App, layer: HTMLElement): void {
@@ -67,7 +111,7 @@ function build(app: App, layer: HTMLElement): void {
   layer.onpointerover = (e) => {
     const el = e.target instanceof Element ? e.target.closest<HTMLElement>('.wmk[data-mk]') : null;
     if (!el) return;
-    const m = zoneMapMarks(app.game).filter((x) => x.ic)[Number(el.dataset.mk)];
+    const m = layerMarks(app, shownZone(app))[Number(el.dataset.mk)];
     if (m) placeTip(markTip(app, m), el);
   };
   layer.onpointerout = (e) => {
@@ -76,14 +120,14 @@ function build(app: App, layer: HTMLElement): void {
 }
 
 /**
- * Fills the layer over the zoomed picture of the hero's zone (`bindMap` calls it once the canvas is sized): empty for any other zone, a zone with no extent or a
+ * Fills the layer over the zoomed picture (`bindMap` calls it once the canvas is sized): the hero's zone with its marks and the flight masters, any other zone with its flight masters; empty for a zone with no extent or a
  * game in a dungeon. The layer takes the canvas's displayed box.
  */
 export function bindMapMarks(app: App, cv: HTMLCanvasElement): HTMLElement | null {
   const layer = document.getElementById('wmmk');
   if (!layer) return null;
   const g = app.game;
-  const on = g.mode === 'zone' && !!g.zoneDef().extent && app.ui.mapZoom && (app.ui.mapSel ?? g.player.zone) === g.player.zone;
+  const on = g.mode === 'zone' && !!shownZone(app).extent && app.ui.mapZoom;
   layer.hidden = !on;
   layer.style.width = cv.style.width;
   layer.style.height = cv.style.height;
@@ -114,11 +158,18 @@ export function renderMapLive(app: App): void {
   const layer = document.getElementById('wmmk');
   if (!layer || layer.hidden || !layer.firstChild) return;
   const g = app.game;
+  // Another zone's picture: its flight masters alone, the hero's arrow and his walk are not on it.
+  if (shownZone(app).id !== g.player.zone) {
+    if (marksHTML(app).sig !== shown) build(app, layer);
+    layer.querySelector<HTMLElement>('.wmhero')!.hidden = true;
+    return;
+  }
   const ex = g.zoneDef().extent;
   const place = heroPlace(g);
   if (!ex || !place) return;
   const { sig } = marksHTML(app);
   if (sig !== shown) build(app, layer);
+  layer.querySelector<HTMLElement>('.wmhero')!.hidden = false;
 
   const W = layer.clientWidth;
   const H = layer.clientHeight;

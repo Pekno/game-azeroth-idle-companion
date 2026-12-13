@@ -5,7 +5,6 @@ import { CONFIG } from '../config.ts';
 import { routeBetween } from './path.ts';
 import type { Game } from '../game.ts';
 import { sideOf, type Pt } from './walk.ts';
-import type { TripRide } from './types.ts';
 
 /*
  * The crossing between continents (issue #306, docs/content/transports.md): a trip that changes continent goes to the dock of one of Classic's boats or zeppelins,
@@ -25,19 +24,10 @@ export interface Place {
   layer?: number;
 }
 
-/** The ordinary means between two places of one continent, in game ms (the walk, or the flight to the other zone and the walk from it): `errand.ts`'s. */
-export type Ordinary = (a: Place, b: Place) => number;
-
 /** A boarding point: where, and the layer of the grid's node there (0 the ground, 1 and up a pier's deck over the water). */
 export interface Boarding {
   at: Pt;
   layer: number;
-}
-
-/** One crossing: its time in game ms, and each ride in it from its own start (`at` counts from the start of the crossing). */
-export interface Crossing {
-  ms: number;
-  rides: TripRide[];
 }
 
 /**
@@ -148,80 +138,3 @@ export function dockState(t: TransportDef, end: 0 | 1, atMs: number): DockState 
  * same wait. (A hero reaching the dock while it stands waits out the stop: the ride is the world's `rideMs` from the departure, never shortened.)
  */
 export const boardWaitMs = (t: TransportDef, end: 0 | 1, atMs: number): number => dockState(t, end, atMs).toDepartMs;
-
-interface Node {
-  place: Place;
-  /** A boarding node (a dock end, the transport leaves from it) or an alighting one (it arrived there). */
-  board?: { t: TransportDef; end: 0 | 1 };
-  alight?: { t: TransportDef; end: 0 | 1 };
-}
-
-interface Edge {
-  from: number;
-  ms: number;
-  ride?: { t: TransportDef; end: 0 | 1; wait: number };
-}
-
-/**
- * The shortest way from `from` to `to`, two places on different continents: the ordinary means to the dock of a transport the hero's side may ride, its ride, and from
- * the far dock the ordinary means to `to` or to the dock of another transport (a chain). The shortest total time wins, the world's order of the transports breaking a
- * tie. Null when no transport serves the pair for the side (the caller's trip is then not made: nothing is invented).
- */
-export function crossing(g: Game, from: Place, to: Place, ordinary: Ordinary, startMs: number = g.time): Crossing | null {
-  const nodes: Node[] = [{ place: from }, { place: to }];
-  for (const t of ridable(g)) {
-    const piers = [boardingPoint(g, t, 0), boardingPoint(g, t, 1)];
-    if (!piers[0] || !piers[1]) continue;
-    for (const end of [0, 1] as const) {
-      const place: Place = { map: t.docks[end].map, zone: t.docks[end].zone, at: piers[end]!.at, layer: piers[end]!.layer, dock: true };
-      nodes.push({ place, board: { t, end } }, { place, alight: { t, end } });
-    }
-  }
-  const best = nodes.map(() => Infinity);
-  const prev: (Edge | null)[] = nodes.map(() => null);
-  const done = nodes.map(() => false);
-  best[0] = 0;
-  for (;;) {
-    let u = -1;
-    for (let i = 0; i < nodes.length; i++) if (!done[i] && best[i] < Infinity && (u < 0 || best[i] < best[u])) u = i;
-    if (u < 0 || u === 1) break;
-    done[u] = true;
-    const a = nodes[u];
-    const relax = (v: number, ms: number, ride?: Edge['ride']): void => {
-      if (best[u] + ms < best[v]) {
-        best[v] = best[u] + ms;
-        prev[v] = { from: u, ms, ...(ride ? { ride } : {}) };
-      }
-    };
-    if (a.board) {
-      // The ride: to the alighting node of the other end, for the crossing's own time in that direction.
-      const { t, end } = a.board;
-      const v = nodes.findIndex((n) => n.alight?.t === t && n.alight.end === 1 - end);
-      // The wait is the one the hero will really have at the time he reaches the dock (`startMs` + the way so far, a pure function of the clock: no mean needed).
-      const wait = boardWaitMs(t, end, startMs + best[u]);
-      relax(v, wait + t.rideMs[end], { t, end, wait });
-      continue;
-    }
-    // From the start or a landing: on to the target, or to a dock of the same continent.
-    for (let v = 1; v < nodes.length; v++) {
-      const b = nodes[v];
-      if (done[v] || v === u || b.alight || b.place.map !== a.place.map) continue;
-      relax(v, ordinary(a.place, b.place));
-    }
-  }
-  if (best[1] === Infinity) return null;
-  const edges: Edge[] = [];
-  for (let v = 1; prev[v]; v = prev[v]!.from) edges.unshift(prev[v]!);
-  const rides: TripRide[] = [];
-  let at = 0;
-  for (const e of edges) {
-    if (e.ride) {
-      const { t, end, wait } = e.ride;
-      // `at` is the departure (the wait ends there), the transport stands at the dock from `dockAt`: its arrival, or the hero's when it is already there.
-      const stay = t.docks[end].departMs - t.docks[end].arriveMs;
-      rides.push({ at: at + wait, ms: t.rideMs[end], kind: t.kind, dock: t.docks[1 - end].name, transport: t.id, wait, dockAt: at + wait - Math.min(wait, stay), from: t.docks[end].name });
-    }
-    at += e.ms;
-  }
-  return { ms: best[1], rides };
-}

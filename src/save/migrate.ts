@@ -378,6 +378,7 @@ export function toSave(p: Player, outing: OutingSave | null = null, savedAt = 0)
     stable: { slots: p.stable.slots, pets: p.stable.pets.map((x) => ({ ...x })) },
     bg: { deserterMs: Math.round(p.bg.deserterMs) },
     marksDone: [...p.marksDone],
+    taxi: [...p.taxi],
     talents: { ...p.talents },
     outing,
     savedAt: Math.max(0, Math.round(savedAt)),

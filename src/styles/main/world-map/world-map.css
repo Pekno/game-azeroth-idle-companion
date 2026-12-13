@@ -5,8 +5,9 @@
 .mzq{color:#a8a8a8}
 .mzr{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mzf .repbar{max-width:220px}
-.wmd{flex:none;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:8px;padding:0 2px 2px}
-.mzb{min-width:0}
+/* The picked zone gives way to the list (issue #339 step 4 made it tall: flights, trip, legend): it scrolls inside its panel, the travel button stays, and the list keeps its rows (zone-list.css) */
+.wmd{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:8px;padding:0 2px 2px}
+.mzb{min-width:0;min-height:0;overflow-y:auto;scrollbar-width:thin}
 .mzi{font-size:12px;line-height:1.4;color:#fff;text-shadow:0 1px 0 #000}
 .mzs{margin-top:3px;font-size:11px;line-height:1.35;color:#a8a8a8;text-shadow:0 1px 0 #000}
 .mza{flex:none;justify-content:center;min-height:var(--pb-h,24px)}
@@ -36,3 +37,10 @@
 .mzn2{display:inline-flex;align-items:center;gap:3px;margin-right:10px;white-space:nowrap}
 .mzn2 .mzic{width:12px}
 .mzic{flex:none;display:flex;align-items:center;justify-content:center;width:14px;line-height:0}
+/* the flight masters (ui/map-marks.ts zoneFlights, issue #339 step 4): the client's winged boot, in colour once the hero has learned the master, greyed until then */
+.wmk.flight.unknown{filter:grayscale(1) brightness(.85) drop-shadow(0 0 2px #000);opacity:.7}
+.wmk.flight.known{filter:drop-shadow(0 0 3px #4cc75a) drop-shadow(0 0 2px #000)}
+.mzfl{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
+.mzfm.known{color:#c8ccd8}
+.mzfm.unknown{color:#7d8794}
+.mztr{color:#ffd36b}

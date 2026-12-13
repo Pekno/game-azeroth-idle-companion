@@ -52,6 +52,8 @@ export function valueDollOf(content: Content, cls: ClassId, level: number, role:
  */
 export const veteranSave = (content: Content, level = 18, zone = 'zone:40'): SaveV4 => ({
   ...defaultSave(content),
+  // He stays in his zone: automatic travel is on for a real new hero (#339), and a test of the group is not one of it.
+  settings: { ...defaultSave(content).settings, autoTravel: false },
   level,
   zone,
   equipment: dollOf(content, content.hero.defaultClass, level),

@@ -20,6 +20,8 @@ test('migrates a prototype v2 save', async ({ page }) => {
         bag: [{ n: 'Lanière usée', q: 'gray', k: 'ring', pr: 300, use: [], slot: '|', st: [], lv: 0 }],
     },
   });
+  // The prototype's level-21 druid starts over their zone's band: automatic travel (on by default) would send them away at once, and this test is about the migrated save.
+  await page.waitForFunction(() => { const ga = (window as any).__ga; if (!ga?.game) return false; ga.game.settings.autoTravel = false; return true; });
   // An existing save never sees the creation screen: the prototype's druid gets the default hero (a night elf).
   await inZone(page);
   await expect(page.locator('#create')).toHaveCount(0);

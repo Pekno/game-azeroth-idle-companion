@@ -36,6 +36,7 @@ import { creatureName, nextLine, giveUp, creditKills, cap } from './quests.ts';
 import { logWork, refreshLog } from './log.ts';
 import { stepSeen, farDamage, rezzer } from './trip.ts';
 import { meetLevel, rollLevel, encounterWeight, questTargets, pullPool, skullFoe } from './mobs.ts';
+import { noteOutingDeath } from './danger.ts';
 import { zoneMate } from './track.ts';
 import { learn, lootDone, mobDrops, corpseLoot, coinShare } from './loot.ts';
 import { zoneLeave } from './invite.ts';
@@ -490,6 +491,7 @@ export function death(g: Game): void {
     g.say(`Les joueurs ${deSide(enemySide(g))} repartent.`, 'faint');
     g.touch('tracker', 'save');
   }
+  noteOutingDeath(g);
   // Dying on a quest objective: start it over after the resurrection, or give it up.
   const t = z.fight?.obj ? z.task : null;
   if (!t) return;

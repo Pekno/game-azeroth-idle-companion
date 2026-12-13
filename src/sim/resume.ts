@@ -1,4 +1,5 @@
 import { zoneById } from '../content/index.ts';
+import { cloneRoute } from './zone/route.ts';
 import type { MobDef, ZoneDef } from '../content/types.ts';
 import type { OutingNodeSave, OutingSave, OutingState, QuestLogSave, QuestPlanSave } from '../save/schema.ts';
 import { CONFIG } from './config.ts';
@@ -90,7 +91,7 @@ export function outingSave(g: Game): OutingSave {
     ...(z.at && z.atZone === g.player.zone ? { pos: [Math.round(z.at[0]), Math.round(z.at[1])] as [number, number] } : {}),
     // The Town window open: its errands run again on load (nothing left to sell or buy), and it opens again.
     shopDone: z.shopDone && !z.shop,
-    travel: z.travel ? { ...z.travel } : null,
+    travel: z.travel ? { ...z.travel, ...(z.travel.route ? { route: cloneRoute(z.travel.route) } : {}) } : null,
     // The non-temporary members and their pets (a stranger's pet, like the stranger, doesn't stay).
     life: lifeRoster(g).map((m) => ({ name: m.name, hp: round2(m.hp), mana: round2(m.mana) })),
     loot: pile ? lootSave(pile) : null,
@@ -244,7 +245,7 @@ export function resumeOuting(g: Game, s: OutingSave | null | undefined): void {
   // trip asked to where the hero already is has nothing left to do.
   const known = s.travel && zoneById(g.content, s.travel.to) ? s.travel : null;
   const to = known && (known.to !== zd.id || s.state === 'travel') ? known : null;
-  if (to) z.travel = { ...to };
+  if (to) z.travel = { ...to, ...(to.route ? { route: cloneRoute(to.route) } : {}) };
   z.phase = 'wait';
   z.t = 0;
   switch (s.state) {

@@ -6,6 +6,7 @@ import type { Game } from './game.ts';
 import { stopDummy } from './dummy.ts';
 import { autopilot, type PilotOptions } from './headless.ts';
 import { habitShare } from './habit.ts';
+import { nodeById } from './flights.ts';
 import { itemScore } from './items.ts';
 import { grayLevel } from './levels.ts';
 import { isJunk } from './player.ts';
@@ -100,6 +101,12 @@ export interface OfflineReport {
   /** The zone the absence started in and the one it ended in (auto-travel). */
   zone: { from: string; to: string };
   /**
+   * The travel of the absence (issue #339), counted from the sim's own events when they happen: the zone changes (
+, each a 	ravel event, with a route or not), the flights and boat or zeppelin crossings in their routes,
+   * their planned game ms, the copper of the fares paid (as the flyers took off), the changes made on foot for want of gold (roke) and the flight masters learned (their names).
+   */
+  travel: { n: number; ms: number; flights: number; boats: number; fare: number; broke: number; learned: string[] };
+  /**
    * The game ms the hero spent in a zone grey to them (its top at their gray level or under: almost no XP, zone.ts zoneMobs' farming ground),
    * and the last such zone's id ('' when none): the summary says it, with the auto-travel setting that would have moved them on (#97).
    */
@@ -171,6 +178,8 @@ export interface CatchUpRun {
   alone: boolean;
   /** The game ms spent in a zone grey to the hero, and the last one (OfflineReport.grey). */
   readonly grey: { ms: number; zone: string };
+  /** The travel counted so far (OfflineReport.travel), the masters by id. */
+  readonly travel: { n: number; ms: number; flights: number; boats: number; fare: number; broke: number; learned: string[] };
   /** The level the first dungeon unlocks at (queue.ts firstDungeonLevel): under it the pilot never queues, so no red line in the chat. */
   readonly firstDungeon: number;
   readonly leftQueue: boolean;
@@ -252,13 +261,30 @@ export function beginCatchUp(g: Game, absentMs: number, opts: CatchUpOptions = {
   g.dispatch({ type: 'poachCap', left: CONFIG.rivals.poach.awayMax });
   // The level's highlight first, whenever it comes.
   const highlights = new Map<string, Seg[]>([['level', []]]);
-  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
+  return { game: g, absent: absentMs, cap, total, since: opts.since ?? 0, played: 0, share: opts.dungeonShare ?? (g.settings.awayDungeons ? habitShare(g.player) : 0), habit: { ...g.player.awayHabit }, dungeonMs: 0, nightMs: 0, nightIds: new Set(), over: 0, phase: 'road', nightNow: null, nightPlan: [], nightCur: null, nightN: 0, nightI: 0, nightT: 0, alone: false, grey: { ms: 0, zone: '' }, travel: { n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] }, firstDungeon: firstDungeonLevel(g), leftQueue, poached: [], before: snapshot(g), settled, got: [], deaths: 0, outings: 0, nodes: 0, skins: 0, petFrom: g.player.hunterPet?.level ?? 0, petTo: 0, gathers: {}, dungeons: { runs: 0, done: 0, gaveUp: 0, kicked: 0, wipes: 0, rollsLapsed: 0, names: [] }, highlights };
 }
 
 function count(run: CatchUpRun, e: SimEvent): void {
   switch (e.type) {
     case 'death':
       run.deaths++;
+      break;
+    case 'travel': {
+      const T = run.travel;
+      T.n++;
+      if (e.route) {
+        T.ms += e.route.ms;
+        T.flights += e.route.flights;
+        T.boats += e.route.boats;
+        if (e.route.walkedFor) T.broke++;
+      }
+      break;
+    }
+    case 'fare':
+      run.travel.fare += e.copper;
+      break;
+    case 'taxiLearned':
+      if (!run.travel.learned.includes(e.id)) run.travel.learned.push(e.id);
       break;
     case 'petLevel':
       run.petTo = e.level;
@@ -545,6 +571,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     skins: run.skins,
     ...(run.petTo > run.petFrom && run.petFrom ? { pet: { from: run.petFrom, to: run.petTo } } : {}),
     zone: { from: b.zone, to: p.zone },
+    travel: { ...run.travel, learned: run.travel.learned.map((id) => nodeById(g.content, id)?.name ?? id) },
     grey: { ...run.grey },
     poached: run.poached,
     leftQueue: run.leftQueue,

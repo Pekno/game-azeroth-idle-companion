@@ -195,18 +195,22 @@ export function questsReady(g: Game, zone: ZoneDef = g.zoneDef()): QuestDef[] {
  * room, the gold or the fair target still missing (takeBlock). Every quest is judged on its own, so the order of the list doesn't matter.
  */
 export function questsAnyReady(g: Game, zone: ZoneDef = g.zoneDef()): boolean {
-  const done = doneSet(g);
-  const given = g.player.questsGiven;
-  const later = g.player.questsLater;
-  for (const q of zone.quests) {
-    const e = questEntry(q);
-    if (done.has(e) || !questFits(g, q) || repBarred(g, q) || questBlocked(g, q, done) || !questWanted(g, q, zone)) continue;
-    if (given.includes(e) && !questBack(g, e)) continue;
-    if (questShut(g, q)) continue;
-    if (later.includes(e) && takeBlock(g, q, zone) !== null) continue;
-    return true;
-  }
+  for (const q of zone.quests) if (questReadyOne(g, q, zone)) return true;
   return false;
+}
+
+/**
+ * One quest of `zone`'s list is one a giver can offer the hero now: the test of `questsReady`, quest by quest (the hero's, not done, not blocked, wanted,
+ * not given up and not back, open, not put off with the room or the gold still missing). The planner asks it for a quest whose giver stands in another zone
+ * than the one that lists it (`zone` is always the listing zone: the quest's level and its grey colour are read there).
+ */
+export function questReadyOne(g: Game, q: QuestDef, zone: ZoneDef): boolean {
+  const done = doneSet(g);
+  const e = questEntry(q);
+  if (done.has(e) || !questFits(g, q) || repBarred(g, q) || questBlocked(g, q, done) || !questWanted(g, q, zone)) return false;
+  if (g.player.questsGiven.includes(e) && !questBack(g, e)) return false;
+  if (questShut(g, q)) return false;
+  return !(g.player.questsLater.includes(e) && takeBlock(g, q, zone) !== null);
 }
 
 /** The level the list waits for (questsOpen): the next quest's, once the open ones are done; null when none waits, or a standing does (questsWaitRep). */

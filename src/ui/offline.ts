@@ -18,6 +18,7 @@ import { $, coins, esc, link, QC, segsHtml } from './kit.ts';
 import { thisWeek } from './raid.ts';
 import { nightFeatWords } from './calendar-model.ts';
 import { bindTip, hideTip } from './tooltip.ts';
+import { travelLines } from './offline-travel.ts';
 import { renderTown } from './town.ts';
 import type { App } from './types.ts';
 import { showWin } from './windows.ts';
@@ -54,6 +55,10 @@ export const progressPct = (run: CatchUpRun): string => (run.phase === 'nights' 
 
 /** Plays the catch-up to its end, a budget of compute at a time, with its progress bar in the veil (left on screen). */
 export async function playWithProgress(run: CatchUpRun): Promise<void> {
+  await playRun(run);
+}
+
+async function playRun(run: CatchUpRun): Promise<void> {
   const v = $('veil');
   v.innerHTML = `<div class="prop offl oprog"><div class="h" style="text-align:center;font-size:18px">Pendant ton absence…</div><div class="otxt" id="oftxt">${progressText(run)}</div><div class="bar" style="height:8px;margin:8px 0 2px"><i id="ofbar" style="width:${progressPct(run)};background:#e8b84a"></i></div></div>`;
   v.hidden = false;
@@ -225,6 +230,9 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? `${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : `${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
   for (const m of r.missed) lines.push(`<div>Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : manqué${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}</div>`);
   if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
+  // The travel of the absence (zone changes, flights and crossings, fares, flight masters learned): what the planner did meanwhile, so that the new zone is no surprise.
+  const trav = travelLines(r.travel);
+  if (trav.length) lines.push(`<div class="otravel">${trav.map((l) => esc(l)).join('<br>')}</div>`);
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
   if (r.leftQueue && r.dungeons.runs === 0) lines.push('<div class="omut">Tu as quitté la file d’attente : pas de donjon en ton absence.</div>');

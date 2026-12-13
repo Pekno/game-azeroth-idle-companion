@@ -6,7 +6,9 @@ import { ghostSpeedK } from '../racial-world.ts';
 import { ghostFootMs, realWalks } from './walk.ts';
 import { farDamageAt } from '../road.ts';
 import type { Mate } from '../types.ts';
-import type { TravelLeg, TripLeg, ZoneState } from './types.ts';
+import { zoneById } from '../../content/index.ts';
+import { planZoneRoute } from './route.ts';
+import type { RouteLeg, TravelLeg, TravelRoute, TripLeg, ZoneState } from './types.ts';
 
 const Z = CONFIG.zone;
 
@@ -60,8 +62,45 @@ export function flightMarks(flyMs: number, walkMs: number, homeMs: number = Z.in
   return { town, fly, land, back, end: back + walkMs };
 }
 
-/** The flight's marks for the hero (the flight and the walk on their mount: mount.ts travelMsOf, walkBackMs). */
-export const flightMarksOf = (g: Game): ReturnType<typeof flightMarks> => flightMarks(travelMsOf(g), walkBackMs(g), homeMs(g.zone));
+/**
+ * The way the zone change under way takes between the two Towns (issue #339, step 2: sim/zone/route.ts), planned the first time it is asked once the group has set off (the hearthstone or the
+ * walk home, then the Town's street, come first: the route starts at the flight's own mark) and kept in `ZoneState.travel.route`, which is saved. Null when none is under way, the trip has not set
+ * off, or the world has no positions or flights (the flat flight of `zone.travelMs` then plays).
+ */
+export function travelRoute(g: Game): TravelRoute | null {
+  const z = g.zone;
+  const t = z.travel;
+  if (!t) return null;
+  if (t.route) return t.route;
+  if (z.phase !== 'travel' || t.to === g.player.zone) return null;
+  const to = zoneById(g.content, t.to);
+  if (!to) return null;
+  const route = planZoneRoute(g, g.zoneDef(), to, g.time + (flightMarks(0, 0, homeMs(z)).fly - z.t));
+  if (route) t.route = route;
+  return route;
+}
+
+/** The time the flight leg takes: the route's, else the flat flight (`zone.travelMs`, on the mount). */
+const flyMsOf = (g: Game): number => travelRoute(g)?.ms ?? travelMsOf(g);
+
+/** The flight's marks for the hero (the route's time, the walk into the zone on their mount: mount.ts walkBackMs). */
+export const flightMarksOf = (g: Game): ReturnType<typeof flightMarks> => flightMarks(flyMsOf(g), walkBackMs(g), homeMs(g.zone));
+
+/** The stretch of the route the hero is on during the `fly` leg: the leg, its index, how far into it (ms and 0..1). Null off that leg or with no route. */
+export function routeNow(g: Game): { leg: RouteLeg; i: number; into: number; p: number } | null {
+  const z = g.zone;
+  const r = z.travel?.route;
+  if (z.phase !== 'travel' || !r) return null;
+  const M = flightMarksOf(g);
+  if (z.t < M.fly || z.t >= M.land) return null;
+  let at = z.t - M.fly;
+  for (let i = 0; i < r.legs.length; i++) {
+    const leg = r.legs[i];
+    if (at < leg.ms || i === r.legs.length - 1) return { leg, i, into: Math.min(at, leg.ms), p: leg.ms > 0 ? Math.min(1, at / leg.ms) : 1 };
+    at -= leg.ms;
+  }
+  return null;
+}
 
 /** Where the group is on its flight to another zone (phase 'travel'), and how far into that leg (0..1). */
 export function travelLeg(z: ZoneState, flyMs: number, walkMs: number): { leg: TravelLeg; p: number } {
@@ -75,7 +114,7 @@ export function travelLeg(z: ZoneState, flyMs: number, walkMs: number): { leg: T
 }
 
 /** The hero's flight, on their mount (what the views read). */
-export const travelLegOf = (g: Game): { leg: TravelLeg; p: number } => travelLeg(g.zone, travelMsOf(g), walkBackMs(g));
+export const travelLegOf = (g: Game): { leg: TravelLeg; p: number } => travelLeg(g.zone, flyMsOf(g), walkBackMs(g));
 
 /** The trip under way, the inn's or the flight's (null on the road): one read for the views. */
 export const legOf = (g: Game): { leg: TripLeg; p: number } | null =>
@@ -92,7 +131,7 @@ export function riding(g: Game): boolean {
   if (z.phase === 'wait') return true;
   if (z.phase !== 'inn' && z.phase !== 'travel') return false;
   const leg = legOf(g)?.leg;
-  return leg === 'walk' || leg === 'back';
+  return leg === 'walk' || leg === 'back' || (leg === 'fly' && routeNow(g)?.leg.kind === 'walk');
 }
 
 /** The flight has landed: the group is at the destination's Town, or walking into the zone (`z.travel.to` is the hero's zone). */

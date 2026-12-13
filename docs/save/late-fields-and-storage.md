@@ -65,6 +65,10 @@ Part of the save's docs (docs/save.md).
 
 **The night's result (#245).** `result` is `NightResult` (`matches`, `wins`, `honor`, `hks`, `marks`, `renown`, `me { kills, bases }`, `came [{ name, kills, bases }]` at most `CONFIG.calendar.cameMax`, and the flags `away`, `stopped`, `block`), sanitized field by field (whole non-negative numbers, strings clipped, a bad `result` dropped with the event kept). `stopped` is saved so a night the player stopped stays stopped across a reload.
 
+## The flight masters known (#339, step 2)
+
+`taxi: string[]` on `SaveV4` and `Player`: the ids of `world.flights.nodes` the hero discovered; v4, no bump, sanitized in `save/sanitize/taxi.ts` (unique strings of 40 characters at most, 80 at most, only the world's nodes when the content is given; missing or bad: none, and `createPlayer` seeds the zone's own masters). `docs/sim/flights.md`.
+
 ## The hunter's pet and the stable (issue #225)
 
 `hunterPet: { creature, level, xp } | null` (null = the race beast at the hero's level, an old save's) and `stable: { slots, pets: [{ creature, level, xp }] }` (`slots` 0 to `CONFIG.pet.stable.slots`, at most `slots` pets) on `SaveV4` and `Player`; v4, no bump, sanitized in `save/sanitize/hunter-pet.ts` (a creature with `tame` and a whole level 1 to 60, `xp` in [0, 1); anything else is null or dropped). A partner's or an enemy's pet is not saved: it is the name's hash.

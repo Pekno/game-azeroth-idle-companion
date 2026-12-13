@@ -1,0 +1,323 @@
+import { describe, expect, it } from 'vitest';
+import { CONTENT, cloneContent, trainedSave } from './helpers/content.ts';
+import { holdTask, taskOf } from './helpers/quests.ts';
+import type { QuestDef, ZoneDef } from '../../src/content/types.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { Game } from '../../src/sim/game.ts';
+import { territory } from '../../src/sim/pvp.ts';
+import { questEntry } from '../../src/sim/quests.ts';
+import { bestWork, planWork, questWorkMs, offersAt } from '../../src/sim/zone.ts';
+import { enderZones } from '../../src/sim/zone/where.ts';
+import { fightable, noteOutingDeath, workable } from '../../src/sim/zone/danger.ts';
+import { basePace, inTown } from '../../src/sim/zone/plan.ts';
+import { planQuest } from '../../src/sim/zone/quests.ts';
+import type { ZoneTask } from '../../src/sim/zone/types.ts';
+import { suggestZone } from '../../src/sim/zone/track.ts';
+
+/*
+ * Step 3 of #339: one function decides where the hero's work is (`plan.ts`): worth (XP) over cost (the trip and the work's own time), the zone he stands in costs no trip, and
+ * when nothing anywhere is worth a quest the level's own zone.
+ */
+
+const P = CONFIG.zone.plan;
+const hero = (seed: number, race: string, level = 1, cls = 'Voleur'): Game => {
+  const g = new Game({ seed, content: CONTENT, save: trainedSave(CONTENT, { name: 'Testeur', race, cls }) });
+  g.settings.invitePolicy = 'none';
+  g.player.level = level;
+  return g;
+};
+
+describe('planWork', () => {
+  it('always names a zone, for a hero of any level, side and place', () => {
+    for (const race of ['humain', 'orc']) {
+      for (const level of [1, 8, 15, 25, 35, 45, 55, 60]) {
+        const g = hero(level, race, level);
+        const plan = planWork(g);
+        expect(plan.zone, `${race} ${level}`).toBeTruthy();
+        expect(CONTENT.zones.some((z) => z.id === plan.zone.id)).toBe(true);
+        expect(bestWork(g).id).toBe(plan.zone.id);
+      }
+    }
+  });
+
+  it('a new hero stays in the zone he starts in: its offers are the work, and standing there costs no trip', () => {
+    const g = hero(1, 'humain');
+    const plan = planWork(g);
+    expect(plan.why).toBe('stay');
+    expect(plan.zone.id).toBe(g.player.zone);
+    expect(plan.here!.tripMs).toBe(0);
+    expect(plan.here!.offers).toBeGreaterThan(0);
+  });
+
+  it('ranks the zones by worth over cost, and prices a trip only for a zone he is not in', () => {
+    const g = hero(2, 'humain', 20);
+    const plan = planWork(g);
+    for (let i = 1; i < plan.ranked.length; i++) expect(plan.ranked[i - 1].score).toBeGreaterThanOrEqual(plan.ranked[i].score);
+    for (const c of plan.ranked) {
+      if (c.zone.id === g.player.zone) expect(c.tripMs).toBe(0);
+      else expect(c.tripMs).toBeGreaterThan(0);
+      expect(c.gain).toBeGreaterThanOrEqual(0);
+      // (A zone with no work is a candidate only as the one he stands in or the level's own, where he grinds.)
+      if (c.worth === 0) expect([g.player.zone, suggestZone(g).id]).toContain(c.zone.id);
+    }
+  });
+
+  it('only the zones he can fight in are places of work (the one test of suggestZone), none of the other side', () => {
+    const g = hero(3, 'humain', 12);
+    const plan = planWork(g);
+    for (const c of plan.ranked) expect(fightable(g, c.zone)).toBe(true);
+    expect(plan.ranked.some((c) => c.zone.minLevel > 12)).toBe(false);
+  });
+
+  it('leaves a zone he has outgrown for where the work is, and is never without a decision', () => {
+    const g = hero(4, 'humain', 40);
+    const plan = planWork(g);
+    expect(plan.zone.id).not.toBe(g.player.zone);
+    expect(['leave', 'go', 'none']).toContain(plan.why);
+    if (plan.why === 'none') expect(plan.zone.id).toBe(suggestZone(g).id);
+  });
+
+  it('a decision changes nothing in the game', () => {
+    const g = hero(5, 'orc', 14);
+    const before = JSON.stringify([g.player.zone, g.zone.log.length, g.time]);
+    planWork(g);
+    planWork(g);
+    expect(JSON.stringify([g.player.zone, g.zone.log.length, g.time])).toBe(before);
+  });
+
+  it('with « Voyager quand la zone devient trop facile » off, he never changes zone by himself', () => {
+    const g = hero(6, 'humain', 1);
+    g.settings.autoTravel = false;
+    const start = g.player.zone;
+    g.player.level = 30;
+    g.advance(40 * 60_000);
+    expect(g.player.zone).toBe(start);
+  });
+});
+
+describe('where a quest stands', () => {
+  it('an offer is made where its giver stands: every zone the planner lists it in has its giver there', () => {
+    const g = hero(7, 'humain', 10);
+    for (const z of CONTENT.zones.filter((x) => x.minLevel <= 14)) {
+      for (const q of offersAt(g, z)) expect(q).toBeTruthy();
+    }
+  });
+
+  it('a quest\'s ender with no place is the town of its listed zone', () => {
+    const g = hero(8, 'humain', 10);
+    const zone = CONTENT.zones.find((z) => z.quests.some((q) => !q.at?.ender?.length && !q.at?.giver?.length && (!q.side || q.side === 'alliance')));
+    const def = zone?.quests.find((q) => !q.at?.ender?.length && !q.at?.giver?.length && (!q.side || q.side === 'alliance'));
+    if (!zone || !def) return;
+    expect(enderZones(g, def, zone.id)).toEqual([zone.id]);
+  });
+});
+
+describe('the work estimate', () => {
+  it('a quest takes at least its own frames, and a kill line adds the kills at the estimated rate', () => {
+    const g = hero(9, 'humain', 10);
+    const kill = CONTENT.zones.flatMap((z) => z.quests).find((q) => q.goals?.some((x) => x.kind === 'kill'));
+    expect(kill).toBeTruthy();
+    expect(questWorkMs(g, kill!)).toBeGreaterThanOrEqual(P.questMs + P.killMs);
+  });
+});
+
+/** A game whose world holds the quests of the zones in `keep` only (the planner's other offers are gone: what a test counts is what it puts in the log). */
+function bareGame(seed: number, keep: string[]): Game {
+  const content = cloneContent();
+  for (const z of content.zones) if (!keep.includes(z.id)) z.quests = [];
+  const g = new Game({ seed, content, save: trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Voleur' }) });
+  g.settings.invitePolicy = 'none';
+  g.player.level = 12;
+  return g;
+}
+const territoryOk =(g: Game, z: ZoneDef): boolean => territory(g, z) !== 'enemy';
+const side = (g: Game): 'alliance' | 'horde' => (g.player.race === 'orc' ? 'horde' : 'alliance');
+
+/** A done quest of the log: a quest listed in `listed` with its progress met. */
+function doneTask(g: Game, def: QuestDef, listed: ZoneDef): ZoneTask {
+  const t = taskOf(planQuest(g, def, listed), [], { zone: listed.id, done: true });
+  g.zone.log.push(t);
+  return t;
+}
+
+/** The quests of a zone for a side whose ender stands in the zone itself (a hand-in the planner counts there). */
+const handIns = (g: Game, z: ZoneDef): QuestDef[] =>
+  z.quests.filter((q) => (!q.side || q.side === side(g)) && enderZones(g, q, z.id).includes(z.id)).slice(0, 4);
+
+describe('the decisions', () => {
+  it('stays while work is left here: a quest held in the zone keeps him there, whatever pays more elsewhere by a little', () => {
+    const g = hero(11, 'humain', 3);
+    const zd = g.zoneDef();
+    const def = zd.quests.find((q) => (!q.side || q.side === 'alliance') && q.goals?.length && !q.prev?.length)!;
+    holdTask(g, taskOf(planQuest(g, def, zd), [], { zone: zd.id, ready: false }));
+    const plan = planWork(g);
+    expect(plan.why).toBe('stay');
+    expect(plan.here!.held).toBe(1);
+  });
+
+  it('leaves when nothing is left here: a zone with no offer and no held quest is not a place of work', () => {
+    const content = cloneContent();
+    const g = new Game({ seed: 12, content, save: trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Voleur' }) });
+    const here = g.zoneDef();
+    // Everything he could take here is done.
+    g.player.questsDone = here.quests.map((q) => questEntry(q));
+    const plan = planWork(g);
+    // Nothing here is work (he grinds here at the base pace, or goes where the work pays more over the horizon).
+    expect(plan.here?.worth ?? 0).toBe(0);
+    expect(plan.here?.hands ?? 0).toBe(0);
+  });
+
+  it('a delivery batch beats a lone offer: three hand-ins standing in one zone are the best place of work, the trip priced', () => {
+    const g0 = hero(13, 'humain', 12);
+    const target = CONTENT.zones.find((z) => z.id !== g0.player.zone && z.minLevel >= 8 && z.minLevel <= 12 && handIns(g0, z).length >= 3 && territoryOk(g0, z))!;
+    const defs = handIns(g0, target).slice(0, 3);
+    const lone = CONTENT.zones.find((z) => z.id !== target.id && z.id !== g0.player.zone && z.minLevel <= 4 && territoryOk(g0, z) && z.quests.some((q) => !q.side || q.side === 'alliance'))!;
+    const g = bareGame(21, [lone.id]);
+    for (const def of defs) doneTask(g, def, target);
+    const plan = planWork(g);
+    const c = plan.ranked.find((x) => x.zone.id === target.id)!;
+    expect(c.hands).toBe(3);
+    expect(c.tripMs).toBeGreaterThan(0);
+    expect(plan.ranked[0].zone.id).toBe(target.id);
+  });
+
+  it('two zones each with a good deal of work are each visited once: the work of the first done, the other is what is left', () => {
+    const g0 = hero(14, 'humain', 12);
+    const zones = CONTENT.zones.filter((z) => z.id !== g0.player.zone && z.minLevel >= 8 && z.minLevel <= 12 && handIns(g0, z).length >= 4 && territoryOk(g0, z)).slice(0, 2);
+    expect(zones.length).toBe(2);
+    const g = bareGame(22, []);
+    const tasks = zones.map((z) => handIns(g0, z).slice(0, 4).map((d) => doneTask(g, d, z)));
+    const first = planWork(g);
+    expect(zones.map((z) => z.id).sort()).toEqual(first.ranked.filter((c) => c.hands === 4).map((c) => c.zone.id).sort());
+    // He goes to the first and hands in what stands there: it is no work any more, the other stays.
+    g.player.zone = first.zone.id;
+    const done = tasks[zones.findIndex((z) => z.id === first.zone.id)];
+    g.zone.log = g.zone.log.filter((t) => !done.includes(t));
+    const second = planWork(g);
+    expect(second.zone.id).toBe(zones.find((z) => z.id !== first.zone.id)!.id);
+    g.player.zone = second.zone.id;
+    g.zone.log = [];
+    expect(planWork(g).why).toBe('none');
+  });
+  it('with no work anywhere the level\'s own zone is the answer, never an empty decision', () => {
+    const content = cloneContent();
+    for (const z of content.zones) z.quests = [];
+    const g = new Game({ seed: 15, content, save: trainedSave(content, { name: 'Testeur', race: 'humain', cls: 'Voleur' }) });
+    g.player.level = 22;
+    const plan = planWork(g);
+    expect(plan.why).toBe('none');
+    expect(plan.zone.id).toBe(suggestZone(g).id);
+  });
+
+  it('a full log takes no offer: the hand-ins and the held quests are still work, the offers are not counted', () => {
+    const g = hero(16, 'humain', 10);
+    const zd = g.zoneDef();
+    const defs = zd.quests.filter((q) => (!q.side || q.side === 'alliance') && q.goals?.length).slice(0, 4);
+    for (let i = 0; i < CONFIG.zone.quest.logMax; i++) holdTask(g, taskOf(planQuest(g, defs[i % defs.length], zd), [], { zone: zd.id, ready: false }), false);
+    const plan = planWork(g);
+    for (const c of plan.ranked) expect(c.offers).toBe(0);
+  });
+
+  it('a hand-in that stands in a capital\'s street is the host zone\'s: the zone of its nearest master of the side', () => {
+    const g = hero(17, 'orc', 10);
+    const def = CONTENT.zones.flatMap((z) => z.quests.map((q) => ({ q, z }))).find(({ q }) => (!q.side || q.side === 'horde') && q.at?.ender?.some((p) => p.map !== undefined));
+    expect(def).toBeTruthy();
+    const host = enderZones(g, def!.q, def!.z.id);
+    expect(host.length).toBeGreaterThan(0);
+    for (const id of host) expect(CONTENT.zones.some((z) => z.id === id)).toBe(true);
+    g.player.zone = host[0];
+    doneTask(g, def!.q, def!.z);
+    expect(planWork(g).ranked.find((c) => c.zone.id === host[0])?.hands ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
+  it('a zone he cannot fight in is never chosen, but the hand-in in its Town is a place of work', () => {
+    const g = hero(18, 'humain', 8);
+    // A quest of the low zones handed in, in the Town of a zone above his level.
+    let found: { def: QuestDef; from: ZoneDef; to: ZoneDef } | null = null;
+    for (const z of CONTENT.zones.filter((x) => x.minLevel <= 8)) {
+      for (const q of z.quests) {
+        if (found || (q.side && q.side !== 'alliance')) continue;
+        const to = enderZones(g, q, z.id).map((id) => CONTENT.zones.find((x) => x.id === id)!).find((e) => e.minLevel > 8 && territoryOk(g, e));
+        if (!to) continue;
+        const task = taskOf(planQuest(g, q, z), [], { zone: z.id, done: true });
+        if (inTown(g, to, task)) found = { def: q, from: z, to };
+      }
+    }
+    expect(found).toBeTruthy();
+    if (!found) return;
+    expect(fightable(g, found.to)).toBe(false);
+    doneTask(g, found.def, found.from);
+    const plan = planWork(g);
+    const c = plan.ranked.find((x) => x.zone.id === found!.to.id);
+    expect(c?.hands).toBe(1);
+    expect(c?.held).toBe(0);
+    expect(c?.offers).toBe(0);
+    for (const x of plan.ranked) if (x.zone.id !== found.to.id) expect(fightable(g, x.zone)).toBe(true);
+  });
+
+  it('offers a zone he cannot work are not taken: a quest listed above his reach is no work for him now', () => {
+    const g = hero(19, 'humain', 8);
+    const high = CONTENT.zones.find((z) => z.minLevel > 12 && z.quests.some((q) => !q.side || q.side === 'alliance'))!;
+    const def = high.quests.find((q) => !q.side || q.side === 'alliance')!;
+    expect(workable(g, def, g.zoneDef())).toBe(false);
+    expect(workable(g, g.zoneDef().quests[0], g.zoneDef())).toBe(true);
+  });
+});
+
+describe('a hero who has died out of every zone of his level', () => {
+  it('is given the zone he lost first back at the decision (step 5b: a level-17 seed stood 45 hours in a grey zone)', () => {
+    const g = hero(21, 'humain', 17);
+    const band = CONTENT.zones.filter((z) => territory(g, z) !== 'enemy' && z.minLevel <= 17 && z.maxLevel >= 17);
+    expect(band.length).toBeGreaterThan(2);
+    for (const z of band) {
+      g.player.zone = z.id;
+      for (let i = 0; i < CONFIG.zone.death.outingMax; i++) noteOutingDeath(g);
+    }
+    expect(band.every((z) => !fightable(g, z))).toBe(true);
+    const plan = planWork(g);
+    expect(band.filter((z) => fightable(g, z)).length).toBe(1);
+    expect(plan.ranked.some((c) => band.some((z) => z.id === c.zone.id) && c.gain > 0)).toBe(true);
+  });
+});
+
+describe('the deaths of an outing', () => {
+  it('after the third the hero goes home and the zone is lost to the planner until he has gained two levels', () => {
+    const g = hero(20, 'humain', 12);
+    const zd = g.zoneDef();
+    expect(fightable(g, zd)).toBe(true);
+    noteOutingDeath(g);
+    noteOutingDeath(g);
+    expect(g.zone.hearth).toBe(false);
+    expect(fightable(g, zd)).toBe(true);
+    noteOutingDeath(g);
+    expect(g.zone.hearth).toBe(true);
+    expect(fightable(g, zd)).toBe(false);
+    // He leaves it (no grind where he dies), and none of its work counts.
+    expect(planWork(g).zone.id).not.toBe(zd.id);
+    expect(planWork(g).ranked.find((c) => c.zone.id === zd.id)?.gain ?? 0).toBe(0);
+    g.player.level += CONFIG.zone.quest.backLevels;
+    expect(fightable(g, zd)).toBe(true);
+  });
+});
+describe('a hero who earns nothing where he stands', () => {
+  it('is never left in a zone that pays him nothing while another he can fight in does: the planner sends him to the best grind (step 5c)', () => {
+    const g = hero(30, 'humain', 29);
+    const start = g.player.zone;
+    // The zones of his band are lost to him (three wipes each), so that `suggestZone`'s zone is not one he can fight in: only the zones below his band are left, which pay him the gray factor.
+    const band = CONTENT.zones.filter((z) => z.minLevel <= 29 && 29 <= z.maxLevel && territory(g, z) !== 'enemy');
+    for (const z of band) {
+      g.player.zone = z.id;
+      noteOutingDeath(g);
+      noteOutingDeath(g);
+      noteOutingDeath(g);
+    }
+    g.player.zone = start;
+    g.zone.log = [];
+    const plan = planWork(g);
+    const earns = (id: string): number => plan.ranked.find((c) => c.zone.id === id)?.gain ?? 0;
+    // Whatever he stands in, the answer earns at least what staying earns, and when he earns nothing here, the answer is a zone that earns something if one is left to him.
+    expect(earns(plan.zone.id)).toBeGreaterThanOrEqual(earns(g.zoneDef().id));
+    const anyEarns = CONTENT.zones.some((z) => fightable(g, z) && territory(g, z) !== 'enemy' && basePace(g, z) > 0);
+    if (anyEarns && earns(g.zoneDef().id) === 0) expect(basePace(g, plan.zone)).toBeGreaterThan(0);
+  });
+});

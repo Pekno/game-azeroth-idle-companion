@@ -1,23 +1,25 @@
 import { innOf, zoneById } from '../../content/index.ts';
 import { type ZoneDef } from '../../content/types.ts';
+import type { TravelRoute } from './types.ts';
 import { CONFIG } from '../config.ts';
 import { stat } from '../stats.ts';
 import type { Game } from '../game.ts';
 import { repairBill } from '../forge.ts';
-import { territory } from '../pvp.ts';
 import { bandMid } from '../levels.ts';
-import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, questsAnyReady, questsReady, zoneProgress } from '../quests.ts';
-import { memoTravel } from '../travel-memo.ts';
+import { questsOpen, questsWaitFor, questsWaitRep, questsLeft, zoneProgress } from '../quests.ts';
+import { planWork } from './plan.ts';
 import { flyerName, homeWalkMs } from '../mount.ts';
 import { goHome, homeWalk } from './walk.ts';
+import { money } from '../text.ts';
 import { bagFull, isJunk } from '../player.ts';
 import { broken, durOf, hasDurability } from '../scale.ts';
 import { petHeal } from '../pet.ts';
 import { heroKeyPinned, noMeal } from '../road.ts';
 import { SLOTS } from '../types.ts';
 import { cap, purse } from './quests.ts';
-import { logWorkable } from './log.ts';
-import { hearthLeftMs, flightMarksOf, landed } from './trip.ts';
+import { hearthLeftMs, flightMarks, flightMarksOf, homeMs, landed, travelRoute } from './trip.ts';
+import { learnHere, learnNode, payFare } from './discover.ts';
+import { noteDecision, noteGuard, noteTravel } from './walk.ts';
 import { suggestZone, newOuting } from './track.ts';
 import { dropShift } from './cast.ts';
 import { zoneLeave } from './invite.ts';
@@ -52,8 +54,10 @@ export function travelTo(g: Game, zoneId: string): boolean {
       // Already here; else the Town window shuts and the group goes back to the flight master's perch.
       if (zoneId === g.player.zone) return false;
       closeShop(g);
-      z.travel = { to: zoneId };
       z.t = flightMarksOf(g).town;
+      z.travel = { to: zoneId };
+      // The route is planned from here, the Town the hero stands in, for the clock of now.
+      travelRoute(g);
       z.shopDone = false;
       g.say(`Tu repars : direction ${zd.name}.`, 'dim');
       g.touch('tracker', 'inventory', 'save');
@@ -65,7 +69,13 @@ export function travelTo(g: Game, zoneId: string): boolean {
       g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’atterrir.`, 'dim');
       return false;
     }
+    // In the air (or on the road, or at sea) the way is flown: the hero can change it only before he takes off.
+    if (z.t >= flightMarks(0, 0, homeMs(z)).fly) {
+      g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’arriver.`, 'dim');
+      return false;
+    }
     z.travel = { to: zoneId };
+    travelRoute(g);
     g.say(`Tu changes de route : direction ${zd.name}.`, 'dim');
     g.touch('tracker', 'save');
     return true;
@@ -108,7 +118,11 @@ export function setOff(g: Game, fromTown = false): void {
   z.walk = walked ? homeWalk(g, homeWalkMs(g)) : 0;
   goHome(g, walked ? 'flight' : 'flight-stone');
   if (!fromTown && !walked) g.player.hearthCd = g.content.hearthstone.cooldownMs;
-  z.t = fromTown ? flightMarksOf(g).town + F.fromTownAt * F.townMs : 0;
+  z.t = fromTown ? flightMarks(0, 0, homeMs(z)).town + F.fromTownAt * F.townMs : 0;
+  // The way between the two Towns, priced now for the clock it will be flown at (issue #339, step 2): the legs, their time and the fare, saved with the trip.
+  delete z.travel!.route;
+  const route = travelRoute(g);
+  if (route) noteTravel(g, route);
   z.hearth = false;
   z.rezzed = false;
   // The quests of the log stay in it (they come back next time here); none is being worked.
@@ -124,15 +138,47 @@ export function setOff(g: Game, fromTown = false): void {
     : `${cap(stones)} pour rejoindre le maître de vol : direction ${to.name} (${band}).`,
     'gold',
   );
-  g.emit({ type: 'travel', to: to.id });
+  // A zone change with no route (a world with no flights) is still a change: the event carries the route's counts only when there is one.
+  g.emit({
+    type: 'travel',
+    to: to.id,
+    ...(route ? { route: { ms: route.ms, flights: route.legs.filter((l) => l.kind === 'fly').length, boats: route.legs.filter((l) => l.kind === 'ride').length, walkedFor: !!route.walkedFor } } : {}),
+  });
   g.touch('party', 'pops', 'tracker', 'inventory', 'save');
 }
 
 /** At the flight master's perch: the flyer takes off (the `fly` leg). */
 export function takeOff(g: Game): void {
   const to = zoneById(g.content, g.zone.travel!.to)!;
-  g.say(`${g.group.length > 1 ? 'Le groupe s’envole' : 'Tu t’envoles'} vers ${to.name} à dos de ${flyerName(g)}.`, 'faint');
-  g.touch('tracker');
+  const route = travelRoute(g);
+  const many = g.group.length > 1;
+  if (!route) g.say(`${many ? 'Le groupe s’envole' : 'Tu t’envoles'} vers ${to.name} à dos de ${flyerName(g)}.`, 'faint');
+  else {
+    // The fare is paid as the flyer takes off, once (a reload past it does not pay again); a hero who could not pay it was given a way on foot (`walkedFor`).
+    if (!route.paid) {
+      route.paid = true;
+      payFare(g, route.fare);
+    }
+    g.say(routeLine(g, route, to), 'faint');
+  }
+  g.touch('tracker', 'save');
+}
+
+/** The minutes of a route, as the chat says them (« 3 min 20 s »). */
+const minutes = (ms: number): string => {
+  const s = Math.max(1, Math.round(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`;
+};
+
+/** What the hero sets off on, in the chat: the legs in order, the time and the fare (the names of Classic's masters and docks stay English). */
+export function routeLine(g: Game, route: TravelRoute, to: ZoneDef): string {
+  const say = route.legs.filter((l) => l.kind !== 'wait').map((l) => {
+    if (l.kind === 'fly') return `vol ${l.from} → ${l.to}`;
+    if (l.kind === 'ride') return `${l.by === 'zeppelin' ? 'zeppelin' : 'bateau'} ${l.from} → ${l.to}`;
+    return `à pied jusqu’à ${l.to}`;
+  });
+  const wait = route.legs.filter((l) => l.kind === 'wait').reduce((s, l) => s + l.ms, 0);
+  return `${g.group.length > 1 ? 'Le groupe part' : 'Tu pars'} pour ${to.name} : ${say.join(', ') || 'à pied'} (${minutes(route.ms)}${wait >= 5000 ? `, dont ${minutes(wait)} d’attente au quai` : ''}${route.fare ? `, ${money(route.fare)}` : ''}).`;
 }
 
 /**
@@ -143,7 +189,14 @@ export function landing(g: Game): void {
   const to = g.zone.travel!.to;
   g.player.zone = to;
   newOuting(g);
+  // He came for the work that stands here: the planner is asked again when the work asks (a hand-in, a level, the outing's end), not on the quay. Asked there it prices the work left here from where he stands and
+  // the work elsewhere from its Town, and two zones with a little work each traded him back and forth across the sea (a trace of seed 3: 1,785 zone changes, 47 hours without a quest).
+  if (g.zone.decide) noteGuard(g, 'guardLanding');
+  g.zone.decide = false;
   const zd = g.zoneDef();
+  // The masters of the zone are learned on arrival (a flight master stands in its Town), and those a walk passed on the way.
+  learnHere(g);
+  for (const id of g.zone.travel?.route?.legs.flatMap((l) => l.learn ?? []) ?? []) learnNode(g, id);
   const [done, all] = zoneProgress(g, zd);
   const wait = questsOpen(g, zd).length ? null : questsWaitFor(g, zd);
   const rep = questsOpen(g, zd).length ? null : questsWaitRep(g, zd);
@@ -204,32 +257,24 @@ export function setAutoTravel(g: Game, on: boolean): void {
 export function autoTravel(g: Game): void {
   const z = g.zone;
   if (!g.settings.autoTravel || z.phase !== 'wait' || z.travel || g.mode !== 'zone' || g.queue?.phase === 'go') return;
-  // The question changes nothing: the hero's key for the fights' estimates is built once for all of it (road.ts heroKeyPinned).
-  const to = memoTravel(g, () => heroKeyPinned(g, () => autoTravelTo(g)));
+  // Asked at a decision point only (`ZoneState.decide`), and never per tick: the planner ranks every zone (plan.ts).
+  if (!z.decide) return;
+  z.decide = false;
+  const to = heroKeyPinned(g, () => autoTravelTo(g));
   if (to) z.travel = { to, auto: true };
 }
 
-/** Where autoTravel sends the hero now, or null: a question only, nothing in the game changes. */
+/**
+ * Where autoTravel sends the hero now, or null (he stays): the planner's answer (`plan.ts`: the zone where the XP an hour is highest, the way there in the cost). A question only, nothing in the game
+ * changes (the plan is kept for the trace, `ZoneState.lastPlan`). A broke hero (broken gear, nothing to pay the Forge: `poor`) keeps the old way out, an easier zone to earn it back: the planner's worth is XP,
+ * and what he lacks is gold; it is an override ahead of the planner, not one of its inputs.
+ */
 export function autoTravelTo(g: Game): string | null {
-  const zd = g.zoneDef();
-  // A broke hero (broken gear, nothing to pay the Forge): the usual rule waits, they go where they can earn it back (poor).
   if (poor(g)) return easierZone(g)?.id ?? null;
-  // Over the band: the zone that suits them. Within it, but with no quest open to them left here (the dump's chains and sides
-  // leave some zones empty for a hero): a zone of their level that has some, never the other side's.
-  const L = g.player.level;
-  const over = L > zd.maxLevel;
-  // Within the band with a quest ready here, nobody sets off: the zone that suits them isn't asked. It lists the quests of
-  // every zone of the band, and this runs every tick of a walk (the balance climb spent 90 % of its time there, issue #170).
-  // (A quest of the log that is of this zone, met or not, keeps them here: it is worked and handed in here, 2026-12-06.)
-  const ready = !over && (questsAnyReady(g, zd) || g.zone.log.some((t) => t.zone === zd.id && logWorkable(g, t)));
-  if (ready) return null;
-  // Dry here and within the band: they leave only for another zone of the band, not the other side's, with a quest ready. When
-  // there is none, suggestZone's answer can't send them anywhere: it isn't asked.
-  if (!over && !g.content.zones.some((z) => z.id !== zd.id && z.minLevel <= L && L <= z.maxLevel && territory(g, z) !== 'enemy' && questsAnyReady(g, z))) return null;
-  const next = suggestZone(g);
-  if (next.id === g.player.zone) return null;
-  const dry = !ready && next.minLevel <= L && L <= next.maxLevel && territory(g, next) !== 'enemy' && questsReady(g, next).length > 0;
-  return over || dry ? next.id : null;
+  const plan = planWork(g);
+  noteDecision(g);
+  g.zone.lastPlan = plan;
+  return plan.zone.id === g.player.zone ? null : plan.zone.id;
 }
 
 /**

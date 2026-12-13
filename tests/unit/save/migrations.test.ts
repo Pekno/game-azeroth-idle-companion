@@ -170,7 +170,10 @@ describe('player ↔ save', () => {
       expect(m.crafts).toEqual(want.crafts);
     }
     expect(back.guild.members.every((m) => Object.keys(m.gear ?? {}).length > 3 && m.gs === undefined)).toBe(true);
-    expect({ ...back, guild: { ...back.guild, members: [] } }).toEqual({ ...migrated, guild: { ...migrated.guild, members: [] }, supplyLevel: { food: 15, drink: 15, potion: 3, mana: 14 }, spells: back.spells });
+    expect({ ...back, guild: { ...back.guild, members: [] } }).toEqual({ ...migrated, guild: { ...migrated.guild, members: [] }, supplyLevel: { food: 15, drink: 15, potion: 3, mana: 14 }, spells: back.spells, taxi: back.taxi });
+    // The flight masters of the hero's zone are known at load (a save with none: issue #339, step 2).
+    expect(migrated.taxi).toEqual([]);
+    expect(back.taxi.length).toBeGreaterThan(0);
     expect(JSON.stringify(back)).not.toMatch(/online|nextToggle|busy|warned/);
   });
 });

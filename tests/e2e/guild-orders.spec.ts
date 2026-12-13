@@ -40,7 +40,7 @@ const member = (name: string, over: Record<string, unknown> = {}) => ({
 
 const save = () =>
   heroSave({
-    name: 'Commandeur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 30, zone: 'zone:12', spells: null, gold: 50_000, hearthCd: 3_000_000, settings: { innShop: true },
+    name: 'Commandeur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 30, zone: 'zone:12', spells: null, gold: 50_000, hearthCd: 3_000_000, settings: { innShop: true, autoTravel: false },
     guild: {
       founded: true, name: 'Les Artisans', tier: 1, places: 1, renown: 100,
       members: [

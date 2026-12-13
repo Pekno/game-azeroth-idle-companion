@@ -20,7 +20,8 @@ import { type Item, type MealKind } from '../types.ts';
 import { type OutingNode, type QuestPlan, type ZoneTask } from './types.ts';
 import { zoneLeave, partnerQuest } from './invite.ts';
 import { startEvent, eventEnd } from './events.ts';
-import { skipWalk } from './walk.ts';
+import { skipWalk, tallyOf } from './walk.ts';
+import { enderZones } from './where.ts';
 import { finishObjective, logDrop, logTask, logWork, refreshLog } from './log.ts';
 
 const O = CONFIG.zone.objectives;
@@ -156,7 +157,7 @@ export function giveUp(g: Game, t: ZoneTask, why: string): void {
 }
 
 /** The level a quest counts at: its own, else the zone's band held to the hero. */
-const questLevel = (g: Game, plan: QuestPlan): number => plan.level ?? zoneLevel(g.player.level, g.zoneDef());
+const questLevel = (g: Game, plan: QuestPlan): number => plan.level ?? zoneLevel(g.player.level, questZone(g.content, plan.quest) ?? g.zoneDef());
 
 /**
  * A quest's XP: its own (Classic's) or the genre's for its level, what it is still worth over its level (Classic's decay);
@@ -168,6 +169,12 @@ export function questXp(g: Game, plan: QuestPlan, _at: number = g.zone.outing, L
   const ql = questLevel(g, plan);
   const full = plan.xp ?? questXpBase(ql);
   return roundQuestXp(full * questLevelK(L, ql));
+}
+
+/** What a quest of the world would pay the hero in XP now (the plan's questXp, for a def not taken yet; `listed` is the zone that lists it). */
+export function questXpOf(g: Game, def: QuestDef, listed: ZoneDef): number {
+  const ql = def.level ?? zoneLevel(g.player.level, listed);
+  return roundQuestXp((def.xp ?? questXpBase(ql)) * questLevelK(g.player.level, ql));
 }
 
 /**
@@ -244,6 +251,7 @@ export function questDone(g: Game, plan: QuestPlan): void {
   const zd = g.zoneDef();
   // The ender takes the quest's items (and its cost) first: their cells are free for the reward.
   turnInItems(g, plan.def);
+  z.decide = true;
   const xp = questXp(g, plan);
   // At the level cap a quest pays its RewMoneyMaxLevel in place of the XP (CMaNGOS Player::RewardQuest), on top of its own money.
   const cash = questGold(g, plan) + (p.level >= CONFIG.levels.max ? (plan.def.moneyMax ?? 0) : 0);
@@ -358,6 +366,9 @@ export function takeQuest(g: Game, plan: QuestPlan): ZoneTask {
   const zone = questZone(g.content, plan.quest)?.id ?? g.player.zone;
   const t: ZoneTask = { plan, zone, got, tries: 0, turns: 0, ready: false };
   z.log.push(t);
+  // A quest with nothing to do but be handed in, whose ender stands in another zone than the one that lists it, is met as it is taken: it is worked nowhere, the planner takes the hero to its ender (a held one
+  // counted as work here looked like two minutes of it, for ever: a trace of a hero 22 hours in Alterac Mountains with a delivery for Dun Morogh).
+  if (deliverOnly(plan) && !enderZones(g, plan.def, zone).includes(zone)) t.done = true;
   // (What the bag already holds of its items is said as it is.)
   t.plan.goals.forEach((goal, i) => {
     if (goal.kind === 'loot' || goal.kind === 'gather') t.got[i] = goalGot(g, t, i);
@@ -382,6 +393,11 @@ export function putOff(g: Game, plan: QuestPlan, why: string): void {
 
 /** A quest of the log is put off (its progress kept in Player.questGot): it leaves the log, goes behind the zone's others and comes back once the hero can take it (quest-items.ts takeBlock). The caller moves on. */
 export function putOffTask(g: Game, t: ZoneTask, why: string): void {
+  if (t.done) {
+    const tl = tallyOf(g).travel;
+    tl.putOffMet++;
+    tl.putOffXp += questXp(g, t.plan);
+  }
   putOff(g, t.plan, why);
   logDrop(g, t);
   g.touch('save', 'tracker', 'inventory');

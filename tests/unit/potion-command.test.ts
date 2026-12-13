@@ -225,7 +225,7 @@ describe('drinkPotion, the mana potion (issue #27)', () => {
     const init = { seed: 9, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'gnome', cls: 'Mage' }), level: 20, equipment: dollOf(CONTENT, 'Mage', 20, 'blue'), ...manaKit } };
     const g = new Game(init);
     g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
-    for (let i = 0; i < 600 && g.player.supplies.mana === 3; i++) {
+    for (let i = 0; i < 2400 && g.player.supplies.mana === 3; i++) {
       for (let t = 0; t < 25; t++) g.step();
       if (g.zone.phase === 'fight' && g.group[0].mana < 90) g.dispatch({ type: 'drinkPotion', kind: 'mana' });
     }

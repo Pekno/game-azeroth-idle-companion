@@ -425,7 +425,7 @@ describe('the queue and the Town', () => {
 
   it('opens the Town window on the night by itself when it holds a cast that can begin, and not for one that can’t', () => {
     const run = (withMaterials: boolean): Game => {
-      const g = smith({ settings: { ...defaultSave(CONTENT).settings, innShop: false } });
+      const g = smith({ settings: { ...defaultSave(CONTENT).settings, innShop: false, autoTravel: false } });
       closeShop(g);
       if (withMaterials) {
         give(g, COPPER_BAR, 2);

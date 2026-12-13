@@ -7,6 +7,7 @@ Part of the save's docs (docs/save.md).
   partners met on the road don't stay);
   `writeSave(game)` passes it to `toSave(p, outing)`.
   `resumeOuting` (the `Game` constructor, after the zone group) puts back the life first, then the track when its zone is the hero's and its monsters are still there (else a new outing, the life kept), then the state: on the road the group walks on to the step reached, the one under way (a fight, a visitor) starting over at the life it had, so a reload heals no one.
+  The trip carries its route (`travel.route`: `ms`, `fare`, `paid`, `walkedFor`, and up to 24 `legs` of `walk`/`fly`/`wait`/`ride` with their times, ends, yards, fare, the transport and the masters learned on landing; `sanitize/outing.ts` `routeV4`; an unknown kind drops the whole route and the flat flight plays); a reload in the air goes on from the same route and does not pay the fare again.
   A flight goes on from its leg (`resumeOuting`'s `travel` case: `t` and `shopDone` back; a trip to the hero's own zone is kept only in that state, a flight landed there, else dropped: a trip asked to where the hero is has nothing left to do): saved in the air, the departure zone's track comes back and the landing rolls the new one;
   saved after the landing (`landing` raises `save`), the new zone's;
   with the arrival window open, `shopDone` was saved false, so its errands run again (nothing left to sell or buy) and it opens again (`travelStep`).

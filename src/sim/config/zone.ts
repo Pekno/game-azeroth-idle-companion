@@ -8,6 +8,8 @@ export const zone = {
    * of it for the rest); fights fill the rest.
    */
   outing: { nodes: 10, min: 5, max: 30, step: 5, questEvery: 5, per: 10, chest: 0.6, adventurer: 0.8,
+    /** The outings in a row, in one zone, that gain no experience at all after which the zone is lost to the planner like one he died out of (#339 step 3, danger.ts `startOuting`): a stall, three outings are about ten minutes of play. */
+    dryMax: 3,
     /**
      * Resource nodes (Mining, Herbalism: sim/professions.ts) come from the zone's own numbers. For everyone, as scenery, a free
      * fight is a node at the zone's real share of nodes among what stands there (zone.ts nodeShare: no constant). A gatherer
@@ -116,7 +118,17 @@ export const zone = {
    * mountK). A trip pending at dawn skips the hearthstone: the Town leg starts at fromTownAt of it (the group is at
    * the inn's door, past the landing flash).
    */
-  flight: { townMs: 3500, landMs: 3500, shopAt: 0.6, fromTownAt: 0.2 },
+  flight: {
+    townMs: 3500, landMs: 3500, shopAt: 0.6, fromTownAt: 0.2,
+    /*
+     * The way between two zones (issue #339, step 2, docs/sim/flights.md): the flight itself is the route of sim/zone/route.ts, no longer one flat `travelMs`. `fare` is the share of the
+     * real fare (the line's `TaxiPath.Cost`, copper) the hero pays at take-off: 1, the owner's answer on #326 (« the real fare is paid »). `discoverYd` (120): a master within this many
+     * yards of the straight line a hero walks between two zones is learned on arrival (he walked past it). `islands`: the zones with no way on foot to the rest of their continent, left only by a
+     * transport (Teldrassil: the owner on #326, « Teldrassil is left by its ship »): the ground between zones is a straight line (the walk grids stop at a zone's border), and the world's boxes
+     * overlap, so this one fact is not in the data. A world with no positions (the synthetic test dump) keeps the flat flight, `zone.travelMs`, which the quest errands' round trips also still use (#339 step 3 replaces them).
+     */
+    fare: 1, discoverYd: 120, islands: ['zone:141'] as readonly string[],
+  },
   /**
    * The ghost runs the road walked out, at the walk's pace (zone.ts ghostRunMs, issue #68). A member who falls in a fight
    * the group wins is resurrected by a healer (a partner of role heal, or a heal-style hero) who stands: Classic's
@@ -125,8 +137,11 @@ export const zone = {
    * for the ghost run and the rez. Without a healer, the group waits for the ghost run.
    * `lieMs` is how long the hero lies dead before the « Libérer l'esprit » popup; `releaseMs` is its countdown in game time (Classic's
    * 6 min, shortened for an idle pace: a departure); `recapMax` is the number of hits the death recap keeps.
+   * `outingMax` (#339 step 3): the deaths of one outing after which the group stops it (the hearthstone's trip home, as a player gives up a bad evening) and the zone is lost to the planner until the hero has gained
+   * `quest.backLevels` levels (the same two as a quest given up, #281): a hero who dies again and again on the same ground has no fight a rule of the loop could price, and without this the loop itself would hold
+   * him there for as long as the planner said « stay » (a trace of the first planner: 24 hours of fight, rest, dead in Silverpine).
    */
-  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10 },
+  death: { rezAt: 50, rezCastMs: 10000, lieMs: 2000, releaseMs: 15000, recapMax: 10, outingMax: 3 },
   /**
    * The walk between two pulls (#105, 2026-11-15): `walkYards` at Classic's run speed `runYps` (7 yards a second on foot; the mounts' +60 % /
    * +100 % and the road spells divide it: mount.ts stepWaitMs). 40 yards is measured on the dump: over the 39 zones, the median distance from a
@@ -156,6 +171,21 @@ export const zone = {
    *   a full bag, worn gear); `vendor+hearth`: the same, but the hearthstone takes the hero to its inn when it is off cooldown and the trip would be to the vendor.
    */
   walk: { pullRadius: 150, hubRadius: 60, ghostK: 1.25, home: 'vendor+hearth' as 'inn' | 'vendor' | 'vendor+hearth', swimYps: 4.72, trip: { capitalYd: 250, dockReachYd: 30 }, path: { snapYd: 25, cacheMax: 4096 } },
+  /**
+   * The planner (#339 steps 3 and 5a, `sim/zone/plan.ts`): where the hero's work is. Plans are compared over one span, the horizon `horizonMs` (30 minutes: about two outings of play. Step 5b (2026-12-12) tried the span the choice is really about, on the hypothesis that over 30 minutes a far zone's 10 to 23 minute trip eats the span and nothing is worth going to:
+   * the traced choices of a level-42 hero (`node tools/zone-trace.ts --horizons 30,60,120,240`) do go to another zone at 13 of 117 decisions over 30 minutes, 77 over 60, 91 over 120 and 94 over 240. But a longer span did not play better:
+   * levels at 150 h on eight seeds, 15 minutes 42.8, 30 minutes 45.4, a span following the trip (three times the trip to the richest other zone, 30 to 120 minutes) 44.3, and a climb of the last at 284.6 h against 275.3 for 30 minutes
+   * with more zone changes (47.5 and 61.5 a seed at 41-50 and 51-60, for 40 and 53.5). So 30 stays): going is nothing earned for the trip, then the zone's work at its pace, then the base pace
+   * for the rest; staying is the same with no trip. The work is estimated, not played: `killMs` the time of a kill or of one drop's chance in a fight that pays a quest, `gatherMs`, `useMs`, `exploreMs` and
+   * `escortMs` the other lines'; `questMs` the quest's own frames and `turnMs` a hand-in at a giver already there; `workK` (level, factor) brings the lines' time to what a quest takes all in (the walks between
+   * pulls, the meals, the loot, the supplies), measured on the climb's traces by bracket (`docs/sim/plan.md`, a seed's own ratio within ±30 % of its bracket's). `grindMs` (100 s): a kill of the zone's level every
+   * 100 s of play with no quest, the base pace (measured on the traces: 32 to 39 kills an hour of outing time at levels 11 to 50, the fight, its rest, the walk between pulls and the loot). `margin` (0.1): he leaves
+   * for a zone that earns 10 % more over the horizon, the least that keeps two equal zones from trading him (the trip is already time at nothing). `minWorth` (share of a level's XP, 0.5 %): a zone whose whole work is
+   * under this is no work. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`); a zone he cannot fight in counts for the
+   * hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
+   */
+  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
+    workK: [[1, 1.4], [11, 2.5], [21, 2.1]] as ReadonlyArray<readonly [from: number, k: number]> },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },
   /**

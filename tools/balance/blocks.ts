@@ -363,18 +363,35 @@ function climbQuests(out: Out, sim: ClimbResult, dj: ClimbResult | null): void {
         const wk = r.walks.map((x) => x[bi]);
         const hOf = (w: ClimbResult['walks'][number][number], key: string): number => (w.ms[key] ?? 0) / 3_600_000;
         const totalH = wk.map((w) => Object.values(w.ms).reduce((a, v) => a + v, 0) / 3_600_000);
-        for (const kind of ['giver', 'objective', 'handin', 'fight', 'home', 'ghost', 'trip']) {
+        for (const kind of ['giver', 'objective', 'handin', 'fight', 'home', 'ghost']) {
           out.metric(`${k}.walk.h.${kind}`, `Levels ${a}-${b}: hours of the zone's time walking, ${kind} (${what})`, wk.map((w) => hOf(w, `walk:${kind}`)), { unit: 'h', col: `walk h: ${kind}` });
           out.metric(`${k}.walk.yd.${kind}`, `Levels ${a}-${b}: yards of a ${kind} walk, average (${what})`, wk.flatMap((w) => (w.legs[kind]?.n ? [w.legs[kind].yd / w.legs[kind].n] : [])), { unit: 'yd', col: `yd/walk: ${kind}` });
         }
-        // The quest trips (issue #298): how many a bracket took, and the minutes of their round trips.
-        out.metric(`${k}.walk.trip.n`, `Levels ${a}-${b}: quest trips to another zone or a capital (${what})`, wk.map((w) => w.legs.trip?.n ?? 0), { unit: 'trips', col: 'quest trips' });
-        out.metric(`${k}.walk.trip.min`, `Levels ${a}-${b}: minutes of the quest trips' round trips, as planned (${what})`, wk.map((w) => (w.legs.trip?.ms ?? 0) / 60_000), { unit: 'min', col: 'trip min' });
-        // The boats and zeppelins of those trips (issue #306): the rides a bracket took, and their minutes (the world's real crossing times).
-        out.metric(`${k}.walk.trip.boat.n`, `Levels ${a}-${b}: boat and zeppelin rides of the quest trips (${what})`, wk.map((w) => w.legs.trip?.rides ?? 0), { unit: 'rides', col: 'boat rides' });
-        out.metric(`${k}.walk.trip.boat.min`, `Levels ${a}-${b}: minutes ridden on boats and zeppelins (${what})`, wk.map((w) => (w.legs.trip?.rideMs ?? 0) / 60_000), { unit: 'min', col: 'boat min' });
-        // The wait at the docks for the transport (issue #307): the minutes a bracket stood at a pier before the boat or the zeppelin left.
-        out.metric(`${k}.walk.trip.boat.wait.min`, `Levels ${a}-${b}: minutes waited at the docks for boats and zeppelins (${what})`, wk.map((w) => (w.legs.trip?.waitMs ?? 0) / 60_000), { unit: 'min', col: 'boat wait min' });
+        // The zone changes played as routes (issue #339, step 2): how many, the minutes each took in all, the flights, boats and fares paid, and the heroes who could not pay and walked.
+        const tv = (f: (t: (typeof wk)[number]['travel']) => number): number[] => wk.map((w) => f(w.travel));
+        out.metric(`${k}.travel.n`, `Levels ${a}-${b}: zone changes, each a route played (${what})`, tv((t) => t.n), { unit: 'changes', col: 'zone changes' });
+        out.metric(`${k}.travel.min`, `Levels ${a}-${b}: minutes of the zone changes' routes, as planned at take-off (${what})`, tv((t) => t.ms / 60_000), { unit: 'min', col: 'travel min' });
+        out.metric(`${k}.travel.flights`, `Levels ${a}-${b}: flights taken in the zone changes (${what})`, tv((t) => t.flights), { unit: 'flights', col: 'flights' });
+        out.metric(`${k}.travel.flight.min`, `Levels ${a}-${b}: minutes flown in the zone changes (${what})`, tv((t) => t.flightMs / 60_000), { unit: 'min', col: 'flight min' });
+        out.metric(`${k}.travel.boats`, `Levels ${a}-${b}: boat and zeppelin rides in the zone changes (${what})`, tv((t) => t.boats), { unit: 'rides', col: 'travel boats' });
+        out.metric(`${k}.travel.wait.min`, `Levels ${a}-${b}: minutes waited at the docks in the zone changes (${what})`, tv((t) => t.waitMs / 60_000), { unit: 'min', col: 'travel wait min' });
+        out.metric(`${k}.travel.walk.min`, `Levels ${a}-${b}: minutes walked between zones in the zone changes (${what})`, tv((t) => t.walkMs / 60_000), { unit: 'min', col: 'travel walk min' });
+        out.metric(`${k}.travel.fare`, `Levels ${a}-${b}: copper paid in fares to the flight masters (${what})`, tv((t) => t.fare), { unit: 'copper', col: 'fares' });
+        out.metric(`${k}.travel.broke`, `Levels ${a}-${b}: zone changes that walked for want of the fare (${what})`, tv((t) => t.broke), { unit: 'changes', col: 'walked broke' });
+        // The planner (#339, step 3): its decisions, the hours with no XP for 20 minutes (a hero standing where nothing pays), the hand-ins a zone change carried and the time shares of the zone's hours.
+        out.metric(`${k}.plan.decisions`, `Levels ${a}-${b}: decisions of the planner (${what})`, tv((t) => t.decisions), { unit: 'decisions', col: 'decisions' });
+        out.metric(`${k}.plan.idleH`, `Levels ${a}-${b}: hours with no XP for 20 minutes (${what})`, tv((t) => t.idleMs / 3_600_000), { unit: 'h', col: 'idle h' });
+        out.metric(`${k}.plan.guard.deaths`, `Levels ${a}-${b}: outings ended by their deaths, the zone lost (the stall guard death.outingMax; ${what})`, tv((t) => t.guardDeaths), { unit: 'firings', col: 'guard deaths' });
+        out.metric(`${k}.plan.guard.dry`, `Levels ${a}-${b}: zones lost for outings with no XP (the stall guard outing.dryMax; ${what})`, tv((t) => t.guardDry), { unit: 'firings', col: 'guard dry' });
+        out.metric(`${k}.plan.guard.landing`, `Levels ${a}-${b}: landings that cleared the pending decision (the stall guard of the quay; ${what})`, tv((t) => t.guardLanding), { unit: 'firings', col: 'guard landing' });
+        out.metric(`${k}.plan.putoff.met`, `Levels ${a}-${b}: met quests (done, waiting for their ender) put off by a full log (${what})`, tv((t) => t.putOffMet), { unit: 'quests', col: 'put off met' });
+        out.metric(`${k}.plan.putoff.xp`, `Levels ${a}-${b}: XP of the met quests put off, at the hero's level then: earned and never paid (${what})`, tv((t) => t.putOffXp), { unit: 'xp', col: 'put off xp' });
+        out.metric(`${k}.plan.travel.h`, `Levels ${a}-${b}: hours on the zone changes' routes (flights, boats, docks, walks between zones; ${what})`, wk.map((w) => hOf(w, 'travel')), { unit: 'h', col: 'travel h' });
+        out.metric(`${k}.plan.hearths`, `Levels ${a}-${b}: hearthstone uses (${what})`, r.homes.map((x) => x[bi].hearths), { unit: 'uses', col: 'hearths' });
+        out.metric(`${k}.plan.share.fight`, `Levels ${a}-${b}: share of the zone's time fighting, for a quest or not (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [(hOf(w, 'fight:quest') + hOf(w, 'fight:grind')) / totalH[i]] : [])), { unit: 'share', col: 'time fighting' });
+        out.metric(`${k}.plan.share.travel`, `Levels ${a}-${b}: share of the zone's time on the zone changes' routes (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'travel') / totalH[i]] : [])), { unit: 'share', col: 'time travelling' });
+        out.metric(`${k}.plan.share.inn`, `Levels ${a}-${b}: share of the zone's time at the inn (${what})`, wk.flatMap((w, i) => (totalH[i] > 0 ? [hOf(w, 'inn') / totalH[i]] : [])), { unit: 'share', col: 'time at the inn' });
+        out.metric(`${k}.plan.handedPerChange`, `Levels ${a}-${b}: quests handed in per zone change (${what})`, wk.map((w, i) => (w.travel.n > 0 ? (r.quests[i]?.[bi]?.done ?? NaN) / w.travel.n : NaN)), { unit: 'quests', col: 'handed/change' });
         // The same-zone ferry (issue #24: Feralas' Feathermoon ferry, ridden by the walks' routes): its crossings and their minutes, as ridden (not swum).
         out.metric(`${k}.walk.ferry.n`, `Levels ${a}-${b}: ferry crossings of the walks inside a zone (${what})`, wk.map((w) => w.ferry.n), { unit: 'rides', col: 'ferry rides' });
         out.metric(`${k}.walk.ferry.min`, `Levels ${a}-${b}: minutes ridden on the ferry inside a zone (${what})`, wk.map((w) => w.ferry.ms / 60_000), { unit: 'min', col: 'ferry min' });
@@ -1543,6 +1560,11 @@ export const BLOCKS: BlockDef[] = [
         out.group('The whole climb', () => {
           out.metric('climb.simH', "A new hero's climb, simulated: hours of game time at ×1", sim.hours, { unit: 'h', col: 'simulated hours', headline: true });
           out.metric('climb.simReached', 'The simulated climb: level reached', sim.reached, { unit: 'level', col: 'level reached' });
+          // Each seed on its own (the range alone hides which one is slow): its hours and its level, one metric each.
+          sim.hours.forEach((h, i) => {
+            out.metric(`climb.seed.${i + 1}.h`, `The simulated climb, seed ${i + 1}: hours of game time at ×1`, [h], { unit: 'h', col: `seed ${i + 1} hours` });
+            out.metric(`climb.seed.${i + 1}.level`, `The simulated climb, seed ${i + 1}: level reached`, [sim.reached[i]], { unit: 'level', col: `seed ${i + 1} level` });
+          });
           // The broke hero (issue #66's softlock): the nights the Forge left a worn item unpaid, per seed (the mean and the worst seed).
           out.metric('climb.brokeNights', 'The simulated climb: nights where the Forge left a worn item unpaid', sim.brokeNights, { unit: 'nights', col: 'broke nights' });
           // Only with --stuckH: without it a seed runs to the cap, and the report is as before the option (issue #170).

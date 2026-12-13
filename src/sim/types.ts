@@ -735,6 +735,8 @@ export interface Player {
   bg: BgState;
   /** The non-repeatable Marks' turn-ins handed in (ids of `pvp.turnIns`; sim/quartermaster.ts). */
   marksDone: string[];
+  /** The flight masters discovered (ids of `world.flights.nodes` of the hero's side; sim/flights.ts, sim/zone/route.ts): a zone's own are learned on arrival. */
+  taxi: string[];
   /** The training dummy's archived tries, newest first, at most CONFIG.dummy.tries (sim/dummy.ts; saved since issue #69). */
   dummyTries: DummyTry[];
   /** The zones whose collection is complete (its purse and its faction's gift given, once each). */
@@ -925,4 +927,4 @@ export interface DummyTry {
   gs: number;
 }
 
-export const DEFAULT_SETTINGS: Readonly<Settings> = { autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: false, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: true, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false };

@@ -19,7 +19,7 @@ export const OLD_TAGS: readonly Trait[] = ['leeroy', 'afk', 'ninja', 'quitter', 
  * fixture `run-before-tag-rules.json`, made before the tags acted in runs: `quitter` forces the tank's tag.
  */
 export function strippedRun(seed: number, quitter = false): { g: Game; r: Run; print: string } {
-  const save = { ...defaultSave(CONTENT), level: 18, zone: 'zone:40', cls: 'Paladin', role: 'dps' as Role, equipment: dollOf(CONTENT, 'Paladin', 18, 'green', 'dps') };
+  const save = { ...defaultSave(CONTENT), settings: { ...defaultSave(CONTENT).settings, autoTravel: false }, level: 18, zone: 'zone:40', cls: 'Paladin', role: 'dps' as Role, equipment: dollOf(CONTENT, 'Paladin', 18, 'green', 'dps') };
   const g = new Game({ content: CONTENT, seed, save });
   const roles: Role[] = ['tank', 'heal', 'dps', 'dps'];
   const mates = [meMate(g, 'dps'), ...roles.map((role) => newMember(g, g.rng.queue, role))];

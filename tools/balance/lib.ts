@@ -42,7 +42,7 @@ import { hasDurability, itemRepairCost, xpToLevel } from '../../src/sim/scale.ts
 import { clamp, money } from '../../src/sim/text.ts';
 import { isGoodTrait, KEPT_TRAITS, SLOTS, TRAITS, type ClassId, type GuildMember, type InvitePolicy, type Item, type Mate, type Player, type Quality, type Role, type RollPolicy, type SlotKey, type Trait } from '../../src/sim/types.ts';
 import { eligibleMobs, encounterWeight, rareMobs, suggestZone, typicalFoe } from '../../src/sim/zone.ts';
-import { walkTally } from '../../src/sim/zone/walk.ts';
+import { noTravel, walkTally, type TravelTally } from '../../src/sim/zone/walk.ts';
 import { gameSet, gameWish, ownedOf } from '../../src/sim/sets.ts';
 import { factionOfZone } from '../../src/sim/reputation.ts';
 import { runChance, wishedIn } from '../../src/sim/wishlist.ts';
@@ -1597,13 +1597,13 @@ export interface ClimbSeed {
    */
   log: Array<{ sec: number; sum: number; peak: number; hubs: number; handedIn: number; credited: number; shared: number }>;
   /** By bracket: the outings that ended (the way home began) and those of them that walked home, the Hearthstone being on its cooldown (v121). */
-  homes: Array<{ outings: number; walks: number }>;
+  homes: Array<{ outings: number; walks: number; hearths: number }>;
   /** By bracket, at the end of it: the zones of the bracket with a quest left that opened within it, and those quests. */
   left: Array<{ zones: number; quests: number } | undefined>;
   /** Dungeon runs finished, by bracket (the climb that queues). */
   runs: number[];
   /** By bracket: where the zone's time went (ms by use: `walk:<kind>`, `fight:quest`, `fight:grind`, `rest`, `event`, `cast`, `town`, `death`), the legs walked by kind (count, yards) and the trips home by reason (sim/zone/walk.ts WalkTally). */
-  walks: Array<{ ms: Record<string, number>; legs: Record<string, WalkSum>; homes: Record<string, WalkSum>; zones: Record<string, { yd: number; water: number }>; ferry: { n: number; ms: number; waitMs: number } }>;
+  walks: Array<{ ms: Record<string, number>; legs: Record<string, WalkSum>; homes: Record<string, WalkSum>; zones: Record<string, { yd: number; water: number }>; ferry: { n: number; ms: number; waitMs: number }; travel: TravelTally }>;
   /** Stopped for want of a level in --stuckH hours (Ctx.stuckH), short of 60 and of the cap. */
   stuck: boolean;
 }
@@ -1666,7 +1666,7 @@ function questsLeftIn(g: Game, from: number, to: number): { zones: number; quest
  * next race (so every start zone and road is walked), with the base's default class when it can play it, else the
  * class every race plays. Minutes spent at each level. One seed. `opts.dungeons`: the climb that also queues for random dungeons.
  */
-export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false, opts: { gather?: readonly ProfessionId[]; innShop?: boolean; dungeons?: boolean } = {}): ClimbSeed {
+export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false, opts: { gather?: readonly ProfessionId[]; innShop?: boolean; dungeons?: boolean; watch?: (g: Game) => void } = {}): ClimbSeed {
   const content = c.content;
   const gather = opts.gather ?? [];
   const skills: ClimbSeed['skills'] = Object.fromEntries(gather.map((p) => [p, {}]));
@@ -1678,7 +1678,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   const quests: ClimbSeed['quests'] = BRACKETS.map(() => ({ done: 0, gaveUp: 0, gaveUpBy: {}, putOff: 0, deaths: 0 }));
   const logs: ClimbSeed['log'] = BRACKETS.map(() => ({ sec: 0, sum: 0, peak: 0, hubs: 0, handedIn: 0, credited: 0, shared: 0 }));
   let tally = { hubs: 0, handedIn: 0, credited: 0, shared: 0 };
-  const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0 }));
+  const homes: ClimbSeed['homes'] = BRACKETS.map(() => ({ outings: 0, walks: 0, hearths: 0 }));
   const left: ClimbSeed['left'] = BRACKETS.map(() => undefined);
   const runs = BRACKETS.map(() => 0);
   const levelMin: ClimbSeed['levelMin'] = [];
@@ -1726,6 +1726,8 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // A seed that gains no level in --stuckH hours stops there, stuck (issue #170): the slowest seed sets a run's length.
   const stuckMs = c.stuckH > 0 ? c.stuckH * 60 * MIN : Infinity;
   let levelAt = g.time;
+  let xpAt = g.time;
+  const idleMs = BRACKETS.map(() => 0);
   let stuck = false;
   while (g.player.level < goal && g.time < capH * 60 * MIN) {
     if (g.time - levelAt >= stuckMs) {
@@ -1752,6 +1754,9 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       const [q0, u0, r0, x0, inRun0] = [statOf(g, 'questsDone'), statOf(g, 'questsGivenUp'), statOf(g, 'dungeonsDone'), totalXp(g.player.level, g.player.xp), g.mode !== 'zone'];
       const [po0, h0, wh0, de0] = [statOf(g, 'questsPutOff'), statOf(g, 'hearths'), statOf(g, 'walksHome'), statOf(g, 'deaths')];
       simulate(g, 1000, pilot);
+      opts.watch?.(g);
+      if (totalXp(g.player.level, g.player.xp) > x0) xpAt = g.time;
+      else if (g.time - xpAt > 20 * MIN) idleMs[bi] += 1000;
       // The XP of the second goes to the quest turned in during it, else to a dungeon run, else to the zone's kills (a kill and a turn-in
       // in the same second count as the quest's: a second is short against a quest's reward).
       const dx = totalXp(g.player.level, g.player.xp) - x0;
@@ -1770,6 +1775,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
       // The way home of an outing: the stone cast (stat `hearths`) or the walk, the stone being on its cooldown (stat `walksHome`).
       const walked = statOf(g, 'walksHome') - wh0;
       homes[bi].walks += walked;
+      homes[bi].hearths += statOf(g, 'hearths') - h0;
       homes[bi].outings += walked + (statOf(g, 'hearths') - h0);
       // The quest in hand: its main line's kind, the first goal that isn't a `bring` given by its giver (a quest with no other line is a « deliver »: go and see the ender).
       const task = g.zone.task;
@@ -1827,7 +1833,8 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
   // The bracket the climb ended in (60 reached, or the cap): its quests left too.
   const last = bracket(g.player.level);
   if (!left[last]) left[last] = questsLeftIn(g, BRACKETS[last][0], BRACKETS[last][1]);
-  const walks: ClimbSeed['walks'] = BRACKETS.map(() => ({ ms: {}, legs: {}, homes: {}, zones: {}, ferry: { n: 0, ms: 0, waitMs: 0 } }));
+  const walks: ClimbSeed['walks'] = BRACKETS.map(() => ({ ms: {}, legs: {}, homes: {}, zones: {}, ferry: { n: 0, ms: 0, waitMs: 0 }, travel: noTravel() }));
+  walks.forEach((w, i) => (w.travel.idleMs = idleMs[i]));
   for (const [lv, t] of walkTally(g)) {
     const w = walks[bracket(lv)];
     for (const [k, v] of Object.entries(t.ms)) w.ms[k] = (w.ms[k] ?? 0) + v;
@@ -1845,6 +1852,7 @@ export function climbSeed(c: Ctx, s: number, capH = CLIMB_CAP_H, mounts = false,
     w.ferry.n += t.ferry.n;
     w.ferry.ms += t.ferry.ms;
     w.ferry.waitMs += t.ferry.waitMs;
+    for (const k of Object.keys(w.travel) as Array<keyof TravelTally>) w.travel[k] += t.travel[k];
     for (const [k, v] of Object.entries(t.zones)) {
       const e = (w.zones[k] ??= { yd: 0, water: 0 });
       e.yd += v.yd;

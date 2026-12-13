@@ -28,16 +28,20 @@ export const GRIDS = loadWalkGrids();
 export const CONTENT: Content = assertContent(buildContent(BASE, WORLD, GRIDS));
 
 /** The default save, with `over` laid on it. */
-export const saveWith = (over: Partial<SaveV4> = {}): SaveV4 => ({ ...defaultSave(CONTENT), ...over });
+/** The default settings of a test's hero: he stays where the test put him (automatic travel is on for a real new hero, #339; a test of it turns it on). */
+const staying = (save: SaveV4): SaveV4 => ({ ...save, settings: { ...save.settings, autoTravel: false } });
+
+/** The default save, with `over` laid on it; its hero stays in his zone (`staying`) unless `over.settings` says otherwise. */
+export const saveWith = (over: Partial<SaveV4> = {}): SaveV4 => ({ ...staying(defaultSave(CONTENT)), ...over });
 
 /**
  * The save of a character just made (player.ts newSave) that knows every spell rank its level allows: a test's hero is
  * set to a level without going through the class trainer, and fights with the ranks that level has.
  */
-export const trainedSave = (content: Content, choice: Parameters<typeof newSave>[1]): SaveV4 => ({ ...newSave(content, choice), spells: null });
+export const trainedSave = (content: Content, choice: Parameters<typeof newSave>[1]): SaveV4 => ({ ...staying(newSave(content, choice)), spells: null });
 
 /** A game on the real content; with `save`, the default save with those fields over it. */
-export const game = (seed: number, save?: Partial<SaveV4>): Game => new Game({ seed, content: CONTENT, save: save ? saveWith(save) : undefined });
+export const game = (seed: number, save?: Partial<SaveV4>): Game => new Game({ seed, content: CONTENT, save: saveWith(save) });
 
 /** A bag of the world by name (a copy of its template): « Small Brown Pouch », « Onyxia Hide Backpack »… */
 export const bagNamed = (name: string): Item => {

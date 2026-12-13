@@ -25,15 +25,17 @@ import { heroShown, lifeOf } from '../sim/mate-gear.ts';
 import { fightForm } from '../sim/trainer.ts';
 import { averageDur, broken, heroSheet, wornOut } from '../sim/scale.ts';
 import { claimPhrase, mateMastery } from '../sim/mastery.ts';
-import { clockStr, isNight, thousands } from '../sim/text.ts';
+import { clockStr, isNight, money, thousands } from '../sim/text.ts';
+import type { Game } from '../sim/game.ts';
 import { SLOTS, type Mate } from '../sim/types.ts';
-import { heroGhost, hearthLeftMs, landed, legLeft, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { heroGhost, hearthLeftMs, landed, legLeft, questsLeft, questsOpen, questsWaitFor, questsWaitRep, stepSeen, zoneProgress } from '../sim/zone.ts';
 import { questsWaiting } from '../sim/quest-group.ts';
 import { bgTrackerLines } from './bg-model.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import { bgHero, bgHeroLife } from '../sim/bg/view.ts';
 import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
 import { frameArt } from './frame.ts';
+import { fareText, glue, nextTrip, stageTime, tripView, wayText } from './route-text.ts';
 import { questsHTML, TRACKED_MAX } from './quest-tracker.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
@@ -888,17 +890,20 @@ export function renderTracker(app: App): void {
       (z.phase === 'travel' && road
         ? flightTrack(app, road)
         : quest +
-          (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : '') +
+          (road ? `<div class="ob" style="color:#ffd36b">Ensuite : vol pour ${esc(road)}</div>` : nextHtml(g)) +
           (z.hearth ? `<div class="ob" style="color:#8fd0ff">Ensuite : pierre de foyer</div>` : '')) +
       // The walk under way, in words and metres (the real walks; the outing bar says the time left too).
       (walkNow ? `<div class="ob tkwalk" style="padding-left:0;color:#ffd36b">${esc(walkLine(walkNow, false))}</div>` : '') +
-      `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
+      // On a trip the box keeps to the trip (its stages are long and the outing bar stands under it).
+      (z.phase === 'travel' && road
+        ? ''
+        : `<div class="ob" style="margin-top:3px;padding-left:0">${esc(zd.name)} · ${done}/${all} quêtes ${deSide(g.hero.race.faction)}</div>` +
       factionTrack(app) +
       (far ? `<div class="ob" style="padding-left:0">Éloignement : ${esc(far)}</div>` : '') +
       // The stone is on its hour's cooldown (Classic's): the way home will be on foot.
       (hearthLeftMs(g) > 0 ? `<div class="ob" style="padding-left:0;color:#8fd0ff">Pierre de foyer : ${Math.max(1, Math.ceil(hearthLeftMs(g) / 60_000))} min (retour à pied)</div>` : '') +
       `<div class="ob tkit" style="padding-left:0">Provisions : ${kit}</div>` +
-      `<div class="ob" style="padding-left:0">${rateText(app)}</div>`;
+      `<div class="ob" style="padding-left:0">${rateText(app)}</div>`);
   };
   // The box may not run down over the outing bar under it: first the quests not worked shrink to their titles, then they drop out from the last
   // (« + n autres quêtes ») until it fits.
@@ -910,19 +915,41 @@ export function renderTracker(app: App): void {
   while (cap > 1 && over()) paint(--cap, true);
 }
 
+/** What the planner decided the hero does once the work here is done (« Ensuite : Westfall · 9 min · foyer → vol → bateau · 1 pa »): the next zone and the way, priced by the sim. */
+function nextHtml(g: Game): string {
+  const n = nextTrip(g);
+  if (!n) return '';
+  const way = wayText(n);
+  return `<div class="ob tknext" style="color:#ffd36b;padding-left:12px;text-indent:-12px">${imWhole('townFlight', 12)} Ensuite : ${esc(n.to)} · ${stageTime(n.ms)}<br><span style="color:#9aa4b0">${esc(way)}${n.fare > 0 ? ` · ${esc(glue(money(n.fare)))}` : ''}${n.broke ? ' · faute d’or' : ''}</span></div>`;
+}
+
 /**
- * The flight's leg on the tracker, until it lands (sim zone.ts travelLegOf): the hearthstone home, the Town's flight
- * master, the flight itself; the landing's Town and the walk in show the new zone's own block.
+ * The trip on the tracker, until it lands (issue #339, step 4): every stage of it as the group will play it, the ones behind ticked, the one under way in gold with its time left, the
+ * ones to come dim, then the fare and the flight masters it teaches (ui/route-text.ts tripView). The stages come from the saved route, the hearthstone's lead and the arrival around it.
  */
 function flightTrack(app: App, to: string): string {
-  const leg = travelLegOf(app.game).leg;
   const name = esc(to);
-  if (leg === 'hearth')
-    return `<div class="ti" style="color:#8fd0ff">Pierre de foyer : retour en ville…</div><div class="ob" style="color:#ffd36b">Ensuite : vol pour ${name}</div>`;
-  if (leg === 'walk')
-    return `<div class="ti" style="color:#8fd0ff">La pierre de foyer n’est pas prête : retour en ville à pied…</div><div class="ob" style="color:#ffd36b">Ensuite : vol pour ${name}</div>`;
-  if (leg === 'town') return `<div class="ti" style="color:#ffd36b">Au maître de vol, direction ${name}…</div>`;
-  return `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} En vol vers ${name}…</div>`;
+  const t = tripView(app.game);
+  if (!t) return `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} En route vers ${name}…</div>`;
+  // The stages behind are one line (the list is long and the box may not run down over the outing bar).
+  const behind = t.stages.filter((s) => s.state === 'done').length;
+  const rows = (behind > 1 ? `<div class="ob tkst done" style="color:#6f8f6a;padding-left:12px;text-indent:-12px">✓ ${behind} étapes faites</div>` : '') + t.stages
+    .map((s, i) => {
+      if (behind > 1 && s.state === 'done') return '';
+      const left = i === t.now ? ` · ${stageTime(s.from + s.ms - app.game.zone.t)}` : ` · ${stageTime(s.ms)}`;
+      const mark = s.state === 'done' ? '✓' : i === t.now ? '▶' : '·';
+      const color = s.state === 'done' ? '#6f8f6a' : i === t.now ? '#ffd36b' : '#9aa4b0';
+      const learn = s.learn.length ? `<div class="ob tkst" style="color:#8fd0ff;padding-left:12px">Nouveau trajet : ${esc(s.learn.join(', '))}</div>` : '';
+      return `<div class="ob tkst ${s.state}" style="color:${color};padding-left:12px;text-indent:-12px">${mark} ${esc(s.text)}${left}</div>${s.state === 'done' ? '' : learn}`;
+    })
+    .join('');
+  const fare = fareText(t);
+  return (
+    `<div class="ti" style="color:#ffd36b">${imWhole('townFlight', 12)} Voyage vers ${name} · ${stageTime(t.left)}</div>` +
+    rows +
+    (fare ? `<div class="ob tkst" style="color:#c8ccd8;padding-left:0">${esc(fare)}</div>` : '') +
+    (t.broke ? `<div class="ob tkst" style="color:#ff9a7a;padding-left:0">Faute d’or, le groupe fait la route à pied et en bateau.</div>` : '')
+  );
 }
 
 /** At the level cap, the zone's faction and the hero's standing with it (« Argent Dawn · Honoré 12 340 / 21 000 »), on the tracker. */
