@@ -70,7 +70,7 @@ export const TABLES = [
   // The dungeons' bosses (dungeons.ts `dungeonEncounters`): the creature whose kill credits each of the client's encounters.
   'instance_encounters',
   // Classic's PvP (pvp.ts): the battlegrounds' templates, their events and the objects that belong to each event.
-  'battleground_template', 'battleground_events', 'gameobject_battleground',
+  'battleground_template', 'battleground_events', 'gameobject_battleground', 'creature_battleground',
 ] as const;
 
 /* ---------- report data ---------- */
@@ -2063,7 +2063,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
   for (const e of questExtra) usedItems.add(e);
   // Classic's PvP (pvp.ts): the rank gear, the battleground factions' goods and the marks. Their items join the world last, and like
   // crafting's they are no sample of what a hero finds, so the durability tables leave them out.
-  const pvpBuilt = client?.pvp ? buildPvp({ T, it, itemRows, factionNames: cfg.factions, client: client.pvp }) : null;
+  const pvpBuilt = client?.pvp ? buildPvp({ T, it, itemRows, factionNames: cfg.factions, pvpFactions: cfg.pvpFactions, client: client.pvp }) : null;
   const pvpOnly = new Set((pvpBuilt?.items ?? []).filter((e) => !usedItems.has(e)));
   for (const e of pvpOnly) usedItems.add(e);
   if (pvpBuilt) report.pvp = pvpBuilt.report;
@@ -2254,6 +2254,8 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     entries: [
       ...zones.flatMap((z) => [...z.mobs, ...(z.questMobs ?? [])].map((m) => entryOf(m.id))),
       ...questCreatures,
+      // Alterac Valley's generals, captains, marshals and guards (pvp.ts): their sheets are the world's too.
+      ...(pvpBuilt?.creatures ?? []),
       ...scriptSummonEntries(cfg.scriptSummons, new Set([...dj.dungeons, ...dj.raids].flatMap((d) => d.bosses.map((b) => entryOf(b.id)))), (e) => { const row = templates.get(e); return !!row && !!displayOf(row); }),
       ...[...dj.dungeons, ...dj.raids].flatMap((d) => [...d.bosses.map((b) => entryOf(b.id)), ...d.bosses.flatMap((b) => (b.adds ?? []).map((m) => entryOf(m.id))), ...[...d.packs, ...(d.patrols ?? [])].flatMap((p) => p.mobs.map((m) => entryOf(m.id)))]),
     ],

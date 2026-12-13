@@ -1,4 +1,4 @@
-import type { BattlegroundDef, FactionGood, PvpFactionDef, PvpPlace, PvpSide, PvpSpot, PvpTurnIn, PvpVendor, RankGood, WorldPvp } from '../../src/content/types.ts';
+import type { AvDef, AvTower, BattlegroundDef, FactionGood, PvpFactionDef, PvpPlace, PvpSide, PvpSpot, PvpTurnIn, PvpVendor, RankGood, WorldPvp } from '../../src/content/types.ts';
 import type { Table as ClientTable } from '../lib/item-icons.ts';
 import { onPicture } from '../dungeon-maps/floors.ts';
 import { Cols } from './cols.ts';
@@ -10,12 +10,14 @@ import type { Value } from './sql.ts';
  * BattlemasterList for the name and the map, UiMapAssignment for the zone picture's box), the rank gear and who sells it, the
  * battlegrounds' factions and their supply officers' goods, the Marks of Honor and the quests that take them. Data only: the
  * sim reads none of it, so nothing here goes into `reputations`, `factionGoods`, `turnIns` or the zones.
- * Nothing is listed by hand but what the dump cannot tell: Alterac Valley is left out (issue #236), and what the dump holds
- * and cannot be played is counted in the report with its reason (an item no vendor sells, a quest nobody gives or takes).
+ * Nothing is listed by hand but what the dump cannot tell: Alterac Valley's two factions (config `pvpFactions`: its zone's quests pay
+ * many more), and what the dump holds and cannot be played is counted in the report with its reason (an item no vendor sells, a
+ * quest nobody gives or takes). Alterac Valley (issue #236) is read apart (`readAlterac`): its map is the dump's own towers,
+ * graveyards, captains and generals, not Arathi Basin's bases and Warsong Gulch's flags; only the creatures the def names enter the world.
  */
 
-/** Battlegrounds the world leaves out, with why (their ids are `battleground_template.id`). */
-const LEFT_OUT_BATTLEGROUNDS: Readonly<Record<number, string>> = { 1: 'Alterac Valley (issue #236)' };
+/** `battleground_template.id` of Alterac Valley, the one battleground whose map is read by `readAlterac`. */
+const ALTERAC_VALLEY = 1;
 /** The dump's `requiredhonorrank` is Classic's rank + 4 (5 = Private / Scout … 18 = Grand Marshal / High Warlord). */
 const RANK_SHIFT = 4;
 /** `game_graveyard_zone.faction`: the team that may use the graveyard (469 Alliance, 67 Horde, 0 both). */
@@ -37,12 +39,16 @@ export interface PvpInput {
   itemRows: Map<number, Value[]>;
   /** The config's faction names (the client names them: Faction.dbc). */
   factionNames: Record<string, string> | undefined;
+  /** The config's `pvpFactions`: a battleground whose factions its zone's quests do not name, by `battleground_template.id`. */
+  pvpFactions?: Record<string, { alliance: number; horde: number }>;
   client: PvpClient;
 }
 
 /** What the report says of the PvP section: counts, and every list left out with its reason. */
 export interface PvpReport {
   battlegrounds: Array<{ name: string; map: number; area: number; graveyards: number; nodes: number; flags: number; buffs: number; marks: string }>;
+  /** Alterac Valley's parts: each creature the world takes for it, with its role. */
+  av?: { towers: number; graveyards: number; creatures: Array<{ entry: number; name: string; role: string }> };
   /** Rank goods by rank (1..14), each side. */
   rankByRank: Array<{ rank: number; alliance: number; horde: number }>;
   rankByClass: Array<[string, number]>;
@@ -59,6 +65,8 @@ export interface PvpResult {
   pvp: WorldPvp;
   /** The item_template entries the section refers to: the world must hold them. */
   items: number[];
+  /** The creature_template entries the section names (Alterac Valley's generals, captains, marshals and bowmen): the world must hold their combat sheets. */
+  creatures: number[];
   report: PvpReport;
 }
 
@@ -197,16 +205,15 @@ export function buildPvp(i: PvpInput): PvpResult {
   const goBy = new Map<number, Value[]>(go.rows.map((r) => [go.num(r, 'guid'), r]));
   const battlegrounds: BattlegroundDef[] = [];
   const report: PvpReport = { battlegrounds: [], rankByRank: [], rankByClass: [], sideRule, goods: [], turnIns: [], vendors: 0, leftOut };
-  const avLeft: string[] = [];
+  const bgCreatures = T('creature_battleground');
+  const spawnByGuid = new Map<number, Value[]>(spawns.rows.map((r) => [spawns.num(r, 'guid'), r]));
+  const avCreatures = new Map<number, string>();
+  let avParts: { towers: number; graveyards: number } | undefined;
   const bgOfArea = new Map<number, BattlegroundDef>();
   const marksOf = new Map<string, number>();
   for (const r of bgt.rows) {
     const bg = bgt.num(r, 'id');
     const label = client.battlemasters.rows.find((b) => Number(b.ID) === bg)?.Name_lang?.trim();
-    if (LEFT_OUT_BATTLEGROUNDS[bg]) {
-      avLeft.push(LEFT_OUT_BATTLEGROUNDS[bg]);
-      continue;
-    }
     if (!label) throw new Error(`pvp: battleground ${bg} is not in BattlemasterList.csv`);
     const maps = client.battlemasterMaps.rows.filter((m) => Number(m.BattlemasterListID) === bg);
     if (maps.length !== 1) throw new Error(`pvp: ${label} has ${maps.length} rows in BattlemasterListXMap.csv, one is needed`);
@@ -259,7 +266,8 @@ export function buildPvp(i: PvpInput): PvpResult {
     const pos = (row: Value[], what: string) => spot(go.num(row, 'position_x'), go.num(row, 'position_y'), what);
     const nodes: PvpPlace[] = [];
     const flags: Partial<Record<PvpSide, PvpSpot>> = {};
-    for (const e of events) {
+    // Alterac Valley's events are read apart below: its descriptions are not these two, and its one « Neutral » row is a graveyard's state.
+    for (const e of bg === ALTERAC_VALLEY ? [] : events) {
       const description = bgEvents.str(e, 'description').trim();
       const event1 = bgEvents.num(e, 'event1');
       const neutral = /^(.+) - Neutral$/.exec(description);
@@ -277,6 +285,107 @@ export function buildPvp(i: PvpInput): PvpResult {
     }
     nodes.sort((a, b) => a.id - b.id);
     if (Object.keys(flags).length && !(flags.alliance && flags.horde)) throw new Error(`pvp: ${label} has a flag of one side only`);
+
+    // Alterac Valley (issue #236): its towers, graveyards, captains and generals, and the creatures they name.
+    let av: AvDef | undefined;
+    if (bg === ALTERAC_VALLEY) {
+      const key = (s: string): string => [...s.toLowerCase().replace(/[^a-z]/g, '')].sort().join('');
+      const eventRows = events.map((e) => ({ e1: bgEvents.num(e, 'event1'), e2: bgEvents.num(e, 'event2'), text: bgEvents.str(e, 'description').trim() }));
+      const creaturesAt = (e1: number, e2: number): Value[][] => bgCreatures.rows
+        .filter((c) => bgCreatures.num(c, 'event1') === e1 && bgCreatures.num(c, 'event2') === e2)
+        .map((c) => spawnByGuid.get(bgCreatures.num(c, 'guid')))
+        .filter((x): x is Value[] => !!x && spawns.num(x, 'map') === map);
+      const nameOfEntry = (e: number): string => ct.str(template.get(e) ?? [], 'Name').trim();
+      const take = (entry: number, role: string, side: PvpSide): string => {
+        if (!template.has(entry)) throw new Error(`pvp: ${label}'s ${role} (creature ${entry}) is not in creature_template`);
+        const own = templateSide.get(ct.num(template.get(entry)!, 'Faction'));
+        if (own && own !== side) problems.push(`${label}: ${role} (${nameOfEntry(entry)}, ${entry}) belongs to the ${own}, not the ${side}`);
+        if (!avCreatures.has(entry)) avCreatures.set(entry, role);
+        return `npc:${entry}`;
+      };
+      const one = (rows: Value[][], what: string): Value[] => {
+        if (rows.length !== 1) throw new Error(`pvp: ${label}'s ${what} has ${rows.length} creatures in creature_battleground, one is needed`);
+        return rows[0];
+      };
+      const spawnSpot = (row: Value[], what: string): PvpSpot => spot(spawns.num(row, 'position_x'), spawns.num(row, 'position_y'), what);
+      const sideOf = (word: string): PvpSide => (word.toLowerCase() === 'alliance' ? 'alliance' : 'horde');
+      const dist = (a: [number, number], b: [number, number]): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+      // Graveyards: an event whose spirit guide stands on one of the map's graveyards (within 2 yards).
+      const guideEntries = new Set([...template].filter(([, row]) => /Spirit Guide$/.test(ct.str(row, 'Name'))).map(([e]) => e));
+      const yardOf = new Map<number, PvpPlace>();
+      for (const e1 of new Set(eventRows.map((x) => x.e1))) {
+        for (const x of eventRows.filter((y) => y.e1 === e1)) {
+          for (const c of creaturesAt(e1, x.e2)) {
+            if (!guideEntries.has(spawns.num(c, 'id'))) continue;
+            const near = graveyards.filter((g) => dist(g.at, [spawns.num(c, 'position_x'), spawns.num(c, 'position_y')]) < 2);
+            if (near.length === 1) yardOf.set(e1, near[0]);
+          }
+        }
+      }
+      if (yardOf.size !== graveyards.length || new Set([...yardOf.values()]).size !== graveyards.length) throw new Error(`pvp: ${label} has ${graveyards.length} graveyards and ${yardOf.size} events with a spirit guide on one of them`);
+      const holders: Array<{ id: number; holder: PvpSide | null }> = [];
+      for (const [e1, g] of yardOf) {
+        const states = eventRows.filter((x) => x.e1 === e1).sort((a, b) => a.e2 - b.e2);
+        const named = /^(.+?) - (?:Alliance|Horde|Neutral) Control$/i.exec(states.find((x) => /Control$/i.test(x.text))?.text ?? '');
+        if (!named) throw new Error(`pvp: ${label}'s graveyard event ${e1} has no « <name> - <side> Control » state`);
+        g.name = named[1];
+        // Who holds it at the start: nobody when the dump gives it a neutral state, else the side whose start is nearer.
+        const neutral = states.some((x) => /Neutral Control$/i.test(x.text));
+        holders.push({ id: g.id, holder: neutral ? null : dist(g.at, start.alliance.at) <= dist(g.at, start.horde.at) ? 'alliance' : 'horde' });
+      }
+      holders.sort((a, b) => a.id - b.id);
+
+      // Towers: a state of an event (not a graveyard's) with a « <side> Banner » object is the tower held by that side.
+      const marshals = eventRows.map((x) => ({ ...x, m: /^(Alliance|Horde) Marshal - (.+)$/.exec(x.text) })).filter((x) => x.m);
+      const towers: AvTower[] = [];
+      for (const e1 of [...new Set(eventRows.map((x) => x.e1))].filter((x) => !yardOf.has(x)).sort((a, b) => a - b)) {
+        const held: Array<{ e2: number; side: PvpSide; row: Value[]; text: string }> = [];
+        for (const x of eventRows.filter((y) => y.e1 === e1)) {
+          for (const b of bgObjects.rows.filter((o) => bgObjects.num(o, 'event1') === e1 && bgObjects.num(o, 'event2') === x.e2)) {
+            const row = goBy.get(bgObjects.num(b, 'guid'));
+            const banner = row && go.num(row, 'map') === map ? /^(Alliance|Horde) Banner$/.exec(templateName.get(go.num(row, 'id')) ?? '') : null;
+            if (row && banner) held.push({ e2: x.e2, side: sideOf(banner[1]), row, text: x.text });
+          }
+        }
+        if (!held.length) continue;
+        if (held.length !== 1) throw new Error(`pvp: ${label}'s event ${e1} has ${held.length} states with a side's banner, one is needed`);
+        const [h] = held;
+        const named = /^(.+?) - (?:Alliance|Horde) Control$/i.exec(h.text);
+        if (!named) throw new Error(`pvp: ${label}'s tower event ${e1} state « ${h.text} » is not « <name> - <side> Control »`);
+        const name = named[1];
+        const guards = new Map<number, number>();
+        for (const c of creaturesAt(e1, h.e2)) guards.set(spawns.num(c, 'id'), (guards.get(spawns.num(c, 'id')) ?? 0) + 1);
+        const mine = marshals.filter((x) => sideOf(x.m![1]) === h.side && key(x.m![2]) === key(name));
+        if (mine.length !== 1) throw new Error(`pvp: ${label}'s tower ${name} (event ${e1}) has ${mine.length} marshals in battleground_events, one is needed`);
+        const marshal = one(creaturesAt(mine[0].e1, mine[0].e2), `marshal of ${name}`);
+        towers.push({
+          id: e1,
+          name,
+          side: h.side,
+          ...pos(h.row, name),
+          guards: [...guards].sort((a, b) => a[0] - b[0]).map(([entry, n]) => ({ npc: take(entry, 'guard', h.side), n })),
+          marshal: take(spawns.num(marshal, 'id'), 'marshal', h.side),
+        });
+        if (!towers[towers.length - 1].guards.length) throw new Error(`pvp: ${label}'s tower ${name} (event ${e1}) spawns no guard`);
+      }
+
+      // The captains and the generals: one creature each, by the events' own descriptions.
+      const named = (re: RegExp, role: string): Record<PvpSide, PvpSpot & { npc: string }> => {
+        const out: Partial<Record<PvpSide, PvpSpot & { npc: string }>> = {};
+        for (const x of eventRows) {
+          const m = re.exec(x.text);
+          if (!m) continue;
+          const side = sideOf(m[1]);
+          const row = one(creaturesAt(x.e1, x.e2), `${side} ${role}`);
+          if (out[side]) throw new Error(`pvp: ${label} has two ${side} ${role} events`);
+          out[side] = { ...spawnSpot(row, `${side} ${role}`), npc: take(spawns.num(row, 'id'), role, side) };
+        }
+        if (!out.alliance || !out.horde) throw new Error(`pvp: ${label} lacks a ${role} for a side`);
+        return out as Record<PvpSide, PvpSpot & { npc: string }>;
+      };
+      av = { towers, graveyards: holders, captains: named(/^(Alliance|Horde) Captain$/, 'captain'), generals: named(/^(Alliance|Horde) - Boss$/, 'general') };
+    }
 
     // Buffs: the dump's Speed, Food and Berserk objects spawned on the battleground's map.
     const kinds: Record<string, 'speed' | 'food' | 'berserk'> = { 'Speed Buff': 'speed', 'Food Buff': 'food', 'Berserk Buff': 'berserk' };
@@ -309,14 +418,15 @@ export function buildPvp(i: PvpInput): PvpResult {
       nodes,
       ...(flags.alliance && flags.horde ? { flags: { alliance: flags.alliance, horde: flags.horde } } : {}),
       buffs,
+      ...(av ? { av } : {}),
     };
+    if (av) avParts = { towers: av.towers.length, graveyards: av.graveyards.length };
     battlegrounds.push(def);
     bgOfArea.set(area, def);
     report.battlegrounds.push({ name: label, map, area, graveyards: graveyards.length, nodes: nodes.length, flags: def.flags ? 2 : 0, buffs: buffs.length, marks: nameOf(marks[0]) });
   }
   battlegrounds.sort((a, b) => a.bg - b.bg);
   report.battlegrounds.sort((a, b) => (a.map < b.map ? -1 : 1));
-  left('battlegrounds', avLeft);
 
   /* --- the battlegrounds' factions: the ones the quests of the battleground's zone pay --- */
   const qt = T('quest_template');
@@ -324,9 +434,16 @@ export function buildPvp(i: PvpInput): PvpResult {
   const names = i.factionNames ?? {};
   for (const [area, bg] of bgOfArea) {
     const paid = new Set<number>();
-    for (const q of qt.rows) {
-      if (qt.num(q, 'ZoneOrSort') !== area) continue;
-      for (let k = 1; k <= 5; k++) if (qt.num(q, `RewRepFaction${k}`) > 0 && qt.num(q, `RewRepValue${k}`) > 0) paid.add(qt.num(q, `RewRepFaction${k}`));
+    const pinned = i.pvpFactions?.[String(bg.bg)];
+    if (pinned) {
+      // The zone's quests pay many factions (Alterac Valley's pay Ironforge, Darnassus, the Horde's cities…): the config names the two.
+      paid.add(pinned.alliance).add(pinned.horde);
+      if (factionSide(pinned.alliance) !== 'alliance' || factionSide(pinned.horde) !== 'horde') throw new Error(`pvp: config pvpFactions ${bg.bg}: ${pinned.alliance} is not an Alliance faction or ${pinned.horde} not a Horde one`);
+    } else {
+      for (const q of qt.rows) {
+        if (qt.num(q, 'ZoneOrSort') !== area) continue;
+        for (let k = 1; k <= 5; k++) if (qt.num(q, `RewRepFaction${k}`) > 0 && qt.num(q, `RewRepValue${k}`) > 0) paid.add(qt.num(q, `RewRepFaction${k}`));
+      }
     }
     for (const f of [...paid].sort((a, b) => a - b)) {
       const side = factionSide(f);
@@ -338,11 +455,17 @@ export function buildPvp(i: PvpInput): PvpResult {
       const goods: FactionGood[] = [];
       const sellersOf = new Set<number>();
       const unsold: string[] = [];
+      const otherSide: string[] = [];
+      const alsoOther: string[] = [];
+      const own = new Map<number, number[]>();
       for (const [e, row] of itemRows) {
         if (it.num(row, 'RequiredReputationFaction') !== f) continue;
-        const sellers = soldBy.get(e) ?? [];
+        // Only the officers of the faction's own side sell it: Alterac Valley's shared goods (tomes, rings…) ask Stormpike's standing and the Frostwolf officers sell them too.
+        const sellers = (soldBy.get(e) ?? []).filter((s) => vendors[vendor(s)].side === side);
+        own.set(e, sellers);
+        if (sellers.length && (soldBy.get(e) ?? []).length > sellers.length) alsoOther.push(nameOf(e));
         if (!sellers.length) {
-          unsold.push(nameOf(e));
+          (soldBy.get(e)?.length ? otherSide : unsold).push(nameOf(e));
           continue;
         }
         for (const s of sellers) sellersOf.add(s);
@@ -352,13 +475,17 @@ export function buildPvp(i: PvpInput): PvpResult {
         goods.push({ item: itemId(need(e, `faction ${f}'s good`)), rank, price });
       }
       goods.sort((a, b) => a.rank - b.rank || a.price - b.price || Number(a.item.slice(5)) - Number(b.item.slice(5)));
-      if (sellersOf.size > 1) throw new Error(`pvp: faction ${f}'s goods are sold by several creatures: ${[...sellersOf].join(', ')}`);
       left(`faction ${f} (${name}) goods no vendor sells`, unsold);
-      const [seller] = [...sellersOf];
-      factions[`faction:${f}`] = { id: `faction:${f}`, name, side, battleground: bg.id, ...(seller ? { vendor: vendor(seller) } : {}), goods };
+      // Several sellers (Alterac Valley's: one inside the battleground, one outside it) each sell every good: `vendor` is the lowest entry, `sellers` all of them.
+      const sellers = [...sellersOf].sort((a, b) => a - b);
+      left(`faction ${f} (${name}) goods only the other side's supply officers sell`, otherSide);
+      left(`faction ${f} (${name}) goods the other side's supply officers sell too (kept for this side's, the item asks only ${name}'s standing)`, alsoOther);
+      for (const [e, by] of own) if (by.length && by.length !== sellers.length) throw new Error(`pvp: ${nameOf(e)} (faction ${f}'s good) is sold by ${by.join(', ')}, not by every seller of the faction (${sellers.join(', ')})`);
+      const [seller] = sellers;
+      factions[`faction:${f}`] = { id: `faction:${f}`, name, side, battleground: bg.id, ...(seller ? { vendor: vendor(seller) } : {}), ...(sellers.length > 1 ? { sellers: sellers.map(vendor) } : {}), goods };
       const byRank = new Map<number, number>();
       for (const g of goods) byRank.set(g.rank, (byRank.get(g.rank) ?? 0) + 1);
-      report.goods.push({ faction: `${name} (${f})`, side, vendor: seller ? `${vendors[seller].name} (${seller})` : 'none', goods: goods.length, byRank: [...byRank].sort((a, b) => a[0] - b[0]) });
+      report.goods.push({ faction: `${name} (${f})`, side, vendor: sellers.length ? sellers.map((s) => `${vendors[s].name} (${s})`).join(' + ') : 'none', goods: goods.length, byRank: [...byRank].sort((a, b) => a[0] - b[0]) });
     }
   }
   for (const bg of battlegrounds) for (const s of ['alliance', 'horde'] as const) if (!bg.factions[s]) throw new Error(`pvp: no ${s} faction found for ${bg.name} (no quest of its zone pays one)`);
@@ -378,7 +505,12 @@ export function buildPvp(i: PvpInput): PvpResult {
     const asks = [1, 2, 3, 4].map((k) => [qt.num(q, `ReqItemId${k}`), qt.num(q, `ReqItemCount${k}`)] as const).filter(([e]) => e > 0);
     if (!asks.some(([e]) => anyMark.has(e))) continue;
     if (asks.some(([e]) => !allMarks.has(e))) {
-      leftQuest(asks.some(([e]) => /Alterac Valley Mark/.test(it.str(itemRows.get(e) ?? [], 'name'))) ? 'asks Alterac Valley marks (issue #236)' : 'asks the old Warsong Mark of Honor (19322)', q);
+      leftQuest(`asks a mark no battleground of the world gives (${asks.filter(([e]) => !allMarks.has(e)).map(([e]) => nameOf(e)).join(', ')})`, q);
+      continue;
+    }
+    // « For Great Honor » asks one mark of each battleground: a turn-in is one battleground's marks, so it is counted and left out.
+    if (new Set(asks.filter(([e]) => allMarks.has(e)).map(([e]) => e)).size > 1) {
+      leftQuest('asks the marks of several battlegrounds at once', q);
       continue;
     }
     const enders = (endersOf.get(qt.num(q, 'entry')) ?? []).sort((a, b) => a - b);
@@ -438,7 +570,9 @@ export function buildPvp(i: PvpInput): PvpResult {
   report.vendors = Object.keys(vendors).length;
   if (problems.length) throw new Error(`The PvP section:\n${problems.map((p) => `  ${p}`).join('\n')}`);
   sideRule.sort((a, b) => (a.vendor < b.vendor ? -1 : 1));
+  if (avParts) report.av = { ...avParts, creatures: [...avCreatures].sort((a, b) => a[0] - b[0]).map(([entry, role]) => ({ entry, name: ct.str(template.get(entry)!, 'Name').trim(), role })) };
   return {
+    creatures: [...avCreatures.keys()].sort((a, b) => a - b),
     pvp: { battlegrounds, vendors: Object.fromEntries(Object.entries(vendors).sort((a, b) => Number(a[0]) - Number(b[0]))) as Record<number, PvpVendor>, rankGoods, factions, turnIns },
     items: [...items].sort((a, b) => a - b),
     report,

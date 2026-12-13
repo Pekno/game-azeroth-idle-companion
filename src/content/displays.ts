@@ -113,11 +113,29 @@ export const questObjectDisplays = (content: Pick<Content, 'zones' | 'objects'>)
   return [...new Set([...used].flatMap((id) => (content.objects[id] ? [content.objects[id].display] : [])))].sort((a, b) => a - b);
 };
 
+/** The creatures Alterac Valley names (`BattlegroundDef.av`): its generals, captains, towers' guards and marshals, as keys of `creatures`, sorted. */
+export function avCreatureKeys(pvp: Content['pvp']): string[] {
+  const out = new Set<string>();
+  for (const b of pvp?.battlegrounds ?? []) {
+    if (!b.av) continue;
+    for (const side of ['alliance', 'horde'] as const) {
+      out.add(b.av.generals[side].npc);
+      out.add(b.av.captains[side].npc);
+    }
+    for (const t of b.av.towers) {
+      out.add(t.marshal);
+      for (const g of t.guards) out.add(g.npc);
+    }
+  }
+  return [...out].sort();
+}
+
 /** Every display the game can draw, sorted. */
-export function worldDisplays(content: Pick<Content, 'zones' | 'dungeons' | 'raids' | 'creatures'>): number[] {
+export function worldDisplays(content: Pick<Content, 'zones' | 'dungeons' | 'raids' | 'creatures'> & Partial<Pick<Content, 'pvp'>>): number[] {
   const all = new Set<number>();
   for (const z of content.zones) for (const d of zoneDisplays(z)) all.add(d);
   for (const d of [...content.dungeons, ...content.raids]) for (const x of instanceDisplays(d, content.creatures)) all.add(x);
+  for (const k of avCreatureKeys(content.pvp)) for (const d of content.creatures[k]?.displays ?? (content.creatures[k] ? [content.creatures[k].display] : [])) all.add(d);
   return [...all].sort((a, b) => a - b);
 }
 
@@ -181,10 +199,11 @@ export const instanceLooks = (d: Pick<DungeonDef | RaidDef, 'bosses' | 'packs'>,
 };
 
 /** Every look of the world's places (the look twin of `worldDisplays`). */
-export function worldLooks(content: Pick<Content, 'zones' | 'dungeons' | 'raids' | 'creatures'>): string[] {
+export function worldLooks(content: Pick<Content, 'zones' | 'dungeons' | 'raids' | 'creatures'> & Partial<Pick<Content, 'pvp'>>): string[] {
   const all = new Set<string>();
   for (const z of content.zones) for (const k of zoneLooks(z)) all.add(k);
   for (const d of [...content.dungeons, ...content.raids]) for (const k of instanceLooks(d, content.creatures)) all.add(k);
+  for (const key of avCreatureKeys(content.pvp)) if (content.creatures[key]) for (const k of looksOf(content.creatures[key])) all.add(k);
   return sorted(all);
 }
 

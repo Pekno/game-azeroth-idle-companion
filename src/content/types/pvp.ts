@@ -26,6 +26,27 @@ export interface PvpPlace extends PvpSpot {
   side?: PvpSide;
 }
 
+/** A tower or bunker of Alterac Valley: its banner is `at`, `id` the dump's `battleground_events.event1`, `side` the team it belongs to at the start (and whose guards and marshal it keeps). */
+export type AvTower = PvpPlace & {
+  side: PvpSide;
+  /** What the dump spawns for the tower while its side holds it (`creature_battleground`, the bowmen): the creature (a key of the world's `creatures`) and how many. */
+  guards: Array<{ npc: string; n: number }>;
+  /** The marshal or warmaster this tower keeps beside the general (a key of `creatures`). */
+  marshal: string;
+};
+
+/** Alterac Valley's own parts, `bg:1` alone: what its map has that Arathi Basin's bases and Warsong Gulch's flags do not (the ground troops, the mines and the quests' creatures are not imported). */
+export interface AvDef {
+  /** The four towers and bunkers of each side. */
+  towers: AvTower[];
+  /** The seven graveyards that change hands (each an `id` of `BattlegroundDef.graveyards`) and who holds each at the start: `null`, nobody (Snowfall's). */
+  graveyards: Array<{ id: number; holder: PvpSide | null }>;
+  /** Each side's captain (Balinda Stonehearth, Galvangar), where it stands and its creature. */
+  captains: Record<PvpSide, PvpSpot & { npc: string }>;
+  /** Each side's general (Vanndar Stormpike, Drek'Thar), where it stands and its creature. */
+  generals: Record<PvpSide, PvpSpot & { npc: string }>;
+}
+
 /** One of Classic's battlegrounds (`battleground_template`, `BattlemasterList`). */
 export interface BattlegroundDef {
   /** « bg:<battleground_template id> ». */
@@ -54,6 +75,8 @@ export interface BattlegroundDef {
   flags?: Record<PvpSide, PvpSpot>;
   /** The buffs on the ground (the dump's speed, food and berserk objects). */
   buffs: Array<PvpSpot & { kind: 'speed' | 'food' | 'berserk' }>;
+  /** Alterac Valley's towers, graveyards, captains and generals (`bg:1` alone; its `nodes` are empty and it has no `flags`). */
+  av?: AvDef;
 }
 
 /** A piece of rank gear at a PvP quartermaster (`item_template.requiredhonorrank`, `npc_vendor`). */
@@ -89,6 +112,8 @@ export interface PvpFactionDef {
   battleground: string;
   /** Its supply officer (a key of `WorldPvp.vendors`); absent when the dump has none (Warsong Gulch's two). */
   vendor?: number;
+  /** Every creature that sells its goods (keys of `WorldPvp.vendors`, sorted), when there are several (Alterac Valley's: one inside, one outside); `vendor` is the lowest. Absent: `vendor` alone. */
+  sellers?: number[];
   /** What it sells: the items the dump asks this faction's standing for and a vendor sells. Empty when none. */
   goods: FactionGood[];
 }
