@@ -25,5 +25,19 @@
       ],
       "why": "Razorwind Canyon's western entrance: the wiki says the canyon is entered from the road north of Razor Hill and by two entrances on its west side, at Tor'kren Farm [46.4, 30.4] and at the Southfury Watershed [46.8, 34.2] (warcraft.wiki.gg, « Razorwind Canyon »). This link sits at about [46.5, 33.3] on the same map (Razor Hill, 52.0 and 43.5, is 340, -4686 in the dump; about 32 yards a percent), so it is inferred to be the Southfury Watershed entrance, a few yards of ground the 60 degree cell average cuts. The ride is the real distance, 6 yards at the run speed."
     }
+  ],
+  "zone:11": [
+    {
+      "from": [
+        -2225,
+        -2450
+      ],
+      "to": [
+        -2357,
+        -2423
+      ],
+      "toZ": 74.9,
+      "why": "Foggy MacKreel (quest 647, MacKreel's Moonshine) stands at (-2357, -2423), z 74.9, on the broken part of the Thandol Span. In Classic he is reached only by a mounted jump from the Arathi side of the span; there is no path on foot (warcraft.wiki.gg, « Foggy MacKreel »). The owner decided on 2026-12-13 (#317) to keep him reachable, with this link instead of the automatic one, which joined the span's deck to the river's ground beneath it at 0 yards. The link starts on the ground at the span's north end, inside the Wetlands box, at (-2225, -2450), the Arathi side (inferred from the span's position: Arathi Highlands lies north of the box's edge), and ends on the deck at his height (toZ). The ride is the real distance, 132 yards at the run speed (18.9 s)."
+    }
   ]
 }
