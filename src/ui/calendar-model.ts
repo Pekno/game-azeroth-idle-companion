@@ -2,7 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import { nightTops } from '../sim/bg/night.ts';
 import { RULES } from '../sim/bg/rules.ts';
 import { dateText, hourText } from '../sim/calendar.ts';
-import type { CalendarEvent, NightResult } from '../sim/types.ts';
+import type { CalendarEvent, NightResult, RaidNight } from '../sim/types.ts';
 
 /*
  * The calendar tab's model (pure, no DOM, like spellbook-model.ts): the month's grid, a day's key and state, the lines of dates.
@@ -167,6 +167,60 @@ export function missReason(result: NightResult | undefined, minLevel: number): s
       return 'déserteur';
     default:
       return 'aucun match n’a pu commencer';
+  }
+}
+
+/** The stop line of a raid night: how it ended (cleared, wipes on a boss, the hero's return). */
+export function raidStopLine(raid: RaidNight): string {
+  switch (raid.why) {
+    case 'cleared':
+      return 'Raid terminé : tous les boss sont tombés';
+    case 'wipes':
+      return `Arrêt : ${plural(raid.wipes, 'wipe', 'wipes')}${raid.boss ? ` sur ${raid.boss}` : ''}`;
+    case 'absence':
+      return 'Arrêt : ton retour (reprise possible cette semaine)';
+    default:
+      return 'Raid en cours';
+  }
+}
+
+/**
+ * The lines of a played raid night's report (plain text, French): the absence, the bosses of the week, the wipes, the stop, the loot,
+ * the pieces the timer let go, the DKP and the repair bill (`opts.repair`, already written as money) when the night added one.
+ */
+export function raidReportLines(result: NightResult, opts: { repair: string }): string[] {
+  const r = result.raid;
+  if (!r) return [];
+  const mine = r.mine.length;
+  return [
+    ...(result.away ? ['Jouée en ton absence'] : []),
+    `Boss vaincus : ${r.down}/${r.bosses}`,
+    `Wipes : ${r.wipes}`,
+    raidStopLine(r),
+    `Butin : ${plural(r.epics, 'épique', 'épiques')}, dont ${mine} pour toi`,
+    ...(r.lapsed > 0 ? [`${plural(r.lapsed, 'pièce laissée', 'pièces laissées')} (délai écoulé)`] : []),
+    `DKP gagnés : ${thousands(r.dkp)}`,
+    ...(r.repair > 0 ? [`Réparations à prévoir : ${opts.repair}`] : []),
+  ];
+}
+
+/** Why a raid night that passed did not start (one reason, lower case, after « Manquée : »), from the `raidBlockKind` code. */
+export function raidMissReason(block?: string): string {
+  switch (block) {
+    case 'level':
+      return 'niveau requis';
+    case 'door':
+      return 'accès au raid manquant';
+    case 'guild':
+      return 'pas de guilde';
+    case 'roster':
+      return 'effectif insuffisant';
+    case 'locked':
+      return 'raid verrouillé cette semaine';
+    case 'busy':
+      return 'donjon en cours';
+    default:
+      return 'le raid n’a pas été lancé';
   }
 }
 
