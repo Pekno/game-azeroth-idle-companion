@@ -33,11 +33,13 @@ function draw(app: App): void {
   const v = $('veil');
   const t = bgScoreTexts(view, shown.name, shown.final);
   const rows = bgScoreRows(view, tab);
+  // Six number columns (Alterac Valley's four counters) narrow the name's.
+  const six = view.feats.length > 2 ? ' six' : '';
   const body =
     `<div class="bstabs">${TABS.map(([id, label]) => `<button class="btn${id === tab ? ' on' : ''}" data-bgtab="${id}">${label}</button>`).join('')}</div>` +
-    `<div class="bsrow bshd">${cols(view).map(([l, k]) => `<span class="${k}">${l}</span>`).join('')}</div>` +
+    `<div class="bsrow bshd${six}">${cols(view).map(([l, k]) => `<span class="${k}">${l}</span>`).join('')}</div>` +
     rows.map((r) =>
-      `<div class="bsrow${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span>${r.feats.map((f) => `<span>${f}</span>`).join('')}</div>`,
+      `<div class="bsrow${six}${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span>${r.feats.map((f) => `<span>${f}</span>`).join('')}</div>`,
     ).join('') +
     `<div class="bsfoot">${esc(t.foot)}</div>` +
     `<div class="bsbtn"><button class="btn red" id="bgsclose">${shown.final ? 'Quitter le champ de bataille' : 'Fermer'}</button></div>`;
