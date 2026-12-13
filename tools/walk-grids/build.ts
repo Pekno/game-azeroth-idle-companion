@@ -19,6 +19,8 @@ export const SLOPE_LIMIT = 60;
 export const MAX_LAYERS = 8;
 /** Components under this many cells (about 3,500 square yards) are dropped. */
 export const MIN_CELLS = 200;
+/** The ground a ramp is read from may be a piece this small (a cave's ramp is tens of cells), when the plan with the decks joins pieces the heights do not (ramps.ts). */
+export const RAMP_CELLS = 20;
 /** How far a place counts as being on a component: its cell or one within this many cells (25 yards). */
 export const NEAR_CELLS = 6;
 /** A lift's platform is looked for among the cells within this many cells (150 yards) whose height is within `LIFT_Z` of the platform's. */
@@ -112,7 +114,10 @@ export function buildZone(id: string, t: Terrain, places: readonly Place[], lift
     const slopes = tri();
     for (const isl of first.report.islands) {
       if (!isl.yards) continue;
-      const c = crossing(t, slopes, isl.spots[0] ? [isl.spots[0].x, isl.spots[0].y] : isl.from, isl.to, slope);
+      // The island's first place, then its own nearest cell on the ground alone: a cave's floors stand over the plateau that holds its places' cluster centres, so in the plan
+      // (decks and all) its ramp is the plateau's and the main land's, and the ramp's own ground is a piece of its own, far under 200 cells (Thousand Needles' Roguefeather Den).
+      let c = crossing(t, slopes, isl.spots[0] ? [isl.spots[0].x, isl.spots[0].y] : isl.from, isl.to, slope);
+      if (!c || c.max > WALK_TRI_DEG) c = crossing(t, slopes, isl.from, isl.to, slope, false, RAMP_CELLS);
       if (!c || c.max > WALK_TRI_DEG) continue;
       for (const k of c.cells) t.ramp[k] = 1;
       ramped += c.cells.length;

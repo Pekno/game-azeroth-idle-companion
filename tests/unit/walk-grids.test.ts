@@ -422,7 +422,23 @@ describe('the places the data lets a walker reach (#317)', () => {
 
   it('the automatic links left are the places the data does not settle: a count pinned on purpose, each one a place for the owner (#317)', () => {
     const left = Object.keys(GRIDS).reduce((n, z) => n + autos(z), 0);
-    expect(left).toBe(7);
+    expect(left).toBe(5);
+  });
+
+  it('Thousand Needles’ Roguefeather Den is walked to up its ramp from the canyon floor, with no automatic link but the iron butte’s: the one cell the average cut holds a chain of 43.7 degrees (#317)', () => {
+    // The harpies stand in `md_warmcave_medium.wmo` (z 10 to 30), on a shelf the cave’s floors share with a ramp of ground that falls 28 yards in 62 to the canyon floor at (-5469, -1707); the client’s
+    // own triangles join the ramp’s foot to the floor (the gentlest chain, 4 triangles, 43.7 degrees), the cell’s average (75) cut it. The cluster’s centres are on the plateau above.
+    expect(autos('zone:400')).toBe(1);
+    const z = CONTENT.zones.find((q) => q.id === 'zone:400')!;
+    for (const f of z.places!.flights!) {
+      for (const at of [[-5598, -1617], [-5514, -1607], [-5551, -1613]] as Pt[]) {
+        const r = routeBetween(fake('zone:400'), f.at as Pt, at)!;
+        expect(r.waterYd).toBe(0);
+        // Over the canyon and up the ramp (1,100 to 1,600 yards from either flight master, a lift ride for Nyse’s), not the 3,900 yards with 2 rides of the old link.
+        expect(r.yd).toBeLessThan(1700);
+        expect(r.segs.filter((s) => s.kind === 'ride').length).toBeLessThanOrEqual(1);
+      }
+    }
   });
 
   /** The cells of a zone's grid on which `at` stands within a few cells, any layer: whether a spawn of the dump has ground under it. */
