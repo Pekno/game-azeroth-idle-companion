@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKS, collector, slug } from '../../tools/balance/blocks.ts';
-import { BG_SWAP_LEVELS, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
+import { CONFIG } from '../../src/sim/config.ts';
+import { BG_SWAP_LEVELS, dungeonSeed, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
 import type { BgMatchRaw } from '../../tools/balance/lib.ts';
 import type { Raws } from '../../tools/balance/measures.ts';
 import { DEFAULTS } from '../../tools/balance/options.ts';
@@ -31,8 +32,9 @@ describe('the bg block', () => {
     const block = BLOCKS.find((b) => b.id === 'bg')!;
     const seed = bgSeed(c, 25, 'Mage', 1, 1);
     const swap = bgSwapSeed(c, 3, 25, 1);
+    const dj = dungeonSeed(c, { level: 60, doll: 'green' }, 'fair', { minutes: 10, recruit: false, guild: false, setup: 'bgGuild', guildKind: 'jcj', each: 'keepOnline' }, 1);
     const raws: Raws = {};
-    for (const id of block.needs(c)) raws[id] = id.startsWith('bgswap:') ? [swap] : [seed];
+    for (const id of block.needs(c)) raws[id] = id.startsWith('bgswap:') ? [swap] : id.startsWith('bgdj:') ? [dj] : [seed];
     const col = collector();
     block.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
@@ -61,9 +63,17 @@ describe('the bg block', () => {
     for (const m of seed.matches) expect(m.renown).toBeGreaterThanOrEqual(0);
   }, 600_000);
 
+  it('plays a bg guild\'s dungeons as a guild group', () => {
+    const run = dungeonSeed(c, { level: 60, doll: 'green' }, 'fair', { minutes: 40, recruit: false, guild: false, setup: 'bgGuild', guildKind: 'jcj', each: 'keepOnline' }, 1);
+    expect(run.roster.members).toBe(20);
+    expect(run.guildIn.length).toBeGreaterThan(0);
+    expect(run.guildIn[0]).toBeGreaterThanOrEqual(CONFIG.guild.renown.dungeonSeats - 1);
+    expect(run.renown).toBeGreaterThanOrEqual(0);
+  }, 600_000);
+
   it('aggregates hand-made Warsong matches', () => {
     const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 1, ...o });
-    const r = bgAgg([{ matches: [m({ lengthMin: 20, captures: 3, returns: 2, won: true, renown: 10 }), m({ lengthMin: 40 }), m({ lengthMin: 120, capped: true, draw: true }), m({ lengthMin: 70 })], honorH: 1, captureHonorH: 0.5, marksH: 1, repH: 1, renownH: 2, roadCpuMs: 1 }]);
+    const r = bgAgg([{ hours: 3, matches: [m({ lengthMin: 20, captures: 3, returns: 2, won: true, renown: 10 }), m({ lengthMin: 40 }), m({ lengthMin: 120, capped: true, draw: true }), m({ lengthMin: 70 })], honorH: 1, captureHonorH: 0.5, marksH: 1, repH: 1, renownH: 2, roadCpuMs: 1 }]);
     expect(r.lengthOver30).toBe(0.75);
     expect(r.lengthOver60).toBe(0.5);
     expect(r.capped).toBe(0.25);
@@ -71,6 +81,7 @@ describe('the bg block', () => {
     expect(r.captures).toEqual([3, 0, 0, 0]);
     expect(r.captureHonorH).toEqual([0.5]);
     expect(r.renownH).toEqual([2]);
+    expect(r.hours).toEqual([3]);
     expect(r.renownPaid).toBe(0.25);
   });
 
@@ -88,8 +99,10 @@ describe('the bg block', () => {
     for (const k of ['jce', 'hybrid', 'jcj']) expect(needs).toContain(`wsg:60:${dc}:3:${k}`);
     expect(full.needs(c).filter((x) => x.startsWith('wsg:') && !x.includes(':m'))).toHaveLength(WSG_LEVELS.length * 9);
     const seed = bgSeed(c, 15, 'Mage', 1, 1, WSG_ID);
+    const dj = dungeonSeed(c, { level: 60, doll: 'green' }, 'fair', { minutes: 20, recruit: false, guild: false, setup: 'bgGuild', guildKind: 'hybrid', each: 'keepOnline' }, 1);
+    for (const k of ['jce', 'hybrid', 'jcj']) expect(needs).toContain(`bgdj:60:${k}`);
     const raws: Raws = {};
-    for (const id of needs) raws[id] = id.startsWith('bgswap:') ? [bgSwapSeed(c, 3, 25, 1)] : [seed];
+    for (const id of needs) raws[id] = id.startsWith('bgswap:') ? [bgSwapSeed(c, 3, 25, 1)] : id.startsWith('bgdj:') ? [dj] : [seed];
     const col = collector();
     light.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
@@ -101,6 +114,7 @@ describe('the bg block', () => {
     for (const k of ['jce', 'hybrid', 'jcj']) {
       expect(keys).toContain(`bg.guild.${k}.renownH`);
       for (const m of ['win', 'repH', 'renownH']) expect(keys).toContain(`bg.wsg.guild.${k}.${m}`);
+      for (const m of ['renownH', 'runsH', 'guildIn', 'gaveUp']) expect(keys).toContain(`bg.dungeon.guild.${k}.${m}`);
     }
     for (const m of col.metrics) expect(Number.isFinite(m.value), m.key).toBe(true);
   }, 600_000);
