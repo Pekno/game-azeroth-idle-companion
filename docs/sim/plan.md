@@ -51,6 +51,16 @@ A hero who has died out of every zone of his level that is not the other side's 
 
 `node tools/zone-trace.ts --seed 3 --from 20 --to 40 [--class Mage] [--quiet] [--horizons 30,60,120 --decisions 10]` (the last: what each decision would choose at each horizon, in minutes, and the met quests' XP the choices would go and collect) plays the climb's seed and prints each decision (the time, the level, where he stands, the log with the places of the done quests' enders, the top five candidates with their worth, trip, work and score, the choice and why), each outing's summary, and at the end the estimate against played time by ten levels, the quests, the deaths and the zone changes an hour by ten levels, the time by phase and the hours with no XP for 20 minutes.
 
+## What was tried and not kept (step 5c, #339)
+
+Eight-seed climbs against the 5b2 rules (275.3 h, 7 of 8 at 60; main 247.7 h, 8 of 8). None beat it beyond the seeds' noise (about ±10 h), and each stays out for its reason:
+
+- **Walking to the nearest monster type** instead of the draw within 150 yd (walk A): 293.1 h, 2 of 8 at 60 (stricter variant 300 h, 0 of 8). He walks farther, the mean yards a fight going from 120 to 167 at 41-50.
+- **Going home only for a reason** (B): the finishers 269.4 h against 277.3 h for the same seeds (-3 %), but deaths an hour +35 to +50 % and one seed stuck at 29. With A (C): two seeds stuck, the others 276.7 h.
+- **Taking an offer only if its ender stands where it is worked or where he is** (5c1): 297.2 h, 3 of 8, quests an hour at 41-50 halved (0.9). A quest is worth taking even with a far ender.
+- **Comparing plans over 120 or 60 minutes when nothing is left here** (5c2 / 5c3): 280.9 h, 6 of 8 and 280.8 h, 7 of 8; more zone changes and travel at 31-40.
+
+Why the log holds quests he never hands in at 41-60 (15-17 quests): about 9 are met quests whose ender stands in a far, grey zone (Guardians of the Altar, Winterspring to Teldrassil, 4,800 XP, held 54 h; Seeking Spiritual Aid, Felwood to Durotar), about 4 are open ones listed elsewhere and about 1 is open here. A 10 to 23 minute trip costs 1,600 to 3,700 XP of grinding at level 45 (a monster is worth 270 XP, about 9.7k XP an hour) and the hand-in pays less, so he never goes; main handed them in through a flat 6 s flight. A full log does not block offers (the room rule frees a slot). Two decisions in three at 41-60 find nothing to hand in or work here. Of the 27.6 h gap to main, real travel is 20.7 h; the rest is quests an hour (1.4 to 1.7 against 2.4).
 ## Measured
 
 See `release/next/zone-loop/notes.md` (`## Measured`) for the climb against main's: the hours, the levels, the quests and deaths an hour, the zone changes and the time by phase.

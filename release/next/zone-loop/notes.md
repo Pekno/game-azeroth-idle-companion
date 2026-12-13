@@ -108,5 +108,33 @@ What 5b added: `pardonOldest` (danger.ts), the first zone a hero lost is given b
 
 Climb 2 of 2 (`zone-loop-s5b2.json`, the final code) equals 5a seed for seed: 275.3 h (259.9 - 300.0), 59.8 levels. Hours on the zone changes' routes a seed, per bracket (1-10 ... 51-60): 0.26 / 1.29 / 2.52 / 3.18 / 5.22 / 8.22, 20.7 h in all, against a gap to main (247.7 h) of 27.6 h: three quarters of the gap is travel being real (main's change is a flat 6 s flight and its errands price a capital at 250 yd). By bracket the gap is 31-40 +2.4 h with 3.2 h of travel (the rest of the loop is slightly faster), 41-50 +14 h with 5.2 h, 51-60 +16 h with 8.2 h: travel explains about a third of the 41-50 gap and half of 51-60; the other half is quests per hour (1.4-1.7 against 2.4).
 
+### Step 5c: the walk and the offers (#339, tested and kept as 5b2)
+
+Eight-seed climbs against the base 5b2 (275.3 h, 7 of 8 at 60) and main (247.7 h, 8 of 8); the JSONs are local/workflow/zone-loop-walkA1.json, -walkA.json, -walkB.json, -walkC.json, -s5c1.json, -s5c2.json, -s5c3.json.
+
+| Variant | mean hours | at 60 | other |
+|---|---|---|---|
+| Walk A, the nearest monster types instead of the draw within 150 yd | 293.1 | 2 of 8 | mean yards a fight 120 -> 167 at 41-50 |
+| Walk A, stricter variant | 300.0 | 0 of 8 | |
+| Walk B, home only for a reason | 269.4 for the 7 that finish, against 277.3 for the same seeds in 5b2 (-3 %) | 7 of 8 | deaths an hour +35 to +50 %, one seed stuck at 29 |
+| Walk C, A and B together | 276.7 for the 6 seeds not stuck | 5 of 8 | two seeds stuck |
+| 5c1, an offer only if its ender stands where it is worked or where he is | 297.2 | 3 of 8 | quests an hour at 41-50 halve (0.9) |
+| 5c2, plans compared over 120 min when nothing is left here | 280.9 | 6 of 8 | more zone changes and travel at 31-40 |
+| 5c3, the same over 60 min | 280.8 | 7 of 8 | the same |
+
+What the log holds at 41-60 (15-17 quests): about 9 met quests whose ender stands in a far, grey zone (for example Guardians of the Altar, Winterspring to Teldrassil, 4,800 XP, held 54 h; Seeking Spiritual Aid, Felwood to Durotar), about 4 open ones listed elsewhere and about 1 open here. He never goes: a 10-23 min trip costs 1,600-3,700 XP of grinding at level 45 (a monster is worth 270 XP, about 9.7k XP an hour) and the hand-in pays less; main handed these in through a flat 6 s flight. The log being full does not block offers (the room rule frees a slot). Two decisions in three at 41-60 find nothing to hand in or work here.
+
+Of the 27.6 h gap to main, real travel is 20.7 h; the rest is quests an hour (1.4-1.7 against 2.4), the far hand-ins above.
+
+Also in 5c: a unit test that a level-29 hero with every band zone scarred still gets a zone with a positive pace (zone-plan.test.ts); no behaviour change.
+## Rejected
+
+- **Walk A, the nearest monster types instead of the draw within 150 yd** (293.1 h, 2 of 8 at 60; the stricter variant 300 h, 0 of 8): he walks farther (mean yards a fight 120 -> 167 at 41-50).
+- **Walk B, home only for a reason** (269.4 h for the 7 finishers against 277.3 h for the same seeds, -3 %): deaths an hour +35 to +50 %, one seed stuck at 29.
+- **Walk C, A and B together**: two seeds stuck, the six others 276.7 h.
+- **5c1, an offer taken only if its ender stands where it is worked or where he is** (297.2 h, 3 of 8): quests an hour at 41-50 halve (0.9). A quest is worth taking even with a far ender.
+- **5c2 / 5c3, plans compared over 120 / 60 min when nothing is left here** (280.9 h, 6 of 8 / 280.8 h, 7 of 8): more zone changes and travel at 31-40, and no better than 5b2 beyond the seeds' noise (about ±10 h).
 ## Open
 - The late brackets (31-60) run at 1.4-1.9 quests an hour against main's 2.4, with 70-90 zone changes a bracket: the planner still moves him for quests worth little (a grey offer in a low zone scores high because its work is estimated at two minutes). Next: price a hand-in and an offer by the XP the level would pay now (a grey quest's XP is small), cap the zone changes of a bracket, and make the walk between steps (41 % of the time) shorter, which is the loop's biggest sink and not the planner's.
+- Whether automatic travel is on by default (#339).
+- The pace: the loop climbs in 275 h against main's 247.7 h (7 of 8 seeds at 60 against 8 of 8): the owner's call before the landing. Step 5c's walk and offer variants did not close the gap (see Rejected).
