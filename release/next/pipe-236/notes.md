@@ -6,3 +6,22 @@
 - Step 4: the engine seats NPCs (`Match.npcs`, `BgNpc`, `BgRules.seats` / `blocks`, `bgNpcDead`); no battleground uses it yet, `bg/npcs.test.ts` tests it with a stub rule set.
 - Step 7: Alterac Valley pays the hero's side, once per event and wherever he stands (`Match.av.paid`): a tower destroyed, the captain, the general, then at a general's death the end pay (towers standing, graveyards held, a captain alive) through the new `BgRules.ended` hook, which `bgEnd` calls for a match neither quit nor forfeited. Reputation goes through `rewards.ts` `repGain` (Diplomacy applies). `MatchView.av` carries the sides, each place's objectives and creatures, who stands there and the seats against a boss. `RULES['bg:1']` makes it queueable from level 51.
 - Fixed a stall of step 6's picks found by the whole-match tests: a tower whose guards live was no target (only an assaultable one was), so nobody ever killed the guards and one tower burnt in four hours; a place of living enemy guards is now a target.
+
+## Measured
+
+Step 9, `npm run balance -- --blocks bg`, the Alterac Valley rows (the Druide at 60, 2 seeds × 1 match a side, so a win rate is 0, 50 or 100 %: read the lengths and the pay, not the rates):
+
+| Hero | Won | Length median / longest | Honor/h | Rep/h | Marks/h | Marshals at the general's death | Wipes at a general | CPU ms a game s | 3 h night |
+|---|---|---|---|---|---|---|---|---|---|
+| Alliance | 50 % (Horde 50 %) | 126.4 / 171.7 min | 2893.5 | 162.3 | 0.7 | 0.0 | 54.5 | 1.3 | 13.6 s |
+| Horde | 100 % (Horde 100 %) | 61.6 / 119.0 min | 5129.5 | 474.9 | 2.1 | 0.0 | 38.0 | 1.0 | 10.9 s |
+| Arathi Basin (same class, 60) | | | 3474.7 | 165.6 | 5.6 | | | | |
+
+`bg-full` (8 seeds, `bossSeats` 10 / 15 / 20) is heavy and not run here; the cut's report measures it. No number is moved.
+
+## Open
+
+- Step 9: a match's `wipes` counts the fights begun at a general beyond the one that killed him, both sides' attempts together (the `bgGeneral` event fires at each begin): 38-55 a match. Whether that is attackers wiped or fights that only restart is for the owner to read from the real stats; `bossSeats` is the one line to move.
+- Step 9: the beaten general's marshals alive at his death read 0.0 on every match (the spike's finding: a side kills a general with no marshal left).
+- Step 9: a night's CPU is 10.9-13.6 s against the 10 s `awayBarMs` bar, which gates nothing: the bar is the owner's to move.
+- Step 9: no match passed 4 h (longest 171.7 min); no general stayed alive in a row. The sample is 2 seeds a side: the 50 % and 100 % win rates prove nothing yet.
