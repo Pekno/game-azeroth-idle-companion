@@ -52,6 +52,17 @@ describe('the raid night', () => {
       const g = nightGame(n);
       expect(raidBlockKind(g, raid, 'w1') === null).toBe(raidBlock(g, raid, 'w1') === null);
     }
+    // The door (a raid the content lacks) and a run or a queue under way: both say a block in the two functions.
+    expect(raidBlockKind(nightGame(), undefined, 'w1')).toBe('door');
+    expect(raidBlock(nightGame(), undefined, 'w1')).not.toBeNull();
+    const b = nightGame();
+    b.mode = 'dungeon';
+    expect(raidBlockKind(b, raid, 'w1')).toBe('busy');
+    expect(raidBlock(b, raid, 'w1')).not.toBeNull();
+    const q = nightGame();
+    q.queue = {} as never;
+    expect(raidBlockKind(q, raid, 'w1')).toBe('busy');
+    expect(raidBlock(q, raid, 'w1')).not.toBeNull();
     const g = nightGame();
     g.player.level = 30;
     expect(raidBlockKind(g, raid, 'w1')).toBe('level');
