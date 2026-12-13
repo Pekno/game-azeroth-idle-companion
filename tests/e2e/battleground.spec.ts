@@ -79,7 +79,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   await expect(lfg).toBeVisible();
   await lfg.locator('.cat[data-c="bg"]').click();
   await expect(lfg).toContainText('Arathi Basin');
-  // Warsong Gulch (#242) is the first row; this test plays Arathi Basin.
+  // Alterac Valley (#236) and Warsong Gulch (#242) come first; this test plays Arathi Basin.
   await lfg.locator('.bgr', { hasText: 'Arathi Basin' }).click();
   await expect(lfg.locator('#find')).toContainText('Rejoindre la file');
   await page.mouse.move(5, 5);
@@ -231,6 +231,7 @@ test('a reload mid-match: the deserter’s chat line and the greyed finder butto
   const lfg = page.locator('#wLfg');
   await expect(lfg).toBeVisible();
   await lfg.locator('.cat[data-c="bg"]').click();
+  await lfg.locator('.bgr', { hasText: 'Warsong Gulch' }).click();
   const find = lfg.locator('.qpb').first();
   await expect(find).toContainText(/Déserteur : \d+:\d\d/);
   await page.mouse.move(5, 5);
@@ -247,7 +248,8 @@ test('a level 19 hero reads « Niveau 20 requis »', async ({ page }) => {
   const lfg = page.locator('#wLfg');
   await expect(lfg).toBeVisible();
   await lfg.locator('.cat[data-c="bg"]').click();
-  // Warsong Gulch (level 10) is the selected row; Arathi Basin (level 20) is the one the hero cannot join.
+  // Warsong Gulch (level 10) the hero can join; Arathi Basin (level 20) and Alterac Valley (level 51) he cannot.
+  await lfg.locator('.bgr', { hasText: 'Warsong Gulch' }).click();
   await expect(lfg.locator('.qpb').first()).toContainText('Rejoindre la file');
   await lfg.locator('.bgr', { hasText: 'Arathi Basin' }).click();
   await expect(lfg.locator('.qpb.off')).toContainText('Niveau 20 requis');
@@ -299,8 +301,9 @@ test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, t
   const lfg = page.locator('#wLfg');
   await expect(lfg).toBeVisible();
   await lfg.locator('.cat[data-c="bg"]').click();
-  await expect(lfg).toContainText('Ta tranche : niveaux 10-19');
   const wsg = lfg.locator('.bgr', { hasText: 'Warsong Gulch' });
+  await wsg.click();
+  await expect(lfg).toContainText('Ta tranche : niveaux 10-19');
   await expect(wsg).toContainText('niv. 10-60 · 10 contre 10');
   await expect(lfg.locator('.bgr', { hasText: 'Arathi Basin' })).toBeVisible();
   await expect(lfg.locator('.qpb').first()).toBeVisible();
@@ -389,5 +392,90 @@ test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, t
   await expect(board).toBeHidden();
   await setSpeed(page, 4);
   await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('zone');
+  expect(errors).toEqual([]);
+});
+
+test('Alterac Valley: « Niveau 51 requis » at level 50, the finder’s row', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': { ...bgSave(), level: 50 } }, '?seed=7');
+  await inZone(page);
+  await setSpeed(page, 8);
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await lfg.locator('.bgr', { hasText: 'Alterac Valley' }).click();
+  await expect(lfg.locator('.qpb.off')).toContainText('Niveau 51 requis');
+  await page.mouse.move(5, 5);
+  await shoot(page, 'a0-level');
+  expect(errors).toEqual([]);
+});
+
+
+// Needs BG_SCENE['bg:1'] (render/bg-scene.ts, the next step): until then the frame throws in an Alterac Valley match.
+test('Alterac Valley at level 60: the tall window in the preparation, a tower burning, an order', async ({ page }) => {
+  test.setTimeout(900_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': { ...bgSave(), level: 60, settings: { autoTravel: false } } }, '?seed=7');
+  await inZone(page);
+  await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
+  await setSpeed(page, 8);
+  const lfg = page.locator('#wLfg');
+  await page.keyboard.press('i');
+  await expect(lfg).toBeVisible();
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await lfg.locator('.bgr', { hasText: 'Alterac Valley' }).click();
+  await expect(lfg.locator('#find')).toContainText('Rejoindre la file');
+  await lfg.locator('#find').click();
+  await expect(page.locator('#qpill')).toContainText('Alterac Valley');
+  await closeOpen(page);
+  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
+  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
+  await setSpeed(page, 0);
+  await shoot(page, 'a1-proposal');
+  await setSpeed(page, 8);
+  await page.locator('#pin').click();
+  const map = page.locator('#wBg');
+  await expect(map).toBeVisible({ timeout: 60_000 });
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(500);
+  await setSpeed(page, 0);
+  await expect(map).toHaveClass(/\bav\b/);
+  await expect(map.locator('.bmbox')).toHaveCSS('height', '440px');
+  await expect(map.locator('.avrow').first()).toBeVisible();
+
+  // Over neither the action bar nor the chat, at both widths; the strip stays whole.
+  const tall = async () => {
+    await mapFits(page, true);
+    expect(await clear(page, '#wBg', ['#trip', '#veil .pready'])).toEqual([]);
+    const [strip] = await screenBoxes(page, '#wBg .bmbox');
+    expect(strip[3]).toBeCloseTo(150, 0);
+    expect(strip[4]).toBeCloseTo(440, 0);
+  };
+  await shoot(page, 'a1-prep', tall);
+
+  // A tower burns: its bar and time in the list.
+  await page.evaluate(() => {
+    const ga = (window as any).__ga;
+    const m = ga.game.match;
+    const key = Object.keys(m.bases).find((k) => k.startsWith('tower:') && m.bases[k].holder)!;
+    const b = m.bases[key];
+    b.assault = b.holder === 'alliance' ? 'horde' : 'alliance';
+    b.left = 150_000;
+    ga.game.touch('bg');
+  });
+  await expect(map.locator('.avsub .bmbar').first()).toBeVisible();
+  await shoot(page, 'a2-burning', tall);
+
+  // A click on a row: the gold ring on the strip, « Ordre : … », the dashed line; again, it cancels.
+  await map.locator('.avrow').nth(3).click();
+  await expect(map.locator('.avrow.ord')).toHaveCount(1);
+  await expect(map.locator('.bml1')).toContainText(/Ordre : (attaquer|défendre) /);
+  await expect(map.locator('svg.bmord line')).toHaveCount(1);
+  await page.mouse.move(5, 5);
+  await shoot(page, 'a3-order', tall);
+  await map.locator('[data-bgmap-cancel]').click();
+  await expect(map.locator('.avrow.ord')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -76,3 +76,23 @@
 #wBg .bmflag .bmbar{position:absolute;left:-30px;top:-6px}
 #wBg .bmflag .bmtime{position:absolute;left:-30px;width:60px;top:3px;text-align:center;font-size:11px;line-height:12px;text-shadow:0 1px 2px #000,0 0 3px #000}
 #wBg.carry .bml2{color:#9a9a9a}
+/* Alterac Valley's tall window (#236): 400 × 520, the strip fixed on the left, the list scrolling on the right. Rules under #wBg.av only. */
+#wBg.av{height:520px;display:flex;flex-direction:column}
+#wBg.av .bmav{display:flex;gap:4px;margin-top:2px;height:440px;flex:none}
+#wBg.av .bmav .bmbox{margin:0;flex:none}
+#wBg.av .bmside{flex:1;min-width:0;display:flex;flex-direction:column}
+#wBg.av .bml1,#wBg.av .bml2{margin:0 2px;flex:none}
+#wBg.av .bmlist{flex:1;min-height:0;overflow-y:auto;margin-top:3px;padding-right:2px}
+#wBg.av .avrow{padding:2px 4px;margin-bottom:2px;background:rgba(255,255,255,.05);cursor:pointer;font-size:12px;line-height:14px;color:#e8e8e8}
+#wBg.av .avrow:hover{background:rgba(255,255,255,.1)}
+#wBg.av .avrow.ord{background:rgba(255,209,0,.14);outline:1px solid #ffd100}
+#wBg.av .avh{display:flex;gap:4px;white-space:nowrap}
+#wBg.av .avmk{flex:none;min-width:34px;color:#ffd100;font-variant-numeric:tabular-nums}
+#wBg.av .avnm{flex:1;min-width:0;overflow:hidden}
+#wBg.av .avn{flex:none;font-variant-numeric:tabular-nums}
+#wBg.av .avsub{padding-left:38px;font-size:11px;line-height:13px;color:#c8c8c8;display:flex;align-items:center;gap:4px}
+#wBg.av .avsub.dim{color:#8a8a8a}
+#wBg.av .avsub .bmbar{width:40px}
+#wBg.av .avic .bmem{width:18px;height:18px;left:-9px;top:-9px}
+#wBg.av .bmbase.avic.ord .bmem{border-radius:50%;box-shadow:0 0 0 2px #ffd100}
+#wBg.av .bmfoot{flex:none}
