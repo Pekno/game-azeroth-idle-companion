@@ -33,6 +33,10 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   // click must not land in that frame either.
   const speed = await page.evaluate(() => (window as any).__ga.UI.speed as number);
   await setSpeed(page, 0);
+  // The map last drawn may be a few steps old (the « Trajet » line is priced from where the hero stands, and nothing redraws it while he walks):
+  // one redraw on the frozen state first, then the node is taken.
+  await page.evaluate(() => (window as any).__ga.game.touch('tracker'));
+  await page.waitForTimeout(300);
   await page.evaluate(() => ((window as any).__mapBox = document.querySelector('#wMap [data-act="autoTravel"]')));
   await page.evaluate(() => { for (let i = 0; i < 20; i++) (window as any).__ga.game.touch('tracker', 'inventory', 'hud'); });
   await page.waitForTimeout(300);

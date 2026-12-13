@@ -4,7 +4,7 @@ import type { Game } from '../../src/sim/game.ts';
 import { flightMarksOf, planQuest, type RouteLeg, type ZoneTask } from '../../src/sim/zone.ts';
 import { travelLines } from '../../src/ui/offline-travel.ts';
 import { byWhere, whereOf, whereText } from '../../src/ui/quest-where.ts';
-import { fareText, stageTime, stagesOfLegs, tripView } from '../../src/ui/route-text.ts';
+import { fareText, stageTime, stagesOfLegs, tripView, wayText } from '../../src/ui/route-text.ts';
 import { game } from './helpers/content.ts';
 
 vi.mock('../../src/assets/index.ts', () => {
@@ -120,5 +120,15 @@ describe('the offline summary’s travel', () => {
   it('says nothing for an absence with no travel', () => {
     expect(travelLines(null)).toEqual([]);
     expect(travelLines({ n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] })).toEqual([]);
+  });
+});
+
+describe('the way of a trip in one line', () => {
+  const trip = (hearth: boolean, stages: string[]) => ({ to: 'The Barrens', ms: 0, fare: 0, broke: false, hearth, stages });
+  it('says a walk once when the trip starts on foot, and keeps the hearth and the later walks', () => {
+    expect(wayText(trip(false, ['à pied']))).toBe('à pied');
+    expect(wayText(trip(false, ['à pied', 'vol', 'à pied']))).toBe('à pied → vol → à pied');
+    expect(wayText(trip(false, ['vol']))).toBe('à pied → vol');
+    expect(wayText(trip(true, ['à pied', 'quai', 'bateau', 'à pied']))).toBe('foyer → à pied → quai → bateau → à pied');
   });
 });
