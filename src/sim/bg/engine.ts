@@ -17,15 +17,14 @@ const B = CONFIG.bg;
 
 /** A match of `def` under `rules` between two teams ([the hero's side, the other]; a match of two stranger teams is valid): the players wait at their starts. */
 export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed: number, teams: readonly [BgPlayer[], BgPlayer[]]): Match {
-  void g;
   const places = rules.places(def);
   const players = teams.flat().map((p) => ({ ...p }));
   for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100, kills: 0, deaths: 0, feats: rules.feats.map(() => 0) });
   const match: Match = {
-    def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {}, npcs: [], flags: null,
+    def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {}, npcs: [], av: null, flags: null,
     ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0, order: null, kills: {}, bonus: 0, repTicks: 0, honorPts: 0, honorKills: 0, near: { alliance: false, horde: false },
   };
-  rules.setup(match);
+  rules.setup(match, g);
   return match;
 }
 
