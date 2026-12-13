@@ -31,7 +31,7 @@ import {
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
-  BG_DJ_MIN, BG_FULL_MATCHES, BG_GUILDS, type BgGuildKind, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
+  AV_BOSS_SEATS, AV_FULL_SEEDS, AV_LEVEL, AV_LIGHT_SEEDS, BG_DJ_MIN, BG_FULL_MATCHES, BG_GUILDS, type BgGuildKind, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
 } from './lib.ts';
 import type { PlateauResult } from './lib.ts';
 import { aggregate, BAG_ROWS, BAGS_LEVEL, BAGS_STEPS, STEP_HEROES, type Raws } from './measures.ts';
@@ -2083,25 +2083,27 @@ export const BLOCKS: BlockDef[] = [
   },
   {
     id: 'bg',
-    title: 'Battlegrounds (Arathi Basin)',
+    title: 'Battlegrounds (Arathi Basin, Warsong Gulch, Alterac Valley)',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgGuildNeeds(c), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...wsgGuildNeeds(c), ...bgDjNeeds()] : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgGuildNeeds(c), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...wsgGuildNeeds(c), ...bgDjNeeds(), ...avNeeds(c, false)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1, true);
       renderBgGuilds(c, raws, out);
       renderWsg(c, raws, out, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1);
+      renderAv(c, raws, out, false);
     },
   },
   {
     id: 'bg-full',
     title: 'Battlegrounds (Arathi Basin), every bracket and class',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...wsgNeeds(c, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES)] : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...wsgNeeds(c, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...avNeeds(c, true)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES, false);
       renderWsg(c, raws, out, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES);
+      renderAv(c, raws, out, true);
     },
   },
 ];
@@ -2247,6 +2249,49 @@ function renderWsg(c: Ctx, raws: Raws, out: Out, levels: readonly number[], clas
         out.metric(`${p}.repH`, `Battleground reputation an hour (${label})`, r.repH, { unit: 'rep/h', col: 'rep/h' });
         out.metric(`${p}.cpuMs`, `CPU ms a Warsong match (${label})`, r.cpuMs, { unit: 'ms', col: 'CPU ms', noisy: true });
       });
+    });
+  }
+}
+
+/** Alterac Valley's units: the hero (the default class) at 60 on each side, one match a seed; the full block adds `av.bossSeats` 10 / 15 / 20 on 8 seeds. */
+const avNeeds = (c: Ctx, full: boolean): string[] => {
+  const cls = c.content.hero.defaultClass;
+  const sides = ['alliance', 'horde'];
+  return full ? AV_BOSS_SEATS.flatMap((k) => sides.map((side) => `av:${cls}:1:${side}:seats${k}`)) : sides.map((side) => `av:${cls}:1:${side}`);
+};
+
+/**
+ * Alterac Valley's rows (#236): the hero at 60 on each side, a match a seed. Length (median, longest), the hero's and the Horde's win rates, honor, reputation
+ * and Marks an hour beside Arathi Basin's (the light block's level 60 row of the same class), the beaten general's marshals at his death, the attackers' wipes
+ * at a general (the fights begun at one beyond the one that killed him), and the CPU a game second and of a calendar night against `calendar.awayBarMs`.
+ */
+function renderAv(c: Ctx, raws: Raws, out: Out, full: boolean): void {
+  const cls = c.content.hero.defaultClass;
+  const arms = full ? AV_BOSS_SEATS.map((k) => ({ key: `seats${k}`, tag: `.seats${k}`, label: `, boss seats ${k}` })) : [{ key: '', tag: '', label: '' }];
+  out.line(`\nAlterac Valley: the ${cls} at ${AV_LEVEL} on each side, one match a seed, ${full ? AV_FULL_SEEDS : AV_LIGHT_SEEDS} seeds a row (no cap: a general's death ends it). A calendar night is ${CONFIG.calendar.windowMs / 3_600_000} h; its CPU is the match's per game second over that window, against the ${CONFIG.calendar.awayBarMs / 1000} s bar.`);
+  const arathi = full || !(BG_LIGHT_CLASSES as readonly string[]).includes(cls) ? null : aggregate<BgResult>(c, `bg:60:${cls}:1`, raws);
+  for (const arm of arms) {
+    out.group(`Alterac Valley${arm.label}`, () => {
+      for (const side of ['alliance', 'horde'] as const) {
+        const r = aggregate<BgResult>(c, `av:${cls}:1:${side}${arm.key ? `:${arm.key}` : ''}`, raws);
+        const cpuSec = avg(r.cpuPerSec);
+        const night = (cpuSec * CONFIG.calendar.windowMs) / 1000;
+        const p = `bg.av.${side}${arm.tag}`;
+        out.line(`  ${cls} ${side}${arm.label}: won ${pct(r.win)} (the Horde ${pct(r.hordeWin)}) of ${r.matches} · ${n(r.lengthMin)} min, longest ${n(r.lengthMax)} · ${n(avg(r.honorH))} honor/h, ${n(avg(r.repH))} rep/h, ${n(avg(r.marksH))} marks/h${arathi ? ` (Arathi Basin: ${n(avg(arathi.honorH))}, ${n(avg(arathi.repH))}, ${n(avg(arathi.marksH))})` : ''} · marshals at the general's death ${n(avg(r.marshals))} · wipes at a general ${n(avg(r.wipes))} · ${n(cpuSec)} ms of CPU a game second, a ${CONFIG.calendar.windowMs / 3_600_000} h night ${n(night / 1000)} s (the bar: ${CONFIG.calendar.awayBarMs / 1000} s)`);
+        out.row(otherRef(p, `Alterac Valley, ${side}${arm.label}`), () => {
+          out.metric(`${p}.win`, `Alterac Valley matches won (${side} hero${arm.label})`, r.win, { unit: '%', col: 'won' });
+          out.metric(`${p}.hordeWin`, `Alterac Valley matches the Horde won (${side} hero${arm.label})`, r.hordeWin, { unit: '%', col: 'Horde won' });
+          out.metric(`${p}.lengthMin`, `Length of an Alterac Valley match, median (${side} hero${arm.label})`, r.lengthMin, { unit: 'min', col: 'min' });
+          out.metric(`${p}.lengthMax`, `Length of an Alterac Valley match, longest (${side} hero${arm.label})`, r.lengthMax, { unit: 'min', col: 'longest' });
+          out.metric(`${p}.honorH`, `Honor an hour, queue and road included (Alterac Valley, ${side} hero${arm.label})`, r.honorH, { unit: 'honor/h', col: 'honor/h' });
+          out.metric(`${p}.repH`, `Battleground reputation an hour (Alterac Valley, ${side} hero${arm.label})`, r.repH, { unit: 'rep/h', col: 'rep/h' });
+          out.metric(`${p}.marksH`, `Marks of Honor an hour (Alterac Valley, ${side} hero${arm.label})`, r.marksH, { unit: 'marks/h', col: 'marks/h' });
+          out.metric(`${p}.marshals`, `The beaten general's marshals alive at his death (${side} hero${arm.label})`, r.marshals, { col: 'marshals' });
+          out.metric(`${p}.wipes`, `Fights begun at a general beyond the one that killed him (${side} hero${arm.label})`, r.wipes, { col: 'wipes' });
+          out.metric(`${p}.cpuPerSec`, `CPU ms a game second of an Alterac Valley match (${side} hero${arm.label})`, r.cpuPerSec, { unit: 'ms', col: 'CPU ms/s', noisy: true });
+          out.metric(`${p}.nightCpuS`, `CPU seconds of a calendar night's Alterac Valley (${side} hero${arm.label}; the bar ${CONFIG.calendar.awayBarMs / 1000} s)`, night / 1000, { unit: 's', col: 'night CPU s', noisy: true });
+        });
+      }
     });
   }
 }

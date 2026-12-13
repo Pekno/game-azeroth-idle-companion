@@ -33,6 +33,7 @@ import { Rng } from '../../src/sim/rng.ts';
 import { repairBill } from '../../src/sim/forge.ts';
 import { safeSteps, soloPull } from '../../src/sim/road.ts';
 import { buildParty, enemyUnits, foeId } from '../../src/sim/combat-party.ts';
+import type { PvpSide } from '../../src/content/types.ts';
 import { rollTeams } from '../../src/sim/bg/roster.ts';
 import { creatureUnitOf, fightCost, newFight, ttk as estimateTtk, type CombatRecord, type Fight, type RecordKind, type Unit } from '../../src/sim/combat/index.ts';
 import { repRank } from '../../src/sim/rep.ts';
@@ -4052,6 +4053,12 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
 /** The battlegrounds the blocks play (the ones with rules, sim/bg/rules.ts): Arathi Basin's, the block's default, and Warsong Gulch's. */
 export const BG_ID = 'bg:3';
 export const WSG_ID = 'bg:2';
+/** Alterac Valley (#236): the rows' battleground, its level (the bracket's top), seeds a row (light, full) and the seat limits the full block compares. */
+export const AV_ID = 'bg:1';
+export const AV_LEVEL = 60;
+export const AV_LIGHT_SEEDS = 2;
+export const AV_FULL_SEEDS = 8;
+export const AV_BOSS_SEATS = [10, 15, 20] as const;
 /** Warsong Gulch's rows: the brackets' middle levels (10-19 included), the light block's levels and the Maîtrise rows (the low and the high one, at 60). */
 export const WSG_LEVELS = [15, 25, 35, 45, 55, 60] as const;
 export const WSG_LIGHT_LEVELS = [15, 60] as const;
@@ -4100,6 +4107,10 @@ export interface BgMatchRaw {
   renown: number;
   /** CPU ms the match's ticks cost. */
   cpuMs: number;
+  /** Alterac Valley (0 elsewhere): the Horde won it, the beaten side's marshals alive at its general's death, the fights begun at a general beyond the one that killed him (a side's wipes). */
+  hordeWon: boolean;
+  marshals: number;
+  wipes: number;
 }
 
 export interface BgSeed {
@@ -4150,10 +4161,10 @@ function bgRoadZone(c: Ctx, level: number): ZoneDef {
  * One seed: a hero of `cls` at `level`, in the green doll the pvp block builds, plays with the pilot `{ bg }` until `n` matches ended; what each
  * match was from the events and the match; then 20 game minutes of the same hero's road (no queue) for the CPU to compare with.
  */
-export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number, guild?: BgGuildKind): BgSeed {
+export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number, bgId = BG_ID, pvpMastery?: number, guild?: BgGuildKind, race?: string): BgSeed {
   const zone = bgRoadZone(c, level);
   const make = (seed: number): Game => {
-    const base = { ...heroSave(c, cls, raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
+    const base = { ...heroSave(c, cls, race ?? raceFor(c, cls), zone.id), level, xp: 0, outingSteps: 30, equipment: JSON.parse(JSON.stringify(pvpDoll(c, cls, level))) as Player['equipment'] };
     const g = heroGame({ seed, content: c.content, save: base });
     g.settings.invitePolicy = 'none';
     g.player.autoEquip = false;
@@ -4180,6 +4191,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   let heroSide = '';
   let captures = 0;
   let returns = 0;
+  let generals = 0;
   let captureHonor = 0;
   let me: { state: string } | undefined;
   let t = 0;
@@ -4199,6 +4211,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
         deaths = 0;
         captures = 0;
         returns = 0;
+        generals = 0;
         heroSide = g.match.hero;
         k0 = statOf(g, 'honorKills');
       }
@@ -4214,6 +4227,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
         captures++;
         captureHonor += killHonor(g.player.level, g.player.level, 0, 1) * CONFIG.bg.warsong.captureKills;
       }
+      if (e.type === 'bgGeneral') generals++;
       if (e.type === 'bgFlagReturned' && e.flag === heroSide) returns++;
       if (e.type === 'bgEnd') {
         matches.push({
@@ -4230,6 +4244,9 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
           draw: !e.quit && e.score[0] === e.score[1] && !e.won,
           renown: g.player.guild.renown - rn,
           cpuMs: cpu,
+          hordeWon: heroSide === 'horde' ? e.won : !e.won,
+          marshals: e.view.av ? e.view.av.sides[e.won ? otherSide2(heroSide) : (heroSide as PvpSide)].marshals : 0,
+          wipes: Math.max(0, generals - 1),
         });
         rn = g.player.guild.renown;
         me = undefined;
@@ -4251,6 +4268,8 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   const roadCpuMs = performance.now() - r0;
   return { matches, hours, honorH, captureHonorH, marksH, repH, renownH, roadCpuMs };
 }
+
+const otherSide2 = (s: string): PvpSide => (s === 'alliance' ? 'horde' : 'alliance');
 
 const median = (xs: number[]): number => {
   const v = [...xs].sort((a, b) => a - b);
@@ -4290,6 +4309,11 @@ export function bgAgg(raws: BgSeed[]) {
     fightShare: per((m) => m.fightShare),
     margin: per((m) => m.margin),
     cpuMs: per((m) => m.cpuMs),
+    hordeWin: avg(per((m) => Number(m.hordeWon))),
+    lengthMax: Math.max(0, ...lengths),
+    marshals: per((m) => m.marshals),
+    wipes: per((m) => m.wipes),
+    cpuPerSec: per((m) => (m.lengthMin > 0 ? m.cpuMs / (m.lengthMin * 60) : 0)),
     stalemates: sum(per((m) => m.stalemates)),
     roadCpuMs: raws.map((r) => r.roadCpuMs),
   };
@@ -4322,3 +4346,16 @@ export function bgSwapSeed(c: Ctx, size: number, level: number, s: number): BgSw
 export const bgSwapAgg = (raws: BgSwapSeed[]) => ({ share: sum(raws.map((r) => r.wins)) / Math.max(1, sum(raws.map((r) => r.games))), timeouts: sum(raws.map((r) => r.timeouts)) });
 export type BgSwapResult = ReturnType<typeof bgSwapAgg>;
 
+
+/** Alterac Valley's seed: `bgSeed` on `bg:1`, the hero of the Horde when asked (its first race that plays the class), `av.bossSeats` set for the seed and put back. */
+export function avSeed(c: Ctx, cls: ClassId, n: number, s: number, o: { horde?: boolean; bossSeats?: number } = {}): BgSeed {
+  const race = o.horde ? (racesOfSide(c.content, 'horde').find((r) => canPlay(c.content, r.id, cls))?.id ?? raceFor(c, cls)) : undefined;
+  const V = CONFIG.bg.av as { bossSeats: number };
+  const old = V.bossSeats;
+  if (o.bossSeats !== undefined) V.bossSeats = o.bossSeats;
+  try {
+    return bgSeed(c, AV_LEVEL, cls, n, s, AV_ID, undefined, undefined, race);
+  } finally {
+    V.bossSeats = old;
+  }
+}
