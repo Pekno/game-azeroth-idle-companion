@@ -72,6 +72,26 @@ export interface BgNpc {
   tower?: string;
 }
 
+/** One of Alterac Valley's objectives: a tower (or bunker) to burn or a graveyard to take; its clock is `Match.bases[id]` (the same `BgBase` as Arathi Basin's bases). */
+export interface AvObjective {
+  /** `tower:<event id>` or `gy:<graveyard id>`: the key of `Match.bases`. */
+  id: string;
+  kind: 'tower' | 'graveyard';
+  /** The place it stands at. */
+  place: string;
+  name: string;
+}
+
+/** Alterac Valley's own state in a match (`Match.av`; null in the other battlegrounds). */
+export interface AvState {
+  /** Every objective, in the road's order (at a place, the towers before the graveyards). */
+  objectives: AvObjective[];
+  /** The towers burnt to the ground, by objective id: gone for good, with their guards and marshal. */
+  destroyed: Record<string, boolean>;
+  /** The number of the fight a general is in (`BgFight.no`) once `bgGeneral` was emitted for it; null while he is not fought. */
+  generalFight: Record<PvpSide, number | null>;
+}
+
 /**
  * What the screen draws of the hero's fight (the living seated units only): rebuilt, with a new `key`, each time a unit is seated or falls,
  * so the screen's choreography starts over.
@@ -156,6 +176,8 @@ export interface Match {
   bases: Record<string, BgBase>;
   /** The creatures standing on the map (empty for a battleground with none: Arathi Basin, Warsong Gulch). */
   npcs: BgNpc[];
+  /** Alterac Valley's objectives (the rules' `setup` sets them); null for the other battlegrounds. */
+  av: AvState | null;
   /** Ms accumulated towards the next score tick, by side (the rules' own clock). */
   ticks: Record<PvpSide, number>;
   /** Each side's flag (the rules' `setup` sets them); null for a battleground with none. */
@@ -209,7 +231,7 @@ export interface BgRules {
   /** Whether the rules put `p` first: seated before the hero and the healers, even past `fight.max`, and gone for first by both sides (`Unit.prey`). */
   first?(match: Match, p: BgPlayer): boolean;
   /** Sets the bases and the score of a new match. */
-  setup(match: Match): void;
+  setup(match: Match, g: Game): void;
   /** Advances the rules by `dt` ms of the map (the bases, the score). */
   step(g: Game, match: Match, dt: number): void;
   /** The place `p` should go to, by the game's sense of the objective. */

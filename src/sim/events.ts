@@ -97,12 +97,16 @@ export type SimEvent =
   | { type: 'bgDeclined'; bg: string; expired: boolean }
   /** The gates opened: the match is on. */
   | { type: 'bgGates'; bg: string }
-  /** A side began to assault a base (`place`: its id), for `side`. */
-  | { type: 'bgAssault'; bg: string; place: string; side: PvpSide }
+  /** A side began to assault a base (`place`: its id; in Alterac Valley the objective's id and `name`), for `side`. */
+  | { type: 'bgAssault'; bg: string; place: string; side: PvpSide; name?: string }
   /** A base is held by `side`. */
-  | { type: 'bgTaken'; bg: string; place: string; side: PvpSide }
+  | { type: 'bgTaken'; bg: string; place: string; side: PvpSide; name?: string }
   /** A base under assault was held again by its holder. */
-  | { type: 'bgDefended'; bg: string; place: string; side: PvpSide }
+  | { type: 'bgDefended'; bg: string; place: string; side: PvpSide; name?: string }
+  /** An Alterac Valley tower (`tower`: its objective id, `name`) of `side` burnt to the ground. */
+  | { type: 'bgTower'; bg: string; tower: string; name: string; side: PvpSide; state: 'destroyed' }
+  /** The fight against `side`'s general began. */
+  | { type: 'bgGeneral'; bg: string; side: PvpSide }
   /** A player of the match fell (`me`: the hero). */
   | { type: 'bgDeath'; bg: string; name: string; me: boolean }
   /** An NPC of the map fell (a guard, a captain, a marshal, a general of `side`). */
