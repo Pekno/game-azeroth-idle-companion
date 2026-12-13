@@ -3919,6 +3919,8 @@ export interface CalendarNight {
   signups: { first: number; second: number; secondPlanned: number; bg: number };
   /** One absent battleground night played by `catchUp` (a `bg` event alone in its week): the matches, the guild members seated a match, the honor an hour of its window, the CPU of the catch-up. */
   bgNight: { matches: number; seats: number; honorH: number; cpuMs: number };
+  /** One raid night alone in its week, played away by `catchUp` and present (the hero launches it): the bosses down and the wipes of each, the CPU of the catch-up. */
+  raidNight: { cpuMs: number; bossesAway: number; bossesLive: number; wipesAway: number; wipesLive: number };
 }
 
 /**
@@ -4007,10 +4009,38 @@ export function calendarNight(c: Ctx, s: number): CalendarNight {
   const cpuMs = performance.now() - t0;
   const res = rep.nights[0]?.result;
   const matches = res?.matches ?? 0;
+  // A raid night alone in its week, away: the hero 5 min before the hour, the window and its overrun, the catch-up played to its end.
+  const ga = make();
+  if (!planEvent(ga, { kind: 'raid', raidId: raid.id }, wed, 0, false)) throw new Error('the calendar block could not plan its raid night');
+  const sinceR = wed - bgLead;
+  ga.dispatch({ type: 'clock', now: sinceR });
+  const r0 = performance.now();
+  const runR = beginCatchUp(ga, K.windowMs + 10 * 60_000, { since: sinceR, dungeonShare: 0 });
+  if (!runR) throw new Error('the calendar block could not start its raid absence');
+  while (!playCatchUp(runR, 60_000));
+  const repR = endCatchUp(runR);
+  const raidCpuMs = performance.now() - r0;
+  const away = repR.nights.find((n) => n.kind === 'raid')?.result?.raid;
+  // The same night present: the clock at the hour, the raid launched by hand, the pilot of the raid block played to the hero's return (at most 8 game hours).
+  const gl = make();
+  if (!planEvent(gl, { kind: 'raid', raidId: raid.id }, wed, 0, false)) throw new Error('the calendar block could not plan its raid night');
+  gl.dispatch({ type: 'clock', now: wed });
+  const weekId = gl.player.calendar.events[0]!.weekId;
+  gl.dispatch({ type: 'startRaid', raidId: raid.id, weekId });
+  const liveRun = gl.run;
+  const live = liveRun?.raid;
+  if (!liveRun || !live) throw new Error('the calendar block could not start its present raid night');
+  const pilot: PilotOptions = { raid: { id: raid.id, weekMs: c.raidWeekMs }, rolls: 'fair' };
+  for (let t = 0; gl.run && t < 8 * 3_600_000; t += CONFIG.tickMs) {
+    simulate(gl, CONFIG.tickMs, pilot);
+    if (t % 1000 === 0) { gl.takeEvents(); gl.takeChanges(); }
+  }
+  const wipesLive = liveRun.wipes;
   return {
     unplanned: a, planned: b, second: cc,
     signups: { first: signFirst, second: signCount(g2, e2), secondPlanned, bg: signBg },
     bgNight: { matches, seats: seen.size ? seats / seen.size : 0, honorH: res ? res.honor / (K.windowMs / 3_600_000) : 0, cpuMs },
+    raidNight: { cpuMs: raidCpuMs, bossesAway: away?.down ?? 0, bossesLive: live.down.length, wipesAway: away?.wipes ?? 0, wipesLive },
   };
 }
 
