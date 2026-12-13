@@ -78,8 +78,7 @@ export function bgGuildText(g: Game): string {
   }
   const guild = g.player.guild;
   if (!guild.founded) return '';
-  const max = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => b.maxPlayers - 1));
-  const n = Math.min(guildCandidates(g).length, max);
+  const n = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => Math.min(guildCandidates(g, b).length, b.maxPlayers - 1)));
   if (n === 0) return `Aucun membre de « ${guild.name} » en ligne dans ta tranche.`;
   return `${n} membre${n > 1 ? 's' : ''} de « ${guild.name} » en ligne dans ta tranche ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
 }

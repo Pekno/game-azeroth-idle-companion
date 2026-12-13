@@ -413,7 +413,6 @@ test('Alterac Valley: « Niveau 51 requis » at level 50, the finder’s row', a
 });
 
 
-// Needs BG_SCENE['bg:1'] (render/bg-scene.ts, the next step): until then the frame throws in an Alterac Valley match.
 test('Alterac Valley at level 60: the tall window in the preparation, a tower burning, an order', async ({ page }) => {
   test.setTimeout(900_000);
   const errors = watchErrors(page);
