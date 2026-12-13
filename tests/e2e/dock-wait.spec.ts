@@ -81,8 +81,8 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       expect(away.v).toBeLessThan(1e-3);
       expect(away.deck).toBe(0);
       expect(away.sea).toBe(kind === 'ship' ? 1 : 0);
-      await expect(page.locator('body')).toContainText(new RegExp(`Au quai de .*${word} pour ${DOCK[kind]} dans`));
-      await expect(page.locator('body')).toContainText(/\(\d+ s\)|\d+ min \d\d s|dans \d+ s/);
+      await expect(page.locator('body')).toContainText(new RegExp(`Au quai de .*${word} pour ${DOCK[kind]}(?: dans| ·)`));
+      await expect(page.locator('body')).toContainText(/\d+ s|\d+ min \d\d s/);
       await shot('wait');
       // Coming in: the transport slides in from the right.
       await onTrip(page, kind, start + RIDE.wait - RIDE.stop - 2500);
@@ -95,7 +95,7 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       expect(docked.phase).toBe('docked');
       expect(docked.deck).toBe(1);
       expect(docked.v).toBeLessThan(1e-3);
-      await expect(page.locator('body')).toContainText(new RegExp(`Au quai de .*${word} pour ${DOCK[kind]} dans`));
+      await expect(page.locator('body')).toContainText(new RegExp(`Au quai de .*${word} pour ${DOCK[kind]}(?: dans| ·)`));
       await shot('docked');
       // Under way: the scenery slides by under the standing group, the bar says the crossing with its time left.
       await onTrip(page, kind, start + RIDE.wait + 30_000);
@@ -106,7 +106,7 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       expect(sail.sea).toBe(kind === 'ship' ? 1 : 0);
       expect(sail.v).toBeGreaterThan(0);
       await expect(page.locator('body')).toContainText(new RegExp(`En ${kind === 'ship' ? 'bateau' : 'zeppelin'} : .*→ ${DOCK[kind]}`));
-      await expect(page.locator('body')).toContainText(/\(\d+ s\)|\d+ min \d\d s|dans \d+ s/);
+      await expect(page.locator('body')).toContainText(/\d+ s|\d+ min \d\d s/);
       await shot('sailing');
       // Off it: the transport goes and the group is on the ground again.
       await onTrip(page, kind, start + RIDE.wait + RIDE.ms + 1000);

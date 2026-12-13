@@ -3,7 +3,7 @@ import { watchErrors, boot, awaySave, inZone, SHOTS } from './playthrough/fixtur
 
 test('a damage over time keeps its mark on the monster while it lasts', async ({ page }) => {
   const errors = watchErrors(page);
-  await boot(page, { 'groupe-aleatoire-v4': { ...awaySave(0), name: 'Sombrefeu', cls: 'Démoniste', level: 14, xp: 0.2, zone: 'zone:12' } });
+  await boot(page, { 'groupe-aleatoire-v4': { ...awaySave(0), name: 'Sombrefeu', cls: 'Démoniste', level: 14, xp: 0.2, zone: 'zone:12', settings: { ...awaySave(0).settings, autoTravel: false } } });
   await inZone(page);
   await page.evaluate(() => {
     const w = window as any;

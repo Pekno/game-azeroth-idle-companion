@@ -29,7 +29,8 @@ test('one tab plays the save: a second tab takes it over, the first stops', asyn
     const g = (window as any).__ga.game;
     if (g.zone.shop) g.dispatch({ type: 'closeShop' });
     return g.player.zone === 'zone:40' && !g.zone.travel;
-  }), { timeout: 30_000 }).toBe(true);
+  }), { timeout: 120_000 }).toBe(true);
+  // (The route to Westfall is real now (#339): minutes of game time, so the wait is long.)
   // (Its save is written on the change flag: wait for the stored zone rather than for a while.)
   await expect.poll(() => savedHero(second).then((h) => h?.zone), { timeout: 15_000, intervals: [100] }).toBe('zone:40');
   await second.reload();

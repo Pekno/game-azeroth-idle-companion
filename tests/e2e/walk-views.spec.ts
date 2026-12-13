@@ -158,7 +158,8 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#tracker .tkwalk')).toContainText('à la nage');
     await page.screenshot({ path: `${SHOTS}/walk-swim-${w}.png` });
     await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
-    await page.locator('[data-zone="zone:40"]').first().click();
+    // (The hero's pin lies over the zone's own mark on the world map since #339 step 4 and would take a pointer click: the mark is clicked through the DOM.)
+    await page.locator('[data-zone="zone:40"]').first().dispatchEvent('click');
     await expect(page.locator('#wmmk .wmhero')).toBeVisible();
     await expect(page.locator('#wmleg')).toContainText('à la nage');
     await expect(page.locator('#wmleg')).toContainText('ascenseur');

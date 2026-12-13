@@ -82,12 +82,15 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await page.waitForTimeout(150);
   await expect(page.locator('#plates')).toContainText(/Maîtr(e|esse) des coursiers du vent/);
   await expect(page.locator('#plates')).toContainText('Zéphyrin');
-  await expect(page.locator('#tracker')).toContainText('Au maître de vol, direction The Barrens');
+  // (The tracker lists the route's legs since #339: the title, then the leg under way, « Au maître de vol ».)
+  await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Au maître de vol');
   await page.screenshot({ path: `${SHOTS}/02-flight-town.png` });
   // Halfway through the flight (travelMs on foot): the wyvern over the destination's map, on the trail.
   await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + hop.at + hop.ms / 2);
   await page.waitForTimeout(150);
-  await expect(page.locator('#tracker')).toContainText('En vol vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+  await expect(page.locator('#tracker')).toContainText('Vol : Orgrimmar, Durotar');
   await page.screenshot({ path: `${SHOTS}/02-flight-map.png` });
   // The group over the map: the hero alone, then with one and four mates, at the screens of 1152 and 1512 wide.
   const viewport = page.viewportSize();

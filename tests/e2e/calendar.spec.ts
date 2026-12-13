@@ -12,7 +12,7 @@ const SHOTS = 'test-results/screens';
 const MC = 'raid:409';
 const HOUR = 3_600_000;
 
-const raiderSave = () => ({ v: 4, name: 'Raideuse', race: 'humain', gender: 'f', cls: 'Guerrier', level: 60, xp: 0, zone: 'zone:12', role: 'tank', settings: { autoTravel: true }, savedAt: Date.now() });
+const raiderSave = () => ({ v: 4, name: 'Raideuse', race: 'humain', gender: 'f', cls: 'Guerrier', level: 60, xp: 0, zone: 'zone:12', role: 'tank', settings: { autoTravel: false }, savedAt: Date.now() });
 
 async function enter(page: Page): Promise<void> {
   await page.addInitScript((save) => {

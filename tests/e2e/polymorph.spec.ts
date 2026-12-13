@@ -12,7 +12,7 @@ const SHOTS = 'test-results/screens';
 
 test.use({ deviceScaleFactor: 2 });
 
-const save = { v: 4, name: 'Moutonneur', race: 'humain', gender: 'm', cls: 'Mage', level: 16, xp: 0, zone: 'zone:12', settings: { autoTravel: true, invitePolicy: 'all' }, savedAt: Date.now() };
+const save = { v: 4, name: 'Moutonneur', race: 'humain', gender: 'm', cls: 'Mage', level: 16, xp: 0, zone: 'zone:12', settings: { autoTravel: false, invitePolicy: 'all' }, savedAt: Date.now() };
 
 test('a Polymorphed monster is drawn as a sheep that wanders side to side while the pack fights on', async ({ page }) => {
   test.setTimeout(240_000);
