@@ -44,7 +44,7 @@ The universe is Classic's, only (the owner, 2026-10-24: « This game IS ONLY for
 | Role | fastest XP, gold, materials | blue gear, targeted loot | epics, prestige |
 | Group | the hero alone, encounters, a companion | 5 (finder and guild) | 40 (the guild's roster) |
 | Limit | none | unlocked by level, replayable | weekly lockout |
-| Offline | full yield | reduced | never |
+| Offline | full yield | reduced | never (a planned raid night is played, #235) |
 
 **Built.**
 Zones, 25 dungeons and 7 raids come from the CMaNGOS import; the weekly lockout, the raid doors and the offline rules are in (`docs/sim/dungeons.md`, `docs/sim/endgame.md`, `docs/sim/offline.md`).
@@ -54,7 +54,7 @@ Three rules hold the tiers together:
    Dungeons give XP, but less per hour than zones; at 60 the zones become gold, materials and reputation farming.
    Built, with Classic's real XP since v121 (the dungeon pays the monsters killed).
 2. **Raids live only.**
-   Built: never in absence, one attempt a week.
+   Built: one attempt a week; never in absence, except a raid night planned on the calendar, which the simulation plays alone with a report (issue #235, the owner, 2026-12-04).
 3. **Parallel activities.**
    The main group runs a dungeon while the other available members level in zone (« expeditions »).
    **Partly**: guild members already play on their own in sessions, level, gear up and run dungeons among themselves (`docs/sim/guild.md`), but the player does not send them on expeditions.

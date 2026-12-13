@@ -80,3 +80,4 @@ Part of the dashboard's docs (docs/dashboard.md).
   It writes a `sandbox` snapshot with one block, `sandbox`, through the same runner and protocol.
 
   - **`calendar`, battleground night rows (#245)**: `calendar.signups.bg` (players), and the `Battleground night` row: `calendar.bgNight.matches`, `.seats` (guild members a match on the hero's team), `.honorH` (honor an hour) and `.cpuMs` (the catch-up's CPU, noisy).
+  - **`calendar`, the `Raid night` row (#235)**: `calendar.raidNight.cpuMs` (noisy, the `awayBarMs` bar), `.bossesAway`, `.bossesLive`, `.wipesAway`, `.wipesLive`.

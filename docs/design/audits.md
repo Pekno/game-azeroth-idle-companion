@@ -57,7 +57,7 @@ The audits' own measurements were taken on old code; the current numbers are in 
 - **Raid wipes (23 Oct. question)**: 2.3 a week before the first clear against 1–2 aimed. **Superseded** by the v81–v94 combat and the later numbers (0.28 a week for a full guild at Molten Core in the v124 ref).
 - **Drakkisath blocks Blackwing Lair and Onyxia (v114)**: new in the audit's update. **Kept** (10 Nov.): a regular guild gets there, not random groups (issue #12, closed).
 - **The collections pace**: a zone's collection in ≈ 1.5 h at 60 (≈ 11.6 h in the v124 ref), the long goal being the 38 zones. **Decided** (11 Nov.): other players sometimes kill a rare before the hero comes (issue #31).
-- **Offline dungeons (23 Oct. question; R4)**: **fixed** in v113 (25 % of the absence, real runs, never a raid). Its side effects are **decided** (10 Nov.): offline gold as online, the share of dungeons by the player's own habit (issue #11).
+- **Offline dungeons (23 Oct. question; R4)**: **fixed** in v113 (25 % of the absence, real runs, never a raid; a planned raid night is the exception since #235). Its side effects are **decided** (10 Nov.): offline gold as online, the share of dungeons by the player's own habit (issue #11).
 - **The 40-man raid screen and automatic composition**: **decided** (11 Nov.), Classic's rosters (issue #21).
 
 ## Session, absence and the return
@@ -85,7 +85,7 @@ Each of these was corrected in the notes at the time; they matter because they w
 | R1 « À faire maintenant » | v111 (9 Nov.) | Built; a goal in Town enters by the hearthstone and opens the right tab; no balance effect |
 | R2 nodes that follow the profession | v112 (9 Nov.) | Built differently, at the owner's request: the zone's real node share for everyone, one more draw per 15 gatherable nodes for a gatherer |
 | R3 favors to the emissary | v110 (8–9 Nov.) | Built larger: 53 material turn-ins, keep-for-faction off by default, death values, six crafts, buffs, enchants, the Naxxramas door |
-| R4 dungeons while away | v113 (9 Nov.) | Built as proposed: 25 % of the time, real runs, the player's roll rules, an option on by default, never a raid |
+| R4 dungeons while away | v113 (9 Nov.) | Built as proposed: 25 % of the time, real runs, the player's roll rules, an option on by default, never a raid (but a planned raid night, #235) |
 | R5 the raids' doors | v114 (10 Nov.) | Built: the audit's reading of quest 7848 was corrected (only the Molten Core windows); Molten Core opens on Ambassador Flamelash, Onyxia on each side's real bosses, Blackwing Lair on Drakkisath |
 
 ## The audit's questions to the owner (section 7)
