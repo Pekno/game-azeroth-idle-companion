@@ -36,7 +36,7 @@ import { gameWeek, raidChoose, setLootRule, startRaid } from './raid.ts';
 import { buyTabard, wearTabard } from './reputation.ts';
 import { bgOrder } from './bg/hero.ts';
 import { stopNight } from './bg/night.ts';
-import { raidNightTry } from './raid-night.ts';
+import { raidLeaveAwayTry, raidNightTry } from './raid-night.ts';
 import { bgAccept, bgForfeit, bgLeave, bgQueue, bgQuit } from './bg/queue.ts';
 import { backToZone, giveUp, recruitMate } from './run.ts';
 import { DOLL_SLOTS, INVITE_POLICIES, SLOTS, type SlotKey, RECRUIT_POLICIES, ROLL_POLICIES, type InvitePolicy, type LootPolicy, type LootRule, type RecruitPolicy, type RollChoice, type RollPolicy, type Role, type MealKind, type PotionKind, type SupplyKind } from './types.ts';
@@ -280,6 +280,7 @@ export type Command =
    */
   | { type: 'startRaid'; raidId: string; weekId: string }
   | { type: 'raidNight' }
+  | { type: 'raidLeaveAway' }
   /** The guild calendar (sim/calendar.ts): `at` the event's instant (ms), `tz` the local offset (minutes) the UI read for that date. */
   | { type: 'planEvent'; kind: 'raid' | 'bg'; raidId?: string; bg?: string; at: number; tz: number; repeat: boolean }
   | { type: 'cancelEvent'; id: number }
@@ -475,6 +476,7 @@ export function applyCommand(g: Game, c: Command): unknown {
     case 'setTotem': return TOTEM_ELEMENTS.includes(c.element) ? setTotem(g, c.element, typeof c.line === 'string' ? c.line : null) : false;
     case 'startRaid': return startRaid(g, c.raidId, c.weekId);
     case 'raidNight': return raidNightTry(g);
+    case 'raidLeaveAway': return raidLeaveAwayTry(g);
     case 'planEvent':
       if (!Number.isSafeInteger(c.at) || !Number.isSafeInteger(c.tz) || Math.abs(c.tz) > 900) return false;
       if (c.kind === 'raid' && typeof c.raidId === 'string') return planEvent(g, { kind: 'raid', raidId: c.raidId }, c.at, c.tz, !!c.repeat);

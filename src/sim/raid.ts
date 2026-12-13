@@ -23,6 +23,7 @@ import { LOOT_RULES, ROLES } from './types.ts';
 import { buildCount, buildVariant, mateTalents, talentIdByName, variantHolding } from './talents.ts';
 import { townErrands } from './zone.ts';
 import { repairBill } from './forge.ts';
+import { noteRaidNight } from './raid-night.ts';
 import { settleLoot } from './loot-window.ts';
 import { recordRaidFirst } from './rivals.ts';
 
@@ -431,6 +432,7 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
     g.say(`[Raid] ${node.name ?? 'Le boss'} : +${P} DKP pour tous les membres présents (tu en as ${g.player.dkp}).`, 'guild', 'guild');
     aimItems(g);
   }
+  noteRaidNight(g);
   g.touch('save', 'guild');
 }
 
@@ -451,7 +453,7 @@ function endWeek(g: Game, why: 'clear' | 'tries'): void {
 }
 
 /** A member of the raid still in their seat (one who walked out, a tryharder, left it empty for the night). */
-function seatTaken(g: Game, name: string): boolean {
+export function seatTaken(g: Game, name: string): boolean {
   const r = g.run!;
   return ![...r.mates, ...r.raid!.others].some((m) => m.name === name && m.gone);
 }
@@ -466,6 +468,7 @@ export function raidStop(g: Game): void {
   g.say(`Le raid s’arrête là pour cette semaine : ${r.att} wipes sur ${r.fight?.node.name ?? 'ce boss'}. ${r.raid!.down.length}/${foughtBosses(r.raid!.def)} boss vaincus.`, 'red');
   r.mode = 'done';
   r.t = 0;
+  noteRaidNight(g, 'wipes');
   g.touch('hud', 'tracker');
 }
 
@@ -476,6 +479,7 @@ export function raidClear(g: Game): void {
   stat(g, 'raidsDone');
   changeRenown(g, CONFIG.guild.renown.raidClear, 'raid terminé', 'pve');
   g.say(`${rr.def.name} est nettoyé pour cette semaine (${rr.down.length}/${foughtBosses(rr.def)} boss) !`, 'gold');
+  noteRaidNight(g, 'cleared');
 }
 
 /* ---------- loot: DKP or the master looter ---------- */
@@ -610,7 +614,10 @@ export function raidRollStep(g: Game, roll: Roll, dt: number): void {
   roll.t += dt;
   if (roll.done) return;
   if (g.settings.rollPolicy !== 'manual' && roll.t > L.autoRollMs) settle(g, roll, policyTake(g, roll.item, rl), 'auto');
-  else if (roll.t >= roll.dur) settle(g, roll, rl.rule === 'master' && !rl.to, 'time');
+  else if (roll.t >= roll.dur) {
+    if (rl.can) g.run!.raid!.lapsed++;
+    settle(g, roll, rl.rule === 'master' && !rl.to, 'time');
+  }
 }
 
 /** The hero takes it. */
