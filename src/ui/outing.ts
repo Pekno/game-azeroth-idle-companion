@@ -19,6 +19,7 @@ import {
 } from '../sim/zone.ts';
 import { $, artImg, cap, CON_COLOR, esc, imWhole, NODE_PIN, objOf, pvpIcon, TONE, wholeSide } from './kit.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
+import { fareText, stageTime, tripView, type TripView } from './route-text.ts';
 import { distanceText, HOLDS_WHY, holdsText } from './town.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import type { App } from './types.ts';
@@ -226,6 +227,10 @@ function tipFor(app: App, e: Event): void {
   const hover = (html: string, el: Element) => {
     placeTip(html, el);
   };
+  if ($('trip').classList.contains('routed')) {
+    const v = tripView(g);
+    return v ? hover(routeTip(v), $('trip')) : undefined;
+  }
   const stepEl = t?.closest<HTMLElement>('[data-i]');
   hoverStep = stepEl ? Number(stepEl.dataset.i) : null;
   if (stepEl) return hover(stepTip(g, hoverStep!), stepEl);
@@ -249,6 +254,7 @@ function build(app: App, T: HTMLElement): NonNullable<typeof parts> {
     `<div class="thead"><span class="tcap"></span><span class="tctl">${stretchBtn(-Z.outing.step)}${stretchBtn(Z.outing.step)}` +
     // No data-act: its click reaches the gear branch (windows.ts), which toggles the Aventure window.
     `<button class="tgear" aria-label="Régler ta sortie (Aventure, A)">${im('roadGear', 16)}</button></span></div>` +
+    `<div class="troute"></div>` +
     `<div class="troad"><i class="trl"></i><i class="trf"></i><span class="tinn">${inn}</span><div class="trail"></div><span class="tinn">${inn}</span>` +
     `<span class="tok"><img class="tarrow" src="${arrow.url}" width="${arrow.width * ARROW}" height="${arrow.height * ARROW}" alt=""></span>` +
     // The fog over the steps past the horizon (render/road-fog.ts), at half scale; sized to the trail on each rebuild.
@@ -490,19 +496,90 @@ function marks(app: App, k: number, trip: boolean, fighting: boolean, W: number)
   return { dots, pins: all, stretches };
 }
 
+/** The route bar's last drawing (stage states, the stage's progress in %, the seconds left): rewritten only when it changes. */
+let routeSig = '';
+
+/** The trip's tooltip: its stages with their marks and times, the time left, the fare. */
+function routeTip(v: TripView): string {
+  const mark = (s: TripView['stages'][number], i: number): string => (s.state === 'done' ? '✓' : i === v.now ? '▶' : '·');
+  const color = (s: TripView['stages'][number], i: number): string => (s.state === 'done' ? TONE.green : i === v.now ? TONE.gold : TONE.dim);
+  const fare = fareText(v);
+  return (
+    head(`Voyage vers ${v.to} · encore ${stageTime(v.left)}`) +
+    v.stages.map((s, i) => line(`${mark(s, i)} ${esc(s.text)} (${stageTime(s.ms)})`, color(s, i))).join('') +
+    (fare ? line(esc(fare)) : '') +
+    (v.broke ? line('Faute d’or, le groupe fait la route à pied et en bateau.', TONE.red) : '') +
+    line('Le voyage ne se change plus une fois commencé.', TONE.dim)
+  );
+}
+
+/**
+ * The bar during a trip to another zone (issue #339, step 4): the road is swapped for the trip as the group will play it, a segment a stage (the walk home or the hearthstone, the flight
+ * master, each stretch of the route, the arrival) as long as it takes, the stage under way filling with its progress, the ones behind dimmed; the caption says the stage under way and its time
+ * left. The whole list, the fare and the flight masters it teaches are on the tracker and in the bar's tooltip.
+ */
+function renderRoute(app: App, T: HTMLElement, v: TripView): void {
+  const g = app.game;
+  T.hidden = false;
+  parts ??= build(app, T);
+  T.classList.add('routed');
+  key = '';
+  shownTrack = null;
+  fogX = null;
+  const s = v.stages[v.now];
+  const p = s.ms > 0 ? Math.max(0, Math.min(1, (g.zone.t - s.from) / s.ms)) : 1;
+  const leftS = Math.ceil(Math.max(0, s.from + s.ms - g.zone.t) / 1000);
+  const sig = `${v.stages.map((x) => x.state).join('')}|${Math.round(p * 100)}|${leftS}|${v.left > 0 ? Math.ceil(v.left / 1000) : 0}`;
+  if (sig === routeSig) return;
+  routeSig = sig;
+  const R = T.querySelector<HTMLElement>('.troute')!;
+  const fly = imWhole('townFlight', 12);
+  R.innerHTML = v.stages
+    .map((x, i) => {
+      const now = i === v.now;
+      const left = Math.max(0, Math.ceil((now ? x.from + x.ms - g.zone.t : x.ms) / 1000));
+      const time = x.state === 'done' ? '✓' : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      return `<i class="trs ${x.state} ${x.kind}${now ? ' now' : ''}" style="flex:${Math.max(1, x.ms)} 1 0;${now ? `--p:${Math.round(p * 100)}%` : ''}"><b>${x.kind === 'fly' ? fly : ''}${esc(x.label)}</b><u>${time}</u></i>`;
+    })
+    .join('');
+  parts.caption.innerHTML = `<b class="tn">▶</b> ${esc(s.text)} <span class="tcm">· ${stageTime(Math.max(0, s.from + s.ms - g.zone.t))}</span>`;
+  parts.caption.classList.remove('timed');
+  countEl = null;
+  walkEl = null;
+  const label = `Voyage vers ${v.to}. ${s.text}.`;
+  barLabel = label;
+  T.setAttribute('aria-valuetext', label);
+  T.removeAttribute('aria-valuenow');
+  T.removeAttribute('aria-valuemax');
+}
+
 /** `time`: real ms (the frame's timestamp), for the fog's drift and the easing of its edge. */
 export function renderOuting(app: App, time: number): void {
   const g = app.game;
   const z = g.zone;
   const T = $('trip');
+  const route = g.mode === 'zone' && z.phase === 'travel' ? tripView(g) : null;
+  if (route) {
+    renderRoute(app, T, route);
+    return;
+  }
   if (g.mode !== 'zone' || z.phase === 'travel') {
     // The bar's own tooltip goes with it, once: hidden every frame, any other tooltip (the bag's, a roll's) would never show.
     if (!T.hidden && T.matches(':hover')) hideTip();
     T.hidden = true;
+    T.classList.remove('routed');
+    routeSig = '';
     key = '';
     fogX = null;
     hoverStep = null;
     return;
+  }
+  // Back from a trip: the road is drawn again (its signature forgets the one it had).
+  if (T.classList.contains('routed')) {
+    T.classList.remove('routed');
+    routeSig = '';
+    key = '';
+    shownTrack = null;
   }
   const N = z.track.length;
   const trip = z.phase === 'inn' ? innLegOf(g) : null;
@@ -669,6 +746,7 @@ onLifeEnd(() => {
   fogW = 0;
   hoverStep = null;
   barLabel = '';
+  routeSig = '';
   spots = { innL: 0, steps: [], innR: 0 };
   stretchMem.track = null;
   stretchMem.k = -1;

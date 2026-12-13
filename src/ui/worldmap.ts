@@ -4,19 +4,19 @@ import { isEliteRank, type ZoneDef } from '../content/types.ts';
 import { zoneById } from '../content/index.ts';
 import { zoomFrom } from '../fx/anim.ts';
 import { drawWorldMap, drawZoneMap, zoneAt, zoneCenters } from '../render/world-map.ts';
-import { bindMapMarks } from './map-marks.ts';
+import { bindMapMarks, zoneFlights } from './map-marks.ts';
 import { gearDamageVs } from '../sim/items.ts';
 import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
 import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
 import { factionOfZone, factionPoints, ofName, reputationRank } from '../sim/reputation.ts';
-import { durationText } from '../sim/text.ts';
+import { durationText, money } from '../sim/text.ts';
 import { territory, territoryLabel, type Territory } from '../sim/pvp.ts';
 import { travelLegOf, zoneProgress } from '../sim/zone.ts';
 import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './frame.ts';
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { routeState } from './route-text.ts';
+import { routeState, stageTime, tripSummary, wayText } from './route-text.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -221,11 +221,30 @@ function zoneDetail(app: App): string {
     gearLine(app, sel) +
     `<div class="mzi">Quêtes faites : ${done}/${all}${raresLine(app, sel)}</div>` +
     factionLine(app, sel) +
+    flightsLine(app, sel) +
     // Where the hero is going and what stands round it, live (ui/map-marks.ts legendHTML): only on the hero's own zone.
     (sel.id === g.player.zone ? '<div class="mzleg" id="wmleg"></div>' : '') +
     `<div class="mzs">Monstres : ${mobNames(normal, 6)}${special.length ? ` · Élites : ${mobNames(special, 4)}` : ''}</div>${autoTravelBox(app)}</div>` +
     `<div class="row mza">${action}</div></div>`
   );
+}
+
+/**
+ * The picked zone's flight masters (issue #339 step 4): how many the hero has learned (« 1/2 découverts », the winged boot in colour or greyed as on the zoomed map) and, for a zone he is not in,
+ * the trip as the sim prices it from where he stands (« Trajet : 9 min · foyer → vol → bateau · 18 pa »). A zone with no flight master of his side says so.
+ */
+function flightsLine(app: App, z: ZoneDef): string {
+  const g = app.game;
+  const nodes = zoneFlights(app, z);
+  const known = nodes.filter((n) => n.known).length;
+  const names = nodes.map((n) => `<span class="mzfm ${n.known ? 'known' : 'unknown'}">${esc(n.title)}</span>`).join(', ');
+  const fm = nodes.length
+    ? `<div class="mzi mzfl">${imWhole('townFlight', 12)} Maîtres de vol : <b style="color:${known === nodes.length ? 'var(--gold)' : 'inherit'}">${known}/${nodes.length}</b> découvert${known > 1 ? 's' : ''} · ${names}</div>`
+    : '<div class="mzi mzfl">Pas de maître de vol de ton camp dans cette zone.</div>';
+  if (z.id === g.player.zone || g.mode !== 'zone') return fm;
+  const t = tripSummary(g, z);
+  const way = t ? `Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${money(t.fare)}` : ''}${t.broke ? ' · faute d’or' : ''}` : 'Trajet : aucun chemin connu';
+  return `${fm}<div class="mzi mztr">${esc(way)}</div>`;
 }
 
 const HOVER_HINT = 'Survole une zone, clique pour voir sa carte.';

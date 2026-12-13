@@ -7,6 +7,7 @@ import { nodeTitle, stepTip } from '../../src/ui/outing.ts';
 import { trackedQuests, questsHTML, TRACKED_MAX } from '../../src/ui/quest-tracker.ts';
 import { questListing } from '../../src/ui/quests.ts';
 import { CONTENT, game } from './helpers/content.ts';
+import type { Spot } from '../../src/content/types.ts';
 
 // The pictures are drawn on canvases the node run has none of: every picture is named by its id, the layout is what is checked.
 vi.mock('../../src/assets/index.ts', () => {
@@ -31,11 +32,18 @@ function taken(g: Game, n: number): ZoneTask[] {
   return g.zone.log;
 }
 
+/** Moves where a quest's steps stand (every goal and the hand-in) to a zone: the quest is listed where it was, its next step is worked there (issue #339 step 4). */
+function awayTo(t: ZoneTask, zone: string): void {
+  const spot: Spot = [100, 100, 10, 1];
+  const def = t.plan.def;
+  t.plan = { ...t.plan, def: { ...def, goals: (def.goals ?? []).map((goal) => ({ ...goal, at: [{ zone, at: [spot] }] })), at: { ...def.at, ender: [{ zone, at: [spot] }] } } as typeof def };
+}
+
 describe('the tracker’s quests', () => {
   it('lists the quest worked first, then the zone’s in the log’s order, then the other zones’, five at most', () => {
     const g = hero();
     const log = taken(g, 8);
-    log[5].zone = 'zone:17';
+    awayTo(log[5], 'zone:17');
     g.zone.task = log[3];
     const { shown, more } = trackedQuests(g);
     expect(shown).toHaveLength(TRACKED_MAX);
@@ -59,7 +67,7 @@ describe('the tracker’s quests', () => {
     const log = taken(g, 5);
     g.zone.task = log[1];
     log[0].done = true;
-    log[2].zone = 'zone:17';
+    awayTo(log[2], 'zone:17');
     const html = questsHTML(g);
     expect(html.match(/class="tkq cur"/g)).toHaveLength(1);
     expect(html).toContain('Objectif atteint : à rendre');
@@ -93,8 +101,8 @@ describe('the quest log window’s lists', () => {
   it('groups the log by zone, the hero’s zone first, in the order taken, with the log’s size', () => {
     const g = hero();
     const log = taken(g, 6);
-    log[1].zone = 'zone:17';
-    log[4].zone = 'zone:17';
+    awayTo(log[1], 'zone:17');
+    awayTo(log[4], 'zone:17');
     const ls = questListing(g);
     expect(ls.zones.map((b) => b.zone.id)).toEqual([ZONE, 'zone:17']);
     expect(ls.zones[0].rows.map((r) => r.name)).toEqual([0, 2, 3, 5].map((i) => log[i].plan.name));
@@ -113,7 +121,7 @@ describe('the quest log window’s lists', () => {
   it('puts the hero’s zone first even with nothing of it in the log', () => {
     const g = hero();
     const log = taken(g, 2);
-    for (const t of log) t.zone = 'zone:17';
+    for (const t of log) awayTo(t, 'zone:17');
     expect(questListing(g).zones.map((b) => b.zone.id)).toEqual([ZONE, 'zone:17']);
     expect(questListing(g).zones[0].rows).toEqual([]);
   });
