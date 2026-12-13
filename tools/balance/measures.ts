@@ -13,7 +13,7 @@ import { simulateWith, type SimResult } from '../dungeon-routes/simulate.ts';
 import {
   CLASS_LENGTHS, DJ_LEVEL, GEAR_LENGTHS, OFFSPEC_ARMS,
   bossAgg, bossSeed, classGearHero, CLIMB_CAP_H, climbAgg, climbSeed, dungeonAgg, dungeonSeed, gearHero, guildFarmAgg, guildFarmSeed, guildGearAgg, guildGearSeed, makeDoll, mealHero, RAID_SKILLED, RAID_NOOB, SKILLED_GUILD, memo, offSpecAgg, offSpecSeed, offlineAgg, offlineFresh, offlineGuild, offlineRunSeed, offlineSeed, offlineSeriesSeed,
-  combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, honorAgg, honorSeed, bgAgg, bgSeed, BG_GUILDS, type BgGuildKind, bgSwapAgg, bgSwapSeed, BG_SEEDS, BG_SWAP_SEEDS, WSG_ID, HONOR_ARMS, HONOR_SEEDS, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
+  combatCell, craftSolo, GATHER_CLIMB, raidCraftOpts, repFarmAgg, repFarmSeed, REP_FARM_ARMS, RAID_CRAFT_ARMS, pvpEvenAgg, pvpEvenSeed, pvpGankerAgg, pvpGankerSeed, honorAgg, honorSeed, bgAgg, bgSeed, BG_GUILDS, type BgGuildKind, bgSwapAgg, bgSwapSeed, BG_SEEDS, BG_DJ_MIN, BG_SWAP_SEEDS, WSG_ID, HONOR_ARMS, HONOR_SEEDS, raceFor, raidSeed, raresAgg, raresSeed, PROF_ROWS, profAgg, profSeed, repAgg, repSeed, restockFor, plateauAgg, plateauSeed, setAgg, setSeed, traitRank, veteranSave, veteranGreen, zoneAgg, zoneAtAgg, zoneAtSeed, zoneSeed, sandboxAgg, sandboxSeed,
   calendarNight, type RaidCraftArm, type RepFarmSeed, type BossFight, type ClimbSeed, type Ctx, type GuildFarmSeed, type GuildGearSeed, type PlateauSeed, type BgSeed, type BgSwapSeed, type PvpEvenSeed, type PvpGankerSeed, type HonorArm, type HonorSeed, type DungeonHero, type DungeonRun, type DungeonSeed, type OfflineSeed, type OffSpecSeed, type RaresSeed, type RepSeed, type SetSeed, type TraitRank, type ProfSeed, type ZoneAtSeed, type ZoneRun, type ZoneSeed,
 } from './lib.ts';
 
@@ -325,6 +325,13 @@ function build(c: Ctx, id: string): Resolved {
     // The battleground block: a hero's matches (bg:<level>:<class>:<matches>, a seed a unit) and the side-swap check (bgswap:<size>:<level>).
     case 'bg':
       return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s, undefined, undefined, a[3] as never), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
+    // A bg guild's random dungeons at 60 (bgdj:<level>:<kind>), BG_DJ_MIN game minutes a seed, the finder's pick, queue and road included.
+    case 'bgdj': {
+      const gk = a[1] as BgGuildKind;
+      if (!(gk in BG_GUILDS)) throw new Error(`unknown bg dungeon unit ${id}`);
+      const level = Number(a[0]);
+      return perSeed(c, (s) => dungeonSeed(c, { level, doll: 'green' }, 'fair', { minutes: BG_DJ_MIN, recruit: false, guild: false, setup: 'bgGuild', guildKind: gk, each: 'keepOnline' }, s), (raws) => dungeonAgg(raws as DungeonSeed[], 'fair', BG_DJ_MIN), BG_SEEDS);
+    }
     // Warsong Gulch's rows: wsg:<level>:<class>:<matches>[:m<pvp Maîtrise>|:<kind>], the same seed on the other battleground.
     case 'wsg': {
       if (a[3] && !a[3].startsWith('m') && !(a[3] in BG_GUILDS)) throw new Error(`unknown Warsong unit ${id}`);
@@ -406,4 +413,4 @@ function sandboxMeasure(c: Ctx): Resolved {
 }
 
 /** Every measure id a Ctx's blocks could need is built on demand; this lists the kinds, for the guard test. */
-export const MEASURE_KINDS = ['zone', 'dj', 'traits', 'calendar', 'set', 'plateau', 'rep', 'rares', 'zoneAt', 'climb', 'raid', 'offline', 'offrun', 'offseries', 'guildGear', 'guildFarm', 'offspec', 'prof', 'combat', 'build', 'pvp', 'honor', 'bg', 'bgswap', 'bosses', 'routes', 'repfarm', 'craftsolo', 'craftraid', 'sandbox'] as const;
+export const MEASURE_KINDS = ['zone', 'dj', 'traits', 'calendar', 'set', 'plateau', 'rep', 'rares', 'zoneAt', 'climb', 'raid', 'offline', 'offrun', 'offseries', 'guildGear', 'guildFarm', 'offspec', 'prof', 'combat', 'build', 'pvp', 'honor', 'bg', 'bgdj', 'bgswap', 'bosses', 'routes', 'repfarm', 'craftsolo', 'craftraid', 'sandbox'] as const;
