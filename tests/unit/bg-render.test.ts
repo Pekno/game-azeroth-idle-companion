@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, bgFightIn } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, bgFightIn, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
 import { shownEnemy } from '../../src/render/zone-scene.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -38,6 +38,8 @@ describe('the backdrop of a match', () => {
     }
     expect(Object.keys(BG_SCENE)).toContain('bg:3');
     expect(BG_SCENE['bg:2']).toBe('zone:331');
+    expect(BG_SCENE['bg:1']).toBe('zone:36');
+    expect(CONTENT.zones.find((z) => z.id === BG_SCENE['bg:1'])!.name).toBe('Alterac Mountains');
   });
 });
 
@@ -84,4 +86,34 @@ describe('the target frame of a match', () => {
     expect(k).not.toBeNull();
     expect(F.pvp[k!].name).toBeTruthy();
   });
+});
+
+describe('the enemy NPCs of the hero’s fight (Alterac Valley)', () => {
+  it('are asked by their creature’s display id and take the places after the enemy players in the choreography', () => {
+    const g = new Game({ seed: 21, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: true });
+    g.dispatch({ type: 'bgQueue', bg: 'bg:1' });
+    for (let i = 0; i < 6 * 60 && g.mode !== 'bg'; i++) {
+      g.advance(1000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    expect(g.mode).toBe('bg');
+    const c = new Choreo();
+    let seen = 0;
+    for (let i = 0; i < 20000 && g.match && !seen; i++) {
+      g.advance(500);
+      const h = bgHero(g);
+      if (!h?.scene || !h.fight) continue;
+      const npcs = bgNpcFoes(g, h.fight, h.scene);
+      if (!npcs.length) continue;
+      seen = npcs.length;
+      const { fin } = bgFightIn(g, h.fight, h.scene, c);
+      for (const n of npcs) {
+        const creature = CONTENT.creatures[h.scene.npcs.get(n.id)!.npc];
+        expect(n.spec.display).toBe(creature.display);
+        expect(fin.foeUnits.get(n.id)).toBeGreaterThanOrEqual(h.scene.pvp.length);
+      }
+      expect(fin.foes.length).toBe(h.scene.pvp.length + npcs.length);
+    }
+    expect(seen).toBeGreaterThan(0);
+  }, 300000);
 });

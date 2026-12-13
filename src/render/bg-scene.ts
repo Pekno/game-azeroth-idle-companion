@@ -1,4 +1,5 @@
-import { classColor, zoneById } from '../content/index.ts';
+import { classColor, creatureOf, zoneById } from '../content/index.ts';
+import { pickLook } from '../content/displays.ts';
 import { achSparkle } from './ach-fx.ts';
 import { dingWhite } from './ding-fx.ts';
 import { nearDrawables, drawScene } from './scene.ts';
@@ -17,7 +18,7 @@ import { actFrame, drawActor, enemyFormOf, fightSpec, formOf, guildPlate, HIDDEN
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
 import { frameByDistance } from './clock.ts';
 import { Choreo, pvpMode, type FightIn, type Fighter } from './combat.ts';
-import { drawFoe, foeBox, foeHeight } from './monsters.ts';
+import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foePose, type FoeSpec } from './monsters.ts';
 import { H, W, type Ctx2D } from './pixel.ts';
 import { foeSpots } from './road-pack.ts';
 import { monsterClip } from './sheet.ts';
@@ -33,8 +34,8 @@ import { enemyLurks, FORM_POSE, foeShadow, formDeadFrame, formFrame, formTop, fr
  * with the colours drained. The map window (ui/bg-map.ts) is the match's other view: this scene is never the whole match.
  */
 
-/** The zone whose scene a battleground is drawn on (by the battleground's id): Arathi Basin sits in the Arathi Highlands, Warsong Gulch is drawn on Ashenvale (the gulch is Ashenvale's own). */
-export const BG_SCENE: Record<string, string> = { 'bg:2': 'zone:331', 'bg:3': 'zone:45' };
+/** The zone whose scene a battleground is drawn on (by the battleground's id): Arathi Basin sits in the Arathi Highlands, Warsong Gulch is drawn on Ashenvale (the gulch is Ashenvale's own), Alterac Valley on the Alterac Mountains. */
+export const BG_SCENE: Record<string, string> = { 'bg:1': 'zone:36', 'bg:2': 'zone:331', 'bg:3': 'zone:45' };
 
 const FLOOR = ARENA_FLOOR;
 /** The arena's feet for its five slots, the front one first (render/arena.ts). */
@@ -54,6 +55,18 @@ const pvpOf = (fight: BgFight, scene: BgScene): PvpFight => {
   if (!hit) fights.set(scene, (hit = { pvp: scene.pvp, foeIds: scene.foeIds, combat: fight.combat }));
   return hit;
 };
+
+/**
+ * The enemy NPCs of the hero's fight (the ones on the foes' side of the engine's fight, alive), in the order of the scene's units, with the
+ * look each wears. They stand after the enemy players in the choreography's foes; an NPC of the hero's own side is not drawn in this build.
+ */
+export function bgNpcFoes(game: Game, fight: BgFight, scene: BgScene): Array<{ id: string; spec: FoeSpec; name: string; kind: string }> {
+  const foes = new Set(fight.combat.foes.map((u) => u.id));
+  return [...scene.npcs].filter(([id]) => foes.has(id)).map(([id, n], k) => {
+    const c = creatureOf(game.content, n.npc);
+    return { id, spec: { display: c.display, look: pickLook(c, scene.pvp.length, k) }, name: n.name, kind: n.kind };
+  });
+}
 
 /** Each scene's first frame is read from the ring's end: the records before it were played by the scene it replaces. */
 const started = new WeakMap<object, number>();
@@ -98,7 +111,9 @@ export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo)
     return { mate: m, spec: fightSpec(game, m, close, m.pet ? undefined : m.role), home, feet, spells: [], hand: handOf(game, m) };
   });
   // The places of the enemies, a pack's, where `pvpFoes` draws them.
-  const places = foeSpots(ARENA_PACK_X - 10, { elite: false, mobs: scene.pvp.length });
+  const npcs = bgNpcFoes(game, fight, scene);
+  const ids = [...scene.foeIds, ...npcs.map((n) => n.id)];
+  const places = foeSpots(ARENA_PACK_X - 10, { elite: false, mobs: ids.length });
   const specs = pvpSpecs(game, pf);
   if (!started.has(scene.key)) started.set(scene.key, comb.seq);
   const from = c.follows(scene.key) ? c.seq : started.get(scene.key)!;
@@ -113,9 +128,9 @@ export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo)
     records: recordsSince(comb, from),
     seq: comb.seq,
     units: scene.units,
-    totems: fightTotems(fight.combat, scene.units, party, new Map(scene.foeIds.map((id, i) => [id, places[i]] as const))).spots,
+    totems: fightTotems(fight.combat, scene.units, party, new Map(ids.map((id, i) => [id, places[i]] as const))).spots,
     lurks: (i) => enemyLurks(pf, i),
-    foeUnits: new Map(scene.foeIds.map((id, i) => [id, i] as const)),
+    foeUnits: new Map(ids.map((id, i) => [id, i] as const)),
     hp: (id) => {
       const u = fight.combat.units.get(id);
       return u ? { hp: u.alive ? u.hp : 0, max: u.stats.hpMax } : null;
@@ -131,6 +146,8 @@ export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo)
     big: false,
     reach: PVP_REACH,
     height: (i) => {
+      const npc = npcs[i - scene.pvp.length];
+      if (npc) return foeHeight(npc.spec);
       const e = scene.pvp[i];
       const form = e ? enemyFormOf(game, e) : null;
       if (form) return foeHeight(form);
@@ -157,6 +174,35 @@ function roadOf(match: object, time: number, walking: boolean): number {
   if (walking && time > r.at) r.px += (time - r.at) * ROAD_SPEED;
   r.at = time;
   return r.px;
+}
+
+/** The enemy NPCs, as the arena draws a monster: they strike, flash when struck, fall, the one in front named for the target frame. */
+function drawNpcs(g: Ctx2D, game: Game, fight: BgFight, scene: BgScene, frame: NonNullable<ReturnType<Choreo['step']>>, now: number, list: Array<{ feet: number; draw: () => void }>, plates: ZoneView['plates']): void {
+  const npcs = bgNpcFoes(game, fight, scene);
+  const first = scene.pvp.length;
+  const front = npcs.findIndex((_, k) => frame.foes[first + k]?.alive);
+  npcs.forEach((n, k) => {
+    const i = first + k;
+    const fa = frame.foes[i];
+    if (!fa) return;
+    const spec = foeDress(n.spec, fa);
+    const alpha = fa.alive ? 1 : corpseAlpha(fa.since);
+    if (alpha <= 0) return;
+    const [pose, fr] = foePose(spec, fa, now, i);
+    const feet = fa.feet;
+    list.push({
+      feet,
+      draw: () => {
+        if (!foeBox(spec)) return;
+        g.globalAlpha = alpha;
+        shadow(g, fa.x + fa.dx, feet, foeShadow(spec));
+        const top = drawFoe(g, spec, pose, fr, fa.x + fa.dx, feet, { tint: fa.hit && fa.alive ? 'white' : 'none', right: fa.right })!;
+        g.globalAlpha = 1;
+        const big = n.kind === 'captain' || n.kind === 'general';
+        if (fa.alive && alpha > 0.6) plates.push({ key: `foe:${i}`, name: k === front ? n.name : '', col: '#ff6a5a', kind: 'foe', x: fa.x + fa.dx, y: Math.max(8, top), hp: fa.hp, elite: big, skull: big });
+      },
+    });
+  });
 }
 
 /** Draws the match's scene and fills `v.plates`, `v.impacts` and `v.presses` as the zone's and the arena's do. */
@@ -242,6 +288,7 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const T = fightTotems(h.fight.combat, fin.units, party);
     v.totems.sync(h.fight.combat, T.standing, T.spots, game.time, 0);
   }
+  if (h.scene && h.fight && fin && frame) drawNpcs(g, game, h.fight, h.scene, frame, now, list, v.plates);
   v.totems.step(game.time, 0);
   for (const p of v.totems.list) {
     const at = v.totems.place(p, 0, game.time);
