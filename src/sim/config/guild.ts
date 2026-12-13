@@ -99,16 +99,18 @@ export const guild = {
    */
   offline: { levelPerHour: 0.5 },
   /**
-   * The guild's renown (starting points): its points, `max` at most, from the dungeons run with `dungeonSeats` or more of its
-   * members (`dungeon` a run), the raid's bosses and clear, less for a raid given up (`gaveUp`), lost (`raidLost`) and for a member
+   * The guild's renown (starting points): its points, `max` at most, paid per titularised member present (the hero included, the trials
+   * not): `dungeonPer` each in a dungeon run with `dungeonSeats` or more of them, `raidBossPer` a raid boss and `raidClearPer` a raid cleared
+   * (no floor), `bgWinPer` each in a battleground won with `bgSeats` of them beside the hero. The sum is rounded once, after the kind factor
+   * below (guild.ts renownEvent). Less for a raid given up (`gaveUp`), lost (`raidLost`) and for a member
    * who leaves. `ranks`: the name of each, the points it begins at and the `mastery` of those who apply at it.
    * The guild's lean `s` (0 all JcE, 1 all JcJ; guild.ts guildLean) scales what it earns: a JcE gain (dungeon, raid) × min(1, 1 + `kind.floor` − s),
    * a JcJ gain (a battleground won, `bgWin`, with `bgSeats` titularised members on the team beside the hero) × min(1, `kind.floor` + s);
-   * `kind.words` are the cuts of « JcE / hybride / JcJ ». The owner's picks of 2026-12-04, invented, not Classic's.
+   * `kind.words` are the cuts of « JcE / hybride / JcJ ». The owner's picks of 2026-12-04 and 2026-12-13 (#367), invented, not Classic's.
    */
   renown: {
-    max: 5000, dungeon: 10, dungeonSeats: 4, raidBoss: 8, raidClear: 40, gaveUp: -3, raidLost: -10, memberLeft: -2,
-    bgWin: 10, bgSeats: 4, kind: { floor: 0.5, words: [1 / 3, 2 / 3] },
+    max: 5000, dungeonPer: 2.5, dungeonSeats: 4, raidBossPer: 0.4, raidClearPer: 2, gaveUp: -3, raidLost: -10, memberLeft: -2,
+    bgWinPer: 0.5, bgSeats: 4, kind: { floor: 0.5, words: [1 / 3, 2 / 3] },
     ranks: [
       { name: 'Inconnue', at: 0, mastery: 58 },
       { name: 'Connue', at: 100, mastery: 66 },

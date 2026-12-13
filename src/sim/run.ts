@@ -9,7 +9,7 @@ import { newMeter } from './combat/stats.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { blowHook, deathWear } from './forge.ts';
-import { addContact, changeRenown, disloyal, grayTop, joinGuild, joinK, knowMember, leaveChance, memberLeftRun, policyRecruits, quitGuild, recruitBlock, renownRefusal, runFailed, sharedXp, stays, xpSplit } from './guild.ts';
+import { addContact, changeRenown, disloyal, grayTop, guildSeats, renownEvent, joinGuild, joinK, knowMember, leaveChance, memberLeftRun, policyRecruits, quitGuild, recruitBlock, renownRefusal, runFailed, sharedXp, stays, xpSplit } from './guild.ts';
 import { cannibalizeHp, ghostSpeedK, restK } from './racial-world.ts';
 import { pointsAt } from './talents.ts';
 import { isCosmetic, makeItem, type ItemSource } from './items.ts';
@@ -435,8 +435,6 @@ function planIncidents(g: Game, r: Run): PlannedIncident[] {
   return out;
 }
 
-/** The seats the guild holds in a group: its titularised members (not the trials; the recruits of the guild-to-be count), and the hero (CONFIG.guild.renown.dungeonSeats). */
-const guildSeats = (g: Game, mates: readonly Mate[]): number => mates.filter((m) => !m.gone && (m.me || (m.guild && !g.member(m.name)?.trial))).length;
 
 /** Members still in the group. */
 export const active = (r: Run): Mate[] => r.mates.filter((m) => !m.gone);
@@ -1681,7 +1679,8 @@ export function finishRun(g: Game): void {
   const P = CONFIG.loot.prime;
   if (r.patience >= P.patience && !r.abuses) grantPrime(g);
   // The guild's renown: a dungeon finished with enough of its own seats.
-  if (guildSeats(g, r.mates) >= CONFIG.guild.renown.dungeonSeats) changeRenown(g, CONFIG.guild.renown.dungeon, 'donjon de guilde', 'pve');
+  const seated = guildSeats(g, raidMates(r));
+  if (seated >= CONFIG.guild.renown.dungeonSeats) renownEvent(g, CONFIG.guild.renown.dungeonPer, seated, 'donjon de guilde', 'pve');
   // « Recrutement »: the run's patience is settled, the summary is to come.
   policyRecruit(g);
   // Those who stay strangers are kept as contacts (guild.ts addContact), with the bosses killed while they were there.
