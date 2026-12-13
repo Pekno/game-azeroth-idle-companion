@@ -19,6 +19,8 @@ export interface PlacesConfig {
   clusterRadius: number;
   /** A goal never holds more clusters than this: past it the radius grows (x1.5) until it fits, `r` of each spot saying how wide it is. */
   maxClusters: number;
+  /** Node places nobody can walk to (config.json `positions.noWay`, #317): the matching cluster of the node is dropped; an entry that matches nothing is an error. */
+  noWay?: Array<{ zone: number; node: string; at: readonly [number, number]; tolerance?: number; why: string }>;
 }
 
 /** A spawn point as the build keeps it (build.ts `Spawn`): its possible entries, the map, the position and the importer's own zone label. */
@@ -191,6 +193,29 @@ export function clusterSpots(points: readonly Pt[], radius: number, maxClusters:
         })
         .sort((a, b) => b[3] - a[3] || a[0] - b[0] || a[1] - b[1]);
     }
+  }
+}
+
+/**
+ * The node places nobody can walk to (config.json `positions.noWay`, #317): the cluster of `node` in zone `zone` whose centre is within `tolerance` yards (default 2) of `at`
+ * is dropped, the other clusters are untouched. `used` collects the entries that dropped something.
+ */
+export function dropNoWay(spots: Spot[], zone: number, node: string, noWay: PlacesConfig['noWay'], used: Set<number>): Spot[] {
+  let out = spots;
+  for (const [i, w] of (noWay ?? []).entries()) {
+    if (w.zone !== zone || w.node !== node) continue;
+    const k = out.findIndex((s) => Math.hypot(s[0] - w.at[0], s[1] - w.at[1]) <= (w.tolerance ?? 2));
+    if (k < 0) continue;
+    out = out.filter((_, j) => j !== k);
+    used.add(i);
+  }
+  return out;
+}
+
+/** An entry of `noWay` that dropped nothing is an error: a stale list would say nothing. */
+export function assertNoWayUsed(noWay: PlacesConfig['noWay'], used: ReadonlySet<number>): void {
+  for (const [i, w] of (noWay ?? []).entries()) {
+    if (!used.has(i)) throw new Error(`config.positions.noWay[${i}]: ${w.node} in zone:${w.zone} has no place within ${w.tolerance ?? 2} yards of (${w.at.join(', ')}); the entry matches nothing`);
   }
 }
 
@@ -438,6 +463,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
   for (const z of zones) for (const k of ['inns', 'flights', 'vendors', 'graveyards'] as const) z.places![k].sort((a, b) => a.entry - b.entry || a.at[0] - b.at[0] || a.at[1] - b.at[1]);
 
   /* --- the resource nodes --- */
+  const dropped = new Set<number>();
   for (const z of zones) {
     const zid = Number(z.id.slice('zone:'.length));
     for (const n of z.nodes) {
@@ -446,11 +472,16 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       if (!entries) throw new Error(`places: node ${n.id} has no merged entries`);
       const g = grouped(entries, 'object').get(`z${zid}`);
       if (!g) continue;
-      n.at = cluster(g.pts);
+      const all = cluster(g.pts);
+      const spots = dropNoWay(all, zid, n.id, cfg.noWay, dropped);
+      report.spots -= all.length - spots.length;
+      if (!spots.length) continue;
+      n.at = spots;
       report.nodes.placed++;
       report.nodes.spots += n.at.length;
     }
   }
+  assertNoWayUsed(cfg.noWay, dropped);
 
   /* --- the zones' ordinary monsters: where each stands (the pulls of a zone's fights are drawn from the spots near the hero) --- */
   for (const z of zones) {

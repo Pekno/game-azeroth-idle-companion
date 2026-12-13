@@ -48,6 +48,9 @@ export interface Place {
 export interface HandLink {
   from: [number, number];
   to: [number, number];
+  /** The heights of the ends in yards, for a cell that holds two floors (a deck over its ground): the end is the node at that height. */
+  fromZ?: number;
+  toZ?: number;
   ms?: number;
   why: string;
 }
@@ -221,8 +224,8 @@ function buildOnce(id: string, t: Terrain, places: readonly Place[], lifts: read
   }
   for (const h of hand) {
     if (!h.why) throw new Error(`${id}: a link of links.json (${h.from} to ${h.to}) says nothing of why it is real`);
-    const a = nodeNear(h.from[0], h.from[1], 12);
-    const b = nodeNear(h.to[0], h.to[1], 12);
+    const a = nodeNear(h.from[0], h.from[1], 12, h.fromZ);
+    const b = nodeNear(h.to[0], h.to[1], 12, h.toZ);
     if (a === null || b === null) throw new Error(`${id}: a link of links.json (${h.from} to ${h.to}) has no passable cell within 50 yards of an end`);
     const [ax, ay] = centreOf(f, lv.cell[a]);
     const [bx, by] = centreOf(f, lv.cell[b]);

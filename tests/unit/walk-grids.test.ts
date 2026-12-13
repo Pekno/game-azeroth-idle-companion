@@ -422,13 +422,35 @@ describe('the places the data lets a walker reach (#317)', () => {
 
   it('the automatic links left are the places the data does not settle: a count pinned on purpose, each one a place for the owner (#317)', () => {
     const left = Object.keys(GRIDS).reduce((n, z) => n + autos(z), 0);
-    expect(left).toBe(5);
+    expect(left).toBe(2);
   });
 
-  it('Thousand Needles’ Roguefeather Den is walked to up its ramp from the canyon floor, with no automatic link but the iron butte’s: the one cell the average cut holds a chain of 43.7 degrees (#317)', () => {
+  it('the automatic links left are Azshara’s two: Winterspring’s Hederine places and Orgrimmar’s Ogunaro Wolfrunner, filed under Azshara until an import files them in their own zone (#317, 2026-12-13)', () => {
+    expect(autos('zone:16')).toBe(2);
+    for (const z of Object.keys(GRIDS)) if (z !== 'zone:16') expect(autos(z), z).toBe(0);
+  });
+
+  it('Wetlands’ Foggy MacKreel keeps an authored link from the Thandol Span’s north end, not an automatic one: a mounted jump in Classic, the ride the real distance (#317, 2026-12-13)', () => {
+    expect(autos('zone:11')).toBe(0);
+    const hand = GRIDS['zone:11'].links.filter((l) => l.kind === 'hand');
+    expect(hand).toHaveLength(1);
+    expect(hand[0].ms).toBeGreaterThan(15_000);
+    expect(hand[0].ms).toBeLessThan(25_000);
+  });
+
+  it('the two cliff nodes have no place in the world: Thousand Needles’ iron butte (-5622,-2317) and Badlands’ Purple Lotus (-6583,-3132), no automatic link left for them (#317, 2026-12-13)', () => {
+    expect(autos('zone:400')).toBe(0);
+    expect(autos('zone:3')).toBe(0);
+    for (const [zone, x, y] of [['zone:400', -5622, -2317], ['zone:3', -6583, -3132]] as const) {
+      const z = CONTENT.zones.find((q) => q.id === zone)!;
+      expect(zonePlaces(z).some((p) => p.kind === 'node' && Math.hypot(p.x - x, p.y - y) <= 2), zone).toBe(false);
+    }
+  });
+
+  it('Thousand Needles’ Roguefeather Den is walked to up its ramp from the canyon floor, with no automatic link at all: the one cell the average cut holds a chain of 43.7 degrees (#317)', () => {
     // The harpies stand in `md_warmcave_medium.wmo` (z 10 to 30), on a shelf the cave’s floors share with a ramp of ground that falls 28 yards in 62 to the canyon floor at (-5469, -1707); the client’s
     // own triangles join the ramp’s foot to the floor (the gentlest chain, 4 triangles, 43.7 degrees), the cell’s average (75) cut it. The cluster’s centres are on the plateau above.
-    expect(autos('zone:400')).toBe(1);
+    expect(autos('zone:400')).toBe(0);
     const z = CONTENT.zones.find((q) => q.id === 'zone:400')!;
     for (const f of z.places!.flights!) {
       for (const at of [[-5598, -1617], [-5514, -1607], [-5551, -1613]] as Pt[]) {
