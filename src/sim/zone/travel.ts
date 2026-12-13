@@ -244,14 +244,14 @@ export function travelStep(g: Game, dt: number): void {
   if (z.t >= M.end) travelEnd(g);
 }
 
-/** « Voyager quand la zone devient trop facile » (the world map). */
+/** « Voyager automatiquement vers la meilleure zone » (the world map). */
 export function setAutoTravel(g: Game, on: boolean): void {
   g.settings.autoTravel = on;
   g.touch('save', 'tracker');
 }
 
 /**
- * With « Voyager quand la zone devient trop facile », a hero over the zone's band or with no quest left open here, idle on
+ * With « Voyager automatiquement vers la meilleure zone », a hero over the zone's band or with no quest left open here, idle on
  * the road (between two steps, no trip asked, not on the way to a dungeon), sets off by themselves for the zone that suits them.
  */
 export function autoTravel(g: Game): void {
@@ -301,7 +301,7 @@ export function easierZone(g: Game): ZoneDef | null {
 const poorSaid = new WeakSet<Game>();
 
 /**
- * Without « Voyager quand la zone devient trop facile », a broke hero is told once, per spell of poverty, that an easier zone
+ * Without « Voyager automatiquement vers la meilleure zone », a broke hero is told once, per spell of poverty, that an easier zone
  * would help (with it, autoTravel sends them there). The spell ends when they are not broke any more.
  */
 export function poorLine(g: Game): void {

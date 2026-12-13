@@ -85,7 +85,7 @@ describe('planWork', () => {
     expect(JSON.stringify([g.player.zone, g.zone.log.length, g.time])).toBe(before);
   });
 
-  it('with « Voyager quand la zone devient trop facile » off, he never changes zone by himself', () => {
+  it('with « Voyager automatiquement vers la meilleure zone » off, he never changes zone by himself', () => {
     const g = hero(6, 'humain', 1);
     g.settings.autoTravel = false;
     const start = g.player.zone;

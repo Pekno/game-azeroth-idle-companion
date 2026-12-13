@@ -172,7 +172,7 @@ describe('where a hero is sent', () => {
     }
   });
 
-  it('with « Voyager quand la zone devient trop facile », a hero with no quest left in their zone sets off for one of their level that has some', () => {
+  it('with « Voyager automatiquement vers la meilleure zone », a hero with no quest left in their zone sets off for one of their level that has some', () => {
     const barrens = zone(17);
     const make = () => {
       const g = hero('orc', 'Guerrier', 'zone:17', 20);

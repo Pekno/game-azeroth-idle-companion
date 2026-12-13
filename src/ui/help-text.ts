@@ -198,7 +198,7 @@ function fight(c: Content): HelpSection {
       { head: '', body: `Exemple : le tank tombe mais le groupe gagne le combat. Son soigneur le relève à ${pct(Z.death.rezAt)} de vie. Sans soigneur, le groupe attend que le fantôme du tank ait couru jusqu’à son corps.` },
       {
         head: 'Les monstres gris',
-        body: 'Un monstre gris ne rapporte plus d’XP. Quand la zone devient trop facile, change de zone sur la carte du monde (M) avec « Voyager ici », ou laisse « Voyager quand la zone devient trop facile » (dans Aventure) le faire.',
+        body: 'Un monstre gris ne rapporte plus d’XP. Quand la zone devient trop facile, change de zone sur la carte du monde (M) avec « Voyager ici », ou laisse « Voyager automatiquement vers la meilleure zone » (dans Aventure) le faire.',
       },
       { head: '', body: `Exemple : au niveau ${EXAMPLE_LEVEL}, un monstre de niveau ${grayLevel(EXAMPLE_LEVEL)} ou moins est gris.` },
     ],

@@ -313,7 +313,7 @@ const GREY_MIN_MS = 60_000;
 
 /**
  * The line of a zone that was grey to the hero for part of the absence (#97, the owner 2026-11-13): its name, the time, almost no XP; with
- * auto-travel off, that it would have moved them on, and a button that switches it on (« Voyager quand la zone devient trop facile »).
+ * auto-travel off, that it would have moved them on, and a button that switches it on (« Voyager automatiquement vers la meilleure zone »).
  */
 function greyLine(app: App, r: OfflineReport): string {
   if (r.grey.ms < GREY_MIN_MS || !r.grey.zone) return '';

@@ -4,7 +4,7 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
-- World map: the zone's flight-master lines (« Maîtres de vol : n/m découverts », the masters' names) and the trip line (« Trajet : … ») move out of the zone detail to a caption strip under the map picture, so the zone list keeps its rows and the automatic-travel checkbox stays in view (2026-12-13, the owner, #356: « Ok for A on #356, do it »). Only option A is decided: the checkbox's label « Voyager quand la zone devient trop facile » and the flight masters' icon are still open on #356.
+- World map: the zone's flight-master lines (« Maîtres de vol : n/m découverts », the masters' names) and the trip line (« Trajet : … ») move out of the zone detail to a caption strip under the map picture, so the zone list keeps its rows and the automatic-travel checkbox stays in view (2026-12-13, the owner, #356: « Ok for A on #356, do it »). The checkbox's label is « Voyager automatiquement vers la meilleure zone » (it was « Voyager quand la zone devient trop facile », from the rule "leave a zone that turned grey"; the owner, 2026-12-13: « Yes change the label, do it »), and its tooltip says what the planner does since #339.
 - Creation screen: a class pick makes the hero strike a pose with one of the class's own fight effects on them, drawn at 3× like the sprite, rather than casting a spell at something (2026-12-06, the owner, #277: « more a pose with effect rather than casting a spell … arcane burst (needs to be scale x3 like the sprite) »).
   A race, gender or role pick keeps the pulse alone, and nothing plays when the screen opens (the Game Designer, autopilot, #277).
 

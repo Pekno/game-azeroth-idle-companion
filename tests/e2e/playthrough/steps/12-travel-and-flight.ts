@@ -23,7 +23,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   });
   await expect(map.locator('.mzrare')).toContainText(`Rares : ${rares}/${rares}, collection complète`);
   await expect(map.locator('.mzrare')).toHaveAttribute('title', new RegExp(`${lit(away)} \\(absent, de retour dans ≈ 1 h 30\\)`));
-  // « Voyager quand la zone devient trop facile »: on by default (#339, the owner, 2026-12-13), a saved option.
+  // « Voyager automatiquement vers la meilleure zone »: on by default (#339, the owner, 2026-12-13), a saved option.
   const autoTravel = map.locator('[data-act="autoTravel"]');
   await expect(autoTravel.locator('.cbx')).toHaveClass(/\bon\b/);
   expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(true);

@@ -53,7 +53,7 @@ export interface PilotOptions {
   kickNinjas?: boolean;
   /**
    * Once the hero outlevels their zone, travel to the one that suits them: turns on the game's own option,
-   * « Voyager quand la zone devient trop facile » (settings.autoTravel), with its command.
+   * « Voyager automatiquement vers la meilleure zone » (settings.autoTravel), with its command.
    */
   travel?: boolean;
   /** At the innkeeper's, when the window opens: let it run out its timer (the idle player, by default) or leave at once. */

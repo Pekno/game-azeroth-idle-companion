@@ -85,7 +85,7 @@ function roadSection(app: App): string {
       holdsLine(g) +
       box('hearthOut', p.hearthWhenOut, 'Rentrer s’il n’y a plus rien', 'Quand il faut manger ou boire et qu’il n’y a plus rien : la pierre de foyer, plutôt qu’une pause sans provisions (lente)') +
       box('hearthFull', p.hearthWhenFull, 'Rentrer quand le sac est plein', 'Quand le sac n’a plus de place et qu’il y a de quoi vendre à l’aubergiste : la pierre de foyer, plutôt que de laisser le butin sur place') +
-      box('autoTravel', g.settings.autoTravel, 'Voyager quand la zone devient trop facile', AUTO_TRAVEL_TIP),
+      box('autoTravel', g.settings.autoTravel, 'Voyager automatiquement vers la meilleure zone', AUTO_TRAVEL_TIP),
   );
 }
 

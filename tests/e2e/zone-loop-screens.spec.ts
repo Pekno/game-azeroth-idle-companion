@@ -137,7 +137,7 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#wmmk .wmk.flight.known').first()).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/zone-loop-map-here-${w}.png` });
-    // The hero's own zone: the detail does not scroll and « Voyager quand la zone devient trop facile » is clicked as it stands.
+    // The hero's own zone: the detail does not scroll and « Voyager automatiquement vers la meilleure zone » is clicked as it stands.
     await expectLaidOut(page);
     await expect(page.locator('#wMap .wmstrip')).toContainText('Maîtres de vol');
     await expect(page.locator('#wMap .wmstrip .mztr')).toHaveCount(0);
