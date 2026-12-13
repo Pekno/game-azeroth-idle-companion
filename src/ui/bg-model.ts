@@ -1,14 +1,14 @@
 import type { Game } from '../sim/game.ts';
 import { CONFIG } from '../sim/config.ts';
 import { bgQueueBlock, guildCandidates } from '../sim/bg/queue.ts';
-import { bracketOf } from '../sim/bg/roster.ts';
+import { bracketFor } from '../sim/bg/roster.ts';
 import { RULES } from '../sim/bg/rules.ts';
 import { fmtT } from '../sim/text.ts';
 import { hourText, signCount } from '../sim/calendar.ts';
 import { nightEvent, nightOn } from '../sim/bg/night.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import type { SimEvent } from '../sim/events.ts';
-import type { PvpSide } from '../content/types.ts';
+import type { BattlegroundDef, PvpSide } from '../content/types.ts';
 import type { MatchView } from '../sim/bg/types.ts';
 
 /*
@@ -35,9 +35,9 @@ export const bgWaitText = (): string => {
   return `${minutes(lo)} à ${minutes(hi)} min`;
 };
 
-/** « 20-29 »: the bracket the hero plays in. */
-export const bgBracketRange = (g: Game, minLevel = 0): string => {
-  const [lo, hi] = CONFIG.bg.brackets[bracketOf(Math.max(g.player.level, minLevel))]!;
+/** « 20-29 »: the bracket the hero plays `def` in (a hero under its first level is shown its first bracket). */
+export const bgBracketRange = (g: Game, def?: BattlegroundDef): string => {
+  const { lo, hi } = bracketFor(def, Math.max(g.player.level, def?.minLevel ?? 0));
   return lo === hi ? `${lo}` : `${lo}-${hi}`;
 };
 
@@ -50,7 +50,7 @@ export function bgRows(g: Game): BgRow[] {
       name: b.name,
       levels: `niv. ${b.minLevel}-${b.maxLevel}`,
       teams: `${b.maxPlayers} contre ${b.maxPlayers}`,
-      sub: `tranche ${bgBracketRange(g, b.minLevel)} · attente ${bgWaitText()}`,
+      sub: `tranche ${bgBracketRange(g, b)} · attente ${bgWaitText()}`,
     }));
 }
 
@@ -103,7 +103,7 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
   const name = def?.name ?? q.bg;
   return {
     pill: name,
-    title: `${name} · tranche ${bgBracketRange(g, def?.minLevel ?? 0)}`,
+    title: `${name} · tranche ${bgBracketRange(g, def)}`,
     status: q.phase === 'prop' ? 'Proposition en cours…' : `En file · attente ${bgWaitText()}`,
   };
 }
@@ -461,8 +461,8 @@ export interface BgScoreRow {
   me: boolean;
   kills: number;
   deaths: number;
-  /** The two counters of the rules (`bgScoreHeads` names them). */
-  feats: [number, number];
+  /** The counters of the rules (`bgScoreHeads` names them). */
+  feats: number[];
 }
 
 /** The longest name shown whole, in characters. */
@@ -477,22 +477,23 @@ export function bgScoreRows(view: MatchView, tab: BgScoreTab): BgScoreRow[] {
       const cut = p.name.length > BG_SCORE_NAME ? `${p.name.slice(0, BG_SCORE_NAME - 1)}…` : p.name;
       return {
         name: `${cut} (${p.team === 'alliance' ? 'A' : 'H'})`,
-        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, feats: [p.feats[0], p.feats[1]],
+        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, feats: [...p.feats],
       };
     })
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.full.localeCompare(b.full));
 }
 
-const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Drapeaux capturés', returns: 'Drapeaux ramenés' };
+const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Drapeaux capturés', returns: 'Drapeaux ramenés',
+  gyAssaults: 'Cimetières attaqués', gyDefends: 'Cimetières défendus', towerAssaults: 'Tours attaquées', towerDefends: 'Tours défendues' };
 
-/** The French heads of the two counter columns, by the rules' ids (`MatchView.feats`). */
-export function bgScoreHeads(view: Pick<MatchView, 'feats'>): [string, string] {
+/** The French heads of the counter columns, by the rules' ids (`MatchView.feats`). */
+export function bgScoreHeads(view: Pick<MatchView, 'feats'>): string[] {
   const head = (id: string): string => {
     const h = FEAT_HEADS[id];
     if (!h) throw new Error(`bgScoreHeads: no head for the counter « ${id} »`);
     return h;
   };
-  return [head(view.feats[0]), head(view.feats[1])];
+  return view.feats.map(head);
 }
 
 /** The board's texts: the title, the band under it and the hero's honor line. */

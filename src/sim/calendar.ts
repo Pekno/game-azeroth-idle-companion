@@ -2,7 +2,7 @@ import type { BattlegroundDef, RaidDef } from '../content/types.ts';
 import { CONFIG } from './config.ts';
 import type { Game } from './game.ts';
 import { bgLeave } from './bg/queue.ts';
-import { bracketOf } from './bg/roster.ts';
+import { bracketFor } from './bg/roster.ts';
 import { RULES } from './bg/rules.ts';
 import { memberMind, paceOf } from './guild.ts';
 import { lockedOut } from './raid.ts';
@@ -77,7 +77,7 @@ export function signCount(g: Game, ev: CalendarEvent, events?: readonly Calendar
   if (ev.kind === 'bg') {
     const def = bgOf(g, ev.bg);
     if (!def) return 0;
-    const [lo, hi] = CONFIG.bg.brackets[bracketOf(g.player.level)]!;
+    const { lo, hi } = bracketFor(def, g.player.level);
     return Math.min(def.maxPlayers, 1 + signedUp(g, ev, events).filter((m) => m.level >= lo && m.level <= hi).length);
   }
   const raid = raidOf(g, ev.raidId);

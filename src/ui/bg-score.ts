@@ -12,8 +12,7 @@ import type { MatchView } from '../sim/bg/types.ts';
  */
 
 const cols = (view: MatchView): ReadonlyArray<[string, string]> => {
-  const [a, b] = bgScoreHeads(view);
-  return [['Nom', 'name'], ['Coups fatals', 'kills'], ['Morts', 'deaths'], [a, 'feat0'], [b, 'feat1']];
+  return [['Nom', 'name'], ['Coups fatals', 'kills'], ['Morts', 'deaths'], ...bgScoreHeads(view).map((h, i): [string, string] => [h, `feat${i}`])];
 };
 const TABS: ReadonlyArray<[BgScoreTab, string]> = [['all', 'Tous'], ['alliance', 'Alliance'], ['horde', 'Horde']];
 
@@ -38,7 +37,7 @@ function draw(app: App): void {
     `<div class="bstabs">${TABS.map(([id, label]) => `<button class="btn${id === tab ? ' on' : ''}" data-bgtab="${id}">${label}</button>`).join('')}</div>` +
     `<div class="bsrow bshd">${cols(view).map(([l, k]) => `<span class="${k}">${l}</span>`).join('')}</div>` +
     rows.map((r) =>
-      `<div class="bsrow${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span><span>${r.feats[0]}</span><span>${r.feats[1]}</span></div>`,
+      `<div class="bsrow${r.me ? ' me' : ''}"><span class="name ${r.team}" title="${esc(r.full)}">${esc(r.name)}</span><span>${r.kills}</span><span>${r.deaths}</span>${r.feats.map((f) => `<span>${f}</span>`).join('')}</div>`,
     ).join('') +
     `<div class="bsfoot">${esc(t.foot)}</div>` +
     `<div class="bsbtn"><button class="btn red" id="bgsclose">${shown.final ? 'Quitter le champ de bataille' : 'Fermer'}</button></div>`;

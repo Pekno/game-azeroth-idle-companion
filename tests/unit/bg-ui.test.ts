@@ -498,3 +498,9 @@ describe('Warsong Gulch’s texts', () => {
     expect(hc.carryLine).toBe(`Tu portes le drapeau : retour à ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
   });
 });
+
+describe('Alterac Valley counters and bracket (#236)', () => {
+  it('names the four counters of Alterac Valley', () => {
+    expect(bgScoreHeads({ feats: ['gyAssaults', 'gyDefends', 'towerAssaults', 'towerDefends'] })).toEqual(['Cimetières attaqués', 'Cimetières défendus', 'Tours attaquées', 'Tours défendues']);
+  });
+});

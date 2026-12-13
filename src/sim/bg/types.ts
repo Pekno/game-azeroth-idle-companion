@@ -38,8 +38,8 @@ export interface BgPlayer extends PvpEnemy {
   /** Killing blows and deaths in this match (counters only, no draw). */
   kills: number;
   deaths: number;
-  /** The rules' two counters, named by `BgRules.feats` (Arathi Basin: bases assaulted and defended); counters only, no draw. */
-  feats: [number, number];
+  /** The rules' counters, named by `BgRules.feats` (Arathi Basin: bases assaulted and defended; Alterac Valley has four); counters only, no draw. */
+  feats: number[];
 }
 
 /** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
@@ -189,8 +189,8 @@ export interface BgRules {
   goodMove(match: Match, p: BgPlayer): string;
   /** The winning side, 'draw' for a match the rules end with no winner, or null while it goes on. */
   winner(match: Match): PvpSide | 'draw' | null;
-  /** The ids of the two counters of `BgPlayer.feats` (the window names them). */
-  readonly feats: readonly [string, string];
+  /** The ids of the counters of `BgPlayer.feats` (the window names them). */
+  readonly feats: readonly string[];
   /** What the score pays the hero (honor, reputation), called each tick. */
   paid(g: Game, match: Match): void;
   /** What a win pays the hero at the match's end (called once by bgEnd, only for a win). */
@@ -211,8 +211,8 @@ export interface MatchView {
   hero: PvpSide;
   score: Record<PvpSide, number>;
   winner: PvpSide | 'draw' | null;
-  /** The ids of the two counters of each player's `feats`. */
-  feats: readonly [string, string];
+  /** The ids of the counters of each player's `feats`. */
+  feats: readonly string[];
   places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start' | 'flag' | 'mid'; map: [number, number] }>;
   order: { place: string; attack: boolean } | null;
   /** Ms until the gates open (0 once open). */
@@ -223,7 +223,7 @@ export interface MatchView {
   honorKills: number;
   players: ReadonlyArray<{
     name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean;
-    cls: string; level: number; guild: boolean; kills: number; deaths: number; feats: [number, number];
+    cls: string; level: number; guild: boolean; kills: number; deaths: number; feats: number[];
     /** Map fractions: his place's, or the point on the line to `to` by the share of the walk done. */
     pos: [number, number];
     /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */

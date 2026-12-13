@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { enemyUnits, foeId } from '../../../src/sim/combat-party.ts';
 import { CONFIG } from '../../../src/sim/config.ts';
-import { bracketOf, rollTeams } from '../../../src/sim/bg/roster.ts';
+import { bracketFor, bracketOf, rollTeams } from '../../../src/sim/bg/roster.ts';
 import { Rng } from '../../../src/sim/rng.ts';
 import { CONTENT, game } from '../helpers/content.ts';
 
+const AV = CONTENT.pvp!.battlegrounds.find((b) => b.id === 'bg:1')!;
 const DEF = CONTENT.pvp!.battlegrounds.find((b) => b.id === 'bg:3')!;
 const heroAt = (seed: number, level: number) => {
   const g = game(seed);
@@ -22,7 +23,34 @@ describe('bracketOf', () => {
   });
 });
 
+describe('bracketFor', () => {
+  it('gives Alterac Valley its own bracket at any level and the others the level\'s', () => {
+    expect(bracketFor(AV, 60)).toEqual({ lo: 51, hi: 60, twink: 0 });
+    expect(bracketFor(AV, 55)).toEqual({ lo: 51, hi: 60, twink: 0 });
+    expect(bracketFor(DEF, 25)).toEqual({ lo: 20, hi: 29, twink: 0.15 });
+    expect(bracketFor(DEF, 60)).toEqual({ lo: 60, hi: 60, twink: 0 });
+    expect(bracketFor(undefined, 45)).toEqual({ lo: 40, hi: 49, twink: 0.05 });
+  });
+});
+
 describe('rollTeams', () => {
+  it('rolls 40 a side of levels 51-60 with no twink for a level 60 hero at Alterac Valley', () => {
+    for (let seed = 1; seed <= 5; seed++) {
+      const g = heroAt(seed, 60);
+      const t = rollTeams(g, new Rng(seed), AV);
+      for (const side of t) {
+        expect(side).toHaveLength(40);
+        for (const p of side) {
+          expect(p.twink).toBeUndefined();
+          if (!p.me) {
+            expect(p.level).toBeGreaterThanOrEqual(51);
+            expect(p.level).toBeLessThanOrEqual(60);
+          }
+        }
+      }
+      expect(t.flat().some((p) => p.level < 60)).toBe(true);
+    }
+  });
   it('rolls strangers of level 10-19 for a level 15 hero', () => {
     const { t } = teams(5, 15);
     for (const p of t.flat().filter((x) => x.slot !== undefined && x.name !== undefined && x.level !== 15)) {
