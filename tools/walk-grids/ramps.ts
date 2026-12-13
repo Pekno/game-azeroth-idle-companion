@@ -24,15 +24,15 @@ export interface Crossing {
 }
 
 /** The gentlest chain of triangles from the plane component of `from` to the one of `to` (world points), over land and swimmable water; null when there is none. */
-export function crossing(t: Terrain, tri: Float32Array, from: readonly [number, number], to: readonly [number, number], slope: number): Crossing | null {
+export function crossing(t: Terrain, tri: Float32Array, from: readonly [number, number], to: readonly [number, number], slope: number, decks = true, minCells = 200): Crossing | null {
   const f: Frame = { rows: t.rows, cols: t.cols, x0: t.x0, y0: t.y0 };
   const n = t.rows * t.cols;
   const pass = new Uint8Array(n);
-  for (let k = 0; k < n; k++) pass[k] = t.deck[k] || (t.cls[k] === WATER && !t.fatigue[k]) || (t.cls[k] === LAND && (t.slope[k] <= slope || t.ramp[k] === 1)) ? 1 : 0;
+  for (let k = 0; k < n; k++) pass[k] = (decks && t.deck[k]) || (t.cls[k] === WATER && !t.fatigue[k]) || (t.cls[k] === LAND && (t.slope[k] <= slope || t.ramp[k] === 1)) ? 1 : 0;
   const { lab, sizes } = components(f, pass);
   const at = (p: readonly [number, number]): number => {
     const [r, c] = cellOf(f, p[0], p[1]);
-    const near = nearestCell(f, (k) => !!lab[k] && sizes[lab[k]] >= 200, r, c, 8);
+    const near = nearestCell(f, (k) => !!lab[k] && sizes[lab[k]] >= minCells, r, c, 8);
     return near ? lab[near.k] : 0;
   };
   const a = at(from);
