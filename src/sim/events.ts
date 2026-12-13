@@ -105,6 +105,8 @@ export type SimEvent =
   | { type: 'bgDefended'; bg: string; place: string; side: PvpSide }
   /** A player of the match fell (`me`: the hero). */
   | { type: 'bgDeath'; bg: string; name: string; me: boolean }
+  /** An NPC of the map fell (a guard, a captain, a marshal, a general of `side`). */
+  | { type: 'bgNpcDead'; bg: string; npc: string; name: string; kind: 'guard' | 'captain' | 'marshal' | 'general'; side: PvpSide }
   /** The graveyards raised their dead. */
   | { type: 'bgWave'; bg: string }
   /** A side's score first reached `arathi.nearWin`. */

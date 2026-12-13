@@ -22,7 +22,7 @@ export function createMatch(g: Game, def: BattlegroundDef, rules: BgRules, seed:
   const players = teams.flat().map((p) => ({ ...p }));
   for (const p of players) Object.assign(p, { place: `start:${p.team}`, to: null, path: [], arriveAt: 0, state: 'prep', target: null, pickedAt: 0, hp: 100, mana: 100, kills: 0, deaths: 0, feats: rules.feats.map(() => 0) });
   const match: Match = {
-    def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {}, flags: null,
+    def, rules, rng: new Rng(seed), time: 0, acc: 0, open: false, places, players, bases: {}, npcs: [], flags: null,
     ticks: { alliance: 0, horde: 0 }, score: { alliance: 0, horde: 0 }, hero: teams[0][0]?.team ?? 'alliance', winner: null, dirty: false, stalemates: 0, fights: [], fightsMade: 0, openedAt: 0, order: null, kills: {}, bonus: 0, repTicks: 0, honorPts: 0, honorKills: 0, near: { alliance: false, horde: false },
   };
   rules.setup(match);
@@ -85,11 +85,15 @@ function pickTarget(g: Game, match: Match, p: BgPlayer): void {
   orderTo(match, p, to);
 }
 
+/** Whether living enemy NPCs stand at the player's place and the rules let them stop him. */
+const npcBlocks = (match: Match, p: BgPlayer): boolean =>
+  match.npcs.some((n) => !n.dead && n.place === p.place && n.side !== p.team) && (match.rules.blocks?.(match, p.place, p.team) ?? true);
+
 /** The end of a leg: stops where an enemy stands (not on the last leg), follows a moving aim, goes on along the path, or has arrived. */
 function arrive(match: Match, p: BgPlayer): void {
   p.place = p.to!;
   p.to = null;
-  if (p.path.length && standing(match, p.place).some((o) => o.team !== p.team)) {
+  if (p.path.length && (standing(match, p.place).some((o) => o.team !== p.team) || npcBlocks(match, p))) {
     p.state = 'idle';
     p.path = [];
     p.target = null;

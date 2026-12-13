@@ -1,5 +1,5 @@
 import type { PvpSide } from '../../content/types.ts';
-import { newFight } from '../combat/index.ts';
+import { creatureUnit, newFight } from '../combat/index.ts';
 import type { Unit } from '../combat/index.ts';
 import { buildParty, enemyUnits, HERO_ID, syncMates } from '../combat-party.ts';
 import { buffsFor } from '../buffs.ts';
@@ -7,12 +7,13 @@ import { guildMate, meMate } from '../members.ts';
 import { potionPocket } from '../road.ts';
 import { stonePockets } from '../stones.ts';
 import type { Mate } from '../types.ts';
+import { creatureOf } from '../../content/index.ts';
 import { pullRecords } from '../combat-log.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { heroSeated, killPaid } from './honor.ts';
 import { travelMs } from './map.ts';
-import type { BgFight, BgPlace, BgPlayer, BgScene, Match } from './types.ts';
+import type { BgFight, BgNpc, BgPlace, BgPlayer, BgScene, Match } from './types.ts';
 
 /*
  * The fights of a match: one real engine fight at each place where both sides stand (the hero's team as the party side, the other as the foes,
@@ -27,6 +28,16 @@ const placeById = (match: Match, id: string): BgPlace => match.places.find((p) =
 
 /** A player the rules put first (a flag carrier). */
 const firstOf = (match: Match, p: BgPlayer): boolean => !!match.rules.first?.(match, p);
+
+/** The living NPCs of `side` standing at `place` (none in a match with no NPC). */
+const npcsAt = (match: Match, place: string, side: PvpSide): BgNpc[] => match.npcs.filter((n) => !n.dead && n.place === place && n.side === side);
+const otherSide = (side: PvpSide): PvpSide => (side === 'alliance' ? 'horde' : 'alliance');
+
+/** Most players `side` seats in `bf`: `fight.max`, or the rules' limit when the fight has living NPCs of the other side seated. */
+function seatsOf(match: Match, bf: BgFight, side: PvpSide): number {
+  const facing = [...bf.npcs.values()].some((n) => n.side !== side && !n.dead);
+  return facing ? match.rules.seats?.(match, bf, side) ?? B.fight.max : B.fight.max;
+}
 
 /** The rules' first player, then the hero, then healers, then by seat. */
 const byNeed = (match: Match) => (a: BgPlayer, b: BgPlayer): number => Number(firstOf(match, b)) - Number(firstOf(match, a)) || Number(!!b.me) - Number(!!a.me) || Number(b.role === 'heal') - Number(a.role === 'heal') || a.slot - b.slot;
@@ -76,10 +87,21 @@ function unitsOf(g: Game, match: Match, bf: BgFight, players: readonly BgPlayer[
   return units;
 }
 
+/** Units for the living NPCs `list` (their life as they carry it), on their side of the fight; ids unique in the match. */
+function npcUnits(g: Game, match: Match, bf: BgFight, list: readonly BgNpc[]): Unit[] {
+  return list.map((n) => {
+    const c = creatureOf(g.content, n.npc);
+    const u = creatureUnit(g.content, c, c.level[1], { id: `bg${bf.no}:npc${bf.made++}`, name: n.name, side: n.side === match.hero ? 'party' : 'foe' });
+    u.hp = Math.max(1, (u.stats.hpMax * n.hp) / 100);
+    bf.npcs.set(u.id, n);
+    return u;
+  });
+}
+
 const ownerOf = (bf: BgFight, u: Unit): BgPlayer | undefined => bf.seats.get(u.kind === 'pet' && u.owner ? u.owner : u.id);
 
 /** The seated, living players of a side. */
-const seated = (bf: BgFight, side: 'party' | 'foe'): number => (side === 'party' ? bf.combat.party : bf.combat.foes).filter((u) => u.alive && u.kind !== 'pet').length;
+const seated = (bf: BgFight, side: 'party' | 'foe'): number => (side === 'party' ? bf.combat.party : bf.combat.foes).filter((u) => u.alive && u.kind !== 'pet' && !bf.npcs.has(u.id)).length;
 
 /**
  * The scene of the hero's fight, made again (a new `key`) when he is seated in `bf` and null otherwise. The names the records show are the ones of
@@ -98,13 +120,16 @@ function rescene(g: Game, bf: BgFight): void {
   }
   const pvp: BgPlayer[] = [];
   const foeIds: string[] = [];
+  const npcs = new Map<string, BgNpc>();
   for (const u of bf.combat.foes) {
+    const n = u.alive ? bf.npcs.get(u.id) : undefined;
+    if (n) npcs.set(u.id, n);
     const p = u.alive && u.kind !== 'pet' ? bf.seats.get(u.id) : undefined;
     if (!p) continue;
     pvp.push(p);
     foeIds.push(u.id);
   }
-  bf.scene = { key: {}, units, pvp, foeIds } satisfies BgScene;
+  bf.scene = { key: {}, units, pvp, foeIds, npcs } satisfies BgScene;
   const names = g.combat.names;
   names.clear();
   for (const u of [...bf.combat.party, ...bf.combat.foes, ...bf.combat.totems]) names.set(u.id, bf.mates.get(u.id)?.name ?? u.name);
@@ -150,18 +175,35 @@ function end(match: Match, bf: BgFight): void {
     p.state = 'idle';
     p.target = null;
   }
+  for (const [id, n] of bf.npcs) {
+    const u = bf.combat.units.get(id);
+    if (u && u.alive) n.hp = Math.max(1, (100 * u.hp) / u.stats.hpMax);
+  }
   match.fights = match.fights.filter((f) => f !== bf);
 }
 
 function begin(g: Game, match: Match, place: string): void {
-  const bf: BgFight = { place, combat: undefined as never, t: 0, seats: new Map(), made: 0, no: match.fightsMade++, at: match.time, mates: new Map(), scene: null, seq: 0 };
-  const pick = (side: PvpSide) => at(match, place, side).sort(byNeed(match)).slice(0, B.fight.max);
-  const mine = unitsOf(g, match, bf, pick(match.hero));
-  const theirs = unitsOf(g, match, bf, pick(match.hero === 'alliance' ? 'horde' : 'alliance'));
+  const bf: BgFight = { place, combat: undefined as never, t: 0, seats: new Map(), made: 0, no: match.fightsMade++, at: match.time, mates: new Map(), scene: null, seq: 0, npcs: new Map() };
+  const foeSide = otherSide(match.hero);
+  // The NPCs are all seated, past the cap, and a side facing one seats the rules' limit.
+  const npcs = { mine: npcUnits(g, match, bf, npcsAt(match, place, match.hero)), theirs: npcUnits(g, match, bf, npcsAt(match, place, foeSide)) };
+  const pick = (side: PvpSide) => at(match, place, side).sort(byNeed(match)).slice(0, seatsOf(match, bf, side));
+  const players = (side: PvpSide): Unit[] => { const list = pick(side); return list.length ? unitsOf(g, match, bf, list) : []; };
+  const mine = [...players(match.hero), ...npcs.mine];
+  const theirs = [...players(foeSide), ...npcs.theirs];
   const early: BgPlayer[] = [];
   let live = false;
   const fell = (u: Unit, by?: Unit | null): void => {
     if (u.kind === 'pet') return;
+    const npc = bf.npcs.get(u.id);
+    if (npc) {
+      if (npc.dead) return;
+      npc.dead = true;
+      npc.hp = 0;
+      g.emit({ type: 'bgNpcDead', bg: match.def.id, npc: npc.npc, name: npc.name, kind: npc.kind, side: npc.side });
+      if (live && (bf.scene || heroSeated(bf))) rescene(g, bf);
+      return;
+    }
     const p = ownerOf(bf, u);
     if (!p) return;
     const killer = by ? ownerOf(bf, by) : undefined;
@@ -216,7 +258,7 @@ export function fightsStep(g: Game, match: Match): void {
   for (const bf of [...match.fights]) {
     // Arrivals fill a seat that is free.
     for (const side of ['alliance', 'horde'] as const) {
-      for (let n = seated(bf, side === match.hero ? 'party' : 'foe'); n < B.fight.max && at(match, bf.place, side).length; n++) seatNext(g, match, bf, side);
+      for (let n = seated(bf, side === match.hero ? 'party' : 'foe'); n < seatsOf(match, bf, side) && at(match, bf.place, side).length; n++) seatNext(g, match, bf, side);
     }
     // A player the rules put first is seated at once, in one extra seat.
     for (const side of ['alliance', 'horde'] as const) {
@@ -225,14 +267,19 @@ export function fightsStep(g: Game, match: Match): void {
     markPrey(match, bf);
     advanceTo(bf, match.time);
     if (bf.combat.over) end(match, bf);
-    else if (bf.t >= B.fight.maxMs) {
+    else if (bf.t >= B.fight.maxMs && ![...bf.npcs.keys()].some((id) => bf.combat.units.get(id)?.alive)) {
       match.stalemates++;
       end(match, bf);
     }
   }
   for (const pl of match.places) {
     if (match.fights.some((f) => f.place === pl.id)) continue;
-    if (at(match, pl.id, 'alliance').length && at(match, pl.id, 'horde').length) begin(g, match, pl.id);
+    const [a, h] = [at(match, pl.id, 'alliance').length, at(match, pl.id, 'horde').length];
+    if ((a && h) || (match.npcs.length && ((a && npcsAt(match, pl.id, 'horde').length) || (h && npcsAt(match, pl.id, 'alliance').length)))) begin(g, match, pl.id);
+  }
+  // An NPC no enemy player stands beside is whole again.
+  for (const n of match.npcs) {
+    if (!n.dead && n.hp < 100 && !match.players.some((p) => p.place === n.place && p.team !== n.side && (p.state === 'idle' || p.state === 'fight'))) n.hp = 100;
   }
   const rest = B.restPctS * (B.stepMs / 1000);
   for (const p of match.players) {
