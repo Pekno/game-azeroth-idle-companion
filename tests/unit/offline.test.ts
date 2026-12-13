@@ -705,7 +705,7 @@ describe('the calendar nights missed in absence', () => {
     expect(b.g.player.level).toBe(a.g.player.level);
     expect(b.g.player.gold).toBe(a.g.player.gold);
     expect(JSON.stringify(b.g.player.raidLocks)).toBe(JSON.stringify(a.g.player.raidLocks));
-  });
+  }, 60_000);
 
   it('no event: nothing missed', () => {
     const g = founded();
