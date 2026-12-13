@@ -68,3 +68,12 @@ export function capturePaid(g: Game, match: Match): void {
   match.honorPts += pts;
   g.touch('save', 'honor');
 }
+
+/** `kills` kills' honor of the hero's level (the unit the core's Alterac Valley events are written in, `av.*Kills`), once per event; nothing for 0. */
+export function killsPaid(g: Game, match: Match, kills: number): void {
+  if (kills <= 0) return;
+  const pts = killHonor(g.player.level, g.player.level, 0, 1) * kills;
+  g.player.honor.points += pts;
+  match.honorPts += pts;
+  g.touch('save', 'honor');
+}

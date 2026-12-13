@@ -8,6 +8,7 @@ import { nightOn, nightTops } from '../../../src/sim/bg/night.ts';
 import { defaultSave } from '../../../src/sim/player.ts';
 import { bgQueue } from '../../../src/sim/bg/queue.ts';
 import type { GuildMember, NightResult } from '../../../src/sim/types.ts';
+import { factionPoints } from '../../../src/sim/reputation.ts';
 import { CONTENT } from '../helpers/content.ts';
 
 const NOW = Date.UTC(2026, 10, 30, 12);
@@ -28,10 +29,10 @@ function nightInit(seed: number, level: number) {
   return { seed, content: CONTENT, save };
 }
 
-function night(seed = 1, level = 60): Game {
+function night(seed = 1, level = 60, bg = BG): Game {
   const g = new Game(nightInit(seed, level));
   g.dispatch({ type: 'clock', now: NOW });
-  g.dispatch({ type: 'planEvent', kind: 'bg', bg: BG, at: AT, tz: 0, repeat: false });
+  g.dispatch({ type: 'planEvent', kind: 'bg', bg, at: AT, tz: 0, repeat: false });
   return g;
 }
 /** Moves the real clock a minute at a time to `to`, as the UI's clock commands do. */
@@ -72,6 +73,26 @@ describe('the battleground night', () => {
     expect(g.match!.night).toBe(ev(g).id);
     expect(ev(g).done).toBe(true);
     expect(g.takeEvents().find((e) => e.type === 'bgStart')).toMatchObject({ night: ev(g).id });
+  });
+
+  it('an Alterac Valley match forfeited at the overrun keeps the honor and the reputation it paid', () => {
+    const g = night(1, 60, 'bg:1');
+    clockTo(g, AT);
+    until(g, () => g.mode === 'bg');
+    expect(g.match!.def.id).toBe('bg:1');
+    const match = g.match!;
+    const foe = match.hero === 'alliance' ? 'horde' : 'alliance';
+    for (const n of match.npcs) if (n.kind === 'captain' && n.side === foe) n.dead = true;
+    g.advance(20);
+    const honor = g.player.honor.points;
+    const faction = match.def.factions[match.hero];
+    const rep = factionPoints(g, faction);
+    expect(honor).toBeGreaterThan(0);
+    expect(rep).toBeGreaterThan(0);
+    expect(g.dispatch({ type: 'bgForfeit' })).toBe(true);
+    expect(g.mode).toBe('zone');
+    expect(g.player.honor.points).toBe(honor);
+    expect(factionPoints(g, faction)).toBe(rep);
   });
 
   it('queues a second match after the first, and none after the window while one under way ends', () => {

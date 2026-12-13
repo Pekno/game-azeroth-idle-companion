@@ -3,7 +3,9 @@ import { creatureOf } from '../../content/index.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { placeOf, standing } from './engine.ts';
+import { killsPaid } from './honor.ts';
 import { startsOf, travelMs } from './map.ts';
+import { repGain } from './rewards.ts';
 import type { AvObjective, AvState, BgBase, BgNpc, BgPlace, BgPlayer, BgRules, Match } from './types.ts';
 
 /*
@@ -246,7 +248,9 @@ function good(match: Match, p: BgPlayer): string {
   const marshals = match.npcs.filter((n) => !n.dead && n.kind === 'marshal' && n.side === foe).length;
   const bound = (id: string) => match.players.filter((o) => o !== p && o.team === p.team && o.state !== 'dead' && (o.path[o.path.length - 1] ?? o.to ?? o.place) === id).length;
   const targets = ROAD_IDS.filter((id) => {
-    if (!bossAt(match, id, p.team) && !objectivesAt(match, id).some((o) => assaultable(match, o, p.team))) return false;
+    // (A tower's guards are fought where they stand: a tower is assaultable only once they are dead, so a place of living guards is a target too.)
+    const guards = match.npcs.some((n) => !n.dead && n.place === id && n.side === foe && n.kind === 'guard');
+    if (!guards && !bossAt(match, id, p.team) && !objectivesAt(match, id).some((o) => assaultable(match, o, p.team))) return false;
     if (id === `av:keep:${foe}` && marshals > V.rushMarshals) return false;
     return bound(id) < V.crowd;
   });
@@ -266,7 +270,7 @@ export const alterac: BgRules = {
     }
     for (const t of av.towers) match.bases[towerKey(t.id)] = { holder: t.side, assault: null, left: 0, alone: 0, aloneBy: null };
     for (const q of av.graveyards) match.bases[gyKey(q.id)] = { holder: q.holder, assault: null, left: 0, alone: 0, aloneBy: null };
-    match.av = { objectives, destroyed: {}, generalFight: { alliance: null, horde: null } };
+    match.av = { objectives, destroyed: {}, generalFight: { alliance: null, horde: null }, paid: {} };
     match.npcs = creatures(g, av, match.av);
     // A keep, and a captain's own place, are named for who stands there.
     for (const s of ROAD) {
@@ -304,7 +308,40 @@ export const alterac: BgRules = {
   blocks: (match, place, side) => match.npcs.some((n) => !n.dead && n.place === place && n.side !== side && n.kind === 'captain'),
   feats: ['gyAssaults', 'gyDefends', 'towerAssaults', 'towerDefends'],
   goodMove: good,
-  paid() {}, // step 7
+  // The hero's side's events, each once (`av.paid`), wherever he stands: an enemy tower destroyed, the enemy captain killed, the enemy general killed.
+  paid(g, match) {
+    const av = match.av!;
+    const foe = other(match.hero);
+    const once = (key: string): boolean => (av.paid[key] ? false : (av.paid[key] = true));
+    for (const o of av.objectives) {
+      if (o.kind === 'tower' && av.destroyed[o.id] && match.bases[o.id]!.holder === foe && once(o.id)) {
+        killsPaid(g, match, V.towerKills);
+        repGain(g, match, V.towerRep);
+      }
+    }
+    if (match.npcs.find((n) => n.kind === 'captain' && n.side === foe)?.dead && once('captain')) {
+      killsPaid(g, match, V.captainKills);
+      repGain(g, match, V.captainRep);
+    }
+    if (generalOf(match, foe)?.dead && once('general')) {
+      killsPaid(g, match, V.generalKills);
+      repGain(g, match, V.generalRep);
+    }
+  },
+  // The end of a match that ran to a general's death: each tower still standing, each graveyard held and the captain alive pay the hero's side, win or loss.
+  // (The core's loop counts a tower among the nodes held, so a tower pays its own and a graveyard's reputation.)
+  ended(g, match) {
+    const av = match.av!;
+    const me = match.hero;
+    if (!match.winner || av.paid.end) return;
+    av.paid.end = true;
+    const held = (kind: AvObjective['kind']) => av.objectives.filter((o) => o.kind === kind && !av.destroyed[o.id] && match.bases[o.id]!.holder === me).length;
+    const towers = held('tower'), graveyards = held('graveyard');
+    const captain = match.npcs.some((n) => n.kind === 'captain' && n.side === me && !n.dead) ? 1 : 0;
+    killsPaid(g, match, towers * V.endTowerKills + captain * V.endCaptainKills);
+    const rep = towers * V.endTowerRep + (towers + graveyards) * V.endGraveyardRep + captain * V.endCaptainRep;
+    if (rep > 0) repGain(g, match, rep);
+  },
   canOrder: (match, aim) => (ROAD_IDS.includes(aim) ? { attack: enemyAt(match, aim, match.hero) } : null),
   orderDone: (match, order) => order.attack && !enemyAt(match, order.place, match.hero),
   // The side whose enemy general is dead; never a draw.

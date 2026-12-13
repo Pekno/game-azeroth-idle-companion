@@ -5,7 +5,7 @@ import { matePvpMastery } from '../mastery.ts';
 import { Rng } from '../rng.ts';
 import { fightsStep, graveyardFor, heroFightStep, wavesStep } from './fights.ts';
 import { travelMs } from './map.ts';
-import type { BgPlace, BgPlayer, BgRules, Match, MatchView } from './types.ts';
+import type { AvView, BgPlace, BgPlayer, BgRules, Match, MatchView } from './types.ts';
 
 /*
  * The battleground engine: knows no battleground. A match is teams on a map of places; the engine runs its clock (the preparation, the
@@ -180,6 +180,35 @@ function flagView(match: Match, side: PvpSide): NonNullable<MatchView['flags']>[
   return { state: f.state, carrier: f.carrier, place: f.place, left: f.left, pos: carrier ? posOf(match, carrier) : [at[0], at[1]] };
 }
 
+/** Alterac Valley's objectives and creatures per place, in the road's order (the places that hold one). */
+function avView(match: Match): AvView {
+  const av = match.av!;
+  const sides = (side: PvpSide) => ({
+    towers: av.objectives.filter((o) => o.kind === 'tower' && !av.destroyed[o.id] && match.bases[o.id]!.holder === side).length,
+    captain: match.npcs.some((n) => n.kind === 'captain' && n.side === side && !n.dead),
+    marshals: match.npcs.filter((n) => n.kind === 'marshal' && n.side === side && !n.dead).length,
+    general: match.npcs.some((n) => n.kind === 'general' && n.side === side && !n.dead),
+  });
+  const places: AvView['places'][number][] = [];
+  for (const pl of match.places) {
+    const objectives = av.objectives.filter((o) => o.place === pl.id).map((o) => {
+      const b = match.bases[o.id]!;
+      const guards = match.npcs.filter((n) => n.tower === o.id && n.kind === 'guard');
+      return { id: o.id, kind: o.kind, name: o.name, holder: b.holder, assault: b.assault, left: b.left, destroyed: !!av.destroyed[o.id], guards: { alive: guards.filter((n) => !n.dead).length, total: guards.length } };
+    });
+    const npcs = match.npcs.filter((n) => n.place === pl.id && (n.kind === 'captain' || n.kind === 'general')).map((n) => ({ kind: n.kind as 'captain' | 'general', name: n.name, side: n.side, alive: !n.dead, hp: n.hp }));
+    if (!objectives.length && !npcs.length) continue;
+    const bf = match.fights.find((f) => f.place === pl.id && [...f.npcs.values()].some((n) => !n.dead && (n.kind === 'captain' || n.kind === 'general')));
+    const count = (side: PvpSide) => (bf ? [...bf.seats.values()].filter((p) => p.team === side && p.state === 'fight').length : 0);
+    places.push({
+      place: pl.id, objectives, npcs,
+      here: { alliance: standing(match, pl.id, 'alliance').length, horde: standing(match, pl.id, 'horde').length },
+      seated: bf ? { alliance: { n: count('alliance'), max: match.rules.seats?.(match, bf, 'alliance') ?? B.fight.max }, horde: { n: count('horde'), max: match.rules.seats?.(match, bf, 'horde') ?? B.fight.max } } : null,
+    });
+  }
+  return { sides: { alliance: sides('alliance'), horde: sides('horde') }, places };
+}
+
 /** The read-only snapshot of a match (what #241's window reads). */
 export function matchView(match: Match): MatchView {
   return {
@@ -206,6 +235,7 @@ export function matchView(match: Match): MatchView {
       alliance: flagView(match, 'alliance'),
       horde: flagView(match, 'horde'),
     },
+    av: match.av ? avView(match) : null,
     bases: match.places.filter((pl) => match.bases[pl.id]).map((pl) => ({ place: pl.id, holder: match.bases[pl.id]!.holder, assault: match.bases[pl.id]!.assault, left: match.bases[pl.id]!.left })),
   };
 }

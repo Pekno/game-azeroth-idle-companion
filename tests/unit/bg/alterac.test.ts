@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { PvpSide } from '../../../src/content/types.ts';
 import { CONFIG } from '../../../src/sim/config.ts';
 import { alterac, assaultable, generalOf, objectivesAt, ROAD } from '../../../src/sim/bg/alterac.ts';
-import { createMatch, matchStep } from '../../../src/sim/bg/engine.ts';
+import { createMatch, matchStep, matchView } from '../../../src/sim/bg/engine.ts';
 import { fightsStep, graveyardFor } from '../../../src/sim/bg/fights.ts';
+import { bgEnd } from '../../../src/sim/bg/hero.ts';
+import { killHonor } from '../../../src/sim/honor.ts';
+import { diplomacyK } from '../../../src/sim/racial-world.ts';
+import { factionPoints } from '../../../src/sim/reputation.ts';
 import { rollTeams } from '../../../src/sim/bg/roster.ts';
 import type { Match } from '../../../src/sim/bg/types.ts';
 import type { Game } from '../../../src/sim/game.ts';
@@ -32,6 +36,7 @@ const put = (match: Match, side: PvpSide, at: string, n: number): void => {
 const run = (g: Game, match: Match, ms: number): void => { for (let t = 0; t < ms; t += B.stepMs) { match.time += B.stepMs; alterac.step(g, match, B.stepMs); } };
 const killGuards = (match: Match, tower: string): void => { for (const n of match.npcs) if (n.tower === tower && n.kind === 'guard') n.dead = true; };
 const NORTH = 'av:tower:8';
+const kill = (match: Match, kind: string, side: PvpSide): void => { for (const n of match.npcs) if (n.kind === kind && n.side === side) n.dead = true; };
 
 describe('the map', () => {
   it('is the 13 places of the road in order, then the two starts, each holding what the world puts there', () => {
@@ -235,6 +240,7 @@ describe('the picks', () => {
   it('leaves the last two at a place his side assaults', () => {
     const { match } = make();
     const p = one(match, 'av:tower:12');
+    killGuards(match, 'tower:12');
     Object.assign(match.bases['tower:12']!, { holder: 'horde', assault: 'alliance', left: 100_000 });
     expect(alterac.goodMove(match, p)).toBe('av:tower:12');
     put(match, 'alliance', 'av:tower:12', V.hold + 1);
@@ -252,7 +258,7 @@ describe('the picks', () => {
     expect(ids.indexOf(next)).toBeGreaterThan(ids.indexOf('av:gy:169'));
     // A living captain is a place of his own (Balinda's holds no objective); dead, it is not.
     for (const o of match.av!.objectives) { if (o.kind === 'tower') match.av!.destroyed[o.id] = true; else match.bases[o.id]!.holder = 'horde'; }
-    for (const n of match.npcs) if (n.side === 'alliance' && n.kind === 'marshal') n.dead = true;
+    for (const n of match.npcs) if (n.side === 'alliance' && (n.kind === 'marshal' || n.kind === 'guard')) n.dead = true;
     put(match, 'horde', 'av:keep:horde', 1);
     const h = match.players.find((x) => x.team === 'horde' && x.state === 'idle')!;
     expect(alterac.goodMove(match, h)).toBe('av:captain:alliance');
@@ -260,6 +266,16 @@ describe('the picks', () => {
     expect(alterac.goodMove(match, h)).toBe('av:keep:alliance');
     // A captain's place with no objective of its own counts while he lives.
     expect(ROAD.find((s) => s.id === 'av:captain:alliance')!.towers).toHaveLength(0);
+  });
+
+  it('goes to a tower whose guards live, to fight them, as it does to any enemy objective', () => {
+    const { match } = make();
+    const p = one(match, 'av:tower:12');
+    expect(alterac.goodMove(match, p)).toBe('av:tower:12');
+    killGuards(match, 'tower:12');
+    expect(alterac.goodMove(match, p)).toBe('av:tower:12');
+    match.av!.destroyed['tower:12'] = true;
+    expect(alterac.goodMove(match, p)).not.toBe('av:tower:12');
   });
 
   it('skips the enemy general\'s place while he has more than rushMarshals marshals, and goes once he has not', () => {
@@ -337,4 +353,117 @@ describe('the stall', () => {
     expect(burnt(41)).toBe(0);
     expect(burnt(V.crowd)).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe('the pay', () => {
+  const unit = (g: Game): number => killHonor(g.player.level, g.player.level, 0, 1);
+  const rep = (g: Game, match: Match): number => factionPoints(g, match.def.factions[match.hero]);
+
+
+  it('pays a destroyed enemy tower once, in kills\' honor and reputation with Diplomacy; an own tower pays nothing', () => {
+    const { g, match } = make();
+    const k = diplomacyK(g);
+    alterac.paid(g, match);
+    expect([match.honorPts, rep(g, match)]).toEqual([0, 0]);
+    match.av!.destroyed['tower:8'] = true;
+    alterac.paid(g, match);
+    expect([match.honorPts, rep(g, match)]).toEqual([0, 0]);
+    match.av!.destroyed['tower:12'] = true;
+    alterac.paid(g, match);
+    alterac.paid(g, match);
+    expect(match.honorPts).toBe(unit(g) * V.towerKills);
+    expect(rep(g, match)).toBeCloseTo(V.towerRep * k);
+    expect(g.player.honor.points).toBe(match.honorPts);
+  });
+
+  it('pays the enemy captain and general once each, the horde hero the Frostwolves\' side', () => {
+    for (const hero of ['alliance', 'horde'] as const) {
+      const { g, match } = make(hero);
+      const foe = hero === 'alliance' ? 'horde' : 'alliance';
+      kill(match, 'captain', foe);
+      alterac.paid(g, match);
+      alterac.paid(g, match);
+      expect(match.honorPts).toBe(unit(g) * V.captainKills);
+      kill(match, 'general', foe);
+      alterac.paid(g, match);
+      alterac.paid(g, match);
+      expect(match.honorPts).toBe(unit(g) * (V.captainKills + V.generalKills));
+      expect(rep(g, match)).toBeCloseTo((V.captainRep + V.generalRep) * diplomacyK(g));
+      expect(match.def.factions[hero]).toBe(hero === 'alliance' ? 'faction:730' : 'faction:729');
+    }
+  });
+
+  it('pays the end of a match to the hero\'s side: towers standing (and the graveyard\'s reputation), graveyards held, a captain alive; once', () => {
+    const { g, match } = make();
+    match.av!.destroyed['tower:8'] = true;
+    kill(match, 'general', 'horde');
+    match.winner = 'alliance';
+    const towers = 3, graveyards = match.av!.objectives.filter((o) => o.kind === 'graveyard' && match.bases[o.id]!.holder === 'alliance').length;
+    expect(graveyards).toBeGreaterThan(0);
+    alterac.ended!(g, match);
+    alterac.ended!(g, match);
+    expect(match.honorPts).toBe(unit(g) * (towers * V.endTowerKills + V.endCaptainKills));
+    expect(rep(g, match)).toBeCloseTo((towers * V.endTowerRep + (towers + graveyards) * V.endGraveyardRep + V.endCaptainRep) * diplomacyK(g));
+  });
+
+  it('a loss pays the end too, and a captain killed pays nothing at the end', () => {
+    const { g, match } = make();
+    kill(match, 'general', 'alliance');
+    kill(match, 'captain', 'alliance');
+    match.winner = 'horde';
+    alterac.ended!(g, match);
+    expect(match.honorPts).toBe(unit(g) * 4 * V.endTowerKills);
+  });
+
+  it('a quit keeps what was paid and pays no end; a forfeit keeps it too', () => {
+    for (const how of ['quit', 'forfeit'] as const) {
+      const { g, match } = make();
+      g.match = match;
+      g.mode = 'bg';
+      match.av!.destroyed['tower:12'] = true;
+      alterac.paid(g, match);
+      const had = match.honorPts;
+      expect(had).toBeGreaterThan(0);
+      bgEnd(g, match, how === 'quit', how === 'forfeit');
+      expect(g.player.honor.points).toBe(had);
+      expect(match.av!.paid.end).toBeUndefined();
+    }
+  });
+});
+
+describe('the view', () => {
+  it('reads the sides, and per place the objectives, the captain and general and what stands there', () => {
+    const { match } = make();
+    put(match, 'alliance', NORTH, 3);
+    const v = matchView(match);
+    expect(v.av!.sides.alliance).toEqual({ towers: 4, captain: true, marshals: 4, general: true });
+    const north = v.av!.places.find((p) => p.place === NORTH)!;
+    expect(north.objectives.map((o) => o.id)).toEqual(['tower:8', 'tower:7']);
+    expect(north.objectives[0]).toMatchObject({ holder: 'alliance', destroyed: false, guards: { alive: 4, total: 4 } });
+    expect(north.here).toEqual({ alliance: 3, horde: 0 });
+    expect(north.seated).toBeNull();
+    const keep = v.av!.places.find((p) => p.place === 'av:keep:horde')!;
+    expect(keep.npcs).toEqual([expect.objectContaining({ kind: 'general', side: 'horde', alive: true, hp: 100 })]);
+    match.av!.destroyed['tower:8'] = true;
+    kill(match, 'captain', 'alliance');
+    expect(matchView(match).av!.sides.alliance).toMatchObject({ towers: 3, captain: false });
+  });
+
+  it('shows the seated players against a boss as n / the limit', () => {
+    const { g, match } = make();
+    put(match, 'alliance', 'av:captain:horde', 12);
+    for (let t = 0; t < 5000; t += B.stepMs) { match.time += B.stepMs; fightsStep(g, match); }
+    const place = matchView(match).av!.places.find((p) => p.place === 'av:captain:horde')!;
+    expect(place.seated).not.toBeNull();
+    expect(place.seated!.alliance.max).toBe(V.bossSeats);
+    expect(place.seated!.alliance.n).toBeGreaterThan(0);
+    expect(place.seated!.horde.max).toBe(B.fight.max);
+  });
+
+  it('is null for the other battlegrounds', () => {
+    const g = game(1);
+    g.player.level = 60;
+    const arathi = CONTENT.pvp!.battlegrounds.find((b) => b.id === 'bg:3')!;
+    expect(arathi.av).toBeUndefined();
+  });
 });
