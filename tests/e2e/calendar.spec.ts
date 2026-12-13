@@ -320,5 +320,31 @@ test('the guild calendar: a Soirée JcJ is planned, its pane, the pop, the strip
   expect(box.sh, 'nine rows scroll inside the list').toBeGreaterThan(box.ch);
   await shots(page, 'bg-report', paneHolds);
 
+  // The same past day as a raid night played away: the report, the « Présents » box scrolling, « Inconnus ».
+  await win.locator('[data-close="wGuild"]').first().click();
+  await page.evaluate(({ id, mc }) => {
+    const g = (window as any).__ga.game;
+    const e = g.player.calendar.events.find((x: any) => x.id === id);
+    e.kind = 'raid';
+    e.raidId = mc;
+    delete e.bg;
+    e.result = {
+      matches: 0, wins: 0, honor: 0, hks: 0, marks: 0, renown: 0, me: { kills: 0, bases: 0 }, came: [], away: true,
+      raid: { id: mc, killed: 7, down: 7, bosses: 10, wipes: 4, why: 'wipes', boss: 'Garr', epics: 16, mine: [], lapsed: 2, dkp: 70, came: Array.from({ length: 9 }, (_, i) => `Membre${i}`), strangers: 9, repair: 12500 },
+    };
+  }, { id: ev.id, mc: MC });
+  await page.locator('#clock').click();
+  await pickDay(page, plan.key);
+  await expect(win.locator('.calpane')).toContainText('Jouée en ton absence');
+  await expect(win.locator('.calpane')).toContainText('Boss vaincus : 7/10');
+  await expect(win.locator('.calpane')).toContainText('Arrêt : 4 wipes sur Garr');
+  await expect(win.locator('.calpane')).toContainText('2 pièces laissées (délai écoulé)');
+  await expect(win.locator('.calpane')).toContainText('Réparations à prévoir : 1 po 25 pa');
+  await expect(win.locator('.calpane')).toContainText('Présents (9)');
+  await expect(win.locator('.calpane')).toContainText('Inconnus : 9');
+  const rbox = await win.locator('.calpane .calcame').evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+  expect(rbox.sh, 'nine rows scroll inside the list').toBeGreaterThan(rbox.ch);
+  await shots(page, 'raid-report', paneHolds);
+
   expect(errors).toEqual([]);
 });
