@@ -85,6 +85,35 @@ describe('the battleground proposal', () => {
   });
 });
 
+describe('Alterac Valley in the queue', () => {
+  it('is refused under level 51 and accepted at 51', () => {
+    expect(game(1, { level: 50 }).dispatch({ type: 'bgQueue', bg: 'bg:1' })).toBe(false);
+    expect(game(1, { level: 51 }).dispatch({ type: 'bgQueue', bg: 'bg:1' })).toBe(true);
+  });
+
+  it('two whole matches at 60 through the pilot end with a general dead and one bgEnd, and replay to the same fingerprint', () => {
+    for (const seed of [1, 2]) {
+      const init = () => ({ content: CONTENT, seed, save: structuredClone(saveWith({ level: 60 })) });
+      const live = new Game(init());
+      live.dispatch({ type: 'bgQueue', bg: 'bg:1' });
+      const ends: Array<{ won: boolean; quit: boolean }> = [];
+      let match = null as Game['match'];
+      for (let t = 0; t < 12 * 3600_000 && (ends.length === 0); t += 10_000) {
+        simulate(live, 10_000, null);
+        live.dispatch({ type: 'bgAccept' });
+        if (live.match) match = live.match;
+        for (const e of live.takeEvents()) if (e.type === 'bgEnd') ends.push({ won: e.won, quit: e.quit });
+      }
+      expect(ends).toHaveLength(1);
+      expect(ends[0]!.quit).toBe(false);
+      expect(match!.av).not.toBeNull();
+      expect(match!.npcs.filter((n) => n.kind === 'general' && n.dead)).toHaveLength(1);
+      const again = replay(init(), live.journal, live.tick);
+      expect(fingerprint(again)).toBe(fingerprint(live));
+    }
+  }, 900_000);
+});
+
 describe('the battleground queue', () => {
   it('refuses: under the level, an unknown battleground, twice, a deserter, in a dungeon or a match', () => {
     const low = game(1);

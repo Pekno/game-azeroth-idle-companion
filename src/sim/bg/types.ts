@@ -90,6 +90,8 @@ export interface AvState {
   destroyed: Record<string, boolean>;
   /** The number of the fight a general is in (`BgFight.no`) once `bgGeneral` was emitted for it; null while he is not fought. */
   generalFight: Record<PvpSide, number | null>;
+  /** What the hero's side was paid for, by event (`tower:<id>`, `captain`, `general`, `end`): counters on the match, so a quit keeps what was paid and nothing is paid twice. */
+  paid: Record<string, boolean>;
 }
 
 /**
@@ -244,6 +246,8 @@ export interface BgRules {
   paid(g: Game, match: Match): void;
   /** What a win pays the hero at the match's end (called once by bgEnd, only for a win). */
   won?(g: Game, match: Match): void;
+  /** What the end of a match that was neither quit nor forfeited pays the hero, win or loss (called once by bgEnd, before its event). */
+  ended?(g: Game, match: Match): void;
   /** Whether an order on `aim` (a place id, or an aim such as `flag:horde`) is allowed, and whether it is an attack; null: refused. */
   canOrder(match: Match, aim: string): { attack: boolean } | null;
   /** Whether the standing order is done (dropped by the engine). */
@@ -281,4 +285,22 @@ export interface MatchView {
   /** Each side's flag and where it is drawn (the room's, the carrier's, the drop's); null when the battleground has none. */
   flags: Record<PvpSide, { state: BgFlag['state']; carrier: string | null; place: string; left: number; pos: [number, number] }> | null;
   bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
+  /** Alterac Valley's objectives and creatures as the window reads them; null for the other battlegrounds. */
+  av: AvView | null;
+}
+
+/** Alterac Valley in a `MatchView`: per side what is left of its defence, per place what stands there. */
+export interface AvView {
+  sides: Record<PvpSide, { towers: number; captain: boolean; marshals: number; general: boolean }>;
+  /** Every place of the road holding an objective or a creature, in the road's order. */
+  places: ReadonlyArray<{
+    place: string;
+    objectives: ReadonlyArray<{ id: string; kind: 'tower' | 'graveyard'; name: string; holder: PvpSide | null; assault: PvpSide | null; left: number; destroyed: boolean; guards: { alive: number; total: number } }>;
+    /** The captains and generals here (the guards are counted in their tower's objective, the marshals in `sides`). */
+    npcs: ReadonlyArray<{ kind: 'captain' | 'general'; name: string; side: PvpSide; alive: boolean; hp: number }>;
+    /** The players of each side standing here. */
+    here: Record<PvpSide, number>;
+    /** A fight against a captain or a general is on here: each side's players seated, and its limit (« 9 / 15 »); null otherwise. */
+    seated: Record<PvpSide, { n: number; max: number }> | null;
+  }>;
 }

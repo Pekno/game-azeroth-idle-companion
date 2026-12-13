@@ -27,6 +27,9 @@ export function repPaid(g: Game, match: Match): void {
   }
 }
 
+/** The hero's side's faction of the match gains `n`, Diplomacy applied (Alterac Valley's events pay it). */
+export const repGain = pay;
+
 /** A flag captured by the hero's side: the capture's reputation (Warsong Gulch's rules call it). */
 export function captureRep(g: Game, match: Match): void {
   pay(g, match, R.capture);
