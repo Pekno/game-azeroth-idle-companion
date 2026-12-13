@@ -1,3 +1,4 @@
+import type { BattlegroundDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { available, seated } from '../guild.ts';
@@ -7,7 +8,7 @@ import { newSeed, Rng } from '../rng.ts';
 import { createMatch } from './engine.ts';
 import { bgEnd } from './hero.ts';
 import { resultOf, stopNight } from './night.ts';
-import { bracketOf, rollTeams, type GuildSeat } from './roster.ts';
+import { bracketFor, rollTeams, type GuildSeat } from './roster.ts';
 import { RULES } from './rules.ts';
 import type { GuildMember } from '../types.ts';
 
@@ -88,17 +89,17 @@ export function bgForfeit(g: Game): boolean {
 const free = (g: Game): boolean => g.mode === 'zone' && g.group[0]!.hp > 0 && !['come', 'fight', 'die', 'dead', 'mourn', 'fallen'].includes(g.zone.phase);
 
 /** The guild members who could come: free, in the hero's bracket (their level now), none seated elsewhere (founded guild only). */
-export function guildCandidates(g: Game): GuildMember[] {
+export function guildCandidates(g: Game, def?: BattlegroundDef): GuildMember[] {
   if (!g.player.guild.founded) return [];
-  const [lo, hi] = B.brackets[bracketOf(g.player.level)]!;
+  const { lo, hi } = bracketFor(def, g.player.level);
   return g.members.filter((m) => available(m) && !seated(g, m.name) && m.level >= lo && m.level <= hi);
 }
 
 /** The guild members who come: the candidates, at most the team less the hero, shuffled on `rng.bg`. */
-function guildSeats(g: Game, maxPlayers: number): GuildSeat[] {
+function guildSeats(g: Game, def: BattlegroundDef): GuildSeat[] {
   if (!g.player.guild.founded) return [];
-  const ok = guildCandidates(g);
-  return g.rng.bg.shuffle(ok).slice(0, maxPlayers - 1).map((m) => ({ name: m.name, race: m.race, cls: m.cls, gender: m.gender, role: m.role === 'heal' ? 'heal' : 'dps', level: m.level }));
+  const ok = guildCandidates(g, def);
+  return g.rng.bg.shuffle(ok).slice(0, def.maxPlayers - 1).map((m) => ({ name: m.name, race: m.race, cls: m.cls, gender: m.gender, role: m.role === 'heal' ? 'heal' : 'dps', level: m.level }));
 }
 
 /** Starts the match of the queued battleground: the road is left as a dungeon's is, the guild members come, the deserter's wait begins. */
@@ -110,7 +111,7 @@ export function startMatch(g: Game, bg: string): void {
   leaveQueue(g, null);
   const night = g.bgQueue?.night;
   g.bgQueue = null;
-  const seats = guildSeats(g, def.maxPlayers);
+  const seats = guildSeats(g, def);
   const seed = newSeed(g.rng.bg);
   const teams = rollTeams(g, new Rng(seed).fork(), def, seats);
   g.match = createMatch(g, def, RULES[bg]!, seed, teams);

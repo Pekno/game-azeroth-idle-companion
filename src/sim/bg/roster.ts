@@ -22,6 +22,17 @@ export function bracketOf(level: number): number {
   return i >= 0 ? i : level < B.brackets[0]![0] ? 0 : B.brackets.length - 1;
 }
 
+/** The levels a match of a battleground is played in, and the share of its strangers who are twinks. */
+export interface Bracket { lo: number; hi: number; twink: number }
+
+/** The bracket a hero of `level` plays `def` in: Alterac Valley has its own (`av.bracket`, no twink), the others the level's of `CONFIG.bg.brackets`. */
+export function bracketFor(def: BattlegroundDef | undefined, level: number): Bracket {
+  if (def?.av) return { lo: B.av.bracket[0], hi: B.av.bracket[1], twink: 0 };
+  const i = bracketOf(level);
+  const [lo, hi] = B.brackets[i]!;
+  return { lo, hi, twink: B.twink.share[i] ?? 0 };
+}
+
 /** A guild member who comes to the match (the caller picks them: sim/bg/queue.ts). */
 export interface GuildSeat {
   name: string;
@@ -41,16 +52,16 @@ const blank = (e: Omit<BgPlayer, 'hp' | 'mana' | 'place' | 'to' | 'arriveAt' | '
  * (a rank's more at 60, capped by CONFIG.gear.mate.kMax); a twink, at the bracket's share, is at its top level with `twink.gs`.
  * `used`: the names taken; the new one is added.
  */
-export function rollStranger(g: Game, r: Rng, team: PvpSide, bracket: number, used: Set<string>, role?: 'dps' | 'heal'): BgPlayer {
+export function rollStranger(g: Game, r: Rng, team: PvpSide, bracket: Bracket, used: Set<string>, role?: 'dps' | 'heal'): BgPlayer {
   const content = g.content;
-  const [lo, hi] = B.brackets[bracket]!;
+  const { lo, hi } = bracket;
   const races = racesOfSide(content, team);
   const rl: 'dps' | 'heal' = role ?? (r.chance(B.stranger.healer) ? 'heal' : 'dps');
   const classes = content.roleClasses[rl].filter((c) => races.some((x) => canPlay(content, x.id, c)));
   const cls = r.pick(classes);
   const race = r.pick(races.filter((x) => canPlay(content, x.id, cls))).id;
   const gender: Gender = r.chance(0.5) ? 'f' : 'm';
-  const twink = lo < hi && r.chance(B.twink.share[bracket] ?? 0);
+  const twink = lo < hi && r.chance(bracket.twink);
   const [w0, w1] = B.stranger.levelWeight;
   const level = twink ? hi : r.weighted(Array.from({ length: hi - lo + 1 }, (_, i) => lo + i), (l) => (hi === lo ? 1 : w0 + ((w1 - w0) * (l - lo)) / (hi - lo)));
   const name = pickName(g, used);
@@ -66,7 +77,7 @@ export function rollStranger(g: Game, r: Rng, team: PvpSide, bracket: number, us
 export function rollTeams(g: Game, r: Rng, def: BattlegroundDef, guildMates: readonly GuildSeat[] = []): [BgPlayer[], BgPlayer[]] {
   const mine = g.hero.race.faction as PvpSide;
   const theirs: PvpSide = mine === 'alliance' ? 'horde' : 'alliance';
-  const bracket = bracketOf(g.player.level);
+  const bracket = bracketFor(def, g.player.level);
   const used = new Set<string>([ME, g.player.name]);
   const home: BgPlayer[] = [blank({ name: g.player.name, race: g.player.race, cls: g.player.cls, gender: g.player.gender, role: g.player.role === 'heal' ? 'heal' : 'dps', level: g.player.level, team: mine, slot: 0, me: true })];
   for (const m of guildMates) {
