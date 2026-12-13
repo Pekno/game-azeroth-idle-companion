@@ -10,6 +10,8 @@ import { itemScore } from './items.ts';
 import { grayLevel } from './levels.ts';
 import { isJunk } from './player.ts';
 import { nightOn } from './bg/night.ts';
+import { raidBlockKind } from './raid.ts';
+import { raidNightEvent, raidNightSoon } from './raid-night.ts';
 import { firstDungeonLevel } from './queue.ts';
 import { recipeById } from './crafting.ts';
 import { profName } from './professions.ts';
@@ -26,7 +28,7 @@ import type { DungeonHabit, Item, MissedNight, NightResult, Quality } from './ty
  * played it, up to CONFIG.offline.capMs, then summed up in an OfflineReport for the summary on return. The same sim and
  * the same rules as live play, piloted by the player's own settings: outings, quests, meals, the nights at the Town with
  * the innkeeper and the Forge as they are set, deaths and ghost runs, the hearthstone, auto-travel when it is on, the
- * rares and their respawns. Never a raid, and a hero in a run when they left is not caught up (the run waits). Random dungeons
+ * rares and their respawns. A planned raid night is played (raid-night.ts); a hero in a run when they left is not caught up (the run waits). Random dungeons
  * take a share of the time (the player's own habit, CONFIG.offline.dungeons.share with no history, R4): the pilot queues on the ticks where the runs' time is under the
  * share of the time played, with the player's own roll policy, recruitment and wishlist; the runs are real, at Classic's full
  * XP and loot. A run is not in the save, so one still going at the end plays on (up to `overrunMs`, then the group gives up).
@@ -160,10 +162,10 @@ export interface CatchUpRun {
    * `nightNow` names the night under way for the progress bar (`i` of `n`, from 1), null outside it.
    */
   phase: 'road' | 'nights';
-  nightNow: { name: string; i: number; n: number } | null;
+  nightNow: { name: string; i: number; n: number; kind: 'raid' | 'bg' } | null;
   /** The nights past the cap still to play (their id and the real-time span to play), the one under way, how many were planned, and the last clock told. */
-  readonly nightPlan: Array<{ id: number; start: number; end: number }>;
-  nightCur: { id: number; t: number; end: number; over: number; after: boolean } | null;
+  readonly nightPlan: Array<{ id: number; kind: 'raid' | 'bg'; start: number; end: number }>;
+  nightCur: { id: number; kind: 'raid' | 'bg'; t: number; end: number; over: number; after: boolean } | null;
   nightN: number;
   nightI: number;
   nightT: number;
@@ -278,6 +280,7 @@ function count(run: CatchUpRun, e: SimEvent): void {
       }
       break;
     case 'summary': {
+      if (e.raid) break;
       const d = run.dungeons;
       d.runs++;
       if (e.kind === 'done') d.done++;
@@ -320,12 +323,23 @@ function playSlice(run: CatchUpRun, ms: number, queueing: boolean, stop: (g: Gam
     if (stop(g)) return;
     const now = run.played + i * CONFIG.tickMs;
     // A battleground night (or its match) is the hero's own time: no dungeon queue, and its time counts neither way in the share.
-    const night = nightOn(g) || g.mode === 'bg';
+    const soon = raidNightSoon(g);
+    const raidSoon = !!soon && [null, 'roster', 'busy'].includes(raidBlockKind(g, g.content.raids.find((r) => r.id === soon.raidId), soon.weekId));
+    const night = nightOn(g) || g.mode === 'bg' || raidSoon || !!g.run?.raid;
     if (night && g.queue) g.dispatch({ type: 'leaveQueue' });
+    // A raid night's hour: start it (a blocked night journals a command only when its reason changes).
+    const ev = raidNightEvent(g);
+    if (ev && g.mode === 'zone' && !g.run && !g.match) {
+      const kind = raidBlockKind(g, g.content.raids.find((r) => r.id === ev.raidId), ev.weekId);
+      if (kind === null || kind !== ev.result?.block) {
+        g.dispatch({ type: 'raidNight' });
+        if ((g.run as Game['run'])?.raid) run.nightIds.add(ev.id);
+      }
+    }
     autopilot(g, !night && open && g.player.level >= run.firstDungeon && run.dungeonMs < run.share * (now - run.nightMs) && run.total - now >= D.minLeftMs ? queuePilot : OFFLINE_PILOT);
     g.step(CONFIG.tickMs);
     if (night) run.nightMs += CONFIG.tickMs;
-    if (g.mode === 'dungeon') run.dungeonMs += CONFIG.tickMs;
+    if (g.mode === 'dungeon' && !g.run?.raid) run.dungeonMs += CONFIG.tickMs;
     else if (greyZone(g)) {
       run.grey.ms += CONFIG.tickMs;
       run.grey.zone = g.player.zone;
@@ -346,7 +360,8 @@ const settled = (g: Game): boolean => g.mode === 'zone' && !g.run && !g.queue;
 function playOverrun(run: CatchUpRun): void {
   const g = run.game;
   if (g.queue && g.mode === 'zone' && (g.queue.phase !== 'go' || run.over >= O.dungeons.overrunMs)) g.dispatch({ type: 'leaveQueue' });
-  if (g.run && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'giveUpRun' });
+  if (g.run?.raid && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'raidLeaveAway' });
+  else if (g.run && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'giveUpRun' });
   if (g.match && g.mode === 'bg' && run.over >= O.dungeons.overrunMs) g.dispatch({ type: 'bgForfeit' });
   if (settled(g)) return;
   if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.played });
@@ -390,13 +405,14 @@ export function playCatchUp(run: CatchUpRun, ms: number = Infinity): boolean {
  */
 function startNights(run: CatchUpRun): void {
   if (run.since <= 0) return;
+  const g = run.game;
   const C = CONFIG.calendar;
   const from = run.since + run.total;
   const to = run.since + run.absent;
-  const plan = run.game.player.calendar.events
-    .filter((e) => e.kind === 'bg' && !e.missed && !e.result?.stopped && e.at + C.windowMs > from && e.at < to)
+  const plan = g.player.calendar.events
+    .filter((e) => (e.kind === 'bg' || (e.kind === 'raid' && !e.done && g.content.raids.some((r) => r.id === e.raidId))) && !e.missed && !e.result?.stopped && e.at + C.windowMs > from && e.at < to)
     .sort((a, b) => a.at - b.at || a.id - b.id)
-    .map((e) => ({ id: e.id, start: Math.max(e.at, from), end: Math.min(e.at + C.windowMs, to) }))
+    .map((e) => ({ id: e.id, kind: e.kind === 'raid' ? 'raid' as const : 'bg' as const, start: Math.max(e.at, from), end: Math.min(e.at + C.windowMs, to) }))
     .filter((n) => n.start < n.end)
     .slice(0, C.awayNights);
   if (!plan.length) return;
@@ -422,10 +438,11 @@ function playNight(run: CatchUpRun): boolean {
     }
     const ev = g.player.calendar.events.find((e) => e.id === next.id);
     if (!ev || ev.missed || ev.result?.stopped) return false;
-    cur = run.nightCur = { id: next.id, t: Math.max(next.start, run.nightT), end: next.end, over: 0, after: false };
-    run.nightNow = { name: eventName(g, ev), i: ++run.nightI, n: run.nightN };
+    cur = run.nightCur = { id: next.id, kind: next.kind, t: Math.max(next.start, run.nightT), end: next.end, over: 0, after: false };
+    run.nightNow = { name: eventName(g, ev), i: ++run.nightI, n: run.nightN, kind: next.kind };
     run.alone = true;
   }
+  if (cur.kind === 'raid') return playRaidNight(run, cur);
   if (!cur.after) {
     if (cur.t < cur.end) {
       const slice = Math.min(SLICE_MS, cur.end - cur.t);
@@ -452,6 +469,59 @@ function playNight(run: CatchUpRun): boolean {
   return false;
 }
 
+/**
+ * One step of a raid night: slices of its window until the raid is done and the hero back on the road; a raid under way at the window's
+ * end plays on to the absence's end (the clock told a slice at a time), then past the overrun the hero leaves it (`raidLeaveAway`).
+ * A night never started by its window's end is left (the return's clock marks it missed).
+ */
+function playRaidNight(run: CatchUpRun, cur: NonNullable<CatchUpRun['nightCur']>): boolean {
+  const g = run.game;
+  const ev = g.player.calendar.events.find((e) => e.id === cur.id);
+  const abs = run.since + run.absent;
+  if ((ev?.done && settled(g)) || !ev) {
+    run.nightCur = null;
+    return false;
+  }
+  if (!g.run?.raid && cur.t >= cur.end) {
+    if (ev.done || cur.t >= abs) {
+      if (settled(g)) {
+        run.nightCur = null;
+        return false;
+      }
+    } else {
+      run.nightCur = null;
+      return false;
+    }
+  }
+  if (cur.t < abs && (cur.t < cur.end || g.run?.raid)) {
+    const slice = Math.min(SLICE_MS, (g.run?.raid ? abs : cur.end) - cur.t);
+    g.dispatch({ type: 'clock', now: cur.t });
+    run.nightT = cur.t;
+    playSlice(run, slice, true, () => false);
+    for (const e of g.takeEvents()) count(run, e);
+    cur.t += slice;
+    return false;
+  }
+  // The absence's end reached with the raid still under way: it plays on a slice at a time, then the hero leaves it.
+  cur.after = true;
+  if (g.run?.raid) {
+    if (cur.over >= O.dungeons.overrunMs) g.dispatch({ type: 'raidLeaveAway' });
+    else {
+      playSlice(run, SLICE_MS, false, () => false);
+      for (const e of g.takeEvents()) count(run, e);
+      cur.over += SLICE_MS;
+    }
+    return false;
+  }
+  if (!settled(g)) {
+    playSlice(run, SLICE_MS, false, settled);
+    for (const e of g.takeEvents()) count(run, e);
+    return false;
+  }
+  run.nightCur = null;
+  return false;
+}
+
 /** Ends the catch-up: the guild's members progress for the time played (a journaled command), and the report. */
 export function endCatchUp(run: CatchUpRun): OfflineReport {
   const g = run.game;
@@ -464,7 +534,7 @@ export function endCatchUp(run: CatchUpRun): OfflineReport {
     .filter((e) => run.nightIds.has(e.id) && e.result)
     .sort((a, b) => a.at - b.at)
     .map((e) => ({ id: e.id, kind: e.kind, bg: e.bg ?? '', name: eventName(g, e), at: e.at, tz: e.tz, result: JSON.parse(JSON.stringify(e.result)) as NightResult }));
-  // The real moment of the return: every calendar night of the whole absence is rolled over, the cap or not (no raid is started).
+  // The real moment of the return: every calendar night of the whole absence is rolled over, the cap or not (a raid night's raid was started by `raidNight` while its hour was played, never here).
   if (run.since > 0) g.dispatch({ type: 'clock', now: run.since + run.absent });
   // A weekly series rolled over in two clocks (a slice's, then the return's) is one entry: its counts add up, from its first night.
   const missed: OfflineReport['missed'] = [];
