@@ -16,7 +16,7 @@ import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './fr
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { routeState, stageTime, tripSummary, wayText } from './route-text.ts';
+import { glue, routeState, stageTime, tripSummary, wayText } from './route-text.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -243,7 +243,7 @@ function flightsLine(app: App, z: ZoneDef): string {
     : '<div class="mzi mzfl">Pas de maître de vol de ton camp dans cette zone.</div>';
   if (z.id === g.player.zone || g.mode !== 'zone') return fm;
   const t = tripSummary(g, z);
-  const way = t ? `Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${money(t.fare)}` : ''}${t.broke ? ' · faute d’or' : ''}` : 'Trajet : aucun chemin connu';
+  const way = t ? `Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${glue(money(t.fare))}` : ''}${t.broke ? ' · faute d’or' : ''}` : 'Trajet : aucun chemin connu';
   return `${fm}<div class="mzi mztr">${esc(way)}</div>`;
 }
 

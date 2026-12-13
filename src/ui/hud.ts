@@ -35,7 +35,7 @@ import { matchView } from '../sim/bg/engine.ts';
 import { bgHero, bgHeroLife } from '../sim/bg/view.ts';
 import { $, at, bagMoney, cap, classMedal, coins, CON_COLOR, conLevel, esc, FACTION_COLOR, FRAME_K, frameImg, imWhole, link, masteryShown, nameBar, POWER_COLOR, pvpIcon, POWER_HOW, POWER_NAME, rankTip, repBar, RL, standingText, TONE } from './kit.ts';
 import { frameArt } from './frame.ts';
-import { fareText, nextTrip, stageTime, tripView, wayText } from './route-text.ts';
+import { fareText, glue, nextTrip, stageTime, tripView, wayText } from './route-text.ts';
 import { questsHTML, TRACKED_MAX } from './quest-tracker.ts';
 import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
@@ -920,7 +920,7 @@ function nextHtml(g: Game): string {
   const n = nextTrip(g);
   if (!n) return '';
   const way = wayText(n);
-  return `<div class="ob tknext" style="color:#ffd36b;padding-left:12px;text-indent:-12px">${imWhole('townFlight', 12)} Ensuite : ${esc(n.to)} · ${stageTime(n.ms)}<br><span style="color:#9aa4b0">${esc(way)}${n.fare > 0 ? ` · ${esc(money(n.fare))}` : ''}${n.broke ? ' · faute d’or' : ''}</span></div>`;
+  return `<div class="ob tknext" style="color:#ffd36b;padding-left:12px;text-indent:-12px">${imWhole('townFlight', 12)} Ensuite : ${esc(n.to)} · ${stageTime(n.ms)}<br><span style="color:#9aa4b0">${esc(way)}${n.fare > 0 ? ` · ${esc(glue(money(n.fare)))}` : ''}${n.broke ? ' · faute d’or' : ''}</span></div>`;
 }
 
 /**

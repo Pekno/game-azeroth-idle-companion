@@ -4,7 +4,7 @@
 .qwcol{flex:1;min-width:0;display:flex;flex-direction:column}
 .qwcol>.qscroll{flex:1;min-height:0}
 .qwell>.qbar{position:relative;flex:none}
-.mside .qwell{flex:1}
+.mside .qwell{flex:1 0 104px}
 .mcols{position:relative;flex:none;height:var(--colt-h,20px);margin-bottom:2px}
 .mz>span{position:relative}
 .mzm{display:flex;justify-content:center}

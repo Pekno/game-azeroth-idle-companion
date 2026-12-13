@@ -4,7 +4,7 @@ import type { Game } from '../../src/sim/game.ts';
 import { flightMarksOf, planQuest, type RouteLeg, type ZoneTask } from '../../src/sim/zone.ts';
 import { travelLines } from '../../src/ui/offline-travel.ts';
 import { byWhere, whereOf, whereText } from '../../src/ui/quest-where.ts';
-import { fareText, stagesOfLegs, tripView } from '../../src/ui/route-text.ts';
+import { fareText, stageTime, stagesOfLegs, tripView } from '../../src/ui/route-text.ts';
 import { game } from './helpers/content.ts';
 
 vi.mock('../../src/assets/index.ts', () => {
@@ -56,6 +56,10 @@ describe('a route as stages', () => {
     expect(v.stages[3].text).toBe('Vol : Orgrimmar → Crossroads → Ratchet');
     expect(v.left).toBeGreaterThan(0);
     expect(fareText(v)).toMatch(/^Payé : /);
+    // A figure never parts from its unit at a line's end: the fare's and the durations' spaces are non-breaking.
+    expect(fareText({ fare: 1190, paid: true })).toBe('Payé : 11 pa 90 pc');
+    expect(stageTime(126_000)).toBe('2 min 06 s');
+    expect(stageTime(30_000)).toBe('30 s');
     // Not on a trip: nothing.
     z.phase = 'wait';
     expect(tripView(g)).toBeNull();

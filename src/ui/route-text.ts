@@ -10,9 +10,12 @@ import { flightMarksOf, routeNow, travelLegOf, travelRoute, tripTo, type RouteLe
  * Null off the route's own stretch (the hearthstone, the Town's street, the landing) or with no route (the flat flight).
  */
 
+/** Glues a figure to its unit with non-breaking spaces (« 2 min 06 s », « 11 pa 90 pc »), so a narrow tracker never leaves a number alone at a line's end. */
+export const glue = (text: string): string => text.replace(/ /g, ' ');
+
 const secs = (ms: number): string => {
   const s = Math.max(0, Math.ceil(ms / 1000));
-  return s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
+  return glue(s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`);
 };
 
 export function routeLine(g: Game): string | null {
@@ -117,7 +120,7 @@ export function tripView(g: Game): TripView | null {
 }
 
 /** The fare in words, or '' when the trip is free. */
-export const fareText = (t: Pick<TripView, 'fare' | 'paid'>): string => (t.fare > 0 ? `${t.paid ? 'Payé' : 'Tarif'} : ${money(t.fare)}` : '');
+export const fareText = (t: Pick<TripView, 'fare' | 'paid'>): string => (t.fare > 0 ? `${t.paid ? 'Payé' : 'Tarif'} : ${glue(money(t.fare))}` : '');
 
 /** « 3 min 10 s » for a stage's length (the same wording as the live line). */
 export const stageTime = (ms: number): string => secs(ms);
