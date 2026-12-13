@@ -138,7 +138,12 @@ export function setOff(g: Game, fromTown = false): void {
     : `${cap(stones)} pour rejoindre le maître de vol : direction ${to.name} (${band}).`,
     'gold',
   );
-  g.emit({ type: 'travel', to: to.id });
+  // A zone change with no route (a world with no flights) is still a change: the event carries the route's counts only when there is one.
+  g.emit({
+    type: 'travel',
+    to: to.id,
+    ...(route ? { route: { ms: route.ms, flights: route.legs.filter((l) => l.kind === 'fly').length, boats: route.legs.filter((l) => l.kind === 'ride').length, walkedFor: !!route.walkedFor } } : {}),
+  });
   g.touch('party', 'pops', 'tracker', 'inventory', 'save');
 }
 

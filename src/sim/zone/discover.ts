@@ -18,6 +18,7 @@ export function learnNode(g: Game, id: string): boolean {
   const taxi = g.player.taxi;
   if (!n || taxi.includes(id) || !n.sides.includes(sideOf(g))) return false;
   taxi.push(id);
+  g.emit({ type: 'taxiLearned', id });
   g.say(`${NEW} (${n.name})`, 'gold');
   g.touch('save');
   return true;
@@ -34,6 +35,7 @@ export function payFare(g: Game, fare: number): void {
   const p = g.player;
   const paid = Math.min(fare, p.gold);
   p.gold -= paid;
+  g.emit({ type: 'fare', copper: paid });
   g.say(`Le maître de vol est payé : ${money(paid)}.`, 'dim');
   g.touch('inventory', 'hud');
 }

@@ -78,7 +78,11 @@ export type SimEvent =
   /** A rival guild's courtship of a member ended (rivals.ts poachStep): they left, stayed, or stayed after the hero talked to them. */
   | { type: 'poach'; name: string; guild: string; outcome: 'left' | 'stayed' | 'kept' }
   /** The flight to another zone (world map) sets off: the hearthstone home, the Town, the flight (zone.ts travelLeg). */
-  | { type: 'travel'; to: string }
+  | { type: 'travel'; to: string; route?: { ms: number; flights: number; boats: number; walkedFor: boolean } }
+  /** A flight master's fare was paid as the flyer took off (copper actually taken from the purse; travel.ts takeOff, discover.ts payFare). */
+  | { type: 'fare'; copper: number }
+  /** The hero learned a flight master (discover.ts learnNode). */
+  | { type: 'taxiLearned'; id: string }
   /** The flight got there: at the landing, the destination's Town (or at once, back from a dungeon). */
   | { type: 'arrivedZone'; zone: string }
   /** An achievement was earned (sim/achievements.ts earn; never for the silent retro grant at load). */

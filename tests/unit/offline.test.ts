@@ -430,6 +430,46 @@ describe('a zone grey to the hero (#97)', () => {
   }, 60_000);
 });
 
+describe('the travel of an absence (#339)', () => {
+  // The same level-30 warrior in Elwynn Forest, grey to him: auto-travel moves him on within minutes, and the report counts what the sim did.
+  const GREY = { ...zoneOnly(defaultSave(CONTENT)), cls: 'Guerrier', level: 30, zone: 'zone:12', equipment: dollOf(CONTENT, 'Guerrier', 30, 'green') };
+
+  it('counts the zone changes, their legs, the time and the fares the sim made, and the masters learned', () => {
+    const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: true } } });
+    const taxi = g.player.taxi.length;
+    const gold = g.player.gold;
+    const r = catchUp(g, 2 * H)!;
+    const t = r.travel;
+    expect(t.n).toBeGreaterThanOrEqual(1);
+    expect(t.ms).toBeGreaterThan(0);
+    // (He knows no master yet: the way is on foot, and the masters of the towns he passes are learned.)
+    expect(t.flights).toBe(0);
+    expect(t.fare).toBe(0);
+    expect(t.learned.length).toBeGreaterThan(0);
+    expect(t.learned.length).toBe(g.player.taxi.length - taxi);
+    expect(r.zone.to).not.toBe(r.zone.from);
+    // The fares are copper taken from the purse: no more than the purse could have held.
+    expect(t.fare).toBeLessThanOrEqual(gold + r.gold.earned);
+  }, 120_000);
+
+  it('counts nothing when the hero never leaves his zone', () => {
+    const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: false } } });
+    const r = catchUp(g, H)!;
+    expect(r.travel).toEqual({ n: 0, ms: 0, flights: 0, boats: 0, fare: 0, broke: 0, learned: [] });
+  }, 60_000);
+
+  it('a zone change with no route is still a change (the 	ravel event without a route)', () => {
+    const g = new Game({ content: CONTENT, seed: 21, save: { ...GREY, settings: { ...GREY.settings, autoTravel: false } } });
+    const run = beginCatchUp(g, H)!;
+    g.emit({ type: 'travel', to: 'zone:40' });
+    g.emit({ type: 'fare', copper: 250 });
+    g.emit({ type: 'travel', to: 'zone:40', route: { ms: 60_000, flights: 2, boats: 1, walkedFor: true } });
+    g.emit({ type: 'taxiLearned', id: 'nope' });
+    playCatchUp(run, 20);
+    const r = endCatchUp(run);
+    expect(r.travel).toMatchObject({ n: 2, ms: 60_000, flights: 2, boats: 1, fare: 250, broke: 1, learned: ['nope'] });
+  }, 60_000);
+});
 describe('PvP in absence', () => {
   it('the road’s PvP steps are played like any other, and the report counts them (fights, deaths, honorable kills)', () => {
     // A level-20 orc in Westfall (the Alliance's: frequent PvP steps), in a doll of blues.
