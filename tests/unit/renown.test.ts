@@ -10,7 +10,8 @@ import {
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { learnFromBoss, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { guildMate, meMate, newMember } from '../../src/sim/members.ts';
-import { raidBossDown, raidClear, raidRec, raidStop } from '../../src/sim/raid.ts';
+import { guildSeats } from '../../src/sim/guild.ts';
+import { raidBossDown, raidMates, raidClear, raidRec, raidStop } from '../../src/sim/raid.ts';
 import type { RouteNode } from '../../src/sim/map.ts';
 import { createRun, finishRun, giveUp, recruitable, recruitMate, type Run } from '../../src/sim/run.ts';
 import { defaultSave } from '../../src/sim/player.ts';
@@ -117,24 +118,34 @@ describe('the renown and its ranks', () => {
 });
 
 describe('the gains and the losses', () => {
-  it('a dungeon finished with 4 guild seats (the hero counted) gives +10; with 3, nothing', () => {
+  it('a dungeon finished with 4 guild seats (the hero counted) gives 4 × dungeonPer, 5 seats 13; with 3, nothing', () => {
     const g = guildGame(5);
     dungeon(g, 3);
     finishRun(g);
-    expect(g.player.guild.renown).toBe(R.dungeon);
+    expect(g.player.guild.renown).toBe(Math.round(4 * R.dungeonPer));
+    expect(g.player.guild.renown).toBe(10);
+    const f = guildGame(5);
+    dungeon(f, 4);
+    finishRun(f);
+    expect(f.player.guild.renown).toBe(Math.round(5 * R.dungeonPer));
+    expect(chat(f).some((l) => /Renommée de la guilde : \+13 \(5 guildés, donjon de guilde\)/.test(l))).toBe(true);
     const h = guildGame(5, 2);
     dungeon(h, 2);
     finishRun(h);
     expect(h.player.guild.renown).toBe(0);
   });
 
-  it('a boss of the raid gives +8, the raid cleared +40', () => {
+  it('a boss of the raid and the raid cleared pay per guild member there', () => {
     const g = raidGuild();
+    const n = guildSeats(g, raidMates(g.run!));
+    expect(n).toBeGreaterThan(0);
+    const boss = Math.round(R.raidBossPer * n);
+    const clear = Math.round(R.raidClearPer * n);
     raidBossDown(g, { t: 'boss', ref: 0, name: 'Lucifron' } as RouteNode);
-    expect(g.player.guild.renown).toBe(R.raidBoss);
+    expect(g.player.guild.renown).toBe(boss);
     raidClear(g);
-    expect(g.player.guild.renown).toBe(R.raidBoss + R.raidClear);
-    expect(chat(g).some((l) => /Renommée de la guilde : \+40 \(raid terminé\)/.test(l))).toBe(true);
+    expect(g.player.guild.renown).toBe(boss + clear);
+    expect(chat(g).some((l) => l.includes(`+${clear} (${n} guildés, raid terminé)`))).toBe(true);
   });
 
   it('a dungeon given up costs 3 only when it started with 4 guild seats; a raid night lost costs 10; a member who leaves 2', () => {

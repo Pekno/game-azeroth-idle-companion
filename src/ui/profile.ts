@@ -4,7 +4,7 @@ import { classColor } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { craftName, specName } from '../sim/crafting.ts';
-import { charterPrice, contactChance, guildKind, guildLean, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownFactor, renownPay, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
+import { charterPrice, contactChance, guildKind, guildLean, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownFactor, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
 import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryMind, masteryOf, pvpMasteryOf, type MasteryKind } from '../sim/mastery.ts';
@@ -326,11 +326,12 @@ export function memberProfile(g: Game, m: GuildMember): string {
 function renownMoves(g: Game): string {
   const R = CONFIG.guild.renown;
   const sg = (n: number): string => `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+  const rate = (n: number, kind: 'pve' | 'pvp'): string => `+${(n * renownFactor(g, kind)).toLocaleString('fr-FR', { maximumFractionDigits: 2 })}`;
   return [
-    `${sg(renownPay(g, R.dungeon, 'pve'))} par donjon fini à ${R.dungeonSeats} guildés`,
-    `${sg(renownPay(g, R.raidBoss, 'pve'))} par boss de raid`,
-    `${sg(renownPay(g, R.raidClear, 'pve'))} par raid vidé`,
-    `${sg(renownPay(g, R.bgWin, 'pvp'))} par bataille gagnée à ${R.bgSeats + 1} guildés`,
+    `${rate(R.dungeonPer, 'pve')} par guildé présent dans un donjon (${R.dungeonSeats} au moins)`,
+    `${rate(R.raidBossPer, 'pve')} par guildé par boss de raid`,
+    `${rate(R.raidClearPer, 'pve')} par guildé par raid terminé`,
+    `${rate(R.bgWinPer, 'pvp')} par guildé présent dans une bataille gagnée (${R.bgSeats + 1} au moins)`,
     `${sg(R.gaveUp)} donjon ou bataille abandonnés`,
     `${sg(R.raidLost)} nuit de raid perdue`,
     `${sg(R.memberLeft)} départ en colère`,

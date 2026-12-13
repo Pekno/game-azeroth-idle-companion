@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { game } from './helpers/content.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import type { Game } from '../../src/sim/game.ts';
-import { admissionMastery, changeRenown, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
+import { admissionMastery, changeRenown, renownEvent, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
 import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { renownCard } from '../../src/ui/profile.ts';
 import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
@@ -70,11 +70,11 @@ describe('the pay', () => {
   it('pays every gain whole and never under 1, at every lean', () => {
     for (const s of [0, 0.5, 0.75, 1]) {
       const g = guildAt(s);
-      for (const base of [R.dungeon, R.raidBoss, R.raidClear, R.bgWin]) for (const kind of ['pve', 'pvp'] as const) {
-        const v = renownPay(g, base, kind);
+      for (const base of [R.dungeonPer, R.raidBossPer, R.raidClearPer, R.bgWinPer]) for (const n of [1, 4, 5, 10, 25, 40]) for (const kind of ['pve', 'pvp'] as const) {
+        const v = renownPay(g, base * n, kind);
         expect(Number.isInteger(v)).toBe(true);
         expect(v).toBeGreaterThanOrEqual(1);
-        expect(v).toBeLessThanOrEqual(base);
+        expect(v).toBeLessThanOrEqual(Math.max(1, Math.round(base * n)));
       }
     }
   });
@@ -82,16 +82,24 @@ describe('the pay', () => {
     const even = guildOf('pvp');
     expect(guildLean(even)).toBe(0.5);
     expect(renownFactor(even, 'pve')).toBe(1);
-    expect(renownPay(even, R.dungeon, 'pve')).toBe(10);
+    expect(renownPay(even, R.dungeonPer * 4, 'pve')).toBe(10);
     const pve = guildOf('pve');
     expect(renownFactor(pve, 'pve')).toBe(1);
-    expect(renownPay(pve, R.bgWin, 'pvp')).toBe(5);
+    expect(renownPay(pve, R.bgWinPer * 5, 'pvp')).toBe(1);
     const pvp = guildOf('pvp', 'pvp', 'pvp');
     pvp.player.mastery = 20;
     pvp.player.pvpMastery = 90;
-    expect(renownPay(pvp, R.raidClear, 'pve')).toBe(20);
-    expect(renownPay(pvp, R.raidBoss, 'pve')).toBe(4);
-    expect(renownPay(pvp, R.bgWin, 'pvp')).toBe(10);
+    expect(renownPay(pvp, R.raidClearPer * 20, 'pve')).toBe(20);
+    expect(renownPay(pvp, R.raidBossPer * 20, 'pve')).toBe(4);
+    expect(renownPay(pvp, R.bgWinPer * 20, 'pvp')).toBe(10);
+  });
+  it('pays the same count of members the same in a dungeon and a battleground at an even guild (factor 1), by the same rate', () => {
+    const even = guildOf('pvp');
+    expect(renownFactor(even, 'pve')).toBe(renownFactor(even, 'pvp'));
+    const a = renownEvent(even, 2.5, 5, 'donjon de guilde', 'pve');
+    const b = renownEvent(even, 2.5, 5, 'champ de bataille gagné', 'pvp');
+    expect(a).toBe(13);
+    expect(b).toBe(13);
   });
   it('lets a loss ignore the lean, and a call without a kind too', () => {
     const g = guildOf('pvp', 'pvp', 'pvp');
@@ -104,7 +112,7 @@ describe('the pay', () => {
   it('says +10 for a dungeon at an even lean or under', () => {
     const g = guildOf('pve');
     g.player.guild.renown = 0;
-    changeRenown(g, R.dungeon, 'donjon de guilde', 'pve');
+    changeRenown(g, R.dungeonPer * 4, 'donjon de guilde', 'pve');
     expect(g.player.guild.renown).toBe(10);
   });
 });
@@ -268,13 +276,13 @@ describe('the guild card', () => {
   it('reads the orientation and the pay of an all-JcE guild', () => {
     const html = renownCard(guildOf('pve', 'pve'));
     expect(html).toContain('Orientation : <b>JcE</b>');
-    expect(html).toContain('+5 par bataille');
+    expect(html).toContain('+0,25 par guildé présent dans une bataille');
     expect(html).not.toMatch(/\d %/);
   });
   it('reads « hybride » and the full dungeon pay of an even guild', () => {
     const html = renownCard(guildOf('hybrid', 'hybrid'));
     expect(html).toContain('hybride');
-    expect(html).toContain('+10 par donjon');
+    expect(html).toContain('+2,5 par guildé présent dans un donjon');
     expect(html).not.toMatch(/\d %/);
   });
 });

@@ -132,13 +132,13 @@ describe('the dungeon renown', () => {
     const f = guildGame(5, 1);
     dungeon(f, 3);
     finishRun(f);
-    expect(f.player.guild.renown).toBe(G.renown.dungeon);
+    expect(f.player.guild.renown).toBe(Math.round(4 * G.renown.dungeonPer));
     // A trial who is titularised counts from then on.
     const m = guildGame(5, 2, { trial: true });
     for (const x of m.members.slice(0, 3)) titularise(m, x.name);
     dungeon(m, 3);
     finishRun(m);
-    expect(m.player.guild.renown).toBe(G.renown.dungeon);
+    expect(m.player.guild.renown).toBe(Math.round(4 * G.renown.dungeonPer));
   });
 });
 

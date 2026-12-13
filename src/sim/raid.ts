@@ -5,7 +5,7 @@ import { checkAch } from './achievements.ts';
 import { doorBlock } from './attunement.ts';
 import { bossDown, stat } from './stats.ts';
 import type { Game } from './game.ts';
-import { changeRenown, equipMember, runFailed } from './guild.ts';
+import { changeRenown, equipMember, guildSeats, renownEvent, runFailed } from './guild.ts';
 import { bestSlot, fitSlots, isCosmetic, worth } from './items.ts';
 import { dressed, gsOf, memberGear } from './mate-gear.ts';
 import { fullGreenGs } from './levels.ts';
@@ -418,7 +418,10 @@ export function raidBossDown(g: Game, node: RouteNode, pay = true): void {
   if (!rr.down.includes(ref)) rr.down.push(ref);
   recordRaidFirst(g, rr.def.id, ref, rr.weekId);
   rr.killed.push(ref);
-  if (pay) changeRenown(g, CONFIG.guild.renown.raidBoss, 'boss de raid', 'pve');
+  if (pay) {
+    const n = guildSeats(g, raidMates(r));
+    if (n > 0) renownEvent(g, CONFIG.guild.renown.raidBossPer, n, 'boss de raid', 'pve');
+  }
   bossDown(g, r.dungeon.id, ref, true);
   checkAch(g, 'boss');
   if (pay && rr.rule === 'dkp') {
@@ -477,7 +480,8 @@ export function raidClear(g: Game): void {
   const rr = g.run!.raid!;
   endWeek(g, 'clear');
   stat(g, 'raidsDone');
-  changeRenown(g, CONFIG.guild.renown.raidClear, 'raid terminé', 'pve');
+  const n = guildSeats(g, raidMates(g.run!));
+  if (n > 0) renownEvent(g, CONFIG.guild.renown.raidClearPer, n, 'raid terminé', 'pve');
   g.say(`${rr.def.name} est nettoyé pour cette semaine (${rr.down.length}/${foughtBosses(rr.def)} boss) !`, 'gold');
   noteRaidNight(g, 'cleared');
 }
