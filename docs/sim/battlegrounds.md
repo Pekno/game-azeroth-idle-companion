@@ -150,3 +150,29 @@ A match can hold creatures on its map (`Match.npcs`, `BgNpc`: a guard, a captain
 - A side facing a seated NPC seats up to `BgRules.seats(match, bf, side)` (absent: `fight.max`); the NPC's own side keeps `fight.max`.
 - No `fight.maxMs` break while an NPC of the fight is alive. A fall of an NPC sets `dead` for good and emits `bgNpcDead`; a fight's end writes the survivors' life back; an NPC with no enemy player at its place is whole again at the next step.
 - A walker stops at a place where living enemy NPCs stand, unless `BgRules.blocks(match, place, side)` says he may pass. The hero's scene lists the enemy NPC units (`BgScene.npcs`); the fingerprint reads the NPCs only when the match has some.
+
+## Alterac Valley (`alterac.ts`, #236)
+
+`bg:1`, 40 against 40 from level 51 (own bracket 51-60, no twink), `RULES['bg:1']`. One road of 13 places between the two caves (the Alliance's keep, the graveyards, the eight towers and bunkers, the two captains, the Horde's keep, in the order of the map's yards), each place holding objectives (`match.av.objectives`: towers and graveyards) and creatures (`match.npcs`: a tower's guards, a captain, a general and the marshals or warmasters of the towers). The world's `BattlegroundDef.av` gives the objectives and the creatures; the numbers are `CONFIG.bg.av`.
+
+- **Assault.** A side alone at a place for `arathi.captureMs` (10 s) starts the clock of the next enemy objective there (a tower before a graveyard; a tower only once its guards are dead) and it burns for `av.burnMs` (4 min, re-read from `BattleGroundAV`). A tower is then destroyed for good (its guards and its marshal leave the map); a graveyard is taken and can be retaken. Its owner alone at the place for the same 10 s saves it, and a saved tower's guards come back whole.
+- **The end.** A general's death ends the match, and nothing else does: no cap, no reinforcement count (Classic 1.12 has none), no draw. Past `av.longMs` the score says so (« Match long »), which ends nothing. A night or an absence that ends first forfeits it as the other battlegrounds do, keeping the honor and reputation already paid.
+- **The picks** (`goodMove`): save an own objective that burns and that he reaches in time; the last `av.hold` (2) of a side stay at a place it assaults; else the nearest enemy objective standing, skipping one that already has `av.crowd` (10) of his side at it or walking to it, and the enemy general's place while his side has more than `av.rushMarshals` (2) marshals left. No branch for the hero: he picks by his own PvP Maîtrise. The order is any of the 13 places (`canOrder`, `orderDone`).
+- **The pay** (`paid`, to the hero's side once per event, wherever he stands): a tower destroyed, a captain, a general, then at a general's death (`BgRules.ended`, called by `bgEnd` for a match neither quit nor forfeited) the end pay of each standing tower, held graveyard and living captain. Honor in kills of `killHonor`, reputation (Stormpike Guard / Frostwolf Clan) through `rewards.ts` `repGain`, so Diplomacy applies; the Marks are `marksPaid`'s (3 / 1).
+- **The view**: `MatchView.av` (the sides' towers, captain and marshals; per place its objectives, its creatures, who stands there and the seats against a boss).
+
+### The engine's NPC hooks (step 4)
+
+Every NPC fight is a real fight, wherever it is on the map (the owner: « All real, as players' »): see « NPCs in the engine » above. `BgRules.seats` gives `av.bossSeats` against a captain or a general, `BgRules.blocks` lets a walker pass a place of enemy NPCs, `BgRules.ended` pays the end.
+
+### Departures from Classic and the spec
+
+- The one road of 13 places and a computed route (no real paths, no ground, no mines, no Irondeep or Coldtooth, no supply or troops, no turn-ins and so no summoned lord: Ivus, Lokholar).
+- The 10 s alone to start a clock (`arathi.captureMs`, the engine's) is not Classic's channel.
+- NPCs are seated past `fight.max` on their side, and the side facing a captain or a general seats `av.bossSeats` (15, invented, the spike's: the first value where the general's life stops deciding the length; the owner's « 10+ »). The NPC side's own players keep `fight.max` (5).
+- `av.crowd` (10) and `av.rushMarshals` (2) are invented stall rules (the pick order of the spec stalls for ever without a crowd limit: pinned by `alterac.test.ts`); `av.hold` (2) and `av.longMs` (30 min) are invented.
+- Killed guards and marshals stay dead (a tower saved gets its guards back, whole); a captain or a general dead stays dead.
+- No bound on the match's length.
+- The Horde's seller has fewer goods than the Alliance's: the dump gives 15 shared goods to Stormpike's standing only (the rewards read `pvp.factions` as they are).
+
+Tests: `tests/unit/bg/alterac.test.ts` (the road, the assault and the save, the picks one by one, the stall test, the pay, whole matches through the pilot and their replay), `npcs.test.ts`, `queue`, `night`, `roster` and `config` extended; the block `bg` measures its rows (`docs/commands/balance.md`).
