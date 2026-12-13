@@ -4,7 +4,7 @@ import { matchView } from '../sim/bg/engine.ts';
 import { CONFIG } from '../sim/config.ts';
 import { fmtT } from '../sim/text.ts';
 import { classColor } from '../content/index.ts';
-import { BG_MAP_BOX, BG_MAP_CROP, bgMapModel, type BgMapBase, type BgMapDot, type BgMapFlag } from './bg-model.ts';
+import { BG_AV_BOX, BG_MAP_BOX, BG_MAP_CROP, bgAvModel, bgMapModel, type BgAvIcon, type BgAvRow, type BgMapBase, type BgMapDot, type BgMapFlag } from './bg-model.ts';
 import { askConfirm } from './confirm.ts';
 import { xButton } from './frame.ts';
 import { $, artImg, esc, pvpIcon } from './kit.ts';
@@ -44,6 +44,21 @@ const shell = (): string =>
   `<div class="bmbox" style="width:${BG_MAP_BOX.w}px;height:${BG_MAP_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_MAP_BOX.w}" height="${BG_MAP_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
   `<div class="bml1"></div><div class="bml2"></div>` +
   `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
+
+/** Alterac Valley's tall window: the strip (150 × 440) on the left, on the right the order's two lines and the list of the road's places. */
+const avShell = (): string =>
+  `<div class="bmh"><span class="bmt"></span>${xButton('data-bgmap-close aria-label="Fermer"', '', 'bmx', 2)}</div>` +
+  `<div class="bmav"><div class="bmbox" style="width:${BG_AV_BOX.w}px;height:${BG_AV_BOX.h}px"><div class="bmpic"></div><div class="bmdots"></div><svg class="bmord" width="${BG_AV_BOX.w}" height="${BG_AV_BOX.h}"></svg><div class="bmbases"></div><div class="bmflags"></div></div>` +
+  `<div class="bmside"><div class="bml1"></div><div class="bml2"></div><div class="bmlist"></div></div></div>` +
+  `<div class="bmfoot"><button class="btn red" data-bgmap-cancel>Annuler l'ordre</button><button class="btn red" data-bgmap-scores>Scores</button><button class="btn red" data-bgmap-quit>Quitter…</button></div>`;
+
+const avRowHTML = (r: BgAvRow): string =>
+  `<div class="avrow${r.ordered ? ' ord' : ''}" data-base="${esc(r.id)}"><div class="avh"><span class="avmk">${esc(r.mark)}</span><span class="avnm" title="${esc(r.full)}">${esc(r.name)}</span><span class="avn">${esc(r.count)}</span></div>` +
+  r.subs.map((u) => `<div class="avsub${u.dim ? ' dim' : ''}">${esc(u.text)}${u.bar ? `<span class="bmbar"><i class="${u.bar.side}" style="width:${Math.round(u.bar.share * 100)}%"></i></span>` : ''}</div>`).join('') +
+  `</div>`;
+
+const avIconHTML = (i: BgAvIcon): string =>
+  `<div class="bmbase avic${i.ordered ? ' ord' : ''}" data-base="${esc(i.place)}" style="left:${i.x}px;top:${i.y}px"><span class="bmem">${artImg(art(i.icon), 'px', '', 1)}</span></div>`;
 
 const baseHTML = (b: BgMapBase, hero: string): string => {
   // An Arathi base (a world node) wears the client's own map icon in its state (tools/lib/ui-spec.ts BG_POI), at its 16 pixels;
@@ -122,8 +137,11 @@ export function renderBgMap(app: App): void {
     return;
   }
   const view = matchView(g.match);
+  const tall = !!view.av;
+  if (built && el.classList.contains('av') !== tall) built = false;
   if (!built) {
-    el.innerHTML = shell();
+    el.classList.toggle('av', tall);
+    el.innerHTML = tall ? avShell() : shell();
     built = true;
     dotEls.clear();
     flagEls.clear();
@@ -135,17 +153,19 @@ export function renderBgMap(app: App): void {
   const box = el.querySelector<HTMLElement>('.bmbox')!;
   const crop = BG_MAP_CROP[view.bg];
   if (!crop) throw new Error(`No map crop for the battleground "${view.bg}"`);
+  const size = tall ? BG_AV_BOX : BG_MAP_BOX;
   const pic = el.querySelector<HTMLElement>('.bmpic')!;
   const img = zoneMapNative(`zoneMap:${g.match.def.area}`, () => renderBgMap(app));
   if (img && !pic.dataset.src) {
     const [l, t, r, b] = crop;
-    const w = BG_MAP_BOX.w / (r - l);
-    const h = BG_MAP_BOX.h / (b - t);
+    const w = size.w / (r - l);
+    const h = size.h / (b - t);
     pic.dataset.src = img.src;
     pic.style.backgroundImage = `url("${img.src}")`;
     pic.style.backgroundSize = `${w}px ${h}px`;
     pic.style.backgroundPosition = `${-l * w}px ${-t * h}px`;
   }
+  if (tall) return renderAv(app, el, box, view);
   const model = bgMapModel(view);
   syncDots(box.querySelector<HTMLElement>('.bmdots')!, model.dots, app);
   syncFlags(box.querySelector<HTMLElement>('.bmflags')!, model.flags);
@@ -165,6 +185,33 @@ export function renderBgMap(app: App): void {
   if (html !== baseHtml) {
     box.querySelector<HTMLElement>('.bmbases')!.innerHTML = html;
     baseHtml = html;
+  }
+}
+
+/** The tall window's strip, list and lines. */
+function renderAv(app: App, el: HTMLElement, box: HTMLElement, view: ReturnType<typeof matchView>): void {
+  const model = bgAvModel(view);
+  syncDots(box.querySelector<HTMLElement>('.bmdots')!, model.dots, app);
+  const o = model.order;
+  box.querySelector<SVGElement>('.bmord')!.innerHTML = o ? `<line x1="${o.from[0]}" y1="${o.from[1]}" x2="${o.to[0]}" y2="${o.to[1]}" stroke="#ffd100" stroke-width="2" stroke-dasharray="6 4"/>` : '';
+  for (const [sel, text] of [['.bml1', model.orderLine], ['.bml2', model.heroLine]] as const) {
+    const line = el.querySelector<HTMLElement>(sel)!;
+    if (line.textContent !== text) line.textContent = text;
+    line.title = text;
+  }
+  el.querySelector<HTMLButtonElement>('[data-bgmap-cancel]')!.disabled = !view.order;
+  const html = model.icons.map(avIconHTML).join('') + model.starts.map(startHTML).join('');
+  if (html !== baseHtml) {
+    box.querySelector<HTMLElement>('.bmbases')!.innerHTML = html;
+    baseHtml = html;
+  }
+  const list = el.querySelector<HTMLElement>('.bmlist')!;
+  const rows = model.rows.map(avRowHTML).join('');
+  if (rows !== list.dataset.html) {
+    const top = list.scrollTop;
+    list.innerHTML = rows;
+    list.dataset.html = rows;
+    list.scrollTop = top;
   }
 }
 
@@ -215,6 +262,7 @@ export function bindBgMap(app: App): void {
     }
     const base = t.closest<HTMLElement>('[data-base]');
     if (base) {
+      // A row of the list and an icon of the strip share a place: the ordered place is the one whose row wears `ord`.
       // A click on the ordered base again cancels the order.
       app.game.dispatch({ type: 'bgOrder', place: base.classList.contains('ord') ? null : base.dataset.base! });
       renderBgMap(app);
