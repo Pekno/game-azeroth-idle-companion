@@ -323,7 +323,8 @@ describe('the rules sort every class’s lines into families', () => {
   it('a stun that names the creature its victim becomes is a transform: every Polymorph and Hex of the world, no other stun', () => {
     const morphs = Object.values(CONTENT.spells).filter((s) => s.morph);
     // 12 before the re-import of 2026-12-02, which adds Greater Polymorph (22274, a squirrel: npc:1412).
-    expect(morphs.length).toBe(13);
+    // 13 before Alterac Valley (#236): Captain Balinda Stonehearth's Polymorph.
+    expect(morphs.length).toBe(14);
     for (const s of morphs) expect(spellFx(s, { kind: 'cast' }, caster('cast'), lookup), `${s.name} ${s.id}`).toMatchObject({ family: 'afflict', mark: 'morph' });
     // The mage's four ranks turn their victim into the Polymorphed Sheep, display 856 (the dump's TRANSFORM aura 16372).
     const poly = CONTENT.classSpells.Mage.lines.find((l) => l.line === 'Polymorph')!;

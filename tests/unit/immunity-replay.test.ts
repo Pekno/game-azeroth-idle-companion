@@ -62,8 +62,9 @@ const PINNED: Record<string, [number, number, number]> = {
   'zone: a Guerrier and a Mage against two Defias Pillagers': [89, 1935984897, 1128212657],
   // (Moved on 2026-12-02, the re-import of the world (39 more items, 51 more creatures, the patrols, Elemental Fire and Onyxia's breaths as scripted spells): the mates' gear and the raid fights moved with it (the raids again once the patrols had real paths); the zone and the nine class fights did not. The Deadmines' Cookie no longer flees in it: see `foe`.)
   "Deadmines: five against Rhahk'Zor and Cookie": [424, 4283582917, -805175852],
-  'Molten Core: twelve against Baron Geddon': [1250, 740780779, -136373387],
-  "Zul'Gurub: ten against Bloodlord Mandokir": [1007, 4068034168, 1748226527],
+  // (Moved on 2026-12-13, the import of Alterac Valley, issue #236: its 44 goods join the gear the raid parties are offered, so the two raid fights moved; the others did not.)
+  'Molten Core: twelve against Baron Geddon': [1008, 3766427345, -1689445512],
+  "Zul'Gurub: ten against Bloodlord Mandokir": [582, 3808685428, -53034086],
   'Guerrier at 30 against a Defias Pillager': [33, 3063778354, 376070902],
   'Mage at 30 against a Defias Pillager': [25, 3558936484, 440012100],
   'Prêtre at 30 against a Defias Pillager': [21, 2824800972, 440012101],
