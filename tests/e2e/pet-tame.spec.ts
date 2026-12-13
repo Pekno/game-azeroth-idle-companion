@@ -8,7 +8,7 @@ import { CONTENT } from '../unit/helpers/content.ts';
  * at 1152 and 1512 wide, tames the first creature through the channel (the cast bar names it, the chat says it) and the zone plays on.
  */
 
-const hunterSave = () => ({ v: 4, name: 'Chasseur', race: 'orc', gender: 'm', cls: 'Chasseur', level: 12, xp: 0.2, zone: 'zone:14', equipment: dollOf(CONTENT, 'Chasseur', 12, 'green'), savedAt: Date.now() });
+const hunterSave = () => ({ v: 4, name: 'Chasseur', race: 'orc', gender: 'm', cls: 'Chasseur', level: 12, xp: 0.2, zone: 'zone:14', settings: { autoTravel: false }, equipment: dollOf(CONTENT, 'Chasseur', 12, 'green'), savedAt: Date.now() });
 
 const VIEWS = [{ w: 1152, vp: { width: 1280, height: 720 } }, { w: 1512, vp: { width: 1680, height: 720 } }];
 

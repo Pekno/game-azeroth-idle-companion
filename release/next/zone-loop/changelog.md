@@ -9,3 +9,4 @@
 - Une quête n’est prise que si elle peut se travailler tout de suite : pas de quête d’une zone où il ne peut pas se battre.
 - Une quête à rendre dans la ville d’une zone où il ne peut pas encore se battre se rend quand même, sans quitter la ville.
 - Un héros qui meurt trois fois lors d’une même sortie rentre à l’auberge et abandonne cette zone jusqu’à ce qu’il ait gagné deux niveaux.
+- Le voyage entre les zones est automatique par défaut : décoche « Voyager quand la zone devient trop facile » sur la carte du monde pour décider toi-même quand partir.

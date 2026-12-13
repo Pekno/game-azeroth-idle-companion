@@ -16,7 +16,7 @@ import { meMate, newMember } from '../../src/sim/members.ts';
 import { createPlayer, defaultSave, gainXP } from '../../src/sim/player.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import { createRun } from '../../src/sim/run.ts';
-import type { Item } from '../../src/sim/types.ts';
+import { DEFAULT_SETTINGS, type Item } from '../../src/sim/types.ts';
 import { mountK } from '../../src/sim/mount.ts';
 import { questEntry } from '../../src/sim/quests.ts';
 import { currentQuest, questsFor, eligibleMobs, encounterWeight, flightMarks, flightMarksOf, hearthBlocked, landed, legOf, planWork, suggestZone, townErrands, travelLeg, typicalFoe, travelLegOf, zoneGroupInit, zoneReset, type ZoneState } from '../../src/sim/zone.ts';
@@ -635,14 +635,18 @@ describe('travel', () => {
     expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
   });
 
-  it('« Voyager quand la zone devient trop facile »: off by default; on, the hero sets off by themselves once over the band', () => {
+  it('« Voyager quand la zone devient trop facile »: on by default (#339); off, the hero stays; on, they set off by themselves once over the band', () => {
     const outgrown = (seed: number) => {
       const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 };
       const g = new Game({ content: CONTENT, seed, save });
       g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
       return g;
     };
+    // The helper's hero stays put; a new hero's own default is on (the owner, 2026-12-13).
+    expect(DEFAULT_SETTINGS.autoTravel).toBe(true);
+    expect(new Game({ content: CONTENT, seed: 5 }).settings.autoTravel).toBe(true);
     const stay = outgrown(5);
+    stay.dispatch({ type: 'setAutoTravel', on: false });
     expect(stay.settings.autoTravel).toBe(false);
     simulate(stay, MIN);
     expect(stay.player.zone).toBe(ELWYNN);

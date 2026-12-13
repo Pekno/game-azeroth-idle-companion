@@ -927,4 +927,4 @@ export interface DummyTry {
   gs: number;
 }
 
-export const DEFAULT_SETTINGS: Readonly<Settings> = { autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: false, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: true, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false };

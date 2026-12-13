@@ -239,7 +239,7 @@ export const craftSave = () => ({
 
 /** A level-57 human in Western Plaguelands, Revered with the Argent Dawn, a tailor of 150 and a miner (so the emissary has recipes to buy, and the smith's to grey). */
 export const dawnSave = () => ({
-  v: 4, name: 'Aube', race: 'humain', gender: 'm', cls: 'Guerrier', level: 57, xp: 0.2, zone: 'zone:28', savedAt: Date.now(), gold: 5_000_000,
+  v: 4, name: 'Aube', race: 'humain', gender: 'm', cls: 'Guerrier', level: 57, xp: 0.2, zone: 'zone:28', settings: { autoTravel: false }, savedAt: Date.now(), gold: 5_000_000,
   professions: { mining: { skill: 100, max: 150 } },
   crafts: { tailoring: { skill: 150, max: 225, spec: null } },
   reputations: { 'faction:529': 21_500 },
@@ -247,7 +247,7 @@ export const dawnSave = () => ({
 
 /** A level-48 human in Searing Gorge, Exalted with the Thorium Brotherhood and a smith: 25 goods to scroll through. */
 export const thoriumSave = () => ({
-  v: 4, name: 'Thorium', race: 'humain', gender: 'm', cls: 'Guerrier', level: 48, xp: 0.2, zone: 'zone:51', savedAt: Date.now(), gold: 90_000_000,
+  v: 4, name: 'Thorium', race: 'humain', gender: 'm', cls: 'Guerrier', level: 48, xp: 0.2, zone: 'zone:51', settings: { autoTravel: false }, savedAt: Date.now(), gold: 90_000_000,
   crafts: { blacksmithing: { skill: 300, max: 300, spec: 9788 }, leatherworking: { skill: 280, max: 300, spec: null } },
   reputations: { 'faction:59': 42_500 },
 });

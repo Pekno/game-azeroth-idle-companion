@@ -39,7 +39,7 @@ const O = CONFIG.offline;
  * a bare hero of 25 never levels there, and a druid in greens dies thirty times in two hours), on 20-step outings: deaths,
  * quests, items, a faction.
  */
-const zoneOnly = <T extends { settings: object }>(save: T): T => ({ ...save, settings: { ...save.settings, awayDungeons: false } });
+const zoneOnly = <T extends { settings: object }>(save: T): T => ({ ...save, settings: { ...save.settings, awayDungeons: false, autoTravel: false } });
 const HARD = { ...zoneOnly(defaultSave(CONTENT)), cls: 'Chasseur', level: 25, zone: 'zone:331', equipment: dollOf(CONTENT, 'Chasseur', 25, 'blue'), autoEquip: false, outingSteps: 20 };
 
 const member = (name: string, role: Role, cls: ClassId, over: Partial<GuildMember> = {}): GuildMember => ({

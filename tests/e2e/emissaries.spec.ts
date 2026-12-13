@@ -113,7 +113,7 @@ test('the Arathi Highlands’ emissary ends on « Champs de bataille »: the Lea
   test.setTimeout(240_000);
   const errors = watchErrors(page);
   // A level-60 human warrior in the Arathi Highlands, Honored with the League of Arathor (the zone has no faction of its own for the Alliance).
-  await boot(page, { 'groupe-aleatoire-v4': { v: 4, name: 'Highlander', race: 'humain', gender: 'm', cls: 'Guerrier', level: 60, xp: 0.2, zone: 'zone:45', savedAt: Date.now(), gold: 5_000_000, reputations: { 'faction:509': CONFIG.reputation.ranks[3]!.min + 100 } } });
+  await boot(page, { 'groupe-aleatoire-v4': { v: 4, name: 'Highlander', race: 'humain', gender: 'm', cls: 'Guerrier', level: 60, xp: 0.2, zone: 'zone:45', settings: { autoTravel: false }, savedAt: Date.now(), gold: 5_000_000, reputations: { 'faction:509': CONFIG.reputation.ranks[3]!.min + 100 } } });
   await inZone(page);
   await setSpeed(page, 8);
   await page.evaluate(() => ((g) => { g.player.hearthCd = 0; return g.dispatch({ type: 'hearth' }); })((window as any).__ga.game));

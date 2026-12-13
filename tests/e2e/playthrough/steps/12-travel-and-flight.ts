@@ -23,9 +23,10 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   });
   await expect(map.locator('.mzrare')).toContainText(`Rares : ${rares}/${rares}, collection complète`);
   await expect(map.locator('.mzrare')).toHaveAttribute('title', new RegExp(`${lit(away)} \\(absent, de retour dans ≈ 1 h 30\\)`));
-  // « Voyager quand la zone devient trop facile »: off by default, a saved option.
+  // « Voyager quand la zone devient trop facile »: on by default (#339, the owner, 2026-12-13), a saved option.
   const autoTravel = map.locator('[data-act="autoTravel"]');
-  await expect(autoTravel.locator('.cbx')).not.toHaveClass(/\bon\b/);
+  await expect(autoTravel.locator('.cbx')).toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(true);
   // The window is not rebuilt by a flag that changes nothing it shows (a kill or a loot touch the tracker flag all the time): the box stays
   // the same node under the pointer, or a click landing between a mousedown and a mouseup would be lost (issue #48).
   // The sim is frozen from here to the second click: a quest done at ×8 really redraws the map (its count), and the
@@ -36,10 +37,13 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await page.evaluate(() => { for (let i = 0; i < 20; i++) (window as any).__ga.game.touch('tracker', 'inventory', 'hud'); });
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => document.querySelector('#wMap [data-act="autoTravel"]') === (window as any).__mapBox)).toBe(true);
-  await autoTravel.click();
-  await expect(map.locator('[data-act="autoTravel"] .cbx')).toHaveClass(/\bon\b/);
-  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(true);
   await page.screenshot({ path: `${SHOTS}/02-world-map.png` });
+  await autoTravel.click();
+  await expect(map.locator('[data-act="autoTravel"] .cbx')).not.toHaveClass(/\bon\b/);
+  expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(false);
+  // Ticked again and unticked once more: the story's hero stays where the steps put them from here on.
+  await map.locator('[data-act="autoTravel"]').click();
+  await expect(map.locator('[data-act="autoTravel"] .cbx')).toHaveClass(/\bon\b/);
   await map.locator('[data-act="autoTravel"]').click();
   await expect(map.locator('[data-act="autoTravel"] .cbx')).not.toHaveClass(/\bon\b/);
   await setSpeed(page, speed);

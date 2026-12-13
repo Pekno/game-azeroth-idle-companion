@@ -125,6 +125,7 @@ describe('zone', () => {
     for (const seed of [1, 2, 3]) {
       const g = new Game({ content: CONTENT, seed });
       g.settings.invitePolicy = 'none';
+      g.settings.autoTravel = false; // a world with no positions has no extents for the planner to price
       const l0 = levels(g);
       simulate(g, 10 * MIN);
       const perMin = (levels(g) - l0) / 10;

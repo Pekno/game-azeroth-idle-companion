@@ -9,6 +9,8 @@ Closes #326
 
 ## Decisions
 
+- Automatic travel is on by default (the owner, 2026-12-13: « Yes land it with auto travel on by default »): without the round-trip errands a hero with it off never reaches the hand-ins that stand in other zones. A save that stored the box keeps it; one with none takes the default.
+- The pace is accepted (the same answer, after being shown 275 h against 248 h): the loop climbs in 275 h against main's 247.7 h, 7 of 8 seeds at 60 against 8 of 8; step 5c's walk and offer variants did not close the gap (see Rejected).
 - The places are read from `QuestDef.at` and each goal's `at` only; no fallback to the zone's monsters (the importer's goal `at` covers every kill and drop the dump can place).
 - `src/sim/zone/route.ts`: `tripTo(g, dest: ZoneDef | PlaceAt): Trip | null` (lead, legs, time, fare), `planZoneRoute`, `routeFrom` (one Dijkstra by time, the lower fare breaking a tie, over the start, the goals, the known masters and each ridable ship's pier). A zone change now plays that route in the `fly` leg (flight, wait at the dock, crossing, walk), saved in `OutingSave.travel.route` (sanitizer `routeV4`); the fare is paid once at take-off (`route.paid`); a hero who cannot pay walks.
 - `SaveV4.taxi` (`Player.taxi`, `save/sanitize/taxi.ts`, no bump): the discovered masters; a new hero knows his zone's; landing learns the zone's masters and the ones near a walked leg (`flight.discoverYd`).
@@ -136,5 +138,3 @@ Also in 5c: a unit test that a level-29 hero with every band zone scarred still 
 - **5c2 / 5c3, plans compared over 120 / 60 min when nothing is left here** (280.9 h, 6 of 8 / 280.8 h, 7 of 8): more zone changes and travel at 31-40, and no better than 5b2 beyond the seeds' noise (about ±10 h).
 ## Open
 - The late brackets (31-60) run at 1.4-1.9 quests an hour against main's 2.4, with 70-90 zone changes a bracket: the planner still moves him for quests worth little (a grey offer in a low zone scores high because its work is estimated at two minutes). Next: price a hand-in and an offer by the XP the level would pay now (a grey quest's XP is small), cap the zone changes of a bracket, and make the walk between steps (41 % of the time) shorter, which is the loop's biggest sink and not the planner's.
-- Whether automatic travel is on by default (#339).
-- The pace: the loop climbs in 275 h against main's 247.7 h (7 of 8 seeds at 60 against 8 of 8): the owner's call before the landing. Step 5c's walk and offer variants did not close the gap (see Rejected).
