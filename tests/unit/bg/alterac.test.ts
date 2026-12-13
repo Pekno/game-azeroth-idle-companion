@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PvpSide } from '../../../src/content/types.ts';
 import { CONFIG } from '../../../src/sim/config.ts';
 import { alterac, assaultable, generalOf, objectivesAt, ROAD } from '../../../src/sim/bg/alterac.ts';
-import { createMatch } from '../../../src/sim/bg/engine.ts';
+import { createMatch, matchStep } from '../../../src/sim/bg/engine.ts';
 import { fightsStep, graveyardFor } from '../../../src/sim/bg/fights.ts';
 import { rollTeams } from '../../../src/sim/bg/roster.ts';
 import type { Match } from '../../../src/sim/bg/types.ts';
@@ -218,3 +218,123 @@ describe('the generals and the captains', () => {
 
 const V = B.av;
 const A_CAPTURE = B.arathi.captureMs;
+
+describe('the picks', () => {
+  /** An alliance player `n` of a match where every player is parked dead, standing at `at`. */
+  const one = (match: Match, at: string) => { put(match, 'alliance', at, 1); return match.players.find((p) => p.team === 'alliance' && p.state === 'idle')!; };
+
+  it('saves an own tower that burns when he reaches it inside its time, and not a farther one', () => {
+    const { match } = make();
+    const p = one(match, 'av:gy:689');
+    Object.assign(match.bases['tower:8']!, { assault: 'horde', left: 600_000 });
+    expect(alterac.goodMove(match, p)).toBe(NORTH);
+    match.bases['tower:8']!.left = 1;
+    expect(alterac.goodMove(match, p)).not.toBe(NORTH);
+  });
+
+  it('leaves the last two at a place his side assaults', () => {
+    const { match } = make();
+    const p = one(match, 'av:tower:12');
+    Object.assign(match.bases['tower:12']!, { holder: 'horde', assault: 'alliance', left: 100_000 });
+    expect(alterac.goodMove(match, p)).toBe('av:tower:12');
+    put(match, 'alliance', 'av:tower:12', V.hold + 1);
+    expect(alterac.goodMove(match, p)).not.toBe('av:tower:12');
+  });
+
+  it('goes to the nearest enemy objective, and a captain alive is one', () => {
+    const { match } = make();
+    const p = one(match, 'av:keep:alliance');
+    // (Nothing of the enemy is nearer than Snowfall's neutral graveyard, which nobody holds.)
+    const ids = ROAD.map((x) => x.id);
+    expect(alterac.goodMove(match, p)).toBe('av:gy:169');
+    match.bases['gy:169']!.holder = 'alliance';
+    const next = alterac.goodMove(match, p);
+    expect(ids.indexOf(next)).toBeGreaterThan(ids.indexOf('av:gy:169'));
+    // A living captain is a place of his own (Balinda's holds no objective); dead, it is not.
+    for (const o of match.av!.objectives) { if (o.kind === 'tower') match.av!.destroyed[o.id] = true; else match.bases[o.id]!.holder = 'horde'; }
+    for (const n of match.npcs) if (n.side === 'alliance' && n.kind === 'marshal') n.dead = true;
+    put(match, 'horde', 'av:keep:horde', 1);
+    const h = match.players.find((x) => x.team === 'horde' && x.state === 'idle')!;
+    expect(alterac.goodMove(match, h)).toBe('av:captain:alliance');
+    match.npcs.find((n) => n.kind === 'captain' && n.side === 'alliance')!.dead = true;
+    expect(alterac.goodMove(match, h)).toBe('av:keep:alliance');
+    // A captain's place with no objective of its own counts while he lives.
+    expect(ROAD.find((s) => s.id === 'av:captain:alliance')!.towers).toHaveLength(0);
+  });
+
+  it('skips the enemy general\'s place while he has more than rushMarshals marshals, and goes once he has not', () => {
+    const { match } = make();
+    // Every other enemy objective gone: only the keep is left.
+    for (const o of match.av!.objectives) {
+      const b = match.bases[o.id]!;
+      if (o.place === 'av:keep:horde') continue;
+      if (o.kind === 'tower') match.av!.destroyed[o.id] = true;
+      else b.holder = 'alliance';
+    }
+    for (const n of match.npcs) if (n.side === 'horde' && n.kind !== 'general' && n.kind !== 'marshal') n.dead = true;
+    const p = one(match, 'av:keep:alliance');
+    expect(alterac.goodMove(match, p)).toBe('av:keep:alliance');
+    let left = match.npcs.filter((n) => n.kind === 'marshal' && n.side === 'horde');
+    for (const n of left.slice(V.rushMarshals)) n.dead = true;
+    expect(alterac.goodMove(match, p)).toBe('av:keep:horde');
+  });
+
+  it('skips a place that already has crowd of his side at it or walking to it', () => {
+    const { match } = make();
+    const p = one(match, 'av:keep:alliance');
+    const target = alterac.goodMove(match, p);
+    for (const q of match.players.filter((x) => x.team === 'alliance' && x.state === 'dead').slice(0, V.crowd)) Object.assign(q, { state: 'idle', place: target });
+    expect(alterac.goodMove(match, p)).not.toBe(target);
+  });
+});
+
+describe('an order', () => {
+  it('is allowed on the 13 places, an attack on an enemy-held one and a defence on an own one, and nowhere else', () => {
+    const { match } = make();
+    expect(alterac.canOrder(match, 'av:tower:12')).toEqual({ attack: true });
+    expect(alterac.canOrder(match, NORTH)).toEqual({ attack: false });
+    expect(alterac.canOrder(match, 'av:captain:horde')).toEqual({ attack: true });
+    expect(alterac.canOrder(match, 'av:gy:169')).toEqual({ attack: false });
+    expect(alterac.canOrder(match, 'start:alliance')).toBeNull();
+    expect(alterac.canOrder(match, 'tower:8')).toBeNull();
+    expect(ROAD.every((s) => alterac.canOrder(match, s.id) !== null)).toBe(true);
+  });
+
+  it('is done when every objective of the place fell or was saved, or its creature died; a defence stays', () => {
+    const { match } = make();
+    const attack = { place: 'av:tower:13', attack: true };
+    expect(alterac.orderDone(match, attack)).toBe(false);
+    match.av!.destroyed['tower:13'] = true;
+    expect(alterac.orderDone(match, attack)).toBe(false);
+    match.av!.destroyed['tower:14'] = true;
+    expect(alterac.orderDone(match, attack)).toBe(true);
+    const cap = { place: 'av:captain:horde', attack: true };
+    match.av!.destroyed['tower:11'] = true;
+    expect(alterac.orderDone(match, cap)).toBe(false);
+    for (const n of match.npcs) if (n.kind === 'captain' && n.side === 'horde') n.dead = true;
+    expect(alterac.orderDone(match, cap)).toBe(true);
+    expect(alterac.orderDone(match, { place: NORTH, attack: false })).toBe(false);
+  });
+});
+
+describe('the stall', () => {
+  /** A whole match from the start, `ms` of game time, and how many towers are destroyed. */
+  const burnt = (crowd: number): number => {
+    const g = game(1);
+    g.player.level = 60;
+    const match = createMatch(g, DEF, alterac, 1, rollTeams(g, new Rng(1), DEF));
+    const old = V.crowd;
+    (V as { crowd: number }).crowd = crowd;
+    try {
+      for (let t = 0; t < 1_800_000 + B.prepMs; t += 10_000) matchStep(g, match, 10_000);
+    } finally {
+      (V as { crowd: number }).crowd = old;
+    }
+    return Object.keys(match.av!.destroyed).length;
+  };
+
+  it('with crowd past 40 no tower burns in 30 game minutes, and with 10 one does (the spike\'s finding)', () => {
+    expect(burnt(41)).toBe(0);
+    expect(burnt(V.crowd)).toBeGreaterThan(0);
+  }, 120_000);
+});

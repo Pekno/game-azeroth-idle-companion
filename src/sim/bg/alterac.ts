@@ -3,7 +3,7 @@ import { creatureOf } from '../../content/index.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
 import { placeOf, standing } from './engine.ts';
-import { startsOf } from './map.ts';
+import { startsOf, travelMs } from './map.ts';
 import type { AvObjective, AvState, BgBase, BgNpc, BgPlace, BgPlayer, BgRules, Match } from './types.ts';
 
 /*
@@ -207,6 +207,53 @@ function creatures(g: Game, av: AvDef, state: AvState): BgNpc[] {
   return list;
 }
 
+/** Whether a living captain or general of `side`'s enemy stands at `place`. */
+const bossAt = (match: Match, place: string, side: PvpSide): boolean =>
+  match.npcs.some((n) => !n.dead && n.place === place && n.side === other(side) && (n.kind === 'captain' || n.kind === 'general'));
+
+/** Whether `place` holds something of `side`'s enemy still standing: a tower or a graveyard it holds, or a living captain or general. */
+const enemyAt = (match: Match, place: string, side: PvpSide): boolean =>
+  objectivesAt(match, place).some((o) => !match.av!.destroyed[o.id] && holderOf(match, o) === other(side)) || bossAt(match, place, side);
+
+/** The time `p` takes to walk the road from `from` to `to`, leg by leg. */
+function routeMs(match: Match, p: BgPlayer, from: string, to: string): number {
+  let at = from, ms = 0;
+  for (const id of route(match, from, to)) {
+    ms += travelMs(placeOf(match, at), placeOf(match, id), p.level);
+    at = id;
+  }
+  return ms;
+}
+
+/**
+ * The place `p` should go to (the spec's order): save an own objective that burns and that he reaches inside its time; the last `av.hold`
+ * at a place his side is assaulting stay; else the nearest enemy objective still standing on the road, skipping a place that already has
+ * `av.crowd` of his side at it or walking to it (else a side of one mind piles on one tower and none burns), and the enemy general's
+ * while he has more than `av.rushMarshals` marshals.
+ */
+function good(match: Match, p: BgPlayer): string {
+  const foe = other(p.team);
+  const near = (id: string) => routeMs(match, p, p.place, id);
+  // 1. Save an own tower or graveyard that burns, reached before it falls.
+  const burning = match.av!.objectives.filter((o) => {
+    const b = match.bases[o.id]!;
+    return !match.av!.destroyed[o.id] && b.holder === p.team && b.assault === foe && near(o.place) < b.left;
+  });
+  if (burning.length) return burning.reduce((a, b) => (near(b.place) < near(a.place) ? b : a)).place;
+  // 2. Never leave a place his side is assaulting empty: the last `hold` there stay.
+  if (objectivesAt(match, p.place).some((o) => match.bases[o.id]!.assault === p.team) && standing(match, p.place, p.team).length <= V.hold) return p.place;
+  // 3. The nearest enemy objective of the road.
+  const marshals = match.npcs.filter((n) => !n.dead && n.kind === 'marshal' && n.side === foe).length;
+  const bound = (id: string) => match.players.filter((o) => o !== p && o.team === p.team && o.state !== 'dead' && (o.path[o.path.length - 1] ?? o.to ?? o.place) === id).length;
+  const targets = ROAD_IDS.filter((id) => {
+    if (!bossAt(match, id, p.team) && !objectivesAt(match, id).some((o) => assaultable(match, o, p.team))) return false;
+    if (id === `av:keep:${foe}` && marshals > V.rushMarshals) return false;
+    return bound(id) < V.crowd;
+  });
+  if (!targets.length) return p.place;
+  return targets.reduce((a, b) => (near(b) < near(a) ? b : a));
+}
+
 export const alterac: BgRules = {
   places,
   route,
@@ -256,11 +303,10 @@ export const alterac: BgRules = {
   // A captain stops a walker bound beyond him (he must be killed); the bowmen and the marshals are passed.
   blocks: (match, place, side) => match.npcs.some((n) => !n.dead && n.place === place && n.side !== side && n.kind === 'captain'),
   feats: ['gyAssaults', 'gyDefends', 'towerAssaults', 'towerDefends'],
-  // Step 6 (the picks, the orders) and step 7 (the pay) fill these in.
-  goodMove: (_match, p: BgPlayer) => p.place,
-  paid() {},
-  canOrder: () => null,
-  orderDone: () => false,
+  goodMove: good,
+  paid() {}, // step 7
+  canOrder: (match, aim) => (ROAD_IDS.includes(aim) ? { attack: enemyAt(match, aim, match.hero) } : null),
+  orderDone: (match, order) => order.attack && !enemyAt(match, order.place, match.hero),
   // The side whose enemy general is dead; never a draw.
   winner(match) {
     for (const side of SIDES) if (generalOf(match, other(side))?.dead) return side;
