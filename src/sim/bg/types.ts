@@ -55,6 +55,23 @@ export interface BgPlace {
   map: [number, number];
 }
 
+/** A creature of the map (a guard, a captain, a marshal, a general): it fights where it stands, on its side, and keeps its life between fights. */
+export interface BgNpc {
+  id: string;
+  /** The creature's key in the world's `creatures`. */
+  npc: string;
+  name: string;
+  side: PvpSide;
+  /** The id of the place it stands at. */
+  place: string;
+  kind: 'guard' | 'captain' | 'marshal' | 'general';
+  /** Life, percent. */
+  hp: number;
+  dead: boolean;
+  /** The id of the tower it guards (a guard or a marshal), if any. */
+  tower?: string;
+}
+
 /**
  * What the screen draws of the hero's fight (the living seated units only): rebuilt, with a new `key`, each time a unit is seated or falls,
  * so the screen's choreography starts over.
@@ -66,6 +83,8 @@ export interface BgScene {
   /** The living seated enemy players and their unit ids, in the same order (their pets are left out). */
   pvp: BgPlayer[];
   foeIds: string[];
+  /** The living seated enemy NPC units' ids and what they are (empty in a match with no NPC). */
+  npcs: Map<string, BgNpc>;
 }
 
 /** The fight at one place (sim/bg/fights.ts): the engine's own fight, advanced with the map. */
@@ -76,6 +95,8 @@ export interface BgFight {
   t: number;
   /** The seated players by their unit's id (the pets resolve to their owner through `Unit.owner`). */
   seats: Map<string, BgPlayer>;
+  /** The seated NPCs by their unit's id (empty in a match with no NPC). */
+  npcs: Map<string, BgNpc>;
   /** Units made so far, for unique ids. */
   made: number;
   /** The fight's number in its match, in the ids. */
@@ -133,6 +154,8 @@ export interface Match {
   places: BgPlace[];
   players: BgPlayer[];
   bases: Record<string, BgBase>;
+  /** The creatures standing on the map (empty for a battleground with none: Arathi Basin, Warsong Gulch). */
+  npcs: BgNpc[];
   /** Ms accumulated towards the next score tick, by side (the rules' own clock). */
   ticks: Record<PvpSide, number>;
   /** Each side's flag (the rules' `setup` sets them); null for a battleground with none. */
@@ -177,6 +200,10 @@ export interface BgRules {
   locate?(match: Match, p: BgPlayer, aim: string): string | null;
   /** A place the player must go to, before any pick; null: none. */
   forced?(match: Match, p: BgPlayer): string | null;
+  /** Most players `side` seats in the fight `bf` when it faces an NPC; absent: `fight.max`. */
+  seats?(match: Match, bf: BgFight, side: PvpSide): number;
+  /** Whether living enemy NPCs at `place` stop a walker of `side`; absent: they do. */
+  blocks?(match: Match, place: string, side: PvpSide): boolean;
   /** Whether the player walks on foot, with no mount. */
   onFoot?(match: Match, p: BgPlayer): boolean;
   /** Whether the rules put `p` first: seated before the hero and the healers, even past `fight.max`, and gone for first by both sides (`Unit.prey`). */

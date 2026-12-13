@@ -140,3 +140,13 @@ Tests: `tests/unit/bg/warsong.test.ts` (the map, the take, the carrier's walk, t
 
 `CONFIG.bg.av` (`config/bg.ts`) holds the numbers of Alterac Valley (`bg:1`): its own bracket 51-60 (`bracket`, Classic), the core's clock and pay (`burnMs`, `towerKills`/`towerRep`, `captainKills`/`captainRep`, `generalKills`/`generalRep`, the end pay of each tower, graveyard and captain: re-read from `BattleGroundAV`, `docs/content/content-zones-quests.md`) and the departures (`bossSeats`, `crowd`, `hold`, `rushMarshals`, `longMs`, each with its reason in the file's header).
 `bracketFor(def, level)` (`sim/bg/roster.ts`) is the bracket a hero plays a battleground in: `{ lo, hi, twink }`, Alterac Valley's `av.bracket` with no twink, the others the level's row of `brackets` and `twink.share`. `BgPlayer.feats` and `BgRules.feats` are lists (Arathi Basin and Warsong Gulch have two, Alterac Valley four).
+
+## NPCs in the engine (#236, step 4)
+
+A match can hold creatures on its map (`Match.npcs`, `BgNpc`: a guard, a captain, a marshal or a general, its place, its life in percent, `dead`); Arathi Basin's and Warsong Gulch's lists are empty and every hook below is behind that list or an optional rule, so their matches stay byte for byte (`arathi-pin.test.ts`). No battleground uses it yet (Alterac Valley's rules come in a later step); `bg/npcs.test.ts` plays it with a test-only rule set.
+
+- A fight begins at a place where living players of a side stand with living NPCs of the other, even with no enemy player.
+- Every living NPC of the place is seated on its side (`creatureUnit` at its top level, its life from `BgNpc.hp`), past `fight.max`; the players' seats count without them.
+- A side facing a seated NPC seats up to `BgRules.seats(match, bf, side)` (absent: `fight.max`); the NPC's own side keeps `fight.max`.
+- No `fight.maxMs` break while an NPC of the fight is alive. A fall of an NPC sets `dead` for good and emits `bgNpcDead`; a fight's end writes the survivors' life back; an NPC with no enemy player at its place is whole again at the next step.
+- A walker stops at a place where living enemy NPCs stand, unless `BgRules.blocks(match, place, side)` says he may pass. The hero's scene lists the enemy NPC units (`BgScene.npcs`); the fingerprint reads the NPCs only when the match has some.
