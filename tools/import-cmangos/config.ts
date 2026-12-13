@@ -240,6 +240,12 @@ export interface ImportConfig {
    * (the dump has only the ids, the client names them); « Faction <id> » when missing or empty.
    */
   factions?: Record<string, string>;
+  /**
+   * The battlegrounds whose two factions the quests of their zone cannot name (Alterac Valley's quests pay Ironforge, Darnassus, the Horde's
+   * cities…): `battleground_template.id` → the faction of each side (Faction.dbc ids, named in `factions`). A battleground not listed takes
+   * the one faction its zone's quests pay a side.
+   */
+  pvpFactions?: Record<string, { alliance: number; horde: number }>;
   /** A zone's faction is the one the most of its quests reward, if at least this many do (3 by default; else none). */
   factionMinQuests?: number;
   /**

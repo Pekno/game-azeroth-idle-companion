@@ -580,6 +580,7 @@ function pvpReport(r: BuildReport, world: World, L: string[]): void {
   if (!p || !w) return;
   L.push('', '== PvP ==');
   for (const b of p.battlegrounds) L.push(`  ${pad(b.name, 16)} map ${b.map}, area ${b.area}: ${b.graveyards} graveyards, ${b.nodes} bases, ${b.flags} flags, ${b.buffs} buffs; mark ${b.marks}`);
+  if (p.av) L.push(`  Alterac Valley's own parts: ${p.av.towers} towers and bunkers, ${p.av.graveyards} graveyards that change hands; the creatures the world takes for it (no ground troops, mines or quest givers): ${p.av.creatures.map((c) => `${c.name} (${c.entry}, ${c.role})`).join('; ')}.`);
   L.push(`Rank gear a quartermaster sells: ${w.rankGoods.length} (${p.rankByClass.map(([k, n]) => `${k} ${n}`).join(', ')}), by rank (Alliance / Horde): ${p.rankByRank.map((x) => `${x.rank}: ${x.alliance}/${x.horde}`).join(', ')}.`);
   L.push(`Battleground factions' goods: ${p.goods.map((g) => `${g.faction} (${g.side}, ${g.vendor}) ${g.goods}${g.byRank.length ? ` [${g.byRank.map(([k, n]) => `${k}: ${n}`).join(', ')}]` : ''}`).join('; ')}.`);
   L.push(`Mark of Honor turn-ins: ${w.turnIns.length} (${p.turnIns.map((t) => `${t.battleground} ${t.side} ${t.n}, ${t.repeatable} repeatable`).join('; ')}).`);

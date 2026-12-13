@@ -40,6 +40,7 @@
     "909": "Darkmoon Faire",
     "910": "Brood of Nozdormu"
   },
+  "pvpFactions": { "1": { "alliance": 730, "horde": 729 } },
   "factionMinQuests": 3,
   "questZones": { "9": 12, "132": 1, "154": 85, "188": 141, "220": 215, "363": 14, "1769": 618 },
   "zones": [

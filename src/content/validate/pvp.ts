@@ -13,7 +13,7 @@ const unit = (v: unknown): boolean => isNum(v) && v >= 0 && v <= 1;
 const pair = (v: unknown, ok: (n: unknown) => boolean): boolean => Array.isArray(v) && v.length === 2 && v.every(ok);
 
 export const pvp: Validator = (ctx) => {
-  const { err, p, items, reps } = ctx;
+  const { err, p, items, reps, creatures } = ctx;
   const w = p.pvp;
   if (w == null) return;
   if (!isObj(w) || !Array.isArray(w.battlegrounds) || !isObj(w.vendors) || !Array.isArray(w.rankGoods) || !isObj(w.factions) || !Array.isArray(w.turnIns)) {
@@ -23,6 +23,63 @@ export const pvp: Validator = (ctx) => {
   const factions = w.factions;
   const spot = (at: string, s: unknown): void => {
     if (!isObj(s) || !pair(s.at, isNum) || !pair(s.map, unit)) err(at, 'expected { at: [x, y], map: [0..1, 0..1] }');
+  };
+
+  const npc = (at: string, v: unknown): void => {
+    if (!isStr(v) || !/^npc:\d+$/.test(v) || !isObj(creatures[v])) err(at, `expected a creature of the world (a key of creatures, got ${String(v)})`);
+  };
+  const withNpc = (at: string, s: unknown): void => {
+    spot(at, s);
+    if (isObj(s)) npc(`${at}.npc`, s.npc);
+  };
+
+  /** Alterac Valley's parts (`bg:1`): eight towers (four a side), the seven graveyards that change hands, each side's captain and general, every creature one of the world's. */
+  const av = (at: string, b: Obj): void => {
+    const a = b.av;
+    if (!isObj(a)) return err(`${at}.av`, 'expected { towers, graveyards, captains, generals }');
+    const yards = new Set((Array.isArray(b.graveyards) ? b.graveyards : []).filter(isObj).map((g) => g.id));
+    if (!Array.isArray(a.towers)) err(`${at}.av.towers`, 'expected a list');
+    else {
+      const count: Record<string, number> = { alliance: 0, horde: 0 };
+      const ids = new Set<unknown>();
+      a.towers.forEach((t, k) => {
+        const tt = `${at}.av.towers[${k}]`;
+        spot(tt, t);
+        if (!isObj(t)) return;
+        if (!whole(t.id)) err(`${tt}.id`, 'expected the dump\'s event id');
+        else if (ids.has(t.id)) err(`${tt}.id`, `duplicate id ${String(t.id)}`);
+        ids.add(t.id);
+        if (!isStr(t.name)) err(`${tt}.name`, 'expected a name');
+        if (!isSide(t.side)) err(`${tt}.side`, 'expected alliance or horde');
+        else count[t.side as string]++;
+        npc(`${tt}.marshal`, t.marshal);
+        if (!Array.isArray(t.guards) || !t.guards.length) err(`${tt}.guards`, 'expected at least one kind of guard');
+        else t.guards.forEach((g, i) => {
+          if (!isObj(g)) return err(`${tt}.guards[${i}]`, 'expected { npc, n }');
+          npc(`${tt}.guards[${i}].npc`, g.npc);
+          if (!whole(g.n) || g.n < 1) err(`${tt}.guards[${i}].n`, 'expected a whole count of 1 or more');
+        });
+      });
+      if (a.towers.length !== 8 || count.alliance !== 4 || count.horde !== 4) err(`${at}.av.towers`, `expected 8 towers, 4 a side (got ${a.towers.length}: ${count.alliance} Alliance, ${count.horde} Horde)`);
+    }
+    if (!Array.isArray(a.graveyards)) err(`${at}.av.graveyards`, 'expected a list');
+    else {
+      const seen = new Set<unknown>();
+      a.graveyards.forEach((g, k) => {
+        const gt = `${at}.av.graveyards[${k}]`;
+        if (!isObj(g)) return err(gt, 'expected { id, holder }');
+        if (!yards.has(g.id)) err(`${gt}.id`, `expected an id of the battleground's graveyards (got ${String(g.id)})`);
+        else if (seen.has(g.id)) err(`${gt}.id`, `duplicate id ${String(g.id)}`);
+        seen.add(g.id);
+        if (g.holder !== null && !isSide(g.holder)) err(`${gt}.holder`, 'expected alliance, horde or null');
+      });
+      if (a.graveyards.length !== 7) err(`${at}.av.graveyards`, `expected the 7 graveyards that change hands (got ${a.graveyards.length})`);
+    }
+    for (const key of ['captains', 'generals'] as const) {
+      const rec = a[key];
+      if (!isObj(rec)) err(`${at}.av.${key}`, 'expected a creature for each side');
+      else for (const s of SIDES) withNpc(`${at}.av.${key}.${s}`, rec[s]);
+    }
   };
 
   /* --- the battlegrounds --- */
@@ -75,7 +132,9 @@ export const pvp: Validator = (ctx) => {
       if (!isObj(b.flags)) err(`${at}.flags`, 'expected a spot for each side');
       else for (const s of SIDES) spot(`${at}.flags.${s}`, b.flags[s]);
     }
-    if (!hasNodes && b.flags == null) err(at, 'expected nodes or flags: a battleground with neither has nothing to fight for');
+    if (b.av != null && b.id !== 'bg:1') err(`${at}.av`, `Alterac Valley's parts belong to bg:1 alone (got ${String(b.id)})`);
+    if (!hasNodes && b.flags == null && b.av == null) err(at, 'expected nodes, flags or av: a battleground with none has nothing to fight for');
+    if (b.av != null) av(at, b);
     if (!Array.isArray(b.buffs)) err(`${at}.buffs`, 'expected a list');
     else b.buffs.forEach((u, k) => {
       spot(`${at}.buffs[${k}]`, u);
@@ -121,6 +180,17 @@ export const pvp: Validator = (ctx) => {
     if (f.vendor != null) {
       if (vendorSide(f.vendor) === undefined) err(`${at}.vendor`, `expected a key of pvp.vendors (got ${String(f.vendor)})`);
       else if (vendorSide(f.vendor) !== f.side) err(`${at}.vendor`, `a ${String(f.side)} faction at a ${String(vendorSide(f.vendor))} vendor`);
+    }
+    if (f.sellers != null) {
+      if (!Array.isArray(f.sellers) || f.sellers.length < 2) err(`${at}.sellers`, 'expected at least two sellers (one seller is `vendor` alone)');
+      else {
+        f.sellers.forEach((s, i) => {
+          if (vendorSide(s) === undefined) err(`${at}.sellers[${i}]`, `expected a key of pvp.vendors (got ${String(s)})`);
+          else if (vendorSide(s) !== f.side) err(`${at}.sellers[${i}]`, `a ${String(f.side)} faction at a ${String(vendorSide(s))} vendor`);
+        });
+        if (new Set(f.sellers).size !== f.sellers.length) err(`${at}.sellers`, 'duplicate seller');
+        if (f.vendor == null || f.vendor !== Math.min(...f.sellers.map(Number))) err(`${at}.sellers`, 'expected `vendor` to be the lowest of the sellers');
+      }
     }
     if (!Array.isArray(f.goods)) { err(`${at}.goods`, 'expected a list'); continue; }
     if (f.goods.length && f.vendor == null) err(`${at}.goods`, 'a faction with goods needs a vendor');
