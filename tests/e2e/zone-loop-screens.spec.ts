@@ -39,6 +39,32 @@ async function settle(page: Page, ms = 700): Promise<void> {
   await page.waitForTimeout(150);
 }
 
+/**
+ * The world map's panel and strip, as laid out (issue #356): the zone list's viewport holds at least six rows, the picked zone's detail holds
+ * its checkbox and its button without scrolling, the caption strip stays inside the frame's width and under the picture (the map canvas is not covered).
+ */
+async function expectLaidOut(page: Page): Promise<void> {
+  const m = await page.evaluate(() => {
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const list = box('#wMap .mside .qscroll');
+    const row = document.querySelector('#wMap .mz')!.getBoundingClientRect().height;
+    const b = document.querySelector('#wMap .mzb') as HTMLElement;
+    const side = box('#wMap .mside');
+    const auto = box('#wMap .mzauto');
+    const strip = box('#wMap .wmstrip');
+    const frame = box('#wMap .ufr');
+    const cv = box('#wmapc');
+    const el = document.querySelector('#wMap .wmstrip') as HTMLElement;
+    return { rows: Math.floor((list.height + 0.5) / row), scrolls: b.scrollHeight > b.clientHeight + 1, autoIn: auto.top >= side.top && auto.bottom <= side.bottom, stripIn: strip.left >= frame.left - 1 && strip.right <= frame.right + 1, stripBelow: strip.top >= cv.bottom, wide: el.scrollWidth <= el.clientWidth + 1 };
+  });
+  expect(m.rows).toBeGreaterThanOrEqual(6);
+  expect(m.scrolls).toBe(false);
+  expect(m.autoIn).toBe(true);
+  expect(m.stripIn).toBe(true);
+  expect(m.stripBelow).toBe(true);
+  expect(m.wide).toBe(true);
+}
+
 for (const w of [1152, 1512]) {
   test(`the quests by where they are worked next, then the trip with its stages, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
@@ -96,8 +122,13 @@ for (const w of [1152, 1512]) {
     await page.locator('[data-zone="zone:12"]').first().click();
     // Elwynn Forest: Stormwind's masters stand in its box, none learned yet by a hero of Westfall.
     await expect(page.locator('#wmmk .wmk.flight').first()).toBeVisible();
-    await expect(page.locator('#wMap')).toContainText('Maîtres de vol');
-    await expect(page.locator('#wMap .mztr')).toContainText('Trajet :');
+    // The flight masters and the trip stand in the map's caption strip under its picture, not in the zone's detail (issue #356).
+    const strip = page.locator('#wMap .wmstrip');
+    await expect(strip).toContainText('Maîtres de vol');
+    await expect(strip.locator('.mztr')).toContainText('Trajet :');
+    await expect(page.locator('#wMap .wmd')).not.toContainText('Maîtres de vol');
+    await expect(page.locator('#wMap .wmd')).not.toContainText('Trajet :');
+    await expectLaidOut(page);
     const unknown = await page.locator('#wmmk .wmk.flight.unknown').count();
     expect(unknown).toBeGreaterThan(0);
     await page.waitForTimeout(500);
@@ -106,6 +137,26 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#wmmk .wmk.flight.known').first()).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${SHOTS}/zone-loop-map-here-${w}.png` });
+    // The hero's own zone: the detail does not scroll and « Voyager quand la zone devient trop facile » is clicked as it stands.
+    await expectLaidOut(page);
+    await expect(page.locator('#wMap .wmstrip')).toContainText('Maîtres de vol');
+    await expect(page.locator('#wMap .wmstrip .mztr')).toHaveCount(0);
+    const was = await page.evaluate(() => (window as any).__ga.game.settings.autoTravel);
+    await page.locator('#wMap .mzauto').click();
+    expect(await page.evaluate(() => (window as any).__ga.game.settings.autoTravel)).toBe(!was);
+    await page.locator('#wMap .mzauto').click();
+    // A zone with several masters: the caption names them all, wraps inside the strip and never leaves the frame's width.
+    const many = await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      return g.content.zones.find((q: any) => q.name === 'The Barrens')?.id as string;
+    });
+    await page.locator(`[data-zone="${many}"]`).first().click();
+    await expectLaidOut(page);
+    const names = (await page.locator('#wMap .wmstrip .mzfm').allTextContents()).length;
+    expect(names).toBeGreaterThanOrEqual(2);
+    await expect(page.locator('#wMap .wmstrip .mztr')).toContainText('Trajet :');
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/zone-loop-map-many-${w}.png` });
     expect(errors).toEqual([]);
   });
 
