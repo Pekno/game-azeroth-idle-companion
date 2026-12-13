@@ -221,7 +221,6 @@ function zoneDetail(app: App): string {
     gearLine(app, sel) +
     `<div class="mzi">Quêtes faites : ${done}/${all}${raresLine(app, sel)}</div>` +
     factionLine(app, sel) +
-    flightsLine(app, sel) +
     // Where the hero is going and what stands round it, live (ui/map-marks.ts legendHTML): only on the hero's own zone.
     (sel.id === g.player.zone ? '<div class="mzleg" id="wmleg"></div>' : '') +
     `<div class="mzs">Monstres : ${mobNames(normal, 6)}${special.length ? ` · Élites : ${mobNames(special, 4)}` : ''}</div>${autoTravelBox(app)}</div>` +
@@ -230,7 +229,7 @@ function zoneDetail(app: App): string {
 }
 
 /**
- * The picked zone's flight masters (issue #339 step 4): how many the hero has learned (« 1/2 découverts », the winged boot in colour or greyed as on the zoomed map) and, for a zone he is not in,
+ * The map's own caption strip, under its picture (issue #356, option A): the picked zone's flight masters (issue #339 step 4): how many the hero has learned (« 1/2 découverts », the winged boot in colour or greyed as on the zoomed map) and, for a zone he is not in,
  * the trip as the sim prices it from where he stands (« Trajet : 9 min · foyer → vol → bateau · 18 pa »). A zone with no flight master of his side says so.
  */
 function flightsLine(app: App, z: ZoneDef): string {
@@ -261,6 +260,9 @@ function captionHTML(app: App): string {
 /** Screen pixels per pixel of the world map's frame: the map pictures', which show 2 times bigger. */
 export const MAP_K = 2;
 
+/** The caption strip's height under the frame, which the zone panel beside it grows by (issue #356): the panel and the strip end on one line. */
+const STRIP_H = 84;
+
 /** The zone list's columns, as its rows share their width (main.css .mz): each header's word whole in its column tab. */
 const ZONE_COLS: Columns = [
   ['Zone', 0.41],
@@ -290,7 +292,9 @@ export function mapFramed(app: App, f: Art): string {
     `<canvas id="wmapc" style="${at(A.map, k)}"></canvas>` +
     // The hero's zone, when zoomed on: its marks, the hero and its walk over the picture (ui/map-marks.ts).
     `<div id="wmmk" class="wmmk" style="left:${A.map[0] * k}px;top:${A.map[1] * k}px" hidden></div>` +
-    `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k}px">` +
+    // Under the frame, the zone's flight masters and the trip to it: they were the zone detail's tallest lines, which left the list four rows at 1152.
+    `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${flightsLine(app, selected(app))}</div>` +
+    `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k + STRIP_H}px">` +
     scrollWell('mlist', zoneList(app), `<div class="fcols mcols">${columnTabs(ZONE_COLS)}</div>`) +
     `<div class="mdiv"></div>${zoneDetail(app)}</div>`
   );
