@@ -4053,6 +4053,8 @@ export interface BgMatchRaw {
   /** The match ended at `warsong.capMs`, and ended with no winner. */
   capped: boolean;
   draw: boolean;
+  /** The guild's Renommée change over the match (`changeRenown`'s points at its end). */
+  renown: number;
   /** CPU ms the match's ticks cost. */
   cpuMs: number;
 }
@@ -4067,6 +4069,8 @@ export interface BgSeed {
   marksH: number;
   /** Reputation points an hour with the hero's side's battleground factions. */
   repH: number;
+  /** The guild's net Renommée an hour, over the same hours as `repH`. */
+  renownH: number;
   /** CPU ms of 20 game minutes of the same hero's road. */
   roadCpuMs: number;
 }
@@ -4119,6 +4123,8 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   const capT = Math.max(BG_CAP_H * 60 * MIN, n * (Math.min(capMs, 4 * 3600_000) + 15 * MIN));
   const matches: BgMatchRaw[] = [];
   const h0 = g.player.honor.points;
+  const renown0 = g.player.guild.renown;
+  let rn = renown0;
   const tick = CONFIG.tickMs;
   let cpu = 0;
   let sec = 0;
@@ -4177,8 +4183,10 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
           returns,
           capped: last.time >= capMs,
           draw: !e.quit && e.score[0] === e.score[1] && !e.won,
+          renown: g.player.guild.renown - rn,
           cpuMs: cpu,
         });
+        rn = g.player.guild.renown;
         me = undefined;
         cpu = 0;
       }
@@ -4191,11 +4199,12 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   const marksH = g.player.bag.reduce((a, it) => a + (marks && it.id === marks ? (it.count ?? 1) : 0), 0) / hours;
   const repH = Object.entries(g.player.reputations).reduce((a, [id, v]) => a + (c.content.pvp?.factions[id] ? v : 0), 0) / hours;
   const captureHonorH = captureHonor / hours;
+  const renownH = (g.player.guild.renown - renown0) / hours;
   const road = make(s);
   const r0 = performance.now();
   pilotRun(road, BG_ROAD_MIN * MIN, { build: BUILD });
   const roadCpuMs = performance.now() - r0;
-  return { matches, honorH, captureHonorH, marksH, repH, roadCpuMs };
+  return { matches, honorH, captureHonorH, marksH, repH, renownH, roadCpuMs };
 }
 
 const median = (xs: number[]): number => {
@@ -4228,6 +4237,8 @@ export function bgAgg(raws: BgSeed[]) {
     captureHonorH: raws.map((r) => r.captureHonorH),
     marksH: raws.map((r) => r.marksH),
     repH: raws.map((r) => r.repH),
+    renownH: raws.map((r) => r.renownH),
+    renownPaid: avg(per((m) => Number(m.renown > 0))),
     deaths: per((m) => m.deaths),
     kills: per((m) => m.kills),
     fightShare: per((m) => m.fightShare),

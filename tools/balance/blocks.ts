@@ -2053,7 +2053,7 @@ export const BLOCKS: BlockDef[] = [
     id: 'bg',
     title: 'Battlegrounds (Arathi Basin)',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgGuildNeeds(c), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1)] : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...bgGuildNeeds(c), ...bgSwapNeeds(), ...wsgNeeds(c, WSG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1), ...wsgGuildNeeds(c)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LIGHT_LEVELS, BG_LIGHT_CLASSES, 1, true);
@@ -2083,15 +2083,28 @@ const wsgNeeds = (c: Ctx, levels: readonly number[], classes: readonly string[],
 /** The guild rows: the default class at 60 with a guild of each kind (JcE, hybrid, JcJ), BG_GUILD_MATCHES a seed. */
 const BG_GUILD_MATCHES = 3;
 const bgGuildNeeds = (c: Ctx): string[] => (Object.keys(BG_GUILDS) as BgGuildKind[]).map((k) => `bg:60:${c.content.hero.defaultClass}:${BG_GUILD_MATCHES}:${k}`);
+/** The same guilds at Warsong Gulch. */
+const wsgGuildNeeds = (c: Ctx): string[] => (Object.keys(BG_GUILDS) as BgGuildKind[]).map((k) => `wsg:60:${c.content.hero.defaultClass}:${BG_GUILD_MATCHES}:${k}`);
 function renderBgGuilds(c: Ctx, raws: Raws, out: Out): void {
   out.line('\n  Arathi Basin with a guild of 20 at 60 (always online, the Maîtrise of its kind: JcE 90/20, hybrid 60/60, JcJ 20/90): the hero\'s side wins and holds as its players choose.');
   out.row(otherRef('bg.guild', 'Guild kinds'), () => {
     for (const kind of Object.keys(BG_GUILDS) as BgGuildKind[]) {
       const r = aggregate<BgResult>(c, `bg:60:${c.content.hero.defaultClass}:${BG_GUILD_MATCHES}:${kind}`, raws);
-      out.line(`    ${kind}: won ${pct(r.win)} of ${r.matches} · margin ${n(avg(r.margin))} · ${n(r.lengthMin)} min · ${n(avg(r.repH))} rep/h`);
+      out.line(`    ${kind}: won ${pct(r.win)} of ${r.matches} · margin ${n(avg(r.margin))} · ${n(r.lengthMin)} min · ${n(avg(r.repH))} rep/h · ${n(avg(r.renownH))} renown/h · paid in ${pct(r.renownPaid)}`);
       out.metric(`bg.guild.${kind}.win`, `Matches won with a ${kind} guild (60)`, r.win, { unit: '%', col: `${kind} won` });
       out.metric(`bg.guild.${kind}.margin`, `Resources margin with a ${kind} guild (60)`, r.margin, { col: `${kind} margin` });
       out.metric(`bg.guild.${kind}.repH`, `Battleground reputation an hour with a ${kind} guild (60)`, r.repH, { unit: 'rep/h', col: `${kind} rep/h` });
+      out.metric(`bg.guild.${kind}.renownH`, `Guild Renommée an hour, queue and road included, with a ${kind} guild (60)`, r.renownH, { unit: 'points/h', col: `${kind} renown/h` });
+    }
+  });
+  out.line('\n  Warsong Gulch with the same guild of 20 at 60:');
+  out.row(otherRef('bg.wsg.guild', 'Guild kinds, Warsong Gulch'), () => {
+    for (const kind of Object.keys(BG_GUILDS) as BgGuildKind[]) {
+      const r = aggregate<BgResult>(c, `wsg:60:${c.content.hero.defaultClass}:${BG_GUILD_MATCHES}:${kind}`, raws);
+      out.line(`    ${kind}: won ${pct(r.win)} of ${r.matches} · margin ${n(avg(r.margin))} · ${n(r.lengthMin)} min · ${n(avg(r.repH))} rep/h · ${n(avg(r.renownH))} renown/h · paid in ${pct(r.renownPaid)}`);
+      out.metric(`bg.wsg.guild.${kind}.win`, `Warsong matches won with a ${kind} guild (60)`, r.win, { unit: '%', col: `${kind} won` });
+      out.metric(`bg.wsg.guild.${kind}.repH`, `Warsong reputation an hour with a ${kind} guild (60)`, r.repH, { unit: 'rep/h', col: `${kind} rep/h` });
+      out.metric(`bg.wsg.guild.${kind}.renownH`, `Guild Renommée an hour at Warsong, queue and road included, with a ${kind} guild (60)`, r.renownH, { unit: 'points/h', col: `${kind} renown/h` });
     }
   });
 }
