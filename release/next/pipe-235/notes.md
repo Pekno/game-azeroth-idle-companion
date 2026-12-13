@@ -10,6 +10,8 @@
 - One line more than the mock, asked by two advisors: « Réparations à prévoir » (the repair bill the night added), and the event pane states the stakes (the raid plays alone, lock, wear and loot as live).
 - The docs that said « never a raid in absence » now say « except a planned raid night ».
 
+- The owner, 2026-12-13, on the 24.1 s of CPU against the 10 s bar (4.6 to 9.4 s for one raid alone on his PC, up to 3 nights caught up): « Keep the real run ». The bar is a reported measure, not a condition: `calendar.raidNight.cpuMs` stays in the report as information, `awayBarMs` as its reference line.
+
 ## Rejected
 
 - A result by a formula in place of a played raid; a flat bonus for being present.
@@ -28,4 +30,4 @@ The `calendar` block took ≈ 280 s of compute for the whole run.
 
 ## Open
 
-- The absent raid night's catch-up costs 24.1 s of CPU, over the 10 s `awayBarMs` bar. The spec keeps the real run; the owner chose « a real run, if the measure fits », so this goes back to him before the branch lands.
+- Nothing for the owner. `tests/e2e/offline.spec.ts` does not show a raid night's report (the e2e step seeds the event and reads the calendar's pane); the absence summary's raid block is covered by the unit tests and QA.
