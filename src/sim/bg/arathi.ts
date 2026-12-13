@@ -78,7 +78,7 @@ function scoreStep(match: Match, dt: number): void {
   }
 }
 
-/** The place `p` should go to: defend, attack, or hold (the spec's order). */
+/** The place `p` should go to: defend, keep a base manned, attack, or hold (the spec's order). */
 function good(match: Match, p: BgPlayer): string {
   const bases = baseIds(match);
   const from = placeOf(match, p.place);
@@ -91,7 +91,10 @@ function good(match: Match, p: BgPlayer): string {
     return b.holder === p.team && b.assault === foe && near(id) < b.left;
   });
   if (lost.length) return byNear(lost);
-  // 2. Attack the base with the fewest defenders while his side holds fewer than 3.
+  // 2. Never leave an own base (held or being assaulted by his side) empty: the last `hold` (2) standing there stay (else a side of one mind assaults and holds nothing).
+  const here = match.bases[p.place];
+  if (here && (here.holder === p.team || here.assault === p.team) && standing(match, p.place, p.team).length <= A.hold) return p.place;
+  // 3. Attack the base with the fewest defenders while his side holds fewer than 3.
   if (heldBy(match, p.team).length < 3) {
     const targets = bases.filter((id) => match.bases[id]!.holder !== p.team && match.bases[id]!.assault !== p.team);
     if (targets.length) {
@@ -104,7 +107,7 @@ function good(match: Match, p: BgPlayer): string {
       });
     }
   }
-  // 3. Stay on, or go to, his side's base with the fewest defenders.
+  // 4. Stay on, or go to, his side's base with the fewest defenders.
   const own = heldBy(match, p.team);
   if (own.length) {
     const defenders = (id: string) => standing(match, id, p.team).filter((o) => o !== p).length;
