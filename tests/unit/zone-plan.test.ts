@@ -9,7 +9,7 @@ import { questEntry } from '../../src/sim/quests.ts';
 import { bestWork, planWork, questWorkMs, offersAt } from '../../src/sim/zone.ts';
 import { enderZones } from '../../src/sim/zone/where.ts';
 import { fightable, noteOutingDeath, workable } from '../../src/sim/zone/danger.ts';
-import { inTown } from '../../src/sim/zone/plan.ts';
+import { basePace, inTown } from '../../src/sim/zone/plan.ts';
 import { planQuest } from '../../src/sim/zone/quests.ts';
 import type { ZoneTask } from '../../src/sim/zone/types.ts';
 import { suggestZone } from '../../src/sim/zone/track.ts';
@@ -297,5 +297,27 @@ describe('the deaths of an outing', () => {
     expect(planWork(g).ranked.find((c) => c.zone.id === zd.id)?.gain ?? 0).toBe(0);
     g.player.level += CONFIG.zone.quest.backLevels;
     expect(fightable(g, zd)).toBe(true);
+  });
+});
+describe('a hero who earns nothing where he stands', () => {
+  it('is never left in a zone that pays him nothing while another he can fight in does: the planner sends him to the best grind (step 5c)', () => {
+    const g = hero(30, 'humain', 29);
+    const start = g.player.zone;
+    // The zones of his band are lost to him (three wipes each), so that `suggestZone`'s zone is not one he can fight in: only the zones below his band are left, which pay him the gray factor.
+    const band = CONTENT.zones.filter((z) => z.minLevel <= 29 && 29 <= z.maxLevel && territory(g, z) !== 'enemy');
+    for (const z of band) {
+      g.player.zone = z.id;
+      noteOutingDeath(g);
+      noteOutingDeath(g);
+      noteOutingDeath(g);
+    }
+    g.player.zone = start;
+    g.zone.log = [];
+    const plan = planWork(g);
+    const earns = (id: string): number => plan.ranked.find((c) => c.zone.id === id)?.gain ?? 0;
+    // Whatever he stands in, the answer earns at least what staying earns, and when he earns nothing here, the answer is a zone that earns something if one is left to him.
+    expect(earns(plan.zone.id)).toBeGreaterThanOrEqual(earns(g.zoneDef().id));
+    const anyEarns = CONTENT.zones.some((z) => fightable(g, z) && territory(g, z) !== 'enemy' && basePace(g, z) > 0);
+    if (anyEarns && earns(g.zoneDef().id) === 0) expect(basePace(g, plan.zone)).toBeGreaterThan(0);
   });
 });
