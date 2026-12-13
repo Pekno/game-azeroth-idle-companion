@@ -67,6 +67,15 @@ describe('the finder’s battleground tab', () => {
     g.player.guild.members.push(member('Bob', 22));
     expect(bgGuildText(g)).toBe('2 membres de « Les Rats » en ligne dans ta tranche viendront avec toi.');
   });
+
+  it('counts a level 55 guildmate for a level 60 hero (Alterac Valley’s bracket), not a level 45 one', () => {
+    const g = game(1, { level: 60 });
+    Object.assign(g.player.guild, { founded: true, name: 'Les Rats' });
+    g.player.guild.members.push(member('Low', 45));
+    expect(bgGuildText(g)).toBe('Aucun membre de « Les Rats » en ligne dans ta tranche.');
+    g.player.guild.members.push(member('Vet', 55));
+    expect(bgGuildText(g)).toBe('1 membre de « Les Rats » en ligne dans ta tranche viendra avec toi.');
+  });
 });
 
 describe('the queue indicator’s battleground lines', () => {
