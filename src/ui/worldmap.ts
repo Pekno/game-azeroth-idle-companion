@@ -183,12 +183,12 @@ function zoneList(app: App): string {
 /** A few names of a zone's monsters, an ellipsis when there are more. */
 const mobNames = (mobs: readonly { name: string }[], n: number): string => esc(mobs.slice(0, n).map((m) => m.name).join(', ')) + (mobs.length > n ? '…' : '');
 
-/** What « Voyager quand la zone devient trop facile » does (here and in the Aventure window, ui/adventure.ts). */
-export const AUTO_TRAVEL_TIP = 'Quand ton niveau dépasse celui de ta zone, tu pars de toi-même entre deux étapes pour la zone qui te convient le mieux';
+/** What « Voyager automatiquement vers la meilleure zone » does (here and in the Aventure window, ui/adventure.ts). */
+export const AUTO_TRAVEL_TIP = 'Tu pars de toi-même, entre deux étapes, pour la zone où tes quêtes et tes combats rapportent le plus';
 
-/** « Voyager quand la zone devient trop facile »: the sim's own trip, once the hero is over their zone's band. */
+/** « Voyager automatiquement vers la meilleure zone »: the sim's own trip, wherever the planner finds the work pays best (#356). */
 const autoTravelBox = (app: App): string =>
-  `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>Voyager quand la zone devient trop facile</span></div>`;
+  `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>Voyager automatiquement vers la meilleure zone</span></div>`;
 
 /** The picked zone: its level and difficulty, quests, monsters, the travel button, and the auto-travel option. */
 function zoneDetail(app: App): string {

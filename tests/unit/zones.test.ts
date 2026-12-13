@@ -635,7 +635,7 @@ describe('travel', () => {
     expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
   });
 
-  it('« Voyager quand la zone devient trop facile »: on by default (#339); off, the hero stays; on, they set off by themselves once over the band', () => {
+  it('« Voyager automatiquement vers la meilleure zone »: on by default (#339); off, the hero stays; on, they set off by themselves once over the band', () => {
     const outgrown = (seed: number) => {
       const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 };
       const g = new Game({ content: CONTENT, seed, save });

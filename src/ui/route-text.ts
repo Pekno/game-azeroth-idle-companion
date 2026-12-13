@@ -149,8 +149,8 @@ export function tripSummary(g: Game, zone: ZoneDef): NextTrip | null {
   };
 }
 
-/** « foyer → vol → bateau » / « à pied → vol »: the way, from the lead. */
-export const wayText = (n: NextTrip): string => [n.hearth ? 'foyer' : 'à pied', ...n.stages].join(' → ');
+/** « foyer → vol → bateau » / « à pied → vol »: the way, from the lead (a walk that follows the lead's is said once, not « à pied → à pied »). */
+export const wayText = (n: NextTrip): string => [n.hearth ? 'foyer' : 'à pied', ...n.stages].filter((s, i, all) => s !== all[i - 1]).join(' → ');
 
 const nextMemo = new WeakMap<Game, { plan: unknown; bucket: number; v: NextTrip | null }>();
 

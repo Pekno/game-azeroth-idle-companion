@@ -8,7 +8,7 @@ At a decision point only, never per tick (`ZoneState.decide`, set by `newOuting`
 
 A flight lands with `decide` off: he came for the work that stands there, and he is asked again when that work asks. (Asked on the quay, the planner prices the work left here from where he stands and the work elsewhere from its Town, and two zones with a little work each traded him back and forth across the sea: a trace of one seed, 1,785 zone changes and 47 hours without a quest.)
 
-`autoTravel` (`Voyager quand la zone devient trop facile`, **on by default** for a new hero since the owner's answer of 2026-12-13, « Yes land it with auto travel on by default »; a save that stored the box keeps its value) off: the planner is never asked, the hero changes zone only when the player sends him. A broke hero (`poor`: a worn piece broken and nothing to pay the Forge) keeps `easierZone` ahead of the planner: what he lacks is gold, and the planner's worth is XP.
+`autoTravel` (`Voyager automatiquement vers la meilleure zone`, **on by default** for a new hero since the owner's answer of 2026-12-13, « Yes land it with auto travel on by default »; a save that stored the box keeps its value) off: the planner is never asked, the hero changes zone only when the player sends him. A broke hero (`poor`: a worn piece broken and nothing to pay the Forge) keeps `easierZone` ahead of the planner: what he lacks is gold, and the planner's worth is XP.
 
 ## What a zone earns over the horizon
 
