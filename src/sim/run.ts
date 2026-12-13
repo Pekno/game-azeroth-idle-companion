@@ -31,6 +31,7 @@ import { raidUtility } from './raid-roles.ts';
 import { stepMends } from './rest-heals.ts';
 import { resistSchoolOf } from './resist-gear.ts';
 import { encounterTanks, othersOf, raidBossDown, raidClear, raidGroups, raidItem, raidMates, raidStop, resumeAt, type RaidRun } from './raid.ts';
+import { noteRaidNight } from './raid-night.ts';
 import { checkAch } from './achievements.ts';
 import { bossDown, stat } from './stats.ts';
 import { doorProgress } from './attunement.ts';
@@ -1913,6 +1914,7 @@ function policyRecruit(g: Game): void {
 export function backToZone(g: Game): void {
   const r = g.run;
   if (!r) return;
+  noteRaidNight(g);
   // A loot window still open (a kick, a summary before it closed): the rule settles it while the run's won items count.
   settleLoot(g);
   // A natural moment to leave, like a presence toggle (guild.ts): after a run.

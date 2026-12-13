@@ -4,6 +4,8 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { defaultSave } from '../../src/sim/player.ts';
 import { raidBlock, raidBlockKind, raidRec } from '../../src/sim/raid.ts';
+import { OFFLINE_PILOT } from '../../src/sim/offline.ts';
+import { autopilot } from '../../src/sim/headless.ts';
 import { raidNightEvent, raidNightSoon } from '../../src/sim/raid-night.ts';
 import type { CalendarEvent, ClassId, GuildMember, Role } from '../../src/sim/types.ts';
 
@@ -90,5 +92,63 @@ describe('the raid night', () => {
     g.dispatch({ type: 'raidNight' });
     g.dispatch({ type: 'clock', now: AT + CONFIG.calendar.windowMs + 1000 });
     expect(g.missed[0]).toMatchObject({ kind: 'raid', block: 'roster' });
+  });
+
+  /** Plays the raid night to the hero's return (the cap keeps a stuck loop from running forever). */
+  function play(g: Game, maxTicks = 3_000_000): void {
+    for (let i = 0; i < maxTicks && g.run; i++) {
+      if (i % 25 === 0) autopilot(g, OFFLINE_PILOT);
+      g.step();
+    }
+  }
+
+  it('the raid played to its end leaves the night’s result and the lock ended', () => {
+    const g = nightGame();
+    expect(g.dispatch({ type: 'raidNight' })).toBe(true);
+    const rr = g.run!.raid!;
+    play(g);
+    expect(g.run).toBeNull();
+    const raid = g.player.calendar.events[0]!.result!.raid!;
+    expect(['cleared', 'wipes']).toContain(raid.why);
+    expect(raid.down).toBeGreaterThanOrEqual(raid.killed);
+    expect(raid.came.length).toBeGreaterThan(0);
+    expect(raid.came.length).toBeLessThanOrEqual(rr.members.length);
+    expect(g.player.calendar.events[0]!.result!.away).toBe(true);
+    expect(g.player.raidLocks[RAID]?.ended).toBe(true);
+  });
+
+  it('with « Je décide » the timer of a wearable epic runs out and is counted', () => {
+    const g = nightGame();
+    g.settings.rollPolicy = 'manual';
+    g.dispatch({ type: 'raidNight' });
+    play(g);
+    const raid = g.player.calendar.events[0]!.result!.raid!;
+    expect(raid.lapsed).toBeGreaterThan(0);
+  });
+
+  it('raidLeaveAway mid-raid writes « absence », puts the hero back in the zone and leaves the lock open', () => {
+    const g = nightGame();
+    g.dispatch({ type: 'raidNight' });
+    expect(g.dispatch({ type: 'raidLeaveAway' })).toBe(true);
+    expect(g.run).toBeNull();
+    expect(g.mode).toBe('zone');
+    expect(g.player.calendar.events[0]!.result!.raid!.why).toBe('absence');
+    expect(g.player.raidLocks[RAID]?.ended ?? false).toBe(false);
+  });
+
+  it('raidLeaveAway is refused with no raid, or live', () => {
+    expect(nightGame().dispatch({ type: 'raidLeaveAway' })).toBe(false);
+    const g = nightGame(39, false);
+    g.dispatch({ type: 'startRaid', raidId: RAID, weekId: '2026-W40' });
+    expect(g.run?.raid).toBeTruthy();
+    expect(g.dispatch({ type: 'raidLeaveAway' })).toBe(false);
+  });
+
+  it('a raid started live writes no result', () => {
+    const g = nightGame(39, false);
+    expect(g.dispatch({ type: 'startRaid', raidId: RAID, weekId: '2026-W40' })).toBe(true);
+    expect(g.run!.raid!.night).toBeUndefined();
+    play(g);
+    expect(g.player.calendar.events[0]!.result?.raid).toBeUndefined();
   });
 });
