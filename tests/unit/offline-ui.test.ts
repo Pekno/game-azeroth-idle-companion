@@ -45,3 +45,37 @@ describe('a night in the summary', () => {
     expect(offlineChat(r)[0]).toContain('2 soirées JcJ');
   });
 });
+
+describe('a raid night in the summary', () => {
+  const raidNight = (raid: Partial<NonNullable<NightResult['raid']>>): OfflineReport['nights'][number] => ({
+    ...night(result({ came: [], raid: { id: 'raid:1', killed: 7, down: 7, bosses: 10, wipes: 4, why: 'wipes', boss: 'Garr', epics: 16, mine: [], lapsed: 0, dkp: 70, came: Array.from({ length: 31 }, (_, i) => `M${i}`), strangers: 9, repair: 0, ...raid } })),
+    kind: 'raid', name: 'Molten Core',
+  });
+
+  it('lists the report, who came and the lock for each way out', () => {
+    const l = nightBlockLines(raidNight({}), 'Hero');
+    expect(l[0]).toMatch(/^Soirée de raid : Molten Core, /);
+    expect(l).toContain('Boss vaincus : 7/10');
+    expect(l).toContain('Arrêt : 4 wipes sur Garr');
+    expect(l).toContain('Présents : 31 + 9 inconnus');
+    expect(l.at(-1)).toBe('Verrou : jusqu’à la semaine prochaine');
+    expect(nightBlockLines(raidNight({ why: 'cleared', down: 10 }), 'Hero')).toContain('Raid terminé : tous les boss sont tombés');
+    const away = nightBlockLines(raidNight({ why: 'absence' }), 'Hero');
+    expect(away).toContain('Arrêt : ton retour (reprise possible cette semaine)');
+    expect(away.at(-1)).toBe('Reprise possible cette semaine');
+  });
+
+  it('says the pieces the timer let go only when there are some', () => {
+    expect(nightBlockLines(raidNight({ lapsed: 0 }), 'Hero').some((x) => x.includes('laissée'))).toBe(false);
+    expect(nightBlockLines(raidNight({ lapsed: 2 }), 'Hero')).toContain('2 pièces laissées (délai écoulé)');
+  });
+
+  it('counts raid nights apart in the chat and names them in the progress bar', () => {
+    const r = { xp: 0, level: { from: 60, to: 60 }, gold: { net: 0 }, quests: 0, rares: [], dungeons: { runs: 0 }, orders: [], absent: 3_600_000, capped: false, nights: [night(result()), raidNight({})] } as unknown as OfflineReport;
+    const chat = offlineChat(r)[0];
+    expect(chat).toContain('1 soirée JcJ');
+    expect(chat).toContain('1 soirée de raid');
+    const run = { phase: 'nights', nightNow: { name: 'Molten Core', i: 1, n: 2, kind: 'raid' }, played: 0, total: 1 } as unknown as CatchUpRun;
+    expect(progressText(run)).toBe('Soirée de raid : Molten Core (1/2)');
+  });
+});

@@ -12,11 +12,11 @@ import { recipeById } from '../sim/crafting.ts';
 import { ofName } from '../sim/reputation.ts';
 import { outingSave } from '../sim/resume.ts';
 import { durationText, money, thousands, type Seg } from '../sim/text.ts';
-import type { Quality } from '../sim/types.ts';
+import type { Item, Quality } from '../sim/types.ts';
 import { hideBoot } from './boot.ts';
 import { $, coins, esc, link, QC, segsHtml } from './kit.ts';
 import { thisWeek } from './raid.ts';
-import { nightFeatWords } from './calendar-model.ts';
+import { nightFeatWords, raidMissReason, raidReportLines } from './calendar-model.ts';
 import { bindTip, hideTip } from './tooltip.ts';
 import { renderTown } from './town.ts';
 import type { App } from './types.ts';
@@ -47,9 +47,11 @@ export function hm(ms: number): string {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
-/** « Soirée JcJ : Arathi Basin (2/3) » during the nights phase, the road's clock before. */
+/** « Soirée JcJ : Arathi Basin (2/3) » or « Soirée de raid : Molten Core (1/2) » during the nights phase, the road's clock before. */
 export const progressText = (run: CatchUpRun): string =>
-  run.phase === 'nights' && run.nightNow ? `Soirée JcJ : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})` : `Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
+  run.phase === 'nights' && run.nightNow
+    ? `${run.nightNow.kind === 'raid' ? 'Soirée de raid' : 'Soirée JcJ'} : ${run.nightNow.name} (${run.nightNow.i}/${run.nightNow.n})`
+    : `Rattrapage : ${hm(run.played)} / ${hm(run.total)}`;
 export const progressPct = (run: CatchUpRun): string => (run.phase === 'nights' ? '100%' : `${((run.played / Math.max(1, run.total)) * 100).toFixed(1)}%`);
 
 /** Plays the catch-up to its end, a budget of compute at a time, with its progress bar in the veil (left on screen). */
@@ -156,6 +158,15 @@ const CAME_SHOWN = 6;
  */
 export function nightBlockLines(n: OfflineReport['nights'][number], heroName: string): string[] {
   const r = n.result;
+  if (r.raid) {
+    const rr = r.raid;
+    return [
+      `Soirée de raid : ${n.name}, ${weekdayText(n.at, n.tz)} ${hourText(n.at, n.tz)}`,
+      ...raidReportLines(r, { repair: money(rr.repair) }),
+      `Présents : ${rr.came.length} + ${plural(rr.strangers, 'inconnu', 'inconnus')}`,
+      rr.why === 'absence' ? 'Reprise possible cette semaine' : 'Verrou : jusqu’à la semaine prochaine',
+    ];
+  }
   const tops = nightTops(r, heroName);
   const top = (t: { name: string; n: number } | null): string => (t ? `${t.name} (${thousands(t.n)})` : '—');
   const lost = r.matches - r.wins;
@@ -172,6 +183,8 @@ export function nightBlockLines(n: OfflineReport['nights'][number], heroName: st
 /** The chat's one gold line about the absence. */
 export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
   const kills = r.rares.reduce((s, x) => s + x.kills, 0);
+  const raidNights = r.nights.filter((n) => n.result.raid).length;
+  const bgNights = r.nights.length - raidNights;
   const parts = [
     r.xp > 0 ? `+${thousands(r.xp)} XP` : '',
     r.level.to > r.level.from ? `niveau ${r.level.to}` : '',
@@ -179,7 +192,8 @@ export function offlineChat(r: OfflineReport, content?: Content): Seg[] {
     r.quests ? plural(r.quests, 'quête', 'quêtes') : '',
     kills ? plural(kills, 'rare', 'rares') : '',
     r.dungeons.runs ? plural(r.dungeons.runs, 'donjon', 'donjons') : '',
-    r.nights.length ? plural(r.nights.length, 'soirée JcJ', 'soirées JcJ') : '',
+    bgNights ? plural(bgNights, 'soirée JcJ', 'soirées JcJ') : '',
+    raidNights ? plural(raidNights, 'soirée de raid', 'soirées de raid') : '',
   ].filter(Boolean);
   const capped = r.capped ? ` (plafonné à ${durationText(CONFIG.offline.capMs)})` : '';
   const lines = [`Pendant ton absence (${durationText(r.absent)})${capped} : ${parts.length ? parts.join(', ') : 'rien de notable'}.`];
@@ -223,13 +237,22 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
     lines.push(`<div>${who} : +${plural(r.memberLevels, 'niveau', 'niveaux')} (${shown}${r.members.length > 6 ? '…' : ''})</div>`);
   }
   for (const x of r.poached) lines.push(`<div>${x.outcome === 'left' ? `${esc(x.name)} a rejoint « ${esc(x.guild)} ».` : `${esc(x.name)} a reçu une offre de « ${esc(x.guild)} » et reste.`}</div>`);
-  for (const m of r.missed) lines.push(`<div>Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : manqué${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}</div>`);
+  for (const m of r.missed) {
+    const why = m.kind === 'raid' && m.block ? ` (${raidMissReason(m.block)})` : '';
+    lines.push(`<div>Calendrier : ${esc(m.name)}, ${m.repeat && m.n > 1 ? 'chaque ' : ''}${weekdayText(m.at, m.tz)} ${hourText(m.at, m.tz)} (heure réelle) : ${m.kind === 'raid' && m.block ? 'manquée' : 'manqué'}${m.repeat && m.n > 1 ? ` ×${m.n}` : ''}${esc(why)}</div>`);
+  }
   if (r.zone.to !== r.zone.from) lines.push(`<div>Tu es maintenant à ${esc(zoneName(app, r.zone.to))}.</div>`);
   const grey = greyLine(app, r);
   if (grey) lines.push(grey);
   if (r.leftQueue && r.dungeons.runs === 0) lines.push('<div class="omut">Tu as quitté la file d’attente : pas de donjon en ton absence.</div>');
-  for (const n of r.nights) {
+  for (const n of [...r.nights].sort((a, b) => a.at - b.at)) {
     const [head, ...rest] = nightBlockLines(n, g.player.name).map(esc);
+    // A raid night's hero pieces, as item links under the loot line (an id the content lacks is skipped).
+    const mine = (n.result.raid?.mine ?? []).map((id) => g.content.items[id]).filter((it): it is Item => !!it);
+    if (mine.length) {
+      const at = rest.findIndex((l) => l.startsWith('Butin'));
+      rest.splice(at + 1, 0, `Pour toi : ${mine.map((it) => link(it)).join(' ')}`);
+    }
     lines.push(`<div class="onight"><b>${head}</b>${rest.map((l) => `<span>${l}</span>`).join('')}</div>`);
   }
   const hl = r.highlights.length ? `<div class="h">Moments forts</div><div class="ohl">${r.highlights.map((s) => `<div>${segsHtml(s)}</div>`).join('')}</div>` : '';
@@ -241,7 +264,7 @@ export function showOfflineSummary(app: App, r: OfflineReport, close: () => void
   const v = $('veil');
   // The goals and « Continuer » stay in view however long the report runs: only the report scrolls.
   v.innerHTML = `<div class="prop offl" id="offsum"><div class="obody"><div class="h" style="text-align:center;font-size:22px">Pendant ton absence (${durationText(r.absent)})</div>
-<div class="osub">Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? ` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.dungeons.runs > 0 ? 'Pas de raid en ton absence.' : 'Pas de donjon ni de raid en ton absence.'}</div>${capLine}
+<div class="osub">Ton aventure a continué : ${esc(zoneName(app, r.zone.from))}${r.zone.to !== r.zone.from ? ` puis ${esc(zoneName(app, r.zone.to))}` : ''}. ${r.nights.some((n) => n.result.raid) ? '' : r.dungeons.runs > 0 ? 'Pas de raid en ton absence.' : 'Pas de donjon ni de raid en ton absence.'}</div>${capLine}
 <div class="stats">${xpCell}${goldCell}${questCell}</div><div class="olines">${lines.join('')}</div>${hl}</div>
 <div class="ofoot">${todo}<div style="display:flex;justify-content:center;margin-top:12px"><button class="btn red" id="offgo">Continuer</button></div></div></div>`;
   v.hidden = false;
