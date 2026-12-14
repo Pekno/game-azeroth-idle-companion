@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
+import { BG_AV_BOX, bgAvModel, npcShort, bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { game } from './helpers/content.ts';
 import { placesOf } from '../../src/sim/bg/map.ts';
 import { matchView } from '../../src/sim/bg/engine.ts';
-import type { MatchView } from '../../src/sim/bg/types.ts';
+import type { MatchView, Match } from '../../src/sim/bg/types.ts';
+import { alterac } from '../../src/sim/bg/alterac.ts';
+import { createMatch } from '../../src/sim/bg/engine.ts';
+import { rollTeams } from '../../src/sim/bg/roster.ts';
+import { Rng } from '../../src/sim/rng.ts';
+import type { Game } from '../../src/sim/game.ts';
 
 /* What the battlegrounds' windows say, from the game alone. */
 
@@ -61,6 +66,15 @@ describe('the finder’s battleground tab', () => {
     expect(guildCandidates(g)).toHaveLength(1);
     g.player.guild.members.push(member('Bob', 22));
     expect(bgGuildText(g)).toBe('2 membres de « Les Rats » en ligne dans ta tranche viendront avec toi.');
+  });
+
+  it('counts a level 55 guildmate for a level 60 hero (Alterac Valley’s bracket), not a level 45 one', () => {
+    const g = game(1, { level: 60 });
+    Object.assign(g.player.guild, { founded: true, name: 'Les Rats' });
+    g.player.guild.members.push(member('Low', 45));
+    expect(bgGuildText(g)).toBe('Aucun membre de « Les Rats » en ligne dans ta tranche.');
+    g.player.guild.members.push(member('Vet', 55));
+    expect(bgGuildText(g)).toBe('1 membre de « Les Rats » en ligne dans ta tranche viendra avec toi.');
   });
 });
 
@@ -496,5 +510,219 @@ describe('Warsong Gulch’s texts', () => {
     // The hero carries: the way home leads.
     const hc = bgMapModel(withFlags({ ...v, hero: own }, { [foe]: { state: 'carried', carrier: me.name } }));
     expect(hc.carryLine).toBe(`Tu portes le drapeau : retour à ${own === 'alliance' ? 'Silverwing Hold' : 'Warsong Lumber Mill'}`);
+  });
+});
+
+describe('Alterac Valley counters and bracket (#236)', () => {
+  it('names the four counters of Alterac Valley', () => {
+    expect(bgScoreHeads({ feats: ['gyAssaults', 'gyDefends', 'towerAssaults', 'towerDefends'] })).toEqual(['Cimetières attaqués', 'Cimetières défendus', 'Tours attaquées', 'Tours défendues']);
+  });
+});
+
+describe('Alterac Valley’s texts', () => {
+  const AV = 'bg:1';
+  const def = (g: Game) => g.content.pvp!.battlegrounds.find((b) => b.id === AV)!;
+  const make = (hero: 'alliance' | 'horde' = 'alliance'): { g: Game; match: Match } => {
+    const g = game(1, hero === 'horde' ? { race: 'orc', cls: 'Guerrier', level: 60 } : { level: 60 });
+    const match = createMatch(g, def(g), alterac, 1, rollTeams(g, new Rng(1), def(g)));
+    match.open = true;
+    match.openedAt = CONFIG.bg.prepMs;
+    match.time = CONFIG.bg.prepMs;
+    return { g, match };
+  };
+  const view = (m: Match): MatchView => matchView(m);
+
+  it('lists it in the finder from level 51 with its own bracket', () => {
+    const g = game(1, { level: 60 });
+    const row = bgRows(g).find((r) => r.id === AV)!;
+    expect(row.name).toBe('Alterac Valley');
+    expect(row.levels).toBe('niv. 51-60');
+    expect(row.teams).toBe('40 contre 40');
+    expect(row.sub).toBe('tranche 51-60 · attente 1 à 5 min');
+    expect(bgButton(game(1, { level: 50 }), AV)).toEqual({ label: 'Niveau 51 requis', disabled: true });
+    expect(bgButton(game(1, { level: 51 }), AV)).toEqual({ label: 'Rejoindre la file', disabled: false });
+    expect(bgBracketText(g, AV)).toBe('Ta tranche : niveaux 51-60');
+    expect(bgBracketText(g, BG)).toBe('Ta tranche : niveaux 60');
+  });
+
+  it('writes each side’s defence on its score line, the general’s marshals in the side’s own word', () => {
+    const { match } = make();
+    const v = view(match);
+    expect(bgScoreLines(v).lines.map((l) => l.text)).toEqual([
+      'Tours 4/4 · Capit. en vie · Gén. 4 maréchaux',
+      'Tours 4/4 · Capit. en vie · Gén. 4 maîtres',
+    ]);
+    for (const n of match.npcs) if (n.side === 'horde' && n.kind === 'marshal') n.dead = true;
+    match.npcs.find((n) => n.kind === 'marshal' && n.side === 'horde')!.dead = false;
+    match.npcs.find((n) => n.kind === 'captain' && n.side === 'alliance')!.dead = true;
+    match.av!.destroyed['tower:8'] = true;
+    const t = bgScoreLines(view(match)).lines.map((l) => l.text);
+    expect(t[0]).toBe('Tours 3/4 · Capit. mort · Gén. 4 maréchaux');
+    expect(t[1]).toBe('Tours 4/4 · Capit. en vie · Gén. 1 maître');
+    match.npcs.find((n) => n.kind === 'general' && n.side === 'horde')!.dead = true;
+    expect(bgScoreLines(view(match)).lines[1]!.text).toContain('Gén. mort');
+  });
+
+  it('says « Match long » past av.longMs, and never before the gates, nor once won', () => {
+    const { match } = make();
+    const long = (time: number, over: Partial<MatchView> = {}) => bgScoreLines({ ...view(match), time, ...over }).long;
+    expect(long(CONFIG.bg.av.longMs - 1000)).toBeNull();
+    expect(long(CONFIG.bg.av.longMs)).toBe("Match long : seule la mort d'un général y met fin");
+    expect(long(CONFIG.bg.av.longMs, { winner: 'alliance' })).toBeNull();
+    expect(long(CONFIG.bg.av.longMs, { open: false })).toBeNull();
+  });
+
+  it('writes the chat lines with the dump’s names', () => {
+    const { g } = make();
+    expect(bgChat({ type: 'bgAssault', bg: AV, place: 'av:tower:12', side: 'alliance', name: 'Iceblood Tower' }, g)).toBe("L'Alliance attaque Iceblood Tower !");
+    expect(bgChat({ type: 'bgTower', bg: AV, tower: 'tower:11', name: 'Iceblood Tower', side: 'horde', state: 'destroyed' }, g)).toBe('Iceblood Tower est détruite !');
+    expect(bgChat({ type: 'bgTaken', bg: AV, place: 'av:gy:169', side: 'horde', name: 'Snowfall Grave' }, g)).toBe('La Horde a pris Snowfall Grave.');
+    expect(bgChat({ type: 'bgDefended', bg: AV, place: 'av:gy:169', side: 'alliance', name: 'Snowfall Grave' }, g)).toBe("L'Alliance a défendu Snowfall Grave.");
+    expect(bgChat({ type: 'bgNpcDead', bg: AV, npc: 'x', name: 'Captain Galvangar', kind: 'captain', side: 'horde' }, g)).toBe('Le capitaine Galvangar est mort !');
+    expect(bgChat({ type: 'bgNpcDead', bg: AV, npc: 'x', name: 'Slidore', kind: 'guard', side: 'horde' }, g)).toBeNull();
+    const general = bgChat({ type: 'bgGeneral', bg: AV, side: 'horde' }, g)!;
+    expect(general).toMatch(/ est attaqué !$/);
+    expect(general).toContain(npcShort(g.content.creatures[def(g).av!.generals.horde.npc]!.name));
+    expect(bgChat({ type: 'bgEnd', bg: AV, won: true, quit: false, score: [1, 0], view: { winner: 'alliance' } as MatchView }, g)).toBe("L'Alliance gagne !");
+    // The two others keep their own lines.
+    expect(bgChat({ type: 'bgAssault', bg: BG, place: 'x', side: 'horde' }, g)).toContain('Sans réaction');
+  });
+
+  it('cuts a captain’s name to the one a player says', () => {
+    expect(npcShort('Captain Galvangar')).toBe('Galvangar');
+    expect(npcShort('Balinda Stonehearth')).toBe('Balinda');
+    expect(npcShort("Drek'Thar")).toBe("Drek'Thar");
+  });
+
+  it('writes the order and the hero’s line with the objective’s name', () => {
+    const { g, match } = make();
+    const me = match.players.find((p) => p.me)!;
+    expect(bgOrderLine(view(match))).toMatch(/^Aucun ordre/);
+    match.order = { place: 'av:gy:169', attack: true };
+    expect(bgOrderLine(view(match))).toBe(`Ordre : attaquer ${match.places.find((p) => p.id === 'av:gy:169')!.name}`);
+    match.order = { place: 'av:gy:689', attack: false };
+    expect(bgOrderLine(view(match))).toMatch(/^Ordre : défendre /);
+    Object.assign(me, { state: 'idle', place: 'av:gy:169' });
+    expect(bgHeroLine(view(match))).toBe(`À ${match.places.find((p) => p.id === 'av:gy:169')!.name}`);
+    expect(g.mode).not.toBe('bg');
+  });
+
+  it('names the four counters', () => {
+    const { match } = make();
+    expect(bgScoreHeads(view(match))).toEqual(['Cimetières attaqués', 'Cimetières défendus', 'Tours attaquées', 'Tours défendues']);
+  });
+
+  describe('the list and the strip', () => {
+    const park = (match: Match): void => { for (const p of match.players) Object.assign(p, { state: 'dead' }); };
+    const stand = (match: Match, side: 'alliance' | 'horde', at: string, n: number): void => {
+      for (const p of match.players.filter((x) => x.team === side && x.state === 'dead').slice(0, n)) Object.assign(p, { state: 'idle', place: at, to: null });
+    };
+
+    it('has the box’s crop with every place inside it', () => {
+      const { match } = make();
+      const v = view(match);
+      const crop = BG_MAP_CROP[AV]!;
+      for (const p of v.places) {
+        const [x, y] = bgMapPoint(crop, p.map, BG_AV_BOX);
+        expect(x).toBeGreaterThanOrEqual(12);
+        expect(BG_AV_BOX.w - x).toBeGreaterThanOrEqual(12);
+        expect(y).toBeGreaterThanOrEqual(24);
+        expect(BG_AV_BOX.h - y).toBeGreaterThanOrEqual(24);
+      }
+      // Undistorted on a 900 × 600 picture.
+      expect(((crop[2] - crop[0]) * 900) / ((crop[3] - crop[1]) * 600)).toBeCloseTo(BG_AV_BOX.w / BG_AV_BOX.h, 2);
+    });
+
+    it('lists the 13 places in the road’s order with the marks, counts and facts', () => {
+      const { match } = make();
+      park(match);
+      const m0 = bgAvModel(view(match));
+      expect(m0.rows.map((r) => r.id)).toEqual(['av:keep:alliance', 'av:gy:689', 'av:tower:8', 'av:tower:9', 'av:captain:alliance', 'av:tower:10', 'av:gy:169', 'av:gy:749', 'av:captain:horde', 'av:tower:12', 'av:gy:690', 'av:tower:13', 'av:keep:horde']);
+      const row = (id: string) => m0.rows.find((r) => r.id === id)!;
+      expect(row('av:gy:689').mark).toBe('[A]');
+      expect(row('av:keep:horde').subs.map((s) => s.text)).toContain('Général · 4 maîtres de guerre');
+      expect(row('av:keep:alliance').subs.map((s) => s.text)).toContain('Général · 4 maréchaux');
+      expect(row('av:tower:9').subs.map((s) => s.text)).toEqual(['Gardes : 4/4']);
+      expect(row('av:captain:alliance').subs.map((s) => s.text)[0]).toBe('Balinda : en vie');
+      expect(row('av:captain:horde').subs.map((s) => s.text)).toContain('Galvangar : en vie');
+      expect(row('av:tower:9').count).toBe('0 – 0');
+      // Two objectives at a place: each named, one fact a line.
+      expect(row('av:tower:10').subs.map((s) => s.text)).toEqual(expect.arrayContaining([expect.stringMatching(/ : \[[AH-]\]$/)]));
+    });
+
+    it('shows the guards’ note only while a guard lives and an enemy stands there, and the burn’s bar', () => {
+      const { match } = make();
+      park(match);
+      const t = match.av!.objectives.find((o) => o.id === 'tower:9')!;
+      stand(match, 'horde', t.place, 3);
+      stand(match, 'alliance', 'av:gy:689', 2);
+      const m1 = bgAvModel(view(match));
+      const r = m1.rows.find((x) => x.id === t.place)!;
+      expect(r.count).toBe('0 – 3');
+      expect(r.subs).toEqual([{ text: 'Gardes : 4/4', dim: false, bar: null }, { text: 'imprenable tant que les gardes vivent', dim: true, bar: null }]);
+      for (const n of match.npcs) if (n.tower === 'tower:9') n.dead = true;
+      match.bases['tower:9']!.assault = 'horde';
+      match.bases['tower:9']!.left = CONFIG.bg.av.burnMs / 2;
+      const r2 = bgAvModel(view(match)).rows.find((x) => x.id === t.place)!;
+      expect(r2.subs.map((s) => s.text)).toEqual(['Gardes : 0/4', '2:00']);
+      expect(r2.subs[1]!.bar).toEqual({ share: 0.5, side: 'horde' });
+      expect(r2.mark).toBe('[H>A]');
+      match.av!.destroyed['tower:9'] = true;
+      const r3 = bgAvModel(view(match)).rows.find((x) => x.id === t.place)!;
+      expect(r3.mark).toBe('[✕]');
+      expect(r3.subs).toEqual([]);
+    });
+
+    it('says the hero’s side seated against a boss, his dead and the captain’s death', () => {
+      const { match } = make();
+      park(match);
+      const v = view(match);
+      const dead = match.players.filter((p) => p.team === 'alliance').slice(0, 3);
+      for (const p of dead) Object.assign(p, { state: 'dead', place: 'av:gy:689' });
+      const m = bgAvModel(view(match));
+      const rise = view(match).players.find((p) => p.team === 'alliance')!.rise!;
+      expect(m.rows.find((r) => r.id === rise)!.grave).toMatch(/^✝ 3 · /);
+      expect(v.av).not.toBeNull();
+      const seatedView = { ...view(match), av: { ...view(match).av!, places: view(match).av!.places.map((p) => p.place === 'av:keep:horde' ? { ...p, here: { alliance: 9, horde: 2 }, seated: { alliance: { n: 9, max: 15 }, horde: { n: 2, max: 5 } } } : p) } };
+      const r = bgAvModel(seatedView).rows.find((x) => x.id === 'av:keep:horde')!;
+      expect(r.subs.map((s) => s.text)).toContain('Ton camp : 9 / 15');
+      expect(r.count).toBe('9 – 2');
+      match.npcs.find((n) => n.kind === 'captain' && n.side === 'horde')!.dead = true;
+      expect(bgAvModel(view(match)).rows.find((x) => x.id === 'av:captain:horde')!.subs.map((s) => s.text)).toContain('Galvangar : mort');
+    });
+
+    it('cuts a long name with « … » and keeps the full one', () => {
+      const { match } = make();
+      const v = view(match);
+      const places = v.places.map((p) => p.id === 'av:tower:13' ? { ...p, name: 'A very long tower name indeed' } : p);
+      const r = bgAvModel({ ...v, places }).rows.find((x) => x.id === 'av:tower:13')!;
+      expect(r.full).toBe('A very long tower name indeed');
+      expect(r.name).toHaveLength(20);
+      expect(r.name.endsWith('…')).toBe(true);
+    });
+
+    it('draws the objectives with the client’s icon for their state, the starts, the dots and the order’s ends', () => {
+      const { match } = make();
+      park(match);
+      stand(match, 'alliance', 'av:gy:689', 5);
+      match.order = { place: 'av:tower:9', attack: false };
+      const m = bgAvModel(view(match));
+      const icon = (id: string) => m.icons.find((i) => i.id === id)!;
+      expect(icon('tower:9').icon).toBe('bgPoi:tower:alliance');
+      expect(icon('tower:9').ordered).toBe(true);
+      expect(icon('gy:169').icon).toBe('bgPoi:graveyard:neutral');
+      match.bases['gy:689']!.assault = 'horde';
+      match.av!.destroyed['tower:12'] = true;
+      const m2 = bgAvModel(view(match));
+      expect(m2.icons.find((i) => i.id === 'gy:689')!.icon).toBe('bgPoi:graveyard:assault-horde');
+      expect(m2.icons.find((i) => i.id === 'tower:12')!.icon).toBe('bgPoi:tower:destroyed');
+      expect(m2.icons.filter((i) => i.place === 'av:tower:8').map((i) => i.x)).toHaveLength(2);
+      expect(new Set(m2.icons.filter((i) => i.place === 'av:tower:8').map((i) => i.x)).size).toBe(2);
+      expect(m.starts.map((s) => s.side)).toEqual(['alliance', 'horde']);
+      expect(m.dots.length).toBe(5);
+      for (const d of m.dots) { expect(d.x).toBeLessThanOrEqual(BG_AV_BOX.w); expect(d.y).toBeLessThanOrEqual(BG_AV_BOX.h); }
+      expect(m.order).toMatchObject({ place: 'av:tower:9', attack: false });
+      expect(m.orderLine).toMatch(/^Ordre : défendre /);
+    });
   });
 });

@@ -1,14 +1,14 @@
 import type { Game } from '../sim/game.ts';
 import { CONFIG } from '../sim/config.ts';
 import { bgQueueBlock, guildCandidates } from '../sim/bg/queue.ts';
-import { bracketOf } from '../sim/bg/roster.ts';
+import { bracketFor } from '../sim/bg/roster.ts';
 import { RULES } from '../sim/bg/rules.ts';
 import { fmtT } from '../sim/text.ts';
 import { hourText, signCount } from '../sim/calendar.ts';
 import { nightEvent, nightOn } from '../sim/bg/night.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import type { SimEvent } from '../sim/events.ts';
-import type { PvpSide } from '../content/types.ts';
+import type { BattlegroundDef, PvpSide } from '../content/types.ts';
 import type { MatchView } from '../sim/bg/types.ts';
 
 /*
@@ -35,9 +35,9 @@ export const bgWaitText = (): string => {
   return `${minutes(lo)} à ${minutes(hi)} min`;
 };
 
-/** « 20-29 »: the bracket the hero plays in. */
-export const bgBracketRange = (g: Game, minLevel = 0): string => {
-  const [lo, hi] = CONFIG.bg.brackets[bracketOf(Math.max(g.player.level, minLevel))]!;
+/** « 20-29 »: the bracket the hero plays `def` in (a hero under its first level is shown its first bracket). */
+export const bgBracketRange = (g: Game, def?: BattlegroundDef): string => {
+  const { lo, hi } = bracketFor(def, Math.max(g.player.level, def?.minLevel ?? 0));
   return lo === hi ? `${lo}` : `${lo}-${hi}`;
 };
 
@@ -50,12 +50,13 @@ export function bgRows(g: Game): BgRow[] {
       name: b.name,
       levels: `niv. ${b.minLevel}-${b.maxLevel}`,
       teams: `${b.maxPlayers} contre ${b.maxPlayers}`,
-      sub: `tranche ${bgBracketRange(g, b.minLevel)} · attente ${bgWaitText()}`,
+      sub: `tranche ${bgBracketRange(g, b)} · attente ${bgWaitText()}`,
     }));
 }
 
-/** « Ta tranche : niveaux 20-29 ». */
-export const bgBracketText = (g: Game): string => `Ta tranche : niveaux ${bgBracketRange(g)}`;
+/** « Ta tranche : niveaux 20-29 », for the selected battleground `bg` (its own bracket: « niveaux 51-60 » at Alterac Valley), else the hero's. */
+export const bgBracketText = (g: Game, bg?: string): string =>
+  `Ta tranche : niveaux ${bgBracketRange(g, bg ? g.content.pvp?.battlegrounds.find((b) => b.id === bg) : undefined)}`;
 
 /** The night's strip line (« Soirée JcJ · match 3 · fin 00:00 », « … · en file · … » between two matches), or null with no night on. */
 export function bgNightLine(g: Game): string | null {
@@ -77,8 +78,7 @@ export function bgGuildText(g: Game): string {
   }
   const guild = g.player.guild;
   if (!guild.founded) return '';
-  const max = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => b.maxPlayers - 1));
-  const n = Math.min(guildCandidates(g).length, max);
+  const n = Math.max(0, ...(g.content.pvp?.battlegrounds ?? []).filter((b) => RULES[b.id]).map((b) => Math.min(guildCandidates(g, b).length, b.maxPlayers - 1)));
   if (n === 0) return `Aucun membre de « ${guild.name} » en ligne dans ta tranche.`;
   return `${n} membre${n > 1 ? 's' : ''} de « ${guild.name} » en ligne dans ta tranche ${n > 1 ? 'viendront' : 'viendra'} avec toi.`;
 }
@@ -103,7 +103,7 @@ export function bgQueueLines(g: Game): { pill: string; title: string; status: st
   const name = def?.name ?? q.bg;
   return {
     pill: name,
-    title: `${name} · tranche ${bgBracketRange(g, def?.minLevel ?? 0)}`,
+    title: `${name} · tranche ${bgBracketRange(g, def)}`,
     status: q.phase === 'prop' ? 'Proposition en cours…' : `En file · attente ${bgWaitText()}`,
   };
 }
@@ -114,6 +114,9 @@ export const bgProposalTitle = (name: string): string => `Ton champ de bataille 
 const sideName = (s: PvpSide): string => (s === 'alliance' ? "L'Alliance" : 'La Horde');
 /** « le drapeau de la Horde »: the flag of `s`'s side. */
 const flagOf = (s: PvpSide): string => (s === 'alliance' ? "le drapeau de l'Alliance" : 'le drapeau de la Horde');
+
+/** « Balinda », « Galvangar », « Drek'Thar »: a captain's or general's name without his title and surname. */
+export const npcShort = (name: string): string => name.replace(/^(Captain|Lieutenant|General|Warmaster|Marshal)\s+/, '').split(' ')[0]!;
 
 /** The chat line of a battleground event (the system tone), or null when it says nothing (a death, a wave). */
 export function bgChat(e: SimEvent, g: Game): string | null {
@@ -133,13 +136,24 @@ export function bgChat(e: SimEvent, g: Game): string | null {
     case 'bgGates':
       return `La bataille pour ${bgName(e.bg)} a commencé !`;
     case 'bgAssault': {
+      if (e.name) return `${sideName(e.side)} attaque ${e.name} !`;
       const min = Math.round(CONFIG.bg.arathi.contestMs / 60_000);
       return `${sideName(e.side)} attaque ${placeName(e.bg, e.place)} ! Sans réaction, elle en prendra le contrôle dans ${min} minute${min > 1 ? 's' : ''}.`;
     }
     case 'bgTaken':
-      return `${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
+      return e.name ? `${sideName(e.side)} a pris ${e.name}.` : `${sideName(e.side)} a pris ${placeName(e.bg, e.place)} !`;
     case 'bgDefended':
-      return `${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
+      return e.name ? `${sideName(e.side)} a défendu ${e.name}.` : `${sideName(e.side)} a défendu ${placeName(e.bg, e.place)} !`;
+    case 'bgTower':
+      return `${e.name} est détruite !`;
+    case 'bgGeneral': {
+      const npc = g.content.pvp?.battlegrounds.find((b) => b.id === e.bg)?.av?.generals[e.side].npc;
+      const name = npc ? g.content.creatures[npc]?.name : undefined;
+      return name ? `${npcShort(name)} est attaqué !` : null;
+    }
+    case 'bgNpcDead':
+      if (e.kind === 'captain') return `Le capitaine ${npcShort(e.name)} est mort !`;
+      return e.kind === 'general' ? `${npcShort(e.name)} est mort !` : null;
     case 'bgFlagTaken':
       return `${e.by} a pris ${flagOf(e.flag)} !`;
     case 'bgFlagDropped':
@@ -206,6 +220,16 @@ function flagText(f: NonNullable<MatchView['flags']>[PvpSide]): string {
  * `long` (a battleground with a cap, once its match passes `warsong.longMs`: the minutes left to the forced end).
  */
 export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: string | null; long: string | null } {
+  const av = view.av;
+  if (av) {
+    const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
+      const s = av.sides[side];
+      const total = av.places.reduce((n, p) => n + p.objectives.filter((o) => o.kind === 'tower' && o.holder === side).length, 0);
+      return { side, text: `Tours ${s.towers}/${total} · Capit. ${s.captain ? 'en vie' : 'mort'} · Gén. ${s.general ? (side === 'alliance' ? marshalsText(side, s.marshals) : `${s.marshals} maître${s.marshals > 1 ? 's' : ''}`) : 'mort'}` };
+    });
+    const long = view.open && !view.winner && view.time >= CONFIG.bg.av.longMs ? "Match long : seule la mort d'un général y met fin" : null;
+    return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}`, long };
+  }
   const flags = view.flags;
   const win = flags ? CONFIG.bg.warsong.win : CONFIG.bg.arathi.win;
   const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
@@ -218,6 +242,10 @@ export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: str
     : null;
   return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}`, long };
 }
+
+/** « 3 maréchaux » (the Alliance's), « 1 maître de guerre » (the Horde's). */
+const marshalsText = (side: PvpSide, n: number): string =>
+  side === 'alliance' ? (n > 1 ? `${n} maréchaux` : `${n} maréchal`) : `${n} maître${n > 1 ? 's' : ''} de guerre`;
 
 const placeNameOf = (view: MatchView, id: string): string => {
   const p = view.places.find((q) => q.id === id);
@@ -292,17 +320,22 @@ export const BG_MAP_CROP: Record<string, readonly [number, number, number, numbe
   // Warsong Gulch: the two rooms sit far apart on the picture's height (0.113 and 0.929), so the box shows a little more than the
   // picture (the dark ground shows past its edges), undistorted (width ÷ height 0.918), the rooms 34 px from the top and 58 from the bottom.
   'bg:2': [-0.05, -0.036, 1.07, 1.184],
+  // Alterac Valley: the strip's 150 × 440 box shows the road's column of the 900 × 600 picture, undistorted (width ÷ height 0.2275 =
+  // 150/440 ÷ 1.5), the two starts and the 13 places inside it (the first 33 px from the top, the last 36 from the bottom).
+  'bg:1': [0.389, 0.026, 0.591, 0.918],
 };
+/** The Alterac Valley strip's box in the window, in pixels. */
+export const BG_AV_BOX = { w: 150, h: 440 } as const;
 /** How far from the box's edge a point is kept, in pixels. */
 const MAP_EDGE = 8;
 
 /** A `map` fraction of the picture as pixels of the box, clamped inside it. */
-export function bgMapPoint(crop: readonly [number, number, number, number], map: readonly [number, number]): [number, number] {
+export function bgMapPoint(crop: readonly [number, number, number, number], map: readonly [number, number], box: { readonly w: number; readonly h: number } = BG_MAP_BOX): [number, number] {
   const [l, t, r, b] = crop;
-  const x = ((map[0] - l) / (r - l)) * BG_MAP_BOX.w;
-  const y = ((map[1] - t) / (b - t)) * BG_MAP_BOX.h;
+  const x = ((map[0] - l) / (r - l)) * box.w;
+  const y = ((map[1] - t) / (b - t)) * box.h;
   const clamp = (v: number, max: number): number => Math.round(Math.min(max - MAP_EDGE, Math.max(MAP_EDGE, v)));
-  return [clamp(x, BG_MAP_BOX.w), clamp(y, BG_MAP_BOX.h)];
+  return [clamp(x, box.w), clamp(y, box.h)];
 }
 
 /** A base on the map window. */
@@ -364,6 +397,20 @@ export interface BgMapDot {
 /** Radius, in pixels, of the circle players at one spot are spread on. */
 const SPREAD = 9;
 
+/** The living players' dots on a box: those at one spot sit on a small circle, each at the angle its slot gives (the golden angle: neighbours never stack). */
+function mapDots(view: MatchView, crop: readonly [number, number, number, number], box: { readonly w: number; readonly h: number }): BgMapDot[] {
+  const alive = view.players.filter((p) => p.state !== 'dead');
+  const key = (pos: readonly [number, number]): string => `${pos[0].toFixed(4)},${pos[1].toFixed(4)}`;
+  const groups = new Map<string, number>();
+  for (const p of alive) groups.set(key(p.pos), (groups.get(key(p.pos)) ?? 0) + 1);
+  return alive.map((p): BgMapDot => {
+    const [x, y] = bgMapPoint(crop, p.pos, box);
+    const a = p.slot * 2.399963;
+    const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
+    return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
+  });
+}
+
 /** Everything the map window draws, from the match's view. */
 export function bgMapModel(view: MatchView): {
   bases: BgMapBase[];
@@ -410,17 +457,7 @@ export function bgMapModel(view: MatchView): {
       ordered: view.order?.place === p.id,
     });
   }
-  const alive = view.players.filter((p) => p.state !== 'dead');
-  const key = (pos: readonly [number, number]): string => `${pos[0].toFixed(4)},${pos[1].toFixed(4)}`;
-  const groups = new Map<string, number>();
-  for (const p of alive) groups.set(key(p.pos), (groups.get(key(p.pos)) ?? 0) + 1);
-  const dots = alive.map((p): BgMapDot => {
-    const [x, y] = bgMapPoint(crop, p.pos);
-    // Players at one spot sit on a small circle, each at the angle its slot gives (the golden angle: neighbours never stack).
-    const a = p.slot * 2.399963;
-    const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
-    return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
-  });
+  const dots = mapDots(view, crop, BG_MAP_BOX);
   const dropMs = CONFIG.bg.warsong.dropMs;
   const flags: BgMapFlag[] = [];
   for (const side of ['alliance', 'horde'] as const) {
@@ -448,6 +485,131 @@ export function bgMapModel(view: MatchView): {
   return { bases, starts, dots, flags, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view), carryLine };
 }
 
+/* ---------- Alterac Valley's window: the strip and the list (ui/bg-map.ts) ---------- */
+
+/** The longest place name shown whole in the list, in characters. */
+export const BG_AV_NAME = 20;
+
+/** A line under a place's row: one fact, and its burn bar when it has one. */
+export interface BgAvSub {
+  text: string;
+  /** Dimmed: a note, not a state. */
+  dim: boolean;
+  /** The burn's share left (0..1) and the side that burns it, or null. */
+  bar: { share: number; side: PvpSide } | null;
+}
+
+/** A row of the list: one place of the road. */
+export interface BgAvRow {
+  id: string;
+  /** The name cut with « … » past `BG_AV_NAME`, and the full one for the `title`. */
+  name: string;
+  full: string;
+  /** `[A]`, `[H]`, `[H>A]` (the Horde assaults the Alliance's), `[A>-]` (assaults a neutral one), `[✕]` destroyed; '' for a place that holds no objective. */
+  mark: string;
+  /** « 3 – 6 »: the hero's side's players there, then the enemy's. */
+  count: string;
+  subs: BgAvSub[];
+  /** « ✝ 3 · 0:12 », or null. */
+  grave: string | null;
+  ordered: boolean;
+}
+
+/** An objective's picture on the strip, by the id of the client's map icon. */
+export interface BgAvIcon {
+  id: string;
+  place: string;
+  icon: string;
+  x: number;
+  y: number;
+  ordered: boolean;
+}
+
+const sideLetter = (s: PvpSide): string => (s === 'alliance' ? 'A' : 'H');
+
+/** The mark of an objective: its holder's, with the assaulter's before a `>`. */
+function avMark(o: { holder: PvpSide | null; assault: PvpSide | null; destroyed: boolean }): string {
+  if (o.destroyed) return '[✕]';
+  if (o.assault) return `[${sideLetter(o.assault)}>${o.holder ? sideLetter(o.holder) : '-'}]`;
+  return o.holder ? `[${sideLetter(o.holder)}]` : '[-]';
+}
+
+/** The client's map icon (`bgPoi:<kind>:<state>`) of an objective. */
+function avIcon(o: { kind: 'tower' | 'graveyard'; holder: PvpSide | null; assault: PvpSide | null; destroyed: boolean }): string {
+  const state = o.destroyed ? 'destroyed' : o.assault ? `assault-${o.assault}` : (o.holder ?? 'neutral');
+  return `bgPoi:${o.kind}:${state}`;
+}
+
+/** Everything Alterac Valley's tall window draws, from the match's view: the list's rows in road order, and the strip's icons, starts, dots and order. */
+export function bgAvModel(view: MatchView): {
+  rows: BgAvRow[];
+  icons: BgAvIcon[];
+  starts: BgMapStart[];
+  dots: BgMapDot[];
+  order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null;
+  orderLine: string;
+  heroLine: string;
+} {
+  const av = view.av;
+  const crop = BG_MAP_CROP[view.bg];
+  if (!av || !crop) throw new Error(`No Alterac Valley view for the battleground "${view.bg}"`);
+  const foe = foeOf(view.hero);
+  const burn = CONFIG.bg.av.burnMs;
+  const grave = (id: string): string | null => {
+    const n = view.players.filter((p) => p.state === 'dead' && p.team === view.hero && p.rise === id).length;
+    return n > 0 ? `✝ ${n} · ${fmtT(view.nextWave)}` : null;
+  };
+  const point = (id: string): [number, number] => bgMapPoint(crop, view.places.find((q) => q.id === id)!.map, BG_AV_BOX);
+  const rows: BgAvRow[] = [];
+  const icons: BgAvIcon[] = [];
+  for (const pl of av.places) {
+    const name = view.places.find((q) => q.id === pl.place)?.name ?? pl.place;
+    const subs: BgAvSub[] = [];
+    const many = pl.objectives.length > 1;
+    pl.objectives.forEach((o, i) => {
+      if (many) subs.push({ text: `${o.name} : ${avMark(o)}`, dim: false, bar: null });
+      if (o.guards.total > 0 && !o.destroyed) {
+        subs.push({ text: `Gardes : ${o.guards.alive}/${o.guards.total}`, dim: false, bar: null });
+        if (o.guards.alive > 0 && o.holder && pl.here[foeOf(o.holder)] > 0) subs.push({ text: 'imprenable tant que les gardes vivent', dim: true, bar: null });
+      }
+      if (o.assault && !o.destroyed) subs.push({ text: fmtT(o.left), dim: false, bar: { share: Math.max(0, Math.min(1, o.left / burn)), side: o.assault } });
+      const [x, y] = point(pl.place);
+      icons.push({ id: o.id, place: pl.place, icon: avIcon(o), x: Math.round(x + (i - (pl.objectives.length - 1) / 2) * 16), y, ordered: view.order?.place === pl.place });
+    });
+    for (const n of pl.npcs) {
+      if (n.kind === 'captain') subs.push({ text: `${npcShort(n.name)} : ${n.alive ? `en vie${n.hp < 100 ? ` · ${n.hp} %` : ''}` : 'mort'}`, dim: false, bar: null });
+      else subs.push({ text: n.alive ? `Général · ${marshalsText(n.side, av.sides[n.side].marshals)}` : `Général : mort`, dim: false, bar: null });
+    }
+    const mine = pl.seated?.[view.hero];
+    if (mine && pl.here[view.hero] > 0) subs.push({ text: `Ton camp : ${mine.n} / ${mine.max}`, dim: false, bar: null });
+    const g = grave(pl.place);
+    if (g) subs.push({ text: g, dim: false, bar: null });
+    const main = pl.objectives[0];
+    rows.push({
+      id: pl.place,
+      name: name.length > BG_AV_NAME ? `${name.slice(0, BG_AV_NAME - 1)}…` : name,
+      full: name,
+      mark: main ? avMark(main) : '',
+      count: `${pl.here[view.hero]} – ${pl.here[foe]}`,
+      subs, grave: g,
+      ordered: view.order?.place === pl.place,
+    });
+  }
+  const starts: BgMapStart[] = view.places.filter((p) => p.kind === 'start').map((p) => {
+    const [x, y] = point(p.id);
+    return { id: p.id, side: p.id.endsWith('horde') ? 'horde' : 'alliance', x, y, grave: grave(p.id) };
+  });
+  const dots = mapDots(view, crop, BG_AV_BOX);
+  let order: { place: string; attack: boolean; from: [number, number]; to: [number, number] } | null = null;
+  if (view.order) {
+    const meDot = dots.find((d) => d.me);
+    const start = starts.find((s) => s.side === view.hero);
+    const from: [number, number] | null = meDot ? [meDot.x, meDot.y] : start ? [start.x, start.y] : null;
+    if (from) order = { place: view.order.place, attack: view.order.attack, from, to: point(view.order.place) };
+  }
+  return { rows, icons, starts, dots, order, orderLine: bgOrderLine(view), heroLine: bgHeroLine(view) };
+}
+
 /* ---------- the score board (ui/bg-score.ts) ---------- */
 
 export type BgScoreTab = 'all' | PvpSide;
@@ -461,8 +623,8 @@ export interface BgScoreRow {
   me: boolean;
   kills: number;
   deaths: number;
-  /** The two counters of the rules (`bgScoreHeads` names them). */
-  feats: [number, number];
+  /** The counters of the rules (`bgScoreHeads` names them). */
+  feats: number[];
 }
 
 /** The longest name shown whole, in characters. */
@@ -477,22 +639,23 @@ export function bgScoreRows(view: MatchView, tab: BgScoreTab): BgScoreRow[] {
       const cut = p.name.length > BG_SCORE_NAME ? `${p.name.slice(0, BG_SCORE_NAME - 1)}…` : p.name;
       return {
         name: `${cut} (${p.team === 'alliance' ? 'A' : 'H'})`,
-        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, feats: [p.feats[0], p.feats[1]],
+        full, team: p.team, me: p.me, kills: p.kills, deaths: p.deaths, feats: [...p.feats],
       };
     })
     .sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.full.localeCompare(b.full));
 }
 
-const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Drapeaux capturés', returns: 'Drapeaux ramenés' };
+const FEAT_HEADS: Record<string, string> = { assaults: 'Attaquées', defends: 'Défendues', captures: 'Drapeaux capturés', returns: 'Drapeaux ramenés',
+  gyAssaults: 'Cimetières attaqués', gyDefends: 'Cimetières défendus', towerAssaults: 'Tours attaquées', towerDefends: 'Tours défendues' };
 
-/** The French heads of the two counter columns, by the rules' ids (`MatchView.feats`). */
-export function bgScoreHeads(view: Pick<MatchView, 'feats'>): [string, string] {
+/** The French heads of the counter columns, by the rules' ids (`MatchView.feats`). */
+export function bgScoreHeads(view: Pick<MatchView, 'feats'>): string[] {
   const head = (id: string): string => {
     const h = FEAT_HEADS[id];
     if (!h) throw new Error(`bgScoreHeads: no head for the counter « ${id} »`);
     return h;
   };
-  return [head(view.feats[0]), head(view.feats[1])];
+  return view.feats.map(head);
 }
 
 /** The board's texts: the title, the band under it and the hero's honor line. */

@@ -19,6 +19,21 @@ describe('CONFIG.bg', () => {
   });
 });
 
+describe('CONFIG.bg.av (#236)', () => {
+  it('has Classic\'s bracket, the core\'s clock, honor and reputation, and the departures', () => {
+    expect(CONFIG.bg.av).toEqual({
+      bracket: [51, 60], burnMs: 240_000, towerKills: 3, towerRep: 12, captainKills: 3, captainRep: 125, generalKills: 4, generalRep: 350,
+      endTowerKills: 2, endTowerRep: 12, endGraveyardRep: 12, endCaptainKills: 2, endCaptainRep: 125,
+      bossSeats: 15, crowd: 10, hold: 2, rushMarshals: 2, longMs: 1_800_000,
+    });
+  });
+  it('is the world\'s battleground bg:1, whose levels are the bracket', () => {
+    const def = CONTENT.pvp!.battlegrounds.find((b) => b.id === 'bg:1')!;
+    expect(def.av).toBeTruthy();
+    expect([def.minLevel, def.maxLevel]).toEqual(CONFIG.bg.av.bracket);
+  });
+});
+
 describe('CONFIG.bg rewards (#243)', () => {
   it('has the marks and the reputation numbers', () => {
     expect(CONFIG.bg.marks).toEqual({ win: 3, loss: 1 });
@@ -28,11 +43,18 @@ describe('CONFIG.bg rewards (#243)', () => {
   it('names the Arathi Highlands for each Arathi Basin faction that has goods', () => {
     const highlands = Object.values(CONTENT.zones).filter((z) => z.name === 'Arathi Highlands').map((z) => z.id);
     expect(highlands).toHaveLength(1);
-    const keys = Object.keys(CONFIG.bg.officers);
-    expect(keys.sort()).toEqual(['faction:509', 'faction:510']);
-    for (const [id, zone] of Object.entries(CONFIG.bg.officers)) {
+    for (const id of ['faction:509', 'faction:510']) {
       expect(CONTENT.pvp!.factions[id].goods.length).toBeGreaterThan(0);
-      expect(zone).toBe(highlands[0]);
+      expect(CONFIG.bg.officers[id]).toBe(highlands[0]);
+    }
+  });
+  it('names the Alterac Mountains for the two Alterac Valley factions, and no other faction', () => {
+    const mountains = Object.values(CONTENT.zones).filter((z) => z.name === 'Alterac Mountains').map((z) => z.id);
+    expect(mountains).toHaveLength(1);
+    expect(Object.keys(CONFIG.bg.officers).sort()).toEqual(['faction:509', 'faction:510', 'faction:729', 'faction:730']);
+    for (const id of ['faction:729', 'faction:730']) {
+      expect(CONTENT.pvp!.factions[id].goods.length).toBeGreaterThan(0);
+      expect(CONFIG.bg.officers[id]).toBe(mountains[0]);
     }
   });
 });

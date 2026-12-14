@@ -112,3 +112,5 @@ Every branch cut from that commit reuses it: `npm run integrate` and `npm run la
 
 - #245: the `calendar` block also measures `calendar.signups.bg` (a battleground night's sign-ups) and plays one absent battleground night (`calendar.bgNight.matches`, `.seats`, `.honorH`, `.cpuMs`, read against `awayBarMs`).
 - #235: the `calendar` block also plays one absent raid night beside the same night present (`calendar.raidNight.cpuMs`, read against `awayBarMs`, `.bossesAway`, `.bossesLive`, `.wipesAway`, `.wipesLive`).
+
+- #236: the `bg` block gains two Alterac Valley rows (the Druide at 60, the hero Alliance then Horde, 2 seeds × 1 match): the match's length (median, longest), the hero's and the Horde's win rates, honor, reputation and Marks an hour beside Arathi Basin's, the general's marshals alive at his death, the attackers' wipes at a general, the CPU ms a game second and a 3 h night's cost against `awayBarMs`; `bg-full` (heavy, 8 seeds) plays `bossSeats` 10 / 15 / 20.

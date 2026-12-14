@@ -1,6 +1,6 @@
 import { art } from '../assets/index.ts';
 import { foughtBosses } from '../sim/draws.ts';
-import { bracketOf } from '../sim/bg/roster.ts';
+import { bracketFor } from '../sim/bg/roster.ts';
 import { RULES } from '../sim/bg/rules.ts';
 import { draftEvent, eventName, expectedSignups, hourText, planBlock, signCount } from '../sim/calendar.ts';
 import { CONFIG } from '../sim/config.ts';
@@ -191,7 +191,7 @@ function formPane(app: App, day: string): string {
   const hs = hours().map((h) => `<option value="${h}"${h === f.hour ? ' selected' : ''}>${h}</option>`).join('');
   const kinds = `<option value="raid"${f.kind === 'raid' ? ' selected' : ''}>Raid</option>${playable(g).length ? `<option value="bg"${f.kind === 'bg' ? ' selected' : ''}>Soirée JcJ</option>` : ''}`;
   const size = raid?.size ?? def?.maxPlayers;
-  const [lo, hi] = CONFIG.bg.brackets[bracketOf(g.player.level)]!;
+  const { lo, hi } = bracketFor(def, g.player.level);
   return (
     `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement ${REAL}</b></div>` +
     (size ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${size}</b></div>` : '') +

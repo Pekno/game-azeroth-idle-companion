@@ -31,6 +31,13 @@
  *   `marks` and `rep.arathi` above are the planner's recall of mangos-classic, NOT re-read from its source.
  * - `arathi` (Classic): `captureMs` alone at a base to assault it, `contestMs` for it to be held; the first side to `win`
  *   resources wins; `nearWin` (the spec's reading, not re-read from the core): the score at which `bgNear` warns that a side is close; `hold` (invented, #275, the owner: « Holders: start at 2 »): the players of a side who stay at a base it holds or assaults while no more than that many stand there; `tick` by bases held, 1 to 5: [ms between two ticks, resources a tick].
+ * - `av` (Alterac Valley, #236): `bracket` (Classic: 51-60, one bracket, no twink); the honor (in kills' honor, `*Kills`) and reputation (`*Rep`) of the core, re-read from mangos-classic `BattleGroundAV.h` / `.cpp`
+ *   (docs/content/content-zones-quests.md, « Alterac Valley: the numbers read from the core »): `burnMs` (`BG_AV_CAPTIME`, 4 min, a tower's and a graveyard's clock), a tower destroyed (`towerKills`, `towerRep`), a captain (`captainKills`, `captainRep`),
+ *   the general (`generalKills`, `generalRep`), and at the match's end each tower still held (`endTowerKills`, `endTowerRep`), each graveyard held (`endGraveyardRep`: the core's loop counts towers too, so a tower pays twice) and a captain alive (`endCaptainKills`, `endCaptainRep`);
+ *   `bossSeats` (invented, the owner: « 10+ checked by a spike »; 15, the spike's first value where the general's life stops deciding the match's length): the players of a side seated against a captain or a general;
+ *   `crowd` (invented, the spike's): a good move skips an objective that already has that many of the player's side at it or walking to it (without it the picks stall for ever);
+ *   `hold` (invented, as `arathi.hold`): the players of a side who stay at a place it is assaulting; `rushMarshals` (invented): the enemy general's place is skipped while he has more marshals than that;
+ *   `longMs` (invented): the UI's « match long » cue, which ends nothing (only a general's death does).
  */
 export const bg = {
   brackets: [[10, 19], [20, 29], [30, 39], [40, 49], [50, 59], [60, 60]] as ReadonlyArray<readonly [number, number]>,
@@ -48,8 +55,23 @@ export const bg = {
   honor: { everyScore: 330, sameVictimK: 0.9 },
   marks: { win: 3, loss: 1 },
   rep: { arathi: { everyScore: 200, value: 10 }, capture: 35 },
-  officers: { 'faction:509': 'zone:45', 'faction:510': 'zone:45' } as Readonly<Record<string, string>>,
+  officers: { 'faction:509': 'zone:45', 'faction:510': 'zone:45', 'faction:729': 'zone:36', 'faction:730': 'zone:36' } as Readonly<Record<string, string>>,
   warsong: { win: 3, nearWin: 2, dropMs: 10_000, respawnMs: 23_000, capMs: 7_200_000, longMs: 1_800_000, captureKills: 2, winKills: 1, escorts: 2, defenders: 3 },
+  av: {
+    bracket: [51, 60] as readonly [number, number],
+    burnMs: 240_000,
+    towerKills: 3, towerRep: 12,
+    captainKills: 3, captainRep: 125,
+    generalKills: 4, generalRep: 350,
+    endTowerKills: 2, endTowerRep: 12,
+    endGraveyardRep: 12,
+    endCaptainKills: 2, endCaptainRep: 125,
+    bossSeats: 15,
+    crowd: 10,
+    hold: 2,
+    rushMarshals: 2,
+    longMs: 1_800_000,
+  },
   arathi: {
     captureMs: 10_000,
     contestMs: 60_000,

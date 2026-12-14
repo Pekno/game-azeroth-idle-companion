@@ -38,8 +38,8 @@ export interface BgPlayer extends PvpEnemy {
   /** Killing blows and deaths in this match (counters only, no draw). */
   kills: number;
   deaths: number;
-  /** The rules' two counters, named by `BgRules.feats` (Arathi Basin: bases assaulted and defended); counters only, no draw. */
-  feats: [number, number];
+  /** The rules' counters, named by `BgRules.feats` (Arathi Basin: bases assaulted and defended; Alterac Valley has four); counters only, no draw. */
+  feats: number[];
 }
 
 /** A place of the map: a base or a start; the graveyard it carries (its id in the battleground's data). */
@@ -55,6 +55,45 @@ export interface BgPlace {
   map: [number, number];
 }
 
+/** A creature of the map (a guard, a captain, a marshal, a general): it fights where it stands, on its side, and keeps its life between fights. */
+export interface BgNpc {
+  id: string;
+  /** The creature's key in the world's `creatures`. */
+  npc: string;
+  name: string;
+  side: PvpSide;
+  /** The id of the place it stands at. */
+  place: string;
+  kind: 'guard' | 'captain' | 'marshal' | 'general';
+  /** Life, percent. */
+  hp: number;
+  dead: boolean;
+  /** The id of the tower it guards (a guard or a marshal), if any. */
+  tower?: string;
+}
+
+/** One of Alterac Valley's objectives: a tower (or bunker) to burn or a graveyard to take; its clock is `Match.bases[id]` (the same `BgBase` as Arathi Basin's bases). */
+export interface AvObjective {
+  /** `tower:<event id>` or `gy:<graveyard id>`: the key of `Match.bases`. */
+  id: string;
+  kind: 'tower' | 'graveyard';
+  /** The place it stands at. */
+  place: string;
+  name: string;
+}
+
+/** Alterac Valley's own state in a match (`Match.av`; null in the other battlegrounds). */
+export interface AvState {
+  /** Every objective, in the road's order (at a place, the towers before the graveyards). */
+  objectives: AvObjective[];
+  /** The towers burnt to the ground, by objective id: gone for good, with their guards and marshal. */
+  destroyed: Record<string, boolean>;
+  /** The number of the fight a general is in (`BgFight.no`) once `bgGeneral` was emitted for it; null while he is not fought. */
+  generalFight: Record<PvpSide, number | null>;
+  /** What the hero's side was paid for, by event (`tower:<id>`, `captain`, `general`, `end`): counters on the match, so a quit keeps what was paid and nothing is paid twice. */
+  paid: Record<string, boolean>;
+}
+
 /**
  * What the screen draws of the hero's fight (the living seated units only): rebuilt, with a new `key`, each time a unit is seated or falls,
  * so the screen's choreography starts over.
@@ -66,6 +105,8 @@ export interface BgScene {
   /** The living seated enemy players and their unit ids, in the same order (their pets are left out). */
   pvp: BgPlayer[];
   foeIds: string[];
+  /** The living seated enemy NPC units' ids and what they are (empty in a match with no NPC). */
+  npcs: Map<string, BgNpc>;
 }
 
 /** The fight at one place (sim/bg/fights.ts): the engine's own fight, advanced with the map. */
@@ -76,6 +117,8 @@ export interface BgFight {
   t: number;
   /** The seated players by their unit's id (the pets resolve to their owner through `Unit.owner`). */
   seats: Map<string, BgPlayer>;
+  /** The seated NPCs by their unit's id (empty in a match with no NPC). */
+  npcs: Map<string, BgNpc>;
   /** Units made so far, for unique ids. */
   made: number;
   /** The fight's number in its match, in the ids. */
@@ -133,6 +176,10 @@ export interface Match {
   places: BgPlace[];
   players: BgPlayer[];
   bases: Record<string, BgBase>;
+  /** The creatures standing on the map (empty for a battleground with none: Arathi Basin, Warsong Gulch). */
+  npcs: BgNpc[];
+  /** Alterac Valley's objectives (the rules' `setup` sets them); null for the other battlegrounds. */
+  av: AvState | null;
   /** Ms accumulated towards the next score tick, by side (the rules' own clock). */
   ticks: Record<PvpSide, number>;
   /** Each side's flag (the rules' `setup` sets them); null for a battleground with none. */
@@ -177,24 +224,30 @@ export interface BgRules {
   locate?(match: Match, p: BgPlayer, aim: string): string | null;
   /** A place the player must go to, before any pick; null: none. */
   forced?(match: Match, p: BgPlayer): string | null;
+  /** Most players `side` seats in the fight `bf` when it faces an NPC; absent: `fight.max`. */
+  seats?(match: Match, bf: BgFight, side: PvpSide): number;
+  /** Whether living enemy NPCs at `place` stop a walker of `side`; absent: they do. */
+  blocks?(match: Match, place: string, side: PvpSide): boolean;
   /** Whether the player walks on foot, with no mount. */
   onFoot?(match: Match, p: BgPlayer): boolean;
   /** Whether the rules put `p` first: seated before the hero and the healers, even past `fight.max`, and gone for first by both sides (`Unit.prey`). */
   first?(match: Match, p: BgPlayer): boolean;
   /** Sets the bases and the score of a new match. */
-  setup(match: Match): void;
+  setup(match: Match, g: Game): void;
   /** Advances the rules by `dt` ms of the map (the bases, the score). */
   step(g: Game, match: Match, dt: number): void;
   /** The place `p` should go to, by the game's sense of the objective. */
   goodMove(match: Match, p: BgPlayer): string;
   /** The winning side, 'draw' for a match the rules end with no winner, or null while it goes on. */
   winner(match: Match): PvpSide | 'draw' | null;
-  /** The ids of the two counters of `BgPlayer.feats` (the window names them). */
-  readonly feats: readonly [string, string];
+  /** The ids of the counters of `BgPlayer.feats` (the window names them). */
+  readonly feats: readonly string[];
   /** What the score pays the hero (honor, reputation), called each tick. */
   paid(g: Game, match: Match): void;
   /** What a win pays the hero at the match's end (called once by bgEnd, only for a win). */
   won?(g: Game, match: Match): void;
+  /** What the end of a match that was neither quit nor forfeited pays the hero, win or loss (called once by bgEnd, before its event). */
+  ended?(g: Game, match: Match): void;
   /** Whether an order on `aim` (a place id, or an aim such as `flag:horde`) is allowed, and whether it is an attack; null: refused. */
   canOrder(match: Match, aim: string): { attack: boolean } | null;
   /** Whether the standing order is done (dropped by the engine). */
@@ -211,8 +264,8 @@ export interface MatchView {
   hero: PvpSide;
   score: Record<PvpSide, number>;
   winner: PvpSide | 'draw' | null;
-  /** The ids of the two counters of each player's `feats`. */
-  feats: readonly [string, string];
+  /** The ids of the counters of each player's `feats`. */
+  feats: readonly string[];
   places: ReadonlyArray<{ id: string; name: string; kind: 'base' | 'start' | 'flag' | 'mid'; map: [number, number] }>;
   order: { place: string; attack: boolean } | null;
   /** Ms until the gates open (0 once open). */
@@ -223,7 +276,7 @@ export interface MatchView {
   honorKills: number;
   players: ReadonlyArray<{
     name: string; team: PvpSide; slot: number; state: BgState; place: string; to: string | null; target: string | null; me: boolean;
-    cls: string; level: number; guild: boolean; kills: number; deaths: number; feats: [number, number];
+    cls: string; level: number; guild: boolean; kills: number; deaths: number; feats: number[];
     /** Map fractions: his place's, or the point on the line to `to` by the share of the walk done. */
     pos: [number, number];
     /** For a dead player, the id of the place whose graveyard raises him; null otherwise. */
@@ -232,4 +285,22 @@ export interface MatchView {
   /** Each side's flag and where it is drawn (the room's, the carrier's, the drop's); null when the battleground has none. */
   flags: Record<PvpSide, { state: BgFlag['state']; carrier: string | null; place: string; left: number; pos: [number, number] }> | null;
   bases: ReadonlyArray<{ place: string; holder: PvpSide | null; assault: PvpSide | null; left: number }>;
+  /** Alterac Valley's objectives and creatures as the window reads them; null for the other battlegrounds. */
+  av: AvView | null;
+}
+
+/** Alterac Valley in a `MatchView`: per side what is left of its defence, per place what stands there. */
+export interface AvView {
+  sides: Record<PvpSide, { towers: number; captain: boolean; marshals: number; general: boolean }>;
+  /** Every place of the road holding an objective or a creature, in the road's order. */
+  places: ReadonlyArray<{
+    place: string;
+    objectives: ReadonlyArray<{ id: string; kind: 'tower' | 'graveyard'; name: string; holder: PvpSide | null; assault: PvpSide | null; left: number; destroyed: boolean; guards: { alive: number; total: number } }>;
+    /** The captains and generals here (the guards are counted in their tower's objective, the marshals in `sides`). */
+    npcs: ReadonlyArray<{ kind: 'captain' | 'general'; name: string; side: PvpSide; alive: boolean; hp: number }>;
+    /** The players of each side standing here. */
+    here: Record<PvpSide, number>;
+    /** A fight against a captain or a general is on here: each side's players seated, and its limit (« 9 / 15 »); null otherwise. */
+    seated: Record<PvpSide, { n: number; max: number }> | null;
+  }>;
 }
