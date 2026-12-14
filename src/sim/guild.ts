@@ -767,10 +767,13 @@ export function renownFactor(g: Game, kind: RenownKind): number {
   return kind === 'pve' ? Math.min(1, 1 + RN.kind.floor - s) : Math.min(1, RN.kind.floor + s);
 }
 
-/** A base gain at the guild's lean: whole, never under 1. */
-export const renownPay = (g: Game, base: number, kind: RenownKind): number => Math.max(1, Math.round(base * renownFactor(g, kind)));
+/** A base gain at the guild's lean: not rounded (changeRenown keeps the store to the hundredth). */
+export const renownPay = (g: Game, base: number, kind: RenownKind): number => base * renownFactor(g, kind);
 
-/** A renown gain paid per member present: `rate` × `count`, rounded once by renownPay (after the kind's factor), never under 1. */
+/** The guild's renown in whole points: the one value the player reads (the store keeps the hundredths). */
+export const renownPoints = (g: Game): number => Math.floor(g.player.guild.renown);
+
+/** A renown gain paid per member present: `rate` × `count`, times the kind's factor (renownPay), not rounded. */
 export const renownEvent = (g: Game, rate: number, count: number, what: string, kind: RenownKind): number =>
   changeRenown(g, rate * count, `${count} guildés, ${what}`, kind);
 
@@ -780,16 +783,21 @@ export const guildSeats = (g: Game, mates: readonly Mate[]): number => mates.fil
 /**
  * The guild's renown moves (CONFIG.guild.renown), 0..max: a line in the guild's chat (« Renommée de la guilde : +10 (donjon de
  * guilde). »), and one in gold when the rank rises (a line when it falls). The recruits are the future guild: it counts before the
- * charter (« ta future guilde »). Returns the points really applied.
+ * charter (« ta future guilde »). The store keeps the hundredths; a gain that moves no whole point prints no line. Returns the
+ * change in whole points (what the line says), 0 when none.
  */
 export function changeRenown(g: Game, points: number, why: string, kind?: RenownKind): number {
   if (kind && points > 0) points = renownPay(g, points, kind);
   const gd = g.player.guild;
   const was = rankIndex(g);
   const before = gd.renown;
-  gd.renown = clamp(before + points, 0, RN.max);
-  const d = gd.renown - before;
-  if (!d) return 0;
+  gd.renown = renownStep(clamp(before + points, 0, RN.max));
+  if (gd.renown === before) return 0;
+  const d = Math.floor(gd.renown) - Math.floor(before);
+  if (!d) {
+    g.touch('guild', 'save');
+    return 0;
+  }
   g.say(`Renommée de ${gd.founded ? 'la guilde' : 'ta future guilde'} : ${d > 0 ? '+' : '−'}${Math.abs(d)} (${why}).`, 'guild', 'guild');
   const now = rankIndex(g);
   if (now !== was) {
