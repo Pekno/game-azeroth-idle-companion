@@ -107,11 +107,11 @@ export const guild = {
    * The guild's lean `s` (0 all JcE, 1 all JcJ; guild.ts guildLean) scales what it earns: a JcE gain (dungeon, raid) × min(1, 1 + `kind.floor` − s),
    * a JcJ gain (a battleground won, `bgWinPer`, with `bgSeats` titularised members on the team beside the hero) × min(1, `kind.floor` + s);
    * `kind.words` are the cuts of « JcE / hybride / JcJ ». The owner's picks of 2026-12-04 and 2026-12-13 (#367), invented, not Classic's;
-   * `bgWinPer` 0.15 measured on #367 (a JcJ guild's battlegrounds against a JcE guild's dungeons, an hour of each).
+   * `bgWinPer` 0.20 (#384, the rule re-run on 16 seeds, without rounding; 0.15 on #367) (a JcJ guild's battlegrounds against a JcE guild's dungeons, an hour of each).
    */
   renown: {
     max: 5000, dungeonPer: 2.5, dungeonSeats: 4, raidBossPer: 0.4, raidClearPer: 2, gaveUp: -3, raidLost: -10, memberLeft: -2,
-    bgWinPer: 0.15, bgSeats: 4, kind: { floor: 0.5, words: [1 / 3, 2 / 3] },
+    bgWinPer: 0.20, bgSeats: 4, kind: { floor: 0.5, words: [1 / 3, 2 / 3] },
     ranks: [
       { name: 'Inconnue', at: 0, mastery: 58 },
       { name: 'Connue', at: 100, mastery: 66 },
