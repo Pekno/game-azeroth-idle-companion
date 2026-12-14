@@ -16,9 +16,9 @@ import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
 import { actFrame, drawActor, enemyFormOf, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
-import { frameByDistance } from './clock.ts';
+import { frameByDistance, frameByTime } from './clock.ts';
 import { Choreo, pvpMode, type FightIn, type Fighter } from './combat.ts';
-import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foePose, type FoeSpec } from './monsters.ts';
+import { corpseAlpha, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foeKey, foePose, type FoeSpec } from './monsters.ts';
 import { H, W, type Ctx2D } from './pixel.ts';
 import { foeSpots } from './road-pack.ts';
 import { monsterClip } from './sheet.ts';
@@ -246,6 +246,49 @@ function drawNpcs(g: Ctx2D, game: Game, fight: BgFight, scene: BgScene, frame: N
   });
 }
 
+/** The pose of one of the hero's own NPCs: down, striking while it has a living target, or standing. */
+export function allyPose(alive: boolean, striking: boolean): 'attack' | 'idle' | 'dead' {
+  return !alive ? 'dead' : striking ? 'attack' : 'idle';
+}
+
+/** What the view remembers of an own-side NPC between frames (view state only): its last life, when it was last struck, when it fell. */
+const ALLY_VIEW = new WeakMap<BgNpc, { hp: number; hitAt: number; deadAt: number }>();
+
+/** The hero's own NPCs, behind his party on the raid crowd's back rows: they strike, flash when struck, fall and fade, with a life bar and no name. */
+function drawAllies(g: Ctx2D, game: Game, fight: BgFight, now: number, list: Array<{ feet: number; draw: () => void }>, plates: ZoneView['plates']): void {
+  const allies = bgNpcAllies(game, fight);
+  const spots = allySpots(allies);
+  allies.forEach(({ id, npc, spec }, k) => {
+    const u = fight.combat.units.get(id);
+    if (!u) return;
+    const [x, feet] = spots[k]!;
+    let v = ALLY_VIEW.get(npc);
+    if (!v) ALLY_VIEW.set(npc, (v = { hp: u.hp, hitAt: -1e9, deadAt: -1 }));
+    if (u.hp < v.hp) v.hitAt = now;
+    v.hp = u.hp;
+    if (!u.alive && v.deadAt < 0) v.deadAt = now;
+    const since = u.alive ? 0 : now - v.deadAt;
+    const alpha = u.alive ? 1 : corpseAlpha(since);
+    if (alpha <= 0) return;
+    const foe = u.target ? fight.combat.units.get(u.target) : undefined;
+    const pose = allyPose(u.alive, !!foe && foe.alive);
+    const fr = pose === 'attack' ? frameByTime(now, monsterClip(foeKey(spec), 'attack').ms) : pose === 'dead' ? foeDeadFrame(spec, since) : foeIdleFrame(spec, now);
+    const hitAt = v.hitAt;
+    const big = npc.kind === 'captain' || npc.kind === 'general';
+    list.push({
+      feet,
+      draw: () => {
+        if (!foeBox(spec)) return;
+        g.globalAlpha = alpha;
+        shadow(g, x, feet, foeShadow(spec));
+        const top = drawFoe(g, spec, pose, fr, x, feet, { tint: u.alive && now - hitAt < 120 ? 'white' : 'none', right: true })!;
+        g.globalAlpha = 1;
+        if (u.alive && alpha > 0.6) plates.push({ key: `ally:${id}`, name: '', col: '#5aff6a', kind: 'foe', x, y: Math.max(8, top), hp: u.hp / u.stats.hpMax, elite: big });
+      },
+    });
+  });
+}
+
 /** Draws the match's scene and fills `v.plates`, `v.impacts` and `v.presses` as the zone's and the arena's do. */
 export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.plates.length = 0;
@@ -330,6 +373,7 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     v.totems.sync(h.fight.combat, T.standing, T.spots, game.time, 0);
   }
   if (h.scene && h.fight && fin && frame) drawNpcs(g, game, h.fight, h.scene, frame, now, list, v.plates);
+  if (h.scene && h.fight && fin && frame) drawAllies(g, game, h.fight, now, list, v.plates);
   v.totems.step(game.time, 0);
   for (const p of v.totems.list) {
     const at = v.totems.place(p, 0, game.time);

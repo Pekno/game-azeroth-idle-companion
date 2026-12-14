@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, allySpots, bgFightIn, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, allyPose, allySpots, bgFightIn, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
 import { shownEnemy } from '../../src/render/zone-scene.ts';
@@ -130,6 +130,12 @@ describe('the hero’s own NPCs in his fight (Alterac Valley)', () => {
     }
     return g;
   };
+
+  it('poses an own NPC down, striking at a living target, or standing', () => {
+    expect(allyPose(false, true)).toBe('dead');
+    expect(allyPose(true, true)).toBe('attack');
+    expect(allyPose(true, false)).toBe('idle');
+  });
 
   it('are listed general, captain, marshals, guards, the enemy left out and the dead kept', () => {
     const g = start();
