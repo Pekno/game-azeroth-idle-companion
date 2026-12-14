@@ -422,12 +422,11 @@ describe('the places the data lets a walker reach (#317)', () => {
 
   it('the automatic links left are the places the data does not settle: a count pinned on purpose, each one a place for the owner (#317)', () => {
     const left = Object.keys(GRIDS).reduce((n, z) => n + autos(z), 0);
-    expect(left).toBe(2);
+    expect(left).toBe(0);
   });
 
-  it('the automatic links left are Azshara’s two: Winterspring’s Hederine places and Orgrimmar’s Ogunaro Wolfrunner, filed under Azshara until an import files them in their own zone (#317, 2026-12-13)', () => {
-    expect(autos('zone:16')).toBe(2);
-    for (const z of Object.keys(GRIDS)) if (z !== 'zone:16') expect(autos(z), z).toBe(0);
+  it('Azshara’s two stand-in links are gone: Winterspring’s Hederine places, Rich Thorium Vein points and Orgrimmar’s Ogunaro Wolfrunner are no longer filed under Azshara (#317, 2026-12-14); a zone with an automatic link would have to be a place for the owner', () => {
+    for (const z of Object.keys(GRIDS)) expect(autos(z), z).toBe(0);
   });
 
   it('Wetlands’ Foggy MacKreel keeps an authored link from the Thandol Span’s north end, not an automatic one: a mounted jump in Classic, the ride the real distance (#317, 2026-12-13)', () => {

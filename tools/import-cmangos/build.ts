@@ -32,7 +32,7 @@ import { planFlights } from './flights.ts';
 import { taxiNodes, zoneFlyers } from './taxi.ts';
 import { peopleLookups, tallyPeople, type Side as PeopleSide } from './people.ts';
 import { buildProfessions, lockBook, type ProfessionsReport } from './professions.ts';
-import { planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
+import { areaChainOf, planPlaces, ZoneLocator, type PlacesReport } from './places.ts';
 import { dockZone, planTransports, type DockZone } from './transports.ts';
 import { planStarts } from './starts.ts';
 import { buildPvp, type PvpClient, type PvpReport } from './pvp.ts';
@@ -385,7 +385,7 @@ export interface ImportClient {
   /** The battlegrounds' client tables (pvp.ts). Absent, the world has no `pvp` section. */
   pvp?: PvpClient;
   /** The client's tables for where things are (places.ts): the zones' picture boxes and the area triggers' positions. Absent, the world has no positions. */
-  places?: { uiMapAssignments: ClientTable; areaTriggers: ClientTable };
+  places?: { uiMapAssignments: ClientTable; areaTriggers: ClientTable; areas: ClientTable; terrain: string };
   /** TaxiPathNode.csv: the transports' paths (transports.ts). Absent, the world has no transports. */
   transportPaths?: ClientTable;
   /** TaxiPath.csv: the flight lines (flights.ts, with TaxiNodes and TaxiPathNode). Absent, the world has no flights. */
@@ -2204,6 +2204,7 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
       zones,
       uiMapAssignments: client.places.uiMapAssignments,
       areaTriggers: client.places.areaTriggers,
+      areaChain: areaChainOf(client.places.areas, client.places.terrain),
       factions: client.factions,
       T,
       ct,

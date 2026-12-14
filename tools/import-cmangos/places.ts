@@ -1,5 +1,6 @@
 import type { Landmark, Place, QuestAt, QuestDef, QuestGoal, Spot, ZoneDef, ZoneExtent } from '../../src/content/types.ts';
 import type { Table as ClientTable } from '../lib/item-icons.ts';
+import { areaAt } from '../walk-grids/areas.ts';
 import type { Cols } from './cols.ts';
 import { LootChances } from './quests.ts';
 import type { Value } from './sql.ts';
@@ -21,6 +22,19 @@ export interface PlacesConfig {
   maxClusters: number;
   /** Node places nobody can walk to (config.json `positions.noWay`, #317): the matching cluster of the node is dropped; an entry that matches nothing is an error. */
   noWay?: Array<{ zone: number; node: string; at: readonly [number, number]; tolerance?: number; why: string }>;
+  /** Copies filed under the wrong zone (config.json `positions.strays`, #317): the places of these creatures under `zone` are dropped, the terrain proving they stand in `of`. */
+  strays?: StrayConfig[];
+}
+
+export interface StrayConfig {
+  zone: number;
+  /** An AreaTable id: the zone (a world zone, for a monster) or the town the copies really stand in. */
+  of: number;
+  monsters?: number[];
+  npcs?: number[];
+  /** Resource nodes (the template entry of `node:<entry>@<zone>`): only the places the terrain puts in `of` are dropped, the zone's own stay. */
+  nodes?: number[];
+  why: string;
 }
 
 /** A spawn point as the build keeps it (build.ts `Spawn`): its possible entries, the map, the position and the importer's own zone label. */
@@ -39,6 +53,8 @@ export interface PlacesInput {
   /** UiMapAssignment.csv and AreaTrigger.csv (the client's tables). */
   uiMapAssignments: ClientTable;
   areaTriggers: ClientTable;
+  /** The client's terrain: the AreaTable ids a point stands in, its own area first and then its parents (empty where the client has no tile). Read only by `positions.strays`. */
+  areaChain?: AreaChain;
   /** FactionTemplate.csv: which side may use a creature (FactionGroup / FriendGroup bits 2 Alliance, 4 Horde). */
   factions: ClientTable;
   T: (name: string) => Cols;
@@ -219,6 +235,93 @@ export function assertNoWayUsed(noWay: PlacesConfig['noWay'], used: ReadonlySet<
   }
 }
 
+/** The areas a point stands in: the AreaTable id of its terrain chunk, then each parent up (Frostwhisper Gorge, Winterspring); empty when the client has no tile there. */
+export type AreaChain = (map: number, x: number, y: number) => number[];
+
+/** `AreaChain` over AreaTable.csv and the terrain tiles `npm run walk-grids -- export` wrote (`terrainDir`). */
+export function areaChainOf(areas: ClientTable, terrainDir: string): AreaChain {
+  for (const c of ['ID', 'ParentAreaID']) if (!areas.columns.includes(c)) throw new Error(`AreaTable.csv has no ${c} column`);
+  const parent = new Map<number, number>();
+  for (const r of areas.rows) parent.set(Number(r.ID), Number(r.ParentAreaID));
+  return (map, x, y) => {
+    const out: number[] = [];
+    for (let a: number | null | undefined = areaAt(terrainDir, map, x, y), depth = 0; a && depth < 8; a = parent.get(a), depth++) out.push(a);
+    return out;
+  };
+}
+
+/**
+ * The copies filed under the wrong zone (config.json `positions.strays`, #317): for each entry, the spawn points the importer labelled `zone` whose creature is
+ * one of its `monsters` or `npcs`. Each must stand, by the client's terrain, in `of` (up its parents) and not in `zone`; for a monster `of` must already hold it
+ * (`holds`); an entry (or one of its creatures) that matches nothing is an error. Returns, per spawn point, the creature entries to leave out of `zone`.
+ */
+export function planStrays(
+  strays: PlacesConfig['strays'],
+  spawns: ReadonlyArray<{ spawn: PlaceSpawn; zone: number | null }>,
+  areaChain: AreaChain | undefined,
+  holds: (zone: number, monster: number) => boolean,
+): Map<PlaceSpawn, Set<number>> {
+  const out = new Map<PlaceSpawn, Set<number>>();
+  for (const [i, e] of (strays ?? []).entries()) {
+    const what = `config.positions.strays[${i}] (zone:${e.zone}, of ${e.of})`;
+    if (!e.why) throw new Error(`${what} has no why`);
+    if (!areaChain) throw new Error(`${what}: no terrain to check it against (npm run walk-grids -- export)`);
+    const ids = [...(e.monsters ?? []).map((m) => ({ id: m, monster: true })), ...(e.npcs ?? []).map((m) => ({ id: m, monster: false }))];
+    if (!ids.length && !e.nodes?.length) throw new Error(`${what} names no monster, no npc and no node`);
+    for (const { id, monster } of ids) {
+      const mine = spawns.filter((s) => s.zone === e.zone && s.spawn.entries.some(([x]) => x === id));
+      if (!mine.length) throw new Error(`${what}: creature ${id} has no place filed under zone:${e.zone}; the entry matches nothing`);
+      if (monster && !holds(e.of, id)) throw new Error(`${what}: zone ${e.of} holds no place of monster ${id}, so its copies in zone:${e.zone} are not strays`);
+      for (const { spawn } of mine) {
+        const chain = areaChain(spawn.map, spawn.x, spawn.y);
+        if (!chain.includes(e.of) || chain.includes(e.zone)) {
+          throw new Error(`${what}: creature ${id} at (${Math.round(spawn.x)}, ${Math.round(spawn.y)}) stands in areas [${chain.join(', ')}], not in ${e.of} alone; the claim is untrue`);
+        }
+        (out.get(spawn) ?? out.set(spawn, new Set()).get(spawn)!).add(id);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The node places filed under the wrong zone (`positions.strays[].nodes`): per object spawn point filed under `zone` among the node's entries, the terrain says
+ * it stands in `of` (dropped), in `zone` (kept) or in neither (an error: the importer does not guess). `of` must already hold the node with spawns
+ * (`holds`); a node with no dropped point is an error. Returns per spawn point the object entries to leave out of `zone`.
+ */
+export function planNodeStrays(
+  strays: PlacesConfig['strays'],
+  entriesOf: (zone: number, node: number) => readonly number[] | undefined,
+  spawnsOf: (entries: readonly number[]) => ReadonlyArray<{ spawn: PlaceSpawn; zone: number | null }>,
+  areaChain: AreaChain | undefined,
+  holds: (zone: number, node: number) => boolean,
+): Map<PlaceSpawn, Set<number>> {
+  const out = new Map<PlaceSpawn, Set<number>>();
+  for (const [i, e] of (strays ?? []).entries()) {
+    for (const node of e.nodes ?? []) {
+      const what = `config.positions.strays[${i}] (zone:${e.zone}, of ${e.of}), node ${node}`;
+      if (!areaChain) throw new Error(`${what}: no terrain to check it against (npm run walk-grids -- export)`);
+      const entries = entriesOf(e.zone, node);
+      if (!entries) throw new Error(`${what}: zone:${e.zone} has no node:${node}`);
+      if (!holds(e.of, node)) throw new Error(`${what}: zone ${e.of} holds no place of the node, so its copies in zone:${e.zone} are not strays`);
+      let dropped = 0;
+      for (const { spawn, zone } of spawnsOf(entries)) {
+        if (zone !== e.zone) continue;
+        const chain = areaChain(spawn.map, spawn.x, spawn.y);
+        const inOf = chain.includes(e.of);
+        const inZone = chain.includes(e.zone);
+        if (inOf === inZone) throw new Error(`${what}: spawn at (${Math.round(spawn.x)}, ${Math.round(spawn.y)}) stands in areas [${chain.join(', ')}], ${inOf ? 'in both' : 'in neither'} of ${e.of} and ${e.zone}`);
+        if (!inOf) continue;
+        const set = out.get(spawn) ?? out.set(spawn, new Set()).get(spawn)!;
+        for (const [x] of spawn.entries) if (entries.includes(x)) set.add(x);
+        dropped++;
+      }
+      if (!dropped) throw new Error(`${what}: no spawn point stands in ${e.of}; the entry matches nothing`);
+    }
+  }
+  return out;
+}
+
 /* ---------- the pass ---------- */
 
 const NPC_VENDOR = 4;
@@ -350,6 +453,21 @@ export function planPlaces(input: PlacesInput): PlacesReport {
   };
   const creatureSpawns = byEntry(input.creatures);
   const objectSpawns = byEntry(objects);
+  // The copies filed under the wrong zone (`positions.strays`): left out of the zone they were filed in, wherever they are read.
+  const strayOf = planStrays(
+    cfg.strays,
+    input.creatures.map((spawn) => ({ spawn, zone: creatureAt.get(spawn)!.zone })),
+    input.areaChain,
+    (zone, monster) => zones.some((z) => z.id === ZONE_ID(zone) && z.mobs.some((m) => entryOf(m.id) === monster)) && (creatureSpawns.get(monster) ?? []).some((s) => creatureAt.get(s)!.zone === zone),
+  );
+
+  const nodeStrayOf = planNodeStrays(
+    cfg.strays,
+    (zone, node) => zones.find((z) => z.id === ZONE_ID(zone))?.nodes.find((n) => entryOf(n.id) === node) && input.nodeEntries.get(`node:${node}@${zone}`),
+    (entries) => entries.flatMap((e) => (objectSpawns.get(e) ?? []).map((spawn) => ({ spawn, zone: objectAt.get(spawn)!.zone }))),
+    input.areaChain,
+    (zone, node) => !!zones.find((z) => z.id === ZONE_ID(zone))?.nodes.some((n) => entryOf(n.id) === node) && (input.nodeEntries.get(`node:${node}@${zone}`) ?? []).some((e) => (objectSpawns.get(e) ?? []).some((sp) => objectAt.get(sp)!.zone === zone)),
+  );
 
   const cluster = (pts: readonly Pt[]): Spot[] => {
     const spots = clusterSpots(pts, cfg.clusterRadius, cfg.maxClusters);
@@ -368,6 +486,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
       for (const s of index.get(e) ?? []) {
         if (seen.has(s)) continue;
         seen.add(s);
+        if ((kind === 'creature' ? strayOf : nodeStrayOf).get(s)?.has(e)) continue;
         const l = at.get(s)!;
         const key = l.zone === null ? `m${l.map}` : `z${l.zone}`;
         const g = out.get(key) ?? out.set(key, { zone: l.zone, map: l.map, pts: [] }).get(key)!;
@@ -421,7 +540,7 @@ export function planPlaces(input: PlacesInput): PlacesReport {
     if (!zone) continue;
     for (const [entry] of s.entries) {
       const r = ctRows.get(entry);
-      if (!r) continue;
+      if (!r || strayOf.get(s)?.has(entry)) continue;
       const kinds: Array<'inns' | 'flights' | 'vendors'> = [];
       if (flag(r, NPC_INNKEEPER)) kinds.push('inns');
       if (flag(r, NPC_FLIGHT)) kinds.push('flights');
