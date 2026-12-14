@@ -5,6 +5,7 @@ import type { Game } from '../../src/sim/game.ts';
 import { admissionMastery, changeRenown, renownEvent, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
 import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { renownCard } from '../../src/ui/profile.ts';
+import { guildRenownHead } from '../../src/ui/guild.ts';
 import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
 
 /* The guild's lean (0 all JcE, 1 all JcJ), its word and the pay factors it gives the Renommée. */
@@ -67,14 +68,14 @@ describe('the pay', () => {
     for (let i = 0; i < total - 1; i++) g.player.guild.members.push(member(`P${i}`, s === 1 || i < k ? 'pvp' : 'pve'));
     return g;
   };
-  it('pays every gain whole and never under 1, at every lean', () => {
+  it('pays every gain unrounded, under its base, at every lean', () => {
     for (const s of [0, 0.5, 0.75, 1]) {
       const g = guildAt(s);
       for (const base of [R.dungeonPer, R.raidBossPer, R.raidClearPer, R.bgWinPer]) for (const n of [1, 4, 5, 10, 25, 40]) for (const kind of ['pve', 'pvp'] as const) {
         const v = renownPay(g, base * n, kind);
-        expect(Number.isInteger(v)).toBe(true);
-        expect(v).toBeGreaterThanOrEqual(1);
-        expect(v).toBeLessThanOrEqual(Math.max(1, Math.round(base * n)));
+        expect(v).toBeGreaterThan(0);
+        expect(v).toBeCloseTo(base * n * renownFactor(g, kind), 9);
+        expect(v).toBeLessThanOrEqual(base * n + 1e-9);
       }
     }
   });
@@ -85,21 +86,22 @@ describe('the pay', () => {
     expect(renownPay(even, R.dungeonPer * 4, 'pve')).toBe(10);
     const pve = guildOf('pve');
     expect(renownFactor(pve, 'pve')).toBe(1);
-    expect(renownPay(pve, R.bgWinPer * 5, 'pvp')).toBe(1);
+    expect(renownPay(pve, R.bgWinPer * 5, 'pvp')).toBeCloseTo(R.bgWinPer * 5 * 0.5, 9);
     const pvp = guildOf('pvp', 'pvp', 'pvp');
     pvp.player.mastery = 20;
     pvp.player.pvpMastery = 90;
     expect(renownPay(pvp, R.raidClearPer * 20, 'pve')).toBe(20);
     expect(renownPay(pvp, R.raidBossPer * 20, 'pve')).toBe(4);
-    expect(renownPay(pvp, R.bgWinPer * 20, 'pvp')).toBe(3);
+    expect(renownPay(pvp, R.bgWinPer * 20, 'pvp')).toBe(4);
   });
   it('pays the same count of members the same in a dungeon and a battleground at an even guild (factor 1), by the same rate', () => {
     const even = guildOf('pvp');
     expect(renownFactor(even, 'pve')).toBe(renownFactor(even, 'pvp'));
     const a = renownEvent(even, 2.5, 5, 'donjon de guilde', 'pve');
     const b = renownEvent(even, 2.5, 5, 'champ de bataille gagné', 'pvp');
-    expect(a).toBe(13);
+    expect(a).toBe(12);
     expect(b).toBe(13);
+    expect(even.player.guild.renown).toBe(25);
   });
   it('lets a loss ignore the lean, and a call without a kind too', () => {
     const g = guildOf('pvp', 'pvp', 'pvp');
@@ -276,7 +278,7 @@ describe('the guild card', () => {
   it('reads the orientation and the pay of an all-JcE guild', () => {
     const html = renownCard(guildOf('pve', 'pve'));
     expect(html).toContain('Orientation : <b>JcE</b>');
-    expect(html).toContain('+0,08 par guildé présent dans une bataille');
+    expect(html).toContain('+0,1 par guildé présent dans une bataille');
     expect(html).not.toMatch(/\d %/);
   });
   it('reads « hybride » and the full dungeon pay of an even guild', () => {
@@ -284,5 +286,16 @@ describe('the guild card', () => {
     expect(html).toContain('hybride');
     expect(html).toContain('+2,5 par guildé présent dans un donjon');
     expect(html).not.toMatch(/\d %/);
+  });
+  it('shows whole points only, never a fraction or a rounded-up count', () => {
+    const g = guildOf('pve', 'pve');
+    g.player.guild.renown = 99.75;
+    for (const raw of [renownCard(g), guildRenownHead(g)]) {
+      const html = raw.replace(/ style="[^"]*"/g, '');
+      expect(html).toContain('99 / 100');
+      expect(html).not.toContain('99.75');
+      expect(html).not.toContain('99,75');
+      expect(html).not.toContain('100 / ');
+    }
   });
 });

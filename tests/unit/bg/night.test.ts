@@ -247,14 +247,14 @@ describe("a night's result", () => {
         until(g, () => g.mode === 'bg');
       }
       const m = g.match!;
-      const before = g.player.guild.renown;
+      const before = Math.floor(g.player.guild.renown);
       const honor0 = g.player.honor.points;
       m.winner = m.hero;
       m.honorPts = 25;
       bgEnd(g, m, false);
       const honorPaid = g.player.honor.points - honor0;
       const bag = g.player.bag.reduce((n, it) => n + (it && it.id === m.def.mark ? (it.count ?? 1) : 0), 0);
-      return { renown: g.player.guild.renown - before, marks: bag, honorPaid, night: ev(g).result };
+      return { renown: Math.floor(g.player.guild.renown) - before, marks: bag, honorPaid, night: ev(g).result };
     };
     const a = play(true);
     const b = play(false);
