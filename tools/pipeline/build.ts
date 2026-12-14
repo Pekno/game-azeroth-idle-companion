@@ -23,7 +23,7 @@ import { knownBlocks, MEASURE_FILE, MEASURE_ROUNDS, MEASURED_FILE, parseMeasure,
 import { claudeAgent, homeDir, hosted, npmLive, openWork, ownEnv, SHELL_TOOLS } from './pc.ts';
 import { editComment } from './comment.ts';
 import { at, begin, settle, stopped } from './progress.ts';
-import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, alreadyDone, stepPaths, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
+import { branchOf, buildFrame, foreignIssue, fragmentMessage, trustedComments, composeBuildBrief, alreadyDone, stepPaths, stepBlock, featureBranch, isLocalStep, levelInForce, levelStop, localLeft, nextStep, type IssueText, mark, mergeTreeConflicts, personaOf, pipelineTracked, planSteps, sumRuns, tickStep, workName } from './lib.ts';
 
 const { values } = parseArgs({
   options: {
@@ -289,7 +289,7 @@ if (noCommit) {
   const verdict = alreadyDone({
     feedback,
     report,
-    paths: step ? stepPaths(step.title) : [],
+    paths: step ? stepPaths(planComment ? stepBlock(planComment.body, step.n) || step.title : step.title) : [],
     present: (p) => git(['cat-file', '-e', `HEAD:${p}`], worktree).code === 0,
     changed,
     clean: must('git status', git(['status', '--porcelain'], worktree)) === '',
