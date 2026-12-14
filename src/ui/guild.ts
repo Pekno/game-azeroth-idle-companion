@@ -3,7 +3,7 @@ import { heroFace } from '../render/monsters.ts';
 import { classColor } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
-import { auditBlock, auditing, charterPrice, companionBlock, inTraining, kickCost, MAX_PLACES, nextRank, renownRank, rosterSize, trainSlots } from '../sim/guild.ts';
+import { auditBlock, auditing, charterPrice, companionBlock, inTraining, kickCost, MAX_PLACES, nextRank, renownPoints, renownRank, rosterSize, trainSlots } from '../sim/guild.ts';
 import { className, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { guildTiers, ranking, weeksSince } from '../sim/rivals.ts';
@@ -81,16 +81,17 @@ function onlineText(M: readonly GuildMember[]): string {
 }
 
 /** « Renommée : Connue », a bar and « 240 / 400 » (the next rank's threshold), the next rank's ceiling in the tooltip. */
-function renownHead(g: Game): string {
+export function guildRenownHead(g: Game): string {
   const pts = g.player.guild.renown;
+  const whole = renownPoints(g);
   const r = renownRank(g);
   const n = nextRank(g);
   const pct = n ? Math.max(0, Math.min(100, ((pts - r.at) / (n.at - r.at)) * 100)) : 100;
-  const tip = n ? `Renommée de la guilde : ${pts} points. « ${n.name} » à ${n.at} : elle attirera des joueurs jusqu’à « ${ceilingWord(n.mastery)} ».` : `Renommée de la guilde : ${pts} points, le plus haut rang.`;
+  const tip = n ? `Renommée de la guilde : ${whole} points. « ${n.name} » à ${n.at} : elle attirera des joueurs jusqu’à « ${ceilingWord(n.mastery)} ».` : `Renommée de la guilde : ${whole} points, le plus haut rang.`;
   return (
     `<span class="grn" title="${esc(tip)}">Renommée : <b>${esc(r.name)}</b></span>` +
     `<span class="bar rbar" title="${esc(tip)}"><i style="width:${pct}%;background:#e6a23c"></i></span>` +
-    `<span class="grn" title="${esc(tip)}">${n ? `${Math.round(pts)} / ${n.at}` : Math.round(pts)}</span>`
+    `<span class="grn" title="${esc(tip)}">${n ? `${whole} / ${n.at}` : whole}</span>`
   );
 }
 
@@ -261,7 +262,7 @@ export function guildFramed(app: App, f: Art): string {
   const head =
     (founded ? `<input class="inp" id="gname" value="${esc(p.guild.name)}" maxlength="24" aria-label="Nom de la guilde">` : `<span class="gtitle" title="La charte : ${Math.min(M.length, CONFIG.guild.charter.signatures)}/${CONFIG.guild.charter.signatures} signatures (voir en bas).">Guilde en projet</span>`) +
     counts +
-    `<span class="grenown">${renownHead(g)}</span>`;
+    `<span class="grenown">${guildRenownHead(g)}</span>`;
   const tabs = `<div class="ftabs" style="top:${f.height * FRAME_K - 9}px">${tabButton(app, 'roster', founded ? 'Membres' : 'Recrues')}${tabButton(app, 'recruit', 'Recrutement')}${tabButton(app, 'calendar', 'Calendrier')}${founded ? tabButton(app, 'rank', 'Classement') : ''}</div>`;
 
   let title: string;

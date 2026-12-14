@@ -4,7 +4,7 @@ import { classColor } from '../content/index.ts';
 import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import { craftName, specName } from '../sim/crafting.ts';
-import { charterPrice, contactChance, guildKind, guildLean, inTraining, nextRank, paceOf, recruitBlock, renownRank, renownFactor, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
+import { charterPrice, contactChance, guildKind, guildLean, inTraining, nextRank, paceOf, recruitBlock, renownPoints, renownRank, renownFactor, renownRefusal, rosterSize, trainBlock, trainGain, trainMs, trainPrice, trainSlots } from '../sim/guild.ts';
 import { className, mateLook, raceById, raceName } from '../sim/hero.ts';
 import { recommendedGs } from '../sim/levels.ts';
 import { masteryKnown, masteryMind, masteryOf, pvpMasteryOf, type MasteryKind } from '../sim/mastery.ts';
@@ -364,7 +364,7 @@ export function renownHead(g: Game): string {
   const n = nextRank(g);
   const pct = n ? ((pts - r.at) / (n.at - r.at)) * 100 : 100;
   return (
-    `<div class="pblock"><div>Renommée : <b style="color:#ffd100">${esc(r.name)}</b> ${n ? `${Math.round(pts)} / ${n.at}` : Math.round(pts)}</div>${pbar(pct, '#e6a23c')}` +
+    `<div class="pblock"><div>Renommée : <b style="color:#ffd100">${esc(r.name)}</b> ${n ? `${renownPoints(g)} / ${n.at}` : renownPoints(g)}</div>${pbar(pct, '#e6a23c')}` +
     dim(n ? `${esc(n.name)} à ${n.at} : attire des joueurs jusqu’à « ${ceilingWord(n.mastery)} » (JcE ou JcJ)` : 'Rang le plus haut.') + '</div>' +
     orientation(g)
   );
