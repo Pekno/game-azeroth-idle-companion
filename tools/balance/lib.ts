@@ -4059,6 +4059,8 @@ export const AV_LEVEL = 60;
 export const AV_LIGHT_SEEDS = 2;
 export const AV_FULL_SEEDS = 8;
 export const AV_BOSS_SEATS = [10, 15, 20] as const;
+/** The guilds the full block plays Alterac Valley with (#393): the JcJ one and the hybrid, both of `bgGuild`. */
+export const AV_GUILD_KINDS = ['jcj', 'hybrid'] as const satisfies readonly BgGuildKind[];
 /** Warsong Gulch's rows: the brackets' middle levels (10-19 included), the light block's levels and the Maîtrise rows (the low and the high one, at 60). */
 export const WSG_LEVELS = [15, 25, 35, 45, 55, 60] as const;
 export const WSG_LIGHT_LEVELS = [15, 60] as const;
@@ -4093,6 +4095,8 @@ export interface BgMatchRaw {
   /** His side's resources less the other's at the end. */
   margin: number;
   deaths: number;
+  /** The guild members seated on his team when the match began. */
+  guildIn: number;
   kills: number;
   /** The share of the match's seconds he was seated in a fight. */
   fightShare: number;
@@ -4186,6 +4190,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
   let sec = 0;
   let inFight = 0;
   let deaths = 0;
+  let guildIn = 0;
   let k0 = statOf(g, 'honorKills');
   let last = { time: 0, stalemates: 0 };
   let heroSide = '';
@@ -4209,6 +4214,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
         sec = 0;
         inFight = 0;
         deaths = 0;
+        guildIn = g.match.players.filter((p) => p.guild && p.team === g.match!.hero).length;
         captures = 0;
         returns = 0;
         generals = 0;
@@ -4235,6 +4241,7 @@ export function bgSeed(c: Ctx, level: number, cls: ClassId, n: number, s: number
           lengthMin: last.time / MIN,
           margin: e.score[0] - e.score[1],
           deaths,
+          guildIn,
           kills: statOf(g, 'honorKills') - k0,
           fightShare: sec ? inFight / sec : 0,
           stalemates: last.stalemates,
@@ -4305,6 +4312,7 @@ export function bgAgg(raws: BgSeed[]) {
     renownH: raws.map((r) => r.renownH),
     renownPaid: avg(per((m) => Number(m.renown > 0))),
     deaths: per((m) => m.deaths),
+    guildIn: per((m) => m.guildIn),
     kills: per((m) => m.kills),
     fightShare: per((m) => m.fightShare),
     margin: per((m) => m.margin),
@@ -4348,13 +4356,13 @@ export type BgSwapResult = ReturnType<typeof bgSwapAgg>;
 
 
 /** Alterac Valley's seed: `bgSeed` on `bg:1`, the hero of the Horde when asked (its first race that plays the class), `av.bossSeats` set for the seed and put back. */
-export function avSeed(c: Ctx, cls: ClassId, n: number, s: number, o: { horde?: boolean; bossSeats?: number } = {}): BgSeed {
+export function avSeed(c: Ctx, cls: ClassId, n: number, s: number, o: { horde?: boolean; bossSeats?: number; guild?: BgGuildKind } = {}): BgSeed {
   const race = o.horde ? (racesOfSide(c.content, 'horde').find((r) => canPlay(c.content, r.id, cls))?.id ?? raceFor(c, cls)) : undefined;
   const V = CONFIG.bg.av as { bossSeats: number };
   const old = V.bossSeats;
   if (o.bossSeats !== undefined) V.bossSeats = o.bossSeats;
   try {
-    return bgSeed(c, AV_LEVEL, cls, n, s, AV_ID, undefined, undefined, race);
+    return bgSeed(c, AV_LEVEL, cls, n, s, AV_ID, undefined, o.guild, race);
   } finally {
     V.bossSeats = old;
   }
