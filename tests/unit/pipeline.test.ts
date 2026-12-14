@@ -3107,6 +3107,14 @@ describe('the pipeline: a step already done', () => {
   it('finds the paths a step names', () => {
     expect(lib.stepPaths(line)).toEqual(['src/sim/config/town.ts', 'tools/pipeline/lib.ts', 'tests/unit/pipeline.test.ts']);
   });
+  it('reads a step\'s sub-bullets and bold paths (#343)', () => {
+    const plan = '- [ ] 1. Code\n- [ ] 2. **Docs**\n  - **`docs/sim/guild.md`**\n  - **docs/design/decisions/guild.md**\n\n- [ ] 3. Later `src/x/y.ts`\n## End';
+    const block = lib.stepBlock(plan, 2);
+    expect(block).toContain('docs/sim/guild.md');
+    expect(block).not.toContain('src/x/y.ts');
+    expect(lib.stepPaths(block)).toEqual(['docs/sim/guild.md', 'docs/design/decisions/guild.md']);
+    expect(lib.stepBlock(plan, 9)).toBe('');
+  });
   it('decides', () => {
     expect(lib.alreadyDone(base)).toMatchObject({ ok: true });
     expect(lib.alreadyDone({ ...base, present: () => false, changed: ['a/b.ts'] })).toMatchObject({ ok: true });
