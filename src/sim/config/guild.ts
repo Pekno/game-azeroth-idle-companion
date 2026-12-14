@@ -101,8 +101,8 @@ export const guild = {
   /**
    * The guild's renown (starting points): its points, `max` at most, paid per titularised member present (the hero included, the trials
    * not): `dungeonPer` each in a dungeon run with `dungeonSeats` or more of them, `raidBossPer` a raid boss and `raidClearPer` a raid cleared
-   * (no floor), `bgWinPer` each in a battleground won with `bgSeats` of them beside the hero. The sum is rounded once, after the kind factor
-   * below (guild.ts renownEvent). Less for a raid given up (`gaveUp`), lost (`raidLost`) and for a member
+   * (no floor), `bgWinPer` each in a battleground won with `bgSeats` of them beside the hero. No rounding: each gain is kept to the hundredth, the whole part is what the player reads
+   * (guild.ts changeRenown). Less for a raid given up (`gaveUp`), lost (`raidLost`) and for a member
    * who leaves. `ranks`: the name of each, the points it begins at and the `mastery` of those who apply at it.
    * The guild's lean `s` (0 all JcE, 1 all JcJ; guild.ts guildLean) scales what it earns: a JcE gain (dungeon, raid) × min(1, 1 + `kind.floor` − s),
    * a JcJ gain (a battleground won, `bgWinPer`, with `bgSeats` titularised members on the team beside the hero) × min(1, `kind.floor` + s);

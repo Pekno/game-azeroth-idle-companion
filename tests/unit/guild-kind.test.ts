@@ -67,14 +67,14 @@ describe('the pay', () => {
     for (let i = 0; i < total - 1; i++) g.player.guild.members.push(member(`P${i}`, s === 1 || i < k ? 'pvp' : 'pve'));
     return g;
   };
-  it('pays every gain whole and never under 1, at every lean', () => {
+  it('pays every gain unrounded, under its base, at every lean', () => {
     for (const s of [0, 0.5, 0.75, 1]) {
       const g = guildAt(s);
       for (const base of [R.dungeonPer, R.raidBossPer, R.raidClearPer, R.bgWinPer]) for (const n of [1, 4, 5, 10, 25, 40]) for (const kind of ['pve', 'pvp'] as const) {
         const v = renownPay(g, base * n, kind);
-        expect(Number.isInteger(v)).toBe(true);
-        expect(v).toBeGreaterThanOrEqual(1);
-        expect(v).toBeLessThanOrEqual(Math.max(1, Math.round(base * n)));
+        expect(v).toBeGreaterThan(0);
+        expect(v).toBeCloseTo(base * n * renownFactor(g, kind), 9);
+        expect(v).toBeLessThanOrEqual(base * n + 1e-9);
       }
     }
   });
@@ -85,7 +85,7 @@ describe('the pay', () => {
     expect(renownPay(even, R.dungeonPer * 4, 'pve')).toBe(10);
     const pve = guildOf('pve');
     expect(renownFactor(pve, 'pve')).toBe(1);
-    expect(renownPay(pve, R.bgWinPer * 5, 'pvp')).toBe(1);
+    expect(renownPay(pve, R.bgWinPer * 5, 'pvp')).toBeCloseTo(R.bgWinPer * 5 * 0.5, 9);
     const pvp = guildOf('pvp', 'pvp', 'pvp');
     pvp.player.mastery = 20;
     pvp.player.pvpMastery = 90;
@@ -98,8 +98,9 @@ describe('the pay', () => {
     expect(renownFactor(even, 'pve')).toBe(renownFactor(even, 'pvp'));
     const a = renownEvent(even, 2.5, 5, 'donjon de guilde', 'pve');
     const b = renownEvent(even, 2.5, 5, 'champ de bataille gagné', 'pvp');
-    expect(a).toBe(13);
+    expect(a).toBe(12);
     expect(b).toBe(13);
+    expect(even.player.guild.renown).toBe(25);
   });
   it('lets a loss ignore the lean, and a call without a kind too', () => {
     const g = guildOf('pvp', 'pvp', 'pvp');

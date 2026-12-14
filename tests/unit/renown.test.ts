@@ -5,7 +5,7 @@ import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import {
   addContact, available, changeRenown, contactChance, forgetContact, guildStep, inviteContact, joinGuild, memberLeftRun, missingRoles, nextRank, offlineMembers, queueable,
-  refreshApplicants, renownAdmits, renownRank, renownRefusal, trainBlock, trainGain, trainMember, trainMs, trainPrice,
+  refreshApplicants, renownAdmits, renownPoints, renownRank, renownRefusal, renownStep, trainBlock, trainGain, trainMember, trainMs, trainPrice,
 } from '../../src/sim/guild.ts';
 import { fingerprint, replay, simulate } from '../../src/sim/headless.ts';
 import { learnFromBoss, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
@@ -118,7 +118,7 @@ describe('the renown and its ranks', () => {
 });
 
 describe('the gains and the losses', () => {
-  it('a dungeon finished with 4 guild seats (the hero counted) gives 4 × dungeonPer, 5 seats 13; with 3, nothing', () => {
+  it('a dungeon finished with 4 guild seats (the hero counted) gives 4 × dungeonPer, 5 seats 12.5 (+12 shown); with 3, nothing', () => {
     const g = guildGame(5);
     dungeon(g, 3);
     finishRun(g);
@@ -127,8 +127,8 @@ describe('the gains and the losses', () => {
     const f = guildGame(5);
     dungeon(f, 4);
     finishRun(f);
-    expect(f.player.guild.renown).toBe(Math.round(5 * R.dungeonPer));
-    expect(chat(f).some((l) => /Renommée de la guilde : \+13 \(5 guildés, donjon de guilde\)/.test(l))).toBe(true);
+    expect(f.player.guild.renown).toBe(12.5);
+    expect(chat(f).some((l) => /Renommée de la guilde : \+12 \(5 guildés, donjon de guilde\)/.test(l))).toBe(true);
     const h = guildGame(5, 2);
     dungeon(h, 2);
     finishRun(h);
@@ -139,12 +139,12 @@ describe('the gains and the losses', () => {
     const g = raidGuild();
     const n = guildSeats(g, raidMates(g.run!));
     expect(n).toBeGreaterThan(0);
-    const boss = Math.round(R.raidBossPer * n);
-    const clear = Math.round(R.raidClearPer * n);
+    const boss = renownStep(R.raidBossPer * n);
+    const clear = renownStep(R.raidClearPer * n);
     raidBossDown(g, { t: 'boss', ref: 0, name: 'Lucifron' } as RouteNode);
     expect(g.player.guild.renown).toBe(boss);
     raidClear(g);
-    expect(g.player.guild.renown).toBe(boss + clear);
+    expect(g.player.guild.renown).toBe(renownStep(boss + clear));
     expect(chat(g).some((l) => l.includes(`+${clear} (${n} guildés, raid terminé)`))).toBe(true);
   });
 
@@ -753,5 +753,54 @@ describe('what the game remembers of a member and a contact', () => {
     const c = g.player.guild.contacts.find((x) => r.mates.some((m) => m.name === x.name && !m.guild && !m.me));
     if (c) expect(c.met).toMatchObject({ how: 'dungeon', where: r.dungeon.name });
     expect(g.player.guild.contacts.every((x) => x.times === 1)).toBe(true);
+  });
+});
+
+describe('the fraction of a gain (#384)', () => {
+  const lines = (g: Game): string[] => chat(g).filter((l) => l.startsWith('Renommée de'));
+  it('four Arathi Basin wins store 9 and print +2, +2, +2, +3; four Warsong Gulch wins store 6', () => {
+    const ab = guildGame(5);
+    const shown: number[] = [];
+    for (let i = 0; i < 4; i++) shown.push(changeRenown(ab, R.bgWinPer * 15, 'champ de bataille gagné'));
+    expect(shown).toEqual([2, 2, 2, 3]);
+    expect(ab.player.guild.renown).toBe(9);
+    expect(renownPoints(ab)).toBe(9);
+    const wsg = guildGame(5);
+    for (let i = 0; i < 4; i++) changeRenown(wsg, R.bgWinPer * 10, 'champ de bataille gagné');
+    expect(wsg.player.guild.renown).toBe(6);
+    expect(ab.player.guild.renown).toBeGreaterThan(wsg.player.guild.renown);
+  });
+  it('at 99.9 the rank is the first, and +0.1 crosses to Connue with its gold line', () => {
+    const g = guildGame(5);
+    g.player.guild.renown = 99.9;
+    expect(renownRank(g).name).toBe('Inconnue');
+    chat(g);
+    expect(changeRenown(g, 0.1, 'test')).toBe(1);
+    expect(g.player.guild.renown).toBe(100);
+    expect(renownRank(g).name).toBe('Connue');
+    expect(chat(g).some((l) => l.includes('est maintenant Connue'))).toBe(true);
+  });
+  it('a loss across a rank prints a whole number and drops the rank', () => {
+    const g = guildGame(5);
+    g.player.guild.renown = 102.75;
+    chat(g);
+    expect(changeRenown(g, -3, 'test')).toBe(-3);
+    expect(g.player.guild.renown).toBe(99.75);
+    expect(renownRank(g).name).toBe('Inconnue');
+  });
+  it('a gain of 0.3 stores 10.3, prints nothing and returns 0', () => {
+    const g = guildGame(5);
+    g.player.guild.renown = 10;
+    chat(g);
+    expect(changeRenown(g, 0.3, 'test')).toBe(0);
+    expect(g.player.guild.renown).toBe(10.3);
+    expect(lines(g)).toEqual([]);
+  });
+  it('a replay of the same journal gives the same renown', () => {
+    const save = { ...VETERAN, gold: 5_000_000, rep: 80, guild: { ...VETERAN.guild, founded: true, tier: 2, places: 3, members: [] as never[] } };
+    const live = new Game({ content: CONTENT, seed: 31, save });
+    simulate(live, 60 * MIN, { invitations: true, queue: { roles: ['dps'], random: true, dungeons: [] } });
+    const again = replay({ seed: 31, content: CONTENT, save }, live.journal, live.tick);
+    expect(again.player.guild.renown).toBe(live.player.guild.renown);
   });
 });
