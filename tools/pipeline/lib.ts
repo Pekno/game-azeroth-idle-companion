@@ -1602,18 +1602,28 @@ export function alreadyDoneClaim(report: string | null): string | null {
   return m && m[1].trim() !== '' ? m[1].trim() : null;
 }
 
+/** A plan step's whole text: its checklist line and the indented or blank lines under it, up to the next checklist line or heading (#343). */
+export function stepBlock(plan: string, n: number): string {
+  const lines = plan.split('\n');
+  const at = lines.findIndex((l) => new RegExp(`^- \\[[ xX]\\] ${n}\\.`).test(l));
+  if (at < 0) return '';
+  let end = at + 1;
+  while (end < lines.length && !/^(- \[[ xX]\] \d+\.|#|\S)/.test(lines[end])) end++;
+  return lines.slice(at, end).join('\n');
+}
+
 /** The repo paths a plan step's line names: its backticked spans and its bare `src/…`-like tokens. */
 export function stepPaths(title: string): string[] {
   const clean = (raw: string): string | null => {
     let p = raw.trim().replace(/\\/g, '/');
     const hash = p.indexOf('#');
     if (hash >= 0) p = p.slice(0, hash);
-    p = p.replace(/[.,;:)]+$/, '').replace(/\/+$/, '');
+    p = p.replace(/[.,;:)*_]+$/, '').replace(/\/+$/, '');
     if (!p.includes('/') || /[\s<>*:]/.test(p) || p.startsWith('release/next/')) return null;
     return p;
   };
   const spans = [...title.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-  const bare = title.replace(/`[^`]*`/g, ' ').split(/\s+/).map((t) => t.replace(/^[("'*_]+/, '')).filter((t) => /^(src|tools|tests|docs|balance|\.claude|\.github)\//.test(t));
+  const bare = title.replace(/`[^`]*`/g, ' ').split(/\s+/).map((t) => t.replace(/^[("'*_]+/, '').replace(/[*_]+$/, '')).filter((t) => /^(src|tools|tests|docs|balance|\.claude|\.github)\//.test(t));
   const out: string[] = [];
   for (const raw of [...spans, ...bare]) {
     const p = clean(raw);
