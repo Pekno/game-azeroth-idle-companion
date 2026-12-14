@@ -15,22 +15,25 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
     const w = window as any;
     w.__rollClock = setInterval(() => w.__ga.setSpeed(w.__ga.game.rolls.some((x: any) => !x.done) ? 8 : 40), 20);
   });
-  await expect(async () => {
-    const btn = page.locator('#rolls [data-c="greed"]').first();
-    if (await btn.isVisible()) {
-      if (!rolled) {
-        await page.screenshot({ path: `${SHOTS}/05-roll.png` });
-        // The item rolled on: its tooltip.
-        await page.locator('#rolls .roll .ic').first().hover();
-        await expect(page.locator('#tip')).toContainText('Prix de vente', { timeout: 500 });
+  try {
+    await expect(async () => {
+      const btn = page.locator('#rolls [data-c="greed"]').first();
+      if (await btn.isVisible()) {
+        if (!rolled) {
+          await page.screenshot({ path: `${SHOTS}/05-roll.png` });
+          // The item rolled on: its tooltip.
+          await page.locator('#rolls .roll .ic').first().hover();
+          await expect(page.locator('#tip')).toContainText('Prix de vente', { timeout: 500 });
+        }
+        await btn.click().catch(() => {});
+        rolled++;
       }
-      await btn.click().catch(() => {});
-      rolled++;
-    }
-    await expect(summary).toContainText(/Donjon terminé|exclu|renoncé/, { timeout: 500 });
-    // (A run with wipes takes its time, even at this clock: the seed's group decides.)
-  }).toPass({ timeout: 540_000, intervals: [200] });
-  await page.evaluate(() => clearInterval((window as any).__rollClock));
+      await expect(summary).toContainText(/Donjon terminé|exclu|renoncé/, { timeout: 500 });
+      // (A run with wipes takes its time, even at this clock: the seed's group decides.)
+    }).toPass({ timeout: 540_000, intervals: [200] });
+  } finally {
+    await page.evaluate(() => clearInterval((window as any).__rollClock)).catch(() => {});
+  }
   expect(rolled).toBeGreaterThan(0);
   // The battleground scoreboard's frame: the title on its bar, the run on the band, the rest on the black.
   await expect(summary).toHaveClass(/\bsframed\b/);
