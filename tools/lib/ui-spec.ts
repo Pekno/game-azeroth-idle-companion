@@ -777,6 +777,9 @@ export const DEFAULT_UI: UiSpec = {
     townStables: glyph('minimap/tracking/stablemaster.png', MARKER, 16, 10),
     // The flight master's minimap marker (the winged boot): the world map's « Voyager ici » and the tracker's « En vol ».
     townFlight: glyph('minimap/tracking/flightmaster.png', MARKER, 16, 10),
+    // The client's own taxi-node icons (its flight map's dots, 16 px native, drawn as they are): the world map's flight masters, white when the hero has learned the master, gray until then.
+    taxiKnown: glyph('taxiframe/ui-taxi-icon-white.png', [0, 0, 16, 16], 16, 10),
+    taxiUnknown: glyph('taxiframe/ui-taxi-icon-gray.png', [0, 0, 16, 16], 16, 10),
     // The outing bar: the innkeeper's minimap icon at both ends, the quest giver's « ! », the world quest's check for
     // a quest done and the ready check's cross for one given up, the minimap's chest, the group quest tag for a stranger,
     // the food and drink vendor's tracking marker (bread and a mug) for a meal on the way.

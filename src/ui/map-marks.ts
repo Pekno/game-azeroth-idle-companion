@@ -17,14 +17,18 @@ import { onLifeEnd } from './life.ts';
  * `renderMapLive` moves the arrow and the line every frame the window is open; the marks are rebuilt when they change.
  */
 
-/** A mark of the layer: the flight masters carry whether the hero knows them (the client's winged boot, in colour when learned and greyed when not). */
+/** A mark of the layer: the flight masters carry whether the hero knows them (the client's own taxi-node icons: the white dot when learned, the gray one when not). */
 type LayerMark = MapMark & { known?: boolean };
 
 /**
  * The flight masters of a zone's picture, the hero's side's (issue #339 step 4): each is `known` once the hero has learned it (`Player.taxi`: a zone's masters on landing there, the ones a walk passes),
  * and the way to learn the others is in its tooltip and in the zone's panel (`flightsLine`).
  */
-export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean; id: string })[] {
+/** The client's taxi-node icons (issue #371): a flight master the hero has learned, and one he has not. The winged boot (`townFlight`) stays the mark of the flight master as a service. */
+export const TAXI_KNOWN = 'taxiKnown';
+export const TAXI_UNKNOWN = 'taxiUnknown';
+
+export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean; id: string; ic: string })[] {
   const g = app.game;
   const ex = zd.extent;
   if (!ex || !g.content.flights) return [];
@@ -37,7 +41,7 @@ export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean;
       const known = g.player.taxi.includes(n.id);
       return {
         kind: 'flight' as const,
-        ic: 'townFlight',
+        ic: known ? TAXI_KNOWN : TAXI_UNKNOWN,
         at: [n.at[0], n.at[1]] as [number, number],
         title: n.name,
         lines: [known ? 'Maître de vol connu : le groupe peut y voler.' : 'Maître de vol pas encore découvert : le groupe l’apprend en arrivant dans sa zone ou en passant près de lui.'],
@@ -55,7 +59,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
 }
 
 /** Each kind's height on the picture (screen pixels). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 14, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14 };
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 
@@ -232,6 +236,21 @@ function nearest(marks: readonly MapMark[], kind: MarkKind, from: readonly numbe
   return bd < Infinity ? `${SHORT[kind]} ${metresText(bd)}` : null;
 }
 
+/** The legend's flight master row: the zone's own masters as the map draws them (the taxi icon, white or gray as the nearest one is learned or not), null when the zone has none of his side's to draw (the legend then falls back on the winged boot and the nearest landmark). */
+function nearestFlight(app: App, from: readonly number[]): { ic: string; text: string } | null {
+  const masters = zoneFlights(app, app.game.zoneDef());
+  let best: (typeof masters)[number] | null = null;
+  let bd = Infinity;
+  for (const m of masters) {
+    const d = Math.hypot(m.at[0] - from[0], m.at[1] - from[1]);
+    if (d < bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return best ? { ic: best.ic, text: `${SHORT.flight} ${metresText(bd)}` } : null;
+}
+
 /** The legend's short words for the places round the hero. */
 const SHORT: Partial<Record<MarkKind, string>> = { inn: 'Auberge', flight: 'Maître de vol', vendor: 'Marchand', graveyard: 'Cimetière' };
 const KIND_IC: Partial<Record<MarkKind, string>> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal' };
@@ -262,12 +281,14 @@ export function legendHTML(app: App): string {
   if (count('objective')) part('objPack', `${count('objective')} objectif${count('objective') > 1 ? 's' : ''}`);
   lines.push(`<div class="mzl2">${quests.length ? quests.join('') : esc('Aucune quête à placer ici.')}</div>`);
   // The nearest of each, two to a line (the panel has room for four lines in all; the names are on the marks' tooltips).
-  const near: [MarkKind, string][] = [];
+  const near: [string | undefined, string][] = [];
   for (const k of ['inn', 'flight', 'vendor', 'graveyard'] as const) {
-    const t = nearest(marks, k, place.at);
-    if (t) near.push([k, t]);
+    // The flight master is drawn on the map by its taxi icon, so the legend shows that one (the nearest master's state).
+    const f = k === 'flight' ? nearestFlight(app, place.at) : null;
+    const t = f ? f.text : nearest(marks, k, place.at);
+    if (t) near.push([f ? f.ic : KIND_IC[k], t]);
   }
-  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([k, t]) => `<span class="mzn2">${KIND_IC[k] ? icon(KIND_IC[k]!, 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
+  for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([ic, t]) => `<span class="mzn2">${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
   return lines.join('');
 }
 

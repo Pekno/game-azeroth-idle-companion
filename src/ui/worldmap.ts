@@ -229,14 +229,14 @@ function zoneDetail(app: App): string {
 }
 
 /**
- * The map's own caption strip, under its picture (issue #356, option A): the picked zone's flight masters (issue #339 step 4): how many the hero has learned (« 1/2 découverts », the winged boot in colour or greyed as on the zoomed map) and, for a zone he is not in,
+ * The map's own caption strip, under its picture (issue #356, option A): the picked zone's flight masters (issue #339 step 4): how many the hero has learned (« 1/2 découverts », each master's own taxi dot, white or gray as on the zoomed map) and, for a zone he is not in,
  * the trip as the sim prices it from where he stands (« Trajet : 9 min · foyer → vol → bateau · 18 pa »). A zone with no flight master of his side says so.
  */
 function flightsLine(app: App, z: ZoneDef): string {
   const g = app.game;
   const nodes = zoneFlights(app, z);
   const known = nodes.filter((n) => n.known).length;
-  const names = nodes.map((n) => `<span class="mzfm ${n.known ? 'known' : 'unknown'}">${esc(n.title)}</span>`).join(', ');
+  const names = nodes.map((n) => `<span class="mzfm ${n.known ? 'known' : 'unknown'}">${imWhole(n.ic, 16)}${esc(n.title)}</span>`).join(' ');
   const fm = nodes.length
     ? `<div class="mzi mzfl">${imWhole('townFlight', 12)} Maîtres de vol : <b style="color:${known === nodes.length ? 'var(--gold)' : 'inherit'}">${known}/${nodes.length}</b> découvert${known > 1 ? 's' : ''} · ${names}</div>`
     : '<div class="mzi mzfl">Pas de maître de vol de ton camp dans cette zone.</div>';
