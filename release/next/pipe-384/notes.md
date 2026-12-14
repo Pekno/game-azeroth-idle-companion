@@ -27,14 +27,14 @@ Closes #384
 | `bg.dungeon.guild.hybrid.renownH` | 4.17 | 4.17 | 3.84 |
 | `bg.dungeon.guild.jcj.renownH` | 2.00 | 2.06 | 1.31 |
 
-- The ratio is ≈ 2, not the ≈ 1.5 the pay per win alone gives: Arathi Basin also has more wins an hour for this hero, so the per-win 1.5× rides on top of that. It was ≈ 2 before only by chance of the rounding (both rounded to 2 a win).
+- The ratio measured at 16 seeds is 2.06, not the ≈ 1.5 the pay per win alone gives (15 × 0.15 against 10 × 0.15); I did not measure the wins an hour of each battleground, so I do not explain the gap, and the 4-seed run's 2.96 shows how noisy it is.
 - `guild.renown.perHour` is 0.00 on both sides at level 18 (the `guild` block's guild is not founded in the hour); no rank is reached in that block, so no hour-per-rank figure exists. Dungeon pay did not move in the 4-seed runs (4.17 both sides; the 16-seed column is another sample, not a comparison).
 - Off-kind gains that were lifted to 1 are now small: the JcE guild's battlegrounds read 0.00 an hour and the hybrid's Warsong Gulch 0.2–0.4.
-- The rule (`docs/design/balance.md`): `bgWinPer` × T / mean(AB, WSG jcj) from the 16-seed column = 0.15 × 3.70 / 3.12 = 0.178, i.e. 0.15 or 0.20 depending on the sample (the midpoint is 0.175). The number I changed: none; `bgWinPer` stays 0.15.
+- The rule (`docs/design/balance.md`) on the 16-seed column: 0.15 × 3.70 / 3.12 = 0.178, which rounded to 0.05 is 0.20, not 0.15. I did not apply it: the two samples (0.17 before, 0.178 now) sit either side of the midpoint 0.175 and the move is a pay rise of a third, so it is the owner's call (see Open). `bgWinPer` stays 0.15.
 - Not measured: Alterac Valley's Renommée an hour for a JcJ guild (a match runs one to two hours of game time, so it is not in the light `bg` block, and adding a guild row to `bg-full` is more than a few lines).
 
 ## Open
 
-- `bgWinPer`: the rule gives 0.178 on 16 seeds, on the edge between 0.15 and 0.20. Kept at 0.15; the owner may want 0.20 once the cut's `bg-full` is read.
+- Question for the owner: the rule's result is 0.20 (0.178 rounded to 0.05, on 16 seeds); the code keeps 0.15. Set 0.20, or keep 0.15 as the sample's noise allows? Read again on the cut's `bg-full`.
 - A raid of 40 guild members pays 16 a boss and 80 a clear (twice the old flat pay), unmeasured: the `raid` block runs at the cut. Weekly clears to Illustre (3,000), kind factor 1, from `raidBossPer` 0.4, `raidClearPer` 2 and `world.json`: Onyxia's Lair (1 boss) pays 48 at 20 members and 96 at 40, so 63 and 32 weeks; Molten Core (10 bosses) 120 at 20 and 240 at 40, so 25 and 13 weeks.
 - Alterac Valley's JcJ guild Renommée an hour: not measured anywhere, to be added to `bg-full` by someone who can afford the lines.
