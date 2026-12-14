@@ -65,7 +65,7 @@ import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal,
 import { renderBgScore } from './bg-hud.ts';
 import { hideBgScore, refreshBgScore, showBgScore } from './bg-score.ts';
 import { bgMapOpen, bindBgMap, closeBgMap, openBgMap, renderBgMap } from './bg-map.ts';
-import { bgChat, bgPrepStep, bgReloadLine } from './bg-model.ts';
+import { bgChat, locName, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
 import { legOf, mourning } from '../sim/zone.ts';
@@ -345,10 +345,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     // are not read out in the Combat tab.
     flush();
     combatSeq = game.combat.seq;
-    if (game.player.zone !== zoneWas) {
-      $('loc').textContent = game.zoneDef().name;
-      zoneTitle();
-    }
+    $('loc').textContent = locName(game);
+    if (game.player.zone !== zoneWas) zoneTitle();
     renderParty(app);
     renderHUD(app);
     renderTracker(app);
@@ -439,9 +437,14 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         if (e.type === 'bgStart') bgPrepSaid = 2;
         // A night's next match: the last one's score board goes.
         if (e.type === 'bgStart' && e.night !== undefined) hideBgScore();
-        if (e.type === 'bgStart') openBgMap(app);
+        if (e.type === 'bgStart') {
+          // The match's name over the minimap, as a dungeon's (the zone's comes back with the end).
+          $('loc').textContent = locName(game);
+          openBgMap(app);
+        }
         if (e.type === 'bgEnd') {
           closeBgMap(app);
+          $('loc').textContent = locName(game);
           if (e.quit) hideBgScore();
           else showBgScore(app, e.view, true);
         }
