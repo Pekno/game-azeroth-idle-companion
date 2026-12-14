@@ -9,13 +9,14 @@ Closes #384
 
 - Kept to the hundredth, not the tenth (the issue's 1b said tenths): a tenth would shift a 2.25 to 2.2 or 2.3 and the kind factor gives values like 1.125. The sim and the save's sanitizer round the same way (`renownStep`), so a reload changes nothing; precedent: `kickHeat`, kept to the thousandth.
 - 2a, kept: a raid of 40 pays 16 a boss and 80 a clear (see Open).
-- `bgWinPer` goes from 0.15 to 0.20: the plan's rule (`0.5 × T / mean(AB, WSG jcj)`, rounded to 0.05) gives 0.178 on 16 seeds, so 0.20.
+- `bgWinPer` goes from 0.15 to 0.20: by #367's rule, `bgWinPer_new = bgWinPer × T / mean(AB_jcj, WSG_jcj)` (the rate times the target over what that rate measured), rounded to 0.05: 0.15 × 3.70 / 3.12 = 0.178, so 0.20 (the owner's call, 2026-12-14: the plan's « 0.5 » was #367's starting rate standing where `bgWinPer` belongs). It is also what #363 asked for, the same pace an hour.
+- `changeRenown` returns on `d === 0` before the rank check: harmless, the rank thresholds are whole, so the rank cannot move without the whole part.
 
 ## Measured
 
 `npm run balance -- --blocks bg,guild`, this branch against `origin/main` (4 seeds a unit, noisy), and the `bg` block alone on this branch with `BG_SEEDS` raised to 16 (not committed):
 
-| Metric (Renommée an hour) | main, 4 seeds | branch, 4 seeds | branch, 16 seeds |
+| Metric (Renommée an hour) | main, 4 seeds | branch (0.15), 4 seeds | branch (0.15), 16 seeds |
 |---|---|---|---|
 | `bg.guild.jcj.renownH` (Arathi Basin) | 4.18 | 4.70 | 4.20 |
 | `bg.wsg.guild.jcj.renownH` (Warsong Gulch) | 2.12 | 1.59 | 2.04 |
@@ -30,8 +31,8 @@ Closes #384
 - The ratio measured at 16 seeds is 2.06, not the ≈ 1.5 the pay per win alone gives (15 against 10 members); I did not measure the wins an hour of each battleground, so I do not explain the gap, and the 4-seed run's 2.96 shows how noisy it is.
 - `guild.renown.perHour` is 0.00 on both sides at level 18 (the `guild` block's guild is not founded in the hour); no rank is reached in that block, so no hour-per-rank figure exists. Dungeon pay did not move in the 4-seed runs (4.17 both sides; the 16-seed column is another sample, not a comparison).
 - Off-kind gains that were lifted to 1 are now small: the JcE guild's battlegrounds read 0.00 an hour and the hybrid's Warsong Gulch 0.2–0.4.
-- The rule (`docs/design/balance.md`) on the 16-seed column: 0.15 × 3.70 / 3.12 = 0.178, rounded to 0.05 is 0.20, so `bgWinPer` is set to 0.20.
-- Measured again at 0.20 (`npm run balance -- --blocks bg,guild`, 4 seeds a unit, so noisy): Arathi Basin 6.3 Renommée an hour for a JcJ guild, Warsong Gulch 2.1 (ratio 3.0 on this sample; the 4-seed samples at 0.15 swung from 1.97 to 2.96, so I do not read it as a change in the rule), hybrid 2.6 and 0.3, JcE 0.0 and 0.0; the random dungeons (the plan's `bg.dungeon.guild.*`, called `jce` here) pay 4.2 an hour for the JcE and the hybrid guild (T) and 2.1 for the JcJ one. Against `T` = 4.2 a JcJ guild's Arathi Basin is above its dungeons, as the rule intends it (half T over the mean of the two battlegrounds is 0.5 × 4.2 / 4.2 = 0.5 against 0.5 wanted: it holds). The guild block printed no `perHour` row in this run.
+- The rule (`bgWinPer_new = bgWinPer × T / mean(AB_jcj, WSG_jcj)`, `docs/design/balance.md`) on the 16-seed column: 0.15 × 3.70 / 3.12 = 0.178, rounded to 0.05 is 0.20, so `bgWinPer` is set to 0.20.
+- Measured again at 0.20 (`npm run balance -- --blocks bg,guild`, 4 seeds a unit, so noisy): Arathi Basin 6.3 Renommée an hour for a JcJ guild, Warsong Gulch 2.1 (ratio 3.0 on this sample; the 4-seed samples at 0.15 swung from 1.97 to 2.96, so I do not read it as a change in the rule), hybrid 2.6 and 0.3, JcE 0.0 and 0.0; the random dungeons (the plan's `bg.dungeon.guild.*`, called `jce` here) pay 4.2 an hour for the JcE and the hybrid guild (T) and 2.1 for the JcJ one. Against `T` = 4.2 a JcJ guild's Arathi Basin is above its dungeons, as the rule intends it (the rule's target: the mean of the two battlegrounds near T). The guild block printed no `perHour` row in this run.
 - Not measured: Alterac Valley's Renommée an hour for a JcJ guild (a match runs one to two hours of game time, so it is not in the light `bg` block, and adding a guild row to `bg-full` is more than a few lines).
 
 ## Open
