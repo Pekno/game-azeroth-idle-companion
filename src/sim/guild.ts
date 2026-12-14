@@ -767,6 +767,13 @@ export function renownFactor(g: Game, kind: RenownKind): number {
 /** A base gain at the guild's lean: whole, never under 1. */
 export const renownPay = (g: Game, base: number, kind: RenownKind): number => Math.max(1, Math.round(base * renownFactor(g, kind)));
 
+/** A renown gain paid per member present: `rate` × `count`, rounded once by renownPay (after the kind's factor), never under 1. */
+export const renownEvent = (g: Game, rate: number, count: number, what: string, kind: RenownKind): number =>
+  changeRenown(g, rate * count, `${count} guildés, ${what}`, kind);
+
+/** The seats the guild holds in a group: its titularised members (not the trials; the recruits of the guild-to-be count), and the hero (CONFIG.guild.renown.dungeonSeats). */
+export const guildSeats = (g: Game, mates: readonly Mate[]): number => mates.filter((m) => !m.gone && (m.me || (m.guild && !g.member(m.name)?.trial))).length;
+
 /**
  * The guild's renown moves (CONFIG.guild.renown), 0..max: a line in the guild's chat (« Renommée de la guilde : +10 (donjon de
  * guilde). »), and one in gold when the rank rises (a line when it falls). The recruits are the future guild: it counts before the

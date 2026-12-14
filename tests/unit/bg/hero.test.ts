@@ -220,7 +220,7 @@ describe('the battleground and the guild\'s Renommée', () => {
   it('pays a win with the seats the JcJ factor of the guild (5 for an all-JcE one)', () => {
     const { g, match, gd } = seated(CONFIG.guild.renown.bgSeats);
     end(g, match, true);
-    expect(gd.renown).toBe(105);
+    expect(gd.renown).toBe(100 + Math.max(1, Math.round(CONFIG.guild.renown.bgWinPer * (CONFIG.guild.renown.bgSeats + 1) * 0.5)));
   });
   it('pays nothing short of the seats, nor with a member on trial', () => {
     const a = seated(CONFIG.guild.renown.bgSeats - 1);
