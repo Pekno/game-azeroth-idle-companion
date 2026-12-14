@@ -796,10 +796,16 @@ describe('the fraction of a gain (#384)', () => {
     expect(g.player.guild.renown).toBe(10.3);
     expect(lines(g)).toEqual([]);
   });
-  it('a replay of the same journal gives the same renown', () => {
-    const save = { ...VETERAN, gold: 5_000_000, rep: 80, guild: { ...VETERAN.guild, founded: true, tier: 2, places: 3, members: [] as never[] } };
+  it('a replay of the same journal gives the same renown, fraction included', () => {
+    const save = { ...VETERAN, guild: { ...VETERAN.guild, founded: true, tier: 3, places: 4, renown: 250.37, members: ['M00', 'M01', 'M02', 'M03'].map((n, k) => member(n, k === 0 ? 'tank' : k === 1 ? 'heal' : 'dps')) } };
     const live = new Game({ content: CONTENT, seed: 31, save });
-    simulate(live, 60 * MIN, { invitations: true, queue: { roles: ['dps'], random: true, dungeons: [] } });
+    const start = live.player.guild.renown;
+    expect(start).toBe(250.37);
+    live.advance(CONFIG.tickMs * 5);
+    live.dispatch({ type: 'kickMember', name: 'M03' });
+    live.advance(CONFIG.tickMs * 5);
+    expect(live.player.guild.renown).toBeLessThan(start);
+    expect(live.player.guild.renown % 1).not.toBe(0);
     const again = replay({ seed: 31, content: CONTENT, save }, live.journal, live.tick);
     expect(again.player.guild.renown).toBe(live.player.guild.renown);
   });
