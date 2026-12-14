@@ -365,11 +365,13 @@ describe('an order', () => {
 });
 
 describe('the stall', () => {
+  /** (#399: the road's order) seed 1's first tower now falls at about 50 min, not within 30: slower, not stalled. Seed 6 still separates the two (crowd 41: none, crowd 10: two); seeds 3 and 7 do too. */
+  const SEED = 6;
   /** A whole match from the start, `ms` of game time, and how many towers are destroyed. */
-  const burnt = (crowd: number): number => {
-    const g = game(1);
+  const burnt = (crowd: number, seed = SEED): number => {
+    const g = game(seed);
     g.player.level = 60;
-    const match = createMatch(g, DEF, alterac, 1, rollTeams(g, new Rng(1), DEF));
+    const match = createMatch(g, DEF, alterac, seed, rollTeams(g, new Rng(seed), DEF));
     const old = V.crowd;
     (V as { crowd: number }).crowd = crowd;
     try {
