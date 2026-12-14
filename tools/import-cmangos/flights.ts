@@ -14,8 +14,8 @@ import { GAMEOBJECT_MO_TRANSPORT, splineLengthBetween } from './transports.ts';
  */
 
 /**
- * Yards a second of a flight: the core's taxi speed (`PLAYER_FLIGHT_SPEED` 32, the speed it gives the spline of a taxi path; its Movement code is not in the checkout
- * under local/cmangos, which holds the entities, the spells and the AI only: the constant is the core's, checked against the times players know in docs/content/flights.md).
+ * Yards a second of a flight: the core's taxi speed (`TAXI_FLIGHT_SPEED` 32.0f, the speed `TaxiMovementGenerator::Move` gives the spline of a taxi path; its Movement
+ * code is not in the checkout under local/cmangos, which holds the entities, the spells and the AI only: read in CMaNGOS's public source, docs/content/flights.md).
  */
 export const FLIGHT_SPEED = 32;
 /** creature_template.NpcFlags of a flight master (UNIT_NPC_FLAG_FLIGHTMASTER, 0x08 in Classic). */
