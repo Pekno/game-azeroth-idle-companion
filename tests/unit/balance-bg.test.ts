@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveMeasure } from '../../tools/balance/measures.ts';
 import { BLOCKS, collector, slug } from '../../tools/balance/blocks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { AV_BOSS_SEATS, avSeed, BG_SWAP_LEVELS, dungeonSeed, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
+import { AV_BOSS_SEATS, AV_GUILD_KINDS, avSeed, BG_SWAP_LEVELS, dungeonSeed, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
 import type { BgMatchRaw } from '../../tools/balance/lib.ts';
 import type { Raws } from '../../tools/balance/measures.ts';
 import { DEFAULTS } from '../../tools/balance/options.ts';
@@ -104,12 +104,20 @@ describe('the bg block', () => {
     const full = BLOCKS.find((b) => b.id === 'bg-full')!;
     for (const k of AV_BOSS_SEATS) for (const side of ['alliance', 'horde']) expect(full.needs(c)).toContain(`av:${cls}:1:${side}:seats${k}`);
     expect(HEAVY_BLOCKS).toContain('bg-full');
+    for (const k of AV_GUILD_KINDS) for (const side of ['alliance', 'horde']) {
+      expect(full.needs(c)).toContain(`av:${cls}:1:${side}:${k}`);
+      expect(light.needs(c)).not.toContain(`av:${cls}:1:${side}:${k}`);
+    }
     const raws: Raws = {};
     for (const id of full.needs(c)) raws[id] = [fake];
     const col = collector();
     full.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
     for (const k of AV_BOSS_SEATS) for (const side of ['alliance', 'horde']) for (const m of ['win', 'hordeWin', 'lengthMax', 'marshals', 'wipes', 'cpuPerSec', 'nightCpuS']) expect(keys).toContain(`bg.av.${side}.seats${k}.${m}`);
+    for (const k of AV_GUILD_KINDS) {
+      expect(keys).toContain(`bg.av.guild.${k}.renownH`);
+      for (const side of ['alliance', 'horde']) for (const m of ['win', 'lengthMin', 'renownH', 'renownPaid', 'guildIn', 'repH', 'marksH']) expect(keys).toContain(`bg.av.guild.${k}.${side}.${m}`);
+    }
   }, 120_000);
 
   it('plays Alterac Valley as the Horde with the seat limit set for the seed and put back', () => {
