@@ -439,9 +439,14 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         if (e.type === 'bgStart') bgPrepSaid = 2;
         // A night's next match: the last one's score board goes.
         if (e.type === 'bgStart' && e.night !== undefined) hideBgScore();
-        if (e.type === 'bgStart') openBgMap(app);
+        if (e.type === 'bgStart') {
+          // The match's name over the minimap, as a dungeon's (the zone's comes back with the end).
+          if (game.match) $('loc').textContent = game.match.def.name;
+          openBgMap(app);
+        }
         if (e.type === 'bgEnd') {
           closeBgMap(app);
+          $('loc').textContent = game.zoneDef().name;
           if (e.quit) hideBgScore();
           else showBgScore(app, e.view, true);
         }
