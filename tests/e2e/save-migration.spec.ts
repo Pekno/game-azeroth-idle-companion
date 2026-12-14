@@ -115,8 +115,14 @@ test('migrates a prototype v2 save', async ({ page }) => {
     g.dispatch({ type: 'hearth' });
   });
   const town = page.locator('#wTown');
-  await expect(town).toBeVisible({ timeout: 60_000 });
-  await setSpeed(page, 1);
+  // The window shuts by itself after 8 s of game time without an action (1 s of real time at ×8, which a polled « toBeVisible » can miss): slow the game down the frame it opens.
+  await page.waitForFunction(() => {
+    const ga = (window as any).__ga;
+    if (!ga.game.zone.shop) return false;
+    ga.setSpeed(1);
+    return true;
+  }, undefined, { polling: 'raf', timeout: 60_000 });
+  await expect(town).toBeVisible();
   // The spells to learn first: the hero forgets the second rank of a line (the night's lesson went unpaid), the tab says so.
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
