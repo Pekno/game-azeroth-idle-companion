@@ -9,9 +9,13 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
   // Roll on every item until the summary shows.
   const summary = page.locator('#veil .prop');
   let rolled = 0;
+  // The run goes by at a fast clock, slowed to ×8 while a roll waits for its click. The switch runs in the page, every 20 ms: a roll
+  // lasts 15 s of game time (0.4 s at ×40), and one that came and went between two of the test's polls was never rolled on (rolled 0).
+  await page.evaluate(() => {
+    const w = window as any;
+    w.__rollClock = setInterval(() => w.__ga.setSpeed(w.__ga.game.rolls.some((x: any) => !x.done) ? 8 : 40), 20);
+  });
   await expect(async () => {
-    // The run goes by at a fast clock, slowed to ×8 while a roll waits for its click.
-    await page.evaluate(() => { const w = window as any; w.__ga.setSpeed(w.__ga.game.rolls.some((x: any) => !x.done) ? 8 : 40); });
     const btn = page.locator('#rolls [data-c="greed"]').first();
     if (await btn.isVisible()) {
       if (!rolled) {
@@ -26,6 +30,7 @@ export async function rollsAndPartners(ctx: Ctx): Promise<void> {
     await expect(summary).toContainText(/Donjon terminé|exclu|renoncé/, { timeout: 500 });
     // (A run with wipes takes its time, even at this clock: the seed's group decides.)
   }).toPass({ timeout: 540_000, intervals: [200] });
+  await page.evaluate(() => clearInterval((window as any).__rollClock));
   expect(rolled).toBeGreaterThan(0);
   // The battleground scoreboard's frame: the title on its bar, the run on the band, the rest on the black.
   await expect(summary).toHaveClass(/\bsframed\b/);
