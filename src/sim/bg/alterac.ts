@@ -34,13 +34,15 @@ interface Spec {
 }
 
 /**
- * The road, from the Alliance's keep to the Horde's, in the order of the map's yards (west to east): the 13 places, each at most one graveyard.
+ * The road, from the Alliance's keep to the Horde's, the 13 places, each at most one graveyard.
+ * Each end runs keep, towers, graveyard, then the next bunker, the order walked out of a keep; at the Alliance's end it follows the yards from Icewing Bunker
+ * (the graveyard at 473 yards, Dun Baldar North at 519; #399).
  * A place with two sources is at the first of: its general, its captain, its first tower, its first graveyard.
  */
 export const ROAD: readonly Spec[] = [
   { id: 'av:keep:alliance', towers: [], graveyards: [751], general: 'alliance' },
-  { id: 'av:gy:689', towers: [], graveyards: [689] },
   { id: 'av:tower:8', towers: [8, 7], graveyards: [] },
+  { id: 'av:gy:689', towers: [], graveyards: [689] },
   { id: 'av:tower:9', towers: [9], graveyards: [] },
   { id: 'av:captain:alliance', towers: [], graveyards: [], captain: 'alliance' },
   { id: 'av:tower:10', towers: [10], graveyards: [729] },

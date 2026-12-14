@@ -62,10 +62,41 @@ describe('the map', () => {
     expect(alterac.route!(match, ids[0]!, ids[12]!)).toEqual(ids.slice(1));
     expect(alterac.route!(match, ids[12]!, ids[0]!)).toEqual(ids.slice(0, 12).reverse());
     expect(alterac.route!(match, ids[3]!, ids[3]!)).toEqual([ids[3]]);
-    expect(alterac.route!(match, 'start:alliance', ids[3]!)).toEqual(ids.slice(1, 4));
+    expect(alterac.route!(match, 'start:alliance', 'av:tower:9')).toEqual(['av:gy:689', 'av:tower:9']);
     expect(alterac.route!(match, 'start:horde', ids[9]!)).toEqual([ids[9]]);
     expect(alterac.route!(match, 'start:horde', ids[12]!)).toEqual(ids.slice(9).concat());
-    expect(alterac.route!(match, ids[2]!, 'start:alliance')).toEqual([ids[1], 'start:alliance']);
+    expect(alterac.route!(match, 'av:tower:8', 'start:alliance')).toEqual(['av:gy:689', 'start:alliance']);
+  });
+});
+
+describe("the road's ends (#399)", () => {
+  it('runs keep, towers, graveyard at each end', () => {
+    const ids = ROAD.map((s) => s.id);
+    expect(ids.slice(0, 3)).toEqual(['av:keep:alliance', 'av:tower:8', 'av:gy:689']);
+    expect(ids.slice(-3)).toEqual(['av:gy:690', 'av:tower:13', 'av:keep:horde']);
+    const ends = [ROAD.slice(0, 3), ROAD.slice(-3).reverse()];
+    for (const [keep, towers, gy] of ends) {
+      expect(keep!.general).toBeDefined();
+      expect(towers!.towers.length > 0 && towers!.graveyards.length === 0).toBe(true);
+      expect(gy!.graveyards.length > 0 && gy!.towers.length === 0).toBe(true);
+    }
+  });
+
+  it('keeps Icewing Bunker nearer the graveyard than Dun Baldar North, as the yards say', () => {
+    const { match } = make();
+    const at = (id: string) => match.places.find((p) => p.id === id)!.at;
+    const d = (a: readonly [number, number], b: readonly [number, number]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    expect(Math.abs(d(at('av:tower:9'), at('av:gy:689')) - 473)).toBeLessThan(1);
+    expect(Math.abs(d(at('av:tower:9'), at('av:tower:8')) - 519)).toBeLessThan(1);
+  });
+
+  it("joins the dump's starts at their nearest place", () => {
+    const { match } = make();
+    expect(alterac.route!(match, 'start:alliance', 'av:keep:alliance')[0]).toBe('av:gy:689');
+    expect(alterac.route!(match, 'start:horde', 'av:keep:horde')[0]).toBe('av:tower:12');
+    const at = (id: string) => match.places.find((p) => p.id === id)!.at;
+    expect(Math.hypot(at('start:alliance')[0] - 873, at('start:alliance')[1] + 491)).toBeLessThan(1);
+    expect(Math.hypot(at('start:horde')[0] + 818, at('start:horde')[1] + 619)).toBeLessThan(1);
   });
 });
 
