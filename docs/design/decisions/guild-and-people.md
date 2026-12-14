@@ -4,6 +4,8 @@ Part of the design docs (docs/design.md).
 
 ## Decided
 
+- **Renommée keeps its fractions (14 Dec 2026, #384, the owner's delegation).** A gain is no longer rounded, and never lifted to 1: the guild's total is kept to the hundredth (not the tenth: a 2.25 would drift, a kind factor gives 1.125), the player reads the whole part (`renownPoints`), a gain that does not move it prints no line. Arathi Basin (15 × 0.15) so pays more than Warsong Gulch (10 × 0.15) over time. A raid of 40 guild members still pays double the old flat pay (kept; read on the cut's raid block).
+
 - The guild is built from encounters, in dungeons and in the zone, through group invitations for XP.
   Zone XP is reduced but the pace rises: a DPS is faster, a healer lasts longer without going back to the inn, a tank pulls two monsters and opens the elite quests.
   Monster XP is shared, quest XP is not; a partner stays 3 to 5 quests and can then be invited.
