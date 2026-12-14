@@ -5,6 +5,7 @@ import type { Game } from '../../src/sim/game.ts';
 import { admissionMastery, changeRenown, renownEvent, guildKind, guildLean, missingRoles, refreshApplicants, renownFactor, renownPay, renownRank, renownRefusal } from '../../src/sim/guild.ts';
 import { hashTags, masteryOf, pvpMasteryOf } from '../../src/sim/mastery.ts';
 import { renownCard } from '../../src/ui/profile.ts';
+import { guildRenownHead } from '../../src/ui/guild.ts';
 import type { ContactSave, GuildMember } from '../../src/sim/types.ts';
 
 /* The guild's lean (0 all JcE, 1 all JcJ), its word and the pay factors it gives the Renommée. */
@@ -285,5 +286,16 @@ describe('the guild card', () => {
     expect(html).toContain('hybride');
     expect(html).toContain('+2,5 par guildé présent dans un donjon');
     expect(html).not.toMatch(/\d %/);
+  });
+  it('shows whole points only, never a fraction or a rounded-up count', () => {
+    const g = guildOf('pve', 'pve');
+    g.player.guild.renown = 99.75;
+    for (const raw of [renownCard(g), guildRenownHead(g)]) {
+      const html = raw.replace(/ style="[^"]*"/g, '');
+      expect(html).toContain('99 / 100');
+      expect(html).not.toContain('99.75');
+      expect(html).not.toContain('99,75');
+      expect(html).not.toContain('100 / ');
+    }
   });
 });
