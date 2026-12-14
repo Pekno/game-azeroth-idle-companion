@@ -3,6 +3,16 @@ import { watchErrors, boot, inZone, closeOpen, SHOTS, setSpeed, onStage } from '
 
 test('migrates a prototype v2 save', async ({ page }) => {
   const errors = watchErrors(page);
+  // The prototype's level-21 druid starts over their zone's band: automatic travel (on by default) would send them away at once, and this test is about the migrated save.
+  // Turned off the moment the debug hook is set, before the first frame: set after boot, a trip could already have started (the Town then never opens).
+  await page.addInitScript(() => {
+    let hook: any;
+    Object.defineProperty(window, '__ga', {
+      configurable: true,
+      get: () => hook,
+      set: (v) => { if (v?.game) v.game.settings.autoTravel = false; hook = v; },
+    });
+  });
   await boot(page, {
     'groupe-aleatoire-v2': {
         lvl: 21,
@@ -20,8 +30,6 @@ test('migrates a prototype v2 save', async ({ page }) => {
         bag: [{ n: 'Lanière usée', q: 'gray', k: 'ring', pr: 300, use: [], slot: '|', st: [], lv: 0 }],
     },
   });
-  // The prototype's level-21 druid starts over their zone's band: automatic travel (on by default) would send them away at once, and this test is about the migrated save.
-  await page.waitForFunction(() => { const ga = (window as any).__ga; if (!ga?.game) return false; ga.game.settings.autoTravel = false; return true; });
   // An existing save never sees the creation screen: the prototype's druid gets the default hero (a night elf).
   await inZone(page);
   await expect(page.locator('#create')).toHaveCount(0);
@@ -107,6 +115,8 @@ test('migrates a prototype v2 save', async ({ page }) => {
   // The class trainer, at the Town (the hearthstone brings the group in): a druid has three specs, the current one
   // marked; « Changer » takes the ladder's first gold and says so in the chat.
   await setSpeed(page, 8);
+  // No trip is under way (`zone.travel`): automatic travel was off from the first frame, so a trip that did start fails here, clearly.
+  expect(await page.evaluate(() => (window as any).__ga.game.zone.travel), 'a trip is under way before the hearthstone').toBeNull();
   await page.evaluate(() => {
     const g = (window as any).__ga.game;
     g.player.gold = 100000;
