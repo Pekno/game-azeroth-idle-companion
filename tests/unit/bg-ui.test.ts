@@ -549,18 +549,18 @@ describe('Alterac Valley’s texts', () => {
     const { match } = make();
     const v = view(match);
     expect(bgScoreLines(v).lines.map((l) => l.text)).toEqual([
-      'Tours : 4/4 · Capitaine : en vie · Général : 4 maréchaux',
-      'Tours : 4/4 · Capitaine : en vie · Général : 4 maîtres de guerre',
+      'Tours 4/4 · Capit. en vie · Gén. 4 maréchaux',
+      'Tours 4/4 · Capit. en vie · Gén. 4 maîtres',
     ]);
     for (const n of match.npcs) if (n.side === 'horde' && n.kind === 'marshal') n.dead = true;
     match.npcs.find((n) => n.kind === 'marshal' && n.side === 'horde')!.dead = false;
     match.npcs.find((n) => n.kind === 'captain' && n.side === 'alliance')!.dead = true;
     match.av!.destroyed['tower:8'] = true;
     const t = bgScoreLines(view(match)).lines.map((l) => l.text);
-    expect(t[0]).toBe('Tours : 3/4 · Capitaine : mort · Général : 4 maréchaux');
-    expect(t[1]).toBe('Tours : 4/4 · Capitaine : en vie · Général : 1 maître de guerre');
+    expect(t[0]).toBe('Tours 3/4 · Capit. mort · Gén. 4 maréchaux');
+    expect(t[1]).toBe('Tours 4/4 · Capit. en vie · Gén. 1 maître');
     match.npcs.find((n) => n.kind === 'general' && n.side === 'horde')!.dead = true;
-    expect(bgScoreLines(view(match)).lines[1]!.text).toContain('Général : mort');
+    expect(bgScoreLines(view(match)).lines[1]!.text).toContain('Gén. mort');
   });
 
   it('says « Match long » past av.longMs, and never before the gates, nor once won', () => {

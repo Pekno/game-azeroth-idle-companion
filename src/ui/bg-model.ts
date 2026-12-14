@@ -225,7 +225,7 @@ export function bgScoreLines(view: MatchView): { lines: BgScoreLine[]; prep: str
     const lines = (['alliance', 'horde'] as const).map((side): BgScoreLine => {
       const s = av.sides[side];
       const total = av.places.reduce((n, p) => n + p.objectives.filter((o) => o.kind === 'tower' && o.holder === side).length, 0);
-      return { side, text: `Tours : ${s.towers}/${total} · Capitaine : ${s.captain ? 'en vie' : 'mort'} · Général : ${s.general ? marshalsText(side, s.marshals) : 'mort'}` };
+      return { side, text: `Tours ${s.towers}/${total} · Capit. ${s.captain ? 'en vie' : 'mort'} · Gén. ${s.general ? (side === 'alliance' ? marshalsText(side, s.marshals) : `${s.marshals} maître${s.marshals > 1 ? 's' : ''}`) : 'mort'}` };
     });
     const long = view.open && !view.winner && view.time >= CONFIG.bg.av.longMs ? "Match long : seule la mort d'un général y met fin" : null;
     return { lines, prep: view.open ? null : `Ouverture des portes dans ${fmtT(view.prepLeft)}`, long };
