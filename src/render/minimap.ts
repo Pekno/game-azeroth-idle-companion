@@ -1,6 +1,7 @@
 import { art, uiCanvas, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import type { Game } from '../sim/game.ts';
+import { matchView } from '../sim/bg/engine.ts';
 import { heroGhost } from '../sim/zone.ts';
 import { dungeonMapImage } from '../assets/dungeon-maps.ts';
 import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
@@ -253,7 +254,7 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
  * The zone's map picture scrolling under the hero's arrow, which stays in the middle as in WoW: the hero's real place on the picture (`heroPlace`: the line of
  * the walk under way, the ghost's run, the way home, the hearthstone's jump), the arrow turned the way it walks, the zone's marks over the picture.
  */
-function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number): void {
+function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number, at: readonly [number, number] | null = null): void {
   // `pic` is the client's own map, `k` times the picture's pixels: the window is 56 picture pixels, drawn at the canvas's density.
   const aw = pic.naturalWidth / k;
   const ah = pic.naturalHeight / k;
@@ -270,6 +271,8 @@ function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number): vo
       facing = Number.isNaN(t) ? facing : easeHeading(facing, t);
     }
   }
+  // A battleground: the match's own map, the hero where the match has him (a fraction of the picture), no zone marks.
+  if (at) [x, y] = [at[0] * aw, at[1] * ah];
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
   const [sx, sy, side] = zoneWindow(x, y, k);
@@ -280,6 +283,13 @@ function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number): vo
   if (place && ex) drawQuestMarks(c, game, ex.box, [x, y], aw, ah, k);
 }
 
+/** In a battleground, the match's own map (the picture its map window draws) and the hero's place on it, as fractions of the picture; else null. */
+export function battlegroundMap(game: Game): { id: string; at: [number, number] } | null {
+  if (game.mode !== 'bg' || !game.match) return null;
+  const me = matchView(game.match).players.find((p) => p.me);
+  return { id: `zoneMap:${game.match.def.area}`, at: me ? [me.pos[0], me.pos[1]] : [0.5, 0.5] };
+}
+
 /** How much of the floor the minimap shows round the party, in layout units (the picture is scaled down to the 56 px). */
 export const MINIMAP_SPAN = 64;
 
@@ -288,7 +298,8 @@ export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null): void {
   const r = game.run;
   const dungeon = game.mode === 'dungeon' && !!r && !!fog;
   // The canvas is MINIMAP_PX either way (the zone's picture sets its own density, 3 in the client's maps), smoothed, shown in 112 px.
-  const id = game.zoneDef().map!;
+  const bg = battlegroundMap(game);
+  const id = bg ? bg.id : game.zoneDef().map!;
   const pic = dungeon ? null : zoneMapNative(id);
   const k = minimapDensity(pic ? pic.naturalWidth : null, art(id).width);
   if (c.canvas.width !== 56 * k) c.canvas.width = c.canvas.height = 56 * k;
@@ -311,6 +322,6 @@ export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null): void {
     return;
   }
   // Every zone has its map picture (the asset tests check it); the first frames of a zone, while it loads, stay empty.
-  if (pic) drawZoneMap(c, game, pic, k);
+  if (pic) drawZoneMap(c, game, pic, k, bg ? bg.at : null);
   else last = null;
 }

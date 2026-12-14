@@ -3,13 +3,15 @@ import { BG_AV_BOX, bgAvModel, locName, npcShort, bgNightLine, BG_MAP_BOX, BG_MA
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { game } from './helpers/content.ts';
+import { game, CLIENT } from './helpers/content.ts';
+import { initAssets } from '../../src/assets/index.ts';
 import { placesOf } from '../../src/sim/bg/map.ts';
 import { matchView } from '../../src/sim/bg/engine.ts';
 import type { MatchView, Match } from '../../src/sim/bg/types.ts';
 import { alterac } from '../../src/sim/bg/alterac.ts';
 import { createMatch } from '../../src/sim/bg/engine.ts';
 import { rollTeams } from '../../src/sim/bg/roster.ts';
+import { initZoneMaps } from '../../src/assets/zone-maps.ts';
 import { Rng } from '../../src/sim/rng.ts';
 import type { Game } from '../../src/sim/game.ts';
 
@@ -737,5 +739,65 @@ describe('the name over the minimap', () => {
     expect(locName(g)).toBe('Alterac Valley');
     g.match = null;
     expect(locName(g)).toBe(zone);
+  });
+});
+
+describe('the minimap in a battleground', () => {
+  it('draws the battleground’s own map with the hero at his place, the zone’s map with no match', async () => {
+    const { battlegroundMap } = await import('../../src/render/minimap.ts');
+    const g = game(1, { level: 60 });
+    expect(battlegroundMap(g)).toBeNull();
+    const def = g.content.pvp!.battlegrounds.find((b) => b.id === 'bg:1')!;
+    g.match = createMatch(g, def, alterac, 1, rollTeams(g, new Rng(1), def));
+    g.mode = 'bg';
+    const me = matchView(g.match).players.find((p) => p.me)!;
+    expect(battlegroundMap(g)).toEqual({ id: `zoneMap:${def.area}`, at: [me.pos[0], me.pos[1]] });
+    g.mode = 'zone';
+    expect(battlegroundMap(g)).toBeNull();
+  });
+
+  it('draws the match’s picture with its window centred on the hero’s fraction of it', async () => {
+    const { drawMinimap, zoneWindow } = await import('../../src/render/minimap.ts');
+    const g = game(1, { level: 60 });
+    const def = g.content.pvp!.battlegrounds.find((b) => b.id === 'bg:1')!;
+    g.match = createMatch(g, def, alterac, 1, rollTeams(g, new Rng(1), def));
+    g.mode = 'bg';
+    const me = matchView(g.match).players.find((p) => p.me)!;
+    const made: { src: string; naturalWidth: number; naturalHeight: number; onload?: () => void; onerror?: () => void }[] = [];
+    class FakeImage {
+      naturalWidth = 900;
+      naturalHeight = 600;
+      complete = true;
+      onload?: () => void;
+      onerror?: () => void;
+      private s = '';
+      get src(): string { return this.s; }
+      set src(v: string) { this.s = v; made.push(this as never); }
+    }
+    (globalThis as { Image?: unknown }).Image = FakeImage;
+    const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, drawImage() {} }), toDataURL: () => 'data:' });
+    (globalThis as { document?: unknown }).document = { createElement: fakeCanvas };
+    initAssets(CLIENT);
+    initZoneMaps({ [`${def.area}.png`]: 'maps/bg.png' });
+    const calls: unknown[][] = [];
+    const ctx = {
+      canvas: { width: 168, height: 168, classList: { add() {} } },
+      clearRect() {}, fillRect() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, setTransform() {},
+      drawImage: (...a: unknown[]) => { calls.push(a); },
+    };
+    try {
+      // The arrow's twin is the atlas's (not loaded here): the map is drawn before it, which is what this checks.
+      try { drawMinimap(ctx as never, g, null); } catch (e) { if (!/ui:minimapArrow/.test(String(e))) throw e; }
+      expect(made.length).toBeGreaterThan(0);
+      const drawn = calls.find((a) => a.length === 9);
+      expect(drawn).toBeDefined();
+      expect(drawn![0]).toBe(made[0]);
+      const k = 3;
+      const [sx, sy, side] = zoneWindow(me.pos[0] * (900 / k), me.pos[1] * (600 / k), k);
+      expect(drawn!.slice(1, 4)).toEqual([sx, sy, side]);
+    } finally {
+      delete (globalThis as { Image?: unknown }).Image;
+      delete (globalThis as { document?: unknown }).document;
+    }
   });
 });
