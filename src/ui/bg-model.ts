@@ -27,6 +27,9 @@ export interface BgRow {
   sub: string;
 }
 
+/** The name over the minimap: the match's while one is on, the zone's otherwise (a dungeon's own is set by the app). */
+export const locName = (g: Game): string => g.match ? g.match.def.name : g.zoneDef().name;
+
 const minutes = (ms: number): number => Math.round(ms / 60_000);
 
 /** « 1 à 5 min »: the queue's wait, from the config. */

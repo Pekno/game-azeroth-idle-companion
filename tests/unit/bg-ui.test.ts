@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BG_AV_BOX, bgAvModel, npcShort, bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
+import { BG_AV_BOX, bgAvModel, locName, npcShort, bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -724,5 +724,18 @@ describe('Alterac Valley’s texts', () => {
       expect(m.order).toMatchObject({ place: 'av:tower:9', attack: false });
       expect(m.orderLine).toMatch(/^Ordre : défendre /);
     });
+  });
+});
+
+describe('the name over the minimap', () => {
+  it('is the battleground’s during a match, the zone’s with none', () => {
+    const g = game(1, { level: 60 });
+    const zone = g.zoneDef().name;
+    expect(locName(g)).toBe(zone);
+    const def = g.content.pvp!.battlegrounds.find((b) => b.id === 'bg:1')!;
+    g.match = createMatch(g, def, alterac, 1, rollTeams(g, new Rng(1), def));
+    expect(locName(g)).toBe('Alterac Valley');
+    g.match = null;
+    expect(locName(g)).toBe(zone);
   });
 });
