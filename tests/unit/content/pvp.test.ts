@@ -80,8 +80,8 @@ describe('the PvP of the world (needs the import)', () => {
     expect([f['faction:729'].vendor, f['faction:729'].sellers]).toEqual([13218, [13218, 13219]]);
     expect([f['faction:509'].sellers, f['faction:510'].sellers]).toEqual([undefined, undefined]);
     const byRank = (id: string): Record<number, number> => f[id].goods.reduce<Record<number, number>>((m, g) => ((m[g.rank] = (m[g.rank] ?? 0) + 1), m), {});
-    expect(byRank('faction:729')).toEqual({ 4: 1, 5: 8, 6: 4, 7: 1 });
-    // Stormpike's also hold the 15 goods the dump lets both sides' officers sell but names Stormpike's standing for.
+    expect(byRank('faction:729')).toEqual({ 4: 1, 5: 10, 6: 6, 7: 12 });
+    // Both hold the 15 goods the dump lets both sides' officers sell but names Stormpike's standing for (issue #383): the Frostwolf's at the same rank and price.
     expect(byRank('faction:730')).toEqual({ 4: 1, 5: 10, 6: 6, 7: 12 });
     expect([f['faction:509'].side, f['faction:509'].battleground]).toEqual(['alliance', 'bg:3']);
     expect([f['faction:510'].side, f['faction:510'].battleground]).toEqual(['horde', 'bg:3']);

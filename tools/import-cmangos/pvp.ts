@@ -458,12 +458,21 @@ export function buildPvp(i: PvpInput): PvpResult {
       const otherSide: string[] = [];
       const alsoOther: string[] = [];
       const own = new Map<number, number[]>();
+      const shared: string[] = [];
+      const partner = pinned ? (side === 'alliance' ? pinned.horde : pinned.alliance) : 0;
       for (const [e, row] of itemRows) {
-        if (it.num(row, 'RequiredReputationFaction') !== f) continue;
-        // Only the officers of the faction's own side sell it: Alterac Valley's shared goods (tomes, rings…) ask Stormpike's standing and the Frostwolf officers sell them too.
+        const asks = it.num(row, 'RequiredReputationFaction');
+        // Only the officers of the faction's own side sell it. Alterac Valley's shared goods (tomes, rings…) ask Stormpike's standing in the dump and the
+        // Frostwolf officers sell them too: a good the pinned pair's other faction names and this side's officers sell is this side's good, at the same rank
+        // (the owner, 2026-12-14, issue #383: a gap of the dump, an item row holding one faction).
+        if (asks !== f && (!asks || asks !== partner)) continue;
         const sellers = (soldBy.get(e) ?? []).filter((s) => vendors[vendor(s)].side === side);
+        if (asks !== f) {
+          if (!sellers.length) continue;
+          shared.push(nameOf(e));
+        }
         own.set(e, sellers);
-        if (sellers.length && (soldBy.get(e) ?? []).length > sellers.length) alsoOther.push(nameOf(e));
+        if (asks === f && sellers.length && (soldBy.get(e) ?? []).length > sellers.length) alsoOther.push(nameOf(e));
         if (!sellers.length) {
           (soldBy.get(e)?.length ? otherSide : unsold).push(nameOf(e));
           continue;
@@ -479,6 +488,7 @@ export function buildPvp(i: PvpInput): PvpResult {
       // Several sellers (Alterac Valley's: one inside the battleground, one outside it) each sell every good: `vendor` is the lowest entry, `sellers` all of them.
       const sellers = [...sellersOf].sort((a, b) => a - b);
       left(`faction ${f} (${name}) goods only the other side's supply officers sell`, otherSide);
+      left(`faction ${f} (${name}) goods that ask the other faction's standing and its own supply officers sell (kept: sold at ${name}'s standing)`, shared);
       left(`faction ${f} (${name}) goods the other side's supply officers sell too (kept for this side's, the item asks only ${name}'s standing)`, alsoOther);
       for (const [e, by] of own) if (by.length && by.length !== sellers.length) throw new Error(`pvp: ${nameOf(e)} (faction ${f}'s good) is sold by ${by.join(', ')}, not by every seller of the faction (${sellers.join(', ')})`);
       const [seller] = sellers;

@@ -173,6 +173,6 @@ Every NPC fight is a real fight, wherever it is on the map (the owner: « All re
 - `av.crowd` (10) and `av.rushMarshals` (2) are invented stall rules (the pick order of the spec stalls for ever without a crowd limit: pinned by `alterac.test.ts`); `av.hold` (2) and `av.longMs` (30 min) are invented.
 - Killed guards and marshals stay dead (a tower saved gets its guards back, whole); a captain or a general dead stays dead.
 - No bound on the match's length.
-- The Horde's seller has fewer goods than the Alliance's: the dump gives 15 shared goods to Stormpike's standing only (the rewards read `pvp.factions` as they are).
+- Both sides' sellers have 29 goods: the 15 shared goods the dump gives to Stormpike's standing only are the Frostwolf's too since issue #383 (the importer's rule, `docs/content/content-zones-quests.md`; the rewards read `pvp.factions` as they are).
 
 Tests: `tests/unit/bg/alterac.test.ts` (the road, the assault and the save, the picks one by one, the stall test, the pay, whole matches through the pilot and their replay), `npcs.test.ts`, `queue`, `night`, `roster` and `config` extended; the block `bg` measures its rows (`docs/commands/balance.md`).
