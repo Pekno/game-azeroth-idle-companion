@@ -91,7 +91,7 @@ describe('the pay', () => {
     pvp.player.pvpMastery = 90;
     expect(renownPay(pvp, R.raidClearPer * 20, 'pve')).toBe(20);
     expect(renownPay(pvp, R.raidBossPer * 20, 'pve')).toBe(4);
-    expect(renownPay(pvp, R.bgWinPer * 20, 'pvp')).toBe(10);
+    expect(renownPay(pvp, R.bgWinPer * 20, 'pvp')).toBe(3);
   });
   it('pays the same count of members the same in a dungeon and a battleground at an even guild (factor 1), by the same rate', () => {
     const even = guildOf('pvp');
@@ -276,7 +276,7 @@ describe('the guild card', () => {
   it('reads the orientation and the pay of an all-JcE guild', () => {
     const html = renownCard(guildOf('pve', 'pve'));
     expect(html).toContain('Orientation : <b>JcE</b>');
-    expect(html).toContain('+0,25 par guildé présent dans une bataille');
+    expect(html).toContain('+0,08 par guildé présent dans une bataille');
     expect(html).not.toMatch(/\d %/);
   });
   it('reads « hybride » and the full dungeon pay of an even guild', () => {
