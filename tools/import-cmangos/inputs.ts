@@ -68,6 +68,9 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     if (!existsSync(path)) throw new Error(`${path} is missing: export the client's ${name.replace(/\.csv$/, '')} table with wow.export.`);
     return readTable(readFileSync(path, 'utf8').replace(/^﻿/, ''));
   };
+  // The client's terrain tiles (`npm run walk-grids -- export`): the area a spawn point stands in, to check the `positions.strays` entries (places.ts).
+  const terrainRoot = join(root, 'terrain');
+  if (!existsSync(join(terrainRoot, 'kalimdor')) || !existsSync(join(terrainRoot, 'azeroth'))) throw new Error(`${terrainRoot} has no azeroth and kalimdor tiles: npm run walk-grids -- export`);
   // The instances' real floors: what `npm run dungeon-maps -- export` wrote (a missing file stops the import).
   const mapsPath = join(root, 'dungeon-maps', 'maps.json');
   if (!existsSync(mapsPath)) throw new Error(`${mapsPath} is missing: npm run dungeon-maps -- export`);
@@ -113,7 +116,7 @@ export async function prepareImport(o: ImportPaths, onRead?: (seconds: number) =
     // The battlegrounds' names, maps and picture boxes (pvp.ts).
     pvp: { factions: csv('FactionTemplate.csv'), battlemasters: csv('BattlemasterList.csv'), battlemasterMaps: csv('BattlemasterListXMap.csv'), uiMapAssignments: csv('UiMapAssignment.csv') },
     // Where things are (places.ts): the zones' picture boxes and the area triggers' positions.
-    places: { uiMapAssignments: csv('UiMapAssignment.csv'), areaTriggers: csv('AreaTrigger.csv') },
+    places: { uiMapAssignments: csv('UiMapAssignment.csv'), areaTriggers: csv('AreaTrigger.csv'), areas: csv('AreaTable.csv'), terrain: terrainRoot },
     // The transports' paths (transports.ts).
     transportPaths: csv('TaxiPathNode.csv'),
     // The flight lines (flights.ts).

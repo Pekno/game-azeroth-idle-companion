@@ -149,7 +149,7 @@ describe('the quests\' positions', () => {
 
   it('counts the zones\' landmarks and nodes', () => {
     const total = (k: 'inns' | 'flights' | 'vendors') => zones.reduce((s, z) => s + z.places![k].length, 0);
-    expect([total('inns'), total('flights'), total('vendors')]).toEqual([54, 61, 244]);
+    expect([total('inns'), total('flights'), total('vendors')]).toEqual([53, 61, 244]);
     const nodes = zones.flatMap((z) => z.nodes);
     expect(nodes).toHaveLength(344);
     expect(nodes.filter((n) => n.at).length).toBe(340);
@@ -185,8 +185,8 @@ describe('the quests\' positions', () => {
         for (let i = 1; i < m.at.length; i++) expect(m.at[i][3]).toBeLessThanOrEqual(m.at[i - 1][3]);
       }
     }
-    // 2,589 of the 2,617 monsters have spawn points inside their zone's box (the others are the importer's label against the box: quest-places-missing.txt lists them).
-    expect(placed).toBe(2589);
+    // 2,586 of the 2,617 monsters have spawn points inside their zone's box (the others are the importer's label against the box: quest-places-missing.txt lists them).
+    expect(placed).toBe(2586);
   });
 
   it('takes a giver in a neighbouring zone where he really stands, with that zone\'s id', () => {
