@@ -1,4 +1,5 @@
 import { CONFIG } from '../../sim/config.ts';
+import { renownStep } from '../../sim/guild.ts';
 import type { ContactSave, FormerSave, Gear, MemberSave, Role, Trait } from '../../sim/types.ts';
 import { KEPT_TRAITS, LOOT_RULES, ROLES, DOLL_SLOTS, TRAITS } from '../../sim/types.ts';
 import type { SaveV4 } from '../schema.ts';
@@ -158,7 +159,7 @@ export const sanitizeGuild = ({ d, g, unique, founded, tier, places, content }: 
   return {
   guild: {
     name: str(g.name, d.guild.name).slice(0, 24), founded, tier, places, members: unique, lootRule: oneOf(g.lootRule, LOOT_RULES, d.guild.lootRule ?? 'dkp'),
-    renown: Math.round(num(g.renown, 0, 0, CONFIG.guild.renown.max)),
+    renown: renownStep(num(g.renown, 0, 0, CONFIG.guild.renown.max)),
     contacts: contactsV4(g.contacts, CONFIG.guild.contacts.max, taken),
     applicants: contactsV4(g.applicants, CONFIG.guild.applicants.max, taken),
     applicantsIn: Math.round(num(g.applicantsIn, 0, 0, CONFIG.guild.applicants.everyMs)),
