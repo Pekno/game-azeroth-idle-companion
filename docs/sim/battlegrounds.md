@@ -147,6 +147,7 @@ A match can hold creatures on its map (`Match.npcs`, `BgNpc`: a guard, a captain
 
 - A fight begins at a place where living players of a side stand with living NPCs of the other, even with no enemy player.
 - Every living NPC of the place is seated on its side (`creatureUnit` at its top level, its life from `BgNpc.hp`), past `fight.max`; the players' seats count without them.
+- The scene reads the hero's own NPCs from `BgFight.npcs` (not `BgScene.npcs`, which keeps the enemy's alone), so the fingerprint is unchanged (#382).
 - A side facing a seated NPC seats up to `BgRules.seats(match, bf, side)` (absent: `fight.max`); the NPC's own side keeps `fight.max`.
 - No `fight.maxMs` break while an NPC of the fight is alive. A fall of an NPC sets `dead` for good and emits `bgNpcDead`; a fight's end writes the survivors' life back; an NPC with no enemy player at its place is whole again at the next step.
 - A walker stops at a place where living enemy NPCs stand, unless `BgRules.blocks(match, place, side)` says he may pass. The hero's scene lists the enemy NPC units (`BgScene.npcs`); the fingerprint reads the NPCs only when the match has some.
