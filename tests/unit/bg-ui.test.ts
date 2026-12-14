@@ -739,3 +739,18 @@ describe('the name over the minimap', () => {
     expect(locName(g)).toBe(zone);
   });
 });
+
+describe('the minimap in a battleground', () => {
+  it('draws the battleground’s own map with the hero at his place, the zone’s map with no match', async () => {
+    const { battlegroundMap } = await import('../../src/render/minimap.ts');
+    const g = game(1, { level: 60 });
+    expect(battlegroundMap(g)).toBeNull();
+    const def = g.content.pvp!.battlegrounds.find((b) => b.id === 'bg:1')!;
+    g.match = createMatch(g, def, alterac, 1, rollTeams(g, new Rng(1), def));
+    g.mode = 'bg';
+    const me = matchView(g.match).players.find((p) => p.me)!;
+    expect(battlegroundMap(g)).toEqual({ id: `zoneMap:${def.area}`, at: [me.pos[0], me.pos[1]] });
+    g.mode = 'zone';
+    expect(battlegroundMap(g)).toBeNull();
+  });
+});
