@@ -14,9 +14,12 @@ import type { BgFight, BgPlayer, Match } from './types.ts';
 
 const H = CONFIG.bg.honor;
 
-/** The hero's player when he is alive and seated in `bf`. */
+/**
+ * The hero's player when he is alive and seated in `bf`. His unit must be alive there too (a fight still being built has no combat yet): a fight he fell in keeps him in its seats, and once the
+ * graveyard wave raises him and he is seated in another fight (`state` is `fight` again), the old one is not his.
+ */
 export const heroSeated = (bf: BgFight): BgPlayer | undefined => {
-  for (const p of bf.seats.values()) if (p.me && p.state === 'fight') return p;
+  for (const [id, p] of bf.seats) if (p.me && p.state === 'fight' && (bf.combat?.units.get(id)?.alive ?? true)) return p;
   return undefined;
 };
 
