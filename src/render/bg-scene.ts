@@ -10,20 +10,20 @@ import { fightTotems, handOf } from './slots.ts';
 import { closed, shooter } from '../sim/combat/index.ts';
 import { barViewOf } from '../sim/bar-cells.ts';
 import { bgHero } from '../sim/bg/view.ts';
-import type { BgFight, BgScene } from '../sim/bg/types.ts';
+import type { BgFight, BgNpc, BgScene } from '../sim/bg/types.ts';
 import { meMate } from '../sim/members.ts';
 import { memberHidden } from '../sim/trainer.ts';
 import type { Mate } from '../sim/types.ts';
 import { actFrame, drawActor, enemyFormOf, fightSpec, formOf, guildPlate, HIDDEN_ALPHA, headTop, type Tint } from './actor.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
-import { frameByDistance } from './clock.ts';
+import { frameByDistance, frameByTime } from './clock.ts';
 import { Choreo, pvpMode, type FightIn, type Fighter } from './combat.ts';
-import { corpseAlpha, drawFoe, foeBox, foeDress, foeHeight, foePose, type FoeSpec } from './monsters.ts';
+import { corpseAlpha, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foeKey, foePose, type FoeSpec } from './monsters.ts';
 import { H, W, type Ctx2D } from './pixel.ts';
 import { foeSpots } from './road-pack.ts';
 import { monsterClip } from './sheet.ts';
 import { strideOf, ROAD_SPEED, STRIDE_PX } from './walk.ts';
-import { ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X } from './stage.ts';
+import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, ARENA_HOME, ARENA_PACK_X } from './stage.ts';
 import { drawPlanted } from './totem-fx.ts';
 import { enemyLurks, FORM_POSE, foeShadow, formDeadFrame, formFrame, formTop, frameOf, morphLook, nameOf, petFrame, petTop, pvpFoes, pvpSpecs, shadow, type PvpFight, type ZoneView } from './zone-scene.ts';
 
@@ -43,6 +43,8 @@ const FEET = [FLOOR, FLOOR - 4, FLOOR + 3, FLOOR - 2, FLOOR + 2];
 /** How far in front of its owner a pet stands, and its line (render/arena.ts). */
 const PET_AHEAD = 13;
 const PET_FEET = FLOOR + 6;
+/** The gap between the columns of the hero's own NPCs behind his party (px); they tighten past what ARENA_CROWD_X holds. */
+const ALLY_GAP = 22;
 /** The enemy players' reach in melee (px), as a zone's PvP fight has it. */
 const PVP_REACH = 15;
 /** The hero's slot when he is out of a fight: the arena's front one. */
@@ -58,7 +60,7 @@ const pvpOf = (fight: BgFight, scene: BgScene): PvpFight => {
 
 /**
  * The enemy NPCs of the hero's fight (the ones on the foes' side of the engine's fight, alive), in the order of the scene's units, with the
- * look each wears. They stand after the enemy players in the choreography's foes; an NPC of the hero's own side is not drawn in this build.
+ * look each wears. They stand after the enemy players in the choreography's foes; the hero's own side's NPCs are `bgNpcAllies`.
  */
 export function bgNpcFoes(game: Game, fight: BgFight, scene: BgScene): Array<{ id: string; spec: FoeSpec; name: string; kind: string }> {
   const foes = new Set(fight.combat.foes.map((u) => u.id));
@@ -66,6 +68,45 @@ export function bgNpcFoes(game: Game, fight: BgFight, scene: BgScene): Array<{ i
     const c = creatureOf(game.content, n.npc);
     return { id, spec: { display: c.display, look: pickLook(c, scene.pvp.length, k) }, name: n.name, kind: n.kind };
   });
+}
+
+const KIND_ORDER: Record<BgNpc['kind'], number> = { general: 0, captain: 1, marshal: 2, guard: 3 };
+
+/**
+ * Every NPC of the hero's own side seated in his fight (alive or dead, a fall is drawn where it stood): the general, the captain, the marshals,
+ * then the guards, each kind by id. The towers' guards are the bowmen, so they are the ranged ones.
+ */
+export function bgNpcAllies(game: Game, fight: BgFight): Array<{ id: string; npc: BgNpc; spec: FoeSpec; ranged: boolean }> {
+  const hero = game.match!.hero;
+  return [...fight.npcs]
+    .filter(([, n]) => n.side === hero)
+    .sort(([, a], [, b]) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map(([id, npc], k) => {
+      const c = creatureOf(game.content, npc.npc);
+      return { id, npc, spec: { display: c.display, look: pickLook(c, 0, k) }, ranged: npc.kind === 'guard' };
+    });
+}
+
+/**
+ * The places of the hero's own NPCs on the raid crowd's three back rows, in the order given: the melee ones fill the columns from the right
+ * (nearest the enemy), the bowmen the columns to their left, never sharing one. A column holds three, the front row first.
+ */
+export function allySpots(n: ReadonlyArray<{ ranged: boolean }>): Array<readonly [x: number, feet: number]> {
+  const [x0, x1] = ARENA_CROWD_X;
+  const melee = n.flatMap((a, i) => (a.ranged ? [] : [i]));
+  const far = n.flatMap((a, i) => (a.ranged ? [i] : []));
+  const meleeCols = Math.ceil(melee.length / 3);
+  const cols = meleeCols + Math.ceil(far.length / 3);
+  const gap = Math.min(ALLY_GAP, (x1 - x0) / Math.max(1, cols - 1));
+  const out: Array<readonly [number, number]> = new Array(n.length);
+  const put = (list: number[], col0: number) => list.forEach((i, k) => {
+    const row = k % 3;
+    const col = col0 + Math.floor(k / 3);
+    out[i] = [Math.round(x1 - col * gap - (row === 1 ? gap / 2 : 0)), ARENA_CROWD_FEET[2 - row]];
+  });
+  put(melee, 0);
+  put(far, meleeCols);
+  return out;
 }
 
 /** Each scene's first frame is read from the ring's end: the records before it were played by the scene it replaces. */
@@ -205,6 +246,49 @@ function drawNpcs(g: Ctx2D, game: Game, fight: BgFight, scene: BgScene, frame: N
   });
 }
 
+/** The pose of one of the hero's own NPCs: down, striking while it has a living target, or standing. */
+export function allyPose(alive: boolean, striking: boolean): 'attack' | 'idle' | 'dead' {
+  return !alive ? 'dead' : striking ? 'attack' : 'idle';
+}
+
+/** What the view remembers of an own-side NPC between frames (view state only): its last life, when it was last struck, when it fell. */
+const ALLY_VIEW = new WeakMap<BgNpc, { hp: number; hitAt: number; deadAt: number }>();
+
+/** The hero's own NPCs, behind his party on the raid crowd's back rows: they strike, flash when struck, fall and fade, with a life bar and no name. */
+function drawAllies(g: Ctx2D, game: Game, fight: BgFight, now: number, list: Array<{ feet: number; draw: () => void }>, plates: ZoneView['plates']): void {
+  const allies = bgNpcAllies(game, fight);
+  const spots = allySpots(allies);
+  allies.forEach(({ id, npc, spec }, k) => {
+    const u = fight.combat.units.get(id);
+    if (!u) return;
+    const [x, feet] = spots[k]!;
+    let v = ALLY_VIEW.get(npc);
+    if (!v) ALLY_VIEW.set(npc, (v = { hp: u.hp, hitAt: -1e9, deadAt: -1 }));
+    if (u.hp < v.hp) v.hitAt = now;
+    v.hp = u.hp;
+    if (!u.alive && v.deadAt < 0) v.deadAt = now;
+    const since = u.alive ? 0 : now - v.deadAt;
+    const alpha = u.alive ? 1 : corpseAlpha(since);
+    if (alpha <= 0) return;
+    const foe = u.target ? fight.combat.units.get(u.target) : undefined;
+    const pose = allyPose(u.alive, !!foe && foe.alive);
+    const fr = pose === 'attack' ? frameByTime(now, monsterClip(foeKey(spec), 'attack').ms) : pose === 'dead' ? foeDeadFrame(spec, since) : foeIdleFrame(spec, now);
+    const hitAt = v.hitAt;
+    const big = npc.kind === 'captain' || npc.kind === 'general';
+    list.push({
+      feet,
+      draw: () => {
+        if (!foeBox(spec)) return;
+        g.globalAlpha = alpha;
+        shadow(g, x, feet, foeShadow(spec));
+        const top = drawFoe(g, spec, pose, fr, x, feet, { tint: u.alive && now - hitAt < 120 ? 'white' : 'none', right: true })!;
+        g.globalAlpha = 1;
+        if (u.alive && alpha > 0.6) plates.push({ key: `ally:${id}`, name: '', col: '#5aff6a', kind: 'foe', x, y: Math.max(8, top), hp: u.hp / u.stats.hpMax, elite: big });
+      },
+    });
+  });
+}
+
 /** Draws the match's scene and fills `v.plates`, `v.impacts` and `v.presses` as the zone's and the arena's do. */
 export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.plates.length = 0;
@@ -289,6 +373,7 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     v.totems.sync(h.fight.combat, T.standing, T.spots, game.time, 0);
   }
   if (h.scene && h.fight && fin && frame) drawNpcs(g, game, h.fight, h.scene, frame, now, list, v.plates);
+  if (h.scene && h.fight && fin && frame) drawAllies(g, game, h.fight, now, list, v.plates);
   v.totems.step(game.time, 0);
   for (const p of v.totems.list) {
     const at = v.totems.place(p, 0, game.time);

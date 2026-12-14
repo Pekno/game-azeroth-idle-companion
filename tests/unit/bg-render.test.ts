@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, bgFightIn, bgNpcFoes } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, allyPose, allySpots, bgFightIn, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
+import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
 import { shownEnemy } from '../../src/render/zone-scene.ts';
+import type { BgFight, BgNpc } from '../../src/sim/bg/types.ts';
 import { Game } from '../../src/sim/game.ts';
 import { bgHero } from '../../src/sim/bg/view.ts';
 import { CONTENT, saveWith } from './helpers/content.ts';
@@ -116,4 +118,71 @@ describe('the enemy NPCs of the hero’s fight (Alterac Valley)', () => {
     }
     expect(seen).toBeGreaterThan(0);
   }, 300000);
+});
+
+describe('the hero’s own NPCs in his fight (Alterac Valley)', () => {
+  const start = (): Game => {
+    const g = new Game({ seed: 21, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: true });
+    g.dispatch({ type: 'bgQueue', bg: 'bg:1' });
+    for (let i = 0; i < 6 * 60 && g.mode !== 'bg'; i++) {
+      g.advance(1000);
+      g.dispatch({ type: 'bgAccept' });
+    }
+    return g;
+  };
+
+  it('poses an own NPC down, striking at a living target, or standing', () => {
+    expect(allyPose(false, true)).toBe('dead');
+    expect(allyPose(true, true)).toBe('attack');
+    expect(allyPose(true, false)).toBe('idle');
+  });
+
+  it('are listed general, captain, marshals, guards, the enemy left out and the dead kept', () => {
+    const g = start();
+    expect(g.mode).toBe('bg');
+    const hero = g.match!.hero;
+    const other = hero === 'alliance' ? 'horde' : 'alliance';
+    const key = Object.keys(CONTENT.creatures)[0];
+    const mk = (id: string, kind: BgNpc['kind'], side: BgNpc['side'], dead = false): [string, BgNpc] => [id, { id, npc: key, name: id, side, place: 'x', kind, hp: 100, dead }];
+    const npcs = new Map<string, BgNpc>([mk('g1', 'guard', hero), mk('m1', 'marshal', hero), mk('e1', 'general', other), mk('c1', 'captain', hero, true), mk('n1', 'general', hero)]);
+    const list = bgNpcAllies(g, { npcs } as unknown as BgFight);
+    expect(list.map((a) => a.id)).toEqual(['n1', 'c1', 'm1', 'g1']);
+    expect(list.map((a) => a.ranged)).toEqual([false, false, false, true]);
+  });
+
+  it('stand on the back rows, the melee ones nearer the enemy than the bowmen, at both widths', () => {
+    for (const w of [384, 504]) {
+      setViewWidth(w);
+      const spots = allySpots([...Array(4).fill({ ranged: false }), ...Array(4).fill({ ranged: true })]);
+      const melee = spots.slice(0, 4);
+      const far = spots.slice(4);
+      expect(Math.min(...melee.map((s) => s[0]))).toBeGreaterThan(Math.max(...far.map((s) => s[0])));
+      for (const [x, feet] of spots) {
+        expect(ARENA_CROWD_FEET).toContain(feet);
+        expect(feet).toBeLessThan(ARENA_FLOOR);
+        expect(x).toBeGreaterThanOrEqual(ARENA_CROWD_X[0]);
+        expect(x).toBeLessThanOrEqual(ARENA_CROWD_X[1]);
+      }
+    }
+    setViewWidth(384);
+  });
+
+  it('never seat more at a place than the three rows hold', () => {
+    const g = start();
+    const by = new Map<string, number>();
+    for (const n of g.match!.npcs) by.set(`${n.place}|${n.side}`, (by.get(`${n.place}|${n.side}`) ?? 0) + 1);
+    const most = Math.max(...by.values());
+    expect(most, `the most one place seats is ${most}`).toBeLessThanOrEqual(33);
+    for (const w of [384, 504]) {
+      setViewWidth(w);
+      const spots = allySpots(Array.from({ length: most }, (_, i) => ({ ranged: i % 2 === 0 })));
+      const seen = new Set(spots.map((s) => s.join(',')));
+      expect(seen.size).toBe(most);
+      for (const row of ARENA_CROWD_FEET) {
+        const xs = spots.filter((s) => s[1] === row).map((s) => s[0]).sort((a, b) => a - b);
+        for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(10);
+      }
+    }
+    setViewWidth(384);
+  }, 60000);
 });
