@@ -149,6 +149,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   expect(seen).toBe(true);
   await setSpeed(page, 1);
   await expect(page.locator('#target')).toBeVisible();
+  await expect(page.locator('#loc')).toHaveText('Arathi Basin');
   await shoot(page, '6-fight', async () => {
     await mapFits(page, true);
     expect(await clear(page, '#wBg', ['#target', '#party', '#buffs'])).toEqual([]);
@@ -177,6 +178,7 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   expect(await board.locator('.bsrow:not(.bshd)').count()).toBeGreaterThan(10);
   expect(await board.locator('.bsrow.me').count()).toBe(1);
   await expect(page.locator('#bgScore')).toBeHidden();
+  await expect(page.locator('#loc')).not.toHaveText('Arathi Basin');
   // (a modal veil: it lies over the HUD on purpose, and inside the screen.)
   await shoot(page, '7-board', async () => {
     const [b] = await screenBoxes(page, '#veil .bgsb');
@@ -465,6 +467,7 @@ test('Alterac Valley at level 60: the tall window in the preparation, a tower bu
     ga.game.touch('bg');
   });
   await expect(map.locator('.avsub .bmbar').first()).toBeVisible();
+  await expect(page.locator('#loc')).toHaveText('Alterac Valley');
   await shoot(page, 'a2-burning', tall);
 
   // A click on a row: the gold ring on the strip, « Ordre : … », the dashed line; again, it cancels.

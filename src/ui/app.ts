@@ -345,10 +345,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     // are not read out in the Combat tab.
     flush();
     combatSeq = game.combat.seq;
-    if (game.player.zone !== zoneWas) {
-      $('loc').textContent = game.zoneDef().name;
-      zoneTitle();
-    }
+    $('loc').textContent = locName(game);
+    if (game.player.zone !== zoneWas) zoneTitle();
     renderParty(app);
     renderHUD(app);
     renderTracker(app);
