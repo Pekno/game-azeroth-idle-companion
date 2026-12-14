@@ -761,12 +761,12 @@ describe('the fraction of a gain (#384)', () => {
   it('four Arathi Basin wins store 9 and print +2, +2, +2, +3; four Warsong Gulch wins store 6', () => {
     const ab = guildGame(5);
     const shown: number[] = [];
-    for (let i = 0; i < 4; i++) shown.push(changeRenown(ab, R.bgWinPer * 15, 'champ de bataille gagné'));
+    for (let i = 0; i < 4; i++) shown.push(changeRenown(ab, 2.25, 'champ de bataille gagné'));
     expect(shown).toEqual([2, 2, 2, 3]);
     expect(ab.player.guild.renown).toBe(9);
     expect(renownPoints(ab)).toBe(9);
     const wsg = guildGame(5);
-    for (let i = 0; i < 4; i++) changeRenown(wsg, R.bgWinPer * 10, 'champ de bataille gagné');
+    for (let i = 0; i < 4; i++) changeRenown(wsg, 1.5, 'champ de bataille gagné');
     expect(wsg.player.guild.renown).toBe(6);
     expect(ab.player.guild.renown).toBeGreaterThan(wsg.player.guild.renown);
   });
