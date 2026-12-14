@@ -109,7 +109,7 @@ export interface SaveV4 {
    * The raid's loot rule (`lootRule`, DKP by default) and the members' `dkp` came with the weekly raid, the same way;
    * the members' `pace` (how much they play: 1 when missing) with the guild's own life (2026-10-24).
    * The mastery rework (2026-11-06) added the members' `mastery`, `known` and `train` (MemberSave), and the guild's `renown`
-   * (0..CONFIG.guild.renown.max, 0 when missing), `contacts` and `applicants` (ContactSave, at most CONFIG.guild.contacts.max and
+   * (0..CONFIG.guild.renown.max, 0 when missing; points kept to the hundredth, the whole part is what the player reads), `contacts` and `applicants` (ContactSave, at most CONFIG.guild.contacts.max and
    * CONFIG.guild.applicants.max, none a member) and `applicantsIn` (game ms to the next applicants).
    * `former` (2026-11-15, no version bump): the former members (FormerSave, newest first, CONFIG.guild.former.max at most, unique,
    * none a member, a contact or an applicant); a member's `note` (MemberSave, 31 characters at most) came with it.

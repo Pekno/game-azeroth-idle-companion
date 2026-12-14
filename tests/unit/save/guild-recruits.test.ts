@@ -208,7 +208,7 @@ describe('mastery, tags seen, trainings, renown, contacts and applicants in the 
     expect(toSave(g.player).guild.members[2].known).toEqual([]);
   });
 
-  it('coerces the guild’s: a whole renown 0..max, contacts and applicants capped, unique, shaped, none a member', () => {
+  it('coerces the guild’s: a renown 0..max to the hundredth, contacts and applicants capped, unique, shaped, none a member', () => {
     const many = Array.from({ length: CONFIG.guild.contacts.max + 8 }, (_, i) => contact(`Contact${i}`));
     const s = sanitizeV4(guilded(
       [member('Ferblanc'), member('Ami', { traits: [] })],
@@ -231,6 +231,12 @@ describe('mastery, tags seen, trainings, renown, contacts and applicants in the 
     expect(s.guild.applicants).toHaveLength(CONFIG.guild.applicants.max);
     expect(s.guild.applicantsIn).toBe(CONFIG.guild.applicants.everyMs);
     expect(sanitizeV4(guilded([], { contacts: many }), DEFAULTS, CONTENT).guild.contacts).toHaveLength(CONFIG.guild.contacts.max);
+    const rn = (renown: unknown) => sanitizeV4(guilded([], { renown }), DEFAULTS, CONTENT).guild.renown;
+    expect(rn(102.756)).toBe(102.76);
+    expect(rn(200)).toBe(200);
+    expect(rn(Number.NaN)).toBe(0);
+    expect(rn(-3)).toBe(0);
+    expect(rn(CONFIG.guild.renown.max + 50)).toBe(CONFIG.guild.renown.max);
     expect(sanitizeV4(guilded([], { renown: -5.5, applicantsIn: 'x', contacts: 'x', applicants: {} }), DEFAULTS, CONTENT).guild).toMatchObject({ renown: 0, applicantsIn: 0, contacts: [], applicants: [] });
   });
 

@@ -393,7 +393,7 @@ export interface Guild {
   members: GuildMember[];
   /** How the raid's items are shared (sim/raid.ts): DKP points, or the hero as master looter. */
   lootRule: LootRule;
-  /** The guild's name in the world (CONFIG.guild.renown): its points, from the dungeons and the raids; they set the rank and the mastery of those who apply. */
+  /** The guild's name in the world (CONFIG.guild.renown): its points, from the dungeons and the raids; they set the rank and the mastery of those who apply. Points kept to the hundredth; the whole part is what the player reads. */
   renown: number;
   /** Guildless people the hero played with and may ask (ContactSave), CONFIG.guild.contacts.max at most. */
   contacts: ContactSave[];

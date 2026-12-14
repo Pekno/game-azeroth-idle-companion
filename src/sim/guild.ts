@@ -703,6 +703,9 @@ export function joinGuild(g: Game, m: Mate, fromZone: boolean): boolean {
 
 const RN = G.renown;
 
+/** A Renommée total kept to the hundredth: the sim and the save's sanitizer round the same way, so a reload changes nothing. */
+export const renownStep = (x: number): number => Math.round(x * 100) / 100;
+
 /** A rank of the renown (CONFIG.guild.renown.ranks): its name, the points it begins at, the mastery it admits up to. */
 export interface RenownRank {
   readonly name: string;
