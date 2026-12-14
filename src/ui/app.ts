@@ -65,7 +65,7 @@ import { bindQueueIndicator, renderQueueIndicator, showBgProposal, showProposal,
 import { renderBgScore } from './bg-hud.ts';
 import { hideBgScore, refreshBgScore, showBgScore } from './bg-score.ts';
 import { bgMapOpen, bindBgMap, closeBgMap, openBgMap, renderBgMap } from './bg-map.ts';
-import { bgChat, bgPrepStep, bgReloadLine } from './bg-model.ts';
+import { bgChat, locName, bgPrepStep, bgReloadLine } from './bg-model.ts';
 import { bindPlates, syncNumbers, syncPlates } from './plates.ts';
 import { ranksAt } from '../sim/trainer.ts';
 import { legOf, mourning } from '../sim/zone.ts';
@@ -441,12 +441,12 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         if (e.type === 'bgStart' && e.night !== undefined) hideBgScore();
         if (e.type === 'bgStart') {
           // The match's name over the minimap, as a dungeon's (the zone's comes back with the end).
-          if (game.match) $('loc').textContent = game.match.def.name;
+          $('loc').textContent = locName(game);
           openBgMap(app);
         }
         if (e.type === 'bgEnd') {
           closeBgMap(app);
-          $('loc').textContent = game.zoneDef().name;
+          $('loc').textContent = locName(game);
           if (e.quit) hideBgScore();
           else showBgScore(app, e.view, true);
         }
