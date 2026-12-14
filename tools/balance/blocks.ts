@@ -31,7 +31,7 @@ import {
   OFFRUN_LEVELS, OFFSERIES_ABSENCES, OFFSERIES_LEVEL, type OfflineRunSeed, type OfflineSeriesSeed,
   DOLL_LEVELS, CRAFT_SOLO_CLASSES, GATHER_CLIMB, questRepOf, KIT_MIN_LEVEL, KIT_TYPES, RAID_CRAFT_ARMS, RAID_SCHOOL, REP_FARM_ARMS, REP_RANKS, craftRaids, kitOf,
   type CraftSoloSeed, type RaidCraftArm, type RepFarmResult,
-  AV_BOSS_SEATS, AV_FULL_SEEDS, AV_LEVEL, AV_LIGHT_SEEDS, BG_DJ_MIN, BG_FULL_MATCHES, BG_GUILDS, type BgGuildKind, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
+  AV_BOSS_SEATS, AV_FULL_SEEDS, AV_GUILD_KINDS, AV_LEVEL, AV_LIGHT_SEEDS, BG_DJ_MIN, BG_FULL_MATCHES, BG_GUILDS, type BgGuildKind, BG_LEVELS, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, BG_LIGHT_CLASSES, BG_LIGHT_LEVELS, BG_ROAD_NOTE, BG_SWAP_LEVELS, BG_SWAP_SIZES, type BgResult, type BgSwapResult,
 } from './lib.ts';
 import type { PlateauResult } from './lib.ts';
 import { aggregate, BAG_ROWS, BAGS_LEVEL, BAGS_STEPS, STEP_HEROES, type Raws } from './measures.ts';
@@ -2098,12 +2098,13 @@ export const BLOCKS: BlockDef[] = [
     id: 'bg-full',
     title: 'Battlegrounds (Arathi Basin), every bracket and class',
     flags: ['bg'],
-    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...wsgNeeds(c, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...avNeeds(c, true)] : []),
+    needs: (c) => (c.bgOn ? [...bgNeeds(BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...wsgNeeds(c, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES), ...avNeeds(c, true), ...avGuildNeeds(c)] : []),
     render(c, raws, out) {
       if (!c.bgOn) return;
       renderBg(c, raws, out, BG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES, false);
       renderWsg(c, raws, out, WSG_LEVELS, playableClasses(c.content), BG_FULL_MATCHES);
       renderAv(c, raws, out, true);
+      renderAvGuilds(c, raws, out);
     },
   },
 ];
@@ -2259,6 +2260,43 @@ const avNeeds = (c: Ctx, full: boolean): string[] => {
   const sides = ['alliance', 'horde'];
   return full ? AV_BOSS_SEATS.flatMap((k) => sides.map((side) => `av:${cls}:1:${side}:seats${k}`)) : sides.map((side) => `av:${cls}:1:${side}`);
 };
+
+/** The guild of 20's Alterac Valley units (#393): the default class at 60 on each side, a guild of each kind, one match a seed, the default boss seats. */
+const avGuildNeeds = (c: Ctx): string[] => {
+  const cls = c.content.hero.defaultClass;
+  return AV_GUILD_KINDS.flatMap((k) => ['alliance', 'horde'].map((side) => `av:${cls}:1:${side}:${k}`));
+};
+
+/** Alterac Valley played by the guild of 20 the `bg` block builds: Renommée an hour beside the won share, the length and the guild members seated. */
+function renderAvGuilds(c: Ctx, raws: Raws, out: Out): void {
+  const cls = c.content.hero.defaultClass;
+  out.line(`\n  Alterac Valley with the same guild of 20 at 60 (always online, the Maîtrise of its kind), the default boss seats, ${AV_FULL_SEEDS} seeds of one match a side; renown/h counts the queue and the road, like the Arathi Basin and Warsong Gulch guild rows:`);
+  out.group('Alterac Valley, guild of 20', () => {
+    for (const kind of AV_GUILD_KINDS) {
+      const both: number[] = [];
+      for (const side of ['alliance', 'horde'] as const) {
+        const r = aggregate<BgResult>(c, `av:${cls}:1:${side}:${kind}`, raws);
+        both.push(...r.renownH);
+        const flags = (r.matches === 0 ? ' · no match' : '') + (r.win === 0 ? ' · no win' : '');
+        const p = `bg.av.guild.${kind}.${side}`;
+        out.line(`    ${kind} ${side}: won ${pct(r.win)} of ${r.matches} · median ${n(r.lengthMin)} min, longest ${n(r.lengthMax)} · ${n(avg(r.renownH))} renown/h · paid in ${pct(r.renownPaid)} · ${n(avg(r.guildIn))} guild members seated · ${n(avg(r.repH))} rep/h · ${n(avg(r.marksH))} marks/h${flags}`);
+        out.row(otherRef(p, `Alterac Valley guild, ${kind}, ${side}`), () => {
+          out.metric(`${p}.win`, `Alterac Valley matches won with a ${kind} guild (60, ${side} hero)`, r.win, { unit: '%', col: 'won' });
+          out.metric(`${p}.lengthMin`, `Length of an Alterac Valley match, median, with a ${kind} guild (${side} hero)`, r.lengthMin, { unit: 'min', col: 'min' });
+          out.metric(`${p}.renownH`, `Guild Renommée an hour at Alterac Valley, queue and road included, with a ${kind} guild (60, ${side} hero)`, r.renownH, { unit: 'points/h', col: 'renown/h' });
+          out.metric(`${p}.renownPaid`, `Share of Alterac Valley matches that paid the guild Renommée, with a ${kind} guild (${side} hero)`, r.renownPaid, { unit: '%', col: 'paid in' });
+          out.metric(`${p}.guildIn`, `Guild members seated on the hero's team a match at Alterac Valley, with a ${kind} guild (${side} hero)`, r.guildIn, { col: 'guild in' });
+          out.metric(`${p}.repH`, `Alterac Valley reputation an hour with a ${kind} guild (${side} hero)`, r.repH, { unit: 'rep/h', col: 'rep/h' });
+          out.metric(`${p}.marksH`, `Marks of Honor an hour at Alterac Valley with a ${kind} guild (${side} hero)`, r.marksH, { unit: 'marks/h', col: 'marks/h' });
+        });
+      }
+      out.line(`    ${kind}, both sides: ${n(avg(both))} renown/h over ${both.length} seeds`);
+      out.row(otherRef(`bg.av.guild.${kind}`, `Alterac Valley guild, ${kind}, both sides`), () => {
+        out.metric(`bg.av.guild.${kind}.renownH`, `Guild Renommée an hour at Alterac Valley with a ${kind} guild (60, both sides' seeds)`, both, { unit: 'points/h', col: 'renown/h' });
+      });
+    }
+  });
+}
 
 /**
  * Alterac Valley's rows (#236): the hero at 60 on each side, a match a seed. Length (median, longest), the hero's and the Horde's win rates, honor, reputation

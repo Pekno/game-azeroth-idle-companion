@@ -339,9 +339,14 @@ function build(c: Ctx, id: string): Resolved {
       const mastery = a[3] && !kind ? Number(a[3].slice(1)) : undefined;
       return perSeed(c, (s) => bgSeed(c, Number(a[0]), a[1] as never, Number(a[2]), s, WSG_ID, mastery, kind), (raws) => bgAgg(raws as BgSeed[]), BG_SEEDS);
     }
-    // Alterac Valley's rows: av:<class>:<matches>:<alliance|horde>[:seats<n>], the hero at 60 on bg:1; the light block 2 seeds, a `seats` row (the full block) 8.
+    // Alterac Valley's rows: av:<class>:<matches>:<alliance|horde>[:seats<n>|:<kind>], the hero at 60 on bg:1; the light block 2 seeds, a `seats` row (the full block) 8.
     case 'av': {
       if (a[2] !== 'alliance' && a[2] !== 'horde') throw new Error(`unknown Alterac Valley unit ${id}`);
+      if (a[3] && a[3] in BG_GUILDS) {
+        const guild = a[3] as BgGuildKind;
+        return perSeed(c, (s) => avSeed(c, a[0] as never, Number(a[1]), s, { horde: a[2] === 'horde', guild }), (raws) => bgAgg(raws as BgSeed[]), AV_FULL_SEEDS);
+      }
+      if (a[3] && !/^seats\d+$/.test(a[3])) throw new Error(`unknown Alterac Valley unit ${id}`);
       const seats = a[3] ? Number(a[3].replace('seats', '')) : undefined;
       return perSeed(c, (s) => avSeed(c, a[0] as never, Number(a[1]), s, { horde: a[2] === 'horde', bossSeats: seats }), (raws) => bgAgg(raws as BgSeed[]), seats === undefined ? AV_LIGHT_SEEDS : AV_FULL_SEEDS);
     }

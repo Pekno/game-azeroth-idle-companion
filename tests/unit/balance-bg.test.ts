@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { resolveMeasure } from '../../tools/balance/measures.ts';
 import { BLOCKS, collector, slug } from '../../tools/balance/blocks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
-import { AV_BOSS_SEATS, avSeed, BG_SWAP_LEVELS, dungeonSeed, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
+import { AV_BOSS_SEATS, AV_GUILD_KINDS, avSeed, BG_SWAP_LEVELS, dungeonSeed, BG_SWAP_SIZES, WSG_ID, WSG_LEVELS, WSG_LIGHT_LEVELS, WSG_MASTERIES, bgAgg, bgSeed, bgSwapSeed, makeCtx } from '../../tools/balance/lib.ts';
 import type { BgMatchRaw } from '../../tools/balance/lib.ts';
 import type { Raws } from '../../tools/balance/measures.ts';
 import { DEFAULTS } from '../../tools/balance/options.ts';
@@ -63,6 +64,19 @@ describe('the bg block', () => {
     for (const m of seed.matches) expect(m.renown).toBeGreaterThanOrEqual(0);
   }, 600_000);
 
+  it('seats the guild on the hero\'s team, and a guildless seed none', () => {
+    const cls = c.content.hero.defaultClass;
+    const withGuild = bgSeed(c, 60, cls, 1, 1, undefined, undefined, 'jcj');
+    expect(withGuild.matches[0].guildIn).toBeGreaterThan(0);
+    expect(bgSeed(c, 60, cls, 1, 1).matches[0].guildIn).toBe(0);
+  }, 600_000);
+
+  it('accepts a guild kind on the Alterac Valley measure and refuses another', () => {
+    const cls = c.content.hero.defaultClass;
+    expect(resolveMeasure(c, `av:${cls}:1:alliance:jcj`).keys.length).toBeGreaterThan(0);
+    expect(() => resolveMeasure(c, `av:${cls}:1:alliance:nope`)).toThrow(/unknown Alterac Valley unit/);
+  });
+
   it('plays a bg guild\'s dungeons as a guild group', () => {
     const run = dungeonSeed(c, { level: 60, doll: 'green' }, 'fair', { minutes: 40, recruit: false, guild: false, setup: 'bgGuild', guildKind: 'jcj', each: 'keepOnline' }, 1);
     expect(run.roster.members).toBe(20);
@@ -72,7 +86,7 @@ describe('the bg block', () => {
   }, 600_000);
 
   it('aggregates the Alterac Valley rows: the Horde wins, the longest match, the marshals and the wipes', () => {
-    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 600, hordeWon: false, marshals: 0, wipes: 0, ...o });
+    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 600, hordeWon: false, marshals: 0, wipes: 0, ...o });
     const r = bgAgg([{ hours: 3, matches: [m({ lengthMin: 80, hordeWon: true, marshals: 3, wipes: 2 }), m({ lengthMin: 200, marshals: 1 })], honorH: 1, captureHonorH: 0, marksH: 1, repH: 1, renownH: 0, roadCpuMs: 1 }]);
     expect(r.hordeWin).toBe(0.5);
     expect(r.lengthMax).toBe(200);
@@ -90,12 +104,20 @@ describe('the bg block', () => {
     const full = BLOCKS.find((b) => b.id === 'bg-full')!;
     for (const k of AV_BOSS_SEATS) for (const side of ['alliance', 'horde']) expect(full.needs(c)).toContain(`av:${cls}:1:${side}:seats${k}`);
     expect(HEAVY_BLOCKS).toContain('bg-full');
+    for (const k of AV_GUILD_KINDS) for (const side of ['alliance', 'horde']) {
+      expect(full.needs(c)).toContain(`av:${cls}:1:${side}:${k}`);
+      expect(light.needs(c)).not.toContain(`av:${cls}:1:${side}:${k}`);
+    }
     const raws: Raws = {};
     for (const id of full.needs(c)) raws[id] = [fake];
     const col = collector();
     full.render(c, raws, col.out);
     const keys = col.metrics.map((m) => m.key);
     for (const k of AV_BOSS_SEATS) for (const side of ['alliance', 'horde']) for (const m of ['win', 'hordeWin', 'lengthMax', 'marshals', 'wipes', 'cpuPerSec', 'nightCpuS']) expect(keys).toContain(`bg.av.${side}.seats${k}.${m}`);
+    for (const k of AV_GUILD_KINDS) {
+      expect(keys).toContain(`bg.av.guild.${k}.renownH`);
+      for (const side of ['alliance', 'horde']) for (const m of ['win', 'lengthMin', 'renownH', 'renownPaid', 'guildIn', 'repH', 'marksH']) expect(keys).toContain(`bg.av.guild.${k}.${side}.${m}`);
+    }
   }, 120_000);
 
   it('plays Alterac Valley as the Horde with the seat limit set for the seed and put back', () => {
@@ -111,7 +133,7 @@ describe('the bg block', () => {
   }, 900_000);
 
   it('aggregates hand-made Warsong matches', () => {
-    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 1, hordeWon: false, marshals: 0, wipes: 0, ...o });
+    const m = (o: Partial<BgMatchRaw>): BgMatchRaw => ({ won: false, lengthMin: 10, margin: 0, deaths: 0, guildIn: 0, kills: 0, fightShare: 0, stalemates: 0, captures: 0, returns: 0, capped: false, draw: false, renown: 0, cpuMs: 1, hordeWon: false, marshals: 0, wipes: 0, ...o });
     const r = bgAgg([{ hours: 3, matches: [m({ lengthMin: 20, captures: 3, returns: 2, won: true, renown: 10 }), m({ lengthMin: 40 }), m({ lengthMin: 120, capped: true, draw: true }), m({ lengthMin: 70 })], honorH: 1, captureHonorH: 0.5, marksH: 1, repH: 1, renownH: 2, roadCpuMs: 1 }]);
     expect(r.lengthOver30).toBe(0.75);
     expect(r.lengthOver60).toBe(0.5);
@@ -122,6 +144,7 @@ describe('the bg block', () => {
     expect(r.renownH).toEqual([2]);
     expect(r.hours).toEqual([3]);
     expect(r.renownPaid).toBe(0.25);
+    expect(r.guildIn).toEqual([0, 0, 0, 0]);
   });
 
   it('names Warsong\'s needs and metric ids, and leaves Arathi\'s alone', () => {
