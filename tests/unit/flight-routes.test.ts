@@ -168,3 +168,29 @@ describe('the discovered masters (taxi) in the save', () => {
     expect(DUROTAR).toBeTruthy();
   });
 });
+
+describe('a walk leg\'s points in the save (#417)', () => {
+  const routed = (): SaveV4 => {
+    const g = hero(6, 'humain', { taxi: everyMaster('alliance'), gold: 100_000 });
+    g.dispatch({ type: 'travel', zoneId: DUN_MOROGH });
+    for (let t = 0; !(g.zone.phase === 'travel' && travelLegOf(g).leg === 'fly'); t += CONFIG.tickMs) g.step();
+    return JSON.parse(JSON.stringify(toSave(g.player, outingSave(g)))) as SaveV4;
+  };
+  const legsOf = (raw: SaveV4) => sanitizeV4(raw, defaultSave(CONTENT), CONTENT).outing!.travel!.route!.legs;
+  const withLeg = (raw: SaveV4, over: object) => { raw.outing!.travel!.route!.legs.push({ kind: 'walk', ms: 100, from: 'a', to: 'b', ...over } as never); return legsOf(raw).at(-1)!; };
+
+  it('keeps a valid pair, rounded', () => {
+    const l = withLeg(routed(), { fromAt: [1.4, -2.6], toAt: [300, 400] });
+    expect(l.fromAt).toEqual([1, -3]);
+    expect(l.toAt).toEqual([300, 400]);
+  });
+  it('drops both when one is missing, not finite or out of range', () => {
+    for (const over of [{ fromAt: [1, 2] }, { toAt: [1, 2] }, { fromAt: [1, 2], toAt: [1, Infinity] }, { fromAt: [1, 2], toAt: [1, null] }, { fromAt: [1, 2], toAt: [20_001, 0] }, { fromAt: 'x', toAt: [1, 2] }]) {
+      const l = withLeg(routed(), over);
+      expect(l.fromAt).toBeUndefined();
+      expect(l.toAt).toBeUndefined();
+      expect(l.kind).toBe('walk');
+      expect(l.ms).toBe(100);
+    }
+  });
+});

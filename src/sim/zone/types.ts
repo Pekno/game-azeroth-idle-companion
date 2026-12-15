@@ -408,6 +408,9 @@ export interface RouteLeg {
   from: string;
   to: string;
   yd?: number;
+  /** A walk's two ends, in the world's yards (`from`'s place, `to`'s): what the minimap follows while the hero walks it. */
+  fromAt?: [number, number];
+  toAt?: [number, number];
   fare?: number;
   by?: 'ship' | 'zeppelin';
   /** The transport (`wait`, `ride`): its id, and the stretch's own world numbers (`TripRide`'s): the transport stands at the dock from `dockAt` of the wait (ms into the leg). */

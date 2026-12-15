@@ -121,6 +121,8 @@ export function outingV4(raw: unknown): OutingSave | null {
   };
 }
 
+/** A world point of a walk leg's end (#417): two finite numbers within the world's span, whole yards; else none. */
+const pt = (v: unknown): [number, number] | null => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 20_000) ? [Math.round(v[0] as number), Math.round(v[1] as number)] : null);
 /** The legs of a zone change's route (issue #339, step 2): at most 24 legs of the four kinds, whole times and a fare; anything else drops the route (the flat flight plays). */
 const ROUTE_KINDS = ['walk', 'fly', 'wait', 'ride'] as const;
 function routeV4(raw: unknown): TravelRoute | null {
@@ -135,6 +137,7 @@ function routeV4(raw: unknown): TravelRoute | null {
       from: l.from.slice(0, 80),
       to: l.to.slice(0, 80),
       ...(num(l.yd, 0, 0, 100_000) > 0 ? { yd: Math.round(num(l.yd, 0, 0, 100_000)) } : {}),
+      ...(pt(l.fromAt) && pt(l.toAt) ? { fromAt: pt(l.fromAt)!, toAt: pt(l.toAt)! } : {}),
       ...(num(l.fare, 0, 0, 10_000_000) > 0 ? { fare: Math.round(num(l.fare, 0, 0, 10_000_000)) } : {}),
       ...(l.by === 'ship' || l.by === 'zeppelin' ? { by: l.by } : {}),
       ...(typeof l.transport === 'string' && l.transport.length <= 40 ? { transport: l.transport } : {}),

@@ -80,6 +80,12 @@ export function travelRoute(g: Game): TravelRoute | null {
   return route;
 }
 
+/** The departure Town takes a flyer: the route's first leg is a flight, or there is no route (the flat flight). A route that starts on foot or by boat walks the Town's first leg (#417). */
+export const takesOff = (g: Game): boolean => { const r = travelRoute(g); return !r || r.legs[0]?.kind === 'fly'; };
+
+/** The arrival Town glides a flyer in: the route's last leg is a flight, or there is no route. A route that ends on foot walks into the Town (#417). */
+export const glidesIn = (g: Game): boolean => { const r = travelRoute(g); return !r || r.legs[r.legs.length - 1]?.kind === 'fly'; };
+
 /** The time the flight leg takes: the route's, else the flat flight (`zone.travelMs`, on the mount). */
 const flyMsOf = (g: Game): number => travelRoute(g)?.ms ?? travelMsOf(g);
 
