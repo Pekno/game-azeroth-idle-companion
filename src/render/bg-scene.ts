@@ -209,7 +209,7 @@ export function bgFightIn(game: Game, fight: BgFight, scene: BgScene, c: Choreo)
 /** The road the hero has walked in this match (px): it only grows while he walks, so the ground stands still when he does. */
 const roads = new WeakMap<object, { px: number; at: number }>();
 
-function roadOf(match: object, time: number, walking: boolean): number {
+export function roadOf(match: object, time: number, walking: boolean): number {
   let r = roads.get(match);
   if (!r) roads.set(match, (r = { px: 0, at: time }));
   if (walking && time > r.at) r.px += (time - r.at) * ROAD_SPEED;
@@ -302,7 +302,8 @@ export function drawBg(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.totems.begin(now, 'arena');
   const match = game.match!;
   const walking = !h.scene && h.me.state === 'walk';
-  const road = roadOf(match, match.time, walking);
+  // The map steps once a second (B.stepMs): the ground goes by on the time with what the step has not yet counted, as the hero's fight does, so a walk is smooth.
+  const road = roadOf(match, match.time + match.acc, walking);
   drawScene(g, zoneId, now, road, undefined, v.fx.time);
 
   let party: Fighter[];
