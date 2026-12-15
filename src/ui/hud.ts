@@ -41,7 +41,7 @@ import { enemySideOf, enemyWho } from './pvp.ts';
 import { placeTargetBuffs, renderPartyAuras } from './buffs.ts';
 import { heroFoeIndex, placeCombo } from './combo.ts';
 import { playerHpText } from './frame-text.ts';
-import { raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
+import { bgRaidBars, bgRaidFramesHTML, raidFrameBars, raidFramesHTML, raidSeat } from './raid-frames.ts';
 import { runTracker } from './run-tracker.ts';
 import { heroMate, microDots, renderBar, renderXp } from './menubar.ts';
 import { traitTags } from './overlays.ts';
@@ -315,13 +315,7 @@ export function unitBars(app: App): void {
     mana = !L || dead ? 0 : (C.shownMana(me) ?? L.mana);
     down = dead;
     dead = false;
-    bgMates(g).forEach((m, i) => {
-      const h = document.getElementById(`ph${i}`);
-      const k = document.getElementById(`pm${i}`);
-      syncPortrait(document.querySelector<HTMLImageElement>(`#pf${i} > img.por`), faceOf(app, m));
-      if (h) h.style.width = `${m.hp <= 0 ? 0 : Math.max(0, C.shownHp(m) ?? m.hp)}%`;
-      if (k) fillPower(k, P.of(g, m), C.shownMana(m) ?? m.mana, false);
-    });
+    bgRaidBars(app, fillPower);
   } else {
     // In a fight, the bars move when the blows and heals land (render/combat.ts), not between them.
     hp = me.hp <= 0 ? 0 : (C.shownHp(me) ?? me.hp);
@@ -620,19 +614,13 @@ function shownLevel(app: App, m: Mate): number {
   return m.level;
 }
 
-/** The party column in a match: the other players of the hero's side seated in his fight (no pets), at most four; none out of a fight. */
-export function bgMates(g: App['game']): Mate[] {
-  const scene = bgHero(g)?.scene;
-  if (!scene) return [];
-  return [...scene.units.values()].filter((m) => !m.pet && !m.me).slice(0, 4);
-}
-
 export function renderParty(app: App): void {
   const g = app.game;
   const el = $('party');
   if (g.mode === 'bg') {
-    el.classList.remove('raid');
-    el.innerHTML = bgMates(g).map((m, i) => memberHTML(app, m, i, m.hp, m.mana, false)).join('');
+    // The hero's side is a raid: the raid frames the PvE raids use (issue #423).
+    el.classList.add('raid');
+    el.innerHTML = bgRaidFramesHTML(app);
     return;
   }
   if (g.mode === 'zone') {

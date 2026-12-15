@@ -6,7 +6,6 @@ import { loadDungeonMaps } from '../assets/dungeon-maps.ts';
 import { createFog, drawRun, floorName, revealRun } from '../render/dungeon-map.ts';
 import { drawArena } from '../render/arena.ts';
 import { drawBg } from '../render/bg-scene.ts';
-import { bgHero } from '../sim/bg/view.ts';
 import { Choreo } from '../render/combat.ts';
 import { FxDirector, fxRate } from '../render/fx-director.ts';
 import { Juice } from '../render/juice.ts';
@@ -835,8 +834,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     drawMinimap(mm, game, view.fog);
     syncRolls(app);
     teleportView(rdt);
-    // A match's party column follows the seats of the hero's fight: drawn again whenever its scene (its key) is another one.
-    const seat = game.mode === 'bg' ? (bgHero(game)?.scene?.key ?? null) : null;
+    // A match's party column is the hero's side as a raid: drawn when a match begins and again when it ends.
+    const seat = game.mode === 'bg' ? (game.match ?? null) : null;
     if (seat !== partySeat) {
       partySeat = seat;
       renderParty(app);
