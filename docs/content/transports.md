@@ -64,7 +64,7 @@ The boat (display 3015) and the zeppelin (3031) are baked as side-on sheets, `sh
 
 ## The world map (#416)
 
-The zoomed zone map's dock marks read `transports` (the UI, `zoneDocks` in `src/ui/map-marks.ts`, not the sim): the docks' names, places, `side` and `rideMs`.
+The zoomed zone map's dock marks read `transports` (the UI, `zoneDocks` in `src/ui/map-marks.ts`, not the sim): the docks' names, places, `side` and `rideMs`. Their icons are the transports' own sheets cut to 16 px (`src/ui/dock-icon.ts`, issue #460).
 
 ## Not determined
 

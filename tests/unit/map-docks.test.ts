@@ -1,12 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { zoneById } from '../../src/content/index.ts';
 import { sideOf } from '../../src/sim/zone/walk.ts';
 import { placeOn } from '../../src/render/zone-marks.ts';
-import { DOCK_IC, DOCK_MARKS, dockLegend, rideText, zoneDocks } from '../../src/ui/map-marks.ts';
+import { DOCK_IC, dockLegend, rideText, zoneDocks } from '../../src/ui/map-marks.ts';
+import { DOCK_SIDE, opaqueBox, thumbnail, type DockKind } from '../../src/ui/dock-icon.ts';
 import type { App } from '../../src/ui/types.ts';
 
-/* Issue #416: the boats' and zeppelins' docks on the zoomed zone map (the model; the marks are off until the client's icons are in). */
+/* Issues #416 and #460: the boats' and zeppelins' docks on the zoomed zone map, wearing the game's transport sheets cut to 16 px. */
 
 const DARKSHORE = 'zone:148';
 const DUROTAR = 'zone:14';
@@ -14,11 +17,50 @@ const T = CONTENT.transports!;
 const alliance = () => ({ game: game(3) }) as unknown as App;
 const horde = (zone: string) => ({ game: game(3, { zone, race: 'orc', cls: 'Guerrier' } as never) }) as unknown as App;
 
-describe('the dock marks', () => {
-  it('are off until the icons exist', () => {
-    expect(DOCK_MARKS).toBe(false);
+describe('the dock icons (#460: the transport sheets cut to 16 px)', () => {
+  const sheet = JSON.parse(readFileSync('src/assets/sheets/transports.json', 'utf8')) as { kinds: Record<string, number> };
+  const thumb = (kind: DockKind) => {
+    const png = PNG.sync.read(readFileSync(`src/assets/sheets/transports/${sheet.kinds[kind]}.png`));
+    const data = new Uint8ClampedArray(png.data.buffer, png.data.byteOffset, png.data.length);
+    return thumbnail(data, png.width, opaqueBox(data, png.width, png.height));
+  };
+
+  it('name a kind of transport that has a baked sheet', () => {
+    for (const id of Object.values(DOCK_IC)) {
+      expect(id.startsWith('dock:')).toBe(true);
+      expect(sheet.kinds[id.slice(5)]).toBeTypeOf('number');
+    }
   });
 
+  for (const kind of ['ship', 'zeppelin'] as const)
+    it(`make the ${kind} a 16 px picture with art and a dark outline round it, nothing on its edge`, () => {
+      const px = thumb(kind);
+      expect(px.length).toBe(DOCK_SIDE * DOCK_SIDE * 4);
+      let art = 0;
+      for (let y = 0; y < DOCK_SIDE; y++)
+        for (let x = 0; x < DOCK_SIDE; x++) {
+          const o = (y * DOCK_SIDE + x) * 4;
+          if (!px[o + 3]) continue;
+          const edge = x === 0 || y === 0 || x === DOCK_SIDE - 1 || y === DOCK_SIDE - 1;
+          if (edge) expect(px[o] + px[o + 1] + px[o + 2]).toBeLessThan(60);
+          if (px[o + 3] === 255) art++;
+        }
+      // The art fills a fair part of its box: it reads, not a few stray pixels.
+      expect(art).toBeGreaterThan(40);
+    });
+
+  it('fit a wide picture across, its height centred', () => {
+    const w = 20, h = 10;
+    const data = new Uint8ClampedArray(w * h * 4).fill(255);
+    const px = thumbnail(data, w, [0, 0, w, h]);
+    const row = (y: number) => [...Array(DOCK_SIDE).keys()].filter((x) => px[(y * DOCK_SIDE + x) * 4 + 3] === 255 && px[(y * DOCK_SIDE + x) * 4] === 255).length;
+    expect(row(8)).toBe(DOCK_SIDE - 2);
+    expect(row(1)).toBe(0);
+    expect(() => opaqueBox(new Uint8ClampedArray(16), 2, 2)).toThrow(/no opaque pixel/);
+  });
+});
+
+describe('the dock marks', () => {
   it('make Auberdine one mark for an Alliance hero, with both crossings', () => {
     const marks = zoneDocks(alliance(), zoneById(CONTENT, DARKSHORE)!);
     expect(marks).toHaveLength(1);
