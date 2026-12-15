@@ -6,7 +6,7 @@
 # `claude` CLI and have no way to GitHub: scripts do every write.
 #
 # Tokens: every step uses the job's own token (GH_TOKEN), except the landing's pull request push and merge, which run as the owner's
-# PIPELINE_TOKEN (a fine-grained token: contents, pull requests and issues, read and write), because an event caused by the job's token
+# PIPELINE_TOKEN (a fine-grained token: contents, pull requests, issues and actions, read and write), because an event caused by the job's token
 # starts no workflow (not CI on the pull request). Only the land step gets that secret, and the script
 # takes it out of its environment at once and hands it to those two calls alone (the cut, a version's own workflow, has its own). Git pushes go through a credential helper that reads
 # GH_TOKEN from the environment: no token is written into the checkout, and a persona (whose environment has no GH_TOKEN) cannot push.

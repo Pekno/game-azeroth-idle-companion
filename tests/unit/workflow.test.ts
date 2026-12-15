@@ -1360,8 +1360,10 @@ describe('land.ts writes only what a landing may', () => {
 /* ---------- the cut: the pure helpers ---------- */
 
 import {
+  CUT_BODY_MAX,
   cutBody,
   cutMeasured,
+  generatedSummary,
   cutPositionalRefusal,
   cutProblems,
   localPending,
@@ -1490,6 +1492,32 @@ describe("the cut's pull request body", () => {
     const body = cutBody({ sections, notes: [{ head: 'Summary', body: '- x' }], carried: [], measured: null });
     expect(body).not.toContain('Carried');
     expect(body).not.toContain('## Measured');
+  });
+  it('fits GitHub\'s limit: it drops the notes past the Summary, then the Summary, then the end of the balance report, never Carried (#466)', () => {
+    const big = (head: string, n: number) => ({ head, body: `- ${'x'.repeat(n)}` });
+    const report = Array.from({ length: 400 }, (_, i) => `    metric.${i}: 1 → 2 (+100 %)`).join('\n');
+    expect(CUT_BODY_MAX).toBeLessThan(65_536);
+    // The v0.197.0 cut: Decisions alone past the limit, the Summary under it.
+    const lean = cutBody({ sections, notes: [big('Summary', 20_000), big('Decisions', 75_000), big('Open', 28_000), big('Measured', 9_000)], carried: [7, 16], measured: 'The full balance report: nothing moved.' });
+    expect(lean.length).toBeLessThanOrEqual(CUT_BODY_MAX);
+    expect(lean).toContain('## Summary\n\n- xxx');
+    expect(lean).not.toContain('## Decisions');
+    expect(lean).not.toContain('## Open');
+    expect(lean).toContain("each carried issue's own landing pull request holds them");
+    expect(lean).toContain('## Measured\n\nThe full balance report: nothing moved.');
+    expect(parseCarried(lean)).toEqual([7, 16]);
+    // The Summary itself too long.
+    const bare = cutBody({ sections, notes: [big('Summary', 70_000)], carried: [7], measured: report });
+    expect(bare.length).toBeLessThanOrEqual(CUT_BODY_MAX);
+    expect(bare).toContain(generatedSummary(sections));
+    expect(bare).toContain(report);
+    // The balance report too long: cut at a line's end.
+    const short = cutBody({ sections, notes: [], carried: [7], measured: report }, 5_000);
+    expect(short.length).toBeLessThanOrEqual(5_000);
+    expect(short).toMatch(/\(\+100 %\)\n\n_The balance report is cut short here/);
+    expect(parseCarried(short)).toEqual([7]);
+    // Under the limit, nothing changes.
+    expect(cutBody({ sections, notes, carried: [12], measured: null })).toBe(cutBody({ sections, notes, carried: [12], measured: null }, Infinity));
   });
   it('reads the carried issues back from a body', () => {
     const body = cutBody({ sections, notes, carried: [41, 12, 40], measured: null });
