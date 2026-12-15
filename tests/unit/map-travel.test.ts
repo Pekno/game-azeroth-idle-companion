@@ -4,6 +4,7 @@ import { zoneFlights } from '../../src/ui/map-marks.ts';
 import { flightAction, panelAction, roadText, tripLine } from '../../src/ui/map-travel.ts';
 import { glue, stageTime, tripSummary, wayText } from '../../src/ui/route-text.ts';
 import { money } from '../../src/sim/text.ts';
+import type { ZoneDef } from '../../src/content/types.ts';
 import type { App } from '../../src/ui/types.ts';
 
 /* Issue #413: a click on a learned flight master's icon is the travel; the panel's action row says what is left. */
@@ -60,34 +61,35 @@ describe('flightAction', () => {
 
   it('(g) sends a learned master’s zone, with the trip text of the sim and « faute d’or » when broke', () => {
     const { g, app, other } = setup();
+    g.player.gold = 1e6;
     const t = tripSummary(g, other);
-    if (t) {
-      const a = flightAction(app, other, true);
-      expect(a.go).toBe(other.id);
-      expect(a.lines[0]).toBe(other.name);
-      expect(a.lines[1]).toBe(`Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${glue(money(t.fare))}` : ''}${t.broke ? ' · faute d’or' : ''}`);
-      expect(a.lines[2]).toBe('Clic : y aller');
-    }
+    expect(t).toBeTruthy();
+    const a = flightAction(app, other, true);
+    expect(a.go).toBe(other.id);
+    expect(a.lines[0]).toBe(other.name);
+    expect(a.lines[1]).toBe(`Trajet : ${stageTime(t!.ms)} · ${wayText(t!)}${t!.fare > 0 ? ` · ${glue(money(t!.fare))}` : ''}${t!.broke ? ' · faute d’or' : ''}`);
+    expect(a.lines[2]).toBe('Clic : y aller');
     // a routed case with a fare, then the same broke
+    g.player.taxi = CONTENT.zones.flatMap((z) => zoneFlights(app, z).map((n) => n.id));
+    g.player.gold = 1e6;
     const priced = CONTENT.zones.find((z) => z.id !== g.player.zone && (tripSummary(g, z)?.fare ?? 0) > 0);
-    if (priced) {
-      g.player.gold = 1e6;
-      expect(tripLine(g, priced)).not.toContain('faute d’or');
-      expect(tripLine(g, priced)).toContain(glue(money(tripSummary(g, priced)!.fare)));
-      g.player.gold = 0;
-      expect(tripLine(g, priced)).toContain(' · faute d’or');
-      expect(flightAction(app, priced, true).lines[1]).toBe(tripLine(g, priced));
-    }
+    expect(priced).toBeDefined();
+    g.player.gold = 1e6;
+    expect(tripLine(g, priced!)).not.toContain('faute d’or');
+    expect(tripLine(g, priced!)).toContain(glue(money(tripSummary(g, priced!)!.fare)));
+    g.player.gold = 0;
+    expect(tripLine(g, priced!)).toContain(' · faute d’or');
+    expect(flightAction(app, priced!, true).lines[1]).toBe(tripLine(g, priced!));
   });
 
   it('(g) still sends a learned master whose zone has no known route', () => {
     const { g, app } = setup();
-    const z = CONTENT.zones.find((x) => x.id !== g.player.zone && !tripSummary(g, x));
-    if (z) {
-      const a = flightAction(app, z, true);
-      expect(a.go).toBe(z.id);
-      expect(a.lines[1]).toBe('Trajet : aucun chemin connu');
-    }
+    // a zone with no extent has no Town to fly to: the planner finds no way
+    const z = { ...CONTENT.zones.find((x) => x.id !== g.player.zone)!, extent: undefined } as unknown as ZoneDef;
+    expect(tripSummary(g, z)).toBeNull();
+    const a = flightAction(app, z, true);
+    expect(a.go).toBe(z.id);
+    expect(a.lines[1]).toBe('Trajet : aucun chemin connu');
   });
 
   it('gives a go for a learned master of another zone and none for an unlearned one (what marksHTML writes as data-travel)', () => {
