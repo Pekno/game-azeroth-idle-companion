@@ -599,8 +599,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   if (shipSea) {
     // The ship's open sea joins the lakes' spans.
     const sea: [number, number] = [Math.max(0, shoreEff), W];
-    const k = spans.findIndex(([, b]) => b >= sea[0]);
-    if (k >= 0 && spans[k][0] <= sea[1]) { sea[0] = Math.min(sea[0], spans[k][0]); spans.splice(k, 1); }
+    // Every lake span that touches the sea is absorbed into it.
+    for (let k = spans.length - 1; k >= 0; k--) {
+      if (spans[k][1] >= sea[0] && spans[k][0] <= sea[1]) { sea[0] = Math.min(sea[0], spans[k][0]); spans.splice(k, 1); }
+    }
     spans.push(sea);
     spans.sort((p, q) => p[0] - q[0]);
   }
@@ -749,7 +751,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     // is the cheetah: the hero what they own, a partner what their level gives them. One painted without a sheet has no rider.
     // In the water (a stretch of the path swum, issue #286) everyone is on foot: the mount and the road shift are off, as the sim has them. A hero or a partner with a baked
     // sheet swims (its `swim` row, issue #301); one painted (a pair Classic lacks) keeps the walk. A druid in a beast's form keeps its form's walk (no swim row for forms).
-    const swimming = wetAt(x, spans, rampPx) > 0.5 && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
+    const swimming = wetAt(x, lake, rampPx) > 0.5 && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
     if (swimming) [pose, fr] = ['swim', clockAt(p.spec, 'swim', now, 260, k)];
     // On a lift's car a rider stays on its mount, standing (the car's floor carries them: render/road-water.ts).
     const carried = lifting && !L.moving && !onRoad && pose === 'idle' && !act && !rest;
