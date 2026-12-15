@@ -134,7 +134,12 @@ export function heroPlace(g: Game): HeroPlace | null {
     // The route's walk to a master, a dock or a Town (issue #415): held on the picture when the walk leaves the zone.
     const tw = tripWalk(g);
     const box = g.zoneDef().extent!.box;
-    if (tw) return { at: [Math.min(box[2], Math.max(box[0], tw.at[0])), Math.min(box[3], Math.max(box[1], tw.at[1]))], heading: tw.heading, casting: false, ghost: false, seg: tw.seg, ahead: tw.ahead };
+    if (tw) {
+      const at: Pt = [Math.min(box[2], Math.max(box[0], tw.at[0])), Math.min(box[3], Math.max(box[1], tw.at[1]))];
+      // The path leaves from the arrow: its first point is the held one too.
+      const ahead = tw.ahead && { ...tw.ahead, pts: [at, ...tw.ahead.pts.slice(1)] };
+      return { at, heading: tw.heading, casting: false, ghost: false, seg: tw.seg, ahead };
+    }
   }
   const at = heroNow(g) ?? body;
   return { at, heading: walking ? delta(leg.from, leg.to) : null, casting: false, ghost: false, seg: null, ahead: null };
