@@ -24,7 +24,8 @@ import { enemyGuild, isSkull } from '../sim/pvp.ts';
 import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
-import { bodyRows, carCentre, deckRise, deckWidth, dockSurface, drawLanding, drawSeaGround, drawTransport, drawWater, landingRise, shipScale, swimFeet } from './road-water.ts';
+import { sceneSpans, wetAt } from './road-shore.ts';
+import { bodyRows, carCentre, deckRise, deckWidth, dockSurface, drawLanding, drawSeaGround, drawTransport, drawWater, landingRise, shipScale, SURFACE, swimFeet } from './road-water.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
 import { LYING_HELD, POSE_FRAMES, type Pose } from './body.ts';
@@ -39,7 +40,7 @@ import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
-import { drawNear, drawScene, drawSceneSea, GZ, nearDrawables } from './scene.ts';
+import { drawNear, drawScene, drawSceneWater, GZ, nearDrawables } from './scene.ts';
 import { CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
 import type { TotemField } from './totem-field.ts';
 import { drawPlanted } from './totem-fx.ts';
@@ -49,7 +50,7 @@ import { gatheredNode, nodeAlpha, NODE_VANISH_MS, nodeX, trackNodes } from './ro
 import { drawSteed, MONSTER_FRAMES, monsterClip, nodeSheetSprite, riderClip, riderSheetSprite, steedClip, steedSheetSprite, steedWidth } from './sheet.ts';
 import { drawFlightTown } from './town-flight.ts';
 import { YARD } from './dummy-yard.ts';
-import { DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
+import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
@@ -588,13 +589,25 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const shoreBase = HOME[0] + 18;
   const shoreNow = (w.dock.sailFrom === null ? shoreBase : shoreBase - (w.x - w.dock.sailFrom));
   const shoreEff = shipSea ? shoreNow + (1 - w.dock.sea) * (W - shoreNow) : W;
-  if (shipSea) {
-    drawSceneSea(g, game.zoneDef().id, now, road, shoreEff, v.fx.time);
-    drawSeaGround(g, shoreEff, now);
-  } else drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
   const F = z.fight;
   // The hunter shoots until the monsters have closed on them (the sim's dead zone), then fights with the melee weapon.
   const party = fighters(game, order, F && (z.phase === 'come' || z.phase === 'fight' || z.phase === 'die' || tail !== null) ? F : null);
+  // The lakes and rivers of the route (#421): their shores scroll in from the right at the road's pace, as spans of the scene; the hero's slot is where the road's x is the hero's.
+  const heroAt = party.find((p) => p.mate.me)?.home ?? HOME[0];
+  const lake = sceneSpans(w.water, heroAt, w.x);
+  const spans: Array<[number, number]> = lake.map(([a, b]) => [a, b]);
+  if (shipSea) {
+    // The ship's open sea joins the lakes' spans.
+    const sea: [number, number] = [Math.max(0, shoreEff), W];
+    const k = spans.findIndex(([, b]) => b >= sea[0]);
+    if (k >= 0 && spans[k][0] <= sea[1]) { sea[0] = Math.min(sea[0], spans[k][0]); spans.splice(k, 1); }
+    spans.push(sea);
+    spans.sort((p, q) => p[0] - q[0]);
+  }
+  if (spans.length) {
+    drawSceneWater(g, game.zoneDef().id, now, road, spans, v.fx.time, !shipSea);
+    for (const [a, b] of spans) drawSeaGround(g, a, now, b);
+  } else drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
   const down = z.phase === 'dead' || z.phase === 'fallen' || z.phase === 'mourn';
   stepMoves(v.moves, game, w, order, slotsOf(game, order), (m, k) => joinFrom(game, w, m, k), down);
@@ -625,12 +638,11 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // Names show while the scene is clear: not in the hearthstone's flash nor out of the night.
   const named = !trip || trip.leg === 'walk' || (hearth >= 0 && hearth < HEARTH_JUMP);
   const plates = v.plates;
-  const heroAt = party.find((p) => p.mate.me)?.home ?? HOME[0];
 
   // Everyone, drawn back to front.
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
-  for (const d of nearDrawables(game.zoneDef().id, w.x)) if (!shipSea || d.x < shoreEff) list.push({ feet: d.feet, draw: () => d.draw(g) });
+  for (const d of nearDrawables(game.zoneDef().id, w.x)) if (!spans.some(([a, b]) => d.right > a && d.left < b)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   if (escorting(game)) {
     // Behind the group's last, but not behind the chat.
     const x = Math.max(CHAT_EDGE_X + 6, (party[party.length - 1]?.home ?? HOME[0]) - 22);
@@ -642,6 +654,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const homeward = trip?.leg === 'walk' && onRoad;
   // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
   const wet = w.swim > 0.02;
+  const rampPx = Math.max(8, ROAD_SPEED * waitK(game) * SWIM_EASE_MS);
   // The lift's landing and car (render/lift-ride.ts, road-water.ts): the group walks its ramp onto the car and the deck is a floor over the ground; once the ride is over the landing is left behind on the road.
   const L = w.lift;
   const lifting = L.ride && z.phase === 'wait';
@@ -736,7 +749,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     // is the cheetah: the hero what they own, a partner what their level gives them. One painted without a sheet has no rider.
     // In the water (a stretch of the path swum, issue #286) everyone is on foot: the mount and the road shift are off, as the sim has them. A hero or a partner with a baked
     // sheet swims (its `swim` row, issue #301); one painted (a pair Classic lacks) keeps the walk. A druid in a beast's form keeps its form's walk (no swim row for forms).
-    const swimming = wet && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
+    const swimming = wetAt(x, spans, rampPx) > 0.5 && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
     if (swimming) [pose, fr] = ['swim', clockAt(p.spec, 'swim', now, 260, k)];
     // On a lift's car a rider stays on its mount, standing (the car's floor carries them: render/road-water.ts).
     const carried = lifting && !L.moving && !onRoad && pose === 'idle' && !act && !rest;
@@ -778,7 +791,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     if (steed && !ride) return;
     // A swimmer's body sinks to the water's surface (it has no shadow: the water is over it).
     const swimSprite = pose === 'swim' && !form ? actorSprite(p.spec, 'swim', fr) : null;
-    const dive = swimSprite ? swimFeet(swimSprite, feet, w.swim) : feet;
+    const dive = swimSprite ? swimFeet(swimSprite, feet, wetAt(x, spans, rampPx)) : feet;
     list.push({
       feet,
       draw: () => {
@@ -944,7 +957,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.fx.draw(g, 'back');
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
   // The band of water over the swimmers and the ground (render/road-water.ts).
-  drawWater(g, w.swim, now);
+  for (const [a, b] of lake) drawWater(g, 1, now, SURFACE, a, b);
   // The sea of a ship's pier and crossing (the surface is the ship's waterline).
   if (w.dock.sea > 0.01) drawWater(g, w.dock.sea, now, dockSurface(deckFeet, shipS), Math.max(0, Math.round(shoreEff)));
   drawLootSparkles(g, game, w, now);

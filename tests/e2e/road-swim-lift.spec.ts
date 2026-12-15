@@ -179,12 +179,12 @@ for (const w of [1152, 1512]) {
     expect(down.v).toBeGreaterThan(0.01);
     await mountOn();
     await shot('down-ramp');
-    // Off the lift: the landing goes, the group is on the road's ground again.
+    // Off the lift: the group is on the road's ground again; the landing, after a descent, scrolls away with the road (#421) rather than fading, so it still stands here.
     await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + 1500; g.touch('tracker'); });
     await settle(page, 1500);
     const off = await lift();
     expect(off.ride).toBe(false);
-    expect(off.k).toBe(0);
+    expect(off.k).toBe(1);
     expect(off.on).toBe(false);
     expect(errors).toEqual([]);
   });
