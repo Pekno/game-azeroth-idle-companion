@@ -13,6 +13,7 @@ import { at, cbx, esc, frameImg, FRAME_K, QC, SLOT_LABEL, slotLine } from './kit
 import { itemFit, bindTip } from './tooltip.ts';
 import { isBag } from '../sim/bags.ts';
 import { stepper } from './town.ts';
+import { dropdown, onPick, type DdOption } from './dropdown.ts';
 import type { App } from './types.ts';
 import { bindGuildTab, guildAvailable, guildClick, guildFramed, guildTab } from './trade-orders.ts';
 
@@ -64,12 +65,12 @@ function headHTML(app: App, craft: CraftId): string {
   const k = rankIndex(st.max);
   const spec = st.spec ? ` · ${esc(specName(g.content, craft, st.spec))}` : '';
   const kinds = CATEGORIES.filter((c) => knownRecipes(g, craft).some((r) => (r.product || r.enchant) && categoryOf(g.content, r) === c));
-  const opts = ['all', ...kinds].map((c) => `<option value="${c}"${app.ui.tradeFilter === c ? ' selected' : ''}>${c === 'all' ? 'Tout' : c}</option>`).join('');
+  const opts: DdOption[] = ['all', ...kinds].map((c) => ({ value: c, label: c === 'all' ? 'Tout' : c }));
   const pct = Math.round((st.skill / st.max) * 100);
   return (
     `<span class="tname" title="${esc(def.name)}">${esc(craftName(craft))} · ${esc(rankName(g.content, k))}${spec}</span>` +
     `<span class="tskill"><span class="bar"><i style="width:${pct}%;background:#3aa0ff"></i></span><b>${st.skill}/${st.max}</b></span>` +
-    `<label class="tfl">Filtre : <select id="tfilter" aria-label="Filtre">${opts}</select></label>` +
+    `<label class="tfl">Filtre : ${dropdown({ id: 'tfilter', options: opts, value: app.ui.tradeFilter, ariaLabel: 'Filtre' })}</label>` +
     `<span class="dr tmk" data-act="tradeMakeable" title="N’afficher que ce que tes sacs permettent de fabriquer">${cbx(app.ui.tradeMakeable)}<span>Fabricable seulement</span></span>`
   );
 }
@@ -148,9 +149,9 @@ export function enchantBox(app: App, r: RecipeDef): string {
   const slot = targetSlot(app, r);
   const cur = slot ? g.player.equipment[slot] : undefined;
   const old = enchantOf(g.content, cur);
-  const opts = targets.map((t) => `<option value="${t.slot}"${t.slot === slot ? ' selected' : ''}>${esc(SLOT_LABEL[t.slot])} — ${esc(t.item.name)}</option>`).join('');
+  const opts: DdOption[] = targets.map((t) => ({ value: t.slot, label: `${SLOT_LABEL[t.slot]} — ${t.item.name}` }));
   const target = targets.length
-    ? `<select id="ttarget" aria-label="Cible">${opts}</select>`
+    ? dropdown({ id: 'ttarget', options: opts, value: slot ?? '', ariaLabel: 'Cible' })
     : `<span style="color:#ff7a6e">aucune pièce : ${esc(def ? noTargetWhy(g, r) : 'enchantement inconnu')}</span>`;
   const now = !slot ? '—' : old ? `<span style="color:#2fe04a">${esc(old.name)}</span>` : 'aucun';
   return (
@@ -305,24 +306,16 @@ function disenchantFramed(app: App, f: Art): string {
   );
 }
 
-/** Hooks after a render: the filter's select and the items' tooltips. */
+/** Hooks after a render: the filter's and the target's dropdowns and the items' tooltips. */
 export function bindTrade(app: App, el: HTMLElement, redraw: () => void): void {
-  const sel = el.querySelector<HTMLSelectElement>('#tfilter');
-  if (sel) {
-    sel.addEventListener('change', () => {
-      app.ui.tradeFilter = (['all', ...CATEGORIES] as string[]).includes(sel.value) ? (sel.value as 'all' | Category) : 'all';
-      redraw();
-    });
-    sel.addEventListener('keydown', (e) => e.stopPropagation());
-  }
-  const target = el.querySelector<HTMLSelectElement>('#ttarget');
-  if (target) {
-    target.addEventListener('change', () => {
-      app.ui.tradeSlot = target.value as SlotKey;
-      redraw();
-    });
-    target.addEventListener('keydown', (e) => e.stopPropagation());
-  }
+  onPick(el.querySelector<HTMLElement>('#tfilter'), (v) => {
+    app.ui.tradeFilter = (['all', ...CATEGORIES] as string[]).includes(v) ? (v as 'all' | Category) : 'all';
+    redraw();
+  });
+  onPick(el.querySelector<HTMLElement>('#ttarget'), (v) => {
+    app.ui.tradeSlot = v as SlotKey;
+    redraw();
+  });
   bindGuildTab(app, el, redraw);
   el.querySelectorAll<HTMLElement>('[data-mtip]').forEach((x) => bindTip(app.game, x, app.game.content.items[x.dataset.mtip!]));
 }

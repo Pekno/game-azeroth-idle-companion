@@ -11,6 +11,7 @@ import { itemCount } from '../sim/player.ts';
 import { frameClose, frameTitle, ringImg, scrollPart, wellButton } from './frame.ts';
 import { at, cbx, esc, frameImg, FRAME_K } from './kit.ts';
 import { enchantBox, itemBox, stackLine, targetSlot } from './trade.ts';
+import { dropdown, onPick, type DdOption } from './dropdown.ts';
 import type { App } from './types.ts';
 
 /*
@@ -67,15 +68,13 @@ function standing(m: GuildMember, r: RecipeDef): string {
 
 function headHTML(app: App, craft: CraftId): string {
   const g = app.game;
-  const crafts = rosterCrafts(g)
-    .map((c) => `<option value="${c}"${c === craft ? ' selected' : ''}>${esc(CRAFT_NAME[c])}</option>`)
-    .join('');
+  const crafts: DdOption[] = rosterCrafts(g).map((c) => ({ value: c, label: CRAFT_NAME[c] }));
   const kinds = CATEGORIES.filter((c) => guildRecipes(g, craft).some((r) => categoryOf(g.content, r) === c));
-  const opts = ['all', ...kinds].map((c) => `<option value="${c}"${app.ui.tradeFilter === c ? ' selected' : ''}>${c === 'all' ? 'Tout' : c}</option>`).join('');
+  const opts: DdOption[] = ['all', ...kinds].map((c) => ({ value: c, label: c === 'all' ? 'Tout' : c }));
   return (
     `<span class="tname">Commandes de guilde</span>` +
-    `<label class="tfl"><select id="tgcraft" aria-label="Métier">${crafts}</select></label>` +
-    `<label class="tfl">Filtre : <select id="tfilter" aria-label="Filtre">${opts}</select></label>` +
+    `<label class="tfl">${dropdown({ id: 'tgcraft', options: crafts, value: craft, ariaLabel: 'Métier' })}</label>` +
+    `<label class="tfl">Filtre : ${dropdown({ id: 'tfilter', options: opts, value: app.ui.tradeFilter, ariaLabel: 'Filtre' })}</label>` +
     `<span class="dr tmk" data-act="tradeMakeable" title="N’afficher que ce que tes sacs permettent de payer">${cbx(app.ui.tradeMakeable)}<span>Commandable seulement</span></span>`
   );
 }
@@ -107,7 +106,7 @@ function giveFramed(app: App, f: Art): string {
           const pick = app.ui.giveTo[x.index];
           const who = x.learners.find((m) => m.name === pick) ?? x.learners[0];
           const body = x.learners.length
-            ? `<div class="tdsub">Peut l’apprendre : <select class="tgive" data-i="${x.index}" aria-label="Artisan">${x.learners.map((m) => `<option value="${esc(m.name)}"${m.name === who.name ? ' selected' : ''}>${esc(m.name)} · ${craftSkillOf(m, x.recipe.craft)}</option>`).join('')}</select></div>`
+            ? `<div class="tdsub">Peut l’apprendre : ${dropdown({ id: `tgive-${x.index}`, cls: ' tgive', data: { i: String(x.index) }, options: x.learners.map((m) => ({ value: m.name, label: `${m.name} · ${craftSkillOf(m, x.recipe.craft)}` })), value: who.name, ariaLabel: 'Artisan' })}</div>`
             : `<div class="tdsub" style="color:#ff7a6e">${esc(nobodyText(g, x.recipe))}</div>`;
           const btn = x.learners.length ? `<button class="tx" data-act="giveRecipe" data-i="${x.index}" data-member="${esc(who.name)}">Confier</button>` : '';
           return (
@@ -175,10 +174,8 @@ function ordersHTML(app: App): string {
 
 function reagentsBox(app: App, r: RecipeDef, m: GuildMember | null, others: GuildMember[]): string {
   const g = app.game;
-  const crafters = others
-    .map((c) => `<option value="${esc(c.name)}"${c.name === m?.name ? ' selected' : ''}>${esc(c.name)} · ${craftSkillOf(c, r.craft)} · ${standing(c, r)}</option>`)
-    .join('');
-  let h = `<div class="tline tgcr">Artisan : <select id="tcrafter" aria-label="Artisan">${crafters}</select></div>`;
+  const crafters: DdOption[] = others.map((c) => ({ value: c.name, label: `${c.name} · ${craftSkillOf(c, r.craft)} · ${standing(c, r)}` }));
+  let h = `<div class="tline tgcr">Artisan : ${dropdown({ id: 'tcrafter', options: crafters, value: m?.name ?? '', ariaLabel: 'Artisan' })}</div>`;
   h += `<div class="tsub">Réactifs</div>${r.reagents.map((x) => stackLine(g, x.item, x.count)).join('')}`;
   if (r.tools?.length) h += `<div class="tline">Outils : ceux de l’artisan</div>`;
   const facts = [`Fabrication ${r.castMs >= 1000 ? `${+(r.castMs / 1000).toFixed(1)} s` : 'instantanée'}`];
@@ -229,28 +226,24 @@ export function guildFramed(app: App, f: Art): string {
   );
 }
 
-/** Hooks after a render: the craft's and the crafter's selects (keys stay out of the game's hotkeys). */
+/** Hooks after a render: the craft's, the recipe's learner's and the crafter's dropdowns. */
 export function bindGuildTab(app: App, el: HTMLElement, redraw: () => void): void {
   const bind = (id: string, on: (v: string) => void): void => {
-    const sel = el.querySelector<HTMLSelectElement>(`#${id}`);
-    if (!sel) return;
-    sel.addEventListener('change', () => {
-      on(sel.value);
+    onPick(el.querySelector<HTMLElement>(`#${id}`), (v) => {
+      on(v);
       redraw();
     });
-    sel.addEventListener('keydown', (e) => e.stopPropagation());
   };
   bind('tgcraft', (v) => {
     app.ui.tradeGuildCraft = (CRAFTS as readonly string[]).includes(v) ? (v as CraftId) : null;
     app.ui.tradeSel = null;
     app.ui.tradeFilter = 'all';
   });
-  el.querySelectorAll<HTMLSelectElement>('select.tgive').forEach((sel) => {
-    sel.addEventListener('change', () => {
-      app.ui.giveTo[Number(sel.dataset.i)] = sel.value;
+  el.querySelectorAll<HTMLElement>('.tgive[data-dd]').forEach((box) => {
+    onPick(box, (v) => {
+      app.ui.giveTo[Number(box.dataset.i)] = v;
       redraw();
     });
-    sel.addEventListener('keydown', (e) => e.stopPropagation());
   });
   bind('tcrafter', (v) => {
     app.ui.tradeCrafter = v;
