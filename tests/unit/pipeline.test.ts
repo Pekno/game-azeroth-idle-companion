@@ -67,6 +67,13 @@ import {
   personaOf,
   promote,
   QUEUED,
+  LAND_QUEUED,
+  landingNow,
+  landQueue,
+  toLand,
+  nextLanding,
+  labelsAfter,
+  touchesLanding,
   reactionOf,
   reviewDiff,
   workBase,
@@ -625,6 +632,87 @@ describe('the pipeline: the slots', () => {
     expect(parseWip('0')).toBe(1);
     expect(parseWip('2.5')).toBe(1);
     expect(parseWip('3')).toBe(3);
+  });
+});
+
+describe('the pipeline: the landing queue (#458)', () => {
+  const landing: BoardIssue = { number: 3, labels: ['task', 'pipe:land'] };
+  const go = { verb: '/go' as const, commentId: '1' };
+
+  it('lands a green QA at once when nobody lands and nobody waits', () => {
+    const e = onDone({ stage: 'qa', outcome: 'pass' }, 7, ['task', 'pipe:qa'], [{ number: 7, labels: ['task', 'pipe:qa'] }], 99);
+    expect(e?.dispatch?.stage).toBe('land');
+    expect(after(['task', 'pipe:qa'], e)).toEqual(['pipe:land', 'task']);
+  });
+
+  it('queues a green QA behind the issue landing, with no dispatch, and says who lands and its place', () => {
+    const e = onDone({ stage: 'qa', outcome: 'pass' }, 7, ['task', 'pipe:qa'], [landing, { number: 5, labels: [LAND_QUEUED] }], 99);
+    expect(e?.dispatch).toBeUndefined();
+    expect(after(['task', 'pipe:qa'], e)).toEqual([LAND_QUEUED, 'task']);
+    expect(e?.comment).toMatch(/#3 is landing/);
+    expect(e?.comment).toMatch(/number 2 in the landing queue/);
+  });
+
+  it('queues behind an older issue that waits its turn, even when nobody is landing', () => {
+    const e = toLand(7, ['pipe:qa'], [{ number: 5, labels: [LAND_QUEUED] }]);
+    expect(e.dispatch).toBeUndefined();
+    expect(e.comment).toMatch(/#5 lands first/);
+    // A younger issue in the queue does not hold an older one back.
+    expect(toLand(4, ['pipe:qa'], [{ number: 5, labels: [LAND_QUEUED] }]).dispatch?.stage).toBe('land');
+  });
+
+  it('counts a blocked landing as not landing: its stop freed the land lock', () => {
+    const board: BoardIssue[] = [{ number: 3, labels: ['pipe:land', BLOCKED] }];
+    expect(landingNow(board)).toEqual([]);
+    expect(toLand(7, ['pipe:qa'], board).dispatch?.stage).toBe('land');
+  });
+
+  it("reruns a blocked landing through the queue: the owner's /go and the autopilot's", () => {
+    const labels = ['task', 'pipe:land', BLOCKED, AUTOPILOT];
+    const queued = onCommand(go, 7, labels, [landing], 99);
+    expect(queued?.dispatch).toBeUndefined();
+    expect(after(labels, queued)).toEqual([AUTOPILOT, LAND_QUEUED, 'task']);
+    expect(onCommand(go, 7, labels, [], 99)?.dispatch?.stage).toBe('land');
+    // A blocked build still reruns at once: the queue is the landing's alone.
+    expect(onCommand(go, 7, ['pipe:build', BLOCKED], [landing], 99)?.dispatch?.stage).toBe('build');
+  });
+
+  it('answers a /go on a queued issue, and /stop takes it out', () => {
+    const e = onCommand(go, 7, [LAND_QUEUED], [landing], 99);
+    expect(e?.add).toEqual([]);
+    expect(e?.remove).toEqual([]);
+    expect(e?.comment).toMatch(/Already queued to land/);
+    expect(after([LAND_QUEUED], onCommand({ verb: '/stop', commentId: '2' }, 7, [LAND_QUEUED], [landing], 99))).toEqual([]);
+  });
+
+  it('starts the oldest queued issue once nobody lands', () => {
+    const queue: BoardIssue[] = [{ number: 9, labels: ['task', LAND_QUEUED] }, { number: 5, labels: ['bug', LAND_QUEUED] }];
+    expect(landQueue(queue)).toEqual([5, 9]);
+    expect(nextLanding([landing, ...queue])).toBeNull();
+    const n = nextLanding(queue);
+    expect(n?.issue).toBe(5);
+    expect(n?.effect.dispatch?.stage).toBe('land');
+    expect(after(['bug', LAND_QUEUED], n?.effect ?? null)).toEqual(['bug', 'pipe:land']);
+    expect(nextLanding([])).toBeNull();
+  });
+
+  it('reads the board with the labels an effect just wrote, so a landing that ended lets the next one go', () => {
+    const done = onDone({ stage: 'land', outcome: 'pass' }, 3, ['task', 'pipe:land']);
+    expect(done && touchesLanding(done)).toBe(true);
+    const board = [landing, { number: 9, labels: [LAND_QUEUED] }].map((i) => (i.number === 3 && done ? { ...i, labels: labelsAfter(i.labels, done) } : i));
+    expect(nextLanding(board)?.issue).toBe(9);
+    const stopped = onDone({ stage: 'land', outcome: 'blocked' }, 3, ['task', 'pipe:land']);
+    expect(stopped && touchesLanding(stopped)).toBe(true);
+    expect(touchesLanding({ add: ['pipe:review'], remove: ['pipe:build'] })).toBe(false);
+  });
+
+  it('keeps the slot while queued to land, and names the state everywhere', () => {
+    expect(inFlight([{ number: 7, labels: [LAND_QUEUED] }])).toBe(1);
+    expect(boardLine([LAND_QUEUED])).toMatch(/queued to land/);
+    expect(nowLine([LAND_QUEUED])).toMatch(/Queued to land/);
+    expect(waitStep([LAND_QUEUED])).toMatch(/queued to land/);
+    expect(statusBar([LAND_QUEUED])).not.toBe('');
+    expect(LABELS.some((l) => l.name === LAND_QUEUED)).toBe(true);
   });
 });
 
