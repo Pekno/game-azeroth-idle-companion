@@ -1,9 +1,9 @@
-import { art, artCanvas, artTwinCanvas, type Art } from '../assets/index.ts';
+import { art, artCanvas, type Art } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { isEliteRank, type ZoneDef } from '../content/types.ts';
 import { zoneById } from '../content/index.ts';
 import { zoomFrom } from '../fx/anim.ts';
-import { drawWorldMap, drawZoneMap, zoneAt, zoneCenters } from '../render/world-map.ts';
+import { drawWorldMap, drawZoneMap, heroPin, zoneAt, zoneCenters } from '../render/world-map.ts';
 import { bindMapMarks, zoneFlights } from './map-marks.ts';
 import { gearDamageVs } from '../sim/items.ts';
 import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
@@ -292,6 +292,8 @@ export function mapFramed(app: App, f: Art): string {
     `<canvas id="wmapc" style="${at(A.map, k)}"></canvas>` +
     // The hero's zone, when zoomed on: its marks, the hero and its walk over the picture (ui/map-marks.ts).
     `<div id="wmmk" class="wmmk" style="left:${A.map[0] * k}px;top:${A.map[1] * k}px" hidden></div>` +
+    // The hero on the whole-world canvas: an image over it, pixelated (the canvas is smoothed by the screen; issue #411).
+    `<img id="wmpin" class="wmhero wmpin" alt="" hidden>` +
     // Under the frame, the zone's flight masters and the trip to it: they were the zone detail's tallest lines, which left the list four rows at 1152.
     `<div class="wmstrip" style="left:0;top:${f.height * k + 2}px;width:${f.width * k}px;min-height:${STRIP_H - 2}px">${flightsLine(app, selected(app))}</div>` +
     `<div class="mside" style="left:${f.width * k + 6}px;top:0;height:${f.height * k + STRIP_H}px">` +
@@ -358,13 +360,18 @@ export function bindMap(app: App, onSelect: () => void): void {
   cv.classList.add('wnat');
   // The difficulty colors, translucent over the picture, with the map arrow (render/world-map.ts).
   const fills = new Map(g.content.zones.map((z) => [z.id, CON_COLOR[zoneCon(app, z)]]));
-  // The client's own arrow at its resolution (the bitmap's smoothed upscale was the blur of issue #411).
+  // The hero's arrow: the client's picture over the canvas (the bitmap's smoothed upscale was the blur of issue #411).
   const arrowArt = art('mapArrow');
-  const pin = artTwinCanvas('mapArrow');
-  if (!pin) throw new Error('mapArrow has no native twin: run npm run client:pixelize');
+  const pinEl = $<HTMLImageElement>('wmpin');
+  const place = heroPin(m, g.player.zone, { w: parseFloat(cv.style.width), h: parseFloat(cv.style.height) }, { w: arrowArt.width, h: arrowArt.height });
+  pinEl.hidden = !place;
+  if (place) {
+    pinEl.src = arrowArt.url;
+    pinEl.style.cssText = `left:${cv.offsetLeft + place.left}px;top:${cv.offsetTop + place.top}px;width:${place.w}px;height:${place.h}px`;
+  }
   let hover: string | null = null;
   const draw = () =>
-    drawWorldMap(ctx, m, cell, { fill: (id) => fills.get(id) ?? '#2a3224', current: g.player.zone, selected: selected(app).id, hover, under, pin, pinSize: [arrowArt.width, arrowArt.height] });
+    drawWorldMap(ctx, m, cell, { fill: (id) => fills.get(id) ?? '#2a3224', current: g.player.zone, selected: selected(app).id, hover, under });
   const cellOf = (e: PointerEvent | MouseEvent): string | null => {
     const r = cv.getBoundingClientRect();
     return zoneAt(m, Math.floor(((e.clientX - r.left) / r.width) * cols), Math.floor(((e.clientY - r.top) / r.height) * rows));

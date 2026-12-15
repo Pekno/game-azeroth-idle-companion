@@ -37,3 +37,67 @@ describe('minimap arrow state (issue #411)', () => {
     expect(minimapArrowState()).toEqual({ on: false, facing: 0, ghost: false });
   });
 });
+
+describe('minimap arrow follows the frame (issue #411)', () => {
+  it('drawMinimap clears the arrow when a frame has no hero to show, and the overlay hides', async () => {
+    const { drawMinimap } = await import('../../src/render/minimap.ts');
+    const { syncMinimapArrow } = await import('../../src/ui/hud.ts');
+    const { game } = await import('./helpers/content.ts');
+    const { initZoneMaps } = await import('../../src/assets/zone-maps.ts');
+    const { initAssets } = await import('../../src/assets/index.ts');
+    const { CLIENT } = await import('./helpers/content.ts');
+    initAssets(CLIENT);
+    const g = game(1);
+    class FakeImage {
+      naturalWidth = 0; // not loaded yet: the first frames of a zone stay empty
+      naturalHeight = 0;
+      complete = false;
+      src = '';
+    }
+    (globalThis as { Image?: unknown }).Image = FakeImage;
+    initZoneMaps({ [`${g.zoneDef().map!.replace('zoneMap:', '')}.png`]: 'maps/z.png' });
+    Object.assign(minimapArrowState() as object, { on: true });
+    const el = { hidden: false, style: { transform: '' }, classList: { toggle() {} } };
+    const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, drawImage() {} }), toDataURL: () => 'data:' });
+    (globalThis as { document?: unknown }).document = { getElementById: () => el, createElement: fakeCanvas };
+    try {
+      const ctx = { canvas: { width: 168, height: 168, classList: { add() {} } }, clearRect() {}, fillRect() {}, drawImage() {} };
+      drawMinimap(ctx as never, g, null); // the picture is not loaded: nothing is drawn, no arrow
+      expect(minimapArrowState().on).toBe(false);
+      syncMinimapArrow();
+      expect(el.hidden).toBe(true);
+    } finally {
+      delete (globalThis as { document?: unknown }).document;
+      delete (globalThis as { Image?: unknown }).Image;
+    }
+  });
+
+  it('the overlay is shown, turned by CSS and tinted from the state', async () => {
+    const { syncMinimapArrow } = await import('../../src/ui/hud.ts');
+    const st = minimapArrowState() as { on: boolean; facing: number; ghost: boolean };
+    const tog: [string, boolean][] = [];
+    const el = { hidden: true, style: { transform: '' }, classList: { toggle: (c: string, f: boolean) => tog.push([c, f]) } };
+    (globalThis as { document?: unknown }).document = { getElementById: () => el };
+    Object.assign(st, { on: true, facing: 1.5, ghost: true });
+    try {
+      syncMinimapArrow();
+      expect(el.hidden).toBe(false);
+      expect(el.style.transform).toBe('translate(-50%,-50%) rotate(1.5rad)');
+      expect(tog).toEqual([['ghost', true]]);
+    } finally {
+      Object.assign(st, { on: false, facing: 0, ghost: false });
+      delete (globalThis as { document?: unknown }).document;
+    }
+  });
+});
+
+describe('world map hero pin (issue #411)', () => {
+  it('sits on the middle of the zone, sized in the picture pixels of the displayed canvas', async () => {
+    const { heroPin } = await import('../../src/render/world-map.ts');
+    const m = { rows: ['....', '.aa.', '.aa.', '....'], legend: { a: 'z' } } as never;
+    // Zone cells 1..2 both ways: centre (1.5+.5)=2 of 4 cells; the canvas shown at 80 px → 20 px a cell.
+    const p = heroPin(m, 'z', { w: 80, h: 80 }, { w: 4, h: 2 })!;
+    expect(p).toEqual({ left: 40 - 40, top: 40 - 20, w: 80, h: 40 });
+    expect(heroPin(m, 'nope', { w: 80, h: 80 }, { w: 4, h: 2 })).toBeNull();
+  });
+});

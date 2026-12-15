@@ -5,7 +5,7 @@ import type { Ctx2D } from './pixel.ts';
  * The world map window's canvas: the client's world map picture with the world's grid of cells over it (one char
  * each, one cell = `cell` pixels, the picture's frame the grid's). Zones are tinted with a color the view picks
  * (their difficulty for the hero), with soft borders between zones, outlines on the hovered zone, the selected one
- * and the hero's, and the map arrow on the hero's zone.
+ * and the hero's (the map arrow is an image over the canvas: `heroPin`).
  */
 
 export interface WorldMapStyle {
@@ -16,10 +16,21 @@ export interface WorldMapStyle {
   hover: string | null;
   /** The world map picture, matching the grid, drawn under it: zones are translucent tints, the sea is the picture's. */
   under: CanvasImageSource;
-  /** The hero's marker (the map arrow), drawn `cell` times. */
-  pin: HTMLCanvasElement;
-  /** The marker's size in the picture's pixels when `pin` is the native twin (a whole multiple of it); the pin's own size otherwise. */
-  pinSize?: readonly [number, number];
+}
+
+/**
+ * Where the hero's arrow sits over the whole-world canvas, in the canvas's displayed pixels: centred on the middle of their zone, `w` × `h` being the arrow's
+ * bitmap size in picture pixels (one cell a picture pixel). The arrow is an image over the canvas, not drawn on it: the screen scales the canvas, and a pin drawn
+ * there was resampled twice (issue #411). Null when the zone has no cell.
+ */
+export function heroPin(m: WorldMap, zone: string, shown: { w: number; h: number }, size: { w: number; h: number }): { left: number; top: number; w: number; h: number } | null {
+  const at = zoneCenters(m).get(zone);
+  if (!at) return null;
+  const kx = shown.w / m.rows[0].length;
+  const ky = shown.h / m.rows.length;
+  const w = size.w * kx;
+  const h = size.h * ky;
+  return { left: (at[0] + 0.5) * kx - w / 2, top: (at[1] + 0.5) * ky - h / 2, w, h };
 }
 
 /** Tint strength of a zone, and of the hovered one; borders between zones. */
@@ -97,14 +108,6 @@ export function drawWorldMap(c: Ctx2D, m: WorldMap, cell: number, s: WorldMapSty
   if (s.hover !== s.selected) outline(s.hover, '#d8dde6');
   outline(s.selected, '#ffffff');
   outline(s.current, '#ffd36b');
-  // The hero: the map arrow at the middle of their zone.
-  const at = zoneCenters(m).get(s.current);
-  if (at) {
-    const k = cell;
-    const w = (s.pinSize?.[0] ?? s.pin.width) * k;
-    const h = (s.pinSize?.[1] ?? s.pin.height) * k;
-    c.drawImage(s.pin, Math.round((at[0] + 0.5) * cell - w / 2), Math.round((at[1] + 0.5) * cell - h / 2), w, h);
-  }
 }
 
 /** A zone's map picture filling the canvas (the client's own resolution). */

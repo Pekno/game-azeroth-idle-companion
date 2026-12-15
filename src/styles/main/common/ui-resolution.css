@@ -8,6 +8,8 @@
 .screen *,.screen *::before,.screen *::after{image-rendering:auto!important}
 .screen canvas,.screen .world,.screen .csprite,.screen #target .por,.screen #petf .por,.screen .pf.pet .por,.screen .gvframed .fring,.screen .fring,.screen .por,.screen #upor,.screen .mpor{image-rendering:pixelated!important}
 .screen canvas.wnat{image-rendering:auto!important}
+/* the hero's arrow on the maps: the client's picture at a whole multiple of its pixels, not smoothed (issue #411) */
+.screen .wmhero{image-rendering:pixelated!important}
 .screen :is(.qpb,.bact){border-image-slice:0 var(--pb-sl) fill}
 .screen .mplate{border-image-slice:0 var(--ml-sl,3) fill}
 .screen .achrow.achsm{border-image-slice:0 var(--achrow-sl) fill}
