@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
+import { tripWalk } from '../../src/render/trip-walk.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -402,5 +403,51 @@ describe('the minimap’s path', () => {
     let h = 0;
     for (let i = 0; i < 30; i++) h = easeHeading(h, 2);
     expect(h).toBeCloseTo(2, 3);
+  });
+});
+
+describe('the zone change’s walks on the maps (#415)', () => {
+  const MIN = 60_000;
+  const traveller = (seed: number): Game => {
+    const g = new Game({ seed, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Voleur' }), taxi: [], gold: 100_000 } });
+    g.settings.invitePolicy = 'none';
+    return g;
+  };
+
+  it('draws the route walk to an unknown master with the grey taxi, its words, and the arrow on the zone’s picture; the known master turns it white', () => {
+    const g = traveller(6);
+    expect(g.dispatch({ type: 'travel', zoneId: 'zone:40' })).toBe(true);
+    runUntil(g, () => g.zone.phase === 'travel' && routeNow(g)?.leg.kind === 'walk', 90 * MIN);
+    const d = destination(g)!;
+    expect(d.ic).toBe('taxiUnknown');
+    expect(walkWords(d.walk)).toBe('En route vers le maître de vol');
+    const p = heroPlace(g)!;
+    expect(p.ahead!.pts.length).toBeGreaterThanOrEqual(2);
+    const box = g.zoneDef().extent!.box;
+    expect(p.at[0]).toBeGreaterThanOrEqual(box[0]);
+    expect(p.at[0]).toBeLessThanOrEqual(box[2]);
+    expect(p.at[1]).toBeGreaterThanOrEqual(box[1]);
+    expect(p.at[1]).toBeLessThanOrEqual(box[3]);
+    const id = tripWalk(g)!.goal;
+    if (id.kind === 'master') g.player.taxi.push(id.id);
+    expect(destination(g)!.ic).toBe('taxiKnown');
+  });
+
+  it('gives a fight approach no icon', () => {
+    const g = heroGame(5);
+    runUntil(g, () => legLeft(g)?.kind === 'fight' || (g.zone.phase === 'wait' && g.zone.leg?.kind === 'fight'), 30 * MIN);
+    const d = destination(g);
+    if (d) expect(d.ic).toBeNull();
+  });
+
+  it('draws the way home on foot before a flight, with the path ahead', () => {
+    const g = traveller(7);
+    g.player.hearthCd = 30 * MIN;
+    expect(g.dispatch({ type: 'travel', zoneId: 'zone:40' })).toBe(true);
+    runUntil(g, () => g.zone.phase === 'travel' && legOf(g)?.leg === 'walk' && !!g.zone.leg?.done, 30 * MIN);
+    const d = destination(g)!;
+    expect(d).not.toBeNull();
+    expect(walkWords(d.walk)).toMatch(/^En route vers le maître de vol|^Retour/);
+    expect(heroPlace(g)!.ahead).toBeTruthy();
   });
 });
