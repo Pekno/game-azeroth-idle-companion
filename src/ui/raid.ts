@@ -9,6 +9,7 @@ import { gsText, lockFor, lockedOut, raidBlock, raidReadiness, seatsText, shadow
 import { thousands } from '../sim/text.ts';
 import { isoWeekAt } from '../sim/calendar.ts';
 import type { ClassId } from '../sim/types.ts';
+import { dropdown } from './dropdown.ts';
 import { esc, gsColor } from './kit.ts';
 import type { App } from './types.ts';
 
@@ -105,7 +106,7 @@ export function raidList(app: App): string {
 export function lootRuleSelect(app: App): string {
   const rule = app.game.player.guild.lootRule;
   const ruleTip = `${lootRuleTip('dkp')} ${lootRuleTip('master')}`;
-  return `<label class="rrule" title="${esc(ruleTip)}">Butin de raid : <select class="sel" id="glootrule"><option value="dkp"${rule === 'dkp' ? ' selected' : ''}>DKP</option><option value="master"${rule === 'master' ? ' selected' : ''}>Maître du butin</option></select></label>`;
+  return `<label class="rrule" title="${esc(ruleTip)}">Butin de raid : ${dropdown({ id: 'glootrule', options: [{ value: 'dkp', label: 'DKP' }, { value: 'master', label: 'Maître du butin' }], value: rule, ariaLabel: 'Butin de raid' })}</label>`;
 }
 
 /** The guild window's « Raid » pane: the DKP standings of the whole roster (the hero's line first, in gold, then the most points), or under the master looter rule what the rule means. */

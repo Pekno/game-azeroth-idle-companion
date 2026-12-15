@@ -9,6 +9,7 @@ import { money } from '../sim/text.ts';
 import type { BattlegroundDef } from '../content/types.ts';
 import type { CalendarEvent } from '../sim/types.ts';
 import { cbx, esc } from './kit.ts';
+import { dropdown, type DdOption } from './dropdown.ts';
 import { cameRows, cellMark, cellOf, countdown, dateLine, dayKey, dayState, dayTitle, defaultDay, formAt, hours, initials, missReason, monthGrid, monthTitle, nightReportLines, raidMissReason, raidReportLines, thousands, type DayState } from './calendar-model.ts';
 import { doorLines, dkpPane, lockLine, lootRuleSelect, readinessLines, thisWeek } from './raid.ts';
 import type { App } from './types.ts';
@@ -186,21 +187,21 @@ function formPane(app: App, day: string): string {
   const raid = f.kind === 'raid' ? g.content.raids.find((r) => r.id === f.raid) : undefined;
   const def = f.kind === 'bg' ? bgDef(g, f.bg) : undefined;
   const why = planBlock(g, draft);
-  const raids = g.content.raids.map((r) => `<option value="${esc(r.id)}"${r.id === f.raid ? ' selected' : ''}>${esc(r.name)}</option>`).join('');
-  const bgs = playable(g).map((b) => `<option value="${esc(b.id)}"${b.id === f.bg ? ' selected' : ''}>${esc(b.name)}</option>`).join('');
-  const hs = hours().map((h) => `<option value="${h}"${h === f.hour ? ' selected' : ''}>${h}</option>`).join('');
-  const kinds = `<option value="raid"${f.kind === 'raid' ? ' selected' : ''}>Raid</option>${playable(g).length ? `<option value="bg"${f.kind === 'bg' ? ' selected' : ''}>Soirée JcJ</option>` : ''}`;
+  const raids: DdOption[] = g.content.raids.map((r) => ({ value: r.id, label: r.name }));
+  const bgs: DdOption[] = playable(g).map((b) => ({ value: b.id, label: b.name }));
+  const hs: DdOption[] = hours().map((h) => ({ value: h, label: h }));
+  const kinds: DdOption[] = [{ value: 'raid', label: 'Raid' }, ...(playable(g).length ? [{ value: 'bg', label: 'Soirée JcJ' }] : [])];
   const size = raid?.size ?? def?.maxPlayers;
   const { lo, hi } = bracketFor(def, g.player.level);
   return (
     `<div class="rhead"><b>${esc(dayTitle(day))} · nouvel événement ${REAL}</b></div>` +
     (size ? `<div class="rline">Inscrits attendus : <b>≈ ${expectedSignups(g, draft)}/${size}</b></div>` : '') +
     '<div class="rline">Budget commun : chaque membre partage ses soirées de la semaine entre raids et JcJ.</div>' +
-    `<div class="rline"><label>Type : <select class="sel" id="calkind">${kinds}</select></label></div>` +
+    `<div class="rline"><label>Type : ${dropdown({ id: 'calkind', options: kinds, value: f.kind, ariaLabel: 'Type' })}</label></div>` +
     (f.kind === 'bg'
-      ? `<div class="rline"><label>Lieu : <select class="sel" id="calbg">${bgs}</select></label></div>`
-      : `<div class="rline"><label>Raid : <select class="sel" id="calraid">${raids}</select></label></div>`) +
-    `<div class="rline"><label>Heure : <select class="sel" id="calhour">${hs}</select></label></div>` +
+      ? `<div class="rline"><label>Lieu : ${dropdown({ id: 'calbg', options: bgs, value: f.bg, ariaLabel: 'Lieu' })}</label></div>`
+      : `<div class="rline"><label>Raid : ${dropdown({ id: 'calraid', options: raids, value: f.raid, ariaLabel: 'Raid' })}</label></div>`) +
+    `<div class="rline"><label>Heure : ${dropdown({ id: 'calhour', options: hs, value: f.hour, ariaLabel: 'Heure' })}</label></div>` +
     `<div class="rline dr" id="calrep" data-calrep role="checkbox" aria-checked="${f.repeat}">${cbx(f.repeat)}<span>Répéter chaque semaine</span></div>` +
     (raid ? `<div class="rline">${lockLine(g, raid, draft.weekId)}</div>` : '') +
     (def ? `<div class="rline">Ta tranche : niveaux ${lo}-${hi}</div>` : '') +

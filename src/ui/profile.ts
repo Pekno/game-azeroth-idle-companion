@@ -20,6 +20,7 @@ import { isBadTrait, isGoodTrait } from '../sim/types.ts';
 import { contentItem } from './wishlist.ts';
 import { dateText } from './achievements.ts';
 import { ceilingWord, claimLine, classMedal, coins, esc, EVAL_COLOR, evalMark, imPx, gsColor, MASTERY_PVP_TIP, MASTERY_TIP, masteryShown, masteryWord, mindLine, plural, QC, RL } from './kit.ts';
+import { dropdown, type DdOption } from './dropdown.ts';
 import { nextRaid } from '../sim/raid.ts';
 import { thisWeek } from './raid.ts';
 
@@ -153,15 +154,15 @@ export function professionsBlock(g: Game, p: Crafter): string {
 /** The ids of a person's professions, for the guild window's filter. */
 export const professionIds = (g: Game, p: Crafter): string[] => professionLines(g, p).map((l) => l.id);
 
-/** The filter's `<select id="gprof">`, listing only the professions someone of `people` has (the picked one stays listed while someone has it). */
+/** The filter's `#gprof` dropdown, listing only the professions someone of `people` has (the picked one stays listed while someone has it). */
 export function professionFilter(g: Game, people: readonly Crafter[], picked: string | null): string {
   const names = new Map<string, string>();
   for (const p of people) for (const l of professionLines(g, p)) names.set(l.id, l.name);
-  const opts = [...names].sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([id, n]) => `<option value="${id}"${id === picked ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  return `<label class="gprofl">Métier : <select id="gprof" aria-label="Métier">${`<option value="">Tous</option>`}${opts}</select></label>`;
+  const opts: DdOption[] = [{ value: '', label: 'Tous' }, ...[...names].sort((a, b) => a[1].localeCompare(b[1], 'fr')).map(([id, n]) => ({ value: id, label: n }))];
+  return `<label class="gprofl">Métier : ${dropdown({ id: 'gprof', options: opts, value: picked ?? '', ariaLabel: 'Métier' })}</label>`;
 }
 
-/** The filter's pick as the list uses it: null when no one of `people` has it any more (the select then shows « Tous »). */
+/** The filter's pick as the list uses it: null when no one of `people` has it any more (the dropdown then shows « Tous »). */
 export function activeProfession(g: Game, people: readonly Crafter[], picked: string | null): string | null {
   return picked && people.some((p) => professionIds(g, p).includes(picked)) ? picked : null;
 }

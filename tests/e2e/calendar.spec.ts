@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickDropdown } from './dropdown.ts';
 
 /*
  * The guild calendar: the minimap's clock opens the « Calendrier » tab, a raid night is planned two days ahead (weekly), the form's
@@ -146,8 +147,8 @@ test('the guild calendar: plan a raid night, its sign-ups, the night’s prompt,
   await expect(win.locator('.calpane')).toContainText('Aucun événement ce jour.');
   await shots(page, 'empty-day');
   await win.locator('[data-calplan]').click();
-  await win.locator('#calraid').selectOption(MC);
-  await win.locator('#calhour').selectOption('21:00');
+  await pickDropdown(win, '#calraid', MC);
+  await pickDropdown(win, '#calhour', '21:00');
   await win.locator('[data-calrep]').click();
   await expect(win.locator('.calpane')).toContainText('Inscrits attendus : ≈ ');
   const expected = await win.locator('.calpane').innerText().then((t) => /Inscrits attendus :\s*≈ (\d+)\/40/.exec(t)![1]);
@@ -236,11 +237,12 @@ test('the guild calendar: a Soirée JcJ is planned, its pane, the pop, the strip
   // The type switch: the raid's form (« /40 »), then the night's (« /15 », the bracket, the shared budget).
   await expect(win.locator('#calraid')).toBeVisible();
   await expect(win.locator('.calpane')).toContainText('/40');
-  await win.locator('#calkind').selectOption('bg');
+  await pickDropdown(win, '#calkind', 'bg');
   await expect(win.locator('#calbg')).toBeVisible();
   await expect(win.locator('#calraid')).toHaveCount(0);
-  await win.locator('#calbg').selectOption({ label: 'Arathi Basin' });
-  await win.locator('#calhour').selectOption('21:00');
+  await win.locator('#calbg').click();
+  await page.locator('#ddList .ddi', { hasText: 'Arathi Basin' }).click();
+  await pickDropdown(win, '#calhour', '21:00');
   await expect(win.locator('.calpane')).toContainText(/Inscrits attendus :\s*≈ \d+\/15/);
   await expect(win.locator('.calpane')).not.toContainText('/40');
   await expect(win.locator('.calpane')).toContainText('Ta tranche : niveaux 60');

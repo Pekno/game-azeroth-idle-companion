@@ -27,6 +27,7 @@ import { askConfirm } from './confirm.ts';
 import { closeItemCard, refreshItemCard, replaceQuestion, rightClickCommand } from './item-card.ts';
 import { bagCooldowns } from './sweep.ts';
 import { $, artImg, at, bagMoney, esc, FRAME_K, frameImg, QC, wearCls } from './kit.ts';
+import { onPick } from './dropdown.ts';
 import { microDots, renderBagStrip, renderBar } from './menubar.ts';
 import { renderQueueIndicator } from './queue-indicator.ts';
 import { renderQuestLog } from './quests.ts';
@@ -425,33 +426,23 @@ function renderWinBody(app: App, id: WinId): void {
     });
   }
   // The profession filter of the roster and « Recrutement » tabs.
-  const gp = id === 'wGuild' ? (document.getElementById('gprof') as HTMLSelectElement | null) : null;
-  if (gp) {
-    gp.addEventListener('change', () => {
-      app.ui.guildProf = gp.value || null;
-      renderGuild(app);
-    });
-    gp.addEventListener('keydown', (e) => e.stopPropagation());
-  }
+  const gp = id === 'wGuild' ? document.getElementById('gprof') : null;
+  onPick(gp, (v) => {
+    app.ui.guildProf = v || null;
+    renderGuild(app);
+  });
   // The calendar's creation form: a change of raid or hour redraws the pane, so the expected sign-ups stay live.
   if (id === 'wGuild') {
-    const cr = document.getElementById('calraid') as HTMLSelectElement | null;
-    const ch = document.getElementById('calhour') as HTMLSelectElement | null;
-    const ck = document.getElementById('calkind') as HTMLSelectElement | null;
-    const cb = document.getElementById('calbg') as HTMLSelectElement | null;
-    // Changing the type resets the second select (the pane redraws with the other kind's count).
-    if (ck) ck.onchange = () => ((calForm(app).kind = ck.value === 'bg' ? 'bg' : 'raid'), (app.ui.calForm.raid = ''), (app.ui.calForm.bg = ''), renderGuild(app, true));
-    if (cb) cb.onchange = () => ((calForm(app).bg = cb.value), renderGuild(app, true));
-    if (cr) cr.onchange = () => ((calForm(app).raid = cr.value), renderGuild(app, true));
-    if (ch) ch.onchange = () => ((calForm(app).hour = ch.value), renderGuild(app, true));
-  }
-  // The raid's loot rule (the guild's « Calendrier » tab).
-  const lr = id === 'wGuild' ? (document.getElementById('glootrule') as HTMLSelectElement | null) : null;
-  if (lr) {
-    lr.onchange = () => {
-      if (LOOT_RULES.includes(lr.value as LootRule)) app.send({ type: 'setLootRule', rule: lr.value as LootRule });
+    // Changing the type resets the second dropdown (the pane redraws with the other kind's count).
+    onPick(document.getElementById('calkind'), (v) => ((calForm(app).kind = v === 'bg' ? 'bg' : 'raid'), (app.ui.calForm.raid = ''), (app.ui.calForm.bg = ''), renderGuild(app, true)));
+    onPick(document.getElementById('calbg'), (v) => ((calForm(app).bg = v), renderGuild(app, true)));
+    onPick(document.getElementById('calraid'), (v) => ((calForm(app).raid = v), renderGuild(app, true)));
+    onPick(document.getElementById('calhour'), (v) => ((calForm(app).hour = v), renderGuild(app, true)));
+    // The raid's loot rule (the guild's « Calendrier » tab).
+    onPick(document.getElementById('glootrule'), (v) => {
+      if (LOOT_RULES.includes(v as LootRule)) app.send({ type: 'setLootRule', rule: v as LootRule });
       renderWin(app, 'wGuild');
-    };
+    });
   }
 }
 

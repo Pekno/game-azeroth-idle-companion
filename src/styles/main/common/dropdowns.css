@@ -13,4 +13,4 @@
 #ddList .ddi>span{display:block;overflow:hidden;text-overflow:ellipsis}
 #ddList.long{padding-right:calc(var(--ddbar) + 4px)}
 #ddList .ddrows{height:200px;width:100%;box-sizing:border-box}
-#ddList.long .qbar{left:auto!important;top:4px!important;right:4px;height:200px!important}
+#ddList.long .qbar{position:absolute;left:auto!important;top:4px!important;right:4px;height:200px!important}
