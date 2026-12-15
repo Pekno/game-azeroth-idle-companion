@@ -518,3 +518,42 @@ test('Alterac Valley at level 60: the tall window in the preparation, a tower bu
   await expect(map.locator('.avrow.ord')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Warsong Gulch: once the hero’s fight is over, no spell effect is left on the field (#461)', async ({ page }) => {
+  test.setTimeout(600_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': { ...bgSave(), level: 15 } }, '?seed=7');
+  await inZone(page);
+  await expect.poll(() => page.evaluate(() => ['wait', 'come', 'fight'].includes((window as any).__ga.game.zone.phase)), { timeout: 60_000 }).toBe(true);
+  await setSpeed(page, 8);
+  await page.keyboard.press('i');
+  const lfg = page.locator('#wLfg');
+  await lfg.locator('.cat[data-c="bg"]').click();
+  await lfg.locator('.bgr', { hasText: 'Warsong Gulch' }).click();
+  await lfg.locator('#find').click();
+  await expect(page.locator('#qpill')).toContainText('Warsong Gulch');
+  await closeOpen(page);
+  await page.evaluate(() => { (window as any).__ga.game.bgQueue.left = 0; });
+  await expect(page.locator('#veil .pready')).toBeVisible({ timeout: 60_000 });
+  await page.locator('#pin').click();
+  await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('bg');
+  // Waited for inside the page: the hero seated in a fight with effects playing, then the fight over; the sim frozen once it has been for 6 s of play.
+  const left = await page.evaluate(() => new Promise<number>((done) => {
+    const ga = (window as any).__ga;
+    let fought = false;
+    let overAt = 0;
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      const inFight = !!ga.game.match?.fights.some((f: any) => f.scene);
+      if (inFight) { fought = true; overAt = 0; }
+      else if (fought) {
+        overAt = overAt || Date.now();
+        if (Date.now() - overAt > 2500) { clearInterval(id); ga.setSpeed(0); done(ga.view.fx.size); }
+      }
+      if (Date.now() - t0 > 400_000) { clearInterval(id); done(-1); }
+    }, 50);
+  }));
+  expect(left, 'effects left on the field after the fight (-1: no fight seen)').toBe(0);
+  await shoot(page, 'w9-fight-over');
+  expect(errors).toEqual([]);
+});

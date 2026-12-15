@@ -22,9 +22,9 @@ beforeAll(() => {
 });
 
 /** A level 60 game in a match (seed 21, the combat log on), the proposal accepted. */
-const inMatch = (): Game => {
-  const g = new Game({ seed: 21, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: true });
-  g.dispatch({ type: 'bgQueue', bg: 'bg:3' });
+const inMatch = (bg = 'bg:3', seed = 21): Game => {
+  const g = new Game({ seed, content: CONTENT, save: structuredClone(saveWith({ level: 60 })), combatLog: true });
+  g.dispatch({ type: 'bgQueue', bg });
   for (let i = 0; i < 6 * 60 && g.mode !== 'bg'; i++) {
     g.advance(1000);
     g.dispatch({ type: 'bgAccept' });
@@ -205,11 +205,12 @@ describe('the ground of a match', () => {
 });
 
 describe('the spells’ effects after a fight in a match', () => {
-  it('are all gone once the fight is, whatever frame ended them', () => {
-    const g = inMatch();
+  it.each([['bg:1', 'Alterac Valley'], ['bg:2', 'Arathi Basin'], ['bg:3', 'Warsong Gulch']])('are all gone once the fight is, whatever frame ended them (%s, %s)', (bg) => {
+    const g = inMatch(bg);
     const c = new Choreo();
     const fx = new FxDirector();
     let live = false;
+    let lone: ReturnType<typeof bgFightIn>['party'] = [];
     let ended = 0;
     for (let i = 0; i < 6000 && g.match && ended < 3; i++) {
       g.advance(100);
@@ -217,12 +218,13 @@ describe('the spells’ effects after a fight in a match', () => {
       if (h?.scene && h.fight) {
         const { fin, party } = bgFightIn(g, h.fight, h.scene, c);
         fx.step(c.step({ ...fin, height: () => 28 }), party, 100);
+        lone = party.slice(0, 1);
         if (fx.size) live = true;
         continue;
       }
       if (!live) continue;
-      // The fight is over: the scene draws its frames with none, as `drawBg` does.
-      for (let k = 0; k < 400; k++) fx.step(null, [], 100);
+      // The fight is over: the scene draws its frames with none and the lone hero's party, as `drawBg` does; six seconds later nothing is left.
+      for (let k = 0; k < 60; k++) fx.step(null, lone, 100);
       expect(fx.size, `the effects left ${i} ticks in`).toBe(0);
       live = false;
       ended++;
