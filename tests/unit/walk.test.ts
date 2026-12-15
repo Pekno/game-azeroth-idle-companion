@@ -7,7 +7,7 @@ import { CONTENT, trainedSave } from './helpers/content.ts';
 import { npcSpec } from '../../src/render/actor.ts';
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import {
-  approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame,
+  approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame, walking,
 } from '../../src/render/walk.ts';
 import { landingReach } from '../../src/render/road-water.ts';
 import { W } from '../../src/render/stage.ts';
@@ -77,9 +77,27 @@ describe('the walk on the road', () => {
       return targetSpeed(g, w);
     };
     expect(at('wait')).toBe(ROAD_SPEED);
-    // At a loot window too: the group stands at the bodies. On a flight, the hearthstone is cast on the spot and the
-    // walk into the new zone is drawn from game time, like the walk back from the inn.
-    for (const p of ['fight', 'die', 'loot', 'rest', 'dead', 'fallen', 'mourn', 'inn', 'travel'] as const) expect(at(p), p).toBe(0);
+    // At a loot window too: the group stands at the bodies. On a flight's stone leg the hearthstone is cast on the spot
+    // (the walk home of a trip, z.walk > 0, is its own case below) and the walk into the new zone is drawn from game time.
+    for (const p of ['fight', 'die', 'loot', 'rest', 'dead', 'fallen', 'mourn', 'inn', 'travel'] as const) expect(at(p), p).toBe(0); // travel: z.walk is 0 here
+  });
+
+  it('the walk back to the Town on foot, in a trip to another zone, is a walk: the road goes by the other way and the pose is a walk (#414)', () => {
+    const g = heroGame(1);
+    const w = newWalk();
+    g.zone.phase = 'travel';
+    g.zone.walk = 28_570;
+    g.zone.t = 1_000;
+    w.v = targetSpeed(g, w);
+    expect(w.v).toBeLessThan(0);
+    expect(walking(w)).toBe(true);
+    // Past the walk home (the town leg): the lead walk is over and the group stands.
+    g.zone.t = g.zone.walk + 1_000;
+    expect(targetSpeed(g, w)).toBe(0);
+    // The stone's own leg (no walk home): the hearthstone is cast on the spot.
+    g.zone.t = 1_000;
+    g.zone.walk = 0;
+    expect(targetSpeed(g, w)).toBe(0);
   });
 
   it('a monster that comes at a group standing still is an ambush: it charges from the start', () => {
