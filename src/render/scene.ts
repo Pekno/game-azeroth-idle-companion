@@ -732,6 +732,11 @@ export function sceneLayers(zoneId: string, sceneZone = zoneId): SceneLayers {
   return layers;
 }
 
+/** The left edge of a near piece (scene px) from its anchor x: a mirrored piece's anchor sits that far from its right edge. Its right edge is `left + w`. */
+export function nearLeft(x: number, w: number, ax: number, mirror: boolean | undefined): number {
+  return x - (mirror ? w - ax : ax);
+}
+
 /**
  * The near grass in view, gone by as far as the group walked (the near band's factor), each a drawable to sort with the
  * bodies by its feet: one a pixel lower than a body's stands in front of it, a tie goes to the body (the key sits half a row above the feet).
@@ -742,7 +747,7 @@ export function nearDrawables(zoneId: string, road: number, sceneZone = zoneId):
   const out: Array<{ feet: number; x: number; left: number; right: number; draw: (g: Ctx2D) => void }> = [];
   for (const p of L.near) {
     const x = (((p.x - off) % LW) + LW) % LW;
-    const left = x - (p.mirror ? p.v.w - p.v.ax : p.v.ax);
+    const left = nearLeft(x, p.v.w, p.v.ax, p.mirror);
     // Seen where it falls, and a layer's width to the left when it comes round from the wrap.
     for (const dx of [0, -LW]) {
       if (left + dx >= W || left + dx + p.v.w <= 0) continue;

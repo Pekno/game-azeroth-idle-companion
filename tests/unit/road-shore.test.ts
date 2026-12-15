@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/sim/config.ts';
 import { ROAD_SPEED } from '../../src/render/walk.ts';
 import { W } from '../../src/render/stage.ts';
+import { nearLeft } from '../../src/render/scene.ts';
 import { PX_PER_YD, mergeWater, sceneSpans, wetAt } from '../../src/render/road-shore.ts';
 
 describe('road shores (#421)', () => {
@@ -60,5 +61,19 @@ describe('road shores (#421)', () => {
     expect(ROAD_SPEED * k * 1000).toBeCloseTo(runYps * k * PX_PER_YD, 6);
     const swim = CONFIG.zone.walk.swimYps;
     expect(ROAD_SPEED * (swim / runYps) * 1000).toBeCloseTo(swim * PX_PER_YD, 6);
+  });
+
+  it('a near piece\'s footprint spans its width and holds its anchor', () => {
+    for (const mirror of [false, true]) {
+      for (const [w, ax] of [[10, 5], [24, 3], [24, 21], [7, 0], [7, 7]]) {
+        for (const x of [-30, 0, 100, 503]) {
+          const left = nearLeft(x, w, ax, mirror);
+          const right = left + w;
+          expect(right - left).toBe(w);
+          expect(left).toBeLessThanOrEqual(x);
+          expect(x).toBeLessThanOrEqual(right);
+        }
+      }
+    }
   });
 });
