@@ -1,7 +1,11 @@
 import type { Landmark, QuestGoalKind } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
+import { sideNodes } from '../sim/flights.ts';
 import { roadK } from '../sim/mount.ts';
 import { ghostRoute, ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, routeCut, routeMs, usableMark, type LegLeft, type Route, type RouteSeg } from '../sim/zone.ts';
+import { homeMs } from '../sim/zone/trip.ts';
+import { sideOf } from '../sim/zone/walk.ts';
+import { tripWalk, type TripGoal } from './trip-walk.ts';
 
 /*
  * Where things are on a zone's picture (issue #285, the views of the real walks): the world point of a place (`[x, y]` yards, x north, y west) on the zone's map
@@ -121,6 +125,12 @@ export function heroPlace(g: Game): HeroPlace | null {
     const r = onRoute(leg.route, z.t, roadK(g));
     return { at: r.at, heading: r.heading, casting: false, ghost: false, seg: r.seg, ahead: r.ahead, boat: r.boat };
   }
+  if (trip?.leg === 'fly') {
+    // The route's walk to a master, a dock or a Town (issue #415): held on the picture when the walk leaves the zone.
+    const tw = tripWalk(g);
+    const box = g.zoneDef().extent!.box;
+    if (tw) return { at: [Math.min(box[2], Math.max(box[0], tw.at[0])), Math.min(box[3], Math.max(box[1], tw.at[1]))], heading: tw.heading, casting: false, ghost: false, seg: tw.seg, ahead: tw.ahead };
+  }
   const at = heroNow(g) ?? body;
   return { at, heading: walking ? delta(leg.from, leg.to) : null, casting: false, ghost: false, seg: null, ahead: null };
 }
@@ -229,27 +239,62 @@ export function zoneMapMarks(g: Game, now: number = typeof performance === 'unde
   return marks;
 }
 
+/** A walk's yards and ms left, and, for a zone change's walk, where it goes (the words and the icon of a master, a dock or a Town). */
+export type DestWalk = LegLeft & { goal?: TripGoal };
+
 /** What the walk under way leads to, for the maps: the place, the client's icon where it has one, and the text of the legend. */
 export interface Destination {
   at: Pt;
   ic: string | null;
-  walk: LegLeft;
+  walk: DestWalk;
+}
+
+/** The client's taxi icons (the same ids as ui/map-marks.ts: render cannot import from ui). */
+const TAXI_KNOWN = 'taxiKnown';
+const TAXI_UNKNOWN = 'taxiUnknown';
+
+/** A flight master of the hero's side standing within this many yards of a spot is the spot. */
+const MASTER_YD = 5;
+
+/** The icon of a walk home: the taxi's where a flight master stands (the way home before a flight), the inn's otherwise. */
+function homeIcon(g: Game, at: Pt): string {
+  const m = sideNodes(g.content, sideOf(g)).find((n) => n.map === g.zoneDef().extent?.map && Math.hypot(n.at[0] - at[0], n.at[1] - at[1]) <= MASTER_YD);
+  if (!m) return 'townInn';
+  return g.player.taxi.includes(m.id) ? TAXI_KNOWN : TAXI_UNKNOWN;
 }
 
 /** The destination of the leg under way, null when the group does not walk to a place (a fight, a rest, a walk in place). */
 export function destination(g: Game): Destination | null {
-  const walk = legLeft(g);
   const z = g.zone;
+  if (z.phase === 'travel') {
+    const trip = legOf(g);
+    const leg = z.leg;
+    if (trip?.leg === 'walk' && leg?.kind === 'home' && leg.done && z.walk > 0) {
+      const left = Math.max(0, homeMs(z) - z.t);
+      const m = sideNodes(g.content, sideOf(g)).find((n) => Math.hypot(n.at[0] - leg.to[0], n.at[1] - leg.to[1]) <= MASTER_YD);
+      const goal: TripGoal = m ? { kind: 'master', id: m.id, known: g.player.taxi.includes(m.id), name: m.name } : { kind: 'home', name: 'maître de vol' };
+      return { at: [leg.to[0], leg.to[1]], ic: homeIcon(g, leg.to), walk: { kind: 'home', yd: leg.yd * (left / z.walk), ms: left, goal } };
+    }
+    const tw = tripWalk(g);
+    if (!tw) return null;
+    const ic = tw.goal.kind === 'master' ? (tw.goal.known ? TAXI_KNOWN : TAXI_UNKNOWN) : null;
+    return { at: tw.to, ic, walk: { kind: 'home', yd: tw.yd, ms: tw.ms, goal: tw.goal } };
+  }
+  const walk = legLeft(g);
   if (!walk) return null;
   if (walk.kind === 'ghost') return { at: heroAt(g), ic: null, walk };
   const leg = z.leg;
   if (!leg || leg.flat) return null;
-  const ic = walk.kind === 'giver' ? 'questAvailable' : walk.kind === 'handin' ? 'questComplete' : walk.kind === 'objective' ? 'objPack' : walk.kind === 'home' ? (walk.then === 'vendor' ? 'roadMeal' : 'townInn') : null;
+  const ic = walk.kind === 'giver' ? 'questAvailable' : walk.kind === 'handin' ? 'questComplete' : walk.kind === 'objective' ? 'objPack' : walk.kind === 'home' ? (walk.then === 'vendor' ? 'roadMeal' : homeIcon(g, [leg.to[0], leg.to[1]])) : null;
   return { at: [leg.to[0], leg.to[1]], ic, walk };
 }
 
 /** The walk's words (French), the way the outing bar and the tracker say it. */
-export function walkWords(w: LegLeft): string {
+export function walkWords(w: DestWalk): string {
+  if (w.goal && !w.ride) {
+    if (w.goal.kind === 'master' || w.goal.kind === 'home') return 'En route vers le maître de vol';
+    return `En route vers ${w.goal.name}`;
+  }
   // On a boat or a zeppelin (a trip's crossing, or a same-zone ferry's, issue #24), whatever the walk is for.
   // The wait at the dock, then the crossing (#307).
   if (w.ride) return w.ride.boarding ? `En attente du ${w.ride.kind === 'ship' ? 'bateau' : 'zeppelin'} pour ${w.ride.dock}` : `${w.ride.kind === 'ship' ? 'En bateau' : 'En zeppelin'} vers ${w.ride.dock}`;
@@ -264,7 +309,7 @@ export function walkWords(w: LegLeft): string {
 }
 
 /** The whole line: the words, the yards left in metres and, when `withTime`, the time left (game time at the hero's pace now: « 24 s », « 1 min 05 s »). */
-export function walkLine(w: LegLeft, withTime = true): string {
+export function walkLine(w: DestWalk, withTime = true): string {
   // On a boat or at its dock the time left is the wait's or the crossing's, and there are no yards to walk.
   const s = Math.ceil((w.ride ? w.ride.leftMs : w.ms) / 1000);
   const t = s >= 60 ? `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`;
