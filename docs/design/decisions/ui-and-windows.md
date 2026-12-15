@@ -216,6 +216,9 @@ Part of the design docs (docs/design.md).
   Why: the tips teach the interface and must never move a seed. 2 Dec 2026 (issue #161).
 - No « show less at the start » interface: tips only, the micro-menu stays whole (the 10 Nov 2026 decision stands).
   Why: it would go against that decision and needs the owner's word. 2 Dec 2026 (issue #161).
+- Dropdowns are the client's UIDropDownMenu, never the browser's `<select>` (the owner, 2026-12-15, #418: « Dropdown UI component need to be stylized as proper WoW UI, not regular web components »); the workshop keeps its own.
+  An open list stays open while its box's id, options and value hold, and closes without a pick otherwise (the Game Designer, autopilot, #418, replacing « a re-render closes it »); a list over 10 rows scrolls in a 10-row window.
+  Why: windows re-render all the time, and a list that closed under the mouse would be a bug.
 
 ## Rejected
 
