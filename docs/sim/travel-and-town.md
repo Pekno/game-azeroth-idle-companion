@@ -18,7 +18,7 @@ Part of the simulation's docs (docs/sim.md).
   The trip is saved as it is asked, changed or cancelled (`travelTo` raises `save`) and as it sets off (`setOff`), not only at the landing: a page closed without its `pagehide` save still comes back with it.
   `travelTo`'s rules: refused in a dungeon and while teleporting;
   asked away from `wait`, « Tu prendras le vol pour X dès que possible. »;
-  the hero's zone with a trip asked and not started cancels it (« Rester ici », « Tu restes où tu es. »);
+  the hero's zone with a trip asked and not started cancels it (a click on a flight master of the hero's zone on the zoomed world map, `flightAction`; « Rester ici » stays as the button only where that zone has no master on its picture; « Tu restes où tu es. »);
   in the air, another zone re-targets the flight (« Tu changes de route : direction X. »), not the zone left behind (« Tu es déjà en route pour X : attends d’atterrir. »: `to` the hero's own zone would read as landed, with no landing);
   landed, the hero's zone does nothing, and another one shuts the window and flies again from this Town (`z.t` back to the `town` mark, `shopDone` false: its errands come at the next landing; « Tu repars : direction X. »).
   A trip asked during the night leaves from the inn's door at dawn (`innStep`'s dawn shortcut: `setOff(g, true)`, the `town` leg from `flight.fromTownAt`, 0.2, past the landing flash; « Bien reposé, tu rejoins le maître de vol : direction X (…). »; no second hearthstone, no walk back: the landing rolls the new outing).
