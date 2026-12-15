@@ -8,6 +8,9 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
  * its ramp, #323) and the elevator's car at its deck's level come up under the group, which walks the ramp onto the car (up) or off it (down) and rides it up or down, the
  * scenery standing still, a mounted rider staying on its mount. Looked at in `road-swim-<w>.png`, `road-lift-<phase>-<w>.png` (and `-zoom-`: `up-foot`, `up-ramp`,
  * `up-car`, `down-car`, `down-ramp`) and, for the three female tauren heroes (their sheets' cell was widened), `road-tauren-<class>-<state>.png`.
+ * #421: the water's shores scroll through the frame at the road's pace: `road-shore-in-<w>.png` (the near shore coming in from the right, the hero still on land),
+ * `road-shore-swim-<w>.png` (opaque water to the canvas's bottom row, no road or grass under the swimmer), `road-shore-out-<w>.png` (the far shore coming in), and the
+ * descent's landing leaving to the left with the road: `road-lift-leaving-<w>.png`.
  */
 
 /** The group's part of the screen, cropped for the screenshots to read the bodies (the 1152 wide layout's: the scene's middle). */
@@ -19,6 +22,11 @@ const LANDING = { x: 150, y: 150, width: 850, height: 420 };
 test.use({ deviceScaleFactor: 2 });
 
 const CELL = 533.3333333 / 128;
+
+/** The shore shots' crop: the scene's lower band, where the ground, the water and the bodies are (the canvas fills the screen's width). */
+const bandOf = (w: number) => ({ x: 0, y: 150, width: w, height: 430 });
+/** The ground's deep water (render/road-water.ts `SEA_DEEP`, #22587a). */
+const SEA_DEEP = [0x22, 0x58, 0x7a];
 
 /** Puts the hero on a route that runs 240 yards of land, then `mid`, then 240 yards of land; `into` ms into the middle stretch. `up`: the lift's ride goes up (else down). */
 async function onRoute(page: Page, mid: 'water' | 'lift', into: number, up = false, k = 1): Promise<void> {
@@ -89,6 +97,14 @@ for (const w of [1152, 1512]) {
     const land = await page.evaluate(() => ({ swim: (window as any).__ga.view.walk.swim, v: (window as any).__ga.view.walk.v }));
     expect(land.swim).toBe(0);
     await expect(page.locator('#buffs .bf[data-mount]')).toHaveCount(1);
+    // (The forced routes of the test stand in for legs; an earlier route's span may be kept, so the spans are looked up by where they lie.)
+    // The near shore comes in from the right, the hero still on land (the spans are in road px, ahead of the road's x).
+    await onRoute(page, 'water', -2500, false, 1.6);
+    await settle(page, 250);
+    const near = await page.evaluate(() => { const v = (window as any).__ga.view.walk; const sp = v.water.at(-1); return { a: sp?.a, x: v.x, swim: v.swim }; });
+    expect(near.a).toBeGreaterThan(near.x);
+    expect(near.swim).toBe(0);
+    await page.screenshot({ path: `${SHOTS}/road-shore-in-${w}.png`, clip: bandOf(w) });
     // 80 yards into the swim: on foot, in the water.
     await onRoute(page, 'water', (80 / 4.72) * 1000, false, 1.6);
     await settle(page);
@@ -101,6 +117,33 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#trip .tcm')).toContainText('à la nage');
     await page.screenshot({ path: `${SHOTS}/road-swim-${w}.png` });
     await page.screenshot({ path: `${SHOTS}/road-swim-zoom-${w}.png`, clip: ZOOM });
+    // The ground is water: the canvas's bottom row, at the hero's x, is the deep sea under the wading tint, no road or grass.
+    // (The party's home is the stage's right of centre; the water covers the whole view 80 yards in, so the canvas's middle stands for it.)
+    const px = await page.evaluate(() => {
+      const c = document.getElementById('sc') as HTMLCanvasElement;
+      const d = c.getContext('2d')!.getImageData(Math.floor(c.width / 2), c.height - 1, 1, 1).data;
+      return [d[0], d[1], d[2]];
+    });
+    for (let i = 0; i < 3; i++) expect(Math.abs(px[i] - SEA_DEEP[i])).toBeLessThanOrEqual(20);
+    // (The translucent wading surface is drawn over the ground, so the sea's deep colour reads a few levels lighter; a road or grass would not be blue.)
+    expect(px[2]).toBeGreaterThan(px[1]);
+    expect(px[1]).toBeGreaterThan(px[0]);
+    await page.screenshot({ path: `${SHOTS}/road-shore-swim-${w}.png`, clip: bandOf(w) });
+    // The far shore comes in: 320 yards of water, 80 walked, the span's far edge is inside the frame (the view's width is the canvas's).
+    await onRoute(page, 'water', (300 / 4.72) * 1000, false, 1.6);
+    await settle(page, 250);
+    const far = await page.evaluate(() => { const v = (window as any).__ga.view.walk; return { b: v.water.at(-1)?.b, x: v.x, W: (document.getElementById('sc') as HTMLCanvasElement).width }; });
+    expect(far.b).toBeGreaterThan(far.x);
+    expect(far.b).toBeLessThan(far.x + far.W);
+    await page.screenshot({ path: `${SHOTS}/road-shore-out-${w}.png`, clip: bandOf(w) });
+    // A hero loaded mid-swim (a jump of the view) is in full water at once, the shore already behind them.
+    await onRoute(page, 'water', 20000, false, 1.6);
+    await page.evaluate(() => { (window as any).__ga.view.walk.at = -1; });
+    await settle(page, 100);
+    const loaded = await page.evaluate(() => { const v = (window as any).__ga.view.walk; const sp = v.water.find((s: { a: number; b: number }) => s.a < v.x && s.b > v.x); return { swim: v.swim, a: sp?.a, b: sp?.b, x: v.x }; });
+    expect(loaded.swim).toBe(1);
+    expect(loaded.a).toBeLessThan(loaded.x);
+    expect(loaded.b).toBeGreaterThan(loaded.x);
     expect(errors).toEqual([]);
   });
 }
@@ -179,6 +222,14 @@ for (const w of [1152, 1512]) {
     expect(down.v).toBeGreaterThan(0.01);
     await mountOn();
     await shot('down-ramp');
+    // A second on, the landing has moved left with the road, still drawn (not faded in place).
+    const x0 = await page.evaluate(() => (window as any).__ga.view.walk.x - (window as any).__ga.view.walk.lift.x0);
+    await settle(page, 1000);
+    const leaving = await page.evaluate(() => ({ k: (window as any).__ga.view.walk.lift.k, d: (window as any).__ga.view.walk.x - (window as any).__ga.view.walk.lift.x0 }));
+    expect(leaving.k).toBe(1);
+    expect(leaving.d).toBeGreaterThan(x0);
+    expect(leaving.d).toBeGreaterThan(0);
+    await page.screenshot({ path: `${SHOTS}/road-lift-leaving-${w}.png`, clip: bandOf(w) });
     // Off the lift: the group is on the road's ground again; the landing, after a descent, scrolls away with the road (#421) rather than fading, so it still stands here.
     await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + 1500; g.touch('tracker'); });
     await settle(page, 1500);
