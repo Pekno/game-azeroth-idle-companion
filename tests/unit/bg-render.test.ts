@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
 import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
+import { FxDirector } from '../../src/render/fx-director.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
 import { shownEnemy } from '../../src/render/zone-scene.ts';
 import type { BgFight, BgNpc } from '../../src/sim/bg/types.ts';
@@ -201,4 +202,31 @@ describe('the ground of a match', () => {
     m.acc = 300;
     expect(bgRoad(m, false)).toBe(last);
   });
+});
+
+describe('the spells’ effects after a fight in a match', () => {
+  it('are all gone once the fight is, whatever frame ended them', () => {
+    const g = inMatch();
+    const c = new Choreo();
+    const fx = new FxDirector();
+    let live = false;
+    let ended = 0;
+    for (let i = 0; i < 6000 && g.match && ended < 3; i++) {
+      g.advance(100);
+      const h = bgHero(g);
+      if (h?.scene && h.fight) {
+        const { fin, party } = bgFightIn(g, h.fight, h.scene, c);
+        fx.step(c.step({ ...fin, height: () => 28 }), party, 100);
+        if (fx.size) live = true;
+        continue;
+      }
+      if (!live) continue;
+      // The fight is over: the scene draws its frames with none, as `drawBg` does.
+      for (let k = 0; k < 400; k++) fx.step(null, [], 100);
+      expect(fx.size, `the effects left ${i} ticks in`).toBe(0);
+      live = false;
+      ended++;
+    }
+    expect(ended).toBeGreaterThan(0);
+  }, 300_000);
 });

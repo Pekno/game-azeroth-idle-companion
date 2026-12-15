@@ -1000,6 +1000,12 @@ export class FxDirector {
         if (f && held.key === 'nature') this.spawn(natureHand, { x: held.fx.options.x ?? 0, y: held.fx.options.y ?? 0, seed: 5 });
       }
     }
+    // A charge whose caster is no longer in the party (a scene that drew its frame with another one: a battleground's lone hero) is let go too.
+    for (const [mate, held] of this.charges) {
+      if (party.some((p) => p.mate === mate)) continue;
+      this.letGo(held);
+      this.charges.delete(mate);
+    }
 
     // What flies: the school's bolt, an arrow, a bullet, a hammer follow the game's path, their landing starts where they land.
     const flying = new Set<string>();
