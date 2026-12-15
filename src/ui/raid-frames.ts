@@ -105,13 +105,14 @@ export function bgRaidFramesHTML(app: App): string {
   let seat = 0;
   const groups = bgRaidGroups(g).map((list, k) => {
     const cells = list.map((p) => {
-      const down = p.state === 'dead' || p.hp <= 0;
+      const gone = p.state === 'walk';
+      const down = !gone && (p.state === 'dead' || p.hp <= 0);
       const col = classColor(g.content, p.cls);
       return (
-        `<div class="rfc${p.me ? ' me' : ''}${down ? ' dead' : ''}" data-seat="${seat++}">` +
+        `<div class="rfc${p.me ? ' me' : ''}${down ? ' dead' : ''}${gone ? ' gone' : ''}" data-seat="${seat++}">` +
         `<i class="rfh" style="background-color:${col};width:${down ? 0 : p.hp}%"></i>` +
         `<span class="rfn">${im(RL[p.role].ic, 8)}<b>${esc(p.name)}</b></span>` +
-        `<span class="rfp">${down ? 'Mort' : `${Math.round(p.hp)} %`}</span>` +
+        `<span class="rfp">${raidCellText(gone, false, down, p.hp)}</span>` +
         `<i class="rfm"></i></div>`
       );
     }).join('');
@@ -133,14 +134,16 @@ export function bgRaidBars(app: App, fillPower: (el: HTMLElement, p: { kind: Pow
     const p = seats[Number(el.dataset.seat)];
     if (!p) return;
     const m = seated.get(p.name);
-    const down = p.state === 'dead' || (m ? m.hp <= 0 : p.hp <= 0);
+    const gone = p.state === 'walk';
+    const down = !gone && (p.state === 'dead' || (m ? m.hp <= 0 : p.hp <= 0));
     const hp = down ? 0 : Math.max(0, m ? (C.shownHp(m) ?? m.hp) : p.hp);
     const fill = el.children[0] as HTMLElement;
     const text = el.children[2] as HTMLElement;
     const power = el.children[3] as HTMLElement;
     write(el, 'h', hp.toFixed(1), (v) => (fill.style.width = `${v}%`));
-    write(el, 't', raidCellText(false, false, down, hp), (v) => (text.textContent = v));
+    write(el, 't', raidCellText(gone, false, down, hp), (v) => (text.textContent = v));
     el.classList.toggle('dead', down);
+    el.classList.toggle('gone', gone);
     if (m) fillPower(power, P.of(g, m), C.shownMana(m) ?? m.mana, down);
     else write(power, 'w', down ? '0' : p.mana.toFixed(0), (v) => (power.style.width = `${v}%`));
   });

@@ -7,7 +7,7 @@ import { openInspect } from './inspect.ts';
 import { openProfile } from './stranger.ts';
 import { $, esc } from './kit.ts';
 import { lifeSignal, onLifeEnd } from './life.ts';
-import { raidSeat } from './raid-frames.ts';
+import { bgRaidGroups, raidSeat } from './raid-frames.ts';
 import { screenH, screenPoint, screenW } from './screen.ts';
 import { hideTip } from './tooltip.ts';
 import type { App } from './types.ts';
@@ -25,7 +25,14 @@ export function unitAt(app: App, target: Element): string | null {
   const row = target.closest<HTMLElement>('#wGuild .grow[data-gsel],#wGuild .grow[data-rsel]');
   if (row) return row.dataset.gsel ?? row.dataset.rsel ?? null;
   const seat = target.closest<HTMLElement>('#party .rfc');
-  if (seat) return (g.run ? raidSeat(g.run, Number(seat.dataset.seat)) : undefined)?.name ?? null;
+  if (seat) {
+    const i = Number(seat.dataset.seat);
+    if (g.mode === 'bg') {
+      const p = bgRaidGroups(g).flat()[i];
+      return p && !p.me ? p.name : null;
+    }
+    return (g.run ? raidSeat(g.run, i) : undefined)?.name ?? null;
+  }
   const frame = target.closest<HTMLElement>('#party .pf');
   if (!frame || frame.classList.contains('pet')) return null;
   return frameMates(g)[Number(frame.id.slice(2))]?.name ?? null;

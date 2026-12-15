@@ -45,6 +45,7 @@ Part of the UI and rendering docs (docs/ui.md).
   a raid of twenty, two columns), each seat a 56×19 cell (`.rfc`): their role's icon (the finder's) and name over the class's color as the life bar, the percent, a 2-px power bar;
   « Mort » and « Parti », a gold edge for the hero.
   The block ends above the chat with a hunter's pet frame pushing it down too (`tests/e2e/raid.spec.ts` measures it).
+  **In a battleground** (issue #423) the same grid shows the hero's side (`bgRaidFramesHTML`, `docs/ui/battleground.md`): 2 groups in Warsong Gulch, 3 in Arathi Basin, 8 in Alterac Valley, a walking player « Parti »; the right-click unit menu works on its seats. The Alterac Valley's eight groups were checked on the screenshots at 1152 and 1512 wide, clear of the chat and the match's HUD.
   No frame art: the client's `raidframe/` export has only the old window's pieces, the bars are plain CSS like the party frames'.
   `raidFramesHTML` writes it on the `party` flag (`renderParty`), `raidFrameBars` follows the fight each frame from `unitBars`, writing only what changed.
   A dungeon made for ten (Upper Blackrock Spire, `Run.others`) shows the same grid, its two groups of five (`othersOf(r).length`, `hud.ts renderParty`); the run's tracker block reads « Donjon (10) », the finder's pips count the ten seats (2/3/5) and the proposal's foot shows ten ready marks (`tests/e2e/dungeon-ten.spec.ts`, `23-ten-*.png`).
