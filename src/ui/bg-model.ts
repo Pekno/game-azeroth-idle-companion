@@ -315,13 +315,15 @@ export function bgTrackerLines(view: MatchView, name: string): { title: string; 
 
 /* ---------- the map window (ui/bg-map.ts) ---------- */
 
-/** The picture's box in the window, in pixels. */
-export const BG_MAP_BOX = { w: 384, h: 278 } as const;
+/** The picture's box in the window, in pixels (issue #424: 1.51× the former 384 × 278, the same ratio, so the crops below stay undistorted and their rooms' distances in px grow by as much). */
+export const BG_MAP_BOX = { w: 580, h: 420 } as const;
+/** The marks' scale on `BG_MAP_BOX` (the Alterac Valley strip keeps 1). */
+export const BG_MAP_MARK = 1.5;
 /** The part of each battleground's picture the box shows: [left, top, right, bottom] as fractions of the picture (the bases and the two starts sit in it, or just outside: `bgMapPoint` clamps). */
 export const BG_MAP_CROP: Record<string, readonly [number, number, number, number]> = {
   'bg:3': [0.22, 0.1, 0.78, 0.71],
   // Warsong Gulch: the two rooms sit far apart on the picture's height (0.113 and 0.929), so the box shows a little more than the
-  // picture (the dark ground shows past its edges), undistorted (width ÷ height 0.918), the rooms 34 px from the top and 58 from the bottom.
+  // picture (the dark ground shows past its edges), undistorted (width ÷ height 0.918), the rooms 34 px from the top and 58 from the bottom on the former 384 × 278 box (1.51× that now).
   'bg:2': [-0.05, -0.036, 1.07, 1.184],
   // Alterac Valley: the strip's 150 × 440 box shows the road's column of the 900 × 600 picture, undistorted (width ÷ height 0.2275 =
   // 150/440 ÷ 1.5), the two starts and the 13 places inside it (the first 33 px from the top, the last 36 from the bottom).
@@ -329,15 +331,17 @@ export const BG_MAP_CROP: Record<string, readonly [number, number, number, numbe
 };
 /** The Alterac Valley strip's box in the window, in pixels. */
 export const BG_AV_BOX = { w: 150, h: 440 } as const;
-/** How far from the box's edge a point is kept, in pixels. */
+/** How far from the Alterac Valley strip's edge a point is kept, in pixels. */
 const MAP_EDGE = 8;
+/** The same on `BG_MAP_BOX`: half a start emblem, Math.round(18 × 1.5) = 27 px, rounded up, so a clamped start is never cut. */
+export const BG_MAP_EDGE = 14;
 
 /** A `map` fraction of the picture as pixels of the box, clamped inside it. */
-export function bgMapPoint(crop: readonly [number, number, number, number], map: readonly [number, number], box: { readonly w: number; readonly h: number } = BG_MAP_BOX): [number, number] {
+export function bgMapPoint(crop: readonly [number, number, number, number], map: readonly [number, number], box: { readonly w: number; readonly h: number } = BG_MAP_BOX, edge: number = box === BG_MAP_BOX ? BG_MAP_EDGE : MAP_EDGE): [number, number] {
   const [l, t, r, b] = crop;
   const x = ((map[0] - l) / (r - l)) * box.w;
   const y = ((map[1] - t) / (b - t)) * box.h;
-  const clamp = (v: number, max: number): number => Math.round(Math.min(max - MAP_EDGE, Math.max(MAP_EDGE, v)));
+  const clamp = (v: number, max: number): number => Math.round(Math.min(max - edge, Math.max(edge, v)));
   return [clamp(x, box.w), clamp(y, box.h)];
 }
 
@@ -409,7 +413,7 @@ function mapDots(view: MatchView, crop: readonly [number, number, number, number
   return alive.map((p): BgMapDot => {
     const [x, y] = bgMapPoint(crop, p.pos, box);
     const a = p.slot * 2.399963;
-    const r = groups.get(key(p.pos))! > 1 ? SPREAD : 0;
+    const r = groups.get(key(p.pos))! > 1 ? (box === BG_MAP_BOX ? Math.round(SPREAD * BG_MAP_MARK) : SPREAD) : 0;
     return { name: p.name, team: p.team, cls: p.cls, me: p.me, guild: p.guild, x: Math.round(x + Math.cos(a) * r), y: Math.round(y + Math.sin(a) * r) };
   });
 }
