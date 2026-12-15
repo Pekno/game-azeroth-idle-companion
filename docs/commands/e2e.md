@@ -169,3 +169,5 @@ The second Maîtrise (2026-12-04, #238): the guild steps (`15-guild-window`, `16
 - #245: `calendar.spec.ts` plans a « Soirée JcJ » and plays its pop and strip; `offline.spec.ts` returns from an absence with a night inside it and two past the cap (the summary's blocks, « À faire maintenant » in view at 1152); `battleground.spec.ts` the finder's tab during a night.
 
 `battleground.spec.ts` gains Alterac Valley (#236): a level-60 hero's row and « Niveau 51 requis » at a lower level, a match opened, the tall window at 1152 and 1512 wide (the preparation, a tower burning, an order, a boss fight, the board), and an assertion that `#wBg` intersects neither the action bar nor the chat.
+
+`battleground.spec.ts` also checks the hero's side shown as raid frames (#423): Warsong Gulch's 10 seats in two groups of five and the party frames back after the match, Alterac Valley's 40 in eight groups.

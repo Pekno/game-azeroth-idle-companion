@@ -331,6 +331,12 @@ test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, t
   await setSpeed(page, 0);
   await expect(page.locator('#bgScore .bgsl.prep')).toBeVisible();
   await expect(map.locator('.bmflag')).toHaveCount(2);
+  // The hero's side is a raid (#423): ten seats in two groups of five, the hero's cell marked, the raid frames the PvE raids use.
+  await expect(page.locator('#party.raid .rfg')).toHaveCount(2);
+  await expect(page.locator('#party .rfc')).toHaveCount(10);
+  await expect(page.locator('#party .rfg').first().locator('.rfc')).toHaveCount(5);
+  await expect(page.locator('#party .rfc.me')).toHaveCount(1);
+  await expect(page.locator('#party .pf')).toHaveCount(0);
   await shoot(page, 'w2-prep', () => mapFits(page, true));
 
   // The gates open; a click on the enemy flag.
@@ -394,6 +400,9 @@ test('Warsong Gulch at level 15: the tab, the queue, the flags in every state, t
   await expect(board).toBeHidden();
   await setSpeed(page, 4);
   await expect.poll(() => mode(page), { timeout: 60_000 }).toBe('zone');
+  // Back to the party frames once the match is over.
+  await expect(page.locator('#party.raid')).toHaveCount(0);
+  await expect(page.locator('#party .rfc')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -443,6 +452,9 @@ test('Alterac Valley at level 60: the tall window in the preparation, a tower bu
   await page.waitForTimeout(500);
   await setSpeed(page, 0);
   await expect(map).toHaveClass(/\bav\b/);
+  // Forty seats in eight groups of five.
+  await expect(page.locator('#party.raid .rfg')).toHaveCount(8);
+  await expect(page.locator('#party .rfc')).toHaveCount(40);
   await expect(map.locator('.bmbox')).toHaveCSS('height', '440px');
   await expect(map.locator('.avrow').first()).toBeVisible();
 
