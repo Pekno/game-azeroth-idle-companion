@@ -41,5 +41,5 @@ export type { Route, RouteSeg } from './zone/path.ts';
 export { routeAt, routeBetween, routeCut, routeMs } from './zone/path.ts';
 export { tripTo, planZoneRoute, routeFrom } from './zone/route.ts';
 export type { Trip, Dest } from './zone/route.ts';
-export { heroAt, heroDock, heroNow, heroRide, heroRideAhead, heroSeg, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, ghostRoute, legRoute, walkTally } from './zone/walk.ts';
+export { heroAt, heroDock, heroNow, heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legProgress, questMarks, usable as usableMark, realWalks, homeSpot, vendorSpot, graveyardSpot, nearestSpot, homeYards, ghostYards, ghostRoute, legRoute, walkTally } from './zone/walk.ts';
 export { currentQuest, questGrey, questLogged, questsFor, questsLeft, questsOpen, questsReady, questsWaitFor, questsWaitRep, questWanted, repOpen, zoneProgress } from './quests.ts';
