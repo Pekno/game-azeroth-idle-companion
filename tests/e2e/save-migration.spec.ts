@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { pickDropdown } from './dropdown.ts';
 import { watchErrors, boot, inZone, closeOpen, SHOTS, setSpeed, onStage } from './playthrough/fixture.ts';
 
 test('migrates a prototype v2 save', async ({ page }) => {
@@ -62,7 +63,7 @@ test('migrates a prototype v2 save', async ({ page }) => {
   await page.keyboard.press('i');
   await expect(page.locator('#wLfg [data-opt="wishFirst"]')).toContainText('Préférer ma liste de souhaits');
   await expect(page.locator('#wLfg')).toContainText('Ta liste de souhaits est vide');
-  await page.locator('#ftype').selectOption('specific');
+  await pickDropdown(page, '#ftype', 'specific');
   const rows = page.locator('#wLfg .dr[data-i]');
   await expect(rows).toHaveCount(await page.evaluate(() => (window as any).__ga.game.content.dungeons.length as number));
   const stars = page.locator('#wLfg .dr[data-i] > span[style*="width:12px"] img');
@@ -75,8 +76,8 @@ test('migrates a prototype v2 save', async ({ page }) => {
     g.dispatch({ type: 'wish', item: pc.item });
     return [...new Set(pc.from.map((f) => f.dungeon))];
   });
-  await page.locator('#ftype').selectOption('random');
-  await page.locator('#ftype').selectOption('specific');
+  await pickDropdown(page, '#ftype', 'random');
+  await pickDropdown(page, '#ftype', 'specific');
   await expect(stars).toHaveCount(wished.length);
   // The raid tab: the world's seven raids, each a card, « Lancer le raid » greyed with its reason (level 60).
   await page.locator('#wLfg .cat[data-c="raid"]').first().click();

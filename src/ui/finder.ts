@@ -1,3 +1,4 @@
+import { dropdown, onPick } from './dropdown.ts';
 import { foughtBosses } from '../sim/draws.ts';
 import { art, im, type Art } from '../assets/index.ts';
 import { zoneById } from '../content/index.ts';
@@ -136,7 +137,7 @@ function roleButtons(app: App): string {
 }
 
 const typeSelect = (app: App): string =>
-  `<select id="ftype" class="sel"><option value="random"${app.ui.type === 'random' ? ' selected' : ''}>Donjon aléatoire</option><option value="specific"${app.ui.type === 'specific' ? ' selected' : ''}>Donjons spécifiques</option></select>`;
+  dropdown({ id: 'ftype', value: app.ui.type, ariaLabel: 'Type', options: [{ value: 'random', label: 'Donjon aléatoire' }, { value: 'specific', label: 'Donjons spécifiques' }] });
 
 /**
  * Who comes along (Phase E): « Places de guilde : 2/4 », the companion, and the guild members who will take the other
@@ -267,16 +268,16 @@ export function bindLfg(app: App): void {
       rerender();
     };
   }
-  const type = document.getElementById('ftype') as HTMLSelectElement | null;
+  const type = document.getElementById('ftype');
   if (type) {
-    type.onchange = () => {
+    onPick(type, (v) => {
       if (inQueue(g)) {
         uiSay('Quitte la file pour changer de type.');
         return rerender();
       }
-      ui.type = type.value as 'random' | 'specific';
+      ui.type = v as 'random' | 'specific';
       rerender();
-    };
+    });
   }
   const find = document.getElementById('find');
   if (find && ui.cat === 'bg') {

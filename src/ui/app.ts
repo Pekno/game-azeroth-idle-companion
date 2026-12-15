@@ -86,6 +86,7 @@ import { initSheetTips } from './sheet-tips.ts';
 import { bindInspect, inspectOpen, refreshInspect } from './inspect.ts';
 import { bindProfile, refreshProfile } from './stranger.ts';
 import { bindUnitMenu, closeUnitMenu } from './unit-menu.ts';
+import { bindDropdowns, closeDropdown, syncDropdown } from './dropdown.ts';
 import { bindTradeButtons, renderTradeButtons } from './trade-buttons.ts';
 import { bindBagDrag } from './bag-drag.ts';
 import { bindWindowClicks, closeAll, closeWin, reflowBag, refreshWins, renderWin, toggleWin } from './windows.ts';
@@ -883,6 +884,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       updateDummy(app);
       renderClock(app);
       syncNightPop(app);
+      syncDropdown();
       syncReleasePop(app);
       if (game.queue || game.bgQueue) renderQueueIndicator(app);
       if (ui.win === 'wLfg' && game.player.deserterMs > 0) renderWin(app, 'wLfg');
@@ -930,6 +932,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   bindBgMap(app);
   initSheetTips();
   bindUnitMenu(app);
+  bindDropdowns(app);
   bindQueueIndicator(app);
   bindPlates(app);
   initDurability(app, () => toggleWin(app, 'wChar'));
@@ -965,7 +968,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
       return;
     }
     // The client's question goes first (« Non »), then an item's card, over whatever it was opened from.
-    if (e.key === 'Escape' && (closeConfirm() || closeUnitMenu() || closeItemCard())) return;
+    if (e.key === 'Escape' && (closeDropdown() || closeConfirm() || closeUnitMenu() || closeItemCard())) return;
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the
       // veil (a dungeon proposal, a summary) is answered by its own buttons: Escape leaves it be.
