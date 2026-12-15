@@ -4,6 +4,8 @@ import type { PowerKind } from '../content/types.ts';
 import { raidGroups } from '../sim/raid.ts';
 import type { Run } from '../sim/run.ts';
 import type { Mate } from '../sim/types.ts';
+import type { BgPlayer } from '../sim/bg/types.ts';
+import type { Game } from '../sim/game.ts';
 import { isSpirit } from '../sim/auras.ts';
 import { raidCellText } from './frame-text.ts';
 import { esc, RL } from './kit.ts';
@@ -79,5 +81,67 @@ export function raidFrameBars(app: App, r: Run, fillPower: (el: HTMLElement, p: 
     el.classList.toggle('dead', down);
     el.classList.toggle('spirit', sp);
     fillPower(power, P.of(g, m), C.shownMana(m) ?? m.mana, down);
+  });
+}
+
+/* ---------- a battleground's raid ---------- */
+
+/**
+ * The hero's side of a match as a raid (issue #423): its players by seat, in groups of five as the client's raid does (the hero's group first:
+ * `slot` 0 is the hero). Ten in Warsong Gulch, fifteen in Arathi Basin, forty in Alterac Valley. Empty out of a match.
+ */
+export function bgRaidGroups(g: Game): BgPlayer[][] {
+  const match = g.match;
+  if (g.mode !== 'bg' || !match) return [];
+  const side = match.players.filter((p) => p.team === match.hero).sort((a, b) => a.slot - b.slot);
+  const out: BgPlayer[][] = [];
+  for (let i = 0; i < side.length; i += 5) out.push(side.slice(i, i + 5));
+  return out;
+}
+
+/** The raid frames of a match: the same grid and cells as a PvE raid's, the hero's side group by group. */
+export function bgRaidFramesHTML(app: App): string {
+  const g = app.game;
+  let seat = 0;
+  const groups = bgRaidGroups(g).map((list, k) => {
+    const cells = list.map((p) => {
+      const down = p.state === 'dead' || p.hp <= 0;
+      const col = classColor(g.content, p.cls);
+      return (
+        `<div class="rfc${p.me ? ' me' : ''}${down ? ' dead' : ''}" data-seat="${seat++}">` +
+        `<i class="rfh" style="background-color:${col};width:${down ? 0 : p.hp}%"></i>` +
+        `<span class="rfn">${im(RL[p.role].ic, 8)}<b>${esc(p.name)}</b></span>` +
+        `<span class="rfp">${down ? 'Mort' : `${Math.round(p.hp)} %`}</span>` +
+        `<i class="rfm"></i></div>`
+      );
+    }).join('');
+    return `<div class="rfg"><div class="rft">Groupe ${k + 1}</div>${cells}</div>`;
+  });
+  return `<div class="rfgrid" style="grid-template-rows:repeat(2,auto)">${groups.join('')}</div>`;
+}
+
+/** Each frame in a match: a player seated in the hero's fight shows the fight's life and power, the others their player's own. */
+export function bgRaidBars(app: App, fillPower: (el: HTMLElement, p: { kind: PowerKind; pct: number | null }, mana: number, dead?: boolean) => number): void {
+  const g = app.game;
+  const scene = g.match && g.mode === 'bg' ? g.match.fights.find((f) => f.scene && f.scene.units.size && [...f.scene.units.values()].some((m) => m.me))?.scene : null;
+  const seated = new Map<string, Mate>();
+  if (scene) for (const m of scene.units.values()) if (!m.pet) seated.set(m.me ? g.player.name : m.name, m);
+  const C = app.view.choreo;
+  const P = app.view.power;
+  const seats = bgRaidGroups(g).flat();
+  document.querySelectorAll<HTMLElement>('#party .rfc').forEach((el) => {
+    const p = seats[Number(el.dataset.seat)];
+    if (!p) return;
+    const m = seated.get(p.name);
+    const down = p.state === 'dead' || (m ? m.hp <= 0 : p.hp <= 0);
+    const hp = down ? 0 : Math.max(0, m ? (C.shownHp(m) ?? m.hp) : p.hp);
+    const fill = el.children[0] as HTMLElement;
+    const text = el.children[2] as HTMLElement;
+    const power = el.children[3] as HTMLElement;
+    write(el, 'h', hp.toFixed(1), (v) => (fill.style.width = `${v}%`));
+    write(el, 't', raidCellText(false, false, down, hp), (v) => (text.textContent = v));
+    el.classList.toggle('dead', down);
+    if (m) fillPower(power, P.of(g, m), C.shownMana(m) ?? m.mana, down);
+    else write(power, 'w', down ? '0' : p.mana.toFixed(0), (v) => (power.style.width = `${v}%`));
   });
 }
