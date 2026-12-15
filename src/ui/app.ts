@@ -931,7 +931,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   bindBgMap(app);
   initSheetTips();
   bindUnitMenu(app);
-  bindDropdowns(app);
+  bindDropdowns();
   bindQueueIndicator(app);
   bindPlates(app);
   initDurability(app, () => toggleWin(app, 'wChar'));
