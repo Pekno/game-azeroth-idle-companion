@@ -2,7 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
-import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, heroRideAhead, heroSeg, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, heroRideAhead, heroSeg, heroWaterAhead, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
 import { lyingFrame, type ActorSpec } from './actor.ts';
@@ -10,7 +10,8 @@ import { CORPSE_FADE_MS, CORPSE_MS, type FoeSpec } from './monsters.ts';
 import { frameByDistance, frameByTime } from './clock.ts';
 import { MONSTER_FRAMES, sheetClip, type SheetRef } from './sheet.ts';
 import { LIFT_EASE_MS, liftOf, noLift, type LiftView } from './lift-ride.ts';
-import { landingGeo } from './road-water.ts';
+import { landingGeo, landingReach } from './road-water.ts';
+import { mergeWater, type WaterSpan } from './road-shore.ts';
 import { W } from './stage.ts';
 import type { Sighted } from './road-ahead.ts';
 import type { RoadPack } from './road-pack.ts';
@@ -125,6 +126,8 @@ export interface WalkView {
   visit: Visit | null;
   /** How far into the water the group is, 0 (on land) to 1 (swimming): eased, so that it sinks in and climbs out rather than pops (`SWIM_EASE_MS`). */
   swim: number;
+  /** The water's stretches along the road in road px (`x` units), kept by the view so that a shore scrolls in and out and stands still with the road (render/road-shore.ts). */
+  water: WaterSpan[];
   /** The lift under the group, from its ride's phase (render/lift-ride.ts): the landing and the car, the group on the ramp, the car's rise. */
   lift: LiftView;
   /** The dock and the crossing (#307): how present the sea is (a ship's: 0 to 1, eased), how far the group is on the deck (0 to 1, eased), the kind of the transport last at the dock and the sim's view of it now. */
@@ -150,7 +153,7 @@ export type Visit = Sighted & {
   pad: number | null;
 };
 
-export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, lift: noLift(), dock: { sea: 0, deck: 0, kind: 'ship', view: null, sailFrom: null } });
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, water: [], lift: noLift(), dock: { sea: 0, deck: 0, kind: 'ship', view: null, sailFrom: null } });
 
 /** The group sinks into the water and climbs out of it in this many game ms; the lift's landing fades out in `LIFT_EASE_MS` once the ride is over. */
 export const SWIM_EASE_MS = 220;
@@ -245,12 +248,14 @@ function arrived(z: ZoneState, w: WalkView): boolean {
 
 /** One frame: the road walked since the last one, the step reached. */
 export function stepWalk(w: WalkView, g: Game): void {
-  const raw = w.at < 0 ? 0 : g.time - w.at;
+  const first = w.at < 0;
+  const raw = first ? 0 : g.time - w.at;
   const dt = raw > 0 && raw <= MAX_DT ? raw : 0;
   w.at = g.time;
   w.dt = dt;
   const z = g.zone;
   // A jump (a dungeon, the page hidden a while): what was left on the road is far behind.
+  const jumped = first || raw > MAX_DT || raw < 0;
   if (raw > MAX_DT || raw < 0) {
     w.behind.length = 0;
     w.left = z.fight;
@@ -266,7 +271,10 @@ export function stepWalk(w: WalkView, g: Game): void {
   }
   // The water and the lift under the group (the sim's stretch of the path now): the views ease into them.
   const seg = g.mode === 'zone' ? heroSeg(g) : null;
-  w.swim = toward(w.swim, seg === 'water' ? 1 : 0, dt / SWIM_EASE_MS);
+  // A first frame or a jump puts the swim straight at its target: a hero loaded mid-swim is in full water, with no shore sliding in.
+  if (jumped) w.water.length = 0;
+  w.swim = jumped ? (seg === 'water' ? 1 : 0) : toward(w.swim, seg === 'water' ? 1 : 0, dt / SWIM_EASE_MS);
+  w.water = mergeWater(w.water, g.mode === 'zone' ? heroWaterAhead(g) : null, w.x);
   const ride = g.mode === 'zone' ? heroRide(g) : null;
   // The ride's phase is the sim's ride progress (the group walks the ramp, the car rises, in the ride's own time); once it is over the landing fades out where it stood, scrolling with the road.
   // Before an ascent the landing comes up the road; its ramp is walked at the road's pace.
@@ -280,7 +288,12 @@ export function stepWalk(w: WalkView, g: Game): void {
     if (lift.moving) rampDx = Math.min(0.5, Math.max(0, lift.walk - (prev.ride ? prev.walk : 0))) * d;
     w.lift = { ...lift, x0: w.x, ahead: 0 };
   } else if (ahead) w.lift = { ...noLift(), k: 1, walk: 0, x0: w.x, ahead: ahead.lead * ROAD_SPEED * waitK(g) };
-  else w.lift = { ...w.lift, ride: false, on: false, moving: false, alpha: 1, walk: 1, ahead: 0, k: toward(w.lift.k, 0, dt / LIFT_EASE_MS) };
+  else {
+    // After a descent the landing scrolls away to the left with the road; after an ascent it is already gone and fades.
+    const leaving = w.lift.down && w.lift.k > 0;
+    const k = leaving ? (w.x - w.lift.x0 < W + landingReach() ? 1 : 0) : toward(w.lift.k, 0, dt / LIFT_EASE_MS);
+    w.lift = { ...w.lift, ride: false, on: false, moving: false, alpha: 1, walk: 1, ahead: 0, k };
+  }
   // The dock (#307): the sea under a ship's pier and crossing, and the group aboard from the arrival of the transport to the end of the crossing.
   const dk = g.mode === 'zone' ? heroDock(g) : null;
   if (dk) w.dock.kind = dk.kind;

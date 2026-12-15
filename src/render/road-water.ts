@@ -99,6 +99,11 @@ export function landingGeo(): { d: number; h: number; ramp: number } {
   return { d: (m.car - m.foot[0]) * CAR_SCALE, h: (m.foot[1] - m.deck[2]) * CAR_SCALE, ramp: (m.ramp - m.foot[0]) * CAR_SCALE };
 }
 
+/** The landing sheet's width at `CAR_SCALE`: how far the road must scroll past a landing for it to be out of the scene for good. */
+export function landingReach(): number {
+  return transportInfo(transportDisplay('landing')).w * CAR_SCALE;
+}
+
 /**
  * Where the car's middle stands on the scene for a group at `cx`: the landing is a feature of the road, so before an ascent it is `ahead` up the road, with the ramp's foot at the
  * group's feet when the ride starts and the car coming to the group as it walks the ramp; going down, the car starts under the group and the landing goes by behind it as it walks
