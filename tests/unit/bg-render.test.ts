@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, allyPose, allySpots, bgFightIn, roadOf, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
 import { shownEnemy } from '../../src/render/zone-scene.ts';
@@ -188,17 +188,17 @@ describe('the hero’s own NPCs in his fight (Alterac Valley)', () => {
 });
 
 describe('the ground of a match', () => {
-  it('goes by between two map steps, and stands still while the hero does not walk', () => {
-    const m = {};
-    roadOf(m, 1000, true);
-    const a = roadOf(m, 1200, true);
-    const b = roadOf(m, 1400, true);
-    expect(a).toBeGreaterThan(0);
-    expect(b).toBeGreaterThan(a);
-    expect(roadOf(m, 1600, false)).toBe(b);
-  });
-  it('is read on the match time with the share of the step not yet counted (not the step alone)', () => {
-    const src = readFileSync(new URL('../../src/render/bg-scene.ts', import.meta.url), 'utf8');
-    expect(src).toMatch(/roadOf\(match, match\.time \+ match\.acc, walking\)/);
+  it('grows on every 20 ms tick while the map step has not moved, and stands still when the hero does not walk', () => {
+    const m = { time: 5000, acc: 0 };
+    bgRoad(m, true);
+    let last = bgRoad(m, true);
+    for (let k = 1; k <= 10; k++) {
+      m.acc = k * 20; // match.time stays on its step
+      const r = bgRoad(m, true);
+      expect(r).toBeGreaterThan(last);
+      last = r;
+    }
+    m.acc = 300;
+    expect(bgRoad(m, false)).toBe(last);
   });
 });
