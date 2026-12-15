@@ -21,7 +21,7 @@ const B = CONFIG.bg;
 const make = (hero: PvpSide = 'alliance', seed = 1): { g: Game; match: Match } => {
   const g = game(seed, hero === 'horde' ? { race: 'orc', cls: 'Guerrier' } : {});
   g.player.level = 60;
-  const match = createMatch(g, DEF, alterac, 1, rollTeams(g, new Rng(1), DEF));
+  const match = createMatch(g, DEF, alterac, seed, rollTeams(g, new Rng(seed), DEF));
   expect(match.hero).toBe(hero);
   match.open = true;
   match.openedAt = B.prepMs;
@@ -75,8 +75,8 @@ describe("the road's ends (#399)", () => {
     expect(ids.slice(0, 3)).toEqual(['av:keep:alliance', 'av:tower:8', 'av:gy:689']);
     expect(ids.slice(-3)).toEqual(['av:gy:690', 'av:tower:13', 'av:keep:horde']);
     const ends = [ROAD.slice(0, 3), ROAD.slice(-3).reverse()];
-    for (const [keep, towers, gy] of ends) {
-      expect(keep!.general).toBeDefined();
+    for (const [side, [keep, towers, gy]] of [['alliance', ends[0]!], ['horde', ends[1]!]] as const) {
+      expect(keep!.general).toBe(side);
       expect(towers!.towers.length > 0 && towers!.graveyards.length === 0).toBe(true);
       expect(gy!.graveyards.length > 0 && gy!.towers.length === 0).toBe(true);
     }
@@ -366,23 +366,25 @@ describe('an order', () => {
 
 describe('the stall', () => {
   /** A whole match from the start, `ms` of game time, and how many towers are destroyed. */
-  const burnt = (crowd: number): number => {
+  const burnt = (crowd: number, minutes: number): number => {
     const g = game(1);
     g.player.level = 60;
     const match = createMatch(g, DEF, alterac, 1, rollTeams(g, new Rng(1), DEF));
     const old = V.crowd;
     (V as { crowd: number }).crowd = crowd;
     try {
-      for (let t = 0; t < 1_800_000 + B.prepMs; t += 10_000) matchStep(g, match, 10_000);
+      for (let t = 0; t < minutes * 60_000 + B.prepMs; t += 10_000) matchStep(g, match, 10_000);
     } finally {
       (V as { crowd: number }).crowd = old;
     }
     return Object.keys(match.av!.destroyed).length;
   };
 
-  it('with crowd past 40 no tower burns in 30 game minutes, and with 10 one does (the spike\'s finding)', () => {
-    expect(burnt(41)).toBe(0);
-    expect(burnt(V.crowd)).toBeGreaterThan(0);
+  // (#399: the road's order makes seed 1's first tower later, about 50 min, so the horizon is 60 min, the shortest of 60 or 90 where a full crowd burns one. It is no idle stall: the matches replayed with the swap all ended.)
+  const MIN = 60;
+  it('with crowd past 40 no tower burns in 60 game minutes, and with 10 one does (the spike\'s finding)', () => {
+    expect(burnt(41, MIN)).toBe(0);
+    expect(burnt(V.crowd, MIN)).toBeGreaterThan(0);
   }, 120_000);
 });
 
