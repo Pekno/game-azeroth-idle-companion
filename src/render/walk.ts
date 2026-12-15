@@ -2,7 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
-import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, heroRideAhead, heroSeg, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
+import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, travelLegOf, heroRideAhead, heroSeg, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
 import { lyingFrame, type ActorSpec } from './actor.ts';
@@ -218,6 +218,8 @@ export function targetSpeed(g: Game, w: WalkView): number {
       return walkHome(g) ? -ROAD_SPEED * roadK(g) : 0;
     // A zone change's route (#339, step 2): the road goes by on a walk, at the dock it stands and under a crossing the scenery slides, as for a trip's own walk.
     case 'travel': {
+      // The way to the town on foot (the stone on its cooldown, z.walk > 0): the road goes by the other way, as on the way home from the inn (#414).
+      if (travelLegOf(g).leg === 'walk') return -ROAD_SPEED * roadK(g);
       const rn = routeNow(g);
       return rn && rn.leg.kind !== 'fly' ? ROAD_SPEED * waitK(g) : 0;
     }

@@ -3,7 +3,7 @@ import { CONTENT, trainedSave } from './helpers/content.ts';
 import { npcSpec } from '../../src/render/actor.ts';
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import {
-  approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame,
+  approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame, walking,
 } from '../../src/render/walk.ts';
 import { corpseAlpha, CORPSE_FADE_MS, CORPSE_MS } from '../../src/render/monsters.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -74,6 +74,20 @@ describe('the walk on the road', () => {
     // At a loot window too: the group stands at the bodies. On a flight, the hearthstone is cast on the spot and the
     // walk into the new zone is drawn from game time, like the walk back from the inn.
     for (const p of ['fight', 'die', 'loot', 'rest', 'dead', 'fallen', 'mourn', 'inn', 'travel'] as const) expect(at(p), p).toBe(0);
+  });
+
+  it('the walk back to the Town on foot, in a trip to another zone, is a walk: the road goes by the other way and the pose is a walk (#414)', () => {
+    const g = heroGame(1);
+    const w = newWalk();
+    g.zone.phase = 'travel';
+    g.zone.walk = 28_570;
+    g.zone.t = 1_000;
+    w.v = targetSpeed(g, w);
+    expect(w.v).toBeLessThan(0);
+    expect(walking(w)).toBe(true);
+    // The stone's own leg (no walk home): the hearthstone is cast on the spot.
+    g.zone.walk = 0;
+    expect(targetSpeed(g, w)).toBe(0);
   });
 
   it('a monster that comes at a group standing still is an ambush: it charges from the start', () => {
