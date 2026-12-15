@@ -4,7 +4,7 @@ import { matchView } from '../sim/bg/engine.ts';
 import { CONFIG } from '../sim/config.ts';
 import { fmtT } from '../sim/text.ts';
 import { classColor } from '../content/index.ts';
-import { BG_AV_BOX, BG_MAP_BOX, BG_MAP_CROP, bgAvModel, bgMapModel, type BgAvIcon, type BgAvRow, type BgMapBase, type BgMapDot, type BgMapFlag } from './bg-model.ts';
+import { BG_AV_BOX, BG_MAP_BOX, BG_MAP_CROP, BG_MAP_MARK, bgAvModel, bgMapModel, type BgAvIcon, type BgAvRow, type BgMapBase, type BgMapDot, type BgMapFlag } from './bg-model.ts';
 import { askConfirm } from './confirm.ts';
 import { xButton } from './frame.ts';
 import { $, artImg, esc, pvpIcon } from './kit.ts';
@@ -20,7 +20,8 @@ import type { App } from './types.ts';
  * client's battlefield map has none. The sim decides whether the order is to attack or to defend, and may drop it; the mark follows `view.order`.
  */
 
-const WIN_W = 400;
+/** The window's width: Alterac's tall window is 400; the others' follows from their box (its padding and border, 16). */
+const winW = (tall: boolean): number => (tall ? 400 : BG_MAP_BOX.w + 16);
 /** Distance kept from the screen's right edge. */
 const MARGIN = 4;
 
@@ -33,9 +34,11 @@ let built = false;
 
 export const bgMapOpen = (app: App): boolean => app.ui.bgMap;
 
-/** Where the window goes: the CSS's `left: calc(50% - 36px)`, pulled left when the screen is too narrow for it. */
+/** Where the window goes: `screenW() / 2 - 36`, pulled left when the screen is too narrow for it; its width comes from the box. */
 function place(el: HTMLElement): void {
-  const left = Math.max(0, Math.min(Math.round(screenW() / 2 - 36), screenW() - WIN_W - MARGIN));
+  const w = winW(el.classList.contains('av'));
+  const left = Math.max(0, Math.min(Math.round(screenW() / 2 - 36), screenW() - w - MARGIN));
+  el.style.width = `${w}px`;
   el.style.left = `${left}px`;
 }
 
@@ -60,13 +63,13 @@ const avRowHTML = (r: BgAvRow): string =>
 const avIconHTML = (i: BgAvIcon): string =>
   `<div class="bmbase avic${i.ordered ? ' ord' : ''}" data-base="${esc(i.place)}" style="left:${i.x}px;top:${i.y}px"><span class="bmem">${artImg(art(i.icon), 'px', '', 1)}</span></div>`;
 
-const baseHTML = (b: BgMapBase, hero: string): string => {
+const baseHTML = (b: BgMapBase, hero: string, mk: number): string => {
   // An Arathi base (a world node) wears the client's own map icon in its state (tools/lib/ui-spec.ts BG_POI), at its 16 pixels;
   // any other place keeps its holder's emblem, a grey ring while neutral.
   const node = b.id.startsWith('node:') ? b.id.slice('node:'.length) : null;
   const ring = node !== null
-    ? artImg(art(`bgPoi:${node}:${b.assault ? `${b.assault}Assault` : (b.holder ?? 'neutral')}`), b.assault ? 'px bmpulse' : 'px', '', 1)
-    : b.emblem ? pvpIcon(b.emblem, 22, b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
+    ? artImg(art(`bgPoi:${node}:${b.assault ? `${b.assault}Assault` : (b.holder ?? 'neutral')}`), b.assault ? 'px bmpulse' : 'px', '', mk)
+    : b.emblem ? pvpIcon(b.emblem, Math.round(22 * mk), b.assault ? 'bmpulse' : '') : '<span class="bmneutral"></span>';
   const count = `<span class="bmn"><span class="${hero}">${b.mine}</span> – <span class="${hero === 'alliance' ? 'horde' : 'alliance'}">${b.theirs}</span></span>`;
   const bar = b.bar ? `<span class="bmbar"><i class="${b.bar.side}" style="width:${Math.round(b.bar.share * 100)}%"></i></span><span class="bmtime ${b.bar.side}">${esc(b.bar.text)}</span>` : '';
   return (
@@ -77,8 +80,8 @@ const baseHTML = (b: BgMapBase, hero: string): string => {
   );
 };
 
-const startHTML = (s: { id: string; side: string; x: number; y: number; grave: string | null }): string =>
-  `<div class="bmstart" data-start="${esc(s.id)}" style="left:${s.x}px;top:${s.y}px"><span class="bmem">${pvpIcon(s.side, 18)}</span>` +
+const startHTML = (s: { id: string; side: string; x: number; y: number; grave: string | null }, mk: number): string =>
+  `<div class="bmstart" data-start="${esc(s.id)}" style="left:${s.x}px;top:${s.y}px"><span class="bmem">${pvpIcon(s.side, Math.round(18 * mk))}</span>` +
   (s.grave ? `<span class="bml"><span class="bmgy">${esc(s.grave)}</span></span>` : '') +
   `</div>`;
 
@@ -171,7 +174,7 @@ export function renderBgMap(app: App): void {
   syncFlags(box.querySelector<HTMLElement>('.bmflags')!, model.flags);
   const svg = box.querySelector<SVGElement>('.bmord')!;
   const o = model.order;
-  svg.innerHTML = o ? `<line x1="${o.from[0]}" y1="${o.from[1]}" x2="${o.to[0]}" y2="${o.to[1]}" stroke="#ffd100" stroke-width="2" stroke-dasharray="6 4"/>` : '';
+  svg.innerHTML = o ? `<line x1="${o.from[0]}" y1="${o.from[1]}" x2="${o.to[0]}" y2="${o.to[1]}" stroke="#ffd100" stroke-width="${2 * BG_MAP_MARK}" stroke-dasharray="${6 * BG_MAP_MARK} ${4 * BG_MAP_MARK}"/>` : '';
   // While the hero carries, his way home leads and the order's line is dimmed under it.
   const lines = model.carryLine ? [['.bml1', model.carryLine], ['.bml2', model.orderLine]] as const : [['.bml1', model.orderLine], ['.bml2', model.heroLine]] as const;
   el.classList.toggle('carry', !!model.carryLine);
@@ -181,7 +184,7 @@ export function renderBgMap(app: App): void {
     line.title = text;
   }
   el.querySelector<HTMLButtonElement>('[data-bgmap-cancel]')!.disabled = !view.order;
-  const html = model.bases.map((b) => baseHTML(b, view.hero)).join('') + model.starts.map(startHTML).join('');
+  const html = model.bases.map((b) => baseHTML(b, view.hero, BG_MAP_MARK)).join('') + model.starts.map((st) => startHTML(st, BG_MAP_MARK)).join('');
   if (html !== baseHtml) {
     box.querySelector<HTMLElement>('.bmbases')!.innerHTML = html;
     baseHtml = html;
@@ -200,7 +203,7 @@ function renderAv(app: App, el: HTMLElement, box: HTMLElement, view: ReturnType<
     line.title = text;
   }
   el.querySelector<HTMLButtonElement>('[data-bgmap-cancel]')!.disabled = !view.order;
-  const html = model.icons.map(avIconHTML).join('') + model.starts.map(startHTML).join('');
+  const html = model.icons.map(avIconHTML).join('') + model.starts.map((st) => startHTML(st, 1)).join('');
   if (html !== baseHtml) {
     box.querySelector<HTMLElement>('.bmbases')!.innerHTML = html;
     baseHtml = html;

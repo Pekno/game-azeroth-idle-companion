@@ -453,6 +453,17 @@ describe('Warsong Gulch’s texts', () => {
     }
   });
 
+  it('keeps Warsong’s bases and its order’s line inside the box', () => {
+    const v = wview();
+    const inside = (x: number, y: number) => expect(x >= 0 && y >= 0 && x <= BG_MAP_BOX.w && y <= BG_MAP_BOX.h).toBe(true);
+    const own = v.hero;
+    const m = bgMapModel({ ...v, order: { place: `flag:${own === 'alliance' ? 'horde' : 'alliance'}`, attack: true } } as MatchView);
+    for (const b of m.bases) inside(b.x, b.y);
+    expect(m.order).not.toBeNull();
+    inside(m.order!.from[0], m.order!.from[1]);
+    inside(m.order!.to[0], m.order!.to[1]);
+  });
+
   it('writes each side’s score line with its own flag’s state, and cuts a long carrier’s name', () => {
     const v = wview();
     const lines = (f: Parameters<typeof withFlags>[1], over?: Partial<MatchView>) => bgScoreLines(withFlags({ ...v, score: { alliance: 1, horde: 0 } }, f, over)).lines.map((l) => l.text);
