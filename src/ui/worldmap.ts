@@ -252,7 +252,10 @@ const HOVER_HINT = 'Survole une zone, clique pour voir sa carte.';
 function captionHTML(app: App): string {
   if (!app.ui.mapZoom) return `<div class="wmcap" id="wmcap">${HOVER_HINT}</div>`;
   const html = caption(app, selected(app));
-  const tip = html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  const z = selected(app);
+  const [done, all] = zoneProgress(app.game, z);
+  const L = app.game.player.level;
+  const tip = `${z.name} ${territoryLabel(z)} · niveau ${conLevel(L, z.minLevel)}–${conLevel(L, z.maxLevel)} · quêtes ${done}/${all}`;
   return `<div class="wmcap wmzbar"><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span title="${esc(tip)}">${html}</span></div>`;
 }
 
