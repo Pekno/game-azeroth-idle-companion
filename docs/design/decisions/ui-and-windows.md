@@ -224,6 +224,8 @@ Part of the design docs (docs/design.md).
   Why: windows re-render all the time, and a list that closed under the mouse would be a bug.
 - The Warsong Gulch and Arathi Basin map window is 580×420 with its marks 1.5×, and while it is open the minimap, outing bar, tracker, meter, queue pill and chat are hidden, as the world map does; Alterac Valley's strip and window stay as they are.
   Why: spike 2 measured that 600×434 (the world map's size) fits in no layout and 592×429 leaves 1-2 px above the action bar; 580×420 keeps about 9 px. The chat stays hidden until the map is closed (one CSS line to undo). 15 Dec 2026 (issue #424, Game Designer, autopilot).
+- The map and the minimap draw the route line of a zone change's walk (the way home before the flight, the route's walk legs to a master, a dock or a Town), ending on the destination's icon; the taxi icon (gray until the master is learned, white after) marks a walk to a master.
+  A departure from Classic, which draws no route line. Asked by the owner on 2026-12-15 (#415); the walk's words are « En route vers le maître de vol ».
 
 ## Rejected
 

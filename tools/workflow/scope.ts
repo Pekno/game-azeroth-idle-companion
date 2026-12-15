@@ -161,7 +161,7 @@ export const SCOPE: readonly ScopeRule[] = [
   { paths: ['src/render/dungeon-map.ts', 'src/render/instance-ambient.ts'], e2e: ['story-dungeon', 'raid', 'wipe-rest', 'wide'], why: 'dungeon and raid scenes' },
   { paths: ['src/render/town-*.ts', 'src/render/inn-scene.ts', 'src/render/dummy-yard.ts', 'src/render/flight.ts', 'src/render/teleport.ts'], e2e: ['story-town', 'story-windows', 'trade-window', 'wide', 'zone-title'], why: 'the Town street, flights and teleports' },
   { paths: ['src/render/glue-*.ts'], e2e: SELECT, why: 'the login and character-select scenes' },
-  { paths: ['src/render/minimap.ts', 'src/render/world-map.ts', 'src/render/zone-marks.ts', 'src/render/clock.ts'], e2e: ['story-windows', 'bar', 'walk-views'], why: 'the minimap, the world map and the clock' },
+  { paths: ['src/render/minimap.ts', 'src/render/world-map.ts', 'src/render/zone-marks.ts', 'src/render/trip-walk.ts', 'src/render/clock.ts'], e2e: ['story-windows', 'bar', 'walk-views'], why: 'the minimap, the world map and the clock' },
   { paths: ['src/render/totem-*.ts'], e2e: ['riders-and-partners', 'pvp'], why: 'totems of partners and enemy players' },
   { paths: ['src/render/events.ts', 'src/render/pixel.ts', 'src/render/slots.ts'], e2e: ['story-zone', 'wide'], why: 'canvas plumbing every scene uses' },
 
