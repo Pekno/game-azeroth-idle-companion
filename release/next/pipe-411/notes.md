@@ -4,4 +4,5 @@
 - Closes #411
 
 ## Open
-- Screenshots before/after were not attached (builder has no way to post them); `walk-views-quests-*.png` / `walk-views-map-*.png` from `tests/e2e/walk-views.spec.ts` show the result.
+- Not verified by eye: this run rendered nothing, so no before/after screenshots are attached and « sharp » is unconfirmed. `walk-views-quests-*.png` / `walk-views-map-*.png` (`tests/e2e/walk-views.spec.ts`, 1152 and 1512) are what to look at, including the ghost tint (now a CSS filter) and whether a pixelated, rotated arrow reads better than a smoothed one.
+- World map: the pin is the native twin drawn with smoothing off at (bitmap size × cell) on the `.wnat` canvas, which the screen then scales; a missing twin throws. Its final scale is the canvas's own fit, unchanged by this work.
