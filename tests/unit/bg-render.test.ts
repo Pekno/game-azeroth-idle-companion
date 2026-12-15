@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { floraOf, initFloraInfo, initSheetTiming } from '../../src/assets/sheets.ts';
-import { BG_SCENE, allyPose, allySpots, bgFightIn, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
+import { BG_SCENE, allyPose, allySpots, bgFightIn, bgRoad, bgNpcAllies, bgNpcFoes } from '../../src/render/bg-scene.ts';
 import { Choreo } from '../../src/render/combat.ts';
 import { ARENA_CROWD_FEET, ARENA_CROWD_X, ARENA_FLOOR, setViewWidth } from '../../src/render/stage.ts';
 import { shownEnemy } from '../../src/render/zone-scene.ts';
@@ -185,4 +185,20 @@ describe('the hero’s own NPCs in his fight (Alterac Valley)', () => {
     }
     setViewWidth(384);
   }, 60000);
+});
+
+describe('the ground of a match', () => {
+  it('grows on every 20 ms tick while the map step has not moved, and stands still when the hero does not walk', () => {
+    const m = { time: 5000, acc: 0 };
+    bgRoad(m, true);
+    let last = bgRoad(m, true);
+    for (let k = 1; k <= 10; k++) {
+      m.acc = k * 20; // match.time stays on its step
+      const r = bgRoad(m, true);
+      expect(r).toBeGreaterThan(last);
+      last = r;
+    }
+    m.acc = 300;
+    expect(bgRoad(m, false)).toBe(last);
+  });
 });
