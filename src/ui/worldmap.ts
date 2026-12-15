@@ -9,14 +9,14 @@ import { gearDamageVs } from '../sim/items.ts';
 import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
 import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
 import { factionOfZone, factionPoints, ofName, reputationRank } from '../sim/reputation.ts';
-import { durationText, money } from '../sim/text.ts';
+import { durationText } from '../sim/text.ts';
 import { territory, territoryLabel, type Territory } from '../sim/pvp.ts';
-import { travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { zoneProgress } from '../sim/zone.ts';
 import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './frame.ts';
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { glue, routeState, stageTime, tripSummary, wayText } from './route-text.ts';
+import { roadText, tripLine } from './map-travel.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -81,14 +81,6 @@ const roadOf = (app: App): string | undefined => {
   const z = app.game.zone;
   return z.travel && z.travel.to !== app.game.player.zone ? z.travel.to : undefined;
 };
-
-/** The trip's state on the picked destination: asked (« En route… »), else the flight's leg (sim zone.ts travelLegOf). */
-function roadState(app: App): string {
-  const g = app.game;
-  if (g.zone.phase !== 'travel') return 'En route…';
-  const leg = travelLegOf(g).leg;
-  return leg === 'hearth' ? 'Pierre de foyer…' : leg === 'walk' ? 'Retour à pied…' : leg === 'town' ? 'Au maître de vol…' : leg === 'fly' ? (routeState(g) ?? 'En vol…') : 'En route…';
-}
 
 /** A zone's faction rank for the hero, in its color (« Honoré »), or « — » for a zone without a faction: the list's column. */
 function repCell(app: App, z: ZoneDef): string {
@@ -211,7 +203,7 @@ function zoneDetail(app: App): string {
     : leaving
       ? '<span class="mzhere">Tu en pars…</span>'
       : sel.id === road
-        ? `<span class="mzhere">${roadState(app)}</span>`
+        ? `<span class="mzhere">${roadText(app)}</span>`
         : g.mode !== 'zone'
           ? '<span class="mzhere">Termine d’abord ton donjon.</span>'
           : `<button class="btn" data-travel="${esc(sel.id)}">${sel.id === g.player.zone ? 'Rester ici' : `${imWhole('townFlight', 12)} Voyager ici`}</button>`;
@@ -241,8 +233,7 @@ function flightsLine(app: App, z: ZoneDef): string {
     ? `<div class="mzi mzfl">${imWhole('townFlight', 12)} Maîtres de vol : <b style="color:${known === nodes.length ? 'var(--gold)' : 'inherit'}">${known}/${nodes.length}</b> découvert${known > 1 ? 's' : ''} · ${names}</div>`
     : '<div class="mzi mzfl">Pas de maître de vol de ton camp dans cette zone.</div>';
   if (z.id === g.player.zone || g.mode !== 'zone') return fm;
-  const t = tripSummary(g, z);
-  const way = t ? `Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${glue(money(t.fare))}` : ''}${t.broke ? ' · faute d’or' : ''}` : 'Trajet : aucun chemin connu';
+  const way = tripLine(g, z);
   return `${fm}<div class="mzi mztr">${esc(way)}</div>`;
 }
 
