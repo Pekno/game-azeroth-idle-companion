@@ -28,6 +28,7 @@ const EXPECTED = [
   'enderHere',
   'fallenMs',
   'farDamage',
+  'flies',
   'flightMarks',
   'flightMarksOf',
   'foreseePack',

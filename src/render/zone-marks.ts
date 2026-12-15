@@ -1,7 +1,7 @@
 import type { Landmark, QuestGoalKind } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { roadK } from '../sim/mount.ts';
-import { ghostRoute, ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, routeCut, routeMs, usableMark, type LegLeft, type Route, type RouteSeg } from '../sim/zone.ts';
+import { ghostRoute, ghostRunMs, graveyardSpot, HEARTH_JUMP, heroAt, heroGhost, heroNow, legLeft, legOf, questMarks, routeNow, routeCut, routeMs, usableMark, type LegLeft, type Route, type RouteSeg } from '../sim/zone.ts';
 
 /*
  * Where things are on a zone's picture (issue #285, the views of the real walks): the world point of a place (`[x, y]` yards, x north, y west) on the zone's map
@@ -115,6 +115,11 @@ export function heroPlace(g: Game): HeroPlace | null {
       }
       return { at: lerp(leg.from, leg.to, trip.p), heading: delta(leg.from, leg.to), casting: false, ghost: false, seg: null, ahead: null };
     }
+  }
+  // A zone change's walk (#417): the hero goes along the route's own line, so the minimap scrolls with it.
+  const rn = routeNow(g);
+  if (rn?.leg.kind === 'walk' && rn.leg.fromAt && rn.leg.toAt) {
+    return { at: lerp(rn.leg.fromAt, rn.leg.toAt, rn.p), heading: delta(rn.leg.fromAt, rn.leg.toAt), casting: false, ghost: false, seg: null, ahead: null };
   }
   const walking = !!leg && !leg.done && !leg.flat && leg.step === z.outing && z.phase === 'wait';
   if (walking && leg.route) {
