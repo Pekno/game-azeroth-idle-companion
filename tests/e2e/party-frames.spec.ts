@@ -63,20 +63,27 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
 
   // The unit menu: « Exclure du groupe » puts a zone partner out at once (the hunter's frame goes).
   await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(3);
-  await page.locator('#party .pf:not(.ppet)').nth(2).locator('.pfn').click({ button: 'right' });
-  await expect(page.locator('#unitMenu .umi')).toHaveText(['Inspecter', 'Profil', 'Exclure du groupe', 'Annuler']);
-  // The hover line stays inside the menu's border (its caps within the padding, never past the frame).
-  await page.locator('#unitMenu .umi', { hasText: 'Exclure du groupe' }).hover();
-  const glow = await page.evaluate(() => {
-    const menu = document.querySelector('#unitMenu') as HTMLElement;
-    const item = [...menu.querySelectorAll('.umi')].find(e => e.textContent === 'Exclure du groupe') as HTMLElement;
-    const m = menu.getBoundingClientRect(), i = item.getBoundingClientRect(), cs = getComputedStyle(menu), after = getComputedStyle(item, '::after');
-    const bl = parseFloat(cs.borderLeftWidth), br = parseFloat(cs.borderRightWidth);
-    return { left: i.left + parseFloat(after.left), right: i.left + parseFloat(after.left) + parseFloat(after.width), inL: m.left + bl, inR: m.right - br };
-  });
-  expect(glow.left).toBeGreaterThanOrEqual(glow.inL - 1);
-  expect(glow.right).toBeLessThanOrEqual(glow.inR + 1);
-  await page.locator('#unitMenu').screenshot({ path: `${SHOTS}/unit-menu-hover.png` });
+  // The hover line stays inside the menu's border (its caps within the padding, never past the frame), at both ends of the screen's width.
+  for (const width of [1152, 1512]) {
+    await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
+    await page.locator('#party .pf:not(.ppet)').nth(2).locator('.pfn').click({ button: 'right' });
+    await expect(page.locator('#unitMenu .umi')).toHaveText(['Inspecter', 'Profil', 'Exclure du groupe', 'Annuler']);
+    for (const label of ['Exclure du groupe', 'Annuler']) {
+      await page.locator('#unitMenu .umi', { hasText: label }).hover();
+      const glow = await page.evaluate((label) => {
+        const menu = document.querySelector('#unitMenu') as HTMLElement;
+        const item = [...menu.querySelectorAll('.umi')].find(e => e.textContent === label) as HTMLElement;
+        const m = menu.getBoundingClientRect(), i = item.getBoundingClientRect(), cs = getComputedStyle(menu), after = getComputedStyle(item, '::after');
+        const bl = parseFloat(cs.borderLeftWidth), br = parseFloat(cs.borderRightWidth);
+        return { left: i.left + parseFloat(after.left), right: i.left + parseFloat(after.left) + parseFloat(after.width), inL: m.left + bl, inR: m.right - br };
+      }, label);
+      expect(glow.left).toBeGreaterThanOrEqual(glow.inL - 1);
+      expect(glow.right).toBeLessThanOrEqual(glow.inR + 1);
+      await page.locator('#unitMenu').screenshot({ path: `${SHOTS}/unit-menu-hover-${width}-${label === 'Annuler' ? 'last' : 'line'}.png` });
+    }
+    if (width === 1152) { await page.keyboard.press('Escape'); await page.mouse.move(5, 5); await expect(page.locator('#unitMenu')).toBeHidden(); }
+    else await page.locator('#unitMenu .umi', { hasText: 'Exclure du groupe' }).hover();
+  }
   await page.locator('#unitMenu .umi', { hasText: 'Exclure du groupe' }).click();
   await expect(page.locator('#unitMenu')).toBeHidden();
   await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(2, { timeout: 15_000 });
