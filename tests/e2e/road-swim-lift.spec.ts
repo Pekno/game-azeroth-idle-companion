@@ -238,6 +238,8 @@ for (const w of [1152, 1512]) {
     expect(off.on).toBe(false);
     // Walked on until the road has gone a scene and a landing past the ride's start: the landing is gone.
     await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + 30000; g.touch('tracker'); });
+    // The sim is frozen by `settle`: run it so the road is walked past the landing's reach.
+    await page.evaluate(() => (window as any).__ga.setSpeed(8));
     await expect.poll(async () => (await lift()).k, { timeout: 20000 }).toBe(0);
     expect(errors).toEqual([]);
   });
