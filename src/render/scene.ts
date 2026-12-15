@@ -732,21 +732,26 @@ export function sceneLayers(zoneId: string, sceneZone = zoneId): SceneLayers {
   return layers;
 }
 
+/** The left edge of a near piece (scene px) from its anchor x: a mirrored piece's anchor sits that far from its right edge. Its right edge is `left + w`. */
+export function nearLeft(x: number, w: number, ax: number, mirror: boolean | undefined): number {
+  return x - (mirror ? w - ax : ax);
+}
+
 /**
  * The near grass in view, gone by as far as the group walked (the near band's factor), each a drawable to sort with the
  * bodies by its feet: one a pixel lower than a body's stands in front of it, a tie goes to the body (the key sits half a row above the feet).
  */
-export function nearDrawables(zoneId: string, road: number, sceneZone = zoneId): Array<{ feet: number; x: number; draw: (g: Ctx2D) => void }> {
+export function nearDrawables(zoneId: string, road: number, sceneZone = zoneId): Array<{ feet: number; x: number; left: number; right: number; draw: (g: Ctx2D) => void }> {
   const L = sceneLayers(zoneId, sceneZone);
   const off = layerOffset(road * BANDS[2][2], 1, LW);
-  const out: Array<{ feet: number; x: number; draw: (g: Ctx2D) => void }> = [];
+  const out: Array<{ feet: number; x: number; left: number; right: number; draw: (g: Ctx2D) => void }> = [];
   for (const p of L.near) {
     const x = (((p.x - off) % LW) + LW) % LW;
-    const left = x - (p.mirror ? p.v.w - p.v.ax : p.v.ax);
+    const left = nearLeft(x, p.v.w, p.v.ax, p.mirror);
     // Seen where it falls, and a layer's width to the left when it comes round from the wrap.
     for (const dx of [0, -LW]) {
       if (left + dx >= W || left + dx + p.v.w <= 0) continue;
-      out.push({ feet: p.feet - 0.5, x: x + dx, draw: (g) => blit(g, L.nearAtlas, p.v, x + dx, p.feet - p.v.ground, p.mirror) });
+      out.push({ feet: p.feet - 0.5, x: x + dx, left: left + dx, right: left + dx + p.v.w, draw: (g) => blit(g, L.nearAtlas, p.v, x + dx, p.feet - p.v.ground, p.mirror) });
     }
   }
   return out;
@@ -785,32 +790,46 @@ export function drawScene(g: Ctx2D, zoneId: string, now: number, road = 0, scene
 }
 
 /**
- * The scene with a sea from `shoreX` to the right (a ship's dock and crossing, issue #307): the zone's scene whole on the land side, and on the sea side only its sky, clouds and
- * far backdrop, with no trees, rocks or grass (the props, the ground and the verge are left out); the sea's ground is `drawSeaGround` (road-water.ts). `shoreX` at or past the
- * view's width is no sea at all.
+ * The scene with water over the given spans of x (`spans`: sorted, apart, within `[0, W]`: a lake between two shores, a ship's dock sea): the zone's scene whole on the land
+ * between them, and over a span only its sky, clouds, birds and far backdrop (and the horizon's props when `keepProps`: a lake's far bank), with no ground, grass or near
+ * trees; the water's ground is `drawSeaGround` (road-water.ts). No span, or an indoor scene, is the plain scene.
  */
-export function drawSceneSea(g: Ctx2D, zoneId: string, now: number, road: number, shoreX: number, fxNow = now): void {
-  const x = Math.max(0, Math.round(shoreX));
-  if (x >= W || floraOf(zoneId).wall) return drawScene(g, zoneId, now, road, undefined, fxNow);
-  if (x > 0) {
-    g.save();
-    g.beginPath();
-    g.rect(0, 0, x, H);
-    g.clip();
-    drawScene(g, zoneId, now, road, undefined, fxNow);
-    g.restore();
+export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: number, spans: ReadonlyArray<readonly [number, number]>, fxNow = now, keepProps = false): void {
+  const wet = spans.map(([a, b]): [number, number] => [Math.max(0, Math.round(a)), Math.min(W, Math.round(b))]).filter(([a, b]) => b > a);
+  if (!wet.length || floraOf(zoneId).wall) return drawScene(g, zoneId, now, road, undefined, fxNow);
+  if (wet.length === 1 && wet[0][0] <= 0 && wet[0][1] >= W) wet[0] = [0, W];
+  // The land: the gaps between the spans.
+  let at = 0;
+  for (const [a, b] of wet) {
+    if (a > at) clipped(g, at, a, () => drawScene(g, zoneId, now, road, undefined, fxNow));
+    at = Math.max(at, b);
   }
+  if (at < W) clipped(g, at, W, () => drawScene(g, zoneId, now, road, undefined, fxNow));
   const L = sceneLayers(zoneId, zoneId);
   const sc = sceneOf(zoneId);
+  for (const [a, b] of wet) {
+    clipped(g, a, b, () => {
+      g.drawImage(L.sky, 0, 0);
+      g.globalAlpha = CLOUD_ALPHA;
+      strip(g, L.clouds, now * WIND + road * K.clouds, 0, 0, GZ);
+      g.globalAlpha = 1;
+      drawBirds(g, sc, now, road);
+      strip(g, L.far, road * K.far, 0, 0, GZ);
+      if (keepProps) strip(g, L.props, road * K.props, 0, 0, GZ);
+    });
+  }
+}
+
+function clipped(g: Ctx2D, x0: number, x1: number, draw: () => void): void {
   g.save();
   g.beginPath();
-  g.rect(x, 0, W - x, H);
+  g.rect(x0, 0, x1 - x0, H);
   g.clip();
-  g.drawImage(L.sky, 0, 0);
-  g.globalAlpha = CLOUD_ALPHA;
-  strip(g, L.clouds, now * WIND + road * K.clouds, 0, 0, GZ);
-  g.globalAlpha = 1;
-  drawBirds(g, sc, now, road);
-  strip(g, L.far, road * K.far, 0, 0, GZ);
+  draw();
   g.restore();
+}
+
+/** The scene with a sea from `shoreX` to the right (a ship's dock and crossing, issue #307): `drawSceneWater` over `[shoreX, W]`, the props left out. */
+export function drawSceneSea(g: Ctx2D, zoneId: string, now: number, road: number, shoreX: number, fxNow = now): void {
+  drawSceneWater(g, zoneId, now, road, [[shoreX, W]], fxNow);
 }

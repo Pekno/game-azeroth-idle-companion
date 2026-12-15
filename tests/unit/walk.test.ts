@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { initTransportInfo } from '../../src/assets/sheets.ts';
+import { segMs } from '../../src/sim/zone/path.ts';
+import { roadK } from '../../src/sim/mount.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { npcSpec } from '../../src/render/actor.ts';
 import { POSE_FRAMES } from '../../src/render/body.ts';
 import {
   approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame,
 } from '../../src/render/walk.ts';
+import { landingReach } from '../../src/render/road-water.ts';
+import { W } from '../../src/render/stage.ts';
 import { corpseAlpha, CORPSE_FADE_MS, CORPSE_MS } from '../../src/render/monsters.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
@@ -331,5 +337,47 @@ describe('the ghost run', () => {
     g.group.push({ name: 'Soigne', cls: 'Prêtre', race: 'humain', gender: 'f', role: 'heal', traits: [], known: [], hp: 100, mana: 100, temp: true, level: 20, questsLeft: 9 });
     expect(rezzer(g)).not.toBeNull();
     expect(ghostBackPx(g)).toBe(0);
+  });
+});
+
+describe('the lift’s landing and the water in the view (#421)', () => {
+  beforeAll(() => initTransportInfo(JSON.parse(readFileSync('src/assets/sheets/transports.json', 'utf8'))));
+
+  it('keeps the landing after a descent while the road scrolls it out of the scene, then drops it; an ascent’s is gone at once', () => {
+    const g = heroGame(5);
+    const w = newWalk();
+    stepWalk(w, g);
+    for (let n = 0; n < 15; n++) tick(g, w);
+    // The ride just ended after a descent: the landing is where the ride stood.
+    w.lift = { ...w.lift, down: true, k: 1, x0: w.x };
+    for (let n = 0; n < 15; n++) tick(g, w);
+    expect(w.lift.k).toBe(1);
+    w.lift = { ...w.lift, x0: w.x - (W + landingReach()) - 1 };
+    tick(g, w);
+    expect(w.lift.k).toBe(0);
+    // An ascent's landing is already behind: it eases out as before, not kept.
+    w.lift = { ...w.lift, down: false, k: 1, x0: w.x };
+    tick(g, w);
+    expect(w.lift.k).toBeLessThan(1);
+  });
+
+  it('puts a first frame on a water stretch in full water, its span around the hero', () => {
+    const g = heroGame(5);
+    const grid = CONTENT.walkGrids!['zone:40'];
+    const a: [number, number] = [grid.x0 - 400, grid.y0 - 400];
+    const b: [number, number] = [a[0], a[1] - 240];
+    const c: [number, number] = [b[0], b[1] - 320];
+    const d: [number, number] = [c[0], c[1] - 240];
+    const route = { pts: [a, b, c, d], segs: [{ kind: 'land', yd: 240, ms: 0 }, { kind: 'water', yd: 320, ms: 0 }, { kind: 'land', yd: 240, ms: 0 }], yd: 800, landYd: 480, waterYd: 320, rideMs: 0 } as const;
+    const z = g.zone;
+    z.leg = { kind: 'objective', from: a, to: d, yd: 800, step: z.outing, route: route as never };
+    z.phase = 'wait';
+    z.t = segMs(route.segs[0], roadK(g)) + segMs(route.segs[1], roadK(g)) / 2;
+    const w = newWalk();
+    stepWalk(w, g);
+    expect(w.swim).toBe(1);
+    expect(w.water.length).toBeGreaterThan(0);
+    expect(w.water[0].a).toBeLessThan(w.x);
+    expect(w.water[0].b).toBeGreaterThan(w.x);
   });
 });

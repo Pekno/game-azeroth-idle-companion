@@ -67,24 +67,30 @@ export function swimFeet(sp: Sprite, feet: number, sink: number): number {
   return Math.round(feet + (low - feet) * sink);
 }
 
-/** The water over the bodies and the ground below the surface, drawn after them (`depth` 0..1: how far in the group is). */
-export function drawWater(g: Ctx2D, depth: number, now: number, surface: number = SURFACE, from = 0): void {
-  if (depth <= 0.01 || from >= W) return;
+/** The water over the bodies and the ground below the surface, within `[from, to)`, drawn after them (`depth` 0..1: how far in the group is). */
+export function drawWater(g: Ctx2D, depth: number, now: number, surface: number = SURFACE, from = 0, to = W): void {
+  const x0 = Math.max(0, from);
+  const x1 = Math.min(W, to);
+  if (depth <= 0.01 || x0 >= x1) return;
+  g.save();
+  g.beginPath();
+  g.rect(x0, 0, x1 - x0, H);
+  g.clip();
   g.globalAlpha = WATER_ALPHA * depth;
   g.fillStyle = WATER;
-  g.fillRect(from, surface, W - from, H - surface);
+  g.fillRect(x0, surface, x1 - x0, H - surface);
   g.globalAlpha = 0.85 * depth;
   g.fillStyle = FOAM;
-  g.fillRect(from, surface, W - from, 1);
+  g.fillRect(x0, surface, x1 - x0, 1);
   // Ripples: short pale dashes on rows below the surface, sliding with time (cosmetic: no random stream).
   g.globalAlpha = 0.35 * depth;
   for (let row = 0; row < 5; row++) {
     const y = surface + 5 + row * 9;
     const step = 22 + row * 3;
     const off = Math.floor((now / (90 + row * 25)) % step);
-    for (let x = -step + off; x < W; x += step) if (x + ((row * 7) % step) >= from) g.fillRect(x + ((row * 7) % step), y, 5 + (row % 3) * 2, 1);
+    for (let x = -step + off; x < x1; x += step) if (x + ((row * 7) % step) >= x0) g.fillRect(x + ((row * 7) % step), y, 5 + (row % 3) * 2, 1);
   }
-  g.globalAlpha = 1;
+  g.restore();
 }
 
 /** The road's ground line the landing's ramp starts on, where the group's feet are: the car's floor stands a dozen yards over it, on the landing's deck. */
@@ -97,6 +103,11 @@ export function landingGeo(): { d: number; h: number; ramp: number } {
   const m = transportInfo(transportDisplay('landing')).marks;
   if (!m.foot || m.ramp === undefined || m.car === undefined) throw new Error('the lift landing sheet has no foot, ramp and car marks (npm run bake:models -- --transports --only 10360)');
   return { d: (m.car - m.foot[0]) * CAR_SCALE, h: (m.foot[1] - m.deck[2]) * CAR_SCALE, ramp: (m.ramp - m.foot[0]) * CAR_SCALE };
+}
+
+/** The landing sheet's width at `CAR_SCALE`: how far the road must scroll past a landing for it to be out of the scene for good. */
+export function landingReach(): number {
+  return transportInfo(transportDisplay('landing')).w * CAR_SCALE;
 }
 
 /**
@@ -176,21 +187,23 @@ export function dockSurface(feet: number = DECK_FEET, scale: number = TRANSPORT_
   return Math.round(feet + ((info.marks.waterline ?? info.marks.deck[2]) - info.marks.deck[2]) * scale);
 }
 
-/** The sea's ground from `from` to the right edge, from the scene's horizon line (`GZ`) down: opaque, under the ship and the bodies; its surface line and ripples are `drawWater`'s. */
-export function drawSeaGround(g: Ctx2D, from: number, now: number): void {
+/** The sea's ground within `[from, to)`, from the scene's horizon line (`GZ`) down: opaque, under the ship and the bodies; its surface line and ripples are `drawWater`'s. A foam column marks a shore at `from` (when over 0) and at `to` (when under `W`). */
+export function drawSeaGround(g: Ctx2D, from: number, now: number, to: number = W): void {
   const x = Math.max(0, Math.round(from));
-  if (x >= W) return;
+  const e = Math.min(W, Math.round(to));
+  if (x >= e) return;
   g.fillStyle = SEA;
-  g.fillRect(x, GZ, W - x, H - GZ);
+  g.fillRect(x, GZ, e - x, H - GZ);
   g.fillStyle = SEA_DEEP;
-  g.fillRect(x, GZ + 26, W - x, H - GZ - 26);
+  g.fillRect(x, GZ + 26, e - x, H - GZ - 26);
   // The horizon line of the sea and the shoreline's foam.
   g.fillStyle = FOAM;
   g.globalAlpha = 0.7;
-  g.fillRect(x, GZ, W - x, 1);
+  g.fillRect(x, GZ, e - x, 1);
   if (x > 0) g.fillRect(x - 1, GZ, 1, H - GZ);
+  if (e < W) g.fillRect(e - 1, GZ, 1, H - GZ);
   g.globalAlpha = 1;
-  drawWater(g, 1, now, GZ + 3, x);
+  drawWater(g, 1, now, GZ + 3, x, e);
 }
 
 /** The deck's `deck` mark in a sheet: its left end and right end (sheet px). */
