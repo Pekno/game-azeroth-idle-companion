@@ -1415,6 +1415,20 @@ describe('the precast follows the school of the cast', () => {
     expect(d.size).toBe(0);
   });
 
+  it('lets go of a charge whose caster is no longer in the party the scene passes (a battleground’s lone hero)', () => {
+    const a = mate0('Toi', { me: true });
+    const b = mate0('Autre');
+    const fighter = (m: typeof a): Fighter => ({ mate: m, spec: { id: 'Mage', race: 'humain', gender: 'm', col: '#888888', look: { armor: 'cloth', head: 'none', trim: '#888888', attack: 'cast', school: 'fire' } }, home: 168, feet: 140, spells: [] });
+    const act = { pose: 'cast' as const, frame: 0, x: 168, tint: 'none' as const, school: 'fire' as const, fx: { family: 'bolt' as const, school: 'fire' as const, flightMs: 250 } };
+    const f: FightFrame = { ...empty(), acts: new Map([[b, act]]) };
+    const d = new FxDirector();
+    d.step(f, [fighter(a), fighter(b)], 16, 1);
+    expect(d.size).toBe(1);
+    // The fight is over: the scene draws with the hero alone, the other caster is gone from the party.
+    for (let i = 0; i < 400; i++) d.step(null, [fighter(a)], 100, 1);
+    expect(d.size).toBe(0);
+  });
+
   it('a shadow cast holds the client’s shadow precast at the hand, a back-to-back fire one the flames', () => {
     const hero = mate0('Toi', { me: true });
     const p: Fighter = { mate: hero, spec: { id: 'Démoniste', race: 'humain', gender: 'm', col: '#888888', look: { armor: 'cloth', head: 'none', trim: '#888888', attack: 'cast', school: 'shadow' } }, home: 168, feet: 140, spells: [] };
