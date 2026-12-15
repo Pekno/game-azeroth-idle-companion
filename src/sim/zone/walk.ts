@@ -304,9 +304,11 @@ export function heroRideAhead(g: Game): { lead: number; ms: number } | null {
   return { lead: (1 - cut.f) * segMs(leg.route.segs[cut.seg], k), ms: next.ms };
 }
 
+const WATER_REACH_YD = 400;
+
 /**
  * The water stretches of the walk's route around the hero, for the road scene (read-only; no rng, no tick): `into` the yards walked on the route so far, `spans` the `water`
- * stretches in yards relative to the hero's place now (negative: behind), only those within 400 yd either way (a 504 px view). The scan stops at the first `ride` stretch ahead
+ * stretches in yards relative to the hero's place now (negative: behind), only those within `WATER_REACH_YD` either way (the view is about 50 yd wide: this is generous, the scene drops what is out of it). The scan stops at the first `ride` stretch ahead
  * (a lift or a ferry stands the scenery still, so yards past it mean nothing). Null where `heroSeg` is.
  */
 export function heroWaterAhead(g: Game): { into: number; spans: Array<{ from: number; to: number }> } | null {
@@ -326,7 +328,7 @@ export function heroWaterAhead(g: Game): { into: number; spans: Array<{ from: nu
     if (s.kind === 'water') {
       const from = at - into;
       const to = at + s.yd - into;
-      if (to > -400 && from < 400) spans.push({ from, to });
+      if (to > -WATER_REACH_YD && from < WATER_REACH_YD) spans.push({ from, to });
     }
     at += s.yd;
   }

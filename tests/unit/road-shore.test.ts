@@ -54,7 +54,7 @@ describe('road shores (#421)', () => {
     expect(wetAt(401, spans, 20)).toBe(0);
   });
 
-  it('a second of walking or swimming moves the road by the yards walked × PX_PER_YD', () => {
+  it('PX_PER_YD is the road speed per yard at both paces (the constants identity only)', () => {
     const { runYps, } = CONFIG.zone.pace;
     const k = 1.6;
     expect(ROAD_SPEED * k * 1000).toBeCloseTo(runYps * k * PX_PER_YD, 6);
