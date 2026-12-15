@@ -3,6 +3,11 @@
 .zb{width:180px;margin-left:-56px;font-size:13px;color:var(--gold);background:rgba(13,16,25,.86);border:1px solid var(--bronze);border-radius:4px;padding:1px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mm{width:112px;height:112px;border-radius:50%;border:3px solid transparent;margin:4px auto 0;display:block;background:#0b0d14;background-clip:padding-box}
 /* the client's ring over the minimap, its hole on #mm's middle (placed by ui/hud.ts initMinimapRing); clicks go through to the map */
+/* the hero's arrow on the minimap's middle (ui/hud.ts syncMinimapArrow): the client's picture turned by CSS, smoothed once at the screen's resolution (issue #411) */
+#mma{position:absolute;pointer-events:none;transform-origin:50% 50%}
+/* the screen's `*{image-rendering:auto!important}` (common/ui-resolution.css) would smooth it again: this beats it */
+.screen #mma{image-rendering:pixelated!important}
+#mma.ghost{filter:grayscale(1) sepia(1) hue-rotate(175deg) saturate(1.6) brightness(1.15)}
 #mmb{position:absolute;pointer-events:none}
 /* the time on the client's clock plate (its picture and size: ui/hud.ts initClock), its middle on the ring's foot, as the client's */
 .clock{position:relative;margin:-15px auto 0;font-size:11px;line-height:30px;color:#fff;font-variant-numeric:tabular-nums;background:center/100% 100% no-repeat;image-rendering:pixelated}
