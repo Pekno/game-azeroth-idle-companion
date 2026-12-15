@@ -116,7 +116,7 @@ export function heroPlace(g: Game): HeroPlace | null {
       return { at: lerp(leg.from, leg.to, trip.p), heading: delta(leg.from, leg.to), casting: false, ghost: false, seg: null, ahead: null };
     }
   }
-  // A zone change's walk (#417): the hero goes along the route's own line, so the minimap scrolls with it.
+  // A zone change's route only (a quest trip or the way home has no `routeNow`): a walk leg's hero goes along the route's own line, so the minimap scrolls with it.
   const rn = routeNow(g);
   if (rn?.leg.kind === 'walk' && rn.leg.fromAt && rn.leg.toAt) {
     return { at: lerp(rn.leg.fromAt, rn.leg.toAt, rn.p), heading: delta(rn.leg.fromAt, rn.leg.toAt), casting: false, ghost: false, seg: null, ahead: null };
