@@ -5,7 +5,7 @@ Every pick-one-of-a-list control of `src/ui` is the game's own dropdown, never t
 ## The component
 
 - `src/ui/dropdown-model.ts` (pure, no DOM): `dropdownHTML(spec)` makes the closed box, a `<button class="sel dd" data-dd="<id>" data-value data-opts>` with the picked label in `.ddv`; a value not in the options shows the first enabled one. `ddKey` is the key machine, `ddPlace` the list's placement, `ddScrollTop` the scroll that keeps the lit row in view.
-- `src/ui/dropdown.ts` (the DOM side): `dropdown(spec)` (the same function), `onPick(box, fn)` (what replaces `onchange`: `fn` gets the **value of the row clicked**, read from its `data-v` at the click), `ddValue(box)`, `closeDropdown()`, `bindDropdowns(app)`, `syncDropdown()` (once a frame from the app loop).
+- `src/ui/dropdown.ts` (the DOM side): `dropdown(spec)` (the same function), `onPick(box, fn)` (what replaces `onchange`: `fn` gets the **value of the row clicked**, read from its `data-v` at the click), `ddValue(box)`, `closeDropdown()`, `bindDropdowns()`, `syncDropdown()` (once a frame from the app loop).
 - A caller builds its options as data (`{ value, label, disabled? }`); a disabled row says why in its label, as the caller's wording did.
 
 ## The client's pieces

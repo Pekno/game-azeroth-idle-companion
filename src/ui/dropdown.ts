@@ -4,7 +4,6 @@ import { $, esc } from './kit.ts';
 import { lifeSignal, onLifeEnd } from './life.ts';
 import { onScreenResize, rel, screenH, screenW } from './screen.ts';
 import { hideTip } from './tooltip.ts';
-import type { App } from './types.ts';
 
 /*
  * The game's dropdown (issue #418): the client's UIDropDownMenu in place of the browser's native select. The closed box is a button
@@ -18,7 +17,7 @@ export type { DdOption, DdSpec } from './dropdown-model.ts';
 
 type PickFn = (value: string) => void;
 const picks = new WeakMap<HTMLElement, PickFn>();
-/** The list's own padding and border, added to its rows' height (the CSS's: 4 + 4 px). */
+/** The list's own padding and border, added to its rows' height (the CSS's: 4 + 4 px); the `--tip-in` border is left out, and `syncDropdown` re-places the list from its real `offsetHeight` on the next frame, so the error lasts one frame. */
 const PAD = 8;
 
 /** The value a box holds now. */
@@ -176,8 +175,7 @@ function key(e: KeyboardEvent, box: HTMLElement | null): boolean {
 }
 
 /** The clicks and keys of the game's dropdowns. */
-export function bindDropdowns(app: App): void {
-  void app;
+export function bindDropdowns(): void {
   const signal = lifeSignal();
   $('screen').addEventListener('click', (e) => {
     const t = e.target as Element;
@@ -187,6 +185,8 @@ export function bindDropdowns(app: App): void {
       if (!row.classList.contains('off')) pick(Number(row.dataset.i));
       return;
     }
+    // The list's own scroll bar keeps its click (arrows, track), the list stays open.
+    if (t.closest('#ddList .qbar')) return;
     if (t.closest('#ddList')) {
       e.stopPropagation();
       return;
