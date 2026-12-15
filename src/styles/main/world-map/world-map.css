@@ -39,6 +39,9 @@
 .mzic{flex:none;display:flex;align-items:center;justify-content:center;width:14px;line-height:0}
 /* the flight masters (ui/map-marks.ts zoneFlights, issue #339 step 4; issue #371): the client's own taxi-node icons, the white dot once the hero has learned the master, the gray one until then; no tint of ours */
 .wmk.flight{filter:drop-shadow(0 0 2px #000)}
+.wmk.flight.go{cursor:pointer}
+.wmk.flight.go:hover{filter:drop-shadow(0 0 3px #ffd36b)}
+.wmk.flight::before{content:'';position:absolute;inset:-4px}
 .mzfm{display:inline-flex;align-items:center;gap:2px;margin-right:6px}
 .mzfl{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
 .mzfm.known{color:#c8ccd8}

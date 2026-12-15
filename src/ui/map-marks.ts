@@ -8,6 +8,7 @@ import type { App } from './types.ts';
 import { esc, imTall, imWhole, TONE } from './kit.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import { onLifeEnd } from './life.ts';
+import { flightAction } from './map-travel.ts';
 
 /*
  * The hero's zone on the world map window (issue #285): over the zone's picture, when the map is zoomed on it, the client's icons where things are (the zone's inns,
@@ -74,12 +75,12 @@ let legendAt = 0;
 const icon = (id: string, px: number): string => (id === 'questAvailable' || id === 'questComplete' || id === 'questIncomplete' ? imTall(id, px) : imWhole(id, px));
 
 /** The tooltip of a mark: its title, its lines, and how far it is from the hero. */
-function markTip(app: App, m: MapMark): string {
+function markTip(app: App, m: MapMark, lines: readonly string[] = m.lines): string {
   const here = heroPlace(app.game)?.at;
   const d = here ? Math.hypot(here[0] - m.at[0], here[1] - m.at[1]) : null;
   return (
     `<div style="color:${TONE.gold};font-weight:700;font-size:14px">${esc(m.title)}</div>` +
-    m.lines.map((l) => `<div>${esc(l)}</div>`).join('') +
+    lines.map((l) => `<div>${esc(l)}</div>`).join('') +
     (d === null ? '' : `<div style="color:${TONE.dim}">À ${metresText(d)} de toi</div>`)
   );
 }
@@ -89,14 +90,17 @@ function marksHTML(app: App): { html: string; sig: string; marks: LayerMark[] } 
   const zd = shownZone(app);
   const box = zd.extent!.box;
   const marks = layerMarks(app, zd);
+  const goOf: string[] = [];
   const html = marks
     .map((m, i) => {
       const [u, v] = placeOn(box, m.at);
       const outside = u < 0 || u > 1 || v < 0 || v > 1;
-      return outside ? '' : `<i class="wmk ${m.kind}${m.kind === 'flight' ? (m.known ? ' known' : ' unknown') : ''}" data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
+      const go = m.kind === 'flight' ? flightAction(app, zd, !!m.known).go : null;
+      goOf[i] = go ?? '';
+      return outside ? '' : `<i class="wmk ${m.kind}${m.kind === 'flight' ? (m.known ? ' known' : ' unknown') : ''}${go ? ' go' : ''}"${go ? ` data-travel="${esc(go)}"` : ''} data-mk="${i}" style="left:${(u * 100).toFixed(2)}%;top:${(v * 100).toFixed(2)}%">${icon(m.ic!, MARK_PX[m.kind])}</i>`;
     })
     .join('');
-  return { html, sig: `${zd.id}|` + marks.map((m) => `${m.kind}${m.at}${m.known ?? ''}${m.lines.join('|')}`).join(';'), marks };
+  return { html, sig: `${zd.id}|` + marks.map((m, i) => `${m.kind}${m.at}${m.known ?? ''}${goOf[i]}${m.lines.join('|')}`).join(';'), marks };
 }
 
 /** The zone whose picture the layer is over: the picked one. */
@@ -116,7 +120,9 @@ function build(app: App, layer: HTMLElement): void {
     const el = e.target instanceof Element ? e.target.closest<HTMLElement>('.wmk[data-mk]') : null;
     if (!el) return;
     const m = layerMarks(app, shownZone(app))[Number(el.dataset.mk)];
-    if (m) placeTip(markTip(app, m), el);
+    if (!m) return;
+    const zd = shownZone(app);
+    placeTip(markTip(app, m, m.kind === 'flight' ? flightAction(app, zd, !!(m as LayerMark).known).lines : m.lines), el);
   };
   layer.onpointerout = (e) => {
     if (e.target instanceof Element && e.target.closest('.wmk')) hideTip();
