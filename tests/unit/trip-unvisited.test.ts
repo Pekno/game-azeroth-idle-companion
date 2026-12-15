@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 import { Game } from '../../src/sim/game.ts';
-import { flies, flightMarksOf, landed, legOf, routeNow, travelLegOf, travelRoute } from '../../src/sim/zone.ts';
+import { glidesIn, takesOff, flightMarksOf, landed, legOf, routeNow, travelLegOf, travelRoute } from '../../src/sim/zone.ts';
 import { heroPlace } from '../../src/render/zone-marks.ts';
 
 /* Issue #417: Desolace → Mulgore with Mulgore never visited: one coherent route, every leg with its scene, a minimap that follows the walk. */
@@ -28,7 +28,8 @@ describe('a trip to a zone never visited (#417)', () => {
     expect(r.legs.every((l) => l.kind !== 'fly')).toBe(true);
     expect(r.legs[0].from).toContain('Shadowprey');
     expect(r.legs[r.legs.length - 1].to).toContain('Thunder Bluff');
-    expect(flies(g)).toBe(false);
+    expect(takesOff(g)).toBe(false);
+    expect(glidesIn(g)).toBe(false);
   });
 
   it('every leg of the trip is a stretch of the route or a Town leg, the walked route draws no flyer, and the minimap follows the walk', () => {
@@ -42,7 +43,7 @@ describe('a trip to a zone never visited (#417)', () => {
       const l = legOf(g)!;
       seen.add(l.leg);
       // The `fly` leg of a route with no flight is a stretch of the route the scene draws (a walk), and the Town legs are walked (`flies` false): never a flyer.
-      expect(flies(g)).toBe(false);
+      expect(takesOff(g) || glidesIn(g)).toBe(false);
       if (travelLegOf(g).leg === 'fly') expect(routeNow(g)?.leg.kind).toBe('walk');
       if (routeNow(g)?.leg.kind === 'walk' && i % 50 === 0) spots.add(heroPlace(g)!.at.join(','));
     }
@@ -74,11 +75,31 @@ describe('what the scene draws for a route table (#417)', () => {
     g.zone.travel!.route = { ms: kinds.length * 60_000, fare: 0, legs: kinds.map((k) => ({ kind: k as 'walk', ms: 60_000, from: 'A', to: 'B', fromAt: [0, 0], toAt: [100, 100] })) };
     return g;
   };
-  it('the Town legs fly the group exactly when a leg is a flight', () => {
-    expect(flies(withRoute(['walk']))).toBe(false);
-    expect(flies(withRoute(['wait', 'ride']))).toBe(false);
-    expect(flies(withRoute(['fly']))).toBe(true);
-    expect(flies(withRoute(['fly', 'walk']))).toBe(true);
+  // What `drawFlightTown` flies is exactly these two answers (zone-scene.ts: `takesOff` for the `town` leg, `glidesIn` for the `land` leg).
+  it('the departure Town takes off on the first leg being a flight, the arrival Town glides in on the last', () => {
+    const rows: Array<[string[], boolean, boolean]> = [
+      [['walk'], false, false],
+      [['wait', 'ride'], false, false],
+      [['fly'], true, true],
+      [['fly', 'walk'], true, false],
+      [['walk', 'fly'], false, true],
+      [['fly', 'walk', 'fly'], true, true],
+    ];
+    for (const [kinds, out, into] of rows) {
+      const g = withRoute(kinds);
+      expect([kinds.join('>'), takesOff(g), glidesIn(g)]).toEqual([kinds.join('>'), out, into]);
+    }
+  });
+  it('a hero who knows a master nearer Mulgore: a fly to it, then a walk to Thunder Bluff (a route stretch each, the Town walked in)', () => {
+    const g = withRoute(['fly', 'walk']);
+    const legs = travelRoute(g)!.legs;
+    expect(legs.map((l) => l.kind)).toEqual(['fly', 'walk']);
+    const M = flightMarksOf(g);
+    const seen: string[] = [];
+    for (const t of [M.fly + 30_000, M.fly + 90_000]) { g.zone.t = t; seen.push(routeNow(g)!.leg.kind); }
+    expect(seen).toEqual(['fly', 'walk']);
+    expect(takesOff(g)).toBe(true);
+    expect(glidesIn(g)).toBe(false);
   });
   it('the hero place moves across a walk leg and holds at its ends', () => {
     const g = withRoute(['walk']);

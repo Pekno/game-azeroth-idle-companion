@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { CONFIG } from '../../src/sim/config.ts';
 import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixture.ts';
 
 /*
@@ -175,6 +176,47 @@ for (const w of [1152, 1512]) {
     });
     await page.waitForTimeout(400);
     await expect(page.locator('#trip .tcm')).toContainText('dans l’ascenseur');
+    expect(errors).toEqual([]);
+  });
+}
+
+// A trip to a zone never visited (issue #417): Desolace → Mulgore is one walk route; the minimap's picture scrolls along its walk leg.
+for (const w of [1152, 1512]) {
+  test(`the minimap follows the walk of a trip to an unvisited zone at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Voyageur', race: 'orc', gender: 'm', cls: 'Voleur', level: 30, zone: 'zone:405', spells: null }) });
+    await inZone(page);
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      g.player.gold = 1_000_000;
+      g.player.taxi = ['taxi:38'];
+      g.dispatch({ type: 'travel', zoneId: 'zone:215' });
+    });
+    await page.evaluate(() => (window as any).__ga.setSpeed(8));
+    await page.waitForFunction(() => {
+      const ga = (window as any).__ga;
+      if (ga.game.zone.phase !== 'travel' || !ga.game.zone.travel?.route) return false;
+      ga.setSpeed(0);
+      return true;
+    }, null, { timeout: 120_000, polling: 50 });
+    const walk = await page.evaluate(() => {
+      const legs = (window as any).__ga.game.zone.travel.route.legs as Array<{ kind: string; ms: number }>;
+      const i = legs.findIndex((l) => l.kind === 'walk');
+      return { kinds: legs.map((l) => l.kind), at: legs.slice(0, i).reduce((a, l) => a + l.ms, 0), ms: legs[i].ms };
+    });
+    expect(walk.kinds).not.toContain('fly');
+    const snap = () => page.evaluate(() => (document.getElementById('mm') as HTMLCanvasElement).toDataURL());
+    const at = async (f: number) => {
+      await page.evaluate((t) => ((window as any).__ga.game.zone.t = t), CONFIG.zone.inn.hearthMs + CONFIG.zone.flight.townMs + walk.at + walk.ms * f);
+      await page.waitForTimeout(300);
+      return snap();
+    };
+    const a = await at(0.2);
+    await page.screenshot({ path: `${SHOTS}/walk-views-trip-a-${w}.png` });
+    const b = await at(0.6);
+    await page.screenshot({ path: `${SHOTS}/walk-views-trip-b-${w}.png` });
+    expect(b).not.toBe(a);
     expect(errors).toEqual([]);
   });
 }
