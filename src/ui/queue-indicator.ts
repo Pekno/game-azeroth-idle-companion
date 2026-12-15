@@ -8,12 +8,12 @@ import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
 import { bgProposalTitle, bgQueueLines } from './bg-model.ts';
 import { CONFIG } from '../sim/config.ts';
+import { queueMenuEntries, finderTabFor } from './queue-model.ts';
+import { closeUnitMenu, openMenu } from './unit-menu.ts';
+import { hideTip, placeTip } from './tooltip.ts';
+import { renderWin, toggleWin } from './windows.ts';
 
 /* The discreet queue indicator (eye + role counters) and the proposal popup. */
-
-/** The queue popover's place under the eye: its distance from the screen's right edge and top, screen px. */
-const QP_RIGHT = 140;
-const QP_TOP = 128;
 
 const EST: Record<string, string> = { tank: '~0:03', heal: '~0:08', dps: '~0:14' };
 
@@ -26,6 +26,21 @@ function pips(app: App): string {
   }).join(' ');
 }
 
+/** The tooltip's element while it shows (the eye or the pill): the wait keeps counting, so each frame places it again. */
+let tipOn: Element | null = null;
+
+/** The eye's tooltip: each queue's name, status and wait, then the gesture's hint. */
+function queueTipHTML(app: App): string {
+  const q = app.game.queue;
+  const dj = inQueue(app.game) && !!q;
+  const bg = bgQueueLines(app.game);
+  const djHtml = dj
+    ? `<div class="h">${esc(q.label)}</div><div style="color:var(--muted);margin:2px 0 4px">${q.phase === 'queue' ? `En file depuis ${fmtT(q.t)} · attente moyenne ${EST[q.myRole]}` : 'Proposition en cours…'}</div><div style="display:flex;gap:10px;margin-bottom:6px">${pips(app)}</div>`
+    : '';
+  const bgHtml = bg ? `<div class="h">${esc(bg.title)}</div><div style="color:var(--muted);margin:2px 0 6px">${esc(bg.status)}</div>` : '';
+  return `${djHtml}${bgHtml}<div style="color:var(--muted)">Clic droit : quitter la file</div>`;
+}
+
 export function renderQueueIndicator(app: App): void {
   const q = app.game.queue;
   const dj = inQueue(app.game) && !!q;
@@ -36,46 +51,55 @@ export function renderQueueIndicator(app: App): void {
   eye.hidden = !on;
   pill.hidden = !on;
   if (!on) {
-    $('qp').hidden = true;
-    app.ui.qpOpen = false;
+    closeUnitMenu('queue');
+    if (tipOn) {
+      tipOn = null;
+      hideTip();
+    }
     return;
   }
   if (!eye.innerHTML) eye.innerHTML = im('lfgEye', 16);
   const bgPill = bg ? `<span class="qpbgn">${esc(bg.pill)}</span>` : '';
   pill.innerHTML = (dj ? pips(app) : '') + (dj && bg ? ' ' : '') + bgPill;
-  const pop = $('qp');
-  if (!app.ui.qpOpen) {
-    pop.hidden = true;
-    return;
-  }
-  pop.hidden = false;
-  pop.style.right = `${QP_RIGHT}px`;
-  pop.style.top = `${QP_TOP}px`;
-  const djHtml = dj
-    ? `<div class="h">${esc(q.label)}</div><div style="font-size:13px;color:var(--muted);margin:2px 0 6px">${q.phase === 'queue' ? `En file depuis ${fmtT(q.t)} · attente moyenne ${EST[q.myRole]}` : 'Proposition en cours…'}</div><div style="display:flex;gap:10px;margin-bottom:8px;font-size:13px">${pips(app)}</div><button class="btn red" id="qleave">Quitter la file</button>`
-    : '';
-  const bgHtml = bg
-    ? `<div class="${dj ? 'qpbg' : ''}"><div class="h">${esc(bg.title)}</div><div class="qpbgs">${esc(bg.status)}</div><button class="btn red" id="qbgleave">Quitter la file</button></div>`
-    : '';
-  pop.innerHTML = djHtml + bgHtml;
-  if (dj)
-    $('qleave').onclick = () => {
-      app.send({ type: 'leaveQueue' });
-      renderQueueIndicator(app);
-    };
-  if (bg)
-    $('qbgleave').onclick = () => {
-      app.send({ type: 'bgLeave' });
-      renderQueueIndicator(app);
-    };
+  if (tipOn) placeTip(queueTipHTML(app), tipOn);
 }
 
+/** The client's eye: hover for the queue's tooltip, right click for the menu that leaves it, left click for the finder. */
 export function bindQueueIndicator(app: App): void {
-  // The prototype drew this popover but never opened it; the eye now toggles it.
-  $('qbtn').addEventListener('click', () => {
-    app.ui.qpOpen = !app.ui.qpOpen;
-    renderQueueIndicator(app);
-  });
+  for (const el of [$('qbtn'), $('qpill')]) {
+    el.addEventListener('pointerenter', () => {
+      tipOn = el;
+      placeTip(queueTipHTML(app), el);
+    });
+    el.addEventListener('pointerleave', () => {
+      tipOn = null;
+      hideTip();
+    });
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      tipOn = null;
+      openMenu({
+        kind: 'queue',
+        head: "File d'attente",
+        color: '#ffd100',
+        entries: queueMenuEntries(app.game),
+        clientX: e.clientX,
+        clientY: e.clientY,
+        anchor: '#qbtn,#qpill',
+        pick: (act) => {
+          if (act === 'leaveDj' && inQueue(app.game)) app.send({ type: 'leaveQueue' });
+          else if (act === 'leaveBg' && app.game.bgQueue) app.send({ type: 'bgLeave' });
+          else return;
+          renderQueueIndicator(app);
+        },
+      });
+    });
+    el.addEventListener('click', () => {
+      app.ui.cat = finderTabFor(app.game);
+      if (app.ui.win === 'wLfg') renderWin(app, 'wLfg');
+      else toggleWin(app, 'wLfg');
+    });
+  }
 }
 
 /* ---------- proposal ---------- */
