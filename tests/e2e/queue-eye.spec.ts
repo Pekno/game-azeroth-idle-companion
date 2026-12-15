@@ -73,9 +73,10 @@ test('The queue eye: tooltip, right-click menu to leave, left click to the finde
   }
 
   // A left click while the menu is open closes it and does not open the finder.
-  await eye.click({ button: 'right' });
+  const eb = (await eye.boundingBox())!;
+  await eye.click({ button: 'right', position: { x: eb.width - 8, y: eb.height - 8 } }); // inside the round eye; the menu opens at the pointer, so the eye's top left stays free
   await expect(menu).toBeVisible();
-  await pill.click({ position: { x: 4, y: 4 } }); // the menu covers the eye at the screen's edge, so the click lands on the pill, the anchor's other half
+  await eye.click({ position: { x: 22, y: 8 } });
   await expect(menu).toBeHidden();
   await expect(page.locator('#wLfg')).toBeHidden();
 
