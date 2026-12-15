@@ -37,10 +37,10 @@ export function modelSprite(c: HTMLCanvasElement, area: Rect, reserve = 0): stri
 }
 
 export const at = ([x, y, w, h]: Rect, k = FRAME_K): string => `left:${x * k}px;top:${y * k}px;width:${w * k}px;height:${h * k}px`;
-/** The client fills a unit's name bar with the colour of its reaction to the player: a hostile monster or enemy player gets red, a partner or a pet gets blue (no PvP flag in the game, so a friendly player is always the unflagged blue). `self` is the hero's own plate: dark and translucent, a departure from the client asked for by the owner (2026-11-29). */
-export type Reaction = 'hostile' | 'friendly' | 'self';
+/** The client fills a unit's name bar with the colour of its reaction to the player: a hostile monster or enemy player gets red, a partner or a pet gets no bar at all (plain text over the frame, the owner, 2026-12-15). `self` is the hero's own plate: dark and translucent, a departure from the client asked for by the owner (2026-11-29). */
+export type Reaction = 'hostile' | 'self';
 /** The name bar's fill by reaction: the target's red, the client's `UnitSelectionColor` blue (0, 0, 1) at the same darkness (red and blue channels swapped) for a partner or a pet, and the hero's own dark translucent black. */
-export const NAME_BAR: Record<Reaction, string> = { hostile: '#9c1c14', friendly: '#141c9c', self: 'rgba(0,0,0,.55)' };
+export const NAME_BAR: Record<Reaction, string> = { hostile: '#9c1c14', self: 'rgba(0,0,0,.55)' };
 /** A unit frame's name bar, a filled box behind the name in the colour of its reaction (hostile: red; partner or pet: blue; the hero's own: dark translucent). Put it before the portrait and the frame picture so it sits under them. */
 export const nameBar = (reaction: Reaction, area: Rect, k = FRAME_K): string => `<i class="tnb" style="${at(area, k)};background:${NAME_BAR[reaction]}"></i>`;
 /** A client picture at its screen size, over what it frames (`k` screen pixels per pixel: the bags' frames shrink when the screen is full). */
