@@ -305,6 +305,35 @@ export function heroRideAhead(g: Game): { lead: number; ms: number } | null {
 }
 
 /**
+ * The water stretches of the walk's route around the hero, for the road scene (read-only; no rng, no tick): `into` the yards walked on the route so far, `spans` the `water`
+ * stretches in yards relative to the hero's place now (negative: behind), only those within 400 yd either way (a 504 px view). The scan stops at the first `ride` stretch ahead
+ * (a lift or a ferry stands the scenery still, so yards past it mean nothing). Null where `heroSeg` is.
+ */
+export function heroWaterAhead(g: Game): { into: number; spans: Array<{ from: number; to: number }> } | null {
+  const z = g.zone;
+  const leg = z.leg;
+  if (heroSeg(g) === null || !leg?.route) return null;
+  const segs = leg.route.segs;
+  const cut = routeCut(leg.route, z.t, roadK(g));
+  let before = 0;
+  for (let i = 0; i < cut.seg; i++) before += segs[i].yd;
+  const into = before + cut.f * (segs[cut.seg]?.yd ?? 0);
+  const spans: Array<{ from: number; to: number }> = [];
+  let at = 0;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i];
+    if (s.kind === 'ride' && i > cut.seg) break;
+    if (s.kind === 'water') {
+      const from = at - into;
+      const to = at + s.yd - into;
+      if (to > -400 && from < 400) spans.push({ from, to });
+    }
+    at += s.yd;
+  }
+  return { into, spans };
+}
+
+/**
  * The transport the group is at the dock of, or riding, now (#307; read-only, for the scene): `away` the group waits at the pier and the transport is not there yet
  * (`comesIn` ms to its arrival), `docked` it stands there, the group aboard, until it leaves (`leavesIn`), `sailing` the crossing (`p` how far, 0 to 1, `leftMs` the time left).
  * All from the leg's own times, so the scene and the bar agree. Null with no trip, no ride in reach, or off the `wait` phase.

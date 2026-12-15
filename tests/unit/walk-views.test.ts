@@ -4,8 +4,9 @@ import { clipToRim, easeHeading, rimPins } from '../../src/render/minimap.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { heroRide, heroRideAhead, heroSeg, legLeft, legOf, questMarks, routeCut, routeMs, type Route } from '../../src/sim/zone.ts';
-import { rideOf } from '../../src/sim/zone/path.ts';
+import { heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legOf, questMarks, routeCut, routeMs, type Route } from '../../src/sim/zone.ts';
+import { rideOf, segMs } from '../../src/sim/zone/path.ts';
+import { roadK } from '../../src/sim/mount.ts';
 import { WALK_CELL } from '../../src/content/walk-grids.ts';
 
 /*
@@ -326,6 +327,45 @@ describe('the hero on a path', () => {
     } finally {
       grid.links.length = links;
     }
+  });
+
+  it('tells the water stretches around the hero (#421), read-only: yards ahead and behind, none past a ride, null off a walk', () => {
+    const g = heroGame(5);
+    const grid = CONTENT.walkGrids!['zone:40'];
+    const a: [number, number] = [grid.x0 - 400, grid.y0 - 400];
+    const b: [number, number] = [a[0], a[1] - 240];
+    const c: [number, number] = [b[0], b[1] - 320];
+    const d: [number, number] = [c[0], c[1] - 240];
+    const mk = (segs: Route['segs'], pts: Route['pts']): Route => ({ pts, segs, yd: 800, landYd: 480, waterYd: 320, rideMs: 0 });
+    const route = mk([{ kind: 'land', yd: 240, ms: 0 }, { kind: 'water', yd: 320, ms: 0 }, { kind: 'land', yd: 240, ms: 0 }], [a, b, c, d]);
+    const z = g.zone;
+    z.leg = { kind: 'objective', from: a, to: d, yd: 800, step: z.outing, route };
+    z.phase = 'wait';
+    const yps = 240 / (segMs(route.segs[0], roadK(g)) / 1000);
+    z.t = (140 / yps) * 1000;
+    const w0 = heroWaterAhead(g)!;
+    expect(w0.into).toBeCloseTo(140, 0);
+    expect(w0.spans[0].from).toBeCloseTo(100, 0);
+    expect(w0.spans[0].to).toBeCloseTo(420, 0);
+    z.t = segMs(route.segs[0], roadK(g)) + segMs(route.segs[1], roadK(g)) * (80 / 320);
+    expect(heroWaterAhead(g)!.spans[0].from).toBeCloseTo(-80, 0);
+    z.t = segMs(route.segs[0], roadK(g)) + segMs(route.segs[1], roadK(g)) + 500;
+    expect(heroWaterAhead(g)!.spans[0].to).toBeLessThan(0);
+    // A ride before the water: no span past it.
+    const withRide = mk([{ kind: 'land', yd: 240, ms: 0 }, { kind: 'ride', yd: 10, ms: 5000 }, { kind: 'water', yd: 320, ms: 0 }], [a, b, c, d]);
+    z.leg = { ...z.leg!, route: withRide };
+    z.t = 0;
+    expect(heroWaterAhead(g)!.spans).toEqual([]);
+    // Off a walk: null.
+    z.leg = { ...z.leg!, route };
+    z.phase = 'fight';
+    expect(heroWaterAhead(g)).toBeNull();
+    z.phase = 'wait';
+    // Pure: nothing moves.
+    z.t = 3000;
+    const before = JSON.stringify([g.zone, g.rng]);
+    for (let i = 0; i < 50; i++) heroWaterAhead(g);
+    expect(JSON.stringify([g.zone, g.rng])).toBe(before);
   });
 
   it('draws the way home on foot along its route, and the ghost along its own', () => {
