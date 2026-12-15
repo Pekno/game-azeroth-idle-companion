@@ -143,7 +143,6 @@ export interface UiState {
   townTab: TownTab;
   /** The loot window hidden for this pile (its ×, Escape): the purse opens it again; another pile shows itself. */
   lootHidden: number | null;
-  qpOpen: boolean;
   /** The DPS meter's tab, and whether it is open (else only its title bar shows). */
   meterTab: 'dmg' | 'heal';
   meterOpen: boolean;
