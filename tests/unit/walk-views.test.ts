@@ -5,7 +5,7 @@ import { tripWalk } from '../../src/render/trip-walk.ts';
 import { destination, heroPlace, metresText, onRoute, pathNote, pictureStep, placeOn, walkLine, walkWords, zoneMapMarks } from '../../src/render/zone-marks.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
-import { heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legOf, questMarks, routeCut, routeMs, type Route } from '../../src/sim/zone.ts';
+import { heroRide, heroRideAhead, heroSeg, heroWaterAhead, legLeft, legOf, questMarks, routeCut, routeMs, routeNow, type Route } from '../../src/sim/zone.ts';
 import { rideOf, segMs } from '../../src/sim/zone/path.ts';
 import { roadK } from '../../src/sim/mount.ts';
 import { WALK_CELL } from '../../src/content/walk-grids.ts';
