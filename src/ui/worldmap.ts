@@ -9,20 +9,20 @@ import { gearDamageVs } from '../sim/items.ts';
 import { underGeared, zoneCon as gearCon, zoneGs, type Con } from '../sim/levels.ts';
 import { collectionOf, rareKnown, rareLeft, zoneRares } from '../sim/rares.ts';
 import { factionOfZone, factionPoints, ofName, reputationRank } from '../sim/reputation.ts';
-import { durationText, money } from '../sim/text.ts';
+import { durationText } from '../sim/text.ts';
 import { territory, territoryLabel, type Territory } from '../sim/pvp.ts';
-import { travelLegOf, zoneProgress } from '../sim/zone.ts';
+import { zoneProgress } from '../sim/zone.ts';
 import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './frame.ts';
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { glue, routeState, stageTime, tripSummary, wayText } from './route-text.ts';
+import { panelAction, roadOf, tripLine } from './map-travel.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
  * difficulty color, and beside it the zones with their level band and the quests done there. Pick one on the map or in
- * the list: the map zooms in on its own picture (right click or « ◂ Monde » zooms back out), and « Voyager ici » sends
- * the travel command and closes the window (the flight leaves from the Town: sim zone.ts).
+ * the list: the map zooms in on its own picture (right click or « ◂ Monde » zooms back out), and a click on a learned flight
+ * master's icon of the zoomed map sends the travel command and closes the window (the flight leaves from the Town: sim zone.ts; ui/map-travel.ts).
  */
 
 /** The box the map canvas is scaled into: the world map picture, its pixels doubled. */
@@ -75,20 +75,6 @@ function gsCell(app: App, z: ZoneDef): string {
 }
 
 const selected = (app: App): ZoneDef => zoneById(app.game.content, app.ui.mapSel ?? '') ?? app.game.zoneDef();
-
-/** The zone a trip is headed for (asked, or under way), until the flight lands there: then the hero is there. */
-const roadOf = (app: App): string | undefined => {
-  const z = app.game.zone;
-  return z.travel && z.travel.to !== app.game.player.zone ? z.travel.to : undefined;
-};
-
-/** The trip's state on the picked destination: asked (« En route… »), else the flight's leg (sim zone.ts travelLegOf). */
-function roadState(app: App): string {
-  const g = app.game;
-  if (g.zone.phase !== 'travel') return 'En route…';
-  const leg = travelLegOf(g).leg;
-  return leg === 'hearth' ? 'Pierre de foyer…' : leg === 'walk' ? 'Retour à pied…' : leg === 'town' ? 'Au maître de vol…' : leg === 'fly' ? (routeState(g) ?? 'En vol…') : 'En route…';
-}
 
 /** A zone's faction rank for the hero, in its color (« Honoré »), or « — » for a zone without a faction: the list's column. */
 function repCell(app: App, z: ZoneDef): string {
@@ -190,31 +176,21 @@ export const AUTO_TRAVEL_TIP = 'Tu pars de toi-même, entre deux étapes, pour l
 const autoTravelBox = (app: App): string =>
   `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>Voyager automatiquement vers la meilleure zone</span></div>`;
 
-/** The picked zone: its level and difficulty, quests, monsters, the travel button, and the auto-travel option. */
+/** The picked zone: its level and difficulty, quests, monsters, the trip (a click on a learned flight master's icon on the map; « Y aller » or « Rester ici » as a button only where no master can do it), and the auto-travel option. */
 function zoneDetail(app: App): string {
   const g = app.game;
   const L = g.player.level;
   const sel = selected(app);
-  const road = roadOf(app);
   const [done, all] = zoneProgress(g, sel);
   const con = zoneCon(app, sel);
   const normal = sel.mobs.filter((m) => !isEliteRank(m.rank) && m.rank !== 'rare');
   // The rares are counted on their own line (raresLine): their names are learnt by killing them.
   const special = sel.mobs.filter((m) => m.rank === 'elite');
-  // A flight that has landed is here (the arrival's Town, the walk in): « Voyager ici » flies again from that Town.
-  const here = sel.id === g.player.zone && !road;
-  // The zone a flight under way leaves: no going back before the landing (the sim refuses it); a trip asked and not
-  // started still has « Rester ici », which cancels it.
-  const leaving = sel.id === g.player.zone && !!road && g.zone.phase === 'travel';
-  const action = here
-    ? '<span class="mzhere">Tu es ici.</span>'
-    : leaving
-      ? '<span class="mzhere">Tu en pars…</span>'
-      : sel.id === road
-        ? `<span class="mzhere">${roadState(app)}</span>`
-        : g.mode !== 'zone'
-          ? '<span class="mzhere">Termine d’abord ton donjon.</span>'
-          : `<button class="btn" data-travel="${esc(sel.id)}">${sel.id === g.player.zone ? 'Rester ici' : `${imWhole('townFlight', 12)} Voyager ici`}</button>`;
+  const pa = panelAction(app, sel);
+  const action =
+    pa.kind === 'button'
+      ? `<button class="btn" data-travel="${esc(pa.go ?? sel.id)}">${pa.text}</button>`
+      : `<span class="mzhere${pa.kind === 'hint' ? ' mzhint' : ''}">${pa.text}</span>`;
   return (
     `<div class="wmd"><div class="mzb"><div class="h mzt">${esc(sel.name)}</div>` +
     `<div class="mzi">Niveau ${conLevel(L, sel.minLevel)} à ${conLevel(L, sel.maxLevel)} · <span style="color:${CON_COLOR[con]}">${DIFFICULTY[con]}</span></div>` +
@@ -241,8 +217,7 @@ function flightsLine(app: App, z: ZoneDef): string {
     ? `<div class="mzi mzfl">${imWhole('townFlight', 12)} Maîtres de vol : <b style="color:${known === nodes.length ? 'var(--gold)' : 'inherit'}">${known}/${nodes.length}</b> découvert${known > 1 ? 's' : ''} · ${names}</div>`
     : '<div class="mzi mzfl">Pas de maître de vol de ton camp dans cette zone.</div>';
   if (z.id === g.player.zone || g.mode !== 'zone') return fm;
-  const t = tripSummary(g, z);
-  const way = t ? `Trajet : ${stageTime(t.ms)} · ${wayText(t)}${t.fare > 0 ? ` · ${glue(money(t.fare))}` : ''}${t.broke ? ' · faute d’or' : ''}` : 'Trajet : aucun chemin connu';
+  const way = tripLine(g, z);
   return `${fm}<div class="mzi mztr">${esc(way)}</div>`;
 }
 

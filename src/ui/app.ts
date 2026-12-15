@@ -569,7 +569,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
         veil = 'summary';
         break;
       case 'travel':
-        // The trip sets off (« Voyager ici », or the auto-travel between two steps): the world map closes if it is the
+        // The trip sets off (a master’s icon on the map, or the auto-travel between two steps): the world map closes if it is the
         // window open (the others stay), and the tracker names the flight's leg (sim zone.ts travelLegOf).
         if (ui.win === 'wMap') closeWin(app, 'wMap');
         renderTracker(app);
