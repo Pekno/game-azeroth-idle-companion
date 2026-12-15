@@ -250,9 +250,10 @@ const HOVER_HINT = 'Survole une zone, clique pour voir sa carte.';
 
 /** Under the map (on the frame's band): the hovered zone, or the zoomed zone and the way back to the world. */
 function captionHTML(app: App): string {
-  return app.ui.mapZoom
-    ? `<div class="wmcap wmzbar"><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span>${caption(app, selected(app))}</span></div>`
-    : `<div class="wmcap" id="wmcap">${HOVER_HINT}</div>`;
+  if (!app.ui.mapZoom) return `<div class="wmcap" id="wmcap">${HOVER_HINT}</div>`;
+  const html = caption(app, selected(app));
+  const tip = html.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ');
+  return `<div class="wmcap wmzbar"><button class="btn" data-mapzoom="out" title="Clic droit sur la carte aussi">◂ Monde</button><span title="${esc(tip)}">${html}</span></div>`;
 }
 
 /* ---------- the game's world map frame ---------- */
