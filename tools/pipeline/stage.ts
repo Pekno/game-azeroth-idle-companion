@@ -84,6 +84,10 @@ import {
   parseDone,
   parseWip,
   promote,
+  nextLanding,
+  labelsAfter,
+  touchesLanding,
+  LAND_QUEUED,
   type Reaction,
   reactionOf,
   STAGES,
@@ -196,8 +200,10 @@ function apply(issue: number, e: Effect | null): void {
     return;
   }
   // A label that does not exist yet is an error of `gh issue edit`: the credit stop's is made on the fly, as the spike's is.
-  const credit = e.add.includes(CREDITS) ? LABELS.find((x) => x.name === CREDITS) : undefined;
-  if (credit) write(['label', 'create', credit.name, '--color', credit.color, '--description', credit.description, '--force']);
+  for (const made of [CREDITS, LAND_QUEUED]) {
+    const label = e.add.includes(made) ? LABELS.find((x) => x.name === made) : undefined;
+    if (label) write(['label', 'create', label.name, '--color', label.color, '--description', label.description, '--force']);
+  }
   const edit = [...e.add.flatMap((l) => ['--add-label', l]), ...e.remove.flatMap((l) => ['--remove-label', l])];
   if (edit.length > 0) write(['issue', 'edit', String(issue), ...edit]);
   if (e.comment) post(issue, e.comment);
@@ -210,6 +216,8 @@ function apply(issue: number, e: Effect | null): void {
   }
   status(issue);
   if (e.promote) promoteNext();
+  // The landing freed, or its queue grew: the oldest queued issue lands when nobody is (#458).
+  if (touchesLanding(e)) landNext(issue, e);
   // A stop on autopilot: the Game Designer decides it before the owner has to (`autopilot.ts`).
   // A credit stop is not one: no decision is to be taken, the stage restarts by itself when the limit resets (#155).
   if (e.add.some((l) => STOP_LABELS.includes(l)) && !e.add.includes(CREDITS)) autopilot(issue);
@@ -361,6 +369,17 @@ function status(issue: number): void {
   } catch (e) {
     console.log(`The status comment was not updated: ${String(e)}`);
   }
+}
+
+/**
+ * Starts the oldest issue queued to land when none is landing (#458). `moved` is the issue an effect was just applied to: GitHub's
+ * listing may not show its new labels yet, so the board is read with them.
+ */
+function landNext(moved?: number, e?: Effect): void {
+  const b = board().map((i) => (i.number === moved && e ? { ...i, labels: labelsAfter(i.labels, e) } : i));
+  const n = nextLanding(b);
+  if (n) apply(n.issue, n.effect);
+  else console.log('Landing queue: an issue is landing, or none waits.');
 }
 
 function promoteNext(): void {
@@ -884,7 +903,7 @@ function finish(): void {
   if (loc?.logged) console.log(loc.logged);
   const flag = loc?.yes === true && !text.labels.includes(NEEDS_LOCAL);
   const seen = flag ? [...text.labels, NEEDS_LOCAL] : text.labels;
-  const done = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}), ...(fault ? { fault } : {}) }, issue, seen, stage === 'refine' ? board() : [], wip);
+  const done = limit ? credit : onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round'), ...(local.length > 0 ? { local, landing } : {}), ...(fault ? { fault } : {}) }, issue, seen, stage === 'refine' || stage === 'qa' ? board() : [], wip);
   const moved = flag && p ? flagLocal(done, text.labels, `the ${p.title}'s hand-off: ${loc.reason}`) : done;
   // A spec that changes a window goes on to its plan with a mock first: the issue takes `pipe:plan` now, the window is drawn by the
   // game, and the planner starts with the pictures (`afterSpike`). A queued spec is mocked by no one: its plan starts as before.
@@ -936,7 +955,7 @@ switch (positionals[0]) {
     const outcome = values.outcome as Outcome;
     if (!OUTCOMES.includes(outcome)) fail(`done: --outcome is one of ${OUTCOMES.join(', ')}.`);
     const now = labelsOf(issue);
-    const e = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, now, stage === 'refine' ? board() : [], wip);
+    const e = onDone({ stage, outcome, left: int('left'), round: int('round'), qaRound: int('qa-round') }, issue, now, stage === 'refine' || stage === 'qa' ? board() : [], wip);
     apply(issue, e);
     break;
   }
@@ -980,6 +999,8 @@ switch (positionals[0]) {
       if (e) react(on, reactionOf(e));
     }
     restartCredits(all.map((i) => ({ number: i.number, labels: i.labels, bodies: i.comments.filter((c) => trustedAuthor(c.author?.login, me)).map((c) => c.body) })));
+    // The landing queue's safety net (#458): a queue left waiting (a run that wrote its labels and died before `landNext`) moves on.
+    landNext();
     console.log(`Polled ${all.length} issue${all.length === 1 ? '' : 's'}.`);
     break;
   }

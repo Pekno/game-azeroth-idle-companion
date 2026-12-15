@@ -24,6 +24,12 @@ export const RUNNER = 'pipeline-runner.yml';
  */
 export const WAIT = { spec: 'pipe:spec', planned: 'pipe:planned', ready: 'pipe:ready' } as const;
 export const QUEUED = 'pipe:queued';
+/**
+ * Past a green QA, an issue waits here for its turn to land (#458, the owner, 2026-12-15: « Can't we instead add a queue for landing
+ * instead of just "waiting" ? »): one landing runs at a time, and the oldest queued issue starts when it ends (`nextLanding`). It keeps
+ * its slot. Before it, every green QA landed at once and waited on the land lock inside its job, in no order, until its budget ran out.
+ */
+export const LAND_QUEUED = 'pipe:land-queued';
 export const BLOCKED = 'pipe:blocked';
 /**
  * Beside `pipe:blocked`, a stage stopped by the subscription's credit limit (« You've hit your 5-hour limit · resets 8:10pm (UTC) », #155):
@@ -180,6 +186,7 @@ export function statusBar(labels: readonly string[]): string {
   if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return progressBar('qa', '👀', bug);
   if (labels.includes(LOCAL)) return progressBar('land', '🖥️', bug);
   if (labels.includes(QUEUED)) return progressBar(bug ? 'build' : 'plan', '⏸️', bug);
+  if (labels.includes(LAND_QUEUED)) return progressBar('land', '⏸️', bug);
   return '';
 }
 
@@ -418,6 +425,7 @@ export const LABELS: readonly { name: string; color: string; description: string
   { name: WAIT.ready, color: 'fbca04', description: 'Pipeline: reviewed and tested, waits for the owner before the landing (/go, /redo)' },
   { name: 'pipe:land', color: 'c5def5', description: 'Pipeline: the branch is being landed on main' },
   { name: QUEUED, color: 'ededed', description: 'Pipeline: approved, waits for a free slot' },
+  { name: LAND_QUEUED, color: 'ededed', description: 'Pipeline: QA passed, waits for the landing before it (one lands at a time)' },
   { name: BLOCKED, color: 'd93f0b', description: 'Pipeline: a stage stopped and needs the owner (/redo, /stop)' },
   { name: CREDITS, color: 'fef2c0', description: 'Pipeline: stopped at the credit limit; the poll restarts it after the reset' },
   { name: LOCAL, color: 'bfd4f2', description: "Pipeline: shipped; waits for the owner's machine (import, pixelize, bake), then /done" },
@@ -512,7 +520,7 @@ function start(stage: Stage, issue: number, labels: readonly string[], r: Rounds
 }
 
 /** The labels that hold a slot: from the approved spec to the landing. A spec that waits and a blocked refine hold none. */
-const HOLDING: readonly string[] = ['pipe:plan', WAIT.planned, 'pipe:build', 'pipe:review', 'pipe:qa', WAIT.ready, LEFT_APPROVED, 'pipe:land', LEFT_RELEASE];
+const HOLDING: readonly string[] = ['pipe:plan', WAIT.planned, 'pipe:build', 'pipe:review', 'pipe:qa', WAIT.ready, LEFT_APPROVED, LAND_QUEUED, 'pipe:land', LEFT_RELEASE];
 
 export interface BoardIssue {
   number: number;
@@ -522,6 +530,52 @@ export interface BoardIssue {
 /** How many issues hold a slot, `except` left out. */
 export function inFlight(board: readonly BoardIssue[], except?: number): number {
   return board.filter((i) => i.number !== except && i.labels.some((l) => HOLDING.includes(l))).length;
+}
+
+/** The issues landing now, `except` left out: at the land stage and not stopped (a blocked landing's stop freed the land lock). */
+export function landingNow(board: readonly BoardIssue[], except?: number): number[] {
+  return board.filter((i) => i.number !== except && inStage(i.labels, 'land') && !i.labels.includes(BLOCKED)).map((i) => i.number);
+}
+
+/** The landing queue in its order, `except` left out: the oldest issue first, as the slots' queue (`promote`). */
+export function landQueue(board: readonly BoardIssue[], except?: number): number[] {
+  return board
+    .filter((i) => i.number !== except && i.labels.includes(LAND_QUEUED))
+    .map((i) => i.number)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * The way to the landing (#458): it starts when no other issue is landing and no older one waits for its turn; otherwise the issue
+ * joins the landing queue, and `nextLanding` starts it when its turn comes. A green QA and a rerun of a blocked landing both take it.
+ */
+export function toLand(issue: number, labels: readonly string[], board: readonly BoardIssue[], r: Rounds = {}): Effect {
+  const now = landingNow(board, issue);
+  const before = landQueue(board, issue).filter((n) => n < issue);
+  if (now.length === 0 && before.length === 0) return start('land', issue, labels, r);
+  const who = now.length > 0 ? `#${now[0]} is landing` : `#${before[0]} lands first`;
+  return {
+    ...setState(labels, [LAND_QUEUED]),
+    comment: `🛬 **Queued to land:** ${who}; this issue is number ${before.length + 1} in the landing queue. One issue lands at a time: it starts by itself when its turn comes (\`/stop\` takes it out).`,
+  };
+}
+
+/** The labels an issue carries once an effect is applied: what the board will say, before GitHub's listing catches up. */
+export function labelsAfter(labels: readonly string[], e: Pick<Effect, 'add' | 'remove'>): string[] {
+  return [...labels.filter((l) => !e.remove.includes(l)), ...e.add.filter((l) => !labels.includes(l))];
+}
+
+/** Whether an effect can free the landing or fill its queue, so the caller looks for the next landing (`nextLanding`). */
+export const touchesLanding = (e: Pick<Effect, 'add' | 'remove'>): boolean =>
+  [...e.add, ...e.remove].some((l) => l === 'pipe:land' || l === LEFT_RELEASE || l === LAND_QUEUED) || e.add.includes(BLOCKED);
+
+/** The landing is free: the oldest queued issue starts its own. Null while an issue is landing, or when none waits. */
+export function nextLanding(board: readonly BoardIssue[]): { issue: number; effect: Effect } | null {
+  if (landingNow(board).length > 0) return null;
+  const next = landQueue(board)[0];
+  if (next === undefined) return null;
+  const labels = board.find((i) => i.number === next)?.labels ?? [];
+  return { issue: next, effect: { ...start('land', next, labels), comment: '🛬 **Its turn:** the landing before it is done, this one starts.' } };
 }
 
 /** After the spec is approved: a feature gets its plan, a bug (whose refine is its plan) is built. Queued when no slot is free. */
@@ -621,14 +675,17 @@ export function onCommand(cmd: Command, issue: number, labels: readonly string[]
   const fb = cmd.verb === '/redo' || answers ? cmd.commentId : '';
   // A blocked review's /redo is an answer for the builder (a question the review asked, or a fix to make): the reviewer has nothing to redo.
   if (labels.includes(BLOCKED) && active === 'review' && cmd.verb === '/redo') return start('build', issue, labels, { feedback: fb });
+  // A blocked landing reruns through the landing queue (#458): behind the issue landing now, if one is.
+  if (labels.includes(BLOCKED) && active === 'land') return toLand(issue, labels, board, { feedback: fb });
   if (labels.includes(BLOCKED) && active) return start(active, issue, labels, { feedback: fb });
   if (active) return { add: [], remove: [], comment: `⏳ ${stageName(active)} is running: wait for it, or \`/stop\`.` };
   if (labels.includes(QUEUED)) return { add: [], remove: [], comment: '⏸️ Already queued: it starts when a slot frees (`/stop` takes it out).' };
+  if (labels.includes(LAND_QUEUED)) return { add: [], remove: [], comment: '🛬 Already queued to land: it starts by itself when its turn comes (`/stop` takes it out).' };
 
   if (labels.includes(WAIT.spec)) return cmd.verb === '/go' ? afterSpec(issue, labels, board, wip) : start('refine', issue, labels, { feedback: fb });
   if (labels.includes(WAIT.planned)) return start(cmd.verb === '/go' ? 'build' : 'plan', issue, labels, { feedback: fb });
   // A leftover approval of a batch (`pipe:approved`) is QA's report waiting for its `/go`, as `pipe:ready` is.
-  if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return start(cmd.verb === '/go' ? 'land' : 'build', issue, labels, { feedback: fb });
+  if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return cmd.verb === '/go' ? toLand(issue, labels, board, { feedback: fb }) : start('build', issue, labels, { feedback: fb });
   return null;
 }
 
@@ -731,7 +788,8 @@ export function onCreditReset(issue: number, labels: readonly string[], r: { rou
 
 /**
  * A stage ended. Null when the issue left that stage meanwhile (a `/stop`): the report is dropped.
- * `board` and `wip` are the slots a feature's spec takes on its way to the plan (the board without this issue, which holds none yet).
+ * `board` and `wip` are the slots a feature's spec takes on its way to the plan (the board without this issue, which holds none yet), and,
+ * after a green QA, the issues landing or queued to land (`toLand`).
  */
 export function onDone(rep: Report, issue: number, labels: readonly string[], board: readonly BoardIssue[] = [], wip = Infinity): Effect | null {
   if (!inStage(labels, rep.stage) || labels.includes(BLOCKED)) return null;
@@ -774,7 +832,7 @@ export function onDone(rep: Report, issue: number, labels: readonly string[], bo
       return start('build', issue, labels, { round: round + 1, qaRound, feedback: 'review' });
     case 'qa':
       // A green QA lands with no stop (the owner, 2026-11-27): he approved the plan, the gates and QA hold the rest.
-      if (rep.outcome === 'pass') return start('land', issue, labels, { round, qaRound });
+      if (rep.outcome === 'pass') return toLand(issue, labels, board, { round, qaRound });
       if (qaRound >= MAX_QA_ROUNDS) return blocked(`QA still fails after ${MAX_QA_ROUNDS} fix rounds.`);
       return start('build', issue, labels, { round, qaRound: qaRound + 1, feedback: 'qa' });
     case 'land':
@@ -1163,6 +1221,7 @@ export function waitStep(labels: readonly string[], credit = ''): string | null 
   if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return "waits for your `/go` on QA's report";
   if (labels.includes(LOCAL)) return 'waits for the owner\'s machine: its hand steps, then `/done`';
   if (labels.includes(QUEUED)) return 'queued: waits for a free slot';
+  if (labels.includes(LAND_QUEUED)) return 'queued to land: waits for the landing before it';
   const active = activeStage(labels);
   if (active) return `waits for a runner to take ${stageName(active)}`;
   return null;
@@ -1255,6 +1314,7 @@ export function nowLine(labels: readonly string[], credit = ''): string {
   if (labels.includes(WAIT.ready) || labels.includes(LEFT_APPROVED)) return "👀 Your turn: QA's report (👍 or `/go` lands it)";
   if (labels.includes(LOCAL)) return "🖥️ Shipped: waits for the owner's machine (its hand steps above), then `/done`";
   if (labels.includes(QUEUED)) return '⏸️ Queued: approved, waits for a free slot';
+  if (labels.includes(LAND_QUEUED)) return '🛬 Queued to land: QA passed, it lands after the landing before it';
   if (active) return `⏳ Running: ${stageName(active)}`;
   return '🏁 Out of the pipeline (landed, or stopped)';
 }
@@ -1270,6 +1330,7 @@ export function boardLine(labels: readonly string[], credit = ''): string {
   if (state.includes(WAIT.ready) || state.includes(LEFT_APPROVED)) return "waits for the owner: QA's report (/go lands it)";
   if (state.includes(LOCAL)) return "waits for the owner's machine: the hand steps (/done)";
   if (state.includes(QUEUED)) return 'queued: approved, no slot free';
+  if (state.includes(LAND_QUEUED)) return 'queued to land: QA passed, waits for its turn';
   if (state.length === 0) return 'not in the pipeline (landed, or stopped)';
   return `running: ${state.map((l) => l.slice(5)).join(', ')}`;
 }

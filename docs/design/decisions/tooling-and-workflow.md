@@ -196,6 +196,10 @@ Part of the design docs (docs/design.md).
 - A flaky e2e test is retried on the runners instead of costing a fix round (3 Dec 2026; the owner approved the plan after #161). #161's one QA fix round went to a timing race in a spec its branch did not touch, and the next red, another test, stopped the issue. One retry in CI, the flaky test listed and filed as a `bug`, and two QA fix rounds instead of one.
   The cost, accepted: a bug that shows only sometimes can pass the gate; its issue is what is left of it. Rejected: raising the rounds alone (more builder runs spent on flakes), rerunning whole shards (the same, slower).
 
+- One issue lands at a time, from a landing queue (15 Dec 2026, issue #458). The owner, 2026-12-15, after nine of #410-#424's landings ran at once and five timed out waiting for the land lock: « Can't we instead add a queue for landing instead of just "waiting" ? », then « yes, file it and build it now ».
+  A green QA, and a rerun of a blocked landing, start the land stage only when no issue is landing and no older one waits; otherwise the issue waits at `pipe:land-queued`, keeping its slot, and the oldest queued issue starts when the landing ends, however it ends (`docs/commands/pipeline.md`, « The landing »). The poll moves a queue left waiting.
+  **Not GitHub's `concurrency:`:** a group keeps one pending run and cancels the others (the router's own runs were cancelled so on 2026-12-15), so it cannot hold a queue of nine. **Not a longer `mergeMin`:** it would keep nine jobs waiting in no order, each catching up and running CI again after every merge. The cost, accepted: a landing's gate and CI no longer overlap with the one before it, an overlap that `main` moving under them mostly wasted. The order is the issue's number, as the slots' queue, not the time QA passed.
+
 ## Rejected
 
 - Feature leads as background sessions of their own (`claude --bg --agent`), 15 Nov 2026: they survive the manager closing, but their questions and permission prompts show in the agents view, not in the manager conversation, so there would still be two places to watch.
