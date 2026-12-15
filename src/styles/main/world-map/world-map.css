@@ -15,6 +15,7 @@
 .mzauto{margin-top:5px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
 .wmzbar{display:flex;align-items:center;gap:8px}
 .wmzbar .btn{padding:1px 8px;font-size:12px}
+.wmzbar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mm{cursor:pointer}
 /* the hero's zone on the zoomed map (ui/map-marks.ts): the client's icons where things are, the hero's arrow, the line to where it walks, and the legend */
 .wmmk{position:absolute;overflow:visible;pointer-events:none}

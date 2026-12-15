@@ -178,3 +178,43 @@ for (const w of [1152, 1512]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const w of [1152, 1512]) {
+  test(`the minimap and M open the map on the hero's zone at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Marcheur', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
+    await inZone(page);
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    const zoomed = () => page.evaluate(() => (window as any).__ga.UI.mapZoom);
+    const name = await page.evaluate(() => (window as any).__ga.game.zoneDef().name);
+    await page.locator('#mm').click();
+    await expect(page.locator('#wMap')).toBeVisible();
+    expect(await zoomed()).toBe(true);
+    await expect(page.locator('#wMap .wmzbar')).toContainText(name);
+    await expect(page.locator('[data-mapzoom="out"]')).toBeVisible();
+    await expect(page.locator('#wMap .mz.on[data-zone="zone:40"]')).toHaveCount(1);
+    await expect(page.locator('#wmmk .wmhero')).toBeVisible();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/walk-views-map-zone-${w}.png` });
+    await page.locator('#wmapc').click({ button: 'right' });
+    expect(await zoomed()).toBe(false);
+    await expect(page.locator('#wmcap')).toBeVisible();
+    await expect(page.locator('#wMap .mz.on[data-zone="zone:40"]')).toHaveCount(1);
+    // (The open window covers the minimap: the second click is the event itself.)
+    await page.locator('#mm').dispatchEvent('click');
+    await expect(page.locator('#wMap')).toBeHidden();
+    await page.keyboard.press('m');
+    await expect(page.locator('#wMap')).toBeVisible();
+    expect(await zoomed()).toBe(true);
+    await expect(page.locator('#wMap .mz.on[data-zone="zone:40"]')).toHaveCount(1);
+    await page.keyboard.press('m');
+    await expect(page.locator('#wMap')).toBeHidden();
+    await page.locator('#micro .mbtn[data-w="wMap"]').click();
+    await expect(page.locator('#wMap')).toBeVisible();
+    expect(await zoomed()).toBe(true);
+    await page.locator('#micro .mbtn[data-w="wMap"]').click();
+    await expect(page.locator('#wMap')).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+}

@@ -89,7 +89,7 @@ function begin(c: Content): HelpSection {
       { head: '', body: 'Exemple : le sort de la case de gauche est en recharge. Le héros lance alors celui de la case suivante, et reprend le premier dès qu’il est prêt.' },
       {
         head: 'Les fenêtres et leurs touches',
-        body: 'À droite de la barre se trouve le menu : Personnage (C), Livre de sorts (K), Talents (N), Hauts faits (Y), Quêtes (L), Guilde (O), Recherche de groupe (I), Carte du monde (M), Menu du jeu (Échap) et Aide. Le sac à dos s’ouvre avec B, la fenêtre Aventure avec A et Fabrication avec T. Un clic sur la minimap ouvre la carte du monde.',
+        body: 'À droite de la barre se trouve le menu : Personnage (C), Livre de sorts (K), Talents (N), Hauts faits (Y), Quêtes (L), Guilde (O), Recherche de groupe (I), Carte du monde (M), Menu du jeu (Échap) et Aide. Le sac à dos s’ouvre avec B, la fenêtre Aventure avec A et Fabrication avec T. Un clic sur la minimap ou la touche M ouvre la carte de ta zone ; « ◂ Monde » ou un clic droit revient au monde (dans un donjon, la carte du monde).',
       },
       {
         head: 'Échap et le menu du jeu',
@@ -198,7 +198,7 @@ function fight(c: Content): HelpSection {
       { head: '', body: `Exemple : le tank tombe mais le groupe gagne le combat. Son soigneur le relève à ${pct(Z.death.rezAt)} de vie. Sans soigneur, le groupe attend que le fantôme du tank ait couru jusqu’à son corps.` },
       {
         head: 'Les monstres gris',
-        body: 'Un monstre gris ne rapporte plus d’XP. Quand la zone devient trop facile, change de zone sur la carte du monde (M) avec « Voyager ici », ou laisse « Voyager automatiquement vers la meilleure zone » (dans Aventure) le faire.',
+        body: 'Un monstre gris ne rapporte plus d’XP. Quand la zone devient trop facile, change de zone sur la carte du monde (M, puis « ◂ Monde » ou une zone de la liste) avec « Voyager ici », ou laisse « Voyager automatiquement vers la meilleure zone » (dans Aventure) le faire.',
       },
       { head: '', body: `Exemple : au niveau ${EXAMPLE_LEVEL}, un monstre de niveau ${grayLevel(EXAMPLE_LEVEL)} ou moins est gris.` },
     ],
