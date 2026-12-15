@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { pickDropdown } from './dropdown.ts';
+import { dropdownLabels, pickDropdown } from './dropdown.ts';
 import { watchErrors, boot, heroSave, inZone, setSpeed, SHOTS, closeOpen } from './playthrough/fixture.ts';
 import { CONTENT } from '../unit/helpers/content.ts';
 import { personCrafts } from '../../src/sim/artisans.ts';
@@ -126,8 +126,8 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   await expect(trade.locator('.ftabs .ftab')).toHaveText(['Guilde']);
   await expect(trade.locator('.ftitle')).toHaveText('Fabrication : guilde');
   // The roster's crafts are in the head's select (the smith's first): Alchemy is picked.
-  await expect(trade.locator('#tgcraft option')).toHaveText(['Forge', 'Alchimie']);
-  await trade.locator('#tgcraft').selectOption('alchemy');
+  expect(await dropdownLabels(page, '#tgcraft')).toEqual(['Forge', 'Alchimie']);
+  await pickDropdown(trade, '#tgcraft', 'alchemy');
   const recipe = trade.locator(`[data-tsel="${RECIPE.id}"]`);
   await expect(recipe).toContainText(RECIPE.name);
   await expect(recipe.locator('.tc')).toHaveText('(2)');
@@ -143,7 +143,7 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   expect(await page.evaluate(() => (window as any).__ga.game.player.orderWants)).toEqual([RECIPE.id]);
 
   // An order to the first alchemist: « En cours » while the cast runs, then « Prête ».
-  await trade.locator('#tcrafter').selectOption(ALCH);
+  await pickDropdown(trade, '#tcrafter', ALCH);
   await trade.locator('[data-act="order"]').first().click();
   await expect(reagents).toContainText('En cours');
   expect(await page.evaluate((r) => r.map((x: { item: string }) => (window as any).__ga.game.player.bag.filter((b: any) => b.id === x.item).reduce((n: number, b: any) => n + (b.count ?? 1), 0)), RECIPE.reagents)).toEqual(
@@ -152,7 +152,7 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   // The same member has an order running: the button says why, in the pane.
   await expect(reagents).toContainText(`${ALCH} a déjà une commande en cours.`);
   // The second order, to the trial, is placed and then cancelled: its reagents come back at once.
-  await trade.locator('#tcrafter').selectOption(TRIAL);
+  await pickDropdown(trade, '#tcrafter', TRIAL);
   await trade.locator('[data-act="order"]').first().click();
   await expect(reagents.locator('.tgo')).toHaveCount(2);
   await expect(reagents.locator('.tgo').nth(1)).toContainText(TRIAL);
@@ -195,7 +195,7 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   const give = trade.locator('.tdisview');
   await expect(give).toContainText(CONTENT.items[PLAN_ITEM].name);
   await expect(give).toContainText('Peut l’apprendre :');
-  await give.locator('select.tgive').selectOption(ALCH);
+  await pickDropdown(give, '.tgive', ALCH);
   await shoot(page, 'guild-orders-give');
   await give.locator('[data-act="giveRecipe"]').click();
   await expect(page.locator('#chat')).toContainText(`${ALCH} apprend ${PLAN.name}`);

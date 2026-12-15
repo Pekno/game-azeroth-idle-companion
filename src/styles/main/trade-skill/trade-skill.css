@@ -7,7 +7,7 @@
 .trframed .thead .tskill{display:flex;align-items:center;gap:5px;flex:1;min-width:60px}
 .trframed .thead .tskill .bar{flex:1;height:8px}
 .trframed .thead .tfl{display:flex;align-items:center;gap:4px;flex:none;font-size:11px}
-.trframed .thead select{font:inherit;font-size:11px;color:#fff;background:#10131a;border:1px solid #3a4256;border-radius:2px;padding:0 2px;height:18px}
+.trframed .thead .sel{font-size:11px;height:18px;padding-top:0;padding-bottom:0}
 .trframed .thead .tmk{flex:none;font-size:11px;gap:4px}
 .trframed .tlistin{padding:2px 0 6px}
 .trframed .tlistin .tsec{margin:4px 0 1px 6px;font-size:12px}
@@ -40,7 +40,7 @@
 .trframed .tcastbar{background:#e8b84a}
 .trframed .tqty{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:#fff;text-shadow:0 1px 0 #000}
 .trframed .tft{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-.trframed .tft select{font:inherit;font-size:11px;color:#fff;background:#10131a;border:1px solid #3a4256;border-radius:2px;padding:0 2px;height:18px;max-width:100%}
+.trframed .tft .sel{font-size:11px;height:18px;max-width:100%}
 .trframed .tdisbtn{color:#2fe04a;border-bottom:1px solid rgba(255,255,255,.08)}
 .trframed .tdisview{padding:4px 8px;font-size:11px;color:#fff;line-height:14px;text-shadow:0 1px 0 #000;background:rgba(10,10,12,.94)}
 .trframed .tdis{display:flex;align-items:center;gap:6px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.07)}

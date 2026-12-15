@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { dropdownLabels } from './dropdown.ts';
 import { watchErrors, boot, enchantSave, inZone, setSpeed, SHOTS, onStage } from './playthrough/fixture.ts';
 
 test('Enchanting: a cast on a worn piece and its green line, the Désenchanter view, an Argent Dawn mantle bought and used', async ({ page }) => {
@@ -40,7 +41,7 @@ test('Enchanting: a cast on a worn piece and its green line, the Désenchanter v
   await expect(detail).toContainText('Enchant Bracer - Minor Stamina');
   await expect(detail).toContainText('Effet :');
   await expect(detail).toContainText('Enchantement actuel : aucun');
-  await expect(detail.locator('#ttarget option')).toHaveCount(1);
+  expect(await dropdownLabels(page, '#ttarget')).toHaveLength(1);
   await expect(detail.locator('#ttarget')).toContainText('Poignets —');
   const reagents = trade.locator('.treagents');
   await expect(reagents).toContainText('Strange Dust');
