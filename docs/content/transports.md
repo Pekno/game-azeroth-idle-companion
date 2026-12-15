@@ -62,6 +62,10 @@ The dock names are the parts of the dump's name, each given to the dock whose ne
 
 The boat (display 3015) and the zeppelin (3031) are baked as side-on sheets, `sheets/transports/<displayId>.png`, with their sizes, `deck` and `waterline` marks in `sheets/transports.json` (`docs/content/baked-sheets.md`); the importer does not write the display into `world.json`, `transportDisplay(kind)` in `src/assets/sheets.ts` maps a transport's kind to it.
 
+## The world map (#416)
+
+The zoomed zone map's dock marks read `transports` (the UI, `zoneDocks` in `src/ui/map-marks.ts`, not the sim): the docks' names, places, `side` and `rideMs`.
+
 ## Not determined
 
 - The real server's phase: the game's own epoch is tick 0 of the game clock, the same for every transport (#307).
