@@ -103,7 +103,8 @@ Part of the design docs (docs/design.md).
   25 Oct 2026.
   Consequence at 60: a finished zone only gives reputation through its monsters.
   The measured cost: the simulated climb jumped from 63.7 h to over 139 h, because the 51-60 world lacks quests.
-- Travel is a flight from the town: « Voyager ici » closes the map, the hearthstone takes the group to town, the flight master at his perch, the gryphon (or wyvern) flies over the target zone's map, landing in its town where the town window opens each time for the errands.
+- Travel on the world map is the client's taxi gesture (issue #413, the owner, 2026-12-15: « Replace the "Voyager ici" button from the world map, to clicking the flight master icon directly. »): a click on a learned flight master's icon on the zoomed map sends the hero to that zone (`travelTo`, unchanged); a gray (unlearned) master is inert, as in the client; a zone where he has learned no master gets a button « Y aller » in the panel (the Game Designer, autopilot, #413: not « à pied », since the trip can go by hearth, flight or boat); a trip asked and not set off is cancelled by a master of the hero's own zone (« Rester ici » stays only where that zone has no master on its picture); the world (not zoomed) view has no icons.
+- Travel is a flight from the town: a click on a flight master's icon on the world map closes it, the hearthstone takes the group to town, the flight master at his perch, the gryphon (or wyvern) flies over the target zone's map, landing in its town where the town window opens each time for the errands.
   No fee, no errands at departure, flight duration unchanged (6 s / mount), no flight master tab.
   25 Oct 2026 (v33).
   About 26 s in all: « les rituels de WoW ont droit à leur vraie pause ».
