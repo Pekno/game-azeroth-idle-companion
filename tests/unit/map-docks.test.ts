@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { zoneById } from '../../src/content/index.ts';
+import { sideOf } from '../../src/sim/zone/walk.ts';
 import { placeOn } from '../../src/render/zone-marks.ts';
 import { DOCK_IC, DOCK_MARKS, dockLegend, rideText, zoneDocks } from '../../src/ui/map-marks.ts';
 import type { App } from '../../src/ui/types.ts';
@@ -52,7 +53,19 @@ describe('the dock marks', () => {
     for (const zd of Object.values(CONTENT.zones)) {
       if (!zd.extent) continue;
       for (const app of [alliance(), horde(zd.id)]) {
-        for (const m of zoneDocks(app, zd)) {
+        const side = sideOf(app.game);
+        let crossings = 0;
+        for (const t of T) {
+          if (t.side && t.side !== side) continue;
+          for (const d of t.docks) {
+            if (d.map !== zd.extent.map) continue;
+            const [u, v] = placeOn(zd.extent.box, d.at);
+            if (u >= 0 && u <= 1 && v >= 0 && v <= 1) crossings++;
+          }
+        }
+        const marks = zoneDocks(app, zd);
+        expect(marks.reduce((n, m) => n + m.lines.length, 0)).toBe(crossings);
+        for (const m of marks) {
           const [u, v] = placeOn(zd.extent.box, m.at);
           expect(u).toBeGreaterThanOrEqual(0);
           expect(u).toBeLessThanOrEqual(1);
