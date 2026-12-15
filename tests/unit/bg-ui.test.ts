@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BG_AV_BOX, bgAvModel, locName, npcShort, bgNightLine, BG_MAP_BOX, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
+import { BG_AV_BOX, bgAvModel, locName, npcShort, bgNightLine, BG_MAP_BOX, BG_MAP_EDGE, BG_MAP_MARK, BG_MAP_CROP, bgMapModel, bgMapPoint, bgBracketText, bgButton, bgHeroLine, bgOrderLine, bgScoreLines, bgTrackerLines, bgChat, bgGuildText, bgPrepStep, bgReloadLine, bgRows, bgScoreHeads, bgScoreRows, bgScoreTexts } from '../../src/ui/bg-model.ts';
 import { guildCandidates } from '../../src/sim/bg/queue.ts';
 import type { GuildMember } from '../../src/sim/types.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -211,14 +211,34 @@ describe('the map window', () => {
   };
   const crop = BG_MAP_CROP[BG]!;
 
-  it('turns a map fraction into pixels of the box, kept 8 px inside it', () => {
+  it('turns a map fraction into pixels of the box, kept BG_MAP_EDGE px inside it (8 on the AV strip)', () => {
+    const E = BG_MAP_EDGE;
     const [x, y] = bgMapPoint(crop, [0.5, 0.4]);
-    expect(x).toBeGreaterThan(8);
-    expect(x).toBeLessThan(BG_MAP_BOX.w - 8);
-    expect(y).toBeGreaterThan(8);
-    expect(y).toBeLessThan(BG_MAP_BOX.h - 8);
-    expect(bgMapPoint(crop, [0, 0])).toEqual([8, 8]);
-    expect(bgMapPoint(crop, [1, 1])).toEqual([BG_MAP_BOX.w - 8, BG_MAP_BOX.h - 8]);
+    expect(x).toBeGreaterThan(E);
+    expect(x).toBeLessThan(BG_MAP_BOX.w - E);
+    expect(y).toBeGreaterThan(E);
+    expect(y).toBeLessThan(BG_MAP_BOX.h - E);
+    expect(bgMapPoint(crop, [0, 0])).toEqual([E, E]);
+    expect(bgMapPoint(crop, [1, 1])).toEqual([BG_MAP_BOX.w - E, BG_MAP_BOX.h - E]);
+    expect(bgMapPoint(BG_MAP_CROP['bg:1']!, [0, 0], BG_AV_BOX)).toEqual([8, 8]);
+  });
+
+  it('keeps the edge at least half a start emblem (18 px × the marks’ scale)', () => {
+    expect(BG_MAP_EDGE).toBeGreaterThanOrEqual(Math.round(18 * BG_MAP_MARK) / 2);
+  });
+
+  it('keeps the box in the former ratio, so the crops stay undistorted', () => {
+    expect(Math.abs(BG_MAP_BOX.w / BG_MAP_BOX.h - 384 / 278)).toBeLessThan(0.01);
+  });
+
+  it('keeps each start at least BG_MAP_EDGE px inside the box', () => {
+    const m = bgMapModel(inMatch());
+    for (const s of m.starts) {
+      expect(s.x).toBeGreaterThanOrEqual(BG_MAP_EDGE);
+      expect(s.y).toBeGreaterThanOrEqual(BG_MAP_EDGE);
+      expect(BG_MAP_BOX.w - s.x).toBeGreaterThanOrEqual(BG_MAP_EDGE);
+      expect(BG_MAP_BOX.h - s.y).toBeGreaterThanOrEqual(BG_MAP_EDGE);
+    }
   });
 
   it('draws 5 bases, 2 starts and a dot for each of the 30 players, the hero’s and the guild’s marked', () => {
@@ -425,6 +445,12 @@ describe('Warsong Gulch’s texts', () => {
     // Undistorted: the box's ratio against the crop's, as the picture's own (Arathi's 0.56 ÷ 0.61).
     const ratio = (c: readonly number[]) => (c[2]! - c[0]!) / (c[3]! - c[1]!);
     expect(ratio(crop)).toBeCloseTo(ratio(BG_MAP_CROP['bg:3']!), 1);
+  });
+
+  it('keeps Warsong’s starts at least BG_MAP_EDGE px inside the box', () => {
+    for (const s of bgMapModel(wview()).starts) {
+      expect(Math.min(s.x, s.y, BG_MAP_BOX.w - s.x, BG_MAP_BOX.h - s.y)).toBeGreaterThanOrEqual(BG_MAP_EDGE);
+    }
   });
 
   it('writes each side’s score line with its own flag’s state, and cuts a long carrier’s name', () => {
