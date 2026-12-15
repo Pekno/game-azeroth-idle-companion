@@ -1,4 +1,4 @@
-import { art, uiCanvas, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
+import { art, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import type { Game } from '../sim/game.ts';
 import { matchView } from '../sim/bg/engine.ts';
@@ -45,7 +45,7 @@ function turn(key: string, x: number, y: number): void {
 }
 
 /** The client's minimap is ≈ 140 px, ours 112: the client's texture pixels shrink by this much. */
-const MINIMAP_RATIO = 112 / 140;
+export const MINIMAP_RATIO = 112 / 140;
 /** The arrow's visible width in the client's 32×32 texture, which the client shows at 32 px. */
 export const ARROW_TEXTURE_PX = 17;
 
@@ -54,44 +54,33 @@ export function arrowWidth(imgWidth: number, k: number): number {
   return ((imgWidth * MINIMAP_RATIO) / 2) * k;
 }
 
-const tinted = new Map<string, HTMLCanvasElement>();
-/** The client's minimap arrow (smoothed, from its native twin) at the middle, turned the way the map moves; pale for the ghost, with a blue glow while the hearthstone is cast. */
+/** What the last frame says of the arrow: the screen draws it (ui/hud.ts `syncMinimapArrow`), turned by CSS from the client's native picture, not by a canvas rotation resampled again by the canvas's own scaling (the blur of issue #411). */
+export interface ArrowState {
+  on: boolean;
+  /** The turn in radians, 0 up, clockwise. */
+  facing: number;
+  ghost: boolean;
+}
+const arrow: ArrowState = { on: false, facing: 0, ghost: false };
+export function minimapArrowState(): Readonly<ArrowState> {
+  return arrow;
+}
+
+/** The arrow's turn and tint are kept for the screen's overlay; only the hearthstone's blue glow stays on the canvas, under it. */
 function drawArrow(c: Ctx2D, k: number, ghost: boolean, casting: boolean): void {
-  let img = uiCanvas('minimapArrow');
-  if (ghost) {
-    let t = tinted.get('ghost');
-    if (!t || t.width !== img.width) {
-      t = document.createElement('canvas');
-      t.width = img.width;
-      t.height = img.height;
-      const g = t.getContext('2d')!;
-      g.drawImage(img, 0, 0);
-      g.globalCompositeOperation = 'source-atop';
-      g.globalAlpha = 0.6;
-      g.fillStyle = '#cfe3ff';
-      g.fillRect(0, 0, t.width, t.height);
-      tinted.set('ghost', t);
-    }
-    img = t;
-  }
+  arrow.on = true;
+  arrow.facing = facing;
+  arrow.ghost = ghost;
+  if (!casting) return;
   const mid = 28 * k;
   const w = arrowWidth(ARROW_TEXTURE_PX, k);
-  const h = (w * img.height) / img.width;
-  if (casting) {
-    c.fillStyle = '#5aa8ff';
-    c.globalAlpha = 0.5;
-    c.beginPath();
-    c.arc(mid, mid, Math.hypot(w, h) / 2 + k, 0, Math.PI * 2);
-    c.fill();
-    c.globalAlpha = 1;
-  }
-  c.save();
-  c.imageSmoothingEnabled = true;
-  c.imageSmoothingQuality = 'high';
-  c.translate(mid, mid);
-  c.rotate(facing);
-  c.drawImage(img, -w / 2, -h / 2, w, h);
-  c.restore();
+  const h = (w * uiTwinCanvas('minimapArrow').height) / uiTwinCanvas('minimapArrow').width;
+  c.fillStyle = '#5aa8ff';
+  c.globalAlpha = 0.5;
+  c.beginPath();
+  c.arc(mid, mid, Math.hypot(w, h) / 2 + k, 0, Math.PI * 2);
+  c.fill();
+  c.globalAlpha = 1;
 }
 
 /** Each kind of mark's height in screen pixels on the minimap (the client's own icons, a little smaller than its tracking markers: the minimap here is 112 px). */
@@ -295,6 +284,7 @@ export const MINIMAP_SPAN = 64;
 
 /** 56×56 minimap: the dungeon's floor picture round the party, fogged, or the zone (its map picture scrolling under the hero's dot). */
 export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null): void {
+  arrow.on = false;
   const r = game.run;
   const dungeon = game.mode === 'dungeon' && !!r && !!fog;
   // The canvas is MINIMAP_PX either way (the zone's picture sets its own density, 3 in the client's maps), smoothed, shown in 112 px.

@@ -1,4 +1,4 @@
-import { art, artCanvas, type Art } from '../assets/index.ts';
+import { art, artCanvas, artTwinCanvas, type Art } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
 import { isEliteRank, type ZoneDef } from '../content/types.ts';
 import { zoneById } from '../content/index.ts';
@@ -358,10 +358,12 @@ export function bindMap(app: App, onSelect: () => void): void {
   cv.classList.add('wnat');
   // The difficulty colors, translucent over the picture, with the map arrow (render/world-map.ts).
   const fills = new Map(g.content.zones.map((z) => [z.id, CON_COLOR[zoneCon(app, z)]]));
-  const pin = artCanvas('mapArrow');
+  // The client's own arrow at its resolution (the bitmap's smoothed upscale was the blur of issue #411).
+  const arrowArt = art('mapArrow');
+  const pin = artTwinCanvas('mapArrow') ?? artCanvas('mapArrow');
   let hover: string | null = null;
   const draw = () =>
-    drawWorldMap(ctx, m, cell, { fill: (id) => fills.get(id) ?? '#2a3224', current: g.player.zone, selected: selected(app).id, hover, under, pin });
+    drawWorldMap(ctx, m, cell, { fill: (id) => fills.get(id) ?? '#2a3224', current: g.player.zone, selected: selected(app).id, hover, under, pin, pinSize: [arrowArt.width, arrowArt.height] });
   const cellOf = (e: PointerEvent | MouseEvent): string | null => {
     const r = cv.getBoundingClientRect();
     return zoneAt(m, Math.floor(((e.clientX - r.left) / r.width) * cols), Math.floor(((e.clientY - r.top) / r.height) * rows));

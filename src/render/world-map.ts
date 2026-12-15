@@ -18,6 +18,8 @@ export interface WorldMapStyle {
   under: CanvasImageSource;
   /** The hero's marker (the map arrow), drawn `cell` times. */
   pin: HTMLCanvasElement;
+  /** The marker's size in the picture's pixels when `pin` is the native twin (a whole multiple of it); the pin's own size otherwise. */
+  pinSize?: readonly [number, number];
 }
 
 /** Tint strength of a zone, and of the hovered one; borders between zones. */
@@ -99,8 +101,8 @@ export function drawWorldMap(c: Ctx2D, m: WorldMap, cell: number, s: WorldMapSty
   const at = zoneCenters(m).get(s.current);
   if (at) {
     const k = cell;
-    const w = s.pin.width * k;
-    const h = s.pin.height * k;
+    const w = (s.pinSize?.[0] ?? s.pin.width) * k;
+    const h = (s.pinSize?.[1] ?? s.pin.height) * k;
     c.drawImage(s.pin, Math.round((at[0] + 0.5) * cell - w / 2), Math.round((at[1] + 0.5) * cell - h / 2), w, h);
   }
 }
