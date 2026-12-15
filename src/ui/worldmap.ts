@@ -360,7 +360,8 @@ export function bindMap(app: App, onSelect: () => void): void {
   const fills = new Map(g.content.zones.map((z) => [z.id, CON_COLOR[zoneCon(app, z)]]));
   // The client's own arrow at its resolution (the bitmap's smoothed upscale was the blur of issue #411).
   const arrowArt = art('mapArrow');
-  const pin = artTwinCanvas('mapArrow') ?? artCanvas('mapArrow');
+  const pin = artTwinCanvas('mapArrow');
+  if (!pin) throw new Error('mapArrow has no native twin: run npm run client:pixelize');
   let hover: string | null = null;
   const draw = () =>
     drawWorldMap(ctx, m, cell, { fill: (id) => fills.get(id) ?? '#2a3224', current: g.player.zone, selected: selected(app).id, hover, under, pin, pinSize: [arrowArt.width, arrowArt.height] });
