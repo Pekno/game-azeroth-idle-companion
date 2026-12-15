@@ -388,6 +388,8 @@ describe('the zone change’s walks on the maps (#415)', () => {
     expect(p.at[0]).toBeLessThanOrEqual(box[2]);
     expect(p.at[1]).toBeGreaterThanOrEqual(box[1]);
     expect(p.at[1]).toBeLessThanOrEqual(box[3]);
+    // The path leaves from the arrow, held on the picture too.
+    expect(p.ahead?.pts[0]).toEqual(p.at);
     const id = tripWalk(g)!.goal;
     if (id.kind === 'master') g.player.taxi.push(id.id);
     expect(destination(g)!.ic).toBe('taxiKnown');

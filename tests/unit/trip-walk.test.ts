@@ -4,6 +4,7 @@ import { placeOfName, tripWalk } from '../../src/render/trip-walk.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { sideNodes } from '../../src/sim/flights.ts';
+import { ridable } from '../../src/sim/zone/transport.ts';
 import { routeNow, travelLegOf } from '../../src/sim/zone.ts';
 
 /* #415: the walk legs of a zone change, read by the render. */
@@ -55,10 +56,14 @@ describe('tripWalk', () => {
 describe('placeOfName', () => {
   it('resolves a master, a dock, a zone, and nothing else', () => {
     const g = hero(6);
-    const m = sideNodes(CONTENT, 'alliance')[0];
-    expect(placeOfName(g, m.name)?.goal.kind).toBe('master');
-    const dock = g.content.transports!.find((t) => !t.side || t.side === 'alliance')!.docks[0].name;
-    expect(['dock', 'master']).toContain(placeOfName(g, dock)?.goal.kind);
+    const m = sideNodes(CONTENT, 'alliance').find((n) => !g.player.taxi.includes(n.id))!;
+    expect(placeOfName(g, m.name)?.goal).toMatchObject({ kind: 'master', id: m.id, known: false });
+    g.player.taxi.push(m.id);
+    expect(placeOfName(g, m.name)?.goal).toMatchObject({ kind: 'master', known: true });
+    const masters = new Set(sideNodes(CONTENT, 'alliance').map((n) => n.name));
+    const dock = ridable(g).flatMap((t) => t.docks).find((d) => !masters.has(d.name))!;
+    expect(dock).toBeDefined();
+    expect(placeOfName(g, dock.name)?.goal).toEqual({ kind: 'dock', name: dock.name });
     const zd = CONTENT.zones.find((z) => z.extent && !sideNodes(CONTENT, 'alliance').some((n) => n.name === z.name))!;
     expect(placeOfName(g, zd.name)?.goal).toEqual({ kind: 'zone', name: zd.name });
     expect(placeOfName(g, 'Nowhere At All')).toBeNull();
