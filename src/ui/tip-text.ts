@@ -104,7 +104,7 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
     },
     'hint.wMap': {
       title: 'Carte du monde (M)',
-      body: 'Choisis une zone, puis « Voyager ici » pour y envoyer ton héros.',
+      body: 'Choisis une zone, puis clique un de ses maîtres de vol sur la carte pour y envoyer ton héros.',
     },
     'hint.wTrade': {
       title: 'Fabrication (T)',

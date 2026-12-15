@@ -16,13 +16,13 @@ import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './fr
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { roadText, tripLine } from './map-travel.ts';
+import { panelAction, tripLine } from './map-travel.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
  * difficulty color, and beside it the zones with their level band and the quests done there. Pick one on the map or in
- * the list: the map zooms in on its own picture (right click or « ◂ Monde » zooms back out), and « Voyager ici » sends
- * the travel command and closes the window (the flight leaves from the Town: sim zone.ts).
+ * the list: the map zooms in on its own picture (right click or « ◂ Monde » zooms back out), and a click on a learned flight
+ * master's icon of the zoomed map sends the travel command and closes the window (the flight leaves from the Town: sim zone.ts; ui/map-travel.ts).
  */
 
 /** The box the map canvas is scaled into: the world map picture, its pixels doubled. */
@@ -187,26 +187,16 @@ function zoneDetail(app: App): string {
   const g = app.game;
   const L = g.player.level;
   const sel = selected(app);
-  const road = roadOf(app);
   const [done, all] = zoneProgress(g, sel);
   const con = zoneCon(app, sel);
   const normal = sel.mobs.filter((m) => !isEliteRank(m.rank) && m.rank !== 'rare');
   // The rares are counted on their own line (raresLine): their names are learnt by killing them.
   const special = sel.mobs.filter((m) => m.rank === 'elite');
-  // A flight that has landed is here (the arrival's Town, the walk in): « Voyager ici » flies again from that Town.
-  const here = sel.id === g.player.zone && !road;
-  // The zone a flight under way leaves: no going back before the landing (the sim refuses it); a trip asked and not
-  // started still has « Rester ici », which cancels it.
-  const leaving = sel.id === g.player.zone && !!road && g.zone.phase === 'travel';
-  const action = here
-    ? '<span class="mzhere">Tu es ici.</span>'
-    : leaving
-      ? '<span class="mzhere">Tu en pars…</span>'
-      : sel.id === road
-        ? `<span class="mzhere">${roadText(app)}</span>`
-        : g.mode !== 'zone'
-          ? '<span class="mzhere">Termine d’abord ton donjon.</span>'
-          : `<button class="btn" data-travel="${esc(sel.id)}">${sel.id === g.player.zone ? 'Rester ici' : `${imWhole('townFlight', 12)} Voyager ici`}</button>`;
+  const pa = panelAction(app, sel);
+  const action =
+    pa.kind === 'button'
+      ? `<button class="btn" data-travel="${esc(pa.go ?? sel.id)}">${pa.text}</button>`
+      : `<span class="mzhere${pa.kind === 'hint' ? ' mzhint' : ''}">${pa.text}</span>`;
   return (
     `<div class="wmd"><div class="mzb"><div class="h mzt">${esc(sel.name)}</div>` +
     `<div class="mzi">Niveau ${conLevel(L, sel.minLevel)} à ${conLevel(L, sel.maxLevel)} · <span style="color:${CON_COLOR[con]}">${DIFFICULTY[con]}</span></div>` +
