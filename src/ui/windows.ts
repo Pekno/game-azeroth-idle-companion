@@ -48,6 +48,7 @@ import type { AdvTab, App, GuildSortCol, RecruitSortCol, WinId } from './types.t
 import { bindMap, MAP_K, mapFramed, pickZone } from './worldmap.ts';
 import { contentItem, fitSetRows } from './wishlist.ts';
 import { lifeSignal } from './life.ts';
+import { heroMapZone } from './map-marks.ts';
 
 /**
  * A window the client has no frame for (the Aventure window): in the dialog's border, its title on the dialog's plate
@@ -61,8 +62,9 @@ const shell = (id: WinId, title: string, body: string) =>
 /**
  * Opens or closes a window. `tab` is the Aventure window's tab to open on; without one it opens on « Butin » in a dungeon
  * (the history is what a run has to show) and on the last tab used in a zone.
+ * The world map opens on the zone it is given (`opts.mapZone`: the minimap, M, the micro-button), else on the whole world.
  */
-export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
+export function toggleWin(app: App, id: WinId, tab?: AdvTab, opts?: { mapZone?: string }): void {
   const ui = app.ui;
   if (id === 'wBag') {
     ui.bag = !ui.bag;
@@ -95,8 +97,11 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
   if (was === 'wTalent') dropPending(app);
   ui.win = was === id ? null : id;
   if (ui.win) {
-    // The world map opens on the whole world.
-    if (ui.win === 'wMap') ui.mapZoom = false;
+    // The world map opens zoomed on the zone it is given (no grow: the state is set before the first draw), else on the whole world.
+    if (ui.win === 'wMap') {
+      ui.mapZoom = !!opts?.mapZone;
+      if (opts?.mapZone) ui.mapSel = opts.mapZone;
+    }
     // A window opened is drawn afresh (its scroll bars may have missed a scroll while it was hidden).
     drawn.delete($(ui.win));
     if (ui.win === 'wAdv') ui.advTab = tab ?? (app.game.mode === 'dungeon' ? 'loot' : ui.advTab);
@@ -105,6 +110,11 @@ export function toggleWin(app: App, id: WinId, tab?: AdvTab): void {
     showHint(app, ui.win);
   }
   markMicro(app);
+}
+
+/** The options `toggleWin` takes for a window: the map opens on the hero's zone. */
+export function mapOpts(app: App, id: WinId): { mapZone?: string } | undefined {
+  return id === 'wMap' ? { mapZone: heroMapZone(app) ?? undefined } : undefined;
 }
 
 export function closeWin(app: App, id: WinId): void {
@@ -569,7 +579,7 @@ export function bindWindowClicks(app: App): void {
     const mb = target.closest<HTMLElement>('.mbtn, [data-w]');
     if (mb) {
       hideTip();
-      if (mb.dataset.w) toggleWin(app, mb.dataset.w as WinId);
+      if (mb.dataset.w) toggleWin(app, mb.dataset.w as WinId, undefined, mapOpts(app, mb.dataset.w as WinId));
       else if (mb.dataset.menu) toggleGameMenu();
       return;
     }

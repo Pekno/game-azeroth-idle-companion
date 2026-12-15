@@ -87,7 +87,7 @@ import { bindProfile, refreshProfile } from './stranger.ts';
 import { bindUnitMenu, closeUnitMenu } from './unit-menu.ts';
 import { bindTradeButtons, renderTradeButtons } from './trade-buttons.ts';
 import { bindBagDrag } from './bag-drag.ts';
-import { bindWindowClicks, closeAll, closeWin, reflowBag, refreshWins, renderWin, toggleWin } from './windows.ts';
+import { bindWindowClicks, closeAll, closeWin, mapOpts, reflowBag, refreshWins, renderWin, toggleWin } from './windows.ts';
 
 /* Wires the simulation to the DOM: one rAF loop, sim events and change flags → views. */
 
@@ -943,7 +943,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   initSpellTips(app);
   initTalentTips(app, () => renderWin(app, 'wTalent'));
   initItemCard(app);
-  $('mm').addEventListener('click', () => toggleWin(app, 'wMap'));
+  $('mm').addEventListener('click', () => toggleWin(app, 'wMap', undefined, mapOpts(app, 'wMap')));
   const signal = lifeSignal();
   const present = (): void => {
     lastInputAt = performance.now();
@@ -984,7 +984,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     // P is the spellbook's old key: it stays an alias of K.
     const key = e.key.toLowerCase() === 'p' ? 'k' : e.key.toLowerCase();
     const m = WINDOWS.find((x) => x[2].toLowerCase() === key);
-    if (m && !e.ctrlKey && !e.metaKey && !e.altKey) toggleWin(app, m[0]);
+    if (m && !e.ctrlKey && !e.metaKey && !e.altKey) toggleWin(app, m[0], undefined, mapOpts(app, m[0]));
   }, { signal });
   document.querySelectorAll<HTMLButtonElement>('#speed button').forEach((b) =>
     b.addEventListener('click', () => {
