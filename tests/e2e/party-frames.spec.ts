@@ -21,10 +21,11 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
   await expect(frame.locator('.pa .bf').first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('#party .tg')).toHaveCount(0);
 
-  // The hero's name sits on a dark translucent plate, the partners' on the friendly blue bar; a partner's small pet frame has no name, so no bar.
+  // The hero's name sits on a dark translucent plate, the partners' names are plain text with no bar.
   await expect(page.locator('#unit > .tnb')).toHaveCount(1);
   expect(await page.locator('#unit > .tnb').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0.55)');
-  await expect(page.locator('#party .pf:not(.ppet) > .tnb')).toHaveCount(3);
+  await expect(page.locator('#party .pf:not(.ppet) > .tnb')).toHaveCount(0);
+  await expect(page.locator('#party .pf:not(.ppet) .pfn .nm')).toHaveCount(3);
   await expect(page.locator('#party .ppet > .tnb')).toHaveCount(0);
 
   // An aura's own tooltip, on the partner's row.

@@ -28,10 +28,9 @@ Part of the design docs (docs/design.md).
   22 Oct 2026.
 - The target frame follows the monster's rank as in the client: plain for a normal monster, gold dragon for elites and bosses, silver dragon for rares.
   22 Oct 2026 (v11).
-- A unit frame's name sits on a filled bar coloured by the unit's reaction to the player, the target frame's rule applied to every frame: hostile is red (`#9c1c14`); a friendly player not flagged for PvP is the client's blue (`UnitSelectionColor` 0, 0, 1, at the target frame's darkness, `#141c9c`); the party's and the pet's frames are coloured the same way, from one function (`nameBar` in `ui/kit.ts`).
-  25 Nov 2026 (issue #235, the owner).
-  The hero's own plate is the one departure from the client: dark and translucent (`NAME_BAR.self`, `rgba(0,0,0,.55)`), on the player's frame only; the client's frame texture and ring stay, and the party, the pets and the target keep their plates.
-  29 Nov 2026 (issue #53, the owner: « just have a darker opacity background for the player »).
+- A unit frame's name sits on a filled bar only on the target frame (hostile red, `#9c1c14`) and on the hero's own frame (dark and translucent, `NAME_BAR.self`, `rgba(0,0,0,.55)`, one departure from the client; its frame texture and ring stay), both from `nameBar` in `ui/kit.ts`. The party members' and the pets' names are plain class-coloured text over the frame with their black shadow, as the client draws them, with no band.
+  This replaces the friendly blue (`#141c9c`) the party and the pets wore since 25 Nov 2026 (issue #235). A name that fails to read on a pale floor is answered with a stronger shadow, never with a plate.
+  15 Dec 2026 (issue #412, the owner: « Remove the blue background from group's name and pet names. »); the hero's plate: 29 Nov 2026 (issue #53, the owner: « just have a darker opacity background for the player »).
 - Money is shown only in the bag, in coins as in WoW's money frame; other amounts in the UI are coins too, the chat keeps « po / pa / pc ».
   22 Oct 2026.
   « l'argent ne s'affiche que dans le sac ».
