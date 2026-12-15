@@ -40,7 +40,7 @@ export function unitAt(app: App, target: Element): string | null {
 
 /** One line of the menu: an action, or a line the sim greyed (`why`: the reason shown under it). */
 export interface MenuEntry {
-  act: 'inspect' | 'profile' | 'kick' | 'cancel';
+  act: string;
   label: string;
   /** Set when the line can't apply now. */
   why?: string;
@@ -65,31 +65,62 @@ function classOf(g: Game, name: string): string | null {
   return mate?.cls ?? g.member(name)?.cls ?? null;
 }
 
-let shown: { name: string } | null = null;
+type MenuKind = 'unit' | 'queue';
 
-/** Closes the menu: true when it was open. */
-export function closeUnitMenu(): boolean {
-  if (!shown) return false;
+let shown: { kind: MenuKind; pick: (act: string) => void; anchor?: string } | null = null;
+
+/** Closes the menu: true when it was open (with a kind: only when the open menu is of that kind). */
+export function closeUnitMenu(kind?: MenuKind): boolean {
+  if (!shown || (kind && shown.kind !== kind)) return false;
   shown = null;
   $('unitMenu').hidden = true;
   return true;
 }
 
-function open(app: App, name: string, fromGuild: boolean, clientX: number, clientY: number): void {
-  const g = app.game;
+/** What openMenu takes: a header, its lines, where the pointer is, what a live line does, and the selector of the element whose click only closes the menu. */
+export interface OpenMenu {
+  kind: MenuKind;
+  head: string;
+  color: string;
+  entries: { act: string; label: string; why?: string }[];
+  clientX: number;
+  clientY: number;
+  pick: (act: string) => void;
+  anchor?: string;
+}
+
+/** Opens the menu box at the pointer, clamped to the screen. */
+export function openMenu(o: OpenMenu): void {
   const box = $('unitMenu');
-  const cls = classOf(g, name);
-  const col = cls ? classColor(g.content, cls) : '#ffd100';
   box.innerHTML =
-    `<div class="umh" style="color:${col}">${esc(name)}</div>` +
-    menuEntries(g, name, fromGuild)
+    `<div class="umh" style="color:${o.color}">${esc(o.head)}</div>` +
+    o.entries
       .map((e) => `<div class="umi${e.why ? ' off' : ''}" data-um="${e.act}">${e.label}</div>${e.why ? `<div class="umw">${esc(e.why)}</div>` : ''}`)
       .join('');
-  shown = { name };
+  shown = { kind: o.kind, pick: o.pick, ...(o.anchor ? { anchor: o.anchor } : {}) };
+  hideTip();
   box.hidden = false;
-  const p = screenPoint(clientX, clientY);
+  const p = screenPoint(o.clientX, o.clientY);
   box.style.left = `${Math.max(0, Math.min(p.x, screenW() - box.offsetWidth))}px`;
   box.style.top = `${Math.max(0, Math.min(p.y, screenH() - box.offsetHeight))}px`;
+}
+
+function open(app: App, name: string, fromGuild: boolean, clientX: number, clientY: number): void {
+  const g = app.game;
+  const cls = classOf(g, name);
+  openMenu({
+    kind: 'unit',
+    head: name,
+    color: cls ? classColor(g.content, cls) : '#ffd100',
+    entries: menuEntries(g, name, fromGuild),
+    clientX,
+    clientY,
+    pick: (act) => {
+      if (act === 'inspect') openInspect(app, name);
+      else if (act === 'profile') openProfile(app, name);
+      else if (act === 'kick') app.send({ type: 'kickFromGroup', name });
+    },
+  });
 }
 
 /** The right click on a party frame, a raid seat or a guild row. */
@@ -97,6 +128,7 @@ export function bindUnitMenu(app: App): void {
   const signal = lifeSignal();
   const screen = $('screen');
   screen.addEventListener('contextmenu', (e) => {
+    if (e.defaultPrevented) return;
     const target = e.target as Element;
     const name = unitAt(app, target);
     if (name === null) {
@@ -104,24 +136,24 @@ export function bindUnitMenu(app: App): void {
       return;
     }
     e.preventDefault();
-    hideTip();
     open(app, name, !!target.closest('#wGuild'), e.clientX, e.clientY);
   }, { signal });
   // A click anywhere closes the menu first; a click on a live line does its action (a capture: nothing under it sees that click).
   screen.addEventListener('click', (e) => {
     if (!shown) return;
     const line = (e.target as Element).closest<HTMLElement>('#unitMenu .umi');
-    const name = shown.name;
+    const { pick, anchor } = shown;
     if (line?.classList.contains('off')) {
       e.stopPropagation();
       return;
     }
     closeUnitMenu();
-    if (!line) return;
+    if (!line) {
+      if (anchor && (e.target as Element).closest(anchor)) e.stopPropagation();
+      return;
+    }
     e.stopPropagation();
-    if (line.dataset.um === 'inspect') openInspect(app, name);
-    else if (line.dataset.um === 'profile') openProfile(app, name);
-    else if (line.dataset.um === 'kick') app.send({ type: 'kickFromGroup', name });
+    pick(line.dataset.um ?? 'cancel');
   }, { capture: true, signal });
 }
 
