@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { pickDropdown } from './dropdown.ts';
 import { watchErrors, boot, heroSave, inZone, setSpeed, SHOTS, closeOpen } from './playthrough/fixture.ts';
 import { CONTENT } from '../unit/helpers/content.ts';
 import { personCrafts } from '../../src/sim/artisans.ts';
@@ -103,11 +104,11 @@ test('guild crafters: professions on the roster, then orders from the trade wind
   await expect(pane).toContainText('À l’essai');
   await expect(pane).toContainText(`Alchimie ${SKILL}`);
   await expect(pane).toContainText('Progresse lentement');
-  await guild.locator('#gprof').selectOption('alchemy');
+  await pickDropdown(guild, '#gprof', 'alchemy');
   await expect(rows).toHaveCount(2);
   await expect(guild).toContainText('(1 masqués par le filtre)');
   await expect(guild.locator(`.grow[data-gsel="${SMITH}"]`)).toHaveCount(0);
-  await guild.locator('#gprof').selectOption('');
+  await pickDropdown(guild, '#gprof', '');
   await expect(rows).toHaveCount(3);
   // « Recrutement »: a contact's block lists their professions and has no pace line.
   await guild.locator('[data-gtab="recruit"]').click();
