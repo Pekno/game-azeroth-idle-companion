@@ -216,6 +216,8 @@ Part of the design docs (docs/design.md).
   Why: the tips teach the interface and must never move a seed. 2 Dec 2026 (issue #161).
 - No « show less at the start » interface: tips only, the micro-menu stays whole (the 10 Nov 2026 decision stands).
   Why: it would go against that decision and needs the owner's word. 2 Dec 2026 (issue #161).
+- The Warsong Gulch and Arathi Basin map window is 580×420 with its marks 1.5×, and while it is open the minimap, outing bar, tracker, meter, queue pill and chat are hidden, as the world map does; Alterac Valley's strip and window stay as they are.
+  Why: spike 2 measured that 600×434 (the world map's size) fits in no layout and 592×429 leaves 1-2 px above the action bar; 580×420 keeps about 9 px. The chat stays hidden until the map is closed (one CSS line to undo). 15 Dec 2026 (issue #424, Game Designer, autopilot).
 
 ## Rejected
 

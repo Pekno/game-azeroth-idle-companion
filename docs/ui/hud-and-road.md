@@ -61,7 +61,7 @@ Part of the UI and rendering docs (docs/ui.md).
 - **The queue's eye and role counters** (`renderQueueIndicator` in `ui/queue-indicator.ts`, `#qbtn` and `#qpill` beside the minimap): shown only while the hero is in a finder queue. The eye is the client's `lfgEye` (the first cell of `lfgframe/lfg-eye.png`, 16 px); it no longer spins (the `.spin` CSS is gone).
   The pill counts each role's filled seats over its seats (« 0/1 »), the role's colour and icon once the role is complete, grey and dimmed before.
   A click on the eye opens the popover (`#qp`, in the tooltip's border, under the eye): the queue's label, « En file depuis 0:42 · attente moyenne ~0:08 » (the role's rough wait, a fixed figure per role: tank ~0:03, healer ~0:08, DPS ~0:14) or « Proposition en cours… », the counters again and « Quitter la file ».
-  Escape closes it (the Game Menu's rule above); the world map hides the pill with the rest of the HUD (`hud-cover.css`).
+  Escape closes it (the Game Menu's rule above); the world map hides the pill with the rest of the HUD (`hud-cover.css`), and so does the Warsong and Arathi battleground map (not Alterac Valley's, `docs/ui/battleground.md`).
 - **The speed line** (`.speedbar`, bottom right above the bars, `#speed`): two buttons, ×1 and ×2, and « lecture » beside them while the reading hold has stopped the game, or « conseil » (`#tipHold`) while a tutorial tip's modal holds it (`docs/ui/tips.md`).
   ×2 is the top speed in the interface: the game is played over days in the background, not watched at ×4 (the v16 decision; `__ga.setSpeed(n)` takes any speed for the e2e and the balance tooling).
 - **The road in the UI** (`ui/town.ts`):
