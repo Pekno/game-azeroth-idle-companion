@@ -12,6 +12,7 @@
 .mzs{margin-top:3px;font-size:11px;line-height:1.35;color:#a8a8a8;text-shadow:0 1px 0 #000}
 .mza{flex:none;justify-content:center;min-height:var(--pb-h,24px)}
 .mzhere{font-size:12px;color:#a8a8a8;text-shadow:0 1px 0 #000}
+.mzhere.mzhint{color:#fff}
 .mzauto{margin-top:5px;font-size:12px;color:#fff;text-shadow:0 1px 0 #000}
 .wmzbar{display:flex;align-items:center;gap:8px}
 .wmzbar .btn{padding:1px 8px;font-size:12px}

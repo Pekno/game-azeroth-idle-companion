@@ -681,7 +681,7 @@ export function bindWindowClicks(app: App): void {
       renderWin(app, 'wMap');
       return;
     }
-    // « Voyager ici » (a flight from the Town: sim zone.ts) and « Rester ici » close the windows: the choice is made.
+    // A flight master's icon on the map (a flight from the Town: sim zone.ts), « Y aller » and « Rester ici » close the windows: the choice is made.
     const tv = target.closest<HTMLElement>('[data-travel]');
     if (tv) {
       app.send({ type: 'travel', zoneId: tv.dataset.travel! });
