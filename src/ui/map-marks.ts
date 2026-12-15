@@ -21,13 +21,23 @@ import { onLifeEnd } from './life.ts';
 type LayerMark = MapMark & { known?: boolean };
 
 /**
- * The flight masters of a zone's picture, the hero's side's (issue #339 step 4): each is `known` once the hero has learned it (`Player.taxi`: a zone's masters on landing there, the ones a walk passes),
- * and the way to learn the others is in its tooltip and in the zone's panel (`flightsLine`).
+ * The zone the map window opens on (the client's minimap click and M): the hero's, when it walks a zone that has a picture; `null` for the whole world
+ * (a dungeon, a raid, a battleground, a zone with no picture). Read live, so after a catch-up or a landing it is the zone the hero stands in now.
  */
+export function heroMapZone(app: App): string | null {
+  const g = app.game;
+  if (g.mode !== 'zone' || !g.zoneDef().map) return null;
+  return g.player.zone;
+}
+
 /** The client's taxi-node icons (issue #371): a flight master the hero has learned, and one he has not. The winged boot (`townFlight`) stays the mark of the flight master as a service. */
 export const TAXI_KNOWN = 'taxiKnown';
 export const TAXI_UNKNOWN = 'taxiUnknown';
 
+/**
+ * The flight masters of a zone's picture, the hero's side's (issue #339 step 4): each is `known` once the hero has learned it (`Player.taxi`: a zone's masters on landing there, the ones a walk passes),
+ * and the way to learn the others is in its tooltip and in the zone's panel (`flightsLine`).
+ */
 export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean; id: string; ic: string })[] {
   const g = app.game;
   const ex = zd.extent;
