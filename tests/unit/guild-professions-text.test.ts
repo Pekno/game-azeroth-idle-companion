@@ -41,8 +41,8 @@ describe('the « Métiers » block', () => {
   it('filters: lists only the professions someone has, and drops a pick nobody has', () => {
     const people = [{ name: crafter, level: 60 }, { name: none, level: 60 }];
     const id = professionIds(g, people[0])[0];
-    expect(professionFilter(g, people, null)).toContain(`value="${id}"`);
-    expect(professionFilter(g, [people[1]], null)).not.toContain('<option value="alchemy"');
+    expect(professionFilter(g, people, null)).toContain(`&quot;value&quot;:&quot;${id}&quot;`);
+    expect(professionFilter(g, [people[1]], null)).not.toContain('&quot;value&quot;:&quot;alchemy&quot;');
     expect(activeProfession(g, people, id)).toBe(id);
     expect(activeProfession(g, [people[1]], id)).toBeNull();
   });

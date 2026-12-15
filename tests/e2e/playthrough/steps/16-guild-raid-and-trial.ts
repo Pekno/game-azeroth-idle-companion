@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { pickDropdown } from '../../dropdown.ts';
 import { SHOTS, type Ctx, need } from '../fixture.ts';
 
 export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
@@ -12,19 +13,19 @@ export async function guildRaidAndTrial(ctx: Ctx): Promise<void> {
   await expect(guildWin.locator('.calc')).toHaveCount(42);
   await expect(guildWin.locator('.calc.today')).toHaveAttribute('aria-current', 'date');
   await expect(guildWin.locator('.calpane')).toContainText('Aucun événement ce jour.');
-  await expect(guildWin.locator('#glootrule')).toHaveValue('dkp');
+  await expect(guildWin.locator('#glootrule')).toHaveAttribute('data-value', 'dkp');
   // The DKP standings (the loot rule is dkp): the hero's own line; under the other rule, the master looter's text.
   await guildWin.locator('[data-caldkp]').click();
   await expect(guildWin.locator('.gpane')).toContainText('Points DKP');
   await expect(guildWin.locator('.gpane .pdkp.me')).toBeVisible();
   await guildWin.locator('[data-calback]').click();
-  await guildWin.locator('#glootrule').selectOption('master');
+  await pickDropdown(guildWin, '#glootrule', 'master');
   expect(await page.evaluate(() => (window as any).__ga.game.player.guild.lootRule)).toBe('master');
   await guildWin.locator('[data-caldkp]').click();
   await expect(guildWin.locator('.gpane')).toContainText('Maître du butin');
   await guildWin.locator('[data-calback]').click();
   await page.screenshot({ path: `${SHOTS}/02-window-guild-raid.png` });
-  await guildWin.locator('#glootrule').selectOption('dkp');
+  await pickDropdown(guildWin, '#glootrule', 'dkp');
   await guildWin.locator('[data-gtab="roster"]').click();
   await expect(guildWin).toContainText('Places de groupe : 1/4');
   // The « Recrutement » tab: the renown in the head band, an applicant and two contacts (one the renown turns away); the picked one's verdict.

@@ -2,3 +2,15 @@
 .sel{appearance:none;height:28px;padding:0 calc(var(--dda-w) + 2px) 0 2px;border:solid transparent;border-width:var(--dd-cap);border-image:var(--dd) var(--dd-sl) / var(--dd-cap) stretch;background:var(--dda) right center/var(--dda-w) var(--dda-h) no-repeat,#0b0b0d padding-box;color:#fff;font:inherit;font-size:13px;image-rendering:pixelated;cursor:pointer}
 .dr{display:flex;align-items:center;gap:6px;padding:1px 0;font-size:14px;cursor:pointer}
 .dr.lk{cursor:not-allowed}
+.sel{display:inline-flex;align-items:center;text-align:left}
+.ddv{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+/* The open list (ui/dropdown.ts): the unit popup's look, under the item tooltip (40) and over the windows (20-25). */
+#ddList{position:absolute;z-index:30;box-sizing:border-box;min-width:40px;padding:4px calc(var(--menuhl-cap) + 2px);border:var(--tip-in) solid transparent;border-image:var(--tip) var(--tip-sl) / var(--tip-w) round;background:var(--menubg) padding-box;font-size:13px;line-height:20px;image-rendering:pixelated}
+#ddList .ddi{position:relative;height:20px;padding-left:16px;color:#fff;cursor:pointer;white-space:nowrap}
+#ddList .ddi.on::before{content:"";position:absolute;left:0;top:2px;width:16px;height:16px;background:var(--cbxc) center/100% 100% no-repeat}
+#ddList .ddi:not(.off):hover::after,#ddList .ddi.lit::after{content:"";position:absolute;inset:0 calc(-1 * var(--menuhl-cap));border:solid transparent;border-width:0 var(--menuhl-cap);border-image:var(--menuhl) 0 var(--menuhl-sl) fill / 0 var(--menuhl-cap) stretch;mix-blend-mode:plus-lighter;pointer-events:none}
+#ddList .ddi.off{color:#808080;cursor:default}
+#ddList .ddi>span{display:block;overflow:hidden;text-overflow:ellipsis}
+#ddList.long{padding-right:calc(var(--ddbar) + 4px)}
+#ddList .ddrows{height:200px;width:100%;box-sizing:border-box}
+#ddList.long .qbar{position:absolute;left:auto!important;top:4px!important;right:4px;height:200px!important}
