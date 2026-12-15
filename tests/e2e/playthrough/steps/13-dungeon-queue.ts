@@ -3,7 +3,7 @@ import { SHOTS, closeOpen, type Ctx } from '../fixture.ts';
 
 export async function dungeonQueue(ctx: Ctx): Promise<void> {
   const { page } = ctx;
-  // Queue from the finder (a mage can only be DPS); the eye opens the queue popover.
+  // Queue from the finder (a mage can only be DPS); the eye's menu and tooltip.
   await page.keyboard.press('i');
   await expect(page.locator('#wLfg .ftitle')).toHaveText('Donjons et raids');
   await expect(page.locator('#roles [data-r="tank"]')).toHaveClass(/\bno\b/);
@@ -11,10 +11,18 @@ export async function dungeonQueue(ctx: Ctx): Promise<void> {
   await page.locator('#find').click();
   await expect(page.locator('#wLfg')).toBeHidden();
   await expect(page.locator('#qpill')).toBeVisible();
+  // The eye: hover for the tooltip, right click for the menu that leaves the queue, left click for the finder.
+  await page.locator('#qbtn').hover();
+  await expect(page.locator('#tip')).toContainText('Clic droit : quitter la file');
+  await page.locator('#qbtn').click({ button: 'right' });
+  await expect(page.locator('#unitMenu .umh')).toHaveText("File d'attente");
+  await expect(page.locator('#unitMenu .umi')).toHaveText(['Quitter la file', 'Annuler']);
+  await page.locator('#unitMenu .umi', { hasText: 'Annuler' }).click();
+  await expect(page.locator('#unitMenu')).toBeHidden();
   await page.locator('#qbtn').click();
-  await expect(page.locator('#qp')).toBeVisible();
-  await page.locator('#qbtn').click();
-  await expect(page.locator('#qp')).toBeHidden();
+  await expect(page.locator('#wLfg')).toBeVisible();
+  await expect(page.locator('#wLfg .cat[data-c="dj"]')).toHaveClass(/\bon\b/);
+  await closeOpen(page);
 
   // Proposal (a stranger may refuse once: accept again until the map shows).
   const pin = page.locator('#pin');
