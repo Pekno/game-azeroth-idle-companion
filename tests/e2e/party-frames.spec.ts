@@ -63,7 +63,7 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
 
   // The unit menu: « Exclure du groupe » puts a zone partner out at once (the hunter's frame goes).
   await expect(page.locator('#party .pf:not(.ppet)')).toHaveCount(3);
-  // The hover line stays inside the menu's border (its caps within the padding, never past the frame), at both ends of the screen's width.
+  // The hover line stays inside the menu's border (its edges on the border's inner edge: neither past the frame nor short of it), at both ends of the screen's width.
   for (const width of [1152, 1512]) {
     await page.setViewportSize({ width, height: Math.round(width * 9 / 16) });
     await page.locator('#party .pf:not(.ppet)').nth(2).locator('.pfn').click({ button: 'right' });
@@ -75,10 +75,11 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
         const item = [...menu.querySelectorAll('.umi')].find(e => e.textContent === label) as HTMLElement;
         const m = menu.getBoundingClientRect(), i = item.getBoundingClientRect(), cs = getComputedStyle(menu), after = getComputedStyle(item, '::after');
         const bl = parseFloat(cs.borderLeftWidth), br = parseFloat(cs.borderRightWidth);
-        return { left: i.left + parseFloat(after.left), right: i.left + parseFloat(after.left) + parseFloat(after.width), inL: m.left + bl, inR: m.right - br };
+        const k = i.width / item.offsetWidth; // the screen is scaled by a transform: the computed CSS px are not the rect's
+        return { left: i.left + parseFloat(after.left) * k, right: i.left + (parseFloat(after.left) + parseFloat(after.width) + parseFloat(after.borderLeftWidth) + parseFloat(after.borderRightWidth)) * k, inL: m.left + bl * k, inR: m.right - br * k };
       }, label);
-      expect(glow.left).toBeGreaterThanOrEqual(glow.inL - 1);
-      expect(glow.right).toBeLessThanOrEqual(glow.inR + 1);
+      expect(Math.abs(glow.left - glow.inL)).toBeLessThanOrEqual(1);
+      expect(Math.abs(glow.right - glow.inR)).toBeLessThanOrEqual(1);
       await page.locator('#unitMenu').screenshot({ path: `${SHOTS}/unit-menu-hover-${width}-${label === 'Annuler' ? 'last' : 'line'}.png` });
     }
     // The disabled line (« Exclure du groupe » greyed, its reason under it) keeps its look: a partner flagged gone (no redraw) makes the sim answer « Personne à exclure. ».
