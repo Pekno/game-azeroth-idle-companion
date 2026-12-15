@@ -51,7 +51,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await map.locator('[data-act="autoTravel"]').click();
   await expect(map.locator('[data-act="autoTravel"] .cbx')).not.toHaveClass(/\bon\b/);
   await setSpeed(page, speed);
-  // « Voyager ici » is a flight from the Town (sim zone.ts travelLeg): the map closes, the hearthstone takes the group
+  // A flight master's icon on the map starts a flight from the Town (sim zone.ts travelLeg): the map closes, the hearthstone takes the group
   // home, the hero walks to the flight master's perch, flies out on the zone's flyer for the side (a troll in Durotar: the wind rider, « coursiers du vent ») over the
   // destination's map, and lands at its Town, whose window opens every time (the errands there).
   // (The stone is ready: on its cooldown the group would walk home along the road instead of casting it, and the legs below start at the Town.)
@@ -62,8 +62,45 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
     g.player.gold = Math.max(g.player.gold, 1_000_000);
     g.player.taxi = g.content.flights.nodes.filter((n: { sides: string[] }) => n.sides.includes('horde')).map((n: { id: string }) => n.id);
   });
-  await map.locator('[data-travel="zone:17"]').click();
+  // The trip starts from a flight master's icon on the zoomed map (the sim frozen: the layer is not redrawn under the click).
+  await setSpeed(page, 0);
+  await page.evaluate(() => (window as any).__ga.game.touch('tracker'));
+  await page.waitForTimeout(300);
+  if (!(await page.locator('#wmmk').isVisible())) await map.locator('[data-zone="zone:17"]').click();
+  await expect(page.locator('#wmmk')).toBeVisible();
+  await expect(map.locator('.mza [data-travel]')).toHaveCount(0);
+  await expect(map.locator('.mza')).toContainText('Clique un maître de vol sur la carte pour y aller.');
+  const master = page.locator('#wmmk .wmk.flight.go').first();
+  await master.hover({ force: true });
+  await expect(page.locator('#tip')).toContainText('Clic : y aller');
+  await expect(page.locator('#tip')).toContainText('Trajet');
+  await page.screenshot({ path: `${SHOTS}/02-world-map-taxi.png` });
+  await master.click({ force: true });
   await expect(map).toBeHidden();
+  // The cancel: the trip is asked and has not set off; a master of the hero's own zone (Durotar) takes it back.
+  expect(await page.evaluate(() => {
+    const g = (window as any).__ga.game;
+    return [g.zone.travel?.to, g.zone.phase === 'travel'];
+  })).toEqual(['zone:17', false]);
+  await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+  await expect(map).toBeVisible();
+  await map.locator('[data-zone="zone:14"]').click();
+  await expect(map.locator('.mza')).toContainText('Clique un maître de vol d’ici pour annuler.');
+  const own = page.locator('#wmmk .wmk.flight.go').first();
+  await own.hover({ force: true });
+  await expect(page.locator('#tip')).toContainText('Annuler le départ');
+  await own.click({ force: true });
+  await expect(map).toBeHidden();
+  await expect(chat).toContainText('Tu restes où tu es.');
+  expect(await page.evaluate(() => (window as any).__ga.game.zone.travel ?? null)).toBeNull();
+  // Once more, from zone:17's master, and the flight goes on.
+  await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+  await expect(map).toBeVisible();
+  await map.locator('[data-zone="zone:17"]').click();
+  await expect(page.locator('#wmmk')).toBeVisible();
+  await page.locator('#wmmk .wmk.flight.go').first().click({ force: true });
+  await expect(map).toBeHidden();
+  await setSpeed(page, speed);
   // The flight sets off after the current fight (or meal, or night): the sim frozen the frame it does (the loop still
   // draws, the wings beat on real time), its clock put on each leg by hand for the screenshots, from the sim's marks.
   await page.waitForFunction(() => {
