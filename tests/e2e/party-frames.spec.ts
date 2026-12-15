@@ -81,6 +81,17 @@ test('the party frames: a partner’s auras under their bars, their tags in the 
       expect(glow.right).toBeLessThanOrEqual(glow.inR + 1);
       await page.locator('#unitMenu').screenshot({ path: `${SHOTS}/unit-menu-hover-${width}-${label === 'Annuler' ? 'last' : 'line'}.png` });
     }
+    // The disabled line (« Exclure du groupe » greyed, its reason under it) keeps its look: a partner flagged gone (no redraw) makes the sim answer « Personne à exclure. ».
+    await page.keyboard.press('Escape'); await page.mouse.move(5, 5); await expect(page.locator('#unitMenu')).toBeHidden();
+    await page.evaluate(() => { (window as any).__ga.game.group.find((m: any) => m.name === 'Archere').gone = true; });
+    await page.locator('#party .pf:not(.ppet)').nth(2).locator('.pfn').click({ button: 'right' });
+    await expect(page.locator('#unitMenu .umi.off')).toHaveText('Exclure du groupe');
+    await expect(page.locator('#unitMenu .umw')).toHaveText('Personne à exclure.');
+    await page.locator('#unitMenu .umi.off').hover();
+    await page.locator('#unitMenu').screenshot({ path: `${SHOTS}/unit-menu-off-${width}.png` });
+    await page.evaluate(() => { delete (window as any).__ga.game.group.find((m: any) => m.name === 'Archere').gone; });
+    await page.keyboard.press('Escape'); await page.mouse.move(5, 5); await expect(page.locator('#unitMenu')).toBeHidden();
+    await page.locator('#party .pf:not(.ppet)').nth(2).locator('.pfn').click({ button: 'right' });
     if (width === 1152) { await page.keyboard.press('Escape'); await page.mouse.move(5, 5); await expect(page.locator('#unitMenu')).toBeHidden(); }
     else await page.locator('#unitMenu .umi', { hasText: 'Exclure du groupe' }).hover();
   }

@@ -5,6 +5,6 @@
 
 ## Measured
 
-The spec now hovers « Exclure du groupe » and the last line « Annuler » at 1152×648 and 1512×648 and saves the zoomed menu (`test-results/screens/unit-menu-hover-<width>-line.png` and `-last.png`). Seen: at both widths the lit bar stops at the menu's border, with the border's own pixels unlit and the end caps inside the frame; the last line's bar also stops above the bottom border. The `.off` line (a disabled entry with its `.umw` reason) is excluded from the glow by `:not(.off)`, unchanged, and no entry of this menu is `.off` in the spec, so it is not photographed: not checked by eye.
+The spec now hovers « Exclure du groupe » and the last line « Annuler » at 1152×648 and 1512×648 and saves the zoomed menu (`test-results/screens/unit-menu-hover-<width>-line.png` and `-last.png`). Seen: at both widths the lit bar stops at the menu's border, with the border's own pixels unlit and the end caps inside the frame; the last line's bar also stops above the bottom border. The `.off` line is photographed too (`unit-menu-off-<width>.png`; the spec flags the partner `gone` without a redraw, so the sim answers « Personne à exclure. »): at 1152 and 1512 wide « Exclure du groupe » stays grey with no lit bar under the hover, and its reason sits in small grey under it, unchanged.
 
 Refs #420
