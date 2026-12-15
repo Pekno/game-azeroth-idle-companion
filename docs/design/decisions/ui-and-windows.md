@@ -216,6 +216,8 @@ Part of the design docs (docs/design.md).
   Why: the tips teach the interface and must never move a seed. 2 Dec 2026 (issue #161).
 - No « show less at the start » interface: tips only, the micro-menu stays whole (the 10 Nov 2026 decision stands).
   Why: it would go against that decision and needs the owner's word. 2 Dec 2026 (issue #161).
+- The map and the minimap draw the route line of a zone change's walk (the way home before the flight, the route's walk legs to a master, a dock or a Town), ending on the destination's icon; the taxi icon (gray until the master is learned, white after) marks a walk to a master.
+  A departure from Classic, which draws no route line. Asked by the owner on 2026-12-15 (#415); the walk's words are « En route vers le maître de vol ».
 
 ## Rejected
 
