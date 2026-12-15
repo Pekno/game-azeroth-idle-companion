@@ -120,7 +120,7 @@ export function zoneDocks(app: App, zd: ZoneDef): (MapMark & { ic: string; dests
 function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const g = app.game;
   const own = zd.id === g.player.zone && g.mode === 'zone';
-  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...zoneFlights(app, zd)];
+  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...zoneFlights(app, zd), ...(DOCK_MARKS ? zoneDocks(app, zd) : [])];
 }
 
 /** Each kind's height on the picture (screen pixels). */
@@ -324,6 +324,20 @@ function nearestFlight(app: App, from: readonly number[]): { ic: string; text: s
   return best ? { ic: best.ic, text: `${SHORT.flight} ${metresText(bd)}` } : null;
 }
 
+/** The legend's dock row: the nearest dock of the hero's zone, the kind of boat and where it goes (« Bateau vers Teldrassil, Menethil Harbor · 312 m »); null when the zone has no dock of his side. */
+export function dockLegend(app: App, from: readonly number[]): { ic: string; text: string } | null {
+  let best: ReturnType<typeof zoneDocks>[number] | null = null;
+  let bd = Infinity;
+  for (const m of zoneDocks(app, app.game.zoneDef())) {
+    const d = Math.hypot(m.at[0] - from[0], m.at[1] - from[1]);
+    if (d < bd) {
+      bd = d;
+      best = m;
+    }
+  }
+  return best ? { ic: best.ic, text: `${best.ship ? 'Bateau' : 'Zeppelin'} vers ${best.dests.join(', ')} · ${metresText(bd)}` } : null;
+}
+
 /** The legend's short words for the places round the hero. */
 const SHORT: Partial<Record<MarkKind, string>> = { inn: 'Auberge', flight: 'Maître de vol', vendor: 'Marchand', graveyard: 'Cimetière' };
 const KIND_IC: Partial<Record<MarkKind, string>> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal' };
@@ -364,6 +378,10 @@ export function legendHTML(app: App): string {
     if (t) near.push([f ? f.ic : KIND_IC[k], t]);
   }
   for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([ic, t]) => `<span class="mzn2">${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
+  if (DOCK_MARKS) {
+    const dk = dockLegend(app, place.at);
+    if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
+  }
   return lines.join('');
 }
 

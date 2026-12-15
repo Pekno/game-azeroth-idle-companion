@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTENT, game } from './helpers/content.ts';
 import { zoneById } from '../../src/content/index.ts';
 import { placeOn } from '../../src/render/zone-marks.ts';
-import { DOCK_IC, DOCK_MARKS, rideText, zoneDocks } from '../../src/ui/map-marks.ts';
+import { DOCK_IC, DOCK_MARKS, dockLegend, rideText, zoneDocks } from '../../src/ui/map-marks.ts';
 import type { App } from '../../src/ui/types.ts';
 
 /* Issue #416: the boats' and zeppelins' docks on the zoomed zone map (the model; the marks are off until the client's icons are in). */
@@ -68,5 +68,24 @@ describe('the dock marks', () => {
   it('write a ride’s time', () => {
     expect(rideText(92_000)).toBe('1 min 32 s');
     expect(rideText(45_000)).toBe('45 s');
+  });
+});
+
+describe('the dock legend row', () => {
+  it('names the kind and both destinations at Auberdine', () => {
+    const app = { game: game(3, { zone: DARKSHORE } as never) } as unknown as App;
+    expect(app.game.zoneDef().id).toBe(DARKSHORE);
+    const m = zoneDocks(app, zoneById(CONTENT, DARKSHORE)!)[0];
+    const r = dockLegend(app, m.at)!;
+    expect(r.ic).toBe(DOCK_IC.ship);
+    expect(r.text.startsWith('Bateau vers ')).toBe(true);
+    expect(m.dests.length).toBe(2);
+    for (const d of m.dests) expect(r.text).toContain(d);
+  });
+
+  it('is null in a zone with no dock', () => {
+    const app = { game: game(3, { zone: 'zone:12' } as never) } as unknown as App;
+    expect(app.game.zoneDef().id).toBe('zone:12');
+    expect(dockLegend(app, [0, 0])).toBeNull();
   });
 });
