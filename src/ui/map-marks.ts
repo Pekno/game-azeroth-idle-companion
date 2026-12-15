@@ -9,6 +9,7 @@ import { esc, imTall, imWhole, TONE } from './kit.ts';
 import { hideTip, placeTip } from './tooltip.ts';
 import { onLifeEnd } from './life.ts';
 import { flightAction } from './map-travel.ts';
+import { dockIcon, type DockKind } from './dock-icon.ts';
 
 /*
  * The hero's zone on the world map window (issue #285): over the zone's picture, when the map is zoomed on it, the client's icons where things are (the zone's inns,
@@ -62,10 +63,8 @@ export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean;
     });
 }
 
-/** The UI icon ids of the docks' marks (the client's ship and zeppelin icons, which the local step of #416 adds to `client.json`). */
-export const DOCK_IC = { ship: 'dockShip', zeppelin: 'dockZeppelin' } as const;
-/** The dock marks are off until the icons are in `client.json`: the local step of #416 (`client:pixelize`, `assets:push`) sets this to true. A missing picture throws. */
-export const DOCK_MARKS = false;
+/** The icon ids of the docks' marks: not `client.json` ids (the Classic client has no ship icon for a map) but the game's transport sheets cut to 16 px (`ui/dock-icon.ts`, issue #460). */
+export const DOCK_IC = { ship: 'dock:ship', zeppelin: 'dock:zeppelin' } as const;
 /** Docks closer than this share of the picture's size are one mark. */
 const DOCK_MERGE = 0.03;
 
@@ -120,7 +119,7 @@ export function zoneDocks(app: App, zd: ZoneDef): (MapMark & { ic: string; dests
 function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const g = app.game;
   const own = zd.id === g.player.zone && g.mode === 'zone';
-  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...zoneFlights(app, zd), ...(DOCK_MARKS ? zoneDocks(app, zd) : [])];
+  return [...(own ? zoneMapMarks(g).filter((m) => m.ic && m.kind !== 'flight') : []), ...zoneFlights(app, zd), ...zoneDocks(app, zd)];
 }
 
 /** Each kind's height on the picture (screen pixels). */
@@ -135,8 +134,9 @@ let shown = '';
 let lastHeading = 0;
 let legendAt = 0;
 
-/** A mark's own « ! » and « ? » stand taller than wide, the others are square: each at its own height, its width following. */
-const icon = (id: string, px: number): string => (id === 'questAvailable' || id === 'questComplete' || id === 'questIncomplete' ? imTall(id, px) : imWhole(id, px));
+/** A mark's own « ! » and « ? » stand taller than wide, the others are square: each at its own height, its width following. A dock's is its transport's thumbnail. */
+const icon = (id: string, px: number): string =>
+  id.startsWith('dock:') ? dockIcon(id.slice(5) as DockKind, px) : id === 'questAvailable' || id === 'questComplete' || id === 'questIncomplete' ? imTall(id, px) : imWhole(id, px);
 
 /** The tooltip of a mark: its title, its lines, and how far it is from the hero. */
 function markTip(app: App, m: MapMark, lines: readonly string[] = m.lines): string {
@@ -378,10 +378,8 @@ export function legendHTML(app: App): string {
     if (t) near.push([f ? f.ic : KIND_IC[k], t]);
   }
   for (let i = 0; i < near.length; i += 2) lines.push(`<div class="mzl2">${near.slice(i, i + 2).map(([ic, t]) => `<span class="mzn2">${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : '<span class="mzic"></span>'}${esc(t)}</span>`).join('')}</div>`);
-  if (DOCK_MARKS) {
-    const dk = dockLegend(app, place.at);
-    if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
-  }
+  const dk = dockLegend(app, place.at);
+  if (dk) lines.push(row(dk.ic, dk.text).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
   return lines.join('');
 }
 

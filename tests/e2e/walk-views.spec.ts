@@ -66,6 +66,41 @@ for (const w of [1152, 1512]) {
   });
 }
 
+// The docks on the zoomed zone map (issues #416, #460): Auberdine's boats for an Alliance hero in Darkshore, Orgrimmar's zeppelins for a Horde one in Durotar,
+// each mark the transport's own sheet cut to 16 px, its tooltip one line a crossing, and the legend's row for the nearest dock.
+// Looked at in `walk-views-docks-<zone>-<w>.png`.
+for (const w of [1152, 1512])
+  for (const [zone, race, word] of [['zone:148', 'humain', 'Bateau'], ['zone:14', 'orc', 'Zeppelin']] as const)
+    test(`the docks on the ${zone} map at ${w} wide`, async ({ page }) => {
+      const errors = watchErrors(page);
+      await page.setViewportSize({ width: w, height: 648 });
+      await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Marin', race, gender: 'm', cls: 'Guerrier', level: 20, zone, spells: null }) });
+      await inZone(page);
+      await page.evaluate(() => (window as any).__ga.setSpeed(0));
+      await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+      await page.locator(`[data-zone="${zone}"]`).first().click();
+      const dock = page.locator('#wmmk .wmk.dock').first();
+      await expect(dock).toBeVisible();
+      // The icon is a picture, square, at the mark's 16 px.
+      const box = await dock.locator('img').boundingBox();
+      expect(box && Math.round(box.width) === Math.round(box.height)).toBe(true);
+      await expect(page.locator('#wmleg')).toContainText(`${word} vers `);
+      // The picture may hold a dock of the other kind (Durotar's takes in Ratchet's boats): hover each until one is of this kind.
+      await expect(async () => {
+        const n = await page.locator('#wmmk .wmk.dock').count();
+        for (let i = 0; i < n; i++) {
+          await page.mouse.move(5, 5);
+          await page.locator('#wmmk .wmk.dock').nth(i).hover({ force: true });
+          await expect(page.locator('#tip')).toBeVisible({ timeout: 1500 });
+          if ((await page.locator('#tip').textContent())?.includes(`${word} vers `)) return;
+        }
+        throw new Error(`no dock mark says « ${word} vers »`);
+      }).toPass({ timeout: 15_000 });
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: `${SHOTS}/walk-views-docks-${zone.replace(':', '')}-${w}.png` });
+      expect(errors).toEqual([]);
+    });
+
 // The quest marks on the minimap (issue #309): the « ? » of a ready quest at its ender and the « ! » of a giver, over the arrow with their halo, and the ones
 // beyond the round map held on its rim. Looked at in `walk-views-quests-<w>.png` (the hero moved a long way off its hub so both are on the rim).
 for (const w of [1152, 1512]) {
