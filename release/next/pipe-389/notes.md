@@ -1,3 +1,0 @@
-## Summary
-- `save-migration.spec.ts` (#389) had two races. (1) The Town's window shuts by itself after 8 s of game time, 1 s of real time at ×8, which a polled `toBeVisible` could miss: the spec now waits in the page (`waitForFunction`, `raf` polling) for the Town's shop and sets ×1 the frame it opens. (2) Automatic travel was turned off after boot, so a trip could already have started (about 1 run in 3 here), and then the hearthstone never opened the Town: the spec now turns it off through an init script the moment `__ga` is set, before the first frame, and asserts `zone.travel` is null before the hearthstone.
-- Test only: no game change.
