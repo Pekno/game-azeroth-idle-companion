@@ -134,7 +134,6 @@ export function closeAll(app: App): void {
   app.ui.bag = false;
   app.ui.bagRoad = null;
   $('wBag').hidden = true;
-  app.ui.qpOpen = false;
   renderQueueIndicator(app);
   hideTip();
   markMicro(app);

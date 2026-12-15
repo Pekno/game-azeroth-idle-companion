@@ -156,7 +156,6 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     bookTab: 'general',
     talentTab: null,
     talentPending: [],
-    qpOpen: false,
     meterTab: 'dmg',
     meterOpen: true,
     speed: 1,
@@ -969,7 +968,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     if (e.key === 'Escape') {
       // As in the client, Escape closes whatever is open, and with nothing open it opens the Game Menu. A prompt on the
       // veil (a dungeon proposal, a summary) is answered by its own buttons: Escape leaves it be.
-      const open = !!ui.win || ui.bag || inspectOpen() || bgMapOpen(app) || ui.qpOpen || !!ui.pick || !!game.zone.shop || !$('wGiver').hidden || !$('lootw').hidden;
+      const open = !!ui.win || ui.bag || inspectOpen() || bgMapOpen(app) || !!ui.pick || !!game.zone.shop || !$('wGiver').hidden || !$('lootw').hidden;
       if (!open) {
         if ($('veil').hidden) toggleGameMenu();
         return;
