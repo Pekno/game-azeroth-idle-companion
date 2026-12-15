@@ -1248,18 +1248,43 @@ export function cutMeasured(o: { skipped: boolean; baseline: string | null; line
 }
 
 /**
+ * The most characters a cut's pull request body is given: GitHub refuses a body past 65,536 (`gh pr create`: « Body is too long »,
+ * the v0.197.0 cut's 101 fragments made 182,000, #466), less room for the « Landed during the cut » list `--land` adds later.
+ */
+export const CUT_BODY_MAX = 60_000;
+
+/**
  * A cut's pull request body, all English: the folded fragments' notes as a landing's (`prBody`), with every closing keyword
  * neutralized (the landings closed their issues; the cut never writes a closing word), then `Carried: #a, #b`, then `## Measured`:
  * the fragments' own measures, then the cut's balance report.
+ * Past `max` characters it gives up, in turn: the fragments' Decisions, Rejected, Open and own measures; their Summary, for a line
+ * that says where the notes are (each landing's own pull request); the end of the balance report. `Carried:` is always kept: the
+ * landing reads it back.
  */
-export function cutBody(o: { sections: readonly Section[]; notes: readonly NoteSection[]; carried: readonly number[]; measured: string | null }): string {
+export function cutBody(o: { sections: readonly Section[]; notes: readonly NoteSection[]; carried: readonly number[]; measured: string | null }, max = CUT_BODY_MAX): string {
   const notes = o.notes.map((n) => ({ head: n.head, body: neutralizeCloses(stripCloses(n.body)) })).filter((n) => n.body);
   const own = notes.find((n) => n.head === 'Measured');
-  const parts = [prBody({ sections: o.sections, notes: notes.filter((n) => n.head !== 'Measured'), closes: [] }).trimEnd()];
-  if (o.carried.length) parts.push(`Carried: ${o.carried.map((n) => `#${n}`).join(', ')}`);
-  const measured = [own?.body, o.measured].filter((x): x is string => !!x);
-  if (measured.length) parts.push(`## Measured\n\n${measured.join('\n\n')}`);
-  return `${parts.join('\n\n')}\n`;
+  const carried = o.carried.length ? `Carried: ${o.carried.map((n) => `#${n}`).join(', ')}` : null;
+  const body = (head: string, measured: readonly (string | undefined | null)[]): string => {
+    const parts = [head];
+    if (carried) parts.push(carried);
+    const m = measured.filter((x): x is string => !!x);
+    if (m.length) parts.push(`## Measured\n\n${m.join('\n\n')}`);
+    return `${parts.join('\n\n')}\n`;
+  };
+  const full = body(prBody({ sections: o.sections, notes: notes.filter((n) => n.head !== 'Measured'), closes: [] }).trimEnd(), [own?.body, o.measured]);
+  if (full.length <= max) return full;
+  const why = `The folded fragments' notes (${full.length.toLocaleString('en-US')} characters with them) do not fit a pull request body: each carried issue's own landing pull request holds them.`;
+  const summary = notes.find((n) => n.head === 'Summary');
+  const lean = body(`${prBody({ sections: o.sections, notes: summary ? [summary] : [], closes: [] }).trimEnd()}\n\n_${why}_`, [o.measured]);
+  if (lean.length <= max) return lean;
+  const head = `## Summary\n\n${generatedSummary(o.sections)}\n\n_${why}_`;
+  const bare = body(head, [o.measured]);
+  if (bare.length <= max || !o.measured) return bare;
+  const cut = '\n\n_The balance report is cut short here: the cut\'s run holds it in full._';
+  const room = Math.max(0, o.measured.length - (bare.length - max) - cut.length);
+  const kept = o.measured.slice(0, room);
+  return body(head, [`${kept.slice(0, Math.max(0, kept.lastIndexOf('\n'))) || kept}${cut}`]);
 }
 
 /** The issues a cut's pull request body says it carried (its `Carried: #a, #b` line), ascending: read back so a fresh clone can finish the cut. */

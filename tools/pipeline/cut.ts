@@ -46,7 +46,7 @@ const stop = (why: string, r?: Ran): never => {
   return report(why);
 };
 
-if (!pushEnv) stop('the repository secret `PIPELINE_TOKEN` is not set (a fine-grained personal token of the owner: contents, pull requests and issues, read and write). A pull request or a merge made by the job\'s own token starts no CI and no tag, so a cut does not start without it. Nothing was done.');
+if (!pushEnv) stop('the repository secret `PIPELINE_TOKEN` is not set (a fine-grained personal token of the owner: contents, pull requests, issues and actions, read and write). A pull request or a merge made by the job\'s own token starts no CI and no tag, so a cut does not start without it. Nothing was done.');
 
 /** The release tool, its arguments as a list. */
 const tool = (a: readonly string[], timeoutMin: number, env: NodeJS.ProcessEnv = own): Ran => runLive(`release ${a.filter((x) => x.startsWith('--')).join(' ') || '(the draft)'}`, process.execPath, ['tools/workflow/release.ts', ...a, ...(dry && !a.includes('--dry-run') ? ['--dry-run'] : [])], home, env, timeoutMin);

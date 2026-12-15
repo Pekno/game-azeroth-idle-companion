@@ -85,7 +85,7 @@ function stop(reason: string, r?: Ran): never {
 }
 
 if (!pushEnv) {
-  const why = "the repository secret `PIPELINE_TOKEN` is not set (a fine-grained personal token of the owner: contents, pull requests and issues, read and write). A pull request or a merge made by the job's own token starts no CI, so the landing does not start without it: set it (Settings > Secrets and variables > Actions), then `/go`.";
+  const why = "the repository secret `PIPELINE_TOKEN` is not set (a fine-grained personal token of the owner: contents, pull requests, issues and actions, read and write). A pull request or a merge made by the job's own token starts no CI, so the landing does not start without it: set it (Settings > Secrets and variables > Actions), then `/go`.";
   console.log(`Stopped: ${why}`);
   stopped(issue, 'PIPELINE_TOKEN is not set');
   writeFileSync(handoff, `SUMMARY: The landing did not start: PIPELINE_TOKEN is not set.\n\n**Stopped by the pipeline:** ${why}\n\nNothing was done.\n`);
