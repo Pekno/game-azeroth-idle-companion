@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { dropdownLabels, dropdownValue, pickDropdown } from '../../dropdown.ts';
 import { savedHero, SHOTS, closeOpen, setSpeed, type Ctx, need } from '../fixture.ts';
 
 export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
@@ -25,27 +26,25 @@ export async function adventureWindowAndSheet(ctx: Ctx): Promise<void> {
   await advWin.locator('[data-act="steps"][data-d="-5"]').click();
   await expect(advWin.locator('.stpr b').first()).toHaveText(String(steps + 5));
   await expect.poll(async () => (await savedNow()).outingSteps).toBe(steps + 5);
-  const invites = advWin.locator('#advInv');
-  await expect(invites.locator('option')).toHaveText(['Je décide', 'Tout accepter', 'Tanks et soigneurs seulement', 'Tout refuser']);
-  await invites.selectOption('all');
+  expect(await dropdownLabels(page, '#advInv')).toEqual(['Je décide', 'Tout accepter', 'Tanks et soigneurs seulement', 'Tout refuser']);
+  await pickDropdown(advWin, '#advInv', 'all');
   await expect.poll(async () => (await savedNow()).settings.invitePolicy).toBe('all');
-  await expect(advWin.locator('#advInv')).toHaveValue('all');
-  await advWin.locator('#advInv').selectOption('manual');
+  expect(await dropdownValue(advWin.locator('#advInv'))).toBe('all');
+  await pickDropdown(advWin, '#advInv', 'manual');
   await expect.poll(async () => (await savedNow()).settings.invitePolicy).toBe('manual');
   // « Recrutement »: who joins the guild (the guild-to-be before the charter) by themselves (a dungeon's end, a road partner leaving); back to
   // « Je décide » for the summary's « Inviter » below.
-  const recruiting = advWin.locator('#advRec');
-  await expect(recruiting.locator('option')).toHaveText(['Je décide', 'Les bons coéquipiers', 'Tout le monde']);
-  await recruiting.selectOption('good');
+  expect(await dropdownLabels(page, '#advRec')).toEqual(['Je décide', 'Les bons coéquipiers', 'Tout le monde']);
+  await pickDropdown(advWin, '#advRec', 'good');
   await expect.poll(async () => (await savedNow()).settings.recruitPolicy).toBe('good');
-  await expect(advWin.locator('#advRec')).toHaveValue('good');
+  await expect(advWin.locator('#advRec')).toHaveAttribute('data-value', 'good');
   await expect(advWin.locator('.advn', { hasText: 'Ceux dont tu as vu un bon trait' })).toHaveCount(1);
-  await advWin.locator('#advRec').selectOption('manual');
+  await pickDropdown(advWin, '#advRec', 'manual');
   await expect.poll(async () => (await savedNow()).settings.recruitPolicy).toBe('manual');
   // With the longest notes picked, the two columns still hold without scrolling; then back to the defaults.
   const pick = async (id: string, value: string) => {
-    await advWin.locator(id).selectOption(value);
-    await expect(advWin.locator(id)).toHaveValue(value);
+    await pickDropdown(advWin, id, value);
+    await expect(advWin.locator(id)).toHaveAttribute('data-value', value);
   };
   for (const [id, value] of [['#advInv', 'support'], ['#advRec', 'good'], ['#advRoll', 'aggressive'], ['#advLoot', 'keep']]) await pick(id, value);
   expect(await advWin.locator('.wb').evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);

@@ -12,6 +12,7 @@ import { raidBlock, raidTally, type RaidLoot } from '../sim/raid.ts';
 import { eventName, hourText, nightOf, signCount } from '../sim/calendar.ts';
 import { nightEvent } from '../sim/bg/night.ts';
 import { startRaidFromUi, thisWeek } from './raid.ts';
+import { dropdown, onPick } from './dropdown.ts';
 import { professionsShort } from './profile.ts';
 import { recruitable, repText, type Run } from '../sim/run.ts';
 import { fmtT, ROLE_NOUN, thousands } from '../sim/text.ts';
@@ -75,7 +76,7 @@ export function renderPops(app: App): void {
   let h = '';
   if (v) {
     const m = v.mate;
-    h += `<div class="pop"><div class="h" style="font-size:15px">Invitation de groupe</div><div><b style="color:${classColor(g.content, m.cls)}">${esc(m.name)}</b>${m.rivalGuild ? ` ${esc(`<${m.rivalGuild}>`)}` : ''} (${esc(className(g.content, m.cls, m.gender))}, ${ROLE_NOUN[m.role]}) t’invite à faire « ${esc(v.quest)} ».</div><div style="font-size:12px;color:var(--muted)">Un ${ROLE_NOUN[m.role]} ${ROLE_BENEFIT[m.role]}. L’XP des monstres est partagée, celle des quêtes non.${m.rivalGuild ? ' Déjà en guilde : pas de recrutement.' : ''}</div><div class="bar" style="height:4px"><i id="zinvbar" style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div><div class="row" style="justify-content:center"><button class="btn red" id="zacc">Accepter</button><button class="btn" id="zdec">Refuser</button></div><label class="row" style="justify-content:center;font-size:12px;color:var(--muted)" for="zinv">Ensuite : <select class="sel" id="zinv">${INVITE_POLICIES.map((k) => `<option value="${k}">${INVITE_POLICY[k].n}</option>`).join('')}</select></label></div>`;
+    h += `<div class="pop"><div class="h" style="font-size:15px">Invitation de groupe</div><div><b style="color:${classColor(g.content, m.cls)}">${esc(m.name)}</b>${m.rivalGuild ? ` ${esc(`<${m.rivalGuild}>`)}` : ''} (${esc(className(g.content, m.cls, m.gender))}, ${ROLE_NOUN[m.role]}) t’invite à faire « ${esc(v.quest)} ».</div><div style="font-size:12px;color:var(--muted)">Un ${ROLE_NOUN[m.role]} ${ROLE_BENEFIT[m.role]}. L’XP des monstres est partagée, celle des quêtes non.${m.rivalGuild ? ' Déjà en guilde : pas de recrutement.' : ''}</div><div class="bar" style="height:4px"><i id="zinvbar" style="width:100%;background:#e8b84a;transition:width .1s linear"></i></div><div class="row" style="justify-content:center"><button class="btn red" id="zacc">Accepter</button><button class="btn" id="zdec">Refuser</button></div><label class="row" style="justify-content:center;font-size:12px;color:var(--muted)" for="zinv">Ensuite : ${dropdown({ id: 'zinv', value: g.settings.invitePolicy, ariaLabel: 'Ensuite', options: INVITE_POLICIES.map((k) => ({ value: k, label: INVITE_POLICY[k].n })) })}</label></div>`;
   }
   if (o) {
     const known = traitTags(g, o.known);
@@ -124,9 +125,7 @@ export function renderPops(app: App): void {
   if (v) {
     $('zacc').onclick = () => app.send({ type: 'acceptInvite' });
     $('zdec').onclick = () => app.send({ type: 'declineInvite' });
-    const sel = $<HTMLSelectElement>('zinv');
-    sel.value = g.settings.invitePolicy;
-    sel.onchange = () => app.send({ type: 'setInvitePolicy', policy: sel.value as InvitePolicy });
+    onPick($('zinv'), (v) => app.send({ type: 'setInvitePolicy', policy: v as InvitePolicy }));
     holdOver($('zinvbar').closest<HTMLElement>('.pop')!, () => app.game.mode === 'zone' && !!app.game.zone.invite);
     updateInviteBar(app);
   }

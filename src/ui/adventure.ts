@@ -5,6 +5,7 @@ import { ME, lootTrips, type LootTrip } from '../sim/player.ts';
 import { bestTier, carriedTier, isPotionKind, mealKinds, supplyKinds, tierItem, tiersOf } from '../sim/road.ts';
 import { clockStr } from '../sim/text.ts';
 import { INVITE_POLICIES, LOOT_POLICIES, RECRUIT_POLICIES, ROLL_POLICIES, SUPPLY_KINDS, type InvitePolicy, type Item, type LootPolicy, type RecruitPolicy, type RollPolicy, type SupplyKind } from '../sim/types.ts';
+import { dropdown as ddHTML, onPick, type DdOption } from './dropdown.ts';
 import { cap, cbx, esc, link, linkAttr, QC } from './kit.ts';
 import { autoBagBox, autoRepairBox, autoTrainBox, healText, holdsLine, innShopBox, keepTip, KIND_NAME, pauseText, potionText, stepper, supplyPic } from './town.ts';
 import type { AdvTab, App } from './types.ts';
@@ -54,9 +55,8 @@ export const RECRUIT_POLICY: Record<RecruitPolicy, { n: string; d: string }> = {
   all: { n: 'Tout le monde', d: 'Tous ceux que ta guilde (ou ta future guilde) peut prendre ; ils peuvent refuser.' },
 };
 
-/** A dropdown's options, the picked one selected. */
-const options = <K extends string>(keys: readonly K[], picked: K, name: (k: K) => string): string =>
-  keys.map((k) => `<option value="${k}"${k === picked ? ' selected' : ''}>${esc(name(k))}</option>`).join('');
+/** A dropdown's options as data (the picked one is the dropdown's value). */
+const options = <K extends string>(keys: readonly K[], name: (k: K) => string): DdOption[] => keys.map((k) => ({ value: k, label: name(k) }));
 
 /** A section: its header in the game's gold (and a short dimmed hint beside it, with its tooltip), then its rows. */
 const section = (title: string, body: string, hint = '', hintTip = ''): string =>
@@ -70,8 +70,8 @@ const box = (act: string, on: boolean, label: string, tip: string): string =>
   `<div class="dr" data-act="${act}" title="${esc(tip)}">${cbx(on)}<span>${label}</span></div>`;
 
 /** A dropdown beside its label (`inline`, as the Aventure window's loot rules have them) or under it, the picked one's line under both. */
-const dropdown = (id: string, label: string, opts: string, note: string, inline: boolean, noteCls = ''): string =>
-  `<label class="advl${inline ? ' in' : ''}" for="${id}"><span>${label}</span><select class="sel" id="${id}">${opts}</select></label><div class="snote advn${noteCls ? ` ${noteCls}` : ''}">${note}</div>`;
+const dropdown = (id: string, label: string, opts: DdOption[], value: string, note: string, inline: boolean, noteCls = ''): string =>
+  `<label class="advl${inline ? ' in' : ''}" for="${id}"><span>${label}</span>${ddHTML({ id, options: opts, value, ariaLabel: label.replace(/\s*:$/, '') })}</label><div class="snote advn${noteCls ? ` ${noteCls}` : ''}">${note}</div>`;
 
 /** « La route »: how far an outing goes (and what the gear holds), when to go home early, the trip when the zone gets too easy. */
 function roadSection(app: App): string {
@@ -111,14 +111,12 @@ function supplyRows(app: App, kinds: SupplyKind[]): string[] {
     const tiers = tiersOf(g.content, k).filter((x) => x.level <= p.level);
     // The pick, when it is a tier the hero reaches; else (0, a level the world lacks or one above theirs) the best.
     const pick = tiers.some((x) => x.level === p.supplyPick[k]) ? p.supplyPick[k] : 0;
-    const opts =
-      `<option value="0"${pick ? '' : ' selected'}>Toujours la meilleure (${esc(best.name)})</option>` +
-      tiers.map((x) => `<option value="${x.level}"${x.level === pick ? ' selected' : ''}>${esc(x.name)} (niveau ${x.level})</option>`).join('');
+    const opts: DdOption[] = [{ value: '0', label: `Toujours la meilleure (${best.name})` }, ...tiers.map((x) => ({ value: String(x.level), label: `${x.name} (niveau ${x.level})` }))];
     // The dropdown takes the column's whole width: « Toujours la meilleure (…) » reads whole.
     return (
       `<div class="advk"><span class="advki" data-rtip="${k}">${supplyIcon(app, k, 16)}</span>` +
       `<div class="rline advr" title="${esc(`${KIND_NAME[k]} : ${keepTip(g, k)}`)}">garder ${stepper('restock', p.restock[k], 0, S.max, 1, ` data-kind="${k}"`)} à l’auberge</div></div>` +
-      `<select class="sel advpick" id="advPick-${k}" data-kind="${k}" aria-label="${esc(`${KIND_NAME[k]} : ce que l’aubergiste te garde`)}" title="${esc(PICK_TIP)}">${opts}</select>` +
+      ddHTML({ id: `advPick-${k}`, options: opts, value: String(pick), cls: ' advpick', data: { kind: k }, ariaLabel: `${KIND_NAME[k]} : ce que l’aubergiste te garde`, title: PICK_TIP }) +
       `<div class="snote advn" title="${esc(isPotionKind(k) ? potionText(t, k) : `${cap(healText(k, t))} · ${pauseText(g, k, t)}`)}">${p.supplies[k]} × <span${linkAttr(tierItem(g.content, t))}>${esc(t.name)}</span></div>`
     );
   });
@@ -164,8 +162,8 @@ function meetSection(app: App): string {
   const s = app.game.settings;
   return section(
     'Les rencontres',
-    dropdown('advInv', 'Invitations sur la route :', options(INVITE_POLICIES, s.invitePolicy, (k) => INVITE_POLICY[k].n), INVITE_POLICY[s.invitePolicy].d, false) +
-      dropdown('advRec', 'Recrutement :', options(RECRUIT_POLICIES, s.recruitPolicy, (k) => RECRUIT_POLICY[k].n), RECRUIT_POLICY[s.recruitPolicy].d, true),
+    dropdown('advInv', 'Invitations sur la route :', options(INVITE_POLICIES, (k) => INVITE_POLICY[k].n), s.invitePolicy, INVITE_POLICY[s.invitePolicy].d, false) +
+      dropdown('advRec', 'Recrutement :', options(RECRUIT_POLICIES, (k) => RECRUIT_POLICY[k].n), s.recruitPolicy, RECRUIT_POLICY[s.recruitPolicy].d, true),
   );
 }
 
@@ -189,8 +187,8 @@ function lootSection(app: App): string {
   const s = app.game.settings;
   return section(
     'Le butin',
-    dropdown('advRoll', 'Jets automatiques :', options(ROLL_POLICIES, s.rollPolicy, (k) => ROLL_POLICY[k].n), ROLL_POLICY[s.rollPolicy].d, true, s.rollPolicy === 'aggressive' ? 'advbad' : '') +
-      dropdown('advLoot', 'Ramassage :', options(LOOT_POLICIES, s.lootPolicy, (k) => LOOT_POLICY[k].n), LOOT_POLICY[s.lootPolicy].d, true),
+    dropdown('advRoll', 'Jets automatiques :', options(ROLL_POLICIES, (k) => ROLL_POLICY[k].n), s.rollPolicy, ROLL_POLICY[s.rollPolicy].d, true, s.rollPolicy === 'aggressive' ? 'advbad' : '') +
+      dropdown('advLoot', 'Ramassage :', options(LOOT_POLICIES, (k) => LOOT_POLICY[k].n), s.lootPolicy, LOOT_POLICY[s.lootPolicy].d, true),
   );
 }
 
@@ -238,12 +236,10 @@ export function lootHistory(app: App): string {
 /** The window's dropdowns: each sends its command, then the window is drawn again (its lines follow the pick). */
 export function bindAdventure(app: App, el: HTMLElement, rerender: () => void): void {
   const on = (id: string, send: (value: string) => void) => {
-    const s = el.querySelector<HTMLSelectElement>(`#${id}`);
-    if (!s) return;
-    s.onchange = () => {
-      send(s.value);
+    onPick(el.querySelector<HTMLElement>(`#${id}`), (v) => {
+      send(v);
       rerender();
-    };
+    });
   };
   on('advInv', (v) => {
     if (INVITE_POLICIES.includes(v as InvitePolicy)) app.send({ type: 'setInvitePolicy', policy: v as InvitePolicy });
