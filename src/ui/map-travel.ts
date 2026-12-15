@@ -12,7 +12,7 @@ import type { Game } from '../sim/game.ts';
  */
 
 /** The zone a trip is headed for (asked, or under way), until the flight lands there: then the hero is there. */
-const roadOf = (app: App): string | undefined => {
+export const roadOf = (app: App): string | undefined => {
   const z = app.game.zone;
   return z.travel && z.travel.to !== app.game.player.zone ? z.travel.to : undefined;
 };

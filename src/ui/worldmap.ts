@@ -16,7 +16,7 @@ import { closeButton, columnTabs, rowGlow, scrollWell, type Columns } from './fr
 import { $, at, cap, cbx, CON_COLOR, conLevel, esc, imPx, FACTION_COLOR, FRAME_K, gsColor, imWhole, repBar, standingText } from './kit.ts';
 import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
-import { panelAction, tripLine } from './map-travel.ts';
+import { panelAction, roadOf, tripLine } from './map-travel.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -75,12 +75,6 @@ function gsCell(app: App, z: ZoneDef): string {
 }
 
 const selected = (app: App): ZoneDef => zoneById(app.game.content, app.ui.mapSel ?? '') ?? app.game.zoneDef();
-
-/** The zone a trip is headed for (asked, or under way), until the flight lands there: then the hero is there. */
-const roadOf = (app: App): string | undefined => {
-  const z = app.game.zone;
-  return z.travel && z.travel.to !== app.game.player.zone ? z.travel.to : undefined;
-};
 
 /** A zone's faction rank for the hero, in its color (« Honoré »), or « — » for a zone without a faction: the list's column. */
 function repCell(app: App, z: ZoneDef): string {
@@ -182,7 +176,7 @@ export const AUTO_TRAVEL_TIP = 'Tu pars de toi-même, entre deux étapes, pour l
 const autoTravelBox = (app: App): string =>
   `<div class="dr mzauto" data-act="autoTravel" title="${AUTO_TRAVEL_TIP}">${cbx(app.game.settings.autoTravel)}<span>Voyager automatiquement vers la meilleure zone</span></div>`;
 
-/** The picked zone: its level and difficulty, quests, monsters, the travel button, and the auto-travel option. */
+/** The picked zone: its level and difficulty, quests, monsters, the trip (a click on a learned flight master's icon on the map; « Y aller » or « Rester ici » as a button only where no master can do it), and the auto-travel option. */
 function zoneDetail(app: App): string {
   const g = app.game;
   const L = g.player.level;
