@@ -15,12 +15,19 @@ const OTHERS = ['#party', '#chat', '#buffs', '#tracker', '.mini', '#bbar'];
 type Box = [string, number, number, number, number];
 const hit = (a: Box, b: Box) => a[1] < b[1] + b[3] && b[1] < a[1] + a[3] && a[2] < b[2] + b[4] && b[2] < a[2] + a[4];
 
+/** True when every element of the selector is `visibility:hidden` (the HUD pieces the map's cover hides, #424: they take no space on screen). */
+const covered = (page: Page, sel: string) =>
+  page.evaluate((s) => { const es = [...document.querySelectorAll(s)]; return es.length > 0 && es.every((e) => getComputedStyle(e).visibility === 'hidden'); }, sel);
+const visibilities = (page: Page) =>
+  page.evaluate(() => ['.mini', '#tracker', '#chatbox'].map((s) => getComputedStyle(document.querySelector(s)!).visibility));
+
 /** A window's boxes that overlap none of the others', as the screen's own pixels; `what` names the failures. */
 async function clear(page: Page, sel: string, others: string[]): Promise<string[]> {
   const mine = await screenBoxes(page, sel);
   const out: string[] = [];
   for (const o of others) for (const b of await screenBoxes(page, o)) {
     if (!b[3] || !b[4]) continue;
+    if (await covered(page, o)) continue;
     for (const m of mine) if (hit(m, b)) out.push(`${sel} over ${o}`);
   }
   return out;
@@ -109,6 +116,11 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   await expect(page.locator('#bgScore .bgsl')).toHaveCount(3);
   await expect(map.locator('.bmbase')).toHaveCount(5);
   await shoot(page, '3-prep', () => mapFits(page, true));
+  // The map is 580×420, and while it is open the minimap, the tracker and the chat give way (#424).
+  const [arathi] = await screenBoxes(page, '#wBg .bmbox');
+  expect(arathi[3]).toBeCloseTo(580, 0);
+  expect(arathi[4]).toBeCloseTo(420, 0);
+  expect(await visibilities(page)).toEqual(['hidden', 'hidden', 'hidden']);
 
   // A click on a base: the gold ring, the dashed line, « Ordre : attaquer … ».
   await map.locator('.bmbase', { hasText: 'Gold Mine' }).locator('.bmname').click();
@@ -155,6 +167,14 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
     expect(await clear(page, '#wBg', ['#target', '#party', '#buffs'])).toEqual([]);
   });
 
+  // Closed by its ×, the map gives the pieces back; M opens it again and they are hidden again.
+  await map.locator('[data-bgmap-close]').click();
+  await expect(map).toBeHidden();
+  expect(await visibilities(page)).toEqual(['visible', 'visible', 'visible']);
+  await page.keyboard.press('m');
+  await expect(map).toBeVisible();
+  expect(await visibilities(page)).toEqual(['hidden', 'hidden', 'hidden']);
+
   // The order cancelled; the scores during the match, then closed.
   await map.locator('[data-bgmap-cancel]').click();
   await expect(map.locator('.bml1')).not.toContainText('Ordre');
@@ -178,6 +198,9 @@ test('a battleground: the tab, the queue, the proposal, the map and its order, a
   expect(await board.locator('.bsrow:not(.bshd)').count()).toBeGreaterThan(10);
   expect(await board.locator('.bsrow.me').count()).toBe(1);
   await expect(page.locator('#bgScore')).toBeHidden();
+  // The match's end closed the map: the pieces it hid are back.
+  await expect(map).toBeHidden();
+  expect(await visibilities(page)).toEqual(['visible', 'visible', 'visible']);
   await expect(page.locator('#loc')).not.toHaveText('Arathi Basin');
   // (a modal veil: it lies over the HUD on purpose, and inside the screen.)
   await shoot(page, '7-board', async () => {
@@ -444,6 +467,8 @@ test('Alterac Valley at level 60: the tall window in the preparation, a tower bu
   await setSpeed(page, 0);
   await expect(map).toHaveClass(/\bav\b/);
   await expect(map.locator('.bmbox')).toHaveCSS('height', '440px');
+  // Alterac Valley's window covers nothing: the chat stays.
+  expect(await visibilities(page)).toEqual(['visible', 'visible', 'visible']);
   await expect(map.locator('.avrow').first()).toBeVisible();
 
   // Over neither the action bar nor the chat, at both widths; the strip stays whole.
