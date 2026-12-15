@@ -222,6 +222,8 @@ Part of the design docs (docs/design.md).
 - Dropdowns are the client's UIDropDownMenu, never the browser's `<select>` (the owner, 2026-12-15, #418: « Dropdown UI component need to be stylized as proper WoW UI, not regular web components »); the workshop keeps its own.
   An open list stays open while its box's id, options and value hold, and closes without a pick otherwise (the Game Designer, autopilot, #418, replacing « a re-render closes it »); a list over 10 rows scrolls in a 10-row window.
   Why: windows re-render all the time, and a list that closed under the mouse would be a bug.
+- The Warsong Gulch and Arathi Basin map window is 580×420 with its marks 1.5×, and while it is open the minimap, outing bar, tracker, meter, queue pill and chat are hidden, as the world map does; Alterac Valley's strip and window stay as they are.
+  Why: spike 2 measured that 600×434 (the world map's size) fits in no layout and 592×429 leaves 1-2 px above the action bar; 580×420 keeps about 9 px. The chat stays hidden until the map is closed (one CSS line to undo). 15 Dec 2026 (issue #424, Game Designer, autopilot).
 
 ## Rejected
 
