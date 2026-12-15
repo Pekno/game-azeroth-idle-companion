@@ -146,7 +146,7 @@ export function heroPlace(g: Game): HeroPlace | null {
 }
 
 /** What a mark is: a landmark of the zone or a place of the log's quests. */
-export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'incomplete' | 'objective';
+export type MarkKind = 'inn' | 'flight' | 'vendor' | 'graveyard' | 'giver' | 'ender' | 'incomplete' | 'objective' | 'dock';
 
 export interface MapMark {
   kind: MarkKind;
@@ -168,9 +168,10 @@ export const MARK_NAME: Record<MarkKind, string> = {
   ender: 'Quête à rendre',
   incomplete: 'Quête en cours',
   objective: 'Objectif',
+  dock: 'Quai',
 };
 
-const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', incomplete: 'questIncomplete', objective: null };
+const KIND_IC: Record<MarkKind, string | null> = { inn: 'townInn', flight: 'townFlight', vendor: 'roadMeal', graveyard: null, giver: 'questAvailable', ender: 'questComplete', incomplete: 'questIncomplete', objective: null, dock: null };
 
 /** The icon of an objective's line, by the kind of goal (the same pictures as the tracker's and the log's). */
 const GOAL_IC: Record<QuestGoalKind, string> = {
