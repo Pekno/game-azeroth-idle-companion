@@ -178,3 +178,40 @@ for (const w of [1152, 1512]) {
     expect(errors).toEqual([]);
   });
 }
+
+// The zone change's walk to a flight master the hero has not discovered (issue #415): the path is drawn on the minimap and the zoomed map, ending on the gray taxi icon.
+for (const w of [1152, 1512]) {
+  test(`the walk to an undiscovered flight master is drawn on both maps at ${w} wide`, async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.setViewportSize({ width: w, height: 648 });
+    await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Voyageur', race: 'humain', gender: 'm', cls: 'Voleur', level: 12, zone: 'zone:12', spells: null }) });
+    await inZone(page);
+    await page.evaluate(() => {
+      const g = (window as any).__ga.game;
+      g.player.taxi = [];
+      g.player.gold = 100_000;
+      g.dispatch({ type: 'travel', zoneId: 'zone:40' });
+    });
+    await page.evaluate(() => (window as any).__ga.setSpeed(4));
+    // Until the walk to the master is under way: the map (opened again, in the page, if the trip shut it) holds the gray taxi icon at the end of the path.
+    await page.waitForFunction(() => {
+      const ga = (window as any).__ga;
+      if (!document.querySelector('#wmmk .wmhero')?.getBoundingClientRect().width) {
+        ga.toggleWin('wMap');
+        (document.querySelector('[data-zone="zone:12"]') as HTMLElement | null)?.click();
+      }
+      return document.querySelector('#wmmk .wmdest:not([hidden])')?.getAttribute('data-ic') === 'taxiUnknown';
+    }, null, { timeout: 120_000, polling: 30 });
+    await page.evaluate(() => (window as any).__ga.setSpeed(0));
+    await page.waitForTimeout(400);
+    await expect(page.locator('#wmleg')).toContainText('En route vers le maître de vol');
+    await expect(page.locator('#wmmk .wmdest')).toBeVisible();
+    await expect(page.locator('#wmmk .wmdest')).toHaveAttribute('data-ic', 'taxiUnknown');
+    expect(await page.locator('#wmmk .wml.land').getAttribute('d')).toMatch(/^M[\d. ]+L/);
+    await page.screenshot({ path: `${SHOTS}/walk-flightmaster-map-${w}.png` });
+    await page.evaluate(() => (window as any).__ga.toggleWin('wMap'));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/walk-flightmaster-${w}.png` });
+    expect(errors).toEqual([]);
+  });
+}

@@ -195,7 +195,10 @@ export function renderMapLive(app: App): void {
     mark.hidden = true;
     return;
   }
-  const [du, dv] = placeOn(ex.box, dest.at);
+  // The destination is pinned inside the picture: one in the next zone sits on its edge.
+  const [ru, rv] = placeOn(ex.box, dest.at);
+  const du = Math.min(1, Math.max(0, ru));
+  const dv = Math.min(1, Math.max(0, rv));
   // The path still to walk, a stretch of each kind in its own stroke; the walked part is not drawn (the arrow is where it is). No path: the line to the destination.
   const pts = place.ahead ? place.ahead.pts : [place.at, dest.at];
   const kinds: SegKind[] = place.ahead ? place.ahead.kinds : ['land'];
@@ -227,7 +230,7 @@ export function renderMapLive(app: App): void {
 
 /** One legend line: the client's icon (or none) and its words. */
 const row = (ic: string | null, text: string, color?: string): string =>
-  `<div class="mzl2"${color ? ` style="color:${color}"` : ''}><span class="mzic">${ic ? icon(ic, 12) : ''}</span><span>${esc(text)}</span></div>`;
+  `<div class="mzl2"${color ? ` style="color:${color}"` : ''}><span class="mzic">${ic ? icon(ic, ic.startsWith('taxi') ? 16 : 12) : ''}</span><span>${esc(text)}</span></div>`;
 
 /** The nearest mark of a kind to the hero, with its distance: « Auberge 141 m ». */
 function nearest(marks: readonly MapMark[], kind: MarkKind, from: readonly number[]): string | null {
@@ -269,7 +272,9 @@ export function legendHTML(app: App): string {
   const dest = destination(g);
   const lines: string[] = [];
   // (The walk's line without the stretch under way: it would be cut at the panel's edge; the next line says it.)
-  lines.push(row(dest?.ic ?? null, dest ? walkLine({ ...dest.walk, seg: undefined }) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim));
+  const first = row(dest?.ic ?? null, dest ? walkLine({ ...dest.walk, seg: undefined }) : 'Tu ne marches pas : combat, repos ou pause.', dest ? TONE.gold : TONE.dim);
+  // A zone change's walk has the longest words and the biggest numbers: its line wraps rather than ending in « … ».
+  lines.push(dest?.walk.goal ? first.replace('class="mzl2"', 'class="mzl2 mzwrap"') : first);
   // What the path is made of when it is not plain land, and what the hero is on now: a swim, a lift (the line's blue dots and long dashes on the map). It may take two lines.
   const note = dest ? [place.seg === 'water' ? 'À la nage' : place.seg === 'ride' ? (place.boat ? (place.boat.boarding ? `En attente du bateau pour ${place.boat.dock}` : `En bateau vers ${place.boat.dock}`) : 'Dans l’ascenseur') : '', pathNote(place.ahead)].filter(Boolean).join(' · ') : '';
   if (note) lines.push(row(null, note, TONE.gold).replace('class="mzl2"', 'class="mzl2 mzwrap"'));
