@@ -960,8 +960,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   document.addEventListener('keydown', (e) => {
     if (busy) return;
     const tag = (e.target as Element | null)?.tagName;
-    // Typing in a field, or picking in a dropdown by its letters, isn't a shortcut (Escape still closes everything).
-    if (tag === 'INPUT' || (tag === 'SELECT' && e.key !== 'Escape')) return;
+    // Typing in a field isn't a shortcut.
+    if (tag === 'INPUT') return;
     // The Game Menu is modal: Escape closes it, nothing else answers meanwhile.
     if (gameMenuOpen()) {
       if (e.key === 'Escape') closeGameMenu();

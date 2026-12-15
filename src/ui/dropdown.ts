@@ -7,7 +7,7 @@ import { hideTip } from './tooltip.ts';
 import type { App } from './types.ts';
 
 /*
- * The game's dropdown (issue #418): the client's UIDropDownMenu in place of the browser's <select>. The closed box is a button
+ * The game's dropdown (issue #418): the client's UIDropDownMenu in place of the browser's native select. The closed box is a button
  * (`dropdown(spec)`), its list one `#ddList` outside the windows (as `#unitMenu`), so a window's re-render does not touch it: each
  * frame `syncDropdown()` checks the open list against its box (same id, same options, same value: it stays and follows the box;
  * otherwise it closes without picking). A pick calls what `onPick` set on the box.
