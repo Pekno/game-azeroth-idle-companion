@@ -1,4 +1,5 @@
-import { art, artTinted, im, uiIcon, uiIconSide, type Art } from '../assets/index.ts';
+import { art, artTinted, im, uiIcon, uiIconSide, uiTwinCanvas, type Art } from '../assets/index.ts';
+import { ARROW_TEXTURE_PX, MINIMAP_RATIO, minimapArrowState } from '../render/minimap.ts';
 import { foeNameAt, foeSpecAt } from '../render/run-foes.ts';
 import { shownEnemy } from '../render/zone-scene.ts';
 import { frameForm, mateSpec } from '../render/actor.ts';
@@ -146,14 +147,36 @@ export function initMinimapRing(): void {
   const k = mm.clientHeight / RING_HOLE.d; // screen pixels a texel
   const side = RING_HOLE.rect * k;
   img.src = ring.url;
-  const place = (): void => {
+  const placeRing = (): void => {
     const cx = mm.offsetLeft + mm.offsetWidth / 2;
     const cy = mm.offsetTop + mm.offsetHeight / 2;
     img.style.cssText = `width:${side}px;height:${side}px;left:${cx - RING_HOLE.cx * k}px;top:${cy - RING_HOLE.cy * k}px`;
   };
+  const mma = $<HTMLImageElement>('mma');
+  const pic = uiTwinCanvas('minimapArrow');
+  mma.src = pic.toDataURL();
+  // The client's arrow at its own proportion on our 112-px minimap (render/minimap.ts MINIMAP_RATIO), turned by CSS.
+  const aw = ARROW_TEXTURE_PX * MINIMAP_RATIO;
+  mma.style.width = `${aw}px`;
+  mma.style.height = `${(aw * pic.height) / pic.width}px`;
+  const place = (): void => {
+    placeRing();
+    mma.style.left = `${mm.offsetLeft + mm.offsetWidth / 2}px`;
+    mma.style.top = `${mm.offsetTop + mm.offsetHeight / 2}px`;
+  };
   place();
   // the zone's name above the canvas changes height as its text comes in: the canvas moves, the ring follows
   new ResizeObserver(place).observe($('loc'));
+}
+
+/** The arrow over the minimap, turned the way the last frame drew it (a CSS rotation of the native picture: one resampling, at the screen's resolution). */
+export function syncMinimapArrow(): void {
+  const a = minimapArrowState();
+  const el = $<HTMLImageElement>('mma');
+  el.hidden = !a.on;
+  if (!a.on) return;
+  el.style.transform = `translate(-50%,-50%) rotate(${a.facing}rad)`;
+  el.classList.toggle('ghost', a.ghost);
 }
 
 /** Today's event, if any, on the plate: the class `ev` (a « • » before the hour, not colour alone) and its line in the tooltip. */

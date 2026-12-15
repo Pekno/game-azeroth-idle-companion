@@ -40,7 +40,7 @@ import { initBuffs, renderBuffs } from './buffs.ts';
 import { renderCombo } from './combo.ts';
 import { initSpellTips } from './spell-tip.ts';
 import { initTalentTips } from './talents.ts';
-import { initClock, initClockClick, initMinimapRing, initDurability, initPetTip, initUnitFrame, initUnitTip, renderClock, renderHUD, renderParty, renderPet, renderTarget, renderTracker, unitBars } from './hud.ts';
+import { initClock, initClockClick, initMinimapRing, initDurability, initPetTip, initUnitFrame, initUnitTip, renderClock, renderHUD, renderParty, renderPet, renderTarget, renderTracker, syncMinimapArrow, unitBars } from './hud.ts';
 import { $, esc } from './kit.ts';
 import { bindLoot, hideLoot, renderLoot, updateLootBar } from './loot-window.ts';
 import { ROTATION_SLOTS } from '../sim/bar.ts';
@@ -833,6 +833,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     stanceFrame(app);
     dungeonView(now);
     drawMinimap(mm, game, view.fog);
+    syncMinimapArrow();
     syncRolls(app);
     teleportView(rdt);
     // A match's party column follows the seats of the hero's fight: drawn again whenever its scene (its key) is another one.
@@ -1061,6 +1062,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   renderTracker(app);
   renderRestCount(app);
   drawMinimap(mm, game, null);
+  syncMinimapArrow();
   renderClock(app);
   const who = `${p.name}, ${game.hero.clsName.toLowerCase()} ${game.hero.raceName.toLowerCase()}`;
   if (fresh) {
