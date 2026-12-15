@@ -62,6 +62,60 @@ export function zoneFlights(app: App, zd: ZoneDef): (MapMark & { known: boolean;
     });
 }
 
+/** The UI icon ids of the docks' marks (the client's ship and zeppelin icons, which the local step of #416 adds to `client.json`). */
+export const DOCK_IC = { ship: 'dockShip', zeppelin: 'dockZeppelin' } as const;
+/** The dock marks are off until the icons are in `client.json`: the local step of #416 (`client:pixelize`, `assets:push`) sets this to true. A missing picture throws. */
+export const DOCK_MARKS = false;
+/** Docks closer than this share of the picture's size are one mark. */
+const DOCK_MERGE = 0.03;
+
+/** A ride's time: « 1 min 32 s », or « 45 s » under a minute. */
+export function rideText(ms: number): string {
+  const s = Math.round(ms / 1000);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
+/**
+ * The boats' and zeppelins' docks of a zone's picture, the hero's side's (issue #416): docks of one name, or under `DOCK_MERGE` of the picture apart, are one mark whose lines
+ * are each crossing and its ride time. Read-only: nothing travels from a dock.
+ */
+export function zoneDocks(app: App, zd: ZoneDef): (MapMark & { ic: string; dests: string[]; ship: boolean })[] {
+  const g = app.game;
+  const ex = zd.extent;
+  if (!ex) return [];
+  const side = sideOf(g);
+  const docks: { name: string; at: [number, number]; uv: [number, number]; dest: string; kind: 'ship' | 'zeppelin'; ms: number }[] = [];
+  for (const t of g.content.transports ?? []) {
+    if (t.side && t.side !== side) continue;
+    for (const i of [0, 1] as const) {
+      const d = t.docks[i];
+      if (d.map !== ex.map) continue;
+      const [u, v] = placeOn(ex.box, d.at);
+      if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+      docks.push({ name: d.name, at: [d.at[0], d.at[1]], uv: [u, v], dest: t.docks[1 - i].name, kind: t.kind, ms: t.rideMs[i] });
+    }
+  }
+  const groups: (typeof docks)[] = [];
+  for (const d of docks) {
+    const into = groups.find((grp) => grp.some((o) => o.name === d.name || Math.hypot(o.uv[0] - d.uv[0], o.uv[1] - d.uv[1]) < DOCK_MERGE));
+    if (into) into.push(d);
+    else groups.push([d]);
+  }
+  return groups.map((grp) => {
+    const ship = grp.some((d) => d.kind === 'ship');
+    const sorted = [...grp].sort((a, b) => (a.dest < b.dest ? -1 : a.dest > b.dest ? 1 : 0));
+    return {
+      kind: 'dock' as const,
+      ic: ship ? DOCK_IC.ship : DOCK_IC.zeppelin,
+      at: grp[0].at,
+      title: grp[0].name,
+      lines: sorted.map((d) => `${d.kind === 'ship' ? 'Bateau' : 'Zeppelin'} vers ${d.dest} · ${rideText(d.ms)}`),
+      dests: sorted.map((d) => d.dest),
+      ship,
+    };
+  });
+}
+
 /** The marks the layer draws over a zone's picture: the hero's own zone, its landmarks and quests (the flight masters are the nodes', known or not); any other zone, its flight masters alone. */
 function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
   const g = app.game;
@@ -70,7 +124,7 @@ function layerMarks(app: App, zd: ZoneDef): LayerMark[] {
 }
 
 /** Each kind's height on the picture (screen pixels). */
-const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14 };
+const MARK_PX: Record<MarkKind, number> = { inn: 14, flight: 16, vendor: 12, graveyard: 0, giver: 18, ender: 18, incomplete: 18, objective: 14, dock: 16 };
 /** The destination's icon, a little bigger than the marks it may sit on. */
 const DEST_PX = 18;
 
