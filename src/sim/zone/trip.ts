@@ -80,6 +80,9 @@ export function travelRoute(g: Game): TravelRoute | null {
   return route;
 }
 
+/** The trip takes a flyer: its route has a flight leg, or it has no route (the flat flight). A route of walks and boats takes none: the Town's two legs are then walked, not flown. */
+export const flies = (g: Game): boolean => { const r = travelRoute(g); return !r || r.legs.some((l) => l.kind === 'fly'); };
+
 /** The time the flight leg takes: the route's, else the flat flight (`zone.travelMs`, on the mount). */
 const flyMsOf = (g: Game): number => travelRoute(g)?.ms ?? travelMsOf(g);
 

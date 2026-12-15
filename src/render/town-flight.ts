@@ -38,6 +38,8 @@ const WALK = [0.12, 0.5] as const;
 const VISIT = 0.5;
 const BOARD = [0.6, 0.64] as const;
 const LIFT = [0.66, 0.96] as const;
+/** A departure on foot (no flight in the route): the walk east, out of the street. */
+const OFF = [0.12, 0.92] as const;
 /** The arrival's: the glide in, down off the flyers and the step, the walk to the inn's door (until SHOP_AT). */
 const GLIDE = [0.04, 0.3] as const;
 const DOWN = 0.36;
@@ -90,7 +92,7 @@ type Member = Walker | Rider;
  * The departure (`town`) or the arrival (`land`) at `p` of the leg, `order` the party as the zone scene lines it up.
  * Fills `v.plates` while the names show (the visit to the flight master, the arrival's window), and writes `v.town`.
  */
-export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now: number, p: number, v: TownStage, leg: 'town' | 'land', yard: Yard): void {
+export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now: number, p: number, v: TownStage, leg: 'town' | 'land', yard: Yard, flown = true): void {
   v.fx.begin(now, 'flight');
   // The training dummy's fight plays on the arrival's street while the Town window is open (the yard steps the effects with it).
   const fight = leg === 'land' && yard.fighting(game, v.townTab);
@@ -124,13 +126,18 @@ export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now
 
   if (leg === 'town') {
     // The view follows the walk to the perch; the names show while the hero talks to the flight master.
-    ox = Math.round(L.ox + (OX_END - L.ox) * smooth(span(p, WALK)));
-    named = p >= VISIT && p < BOARD[0];
-    picked = 'flight';
-    away = p >= BOARD[1];
+    // A route with no flight (#417) is left on foot: the group walks the street east and out of it, no flight master, no flyer.
+    ox = Math.round(L.ox + (OX_END - L.ox) * smooth(span(p, flown ? WALK : OFF)));
+    named = flown && p >= VISIT && p < BOARD[0];
+    picked = flown ? 'flight' : null;
+    away = flown && p >= BOARD[1];
     party.forEach((m, k) => {
       if (p < 0.16) arrivals.push([m, landX(L, k), feetOf(k)]);
-      if (p < BOARD[0]) {
+      if (!flown) {
+        const q = span(p, OFF);
+        const x = landX(L, k) + (L.width + 40 - landX(L, k)) * q;
+        members.push(q > 0 && q < 1 ? walker(m, x, feetOf(k), 'walk', legs(m, x - landX(L, k), k, TOWN_STRIDE)) : walker(m, x, feetOf(k)));
+      } else if (p < BOARD[0]) {
         const q = span(p, WALK);
         const x = landX(L, k) + (spotOf(L, k) - landX(L, k)) * q;
         members.push(q > 0 && q < 1 ? walker(m, x, feetOf(k), 'walk', legs(m, x - landX(L, k), k, TOWN_STRIDE)) : walker(m, x, feetOf(k)));
@@ -168,16 +175,23 @@ export function drawFlightTown(g: Ctx2D, game: Game, order: readonly Mate[], now
     ox = Math.round(clamp(tab || p <= SHOP_AT ? T.ox : T.ox + (L.ox - T.ox) * smooth(going), OX_MIN, OX_END));
     named = !!tab;
     picked = tab;
-    away = p < GLIDE[1];
+    away = flown && p < GLIDE[1];
     party.forEach((m, k) => {
-      if (p < GLIDE[0]) return;
-      if (p < GLIDE[1]) {
+      if (!flown && p < DOWN) {
+        // The route came on foot (#417): in from the street's east end, walking west to where the flight master stands, no flyer.
+        const q = span(p, [0, DOWN]);
+        const x = L.width + 40 + (spotOf(L, k) - L.width - 40) * q;
+        members.push(q < 1 ? walker(m, x, feetOf(k), 'walk', legs(m, L.width + 40 - x, k, TOWN_STRIDE), true) : walker(m, x, feetOf(k), 'idle', 0, true));
+        return;
+      }
+      if (p < GLIDE[0] && flown) return;
+      if (p < GLIDE[1] && flown) {
         // Gliding in from the west, down to the perch, the shadow on the ground darker as they come.
         const q = span(p, GLIDE);
         const x = perchOf(L, k) - glideDx() * (1 - q) * (1 - q);
         const over = x >= L.perch.x0 && x <= L.perch.x1;
         members.push(rider(m, x, L.perch.top - GLIDE_DY * (1 - smooth(q)), 'move', flap(now, k, beat(specOf(game, m), 'move')), { x, y: over ? L.perch.top : FEET + 2, k: 0.3 + 0.7 * q }));
-      } else if (p < DOWN) {
+      } else if (p < DOWN && flown) {
         // Off the flyer and down the step to the street.
         const q = span(p, [GLIDE[1], DOWN]);
         const x = perchOf(L, k) + (spotOf(L, k) - perchOf(L, k)) * q;

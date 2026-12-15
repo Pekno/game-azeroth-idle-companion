@@ -203,7 +203,7 @@ export function routeFrom(g: Game, from: Stop, goals: readonly Stop[], startMs: 
       legs.push({ kind: 'ride', ms: t.rideMs[de], from: a.name, to: b.name, by: t.kind, transport: t.id });
     } else if (e.ms > 0) {
       const learn = passed(g, a.place, b.place);
-      legs.push({ kind: 'walk', ms: e.ms, from: a.name, to: b.name, yd: Math.round(e.yd), ...(learn.length ? { learn } : {}) });
+      legs.push({ kind: 'walk', ms: e.ms, from: a.name, to: b.name, yd: Math.round(e.yd), fromAt: [a.place.at[0], a.place.at[1]], toAt: [b.place.at[0], b.place.at[1]], ...(learn.length ? { learn } : {}) });
     }
   }
   return { ms: ms[end], fare: fare[end], legs, goal: end - goalAt };
