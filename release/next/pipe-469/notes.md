@@ -10,9 +10,9 @@ Closes #469
 - Narrow rule, option B (the owner, #469): another race's starting zone is not a candidate while a hero's own has quests for him.
 
 ## Open
-- The climb's `zones` rate-model brackets jumped in the earlier measure; re-measured below.
+- The climb's `zones` rate-model brackets jump (not the simulated pace); the zone behind it is not traced.
 
 ## Measured
-The climb, this branch (`1fa2bb0`) against its base (`e9b26e9`), 8 seeds each, on the pipeline's runners:
-- The simulated climb did not move beyond the seeds' noise: `climb.simH` 277.7 h (sd 14.7) → 284.8 h (sd 13.3); the 1→60 pace is the same.
-- Four derived numbers moved: `climb.bracket.11-20.zones` (112 → 2,116 min/level), `climb.bracket.31-40.zones` (8,548 → 29,813), `climb.zonesH` (2,715 → 6,593 h) and `climb.mount.gain`. The `zones` ones are the zones' rate model, a single value with no seed spread (no `sd`, no `n`), and the 21-30 bracket beside them is identical, so they read as a jump of that model (a zone whose rate this change's `planWork` pricing tips over), not of the played climb. I did not trace which zone; the sim number above is the one that says whether a hero levels slower.
+The climb, this branch with the rule (`806634f`) against its base (`e9b26e9`), on the pipeline's runners, 5 metrics moved beyond the noise:
+- The simulated climb: `climb.halfwayLevel.sim` 43.9 → 42.6 (-2.9 %); `climb.simH` did not move beyond the noise, so the 1→60 pace is the same.
+- The zones' rate model (a single value, no seed spread) moved as in the earlier measure: `climb.bracket.11-20.zones` 112 → 2,116 min/level, `climb.bracket.31-40.zones` 8,548 → 29,813, `climb.zonesH` 2,715 → 6,593 h, `climb.mount.gain` -0.07 → -0.05. I did not trace which zone tips; they read as a jump of that model, not of the played climb.
