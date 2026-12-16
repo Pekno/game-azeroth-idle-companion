@@ -4,7 +4,7 @@ import { encodeRuns, initZoneAreas, parseZoneAreas, zoneAt, zoneIn, type ZoneAre
 import { BAND_PX, FADE_MS, HOLD_MS, heroWorld, JUMP_YD, newSceneZone, SNAP_MS, stepSceneZone, underHero, type WorldPlace } from '../../src/render/scene-zone.ts';
 import { W } from '../../src/render/stage.ts';
 import { Game } from '../../src/sim/game.ts';
-import { landed, routeNow } from '../../src/sim/zone.ts';
+import { flightMarksOf, landed, routeNow, travelRoute } from '../../src/sim/zone.ts';
 import { CONTENT, trainedSave } from './helpers/content.ts';
 
 /* Issue #475: the road draws the zone under the hero's place in the world, and blends into the next at a border. */
@@ -131,5 +131,24 @@ describe('the hero’s place in the world (heroWorld)', () => {
     }
     expect(zones[0]).toBe('zone:405');
     expect(zones[zones.length - 1]).toBe('zone:215');
+  });
+
+  it('rides the zeppelins from Durotar to Tirisfal: over the sea the departure’s zone, then the arrival’s; over land the zones flown over', () => {
+    const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'orc', cls: 'Voleur' }), zone: 'zone:14', gold: 100_000 } as never });
+    g.settings.invitePolicy = 'none';
+    expect(g.dispatch({ type: 'travel', zoneId: 'zone:85' })).toBe(true);
+    for (let i = 0; i < 20_000 && !(g.zone.phase === 'travel' && g.zone.travel?.route); i++) g.step();
+    const legs = travelRoute(g)!.legs;
+    const rides = legs.map((_, i) => i).filter((i) => legs[i].kind === 'ride' && legs[i].by === 'zeppelin');
+    expect(rides.length).toBeGreaterThan(0);
+    const at = (k: number, p: number): string | null => {
+      g.zone.t = flightMarksOf(g).fly + legs.slice(0, k).reduce((n, l) => n + l.ms, 0) + legs[k].ms * p;
+      expect(routeNow(g)?.leg.kind).toBe('ride');
+      return underHero(g).under;
+    };
+    expect([at(rides[0], 0.1), at(rides[0], 0.4)]).toEqual(['zone:14', 'zone:14']);
+    const last = rides[rides.length - 1];
+    // Grom'gol to the Undercity stays on one continent: the zeppelin flies over the zones between (the Wetlands at 60 %), and lands in Tirisfal.
+    expect([at(last, 0.6), at(last, 0.95)]).toEqual(['zone:11', 'zone:85']);
   });
 });
