@@ -15,6 +15,7 @@ import { drawMinimap } from '../render/minimap.ts';
 import { Teleport, TP_END, TP_ENTER } from '../render/teleport.ts';
 import { newMoves } from '../render/party-moves.ts';
 import { TotemField } from '../render/totem-field.ts';
+import { newSceneZone } from '../render/scene-zone.ts';
 import { newWalk } from '../render/walk.ts';
 import { ACH_FX_MS } from '../render/ach-fx.ts';
 import { DING_MS } from '../render/ding-fx.ts';
@@ -164,7 +165,7 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   const view: ViewState = {
     ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, rings: [], fog: null, tp: null, tpEntered: false,
     prevRunMode: null, arenaIn: 0, arenaOut: 0, proposalId: 0, bgProposal: null,
-    choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
+    choreo: new Choreo(), power: new PowerBars(), hover: null, walk: newWalk(), scene: newSceneZone(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [], juice: new Juice(),
   };
   const stored = storedTips(game.content);
   /** The session's tips are off without being saved: `?tips=0`, or an automated browser (every Playwright spec) unless `?tips=1`. */
@@ -798,6 +799,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           // (The quartermaster has no spot in the street yet: his tab picks nobody.)
           view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab) : null;
           drawZone(sc, game, now, view);
+          // The zone's name over the minimap is the road's (render/scene-zone.ts): the zone under the hero, not the sim's until the trip lands. Only on a frame
+          // that drew the road: the Town, the inn and the flight's map keep the name the sim's events set.
+          const shown = view.scene.seen === now && view.scene.zone ? zoneById(game.content, view.scene.zone)?.name : null;
+          if (shown && $('loc').textContent !== shown) $('loc').textContent = shown;
         }
         else if (game.mode === 'bg') {
           // A match: the hero's fight or his walk on the battleground's zone (render/bg-scene.ts); the map window is the match's other view.

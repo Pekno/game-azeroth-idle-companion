@@ -9,6 +9,11 @@ Part of the design docs (docs/design.md).
   (The private "pack" mechanism itself was replaced on 24 Oct: one world and one look.)
 - The backgrounds change with the zone: colours from the thumbnails, biomes (trees, firs, dead trees, palms, rocks and mesas, dunes, meadow) and decor (snow, embers, mist, fireflies).
   22 Oct 2026.
+- The road draws the zone under the hero's place in the world, not the zone the sim keeps the hero in: « nothing would be tied directly to zeplin or flight. it would just draw "dynamicaly" based on the player zone's position ».
+  Two zones blend at a border, « by changing progressively the assets used and the terain colors »: the border enters from the right and goes by with the road, the two zones dithered in a band; a jump of the place dithers the whole scene over a second.
+  The sea and the capitals keep the zone drawn last.
+  The minimap's title names the zone the road draws (the owner, asked whether it should follow: « Yes »).
+  16 Dec 2026 (issue #475, to build).
 - Rule for staging: nothing is changed in the simulation, its draws, its pace or the save to make the fights readable; hits and numbers are staged from the fight clock and the real life lost.
   22-23 Oct 2026.
 - The group walks on the road: the scenery scrolls in layers (sky fixed, far x0.25, trees and rocks x0.6, ground in three bands), at the monster's approach speed, so a monster advancing at that speed stays still on the ground; the group stops about 50 px from the fight and the monster charges the rest, like a WoW pull; bodies, quest giver and chest stay behind and fade.

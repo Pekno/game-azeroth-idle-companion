@@ -3,6 +3,7 @@ import type { Content, TransportDef } from '../content/types.ts';
 import { Choreo } from '../render/combat.ts';
 import { FxDirector } from '../render/fx-director.ts';
 import { newMoves } from '../render/party-moves.ts';
+import { newSceneZone } from '../render/scene-zone.ts';
 import { H, W } from '../render/stage.ts';
 import { TotemField } from '../render/totem-field.ts';
 import { newWalk } from '../render/walk.ts';
@@ -84,7 +85,7 @@ export const docksTab: Tab = (() => {
   const q = <T extends HTMLElement>(sel: string): T => root.querySelector<T>(sel)!;
 
   const newView = (): ZoneView =>
-    ({ ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, choreo: new Choreo(), hover: null, walk: newWalk(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [] }) as ZoneView;
+    ({ ding: 0, fx: new FxDirector(), shift: 0, stance: null, aspect: null, achFx: 0, pop: 0, choreo: new Choreo(), hover: null, walk: newWalk(), scene: newSceneZone(), totems: new TotemField(), moves: newMoves(), townTab: null, town: { ox: 0, hero: 0, at: -1, goal: null, heroV: 0, oxV: 0, walking: false }, plates: [], impacts: [], presses: [] }) as ZoneView;
 
   /** Puts the clock at `ms` into the route: a jump starts the scene's own view afresh (as a hero loaded there). */
   function seek(ms: number): void {

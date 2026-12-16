@@ -5,10 +5,12 @@ import townUrl from './assets/sheets/town.json?url';
 import floraUrl from './assets/sheets/flora.json?url';
 import transportsUrl from './assets/sheets/transports.json?url';
 import gluesUrl from './assets/sheets/glues.json?url';
+import zoneAreasUrl from './assets/zone-maps/areas.json?url';
 import { assets, initAssets, loadFonts } from './assets/index.ts';
 import { loadAtlas } from './assets/native.ts';
 import { FLORA_SHEET_URLS, GLUE_SHEET_URLS, HERO_SHEET_URLS, MONSTER_SHEET_URLS, NODE_SHEET_URLS, NPC_SHEET_URLS, OBJECT_SHEET_URLS, RIDER_SHEET_URLS, STEED_SHEET_URLS, TOWN_SHEET_URLS, TRANSPORT_SHEET_URLS, UI_ATLAS_URLS, ZONE_MAP_URLS } from './assets/sheet-urls.ts';
 import { initZoneMaps } from './assets/zone-maps.ts';
+import { initZoneAreas } from './assets/zone-areas.ts';
 import { initSheets, initFloraInfo, initGlueInfo, initSheetTiming, initTownInfo, initTransportInfo, loadFloraSheets, loadGlueSheets, loadHeroSheets, loadNodeSheets, loadNpcSheets, loadObjectSheets, loadSteedSheets, loadTownSheets, loadTransportSheets } from './assets/sheets.ts';
 import worldUrl from './content/world.json?url';
 import walkGridsUrl from './assets/walk-grids.bin.gz?url';
@@ -51,7 +53,7 @@ initZoneMaps(ZONE_MAP_URLS);
 
 // Everything starts downloading at once (Vite emits these beside the scripts: too big to bundle; the base comes with the code), but the
 // client's pictures, the glue scenes' and the fonts are awaited first: they are what the login screen and the loading bar are made of.
-const [clientP, gluesP, worldP, timingP, townP, floraP, transportsP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl, transportsUrl], 0, 0.7, 'Téléchargement du monde…');
+const [clientP, gluesP, worldP, timingP, townP, floraP, transportsP, zoneAreasP] = bootJsonEach([clientUrl, gluesUrl, worldUrl, timingUrl, townUrl, floraUrl, transportsUrl, zoneAreasUrl], 0, 0.7, 'Téléchargement du monde…');
 // The zones' walk grids (about 1 MB gzipped) come beside the world: the walks follow their paths.
 const gridsP = fetchWalkGrids(walkGridsUrl);
 
@@ -74,7 +76,7 @@ try {
 
 /** The rest of the boot: the world and its checks, the sheets the screens draw (the heroes, the steeds, the Town…). */
 async function loadRest(): Promise<Content> {
-  const [world, walkGrids, timing, town, flora, transportsInfo] = await Promise.all([worldP, gridsP, timingP, townP, floraP, transportsP]);
+  const [world, walkGrids, timing, town, flora, transportsInfo, zoneAreas] = await Promise.all([worldP, gridsP, timingP, townP, floraP, transportsP, zoneAreasP]);
   bootStage(0.7, 'Préparation du monde…');
   await painted();
   const content = assertContent(buildContent(BASE, world, walkGrids));
@@ -83,6 +85,8 @@ async function loadRest(): Promise<Content> {
   initTownInfo(town);
   initFloraInfo(flora);
   initTransportInfo(transportsInfo);
+  // Which zone each chunk of the terrain is (issue #475): the road draws the zone under the hero.
+  initZoneAreas(zoneAreas);
   // The 80 heroes (the select and the creation screen draw them), the steeds and the road chest now; a scene's creatures and riders once the game exists.
   await bootSheets(() => Promise.all([loadHeroSheets(), loadSteedSheets(), loadObjectSheets(), loadNodeSheets(), loadNpcSheets(), loadTownSheets(), loadTransportSheets(), loadFloraSheets()]), 0.76, 0.95, 'Chargement des personnages…');
   return content;
