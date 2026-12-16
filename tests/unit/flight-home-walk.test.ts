@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { CONTENT, trainedSave } from './helpers/content.ts';
+import { Game } from '../../src/sim/game.ts';
+import { homeSpot, planZoneRoute, tripTo } from '../../src/sim/zone.ts';
+import { townStop } from '../../src/sim/zone/route.ts';
+import { zoneById } from '../../src/content/index.ts';
+
+/* #470: the Hearthstone lands at the bind, and the walk from there to the zone's flight master is the first leg of a zone change, priced and played. */
+
+const RACES = ['humain', 'nain', 'elfe-de-la-nuit', 'orc', 'mort-vivant', 'tauren'];
+const TO = (g: Game) => zoneById(CONTENT, ['zone:40', 'zone:14', 'zone:85'].find((z) => z !== g.player.zone && (z !== 'zone:40' || g.hero.race.id !== 'orc'))!)!;
+
+describe('the walk from the bind to the flight master', () => {
+  for (const race of RACES) {
+    it(`${race}: the first leg starts at the start spot and the trip's time includes the walk`, () => {
+      const g = new Game({ seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race, cls: 'Voleur' }), gold: 100_000 } });
+      const home = homeSpot(g);
+      const master = townStop(g, g.zoneDef())!;
+      const gap = Math.hypot(home.at[0] - master.place.at[0], home.at[1] - master.place.at[1]);
+      const t = tripTo(g, TO(g))!;
+      expect(t).not.toBeNull();
+      if (gap <= 60) {
+        expect(t.legs[0]?.home).toBeUndefined();
+        return;
+      }
+      const first = t.legs[0];
+      expect(first).toMatchObject({ kind: 'walk', home: true, fromAt: [home.at[0], home.at[1]], toAt: master.place.at });
+      expect(first.ms).toBeGreaterThan((gap / CONTENT_RUN) * 1000 * 0.99);
+      expect(t.ms).toBe(t.lead + t.legs.reduce((s, l) => s + l.ms, 0));
+      const plan = planZoneRoute(g, g.zoneDef(), TO(g), g.time + t.lead)!;
+      expect(plan.legs[0]).toMatchObject({ home: true, ms: first.ms });
+    });
+  }
+});
+
+const CONTENT_RUN = 7;
+
+describe('the home walk is drawn from its own ends', () => {
+  it('tripWalk reads the home leg by its two points, not by names', async () => {
+    const { tripWalk } = await import('../../src/render/trip-walk.ts');
+    const g = new Game({ seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'mort-vivant', cls: 'Voleur' }), gold: 100_000 } });
+    g.settings.invitePolicy = 'none';
+    g.dispatch({ type: 'travel', zoneId: 'zone:14' });
+    for (let i = 0; i < 40_000 && !(g.zone.phase === 'travel' && g.zone.travel?.route); i++) g.step();
+    const r = g.zone.travel!.route!;
+    expect(r.legs[0].home).toBe(true);
+    const walkAt = g.zone.t;
+    void walkAt;
+    for (let i = 0; i < 60_000; i++) {
+      g.step();
+      const w = tripWalk(g);
+      if (w && g.zone.travel?.route?.legs[0].home && w.goal.kind === 'master') return;
+    }
+    throw new Error('the home walk was never read');
+  });
+});

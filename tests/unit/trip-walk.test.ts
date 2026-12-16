@@ -28,7 +28,7 @@ describe('tripWalk', () => {
     expect(tripWalk(g)).toBeNull();
     expect(g.dispatch({ type: 'travel', zoneId: 'zone:40' })).toBe(true);
     expect(tripWalk(g)).toBeNull();
-    until(g, () => g.zone.phase === 'travel' && routeNow(g)?.leg.kind === 'walk');
+    until(g, () => g.zone.phase === 'travel' && routeNow(g)?.leg.kind === 'walk' && !routeNow(g)!.leg.home);
     const a = tripWalk(g)!;
     expect(a).not.toBeNull();
     expect(a.goal.kind).toBe('master');

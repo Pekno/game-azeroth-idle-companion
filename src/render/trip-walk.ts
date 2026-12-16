@@ -62,9 +62,10 @@ export function tripWalk(g: Game): TripWalk | null {
   if (g.mode !== 'zone' || g.zone.phase !== 'travel' || travelLegOf(g).leg !== 'fly') return null;
   const rn = routeNow(g);
   if (!rn || rn.leg.kind !== 'walk') return null;
-  const a = placeOfName(g, rn.leg.from);
-  const b = placeOfName(g, rn.leg.to);
   const here = g.zoneDef().extent;
+  // The way from the inn to the zone's own master (#470) names no master or dock: it carries its two ends.
+  const a: TripPlace | null = rn.leg.home && rn.leg.fromAt && here ? { at: [rn.leg.fromAt[0], rn.leg.fromAt[1]], map: here.map, zone: g.player.zone, goal: { kind: 'home', name: rn.leg.from } } : placeOfName(g, rn.leg.from);
+  const b = placeOfName(g, rn.leg.to);
   if (!a || !b || !here || a.map !== here.map) return null;
   const left = { yd: (rn.leg.yd ?? 0) * (1 - rn.p), ms: rn.leg.ms - rn.into };
   const zone = g.player.zone;

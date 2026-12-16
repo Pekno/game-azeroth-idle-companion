@@ -8,7 +8,7 @@ import { routeBetween, routeMs } from './path.ts';
 import { mapOfZone, type PlaceAt } from './places.ts';
 import { boardWaitMs, boardingPoint, ridable, type Place } from './transport.ts';
 import type { RouteLeg, TravelRoute } from './types.ts';
-import { heroAt, realWalks, sideOf, type Pt } from './walk.ts';
+import { heroAt, homeSpot, realWalks, sideOf, type Pt } from './walk.ts';
 
 const F = CONFIG.zone.flight;
 const RUN = CONFIG.zone.pace.runYps;
@@ -222,6 +222,23 @@ export function townStop(g: Game, zd: ZoneDef): Stop | null {
 }
 
 /**
+ * The walk from where the Hearthstone lands (`homeSpot`: the start bind, else the inn) to the zone's flight master, the first leg of a zone change (issue #470): over the walk grid at the hero's pace
+ * (`roadK`). Null when home and master are one town (within `walk.hubRadius`), or the zone has no positions.
+ */
+export function homeLeg(g: Game, from: ZoneDef, stop: Stop): RouteLeg | null {
+  if (!from.extent) return null;
+  const z = g.zone;
+  const home = homeSpot(g, z.at && z.atZone === g.player.zone ? z.at : null, from);
+  const to = stop.place.at;
+  const crow = Math.hypot(home.at[0] - to[0], home.at[1] - to[1]);
+  if (crow <= CONFIG.zone.walk.hubRadius) return null;
+  const route = routeBetween(g, home.at, to, from.id);
+  const yd = route?.yd ?? crow;
+  const ms = Math.max(1, Math.round(route ? routeMs(route, roadK(g)) : ((yd / RUN) * 1000) / roadK(g)));
+  return { kind: 'walk', ms, from: home.name, to: stop.name, yd: Math.round(yd), fromAt: [home.at[0], home.at[1]], toAt: [to[0], to[1]], home: true };
+}
+
+/**
  * The way between two zones' Towns, the part of a zone change that is the flight: planned for a start at game time `startMs`, the flights over the known masters when the hero can pay them
  * (the fare of the whole route in the purse), else on foot and by the boats. Null for a world with no positions (the flat flight stays) or when no way exists.
  */
@@ -229,14 +246,16 @@ export function planZoneRoute(g: Game, from: ZoneDef, to: ZoneDef, startMs: numb
   const a = townStop(g, from);
   const b = townStop(g, to);
   if (!a || !b || !g.content.flights) return null;
-  let found = routeFrom(g, a, [b], startMs, true);
+  const lead = homeLeg(g, from, a);
+  const t0 = startMs + (lead?.ms ?? 0);
+  let found = routeFrom(g, a, [b], t0, true);
   let walkedFor: TravelRoute['walkedFor'];
   if (found && found.fare > g.player.gold) {
-    found = routeFrom(g, a, [b], startMs, false);
+    found = routeFrom(g, a, [b], t0, false);
     walkedFor = 'money';
   }
   if (!found) return null;
-  const legs = found.legs.map((l) => ({ ...l, ms: Math.round(l.ms) }));
+  const legs = [...(lead ? [lead] : []), ...found.legs.map((l) => ({ ...l, ms: Math.round(l.ms) }))];
   return { ms: legs.reduce((s, l) => s + l.ms, 0), fare: found.fare, legs, ...(walkedFor ? { walkedFor } : {}) };
 }
 
@@ -300,7 +319,8 @@ export function tripTo(g: Game, dest: Dest): Trip | null {
   if (!start) return null;
   const hearth = g.player.hearthCd <= 0;
   const lead = (hearth ? CONFIG.zone.inn.hearthMs : homeWalkMs(g)) + F.townMs;
-  const t0 = g.time + lead;
+  const homeLegMs = homeLeg(g, here, start);
+  const t0 = g.time + lead + (homeLegMs?.ms ?? 0);
   let found = routeFrom(g, start, goals, t0, true);
   let walkedFor: Trip['walkedFor'];
   if (found && found.fare > g.player.gold) {
@@ -308,6 +328,6 @@ export function tripTo(g: Game, dest: Dest): Trip | null {
     walkedFor = 'money';
   }
   if (!found) return null;
-  const legs = found.legs.map((l) => ({ ...l, ms: Math.round(l.ms) }));
+  const legs = [...(homeLegMs ? [homeLegMs] : []), ...found.legs.map((l) => ({ ...l, ms: Math.round(l.ms) }))];
   return { ms: Math.round(lead) + legs.reduce((s, l) => s + l.ms, 0), lead: Math.round(lead), hearth, fare: found.fare, legs, ...(walkedFor ? { walkedFor } : {}) };
 }
