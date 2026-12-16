@@ -1,4 +1,4 @@
-import { zoneById } from '../../content/index.ts';
+import { startZoneFor, zoneById } from '../../content/index.ts';
 import type { QuestDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
@@ -185,10 +185,16 @@ export function planWork(g: Game): WorkPlan {
   const minWorth = P.minWorth * xpToLevel(L);
   const real = realWalks(g);
   const ranked: (Candidate & { reach: boolean; base: number })[] = [];
+  // A hero's own starting zone with quests he can take at his level (offers, and the chain ahead where he stands) keeps him there: another race's starting zone is no candidate (issue #469; Classic levels a new hero in his valley).
+  const home = startZoneFor(g.content, g.hero.race.id);
+  const homeZone = zones.find((z) => z.id === home);
+  const homeOffers = homeZone ? (parts.get(home)?.offers ?? []).filter((q) => (listedZone(g, q) ?? homeZone).id === home) : [];
+  const homeWork = !!homeZone && (homeOffers.length > 0 || (home === cur.id && chainAhead(g, homeZone, parts.get(home)?.offers ?? [], room).length > 0));
+  const otherStarts = new Set(Object.values(g.content.hero.startZone).filter((id) => id !== home));
   const towns = open.filter((z) => !zones.includes(z) && parts.get(z.id)?.hands.some((t) => inTown(g, z, t)));
   for (const z of [...zones, ...towns]) {
     const p = parts.get(z.id);
-    if (!p) continue;
+    if (!p || (homeWork && otherStarts.has(z.id) && z.id !== cur.id)) continue;
     const town = !zones.includes(z);
     let worth = 0;
     let workMs = 0;
