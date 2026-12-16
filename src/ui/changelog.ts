@@ -28,6 +28,43 @@ export interface Release {
 
 export const CHANGELOG: readonly Release[] = [
   {
+    version: '0.198.0',
+    date: '2026-12-15',
+    title: 'Cartes plus claires : quais, maîtres de vol, trajets à pied, listes du jeu et champs de bataille',
+    sections: [
+      {
+        head: 'Changements',
+        items: [
+          'La carte de zone montre les quais des bateaux et des zeppelins de ta faction, avec le bateau ou le zeppelin du jeu en icône : le survol donne chaque traversée et sa durée, et la légende indique le quai le plus proche et ses destinations.',
+          'Un clic sur la minimap et la touche M ouvrent désormais la carte de ta zone (ses repères, ton héros, ton trajet) ; clic droit ou « ◂ Monde » pour voir le monde.',
+          'Les noms des membres du groupe et des familiers s\'affichent sans bandeau bleu, en texte simple sur le cadre, comme dans le client.',
+          'Carte du monde : clique un maître de vol connu sur la carte d’une zone pour y voyager ; le bouton « Voyager ici » disparaît.',
+          'Une zone où tu ne connais aucun maître de vol garde un bouton « Y aller » ; clique un maître de vol de ta zone pour annuler un départ.',
+          'La carte et la minicarte tracent le chemin quand le héros marche vers un maître de vol (même pas encore découvert), un quai ou une ville lors d’un changement de zone, avec l’icône du maître de vol au bout.',
+          'La légende de la carte dit « En route vers le maître de vol » avec son icône.',
+          'Les listes déroulantes (recherche de groupe, Aventure, aubergiste, guilde, calendrier, métiers) s’ouvrent désormais dans le style du jeu, à la souris comme au clavier.',
+          'L\'œil de la file d\'attente près de la minicarte suit le client : survol pour voir la file et l\'attente, clic droit pour quitter la file (un choix par file), clic pour ouvrir la recherche de groupe. La boîte qui couvrait le suivi des quêtes disparaît.',
+          'Sur la route, l’eau et l’ascenseur arrivent dans le cadre au lieu d’apparaître d’un coup : la rive d’un lac défile depuis la droite, le héros se met à nager en l’atteignant, et la rive d’en face repart à gauche.',
+          'En nageant, le sol est de l’eau : plus de route ni d’herbe sous les nageurs.',
+          'Après la descente d’un ascenseur, son palier s’éloigne avec la route au lieu de s’effacer sur place.',
+          'La carte du champ de bataille (Goulet des Chanteguerres, Bassin d\'Arathi) est plus grande, ses marques aussi ; tant qu\'elle est ouverte, la minicarte, le suivi et la discussion se cachent, comme sous la carte du monde.',
+        ],
+      },
+      {
+        head: 'Corrections',
+        items: [
+          'La flèche du héros sur la minicarte et sur la carte du monde est nette : elle est dessinée à la résolution du client, sans double lissage.',
+          'Au retour à pied vers la ville (avant un départ pour une autre zone), le groupe marche enfin : la route défile et les héros animent leur marche au lieu de rester figés.',
+          'Un voyage à pied vers une zone encore inconnue ne montre plus de décollage ni d’atterrissage en vol : le groupe quitte la ville et y arrive à pied, et la minicarte suit la marche.',
+          'Menu d\'unité : la ligne jaune au survol ne dépasse plus les bords du menu.',
+          'Champs de bataille : la marche des personnages est fluide au lieu d\'avancer image par image.',
+          'Champs de bataille : ton camp s\'affiche dans les cadres de raid, par groupes de cinq, comme dans un raid.',
+          'Champs de bataille : les effets des sorts ne restent plus à l\'écran une fois l\'incantation finie.',
+        ],
+      },
+    ],
+  },
+  {
     version: '0.197.0',
     date: '2026-12-15',
     title: 'Vrais trajets, bateaux et zeppelins, champs de bataille, rangs d\'honneur et journal de quêtes',
