@@ -217,3 +217,13 @@ describe('the quest log and the player\'s choices (2026-12-06, no version bump)'
     expect(back.player.questGot[87]).toBe(back.zone.log[0].got);
   });
 });
+
+describe('the home walk leg in the saved route (#470)', () => {
+  const read = (legs: object[]) => sanitizeV4({ outing: { zone: 'zone:12', plans: [], track: [{ kind: 'fight' }], at: 0, state: 'travel', travel: { to: 'zone:14', route: { ms: 1000, fare: 0, legs } } } }, DEFAULTS).outing!.travel!.route!.legs;
+  const leg = { ms: 500, from: 'A', to: 'B' };
+  it('keeps home on a walk leg and drops it from any other', () => {
+    expect(read([{ ...leg, kind: 'walk', home: true }])[0].home).toBe(true);
+    expect(read([{ ...leg, kind: 'walk', home: 'yes' }])[0].home).toBeUndefined();
+    expect(read([{ ...leg, kind: 'fly', home: true }])[0].home).toBeUndefined();
+  });
+});

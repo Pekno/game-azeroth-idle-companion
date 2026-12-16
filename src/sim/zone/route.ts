@@ -233,20 +233,21 @@ export function homeLeg(g: Game, from: ZoneDef, stop: Stop): RouteLeg | null {
   const crow = Math.hypot(home.at[0] - to[0], home.at[1] - to[1]);
   if (crow <= CONFIG.zone.walk.hubRadius) return null;
   const route = routeBetween(g, home.at, to, from.id);
-  const yd = route?.yd ?? crow;
-  const ms = Math.max(1, Math.round(route ? routeMs(route, roadK(g)) : ((yd / RUN) * 1000) / roadK(g)));
-  return { kind: 'walk', ms, from: home.name, to: stop.name, yd: Math.round(yd), fromAt: [home.at[0], home.at[1]], toAt: [to[0], to[1]], home: true };
+  // No grid path: no walk (never a straight line through walls and water).
+  if (!route) return null;
+  const ms = Math.max(1, Math.round(routeMs(route, roadK(g))));
+  return { kind: 'walk', ms, from: home.name, to: stop.name, yd: Math.round(route.yd), fromAt: [home.at[0], home.at[1]], toAt: [to[0], to[1]], home: true };
 }
 
 /**
  * The way between two zones' Towns, the part of a zone change that is the flight: planned for a start at game time `startMs`, the flights over the known masters when the hero can pay them
  * (the fare of the whole route in the purse), else on foot and by the boats. Null for a world with no positions (the flat flight stays) or when no way exists.
  */
-export function planZoneRoute(g: Game, from: ZoneDef, to: ZoneDef, startMs: number): TravelRoute | null {
+export function planZoneRoute(g: Game, from: ZoneDef, to: ZoneDef, startMs: number, withHome = true): TravelRoute | null {
   const a = townStop(g, from);
   const b = townStop(g, to);
   if (!a || !b || !g.content.flights) return null;
-  const lead = homeLeg(g, from, a);
+  const lead = withHome ? homeLeg(g, from, a) : null;
   const t0 = startMs + (lead?.ms ?? 0);
   let found = routeFrom(g, a, [b], t0, true);
   let walkedFor: TravelRoute['walkedFor'];
@@ -318,8 +319,8 @@ export function tripTo(g: Game, dest: Dest): Trip | null {
   const start = townStop(g, here);
   if (!start) return null;
   const hearth = g.player.hearthCd <= 0;
-  const lead = (hearth ? CONFIG.zone.inn.hearthMs : homeWalkMs(g)) + F.townMs;
   const homeLegMs = homeLeg(g, here, start);
+  const lead = (hearth ? CONFIG.zone.inn.hearthMs : homeWalkMs(g)) + (homeLegMs ? 0 : F.townMs);
   const t0 = g.time + lead + (homeLegMs?.ms ?? 0);
   let found = routeFrom(g, start, goals, t0, true);
   let walkedFor: Trip['walkedFor'];
