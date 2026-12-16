@@ -44,13 +44,36 @@ describe('the home walk is drawn from its own ends', () => {
     for (let i = 0; i < 40_000 && !(g.zone.phase === 'travel' && g.zone.travel?.route); i++) g.step();
     const r = g.zone.travel!.route!;
     expect(r.legs[0].home).toBe(true);
-    const walkAt = g.zone.t;
-    void walkAt;
     for (let i = 0; i < 60_000; i++) {
       g.step();
       const w = tripWalk(g);
       if (w && g.zone.travel?.route?.legs[0].home && w.goal.kind === 'master') return;
     }
     throw new Error('the home walk was never read');
+  });
+});
+
+describe('a reroute during the home walk', () => {
+  const start = () => {
+    const g = new Game({ seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'mort-vivant', cls: 'Voleur' }), gold: 100_000 } });
+    g.settings.invitePolicy = 'none';
+    g.dispatch({ type: 'travel', zoneId: 'zone:14' });
+    for (let i = 0; i < 40_000 && !(g.zone.phase === 'travel' && g.zone.travel?.route); i++) g.step();
+    return g;
+  };
+  it('keeps the walk before it starts, and is refused once the hero walks', () => {
+    const cast = CONFIG.zone.inn.hearthMs;
+    const g = start();
+    expect(g.zone.travel!.route!.legs[0].home).toBe(true);
+    g.zone.t = cast - 500;
+    g.dispatch({ type: 'travel', zoneId: 'zone:40' });
+    expect(g.zone.travel!.to).toBe('zone:40');
+    expect(g.zone.travel!.route!.legs[0].home).toBe(true);
+    const g2 = start();
+    expect(g2.zone.travel!.route!.legs[0].ms).toBeGreaterThan(2000);
+    g2.zone.t = cast + 1000;
+    g2.dispatch({ type: 'travel', zoneId: 'zone:40' });
+    expect(g2.zone.travel!.to).toBe('zone:14');
+    expect(g2.zone.travel!.route!.legs[0].home).toBe(true);
   });
 });

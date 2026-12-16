@@ -70,7 +70,7 @@ export function travelTo(g: Game, zoneId: string): boolean {
       return false;
     }
     // In the air (or on the road, or at sea) the way is flown: the hero can change it only before he takes off.
-    if (z.t >= flightMarks(0, 0, homeMs(z)).fly) {
+    if (z.t >= flightMarksOf(g).fly) {
       g.say(`Tu es déjà en route pour ${zoneById(g.content, z.travel!.to)!.name} : attends d’arriver.`, 'dim');
       return false;
     }

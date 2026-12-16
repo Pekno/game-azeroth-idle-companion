@@ -9,7 +9,7 @@ Closes #470
 
 - A route starting with the home walk plays no Town street beat (`flight.townMs`, the owner's answer 1): the walk starts at the stone's landing; the beat stays when the route has no home walk (home and master in one town, a trip asked from the Town's door).
 - A bind and a master with no walk-grid path between them get no home walk (never a straight line).
-- `climb-replay.test.ts` runs seed 3 instead of 1, kept after the review: at seed 1 the hero still does not leave Durotar within its two hours once the home walk lengthens the zone change (checked again after dropping the Town beat). Does the owner want that effect looked at (the climb measure shows the 1-60 pace did not move)?
+- `climb-replay.test.ts` keeps seed 1 but plays 5 game hours instead of 2: with the home walk the hero's first zone change at seed 1 comes after ≈ 3 h, so the two-hour horizon no longer saw him leave. Fingerprint re-recorded. Does the owner want that effect looked at (the climb measure shows the 1-60 pace did not move)?
 
 ## Measured
 
