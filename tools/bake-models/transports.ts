@@ -29,8 +29,10 @@ export interface TransportPiece {
   cut?: number;
   /** The WMO's ceiling, in its own units (Y up): what is over it is cut away (a lift's shaft over its landing). */
   top?: number;
-  /** Material names left out of the picture. */
+  /** Material names left out of the picture, and doodads whose file holds one (the zeppelin's propeller, which the scene spins). */
   hide?: string[];
+  /** Material names that keep their textures' alpha as a cut-out on a WMO, whose alpha is otherwise ignored (the zeppelin's net). */
+  keyed?: string[];
   /** A multiplier of the heroes' bake scale (12 px per world unit): 1 when left out. */
   scale?: number;
   /** Positions in the picture's pixels at the piece's scale 1 (`deck`: where passengers stand): the bake multiplies them by `scale`. */
@@ -71,15 +73,16 @@ export function transportEntries(only?: string): TransportEntry[] {
 /**
  * A piece's marks (written in the picture's pixels at scale 1) at its own `scale` `k`: `deck` [x0, x1, y] is the floor passengers stand on
  * (its span, then the y of its line), `waterline` the y of the sea's surface on the hull (a ship's; a zeppelin flies), and a lift landing's `foot` [x, y] (where its
- * ramp meets the ground), `ramp` (the x where the ramp reaches the deck) and `car` (the x of the car's middle on it); positions keep the outline pixel.
+ * ramp meets the ground), `ramp` (the x where the ramp reaches the deck) and `car` (the x of the car's middle on it), a zeppelin's `rail` (the y of its gondola's near edge, drawn
+ * over the passengers' legs) and `prop` [x, y] (where its propeller's `hub` goes: the propeller's [x, y] is its blade's left column on its axis), and a zeppelin tower's `door` and `hatch` [x0, x1, top] (its doorway on the ground and onto its
+ * platform: its span and the y of its top, down to the ground line or the platform's); positions keep the outline pixel.
  */
 export function scaleTransportMarks(marks: Record<string, unknown>, k: number): Record<string, unknown> {
   const pos = (v: number): number => (v <= 0 ? 0 : 1 + Math.round((v - 1) * k));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(marks)) {
-    if ((key === 'deck' || key === 'foot') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
-    else if ((key === 'ramp' || key === 'car') && typeof v === 'number') out[key] = pos(v);
-    else if (key === 'waterline' && typeof v === 'number') out[key] = pos(v);
+    if ((key === 'deck' || key === 'foot' || key === 'door' || key === 'hatch' || key === 'prop' || key === 'hub') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
+    else if ((key === 'ramp' || key === 'car' || key === 'rail' || key === 'waterline') && typeof v === 'number') out[key] = pos(v);
     else out[key] = v;
   }
   return out;

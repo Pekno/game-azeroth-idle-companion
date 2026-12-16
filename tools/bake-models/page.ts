@@ -286,6 +286,8 @@ export interface StillJob {
   cutFrac?: number;
   /** Meshes whose material's name contains one of these are left out of the root. */
   hide?: string[];
+  /** Materials of an `opaque` root whose name contains one of these keep their textures' alpha as a cut-out (a zeppelin's net). */
+  keyed?: string[];
   yaw: number;
   pitch: number;
   /** Game pixels per world unit (the heroes' bake scale, times the piece's own). */
@@ -315,7 +317,13 @@ async function bakeStill(j: StillJob): Promise<StillShot> {
     });
     for (const m of gone) m.removeFromParent();
   }
+  const keyed: Mesh[] = [];
+  root.scene.traverse((o) => {
+    const m = o as Mesh;
+    if (m.isMesh && j.keyed?.some((k) => (m.material as Material).name.includes(k))) keyed.push(m);
+  });
   restyle(root.scene, 'lit', j.opaque);
+  for (const m of keyed) (m.material as Material).alphaTest = 0.5;
   scene.add(root.scene);
   for (const d of j.doodads) {
     const g = await load(d.url, false);

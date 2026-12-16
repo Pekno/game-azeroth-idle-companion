@@ -9,6 +9,7 @@ import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraIn
 import { glueInfoOf, type GlueScene } from '../../tools/bake-models/glues.ts';
 import { scaleMarks } from '../../tools/bake-models/town.ts';
 import { scaleTransportMarks } from '../../tools/bake-models/transports.ts';
+import { hoverPx, towerOf, towerRise } from '../../src/render/road-water.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
 import { creatureLooks, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
@@ -726,6 +727,39 @@ describe('transport sheets', () => {
     }
   });
 
+  it('give every zeppelin dock its tower, at the zeppelin’s scale (the Town’s), with a door and a doorway onto its platform, the platform over the zeppelin’s cruise (render/dock-tower.ts)', () => {
+    initTransportInfo(sheet);
+    const zep = sheet.sheets[sheet.kinds.zeppelin];
+    const docks = (CONTENT.transports ?? []).filter((t) => t.kind === 'zeppelin').flatMap((t) => t.docks.map((d) => d.name));
+    expect(new Set(docks)).toEqual(new Set(['Orgrimmar', 'Undercity', "Grom'Gol Base Camp"]));
+    for (const dock of docks) {
+      const tower = sheet.sheets[towerOf(dock)];
+      expect(tower, dock).toBeDefined();
+      // Baked at the zeppelin's px a yard (both 0.6 of the heroes' scale, the Town's buildings').
+      expect(tower.w / tower.yards, dock).toBeCloseTo(zep.w / zep.yards, 0);
+      expect(towerRise(towerOf(dock)), dock).toBeGreaterThan(hoverPx());
+      // The door down to the ground line, the doorway onto the platform over it: each inside the picture, its top over its foot.
+      const { door, hatch, deck } = tower.marks;
+      for (const [m, foot] of [[door, tower.ground], [hatch, deck[2]]] as const) {
+        expect(m, dock).toHaveLength(3);
+        expect(m![0], dock).toBeGreaterThan(0);
+        expect(m![0], dock).toBeLessThan(m![1]);
+        expect(m![1], dock).toBeLessThan(tower.w);
+        expect(m![2], dock).toBeLessThan(foot);
+      }
+    }
+    // The zeppelin's gondola: its near edge over its deck's line, its keel under it; its propeller's hub inside it, the propeller's own on its blade.
+    expect(zep.marks.rail).toBeLessThan(zep.marks.deck[2]);
+    const prop = sheet.sheets[sheet.kinds.propeller];
+    expect(zep.marks.prop![0]).toBeLessThan(zep.marks.deck[0]);
+    expect(zep.marks.prop![1]).toBeLessThan(zep.ground);
+    expect(prop.marks.hub![0]).toBeLessThan(prop.w);
+    expect(prop.marks.hub![1]).toBeLessThan(prop.h);
+    expect(hoverPx()).toBeGreaterThan(zep.ground - zep.marks.deck[2]);
+    // A ship's dock has none: it is a pier on the sea.
+    expect(() => towerOf('Auberdine')).toThrow(/no transport display/);
+  });
+
   it('are one indexed picture a display, and transports.json holds the config’s displays and kinds and no other', () => {
     expect(sheet.kinds).toEqual(config.kinds);
     expect(files.map((f) => f.replace('.png', ''))).toEqual(Object.keys(config.displays).sort((a, b) => Number(a) - Number(b)).map(String).sort());
@@ -740,7 +774,10 @@ describe('transport sheets', () => {
 
   it('fit a 504 px scene across and stand passengers on a deck inside the picture, the keel on the ground line', () => {
     for (const [d, i] of Object.entries(sheet.sheets)) {
-      expect(i.w, d).toBeLessThanOrEqual(504);
+      // (The zeppelin is drawn at the Town's scale: wider than a scene, it is cut at its edges.)
+      if (Number(d) !== sheet.kinds.zeppelin) expect(i.w, d).toBeLessThanOrEqual(504);
+      // (The propeller is a part of the zeppelin: no deck.)
+      if (Number(d) === sheet.kinds.propeller) continue;
       const [x0, x1, y] = i.marks.deck;
       expect(x0, d).toBeLessThan(x1);
       expect(x0, d).toBeGreaterThanOrEqual(0);
@@ -774,6 +811,8 @@ describe('transport sheets', () => {
   it('scale the marks of the config like the picture, keeping the outline pixel', () => {
     expect(scaleTransportMarks({ deck: [42, 743, 639], waterline: 711 }, 0.3)).toEqual({ deck: [13, 224, 192], waterline: 214 });
     expect(scaleTransportMarks({ deck: [10, 20, 30] }, 1)).toEqual({ deck: [10, 20, 30] });
+    expect(scaleTransportMarks({ deck: [239, 493, 566], rail: 550, prop: [143, 516] }, 0.6)).toEqual({ deck: [144, 296, 340], rail: 330, prop: [86, 310] });
+    expect(scaleTransportMarks({ deck: [0, 678, 153], door: [336, 383, 451], hatch: [334, 361, 109] }, 0.6)).toEqual({ deck: [0, 407, 92], door: [202, 230, 271], hatch: [201, 217, 66] });
     expect(scaleTransportMarks({ deck: [100, 300, 260], foot: [96, 366], ramp: 285, car: 385 }, 0.5)).toEqual({ deck: [51, 151, 131], foot: [49, 184], ramp: 143, car: 193 });
   });
 

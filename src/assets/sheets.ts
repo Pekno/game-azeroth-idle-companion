@@ -529,7 +529,8 @@ export function townInfo(key: string): TownInfo {
  * the x of the model's origin (`ax`), the y of its lowest row (`ground`: a ship's keel), the model's length in yards (`yards`) and its marks, in the
  * picture's own px: `deck` [x0, x1, y] is the floor passengers stand on (its span, the y of its line: stand a hero's feet there) and `waterline` the y of
  * the sea's surface on a ship's hull (a zeppelin flies, it has none). Both models face right, the way the heroes run. The lifts' landing (`kinds.landing`, a
- * piece of the Thousand Needles elevator's WMO) adds `foot`, `ramp` and `car`.
+ * piece of the Thousand Needles elevator's WMO) adds `foot`, `ramp` and `car`. The zeppelin's propeller (`kinds.propeller`, spun by the scene over the zeppelin's `prop`
+ * mark) has its `hub` and no deck.
  */
 export interface TransportInfo {
   w: number;
@@ -538,12 +539,21 @@ export interface TransportInfo {
   ground: number;
   yards: number;
   marks: {
+    /** Every display's but the propeller's. */
     deck: readonly [x0: number, x1: number, y: number];
     waterline?: number;
     /** A lift's landing (`kinds.landing`): where its ramp meets the ground, the x where the ramp reaches the deck, and the x of the car's middle on it. */
     foot?: readonly [x: number, y: number];
     ramp?: number;
     car?: number;
+    /** A zeppelin's gondola's near edge (y), drawn over its passengers' legs, and its propeller's hub. */
+    rail?: number;
+    prop?: readonly [x: number, y: number];
+    /** The propeller's (`kinds.propeller`): its blade's left column (what is left of it, the spinner, does not turn) on its axis. */
+    hub?: readonly [x: number, y: number];
+    /** A zeppelin tower's doorway on the ground and onto its platform: its span and its top, down to the ground line (`door`) or the platform's (`hatch`). */
+    door?: readonly [x0: number, x1: number, top: number];
+    hatch?: readonly [x0: number, x1: number, top: number];
   };
 }
 
@@ -557,10 +567,13 @@ export function initTransportInfo(json: unknown): void {
   const infos = new Map<number, TransportInfo>();
   for (const [key, i] of Object.entries(j.sheets)) {
     if (!/^\d+$/.test(key)) throw new Error(`transport info ${key}: the key is not a display id`);
-    if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || !isNums(i.marks.deck, 3)) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
+    const decked = Number(key) !== j.kinds.propeller;
+    if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || (decked && !isNums(i.marks.deck, 3))) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
     if (i.marks.waterline !== undefined && !Number.isFinite(i.marks.waterline)) throw new Error(`transport info ${key}: waterline is not a number`);
     if (i.marks.foot !== undefined && !isNums(i.marks.foot, 2)) throw new Error(`transport info ${key}: foot is not [x, y]`);
-    for (const m of ['ramp', 'car'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
+    for (const m of ['ramp', 'car', 'rail'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
+    for (const m of ['prop', 'hub'] as const) if (i.marks[m] !== undefined && !isNums(i.marks[m], 2)) throw new Error(`transport info ${key}: ${m} is not [x, y]`);
+    for (const m of ['door', 'hatch'] as const) if (i.marks[m] !== undefined && !isNums(i.marks[m], 3)) throw new Error(`transport info ${key}: ${m} is not [x0, x1, top]`);
     infos.set(Number(key), i);
   }
   const kinds = new Map<string, number>();
