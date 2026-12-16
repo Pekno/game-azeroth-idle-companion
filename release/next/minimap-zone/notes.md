@@ -2,6 +2,7 @@
 
 - The minimap's picture and arrow follow the zone the road draws (issue #475's road's zone), not only its title: `roadMap` in `src/render/minimap.ts` puts the hero at his place in the world (`heroWorld`) on that zone's map, when it is on the same continent.
 - Crossing a border on foot plays the zone's title card, as an arrival does, once per zone (`zoneTitle` and `titledZone` in `src/ui/app.ts`).
+- `stancebar.spec.ts` and `talents.spec.ts` turn auto-travel off: since #470 (90d5213e) their over-levelled hero left Elwynn on a trip that opens with the walk to the flight master and no Town beat, so the druid's form cast and the trainer's Town never came within the specs' timeouts (red on main since 90d5213e).
 
 ## Decisions
 

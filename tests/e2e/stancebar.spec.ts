@@ -20,7 +20,8 @@ const CASES = [
 ] as const;
 
 async function enter(page: Page, cls: string, level: number): Promise<void> {
-  const save = { v: 4, name: 'Testeur', race: cls === 'Druide' ? 'tauren' : 'humain', gender: 'm', cls, level, xp: 0, zone: 'zone:12', settings: { autoTravel: true }, savedAt: Date.now() };
+  // Auto-travel off: the hero is over Elwynn's level and would leave it, a trip that starts with the walk to the flight master and opens no Town (#470).
+  const save = { v: 4, name: 'Testeur', race: cls === 'Druide' ? 'tauren' : 'humain', gender: 'm', cls, level, xp: 0, zone: 'zone:12', settings: { autoTravel: false }, savedAt: Date.now() };
   await page.addInitScript((s) => {
     if (sessionStorage.getItem('e2e-seeded')) return;
     localStorage.clear();
