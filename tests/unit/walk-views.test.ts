@@ -417,7 +417,7 @@ describe('the zone change’s walks on the maps (#415)', () => {
   it('draws the route walk to an unknown master with the grey taxi, its words, and the arrow on the zone’s picture; the known master turns it white', () => {
     const g = traveller(6);
     expect(g.dispatch({ type: 'travel', zoneId: 'zone:40' })).toBe(true);
-    runUntil(g, () => g.zone.phase === 'travel' && routeNow(g)?.leg.kind === 'walk', 90 * MIN);
+    runUntil(g, () => g.zone.phase === 'travel' && routeNow(g)?.leg.kind === 'walk' && !routeNow(g)!.leg.home, 90 * MIN);
     const d = destination(g)!;
     expect(d.ic).toBe('taxiUnknown');
     expect(walkWords(d.walk)).toBe('En route vers le maître de vol');
