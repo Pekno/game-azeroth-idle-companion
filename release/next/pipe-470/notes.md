@@ -8,3 +8,7 @@ Closes #470
 ## Open
 
 - The 3.5 s Town street (`flight.townMs`) still plays before the walk, not after it.
+
+## Measured
+
+`climb`, this branch against its base (same seeds, GitHub runners): 1049 metrics compared, 1 moved beyond the noise: `climb.mount.gain` -0.07 → -0.09 share (-24.8 %). The 1-60 pace did not otherwise move.
