@@ -6,16 +6,16 @@ import { CONTENT, game, saveWith } from './helpers/content.ts';
 
 
 /*
- * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 2 game hours of the autopilot,
+ * A recorded session, pinned: a Durotar hero at the top of the band with auto-travel on plays 5 game hours of the autopilot,
  * crosses a zone change and sees a down rare come back. The hash was recorded on the code BEFORE the climb's speed-up (the
  * rares' return stored as a game time, the travel question remembered): no step of that work may re-record it, a difference is a
  * bug of the optimisation, never a balance move.
  */
 
-// Seed 3 since #470 (the inn-to-master walk lengthens a zone change: at seed 1 the hero no longer left Durotar within the two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
-const SEED = 3;
+// Seed 1, 5 game hours since #470 (the inn-to-master walk lengthens a zone change: the hero no longer left Durotar within two hours); seed 1 since the real walks (#285, the flat walk gone): at seed 7 the hero killed the rare again before it left the zone, so it was down again at the end.
+const SEED = 1;
 const START = 'zone:14';
-const HOURS = 2;
+const HOURS = 5;
 const RARE_LEFT_MS = 5 * 60_000;
 const hash = (g: ReturnType<typeof game>): string => createHash('sha1').update(fingerprint(g)).digest('hex');
 
@@ -37,7 +37,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
-    // Re-recorded on 2026-12-16 at seed 3 on the walk from the inn to the flight master (issue #470), the old record (seed 1) being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
+    // Re-recorded on 2026-12-16 on the walk from the inn to the flight master (issue #470, seed 1, horizon 2 h to 5 h), the old record being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
     // Re-recorded on 2026-12-12 on the horizon planner (issue #339 step 5a: the zone is chosen by the XP earned over `horizonMs`, a trip earning nothing, the rest at the base pace; the log puts off a met quest of another zone to make room), the old record being: 1e4892b5931c3934dabfe7105cf0d6c7d3e61166.
     // Re-recorded on 2026-12-12 on the planner (issue #339 step 3: one function, `bestWork`, says which zone the hero works in; the quests' round trips and the zone-change rule are gone, a zone is finished before it is left), the old record being: 20cd809410af2d7a5f3b83687daeeb2708cbb8a7.
     // Re-recorded on 2026-12-12 on the zone change as a played route (issue #339 step 2: real flights between the masters the hero knows, the fare paid, boats with their wait, discovery on landing), the old record being: a18ad03b31474e26187e403bd4e5e568530db4ad.
@@ -52,7 +52,7 @@ describe('a replayed climb session', () => {
     // Before: re-recorded on 2026-12-01 after the world-import batch caught up with main (issues #10, #37, #139 and #19 on top of #5, Frost Armor's chill, the guild's versions), the old record of #5 being: bc66342c8b8c589f564b38a06813960d0800e047.
     // Before: after issue #5 (Classic's racials played: the hero's race now gives its passives and actives, so the hours' fights, loot and walk move).
     // Before that, recorded on 2026-11-30 after issue #31 (the walk regenerates the real seconds walked, the loot window once); before that, on 2026-11-28 before issue #307.
-    expect(hash(g)).toBe('e531d810de0b47a44ec3bb0c518bd71c303e41c4');
+    expect(hash(g)).toBe('6ec55fc92b1b06011e0e7ea229dde48078e2e1fb');
   });
 
   it('replays from its seed and journal to the same fingerprint', () => {
