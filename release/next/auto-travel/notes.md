@@ -30,4 +30,6 @@ The planner's first decision for a new undead (Warrior, seed 1, `planWork` on a 
 | Before the import | 5, worth 1,445 XP | 2,067 | 1,220 | 1,342 |
 | After the import | 4, worth 770 XP | 1,454 | 1,220 | 1,342 |
 
-The seven other races stay before and after. The import: 1,677 to 1,678 quests, 10,205 to 10,209 items, 2,086 to 2,087 candidates; 28.6 s.
+The seven other races stay before and after.
+
+The gate's balance blocks against `main-v0.198.0@e9b26e97db` (`integrate`, 4 e2e workers; the e2e ran three times, see the Summary's test fixes): the played climbs (plain, mount, dungeons) and the routes (0 of 388 metrics) did not move beyond the noise. What moved is the measure, not the game: `zoneAtSeed` (`tools/balance/lib.ts`) drops a hero into the zone it measures and never touches the box, so from 2026-12-13 to now that hero left the measured zone. `climb.zonesH` (the climb at the zones' rates) 2,715 → 366 h, and the `rares` block (`rares.hoursToComplete` 45.5 h on main's base) moves with it. Those blocks read their zone again. The import: 1,677 to 1,678 quests, 10,205 to 10,209 items, 2,086 to 2,087 candidates; 28.6 s.
