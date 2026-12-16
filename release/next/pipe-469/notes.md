@@ -10,6 +10,7 @@ Closes #469
 
 ## Open
 - Counting the chain alone does not keep the undead: at level 1 `planWork` still sends the priest from Tirisfal Glades (zone:85) to Durotar (zone:14). Whether a rule « a new hero stays in his starting zone » is wanted is the owner's call, handed back on #469; `it.fails` in `new-hero-start.test.ts` flips to a failure once it passes.
+- The climb's `climb.bracket.11-20.zones` (112 → 2,116 min/level) and `31-40.zones` (8,548 → 29,813) moved in the measure, the 21-30 bracket did not; not traced to a zone. A follow-up to look at beside the approval.
 
 ## Measured
 The climb, this branch (`1fa2bb0`) against its base (`e9b26e9`), 8 seeds each, on the pipeline's runners:
