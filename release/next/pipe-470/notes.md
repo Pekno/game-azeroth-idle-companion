@@ -13,4 +13,4 @@ Closes #470
 
 ## Measured
 
-`climb`, this branch against its base (same seeds, GitHub runners): 1049 metrics compared, 1 moved beyond the noise: `climb.mount.gain` -0.07 → -0.09 share (-24.8 %). The 1-60 pace did not otherwise move.
+`climb`, this branch against its base (same seeds, GitHub runners): 1051 metrics compared, 1 moved beyond the noise (after the Town beat was dropped before the home walk): `climb.mount.gain` -0.07 → -0.05 share (+32.9 %). The 1-60 pace did not otherwise move.
