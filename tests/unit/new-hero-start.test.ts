@@ -140,19 +140,19 @@ describe('the planner for a new hero', () => {
     expect(planWork(g).zone.id, `${race} ${c}`).toBe(startZoneFor(CONTENT, race));
   };
 
-  it('keeps every race but the undead in its starting zone at level 1', () => {
-    for (const [race, cls] of RACES) {
-      if (race === 'mort-vivant') continue;
-      for (const c of [cls, 'Guerrier', 'Mage', 'Prêtre']) stays(race, c);
-    }
+  it('keeps every race in its starting zone at level 1', () => {
+    for (const [race, cls] of RACES) for (const c of [cls, 'Guerrier', 'Mage', 'Prêtre']) stays(race, c);
   });
 
-  // Counting a valley's chain alone does not keep the undead: Durotar still outbids Tirisfal Glades. A rule (a hero stays home) is the owner's call (issue #469); this documents it, and passes once it is settled.
-  it.fails('keeps the undead priest in Tirisfal Glades, not Durotar', () => stays('mort-vivant', 'Prêtre'));
+  // The other race's valley is no candidate while the hero's own has quests for him; once it has none, the zone's pricing decides as before (a level-20 human leaves Elwynn).
+  it('keeps a level-20 human’s leaving: his valley has nothing left for him', () => {
+    const g = newHero('humain', 'Guerrier', { level: 20 });
+    expect(planWork(g).zone.id).not.toBe(startZoneFor(CONTENT, 'humain'));
+  });
 
-  // The catch-up plays the same planner while the player is away: a new hero of a race the planner keeps home levels up in its own zone, and pays nothing for a trip.
-  it('keeps a human and a tauren in their starting zone through an hour of absence', () => {
-    for (const [race, cls] of [['humain', 'Guerrier'], ['tauren', 'Guerrier']]) {
+  // The catch-up plays the same planner while the player is away: a new hero levels up in its own zone, and pays nothing for a trip.
+  it('keeps a human, a tauren and an undead in their starting zone through an hour of absence', () => {
+    for (const [race, cls] of [['humain', 'Guerrier'], ['tauren', 'Guerrier'], ['mort-vivant', 'Prêtre']]) {
       const g = newHero(race, cls);
       const home = startZoneFor(CONTENT, race);
       const first = planWork(g);
@@ -163,22 +163,5 @@ describe('the planner for a new hero', () => {
       expect(r!.level.to, race).toBeGreaterThan(1);
       expect(g.player.zone, race).toBe(home);
     }
-  });
-
-  // An automatic `go` by zeppelin: today's only case is the undead's (see the expected failure above); its line says a better zone, the zeppelin, and neither « trop facile » nor a flight master.
-  it('says a better zone and names the zeppelin when it leaves Tirisfal Glades for Durotar by `go`', () => {
-    const g = newHero('mort-vivant', 'Prêtre');
-    g.settings.autoTravel = true;
-    const lines: string[] = [];
-    for (let t = 0; t < 10 * 60_000 && g.player.zone === startZoneFor(CONTENT, 'mort-vivant'); t += CONFIG.tickMs) {
-      g.step();
-      for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
-    }
-    expect(g.zone.lastPlan?.why).toBe('go');
-    const line = lines.find((l) => l.startsWith('Une meilleure zone t’attend ailleurs que Tirisfal Glades'));
-    expect(line).toBeDefined();
-    expect(line).toContain('zeppelin');
-    expect(line).not.toContain('maître de vol');
-    expect(line).not.toContain('trop facile');
   });
 });
