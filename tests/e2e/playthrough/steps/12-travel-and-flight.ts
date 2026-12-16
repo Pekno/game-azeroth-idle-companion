@@ -119,20 +119,28 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   const hop = await page.evaluate(() => {
     const legs = (window as any).__ga.game.zone.travel.route.legs as Array<{ kind: string; ms: number }>;
     const i = legs.findIndex((l) => l.kind === 'fly');
-    return { at: legs.slice(0, i).reduce((a, l) => a + l.ms, 0), ms: legs[i].ms, all: legs.reduce((a, l) => a + l.ms, 0) };
+    return { at: legs.slice(0, i).reduce((a, l) => a + l.ms, 0), ms: legs[i].ms, all: legs.reduce((a, l) => a + l.ms, 0), home: !!(legs[0] as { home?: boolean }).home, homeMs: legs[0].ms };
   });
   const flightAt = (t: number) => page.evaluate((v) => ((window as any).__ga.game.zone.t = v), t);
-  // The departure: the street's east end, the hero before the flight master (their title in gold), the wyvern perched.
-  await flightAt(CONFIG.zone.inn.hearthMs + 0.55 * FLIGHT.townMs);
-  await page.waitForTimeout(150);
-  await expect(page.locator('#plates')).toContainText(/Maîtr(e|esse) des coursiers du vent/);
-  await expect(page.locator('#plates')).toContainText('Zéphyrin');
-  // (The tracker lists the route's legs since #339: the title, then the leg under way, « Au maître de vol ».)
-  await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
-  await expect(page.locator('#tracker')).toContainText('Au maître de vol');
+  // The departure. When the stone lands away from the master (#470) the route's first leg is the walk from the bind to the master (it replaces the Town's street beat);
+  // else the street's east end, the hero before the flight master (their title in gold), the wyvern perched.
+  if (hop.home) {
+    await flightAt(CONFIG.zone.inn.hearthMs + 0.5 * hop.homeMs);
+    await page.waitForTimeout(150);
+    await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+    await expect(page.locator('#tracker')).toContainText('À pied');
+  } else {
+    await flightAt(CONFIG.zone.inn.hearthMs + 0.55 * FLIGHT.townMs);
+    await page.waitForTimeout(150);
+    await expect(page.locator('#plates')).toContainText(/Maîtr(e|esse) des coursiers du vent/);
+    await expect(page.locator('#plates')).toContainText('Zéphyrin');
+    // (The tracker lists the route's legs since #339: the title, then the leg under way, « Au maître de vol ».)
+    await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
+    await expect(page.locator('#tracker')).toContainText('Au maître de vol');
+  }
   await page.screenshot({ path: `${SHOTS}/02-flight-town.png` });
   // Halfway through the flight (travelMs on foot): the wyvern over the destination's map, on the trail.
-  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + hop.at + hop.ms / 2);
+  await flightAt(CONFIG.zone.inn.hearthMs + (hop.home ? 0 : FLIGHT.townMs) + hop.at + hop.ms / 2);
   await page.waitForTimeout(150);
   await expect(page.locator('#tracker')).toContainText('Voyage vers The Barrens');
   await expect(page.locator('#tracker')).toContainText('Vol : Orgrimmar, Durotar');
@@ -156,7 +164,7 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
     }
   }
   // The five near the end of the trail, where the formation is tightest against the picture's edge.
-  await flightAt(CONFIG.zone.inn.hearthMs + FLIGHT.townMs + hop.at + 0.95 * hop.ms);
+  await flightAt(CONFIG.zone.inn.hearthMs + (hop.home ? 0 : FLIGHT.townMs) + hop.at + 0.95 * hop.ms);
   for (const [vw, name] of [[1280, 1152], [1680, 1512]] as const) {
     await page.setViewportSize({ width: vw, height: 720 });
     await page.waitForTimeout(200);
