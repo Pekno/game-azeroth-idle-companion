@@ -654,8 +654,10 @@ describe('travel', () => {
     go.dispatch({ type: 'setAutoTravel', on: true });
     const want = planWork(go).zone.id;
     const lines: string[] = [];
+    let first: { kind: string; by?: string } | undefined;
     for (let t = 0; t < 2 * MIN && go.player.zone === ELWYNN; t += CONFIG.tickMs) {
       go.step();
+      first ??= go.zone.travel?.route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
       for (const e of go.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
     }
     // Where the planner sends him (plan.ts: the zone whose work pays most an hour, the way there priced) is a zone of his band, not Elwynn.
@@ -663,12 +665,35 @@ describe('travel', () => {
     expect(dest).toBe(want);
     expect(dest).not.toBe(ELWYNN);
     expect(CONTENT.zones.find((z) => z.id === dest)!.minLevel).toBeLessThanOrEqual(11);
-    expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi'))).toBe(true);
+    // Elwynn still holds some work for a level 11, but another zone pays more: the planner's reason is `go`, and the line says a better zone, never « trop facile » (`leave` is the next test's).
+    expect(go.zone.lastPlan?.why).toBe('go');
+    expect(lines.some((l) => l.startsWith('Une meilleure zone t’attend ailleurs que Elwynn Forest'))).toBe(true);
+    expect(lines.some((l) => l.includes('trop facile'))).toBe(false);
+    // The line names the way the route takes first: the zeppelin or the boat when it rides, else the flight master.
+    const way = first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol';
+    const dep = lines.find((l) => l.startsWith('Une meilleure zone'))!;
+    expect(dep).toContain(`pour rejoindre ${way}`);
+    if (way !== 'le maître de vol') expect(dep).not.toContain('maître de vol');
     // Within the band, it stays; and the journal replays the option.
     simulate(go, 2 * MIN);
     expect(go.player.zone).toBe(dest);
     const init = { seed: 5, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 } };
     expect(fingerprint(replay(init, go.journal, go.tick))).toBe(fingerprint(go));
+  });
+
+  it('a hero who outgrew the zone is told it is too easy (the planner\'s `leave`)', () => {
+    const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 20 };
+    const g = new Game({ content: CONTENT, seed: 5, save });
+    g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
+    g.dispatch({ type: 'setAutoTravel', on: true });
+    const lines: string[] = [];
+    for (let t = 0; t < 2 * MIN && g.player.zone === ELWYNN; t += CONFIG.tickMs) {
+      g.step();
+      for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
+    }
+    expect(g.player.zone).not.toBe(ELWYNN);
+    expect(g.zone.lastPlan?.why).toBe('leave');
+    expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi'))).toBe(true);
   });
 
   it('suggests the zone that fits the hero', () => {

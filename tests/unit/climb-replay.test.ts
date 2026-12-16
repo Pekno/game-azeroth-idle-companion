@@ -37,6 +37,7 @@ describe('a replayed climb session', () => {
   });
 
   it('ends on the pinned fingerprint', () => {
+    // Re-recorded on 2026-12-16 on the planner's start-zone rule (issue #469: a hero's own starting zone with work keeps another race's out of his plan; a zone's chain counted), the old record being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
     // Re-recorded on 2026-12-16 on the walk from the inn to the flight master (issue #470, seed 1, horizon 2 h to 5 h), the old record being: 1d06b6f1f672155349f9ecb8bbee4d4650089018.
     // Re-recorded on 2026-12-12 on the horizon planner (issue #339 step 5a: the zone is chosen by the XP earned over `horizonMs`, a trip earning nothing, the rest at the base pace; the log puts off a met quest of another zone to make room), the old record being: 1e4892b5931c3934dabfe7105cf0d6c7d3e61166.
     // Re-recorded on 2026-12-12 on the planner (issue #339 step 3: one function, `bestWork`, says which zone the hero works in; the quests' round trips and the zone-change rule are gone, a zone is finished before it is left), the old record being: 20cd809410af2d7a5f3b83687daeeb2708cbb8a7.

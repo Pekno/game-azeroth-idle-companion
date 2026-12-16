@@ -3,8 +3,11 @@ import { CONTENT, trainedSave } from './helpers/content.ts';
 import { sanitizeV4, toSave } from '../../src/save/migrate.ts';
 import { startZoneFor } from '../../src/content/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
+import { questEntry } from '../../src/sim/quests.ts';
 import { Game } from '../../src/sim/game.ts';
 import { newSave } from '../../src/sim/player.ts';
+import { catchUp } from '../../src/sim/offline.ts';
+import { planWork } from '../../src/sim/zone/plan.ts';
 import { ensureLeg, heroAt, homeSpot, homeYards, standAt } from '../../src/sim/zone/walk.ts';
 
 /*
@@ -129,5 +132,50 @@ describe('an old save and the save of the start', () => {
     // Once cleared (the first inn), the save has none.
     g.player.startBind = null;
     expect(toSave(g.player).startBind).toBeUndefined();
+  });
+});
+
+describe('the planner for a new hero', () => {
+  // The balance report's own setup for a hero placed in a zone: the quests below him done.
+  const done = (z: (typeof CONTENT.zones)[number], level: number): number[] => {
+    const i = z.quests.findIndex((q) => (q.level ?? level) >= level - CONFIG.scale.xp.questFull);
+    return (i > 0 ? z.quests.slice(0, i) : []).map(questEntry).filter((e) => e > 0).sort((a, b) => a - b);
+  };
+  const stays = (race: string, c: string): void => {
+    const g = newHero(race, c);
+    expect(planWork(g).zone.id, `${race} ${c}`).toBe(startZoneFor(CONTENT, race));
+  };
+
+  it('keeps every race in its starting zone at level 1', () => {
+    for (const [race, cls] of RACES) for (const c of [cls, 'Guerrier', 'Mage', 'Prêtre']) stays(race, c);
+  });
+
+  // The other race's valley is no candidate while the hero's own has quests for him; once it has none, the zone's pricing decides as before (a level-20 human leaves Elwynn).
+  it('keeps a level-20 human’s leaving: his valley has nothing left for him', () => {
+    const g = newHero('humain', 'Guerrier', { level: 20 });
+    expect(planWork(g).zone.id).not.toBe(startZoneFor(CONTENT, 'humain'));
+  });
+
+  // The catch-up plays the same planner while the player is away: a new hero levels up in its own zone, and pays nothing for a trip.
+  it('keeps a human, a tauren and an undead in their starting zone through an hour of absence', () => {
+    for (const [race, cls] of [['humain', 'Guerrier'], ['tauren', 'Guerrier'], ['mort-vivant', 'Prêtre']]) {
+      const g = newHero(race, cls);
+      const home = startZoneFor(CONTENT, race);
+      const first = planWork(g);
+      expect(first.zone.id, race).toBe(home);
+      expect(first.here?.tripMs ?? 0, race).toBe(0);
+      const r = catchUp(g, 3_600_000, { dungeonShare: 0 });
+      expect(r, race).not.toBeNull();
+      expect(r!.level.to, race).toBeGreaterThan(1);
+      expect(g.player.zone, race).toBe(home);
+    }
+  });
+  // The chain counted ahead must never dilute a hero who plays a zone mid-level: a follow-up that runs past the horizon is not counted (QA's finding, #469: the Barrens and Alterac read 0 XP).
+  it('keeps a mid-level hero in a zone with work: the Barrens at 18, Alterac at 35', () => {
+    for (const [id, level] of [['zone:17', 18], ['zone:36', 35]] as const) {
+      const z = CONTENT.zones.find((x) => x.id === id)!;
+      const g = newHero('humain', 'Guerrier', { level, zone: id, xp: 0, questsDone: done(z, level) });
+      expect(planWork(g).zone.id, id).toBe(id);
+    }
   });
 });
