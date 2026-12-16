@@ -162,15 +162,20 @@ export function drawLanding(g: Ctx2D, x: number, down: boolean, dy: number, k: n
   g.globalAlpha = 1;
 }
 
-/** The zeppelin's share of its baked size, and the ship's widest (it shrinks to fit between the shore and the view's edge, `shipScale`). */
+/** The ship's widest share of its baked size (it shrinks to fit between the shore and the view's edge, `shipScale`). The zeppelin and its towers are drawn at their baked size, the Town's scale. */
 export const TRANSPORT_SCALE = 0.6;
 /** Where the group stands on a deck: the road's feet line (the lift's `CAR_GROUND`), so that boarding moves nobody over the ground. */
 export const DECK_FEET = CAR_GROUND;
-/** How far over the ground the zeppelin's deck is (px): it flies, the ground goes by under it. */
-export const HOVER_PX = 34;
+/** How far the zeppelin's keel clears the ground (px): it flies, the ground goes by under it. */
+const HOVER_CLEAR = 16;
+/** How far over the ground the zeppelin's deck is (px): its keel under the deck, and the clearance. */
+export function hoverPx(): number {
+  const i = transportInfo(transportDisplay('zeppelin'));
+  return i.ground - i.marks.deck[2] + HOVER_CLEAR;
+}
 
 /** How far the group stands over the road's feet line on a deck of this kind: the ship's deck is at the line, the zeppelin's hovers. */
-export const deckRise = (kind: 'ship' | 'zeppelin'): number => (kind === 'zeppelin' ? HOVER_PX : 0);
+export const deckRise = (kind: 'ship' | 'zeppelin'): number => (kind === 'zeppelin' ? hoverPx() : 0);
 
 /**
  * The ship's scale when its deck's left end stands at the shore (`shoreX`): the biggest up to `TRANSPORT_SCALE` whose bow still fits in the view (never cropped), 0.3 at least.
@@ -213,15 +218,27 @@ const deckSpan = (kind: 'ship' | 'zeppelin'): readonly [number, number, number] 
  * A transport drawn with the left end of its deck at `deckX` and the deck at the feet line `feet` (raised by `deckRise` for the zeppelin), at `scale`, `slide` px to the right of
  * it (arriving) and `bob` px down. Drawn before the bodies, which stand on the deck.
  */
-export function drawTransport(g: Ctx2D, kind: 'ship' | 'zeppelin', deckX: number, scale: number, slide: number, bob: number, alpha: number, feet: number = DECK_FEET): void {
+export function drawTransport(g: Ctx2D, kind: 'ship' | 'zeppelin', deckX: number, scale: number, slide: number, bob: number, alpha: number, feet: number = DECK_FEET, fromRow = 0): void {
   if (alpha <= 0.01) return;
   const display = transportDisplay(kind);
   const img = transportSheet(display);
   const [d0, , dy] = deckSpan(kind);
+  const x = Math.round(deckX - d0 * scale + slide);
+  const y = Math.round(feet - deckRise(kind) - dy * scale + bob);
+  const rows = img.height - fromRow;
   g.globalAlpha = Math.min(1, alpha);
-  g.drawImage(img, Math.round(deckX - d0 * scale + slide), Math.round(feet - deckRise(kind) - dy * scale + bob), Math.round(img.width * scale), Math.round(img.height * scale));
+  g.drawImage(img, 0, fromRow, img.width, rows, x, y + Math.round(fromRow * scale), Math.round(img.width * scale), Math.round(rows * scale));
   g.globalAlpha = 1;
 }
+
+/** The zeppelin's gondola from its near edge down (the sheet's `rail` mark), drawn again over its passengers: they stand in it, their legs behind its side. */
+export function drawRail(g: Ctx2D, deckX: number, scale: number, slide: number, bob: number, alpha: number, feet: number = DECK_FEET): void {
+  const rail = transportInfo(transportDisplay('zeppelin')).marks.rail;
+  if (rail !== undefined) drawTransport(g, 'zeppelin', deckX, scale, slide, bob, alpha, feet, rail);
+}
+
+/** A transport's picture's width (px, baked). */
+export const transportW = (kind: 'ship' | 'zeppelin'): number => transportInfo(transportDisplay(kind)).w;
 
 /** The width of a deck at a scale (px). */
 export const deckWidth = (kind: 'ship' | 'zeppelin', scale: number): number => {
@@ -232,24 +249,14 @@ export const deckWidth = (kind: 'ship' | 'zeppelin', scale: number): number => {
 /** The zeppelin tower a dock wears (`tower:<dock>` in transports.json). Throws for a dock with none (every zeppelin dock of the world has one: sheets.test.ts). */
 export const towerOf = (dock: string): number => transportDisplay(`tower:${dock}`);
 
-/** How far the tower's platform (its `deck` mark) stands over the ground (px, drawn at `TRANSPORT_SCALE`, as the zeppelin it docks). */
+/** How far the tower's platform (its `deck` mark) stands over the ground (px: drawn at its baked size, the Town's scale, as the zeppelin it docks). */
 export function towerRise(display: number): number {
   const i = transportInfo(display);
-  return Math.round((i.ground - i.marks.deck[2]) * TRANSPORT_SCALE);
+  return i.ground - i.marks.deck[2];
 }
 
-/** The platform's ends (px) with its middle at `cx`. */
-export function towerDeck(display: number, cx: number): [number, number] {
-  const [d0, d1] = transportInfo(display).marks.deck;
-  const half = ((d1 - d0) * TRANSPORT_SCALE) / 2;
-  return [Math.round(cx - half), Math.round(cx + half)];
-}
-
-/** The tower with its platform's middle at `cx`, standing on the ground line `ground` (its picture's bottom row on it). */
-export function drawTower(g: Ctx2D, display: number, cx: number, ground: number): void {
+/** The tower with its door's middle (its `door` mark) at `doorX`, standing on the ground line `ground` (its picture's ground row on it). */
+export function drawTower(g: Ctx2D, display: number, doorX: number, ground: number): void {
   const i = transportInfo(display);
-  const img = transportSheet(display);
-  const [d0, d1] = i.marks.deck;
-  const s = TRANSPORT_SCALE;
-  g.drawImage(img, Math.round(cx - ((d0 + d1) / 2) * s), Math.round(ground - i.ground * s), Math.round(img.width * s), Math.round(img.height * s));
+  g.drawImage(transportSheet(display), Math.round(doorX - (i.marks.door ?? i.w / 2)), Math.round(ground - i.ground));
 }

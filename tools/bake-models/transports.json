@@ -2,10 +2,10 @@
   "kinds": {"ship": 3015, "zeppelin": 3031, "lift": 360, "landing": 10360, "tower:Orgrimmar": 13031, "tower:Grom'Gol Base Camp": 13031, "tower:Undercity": 13032},
   "displays": {
     "3015": {"wmo": "world/wmo/transports/transport_ship/transportship.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "scale": 0.3, "marks": {"deck": [42, 743, 639], "waterline": 711}},
-    "3031": {"wmo": "world/wmo/transports/transport_zeppelin/transport_zeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "scale": 0.3, "marks": {"deck": [239, 493, 566]}},
+    "3031": {"wmo": "world/wmo/transports/transport_zeppelin/transport_zeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "scale": 0.6, "marks": {"deck": [239, 493, 566], "rail": 550}},
     "360": {"m2": "world/kalimdor/mulgore/passivedoodads/thunderbluffelevator/elevatorcar.m2", "yaw": 180, "pitch": 0, "scale": 1, "marks": {"deck": [3, 114, 150]}},
     "10360": {"wmo": "world/wmo/elevators/thousandneedleselevator/thousandneedleselevator.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "top": 30, "scale": 1, "marks": {"deck": [0, 333, 259], "foot": [96, 366], "ramp": 285, "car": 385}},
-    "13031": {"wmo": "world/wmo/kalimdor/buildings/orczeppelinhouse/orczeppelinhouse.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -200, "scale": 0.3, "marks": {"deck": [0, 630, 154]}},
-    "13032": {"wmo": "world/wmo/lorderon/buildings/tirisfalglade/lorderonzeppelintower/lorderonzeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -200, "scale": 0.3, "marks": {"deck": [127, 346, 772]}}
+    "13031": {"wmo": "world/wmo/kalimdor/buildings/orczeppelinhouse/orczeppelinhouse.wmo", "yaw": 90, "pitch": 0, "doodadSet": 0, "cut": -200, "scale": 0.6, "marks": {"deck": [0, 678, 153], "door": 363}},
+    "13032": {"wmo": "world/wmo/lorderon/buildings/tirisfalglade/lorderonzeppelintower/lorderonzeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -200, "scale": 0.6, "marks": {"deck": [127, 346, 772], "door": 203}}
   }
 }

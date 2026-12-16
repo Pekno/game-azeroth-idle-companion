@@ -9,7 +9,7 @@ import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraIn
 import { glueInfoOf, type GlueScene } from '../../tools/bake-models/glues.ts';
 import { scaleMarks } from '../../tools/bake-models/town.ts';
 import { scaleTransportMarks } from '../../tools/bake-models/transports.ts';
-import { HOVER_PX, towerOf, towerRise } from '../../src/render/road-water.ts';
+import { hoverPx, towerOf, towerRise } from '../../src/render/road-water.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
 import { creatureLooks, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
@@ -727,7 +727,7 @@ describe('transport sheets', () => {
     }
   });
 
-  it('give every zeppelin dock its tower, at the zeppelin’s scale, its platform over the zeppelin’s cruise (render/dock-tower.ts)', () => {
+  it('give every zeppelin dock its tower, at the zeppelin’s scale (the Town’s), with a door, its platform over the zeppelin’s cruise (render/dock-tower.ts)', () => {
     initTransportInfo(sheet);
     const zep = sheet.sheets[sheet.kinds.zeppelin];
     const docks = (CONTENT.transports ?? []).filter((t) => t.kind === 'zeppelin').flatMap((t) => t.docks.map((d) => d.name));
@@ -735,10 +735,15 @@ describe('transport sheets', () => {
     for (const dock of docks) {
       const tower = sheet.sheets[towerOf(dock)];
       expect(tower, dock).toBeDefined();
-      // Baked at the zeppelin's px a yard (both 0.3 of the heroes' scale).
+      // Baked at the zeppelin's px a yard (both 0.6 of the heroes' scale, the Town's buildings').
       expect(tower.w / tower.yards, dock).toBeCloseTo(zep.w / zep.yards, 0);
-      expect(towerRise(towerOf(dock)), dock).toBeGreaterThan(HOVER_PX);
+      expect(towerRise(towerOf(dock)), dock).toBeGreaterThan(hoverPx());
+      expect(tower.marks.door, dock).toBeGreaterThan(0);
+      expect(tower.marks.door!, dock).toBeLessThan(tower.w);
     }
+    // The zeppelin's gondola: its near edge over its deck's line, its keel under it.
+    expect(zep.marks.rail).toBeLessThan(zep.marks.deck[2]);
+    expect(hoverPx()).toBeGreaterThan(zep.ground - zep.marks.deck[2]);
     // A ship's dock has none: it is a pier on the sea.
     expect(() => towerOf('Auberdine')).toThrow(/no transport display/);
   });
@@ -757,7 +762,8 @@ describe('transport sheets', () => {
 
   it('fit a 504 px scene across and stand passengers on a deck inside the picture, the keel on the ground line', () => {
     for (const [d, i] of Object.entries(sheet.sheets)) {
-      expect(i.w, d).toBeLessThanOrEqual(504);
+      // (The zeppelin is drawn at the Town's scale: wider than a scene, it is cut at its edges.)
+      if (Number(d) !== sheet.kinds.zeppelin) expect(i.w, d).toBeLessThanOrEqual(504);
       const [x0, x1, y] = i.marks.deck;
       expect(x0, d).toBeLessThan(x1);
       expect(x0, d).toBeGreaterThanOrEqual(0);
@@ -791,6 +797,7 @@ describe('transport sheets', () => {
   it('scale the marks of the config like the picture, keeping the outline pixel', () => {
     expect(scaleTransportMarks({ deck: [42, 743, 639], waterline: 711 }, 0.3)).toEqual({ deck: [13, 224, 192], waterline: 214 });
     expect(scaleTransportMarks({ deck: [10, 20, 30] }, 1)).toEqual({ deck: [10, 20, 30] });
+    expect(scaleTransportMarks({ deck: [239, 493, 566], rail: 550, door: 363 }, 0.6)).toEqual({ deck: [144, 296, 340], rail: 330, door: 218 });
     expect(scaleTransportMarks({ deck: [100, 300, 260], foot: [96, 366], ramp: 285, car: 385 }, 0.5)).toEqual({ deck: [51, 151, 131], foot: [49, 184], ramp: 143, car: 193 });
   });
 

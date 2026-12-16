@@ -544,6 +544,9 @@ export interface TransportInfo {
     foot?: readonly [x: number, y: number];
     ramp?: number;
     car?: number;
+    /** A zeppelin's gondola's near edge (y), drawn over its passengers' legs; a zeppelin tower's door (x, its middle). */
+    rail?: number;
+    door?: number;
   };
 }
 
@@ -560,7 +563,7 @@ export function initTransportInfo(json: unknown): void {
     if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || !isNums(i.marks.deck, 3)) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
     if (i.marks.waterline !== undefined && !Number.isFinite(i.marks.waterline)) throw new Error(`transport info ${key}: waterline is not a number`);
     if (i.marks.foot !== undefined && !isNums(i.marks.foot, 2)) throw new Error(`transport info ${key}: foot is not [x, y]`);
-    for (const m of ['ramp', 'car'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
+    for (const m of ['ramp', 'car', 'rail', 'door'] as const) if (i.marks[m] !== undefined && !Number.isFinite(i.marks[m])) throw new Error(`transport info ${key}: ${m} is not a number`);
     infos.set(Number(key), i);
   }
   const kinds = new Map<string, number>();

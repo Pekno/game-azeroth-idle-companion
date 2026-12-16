@@ -25,7 +25,7 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
-import { bodyRows, carCentre, deckRise, deckWidth, dockSurface, drawLanding, drawSeaGround, drawTower, drawTransport, drawWater, HOVER_PX, landingRise, shipScale, SURFACE, swimFeet, towerDeck, towerOf, towerRise } from './road-water.ts';
+import { bodyRows, carCentre, deckRise, deckWidth, dockSurface, drawLanding, drawRail, drawSeaGround, drawTower, drawTransport, drawWater, hoverPx, landingRise, transportW, shipScale, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { sailUp } from './dock-tower.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
@@ -54,6 +54,8 @@ import { YARD } from './dummy-yard.ts';
 import { SWIM_EASE_MS, waitK, DOCK_ARRIVE_MS, ghostBackPx, behindX, FLED_MS, FLED_SPEED, foeFrame, pvpPose, foeGround, leaveBehind, ROAD_SPEED, STROLL_SPEED, stepWalk, STRIDE_PX, strideOf, walkFrame, walking, type BehindWhat, type WalkView } from './walk.ts';
 import { zoneCenters } from './world-map.ts';
 
+/** The share of the camera's rise up a zeppelin tower that the scene's backdrop moves (it is far: render/dock-tower.ts). */
+const BACKDROP_K = 0.25;
 /** How far the group walks west (left, into the dark) on its way to the inn, and back. */
 const WALK = 70;
 const NIGHT = '#05060a';
@@ -611,22 +613,18 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const towerD = w.dock.towerAt !== null && w.dock.kind === 'zeppelin' ? towerOf(w.dock.tower) : null;
   const steps = w.dock.steps;
   const towerUp = towerD === null ? 0 : steps ? steps.up : sailUp(w.dock.sailFrom === null ? 0 : w.x - w.dock.sailFrom);
-  const camY = towerD === null ? 0 : Math.round((towerRise(towerD) - HOVER_PX) * towerUp);
-  // What stands on the ground is drawn `camY` lower.
+  const camY = towerD === null ? 0 : Math.round((towerRise(towerD) - hoverPx()) * towerUp);
+  // What stands by the road (the tower, the near grass) is drawn `camY` lower; the scene's backdrop, farther, a quarter of it (its ground still fills the view's foot),
+  // and the sky stays where it is.
   const grounded = (f: () => void) => (camY ? () => { g.save(); g.translate(0, camY); f(); g.restore(); } : f);
-  grounded(() => {
-    if (spans.length) {
-      drawSceneWater(g, game.zoneDef().id, now, road, spans, v.fx.time, !shipSea);
-      for (const [a, b] of spans) drawSeaGround(g, a, now, b);
-    } else drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
-  })();
-  // The sky over the scene's top, as the camera rises: the band under it, mirrored (no seam).
-  if (camY > 0) {
-    g.save();
-    g.scale(1, -1);
-    g.drawImage(g.canvas, 0, camY, W, camY, 0, -camY, W, camY);
-    g.restore();
-  }
+  const backY = Math.round(camY * BACKDROP_K);
+  g.save();
+  g.translate(0, backY);
+  if (spans.length) {
+    drawSceneWater(g, game.zoneDef().id, now, road, spans, v.fx.time, !shipSea);
+    for (const [a, b] of spans) drawSeaGround(g, a, now, b);
+  } else drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time, backY);
+  g.restore();
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
   const down = z.phase === 'dead' || z.phase === 'fallen' || z.phase === 'mourn';
   stepMoves(v.moves, game, w, order, slotsOf(game, order), (m, k) => joinFrom(game, w, m, k), down);
@@ -680,33 +678,37 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
   const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
   if (L.k > 0.01 && party.length) list.push({ feet: -1000, draw: () => drawLanding(g, car, L.down, L.dy, L.k) });
-  // The dock and the crossing (#307): the transport's picture, arriving from the right while it comes in. A ship stops with its deck's left end at the shore and the group walks
-  // onto it (`boardDx`); a zeppelin hovers in over the group, whose deck rises with it.
+  // The dock and the crossing (#307): the transport's picture, arriving while it comes in. A ship comes from the right and stops with its deck's left end at the shore, and the
+  // group walks onto it (`boardDx`); a zeppelin comes nose first from the left and hovers in over the group (on its tower's platform: its deck level with it), its gondola's
+  // near side over their legs once they are aboard (`rail`).
   let deckFeet = GZ + 14;
   let boardDx = 0;
   let shipS = 0.6;
+  let rail: (() => void) | null = null;
   const dockView = w.dock.view;
   // On a tower's platform the group stands where the zeppelin's deck will be.
-  const dockRise = towerD !== null && (!steps || steps.top) ? HOVER_PX : Math.round(deckRise(w.dock.kind) * w.dock.deck);
+  const dockRise = towerD !== null && (!steps || steps.top) ? hoverPx() : Math.round(deckRise(w.dock.kind) * w.dock.deck);
   if ((dockView || w.dock.deck > 0.01 || towerD !== null) && party.length) {
     const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
     const kind = w.dock.kind;
     deckFeet = Math.round(party.reduce((s, p) => s + p.feet, 0) / party.length);
-    shipS = kind === 'ship' ? shipScale(shoreBase) : 0.6;
-    // The tower stands up the road with its platform's middle over the group at its door (render/dock-tower.ts), and goes by on the crossing.
+    shipS = kind === 'ship' ? shipScale(shoreBase) : 1;
+    // The tower stands up the road with its door at the group (render/dock-tower.ts), and goes by on the crossing.
     const towerX = towerD === null ? 0 : cx + Math.round(w.dock.towerAt! - w.x);
     if (towerD !== null) list.push({ feet: -1001, draw: grounded(() => drawTower(g, towerD, towerX, deckFeet)) });
-    // The deck's left end: the shore for a ship (the group's middle walks to the deck's), the tower's platform's right end for a zeppelin (likewise), else under the group.
-    const deckX = kind === 'ship' ? shoreBase : towerD !== null ? towerDeck(towerD, cx)[1] : cx - deckWidth(kind, shipS) / 2;
-    if (kind === 'ship' || towerD !== null) boardDx = Math.round(deckX + deckWidth(kind, shipS) / 2 - cx);
+    // The deck's left end: the shore for a ship (the group's middle walks to the deck's), under the group for a zeppelin.
+    const deckX = kind === 'ship' ? shoreBase : cx - deckWidth(kind, shipS) / 2;
+    if (kind === 'ship') boardDx = Math.round(deckX + deckWidth(kind, shipS) / 2 - cx);
     // Away: it is out of sight until the last seconds before it docks, then slides in with the speed easing off.
     const near = dockView?.phase === 'away' ? Math.min(1, dockView.comesIn / DOCK_ARRIVE_MS) : 0;
     const visible = dockView ? (dockView.phase === 'away' ? dockView.comesIn < DOCK_ARRIVE_MS : true) : false;
-    const slide = Math.round(near * near * (W - deckX + 200));
+    const slide = Math.round(near * near * (kind === 'ship' ? W - deckX + 200 : -(deckX + transportW(kind) + 40)));
     const bob = kind === 'zeppelin' ? Math.round(Math.sin(now / 900) * 1.5) : Math.round(Math.sin(now / 1300));
-    if (visible || w.dock.deck > 0.01) list.push({ feet: -1000, draw: () => drawTransport(g, kind, deckX, shipS, slide, bob, visible ? 1 : w.dock.deck, deckFeet) });
+    const alpha = visible ? 1 : w.dock.deck;
+    if (visible || w.dock.deck > 0.01) list.push({ feet: -1000, draw: () => drawTransport(g, kind, deckX, shipS, slide, bob, alpha, deckFeet) });
+    if (kind === 'zeppelin' && w.dock.deck > 0.02) rail = () => drawRail(g, deckX, shipS, slide, bob, alpha, deckFeet);
   }
-  const boarding = (w.dock.kind === 'ship' || towerD !== null) && w.dock.deck > 0.02 && w.dock.deck < 0.98;
+  const boarding = w.dock.kind === 'ship' && w.dock.deck > 0.02 && w.dock.deck < 0.98;
   // The group goes into the tower and comes out on its platform by a fade, as the lift's ride.
   const fadeA = lifting ? L.alpha : towerD !== null && steps ? steps.alpha : 1;
   party.forEach((p, k) => {
@@ -982,6 +984,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // What the spells' effects lay on the ground goes behind the bodies, the rest over them (render/fx-director.ts).
   v.fx.draw(g, 'back');
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
+  rail?.();
   // The band of water over the swimmers and the ground (render/road-water.ts).
   for (const [a, b] of lake) drawWater(g, 1, now, SURFACE, a, b);
   // The sea of a ship's pier and crossing (the surface is the ship's waterline).

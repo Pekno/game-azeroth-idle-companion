@@ -3,15 +3,16 @@
  *
  * A zeppelin is boarded from the top of its tower (the client's own: Orgrimmar's and Grom'Gol's orc tower, Undercity's stone one, baked in `sheets/transports/`):
  * the group walks up the road to the tower's door (`walk`, the road going by), goes in (fades out), the camera rises along the tower (`up`: the ground goes down the
- * scene) and the group comes out on the platform at the top (fades in), where it waits. The zeppelin then docks beside the platform and the group walks onto its deck;
+ * scene) and the group comes out on the platform at the top (fades in), where it waits. The zeppelin then comes in nose first from the left and docks alongside, its deck
+ * under the group, which steps aboard;
  * on the crossing the tower goes by behind and the camera comes back down to the zeppelin's cruise (render/zone-scene.ts).
  * The steps fit in the time before the zeppelin docks: a short wait plays them faster, never slower.
  */
 
 import { CONFIG } from '../sim/config.ts';
 
-/** The road walked to the tower's door (px): the tower comes up the road from past the widest view's right edge. */
-export const APPROACH_PX = 420;
+/** The road walked to the tower's door (px): the tower (at the Town's scale, up to 220 px right of its door) comes up the road from past the widest view's right edge. */
+export const APPROACH_PX = 640;
 /** The walk's pace (the walk on foot's: the walk to the dock goes on) and the last ms of it, slowing down to the door. */
 const V = CONFIG.zone.pace.mobSpeed;
 const SLOW_MS = 1600;

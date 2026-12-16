@@ -310,10 +310,9 @@ export function stepWalk(w: WalkView, g: Game): void {
   if (steps && (w.dock.towerAt === null || w.dock.tower !== dk!.from)) [w.dock.towerAt, w.dock.tower] = [w.x + APPROACH_PX * (1 - steps.walk), dk!.from];
   else if (!dk) w.dock.towerAt = null;
   w.dock.sea = toward(w.dock.sea, dk && dk.kind === 'ship' ? 1 : 0, dt / DOCK_EASE_MS);
-  // From the tower's platform the group walks onto the zeppelin's deck once it is up there (or as the zeppelin is about to leave); with no tower the deck rises under it.
+  // On a zeppelin's tower the group steps aboard once it is on the platform (or as the zeppelin is about to leave); with no tower the deck rises under it.
   const aboard = !!dk && dk.phase !== 'away' && (!steps || steps.done || dk.leavesIn < BOARD_MS + DOCK_EASE_MS);
-  const walkOn = w.dock.kind === 'ship' || w.dock.towerAt !== null;
-  w.dock.deck = toward(w.dock.deck, aboard ? 1 : 0, dt / (walkOn ? BOARD_MS : DOCK_EASE_MS));
+  w.dock.deck = toward(w.dock.deck, aboard ? 1 : 0, dt / (w.dock.kind === 'ship' ? BOARD_MS : DOCK_EASE_MS));
   // Where the scenery stood as the crossing began: the shore goes by from there.
   if (dk?.phase === 'sailing') w.dock.sailFrom ??= w.x;
   else w.dock.sailFrom = null;
