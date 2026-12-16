@@ -10,7 +10,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 const SHOTS = 'test-results/screens';
 
 async function enter(page: Page, cls = 'Guerrier', level = 30, width = 1280): Promise<void> {
-  const save = { v: 4, name: 'Testeur', race: cls === 'Druide' ? 'tauren' : cls === 'Chaman' ? 'orc' : 'humain', gender: 'm', cls, level, xp: 0, zone: 'zone:12', settings: { autoTravel: true }, savedAt: Date.now() };
+  // Auto-travel off: the hero is over Elwynn's level and would leave it, a trip that starts with the walk to the flight master and opens no Town (#470).
+  const save = { v: 4, name: 'Testeur', race: cls === 'Druide' ? 'tauren' : cls === 'Chaman' ? 'orc' : 'humain', gender: 'm', cls, level, xp: 0, zone: 'zone:12', settings: { autoTravel: false }, savedAt: Date.now() };
   await page.setViewportSize({ width, height: 720 });
   await page.addInitScript((s) => {
     if (sessionStorage.getItem('e2e-seeded')) return;

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { encodeRuns, initZoneAreas, parseZoneAreas, zoneAt, zoneIn, type ZoneAreasFile } from '../../src/assets/zone-areas.ts';
 import { BAND_PX, FADE_MS, HOLD_MS, heroWorld, JUMP_YD, newSceneZone, SNAP_MS, stepSceneZone, underHero, type WorldPlace } from '../../src/render/scene-zone.ts';
+import { roadMap } from '../../src/render/minimap.ts';
 import { W } from '../../src/render/stage.ts';
 import { Game } from '../../src/sim/game.ts';
 import { flightMarksOf, landed, routeNow, travelRoute } from '../../src/sim/zone.ts';
@@ -150,5 +151,18 @@ describe('the hero’s place in the world (heroWorld)', () => {
     const last = rides[rides.length - 1];
     // Grom'gol to the Undercity stays on one continent: the zeppelin flies over the zones between (the Wetlands at 60 %), and lands in Tirisfal.
     expect([at(last, 0.6), at(last, 0.95)]).toEqual(['zone:11', 'zone:85']);
+  });
+});
+
+describe('the minimap on the road’s zone (roadMap)', () => {
+  it('shows the road’s zone when it is not the sim’s and the hero stands on its continent', () => {
+    const g = new Game({ seed: 3, content: CONTENT, save: { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), zone: 'zone:40' } as never });
+    expect(roadMap(g, null)).toBeNull();
+    expect(roadMap(g, 'zone:40')).toBeNull();
+    const elwynn = roadMap(g, 'zone:12');
+    expect(elwynn?.zone.id).toBe('zone:12');
+    expect(elwynn?.at).toEqual(heroWorld(g)!.at);
+    // Durotar is on the other continent: the sim's own picture stays.
+    expect(roadMap(g, 'zone:14')).toBeNull();
   });
 });
