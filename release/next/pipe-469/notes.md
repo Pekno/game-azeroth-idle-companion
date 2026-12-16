@@ -9,10 +9,8 @@ Closes #469
 ## Decisions
 - Narrow rule, option B (the owner, #469): another race's starting zone is not a candidate while a hero's own has quests for him.
 
-## Open
-- Fix round 1 (QA): the zones block's jump (the Barrens at 18, Alterac at 35 read 0 XP) was the chain's last follow-up crossing the horizon and diluting the hero's own zone, so he left; traced with a probe and fixed (a follow-up counts only while it fits within the horizon), with a test. The climb must be measured again.
-
 ## Measured
-The climb, this branch with the rule (`806634f`) against its base (`e9b26e9`), on the pipeline's runners, 5 metrics moved beyond the noise:
-- The simulated climb: `climb.halfwayLevel.sim` 43.9 → 42.6 (-2.9 %); `climb.simH` did not move beyond the noise, so the 1→60 pace is the same.
-- The zones' rate model (a single value, no seed spread) moved as in the earlier measure: `climb.bracket.11-20.zones` 112 → 2,116 min/level, `climb.bracket.31-40.zones` 8,548 → 29,813, `climb.zonesH` 2,715 → 6,593 h, `climb.mount.gain` -0.07 → -0.05. I did not trace which zone tips; they read as a jump of that model, not of the played climb.
+After fix round 1 (`6f63273`), zones and climb, on the pipeline's runners, against the branch before the fix:
+- The zones block is back to main's numbers: the Barrens (`zone:17`) 0 → 225 XP/min, 94.5 min/level; Alterac (`zone:36`) 0 → 23.3 XP/min, 18,859 min/level.
+- `climb.bracket.11-20.zones` 2,116 → 112 min/level, `climb.bracket.31-40.zones` 29,813 → 8,548, `climb.zonesH` 6,593 → 2,715 h: the values of main. `climb.mount.hours` 270 → 243 h.
+- `climb.halfwayLevel.sim` no longer moves beyond the noise; the simulated climb did not move.
