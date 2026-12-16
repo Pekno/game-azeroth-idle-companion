@@ -86,8 +86,12 @@ export async function travelAndFlight(ctx: Ctx): Promise<void> {
   await map.locator('[data-zone="zone:14"]').click();
   await expect(map.locator('.mza')).toContainText('Clique un maître de vol d’ici pour annuler.');
   const own = page.locator('#wmmk .wmk.flight.go').first();
-  await own.hover({ force: true });
-  await expect(page.locator('#tip')).toContainText('Annuler le départ');
+  // The marks' layer is redrawn for Durotar a frame after the panel: under load the first hover can land on the Barrens' marks still there, so it is made again.
+  await expect(async () => {
+    await page.mouse.move(4, 4);
+    await own.hover({ force: true });
+    await expect(page.locator('#tip')).toContainText('Annuler le départ', { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await own.click({ force: true });
   await expect(map).toBeHidden();
   await expect(chat).toContainText('Tu restes où tu es.');
