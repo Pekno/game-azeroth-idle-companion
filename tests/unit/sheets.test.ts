@@ -9,6 +9,7 @@ import { FLORA_KEY_RE, FLORA_KINDS, FLORA_SET_RE, floraOf, glueInfo, initFloraIn
 import { glueInfoOf, type GlueScene } from '../../tools/bake-models/glues.ts';
 import { scaleMarks } from '../../tools/bake-models/town.ts';
 import { scaleTransportMarks } from '../../tools/bake-models/transports.ts';
+import { HOVER_PX, towerOf, towerRise } from '../../src/render/road-water.ts';
 import { floorColorsOf, variantsOf, type FloraPiece } from '../../tools/bake-models/flora.ts';
 import { classSign, SERVICE_PIECE, SERVICE_SIGNS } from '../../src/render/town-style.ts';
 import { creatureLooks, objectDisplays, questObjectDisplays, steedDisplays } from '../../src/content/displays.ts';
@@ -724,6 +725,22 @@ describe('transport sheets', () => {
       expect(files, `${t.id} (${t.kind}) wears ${display}`).toContain(`${display}.png`);
       expect(transportInfo(display).w, t.id).toBeGreaterThan(0);
     }
+  });
+
+  it('give every zeppelin dock its tower, at the zeppelin’s scale, its platform over the zeppelin’s cruise (render/dock-tower.ts)', () => {
+    initTransportInfo(sheet);
+    const zep = sheet.sheets[sheet.kinds.zeppelin];
+    const docks = (CONTENT.transports ?? []).filter((t) => t.kind === 'zeppelin').flatMap((t) => t.docks.map((d) => d.name));
+    expect(new Set(docks)).toEqual(new Set(['Orgrimmar', 'Undercity', "Grom'Gol Base Camp"]));
+    for (const dock of docks) {
+      const tower = sheet.sheets[towerOf(dock)];
+      expect(tower, dock).toBeDefined();
+      // Baked at the zeppelin's px a yard (both 0.3 of the heroes' scale).
+      expect(tower.w / tower.yards, dock).toBeCloseTo(zep.w / zep.yards, 0);
+      expect(towerRise(towerOf(dock)), dock).toBeGreaterThan(HOVER_PX);
+    }
+    // A ship's dock has none: it is a pier on the sea.
+    expect(() => towerOf('Auberdine')).toThrow(/no transport display/);
   });
 
   it('are one indexed picture a display, and transports.json holds the config’s displays and kinds and no other', () => {

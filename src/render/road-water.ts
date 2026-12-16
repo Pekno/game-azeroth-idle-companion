@@ -228,3 +228,28 @@ export const deckWidth = (kind: 'ship' | 'zeppelin', scale: number): number => {
   const [d0, d1] = deckSpan(kind);
   return (d1 - d0) * scale;
 };
+
+/** The zeppelin tower a dock wears (`tower:<dock>` in transports.json). Throws for a dock with none (every zeppelin dock of the world has one: sheets.test.ts). */
+export const towerOf = (dock: string): number => transportDisplay(`tower:${dock}`);
+
+/** How far the tower's platform (its `deck` mark) stands over the ground (px, drawn at `TRANSPORT_SCALE`, as the zeppelin it docks). */
+export function towerRise(display: number): number {
+  const i = transportInfo(display);
+  return Math.round((i.ground - i.marks.deck[2]) * TRANSPORT_SCALE);
+}
+
+/** The platform's ends (px) with its middle at `cx`. */
+export function towerDeck(display: number, cx: number): [number, number] {
+  const [d0, d1] = transportInfo(display).marks.deck;
+  const half = ((d1 - d0) * TRANSPORT_SCALE) / 2;
+  return [Math.round(cx - half), Math.round(cx + half)];
+}
+
+/** The tower with its platform's middle at `cx`, standing on the ground line `ground` (its picture's bottom row on it). */
+export function drawTower(g: Ctx2D, display: number, cx: number, ground: number): void {
+  const i = transportInfo(display);
+  const img = transportSheet(display);
+  const [d0, d1] = i.marks.deck;
+  const s = TRANSPORT_SCALE;
+  g.drawImage(img, Math.round(cx - ((d0 + d1) / 2) * s), Math.round(ground - i.ground * s), Math.round(img.width * s), Math.round(img.height * s));
+}

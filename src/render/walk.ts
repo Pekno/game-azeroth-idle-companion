@@ -2,6 +2,7 @@ import { CONFIG } from '../sim/config.ts';
 import type { Game } from '../sim/game.ts';
 import type { Mate } from '../sim/types.ts';
 import { roadK, stepWaitMs } from '../sim/mount.ts';
+import { APPROACH_PX, towerPhase, type TowerPhase } from './dock-tower.ts';
 import { approachK, ghostRoadMs, ghostRunMs, heroDock, heroGhost, heroRide, routeNow, travelLegOf, heroRideAhead, heroSeg, heroWaterAhead, objectiveEvent, walkHome, walkSkipped, type DockView, type OutingNode, type ZoneEvent, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { POSE_FRAMES, type Pose } from './body.ts';
 import type { FoeAct } from './combat.ts';
@@ -130,8 +131,11 @@ export interface WalkView {
   water: WaterSpan[];
   /** The lift under the group, from its ride's phase (render/lift-ride.ts): the landing and the car, the group on the ramp, the car's rise. */
   lift: LiftView;
-  /** The dock and the crossing (#307): how present the sea is (a ship's: 0 to 1, eased), how far the group is on the deck (0 to 1, eased), the kind of the transport last at the dock and the sim's view of it now. */
-  dock: { sea: number; deck: number; kind: 'ship' | 'zeppelin'; view: DockView | null; sailFrom: number | null };
+  /**
+   * The dock and the crossing (#307): how present the sea is (a ship's: 0 to 1, eased), how far the group is on the deck (0 to 1, eased), the kind of the transport last at the dock and the sim's view of it now.
+   * A zeppelin's tower (render/dock-tower.ts): the road walked at which it stands (`towerAt`, the group at its door; null: no tower), the dock it is, and its steps now.
+   */
+  dock: { sea: number; deck: number; kind: 'ship' | 'zeppelin'; view: DockView | null; sailFrom: number | null; towerAt: number | null; tower: string; steps: TowerPhase | null };
 }
 
 /** Who comes to the group: a quest giver (their offer too), a quest's ender (who walks onto the road, or comes up to the turn-in), a stranger. */
@@ -153,7 +157,7 @@ export type Visit = Sighted & {
   pad: number | null;
 };
 
-export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, water: [], lift: noLift(), dock: { sea: 0, deck: 0, kind: 'ship', view: null, sailFrom: null } });
+export const newWalk = (): WalkView => ({ x: 0, moved: 0, dt: 0, v: 0, at: -1, reached: null, from: null, fight: null, pull: false, looted: false, foe: 0, behind: [], left: null, event: null, giver: 0, giverSpec: null, nodes: [], vanish: null, pack: null, stop: null, visit: null, swim: 0, water: [], lift: noLift(), dock: { sea: 0, deck: 0, kind: 'ship', view: null, sailFrom: null, towerAt: null, tower: '', steps: null } });
 
 /** The group sinks into the water and climbs out of it in this many game ms; the lift's landing fades out in `LIFT_EASE_MS` once the ride is over. */
 export const SWIM_EASE_MS = 220;
@@ -300,8 +304,16 @@ export function stepWalk(w: WalkView, g: Game): void {
   const dk = g.mode === 'zone' ? heroDock(g) : null;
   if (dk) w.dock.kind = dk.kind;
   w.dock.view = dk;
+  // A zeppelin's tower: it stands APPROACH_PX up the road as the wait begins (less what was walked of it, for a hero loaded mid-way) and stays there, behind on the crossing.
+  const steps = dk?.kind === 'zeppelin' && dk.phase !== 'sailing' ? towerPhase(dk.into, dk.dockAt) : null;
+  w.dock.steps = steps;
+  if (steps && (w.dock.towerAt === null || w.dock.tower !== dk!.from)) [w.dock.towerAt, w.dock.tower] = [w.x + APPROACH_PX * (1 - steps.walk), dk!.from];
+  else if (!dk) w.dock.towerAt = null;
   w.dock.sea = toward(w.dock.sea, dk && dk.kind === 'ship' ? 1 : 0, dt / DOCK_EASE_MS);
-  w.dock.deck = toward(w.dock.deck, dk && dk.phase !== 'away' ? 1 : 0, dt / (dk?.kind === 'zeppelin' || (!dk && w.dock.kind === 'zeppelin') ? DOCK_EASE_MS : BOARD_MS));
+  // From the tower's platform the group walks onto the zeppelin's deck once it is up there (or as the zeppelin is about to leave); with no tower the deck rises under it.
+  const aboard = !!dk && dk.phase !== 'away' && (!steps || steps.done || dk.leavesIn < BOARD_MS + DOCK_EASE_MS);
+  const walkOn = w.dock.kind === 'ship' || w.dock.towerAt !== null;
+  w.dock.deck = toward(w.dock.deck, aboard ? 1 : 0, dt / (walkOn ? BOARD_MS : DOCK_EASE_MS));
   // Where the scenery stood as the crossing began: the shore goes by from there.
   if (dk?.phase === 'sailing') w.dock.sailFrom ??= w.x;
   else w.dock.sailFrom = null;
@@ -324,6 +336,11 @@ export function stepWalk(w: WalkView, g: Game): void {
   if (ride) {
     w.x = x0 + rampDx;
     w.v = dt > 0 ? rampDx / dt : v0;
+  }
+  // Up to a zeppelin's tower the road goes by with the walk to its door, which ends there to the pixel.
+  if (steps && w.dock.towerAt !== null) {
+    w.x = w.dock.towerAt - APPROACH_PX * (1 - steps.walk);
+    if (dt > 0) w.v = (w.x - x0) / dt;
   }
   // Standing by it: exactly on the stop (a visitor or a node is where the group stops, to the pixel).
   if (stop !== null && ((x0 <= stop && w.x > stop) || (target === 0 && stop - w.x >= 0 && stop - w.x <= STOP_PX))) {

@@ -338,11 +338,15 @@ export function heroWaterAhead(g: Game): { into: number; spans: Array<{ from: nu
 /**
  * The transport the group is at the dock of, or riding, now (#307; read-only, for the scene): `away` the group waits at the pier and the transport is not there yet
  * (`comesIn` ms to its arrival), `docked` it stands there, the group aboard, until it leaves (`leavesIn`), `sailing` the crossing (`p` how far, 0 to 1, `leftMs` the time left).
- * All from the leg's own times, so the scene and the bar agree. Null with no trip, no ride in reach, or off the `wait` phase.
+ * All from the leg's own times, so the scene and the bar agree. Null with no trip, no ride in reach, or off the `wait` phase. `dock` is where the transport goes, `from` the
+ * dock the group waits at; `into` the ms since the wait began and `dockAt` when, in them, the transport docks (the zeppelin tower's walk and climb are timed by them).
  */
 export interface DockView {
   kind: 'ship' | 'zeppelin';
   dock: string;
+  from: string;
+  into: number;
+  dockAt: number;
   phase: 'away' | 'docked' | 'sailing';
   comesIn: number;
   leavesIn: number;
@@ -364,14 +368,14 @@ export function heroDock(g: Game): DockView | null {
   const rn = routeNow(g);
   if (rn && (rn.leg.kind === 'wait' || rn.leg.kind === 'ride') && rn.leg.by) {
     const l = rn.leg;
-    if (l.kind === 'wait') return { kind: l.by!, dock: l.to, phase: rn.into < (l.dockAt ?? 0) ? 'away' : 'docked', comesIn: Math.max(0, (l.dockAt ?? 0) - rn.into), leavesIn: Math.max(0, l.ms - rn.into), p: 0, leftMs: 0 };
-    return { kind: l.by!, dock: l.to, phase: 'sailing', comesIn: 0, leavesIn: 0, p: rn.p, leftMs: Math.max(0, l.ms - rn.into) };
+    if (l.kind === 'wait') return { kind: l.by!, dock: l.to, from: l.from, into: rn.into, dockAt: l.dockAt ?? 0, phase: rn.into < (l.dockAt ?? 0) ? 'away' : 'docked', comesIn: Math.max(0, (l.dockAt ?? 0) - rn.into), leavesIn: Math.max(0, l.ms - rn.into), p: 0, leftMs: 0 };
+    return { kind: l.by!, dock: l.to, from: l.from, into: 0, dockAt: 0, phase: 'sailing', comesIn: 0, leavesIn: 0, p: rn.p, leftMs: Math.max(0, l.ms - rn.into) };
   }
   const fy = ferryNow(g);
   if (fy) {
     const b = fy.boat;
     const phase = fy.into < b.dockAt ? 'away' : fy.into < b.wait ? 'docked' : 'sailing';
-    return { kind: b.kind, dock: b.dock, phase, comesIn: Math.max(0, b.dockAt - fy.into), leavesIn: Math.max(0, b.wait - fy.into), p: Math.max(0, Math.min(1, (fy.into - b.wait) / (fy.ms - b.wait))), leftMs: Math.max(0, fy.ms - fy.into) };
+    return { kind: b.kind, dock: b.dock, from: b.from, into: fy.into, dockAt: b.dockAt, phase, comesIn: Math.max(0, b.dockAt - fy.into), leavesIn: Math.max(0, b.wait - fy.into), p: Math.max(0, Math.min(1, (fy.into - b.wait) / (fy.ms - b.wait))), leftMs: Math.max(0, fy.ms - fy.into) };
   }
   return null;
 }
