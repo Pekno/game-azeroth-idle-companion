@@ -5,8 +5,9 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
  * The wait at the dock and the crossing on the road scene (issue #307). A zone change whose route is a wait at the pier then the ride of a ship or a zeppelin is put on the hero through `window.__ga` (the route's
  * own times: the sim's `heroDock` reads them): at the pier's end with the transport away (the sea under a ship's pier, nothing in sight), the transport coming in, docked with
  * the group aboard, and under way with the scenery sliding by (over water for the ship, in the sky for the zeppelin). The outing bar says the wait with its countdown, then the
- * crossing with its time left. A zeppelin is waited for on its tower (render/dock-tower.ts): the group walks up to Orgrimmar's tower, goes in, the camera rises and it waits on the
- * platform. Looked at in `dock-<kind>-<state>-<w>.png` (the whole scene and a crop of the group).
+ * crossing with its time left. A zeppelin is waited for on its tower (render/dock-tower.ts): the group walks up to Orgrimmar's tower, goes in at its door, the camera rises and it
+ * waits on the platform; the crossing keeps the platform's height, and at its end the group comes down Undercity's tower and out of its door. Looked at in
+ * `dock-<kind>-<state>-<w>.png` (the whole scene and a crop of the group).
  */
 
 test.use({ deviceScaleFactor: 2 });
@@ -15,7 +16,7 @@ type Kind = 'ship' | 'zeppelin';
 const DOCK = { ship: 'Auberdine', zeppelin: 'Undercity' } as const;
 /** The dock the group waits at: a zeppelin's has its tower (transports.json `tower:<dock>`), a ship's dock none. */
 const FROM = { ship: 'Test dock', zeppelin: 'Orgrimmar' } as const;
-/** When, into the wait, the group stands waiting: past the zeppelin tower's walk and climb (render/dock-tower.ts, 13.7 s). */
+/** When, into the wait, the group stands waiting: past the zeppelin tower's walk, door, climb and upper doorway (render/dock-tower.ts, 15.1 s). */
 const STANDS = { ship: 2000, zeppelin: 16_000 } as const;
 /** The route's own times, ms from the flight's start: 60 s of wait (the transport docks 20 s before it leaves), a 90 s crossing. */
 const RIDE = { wait: 60_000, stop: 20_000, ms: 90_000, from: 0 };
@@ -62,7 +63,7 @@ async function settle(page: Page, ms = 700): Promise<void> {
   await page.waitForTimeout(150);
 }
 
-const dock = (page: Page) => page.evaluate(() => { const w = (window as any).__ga.view.walk; return { phase: w.dock.view?.phase ?? null, sea: w.dock.sea, deck: w.dock.deck, v: w.v, kind: w.dock.kind, top: w.dock.steps?.top ?? null }; });
+const dock = (page: Page) => page.evaluate(() => { const w = (window as any).__ga.view.walk; return { phase: w.dock.view?.phase ?? null, sea: w.dock.sea, deck: w.dock.deck, v: w.v, kind: w.dock.kind, top: w.dock.steps?.top ?? null, gate: w.dock.steps?.gate ?? null, tower: w.dock.towerAt !== null ? w.dock.tower : null }; });
 
 for (const kind of ['ship', 'zeppelin'] as const) {
   for (const w of [1152, 1512]) {
@@ -124,6 +125,17 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       await expect(page.locator('body')).toContainText(new RegExp(`En ${kind === 'ship' ? 'bateau' : 'zeppelin'} : .*→ ${DOCK[kind]}`));
       await expect(page.locator('body')).toContainText(/\d+[\s\u00A0]s|\d+[\s\u00A0]min[\s\u00A0]\d\d[\s\u00A0]s/);
       await shot('sailing');
+      if (kind === 'zeppelin') {
+        // Landed: down the far tower, the group comes out of its door onto the road.
+        await onTrip(page, kind, start + RIDE.wait + RIDE.ms - 1200);
+        await settle(page, 600);
+        const land = await dock(page);
+        expect(land.phase).toBe('sailing');
+        expect(land.tower).toBe(DOCK.zeppelin);
+        expect(land.top).toBe(false);
+        expect(land.gate).toMatchObject({ at: 'door', out: true });
+        await shot('landed');
+      }
       // Off it: the transport goes and the group is on the ground again.
       await onTrip(page, kind, start + RIDE.wait + RIDE.ms + 1000);
       await settle(page, 2500);

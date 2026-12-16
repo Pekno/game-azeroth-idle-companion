@@ -697,7 +697,7 @@ async function bakeStillPiece(job: StillJob, sheet: string, colors: number, o: B
  * where the WMO says (doodads.json; the particle emitters left out: the scenes play their own). Null when the export or one
  * of its textures is missing (reported, with `hint`, the command that exports it).
  */
-function stillModel(key: string, dir: string, def: { wmo?: string; m2?: string }, base: string, hint: string): { url: string; doodads: StillJob['doodads'] } | null {
+function stillModel(key: string, dir: string, def: { wmo?: string; m2?: string; hide?: string[] }, base: string, hint: string): { url: string; doodads: StillJob['doodads'] } | null {
   const url = (path: string) => `${base}/@fs/${path.replaceAll('\\', '/')}`;
   const wmoFile = join(dir, 'wmo.json');
   const root = def.wmo ? (existsSync(wmoFile) ? join(dir, (JSON.parse(readFileSync(wmoFile, 'utf8')) as { gltf: string }).gltf) : undefined) : gltfIn(dir, `${basename(def.m2 ?? '', '.m2').toLowerCase()}.gltf`);
@@ -717,6 +717,8 @@ function stillModel(key: string, dir: string, def: { wmo?: string; m2?: string }
   for (const d of placed) {
     // The client draws these as particles (the chimney's smoke is a flat sheet of mesh); the street plays its own.
     if (/particleemitters/.test(d.file)) continue;
+    // A doodad the piece's `hide` names is left out too (the zeppelin's propeller: the scene spins its own picture).
+    if (def.hide?.some((h) => d.file.includes(h))) continue;
     const path = join(dir, d.file);
     if (!existsSync(path)) {
       console.log(`${key}: doodad ${d.file} is not exported, left out`);
@@ -753,7 +755,7 @@ async function bakeTransport(e: TransportEntry, o: BakeOptions, page: BakePage, 
   if (!model) return false;
   const { url, doodads } = model;
   const scale = o.scale * (e.def.scale ?? 1);
-  const job: StillJob = { url, opaque: !!e.def.wmo, cut: e.def.wmo ? (e.def.cut ?? 0) : undefined, top: e.def.top, hide: e.def.hide, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale, ss: STILL_SS };
+  const job: StillJob = { url, opaque: !!e.def.wmo, cut: e.def.wmo ? (e.def.cut ?? 0) : undefined, top: e.def.top, hide: e.def.hide, keyed: e.def.keyed, doodads, yaw: e.def.yaw, pitch: e.def.pitch, scale, ss: STILL_SS };
   const still = await bakeStillPiece(job, e.sheet, TOWN_COLORS, o, page);
   const yards = Math.round(((still.w - 2) / scale) * 10) / 10;
   writeTransportsInfo({ [e.display]: { w: still.w, h: still.h, ax: still.ax, ground: still.h - 2, yards, marks: scaleTransportMarks(e.def.marks, e.def.scale ?? 1) } });

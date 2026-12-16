@@ -16,17 +16,19 @@ import { hashOf, type Tab, type Ws } from './shell.ts';
 
 /*
  * The Docks tab: the wait at a dock and the crossing as the game's own zone scene plays them (render/zone-scene.ts `drawZone`), for every dock of every boat and zeppelin:
- * a Game in the dock's zone is put on a zone change whose legs are a walk to the dock, the wait (the transport docking `STOP_MS` before it leaves) and the ride, as the e2e
+ * a Game in the dock's zone is put on a zone change whose legs are a walk to the dock, the wait (the transport docking `STOP_MS` before it leaves), the ride and a walk on, as the e2e
  * `dock-wait.spec.ts` does, and its clock is played, paused, scrubbed and sped up here. A zeppelin's dock shows its tower (render/dock-tower.ts). Hash: `#docks/<n>`.
  * Nothing steps the sim: only the clock (`game.time`, `zone.t`) moves.
  */
 
-/** The legs' own times (ms): the walk up to the dock, the wait (the transport docks STOP_MS before its end), the crossing. */
+/** The legs' own times (ms): the walk up to the dock, the wait (the transport docks STOP_MS before its end), the crossing, the walk on from the far dock. */
 const WALK_MS = 6000;
 const WAIT_MS = 45_000;
 const STOP_MS = 15_000;
-const RIDE_MS = 30_000;
-const TOTAL_MS = WALK_MS + WAIT_MS + RIDE_MS;
+const RIDE_MS = 40_000;
+const ON_MS = 8000;
+const LAND_MS = WALK_MS + WAIT_MS + RIDE_MS;
+const TOTAL_MS = LAND_MS + ON_MS;
 const SPEEDS = [0.5, 1, 2, 4, 8] as const;
 /** The canvas's on-screen scale. */
 const ZOOM = 3;
@@ -55,6 +57,7 @@ function dockGame(content: Content, ws: Ws, p: DockPick): Game {
     { kind: 'walk', ms: WALK_MS, from: 'Inn', to: d.name, yd: 40 },
     { kind: 'wait', ms: WAIT_MS, from: d.name, to: other.name, by: p.t.kind, transport: p.t.id, dockAt: WAIT_MS - STOP_MS },
     { kind: 'ride', ms: RIDE_MS, from: d.name, to: other.name, by: p.t.kind, transport: p.t.id },
+    { kind: 'walk', ms: ON_MS, from: other.name, to: 'Inn', yd: 40 },
   ];
   const z = g.zone;
   z.travel = { to: other.zone ?? zone, route: { ms: TOTAL_MS, fare: 0, paid: true, legs } } as typeof z.travel;
@@ -105,7 +108,8 @@ export const docksTab: Tab = (() => {
     const rn = routeNow(game);
     const dk = heroDock(game);
     const s = view.walk.dock.steps;
-    const step = !rn ? '-' : rn.leg.kind === 'walk' ? 'walking to the dock' : !dk ? rn.leg.kind : dk.phase === 'sailing' ? 'crossing' : dk.phase === 'docked' ? (view.walk.dock.deck > 0.98 ? 'aboard, waiting to leave' : 'docked, boarding') : !s ? 'waiting on the pier' : s.walk < 1 ? 'walking to the tower' : !s.top ? 'going in' : s.up < 1 ? 'climbing (camera up)' : 'waiting on the platform';
+    const tower = !s ? '' : s.walk < 1 ? (s.top ? 'gliding to the far tower' : 'walking to the tower') : s.inside ? `inside, camera going ${dk?.phase === 'sailing' ? 'down' : 'up'}` : s.gate ? `${s.gate.out ? 'out of' : 'into'} the ${s.gate.at === 'door' ? 'door' : 'upper doorway'}` : 'on the platform';
+    const step = !rn ? '-' : rn.leg.kind === 'walk' ? (rn.i === 0 ? 'walking to the dock' : 'walking on') : !dk ? rn.leg.kind : dk.phase === 'sailing' ? (tower || 'crossing') : dk.phase === 'docked' ? (view.walk.dock.deck > 0.98 ? 'aboard, waiting to leave' : `docked, boarding${tower ? ` (${tower})` : ''}`) : tower || 'waiting on the pier';
     q('.dk-now').textContent = `${fmt(t)} / ${fmt(TOTAL_MS)} · ${step}${dk && dk.phase === 'away' ? ` · docks in ${fmt(dk.comesIn)}` : ''}`;
     (q('.dk-scrub') as HTMLInputElement).value = String(Math.round(t));
   }
@@ -152,13 +156,19 @@ export const docksTab: Tab = (() => {
         </div>
         <div class="dk-jumps">
           <button data-at="${WALK_MS - 2000}">Arrive at the dock</button>
-          <button data-at="${WALK_MS + 7500}">Enter the tower</button>
-          <button data-at="${WALK_MS + 9000}">Camera up</button>
+          <button data-at="${WALK_MS + 9500}">Enter the tower</button>
+          <button data-at="${WALK_MS + 12500}">Camera up</button>
+          <button data-at="${WALK_MS + 14200}">Out on the platform</button>
           <button data-at="${WALK_MS + WAIT_MS - STOP_MS - 6000}">Transport arriving</button>
           <button data-at="${WALK_MS + WAIT_MS - STOP_MS + 500}">Boarding</button>
           <button data-at="${WALK_MS + WAIT_MS - 1000}">Departure</button>
+          <button data-at="${LAND_MS - 14_000}">Far tower</button>
+          <button data-at="${LAND_MS - 4800}">Off at the top</button>
+          <button data-at="${LAND_MS - 2600}">Camera down</button>
+          <button data-at="${LAND_MS - 800}">Out of the door</button>
+          <button data-at="${LAND_MS + 1000}">Walk on</button>
         </div>
-        <p class="dk-note">The game's own scene (drawZone) on a route walk ${WALK_MS / 1000} s → wait ${WAIT_MS / 1000} s (docked the last ${STOP_MS / 1000} s) → crossing ${RIDE_MS / 1000} s. The hero is the picked race and class when it rides that transport.</p>`;
+        <p class="dk-note">The game's own scene (drawZone) on a route walk ${WALK_MS / 1000} s → wait ${WAIT_MS / 1000} s (docked the last ${STOP_MS / 1000} s) → crossing ${RIDE_MS / 1000} s → walk on ${ON_MS / 1000} s. The hero is the picked race and class when it rides that transport.</p>`;
       cv = q('.dk-cv');
       q<HTMLButtonElement>('[data-act=play]').onclick = (e) => {
         playing = !playing;

@@ -767,11 +767,10 @@ export function drawNear(g: Ctx2D, zoneId: string, road: number): void {
  * too (`sceneZone`: the zone outside, for its colours); indoors, a room: the wall stays, with no sky over it.
  * `fxNow`: the clock the weather is drawn from (the effects' own, render/fx-director.ts: it follows the game's pace); real time by default.
  */
-export function drawScene(g: Ctx2D, zoneId: string, now: number, road = 0, sceneZone = zoneId, fxNow = now, skyDy = 0): void {
+export function drawScene(g: Ctx2D, zoneId: string, now: number, road = 0, sceneZone = zoneId, fxNow = now): void {
   const L = sceneLayers(zoneId, sceneZone);
   const sc = sceneOf(sceneZone);
-  // (`skyDy`: the scene is drawn that much lower, a camera risen over it, and the sky, as far as can be, stays where it is.)
-  g.drawImage(L.sky, 0, -skyDy);
+  g.drawImage(L.sky, 0, 0);
   if (floraOf(zoneId).wall) {
     strip(g, L.props, road * K.props, 0, 0, GZ);
     for (const [y0, y1, k] of BANDS) strip(g, L.ground, road * k, y0 - GZ, y0, y1 - y0);
