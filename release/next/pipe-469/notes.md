@@ -1,16 +1,15 @@
 ## Summary
-- Planner: a zone's worth counts the chain its list holds a little ahead (`chainAhead`, `plan.followAhead` = 3).
-- A hero in his race's starting zone, within its band and with work left, stays (`why: stay`) instead of going to a richer valley.
-- The departure chat line follows the planner's reason and names the way (maître de vol, bateau, zeppelin).
-- Test: every race's first `planWork` keeps its starting zone.
+- Planner: a zone's worth counts the chain its list holds a little ahead (`chainAhead`, `plan.followAhead` = 2, capped with the offers at the log's room).
+- The departure chat line follows the planner's reason (`leave`: « trop facile », else a better zone) and names the way (maître de vol, bateau, zeppelin, à pied).
+- Tests: every race but the undead keeps its starting zone at level 1; the undead's case is an expected failure (below).
 
 Closes #469
 
 ## Decisions
-- The chain counting alone did not keep the undead (Durotar still outbids Tirisfal on estimated XP per second), so a rule was added (see Open).
+- No « stay home » gate (Game Designer, autopilot, #469): the review removed the first build's `home` rule.
 
 ## Open
-- The rule « a new hero stays in his starting zone while it has work for his level » is a call the issue leaves to the owner: confirm or overrule on #469.
+- Counting the chain alone does not keep the undead: at level 1 `planWork` still sends the priest from Tirisfal Glades (zone:85) to Durotar (zone:14). Whether a rule « a new hero stays in his starting zone » is wanted is the owner's call, handed back on #469; `it.fails` in `new-hero-start.test.ts` flips to a failure once it passes.
 
 ## Measured
-Climb, this branch against its base `e9b26e9` (pipeline's runners, same seeds): the 1-10 bracket takes longer on the zones' path (30.6 → 44.2 min/level, +44 %), the expected cost of a hero levelling at home instead of hopping to a richer valley. The later brackets of the `zones` path swing wildly on both sides (11-20: 112 → 2,120; 21-30: 5,518 → 333; 31-40: 8,548 → 650 min/level; `zonesH` 2,715 → 773 h): values that large show the base's own run stalling in some seeds, so they are noise, not an effect of this change. 51-60 moves +6 %. One value differs: `zone.plan.followAhead` (new, 3).
+The climb of the earlier build (with the home rule, `followAhead` 3) no longer applies; it is to be measured again once the rule question is settled.

@@ -183,8 +183,9 @@ export const zone = {
    * for a zone that earns 10 % more over the horizon, the least that keeps two equal zones from trading him (the trip is already time at nothing). `minWorth` (share of a level's XP, 0.5 %): a zone whose whole work is
    * under this is no work. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`); a zone he cannot fight in counts for the
    * hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
+   * `followAhead` (2, issue #469): the levels past his own within which the zone's own list counts what it holds ahead (the chain its offers open): a starting valley's chain is worth its length, as Classic keeps a new hero there; further would price the next band's quests.
    */
-  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, followAhead: 3, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
+  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, followAhead: 2, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
     workK: [[1, 1.4], [11, 2.5], [21, 2.1]] as ReadonlyArray<readonly [from: number, k: number]> },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },
