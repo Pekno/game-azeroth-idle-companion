@@ -987,8 +987,13 @@ function buildOnce(tables: Map<string, Table>, cfg: ImportConfig, configFrom: st
     const z = qt.num(r, 'ZoneOrSort');
     return cfg.questZones?.[String(z)] ?? z;
   };
-  /** Class and profession quests: left out of the zones' lists. */
-  const ownQuest = (r: Value[]) => !qt.num(r, 'RequiredClasses') && !qt.num(r, 'RequiredSkill');
+  /** How many of the game's classes a RequiredClasses mask leaves out (0 for no mask). */
+  const classesOut = (mask: number): number => (mask ? Object.keys(cfg.classes).filter((n) => !(mask & (1 << (Number(n) - 1)))).length : 0);
+  /**
+   * Class and profession quests: left out of the zones' lists. A quest every class but one gets is the zone's own, kept for every class: the one class has its own version among the class quests left out
+   * (Durotar's Vile Familiars, 792, the Warlock's from his trainer), and without it the quest it opens (Burning Blade Medallion) was offered at level 1 with nothing before it.
+   */
+  const ownQuest = (r: Value[]) => classesOut(qt.num(r, 'RequiredClasses')) <= 1 && !qt.num(r, 'RequiredSkill');
   const it = T('item_template');
   const itemRows = new Map<number, Value[]>();
   for (const r of it.rows) itemRows.set(it.num(r, 'entry'), r);

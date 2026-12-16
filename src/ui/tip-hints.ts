@@ -10,13 +10,17 @@ import type { App, WinId } from './types.ts';
 /*
  * The tutorial tips' window hints (issue #161): the first time one of 9 windows opens, a small bubble sits beside it, outside its frame,
  * and points at one control. It never pauses anything, stays until « Compris », a click on it or the window closing, and each of those
- * marks it seen. The text is in ui/tip-text.ts. A missing anchor skips the hint, with no error.
+ * marks it seen. The text is in ui/tip-text.ts. A missing anchor skips the hint, with no error. A window can have a further hint (the map's, for its auto-travel box):
+ * it takes the place of the one before once that one is read.
  */
 
 export type HintWin = 'wSpell' | 'wGuild' | 'wTalent' | 'wLfg' | 'wAdv' | 'wQuest' | 'wMap' | 'wTrade' | 'wPet';
 
-/** The control each window's hint points at (a CSS selector inside the window). */
-export const HINTS: Record<HintWin, { anchor: string }> = {
+/** A hint's key, its id less `hint.`: its window, or `<window>.<name>` for a window's further hint. */
+type HintKey = HintWin | 'wMap.auto';
+
+/** The control each hint points at (a CSS selector inside its window). */
+export const HINTS: Record<HintKey, { anchor: string }> = {
   wSpell: { anchor: '.bcell.rotation' },
   wGuild: { anchor: '[data-eval]' },
   wTalent: { anchor: '[data-tact="learn"]' },
@@ -24,6 +28,7 @@ export const HINTS: Record<HintWin, { anchor: string }> = {
   wAdv: { anchor: '#advLoot' },
   wQuest: { anchor: '.qr' },
   wMap: { anchor: '.mz' },
+  'wMap.auto': { anchor: '.mzauto' },
   wTrade: { anchor: '.trow[data-tsel]' },
   wPet: { anchor: '.trow[data-psel]' },
 };
@@ -49,6 +54,7 @@ export function hintSide(win: Box, _anchor: Box, sw: number, w = HINT_W): HintSi
 }
 
 const isHintWin = (w: WinId): w is HintWin => w in HINTS;
+const anchorOf = (id: TipId): string => HINTS[id.slice('hint.'.length) as HintKey].anchor;
 
 let shown: { win: HintWin; id: TipId; el: HTMLElement; app: App } | null = null;
 
@@ -78,14 +84,24 @@ export function hideHint(mark = false): void {
 /** Puts the bubble beside its window, at the control's height, its arrow toward the control. */
 export function placeHint(): void {
   if (!shown) return;
-  const { win, el } = shown;
+  const { win, id, el } = shown;
   const w = $(win);
-  const a = w.querySelector<HTMLElement>(HINTS[win].anchor);
+  const a = w.querySelector<HTMLElement>(anchorOf(id));
   if (w.hidden || !a) return;
-  const wr = rel(w);
   const ar = rel(a);
   const sw = screenW();
-  const side = hintSide(wr, ar, sw);
+  // The window's box holds what it draws beyond its frame (the map's panel of zones hangs beside its picture): the bubble goes outside all of it.
+  const fr = rel(w);
+  let wr = { ...fr, r: Math.max(fr.r, fr.x + w.scrollWidth), b: Math.max(fr.b, fr.y + w.scrollHeight) };
+  let side = hintSide(wr, ar, sw);
+  // No room beside the whole of it (the map at 1152) and the control is in such a panel: beside that panel, over the frame, never over the control.
+  if (side === 'below' && ar.x >= fr.r) {
+    let part = a;
+    while (part.parentElement && part.parentElement !== w) part = part.parentElement;
+    const pr = rel(part);
+    const s = hintSide(pr, ar, sw);
+    if (s !== 'below') [wr, side] = [pr, s];
+  }
   const h = el.offsetHeight || HINT_H;
   // The bubble stays above the bars along the screen's foot (the action bar, the outing bar), whatever the control's height.
   const floor = Math.min(screenH() - 4, ...['bbar', 'trip'].map((id) => { const b = document.getElementById(id); return b && !b.hidden ? rel(b).y - 4 : Infinity; }));
@@ -113,7 +129,7 @@ export function showHint(app: App, win: WinId): void {
   const id = hintDue(app.tips, win);
   if (!id) return;
   const w = $(win);
-  if (!w.querySelector(HINTS[win].anchor)) return;
+  if (!w.querySelector(anchorOf(id))) return;
   const t = tipTexts(app.game.content)[id];
   const el = document.createElement('div');
   el.className = 'pop thint';
@@ -122,7 +138,11 @@ export function showHint(app: App, win: WinId): void {
   el.innerHTML = `<div class="thtitle">${esc(t.title)}</div><p>${esc(t.body)}</p><button class="btn" id="tipHintOk">Compris</button>`;
   $('screen').appendChild(el);
   shown = { win, id, el, app };
-  el.onclick = () => end(true);
+  // Read: the window's next hint, if it has one, takes its place.
+  el.onclick = () => {
+    end(true);
+    showHint(app, win);
+  };
   placeHint();
   el.animate([{ borderColor: '#ffd85a' }, { borderColor: '#6b5320' }, { borderColor: '#ffd85a' }, { borderColor: '#6b5320' }], { duration: 1200, easing: 'ease-in-out' });
 }
@@ -130,7 +150,7 @@ export function showHint(app: App, win: WinId): void {
 /** A window re-rendered: its anchor may have moved. */
 export function refreshHint(): void {
   if (!shown) return;
-  if (!$(shown.win).querySelector(HINTS[shown.win].anchor)) return;
+  if (!$(shown.win).querySelector(anchorOf(shown.id))) return;
   placeHint();
 }
 

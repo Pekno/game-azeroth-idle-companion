@@ -458,6 +458,20 @@ describe('import build', () => {
     expect(() => contentOf(o)).not.toThrow();
   });
 
+  it('keeps a quest every class but one gets (Vile Familiars: all but the Warlock), a class quest stays out', () => {
+    const qt = dump.tables.get('quest_template')!;
+    const mask = qt.columns.indexOf('RequiredClasses');
+    const names = (m: number) => {
+      const tables = new Map(dump.tables);
+      tables.set('quest_template', { columns: qt.columns, rows: qt.rows.map((r) => (r[0] === 503 ? r.map((v, i) => (i === mask ? m : v)) : r)) });
+      return buildWorld(tables, CONFIG, 'test').world.zones.find((z) => z.id === 'zone:9001')!.quests.map((q) => q.name);
+    };
+    // 1247: the nine classes' bits less the Warlock's (256); 384: the Mage and the Warlock only.
+    expect(names(1247)).toContain('Quête de classe');
+    expect(names(384)).not.toContain('Quête de classe');
+    expect(zone(9001).quests.map((q) => q.name)).not.toContain('Quête de classe');
+  });
+
   it('leaves a zone with no quest at all with an empty list (no made-up hunt), and validates', () => {
     // 9002's only quest made a profession quest (left out of the list, still an anchor).
     const qt = dump.tables.get('quest_template')!;

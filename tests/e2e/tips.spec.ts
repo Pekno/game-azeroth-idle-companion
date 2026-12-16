@@ -176,7 +176,51 @@ test('the spellbook’s and the guild’s hints: beside the window, never pausin
   expect(errors).toEqual([]);
 });
 
-test('Aide › Conseils: 19 tips in three groups, the switch stops hints, the reset brings them back', async ({ page }) => {
+test('the world map’s two hints: the trip, then the auto-travel box, which a new hero finds unticked', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await boot(page, { 'groupe-aleatoire-v4': heroSave() }, Q);
+  await inZone(page);
+  await setSpeed(page, 0);
+  await page.keyboard.press('m');
+  const map = page.locator('#wMap');
+  await expect(map).toBeVisible();
+  // Off for a new hero (the owner, 2026-12-16): the hero leaves his zone when the player says so.
+  await expect(map.locator('.mzauto .cbx')).not.toHaveClass(/\bon\b/);
+  const hint = page.locator('#tipHint');
+  await expect(hint).toContainText('maîtres de vol');
+  // The panel of zones hangs beside the map's frame: neither bubble covers it.
+  const [h0, side0] = await boxes(page, ['#tipHint', '#wMap .mside']);
+  expect(overlap(h0!, side0)).toBe(false);
+  // Read: the second takes its place, at the box's height.
+  await hint.locator('#tipHintOk').click();
+  await expect(hint).toContainText('Voyager automatiquement vers la meilleure zone');
+  for (const [w, label] of WIDTHS) {
+    await page.setViewportSize({ width: w, height: 720 });
+    await page.waitForTimeout(400);
+    const [h, side, a, bbar, trip] = await boxes(page, ['#tipHint', '#wMap .mside', '#wMap .mzauto', '#bbar', '#trip']);
+    expect(overlap(h!, side)).toBe(false);
+    expect(overlap(h!, bbar)).toBe(false);
+    expect(overlap(h!, trip)).toBe(false);
+    expect(a).not.toBeNull();
+    expect(h!.y).toBeLessThanOrEqual(a!.b);
+    expect(h!.b).toBeGreaterThanOrEqual(a!.y);
+    await page.screenshot({ path: `${SHOTS}/tips-hint-map-auto-${label}.png` });
+  }
+  // The box is ticked under the bubble, which stays; read, nothing follows, and the map opens again with none.
+  await map.locator('.mzauto').click();
+  await expect(map.locator('.mzauto .cbx')).toHaveClass(/\bon\b/);
+  await expect(hint).toBeVisible();
+  await hint.locator('#tipHintOk').click();
+  await expect(hint).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('m');
+  await expect(map).toBeVisible();
+  await expect(page.locator('#tipHint')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Aide › Conseils: 20 tips in three groups, the switch stops hints, the reset brings them back', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
   await boot(page, { 'groupe-aleatoire-v4': heroSave() }, Q);
@@ -187,9 +231,9 @@ test('Aide › Conseils: 19 tips in three groups, the switch stops hints, the re
   await expect(help).toBeVisible();
   await help.locator('[data-hsel]').last().click();
   await expect(help.locator('.hdet .qt')).toHaveText('Conseils');
-  await expect(help.locator('.hdet .tipi')).toHaveCount(19);
+  await expect(help.locator('.hdet .tipi')).toHaveCount(20);
   await expect(help.locator('.hdet .qhd')).toHaveText(['Au moment clé', 'Dans le fil de discussion', 'Dans les fenêtres']);
-  await expect(help.locator('.hdet .tipun')).toHaveCount(19);
+  await expect(help.locator('.hdet .tipun')).toHaveCount(20);
   await page.screenshot({ path: `${SHOTS}/tips-help.png` });
   // Switched off: the spellbook opens with no hint.
   await help.locator('#tipsOn').click();

@@ -121,11 +121,10 @@ export function afterAbsence(s: TipState, modalIds: readonly TipId[] = s.due): T
   return [...s.due];
 }
 
-/** The hint of a window, when it has one that is unseen and the tips are on. */
+/** The hint of a window that is due, when the tips are on: its first unseen one, in HINT_TIPS order (`hint.<win>`, then `hint.<win>.<name>`). */
 export function hintDue(s: TipState, win: WinId): TipId | null {
-  const id = `hint.${win}`;
-  const hit = (HINT_TIPS as readonly string[]).includes(id) ? (id as TipId) : null;
-  return hit && !s.off && !s.seen.has(hit) ? hit : null;
+  if (s.off) return null;
+  return HINT_TIPS.find((id) => (id === `hint.${win}` || id.startsWith(`hint.${win}.`)) && !s.seen.has(id)) ?? null;
 }
 
 export { talentStart, talentsLocked };
