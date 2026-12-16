@@ -799,6 +799,10 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           // (The quartermaster has no spot in the street yet: his tab picks nobody.)
           view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab) : null;
           drawZone(sc, game, now, view);
+          // The zone's name over the minimap is the road's (render/scene-zone.ts): the zone under the hero, not the sim's until the trip lands. Only on a frame
+          // that drew the road: the Town, the inn and the flight's map keep the name the sim's events set.
+          const shown = view.scene.seen === now && view.scene.zone ? zoneById(game.content, view.scene.zone)?.name : null;
+          if (shown && $('loc').textContent !== shown) $('loc').textContent = shown;
         }
         else if (game.mode === 'bg') {
           // A match: the hero's fight or his walk on the battleground's zone (render/bg-scene.ts); the map window is the match's other view.

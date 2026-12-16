@@ -4,7 +4,7 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
 /*
  * The road draws the zone under the hero's place (issue #475, render/scene-zone.ts). A zone change whose route is one walk from Westfall's Town to Elwynn Forest's is put on the
  * hero through `window.__ga`: the road starts on Westfall, the border into Elwynn comes in from the right and goes by with the road (a blend under way: `view.scene.from`), and
- * the road ends on Elwynn, all before the trip lands (the sim's zone is still Westfall). Looked at in `scene-zone-<westfall|border|elwynn>-<w>.png`.
+ * the road ends on Elwynn, all before the trip lands (the sim's zone is still Westfall); the minimap's title (`#loc`) follows it. Looked at in `scene-zone-<westfall|border|elwynn>-<w>.png`.
  */
 
 test.use({ deviceScaleFactor: 2 });
@@ -30,6 +30,7 @@ for (const w of [1152, 1512]) {
       g.game.touch('tracker');
     }, WALK_MS);
     await page.waitForFunction(() => (window as any).__ga.view.scene.zone === 'zone:40', null, { timeout: 10_000 });
+    await expect(page.locator('#loc')).toHaveText('Westfall');
     await page.screenshot({ path: `${SHOTS}/scene-zone-westfall-${w}.png` });
     await page.evaluate(() => (window as any).__ga.setSpeed(8));
     await page.waitForFunction(() => (window as any).__ga.view.scene.from === 'zone:40', null, { timeout: 60_000, polling: 50 });
@@ -41,6 +42,8 @@ for (const w of [1152, 1512]) {
     await page.evaluate(() => (window as any).__ga.setSpeed(0));
     // Still on the way: the sim's zone is Westfall's until the trip lands.
     expect(await scene(page)).toMatchObject({ zone: 'zone:12', from: null, sim: 'zone:40' });
+    // The minimap's title names the zone the road draws.
+    await expect(page.locator('#loc')).toHaveText('Elwynn Forest');
     await page.screenshot({ path: `${SHOTS}/scene-zone-elwynn-${w}.png` });
     expect(errors).toEqual([]);
   });

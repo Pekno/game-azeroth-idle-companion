@@ -12,6 +12,7 @@ Part of the design docs (docs/design.md).
 - The road draws the zone under the hero's place in the world, not the zone the sim keeps the hero in: « nothing would be tied directly to zeplin or flight. it would just draw "dynamicaly" based on the player zone's position ».
   Two zones blend at a border, « by changing progressively the assets used and the terain colors »: the border enters from the right and goes by with the road, the two zones dithered in a band; a jump of the place dithers the whole scene over a second.
   The sea and the capitals keep the zone drawn last.
+  The minimap's title names the zone the road draws (the owner, asked whether it should follow: « Yes »).
   16 Dec 2026 (issue #475, to build).
 - Rule for staging: nothing is changed in the simulation, its draws, its pace or the save to make the fights readable; hits and numbers are staged from the fight clock and the real life lost.
   22-23 Oct 2026.
