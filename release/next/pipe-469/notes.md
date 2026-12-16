@@ -12,4 +12,6 @@ Closes #469
 - Counting the chain alone does not keep the undead: at level 1 `planWork` still sends the priest from Tirisfal Glades (zone:85) to Durotar (zone:14). Whether a rule « a new hero stays in his starting zone » is wanted is the owner's call, handed back on #469; `it.fails` in `new-hero-start.test.ts` flips to a failure once it passes.
 
 ## Measured
-The climb (before on the base, after on this branch) is asked of the pipeline (`.pipeline/measure.json`); its comparison goes here once it comes back.
+The climb, this branch (`1fa2bb0`) against its base (`e9b26e9`), 8 seeds each, on the pipeline's runners:
+- The simulated climb did not move beyond the seeds' noise: `climb.simH` 277.7 h (sd 14.7) → 284.8 h (sd 13.3); the 1→60 pace is the same.
+- Four derived numbers moved: `climb.bracket.11-20.zones` (112 → 2,116 min/level), `climb.bracket.31-40.zones` (8,548 → 29,813), `climb.zonesH` (2,715 → 6,593 h) and `climb.mount.gain`. The `zones` ones are the zones' rate model, a single value with no seed spread (no `sd`, no `n`), and the 21-30 bracket beside them is identical, so they read as a jump of that model (a zone whose rate this change's `planWork` pricing tips over), not of the played climb. I did not trace which zone; the sim number above is the one that says whether a hero levels slower.
