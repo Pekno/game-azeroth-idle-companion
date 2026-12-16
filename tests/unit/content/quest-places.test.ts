@@ -88,7 +88,7 @@ describe('the quests\' positions', () => {
       return t;
     };
     expect(tally('alliance')).toEqual({ quests: 1129, complete: 1077, some: 49, none: 3 });
-    expect(tally('horde')).toEqual({ quests: 995, complete: 939, some: 54, none: 2 });
+    expect(tally('horde')).toEqual({ quests: 996, complete: 940, some: 54, none: 2 });
   });
 
   it('counts the givers by where they stand: the zone, another zone of the world, a map outside every zone, a dropped item, a game object', () => {
@@ -105,7 +105,7 @@ describe('the quests\' positions', () => {
         else by.own++;
       }
     }
-    expect(by).toEqual({ own: 1270, other: 168, map: 6, drop: 52, object: 144, escort: 0, none: 37 });
+    expect(by).toEqual({ own: 1271, other: 168, map: 6, drop: 52, object: 144, escort: 0, none: 37 });
   });
 
   it('places every position inside its zone\'s extent, or in another zone\'s, or on a continent when in none', () => {

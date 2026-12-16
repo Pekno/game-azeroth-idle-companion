@@ -7,12 +7,12 @@ Instead, **the first time something happens, one tip says what it is and where t
 The tips are the UI's alone: no sim event, no journal entry, no config number (their timings are in `ui/tips-model.ts`).
 The ids, the sanitizer and what a returning roster proves are in `save/sanitize/tips.ts`; the scheduler is pure (`ui/tips-model.ts`); the texts are `ui/tip-text.ts` (French, no digit typed: figures come from `CONFIG` and the world).
 
-## The three kinds (19 tips)
+## The three kinds (20 tips)
 
 | Kind | Ids | How it shows | Pauses the game |
 |---|---|---|---|
 | **Modal** (3) | `combat`, `death`, `talents` | a centred dialog, the scene dimmed | yes |
-| **Window hint** (9) | `hint.wSpell`, `hint.wGuild`, `hint.wTalent`, `hint.wLfg`, `hint.wAdv`, `hint.wQuest`, `hint.wMap`, `hint.wTrade`, `hint.wPet` | a small bubble beside the window | no |
+| **Window hint** (10) | `hint.wSpell`, `hint.wGuild`, `hint.wTalent`, `hint.wLfg`, `hint.wAdv`, `hint.wQuest`, `hint.wMap`, `hint.wMap.auto`, `hint.wTrade`, `hint.wPet` | a small bubble beside the window | no |
 | **Chat line** (7) | `quests`, `town`, `group`, `bagFull`, `profession`, `dungeon`, `cap` | one gold « Conseil — title : text (Aide › Conseils) » line in the chat | no |
 
 - The moments: `combat` is the first fight (shown once it and its loot window are over, never mid-fight); `death` the first death; `talents` the first level that gives a talent point (read from the world's `talentPoints`, level 10: `talentStart`, about 2.5 h in); `quests` the first quest offer; `town` the first Town errands; `group` a first invite in the air; `bagFull` a first full bag; `profession` the first profession; `dungeon` the first dungeon entered; `cap` the level maximum.
@@ -46,11 +46,14 @@ The first time `toggleWin` opens one of 9 windows (and `hintDue` says so), a 220
 | Aventure (A) | « Ramassage » (`#advLoot`) |
 | Quêtes (L) | the first quest row (`.qr`) |
 | Carte du monde (M) | the first zone (`.mz`) |
+| Carte du monde (M), its second | « Voyager automatiquement vers la meilleure zone » (`.mzauto`) |
 | Fabrication (T) | the first recipe row (`.trow[data-tsel]`) |
 | Familier | the first list row (`.trow[data-psel]`) |
 
 - **Anchoring rule (one for all).** The bubble sits **outside the window's frame**, at the control's height, on the side with more room to the screen's edge (`hintSide`); if neither side has its width it goes under the window's foot. It is computed with `rel(el)` of the window and of the anchor, never a constant, and placed again by `onScreenResize()` and on every `renderWin` of its window. A small arrow points at the control. It never covers the window, the party frames, the chat or the bars. A missing anchor skips the hint.
+  The window's box is its frame and whatever it draws beyond it (`scrollWidth`: the map's panel of zones hangs beside its picture, outside `#wMap`'s own rect, and both of the map's bubbles used to land on that panel, over the very control they point at). When neither side of the whole has room (the map at 1152) and the control is in such a panel, the bubble goes beside the panel, over the frame's picture: the one case it covers part of its window, never the control.
 - **Life.** Two WAAPI pulses on its border, then still; it stays, with no timer, until « Compris », a click on it or the window closing, each marking it seen. It is not shown while the modal is up (a modal opening hides a shown hint without marking it seen).
+- **A window's further hint** (`hint.<window>.<name>`; one so far, the map's `hint.wMap.auto`, the owner, 2026-12-16): `hintDue` gives a window its first unseen hint in `HINT_TIPS` order, so the second takes the first's place once that one is read with « Compris » or a click, and a window closed on the first shows the second at its next opening. The map's recommends the auto-travel box, which a new hero finds unticked (`docs/sim/plan.md`); its text reads the same with the box ticked. A roster that read `hint.wMap` before the second existed still gets it.
 - The Personnage, the bag, the Hauts faits and Aide itself get no hint.
 
 ## The chat lines

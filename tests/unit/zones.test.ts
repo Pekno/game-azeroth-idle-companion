@@ -635,16 +635,16 @@ describe('travel', () => {
     expect(g.dispatch({ type: 'travel', zoneId: DARKSHORE })).toBe(false);
   });
 
-  it('« Voyager automatiquement vers la meilleure zone »: on by default (#339); off, the hero stays; on, they set off by themselves once over the band', () => {
+  it('« Voyager automatiquement vers la meilleure zone »: off for a new hero; off, the hero stays; on, they set off by themselves once over the band', () => {
     const outgrown = (seed: number) => {
       const save = { ...trainedSave(CONTENT, { name: 'Testeur', race: 'humain', cls: 'Guerrier' }), level: 11 };
       const g = new Game({ content: CONTENT, seed, save });
       g.dispatch({ type: 'setInvitePolicy', policy: 'none' });
       return g;
     };
-    // The helper's hero stays put; a new hero's own default is on (the owner, 2026-12-13).
-    expect(DEFAULT_SETTINGS.autoTravel).toBe(true);
-    expect(new Game({ content: CONTENT, seed: 5 }).settings.autoTravel).toBe(true);
+    // A new hero stays where he starts until the player says otherwise (the owner, 2026-12-16; on by default from 2026-12-13 to then).
+    expect(DEFAULT_SETTINGS.autoTravel).toBe(false);
+    expect(new Game({ content: CONTENT, seed: 5 }).settings.autoTravel).toBe(false);
     const stay = outgrown(5);
     stay.dispatch({ type: 'setAutoTravel', on: false });
     expect(stay.settings.autoTravel).toBe(false);

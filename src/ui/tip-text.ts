@@ -106,6 +106,10 @@ export function tipTexts(_c: Content): Record<TipId, TipText> {
       title: 'Carte du monde (M)',
       body: 'Choisis une zone, puis clique un de ses maîtres de vol sur la carte pour y envoyer ton héros.',
     },
+    'hint.wMap.auto': {
+      title: 'Carte du monde (M)',
+      body: 'Conseil : avec « Voyager automatiquement vers la meilleure zone », ton héros part de lui-même là où ses quêtes rapportent le plus.',
+    },
     'hint.wTrade': {
       title: 'Fabrication (T)',
       body: 'Choisis une recette et fabrique-la ; les matériaux viennent des gisements et des plantes de la route.',

@@ -53,7 +53,7 @@ describe('sanitizeTips', () => {
     expect(r.tipsOff).toBe(true);
     expect(sanitizeRoster(JSON.parse(JSON.stringify(r)), CONTENT)).toEqual(r);
     expect(sanitizeRoster(emptyRoster(), CONTENT).tipsOff).toBe(false);
-    expect(TIP_IDS.length).toBe(19);
+    expect(TIP_IDS.length).toBe(20);
   });
 });
 

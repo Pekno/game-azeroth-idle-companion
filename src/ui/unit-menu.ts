@@ -8,7 +8,7 @@ import { openProfile } from './stranger.ts';
 import { $, esc } from './kit.ts';
 import { lifeSignal, onLifeEnd } from './life.ts';
 import { bgRaidGroups, raidSeat } from './raid-frames.ts';
-import { screenH, screenPoint, screenW } from './screen.ts';
+import { rel, screenH, screenPoint, screenW } from './screen.ts';
 import { hideTip } from './tooltip.ts';
 import type { App } from './types.ts';
 
@@ -101,8 +101,10 @@ export function openMenu(o: OpenMenu): void {
   hideTip();
   box.hidden = false;
   const p = screenPoint(o.clientX, o.clientY);
-  box.style.left = `${Math.max(0, Math.min(p.x, screenW() - box.offsetWidth))}px`;
-  box.style.top = `${Math.max(0, Math.min(p.y, screenH() - box.offsetHeight))}px`;
+  // The box's real size, not offsetWidth's rounded one: a width rounded down left it a fraction of a pixel past the screen's edge.
+  const r = rel(box);
+  box.style.left = `${Math.max(0, Math.min(p.x, screenW() - Math.ceil(r.r - r.x)))}px`;
+  box.style.top = `${Math.max(0, Math.min(p.y, screenH() - Math.ceil(r.b - r.y)))}px`;
 }
 
 function open(app: App, name: string, fromGuild: boolean, clientX: number, clientY: number): void {

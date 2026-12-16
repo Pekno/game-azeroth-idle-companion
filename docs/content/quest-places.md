@@ -88,10 +88,10 @@ Both are `config.json` `positions` (reasons there and in `config.ts`): **50 yard
 `validate/places.ts` (after `hunterPets`, before `pvp`): optional until the import has run (a bare test dump has no extent, and then no quest, goal or node may carry a position); with extents, every zone has a box on continent 0 or 1 (min under max), each spot is `[x, y, r, n]` of whole numbers with `r ≥ 0` and `n ≥ 1`, and **its centre lies inside its zone's extent** (the place's own zone, or the `zone` it names; a `map` place only needs a continent), a landmark's `at` too, `zone` names a zone of the world and is never the quest's own, a place never names both `zone` and `map`, an objective other than explore names neither, `from` is `object`, `drop` or `escort` and only with a giver, and `at` is on no bring or standing goal.
 **Tolerance: 1 yard** (`PLACE_TOLERANCE`): the importer gives a point a zone only when that zone's box holds it, and a centre is the mean of its points, so it is inside; the yard is the rounding.
 
-## The counts (the import of 2026-12-07)
+## The counts (the import of 2026-12-16)
 
-1,677 quests. Per side (a quest for both sides counts in both): Alliance 1,129 quests, 1,077 with every position (giver, ender, each objective that asks a place), 49 with some, 3 with none; Horde 995, 939, 54, 2.
-Givers by where they stand: the zone 1,270, another zone 168, a continent only 6, a dropped item 52, a game object 144, none 37.
+1,678 quests. Per side (a quest for both sides counts in both): Alliance 1,129 quests, 1,077 with every position (giver, ender, each objective that asks a place), 49 with some, 3 with none; Horde 996, 940, 54, 2.
+Givers by where they stand: the zone 1,271, another zone 168, a continent only 6, a dropped item 52, a game object 144, none 37.
 Objectives with no spot: 16 loot (every dropper summoned), 7 kill (4 summoned, 3 standing outside the zone's box), 3 escort (outside the box).
 Nodes: 340 of 344 have spots (the 4 others, three of Alterac Mountains and one of Felwood, have no spawn point inside their zone's box).
 The importer prints the counts (`quest-places.txt`) and lists every quest or objective with no spot and its reason (`quest-places-missing.txt`), both in `local/import/`.

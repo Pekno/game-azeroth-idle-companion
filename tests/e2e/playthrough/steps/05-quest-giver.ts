@@ -7,7 +7,7 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   // what it asks, its rewards, « Accepter » and « Refuser »; the game holds while the pointer is over it. A giver's step is a hub (sim
   // zone/log.ts): one frame for each open quest of the zone the log lacks. The zone's quests are passed by hand but three, so that the hub
   // offers three frames: Sarkoth (Durotar: one Sarkoth's Mangled Claw, dropped by Sarkoth alone), put on the track in place of the one rolled,
-  // which is taken; « Burning Blade Medallion », which is refused; « A Peon's Burden », which is taken. The reward frame comes after the kill.
+  // which is taken; « Vile Familiars », which is refused; « A Peon's Burden », which is taken. The reward frame comes after the kill.
   const quest = await page.evaluate(() => {
     const g = (window as any).__ga.game;
     const z = g.zone;
@@ -24,7 +24,7 @@ export async function questGiver(ctx: Ctx): Promise<void> {
     // second level he is fair, so the hero is raised to the third, which the night's step below sets them back to anyway.)
     if (g.player.level < 3) { g.player.level = 3; g.player.xp = 0; g.touch('hud', 'party', 'inventory', 'shop'); }
     // Every other quest of the zone is passed by hand (what « Refuser » does, `questChoice`): the hub offers just the three.
-    const names = ['Burning Blade Medallion', 'A Peon\u2019s Burden', "A Peon's Burden"];
+    const names = ['Vile Familiars', 'A Peon\u2019s Burden', "A Peon's Burden"];
     const keep = new Set([Number(def.id.slice(6)), ...zd.quests.filter((q: { name: string }) => names.includes(q.name)).map((q: { id: string }) => Number(q.id.slice(6)))]);
     for (const q of zd.quests) if (!keep.has(Number(q.id.slice(6)))) g.player.questChoice[Number(q.id.slice(6))] = 'skip';
     z.track[i].plan = plan;
@@ -133,26 +133,26 @@ export async function questGiver(ctx: Ctx): Promise<void> {
   });
   await page.keyboard.press('b');
   await expect(page.locator('#wBag')).toBeHidden();
-  await standAtGiver('Burning Blade Medallion');
+  await standAtGiver('Vile Familiars');
   await gv.getByRole('button', { name: 'Accepter', exact: true }).click();
   await page.mouse.move(4, 4);
   await expect(page.locator('#reading')).toBeHidden();
   await expect(chat).toContainText(`Nouvelle quête : « ${giver} »`);
   await expect(page.locator('#tracker')).toContainText(giver);
-  // The hub's next frame: « Burning Blade Medallion », its own title and its own giver, not the quest just taken. « Refuser »: the quest is
+  // The hub's next frame: « Vile Familiars », its own title and its own giver, not the quest just taken. « Refuser »: the quest is
   // passed (never offered again by itself), the frame closes, and the giver goes on to the next one.
   await frameOpen('offer');
-  await expect(gv.locator('.gvtext .qt')).toHaveText('Burning Blade Medallion');
+  await expect(gv.locator('.gvtext .qt')).toHaveText('Vile Familiars');
   await expect(gv.locator('.ftitle')).not.toHaveText(quest.giver);
   await page.mouse.move(4, 4);
   await page.screenshot({ path: `${SHOTS}/07-quest-refuse.png` });
   await standAtGiver('A Peon’s Burden');
   await gv.getByRole('button', { name: 'Refuser' }).click();
-  await expect(chat).toContainText('Tu refuses la quête « Burning Blade Medallion »');
+  await expect(chat).toContainText('Tu refuses la quête « Vile Familiars »');
   const refusedLog = await page.evaluate(() => {
     const g = (window as any).__ga.game;
-    const def = g.zoneDef().quests.find((q: { name: string }) => q.name === 'Burning Blade Medallion');
-    return { choice: g.player.questChoice[Number(def.id.slice(6))] as string, inLog: g.zone.log.some((t: { plan: { name: string } }) => t.plan.name === 'Burning Blade Medallion') };
+    const def = g.zoneDef().quests.find((q: { name: string }) => q.name === 'Vile Familiars');
+    return { choice: g.player.questChoice[Number(def.id.slice(6))] as string, inLog: g.zone.log.some((t: { plan: { name: string } }) => t.plan.name === 'Vile Familiars') };
   });
   expect(refusedLog).toEqual({ choice: 'skip', inLog: false });
   // The third frame, the last one: taken.

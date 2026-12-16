@@ -875,7 +875,7 @@ export interface Settings {
   recruitPolicy: RecruitPolicy;
   /** The innkeeper's window opens each night; off, only when the night's restock fell short. */
   innShop: boolean;
-  /** Once the hero outlevels their zone, they travel by themselves to the one that suits them (suggestZone). */
+  /** « Voyager automatiquement vers la meilleure zone »: the hero changes zone by themselves, where the planner finds the work pays best (zone/plan.ts). Off for a new hero (the owner, 2026-12-16): the world map's hint recommends it. */
   autoTravel: boolean;
   /** « Préférer ma liste de souhaits »: the random dungeon is one that drops a wished item, when there is one (queue.ts propose). */
   wishFirst: boolean;
@@ -955,4 +955,4 @@ export interface DummyTry {
   gs: number;
 }
 
-export const DEFAULT_SETTINGS: Readonly<Settings> = { autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: true, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false };
+export const DEFAULT_SETTINGS: Readonly<Settings> = { autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: false, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false };

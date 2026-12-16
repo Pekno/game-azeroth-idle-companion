@@ -217,8 +217,8 @@ describe('the census of the world', () => {
   });
   it('horde', () => {
     const c = placeCensus(CONTENT, 'horde');
-    expect([c.quests, c.away, c.unplaced]).toEqual([995, 213, 57]);
-    expect(c.byKind.giver).toEqual({ listed: 764, otherZone: 66, otherZoneMap: 19, capital: 5, capitalMap: 1, unplaced: 29 });
-    expect(c.byKind.ender).toEqual({ listed: 831, otherZone: 114, otherZoneMap: 34, capital: 11, unplaced: 5 });
+    expect([c.quests, c.away, c.unplaced]).toEqual([996, 213, 57]);
+    expect(c.byKind.giver).toEqual({ listed: 765, otherZone: 66, otherZoneMap: 19, capital: 5, capitalMap: 1, unplaced: 29 });
+    expect(c.byKind.ender).toEqual({ listed: 832, otherZone: 114, otherZoneMap: 34, capital: 11, unplaced: 5 });
   });
 });

@@ -157,13 +157,14 @@ describe('sanitizeV4', () => {
 
   // The options too (2026-10-23): session-only before, saved with the hero now, without a bump.
   it('fills in the options, each on its own; an older v4 save gets the defaults', () => {
-    expect(DEFAULTS.settings).toEqual({ autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: true, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false });
+    expect(DEFAULTS.settings).toEqual({ autoAccept: false, rollPolicy: 'manual', invitePolicy: 'manual', recruitPolicy: 'manual', innShop: false, autoTravel: false, wishFirst: false, lootPolicy: 'all', autoTrain: true, awayDungeons: true, hideOffline: false });
     expect(DEFAULTS.settings).toEqual(DEFAULT_SETTINGS);
     const mine = { autoAccept: true, rollPolicy: 'aggressive', invitePolicy: 'support', recruitPolicy: 'good', innShop: true, autoTravel: true, wishFirst: true, lootPolicy: 'keep', autoTrain: false, awayDungeons: false, hideOffline: true };
     expect(sanitizeV4({ settings: mine }, DEFAULTS).settings).toEqual(mine);
-    // Automatic travel is on by default (#339): a save that stored `false` keeps it, one with no value takes the default.
+    // Automatic travel is off for a new hero (the owner, 2026-12-16; on by default from #339 to then): a save that stored a value keeps it, one with none takes the default.
+    expect(sanitizeV4({ settings: { autoTravel: true } }, DEFAULTS).settings.autoTravel).toBe(true);
     expect(sanitizeV4({ settings: { autoTravel: false } }, DEFAULTS).settings.autoTravel).toBe(false);
-    expect(sanitizeV4({ settings: { autoAccept: true } }, DEFAULTS).settings.autoTravel).toBe(true);
+    expect(sanitizeV4({ settings: { autoAccept: true } }, DEFAULTS).settings.autoTravel).toBe(false);
     // A bad value takes its default, the others stay.
     const bad = sanitizeV4({ settings: { autoAccept: 'yes', rollPolicy: 'greedy', autoRoll: 1, invitePolicy: 'everyone', recruitPolicy: 'everyone', innShop: null, autoTravel: true, lootPolicy: 'grab' } }, DEFAULTS);
     expect(bad.settings).toEqual({ ...DEFAULT_SETTINGS, autoTravel: true });

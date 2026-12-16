@@ -226,19 +226,19 @@ A quest is listed under one zone (`questZone`: the zone whose list holds it) but
 | bring, standing | | | | | | | 354, 6 |
 | ender | 915 | 159 | 47 | 0 | 0 | 8 | |
 
-| Horde, 995 quests | listed | other zone | other continent's zone | capital, same continent | capital, other | unplaced | free |
+| Horde, 996 quests | listed | other zone | other continent's zone | capital, same continent | capital, other | unplaced | free |
 |---|---|---|---|---|---|---|---|
-| giver (creature) | 764 | 66 | 19 | 5 | 1 | 29 | |
+| giver (creature) | 765 | 66 | 19 | 5 | 1 | 29 | |
 | giver (object) | 64 | 5 | 2 | 0 | 0 | 0 | |
 | giver (item that drops) | 40 | 0 | 0 | 0 | 0 | 0 | |
-| kill | 275 | 0 | 0 | 0 | 0 | 7 | |
+| kill | 276 | 0 | 0 | 0 | 0 | 7 | |
 | drop (loot) | 428 | 0 | 0 | 0 | 0 | 16 | |
 | object (gather) | 97 | 0 | 0 | 0 | 0 | 0 | |
 | use | 29 | 0 | 0 | 0 | 0 | 1 | |
 | explore | 8 | 1 | 0 | 0 | 0 | 0 | |
 | escort | 20 | 0 | 0 | 0 | 0 | 1 | |
 | bring, standing | | | | | | | 288, 6 |
-| ender | 831 | 114 | 34 | 11 | 0 | 5 | |
+| ender | 832 | 114 | 34 | 11 | 0 | 5 | |
 
 - **What it says for a planner**: the goal lines are worked in the quest's listed zone (every placed one but one: the explore line of quest 8286 is in zone 440), so a quest listed in a zone is worked there; it is the **giver** (118 alliance and 91 horde creatures stand in another zone or outside every zone) and above all the **ender** that stand elsewhere: 206 alliance enders (18 % of the quests) and 159 horde ones (16 %: 114 in another zone, 34 across the sea, 11 in a Kalimdor capital's street, outside every zone). In all, 266 alliance quests (24 %) and 213 horde quests (21 %) have a step outside their listed zone: given in one zone and handed in in another (554, 625), or across the sea (942). A step the dump gives no place for is rare: 53 alliance and 57 horde quests have one (34 and 29 givers, 8 and 5 enders, 16 and 25 goal lines), and the loop plays them where the hero stands, as a planner must too. Every place of the world has a continent, and every zone a place names is the world's.
 - **Not in the layer yet**: a place is never priced (no route, no flight), and the places of the hero's own side's landmarks (inns, flight masters, graveyards: `ZoneDef.places`) are read as before, from the zone.

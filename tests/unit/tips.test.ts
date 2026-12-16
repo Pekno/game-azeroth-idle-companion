@@ -109,7 +109,18 @@ describe('tips-model', () => {
     expect(hintDue(s, 'wChar')).toBeNull();
     s.seen.add('hint.wSpell');
     expect(hintDue(s, 'wSpell')).toBeNull();
-    expect(HINT_TIPS.length).toBe(9);
+    expect(HINT_TIPS.length).toBe(10);
+  });
+  it('hintDue gives a window its hints one at a time: the map’s trip, then its auto-travel box', () => {
+    const s = newTipState();
+    expect(hintDue(s, 'wMap')).toBe('hint.wMap');
+    s.seen.add('hint.wMap');
+    expect(hintDue(s, 'wMap')).toBe('hint.wMap.auto');
+    s.seen.add('hint.wMap.auto');
+    expect(hintDue(s, 'wMap')).toBeNull();
+    // A roster that read the map's first hint before the second existed still gets the second.
+    expect(hintDue(newTipState(['hint.wMap']), 'wMap')).toBe('hint.wMap.auto');
+    expect(hintDue(newTipState([], true), 'wMap')).toBeNull();
   });
   it('tipsFromState reads the live flags and the record', () => {
     const f = { level: 1, stats: {}, professions: { mining: 1 }, questsDone: [], runs: 0 };
