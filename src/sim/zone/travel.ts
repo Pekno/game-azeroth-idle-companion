@@ -135,7 +135,8 @@ export function setOff(g: Game, fromTown = false): void {
   // What the planner said (`go`: a zone pays more, not that this one is too easy) and the way the route takes first (a flight master, the boat's or the zeppelin's dock).
   const why = g.zone.lastPlan?.why === 'leave' ? `${g.zoneDef().name} est trop facile pour toi` : `Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}`;
   const first = route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
-  const gate = !first ? 'partir à pied' : `rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol'}`;
+  // No route is the flat flight (`takeOff`); only a route that has no ride and no flight leg is a walk.
+  const gate = route && !first ? 'partir à pied' : `rejoindre ${first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol'}`;
   g.say(
     fromTown ? `Bien reposé, ${g.group.length > 1 ? 'le groupe rejoint' : 'tu rejoins'} le maître de vol : direction ${to.name} (${band}).`
     : auto ? `${why} : ${stones} pour ${gate}, direction ${to.name} (${band}).`

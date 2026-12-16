@@ -421,7 +421,7 @@ describe('travel', () => {
     const M = flightMarksOf(g);
     expect(Math.abs(g.time - from - (M.end + CONFIG.zone.inn.shopMs))).toBeLessThanOrEqual(2 * CONFIG.tickMs);
     expect(g.zone).toMatchObject({ phase: 'wait', travel: null, shop: null, outing: 0, shopDone: true });
-    expect(lines).toContain('Tu utilises ta pierre de foyer pour partir à pied : direction Westfall (niveau 10 à 20).');
+    expect(lines).toContain('Tu utilises ta pierre de foyer pour rejoindre le maître de vol : direction Westfall (niveau 10 à 20).');
     expect(lines).toContain('Tu t’envoles vers Westfall à dos de gryphon.');
     expect(lines.some((l) => l.startsWith('Tu arrives : Westfall.'))).toBe(true);
     // The flight is no night at the inn (the offline report counts those as outings); its errands are the landing's.
@@ -654,8 +654,10 @@ describe('travel', () => {
     go.dispatch({ type: 'setAutoTravel', on: true });
     const want = planWork(go).zone.id;
     const lines: string[] = [];
+    let first: { kind: string; by?: string } | undefined;
     for (let t = 0; t < 2 * MIN && go.player.zone === ELWYNN; t += CONFIG.tickMs) {
       go.step();
+      first ??= go.zone.travel?.route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
       for (const e of go.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
     }
     // Where the planner sends him (plan.ts: the zone whose work pays most an hour, the way there priced) is a zone of his band, not Elwynn.
@@ -667,6 +669,11 @@ describe('travel', () => {
     expect(go.zone.lastPlan?.why).toBe('go');
     expect(lines.some((l) => l.startsWith('Une meilleure zone t’attend ailleurs que Elwynn Forest'))).toBe(true);
     expect(lines.some((l) => l.includes('trop facile'))).toBe(false);
+    // The line names the way the route takes first: the zeppelin or the boat when it rides, else the flight master.
+    const way = first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol';
+    const dep = lines.find((l) => l.startsWith('Une meilleure zone'))!;
+    expect(dep).toContain(`pour rejoindre ${way}`);
+    if (way !== 'le maître de vol') expect(dep).not.toContain('maître de vol');
     // Within the band, it stays; and the journal replays the option.
     simulate(go, 2 * MIN);
     expect(go.player.zone).toBe(dest);
