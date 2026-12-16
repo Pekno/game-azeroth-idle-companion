@@ -212,8 +212,10 @@ export function planWork(g: Game): WorkPlan {
       worth += o.xp;
       workMs += questWorkMs(g, o.q);
     }
-    if (!town) {
+    // (His own zone's chain only: the work he has begun goes on; another zone's is priced by its offers, as a hero arriving there would find them.)
+    if (z.id === cur.id) {
       for (const f of chainAhead(g, z, p.offers, Math.max(0, room - offers.length))) {
+        if (workMs >= P.horizonMs) break; // (the horizon is all a plan prices: work past it only dilutes the pace)
         worth += questXpOf(g, f, z);
         workMs += questWorkMs(g, f);
       }

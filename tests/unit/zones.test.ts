@@ -421,7 +421,7 @@ describe('travel', () => {
     const M = flightMarksOf(g);
     expect(Math.abs(g.time - from - (M.end + CONFIG.zone.inn.shopMs))).toBeLessThanOrEqual(2 * CONFIG.tickMs);
     expect(g.zone).toMatchObject({ phase: 'wait', travel: null, shop: null, outing: 0, shopDone: true });
-    expect(lines).toContain('Tu utilises ta pierre de foyer pour rejoindre le maître de vol : direction Westfall (niveau 10 à 20).');
+    expect(lines).toContain('Tu utilises ta pierre de foyer pour partir à pied : direction Westfall (niveau 10 à 20).');
     expect(lines).toContain('Tu t’envoles vers Westfall à dos de gryphon.');
     expect(lines.some((l) => l.startsWith('Tu arrives : Westfall.'))).toBe(true);
     // The flight is no night at the inn (the offline report counts those as outings); its errands are the landing's.

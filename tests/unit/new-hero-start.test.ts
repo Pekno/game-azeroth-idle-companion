@@ -5,6 +5,7 @@ import { startZoneFor } from '../../src/content/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { newSave } from '../../src/sim/player.ts';
+import { catchUp } from '../../src/sim/offline.ts';
 import { planWork } from '../../src/sim/zone/plan.ts';
 import { ensureLeg, heroAt, homeSpot, homeYards, standAt } from '../../src/sim/zone/walk.ts';
 
@@ -148,4 +149,36 @@ describe('the planner for a new hero', () => {
 
   // Counting a valley's chain alone does not keep the undead: Durotar still outbids Tirisfal Glades. A rule (a hero stays home) is the owner's call (issue #469); this documents it, and passes once it is settled.
   it.fails('keeps the undead priest in Tirisfal Glades, not Durotar', () => stays('mort-vivant', 'Prêtre'));
+
+  // The catch-up plays the same planner while the player is away: a new hero of a race the planner keeps home levels up in its own zone, and pays nothing for a trip.
+  it('keeps a human and a tauren in their starting zone through an hour of absence', () => {
+    for (const [race, cls] of [['humain', 'Guerrier'], ['tauren', 'Guerrier']]) {
+      const g = newHero(race, cls);
+      const home = startZoneFor(CONTENT, race);
+      const first = planWork(g);
+      expect(first.zone.id, race).toBe(home);
+      expect(first.here?.tripMs ?? 0, race).toBe(0);
+      const r = catchUp(g, 3_600_000, { dungeonShare: 0 });
+      expect(r, race).not.toBeNull();
+      expect(r!.level.to, race).toBeGreaterThan(1);
+      expect(g.player.zone, race).toBe(home);
+    }
+  });
+
+  // An automatic `go` by zeppelin: today's only case is the undead's (see the expected failure above); its line says a better zone, the zeppelin, and neither « trop facile » nor a flight master.
+  it('says a better zone and names the zeppelin when it leaves Tirisfal Glades for Durotar by `go`', () => {
+    const g = newHero('mort-vivant', 'Prêtre');
+    g.settings.autoTravel = true;
+    const lines: string[] = [];
+    for (let t = 0; t < 10 * 60_000 && g.player.zone === startZoneFor(CONTENT, 'mort-vivant'); t += CONFIG.tickMs) {
+      g.step();
+      for (const e of g.takeEvents()) if (e.type === 'chat' && typeof e.segs[0] === 'string') lines.push(e.segs[0]);
+    }
+    expect(g.zone.lastPlan?.why).toBe('go');
+    const line = lines.find((l) => l.startsWith('Une meilleure zone t’attend ailleurs que Tirisfal Glades'));
+    expect(line).toBeDefined();
+    expect(line).toContain('zeppelin');
+    expect(line).not.toContain('maître de vol');
+    expect(line).not.toContain('trop facile');
+  });
 });
