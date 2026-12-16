@@ -15,7 +15,7 @@ import { drawMinimap } from '../render/minimap.ts';
 import { Teleport, TP_END, TP_ENTER } from '../render/teleport.ts';
 import { newMoves } from '../render/party-moves.ts';
 import { TotemField } from '../render/totem-field.ts';
-import { newSceneZone } from '../render/scene-zone.ts';
+import { newSceneZone, SNAP_MS } from '../render/scene-zone.ts';
 import { newWalk } from '../render/walk.ts';
 import { ACH_FX_MS } from '../render/ach-fx.ts';
 import { DING_MS } from '../render/ding-fx.ts';
@@ -192,6 +192,9 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   const mm = ctx('mm');
   /** The zone's title card waits for the walk into the zone: the flight landed at the Town, whose window would cut it (issue #34). */
   let titleOnWalk = false;
+  /** The zone whose title card played last (a zone's card plays once as the hero comes into it, by the road's border or a trip's arrival), and the road's zone on the last frame (null: the road was not drawn). */
+  let titledZone: string | null = null;
+  let roadWas: string | null = null;
   let veil: 'prop' | 'summary' | 'offline' | 'elsewhere' | null = null;
 
   function hideVeil(): void {
@@ -356,9 +359,11 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     return r;
   }
 
-  /** The big zone name over the scene, as on arrival in a new place. */
-  function zoneTitle(): void {
-    const z = game.zoneDef();
+  /** The big zone name over the scene, as on arrival in a new place: the sim's zone, or `id` (the road's, crossing a border); once a zone, until another's played. */
+  function zoneTitle(id: string = game.player.zone): void {
+    const z = zoneById(game.content, id);
+    if (!z || id === titledZone) return;
+    titledZone = id;
     $('zt').textContent = z.name;
     $('zs').textContent = `Zone · niveau ${z.minLevel}–${z.maxLevel}`;
     titleCard($('zone'));
@@ -757,6 +762,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   let wasWalking = false;
   function frame(now: number): void {
     if (elsewhere || stopped) return;
+    // The zone the road drew this frame (null when another scene, or no scene, was drawn).
+    let roadZone: string | null = null;
     // The animations' step, capped so a long gap doesn't jump them (the sim plays all of it).
     const rdt = Math.min(50, now - last);
     last = now;
@@ -799,10 +806,13 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
           // (The quartermaster has no spot in the street yet: his tab picks nobody.)
           view.townTab = game.zone.shop ? (dummyRunning(game) ? 'dummy' : ui.townTab) : null;
           drawZone(sc, game, now, view);
-          // The zone's name over the minimap is the road's (render/scene-zone.ts): the zone under the hero, not the sim's until the trip lands. Only on a frame
-          // that drew the road: the Town, the inn and the flight's map keep the name the sim's events set.
-          const shown = view.scene.seen === now && view.scene.zone ? zoneById(game.content, view.scene.zone)?.name : null;
+          // The road's zone (render/scene-zone.ts): the zone under the hero, not the sim's until the trip lands, while the road is the scene (the Town, the inn and
+          // the flight's map keep what the sim's events set). The minimap's name and picture follow it, and a border crossed plays the zone's title card.
+          roadZone = now - view.scene.seen <= SNAP_MS ? view.scene.zone : null;
+          const shown = roadZone ? zoneById(game.content, roadZone)?.name : null;
           if (shown && $('loc').textContent !== shown) $('loc').textContent = shown;
+          // (A trip's own destination has its card on the walk out of its Town, `titleOnWalk`: never under the Town's window.)
+          if (roadZone && roadWas && roadZone !== roadWas && roadZone !== game.zone.travel?.to) zoneTitle(roadZone);
         }
         else if (game.mode === 'bg') {
           // A match: the hero's fight or his walk on the battleground's zone (render/bg-scene.ts); the map window is the match's other view.
@@ -836,7 +846,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
     barFrame(app);
     stanceFrame(app);
     dungeonView(now);
-    drawMinimap(mm, game, view.fog);
+    drawMinimap(mm, game, view.fog, roadZone);
+    roadWas = roadZone;
     syncMinimapArrow();
     syncRolls(app);
     teleportView(rdt);
@@ -1061,6 +1072,8 @@ export function startApp(game: Game, debug: Record<string, unknown> = {}, fresh 
   uname.addEventListener('mouseout', hideTip);
   const zone = game.zoneDef();
   $('loc').textContent = zone.name;
+  // A hero loaded in his zone has its card behind him: the next one plays at a border or an arrival.
+  if (!fresh) titledZone = zone.id;
   placeChat();
   flush();
   renderParty(app);

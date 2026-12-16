@@ -1,11 +1,14 @@
 import { art, uiIconHeight, uiIconSide, uiTwinCanvas } from '../assets/index.ts';
 import { zoneMapNative } from '../assets/zone-maps.ts';
+import { zoneById } from '../content/index.ts';
+import type { ZoneDef } from '../content/types.ts';
 import type { Game } from '../sim/game.ts';
 import { matchView } from '../sim/bg/engine.ts';
 import { heroGhost } from '../sim/zone.ts';
 import { dungeonMapImage } from '../assets/dungeon-maps.ts';
 import { CW, fogMask, SCALE, type Fog } from './dungeon-map.ts';
 import { type Ctx2D } from './pixel.ts';
+import { heroWorld } from './scene-zone.ts';
 import { destination, heroPlace, pictureStep, placeOn, zoneMapMarks, type HeroPlace, type Pt, type SegKind } from './zone-marks.ts';
 
 /** The minimap canvas's side: 3 canvas pixels per minimap pixel (56 × 3), smoothed and shown in its 112-px box. */
@@ -243,12 +246,14 @@ function drawMarks(c: Ctx2D, game: Game, box: readonly number[], at: [number, nu
  * The zone's map picture scrolling under the hero's arrow, which stays in the middle as in WoW: the hero's real place on the picture (`heroPlace`: the line of
  * the walk under way, the ghost's run, the way home, the hearthstone's jump), the arrow turned the way it walks, the zone's marks over the picture.
  */
-function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number, at: readonly [number, number] | null = null): void {
+function drawZoneMap(c: Ctx2D, game: Game, pic: HTMLImageElement, k: number, at: readonly [number, number] | null = null, road: RoadMap | null = null): void {
   // `pic` is the client's own map, `k` times the picture's pixels: the window is 56 picture pixels, drawn at the canvas's density.
   const aw = pic.naturalWidth / k;
   const ah = pic.naturalHeight / k;
-  const ex = game.zoneDef().extent;
-  const place = game.mode === 'zone' && ex ? heroPlace(game) : null;
+  const ex = road ? road.zone.extent : game.zoneDef().extent;
+  const here = game.mode === 'zone' && ex ? heroPlace(game) : null;
+  // On the road's zone, the hero is where the world has him (the minimap's own place is on the sim's zone).
+  const place = here && road ? { ...here, at: road.at } : here;
   let x = aw / 2;
   let y = ah / 2;
   if (place && ex) {
@@ -282,14 +287,32 @@ export function battlegroundMap(game: Game): { id: string; at: [number, number] 
 /** How much of the floor the minimap shows round the party, in layout units (the picture is scaled down to the 56 px). */
 export const MINIMAP_SPAN = 64;
 
-/** 56×56 minimap: the dungeon's floor picture round the party, fogged, or the zone (its map picture scrolling under the hero's dot). */
-export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null): void {
+/** The road's zone when it is not the sim's (render/scene-zone.ts, issue #475), with the hero's place in the world: the minimap shows that zone's picture. */
+interface RoadMap {
+  zone: ZoneDef;
+  at: Pt;
+}
+
+/** The road's zone (`road`: the zone the road drew this frame) as the minimap's, when it is not the sim's and the hero's place is on its continent; else null. */
+export function roadMap(game: Game, road: string | null): RoadMap | null {
+  if (game.mode !== 'zone' || !road || road === game.player.zone) return null;
+  const zone = zoneById(game.content, road);
+  const world = zone?.extent && zone.map ? heroWorld(game) : null;
+  return zone && world && world.map === zone.extent!.map ? { zone, at: world.at } : null;
+}
+
+/**
+ * 56×56 minimap: the dungeon's floor picture round the party, fogged, or the zone (its map picture scrolling under the hero's dot): the road's zone when it drew
+ * another than the sim's (`road`), as the zone's name over it.
+ */
+export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null, road: string | null = null): void {
   arrow.on = false;
   const r = game.run;
   const dungeon = game.mode === 'dungeon' && !!r && !!fog;
   // The canvas is MINIMAP_PX either way (the zone's picture sets its own density, 3 in the client's maps), smoothed, shown in 112 px.
   const bg = battlegroundMap(game);
-  const id = bg ? bg.id : game.zoneDef().map!;
+  const onRoad = bg ? null : roadMap(game, road);
+  const id = bg ? bg.id : (onRoad?.zone.map ?? game.zoneDef().map!);
   const pic = dungeon ? null : zoneMapNative(id);
   const k = minimapDensity(pic ? pic.naturalWidth : null, art(id).width);
   if (c.canvas.width !== 56 * k) c.canvas.width = c.canvas.height = 56 * k;
@@ -312,6 +335,6 @@ export function drawMinimap(c: Ctx2D, game: Game, fog: Fog | null): void {
     return;
   }
   // Every zone has its map picture (the asset tests check it); the first frames of a zone, while it loads, stay empty.
-  if (pic) drawZoneMap(c, game, pic, k, bg ? bg.at : null);
+  if (pic) drawZoneMap(c, game, pic, k, bg ? bg.at : null, onRoad);
   else last = null;
 }

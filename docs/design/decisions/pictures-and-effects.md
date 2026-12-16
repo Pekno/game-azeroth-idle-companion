@@ -13,6 +13,7 @@ Part of the design docs (docs/design.md).
   Two zones blend at a border, « by changing progressively the assets used and the terain colors »: the border enters from the right and goes by with the road, the two zones dithered in a band; a jump of the place dithers the whole scene over a second.
   The sea and the capitals keep the zone drawn last.
   The minimap's title names the zone the road draws (the owner, asked whether it should follow: « Yes »).
+  The minimap's picture and arrow follow it too, and crossing a border on foot plays the zone's title card, as in WoW (the owner, asked both: « Yes for both »); a trip's destination keeps its card at the arrival.
   16 Dec 2026 (issue #475, to build).
 - Rule for staging: nothing is changed in the simulation, its draws, its pace or the save to make the fights readable; hits and numbers are staged from the fight clock and the real life lost.
   22-23 Oct 2026.
