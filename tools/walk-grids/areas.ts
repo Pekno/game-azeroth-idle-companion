@@ -11,7 +11,8 @@ import { MAPS, tileFile } from './terrain.ts';
 /** A tile's 16 × 16 chunk areas, `[iy * 16 + ix]` (iy along x, from the tile's north edge, ix along y). */
 const tiles = new Map<string, Uint16Array | null>();
 
-function chunkAreas(dir: string, map: string, X: number, Y: number): Uint16Array | null {
+/** A tile's chunk areas (above), null when the export has no tile there. */
+export function chunkAreas(dir: string, map: string, X: number, Y: number): Uint16Array | null {
   const key = `${map}_${X}_${Y}`;
   if (tiles.has(key)) return tiles.get(key)!;
   const file = tileFile(dir, map, X, Y);

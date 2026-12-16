@@ -13,6 +13,7 @@ import { readLifts } from './lifts.ts';
 import { reachBox } from './reach.ts';
 import { picture } from './picture.ts';
 import { zonePlaces } from './places.ts';
+import { buildZoneAreas } from './zones.ts';
 import { MAPS, readTerrain, readTriSlopes, tileFile, tilesOf } from './terrain.ts';
 import { doodadTris, GROUND_DEG, isGroundDoodad, readDoodads, readDoodadWalkable, writeDoodadWalkable, type Doodad } from './doodads.ts';
 import { GROUND_PLACEMENTS, isDeckPlacement, readPlacements, readWalkable, deckTris, writeWalkable, type Placement, type Tri } from './wmos.ts';
@@ -249,6 +250,16 @@ if (cmd === 'picture') {
 } else if (cmd === 'export') await exportTiles();
 else if (cmd === 'build') await build();
 else if (cmd === 'towns') await towns();
+else if (cmd === 'zones') {
+  // The zone of every terrain chunk (issue #475): src/assets/zone-maps/areas.json, a managed file (`npm run assets:push`).
+  const out = opt('--out') ?? join(ROOT, 'src/assets/zone-maps/areas.json');
+  const { file, counts } = buildZoneAreas(TERRAIN, join(ROOT, 'local/client/AreaTable.csv'), zones.map((z) => z.id));
+  const missing = zones.filter((z) => !counts[z.id]).map((z) => z.id);
+  if (missing.length) throw new Error(`zones with no chunk on the terrain: ${missing.join(', ')}`);
+  const json = JSON.stringify(file);
+  writeFileSync(out, json);
+  console.log(`${out}: ${(json.length / 1024).toFixed(0)} KB, ${zones.length} zones on ${Object.keys(file.maps).length} maps`);
+}
 else if (cmd === 'islands') {
   const rep = JSON.parse(readFileSync(opt('--report') ?? REPORT, 'utf8')) as { zones: ZoneReport[] };
   const out = islandEvidence(ROOT, zones, rep.zones, TERRAIN, decksOf, MAPS, opt('--only')?.split(','));
@@ -256,6 +267,6 @@ else if (cmd === 'islands') {
   writeFileSync(file, JSON.stringify(out, null, 1));
   console.log(`${out.length} islands: ${file}`);
 } else {
-  console.log('npm run walk-grids -- export [--dry-run] | build [--only zone:12,zone:1] [--slope 60] [--out <file>] [--report <file>]');
+  console.log('npm run walk-grids -- export [--dry-run] | zones [--out <file>] | build [--only zone:12,zone:1] [--slope 60] [--out <file>] [--report <file>]');
   process.exitCode = 1;
 }

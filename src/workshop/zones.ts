@@ -11,6 +11,7 @@ import { arenaAmbient } from '../render/instance-ambient.ts';
 import { foeIdleFrame } from '../render/monsters.ts';
 import { H, W } from '../render/pixel.ts';
 import { drawScene, GZ, LW, nearDrawables } from '../render/scene.ts';
+import { drawMixed, mixedNear, newSceneZone, stepSceneZone } from '../render/scene-zone.ts';
 import { heroClip, heroSheetSprite, monsterClip, monsterSheetSprite, nodeSheetSprite, riderClip, riderSheetSprite } from '../render/sheet.ts';
 import { HOME, FEET } from '../render/slots.ts';
 import { townStyle } from '../render/town-style.ts';
@@ -103,6 +104,10 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
   let mapSeed = 1;
   let msg = '';
   let shown = false;
+  // The road's crossing into another zone (#475): the game's own border and dither, the zone under the hero being `crossTo`; a jump moves the hero's place by far.
+  let cross = newSceneZone();
+  let crossTo: string | null = null;
+  let crossAt = 0;
   const games = new Map<string, Game | string>();
 
   // ---- DOM
@@ -190,6 +195,27 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
   nextSeed.onclick = () => {
     mapSeed = Math.min(mapSeed + 1, (place.def as Instance).layout.floors.length);
     sync();
+  };
+
+  const crossBox = el('div', 'zn-group');
+  const crossPick = el('select');
+  for (const z of content.zones) crossPick.append(new Option(z.name, z.id));
+  const crossWalk = el('button', undefined, 'Walk across');
+  const crossJump = el('button', undefined, 'Jump');
+  const crossBack = el('button', undefined, 'Back');
+  crossWalk.type = crossJump.type = crossBack.type = 'button';
+  crossBox.append(el('span', 'zn-glabel', 'Cross into'), crossPick, crossWalk, crossJump, crossBack);
+  controls.appendChild(crossBox);
+  crossWalk.onclick = () => {
+    crossTo = crossPick.value;
+  };
+  crossJump.onclick = () => {
+    crossTo = crossPick.value;
+    crossAt += 10_000;
+  };
+  crossBack.onclick = () => {
+    cross = newSceneZone();
+    crossTo = null;
   };
 
   const thumbs: CellHost = createCells(ws);
@@ -328,6 +354,7 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
     modeG.box.hidden = view !== 'room';
     pullBox.hidden = !(view === 'room' && mode === 'pulls');
     seedBox.hidden = view !== 'map';
+    crossBox.hidden = view !== 'road';
     walkerG.set(walker);
     speedG.set(speed);
     sideG.set(side);
@@ -502,8 +529,10 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
   function drawRoad(now: number, dt: number): void {
     road += ROAD_SPEED * dt * speed * roadK();
     const id = place.def.id;
-    drawScene(g, id, now, road);
-    const layers: Array<{ feet: number; draw: () => void }> = nearDrawables(id, road).map((n) => ({ feet: n.feet, draw: () => n.draw(g) }));
+    const mix = stepSceneZone(cross, crossTo ?? id, { map: 0, at: [crossAt, 0] }, id, road, now);
+    drawMixed(g, mix, (c, zone) => drawScene(c, zone, now, road));
+    msg = mix.zone !== id ? `Drawing ${content.zones.find((z) => z.id === mix.zone)?.name ?? mix.zone}${mix.from ? ' (crossing)' : ''}.` : msg;
+    const layers: Array<{ feet: number; draw: () => void }> = mixedNear(mix, road).map((n) => ({ feet: n.feet, draw: () => n.draw(g) }));
     const w = walkerLayer(now, speed > 0);
     if (w) layers.push(w);
     layers.sort((p, q) => p.feet - q.feet).forEach((l) => l.draw());
@@ -629,6 +658,8 @@ function mount(root: HTMLElement, ws: Ws): { show: Tab['show']; frame: NonNullab
         dir = 1;
         auto = true;
         mapSeed = 1;
+        cross = newSceneZone();
+        crossTo = null;
         buildFacts();
       }
       last = -1;

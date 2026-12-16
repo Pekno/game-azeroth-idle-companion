@@ -8,6 +8,7 @@ import type { Choreo, Impact } from '../render/combat.ts';
 import type { Ring, Fog } from '../render/dungeon-map.ts';
 import type { FxDirector } from '../render/fx-director.ts';
 import type { TownView } from '../render/inn-scene.ts';
+import type { SceneZoneView } from '../render/scene-zone.ts';
 import type { Juice } from '../render/juice.ts';
 import type { PartyMoves } from '../render/party-moves.ts';
 import type { PowerBars } from '../render/power.ts';
@@ -181,6 +182,8 @@ export interface ViewState {
   hover: string | null;
   /** The road the group walked in the zone (the scene's layers go by with it), and what it left on it. */
   walk: WalkView;
+  /** The zone the road draws, from the hero's place in the world (render/scene-zone.ts). */
+  scene: SceneZoneView;
   /** The shamans' planted totems (render/totem-field.ts). */
   totems: TotemField;
   /** Who just left the zone group (their hearthstone) or joined it (the walk to their slot). */

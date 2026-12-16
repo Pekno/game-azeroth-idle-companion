@@ -43,6 +43,7 @@ import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHei
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
 import { drawNear, drawScene, drawSceneWater, GZ, nearDrawables } from './scene.ts';
+import { drawMixed, mixedNear, sceneZoneOf, stepSceneZone, underHero, type SceneZoneView } from './scene-zone.ts';
 import { CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
 import type { TotemField } from './totem-field.ts';
 import { drawPlanted } from './totem-fx.ts';
@@ -79,6 +80,8 @@ export interface ZoneView {
   hover: string | null;
   /** The road walked, and what was left behind on it. */
   walk: WalkView;
+  /** The zone the road draws, from the hero's place in the world, and the blend into the next (render/scene-zone.ts). */
+  scene: SceneZoneView;
   /** The shamans' planted totems: where they stand on the road (or in the arena), how they fall and fade (render/totem-field.ts). */
   totems: TotemField;
   /** Who just left the group (their hearthstone) or joined it (the walk to their slot). */
@@ -334,7 +337,7 @@ export const nameOf = (game: Game, m: Mate): string => (m.me ? game.player.name 
  * walk's pace (`ghostBackPx`, the road still to run) with the legs in step; the bodies lie at their place on the road and
  * scroll in from the right, reaching the ghost when the run is over. The world is grey-blue. `road` is the scrolled ground.
  */
-function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, back: number, now: number): void {
+function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: number, back: number, now: number, v: ZoneView): void {
   const shift = Math.round(back);
   party.forEach((p, k) => {
     // (A body past the canvas's right edge is not drawn yet.)
@@ -343,7 +346,7 @@ function drawGhostRun(g: Ctx2D, game: Game, party: readonly Fighter[], road: num
     else drawActor(g, p.spec, 'lying', LYING_HELD, p.home + shift, p.feet);
   });
   // The near ground's grass stands lower than any body: over them, and gray with the world.
-  drawNear(g, game.zoneDef().id, road);
+  drawNear(g, sceneZoneOf(v.scene, game), road);
   desaturate(g);
   drawHeroGhost(g, party, ghostRoadMs(game) * ROAD_SPEED - back, now);
 }
@@ -406,7 +409,7 @@ function drawFallen(g: Ctx2D, game: Game, party: readonly Fighter[], w: WalkView
     else if (b.what.kind === 'body') drawBody(g, b.what, behindX(w, b) + shift, b.feet, game.time);
   }
   const list: Array<{ feet: number; draw: () => void }> = [];
-  for (const d of nearDrawables(game.zoneDef().id, w.x - back)) list.push({ feet: d.feet, draw: () => d.draw(g) });
+  for (const d of nearDrawables(sceneZoneOf(v.scene, game), w.x - back)) list.push({ feet: d.feet, draw: () => d.draw(g) });
   party.forEach((p, k) => {
     const m = p.mate;
     const down = m.hp <= 0;
@@ -618,24 +621,29 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const camY = Math.round(Math.max(0, alt - hoverPx()) * (steps ? steps.up : zep?.phase === 'sailing' ? 1 : 0));
   const top = steps ? steps.top : zep?.phase === 'sailing';
   const grounded = (f: () => void) => (camY ? () => { g.save(); g.translate(0, camY); f(); g.restore(); } : f);
+  // The zone under the hero's place (render/scene-zone.ts), the next one dithered in over it at a border.
+  const { under, place } = underHero(game);
+  const mix = stepSceneZone(v.scene, under, place, game.zoneDef().id, road, now);
   if (camY) {
-    g.fillStyle = sceneOf(game.zoneDef().id).sky[0];
+    g.fillStyle = sceneOf(mix.zone).sky[0];
     g.fillRect(0, 0, W, camY);
   }
-  g.save();
-  g.translate(0, camY);
-  if (spans.length) {
-    drawSceneWater(g, game.zoneDef().id, now, road, spans, v.fx.time, !shipSea);
-    for (const [a, b] of spans) drawSeaGround(g, a, now, b);
-  } else drawScene(g, game.zoneDef().id, now, road, undefined, v.fx.time);
-  g.restore();
+  drawMixed(g, mix, (c, zone) => {
+    c.save();
+    c.translate(0, camY);
+    if (spans.length) {
+      drawSceneWater(c, zone, now, road, spans, v.fx.time, !shipSea);
+      for (const [a, b] of spans) drawSeaGround(c, a, now, b);
+    } else drawScene(c, zone, now, road, undefined, v.fx.time);
+    c.restore();
+  });
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
   const down = z.phase === 'dead' || z.phase === 'fallen' || z.phase === 'mourn';
   stepMoves(v.moves, game, w, order, slotsOf(game, order), (m, k) => joinFrom(game, w, m, k), down);
   // The ghost's run has no spells: what was flying when the group fell is gone.
   if (z.phase === 'dead') {
     v.fx.clear();
-    return drawGhostRun(g, game, party, road, back, now);
+    return drawGhostRun(g, game, party, road, back, now, v);
   }
   // The mourn: the bodies lie where they fell, no ghost yet and no rez cast (drawFallen draws a body lying, and a cast only with a rezzer).
   if (z.phase === 'fallen' || z.phase === 'mourn') return drawFallen(g, game, party, w, now, v);
@@ -663,7 +671,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // Everyone, drawn back to front.
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
-  for (const d of nearDrawables(game.zoneDef().id, w.x)) if (!spans.some(([a, b]) => d.right > a && d.left < b)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
+  for (const d of mixedNear(mix, w.x)) if (!spans.some(([a, b]) => d.right > a && d.left < b)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
     // Behind the group's last, but not behind the chat.
     const x = Math.max(CHAT_EDGE_X + 6, (party[party.length - 1]?.home ?? HOME[0]) - 22);

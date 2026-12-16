@@ -15,7 +15,7 @@ Each regeneration also added its weight to this repository's history for good; t
 | `src/assets/client.json` | the pixelized pictures a scene canvas draws, the fonts |
 | `src/assets/ui-atlas.png` | the UI's atlas |
 | `src/assets/sheets/` | the baked sheets and their marks (`town.json`, `transports.json`, `flora.json`, `glues.json`, `timing.json`) |
-| `src/assets/zone-maps/` | the zone maps' native PNGs |
+| `src/assets/zone-maps/` | the zone maps' native PNGs, and `areas.json`, the zone of each terrain chunk (`npm run walk-grids -- zones`) |
 | `src/assets/dungeon-maps/` | the instances' floors |
 | `tools/dungeon-maps/overrides/` | the floors redrawn by hand |
 | `src/assets/walk-grids.bin.gz` | the zones' walkable grids (`npm run walk-grids -- build`, `docs/content/walk-grids.md`) |
