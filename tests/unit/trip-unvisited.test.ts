@@ -47,7 +47,9 @@ describe('a trip to a zone never visited (#417)', () => {
       if (travelLegOf(g).leg === 'fly') expect(routeNow(g)?.leg.kind).toBe('walk');
       if (routeNow(g)?.leg.kind === 'walk' && i % 50 === 0) spots.add(heroPlace(g)!.at.join(','));
     }
-    expect(seen.has('town') && seen.has('fly')).toBe(true);
+    // The home walk is the departure (#470): no Town street beat plays before it.
+    expect(seen.has('fly')).toBe(true);
+    expect(seen.has('town')).toBe(false);
     expect(spots.size).toBeGreaterThan(5);
   });
 });

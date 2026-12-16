@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CONTENT, trainedSave } from './helpers/content.ts';
+import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { homeSpot, planZoneRoute, tripTo } from '../../src/sim/zone.ts';
 import { townStop } from '../../src/sim/zone/route.ts';
@@ -7,6 +8,7 @@ import { zoneById } from '../../src/content/index.ts';
 
 /* #470: the Hearthstone lands at the bind, and the walk from there to the zone's flight master is the first leg of a zone change, priced and played. */
 
+const CONTENT_RUN = 7;
 const RACES = ['humain', 'nain', 'elfe-de-la-nuit', 'orc', 'mort-vivant', 'tauren'];
 const TO = (g: Game) => zoneById(CONTENT, ['zone:40', 'zone:14', 'zone:85'].find((z) => z !== g.player.zone && (z !== 'zone:40' || g.hero.race.id !== 'orc'))!)!;
 
@@ -19,21 +21,19 @@ describe('the walk from the bind to the flight master', () => {
       const gap = Math.hypot(home.at[0] - master.place.at[0], home.at[1] - master.place.at[1]);
       const t = tripTo(g, TO(g))!;
       expect(t).not.toBeNull();
-      if (gap <= 60) {
-        expect(t.legs[0]?.home).toBeUndefined();
-        return;
-      }
+      expect(gap).toBeGreaterThan(60);
       const first = t.legs[0];
       expect(first).toMatchObject({ kind: 'walk', home: true, fromAt: [home.at[0], home.at[1]], toAt: master.place.at });
       expect(first.ms).toBeGreaterThan((gap / CONTENT_RUN) * 1000 * 0.99);
       expect(t.ms).toBe(t.lead + t.legs.reduce((s, l) => s + l.ms, 0));
+      // No Town street beat before the walk: the lead is the stone's cast alone.
+      expect(t.lead).toBe(CONFIG.zone.inn.hearthMs);
+      expect(t.ms).toBeGreaterThan(t.lead + t.legs.slice(1).reduce((s, l) => s + l.ms, 0));
       const plan = planZoneRoute(g, g.zoneDef(), TO(g), g.time + t.lead)!;
       expect(plan.legs[0]).toMatchObject({ home: true, ms: first.ms });
     });
   }
 });
-
-const CONTENT_RUN = 7;
 
 describe('the home walk is drawn from its own ends', () => {
   it('tripWalk reads the home leg by its two points, not by names', async () => {

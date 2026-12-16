@@ -105,7 +105,7 @@ export function tripView(g: Game): TripView | null {
   const route = travelRoute(g);
   const raw: Omit<Stage, 'state' | 'from'>[] = [
     { kind: 'lead', text: z.walk > 0 ? 'Retour à pied jusqu’à la ville' : 'Pierre de foyer : retour en ville', label: z.walk > 0 ? 'À pied' : 'Foyer', ms: M.town, learn: [] },
-    { kind: 'lead', text: 'Au maître de vol', label: 'Départ', ms: M.fly - M.town, learn: [] },
+    ...(M.fly > M.town ? [{ kind: 'lead' as const, text: 'Au maître de vol', label: 'Départ', ms: M.fly - M.town, learn: [] }] : []),
     ...(route ? stagesOfLegs(route.legs).map((s) => ({ ...s, learn: s.learn.map((id) => nodeById(g.content, id)?.name ?? id) })) : [{ kind: 'fly' as const, text: `Vol : ${g.zoneDef().name} → ${to.name}`, label: 'Vol', ms: M.land - M.fly, learn: [] }]),
     { kind: 'arrive', text: `Arrivée à ${to.name}`, label: 'Arrivée', ms: M.end - M.land, learn: [] },
   ];
