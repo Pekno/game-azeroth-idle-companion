@@ -184,7 +184,7 @@ export const zone = {
    * under this is no work. Only the zones he can fight in count (`fightable`, danger.ts: his level has reached the band and he has not died out of it, `death.outingMax`); a zone he cannot fight in counts for the
    * hand-ins that stand in its Town, within `walk.trip.capitalYd` of the flight master he lands at.
    */
-  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
+  plan: { killMs: 60_000, gatherMs: 45_000, useMs: 30_000, exploreMs: 60_000, escortMs: 240_000, questMs: 60_000, turnMs: 20_000, margin: 0.1, followAhead: 3, minWorth: 0.005, horizonMs: 30 * 60_000, grindMs: 100_000,
     workK: [[1, 1.4], [11, 2.5], [21, 2.1]] as ReadonlyArray<readonly [from: number, k: number]> },
   /** A road fight's incident, per fight, when the group has the tag: a leeroy pulls one more, an afk healer is away, an under-geared tank (gear) is short of armor and life (the dungeon weighs gear and afk the same). One at most. */
   incidents: { leeroy: 0.25, afk: 0.3, gear: 0.3 },

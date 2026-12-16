@@ -1,10 +1,10 @@
-import { zoneById } from '../../content/index.ts';
+import { startZoneFor, zoneById } from '../../content/index.ts';
 import type { QuestDef, ZoneDef } from '../../content/types.ts';
 import { CONFIG } from '../config.ts';
 import type { Game } from '../game.ts';
-import { questEntry, questLogged } from '../quests.ts';
+import { questEntry, questDone, questFits, questLogged } from '../quests.ts';
 import { mobXp, xpToLevel } from '../scale.ts';
-import { zoneLevel } from '../levels.ts';
+import { questOpensAt, zoneLevel } from '../levels.ts';
 import { territory } from '../pvp.ts';
 import { skulled } from './log.ts';
 import { goalGot, goalNeed, questXp, questXpOf } from './quests.ts';
@@ -17,6 +17,7 @@ import { heroAt, realWalks } from './walk.ts';
 import { roadK } from '../mount.ts';
 import type { ZoneTask } from './types.ts';
 
+const questDoneEntry = (g: Game, e: string): boolean => g.player.questsDone.includes(Number(e.slice(6)));
 const Z = CONFIG.zone;
 const P = Z.plan;
 
@@ -120,6 +121,29 @@ function handWalkMs(g: Game, z: ZoneDef, t: ZoneTask): number {
   return ((yd / Z.pace.runYps) * 1000) / roadK(g);
 }
 
+/**
+ * The work `z`'s own list holds a little ahead of the offers (the genre's reason to stay in a starting zone: its chain goes on): the quests the hero's side could take, not a group's, not done, not in the log, not offered now,
+ * that open within `plan.followAhead` levels of his own and whose earlier quests are done, held or counted here (the offers, or what this adds). A valley's chain is worth its whole length, not its first quest.
+ */
+function chainAhead(g: Game, z: ZoneDef, offers: QuestDef[]): QuestDef[] {
+  const out: QuestDef[] = [];
+  const have = new Set<string>([...offers, ...g.zone.log.map((t) => t.plan.def)].map((q) => `quest:${questEntry(q)}`));
+  const reach = g.player.level + P.followAhead;
+  const ok = (e: string): boolean => have.has(e) || questDoneEntry(g, e);
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const q of z.quests) {
+      const e = `quest:${questEntry(q)}`;
+      if (have.has(e) || q.group || questDone(g, q) || !questFits(g, q) || questOpensAt(q) > reach || (q.level ?? 0) > reach) continue;
+      if ((q.prev && !q.prev.every(ok)) || (q.prevOne && !q.prevOne.some(ok))) continue;
+      have.add(e);
+      out.push(q);
+      grew = true;
+    }
+  }
+  return out;
+}
+
 interface Part {
   hands: ZoneTask[];
   held: ZoneTask[];
@@ -187,6 +211,12 @@ export function planWork(g: Game): WorkPlan {
       worth += o.xp;
       workMs += questWorkMs(g, o.q);
     }
+    if (!town) {
+      for (const f of chainAhead(g, z, p.offers)) {
+        worth += questXpOf(g, f, z);
+        workMs += questWorkMs(g, f);
+      }
+    }
     if (worth < minWorth && z.id !== cur.id) continue;
     ranked.push(candidate(g, z, town, worth, workMs, hands.length, town ? 0 : p.held.length, offers.length, real));
   }
@@ -204,7 +234,9 @@ export function planWork(g: Game): WorkPlan {
   const out: Candidate[] = ok;
   if (!ok.some((c) => c.worth >= minWorth)) return { zone: best && (!here || best.gain > here.gain * (1 + P.margin)) ? best.zone : here ? cur : suggestZone(g), why: 'none', here, ranked: out };
   if (!here) return { zone: best!.zone, why: 'leave', here, ranked: out };
-  if (best === here || best!.gain <= here.gain * (1 + P.margin)) return { zone: cur, why: 'stay', here, ranked: out };
+  // A new hero levels in its own starting zone while the zone has work for his level (Classic's way): a richer valley elsewhere does not draw him out (a call the owner may overrule: issue #469).
+  const home = cur.id === startZoneFor(g.content, g.hero.race.id) && L >= cur.minLevel && L <= cur.maxLevel && here.worth >= minWorth;
+  if (best === here || home || best!.gain <= here.gain * (1 + P.margin)) return { zone: cur, why: 'stay', here, ranked: out };
   return { zone: best!.zone, why: here.worth < minWorth ? 'leave' : 'go', here, ranked: out };
 }
 

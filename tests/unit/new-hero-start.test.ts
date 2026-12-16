@@ -5,6 +5,7 @@ import { startZoneFor } from '../../src/content/index.ts';
 import { CONFIG } from '../../src/sim/config.ts';
 import { Game } from '../../src/sim/game.ts';
 import { newSave } from '../../src/sim/player.ts';
+import { planWork } from '../../src/sim/zone/plan.ts';
 import { ensureLeg, heroAt, homeSpot, homeYards, standAt } from '../../src/sim/zone/walk.ts';
 
 /*
@@ -129,5 +130,18 @@ describe('an old save and the save of the start', () => {
     // Once cleared (the first inn), the save has none.
     g.player.startBind = null;
     expect(toSave(g.player).startBind).toBeUndefined();
+  });
+});
+
+describe('the planner for a new hero', () => {
+  it('keeps every race in its starting zone at level 1 (a valley’s chain is worth its whole length)', () => {
+    for (const [race, cls] of RACES) {
+      for (const c of [cls, 'Guerrier', 'Mage', 'Prêtre']) {
+        let g: Game;
+        try { g = newHero(race, c); } catch { continue; }
+        const plan = planWork(g);
+        expect(plan.zone.id, `${race} ${c}`).toBe(startZoneFor(CONTENT, race));
+      }
+    }
   });
 });

@@ -663,7 +663,8 @@ describe('travel', () => {
     expect(dest).toBe(want);
     expect(dest).not.toBe(ELWYNN);
     expect(CONTENT.zones.find((z) => z.id === dest)!.minLevel).toBeLessThanOrEqual(11);
-    expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi'))).toBe(true);
+    // The line follows the planner's reason: « trop facile » when nothing is left here, a better zone elsewhere when it pays more (`go`).
+    expect(lines.some((l) => l.startsWith('Elwynn Forest est trop facile pour toi') || l.startsWith('Une meilleure zone t’attend ailleurs que Elwynn Forest'))).toBe(true);
     // Within the band, it stays; and the journal replays the option.
     simulate(go, 2 * MIN);
     expect(go.player.zone).toBe(dest);

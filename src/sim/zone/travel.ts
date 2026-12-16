@@ -132,10 +132,14 @@ export function setOff(g: Game, fromTown = false): void {
   z.meal = noMeal();
   const band = `niveau ${to.minLevel} à ${to.maxLevel}`;
   const stones = walked ? `${g.group.length > 1 ? 'le groupe rentre' : 'tu rentres'} à pied (pierre de foyer prête dans ${Math.ceil(hearthLeftMs(g) / 60_000)} min)` : stonesText(g);
+  // What the planner said (`go`: a zone pays more, not that this one is too easy) and the way the route takes first (a flight master, the boat's or the zeppelin's dock).
+  const why = g.zone.lastPlan?.why === 'go' ? `Une meilleure zone t’attend ailleurs que ${g.zoneDef().name}` : `${g.zoneDef().name} est trop facile pour toi`;
+  const first = route?.legs.find((l) => l.kind !== 'walk' && l.kind !== 'wait');
+  const gate = first?.kind === 'ride' ? (first.by === 'zeppelin' ? 'le zeppelin' : 'le bateau') : 'le maître de vol';
   g.say(
     fromTown ? `Bien reposé, ${g.group.length > 1 ? 'le groupe rejoint' : 'tu rejoins'} le maître de vol : direction ${to.name} (${band}).`
-    : auto ? `${g.zoneDef().name} est trop facile pour toi : ${stones} pour rejoindre le maître de vol, direction ${to.name} (${band}).`
-    : `${cap(stones)} pour rejoindre le maître de vol : direction ${to.name} (${band}).`,
+    : auto ? `${why} : ${stones} pour rejoindre ${gate}, direction ${to.name} (${band}).`
+    : `${cap(stones)} pour rejoindre ${gate} : direction ${to.name} (${band}).`,
     'gold',
   );
   // A zone change with no route (a world with no flights) is still a change: the event carries the route's counts only when there is one.
