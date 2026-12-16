@@ -65,7 +65,7 @@ export async function trackerAndQuestLog(ctx: Ctx): Promise<void> {
   await expect(log.locator('.qpb.off')).toHaveText('Partager');
   // The quest passed at the giver's frame is in « Passées », with the zone's other quests passed by hand.
   await expect(log.locator('.qpasshead')).toHaveText(/^Passées \(\d+\)$/);
-  const passed = log.locator('.qr', { hasText: 'Burning Blade Medallion' });
+  const passed = log.locator('.qr', { hasText: 'Vile Familiars' });
   await expect(passed).toHaveCount(1);
   await peon.click();
   await expect(log.locator('.qdet .qt')).toHaveText(/^A Peon.s Burden$/);
