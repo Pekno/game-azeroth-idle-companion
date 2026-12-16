@@ -138,6 +138,7 @@ function routeV4(raw: unknown): TravelRoute | null {
       to: l.to.slice(0, 80),
       ...(num(l.yd, 0, 0, 100_000) > 0 ? { yd: Math.round(num(l.yd, 0, 0, 100_000)) } : {}),
       ...(pt(l.fromAt) && pt(l.toAt) ? { fromAt: pt(l.fromAt)!, toAt: pt(l.toAt)! } : {}),
+      ...(l.home === true && l.kind === 'walk' ? { home: true as const } : {}),
       ...(num(l.fare, 0, 0, 10_000_000) > 0 ? { fare: Math.round(num(l.fare, 0, 0, 10_000_000)) } : {}),
       ...(l.by === 'ship' || l.by === 'zeppelin' ? { by: l.by } : {}),
       ...(typeof l.transport === 'string' && l.transport.length <= 40 ? { transport: l.transport } : {}),

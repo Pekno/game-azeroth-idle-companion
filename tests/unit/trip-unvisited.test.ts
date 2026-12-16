@@ -26,7 +26,7 @@ describe('a trip to a zone never visited (#417)', () => {
     const startZone = CONTENT.flights!.nodes.filter((n) => n.zone === DESOLACE).map((n) => n.name);
     for (const l of r.legs.filter((x) => x.kind === 'fly')) expect(startZone).not.toContain(l.to);
     expect(r.legs.every((l) => l.kind !== 'fly')).toBe(true);
-    expect(r.legs[0].from).toContain('Shadowprey');
+    expect(r.legs.find((l) => !l.home)!.from).toContain('Shadowprey');
     expect(r.legs[r.legs.length - 1].to).toContain('Thunder Bluff');
     expect(takesOff(g)).toBe(false);
     expect(glidesIn(g)).toBe(false);
@@ -47,7 +47,9 @@ describe('a trip to a zone never visited (#417)', () => {
       if (travelLegOf(g).leg === 'fly') expect(routeNow(g)?.leg.kind).toBe('walk');
       if (routeNow(g)?.leg.kind === 'walk' && i % 50 === 0) spots.add(heroPlace(g)!.at.join(','));
     }
-    expect(seen.has('town') && seen.has('fly')).toBe(true);
+    // The home walk is the departure (#470): no Town street beat plays before it.
+    expect(seen.has('fly')).toBe(true);
+    expect(seen.has('town')).toBe(false);
     expect(spots.size).toBeGreaterThan(5);
   });
 });

@@ -412,6 +412,8 @@ export interface RouteLeg {
   fromAt?: [number, number];
   toAt?: [number, number];
   fare?: number;
+  /** A walk from where the Hearthstone lands to the zone's flight master (#470): the first leg of a zone change when the inn and the master are apart. */
+  home?: true;
   by?: 'ship' | 'zeppelin';
   /** The transport (`wait`, `ride`): its id, and the stretch's own world numbers (`TripRide`'s): the transport stands at the dock from `dockAt` of the wait (ms into the leg). */
   transport?: string;

@@ -7,7 +7,7 @@ import { ghostFootMs, realWalks } from './walk.ts';
 import { farDamageAt } from '../road.ts';
 import type { Mate } from '../types.ts';
 import { zoneById } from '../../content/index.ts';
-import { planZoneRoute } from './route.ts';
+import { homeLeg, planZoneRoute, townStop } from './route.ts';
 import type { RouteLeg, TravelLeg, TravelRoute, TripLeg, ZoneState } from './types.ts';
 
 const Z = CONFIG.zone;
@@ -53,10 +53,10 @@ export function walkHome(g: Game): { steps: number; leftMs: number } | null {
 export const innLegOf = (g: Game): { leg: InnLeg; p: number } => innLeg(g.zone, walkBackMs(g));
 
 /** Where each leg of the flight starts, in ms of `z.t` (the hearthstone at 0), and where the trip ends (CONFIG.zone.flight). */
-export function flightMarks(flyMs: number, walkMs: number, homeMs: number = Z.inn.hearthMs): { town: number; fly: number; land: number; back: number; end: number } {
+export function flightMarks(flyMs: number, walkMs: number, homeMs: number = Z.inn.hearthMs, townMs: number = Z.flight.townMs): { town: number; fly: number; land: number; back: number; end: number } {
   const F = Z.flight;
   const town = homeMs;
-  const fly = town + F.townMs;
+  const fly = town + townMs;
   const land = fly + flyMs;
   const back = land + F.landMs;
   return { town, fly, land, back, end: back + walkMs };
@@ -75,7 +75,11 @@ export function travelRoute(g: Game): TravelRoute | null {
   if (z.phase !== 'travel' || t.to === g.player.zone) return null;
   const to = zoneById(g.content, t.to);
   if (!to) return null;
-  const route = planZoneRoute(g, g.zoneDef(), to, g.time + (flightMarks(0, 0, homeMs(z)).fly - z.t));
+  // The walk from the bind to the master (#470) is the route's first leg when the stone was cast (not for a trip asked from the Town's door); it replaces the Town's street beat.
+  const from = g.zoneDef();
+  const stop = townStop(g, from);
+  const home = z.t < flightMarks(0, 0, homeMs(z)).town && !!stop && homeLeg(g, from, stop) !== null;
+  const route = planZoneRoute(g, from, to, g.time + (flightMarks(0, 0, homeMs(z), home ? 0 : Z.flight.townMs).fly - z.t), home);
   if (route) t.route = route;
   return route;
 }
@@ -86,11 +90,14 @@ export const takesOff = (g: Game): boolean => { const r = travelRoute(g); return
 /** The arrival Town glides a flyer in: the route's last leg is a flight, or there is no route. A route that ends on foot walks into the Town (#417). */
 export const glidesIn = (g: Game): boolean => { const r = travelRoute(g); return !r || r.legs[r.legs.length - 1]?.kind === 'fly'; };
 
+/** The Town's street beat before the route: none when the route starts with the walk from the bind to the master (#470, the walk is the departure), else `flight.townMs`. */
+export const townMsOf = (g: Game): number => (g.zone.travel?.route?.legs[0]?.home ? 0 : Z.flight.townMs);
+
 /** The time the flight leg takes: the route's, else the flat flight (`zone.travelMs`, on the mount). */
 const flyMsOf = (g: Game): number => travelRoute(g)?.ms ?? travelMsOf(g);
 
 /** The flight's marks for the hero (the route's time, the walk into the zone on their mount: mount.ts walkBackMs). */
-export const flightMarksOf = (g: Game): ReturnType<typeof flightMarks> => flightMarks(flyMsOf(g), walkBackMs(g), homeMs(g.zone));
+export const flightMarksOf = (g: Game): ReturnType<typeof flightMarks> => { const fly = flyMsOf(g); return flightMarks(fly, walkBackMs(g), homeMs(g.zone), townMsOf(g)); };
 
 /** The stretch of the route the hero is on during the `fly` leg: the leg, its index, how far into it (ms and 0..1). Null off that leg or with no route. */
 export function routeNow(g: Game): { leg: RouteLeg; i: number; into: number; p: number } | null {
@@ -109,18 +116,17 @@ export function routeNow(g: Game): { leg: RouteLeg; i: number; into: number; p: 
 }
 
 /** Where the group is on its flight to another zone (phase 'travel'), and how far into that leg (0..1). */
-export function travelLeg(z: ZoneState, flyMs: number, walkMs: number): { leg: TravelLeg; p: number } {
-  const M = flightMarks(flyMs, walkMs, homeMs(z));
-  const F = Z.flight;
+export function travelLeg(z: ZoneState, flyMs: number, walkMs: number, townMs: number = Z.flight.townMs): { leg: TravelLeg; p: number } {
+  const M = flightMarks(flyMs, walkMs, homeMs(z), townMs);
   if (z.t < M.town) return { leg: z.walk > 0 ? 'walk' : 'hearth', p: z.t / M.town };
-  if (z.t < M.fly) return { leg: 'town', p: (z.t - M.town) / F.townMs };
+  if (z.t < M.fly) return { leg: 'town', p: (z.t - M.town) / townMs };
   if (z.t < M.land) return { leg: 'fly', p: (z.t - M.fly) / flyMs };
-  if (z.t < M.back) return { leg: 'land', p: (z.t - M.land) / F.landMs };
+  if (z.t < M.back) return { leg: 'land', p: (z.t - M.land) / Z.flight.landMs };
   return { leg: 'back', p: Math.min(1, (z.t - M.back) / walkMs) };
 }
 
 /** The hero's flight, on their mount (what the views read). */
-export const travelLegOf = (g: Game): { leg: TravelLeg; p: number } => travelLeg(g.zone, flyMsOf(g), walkBackMs(g));
+export const travelLegOf = (g: Game): { leg: TravelLeg; p: number } => { const fly = flyMsOf(g); return travelLeg(g.zone, fly, walkBackMs(g), townMsOf(g)); };
 
 /** The trip under way, the inn's or the flight's (null on the road): one read for the views. */
 export const legOf = (g: Game): { leg: TripLeg; p: number } | null =>
