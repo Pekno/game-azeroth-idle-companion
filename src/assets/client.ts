@@ -4,7 +4,7 @@ import { TALENT_ART_IDS } from './talents.ts';
 import { ITEM_KINDS, type Item, type ItemKind } from '../sim/types.ts';
 import { keepsPixels } from './scene-pictures.ts';
 import { nativeFactor, NATIVE_KEY } from './native-index.ts';
-import { REST_ICON, SCENE_DECOR, SCENE_PROPS, type ArtPicture, type Assets, type ClientPicture, type Drawn, type PixelIcon, type ZoneScene } from './types.ts';
+import { LIQUID_KINDS, REST_ICON, SCENE_DECOR, SCENE_PROPS, type ArtPicture, type Assets, type ClientPicture, type Drawn, type Liquid, type LiquidKind, type PixelIcon, type ZoneScene, type ZoneWater } from './types.ts';
 
 /*
  * The client's pictures: src/assets/client.json, built by tools/pixelize-client.ts from the icons and interface
@@ -69,12 +69,16 @@ export interface Client {
   art: Record<string, ArtPicture>;
   /** By zone id ("zone:<id>"). */
   scenes: Record<string, ZoneScene>;
+  /** The client's water textures, by kind (every one of LIQUID_KINDS). */
+  liquids: Record<LiquidKind, Liquid>;
+  /** Each zone's water colours, by zone id ("zone:<id>"). */
+  waters: Record<string, ZoneWater>;
   /** The client's font files, base64, by font id (every one of FONTS). */
   fonts: Record<FontId, string>;
 }
 
 /** The sections of client.json, all required (`options` aside). */
-const SECTIONS = ['icons', 'items', 'achievements', 'professions', 'kinds', 'classes', 'races', 'racesF', 'factions', 'crests', 'ui', 'spells', 'art', 'scenes', 'fonts'] as const;
+const SECTIONS = ['icons', 'items', 'achievements', 'professions', 'kinds', 'classes', 'races', 'racesF', 'factions', 'crests', 'ui', 'spells', 'art', 'scenes', 'liquids', 'waters', 'fonts'] as const;
 
 /** What the game asks of each section by id: every class, race (both genders) and side of base.json, every spell. */
 const REQUIRED: Partial<Record<(typeof SECTIONS)[number], { ids: readonly string[]; what: string }>> = {
@@ -130,6 +134,20 @@ export function clientErrors(data: unknown): string[] {
       for (const [id, sc] of Object.entries(map)) checkScene(sc, `scenes.${id}`, err);
       continue;
     }
+    if (section === 'liquids') {
+      for (const [k, l] of Object.entries(map)) checkLiquid(l, `liquids.${k}`, err);
+      const missing = LIQUID_KINDS.filter((k) => !(k in map));
+      if (missing.length) err('liquids', `no texture for ${missing.join(', ')}`);
+      continue;
+    }
+    if (section === 'waters') {
+      for (const [id, w] of Object.entries(map))
+        for (const k of ['lake', 'ocean'] as const) {
+          const v = isObj(w) ? w[k] : undefined;
+          if (!Array.isArray(v) || v.length !== 2 || !v.every((c) => typeof c === 'string' && COLOR.test(c))) err(`waters.${id}.${k}`, 'expected 2 #rrggbb colors');
+        }
+      continue;
+    }
     if (section === 'fonts') {
       for (const [id, data] of Object.entries(map)) {
         if (!Object.hasOwn(FONTS, id)) err(`fonts.${id}`, 'unknown font');
@@ -173,6 +191,18 @@ function checkScene(sc: unknown, at: string, err: (at: string, msg: string) => v
   if (!SCENE_PROPS.includes(sc.props as never)) err(`${at}.props`, `expected one of ${SCENE_PROPS.join(', ')}`);
   if (sc.dots !== undefined && !(Array.isArray(sc.dots) && sc.dots.every(color))) err(`${at}.dots`, 'expected a list of #rrggbb colors');
   if (sc.decor !== undefined && !SCENE_DECOR.includes(sc.decor as never)) err(`${at}.decor`, `expected one of ${SCENE_DECOR.join(', ')}`);
+}
+
+/** A water texture: its frames, squares of the same size whose rows hold only its levels' digits. */
+function checkLiquid(l: unknown, at: string, err: (at: string, msg: string) => void): void {
+  if (!isObj(l) || !Number.isInteger(l.levels) || (l.levels as number) < 2 || (l.levels as number) > 10) return err(at, 'expected { levels: 2 to 10, frames }');
+  const frames = l.frames;
+  if (!Array.isArray(frames) || !frames.length) return err(`${at}.frames`, 'expected a non-empty list of bitmaps');
+  const n = frames[0]?.length;
+  const row = new RegExp(`^[0-${(l.levels as number) - 1}]{${n}}$`);
+  frames.forEach((f, i) => {
+    if (!Array.isArray(f) || f.length !== n || !f.every((r) => typeof r === 'string' && row.test(r))) err(`${at}.frames[${i}]`, `expected ${n} rows of ${n} level digits`);
+  });
 }
 
 function checkSlots(slots: unknown, at: string, err: (at: string, msg: string) => void): void {
@@ -273,6 +303,8 @@ export function buildAssets(drawn: Drawn, client: Client): Assets {
     spellIcons: client.spells,
     art: client.art,
     scenes: client.scenes,
+    liquids: client.liquids,
+    waters: client.waters,
     fonts: client.fonts,
   };
 }

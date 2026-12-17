@@ -2,14 +2,13 @@ import { transportDisplay, transportInfo, transportSheet } from '../assets/sheet
 import type { Sprite } from './actor.ts';
 import type { LiftView } from './lift-ride.ts';
 import type { Ctx2D } from './pixel.ts';
-import { GZ, H, W } from './stage.ts';
+import { GZ, W } from './stage.ts';
 
 /*
  * The road's two odd stretches (issue #301): the hero swimming and the hero riding a lift (the sim's path stretches `water` and `ride`: sim/zone/path.ts).
  *
- * The water: the client's hero sheets have a `swim` row (the Swim clip, the body prone, head to the right), drawn low in a band of water across the road's ground. The
- * band is a flat translucent blue over the bodies and the ground, with a lighter line at the surface and a few ripples sliding along it: no client picture of water
- * is in the store, so this is the honest reading, not an art stand-in. The body sinks in and climbs out over `SWIM_EASE_MS` (render/walk.ts `WalkView.swim`).
+ * The water: the client's hero sheets have a `swim` row (the Swim clip, the body prone, head to the right), drawn low in the water, its top over `SURFACE`; the water itself
+ * is the client's (render/water.ts, issue #487). The body sinks in and climbs out over `SWIM_EASE_MS` (render/walk.ts `WalkView.swim`).
  *
  * The lift: the client's elevator car (the baked sheet `transports/360.png`, sheets.ts `transportDisplay('lift')`) stands on its landing, the deck on stilts and the ramp of the
  * Thousand Needles elevator's model (`transports/10360.png`, `transportDisplay('landing')`), its floor (the sheet's `deck` mark) level with the landing's deck; the group walks
@@ -24,14 +23,6 @@ import { GZ, H, W } from './stage.ts';
 export const SURFACE = GZ + 4;
 /** How far the body's top stands over the surface (px), whatever the race's size: the head and the back break it, the rest is under. */
 const ABOVE = 5;
-/** The water's colour (the client's sea, a teal blue) and how thick it lies over what is under it at full depth. */
-const WATER = '#2f6f9a';
-const WATER_ALPHA = 0.28;
-const FOAM = '#bfe4f5';
-/** The sea's ground (the near water, and the deep farther down) where a ship's dock and crossing make the ground water. */
-const SEA = '#2a6a8f';
-const SEA_DEEP = '#22587a';
-
 const bands = new WeakMap<HTMLCanvasElement, [number, number]>();
 
 /** The first and the last row of a sprite that hold a pixel (its body), from the top of its canvas. Cached by canvas. */
@@ -65,32 +56,6 @@ export function swimFeet(sp: Sprite, feet: number, sink: number): number {
   const above = Math.max(ABOVE, Math.round((bot - top + 1) * 0.35));
   const low = SURFACE - above - top + sp.ay;
   return Math.round(feet + (low - feet) * sink);
-}
-
-/** The water over the bodies and the ground below the surface, within `[from, to)`, drawn after them (`depth` 0..1: how far in the group is). */
-export function drawWater(g: Ctx2D, depth: number, now: number, surface: number = SURFACE, from = 0, to = W): void {
-  const x0 = Math.max(0, from);
-  const x1 = Math.min(W, to);
-  if (depth <= 0.01 || x0 >= x1) return;
-  g.save();
-  g.beginPath();
-  g.rect(x0, 0, x1 - x0, H);
-  g.clip();
-  g.globalAlpha = WATER_ALPHA * depth;
-  g.fillStyle = WATER;
-  g.fillRect(x0, surface, x1 - x0, H - surface);
-  g.globalAlpha = 0.85 * depth;
-  g.fillStyle = FOAM;
-  g.fillRect(x0, surface, x1 - x0, 1);
-  // Ripples: short pale dashes on rows below the surface, sliding with time (cosmetic: no random stream).
-  g.globalAlpha = 0.35 * depth;
-  for (let row = 0; row < 5; row++) {
-    const y = surface + 5 + row * 9;
-    const step = 22 + row * 3;
-    const off = Math.floor((now / (90 + row * 25)) % step);
-    for (let x = -step + off; x < x1; x += step) if (x + ((row * 7) % step) >= x0) g.fillRect(x + ((row * 7) % step), y, 5 + (row % 3) * 2, 1);
-  }
-  g.restore();
 }
 
 /** The road's ground line the landing's ramp starts on, where the group's feet are: the car's floor stands a dozen yards over it, on the landing's deck. */
@@ -190,25 +155,6 @@ export function shipScale(shoreX: number): number {
 export function dockSurface(feet: number = DECK_FEET, scale: number = TRANSPORT_SCALE): number {
   const info = transportInfo(transportDisplay('ship'));
   return Math.round(feet + ((info.marks.waterline ?? info.marks.deck[2]) - info.marks.deck[2]) * scale);
-}
-
-/** The sea's ground within `[from, to)`, from the scene's horizon line (`GZ`) down: opaque, under the ship and the bodies; its surface line and ripples are `drawWater`'s. A foam column marks a shore at `from` (when over 0) and at `to` (when under `W`). */
-export function drawSeaGround(g: Ctx2D, from: number, now: number, to: number = W): void {
-  const x = Math.max(0, Math.round(from));
-  const e = Math.min(W, Math.round(to));
-  if (x >= e) return;
-  g.fillStyle = SEA;
-  g.fillRect(x, GZ, e - x, H - GZ);
-  g.fillStyle = SEA_DEEP;
-  g.fillRect(x, GZ + 26, e - x, H - GZ - 26);
-  // The horizon line of the sea and the shoreline's foam.
-  g.fillStyle = FOAM;
-  g.globalAlpha = 0.7;
-  g.fillRect(x, GZ, e - x, 1);
-  if (x > 0) g.fillRect(x - 1, GZ, 1, H - GZ);
-  if (e < W) g.fillRect(e - 1, GZ, 1, H - GZ);
-  g.globalAlpha = 1;
-  drawWater(g, 1, now, GZ + 3, x, e);
 }
 
 /** The deck's `deck` mark in a sheet: its left end and right end (sheet px). */

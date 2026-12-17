@@ -9,7 +9,8 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
  * scenery standing still, a mounted rider staying on its mount. Looked at in `road-swim-<w>.png`, `road-lift-<phase>-<w>.png` (and `-zoom-`: `up-foot`, `up-ramp`,
  * `up-car`, `down-car`, `down-ramp`) and, for the three female tauren heroes (their sheets' cell was widened), `road-tauren-<class>-<state>.png`.
  * #421: the water's shores scroll through the frame at the road's pace: `road-shore-in-<w>.png` (the near shore coming in from the right, the hero still on land),
- * `road-shore-swim-<w>.png` (opaque water to the canvas's bottom row, no road or grass under the swimmer), `road-shore-out-<w>.png` (the far shore coming in), and the
+ * `road-shore-swim-<w>.png` (the client's water to the canvas's bottom row, no road or grass under the swimmer; #487: Westfall's deep water, its light's teal, the coast
+ * small on the horizon), `road-shore-out-<w>.png` (the far shore coming in), and the
  * descent's landing leaving to the left with the road: `road-lift-leaving-<w>.png`.
  */
 
@@ -25,8 +26,6 @@ const CELL = 533.3333333 / 128;
 
 /** The shore shots' crop: the scene's lower band, where the ground, the water and the bodies are (the canvas fills the screen's width). */
 const bandOf = (w: number) => ({ x: 0, y: 150, width: w, height: 430 });
-/** The ground's deep water (render/road-water.ts `SEA_DEEP`, #22587a). */
-const SEA_DEEP = [0x22, 0x58, 0x7a];
 
 /** Puts the hero on a route that runs 240 yards of land, then `mid`, then 240 yards of land; `into` ms into the middle stretch. `up`: the lift's ride goes up (else down). */
 async function onRoute(page: Page, mid: 'water' | 'lift', into: number, up = false, k = 1): Promise<void> {
@@ -117,17 +116,16 @@ for (const w of [1152, 1512]) {
     await expect(page.locator('#trip .tcm')).toContainText('à la nage');
     await page.screenshot({ path: `${SHOTS}/road-swim-${w}.png` });
     await page.screenshot({ path: `${SHOTS}/road-swim-zoom-${w}.png`, clip: ZOOM });
-    // The ground is water: the canvas's bottom row, at the hero's x, is the deep sea under the wading tint, no road or grass.
+    // The ground is water: the canvas's bottom row, at the hero's x, is Westfall's deep water (its light's far river colour, a teal, #255d67), no road or grass.
     // (The party's home is the stage's right of centre; the water covers the whole view 80 yards in, so the canvas's middle stands for it.)
     const px = await page.evaluate(() => {
       const c = document.getElementById('sc') as HTMLCanvasElement;
       const d = c.getContext('2d')!.getImageData(Math.floor(c.width / 2), c.height - 1, 1, 1).data;
       return [d[0], d[1], d[2]];
     });
-    for (let i = 0; i < 3; i++) expect(Math.abs(px[i] - SEA_DEEP[i])).toBeLessThanOrEqual(20);
-    // (The translucent wading surface is drawn over the ground, so the sea's deep colour reads a few levels lighter; a road or grass would not be blue.)
-    expect(px[2]).toBeGreaterThan(px[1]);
-    expect(px[1]).toBeGreaterThan(px[0]);
+    // (The client's texture shades it by a level up or down; a road or grass would not be teal.)
+    expect(px[2]).toBeGreaterThan(px[0] + 20);
+    expect(px[1]).toBeGreaterThan(px[0] + 20);
     await page.screenshot({ path: `${SHOTS}/road-shore-swim-${w}.png`, clip: bandOf(w) });
     // The far shore comes in: 320 yards of water, 80 walked, the span's far edge is inside the frame (the view's width is the canvas's).
     await onRoute(page, 'water', (300 / 4.72) * 1000, false, 1.6);

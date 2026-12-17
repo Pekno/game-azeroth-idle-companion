@@ -52,6 +52,7 @@ import { buildBanner, compose, COMPOSITES, cutSlice, DEFAULT_UI, mergeUiSpec, sc
 import { talentBgId } from '../src/assets/talents.ts';
 import { stitchWorld, ZONE_FILE } from './lib/world-art.ts';
 import { ICON_PREFIX, matchZoneIcons, sceneFromIcon, zoneFileNames } from './lib/zone-scene.ts';
+import { liquidOf, zoneWaters } from './lib/water.ts';
 
 /** The raw exports out of the game client (gitignored). */
 const ROOT = 'local/client';
@@ -539,6 +540,23 @@ if (zoneNames.length) {
   if (unknown.length) uiReport.push(`              in the spec, but no zone map file: ${unknown.join(', ')}`);
 }
 
+/* ---------- the road's water (issue #487) ---------- */
+
+// The client's two water textures, 30 grey frames each (exported by wow.export into liquids/), and each zone's water colours from its light.
+const LIQUID_FILES = { lake: 'lake_a', ocean: 'ocean_h' } as const;
+const liquidDir = join(values['ui-src'], 'liquids');
+const liquids = Object.fromEntries(
+  Object.entries(LIQUID_FILES).map(([kind, name]) => {
+    const files = Array.from({ length: 30 }, (_, i) => join(liquidDir, `${name}.${i + 1}.png`));
+    const lacking = files.filter((f) => !existsSync(f));
+    if (lacking.length)
+      fail([`No ${lacking[0]}: the road's water is the client's (LiquidType.csv, XTextures\\${kind === 'lake' ? 'river' : 'ocean'}\\${name}.%d.blp).`, `Export its 30 frames with wow.export into ${liquidDir} (docs/commands/import-and-pixelize.md), then run this again.`]);
+    return [kind, liquidOf(files.map((f) => PNG.sync.read(readFileSync(f))))];
+  }),
+);
+const waters = zoneWaters(content.zones, clientTable(join(values['ui-src'], 'Light.csv')), clientTable(join(values['ui-src'], 'LightData.csv')));
+uiReport.push(`  water       ${Object.keys(liquids).length} textures of 30 frames, the colours of ${Object.keys(waters).length} zones`);
+
 /* ---------- write ---------- */
 
 const { classes, races, racesF, factions, crests, ui } = Object.fromEntries(Object.entries(sections).map(([k, s]) => [k, s.out]));
@@ -564,7 +582,7 @@ try {
 } catch (e) {
   fail([`Not written: ${(e as Error).message}`]);
 }
-const client = { options: opts, atlas, icons, items, achievements, professions, kinds, classes, races, racesF, factions, crests, ui, art, scenes, spells, fonts };
+const client = { options: opts, atlas, icons, items, achievements, professions, kinds, classes, races, racesF, factions, crests, ui, art, scenes, liquids, waters, spells, fonts };
 
 // Every picture the game asks for, or nothing written: the game would fail at boot on what is missing.
 const errors = clientErrors(client);

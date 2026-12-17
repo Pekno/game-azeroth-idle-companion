@@ -4,7 +4,7 @@ import { assertClient, buildAssets, FONTS, itemIconName } from './client.ts';
 import { DEFAULT_SCENE, DRAWN } from './drawn.ts';
 import { nativeCanvas, nativeSize } from './native.ts';
 import { nativeFactor, NATIVE_KEY } from './native-index.ts';
-import { hasPixels, pictureSize, REST_ICON, type Assets, type Bitmap, type DungeonTheme, type HeroLook, type ClientPicture, type Palette, type PixelIcon, type Rect, type ZoneScene } from './types.ts';
+import { hasPixels, pictureSize, REST_ICON, type Assets, type Bitmap, type DungeonTheme, type HeroLook, type ClientPicture, type Palette, type PixelIcon, type Rect, type ZoneScene, type Liquid, type LiquidKind, type ZoneWater } from './types.ts';
 
 /*
  * Serves the game's pictures by id: the drawn art (drawn.ts) and the client's pictures (client.ts), put together once
@@ -450,4 +450,14 @@ export function theme(id: string): DungeonTheme {
 /** How a zone looks behind the group (painted by render/scene.ts): its client scene, else the forest (the asset tests check every zone has one). */
 export function sceneOf(zoneId: string): ZoneScene {
   return assets().scenes[zoneId] ?? DEFAULT_SCENE;
+}
+
+/** The client's water texture of a kind (render/water.ts). */
+export const liquidOf = (kind: LiquidKind): Liquid => assets().liquids[kind];
+
+/** A zone's water colours, its light's (the asset tests check every zone with an extent has them). */
+export function waterOf(zoneId: string): ZoneWater {
+  const w = assets().waters[zoneId];
+  if (!w) throw new Error(`No water colours for ${zoneId}: run npm run client:pixelize after the import`);
+  return w;
 }

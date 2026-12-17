@@ -26,7 +26,7 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
-import { bodyRows, carCentre, deckWidth, dockSurface, doorwayDx, drawDoorway, drawLanding, drawRail, drawSeaGround, drawTower, drawTransport, drawWater, hoverPx, landingRise, transportW, shipScale, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
+import { bodyRows, carCentre, deckWidth, dockSurface, doorwayDx, drawDoorway, drawLanding, drawRail, drawTower, drawTransport, hoverPx, landingRise, transportW, shipScale, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { crossingRise, DOOR_LEAD_PX, gateWalk } from './dock-tower.ts';
 import { actFrame, actorSprite, clockAt, tradePose, drawActor, enemyFormOf, fightSpec, formOf, frameAt, guildPlate, HIDDEN_ALPHA, headTop, lyingFrame, mateSpec, poseTop, roadShapeOf, specOf, travelFormOf, type ActorSpec, type Plate, type Tint } from './actor.ts';
 import { mealPose } from './rest-pose.ts';
@@ -43,6 +43,8 @@ import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHei
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
 import { drawNear, drawScene, drawSceneWater, GZ, nearDrawables } from './scene.ts';
+import { coverAt, drawWater, wetCell, type Shore } from './water.ts';
+import type { LiquidKind } from '../assets/types.ts';
 import { drawMixed, mixedNear, sceneZoneOf, stepSceneZone, underHero, type SceneZoneView } from './scene-zone.ts';
 import { CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
 import type { TotemField } from './totem-field.ts';
@@ -611,6 +613,11 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     spans.push(sea);
     spans.sort((p, q) => p[0] - q[0]);
   }
+  // The same water unclipped, for its depth (render/water.ts): a lake's shores where they are, off the frame or not, and the ship's sea open to the right; a lake
+  // the sea reaches is part of it. The sea is the client's ocean, a lake or a river its lake water.
+  const lakes: Shore[] = w.water.map((s) => [heroAt + (s.a - w.x), heroAt + (s.b - w.x)] as const);
+  const shores: Shore[] = shipSea ? [[lakes.filter(([, b]) => b >= shoreEff).reduce((m, [a]) => Math.min(m, a), shoreEff), Infinity], ...lakes.filter(([, b]) => b < shoreEff)] : lakes;
+  const liquid: LiquidKind = shipSea ? 'ocean' : 'lake';
   // A zeppelin's towers (render/dock-tower.ts): the camera rises with the group to the platform, keeps the zeppelin's height over the crossing and comes down along the far
   // tower. The whole scene goes down the view by `camY` px, the sky's top colour over it.
   const zep = w.dock.kind === 'zeppelin' ? w.dock.view : null;
@@ -631,10 +638,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   drawMixed(g, mix, (c, zone) => {
     c.save();
     c.translate(0, camY);
-    if (spans.length) {
-      drawSceneWater(c, zone, now, road, spans, v.fx.time, !shipSea);
-      for (const [a, b] of spans) drawSeaGround(c, a, now, b);
-    } else drawScene(c, zone, now, road, undefined, v.fx.time);
+    if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time);
+    else drawScene(c, zone, now, road, undefined, v.fx.time);
     c.restore();
   });
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
@@ -671,7 +676,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // Everyone, drawn back to front.
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
-  for (const d of mixedNear(mix, w.x)) if (!spans.some(([a, b]) => d.right > a && d.left < b)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
+  // (A piece stands where the water does not cover its cell, the dither's choice at its anchor.)
+  for (const d of mixedNear(mix, w.x)) if (!wetCell(d.x, d.feet, coverAt(d.x, shores))) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
     // Behind the group's last, but not behind the chat.
     const x = Math.max(CHAT_EDGE_X + 6, (party[party.length - 1]?.home ?? HOME[0]) - 22);
@@ -1021,10 +1027,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   v.fx.draw(g, 'back');
   list.sort((a, b) => a.feet - b.feet).forEach((d) => d.draw());
   rail?.();
-  // The band of water over the swimmers and the ground (render/road-water.ts).
-  for (const [a, b] of lake) drawWater(g, 1, now, SURFACE, a, b);
-  // The sea of a ship's pier and crossing (the surface is the ship's waterline).
-  if (w.dock.sea > 0.01) drawWater(g, w.dock.sea, now, dockSurface(deckFeet, shipS), Math.max(0, Math.round(shoreEff)));
+  // The water over what is under its surface (the swimmers, a ship's hull under its waterline), one cell in two: seen through it.
+  drawWater(g, mix.zone, liquid, shores, now, road, shipSea ? dockSurface(deckFeet, shipS) : SURFACE, true);
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');
   drawEvent(g, game, w, now, named ? plates : [], v.fx);

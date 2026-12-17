@@ -1,7 +1,7 @@
 import { zoneAt } from '../assets/zone-areas.ts';
 import type { Game } from '../sim/game.ts';
 import { routeNow } from '../sim/zone.ts';
-import { canvas, type Ctx2D } from './pixel.ts';
+import { bayerAt, canvas, DITHER_CELL, type Ctx2D } from './pixel.ts';
 import { nearDrawables } from './scene.ts';
 import { H, W } from './stage.ts';
 import { placeOfName, tripWalk } from './trip-walk.ts';
@@ -137,11 +137,8 @@ export function underHero(g: Game): { under: string | null; place: WorldPlace | 
   return { under: place ? zoneAt(place.map, place.at[0], place.at[1]) : null, place };
 }
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-
-/** A cell of the dither (px): its threshold, so that a share of k keeps the new zone on about k of the cells. */
-const CELL = 2;
-export const bayerAt = (i: number, j: number): number => (BAYER[(i % 4) + (j % 4) * 4] + 0.5) / 16;
+/** A cell of the dither (px). */
+const CELL = DITHER_CELL;
 
 let layer: [HTMLCanvasElement, Ctx2D] | null = null;
 

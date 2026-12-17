@@ -79,6 +79,28 @@ export interface ZoneScene {
   decor?: SceneDecor;
 }
 
+/** The client's two waters (LiquidType.csv): `lake` its lakes' and rivers' (`XTextures\river\lake_a`), `ocean` its sea's (`XTextures\ocean\ocean_h`). */
+export const LIQUID_KINDS = ['lake', 'ocean'] as const;
+export type LiquidKind = (typeof LIQUID_KINDS)[number];
+
+/**
+ * A water texture of the client, animated: grey frames the client tints with its light's water colours, each pixelized to a tileable
+ * square of luminance levels, `'0'` (darkest) to `String(levels - 1)`.
+ */
+export interface Liquid {
+  levels: number;
+  frames: readonly Bitmap[];
+}
+
+/**
+ * A zone's water colours, its light's at midday (LightData's `RiverCloseColor`, `RiverFarColor`, `OceanCloseColor`, `OceanFarColor`): the near one where the water
+ * is shallow, the far one where it is deep.
+ */
+export interface ZoneWater {
+  lake: readonly [near: string, far: string];
+  ocean: readonly [near: string, far: string];
+}
+
 /** What sets a race apart on the sprites (render/body.ts; the portraits are the client's race faces). */
 export type HeroFeature = 'none' | 'beard' | 'ears' | 'bigEars' | 'horns' | 'fins' | 'tusks' | 'gaunt';
 
@@ -178,6 +200,10 @@ export interface Assets extends Drawn {
   art: Readonly<Record<string, ArtPicture>>;
   /** Zone scenes by zone id ("zone:<id>"); a zone without one gets the drawn forest (drawn.ts DEFAULT_SCENE). */
   scenes: Readonly<Record<string, ZoneScene>>;
+  /** The client's animated water textures, by kind (client.ts LIQUIDS). */
+  liquids: Readonly<Record<LiquidKind, Liquid>>;
+  /** Each zone's water colours, by zone id ("zone:<id>"). */
+  waters: Readonly<Record<string, ZoneWater>>;
   /** The client's font files in base64, by font id (client.ts FONTS: friz, morpheus, arialn). */
   fonts: Readonly<Record<string, string>>;
 }
