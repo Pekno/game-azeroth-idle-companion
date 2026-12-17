@@ -1,4 +1,4 @@
-/* The Docks tab (src/workshop/docks.ts) */
+/* The Crossings tab (src/workshop/crossings.ts) */
 .dk-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .dk-pick a { color: #9aa2b8; text-decoration: none; padding: 3px 12px; border: 1px solid #39415c; border-radius: 12px; background: #1e2436; }
 .dk-pick a.on { background: #3a3220; border-color: #ffd36b; color: #ffd36b; }
@@ -7,3 +7,4 @@
 .dk-scrub { width: 480px; }
 .dk-now { font: 13px ui-monospace, Consolas, monospace; color: #d8dce8; }
 .dk-note { font-size: 13px; color: #7f88a3; max-width: 900px; }
+.dk-pick b { flex-basis: 100%; font-size: 12px; color: #7f88a3; margin-top: 4px; }

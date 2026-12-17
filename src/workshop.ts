@@ -19,7 +19,7 @@ import { assertContent, BASE, buildContent } from './content/index.ts';
 import { assetsTab } from './workshop/assets.ts';
 import { createBakeTab, probeBake, startBakeEvents } from './workshop/bake.ts';
 import { createCharactersTab } from './workshop/characters.ts';
-import { docksTab } from './workshop/docks.ts';
+import { crossingsTab } from './workshop/crossings.ts';
 import { dungeonsTab } from './workshop/dungeons.ts';
 import { scenesTab } from './workshop/scenes.ts';
 import { startShell, type Tab } from './workshop/shell.ts';
@@ -59,6 +59,6 @@ await Promise.all([loadFonts(), loadHeroSheets(), loadSteedSheets(), loadObjectS
 // The game's people (npcs/): none before their first bake, which the workshop must survive.
 if (registeredNpcSheets().length) await loadNpcSheets();
 
-const tabs: Tab[] = [createCharactersTab(), assetsTab, zonesTab, dungeonsTab, scenesTab, docksTab, ...(bakeOn ? [createBakeTab()] : [])];
+const tabs: Tab[] = [createCharactersTab(), assetsTab, zonesTab, dungeonsTab, scenesTab, crossingsTab, ...(bakeOn ? [createBakeTab()] : [])];
 const ws = startShell(content, tabs, { bakeOn, race: 'troll', cls: 'Mage' });
 if (bakeOn) startBakeEvents(() => ws.sheetChanged());
