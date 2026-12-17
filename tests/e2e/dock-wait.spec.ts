@@ -17,8 +17,8 @@ type Kind = 'ship' | 'zeppelin';
 const DOCK = { ship: 'Auberdine', zeppelin: 'Undercity' } as const;
 /** The dock the group waits at: a zeppelin's has its tower (transports.json `tower:<dock>`), a ship's dock none. */
 const FROM = { ship: 'Test dock', zeppelin: 'Orgrimmar' } as const;
-/** When, into the wait, the group stands waiting: past the walk out along the ship's pier (render/dock-pier.ts, 17.9 s), past the zeppelin tower's walk, door, climb and upper doorway (render/dock-tower.ts, 15.1 s). */
-const STANDS = { ship: 19_000, zeppelin: 16_000 } as const;
+/** When, into the wait, the group stands waiting: past the walk out along the ship's pier (render/dock-pier.ts, 11.9 s), past the zeppelin tower's walk, door, climb and upper doorway (render/dock-tower.ts, 15.1 s). */
+const STANDS = { ship: 13_000, zeppelin: 16_000 } as const;
 /** The route's own times, ms from the flight's start: 60 s of wait (the transport docks 20 s before it leaves), a 90 s crossing. */
 const RIDE = { wait: 60_000, stop: 20_000, ms: 90_000, from: 0 };
 

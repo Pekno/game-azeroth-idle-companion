@@ -49,7 +49,7 @@ describe('a ship’s piers (render/dock-pier.ts)', () => {
     expect(arriveSteps(0, 90_000, v)).toEqual({ walk: 1, ship: 1, aboard: 0, glide: 1 });
   });
 
-  it('the ship sails by small behind the group, bow left, out of sight a moment, then back near, bow right, to its full size alongside', () => {
+  it('the ship sails by small behind the group, bow left, out of sight a moment, then back near at its full size, bow right, alongside', () => {
     const w = 504;
     const x0 = 300;
     const far = { w: 745, ax: 424 };
@@ -66,17 +66,17 @@ describe('a ship’s piers (render/dock-pier.ts)', () => {
     expect(at(0.2)!.dx - at(0.1)!.dx).toBeCloseTo(at(0.3)!.dx - at(0.2)!.dx, -1);
     // Turning about out of sight.
     expect(at(0.58)).toBeNull();
-    // Back from past the left edge, bow right, growing and slowing down to the pier, never back.
+    // Back from past the left edge, bow right, at its full size, slowing down to the pier, never back.
     const back = at(0.62)!;
     expect(back.view).toBe('ship');
     expect(x0 + back.dx + (near.w - near.ax) * back.scale).toBeLessThan(0);
-    let [dx, scale, step] = [back.dx, back.scale, Infinity];
+    let [dx, step] = [back.dx, Infinity];
     for (let u = 0.64; u <= 1.0001; u += 0.02) {
       const p = at(u)!;
       expect(p.dx).toBeGreaterThanOrEqual(dx);
-      expect(p.scale).toBeGreaterThanOrEqual(scale);
+      expect(p.scale).toBe(1);
       expect(p.dx - dx).toBeLessThanOrEqual(step + 1);
-      [step, dx, scale] = [p.dx - dx, p.dx, p.scale];
+      [step, dx] = [p.dx - dx, p.dx];
     }
     expect(at(1)).toEqual({ scale: 1, down: 1, dx: 0, view: 'ship' });
     expect(SHIP_VIEWS).toEqual(['ship:0', 'ship']);

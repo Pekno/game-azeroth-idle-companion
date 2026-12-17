@@ -15,11 +15,12 @@ import { CONFIG } from '../sim/config.ts';
 /** The walk's pace (px per game ms): the walk to the dock goes on at the road's. */
 const V = CONFIG.zone.pace.mobSpeed;
 /**
- * The road walked from where the shore comes in sight to the pier's end (px): the land, then the pier (`PIER_PX`, from the shore to the group's middle), long enough
- * that at its end nothing but the sea is in sight, the coast at its farthest (the owner, 2026-12-17: « have the player stand on the deck with only water in view »).
+ * The road walked from where the shore comes in sight to the pier's end (px): the land, then the pier (`PIER_PX`, from the shore to the group's middle), just long
+ * enough that at its end nothing but the sea is in sight, the shore and its dither past the view's left edge on every band of the ground, at either width (the owner,
+ * 2026-12-17: « have the player stand on the deck with only water in view », then « shorten the deck »).
  */
-export const PIER_PX = 900;
-export const APPROACH_PX = 1200;
+export const PIER_PX = 480;
+export const APPROACH_PX = 780;
 /** The pier goes on past the group this far (px), and at the far dock it reaches the shore this far right of the group (the ship's bow over the sea, not the land). */
 export const PIER_PAST_PX = 60;
 export const FAR_PIER_PX = 420;
@@ -109,16 +110,14 @@ const FAR_DOWN = 0.12;
 /** It sails by behind the group until `PASS_END` of its way, is out of sight (turning about, off the view's left edge) until `BACK_AT`, then comes back alongside. */
 const PASS_END = 0.55;
 const BACK_AT = 0.62;
-/** Coming back, it grows from this share of its size to its own as it nears the pier. */
-const NEAR_FROM = 0.85;
 /** How far past the view's edge a picture starts and ends out of sight (px). */
 const OFF_PX = 8;
 
 /**
  * The ship `u` of its way in (the owner, 2026-12-17: « have the boat come in background past the player to the other side of the screen, and come back facing the
- * other direction bigger near the deck, this way it would look like it turned outside of the view »), `w` the view's width, `x0` where it docks (its origin's x in the
+ * other direction bigger near the deck, this way it would look like it turned outside of the view », then « Don't make the boat get bigger »), `w` the view's width, `x0` where it docks (its origin's x in the
  * view), `far` and `near` its two views' pictures: small on the horizon from past the right edge, bow left, at an even speed, out past the left edge; nothing for a moment;
- * then bow right from past the left edge, near and growing to its full size, slowing down alongside. Null while it is out of sight.
+ * then bow right from past the left edge, near at its full size, slowing down alongside. Null while it is out of sight.
  */
 export function shipPath(u: number, w: number, x0: number, far: ShipPic, near: ShipPic): ShipPath | null {
   const t = clamp(u);
@@ -130,7 +129,6 @@ export function shipPath(u: number, w: number, x0: number, far: ShipPic, near: S
   }
   if (t < BACK_AT) return null;
   const e = 1 - (1 - (t - BACK_AT) / (1 - BACK_AT)) ** 2;
-  const scale = NEAR_FROM + (1 - NEAR_FROM) * e;
-  const a = -(near.w - near.ax) * scale - OFF_PX;
-  return { scale, down: NEAR_FROM + (1 - NEAR_FROM) * e, dx: Math.round(a + (x0 - a) * e - x0), view: 'ship' };
+  const a = -(near.w - near.ax) - OFF_PX;
+  return { scale: 1, down: 1, dx: Math.round(a + (x0 - a) * e - x0), view: 'ship' };
 }
