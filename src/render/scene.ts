@@ -905,26 +905,18 @@ function drawCoast(g: Ctx2D, zoneId: string, road: number, out: (x: number) => n
     }
 }
 
-/** A layer per nesting (a dithered piece inside a dithered scene: the lift's drop in its swap). */
-const ditherLayers: Array<[HTMLCanvasElement, Ctx2D]> = [];
-let ditherDepth = 0;
+let ditherLayer: [HTMLCanvasElement, Ctx2D] | null = null;
 
 /**
  * `paint` on a layer of its own, kept on the dither's cells whose threshold is within [lo(x), hi(x)) (whole columns where that is all of them), then laid over `g`
  * (its translation kept: a camera that rose).
  */
 export function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) => number, paint: (c: Ctx2D) => void): void {
-  const d = ditherDepth;
-  if (!ditherLayers[d] || ditherLayers[d][0].width !== W || ditherLayers[d][0].height !== H) ditherLayers[d] = canvas(W, H);
-  const [lc, l] = ditherLayers[d];
+  if (!ditherLayer || ditherLayer[0].width !== W || ditherLayer[0].height !== H) ditherLayer = canvas(W, H);
+  const [lc, l] = ditherLayer;
   l.setTransform(1, 0, 0, 1, 0, 0);
   l.clearRect(0, 0, W, H);
-  ditherDepth++;
-  try {
-    paint(l);
-  } finally {
-    ditherDepth--;
-  }
+  paint(l);
   l.globalCompositeOperation = 'destination-in';
   l.beginPath();
   for (let i = 0; i * DITHER_CELL < W; i++) {
@@ -982,8 +974,30 @@ const BELOW_ROWS: ReadonlyArray<readonly [number, number, number, number]> = [
 const BELOW_K = 0.33;
 const BELOW_HAZE: readonly [number, number] = [0.85, 0.35];
 
-/** Over how many px a prop whose foot has gone past a cliff's edge fades out (dithered, the piece whole). */
-const PROP_FADE_PX = 12;
+/** Over how many px a prop whose foot has gone past a cliff's edge fades out (dithered, the piece whole), and in how many steps. */
+const PROP_FADE_PX = 48;
+const PROP_FADE_STEPS = 8;
+
+/**
+ * A coast piece's picture kept on the dither's cells under `level` (0 to 1, a step of the fade), the cells the piece's own: they go with it, so that a moving piece does not
+ * crawl through the screen's pattern (it flashed), and change only when the fade takes a step (cached by the coast).
+ */
+function fadedArt(coast: Coast, a: { img: HTMLCanvasElement; v: FloraVariant }, key: string, level: number): { img: HTMLCanvasElement; v: FloraVariant } {
+  const k = `${key}|${level}`;
+  const hit = coast.art.get(k);
+  if (hit) return hit;
+  const [c, b] = canvas(a.img.width, a.img.height);
+  b.drawImage(a.img, 0, 0);
+  b.globalCompositeOperation = 'destination-in';
+  b.beginPath();
+  for (let i = 0; i * DITHER_CELL < c.width; i++)
+    for (let j = 0; j * DITHER_CELL < c.height; j++) if (bayerAt(i, j) < level) b.rect(i * DITHER_CELL, j * DITHER_CELL, DITHER_CELL, DITHER_CELL);
+  b.fillStyle = '#000';
+  b.fill();
+  const out = { img: c, v: a.v };
+  coast.art.set(k, out);
+  return out;
+}
 
 /** How far scene x is past a cliff's edge, into the drop's spans (0 or less: on the cliff's side). */
 const pastEdge = (x: number, spans: readonly Shore[]): number => Math.max(-Infinity, ...spans.map(([a, b]) => Math.min(x - a, b - x)));
@@ -1025,9 +1039,9 @@ export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: numbe
       if (sx + a.v.w < 0 || sx - a.v.w > W) continue;
       const d = pastEdge(sx, spans);
       if (d >= PROP_FADE_PX) continue;
-      const put = (c: Ctx2D): void => blit(c, a.img, a.v, Math.round(sx), pc.feet - a.v.ground, pc.mirror);
-      if (d <= 0) put(g);
-      else ditherOver(g, () => 0, () => 1 - d / PROP_FADE_PX, put);
+      const level = Math.ceil((1 - Math.max(0, d) / PROP_FADE_PX) * PROP_FADE_STEPS) / PROP_FADE_STEPS;
+      const art = level >= 1 ? a : fadedArt(coast, a, `${pc.v.x},${pc.v.y}`, level);
+      blit(g, art.img, art.v, Math.round(sx), pc.feet - art.v.ground, pc.mirror);
     }
   // The verge's grass on the cliff's side, as the scene has it.
   g.save();
