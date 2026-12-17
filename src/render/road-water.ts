@@ -173,11 +173,11 @@ export function topDrop(x: number, down: boolean): Shore {
  * The lift's stops on the road, the car's middle at `x`: the landing, or the top's walkway out over the drop (render/scene.ts `drawSceneDrop`: no ground under it); on a
  * ride, one dissolved into the other (`cover`, dithered) while the car is out of sight. Drawn before the bodies.
  */
-export function drawLiftStops(g: Ctx2D, zone: string, now: number, road: number, x: number, L: LiftView, at: number): void {
+export function drawLiftStops(g: Ctx2D, zone: string, now: number, road: number, x: number, L: LiftView): void {
   const cover = L.ride ? L.cover : L.stop === 'top' ? 1 : 0;
   const landing = (c: Ctx2D) => drawLanding(c, x, L.down);
   const top = (c: Ctx2D) => {
-    drawSceneDrop(c, zone, now, road, [topDrop(x, L.down)], at);
+    drawSceneDrop(c, zone, now, road, [topDrop(x, L.down)]);
     drawWalkway(c, x, L.down);
   };
   if (cover <= 0) landing(g);

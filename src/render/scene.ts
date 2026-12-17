@@ -874,18 +874,18 @@ function coastOf(zoneId: string): Coast {
   return coast;
 }
 
-/** A piece's picture at a coast step, tinted as the props layer is, hazier the farther (cached by the coast). */
-function coastArt(coast: Coast, zoneId: string, v: FloraVariant, step: number): { img: HTMLCanvasElement; v: FloraVariant } {
-  const key = `${v.x},${v.y},${step}`;
+/** A piece's picture at a size (1 its own), tinted as the props layer is and hazed by `haze` (cached by the coast). */
+function coastArt(coast: Coast, zoneId: string, v: FloraVariant, scale: number, haze: number): { img: HTMLCanvasElement; v: FloraVariant } {
+  const key = `${v.x},${v.y},${scale},${haze}`;
   const hit = coast.art.get(key);
   if (hit) return hit;
   const set = floraOf(zoneId);
-  const src = step ? shrunk(floraSheet(set.name), v, COAST_STEPS[step]) : null;
+  const src = scale < 1 ? shrunk(floraSheet(set.name), v, scale) : null;
   const pv = src ? src.v : { ...v, x: 0, y: 0 };
   const [c, b] = canvas(pv.w, pv.h);
   if (src) b.drawImage(src.img, 0, 0);
   else b.drawImage(floraSheet(set.name), v.x, v.y, v.w, v.h, 0, 0, v.w, v.h);
-  finish(b, pv.w, pv.h, coast.sc, set, FLORA_DIM, COAST_HAZE[step]);
+  finish(b, pv.w, pv.h, coast.sc, set, FLORA_DIM, haze);
   const out = { img: c, v: pv };
   coast.art.set(key, out);
   return out;
@@ -899,7 +899,8 @@ function drawCoast(g: Ctx2D, zoneId: string, road: number, out: (x: number) => n
   for (const pc of coast.pieces)
     for (const sx of [pc.x - x0, pc.x - x0 + LW, pc.x - x0 - LW]) {
       if (sx + pc.v.w < 0 || sx - pc.v.w > W) continue;
-      const a = coastArt(coast, zoneId, pc.v, Math.round(out(sx) * last));
+      const step = Math.round(out(sx) * last);
+      const a = coastArt(coast, zoneId, pc.v, COAST_STEPS[step], COAST_HAZE[step]);
       blit(g, a.img, a.v, Math.round(sx), pc.feet - a.v.ground, pc.mirror);
     }
 }
@@ -964,34 +965,55 @@ export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: numb
   drawDecor(g, sc, fxNow, road);
 }
 
+/** The land below a cliff's edge (a lift's top, #490): two rows of the zone's trees, small and slow (feet row, pace, size, haze), over its ground hazed toward the horizon. */
+const BELOW_ROWS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [GZ + 6, 0.26, 0.2, 0.65],
+  [GZ + 30, 0.36, 0.28, 0.55],
+  [GZ + 62, 0.5, 0.38, 0.45],
+];
+const BELOW_K = 0.33;
+const BELOW_HAZE: readonly [number, number] = [0.85, 0.35];
+
 /**
- * The drop past a cliff's edge (a lift's top, #490, the owner: « there shouldn't be any land beneath it »): in the spans (scene x on the road's band, each band's own about
- * the hero's column `at`, as a shore's: `shoresAt`) the ground and the verge's grass are gone, the sky and the far land are over them and the horizon's haze goes on down
- * to the scene's foot.
+ * The drop past a cliff's edge (a lift's top, #490, the owner: « there shouldn't be any land beneath it », then « we need to do something to fill the gap and act as proper
+ * "below" »): in the spans (scene x, one edge from the verge down, tied to the walkway's end, not leaned by band: a cliff, not a shore) the near ground and its verge are
+ * gone; the scene's backdrop is drawn whole over them (its sky, far land and props, as drawScene draws them: nothing is cut at the edge), and under the horizon the zone's own land far below, its ground hazed toward the far layer's colour and its trees small.
  */
-export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: number, spans: readonly Shore[], at: number): void {
+export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: number, spans: readonly Shore[]): void {
   const L = sceneLayers(zoneId, zoneId);
-  const cols = (s: Shore): [number, number] => [Math.max(-2, Math.floor(s[0])), Math.min(W + 2, Math.ceil(s[1]))];
+  const sc = sceneOf(zoneId);
   g.save();
   g.beginPath();
-  for (const s of shoresAt(spans, at, BANDS[0][2])) {
-    const [a, b] = cols(s);
-    if (b > a) g.rect(a, GZ - VERGE_UP, b - a, VERGE_UP);
-  }
-  for (const [y0, y1, k] of BANDS) {
-    for (const s of shoresAt(spans, at, k)) {
-      const [a, b] = cols(s);
-      if (b > a) g.rect(a, y0, b - a, y1 - y0);
-    }
+  for (const s of spans) {
+    const a = Math.max(-2, Math.floor(s[0]));
+    const b = Math.min(W + 2, Math.ceil(s[1]));
+    if (b > a) g.rect(a, GZ - VERGE_UP, b - a, H - GZ + VERGE_UP);
   }
   g.clip();
   g.drawImage(L.sky, 0, 0);
   g.globalAlpha = CLOUD_ALPHA;
   strip(g, L.clouds, now * WIND + road * K.clouds, 0, 0, GZ);
   g.globalAlpha = 1;
+  drawBirds(g, sc, now, road);
   strip(g, L.far, road * K.far, 0, 0, GZ);
   strip(g, L.props, road * K.props, 0, 0, GZ);
-  g.fillStyle = sceneOf(zoneId).sky[1];
-  g.fillRect(0, GZ, W, H - GZ);
+  strip(g, L.ground, road * BELOW_K, 0, GZ, H - GZ);
+  g.fillStyle = sc.far;
+  for (let y = GZ; y < H; y += 2) {
+    g.globalAlpha = BELOW_HAZE[0] + ((BELOW_HAZE[1] - BELOW_HAZE[0]) * (y - GZ)) / (H - GZ);
+    g.fillRect(0, y, W, 2);
+  }
+  g.globalAlpha = 1;
+  const coast = coastOf(zoneId);
+  BELOW_ROWS.forEach(([feet, k, scale, haze], i) => {
+    const x0 = (layerOffset(road * k, 1, LW) + (i * LW) / 2) % LW;
+    for (const pc of coast.pieces)
+      for (const sx of [pc.x - x0, pc.x - x0 + LW]) {
+        const a = coastArt(coast, zoneId, pc.v, scale, haze);
+        if (sx + a.v.w < 0 || sx - a.v.w > W) continue;
+        blit(g, a.img, a.v, Math.round(sx), feet - a.v.ground, pc.mirror);
+      }
+  });
+  drawDecor(g, sc, now, road);
   g.restore();
 }

@@ -695,7 +695,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
   // (No ground, so no grass, under the top's walkway: the drop's span on the near band.)
   const topShown = L.ride ? L.cover > 0 : L.stop === 'top';
-  const nearShores = [...shoresAt(shores, heroAt, BANDS[2][2]), ...(topShown && party.length ? shoresAt([topDrop(car, L.down)], heroAt, BANDS[2][2]) : [])];
+  const nearShores = [...shoresAt(shores, heroAt, BANDS[2][2]), ...(topShown && party.length ? [topDrop(car, L.down)] : [])];
   const dry = (l: number, r: number) => !nearShores.some(([a, b]) => r > a - NEAR_SHORE_PX && l < b + NEAR_SHORE_PX);
   for (const d of mixedNear(mix, w.x)) if (dry(d.left, d.right)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
@@ -715,7 +715,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const carAt = L.stop;
   const carRow = carAt ? carFloor(carAt) + carDy(L) : 0;
   const carSeen = !!carAt && L.alpha > 0 && party.length > 0;
-  if ((L.ride || carAt) && party.length) list.push({ feet: -1000, draw: () => drawLiftStops(g, mix.zone, now, road, car, L, heroAt) });
+  if ((L.ride || carAt) && party.length) list.push({ feet: -1000, draw: () => drawLiftStops(g, mix.zone, now, road, car, L) });
   if (carSeen) list.push({ feet: -999, draw: () => drawCar(g, car, carRow) });
   // The near half of the landing and the car's near posts go over the group (the feet of its lowest, below).
   let liftFeet = -Infinity;
