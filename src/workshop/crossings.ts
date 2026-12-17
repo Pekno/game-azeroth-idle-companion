@@ -78,12 +78,12 @@ function dock(content: Content, ws: Ws, t: TransportDef, end: 0 | 1): Crossing {
   const other = t.docks[1 - end];
   const zep = t.kind === 'zeppelin';
   const dockAt = WALK_MS + WAIT_MS - STOP_MS;
-  // A ship's (#489, render/dock-pier.ts): the shore and the pier come up the road, the ship comes in from the horizon and turns about, the far pier comes in.
+  // A ship's (#489, render/dock-pier.ts): the shore and the pier come up the road, the ship sails by on the horizon and comes back alongside, the far pier comes in.
   const shipJumps: Jumps = [
     ['The shore in sight', WALK_MS + 1500],
     ['Out along the pier', WALK_MS + 6000],
-    ['Ship on the horizon', dockAt - 15_000],
-    ['Ship turning about', dockAt - 5000],
+    ['Ship sailing by', dockAt - 12_000],
+    ['Ship coming back', dockAt - 4000],
     ['Alongside', dockAt + 200],
     ['Stepping aboard', dockAt + 700],
     ['Departure', WALK_MS + WAIT_MS - 1000],

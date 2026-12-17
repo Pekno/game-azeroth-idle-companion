@@ -778,8 +778,8 @@ describe('transport sheets', () => {
       // (The zeppelin and the ship, its views on its way in included, are drawn at the Town's scale (#489): wider than a scene, they are cut at its edges.)
       const town = kindOf(d).some((k) => k === 'zeppelin' || k === 'ship' || k.startsWith('ship:'));
       if (!town) expect(i.w, d).toBeLessThanOrEqual(504);
-      // (The propeller is a part of the zeppelin, the ship's views on its way in carry nobody: no deck.)
-      if (kindOf(d).some((k) => k === 'propeller' || k.startsWith('ship:'))) continue;
+      // (The propeller is a part of the zeppelin, the ship's views on its way in carry nobody, the pier's near half is drawn over the whole one: no deck.)
+      if (kindOf(d).some((k) => k === 'propeller' || k === 'pier:near' || k.startsWith('ship:'))) continue;
       const [x0, x1, y] = i.marks.deck;
       expect(x0, d).toBeLessThan(x1);
       expect(x0, d).toBeGreaterThanOrEqual(0);
@@ -792,9 +792,9 @@ describe('transport sheets', () => {
     // A ship has a sea to stand in, a zeppelin has none.
     expect(sheet.sheets[sheet.kinds.ship].marks.waterline).toBeGreaterThan(sheet.sheets[sheet.kinds.ship].marks.deck[2]);
     expect(sheet.sheets[sheet.kinds.zeppelin].marks.waterline).toBeUndefined();
-    // The ship's views on its way in (#489): the same ship at the same scale, bow left (yaw 0) to bow right (the docked ship); its hull's ends on the docked one.
+    // The ship's far view on its way in (#489): the same ship at the same scale, bow left (yaw 0; docked, bow right); its hull's ends on the docked one.
     const ship = sheet.sheets[sheet.kinds.ship];
-    for (const yaw of [0, -45, -90, -135]) {
+    for (const yaw of [0]) {
       const view = sheet.sheets[sheet.kinds[`ship:${yaw}`]];
       expect(view.w / view.yards, String(yaw)).toBeCloseTo(ship.w / ship.yards, 1);
       expect(view.h, String(yaw)).toBe(ship.h);
@@ -807,6 +807,9 @@ describe('transport sheets', () => {
     expect(pier.w / pier.yards).toBeCloseTo(ship.w / ship.yards, 0);
     expect(pier.marks.post!).toBeGreaterThan(pier.marks.deck[0]);
     expect(pier.marks.post!).toBeLessThanOrEqual(pier.marks.deck[1]);
+    // Its near half, drawn again over who walks on it, is the same picture's frame.
+    const near = sheet.sheets[sheet.kinds['pier:near']];
+    expect([near.w, near.h, near.ax, near.ground]).toEqual([pier.w, pier.h, pier.ax, pier.ground]);
     // The lifts' car (#301): one display for the dump's Mesa Elevators, at the heroes' own scale, a floor to stand on and no sea.
     expect(sheet.kinds.lift).toBe(360);
     expect(sheet.sheets[360].marks.waterline).toBeUndefined();

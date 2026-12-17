@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { coverAt, intoWater, SHORE_PX } from '../../src/render/water.ts';
+import { BANDS, groundK, GZ, H } from '../../src/render/stage.ts';
+import { coverAt, intoWater, SHORE_PX, shoresAt } from '../../src/render/water.ts';
 import { readTable } from '../../tools/lib/item-icons.ts';
 import { liquidOf, zoneWaters } from '../../tools/lib/water.ts';
 
@@ -13,6 +14,19 @@ describe('the road water', () => {
     // A shore off the frame still counts: the frame's edge is no shore.
     expect(intoWater(0, [[-400, 300]])).toBe(300);
     expect(intoWater(900, [[200, Infinity]])).toBe(700);
+  });
+
+  it('a shore goes by on each band of the ground at its pace, upright at the hero, the open sea still open (#489)', () => {
+    expect([GZ, GZ + 7, GZ + 8, GZ + 23, GZ + 24, H - 1].map(groundK)).toEqual([0.8, 0.8, 1, 1, 1.3, 1.3]);
+    expect(BANDS.map(([, , k]) => k)).toEqual([0.8, 1, 1.3]);
+    // 100 px right of the hero on the path: 80 on the verge, 130 on the near ground; at the hero, the same on every band.
+    expect(shoresAt([[300, Infinity]], 200, 0.8)).toEqual([[280, Infinity]]);
+    expect(shoresAt([[300, Infinity]], 200, 1.3)).toEqual([[330, Infinity]]);
+    expect(shoresAt([[-Infinity, 200]], 200, 1.3)).toEqual([[-Infinity, 200]]);
+    // The road going by 10 px moves the near ground's shore 13 px: as far as its ground.
+    const [[a0]] = shoresAt([[300, 600]], 200, 1.3);
+    const [[a1]] = shoresAt([[290, 590]], 200, 1.3);
+    expect(a0 - a1).toBeCloseTo(13, 9);
   });
 
   it('the water covers the ground across the shore band, none of it on the land', () => {

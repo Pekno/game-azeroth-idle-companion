@@ -49,23 +49,36 @@ describe('a ship’s piers (render/dock-pier.ts)', () => {
     expect(arriveSteps(0, 90_000, v)).toEqual({ walk: 1, ship: 1, aboard: 0, glide: 1 });
   });
 
-  it('the ship sails in small from past the view’s right edge, bow left, turns about and docks bow right at its full size', () => {
+  it('the ship sails by small behind the group, bow left, out of sight a moment, then back near, bow right, to its full size alongside', () => {
     const w = 504;
     const x0 = 300;
-    const far = shipPath(0, w, x0);
-    expect(far.view).toBe('ship:0');
-    expect(far.scale).toBeLessThan(0.2);
-    expect(x0 + far.dx).toBeGreaterThan(w);
-    const views: string[] = [];
-    let scale = 0;
-    for (let u = 0; u <= 1.0001; u += 0.01) {
-      const p = shipPath(u, w, x0);
+    const far = { w: 745, ax: 424 };
+    const near = { w: 745, ax: 321 };
+    const at = (u: number) => shipPath(u, w, x0, far, near);
+    const start = at(0)!;
+    expect(start.view).toBe('ship:0');
+    expect(start.scale).toBeLessThan(0.3);
+    // Its picture starts past the view's right edge and leaves past its left one, at an even pace.
+    expect(x0 + start.dx - far.ax * start.scale).toBeGreaterThan(w);
+    const last = at(0.549)!;
+    expect(last.view).toBe('ship:0');
+    expect(x0 + last.dx + (far.w - far.ax) * last.scale).toBeLessThan(2);
+    expect(at(0.2)!.dx - at(0.1)!.dx).toBeCloseTo(at(0.3)!.dx - at(0.2)!.dx, -1);
+    // Turning about out of sight.
+    expect(at(0.58)).toBeNull();
+    // Back from past the left edge, bow right, growing and slowing down to the pier, never back.
+    const back = at(0.62)!;
+    expect(back.view).toBe('ship');
+    expect(x0 + back.dx + (near.w - near.ax) * back.scale).toBeLessThan(0);
+    let [dx, scale, step] = [back.dx, back.scale, Infinity];
+    for (let u = 0.64; u <= 1.0001; u += 0.02) {
+      const p = at(u)!;
+      expect(p.dx).toBeGreaterThanOrEqual(dx);
       expect(p.scale).toBeGreaterThanOrEqual(scale);
-      scale = p.scale;
-      if (views.at(-1) !== p.view) views.push(p.view);
+      expect(p.dx - dx).toBeLessThanOrEqual(step + 1);
+      [step, dx, scale] = [p.dx - dx, p.dx, p.scale];
     }
-    // Each view in turn, bow left through bow first to bow right, never back.
-    expect(views).toEqual([...SHIP_VIEWS]);
-    expect(shipPath(1, w, x0)).toEqual({ scale: 1, down: 1, dx: 0, view: 'ship' });
+    expect(at(1)).toEqual({ scale: 1, down: 1, dx: 0, view: 'ship' });
+    expect(SHIP_VIEWS).toEqual(['ship:0', 'ship']);
   });
 });

@@ -3,8 +3,8 @@ import { floraOf, floraSheet, type FloraFloor, type FloraKind, type FloraPiece, 
 import type { LiquidKind, SceneProps, ZoneScene } from '../assets/types.ts';
 import { fnv1a, Rng } from '../sim/rng.ts';
 import { bayerAt, canvas, DITHER_CELL, type Ctx2D } from './pixel.ts';
-import { COAST_PX, coverAt, drawWater, intoWater, type Shore } from './water.ts';
-import { GZ, H, LW, onViewWidth, STAGE_W, W } from './stage.ts';
+import { COAST_PX, coverAt, drawWater, intoWater, shoresAt, type Shore } from './water.ts';
+import { BANDS, GZ, H, LW, onViewWidth, STAGE_W, W } from './stage.ts';
 import { layerOffset } from './walk.ts';
 
 /*
@@ -21,11 +21,6 @@ import { layerOffset } from './walk.ts';
 export { GZ, LW };
 /** How far each layer goes by for a px walked on the path. */
 const K = { clouds: 0.08, birds: 0.15, far: 0.25, props: 0.6 } as const;
-/**
- * The ground's bands, [top, bottom, k]: the verge under the props, the path (everyone's feet: it
- * goes by exactly as far as the group walks), the near ground. Nothing on the ground straddles two.
- */
-const BANDS: ReadonlyArray<readonly [number, number, number]> = [[GZ, GZ + 8, 0.8], [GZ + 8, GZ + 24, 1], [GZ + 24, H, 1.3]];
 /** The clouds drift on their own (px per real ms), and show through. */
 const WIND = 0.004;
 const CLOUD_ALPHA = 0.35;
@@ -946,9 +941,9 @@ function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) => numb
  * The scene with water along `shores` (issue #487: a lake between two shores, a ship's dock sea out to the open; render/water.ts): the zone's sky, clouds and far
  * backdrop whole; its props full size by the shore, giving way cell by cell to the same coast smaller and lower (`COAST`, two tiers) the farther a column is from it,
  * so that the coast recedes as the group swims or sails out; the ground and its verge giving way to the client's water across the shore's band; the weather over it.
- * No shore, or an indoor scene, is the plain scene.
+ * No shore, or an indoor scene, is the plain scene. `shores` are the path's (`GZ + 8` to `GZ + 24`); with `at`, each band's go by at its own pace about that column.
  */
-export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: number, shores: readonly Shore[], kind: LiquidKind, fxNow = now): void {
+export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: number, shores: readonly Shore[], kind: LiquidKind, fxNow = now, at?: number): void {
   if (!shores.length || floraOf(zoneId).wall) return drawScene(g, zoneId, now, road, undefined, fxNow);
   const L = sceneLayers(zoneId, zoneId);
   const sc = sceneOf(zoneId);
@@ -961,7 +956,9 @@ export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: numb
   drawCoast(g, zoneId, road, (x) => Math.max(0, Math.min(1, intoWater(x, shores) / COAST_PX)));
   for (const [y0, y1, k] of BANDS) strip(g, L.ground, road * k, y0 - GZ, y0, y1 - y0);
   // The verge's grass stands where the water does not cover its cell.
-  ditherOver(g, (x) => coverAt(x, shores), () => 2, (c) => strip(c, L.verge, road * BANDS[0][2], 0, GZ - VERGE_UP, VERGE_UP + 8));
-  drawWater(g, zoneId, kind, shores, now, road);
+  // (Each band's shore goes by at the band's pace about the column `at`, the hero's: the ground never slides under the water's edge.)
+  const verge = at === undefined ? shores : shoresAt(shores, at, BANDS[0][2]);
+  ditherOver(g, (x) => coverAt(x, verge), () => 2, (c) => strip(c, L.verge, road * BANDS[0][2], 0, GZ - VERGE_UP, VERGE_UP + 8));
+  drawWater(g, zoneId, kind, shores, now, road, GZ, false, at);
   drawDecor(g, sc, fxNow, road);
 }

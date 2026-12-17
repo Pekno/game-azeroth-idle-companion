@@ -2,7 +2,7 @@ import { transportDisplay, transportInfo, transportSheet } from '../assets/sheet
 import type { Sprite } from './actor.ts';
 import type { LiftView } from './lift-ride.ts';
 import { shipPath } from './dock-pier.ts';
-import type { Ctx2D } from './pixel.ts';
+import { canvas, type Ctx2D } from './pixel.ts';
 import { shrunk } from './scene.ts';
 import { GZ, W } from './stage.ts';
 
@@ -167,14 +167,15 @@ export const shipWaterY = (feet: number): number => {
 
 /**
  * The ship `u` of its way in (1: alongside), its deck's middle at `cx` when alongside and the group's feet line `feet`: the rows of its picture from `fromRow` down to
- * its waterline (the rest is under the water). Nothing before it is in sight (`u` 0).
+ * its waterline (the rest is under the water). Nothing while it is out of sight (`u` 0, and turning about off the view: dock-pier.ts `shipPath`).
  */
 export function drawShip(g: Ctx2D, cx: number, feet: number, u: number, now: number, fromRow = 0): void {
   if (u <= 0.001) return;
   const m = shipMarks();
   const x0 = cx - m.mid + m.ax;
   const water = shipWaterY(feet);
-  const p = shipPath(u, W, x0);
+  const p = shipPath(u, W, x0, transportInfo(transportDisplay('ship:0')), transportInfo(transportDisplay('ship')));
+  if (!p) return;
   const d = transportDisplay(p.view);
   const info = transportInfo(d);
   const sheet = transportSheet(d);
@@ -214,11 +215,27 @@ export function pierPosts(a: number, b: number): number[] {
 /** The row where the pier's posts go into the water, its deck on the feet line `feet`. */
 export const pierWaterY = (feet: number): number => feet - transportInfo(transportDisplay('pier')).marks.deck[2] + PIER_WATER;
 
-/** The pier from `a` to `b` (scene x), its deck on the feet line `feet`: the client's dock section laid post on post, down to the water. */
-export function drawPier(g: Ctx2D, a: number, b: number, feet: number): void {
+/**
+ * The pier's near half (`kinds['pier:near']`, the same model cut through its middle, in the same frame): the whole pier's own pixels where the near half has its own
+ * (its outline included, one pixel round it), so that it lies exactly over the whole one. Drawn again over who walks on the pier: its near posts and its near edge in front
+ * of their feet, its far posts behind them.
+ */
+let nearPier: HTMLCanvasElement | null = null;
+function pierNear(): HTMLCanvasElement {
+  if (nearPier) return nearPier;
+  const i = transportInfo(transportDisplay('pier'));
+  const [c, x] = canvas(i.w, i.h);
+  x.drawImage(transportSheet(transportDisplay('pier')), 0, 0);
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(transportSheet(transportDisplay('pier:near')), 0, 0);
+  return (nearPier = c);
+}
+
+/** The pier from `a` to `b` (scene x), its deck's middle on the feet line `feet`: the client's dock section laid post on post, down to the water; `near`, only its near half. */
+export function drawPier(g: Ctx2D, a: number, b: number, feet: number, near = false): void {
   const d = transportDisplay('pier');
   const i = transportInfo(d);
-  const img = transportSheet(d);
+  const img = near ? pierNear() : transportSheet(d);
   const step = i.marks.post ?? i.w;
   const top = Math.round(feet - i.marks.deck[2]);
   for (let x = a; x < b; x += step) if (x + i.w >= 0 && x <= W) g.drawImage(img, 0, 0, i.w, PIER_WATER, Math.round(x), top, i.w, PIER_WATER);

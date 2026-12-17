@@ -2,7 +2,7 @@ import { liquidOf, sceneOf, waterOf } from '../assets/index.ts';
 import type { LiquidKind } from '../assets/types.ts';
 import { bayerAt, DITHER_CELL, type Ctx2D } from './pixel.ts';
 import { PX_PER_YD } from './road-shore.ts';
-import { GZ, H, W } from './stage.ts';
+import { groundK, GZ, H, W } from './stage.ts';
 
 /*
  * The road's water (issue #487): the client's own (its animated grey texture, render-tinted with the zone's light's near and far water colours,
@@ -30,6 +30,12 @@ export function intoWater(x: number, shores: readonly Shore[]): number {
   for (const [a, b] of shores) if (x >= a && x <= b) best = Math.max(best, Math.min(x - a, b - x));
   return best;
 }
+
+/**
+ * The shores of the path's row as they lie on a band of the ground going by at `k` of the road (stage.ts `BANDS`), about the column `at` (the hero's: a shore under them
+ * is upright). The ground of each band then keeps its place against the water's edge as the road goes by.
+ */
+export const shoresAt = (shores: readonly Shore[], at: number, k: number): Shore[] => shores.map(([a, b]) => [at + (a - at) * k, at + (b - at) * k] as const);
 
 /** How much of a column the water covers (0 to 1): nothing on the land, rising over the shore's band. */
 export const coverAt = (x: number, shores: readonly Shore[]): number => {
@@ -60,19 +66,27 @@ const rgb = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3)
 /**
  * The water's pixels over the rows from `y0` (at least the horizon, `GZ`) down, where it covers the ground: the zone's water of `kind`, the road gone by `road`
  * px (each row at the ground's pace, faster near the bottom). `veil`: only `VEIL` of the cells, over what is drawn (the swimmers and a ship's hull under the surface:
- * seen through the water, by a dither).
+ * seen through the water, by a dither). With `at`, the shores (the path's) lie on each band of the ground as it goes by (`shoresAt`).
  */
-export function drawWater(g: Ctx2D, zoneId: string, kind: LiquidKind, shores: readonly Shore[], now: number, road: number, y0 = GZ, veil = false): void {
+export function drawWater(g: Ctx2D, zoneId: string, kind: LiquidKind, shores: readonly Shore[], now: number, road: number, y0 = GZ, veil = false, at?: number): void {
   if (!shores.length) return;
-  const cols: Array<[x: number, cover: number, col: [number, number, number]]> = [];
+  type Cols = Array<[x: number, cover: number, col: [number, number, number]]>;
   const [near, far] = waterOf(zoneId)[kind].map(rgb);
-  for (let x = 0; x < W; x++) {
-    const d = intoWater(x, shores);
-    if (d < 0) continue;
-    const k = Math.min(1, d / DEEP_PX);
-    cols.push([x, Math.min(1, d / SHORE_PX), [0, 1, 2].map((i) => near[i] + (far[i] - near[i]) * k) as [number, number, number]]);
-  }
-  if (!cols.length) return;
+  const byK = new Map<number, Cols>();
+  const colsOf = (k: number): Cols => {
+    const hit = byK.get(k);
+    if (hit) return hit;
+    const band = at === undefined ? shores : shoresAt(shores, at, k);
+    const cols: Cols = [];
+    for (let x = 0; x < W; x++) {
+      const d = intoWater(x, band);
+      if (d < 0) continue;
+      const f = Math.min(1, d / DEEP_PX);
+      cols.push([x, Math.min(1, d / SHORE_PX), [0, 1, 2].map((i) => near[i] + (far[i] - near[i]) * f) as [number, number, number]]);
+    }
+    byK.set(k, cols);
+    return cols;
+  };
   const liq = liquidOf(kind);
   const frame = liq.frames[Math.floor(now / FRAME_MS) % liq.frames.length];
   const size = frame.length;
@@ -93,7 +107,7 @@ export function drawWater(g: Ctx2D, zoneId: string, kind: LiquidKind, shores: re
     const flat = Math.max(0, (FLAT - p) / FLAT);
     const h = HAZE * flat;
     const pace = 0.8 + 0.5 * p;
-    for (const [x, cover, col] of cols) {
+    for (const [x, cover, col] of colsOf(at === undefined ? 1 : groundK(y))) {
       if (!wetCell(x, y, cover)) continue;
       if (veil && bayerAt(Math.floor(x / DITHER_CELL) + 1, Math.floor(y / DITHER_CELL)) >= VEIL) continue;
       const u = ((Math.floor((x + road * pace) / (WIDE * p)) % size) + size) % size;

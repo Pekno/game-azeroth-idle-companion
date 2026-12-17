@@ -19,6 +19,13 @@ export const GLUE_PIC_W = 504;
 export const H = 216;
 /** The ground line: the rows above are the sky and the far scenery, the 76 below are the road. */
 export const GZ = H - 76;
+/**
+ * The ground's bands, [top, bottom, k]: the verge under the props, the path (everyone's feet: it goes by exactly as far as the group walks), the near ground, each going by
+ * at `k` of the road (render/scene.ts). Nothing on the ground straddles two; a shore on the ground goes by at its band's pace (render/water.ts `shoresAt`).
+ */
+export const BANDS: ReadonlyArray<readonly [number, number, number]> = [[GZ, GZ + 8, 0.8], [GZ + 8, GZ + 24, 1], [GZ + 24, H, 1.3]];
+/** The pace of the ground's band at row `y` (the verge's above it, the near ground's below). */
+export const groundK = (y: number): number => (BANDS.find(([, y1]) => y < y1) ?? BANDS[BANDS.length - 1])[2];
 /** The wrapping layers' width: fixed, wider than any view, so the caches and the flora densities do not move. */
 export const LW = 640;
 export const CENTER_Y = H / 2;

@@ -37,8 +37,11 @@ export class WaterFx {
   private buf: { frame: FxFrame; image: ImageData; over: ReturnType<typeof canvas> } | null = null;
   private last = -1;
 
-  /** Plays `spots` over the scene at `now` (ms, the effects' clock: render/fx-director.ts `time`, already at the game's pace). */
-  draw(g: Ctx2D, spots: readonly WaterSpot[], now: number): void {
+  /**
+   * Plays `spots` over the scene at `now` (ms, the effects' clock: render/fx-director.ts `time`, already at the game's pace); `only`, one of their layers (a ring round a
+   * post: its back half under the pier, its front half over it, from two layers that keep the same time).
+   */
+  draw(g: Ctx2D, spots: readonly WaterSpot[], now: number, only?: 'back' | 'front'): void {
     const dt = this.last < 0 ? 0 : Math.max(0, Math.min(MAX_DT, (now - this.last) / 1000));
     this.last = now;
     const keep = new Set(spots.map((s) => s.key));
@@ -59,8 +62,8 @@ export class WaterFx {
       Object.assign(fx.options, s.options, { x: Math.round(s.x), y: Math.round(s.y) });
       play.push(fx);
     }
-    for (const fx of play) fx.draw(frame, 'back');
-    for (const fx of play) fx.draw(frame, 'front');
+    if (only !== 'front') for (const fx of play) fx.draw(frame, 'back');
+    if (only !== 'back') for (const fx of play) fx.draw(frame, 'front');
     image.data.fill(0);
     composite(frame, image.data, null);
     const [c, b] = over;

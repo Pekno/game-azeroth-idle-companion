@@ -45,10 +45,10 @@ import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHei
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
 import { drawNear, drawScene, drawSceneWater, GZ, nearDrawables } from './scene.ts';
-import { coverAt, drawWater, wetCell, type Shore } from './water.ts';
+import { drawWater, intoWater, SHORE_PX, shoresAt, type Shore } from './water.ts';
 import type { LiquidKind } from '../assets/types.ts';
 import { drawMixed, mixedNear, sceneZoneOf, stepSceneZone, underHero, type SceneZoneView } from './scene-zone.ts';
-import { CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
+import { BANDS, CHAT_EDGE_X, GHOST_FROM_X, GHOST_STEP, groundK, JOIN_EDGE_X, LEEROY_X, OX, onViewWidth } from './stage.ts';
 import type { TotemField } from './totem-field.ts';
 import { drawPlanted } from './totem-fx.ts';
 import { fightTotems, groupOrder, HOME, handOf, partyOrder, slotAt, slotsOf } from './slots.ts';
@@ -458,9 +458,12 @@ const STANDS = 0.015;
 const DRIFT = 1.6;
 /** The water's loops under a pier (the surf, a ship's wake) and over its posts (their lapping): render/water-fx.ts. */
 const underFx = new WaterFx();
+const lapBackFx = new WaterFx();
 const overFx = new WaterFx();
 /** The surf's foam spreads this far into the shallows from a shore (px): over the dither's ragged band (render/water.ts SHORE_PX), as far as the effect goes. */
 const SURF_BAND = 46;
+/** The near ground's grass keeps this far off the water (px): none of it at the edge, where the shore's dither would cut it. */
+const NEAR_SHORE_PX = 12;
 
 /**
  * What the group leaves on the road: the bodies of a fight won, the quest giver who stays by it,
@@ -636,7 +639,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   drawMixed(g, mix, (c, zone) => {
     c.save();
     c.translate(0, camY);
-    if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time);
+    if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time, heroAt);
     else drawScene(c, zone, now, road, undefined, v.fx.time);
     c.restore();
   });
@@ -674,8 +677,10 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // Everyone, drawn back to front.
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
-  // (A piece stands where the water does not cover its cell, the dither's choice at its anchor.)
-  for (const d of mixedNear(mix, w.x)) if (!wetCell(d.x, d.feet, coverAt(d.x, shores))) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
+  // (None in the water nor near its edge, on the near ground's shores, which go by with it: a piece is there or not for as long as it is in sight.)
+  const nearShores = shoresAt(shores, heroAt, BANDS[2][2]);
+  const dry = (l: number, r: number) => !nearShores.some(([a, b]) => r > a - NEAR_SHORE_PX && l < b + NEAR_SHORE_PX);
+  for (const d of mixedNear(mix, w.x)) if (dry(d.left, d.right)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
     // Behind the group's last, but not behind the chat.
     const x = Math.max(CHAT_EDGE_X + 6, (party[party.length - 1]?.home ?? HOME[0]) - 22);
@@ -703,10 +708,17 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const waterSpots: WaterSpot[] = [];
   const lapSpots: WaterSpot[] = [];
   // (Under the pier and the bodies, over the scene's water and a ship's hull.)
-  list.push({ feet: -1001.5, draw: () => underFx.draw(g, waterSpots, v.fx.time) });
+  list.push({ feet: -1001.5, draw: () => {
+    underFx.draw(g, waterSpots, v.fx.time);
+    lapBackFx.draw(g, lapSpots, v.fx.time, 'back');
+  } });
+  // (Its shoreline leans with the ground's bands, each going by at its pace: `shift`, each row's offset from the path's.)
+  const lean = (x: number): number[] => Array.from({ length: H - GZ }, (_, y) => Math.round((x - heroAt) * (groundK(GZ + y) - 1)));
   for (const [k, [a, b]] of shores.entries()) {
-    if (a > -40 && a < W + 40) waterSpots.push({ kind: 'surf', key: 'surf:' + k + ':a', x: a, y: GZ, options: { side: 1, band: SURF_BAND } });
-    if (b > -40 && b < W + 40) waterSpots.push({ kind: 'surf', key: 'surf:' + k + ':b', x: b, y: GZ, options: { side: -1, band: SURF_BAND } });
+    for (const [x, side, end] of [[a, 1, 'a'], [b, -1, 'b']] as const) {
+      const shift = lean(x);
+      if (x + Math.max(...shift) > -40 && x + Math.min(...shift) < W + 40) waterSpots.push({ kind: 'surf', key: 'surf:' + k + ':' + end, x, y: GZ, options: { side, band: SURF_BAND, shift } });
+    }
   }
   const dockView = w.dock.view;
   // The tower stands up the road with its door at the group (render/dock-tower.ts) and goes by behind; whoever goes through one of its doorways holds it open.
@@ -726,15 +738,20 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       const speed = dockView?.phase !== 'sailing' ? 0 : w.dock.pier?.glide != null ? 1 - w.dock.pier.glide : 1;
       waterSpots.push({ kind: 'wake', key: 'wake', x: h0, y: shipWaterY(GZ + 14), options: { w: h1 - h0, speed } });
     }
-    if (pier) for (const [k, x] of pierPosts(pier[0], pier[1]).entries()) if (x > -20 && x < W + 20) lapSpots.push({ kind: 'lap', key: 'lap:' + k, x, y: pierWaterY(GZ + 14) });
+    // (Only at the posts that stand in the water, on the shores of the row their feet are in.)
+    const postShores = shoresAt(shores, heroAt, groundK(pierWaterY(GZ + 14)));
+    if (pier) for (const [k, x] of pierPosts(pier[0], pier[1]).entries()) if (x > -20 && x < W + 20 && intoWater(x, postShores) > SHORE_PX) lapSpots.push({ kind: 'lap', key: 'lap:' + k, x, y: pierWaterY(GZ + 14) });
     list.push({ feet: -1002, draw: () => drawShip(g, shipCx, GZ + 14, shipU, now) });
-    // On board, the group stands behind the bulwark, which stands behind the pier; on the pier, before both.
+    // On board, the group stands behind the bulwark, which stands behind the pier; on the pier, on its deck's middle: behind its near posts and edge, before the rest.
     if (w.dock.deck > 0.5) {
       rail = () => {
         drawShipRail(g, shipCx, GZ + 14, now);
         drawThePier();
       };
-    } else list.push({ feet: -1001, draw: drawThePier });
+    } else if (pier) {
+      list.push({ feet: -1001, draw: drawThePier });
+      list.push({ feet: Math.max(...party.map((p) => p.feet)) + 0.5, draw: () => drawPier(g, pier[0], pier[1], GZ + 14, true) });
+    }
   }
   if (w.dock.kind === 'zeppelin' && (dockView || w.dock.deck > 0.01 || towerD !== null) && party.length) {
     const cx = Math.round(party.reduce((s, p) => s + p.home, 0) / party.length);
@@ -1048,8 +1065,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   rail?.();
   // The water over what is under its surface (the swimmers, a ship's hull under its waterline), one cell in two: seen through it.
   // The water over the swimmers (a ship's hull is cut at its waterline: nothing of it is under the surface), then its life at its seams.
-  if (!sea) drawWater(g, mix.zone, liquid, shores, now, road, SURFACE, true);
-  overFx.draw(g, lapSpots, v.fx.time);
+  if (!sea) drawWater(g, mix.zone, liquid, shores, now, road, SURFACE, true, heroAt);
+  overFx.draw(g, lapSpots, v.fx.time, 'front');
   drawLootSparkles(g, game, w, now);
   v.fx.draw(g, 'front');
   drawEvent(g, game, w, now, named ? plates : [], v.fx);

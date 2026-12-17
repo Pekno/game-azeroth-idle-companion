@@ -17,8 +17,8 @@ type Kind = 'ship' | 'zeppelin';
 const DOCK = { ship: 'Auberdine', zeppelin: 'Undercity' } as const;
 /** The dock the group waits at: a zeppelin's has its tower (transports.json `tower:<dock>`), a ship's dock none. */
 const FROM = { ship: 'Test dock', zeppelin: 'Orgrimmar' } as const;
-/** When, into the wait, the group stands waiting: past the walk out along the ship's pier (render/dock-pier.ts, 9.9 s), past the zeppelin tower's walk, door, climb and upper doorway (render/dock-tower.ts, 15.1 s). */
-const STANDS = { ship: 12_000, zeppelin: 16_000 } as const;
+/** When, into the wait, the group stands waiting: past the walk out along the ship's pier (render/dock-pier.ts, 17.9 s), past the zeppelin tower's walk, door, climb and upper doorway (render/dock-tower.ts, 15.1 s). */
+const STANDS = { ship: 19_000, zeppelin: 16_000 } as const;
 /** The route's own times, ms from the flight's start: 60 s of wait (the transport docks 20 s before it leaves), a 90 s crossing. */
 const RIDE = { wait: 60_000, stop: 20_000, ms: 90_000, from: 0 };
 
@@ -116,8 +116,8 @@ for (const kind of ['ship', 'zeppelin'] as const) {
       await expect(page.locator('body')).toContainText(/\d+[\s\u00A0]s|\d+[\s\u00A0]min[\s\u00A0]\d\d[\s\u00A0]s/);
       await shot('wait');
       if (kind === 'ship') {
-        // The ship (#489): small on the horizon sailing along the coast, then turning about bow first to come alongside.
-        for (const [state, before] of [['horizon', 12_000], ['turning', 5000]] as const) {
+        // The ship (#489): small on the horizon sailing by behind the group, then back near, bow to the sea, coming alongside.
+        for (const [state, before] of [['horizon', 12_000], ['coming-back', 3000]] as const) {
           await onTrip(page, kind, start + RIDE.wait - RIDE.stop - before);
           await settle(page, 600);
           const s = await dock(page);

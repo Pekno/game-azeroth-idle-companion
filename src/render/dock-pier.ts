@@ -2,9 +2,9 @@
  * A ship's docks in the scene (issue #489), from the sim's `heroDock` (how long the group has waited, when the ship docks, how much of the crossing is left). Pure: no
  * picture, no canvas. The zeppelin's towers are render/dock-tower.ts.
  *
- * Leaving: the group walks up the road to the shore and out along the pier (the client's dock sections, laid end to end) to its end, where it waits. The ship comes in from
- * the horizon on the right, small and sailing left along the coast, nears, turns about bow first (the client's ship seen at five angles) and comes alongside the pier with
- * its bow to the sea, the way it leaves. The group steps up onto its deck and stands behind its bulwark; the crossing goes on as before.
+ * Leaving: the group walks up the road to the shore and out along the pier (the client's dock sections, laid end to end) to its end, where it waits with only the sea in
+ * sight. The ship sails by small on the horizon, bow left, behind the group and out of the view's left edge, turns about out of sight and comes back near, bow right, to lie
+ * alongside the pier with its bow to the sea, the way it leaves. The group steps up onto its deck and stands behind its bulwark; the crossing goes on as before.
  * Arriving: the far pier comes in from the right as the ship slows down alongside it; the group steps down onto it as the crossing ends, then walks off it onto the land
  * (the next leg's walk), the ship and the pier left behind on the road.
  * The steps fit in the time there is: a short wait or crossing plays them faster, never slower.
@@ -14,9 +14,12 @@ import { CONFIG } from '../sim/config.ts';
 
 /** The walk's pace (px per game ms): the walk to the dock goes on at the road's. */
 const V = CONFIG.zone.pace.mobSpeed;
-/** The road walked from where the shore comes in sight to the pier's end (px): the land, then the pier (`PIER_PX`, from the shore to the group's middle). */
-export const PIER_PX = 440;
-export const APPROACH_PX = 640;
+/**
+ * The road walked from where the shore comes in sight to the pier's end (px): the land, then the pier (`PIER_PX`, from the shore to the group's middle), long enough
+ * that at its end nothing but the sea is in sight, the coast at its farthest (the owner, 2026-12-17: « have the player stand on the deck with only water in view »).
+ */
+export const PIER_PX = 900;
+export const APPROACH_PX = 1200;
 /** The pier goes on past the group this far (px), and at the far dock it reaches the shore this far right of the group (the ship's bow over the sea, not the land). */
 export const PIER_PAST_PX = 60;
 export const FAR_PIER_PX = 420;
@@ -82,8 +85,8 @@ export function arriveSteps(leftMs: number, rideMs: number, v: number): PierStep
   return { walk: 1, ship: 1, aboard: 1 - clamp((t - glideMs) / BOARD_MS), glide: 1 };
 }
 
-/** The ship's five views, bow left to bow right through bow first (`kinds` of the transports: `ship:<yaw>`, and `ship` the side it sails on). */
-export const SHIP_VIEWS = ['ship:0', 'ship:-45', 'ship:-90', 'ship:-135', 'ship'] as const;
+/** The ship's two views: bow left far out (`kinds['ship:0']`), bow right alongside (`ship`, the side it docks and sails on). */
+export const SHIP_VIEWS = ['ship:0', 'ship'] as const;
 export type ShipView = (typeof SHIP_VIEWS)[number];
 
 /** Where the ship is on its way in, `u` of it (0 to 1): its scale (far is small), how far down from the horizon its waterline is (0 to 1), its x from where it docks (px) and its view. */
@@ -94,23 +97,40 @@ export interface ShipPath {
   view: ShipView;
 }
 
-/** The ship's smallest share of its size, at the horizon. */
-const FAR_SCALE = 0.16;
-/** It sails left along the coast until `TURN_AT` of its way, turns about over `TURN_AT`..`TURN_END`, then comes alongside. */
-const TURN_AT = 0.5;
-const TURN_END = 0.88;
-const smooth = (u: number): number => u * u * (3 - 2 * u);
+/** A view's picture: its width and its origin's x (sheet px). */
+export interface ShipPic {
+  w: number;
+  ax: number;
+}
 
-/** The ship `u` of its way in, `w` the view's width and `x0` where it docks (its origin's x in the view). */
-export function shipPath(u: number, w: number, x0: number): ShipPath {
-  const k = smooth(clamp(u));
-  const scale = FAR_SCALE + (1 - FAR_SCALE) * k;
-  // Its heading: bow left, then about through bow first to bow right.
-  const turn = clamp((u - TURN_AT) / (TURN_END - TURN_AT));
-  const view = SHIP_VIEWS[Math.round(turn * (SHIP_VIEWS.length - 1))];
-  // From past the view's right edge to a little right of the dock along the coast, then onto it through the turn.
-  const start = w + 60 - x0;
-  const along = 160;
-  const dx = u < TURN_AT ? start + (along - start) * smooth(u / TURN_AT) : along * (1 - smooth(clamp((u - TURN_AT) / (1 - TURN_AT))));
-  return { scale, down: k, dx: Math.round(dx), view };
+/** Far out the ship is this share of its size, its waterline this share of the way down from the horizon to the pier's. */
+const FAR_SCALE = 0.28;
+const FAR_DOWN = 0.12;
+/** It sails by behind the group until `PASS_END` of its way, is out of sight (turning about, off the view's left edge) until `BACK_AT`, then comes back alongside. */
+const PASS_END = 0.55;
+const BACK_AT = 0.62;
+/** Coming back, it grows from this share of its size to its own as it nears the pier. */
+const NEAR_FROM = 0.85;
+/** How far past the view's edge a picture starts and ends out of sight (px). */
+const OFF_PX = 8;
+
+/**
+ * The ship `u` of its way in (the owner, 2026-12-17: « have the boat come in background past the player to the other side of the screen, and come back facing the
+ * other direction bigger near the deck, this way it would look like it turned outside of the view »), `w` the view's width, `x0` where it docks (its origin's x in the
+ * view), `far` and `near` its two views' pictures: small on the horizon from past the right edge, bow left, at an even speed, out past the left edge; nothing for a moment;
+ * then bow right from past the left edge, near and growing to its full size, slowing down alongside. Null while it is out of sight.
+ */
+export function shipPath(u: number, w: number, x0: number, far: ShipPic, near: ShipPic): ShipPath | null {
+  const t = clamp(u);
+  if (t < PASS_END) {
+    const f = t / PASS_END;
+    const a = w + far.ax * FAR_SCALE + OFF_PX;
+    const b = -(far.w - far.ax) * FAR_SCALE - OFF_PX;
+    return { scale: FAR_SCALE, down: FAR_DOWN, dx: Math.round(a + (b - a) * f - x0), view: 'ship:0' };
+  }
+  if (t < BACK_AT) return null;
+  const e = 1 - (1 - (t - BACK_AT) / (1 - BACK_AT)) ** 2;
+  const scale = NEAR_FROM + (1 - NEAR_FROM) * e;
+  const a = -(near.w - near.ax) * scale - OFF_PX;
+  return { scale, down: NEAR_FROM + (1 - NEAR_FROM) * e, dx: Math.round(a + (x0 - a) * e - x0), view: 'ship' };
 }

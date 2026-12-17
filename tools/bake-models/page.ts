@@ -282,6 +282,8 @@ export interface StillJob {
   cut?: number;
   /** Everything over this height (the root's space, Y up) is cut away: the shaft's tall post over a landing. */
   top?: number;
+  /** Only the half nearer the camera is drawn (cut through the middle of the model's extent, across the view), in the whole model's frame: the same picture's size and place as without it. */
+  near?: boolean;
   /** The share (0-1) of the scene's height cut away from the bottom, for a model that stands sunk in the terrain (a cliff rock): what is under it is left out, and `fit` fits what remains. */
   cutFrac?: number;
   /** Meshes whose material's name contains one of these are left out of the root. */
@@ -407,6 +409,16 @@ async function bakeStill(j: StillJob): Promise<StillShot> {
   cam.far = radius * 3.5;
   cam.lookAt(centre);
   cam.updateMatrixWorld(true);
+  // The near half: what is beyond the middle, seen from the camera's side, is cut away (the frustum stays the whole model's).
+  if (j.near) {
+    const across = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const half = new Plane(across, -across.dot(centre));
+    renderer.localClippingEnabled = true;
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      if (m.isMesh) (m.material as Material).clippingPlanes = [...((m.material as Material).clippingPlanes ?? []), half];
+    });
+  }
 
   // The extent in camera space.
   const inv = cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
