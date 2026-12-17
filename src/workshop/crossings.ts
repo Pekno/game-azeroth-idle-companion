@@ -77,13 +77,28 @@ function dock(content: Content, ws: Ws, t: TransportDef, end: 0 | 1): Crossing {
   const d = t.docks[end];
   const other = t.docks[1 - end];
   const zep = t.kind === 'zeppelin';
-  const jumps: Jumps = [
+  const dockAt = WALK_MS + WAIT_MS - STOP_MS;
+  // A ship's (#489, render/dock-pier.ts): the shore and the pier come up the road, the ship comes in from the horizon and turns about, the far pier comes in.
+  const shipJumps: Jumps = [
+    ['The shore in sight', WALK_MS + 1500],
+    ['Out along the pier', WALK_MS + 6000],
+    ['Ship on the horizon', dockAt - 15_000],
+    ['Ship turning about', dockAt - 5000],
+    ['Alongside', dockAt + 200],
+    ['Stepping aboard', dockAt + 700],
+    ['Departure', WALK_MS + WAIT_MS - 1000],
+    ['Under way', WALK_MS + WAIT_MS + 4000],
+    ['Far pier', LAND_MS - 16_000],
+    ['Stepping off', LAND_MS - 900],
+    ['Off along the pier', LAND_MS + 2000],
+  ];
+  const jumps: Jumps = !zep ? [['Arrive at the dock', WALK_MS - 2000], ...shipJumps, ['Walk on', LAND_MS + 6000]] : [
     ['Arrive at the dock', WALK_MS - 2000],
-    ...(zep ? ([['Enter the tower', WALK_MS + 9500], ['Camera up', WALK_MS + 12500], ['Out on the platform', WALK_MS + 14200]] as Jumps) : []),
+    ...([['Enter the tower', WALK_MS + 9500], ['Camera up', WALK_MS + 12500], ['Out on the platform', WALK_MS + 14200]] as Jumps),
     ['Transport arriving', WALK_MS + WAIT_MS - STOP_MS - 6000],
     ['Boarding', WALK_MS + WAIT_MS - STOP_MS + 500],
     ['Departure', WALK_MS + WAIT_MS - 1000],
-    ...(zep ? ([['Far tower', LAND_MS - 14_000], ['Off at the top', LAND_MS - 4800], ['Camera down', LAND_MS - 2600], ['Out of the door', LAND_MS - 800]] as Jumps) : []),
+    ...([['Far tower', LAND_MS - 14_000], ['Off at the top', LAND_MS - 4800], ['Camera down', LAND_MS - 2600], ['Out of the door', LAND_MS - 800]] as Jumps),
     ['Walk on', LAND_MS + 1000],
   ];
   return {

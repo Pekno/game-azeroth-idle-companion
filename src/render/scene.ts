@@ -364,17 +364,17 @@ interface PropPiece {
 
 /** A thumbnail's pixel shows when what it averages is at least this opaque (0-255), as the map's dock icons are made (ui/dock-icon.ts). */
 const SOLID = 100;
-const shrinks = new WeakMap<CanvasImageSource, Map<string, { img: HTMLCanvasElement; v: FloraVariant }>>();
+const shrinks = new WeakMap<CanvasImageSource, Map<string, { img: HTMLCanvasElement; v: unknown }>>();
 
 /**
  * A variant of the atlas averaged down to `scale` (cached): each pixel the alpha-weighted mean of the atlas's pixels it covers, shown (opaque) when they are at
  * least `SOLID` opaque, so that a far tree is the client's tree, smaller, never a drawn one.
  */
-function shrunk(img: HTMLImageElement, v: FloraVariant, scale: number): { img: HTMLCanvasElement; v: FloraVariant } {
+export function shrunk<T extends Pick<FloraVariant, 'x' | 'y' | 'w' | 'h' | 'ax' | 'ground'>>(img: CanvasImageSource, v: T, scale: number): { img: HTMLCanvasElement; v: T } {
   const byImg = shrinks.get(img) ?? shrinks.set(img, new Map()).get(img)!;
   const key = `${v.x},${v.y},${v.w},${v.h},${scale}`;
   const hit = byImg.get(key);
-  if (hit) return hit;
+  if (hit) return hit as { img: HTMLCanvasElement; v: T };
   const [, sb] = canvas(v.w, v.h);
   sb.drawImage(img, v.x, v.y, v.w, v.h, 0, 0, v.w, v.h);
   const src = sb.getImageData(0, 0, v.w, v.h).data;

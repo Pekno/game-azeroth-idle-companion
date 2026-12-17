@@ -81,8 +81,8 @@ export function scaleTransportMarks(marks: Record<string, unknown>, k: number): 
   const pos = (v: number): number => (v <= 0 ? 0 : 1 + Math.round((v - 1) * k));
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(marks)) {
-    if ((key === 'deck' || key === 'foot' || key === 'door' || key === 'hatch' || key === 'prop' || key === 'hub') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
-    else if ((key === 'ramp' || key === 'car' || key === 'rail' || key === 'waterline') && typeof v === 'number') out[key] = pos(v);
+    if ((key === 'deck' || key === 'foot' || key === 'door' || key === 'hatch' || key === 'prop' || key === 'hub' || key === 'hull') && Array.isArray(v)) out[key] = (v as number[]).map(pos);
+    else if ((key === 'ramp' || key === 'car' || key === 'rail' || key === 'waterline' || key === 'post') && typeof v === 'number') out[key] = pos(v);
     else out[key] = v;
   }
   return out;

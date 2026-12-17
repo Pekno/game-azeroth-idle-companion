@@ -1,7 +1,9 @@
 import { transportDisplay, transportInfo, transportSheet } from '../assets/sheets.ts';
 import type { Sprite } from './actor.ts';
 import type { LiftView } from './lift-ride.ts';
+import { shipPath } from './dock-pier.ts';
 import type { Ctx2D } from './pixel.ts';
+import { shrunk } from './scene.ts';
 import { GZ, W } from './stage.ts';
 
 /*
@@ -127,8 +129,6 @@ export function drawLanding(g: Ctx2D, x: number, down: boolean, dy: number, k: n
   g.globalAlpha = 1;
 }
 
-/** The ship's widest share of its baked size (it shrinks to fit between the shore and the view's edge, `shipScale`). The zeppelin and its towers are drawn at their baked size, the Town's scale. */
-export const TRANSPORT_SCALE = 0.6;
 /** Where the group stands on a deck: the road's feet line (the lift's `CAR_GROUND`), so that boarding moves nobody over the ground. */
 export const DECK_FEET = CAR_GROUND;
 /** How far the zeppelin's keel clears the ground (px): it flies, the ground goes by under it. */
@@ -139,22 +139,89 @@ export function hoverPx(): number {
   return i.ground - i.marks.deck[2] + HOVER_CLEAR;
 }
 
-/** How far the group stands over the road's feet line on a deck of this kind: the ship's deck is at the line, the zeppelin's hovers. */
-export const deckRise = (kind: 'ship' | 'zeppelin'): number => (kind === 'zeppelin' ? hoverPx() : 0);
+/** How far the group stands over the road's feet line on a deck of this kind: the ship's deck is `SHIP_RISE` over the pier's, the zeppelin's hovers. */
+export const deckRise = (kind: 'ship' | 'zeppelin'): number => (kind === 'zeppelin' ? hoverPx() : SHIP_RISE);
 
-/**
- * The ship's scale when its deck's left end stands at the shore (`shoreX`): the biggest up to `TRANSPORT_SCALE` whose bow still fits in the view (never cropped), 0.3 at least.
- * A narrow view gets a smaller ship rather than a cropped one.
+/*
+ * The ship and its piers (#489, render/dock-pier.ts): drawn at their baked size, the Town's scale, as the zeppelin. The ship lies alongside the pier, behind it: its deck a
+ * little higher than the pier's (`SHIP_RISE`), its middle (`deck` mark) over the group's, its hull cut at its waterline (`waterline` mark: the water's foam hides the cut),
+ * and its bulwark (`rail` mark) drawn again over the legs of the group on board. Far out on its way in it is the client's ship averaged down (scene.ts `shrunk`).
  */
-export function shipScale(shoreX: number): number {
-  const info = transportInfo(transportDisplay('ship'));
-  return Math.max(0.3, Math.min(TRANSPORT_SCALE, (W - shoreX - 4) / (info.w - info.marks.deck[0])));
+/** How far the ship's deck stands over the pier's (px). */
+export const SHIP_RISE = 14;
+/** The pier's sections go into the water at this row of their picture (its posts below it are under the surface). */
+const PIER_WATER = 70;
+
+/** The ship's side view's marks: its deck's middle, its deck's line, its waterline and its bulwark (sheet px). */
+function shipMarks(): { mid: number; deck: number; water: number; rail: number; ax: number } {
+  const i = transportInfo(transportDisplay('ship'));
+  const [d0, d1, dy] = i.marks.deck;
+  return { mid: (d0 + d1) / 2, deck: dy, water: i.marks.waterline ?? dy, rail: i.marks.rail ?? dy, ax: i.ax };
 }
 
-/** The water's surface at the ship: its `waterline` mark, with the deck at the group's feet line `feet`. */
-export function dockSurface(feet: number = DECK_FEET, scale: number = TRANSPORT_SCALE): number {
-  const info = transportInfo(transportDisplay('ship'));
-  return Math.round(feet + ((info.marks.waterline ?? info.marks.deck[2]) - info.marks.deck[2]) * scale);
+/** Where the ship's waterline is, its deck's middle at `cx` alongside and its deck on the line `feet` (raised by `SHIP_RISE`). */
+export const shipWaterY = (feet: number): number => {
+  const m = shipMarks();
+  return feet - SHIP_RISE + (m.water - m.deck);
+};
+
+/**
+ * The ship `u` of its way in (1: alongside), its deck's middle at `cx` when alongside and the group's feet line `feet`: the rows of its picture from `fromRow` down to
+ * its waterline (the rest is under the water). Nothing before it is in sight (`u` 0).
+ */
+export function drawShip(g: Ctx2D, cx: number, feet: number, u: number, now: number, fromRow = 0): void {
+  if (u <= 0.001) return;
+  const m = shipMarks();
+  const x0 = cx - m.mid + m.ax;
+  const water = shipWaterY(feet);
+  const p = shipPath(u, W, x0);
+  const d = transportDisplay(p.view);
+  const info = transportInfo(d);
+  const sheet = transportSheet(d);
+  // Far, the client's ship averaged down, in fiftieths of its size (cached).
+  const s = Math.max(0.02, Math.round(p.scale * 50) / 50);
+  const pic = s < 1 ? shrunk(sheet, { x: 0, y: 0, w: info.w, h: info.h, ax: info.ax, ground: info.ground }, s).img : sheet;
+  const wl = Math.round(m.water * s);
+  const from = Math.round(fromRow * s);
+  if (wl <= from) return;
+  const y = Math.round(GZ + 2 + (water - GZ - 2) * p.down) + Math.round(Math.sin(now / 1300) * (u >= 1 ? 1 : 0));
+  g.drawImage(pic, 0, from, pic.width, wl - from, Math.round(x0 + p.dx - info.ax * s), y - wl + from, pic.width, wl - from);
+}
+
+/** The ship's hull at its waterline alongside, its deck's middle at `cx` (scene x): where the wake runs. */
+export function shipHull(cx: number): readonly [number, number] {
+  const i = transportInfo(transportDisplay('ship'));
+  const m = shipMarks();
+  const [a, b] = i.marks.hull ?? [0, i.w];
+  return [cx - m.mid + a, cx - m.mid + b];
+}
+
+/** The ship's bulwark from its `rail` mark down to its waterline, drawn again over the group on board: they stand behind it. */
+export function drawShipRail(g: Ctx2D, cx: number, feet: number, now: number): void {
+  drawShip(g, cx, feet, 1, now, shipMarks().rail);
+}
+
+/** The pier's posts' feet in the water, from `a` to `b` (scene x; `pierPosts`), at the row `pierWaterY(feet)`. */
+export function pierPosts(a: number, b: number): number[] {
+  const i = transportInfo(transportDisplay('pier'));
+  const step = i.marks.post ?? i.w;
+  const out: number[] = [];
+  for (let x = a; x < b; x += step) out.push(Math.round(x + (i.w - step) / 2));
+  out.push(Math.round(a + Math.ceil((b - a) / step) * step + (i.w - step) / 2));
+  return out;
+}
+
+/** The row where the pier's posts go into the water, its deck on the feet line `feet`. */
+export const pierWaterY = (feet: number): number => feet - transportInfo(transportDisplay('pier')).marks.deck[2] + PIER_WATER;
+
+/** The pier from `a` to `b` (scene x), its deck on the feet line `feet`: the client's dock section laid post on post, down to the water. */
+export function drawPier(g: Ctx2D, a: number, b: number, feet: number): void {
+  const d = transportDisplay('pier');
+  const i = transportInfo(d);
+  const img = transportSheet(d);
+  const step = i.marks.post ?? i.w;
+  const top = Math.round(feet - i.marks.deck[2]);
+  for (let x = a; x < b; x += step) if (x + i.w >= 0 && x <= W) g.drawImage(img, 0, 0, i.w, PIER_WATER, Math.round(x), top, i.w, PIER_WATER);
 }
 
 /** The deck's `deck` mark in a sheet: its left end and right end (sheet px). */
