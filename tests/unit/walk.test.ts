@@ -9,7 +9,7 @@ import { POSE_FRAMES } from '../../src/render/body.ts';
 import {
   approach, ghostBackPx, BEHIND_HALF_PX, behindX, type BehindWhat, foeFrame, foeGround, HALT_X, layerOffset, leaveBehind, newWalk, ROAD_SPEED, STRIDE_PX, stepWalk, strideOf, targetSpeed, walkFrame, walking,
 } from '../../src/render/walk.ts';
-import { landingReach } from '../../src/render/road-water.ts';
+import { stopReach } from '../../src/render/road-water.ts';
 import { W } from '../../src/render/stage.ts';
 import { corpseAlpha, CORPSE_FADE_MS, CORPSE_MS } from '../../src/render/monsters.ts';
 import { CONFIG } from '../../src/sim/config.ts';
@@ -361,22 +361,24 @@ describe('the ghost run', () => {
 describe('the lift’s landing and the water in the view (#421)', () => {
   beforeAll(() => initTransportInfo(JSON.parse(readFileSync('src/assets/sheets/transports.json', 'utf8'))));
 
-  it('keeps the landing after a descent while the road scrolls it out of the scene, then drops it; an ascent’s is gone at once', () => {
+  it('keeps the stop a ride came to while the road scrolls it out of the scene, then drops it (#490)', () => {
     const g = heroGame(5);
     const w = newWalk();
     stepWalk(w, g);
     for (let n = 0; n < 15; n++) tick(g, w);
-    // The ride just ended after a descent: the landing is where the ride stood.
-    w.lift = { ...w.lift, down: true, k: 1, x0: w.x };
+    // A descent just ended: the landing is where the ride stood, and stays while the road scrolls it away.
+    w.lift = { ...w.lift, ride: true, down: true, x0: w.x };
+    tick(g, w);
+    expect(w.lift).toMatchObject({ ride: false, stop: 'landing', cover: 0 });
     for (let n = 0; n < 15; n++) tick(g, w);
-    expect(w.lift.k).toBe(1);
-    w.lift = { ...w.lift, x0: w.x - (W + landingReach()) - 1 };
+    expect(w.lift.stop).toBe('landing');
+    w.lift = { ...w.lift, x0: w.x - (W + stopReach('landing')) - 1 };
     tick(g, w);
-    expect(w.lift.k).toBe(0);
-    // An ascent's landing is already behind: it eases out as before, not kept.
-    w.lift = { ...w.lift, down: false, k: 1, x0: w.x };
+    expect(w.lift.stop).toBeNull();
+    // An ascent's: the top's walkway, over the drop.
+    w.lift = { ...w.lift, ride: true, down: false, x0: w.x };
     tick(g, w);
-    expect(w.lift.k).toBeLessThan(1);
+    expect(w.lift).toMatchObject({ stop: 'top', cover: 1 });
   });
 
   it('puts a first frame on a water stretch in full water, its span around the hero', () => {

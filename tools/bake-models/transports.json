@@ -1,10 +1,13 @@
 {
-  "kinds": {"ship": 3015, "zeppelin": 3031, "lift": 360, "landing": 10360, "tower:Orgrimmar": 13031, "tower:Grom'Gol Base Camp": 13031, "tower:Undercity": 13032, "propeller": 13033, "ship:0": 13034, "pier": 13056, "pier:near": 13057},
+  "kinds": {"ship": 3015, "zeppelin": 3031, "lift": 360, "lift:near": 20360, "landing": 10360, "landing:near": 30360, "lift:top": 40360, "tower:Orgrimmar": 13031, "tower:Grom'Gol Base Camp": 13031, "tower:Undercity": 13032, "propeller": 13033, "ship:0": 13034, "pier": 13056, "pier:near": 13057},
   "displays": {
-    "360": {"m2": "world/kalimdor/mulgore/passivedoodads/thunderbluffelevator/elevatorcar.m2", "yaw": 180, "pitch": 0, "scale": 1, "marks": {"deck": [3, 114, 150]}},
+    "360": {"m2": "world/kalimdor/mulgore/passivedoodads/thunderbluffelevator/elevatorcar.m2", "yaw": 180, "pitch": 12, "scale": 0.6, "marks": {"deck": [6, 109, 148]}},
+    "20360": {"m2": "world/kalimdor/mulgore/passivedoodads/thunderbluffelevator/elevatorcar.m2", "yaw": 180, "pitch": 12, "scale": 0.6, "near": true, "marks": {}},
     "3015": {"wmo": "world/wmo/transports/transport_ship/transportship.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "scale": 0.6, "marks": {"deck": [541, 699, 639], "rail": 629, "waterline": 711, "hull": [113, 863]}},
     "3031": {"wmo": "world/wmo/transports/transport_zeppelin/transport_zeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "hide": ["zepanimation"], "keyed": ["rope", "cloth"], "scale": 0.6, "marks": {"deck": [239, 493, 566], "rail": 550, "prop": [143, 529]}},
-    "10360": {"wmo": "world/wmo/elevators/thousandneedleselevator/thousandneedleselevator.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "top": 30, "scale": 1, "marks": {"deck": [0, 333, 259], "foot": [96, 366], "ramp": 285, "car": 385}},
+    "10360": {"wmo": "world/wmo/elevators/thousandneedleselevator/thousandneedleselevator.wmo", "yaw": 219, "pitch": 12, "doodadSet": 0, "cut": -100, "top": 30, "scale": 0.6, "marks": {"deck": [186, 416, 306], "foot": [11, 419], "ramp": 186, "car": 356}},
+    "30360": {"wmo": "world/wmo/elevators/thousandneedleselevator/thousandneedleselevator.wmo", "yaw": 219, "pitch": 12, "doodadSet": 0, "cut": -100, "top": 30, "scale": 0.6, "near": [13.4, -21.65], "marks": {}},
+    "40360": {"wmo": "world/wmo/elevators/thousandneedleselevator/thousandneedleselevator.wmo", "yaw": 188.4, "pitch": 12, "doodadSet": 0, "cut": 105, "scale": 0.6, "marks": {"deck": [394, 984, 446], "car": 374}},
     "13031": {"wmo": "world/wmo/kalimdor/buildings/orczeppelinhouse/orczeppelinhouse.wmo", "yaw": 90, "pitch": 0, "doodadSet": 0, "cut": -200, "scale": 0.6, "marks": {"deck": [0, 678, 153], "door": [336, 383, 451], "hatch": [334, 361, 109]}},
     "13032": {"wmo": "world/wmo/lorderon/buildings/tirisfalglade/lorderonzeppelintower/lorderonzeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -200, "scale": 0.6, "marks": {"deck": [127, 346, 772], "door": [183, 216, 1101], "hatch": [183, 216, 698]}},
     "13033": {"wmo": "world/wmo/transports/transport_zeppelin/transport_zeppelin.wmo", "yaw": 180, "pitch": 0, "doodadSet": 0, "cut": -100, "hide": ["mat_"], "scale": 0.6, "marks": {"hub": [0, 131]}},

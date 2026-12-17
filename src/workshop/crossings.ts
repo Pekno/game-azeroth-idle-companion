@@ -185,9 +185,12 @@ function lift(content: Content, ws: Ws, zone: string, l: WalkLink, n: number, up
     'Lifts',
     `${zoneName(content, zone)} #${n} · ${up ? 'up' : 'down'} (${s} s)`,
     () => onWalk(heroGame(content, ws, zone), pts, { kind: 'ride', yd, ms: l.ms }),
-    [up ? 'walking to the landing' : 'walking to the car', `riding the lift ${up ? 'up' : 'down'}`, 'walking on'],
-    (a, b) => [[up ? 'Landing in view' : 'Before the ride', a - 6000],['Ramp', a + 200], ['On the car', a + 3000], ['Mid-ride', (a + b) / 2], ['Off the car', b - 2500], ['Walk on', b + 1500]],
-    `A walk of ${LAND_YD} yd, the lift's ride (its walk grid link, ${s} s, the group walking the landing's ramp in it), ${LAND_YD} yd. The car and the landing are the baked transports 360 and 10360.`,
+    [up ? 'walking up the landing' : 'walking out on the walkway', `riding the lift ${up ? 'up' : 'down'}`, up ? 'walking off the walkway' : 'walking down the landing'],
+    (a, b) =>
+      up
+        ? [['Landing in view', a - 9000], ['Up the ramp', a - 2500], ['In the car', a], ['Rising out', a + (b - a) * 0.3], ['Coming up', a + (b - a) * 0.75], ['At the walkway', b], ['Off the walkway', b + 3000], ['The cliff', b + 6500]]
+        : [['The cliff', a - 8000], ['On the walkway', a - 3000], ['In the car', a], ['Going down', a + (b - a) * 0.3], ['Coming down', a + (b - a) * 0.75], ['On the landing', b], ['Down the ramp', b + 2500], ['Walk on', b + 6000]],
+    `A walk of ${LAND_YD} yd, the lift's ride (its walk grid link, ${s} s: the client's), ${LAND_YD} yd. The car, the landing and the top's walkway are the baked transports 360, 10360 and 40360 (#490).`,
   );
 }
 

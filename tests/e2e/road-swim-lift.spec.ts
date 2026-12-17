@@ -4,10 +4,10 @@ import { boot, heroSave, inZone, SHOTS, watchErrors } from './playthrough/fixtur
 /*
  * The road scene on a swum stretch and on a lift's ride (issue #301). The sim's path stretches are forced onto the leg under way (a route of the sim's own shape, as
  * walk-views.spec.ts does): a mounted hero swims on foot in a band of water (the baked `swim` row), the buff row drops the mount while they do, and the scenery slows to the
- * swim's pace; on a `ride` stretch of a lift (a link of kind `lift` put in the zone's walk grid: the committed grids hold none) the client's landing (its deck on stilts and
- * its ramp, #323) and the elevator's car at its deck's level come up under the group, which walks the ramp onto the car (up) or off it (down) and rides it up or down, the
- * scenery standing still, a mounted rider staying on its mount. Looked at in `road-swim-<w>.png`, `road-lift-<phase>-<w>.png` (and `-zoom-`: `up-foot`, `up-ramp`,
- * `up-car`, `down-car`, `down-ramp`) and, for the three female tauren heroes (their sheets' cell was widened), `road-tauren-<class>-<state>.png`.
+ * swim's pace; on a `ride` stretch of a lift (a link of kind `lift` put in the zone's walk grid) its stops come up the road (#323, #490): going up the client's landing
+ * (its deck on stilts and its ramp), whose ramp the group walks to the car, going down the top's walkway out over the drop from the cliff's edge; the ride takes the car out
+ * of the scene, dissolves one stop into the other and brings it in to the other stop, the scenery standing still, a mounted rider staying on its mount. Looked at in
+ * `road-swim-<w>.png`, `road-lift-<phase>-<w>.png` (and `-zoom-`: `up-lead`, `up-ramp`, `up-leave`, `up-swap`, `up-come`, `up-off`, `down-top`, `down-leave`, `down-come`, `down-ramp`) and, for the three female tauren heroes (their sheets' cell was widened), `road-tauren-<class>-<state>.png`.
  * #421: the water's shores scroll through the frame at the road's pace: `road-shore-in-<w>.png` (the near shore coming in from the right, the hero still on land),
  * `road-shore-swim-<w>.png` (the client's water to the canvas's bottom row, no road or grass under the swimmer; #487: Westfall's deep water, its light's teal, the coast
  * small on the horizon), `road-shore-out-<w>.png` (the far shore coming in), and the
@@ -147,7 +147,7 @@ for (const w of [1152, 1512]) {
 }
 
 for (const w of [1152, 1512]) {
-  test(`the group walks up the lift's ramp, rides the car up and down, and walks down it, the scenery standing, at ${w} wide`, async ({ page }) => {
+  test(`the group walks the lift's stops on the road and rides the car out of the scene and in, up and down, the scenery standing, at ${w} wide`, async ({ page }) => {
     const errors = watchErrors(page);
     await page.setViewportSize({ width: w, height: 648 });
     await boot(page, { 'groupe-aleatoire-v4': heroSave({ name: 'Passager', race: 'humain', gender: 'm', cls: 'Guerrier', level: 12, zone: 'zone:40', spells: null }) });
@@ -159,86 +159,87 @@ for (const w of [1152, 1512]) {
       await page.screenshot({ path: `${SHOTS}/road-lift-${name}-${w}.png` });
       await page.screenshot({ path: `${SHOTS}/road-lift-${name}-zoom-${w}.png`, clip: LANDING });
     };
+    // The road past the ride's end (game ms of the leg's clock: the first land stretch, the ride's 8 s, then `ms` more).
+    const after = (ms: number) => page.evaluate((ms) => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + ms; g.touch('tracker'); }, ms);
     const mountOn = () => expect(page.locator('#buffs .bf[data-mount]')).toHaveCount(1);
     await page.mouse.move(2, 2);
-    // Up, from the lowest stop: the landing comes up the road to the group, its ramp then at the group's feet and the car on its deck.
+    // Up, from the landing: it comes up the road to the group, which walks its ramp to the car (the road going by) and reaches it as the ride starts.
     await onRoute(page, 'lift', -5200, true, 1.6);
     await settle(page, 250);
     const lead = await lift();
-    expect(lead.ride).toBe(false);
+    expect(lead).toMatchObject({ ride: false, stop: 'landing', cover: 0 });
     expect(lead.ahead).toBeGreaterThan(20);
-    expect(lead.k).toBe(1);
     expect(lead.v).toBeGreaterThan(0);
     await shot('up-lead');
-    await onRoute(page, 'lift', 0, true, 1.6);
-    await settle(page, 400);
-    const foot = await lift();
-    expect(foot.ride).toBe(true);
-    expect(foot.down).toBe(false);
-    expect(foot.on).toBe(true);
-    expect(foot.walk).toBeLessThan(0.3);
-    expect(foot.swim).toBe(0);
-    await mountOn();
-    await shot('up-foot');
-    // Half way up the ramp: the group is on its slope, walking, the car on the deck.
-    await onRoute(page, 'lift', 1100, true, 1.6);
-    await settle(page, 350);
+    await onRoute(page, 'lift', -900, true, 1.6);
+    await settle(page, 300);
     const ramp = await lift();
-    expect(ramp.moving).toBe(true);
-    expect(ramp.walk).toBeGreaterThan(0.3);
-    expect(ramp.walk).toBeLessThan(0.9);
-    // The walk of the ramp is the road going by.
+    expect(ramp).toMatchObject({ ride: false, stop: 'landing' });
+    expect(ramp.ahead).toBeLessThan(200);
     expect(ramp.v).toBeGreaterThan(0.01);
-    await expect(page.locator('#trip .tcm')).toContainText('dans l’ascenseur');
     await shot('up-ramp');
-    // On the car: the walk is done, the car stands level with the landing's deck, the group on its floor.
-    await onRoute(page, 'lift', 2800, true, 1.6);
+    // The ride: the car leaves the landing up out of the scene, the road standing.
+    await onRoute(page, 'lift', 1200, true, 1.6);
     await settle(page, 300);
-    const car = await lift();
-    expect(car.moving).toBe(false);
-    expect(car.walk).toBe(1);
-    expect(car.v).toBeLessThan(1e-3);
-    expect(car.dy).toBeLessThan(0);
-    expect(car.dy).toBeGreaterThan(-40);
-    await shot('up-car');
-    // Down: the car comes onto the landing with the group, turned about, the ramp leading the way the road goes.
-    await onRoute(page, 'lift', 3300, false, 1.6);
+    const leave = await lift();
+    expect(leave).toMatchObject({ ride: true, down: false, phase: 'leave', stop: 'landing', cover: 0, alpha: 1 });
+    expect(leave.v).toBeLessThan(1e-3);
+    await mountOn();
+    await expect(page.locator('#trip .tcm')).toContainText('dans l’ascenseur');
+    await shot('up-leave');
+    // Out of sight: the landing dissolves into the top's walkway over the drop.
+    await onRoute(page, 'lift', 3650, true, 1.6);
+    await settle(page, 100);
+    const swap = await lift();
+    expect(swap).toMatchObject({ ride: true, phase: 'swap', stop: null, alpha: 0 });
+    expect(swap.cover).toBeGreaterThan(0);
+    expect(swap.cover).toBeLessThan(1);
+    await shot('up-swap');
+    // The car comes up from below to the walkway, nothing under it.
+    await onRoute(page, 'lift', 7000, true, 1.6);
     await settle(page, 300);
-    const lowered = await lift();
-    expect(lowered.down).toBe(true);
-    expect(lowered.on).toBe(true);
-    expect(lowered.moving).toBe(false);
-    expect(lowered.dy).toBeLessThan(0);
-    expect(lowered.k).toBeGreaterThan(0.3);
-    await shot('down-car');
-    await onRoute(page, 'lift', 7200, false, 1.6);
+    expect(await lift()).toMatchObject({ ride: true, phase: 'come', stop: 'top', cover: 1 });
+    await shot('up-come');
+    // Off the car, the walkway goes by behind the group on the road.
+    await after(600);
+    await settle(page, 400);
+    expect(await lift()).toMatchObject({ ride: false, stop: 'top', cover: 1 });
+    await shot('up-off');
+    // Down, from the top: the cliff's edge and the walkway come up the road, the car at its end.
+    await onRoute(page, 'lift', -2500, false, 1.6);
+    await settle(page, 300);
+    const top = await lift();
+    expect(top).toMatchObject({ ride: false, down: true, stop: 'top', cover: 1 });
+    expect(top.ahead).toBeGreaterThan(0);
+    await shot('down-top');
+    await onRoute(page, 'lift', 1200, false, 1.6);
+    await settle(page, 300);
+    expect(await lift()).toMatchObject({ ride: true, phase: 'leave', stop: 'top', cover: 1 });
+    await shot('down-leave');
+    // The car comes down from above onto the landing, turned about: its ramp leads the way the road goes.
+    await onRoute(page, 'lift', 7000, false, 1.6);
+    await settle(page, 300);
+    expect(await lift()).toMatchObject({ ride: true, phase: 'come', stop: 'landing', cover: 0 });
+    await shot('down-come');
+    // Down the ramp on the road, mounted, the landing left behind.
+    await after(600);
     await settle(page, 400);
     const down = await lift();
-    expect(down.moving).toBe(true);
-    expect(down.dy).toBe(0);
-    expect(down.walk).toBeGreaterThan(0.1);
+    expect(down).toMatchObject({ ride: false, stop: 'landing' });
     expect(down.v).toBeGreaterThan(0.01);
     await mountOn();
     await shot('down-ramp');
-    // A second on, the landing has moved left with the road, still drawn (not faded in place).
+    // A second on, the landing has moved left with the road, still drawn (#421).
     const x0 = await page.evaluate(() => (window as any).__ga.view.walk.x - (window as any).__ga.view.walk.lift.x0);
     await settle(page, 1000);
-    const leaving = await page.evaluate(() => ({ k: (window as any).__ga.view.walk.lift.k, d: (window as any).__ga.view.walk.x - (window as any).__ga.view.walk.lift.x0 }));
-    expect(leaving.k).toBe(1);
+    const leaving = await page.evaluate(() => ({ stop: (window as any).__ga.view.walk.lift.stop, d: (window as any).__ga.view.walk.x - (window as any).__ga.view.walk.lift.x0 }));
+    expect(leaving.stop).toBe('landing');
     expect(leaving.d).toBeGreaterThan(x0);
-    expect(leaving.d).toBeGreaterThan(0);
     await page.screenshot({ path: `${SHOTS}/road-lift-leaving-${w}.png`, clip: bandOf(w) });
-    // Off the lift: the group is on the road's ground again; the landing, after a descent, scrolls away with the road (#421) rather than fading, so it still stands here.
-    await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + 1500; g.touch('tracker'); });
-    await settle(page, 1500);
-    const off = await lift();
-    expect(off.ride).toBe(false);
-    expect(off.on).toBe(false);
-    // Walked on until the road has gone a scene and a landing past the ride's start: the landing is gone.
-    await page.evaluate(() => { const g = (window as any).__ga.game; g.zone.t = ((240 / 7) * 1000) / 1.6 + 8000 + 30000; g.touch('tracker'); });
-    // The sim is frozen by `settle`: run it so the road is walked past the landing's reach.
+    // Walked on until the road has gone a scene and a landing past the ride's end: the landing is gone.
+    await after(30000);
     await page.evaluate(() => (window as any).__ga.setSpeed(8));
-    await expect.poll(async () => (await lift()).k, { timeout: 20000 }).toBe(0);
+    await expect.poll(async () => (await lift()).stop, { timeout: 20000 }).toBeNull();
     expect(errors).toEqual([]);
   });
 }

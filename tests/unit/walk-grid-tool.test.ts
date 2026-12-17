@@ -275,7 +275,7 @@ describe('the levels (#321)', () => {
     const t = flat();
     stampRect(t, 5, 20, 30, 50, 100);
     const around = [place(5, 5, 'a'), place(10, 8, 'b'), place(20, 6, 'c'), withZ(place(14, 34, 'top'), 100)];
-    const lift = { map: 1, name: 'lift', top: [...centre(14, 34), 100] as [number, number, number], bottom: [...centre(14, 26), 0] as [number, number, number] };
+    const lift = { map: 1, name: 'lift', ms: 10_000, top: [...centre(14, 34), 100] as [number, number, number], bottom: [...centre(14, 26), 0] as [number, number, number] };
     const { grid, report } = buildZone('zone:test', t, around, [lift], [], SLOPE_LIMIT);
     expect(report.levels.layers).toBe(1);
     expect(report.levels.both).toBe(300);

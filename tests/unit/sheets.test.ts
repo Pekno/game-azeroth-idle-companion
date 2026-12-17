@@ -775,11 +775,11 @@ describe('transport sheets', () => {
   it('fit a 504 px scene across and stand passengers on a deck inside the picture, the keel on the ground line', () => {
     const kindOf = (d: string): string[] => Object.entries(sheet.kinds).filter(([, v]) => v === Number(d)).map(([k]) => k);
     for (const [d, i] of Object.entries(sheet.sheets)) {
-      // (The zeppelin and the ship, its views on its way in included, are drawn at the Town's scale (#489): wider than a scene, they are cut at its edges.)
-      const town = kindOf(d).some((k) => k === 'zeppelin' || k === 'ship' || k.startsWith('ship:'));
+      // (The zeppelin, the ship, its views on its way in included, and the lift's top (#489, #490) are drawn at the Town's scale: wider than a scene, they are cut at its edges.)
+      const town = kindOf(d).some((k) => k === 'zeppelin' || k === 'ship' || k.startsWith('ship:') || k === 'lift:top');
       if (!town) expect(i.w, d).toBeLessThanOrEqual(504);
-      // (The propeller is a part of the zeppelin, the ship's views on its way in carry nobody, the pier's near half is drawn over the whole one: no deck.)
-      if (kindOf(d).some((k) => k === 'propeller' || k === 'pier:near' || k.startsWith('ship:'))) continue;
+      // (The propeller is a part of the zeppelin, the ship's views on its way in carry nobody, a near half (the pier's, the lift's car's and landing's) is drawn over the whole one: no deck.)
+      if (kindOf(d).some((k) => k === 'propeller' || k.endsWith(':near') || k.startsWith('ship:'))) continue;
       const [x0, x1, y] = i.marks.deck;
       expect(x0, d).toBeLessThan(x1);
       expect(x0, d).toBeGreaterThanOrEqual(0);

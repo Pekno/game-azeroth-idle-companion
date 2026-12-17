@@ -206,7 +206,7 @@ async function build(): Promise<void> {
   const only = opt('--only')?.split(',');
   const slope = Number(opt('--slope') ?? SLOPE_LIMIT);
   const out = opt('--out') ?? (only ? null : OUT);
-  const lifts = await readLifts(join(ROOT, 'local/cmangos'));
+  const lifts = await readLifts(join(ROOT, 'local/cmangos'), join(ROOT, 'local/client/TransportAnimation.csv'));
   const { heights, points } = await spawnTables(join(ROOT, 'local/cmangos'));
   const handFile = JSON.parse(readFileSync(join(ROOT, 'tools/walk-grids/links.json'), 'utf8')) as Record<string, HandLink[]>;
   const grids: WalkGrids = {};

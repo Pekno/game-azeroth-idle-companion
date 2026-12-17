@@ -910,7 +910,7 @@ let ditherLayer: [HTMLCanvasElement, Ctx2D] | null = null;
  * `paint` on a layer of its own, kept on the dither's cells whose threshold is within [lo(x), hi(x)) (whole columns where that is all of them), then laid over `g`
  * (its translation kept: a camera that rose).
  */
-function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) => number, paint: (c: Ctx2D) => void): void {
+export function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) => number, paint: (c: Ctx2D) => void): void {
   if (!ditherLayer || ditherLayer[0].width !== W || ditherLayer[0].height !== H) ditherLayer = canvas(W, H);
   const [lc, l] = ditherLayer;
   l.setTransform(1, 0, 0, 1, 0, 0);
@@ -962,4 +962,36 @@ export function drawSceneWater(g: Ctx2D, zoneId: string, now: number, road: numb
   ditherOver(g, (x) => coverAt(x, verge), () => 2, (c) => strip(c, L.verge, road * BANDS[0][2], 0, GZ - VERGE_UP, VERGE_UP + 8));
   drawWater(g, zoneId, kind, shores, now, road, GZ, false, at, held);
   drawDecor(g, sc, fxNow, road);
+}
+
+/**
+ * The drop past a cliff's edge (a lift's top, #490, the owner: « there shouldn't be any land beneath it »): in the spans (scene x on the road's band, each band's own about
+ * the hero's column `at`, as a shore's: `shoresAt`) the ground and the verge's grass are gone, the sky and the far land are over them and the horizon's haze goes on down
+ * to the scene's foot.
+ */
+export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: number, spans: readonly Shore[], at: number): void {
+  const L = sceneLayers(zoneId, zoneId);
+  const cols = (s: Shore): [number, number] => [Math.max(-2, Math.floor(s[0])), Math.min(W + 2, Math.ceil(s[1]))];
+  g.save();
+  g.beginPath();
+  for (const s of shoresAt(spans, at, BANDS[0][2])) {
+    const [a, b] = cols(s);
+    if (b > a) g.rect(a, GZ - VERGE_UP, b - a, VERGE_UP);
+  }
+  for (const [y0, y1, k] of BANDS) {
+    for (const s of shoresAt(spans, at, k)) {
+      const [a, b] = cols(s);
+      if (b > a) g.rect(a, y0, b - a, y1 - y0);
+    }
+  }
+  g.clip();
+  g.drawImage(L.sky, 0, 0);
+  g.globalAlpha = CLOUD_ALPHA;
+  strip(g, L.clouds, now * WIND + road * K.clouds, 0, 0, GZ);
+  g.globalAlpha = 1;
+  strip(g, L.far, road * K.far, 0, 0, GZ);
+  strip(g, L.props, road * K.props, 0, 0, GZ);
+  g.fillStyle = sceneOf(zoneId).sky[1];
+  g.fillRect(0, GZ, W, H - GZ);
+  g.restore();
 }

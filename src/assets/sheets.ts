@@ -572,7 +572,7 @@ export function initTransportInfo(json: unknown): void {
   for (const [key, i] of Object.entries(j.sheets)) {
     if (!/^\d+$/.test(key)) throw new Error(`transport info ${key}: the key is not a display id`);
     // (The propeller and the ship's turning views, `ship:<yaw>`, carry nobody: no deck.)
-    const decked = !Object.entries(j.kinds).some(([kind, d]) => d === Number(key) && (kind === 'propeller' || kind === 'pier:near' || kind.startsWith('ship:')));
+    const decked = !Object.entries(j.kinds).some(([kind, d]) => d === Number(key) && (kind === 'propeller' || kind.endsWith(':near') || kind.startsWith('ship:')));
     if (!i || typeof i !== 'object' || !(i.w > 0) || !(i.h > 0) || !Number.isFinite(i.ax) || !(i.ground >= 0 && i.ground < i.h) || !(i.yards > 0) || !i.marks || (decked && !isNums(i.marks.deck, 3))) throw new Error(`transport info ${key}: not { w, h, ax, ground, yards, marks: { deck } }`);
     if (i.marks.waterline !== undefined && !Number.isFinite(i.marks.waterline)) throw new Error(`transport info ${key}: waterline is not a number`);
     if (i.marks.foot !== undefined && !isNums(i.marks.foot, 2)) throw new Error(`transport info ${key}: foot is not [x, y]`);

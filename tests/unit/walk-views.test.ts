@@ -296,7 +296,7 @@ describe('the hero on a path', () => {
     }
   });
 
-  it('tells the lift ahead of an ascent (#323): the time before its ride starts, on the land stretch before it, never for a ride down or a hand link', () => {
+  it('tells the lift ahead (#323, #490): the time before its ride starts and its way, on the land stretch before it, never for a hand link', () => {
     const g = heroGame(5);
     const grid = CONTENT.walkGrids!['zone:40'];
     const cell = (p: [number, number]): number => Math.floor((grid.x0 - p[0]) / WALK_CELL) * grid.cols + Math.floor((grid.y0 - p[1]) / WALK_CELL);
@@ -314,15 +314,16 @@ describe('the hero on a path', () => {
       z.t = 0;
       const at0 = heroRideAhead(g)!;
       expect(at0.ms).toBe(8000);
+      expect(at0.down).toBe(false);
       expect(at0.lead).toBeGreaterThan(8000);
       z.t = 2000;
       expect(heroRideAhead(g)!.lead).toBeCloseTo(at0.lead - 2000, 0);
-      // On the ride itself there is no lead any more; a hand-made link or a ride down has none.
+      // On the ride itself there is no lead any more; a ride down has its own, a hand-made link none.
       z.t = at0.lead + 100;
       expect(heroRideAhead(g)).toBeNull();
       z.t = 0;
       grid.links[links] = { a: cell(b), b: cell(c), ms: 8000, kind: 'lift' };
-      expect(heroRideAhead(g)).toBeNull();
+      expect(heroRideAhead(g)).toMatchObject({ ms: 8000, down: true });
       grid.links[links] = { a: cell(c), b: cell(b), ms: 8000, kind: 'hand' };
       expect(heroRideAhead(g)).toBeNull();
     } finally {

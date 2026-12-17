@@ -286,10 +286,10 @@ export function heroRide(g: Game): { p: number; ms: number; down: boolean } | nu
 }
 
 /**
- * The lift the hero walks to now, for the scene (read-only): on a stretch of land whose next is a lift's ride going up, `lead` is the time left before the ride starts and `ms` the ride's
- * duration, so that the landing's ramp comes up the road to meet the group. Null elsewhere (a ride going down starts at the top, which the scene does not draw).
+ * The lift the hero walks to now, for the scene (read-only): on a stretch of land whose next is a lift's ride, `lead` is the time left before the ride starts, `ms` the ride's
+ * duration and `down` its way, so that the stop it starts from (the landing's ramp, the top's walkway: #490) comes up the road to meet the group. Null elsewhere.
  */
-export function heroRideAhead(g: Game): { lead: number; ms: number } | null {
+export function heroRideAhead(g: Game): { lead: number; ms: number; down: boolean } | null {
   const z = g.zone;
   const leg = z.leg;
   if (heroSeg(g) !== 'land' || !leg?.route) return null;
@@ -300,8 +300,8 @@ export function heroRideAhead(g: Game): { lead: number; ms: number } | null {
   const next = leg.route.segs[cut.seg + 1];
   if (next?.kind !== 'ride') return null;
   const ride = rideOf(grid, leg.route.pts[cut.seg + 1], leg.route.pts[cut.seg + 2]);
-  if (!ride?.lift || ride.down) return null;
-  return { lead: (1 - cut.f) * segMs(leg.route.segs[cut.seg], k), ms: next.ms };
+  if (!ride?.lift) return null;
+  return { lead: (1 - cut.f) * segMs(leg.route.segs[cut.seg], k), ms: next.ms, down: ride.down };
 }
 
 const WATER_REACH_YD = 400;

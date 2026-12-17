@@ -26,7 +26,7 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
-import { bodyRows, carCentre, deckRise, deckWidth, doorwayDx, drawDoorway, drawLanding, drawPier, drawRail, drawShip, drawShipRail, drawTower, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
+import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { crossingRise, DOOR_LEAD_PX, gateWalk } from './dock-tower.ts';
 import { FAR_PIER_PX, PIER_PAST_PX, PIER_PX } from './dock-pier.ts';
 import { WaterFx, type WaterSpot } from './water-fx.ts';
@@ -687,7 +687,15 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
   // (None in the water nor near its edge, on the near ground's shores, which go by with it: a piece is there or not for as long as it is in sight.)
-  const nearShores = shoresAt(shores, heroAt, BANDS[2][2]);
+  // The lift (render/lift-ride.ts, road-water.ts): its stop on the road, the car's middle where the group's will be when the ride starts, with it on the ride, left behind after.
+  const L = w.lift;
+  const lifting = L.ride && z.phase === 'wait';
+  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
+  const liftSpread = party.length ? Math.max(...party.map((p) => Math.abs(p.home - liftCx))) : 0;
+  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
+  // (No ground, so no grass, under the top's walkway: the drop's span on the near band.)
+  const topShown = L.ride ? L.cover > 0 : L.stop === 'top';
+  const nearShores = [...shoresAt(shores, heroAt, BANDS[2][2]), ...(topShown && party.length ? shoresAt([topDrop(car, L.down)], heroAt, BANDS[2][2]) : [])];
   const dry = (l: number, r: number) => !nearShores.some(([a, b]) => r > a - NEAR_SHORE_PX && l < b + NEAR_SHORE_PX);
   for (const d of mixedNear(mix, w.x)) if (dry(d.left, d.right)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
@@ -702,12 +710,15 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   // The water or the lift under the group (render/road-water.ts): the swim row low in the band of water, the car's floor under the feet.
   const wet = w.swim > 0.02;
   const rampPx = Math.max(8, ROAD_SPEED * waitK(game) * SWIM_EASE_MS);
-  // The lift's landing and car (render/lift-ride.ts, road-water.ts): the group walks its ramp onto the car and the deck is a floor over the ground; once the ride is over the landing is left behind on the road.
-  const L = w.lift;
-  const lifting = L.ride && z.phase === 'wait';
-  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
-  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
-  if (L.k > 0.01 && party.length) list.push({ feet: -1000, draw: () => drawLanding(g, car, L.down, L.dy, L.k) });
+  // The lift's stops (the landing, the top's walkway over the drop, one dissolved into the other on the ride while the car is out of sight) and the car at its stop's floor,
+  // moving out of the scene and in on the ride; the group walks the ramp or the walkway on the road and stands in the car on the ride.
+  const carAt = L.stop;
+  const carRow = carAt ? carFloor(carAt) + carDy(L) : 0;
+  const carSeen = !!carAt && L.alpha > 0 && party.length > 0;
+  if ((L.ride || carAt) && party.length) list.push({ feet: -1000, draw: () => drawLiftStops(g, mix.zone, now, road, car, L, heroAt) });
+  if (carSeen) list.push({ feet: -999, draw: () => drawCar(g, car, carRow) });
+  // The near half of the landing and the car's near posts go over the group (the feet of its lowest, below).
+  let liftFeet = -Infinity;
   // The dock and the crossing (#307): the transport's picture. A zeppelin comes nose first from the left and hovers in by its tower's platform, its deck level with it, its
   // gondola's near side over the legs of the group on it (`rail`). A ship (#489) comes in from the horizon and lies alongside the pier, behind it, its bulwark over the legs of
   // the group on board.
@@ -805,10 +816,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const gate = steps?.gate && towerD !== null && !act ? gateWalk(spot?.x ?? p.home, towerX + doorwayDx(towerD, steps.gate.at), steps.gate, k) : null;
     if (gate?.open) open[steps!.gate!.at] = true;
     if (gate && !gate.shown) return;
-    // On a lift's landing the group walks the ramp and stands on the car's floor, which slides up or down with the ride (render/road-water.ts).
-    const ridden = lifting && L.on && !act;
-    const x = Math.round(gate ? gate.x : act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k));
-    const feet = Math.round(spot?.feet ?? p.feet) + (ridden ? L.dy - landingRise(x, car, L.down) : 0) - dockRise;
+    // Near the lift's car the group bunches up into it (it is narrower than their slots); on the ride everyone stands on its floor and goes with it, on the landing's ramp
+    // and deck they climb (render/road-water.ts).
+    const ridden = lifting && !act;
+    const x1 = Math.round(gate ? gate.x : act ? act.x : (spot?.x ?? p.home) - walked * WALK + drift(k));
+    const x = act || !carAt ? x1 : Math.round(liftCx + (x1 - liftCx) * carSqueeze(Math.abs(car - liftCx), liftSpread));
+    const feet = Math.round(spot?.feet ?? p.feet) + (ridden && carAt ? carRow - CAR_GROUND : !act && carAt === 'landing' ? -landingRise(x, car, L.down) : 0) - dockRise;
+    if (!act) liftFeet = Math.max(liftFeet, feet);
     // The level-up follows the hero; the hearthstone glows while it is cast.
     if (m.me) v.fx.levelUp(v.ding, x, feet);
     // A stance the hero took on the road pops its icon over them as the shift lands (the posture event: ui/app.ts).
@@ -865,7 +879,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     const swimming = wetAt(x, lake, rampPx) > 0.5 && pose === 'walk' && !act && !lying && !m.pet && p.spec.sheet?.kind === 'hero' && !formOf(game, m);
     if (swimming) [pose, fr] = ['swim', clockAt(p.spec, 'swim', now, 260, k)];
     // On a lift's car a rider stays on its mount, standing (the car's floor carries them: render/road-water.ts).
-    const carried = lifting && !L.moving && !onRoad && pose === 'idle' && !act && !rest;
+    const carried = lifting && !onRoad && pose === 'idle' && !act && !rest;
     // (Through a doorway on foot.)
     const walkingOn = !m.pet && !act && !gate && ((pose === 'walk' && !wet) || carried);
     const road = walkingOn && !m.me ? roadShapeOf(game, { cls: m.cls, race: m.race, level: m.level ?? game.player.level }) : null;
@@ -910,7 +924,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       feet,
       draw: () => {
         if (form && !foeBox(form)) return;
-        // The lift takes the group out of the scene and brings it back by a fade (render/lift-ride.ts; its shadow only while it is there).
+        // Out of sight while the lift's car is (render/lift-ride.ts): no body, no shadow.
         const faded = fadeA < 1;
         if (fadeA <= 0) return;
         if (!swimSprite && !(faded && fadeA < 0.5)) shadow(g, x, feet, form ? foeShadow(form) : ride ? Math.min(40, Math.max(16, Math.round(ride.c.width * 0.7))) : 12);
@@ -1062,6 +1076,13 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
         },
       });
     });
+  }
+  if (carSeen && liftFeet > -Infinity) {
+    const landingSeen = L.ride ? L.cover <= 0 : carAt === 'landing';
+    list.push({ feet: liftFeet + 0.5, draw: () => {
+      if (landingSeen) drawLanding(g, car, L.down, true);
+      drawCar(g, car, carRow, true);
+    } });
   }
   v.totems.step(game.time, w.x);
   for (const p of v.totems.list) {
