@@ -750,7 +750,8 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
       };
     } else if (pier) {
       list.push({ feet: -1001, draw: drawThePier });
-      list.push({ feet: Math.max(...party.map((p) => p.feet)) + 0.5, draw: () => drawPier(g, pier[0], pier[1], GZ + 14, true) });
+      const front = Math.max(...party.map((p) => p.feet));
+      list.push({ feet: front + 0.5, draw: () => drawPier(g, pier[0], pier[1], GZ + 14, front) });
     }
   }
   if (w.dock.kind === 'zeppelin' && (dockView || w.dock.deck > 0.01 || towerD !== null) && party.length) {

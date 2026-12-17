@@ -11,6 +11,7 @@ Closes #488
 - Three pixelfx effects (`fx/water/shore-surf`, `hull-wake`, `post-lap`, authored in the pixelfx library and synced) are played by `src/render/water-fx.ts`: surf at the shore, a wake along the hull, rings at the posts. They hide the land/water and water/hull seams.
 - `shipScale`, `dockSurface`, `TRANSPORT_SCALE`, `WalkView.dock.sea` and `sailFrom` are gone. `scene.ts` `shrunk` is exported and generic (the far ship is the client's picture averaged down).
 - The workshop's Crossings tab jumps to each of the ship's steps.
+- The pier's near half covers the group only below its front feet line, its bollards whole: cut at the deck's middle, it hid the legs of a hero on the road's front line (the owner: « the character is IN the deck and not ON it »).
 
 ## Decisions
 

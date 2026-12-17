@@ -4,7 +4,7 @@ import type { LiftView } from './lift-ride.ts';
 import { shipPath } from './dock-pier.ts';
 import { canvas, type Ctx2D } from './pixel.ts';
 import { shrunk } from './scene.ts';
-import { GZ, W } from './stage.ts';
+import { GZ, H, W } from './stage.ts';
 
 /*
  * The road's two odd stretches (issue #301): the hero swimming and the hero riding a lift (the sim's path stretches `water` and `ride`: sim/zone/path.ts).
@@ -217,28 +217,55 @@ export const pierWaterY = (feet: number): number => feet - transportInfo(transpo
 
 /**
  * The pier's near half (`kinds['pier:near']`, the same model cut through its middle, in the same frame): the whole pier's own pixels where the near half has its own
- * (its outline included, one pixel round it), so that it lies exactly over the whole one. Drawn again over who walks on the pier: its near posts and its near edge in front
- * of their feet, its far posts behind them.
+ * (its outline included, one pixel round it), so that it lies exactly over the whole one; and the columns of its posts that rise over the deck (its bollards), each a
+ * pixel wider. Drawn again over who walks on the pier: its bollards and its near edge in front of them, its far posts behind them.
  */
-let nearPier: HTMLCanvasElement | null = null;
-function pierNear(): HTMLCanvasElement {
+let nearPier: { img: HTMLCanvasElement; posts: Array<[number, number]> } | null = null;
+function pierNear(): { img: HTMLCanvasElement; posts: Array<[number, number]> } {
   if (nearPier) return nearPier;
   const i = transportInfo(transportDisplay('pier'));
   const [c, x] = canvas(i.w, i.h);
   x.drawImage(transportSheet(transportDisplay('pier')), 0, 0);
   x.globalCompositeOperation = 'destination-in';
   x.drawImage(transportSheet(transportDisplay('pier:near')), 0, 0);
-  return (nearPier = c);
+  // (A bollard: a column with pixels over the deck's planks, which start a few rows over its middle.)
+  const over = Math.max(1, i.marks.deck[2] - 4);
+  const px = x.getImageData(0, 0, i.w, over).data;
+  const posts: Array<[number, number]> = [];
+  for (let col = 0; col < i.w; col++) {
+    let on = false;
+    for (let row = 0; row < over && !on; row++) on = px[(row * i.w + col) * 4 + 3] > 0;
+    if (!on) continue;
+    const last = posts[posts.length - 1];
+    if (last && last[1] >= col - 1) last[1] = col + 2;
+    else posts.push([col - 1, col + 2]);
+  }
+  return (nearPier = { img: c, posts });
 }
 
-/** The pier from `a` to `b` (scene x), its deck's middle on the feet line `feet`: the client's dock section laid post on post, down to the water; `near`, only its near half. */
-export function drawPier(g: Ctx2D, a: number, b: number, feet: number, near = false): void {
+/**
+ * The pier from `a` to `b` (scene x), its deck's middle on the feet line `feet`: the client's dock section laid post on post, down to the water. `front`: only its near
+ * half, over the group whose front feet line it is: its deck below that line (the group stands on the planks, the owner: « the character is IN the deck and not ON it »,
+ * the near half cut at the deck's middle covered the legs of who stands in front of it) and its bollards whole.
+ */
+export function drawPier(g: Ctx2D, a: number, b: number, feet: number, front?: number): void {
   const d = transportDisplay('pier');
   const i = transportInfo(d);
-  const img = near ? pierNear() : transportSheet(d);
+  const near = front === undefined ? null : pierNear();
+  const img = near ? near.img : transportSheet(d);
   const step = i.marks.post ?? i.w;
   const top = Math.round(feet - i.marks.deck[2]);
-  for (let x = a; x < b; x += step) if (x + i.w >= 0 && x <= W) g.drawImage(img, 0, 0, i.w, PIER_WATER, Math.round(x), top, i.w, PIER_WATER);
+  const xs: number[] = [];
+  for (let x = a; x < b; x += step) if (x + i.w >= 0 && x <= W) xs.push(Math.round(x));
+  if (near) {
+    g.save();
+    g.beginPath();
+    g.rect(0, Math.round(front!), W, H);
+    for (const x of xs) for (const [c0, c1] of near.posts) g.rect(x + c0, top, c1 - c0, PIER_WATER);
+    g.clip();
+  }
+  for (const x of xs) g.drawImage(img, 0, 0, i.w, PIER_WATER, x, top, i.w, PIER_WATER);
+  if (near) g.restore();
 }
 
 /** The deck's `deck` mark in a sheet: its left end and right end (sheet px). */
