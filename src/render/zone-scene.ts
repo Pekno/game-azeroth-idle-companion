@@ -26,7 +26,7 @@ import { enemyPets } from '../sim/combat-party.ts';
 import type { PvpEnemy } from '../sim/pvp.ts';
 import { fallenMs, ghostRoadMs, HEARTH_JUMP, heroGhost, takesOff, glidesIn, legOf, rezBody, routeNow, rezzer, type PackLook, type ZoneFight, type ZoneState } from '../sim/zone.ts';
 import { sceneSpans, wetAt } from './road-shore.ts';
-import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
+import { bodyRows, CAR_GROUND, carCentre, carDy, carFloor, carSqueeze, deckRise, deckWidth, doorwayDx, drawCar, drawDoorway, drawLanding, drawLiftStops, drawPier, drawRail, drawShip, drawShipRail, drawTower, liftCover, pierPosts, pierWaterY, shipHull, shipWaterY, drawTransport, hoverPx, landingRise, topDrop, transportW, SURFACE, swimFeet, towerOf, towerRise } from './road-water.ts';
 import { crossingRise, DOOR_LEAD_PX, gateWalk } from './dock-tower.ts';
 import { FAR_PIER_PX, PIER_PAST_PX, PIER_PX } from './dock-pier.ts';
 import { WaterFx, type WaterSpot } from './water-fx.ts';
@@ -44,7 +44,7 @@ import { aheadFoeSpec, aheadMob, zoneFoeSpec } from './foe-looks.ts';
 import { corpseAlpha, CORPSE_MS, drawFoe, foeBox, foeDeadFrame, foeDress, foeHeight, foeIdleFrame, foePose, foeKey, foeSprite, type FoeSpec, type MonsterPose } from './monsters.ts';
 import { goodbye, resetMoves, slotFrame, stepMoves, type PartyMoves } from './party-moves.ts';
 import { canvas, dither, H, heroArrow, W, type Ctx2D } from './pixel.ts';
-import { drawNear, drawScene, drawSceneWater, GZ, nearDrawables } from './scene.ts';
+import { ditherOver, drawNear, drawScene, drawSceneDrop, drawSceneWater, GZ, nearDrawables } from './scene.ts';
 import { drawWater, intoWater, SHORE_PX, shoresAt, type Shore } from './water.ts';
 import type { LiquidKind } from '../assets/types.ts';
 import { drawMixed, mixedNear, sceneZoneOf, stepSceneZone, underHero, type SceneZoneView } from './scene-zone.ts';
@@ -638,6 +638,17 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const camY = Math.round(Math.max(0, alt - hoverPx()) * (steps ? steps.up : zep?.phase === 'sailing' ? 1 : 0));
   const top = steps ? steps.top : zep?.phase === 'sailing';
   const grounded = (f: () => void) => (camY ? () => { g.save(); g.translate(0, camY); f(); g.restore(); } : f);
+  // The lift (render/lift-ride.ts, road-water.ts): its stop on the road, the car's middle where the group's will be when the ride starts, with it on the ride, left behind after.
+  const L = w.lift;
+  const lifting = L.ride && z.phase === 'wait';
+  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
+  const liftSpread = party.length ? Math.max(...party.map((p) => Math.abs(p.home - liftCx))) : 0;
+  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
+  // (No ground, so no grass, under the top's walkway: the drop's span on the near band.)
+  const topShown = L.ride ? L.cover > 0 : L.stop === 'top';
+  // The drop past the top's cliff (render/scene.ts `drawSceneDrop`): part of each zone's scene, so that a zone border dithers it as it does the rest.
+  const drop = topShown && party.length ? topDrop(car, L.down) : null;
+  const dropCover = liftCover(L);
   // The zone under the hero's place (render/scene-zone.ts), the next one dithered in over it at a border.
   const { under, place } = underHero(game);
   const mix = stepSceneZone(v.scene, under, place, game.zoneDef().id, road, now);
@@ -650,6 +661,11 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
     c.translate(0, camY);
     if (shores.length) drawSceneWater(c, zone, now, road, shores, liquid, v.fx.time, heroAt, w.held.x);
     else drawScene(c, zone, now, road, undefined, v.fx.time);
+    if (drop) {
+      const paint = (d: Ctx2D) => drawSceneDrop(d, zone, now, road, [drop]);
+      if (dropCover >= 1) paint(c);
+      else ditherOver(c, () => 0, () => dropCover, paint);
+    }
     c.restore();
   });
   // Who left or joined since the last frame (a wipe's frames keep everyone in their slot: a quitter leaves after it).
@@ -687,15 +703,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const list: Array<{ feet: number; draw: () => void }> = [];
   // The near ground's grass first: among the bodies by its feet, behind one on a tie (the sort is stable).
   // (None in the water nor near its edge, on the near ground's shores, which go by with it: a piece is there or not for as long as it is in sight.)
-  // The lift (render/lift-ride.ts, road-water.ts): its stop on the road, the car's middle where the group's will be when the ride starts, with it on the ride, left behind after.
-  const L = w.lift;
-  const lifting = L.ride && z.phase === 'wait';
-  const liftCx = party.length ? Math.round(party.reduce((s, p) => s + p.home, 0) / party.length) : 0;
-  const liftSpread = party.length ? Math.max(...party.map((p) => Math.abs(p.home - liftCx))) : 0;
-  const car = Math.round(carCentre(liftCx, L, w.x - L.x0));
-  // (No ground, so no grass, under the top's walkway: the drop's span on the near band.)
-  const topShown = L.ride ? L.cover > 0 : L.stop === 'top';
-  const nearShores = [...shoresAt(shores, heroAt, BANDS[2][2]), ...(topShown && party.length ? [topDrop(car, L.down)] : [])];
+  const nearShores = [...shoresAt(shores, heroAt, BANDS[2][2]), ...(drop ? [drop] : [])];
   const dry = (l: number, r: number) => !nearShores.some(([a, b]) => r > a - NEAR_SHORE_PX && l < b + NEAR_SHORE_PX);
   for (const d of mixedNear(mix, w.x)) if (dry(d.left, d.right)) list.push({ feet: d.feet, draw: grounded(() => d.draw(g)) });
   if (escorting(game)) {
@@ -715,7 +723,7 @@ export function drawZone(g: Ctx2D, game: Game, now: number, v: ZoneView): void {
   const carAt = L.stop;
   const carRow = carAt ? carFloor(carAt) + carDy(L) : 0;
   const carSeen = !!carAt && L.alpha > 0 && party.length > 0;
-  if ((L.ride || carAt) && party.length) list.push({ feet: -1000, draw: () => drawLiftStops(g, mix.zone, now, road, car, L) });
+  if ((L.ride || carAt) && party.length) list.push({ feet: -1000, draw: () => drawLiftStops(g, car, L) });
   if (carSeen) list.push({ feet: -999, draw: () => drawCar(g, car, carRow) });
   // The near half of the landing and the car's near posts go over the group (the feet of its lowest, below).
   let liftFeet = -Infinity;

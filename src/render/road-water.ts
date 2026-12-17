@@ -3,7 +3,7 @@ import type { Sprite } from './actor.ts';
 import type { LiftStop, LiftView } from './lift-ride.ts';
 import { shipPath } from './dock-pier.ts';
 import { canvas, type Ctx2D } from './pixel.ts';
-import { ditherOver, drawSceneDrop, shrunk } from './scene.ts';
+import { ditherOver, shrunk } from './scene.ts';
 import { GZ, H, W } from './stage.ts';
 import type { Shore } from './water.ts';
 
@@ -170,16 +170,13 @@ export function topDrop(x: number, down: boolean): Shore {
 }
 
 /**
- * The lift's stops on the road, the car's middle at `x`: the landing, or the top's walkway out over the drop (render/scene.ts `drawSceneDrop`: no ground under it); on a
- * ride, one dissolved into the other (`cover`, dithered) while the car is out of sight. Drawn before the bodies.
+ * The lift's stops on the road, the car's middle at `x`: the landing, or the top's walkway (out over the drop the scene paints, render/zone-scene.ts `drawSceneDrop`); on a
+ * ride, one dissolved into the other (`cover`, dithered, the drop with it) while the car is out of sight. Drawn before the bodies.
  */
-export function drawLiftStops(g: Ctx2D, zone: string, now: number, road: number, x: number, L: LiftView): void {
-  const cover = L.ride ? L.cover : L.stop === 'top' ? 1 : 0;
+export function drawLiftStops(g: Ctx2D, x: number, L: LiftView): void {
+  const cover = liftCover(L);
   const landing = (c: Ctx2D) => drawLanding(c, x, L.down);
-  const top = (c: Ctx2D) => {
-    drawSceneDrop(c, zone, now, road, [topDrop(x, L.down)]);
-    drawWalkway(c, x, L.down);
-  };
+  const top = (c: Ctx2D) => drawWalkway(c, x, L.down);
   if (cover <= 0) landing(g);
   else if (cover >= 1) top(g);
   else {
@@ -187,6 +184,9 @@ export function drawLiftStops(g: Ctx2D, zone: string, now: number, road: number,
     ditherOver(g, () => cover, () => 2, landing);
   }
 }
+
+/** How much of the top's walkway (and the drop under it) is shown: on a ride the dissolve's, else whole at the top and none at the landing. */
+export const liftCover = (L: LiftView): number => (L.ride ? L.cover : L.stop === 'top' ? 1 : 0);
 
 /** Where the group stands on a deck: the road's feet line (the lift's `CAR_GROUND`), so that boarding moves nobody over the ground. */
 export const DECK_FEET = CAR_GROUND;

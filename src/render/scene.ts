@@ -905,18 +905,26 @@ function drawCoast(g: Ctx2D, zoneId: string, road: number, out: (x: number) => n
     }
 }
 
-let ditherLayer: [HTMLCanvasElement, Ctx2D] | null = null;
+/** A layer per nesting (a dithered piece inside a dithered scene: the lift's drop in its swap). */
+const ditherLayers: Array<[HTMLCanvasElement, Ctx2D]> = [];
+let ditherDepth = 0;
 
 /**
  * `paint` on a layer of its own, kept on the dither's cells whose threshold is within [lo(x), hi(x)) (whole columns where that is all of them), then laid over `g`
  * (its translation kept: a camera that rose).
  */
 export function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) => number, paint: (c: Ctx2D) => void): void {
-  if (!ditherLayer || ditherLayer[0].width !== W || ditherLayer[0].height !== H) ditherLayer = canvas(W, H);
-  const [lc, l] = ditherLayer;
+  const d = ditherDepth;
+  if (!ditherLayers[d] || ditherLayers[d][0].width !== W || ditherLayers[d][0].height !== H) ditherLayers[d] = canvas(W, H);
+  const [lc, l] = ditherLayers[d];
   l.setTransform(1, 0, 0, 1, 0, 0);
   l.clearRect(0, 0, W, H);
-  paint(l);
+  ditherDepth++;
+  try {
+    paint(l);
+  } finally {
+    ditherDepth--;
+  }
   l.globalCompositeOperation = 'destination-in';
   l.beginPath();
   for (let i = 0; i * DITHER_CELL < W; i++) {
@@ -974,21 +982,34 @@ const BELOW_ROWS: ReadonlyArray<readonly [number, number, number, number]> = [
 const BELOW_K = 0.33;
 const BELOW_HAZE: readonly [number, number] = [0.85, 0.35];
 
+/** Over how many px a prop whose foot has gone past a cliff's edge fades out (dithered, the piece whole). */
+const PROP_FADE_PX = 12;
+
+/** How far scene x is past a cliff's edge, into the drop's spans (0 or less: on the cliff's side). */
+const pastEdge = (x: number, spans: readonly Shore[]): number => Math.max(-Infinity, ...spans.map(([a, b]) => Math.min(x - a, b - x)));
+
 /**
  * The drop past a cliff's edge (a lift's top, #490, the owner: « there shouldn't be any land beneath it », then « we need to do something to fill the gap and act as proper
- * "below" »): in the spans (scene x, one edge from the verge down, tied to the walkway's end, not leaned by band: a cliff, not a shore) the near ground and its verge are
- * gone; the scene's backdrop is drawn whole over them (its sky, far land and props, as drawScene draws them: nothing is cut at the edge), and under the horizon the zone's own land far below, its ground hazed toward the far layer's colour and its trees small.
+ * "below" », « you're cutting the tree and background in half », « now we have floating trees »), painted over the scene of one zone (a zone border's mix dithers it as it
+ * does the scene). The spans are scene x, one edge from the verge down tied to the walkway's end (not leaned by band: a cliff, not a shore). The backdrop is painted again
+ * over the whole width, its props piece by piece: one standing on the cliff's side whole, even where it leans over the drop; one whose foot is past the edge has nothing to
+ * stand on and fades out, dithered, the piece whole. Past the edge the near ground and its verge are gone, and under the horizon is the zone's own land far below, its
+ * ground hazed toward the far layer's colour and its trees small.
  */
 export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: number, spans: readonly Shore[]): void {
   const L = sceneLayers(zoneId, zoneId);
   const sc = sceneOf(zoneId);
+  const cols = (s: Shore): [number, number] => [Math.max(-2, Math.floor(s[0])), Math.min(W + 2, Math.ceil(s[1]))];
+  const inSpans = (y0: number, y1: number): void => {
+    for (const s of spans) {
+      const [a, b] = cols(s);
+      if (b > a) g.rect(a, y0, b - a, y1 - y0);
+    }
+  };
   g.save();
   g.beginPath();
-  for (const s of spans) {
-    const a = Math.max(-2, Math.floor(s[0]));
-    const b = Math.min(W + 2, Math.ceil(s[1]));
-    if (b > a) g.rect(a, GZ - VERGE_UP, b - a, H - GZ + VERGE_UP);
-  }
+  g.rect(0, 0, W, GZ);
+  inSpans(GZ, H);
   g.clip();
   g.drawImage(L.sky, 0, 0);
   g.globalAlpha = CLOUD_ALPHA;
@@ -996,7 +1017,36 @@ export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: numbe
   g.globalAlpha = 1;
   drawBirds(g, sc, now, road);
   strip(g, L.far, road * K.far, 0, 0, GZ);
-  strip(g, L.props, road * K.props, 0, 0, GZ);
+  const coast = coastOf(zoneId);
+  const x0 = layerOffset(road * K.props, 1, LW);
+  for (const pc of coast.pieces)
+    for (const sx of [pc.x - x0, pc.x - x0 + LW, pc.x - x0 - LW]) {
+      const a = coastArt(coast, zoneId, pc.v, 1, FLORA_HAZE);
+      if (sx + a.v.w < 0 || sx - a.v.w > W) continue;
+      const d = pastEdge(sx, spans);
+      if (d >= PROP_FADE_PX) continue;
+      const put = (c: Ctx2D): void => blit(c, a.img, a.v, Math.round(sx), pc.feet - a.v.ground, pc.mirror);
+      if (d <= 0) put(g);
+      else ditherOver(g, () => 0, () => 1 - d / PROP_FADE_PX, put);
+    }
+  // The verge's grass on the cliff's side, as the scene has it.
+  g.save();
+  g.beginPath();
+  const edges = spans.map(cols).sort((p, q) => p[0] - q[0]);
+  let from = -2;
+  for (const [a, b] of edges) {
+    if (a > from) g.rect(from, GZ - VERGE_UP, a - from, VERGE_UP);
+    from = Math.max(from, b);
+  }
+  if (from < W + 2) g.rect(from, GZ - VERGE_UP, W + 2 - from, VERGE_UP);
+  g.clip();
+  strip(g, L.verge, road * BANDS[0][2], 0, GZ - VERGE_UP, VERGE_UP);
+  g.restore();
+  // The land far below, in the drop alone.
+  g.save();
+  g.beginPath();
+  inSpans(GZ - VERGE_UP, H);
+  g.clip();
   strip(g, L.ground, road * BELOW_K, 0, GZ, H - GZ);
   g.fillStyle = sc.far;
   for (let y = GZ; y < H; y += 2) {
@@ -1004,16 +1054,16 @@ export function drawSceneDrop(g: Ctx2D, zoneId: string, now: number, road: numbe
     g.fillRect(0, y, W, 2);
   }
   g.globalAlpha = 1;
-  const coast = coastOf(zoneId);
   BELOW_ROWS.forEach(([feet, k, scale, haze], i) => {
-    const x0 = (layerOffset(road * k, 1, LW) + (i * LW) / 2) % LW;
+    const o = (layerOffset(road * k, 1, LW) + (i * LW) / 2) % LW;
     for (const pc of coast.pieces)
-      for (const sx of [pc.x - x0, pc.x - x0 + LW]) {
+      for (const sx of [pc.x - o, pc.x - o + LW]) {
         const a = coastArt(coast, zoneId, pc.v, scale, haze);
         if (sx + a.v.w < 0 || sx - a.v.w > W) continue;
         blit(g, a.img, a.v, Math.round(sx), feet - a.v.ground, pc.mirror);
       }
   });
+  g.restore();
   drawDecor(g, sc, now, road);
   g.restore();
 }
