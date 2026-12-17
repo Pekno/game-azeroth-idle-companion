@@ -33,9 +33,8 @@ const MAX_DT = 0.1;
 /** One layer of the water's loops (the scene has two: under a pier, and over its posts). */
 export class WaterFx {
   private readonly lives = new Map<string, FxInstance>();
-  private frame: FxFrame = createFrame(W, H);
-  private image = new ImageData(W, H);
-  private over = canvas(W, H);
+  /** The layer's buffers, made at the first draw (the scene is built where there is no canvas: the unit tests). */
+  private buf: { frame: FxFrame; image: ImageData; over: ReturnType<typeof canvas> } | null = null;
   private last = -1;
 
   /** Plays `spots` over the scene at `now` (ms, the effects' clock: render/fx-director.ts `time`, already at the game's pace). */
@@ -45,8 +44,9 @@ export class WaterFx {
     const keep = new Set(spots.map((s) => s.key));
     for (const k of [...this.lives.keys()]) if (!keep.has(k)) this.lives.delete(k);
     if (!spots.length) return;
-    if (this.frame.w !== W) [this.frame, this.image, this.over] = [createFrame(W, H), new ImageData(W, H), canvas(W, H)];
-    clearFrame(this.frame);
+    if (!this.buf || this.buf.frame.w !== W) this.buf = { frame: createFrame(W, H), image: new ImageData(W, H), over: canvas(W, H) };
+    const { frame, image, over } = this.buf;
+    clearFrame(frame);
     const play: FxInstance[] = [];
     for (const s of spots) {
       let fx = this.lives.get(s.key);
@@ -59,12 +59,12 @@ export class WaterFx {
       Object.assign(fx.options, s.options, { x: Math.round(s.x), y: Math.round(s.y) });
       play.push(fx);
     }
-    for (const fx of play) fx.draw(this.frame, 'back');
-    for (const fx of play) fx.draw(this.frame, 'front');
-    this.image.data.fill(0);
-    composite(this.frame, this.image.data, null);
-    const [c, b] = this.over;
-    b.putImageData(this.image, 0, 0);
+    for (const fx of play) fx.draw(frame, 'back');
+    for (const fx of play) fx.draw(frame, 'front');
+    image.data.fill(0);
+    composite(frame, image.data, null);
+    const [c, b] = over;
+    b.putImageData(image, 0, 0);
     g.drawImage(c, 0, 0);
   }
 }

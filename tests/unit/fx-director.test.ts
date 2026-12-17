@@ -322,9 +322,9 @@ describe('the vendored pixelfx', () => {
       if (f.split('/').pop()!.startsWith('_') && f !== 'fx/classic/_lib.js') continue;
       expect(types, f).toContain(`'*/pixelfx/${f}'`);
     }
-    // Every effect file is imported by something the game ships (the director, or an effect that is: Power Word: Shield is Mana Shield's
+    // Every effect file is imported by something the game ships (the director, the road's water, or an effect that is: Power Word: Shield is Mana Shield's
     // bubble, Prayer of Healing's hit wears Holy Light's ramp), none is dead weight.
-    const director = readFileSync('src/render/fx-director.ts', 'utf8') + readFileSync('src/render/glue-ambient.ts', 'utf8');
+    const director = readFileSync('src/render/fx-director.ts', 'utf8') + readFileSync('src/render/glue-ambient.ts', 'utf8') + readFileSync('src/render/water-fx.ts', 'utf8');
     // (An effect another vendored effect draws whole, as Chain Heal's hop draws the paladin's gold star flash, counts as imported.)
     const used = (f: string): boolean => director.includes(`pixelfx/${f}`) || EFFECTS.some((g) => g !== f && readFileSync(`${dir}/${g}`, 'utf8').includes(`"./${f.split('/').pop()}"`));
     for (const f of EFFECTS) if (!f.split('/').pop()!.startsWith('_')) expect(used(f), f).toBe(true);
