@@ -159,14 +159,16 @@ export function drawMixed(g: Ctx2D, mix: SceneMix, paint: (c: Ctx2D, zone: strin
   l.fillStyle = '#000';
   l.beginPath();
   // Whole columns where the new zone is all, the dither's cells where it is mixed, nothing where the old one is all.
+  let kept = false;
   for (let i = 0; i * CELL < W; i++) {
     const k = mix.share(i * CELL + CELL / 2);
-    if (k >= 1) l.rect(i * CELL, 0, CELL, H);
-    else if (k > 0) for (let j = 0; j * CELL < H; j++) if (bayerAt(i, j) < k) l.rect(i * CELL, j * CELL, CELL, CELL);
+    if (k >= 1) l.rect(i * CELL, 0, CELL, H), (kept = true);
+    else if (k > 0) for (let j = 0; j * CELL < H; j++) if (bayerAt(i, j) < k) l.rect(i * CELL, j * CELL, CELL, CELL), (kept = true);
   }
   l.fill();
   l.restore();
-  g.drawImage(lc, 0, 0);
+  // (No cell of the new zone, the border still off the scene: an empty path's fill masks nothing, and the new zone showed whole for a few frames.)
+  if (kept) g.drawImage(lc, 0, 0);
 }
 
 /** Whether a near piece (its anchor at scene x) is of the new zone: the dither's choice at its column, the piece's own hash for the row. */

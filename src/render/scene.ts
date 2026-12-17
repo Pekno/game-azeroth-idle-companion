@@ -919,15 +919,20 @@ export function ditherOver(g: Ctx2D, lo: (x: number) => number, hi: (x: number) 
   paint(l);
   l.globalCompositeOperation = 'destination-in';
   l.beginPath();
+  let kept = false;
   for (let i = 0; i * DITHER_CELL < W; i++) {
     const x = i * DITHER_CELL + DITHER_CELL / 2;
     const [a, b] = [lo(x), hi(x)];
-    if (a <= 0 && b > 1) l.rect(i * DITHER_CELL, 0, DITHER_CELL, H);
+    if (a <= 0 && b > 1) l.rect(i * DITHER_CELL, 0, DITHER_CELL, H), (kept = true);
     else if (b > a) for (let j = 0; j * DITHER_CELL < H; j++) {
       const t = bayerAt(i, j);
-      if (t >= a && t < b) l.rect(i * DITHER_CELL, j * DITHER_CELL, DITHER_CELL, DITHER_CELL);
+      if (t >= a && t < b) l.rect(i * DITHER_CELL, j * DITHER_CELL, DITHER_CELL, DITHER_CELL), (kept = true);
     }
   }
+  l.globalCompositeOperation = 'source-over';
+  // No cell kept: nothing to lay (an empty path's fill masks nothing, and the whole layer showed for a frame).
+  if (!kept) return;
+  l.globalCompositeOperation = 'destination-in';
   l.fillStyle = '#000';
   l.fill();
   l.globalCompositeOperation = 'source-over';
