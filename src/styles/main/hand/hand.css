@@ -7,3 +7,7 @@
 .target .tcb .ct{left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000;white-space:nowrap;overflow:hidden}
 .target .tcl{position:absolute;left:0;width:100%;height:18px;line-height:18px;text-align:center;font-size:12px;color:var(--gold);text-shadow:0 1px 0 #000;cursor:pointer;white-space:nowrap}
 .target .tcast.wait .tcl{color:#8a8a8a;cursor:default}
+/* An emergency cooldown that would save the fight (ui/menubar.ts barUrgent): the client's highlight over the icon, a slow pulse. */
+.slot.urgent .bck{opacity:1;animation:urgentPulse 1.6s ease-in-out infinite}
+@keyframes urgentPulse{0%,100%{opacity:.35}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.slot.urgent .bck{animation:none;opacity:.8}}
