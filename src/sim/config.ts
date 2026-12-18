@@ -15,6 +15,7 @@ import { crafting } from './config/crafting.ts';
 import { crit } from './config/crit.ts';
 import { dummy } from './config/dummy.ts';
 import { dungeon } from './config/dungeon.ts';
+import { emergency } from './config/emergency.ts';
 import { explore } from './config/explore.ts';
 import { gear } from './config/gear.ts';
 import { guild } from './config/guild.ts';
@@ -63,6 +64,7 @@ export const CONFIG = {
   crit,
   dummy,
   dungeon,
+  emergency,
   explore,
   gear,
   guild,
