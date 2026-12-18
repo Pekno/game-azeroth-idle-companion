@@ -467,7 +467,7 @@ function slotsHTML(app: App, bar: Art): string {
   const { cells, free } = view;
   const pick = app.ui.pick;
   const armed = !!pick && 'line' in pick;
-  const glow = artImg(art('slotChecked'), 'bck');
+  const glow = artImg(art('slotChecked'), 'bck') + artImg(art('slotHighlight'), 'bhl');
   const slots = KEYS.map((key, i) => {
     const r = A[`slot${i + 1}`];
     if (i < ROTATION_SLOTS) {
