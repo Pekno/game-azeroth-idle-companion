@@ -10,6 +10,7 @@ import { sanitizeCrafting } from './crafting.ts';
 import { sanitizeDummy } from './dummy.ts';
 import { sanitizeFactions } from './factions.ts';
 import { sanitizeCompanion, sanitizeGuild } from './guild.ts';
+import { sanitizeGoal } from './goal.ts';
 import { sanitizeHabit } from './habit.ts';
 import { sanitizeHonor } from './honor.ts';
 import { sanitizeHunterPet } from './hunter-pet.ts';
@@ -70,6 +71,7 @@ export function sanitizeV4(raw: unknown, d: SaveV4, content?: Content): SaveV4 {
     ...sanitizeBg(c),
     ...sanitizeCalendar(c),
     ...sanitizeDummy(c),
+    ...sanitizeGoal(c),
     ...sanitizeHabit(c),
     ...sanitizeHonor(c),
     ...sanitizeHunterPet(c),

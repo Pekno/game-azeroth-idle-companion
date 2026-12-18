@@ -195,6 +195,8 @@ export function newOuting(g: Game): void {
 
 export function createZone(g: Game): ZoneState {
   return {
+    down: new Map(),
+    stuck: null,
     phase: 'wait',
     t: 0,
     // The posture the hero wants is in effect at boot, free (as the long buffs are at the pull); a reload drops a pending cast.
