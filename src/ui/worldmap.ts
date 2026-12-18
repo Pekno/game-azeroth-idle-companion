@@ -18,7 +18,7 @@ import type { App } from './types.ts';
 import { onLifeEnd } from './life.ts';
 import { hideTip } from './tooltip.ts';
 import { panelAction, roadOf, tripLine } from './map-travel.ts';
-import { clampView, VIEW_1, zoomAt, zoomLabel, type MapView } from './map-zoom.ts';
+import { clampView, DRAG_PX, panBy, VIEW_1, zoomAt, zoomLabel, type MapView } from './map-zoom.ts';
 
 /*
  * The world map window (M), on the client's world map frame: the world map picture with every zone tinted in its
@@ -366,6 +366,67 @@ export function bindMap(app: App, onSelect: () => void): void {
       applyView(app);
     };
     document.querySelectorAll<HTMLElement>('[data-mapstep]').forEach((b) => b.addEventListener('click', () => step(Number(b.dataset.mapstep))));
+    const clip = $('wmclip');
+    // The pointer in the frame's own CSS pixels: the screen's scale is read live from the layout.
+    const local = (e: MouseEvent) => {
+      const r = clip.getBoundingClientRect();
+      const s = r.width / clip.offsetWidth || 1;
+      return { px: (e.clientX - r.left) / s, py: (e.clientY - r.top) / s, s };
+    };
+    clip.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        if (e.deltaY === 0) return;
+        const { px, py } = local(e);
+        view = zoomAt(view, e.deltaY < 0 ? 1 : -1, px, py, base.w, base.h);
+        hideTip();
+        applyView(app);
+      },
+      { passive: false },
+    );
+    let drag: { id: number; x: number; y: number; v: MapView; on: boolean } | null = null;
+    let swallow = false;
+    clip.addEventListener('pointerdown', (e) => {
+      swallow = false;
+      if (e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, v: view, on: false };
+    });
+    clip.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { s } = local(e);
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      if (!drag.on) {
+        if (Math.hypot(dx, dy) / s < DRAG_PX) return;
+        drag.on = true;
+        clip.classList.add('dragging');
+        clip.setPointerCapture(e.pointerId);
+        hideTip();
+      }
+      view = panBy(drag.v, dx / s, dy / s, base.w, base.h);
+      applyView(app);
+    });
+    const drop = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (drag.on) {
+        swallow = true;
+        clip.classList.remove('dragging');
+      }
+      drag = null;
+    };
+    clip.addEventListener('pointerup', drop);
+    clip.addEventListener('pointercancel', drop);
+    clip.addEventListener(
+      'click',
+      (e) => {
+        if (!swallow) return;
+        swallow = false;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true,
+    );
     const layer = bindMapMarks(app, cv);
     if (zoomOrigin) {
       zoomFrom(cv, ...zoomOrigin);
